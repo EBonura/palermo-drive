@@ -12,7 +12,8 @@ import { createSlap, handArt } from './slap.js';
 import { createCoop } from './coop.js';
 import { T } from '../core/lang.js';
 import { nearAlbero } from '../landmarks/albero-falcone.js';
-import { streetOdds, setStreetHeat } from '../city/danger.js';   // the quarter's temper (the owner, 11 Dec 2026): who slaps back, who stops you, how many join in
+import { rollOpponent, opponentGuide } from './opponent.js';
+import { dangerAt, streetOdds, setStreetHeat } from '../city/danger.js';   // the quarter's temper (the owner, 11 Dec 2026): who slaps back, who stops you, how many join in
 import { strikeHooks } from '../jobs/civic-hook.js';
 import { loadout as savedMoves, wins, addWin, pvpAdd, pvpRecord, styleIcon, moveName, targetIcon, targetName } from './mossi.js';
 import { perks, winPay, EFFECT, MAX_LEVEL } from './skills.js';
@@ -307,6 +308,8 @@ html.pd-gp .sf-card:not(.focus) .inf .pdk { display:none; }
 .sf-cycle i { font-style: normal; color: var(--pk); }
 .sf-cycle .good { color: #9fd8ff; }
 .sf-cycle .their { color: #ff9fcf; }
+.sf-foes .sf-opponent { display:none; background:#211521ed; padding:2px 6px; border-radius:4px; font:700 calc(13 * var(--u))/1.1 var(--pd-cond); }
+.sf-foes .tgt .sf-opponent { display:block; }
 .sf-foes .stance { display: none; letter-spacing: .015em; color: #9a205c; }
 .sf-foes .tgt .stance { display: inline-block; }
 .sf-card .tx { align-items: flex-start; }
@@ -653,6 +656,14 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const r = S.duel.foes[foe.k], t = TYPES[foe.type], p = document.createElement('div');
     p.className = 'sf-plate them';
     p.innerHTML = `<svg class="car" viewBox="0 0 12 10" aria-hidden="true"><path d="M1 1h10L6 9z" fill="#e8559a" stroke="#120a0e" stroke-width="1.5" stroke-linejoin="round"/></svg><b>${esc(foeName(foe))}${foe.k ? ' ' + (foe.k + 1) : ''} <span class="stance"></span></b><div class="sf-ticks">${'<i></i>'.repeat(TICKS)}</div>${S.pvp ? '<div class="sf-atb"><i></i></div>' : '<div class="sf-fp"></div>'}`;
+    if (!S.pvp) {
+      const guide = opponentGuide(r.danger, T('it', 'en') === 'en', S.duel.you.perks.lv);
+      const badge = document.createElement('span');
+      badge.className = 'sf-opponent';
+      badge.textContent = guide.label;
+      badge.style.color = guide.colour;
+      p.append(badge);
+    }
     p.addEventListener('pointerdown', e => { e.preventDefault(); setTarget(foe); });
     S.el.foes.appendChild(p);
     const int = document.createElement('div'); int.className = 'sf-int'; int.hidden = true; root.appendChild(int);
@@ -988,7 +999,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       else if (S.held.has(v)) { traffic.pin(v, 0); S.held.delete(v); }
     }
   }
-  function begin(type, { x, z, a = 0, variant = null, variants = null, foes = 1, street = false, tight = false, pvp = null, fermo = false, coop: ally = null, types: roster = null } = {}) {
+  function begin(type, { x, z, a = 0, variant = null, variants = null, foes = 1, street = false, tight = false, pvp = null, fermo = false, coop: ally = null, types: roster = null, opponent = null } = {}) {
     if (S) return false;
     pubE = pubLeft = 0;
     if (pvp) { type = 'rivale'; variants = null; foes = 1; }
@@ -1000,8 +1011,10 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const t = TYPES[type], ux = Math.sin(a), uz = Math.cos(a);
     const n = Math.max(1, Math.min(MAX_FOES, variants ? variants.length : foes));
     const types = roster || Array.from({ length: n }, (_, k) => (k ? pickType() : type)), lapa = parked?.();
-    const odds = streetOdds(x, z);
-    S = { type, street, fermo, coop: ally, duel: createDuel(type, { danger: ally?.danger || odds.level, blessed: blessT > 0, foes: n, moves: pvp ? savedMoves() : loadout(), types, perks: perks(), ride: !pvp && !!lapa && Math.hypot(lapa.x - x, lapa.z - z) < 25, rival: pvp && { ...pvp, atb: PLAYER.atb * EFFECT.lestizza[Math.max(1, Math.min(MAX_LEVEL, pvp.speed | 0 || 1)) - 1] } }), pvp, pvpSeq: 0, pvpSent: {}, pvpBud: 0, pvpAt: null, pvpPac: pvp ? pvp.pac : 0, pvpPacSeen: false, chooseT: CHOOSE_S, rival: null, cx: x, cz: z, a, ux, uz, nx: Math.cos(a) * side, nz: -Math.sin(a) * side, phase: 'intro', t: 0, focus: 0, padSeen: false,
+    // Only the host rolls. PvP and scripted matches retain their own rules.
+    const tier = ally?.danger || opponent || (street && !pvp && !ally ? rollOpponent(dangerAt(x, z)) : dangerAt(x, z));
+    const odds = streetOdds(x, z, tier);
+    S = { type, street, fermo, coop: ally, duel: createDuel(type, { danger: tier, blessed: blessT > 0, foes: n, moves: pvp ? savedMoves() : loadout(), types, perks: perks(), ride: !pvp && !!lapa && Math.hypot(lapa.x - x, lapa.z - z) < 25, rival: pvp && { ...pvp, atb: PLAYER.atb * EFFECT.lestizza[Math.max(1, Math.min(MAX_LEVEL, pvp.speed | 0 || 1)) - 1] } }), pvp, pvpSeq: 0, pvpSent: {}, pvpBud: 0, pvpAt: null, pvpPac: pvp ? pvp.pac : 0, pvpPacSeen: false, chooseT: CHOOSE_S, rival: null, cx: x, cz: z, a, ux, uz, nx: Math.cos(a) * side, nz: -Math.sin(a) * side, phase: 'intro', t: 0, focus: 0, padSeen: false,
       you: { x: x - ux * MARK, z: z - uz * MARK }, them0: { x: x + ux * MARK, z: z + uz * MARK }, youA: fresh(), youBar: 0, foes: [], target: null, queue: [], cur: null,
       fleeHeld: { pointer: false, key: false, pad: false }, lastSide: '', fleeT: 0, fleeReq: false, pad: {}, crowd: [], slow: 0, slowK: 1, joinT: rnd(4, 8), joins: 0, odds,
       shot: { name: 'intro', t: 0, side: 'you' }, clock: 0, cam: null, camK, camT: 0, camFit: 1, camFitT: 1, trauma: 0, punch: 0, endEl: null };
@@ -1881,7 +1894,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const el = document.createElement('div'); el.className = 'sf-end';
     el.innerHTML = `<h2>${esc(won ? T('Vincisti!', 'You won!') : fled ? T('Scappasti', 'You ran') : robbed ? T('Ti fìciru u Fiaimmu!', 'Ti fìciru u Fiaimmu!') :   /* the owner's words and spelling, 11 Dec 2026 */ T('Persi', 'You lost'))}</h2>
       <p>${esc(won ? (n > 1 ? T(`${n} KO. A strata è tò.`, `${n} KOs. The street is yours.`) : T('KO. Arresta ḍḍà nterra.', 'KO. He stays down there.')) : fled ? T('A prossima vuata.', 'Next time.') : robbed ? (fermo.lost > 0 ? T('Ti futtieru i pìcciuli.', 'They took your money.') : T('Per fortuna eri al verde.', 'Lucky you were broke.')) : T('Ti finìu a panza. Un ti costa nianti.', 'You ran out of patience. It costs you nothing.'))}</p>
-      ${won ? `<p class="sf-new">+€${pay} · <b>€${pay - bonus} + €${bonus} ${T('quartieri', 'district')}</b><br>${T('Risposti', 'Counters')} ${S.counters || 0} · ${T('Vittori', 'Wins')} ${wins()} · Lv ${d.you.perks.lv.toFixed(1)}</p>` : (robbed || fled) && fermo.lost > 0 ? `<p class="sf-new sf-robbed">−€${fermo.lost}</p>` : ''}
+      ${won ? `<p class="sf-new">+€${pay}${bonus ? ' · ' + T('Bonus avversario', 'Opponent bonus') + ' €' + bonus + ' ' + T('incluso', 'included') : ''}<br>${T('Risposti', 'Counters')} ${S.counters || 0} · ${T('Vittori', 'Wins')} ${wins()} · Lv ${d.you.perks.lv.toFixed(1)}</p>` : (robbed || fled) && fermo.lost > 0 ? `<p class="sf-new sf-robbed">−€${fermo.lost}</p>` : ''}
       <div><button type="button" data-do="out">${esc(T('Cuntinua', 'Carry on'))}</button></div>`;
     root.appendChild(el); S.endEl = el; S.endFocus = 0; paintEnd();
     el.querySelector('[data-do=out]').addEventListener('click', close);
@@ -2007,7 +2020,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // a job asks for a Sciarra now (src/jobs/job-civic.js: the offender slapped): { x, z, variants } -> detail.ok when the ring opens. No chance, no runway: it always starts if a ring fits
   addEventListener('pd-sfida-want', e => {
     const d = e.detail; if (!d || d.ok || S || pending || game.state !== 'play') return;
-    if (G) { const g = G; G = null; car.sciarraThreat = false; pedestrians.remove(g.id); }
+    if (G) { const g = G; G = null; car.sciarraThreat = 0; pedestrians.remove(g.id); }
     const ring = findRing(car.x, car.z); if (!ring) return;
     d.ok = true; pending = true;
     shout(d.x, floorY(d.x, d.z) + 1.9, d.z, T('Ah sì? E sciarra sia!', 'Oh yeah? A fight it is!'));
@@ -2045,9 +2058,9 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     }, v != null ? 50 : 1100);
     return true;
   }
-  const chaser = (id, v, more) => Object.assign({ id, c: pedestrians.puppet(id), v, phase: 'chase', t: 0, need: more.retaliation ? 1 : 1 + ((Math.random() * 3) | 0), hits: 0, wait: 0 }, more);
+  const chaser = (id, v, more) => Object.assign({ id, tier: rollOpponent(dangerAt(car.x, car.z)), c: pedestrians.puppet(id), v, phase: 'chase', t: 0, need: more.retaliation ? 1 : 1 + ((Math.random() * 3) | 0), hits: 0, wait: 0 }, more);
   function comeUp() {
-    car.sciarraThreat = true;
+    car.sciarraThreat = G.tier;
     const c = G.c, dx = c.x - car.x, dz = c.z - car.z, d = Math.hypot(dx, dz) || 1;
     pedestrians.walkTo(G.id, car.x + dx / d * BACK_D, car.z + dz / d * BACK_D, CHASE_V);
   }
@@ -2067,14 +2080,14 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     });
   }
   function letGo() {
-    const g = G; G = null; car.sciarraThreat = false; if (!g) return;
+    const g = G; G = null; car.sciarraThreat = 0; if (!g) return;
     theirHand.cancel();
     const ax = g.c.x - car.x, az = g.c.z - car.z, d = Math.hypot(ax, az) || 1;
     pedestrians.walkTo(g.id, g.c.x + ax / d * 25, g.c.z + az / d * 25, 1.4, () => pedestrians.remove(g.id)); setTimeout(() => pedestrians.remove(g.id), 20000);
   }
   // their last slap landed, or the player's on them: the Sciarra starts, with the one who came after you and, the hotter the street, more of the people round
   function fight() {
-    const g = G; G = null; car.sciarraThreat = false; if (!g) return;
+    const g = G; G = null; car.sciarraThreat = 0; if (!g) return;
     theirHand.cancel();
     const ring = findRing(car.x, car.z); if (!ring) { shout(g.c.x, floorY(g.c.x, g.c.z) + 1.9, g.c.z, T('Ahi!', 'Ow!')); G = g; g.phase = 'go'; letGo(); return; }
     const h = heat(), want = Math.max(1, Math.min(MAX_FOES, Math.max(1 + Math.floor(h / 3), 1 + (g.mates || 0), g.fermo || 0))), gx = g.c.x, gz = g.c.z;
@@ -2086,7 +2099,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       transition(() => {   // the people round are taken out of the crowd as the slashes cover the screen, and come back as the foes in the ring
         const got = want > 1 ? pedestrians.recruit?.(gx, gz, g.fermo ? 30 : 14, want - 1, null, !!g.fermo) || [] : [];
         const vs = [g.v].concat(got.map(p => p.v)); while (g.fermo && vs.length < want) vs.push(null);   // the fermo comes in its numbers: whoever the street did not give comes from round the corner
-        begin('picciottu', { x: ring.x, z: ring.z, a: ring.a, variants: vs, street: true, tight: !!ring.tight, fermo: !!g.fermo });
+        begin('picciottu', { x: ring.x, z: ring.z, a: ring.a, variants: vs, opponent: g.tier, street: true, tight: !!ring.tight, fermo: !!g.fermo });
       });
     }, 350);
   }
@@ -2106,7 +2119,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const p = (pedestrians.recruit?.(car.x, car.z, 22, 1, (px, pz) => Math.hypot(px - car.x, pz - car.z) < 5, true) || [])[0];   // from a few steps off, so that they are seen coming
     if (!p) return;
     const id = pedestrians.spawnScripted(p.v, p.x, p.z); if (id < 0) return;
-    G = chaser(id, p.v, { self: true, mates: 0, fermo: o.gang });
+    G = chaser(id, p.v, { self: true, mates: 0 });
+    G.fermo = streetOdds(p.x, p.z, G.tier).gang;
     const l = FERMO_SAY[(Math.random() * FERMO_SAY.length) | 0];
     shout(p.x, floorY(p.x, p.z) + 1.9, p.z, T(l[0], l[1])); play('sf-boo', 0.5);
     comeUp();

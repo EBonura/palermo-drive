@@ -14,7 +14,6 @@
 // spots: [{ name, x, z, q }], quarters: [{ name, x, z }], getEvents(): [{ id, kind, name, x, z, night? }], getCar(): { x, z, th } | null.
 
 import { footprint } from './map-footprints.js';
-import { createDistrictMap } from './district-map.js';
 import { drawIcon, ICON_COLOR } from './map-icons.js';   // the same icons as the minimap
 import { vp } from '../core/viewport.js';
 import { SUCA_TAGS } from '../progress/suca-tags.js';   // the 800 wall tags (src/progress/suca.js), shown on demand   // the quarter that has its eyes on you, filled (the same as on the minimap)
@@ -32,7 +31,6 @@ const VIEW_KEY = 'palermoDrive.mapView';   // where the map was looking and how 
 const L = {
   spot: ['Puastu ri paittenza', 'Start place'], granita: ['Granita', 'Granita kiosk'], grill: ['Stigghiola e pollanche', 'Stigghiola and corn stalls'], manci: ['Manci', 'Manci'], tour: ['Tour râ Morti', 'Tour of Death'], sciarpi: ['Sciaippi rosanero', 'Rosanero scarves'], shrine: ['Santuzza', 'Santuzza shrine'], memorial: ['Àrbuli râ mimoria', 'Memorial trees'], stele: ['Lapidi', 'Memorial stones'], school: ['Scola', 'School'], club: ['Zsa Zsa Mon Amour', 'Zsa Zsa Mon Amour (club)'], friend: ['Amicu', 'Friend'],
   arrotino: ['Arrotino: Garage a mità prezzu', 'Arrotino: Garage at half price'],
-  risk: ['Pericolo', 'Danger'],
   tape: ['Cassetta', 'Tape'], tapeGot: ['Cassetta pigghiata', 'Tape collected'], player: ['N’avutru ca ghiuoca', 'Another player'], legend: ['Legenda', 'Legend'],
   here: ['Pàitti ri ccà', 'Start here'], events: ['Eventi', 'Events'], you: ['Sì ccà', 'You are here'],
   fare: ['Cliente', 'Fare'], carro: ['Fistinu', 'Festino float'], urgent: ['Cuoissa ri prescia', 'Urgent fare'], food: ['Manciari', 'Food'], pub: ['Pub', 'Pub'], race: ['Cuoissa', 'Race'], rave: ['Rave', 'Rave'], leaf: ['Fuogghi', 'Leaves'], horns: ['Missioni', 'Mission'], dump: ['Discarica', 'Landfill'], penna: ['Pinni', 'Pens'], night: ['ri notti', 'at night'],
@@ -56,7 +54,7 @@ const C = {
 
 export function createStartMap({ host, world, D, spots, quarters, getLang, getCar, getEvents, getPlayers, getTapes, getMarkers, getTagFound, onStart, onDrive, pin }) {   // getTagFound(id): whether a wall tag is collected (src/progress/suca.js has)   // pin: the player's own pin (src/guide/map-pin.js), onDrive(x, z, name): Pòrtami ddà; both only in a game (getCar() set), never on the title's start picker
   host.innerHTML = `<canvas class="pd-mp-cv" aria-hidden="true"></canvas><canvas class="pd-mp-sel" aria-hidden="true" style="display:none"></canvas>
-    <div class="pd-mp-bar"><button class="pd-mp-ev pd-mp-lg pd-risk-toggle" type="button" data-nav data-map="danger" aria-pressed="false" aria-keyshortcuts="R"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 1 24 22H0ZM11 8v7h2V8zm0 9v2h2v-2z"/></svg><span data-t="risk"></span></button><button class="pd-mp-ev pd-mp-lg" type="button" data-nav data-map="legend" aria-pressed="false"><span data-t="legend"></span></button><span class="pd-mp-tools"><button class="pd-mp-btn" type="button" data-nav data-map="zout" data-t="zout" data-a="1"><i class="pdk" data-k="LT"></i><b>&minus;</b></button><button class="pd-mp-btn" type="button" data-nav data-map="zin" data-t="zin" data-a="1"><i class="pdk" data-k="RT"></i><b>+</b></button></span></div>
+    <div class="pd-mp-bar"><button class="pd-mp-ev pd-mp-lg" type="button" data-nav data-map="legend" aria-pressed="false"><span data-t="legend"></span></button><span class="pd-mp-tools"><button class="pd-mp-btn" type="button" data-nav data-map="zout" data-t="zout" data-a="1"><i class="pdk" data-k="LT"></i><b>&minus;</b></button><button class="pd-mp-btn" type="button" data-nav data-map="zin" data-t="zin" data-a="1"><i class="pdk" data-k="RT"></i><b>+</b></button></span></div>
     <div class="pd-mp-leg" hidden></div>
     <div class="pd-mp-pop" hidden><div class="pd-mp-pt"></div><div class="pd-mp-ps"></div>
       <button class="pd-btn sm drive pd-mp-b1" type="button" data-nav data-do="mapdrive"><span class="pd-in"><i class="pd-mp-ic"></i><span class="pd-l1"></span></span></button>
@@ -76,23 +74,13 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   popB1.querySelector('.pd-mp-ic').innerHTML = IC.drive;   // b1: Pòrtami ddà (in a game only); b2: Amunì, paiti ri ccà (the jump), or Lassa u puntu on the player's own pin
   let preview = null;   // the way from the car to the chosen place before it is taken (flat x, z), drawn gold
   const inGame = () => !!(pin && getCar && getCar());
-  const lgBtn = host.querySelector('[data-map=legend]'), legEl = host.querySelector('.pd-mp-leg'), bar = host.querySelector('.pd-mp-bar');   // (the menu's bar of tabs takes the bar in: src/ui/ui.js)
+  const lgBtn = host.querySelector('.pd-mp-lg'), legEl = host.querySelector('.pd-mp-leg'), bar = host.querySelector('.pd-mp-bar');   // (the menu's bar of tabs takes the bar in: src/ui/ui.js)
   const li = () => getLang() === 'it' ? 0 : 1;
 
   // ---------- state ----------
   let playersT = 0, W = 0, H = 0, dpr = 1, k = 0.03, vx = 0, vz = 0, kMin = 0.01, shown = false, dirty = false, raf = 0;
   let sel = null, events = [], showEvents = true, evTick = 0, popW = 0, popH = 0, ptrKind = 'mouse';
   try { showEvents = localStorage.getItem(EV_KEY) !== '0'; } catch (e) { /* private mode */ }
-  const riskBtn = bar.querySelector('[data-map=danger]');
-  const districts = createDistrictMap(host, li);
-  let showDanger = false;
-  function setDanger(on) {
-    showDanger = on;
-    districts.set(on);
-    hint.hidden = on;
-    riskBtn.setAttribute('aria-pressed', String(on));
-    mark();
-  }
   let showTags = false;   // off until asked for: 800 of them; SUCA and 800A are one layer (the owner, 9 Dec 2026). The saved value was [SUCA, 800A]: either one on turns the layer on
   try { const v = JSON.parse(localStorage.getItem(TAG_KEY) || '[]'); showTags = v[0] === 1 || v[1] === 1; } catch (e) { /* private mode */ }
   const pins = []; // reused: { x, z, kind: 'spot'|'event', ref }
@@ -320,10 +308,6 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
       centroBuildings();
       g.fillStyle = C.bld;
       for (const c of blocks.values()) if (visible(c, 1/k)) g.fill(c.path);
-    }
-    if (showDanger) {
-      districts.shade(g, landPath);
-      districts.inspect(sel?.x ?? vx, sel?.z ?? vz, !!sel);
     }
     if (roads.c && k >= 0.1) drawRoads('c', C.roadC[0], C.roadC[1], 4.5, 1.1);
     if (roads.b && k >= 0.035) drawRoads('b', C.roadB[0], C.roadB[1], 9, 1.5);
@@ -625,7 +609,6 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     const b = e.target.closest && e.target.closest('[data-map]'); if (!b) return;
     if (b.dataset.map === 'zin') zoomAt(1.6, W / 2, H / 2);
     else if (b.dataset.map === 'zout') zoomAt(1 / 1.6, W / 2, H / 2);
-    else if (b.dataset.map === 'danger') { toggleLegend(false); setDanger(!showDanger); }
     else if (b.dataset.map === 'legend') toggleLegend();
   });
   // the legend: every icon of the two maps with its name, drawn by the same code as the map
@@ -702,8 +685,6 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   function setHint() { hint.textContent = (document.documentElement.classList.contains('pd-gp') ? L.hintPad : L.hint)[li()]; }   // the pad's buttons while a pad is in use (src/ui/gamepad.js)
   addEventListener('pd-padmode', setHint);
   function applyLang() {
-    riskBtn.title = li() ? 'Sciarra danger (R)' : 'Pericolo Sciarra (R)';
-    riskBtn.setAttribute('aria-label', riskBtn.title);
     for (const e of [...host.querySelectorAll('[data-t]'), ...bar.querySelectorAll('[data-t]')]) {
       const key = e.dataset.t, i = li();
       if (e.dataset.a) e.setAttribute('aria-label', L[key][i]);
@@ -718,7 +699,6 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
 
   return {
     show() {
-      if (showDanger) districts.set(true);
       shown = true; closePop(); cv.style.opacity = '0';   // (again: the canvas was emptied by hide(); the next whole frame shows it)
       clearInterval(playersT);
       roster = getPlayers?.() || [];
@@ -746,7 +726,6 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
         case 'Equal': case 'NumpadAdd': case 'Plus': zoomAt(1.4, W / 2, H / 2); return true;
         case 'Minus': case 'NumpadSubtract': zoomAt(1 / 1.4, W / 2, H / 2); return true;
         case 'Tab': cycle(shift ? -1 : 1); return true;
-        case 'KeyR': setDanger(!showDanger); return true;
         case 'KeyE': toggleEvents(); return true;
         case 'KeyP': if (dropPin(W / 2, H / 2)) return true; break;   // the player's own pin at the middle of the map
       }

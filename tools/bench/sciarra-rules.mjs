@@ -213,3 +213,22 @@ console.log('Passed +25% counters, repeated weakening cap, opening breath and re
   assert.equal(got.hits.length, 2);
   assert.equal(got.total, pair.total);
 }
+
+// Exhaust each percentile once. Every progression band must offer variety,
+// without allowing a surprise jump straight from the easiest to the hardest.
+const { rollOpponent, opponentGuide } = await import('../../src/sciarra/opponent.js');
+let previousMean = 0;
+for (let base = 1; base <= 5; base++) {
+  const tiers = Array.from({length:100}, (_,i)=>rollOpponent(base, ()=>(i+0.5)/100));
+  assert.ok(new Set(tiers).size >= 3);
+  assert.ok(tiers.every(t=>t>=1 && t<=5 && Math.abs(t-base)<=2));
+  const mean = tiers.reduce((a,b)=>a+b,0)/100;
+  assert.ok(mean > previousMean);
+  previousMean = mean;
+  for (const en of [false,true]) {
+    const guide = opponentGuide(base,en,1);
+    assert.ok(guide.reward.includes('€'+winPay(1,base)));
+    if (base>1) assert.notEqual(guide.label,opponentGuide(base,en,10).label);
+  }
+}
+console.log('Passed street opponent variation, progression and reward previews.');

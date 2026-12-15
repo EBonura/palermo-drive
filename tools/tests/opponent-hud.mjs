@@ -1,4 +1,4 @@
-// tools/release/withbrowser.sh node tools/tests/district-guide.mjs BUILD [screenshot-directory]
+// tools/release/withbrowser.sh node tools/tests/opponent-hud.mjs BUILD [screenshot-directory]
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -17,42 +17,22 @@ try {
   await p.goto(base+'debug&play&mapdebug&fixres');
   await p.waitForFunction(()=>window.game?.world && !document.querySelector('#loading:not(.gone)'));
   await p.tap('#mini');
-  await new Promise(r=>setTimeout(r,1100));
-  await p.waitForFunction(()=>window.__pdMap?.debug().W && !document.querySelector('#loading:not(.gone)'),{timeout:6000});
-  await p.evaluate(()=>window.__pdMap.debug().setView(670,360,.115));
-  const panel='.pd-district';
-  const visible=()=>p.$eval(panel,e=>!e.hidden);
-  assert.equal(await visible(),false);
-  await shot('plain');
-  await p.tap('[data-map="danger"]');
-  await p.waitForFunction(()=>document.querySelector('.pd-district').innerText.includes('Kalsa'),{timeout:3000});
-  await shot('districts');
-  assert.match(await p.$eval(panel,e=>e.innerText),/€18/);
-  await p.keyboard.press('r');
-  assert.equal(await visible(),false);
-  await p.keyboard.press('r');
-  assert.equal(await visible(),true);
-  await p.evaluate(()=>window.__pdMap.debug().setView(-1650,-1700,.039));
-  await new Promise(r=>setTimeout(r,300));
-  await shot('overview');
-  for (const [width,height] of [[568,320],[1280,720]]) {
-    await p.setViewport({width,height,isMobile:true,hasTouch:true});
-    await new Promise(r=>setTimeout(r,350));
-    await shot('map'+width);
-  }
-  console.log('map OK');
+  await p.waitForFunction(()=>window.__pdMap?.debug().W);
+  assert.equal(await p.$('[data-map="danger"], .pd-district'), null);
+  assert.equal(await p.evaluate(()=>window.__pdMap.key('KeyR')),false);
+  await shot('map-clean');
   await p.goto(base+'debug&play&fixres&danger=2&at=1092,-163,-2.61');
   await p.waitForSelector('#pd-hood.on',{visible:true});
   await p.waitForFunction(()=>!document.querySelector('#pd-hood.ex'));
-  assert.equal(await p.$$eval('#pd-hood .lit',a=>a.length),2);
+  assert.equal(await p.$('#pd-hood .ph-r'),null);
   await shot('quiet');
   await p.keyboard.press('e');
   await p.waitForFunction(()=>game.car.onFoot);
-  await p.evaluate(()=>{game.car.sciarraThreat=true});
+  await p.evaluate(()=>{game.car.sciarraThreat=3});
   await p.waitForSelector('#pd-hood.ex small',{visible:true,timeout:5000});
-  assert.match(await p.$eval('#pd-hood',el=>el.innerText),/€18/);
+  assert.match(await p.$eval('#pd-hood',el=>el.innerText),/Avversario[\s\S]*€23/);
   await shot('threat');
-  await p.evaluate(()=>{game.car.sciarraThreat=false});
+  await p.evaluate(()=>{game.car.sciarraThreat=0});
   await p.waitForFunction(()=>!document.querySelector('#pd-hood.ex'));
   assert.deepEqual(errors,[]);
 } finally {await browser?.close();server.close()}

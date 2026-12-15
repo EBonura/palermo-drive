@@ -49,18 +49,6 @@ try {
     const cv=host.querySelector('.pd-mp-cv'),ctx=cv.getContext('2d');
     const fills=count(ctx,'fill'),strokes=count(ctx,'stroke'),draws=count(ctx,'fillRect');
     const view=async(x,z,k)=>{start.debug().setView(x,z,k);await tick();};
-    const risk=host.querySelector('[data-map=danger]');
-    if (risk.getAttribute('aria-pressed')!=='false') throw Error('Danger should be opt-in');
-    risk.click();
-    const legend=host.querySelector('[data-map=legend]');
-    legend.click(); legend.click();
-    if (risk.getAttribute("aria-pressed")!=="true") throw Error("Legend cleared danger");
-    await view(670,360,.12);
-    const panel=host.querySelector('.pd-district');
-    if (!panel.innerText.includes('Kalsa') || !panel.innerText.includes('€18')) throw Error(panel.innerText);
-    save(cv,'risk');
-    start.key('KeyR');
-    if (!panel.hidden) throw Error('Danger still visible');
     await view(145,22,1.4);
     save(cv,'city');
     const courtyard=pixel(ctx,450,225);

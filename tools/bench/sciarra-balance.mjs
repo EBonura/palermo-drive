@@ -1,6 +1,7 @@
 // node tools/bench/sciarra-balance.mjs [trials per cell]. Fixed seed, no saves or network.
 // Approximate animation slots and input latency. Rules, stat curves and daytime
 // street odds are the game's. Win rates describe these bots, not live players.
+import { rollOpponent } from '../../src/sciarra/opponent.js';
 import assert from 'node:assert/strict';
 import * as R from '../../src/sciarra/sfida-rules.js';
 import { perks, STATS } from '../../src/sciarra/skills.js';
@@ -41,7 +42,8 @@ function attack(b, i) {
   b.goal = null;
   return ev;
 }
-function street(tier, lv, moves, policy = 'random') {
+function street(base, lv, moves, policy = 'random') {
+  const tier = rollOpponent(base, roll);
   const k = tier - 1, types = Array.from({length:STREET.gang[k]}, (_, i) => i ? pick(R.FOE_TYPES) : 'picciottu');
   const d = R.createDuel(types[0], { danger:tier, types, foes:types.length, moves, perks:stats(lv) });
   const player = bot(d), bars = d.foes.map(f => f.headStart + 0.05 + roll() * 0.25);

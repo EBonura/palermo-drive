@@ -38,6 +38,10 @@ try {
         const g=sfida.runway();
         if(g) {
           trace.need=g.need;
+          if (car.sciarraThreat) {
+            trace.tier ??= car.sciarraThreat;
+            if (trace.tier !== car.sciarraThreat) trace.changed=true;
+          }
           if(g.hits) trace.hit=true;
           if(test==='miss' && g.phase==='swing' && !trace.miss) {
             trace.miss=true;
@@ -57,6 +61,13 @@ try {
       console.log(test,await p.evaluate(()=>[trace,game.sfida.runway(),game.sfida.active()]),errors);
     }
     const trace=await p.evaluate(()=>window.trace);
+    assert.ok(trace.tier>=1 && trace.tier<=5 && !trace.changed);
+    if(test==='hit') {
+      const {opponentGuide}=await import('../../src/sciarra/opponent.js');
+      await p.waitForSelector('.sf-plate.tgt .sf-opponent',{visible:true,timeout:8000});
+      assert.equal(await p.$eval('.sf-plate.tgt .sf-opponent',e=>e.textContent),opponentGuide(trace.tier,false,1).label);
+      if(process.argv[3]) await p.screenshot({path:path.join(process.argv[3],'fight.png')});
+    }
     assert.equal(trace.need,test==='bump'?3:1);
     assert.equal(trace.hit,test!=='miss');
     assert.deepEqual(errors,[]);
