@@ -7,7 +7,7 @@ import { compactParked } from './parked-buffers.js';
 import { DETAIL_ON } from '../render/detail-tex.js';
 import { compactFurniture, finishFurniture, sackTile } from './furniture.js';
 import { squareLight, streetLight } from './lighting-hardware.js';
-import { wireRuns } from './wire-runs.js';
+import { poleSetback, wireRuns } from './wire-runs.js';
 import { stopPole, stopShelter } from './bus-furniture.js';
 import { basin, castFountain, hydrant, streetBin } from './civic-furniture.js';
 import { finishPoster } from '../signage/poster-finish.js';
@@ -4686,11 +4686,15 @@ function* generate(S, BUD) {
           const cx = a[0] + tx * s, cz = a[1] + tz * s;
           if (!inBounds(cx, cz) || nearJunction(cx, cz, 5) || near2(zebras, cx, cz, 3)) { prev = null; continue; }
           const e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) { prev = null; continue; }
-          const x = cx + nx * (e + 1.0), z = cz + nz * (e + 1.0);
-          if (!inBounds(x, z) || road(x, z) || inB(x, z) || wallWithin(x, z, 0.9) || occHit(x, z, 0.5) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z) || propBlocked(x, z, 1.6) || (trams.length && nearTram(x, z))) { prev = null; continue; }
+          const px = cx + nx * (e + 1.0), pz = cz + nz * (e + 1.0);
+          if (!inBounds(px, pz) || road(px, pz)) { prev = null; continue; }
+          const shift = poleSetback(CW, px, pz, nx, nz);
+          if (shift === null) { prev = null; continue; }
+          const x = px + nx * shift, z = pz + nz * shift;
+          if ((shift && (!inBounds(x, z) || road(x, z))) || inB(x, z) || wallWithin(x, z, 0.9) || occHit(x, z, 0.5) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z) || propBlocked(x, z, 1.6) || (trams.length && nearTram(x, z))) { prev = null; continue; }
           const y = groundY(x, z); if (y < 0.8 || Math.abs(y - groundY(cx, cz)) > 1.8 || fall(x, z) > 0.4) { prev = null; continue; }
           if (np >= POLE_CAP) break;
-          const conc = pspot(x, z, 6) < 0.45;   // concrete poles in the new quarters, wood elsewhere
+          const conc = pspot(px, pz, 6) < 0.45;   // concrete poles in the new quarters, wood elsewhere
           put('utility_pole', x, y, z, Math.atan2(nx, nz), 1, conc ? C('#ffffff') : C('#9a7a58'));
           occAdd(x, z, 0.5); np++;
           if (prev && hyp2(prev[0] - x, prev[2] - z) < 62 && Math.abs(prev[1] - y) < 5) {   // a span: three conductors from the cross arm of the one pole to that of the next

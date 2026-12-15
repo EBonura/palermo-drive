@@ -3,6 +3,18 @@
 // a vertex at the hanger itself, also on short runs where sag is small.
 import * as THREE from 'three';
 
+// At a bend the half-metre road mask can put the nominal kerb in
+// a gap. Keep the 20 cm collision disc plus 12 cm of verge off the
+// exact asphalt polygons, including the neighbouring tile. Two short
+// steps along the original normal, or leave a gap in the wire run.
+export function poleSetback(cw, x, z, nx, nz) {
+  for (let i = 0; i <= 2; i++) {
+    const d = .6 * i;
+    if (!cw.near(x + nx * d, z + nz * d, .32)) return d;
+  }
+  return null;
+}
+
 const cable=new THREE.Color('#202227'), shell=new THREE.Color('#4a585b');
 const trim=new THREE.Color('#939893'), diffuser=new THREE.Color('#ffefd6');
 export function wireRuns() {
