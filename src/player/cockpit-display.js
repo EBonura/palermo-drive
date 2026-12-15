@@ -433,3 +433,32 @@ export function createCockpitMirrors(parent) {
     },
   };
 }
+
+// A small dial fixed to the moving steering head. Paint the face once,
+// rotate just the needle. One shared assembly follows the active bike.
+export function createRiderDial() {
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=128;
+  const g=canvas.getContext('2d');
+  g.translate(64,64);
+  for (const [r,c] of [[64,'#171b20'],[59,'#aeb4ac'],[55,'#f3e2c0']]) {
+    g.beginPath(); g.arc(0,0,r,0,2*Math.PI); g.fillStyle=c; g.fill();
+  }
+  g.textAlign='center';
+  g.font='bold 12px sans-serif';
+  for(let i=0;i<=24;i++) {
+    const angle=(.75+1.5*i/24)*Math.PI;
+    g.fillStyle=i>20?'#ac361c':'#242731';
+    g.save(); g.rotate(angle); g.fillRect(i%4?46:41,-1,i%4?6:11,3); g.restore();
+    if(!(i%4)) g.fillText(String(i*5),31*Math.cos(angle),31*Math.sin(angle)+4);
+  }
+  g.fillText('km/h',0,35);
+  const map=new THREE.CanvasTexture(canvas);
+  map.colorSpace=THREE.SRGBColorSpace;
+  const root=new THREE.Mesh(new THREE.PlaneGeometry(.125,.125),new THREE.MeshBasicMaterial({map,alphaTest:.5}));
+  const hand=new THREE.Mesh(new THREE.PlaneGeometry(.052,.004).translate(.018,0,.002),new THREE.MeshBasicMaterial({color:0xb43616}));
+  root.add(hand);
+  root.rotation.x=.94;
+  root.rotation.y=Math.PI;
+  return {root, update(speed){hand.rotation.z=-Math.PI*(.75+1.5*Math.min(1,Math.abs(speed)*3.6/120));}};
+}

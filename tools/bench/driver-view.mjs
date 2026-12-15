@@ -22,9 +22,9 @@ try {
   const out=process.argv[3];
   if(out)mkdirSync(out,{recursive:true});
   await new Promise(r=>setTimeout(r,3000));
-  for(const model of ['tascia','autobus','calessino','camion']){
+  for(const model of ['tascia','autobus','calessino','camion','cassone','lapa50','vespa','scooterone','motorino']){
     await p.evaluate(m=>{game.setOnFoot(false);if(!game.vehicle.takeStreetVehicle(m))throw Error(m)},model);
-    for(const mode of [1,2,4,5]){
+    for(const mode of await p.evaluate(()=>game.vehicle.cameraCar()) ? [1,2,4,5] : [2]){
       await p.evaluate(m=>game.vehicle.camState.mode=m,mode);
       await new Promise(r=>setTimeout(r,380));
       let parked;
@@ -41,7 +41,7 @@ try {
           // Measure a point on the dash and one on the real body in screen space.
           const points=[];
           const cabin=scene.getObjectByName('player-cockpit');
-          if(mode!==2)points.push(...cam.position.clone().set(.3,-.4,-1.5).applyMatrix4(cabin.matrixWorld).project(cam).toArray().slice(0,2));
+          if(cabin?.visible)points.push(...cam.position.clone().set(.3,-.4,-1.5).applyMatrix4(cabin.matrixWorld).project(cam).toArray().slice(0,2));
           if(v.rig.root.visible)points.push(...cam.position.clone().set(.4,1,v.rig.A.len/2+2).applyMatrix4(v.rig.root.matrixWorld).project(cam).toArray().slice(0,2));
           v.endBodyLens(body);
           if(!v.rig.root.matrixAutoUpdate)throw Error('lens left applied');

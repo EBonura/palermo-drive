@@ -4,7 +4,7 @@ import { onPress } from './press.js';
 const NAMES = {
   panda: 'Panda', punto: 'Punto', smart: 'Smart', taxi: 'Taxi',
   vespa: 'Vispinu', vespaB: 'Vispinu', scooter: 'Scooter', motorino: 'Motorino',
-  bus: 'Autobus', busOld: 'Autobus', teamBus: 'Bus della squadra', van: 'Furgone',
+  bus: 'Autobus', busOld: 'Autobus', tourCoach: 'Pullman granturismo', teamBus: 'Bus della squadra', van: 'Furgone',
   calessino: 'Calessino', lapa50: 'Lapa 50', tascia: 'Tascia', apetaxi: 'Ape Taxi',
   ape: 'Ape', monopattino: 'Monopattino', apePick: 'Ape Pick-up', apeCrate: 'Ape', apeFrutta: 'Ape Frutta',
   apeSfincione: 'Ape Sfincione', apeFood: 'Ape', apePol: 'Ape della polizia',
@@ -13,7 +13,7 @@ const NAMES = {
   'urban-scooter': 'Scooter', 'sport-scooter': 'Scooter', 'delivery-scooter': 'Scooter', 'naked-moto': 'Moto', 'sport-moto': 'Moto', 'classic-moto': 'Moto',
   'city-bike': 'Bicicletta', 'mountain-bike': 'Bicicletta', 'trekking-bike': 'Bicicletta', 'urban-e-scooter': 'Monopattino', 'commuter-e-scooter': 'Monopattino',
 };
-const ENGLISH = { 'naked-moto': 'Motorbike', 'sport-moto': 'Motorbike', 'classic-moto': 'Motorbike', 'city-bike': 'Bicycle', 'mountain-bike': 'Bicycle', 'trekking-bike': 'Bicycle', bus: 'Bus', busOld: 'Bus', teamBus: 'Team bus', van: 'Van', carrozzaTour: 'Carriage', carretto: 'Cart' };
+const ENGLISH = { 'naked-moto': 'Motorbike', 'sport-moto': 'Motorbike', 'classic-moto': 'Motorbike', 'city-bike': 'Bicycle', 'mountain-bike': 'Bicycle', 'trekking-bike': 'Bicycle', bus: 'Bus', busOld: 'Bus', tourCoach: 'Touring coach', teamBus: 'Team bus', van: 'Van', carrozzaTour: 'Carriage', carretto: 'Cart' };
 
 export function createVehiclePrompt({ parent, onUse, language, isTouch }) {
   const button = document.createElement('button');

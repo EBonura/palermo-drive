@@ -23,7 +23,7 @@ export function streetFinish(name, base, family) {
   if (!base || base.index || base.userData.streetFinish) return base;
   if (cache.has(base)) return cache.get(base);
   const spec = family ? [...family.dimensions,family.wheelbase,family.trackWidth,family.wheelRadius,family.wheelWidth] : legacy[name];
-  const ape = name.startsWith('ape'), bus = /^(bus|busOld|teamBus)$/.test(name);
+  const ape = name.startsWith('ape'), bus = /^(bus|busOld|teamBus|tourCoach)$/.test(name);
   const scooter = /^(vespa|bummularu)/.test(name);
   if (!spec && !ape && !bus && !scooter) return base;
   const height = spec ? spec[1] : bus ? 3 : ape ? 1.62 : 1.1;
@@ -227,9 +227,10 @@ export function streetFinish(name, base, family) {
     }
     for(let j=0;j<3;j++)end(0,.79+.027*j,1.302,.205,.012,dark);
   } else if(bus) {
-    transitPanels(emit,name==='busOld',name==='teamBus');
+    const coach=name==='teamBus'||name==='tourCoach';
+    transitPanels(emit,name==='busOld',coach);
     // Recessed dash and cab lining seen through the wraparound screen.
-    const coach=name==='teamBus', dash=coach?1.53:1.39;
+    const dash=coach?1.53:1.39;
     end(0,dash-.185,5.674,2.11,.37,dark,SURF.occ);
     face([-1.055,dash,5.674],[1.055,dash,5.674],[1.055,dash,5.343],[-1.055,dash,5.343],dark,SURF.occ);
     end(.598,dash+.046,5.552,.538,.105,0x24292f,SURF.occ);
@@ -237,15 +238,15 @@ export function streetFinish(name, base, family) {
       end(s*.984,coach?2.08:1.908,5.684,.05,1.283,0xf6aa29,SURF.occ);
       end(s*.972,coach?3.136:2.942,coach?5.268:5.931,.083,.034,0xffad29,SURF.amber);
     }
-    if(name!=='teamBus') plate(.566,name==='busOld'?6.016:6.115,1);
+    if(!coach) plate(.566,name==='busOld'?6.016:6.115,1);
     for(const s of [-1,1]) {
-      for(const z of [3.2,name==='teamBus'?-2.7:-2.82])wheel(s*1.08,z,name==='teamBus' ? .52:.5,name==='teamBus' ? .32:.3);
+      for(const z of [3.2,coach?-2.7:-2.82])wheel(s*1.08,z,coach ? .52:.5,coach ? .32:.3);
       for(let j=0;j<8;j++)side(s*1.257,1.78,-4.33+j*1.19,1.26,.041,0x25282a);
       side(s*1.259,1.13,0,.045,11.53,steel,SURF.steel);
       for(let j=0;j<6;j++)side(s*1.258,.73,-4.6+j*1.85,.055,.126,0xffa33c,SURF.amber);
     }
     for(let j=0;j<9;j++)end(0,1.12+j*.059,-5.919,1.63,.025,dark);
-    if(name!=='teamBus') {
+    if(!coach) {
       for(const [z,h,len] of [[2.71,3.309,3.65],[-2.15,3.269,1.84]])
         for(const s of [-1,1])for(let j=0;j<13;j++) {
           const a=z-len/2+j*len/13,b=a+len/24,x=s*.38;

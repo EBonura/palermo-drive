@@ -19,7 +19,7 @@ import { D, groundY, hooks, typing } from '../core/core.js';
 import { garage, cleanLook, lookKey, LIVERIES as ALL_LIVERIES, VEHICLES, STATS } from '../garage/garage.js';
 import { buildVehicleModel, buildLocalRig, repaint, tickShared, geoKey } from './vehicle-models.js';
 import { createVehicleAudio } from './vehicle-audio.js';
-import { createRadioTablet, createNavigationPhone, createCockpitMirrors, createCarCabin, createBusCabin, layoutCockpitDisplays } from './cockpit-display.js';
+import { createRiderDial, createRadioTablet, createNavigationPhone, createCockpitMirrors, createCarCabin, createBusCabin, layoutCockpitDisplays } from './cockpit-display.js';
 import { VEHICLE_FAMILIES } from '../vehicles/parametric-vehicles.js';
 import { defineChassisReference } from '../vehicles/vehicle-construction.js';
 import { MOVING_PART_PROFILES, computeAckermannAngles, createMovingPartsController, createVehicleLightingController } from '../vehicles/moving-parts.js';
@@ -621,7 +621,7 @@ export function createVehicle(env) {
     ['punto', { x: 0.32, y: 1.27, z: -0.22 }],
     ['smart', { x: 0.28, y: 1.34, z: 0.02 }],
     ['taxi', sedanEye], ['polizia', sedanEye], ['carab', sedanEye],
-    ['bus', busEye], ['busOld', busEye], ['teamBus', busEye],
+    ['van',{x:.43,y:1.65,z:1.02}], ['tourCoach', busEye], ['bus', busEye], ['busOld', busEye], ['teamBus', busEye],
     ...Object.entries(VEHICLE_FAMILIES).map(([id, family]) => { const [x, y, z] = defineChassisReference(family).cockpit.driverEye; return [id, { x, y, z }]; }),   // Marco's car families, stolen from traffic
   ]);
   function isCameraCar() { return streetData && !previewing ? streetCockpitEyes.has(streetData.model) : !!rig?.A?.cockpitEye; }
@@ -684,7 +684,7 @@ export function createVehicle(env) {
   // Keep the real bonnet and cab at the selected lens while the world
   // widens. Scale camera-space X/Y only for the main draw, preserving depth,
   // mirror passes and simulation transforms. No second scene or render target.
-  let fixedBody = null;
+  let fixedBody = null, riderDial = null;
   const lensSpace = new THREE.Matrix4(), lensScale = new THREE.Matrix4();
   function beginBodyLens() {
     if (!fixedBody?.visible || Math.abs(camera.fov - baseFov) < .02) return;
@@ -703,6 +703,7 @@ export function createVehicle(env) {
   }
   function hideCockpit() {
     fixedBody = null;
+    if (riderDial) riderDial.root.visible = false;
     // Film, free and scripted cameras bypass updateCamera0. Do not inherit
     // a stale seated sprite when the player gets out or leaves cockpit view.
     if (rig) rig.driver.visible = !car.onFoot && !car.hopIn;
@@ -715,6 +716,7 @@ export function createVehicle(env) {
   function camBlend(sec = 0.7) { blend.t = 0; blend.T = sec; blend.p.copy(camera.position); blend.q.copy(camera.quaternion); blend.fov = camera.fov; }
   function updateCamera(dt) {
     fixedBody = null;
+    if (riderDial) riderDial.root.visible = false;
     updateCamera0(dt);
     // A glide through the rear seats would expose the inside of the shell.
     if (interiorActive || fixedBody) blend.t = blend.T;
@@ -734,7 +736,10 @@ export function createVehicle(env) {
     const walking = !!car.onFoot;
     const showMirrors = carViews && m === 5;
     const showDisplays = carViews && (m === 4 || showMirrors);
-    const interior = !walking && carViews && (m === 1 || showDisplays);
+    // A flat-front bus has no bonnet. Keep the lower controls in view
+    // even in the forward, windscreen-focused camera.
+    const forwardBus = !!busLength && m === 2;
+    const interior = !walking && carViews && (m === 1 || showDisplays || forwardBus);
     const overhead = !walking && m === (carViews ? 6 : 3);
     if (!camState.init || lastCameraMode !== m || car.flying || walking) cameraSlide = 0;
     if (interior !== interiorActive) { interiorActive = interior; applyVehicleVisibility(); }
@@ -793,7 +798,7 @@ export function createVehicle(env) {
       if (!mirrors) mirrors = createCockpitMirrors(cockpit);   // made with the cabin (hidden) so their shaders are compiled before they first show
       const horizontalScale = Math.min(1, camera.aspect / 1.55);
       // Campu visivu (and the speed widening) is for the street only: the cabin is stretched across and up by the same ratio the wider lens shrinks it, so it fills the screen as it does at 60 degrees
-      const fovK = Math.tan(camera.fov * Math.PI / 360) / Math.tan(COCKPIT_FOV * Math.PI / 360);
+      const fovK = Math.tan(camera.fov * Math.PI / 360) / Math.tan((forwardBus ? 67 : COCKPIT_FOV) * Math.PI / 360);
       cockpit.scale.set(horizontalScale * fovK, fovK, 1);
       if (busLength) busCabin.fit(horizontalScale);
       else if (!nativeDash) carCabin.fit(horizontalScale);
@@ -831,8 +836,43 @@ export function createVehicle(env) {
       return;
     }
     if (m === 2 && !walking) { // bonnet
-      const front = busLength ? busLength/2 + .15 : carViews ? Math.max(T.nose, (streetData?.length || rig.A.len || 3.6)*.28) : T.nose;
-      const eyeH = busLength ? busEye.y : T.eye;
+      const streetModel = streetData?.model || '';
+      const bike = rig.A.kind === 'bike';
+      const cart = /^(carrozza|carretto)/.test(streetModel) || curLook.type === 'sulky';
+      if (!carViews) {
+        // Open vehicles keep their own animated fork, instruments, reins
+        // and front bodywork. The eye travels with the frame during a lean.
+        const standing = /monopattino|e-scooter/.test(streetModel);
+        const cycle = /-bike$/.test(streetModel);
+        const bar = rig.tpl.spec.barPos;
+        const eye = cart ? 1.95 : bike ? (standing ? 1.61 : cycle ? 1.44 : bar[1]+.51) : 1.47;
+        const seat = cart ? -.86 : bike ? (streetVisual ? (cycle || standing ? -.46 : -.32) : bar[2]-.77) : .08;
+        fixedBody = streetVisual || rig.root;
+        if (streetVisual) {
+          camera.position.set(car.x+f.x*seat,streetVisual.position.y+eye,car.z+f.z*seat);
+          camera.quaternion.copy(streetVisual.quaternion);
+        } else {
+          const pivot=rig.tpl.spec.tiltPivot;
+          rig.tilt.localToWorld(camera.position.set(-pivot[0],eye-pivot[1],seat-pivot[2]));
+          rig.tilt.getWorldQuaternion(camera.quaternion);
+        }
+        camera.rotateY(Math.PI);
+        camera.rotateX(cart ? -.13 : bike ? -.245 : -.17);
+        if (bike && !streetVisual) {
+          riderDial ||= createRiderDial();
+          if (riderDial.root.parent !== rig.bar) rig.bar.add(riderDial.root);
+          riderDial.root.visible=true;
+          riderDial.root.position.set(0,curLook.type==='motorino' ? .075 : .12,-.075);
+          riderDial.update(car.vf);
+        }
+        camState.pos.copy(camera.position);
+        setNear(.065);
+        camState.init=true;
+        rig.driver.visible=false;
+        return;
+      }
+      const front = Math.max(T.nose, (streetData?.length || rig.A.len || 3.6)*.28);
+      const eyeH = T.eye;
       fixedBody = streetVisual || rig.root;
       camState.pos.set(car.x + f.x*front, rig.root.position.y + eyeH, car.z + f.z*front);
       camera.position.copy(camState.pos);

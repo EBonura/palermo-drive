@@ -324,7 +324,7 @@ export const VILLA_GARIBALDI = { name: 'Villa Garibaldi (giant ficus)', x: 672, 
 // balustrades; the two links (3 bays) have three great arched windows and, set back behind a terrace, a lower top floor with small arched windows; heavy cornices; flat roofs with a balustrade on
 // the end pavilions; on the centre an attic with the clock under a round crown; two flagpoles. Pink-ochre plaster and stone.
 // Not verified: the sides beyond the first three bays and the platforms (kept as plain wings), the back wall inside the arcade, the sculpture under the clock floor (a plain dark relief), exact
-// heights (read off the photos). The long bus shelter on the pavement is not built. The ring outline is the OSM relation r1223249; its notches are the set-back top floor of the links.
+// heights (read off the photos). The two canopy rows follow the May 2026 street reference. The ring outline is the OSM relation r1223249; its notches are the set-back top floor of the links.
 // ====================================================================================================
 const ST_P = pairsOf([457.4, 639.4, 469.9, 632.4, 472.4, 636.7, 484.4, 629.9, 481.6, 625.0, 490.0, 620.3, 500.6, 614.2, 502.9, 618.1, 514.1, 611.8, 511.4, 607.2, 524.6, 599.8, 544.8, 635.0, 549.3, 632.4, 554.2, 641.1, 560.8, 652.4, 558.0, 654.0, 578.2, 689.0, 575.7, 690.4, 573.5, 691.7, 562.1, 698.1, 541.9, 663.0, 539.3, 658.4, 502.8, 679.1, 505.4, 683.6, 526.4, 720.1, 516.2, 725.9, 511.5, 728.5, 491.3, 693.3, 486.6, 696.0, 480.9, 686.2, 475.4, 676.7, 480.7, 673.7, 467.2, 650.1, 464.5, 651.7]);
 const ST_H = pairsOf([482.4, 642.2, 517.6, 622.0, 532.2, 647.2, 497.0, 667.4]);
@@ -481,6 +481,45 @@ function* buildStazione() {
     if (sg > 0) ['#1f8a4c', '#f2efe8', '#cc3a34'].forEach((c, k) => bx('flat', M, x + 0.08 + k * 0.5, x + 0.58 + k * 0.5, 20.6, 22.2, 0.18, 0.22, { c, noao: true }));
     else bx('flat', M, x + 0.08, x + 1.58, 20.6, 22.2, 0.18, 0.22, { c: '#24509c', noao: true });
   }
+  // The service lane and through road are at local z=14 and 20.
+  // Leave the crossing at x=2 open and keep supports on the paving.
+  for (const island of [false,true]) {
+    const z=island ? 16.25 : 8.8, span=island ? 18 : 21;
+    const [wx,wz]=at(0,z), floor=groundY(wx,wz)-gy;
+    const top=floor+(island ? 3.68 : 3.32), width=island ? 1.31 : 1.48;
+    const metal='#393e42', edge='#616970';
+    const piece=(x,w,y,h,d,t,c)=>bx('flat',M,x-w/2,x+w/2,y,y+h,z+d-t/2,z+d+t/2,{c,noao:true});
+    if (island) piece(0,span*2+.6,floor-.35,.49,0,1.22,'#bcb5a4');
+    piece(0,span*2,top,.13,0,width*2,metal);
+    for (const side of [-1,1]) piece(0,span*2,top+.085,.076,side*width,.065,edge);
+    for(let i=-3;i<=3;i++){
+      const x=i*(span-.75)/3, [px,pz]=at(x,z);
+      const y=island ? floor+.14 : groundY(px,pz)-gy+.1;
+      const shaft=(lo,hi,r0,r1,c)=>cyl('flat',r1,r0,hi-lo,7,{M,p:[x,lo,z],c,open:true,noao:true});
+      shaft(y-.3,y+.29,.19,.17,edge);
+      shaft(y+.29,y+.37,.18,.105,metal);
+      shaft(y+.37,top-.24,.094,.075,metal);
+      shaft(top-.24,top,.085,.20,edge);
+      piece(x,.11,top-.065,.07,0,2*width,metal);
+      if(i===3)continue;
+      const mid=x+(span-.75)/6;
+      piece(mid,.81,top-.035,.037,0,.23,'#d7d4b9');
+      if(i===0)continue;
+      if(i===-3||i===2){
+        piece(mid,1.64,top-.92,.92,0,.12,metal);
+        for (const side of [-1,1]){
+          piece(mid,1.51,top-.85,.75,side*.065,.018,'#d2dce0');
+          piece(mid,1.51,top-.25,.15,side*.08,.018,'#294267');
+          for(let k=0;k<4;k++)piece(mid,1.29,top-.38-.12*k,.028,side*.08,.012,'#677686');
+        }
+      } else {
+        for(const dx of [-.78,.78])piece(mid+dx,.075,y-.12,.59,0,.38,metal);
+        for(let k=-1;k<=1;k++)piece(mid,2.18,y+.45,.062,k*.155,.142,'#6b4934');
+        piece(mid,2.15,y+.49,.34,-.21,.065,'#75533c');
+      }
+    }
+    yield* pauseModel();
+  }
   return yield* endSteps('Stazione Centrale');
 }
 const ST_WALLS = (() => {   // along the feet of the piers, and back down the two ends
@@ -488,6 +527,10 @@ const ST_WALLS = (() => {   // along the feet of the piers, and back down the tw
   for (const [x0, x1, zf] of ST_SEC) pts.push([x0 === -39 ? -39.3 : x0, zf + 0.12], [x1 === 39 ? 39.3 : x1, zf + 0.12]);
   pts.push([39.3, -1.5]);
   for (let i = 0; i < pts.length - 1; i++) { const a = wpt(ST_MID, ST_NX, ST_NZ, ...pts[i]), b = wpt(ST_MID, ST_NX, ST_NZ, ...pts[i + 1]); if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.2) out.push([r1(a[0]), r1(a[1]), r1(b[0]), r1(b[1])]); }
+  for(const z of [8.8,16.25])for(let i=-3;i<=3;i++){
+    const x=i*((z>10?18:21)-.75)/3;
+    out.push([...wpt(ST_MID,ST_NX,ST_NZ,x-.12,z),...wpt(ST_MID,ST_NX,ST_NZ,x+.12,z)]);
+  }
   return out;
 })();
 // skipIds: the station is in the map twice, the same outline with its courtyard (r1223249 and r4779720); with only the first hidden the second stood under the model

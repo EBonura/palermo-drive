@@ -293,7 +293,7 @@ const rectAt = (x0, x1, y0, y1, z) => [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x
 // roof's corners, one door on the kerb side (the driver's right, -x) behind the screen, luggage flaps low between the axles and the engine's louvres behind the rear
 // one, polished hub caps. The livery: three pale pink slashes that lean back across the rear half of each flank, the first right up to the eave, and the team's name
 // in gold under the windows ahead of them, as a row of seven gold blocks (no letters, no crest, no maker's badge).
-function coach() {
+function coach(touring = false) {
   const b = new MB({ cell: 0.12, grad: 0.08, dust: 0.1, dustTop: 0.5, age: 0, fade: 0 }), hw = 1.25, f = 5.9, C = [0, 1.8, 0], body = [WHITE, 1], flap = [col('#cfcfcf'), 1], glass = [col('#07090c'), 0], dark = [col('#0e0e10'), 0], dg = [col('#161c22'), 0], pink = [col('#f7b4d3'), 0], gold = [col('#e0b535'), 0];
   seat(b, COACH_CAB);
   const q = (pts, [c, t], ctr = C) => b.face(pts, ctr, c, t);
@@ -316,10 +316,22 @@ function coach() {
     q([[s * hw, yL, zc], [s * hw, yE, zc - rk(yE)], [s * xn, yE, f - rk(yE)], [s * xn, yL, f]], body);
     for (let i = 0; i < 3; i++) sp(s, [[2.47 - i * 1.5, 0.46], [2.47 - i * 1.5, 1.22], [1.01 - i * 1.5, 1.22], [1.01 - i * 1.5, 0.46]], flap, 0.006);                   // luggage flaps
     for (const z of [-3.5, -4.6]) sp(s, [[z, 0.7], [z, 1.26], [z - 1, 1.26], [z - 1, 0.7]], dark, 0.006);                                                              // the engine's louvres
+    if (touring) {
+      // Two waves below the panoramic windows and luggage-bay seams.
+      for (const [y,ink] of [[.91,'#175376'],[1.12,'#e29336']]) {
+        const wave = z => y + .33*Math.sin(z*.54);
+        for(let j=0;j<14;j++){
+          const a=4.36-j*.64,b=a-.64;
+          sp(s,[[a,wave(a)],[b,wave(b)],[b,wave(b)+.15],[a,wave(a)+.15]],[col(ink),0],.015);
+        }
+      }
+      for(const z of [-1.85,-.42,1.01,2.44])sp(s,[[z,.36],[z+.022,.36],[z+.022,1.28],[z,1.28]],dg,.018);
+    } else {
     for (let i = 0; i < 7; i++) sp(s, [[3.3 - i * 0.35, 1.38], [3.3 - i * 0.35, 1.68], [3.03 - i * 0.35, 1.68], [3.03 - i * 0.35, 1.38]], gold, 0.008);              // the name in gold
     for (const P of [[[0.8, y0], [-0.1, y0], [-1.25, 2.2], [-0.25, 2.2]], [[-0.25, 2.2], [-1.25, 2.2], [-2.5, 3.0], [-0.95, yE]],                                      // the three pink slashes, each bending back at its top
       [[-0.4, y0], [-1.2, y0], [-2.1, 1.6], [-1.25, 1.6]], [[-1.25, 1.6], [-2.1, 1.6], [-3.3, 2.3], [-1.9, 2.5]],
       [[-1.45, y0], [-2.08, y0], [-2.2, 0.9], [-1.84, 0.9]], [[-1.84, 0.9], [-2.2, 0.9], [-2.72, 1.16], [-3.6, 1.65], [-2.3, 1.55]]]) sp(s, P, pink, 0.012);
+    }
     q(rectAt(s * 0.84 - 0.2, s * 0.84 + 0.2, 0.72, 0.92, f + 0.012), [LAMP, 0]);                                                                                           // lamps
     q(rectAt(s * (hw - 0.17) - 0.09, s * (hw - 0.17) + 0.09, 1.0, 1.72, -f - 0.012), [TAIL, 0]);
     const ax = s * (hw - 0.02), ay = 3.08, az = zc - rk(3.08), mx = s * (hw + 0.34), my = 2.84, mz = f + 0.22, t = 0.045, ring = (x, y, z) => [[x - t, y - t, z], [x + t, y - t, z], [x + t, y + t, z], [x - t, y + t, z]];
