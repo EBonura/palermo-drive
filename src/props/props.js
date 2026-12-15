@@ -182,7 +182,7 @@ class MB {
 // Keep wild plants out of the paved strip between the Foro pedine.
 for (let i=0;i<PALETTI.length;i+=2) WEED_CLEAR.push([PALETTI[i],PALETTI[i+1],1.35]);
 const MODELS = {}; // name -> { geo, mat: 'std'|'dbl', tint }
-export { MODELS as PROP_MODELS };   // (read by tools/munnizza-preview.html)
+export { MODELS as PROP_MODELS, MATS as PROP_MATERIALS };   // (read by tools/munnizza-preview.html)
 const SPRITE_COLS = 8, SPRITE_ROWS = 3;   // the strip of 2D plants: name -> [column, row, size in metres]
 const SPRITES = { spr_grass: [0, 0, 1.3], spr_grass_b: [1, 0, 1.1], spr_oats: [2, 0, 1.6], spr_weed: [3, 0, 1.6], spr_weed_b: [4, 0, 1.7], spr_cane: [5, 0, 3.6], spr_cane_b: [6, 0, 3.2], spr_cane_c: [7, 0, 3.6],
   spr_bush: [0, 1, 2.3], spr_lentisk: [1, 1, 2.4], spr_pear: [2, 1, 2.4], spr_pear_b: [3, 1, 2.0], spr_fennel: [4, 1, 2.3], spr_fennel_b: [5, 1, 2.1], spr_thistle: [6, 1, 1.7], spr_agave: [7, 1, 1.9],
@@ -1253,7 +1253,7 @@ if ( vMapUv.x >= 0.0 ) diffuseColor *= sampledDiffuseColor;`)
 }
 // Grass never collides or rotates independently. Store position, size, tint and
 // atlas index directly, without composing a matrix for every blade.
-function scrubBatch(e){
+export function scrubBatch(e){
   const n=e.m.length/5, plant=new Float32Array(n*4), tint=new Uint8Array(n*4);
   const g=new THREE.InstancedBufferGeometry(), quad=MODELS.spr.geo;
   // The tile owns these buffers, including the four corners. Disposing
@@ -4710,25 +4710,33 @@ function markTree(mesh) {
   mesh.userData.viewMaterial = mesh.material;
 }
 
+// Keep the inspection tools and streamed cells on the same geometry.
+export function prepareProp(name) {
+  const M = MODELS[name];
+  if (!M.indexed) {
+    M.indexed = true;
+    for (const g of [M.geo, M.lo, M.lo2]) if (g && !g.index) {
+      weldModel(g);
+      compactFurniture(M, g);
+    }
+    if (M.palette) for (const g of new Set(M.streetLevels)) {
+      if (g !== M.geo) compactFurniture(M, weldModel(g));
+    }
+    if (M.parked) compactParked(M.geo);
+  }
+  if (M.parked) M.streetLevels ||= budgets.map((target,tier) => name==='scooter' && tier>=3
+    ? compactParked(weldModel(parkedScooter(scooterLevel(tier).clone()))) : distanceMesh(M.geo,target));
+  return M;
+}
+
 // Turns the generated buckets into InstancedMeshes (one per model and 250 m cell) under `parent`.
 function* instantiate(res, parent, BUD) {
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   const meshes = [], meshOf = {}, geos = []; let tris = 0, total = 0;
   for (const [name, cells] of Object.entries(res.buckets)) {
-    const M = MODELS[name];
     // Share exactly matching corners once per model, across every instance
     // and cell. Do this before creating the first mesh, never after upload.
-    if (!M.indexed) {
-      M.indexed = true;
-      for (const g of [M.geo, M.lo, M.lo2]) if (g && !g.index) {
-        weldModel(g);
-        compactFurniture(M, g);
-      }
-      if (M.palette) for (const g of new Set(M.streetLevels)) {
-        if (g !== M.geo) compactFurniture(M, weldModel(g));
-      }
-      if (M.parked) compactParked(M.geo);
-    }
+    const M = prepareProp(name);
     const per = (M.geo.index || M.geo.attributes.position).count / 3;
     for (const [ckey, e] of cells.entries()) {
       const n = e.m.length / 5;
@@ -4766,8 +4774,6 @@ function* instantiate(res, parent, BUD) {
         if (M.parked) {
           // One physics slot per vehicle. The view builds draw lists per
           // level, so no distance-switched copies of entire street blocks.
-          M.streetLevels ||= budgets.map((target,tier) => name==='scooter' && tier>=3
-            ? compactParked(weldModel(parkedScooter(scooterLevel(tier).clone()))) : distanceMesh(M.geo,target));
           im.userData.streetNear = M.geo;
           im.userData.streetSpan = vehicleSpan(M.geo);
           if (PLOD !== 'none' && PLOD !== 'nocars' && vehicleLOD) im.userData.streetLevels = M.streetLevels;
