@@ -228,6 +228,7 @@ export function createNavigationPhone(parent) {
   };
 }
 
+// Positive steer is left, counterclockwise around camera-local +Z.
 export function createCarCabin(parent) {
   const root = composeOverlay(parent, cabins.car);
   const wheel = root.getObjectByName('cockpit-car-wheel');
@@ -237,7 +238,7 @@ export function createCarCabin(parent) {
     root,
     fit,
     update(car) {
-      wheel.rotation.z = -car.steer * 1.5;
+      wheel.rotation.z = car.steer * 1.5;
       needle.rotation.z = -Math.PI * (.75 + 1.5 * Math.min(1, Math.abs(car.vf || 0) * 3.6 / 200));
     },
     dispose() { if (!disposed) { disposed = true; root.userData.dispose(); } },
@@ -257,7 +258,7 @@ export function createBusCabin(parent) {
     fit,
     update(car, units, now = performance.now()) {
       if (disposed) return;
-      wheel.rotation.z = -car.steer * 2.2;
+      wheel.rotation.z = car.steer * 2.2;
       const mph = units === 'mph';
       const speed = Math.round(Math.abs(car.vf) * (mph ? 2.237 : 3.6));
       const drive = car.vf < -0.3 ? 'R' : 'D';
@@ -290,11 +291,23 @@ export function createCockpitMirrors(parent) {
     depthBuffer: true,
     stencilBuffer: false,
   });
+  // Treat this as a second display, like an XR eye. In Three r187 this
+  // selects the main view's tone mapping and sRGB programs instead of
+  // linking a second set of world shaders for a linear offscreen pass.
+  // The framebuffer stores display-encoded bytes in RGBA8.
+  target.isXRRenderTarget = true;
+  target.texture.colorSpace = THREE.SRGBColorSpace;
+  target.texture.internalFormat = 'RGBA8';
   const rear = new THREE.PerspectiveCamera(42, width / height, 0.45, 85);
   rear.userData.cockpitMirror = true;
   // Both variants use the same rear view. Keep one frame batch and one
   // sampled batch each. Only resize their small arrays on aspect changes.
   const backing=overlay(materials.backing), feed=overlay({map:target.texture});
+  // Decode the display bytes once before the overlay's output transform.
+  feed.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\ndiffuseColor = sRGBTransferEOTF(diffuseColor);');
+  };
   const root=new THREE.Group();
   root.name=name;
   parent.add(root);
@@ -366,30 +379,11 @@ export function createCockpitMirrors(parent) {
   let lastFrame = -Infinity;
   let rearOffset = 1.4;
   let disposed = false;
-  let warmed = false;
   const refreshInterval = 1000 / displays.mirrors.refreshHz;
   const needsFrame = now => !disposed && now - lastFrame >= refreshInterval;
   return {
     root,
     needsFrame,
-    prewarm(renderer, scene) {
-      if (warmed || disposed || !renderer || !scene) return;
-      warmed = true;
-      const prev = renderer.getRenderTarget();
-      const visible = root.visible;
-      root.visible = false;
-      try {
-        renderer.setRenderTarget(target);
-        if (typeof renderer.compileAsync === 'function') {
-          renderer.compileAsync(scene, rear).catch(() => {});
-        } else if (typeof renderer.compile === 'function') {
-          renderer.compile(scene, rear);
-        }
-      } finally {
-        renderer.setRenderTarget(prev);
-        root.visible = visible;
-      }
-    },
     setBusLength(length,ratio=1) {
       if(layoutScale!==ratio){
         carMirrors.fit(ratio);busMirrors.fit(ratio);
@@ -432,4 +426,33 @@ export function createCockpitMirrors(parent) {
       target.dispose();
     },
   };
+}
+
+// A small dial fixed to the moving steering head. Paint the face once,
+// rotate just the needle. One shared assembly follows the active bike.
+export function createRiderDial() {
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=128;
+  const g=canvas.getContext('2d');
+  g.translate(64,64);
+  for (const [r,c] of [[64,'#171b20'],[59,'#aeb4ac'],[55,'#f3e2c0']]) {
+    g.beginPath(); g.arc(0,0,r,0,2*Math.PI); g.fillStyle=c; g.fill();
+  }
+  g.textAlign='center';
+  g.font='bold 12px sans-serif';
+  for(let i=0;i<=24;i++) {
+    const angle=(.75+1.5*i/24)*Math.PI;
+    g.fillStyle=i>20?'#ac361c':'#242731';
+    g.save(); g.rotate(angle); g.fillRect(i%4?46:41,-1,i%4?6:11,3); g.restore();
+    if(!(i%4)) g.fillText(String(i*5),31*Math.cos(angle),31*Math.sin(angle)+4);
+  }
+  g.fillText('km/h',0,35);
+  const map=new THREE.CanvasTexture(canvas);
+  map.colorSpace=THREE.SRGBColorSpace;
+  const root=new THREE.Mesh(new THREE.PlaneGeometry(.125,.125),new THREE.MeshBasicMaterial({map,alphaTest:.5}));
+  const hand=new THREE.Mesh(new THREE.PlaneGeometry(.052,.004).translate(.018,0,.002),new THREE.MeshBasicMaterial({color:0xb43616}));
+  root.add(hand);
+  root.rotation.x=.94;
+  root.rotation.y=Math.PI;
+  return {root, update(speed){hand.rotation.z=-Math.PI*(.75+1.5*Math.min(1,Math.abs(speed)*3.6/120));}};
 }

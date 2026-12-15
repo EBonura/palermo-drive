@@ -22,7 +22,7 @@ import { RELAY_URL } from './relay-url.js';
 import { createReach, describe, TEXT } from './status.js';   // why there is nobody: the relay is full, over for today, or cannot be reached
 import { IN, AUDIENCE_LOW, packInfo, helloFrame, infoFrame, partsFrame, sayFrame, toFrame, rosterFrame, stateFrame, readState, parseFrame, toBytes, cleanName as clean } from './wire.js';
 import { garage, VEHICLES, LIVERIES, partCodes, partsFromCodes } from '../garage/garage.js';
-import { FOOT, streetCode, streetModel, packColor, unpackColor } from './street-codes.js';   // on foot, or a street vehicle, in the info's vehicle byte
+import { FOOT, vehicleTypeForStreetModel, streetCode, streetModel, packColor, unpackColor } from './street-codes.js';   // on foot, or a street vehicle, in the info's vehicle byte
 import { townAt } from '../city/districts.js';
 import { createGuide } from '../guide/route-guide.js';
 import { areaAt } from '../city/danger.js';
@@ -162,7 +162,11 @@ export function createOnline(env) {
   // and leave a pending change dirty until the relay cooldown and send succeed.
   let partsDirty = true, partsType;
   garage.onChange(() => { partsDirty = true; });
-  const myParts = () => partCodes(car.type, VEHICLES.some(v => v.id === car.type) ? garage.partsOf(car.type) : null);   // the parts the car on the street wears
+  function streetParts(model, codes) {
+    const { fly, swim } = partsFromCodes(vehicleTypeForStreetModel(model), codes);
+    return { ...(fly && { fly }), ...(swim && { swim }) };
+  }
+  const myParts = () => partCodes(car.type, env.vehicle?.borrowed?.() ? env.vehicle.borrowedParts() : VEHICLES.some(v => v.id === car.type) ? garage.partsOf(car.type) : null);   // the parts the car on the street wears
   const infoKey = () => myName + '|' + vehId() + '|' + livId();
   let sentInfoKey = '', infoAt = -1e9;
   function sendParts(now) {
@@ -176,7 +180,7 @@ export function createOnline(env) {
   }
   function sendInfo(now) {   // the name, vehicle or livery changed: once, and not faster than the relay allows
     const key = infoKey(); if (key === sentInfoKey || now - infoAt < INFO_GAP_MS) return;
-    if (tx(infoFrame(packInfo(vehId(), livId(), myName)))) { sentInfoKey = key; infoAt = now; }
+    if (tx(infoFrame(packInfo(vehId(), livId(), myName)))) { sentInfoKey = key; infoAt = now; partsDirty = true; }
   }
   // what the car is doing, for the prediction the receiver makes: how fast the heading turns and the speed changes, smoothed over about 80 ms of frames
   const kin = { t: 0, th: 0, v: 0, w: 0, a: 0 };
@@ -327,7 +331,7 @@ export function createOnline(env) {
     }
     if (f.type === IN.PARTS) {   // what a player we hold wears; kept as sent and cleaned for its vehicle whenever it is used
       const q = others.get(f.handle); if (!q) { stats.rxDropped++; return; }
-      q.codes = f.codes; q.parts = VEHICLES.some(v => v.id === q.vehicle) ? partsFromCodes(q.vehicle, q.codes) : {};   // on foot or in a street vehicle: no Garage parts
+      q.codes = f.codes; q.parts = q.vehicle?.startsWith?.('street:') ? streetParts(q.vehicle.slice(7), q.codes) : VEHICLES.some(v => v.id === q.vehicle) ? partsFromCodes(q.vehicle, q.codes) : {};
       if (q.shown) redraw(q);
       return;
     }
@@ -360,7 +364,7 @@ export function createOnline(env) {
     const sm = streetModel(f.info.vehicle), v = VEHICLES[f.info.vehicle] || VEHICLES[0];   // untrusted: an unknown vehicle is the lapa, an unknown livery its first
     p.fight = f.info.vehicle === FOOT ? f.info.livery : 0;   // on foot the livery byte says whether a Sciarra is open, and against whom (src/sciarra/watch.js)
     if (f.info.vehicle === FOOT) { p.vehicle = 'foot'; p.livery = 0; p.parts = {}; }   // on foot: a person (src/online/remotes.js)
-    else if (sm) { p.vehicle = 'street:' + sm; p.livery = unpackColor(f.info.livery); p.parts = {}; }   // a stolen street vehicle, its colour in the livery byte
+    else if (sm) { p.vehicle = 'street:' + sm; p.livery = unpackColor(f.info.livery); p.parts = streetParts(sm, p.codes); }   // a stolen street vehicle, its colour in the livery byte
     else { p.vehicle = v.id; p.livery = f.info.livery < LIVERIES[v.id].length ? f.info.livery : 0; p.parts = partsFromCodes(p.vehicle, p.codes); }
     p.name = f.info.name || 'Player';
     if (p.shown) redraw(p);

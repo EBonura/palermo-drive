@@ -92,6 +92,7 @@ TYPES.apePol = { model: 'apePol', L: 3.2, W: 1.4, mass: 0.9, circ: [[0.8, 0.78],
 // Lookouts and the team bus (src/traffic/gags.js)
 TYPES.monopattino = { model: 'monopattino', L: 1.2, W: 0.55, mass: 0.2, circ: [[0.3, 0.4], [-0.2, 0.4]], vf: 1.15, a: 3.0, T: 0.7, s0: 1.0, rmin: 2.2, scooter: true, ped: true, hy: 1.95,
   cols: [['#c23b3b', 2], ['#2f6f9a', 2], ['#2a2a2c', 2], ['#d8c36a', 1], ['#5a7a4a', 1], ['#e8559a', 1]] };
+TYPES.tourCoach = { ...TYPES.bus, model:'tourCoach', transit:false, minW:6.5, cols:[['#fffef2',4],['#bdcfdf',2],['#ded1ae',1]] };
 TYPES.teamBus = { ...TYPES.bus, model: 'teamBus', cols: [['#3c3c40', 1]] };   // the team's coach, matt black
 TYPES.arrotino = { ...TYPES.apeCrate, cols: [['#c2362c', 1]], vcap: 7 };   // l'arrotino, the knife-grinder (src/traffic/arrotini.js, his loudspeaker is src/audio/city-audio.js): an Ape that goes round a loop of its own
 // u bummularu, the gas seller (assets/traffic/models.js scooterGas, apeGas): a vespa with a bottle strapped over the tail, or an Ape full of bottles; both call out (src/traffic/vendors.js)
@@ -545,7 +546,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     vs.push(v); counts[name] = (counts[name] || 0) + 1;
     return true;
   }
-  let busCand = [], busStopCand = [], nextBus = 0, target = 30;
+  let busCand = [], busStopCand = [], nextCoach = 0, nextBus = 0, target = 30;
   function rebuildBusCandidates(cx, cz) {
     busCand.length = 0; busStopCand.length = 0;
     for (const pl of PLANS) for (let i = 0; i < pl.edges.length; i++) {
@@ -557,6 +558,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (!cands && !busCand.length) return false;
     const list = cands || (name === 'bus' && busStopCand.length && Math.random() < 0.7 ? busStopCand : busCand); // most buses start a little before a stop
     const [pl, i] = list[(Math.random() * list.length) | 0], e = pl.edges[i];
+    if (name === 'tourCoach' && (e.w < 6.5 || e.len < 18 || e.ped)) return false;
     const ty = name === 'bus' && ((pl.old ??= ROWS[pl.row]?.ref === '806') || Math.random() < 0.2) ? TYPES.busOld : TYPES[name];   // the 806 is always the old cream bus, and one in five elsewhere
     const t = ty.L * 0.5 + 1 + Math.random() * Math.max(0, e.len - ty.L - 2);
     const x = NX[e.a] + e.dx * t + e.rx * Math.min(e.w / 4, 2.6), z = NZ[e.a] + e.dz * t + e.rz * Math.min(e.w / 4, 2.6);
@@ -571,6 +573,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       lat: 0, latT: 0, drv: 0.92 + Math.random() * 0.16, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0,
       col: pickW(ty.colObjs), age: 0, blocker: null, plan: pl, cur: i, pidx: i, si: name === 'bus' ? si : pl.stops.length, dwell: 0,
     };
+    // Start on a verified bus corridor, then choose turns freely.
+    if (name === 'tourCoach') v.plan = null;
     extendRoute(v); vs.push(v); counts[name] = (counts[name] || 0) + 1;
     return v;
   }
@@ -879,7 +883,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       let vt = factor === 0 ? 99 : Math.max(3.2, vbase * factor);
       if (k === 0 && ek.slowJ) vt = Math.min(vt, ek.giveWay ? 5.5 : 7.5);
       vt = Math.min(vt, en.v * ty.vf * 1.05 * bo, ty.vcap * bo);
-      v0 = Math.min(v0, Math.sqrt(vt * vt + 6 * Math.max(0, dist - L2)));
+      v0 = Math.min(v0, Math.sqrt(vt * vt + (ty.bus ? 3.6 : 6) * Math.max(0, dist - L2)));
       dist += en.len;
       if (dist > 70) break;
     }
@@ -1021,11 +1025,15 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const pl = v.plan, n = pl.edges.length;
       let st = pl.stops[v.si];
       while (st && st.i < v.cur) st = pl.stops[++v.si];
-      if (st) for (let k = 0, d0 = -v.t; k < 3 && k < route.length; k++) {
+      if (st) for (let k = 0, d0 = -v.t; k < route.length && d0 < 70; k++) {
         if ((v.cur + k) % n === st.i) {
           const gap = d0 + st.t - L2 + 3.5;
           if (gap < -2) v.si++;
-          else if (gap < 70) { interact(leader, ty, sp, sab, ot, gap, 0, null); if (sp < 0.4 && gap < 4) { v.dwell = 6 + Math.random() * 6; dispatchEvent(new CustomEvent('pd-bus-stop', { detail: { x: v.x, z: v.z, h: v.h, t: v.dwell } })); } }   // the people at the stop get on (src/streetlife/pedestrians.js)
+          else if (gap < 70) {
+            // Brake comfortably from the approach, then let the normal
+            // car-following controller position the door at the pole.
+            v0 = Math.min(v0, Math.sqrt(3.2 * Math.max(0, gap-ty.s0)) + .65);
+            interact(leader, ty, sp, sab, ot, gap, 0, null); if (sp < 0.4 && gap < 4) { v.dwell = 6 + Math.random() * 6; dispatchEvent(new CustomEvent('pd-bus-stop', { detail: { x: v.x, z: v.z, h: v.h, t: v.dwell } })); } }   // the people at the stop get on (src/streetlife/pedestrians.js)
           break;
         }
         d0 = k === 0 ? rem : d0 + route[k].len; // distance to the start of route[k + 1]
@@ -1473,6 +1481,16 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       rebuildBusCandidates(cx, cz);
       for (let k = 0; k < 8; k++) if (trySpawnBus()) break;
     }
+    // Allow a second coach in busy areas, within the existing traffic budget.
+    // Unlike an AMAT service it follows the bus road graph without a stop plan.
+    if (time >= nextCoach && (counts.tourCoach || 0) < (target >= 30 ? 2 : 1) && vs.length < target && candEdges.length) {
+      let coach = spawnOffscreen('tourCoach', R_SPAWN_MIN, R_KEEP_UNSEEN - 10, (_x,_z,e)=>e.len>21 && e.w>=7);
+      if (!coach && PLANS.length) {
+        rebuildBusCandidates(cx,cz);
+        for (let k=0;k<8 && !coach;k++) coach=trySpawnBus('tourCoach');
+      }
+      nextCoach = time + (coach ? 4 + 3*Math.random() : 1.8);
+    }
     const deficit = target - vs.length;
     if (deficit > 0) {
       let tries = deficit > 12 ? 40 : 6, made = deficit > 12 ? 10 : 2;
@@ -1832,7 +1850,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (model === 'teamBus' && SIGN_T) extras.push({ geometry: SIGN_T.geometry, material: SIGN_T.material, row: TEAM_ROW });
       if (model === 'apePol') extras.push({ geometry: DECAL.geometry, material: DECAL.material });
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
-      return { model, geometry: plain(model), material: MAT, extras };
+      const ty = TYPES[model === 'carrozzaTour' ? 'carrozza' : model];
+      return { model, length: ty?.L, width: ty?.W, line: (model === 'bus' || model === 'busOld') ? ROWS[0] : undefined, geometry: plain(model), material: MAT, extras };
     },
     takeVehicle(v) {
       const i = vs.indexOf(v); if (i < 0 || v.dead || v.fly || !MODELS[v.ty.model]) return null;
@@ -1843,7 +1862,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
       const deckY = v.route[0]?.br ? topY(v.x, v.z) : NaN;
       const y = Number.isFinite(deckY) ? deckY : groundY(v.x, v.z);
-      const stolen = { model, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: plain(model), material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
+      const stolen = { model, line: (model === 'bus' || model === 'busOld') ? ROWS[v.plan?.row ?? v.row ?? 0] : undefined, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: plain(model), material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
       // taking a patrol's car brings the police (at least three sirens); taking a picciotto's scooter counts with his quarter, not with them
       if (v.cop && v.cop.mob) dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind: 'steal', amt: 8 } }));
       else if (v.cop || model === 'polizia' || model === 'carab' || model === 'apePol') police.chaos('steal');

@@ -41,6 +41,17 @@ if ( rkY > 40.0 && rkS > 0.01 ) {
   float scree = smoothstep(.54,.86,grit.a + .21 * mass.r - .23 * bush) * smoothstep(.09,.25,rkS);
   scrub = mix(scrub,vec3(.39,.343,.271),scree * (1. - rkRd));
   rock = mix(rock, scrub, .71 * bush * (joint + ledge * .37) * (1. - smoothstep(.33,.72,rkS)));
+  // Ciaculli below Monte Grifone: broad patches of low scrub give way
+  // to pale, tilted limestone beds. Reuse the three resident noise reads.
+  float ridge = smoothstep(140.,480.,rkY);
+  float basin = smoothstep(.21,.68,mass.b + .22 * (grit.a-.5));
+  float strata = abs(fract((rkY + .11*HPOS.x - .07*HPOS.z)/19. + .42*seams.r + .12*grit.r)-.5);
+  float seam = (1.-smoothstep(.025,.15+smoothstep(400.,850.,rkY)*.05,strata)) * (.25+.75*mass.a);
+  rock = mix(rock,vec3(.59,.54,.46)*(.72+.44*grit.r),(.25+.32*ridge)*basin);
+  rock *= 1.05-.29*seam-.15*split;
+  scrub = mix(scrub,vec3(.039,.068,.018)*(.68+.68*grit.a),basin*(1.-.74*ridge)*.72);
+  scrub = mix(scrub,vec3(.32,.255,.14),ridge*(1.-basin)*.45);
+  rkRelief.y -= seam*.16*rkR;
   if (rkRd > .01) {
     // Road benches remain earth even on the steepest mountain roads.
     vec3 earth = mix(vec3(.12,.085,.052),vec3(.26,.19,.12),muck);

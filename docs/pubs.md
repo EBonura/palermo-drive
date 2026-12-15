@@ -374,5 +374,6 @@ Closed or moved: none of the twelve is closed. Santa Monica (Via Enrico Parisi 7
 ## 15. Beta Cocktails Laboratory (@beta.palermo)
 
 - Via Malta 25, confirmed by the project owner. [Restaurant Guru](https://restaurantguru.it/Beta-Coktails-Laboratory-Palermo) connects the handle to the address. [SiiFree](https://www.siifree.it/aperitivi/beta-cocktails-laboratory) gives the approximate pin and photos. The baked door uses the nearest suitable game façade on Via Malta.
-- The second SiiFree photo shows a tall glass front with white lettering, a cream surround, a planter, a small table, blue and pink light strips. The front is drawn in code using these references. No photos are included.
+- The venue supplied six photographs and its logo. Three glazed bays wrap around the corner from the Via Malta entrance with “LASCIATE OGNI PREGIUDIZIO VOI CH’ENTRATE” above the door. The artwork, including the linked lettering, is drawn in code. No photos are included.
+- The entrance is shifted 6.5 m along w279883051 to meet the corner. The return ring is projected onto Via Malta from that entrance. Reserve the side terrace for Beta’s black tables and planters in the prop generator.
 - Game hours 18:30–02:00 and a fictional hunt for six shakers from 19:00. These timings are for gameplay.

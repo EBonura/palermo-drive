@@ -1,3 +1,4 @@
+import { vehicleTypeForStreetModel } from './online/street-codes.js';
 import { cassaroContact } from './render/cassaro.js';
 import './diag/gl-recorder.js';   // first of all: with ?glrec it wraps the WebGL contexts before any is made (it does nothing without the parameter)
 import { canvasStats } from './diag/canvas-tally.js';   // first of all: notes every canvas, for the ?coords box
@@ -659,16 +660,6 @@ function closestParkedCar(radius = 3.1) {
   for (let i = 0; i < n; i++) { const p = around[i], d = (p.x - car.x) ** 2 + (p.z - car.z) ** 2; if (d < bd) { bd = d; best = p; } }
   return best;
 }
-function vehicleTypeForStreetModel(model) {
-  if (/^(vespa|vespaB|bummularu|bummularuB)$/.test(model)) return 'vespa';
-  if (/motorino|monopattino|e-scooter|-bike$/.test(model)) return 'motorino';   // (the electric scooters and the bicycles of the traffic's two-wheelers)
-  if (/-moto$/.test(model)) return 'vespa';
-  if (/scooter/.test(model)) return 'scooterone';
-  if (/^(ape|apetaxi|apePick|apeCrate|apeFrutta|apeSfincione|apeFood|apePol|apeBummuli)$/.test(model)) return 'calessino';
-  if (/^(bus|busOld|teamBus)$/.test(model)) return 'autobus';   // a bus drives as a bus (it drove as the Lapa 50: the owner, 5 December 2026, "it drives like an elongated car")
-  if (model === 'van') return 'lapa50';
-  return 'tascia';
-}
 function closestStealableVehicle(preferred = null) {
   let best = null, bd = Infinity;
   const playerY = groundY(car.x, car.z) + (car.deck || 0);
@@ -1297,7 +1288,10 @@ if (world) world.hurry = 2;   // 2: the long build budget of the first loading s
     return requestAnimationFrame(() => waitForCity(t0, calm));
   }
   if (world) world.hurry = false;
-  if (params.get('warm') !== 'off') signage.warm(renderer);
+  if (params.get('warm') !== 'off') {
+    signage.warm(renderer);
+    vehicle.warmCabin(renderer);
+  }
   const el = document.getElementById('loading');
   loadingUp = false;
   titleT0 = performance.now();
@@ -1493,6 +1487,8 @@ function frame(now) {
   if (loadingUp && LOAD_DRAW_MS > 0) { const tn = performance.now(); if (tn - loadDrawn < LOAD_DRAW_MS) { propsApi.pump?.(camera); return; } loadDrawn = tn; }
   if (!game.noRender) {
     vehicle.drawCockpitDisplays(renderer, radio?.view, now, pedestrians.draw, minimap, hudStreet || hudLand, game.settings.units);
-    drunk.render(renderer, scene, camera, !!freeCam);
+    const body = vehicle.beginBodyLens();
+    try { drunk.render(renderer, scene, camera, !!freeCam); }
+    finally { vehicle.endBodyLens(body); }
   }
 }

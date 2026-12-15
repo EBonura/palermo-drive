@@ -95,20 +95,20 @@ function monopattino() {
   b.hexa([[-0.07, 0.1, -0.3], [0.07, 0.1, -0.3], [0.07, 0.1, 0.28], [-0.07, 0.1, 0.28], [-0.09, 0.19, -0.36], [0.09, 0.19, -0.36], [0.09, 0.19, 0.34], [-0.09, 0.19, 0.34]], WHITE, 1);   // deck (its top 0.19 up)
   b.hexa([[-0.05, 0.19, -0.36], [0.05, 0.19, -0.36], [0.05, 0.21, -0.3], [-0.05, 0.21, -0.3], [-0.05, 0.2, -0.6], [0.05, 0.2, -0.6], [0.05, 0.24, -0.58], [-0.05, 0.24, -0.58]], DARK, 0);   // rear mudguard
   b.hexa([[-0.03, 0.13, 0.3], [0.03, 0.13, 0.3], [0.03, 0.13, 0.4], [-0.03, 0.13, 0.4], [-0.03, 0.26, 0.4], [0.03, 0.26, 0.4], [0.03, 0.26, 0.5], [-0.03, 0.26, 0.5]], WHITE, 1);          // the neck up to the head tube
-  b.hexa([[-0.025, 0.22, 0.44], [0.025, 0.22, 0.44], [0.025, 0.22, 0.5], [-0.025, 0.22, 0.5], [-0.022, 0.72, 0.4], [0.022, 0.72, 0.4], [0.022, 0.72, 0.45], [-0.022, 0.72, 0.45]], alu, 0);   // stem
+  b.hexa([[-0.025, 0.22, 0.44], [0.025, 0.22, 0.44], [0.025, 0.22, 0.5], [-0.025, 0.22, 0.5], [-0.022, 1.12, 0.4], [0.022, 1.12, 0.4], [0.022, 1.12, 0.45], [-0.022, 1.12, 0.45]], alu, 0);   // stem
   b.hexa([[-0.04, 0.2, 0.42], [0.04, 0.2, 0.42], [0.04, 0.22, 0.6], [-0.04, 0.22, 0.6], [-0.04, 0.24, 0.42], [0.04, 0.24, 0.42], [0.04, 0.25, 0.58], [-0.04, 0.25, 0.58]], DARK, 0);         // front mudguard
-  b.box(-0.29, 0.29, 0.70, 0.75, 0.39, 0.45, DARK);                                    // handlebar
-  b.box(-0.03, 0.03, 0.56, 0.63, 0.43, 0.48, LAMP);                                    // head lamp
+  b.box(-0.29, 0.29, 1.10, 1.15, 0.39, 0.45, DARK);                                    // handlebar
+  b.box(-0.03, 0.03, 0.96, 1.03, 0.43, 0.48, LAMP);                                    // head lamp
   b.face([[-0.05, 0.2, -0.602], [0.05, 0.2, -0.602], [0.05, 0.24, -0.602], [-0.05, 0.24, -0.602]], [0, 0.2, 0], col('#9a1b1b'), 0);
   b.box(-.079,.079,.19,.195,-.315,.268,DARK);
-  b.box(-.036,.036,.674,.754,.381,.461,alu);
+  b.box(-.036,.036,1.074,1.154,.381,.461,alu);
   for(const s of [-1,1]){
     const x=s*.044;
     const fork=b.t.length;
     b.box(x-.009,x+.009,.106,.223,.432,.479,alu);
     b.axle(fork,0,.46,.11,2);
     b.box(x-.009,x+.009,.087,.168,-.465,-.26,DARK);
-    b.cyl(s*.221,.725,.42,.037,.121,col('#222226'),0,10);
+    b.cyl(s*.221,1.125,.42,.037,.121,col('#222226'),0,10);
     b.cyl(x,.11,.46,.024,.022,col('#e8891c'),0,8);
     b.box(s*.081-.006,s*.081+.006,.148,.164,-.236,.185,alu);
   }
@@ -124,5 +124,5 @@ export const buildPolizia = () => polizia().geometry();
 // One patrol car on its own, without a cabin: the one the player has taken (src/traffic/traffic.js takeVehicle).
 export function buildPoliceModel(name) { return name === 'polizia' ? polizia().geometry() : name === 'carab' ? carab().geometry() : null; }
 export function buildPoliceModels() {
-  return { polizia: polizia().geometry(), carab: carab().geometry(), apePol: apePol().geometry(), monopattino: monopattino().geometry(), teamBus: teamBus().geometry() };
+  return { polizia: polizia().geometry(), carab: carab().geometry(), apePol: apePol().geometry(), monopattino: monopattino().geometry(), teamBus: teamBus().geometry(), tourCoach: coach(true).geometry() };
 }

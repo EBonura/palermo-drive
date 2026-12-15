@@ -237,7 +237,7 @@ export const PUBS = [
   {
     id: 'beta', name: 'Beta Cocktails Laboratory', sub: 'Via Malta 25', real: true,
     lat: 38.1159343, lon: 13.3645774, onStreet: 'Via Malta', src: 'Venue listing and doorway photo, docs/pubs.md section 15',
-    front: 'beta', open: [18.5, 2],
+    front: 'beta', along: -6.5, roadAtDoor: true, open: [18.5, 2],
     crowd: { mix: { young: 0.5, night: 0.3, tourists: 0.2 }, night: 6, day: 0, r: 2.1 },
     caller: 'nightgirl2',
     errand: {

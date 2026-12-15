@@ -59,10 +59,10 @@
 
       { "size": [0.48, 0.13, 0.05], "position": [-0.35, -0.52, -1.52], "material": "rim", "order": 1001 },
       { "name": "cockpit-car-steering-column", "geometry": "cylinder", "size": [0.045, 0.065, 0.33, 12], "position": [-0.30, -0.405, -1.26], "rotation": [1.4207963267948966, 0, 0], "material": "rim" },
-      { "size": [0.12, 0.014, 0.014], "position": [-0.46, -0.39, -1.22], "rotation": [0, 0, -0.14], "material": "rim", "order": 1002 },
-      { "size": [0.12, 0.014, 0.014], "position": [-0.14, -0.39, -1.22], "rotation": [0, 0, 0.14], "material": "rim", "order": 1002 },
+      { "size": [0.12, 0.014, 0.014], "position": [-0.30, -0.47, -1.22], "rotation": [0, 0, -0.14], "material": "rim", "order": 1002 },
+      { "size": [0.12, 0.014, 0.014], "position": [0.08, -0.47, -1.22], "rotation": [0, 0, 0.14], "material": "rim", "order": 1002 },
       {
-        "name": "cockpit-car-wheel", "position": [-0.30, -0.38, -1.10], "rotation": [-0.15, 0, 0],
+        "name": "cockpit-car-wheel", "position": [-0.10, -0.45, -1.10], "rotation": [-0.15, 0, 0],
         "parts": [
           { "geometry": "torus", "size": [0.155, 0.018, 8, 24], "material": "rim", "order": 1003 },
           { "size": [0.016, 0.036, 0.038], "position": [0, 0.155, 0], "material": "accent", "order": 1004 },
@@ -138,11 +138,9 @@
       { "size": [0.045, 0.022, 0.012], "position": [0.885, -0.56, -1.367], "material": "trim", "order": 1002 },
       { "size": [0.045, 0.022, 0.012], "position": [0.99, -0.56, -1.367], "material": "trim", "order": 1002 },
 
-      { "size": [0.61, 0.23, 0.13], "position": [-0.43, -0.105, -1.59], "material": "rubber", "order": 1001 },
-      { "size": [0.11, 0.35, 0.12], "position": [-0.43, -0.35, -1.62], "material": "dash", "order": 999 },
-      { "name": "cockpit-bus-instruments", "geometry": "plane", "size": [0.55, 0.175], "position": [-0.43, -0.095, -1.515], "material": "screen", "order": 1002 },
+      { "name": "cockpit-bus-instruments", "geometry": "plane", "size": [0.46, 0.145], "position": [-0.12, -0.46, -1.515], "material": "screen", "order": 1002 },
       {
-        "name": "cockpit-bus-wheel", "position": [-0.185, -0.40, -1.30], "rotation": [-0.51, 0, 0],
+        "name": "cockpit-bus-wheel", "position": [-0.10, -0.53, -1.30], "rotation": [-0.51, 0, 0],
         "parts": [
           { "name": "cockpit-bus-wheel-rim", "geometry": "torus", "size": [0.22, 0.027, 8, 24], "material": "rubber", "order": 1003 },
           { "name": "cockpit-bus-wheel-spoke", "size": [0.18, 0.055, 0.035], "position": [-0.115, -0.025, -0.006], "rotation": [0, 0, -0.22], "material": "trim", "order": 1004 },
@@ -153,7 +151,7 @@
         ]
       },
       {
-        "name": "cockpit-bus-steering-column", "position": [-0.185, -0.40, -1.30], "rotation": [-0.51, 0, 0],
+        "name": "cockpit-bus-steering-column", "position": [-0.10, -0.53, -1.30], "rotation": [-0.51, 0, 0],
         "parts": [
           { "geometry": "cylinder", "size": [0.055, 0.075, 0.34, 12], "position": [0, 0, -0.18], "rotation": [1.5707963267948966, 0, 0], "material": "rubber", "order": 1002 }
         ]

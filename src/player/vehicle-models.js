@@ -1,3 +1,4 @@
+import { garageDesigns, streetDesigns } from './travel-designs.js';
 import { buildHorse } from '../vehicles/horse.js';
 import { cyclePanel, saddle, mudguard } from '../vehicles/cycle-panels.js';
 import { apePanels, transitPanels } from '../vehicles/commercial-body.js';
@@ -603,7 +604,7 @@ function buildTascia(K, M, P, A) {
     heads: [[-0.52, 0.535, 1.75], [0.52, 0.535, 1.75]],
     exh: [[0.5, 0.22, -1.97], [-0.5, 0.22, -1.97]], tails: [[-0.56, 0.64, -1.75], [0.56, 0.64, -1.75]], sub: { x: 0, y: 0.95, z: -1.1, w: 0.9, h: 0.3, d: 0.4, inCabin: true },
     seats: [{ x: -0.3, z: -0.5, y: 0.7 }, { x: 0.3, z: -0.5, y: 0.7 }], barK: 0, steerMax: 0.5, tipMax: 0, track: 0.78, rearTrack: 0.78, wheelR: 0.29, len: 3.6,
-    cockpitEye: { x: 0.30, y: 1.20, z: -0.40 }, cabin: SEE_IN,   // cabin: the model stays in the picture in the views from the driver's seat (src/player/vehicle.js): your own bonnet, mirrors and dice past the drawn dashboard
+    cockpitEye: { x: 0.30, y: 1.18, z: 0.02 }, cabin: SEE_IN,   // cabin: the model stays in the picture in the views from the driver's seat (src/player/vehicle.js): your own bonnet, mirrors and dice past the drawn dashboard
     chrome(C, m) { C.add(m, box(0.8, 0.04, 0.05), 0, 0.46, 1.82); C.add(m, box(1.0, 0.03, 0.04), 0, 0.5, -1.82); for (const sx of [-1, 1]) { C.add(m, box(0.04, 0.03, 1.2), sx * (hw + 0.02), 0.3, 0); } C.add(m, box(0.5, 0.04, 0.04), 0, 0.6, 1.76); },
   });
 }
@@ -1061,37 +1062,233 @@ function addParts(K, M, P, A) {
     const cr = Math.min(B.w, B.h) * 0.38;
     CN.add(MAT.dark, cylZ(cr, cr * 0.5, 0.07, 14, false), B.x, B.y, z0 - 0.02); CN.add(MAT.chrome, tor(cr, cr * 0.1, 4, 16), B.x, B.y, z0 - 0.052); CN.add(MAT.chrome, cylZ(cr * 0.28, cr * 0.28, 0.05, 8), B.x, B.y, z0 - 0.045);
   }
-  // --- the two endgame upgrades: orange floats and an outboard (drive on the sea), feathered wings (fly) ---
-  if (P.swim && A.flank) addFloats(T, A);
-  if (P.fly && A.flank) addWings(T, M, A);
+  if (A.flank) {
+    const scale = K.s;
+    K.s = 1; // attachment coordinates already include the Lapa 50's scale
+    addTravelKit(T, M, P, A);
+    K.s = scale;
+  }
   K.stage = null;
 }
-// Floats: a pontoon either side of the wheels on two struts, and a little outboard on the tail with its propeller just above the road (src/player/vehicle-water.js).
-function addFloats(T, A) {
-  const F = A.flank, bike = A.kind === 'bike', car = A.kind === 'car', r = A.floatR || (bike ? 0.085 : car ? 0.17 : 0.15), xo = F.x + (bike ? 0.36 : 0.3), L = A.len * (bike ? 0.55 : 0.64), z0 = F.z * 0.45, y = 0.2;
-  for (const sx of [-1, 1]) {
-    T.add(MAT.orange, cylZ(r, r, L - 2 * r, 12), sx * xo, y, z0);
-    for (const e of [-1, 1]) T.add(MAT.orange, sph(r, 10, 8), sx * xo, y, z0 + e * (L / 2 - r), 0, 0, 0, 1, 1, e > 0 ? 1.9 : 1.2);
-    T.add(MAT.white, tor(r * 1.02, r * 0.18, 5, 14), sx * xo, y, z0 + L * 0.16, 0, PI / 2, 0);
-    for (const e of [-0.28, 0.3]) T.limb(MAT.chrome, [sx * (F.x - 0.04), y + 0.16, z0 + L * e], [sx * xo, y + 0.02, z0 + L * e], 0.022);
+function addTravelKit(T, M, P, A) {
+  if (!P.swim && !P.fly) return;
+  const design = A.design || garageDesigns[A.type];
+  const {span,chord,sweep,rise,length:fraction,shape,float,paint,accent:colour} = design;
+  const bike=A.kind==='bike', bus=A.busCab, F=A.flank, W=A.wingAt;
+  const body=paint ? colMat(paint) : M.body, trim=M.trim || M.arch || MAT.dark, accent=colMat(colour), white=MAT.white;
+  const line=shape==='line' && (A.line || busLine(P));
+  const board=line && ledBoard(line.ref,line.to);
+  function number(x,y,z,w) {
+    if (!board) return;
+    const a=w*.5, b=w*.24;
+    T.add(board,ledQuad([x+a,y-b,z],[x-a,y-b,z],[x-a,y+b,z],[x+a,y+b,z],0,LED.NUM/LED.COLS));
   }
-  const zr = (A.back ? A.back.z : -A.len / 2) - (bike ? 0.28 : 0.2), cow = colMat('#c9342a', 0.5), grey = colMat('#b9bec3', 0.45, 0.3);
-  T.add(grey, box(0.24, 0.3, 0.3), 0, 0.64, zr); T.add(cow, box(0.25, 0.1, 0.31), 0, 0.84, zr);
-  T.add(MAT.dark, box(0.05, 0.46, 0.1), 0, 0.38, zr - 0.04); T.add(MAT.dark, cyl(0.06, 0.06, 0.16, 8), 0, 0.2, zr - 0.04, 0, 0, PI / 2);
-  for (const sx of [-1, 1]) T.add(MAT.chrome, box(0.02, 0.04, 0.12), sx * 0.07, 0.2, zr - 0.04);
-  T.add(MAT.dark, box(0.04, 0.04, 0.3), 0, 0.88, zr - 0.2);   // the tiller
+  const x0=W?.x ?? (bike?.15:F.x-.04), y0=W?.y ?? (bike?1.11:A.kind==='car'?1.01:F.y+.76);
+  const z0=W?.z ?? (bike?-.36:A.kind==='car'?-.52:F.z*.4);
+  const r=A.floatR || (bike?.103:A.kind==='car'?.184:.158);
+  const length=A.len*fraction, y=r+.08, center=bus?0:bike?-.06:-.12;
+  for (const side of [-1,1]) {
+    if(P.swim) {
+      // Inflatable tubes with contrasting welded seams, pointed noses,
+      // a rubbing strip, saddle brackets and a route disc on each stern.
+      const x=side*(F.x+r+(bike?.15:.095)), half=length*.5;
+      // Open ends meet the end caps. Keep the decorative bands clear of the hull.
+      const rear=center-half, nose=center+half, dark=MAT.black;
+      const ring=(m,z,depth,scale=1.045)=>T.add(m,cylZ(r*scale,r*scale,depth,8,true),x,y,z);
+      T.add(body,cylZ(r,r,length,8,true),x,y,center);
+      T.add(trim,cylZ(r,.67*r,.62*r,8),x,y,rear-.31*r);
+      if(float==='tank'||float==='bottle'||float==='mustard'){
+        T.add(body,cylZ(.34*r,r,r,8),x,y,nose+.5*r);
+        T.add(accent,cylZ(.39*r,.39*r,.56*r,6),x,y,nose+1.23*r);
+        if(float==='tank'){
+          T.add(accent,tor(.72*r,.15*r,3,8),x,y,rear-.83*r);
+          T.add(white,box(.37*r,1.1*r,.64*r),x,y,rear-.85*r);
+        }
+      }else if(float==='armband'){
+        for(const f of [-.24,.24]){
+          T.add(body,box(2.52*r,2.17*r,length*.44),x,y,center+f*length);
+          T.add(accent,box(2.58*r,2.22*r,length*.09),x,y,center+f*length);
+        }
+        T.add(accent,cylZ(.53*r,r,.53*r,8),x,y,nose+.26*r);
+      }else{
+        T.add(accent,cylZ(.26*r,r,1.45*r,8),x,y+.16*r,nose+.69*r,-.22);
+        T.add(trim,box(.13*r,.25*r,length),x+side*r,y,center);
+      }
+      for(const f of [-.34,.29]) {
+        const z=center+length*f;
+        if(float!=='armband')ring(f<0?accent:white,z,r*.54);
+        T.limb(trim,[side*(F.x*(bike?.15:.64)),y+r*1.3,z],[x,y,z],r*.45);
+      }
+      if(float==='rescue'||float==='buoy'||float==='barrel'){
+        for(const sign of [-1,1])ring(float==='barrel'?trim:accent,center+sign*length*.14,r*.81);
+        if(float==='rescue'){
+          T.add(white,box(.1*r,1.06*r,.34*r),x+side*r,y,center);
+          T.add(white,box(.11*r,.34*r,1.06*r),x+side*r,y,center);
+        }
+        if(float==='buoy')T.add(accent,tor(.81*r,.29*r,4,9),x,y,rear-.71*r);
+      }else if(float==='speaker'||float==='turbo'){
+        T.add(accent,cylZ(.72*r,r,.33*r,8),x,y,rear-.73*r);
+        T.add(dark,cylZ(.76*r,.76*r,.11*r,8),x,y,rear-.94*r);
+        if(float==='speaker')T.add(white,sph(.36*r,6,4),x,y,rear-.97*r);
+      }else if(float==='crate'){
+        T.add(body,box(1.87*r,1.3*r,length*.52),x,y+.64*r,center);
+        for(const f of [-.22,0,.22])T.add(accent,box(1.98*r,1.51*r,.33*r),x,y+.65*r,center+length*f);
+      }else if(float==='football'){
+        for(const f of [-.34,.34]){
+          const z=center+f*length;
+          T.add(white,sph(1.59*r,7,4),x,y+.53*r,z);
+          for(const [dx,dy,dz] of [[0,0,-1],[side,0,0],[0,1,0]])
+            T.add(dark,cylZ(.59*r,.59*r,.12*r,5),x+dx*1.5*r,y+(.53+dy*1.5)*r,z+dz*1.5*r,dy*PI/2,dx*PI/2);
+        }
+      }else if(['orange','lemon','tomato'].includes(float)){
+        const z=rear+.57*r;
+        T.add(float==='tomato'?body:accent,sph(1.14*r,7,4),x,y+.89*r,z,0,0,0,1,float==='lemon'?1.23:.91,1);
+        T.add(colMat('#348344'),box(1.1*r,.34*r,.6*r),x,y+2*r,z,0,.35,.24);
+      }else if(float==='rosette'||float==='lantern'){
+        T.add(accent,cylZ(1.1*r,1.1*r,.36*r,8),x,y,rear-.72*r);
+        T.add(float==='rosette'?colMat('#288999'):white,box(r,r,.17*r),x,y,rear-.94*r,0,0,PI/4);
+      }
+      number(x,y,center-half-.72*r,1.67*r);
+      if (board) {
+        const a=x+side*r*1.09, z=center-half+2*r, d=-side*r;
+        T.add(board,ledQuad([a,y-.48*r,z-d],[a,y-.48*r,z+d],[a,y+.48*r,z+d],[a,y+.48*r,z-d],0,LED.NUM/LED.COLS));
+      }
+      if (float==='duck') {
+        const h=y+r*1.34, z=center+half;
+        T.add(colMat('#ffda22'),sph(.86*r,6,4),x,h,z);
+        T.add(colMat('#ff7220'),box(.97*r,.34*r,.73*r),x,h-.09*r,z+.89*r);
+        T.add(MAT.black,box(1.55*r,.24*r,.22*r),x,h+.2*r,z+.33*r);
+      }
+    }
+    if(!P.fly) continue;
+    // Tapered airfoil with a swept trailing edge. The tip is also the
+    // vapour ribbon socket, including on scaled traffic bodies.
+    function blade(lo,hi,lift,depth,paint,offset=0) {
+      const section=t=>{
+        const x=side*(x0+t*span), y=y0+offset+t*lift, z=z0-t*sweep;
+        const d=depth*(1-.57*t), h=.105*d;
+        return [[x,y-h,z-d*.55],[x,y-h,z+d*.45],[x,y+h,z+d*.45],[x,y+h,z-d*.55]];
+      };
+      T.add(paint,hexa([...section(lo),...section(hi)]));
+    }
+    if (bike || shape==='biplane' || bus || A.kind==='lapa' || A.cart)
+      T.limb(trim,[0,y0-(bike?.44:.55),z0],[side*(x0+.14*span),y0+.14*rise*span,z0-.14*sweep],bike?.043:.075);
+    const lift=rise*span;
+    // Bands are adjoining sections of one airfoil, not decals.
+    const bands=(ends,paints)=>{
+      let start=0;
+      ends.forEach((end,i)=>{blade(start,end,lift,chord,paints[i]);start=end;});
+    };
+    if(shape==='fan'||shape==='leaf'){
+      for(let n=-1;n<=1;n++){
+        const end=n===0?1:.78;
+        blade(0,end-.15,lift+n*span*.35,chord,n===0?body:shape==='leaf'?accent:white);
+        blade(end-.15,end,lift+n*span*.35,chord,n===0?trim:accent);
+      }
+    }else if(shape==='peel'){
+      T.add(colMat('#85522c'),box(.6*span,.13*chord,.18*chord),side*(x0+.26*span),y0+.26*lift,z0-.26*sweep,0,0,side*Math.atan(rise));
+      // Tilt the wooden peel towards the chase camera. A slice is still on it.
+      const px=side*(x0+.73*span), py=y0+.73*lift, pz=z0-.73*sweep;
+      T.add(accent,cyl(1,1,.15*chord,8),px,py,pz,-.42,0,side*Math.atan(rise),span*.31,1,chord*.69);
+      T.add(colMat('#bd692c'),box(span*.39,.12*chord,.8*chord),px,py+.13*chord,pz-.06*chord,-.42,0,side*Math.atan(rise));
+      T.add(body,box(span*.36,.06*chord,.74*chord),px,py+.21*chord,pz-.1*chord,-.42,0,side*Math.atan(rise));
+    }else if(shape==='cardboard'||shape==='box'||shape==='armband'){
+      const h=shape==='armband'?.45:.114;
+      const slab=(t,w,d,m)=>T.add(m,box(w*span,d*chord,chord*(1+d-h)),side*(x0+t*span),y0+t*lift,z0-t*sweep,0,side*Math.atan(sweep/span),side*Math.atan(rise));
+      slab(.49,1.09,h,body);
+      for(const t of [.23,.77])slab(t,.1,h+.026,accent);
+      if(shape==='cardboard')T.add(trim,box(.11*chord,.18*chord,chord),side*(x0+span),y0+lift,z0-sweep,0,0,.23);
+    }else if(shape==='awning'||shape==='scarf'){
+      bands([.2,.4,.6,.8,1],[body,accent,body,accent,body]);
+    }else if(shape==='seaplane'||shape==='sun'||shape==='cargo'){
+      bands([.56,.68,.77,.87,1],[body,accent,shape==='sun'?colMat('#148577'):white,accent,body]);
+    }else{
+      bands([.68,.78,1],[body,white,accent]);
+    }
+    const x=side*(x0+span), tip=y0+lift, z=z0-sweep;
+    if(shape==='seaplane'){
+      const px=side*(x0+span*.49), py=y0+lift*.49, pz=z0-sweep*.49;
+      T.add(trim,cylZ(.17*chord,.2*chord,chord,8),px,py,pz);
+      T.add(accent,box(.11*chord,.93*chord,.064*chord),px,py,pz+.54*chord,0,0,side*.62);
+    }else if(shape==='sun'){
+      for(const t of [.29,.92]){
+        const radius=(t<.5?.32:.18)*chord;
+        T.add(accent,cylZ(radius,radius,chord*(1-.57*t)+.03,8),side*(x0+t*span),y0+t*lift,z0-t*sweep-.05*chord);
+        T.add(colMat('#146fa1'),box(radius,radius,chord*(1-.57*t)+.06),side*(x0+t*span),y0+t*lift,z0-t*sweep-.05*chord,0,0,PI/4);
+      }
+    }else if(shape==='checker'){
+      for(let j=0;j<6;j++){
+        const t=(j+.5)/6;
+        T.add(j%2?trim:white,box(span/6,.23*chord,.08*chord),side*(x0+t*span),y0+t*lift,z0-t*sweep-.55*chord*(1-.57*t));
+      }
+    }else if(shape==='beacon'||shape==='arrow'||shape==='scarf'||shape==='awning'){
+      const h=shape==='scarf'?-.45:.31;
+      T.add(shape==='beacon'?colMat('#2362fe'):accent,box(.16*chord,Math.abs(h)*chord,.48*chord),x,tip+h*.5*chord,z);
+    }else if(shape==='biplane'){
+      blade(0,.94,lift,chord*.86,accent,-chord*.69);
+      for(const t of [.28,.8]) T.add(trim,box(.07*chord,.7*chord,.16*chord),side*(x0+t*span),y0+t*lift-.345*chord,z0-t*sweep);
+    }else if(shape==='line'||shape==='jet'||shape==='cargo'){
+      const w=chord*.56;
+      T.add(body,box(w,.52*w,.105),x,tip+.24*w,z);
+      T.add(accent,box(w,.08*w,.11),x,tip+.54*w,z);
+      if(!line)for(const t of shape==='cargo'?[.37,.77]:[.54]){
+        const px=side*(x0+span*t);
+        T.add(trim,cylZ(.19*chord,.23*chord,chord,8),px,y0+lift*t-.24*chord,z0-sweep*t);
+        T.add(accent,cylZ(.14*chord,.14*chord,.06,8),px,y0+lift*t-.24*chord,z0-sweep*t-chord*.5);
+      }
+    }
+    T.add(side===1?MAT.tail:MAT.lamp,box(.06,.07,.105),x,tip,z+.2*chord);
+    A.wing={x:Math.abs(x),y:tip,z};
+  }
+  if(P.swim){
+    const z=-A.len*.5-.14, k=bike?.65:bus?1.6:1;
+    for(const side of (bus?[-1,1]:[0])){
+      const x=side*.73;
+      // Tie the outboard to a rear transom even on the long horse-drawn rigs.
+      const reach=A.cart?1.32:bike?.47:.57;
+      T.add(trim,box(.12*k,.12*k,reach),x,.13+.39*k,z+reach*.5);
+      T.add(trim,box(.16*k,.43*k,.15*k),x,.13+.22*k,z);
+      T.add(body,box(.3*k,.26*k,.34*k),x,.13+.5*k,z);
+      T.add(accent,box(.31*k,.068*k,.35*k),x,.13+.55*k,z);
+      T.add(MAT.chrome,box(.31*k,.048*k,.04),x,.16,z-.1*k,0,0,.52);
+    }
+  }
 }
-// Wings: an angel's pair of five-feather fans on the shoulders, white with rosanero tips (src/player/vehicle-air.js).
-function addWings(T, M, A) {
-  const F = A.flank, W = A.wingAt, bike = A.kind === 'bike', car = A.kind === 'car';   // wingAt: a base that says where its shoulders are (the lorry)
-  const y0 = W ? W.y : bike ? 1.2 : car ? 1.05 : F.y + 0.8, x0 = W ? W.x : bike ? 0.12 : car ? F.x - 0.04 : F.x - 0.02, z0 = W ? W.z : bike ? -0.36 : car ? -0.55 : F.z * 0.4, sc = W ? W.sc || 1 : bike ? 0.8 : 1;
-  const LEN = [0.7, 0.95, 1.1, 0.95, 0.72];   // the feathers, top to bottom, in metres
-  for (let i = 0; i < 5; i++) {
-    const a = 0.95 - i * 0.34, len = LEN[i] * sc;
-    for (const sx of [-1, 1]) T.add(i > 2 ? PINKM : MAT.white, box(len, 0.17 * sc, 0.022), sx * (x0 + Math.cos(a) * len / 2), y0 + Math.sin(a) * len / 2, z0 - 0.014 * i, 0, 0, sx * a);
+
+// Street bodies use instanced paint rather than the garage palette. Bake
+// the fitted accessories into one vertex-colour batch on takeover only.
+const streetKitMat = new THREE.MeshLambertMaterial({vertexColors:true});
+export function fitStreetKit(root,data,type,parts) {
+  if(!parts.fly && !parts.swim)return null;
+  const model=data.model, bike=['vespa','scooterone','motorino'].includes(type), bus=type==='autobus';
+  const cart=/^carr/.test(model), van=/van/.test(model), ape=/^ape/.test(model);
+  const half=(data.width || (bike?.6:bus?2.52:ape?1.45:1.8))*.5;
+  const A={type,cart,design:streetDesigns[model],kind:bike?'bike':ape?'lapa':'car',busCab:bus,line:data.line,
+    len:data.length || (bike?1.85:bus?11.8:ape?3.2:4),flank:{x:half,y:.6,z:-.6},
+    wingAt:bus?{x:half-.04,y:2.62,z:.75}:cart||van?{x:half-.05,y:1.55,z:-.85}:null,
+    floatR:bus?.33:cart?.22:0};
+  const K=new Kit().group('kit',[0,0,0]);
+  const body={color:data.color || new THREE.Color('#f4e2ad')};
+  const trim=colMat(bus?(model==='teamBus'?'#17141c':'#1b2f96'):'#282933');
+  addTravelKit(K.on('kit'),{body,trim},parts,A);
+  const pieces=[];
+  function attach(geo,mat){
+    const mesh=new THREE.Mesh(geo,mat);
+    mesh.name='street-travel-kit';
+    root.add(mesh);
+    root.userData.ownedGeometries.push(geo);
   }
-  for (const sx of [-1, 1]) T.add(MAT.dark, box(0.2, 0.16, 0.12), sx * (x0 - 0.02), y0 - 0.02, z0 + 0.04);   // the harness
-  A.wing = { x: x0 + Math.cos(0.95 - 2 * 0.34) * LEN[2] * sc, y: y0 + Math.sin(0.95 - 2 * 0.34) * LEN[2] * sc, z: z0 - 0.028 };   // the tip of the longest feather (right wing, mirrored for the left): where src/player/vehicle-trails.js starts a ribbon
+  for(const {geom,mat} of Object.values(K.finish()).flat()){
+    if(mat.map){attach(geom,mat);continue}
+    const colors=new Float32Array(geom.attributes.position.count*3);
+    for(let i=0;i<colors.length;i+=3)mat.color.toArray(colors,i);
+    geom.setAttribute('color',new THREE.BufferAttribute(colors,3));
+    geom.deleteAttribute('uv');
+    pieces.push(geom);
+  }
+  attach(mergeGeometries(pieces,false),streetKitMat);
+  for(const g of pieces)g.dispose();
+  return {A,tilt:root,tpl:{spec:{tiltPivot:[0,0,0]}}};
 }
 export const NEON = Object.fromEntries([['rosa', '#ff2f9e'], ['ciano', '#18e6ff'], ['verde', '#37ff6a'], ['viola', '#9b4dff'], ['ambra', '#ffb020'], ['arcobaleno', '#18e6ff']]);
 
@@ -1153,8 +1350,8 @@ function template(look) {
   if (t) { tplCache.delete(key); tplCache.set(key, t); return t; }   // most recently used last
   const K = new Kit(), A = {}, M = paintedSet(look.type);
   BUILD[look.type](K, M, look.parts, A);
-  addParts(K, M, look.parts, A);
   A.type = look.type;
+  addParts(K, M, look.parts, A);
   const groups = K.finish(), pal = packPlain(groups, K, look.type);
   t = { key, type: look.type, A, groups, pal, bodyMat: M.body, wheels: K.wheels, anims: K.anims, spec: { wheelsIn: 'lean', leanMode: 'tip', len: A.len, ...K.spec }, users: 0, tris: 0 };
   for (const name in t.groups) for (const b of t.groups[name]) t.tris += b.geom.attributes.position.count / 3;

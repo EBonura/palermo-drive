@@ -2427,6 +2427,14 @@ function* generate(S, BUD) {
     if (noPlants && (TREE_LIKE.has(model) || model === 'shrub' || model === 'macchia' || model === 'spr') && noPlants(x,z)) return;
     if (propBlocked(x, z, 1.6, TREE_LIKE.has(model) || model === 'macchia' || model === 'shrub')) return;   // (decided as anywhere else, only not put)
     const sp = SPECS[model], park = sp && sp.kind === 'park', slot = park ? S.tk + ':' + Math.round(x) + ',' + Math.round(z) : null;
+    // Beta supplies its own terrace along the return wall of w279883051.
+    // Project onto the wall and its normal so the neighbouring cafe keeps
+    // its seating. Filter after random choices, before adding collisions.
+    if (x>295 && x<309 && z>-35 && z<-18 &&
+        (model==='cafe_set'||model==='cafe_set_b'||model==='umbrella'||model==='bench'||model.startsWith('planter'))) {
+      const dx=x-296.7, dz=z+30.8, along=.445*dx+.896*dz, out=.896*dx-.445*dz;
+      if (along>-.3 && along<10.5 && out>0 && out<7.1) return;
+    }
     // Leave the Zsa Zsa gate and its delivery bay clear of generated cars.
     if (park && (x + 2165) ** 2 + (z + 1499) ** 2 < 5.5 ** 2) return;
     if (park && PARKED_TAKEN.has(slot)) return;
@@ -2864,7 +2872,10 @@ function* generate(S, BUD) {
       put('busstop', sp[0], y, sp[1], nr ? Math.atan2(nr.tx, nr.tz) : 0);
       occAdd(sp[0], sp[1], 1);
       const tnStop = sp[0] > -6700 && sp[0] < -6400 && sp[1] > -8300 && sp[1] < -8020 && /Natale/.test(it.n || '');
-      if (nr && (tnStop || (rand() < 0.25 && wallClear(sp[0], sp[1], 1.6)))) { const rr = Math.atan2(-nr.tz, nr.tx) ; put('shelter', sp[0] + nr.tz * 0.0, y, sp[1], Math.atan2(nr.px - sp[0], nr.pz - sp[1])); occAdd(sp[0], sp[1], 2); }
+      // Centrale has continuous shelters on both boarding rows.
+      const station = Math.abs(sp[0]-491)<26 && Math.abs(sp[1]-619.6)<31 &&
+        Math.abs((sp[0]-491)*.508+(sp[1]-619.6)*.862+13)<6;
+      if (nr && (tnStop || (rand() < 0.25 && wallClear(sp[0], sp[1], 1.6))) && !station) { const rr = Math.atan2(-nr.tz, nr.tx) ; put('shelter', sp[0] + nr.tz * 0.0, y, sp[1], Math.atan2(nr.px - sp[0], nr.pz - sp[1])); occAdd(sp[0], sp[1], 2); }
       continue;
     }
     if (k === 'monument') {

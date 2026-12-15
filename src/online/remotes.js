@@ -1,3 +1,4 @@
+import { vehicleTypeForStreetModel } from './street-codes.js';
 import { drivenWheels } from '../vehicles/wheel-motion.js';
 // Other players drawn in the world: their own vehicle (a lapa unless the feed names another) with a name tag and a minimap dot, positions interpolated from a few snapshots.
 // Used by src/online/online.js. They feed it: ensure(id), setInfo(r, name, livery[, vehicle]), addSnap(r, snap),
@@ -132,7 +133,7 @@ export function createRemotes(env) {
   // Both come from the network, so an unknown vehicle is a lapa and an unknown livery is the first one of its vehicle.
   // On foot or in a stolen street vehicle (src/online/street-codes.js): a model with the few fields the rest of this file reads from a vehicle's
   const fakeModel = (root, meshes, pose, dispose) => ({ root, tilt: root, A: {}, tpl: { spec: { tiltPivot: [0, 0, 0] } }, wheels: [], meshes, pose, dispose });
-  function streetModel(model, hex) {   // the traffic's own geometry and material for that model (src/traffic/traffic.js streetLook), in the colour the sender's one had
+  function streetModel(model, hex, travel) {   // the traffic's own geometry and material for that model (src/traffic/traffic.js streetLook), in the colour the sender's one had
     const look = env.traffic?.streetLook?.(model); if (!look) return null;
     const root = new VehicleRoot(), m4 = new THREE.Matrix4(), owned = [], parts = [];
     const body = new THREE.InstancedMesh(look.geometry, look.material, 1); body.setMatrixAt(0, m4); body.setColorAt(0, new THREE.Color(hex)); body.frustumCulled = false; body.castShadow = true; root.add(body); root.track(body); parts.push(body);
@@ -142,7 +143,10 @@ export function createRemotes(env) {
       const x = new THREE.InstancedMesh(g, part.material, 1); x.setMatrixAt(0, m4); x.frustumCulled = false; root.add(x); parts.push(x);
     }
     // a street two-wheeler has no rider of its own: borrow the one off the matching Garage vehicle's rig, as the player's own screen does (src/player/vehicle.js)
-    const two = /vespa/.test(model) ? 'vespa' : /motorino|monopattino/.test(model) ? 'motorino' : /scooter/.test(model) ? 'scooterone' : '';
+    const type = vehicleTypeForStreetModel(model);
+    root.userData.ownedGeometries = owned;
+    vehicle.fitStreetKit?.(root, { ...look, color: new THREE.Color(hex) }, type, travel || {});
+    const two = ['vespa','motorino','scooterone'].includes(type) ? type : '';
     const donor = two ? vehicle.buildVehicleModel({ type: two, livery: ALL_LIVERIES[two][0].id, parts: {} }) : null;
     if (donor) root.add(donor.driver);
     const wheels=drivenWheels(body);
@@ -239,7 +243,7 @@ export function createRemotes(env) {
       if (old) { old.root.remove(...old.root.children.filter(c => c === r.tag || (r.bubble && c === r.bubble.sprite) || c === r.badge)); scene.remove(old.root); clearFade(r); old.dispose(); r.seatTex?.dispose(); r.seatTex = null; r.seatFor = null; }
       r.livery = liv; r.type = vt; r.pk = pk;
       const own = () => vehicle.buildVehicleModel ? vehicle.buildVehicleModel({ type: special ? 'calessino' : vt, livery: special ? ALL_LIVERIES.calessino[0].id : lid, parts: special ? {} : parts || {} }) : vehicle.buildLapa(lid);
-      r.model = vt === 'foot' ? personModel(name, look) : special ? streetModel(vt.slice(7), liv) || own() : own();   // a street model this game does not have: the lapa, as for any unknown vehicle
+      r.model = vt === 'foot' ? personModel(name, look) : special ? streetModel(vt.slice(7), liv, parts) || own() : own();   // a street model this game does not have: the lapa, as for any unknown vehicle
       if (r.model) {
         r.model.root.visible = r.shown; scene.add(r.model.root);   // a rebuilt model of a car that is already on the street stays on it
         const A = r.model.A, tp = r.model.tpl.spec.tiltPivot, ex = A.exh ? (A.kind === 'bike' ? A.exh.slice(0, 1) : A.exh) : [];

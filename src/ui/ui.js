@@ -1,3 +1,4 @@
+import { fullscreen, canFull, isFull } from './swipe-full.js';
 // Title screen, main menu, options, credits, the big map (start picker: map and list; in the game the minimap opens it) and the in-game side menu. Owned by the game-shell work.
 // game.state: 'title' | 'play' | 'pause'; call game.start(), game.pause(), game.resume(). 'pause' is the side menu: the simulation is stopped, the
 // world keeps drawing behind the panel so option changes show at once. Menu to game, game to menu and a new start point all go through
@@ -85,7 +86,7 @@ const S = {
   units: ['Unità', 'Units'],
   camera: ['Camera', 'Camera'],
   fov: ['Campu visivu', 'Field of view'], mapPos: ['Minimappa', 'Minimap'], mapTop: ['In avutu', 'Top'], mapBottom: ['In vasciu', 'Bottom'],
-  cam0: ['Ri fora', 'Chase'], cam1: ['Ri rintra', 'Cockpit'], cam2: ['Cofanu', 'Hood'], cam3: ['Luntanu', 'Far chase'], cam4: ['Tablet', 'Tablet'], cam5: ['Specchi', 'Mirrors'], cam6: ['Ri supra', 'Top-down'],
+  cam0: ['Ri fora', 'Chase'], cam1: ['Ri rintra', 'Cockpit'], cam2: ['Cofanu', 'Hood'], camRider: ['In prima', 'First person'], camBus: ['Parabrezza', 'Windscreen'], cam3: ['Luntanu', 'Far chase'], cam4: ['Tablet', 'Tablet'], cam5: ['Specchi', 'Mirrors'], cam6: ['Ri supra', 'Top-down'],
   language: ['Lingua', 'Language'],
   cloudH: ['Saibbari ntô cloud', 'Cloud save'],
   cloudNote: ['I tò progressi si saibbanu suli ntô nostru server (nta l’UE) cu stu còdici a casu. Scrìvilu a quacchi banna: nta n’avutru dispositivu, o si cancelli i dati rû browser, ti sierbi ppì truvalli arrè.', 'Your progress saves itself to our server (in the EU) under this random code. Write it down: on another device, or after you clear your browser data, you need it to get it back.'],
@@ -583,10 +584,9 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   // While driving the bar is closed to its round button (the owner, 7 Dec 2026): a tap opens it into a small card, the radio's row as it was and under it Opzioni and Camera; the button again, a tap anywhere
   // else or a few seconds without a tap close it. On the menus the bar is whole as before. The look and the moves are in ui.css (.hud-open).
   bar.prepend(menuBtn);
-  const canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen);
   const fsBtn = h('button', 'pd-fsbtn' + (canFull ? ' ok' : ''), ICON_FULL, { type: 'button', 'aria-label': 'Fullscreen' });
-  const onFs = () => { fsBtn.innerHTML = document.fullscreenElement || document.webkitFullscreenElement ? ICON_EXIT : ICON_FULL; };
-  document.addEventListener('fullscreenchange', onFs); document.addEventListener('webkitfullscreenchange', onFs);
+  const onFs = () => { fsBtn.innerHTML = isFull() ? ICON_EXIT : ICON_FULL; };
+  addEventListener('pd-fullscreen', onFs); onFs();
   if (params.has('campos') && !params.has('hud')) ui.hidden = true; // free-camera screenshots: no shell on top
   ui.append(bar, fsBtn);
   // The menu layer is laid out bigger than the screen and scaled down (src/core/viewport.js, #pd-ui in ui.css). A fixed box bigger than the screen made Chrome and DuckDuckGo on
@@ -618,7 +618,9 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
 
   function syncState() {
     root.classList.toggle('pd-title', game.state === 'title');
+    const oldState = ui.dataset.st;
     ui.dataset.st = game.state === 'pause' && game.hold ? 'play' : game.state;   // game.hold: paused by the Online list (src/online/online.js), the screen stays as it is while driving
+    if (oldState !== ui.dataset.st) dispatchEvent(new Event('pd-screen-state'));
     ui.dataset.screen = cur || '';
     if (typeof kickBars === 'function') kickBars();   // the bar may have come on screen
     if (game.state !== 'play' && typeof hudOpen === 'function' && bar.classList.contains('hud-open')) hudOpen(false);
@@ -889,12 +891,6 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       await placeAt(...proj(SPOTS[0][1], SPOTS[0][2]));
       await settle(2500); // the flyover keeps moving the view, so do not wait long for it to be complete
     })).catch(() => {}).then(() => { busy = false; });
-  }
-  function fullscreen() {
-    try {
-      if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-      else (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
-    } catch (e) { /* refused */ }
   }
   let playing = false, fromCard = null;   // the card of the main menu the open screen came from
   // back from a screen a card opened: that card's own way out (src/ui/menu-anim.js)
@@ -1357,6 +1353,11 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     const carViews = !!vehicle?.cameraCar?.(), c = st.camera < 0 ? 3 : st.camera % 7, at = carViews ? c : [0, 3, 6].includes(c) ? c : 2;
     for (const b of screens.options.querySelectorAll('[data-opt="camera"] .pd-segb')) {
       const v = +b.dataset.v;
+      if (v === 2) {
+        const label = b.firstElementChild;
+        label.dataset.k = !carViews ? 'camRider' : vehicle.cameraBusLength?.() ? 'camBus' : 'cam2';
+        applyLangTo(label);
+      }
       b.hidden = !carViews && ![0, 2, 3, 6].includes(v); b.setAttribute('aria-pressed', String(v === at));
     }
   }

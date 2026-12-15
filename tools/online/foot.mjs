@@ -19,7 +19,7 @@ const h = await start();
 const st = (P, id) => P.page.evaluate(id => { const r = [...window.__p2p.remotes.values()][0]; return r ? { type: r.type, drawn: !!r.model, x: r.pose && Math.round(r.pose.x), z: r.pose && Math.round(r.pose.z) } : null; }, id);
 const shot = (P, n) => shots && P.page.screenshot({ path: `${shots}/${n}.png` });
 try {
-  const A = await player(h, { name: 'Anna', x: 160, z: -190, size: [900, 500], isolated: true, extra: 'cloud=off' });
+  const A = await player(h, { name: 'Anna', x: 160, z: -190, size: [900, 500], isolated: true, extra: 'cloud=off&parts=swim:galleggianti,fly:ali' });
   const B = await player(h, { name: 'Bob', x: 166, z: -178, th: Math.PI, size: [900, 500], isolated: true, extra: 'cloud=off' });
   ok('Bob draws Anna in her vehicle', !!(await until(async () => (await st(B))?.drawn, 60000, 300)), JSON.stringify(await st(B)));
   const before = (await st(B))?.type;
@@ -54,6 +54,10 @@ try {
     const where = await A.page.evaluate(() => [window.game.car.x, window.game.car.z, window.game.car.th]);
     await B.page.evaluate(([x, z, th]) => { const c = window.game.car; c.x = x + Math.sin(th) * 9; c.z = z + Math.cos(th) * 9; c.th = th + Math.PI; c.vx = c.vz = 0; }, where);   // Bob in front of her
     const street = await until(async () => /^street:/.test((await st(B))?.type || ''), 15000, 250);
+    if (arg('relay','')) {
+      const equipped = await until(() => B.page.evaluate(() => !![...window.__p2p.remotes.values()][0]?.model?.root.getObjectByName('street-travel-kit')), 8000, 250);
+      ok('Bob sees the travel kit on the borrowed vehicle', !!equipped);
+    }
     ok('Bob sees the street vehicle Anna took', !!street, JSON.stringify(await st(B)));
     await B.page.evaluate(([x, z, th]) => { const c = window.game.car; c.x = x + Math.sin(th) * 12 + Math.cos(th) * 4; c.z = z + Math.cos(th) * 12 - Math.sin(th) * 4; c.th = Math.atan2(x - c.x, z - c.z) + 0.25; c.vx = c.vz = 0; window.game.vehicle.resetFootView?.(); }, where);
     await sleep(2500); await shot(B, 'foot-bob-sees-anna-stolen');
