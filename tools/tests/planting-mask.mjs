@@ -1,4 +1,5 @@
 // node tools/tests/planting-mask.mjs. Optional --all surveys every terrain tile.
+import { speciesFor } from '../../src/props/species.js';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -36,12 +37,30 @@ const air = plantingMask({}, -4500, 500);
 assert.ok(air(-4350, 550) && !air(-4350, 534));
 assert.ok(airClear(-4350, 534), 'Keep the wider weed setback');
 const keys = process.argv.includes('--all') ? readdirSync('world/tiles').filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)) :
-  ['7_7', '-5_-13', '-3_-9', '-19_5', '-4_3', '-21_12', '-6_3', '-9_1', '-10_-15'];
+  ['-6_-19', '7_7', '-5_-13', '-3_-9', '-19_5', '-4_3', '-21_12', '-6_3', '-9_1', '-10_-15'];
 let roots = 0, sites = 0;
 for (const k of keys) {
   const [i, j] = k.split('_').map(Number), data = JSON.parse(readFileSync('world/tiles/' + k + '.json'));
   global.__treeAudit = [];
   for (const _ of buildFarTrees({ k, i, j, data }, zoneAt)) { }
+  if (k === '-6_-19') {
+    // Viale Regina Elena. Preserve named figs even when their crown
+    // dimensions would otherwise select the umbrella pine.
+    const mapped = data.props.items.filter(t => t.k === 'tree');
+    for (const x of [-2689.2, -2664.3, -2706.7]) {
+      const t = mapped.find(t => t.x === x);
+      const classify = extra => speciesFor(t.x, t.z, 2, zoneAt(t.x,t.z,'',1e9), {...t,...extra});
+      assert.equal(classify(), 'stone');
+      assert.equal(classify({sp:'Ficus macrophylla'}), 'ficus');
+      assert.equal(classify({ge:'Ficus'}), 'ficus');
+      assert.match(classify({kd:'tall'}), /^(wash|canary)$/);
+      assert.notEqual(classify({lt:'broadleaved'}), 'stone');
+      assert.equal(classify({r:7,h:9}), 'ficus');
+      const far = __treeAudit.find(a => a[2] === t.x && a[3] === t.z);
+      assert.equal(far?.[1], 'far_stone');
+      if (t.r) assert.ok(Math.abs(far[4] * 4.5 - t.r) < 1e-6);
+    }
+  }
   const shapes = [...data.areas, ...(data.props?.areas || [])].filter(a => ['water', 'pitch', 'fountain'].includes(a.k)).map(a => ({ p: pairs(a.p), holes: a.holes?.map(h => pairs(h)) }));
   sites += shapes.length;
   for (const [, , x, z] of __treeAudit) {

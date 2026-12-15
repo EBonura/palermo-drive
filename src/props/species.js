@@ -56,6 +56,19 @@ const gardenBounds = Object.values(GARDENS).flat().reduce((b,[x,z,r]) =>
 const FORO = [900, -420, 1460, 260, 130];
 const segDist = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(px - ax - dx * t, pz - az - dz * t); };
 
+// The coastal strip around Viale Regina Elena and the cabins, following
+// the mapped curve. Test only anonymous fig candidates, never the palms.
+// See the archival avenue photo in Sessa, La vocazione ludica, p. 9
+// https://iris.unipa.it/retrieve/handle/10447/55336/712688/SESSA%20VOCAZIONE%20LUDICA.pdf
+function reginaElena(x, z) {
+  if (x < -3200 || x > -2580 || z < -10020 || z > -8980) return false;
+  return segDist(x,z,-2604,-9006,-2751,-9138) < 23 ||
+    segDist(x,z,-2751,-9138,-2936,-9343) < 23 ||
+    segDist(x,z,-2936,-9343,-3020,-9493) < 23 ||
+    segDist(x,z,-3020,-9493,-3155,-9762) < 23 ||
+    segDist(x,z,-3155,-9762,-3170,-10000) < 23;
+}
+
 // the weights for a place: zone is the districts.js zone, y the ground height, land the land use around ('orchard', 'farm', 'forest', 'scrub', 'green' or '')
 function mixAt(x, z, y, zone, land) {
   let m = null;
@@ -129,5 +142,14 @@ export function speciesFor(x, z, y, zone, it = null, land = '') {
   // 3. by place, restricted to the crown sizes that fit
   const size = r ? (r < 2.1 ? 's' : r > 4.2 ? 'l' : 'm') : 'm';
   if (lt === 'broadleaved') return pick(k => !palm(k) && SP[k][2].includes(size) && k !== 'aleppo' && k !== 'stone');
-  return pick(k => !palm(k) && SP[k][2].includes(size) && (r || k !== 'oleander'));
+  const inferred = pick(k => !palm(k) && SP[k][2].includes(size) && (r || k !== 'oleander'));
+  // Viale Regina Elena and Valdesi have tall umbrella pines along the
+  // shore (https://sicilialovers.com/en/beach-mondello-spiaggia-palermo/).
+  // A large LiDAR crown alone used to put Piazza Marina buttress roots
+  // across the promenade. Where height fits the pine's 11 m / 4.5 m
+  // proportions better than the fig's 9 m / 4.8 m, keep that open bole.
+  // On the promenade also use pines for anonymous points without spans.
+  if (it && inferred === 'ficus' && (m === MIX.mondello || m === MIX.lido) &&
+      !ge && !sp && !kd && !lt && (r ? size === 'l' && it.h > (11 / 4.5 + 9 / 4.8) * .5 * r : reginaElena(x,z))) return 'stone';
+  return inferred;
 }
