@@ -131,7 +131,7 @@ export function createPedestrians(env) {
   // index a tile's data into a mask holder (nothing is rasterised yet)
   function register(t) {
     const d = t.data, st = d.streets || {}, x0 = t.i * WTS, z0 = t.j * WTS, nb = WTS * CPM / BC;
-    const w = { t, x0, z0, x1: x0 + WTS, z1: z0 + WTS, i: t.i, j: t.j, blocks: new Array(nb * nb).fill(null), bi: new Array(nb * nb).fill(null), bld: [], idle: new Map(), dz: new Uint8Array((WTS / DZ) * (WTS / DZ)).fill(255) };
+    const w = { t, x0, z0, x1: x0 + WTS, z1: z0 + WTS, i: t.i, j: t.j, blocks: new Array(nb * nb).fill(null), parking: new Array(nb * nb).fill(null), dirty: new Uint8Array(nb * nb), bi: new Array(nb * nb).fill(null), bld: [], idle: new Map(), dz: new Uint8Array((WTS / DZ) * (WTS / DZ)).fill(255) };
     // passes: 0 class-2 fill, 1 class-1 fill, 2 class-3 fill, 3 erase
     const add = (it, bx, own) => {
       it.a = bx[0]; it.b = bx[1]; it.c = bx[2]; it.d = bx[3];
@@ -241,15 +241,67 @@ export function createPedestrians(env) {
       const r = d[j - 3], g = d[j - 2], b = d[j - 1];
       m[i] = r >= g && r >= b ? 1 : b > g ? 3 : 2;
     }
+    w.dirty[bz * nb + bx] = 1;
     w.blocks[bz * nb + bx] = m; stats.tiles++; stats.tileMs += performance.now() - t0;
   }
+  // Only ambient walkers avoid parked cars. Keep the underlying street
+  // mask for scripted scenes, the public walkAt query and crowd density.
+  // Each dirty block is restamped once on demand, never per pedestrian.
+  const nearbyCars = [];
+  const findParked = props?.watchParking?.((x, z) => {
+    // Half an 8 m prop cell plus 3 m for a rotated van and walk margin.
+    const xe = Math.floor((x + 7) / BM), ze = Math.floor((z + 7) / BM);
+    for (let i = Math.floor((x - 7) / BM); i <= xe; i++) for (let j = Math.floor((z - 7) / BM); j <= ze; j++) {
+      const w = wts.get(wkey(Math.floor(i / 8), Math.floor(j / 8)));
+      if (w) w.dirty[(j & 7) * 8 + (i & 7)] = 1;
+    }
+  });
+  function stampCars(w, k) {
+    const x0 = w.x0 + (k & 7) * BM, z0 = w.z0 + (k >> 3) * BM;
+    const n = findParked(x0 + BM/2, z0 + BM/2, BM/2 + 3, nearbyCars, true);
+    let m = w.parking[k];
+    if (m) m.fill(0);
+    for (let i = 0; i < n; i++) {
+      const c = nearbyCars[i]; nearbyCars[i] = null;
+      const x = c.x - x0, z = c.z - z0;
+      if (x < -3 || x > BM + 3 || z < -3 || z > BM + 3) continue;
+      // 1,956 bytes per occupied block. Empty blocks need no second mask.
+      if (!m) m = w.parking[k] = new Uint32Array(Math.ceil(BC * BC / 32));
+      // Test cell centres in car space. Half a cell diagonal covers
+      // every point inside a car even when parked across a block seam.
+      const sn = Math.sin(c.rot), cs = Math.cos(c.rot);
+      const hw = c.sp.W * c.s * .5 + .36, hl = c.sp.L * c.s * .5 + .36;
+      const xe = Math.min(BC, Math.ceil((x + 3) * CPM)), ze = Math.min(BC, Math.ceil((z + 3) * CPM));
+      for (let iz = Math.max(0, Math.floor((z - 3) * CPM)); iz < ze; iz++) {
+        const dz = (iz + .5) / CPM - z;
+        for (let ix = Math.max(0, Math.floor((x - 3) * CPM)); ix < xe; ix++) {
+          const dx = (ix + .5) / CPM - x;
+          if (Math.abs(dx * cs - dz * sn) < hw && Math.abs(dx * sn + dz * cs) < hl) {
+            const index = iz * BC + ix;
+            m[index >>> 5] |= 1 << (index & 31);
+          }
+        }
+      }
+    }
+    w.dirty[k] = 0;
+  }
   // mask class at a world position; tiles that are not at full detail, and blocks not drawn yet, read as blocked
-  function cell(x, z) {
+  function maskAt(x, z, avoidParked) {
     if (inYard(x, z)) return 0;   // the fenced yard of the landfill mission (src/events/discarica-ground.js)
     const w = wtAt(x, z); if (w === null) return 0;
     const gx = ((x - w.x0) * CPM) | 0, gz = ((z - w.z0) * CPM) | 0, bx = (gx / BC) | 0, bz = (gz / BC) | 0;
-    const m = w.blocks[bz * 8 + bx]; return m === null ? 0 : m[(gz - bz * BC) * BC + gx - bx * BC];
+    const k = bz * 8 + bx, base = w.blocks[k];
+    if (base === null) return 0;
+    const index = (gz - bz * BC) * BC + gx - bx * BC;
+    if (avoidParked && base[index] && findParked) {
+      if (w.dirty[k]) stampCars(w, k);
+      const m = w.parking[k];
+      if (m && (m[index >>> 5] & (1 << (index & 31)))) return 0;
+    }
+    return base[index];
   }
+  const cell = (x, z) => maskAt(x, z, false);
+  const walkCell = (x, z) => maskAt(x, z, true);
   // draw the blocks within r of (x, z), nearest first, until the time budget is spent (at least one when any is missing)
   const mW = new Array(64).fill(null), mK = new Int32Array(64), mD = new Float32Array(64);
   function ensureBlocks(x, z, r, budgetMs) {
@@ -283,7 +335,7 @@ export function createPedestrians(env) {
     wts.forEach(w => {
       for (let k = 0; k < w.blocks.length; k++) {
         if (w.blocks[k] === null) continue;
-        if (hyp2(w.x0 + ((k & 7) + 0.5) * BM - x, w.z0 + ((k >> 3) + 0.5) * BM - z) > r) w.blocks[k] = null;
+        if (hyp2(w.x0 + ((k & 7) + 0.5) * BM - x, w.z0 + ((k >> 3) + 0.5) * BM - z) > r) w.blocks[k] = w.parking[k] = null;
       }
     });
   }
@@ -781,7 +833,7 @@ export function createPedestrians(env) {
   let runPen = 0;
   const run = (x, z, a, maxd) => {
     const sx = Math.sin(a) * 0.5, sz = Math.cos(a) * 0.5; runPen = 0;
-    for (let d = 0.5; d <= maxd; d += 0.5) { x += sx; z += sz; const c = cell(x, z); if (!c) return d - 0.5; if (c === 2) runPen++; }
+    for (let d = 0.5; d <= maxd; d += 0.5) { x += sx; z += sz; const c = walkCell(x, z); if (!c) return d - 0.5; if (c === 2) runPen++; }
     return maxd;
   };
   const bestHeading = (x, z, base, offs, maxd, pk) => {
@@ -809,10 +861,10 @@ export function createPedestrians(env) {
       if (arr) {
         const it = arr[(Math.random() * arr.length) | 0], b = Math.random() * TAU, d = rand(1.2, 2.6);
         const nx = it.x + Math.cos(b) * d, nz = it.z + Math.sin(b) * d;
-        if (hyp2(nx - cx, nz - cz) < R && cell(nx, nz) === 1) { x = nx; z = nz; atIdle = true; bus = it.k === 'busstop'; face = Math.atan2(it.x - nx, it.z - nz) + rand(-0.6, 0.6); }
+        if (hyp2(nx - cx, nz - cz) < R && walkCell(nx, nz) === 1) { x = nx; z = nz; atIdle = true; bus = it.k === 'busstop'; face = Math.atan2(it.x - nx, it.z - nz) + rand(-0.6, 0.6); }
       }
     }
-    const cl = cell(x, z); if (!cl) return false;
+    const cl = walkCell(x, z); if (!cl) return false;
     if (!atIdle) {
       // streets get more people per m2 than open piazze (crowds line up along streets)
       let open = 0; for (let k = 0; k < 8; k++) if (cell(x + Math.cos(k * 0.785) * 5, z + Math.sin(k * 0.785) * 5)) open++;
@@ -830,7 +882,7 @@ export function createPedestrians(env) {
       const k = 1 + ((Math.random() * 3) | 0);
       for (let m = 0; m < k && N.n < CAP; m++) {
         const b = Math.random() * TAU, d = rand(0.8, 1.3), nx = x + Math.cos(b) * d, nz = z + Math.sin(b) * d;
-        if (cell(nx, nz) !== 1 || hyp2(nx - car.x, nz - car.z) < 3.5) continue;
+        if (walkCell(nx, nz) !== 1 || hyp2(nx - car.x, nz - car.z) < 3.5) continue;
         let ok = true; for (let j = 0; j < N.n; j++) if (Math.abs(X[j] - nx) < 0.5 && Math.abs(Z[j] - nz) < 0.5) { ok = false; break; }
         if (ok) addAgent(nx, nz, 1, zn, true, Math.atan2(x - nx, z - nz) + rand(-0.4, 0.4), rand(25, 90));
       }
@@ -1027,7 +1079,7 @@ export function createPedestrians(env) {
       }
       if (best >= 0) {
         const d = Math.sqrt(bd) || 1, gx = X[best] + (x - X[best]) / d * 0.95, gz = Z[best] + (z - Z[best]) / d * 0.95;
-        if (cell(gx, gz)) {
+        if (walkCell(gx, gz)) {
           ACT[i] = 1; GKND[i] = K_CHAT; GX[i] = gx; GZ[i] = gz; FX[i] = X[best]; FZ[i] = Z[best]; GT[i] = 12; POSEF[i] = 0;
           ACT[best] = 2; GKND[best] = K_CHAT; FX[best] = gx; FZ[best] = gz; TMR[best] = Math.max(TMR[best], rand(12, 30)); POSEF[best] = 0;
           return true;
@@ -1043,7 +1095,7 @@ export function createPedestrians(env) {
       if (hyp2(it.x - x, it.z - z) > 22 || Math.random() > spotWeight(k, v)) continue;
       const r0 = k === 7 ? 1.0 : k === 2 ? 0.9 : k === 3 ? 0.8 : k === 1 ? 1.0 : 1.5, r1 = k === 7 ? 1.7 : k === 2 ? 1.5 : k === 3 ? 2.2 : k === 1 ? 2.4 : 3.2;
       for (let a = 0; a < 12; a++) {   // the point is often inside the building (a bar, a shop): look further out as the tries go on
-        const b = Math.random() * TAU, d = rand(r0, r1) + a * 0.35, gx = it.x + Math.cos(b) * d, gz = it.z + Math.sin(b) * d, gc = cell(gx, gz);
+        const b = Math.random() * TAU, d = rand(r0, r1) + a * 0.35, gx = it.x + Math.cos(b) * d, gz = it.z + Math.sin(b) * d, gc = walkCell(gx, gz);
         if (gc !== 1 && gc !== 2) continue;
         ACT[i] = 1; GKND[i] = k; GX[i] = gx; GZ[i] = gz; FX[i] = it.x; FZ[i] = it.z; GT[i] = 20; POSEF[i] = 0;
         return true;
@@ -1070,9 +1122,9 @@ export function createPedestrians(env) {
     if (GT[i] <= 0) { ACT[i] = 0; return false; }
     let t = Math.atan2(dx, dz);
     if (board && d < 5) { THT[i] = t; NUDGE[i] = 0; return true; }   // the last steps off the kerb to the door, straight
-    if (!cell(x + Math.sin(t) * 1.0, z + Math.cos(t) * 1.0)) t = bestHeading(x, z, t, TURN_OFFS, 4, GP[ZN[i]]);
+    if (!walkCell(x + Math.sin(t) * 1.0, z + Math.cos(t) * 1.0)) t = bestHeading(x, z, t, TURN_OFFS, 4, GP[ZN[i]]);
     THT[i] = t;
-    const px = Math.cos(t), pz = -Math.sin(t), l = cell(x + px * 0.95, z + pz * 0.95), r = cell(x - px * 0.95, z - pz * 0.95);
+    const px = Math.cos(t), pz = -Math.sin(t), l = walkCell(x + px * 0.95, z + pz * 0.95), r = walkCell(x - px * 0.95, z - pz * 0.95);
     NUDGE[i] = !l && r ? -0.4 : l && !r ? 0.4 : Math.abs(NUDGE[i]) > 0.05 ? NUDGE[i] * 0.85 : 0;
     return true;
   }
@@ -1084,7 +1136,7 @@ export function createPedestrians(env) {
   function busStop(d) {
     const fx = Math.sin(d.h), fz = Math.cos(d.h);
     let sx = Math.cos(d.h), sz = -Math.sin(d.h);
-    const ca = cell(d.x + fx * 2.5 + sx * 2.4, d.z + fz * 2.5 + sz * 2.4), cb = cell(d.x + fx * 2.5 - sx * 2.4, d.z + fz * 2.5 - sz * 2.4);
+    const ca = walkCell(d.x + fx * 2.5 + sx * 2.4, d.z + fz * 2.5 + sz * 2.4), cb = walkCell(d.x + fx * 2.5 - sx * 2.4, d.z + fz * 2.5 - sz * 2.4);
     if (cb === 1 && ca !== 1 || !ca && cb) { sx = -sx; sz = -sz; }
     const gx = d.x + fx * 2.5 + sx * 1.6, gz = d.z + fz * 2.5 + sz * 1.6;
     let n = 0;
@@ -1094,7 +1146,7 @@ export function createPedestrians(env) {
     }
     const off = Math.random() < 0.75 ? 1 + (Math.random() < 0.4 ? 1 : 0) : 0;
     for (let k = 0; k < off && N.n < CAP; k++) {
-      const ox = gx + sx * (1 + k * 0.6) - fx * k * 0.7, oz = gz + sz * (1 + k * 0.6) - fz * k * 0.7, cl = cell(ox, oz);
+      const ox = gx + sx * (1 + k * 0.6) - fx * k * 0.7, oz = gz + sz * (1 + k * 0.6) - fz * k * 0.7, cl = walkCell(ox, oz);
       if (cl !== 1 && cl !== 2) continue;
       const i = addAgent(ox, oz, cl, zoneCode(ox, oz), false, Math.atan2(sx, sz), 0);
       if (i >= 0) { THT[i] = TH[i] = Math.atan2(sx, sz) + rand(-0.6, 0.6); AGE[i] = 5; }
@@ -1114,9 +1166,9 @@ export function createPedestrians(env) {
   }
   function steer(i, dt10) {
     const x = X[i], z = Z[i];
-    let cl = cell(x, z); CLS[i] = cl;
+    let cl = walkCell(x, z); CLS[i] = cl;
     if (!cl) { // squeezed into a wall: find the nearest free cell
-      for (let d = 0.5; d <= 3; d += 0.5) for (let k = 0; k < 8; k++) { const a = k * TAU / 8, nx = x + Math.sin(a) * d, nz = z + Math.cos(a) * d; if (cell(nx, nz)) { X[i] = nx; Z[i] = nz; return; } }
+      for (let d = 0.5; d <= 3; d += 0.5) for (let k = 0; k < 8; k++) { const a = k * TAU / 8, nx = x + Math.sin(a) * d, nz = z + Math.cos(a) * d; if (walkCell(nx, nz)) { X[i] = nx; Z[i] = nz; return; } }
       AGE[i] = -999; return;      // nowhere to go: despawn
     }
     if (++TICK[i] % 5 === 0) SHT[i] = inSun(x, z);
@@ -1126,7 +1178,7 @@ export function createPedestrians(env) {
         const dx = car.x - x, dz = car.z - z, d = hyp2(dx, dz);
         if (!car.onFoot || d > 25) { calmDown(i); return; }
         if (d < 2.2) { ST[i] = IDLE; TMR[i] = 9; THT[i] = Math.atan2(dx, dz); return; }
-        let t = Math.atan2(dx, dz); if (!cell(x + Math.sin(t), z + Math.cos(t))) t = bestHeading(x, z, t, TURN_OFFS, 4, GP[ZN[i]]);
+        let t = Math.atan2(dx, dz); if (!walkCell(x + Math.sin(t), z + Math.cos(t))) t = bestHeading(x, z, t, TURN_OFFS, 4, GP[ZN[i]]);
         ST[i] = WALK; THT[i] = t; V0[i] = d > 6 ? 3.2 : 1.6; NUDGE[i] = 0; return;
       }
       if (RX[i] === R_EYE && car.onFoot) { RXX[i] = car.x; RXZ[i] = car.z; }
@@ -1151,7 +1203,7 @@ export function createPedestrians(env) {
     if (!ACT[i] && !RX[i] && (GT[i] -= dt10) <= 0) { GT[i] = rand(6, 16); if (plan(i, x, z)) return; }   // now and then: go somewhere on purpose (the street's day)
     if (!RX[i] && Math.random() < IDLE_RATE[ZN[i]] * dt10 * (1 - 0.7 * (WX.precip || 0)) && cl === 1 && VAR[i] !== HEALV) { ST[i] = IDLE; TMR[i] = ZN[i] === 5 ? rand(15, 60) : rand(3, 14); return; }
     const t = THT[i], ah = run(x, z, t, 3.2), pen = runPen;
-    const ahead = cell(x + Math.sin(t) * 1.4, z + Math.cos(t) * 1.4);
+    const ahead = walkCell(x + Math.sin(t) * 1.4, z + Math.cos(t) * 1.4);
     // about to step off the pavement onto a carriageway: wait for the traffic
     if (!RX[i] && cl === 1 && (ahead === 3 || ahead === 2) && WAITT[i] >= 0 && trafficNear(x + Math.sin(t) * 3.5, z + Math.cos(t) * 3.5, 1.5)) { ST[i] = WAIT; WAITT[i] = 0; return; }
     if (WAITT[i] < 0) WAITT[i] = Math.min(0, WAITT[i] + dt10);
@@ -1168,14 +1220,14 @@ export function createPedestrians(env) {
       if (fa > 0 && fa < 3 && Math.abs(lat) < 0.8) THT[i] = t + (lat >= 0 ? -0.35 : 0.35);
     }
     // keep off the walls: nudge away from a blocked side, and let go slowly (snapping back made a walker along a wall swing to and fro)
-    const px = Math.cos(t), pz = -Math.sin(t), l = cell(x + px * 0.95, z + pz * 0.95), r = cell(x - px * 0.95, z - pz * 0.95);
+    const px = Math.cos(t), pz = -Math.sin(t), l = walkCell(x + px * 0.95, z + pz * 0.95), r = walkCell(x - px * 0.95, z - pz * 0.95);
     NUDGE[i] = !l && r ? -0.4 : l && !r ? 0.4 : Math.abs(NUDGE[i]) > 0.05 ? NUDGE[i] * 0.85 : 0;
     if (cl === 1 && pen === 0 && Math.random() < 0.02) THT[i] += rand(-0.3, 0.3);
   }
 
   const pushOut = (i, dx, dz, amt) => { // move a pedestrian along (dx,dz) if the ground allows it
     const nx = X[i] + dx * amt, nz = Z[i] + dz * amt;
-    if (cell(nx, nz)) { X[i] = nx; Z[i] = nz; return true; }
+    if (walkCell(nx, nz)) { X[i] = nx; Z[i] = nz; return true; }
     return false;
   };
 
@@ -1212,8 +1264,8 @@ export function createPedestrians(env) {
       // hop sideways, away from the car's line
       const sg = lat >= 0 ? 1 : -1;       // unit vector perpendicular to the car, on the pedestrian's side
       const px = uz * sg, pz = -ux * sg;
-      let dx = px, dz = pz, ok = cell(X[i] + dx * 1.3, Z[i] + dz * 1.3) && cell(X[i] + dx * 2.5, Z[i] + dz * 2.5);
-      if (!ok) { dx = -px; dz = -pz; ok = cell(X[i] + dx * 1.3, Z[i] + dz * 1.3) && cell(X[i] + dx * 2.5, Z[i] + dz * 2.5); }
+      let dx = px, dz = pz, ok = walkCell(X[i] + dx * 1.3, Z[i] + dz * 1.3) && walkCell(X[i] + dx * 2.5, Z[i] + dz * 2.5);
+      if (!ok) { dx = -px; dz = -pz; ok = walkCell(X[i] + dx * 1.3, Z[i] + dz * 1.3) && walkCell(X[i] + dx * 2.5, Z[i] + dz * 2.5); }
       if (!ok) { REACT[i] = -2; continue; }
       if (VAR[i] === WCV) { heal(i, dx, dz); continue; }
       sfx('scatter', 0.8); ST[i] = DODGE; TMR[i] = 0; VX[i] = dx * 5.2; VZ[i] = dz * 5.2; TH[i] = THT[i] = Math.atan2(dx, dz); ROLL[i] = 0; V[i] = 0; REACT[i] = -2; env.shout?.(X[i], Y[i] + 1.9, Z[i], Math.random() < 0.3 ? FLEW : undefined, follow(i));
@@ -1422,7 +1474,7 @@ export function createPedestrians(env) {
         if (V[i] > 0.02) {
           faceVector(i);
           const d = V[i] * dti, nx = x + faceX[i] * d, nz = z + faceZ[i] * d;
-          if (cell(nx, nz)) { X[i] = nx; Z[i] = nz; TRAV[i] += d; PH[i] += d / STRIDE[VAR[i]]; }
+          if (walkCell(nx, nz)) { X[i] = nx; Z[i] = nz; TRAV[i] += d; PH[i] += d / STRIDE[VAR[i]]; }
           else { V[i] = 0; STEER[i] = 0; THT[i] += (Math.random() < 0.5 ? 1 : -1) * 1.2; }
         }
         // keep a little distance from the others and from the lapa
@@ -1458,7 +1510,7 @@ export function createPedestrians(env) {
         TMR[i] += dti;
         const u = TMR[i] / 0.5;
         const nx = x + VX[i] * dti, nz = z + VZ[i] * dti;
-        if (cell(nx, nz)) { X[i] = nx; Z[i] = nz; } else { VX[i] = VZ[i] = 0; }
+        if (walkCell(nx, nz)) { X[i] = nx; Z[i] = nz; } else { VX[i] = VZ[i] = 0; }
         HOP[i] = 4 * 0.42 * Math.min(1, u) * (1 - Math.min(1, u));
         if (u >= 1) { HOP[i] = 0; if (VAR[i] === HEALV) { ST[i] = WALK; V[i] = V0[i]; STEER[i] = 0; } else { ST[i] = IDLE; TMR[i] = rand(0.5, 1.1); THT[i] = TH[i] + rand(-0.7, 0.7); V[i] = 0; } }
       } else if (st === FLY) {
@@ -2187,7 +2239,7 @@ export function createPedestrians(env) {
   }
 
 
-  if (params.has('debug')) window.__peds = { setTime, stats, N, X, Z, ST, VAR, TH, TMR, ROLL, RD, HOP, V, cell, wts, quality: () => quality, knock, zoneCode, densAt, distAt, PNAMES, VW, VWN, VARIANTS };
+  if (params.has('debug')) window.__peds = { setTime, stats, N, X, Z, ST, VAR, TH, TMR, ROLL, RD, HOP, V, cell, walkCell, wts, quality: () => quality, knock, zoneCode, densAt, distAt, PNAMES, VW, VWN, VARIANTS };
   // someone on foot between rMin and rMax of (x, z), for a line from the street: { x, y, z } above the head, or null. Starts at a random person so it is not always the same one.
   function personNear(x, z, rMin, rMax) {
     if (!N.n) return null;

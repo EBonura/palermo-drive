@@ -1474,10 +1474,15 @@ function makePhysics(env) {
   const isPark = c => c.sp !== undefined && c.sp.kind === 'park';
   const pocc = new Uint16Array(65536);   // how many of them stand in each cell, the cells folded onto a 2 km square: most cells asked about hold none, and a zero here says so without a Map lookup
   const pslot = k => ((k >> 13) & 255) << 8 | (k & 255);
-  const gAdd = c => { const k = cellK(c.x, c.z); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(c); c.gk = k; if (isPark(c)) { let b = pgrid.get(k); if (!b) pgrid.set(k, b = []); b.push(c); pocc[pslot(k)]++; } };
+  // Dirty only the pedestrian blocks touched by this 8 m grid cell,
+  // including both positions when a car moves across a cell boundary.
+  let parkingChanged = null;
+  const notifyParking = k => parkingChanged?.(((k >> 13) - 4096) * 8 + 4, ((k & 8191) - 4096) * 8 + 4);
+  const watchParking = fn => { parkingChanged = fn; return parked.near; };
+  const gAdd = c => { const k = cellK(c.x, c.z); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(c); c.gk = k; if (isPark(c)) { let b = pgrid.get(k); if (!b) pgrid.set(k, b = []); b.push(c); pocc[pslot(k)]++; notifyParking(k); } };
   const gDel = c => {
     const a = grid.get(c.gk); if (a) { const i = a.indexOf(c); if (i >= 0) a.splice(i, 1); }
-    const b = pgrid.get(c.gk); if (b) { const i = b.indexOf(c); if (i >= 0) { b.splice(i, 1); pocc[pslot(c.gk)]--; } }
+    const b = pgrid.get(c.gk); if (b) { const i = b.indexOf(c); if (i >= 0) { b.splice(i, 1); pocc[pslot(c.gk)]--; notifyParking(c.gk); } }
   };
   let simT = 0, tick = 0, lastShout = -9, camPos = null;
   const dirty = new Set(), dyn = [], broken = new Set(), goneHedge = new Set();   // goneHedge: hedge blocks burst this session, by position (they survive the tile unloading)
@@ -1660,7 +1665,7 @@ function makePhysics(env) {
     const x = c.x - nx * pen * (mv / (mv + c.sp.m)), z = c.z - nz * pen * (mv / (mv + c.sp.m));
     if (inB(x, z)) return 0;
     c.x = x; c.z = z; c.x0 = x; c.z0 = z; c.y0 = gy(x, z);
-    const k = cellK(x, z); if (k !== c.gk) { gDel(c); gAdd(c); }
+    const k = cellK(x, z); if (k !== c.gk) { gDel(c); gAdd(c); } else notifyParking(k);
     grow(c); keepSlot(c);
     return 1;
   };
@@ -1670,7 +1675,7 @@ function makePhysics(env) {
     if (inB(x, z)) { solid(pc, c, nx, nz, pen, arm); return; }
     solid(pc, c, nx, nz, pen * shP, arm);
     c.x = x; c.z = z; c.x0 = x; c.z0 = z; c.y0 = gy(x, z);
-    const k = cellK(x, z); if (k !== c.gk) { gDel(c); gAdd(c); }
+    const k = cellK(x, z); if (k !== c.gk) { gDel(c); gAdd(c); } else notifyParking(k);
     grow(c); keepSlot(c);
   }
   function stepPark(c, dt) {
@@ -2106,7 +2111,7 @@ function makePhysics(env) {
       }
     }
   }
-  return { collidePlayer, stepLoose, sweep, clearVehicles, collideFoot, debugFootNear, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel, solidWithin, fixedWithin };
+  return { collidePlayer, stepLoose, sweep, watchParking, clearVehicles, collideFoot, debugFootNear, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel, solidWithin, fixedWithin };
 }
 
 // ------------------------------------------------------------------ district tables (zones come from src/city/districts.js zoneAt)
@@ -5084,6 +5089,7 @@ export function buildProps(ctx) {
   if (location.search.includes('debug')) window.__fadeFreeze = FREEZE;
   const api = { beginFrame, pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, clearVehicles: phys.clearVehicles, fixedWithin: phys.fixedWithin, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/streetlife/markets.js
   api.grid = phys.grid;
+  api.watchParking = phys.watchParking;
   if (location.search.includes('debug')) { window.__props = Object.assign(api, { jobs, phys }); window.__signals = { clock: signalClock, lamps, light: signalLight }; }
   return api;
 }
