@@ -71,6 +71,7 @@ check belgio python3 tools/ground_belgio.py
 check monreale python3 -B tools/ground_monreale.py
 check morvillo python3 -B tools/ground_morvillo.py
 check a29 python3 -B tools/ground_a29.py
+check prickly-pear tools/release/withbrowser.sh node tools/bench/prickly-pear.mjs "$build"
 check planting-street tools/release/withbrowser.sh node tools/tests/planting-street.mjs "$build"
 check cabin-view tools/release/withbrowser.sh node tools/tests/cabin-view.mjs
 check cabin-cameras tools/release/withbrowser.sh node tools/bench/cabin-cameras.mjs "$build"

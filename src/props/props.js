@@ -190,6 +190,7 @@ const SPRITES = { spr_grass: [0, 0, 1.3], spr_grass_b: [1, 0, 1.1], spr_oats: [2
 // what grows where: on the open lots (mostly the small things), and at the foot of a wall (the tall ones). Picked by a fixed hash, so a name listed twice is twice as common.
 const SPR_LOT = ['spr_grass', 'spr_grass', 'spr_grass_b', 'spr_grass_b', 'spr_oats', 'spr_oats', 'spr_weed', 'spr_weed_b', 'spr_daisies', 'spr_daisies', 'spr_fennel', 'spr_fennel_b', 'spr_thistle', 'spr_thistle', 'spr_ailanthus', 'spr_bush', 'spr_lentisk', 'spr_pear', 'spr_pear_b', 'spr_agave'];
 const SPR_WALL = ['spr_cane', 'spr_cane_b', 'spr_cane_c', 'spr_cane', 'spr_bush', 'spr_lentisk', 'spr_bush', 'spr_pear', 'spr_pear_b', 'spr_ailanthus', 'spr_ailanthus', 'spr_weed_b', 'spr_fennel_b', 'spr_oats'];
+const isPear = kind => kind === 'spr_pear' || kind === 'spr_pear_b';
 const SPR_CANE = ['spr_cane', 'spr_cane_b', 'spr_cane_c'];
 // in town: what comes up through the cracks at the foot of a house, along a kerb, on a lawn nobody mows
 const SPR_CRACK = ['spr_grass_b', 'spr_grass_b', 'spr_grass', 'spr_weed', 'spr_weed_b', 'spr_daisies', 'spr_oats', 'spr_thistle', 'spr_fennel_b', 'spr_ailanthus'];
@@ -2267,6 +2268,9 @@ function* generate(S, BUD) {
   const spr = (kind,x,z,k,t1,t2,t3,tan) => {
     if (shore(x,z) || weedCleared(x,z)) return;
     const [column,row,size]=SPRITES[kind];
+    // The wide, rigid pads cannot fold through railings like grass.
+    // Test once at placement against the whole camera-facing card.
+    if (isPear(kind) && nearFence(x,z,.5*size*k+.12)) return;
     // A camera-facing card can turn its full half-width across the tram bed.
     // Cull at placement only, after the species, size and position are fixed.
     if (onRails?.(x, z, 1.5 + .5*size*k)) return;
@@ -3844,12 +3848,14 @@ function* generate(S, BUD) {
           for (let t = 0.6, q = 0; t < L - 0.4; q++) {
             const g1 = hash3(ax * 0.71 + q, az * 0.23, 21.3), g2 = hash3(ax * 0.19, az * 0.83 + q, 22.7), g3 = hash3(q * 2.3, ax - az, 23.1);
             t += 0.9 + g1 * 1.8; if (g3 > 0.78 || t > L - 0.4) continue;
-            const o = 0.7 + g2 * 1.3, x = ax + dx * t / L + nx * o, z = az + dz * t / L + nz * o;
+            const kind = sprPick(SPR_WALL, hash3(q * 0.9 + ax, az * 0.31, 24.4));
+            const scale = .8 + .6*g2;
+            const o = Math.max(.7 + g2*1.3, isPear(kind) ? .5*SPRITES[kind][2]*scale + .15 : 0), x = ax + dx * t / L + nx * o, z = az + dz * t / L + nz * o;
             if (!S.inBounds(x, z) || inB(x, z) || asphalt(x, z) || nearBridge(x, z)) continue;
             // The boundary is often across a driveway from the house.
             // Keep the shorter setback below for plants in open plots.
             if (gardens && S.idx.nearHome(x,z,11)) gardenPlant(spr,true,x,z,g1,g2,g3);
-            else spr(sprPick(SPR_WALL, hash3(q * 0.9 + ax, az * 0.31, 24.4)), x, z, 0.8 + 0.6 * g2, g1, g2, g3);
+            else spr(kind, x, z, scale, g1, g2, g3);
           }
         }
       }
@@ -3959,7 +3965,7 @@ function* generate(S, BUD) {
           const big = h3 > 0.955 && w > 0.5 && sz > 0.6 && !(gardens && S.idx.nearHome(x0,z0,6));                     // in the worst stretches a real one: ailanthus or fig sapling, fennel, a bush
           const kind = sprPick(palette || (big ? SPR_WALL : h3 < 0.2 ? SPR_CRACK : SPR_LOW), hash3(k * 0.7 + ax, az * 0.37, seed + 3.4)), kk = big ? 0.45 + 0.3 * h2 : sz * (0.6 + 0.5 * w * h1 + 0.35 * h2 * h2);
           // out from the line by a third of the plant's own width as well: the card turns to the camera, and seen along a wall a plant nearer than that was cut by the wall face
-          const o = o0 + (o1 - o0) * h2 + (wide ? 0.33 * SPRITES[kind][2] * kk : 0), x = x0 + nx * o, z = z0 + nz * o;
+          const o = o0 + (o1 - o0) * h2 + (wide ? (isPear(kind) ? .5 : .33) * SPRITES[kind][2] * kk : 0), x = x0 + nx * o, z = z0 + nz * o;
           t += 0.3 + h1 * 0.55;                                              // close enough to touch: a clump, not a row of single plants
           if (!S.inBounds(x, z) || inB(x, z) || nearBridge(x, z) || occHit(x, z, 0.2) || (ok && !ok(x, z))) continue;
           spr(kind, x, z, kk, h1, h2, h3); tn++;
