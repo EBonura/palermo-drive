@@ -106,6 +106,7 @@ check sciarra-reply tools/release/withbrowser.sh node tools/tests/sciarra-reply.
 for n in driver-compose garage-friends; do check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs; done
 check breakwater tools/release/withbrowser.sh node tools/bench/breakwater.mjs "$build"
 check track-dust tools/release/withbrowser.sh node tools/bench/track-dust.mjs "$build"
+check ciraulo-grade python3 tools/ground_ciraulo.py
 check regione-grade python3 tools/ground_regione.py
 check quay-paving tools/release/withbrowser.sh node tools/bench/quay-paving.mjs "$build"
 check savoia tools/release/withbrowser.sh node tools/bench/savoia.mjs "$build"

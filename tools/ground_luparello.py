@@ -21,7 +21,7 @@ def zone(x, z):
     return math.hypot(x + 5420 - 70 * u, z - 415 - 70 * u) / 23
 
 
-def profile(grid, h, road):
+def profile(grid, h, road, zone=zone):
     # Peak centre and lane rise per 2 m, then height difference 2 m each side.
     peak = [0, 0, 0]
     for a, b, dx, dz, length in segments(road):
@@ -41,7 +41,7 @@ def profile(grid, h, road):
     return peak
 
 
-def solve(t):
+def fit_grade(t, zone, side_weight=0.5):
     import numpy as np
 
     grid = t['near']
@@ -94,7 +94,7 @@ def solve(t):
                     q = weights(grid, x - v * d, z + u * d)
                     if d:
                         add(
-                            1.5 if n == 8 else 0.5,
+                            1.5 if n == 8 else side_weight,
                             (1, p),
                             (-1, q),
                             limit=d * (0.36 if n == 8 else 0.62 if n == 6 else 0.9),
@@ -124,6 +124,12 @@ def solve(t):
     for i, k in idx.items():
         o[i] = h[i] + D[k]
 
+    return o, idx
+
+
+def solve(t):
+    grid, roads = t['near'], t['roads']
+    o, idx = fit_grade(t, zone)
     # Project the centre of the steep spur and its crossfalls onto safe bounds.
     for _ in range(18):
         for road in roads:
