@@ -11,10 +11,11 @@
 //      Source: Esri World Imagery aerial only (roof shape, its green, the white bays); Mapillary passes along the Viale show no part of the hall. Not verified: wall colour and windows, the pitch (read from the light on the two slopes).
 //   4. San Gabriele Arcangelo (w279323827; the OSM outline is shifted off the real roof): a cream nave under a pale low-pitched roof, a lower front block, a red dome on a drum to the north and one to the west.
 //      Source: Esri aerial only, outlines read off the picture (about 0.12 m a pixel). Not verified: any facade, the height of the domes.
-//   5. Chiesa di Santa Maria della Pace, "Pace e Bene" (w747164879): ochre plaster, west front with pilasters, an entablature, a low pediment, two tall round-arched windows and a round-arched door, a red tiled roof, a taller plain block behind.
-//      Photos (Mapillary): 773921096641806, 214437560158612 (from the west across the square). Not verified: the east end, the side walls; the iron lettering and cross are not drawn.
+//   5. Chiesa di Santa Maria della Pace, "Pace e Bene" (w747164879): ochre plaster, west front with pilasters, an entablature, a low pediment, three round-arched windows and three doors, a red tiled roof.
+//      Photos (Mapillary): 773921096641806, 214437560158612 (from the west across the square). See pace-facade.js for the two public faces. The roof pitch and inner court are estimates.
+import { paintPace } from './pace-facade.js';
 import * as THREE from 'three';
-import { PI, bx, box, prism, defMat, groundY, initShared, begin, end, RNG, noiseDots, streaks, panel, gable, frame, obb, sphere, cyl, groundRange } from './lmc-kit.js';
+import { PI, bx, box, prism, defMat, groundY, initShared, begin, end, RNG, noiseDots, streaks, panel, gable, frame, sphere, cyl, groundRange } from './lmc-kit.js';
 
 const FP_NOCE = [[-2512.5,8.9],[-2445.0,-1.7],[-2422.4,-33.6],[-2463.7,-65.1],[-2453.0,-80.1],[-2431.2,-83.3],[-2434.2,-103.6],[-2522.8,-89.4],[-2521.8,-83.1],[-2527.3,-82.3],[-2525.3,-70.2]];
 // the AMAT depot split in its long body and the prow at the west end (the outline of w197367306 as baked)
@@ -81,20 +82,7 @@ function mats() {
   defMat('owDome', 64, 64, [4, 4], (g, w, h) => { g.fillStyle = '#b9553b'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 160, 2, 7505, ['rgba(70,25,15,0.22)', 'rgba(230,140,100,0.15)']); g.fillStyle = 'rgba(60,20,10,0.25)'; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 1.5, h); });
   // Pace e Bene: ochre plaster 20 x 12.9 m west front; the plain sides in the same plaster
   defMat('owOchre', 128, 128, [8, 8], (g, w, h) => { g.fillStyle = '#c09a5c'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 500, 2, 7506, ['rgba(110,70,30,0.12)', 'rgba(240,215,160,0.14)']); streaks(g, w, h, 8, 7507, 0.08, 40, '70,45,20'); });
-  defMat('owPace', 512, 308, [20.3, 12.2], (g, w, h) => {
-    const X = m => m / 20.3 * w, Y = m => h - m / 12.2 * h;
-    g.fillStyle = '#c09a5c'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 1200, 2, 7508, ['rgba(110,70,30,0.12)', 'rgba(240,215,160,0.14)']);
-    g.fillStyle = '#d6b27a'; for (const c of [0.5, 5.4, 10, 14.6, 19.5]) g.fillRect(X(c - 0.45), Y(11.2), X(0.9), Y(0) - Y(11.2));   // pilasters
-    g.fillStyle = '#d6b27a'; g.fillRect(0, Y(12.2), w, Y(11.2) - Y(12.2)); g.fillStyle = 'rgba(60,40,15,0.3)'; g.fillRect(0, Y(11.2), w, 3);   // entablature
-    g.fillStyle = '#d6b27a'; g.fillRect(0, Y(5.0), w, Y(4.8) - Y(5.0));   // string course
-    for (const cx of [2.9, 17.1]) {   // two tall arched windows, shuttered dark
-      g.fillStyle = '#d6b27a'; g.fillRect(X(cx - 1.3), Y(10.4), X(2.6), Y(5.6) - Y(10.4)); g.fillStyle = '#3b2a22';
-      g.fillRect(X(cx - 1.0), Y(9.4), X(2.0), Y(6.0) - Y(9.4)); g.beginPath(); g.arc(X(cx), Y(9.4), X(1.0), PI, 0); g.fill();
-    }
-    g.fillStyle = '#d6b27a'; g.fillRect(X(10 - 1.5), Y(4.6), X(3.0), Y(0) - Y(4.6));   // door frame, arched, a wooden leaf
-    g.fillStyle = '#6a4326'; g.fillRect(X(10 - 1.1), Y(3.2), X(2.2), Y(0) - Y(3.2)); g.beginPath(); g.arc(X(10), Y(3.2), X(1.1), PI, 0); g.fill();
-    g.fillStyle = 'rgba(60,40,15,0.2)'; g.fillRect(0, Y(0.5), w, Y(0) - Y(0.5));
-  });
+  defMat('owPace', 512, 512, [20.3, 12.2], paintPace);
   defMat('ovRoof', 64, 64, [6, 6], (g, w, h) => { g.fillStyle = '#8d8d88'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 160, 2, 7431, ['rgba(60,60,55,0.18)', 'rgba(230,230,225,0.12)']); });
 }
 
@@ -187,12 +175,24 @@ function buildPace() {
   mats();
   const P = FP_PACE, gr = groundRange(P); begin(gr.lo);
   const H = 12.2, y0 = walls('owOchre', 8, P, H, { plinth: '#8d7f66' });
-  // the west front: the edge from the last point to the first, 20.3 m, outward normal to the west
-  const a = P[8], b = P[0], l = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l;
-  const F = frame((a[0] + b[0]) / 2, y0, (a[1] + b[1]) / 2, tz, -tx);   // (tz,-tx) = (-0.96, 0.28): outwards
-  panel('owPace', l, H, { M: F, p: [0, 0, 0.04], uvk: [1, 1] });
-  const ob = obb(P), R = frame(ob.cx, y0 + H, ob.cz, ob.ux, ob.uz);
-  gable('tile', 'owOchre', R, ob.d, ob.w, 0, 2.4, { ov: 0.35, wc: '#c09a5c' });
+  // Only the west and south faces open onto the piazza. The other
+  // seven edges meet the convent. Keep both faces in one atlas batch.
+  for (const i of [8,7]) {
+    const a = P[i], b = P[(i+1)%P.length], l = Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const M = frame((a[0]+b[0])/2,y0,(a[1]+b[1])/2,(b[1]-a[1])/l,(a[0]-b[0])/l);
+    panel('owPace',l,H,{ M, p:[0,0,.05], uvk:[1,248/512], uvo:[0,(i===8 ? 260 : 4)/512] });
+    for (const y of [5.83,H-.21]) bx('owOchre',M,-l/2,l/2,y,y+.18,0,.32,{ noao:true });
+    if (i===8) {
+      // The pediment sits only over the middle bay, with an iron cross.
+      gable('owOchre','owOchre',M,6.6,.62,H-.08,1.36,{ ov:.08, th:.16 });
+      bx('owOchre',M,-.05,.05,H+1.3,H+3.15,-.07,.07,{ c:'#524954' });
+      bx('owOchre',M,-.49,.49,H+2.45,H+2.56,-.07,.07,{ c:'#524954' });
+      // Recess the pitched roof behind the parapet. The previous OBB
+      // stretched the tiles through the convent and over the whole west face.
+      const R = M.clone().multiply(new THREE.Matrix4().makeTranslation(0,H-.26,-10.1));
+      gable('tile','owOchre',R,l-.8,18.8,0,1.35,{ ov:.1 });
+    }
+  }
   const o = end('Chiesa di Santa Maria della Pace');
   o.userData.solids = [[P.flat(), null, y0 + H + 2.4]];
   return o;

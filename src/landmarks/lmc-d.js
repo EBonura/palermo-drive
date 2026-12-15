@@ -1,6 +1,6 @@
 // City landmarks, group D: signature places outside the centro that had only a generic extrusion before.
 // Albergo delle Povere, Palazzo di Giustizia, Villa Niscemi, Villa Castelnuovo, Castello di Maredolce,
-// Tonnara Florio, Convento dei Cappuccini (catacombs) and its church. (Porta Felice is built by src/landmarks/landmarks.js.)
+// Tonnara Florio, Convento dei Cappuccini (catacombs). (Porta Felice is built by src/landmarks/landmarks.js.)
 // Footprints come from src/landmarks/landmarks-city-data2.js (world tiles, OSM); coordinates of the places were checked against Wikipedia (see docs/faithfulness/landmarks.md).
 import * as THREE from 'three';
 import {
@@ -420,27 +420,16 @@ function buildTonnara() {
 export const TONNARA = { name: 'Tonnara Florio', x: 1162, z: -3971, radius: 90, skipIds: [FP2.tonnara.id, FP2.tonnara2.id, FP2.mulino.id, 'w278801120'], build: buildTonnara };
 
 // ====================================================================================================
-// Convento dei Cappuccini (the catacombs): pale plastered convent round a cloister and its plain neoclassical church with a portico.
+// Convento dei Cappuccini (the catacombs): pale plastered convent round a cloister. The adjoining church is built once by buildPace in lmc-out-ovest.js.
 // ====================================================================================================
 function buildCappuccini() {
   initShared();
-  const F = front('cappuccini'), Fc = front('cappChiesa'), gr = groundRange([...F.pts, ...Fc.pts]), gy = gr.hi + 0.1, Hc = 12.0, Hh = 14.5;
+  const F = front('cappuccini'), gr = groundRange(F.pts), gy = gr.hi + 0.1, Hc = 12.0;
   begin(gy);
   facadeMat('cpWall', 4.4, Hc, { base: '#e4d4aa', trim: '#f2e8cc', glass: '#2a2624', seed: 1031, plinth: { h: 0.8, c: '#c8b88e' }, grime: 1,
     bands: [{ y: 4.3, h: 0.25, c: '#f0e4c0' }, { y: 8.4, h: 0.25, c: '#f0e4c0' }, { y: 11.4, h: 0.5, c: '#f0e4c0' }],
     rows: [{ y0: 1.3, y1: 3.4, xs: [2.2], w: 1.0, kind: 'arch', fr: 0.14 }, { y0: 5.2, y1: 7.5, xs: [2.2], w: 1.0, kind: 'rect', shut: 'open' }, { y0: 9.2, y1: 10.8, xs: [2.2], w: 0.9, kind: 'rect', shut: 'open' }], shut: '#5a6a4a' });
   body('cpWall', 4.4, Hc, F.pts, F.holes, gy, { lo: gr.lo - 2, roof: '#b6704f', cc: '#f0e4c0', holeCornice: true });
-  // church: taller nave under a low gabled roof, a pedimented portico on the road side
-  facadeMat('cpChurch', 5.0, Hh, { base: '#e6d6ae', trim: '#f4ead0', glass: '#2a2624', seed: 1032, plinth: { h: 1.0, c: '#c8b88e' }, grime: 1,
-    bands: [{ y: 13.6, h: 0.8, c: '#f0e4c0' }], rows: [{ y0: 6.2, y1: 10.8, xs: [2.5], w: 1.3, kind: 'arch', fr: 0.18, sill: false }] });
-  body('cpChurch', 5.0, Hh, Fc.pts, [], gy, { lo: gr.lo - 2, roof: '#a89a7a', cc: '#f0e4c0' });
-  const M = Fc.at(gy), PW = Math.min(Fc.across * 0.7, 12);
-  for (let i = 0; i < 4; i++) cyl('marble', 0.4, 0.46, 8.2, 10, { M: mul(M, tr(-PW / 2 + 0.6 + i * (PW - 1.2) / 3, 0.4, 3.2)), c: '#efe6cc' });
-  bx('flat', M, -PW / 2, PW / 2, 8.6, 9.6, 0, 3.8, { c: '#efe6cc' });
-  const sh = new THREE.Shape(); sh.moveTo(-PW / 2, 0); sh.lineTo(PW / 2, 0); sh.lineTo(0, 2.0); sh.lineTo(-PW / 2, 0);
-  part('flat', new THREE.ExtrudeGeometry(sh, { depth: 0.6, bevelEnabled: false }), { M: mul(M, tr(0, 9.6, 3.2)), c: '#efe6cc' });
-  bx('dark', M, -1.3, 1.3, 0.4, 5.4, 0.02, 0.1, { c: '#3a2c22', noao: true });
-  for (let i = 0; i < 4; i++) bx('stone', M, -PW / 2 + 0.4 - i * 0.2, PW / 2 - 0.4 + i * 0.2, 0, 0.5 - i * 0.12, 3.6 + i * 0.4, 4.0 + i * 0.4, { c: '#cfc7b4' });
   return end('Convento dei Cappuccini');
 }
-export const CAPPUCCINI = { name: 'Convento dei Cappuccini', x: -1898, z: 413, radius: 90, skipIds: [FP2.cappuccini.id, FP2.cappChiesa.id], build: buildCappuccini };
+export const CAPPUCCINI = { name: 'Convento dei Cappuccini', x: -1898, z: 413, radius: 90, skipIds: [FP2.cappuccini.id], build: buildCappuccini };
