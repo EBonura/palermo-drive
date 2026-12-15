@@ -603,7 +603,7 @@ function buildTascia(K, M, P, A) {
     heads: [[-0.52, 0.535, 1.75], [0.52, 0.535, 1.75]],
     exh: [[0.5, 0.22, -1.97], [-0.5, 0.22, -1.97]], tails: [[-0.56, 0.64, -1.75], [0.56, 0.64, -1.75]], sub: { x: 0, y: 0.95, z: -1.1, w: 0.9, h: 0.3, d: 0.4, inCabin: true },
     seats: [{ x: -0.3, z: -0.5, y: 0.7 }, { x: 0.3, z: -0.5, y: 0.7 }], barK: 0, steerMax: 0.5, tipMax: 0, track: 0.78, rearTrack: 0.78, wheelR: 0.29, len: 3.6,
-    cockpitEye: { x: 0.30, y: 1.20, z: -0.40 }, cabin: SEE_IN,   // cabin: the model stays in the picture in the views from the driver's seat (src/player/vehicle.js): your own bonnet, mirrors and dice past the drawn dashboard
+    cockpitEye: { x: 0.30, y: 1.18, z: 0.02 }, cabin: SEE_IN,   // cabin: the model stays in the picture in the views from the driver's seat (src/player/vehicle.js): your own bonnet, mirrors and dice past the drawn dashboard
     chrome(C, m) { C.add(m, box(0.8, 0.04, 0.05), 0, 0.46, 1.82); C.add(m, box(1.0, 0.03, 0.04), 0, 0.5, -1.82); for (const sx of [-1, 1]) { C.add(m, box(0.04, 0.03, 1.2), sx * (hw + 0.02), 0.3, 0); } C.add(m, box(0.5, 0.04, 0.04), 0, 0.6, 1.76); },
   });
 }

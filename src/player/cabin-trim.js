@@ -62,6 +62,62 @@ function combine(group, owned, order, isWheel) {
   owned.push(g,mat);
 }
 
+// Cross sections run from the windscreen to the driver. Fold the curved
+// dashboard, instrument hood and rim trim into the existing two batches.
+function sculptDash(root,wheel,bus) {
+  const materials = new Map();
+  function piece(parent,geometry,color,order,x=0,y=0,z=0,angle=0) {
+    if (!materials.has(color)) materials.set(color,new THREE.MeshBasicMaterial({color}));
+    const part=new THREE.Mesh(geometry,materials.get(color));
+    part.position.set(x,y,z);
+    part.rotation.z=angle;
+    part.renderOrder=order;
+    parent.add(part);
+  }
+  function sweep(sections, color, order) {
+    const points=[], triangles=[];
+    for(let i=0;i<sections.length;i++){
+      const [x,y,z,dy,dz]=sections[i];
+      points.push(x,y,z,x,y+dy,z+dz);
+      const k=i*2;
+      if(i)triangles.push(k-2,k-1,k,k,k-1,k+1);
+    }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+    geo.setIndex(triangles);
+    geo.computeVertexNormals();
+    piece(root,geo,color,order);
+  }
+  const deck=[],lip=[],hood=[],bezel=[],recess=[];
+  const centre=bus?-.12:-.136;
+  for(let i=0;i<=32;i++){
+    const u=i/16-1, curve=u*u;
+    const x=u*(bus ? 1.8 : 1.32), edge=-.47-.075*curve;
+    deck.push([x,edge,-1.69,-.09,.18+.06*curve]);
+    lip.push([x,edge-.09,-1.51+.06*curve,-.017,0]);
+    const rise=Math.sqrt(1-u**6);
+    const hx=centre+u*(bus ? .34:.32), hy=-.56+rise*(bus ? .225:.30);
+    hood.push([hx,hy-.045,-1.69,.045,.17]);
+    bezel.push([hx,hy,-1.52,-.018,.008]);
+    recess.push([hx,hy-.018,-1.512,-.59-hy,.006]);
+  }
+  sweep(deck,bus?0x536474:0x494952,1000);
+  sweep(lip,0x88929a,1000);
+  sweep(hood,0x424954,1001);
+  sweep(bezel,0x717a82,1002);
+  sweep(recess,0x11151c,1003);
+  for(const side of [-1,1]){
+    // Rubber window seals, satin pillar edges and a pair of switch pods.
+    const px=bus?(side<0?-1.03:1.17):1.04*side;
+    piece(root,new THREE.BoxGeometry(.012,1.3,.012),0x687078,1004,px-side*.03,.14,bus?-1.58:-1.45,bus?0:side*.10);
+    piece(wheel,new THREE.BoxGeometry(.054,.033,.014),0x15191e,1006,side*(bus ? .125:.094),bus?-.025:0,.021);
+    for(let j=-1;j<=1;j++)piece(wheel,new THREE.BoxGeometry(.008,.014,.005),0x868c91,1007,side*(bus ? .125:.094)+j*.014,bus?-.025:0,.031);
+  }
+  const r=bus ? .22:.155;
+  piece(wheel,new THREE.TorusGeometry(r-(bus ? .019:.013),.0025,4,32),0x9b8876,1007,0,0,bus ? .019:.014);
+  piece(wheel,new THREE.TorusGeometry(bus ? .05:.033,.004,5,24),0xa4adb4,1008,0,0,bus ? .047:.021);
+}
+
 export function finishCabin(root,wheel,bus) {
   const owned=[];
   // The fixed column was modelled relative to the pivot of the bus wheel.
@@ -76,6 +132,7 @@ export function finishCabin(root,wheel,bus) {
   }
   // Glass is the innermost layer in the painter's order.
   for(const o of root.children)if(o.material?.opacity<1)o.renderOrder=o.material.opacity<.1?997:998;
+  sculptDash(root,wheel,bus);
   combine(root,owned,999,false);
   combine(wheel,owned,1005,true);
   const needle=instruments(root,owned,bus);
@@ -96,7 +153,7 @@ export function finishCabin(root,wheel,bus) {
   return {
     needle,
     fit(ratio){
-      const size=1+.24*(1-ratio);
+      const size=(bus?1.14:1.31)+.24*(1-ratio);
       mount.scale.set(size,ratio*size,1);
       if(screen)screen.scale.y=ratio;
       if(needle){
@@ -153,6 +210,15 @@ function instruments(root,owned,bus) {
   rect(260,92,248,32,'#252933');
   rect(260,95,248,3,'#777e85');rect(260,113,248,5,'#181c23');
   for(let i=261;i<505;i+=14)rect(i,104,9,2,'#888681');
+  // Reuse the vent atlas for a row of recessed switches and a ribbed
+  // windscreen demister. Both share the dash inlay draw.
+  const switches=['#dd8f52','#70868d','#a9c9ad','#da6555','#81949b','#91a6b5'];
+  for(let i=0;i<6;i++){
+    const x=261+i*41;
+    rect(x,85,39,6,'#0e1116');
+    rect(x+2,86,35,4,'#394049');
+    rect(x+10,86,17,1,switches[i]);
+  }
   const texture=new THREE.CanvasTexture(canvas);
   texture.colorSpace=THREE.SRGBColorSpace;
   const pos=[],uv=[],index=[];
@@ -164,11 +230,18 @@ function instruments(root,owned,bus) {
     }
     index.push(i,i+1,i+2,i,i+2,i+3);
   };
-  const centre=-.329, height=-.436;
-  if (!bus) {
+  const centre=-.136, height=-.436;
+  if(bus){
+    for(const side of [-1,1]){
+      panel(side*.87,-.69,.33,.074,260,85,508,91);
+      panel(side*.89,-.74,.35,.022,262,94,506,122);
+    }
+  } else {
+    panel(.30,-.705,.43,.052,260,85,508,91);
     for(const x of [.175,.425])panel(x,-.60,.193,.07,260,4,508,84);
   }
   for(const side of [-1,1]){
+    panel(side*.72,-.48,.34,.022,266,10,500,48);
     const x=side*(bus ? .56 : .91);
     panel(x,-.59,.155,.059,260,4,508,84);
     if(!bus)panel(side*.747,-.675,.475,.026,262,94,506,122);

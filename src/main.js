@@ -1493,6 +1493,8 @@ function frame(now) {
   if (loadingUp && LOAD_DRAW_MS > 0) { const tn = performance.now(); if (tn - loadDrawn < LOAD_DRAW_MS) { propsApi.pump?.(camera); return; } loadDrawn = tn; }
   if (!game.noRender) {
     vehicle.drawCockpitDisplays(renderer, radio?.view, now, pedestrians.draw, minimap, hudStreet || hudLand, game.settings.units);
-    drunk.render(renderer, scene, camera, !!freeCam);
+    const body = vehicle.beginBodyLens();
+    try { drunk.render(renderer, scene, camera, !!freeCam); }
+    finally { vehicle.endBodyLens(body); }
   }
 }

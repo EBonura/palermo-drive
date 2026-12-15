@@ -681,7 +681,28 @@ export function createVehicle(env) {
     if (mirrors) mirrors.prewarm?.(renderer, scene);   // compiles the mirror shaders off the frame the mirrors first show
     if (mirrors?.root.visible) mirrors.render(renderer, scene, camera, car, cockpit, now, drawPedestrians);
   }
+  // Keep the real bonnet and cab at the selected lens while the world
+  // widens. Scale camera-space X/Y only for the main draw, preserving depth,
+  // mirror passes and simulation transforms. No second scene or render target.
+  let fixedBody = null;
+  const lensSpace = new THREE.Matrix4(), lensScale = new THREE.Matrix4();
+  function beginBodyLens() {
+    if (!fixedBody?.visible || Math.abs(camera.fov - baseFov) < .02) return;
+    const k = Math.tan(camera.fov*Math.PI/360) / Math.tan(baseFov*Math.PI/360);
+    camera.updateMatrixWorld();
+    lensSpace.multiplyMatrices(camera.matrixWorld,lensScale.makeScale(k,k,1)).multiply(camera.matrixWorldInverse);
+    fixedBody.updateMatrix();
+    fixedBody.matrix.premultiply(lensSpace);
+    fixedBody.matrixAutoUpdate = false;
+    return fixedBody;
+  }
+  function endBodyLens(body) {
+    if (!body) return;
+    body.matrixAutoUpdate = true;
+    body.updateMatrixWorld(true);
+  }
   function hideCockpit() {
+    fixedBody = null;
     // Film, free and scripted cameras bypass updateCamera0. Do not inherit
     // a stale seated sprite when the player gets out or leaves cockpit view.
     if (rig) rig.driver.visible = !car.onFoot && !car.hopIn;
@@ -693,7 +714,10 @@ export function createVehicle(env) {
   const blend = { t: 0, T: 0, p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 60 };
   function camBlend(sec = 0.7) { blend.t = 0; blend.T = sec; blend.p.copy(camera.position); blend.q.copy(camera.quaternion); blend.fov = camera.fov; }
   function updateCamera(dt) {
+    fixedBody = null;
     updateCamera0(dt);
+    // A glide through the rear seats would expose the inside of the shell.
+    if (interiorActive || fixedBody) blend.t = blend.T;
     if (blend.t >= blend.T) return;
     blend.t += clamp(dt, 0, 0.1); const u = clamp(blend.t / blend.T, 0, 1), k = u * u * (3 - 2 * u);   // smoothstep
     camera.position.lerpVectors(blend.p, camera.position, k);
@@ -745,10 +769,7 @@ export function createVehicle(env) {
 
     const gy0 = groundY(car.x, car.z), gy = gy0 + (car.flying || car.jump || car.wet > 0.02 ? car.lift : car.deck || 0);   // car.deck: a bridge deck or tunnel floor under the car (src/roads/bridges.js); in the air or on the water the body's own height
     // field of view: speed, nitro punch
-    // (the owner, 9 Dec 2026: no speed fisheye on the vehicle in first person) Where the vehicle's own body is in the picture, the bonnet view and a cabin that is a model (rig.root stays, see applyVehicleVisibility),
-    // the lens stays at the player's setting: the speed and nitro widening would stretch that body. The cabin that is drawn as the cockpit group is exempt, it is scaled against the lens below (fovK).
-    const bodyInFrame = !walking && (m === 2 || (interior && !busLength && !streetData && !!rig?.A?.cabin));
-    const fovT = bodyInFrame ? baseFov : baseFov + sp01 * 11 + cam.nosEnv * 10 + cam.kick * 6 + cam.mom * 9;
+    const fovT = baseFov + sp01 * 11 + cam.nosEnv * 10 + cam.kick * 6 + cam.mom * 9;
     cam.fov += (fovT - cam.fov) * Math.min(1, 7 * dt);
     if (Math.abs(camera.fov - cam.fov) > 0.02) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
 
@@ -786,13 +807,23 @@ export function createVehicle(env) {
       const street = previewing ? null : streetData;
       const anchor = street ? streetCockpitEyes.get(street.model) : rig.A.cockpitEye;
       const scale = street?.scale;
-      const side = anchor.x * (scale?.[0] ?? 1), forward = anchor.z * (scale?.[2] ?? 1) - (showDisplays && !nativeDash ? 0.18 : 0);
-      const eye = anchor.y * (scale?.[1] ?? 1) + (showDisplays && !nativeDash ? 0.06 : 0);
-      _p.set(car.x + Math.cos(car.th) * side + f.x * forward, gy + eye, car.z - Math.sin(car.th) * side + f.z * forward);
-      if (!camState.init) camState.pos.copy(_p); else camState.pos.lerp(_p, 1 - Math.exp(-12 * dt));
-      camera.position.copy(camState.pos);
-      camera.lookAt(_p.x + f.x * 24, _p.y - (nativeDash ? 3.9 : busLength ? 2.1 : showDisplays ? 1.2 : 0), _p.z + f.z * 24);
-      camera.rotateZ(cam.roll * 0.5 + car.roll * 0.35);
+      const side = anchor.x * (scale?.[0] ?? 1), forward = anchor.z * (scale?.[2] ?? 1);
+      const eye = anchor.y * (scale?.[1] ?? 1);
+      // Follow the rendered pose directly. Smoothing absolute coordinates
+      // leaves the eye several metres behind the driver at motorway speed.
+      if (rig.root.visible && rig.A.cabin) {
+        const pivot = rig.tpl.spec.tiltPivot;
+        rig.tilt.localToWorld(camera.position.set(side-pivot[0],eye-pivot[1],forward-pivot[2]));
+        rig.tilt.getWorldQuaternion(camera.quaternion);
+        camera.rotateY(Math.PI);
+        camera.rotateX(-Math.atan((nativeDash ? 3.9 : 0.9)/24));
+        fixedBody = rig.root;
+      } else {
+        camera.position.set(car.x + Math.cos(car.th)*side + f.x*forward, rig.root.position.y + eye, car.z - Math.sin(car.th)*side + f.z*forward);
+        camera.lookAt(camera.position.x + f.x*24, camera.position.y - (busLength ? 2.1 : 0.9), camera.position.z + f.z*24);
+        camera.rotateZ(cam.roll * .5 + car.roll * .35);
+      }
+      camState.pos.copy(camera.position);
       setNear(0.08); cockpit.position.copy(camera.position); cockpit.quaternion.copy(camera.quaternion); cockpit.visible = true;
       if (!busLength && !nativeDash) carCabin.update(car);
       if (rig) rig.driver.visible = false;   // (the eye is in the driver's head: a model that stays in this view, A.cabin, is drawn without them)
@@ -800,9 +831,10 @@ export function createVehicle(env) {
       return;
     }
     if (m === 2 && !walking) { // bonnet
-      const front = busLength ? busLength / 2 + 0.15 : T.nose, eyeH = busLength ? busEye.y : T.eye;   // on a bus: from the top of its nose
-      _p.set(car.x + f.x * front + sx, gy0 + car.lift + car.hop * 0.7 + eyeH + sy, car.z + f.z * front + sz);
-      if (!camState.init) camState.pos.copy(_p); else camState.pos.lerp(_p, 1 - Math.exp(-12 * dt));
+      const front = busLength ? busLength/2 + .15 : carViews ? Math.max(T.nose, (streetData?.length || rig.A.len || 3.6)*.28) : T.nose;
+      const eyeH = busLength ? busEye.y : T.eye;
+      fixedBody = streetVisual || rig.root;
+      camState.pos.set(car.x + f.x*front, rig.root.position.y + eyeH, car.z + f.z*front);
       camera.position.copy(camState.pos);
       camera.lookAt(car.x + f.x * 20, gy + 1.2 + (groundY(car.x + f.x * 20, car.z + f.z * 20) - gy0), car.z + f.z * 20);
       camera.rotateZ(cam.roll + car.roll * 0.5);
@@ -1332,7 +1364,7 @@ export function createVehicle(env) {
   syncSaved();
   const api = {
     footStep: () => { footTicks++; },
-    car, camState, placeAt, physics, updateVisual, updateCamera, camBlend, cycleCamera, cameraCar: isCameraCar, resetFootView, turnFootView, drawCockpitDisplays, hideCockpit,
+    car, camState, placeAt, physics, updateVisual, updateCamera, camBlend, cycleCamera, cameraCar: isCameraCar, resetFootView, turnFootView, drawCockpitDisplays, hideCockpit, beginBodyLens, endBodyLens,
     needsMirrorFrame(now) { return !!(cockpit?.visible && mirrors?.root.visible && mirrors.needsFrame(now)); },
     setVolume, buildLapa, buildVehicleModel, bump,
     get LIVERIES() { return ALL_LIVERIES[curLook.type] || ALL_LIVERIES.calessino; },
