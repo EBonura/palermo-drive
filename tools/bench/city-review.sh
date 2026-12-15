@@ -26,7 +26,7 @@ done
 check crowd-wardrobe node tools/tests/crowd-wardrobe.mjs
 check tag-atlas tools/release/withbrowser.sh node tools/bench/tag-atlas.mjs
 check tile-prep node tools/tests/tile-prep.mjs "$build"
-for n in roccella-depot sant-agata mission-cargo piazza-cappuccini mondello-harbour ficus tree-lod building-upper-details building-shop-order building-shop-bays tree-accent crowd-dyes building-workshops landmark-base-materials food-pickups pub-pickups building-estates cloud-weather far-vegetation hills-rock landmark-skyline scrub-atlas sea-surface sports-grounds wind-litter discarica-scene garden-surfaces terraces storefronts magione-stage rave-stops peripheral-landmarks; do
+for n in roccella-depot sant-agata mission-cargo piazza-cappuccini mondello-harbour ficus tree-lod building-upper-details building-shop-order building-shop-bays tree-accent crowd-dyes building-workshops landmark-base-materials food-pickups pub-pickups building-estates building-parapets cloud-weather far-vegetation hills-rock landmark-skyline scrub-atlas sea-surface sports-grounds wind-litter discarica-scene garden-surfaces terraces storefronts magione-stage rave-stops peripheral-landmarks; do
  check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs
 done
 for n in pedestrian-portrait sound-cargo freight marina ramps tram wall-paint bridge-index bridge-caps expressway roadworks tour-shops; do
@@ -39,6 +39,8 @@ check wall-joins tools/release/withbrowser.sh node tools/build/wall-joins-smoke.
 check mall-entrances tools/release/withbrowser.sh node tools/tests/mall-entrances.mjs
 check fences tools/release/withbrowser.sh node tools/build/fence-detail-smoke.mjs --tiles
 check store-door tools/release/withbrowser.sh node tools/bench/store-entrance.mjs "$build"
+check signage-detail tools/release/withbrowser.sh node tools/build/signage-detail-smoke.mjs
+check billboard-stream tools/release/withbrowser.sh node tools/bench/billboard-stream.mjs "$build"
 check newbookclub-street tools/release/withbrowser.sh node tools/tests/newbookclub-street.mjs "$build"
 check trees tools/release/withbrowser.sh node tools/bench/tree-transitions.mjs "$build"
 check peranni-market tools/release/withbrowser.sh node tools/tests/peranni-market.mjs "$build" "$logs/market"

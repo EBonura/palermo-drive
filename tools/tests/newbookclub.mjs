@@ -33,7 +33,11 @@ const pedestrians = {
   },
   remove(id) { assert.ok(live.delete(id)); }
 };
-const club = createNewbookclub({scene,car,game,pedestrians,groundAt:()=>3});
+const club = createNewbookclub({scene,car,game,pedestrians,groundAt:()=>3,
+  addMarker(...args) { markers.add(args); return args; },
+  dropMarker(m) { assert.ok(markers.delete(m)); }
+});
+const markers = new Set();
 assert.deepEqual([club.x,club.z],[776,156]);
 Object.assign(car,{x:329.1,z:-247});
 club.update(.1);
@@ -42,11 +46,13 @@ car.x = club.x;
 car.z = club.z;
 club.update(.1);
 assert.equal(live.size,0); // the scripted crowd pool ran out halfway
+assert.equal(markers.size,0);
 capacity = 17;
 club.update(2.1);
 assert.equal(live.size,4);
 for (let i=0;i<5;i++) club.update(.02);
 assert.equal(live.size,15);
+assert.deepEqual([...markers],[[776,156,'#eecc55',7.5,undefined,'newbookclub']]);
 const [mesh] = scene.children;
 assert.ok(mesh.geometry.drawRange.count < mesh.geometry.index.count);
 capacity = 20;
@@ -78,12 +84,14 @@ car.x += 10;
 club.update(.1);
 assert.equal(live.size,0);
 assert.equal(mesh.visible,false);
+assert.equal(markers.size,0);
 car.x = club.x;
 for (const hour of [3.99,4,8,18.99,19,20,22,13]) {
   game.time.hour = hour;
   for (let i=0;i<5;i++) club.update(.04);
   assert.equal(live.size,hour>=4 && hour<19 ? 20 : 0);
   assert.equal(mesh.visible,live.size>0);
+  assert.equal(markers.size,live.size>=15 ? 1 : 0);
   assert.equal(scene.children.length,1);
 }
 console.log('Newbookclub lifecycle, capacity rollback and static props OK');

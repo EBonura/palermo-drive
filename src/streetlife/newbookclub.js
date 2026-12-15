@@ -131,13 +131,14 @@ function build(scene,groundAt) {
   return {mesh,seats};
 }
 
-export function createNewbookclub({scene,car,pedestrians,groundAt,game}) {
+export function createNewbookclub({scene,car,pedestrians,groundAt,game,addMarker,dropMarker}) {
   if (!pedestrians?.spawnWriter) return null;
-  let group, clock=0, retry=0;
+  let group, marker, clock=0, retry=0;
   const ids=[];
   function clear() {
     for(const id of ids) pedestrians.remove(id);
     ids.length=0;
+    if (marker) { dropMarker(marker); marker = null; }
     if(group)group.mesh.visible=false;
   }
   function update(dt) {
@@ -167,6 +168,8 @@ export function createNewbookclub({scene,car,pedestrians,groundAt,game}) {
       }
       group.mesh.geometry.setDrawRange(0,group.seats[ids.length-1].end);
       group.mesh.visible=true;
+      // Only point to a real gathering, never an empty lawn during pool retries.
+      if (!marker && ids.length >= 15) marker = addMarker?.(X,Z,'#eecc55',7.5,undefined,'newbookclub');
     }
   }
   return {update,x:X,z:Z,count:()=>ids.length};
