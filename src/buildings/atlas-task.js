@@ -11,14 +11,16 @@ for (let i = 0; i < 4096; i++) { const l = i / 4095, c = l <= 0.0031308 ? l * 12
 export const newMips = layers => Array.from({ length: MIPS }, (_, i) => { const w = T >> (i + 1); return { w, data: new Uint8Array(w * w * 4 * layers) }; });
 // one layer's mipmaps: each level the 2x2 mean of the one above (alpha as it is, not through the light curve)
 export function mipLayer(data, mips, k) {
+  // RGB lookup indices are bounded to [0,4095]. Round positive values
+  // directly to integers without a floating-point round on each channel.
   let src = data, w = T;
   for (const m of mips) {
     const h = m.w, dst = m.data, so = k * w * w * 4, dn = k * h * h * 4;
     for (let y = 0; y < h; y++) for (let x = 0; x < h; x++) {
       const a = so + ((2 * y) * w + 2 * x) * 4, b = a + 4, c = a + w * 4, d = c + 4, o = dn + (y * h + x) * 4;
-      dst[o] = L2S[Math.round((S2L[src[a]] + S2L[src[b]] + S2L[src[c]] + S2L[src[d]]) * 1023.75)];
-      dst[o + 1] = L2S[Math.round((S2L[src[a + 1]] + S2L[src[b + 1]] + S2L[src[c + 1]] + S2L[src[d + 1]]) * 1023.75)];
-      dst[o + 2] = L2S[Math.round((S2L[src[a + 2]] + S2L[src[b + 2]] + S2L[src[c + 2]] + S2L[src[d + 2]]) * 1023.75)];
+      dst[o] = L2S[((S2L[src[a]] + S2L[src[b]] + S2L[src[c]] + S2L[src[d]]) * 1023.75 + .5) | 0];
+      dst[o + 1] = L2S[((S2L[src[a + 1]] + S2L[src[b + 1]] + S2L[src[c + 1]] + S2L[src[d + 1]]) * 1023.75 + .5) | 0];
+      dst[o + 2] = L2S[((S2L[src[a + 2]] + S2L[src[b + 2]] + S2L[src[c + 2]] + S2L[src[d + 2]]) * 1023.75 + .5) | 0];
       dst[o + 3] = (src[a + 3] + src[b + 3] + src[c + 3] + src[d + 3] + 2) >> 2;
     }
     src = dst; w = h;
@@ -45,17 +47,46 @@ function sharedCanvas() {
 
 // The task: layers from to to-1. Returns the pixels of those layers and each of their mip levels as flat arrays, plus the buffers to hand over without a copy, and the layers (their numbers in the atlas) it left for the main thread.
 export function atlasChunk(p) {
-  const n = p.to - p.from, data = new Uint8Array(T * T * 4 * n), mips = p.mips ? newMips(n) : null, left = [];
-  const g = sharedCanvas();
-  for (let k = 0; k < n; k++) {
+  // Allocate from the first worker-safe layer. Some storefront chunks
+  // consist entirely of labels that only the main canvas can render.
+  const left = [], g = sharedCanvas();
+  let from = p.to, data, mips;
+  for (let layer = p.from; layer < p.to; layer++) {
     taint.hit = false;
-    paintLayer(g, p.from + k);
-    if (taint.hit) { left.push(p.from + k); continue; }
-    flipInto(data, g.getImageData(0, 0, T, T).data, k);
-    if (mips) mipLayer(data, mips, k);
+    paintLayer(g, layer);
+    if (taint.hit) { left.push(layer); continue; }
+    if (!data) {
+      from = layer;
+      data = new Uint8Array(T * T * 4 * (p.to - from));
+      if (p.mips) mips = newMips(p.to - from);
+    }
+    flipInto(data, g.getImageData(0, 0, T, T).data, layer - from);
+    if (mips) mipLayer(data, mips, layer - from);
   }
-  const levels = mips ? mips.map(m => m.data) : [];
-  return { value: { from: p.from, data, mips: levels, left }, transfer: [data.buffer, ...levels.map(a => a.buffer)] };
+  const levels = mips ? mips.map(m => m.data) : p.mips ? newMips(0).map(m => m.data) : [];
+  data ||= new Uint8Array(0);
+  return { value: { from, data, mips: levels, left }, transfer: [data.buffer, ...levels.map(a => a.buffer)] };
+}
+
+// Leave holes for the main thread. Copy consecutive completed layers
+// together, including their precomputed mip levels. No empty writes.
+export function applyAtlasChunk(data, mips, chunk) {
+  const {from,left} = chunk, stride = T*T*4;
+  const end = from + chunk.data.length/stride;
+  let layer = from;
+  for (let i=0; i<=left.length; i++) {
+    const next = i===left.length ? end : left[i];
+    if (next<layer) continue;
+    if (next>layer) {
+      const start = layer-from, stop = next-from;
+      data.set(chunk.data.subarray(start*stride,stop*stride),layer*stride);
+      if (mips) for (let l=0;l<mips.length;l++) {
+        const m=mips[l], bytes=m.w*m.w*4;
+        m.data.set(chunk.mips[l].subarray(start*bytes,stop*bytes),layer*bytes);
+      }
+    }
+    layer = next+1;
+  }
 }
 
 // Does a worker's canvas draw what the page's canvas draws? In Chrome it does apart from text and clip (see taint.js); in WebKit it differs by a level or more in nearly every layer (measured, also for an OffscreenCanvas

@@ -1,8 +1,15 @@
+import { buildHorse } from '../vehicles/horse.js';
+import { cyclePanel, saddle, mudguard } from '../vehicles/cycle-panels.js';
+import { apePanels, transitPanels } from '../vehicles/commercial-body.js';
 // The garage vehicles and the tamarro parts, as merged-geometry templates. Owned by the driving work.
 //   buildVehicleModel({ type, livery, parts }) -> a rig for one vehicle (used for the local car and for remote players, src/online/online.js)
 // A rig is { root, lean, tilt, bar, wheels, meshes, ... , pose(p), dispose() }, see instantiate() at the bottom.
 // Everything is built from boxes, cylinders and spheres in car-frame coordinates (origin on the ground under the middle of the
 // vehicle, +z forward, +x left, y up) by src/player/vehicle-kit.js, one merged mesh per material per group. A few thousand triangles each.
+import { commercialCab, freight, cycleTrim, hatchTrim, lorryTrim, transitTrim, padded, rounded } from './coachwork.js';
+import { passengerCab, cushion } from './calessino.js';
+import { attachShell } from '../vehicles/shell.js';
+import { vehicleLOD, VehicleRoot } from '../vehicles/detail.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit, box, cyl, cylX, linerX, cylZ, sph, tor, plane, hexa, prism, PI, TAU } from './vehicle-kit.js';
@@ -18,12 +25,32 @@ import { Panels, drawPeriodShape } from '../vehicles/period-cars.js';
 // One wheel: tyre + rim, in the wheel's own frame (the axle is the origin). style: 'lapa' whitewall, 'bike' alloy, 'car' flashy.
 function addWheel(K, W, style, rimOpt, M) {
   const r = W.r, w = W.w, S = W.s, X = W.x;
-  if (style === 'cart') { // spoked wooden cart wheel: a painted rim ring, thin tyre band, four crossing spokes and a hub
-    S.add(M.trim, tor(r * 0.93, r * 0.055, 5, 24).clone().rotateY(PI / 2)); S.add(MAT.dark, tor(r * 0.995, r * 0.02, 4, 24).clone().rotateY(PI / 2));
-    for (let k = 0; k < 4; k++) S.add(MAT.wood, box(w * 0.7, r * 0.06, r * 1.86), 0, 0, 0, k * PI / 4);
-    S.add(M.trim, cylX(r * 0.12, r * 0.12, w + 0.05, 8)); return;
+  if (K.compact) {
+    S.add(MAT.tyre,cylX(r,r,w,12));
+    for (const side of [-1,1]) {
+      S.add(rimOpt === 'oro' ? MAT.gold : rimOpt === 'neri' ? MAT.black : rimOpt === 'rosa' ? PINKM : rimOpt ? MAT.chrome : MAT.white,new THREE.CircleGeometry(r*.74,10),side*(w/2+.004),0,0,0,side*PI/2);
+      if (W.cx && side !== Math.sign(W.cx)) continue;
+      if (rimOpt === 'spinner') for (let k = 0; k < 2; k++)
+        W.x.add(MAT.chrome,plane(r*1.3,r*.12),side*(w/2+.013),0,0,0,side*PI/2,k*PI/2);
+      S.add(MAT.chrome,new THREE.CircleGeometry(r*.4,8),side*(w/2+.007),0,0,0,side*PI/2);
+      S.add(MAT.dark,new THREE.CircleGeometry(r*.19,6),side*(w/2+.01),0,0,0,side*PI/2);
+    }
+    return;
   }
-  if (style === 'moped') S.add(MAT.tyre, tor(r * 0.9, r * 0.1, 4, 14).clone().rotateY(PI / 2)); else S.add(MAT.tyre, cylX(r, r, w, style === 'bike' ? 14 : 16));
+  if (style === 'cart') {
+    // Narrow, lightweight racing wheels with paired wire spokes.
+    S.add(MAT.tyre,tor(r*.955,r*.045,5,24).clone().rotateY(PI/2));
+    S.add(M.trim,tor(r*.904,r*.026,3,24).clone().rotateY(PI/2));
+    for(let k=0;k<8;k++) S.add(MAT.chrome,box(.011,.01,r*1.8),0,0,0,k*PI/8);
+    S.add(M.trim,cylX(.054,.054,w+.053,8));
+    return;
+  }
+  if (style === 'moped') S.add(MAT.tyre, tor(r * 0.9, r * 0.1, 6, 22).clone().rotateY(PI / 2)); else {
+    // Rolled shoulders, a flat contact band and sidewalls meeting the rim.
+    const profile = [[.01,-.47],[.76,-.47],[.92,-.5],[1,-.33],[1,.33],[.92,.5],[.76,.47],[.01,.47]];
+    const tyre = new THREE.LatheGeometry(profile.map(([a,b])=>new THREE.Vector2(a*r,b*w)),12);
+    S.add(MAT.tyre, tyre.rotateZ(PI / 2));
+  }
   const rm = rimOpt === 'oro' ? MAT.gold : rimOpt === 'neri' ? MAT.black : (rimOpt === 'cromati' || rimOpt === 'spinner') ? MAT.chrome : rimOpt === 'rosa' ? PINKM : rimOpt === 'bianchi' ? MAT.white : null;
   const spokes = (mat, n = 3, len = 1.3, wd = 0.12) => { for (let k = 0; k < n; k++) S.add(mat, box(w + 0.03, r * wd, r * len), 0, 0, 0, k * PI / n); };
   if (rm) { // a chosen rim (a tuning part: it vanishes with the others when the vehicle is stripped, leaving the bare tyre)
@@ -37,7 +64,7 @@ function addWheel(K, W, style, rimOpt, M) {
   } else if (style === 'ape') { // the Ape's little steel wheel: a fat tyre, a pressed rim sunk into it, a dark hub cap and the ring of nuts. The rim is of a material that casts a shadow like the tyre, so a wheel is one mesh
     S.add(RIM_STEEL, cylX(r * 0.6, r * 0.6, w + 0.008, 12)); S.add(RIM_WELL, cylX(r * 0.4, r * 0.4, w + 0.016, 10)); S.add(RIM_STEEL, cylX(r * 0.17, r * 0.17, w + 0.04, 8));
   } else if (style === 'moped') { // thin chrome rim, a small hub and crossing wire spokes (the tyre is narrow: the rim shows through from both sides)
-    S.add(MAT.chrome, tor(r * 0.8, r * 0.035, 3, 12).clone().rotateY(PI / 2)); S.add(MAT.alu, cylX(r * 0.14, r * 0.14, w + 0.04, 8)); spokes(MAT.chrome, 4, 1.58, 0.022);
+    S.add(MAT.chrome, tor(r * 0.8, r * 0.035, 3, 12).clone().rotateY(PI / 2)); S.add(MAT.alu, cylX(r * 0.14, r * 0.14, w + 0.04, 8)); spokes(MAT.chrome, 8, 1.58, 0.016);
   } else if (style === 'bike') {
     S.add(MAT.alu, cylX(r * 0.74, r * 0.74, w + 0.01, 14)); S.add(MAT.chrome, cylX(r * 0.2, r * 0.2, w + 0.03, 10)); spokes(MAT.dark, 3, 1.3, 0.1);
   } else { // flashy stock rims of the tamarro car: dark dish, chrome star, gold hub
@@ -65,7 +92,20 @@ function decal(T, key, cx, cy, cz, w, h, face) {
 // ===================================================================================================================
 // LAPE
 // ===================================================================================================================
-// The Ape's cab, shared by the three lape (drawn after the real thing): a tub narrower than the load behind it that tapers to a blunt prow with one headlamp, a big
+// Merge the shared bodywork by material before handing it to the kit.
+function commercialPanels(T,M,draw) {
+  const mats={black:MAT.black,silver:MAT.chrome,blue:M.trim,orange:BUS_ORANGE,
+    amber:MAT.orange,lamp:MAT.lamp,tail:MAT.tail,door:BUS_DOOR,body:M.body,glass:MAT.glaze};
+  const batches=new Map();
+  draw((key,a,b,c,d)=>{
+    const mat=mats[key];
+    if(!batches.has(mat))batches.set(mat,[]);
+    batches.get(mat).push(...a,...b,...c,...a,...c,...d);
+  });
+  for(const [mat,pos] of batches)T.add(mat,runGeo(pos));
+}
+
+// The enclosed cab, shared by the Cassone and Lapa 50 (drawn after the real thing): a tub narrower than the load behind it that tapers to a blunt prow with one headlamp, a big
 // raked windscreen, the single front wheel in the open under the nose with its deep mudguard, the handlebar, the seat. Model units (the kit scales them: the Lapa 50
 // by 0.86): the wheels, the seat, the handlebar and the pivots are where the first lape had them, so the driver, the physics and the tuning parts are untouched.
 //   o.closed  a hard roof, glazed doors, a back wall (the van and the pickup); else open sides and a bare screen frame (the Calessino)
@@ -78,15 +118,14 @@ function apeCab(K, M, P, o = {}) {
   const solid = (mat, lo, hi) => T.add(mat, hexa([...lo, ...hi]));
   // chassis and seat stay on a stripped vehicle; everything else is bodywork (stage 1)
   T.add(MAT.dark, box(0.96, 0.1, 2.3), 0, 0.27, -0.35);
-  T.add(MAT.seat, box(0.55, 0.28, 0.45), 0, 0.92, 0.18); T.add(MAT.seat, box(0.55, 0.42, 0.09), 0, 1.2, -0.07);
+  T.add(...padded(0.55, 0.28, 0.45), 0, 0.92, 0.18); T.add(...padded(0.55, 0.42, 0.09), 0, 1.2, -0.07);
   K.stage = 1;
-  // --- tub, raised nose over the front wheel, prow in two facets, thin flanks up to the waist ---
+  commercialCab(T,B);
+  // --- tub, raised nose over the front wheel, formed prow, thin flanks up to the waist ---
   solid(M.body, ring(0.34, Z0, Z1), ring(0.8, Z0, Z1));
   if (o.flank) { const sides = [flankM, flankM, M.body, M.body, M.body, M.body], g = new THREE.BoxGeometry(0.012, 0.46, Z1 - Z0 - 0.01);   // the painted flanks: a skin with a box's own faces and uvs
     for (const sx of [-1, 1]) T.add(sides, g, sx * (hw((Z0 + Z1) / 2) + 0.001), 0.57, (Z0 + Z1) / 2, 0, -sx * yaw, 0); }
   solid(M.body, ring(0.52, Z1, ZW), ring(0.8, Z1, ZW));
-  solid(M.body, ring(0.52, ZW, 1.5, hw(ZW), 0.38), ring(1.02, ZW, 1.5, hw(ZW), 0.38));
-  solid(M.body, ring(0.56, 1.5, ZN, 0.38, 0.25), [[-0.38, 1.02, 1.5], [0.38, 1.02, 1.5], [0.25, 0.97, ZN], [-0.25, 0.97, ZN]]);
   for (const sx of [-1, 1]) {
     const ox = z => sx * hw(z), ix = z => sx * (hw(z) - 0.04);
     T.add(M.body, hexa([[ox(Z0), 0.8, Z0], [ox(ZW), 0.8, ZW], [ix(ZW), 0.8, ZW], [ix(Z0), 0.8, Z0], [ox(Z0), 1.02, Z0], [ox(ZW), 1.02, ZW], [ix(ZW), 1.02, ZW], [ix(Z0), 1.02, Z0]]));
@@ -104,11 +143,12 @@ function apeCab(K, M, P, o = {}) {
     }
     // the mirror on its stalk, the indicator
     T.limb(MAT.dark, [sx * 0.5, 1.12, 1.2], [sx * 0.69, 1.3, 1.24], 0.018); T.add(BRIGHT, box(0.1, 0.16, 0.03), sx * 0.72, 1.36, 1.24);
-    T.add(MAT.orange, box(0.09, 0.06, 0.03), sx * 0.335, 0.8, 1.56, 0, sx * 0.92, 0);
+    T.add(MAT.orange, box(0.09, 0.06, 0.03), sx * 0.354, 0.8, 1.546, 0, sx * 0.74, 0);
   }
   if (o.closed) {   // roof (a crowned lid with a brow over the screen) and back wall
-    solid(M.body, [[-0.6, 1.84, Z0 - 0.03], [0.6, 1.84, Z0 - 0.03], [0.49, 1.84, 0.92], [-0.49, 1.84, 0.92]], [[-0.6, 1.89, Z0 - 0.03], [0.6, 1.89, Z0 - 0.03], [0.48, 1.89, 0.86], [-0.48, 1.89, 0.86]]);
-    solid(M.body, [[-0.6, 1.89, Z0 - 0.03], [0.6, 1.89, Z0 - 0.03], [0.48, 1.89, 0.86], [-0.48, 1.89, 0.86]], [[-0.52, 1.925, Z0 + 0.03], [0.52, 1.925, Z0 + 0.03], [0.42, 1.925, 0.74], [-0.42, 1.925, 0.74]]);
+    commercialPanels(T,M,emit=>apePanels(emit,true));
+    T.add(MAT.black,plane(1.08,.45),0,1.504,Z0-.034,0,PI);
+    T.add(MAT.glaze,plane(1,.37),0,1.504,Z0-.038,0,PI);
     T.add(M.body, box(1.2, 0.86, 0.05), 0, 1.43, Z0 - 0.005);
   }
   // windscreen in its rubber, wiper, dash, steering column
@@ -118,7 +158,7 @@ function apeCab(K, M, P, o = {}) {
     W.add(MAT.dark, box(0.42, 0.014, 0.014), 0.14, 0.1, 0.02, 0, 0, 0.16); W.add(MAT.dark, box(0.02, 0.05, 0.03), -0.06, 0.05, 0.015); }
   T.add(MAT.dark, box(0.9, 0.05, 0.2), 0, 1.0, 1.19); T.limb(MAT.dark, [0, 1.06, 0.66], [0, 0.8, 1.02], 0.035);
   // nose: the one headlamp in its dark bezel, the bumper bar under it
-  T.add(BRIGHT, box(0.36, 0.17, 0.02), 0, 0.76, ZN); T.add(MAT.lamp, box(0.3, 0.12, 0.03), 0, 0.76, ZN + 0.004);
+  T.add(MAT.black, box(0.36, 0.17, 0.026), 0, 0.76, ZN+.008); T.add(MAT.lamp, box(0.3, 0.12, 0.03), 0, 0.76, ZN + 0.004);
   T.add(BRIGHT, box(0.56, 0.07, 0.07), 0, 0.59, ZN - 0.005); T.add(BRIGHT, box(0.07, 0.07, 0.2), 0.3, 0.59, ZN - 0.11, 0, 0.66, 0); T.add(BRIGHT, box(0.07, 0.07, 0.2), -0.3, 0.59, ZN - 0.11, 0, -0.66, 0);
   K.stage = null;
   // handlebar (turns with the front wheel)
@@ -127,7 +167,7 @@ function apeCab(K, M, P, o = {}) {
   // front wheel with its fork and the deep mudguard that turns with it
   const wf = K.wheel(0, 0.23, 1.15, 0.23, 0.15, true);
   for (const sx of [-1, 1]) wf.p.add(MAT.dark, box(0.025, 0.5, 0.04), sx * 0.1, 0.25, 0);
-  wf.p.add(o.arch || M.body, cylX(0.285, 0.285, 0.21, 12, false, -0.25, PI * 0.82), 0, 0, 0);
+  wf.p.add(o.arch || M.body, cylX(0.285, 0.285, 0.204, 14, true, -0.25, PI * 0.82), 0, 0, 0);
   wf.p.add(MAT.dark, linerX(0.282, 0.21, 4, -0.25, PI * 0.82), 0, 0, 0);   // its inside, seen from under the nose
   addWheel(K, wf, o.wheel || 'ape', P.rims);
   return { T, Z0, ZW, ZN, hw, yaw };
@@ -144,39 +184,106 @@ const apeChrome = ZN => (C, m) => { C.add(m, box(0.035, 0.44, 0.035), 0.2, 0.74,
 
 // The Calessino: the Ape with open sides that carries the tourists. The Ape's nose and screen, no doors, a wood-sided tub with a bench for two behind the driver,
 // half doors of canvas between chrome rails, a canvas roof on four poles from the screen to the back with a clear panel behind, whitewall tyres.
+// Stretch the hood across five hoops. Share the rear edge with the window surround.
+function calessinoHood(T, M) {
+  const roof = new THREE.PlaneGeometry(1, 1, 8, 8), p = roof.attributes.position;
+  const curtain = new THREE.Shape();
+  curtain.moveTo(-.66, .86);
+  for (let i = 0; i < p.count; i++) {
+    const u = 2*p.getX(i), v = .5-p.getY(i);
+    const x = .715*Math.sin(1.4*u)/Math.sin(1.4);
+    const y = 1.94+.12*v-.125*(Math.abs(x)/.715)**3-.027*Math.sin(PI*v*4)**2-.08*Math.max(0,(v-.87)/.13)**2;
+    p.setXYZ(i, x, y, -1.60+2.5*v);
+    if (!v) curtain.lineTo(x, y);
+  }
+  roof.computeVertexNormals();
+  T.add(M.roof, roof);
+  for (const side of [0,8]) {
+    const hem = new THREE.PlaneGeometry(1,1,8,1), q = hem.attributes.position;
+    for (let i=0; i<=8; i++) {
+      const k = 9*i+side;
+      q.setXYZ(i,p.getX(k),p.getY(k),p.getZ(k));
+      q.setXYZ(i+9,p.getX(k)*.993,p.getY(k)-.082,p.getZ(k));
+    }
+    hem.computeVertexNormals();
+    T.add(M.roof,hem);
+  }
+  curtain.lineTo(.66,.86);
+  curtain.closePath();
+  function windowPath(path,w,h) {
+    const r = .09, b = 1.46-h, t = 1.46+h;
+    path.moveTo(-w+r,b);
+    path.lineTo(w-r,b); path.quadraticCurveTo(w,b,w,b+r);
+    path.lineTo(w,t-r); path.quadraticCurveTo(w,t,w-r,t);
+    path.lineTo(-w+r,t); path.quadraticCurveTo(-w,t,-w,t-r);
+    path.lineTo(-w,b+r); path.quadraticCurveTo(-w,b,-w+r,b);
+    return path;
+  }
+  const seal = windowPath(new THREE.Shape(),.514,.305);
+  curtain.holes.push(windowPath(new THREE.Path(),.50,.29));
+  seal.holes.push(windowPath(new THREE.Path(),.486,.276));
+  const back=new THREE.ShapeGeometry(curtain,2), uv=back.attributes.uv;
+  for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)/1.43+.5,(uv.getY(i)-.86)/1.08);
+  T.add(M.roof,back,0,0,-1.60);
+  T.add(MAT.dark,new THREE.ShapeGeometry(seal,2),0,0,-1.604,0,PI);
+  T.add(MAT.plastic,plane(1.02,.6),0,1.46,-1.596);
+  for (const s of [-1,1]) {
+    T.add(MAT.dark,box(.046,.145,.02),s*.57,.958,-1.607);
+    T.add(MAT.chrome,new THREE.CircleGeometry(.016,6),s*.57,.93,-1.62,0,PI);
+  }
+}
+
 function buildCalessino(K, M, P, A) {
+  K.compact = true;
   K.spec.tiltPivot = [0, 0.45, 0]; K.spec.barPos = [0, 1.12, 0.62];
   K.group('tilt', [0, 0.45, 0]).group('bar', [0, 1.12, 0.62]);
   const T = K.on('tilt'), ZB = -1.565, BW = 0.66;
-  const { Z0, ZN } = apeCab(K, M, P, { flank: M.cab, post: M.pillar || M.body, arch: M.arch, wheel: 'lapa' });
+  const Z0 = -.14, ZN = 1.6;
+  passengerCab(K,M,P,addWheel);
   apeRearWheels(K, M, P, { arch: M.arch, wheel: 'lapa' });
   K.stage = 1;
   // the passengers' tub: wood (or painted) sides and back, the floor, the bench
   T.add([M.rear, M.rear, MAT.floor, M.body, M.body, M.rear], new THREE.BoxGeometry(2 * BW, 0.5, Z0 - ZB), 0, 0.59, (Z0 + ZB) / 2);
-  T.add(MAT.seat, box(1.12, 0.28, 0.5), 0, 0.94, -1.2); T.add(MAT.seat, box(1.12, 0.5, 0.09), 0, 1.3, -1.48);
+  T.add(...cushion(1.12, 0.28, 0.5), 0, 0.94, -1.2); T.add(...cushion(1.12, 0.5, 0.11), 0, 1.09, -1.48);
   T.add(M.body, box(2 * BW + 0.02, 0.05, 0.06), 0, 0.86, ZB - 0.0);   // the rail along the top of the back
-  // canvas roof: a crowned, back-sloping panel on chrome poles, with a canvas drop and clear plastic at the back
-  { const rg = new THREE.BoxGeometry(1.42, 0.05, 2.5, 6, 1, 8), p = rg.attributes.position;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, p.getY(i) + z * 0.05 - x * x * 0.2 - (z > 0.9 ? (z - 0.9) * 0.2 : 0)); }
-    rg.computeVertexNormals();
-    T.add(M.roof, rg, 0, 1.97, -0.35);
-    T.add(M.roof, box(1.36, 0.03, 0.44), 0, 1.6, -1.6, -1.3); T.add(MAT.plastic, box(1.1, 0.4, 0.015), 0, 1.5, -1.5, -0.25); }
+  calessinoHood(T, M);
   for (const sx of [-1, 1]) {
-    for (const z of [-1.5, -0.2]) T.add(MAT.chrome, cyl(0.017, 0.017, 1.08, 6), sx * 0.64, 1.38, z);
+    for (const z of [-1.5, -0.2]) T.tube(MAT.chrome,[sx*.64,.84,z],[sx*.64,z < -1 ? 1.839 : 1.89,z],.017);
     // half door of the passengers' tub, and the grab rail by the driver
     T.add(M.door, box(0.035, 0.36, 0.86), sx * 0.67, 1.0, -0.86);
     T.add(MAT.chrome, box(0.05, 0.03, 0.9), sx * 0.67, 1.19, -0.86); T.add(MAT.dark, box(0.052, 0.07, 0.2), sx * 0.67, 1.06, -0.6);
-    T.tube(MAT.chrome, [sx * 0.6, 1.02, -0.1], [sx * 0.6, 1.3, -0.16], 0.012);
-    T.add(MAT.tail, box(0.12, 0.07, 0.03), sx * 0.5, 0.64, ZB - 0.005);
+    T.tube(MAT.chrome,[sx*.581,.84,-.099],[sx*.64,1.285,-.2],.012);
+    for (const z of [-1.35,-.31]) {
+      T.add(MAT.chrome,box(.031,.477,.045),sx*.668,.59,z);
+      for(const y of [.448,.737]) T.add(MAT.dark,plane(.02,.02),sx*.686,y,z,0,sx*PI/2);
+    }
+    T.add(MAT.chrome, box(.035,.46,.028),sx*.625,.59,ZB-.013);
+    T.add(MAT.chrome, cylX(.022,.022,.145,5,true),sx*.31,.395,ZB-.024);
+    T.add(MAT.dark, box(.095,.11,.104),sx*.45,.34,ZB-.03);
+    T.add(MAT.white, box(.076,.044,.023),sx*.403,.55,ZB-.022);
+    for (const [y,r,lens] of [[.55,.073,MAT.tail],[.73,.044,MAT.orange]]) {
+      T.add(MAT.chrome,cylZ(r+.014,r+.014,.05,8,true),sx*.527,y,ZB-.021);
+      T.add(lens,new THREE.CircleGeometry(r,8),sx*.527,y,ZB-.054,0,PI);
+    }
   }
-  T.add(MAT.white, box(0.3, 0.1, 0.02), 0, 0.5, ZB - 0.006); T.add(MAT.chrome, box(1.24, 0.05, 0.08), 0, 0.33, ZB - 0.02);
+  T.add(MAT.dark,plane(.344,.15),0,.526,ZB-.025,0,PI);
+  T.add(MAT.white,plane(.32,.126),0,.526,ZB-.038,0,PI);
+  // PA 88, printed on the plate in the existing dark trim batch.
+  const digits = ['7557444','2575555','7557557','7557557'];
+  for (let i=0; i<4; i++) for (let j=0; j<7; j++) for (let k=0; k<3; k++) {
+    if (Number(digits[i][j]) & (4>>k))
+      T.add(MAT.dark,plane(.015,.014),(.5-i%2)*.061+(i<2?.072:-.072)+(1-k)*.014,.526+(3-j)*.013,ZB-.048,0,PI);
+  }
+  T.add(MAT.chrome,box(.22,.036,.055),0,.625,ZB-.032);
+  T.add(MAT.chrome,box(1.29,.063,.08),0,.33,ZB-.02);
   K.stage = null;
   Object.assign(A, {
     kind: 'lapa', spoil: { y: 1.9, z: -1.6, w: 1.3, h: 0.16 }, neon: { x: 0.64, z0: -1.5, z1: 1.2, y: 0.24 }, glow: { w: 2.6, l: 4.0, z: -0.1 },
     roof: { y: 2.04, z: 0.55, w: 0.9 }, rack: { y: 1.94, z: -0.7, w: 1.1, l: 1.2 },
     flank: { x: 0.665, y: 0.59, z: -0.85, l: 1.36, h: 0.4 }, top: null, back: { y: 0.95, z: -1.58, w: 0.9, h: 0.3 }, front: { y: 0.76, z: ZN, w: 0.3, h: 0.3 },
-    heads: [[0, 0.76, ZN - 0.02]], decals: { flank: { x: 0.672, y: 0.59, z: -0.85, l: 1.3, h: 0.4 }, back: { y: 0.6, z: ZB - 0.012, w: 0.9, h: 0.3 }, front: { y: 0.91, z: ZN + 0.004, w: 0.11, h: 0.1 } },
-    exh: [[0.32, 0.3, -1.6], [-0.32, 0.3, -1.6]], tails: [[-0.5, 0.64, -1.59], [0.5, 0.64, -1.59]], sub: { x: 0, y: 0.7, z: -1.8, w: 0.9, h: 0.4, d: 0.34 },
+    cockpitEye: { x: 0, y: 1.455, z: .113 }, cabin: true, nativeDash: true,
+    heads: [[0,.784,1.658]], headRound: .113, decals: { flank: { x: 0.672, y: 0.59, z: -0.85, l: 1.3, h: 0.4 }, back: { y: 0.6, z: ZB - 0.012, w: 0.9, h: 0.3 }, front: { y: 0.91, z: ZN + 0.004, w: 0.11, h: 0.1 } },
+    exh: [[0.32, 0.3, -1.6], [-0.32, 0.3, -1.6]], roundTails: true, tails: [[-.527, .55, ZB-.077], [.527, .55, ZB-.077]], sub: { x: 0, y: 0.7, z: -1.8, w: 0.9, h: 0.4, d: 0.34 },
     seats: [{ x: -0.26, z: -1.1, y: 1.04 }, { x: 0.26, z: -1.1, y: 1.04 }], barK: 0.9, steerMax: 0.62, tipMax: 0.17, track: 0.66, rearTrack: 0.66, wheelR: 0.23, len: 3.1,
     chrome(C, m) { C.add(m, box(0.06, 0.06, 1.5), 0.7, 0.36, -0.82); C.add(m, box(0.06, 0.06, 1.5), -0.7, 0.36, -0.82); C.add(m, box(1.1, 0.06, 0.06), 0, 0.42, -1.63); apeChrome(ZN)(C, m); C.add(m, box(0.86, 0.04, 0.04), 0, 1.92, 0.84); },
   });
@@ -185,6 +292,7 @@ function buildCalessino(K, M, P, A) {
 // The Lapa Cassone: the Ape pickup. The closed cab, and behind it a flat bed with ribbed drop sides and a tailgate in the body's colour over the rear wheels,
 // loaded with crates of oranges and lemons.
 function buildCassone(K, M, P, A) {
+  K.compact = true;
   K.spec.tiltPivot = [0, 0.45, 0]; K.spec.barPos = [0, 1.12, 0.62];
   K.group('tilt', [0, 0.45, 0]).group('bar', [0, 1.12, 0.62]);
   const T = K.on('tilt'), ZB = -1.8, BW = 0.7, yF = 0.6, yS = 0.96;   // tail, half width of the bed, its floor and the top of its sides
@@ -204,11 +312,18 @@ function buildCassone(K, M, P, A) {
   for (const x of [-0.3, 0.3]) T.add(M.body, box(0.05, yS - yF - 0.08, 0.02), x, (yS + yF) / 2, ZB - 0.008);
   T.add(M.body, box(2 * BW, 0.5, 0.04), 0, yF + 0.25, Z0 - 0.07);                                                                         // headboard against the cab
   T.add(MAT.white, box(0.3, 0.1, 0.02), 0, 0.47, ZB + 0.0); T.add(MAT.dark, box(1.2, 0.06, 0.06), 0, 0.4, ZB + 0.03);
+  freight(T,M,false);
   // a heap of fruit crates
-  const crate = (x, y, z, w = 0.52, h = 0.3, d = 0.42) => { T.add(MAT.wood, box(w, h, d), x, y, z); T.add(MAT.dark, box(w + 0.01, 0.03, d + 0.01), x, y + h / 2 - 0.02, z); };
+  const crate = (x, y, z, w = 0.52, h = 0.3, d = 0.42) => { T.add(MAT.wood, box(w, h, d), x, y, z);
+    for(const s of [-1,1]) {
+      for(const k of [-1,1]) T.add(MAT.wood, plane(.042,h),x+s*(w/2-.018),y,z+k*(d/2+.002),0,k<0?PI:0);
+      T.add(MAT.dark,plane(w-.01,.012),x,y-.014,z+s*(d/2+.002),0,s<0?PI:0);
+      T.add(MAT.dark,plane(d-.012,.014),x+s*(w/2+.002),y-.033,z,0,s*PI/2);
+      T.add(MAT.dark,plane(.14,.034),x,y+.063,z+s*(d/2+.003),0,s<0?PI:0);
+    } T.add(MAT.dark, box(w + 0.01, 0.03, d + 0.01), x, y + h / 2 - 0.02, z); };
   crate(-0.31, 0.75, -0.58); crate(0.31, 0.75, -0.58); crate(-0.31, 0.75, -1.04); crate(0.31, 0.75, -1.04); crate(0, 1.05, -0.8, 0.56, 0.3, 0.46);
   { const fr = [MAT.orange, MAT.orange, MAT.lemon, MAT.orange, MAT.leaf]; let k = 0;
-    for (const [x, z] of [[-0.18, -0.64], [0, -0.64], [0.18, -0.64], [-0.18, -0.8], [0, -0.8], [0.18, -0.8], [-0.18, -0.96], [0, -0.96], [0.18, -0.96]]) T.add(fr[k++ % fr.length], sph(0.075, 6, 4), x, 1.23, z); }
+    for (const [x, z] of [[-0.18, -0.64], [0, -0.64], [0.18, -0.64], [-0.18, -0.8], [0, -0.8], [0.18, -0.8], [-0.18, -0.96], [0, -0.96], [0.18, -0.96]]) T.add(fr[k++ % fr.length], sph(.075,5,3), x, 1.23, z); }
   K.stage = null;
   Object.assign(A, {
     kind: 'lapa', spoil: { y: 1.95, z: -0.2, w: 1.24, h: 0.14 }, neon: { x: 0.64, z0: -1.6, z1: 1.2, y: 0.24 }, glow: { w: 2.6, l: 4.2, z: -0.2 },
@@ -224,6 +339,7 @@ function buildCassone(K, M, P, A) {
 // The Lapa 50 is the little Ape van (the "furgoncino"): the closed cab at 0.86 of the size and a plain box with two rear doors. The body is as long as the 2.7 m the
 // game takes it for (A.len).
 function buildLapa50(K, M, P, A) {
+  K.compact = true;
   const s = 0.86; K.s = s;
   K.spec.tiltPivot = [0, 0.45 * s, 0]; K.spec.barPos = [0, 1.12 * s, 0.62 * s];
   K.group('tilt', [0, 0.45 * s, 0]).group('bar', [0, 1.12 * s, 0.62 * s]);
@@ -239,6 +355,7 @@ function buildLapa50(K, M, P, A) {
     T.add(MAT.tail, box(0.14, 0.07, 0.03), sx * 0.52, 0.7, ZB - 0.004); T.add(BRIGHT, box(0.05, 0.04, 0.03), sx * 0.2, 1.0, ZB - 0.006);
     for (const y of [0.62, 1.5]) T.add(MAT.dark, box(0.03, 0.07, 0.03), sx * (BW - 0.03), y, ZB - 0.004);
   }
+  freight(T,M,true);
   // --- load box: sides down to just over the wheels, a crowned roof, two doors with their seam, hinges, handles, the number plate ---
   T.add(M.body, prism([-BW, BW, ZB, Z0 - 0.04], 0.42, [-BW, BW, ZB, Z0 - 0.04], BH - 0.07));
   T.add(M.body, prism([-BW, BW, ZB, Z0 - 0.04], BH - 0.07, [-BW + 0.07, BW - 0.07, ZB + 0.05, Z0 - 0.09], BH));
@@ -286,9 +403,11 @@ function buildVespa(K, M, P, A) {
   T.limb(M.body, [0, 0.9, 0.39], [0, 1.0, 0.42], 0.11, 0.07);   // the steering column's shroud up to the headset
   // body: the spine under the saddle, a cowl each side, the tail
   T.add(M.body, prism([-0.15, 0.15, -0.9, -0.2], 0.22, [-0.13, 0.13, -0.88, -0.24], 0.66));
-  for (const sx of [-1, 1]) H(M.body, [[sx * 0.14, 0.24, -0.92], [sx * 0.14, 0.24, -0.26], [sx * 0.25, 0.3, -0.4], [sx * 0.25, 0.3, -0.8], [sx * 0.13, 0.63, -0.92], [sx * 0.13, 0.63, -0.3], [sx * 0.23, 0.55, -0.42], [sx * 0.23, 0.55, -0.8]]);
+
   H(M.body, [[-0.13, 0.34, -0.9], [0.13, 0.34, -0.9], [0.07, 0.4, -1.09], [-0.07, 0.4, -1.09], [-0.12, 0.66, -0.9], [0.12, 0.66, -0.9], [0.07, 0.58, -1.09], [-0.07, 0.58, -1.09]]);
-  H(M.trim, [[-0.14, 0.66, -0.9], [0.14, 0.66, -0.9], [0.12, 0.66, -0.16], [-0.12, 0.66, -0.16], [-0.13, 0.755, -0.9], [0.13, 0.755, -0.9], [0.1, 0.75, -0.2], [-0.1, 0.75, -0.2]]);   // saddle
+  T.add(M.trim, saddle(.29,.107,.743),0,.701,-.53);
+  T.add(MAT.alu, saddle(.29,.036,.72),0,.671,-.53);
+  for(const s of [-1,1]) T.add(M.body,cyclePanel([[-.352,.032,.028,.071],[-.282,.022,.069,.144],[-.109,0,.099,.18],[.098,.015,.094,.16],[.235,.035,.068,.122],[.335,.068,.027,.067]],12,.81),s*.18,.441,-.603);
   T.add(MAT.tail, box(0.11, 0.07, 0.03), 0, 0.5, -1.092); T.add(MAT.white, box(0.16, 0.1, 0.015), 0, 0.37, -1.07, 0.3);
   // stock small exhaust under the right cowl
   T.add(MAT.alu, cylZ(0.05, 0.05, 0.4, 8), -0.2, 0.2, -0.72);
@@ -296,12 +415,12 @@ function buildVespa(K, M, P, A) {
   const wf = K.wheel(0, 0.2, 0.62, 0.2, 0.1, true), wr = K.wheel(0, 0.2, -0.6, 0.2, 0.1, false);
   addWheel(K, wf, 'ape', P.rims); addWheel(K, wr, 'ape', P.rims);
   wf.p.limb(MAT.alu, [-0.075, 0, 0], [-0.07, 0.3, -0.07], 0.03, 0.045); wf.p.limb(MAT.alu, [-0.03, 0.28, -0.07], [0, 0.72, -0.16], 0.04);
-  wf.p.add(M.body, hexa([[-0.075, 0.1, 0.19], [0.075, 0.1, 0.19], [0.085, 0.2, -0.02], [-0.085, 0.2, -0.02], [-0.06, 0.16, 0.26], [0.06, 0.16, 0.26], [0.07, 0.27, 0], [-0.07, 0.27, 0]]));
-  wf.p.add(M.body, hexa([[-0.085, 0.2, -0.02], [0.085, 0.2, -0.02], [0.08, 0.06, -0.22], [-0.08, 0.06, -0.22], [-0.07, 0.27, 0], [0.07, 0.27, 0], [0.065, 0.1, -0.27], [-0.065, 0.1, -0.27]]));
+  wf.p.add(M.body, mudguard(.2,.169));
   // headset: a wedge of a housing with the rectangular lamp, the speedometer, the bar and grips, the mirrors
   B.add(M.body, hexa([[-0.1, -0.05, -0.1], [0.1, -0.05, -0.1], [0.13, -0.04, 0.15], [-0.13, -0.04, 0.15], [-0.09, 0.07, -0.1], [0.09, 0.07, -0.1], [0.12, 0.08, 0.15], [-0.12, 0.08, 0.15]]));
   B.add(MAT.lamp, box(0.19, 0.085, 0.02), 0, 0.02, 0.152); B.add(MAT.dark, cyl(0.04, 0.04, 0.012, 8), 0, 0.082, 0);
   B.add(MAT.chrome, cylX(0.014, 0.014, 0.62, 6), 0, 0.03, -0.04); for (const sx of [-1, 1]) { B.add(MAT.dark, cylX(0.024, 0.024, 0.1, 6), sx * 0.34, 0.03, -0.04); K.stage = 1; B.tube(MAT.chrome, [sx * 0.2, 0.04, -0.04], [sx * 0.24, 0.28, -0.1], 0.008, 4); B.add(MAT.chrome, box(0.1, 0.07, 0.015), sx * 0.24, 0.3, -0.1); K.stage = null; }
+  K.stage = 1; cycleTrim(T,B,0); K.stage = null;
   Object.assign(A, {
     kind: 'bike', spoil: { y: 0.66, z: -0.97, w: 0.42, h: 0.12 }, neon: { x: 0.2, z0: -0.5, z1: 0.5, y: 0.15, bike: true }, glow: { w: 1.5, l: 2.6, z: 0 },
     roof: { x: 0.17, y: 0.6, z: -0.88 }, tail: { y: 0.7, z: -0.95, w: 0.36 }, bag: { x: 0.26, y: 0.42, z: -0.8, l: 0.4, h: 0.26 }, screen: { y: 0.17, z: 0.08, w: 0.34 },
@@ -320,20 +439,22 @@ function buildScooterone(K, M, P, A) {
   // floor and the dark belly under it
   T.add(M.body, prism([-0.21, 0.21, -0.2, 0.44], 0.25, [-0.21, 0.21, -0.2, 0.44], 0.3)); T.add(MAT.dark, prism([-0.13, 0.13, -0.3, 0.4], 0.14, [-0.19, 0.19, -0.3, 0.44], 0.25));
   // shield: the inner panel behind the knees, and the pointed fairing ahead of it with the lamp in its beak
-  H(M.body, [[-0.2, 0.28, 0.4], [0.2, 0.28, 0.4], [0.2, 0.28, 0.44], [-0.2, 0.28, 0.44], [-0.16, 0.98, 0.32], [0.16, 0.98, 0.32], [0.16, 0.98, 0.36], [-0.16, 0.98, 0.36]]);
-  H(M.body, [[-0.2, 0.3, 0.44], [0.2, 0.3, 0.44], [0.06, 0.42, 0.58], [-0.06, 0.42, 0.58], [-0.16, 0.96, 0.36], [0.16, 0.96, 0.36], [0.1, 0.84, 0.56], [-0.1, 0.84, 0.56]]);
+  T.add(M.body,cyclePanel([[.30,.68,.128,.245],[.354,.634,.188,.354],[.411,.606,.21,.309],[.486,.605,.188,.255],[.551,.637,.148,.194],[.579,.713,.093,.088]],12,.61));
   T.add(MAT.dark, box(0.19, 0.14, 0.02), 0, 0.73, 0.578, -0.1); T.add(MAT.lamp, box(0.16, 0.1, 0.02), 0, 0.73, 0.586, -0.1);
   for (const sx of [-1, 1]) T.add(MAT.orange, box(0.05, 0.035, 0.02), sx * 0.13, 0.9, 0.48, -0.5, sx * 0.5, 0);
   // tail: the body rising from the floor to under the saddle, sharp at the back; a dark panel each side; the stepped saddle
-  T.add(M.body, prism([-0.19, 0.19, -0.98, -0.2], 0.34, [-0.16, 0.16, -0.94, -0.26], 0.78));
-  H(M.body, [[-0.16, 0.56, -0.94], [0.16, 0.56, -0.94], [0.07, 0.66, -1.16], [-0.07, 0.66, -1.16], [-0.15, 0.78, -0.94], [0.15, 0.78, -0.94], [0.07, 0.78, -1.16], [-0.07, 0.78, -1.16]]);
-  for (const sx of [-1, 1]) H(MAT.dark, [[sx * 0.185, 0.36, -0.9], [sx * 0.2, 0.36, -0.9], [sx * 0.2, 0.36, -0.3], [sx * 0.185, 0.36, -0.3], [sx * 0.17, 0.5, -0.94], [sx * 0.185, 0.5, -0.94], [sx * 0.195, 0.56, -0.28], [sx * 0.18, 0.56, -0.28]]);
-  H(MAT.black, [[-0.16, 0.78, -0.56], [0.16, 0.78, -0.56], [0.12, 0.78, 0.1], [-0.12, 0.78, 0.1], [-0.14, 0.87, -0.56], [0.14, 0.87, -0.56], [0.1, 0.85, 0.06], [-0.1, 0.85, 0.06]]);
-  H(MAT.black, [[-0.16, 0.78, -0.98], [0.16, 0.78, -0.98], [0.16, 0.78, -0.56], [-0.16, 0.78, -0.56], [-0.13, 0.91, -0.96], [0.13, 0.91, -0.96], [0.14, 0.92, -0.56], [-0.14, 0.92, -0.56]]);
+  T.add(M.body,cyclePanel([[-1.158,.714,.062,.049],[-1.052,.681,.134,.094],[-.874,.624,.188,.184],[-.631,.596,.207,.205],[-.412,.531,.197,.252],[-.21,.532,.153,.252],[-.063,.435,.129,.148],[.074,.31,.078,.037]],12));
+  T.add(MAT.black,cyclePanel([[-1.01,.847,.107,.033],[-.91,.841,.158,.078],[-.63,.832,.168,.076],[-.474,.803,.164,.077],[-.278,.787,.143,.069],[.016,.766,.121,.079],[.089,.75,.079,.039]],12,.55));
+  for(const s of [-1,1]){
+    T.add(M.trim,cyclePanel([[-.384,.048,.013,.023],[-.23,.035,.033,.067],[.038,.018,.031,.104],[.245,-.034,.019,.073],[.359,-.07,.012,.018]]),s*.179,.594,-.619);
+    T.tube(MAT.chrome,[s*.179,.73,-.878],[s*.183,.671,-.495],.011,6);
+  }
   // grab rail, top box on its plate, tail lamp, plate on the rear mudguard
   for (const sx of [-1, 1]) T.tube(MAT.alu, [sx * 0.17, 0.86, -0.62], [sx * 0.15, 0.93, -1.1], 0.014, 5);
   T.add(MAT.dark, box(0.3, 0.025, 0.36), 0, 0.935, -1.0);
-  T.add(M.body, prism([-0.2, 0.2, -1.2, -0.8], 0.95, [-0.2, 0.2, -1.22, -0.78], 1.12)); T.add(MAT.black, prism([-0.2, 0.2, -1.22, -0.78], 1.12, [-0.17, 0.17, -1.18, -0.82], 1.27));
+  T.add(M.body,rounded(.402,.19,.44,.065),0,1.044,-1);
+  T.add(MAT.black,rounded(.4,.159,.425,.074),0,1.19,-1);
+  T.add(MAT.chrome,box(.09,.023,.018),0,1.123,-1.22);
   T.add(MAT.tail, box(0.2, 0.035, 0.012), 0, 1.06, -1.214);
   T.add(MAT.tail, box(0.14, 0.06, 0.03), 0, 0.72, -1.165); T.limb(MAT.dark, [0, 0.62, -0.98], [0, 0.44, -1.1], 0.1, 0.02); T.add(MAT.white, box(0.18, 0.12, 0.012), 0, 0.46, -1.11, 0.3);
   // silencer with its heat shield
@@ -342,12 +463,12 @@ function buildScooterone(K, M, P, A) {
   addWheel(K, wf, 'bike', P.rims); addWheel(K, wr, 'bike', P.rims);
   wf.s.add(MAT.dark, cylX(0.12, 0.12, 0.014, 10), 0.062, 0, 0);
   for (const sx of [-1, 1]) wf.p.limb(MAT.dark, [sx * 0.085, 0, 0], [sx * 0.075, 0.6, -0.11], 0.035);
-  wf.p.add(M.body, hexa([[-0.075, 0.16, 0.24], [0.075, 0.16, 0.24], [0.08, 0.27, 0.02], [-0.08, 0.27, 0.02], [-0.06, 0.2, 0.3], [0.06, 0.2, 0.3], [0.07, 0.32, 0.03], [-0.07, 0.32, 0.03]]));
-  wf.p.add(M.body, hexa([[-0.08, 0.27, 0.02], [0.08, 0.27, 0.02], [0.075, 0.14, -0.26], [-0.075, 0.14, -0.26], [-0.07, 0.32, 0.03], [0.07, 0.32, 0.03], [0.06, 0.17, -0.31], [-0.06, 0.17, -0.31]]));
+  wf.p.add(M.body, mudguard(.26,.177));
   // handlebar cowl with the clocks, a smoked screen, bar ends and mirrors
   B.add(M.body, hexa([[-0.15, -0.06, -0.12], [0.15, -0.06, -0.12], [0.11, -0.08, 0.08], [-0.11, -0.08, 0.08], [-0.17, 0.08, -0.14], [0.17, 0.08, -0.14], [0.12, 0.04, 0.08], [-0.12, 0.04, 0.08]]));
-  B.add(MAT.dark, box(0.2, 0.012, 0.1), 0, 0.075, -0.06, 0.4); B.add(MAT.smoke, box(0.26, 0.2, 0.01), 0, 0.14, 0.05, -0.5);
+  B.add(MAT.dark, box(0.2, 0.012, 0.1), 0, 0.075, -0.06, 0.4); B.add(MAT.smoke,cyclePanel([[-.023,.307,.114,.01],[.01,.261,.144,.023],[.064,.149,.16,.024],[.096,.066,.116,.02]],10));
   for (const sx of [-1, 1]) { B.add(MAT.dark, cylX(0.026, 0.026, 0.2, 6), sx * 0.27, 0.02, -0.12); K.stage = 1; B.tube(MAT.black, [sx * 0.2, 0.06, -0.12], [sx * 0.28, 0.3, -0.12], 0.008, 4); B.add(MAT.black, box(0.11, 0.07, 0.015), sx * 0.29, 0.32, -0.12); K.stage = null; }
+  K.stage = 1; cycleTrim(T,B,1); K.stage = null;
   Object.assign(A, {
     kind: 'bike', spoil: { y: 1.27, z: -1.2, w: 0.4, h: 0.1 }, neon: { x: 0.22, z0: -0.6, z1: 0.55, y: 0.17, bike: true }, glow: { w: 1.6, l: 2.8, z: 0 },
     roof: { x: 0.15, y: 1.26, z: -1.0 }, tail: { y: 1.27, z: -1.0, w: 0.36 }, bag: { x: 0.27, y: 0.45, z: -0.82, l: 0.42, h: 0.28 }, screen: { y: 0.3, z: 0.0, w: 0.36 },
@@ -369,12 +490,12 @@ function buildMotorino(K, M, P, A) {
   T.add(MAT.chrome, cyl(0.035, 0.035, 0.02, 8), 0, 0.925, 0.2, 0.3); T.add(M.trim, box(0.142, 0.04, 0.4), 0, 0.8, 0.1, -0.3);
   T.limb(MAT.black, [0, 0.72, -0.18], [0, 0.78, -0.82], 0.07, 0.04); T.limb(MAT.black, [0, 0.66, -0.1], [0, 0.34, -0.5], 0.05); T.limb(MAT.black, [0, 0.86, 0.36], [0, 0.44, 0.14], 0.045);
   // engine: crankcase, a leaning finned cylinder, the pedals on their cranks, the chain guard
-  T.add(MAT.alu, box(0.2, 0.2, 0.34), 0, 0.38, -0.08); T.add(MAT.alu, box(0.13, 0.12, 0.12), 0, 0.5, 0.1, -0.5);
+  T.add(MAT.alu,rounded(.2,.2,.34,.069),0,.38,-.08); T.add(MAT.alu,rounded(.13,.12,.12,.02),0,.5,.1,-.5);
   for (const k of [0, 1]) T.add(MAT.dark, box(0.17, 0.016, 0.15), 0, 0.51 + k * 0.045, 0.105 + k * 0.025, -0.5);
   for (const sx of [-1, 1]) { T.limb(MAT.chrome, [sx * 0.12, 0.38, -0.08], [sx * 0.13, 0.38 - sx * 0.13, -0.08 + sx * 0.06], 0.02); T.add(MAT.dark, box(0.09, 0.02, 0.06), sx * 0.17, 0.38 - sx * 0.13, -0.08 + sx * 0.06); }
   T.limb(M.trim, [0.105, 0.37, -0.1], [0.105, 0.32, -0.62], 0.02, 0.09);
   // saddle, the tail with its lamp, the plate, the rear mudguard
-  H(MAT.black, [[-0.11, 0.78, -0.78], [0.11, 0.78, -0.78], [0.09, 0.78, -0.14], [-0.09, 0.78, -0.14], [-0.1, 0.87, -0.8], [0.1, 0.87, -0.8], [0.08, 0.86, -0.16], [-0.08, 0.86, -0.16]]);
+  T.add(MAT.black,saddle(.223,.118,.65),0,.824,-.47);
   H(M.body, [[-0.07, 0.62, -0.74], [0.07, 0.62, -0.74], [0.065, 0.48, -0.98], [-0.065, 0.48, -0.98], [-0.07, 0.655, -0.74], [0.07, 0.655, -0.74], [0.065, 0.51, -1.0], [-0.065, 0.51, -1.0]]);
   T.add(MAT.dark, box(0.12, 0.08, 0.04), 0, 0.8, -0.84); T.add(MAT.tail, box(0.1, 0.05, 0.02), 0, 0.8, -0.865); T.add(MAT.white, box(0.14, 0.1, 0.012), 0, 0.6, -0.92, -0.5);
   // exhaust: down from the cylinder, back along the right into the chamber and the little silencer
@@ -385,13 +506,13 @@ function buildMotorino(K, M, P, A) {
   const wf = K.wheel(0, 0.3, 0.65, 0.3, 0.07, true), wr = K.wheel(0, 0.3, -0.65, 0.3, 0.08, false);
   addWheel(K, wf, 'moped', P.rims); addWheel(K, wr, 'moped', P.rims);
   for (const sx of [-1, 1]) wf.p.tube(MAT.chrome, [sx * 0.065, 0, 0], [sx * 0.06, 0.68, -0.22], 0.017, 5);
-  wf.p.add(M.body, hexa([[-0.045, 0.31, 0.12], [0.045, 0.31, 0.12], [0.05, 0.33, -0.1], [-0.05, 0.33, -0.1], [-0.045, 0.325, 0.12], [0.045, 0.325, 0.12], [0.05, 0.345, -0.1], [-0.05, 0.345, -0.1]]));
-  wf.p.add(M.body, hexa([[-0.05, 0.33, -0.1], [0.05, 0.33, -0.1], [0.045, 0.22, -0.27], [-0.045, 0.22, -0.27], [-0.05, 0.345, -0.1], [0.05, 0.345, -0.1], [0.045, 0.235, -0.28], [-0.045, 0.235, -0.28]]));
+  wf.p.add(M.body, mudguard(.30,.105));
   // the lamp in its square cowl on the steering head (it does not turn), the high bar with its brace, grips and mirrors
   T.add(M.body, box(0.2, 0.16, 0.1), 0, 0.93, 0.5, -0.2); T.add(MAT.lamp, box(0.16, 0.1, 0.02), 0, 0.93, 0.555, -0.2);
   B.tube(MAT.chrome, [-0.06, -0.04, 0], [-0.3, 0.1, -0.04], 0.013, 5); B.tube(MAT.chrome, [0.06, -0.04, 0], [0.3, 0.1, -0.04], 0.013, 5); B.add(MAT.chrome, cylX(0.011, 0.011, 0.36, 5), 0, 0.05, -0.02);
   for (const sx of [-1, 1]) { B.add(MAT.dark, cylX(0.024, 0.024, 0.13, 6), sx * 0.36, 0.1, -0.04); K.stage = 1; B.tube(MAT.chrome, [sx * 0.28, 0.1, -0.03], [sx * 0.33, 0.3, -0.06], 0.007, 4); B.add(MAT.chrome, box(0.09, 0.06, 0.012), sx * 0.33, 0.32, -0.06); K.stage = null; }
   B.add(MAT.dark, box(0.1, 0.05, 0.06), 0, 0.0, -0.02);
+  K.stage = 1; cycleTrim(T,B,2); K.stage = null;
   Object.assign(A, {
     kind: 'bike', spoil: { y: 0.9, z: -0.84, w: 0.3, h: 0.1 }, neon: { x: 0.18, z0: -0.45, z1: 0.5, y: 0.2, bike: true }, glow: { w: 1.4, l: 2.6, z: 0 },
     roof: { x: 0.1, y: 0.87, z: -0.76 }, tail: { y: 0.9, z: -0.82, w: 0.26 }, bag: { x: 0.2, y: 0.55, z: -0.7, l: 0.4, h: 0.24 }, screen: { y: 0.15, z: 0.2, w: 0.3 },
@@ -437,13 +558,13 @@ function tasciaCabin(T, M) {
   // the two seats: cushion, a low back with a stripe of the paint (no head rest: the chase camera looks at the back of the driver's head)
   for (const s of [-1, 1]) {
     const x = s * 0.3;
-    T.add(CABIN_M, box(0.44, 0.12, 0.46), x, 0.26, 0.04);
+    T.add(...padded(0.44, 0.12, 0.46), x, 0.26, 0.04);
     T.add(CABIN_M, hexa([[x - 0.22, 0.26, -0.2], [x + 0.22, 0.26, -0.2], [x + 0.22, 0.26, -0.08], [x - 0.22, 0.26, -0.08], [x - 0.2, 0.84, -0.3], [x + 0.2, 0.84, -0.3], [x + 0.2, 0.84, -0.2], [x - 0.2, 0.84, -0.2]]));
     T.add(M.body, quad([x - 0.07, 0.34, -0.092], [x + 0.07, 0.34, -0.092], [x + 0.07, 0.82, -0.194], [x - 0.07, 0.82, -0.194]));
     T.add(M.body, quad([x + 0.07, 0.82, -0.306], [x + 0.07, 0.4, -0.232], [x - 0.07, 0.4, -0.232], [x - 0.07, 0.82, -0.306]));
   }
   // the bench
-  T.add(CABIN_M, box(1.5, 0.12, 0.42), 0, 0.3, -0.7);
+  T.add(...padded(1.5, 0.12, 0.42), 0, 0.3, -0.7);
   T.add(CABIN_M, hexa([[-0.75, 0.3, -0.98], [0.75, 0.3, -0.98], [0.75, 0.3, -0.86], [-0.75, 0.3, -0.86], [-0.75, 0.8, -1.06], [0.75, 0.8, -1.06], [0.75, 0.8, -0.96], [-0.75, 0.8, -0.96]]));
   for (const s of [-1, 1]) T.add(M.body, quad([s * 0.36 - 0.07, 0.38, -0.87], [s * 0.36 + 0.07, 0.38, -0.87], [s * 0.36 + 0.07, 0.78, -0.953], [s * 0.36 - 0.07, 0.78, -0.953]));
   // the mirror and the dice
@@ -462,6 +583,7 @@ function buildTascia(K, M, P, A) {
   // front lip, plates, a banner-ready screen, the stock lip of a spoiler over the glass
   T.add(M.trim, box(1.5, 0.03, 0.14), 0, 0.165, 1.78); T.add(MAT.white, box(0.42, 0.11, 0.015), 0, 0.3, 1.818); T.add(MAT.white, box(0.42, 0.11, 0.015), 0, 0.33, -1.818);
   T.add(M.body, box(1.1, 0.03, 0.16), 0, 1.255, -0.86, 0.12);
+  hatchTrim(T,M);
   if (SEE_IN) tasciaCabin(T, M);
   K.stage = null;
   // 4 wheels (the front pair steers); wide tyres under low arches
@@ -496,13 +618,13 @@ const CANVAS_TARP = colMat('#b7a57a', 0.95), ORANGES = colMat('#e8861c', 0.8);
 // A lorry wheel: a tall tyre on a painted steel disc, the hub standing proud at the front, twin tyres with a deep dish at the back. One mesh while the rim is stock.
 function truckWheel(K, W, rimOpt, M, twin) {
   const r = W.r, w = W.w, S = W.s, sd = Math.sign(W.cx) || 1;
-  if (twin) { S.add(MAT.tyre, cylX(r, r, 0.29, 14), sd * (w / 2 - 0.145)); S.add(MAT.tyre, cylX(r, r, 0.29, 8), -sd * (w / 2 - 0.145)); }
-  else S.add(MAT.tyre, cylX(r, r, w, 14));
+  if (twin) { S.add(MAT.tyre, cylX(r, r, 0.29, 10), sd * (w / 2 - 0.145)); S.add(MAT.tyre, cylX(r, r, 0.29, 8), -sd * (w / 2 - 0.145)); }
+  else S.add(MAT.tyre, cylX(r, r, w, 10));
   const rm = rimOpt === 'oro' ? MAT.gold : rimOpt === 'neri' ? MAT.black : (rimOpt === 'cromati' || rimOpt === 'spinner') ? MAT.chrome : rimOpt === 'rosa' ? PINKM : rimOpt === 'bianchi' ? MAT.white : null;
   K.stage = rm ? 1 : 0;   // the stock rim is in the trim paint and stays with the tyre; a chosen one is a tuning part
-  const rim = rm || M.trim, hubOut = (a, b, len, x) => S.add(rim, sd > 0 ? cylX(b, a, len, 8) : cylX(a, b, len, 8), sd * x);
-  S.add(rim, cylX(r * 0.6, r * 0.6, w + 0.012, 12));
-  if (twin) { S.add(RIM_WELL, cylX(r * 0.44, r * 0.44, w + 0.02, 10)); hubOut(r * 0.24, r * 0.24, 0.1, w / 2 - 0.02); }
+  const rim = rm || M.trim, hubOut = (a, b, len, x) => S.add(rim, sd > 0 ? cylX(b, a, len, 6) : cylX(a, b, len, 6), sd * x);
+  S.add(rim, cylX(r * 0.6, r * 0.6, w + 0.012, 8));
+  if (twin) { S.add(RIM_WELL, cylX(r * 0.44, r * 0.44, w + 0.02, 6)); hubOut(r * 0.24, r * 0.24, 0.1, w / 2 - 0.02); }
   else hubOut(r * 0.3, r * 0.17, 0.16, w / 2 + 0.05);
   if (rimOpt === 'spinner') { K.stage = 1;
     for (let k = 0; k < 3; k++) W.x.add(MAT.chrome, box(0.02, r * 0.17, r * 1.5), sd * (w / 2 + 0.14), 0, 0, k * PI / 3);
@@ -530,9 +652,9 @@ function buildCamion(K, M, P, A) {
   T.tube(MAT.dark, [0, 0.62, 2.7], [0, WR + 0.02, ZRA + 0.15], 0.045, 5);
   T.add(MAT.dark, box(0.74, 0.58, 1.1), 0, 0.98, 3.3);
   T.add(MAT.alu, cylZ(0.27, 0.27, 1.15, 8), 0.84, 0.72, 0.9); T.add(MAT.dark, box(0.46, 0.4, 0.7), -0.84, 0.74, 0.9);
-  T.add(MAT.dark, cyl(0.47, 0.47, 0.26, 12), 0, 0.68, -3.45);
+  T.add(MAT.dark, cyl(0.47, 0.47, 0.26, 8), 0, 0.68, -3.45);
   T.limb(MAT.dark, [0.6, 1.3, 4.0], [0.6, 1.99, 3.725], 0.05);
-  B.add(MAT.dark, tor(0.23, 0.02, 4, 12), 0, 0, 0, PI / 2, 0, 0); B.add(MAT.dark, box(0.44, 0.02, 0.045), 0, -0.005, 0, 0, PI / 4, 0); B.add(MAT.dark, box(0.44, 0.02, 0.045), 0, -0.005, 0, 0, -PI / 4, 0);
+  B.add(MAT.dark, tor(0.23, 0.02, 3, 10), 0, 0, 0, PI / 2, 0, 0); B.add(MAT.dark, box(0.44, 0.02, 0.045), 0, -0.005, 0, 0, PI / 4, 0); B.add(MAT.dark, box(0.44, 0.02, 0.045), 0, -0.005, 0, 0, -PI / 4, 0);
 
   K.stage = 1;
   // ---- cab: a tub to the waist with its nose narrowing in plan, the apron down to the bumper, the skirt behind the wheel ----
@@ -559,19 +681,20 @@ function buildCamion(K, M, P, A) {
     // mirror on its arm, the indicator on the corner, the round lamp in its ring
     T.limb(MAT.dark, [sx * 1.12, 2.0, 4.12], [sx * 1.46, 2.2, 4.2], 0.025); T.add(MAT.dark, box(0.17, 0.3, 0.03), sx * 1.5, 2.2, 4.2);
     T.add(MAT.orange, box(0.07, 0.12, 0.08), sx * 1.135, 1.5, 4.2, 0, sx * 0.55, 0);
-    T.add(MAT.chrome, cylZ(0.165, 0.165, 0.05, 10), sx * 0.8, 1.0, ZN); T.add(MAT.lamp, cylZ(0.125, 0.125, 0.07, 8), sx * 0.8, 1.0, ZN);
+    T.add(MAT.chrome, cylZ(0.165, 0.165, 0.05, 10), sx * 0.8, 1.0, ZN); T.add(MAT.lamp, new THREE.CircleGeometry(.125, 10), sx * 0.8, 1.0, ZN+.035);
     // black wings: round over the front wheel, flat over the twins with a flap behind
     arc(MAT.dark, ZFA, WR, sx * 0.8, sx * 1.24, 0.63, 0.68, 0.26, PI - 0.26, 5);
     for (const [za, ya, zc, yc] of [[ZRA + 0.74, 0.74, ZRA + 0.58, 1.14], [ZRA + 0.58, 1.14, ZRA - 0.58, 1.14], [ZRA - 0.58, 1.14, ZRA - 0.74, 0.74]])
       H(MAT.dark, [[sx * 0.66, ya, za], [sx * 1.24, ya, za], [sx * 1.24, yc, zc], [sx * 0.66, yc, zc], [sx * 0.66, ya + 0.04, za], [sx * 1.24, ya + 0.04, za], [sx * 1.24, yc + 0.04, zc], [sx * 0.66, yc + 0.04, zc]]);
     T.add(MAT.dark, box(0.56, 0.42, 0.02), sx * 0.95, 0.55, ZRA - 0.76);
   }
+  lorryTrim(T,M);
   // the grille: a dark mouth with three bright bars and the bar down its middle; the waist line carried across, the bumper, the plate
   T.add(MAT.black, box(1.5, 0.44, 0.02), 0, 1.42, ZN + 0.004);
   for (const y of [1.28, 1.42, 1.56]) T.add(MAT.alu, box(1.6, 0.045, 0.035), 0, y, ZN + 0.02);
   T.add(MAT.alu, box(0.08, 0.5, 0.045), 0, 1.42, ZN + 0.022); T.add(M.trim, box(2.06, 0.08, 0.016), 0, 1.76, ZN + 0.004);
   T.add(M.trim, box(2.46, 0.2, 0.1), 0, 0.7, ZN + 0.05); T.add(MAT.white, box(0.5, 0.12, 0.015), 0, 0.7, ZN + 0.105);
-  T.add(MAT.seat, box(2.0, 0.62, 0.1), 0, 2.02, 2.66);
+  T.add(...padded(2.0, 0.62, 0.1), 0, 2.02, 2.66);
   // ---- bed: bearers on the frame, the plank floor, the headboard, drop sides between iron posts, the tailgate ----
   for (const sx of [-1, 1]) T.add(MAT.dark, box(0.12, 0.13, lb - 0.1), sx * 0.43, 1.085, zb);
   for (const k of [0.04, 0.5, 0.97]) T.add(MAT.dark, box(2 * BW - 0.06, 0.08, 0.1), 0, 1.19, ZT + lb * k);
@@ -614,45 +737,64 @@ function buildCamion(K, M, P, A) {
 }
 
 // ===================================================================================================================
-// HORSE AND SULKY (calesse da corsa): the vehicle of the "corse clandestine" night event, not in the garage. Cartoon horse, always happy.
+// HORSE AND SULKY (calesse da corsa): the vehicle of the "corse clandestine" night event, not in the garage.
 // ===================================================================================================================
 function buildSulky(K, M, P, A) {
   K.spec.tiltPivot = [0, 0.5, 0]; K.spec.barPos = [0, 1.2, 0.2]; K.spec.len = 3.6;
   K.group('tilt', [0, 0.5, 0]).group('bar', [0, 1.2, 0.2]);
-  const T = K.on('tilt'), coat = M.body, cart = M.trim, wood = MAT.wood, blk = MAT.black;
-  // the sulky: two big spoked wheels on a bare axle, a light frame, a seat and a footboard, the shafts, a pink pennant
-  for (const sx of [-1, 1]) {
-    const w = K.wheel(sx * 0.68, 0.5, -0.65, 0.5, 0.07, false); addWheel(K, w, 'cart', '', M);
-    T.limb(wood, [sx * 0.34, 0.5, -0.65], [sx * 0.28, 0.98, -0.7], 0.05);
-    T.limb(wood, [sx * 0.36, 0.78, -0.95], [sx * 0.4, 0.95, 1.25], 0.055);   // shafts to the horse
-    T.limb(cart, [sx * 0.3, 0.74, -0.02], [sx * 0.34, 0.52, -0.62], 0.035);
+  const T=K.on('tilt'),cart=M.trim;
+  // The seat, shafts and axle stay with the wheels. The harness follows
+  // the horse. The existing race camera and driver seat use these anchors.
+  for(const s of [-1,1]){
+    const wheel=K.wheel(s*.68,.5,-.65,.5,.07,false);
+    addWheel(K,wheel,'cart','',M);
+    T.tube(cart,[s*.566,.5,-.65],[s*.226,.956,-.734],.031,5);
+    T.tube(cart,[s*.566,.5,-.65],[s*.454,.848,-.057],.026,5);
+    T.tube(cart,[s*.206,.933,-.776],[s*.454,.848,-.057],.027,5);
+    T.tube(cart,[s*.454,.848,-.057],[s*.363,1.258,1.248],.022,5,.031);
+    T.tube(MAT.dark,[s*.363,1.258,1.248],[s*.267,1.435,1.318],.025,4);
+    T.add(MAT.dark,box(.144,.025,.25),s*.443,.828,-.074,-.25);
+    T.tube(MAT.black,[s*.141,1.317,-.484],[s*.349,1.493,1.204],.009,4);
+    T.tube(MAT.black,[s*.349,1.493,1.204],[s*.097,1.788,2.326],.009,4);
   }
-  T.add(MAT.dark, cylX(0.03, 0.03, 1.4, 6), 0, 0.5, -0.65);
-  T.add(cart, hexa([[-0.3, 0.95, -0.94], [0.3, 0.95, -0.94], [0.26, 0.95, -0.5], [-0.26, 0.95, -0.5], [-0.3, 1.02, -0.94], [0.3, 1.02, -0.94], [0.26, 1.02, -0.5], [-0.26, 1.02, -0.5]]));
-  T.add(cart, hexa([[-0.3, 1.02, -0.99], [0.3, 1.02, -0.99], [0.3, 1.02, -0.94], [-0.3, 1.02, -0.94], [-0.27, 1.34, -1.04], [0.27, 1.34, -1.04], [0.27, 1.34, -1.0], [-0.27, 1.34, -1.0]]));
-  T.add(cart, box(0.6, 0.04, 0.6), 0, 0.74, -0.3);
-  T.add(wood, box(0.8, 0.05, 0.05), 0, 0.88, 0.5);
-  T.tube(MAT.dark, [-0.22, 1.0, -0.98], [-0.22, 1.95, -0.98], 0.014, 5); T.add(colMat('#f27aa8', 0.6), box(0.012, 0.16, 0.34), -0.22, 1.82, -1.16);
-  for (const sx of [-1, 1]) T.tube(MAT.dark, [sx * 0.17, 1.18, -0.2], [sx * 0.1, 1.55, 2.0], 0.008, 4);   // reins
-  // the horse, in facets: body and head bob, four jointed legs and the tail swing (see rig.pose)
-  const B = K.anim('body', [0, 1.1, 0.9], { bob: 0.045 });
-  const ring = (z, w, ya, yb) => [[-w, ya, z], [w, ya, z], [w, yb, z], [-w, yb, z]], span = (G, m, a, b) => G.add(m, hexa([a[0], a[1], b[1], b[0], a[3], a[2], b[2], b[3]]));
-  const R0 = ring(-0.8, 0.12, -0.02, 0.28), R1 = ring(-0.45, 0.26, -0.3, 0.38), R2 = ring(0.3, 0.28, -0.36, 0.36), R3 = ring(0.82, 0.15, -0.08, 0.34);
-  span(B, coat, R0, R1); span(B, coat, R1, R2); span(B, coat, R2, R3);
-  B.add(cart, box(0.6, 0.76, 0.1), 0, 0.01, 0.2); B.add(cart, box(0.4, 0.04, 0.3), 0, 0.385, 0.15);
-  const Hd = K.anim('head', [0, 1.35, 1.55], { bob: 0.045, axis: 'x', amp: 0.07, freq: 2, steerY: 0.4 });
-  span(Hd, coat, [[-0.14, -0.3, -0.02], [0.14, -0.3, -0.02], [0.13, 0.12, -0.28], [-0.13, 0.12, -0.28]], [[-0.09, 0.4, 0.42], [0.09, 0.4, 0.42], [0.09, 0.66, 0.2], [-0.09, 0.66, 0.2]]);   // neck
-  Hd.add(coat, hexa([[-0.1, 0.36, 0.34], [0.1, 0.36, 0.34], [0.065, 0.2, 0.86], [-0.065, 0.2, 0.86], [-0.1, 0.7, 0.24], [0.1, 0.7, 0.24], [0.065, 0.4, 0.9], [-0.065, 0.4, 0.9]]));          // head
-  Hd.add(MAT.dark, hexa([[-0.066, 0.19, 0.82], [0.066, 0.19, 0.82], [0.06, 0.18, 0.95], [-0.06, 0.18, 0.95], [-0.066, 0.41, 0.86], [0.066, 0.41, 0.86], [0.06, 0.33, 0.97], [-0.06, 0.33, 0.97]]));   // muzzle
-  for (const sx of [-1, 1]) { Hd.add(MAT.white, box(0.02, 0.06, 0.07), sx * 0.092, 0.54, 0.5); Hd.add(blk, box(0.024, 0.04, 0.04), sx * 0.096, 0.54, 0.52); Hd.add(coat, box(0.05, 0.15, 0.05), sx * 0.07, 0.74, 0.26, 0.25); }
-  Hd.add(blk, hexa([[-0.03, -0.02, -0.3], [0.03, -0.02, -0.3], [0.03, 0.1, -0.2], [-0.03, 0.1, -0.2], [-0.035, 0.74, 0.2], [0.035, 0.74, 0.2], [0.035, 0.7, 0.34], [-0.035, 0.7, 0.34]]));   // mane
-  const tailA = K.anim('tail', [0, 1.3, 0.14], { axis: 'x', bias: 0.5, amp: 0.3, freq: 1, phase: 0.6, idle: 0.3 });
-  tailA.add(blk, hexa([[-0.04, -0.62, -0.42], [0.04, -0.62, -0.42], [0.05, -0.6, -0.28], [-0.05, -0.6, -0.28], [-0.05, 0, -0.04], [0.05, 0, -0.04], [0.05, 0.04, 0.06], [-0.05, 0.04, 0.06]]));
-  const leg = (nm, x, z, ph, hind) => { const L = K.anim(nm, [x, 0.86, z], { axis: 'x', amp: 0.75, freq: 1, phase: ph }), k = hind ? -0.07 : 0.03;   // the knee ahead of the line, the hock behind it
-    L.add(coat, hexa([[-0.05, -0.42, k - 0.055], [0.05, -0.42, k - 0.055], [0.05, -0.42, k + 0.055], [-0.05, -0.42, k + 0.055], [-0.08, 0.1, -0.12], [0.08, 0.1, -0.12], [0.08, 0.1, 0.12], [-0.08, 0.1, 0.12]]));
-    L.add(coat, hexa([[-0.04, -0.8, -0.04], [0.04, -0.8, -0.04], [0.04, -0.8, 0.05], [-0.04, -0.8, 0.05], [-0.045, -0.4, k - 0.05], [0.045, -0.4, k - 0.05], [0.045, -0.4, k + 0.05], [-0.045, -0.4, k + 0.05]]));
-    L.add(MAT.dark, box(0.1, 0.07, 0.13), 0, -0.825, 0.02); };
-  leg('fl', 0.17, 1.4, 0); leg('fr', -0.17, 1.4, PI * 0.5); leg('hl', 0.17, 0.4, PI, 1); leg('hr', -0.17, 0.4, PI * 1.5, 1);
+  T.add(MAT.dark,cylX(.031,.031,1.4,8),0,.5,-.65);
+  T.add(cart,cyclePanel([[-.981,1.044,.187,.045],[-.906,.987,.273,.081],
+    [-.697,.951,.254,.051],[-.493,.948,.178,.043]],8));
+  T.add(MAT.black,saddle(.462,.096,.396),0,1.017,-.702);
+  T.tube(MAT.dark,[-.214,1.015,-.932],[-.214,1.923,-.932],.012,4);
+  T.add(colMat('#f27aa8',.6),box(.012,.145,.32),-.214,1.84,-1.087);
+
+  const pivot={
+    body:[0,1.26,.946],head:[0,1.427,1.512],tail:[0,1.439,.096],
+    fl:[.154,1.146,1.453],fr:[-.154,1.146,1.453],
+    hl:[.154,1.146,.347],hr:[-.154,1.146,.347]
+  };
+  const groups={
+    body:K.anim('body',pivot.body,{bob:.042}),
+    head:K.anim('head',pivot.head,{bob:.042,axis:'x',amp:.064,freq:2,steerY:.31}),
+    tail:K.anim('tail',pivot.tail,{axis:'x',bias:-.071,amp:.114,freq:1,phase:.6,idle:.3})
+  };
+  // Opposite fore and hind legs move together at a trot.
+  for(const key of ['fl','fr','hl','hr']){
+    groups[key]=K.anim(key,pivot[key],{axis:'x',amp:.562,phase:key==='fl'||key==='hr'?0:PI});
+  }
+  const palette={coat:M.body,hair:MAT.black,muzzle:MAT.dark,hoof:MAT.dark};
+  buildHorse((part,key,g)=>{
+    const [x,y,z]=pivot[part];
+    groups[part].add(palette[key],g,-x,-y,.1-z);
+    g.dispose();
+  },true);
+  const frame=key=>groups[key].child(...pivot[key].map(v=>-v));
+  const body=frame('body'),head=frame('head');
+  body.add(cart,cyclePanel([[1.023,1.233,.329,.423],[1.113,1.23,.329,.425]],12,1));
+  body.add(MAT.black,saddle(.395,.1,.295),0,1.604,1.092);
+  head.add(cart,cyclePanel([[2.284,1.87,.115,.134],[2.35,1.816,.109,.114]],8,1));
+  for(const s of [-1,1]){
+    head.tube(MAT.black,[s*.123,2.129,2.013],[s*.094,1.781,2.339],.015,4);
+    head.add(MAT.chrome,cylX(.035,.035,.022,6),s*.105,1.807,2.334);
+    body.tube(cart,[s*.299,1.374,1.069],[s*.108,1.613,1.09],.028,4);
+    body.tube(MAT.black,[s*.327,1.332,1.051],[s*.279,1.388,.329],.016,4);
+  }
   Object.assign(A, {
     kind: 'horse', neon: null, glow: { w: 2, l: 4, z: 0.4 }, flank: null, exh: [], tails: [], seats: [{ x: 0, z: -0.7, y: 1.0 }], barK: 0, steerMax: 0.62, tipMax: 0, track: 0.68, rearTrack: 0.68, wheelR: 0.5, len: 3.6,
   });
@@ -693,7 +835,7 @@ function buildAutobus(K, M, P, A) {
   for (const z of [-5.4, -1.2, 1.4, 5.3]) T.add(MAT.dark, box(1.0, 0.1, 0.1), 0, 0.62, z);
   T.add(MAT.dark, box(1.9, 0.12, 0.14), 0, WR, ZFA); T.add(MAT.dark, box(1.7, 0.2, 0.2), 0, WR, ZRA); T.add(MAT.dark, cylZ(0.26, 0.26, 0.32, 8), 0, WR, ZRA);
   T.add(MAT.dark, box(0.9, 0.7, 1.3), 0.1, 0.9, -5.0);
-  T.add(MAT.seat, box(0.5, 0.1, 0.5), 0.64, 1.22, 4.62); T.add(MAT.seat, box(0.5, 0.74, 0.1), 0.64, 1.62, 4.36); T.add(MAT.dark, box(0.12, 0.5, 0.12), 0.64, 0.92, 4.62);
+  T.add(...padded(0.5, 0.1, 0.5), 0.64, 1.22, 4.62); T.add(...padded(0.5, 0.74, 0.1), 0.64, 1.62, 4.36); T.add(MAT.dark, box(0.12, 0.5, 0.12), 0.64, 0.92, 4.62);
   T.limb(MAT.dark, [0.64, 0.9, 5.45], [0.64, 1.49, 5.13], 0.05);
   B.add(MAT.dark, tor(0.25, 0.022, 4, 12), 0, 0, 0, PI / 2 - 0.5, 0, 0); B.add(MAT.dark, box(0.48, 0.022, 0.05), 0, -0.005, 0, -0.5, 0, 0); B.add(MAT.dark, box(0.05, 0.022, 0.48), 0, -0.005, 0, -0.5, 0, 0);
 
@@ -706,15 +848,15 @@ function buildAutobus(K, M, P, A) {
   T.add(MAT.dark, box(0.03, 0.6, zc - ZB), 1.225, 1.0, (zc + ZB) / 2); T.add(MAT.dark, box(2.44, 0.03, f - ZB), 0, 2.645, (f + ZB) / 2 - 0.02);
   T.add(MAT.dark, hexa([[-1.1, 0.74, 5.3], [1.1, 0.74, 5.3], [1.1, 0.74, 5.86], [-1.1, 0.74, 5.86], [-1.1, 1.22, 5.42], [1.1, 1.22, 5.42], [1.1, 1.3, 5.86], [-1.1, 1.3, 5.86]]));
   T.add(MAT.black, box(0.62, 0.16, 0.2), 0.64, 1.34, 5.5, -0.5);
-  // ---- the glass you see through: the screen, its wrapped ends, the driver's window; two wipers, the screen's middle post ----
-  T.add(MAT.glaze, box(2 * xn, 1.44, 0.012), 0, 1.9, f);
+  // The curved windscreen, wipers and door leaves share the street bus surfaces.
+  commercialPanels(T,M,transitPanels);
   for (const sx of [-1, 1]) {
     T.add(MAT.glaze, hexa([[sx * hw, 1.18, zc], [sx * xn, 1.18, f], [sx * (xn - 0.01), 1.18, f - 0.012], [sx * (hw - 0.012), 1.18, zc - 0.006], [sx * hw, 2.62, zc], [sx * xn, 2.62, f], [sx * (xn - 0.01), 2.62, f - 0.012], [sx * (hw - 0.012), 2.62, zc - 0.006]]));
     T.limb(MAT.black, [sx * xn, 1.18, f], [sx * xn, 2.62, f], 0.06); T.limb(MAT.black, [sx * hw, 1.18, zc], [sx * hw, 2.62, zc], 0.07);
-    T.limb(MAT.black, [sx * 0.12, 1.24, f + 0.02], [sx * 0.86, 1.62, f + 0.02], 0.025);
   }
   T.add(MAT.glaze, box(0.012, 1.16, zc - 4.25), hw, 1.88, (zc + 4.25) / 2); T.limb(MAT.black, [hw, 1.3, 4.25], [hw, 2.46, 4.25], 0.06);
-  T.add(MAT.black, box(0.05, 1.44, 0.03), 0, 1.9, f + 0.004);
+
+  transitTrim(T);
   // ---- the LED boards: the front one in the display's housing, one high on each flank, the number on the tail ----
   const line = busLine(P), led = ledBoard(line.ref, line.to), un = LED.NUM / LED.COLS;
   T.add(led, ledQuad([-0.92, 2.7, f + 0.03], [0.92, 2.7, f + 0.03], [0.92, 2.96, f + 0.03], [-0.92, 2.96, f + 0.03]));
@@ -1030,14 +1172,23 @@ function instantiate(tpl, livery, local) {
   tpl.users++;
   const map = local ? null : clonedSet(tpl.type, livery), mat = m => (map && map.get(m)) || m;
   const sp = tpl.spec, tp = sp.tiltPivot, A = tpl.A;
-  const root = new THREE.Group(), lean = new THREE.Group(), tilt = new THREE.Group(), meshes = [];
+  const root = new VehicleRoot(A.len), lean = new THREE.Group(), tilt = new THREE.Group(), meshes = [];
   root.userData.honestLight = true;   // src/environment/daynight.js leaves vehicles out of its night wash
   root.add(lean); lean.add(tilt); tilt.position.set(tp[0], tp[1] - (A.drop || 0), tp[2]);   // A.drop: lowered or lifted suspension
   const P = tpl.pal.length ? makePalette(tpl.pal.map(mat)) : null, paint = P && paintMaterial(P);   // one material for the plain surfaces
-  const fill = (parent, list) => { if (!list) return; for (const b of list) { const m = new THREE.Mesh(b.geom, b.pal ? paint : mat(b.mat)); m.castShadow = b.shadow; if (b.pal && !b.shadow) m.renderOrder = -1; parent.add(m); meshes.push(m); } };
+  const fill = (parent, list) => { if (!list) return; for (const b of list) { const m = new THREE.Mesh(b.geom, b.pal ? paint : mat(b.mat)); m.castShadow = b.shadow; if (b.pal && !b.shadow) m.renderOrder = -1; parent.add(m); meshes.push(m); root.track(m); } };
   const Pm = { tilt }, stripObjs = [];
   const driver = Pm.driver = new THREE.Group(); tilt.add(driver);
   const bar = Pm.bar = new THREE.Group(); bar.position.set(sp.barPos[0] - tp[0], sp.barPos[1] - tp[1], sp.barPos[2] - tp[2]); tilt.add(bar);
+  let needle;
+  if (sp.dial) {
+    const pivot = new THREE.Group();
+    pivot.position.set(sp.dial[0], sp.dial[1]-tp[1], sp.dial[2]);
+    pivot.rotation.x = .34;
+    tilt.add(pivot);
+    needle = Pm.needle = new THREE.Group();
+    pivot.add(needle);
+  }
   let sub = null, cone = null;
   if (tpl.groups.sub) { const B = A.sub; sub = Pm.sub = new THREE.Group(); sub.position.set(B.x - tp[0], B.y - tp[1], B.z - tp[2]); tilt.add(sub);
     cone = Pm.cone = new THREE.Group(); cone.position.set(B.x - tp[0], B.y - tp[1], B.z - B.d / 2 - tp[2]); tilt.add(cone); stripObjs.push(sub, cone); }
@@ -1054,6 +1205,7 @@ function instantiate(tpl, livery, local) {
     if (i < 0) fill(parent, tpl.groups[name]);
     else { const sg = new THREE.Group(); parent.add(sg); fill(sg, tpl.groups[name]); stripObjs.push(sg); }   // meshes the ZEN strips off
   }
+  if (vehicleLOD) attachShell(root, tpl, mat(tpl.bodyMat));
   // underglow decal on the road: a soft additive quad that does not lean with the body (one extra draw call, no lights)
   let glow = null;
   const neonId = tpl.key.split('|')[1].split(',')[GEO_PARTS.indexOf('neon')];
@@ -1071,6 +1223,7 @@ function instantiate(tpl, livery, local) {
       const l = p.lean || 0;
       if (bank) { lean.rotation.z = -l * tipMax; lean.position.set(0, 0, 0); }
       else if (tipMax) { const th = l * tipMax, px = -track * Math.sign(l); lean.rotation.z = th; lean.position.set(px * (1 - Math.cos(th)), -px * Math.sin(th), 0); }
+      if (needle) needle.rotation.z = (cl01(Math.abs(p.speed || 0)*3.6/120)-.5)*4.5;
       const st = (p.steer || 0) * steerK;
       for (const w of wheels) { if (w.front) w.pivot.rotation.y = st; if (!(p.lockRear && !w.front)) w.spin.rotation.x = p.spin || 0; w.spinner.rotation.x = (p.spin || 0) * 0.45 + (p.t || 0) * 2.4; }
       bar.rotation.y = st * A.barK * (bank ? 1.3 : 1);
@@ -1085,8 +1238,8 @@ function instantiate(tpl, livery, local) {
       }
     },
     // the ZEN gag: hide everything but the frame, the wheels and the driver (the meshes tagged with a strip stage)
-    setStripped(b) { rig.stripped = !!b; for (const o of stripObjs) o.visible = !b; },
-    dispose() { tpl.users--; if (P) { dropPalette(P); paint.dispose(); } if (root.parent) root.parent.remove(root); },
+    setStripped(b) { root.stripped = rig.stripped = !!b; for (const o of stripObjs) o.visible = !b; },
+    dispose() { root.shell?.material.dispose(); tpl.users--; if (P) { dropPalette(P); paint.dispose(); } if (root.parent) root.parent.remove(root); },
   };
   return rig;
 }

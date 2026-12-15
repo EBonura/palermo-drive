@@ -9,6 +9,7 @@
 // createNightLife(h) -> { update(dt, allowed), inZone() }. h = { env, say, groundAt, findSpot, isNight, worldOn, driverPos }
 // (helpers from src/events/missions.js). Lines and places: assets/missions/lines.js (SPACCIA, SPACCIA_ZONES, APPARTATI).
 import * as THREE from 'three';
+import { lookoutCar } from './lookout-car.js';
 import { createNotes } from '../streetlife/pub-notes.js';
 import { SPACCIA, SPACCIA_ZONES, APPARTATI } from '../../assets/missions/lines.js';
 
@@ -58,53 +59,23 @@ export function createNightLife(h) {
   }
 
   // ==================================================================================== appartati
-  const fogTex = heart => {
-    const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
-    g.fillStyle = 'rgba(206,221,228,0.82)'; g.fillRect(0, 0, 128, 64);
-    for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(${230 + (i % 3) * 8},240,245,${0.05 + (i % 5) * 0.03})`; g.beginPath(); g.arc((i * 37) % 128, (i * 53) % 64, 2 + (i % 4), 0, TAU); g.fill(); }
-    for (let i = 0; i < 9; i++) { g.strokeStyle = 'rgba(150,170,180,0.45)'; g.lineWidth = 1; g.beginPath(); g.moveTo(8 + i * 14, 6); g.lineTo(8 + i * 14 + (i % 2 ? 1 : -1), 12 + (i * 11) % 40); g.stroke(); }
-    if (heart) {   // somebody drew a heart on the steamed glass
-      g.globalCompositeOperation = 'destination-out'; g.lineWidth = 3; g.lineCap = 'round'; g.strokeStyle = 'rgba(0,0,0,0.9)';
-      g.beginPath(); g.moveTo(64, 50); g.bezierCurveTo(40, 34, 44, 14, 58, 20); g.bezierCurveTo(62, 22, 64, 26, 64, 28); g.bezierCurveTo(64, 26, 66, 22, 70, 20); g.bezierCurveTo(84, 14, 88, 34, 64, 50); g.stroke();
-    }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-  };
-  let texPlain = null, texHeart = null;
   const sites = [];
   if (worldOn()) for (const o of APPARTATI.sites) { const [x, z] = env.proj(o.lat, o.lon); sites.push({ o, x, z, built: false, near: false }); }
 
   function buildCar(s) {
-    texPlain = texPlain || fogTex(false); texHeart = texHeart || fogTex(true);
     const o = s.o, gy = groundAt(s.x, s.z), th = Math.atan2(o.dx, o.dz) + (Math.random() < 0.5 ? 0 : Math.PI);
-    const g = new THREE.Group(); g.position.set(s.x, gy, s.z); g.rotation.y = th; scene.add(g);
-    const body = new THREE.Group(); g.add(body);
-    const paint = new THREE.MeshStandardMaterial({ color: o.col, roughness: 0.5, metalness: 0.25 }), dark = new THREE.MeshStandardMaterial({ color: '#1a1b1f', roughness: 0.9 });
-    const lampF = new THREE.MeshBasicMaterial({ color: '#f4efe0' }), lampR = new THREE.MeshBasicMaterial({ color: '#8a1b1b' });
-    const box = (w, hh, d, m, x, y, z) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m); mesh.position.set(x, y, z); mesh.castShadow = true; body.add(mesh); return mesh; };
-    box(1.62, 0.55, 3.5, paint, 0, 0.64, 0);        // lower body, front = +z
-    box(1.46, 0.52, 1.95, paint, 0, 1.17, -0.2);    // cabin
-    box(1.7, 0.1, 3.6, dark, 0, 0.4, 0);            // bumpers and sills
-    for (const sx of [-0.55, 0.55]) { box(0.3, 0.14, 0.05, lampF, sx, 0.78, 1.76); box(0.3, 0.14, 0.05, lampR, sx, 0.78, -1.76); }
-    for (const [wx, wz] of [[-0.8, 1.1], [0.8, 1.1], [-0.8, -1.1], [0.8, -1.1]]) {
-      const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.22, 10), dark); wh.rotation.z = Math.PI / 2; wh.position.set(wx, 0.29, wz); g.add(wh);
-    }
-    const glass = [];
-    const pane = (w, hh, x, y, z, ry, tex) => {
-      const m = new THREE.MeshStandardMaterial({ map: tex, color: '#e4edf0', transparent: true, opacity: 0.3, roughness: 0.35, emissive: '#8fa6b0', emissiveIntensity: 0.1, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false });
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), m); mesh.position.set(x, y, z); mesh.rotation.y = ry; body.add(mesh); glass.push(m);
-    };
-    pane(1.62, 0.4, 0.745, 1.2, -0.2, Math.PI / 2, texPlain); pane(1.62, 0.4, -0.745, 1.2, -0.2, -Math.PI / 2, texHeart);
-    pane(1.25, 0.4, 0, 1.2, 0.782, 0, texPlain); pane(1.25, 0.4, 0, 1.2, -1.182, Math.PI, texPlain);
+    const { root: g, body, glass, detail } = lookoutCar(o.col);
+    g.position.set(s.x, gy, s.z); g.rotation.y = th; scene.add(g);
     // collision: the car is a solid box on the verge
     const cs = Math.cos(th), sn = Math.sin(th), W = (a, b) => [s.x + a * cs + b * sn, s.z - a * sn + b * cs], c = [W(-0.85, -1.8), W(0.85, -1.8), W(0.85, 1.8), W(-0.85, 1.8)];
     for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; walls2d.addSeg([a[0], a[1], b[0], b[1]], a[0], a[1], b[0], b[1]); }
-    Object.assign(s, { g, body, glass, gy, built: true, fog: 0, state: 'rock', at: 0, cd: 0, horn: false, ph: Math.random() * TAU, amp: 0, flash: 0, gT: 0, th });
+    Object.assign(s, { g, body, glass: [glass], detail, gy, built: true, fog: 0, state: 'rock', at: 0, cd: 0, horn: false, ph: Math.random() * TAU, amp: 0, flash: 0, gT: 0, th });
   }
   addEventListener('pd-horn', e => { const d = e.detail; if (!d) return; for (const s of sites) if (s.built && isNight() && Math.hypot(s.x - d.x, s.z - d.z) < 45) s.horn = true; });
 
   // hearts floating out of a rocking car, seen from nearby: the notes effect of src/streetlife/pub-notes.js with a heart in its first atlas cell
   const heartAtlas = () => {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.scale(.5, .5);
     const heart = () => { g.beginPath(); g.moveTo(64, 112); g.bezierCurveTo(8, 72, 12, 16, 46, 16); g.bezierCurveTo(56, 16, 62, 24, 64, 34); g.bezierCurveTo(66, 24, 72, 16, 82, 16); g.bezierCurveTo(116, 16, 120, 72, 64, 112); g.closePath(); };
     g.lineJoin = 'round'; g.strokeStyle = '#120a0a'; g.lineWidth = 9; heart(); g.stroke(); g.fillStyle = '#fff'; heart(); g.fill();
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; return t;
@@ -127,14 +98,19 @@ export function createNightLife(h) {
       s.gT -= dt; if (s.gT <= 0) { s.gT = 2; const gy = groundAt(s.x, s.z); if (Math.abs(gy - s.gy) > 0.1) { s.gy = gy; s.g.position.y = gy; } }   // terrain refines as tiles stream in
       s.cd = Math.max(0, s.cd - dt);
       s.g.visible = d < 900;
-      if (!s.g.visible) continue;
+      if (!s.g.visible) {
+        // Hearts attach to the scene, so a teleport can strand them onscreen.
+        if (s.hearts) { s.hearts.dispose(); s.hearts = null; }
+        continue;
+      }
+      s.detail(env.camera);
       s.fog += ((night ? 1 : 0) - s.fog) * Math.min(1, 0.5 * dt);
       if (s.horn) { if (night && s.cd <= 0 && s.state === 'rock' && d < 32) disturb(s); s.horn = false; }   // only the horn (flagged by pd-horn) disturbs them; a horn heard out of range or in their cooldown is forgotten
       let target = night && s.state === 'rock' ? 1 : 0;
       if (s.state === 'angry') { s.at += dt; s.flash = s.at < 2.6 ? Math.max(0, Math.sin(s.at * 15)) * Math.exp(-s.at * 0.55) : 0; if (s.at > 8 || (s.at > 5 && d > 30)) { s.state = 'calm'; s.at = 0; } }
       else if (s.state === 'calm') { s.at += dt; s.flash = 0; if (s.at > 4) s.state = 'rock'; }
       s.amp += (target - s.amp) * Math.min(1, (target ? 0.6 : 6) * dt);
-      if (d < 150 && !s.hearts) s.hearts = createNotes(scene, HEART_OPTS);
+      if (d < 150 && s.amp > .01 && !s.hearts) s.hearts = createNotes(scene, HEART_OPTS);
       if (s.hearts) { s.hearts.update(dt, d < 150 ? s.amp : 0, s.x, s.gy + 1.7, s.z, Math.cos(s.th) * 0.3, -Math.sin(s.th) * 0.3); if (d > 220 && !s.hearts.alive) { s.hearts.dispose(); s.hearts = null; } }
       if (s.amp > 0.01) {   // rocking on the suspension, unmistakable and a little uneven
         s.ph += dt * TAU * 2.3;

@@ -28,20 +28,97 @@ export function heroLayers(H) {
     g.fillStyle = '#e6dfcb'; g.fillRect(x - 4, y0, w + 8, 10); g.fillStyle = dk; g.fillRect(x - 4, y0 + 10, w + 8, 3); g.fillStyle = '#d8d0bb'; g.fillRect(x - 4, y1 - 10, w + 8, 10); g.fillStyle = 'rgba(50,38,24,.3)'; g.fillRect(x - 4, y1 - 2, w + 8, 2);
   };
 
+  // Paint the depth of the entrance into the existing bay. The reflected
+  // skyline sits above street level and the soffit darkens the top pane.
+  function panes(g, x, y, w, h, warm = false) {
+    const glass = g.createLinearGradient(0, y, 0, y + h);
+    const tones = warm ? ['#231a19', '#c49251', '#ecd498', '#895536', '#342521'] : ['#151d27', '#425d6d', '#78909a', '#453d38', '#1c2128'];
+    [0, .3, .53, .56, 1].forEach((stop, i) => glass.addColorStop(stop, tones[i]));
+    g.fillStyle = glass; g.fillRect(x, y, w, h);
+    g.fillStyle = '#120e134d';
+    for (const [u, v, dx] of [[0, .4, .27], [.25, .46, .24], [.66, .45, .34], [.78, .37, .12]])
+      g.fillRect(x + u * w, y + v * h, dx * w, (.94 - v) * h);
+    g.fillStyle = '#ffe5aa4f'; g.beginPath(); g.moveTo(x, y + .7 * h); g.lineTo(x + w * .42, y);
+    g.lineTo(x + w * .56, y); g.lineTo(x, y + .92 * h); g.fill();
+  }
+  function fan(g, x, y, r, frame, divisions) {
+    // Fill the arch directly. Canvas clip() moves this entire atlas layer
+    // back onto the main thread on browsers with different worker rasterisers.
+    g.save();
+    const glass = g.createLinearGradient(0, y - r, 0, y);
+    glass.addColorStop(0, '#14212b'); glass.addColorStop(.8, '#526c78'); glass.addColorStop(1, '#344953');
+    g.fillStyle = glass; archPath(g, x, y, r, y); g.fill();
+    g.strokeStyle = frame; g.lineWidth = 3; g.beginPath();
+    for (let i = 1; i < divisions; i++) {
+      const a = Math.PI * i / divisions;
+      g.moveTo(x, y); g.lineTo(x + r * Math.cos(a), y - r * Math.sin(a));
+    }
+    g.moveTo(x - .32 * r, y); g.arc(x, y, .32 * r, Math.PI, Math.PI * 2); g.stroke();
+    g.lineWidth = 6; g.beginPath(); g.arc(x, y, r - 3, Math.PI, Math.PI * 2); g.stroke();
+    g.restore();
+    g.fillStyle = frame; g.fillRect(x - r, y - 2, r * 2, 5);
+    g.fillStyle = '#e4cd9496'; g.fillRect(x - r, y + 1, r * 2, 1);
+  }
+  // Receding vault and two open, coffered timber leaves. Keep the centre
+  // brightly lit by the courtyard, even under the shaded cornice.
+  function passage(g, r, spring, radius, foot, garden = false) {
+    const w = Math.round(radius * .42), y = spring + 34;
+    const wash = g.createLinearGradient(0, spring, 0, foot);
+    wash.addColorStop(0, '#201a16'); wash.addColorStop(.7, '#8a6643'); wash.addColorStop(1, '#c8af85');
+    g.fillStyle = wash; g.fillRect(128 - radius, spring, radius * 2, foot - spring);
+    g.fillStyle = '#d4e4da'; archPath(g, 128, y, w, foot - 22); g.fill();
+    if (garden) {
+      g.fillStyle = '#aeaa85'; g.fillRect(128 - w, y + 20, w * 2, 43);
+      g.fillStyle = '#7e875a'; g.fillRect(128 - w, y + 32, w * 2, 30);
+      for (const x of [113, 120, 145]) {
+        g.fillStyle = '#67523b'; g.fillRect(x - 2, y - 4, 4, 65);
+        g.fillStyle = '#4a6039'; g.beginPath(); g.ellipse(x, y + 5, 8, 20, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#80954e'; g.beginPath(); g.arc(x - 1, y - 7, 6, 0, Math.PI * 2); g.fill();
+      }
+      g.fillStyle = '#3e5833'; g.fillRect(104, y + 43, 47, 14);
+    } else {
+      g.fillStyle = '#e0bf8a'; g.fillRect(128 - w + 2, y - 6, w * 2 - 4, 66);
+      g.fillStyle = '#8e6941'; g.fillRect(128 - w + 2, y - 10, w * 2 - 4, 5);
+      for (const x of [97, 121, 145]) {
+        g.fillStyle = '#564830'; g.fillRect(x, y, 13, 16);
+        g.fillStyle = '#fff3ce'; g.fillRect(x - 2, y + 16, 17, 2);
+        g.fillStyle = '#463826'; archPath(g, x + 7, y + 34, 9, y + 60); g.fill();
+      }
+      g.fillStyle = '#ac8a59'; g.fillRect(128 - w, y + 20, w * 2, 3);
+    }
+    g.fillStyle = '#ede1bd'; g.fillRect(128 - w, y + 60, w * 2, 15);
+    for (const dy of [19, 12, 3]) {
+      g.fillStyle = '#73533782'; g.fillRect(128 - w * 1.3, foot - dy, w * 2.6, 1.75);
+    }
+    for (const side of [-1, 1]) {
+      const x = 128 + radius * side;
+      g.fillStyle = '#1f160f6b'; g.beginPath(); g.moveTo(x, foot); g.lineTo(128 + side * w, foot - 22);
+      g.lineTo(128 + side * w, y); g.lineTo(x, spring); g.fill();
+      oleaf(g, r, side < 0 ? x : x - 23, spring + 3, 23, foot - spring - 3, '#523321');
+      g.fillStyle = '#ca9f56'; g.fillRect(side < 0 ? x + 17 : x - 20, foot - 56, 3, 12);
+    }
+    fan(g, 128, spring, radius, '#3f3027', 10);
+  }
+  function transom(g, x, y, w, h, posts, trim) {
+    g.fillStyle = trim;
+    for (let i = 0; i <= posts; i++) g.fillRect(x + i * (w - 4) / posts, y, 4, h);
+    g.fillRect(x, y + h * .32, w, 4); g.fillRect(x, y + h - 8, w, 8);
+    g.fillStyle = '#f3d7a575'; g.fillRect(x, y + h * .32, w, 1);
+  }
+
   // ============================== Palazzo Belmonte Riso (Corso Vittorio Emanuele): golden stone, a rusticated arcade of five arches, a central portal between two columns, tall pedimented windows over a continuous balcony, smaller windows with iron balconies under a deep cornice
   add('hr_riso_ga', (g, r) => {   // a glazed arch of the arcade
     obase(g); orust(g, r, 0, 0, T, T, '#e6dbbd'); g.fillStyle = 'rgba(40,30,20,.3)'; g.fillRect(0, T - 24, T, 24);
     g.fillStyle = '#d8cba6'; archPath(g, 128, 112, 86, T - 24); g.fill(); ovouss(g, 128, 112, 72, 86);
-    const gr = g.createLinearGradient(0, 40, 0, T - 24); gr.addColorStop(0, '#33444f'); gr.addColorStop(1, '#0f1720'); g.fillStyle = gr; archPath(g, 128, 114, 72, T - 24); g.fill();
-    g.fillStyle = '#e4e0d2'; g.fillRect(56, 150, 144, 5); g.fillStyle = 'rgba(210,228,240,.13)'; g.beginPath(); g.moveTo(60, 190); g.lineTo(150, 60); g.lineTo(190, 60); g.lineTo(100, 200); g.fill();
+    panes(g, 56, 114, 144, 118); transom(g, 56, 114, 144, 118, 3, '#514437');
+    fan(g, 128, 114, 72, '#564a3c', 6);
     streak(g, 40, 130, 70, 10, .12);
   });
   add('hr_riso_gp', (g, r) => {   // the central portal: a wide arch with a fan light, a dark passage, two slender columns in front
     obase(g); orust(g, r, 0, 0, T, T, '#e6dbbd'); g.fillStyle = 'rgba(40,30,20,.3)'; g.fillRect(0, T - 24, T, 24);
     g.fillStyle = '#d8cba6'; archPath(g, 128, 104, 98, T - 24); g.fill(); ovouss(g, 128, 104, 84, 98);
     g.fillStyle = '#17130f'; archPath(g, 128, 106, 84, T - 24); g.fill();
-    g.strokeStyle = 'rgba(210,190,150,.4)'; g.lineWidth = 2; for (let a = 0; a < 7; a++) { g.beginPath(); g.moveTo(128, 122); g.lineTo(128 + Math.cos(Math.PI + a / 6 * Math.PI) * 76, 122 + Math.sin(Math.PI + a / 6 * Math.PI) * 76); g.stroke(); }
-    g.fillStyle = 'rgba(200,160,100,.35)'; g.fillRect(96, 150, 64, T - 24 - 150);
+    passage(g, r, 106, 84, T - 24);
     col(g, 34, 20, 70, T - 24); col(g, 202, 20, 70, T - 24);
   });
   const risoN = (name, ped, arms) => add(name, (g, r) => {
@@ -63,22 +140,83 @@ export function heroLayers(H) {
   const gFrame = (g, x, y, w, h) => { g.fillStyle = TC; g.fillRect(x - 10, y - 10, w + 20, h + 14); g.fillStyle = 'rgba(255,230,200,.3)'; g.fillRect(x - 10, y - 10, 2.5, h + 14); g.fillStyle = 'rgba(40,20,10,.3)'; g.fillRect(x + w + 7.5, y - 10, 2.5, h + 14); };
   const gBase = (g, r, plinth = true) => { obase(g); g.fillStyle = 'rgba(255,244,214,.35)'; g.fillRect(0, 0, T, T); if (plinth) { g.fillStyle = 'rgba(90,86,80,.55)'; g.fillRect(0, T - 22, T, 22); g.fillStyle = 'rgba(255,255,250,.3)'; g.fillRect(0, T - 22, T, 2); } };
   const gPier = (g) => { for (const x of [0, T - 14]) { g.fillStyle = TC; g.fillRect(x, 0, 14, T); g.fillStyle = 'rgba(255,230,200,.3)'; g.fillRect(x, 0, 2, T); g.fillStyle = 'rgba(40,20,10,.3)'; g.fillRect(x + 11, 0, 3, T); } };
-  add('hr_gangi_gs', (g, r) => { gBase(g, r); opatch(g, r, 1, [0, .3]); g.fillStyle = TC; g.fillRect(40, 60, 176, 150); g.fillStyle = '#16100c'; g.fillRect(52, 72, 152, 138); g.fillStyle = '#8c1f2a'; g.fillRect(50, 28, 156, 24); g.fillStyle = '#f0e6d0'; g.fillRect(64, 36, 128, 3); g.fillRect(64, 43, 90, 3); g.fillStyle = 'rgba(230,190,120,.4)'; g.fillRect(60, 80, 136, 100); gPier(g); });   // the shop with its red sign
-  add('hr_gangi_gw', (g, r) => { gBase(g, r); opatch(g, r, 1, [0, .3]); gFrame(g, 92, 76, 72, 96); g.fillStyle = '#1b1612'; g.fillRect(92, 76, 72, 96); g.strokeStyle = '#26262c'; g.lineWidth = 3; for (let x = 100; x < 164; x += 12) { g.beginPath(); g.moveTo(x, 76); g.lineTo(x, 172); g.stroke(); } g.fillStyle = '#ddd4bf'; g.fillRect(70, 190, 116, 22); g.fillStyle = 'rgba(60,46,30,.3)'; g.fillRect(78, 196, 100, 10); gPier(g); });   // a barred window with a stone plaque below
+  add('hr_gangi_gs', (g, r) => {
+    gBase(g, r); opatch(g, r, 1, [0, .3]);
+    g.fillStyle = TC; g.fillRect(40, 60, 176, 150); g.fillStyle = '#16100c'; g.fillRect(52, 72, 152, 138);
+    g.fillStyle = '#862134'; g.fillRect(50, 28, 156, 24);
+    g.strokeStyle = '#d6b16c'; g.lineWidth = 1.5; g.strokeRect(54, 31, 148, 18);
+    g.fillStyle = '#efd7a2'; g.beginPath(); g.arc(128, 40, 6, 0, 2 * Math.PI); g.fill();
+    for (const x of [66, 144]) g.fillRect(x, 39, 46, 2);
+    panes(g, 58, 77, 140, 130, true);
+    for (const x of [67, 161]) {
+      g.fillStyle = '#6d3027'; g.fillRect(x, 128, 27, 39);
+      g.fillStyle = '#fff1c2'; g.fillRect(x + 4, 133, 19, 25);
+      g.fillStyle = '#613c32'; g.fillRect(x + 7, 138, 13, 12);
+    }
+    transom(g, 58, 77, 140, 130, 3, '#372920'); gPier(g);
+  });
+  add('hr_gangi_gw', (g, r) => {
+    gBase(g, r); opatch(g, r, 1, [0, .3]); gFrame(g, 92, 76, 72, 96);
+    panes(g, 92, 76, 72, 96); transom(g, 92, 76, 72, 96, 2, '#51372d');
+    g.fillStyle = '#242329';
+    for (let x = 100; x < 164; x += 12) g.fillRect(x, 76, 3, 96);
+    for (const y of [92, 150]) g.fillRect(92, y, 72, 3);
+    g.fillStyle = '#ddd4bf'; g.fillRect(70, 190, 116, 22);
+    g.fillStyle = '#786858'; g.fillRect(78, 196, 100, 10);
+    for (let x = 79; x < 176; x += 7) g.fillRect(x, 194, 3, 14);
+    gPier(g);
+  });
   add('hr_gangi_gp', (g, r) => {   // the portal: a round-arched door in a stone frame with two columns and a broken pediment
     gBase(g, r); g.fillStyle = '#d8cfb6'; g.fillRect(40, 20, 176, T); g.fillStyle = 'rgba(255,255,250,.3)'; g.fillRect(40, 20, 2, T);
     col(g, 46, 18, 56, T - 22); col(g, 192, 18, 56, T - 22);
     g.fillStyle = '#d0c6ac'; archPath(g, 128, 118, 56, T - 22); g.fill(); g.fillStyle = '#14110e'; archPath(g, 128, 120, 46, T - 22); g.fill(); oleaf(g, r, 84, 120, 44, T - 142, '#3a2b22'); oleaf(g, r, 130, 120, 44, T - 142, '#3a2b22');
-    g.fillStyle = '#c8bda2'; g.fillRect(36, 40, 184, 10); shield(g, 128, 28, 11);
+    // Limestone joints and a radial fanlight in the recessed arch.
+    for (const [radius, width, color] of [[57, 4, dk], [54, 3, lt], [47, 3, '#796752'], [38, 2, '#9d8969'], [17, 3, '#9d8969']]) {
+      g.strokeStyle = color; g.lineWidth = width;
+      g.beginPath(); g.arc(128, 120, radius, Math.PI, 2 * Math.PI); g.stroke();
+    }
+    for (let i = 1; i < 12; i++) {
+      const t = i * Math.PI / 12;
+      for (const [lo, hi, color] of [[17, 45, '#998568'], [48, 55, dk]]) {
+        g.strokeStyle = color; g.lineWidth = 1.7; g.beginPath();
+        g.moveTo(128 + lo * Math.cos(t), 120 - lo * Math.sin(t));
+        g.lineTo(128 + hi * Math.cos(t), 120 - hi * Math.sin(t)); g.stroke();
+      }
+    }
+    for (const x of [116, 140]) {
+      g.strokeStyle = '#c69b57'; g.lineWidth = 2.5;
+      g.beginPath(); g.arc(x, 175, 5, 0, Math.PI * 2); g.stroke();
+    }
+    g.fillStyle = dk; g.fillRect(38, 46, 182, 10);
+    g.fillStyle = '#c8bda2'; g.fillRect(36, 40, 184, 10);
+    g.fillStyle = lt; g.fillRect(36, 40, 184, 3); shield(g, 128, 32, 17);
   });
   add('hr_gangi_gd', (g, r) => { gBase(g, r); opatch(g, r, 1, [0, .3]); gFrame(g, 100, 70, 56, 130); oleaf(g, r, 100, 70, 56, 130, '#3a2b22'); gPier(g); });
   const gN = (name, ped, mid) => add(name, (g, r) => {   // the piano nobile: terracotta pilasters, a pedimented window in a terracotta frame over an iron balcony (the middle bay: the arms and a small window over the portal)
     gBase(g, r, false); gPier(g);
-    if (mid) { g.fillStyle = TC; g.fillRect(100, 90, 56, 70); g.fillStyle = '#16120f'; g.fillRect(110, 100, 36, 50); g.fillStyle = '#34414f'; g.fillRect(113, 103, 30, 44); shield(g, 128, 56, 14); return; }
-    g.fillStyle = TC; g.beginPath(); if (ped === 'seg') { g.moveTo(56, 70); g.quadraticCurveTo(128, 22, 200, 70); } else { g.moveTo(56, 72); g.lineTo(128, 36); g.lineTo(200, 72); } g.closePath(); g.fill();
-    g.fillStyle = 'rgba(255,230,200,.3)'; g.fillRect(56, 68, 144, 3);
-    gFrame(g, 92, 78, 72, 112); g.fillStyle = '#16120f'; g.fillRect(92, 78, 72, 112); const gr = g.createLinearGradient(0, 78, 0, 190); gr.addColorStop(0, '#34414f'); gr.addColorStop(1, '#10161e'); g.fillStyle = gr; g.fillRect(97, 84, 62, 106); oshut(g, 92, 78, 37, 112, SH.o); oshut(g, 127, 78, 37, 112, SH.o);
-    rail(g, 60, 196, 214, 28);
+    if (mid) {
+      gFrame(g, 110, 100, 36, 50); panes(g, 110, 100, 36, 50); transom(g, 110, 100, 36, 50, 2, '#4b3026');
+      g.fillStyle = TC; g.fillRect(89, 84, 78, 8); g.fillRect(94, 157, 68, 5);
+      g.fillStyle = dk; g.fillRect(90, 92, 76, 4); g.fillRect(98, 162, 60, 4);
+      shield(g, 128, 56, 14); return;
+    }
+    // Stepped terracotta moulding, alternating segmental and triangular crowns.
+    gFrame(g, 92, 78, 72, 130);
+    for (const [y, color] of [[76, dk], [71, TCD], [66, '#e0a077'], [63, TCD], [60, TC], [56, '#e9ab82']]) {
+      g.beginPath(); g.moveTo(56, y);
+      if (ped === 'seg') g.quadraticCurveTo(128, y - 48, 200, y);
+      else { g.lineTo(128, y - 36); g.lineTo(200, y); }
+      g.strokeStyle = color; g.lineWidth = 5; g.stroke();
+      if (y === 60) { g.fillStyle = TC; g.fill(); }
+    }
+    g.fillStyle = TCD; g.fillRect(55, 65, 146, 8);
+    g.fillStyle = '#ecaf87'; g.fillRect(55, 65, 146, 3);
+    g.fillStyle = '#16120f'; g.fillRect(90, 76, 76, 132);
+    for (const x of [93, 129]) oshut(g, x, 79, 34, 129, SH.o);
+    g.fillStyle = dk; g.fillRect(92, 77, 72, 8);
+    // The railing and brackets are geometry. Keep the threshold in the distant facade.
+    g.fillStyle = '#d2bea1'; g.fillRect(65, 208, 126, 7);
+    g.fillStyle = dk; g.fillRect(65, 215, 126, 4);
   });
   gN('hr_gangi_ns', 'seg', false); gN('hr_gangi_nt', 'tri', false); gN('hr_gangi_nm', 'tri', true);
   add('hr_gangi_u', (g, r) => {   // the top storey: plain cream wall between the pilasters under a terracotta frieze with white swags
@@ -86,6 +224,11 @@ export function heroLayers(H) {
     g.fillStyle = 'rgba(70,58,44,.14)'; g.fillRect(40, 0, 176, 70);
     g.fillStyle = TC; g.fillRect(0, 150, T, 76); g.fillStyle = 'rgba(255,230,200,.35)'; g.fillRect(0, 150, T, 3); g.fillStyle = 'rgba(40,20,10,.38)'; g.fillRect(0, 226, T, 5);
     g.fillStyle = '#f3ead2'; for (let x = 6; x < T; x += 62) { g.beginPath(); g.moveTo(x, 164); g.quadraticCurveTo(x + 31, 210, x + 62, 164); g.lineTo(x + 62, 174); g.quadraticCurveTo(x + 31, 222, x, 174); g.closePath(); g.fill(); }
+    for (let x = 6; x < T; x += 62) {
+      g.strokeStyle = '#7c433a'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 175); g.quadraticCurveTo(x + 31, 224, x + 62, 175); g.stroke();
+      g.fillStyle = '#f5e3c0'; g.beginPath(); g.arc(x, 167, 6, 0, 2 * Math.PI); g.fill();
+      g.fillStyle = '#965340'; g.fillRect(x - 2, 165, 4, 4);
+    }
   });
 
   // ============================== Grand Hotel Piazza Borsa (ex Cassa Centrale di Risparmio): rusticated ground floor with big round-arched windows behind iron grilles, a piano nobile of pedimented windows between pilasters over a balustrade,
@@ -93,7 +236,9 @@ export function heroLayers(H) {
   add('hr_borsa_g', (g, r) => {
     obase(g); orust(g, r, 0, 0, T, T, '#e4dac0', 44, 64); g.fillStyle = 'rgba(40,30,20,.34)'; g.fillRect(0, T - 20, T, 20);
     g.fillStyle = '#d8cca8'; archPath(g, 128, 104, 78, T - 20); g.fill(); ovouss(g, 128, 104, 64, 78);
-    const gr = g.createLinearGradient(0, 40, 0, T - 20); gr.addColorStop(0, '#33444f'); gr.addColorStop(1, '#0f1720'); g.fillStyle = gr; archPath(g, 128, 106, 64, T - 20); g.fill();
+    panes(g, 64, 106, 128, 130); fan(g, 128, 106, 64, '#2e2925', 10);
+    transom(g, 64, 106, 128, 130, 2, '#44372c');
+    g.fillStyle = '#272729'; for (const y of [139, 202]) g.fillRect(64, y, 128, 4);
     g.strokeStyle = '#1a1a1e'; g.lineWidth = 3.5; for (let x = 80; x < 180; x += 13) { g.beginPath(); g.moveTo(x, 108 + Math.max(0, 60 - Math.sqrt(Math.max(0, 64 * 64 - (x - 128) * (x - 128))))); g.lineTo(x, T - 20); g.stroke(); } g.beginPath(); g.moveTo(64, 160); g.lineTo(192, 160); g.stroke();
   });
   add('hr_borsa_n', (g, r) => {
@@ -117,7 +262,6 @@ export function heroLayers(H) {
   // ============================== Teatro Biondo (Via Roma): grey-beige stone, a rusticated ground floor of arches (the middle one a deep entrance between two columns, the others closed by iron gates), a piano nobile of tall round-arched windows
   // between pilasters, each with an iron balcony in front of it (geometry, assets/facades/specs.js `bal`), a string course and a cornice. Drawn from the Commons photo named in specs.js and from knowledge; no street photograph of it exists in the Mapillary set.
   const bRust = (g, r) => { obase(g); orust(g, r, 0, 0, T, T, '#dcd2bb', 44, 64); g.fillStyle = 'rgba(40,30,20,.34)'; g.fillRect(0, T - 20, T, 20); };
-  const bGlass = (g, y0) => { const gr = g.createLinearGradient(0, y0, 0, T - 20); gr.addColorStop(0, '#33444f'); gr.addColorStop(1, '#0f1720'); return gr; };
   const bArchRing = (g, cx, y0, hw, base) => {   // a moulded arch that stands out of the rustication: a shadow on the wall to the right, a lit ring with voussoirs, the thickness of the wall (lit on the left, dark on the right and at the top)
     g.fillStyle = 'rgba(30,20,10,.24)'; archPath(g, cx + 7, y0 + 3, hw + 3, base); g.fill();
     g.fillStyle = '#d6cbae'; archPath(g, cx, y0, hw, base); g.fill(); ovouss(g, cx, y0, hw - 14, hw);
@@ -126,7 +270,11 @@ export function heroLayers(H) {
   };
   const bGate = (g, cx, y0, hw, base) => {   // an iron gate in an arch: bars, three rails, a fan of spokes in the head, a scroll in the middle, over the dark of the hall behind (which the night shader lights like glass)
     g.save(); archPath(g, cx, y0, hw, base); g.clip();
-    g.fillStyle = bGlass(g, y0 - hw); g.fillRect(cx - hw, y0 - hw, hw * 2, base - y0 + hw);
+    panes(g, cx - hw, y0 - hw, hw * 2, base - y0 + hw);
+    for (const x of [cx - hw, cx + hw - 22]) {
+      g.fillStyle = '#6d1728'; g.fillRect(x, y0, 22, base - y0);
+      g.fillStyle = '#bd4746'; g.fillRect(x + 7, y0, 4, base - y0);
+    }
     g.strokeStyle = '#1c1c21'; g.lineWidth = 2.4; g.beginPath();
     for (let x = cx - hw + 7; x < cx + hw - 3; x += 10) { g.moveTo(x, y0 - hw); g.lineTo(x, base); }
     g.moveTo(cx - hw, y0); g.lineTo(cx + hw, y0); g.moveTo(cx - hw, base - 34); g.lineTo(cx + hw, base - 34); g.moveTo(cx - hw, base - 6); g.lineTo(cx + hw, base - 6); g.stroke();
@@ -138,7 +286,12 @@ export function heroLayers(H) {
   add('hr_biondo_gc', (g, r) => {   // the entrance: a wide arch, two columns on plinths carrying an entablature, the gates open on a lit hall, steps
     bRust(g, r); bArchRing(g, 128, 108, 108, T - 20);
     g.fillStyle = '#2a2018'; archPath(g, 136, 110, 82, T - 20); g.fill();
-    g.fillStyle = 'rgba(240,200,120,.5)'; g.fillRect(70, 112, 132, T - 20 - 112);   // the lit hall
+    panes(g, 70, 112, 132, 124, true);
+    fan(g, 136, 110, 81, '#46352e', 8);
+    g.fillStyle = '#7e1a29'; g.fillRect(108, 146, 56, 76);
+    g.fillStyle = '#25141a'; g.fillRect(119, 146, 34, 76);
+    g.fillStyle = '#a72e36'; g.beginPath(); g.moveTo(119, 198); g.lineTo(153, 198); g.lineTo(182, 236); g.lineTo(90, 236); g.fill();
+    g.fillStyle = '#ffedbd'; for (let x = 107; x < 179; x += 15) { g.beginPath(); g.arc(x, 130, 4, 0, 2 * Math.PI); g.fill(); }
     g.fillStyle = '#6a4e2c'; g.fillRect(70, 112, 6, T - 20 - 112); g.fillRect(199, 112, 6, T - 20 - 112); g.fillRect(133, 112, 5, T - 20 - 112); g.fillRect(70, 156, 132, 4);   // the doors, from the hall side
     g.strokeStyle = '#1c1c21'; g.lineWidth = 2.2; g.beginPath(); for (const x0 of [74, 203]) for (let k = 0; k < 3; k++) { g.moveTo(x0 + k * (x0 < 100 ? 8 : -8), 112); g.lineTo(x0 + k * (x0 < 100 ? 8 : -8), T - 20); } g.stroke();   // the two gate leaves swung back
     col(g, 48, 26, 74, T - 20); col(g, 182, 26, 74, T - 20);
@@ -193,7 +346,8 @@ export function heroLayers(H) {
   add('hr_palm_gw', (g, r) => { pGround(g, r); owin(g, r, 80, 62, 96, 100, { st: 'closed', sh: 'b', fr: 9, sill: 1 }); g.strokeStyle = '#26262c'; g.lineWidth = 2; g.beginPath(); for (let x = 90; x < 176; x += 12) { g.moveTo(x, 72); g.lineTo(x, 158); } g.stroke(); });
   add('hr_palm_gh', (g, r) => {   // an arched window of the ground floor, with voussoirs and a keystone
     pGround(g, r); g.fillStyle = '#eadfb8'; archPath(g, 128, 104, 66, T - 24); g.fill(); ovouss(g, 128, 104, 54, 66);
-    const gr = g.createLinearGradient(0, 50, 0, T - 24); gr.addColorStop(0, '#34414f'); gr.addColorStop(1, '#10161e'); g.fillStyle = gr; archPath(g, 128, 106, 54, T - 24); g.fill(); g.fillStyle = '#e4ddcc'; g.fillRect(126, 56, 3, T - 80); g.fillRect(74, 150, 108, 3);
+    panes(g, 74, 106, 108, 126); transom(g, 74, 106, 108, 126, 2, '#e4ddcc');
+    fan(g, 128, 106, 54, '#e4ddcc', 6);
   });
   // the entrance, across two bays (drawn on a double tile and cut in half): rusticated piers, two columns, a wide doorway with a transom under a flat segmental head, bronze double doors with the lit hall behind them
   const addPair = (nL, nR, fn) => [nL, nR].forEach((name, k) => out.push([name, (g, r) => {
@@ -207,7 +361,13 @@ export function heroLayers(H) {
     g.fillStyle = 'rgba(30,20,10,.3)'; g.fillRect(112, 92, 288, T - 24 - 92);   // the recess the doorway sits in
     g.fillStyle = '#e8dcb2'; g.fillRect(122, 96, 268, 6); g.fillRect(122, 96, 14, T - 24 - 96); g.fillRect(376, 96, 14, T - 24 - 96);   // the frame
     g.fillStyle = '#2a2018'; g.fillRect(142, 104, 228, T - 24 - 104);
-    g.fillStyle = 'rgba(244,206,128,.55)'; g.fillRect(150, 112, 212, 30); g.fillStyle = 'rgba(244,206,128,.5)'; g.fillRect(150, 152, 98, T - 24 - 152); g.fillRect(264, 152, 98, T - 24 - 152);   // the lit hall: the transom and the glass of the two doors
+    panes(g, 150, 112, 212, 120, true);
+    for (const x of [174, 225, 287, 338]) {
+      g.fillStyle = '#3c2a19'; g.fillRect(x - 1, 112, 2, 19);
+      g.fillStyle = '#fff1b8'; g.beginPath(); g.arc(x, 132, 7, 0, 2 * Math.PI); g.fill();
+      g.fillStyle = '#503c25'; g.fillRect(x - 2, 169, 4, 45);
+      g.fillStyle = '#deb774'; g.fillRect(x - 2, 169, 2, 45);
+    }
     g.fillStyle = '#6a4e2c'; g.fillRect(142, 144, 228, 6); g.fillRect(252, 144, 8, T - 24 - 144); g.fillRect(142, 104, 8, T - 24 - 104); g.fillRect(362, 104, 8, T - 24 - 104);   // bronze: transom bar, meeting stile, jambs
     g.fillStyle = '#4a3a22'; for (const x of [199, 305]) g.fillRect(x, 152, 3, T - 24 - 152); g.fillRect(150, 196, 212, 3);
     g.fillStyle = 'rgba(255,255,248,.22)'; g.beginPath(); g.moveTo(160, 230); g.lineTo(220, 152); g.lineTo(246, 152); g.lineTo(186, 230); g.fill();
@@ -223,15 +383,53 @@ export function heroLayers(H) {
   add('hr_jung_ns', (g, r) => { jBase(g, r); owin(g, r, 76, 52, 104, 128, { st: 'half', sh: 'b', fr: 9, ped: 'seg' }); rail(g, 44, 212, 202, 32); });
   add('hr_jung_u', (g, r) => { jBase(g, r); owin(g, r, 78, 56, 100, 120, { st: 'closed', sh: 'b', fr: 8, hood: 1 }); rail(g, 50, 206, 202, 28); });
   add('hr_jung_t', (g, r) => { ofloor(g, r, false); g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(0, 0, T, T); const sh = g.createLinearGradient(0, 0, 0, 40); sh.addColorStop(0, 'rgba(40,30,20,.3)'); sh.addColorStop(1, 'rgba(40,30,20,0)'); g.fillStyle = sh; g.fillRect(0, 0, T, 40); owin(g, r, 84, 66, 88, 96, { st: 'closed', sh: 'b', fr: 8, sill: 1 }); });
-  add('hr_jung_g', (g, r) => { obase(g); orust(g, r, 0, 0, T, T, '#efece2', 44, 64); oskirt(g, 22, '#7b7468'); g.fillStyle = '#e6e2d4'; archPath(g, 128, 92, 70, T - 22); g.fill(); ovouss(g, 128, 92, 58, 70); g.fillStyle = '#1f3a2a'; g.fillRect(70, 92, 116, 26); const gr = g.createLinearGradient(0, 118, 0, T - 22); gr.addColorStop(0, 'rgba(230,200,140,.55)'); gr.addColorStop(1, 'rgba(120,90,50,.45)'); g.fillStyle = gr; g.fillRect(70, 118, 116, T - 22 - 118); g.fillStyle = '#1b1b1c'; g.fillRect(70, 118, 4, T - 140); g.fillRect(182, 118, 4, T - 140); });
-  add('hr_jung_gp', (g, r) => { obase(g); orust(g, r, 0, 0, T, T, '#efece2', 44, 64); oskirt(g, 22, '#7b7468'); g.fillStyle = '#e6e2d4'; archPath(g, 128, 100, 74, T - 22); g.fill(); ovouss(g, 128, 100, 60, 74); g.fillStyle = '#17130f'; archPath(g, 128, 102, 60, T - 22); g.fill(); g.fillStyle = 'rgba(210,190,150,.3)'; g.fillRect(96, 150, 64, T - 22 - 150); col(g, 30, 16, 80, T - 22); col(g, 210, 16, 80, T - 22); });
+  const jungBase = (g, r, y, radius) => {
+    obase(g); orust(g, r, 0, 0, T, T, '#efece2', 44, 64); oskirt(g, 22, '#7b7468');
+    g.fillStyle = '#e6e2d4'; archPath(g, 128, y, radius, T - 22); g.fill(); ovouss(g, 128, y, radius - 13, radius);
+  };
+  add('hr_jung_g', (g, r) => {
+    jungBase(g, r, 92, 70);
+    panes(g, 70, 118, 116, 116); transom(g, 70, 118, 116, 116, 3, '#342c25');
+    g.fillStyle = '#1f3a2a'; g.fillRect(70, 92, 116, 26);
+    g.fillStyle = '#d3b678'; g.fillRect(73, 96, 110, 2); g.fillRect(73, 111, 110, 2);
+  });
+  add('hr_jung_gp', (g, r) => {
+    jungBase(g, r, 100, 74); passage(g, r, 102, 60, T - 22, true);
+    col(g, 30, 16, 80, T - 22); col(g, 210, 16, 80, T - 22);
+  });
 
   // ============================== Villa Malfitano (Via Pitre): pale stone, a four-column portico with a balustraded terrace over it, shuttered windows with moulded frames and quoins in the wings
   const mW = (g, r, up) => { ofloor(g, r, true); g.fillStyle = 'rgba(255,252,240,.22)'; g.fillRect(0, 0, 10, T); g.fillStyle = dk; g.fillRect(T - 8, 0, 8, T); owin(g, r, 94, up ? 54 : 64, 68, up ? 130 : 120, { st: up ? 'half' : 'closed', sh: 'b', fr: 9, sill: up ? 0 : 1, hood: up ? 1 : 0 }); };
   add('hr_malf_w', (g, r) => mW(g, r, false)); add('hr_malf_wu', (g, r) => mW(g, r, true));
-  add('hr_malf_pl', (g, r) => { obase(g); g.fillStyle = 'rgba(40,30,20,.32)'; g.fillRect(0, 0, T, T); g.fillStyle = 'rgba(210,200,176,.4)'; g.fillRect(0, 0, T, T); oskirt(g, 20, '#8f8878'); col(g, 214, 34, 22, T - 20); g.fillStyle = '#d4ccb6'; g.fillRect(0, 0, T, 22); });
-  add('hr_malf_pc', (g, r) => { obase(g); g.fillStyle = 'rgba(40,30,20,.35)'; g.fillRect(0, 0, T, T); g.fillStyle = 'rgba(200,190,166,.45)'; g.fillRect(0, 0, T, T); oskirt(g, 20, '#8f8878'); g.fillStyle = '#d4ccb6'; archPath(g, 128, 112, 54, T - 20); g.fill(); g.fillStyle = '#17120e'; archPath(g, 128, 114, 44, T - 20); g.fill(); oleaf(g, r, 84, 120, 44, T - 140, '#3d2c22'); oleaf(g, r, 130, 120, 42, T - 140, '#3d2c22'); g.fillStyle = 'rgba(230,200,140,.5)'; g.fillRect(100, 60, 56, 40); g.fillStyle = '#d4ccb6'; g.fillRect(0, 0, T, 22); });
-  add('hr_malf_pr', (g, r) => { obase(g); g.fillStyle = 'rgba(40,30,20,.32)'; g.fillRect(0, 0, T, T); g.fillStyle = 'rgba(210,200,176,.4)'; g.fillRect(0, 0, T, T); oskirt(g, 20, '#8f8878'); col(g, 8, 34, 22, T - 20); g.fillStyle = '#d4ccb6'; g.fillRect(0, 0, T, 22); });
+  // The three arches sit behind the four columns. Keep the setback shaded
+  // and let the mouldings catch the light at the front of the portico.
+  function portico(g, r, side) {
+    obase(g);
+    const shade = g.createLinearGradient(0, 20, 0, T);
+    shade.addColorStop(0, '#33291eb8'); shade.addColorStop(.6, '#78634887'); shade.addColorStop(1, '#59493890');
+    g.fillStyle = shade; g.fillRect(0, 0, T, T);
+    oskirt(g, 20, '#8f8878');
+    const cx = 128 - side * 9;
+    g.fillStyle = '#716453'; archPath(g, cx + 3, 116, 58, 236); g.fill();
+    g.fillStyle = '#d4ccb6'; archPath(g, cx, 112, 56, 236); g.fill();
+    ovouss(g, cx, 112, 46, 56);
+    g.fillStyle = '#17120e'; archPath(g, cx, 112, 46, 236); g.fill();
+    g.fillStyle = '#475158'; archPath(g, cx, 112, 42, 112); g.fill();
+    g.strokeStyle = '#bfa477'; g.lineWidth = 2;
+    for (let i = 1; i < 8; i++) {
+      const a = i * Math.PI / 8;
+      g.beginPath(); g.moveTo(cx, 112); g.lineTo(cx + Math.cos(a) * 42, 112 - Math.sin(a) * 42); g.stroke();
+    }
+    g.fillStyle = '#826646'; g.fillRect(cx - 44, 111, 88, 4);
+    for (const dx of [-44, 1]) oleaf(g, r, cx + dx, 117, 43, 119, '#3d2c22');
+    if (side) for (const x of [8, 214]) col(g, x, 34, 22, T - 20);
+    g.fillStyle = '#d4ccb6'; g.fillRect(0, 0, T, 22);
+    g.fillStyle = dk; g.fillRect(0, 16, T, 3);
+    g.fillStyle = lt; g.fillRect(0, 12, T, 3);
+  }
+  add('hr_malf_pl', (g, r) => portico(g, r, -1));
+  add('hr_malf_pc', (g, r) => portico(g, r, 0));
+  add('hr_malf_pr', (g, r) => portico(g, r, 1));
   const mU = (name, mode) => add(name, (g, r) => {   // the terrace over the portico: a stone balustrade, a round-arched window in the middle, pilasters at the corners
     ofloor(g, r, true); g.fillStyle = '#e4dcc6'; g.fillRect(0, 190, T, 40); g.strokeStyle = 'rgba(50,38,24,.45)'; g.lineWidth = 2; for (let x = 6; x < T; x += 13) { g.beginPath(); g.moveTo(x, 194); g.lineTo(x, 226); g.stroke(); } g.fillStyle = lt; g.fillRect(0, 190, T, 3); g.fillStyle = '#d4ccb6'; g.fillRect(0, 186, T, 8);
     if (mode === 'c') { g.fillStyle = '#d8ceb4'; archPath(g, 128, 100, 40, 186); g.fill(); const gr = g.createLinearGradient(0, 60, 0, 186); gr.addColorStop(0, '#34414f'); gr.addColorStop(1, '#10161e'); g.fillStyle = gr; archPath(g, 128, 102, 32, 186); g.fill(); g.fillStyle = '#e4ddcc'; g.fillRect(126, 70, 3, 116); }

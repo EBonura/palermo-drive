@@ -1,6 +1,6 @@
 // Terrain over a road: is the drawn ground above a road's asphalt, is a road not drawn at all, is it in a cutting?
 //
-//   tools/release/withbrowser.sh node tools/check-terrain-over-road.mjs --names 'Regione Siciliana' [--kinds regexp] [--near] [--step 6] [--out file.json] [--overlay dir]
+//   tools/release/withbrowser.sh node tools/check-terrain-over-road.mjs --names 'Regione Siciliana' [--kinds regexp] [--near] [--step 6] [--tile -14_-16] [--root debug-build] [--circle -8439,7618,35] [--offset 0,-3.5,3.5] [--out file.json] [--overlay dir]
 //
 // On the REAL loaded world (headless, a teleport to each tile so that it streams in at full detail; ?keepgeo keeps the built geometry) it walks the centre line of every road
 // whose name matches --names (and --kinds), every --step metres, and reads off what is drawn there:
@@ -24,6 +24,10 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ?
 const NAMES = new RegExp(arg('names', 'Regione Siciliana')), KINDS = new RegExp(arg('kinds', '^(motorway|trunk|primary|secondary|tertiary|unclassified|residential)(_link)?$'));
 const NEARK = arg('near-kinds', '^(motorway|trunk|primary|secondary)(_link)?$'), WITHNEAR = process.argv.includes('--near');
 const STEP = +arg('step', 6), COVER = +arg('cover', 0.1), CUT = +arg('cut', 1.5), OUTF = arg('out'), OVER = arg('overlay');
+// Signed offset in metres to test an outer lane without mixing separate
+// longitudinal runs in the coverage and missing-asphalt reports.
+const offsets = arg('offset','0').split(',').map(Number), TILE = arg('tile');
+if (!offsets.every(Number.isFinite) || !(STEP>0) || !Number.isFinite(STEP)) throw Error('Invalid sample offset or step');
 const T = 500, wait = ms => new Promise(r => setTimeout(r, ms));
 
 const tdir = path.join(REPO, 'world/tiles'), structs = [], roads = [];
@@ -42,17 +46,27 @@ if (WITHNEAR) {   // roads of the big classes that run within 22 m of a picked o
   const have = new Set(picked);
   for (const r of roads) if (!have.has(r) && !NAMES.test(r.n || '') && new RegExp(NEARK).test(r.k) && nearOne(r)) picked.push(r);
 }
+const circle = arg('circle')?.split(',').map(Number);
+if (circle && (circle.length !== 3 || !circle.every(Number.isFinite) || circle[2] <= 0)) throw Error('Expected --circle x,z,radius');
 const samples = [];
-picked.forEach((w, wi) => { const p = w.p; let s = 0;
+const lanes = picked.flatMap(w => offsets.map(offset => ({...w, offset})));
+lanes.forEach((w, wi) => { const p = w.p, OFFSET = w.offset; let s = 0;
   for (let q = 0; q + 3 < p.length; q += 2) { const ax = p[q], az = p[q + 1], bx = p[q + 2], bz = p[q + 3], L = Math.hypot(bx - ax, bz - az), k = Math.max(1, Math.round(L / STEP));
-    for (let u = 0; u < k; u++) samples.push({ wi, x: ax + (bx - ax) * u / k, z: az + (bz - az) * u / k, s: s + L * u / k, hd: Math.atan2(bx - ax, bz - az) });
+    const hd = Math.atan2(bx - ax, bz - az);
+    for (let u = 0; u < k; u++) {
+      const x = ax + (bx - ax) * u / k + OFFSET * Math.cos(hd);
+      const z = az + (bz - az) * u / k - OFFSET * Math.sin(hd);
+      if (TILE && TILE !== Math.floor(x/T)+'_'+Math.floor(z/T)) continue;
+      if (circle && Math.hypot(x-circle[0],z-circle[1]) > circle[2]) continue;
+      samples.push({wi,x,z,s:s + L * u / k,hd});
+    }
     s += L; } });
-if (!samples.length) { console.log('no road matches'); process.exit(0); }
+if (!samples.length) { console.log('no road matches'); process.exit(TILE || circle ? 1 : 0); }
 const byTile = new Map();
 for (const sm of samples) { const k = Math.floor(sm.x / T) + '_' + Math.floor(sm.z / T); if (!byTile.has(k)) byTile.set(k, []); byTile.get(k).push(sm); }
 console.log(`${picked.length} ways, ${samples.length} samples, ${byTile.size} tiles`);
 
-const srv = await startServer(REPO), base = `http://127.0.0.1:${srv.port}/`;
+const srv = await startServer(path.resolve(arg('root',REPO)), ''), base = `http://127.0.0.1:${srv.port}/`;
 const b = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu'] });
 const pg = await b.newPage(), errs = [];
 await pg.setViewport({ width: 800, height: 450 });
@@ -109,7 +123,7 @@ console.log();
 await b.close(); srv.close?.();
 
 const dseg = (p, x, z) => { let best = 1e9; for (let i = 0; i + 3 < p.length; i += 2) { const ax = p[i], az = p[i + 1], dx = p[i + 2] - ax, dz = p[i + 3] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t)); } return best; };
-const label = w => (picked[w].n || picked[w].k);
+const label = w => (lanes[w].n || lanes[w].k) + (lanes[w].offset ? ' ('+lanes[w].offset+' m)' : '');
 const stretches = (pred, val, gap = 20) => { const out = []; let cur = null;
   for (const r of rows) { if (r.skip || !pred(r)) continue;
     if (cur && cur.wi === r.wi && r.s - cur.e <= gap) { cur.e = r.s; cur.m = Math.max(cur.m, val(r)); cur.pts.push([r.x, r.z]); } else out.push(cur = { wi: r.wi, s: r.s, e: r.s, m: val(r), pts: [[r.x, r.z]] }); }
@@ -129,5 +143,5 @@ for (const c of cuts.sort((a, b) => b.m - a.m)) {
   console.log('  ', show(c, `deepest ${c.m.toFixed(1)} m  ${near.length ? 'structures: ' + near.slice(0, 4).join('; ') : 'NO STRUCTURE NEAR'}`));
 }
 console.log(`\n${rows.length} samples, ${skipped} skipped (tile not at full detail), page errors: ${errs.length ? errs : 'none'}`);
-if (OUTF) fs.writeFileSync(OUTF, JSON.stringify({ roads: picked.map(r => ({ n: r.n, k: r.k })), rows }));
+if (OUTF) fs.writeFileSync(OUTF, JSON.stringify({ roads: lanes.map(r => ({ n: r.n, k: r.k, offset:r.offset })), rows }));
 process.exit(0);

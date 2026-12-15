@@ -26,7 +26,10 @@ const alongX = (x, z) => (x - mx) * ux + (z - mz) * uz, acrossX = (x, z) => -(x 
 // the terrain y at a point, pulled up or down to the floor
 export function raveGround(x, z, y) {
   const dx = x - cx, dz = z - cz; if (dx > 40 || dx < -40 || dz > 40 || dz < -40) return y;
-  const r = Math.hypot(dx, dz); if (r >= FLAT_R + RAMP) return y;
+  const d2 = dx * dx + dz * dz;
+  if (d2 <= FLAT_R * FLAT_R) return FLOOR_Y;
+  if (d2 >= (FLAT_R + RAMP) ** 2) return y;
+  const r = Math.sqrt(d2);
   const k = 1 - smooth(FLAT_R, FLAT_R + RAMP, r);
   return y + (FLOOR_Y - y) * k;
 }

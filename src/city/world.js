@@ -15,29 +15,37 @@
 // Build order and readiness follow the camera (markView): tiles the camera can see (its frustum plus a margin for turning, and everything
 // close) are built before the rest of the ring, and visiblePending() counts what those tiles and the far city chunks in view still need,
 // so the loading screen and the start transition lift as soon as the view is complete instead of waiting for the whole ring.
+import { decodeTint, dropTwins } from './tile-prep.js';
+import { hillPaths, appendHillPaths } from '../roads/hill-paths.js';
+import { paintTrack } from '../roads/track-dust.js';
 import { roughShore } from './rough-shore.js';
 import { addCarParks } from './roof-fix-aerial.js';
 import { cemTile, cemCypresses } from '../props/cemetery-props.js';   // the cypress rows of the big cemeteries (planted through the tile's tree list below)
 import * as THREE from 'three';
 import { applyBounds, tileBounds } from '../render/tile-bounds.js';
-import { compactIds } from '../render/compact.js';
-import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, flushCanvas, weldSteps, compactCut, rememberTileMask } from '../core/core.js';
+import { compactIds, compactUnit16 } from '../render/compact.js';
+import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, landMayReach, canvasTex, flushCanvas, weldSteps, compactCut, rememberTileMask } from '../core/core.js';
 import { DETAIL_ON, DL, detailTexture } from '../render/detail-tex.js';
+import { foroMask, foroPath, onForoPath } from '../roads/foro-path.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from '../roads/streets.js';
 import { surfaceSupport } from '../workers/probe.js';
 import { surfaceBits, paintLookups } from './surface-task.js';
 import * as workPool from '../workers/work-pool.js';
 import { beginFade, endFade, fadeStep, settleFade } from '../render/lodfade.js';
-import { PALETTE } from './terrain-task.js';
+import { PALETTE, fitGroundMesh } from './terrain-task.js';
 import { slice, sliceOver } from '../core/slice.js';
+import { industrialHall, industrialUV } from '../buildings/industrial-lod.js';
+import { DOCK_ID, dockFaces } from './dock-lod.js';
 import { buildBuildingsIter, warmBuildings, rasterRoof, smoothOutline } from '../buildings/buildings.js';
 import { applyDistrictHeights, zoneAt } from './districts.js';
 import { roofTiledAt, COPPI_HEX } from './roof-want.js';   // the roof decision of the full-detail buildings, so the low ring shows the same roof
 import { ROOFS as ROOF_ON } from '../buildings/roofs.js';   // [rooftops] far tiles: the old town's roofs are coppi too
 import { carriageway } from '../props/tree-road.js';   // the one trunk-off-the-road rule of every tree
+import { WOOD_STEP, woodRate, woodX, woodZ, woodDensity, woodScale, woodKind } from '../props/tree-wood.js';
 import { buildFarTrees } from '../props/treefar.js';   // the far level of the trees, made with a tile's low detail
 import { createFarCity } from './context.js';
 import { groundBlocks, indexGround } from './coarse-ground.js';
+import { ROCK_GLSL, FACET_GLSL, ROCK_NOISE } from './hills-rock.js';
 import { createHills } from './hills.js';   // finer far mesh for the hill tiles (assets/world/hills.bin)
 import { GARDEN_REGION as GR, gardenTile } from './gardens.js';
 import { fastIndex } from '../roads/expressway.js';   // where the fast roads are: the pavements along them are shoulders
@@ -187,9 +195,9 @@ function terrainMaterial() {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat hzFog = 1.0, hzRk = 1.0, dtL = 0.8; varying vec3 vTpPos; varying vec3 vTpNrm; varying float vPave, vYard, vRoad; uniform sampler2D paveMap, yardMap, rkNoise;' + (DETAIL_ON ? ' uniform highp sampler2DArray uDetail;' : '') + TILING_GLSL).replace('#include <fog_fragment>', FOG_HZ)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
         vec4 sampledDiffuseColor = texture2D( map, vMapUv );
-        { // the detail texture repeats every 48 m, which reads as a regular grid on a hillside: a second sample, rotated and 3.2 times larger, multiplies it (the two periods never meet),
+        { // the detail texture repeats every 48 m, which reads as a regular grid on a hillside: a second sample, rotated and at roughly 8 m for close detail, multiplies it (the two periods never meet),
           // and two octaves of value noise (260 m and 90 m) vary the brightness of the ground like patches of drier and denser scrub
-          vec2 uvB = vec2( 0.8387 * vMapUv.x - 0.5446 * vMapUv.y, 0.5446 * vMapUv.x + 0.8387 * vMapUv.y ) * 0.311 + vec2( 0.37, 0.61 );
+          vec2 uvB = vec2( 0.8387 * vMapUv.x - 0.5446 * vMapUv.y, 0.5446 * vMapUv.x + 0.8387 * vMapUv.y ) * 5.83 + vec2( 0.37, 0.61 );
           sampledDiffuseColor.rgb *= mix( vec3( 1.0 ), texture2D( map, uvB ).rgb * 1.2, 0.75 );
           sampledDiffuseColor.rgb *= ( 0.9 + 0.28 * tvn( vTpPos.xz / 260.0 ) ) * ( 0.95 + 0.12 * tvn( vTpPos.xz / 90.0 + 7.3 ) );
         }
@@ -247,38 +255,6 @@ const FAR_FILL = 0.5, TERRAIN_FILL = 0.4;
 const TILING_GLSL = `
 float tvh( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float tvn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( tvh( i ), tvh( i + vec2( 1.0, 0.0 ) ), f.x ), mix( tvh( i + vec2( 0.0, 1.0 ) ), tvh( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }`;
-// Mountains as limestone (board item 4 of the Mondello round): on slopes steeper than about 25 degrees, above 40 m, the ground colour gives way to grey rock with horizontal strata
-// (bands in height, bent by two noises) and dark green-brown scrub on the gentler part of the slope; level ground and anything below 40 m keep their own colour. On the steep part the
-// normal is mixed with the face normal (derivatives), so the 25 m facets of the far mesh light as crags instead of a smooth ramp. rkC (0..1) is how much rock a fragment is.
-const ROCK_GLSL = `
-float rkY = HPOS.y, rkS = 1.0 - clamp( HNY, 0.0, 1.0 ), rkC = 0.0, rkB = 0.5, rkN = 0.5;
-if ( rkY > 40.0 && rkS > 0.01 ) {
-  float rkH = smoothstep( 40.0, 110.0, rkY ), rkW = smoothstep( 0.01, 0.06, rkS ) * rkH;   // 8 to 20 degrees: city streets stay as they are
-  vec3 rkT = vec3( texture2D( rkNoise, HPOS.xz / ( 41.0 * 64.0 ) ).r, texture2D( rkNoise, HPOS.xz / ( 11.0 * 64.0 ) + 0.37 ).g, texture2D( rkNoise, HPOS.xz / ( 67.0 * 64.0 ) + 0.71 ).b );
-  float n1 = rkT.r, n2 = rkT.g;
-  float rkR = smoothstep( 0.2, 0.42, rkS + 0.1 * ( n1 - 0.5 ) );
-  float rkRd = HROAD;   // 0 to 1: how close a carriageway is (roadField): the bank of a road bench is earth and scrub, not rock
-  rkC = rkR * rkH * ( 1.0 - 0.7 * rkRd ); rkN = n2;
-  float band = fract( rkY / 26.0 + n1 * 2.3 + n2 * 0.5 ); rkB = band;   // ledges: each layer darkens towards its foot and is lit on its top edge
-  // warm limestone, golden to pink-ochre in the photos of the north-west cliffs and the A29 (grey and cream before): dark brown in the hollows, buff on the faces, vertical water streaks, faint ledges
-  vec3 rock = mix( vec3( 0.20, 0.145, 0.105 ), vec3( 0.50, 0.375, 0.265 ), clamp( 0.45 + 0.4 * n2 + 0.15 * ( n1 - 0.5 ), 0.0, 1.0 ) ) * ( 1.0 + 0.5 * rkR * rkR * rkR * ( band - 0.5 ) * 0.22 );
-  rock *= 0.8 + 0.36 * smoothstep( 0.25, 0.75, texture2D( rkNoise, vec2( ( HPOS.x + HPOS.z ) / ( 6.0 * 64.0 ), HPOS.y / ( 70.0 * 64.0 ) + 0.13 ) ).g );
-  vec3 scrub = mix( vec3( 0.11, 0.13, 0.07 ), vec3( 0.26, 0.25, 0.14 ), clamp( n1 * 0.8 + n2 * 0.4, 0.0, 1.0 ) );
-  rock = mix( rock, rock * vec3( 1.1, 0.92, 0.7 ), smoothstep( 0.45, 0.7, rkT.b ) * 0.6 );   // ochre patches
-  rock = mix( rock, rock * vec3( 1.06, 0.86, 0.84 ), smoothstep( 0.4, 0.7, rkT.r ) * 0.45 );   // pink ones
-  vec3 scree = vec3( 0.50, 0.45, 0.37 ) * ( 0.85 + 0.3 * n2 );
-  scrub = mix( scrub, scree, smoothstep( 0.55, 0.8, n2 + 0.4 * ( rkS - 0.15 ) ) * smoothstep( 0.1, 0.2, rkS ) * ( 1.0 - rkRd ) );
-  if ( rkRd > 0.01 ) {   // the cut: brown earth with a fringe of grass and broom, over the same slope
-    vec3 cutE = mix( vec3( 0.12, 0.085, 0.052 ), vec3( 0.26, 0.19, 0.12 ), clamp( 0.45 + 0.7 * ( n2 - 0.5 ) + 0.4 * ( rkT.b - 0.5 ), 0.0, 1.0 ) );
-    cutE = mix( cutE, scrub * 1.5, smoothstep( 0.5, 0.75, n1 ) * 0.7 );
-    rock = mix( rock, cutE, rkRd * 0.92 ); scrub = mix( scrub, cutE, rkRd * 0.6 );
-  }
-  diffuseColor.rgb = mix( diffuseColor.rgb, mix( scrub, rock, rkR ) * ( 0.25 + 0.75 * clamp( HDT / 0.8, 0.0, 1.4 ) ), rkW );   // HDT: the detail texture's brightness (the tile terrain), so rock keeps its flecks and streaks up close
-  hzRk = 1.0 - 0.8 * rkW;
-}`;
-const FACET_GLSL = `\nnormal = normalize( mix( normal, normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) ), 0.6 * rkC ) );\nnormal = normalize( normal + rkC * rkC * vec3( 0.6 * ( rkN - 0.5 ), 0.3 * ( rkB - 0.5 ), 0.0 ) );`;
-// a 64 x 64 random texture (one channel per scale, bilinear and mipmapped, so the detail fades out with distance instead of shimmering) for ROCK_GLSL: three noise lookups cost less than the hashes they replace
-const ROCK_NOISE = (() => { const d = new Uint8Array(64 * 64 * 4); let q = 12345; for (let i = 0; i < d.length; i++) { q = (q * 1664525 + 1013904223) >>> 0; d[i] = q >>> 24; } const t = new THREE.DataTexture(d, 64, 64, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; })();
 const NORMAL_NOFLIP = () => THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0');
 // Distant mountains read hazed blue #7297b4 (style guide section 6, board item n9): more with height and, now, with the real distance from the camera, in the shader of every
 // terrain material (full detail, low detail ring and the far mesh), so a hill that is half in one and half in another has no seam and nothing is tinted up close.
@@ -324,6 +300,7 @@ function getLowMats() {
   };
   return lowMats;
 }
+const CLADDING = new THREE.Color('#dbdee0');
 const PLASTER = ['#dccfb2', '#d2c2a2', '#c9b79c', '#d0b49c', '#c4a288', '#e0d5bd', '#c4ac88', '#d6c6a4', '#cfc3ab', '#d9c9a8'].map(c => new THREE.Color(c));
 const _lr = new THREE.Color();
 const ROOFS = ['#b4aa9c', '#a69d90', '#bdb4a4', '#9d958a'].map(c => new THREE.Color(c)), TERRACOTTA = new THREE.Color('#a8654c'), COPPI_FAR = COPPI_HEX.map(c => new THREE.Color(c)), CORE_FAR = new Set(['corso', 'roma', 'old', 'kalsa', 'alberg']);   // (not 'centro': with no street name it is the fallback of half the city)
@@ -418,6 +395,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     col[k] = _c.r; col[k + 1] = _c.g; col[k + 2] = _c.b;
   }
   function buildFar() {
+    const pack = !Q.has('terrainfloat');
     const F = M.far, h = Float32Array.from(F.h), s = F.s;
     const CELLS = 40; // 8 tiles; tile edges land on cell edges because the grid origin and step are multiples of 100 m
     const H = (i, j) => h[Math.min(F.nz - 1, Math.max(0, j)) * F.nx + Math.min(F.nx - 1, Math.max(0, i))];
@@ -441,8 +419,11 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const idx = new Uint16Array((vx - 1) * (vz - 1) * 6);
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      // Preserve the smooth normals used for faceting and rock shading.
+      // Quantising them produced isolated lighting jumps over Foro Italico.
+      const color = pack ? compactUnit16(col, false) : col;
       geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(color, 3, color !== col));
       geo.setIndex(new THREE.BufferAttribute(idx, 1));
       geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(F.x0 + (ci0 + ci1) / 2 * s, 100, F.z0 + (cj0 + cj1) / 2 * s), Math.hypot(vx, vz) * s * 0.75 + 800);
       const mesh = new THREE.Mesh(geo, mat); mesh.name = 'far_' + a + '_' + b; mesh.receiveShadow = true;
@@ -499,7 +480,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
   // The JavaScript copy of the geometry. Tile terrain, streets and buildings never change once built, and collisions, masks and the minimap read the tile data, not the meshes (the fences edit theirs, the camera reads the landmarks and bridges,
   // the instanced parts move: those keep their arrays). So a mesh's arrays go once it is on the GPU and the lean renderer has its boxes. Three.js would upload them again after a lost GL context: the tile is rebuilt then (contextRestored below).
-  const FREE_PARTS = new Set(['streets', 'streetsHi', 'paint', 'tracks', 'bldLow']);
+  const FREE_PARTS = new Set(['streets', 'streetsHi', 'paint', 'tracks']);
   const onGPU = [];   // meshes whose arrays are all uploaded
   function freeAfterUpload(o, keepIndex) {   // keepIndex: the far meshes rewrite their index as tiles come and go
     if (Q.has('keepgeo')) return;   // ?keepgeo: tests that read the built geometry (tools/perf/tilehash.mjs)
@@ -535,6 +516,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (obj) {   // the matrices frozen and the programs linked a slice at a time too (a part of a tile has thousands of nodes; both were one step of 10 to 20 ms of the throttled frame)
       const nodes = []; obj.traverse(o => { nodes.push(o); });
       for (let i = 0; i < nodes.length; i++) { const o = nodes[i]; o.updateMatrix(); o.matrixAutoUpdate = false; if ((i & 15) === 15 && sliceOver()) yield; }
+      // Register before the detached upload so the release counter
+      // includes the attributes already resident at scene attachment.
+      if (name === 'bldLow') freeAfterUpload(obj);
       if (name === 'bldFull' && !world.hurry) {
         for (const node of nodes) {
           const map = node.material?.map;
@@ -544,6 +528,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         }
       }
       if (hooks.prep && hooks.prepOne) { for (let i = 0; i < nodes.length; i++) { hooks.prepOne(nodes[i]); if (sliceOver()) yield; } sliced = true; }
+      if ((name === 'bldLow' || name === 'bldFull') && !tele && !world.hurry && hooks.occ?.stageBuilding)
+        yield* hooks.occ.stageBuilding(t, obj, nodes, name === 'bldLow');
     }
     if (obj && name === 'terrain') {
       freeAfterUpload(obj);   // count uploads before staging any attributes
@@ -685,6 +671,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     // cells follow the near grid (5 m where the bake carved a road bench into it, else 10 m), twice as coarse at low detail
     const tc = tileCarved(t.k), cell = tileQuays(t.k) ? Math.min(t.nearStep || 5, tc === 2 ? 2.5 : 5) : tc === 2 ? 2.5 : t.nearStep || (t.shape || tc ? 5 : 25), step = cell * stride, n = Math.round(T / step) + 1;   // (a river trench or tunnel cutting needs fine cells)
     const x0 = t.i * T, z0 = t.j * T;
+    // Reject remote paving polygons once per tile, before serialising
+    // their vertices to the worker or walking the fallback height grid.
+    const touches = a => a.x1 >= x0 && a.x0 <= x0 + T && a.z1 >= z0 && a.z0 <= z0 + T;
     // a tunnel's open cutting (src/roads/bridges.js) is walled: at full detail the terrain is cut away along its walls and stands as it is up to them (its ground
     // without the cutting), the floor being the tunnel's own mesh; on a coarser grid the step is left to the cells
     const clip = stride === 1 && cutTouches(x0, z0, x0 + T, z0 + T);
@@ -692,6 +681,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const g = TERRCHECK ? memoised(g0) : g0;   // ?terrcheck: one answer for one place
     let pvf = null, rdf = null;   // the paving and road fields: made by the pool's task with the vertices, else here (below)
     const nb = n * n, total = nb + 4 * n;   // the grid, then the skirt (below): one set of arrays, sized for both
+    const localPaving = PAVEZ.filter(touches);
     const tint = t.tint, urban = t.urban, UVS = 1 / GROUND_TEX.terrain.metres;
     const gtT = tintFn(t, 't');   // the orthophoto's ground colours, relative
     // Low detail cells cannot follow a road bench: on a steep hillside a coarse cell would cover the road for hundreds of metres (the
@@ -712,7 +702,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const fld = yield* fieldsPayload(t, nbData);
       let res = null;
       const latSent = TERRCHECK ? lat.slice() : lat;
-      yield workPool.run('terrain', { n, clip, parts: !TERRCHECK && hooks.occ?.terrainParts, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: pavezFlat(), gt: (t.gt && t.gt.t) || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, TERRCHECK ? [] : [lat.buffer]).then(r => { res = r; }, () => {});   // (a task that failed leaves res empty: the terrain is then made here, below) waited on as a promise: the scheduler goes on to the other tiles meanwhile (see paintAtlasInPool, src/buildings/buildings.js)
+      yield workPool.run('terrain', { n, clip, densityOnly: !TERRCHECK, pack: !TERRCHECK && !Q.has('terrainfloat'), parts: !TERRCHECK && hooks.occ?.terrainParts, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: localPaving.map(pavezFlat), gt: (t.gt && t.gt.t) || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, TERRCHECK ? [] : [lat.buffer]).then(r => { res = r; }, () => {});   // (a task that failed leaves res empty: the terrain is then made here, below) waited on as a promise: the scheduler goes on to the other tiles meanwhile (see paintAtlasInPool, src/buildings/buildings.js)
       if (!res && !lat.length) { lat = new Float64Array(NL * NL); yield* fillLat(); }   // the task failed with the lattice already handed over to it (its buffer went with the message and is empty here): made again for the loop below, which read heights that were not numbers
       pooledRes = res; pooled = !!res;
       if (res) { pvf = t.pvf = res.pvf; rdf = res.rdf; }
@@ -759,7 +749,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           break;
         }
         let zoned = false;
-        for (const pz of PAVEZ) if (x > pz.x0 - step && x < pz.x1 + step && z > pz.z0 - step && z < pz.z1 + step && inPoly(pz.pts, x, z)) { zoned = true; break; }
+        for (const pz of localPaving) if (x > pz.x0 - step && x < pz.x1 + step && z > pz.z0 - step && z < pz.z1 + step && inPoly(pz.pts, x, z)) { zoned = true; break; }
         if (zoned) { pav[j * n + i] = 1; _c.lerp(C.pave, 0.9); }
         else if (pvf && !covered && y > 1.6 && !(x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1)) {   // built-up ground with no paving polygon and no land cover over it
           const dw = paveAt(pvf, pvf.dist, x, z), dp = paveAt(pvf, pvf.dr, x, z);
@@ -782,6 +772,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         if (sliceOver()) yield;
       }
     }
+    if (!grid) fitGroundMesh(pos,n,step,x0,z0);
     if (TERRCHECK && pooledRes) {   // the pool's arrays against the loop's
       const chk = window.__terrCheck || (window.__terrCheck = { tiles: 0, vertices: 0, bad: [], poolBad: [] }), bad = [];
       for (const [name, a, b, len] of [['pos', pos, pooledRes.pos, nb * 3], ['nor', nor, pooledRes.nor, nb * 3], ['col', col, pooledRes.col, nb * 3], ['uv', uv, pooledRes.uv, nb * 2], ['pav', pav, pooledRes.pav, nb], ['yar', yar, pooledRes.yar, nb], ['rda', rda, pooledRes.rda, nb]]) {
@@ -908,11 +899,11 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(A[0], 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(A[1], 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(A[2], 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(A[2], 3, A[2].BYTES_PER_ELEMENT === 2));
     geo.setAttribute('uv', new THREE.BufferAttribute(A[3], 2));
-    geo.setAttribute('aPave', new THREE.BufferAttribute(compactIds(A[4]), 1));
-    geo.setAttribute('aYard', new THREE.BufferAttribute(compactIds(A[5]), 1));
-    geo.setAttribute('aRoad', new THREE.BufferAttribute(compactIds(A[6]), 1));
+    geo.setAttribute('aPave', new THREE.BufferAttribute(grid ? A[4] : compactIds(A[4]), 1));
+    geo.setAttribute('aYard', new THREE.BufferAttribute(grid ? A[5] : compactIds(A[5]), 1));
+    geo.setAttribute('aRoad', new THREE.BufferAttribute(grid ? A[6] : compactIds(A[6]), 1));
     geo.setIndex(new THREE.BufferAttribute(I, 1));
     if (grid?.bounds) applyBounds(geo, grid.bounds);
     const m = new THREE.Mesh(geo, getLowMats().terrain); m.receiveShadow = true; m.name = 'terrain_' + t.id;
@@ -970,11 +961,22 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     // typed from the start and grown by doubling (plain arrays by push were a fifth of all the garbage of a load)
     const roomF = (a, n) => { if (n <= a.length) return a; const b = new Float32Array(Math.max(n, a.length * 2)); b.set(a); return b; };
     let wp = new Float32Array(12288), wn = new Float32Array(12288), wc = new Float32Array(12288), wu = new Float32Array(8192), wi = new Uint32Array(6144), rp = new Float32Array(6144), rc = new Float32Array(6144);
-    let wv = 0, rv = 0, nwi = 0;
+    let wv = 0, rv = 0, nwi = 0, dockStart = -1;
     const solids = [];
     for (const b of d.buildings) {
       if (skip.has(b.id)) continue;
       if (sliceOver()) yield;
+      if (b.id === DOCK_ID) {
+        // The untextured roofs and the dock share one vertex-colour batch.
+        const faces = dockFaces();
+        dockStart = rv;
+        rp = roomF(rp, (rv + faces.length * 6) * 3);
+        rc = roomF(rc, (rv + faces.length * 6) * 3);
+        for (const { points, colour } of faces) for (const k of [0,1,2,0,2,3]) {
+          rp.set(points[k], rv * 3); rc.set(colour, rv++ * 3);
+        }
+        continue;
+      }
       solids.length = 0;
       let sh = d.near ? 0 : -b.g; // survey heights (e): eave above the lowest ground under the building, see buildings.js
       if (b.e) { let lo = Infinity; for (let i = 0; i < b.p.length; i += 2) lo = Math.min(lo, groundY(b.p[i], b.p[i + 1])); sh = lo - b.g; }
@@ -989,7 +991,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         const gs = pts.map(p => groundY(p[0], p[1]));
         let gmax = -1e9, gmin = 1e9; for (const y of gs) { gmax = Math.max(gmax, y); gmin = Math.min(gmin, y); }
         const roof = Math.max(roofAbs === null ? gmax + b.h : roofAbs, gmax + 2.5);
-        const col = PLASTER[b.c % PLASTER.length], v = 0.92 + ((b.c >> 4) % 9) * 0.02;
+        const hall = industrialHall(b, Math.abs(area), roof - gmin, pts[0][0], pts[0][1]);
+        const col = hall ? CLADDING : PLASTER[b.c % PLASTER.length], v = 0.92 + ((b.c >> 4) % 9) * 0.02;
         const cr = col.r * v, cg = col.g * v, cb = col.b * v;
         let acc = 0;
         for (let i = 0; i < pts.length; i++) {
@@ -1003,6 +1006,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           wp[o3] = a[0]; wp[o3 + 1] = ya; wp[o3 + 2] = a[1]; wp[o3 + 3] = bb[0]; wp[o3 + 4] = yb; wp[o3 + 5] = bb[1]; wp[o3 + 6] = bb[0]; wp[o3 + 7] = roof; wp[o3 + 8] = bb[1]; wp[o3 + 9] = a[0]; wp[o3 + 10] = roof; wp[o3 + 11] = a[1];
           for (let q = 0; q < 4; q++) { const o = o3 + q * 3; wn[o] = nx; wn[o + 1] = 0; wn[o + 2] = nz; wc[o] = cr; wc[o + 1] = cg; wc[o + 2] = cb; }
           wu[o2] = u0; wu[o2 + 1] = v0a; wu[o2 + 2] = u1; wu[o2 + 3] = v0b; wu[o2 + 4] = u1; wu[o2 + 5] = vt; wu[o2 + 6] = u0; wu[o2 + 7] = vt;
+          if (hall) industrialUV(wu, o2, len);
           wi[nwi++] = wv; wi[nwi++] = wv + 2; wi[nwi++] = wv + 1; wi[nwi++] = wv; wi[nwi++] = wv + 3; wi[nwi++] = wv + 2; wv += 4;
           acc += len;
         }
@@ -1039,6 +1043,10 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (rv) {
       const geo = new THREE.BufferGeometry(), nor = new Float32Array(rv * 3);
       for (let i = 1; i < nor.length; i += 3) nor[i] = 1;
+      if (dockStart >= 0) {
+        let i = dockStart * 3;
+        for (const { normal } of dockFaces()) for (let k = 0; k < 6; k++, i += 3) nor.set(normal, i);
+      }
       geo.setAttribute('position', new THREE.BufferAttribute(rp.slice(0, rv * 3), 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       geo.setAttribute('color', new THREE.BufferAttribute(rc.slice(0, rv * 3), 3));
@@ -1114,7 +1122,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   const RK = 2, RW = T * RK;
   function* buildRaised(t) {
     const { asphalt, paving, raised, green, median, verge, sand } = t.data.streets;
-    const job = { st: { asphalt, paving, raised, green, median, verge, sand }, x0: t.i * T, z0: t.j * T, RK, RW };
+    const job = { st: { asphalt, paving, raised, green, median, verge, sand, foro: foroMask(t.i,t.j,T) }, x0: t.i * T, z0: t.j * T, RK, RW };
     let result;
     if (workPool.usesWorkers() && !Q.has('localmasks')) {
       yield surfaceSupport().then(support => {
@@ -1190,7 +1198,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const dv = dumpSurf(x, z); if (dv >= 0) return dv;   // the pad, the track and the pit of the landfill (src/events/discarica-ground.js)
     const hard = maskAt(x, z, 'hard');
     const i = Math.floor(x / T), j = Math.floor(z / T), t = tiles.get(nk(i, j));
-    if (t && t.gsegs && onGravel(t, x, z)) return 1;
+    if (t && t.gsegs && onGravel(t, x, z) && !onForoPath(x, z)) return 1;
     if (hard !== false || deck) return 0;
     // seams in the street polygons (a few tenths of a metre, along hairpins and tile borders) are not off-road: hard ground within a metre counts
     if (maskAt(x + 0.9, z, 'hard') === true || maskAt(x - 0.9, z, 'hard') === true || maskAt(x, z + 0.9, 'hard') === true || maskAt(x, z - 0.9, 'hard') === true) return 0;
@@ -1268,9 +1276,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
 
   // ---------- dirt tracks (highway=track, when the bake has them): a narrow strip of packed earth along the centreline ----------
-  // (lifted just above the park grass layer, streets.js green = CURB + 0.01 with polygon offset -5, or tracks in parks would be buried). Textured with the verge's dust and grit (a flat #a48c66 band, as wide as a road,
+  // (lifted just above the park grass layer, streets.js green = CURB + 0.01 with polygon offset -5, or tracks in parks would be buried). Textured with arc-aligned wheel paths (a flat #a48c66 band, as wide as a road,
   // was the tan stripe beside 12 of the 45 south-east viewpoints), narrower than the mapped width, and left out where the street layers already cover the ground (the hard mask: asphalt, paving, pavements).
-  const TRACK_COL = new THREE.Color().setRGB(1.2, 0.95, 0.68);   // a tint over the verge texture (dusty grey-brown): packed earth, a little warmer than the verges
+  const TRACK_COL = new THREE.Color().setRGB(1.2, 0.95, 0.68);   // a tint over the track dust: packed earth, a little warmer than the verges
   let trackMat = null;
   const MOUTH_COL = new THREE.Color().setRGB(0.93, 0.92, 0.9);   // the asphalt texture as it is, a shade darker than the town's (patched, dusty)
   // The last MOUTH m of a track before it meets a road with asphalt are paved too, as in the photos of the country lanes (zs39, Villabate: the photo is on asphalt 10 m up
@@ -1278,9 +1286,11 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // in a second mesh of the same group (one more draw call in a tile with tracks).
   const MOUTH = 11, MOUTH_STEP = 3;
   let mouthMat = null;
-  function* buildTracks(t) {
-    const roads = t.data.roads.filter(r => r.k === 'track'); if (!roads.length) return null;
-    const out = [[], []].map(() => ({ P: [], N: [], Cc: [], UV: [], I: [] })), MS = [GROUND_TEX.verge.metres, GROUND_TEX.asphalt.metres];   // 0 earth, 1 the paved mouths
+  const trackStrip = () => ({ P: [], Cc: [], UV: [], I: [] });
+  function* buildTracks(t, foot) {
+    const roads = t.data.roads.filter(r => r.k === 'track'); if (!roads.length && !foot) return null;
+    const trailVertices = foot ? foot.P.length / 3 : 0;
+    const out = [foot || trackStrip(), trackStrip()], MS = [6, GROUND_TEX.asphalt.metres];   // 0 earth, 1 the paved mouths
     const hard = (x, z, tx, tz) => maskAt(x, z, 'hard') === true || maskAt(x + tz * 2.5, z - tx * 2.5, 'hard') === true || maskAt(x - tz * 2.5, z + tx * 2.5, 'hard') === true;
     for (const r of roads) {
       const q = pairs(r.p), hw = Math.max(r.w || 3.5, 2.2) * 0.34;
@@ -1305,8 +1315,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           if (!inRun) { prev = -1; continue; }
           const [tx, tz] = tan[i];
           const lx = p[i][0] + tz * hw, lz = p[i][1] - tx * hw, rx = p[i][0] - tz * hw, rz = p[i][1] + tx * hw, v = o.P.length / 3;
-          o.P.push(lx, groundY(lx, lz) + 0.17, lz, rx, groundY(rx, rz) + 0.17, rz); o.N.push(0, 1, 0, 0, 1, 0);
-          o.UV.push(lx / M, lz / M, rx / M, rz / M);
+          o.P.push(lx, groundY(lx, lz) + 0.17, lz, rx, groundY(rx, rz) + 0.17, rz);
+          if (kind) o.UV.push(lx / M, lz / M, rx / M, rz / M);
+          else o.UV.push(0, arc[i] / M, 1, arc[i] / M);
           const k = 0.88 + 0.12 * Math.sin(i * 1.7 + p[i][0] * 0.05), c = kind ? MOUTH_COL : TRACK_COL;
           o.Cc.push(c.r * k, c.g * k, c.b * k, c.r * k, c.g * k, c.b * k);
           if (prev >= 0) o.I.push(prev, prev + 1, v, prev + 1, v + 1, v);   // strip quads: vertices come in left/right pairs along each run (wound counter-clockwise seen from above)
@@ -1318,17 +1329,22 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (!out[0].I.length && !out[1].I.length) return null;
     yield;
     const g = new THREE.Group(); let tris = 0;
-    trackMat = trackMat || new THREE.MeshStandardMaterial({ map: GROUND_TEX.verge, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 });
+    if (out[0].I.length && !trackMat) trackMat = new THREE.MeshStandardMaterial({ map: canvasTex(128, paintTrack, MS[0]), vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 });
     mouthMat = mouthMat || new THREE.MeshStandardMaterial({ map: GROUND_TEX.asphalt, vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 });
     for (const kind of [0, 1]) {
       const o = out[kind]; if (!o.I.length) continue;
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(o.P), 3));
-      geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(o.N), 3));
+      // All the track normals are (0,1,0). Four aligned bytes keep that
+      // direction exactly, without a temporary JS number array.
+      const normals = new Uint8Array(o.P.length / 3 * 4);
+      for (let i = 1; i < normals.length; i += 4) normals[i] = 255;
+      geo.setAttribute('normal', new THREE.BufferAttribute(normals, 4, true));
       geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(o.Cc), 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(o.UV), 2));
-      geo.setIndex(new THREE.BufferAttribute(new Uint32Array(o.I), 1));
+      geo.setIndex(new THREE.BufferAttribute(o.P.length / 3 < 65536 ? new Uint16Array(o.I) : new Uint32Array(o.I), 1));
       const m = new THREE.Mesh(geo, kind ? mouthMat : trackMat); m.receiveShadow = true; m.name = kind ? 'track_mouths' : 'tracks';
+      if (!kind && trailVertices) m.userData.trailVertices = trailVertices;
       g.add(m); tris += o.I.length / 3;
     }
     g.userData.tris = tris;
@@ -1336,18 +1352,12 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
 
   // ---------- trees: cheap instanced pines in forest areas, a few in parks (full-detail tiles only) ----------
-  // n4: the woods are Aleppo pines (light olive, irregular) with stone pines (dark umbrellas) among them, mostly in the Favorita and at Mondello (src/props/treegeo.js); one instanced mesh each
-  const STONE_SHARE = { favorita: 0.22, mondello: 0.4, valdesi: 0.4, lido: 0.4, sferra: 0.25 }, HOLM_SHARE = { favorita: 0.45 };   // the Favorita is mostly holm oak and the other dark broadleaves, with stone and Aleppo pines among them (src/props/species.js MIX.favorita)
-  // The wood rule below measures a park by its polygon as cut to the tile, so any park that fills a whole tile reads as 400 m across and was planted with the cheap pines (the flat-crowned aleppo and stone pine
-  // shapes of the woods) on top of the species trees of src/props/props.js: the campus park of the university (tile -4_3: umbrella slabs among the new leafy trees) and the park of Mezzomonreale (-6_3). Parks of the
-  // town keep only the trees of src/props/props.js. (The other seven tiles the rule catches are the Favorita and its edge, where a wood is what stands.)
-  const TOWN_PARKS = new Set(['-4_3', '-6_3']);
   const hash2 = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
   function* buildTrees(t) {
     const d = t.data, areas = (d.areas || []).filter(a => a.k === 'forest' || a.k === 'green').map(a => {
       const pts = pairs(a.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-      return { pts, x0, z0, x1, z1, p: a.k === 'forest' ? 0.72 : Math.min(x1 - x0, z1 - z0) > 400 && !TOWN_PARKS.has(t.i + '_' + t.j) ? 0.36 : 0 }; // only a really big park (the Favorita) is a wood; the town parks (Foro Italico, the villas) get their trees from src/props/props.js, by species (n4)
+      return { pts, x0, z0, x1, z1, p: woodRate(a.k, x1-x0, z1-z0, t.i, t.j) };
     });
     const cemOn = cemTile(t.i * T, t.j * T, (t.i + 1) * T, (t.j + 1) * T);   // one of the big cemeteries reaches into this tile
     if (!areas.length && !cemOn) return null;
@@ -1363,8 +1373,20 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const inBld = (x, z) => { const l = bg.get(Math.floor(x / BC) * 100003 + Math.floor(z / BC)); if (!l) return false; for (const e of l) if (x >= e.x0 && x <= e.x1 && z >= e.z0 && z <= e.z1 && inPoly(e.pts, x, z)) return true; return false; };
     // no trunk of a wood or of a cemetery row stands on the drawn carriageway, the neighbours' asphalt counted (src/props/tree-road.js)
     const cw = tileCarriageway(t), onRd = (x, z) => cw.count > 0 && cw.near(x, z, 2);
-    const SP = 14, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-    const mats = [], cols = [], smats = [], scols = [], hmats = [], hcols = [], rows = { holm: [[], []], holm_b: [[], []], stone: [[], []], aleppo: [[], []] }, MAX = 1400, nTrees = () => mats.length + smats.length + hmats.length + rows.holm[0].length + rows.holm_b[0].length + rows.stone[0].length + rows.aleppo[0].length;
+    // Pack the nine consumed values directly. The old temporary matrices
+    // were composed, cloned, decomposed and discarded for every tree.
+    const stands = [[],[],[]], rows = [[],[],[],[]], MAX = 1400;
+    let count = 0;
+    function record(bucket, kind, x, z, scale, row) {
+      const yaw = hash2(x, z + 9.1) * 6.28;
+      // Preserve the previous quaternion decomposition's wrap point.
+      const angle = yaw > 4 * Math.PI / 3 ? yaw - 2 * Math.PI : yaw;
+      const v = (row ? .82 : .78) + hash2(x - 5.5, z + 2.2) * (row ? .3 : .4);
+      bucket[kind].push(kind, x, groundY(x,z) - .1, z, angle, scale,
+        v * (1 + hash2(z,x) * (row ? .1 : .12)),
+        v * (.96 + hash2(z,z) * (row ? .08 : .1)), v * (row ? .92 : .9));
+      count++;
+    }
     // The wood closes over its roads (Viale Diana: a tunnel of oaks): a tree every 7 to 9 m on both sides of a road that runs through a wood, big enough for the crowns to meet over the carriageway. The trunks stay 2.2 m clear of the asphalt.
     const wooded = (x, z) => { for (const a of areas) if (a.p > 0 && x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inPoly(a.pts, x, z)) return true; return false; };
     for (const r of d.roads || []) {
@@ -1377,43 +1399,33 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           for (const sd of [-1, 1]) {
             const off = half + 2.2 + hash2(qd * 1.7 + sd, a[1] * 0.3) * 2.6, x = a[0] + dx * qd / L + nx * sd * off, z = a[1] + dz * qd / L + nz * sd * off;
             if (x < t.i * T || x >= (t.i + 1) * T || z < t.j * T || z >= (t.j + 1) * T || !wooded(x, z)) continue;
-            if (maskAt(x, z, 'hard') === true || onRd(x, z) || inBld(x, z) || treeCleared(x, z) || propBlocked(x, z, 1.6, true) || nTrees() >= MAX) continue;
-            const u = hash2(x * 0.7 + 3.3, z * 1.3 - 8.1), kind = HOLM_SHARE[zoneAt(x, z, '', 1e9)] && u < 0.62 ? (hash2(x * 1.9 + 5.1, z * 0.6 - 2.7) < 0.5 ? 'holm' : 'holm_b') : u < (STONE_SHARE[zoneAt(x, z, '', 1e9)] ?? 0.08) + 0.3 ? 'stone' : 'aleppo', s = (kind.startsWith('holm') ? 1.5 : 1.15) + hash2(x + 1.9, z + 4.2) * 0.45;
-            q.setFromAxisAngle(up, hash2(x, z + 9.1) * 6.28); sc.set(s, s * (0.92 + hash2(z, x) * 0.2), s); pos.set(x, groundY(x, z) - 0.1, z); m4.compose(pos, q, sc);
-            const v = 0.82 + hash2(x - 5.5, z + 2.2) * 0.3; col.setRGB(v * (1 + hash2(z, x) * 0.1), v * (0.96 + hash2(z, z) * 0.08), v * 0.92);
-            rows[kind][0].push(m4.clone()); rows[kind][1].push(col.clone());
+            if (maskAt(x, z, 'hard') === true || onRd(x, z) || inBld(x, z) || treeCleared(x, z) || propBlocked(x, z, 1.6, true) || count >= MAX) continue;
+            const kind = woodKind(x, z, zoneAt(x,z,'',1e9), true);
+            const scale = (kind >= 2 ? 1.5 : 1.15) + hash2(x + 1.9, z + 4.2) * .45;
+            record(rows, kind, x, z, scale, true);
           }
         }
       }
       if (sliceOver()) yield;
     }
-    for (const dense of raveWoodTile(t.i * T, t.j * T, T) ? [false, true] : [false]) for (let gz = t.j * T; gz < (t.j + 1) * T; gz += dense ? 7 : SP) {   // (dense: a second, finer planting round the clearing of the rave, src/events/rave-ground.js raveWood)
-      for (let gx = t.i * T; gx < (t.i + 1) * T; gx += dense ? 7 : SP) {
-        const x = gx + hash2(gx, gz) * (dense ? 7 : SP), z = gz + hash2(gz + 7.1, gx - 3.3) * (dense ? 7 : SP);
+    for (const dense of raveWoodTile(t.i * T, t.j * T, T) ? [false, true] : [false]) for (let gz = t.j * T; gz < (t.j + 1) * T; gz += dense ? 7 : WOOD_STEP) {   // (dense: a second, finer planting round the clearing of the rave, src/events/rave-ground.js raveWood)
+      for (let gx = t.i * T; gx < (t.i + 1) * T; gx += dense ? 7 : WOOD_STEP) {
+        const x = woodX(gx, gz, dense ? 7 : WOOD_STEP), z = woodZ(gx, gz, dense ? 7 : WOOD_STEP);
         if (dense && hash2(x * 2.1 - 1.3, z * 1.7 + 0.4) > raveWood(x, z)) continue;
         let pr = 0;
         for (const a of areas) if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && a.p > pr && inPoly(a.pts, x, z)) pr = a.p;
-        if (pr === 0 || hash2(x * 1.3, z * 0.7) > pr) continue;
+        if (pr === 0 || woodDensity(x,z) > pr) continue;
         if (maskAt(x, z, 'hard') === true || onRd(x, z) || inBld(x, z) || treeCleared(x, z) || propBlocked(x, z, 1.6, true)) continue;   // (the dance floor of the rave and its track keep clear, src/events/rave-ground.js)
-        if (nTrees() >= MAX) break;
-        const zn = zoneAt(x, z, '', 1e9), s = 0.75 + hash2(x + 1.9, z + 4.2) * 0.8, u = hash2(x * 0.7 + 3.3, z * 1.3 - 8.1), stone = u < (STONE_SHARE[zn] ?? 0.08), holm = !stone && hash2(x * 0.9 - 4.4, z * 1.1 + 6.6) < (HOLM_SHARE[zn] ?? 0);
-        q.setFromAxisAngle(up, hash2(x, z + 9.1) * 6.28); sc.set(s, s * (0.9 + hash2(z, x) * 0.3), s); pos.set(x, groundY(x, z) - 0.1, z);
-        m4.compose(pos, q, sc); (stone ? smats : holm ? hmats : mats).push(m4.clone());
-        const v = 0.78 + hash2(x - 5.5, z + 2.2) * 0.4; (stone ? scols : holm ? hcols : cols).push(col.setRGB(v * (1 + hash2(z, x) * 0.12), v * (0.96 + hash2(z, z) * 0.1), v * 0.9).clone());
+        if (count >= MAX) break;
+        record(stands, woodKind(x, z, zoneAt(x,z,'',1e9)), x, z, woodScale(x,z), false);
         if (sliceOver()) yield;
       }
     }
-    if (!nTrees() && !cemOn) return null;
+    if (!count && !cemOn) return null;
     // The woods are drawn by the props job of the tile (src/props/props.js), with the species shapes and the three levels every other tree has: this only decides where they stand.
     // t.woodTrees: nine numbers a tree: species (0 Aleppo pine, 1 stone pine, 2 holm oak, 3 holm oak b, 4 to 7 the palms, 8 and 9 the cypress slim and broad), x, y, z, yaw, scale, tint r, g, b
-    const out = [], dq = new THREE.Quaternion(), dp = new THREE.Vector3(), ds = new THREE.Vector3();
-    for (const [kind, ms, cs] of [[0, mats, cols], [1, smats, scols], [2, hmats, hcols], [0, rows.aleppo[0], rows.aleppo[1]], [1, rows.stone[0], rows.stone[1]], [2, rows.holm[0], rows.holm[1]], [3, rows.holm_b[0], rows.holm_b[1]]]) {
-      for (let i = 0; i < ms.length; i++) {
-        ms[i].decompose(dp, dq, ds);
-        out.push(kind, dp.x, dp.y, dp.z, 2 * Math.atan2(dq.y, dq.w), ds.x, cs[i].r, cs[i].g, cs[i].b);
-        if (sliceOver()) yield;
-      }
-    }
+    const out = [];
+    for (const bucket of [...stands, ...rows]) out.push(...bucket);
     if (cemOn) out.push(...cemCypresses(t.i * T, t.j * T, (t.i + 1) * T, (t.j + 1) * T, (x, z) => maskAt(x, z, 'hard') === true || onRd(x, z) || inBld(x, z) || treeClearedBase(x, z) || propBlocked(x, z, 1.6, true)));   // the cypress rows of the cemeteries (src/props/cemetery-props.js)
     t.woodTrees = Float32Array.from(out);
     return null;
@@ -1449,7 +1461,6 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
   // ---------- ground colours relative to the city's own (tile.gt): two 25 x 25 grids of 20 m cells, two hex digits a cell: lightness, warmth ----------
   const GT_STEP = { t: 0.04, a: 0.015 }, _gt = new THREE.Color();
-  const decodeTint = str => { if (!str) return null; const a = new Uint8Array(1250); for (let i = 0; i < 1250; i++) a[i] = parseInt(str[i], 16); return a; };
   // The asphalt takes the hard-surface tint of the orthophotos, but lightened by at most ASPH_LIGHT: a cell whose "asphalt" pixels are dust, a bare verge or a sunlit
   // concrete apron reads the top of the scale (digit f, 6 % of all cells, x1.37), and a whole carriageway came out pale beige with its white lines lost on it (nw13, the A29
   // and Via Nazionale at Isola; the photo's asphalt is mid grey). Darker cells and the warmth are kept as they are.
@@ -1461,8 +1472,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // the land cover and the landmarks' paving as flat numbers for the pool (src/city/terrain-task.js); a tile's cover is flattened once
   const flatPoly = pts => { const f = new Float64Array(pts.length * 2); for (let i = 0; i < pts.length; i++) { f[i * 2] = pts[i][0]; f[i * 2 + 1] = pts[i][1]; } return f; };
   const tintFlat = t => t.tintFlat || (t.tintFlat = t.tint.map(a => ({ x0: a.x0, z0: a.z0, x1: a.x1, z1: a.z1, s: a.s, cover: a.cover, col: { r: a.col.r, g: a.col.g, b: a.col.b }, poly: flatPoly(a.pts) })));
-  let pavezFlatOf = null, pavezFlatList = null;
-  const pavezFlat = () => pavezFlatOf === PAVEZ ? pavezFlatList : (pavezFlatOf = PAVEZ, pavezFlatList = PAVEZ.map(p => ({ x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1, poly: flatPoly(p.pts) })));
+  const pavezFlat = p => p.flat || (p.flat = { x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1, poly: flatPoly(p.pts) });
   // The rings of a tile's buildings, its pavement and square polygons and its drivable roads, as flat arrays for the pool's field maker (src/city/terrain-task.js): made once for a tile's data and kept
   // (made again if the list of buildings has been replaced since, see dropTwins). The tile and its eight neighbours go in a task.
   const flatRings = list => {
@@ -1510,30 +1520,6 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const f = Math.exp((l - 8) * 0.045), dw = (w - 8) * st;
       return _gt.setRGB(Math.min(1.45, f * Math.exp(dw / 2)), f, Math.min(1.45, f * Math.exp(-dw / 2)));
     };
-  }
-  // Some footprints come twice in the map data (two OSM ways for one building: the same corners and height, often starting from another corner):
-  // drawn twice, every wall of the pair fights for the same pixels and flickers. The richer copy (more fields: type, levels) stays.
-  function dropTwins(d) {
-    const B = d.buildings; if (!B || B.length < 2) return;
-    const corners = b => { const c = []; for (let i = 0; i < b.p.length; i += 2) c.push(Math.round(b.p[i] * 10) * 1e6 + Math.round(b.p[i + 1] * 10)); return c.sort((x, y) => x - y); };
-    const key = b => { let h = b.p.length; for (let i = 0; i < b.p.length; i += 2) h = (h + Math.imul(Math.round(b.p[i] * 10) ^ Math.imul(Math.round(b.p[i + 1] * 10), 0x85ebca6b), 0x9e3779b1)) >>> 0; return h + ':' + Math.round(b.h || 0); };   // the same whatever corner the ring starts from
-    const seen = new Map(); let drop = null;
-    for (let i = 0; i < B.length; i++) {
-      const k = key(B[i]), j = seen.get(k);
-      if (j === undefined) { seen.set(k, i); continue; }
-      const ca = corners(B[j]), cb = corners(B[i]); if (ca.some((v, q) => v !== cb[q])) continue;   // a hash collision, not a twin
-      const keepB = Object.keys(B[i]).length > Object.keys(B[j]).length;
-      (drop = drop || new Set()).add(keepB ? j : i); if (keepB) seen.set(k, i);
-    }
-    if (drop) d.buildings = B.filter((_, i) => !drop.has(i));
-    // A split building whose parts repeat one outline (levels stacked in the map data with no base height: every copy is drawn from the ground,
-    // so the copies' facades fight along the whole front, Via Altarello): one part per outline, the tallest.
-    for (const b of d.buildings) {
-      if (!b.split || !b.parts || b.parts.length < 2) continue;
-      const best = new Map();
-      for (const q of b.parts) { const k = corners({ p: q[0] }).join(','), o = best.get(k); if (!o || q[1] > o[1]) best.set(k, q); }
-      if (best.size < b.parts.length) b.parts = b.parts.filter(q => best.get(corners({ p: q[0] }).join(',')) === q);
-    }
   }
   function prepareTile(t) {
     const d = t.data;
@@ -1626,7 +1612,22 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (t.want < 2) return;
     t.stage = 'masksRound'; yield* neighbourMasks(t);
     if (t.want < 2) return;
+    // Cover the dredged ground before revealing it, including during
+    // sliced uploads. A downgrade keeps the deck until coarse land returns.
+    t.stage = 'quays';
+    if (!t.parts.quays && tileQuays(t.k)) {
+      const qg = buildQuayMeshes(t.k);
+      if (qg) yield* place(t, 'quays', qg);
+    }
+    if (t.want < 2) return;
     t.stage = 'terrainFull'; const terrain = yield* terrainMesh(t, 1);
+    // Sample before GPU upload releases the position buffer.
+    const trails = hillPaths(t.data);
+    let foot;
+    if (trails?.length && !terrain.userData.cut) {
+      foot = trackStrip();
+      yield* appendHillPaths(trails, terrain.geometry.attributes.position.array, t.i*T, t.j*T, foot, sliceOver);
+    }
     t.stage = 'structures'; yield* prepareTileStructures(t.k);
     t.stage = 'terrainPlace'; yield* place(t, 'terrain', terrain);
     t.stage = 'structureReveal';
@@ -1634,6 +1635,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     yield;
     const g = new THREE.Group(); t.stage = 'streetsHi';
     yield* streetsIter(t.data.streets, g, { gardens: gardenTile(t.i, t.j, T), renderer, layers: ['raised', 'median', 'verge', 'green'], curbs: true, offset: true, drape: 9, fine: t.benched, ground: groundFor(t), chunk: 0, density: densOf(t), fast: fastIndex(t.data.roads), tint: l => l === 'green' ? tintFn(t, 't') : l === 'raised' ? tintFn(t, 'a') : null });
+    yield* foroPath(g, t.i, t.j, T, groundFor(t));
     t.pvf = null;
     if (t.want < 2) { disposeObj(g); return; }
     yield* place(t, 'streetsHi', g);
@@ -1647,10 +1649,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (t.want < 2) { if (mk) disposeObj(mk); return; }
       if (mk) yield* place(t, 'paint', mk);
     }
-    t.stage = 'quays'; { const qg = buildQuayMeshes(t.k); if (qg) yield* place(t, 'quays', qg); }
     t.stage = 'fences'; { const fg = yield* buildFences(cityIn(t).reduce((f, l) => l.clearFences ? l.clearFences(f) : f, t.data.fences), t.k, t.data); if (t.want < 2) { if (fg) disposeObj(fg); dropFences(t.k); return; } if (fg) yield* place(t, 'fences', fg); }   // (a landmark may leave out the fences across its way in: the stadium's gate)
     t.stage = 'tram'; { const tg = buildTram(t.data.tram, t.k); if (tg) yield* place(t, 'tram', tg); }
-    t.stage = 'tracks'; { const tr = yield* buildTracks(t); if (tr) yield* place(t, 'tracks', tr); }
+    t.stage = 'tracks'; { const tr = yield* buildTracks(t, foot); foot = null; if (tr) yield* place(t, 'tracks', tr); }
     if (t.want < 2) return;
     t.woodTrees = null; t.stage = 'trees'; { const tg = yield* buildTrees(t); if (tg) yield* place(t, 'trees', tg); }
     if (t.want < 2) return;
@@ -1840,9 +1841,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (t.fade) endTileFade(t.fade, false);
     hooks.occ?.drop(t);
     onTileDrop(t.k); emit('drop', t);
-    const keepFull = detachFull(t); setPart(t, 'quays', null); disposeQuayMeshes(t.k); setPart(t, 'fences', null); setPart(t, 'tram', null); dropFences(t.k); setPart(t, 'streetsHi', null); setPart(t, 'paint', null); setPart(t, 'tracks', null); t.woodTrees = null;
+    const keepFull = detachFull(t); setPart(t, 'fences', null); setPart(t, 'tram', null); dropFences(t.k); setPart(t, 'streetsHi', null); setPart(t, 'paint', null); setPart(t, 'tracks', null); t.woodTrees = null;
     unregisterPhysics(t); t.paintMasks = null; t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null; t.hasFull = false; t.masked = false; t.treesReal = false;   // (the props of the tile go with the drop event: its blobs come back)
-    if (t.lod === 2 || !t.parts.bldLow || t.parts.terrain?.userData.cut) {
+    if (t.lod === 2 || t.parts.quays || !t.parts.bldLow || t.parts.terrain?.userData.cut) {
       if (yield* ensureData(t)) {
         if (!t.parts.bldLow) { t.stage = 'downgrade:buildings'; yield* place(t, 'bldLow', yield* lowBuildings(t)); }
         t.stage = 'downgrade:terrain';
@@ -1850,6 +1851,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         t.pvf = null;
       }
     }
+    setPart(t, 'quays', null); disposeQuayMeshes(t.k);
     t.stage = 'downgrade:finish';
     if (keepFull) settleFull(t, keepFull);
     t.lod = 1;
@@ -2163,6 +2165,12 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       return best;
     },
     detailAt(x, z) { const t = tiles.get(nk(Math.floor(x / T), Math.floor(z / T))); return t !== undefined && t.lod === 2 && t.phys ? 2 : t !== undefined ? t.lod : 0; },
+    // False only if the entire patch misses the mainland and all islands.
+    landNearby(x, z, radius) {
+      if (!landPoly || landMayReach(landPoly.pts,x,z,radius)) return true;
+      for (const island of landPoly.islands) if (landMayReach(island,x,z,radius)) return true;
+      return false;
+    },
     // Dry land per the manifest coastline (the baked D.land only covers the centro). False until the manifest is in.
     isLand(x, z) {
       if (!landPoly) return false;

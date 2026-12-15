@@ -48,7 +48,7 @@ try {
   ok('9 s past the idle limit on the start map: still connected', s.state === 'open' && s.ready, JSON.stringify(s));
   ok('and still nothing but HELLO and roster asks', s.tx <= 1 + 4, 'tx ' + s.tx);
   // out of the map (Back): the idle limit lets go
-  await v.page.evaluate(() => document.querySelector('.pd-s-start [data-do=back]').click());
+  await v.page.click('.pd-hubbar .pd-hubback[data-do=back]');
   ok('leaving the map: the socket is let go after the idle limit', await until(async () => (await state(v)).state === 'idle', 20000), JSON.stringify(await state(v)));
   ok('no page errors', v.errs.length === 0, v.errs.join(' | '));
   bot.close();

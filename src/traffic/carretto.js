@@ -1,3 +1,4 @@
+import { distanceMesh, vehicleTier, vehicleSpan, budgets } from '../vehicles/detail.js';
 // The carretto siciliano as a hero prop (c6): a painted Sicilian cart that stands, with its horse and its carrettiere on the bench, near the Cattedrale and the Quattro Canti.
 // Same model, same painted boards and same bay horse as the one that wanders the market quarter in the traffic (src/traffic/traffic.js, loop in src/traffic/carrozze.js), drawn here as a
 // two-instance mesh that is only visible when the camera is within a few hundred metres. The body is solid for the lapa (four wall segments), and the camera pull-in sees it.
@@ -21,6 +22,8 @@ export function createCarrettoProp(env) {
   const n = spots.length;
   const mesh = new THREE.InstancedMesh(carrettoModel(), makeMaterial(), n);
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+  const high = mesh.geometry, span = vehicleSpan(high);
+  let tier;
   const bay = new THREE.Color('#6a4a30');
   for (let i = 0; i < n; i++) mesh.setColorAt(i, bay);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.visible = false; mesh.count = n;
@@ -45,16 +48,17 @@ export function createCarrettoProp(env) {
   }
   function update(dt) {
     t += dt; tick += dt; if (tick < 0.5) return; tick = 0;
-    const cx = camera.position.x, cz = camera.position.z; let any = false;
+    const cx = camera.position.x, cz = camera.position.z; let any = false, next = budgets.length-1;
     for (let i = 0; i < n; i++) {
       const s = spots[i], d = Math.hypot(s.x - cx, s.z - cz);
-      if (d < SEE) { any = true; place(s, i); }
+      if (d < SEE) { any = true; place(s, i); next = Math.min(next,vehicleTier(tier,span,s.x,s.y,s.z,camera)); }
       if (peds) {
         if (s.id < 0 && d < NEAR_PED) { const id = peds.spawnScripted('carrettiere', s.x, s.z); if (id >= 0) { peds.setSize?.(id, 0.84); peds.attachTo(id, seatFn(s), { seated: true }); s.id = id; } }
         else if (s.id >= 0 && d > FAR_PED) { peds.remove(s.id); s.id = -1; }
       }
     }
-    mesh.instanceMatrix.needsUpdate = true; mesh.visible = decal.visible = any;
+    if (tier !== next) mesh.geometry = distanceMesh(high,budgets[tier = next]);
+    mesh.instanceMatrix.needsUpdate = true; mesh.visible = any; decal.visible = any && tier < 3;
   }
   return { update, bindPedestrians(api) { peds = api; }, spots, mesh };
 }

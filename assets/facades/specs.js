@@ -9,7 +9,7 @@
 //   ground: 'shops' | 'arcade' | 'blind' | 'rustic' | 'mixed'; portal: { bay: i, wall?: edgeIndex }
 //   corn: cornice projection m (0 = none); stone: true = exposed tufa; col: '#hex' plaster/stone colour; grime: 0..1
 //   walls: { <b.p edge index>: { any of bays/ground/portal/balc/win/up } }   per-wall overrides
-//   walls[i].bal: [{ f: [first floor, last floor], k: [first bay, last bay + 1], run?: true, w?: half width m of one, rail?, dp? }]   iron balconies as geometry in front of a hand-drawn front (bays counted left to right as the viewer reads the wall, like `bl`; run = one slab over the range)
+//   walls[i].bal: [{ f: [first floor, last floor], k: [first bay, last bay + 1], run?: true, w?: half width m of one, rise?: offset in m, rail?, dp? }]   iron balconies as geometry in front of a hand-drawn front (bays counted left to right as the viewer reads the wall, like `bl`; run = one slab over the range)
 //   walls[i].canopy: { k: [first bay, last bay + 1] (may be fractional), dy?: m above the first floor line (negative: below), dp?: depth m }   a glazed entrance canopy as geometry
 //   src: photo source note (not used by the game)
 export default {
@@ -78,7 +78,11 @@ export default {
     src: 'https://commons.wikimedia.org/wiki/File:Palazzo_Belmonte_Riso_Palermo_2024-07-26_11.52.14.jpg' },
   // Palazzo Valguarnera-Gangi, Piazza Croce dei Vespri: cream plaster, terracotta pilasters and frames, a frieze of white swags, a central portal with columns and arms.
   'r4779709.0': { name: 'Palazzo Valguarnera-Gangi', style: 'bar', floors: 3, g0: 4.6, nobH: 7.2, balc: 'none', corn: 0.7, col: '#f4ebd6', grime: 0.3,
-    walls: { 8: { bays: 5, bl: { ground: ['hr_gangi_gs', 'hr_gangi_gw', 'hr_gangi_gp', 'hr_gangi_gw', 'hr_gangi_gd'], nob: ['hr_gangi_nt', 'hr_gangi_ns', 'hr_gangi_nm', 'hr_gangi_ns', 'hr_gangi_nt'], up: ['hr_gangi_u'] } } },
+    walls: { 8: { bays: 5,
+      // The four thresholds sit at row 208 of the 7.2 m piano nobile. Leave the armorial bay clear.
+      bare: true, // no domestic washing or planters on the ceremonial front
+      bal: [{ f: [1, 1], k: [0, 2], rise: 1.1, w: 1.28, rail: 'rail_a' }, { f: [1, 1], k: [3, 5], rise: 1.1, w: 1.28, rail: 'rail_a' }],
+      bl: { ground: ['hr_gangi_gs', 'hr_gangi_gw', 'hr_gangi_gp', 'hr_gangi_gw', 'hr_gangi_gd'], nob: ['hr_gangi_nt', 'hr_gangi_ns', 'hr_gangi_nm', 'hr_gangi_ns', 'hr_gangi_nt'], up: ['hr_gangi_u'] } } },
     src: 'https://commons.wikimedia.org/wiki/File:Palazzo_Gangi_(Palermo)_14_07_2024_01.jpg' },
   // Grand Hotel Piazza Borsa (the former Cassa Centrale di Risparmio): rusticated ground floor of round arches, pedimented windows between pilasters, the bank's name in a frieze, a balustraded cornice.
   'w182675995': { name: 'Grand Hotel Piazza Borsa', style: 'bar', floors: 4, g0: 6.0, nobH: 6.4, balc: 'none', corn: 1.1, stone: true, col: '#dccfae', grime: 0.4,

@@ -242,51 +242,119 @@ function createDecalCanvas(width, height, createCanvas) {
   return null;
 }
 
+// Signwriter layouts use the aspect of the actual door or bonnet. All ornament
+// is painted once on the vinyl, including the cutouts between racing stripes.
+function decalAspect(spec) {
+  const aspect = spec.size?.[0] / spec.size?.[1];
+  return Number.isFinite(aspect) && aspect > 0 ? aspect : 2;
+}
+
 function paintDecalCanvas(ctx, width, height, spec) {
-  const pad = Math.round(Math.min(width, height) * 0.06);
-  const radius = Math.round(Math.min(width, height) * 0.14);
+  const bg = spec.background || '#1a1c20', ink = spec.foreground || '#fff', edge = spec.accent || ink;
+  const w = 192 * decalAspect(spec), cx = w / 2;
+  ctx.clearRect(0, 0, width, height);
+  ctx.save();
+  ctx.scale(width / w, height / 192);
+  const box = (x, y, dx, dy, color, r = 0) => {
+    ctx.fillStyle = color;
+    if (!r) ctx.fillRect(x, y, dx, dy);
+    else { drawRoundedRect(ctx, x, y, dx, dy, r); ctx.fill(); }
+  };
+  const oval = (x, y, rx, ry, angle, color) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  const lettering = (text, x, y, maxWidth, font, color = ink) =>
+    drawFittedText(ctx, text, { x, y, maxWidth, font, color, align: 'center', baseline: 'middle' });
 
-  if (typeof ctx.clearRect === 'function') {
-    ctx.clearRect(0, 0, width, height);
+  if (spec.id === 'sport-stripes') {
+    for (const x of [6, cx + 3]) {
+      box(x, 2, cx - 9, 188, bg);
+      box(x + 3, 2, cx - 15, 188, ink);
+    }
+    box(3, 75, w - 6, 42, edge, 4);
+    box(3, 79, w - 6, 34, bg);
+    lettering(spec.text, cx, 97, w - 12, 'italic 900 21px Arial');
+  } else if (spec.category === 'racing' && w >= 540) {
+    // The chevrons face opposite ways on the two doors. Keep the word upright.
+    ctx.save();
+    if (spec.targetComponent === 'frontRightDoor') {
+      ctx.translate(w, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.transform(1, 0, -0.28, 1, 27, 0);
+    box(28, 9, w - 56, 174, edge);
+    box(28, 19, w - 56, 154, bg);
+    for (let i = 0; i < 4; i++) {
+      box(28 + i * 39, 19, 39, 77, i % 2 ? bg : ink);
+      box(28 + i * 39, 96, 39, 77, i % 2 ? ink : bg);
+      box(w - 75 - i * 31, 19, 20, 154, i === 0 ? ink : edge);
+    }
+    ctx.restore();
+    lettering(spec.text, cx, 104, w - 394, 'italic 900 134px Arial');
+  } else if (w >= 320 && (spec.id === 'garage-custom' || spec.id === 'commercial-frutta' || spec.id === 'commercial-panificio' || spec.id === 'delivery-arancine')) {
+    const [title, ...subtitle] = (spec.text || '').split(' ');
+    box(6, 8, w - 12, 176, ink, 27);
+    box(12, 14, w - 24, 164, bg, 21);
+    box(19, 21, w - 38, 150, edge, 16);
+    box(22, 24, w - 44, 144, bg, 13);
+    const mid = cx + 50;
+    lettering(title, mid, 80, w - 174, '900 64px Georgia, serif');
+    box(137, 112, w - 177, 39, ink, 7);
+    lettering(subtitle.join(' '), mid, 134, w - 190, 'italic 900 34px Arial', bg);
+    // Painted medallion on a scalloped ground.
+    ctx.translate(78, 96);
+    for (let i = 0; i < 12; i++) {
+      ctx.rotate(Math.PI / 6);
+      oval(0, -43, 16, 12, 0, edge);
+    }
+    oval(0, 0, 49, 49, 0, ink);
+    oval(0, 0, 45, 45, 0, bg);
+    if (spec.id === 'commercial-frutta') {
+      oval(0, 8, 28, 28, 0, '#fc9d1c');
+      oval(-9, -23, 16, 7, 0.6, '#b1cf45');
+      oval(12, -23, 15, 6, -0.6, ink);
+      oval(-13, 0, 5, 10, 0.5, ink);
+    } else if (spec.id === 'commercial-panificio') {
+      oval(0, 0, 39, 23, -0.6, ink);
+      for (const x of [-15, 0, 15]) oval(x, -x * 0.65, 4, 14, -0.55, edge);
+    } else if (spec.id === 'garage-custom') {
+      oval(0, 0, 31, 31, 0, edge);
+      oval(0, 0, 22, 22, 0, bg);
+      for (let i = 0; i < 5; i++) {
+        ctx.rotate(Math.PI * 2 / 5);
+        box(-3, -23, 6, 24, ink);
+      }
+    } else {
+      oval(0, 0, 34, 34, 0, '#a94017');
+      oval(-3, -4, 30, 28, 0, edge);
+      for (const [x, y] of [[-17, -9], [-5, -18], [7, -5], [-12, 7]]) oval(x, y, 4, 2, -0.6, ink);
+    }
+  } else {
+    box(6, 8, w - 12, 176, edge, 26);
+    box(12, 14, w - 24, 164, bg, 20);
+    if (spec.category === 'heritage') {
+      for (let i = 0; i < 3; i++) {
+        ctx.save();
+        ctx.translate(cx, 60);
+        ctx.rotate(i * Math.PI * 2 / 3);
+        oval(0, -18, 9, 18, 0.55, ink);
+        oval(15, -28, 17, 6, 0, edge);
+        ctx.restore();
+      }
+      oval(cx, 60, 14, 14, 0, edge);
+      lettering(spec.text, cx, 132, w - 40, '900 65px Georgia, serif');
+    } else {
+      for (const y of [30, 142]) {
+        box(30, y, w - 60, 20, ink);
+        box(30, y + 7, w - 60, 6, edge);
+      }
+      lettering(spec.text, cx, 101, w - 66, spec.category === 'classic' ? 'italic 900 97px Georgia' : '900 72px Arial');
+    }
   }
-
-  // Outer rounded badge
-  drawRoundedRect(ctx, pad, pad, width - pad * 2, height - pad * 2, radius);
-  ctx.fillStyle = spec.background || '#1a1c20';
-  ctx.fill();
-
-  if (spec.accent) {
-    ctx.strokeStyle = spec.accent;
-    ctx.lineWidth = Math.max(4, Math.round(Math.min(width, height) * 0.04));
-    ctx.stroke();
-  }
-
-  // Accent stripe styling by category
-  const innerX = pad * 2;
-  const innerW = width - pad * 4;
-  if (spec.category === 'racing' || spec.id === 'sport-stripes') {
-    ctx.fillStyle = spec.foreground || '#f3f2ee';
-    const stripeW = Math.round(innerW * 0.18);
-    ctx.fillRect(Math.round(width * 0.28), pad * 1.5, stripeW, height - pad * 3);
-    ctx.fillRect(Math.round(width * 0.54), pad * 1.5, stripeW, height - pad * 3);
-  } else if (spec.accent) {
-    const bandH = Math.max(8, Math.round(height * 0.12));
-    ctx.fillStyle = spec.accent;
-    ctx.fillRect(innerX, height - pad * 2 - bandH, innerW, bandH);
-  }
-
-  if (spec.text) {
-    const fontSize = Math.max(18, Math.round(height * 0.34));
-    drawFittedText(ctx, spec.text, {
-      x: width / 2,
-      y: height * 0.48,
-      maxWidth: width - pad * 5,
-      font: `800 ${fontSize}px system-ui, sans-serif`,
-      color: spec.foreground || '#ffffff',
-      align: 'center',
-      baseline: 'middle',
-    });
-  }
+  ctx.restore();
 }
 
 function resolveDecalCacheKey(decalId) {
@@ -321,8 +389,10 @@ export function renderDecalTexture(decalId, options = {}) {
     return entry.texture;
   }
 
-  const width = options.width ?? 512;
-  const height = options.height ?? 256;
+  // Give narrow stripes and very wide door bands their pixels on the long axis.
+  const aspect = decalAspect(spec);
+  const width = options.width ?? Math.max(1, Math.round(384 * Math.min(1, aspect)));
+  const height = options.height ?? Math.max(1, Math.round(384 / Math.max(1, aspect)));
   const canvas = createDecalCanvas(width, height, options.createCanvas);
 
   let texture;
@@ -333,7 +403,6 @@ export function renderDecalTexture(decalId, options = {}) {
     }
     texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.needsUpdate = true;
   } else {
     texture = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     texture.colorSpace = THREE.SRGBColorSpace;

@@ -10,6 +10,7 @@
 // The generic buildings these replace were drawn wrong: the Palme's stand ring was a 21 m curved block of flats with windows, Fondo Patti a 35 m box (with a block of flats, w285431066, standing in its corner).
 import * as THREE from 'three';
 import { PI, bx, cyl, defMat, panel, frame, groundY, initShared, begin, end, gridMesh, gable, extrude, RNG } from './lmc-kit.js';
+import { pitchPaint } from '../stadium/pitch-paint.js';
 import { TREE_CLEAR } from '../props/tree-clear.js';
 
 const PALME = {"c":[-1807.5,-4332.0],"th":1.0516,"S":84.39,"R0":36.5,"NS":12,"NC":24,"stands":[["g",54.8,59.2],["g",55.6,60.1],["g",56.4,61.0],["g",57.1,64.2],["g",57.5,64.3],["g",57.9,69.6],["g",58.3,69.5],["g",58.0,69.5],["g",57.7,64.8],["g",57.5,64.8],["g",56.6,64.7],["g",55.7,60.4],["g",54.8,59.5],null,null,null,null,null,null,["t",50.4,54.5],["t",49.7,53.9],["t",49.3,53.7],["t",49.2,53.6],["t",49.0,53.5],["t",49.0,53.5],["t",49.2,53.7],["t",49.5,53.9],["t",49.7,54.1],["t",49.9,54.3],["t",50.2,54.8],["t",50.8,55.4],["t",51.6,56.2],["t",52.4,56.8],["t",52.9,57.5],["t",53.6,58.4],["t",54.3,59.2],["t",55.2,60.2],["t",56.1,61.0],["t",56.6,61.5],["t",57.1,62.1],["t",57.5,62.6],["t",57.5,62.8],["t",57.4,62.8],["t",57.3,62.9],["t",56.9,62.5],["t",56.5,62.1],["t",56.1,61.7],["t",55.4,60.9],["t",54.4,60.0],["t",53.2,58.7],["t",52.2,57.5],["t",51.2,56.4],["t",50.3,55.2],["t",49.6,54.2],["t",48.9,53.4],["t",48.3,52.6],["t",47.7,52.1],["t",47.5,51.8],["t",47.2,51.5],["t",46.9,51.1],["t",46.8,51.1],["t",46.8,51.1],["t",46.9,51.3],["t",47.2,51.8],["t",47.5,51.9],["t",48.1,52.4],null,null,null,null,null,null]};
@@ -27,17 +28,29 @@ let MATS = false;
 function mats() {
   if (MATS) return; MATS = true; initShared();
   // the track: red tartan, a white line between the eight lanes (u across the track, 0 to 1 over the eight lanes; v along it)
-  defMat('vnTrack', 256, 64, [1, 1], (g, w, h) => {
+  defMat('vnTrack', 256, 128, [1, 1], (g, w, h) => {
+    h /= 2;   // plain lanes above, finish straight below
     g.fillStyle = '#b5482f'; g.fillRect(0, 0, w, h); const r = RNG(9201);
     for (let i = 0; i < 900; i++) { g.fillStyle = r() < 0.5 ? 'rgba(90,25,15,0.18)' : 'rgba(240,150,120,0.14)'; g.fillRect(r() * w, r() * h, 2, 2); }
+    // Broad footfall down each lane, with darker edges beside the paint.
+    for (let k = 0; k < 8; k++) {
+      const x = w * k / 8, lane = g.createLinearGradient(x, 0, x + w / 8, 0);
+      lane.addColorStop(0, 'rgba(61,24,15,.16)'); lane.addColorStop(.5, 'rgba(238,166,130,.13)'); lane.addColorStop(1, 'rgba(61,24,15,.16)');
+      g.fillStyle = lane; g.fillRect(x, 0, w / 8, h);
+    }
     g.fillStyle = '#f2efe8'; for (let k = 0; k <= 8; k++) g.fillRect(Math.min(w - 3, Math.max(0, k / 8 * w - 1.5)), 0, 3, h);
+    g.drawImage(g.canvas, 0, 0, w, h, 0, h, w, h);
+    g.fillRect(0, h + 20, w, 1.5);
+    g.font = 'bold 18px sans-serif'; g.textAlign = 'center';
+    for (let k = 0; k < 8; k++) {
+      g.save(); g.translate((k + .5) * w / 8, h + 38); g.scale(-1, 1);
+      g.fillText(String(k + 1), 0, 0); g.restore();
+    }
   }, { roughness: 0.95, ...OVER(-6) });
   // the pitch: mown stripes
-  defMat('vnGrass', 128, 128, [12, 12], (g, w, h) => {
-    for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#4f8a3a' : '#5b9842'; g.fillRect(0, i * h / 4, w, h / 4); }
-    const r = RNG(9202); for (let i = 0; i < 700; i++) { g.fillStyle = r() < 0.5 ? 'rgba(30,60,20,0.2)' : 'rgba(200,230,140,0.12)'; g.fillRect(r() * w, r() * h, 2, 2); }
+  defMat('vnGrass', 640, 304, [160, 76], (g, w, h) => {
+    pitchPaint(g, w, h, 160, 76, 100, 64, false);
   }, { roughness: 1, ...OVER(-6) });
-  defMat('vnLine', 0, 0, [1, 1], null, { color: '#f4f4ee', roughness: 0.9, ...OVER(-8) });
   defMat('vnConc', 128, 128, [4, 4], (g, w, h) => {
     g.fillStyle = '#b9b4aa'; g.fillRect(0, 0, w, h); const r = RNG(9203);
     for (let i = 0; i < 500; i++) { g.fillStyle = r() < 0.5 ? 'rgba(70,65,55,0.16)' : 'rgba(255,255,250,0.12)'; g.fillRect(r() * w, r() * h, 2, 2); }
@@ -92,30 +105,28 @@ function buildPalme() {
   const P3 = (j, r, dy = 0) => { const [x, z] = at(j, r); return [x, groundY(x, z) + LIFT + dy, z]; };
   const rowsOf = (radii, dy) => radii.map(r => [...Array(N)].map((_, j) => P3(j, r, dy)));
   // the pitch inside the track (rings from the axis out to the inner kerb), the track, a red apron round it
-  gridMesh('vnGrass', rowsOf([0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, R0 - 0.3], 0.02), (i, j, p) => [p[0] / 12, p[2] / 12], { wrap: true, flip: true });
-  const lane = [...Array(9)].map((_, k) => R0 + k * 1.22);
-  const along = (j) => j * 7;   // about 7 m a column
-  gridMesh('vnTrack', rowsOf([R0 - 0.3, ...lane]), (i, j, p) => [i === 0 ? 0 : (i - 1) / 8, along(j) / 8], { wrap: true, flip: true });
-  gridMesh('vnTrack', [...rowsOf([R0 + 9.76, R0 + 11.5]), ...rowsOf([R0 + 12.5], -LIFT + 0.02)], (i, j, p) => [0.06, along(j) / 8], { wrap: true, flip: true });   // (the apron: plain red, u inside the first lane's colour)
+  // The platform stays flat out to 48 m. Keep the curve samples and
+  // map the field in metres along the oval instead of the global axes.
+  const { a, n } = PA, C = PALME.c;
+  gridMesh('vnGrass', rowsOf([0, R0 - 0.3], 0.02), (i, j, p) => {
+    const dx = p[0] - C[0], dz = p[2] - C[1];
+    return [.5 + (dx * a[0] + dz * a[1]) / 160, .5 + (dx * n[0] + dz * n[1]) / 76];
+  }, { wrap: true, flip: true });
+  const lane = [R0, R0 + 4.88, R0 + 9.76];
+  // Use one material batch for the repeating rubber and the numbered
+  // segment on the west straight. Mirror alternate repeats at their joins.
+  const strips = rowsOf([R0 - 0.3, ...lane]), finish = NS + NC + 9;
+  const along = j => j % 2 ? .98 : .52;
+  const across = i => i === 0 ? 0 : (i - 1) / 2;
+  gridMesh('vnTrack', strips, (i, j) => [across(i), along(j)], { wrap: true, flip: true, skip: (i, j) => j === finish });
+  gridMesh('vnTrack', strips.map(row => row.slice(finish, finish + 2)), (i, j) => [across(i), j ? .02 : .48], { flip: true });
+  gridMesh('vnTrack', [...rowsOf([R0 + 9.76, R0 + 11.5]), ...rowsOf([R0 + 12.5], -LIFT + 0.02)], (i, j, p) => [0.06, along(j)], { wrap: true, flip: true });   // (the apron: plain red, u inside the first lane's colour)
   // the inner kerb: a low white rail round the pitch
   for (let j = 0; j < N; j++) {
     const p = P3(j, R0 - 0.15, -0.04), q = P3(j + 1, R0 - 0.15, -0.04), L = Math.hypot(q[0] - p[0], q[2] - p[2]);
-    bx('flat', frame((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, (q[2] - p[2]) / L, -(q[0] - p[0]) / L), -0.06, 0.06, 0, 0.08, -L / 2, L / 2, { c: '#f2f0ea', noao: true });
+    bx('flat', frame((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, (q[0] - p[0]) / L, (q[2] - p[2]) / L), -0.06, 0.06, 0, 0.08, -L / 2, L / 2, { c: '#f2f0ea', noao: true });
   }
-  // the pitch's lines: 100 x 64 m on the axis
-  const { a, n } = PA, C = PALME.c, line = (s0, t0, s1, t1) => {
-    const L = Math.hypot(s1 - s0, t1 - t0), k = Math.max(1, Math.ceil(L / 6));
-    for (let i = 0; i < k; i++) {
-      const sa = s0 + (s1 - s0) * i / k, ta = t0 + (t1 - t0) * i / k, sb = s0 + (s1 - s0) * (i + 1) / k, tb = t0 + (t1 - t0) * (i + 1) / k;
-      const xa = C[0] + a[0] * sa + n[0] * ta, za = C[1] + a[1] * sa + n[1] * ta, xb = C[0] + a[0] * sb + n[0] * tb, zb = C[1] + a[1] * sb + n[1] * tb, l = Math.hypot(xb - xa, zb - za);
-      const xm = (xa + xb) / 2, zm = (za + zb) / 2;
-      bx('vnLine', frame(xm, groundY(xm, zm) + LIFT + 0.04, zm, (zb - za) / l, -(xb - xa) / l), -0.09, 0.09, 0, 0.02, -l / 2, l / 2, { noao: true });
-    }
-  };
-  const HL = 50, HW = 32;
-  line(-HL, -HW, HL, -HW); line(-HL, HW, HL, HW); line(-HL, -HW, -HL, HW); line(HL, -HW, HL, HW); line(0, -HW, 0, HW);
-  for (const sg of [-1, 1]) { line(sg * HL, -20, sg * (HL - 16.5), -20); line(sg * (HL - 16.5), -20, sg * (HL - 16.5), 20); line(sg * (HL - 16.5), 20, sg * HL, 20); }
-  for (let i = 0; i < 16; i++) { const g0 = i * PI / 8, g1 = (i + 1) * PI / 8; line(Math.cos(g0) * 9.15, Math.sin(g0) * 9.15, Math.cos(g1) * 9.15, Math.sin(g1) * 9.15); }
+  const HL = 50;
   // goals
   for (const sg of [-1, 1]) {
     const x = C[0] + a[0] * sg * HL, z = C[1] + a[1] * sg * HL, M = frame(x, groundY(x, z) + LIFT + 0.02, z, a[0] * sg, a[1] * sg);

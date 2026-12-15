@@ -3,7 +3,7 @@
 // splat with flecks, a red or orange stain on the lapa's body that shrinks and dries away, a soft thud (Web Audio on the radio's context, with the Options volume, like src/audio/city-audio.js: two pooled
 // voices made when first needed and let go after the lapa has been away a while) and now and then a splat on the screen that slides off (a DOM element out of a pool of three, CSS animation). It starts
 // gently and builds the longer the lapa stays; doughnuts and kicking the ball make the stands angrier (anger()). It does not hurt the lapa or cost anything.
-// Cheap: one InstancedMesh of squashed or round spheres for the fruit, the flecks and the splats on the ground (one draw call, 92 instances, no shadows), one for the stains, parented to the lapa's rig
+// Cheap: one InstancedMesh of squashed or round spheres for the fruit, the flecks and the splats on the ground (one draw call, up to 92 instances, no shadows), one for the stains, parented to the lapa's rig
 // (one more, only while there are stains); nothing is made per frame; nothing runs, and nothing is drawn, while the lapa is away from the pitch.
 // createFruit({ scene, camera, car, groundY, getRadio, seats, vehicle, onHit }) -> { update(dt, on), anger(k), reset(), debug }   seats(): [[x, y, z], ...]; vehicle: src/player/vehicle.js (its rig, for the stains); onHit(): a fruit landed on the lapa
 import * as THREE from 'three';
@@ -36,13 +36,17 @@ export function createFruit({ scene, camera, car, groundY, getRadio, seats, vehi
   const mesh = new THREE.InstancedMesh(geo, mat, N); mesh.frustumCulled = false; mesh.visible = false;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
   scene.add(mesh);
-  const A = mesh.instanceMatrix.array, C = mesh.instanceColor.array;
+  // Simulation slots persist across frames. Pack only live slots into the
+  // draw prefix in the same order, including their original spawn tints.
+  const A = mesh.instanceMatrix.array, rgb = mesh.instanceColor.array, C = new Float32Array(N * 3);
+  mesh.count = 0;
   function put(i, x, y, z, sx, sy, sz, yaw) {
-    const o = i * 16, c = Math.cos(yaw), s = Math.sin(yaw);
+    const dst = mesh.count++, j = dst * 3, k = i * 3;
+    rgb[j] = C[k]; rgb[j + 1] = C[k + 1]; rgb[j + 2] = C[k + 2];
+    const o = dst * 16, c = Math.cos(yaw), s = Math.sin(yaw);
     A[o] = c * sx; A[o + 1] = 0; A[o + 2] = -s * sx; A[o + 3] = 0; A[o + 4] = 0; A[o + 5] = sy; A[o + 6] = 0; A[o + 7] = 0; A[o + 8] = s * sz; A[o + 9] = 0; A[o + 10] = c * sz; A[o + 11] = 0; A[o + 12] = x; A[o + 13] = y; A[o + 14] = z; A[o + 15] = 1;
   }
   const tint = (i, c, k) => { C[i * 3] = c[0] * k; C[i * 3 + 1] = c[1] * k; C[i * 3 + 2] = c[2] * k; };
-  for (let i = 0; i < N; i++) put(i, 0, -999, 0, 0, 0, 0, 0);
 
   const F = { x: new Float32Array(NF), y: new Float32Array(NF), z: new Float32Array(NF), vx: new Float32Array(NF), vy: new Float32Array(NF), vz: new Float32Array(NF), r: new Float32Array(NF), c: new Uint8Array(NF), on: new Uint8Array(NF) };
   const K = { x: new Float32Array(NK), y: new Float32Array(NK), z: new Float32Array(NK), vx: new Float32Array(NK), vy: new Float32Array(NK), vz: new Float32Array(NK), s: new Float32Array(NK), t: new Float32Array(NK) };
@@ -175,20 +179,21 @@ export function createFruit({ scene, camera, car, groundY, getRadio, seats, vehi
       if ((away += dt) > 2.5) { reset(); return; }   // the lapa has gone: the stands stop, and what is left is cleared
     }
     // fruit
+    mesh.count = 0;
     const sn = Math.sin(car.th), cs = Math.cos(car.th), base = groundY(car.x, car.z) + (car.lift || 0) + (car.hop || 0);
     for (let i = 0; i < NF; i++) {
       if (!F.on[i]) continue;
       F.vy[i] -= G * dt; F.x[i] += F.vx[i] * dt; F.y[i] += F.vy[i] * dt; F.z[i] += F.vz[i] * dt;
       const dx = F.x[i] - car.x, dz = F.z[i] - car.z, along = dx * sn + dz * cs, side = dx * cs - dz * sn;
       if (along > -1.6 && along < 1.6 && side > -0.85 && side < 0.85 && F.y[i] > base - 0.1 && F.y[i] < base + 2.0) {   // on the lapa
-        F.on[i] = 0; live--; put(i, 0, -999, 0, 0, 0, 0, 0); hits++;
+        F.on[i] = 0; live--; hits++;
         burst(F.x[i], F.y[i], F.z[i], F.c[i], 9, 3.2, car.vx * 0.5, car.vz * 0.5);
         stainLapa(F.c[i], F.vx[i], F.vy[i], F.vz[i]); if (Math.random() < 0.35) stainLapa(F.c[i], F.vx[i] + tri(2), F.vy[i], F.vz[i] + tri(2));
         thud(F.x[i], F.z[i], 1); if (Math.random() < 0.3) screenSplat(F.c[i]); if (onHit) onHit();
         continue;
       }
       if (F.vy[i] < 0 && F.y[i] <= SURF + F.r[i]) {   // on the grass
-        F.on[i] = 0; live--; put(i, 0, -999, 0, 0, 0, 0, 0);
+        F.on[i] = 0; live--;
         burst(F.x[i], SURF + 0.1, F.z[i], F.c[i], 6, 2.4, 0, 0); grassSplat(F.x[i], F.z[i], F.c[i]);
         const ex = F.x[i] - camera.position.x, ez = F.z[i] - camera.position.z, d = Math.sqrt(ex * ex + ez * ez); if (d < 40) thud(F.x[i], F.z[i], 0.32 * (1 - d / 40));
         continue;
@@ -200,14 +205,14 @@ export function createFruit({ scene, camera, car, groundY, getRadio, seats, vehi
     for (let i = 0; i < NK; i++) {
       if (K.t[i] <= 0) continue;
       K.t[i] -= dt; K.vy[i] -= G * dt; K.x[i] += K.vx[i] * dt; K.y[i] += K.vy[i] * dt; K.z[i] += K.vz[i] * dt;
-      if (K.t[i] <= 0 || K.y[i] < SURF) { K.t[i] = 0; live--; put(NF + i, 0, -999, 0, 0, 0, 0, 0); continue; }
+      if (K.t[i] <= 0 || K.y[i] < SURF) { K.t[i] = 0; live--; continue; }
       const s = K.s[i]; put(NF + i, K.x[i], K.y[i], K.z[i], s, s, s, 0);
     }
     // splats on the grass: flat, drying and shrinking over their last six seconds
     for (let i = 0; i < NG; i++) {
       if (P.t[i] <= 0) continue;
       P.t[i] -= dt; const k = NF + NK + i;
-      if (P.t[i] <= 0) { live--; put(k, 0, -999, 0, 0, 0, 0, 0); continue; }
+      if (P.t[i] <= 0) { live--; continue; }
       const f = clamp(P.t[i] / 6, 0, 1), r = P.r[i] * (0.5 + 0.5 * f); put(k, P.x[i], SURF + 0.02, P.z[i], r, 0.02, r * P.a[i], P.yaw[i]);
     }
     if (stain.parent) stains(dt);
@@ -216,8 +221,7 @@ export function createFruit({ scene, camera, car, groundY, getRadio, seats, vehi
   }
   function reset() {
     F.on.fill(0); K.t.fill(0); P.t.fill(0); live = 0; stay = 0; next = 2.5; away = 0; anger = 0;
-    for (let i = 0; i < N; i++) put(i, 0, -999, 0, 0, 0, 0, 0);
-    mesh.visible = false; mesh.instanceMatrix.needsUpdate = true;
+    mesh.visible = false; mesh.count = 0;
     S.t.fill(0); S.on.fill(0); if (stain.parent) stain.parent.remove(stain); stain.count = 0; ns = 0;
     for (const e of splats) e.classList.remove('on');
   }

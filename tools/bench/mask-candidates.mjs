@@ -35,3 +35,8 @@ for (const [x0,z0,w,h,k] of [[-500,0,500,500,1],[1000,-1000,500,500,1],[-3500,-1
 }
 assert.ok(skipped && skipped < tested);
 console.log({tested,skipped});
+
+// All 24 original masks, including partially occupied final bytes, must
+// retain the same early-out decisions as the previous per-byte traversal.
+assert.equal(tested,448328);
+assert.equal(skipped,298080);

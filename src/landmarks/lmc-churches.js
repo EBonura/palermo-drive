@@ -6,6 +6,7 @@
 // The three front textures are painted once in a template size and stretched to each front, the wall texture is shared, so all these churches use seven materials between them.
 // The style of a church is picked from its hash, not from knowledge of the real front: these are churches in the manner of Palermo, not portraits. The hand-built churches (San Domenico, San Francesco,
 // Sant'Agostino, Salvatore, Sant'Ignazio) are in their own files. Nothing here claims a detail of a real front: statues are stone silhouettes, no inscriptions.
+import { churchCarving } from './church-carving.js';
 import * as THREE from 'three';
 import { PI, bx, lathe, sphere, panel, extrude, prism, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, paintAshlar, noiseDots, streaks, pairsOf, groundRange, gable, cyl } from './lmc-kit.js';
 import { CHURCH_DATA } from './lmc-churches-data.js';
@@ -37,6 +38,22 @@ function paintBaroque(g, w, h) {
   }
   R(-9.6, 20.5, 9.6, 21.6, '#e9e1cc'); circ(g, X, Y, sx, 0, 23.4, 1.25, '#ece4cf'); circ(g, X, Y, sx, 0, 23.4, 0.9, GLASS);
   for (const y of [10.4, 20.5]) { const gs = g.createLinearGradient(0, Y(y), 0, Y(y - 1.6)); gs.addColorStop(0, 'rgba(30,22,14,0.3)'); gs.addColorStop(1, 'rgba(30,22,14,0)'); g.fillStyle = gs; g.fillRect(0, Y(y), w, 1.6 * sy); }
+  const { door, moulding, oculus } = churchCarving(g, X, Y, sx);
+  for (const side of [-1, 1]) {
+    door(8.4 * side, 1, 4.1, 1.48, .9);
+    oculus(8.4 * side, 7.9, .72, 6);
+  }
+  door(0, 1, 5.15, 2.8, 1.84);
+  moulding(-12, 10.36, 24, .54);
+  moulding(-9.3, 20.44, 18.6, .54);
+  for (const x of [-11, -5.7, 5.7, 11]) {
+    moulding(x - .76, 1, 1.52);
+    moulding(x - .79, 9.79, 1.58);
+    R(x - .47, 1.34, x + .47, 9.55, '#d2c3a8');
+    R(x - .47, 1.34, x - .37, 9.55, '#b2a080');
+  }
+  for (const y of [14.4, 15.6, 16.8, 17.55]) R(-1, y, 1, y + .09, '#c6b99d');
+  moulding(-1.7, 13.24, 3.4);
   streaks(g, w, h, 30, 7102, 0.09, 110, '60,50,40');
   const gb = g.createLinearGradient(0, Y(0), 0, Y(3)); gb.addColorStop(0, 'rgba(30,25,18,0.32)'); gb.addColorStop(1, 'rgba(30,25,18,0)'); g.fillStyle = gb; g.fillRect(0, Y(3), w, 3 * sy);
 }
@@ -54,6 +71,11 @@ function paintGothic(g, w, h) {
   circ(g, X, Y, sx, 0, cy, 0.45, '#e4ddcc');
   for (let x = -6.2; x < 6.3; x += 1.0) { point(g, X, Y, sx, x, 14.8, 15.9, 0.7, '#d4c9ac'); }
   R(-FW / 2, 16.2, FW / 2, 16.7, '#e9e1cc');
+  const { door, moulding, oculus } = churchCarving(g, X, Y, sx);
+  door(0, .8, 4.2, 1.78, 1.15);
+  oculus(0, cy, 1.85, 12);
+  moulding(-7, 16.18, 14);
+  for (const s of [-1, 1]) moulding(s * 1.69 - .69, 4.73, 1.38);
   streaks(g, w, h, 20, 7202, 0.09, 100, '60,50,40');
   const gb = g.createLinearGradient(0, Y(0), 0, Y(2.5)); gb.addColorStop(0, 'rgba(30,25,18,0.3)'); gb.addColorStop(1, 'rgba(30,25,18,0)'); g.fillStyle = gb; g.fillRect(0, Y(2.5), w, 2.5 * sy);
 }
@@ -69,6 +91,16 @@ function paintPlain(g, w, h) {
   circ(g, X, Y, sx, 0, 7.9, 1.0, '#efe8d3'); circ(g, X, Y, sx, 0, 7.9, 0.7, GLASS);
   g.fillStyle = '#efe8d3'; g.beginPath(); g.moveTo(X(-FW / 2), Y(10.2)); g.lineTo(X(0), Y(FH)); g.lineTo(X(FW / 2), Y(10.2)); g.closePath(); g.fill();
   g.fillStyle = 'rgba(70,55,40,0.3)'; g.beginPath(); g.moveTo(X(-5), Y(10.6)); g.lineTo(X(0), Y(13.0)); g.lineTo(X(5), Y(10.6)); g.closePath(); g.fill();
+  const { door, moulding, oculus } = churchCarving(g, X, Y, sx);
+  door(0, .9, 4.18, 2.1, 1.15);
+  oculus(0, 7.9, .69, 8);
+  moulding(-6, 9.4, 12, .44);
+  for (const s of [-1, 1]) {
+    moulding(s * 3.4 - .61, 3.22, 1.22, .2);
+    R(s * 3.4 - .04, 3.4, s * 3.4 + .04, 6.4, '#b29e7a');
+    for (const y of [4.3, 5.3, 6.1]) R(s * 3.4 - .35, y, s * 3.4 + .35, y + .07, '#b29e7a');
+    moulding(s * 5.4 - .59, .95, 1.18);
+  }
   streaks(g, w, h, 16, 7302, 0.1, 90, '60,50,40');
   const gb = g.createLinearGradient(0, Y(0), 0, Y(2.5)); gb.addColorStop(0, 'rgba(30,25,18,0.3)'); gb.addColorStop(1, 'rgba(30,25,18,0)'); g.fillStyle = gb; g.fillRect(0, Y(2.5), w, 2.5 * sy);
 }
@@ -80,6 +112,11 @@ function paintWall(g, w, h) {   // a bay of the body or the nave: 4.5 m wide, 12
   R(0, 0, 0.5, hm, 'rgba(255,250,235,0.18)'); R(4.0, 0, 4.5, hm, 'rgba(60,45,30,0.14)'); R(0, 0, 4.5, 1.1, '#c2b8a0');
   arch(g, X, Y, sx, 2.25, 4.6, 10.0, 1.9, '#ece4cf'); arch(g, X, Y, sx, 2.25, 5.0, 9.6, 1.3, '#16120f'); arch(g, X, Y, sx, 2.25, 5.0, 9.4, 1.1, GLASS); R(2.2, 5.0, 2.3, 8.6, '#d9d0b8');
   R(0, hm - 0.7, 4.5, hm, '#e9e1cc'); R(0, hm - 1.1, 4.5, hm - 0.7, 'rgba(40,30,18,0.3)');
+  const { moulding } = churchCarving(g, X, Y, sx);
+  moulding(1.08, 4.65, 2.34);
+  moulding(0, 11.3, 4.5);
+  for (const y of [5.85, 6.75, 7.65, 8.55]) R(1.7, y, 2.8, y + .09, '#c4b69b');
+  for (const x of [1.95, 2.55]) R(x - .025, 5, x + .025, 9.18, '#847862');
   streaks(g, w, h, 10, 7405, 0.1, 80, '55,48,40');
 }
 
@@ -93,7 +130,7 @@ function clipZ(L, zmax) {   // a ring of [x, z] cut at z = zmax (keeps z <= zmax
 }
 const hash = (c, k) => { const s = Math.sin((c + 1) * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); };
 
-export function makeChurch([id, name, flat, fr, bh, hc, st], extra) {   // extra({ F, at, y0, FZ, FW, EAVE, ridge, loc, toW }): optional, adds props to a row's model (src/landmarks/lmc-out-chiese.js)
+export function makeChurch([id, name, flat, fr, bh, hc, st]) {
   const ring = pairsOf(flat), [mx, mz, nx, nz, L] = fr;
   const style = st || (hash(hc, 1) < 0.5 ? 'baroque' : hash(hc, 1) < 0.78 ? 'gothic' : 'plain');   // (a row may name its style, read from photos of the real front)
   const FW = Math.max(9, Math.min(L, style === 'baroque' ? 28 : style === 'gothic' ? 20 : 15));
@@ -174,7 +211,6 @@ export function makeChurch([id, name, flat, fr, bh, hc, st], extra) {   // extra
         bx('flat', D, -0.07, 0.07, R * 0.8 + R * 1.8, R * 0.8 + R * 2.5, -0.07, 0.07, { c: '#3e3a36', noao: true });
       }
     }
-    if (extra) extra({ F, at, y0, FZ, FW, EAVE, ridge, loc, toW, bd });
     const o = end(name);
     o.userData.solids = [[flat, null, y0 + EAVE]];
     return o;

@@ -1,4 +1,5 @@
 // Run with tools/release/withbrowser.sh node tools/bench/landmark-build.mjs result.json [cpu] [baseline.json]
+// Set LANDMARK_TEXTURES=path.json to inventory the painted canvases after each build.
 // Isolate synchronous model construction from tile timing, rendering and network.
 // Use the same baked ground on both runs. Hash final buffers outside the timed section.
 import fs from 'node:fs';
@@ -25,12 +26,41 @@ try {
   await page.addScriptTag({ path: root + 'palermo-data.js' });
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
   await page.emulateCPUThrottling(Number(process.argv[3] || 1));
-  const { rows, loadingMs } = await page.evaluate(() => {
+  const { rows, loadingMs, textures } = await page.evaluate(audit => {
     const { CITY_LANDMARKS, CENTRO_LANDMARKS, buildLater, finishNext } = models;
     const ctx = { skip: new Set() }, rows = [];
     const loadingStart = performance.now();
     models.prepareLandmarks({ skip: new Set(), renderer: true });
     const loadingMs = performance.now() - loadingStart;
+    // Keep readback out of build timings. Read a shared map only once,
+    // while retaining all the places that actually draw it.
+    const owners = new WeakMap(), textures = [];
+    function trackMaps(group, name) {
+      const seen = new Set();
+      group?.traverse(m => {
+        if (!m.isMesh) return;
+        for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+          const map = mat?.map;
+          if (!map?.isCanvasTexture || seen.has(map)) continue;
+          seen.add(map);
+          let record = owners.get(map);
+          if (!record) {
+            const cv = map.image, { width, height } = cv;
+            if (!width || !height) throw Error('Empty canvas on '+name);
+            const data = cv.getContext('2d').getImageData(0,0,width,height).data;
+            let hash = 2166136261, visible = 0;
+            for (let i=0; i<data.length; i++) {
+              hash = Math.imul(hash ^ data[i], 16777619);
+              if ((i&3)===3 && data[i]) visible++;
+            }
+            record = { mesh:m.name, width, height, visible, hash:hash>>>0, owners:[] };
+            owners.set(map,record);
+            textures.push(record);
+          }
+          record.owners.push(name);
+        }
+      });
+    }
     function digest(group) {
       let hash = 2166136261, meshes = 0, tris = 0, instances = 2166136261, mosaic = 2166136261;
       group?.traverse(m => {
@@ -74,6 +104,7 @@ try {
         worst = Math.max(worst, performance.now() - start);
       } while (pending);
       const total = performance.now() - t;
+      if (audit) trackMaps(group,l.name);
       rows.push({ name: l.name, build, total, worst, steps, ...digest(group) });
     }
 
@@ -119,8 +150,12 @@ try {
     const pixels = tex.image.getContext('2d').getImageData(0, 0, 8, 1).data;
     if (starts !== 2 || finishes !== 2 || pixels[0] !== 255 || pixels[30] !== 255) throw Error('Incomplete texture restore');
 
-    return { rows, loadingMs };
-  });
+    return { rows, loadingMs, textures };
+  }, !!process.env.LANDMARK_TEXTURES);
+  if (process.env.LANDMARK_TEXTURES) {
+    fs.writeFileSync(process.env.LANDMARK_TEXTURES, JSON.stringify(textures,null,2));
+    console.log(textures.length,'landmark canvases,',textures.filter(t=>!t.visible).length,'fully transparent');
+  }
   console.log("Landmark preparation (ms)", loadingMs);
   if (errors.length) throw Error(errors.join('\n'));
   if (process.argv[4]) {

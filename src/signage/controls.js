@@ -1,15 +1,51 @@
 // Paint for mapped intersection control points whose approach has been resolved.
-const STOP_LETTERS = [
-  ['111', '100', '111', '001', '111'],
-  ['111', '010', '010', '010', '010'],
-  ['111', '101', '101', '101', '111'],
-  ['110', '101', '110', '100', '100'],
+// Elongated road lettering. Pairs run across the painted stroke, in a
+// 3 by 5 cell measured down from the top of each letter. The two edges meet
+// at chamfered corners rather than just touching like bitmap diagonals.
+const STEM = [[0, 0, .8, 0], [0, 5, .8, 5]];
+const BOWL = [
+  [.8, 0, .8, .65], [2.4, 0, 2.08, .65], [3, .55, 2.2, .7],
+  [3, 2.25, 2.2, 2.1], [2.4, 2.8, 2.08, 2.15], [.8, 2.8, .8, 2.15],
 ];
-const BUS_LETTERS = [
-  ['110', '101', '110', '101', '110'],
-  ['101', '101', '101', '101', '111'],
-  STOP_LETTERS[0],
-];
+const ROAD_GLYPHS = {
+  S: [[
+    [3, 1.18, 2.2, 1.18], [3, .55, 2.2, .7], [2.4, 0, 2.08, .65],
+    [.6, 0, .92, .65], [0, .55, .8, .7], [0, 2, .8, 1.72],
+    [.54, 2.48, 1, 1.87], [2, 3.13, 2.46, 2.52], [2.2, 3.28, 3, 3],
+    [2.2, 4.3, 3, 4.45], [2.08, 4.35, 2.4, 5], [.92, 4.35, .6, 5],
+    [.8, 4.3, 0, 4.45], [.8, 3.82, 0, 3.82],
+  ]],
+  T: [[[0, 0, 0, .65], [3, 0, 3, .65]], [[1.1, .65, 1.9, .65], [1.1, 5, 1.9, 5]]],
+  O: [[
+    [.6, 0, .92, .65], [2.4, 0, 2.08, .65], [3, .55, 2.2, .7],
+    [3, 4.45, 2.2, 4.3], [2.4, 5, 2.08, 4.35], [.6, 5, .92, 4.35],
+    [0, 4.45, .8, 4.3], [0, .55, .8, .7], [.6, 0, .92, .65],
+  ]],
+  P: [STEM, BOWL],
+  B: [STEM, BOWL, [
+    [.8, 5, .8, 4.35], [2.4, 5, 2.08, 4.35], [3, 4.45, 2.2, 4.3],
+    [3, 2.91, 2.2, 2.8], [2.7, 2.525, 2.4, 2.8],
+  ]],
+  U: [[
+    [0, 0, .8, 0], [0, 4.45, .8, 4.3], [.6, 5, .92, 4.35],
+    [2.4, 5, 2.08, 4.35], [3, 4.45, 2.2, 4.3], [3, 0, 2.2, 0],
+  ]],
+};
+
+function roadWord(quad, text, ahead, width, height) {
+  for (let i = 0; i < text.length; i++) {
+    const left = i * 4 - (text.length * 4 - 1) / 2;
+    for (const strip of ROAD_GLYPHS[text[i]]) {
+      let prevA, prevB;
+      for (const [x, y, u, v] of strip) {
+        const a = [(left + x) * width, ahead - y * height];
+        const b = [(left + u) * width, ahead - v * height];
+        if (prevA) quad(prevA, prevB, b, a);
+        prevA = a; prevB = b;
+      }
+    }
+  }
+}
 
 export function hasCrossingConflict(conflicts, x, z, kind) {
   const clearance = kind === 'give_way' ? 2.2 : 3;
@@ -26,20 +62,21 @@ function markingPen(x, z, dx, dz, sampleY, positions) {
     if (cross < 0) [b, c] = [c, b];
     positions.push(...vertex(...a), ...vertex(...b), ...vertex(...c));
   };
-  const rect = (left, right, back, ahead) => {
-    triangle([left, back], [left, ahead], [right, ahead]);
-    triangle([left, back], [right, ahead], [right, back]);
+  const quad = (a, b, c, d) => {
+    if ((b[0] - a[0]) * (c[1] - a[1]) < (b[1] - a[1]) * (c[0] - a[0])) [b, d] = [d, b];
+    const start = vertex(...a), opposite = vertex(...c);
+    positions.push(...start, ...vertex(...b), ...opposite, ...start, ...opposite, ...vertex(...d));
   };
+  const rect = (left, right, back, ahead) => quad([left, back], [left, ahead], [right, ahead], [right, back]);
   const stroke = (a, b, width) => {
     const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
     if (length < 0.01) return;
     const nx = -dz / length * width / 2, nz = dx / length * width / 2;
     const start1 = [a[0] + nx, a[1] + nz], start2 = [a[0] - nx, a[1] - nz];
     const end1 = [b[0] + nx, b[1] + nz], end2 = [b[0] - nx, b[1] - nz];
-    triangle(start1, end1, end2);
-    triangle(start1, end2, start2);
+    quad(start1, end1, end2, start2);
   };
-  return { triangle, rect, stroke };
+  return { triangle, rect, quad, stroke };
 }
 
 export function stampLetters(rect, letters, ahead, strokeWidth, rowHeight) {
@@ -58,11 +95,11 @@ export function controlPaint(controls, sampleY, isConflict) {
     if (!['stop', 'give_way'].includes(k) || ![x, z, dx, dz, width].every(Number.isFinite) ||
         width < 1.8 || width > 6 || Math.abs(Math.hypot(dx, dz) - 1) > 0.02 || isConflict(x, z, k)) continue;
     const pending = [];
-    const { triangle, rect } = markingPen(x, z, dx, dz, sampleY, pending);
+    const { triangle, rect, quad } = markingPen(x, z, dx, dz, sampleY, pending);
     if (k === 'stop') {
       rect(-width / 2, width / 2, -0.3, 0);
       const unit = Math.min(0.13, (width - 0.3) / 15);
-      stampLetters(rect, STOP_LETTERS, -0.92, unit, 0.23);
+      roadWord(quad, 'STOP', -0.92, unit, 0.23);
     } else {
       const teeth = Math.max(3, Math.floor(width / 0.56)), pitch = width / teeth;
       for (let i = 0; i < teeth; i++) {
@@ -82,7 +119,7 @@ export function lanePaint(records, sampleY, isConflict) {
   for (const { k, x, z, dx, dz, turns } of records) {
     if (!Object.hasOwn(counts, k) || ![x, z, dx, dz].every(Number.isFinite) ||
         Math.abs(Math.hypot(dx, dz) - 1) > 0.02 || isConflict(x, z)) continue;
-    const pending = [], { rect, triangle, stroke } = markingPen(x, z, dx, dz, sampleY, pending);
+    const pending = [], { quad, triangle, stroke } = markingPen(x, z, dx, dz, sampleY, pending);
     if (k === 'arrow') {
       const options = new Set((Array.isArray(turns) ? turns : []).filter(turn => ['left', 'right', 'straight'].includes(turn)));
       if (!options.size) continue;
@@ -97,7 +134,7 @@ export function lanePaint(records, sampleY, isConflict) {
         triangle([side * 0.57, 0.26], [side * 0.66, 0.69], [side * 0.98, 0.63]);
       }
     } else if (k === 'bus') {
-      stampLetters(rect, BUS_LETTERS, 0.67, 0.17, 0.28);
+      roadWord(quad, 'BUS', 0.67, 0.17, 0.28);
     } else {
       const wheel = (side, forward) => {
         const point = i => [side + Math.cos(i * Math.PI / 6) * 0.235, forward + Math.sin(i * Math.PI / 6) * 0.31];

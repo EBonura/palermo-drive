@@ -33,42 +33,59 @@ function frontUv(x, y, region) {
 }
 
 /** Create a centred, unit-depth board whose front faces +Z and uses its atlas cell. */
-export function createSignBoardGeometry(shape, region = null) {
+export function createSignBoardGeometry(shape, region = null, mount = null) {
   const contour = signContour(shape);
   if (!contour) throw new RangeError(`Unsupported sign shape: ${shape}`);
   const atlasRegion = region || { x: 0, y: 0, width: 1, height: 1, atlasWidth: 1, atlasHeight: 1 };
   const backRegion = atlasRegion.back || atlasRegion;
-  const sideUv = [(backRegion.x + backRegion.width / 2) / backRegion.atlasWidth,
-    1 - (backRegion.y + backRegion.height / 2) / backRegion.atlasHeight];
-  const positions = [], normals = [], uvs = [];
-
+  const sideUv = frontUv(.18, .07, backRegion);
+  const positions = [], normals = [], uvs = [], indices = [];
   function vertex(position, normal, uv) {
     positions.push(...position); normals.push(...normal); uvs.push(...uv);
-  }
-  function triangle(a, b, c, normal, uvA, uvB, uvC) {
-    vertex(a, normal, uvA); vertex(b, normal, uvB); vertex(c, normal, uvC);
+    return positions.length / 3 - 1;
   }
 
-  // All supported contours are convex, so a centre fan is deterministic and avoids a tessellator dependency.
+  // The two planar sides share every corner inside each face. The rolled
+  // edge has its own normals and reads neutral metal from the back cell.
+  const front = contour.map(([x, y]) => vertex([x, y, .5], [0, 0, 1], frontUv(x, y, atlasRegion)));
+  const back = contour.map(([x, y]) => vertex([x, y, -.5], [0, 0, -1], frontUv(x, y, backRegion)));
+  for (let i = 2; i < contour.length; i++) {
+    indices.push(front[0], front[i - 1], front[i], back[0], back[i], back[i - 1]);
+  }
   for (let i = 0; i < contour.length; i++) {
     const a = contour[i], b = contour[(i + 1) % contour.length];
-    triangle([0, 0, 0.5], [a[0], a[1], 0.5], [b[0], b[1], 0.5], [0, 0, 1],
-      frontUv(0, 0, atlasRegion), frontUv(a[0], a[1], atlasRegion), frontUv(b[0], b[1], atlasRegion));
-    triangle([0, 0, -0.5], [b[0], b[1], -0.5], [a[0], a[1], -0.5], [0, 0, -1],
-      frontUv(0, 0, backRegion), frontUv(b[0], b[1], backRegion), frontUv(a[0], a[1], backRegion));
-
-    const dx = b[0] - a[0], dy = b[1] - a[1], length = Math.hypot(dx, dy) || 1;
+    const dx = b[0] - a[0], dy = b[1] - a[1], length = Math.hypot(dx, dy);
     const normal = [dy / length, -dx / length, 0];
-    const af = [a[0], a[1], 0.5], ab = [a[0], a[1], -0.5];
-    const bf = [b[0], b[1], 0.5], bb = [b[0], b[1], -0.5];
-    triangle(af, ab, bb, normal, sideUv, sideUv, sideUv);
-    triangle(af, bb, bf, normal, sideUv, sideUv, sideUv);
+    const first = vertex([...a, .5], normal, sideUv);
+    vertex([...a, -.5], normal, sideUv);
+    vertex([...b, -.5], normal, sideUv);
+    vertex([...b, .5], normal, sideUv);
+    indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+  }
+
+  if (mount) {
+    // Coordinates use the same nonuniform instance scale as the board.
+    // Compensate normals for that scale to keep the round post round.
+    const { width, height, thickness, postHeight, steel } = mount;
+    const sides = 8, top = [], bottom = [];
+    for (let i = 0; i <= sides; i++) {
+      const t = i / sides, x = Math.sin(TAU * t), z = Math.cos(TAU * t);
+      const normal = [x * width, 0, z * thickness];
+      const ring = (radius, y, v) => vertex([radius * x / width, y / height, (-.044 + radius * z) / thickness],
+        normal, frontUv(t - .5, v, steel));
+      top.push(ring(.026, height * .19, .5));
+      bottom.push(ring(.035, -postHeight, -.5));
+      if (i) indices.push(bottom[i - 1], bottom[i], top[i], bottom[i - 1], top[i], top[i - 1]);
+    }
+    const cap = top.slice(0, -1).map(i => vertex(positions.slice(i * 3, i * 3 + 3), [0, 1, 0], sideUv));
+    for (let i = 2; i < sides; i++) indices.push(cap[0], cap[i - 1], cap[i]);
   }
 
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
   geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
   geometry.computeBoundingBox(); geometry.computeBoundingSphere();
   geometry.userData.signShape = shape;
   geometry.userData.faceMaterialGroups = 1;

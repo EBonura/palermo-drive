@@ -27,7 +27,15 @@ export function createDiscarica(env) {
   const site = { x: PIT.x, z: PIT.z };
   const gy = (x, z) => groundY(x, z);
   const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, ...o });
-  const dropGroup = g => { scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); };
+  const dropGroup = g => {
+    scene.remove(g);
+    const seen = new Set();
+    const drop = resource => { if (resource && !seen.has(resource)) { seen.add(resource); resource.dispose(); } };
+    g.traverse(o => {
+      if (o.isInstancedMesh) drop(o);   // also release instance colours and matrices
+      drop(o.geometry); drop(o.material?.map); drop(o.material);
+    });
+  };
   let built = null, tick = 0, t = 0, wasNight = false, hold = false, inPitT = 0, recovering = false;
   const F = { air: false, y0: 0, took: 0, landings: 0, lastFall: 0, lastLandT: -9, airT: 0, maxFall: 0, depth: 0, floorT: 0, lip: 0 };   // the plunge: what the mission reads (src/events/event-dump.js)
 
@@ -52,41 +60,141 @@ export function createDiscarica(env) {
     const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; if (repeat) { tx.wrapS = tx.wrapT = THREE.RepeatWrapping; } return tx;
   }
   const rubbleTex = () => canvasTex(256, 256, (g, w, h) => {   // a quilt of rubbish seen from above: grey-brown litter, dark bags, bright bits
-    const r = rng(7); g.fillStyle = '#d9d3c8'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 520; i++) { const x = r() * w, y = r() * h, s = 1.5 + r() * 4.5, k = r(); g.fillStyle = k < 0.3 ? '#6a655f' : k < 0.42 ? '#f1eee6' : '#' + BAGS[(r() * BAGS.length) | 0].toString(16).padStart(6, '0'); g.globalAlpha = 0.3 + r() * 0.35; g.beginPath(); g.ellipse(x, y, s, s * (0.5 + r() * 0.5), r() * 3, 0, TAU); g.fill(); }
-    g.globalAlpha = 1;
+    const r = rng(7);
+    g.fillStyle = '#d9d3c8'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1080; i++) {
+      const x = r() * w, y = r() * h, k = r(), size = 1 + r() * 5;
+      g.fillStyle = '#483b3359'; g.fillRect(x, y + 1, size, size * .6);
+      g.fillStyle = k < .35 ? '#82766b' : k < .7 ? '#f1eee6' : k < .93 ? '#b0a598' : ['#9aaaba', '#997748', '#a2695c'][i % 3];
+      if (i % 3 === 0) g.fillRect(x, y, size, size * .6);
+      else {
+        g.beginPath(); g.ellipse(x, y, size, size * .56, i, 0, TAU); g.fill();
+      }
+    }
   }, true);
+  // Studies of Bellolampo's hard-packed access and the steel roller compactor:
+  // https://assets.gds.it/2022/03/Palermo.Il-Comune-contro-la-RapNo-ai-termovalorizzatori-nella-discarica-di-Bellolampo_discarica8_61604699-800x800.jpg
+  // https://assets.gds.it/2023/04/Bellolampo-970x485.jpg
+  const gravelTex = () => canvasTex(128, 128, (g, w, h) => {
+    const r = rng(107), tones = ['#79664c80', '#fff4deac', '#574b3a61'];
+    g.fillStyle = '#e1d8cc'; g.fillRect(0, 0, w, h);
+    for (const x of [31, 96]) {
+      const track = g.createLinearGradient(x - 13, 0, x + 13, 0);
+      track.addColorStop(0, '#5c544000'); track.addColorStop(.5, '#574b3696'); track.addColorStop(1, '#48382000');
+      g.fillStyle = track; g.fillRect(x - 13, 0, 26, h);
+      g.strokeStyle = '#47352055'; g.lineWidth = 1.5; g.beginPath();
+      for (let y = -4; y < h; y += 4) {
+        g.moveTo(x - 7, y); g.lineTo(x, y + 3); g.lineTo(x + 7, y);
+      }
+      g.stroke();
+    }
+    for (let i = 0; i < 700; i++) {
+      g.fillStyle = tones[i % 3]; g.fillRect(r() * w, r() * h, .8 + r() * 2, 1 + r());
+    }
+  }, true);
+  // Eight regions shared by machines, masts and gate. The neutral metal
+  // takes the existing vertex paint. Only glass and gates use full colour.
+  const equipmentTex = () => canvasTex(128, 128, g => {
+    const r = rng(904), fill = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    fill(0, 0, 128, 128, '#f7f5f1');
+    for (let i = 0; i < 8; i++) {
+      g.save(); g.translate(i % 2 * 64, (i >> 1) * 32);
+      const grad = g.createLinearGradient(0, 0, 0, 32);
+      grad.addColorStop(0, '#949494'); grad.addColorStop(.2, '#fafafa'); grad.addColorStop(.7, '#e3dfd8'); grad.addColorStop(1, '#787266');
+      fill(0, 0, 64, 32, grad);
+      if (i === 1) {
+        fill(0, 0, 64, 32, '#161d22');
+        const sky = g.createLinearGradient(0, 4, 0, 28);
+        sky.addColorStop(0, '#293d4e'); sky.addColorStop(.45, '#7897a3'); sky.addColorStop(.49, '#4c5b60'); sky.addColorStop(1, '#17232c');
+        for (const x of [5, 33]) { fill(x, 5, 26, 22, sky); fill(x, 6, 1, 21, '#b6c9cc'); fill(x + 3, 6, 3, 21, '#ebffff30'); }
+      } else if (i === 2) {
+        fill(7, 7, 24, 17, '#595653');
+        for (let y = 8; y <= 22; y += 3) fill(8, y, 22, 1, '#aca8a1');
+        fill(39, 12, 19, 5, '#3e3936'); fill(40, 13, 10, 2, '#c6c2b9');
+        fill(35, 2, 1, 28, '#867b69');
+      } else if (i === 3) {
+        for (const [rad, col] of [[13, '#534e4a'], [11, '#d1c8b5'], [9, '#655f58'], [6, '#aba497'], [3, '#524d4a']]) {
+          g.fillStyle = col; g.beginPath(); g.ellipse(32, 16, rad * 2, rad, 0, 0, TAU); g.fill();
+        }
+        for (let j = 0; j < 6; j++) {
+          const a = j * TAU / 6;
+          fill(31 + 15 * Math.cos(a), 15 + 7.5 * Math.sin(a), 3, 2, '#ebdabc');
+        }
+      } else if (i === 4) {
+        for (let x = 1; x < 64; x += 5) { fill(x, 0, 2, 32, '#494644'); fill(x + 2, 1, 1, 30, '#b1a99c'); }
+      } else if (i === 5) {
+        fill(0, 23, 64, 6, '#645950'); fill(0, 22, 64, 1, '#f2ece0');
+        for (let x = 6; x < 62; x += 7) fill(x, 25, 2, 2, '#e0dad0');
+      } else if (i === 6) {
+        fill(0, 0, 64, 32, '#657476');
+        for (let x = 3; x < 62; x += 5) { fill(x, 0, 1, 32, '#344141'); fill(x + 1, 0, 2, 32, '#859294'); }
+        for (let x = 4; x < 60; x += 8) { fill(x, 12, 4, 5, '#f5f3dc'); fill(x + 4, 12, 4, 5, '#bd472d'); }
+      }
+      if (i === 7) {
+        fill(0, 13, 64, 6, '#e1d5bf');
+        fill(0, 15, 64, 1, '#8b745e');
+        for (const y of [6, 25]) { fill(0, y, 64, 1, '#716251'); fill(0, y + 1, 64, 1, '#fbf5ed'); }
+      }
+      for (let j = 0; j < 38; j++) fill(2 + r() * 57, 28 - r() * r() * 22, 1 + 3 * r(), 1, '#44280954');
+      g.restore();
+    }
+  });
   const linkTex = () => canvasTex(64, 64, (g, w, h) => {   // chain link: a diamond mesh on nothing
     g.clearRect(0, 0, w, h); g.strokeStyle = '#a9b0b8'; g.lineWidth = 2.2; g.beginPath();
     for (let k = -2; k <= 4; k++) { g.moveTo(k * 16 - 8, 0); g.lineTo(k * 16 + 40, 64); g.moveTo(k * 16 + 72, 0); g.lineTo(k * 16 + 24, 64); }
     g.stroke();
   }, true);
-  const signTex = () => canvasTex(512, 256, (g, w, h) => {
+  const signTex = () => canvasTex(384, 192, (g, w, h) => {
+    g.scale(.75, .75); w = 512; h = 256;
     g.fillStyle = '#e8c53a'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#16161a'; for (let i = -4; i < 14; i++) { g.beginPath(); g.moveTo(i * 44, 0); g.lineTo(i * 44 + 22, 0); g.lineTo(i * 44 - 30, 26); g.lineTo(i * 44 - 52, 26); g.fill(); g.beginPath(); g.moveTo(i * 44, h); g.lineTo(i * 44 + 22, h); g.lineTo(i * 44 - 30, h - 26); g.lineTo(i * 44 - 52, h - 26); g.fill(); }
     g.fillRect(22, 40, w - 44, h - 80); g.fillStyle = '#f4efe0'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = "700 82px 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif"; g.fillText('DISCARICA', w / 2, h / 2 - 22);
-    g.font = "600 33px 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif"; g.fillText("DIVIETO D’ACCESSO AI NON ADDETTI", w / 2, h / 2 + 46);
+    g.font = "700 68px 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif"; g.fillText('DISCARICA', w / 2, h / 2 - 47, w - 72);
+    g.font = "600 29px 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif"; g.fillText("DIVIETO D’ACCESSO AI NON ADDETTI", w / 2, h / 2 + 58, w - 65);
+    g.fillStyle = '#e8c53a'; g.font = 'bold 36px Arial'; g.fillText('BELLOLAMPO', w / 2, h / 2 + 10);
+    for (const x of [32, 480]) for (const y of [50, 206]) {
+      g.fillStyle = '#989389'; g.fillRect(x - 4, y - 4, 8, 8);
+    }
   }, false);
 
   // ------------------------------------------------------------------ small geometry helpers: coloured, merged
-  const paint = (g, hex) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-  const box = (w, h, d, x, y, z, hex, rx = 0, ry = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); g.translate(x, y, z); return paint(g, hex); };
-  const cyl = (r, l, x, y, z, hex, axis = 'x', seg = 12) => { const g = new THREE.CylinderGeometry(r, r, l, seg); if (axis === 'x') g.rotateZ(Math.PI / 2); else if (axis === 'z') g.rotateX(Math.PI / 2); g.translate(x, y, z); return paint(g, hex); };
+  const region = (g, slot) => {
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, (slot % 2 * 64 + 2 + 60 * uv.getX(i)) / 128, 1 - ((slot >> 1) * 32 + 30 - 28 * uv.getY(i)) / 128);
+    }
+    return g;
+  };
+  const GLASS = 1, VENTS = 2, HUB = 3, TREAD = 4, BLADE = 5, GATE = 6, BANDS = 7;
+  const paint = (g, hex, slot = 0) => {
+    const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < a.length; i += 3) c.toArray(a, i);
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return region(g, slot);
+  };
+  const box = (w, h, d, x, y, z, hex, slot, rx = 0) => {
+    const g = new THREE.BoxGeometry(w, h, d);
+    if (rx) g.rotateX(rx);
+    return paint(g.translate(x, y, z), hex, slot);
+  };
+  const cyl = (r, l, x, y, z, hex, axis = 'x', seg = 12, slot) => {
+    const g = new THREE.CylinderGeometry(r, r, l, seg);
+    if (axis === 'x') g.rotateZ(Math.PI / 2);
+    return paint(g.translate(x, y, z), hex, slot);
+  };
   const vmat = (o = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.1, ...o });
   // a bulldozer (+z is the blade): yellow, black tracks, a cab with dark glass
   const dozerGeo = () => mergeGeometries([
-    box(0.9, 1.1, 3.6, -1.3, 0.6, 0, 0x1d1d20), box(0.9, 1.1, 3.6, 1.3, 0.6, 0, 0x1d1d20), box(1.7, 0.5, 2.6, 0, 0.7, 0, 0x2a2a2e),
-    box(2.1, 1.0, 3.0, 0, 1.6, -0.1, 0xf2b705), box(1.7, 0.8, 1.5, 0, 2.3, 1.1, 0xf2b705), box(1.6, 1.5, 1.5, 0, 2.7, -0.8, 0xf2b705), box(1.62, 0.7, 1.52, 0, 2.95, -0.8, 0x1a2230),
+    box(0.9, 1.1, 3.6, -1.3, 0.6, 0, 0x1d1d20, TREAD), box(0.9, 1.1, 3.6, 1.3, 0.6, 0, 0x1d1d20, TREAD), box(1.7, 0.5, 2.6, 0, 0.7, 0, 0x2a2a2e),
+    box(2.1, 1.0, 3.0, 0, 1.6, -0.1, 0xf2b705), box(1.7, 0.8, 1.5, 0, 2.3, 1.1, 0xf2b705, VENTS), box(1.6, 1.5, 1.5, 0, 2.7, -0.8, 0xf2b705), box(1.62, 0.7, 1.52, 0, 2.95, -0.8, 0xffffff, GLASS),
     box(1.9, 0.12, 1.8, 0, 3.55, -0.8, 0xd9a000), cyl(0.1, 1.0, 0.55, 3.2, 1.0, 0x2a2a2e, 'y', 6),
-    box(3.8, 1.3, 0.3, 0, 1.0, 2.9, 0x6a6e74), box(0.18, 0.25, 1.9, -1.4, 0.95, 1.9, 0xd9a000), box(0.18, 0.25, 1.9, 1.4, 0.95, 1.9, 0xd9a000), box(0.45, 1.0, 0.45, 0, 1.0, -2.2, 0x3a3a40),
+    box(3.8, 1.3, 0.3, 0, 1.0, 2.9, 0x91969a, BLADE), box(0.18, 0.25, 1.9, -1.4, 0.95, 1.9, 0xd9a000), box(0.18, 0.25, 1.9, 1.4, 0.95, 1.9, 0xd9a000), box(0.45, 1.0, 0.45, 0, 1.0, -2.2, 0x3a3a40),
   ]);
   // a landfill compactor: four steel wheels with teeth, an articulated yellow body, a cab
   const compactorGeo = () => {
-    const P = [box(2.5, 1.3, 2.6, 0, 2.1, -2.1, 0xe5a400), box(2.2, 1.1, 2.4, 0, 1.9, 1.6, 0xe5a400), box(1.9, 1.7, 1.9, 0, 3.4, -2.5, 0xe5a400), box(1.92, 0.8, 1.92, 0, 3.7, -2.5, 0x1a2230), box(2.1, 0.12, 2.1, 0, 4.35, -2.5, 0xc98f00), box(2.2, 0.8, 0.5, 0, 1.1, 3.1, 0x6a6e74)];
+    const P = [box(2.5, 1.3, 2.6, 0, 2.1, -2.1, 0xe5a400), box(2.2, 1.1, 2.4, 0, 1.9, 1.6, 0xe5a400, VENTS), box(1.9, 1.7, 1.9, 0, 3.4, -2.5, 0xe5a400), box(1.92, 0.8, 1.92, 0, 3.7, -2.5, 0xffffff, GLASS), box(2.1, 0.12, 2.1, 0, 4.35, -2.5, 0xc98f00), box(2.2, 0.8, 0.5, 0, 1.1, 3.1, 0x91969a, BLADE)];
     for (const wz of [-2.1, 1.6]) for (const sx of [-1.75, 1.75]) {
-      P.push(cyl(1.15, 1.2, sx, 1.15, wz, 0x8a9096, 'x', 14));
-      for (let k = 0; k < 14; k++) { const a = k * TAU / 14; P.push(box(1.2, 0.34, 0.22, sx, 1.15 + Math.sin(a) * 1.25, wz + Math.cos(a) * 1.25, 0x5a5f66, -a)); }
+      P.push(cyl(1.15, 1.2, sx, 1.15, wz, 0x8a9096, 'x', 14, HUB));
+      for (let k = 0; k < 14; k++) { const a = k * TAU / 14; P.push(box(1.2, 0.34, 0.22, sx, 1.15 + Math.sin(a) * 1.25, wz + Math.cos(a) * 1.25, 0x5a5f66, 0, -a)); }
     }
     return mergeGeometries(P);
   };
@@ -97,7 +205,7 @@ export function createDiscarica(env) {
   function build() {
     builds++;
     const g = new THREE.Group(); g.name = 'Discarica';
-    const r = rng(20241104);
+    const r = rng(20241104), equipment = equipmentTex();
     // the ground over the terrain: gravel on the pad, earth on the terraces, a quilt of rubbish on the floor (vertex colours and one texture); drawn every 5 m on the nodes of the terrain mesh,
     // which is exactly the surface the lapa drives on (src/events/discarica-ground.js), a hand over it
     const x0 = Math.floor((PIT.x - HA - 22) / 5) * 5, z0 = Math.floor((PIT.z - HB - 22) / 5) * 5, nx = Math.ceil((2 * HA + 44) / 5) + 1, nz = Math.ceil((2 * HB + 44) / 5) + 1;
@@ -121,10 +229,10 @@ export function createDiscarica(env) {
     const og = new THREE.BufferGeometry(); og.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); og.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); og.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); og.setIndex(I); og.computeVertexNormals();
     const over = new THREE.Mesh(og, mat(0xffffff, { vertexColors: true, map: rubbleTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, roughness: 1 })); over.receiveShadow = true; over.renderOrder = 1; over.name = 'DumpGround'; g.add(over);
     // the gravel track from the service road to the rim, draped every 2 m, with two pale ruts
-    { const len = TRACK.x1 - TRACK.x0, n = Math.ceil(len / 2), T = [], TC = [], TI = [], cs = [-3, -1.5, 0, 1.5, 3], cc = [[0.5, 0.43, 0.32], [0.42, 0.36, 0.26], [0.5, 0.43, 0.32], [0.42, 0.36, 0.26], [0.5, 0.43, 0.32]];
-      for (let i = 0; i <= n; i++) { const x = TRACK.x0 + Math.min(len, i * 2); for (let k = 0; k < 5; k++) { const z = TRACK.z + cs[k]; T.push(x, gy(x, z) + 0.12, z); TC.push(...cc[k]); } if (i) for (let k = 0; k < 4; k++) { const b = (i - 1) * 5 + k; TI.push(b, b + 5, b + 1, b + 1, b + 5, b + 6); } }
-      const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); tg.setAttribute('color', new THREE.Float32BufferAttribute(TC, 3)); tg.setIndex(TI); tg.computeVertexNormals();
-      const trk = new THREE.Mesh(tg, mat(0xffffff, { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, side: THREE.DoubleSide })); trk.receiveShadow = true; trk.name = 'DumpTrack'; g.add(trk);
+    { const len = TRACK.x1 - TRACK.x0, n = Math.ceil(len / 2), T = [], TC = [], TU = [], TI = [], cs = [-3, -1.5, 0, 1.5, 3], cc = [[0.5, 0.43, 0.32], [0.42, 0.36, 0.26], [0.5, 0.43, 0.32], [0.42, 0.36, 0.26], [0.5, 0.43, 0.32]];
+      for (let i = 0; i <= n; i++) { const x = TRACK.x0 + Math.min(len, i * 2); for (let k = 0; k < 5; k++) { const z = TRACK.z + cs[k]; T.push(x, gy(x, z) + 0.12, z); TC.push(...cc[k]); TU.push(k / 4, (x - TRACK.x0) / 6); } if (i) for (let k = 0; k < 4; k++) { const b = (i - 1) * 5 + k; TI.push(b, b + 1, b + 5, b + 1, b + 6, b + 5); } }
+      const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); tg.setAttribute('color', new THREE.Float32BufferAttribute(TC, 3)); tg.setAttribute('uv', new THREE.Float32BufferAttribute(TU, 2)); tg.setIndex(TI); tg.computeVertexNormals();
+      const trk = new THREE.Mesh(tg, mat(0xffffff, { vertexColors: true, map: gravelTex(), polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })); trk.receiveShadow = true; trk.name = 'DumpTrack'; g.add(trk);
       g.userData.sig = sig(); }
     // rubbish: bags, boxes, tyres, drums, in heaps on the floor and scattered over the terraces and the pad
     const pitPoint = (minD, maxD) => { for (let k = 0; k < 40; k++) { const x = PIT.x + (r() * 2 - 1) * HA, z = PIT.z + (r() * 2 - 1) * HB, d = -pitSd(x, z); if (d >= minD && d <= maxD) return [x, z, d]; } return null; };
@@ -143,21 +251,37 @@ export function createDiscarica(env) {
       }
       inst.count = used; inst.instanceMatrix.needsUpdate = true; if (inst.instanceColor) inst.instanceColor.needsUpdate = true; return inst;
     };
-    const bagG = new THREE.SphereGeometry(0.5, 6, 4); { const pos = bagG.attributes.position; for (let i = 0; i < pos.count; i++) { const k = 1 + 0.18 * Math.sin(i * 12.9898) * Math.cos(i * 4.1414); pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * k * 0.8, pos.getZ(i) * k); } bagG.computeVertexNormals(); }
+    // Two staggered rings share their vertices, including the wrap seam.
+    // The old displaced sphere pulled the two seam vertices apart.
+    const bagG = new THREE.BufferGeometry();
+    {
+      const p = [], ix = [];
+      for (let k = 0; k < 10; k++) {
+        const a = (k + (k < 5 ? 0 : .3)) * TAU / 5, radius = .46 + .07 * Math.sin(k * 19.9);
+        p.push(Math.sin(a) * radius, (k < 5 ? -.19 : .16) + .07 * Math.cos(k * 17), Math.cos(a) * radius);
+      }
+      p.push(0, -.42, 0, .05, .46, -.07);
+      for (let i = 0; i < 5; i++) {
+        const j = (i + 1) % 5;
+        ix.push(i, j, i + 5, i + 5, j, j + 5, i, 10, j, i + 5, j + 5, 11);
+      }
+      bagG.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+      bagG.setIndex(ix); bagG.computeVertexNormals();
+    }
     const bags = place(cnt(1800), new THREE.InstancedMesh(bagG, mat(0xffffff, { roughness: 0.55 }), cnt(1800)), (rr, s, e, col) => { const k = 0.34 + rr() * 0.5; s.set(k * 1.2, k * (0.7 + rr() * 0.5), k); e.set((rr() - 0.5) * 0.9, 0, (rr() - 0.5) * 0.9); col.setHex(BAGS[(rr() * BAGS.length) | 0]); });
-    const boxes = place(cnt(300), new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, { roughness: 0.7 }), cnt(300)), (rr, s, e, col) => {
+    const boxes = place(cnt(300), new THREE.InstancedMesh(region(new THREE.BoxGeometry(1, 1, 1), BANDS), mat(0xffffff, { map: equipment, roughness: 0.7 }), cnt(300)), (rr, s, e, col) => {
       const k = rr(); if (k < 0.2) { s.set(0.7, 1.75, 0.7); col.setHex(0xe9ecef); }   // a fridge
       else if (k < 0.3) { s.set(0.65, 0.85, 0.65); col.setHex(0xd8dde2); }   // a washing machine
       else if (k < 0.45) { s.set(1.9, 0.22, 1.1); col.setHex(rr() < 0.5 ? 0x7aa6d8 : 0xe27a9a); }   // a mattress
       else { s.set(0.5 + rr() * 0.7, 0.35 + rr() * 0.5, 0.4 + rr() * 0.6); col.setHex(JUNK[(rr() * JUNK.length) | 0]); }
       e.set((rr() - 0.5) * 1.2, 0, (rr() - 0.5) * 1.2);
     });
-    const tyreG = new THREE.TorusGeometry(0.4, 0.17, 6, 12).rotateX(Math.PI / 2);
+    const tyreG = new THREE.TorusGeometry(0.4, 0.17, 5, 10).rotateX(Math.PI / 2);
     const tyres = place(cnt(120), new THREE.InstancedMesh(tyreG, mat(0x161619, { roughness: 0.8 }), cnt(120)), (rr, s, e, col) => { const k = 0.8 + rr() * 0.5; s.set(k, k, k); col.setHex(0xffffff); e.set((rr() - 0.5) * 0.6, 0, (rr() - 0.5) * 0.6); });
-    const drums = place(cnt(40), new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 8), mat(0xffffff, { roughness: 0.5 }), cnt(40)), (rr, s, e, col) => { s.set(1, 1, 1); col.setHex([0x2f6bd0, 0xd0402f, 0x3a8a4a, 0xd9a020][(rr() * 4) | 0]); e.set((rr() - 0.5) * 1.2, 0, rr() < 0.3 ? 1.4 : 0); });
+    const drums = place(cnt(40), new THREE.InstancedMesh(region(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 8), BANDS), mat(0xffffff, { map: equipment, roughness: 0.5 }), cnt(40)), (rr, s, e, col) => { s.set(1, 1, 1); col.setHex([0x2f6bd0, 0xd0402f, 0x3a8a4a, 0xd9a020][(rr() * 4) | 0]); e.set((rr() - 0.5) * 1.2, 0, rr() < 0.3 ? 1.4 : 0); });
     for (const m of [bags, boxes, tyres, drums]) { m.castShadow = false; m.receiveShadow = false; g.add(m); }
     // the machines: a bulldozer on the first berm, a compactor on the floor
-    const mach = [], put = (geo, a, b, y, th) => { const m = new THREE.Mesh(geo, vmat()); m.position.set(PIT.x + a, y, PIT.z + b); m.rotation.y = th; m.castShadow = true; g.add(m); mach.push(m); return m; };
+    const mach = [], put = (geo, a, b, y, th) => { const m = new THREE.Mesh(geo, vmat({ map: equipment })); m.position.set(PIT.x + a, y, PIT.z + b); m.rotation.y = th; m.castShadow = true; g.add(m); mach.push(m); return m; };
     const bz = HB - 8, dz = PIT.z - bz, dzy = RIM_Y - dumpDepth(PIT.x + 6, dz);
     put(dozerGeo(), 6, -bz, dzy, Math.PI / 2 + 0.12);
     put(compactorGeo(), 3, 1.5, RIM_Y - dumpDepth(PIT.x + 3, PIT.z + 1.5), -0.5);
@@ -180,30 +304,41 @@ export function createDiscarica(env) {
       const pm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13, 2.7, 0.13), mat(0x6a6e74, { metalness: 0.2 }), posts.length), mm = new THREE.Matrix4();
       posts.forEach((p, i) => { mm.makeTranslation(p[0], p[1] + 1.2, p[2]); pm.setMatrixAt(i, mm); }); g.add(pm);
       // the gate: two posts, two leaves opened inwards along the edge of the track
-      const gz = TRACK.z, gx = YARD.x0, gh = (z) => gy(gx, z), leaf = (sg) => { const lg = mergeGeometries([box(0.1, 2.3, 3.4, 0, 1.15, 1.7 * sg, 0x8a9096), box(0.1, 0.1, 3.4, 0, 0.3, 1.7 * sg, 0x6a6e74), box(0.1, 0.1, 3.4, 0, 1.15, 1.7 * sg, 0x6a6e74), box(0.1, 0.1, 3.4, 0, 2.2, 1.7 * sg, 0x6a6e74)]); return lg; };
-      for (const sg of [-1, 1]) { const m = new THREE.Mesh(leaf(sg), vmat({ roughness: 0.6 })); m.position.set(gx, gh(gz + sg * YARD.gate / 2), gz + sg * YARD.gate / 2); m.rotation.y = sg * (Math.PI / 2 - 0.15); g.add(m); }
-      for (const sg of [-1, 1]) { const pst = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3, 0.3), mat(0x4a4e54)); pst.position.set(gx, gh(gz + sg * YARD.gate / 2) + 1.5, gz + sg * YARD.gate / 2); g.add(pst); }
+      const gz = TRACK.z, gx = YARD.x0, gh = z => gy(gx, z), steel = [];
+      for (const sg of [-1, 1]) {
+        const z = gz + sg * YARD.gate / 2, y = gh(z);
+        steel.push(box(.3, 3, .3, gx, y + 1.5, z, 0x4a4e54));
+        const a = sg * (Math.PI / 2 - .15);
+        const leaf = box(.1, 2.3, 3.4, 0, 1.15, 1.7 * sg, 0xffffff, GATE);
+        steel.push(leaf.rotateY(a).translate(gx, y, z));
+        for (const h of [.18, 2.18]) {
+          const bar = box(.14, .12, 3.4, 0, h, 1.7 * sg, 0x454b4b);
+          steel.push(bar.rotateY(a).translate(gx, y, z));
+        }
+        steel.push(box(.16, 4.2, .16, gx - .07, gh(gz - 5.6) + 2.1, gz - 5.6 + sg * 2, 0x4a4e54));
+      }
+      g.add(new THREE.Mesh(mergeGeometries(steel), vmat({ map: equipment, roughness: .6 })));
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.2), new THREE.MeshStandardMaterial({ map: signTex(), emissive: 0xffffff, emissiveMap: null, emissiveIntensity: 0.0, roughness: 0.6, side: THREE.DoubleSide })); sign.material.emissiveMap = sign.material.map;
       sign.position.set(gx - 0.2, gh(gz - 5.6) + 3.9, gz - 5.6); sign.rotation.y = -Math.PI / 2; g.add(sign);
-      for (const dz of [-2, 2]) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 4.2, 0.16), mat(0x4a4e54)); sp.position.set(gx - 0.2, gh(gz - 5.6) + 2.1, gz - 5.6 + dz); g.add(sp); }
       built_sign = sign; }
     // floodlights: three masts with lit heads and, at night, a cone of light each over the pit
-    const masts = new THREE.Group(), beams = [], mg = mastGeo(), mmat = vmat();
+    const masts = new THREE.Group(), beams = [], mg = mastGeo(), mmat = vmat({ map: equipment });
     for (const [a, b] of [[-46, -50], [58, -44], [20, 44]]) {
       const x = PIT.x + a, z = PIT.z + b, y = gy(x, z), m = new THREE.Mesh(mg, mmat); m.position.set(x, y, z); m.rotation.y = Math.atan2(PIT.x - x, PIT.z - z); masts.add(m);
       const lamp = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.34, 0.1), new THREE.MeshBasicMaterial({ color: 0xfff3d0 })); lamp.position.set(0, 11.15, 0.3); m.add(lamp);
       const cone = new THREE.Mesh(new THREE.ConeGeometry(11, 52, 14, 1, true).translate(0, -26, 0), new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, fog: false }));
-      cone.position.set(x, y + 11.2, z); const dx = PIT.x - x, dz = PIT.z - z, dy = RIM_Y - 9 - (y + 11.2), L = Math.hypot(dx, dy, dz); cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(dx / L, dy / L, dz / L)); masts.add(cone); beams.push(cone);
+      cone.position.set(x, y + 11.2, z); const dx = PIT.x - x, dz = PIT.z - z, dy = RIM_Y - 9 - (y + 11.2), L = Math.hypot(dx, dy, dz); cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(dx / L, dy / L, dz / L)); cone.visible = false; masts.add(cone); beams.push(cone);
     }
     g.add(masts);
     scene.add(g); wakeFence(true);
+    wasNight = null;   // initialise the lighting even when re-entering during a night tick
     g.updateMatrixWorld(true);
     return { g, beams, beacons, over, bags, lit: [bags, boxes, tyres, drums, ...mach] };
   }
   let built_sign = null;
   // the ground under the track and the pad: when the tiles stream in it changes (it is draped when built), and the ground is drawn again
   function sig() { let s = 0; for (const [a, b] of [[TRACK.x0, TRACK.z], [(TRACK.x0 + TRACK.x1) / 2, TRACK.z], [TRACK.x1, TRACK.z], [PIT.x, PIT.z - HB - 16], [PIT.x - HA - 16, PIT.z + 20], [PIT.x + HA + 16, PIT.z]]) s += gy(a, b); return s; }
-  function dispose() { if (!built) return; dropGroup(built.g); wakeFence(false); built = null; }
+  function dispose() { if (!built) return; dropGroup(built.g); wakeFence(false); built_sign = built = null; }
 
   // ------------------------------------------------------------------ the haze over the pit and the gulls: both from the far distance, cheap
   let plume = null, gulls = null;
@@ -358,7 +493,8 @@ export function createDiscarica(env) {
     const night = !!isNight();
     if (built) {
       if (tick <= 0 || night !== wasNight) {
-        for (const b of built.beams) b.material.opacity = night ? 0.1 : 0; if (built_sign) built_sign.material.emissiveIntensity = night ? 0.55 : 0;
+        for (const b of built.beams) { b.visible = night; b.material.opacity = night ? .1 : 0; }
+        if (built_sign) built_sign.material.emissiveIntensity = night ? 0.55 : 0;
         const om = built.over.material; om.emissive.setHex(0xffffff); om.emissiveMap = om.map; om.emissiveIntensity = night ? 0.06 : 0;   // the yard is lit by the masts: the ground and the rubbish glow a little, the lapa does not have a light to show it by
         for (const m of built.lit) { m.material.emissive.setRGB(night ? 0.1 : 0, night ? 0.095 : 0, night ? 0.09 : 0); }
         wasNight = night;

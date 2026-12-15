@@ -25,6 +25,7 @@ Every layer used is listed with its authors, the licences its authors offer it u
 | `hair/cowlick` | ElizaWy, bluecarrot16 | CC0 | CC0 | [link](https://opengameart.org/content/lpc-hair) [link](https://github.com/ElizaWy/LPC/blob/main/Characters/Hair) [link](https://opengameart.org/content/lpc-expanded-sit-run-jump-more) |
 | `hair/curly_long` | ElizaWy | OGA-BY 3.0 | OGA-BY 3.0 | [link](https://opengameart.org/content/lpc-hair) |
 | `hair/curly_short` | ElizaWy | OGA-BY 3.0 | OGA-BY 3.0 | [link](https://opengameart.org/content/lpc-hair) [link](https://opengameart.org/content/lpc-expanded-sit-run-jump-more) |
+| `hair/dreadlocks_long` | bluecarrot16 | CC0 | CC0 | [link](https://opengameart.org/content/lpc-hair) |
 | `hair/flat_top_straight` | ElizaWy, bluecarrot16 | CC0 | CC0 | [link](https://opengameart.org/content/lpc-hair) [link](https://github.com/ElizaWy/LPC/blob/main/Characters/Hair) [link](https://opengameart.org/content/lpc-expanded-sit-run-jump-more) |
 | `hair/high_ponytail` | JaidynReiman, ElizaWy, bluecarrot16 | OGA-BY 3.0 | OGA-BY 3.0 | [link](https://opengameart.org/content/lpc-hair) [link](https://opengameart.org/content/lpc-expanded-hair) |
 | `hair/idol` | thecilekli, bluecarrot16 | CC0 | CC0 | [link](https://opengameart.org/content/lpc-korean-idol-hairstyle-male-with-12-colors) [link](https://opengameart.org/content/lpc-hair) [link](https://github.com/ElizaWy/LPC/tree/main/Characters/Hair) [link](https://opengameart.org/content/lpc-expanded-sit-run-jump-more) |

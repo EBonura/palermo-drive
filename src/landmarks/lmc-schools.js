@@ -12,7 +12,7 @@
 // the exact door position (the middle of the street front nearest the gate), how many flags each school flies.
 import * as THREE from 'three';
 import { streamed } from './parts.js';
-import { PI, bx, cyl, defMat, panel, frame, groundY, initShared, RNG, begin, endSteps, pauseModel } from './lmc-kit.js';
+import { PI, bx, cyl, part, extrude, defMat, panel, frame, groundY, initShared, RNG, begin, endSteps, pauseModel } from './lmc-kit.js';
 import { SCHOOLS } from './schools-data.js';
 
 const RAIL_COL = ['#8e3a2c', '#7a2f26', '#2f5a3e', '#26473a', '#6f7478', '#5b6166', '#2c5a8a', '#9a4a2a'];
@@ -20,6 +20,15 @@ const WALL_COL = ['#b9ae98', '#ada084', '#a19c92', '#989388', '#aba28e', '#908d8
 const seedOf = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
 let MATS = false;
+// The coping covers the plaster top and the bottom is below the terrain.
+// Keep both end faces, including on corners, slopes and beside open gates.
+const wallSection = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+const { normal, uv } = wallSection.attributes;
+for (let i = 0; i < normal.count; i++) if (normal.getX(i)) uv.setX(i, uv.getX(i) * .1);
+wallSection.setIndex(Array.from(wallSection.index.array).filter(i => !normal.getY(i)));
+wallSection.clearGroups();
+const hub = new THREE.CircleGeometry(.21, 8);
+
 function mats() {
   if (MATS) return; MATS = true; initShared();
   // iron bars over a low wall: white so the vertex colour paints them; a top and bottom rail, bars every 12 cm with a spear tip
@@ -33,16 +42,42 @@ function mats() {
     g.clearRect(0, 0, w, h); g.fillStyle = '#ffffff';
     g.fillRect(0, 0, w, 5); g.fillRect(0, 0, 5, h); g.fillRect(w - 5, 0, 5, h); g.fillRect(0, h - 30, w, 30); g.fillRect(0, h * 0.45, w, 4);
     for (let x = 10; x < w - 6; x += 9) g.fillRect(x, 0, 3, h);
-    g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(4, h - 26, w - 8, 2); g.fillRect(4, h - 6, w - 8, 2);
+    // Folded kick plates and recessed ribs, shaded so the school tint still comes through.
+    g.fillStyle = '#0005'; g.fillRect(4, h - 26, w - 8, 2); g.fillRect(4, h - 6, w - 8, 2);
+    for (let x = 10; x < w - 6; x += 9) { g.fillRect(x + 2, 3, 1, h - 34); g.fillRect(x, h - 24, 2, 18); }
+    g.fillStyle = '#0008'; g.fillRect(0, 5, w, 2); g.fillRect(0, 61, w, 2);
+    for (const y of [12, 82]) { g.fillRect(0, y, 6, 7); g.fillRect(w - 6, y, 6, 7); }
   }, { alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6 });
   defMat('schPlaster', 128, 64, [3, 1.2], (g, w, h) => {
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); const r = RNG(7101);
     for (let i = 0; i < 500; i++) { g.fillStyle = r() < 0.6 ? 'rgba(90,70,50,0.09)' : 'rgba(255,255,255,0.12)'; g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }
     const gb = g.createLinearGradient(0, h, 0, h * 0.55); gb.addColorStop(0, 'rgba(50,40,30,0.32)'); gb.addColorStop(1, 'rgba(50,40,30,0)'); g.fillStyle = gb; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(60,50,40,0.18)'; g.fillRect(0, 0, w, 3);
-    for (let i = 0; i < 9; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '40,60,140' : r() < 0.5 ? '150,40,40' : '30,30,30'},${0.12 + r() * 0.2})`; g.fillRect(r() * w, h * (0.2 + r() * 0.45), 8 + r() * 20, 4 + r() * 8); }   // tags
-    g.lineWidth = 1.6; for (let i = 0; i < 5; i++) { g.strokeStyle = `rgba(${['30,30,30', '40,70,160', '170,40,50', '60,120,60'][i % 4]},0.55)`; g.beginPath(); let x = r() * w, y = h * (0.3 + r() * 0.35); g.moveTo(x, y); for (let k = 0; k < 7; k++) { x += 2 + r() * 5; y += (r() - 0.5) * 9; g.lineTo(x, y); } g.stroke(); }   // scrawled graffiti
+    // Faded poster outlines, lime streaks under the coping and occasional small tags.
+    g.fillStyle = '#6e63532b'; g.fillRect(0, 2, w, 4);
+    for (let i = 0; i < 24; i++) g.fillRect(r() * w, 3, .5 + r(), 2 + r() * 14);
+    for (const x of [13, 61, 73]) {
+      g.fillStyle = '#736b5a38'; g.fillRect(x, 10, 10, 14);
+      g.fillStyle = '#fff8'; g.fillRect(x, 10, 9, 12);
+      g.fillStyle = '#47576645'; g.fillRect(x + 1, 12, 6, 2); g.fillRect(x + 1, 16, 6, 1);
+    }
+    g.lineWidth = 1.1; g.strokeStyle = '#46485396'; g.beginPath();
+    g.moveTo(97, 26); g.bezierCurveTo(107, 4, 102, 38, 108, 15); g.bezierCurveTo(92, 33, 113, 27, 115, 16); g.stroke();
   });
+  defMat('schDoor', 96, 96, [1, 1], (g, w, h) => {
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    for (const [t, c] of [[0, '#233037'], [.45, '#738e99'], [.51, '#91a59f'], [.55, '#45504e'], [1, '#24313b']]) sky.addColorStop(t, c);
+    g.fillStyle = sky; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#12252c55'; g.fillRect(4, 43, 25, 45); g.fillRect(25, 38, 11, 50); g.fillRect(64, 40, 30, 48);
+    g.fillStyle = '#f1e4ba99'; g.fillRect(9, 26, 25, 1); g.fillRect(62, 26, 25, 1);
+    g.fillStyle = '#26313a'; for (const x of [0, 44, 90]) g.fillRect(x, 0, 6, h);
+    g.fillStyle = '#a6a7a1'; for (const x of [0, 46, 92]) g.fillRect(x, 0, 4, h);
+    for (const y of [0, 16, 87]) g.fillRect(0, y, w, y === 87 ? 9 : 3);
+    g.fillStyle = '#e3ddbc'; for (const x of [5, 52]) g.fillRect(x, 52, 39, 2);
+    g.fillStyle = '#252c31'; for (const x of [39, 54]) g.fillRect(x, 47, 3, 14);
+    g.fillStyle = '#eeeeea'; for (const x of [39, 54]) g.fillRect(x, 47, 1, 13);
+    g.fillRect(14, 33, 11, 15); g.fillStyle = '#425980'; g.fillRect(15, 34, 9, 2);
+  }, { roughness: .28 });
   defMat('schPole', 0, 0, [1, 1], null, { roughness: 0.45, metalness: 0.3 });
   // a flag hangs limp from its slanting pole: the hoist runs along the top of the cloth, so each is painted turned a quarter, the hoist edge up
   const flag = (key, paint) => defMat(key, 64, 96, [1, 1], (g, w, h) => { g.save(); g.translate(w, 0); g.rotate(PI / 2); paint(g, h, w); g.restore(); }, { side: THREE.DoubleSide, roughness: 0.85, noShadow: true });
@@ -76,15 +111,38 @@ function mats() {
   defMat('schBoom', 64, 8, [1.2, 0.12], (g, w, h) => { for (let x = 0; x < w; x += 16) { g.fillStyle = (x / 16) % 2 ? '#ffffff' : '#d4202c'; g.fillRect(x, 0, 16, h); } });
   defMat('schAmbSide', 256, 128, [1, 1], (g, w, h) => {
     g.fillStyle = '#f6f6f2'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#ff6a13'; g.fillRect(0, h * 0.56, w, h * 0.1); g.fillStyle = '#1e4f95'; g.fillRect(0, h * 0.68, w, h * 0.06);   // the orange and blue bands
-    g.fillStyle = '#2b3238'; g.fillRect(w * 0.04, h * 0.12, w * 0.2, h * 0.3); g.fillRect(w * 0.82, h * 0.12, w * 0.15, h * 0.3);   // the windows of the box and the cab
-    g.fillStyle = '#d4202c'; g.font = 'bold 34px Arial, sans-serif'; g.textAlign = 'center'; g.fillText('118', w * 0.52, h * 0.44);
-    g.fillStyle = '#ff6a13'; g.fillRect(w * 0.36, h * 0.16, w * 0.06, h * 0.06);
+    g.fillStyle = '#ff6a13'; g.fillRect(0, 68, w, 14); g.fillRect(0, 4, w, 5);
+    g.fillStyle = '#1e4f95'; g.fillRect(0, 84, w, 6);
+    g.fillStyle = '#46494b'; g.fillRect(0, 111, w, 17);
+    for (const x of [11, 183]) {
+      g.strokeStyle = '#878a8b'; g.strokeRect(x, 13, 62, 95);
+      g.fillStyle = '#222a2f'; g.fillRect(x + 4, 22, 54, 36); g.fillRect(x + 5, 61, 13, 4);
+      g.fillStyle = '#516571'; g.fillRect(x + 6, 24, 50, 14);
+      g.fillStyle = '#acbfc2'; g.fillRect(x + 6, 38, 50, 16);
+      g.fillStyle = '#e9a84b'; g.fillRect(x + 20, 115, 12, 3);
+    }
+    g.fillStyle = '#bd242b'; g.font = 'bold 38px Arial, sans-serif'; g.textAlign = 'center'; g.fillText('118', w / 2, 53);
   });
   defMat('schAmbFront', 128, 128, [1, 1], (g, w, h) => {
-    g.fillStyle = '#f6f6f2'; g.fillRect(0, 0, w, h); g.fillStyle = '#2b3238'; g.fillRect(w * 0.08, h * 0.08, w * 0.84, h * 0.36);   // the windscreen
-    g.fillStyle = '#d4202c'; g.font = 'bold 15px Arial, sans-serif'; g.textAlign = 'center'; g.save(); g.translate(w / 2, h * 0.58); g.scale(-1, 1); g.fillText('AMBULANZA', 0, 0); g.restore();   // read in the mirror
-    g.fillStyle = '#ff6a13'; g.fillRect(0, h * 0.66, w, h * 0.08); g.fillStyle = '#e8e4c8'; g.fillRect(w * 0.06, h * 0.78, w * 0.18, h * 0.08); g.fillRect(w * 0.76, h * 0.78, w * 0.18, h * 0.08); g.fillStyle = '#2a2a2a'; g.fillRect(w * 0.3, h * 0.78, w * 0.4, h * 0.12);
+    // Upper half on the raked windshield, lower half on the bonnet and grille.
+    g.fillStyle = '#f6f6f2'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#202931'; g.fillRect(4, 3, 120, 59);
+    const sky = g.createLinearGradient(0, 5, 0, 60);
+    sky.addColorStop(0, '#2a3947'); sky.addColorStop(.58, '#758a94'); sky.addColorStop(.65, '#44535d'); sky.addColorStop(1, '#242830');
+    g.fillStyle = sky; g.fillRect(7, 6, 114, 51);
+    for (const x of [21, 74]) {
+      g.fillStyle = '#27313a8f'; g.fillRect(x, 25, 29, 29);
+      g.strokeStyle = '#151c21'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 8, 57); g.lineTo(x + 30, 48); g.stroke();
+    }
+    g.fillStyle = '#d4202c'; g.font = 'bold 15px Arial, sans-serif'; g.textAlign = 'center'; g.save(); g.translate(64, 81); g.scale(-1, 1); g.fillText('AMBULANZA', 0, 0); g.restore();
+    g.fillStyle = '#ff6a13'; g.fillRect(0, 85, w, 7); g.fillStyle = '#333b40'; g.fillRect(0, 94, w, 34);
+    g.fillStyle = '#0d1015'; g.fillRect(30, 90, 68, 26); g.fillStyle = '#869096';
+    for (let y = 92; y < 115; y += 5) g.fillRect(31, y, 66, 1);
+    for (const x of [5, 100]) {
+      g.fillStyle = '#eef0de'; g.fillRect(x, 93, 23, 9); g.fillRect(x + 7, 116, 9, 3);
+      g.fillStyle = '#6899cf'; g.fillRect(x + 4, 106, 14, 4);
+    }
+    g.fillStyle = '#ebebe6'; g.fillRect(49, 116, 30, 7);
   });
 }
 
@@ -111,8 +169,8 @@ function fitText(g, text, x, y, maxW, size, weight = 'bold') {
   g.fillText(text, x, y);
 }
 // the name board: 512 x 128, white, a blue frame, the emblem on the left, the two lines of the name, the strip of EU logos along the foot
-function paintSign(o) {
-  const [top, main] = signLines(o), uni = o.k === 'uni';
+function paintSign(o, [top, main]) {
+  const uni = o.k === 'uni';
   if (o.k === 'hosp') return (g, w, h) => {   // a hospital's board: white letters on the blue of the health service, a white H on the left
     g.fillStyle = '#1e4f95'; g.fillRect(0, 0, w, h); g.strokeStyle = '#f2f4f7'; g.lineWidth = 4; g.strokeRect(6, 6, w - 12, h - 12);
     g.fillStyle = '#f2f4f7'; g.fillRect(22, 22, 70, h - 44); g.fillStyle = '#1e4f95'; g.fillRect(36, 34, 12, h - 68); g.fillRect(66, 34, 12, h - 68); g.fillRect(36, h / 2 - 6, 42, 12);
@@ -139,10 +197,26 @@ function paintSign(o) {
   };
 }
 
+// Separate entrances can share the same printed board. Use the actual
+// printed lines and layout so a shared name never changes the emblem.
+const printedBoards = new Map();
+function schoolBoard(o, idx) {
+  const lines = signLines(o);
+  const layout = o.k === 'hosp' || o.k === 'uni' ? o.k : 'school';
+  const label = JSON.stringify([layout, ...lines]);
+  let key = printedBoards.get(label);
+  if (!key) {
+    key = 'schSign' + idx;
+    defMat(key, 512, 128, [1, 1], paintSign(o, lines), { roughness: 0.55 });
+    printedBoards.set(label, key);
+  }
+  return key;
+}
+
 function* buildSchool(o, idx) {
   mats();
   const seed = seedOf(o.osm), r = RNG(seed), rail = RAIL_COL[seed % RAIL_COL.length], wallC = WALL_COL[(seed >> 4) % WALL_COL.length];
-  const signKey = 'schSign' + idx; defMat(signKey, 512, 128, [1, 1], paintSign(o), { roughness: 0.55 });
+  const signKey = schoolBoard(o, idx);
   begin(groundY(o.x, o.z));
   // ---- the railing round the plot ----
   const gate = o.gate, GATE_W = o.k === 'uni' || o.k === 'hosp' ? 6 : 4.4, WH = 0.6 + ((seed >> 9) % 8) * 0.1, BH = 1.1 + ((seed >> 13) % 4) * 0.15;   // wall 0.6 to 1.3 m, bars 1.1 to 1.55 m
@@ -155,7 +229,9 @@ function* buildSchool(o, idx) {
       if (nearGate(mx, mz)) continue;
       const ga = groundY(ax, az), gc = groundY(cx, cz), lo = Math.min(ga, gc), y = (ga + gc) / 2;
       const ux = (cx - ax) / L, uz = (cz - az) / L, M = frame(mx, y, mz, -uz, ux);
-      bx('schPlaster', M, -L / 2 - 0.01, L / 2 + 0.01, lo - y - 0.3, WH, -0.13, 0.13, { c: wallC, noao: true, uvo: [i * 0.37, 0] });
+      const bottom = lo - y - .3;
+      part('schPlaster', wallSection, { M, p: [0, bottom, 0], s: [L + .02, WH - bottom, .26], c: wallC,
+        noao: true, uv: 'keep', uvk: [L / 3, 1], uvo: [i * .37, 0] });
       bx('flat', M, -L / 2 - 0.02, L / 2 + 0.02, WH, WH + 0.07, -0.16, 0.16, { c: '#bfb8aa', noao: true });   // the coping
       panel('schBars', L, BH, { M, p: [0, WH + 0.07, 0], c: rail, uvk: [L / 0.95, 1] });
       if (i % 4 === 0) bx('flat', M, -L / 2 - 0.2, -L / 2 + 0.2, WH, WH + BH + 0.1, -0.2, 0.2, { c: wallC });   // a pillar every other bay
@@ -182,7 +258,7 @@ function* buildSchool(o, idx) {
       bx('flat', M, hw - 0.9, hw - 0.5, 0, 1.0, -1.4, -1.0, { c: '#d8c23a' });
       bx('schBoom', M, -hw + 0.6, hw - 0.7, 0.95, 1.05, -1.25, -1.15, { c: '#ffffff', noao: true });
       bx('flat', M, -hw - 2.4, -hw - 0.4, 0, 2.5, -3.2, -1.2, { c: '#cfc9bc' }); bx('flat', M, -hw - 2.5, -hw - 0.3, 2.5, 2.65, -3.3, -1.1, { c: '#8d8a84', noao: true });
-      bx('glass', M, -hw - 2.3, -hw - 0.5, 1.0, 2.2, -1.22, -1.18, { c: '#3d4a52', noao: true });
+      panel('schDoor', 1.8, 1.2, { M, p: [-hw - 1.4, 1, -1.18], uvk: [1, .48], uvo: [0, .52] });
     }
   }
   yield* pauseModel();
@@ -196,7 +272,7 @@ function* buildSchool(o, idx) {
     // the door: an aluminium-framed glass double door on two steps, under a concrete canopy
     bx('flat', M, -1.6, 1.6, -0.3, 0.16, 0.0, 0.9, { c: '#bdb7aa' }); bx('flat', M, -1.6, 1.6, -0.3, 0.32, 0.0, 0.5, { c: '#c6c0b3' });
     bx('flat', M, -1.35, 1.35, 0.3, 2.75, 0.0, 0.06, { c: '#8f9396', noao: true });
-    bx('glass', M, -1.25, -0.04, 0.38, 2.65, 0.06, 0.08, { c: '#3d4a52', noao: true }); bx('glass', M, 0.04, 1.25, 0.38, 2.65, 0.06, 0.08, { c: '#3d4a52', noao: true });
+    panel('schDoor', 2.5, 2.27, { M, p: [0, .38, .08] });
     bx('flat', M, -1.8, 1.8, doorY - 0.35, doorY - 0.2, 0.02, 1.3, { c: '#8d8a84', noao: true });
     if (bh > 4.5 && o.k !== 'hosp') {
       const flags = o.k === 'uni' || o.pv ? ['schFlagIT', 'schFlagEU'] : ['schFlagIT', 'schFlagEU', 'schFlagSIC'];
@@ -237,16 +313,31 @@ function emergency(o, r) {
   bx('schSignBack', M, -2.6, 2.6, 3.95, 4.75, CD - 0.3, CD - 0.1, { c: '#a01820', noao: true });
   panel('schPS', 5.1, 0.76, { M, p: [0, 3.97, CD - 0.08] });
   panel('schPS', 3.6, 0.54, { M, p: [0, 3.0, 0.07] });   // and over the doors
-  bx('glass', M, -1.4, 1.4, 0.05, 2.6, 0.02, 0.08, { c: '#3d4a52', noao: true });
+  panel('schDoor', 2.8, 2.55, { M, p: [0, .05, .08] });
   bx('flat', M, -CW, CW, -0.3, 0.12, 0, CD, { c: '#6d6d6a' });   // the bay's asphalt apron, a touch raised
   // the ambulance: a white van box body, nose out to the street
-  const ax = (r() - 0.5) * 2.2, A = (x0, x1, y0, y1, z0, z1, c, k = 'flat') => bx(k, M, ax + x0, ax + x1, y0, y1, z0, z1, { c, noao: true });
-  A(-1.0, 1.0, 0.45, 2.55, 0.8, 4.4, '#f6f6f2', 'flat'); A(-1.0, 1.0, 0.45, 1.75, 4.4, 5.7, '#f6f6f2');   // the box and the cab
-  A(-0.95, 0.95, 1.75, 2.35, 4.4, 5.05, '#2b3238', 'glass');   // the windscreen
-  panel('schAmbSide', 4.9, 2.1, { M, p: [ax + 1.005, 0.45, 3.25], ry: PI / 2 }); panel('schAmbSide', 4.9, 2.1, { M, p: [ax - 1.005, 0.45, 3.25], ry: -PI / 2 });
-  panel('schAmbFront', 2.0, 1.3, { M, p: [ax, 0.45, 5.705] });
-  A(-0.7, 0.7, 2.55, 2.72, 4.0, 4.35, '#2a6fd6', 'glass');   // the blue light bar
-  for (const [wx, wz] of [[-0.9, 1.6], [0.9, 1.6], [-0.9, 4.8], [0.9, 4.8]]) cyl('dark', 0.36, 0.36, 0.26, 8, { M, p: [ax + wx + 0.13, 0.36, wz], rz: PI / 2, c: '#202020', noao: true });
+  const ax = (r() - 0.5) * 2.2, A = (x0, x1, y0, y1, z0, z1, c) => bx('flat', M, ax + x0, ax + x1, y0, y1, z0, z1, { c, noao: true });
+  A(-1, 1, .48, 2.55, .8, 4.05, '#f6f6f2');
+  A(-1, 1, .48, 1.44, 4.05, 5.7, '#f6f6f2');
+  for (const side of [-1, 1]) {
+    panel('schAmbSide', 3.25, 2.07, { M, p: [ax + side * 1.005, .48, 2.425], ry: side * PI / 2 });
+    const x = side * 1.005;
+    const band = (y, h, c) => panel('flat', 1.65, h, { M, p: [ax + x, y, 4.875], ry: side * PI / 2, c });
+    band(.48, .28, '#46494b'); band(1.225, .215, '#ff6a13'); band(1.095, .095, '#1e4f95');
+    A(x - .09, x + .09, 1.46, 1.77, 4.94, 5.1, '#282e32');
+  }
+  const cab = new THREE.Shape();
+  cab.moveTo(0, 0); cab.lineTo(1.35, 0); cab.lineTo(.9, .94); cab.lineTo(0, .94); cab.closePath();
+  extrude('flat', cab, 1.96, { M, p: [ax + .98, 1.44, 4.05], ry: -PI / 2, c: '#35434d', noao: true });
+  A(-1, 1, 2.38, 2.48, 4.05, 4.96, '#f6f6f2');
+  panel('schAmbFront', 1.96, Math.hypot(.45, .94), { M, p: [ax, 1.44, 5.405], rx: -Math.atan2(.45, .94), uvk: [1, .5], uvo: [0, .5] });
+  panel('schAmbFront', 2, .96, { M, p: [ax, .48, 5.705], uvk: [1, .5] });
+  A(-.74, .74, 2.48, 2.64, 4.5, 4.78, '#2779cb');
+  A(-.25, .25, 2.48, 2.64, 4.49, 4.79, '#e0ebe9');
+  for (const wx of [-1, 1]) for (const wz of [1.6, 4.8]) {
+    cyl('dark', .38, .38, .26, 10, { M, p: [ax + wx * .93 + .13, .5, wz], rz: PI / 2, c: '#202020', noao: true });
+    part('flat', hub, { M, p: [ax + wx * 1.066, .5, wz], ry: wx * PI / 2, c: '#afb4b3', noao: true });
+  }
 }
 
 // the railing's collision: the same runs, less the gate opening, as wall segments for src/city/world.js

@@ -65,6 +65,25 @@ export function* decodeSteps(buf, ms, budget = null) {
       case 14: {
         const n = rL(), mode = buf[pt++], d = mode & 7, stride = (mode >> 3) & 3, hs = ((mode >> 5) & 3) * 2, order = mode >> 7;
         const q = new Array(n);
+        // Heights (stride 1) and XY paths (stride 2) in tenths, first
+        // differences and no header. Keep exact integer predictors and
+        // write each scaled value once. Read short deltas in the hot loop.
+        if (mode === 9 || mode === 17) {
+          let x = 0, y = 0;
+          for (let i = 0; i < n; i++) {
+            const b = buf[pv];
+            let delta;
+            if (b < 128) { pv++; delta = (b >>> 1) ^ -(b & 1); }
+            else if (buf[pv + 1] < 128) {
+              const v = (b & 127) | (buf[pv + 1] << 7); pv += 2;
+              delta = (v >>> 1) ^ -(v & 1);
+            } else delta = rV();
+            const next = x + delta;
+            q[i] = next / 10;
+            x = mode === 9 ? next : y; y = next;
+          }
+          return q;
+        }
         for (let i = 0; i < hs; i++) q[i] = rV();
         if (!stride) for (let i = hs; i < n; i++) q[i] = rV();
         else if (!order) for (let i = hs; i < n; i++) q[i] = rV() + (i - stride >= hs ? q[i - stride] : 0);

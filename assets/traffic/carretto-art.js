@@ -10,6 +10,14 @@ const RED = '#c0261c', YEL = '#eab81c', BLUE = '#274f94', GRN = '#2c7a45', WHT =
 function frame(g, x, y, w, h) {   // a gilded frame with a red inner line
   g.fillStyle = GOLD; g.fillRect(x, y, w, 4); g.fillRect(x, y + h - 4, w, 4); g.fillRect(x, y, 4, h); g.fillRect(x + w - 4, y, 4, h);
   g.fillStyle = RED; g.fillRect(x + 4, y + 4, w - 8, 2); g.fillRect(x + 4, y + h - 6, w - 8, 2); g.fillRect(x + 4, y + 4, 2, h - 8); g.fillRect(x + w - 6, y + 4, 2, h - 8);
+  for(const a of [x+7,x+w-7])for(const b of [y+7,y+h-7]){
+    poly(g,[[a-7,b],[a,b-7],[a+7,b],[a,b+7]],BLUE);
+    g.fillStyle=GOLD;g.beginPath();g.arc(a,b,3.5,0,2*Math.PI);g.fill();
+  }
+  for(let i=0;i<11;i++){
+    const u=x+16+(w-32)*i/10;
+    for(const v of [y+2,y+h-2])poly(g,[[u-4,v],[u,v-2],[u+4,v],[u,v+2]],i%2?RED:GRN);
+  }
 }
 function poly(g, pts, c) { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); }
 function rider(g, x, y, k, horseCol, armour, plume, shield, dir = 1) {   // a knight on a horse, feet of the horse at y, facing dir (1 = right); k scales
@@ -85,6 +93,12 @@ export function paintCarretto() {
   for (let i = 0; i < 3; i++) { const x = 6 + i * 168, y = 6, w = 162, h = 116; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); [duel, harbour, etna][i](g, x, y, w, h); g.restore(); frame(g, x, y, w, h); }
   g.save(); g.beginPath(); g.rect(0, 128, 256, 128); g.clip(); trinacria(g, 6, 134, 244, 116); g.restore();
   g.save(); g.beginPath(); g.rect(256, 128, 256, 128); g.clip(); backBoard(g, 262, 134, 244, 116); g.restore();
+  // Thin painted grain and a broken varnish highlight. Kept on the shared
+  // atlas so the moving and stationary carts still use one texture.
+  for(let y=0;y<256;y+=2){
+    g.fillStyle=y%6?'rgba(65,28,8,.066)':'rgba(255,241,176,.09)';
+    for(let x=0;x<512;x+=97)g.fillRect(x+(y*13+x)%29,y,49+(y+x)%36,1);
+  }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
   return t;
 }

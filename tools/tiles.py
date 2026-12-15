@@ -1202,6 +1202,30 @@ def ring_flat(coords):
     return [round(c, 1) for p in list(coords)[:-1] for c in p[:2]]
 
 
+def vigliena_crossing(st):
+    """Restore asphalt between the four existing road mouths. Leave the fountain aprons
+    and narrow pedestrian strips in paving. See survey ce01, ce03–05 and docs/TILES.md."""
+    from shapely.geometry import Polygon
+    # Local metres from the game tile edges of the incoming carriageways.
+    crossing = Polygon([(10, -7.3), (11.8, -8.2), (16.2, -10.5), (22, -5),
+                        (27.8, -6.7), (30.8, 0), (26.4, 6), (26.8, 14.4),
+                        (21.9, 17.1), (15, 12.8), (7.1, 14.8), (4.9, 10.3),
+                        (2.8, 5.8), (9, 1)])
+    keep = []
+    for rings in st['paving']:
+        def pairs(r):
+            return list(zip(r[::2], r[1::2]))
+        poly = Polygon(pairs(rings[0]), [pairs(r) for r in rings[1:]])
+        if not poly.intersects(crossing) or poly.intersection(crossing).area < 0.1:
+            keep.append(rings)
+            continue
+        for layer, part in [(keep, poly.difference(crossing)), (st['asphalt'], poly.intersection(crossing))]:
+            for piece in polys_of(part):
+                if piece.area > 0.1:
+                    layer.append([ring_flat(piece.exterior.coords)] + [ring_flat(r.coords) for r in piece.interiors])
+    st['paving'] = keep
+
+
 def chunked(geom, tx0, tz0):
     """Cut a layer into cells aligned to the tile origin, densified: [[outer, hole, ...], ...]."""
     import shapely
@@ -1676,6 +1700,8 @@ def tile_payload(i, j):
         counts[a["k"]] = counts.get(a["k"], 0) + 1
 
     st = streets_for_tile(tx0, tz0)
+    if i == 0 and j in (-1, 0):
+        vigliena_crossing(st)
     has_streets = any(st.get(k) for k in ("asphalt", "paving", "raised", "verge", "median", "green", "water", "sand", "curbs"))
     near = G["near_for"](i, j)
     tr, rail = (G["tram"].tile(tx0, tz0, T) if G.get("tram") is not None else (None, []))

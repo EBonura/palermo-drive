@@ -1,4 +1,4 @@
-// Outskirts lane "centro-nord", sports grounds (12 Dec 2026). Every mapped pitch of the comune (OSM leisure=pitch with its sport tag, 410 of them, src/landmarks/out-sport-data.js, baked by
+// Outskirts lane "centro-nord", sports grounds (12 Dec 2026). Every mapped pitch of the comune (OSM leisure=pitch with its sport tag, 401 of them, src/landmarks/out-sport-data.js, baked by
 // ~/.cache/palermo-drive/outskirts/centro-nord/sport/bake.py) is drawn as a flat surface in the colour the Esri aerial shows at its middle (dark synthetic turf, grass, dust, terracotta clay, blue
 // or red hard court), with the white lines of its sport, goals, nets and posts; small-sided pitches, tennis and padel courts get a fence (posts and rails), and a pitch mapped lit=yes gets
 // four floodlight masts. One landmark entry per 500 m tile that holds pitches, one merged mesh with vertex colours, one draw call per tile, nothing per frame.
@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { groundY } from './lmc-kit.js';
 import { TREE_CLEAR } from '../props/tree-clear.js';
+import { courtAtlas, COURT_UV } from '../stadium/court-atlas.js';
 import { SPORT } from './out-sport-data.js';
 
 const T = 500;
@@ -18,8 +19,14 @@ const WHITE = new THREE.Color('#eeeeea'), FENCE = new THREE.Color('#56625a'), ST
 const SL = 0.04, LL = 0.16;   // surface and line lift over the ground (the material pulls both forward as well)
 
 class Mesh {
-  constructor() { this.p = []; this.c = []; this.i = []; this.n = 0; }
-  v(x, y, z, c) { this.p.push(x, y, z); this.c.push(c.r, c.g, c.b); return this.n++; }
+  constructor() { this.p = []; this.c = []; this.uv = []; this.i = []; this.n = 0; }
+  v(x, y, z, c, uv, u, v) {
+    this.p.push(x, y, z);
+    this.c.push(Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255));
+    if (uv) this.uv.push(Math.round((uv[0] + uv[2] * u) * 128), Math.round((uv[1] + uv[3] * v) * 256));
+    else this.uv.push(57344, 61440);   // untextured swatch at (448, 240)
+    return this.n++;
+  }
   tri(a, b, c) { this.i.push(a, b, c); }
   quad(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
   // a flat ribbon on the ground from (x0,z0) to (x1,z1), w wide, followed over the ground in steps
@@ -50,7 +57,9 @@ class Mesh {
   // a thin double-sided upright strip between two points
   strip(x0, z0, x1, z1, y0, h, c) {
     const g0 = groundY(x0, z0), g1 = groundY(x1, z1);
-    const a = this.v(x0, g0 + y0, z0, c), b = this.v(x1, g1 + y0, z1, c), d = this.v(x1, g1 + y0 + h, z1, c), e = this.v(x0, g0 + y0 + h, z0, c);
+    const net = c === NET ? COURT_UV.net : null;
+    const a = this.v(x0, g0 + y0, z0, c, net, 0, 0), b = this.v(x1, g1 + y0, z1, c, net, 1, 0);
+    const d = this.v(x1, g1 + y0 + h, z1, c, net, 1, 1), e = this.v(x0, g0 + y0 + h, z0, c, net, 0, 1);
     this.quad(a, b, d, e); this.quad(a, e, d, b);
   }
   // a post as two crossed upright quads
@@ -61,21 +70,27 @@ class Mesh {
   }
   geometry() {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Uint8BufferAttribute(this.c, 3, true));
+    g.setAttribute('uv', new THREE.Uint16BufferAttribute(this.uv, 2, true));
     const P = this.p, I = this.i;   // every flat triangle faces up (the ground pieces were written in any order)
     for (let k = 0; k < I.length; k += 3) {
       const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3, ux = P[b] - P[a], uz = P[b + 2] - P[a + 2], wx = P[c] - P[a], wz = P[c + 2] - P[a + 2];
-      const ny = uz * wx - ux * wz, ln = Math.hypot(ux, P[b + 1] - P[a + 1], uz) * Math.hypot(wx, P[c + 1] - P[a + 1], wz) || 1;
-      if (Math.abs(ny) / ln > 0.9 && ny < 0) { const t = I[k + 1]; I[k + 1] = I[k + 2]; I[k + 2] = t; }
+      // Upright strips have zero projected area. Flip both triangles
+      // of a ground patch, even when a long diagonal makes it very thin.
+      if (uz * wx < ux * wz) { const t = I[k + 1]; I[k + 1] = I[k + 2]; I[k + 2] = t; }
     }
-    g.setIndex(I); g.computeVertexNormals();
-    const nr = g.attributes.normal; for (let k = 0; k < nr.count; k++) nr.setXYZ(k, 0, 1, 0);   // the lit side is up for everything: flat grounds, thin posts and rails alike
+    g.setIndex(I);
+    // Lighting already uses +Y everywhere. Avoid computing and overwriting
+    // an entire float normal buffer on every tile build.
+    const up = new Int8Array(this.n * 3);
+    for (let k = 1; k < up.length; k += 3) up[k] = 127;
+    g.setAttribute('normal', new THREE.Int8BufferAttribute(up, 3, true));
     g.computeBoundingBox(); g.computeBoundingSphere(); return g;
   }
 }
 
 let MAT = null;
-const material = () => MAT || (MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+const material = () => MAT || (MAT = new THREE.MeshStandardMaterial({ map: courtAtlas(), alphaTest: .65, vertexColors: true, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
 
 const tint = (hex, k) => { const c = new THREE.Color(hex); c.multiplyScalar(k); return c; };
 const hash = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -85,10 +100,12 @@ function frame(p) {
   const [, , x, z, th, L, W] = p, c = Math.cos(th), s = Math.sin(th);
   return { L, W, at: (u, v) => [x + c * u - s * v, z + s * u + c * v], ux: c, uz: s, x, z };
 }
-function surface(M, f, col) {
+function surface(M, f, col, srf) {
+  const uv = srf === 'G' ? COURT_UV.grass : srf === 'T' ? COURT_UV.synthetic : srf === 'C' || srf === 'S' ? COURT_UV.dirt : COURT_UV.court;
+  col.multiplyScalar(1.13);
   const nu = Math.max(1, Math.ceil(f.L / 20)), nv = Math.max(1, Math.ceil(f.W / 20)), id = [];
   for (let a = 0; a <= nu; a++) for (let b = 0; b <= nv; b++) {
-    const [x, z] = f.at(-f.L / 2 + f.L * a / nu, -f.W / 2 + f.W * b / nv); id.push(M.v(x, groundY(x, z) + SL, z, col));
+    const [x, z] = f.at(-f.L / 2 + f.L * a / nu, -f.W / 2 + f.W * b / nv); id.push(M.v(x, groundY(x, z) + SL, z, col, uv, a / nu, b / nv));
   }
   for (let a = 0; a < nu; a++) for (let b = 0; b < nv; b++) { const i = a * (nv + 1) + b; M.quad(id[i], id[i + 1], id[i + nv + 2], id[i + nv + 1]); }
 }
@@ -174,9 +191,16 @@ function stadium(f, a, R) {
 // a ring of width w (w >= R fills the stadium)
 function ring(M, f, a, R, w, col, lift) {
   const P = stadium(f, a, R), id = [];
+  const field = w >= R, uv = col === WHITE ? null : field ? COURT_UV.dirt : COURT_UV.track;
+  if (uv) col.multiplyScalar(field ? 1.13 : 1.18);
   for (const q of P) {
-    const [x1, z1] = f.at(q[0], q[1]), [x0, z0] = f.at(q[0] - q[2] * Math.min(w, R), q[1] - q[3] * Math.min(w, R));
-    id.push([M.v(x1, groundY(x1, z1) + lift, z1, col), M.v(x0, groundY(x0, z0) + lift, z0, col)]);
+    const vertex = t => {
+      const u = q[0] - t * q[2] * Math.min(w, R), v = q[1] - t * q[3] * Math.min(w, R);
+      const [x, z] = f.at(u, v);
+      return M.v(x, groundY(x, z) + lift, z, col, uv,
+        field ? .5 + .5 * u / (a + R) : id.length % 2, field ? .5 + .5 * v / R : t);
+    };
+    id.push([vertex(0), vertex(1)]);
   }
   for (let k = 0; k < id.length; k++) { const A = id[k], B = id[(k + 1) % id.length]; M.quad(A[0], A[1], B[1], B[0]); }
 }
@@ -184,9 +208,10 @@ const fanPoly = (M, pts0, col, lift, coarse) => {
   const pts = []; for (let i = 0; i < pts0.length; i++) { const a = pts0[i], b = pts0[(i + 1) % pts0.length], n = coarse ? 1 : Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 9)); for (let k = 0; k < n; k++) pts.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }   // a star-shaped ground piece from its middle outwards in rings of about 10 m, so it follows the ground like the rest
   let cx = 0, cz = 0; for (const p of pts) { cx += p[0] / pts.length; cz += p[1] / pts.length; }
   let R = 0; for (const p of pts) R = Math.max(R, Math.hypot(p[0] - cx, p[1] - cz));
-  const n = coarse ? 1 : Math.max(1, Math.ceil(R / 10)), c = M.v(cx, groundY(cx, cz) + lift, cz, col); let prev = null;
+  col.multiplyScalar(1.13);
+  const n = coarse ? 1 : Math.max(1, Math.ceil(R / 10)), c = M.v(cx, groundY(cx, cz) + lift, cz, col, COURT_UV.dirt, .5, .5); let prev = null;
   for (let r = 1; r <= n; r++) {
-    const t = r / n, cur = pts.map(p => { const x = cx + (p[0] - cx) * t, z = cz + (p[1] - cz) * t; return M.v(x, groundY(x, z) + lift, z, col); });
+    const t = r / n, cur = pts.map(p => { const x = cx + (p[0] - cx) * t, z = cz + (p[1] - cz) * t; return M.v(x, groundY(x, z) + lift, z, col, COURT_UV.dirt, .5 + .5 * (x - cx) / R, .5 + .5 * (z - cz) / R); });
     for (let k = 0; k < cur.length; k++) { const k2 = (k + 1) % cur.length; if (prev) M.quad(prev[k], prev[k2], cur[k2], cur[k]); else M.tri(c, cur[k], cur[k2]); }
     prev = cur;
   }
@@ -240,13 +265,13 @@ function drawPitch(M, p) {
   if (BIG[kind] && L * W > BIG[kind]) {   // several courts mapped as one area: each cell its own surface, lines and fence, with a gap of bare ground between them
     for (const q of cells(p)) {
       q[5] -= 0.8; q[6] -= 0.8; const f = frame(q), alt = kind === 'p' && srf !== 'K' ? ((Math.round(q[2] * 0.7 + q[3] * 1.3)) & 1 ? '#a24336' : '#31589f') : COL[srf];
-      surface(M, f, tint(alt || COL.G, 0.94 + 0.12 * hash(q[2], q[3])));
+      surface(M, f, tint(alt || COL.G, 0.94 + 0.12 * hash(q[2], q[3])), srf);
       if (kind === 't') { tennis(M, f); fence(M, f, 3.6, 0.4); } else if (kind === 'p') { padel(M, f); fence(M, f, 4, 0.4); } else if (kind === 'b') basket(M, f); else volley(M, f);
     }
     return;
   }
   const f = frame(p);
-  surface(M, f, tint(COL[srf] || COL.G, 0.94 + 0.12 * hash(x, z)));
+  surface(M, f, tint(COL[srf] || COL.G, 0.94 + 0.12 * hash(x, z)), srf);
   if (kind === 'F') soccer(M, f, true);
   else if (kind === 'f') { soccer(M, f, false); fence(M, f, 4.5); }
   else if (kind === 't') { tennis(M, f); fence(M, f, 3.6); }

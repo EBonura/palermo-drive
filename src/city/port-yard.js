@@ -1,6 +1,6 @@
 // The Cantieri Navali shipyard and the ro-ro quays of the port of Palermo (outskirts lane ovest, 12 Dec 2026): what makes the northern waterfront recognisable from a distance.
 // Built once for the whole map like src/city/skyline.js, so the cranes show from anywhere (the landmark models and the quay props only exist inside the 450 m of full detail).
-//   cranes     luffing tower cranes of the shipyard and yellow harbour cranes of the ferry quays, one merged mesh each (about 400 triangles), re-seated when their tile arrives
+//   cranes     luffing tower cranes of the shipyard and yellow harbour cranes of the ferry quays, one merged mesh each (shared indexed geometry per kind), re-seated when their tile arrives
 //   ship       one hull in the flooded dock beside the empty one (a plain white cruise hull, no names, no logos)
 //   aprons     the dark asphalt of the ferry quays and the trailer lots (the ground there is bleached sand in the game; Mapillary 292187089155504, 194387225863309 show grey-blue tarmac)
 //   basin      the empty dock (bacino) is a water basin with stone walls: dockCarve() lowers the terrain inside it (called by quays.js carve), the walls and copings are drawn here
@@ -10,30 +10,17 @@
 // guesses from the trestle and the jib in the Commons photo, 55 to 75 m to the tip), the exact boom headings (read from the aerial, the booms swing), whether the hull is there
 // habitually (the aerial shows a cruise ship in dock; it is one instance, drawn once).
 import * as THREE from 'three';
+import { freightAtlas } from '../props/freight-atlas.js';
+import { craneGeometry } from './yard-cranes.js';
+import { finishHull, shipFinish } from './ship-finish.js';
+import { dockLining } from './dock-lining.js';
+import { releaseCanvas } from '../render/texture-engine.js';
+import { BASIN, DECK, FLOOR, DECK_W } from './dock-ground.js';
+export { WATER_HOLES, dockCarve } from './dock-ground.js';
 import { groundY } from '../core/core.js';
 
 const T = 500;
-// ---- the empty dock (water basin), game metres, read off the aerial ----
-const BASIN = [[747.5, -2695], [794.6, -2698.3], [887.2, -2402.5], [830.4, -2383], [791.7, -2500]];
-const BB = [Math.min(...BASIN.map(p => p[0])) - 14, Math.min(...BASIN.map(p => p[1])) - 14, Math.max(...BASIN.map(p => p[0])) + 14, Math.max(...BASIN.map(p => p[1])) + 14];
-export const WATER_HOLES = [BASIN.flat()];   // flooded basins the coastline mask paints as water (src/environment/sea.js)
-const DECK = 1.6, FLOOR = -7, DECK_W = 6, BLEND = 8;
-export function dockCarve(x, z, y) {
-  if (x < BB[0] || x > BB[2] || z < BB[1] || z > BB[3]) return y;
-  let inside = false, best = 1e9;
-  for (let i = 0, j = BASIN.length - 1; i < BASIN.length; j = i, i++) {
-    const [xi, zi] = BASIN[i], [xj, zj] = BASIN[j];
-    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
-    const dx = xj - xi, dz = zj - zi, t = Math.max(0, Math.min(1, ((x - xi) * dx + (z - zi) * dz) / (dx * dx + dz * dz))), d = Math.hypot(x - xi - dx * t, z - zi - dz * t);
-    if (d < best) best = d;
-  }
-  if (inside) return best < 2 ? FLOOR * (best / 2) + DECK * (1 - best / 2) : FLOOR;
-  if (best < DECK_W) return DECK;
-  if (best < DECK_W + BLEND) { const t = (best - DECK_W) / BLEND, s = t * t * (3 - 2 * t); return DECK * (1 - s) + y * s; }
-  return y;
-}
-
-// ---- small geometry helpers: everything is boxes and struts, merged with vertex colours ----
+// ---- simple hull and basin geometry, merged with vertex colours ----
 class Soup {
   constructor() { this.p = []; this.n = []; this.c = []; }
   tri(a, b, c, col) { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; for (const q of [a, b, c]) { this.p.push(q[0], q[1], q[2]); this.n.push(nx, ny, nz); this.c.push(col.r, col.g, col.b); } }
@@ -46,39 +33,15 @@ class Soup {
     q(P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1)); q(P(-1, -1, 1), P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1));
     q(P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1)); q(P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1));
   }
-  // an upright box (axis aligned in the crane's frame)
+  // an upright box (axis aligned in local coordinates)
   box(x, y, z, sx, sy, sz, col) { this.obox([x, y + sy / 2, z], [sx / 2, sy / 2, sz / 2], [1, 0, 0], [0, 1, 0], [0, 0, 1], col); }
-  // a thin bar from a to b
-  strut(a, b, t, col) {
-    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d) || 1, w = [d[0] / L, d[1] / L, d[2] / L];
-    let u = Math.abs(w[1]) < 0.95 ? [-w[2], 0, w[0]] : [1, 0, 0]; const ul = Math.hypot(...u); u = [u[0] / ul, u[1] / ul, u[2] / ul];
-    const v = [w[1] * u[2] - w[2] * u[1], w[2] * u[0] - w[0] * u[2], w[0] * u[1] - w[1] * u[0]];
-    this.obox([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], [t / 2, t / 2, L / 2], u, v, w, col);
-  }
   geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); return g; }
 }
 const col = h => new THREE.Color(h);
 
-// A luffing tower crane in its own frame: +z is where the jib points, y up, the foot at the origin. Thick members only (they must read from a kilometre):
+// A luffing tower crane in its own frame: +z is where the jib points, y up, the foot at the origin. Wide chords carry the silhouette:
 // a four-legged tapering trestle, a big slewing machinery house, a box-truss jib with cross pieces, a counterweight and a backstay. Pale grey with rust tint as in the Commons photo.
 //   Ht trestle height, G half gauge at the foot, Lj jib length, ang jib elevation (rad), body / accent / rust colours.
-function crane(S, { Ht, G, Lj, ang, body, accent, rust = '#9a7a63' }) {
-  const B = col(body), A = col(accent), R = col(rust), top = G * 0.36, k = G / 7;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) S.strut([sx * G, 0, sz * G], [sx * top, Ht, sz * top], 1.5 * k, B);        // four splayed legs
-  for (const f of [0.22, 0.48, 0.74]) { const h = Ht * f, g = G + (top - G) * f, t = 1.0 * k; S.box(0, h - t / 2, g, 2 * g, t, t, B); S.box(0, h - t / 2, -g, 2 * g, t, t, B); S.box(g, h - t / 2, 0, t, t, 2 * g, B); S.box(-g, h - t / 2, 0, t, t, 2 * g, B); }
-  for (const [f0, f1] of [[0, 0.22], [0.22, 0.48], [0.48, 0.74]]) { const g0 = G + (top - G) * f0, g1 = G + (top - G) * f1; for (const sz of [-1, 1]) { S.strut([-g0, Ht * f0, sz * g0], [g1, Ht * f1, sz * g1], 0.7 * k, B); S.strut([g0, Ht * f0, sz * g0], [-g1, Ht * f1, sz * g1], 0.7 * k, B); } }   // cross bracing on two faces
-  S.box(0, Ht, 0, top * 2 + 4, 1.6, top * 2 + 4, R);                                                                                // the slewing ring
-  S.box(0, Ht + 1.6, -top * 0.9, top * 2 + 4, 6.5, top * 2 + 9, B);                                                                   // machinery house
-  S.box(0, Ht + 1.6 + 6.5, -top * 0.9, top * 2 + 1, 1.2, top * 2 + 7, R);                                                          // its roof
-  S.box(0, Ht + 2.4, top * 1.9, 4.6, 5.5, 4.6, A);                                                                                  // the cab in front, offset
-  S.box(0, Ht + 1.6, -top * 3.6, top * 2 + 2, 5, 5, R);                                                                             // counterweight
-  const pv = [0, Ht + 5, top * 1.8], tip = [0, pv[1] + Math.sin(ang) * Lj, pv[2] + Math.cos(ang) * Lj], w = 1.7 * Math.max(1, k * 0.8);   // the jib: a box truss of four chords
-  for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const off = (x, y, e) => [x + sx * w, y + sy * w * 0.7, e]; S.strut(off(0, pv[1], pv[2]), off(0, tip[1] - w * 0.3 * (1 - Math.abs(sy)), tip[2]), 0.9 * k + 0.2, A); }
-  for (let i = 1; i <= 8; i++) { const f = i / 8.5, y = pv[1] + (tip[1] - pv[1]) * f, z = pv[2] + (tip[2] - pv[2]) * f; S.box(0, y - w * 0.7, z, 2 * w, 0.7, 0.9, A); S.box(0, y + w * 0.7 - 0.7, z, 2 * w, 0.7, 0.9, A); S.box(-w, y - w * 0.7, z, 0.7, 1.4 * w, 0.9, A); S.box(w, y - w * 0.7, z, 0.7, 1.4 * w, 0.9, A); }
-  const mast = [0, Ht + 20, -top * 1.5];                                                                                            // A-frame behind and the backstay to the tip
-  S.strut([-top * 0.8, Ht + 3, -top * 1.5], mast, 1.3 * k + 0.3, B); S.strut([top * 0.8, Ht + 3, -top * 1.5], mast, 1.3 * k + 0.3, B); S.strut(mast, tip, 0.5, R);
-  S.strut(tip, [0, tip[1] - Ht * 0.5, tip[2]], 0.2, R);
-}
 // the cranes: [name, x, z, heading (rad, atan2(dx, dz) of the jib), kind]. Headings read off the aerial.
 const KINDS = {
   big:    { Ht: 34, G: 9.0, Lj: 52, ang: 1.08, body: '#c9cbc9', accent: '#b9bcb9' },   // pale grey lattice, about 80 m to the tip: the tall one by the long sheds (estimate)
@@ -112,13 +75,53 @@ function hullGeo() {
     S.quad(a[5], a[4], b[4], b[5], DARK); S.quad(a[4], a[3], b[3], b[4], WH);                       // starboard
     S.quad(a[2], b[2], b[3], a[3], DK);                                                              // deck
     S.quad(a[0], a[5], b[5], b[0], DARK); }                                                          // bottom
-  const x0 = -0.5 * L, y1 = 14;
-  const blk = (u, w, wy, h, bw, c) => S.box(x0 + u, wy, 0, w, h, bw, c);
-  blk(60, 120, y1, 8, 24, SU); blk(66, 100, y1 + 8, 8, 22, SU); blk(74, 78, y1 + 16, 8, 19, SU);     // stepped cabin block
-  blk(150, 34, y1 + 24, 6, 15, SU); blk(160, 12, y1 + 30, 4, 10, SU);                                // bridge house
-  blk(108, 14, y1 + 24, 10, 10, FN); blk(108, 16, y1 + 34, 1.2, 11, DARK);                           // the funnel and its black top
-  blk(205, 40, y1, 3, 16, SU);                                                                       // forecastle housing
-  return S.geo();
+  // Close the transom and the gap below the aft accommodation.
+  const stern = R[0];
+  S.quad(stern[0],stern[1],stern[4],stern[5],DARK);
+  S.quad(stern[1],stern[2],stern[3],stern[4],WH);
+  const bands = [[S.p.length/3,0]];
+  const block = (x,w,y,h,width,c,strip=0,z=0) => {
+    S.box(x,y,z,w,h,width,c);
+    bands.push([S.p.length/3,strip,y,h]);
+  };
+  // An uninterrupted stack supports the navigating bridge. The stepped
+  // decks tuck into the curved hull instead of sitting above its sheer.
+  block(-12,230,10,8,27,WH,2);
+  block(-15,218,18,6,25,WH,3);
+  block(-10,202,24,7,24,SU,1);
+  block(-8,192,31,7,23,SU,1);
+  block(-1,169,38,4,21,WH,3);
+  block(79,17,42,4,32,SU,3);
+  block(79,18,46,1,33,SU);
+  block(-38,19,42,10,13,FN);
+  block(-38,19.25,48,1.1,13.25,WH);
+  block(-38,19.25,50,1.1,13.25,DARK);
+  block(-38,20,52,2,14,DARK);
+  block(64,1,42,11,1,WH);
+  block(64,1,50,1,10,WH);
+  block(114,19,15,2,11,WH);
+  // The promenade hides the inner faces of the tapered lifeboats.
+  const orange = col('#dc6523'), cap = col('#fdb65d');
+  for (const side of [-1,1]) for (let i=0;i<6;i++) {
+    const x=-86+i*28, z=side*15.2;
+    const a=[x-7,18,z], b=[x+7,18,z], c=[x+9,20.5,z], d=[x-9,20.5,z];
+    const e=[x-9,20.5,side*12], f=[x+9,20.5,side*12];
+    S.quad(a,b,c,d,orange);
+    S.quad(d,c,f,e,cap);
+    S.tri(a,d,e,orange); S.tri(b,c,f,orange);
+    S.quad(a,b,f,e,DARK);
+    S.quad([x-7,19.7,z+side*.05],[x+7,19.7,z+side*.05],
+           [x+7,20.2,z+side*.05],[x-7,20.2,z+side*.05],DARK);
+  }
+  for (const x of [25,43]) {
+    const point=(i,r,y)=>[x+r*Math.cos(i*Math.PI/4),y,r*Math.sin(i*Math.PI/4)];
+    for(let i=0;i<8;i++) {
+      S.quad(point(i,2,42),point(i+1,2,42),point(i+1,2.8,45),point(i,2.8,45),WH);
+      S.tri(point(i,2.8,45),point(i+1,2.8,45),[x,47,0],SU);
+    }
+  }
+  bands.push([S.p.length/3,0]);
+  return finishHull(S.geo(),bands);
 }
 const SHIP = { x: 894.5, z: -2587, yaw: Math.atan2(-0.243, -0.97) };   // bow towards the north: local +x (the bow) points along (-0.243, -0.97) in x, z
 
@@ -142,32 +145,30 @@ function apronGeo() {
 
 export function buildPortYard({ scene, world }) {
   const root = new THREE.Group(); root.name = 'port-yard'; scene.add(root);
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, fog: true });
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, fog: true, map: freightAtlas() });
+  const cranes = new Map();
   const items = [];
   for (const [, x, z, yaw, kind] of CRANES) {
-    const S = new Soup(); crane(S, KINDS[kind]);   // drawn 1.15 times larger than the numbers say: they have to read from a kilometre
-    const m = new THREE.Mesh(S.geo(), mat); m.rotation.y = yaw; m.scale.setScalar(1.15); m.position.set(x, groundY(x, z) - 0.3, z); m.castShadow = true; root.add(m); items.push({ m, x, z });
+    if (!cranes.has(kind)) cranes.set(kind, craneGeometry(KINDS[kind]));   // drawn 1.15 times larger than the numbers say: they have to read from a kilometre
+    const m = new THREE.Mesh(cranes.get(kind), mat); m.rotation.y = yaw; m.scale.setScalar(1.15); m.position.set(x, groundY(x, z) - 0.3, z); m.castShadow = true; root.add(m); items.push({ m, x, z });
   }
   // the hull: its local x is the bow direction; three's rotation.y turns +x towards -z for positive angles, so use atan2 of the (dz, dx) components
-  { const m = new THREE.Mesh(hullGeo(), new THREE.MeshLambertMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide })); m.rotation.y = -Math.atan2(-0.97, -0.243); m.position.set(SHIP.x, 0, SHIP.z); root.add(m); }
+  { const m = new THREE.Mesh(hullGeo(), shipFinish()); m.rotation.y = -Math.atan2(-0.97, -0.243); m.position.set(SHIP.x, 0, SHIP.z); root.add(m); }
   const apron = new THREE.Mesh(apronGeo(), new THREE.MeshLambertMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); apron.receiveShadow = true; root.add(apron);
-  // the basin: stone wall from the deck down into the water, and a coping
-  {
-    const S = new Soup(), wall = col('#9b958a'), cope = col('#cbc5b6');
-    const cx = BASIN.reduce((a, p) => a + p[0], 0) / BASIN.length, cz = BASIN.reduce((a, p) => a + p[1], 0) / BASIN.length;
-    for (let i = 0; i < BASIN.length; i++) {
-      const a = BASIN[i], b = BASIN[(i + 1) % BASIN.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); let nx = dz / L, nz = -dx / L; if ((a[0] - cx) * nx + (a[1] - cz) * nz < 0) { nx = -nx; nz = -nz; }
-      S.quad([a[0], FLOOR, a[1]], [b[0], FLOOR, b[1]], [b[0], DECK + 0.05, b[1]], [a[0], DECK + 0.05, a[1]], wall);
-      S.quad([a[0], FLOOR, a[1]], [a[0], DECK + 0.05, a[1]], [b[0], DECK + 0.05, b[1]], [b[0], FLOOR, b[1]], wall);   // (both faces: the winding follows the polygon)
-      S.quad([a[0], DECK + 0.12, a[1]], [b[0], DECK + 0.12, b[1]], [b[0] + nx * 1.6, DECK + 0.12, b[1] + nz * 1.6], [a[0] + nx * 1.6, DECK + 0.12, a[1] + nz * 1.6], cope);
-      S.quad([a[0], DECK + 0.12, a[1]], [a[0] + nx * 1.6, DECK + 0.12, a[1] + nz * 1.6], [b[0] + nx * 1.6, DECK + 0.12, b[1] + nz * 1.6], [b[0], DECK + 0.12, b[1]], cope);
-    }
-    const m = new THREE.Mesh(S.geo(), new THREE.MeshLambertMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide })); m.receiveShadow = true; root.add(m);
-  }
+  root.add(dockLining(BASIN,DECK+.04,FLOOR,DECK_W));
   const unsub = world && world.onTile ? world.onTile((ev, t) => {
     if (ev !== 'full') return;
     if (APRONS.some(q => Math.floor(q[0][0] / T) === t.i && Math.floor(q[0][1] / T) === t.j)) { apron.geometry.dispose(); apron.geometry = apronGeo(); }
     for (const s of items) if (Math.floor(s.x / T) === t.i && Math.floor(s.z / T) === t.j) s.m.position.y = groundY(s.x, s.z) - 0.3;
   }) : null;
-  return { root, dispose() { if (unsub) unsub(); scene.remove(root); } };
+  return { root, dispose() {
+    unsub?.(); scene.remove(root);
+    for (const geo of cranes.values()) geo.dispose();
+    for (const child of root.children) if (child.material !== mat) {
+      child.geometry.dispose();
+      releaseCanvas(child.material.map);
+      child.material.dispose();
+    }
+    mat.dispose();  // the atlas remains shared with streamed yards
+  } };
 }

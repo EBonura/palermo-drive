@@ -179,7 +179,7 @@ function shaped(S, f, o) {
   // ---- wheel arches: a trapezoid, or n chords of a circle a little larger than the tyre
   const archPts = zc => {
     if (o.arch === 'trap') { const a0 = wr + 0.05, a1 = wr - 0.1, ya = 2 * wr + 0.055; return [[zc + a0, y0], [zc + a1, ya], [zc - a1, ya], [zc - a0, y0]]; }
-    const n = o.arch || 4, ra = wr + (n > 4 ? 0.055 : 0.07), t0 = Math.asin((y0 - wr) / ra), pts = [];
+    const n = lite ? o.arch || 4 : Math.max(8,o.arch || 4), ra = wr + ((o.arch || 4) > 4 ? 0.055 : 0.07), t0 = Math.asin((y0 - wr) / ra), pts = [];
     for (let i = 0; i <= n; i++) { const t = t0 + (Math.PI - 2 * t0) * i / n; pts.push([zc + ra * Math.cos(t), wr + ra * Math.sin(t)]); }
     return pts;
   };
@@ -249,13 +249,29 @@ function shaped(S, f, o) {
   }
   // ---- roof: a lid a little above the rails, with canted edges all round
   const crown = o.crown ?? 0.06, rT = o.rT ?? gT - 0.055, n = rail.length, zi = i => rail[i][0] + (i === 0 ? -0.07 : i === n - 1 ? 0.06 : 0);
-  for (let i = 0; i < n - 1; i++) {
-    const [za, ya] = rail[i], [zb, yb] = rail[i + 1];
-    S.face('roof/roofPanel', [[-rT, ya + crown, zi(i)], [rT, ya + crown, zi(i)], [rT, yb + crown, zi(i + 1)], [-rT, yb + crown, zi(i + 1)]], [0, za - zb + 0.001, yb - ya]);
-    S.both('roof/roofPanel', [[xs(ya), ya, za], [xs(yb), yb, zb], [rT, yb + crown, zi(i + 1)], [rT, ya + crown, zi(i)]], [1, za - zb + 0.001, yb - ya]);
+  // Pressed roof shoulders and a shallow transverse crown. The same sections close
+  // against both screens. Parked cars keep the two original folds.
+  const ribs = rail.map(([z,y],i) => {
+    const x = xs(y), end = zi(i);
+    const rim = [x,y,z], top = [rT,y+crown,end];
+    if (lite) return [rim,top];
+    return [rim, [x+(rT-x)*.33,y+crown*.61,z+(end-z)*.42],
+      [rT,y+crown*.86,end], [rT*.66,y+crown,end], [0,y+crown*1.14,end]];
+  });
+  for (let i = 0; i < n-1; i++) {
+    const a = ribs[i], b = ribs[i+1];
+    for (let j=1; j<a.length; j++)
+      S.both('roof/roofPanel',[a[j-1],b[j-1],b[j],a[j]],[1,1,0]);
+    if (lite) S.face('roof/roofPanel',[a[1],b[1],[-rT,b[1][1],b[1][2]],[-rT,a[1][1],a[1][2]]],[0,1,0]);
   }
-  S.face('roof/roofPanel', [[-xs(yR0), yR0, zWT], [xs(yR0), yR0, zWT], [rT, yR0 + crown, zi(0)], [-rT, yR0 + crown, zi(0)]], [0, 1, 1]);
-  S.face('roof/roofPanel', [[-xs(yRN), yRN, zHT], [xs(yRN), yRN, zHT], [rT, yRN + crown, zi(n - 1)], [-rT, yRN + crown, zi(n - 1)]], [0, 1, -1]);
+  for (const i of [0,n-1]) {
+    const row = ribs[i], base = [0,rail[i][1],rail[i][0]], dir = [0,1,i ? -1 : 1];
+    if (lite) {
+      S.face('roof/roofPanel',[row[0],row[1],[-rT,row[1][1],row[1][2]],[-row[0][0],row[0][1],row[0][2]]],dir);
+      continue;
+    }
+    for (let j=1; j<row.length; j++) S.both('roof/roofPanel',[base,row[j-1],row[j]],dir);
+  }
   // ---- bumpers: a bar of plastic with cut corners and a return along the flank to the wheel arch, or a thin blade
   const bumper = (part, s, zP, zArch, st, yt) => {
     if (!st) return;

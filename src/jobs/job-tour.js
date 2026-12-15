@@ -4,7 +4,7 @@
 //      still). Stop in the ring in front of it and he throws the challenge: the tour starts and the clock runs.
 //   2. Three stops, in this order: the CHIOSCO on Corso dei Mille (a mafalda cu a meusa), the FRIGGITORIA on Piazza Giulio Cesare by the station (a triplo), the GELATERIA CICCIU on Corso dei Mille
 //      next to the kiosk (a brioscia cu gelato). Each is a small shopfront like the Manci ones (src/events/friend-stops.js: a shop front, a counter, an awning, a sign drawn in code, a seller) but drawn as
-//      ONE merged vertex-coloured mesh plus ONE merged sign mesh: two draw calls a stand, no per-frame work. A stand is built when the lapa comes within BUILD_R of it and stays (its wall
+//      ONE indexed, textured mesh plus ONE merged sign mesh: two draw calls a stand, no per-frame work. A stand is built when the lapa comes within BUILD_R of it and stays (its wall
 //      segments cannot be taken out of walls2d again). Stop in the ring of the stop it is your turn for, for EAT_T seconds: you eat, the next one is lit (a ring, a pin, the route).
 //   3. The clock is the road length of the whole tour at V_AVG plus a little at each stop; late is a clean failure. At the third stop the tour is won: a card and the pay, a taxi ride of the
 //      same length (src/events/event-fares.js basePay) plus a bonus for the time left, as the Tekkamancia deliveries. There is no way back to zio Fabri: the card carries his word.
@@ -12,6 +12,7 @@
 // Test link: ?debug&tour=1 puts the lapa at the tabaccheria's ring, with &auto the tour starts 3 s later.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { tourAtlas } from './tour-atlas.js';
 import { PAY_X } from '../progress/economy.js';
 import { ICON_COLOR } from '../ui/map-icons.js';
 import { TOUR } from '../../assets/missions/lines.js';
@@ -41,30 +42,33 @@ const FRONT = 4.2;
 
 // ---------------------------------------------------------------------------------------------------- drawing: merged boxes, cylinders and spheres, one vertex colour each
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
-function Kit() {
+function Kit(cells) {
   const L = [];
   const add = (g, col, x, y, z, o = {}) => {
-    g = g.toNonIndexed(); g.deleteAttribute('uv');
+    // BoxGeometry starts with +X (facing the street). Keep that decal
+    // distinct from the sides, and sample a white swatch on tinted parts.
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      const decal = i < 4 && o.front;
+      const [u0, v0, u1, v1] = decal ? cells[o.front] : cells.white;
+      uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
+    }
     _e.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ'); g.applyMatrix4(_m.compose(_p.set(x, y, z), _q.setFromEuler(_e), _s.set(o.sx ?? 1, o.sy ?? 1, o.sz ?? 1)));
-    const n = g.attributes.position.count, a = new Float32Array(n * 3); _c.set(col); for (let i = 0; i < n; i++) { a[i * 3] = _c.r; a[i * 3 + 1] = _c.g; a[i * 3 + 2] = _c.b; }
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); L.push(g);
+    const n = g.attributes.position.count, a = new Uint8Array(n * 3); _c.set(col);
+    for (let i = 0; i < n; i++) {
+      const front = i < 4 && o.front;
+      a[3 * i] = front ? 255 : Math.round(255 * _c.r);
+      a[3 * i + 1] = front ? 255 : Math.round(255 * _c.g);
+      a[3 * i + 2] = front ? 255 : Math.round(255 * _c.b);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3, true)); L.push(g);
   };
   return {
     box: (col, w, h, d, x, y, z, o) => add(new THREE.BoxGeometry(w, h, d), col, x, y, z, o),
-    cyl: (col, rt, rb, h, x, y, z, o, seg = 10) => add(new THREE.CylinderGeometry(rt, rb, h, seg), col, x, y, z, o),
-    sph: (col, r, x, y, z, o, seg = 8) => add(new THREE.SphereGeometry(r, seg, Math.max(5, seg - 2)), col, x, y, z, o),
+    cyl: (col, rt, rb, h, x, y, z, o, seg = 8) => add(new THREE.CylinderGeometry(rt, rb, h, seg), col, x, y, z, o),
+    sph: (col, r, x, y, z, o, seg = 7) => add(new THREE.SphereGeometry(r, seg, Math.max(4, seg - 2)), col, x, y, z, o),
     build() { const g = mergeGeometries(L, false); for (const q of L) q.dispose(); L.length = 0; return g; },
   };
-}
-// the sign canvas, 512 x 256: the name board on top (y 0 to 160), a 96 px square for the blade sign under it (the tabacchi T)
-function signTex(board, withT) {
-  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const g = cv.getContext('2d');
-  g.fillStyle = board.bg; g.fillRect(0, 0, 512, 160); g.strokeStyle = board.fg; g.lineWidth = 8; g.strokeRect(8, 8, 496, 144);
-  g.fillStyle = board.fg; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const fit = (t, px, y) => { let fs = px; g.font = `700 ${fs}px "Arial Narrow", Impact, sans-serif`; while (g.measureText(t).width > 440 && fs > 24) { fs -= 4; g.font = `700 ${fs}px "Arial Narrow", Impact, sans-serif`; } g.fillText(t, 256, y); };
-  if (board.b) { fit(board.a, 52, 44); g.fillStyle = board.fg2 || board.fg; fit(board.b, 96, 108); } else fit(board.a, 104, 84);
-  if (withT) { g.fillStyle = '#17120f'; g.fillRect(0, 160, 96, 96); g.fillStyle = '#fff'; g.fillRect(14, 174, 68, 14); g.fillRect(40, 174, 16, 66); }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 // a plane of the sign canvas: uv rectangle (u0, v0)-(u1, v1) in canvas fractions, w x h metres, at a local place and turned by ry
 function signPlane(w, h, u0, v0, u1, v1, x, y, z, ry) {
@@ -76,48 +80,49 @@ function signPlane(w, h, u0, v0, u1, v1, x, y, z, ry) {
 // ---------------------------------------------------------------------------------------------------- the four shopfronts (local: +x to the street, z along it, y up)
 function shell(K, o) {   // the shop front behind the counter, a plinth, side panels, a counter with a marble top, an awning with a striped valance, two poles
   const W = o.W;
-  K.box(o.wall, 0.14, 3.0, W, -1.1, 1.5, 0); K.box(o.plinth, 0.16, 0.9, W, -1.09, 0.45, 0);
+  K.box(o.wall, 0.14, 3.0, W, -1.1, 1.5, 0, { front: 'wall' }); K.box(o.plinth, 0.16, 0.9, W, -1.09, 0.45, 0);
   if (o.sides) for (const s of [-1, 1]) K.box(o.wall, 1.3, 2.4, 0.1, -0.45, 1.2, s * (W / 2 - 0.05));
   K.box(o.awn1, 2.9, 0.1, W, 0.4, 2.62, 0);
-  const n = Math.floor(W / 0.4); for (let i = 0; i < n; i++) K.box(i % 2 ? o.awn2 : o.awn1, 0.06, 0.34, W / n, 1.84, 2.42, -W / 2 + (i + 0.5) * W / n);
+  K.box(o.awn1, 0.06, 0.34, W, 1.84, 2.42, 0, { front: 'cloth' });
   K.box('#ffe2a8', 0.08, 0.05, W - 0.4, 1.7, 2.3, 0);
   for (const s of [-1, 1]) K.cyl('#26282b', 0.04, 0.04, 2.6, 1.8, 1.3, s * (W / 2 - 0.06), {}, 6);
 }
-function counter(K, W) { K.box('#6e4a2a', 0.9, 1.0, W - 0.4, 0.25, 0.5, 0); K.box('#f4f0e6', 1.0, 0.06, W - 0.3, 0.28, 1.03, 0); }
+function counter(K, W) { K.box('#6e4a2a', 0.9, 1.0, W - 0.4, 0.25, 0.5, 0, { front: 'counter' }); K.box('#f4f0e6', 1.0, 0.06, W - 0.3, 0.28, 1.03, 0); }
 const SHOPS = {
   tab(K) {
-    const o = { W: 4.8, wall: '#31503f', plinth: '#1f3328', awn1: '#2f6b49', awn2: '#efe2c4' }; shell(K, o);
+    const o = { W: 4.8, wall: '#31503f', plinth: '#1f3328', awn1: '#2f6b49' }; shell(K, o);
     K.box('#4a2e1a', 0.2, 2.25, 1.2, -1.0, 1.125, 0); K.box('#14110e', 0.1, 2.05, 1.0, -0.94, 1.03, 0); K.box('#9a9a94', 0.8, 0.15, 1.7, -0.55, 0.075, 0);   // the door in its frame, the dark inside, the step
     for (const s of [-1, 1]) {
-      K.box('#3a2a1c', 0.12, 1.5, 1.5, -1.0, 1.5, s * 1.7); K.box('#a9cfd6', 0.08, 1.3, 1.3, -0.94, 1.5, s * 1.7);                                     // a window each side, with its frame
-      for (let i = 0; i < 5; i++) K.box(['#c9372c', '#2f5aa8', '#e6d27a', '#f2f0e8', '#3a8f5a'][i], 0.1, 0.16, 0.18, -0.86, 0.98, s * 1.7 + (i - 2) * 0.22);   // packs on the sill
+      K.box('#3a2a1c', 0.12, 1.5, 1.5, -1.0, 1.5, s * 1.7); K.box('#a9cfd6', 0.08, 1.3, 1.3, -0.94, 1.5, s * 1.7, { front: 'window' });
     }
     K.cyl('#26282b', 0.04, 0.04, 3.6, 1.9, 1.8, 2.45, {}, 6);                                                                                              // the pole of the T sign
   },
   kiosk(K) {
-    const o = { W: 3.6, wall: '#e9e1cc', plinth: '#2f5f9e', awn1: '#2f5f9e', awn2: '#f2f0e8', sides: true }; shell(K, o); counter(K, o.W);
+    const o = { W: 3.6, wall: '#e9e1cc', plinth: '#2f5f9e', awn1: '#2f5f9e', sides: true }; shell(K, o); counter(K, o.W);
     for (let i = 0; i < 5; i++) K.sph('#b8793a', 0.17, 0.12, 1.14, -1.3 + i * 0.36, { sy: 0.62 });                                                   // the round mafalde in a row
     K.box('#d8c9a0', 0.4, 0.04, 2.0, 0.12, 1.07, -0.5);
-    K.cyl('#8a8d92', 0.27, 0.25, 0.42, 0.2, 1.27, 1.2); K.cyl('#a9acb0', 0.28, 0.28, 0.04, 0.2, 1.5, 1.2); K.box('#6e4a2a', 0.05, 0.05, 0.7, 0.2, 1.62, 1.55, { rx: 0.5 });   // the pot of meusa, its lid and a ladle
+    K.cyl('#323337', .055, .055, .07, .2, 1.55, 1.2, {}, 6);
+    K.cyl('#8a8d92', 0.27, 0.25, 0.42, 0.2, 1.27, 1.2); K.cyl('#a9acb0', 0.28, 0.28, 0.04, 0.2, 1.5, 1.2); K.box('#6e4a2a', 0.05, 0.05, 0.63, 0.2, 1.60, 1.43, { rx: -0.5 });   // the pot of meusa, its lid and a ladle
     K.sph('#f0d84a', 0.1, 0.5, 1.12, 0.6, { sy: 0.7 });                                                                                                   // a lemon
   },
   friggi(K) {
-    const o = { W: 3.6, wall: '#e8c070', plinth: '#8c3b1f', awn1: '#d9692a', awn2: '#f6ead0', sides: true }; shell(K, o); counter(K, o.W);
+    const o = { W: 3.6, wall: '#e8c070', plinth: '#8c3b1f', awn1: '#d9692a', sides: true }; shell(K, o); counter(K, o.W);
+    K.box('#999c9e', .83, .04, 1.32, .15, 1.32, -.95);
     K.box('#2a2a2c', 0.8, 0.25, 1.3, 0.15, 1.2, -0.95); K.box('#e0a43a', 0.7, 0.03, 1.2, 0.15, 1.34, -0.95);                                           // the vat and the oil
     for (let l = 0; l < 6; l++) K.box(l % 2 ? '#e8b648' : '#d99b2e', 0.3, 0.05, 0.24, 0.2, 1.1 + l * 0.055, 0.9, { ry: l * 0.15 });                        // a tower of panelle
     for (let i = 0; i < 5; i++) K.cyl('#c98a2a', 0.07, 0.07, 0.26, 0.55, 1.12, 0.1 + i * 0.17, { rx: Math.PI / 2 }, 8);                                  // crocche, lying in a row
     K.box('#f6ead0', 0.3, 0.02, 0.5, 0.6, 1.07, 0.1);
   },
   gelato(K) {
-    const o = { W: 3.8, wall: '#f4d6df', plinth: '#7a3d5a', awn1: '#d96b8e', awn2: '#fbf3e6', sides: true }; shell(K, o); counter(K, o.W);
-    K.box('#cfe6ea', 0.7, 0.34, 3.3, 0.1, 1.23, 0); K.box('#9bb8be', 0.72, 0.04, 3.32, 0.1, 1.42, 0);                                                  // the display case
+    const o = { W: 3.8, wall: '#f4d6df', plinth: '#7a3d5a', awn1: '#d96b8e', sides: true }; shell(K, o); counter(K, o.W);
+    K.box('#cfe6ea', 0.7, 0.34, 3.3, 0.1, 1.23, 0, { front: 'glass' }); K.box('#9bb8be', 0.72, 0.04, 3.32, 0.1, 1.42, 0);                                                  // the display case
     ['#9cc77a', '#e8627c', '#f0e06a', '#5a3a28', '#f3e9d0', '#c47ad6', '#7ec8d9'].forEach((c, i) => { K.cyl(c, 0.2, 0.18, 0.12, 0.1, 1.49, -1.35 + i * 0.45); K.sph(c, 0.13, 0.1, 1.56, -1.35 + i * 0.45, { sy: 0.8 }, 6); });   // the tubs and a scoop on each
     K.cyl('#d9a45a', 0.3, 0.02, 0.8, 1.4, 3.55, 0, {}, 8); K.sph('#e8627c', 0.31, 1.4, 4.05, 0, {}, 8); K.sph('#f3e9d0', 0.25, 1.4, 4.4, 0, {}, 8);        // an ice cream cone over the sign
   },
 };
 const BOARDS = {
   tab:    { a: 'TABACCHERIA', b: 'ANZALONI', bg: '#1f3328', fg: '#f3ead2', fg2: '#f0c850', w: 3.8, h: 0.95 },
-  kiosk:  { a: 'CHIOSCO', bg: '#f3ead2', fg: '#2f5f9e', w: 3.0, h: 0.66 },
+  kiosk:  { a: 'CHIOSCO', bg: '#ffda64', fg: '#2f5f9e', w: 3.0, h: 0.66 },
   friggi: { a: 'FRIGGITORIA', bg: '#f6ead0', fg: '#b8431a', w: 3.0, h: 0.66 },
   gelato: { a: 'GELATERIA', b: 'CICCIU', bg: '#fbf3e6', fg: '#a8325a', fg2: '#a8325a', w: 3.3, h: 0.85 },
 };
@@ -127,7 +132,7 @@ export default function setup(X) {
   if (!X.world) return;                                          // the stands are in the whole-city tiles
   const tx = a => T(a[0], a[1]);
   const DBG = params.has('tour');
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  let atlas;
   let ringTab = null, beacon = null;
 
   // ---- the places: a record each, the group is made when the lapa is near
@@ -141,12 +146,17 @@ export default function setup(X) {
   function build(s) {
     s.built = true; s.gy = groundAt(s.x, s.z);
     const g = new THREE.Group(); g.position.set(s.x, s.gy, s.z); g.rotation.y = s.th; scene.add(g); s.g = g;
-    const K = Kit(); SHOPS[s.id](K);
-    const body = new THREE.Mesh(K.build(), mat); body.receiveShadow = true; g.add(body);
-    const bd = BOARDS[s.id], tex = signTex(bd, s.id === 'tab'), pl = [signPlane(bd.w, bd.h, 0, 0.375, 1, 1, 1.88, 2.95 + (bd.h - 0.66) * 0.4, 0, Math.PI / 2)];
-    if (s.id === 'tab') pl.push(signPlane(0.9, 0.9, 0, 0, 0.1875, 0.375, 1.9, 3.35, 2.46, 0), signPlane(0.9, 0.9, 0.1875, 0, 0, 0.375, 1.9, 3.35, 2.44, Math.PI));   // the T, one board each way so it never reads backwards
+    atlas ||= tourAtlas(BOARDS);
+    const cells = atlas.cells[s.id], K = Kit(cells); SHOPS[s.id](K);
+    const body = new THREE.Mesh(K.build(), atlas.body); body.receiveShadow = true; g.add(body);
+    const bd = BOARDS[s.id], pl = [signPlane(bd.w, bd.h, ...cells.board, 1.88, 2.95 + (bd.h - 0.66) * 0.4, 0, Math.PI / 2)];
+    if (s.id === 'tab') {
+      // The T reads from both sides and clears the upright on both faces.
+      pl.push(signPlane(.9, .9, ...cells.blade, 1.9, 3.35, 2.50, 0),
+        signPlane(.9, .9, ...cells.blade, 1.9, 3.35, 2.40, Math.PI));
+    }
     const sg = mergeGeometries(pl, false); for (const q of pl) q.dispose();
-    s.sign = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); g.add(s.sign);
+    s.sign = new THREE.Mesh(sg, atlas.sign); g.add(s.sign);
     // the seller (or zio Fabri at the door), pinned in place facing the street
     const [vx, vz] = s.id === 'tab' ? s.wl(-0.55, 0.1) : s.wl(-0.55, 0);
     s.cid = pedestrians.spawnScripted(s.id === 'tab' ? 'tifoso2' : s.id === 'kiosk' ? 'vendor' : s.id === 'friggi' ? 'pescivendolo' : 'cameriere', vx, vz);

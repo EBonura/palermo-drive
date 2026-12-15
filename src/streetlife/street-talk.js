@@ -3,6 +3,7 @@
 // spelled to assets/ORTOGRAFIA.md. The owner reviews and replaces them; his own lines then win, kept exactly as written.
 // Tourists speak English or Italian on purpose.
 // talkLine(kind, step, hour): step 0 = the greeting, 1..2 = the chat, 3 = goodbye. kind: one of the keys below.
+const foundIt = 'attruvavu e mu puittavu';
 const L = {
   nonna: {
     hi: [['Bongiornu, figghiu miu!', 'Ou, bieḍḍu ri nonna!'], ['Bonasira, figghiu miu!', 'Ou, bieḍḍu ri nonna!']],
@@ -26,7 +27,7 @@ const L = {
   },
   young: {
     hi: [['Ou, chi si rici?', 'Tuttu a postu?'], ['Ou, chi si rici?', 'Bonasira!']],
-    chat: ['Unni si va stasira?', 'Talìa stu vìdeo, talìa.', 'Ma chi è stu trafficu oggi?', 'Ai na sicaretta?'],
+    chat: ['Unni si va stasira?', 'Talìa stu vìdeo, talìa.', 'Ma chi è stu trafficu oggi?', 'Ai na sicaretta?', foundIt],
     bye: ['Amunì, nni viremu.', 'Ciau, frà.'],
   },
   tourist: {
@@ -36,7 +37,7 @@ const L = {
   },
   other: {
     hi: [['Bongiornu.', 'Chi c’è?'], ['Bonasira.', 'Chi c’è?']],
-    chat: ['Persi a strata?', 'Ma chi è stu trafficu oggi?', 'Oggi un si rispira.', 'Ma tu un sì chiḍḍu râ televisioni?'],
+    chat: ['Persi a strata?', 'Ma chi è stu trafficu oggi?', 'Oggi un si rispira.', 'Ma tu un sì chiḍḍu râ televisioni?', foundIt],
     bye: ['Salutamu.', 'Amunì, aju chi fari.'],
   },
 };

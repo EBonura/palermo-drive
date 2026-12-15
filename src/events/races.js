@@ -1,3 +1,5 @@
+import { coachMaterials } from '../vehicles/horse-motion.js';
+import { VehicleRoot } from '../vehicles/detail.js';
 // Races of the free-roam events: one system for the sprint on Viale Regione Siciliana, the lap races at the University (Viale delle Scienze) and on
 // Viale dell'Olimpo, and the night "Corse clandestine" (horse and sulky, scooters escorting, a crowd). Tracks are racing lines baked from the road
 // data (src/events/event-routes.js TRACKS, made by assets/missions/snap-places.mjs); the definitions (name, opponents, prizes) are RACES in src/events/event-places.js.
@@ -9,8 +11,7 @@
 import * as THREE from 'three';
 import { PAY_X } from '../progress/economy.js';
 import { hooks } from '../core/core.js';
-import { Kit, box, sph } from '../player/vehicle-kit.js';
-import { buildModels, makeMaterial } from '../../assets/traffic/models.js';
+import { raceCoachModel, makeMaterial } from '../../assets/traffic/models.js';
 import { SPEED_SCALE as SS } from '../player/vehicle.js';   // the player's speed scale (?speed=): opponents' speeds and accelerations follow it
 
 const PI = Math.PI;
@@ -85,14 +86,6 @@ function makeTrack(T) {
 }
 
 // ------------------------------------------------------------------------------------------------ the crowd
-function figureGeos() {
-  const K = new Kit(), m = {}; K.group('b', [0, 0, 0]).group('h', [0, 0, 0]);
-  const B = K.on('b'), H = K.on('h');
-  B.add(m, box(0.36, 0.62, 0.22), 0, 1.0, 0); for (const sx of [-1, 1]) { B.add(m, box(0.13, 0.72, 0.15), sx * 0.09, 0.36, 0); B.add(m, box(0.1, 0.5, 0.1), sx * 0.25, 1.05, 0, 0, 0, sx * 0.25); }
-  H.add(m, sph(0.125, 8, 6), 0, 1.52, 0);
-  const f = K.finish(); return [f.b[0].geom, f.h[0].geom];
-}
-
 const TUNED = [
   { spoiler: 'gt', rims: 'cromati', stance: 'basso', exhaust: 'doppio', neon: 'rosa', stickers: 'fiamme' },
   { spoiler: 'gigante', rims: 'spinner', stance: 'raso', exhaust: 'tromba', neon: 'ciano', stickers: 'scacchi' },
@@ -108,7 +101,7 @@ export function createRaces(X) {
   const noShadow = !!X.phone;
   const defs = new Map(), tracks = new Map();
   let slots = [], stage = null, R = null, beacon = null, startRing = null, phaseCool = 0;
-  let models = null, carMat = null;
+  let coach = null, carMat = null;
   // the surface the racing line is on at (x, z): the deck of a bridge or flyover the line has climbed onto (src/roads/bridges.js levels, followed from yRef, the height just before, as the car's
   // own ball does), else the ground; a line under a deck (a trench, an underpass) stays on the ground below it. Without this the rivals and the hoop sat inside the flyover of Viale Regione Siciliana
   const surfY = (x, z, yRef) => { const g = groundAt(x, z), l = hooks.level ? hooks.level(x, z, yRef === undefined || yRef !== yRef ? g + 0.5 : yRef + 0.6) : NaN; return l === l && l > g ? l : g; };
@@ -122,18 +115,32 @@ export function createRaces(X) {
   }
 
   // ---- opponents
-  function carrozzaMesh() {
-    if (!models) { models = buildModels(); carMat = makeMaterial(); }
-    const m = new THREE.Mesh(models.carrozza, carMat); m.castShadow = !noShadow; return m;
+  function carrozzaMesh(travel) {
+    if (!coach) {
+      // The standard traffic coach has no cabin variant. Only the gait
+      // uniforms belong to this racer. Never dispose the shared geometry.
+      const street = X.traffic?.streetLook?.('carrozza');
+      coach = street?.geometry || raceCoachModel();
+      carMat = street?.material || makeMaterial();
+    }
+    const {paint,depth}=coachMaterials(carMat,travel);
+    const m = new THREE.Mesh(coach, paint); m.customDepthMaterial=depth; m.castShadow = !noShadow;
+    const root = new VehicleRoot(); root.add(m); root.track(m); return root;
   }
   function rigFor(spec, i, detached = false, tuning = null) {
     const [kind, liv] = spec.split(':');
     if (kind === 'carrozza') {
-      const m = carrozzaMesh(); scene.add(m);
+      const travel=new THREE.Vector2();
+      const m = carrozzaMesh(travel); scene.add(m);
       // its coachman: a sprite of the crowd seated on the box where the tourist carrozze have theirs (src/traffic/carrozze.js BOX), never a model
       const P = X.pedestrians, cid = P && P.spawnScripted && P.attachTo ? P.spawnScripted('cocchiere', m.position.x, m.position.z) : -1;
       if (cid >= 0) { P.setSize?.(cid, 0.84); P.attachTo(cid, o => { const h = m.rotation.y; o.x = m.position.x - Math.sin(h) * 1.05; o.z = m.position.z - Math.cos(h) * 1.05; o.y = m.position.y + 1.5; o.th = h; }, { seated: true }); }
-      return { kind, root: m, mesh: m, pose() {}, dispose() { scene.remove(m); if (cid >= 0) P.remove(cid); } };
+      return { kind, root: m, mesh: m,
+        pose({spin,speed}) { travel.set(spin*.5,Math.min(1,speed*.5)); },
+        dispose() {
+          m.children[0].material.dispose();
+          m.children[0].customDepthMaterial.dispose();
+          scene.remove(m); if (cid >= 0) P.remove(cid); } };
     }
     let look;
     if (kind === 'car') look = { type: 'tascia', livery: liv, parts: tuning || pick(TUNED) };
@@ -223,28 +230,23 @@ export function createRaces(X) {
 
   // ---- crowd and escorts (the night race has both; the day races only a few spectators)
   function makeCrowd(trk, n) {
-    const [gb, gh] = figureGeos(), col = new THREE.Color();
-    const bodies = new THREE.InstancedMesh(gb, new THREE.MeshStandardMaterial({ roughness: 0.9 }), n), heads = new THREE.InstancedMesh(gh, new THREE.MeshStandardMaterial({ color: '#d9a47a', roughness: 0.85 }), n);
-    const shirts = ['#f27aa8', '#17131a', '#e8e2cc', '#c42f2a', '#2a63b0', '#f0c92a', '#4f8a55', '#9b4dff'], skins = ['#f0c8a0', '#d9a47a', '#b9835c', '#8a5a3a'], people = [];
+    const people = [];
     for (let i = 0; i < n; i++) {
       const fin = !trk.closed && i >= n * 0.7, s = fin ? trk.L - 14 + Math.random() * 36 : -12 + Math.random() * 60, side = Math.random() < 0.5 ? -1 : 1, off = trk.w / 2 + 1.4 + Math.random() * 3.2;
       const a = trk.at(s), x = a.x - a.tz * side * off, z = a.z + a.tx * side * off;
-      people.push({ x, z, y: groundAt(x, z), ry: Math.atan2(a.tz * side, -a.tx * side) + (Math.random() - 0.5) * 0.8, ph: Math.random() * 6, sp: 5 + Math.random() * 4, h: 0.85 + Math.random() * 0.3 });
-      col.set(shirts[i % shirts.length]); bodies.setColorAt(i, col); col.set(skins[(i * 7) % skins.length]); heads.setColorAt(i, col);
+      people.push({ x, z, anchorX:x, anchorZ:z, outX:-a.tz*side, outZ:a.tx*side, margin:off-trk.w/2,
+        y: groundAt(x, z), th: Math.atan2(a.tz * side, -a.tx * side) + (Math.random() - 0.5) * 0.8, ph: Math.random() * 6, sp: 5 + Math.random() * 4, size: 0.85 + Math.random() * 0.3 });
     }
-    bodies.frustumCulled = heads.frustumCulled = false; scene.add(bodies, heads);
-    return { bodies, heads, people, n };
+    X.pedestrians.raceFans(people);
+    return people;
   }
-  const _o = new THREE.Object3D();
-  function crowdUpdate(c, t, cheer) {
-    if (!c) return;
-    for (let i = 0; i < c.n; i++) {
-      const p = c.people[i], hop = cheer ? Math.abs(Math.sin(t * p.sp + p.ph)) * 0.22 : Math.max(0, Math.sin(t * 2 + p.ph) - 0.8) * 0.1;
-      _o.position.set(p.x, p.y + hop, p.z); _o.rotation.set(0, p.ry, 0); _o.scale.setScalar(p.h); _o.updateMatrix(); c.bodies.setMatrixAt(i, _o.matrix); c.heads.setMatrixAt(i, _o.matrix);
+  function crowdUpdate(people, t, cheer) {
+    if (!people) return;
+    for (const p of people) {
+      p.lift = cheer ? Math.abs(Math.sin(t * p.sp + p.ph)) * .22 : Math.max(0, Math.sin(t * 2 + p.ph) - .8) * .1;
     }
-    c.bodies.instanceMatrix.needsUpdate = true; c.heads.instanceMatrix.needsUpdate = true;
   }
-  // day races: a few characters of the crowd system cheer beside the line (the night race has the instanced crowd above)
+  // day races: a few characters of the crowd system cheer beside the line (night spectators share the same artwork)
   function spectators(trk) {
     const ids = [], V = ['tifoso', 'tifosa', 'ragazzo', 'teen', 'motorino', 'tifoso_kid', 'skinny', 'teen2'];
     for (let k = 0; k < 8; k++) {
@@ -255,7 +257,7 @@ export function createRaces(X) {
     return ids;
   }
   const disposeSpec = l => { for (const id of l) X.pedestrians.remove(id); l.length = 0; };
-  function disposeCrowd(c) { if (!c) return; scene.remove(c.bodies, c.heads); c.bodies.geometry.dispose(); c.heads.geometry.dispose(); c.bodies.material.dispose(); c.heads.material.dispose(); }
+  function disposeCrowd(c) { if (c) X.pedestrians.raceFans(null); }
   const SC = [['vespa', 'rosso'], ['scooterone', 'nero'], ['motorino', 'arancio'], ['vespa', 'rosanero'], ['scooterone', 'perla'], ['motorino', 'verde']];
   function makeEscorts(trk) {
     const out = [], n = noShadow ? 4 : 6;
@@ -441,7 +443,7 @@ export function createRaces(X) {
       } else r.v = 0;
       const lat = r.lat + Math.sin(R.t * 0.5 + r.wob) * 0.5 * Math.min(1, r.v / 8), a = trk.at(r.s);
       const x = a.x - a.tz * lat, z = a.z + a.tx * lat; r.x = x; r.z = z; r.spin += r.v * dt / (r.rig.A ? (r.rig.A.wheelR || 0.3) : 0.5);
-      r.y = surfY(x, z, r.y); r.rig.root.position.set(x, r.y + (r.kind === 'carrozza' ? Math.abs(Math.sin(r.spin * 0.6)) * 0.07 * Math.min(1, r.v / 6) : 0), z); r.rig.root.rotation.y = Math.atan2(a.tx, a.tz);
+      r.y = surfY(x, z, r.y); r.rig.root.position.set(x, r.y, z); r.rig.root.rotation.y = Math.atan2(a.tx, a.tz);
       r.rig.pose({ pitch: 0, roll: 0, lean: 0, steer: 0, spin: r.spin, t: R.clock, speed: r.v });
     }
   }

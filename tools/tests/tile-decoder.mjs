@@ -5,7 +5,22 @@ import { decode, decodeSteps } from '../build/runtime/decode.js';
 
 const numbers = [0, 1, -1, 63, -64, 64, -65, 8191, -8192, 8192, -8193,
   1048575, -1048576, 1048576, -1048577, 2 ** 31, -(2 ** 32), 2 ** 48];
+// Exercise one-pass grids and alternating XY paths, including odd length,
+// large signed predictors and isolated two- and five-byte deltas.
+const tenths = [1, 2].map(stride => {
+  const values = Array.from({ length: 257 }, (_, i) => {
+    const base = stride === 2 && (i & 1) ? -(2 ** 40) : 2 ** 40;
+    return (base + (i * 7 % 37) + (i === 64 ? 1234567890 : i === 66 ? -512 : 0)) / 10;
+  });
+  // A root numeric array has no strings. Skip the five PDB1 stream lengths.
+  const bytes = encode(values);
+  let p = 4;
+  for (let i = 0; i < 5; i++) while (bytes[p++] & 128) {}
+  assert.deepEqual([...bytes.subarray(p, p + 2)], [14, 1 | (stride << 3)]);
+  return values;
+});
 const input = [
+  ...tenths, { paths: Array.from({ length: 24 }, (_, i) => tenths[i % 2]) },
   null, '', [], {}, numbers, ...numbers,
   ['ò', '', 'Città', '🚲', 'a'.repeat(128), 'b'.repeat(16384), ''],
   ['w999999999999999', 'w1', 'n1000000000', 'r1234567.9', 'r1.0'],

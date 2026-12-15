@@ -8,6 +8,7 @@
 //   node tools/perf/gpucost.mjs aa [--spots qc] [--k 4] [--pairs 2]                                   # MSAA on against off: separate pages (a context attribute), alternated
 //   node tools/perf/gpucost.mjs shots --out <dir> [--spots qc] [--times 12,20]                         # JPEGs at the iPhone's pixel ratio for comparing the look
 //   node tools/perf/gpucost.mjs diff --v gate,vogel [--spots qc] [--times 12,18.5,23] [--out dir] [--points 30]   # the same instant drawn with and without a variant: pixel differences (--points: at random places on the roads round the spot)
+//   node tools/perf/gpucost.mjs waste --spots foroFlight --cam 0 --metres 530  # profile a moving route at distance
 //   node tools/perf/gpucost.mjs waste [--spots qc] [--top 45]                                          # each object in a flat colour: triangles drawn against pixels that reach the screen
 //   node tools/perf/gpucost.mjs eval --js file [--spots qc]                                            # a snippet run in the settled page (G, R, S, THREE, gl), its result as JSON
 //   node tools/perf/gpucost.mjs partcheck [--spots qc] [--points 40] [--terrain-only]                                   # random road places: only the parts in view against every part, pixels that differ
@@ -37,7 +38,12 @@ const SPOTS = {
   guadagna: '500,1540,-2.31', monreale: '-6125,3752,1.25', belmonte: ll(38.0485, 13.3911),
   foro: ll(38.11775, 13.37255), pretoria: ll(38.11535, 13.3622), maqueda: ll(38.1176, 13.3601), vittorio: ll(38.1151, 13.3637), zisa: '-1758.8,-43.6,-0.14', vucciria: ll(38.1179401, 13.3649292),
 };
-const locationOf = spot => SPOTS[spot] || SCENES[spot]?.at?.join(',') || spot;
+function routeStart({at,line}) {
+  return at || [line[0],line[1],Math.atan2(line[2]-line[0],line[3]-line[1])];
+}
+// Use the same pose for screenshots and route starts unless a landmark
+// already has a dedicated camera for static probes.
+const locationOf = spot => SPOTS[spot] || (SCENES[spot] ? routeStart(SCENES[spot]).join(',') : spot);
 const names = String(arg('spots', 'qc')).split(',');
 const THREE_DIR = path.join(fs.realpathSync(path.join(HERE, '../build/node_modules')), 'three');
 
@@ -97,9 +103,16 @@ async function drivePage(route, seconds, settle, install, measure, reveal) {
       timing.loading = marks;
     } else {
       while (!window.game || document.querySelector('#loading:not(.gone)')) await wait(250);
+      // Debug-only A/B control for the main-view plant subsets.
+      if (new URLSearchParams(location.search).has('wholeScrub')) window.game.lean.wholeScrub = true;
+      if (route.hold) {
+        window.game.placeAt(...route.at);
+        await wait(350);
+        window.game.vehicle.holdSim(true);
+      }
       await wait(settle);
       install();
-      if (route.line) window.__drv.start(route.line, route.v);
+      if (route.line) window.__drv.start(route.line, route.v, route.altitude);
       timing = await measure(seconds, new URLSearchParams(location.search).has('sections'));
     }
     const rec = window.__pdRec?.analyse();
@@ -117,10 +130,15 @@ async function page(port, spot, plan, { q = '', attr = null, settle = 8000, limi
   if (MODE === 'drive' && !route) throw Error('Unknown drive ' + spot);
   let at = locationOf(spot);
   if (route) {
-    const l = route.line;
-    at = route.at || [l[0], l[1], Math.atan2(l[2] - l[0], l[3] - l[1])];
+    at = routeStart(route);
     fs.writeFileSync(probe, `(${drivePage})(${JSON.stringify(route)},${+arg('secs', 24)},${settle},${PAGE_DRIVER},${measureFrames},${!!arg('reveal', false)})`);
     q += '&cloud=off';
+  } else if (MODE === 'waste' && arg('metres', '')) {
+    const scene = SCENES[spot], metres = Number(arg('metres', ''));
+    if (!scene?.line || !Number.isFinite(metres) || metres <= 0) throw Error('Expected a driving route and positive --metres');
+    at = routeStart(scene);
+    q += '&cloud=off';
+    fs.writeFileSync(probe, `window.__PROBE = ${JSON.stringify({...cfg, scene, metres})}; window.__installDrive = ${PAGE_DRIVER};\n` + fs.readFileSync(path.join(HERE, 'probe.js'), 'utf8'));
   } else fs.writeFileSync(probe, `window.__PROBE = ${JSON.stringify(cfg)};\n` + fs.readFileSync(path.join(HERE, 'probe.js'), 'utf8'));
   const url = `http://127.0.0.1:${port}/?help=0&play&at=${at}&fixres&debug&p2p=off&cam=${arg('cam', 1)}${/(^|&)time=/.test(q + '&' + Q) ? '' : '&time=' + arg('time', 12)}${Q ? '&' + Q : ''}${q ? '&' + q : ''}`;
   const out = [];
@@ -151,6 +169,9 @@ try {
     if (MODE === 'drive') {
       const result = (await page(port, spot, [])).find(o => o.timing);
       if (!result) throw Error('No WebKit timing for ' + spot);
+      const flight = result.drive?.flight;
+      if (SCENES[spot].altitude && (!flight || flight.airborne < .85 || flight.fast < .5 || flight.markers.some(m=>m.miss>15)))
+        throw Error('Flight route missed its targets '+JSON.stringify(result.drive));
       results[spot] = result;
       const { worst, busy, late, buffers, updates, transfers, textures, ticks, ...summary } = result.timing;
       console.log(JSON.stringify({ ...summary, size: result.size, drive: result.drive }));
@@ -177,12 +198,16 @@ try {
     }
     if (MODE === 'waste') {
       const m = await page(port, spot, [{ do: 'idpass', pr: 1 }]), o = m.find(x => x.idpass);
+      if (!o && arg('metres', '')) throw Error('No moving sample for ' + spot);
       if (o) {
+        if (o.pose) console.log('  route', JSON.stringify(o.pose));
         console.log(`  ${o.w}x${o.h}, ${o.drawn} draws, ${o.trisAll} triangles, ${o.idpass.reduce((a, r) => a + r.shaded, 0)} vertices (three's count: whole meshes), of which meshes sorted by part draw ${Math.round(o.runTris || 0)} of their ${Math.round(o.runWhole || 0)} triangles; sky or empty ${o.background} % of the pixels`);
-        console.log('  ' + 'name | material'.padEnd(62) + 'draws  hit     tris  verts shaded  px %');
+        const sum = key => o.idpass.reduce((n,row) => n + row[key],0);
+        console.log('  GL submissions excluding shadows',sum('submittedCalls'),'draws,',sum('submitted'),'triangles');
+        console.log('  ' + 'name | material'.padEnd(62) + 'draws  hit     tris    GL tris    verts    px %');
         if (arg('runs', '')) { const dead = o.runs.filter(r => !r.hit); console.log(`  ${o.runs.length} runs of one material, ${dead.length} of them with no pixel on screen (${dead.reduce((a, r) => a + r.n, 0)} draws); ${o.runs.filter(r => r.hit).reduce((a, r) => a + r.n - r.hit, 0)} unseen draws inside runs that do show`); for (const r of dead) console.log('    ' + r.n + ' x ' + Object.keys(r.kinds).join(' ; ').slice(0, 150)); }
         else if (arg('kinds', '')) { console.log('  where it hangs in the scene'.padEnd(64) + 'draws  hit'); for (const r of o.kinds) console.log('  ' + r.key.padEnd(62) + String(r.draws).padStart(5) + String(r.drawsHit).padStart(5)); }
-        else for (const r of o.idpass.slice(0, +arg('top', 45))) console.log('  ' + r.key.padEnd(62) + String(r.draws).padStart(5) + String(r.drawsHit).padStart(5) + String(r.tris).padStart(9) + String(r.shaded).padStart(9) + (r.indexed ? ' i' : ' n') + String(r.pxPct).padStart(7));
+        else for (const r of o.idpass.slice(0, +arg('top', 45))) console.log('  ' + r.key.padEnd(62) + String(r.draws).padStart(5) + String(r.drawsHit).padStart(5) + String(r.tris).padStart(9) + String(r.submitted).padStart(11) + String(r.shaded).padStart(9) + (r.indexed ? ' i' : ' n') + String(r.pxPct).padStart(7));
       }
     }
     if (MODE === 'diff') {

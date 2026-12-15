@@ -135,6 +135,7 @@ const S = {
   credWith: ['Cu l’ajutu ri', 'With contributions by'],
   credLang: ['Supporto linguistico', 'Language support'],   // the Sicilian spelling follows their orthography (assets/ORTOGRAFIA.md)
   credPale: ['Grazzi a {h} ppì l’idea ri PaleMMO', 'Thanks to {h} for the PaleMMO idea'],   // the splash over the logo (PaleMMO!) is his line, from a comment of 3 Dec
+  credGT800A: ['Grazzi a Marco Piva ppì l’idea ri GT800A', 'Thanks to Marco Piva for the GT800A idea'],
   credThanks: ['Grazzi ca guidasti', 'Thanks for driving'],
   credStreet: ['Palermo, centru stòricu (clacson cumpresu)', 'Palermo\'s historic centre (horn included)'],
 };
@@ -1597,6 +1598,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       <h3>${T('credFonts')}</h3>
       <p><b>Mr Dafoe, Racing Sans One, Barlow, Barlow Condensed</b>SIL Open Font License 1.1 · Google Fonts</p>
       <p>${T('credPale').replace('{h}', '<a href="https://www.instagram.com/giulioaterno/" target="_blank" rel="noopener noreferrer">Giulio “Giù nel Dungeon” Aterno</a>')}</p>
+      <p>${T('credGT800A')}</p>
       <div class="pd-end">${esc(S.credThanks[i])}</div>
       <p style="margin-top:calc(var(--vh, 1vh) * 2);opacity:.7"><small>${esc(S.credStreet[i])}</small></p>`;
   }

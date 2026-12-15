@@ -9,7 +9,16 @@ export const TREE_CLEAR = [
   [279.5, 526.8, 3.6],   // the mouth of the Arco di Cutò (src/landmarks/lmc-cuto.js): the OSM palm of the palace courtyard is mapped 4 m out in the street, and the bollards would stand across the way in
   [-1767, -4038, 4.5],   // where the access road of the Stadio Renzo Barbera (the way in to its main entrance, src/landmarks/lmc-a.js) crosses the pavement of Viale del Fante
   [773.6, 152.8, 13], [780.7, 162.5, 14],   // the dancehall's stage and dance floor on the lawn of Piazza Magione (src/streetlife/dancehall.js SPOT): kept open for the Shakalab nights
+  // North tip of the southern mole (Esri World Imagery z18/101000/140809
+  // and 101001/140809): rock armour beside the sea wall. Four canopy
+  // detections here grew a giant fig through the wall. Keep the quay bollards.
+  [939, -1037, 12], [941, -1005, 3],
 ];
+// Diga Foranea's final straight, from the end of the existing harbour
+// exclusions to the outer tip. Bare concrete in Esri World Imagery (z18).
+// Follow the outer edge, where the survey places a row of phantom trees.
+const mole = Array.from({length: 13}, (_,i) => [1323 + 30*i, -1123 + 31.5*i, 25]);
+TREE_CLEAR.push(...mole);
 // The lists grow to thousands of circles once the railways add a corridor along every track, and every tree, bollard and weed of every tile asks, so a list is looked up through a 32 m grid
 // (rebuilt when the list has grown): inAny(list, x, z, from) says whether a circle of the list at index `from` or later holds the point.
 const GRID = 32, IDX = new Map();
@@ -28,5 +37,5 @@ export const treeClearedBase = (x, z) => { if (inAny(TREE_CLEAR, x, z)) return t
 export const treeCleared = (x, z) => treeClearedBase(x, z) || cemCleared(x, z);   // (the cemeteries plant their own cypresses: src/props/cemetery-props.js)   // + the dance floor of the rave and its track (src/events/rave-ground.js), and the yard of the landfill mission (src/events/discarica-ground.js)
 // Ground the 2D weeds of src/props/props.js keep off as well (the canes at the foot of a wall, the tufts of the lots): [x, z, radius]. A landmark that draws tended ground adds its circles
 // (the stage, the pit and the stand of the Teatro di Verdura, src/landmarks/lmc-verdura.js). The weeds take no random numbers, so nothing else moves.
-export const WEED_CLEAR = [];
+export const WEED_CLEAR = mole.slice();
 export const weedCleared = (x, z) => inAny(WEED_CLEAR, x, z);

@@ -21,6 +21,8 @@ import { sliceOver } from '../core/slice.js';
 import * as THREE from 'three';
 import { Buf, hooks } from '../core/core.js';
 import { TEX } from './streets.js';
+import { altofonteCrossings } from './altofonte.js';
+import { riverStrip } from './river-strip.js';
 import { concreteMaterial } from '../walls/wall-tex.js';
 import { RED_FOOT, footRed } from './foot-red.js';
 
@@ -934,18 +936,41 @@ function addWalls(st) {
 // ---------- meshes ----------
 const CONC = new THREE.Color('#b4afa3'), CONC2 = new THREE.Color('#9d988c'), PAVE = new THREE.Color('#c4c1b6'), DARK = new THREE.Color('#58564f'), WHITE = new THREE.Color(1, 1, 1);
 const APRON = 1.5, APRON_DEEP = 0.35, APRON_MAX = 0.6;   // deck ends: the apron's length, how far under the ground it ends, the most the deck may stand off the ground for one
-let matConc = null, matAsph = null, matWater = null, matBed = null;
+let matConc = null, matAsph = null;
 function mats() {
   if (matConc) return;
   matConc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
   matAsph = new THREE.MeshStandardMaterial({ map: TEX.asphalt, vertexColors: true, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  matWater = new THREE.MeshStandardMaterial({ color: '#4c7c78', roughness: 0.15, metalness: 0.0, transparent: true, opacity: 0.82 });
-  matBed = new THREE.MeshStandardMaterial({ color: '#7a7260', roughness: 1 });
 }
+// All structure surfaces are quads. Keep the four distinct corners local
+// to each face (hard normals and concrete data can differ across a seam).
+// Generate indices at final size, promoting to 32-bit only for large spans.
+class DeckBuf extends Buf {
+  flipped = [];
+  mesh(mat) {
+    const m = super.mesh(mat), count = m.geometry.attributes.position.count;
+    const Index = count > 65535 ? Uint32Array : Uint16Array;
+    const indices = new Index(count / 4 * 6);
+    for (let v = 0, i = 0; v < count; v += 4, i += 6) {
+      indices[i] = v; indices[i + 1] = v + 1; indices[i + 2] = v + 2;
+      indices[i + 3] = v; indices[i + 4] = v + 2; indices[i + 5] = v + 3;
+    }
+    // Reversing only the winding preserves the original diagonal on bends.
+    for (const v of this.flipped) {
+      const i = v / 4 * 6;
+      indices[i + 1] = v + 2; indices[i + 2] = v + 1;
+      indices[i + 4] = v + 3; indices[i + 5] = v + 2;
+    }
+    m.geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    return m;
+  }
+}
+
+const ZERO_UV = [0, 0, 0, 0, 0, 0, 0, 0];
 function quad(b, a, bb, c, d, nx, ny, nz, col, uv = null, k = 1) { // a b c d counter-clockwise seen from the normal side
   const u = uv || [0, 0, 1, 0, 1, 1, 0, 1];
   b.v(a[0], a[1], a[2], nx, ny, nz, col, u[0], u[1], k); b.v(bb[0], bb[1], bb[2], nx, ny, nz, col, u[2], u[3], k); b.v(c[0], c[1], c[2], nx, ny, nz, col, u[4], u[5], k);
-  b.v(a[0], a[1], a[2], nx, ny, nz, col, u[0], u[1], k); b.v(c[0], c[1], c[2], nx, ny, nz, col, u[4], u[5], k); b.v(d[0], d[1], d[2], nx, ny, nz, col, u[6], u[7], k);
+  b.v(d[0], d[1], d[2], nx, ny, nz, col, u[6], u[7], k);
 }
 
 // ---------- the road bridge ----------
@@ -953,12 +978,13 @@ function quad(b, a, bb, c, d, nx, ny, nz, col, uv = null, k = 1) { // a b c d co
 // over something (a New Jersey barrier on the fast roads, a kerb with an iron railing on the streets), and the same road carried on over the walled embankments of its ramps.
 const GIRDER = 1.4, FASCIA = 0.55, CANT = 0.9, JERSEY_H = 0.85, UPSTAND = 0.3, RAIL_H = 1.05;
 let matMetal = null;
-const concBuf = () => { const b = new Buf(); b.cc = []; return b; };
+const concBuf = () => { const b = new DeckBuf(); b.cc = []; return b; };
 const facing = (p0, p1, p2, nx, ny, nz) => ((p1[1] - p0[1]) * (p2[2] - p0[2]) - (p1[2] - p0[2]) * (p2[1] - p0[1])) * nx + ((p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2])) * ny + ((p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0])) * nz >= 0;
 // a quad of the textured concrete (src/walls/wall-tex.js): u = [metres along, above the foot, below the top, dirt] at each corner; wound to face its normal
 function cquad(b, p0, p1, p2, p3, nx, ny, nz, col, u0, u1, u2, u3, k = 1) {
-  const L = facing(p0, p1, p2, nx, ny, nz) ? [[p0, u0], [p1, u1], [p2, u2], [p0, u0], [p2, u2], [p3, u3]] : [[p0, u0], [p2, u2], [p1, u1], [p0, u0], [p3, u3], [p2, u2]];
-  for (const [q, u] of L) { b.v(q[0], q[1], q[2], nx, ny, nz, col, 0, 0, k); b.cc.push(u[0], u[1], u[2], u[3]); }
+  if (!facing(p0, p1, p2, nx, ny, nz)) b.flipped.push(b.p.length / 3);
+  quad(b, p0, p1, p2, p3, nx, ny, nz, col, ZERO_UV, k);
+  b.cc.push(...u0, ...u1, ...u2, ...u3);
 }
 function fquad(b, p0, p1, p2, p3, nx, ny, nz, col, uv = null, k = 1) {   // quad(), wound to face its normal
   if (facing(p0, p1, p2, nx, ny, nz)) quad(b, p0, p1, p2, p3, nx, ny, nz, col, uv, k); else quad(b, p0, p3, p2, p1, nx, ny, nz, col, uv ? [uv[0], uv[1], uv[6], uv[7], uv[4], uv[5], uv[2], uv[3]] : null, k);
@@ -1097,7 +1123,7 @@ function buildRoadDeck(st) {
   for (let k = 0; k < n; k++) if (!inTiles(p[2 * k], p[2 * k + 1])) return null;   // (see initStructs)
   const g = new THREE.Group(); g.name = 'struct_' + r.id;
   const ys = st.ys, cw = r.cw, po = r.w / 2, h0 = idHash(r.id), h1 = idHash(r.id + ':m'), tone = 0.94 + 0.1 * h0;
-  const B = { conc: concBuf(), asph: new Buf(), metal: new Buf() }, M = TEX.asphalt.metres;
+  const B = { conc: concBuf(), asph: new DeckBuf(), metal: new DeckBuf() }, M = TEX.asphalt.metres;
   const jersey = /^(motorway|trunk|primary)/.test(r.hw) && !ARCHES[r.id];
   const metal = new THREE.Color(r.id === 'b828370088' ? '#d2a31e' : h1 < 0.4 ? '#4f6157' : h1 < 0.7 ? '#6a6f73' : '#7a5a44');   // (Via Oreto's bridge over the Oreto has yellow painted steel railings: Mapillary 1185733151887486, 313156593705687, 925776924661959)   // railings: green, grey, or rust brown
   const V = [];
@@ -1156,10 +1182,11 @@ function buildRoadDeck(st) {
   if (st.L > 34) {
     const bed = r.rv && st.bed !== undefined ? st.bed : null, np = Math.max(1, Math.round(st.L / 28));
     const cP = CONC.clone().multiplyScalar(tone * 1.05), cCap = new THREE.Color('#c6c1b6').multiplyScalar(tone);
+    const crossings = r.oc || altofonteCrossings(r.id) || [];
     let lastPier = -99;
     for (let i = 1; i < np; i++) {
       let s = st.L * i / np;
-      const blocked = (q, m = 3.2) => (r.oc || []).some((c, j) => Math.abs(q - c) < ((r.ud && r.ud[j] ? r.ud[j].w : 8) / 2 + m));
+      const blocked = (q, m = 3.2) => crossings.some((c, j) => Math.abs(q - c) < ((r.ud && r.ud[j] ? r.ud[j].w : 8) / 2 + m));
       if (arch && s > arch[0] - 5 && s < arch[1] + 5) continue;
       if (blocked(s)) {   // ... it moves to the nearest verge or median between the roads below, down to a strip 3.4 m wide (the 85 m of Via Basile over six carriageways of the Viale had no pier at all)
         let ok = false;
@@ -1278,7 +1305,7 @@ function buildDeck(st) {
   for (let k = 0; k < n; k++) if (!inTiles(p[2 * k], p[2 * k + 1])) return null;   // (see initStructs)
   const g = new THREE.Group(); g.name = 'struct_' + r.id;
   const ys = st.ys, cw = r.f ? 0 : r.cw, ph = cw / 2 + (r.f ? 0 : SIDEWALK), po = r.w / 2;
-  const conc = new Buf(), asph = new Buf(), M = TEX.asphalt.metres;
+  const conc = new DeckBuf(), asph = new DeckBuf(), M = TEX.asphalt.metres;
   const T = [], N = [];
   for (let k = 0; k < n; k++) { // tangent and left normal per vertex (mitred)
     const a = Math.max(0, k - 1), b = Math.min(n - 1, k + 1);
@@ -1396,13 +1423,13 @@ function addRiver(st, g) {
   const r = st.rec;
   // the river: a bed strip and the water, under the deck
   if (r.rv) {
-    const water = new Buf(), bedb = new Buf();
+    const water = riverStrip(), bedb = riverStrip();
     for (const rv of r.rv) {
-      const m = rv.length / 2, on = new Uint8Array(m), he = r.rw / 2 + 1.0, hw = r.rw * 0.4, hb = r.rw / 2 + 1.0, w = new THREE.Color(1, 1, 1);
-      const N = k => { const a = Math.max(0, k - 1), b = Math.min(m - 1, k + 1), dx = rv[2 * b] - rv[2 * a], dz = rv[2 * b + 1] - rv[2 * a + 1], l = hh(dx, dz) || 1; return [-dz / l, dx / l]; };
+      const m = rv.length / 2, on = new Uint8Array(m), he = r.rw / 2 + 1, hw = r.rw * .4;
+      const bed = st.chans?.find(q => q.pts === rv)?.bedY;
       for (let k = 0; k + 1 < m; k++) {
         const ax = rv[2 * k], az = rv[2 * k + 1], bx = rv[2 * k + 2], bz = rv[2 * k + 3], l = hh(bx - ax, bz - az) || 1, nx = -(bz - az) / l, nz = (bx - ax) / l;
-        const ca = chanBed(st, rv, k), cb = chanBed(st, rv, k + 1);
+        const ca = bed?.[k] ?? 0, cb = bed?.[k+1] ?? 0;
         if (waterHangs(ax, az, ca) || waterHangs(bx, bz, cb)) continue;   // past the end of the trench the water would hang in the air
         // ... and so would its edges where the valley side falls away below the bed (the pool of the Oreto under Ponte Corleone ended as a slab in the air)
         if (waterHangs(ax + nx * he, az + nz * he, ca - 0.6) || waterHangs(ax - nx * he, az - nz * he, ca - 0.6) || waterHangs(bx + nx * he, bz + nz * he, cb - 0.6) || waterHangs(bx - nx * he, bz - nz * he, cb - 0.6)) continue;
@@ -1410,15 +1437,23 @@ function addRiver(st, g) {
       }
       // the water and its bed narrow to a point over the last two stretches of each run: the pool ended in a blunt rectangle on the valley floor
       const fac = k => { let f = 1; for (const d of [1, 2]) { if (!(k - d >= 0 && on[k - d])) f = Math.min(f, (d - 1) / 2); if (!(k + d - 1 < m - 1 && on[k + d - 1])) f = Math.min(f, (d - 1) / 2); } return f; };
-      for (let k = 0; k + 1 < m; k++) {
-        if (!on[k]) continue;
-        const ax = rv[2 * k], az = rv[2 * k + 1], bx = rv[2 * k + 2], bz = rv[2 * k + 3], [nax, naz] = N(k), [nbx, nbz] = N(k + 1), fa = fac(k), fb = fac(k + 1);
-        const ca = chanBed(st, rv, k), cb = chanBed(st, rv, k + 1);
-        quad(water, [ax + nax * hw * fa, ca + WATER_UP, az + naz * hw * fa], [bx + nbx * hw * fb, cb + WATER_UP, bz + nbz * hw * fb], [bx - nbx * hw * fb, cb + WATER_UP, bz - nbz * hw * fb], [ax - nax * hw * fa, ca + WATER_UP, az - naz * hw * fa], 0, 1, 0, w, [0, 0, 1, 0, 1, 1, 0, 1]);
-        quad(bedb, [ax + nax * hb * fa, ca + 0.04, az + naz * hb * fa], [bx + nbx * hb * fb, cb + 0.04, bz + nbz * hb * fb], [bx - nbx * hb * fb, cb + 0.04, bz - nbz * hb * fb], [ax - nax * hb * fa, ca + 0.04, az - naz * hb * fa], 0, 1, 0, w);
+      // Share each cross-section between consecutive visible spans.
+      // UVs follow distance along the stream, independent of sample spacing.
+      let distance = 0;
+      for (let k = 0; k < m; k++) {
+        const x = rv[2*k], z = rv[2*k+1];
+        if (k) distance += hh(x - rv[2*k-2], z - rv[2*k-1]);
+        if (!on[k-1] && !on[k]) continue;
+        const a = 2 * Math.max(0,k-1), b = 2 * Math.min(m-1,k+1);
+        const dx = rv[b] - rv[a], dz = rv[b+1] - rv[a+1], len = hh(dx,dz) || 1;
+        const scale = fac(k), nx = -dz / len, nz = dx / len, y = bed?.[k] ?? 0;
+        water.section(x,z,nx*hw*scale,nz*hw*scale,y+WATER_UP,distance/18,!on[k-1]);
+        bedb.section(x,z,nx*he*scale,nz*he*scale,y+.04,distance/9,!on[k-1]);
       }
     }
-    const mw = water.mesh(matWater), mb = bedb.mesh(matBed); mw.renderOrder = 2; mb.receiveShadow = true;
+    const mw = water.mesh(true), mb = bedb.mesh(false);
+    mw.renderOrder = 2;
+    mb.receiveShadow = true;
     g.add(mb, mw);
   }
 }
@@ -1426,7 +1461,7 @@ let matLamp = null;
 const idHash = s => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };
 function buildTunnel(st, cut = st.cut) {
   const r = st.rec, g = new THREE.Group(); g.name = 'struct_' + r.id;
-  const { Q, seg, hw, W } = cut, m = Q.length, buf = new Buf(), road = new Buf(), lamps = new Buf(), M = TEX.asphalt.metres;
+  const { Q, seg, hw, W } = cut, m = Q.length, buf = new DeckBuf(), road = new DeckBuf(), lamps = new DeckBuf(), M = TEX.asphalt.metres;
   // the concrete (src/walls/wall-tex.js, concreteMaterial): a warm grey, a little warmer or cooler, lighter or darker from tunnel to tunnel; the texture darkens it to about the old flat grey
   const h0 = idHash(r.id), h1 = idHash(r.id + ':s'), tone = 0.95 + 0.1 * h0;
   const conc = (hex) => new THREE.Color(hex).lerp(new THREE.Color(hex).offsetHSL(-0.02, -0.03, 0), h1).multiplyScalar(tone);
@@ -1437,7 +1472,8 @@ function buildTunnel(st, cut = st.cut) {
   // the concrete's coordinates at every vertex of buf, in metres: [along the wall, above its foot, below its top, dirt] (the foot is 0.3 m under the road, so the road meets a wall at 0.3)
   const cc = [];
   const cq = (a, b, c, d, nx, ny, nz, col, ua, ub, uc, ud, k = 1) => {   // quad() with the concrete's coordinates at its corners
-    for (const [p, u] of [[a, ua], [b, ub], [c, uc], [a, ua], [c, uc], [d, ud]]) { buf.v(p[0], p[1], p[2], nx, ny, nz, col, 0, 0, k); cc.push(u[0], u[1], u[2], u[3]); }
+    quad(buf, a, b, c, d, nx, ny, nz, col, ZERO_UV, k);
+    cc.push(...ua, ...ub, ...uc, ...ud);
   };
   const TOPS = 6, NOTOP = 9;   // horizontal faces: up the layer, clear of the foot; and no streaks
   const sideU = sg => (sg > 0 ? 0 : 211.7) + h0 * 97;   // the two walls of a cutting, and two tunnels, are not the same stretch of the texture
@@ -1446,6 +1482,9 @@ function buildTunnel(st, cut = st.cut) {
   // (... and where the bridge's own road comes to the deck the wall has no parapet: its coping lay across the road at both ends of the deck, Piazza Tredici Vittime)
   const onApproach = (x, z) => onAnyApproach(x, z);
   const topAt = (q, sg) => { const x = q.x + q.nx * sg * (W + 0.3), z = q.z + q.nz * sg * (W + 0.3), t = rawAt(x, z, q), dk = r.k === 'b' ? deckAt(q.x + q.nx * sg * hw, q.z + q.nz * sg * hw) : NaN; return dk === dk ? [Math.max(q.f + 1, Math.min(t + parOf(t - q.f), dk - GIRDER)), t] : onApproach(q.x + q.nx * sg * W, q.z + q.nz * sg * W) ? [t - 0.04, t] : [t + parOf(t - q.f), t]; };
+  // A parallel cutting can suppress just one side. Track the built faces so
+  // their end caps cannot stand alone in the neighbouring carriageway.
+  const wallSides = new Uint8Array(m - 1);
   let nextLamp = 6;
   const IN = q => inTiles(q.x, q.z);   // (see initStructs)
   for (let k = 0; k + 1 < m; k++) {
@@ -1479,6 +1518,7 @@ function buildTunnel(st, cut = st.cut) {
     } else if (s === 1) for (const sg of [1, -1]) {   // open cutting: a retaining wall each side, its coping a parapet over the ground beside it
       const mx = (a.x + b.x) / 2 + (a.nx + b.nx) / 2 * sg * hw, mz = (a.z + b.z) / 2 + (a.nz + b.nz) / 2 * sg * hw;
       if (inOtherCut(cut.cid, mx, mz)) continue;   // inside the next carriageway's cutting
+      wallSides[k] |= sg > 0 ? 1 : 2;
       const [ta, ga] = topAt(a, sg), [tb, gb] = topAt(b, sg), o = hw * sg, O = W * sg, nx = a.nx * sg, nz = a.nz * sg, ua = a.s + sideU(sg), ub = b.s + sideU(sg);
       const ha = ta - (a.f - 0.3), hb = tb - (b.f - 0.3);   // the wall's height from its foot
       cq(A(a, o, a.f - 0.3), A(b, o, b.f - 0.3), A(b, o, tb), A(a, o, ta), -nx, 0, -nz, wallC, [ua, 0, ha, 1], [ub, 0, hb, 1], [ub, hb, 0, 1], [ua, ha, 0, 1]);
@@ -1495,6 +1535,7 @@ function buildTunnel(st, cut = st.cut) {
     if (Q[k].open) continue;   // the cutting goes on as the next bridge's (tools/bridge_profiles.py)
     const q = Q[k], tx = q.nz, tz = -q.nx;
     for (const sg of [1, -1]) {
+      if (!(wallSides[before === 1 ? k - 1 : k] & (sg > 0 ? 1 : 2))) continue;
       const [t] = topAt(q, sg), u = q.s + sideU(sg), h = t - (q.f - 0.3);
       cq(A(q, hw * sg, q.f - 0.3), A(q, W * sg, q.f - 0.3), A(q, W * sg, t), A(q, hw * sg, t), before === 1 ? tx : -tx, 0, before === 1 ? tz : -tz, wallC, [u, 0, h, 1], [u + 0.5, 0, h, 1], [u + 0.5, h, 0, 1], [u, h, 0, 1], 0.95);
     }
@@ -1542,10 +1583,6 @@ function buildTunnel(st, cut = st.cut) {
 
 const WATER_UP = 0.4;
 const waterHangs = (x, z, bedY) => !(rawGround(x, z) >= bedY + 0.15);   // the ground is not above the bed here: the river is not dug into anything
-function chanBed(st, rv, k) {
-  const c = (st.chans || []).find(q => q.pts === rv); return c ? c.bedY[k] : 0;
-}
-
 function disposeMeshes(st) {
   if (!st.meshes) return;
   st.meshes.parent && st.meshes.parent.remove(st.meshes);
@@ -1573,7 +1610,7 @@ function groundStrip(o) {
     if (gl === undefined || gr === undefined) return null;   // a tile of its line is not in yet
     L.push([lx, gl + 0.07, lz]); R.push([rx, gr + 0.07, rz]); S2.push(s);
   }
-  mats(); const buf = new Buf();
+  mats(); const buf = new DeckBuf();
   for (let k = 0; k + 1 < n; k++) fquad(buf, L[k], R[k], R[k + 1], L[k + 1], 0, 1, 0, WHITE, [hw / M, S2[k] / M, -hw / M, S2[k] / M, -hw / M, S2[k + 1] / M, hw / M, S2[k + 1] / M]);
   const m = buf.mesh(matAsph); m.receiveShadow = true; m.name = 'plain_' + r.id; return m;
 }

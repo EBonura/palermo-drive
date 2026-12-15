@@ -3,13 +3,13 @@
 // 'viva Palermo e santa Rosalia', e devo andare a prendere i cristiani ca si sientinu male"; it goes back and forth along its route.
 // The real one (researched): the night of 14 July, from the Palazzo dei Normanni down the Cassaro (Corso Vittorio Emanuele) by the Cattedrale and the Quattro Canti, where the mayor climbs on the carro and shouts
 // "Viva Palermo e Santa Rosalia!", to Porta Felice and the Foro Italico, where there are fireworks; the road is closed to cars. The carro that stands on the Foro Italico lawn all year (src/events/friend-stops.js)
-// is another thing and stays (its builder is private to that file, so this carro is drawn here, in the same box and cylinder style: a boat shaped float, a tall stern tower, the saint on top, bulbs).
+// is separate. The moving barque, painted panels and illuminated cornices are built by festino-cart.js.
 //
 // When it is on: from 16:00 to 06:00 game time, every day (SHARE below can bring back a draw per night, from the real day number and a seed kept in localStorage), always on the real 14 and 15 July, and always with ?festino=1 (any hour; ?time=22 for the evening). Off, nothing exists: tick()
 // is one hour comparison. The cart's position is only a number (an arc length and a direction), moved every frame at WALK m/s: it walks the route (the Cassaro chained from the road data, D.roads,
 // from the Palazzo Reale end to the Foro Italico, smoothed and resampled every STEP metres) and turns back at both ends after a pause, the whole night, wherever the lapa is. It starts each evening at the
 // Quattro Canti, where the mayor climbs on.
-// Built only when the lapa is within BUILD_R of the cart and dropped beyond DROP_R: the cart (2 draws: lit parts and bulbs, merged with vertex colours), the crowd (1 draw: the cast's own sprites through
+// Built only when the lapa is within BUILD_R of the cart and dropped beyond DROP_R: the cart (2 draws: painted hull and bulbs), the crowd (1 draw: the cast's own sprites through
 // pedestrians.spriteCrowd, on the crowd's material and atlas, CROWD_N people on desktop, CROWD_PHONE on touch devices, positions worked out each frame from route coordinates), the
 // mayor (a scripted pedestrian attached to the deck) and a solid box round the cart and the crowd behind it. The box is four segments of walls2d that sit out of play (at FAR) until built: the grid
 // registers a segment by cell, so they are registered once in every cell along the route and then moved in place (the same way as src/events/rave.js and src/streetlife/markets.js move theirs). The lapa never touches it
@@ -21,7 +21,7 @@
 // X.guide.to. Pay by distance times PAY_X and a tip by the time left, as the urgent runs (src/events/event-fares.js, whose state is private: this is a small ride of its own).
 // setup(X): called once by src/jobs/jobs.js. Words: [italian or palermitan, english]; the mayor's line is the owner's own, the rest is Palermitan in his spelling, drafted from his rulings and passed by him on 22 Nov 2026.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildCart, DECK } from './festino-cart.js';
 import { D } from '../core/core.js';
 import { JOBS, KIND_COLOR } from '../events/event-calls.js';
 import { PAY_X } from '../progress/economy.js';
@@ -142,74 +142,6 @@ export default function setup(X) {
   const pin = { id: 'carro:festino', kind: 'carro', plain: true, name: 'Carro di Santa Rosalia', x: 0, z: 0, go: null };   // read by the start map through missions.events() (X.pins)
   const slot = { id: 'festino:1', kind: 'festino', sub: 'festino', name: 'Festino di Santa Rosalia', x: 0, z: 0, dx: 1, dz: 0, w: 6, callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null, ped: 'nonno', callLine: L.call,
     leash: () => ({ a: [slot.x, slot.z], b: slot.dest ? [slot.dest.x, slot.dest.z] : [slot.x, slot.z], r: slot.dest ? Math.max(520, 0.6 * Math.hypot(slot.dest.x - slot.x, slot.dest.z - slot.z) + 300) : 520 }), dest: null };
-
-  // ---- a small kit: boxes, cylinders and spheres merged with their vertex colours
-  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
-  function Kit() {
-    const bins = { lit: [], glow: [] };
-    const add = (bin, geo, col, x, y, z, o = {}) => {
-      geo.deleteAttribute('uv'); _e.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ'); _q.setFromEuler(_e);
-      _m.compose(_v.set(x, y, z), _q, _s.set(o.sx ?? 1, o.sy ?? 1, o.sz ?? 1)); geo.applyMatrix4(_m);
-      _c.set(col); const n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = _c.r; a[i * 3 + 1] = _c.g; a[i * 3 + 2] = _c.b; }
-      geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); bins[bin].push(geo);
-    };
-    return {
-      box: (col, w, h, d, x, y, z, o) => add('lit', new THREE.BoxGeometry(w, h, d), col, x, y, z, o),
-      cyl: (col, rt, rb, h, x, y, z, o, seg = 10) => add('lit', new THREE.CylinderGeometry(rt, rb, h, seg), col, x, y, z, o),
-      sph: (col, r, x, y, z, o, seg = 8) => add('lit', new THREE.SphereGeometry(r, seg, Math.max(4, seg - 2)), col, x, y, z, o),
-      bulb: (col, x, y, z) => add('glow', new THREE.SphereGeometry(0.08, 5, 4), col, x, y, z),
-      merged: bin => bins[bin].length ? mergeGeometries(bins[bin], false) : null,
-    };
-  }
-  function statue(K, x, y, z, k) {   // Santa Rosalia: robe, shoulders, head, a crown of roses, arms open with roses in the hands, a gold halo
-    K.cyl('#f1e8d2', 0.12 * k, 0.4 * k, 1.5 * k, x, y + 0.75 * k, z);
-    K.cyl('#f1e8d2', 0.2 * k, 0.12 * k, 0.28 * k, x, y + 1.6 * k, z);
-    K.sph('#f4f0e6', 0.15 * k, x, y + 1.88 * k, z);
-    for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; K.sph('#c9507a', 0.05 * k, x + Math.cos(a) * 0.16 * k, y + 2.0 * k, z + Math.sin(a) * 0.16 * k, {}, 6); }
-    for (const sd of [-1, 1]) { K.cyl('#f1e8d2', 0.045 * k, 0.05 * k, 0.7 * k, x + sd * 0.3 * k, y + 1.45 * k, z, { rz: -sd * 0.9 }); K.sph('#e0668f', 0.08 * k, x + sd * 0.62 * k, y + 1.2 * k, z, {}, 6); }
-    K.cyl('#d4a73c', 0.32 * k, 0.32 * k, 0.03 * k, x, y + 1.9 * k, z - 0.12 * k, { rx: Math.PI / 2 }, 14);
-  }
-  // local frame: x to the right, z along the travel (the bow), y up; the hull spans z -4.6 to 4.6, 4.4 m wide; the tower is at the stern; the deck is at DECK
-  const DECK = 2.5, TOP = 10.4;
-  function buildCart() {
-    const K = Kit(), RED = '#a02a24', DRED = '#6e1b1b', GOLD = '#d4a73c', IVO = '#efe5cc', ROSE = '#e9a1bb', WOOD = '#6e4a2a';
-    for (const sx of [-1, 1]) for (const sz of [-3, 3]) { K.cyl(WOOD, 0.85, 0.85, 0.4, sx * 2.05, 0.85, sz, { rz: Math.PI / 2 }, 14); K.cyl(GOLD, 0.3, 0.3, 0.46, sx * 2.05, 0.85, sz, { rz: Math.PI / 2 }, 8); }
-    K.box(DRED, 3.6, 1.0, 8.4, 0, 1.2, 0);                                   // the lower hull
-    K.box(RED, 4.4, 0.8, 9.0, 0, 2.1, 0);                                    // the upper hull, up to the deck
-    K.box(GOLD, 4.5, 0.12, 9.1, 0, 2.5, 0); K.box(GOLD, 4.5, 0.12, 9.1, 0, 1.72, 0);   // gold trim
-    K.box(RED, 3.6, 0.5, 1.3, 0, 2.85, 4.2); K.box(RED, 2.4, 0.5, 1.2, 0, 3.15, 5.0, { rx: -0.3 });   // the bow rises a little, like a prow
-    K.box(GOLD, 0.4, 0.25, 1.2, 0, 3.55, 5.5, { rx: -0.5 }); K.sph(GOLD, 0.26, 0, 3.8, 5.9, {}, 8);
-    for (let i = 0; i < 16; i++) for (const sx of [-1, 1]) { K.sph(i % 3 ? '#e0668f' : '#f3b6c9', 0.2, sx * 2.28, 2.2, -4.2 + i * 0.56, {}, 6); if (i % 2) K.sph('#4f7a3a', 0.14, sx * 2.28, 1.98, -3.95 + i * 0.56, {}, 5); }   // garlands of roses along the hull
-    // the stern tower: two tiers, gilded columns, rose panels, an open temple with the saint
-    K.box(IVO, 3.8, 2.2, 3.6, 0, 3.6, -2.7);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.cyl(GOLD, 0.14, 0.14, 2.2, sx * 1.9, 3.6, -2.7 + sz * 1.8, {}, 8);
-    for (const sx of [-1, 1]) { K.box(ROSE, 0.06, 1.5, 2.2, sx * 1.93, 3.6, -2.7); K.box(ROSE, 0.06, 1.5, 0.9, sx * 0.0 + 0, 3.6, -2.7 + 1.8 * (sx > 0 ? 1 : -1)); }
-    K.box(ROSE, 2.6, 1.5, 0.06, 0, 3.6, -0.88); K.box(GOLD, 2.8, 0.1, 0.1, 0, 4.4, -0.84); K.box(GOLD, 2.8, 0.1, 0.1, 0, 2.8, -0.84); for (const sx of [-1, 1]) K.cyl(GOLD, 0.1, 0.1, 1.9, sx * 1.4, 3.6, -0.84, {}, 8);   // the front of the tower: a rose panel framed in gold
-    K.box(GOLD, 3.9, 0.12, 3.7, 0, 3.0, -2.7); K.box(GOLD, 4.1, 0.25, 3.9, 0, 4.82, -2.7);
-    K.box(IVO, 2.8, 1.9, 2.8, 0, 5.9, -2.7);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.cyl(GOLD, 0.12, 0.12, 1.9, sx * 1.4, 5.9, -2.7 + sz * 1.4, {}, 8);
-    for (const sx of [-1, 1]) K.box(ROSE, 0.06, 1.2, 1.6, sx * 1.43, 5.9, -2.7);
-    K.box(GOLD, 3.1, 0.22, 3.1, 0, 6.97, -2.7);
-    K.cyl(IVO, 0.55, 0.7, 0.5, 0, 7.3, -2.7, {}, 10); K.cyl(GOLD, 0.62, 0.62, 0.1, 0, 7.58, -2.7, {}, 10);   // the pedestal of the saint
-    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; K.cyl(GOLD, 0.07, 0.07, 2.5, Math.cos(a) * 1.25, 8.2, -2.7 + Math.sin(a) * 1.25, {}, 6); }   // the open temple round her
-    K.cyl(GOLD, 1.45, 1.45, 0.14, 0, 9.5, -2.7, {}, 16); K.cyl(IVO, 1.2, 1.35, 0.3, 0, 9.7, -2.7, {}, 16); K.cyl(GOLD, 0.08, 0.08, 0.7, 0, 10.1, -2.7, {}, 6); K.sph(GOLD, 0.14, 0, 10.4, -2.7, {}, 6);
-    statue(K, 0, 7.63, -2.7, 1.1);
-    for (let i = 0; i < 9; i++) { const a = -0.9 + i * 0.225; K.box(GOLD, 0.05, 0.7, 0.04, Math.sin(a) * 0.95, 9.0 + Math.cos(a) * 0.1, -2.95, { rz: -a }); }   // rays of the halo behind her head
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) statue(K, sx * 1.4, 4.95, -2.7 + sz * 1.55, 0.5);   // four little saints at the corners of the cornice
-    // the foredeck: a gilded rail, the rostrum of the mayor, the tricolour
-    for (const sx of [-1, 1]) { K.box(GOLD, 0.06, 0.06, 6.0, sx * 2.1, 3.3, 1.4); for (let i = 0; i < 7; i++) K.box(GOLD, 0.06, 0.8, 0.06, sx * 2.1, 2.9, -1.4 + i * 1.0); }
-    K.box(GOLD, 1.5, 0.14, 1.2, 0, DECK + 0.07, 0.6); K.box(RED, 1.4, 0.04, 1.1, 0, DECK + 0.16, 0.6);
-    for (const sx of [-1, 1]) { K.cyl('#3a3a3a', 0.04, 0.04, 2.6, sx * 1.9, 3.8, 3.7, {}, 5); K.box('#2f8a3f', 0.28, 0.5, 0.04, sx * 1.9 - 0.16, 4.8, 3.7); K.box('#f4f0e6', 0.28, 0.5, 0.04, sx * 1.9 + 0.12, 4.8, 3.7); K.box('#c42f2a', 0.28, 0.5, 0.04, sx * 1.9 + 0.4, 4.8, 3.7); }
-    // bulbs along the cornices and the rail (they glow)
-    for (let i = 0; i < 20; i++) for (const sx of [-1, 1]) { K.bulb('#ffe2a8', sx * 2.0, 4.82, -4.3 + i * 0.4); }
-    for (let i = 0; i < 12; i++) for (const sx of [-1, 1]) K.bulb(i % 2 ? '#ffd27a' : '#ffe9c0', sx * 1.5, 6.97, -4.0 + i * 0.5);
-    for (let i = 0; i < 16; i++) for (const sx of [-1, 1]) K.bulb('#ffe2a8', sx * 2.28, 2.5, -4.2 + i * 0.58);
-    for (let i = 0; i < 10; i++) K.bulb('#fff0c8', Math.cos(i / 10 * 6.283) * 1.4, 9.42, -2.7 + Math.sin(i / 10 * 6.283) * 1.4);
-    const g = new THREE.Group(), lit = new THREE.Mesh(K.merged('lit'), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color('#4a3a24') })), glow = new THREE.Mesh(K.merged('glow'), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
-    lit.castShadow = !phone; lit.receiveShadow = false; lit.frustumCulled = glow.frustumCulled = false; g.add(lit, glow);
-    g.userData.tris = (lit.geometry.index.count + glow.geometry.index.count) / 3; g.userData.draws = 2;
-    return g;
-  }
 
   // ---- the crowd: the cast's own sprites (pedestrians.spriteCrowd: one draw call, the crowd's material and atlas), each placed in route coordinates (du along the travel from the
   // carro's centre, lv across). Those round the carro walk while it moves, those on the kerbs stand and watch; a cheer makes them hop.
@@ -358,14 +290,14 @@ export default function setup(X) {
   }
   function build() {
     if (built) return; built = true;
-    cart = buildCart(); scene.add(cart);
+    cart = buildCart(phone); scene.add(cart);
     buildCrowd(); if (!wallSegs) makeWalls();
     mayorOn(); groundCur = groundAt(C.x, C.z); for (let i = 0; i < people.n; i++) people.y[i] = groundCur;
     C.shoutT = 3;
   }
   function unbuild() {
     if (!built) return; built = false;
-    if (cart) { scene.remove(cart); cart.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); cart = null; }
+    if (cart) { scene.remove(cart); cart.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } }); cart = null; }
     if (crowd) { crowd.dispose(); crowd = null; } people.n = 0;
     if (mayor >= 0) { pedestrians.remove(mayor); mayor = -1; }
     wakeWalls(false);

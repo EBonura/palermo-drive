@@ -1,4 +1,4 @@
-// The wake of a lapa on floats (src/player/vehicle-water.js): a narrow V opening behind the hull, thin foam lines on both sides that fade out and a little fine white churn right
+// The wake of a swimmer or a lapa on floats (src/player/vehicle-water.js): a narrow V opening behind the hull, thin foam lines on both sides that fade out and a little fine white churn right
 // behind the stern. Owned by the sea work. createWake({ scene, seaY, uniforms }) -> { step(dt, car | null), clear(), count() }; src/environment/sea.js calls step with the car while it is wet
 // and with null otherwise (the rows left behind go on fading), and does the small spray and the ripple of a landing itself.
 //
@@ -26,10 +26,8 @@ const VERT = [
   '}',
 ].join('\n');
 const FRAG = [
-  'uniform vec3 uAmb; uniform float uLife; uniform float uTime; varying vec4 vA; varying vec2 vB; varying vec2 vP;',
+  'uniform sampler2D uNrm; uniform vec3 uAmb; uniform float uLife; uniform float uTime; varying vec4 vA; varying vec2 vB; varying vec2 vP;',
   '#include <fog_pars_fragment>',
-  'float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
-  'float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }',
   // a foam line at distance d (m) from its centre: soft edged, width w, broken into dashes by g, with ragged bubbles round it
   'float foam(float d, float w, float fw, float g, float sp){',
   '  float lp = max(w, fw * 0.8), q = d / lp;',
@@ -40,9 +38,15 @@ const FRAG = [
   'void main(){',
   '  float x = vA.x * vA.y, ax = abs(x), W = vA.z, age = vA.w, t = clamp(age / uLife, 0.0, 1.0);',
   '  float fade = pow(1.0 - t, 1.2) * vB.x;',
-  '  if (fade < 0.01) discard;',
+  // Sample the existing sea field in world space. Its coarse alpha patches
+  // and fine slope channels break the arms into foam and individual bubbles.
+  // Collect derivatives before any discard (including in partially faded rows).
   '  float fw = fwidth(x);',
-  '  float n1 = vn(vP * 0.8), n2 = vn(vP * 2.6 + 7.3), n3 = vn(vP * 9.0), n4 = vn(vP * 1.9 + 3.1), n5 = vn(vP * 1.4 + 11.0);',
+  '  vec2 dx = dFdx(vP), dy = dFdy(vP);',
+  '  if (fade < 0.01) discard;',
+  '  vec4 swell = textureGrad(uNrm, vP / 8.7, dx / 8.7, dy / 8.7);',
+  '  vec4 grain = textureGrad(uNrm, vP / 2.9, dx / 2.9, dy / 2.9);',
+  '  float n1 = swell.a, n2 = grain.a, n3 = grain.g, n4 = swell.r, n5 = swell.g;',
   '  float taper = 1.0 - smoothstep(0.3, 1.0, t), grow = 0.1 + 0.085 * clamp(age, 0.0, 3.0), start = smoothstep(-0.14, -0.02, age);',
   // the outer arm: width varies along it, it breaks into dashes and thins out to nothing at the far end
   '  float wv = 0.3 + 1.5 * n1, wob = (n2 - 0.5) * 0.3 + (n3 - 0.5) * 0.14;',
@@ -51,7 +55,11 @@ const FRAG = [
   '  float inner = foam(abs(ax - W * 0.55 - wob * 0.6), grow * 0.7 * (0.4 + 1.0 * n4) * taper * (1.0 - t), fw, smoothstep(0.35, 0.6, n2 * 0.5 + n1 * 0.5), smoothstep(0.62, 0.85, n3)) * 0.5 * start;',
   // fine churn behind the stern, soft at the edges and gone after two seconds
   '  float cw = 0.6 + 0.6 * age, g = exp(-ax * ax / (cw * cw) * 1.5);',
-  '  float churn = smoothstep(0.38, 0.62, vn(vP * 7.0 + uTime * vec2(1.1, -0.8)) * 0.65 + n3 * 0.35) * g * (1.0 - smoothstep(0.0, 2.2, age)) * vB.y;',
+  '  float churn = 0.;',
+  '  if (age < 2.2 && ax < cw * 2.) {',
+  '    float spray = textureGrad(uNrm, vP * .31 + uTime * vec2(.055, -.04), dx * .31, dy * .31).r;',
+  '    churn = smoothstep(.38,.62, spray * .65 + n3 * .35) * g * (1. - smoothstep(0., 2.2, age)) * vB.y;',
+  '  }',
   '  float a = clamp(max(max(arm, inner), churn), 0.0, 1.0) * fade;',
   '  if (a < 0.01) discard;',
   '  gl_FragColor = vec4(vec3(0.96, 0.98, 1.0) * 0.9 * uAmb, a);',
@@ -60,23 +68,28 @@ const FRAG = [
 ].join('\n');
 
 export function createWake({ scene, seaY, uniforms }) {
-  const pos = new Float32Array(RR * K * 3), aA = new Float32Array(RR * K * 4), aB = new Float32Array(RR * K * 2), idx = [];
+  // Each visible row changes as it ages. Send its position, spread and
+  // strength together in one contiguous upload, even when the wake shrinks.
+  const stride = 9, data = new Float32Array(RR * K * stride), idx = [];
+  const stream = new THREE.InterleavedBuffer(data, stride).setUsage(THREE.DynamicDrawUsage);
+  const dirty = { start: 0, count: 0 };
   for (let j = 0; j < RR - 1; j++) for (let c = 0; c < K - 1; c++) { const a = j * K + c, b = a + K; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
-  g.setAttribute('aA', new THREE.BufferAttribute(aA, 4).setUsage(THREE.DynamicDrawUsage));
-  g.setAttribute('aB', new THREE.BufferAttribute(aB, 2).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('position', new THREE.InterleavedBufferAttribute(stream, 3, 0));
+  g.setAttribute('aA', new THREE.InterleavedBufferAttribute(stream, 4, 3));
+  g.setAttribute('aB', new THREE.InterleavedBufferAttribute(stream, 2, 7));
   g.setIndex(idx);
   const mat = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uLife: { value: LIFE } }]), vertexShader: VERT, fragmentShader: FRAG, fog: true,
     transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
   });
   mat.uniforms.uAmb = uniforms.uAmb; mat.uniforms.uTime = uniforms.uTime;   // the sea's own, so the day and night light and the clock are shared
+  mat.uniforms.uNrm = uniforms.uNrm;
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.visible = false; scene.add(mesh);
 
   // the rows: position, heading, strength, spread rate (m/s of arm per second of age), age
   const X = new Float32Array(R), Z = new Float32Array(R), SN = new Float32Array(R), CS = new Float32Array(R), S = new Float32Array(R), RT = new Float32Array(R), AG = new Float32Array(R);
-  let count = 0, acc = 0, live = false;
+  let count = 0, acc = 0, live = false, swimmer = false;
 
   function clear() { count = 0; acc = 0; live = false; mesh.visible = false; }
   function setRow(i, x, z, sn, cs, s, rt, age) { X[i] = x; Z[i] = z; SN[i] = sn; CS[i] = cs; S[i] = s; RT[i] = rt; AG[i] = age; }
@@ -90,21 +103,31 @@ export function createWake({ scene, seaY, uniforms }) {
   }
   function build() {
     const first = live ? 0 : 1, y = seaY + 0.035;
-    for (let j = 0; j < RR; j++) {
-      const bow = j === 0; let s = bow ? 0 : j - 1, on = true;
-      if (bow) { on = live; if (!live) s = 1; } else if (s < first) { on = false; s = 1; } else if (s > count) { on = false; s = count; }
+    // main.js positions the swimmer's proxy stern 30 cm behind the head.
+    // Keep the front of its wave at the shoulders and its spread near the arms.
+    const scale = swimmer ? .28 : 1, tip = swimmer ? .48 : BOWL;
+    const start = live ? 0 : 2;
+    for (let j = start; j < count + 2; j++) {
+      const bow = j === 0, s = bow ? 0 : j - 1;
       dirAt(s, first);
       let px = X[s], pz = Z[s], age = AG[s];
-      if (bow && on) { px += _dx * BOWL; pz += _dz * BOWL; age = BOWAGE; }   // the tip of the bow: the lines start here, along the floats, on the same smooth track as the rest
-      const w = W0 + WMAX * (1 - Math.exp(-RT[s] * age / WMAX)), E = w + 0.9, rx = _dz, rz = -_dx, st = on ? S[s] : 0;
+      if (bow) { px += _dx * tip; pz += _dz * tip; age = BOWAGE; }   // the tip of the bow: the lines start here, along the floats, on the same smooth track as the rest
+      const w = W0 + WMAX * (1 - Math.exp(-RT[s] * age / WMAX)), E = w + 0.9, rx = _dz, rz = -_dx, st = S[s];
       for (let c = 0; c < K; c++) {
-        const v = j * K + c, u = U[c], o = v * 3;
-        pos[o] = px + rx * u * E; pos[o + 1] = y; pos[o + 2] = pz + rz * u * E;
-        aA[v * 4] = u; aA[v * 4 + 1] = E; aA[v * 4 + 2] = w; aA[v * 4 + 3] = age;
-        aB[v * 2] = st; aB[v * 2 + 1] = bow ? 0 : 1;
+        const u = U[c], o = (j * K + c) * stride;
+        data[o] = px + rx * u * E * scale; data[o + 1] = y; data[o + 2] = pz + rz * u * E * scale;
+        data[o + 3] = u; data[o + 4] = E; data[o + 5] = w; data[o + 6] = age;
+        data[o + 7] = st; data[o + 8] = bow ? 0 : 1;
       }
     }
-    g.attributes.position.needsUpdate = true; g.attributes.aA.needsUpdate = true; g.attributes.aB.needsUpdate = true;
+    // Exclude duplicate rows, both on launch and while old foam dissipates.
+    g.setDrawRange(start * 6, (count + 1 - start) * 6);
+    dirty.start = start * K * stride;
+    dirty.count = (count + 2 - start) * K * stride;
+    // Three clears ranges after each upload. Reuse the same descriptor
+    // and overwrite the pending range if simulation outruns rendering.
+    stream.updateRanges[0] = dirty;
+    stream.needsUpdate = true;
   }
 
   return {
@@ -112,11 +135,19 @@ export function createWake({ scene, seaY, uniforms }) {
     count: () => count,
     // once per frame; car: the lapa while it is wet (x, z, th, vf, wet), null to let the rows left behind fade
     step(dt, car) {
+      // With no visible foam, age the existing trail but never manufacture
+      // new zero-strength rows (or draw a full invisible mesh at rest).
+      if (!car && !count) { mesh.visible = false; return; }
+      const sp = car ? Math.abs(car.vf || 0) : 0;
+      const s = car ? sstep(1.5, 9, sp) * clamp((car.wet || 0) * 1.6, 0, 1) : 0;
+      if (s < .01) car = null;  // same cutoff as fade in the fragment shader
+      if (car && swimmer !== !!car.swimmer) { clear(); swimmer = !!car.swimmer; }
+      const limit = live ? JUMP : 2;
       live = !!car;
       if (car) {
-        const sn = Math.sin(car.th), cs = Math.cos(car.th), sp = Math.abs(car.vf || 0), s = sstep(1.5, 9, sp) * clamp((car.wet || 0) * 1.6, 0, 1), rt = 0.5 + 0.07 * sp;
+        const sn = Math.sin(car.th), cs = Math.cos(car.th), rt = 0.5 + 0.07 * sp;
         const sx = car.x - sn * 1.4, sz = car.z - cs * 1.4;
-        if (count && (Math.abs(sx - X[1]) > JUMP || Math.abs(sz - Z[1]) > JUMP)) clear();   // teleported
+        if (count && (Math.abs(sx - X[1]) > limit || Math.abs(sz - Z[1]) > limit)) clear();   // teleported
         live = true;
         setRow(0, sx, sz, sn, cs, s, rt, 0);
         if ((acc += dt) >= STEP || !count) {
@@ -126,9 +157,10 @@ export function createWake({ scene, seaY, uniforms }) {
           if (count < R - 1) count++;
         }
       } else acc = 0;
-      for (let i = 1; i <= count; i++) AG[i] += dt;
+      const aging = swimmer ? dt * 3 : dt;
+      for (let i = 1; i <= count; i++) AG[i] += aging;
       while (count && AG[count] >= LIFE) count--;
-      if (!live && count === 0) { mesh.visible = false; return; }
+      if (!count || (!live && count < 2)) { clear(); return; }
       build(); mesh.visible = true;
     },
   };

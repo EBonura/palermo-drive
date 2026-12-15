@@ -79,9 +79,12 @@ export function createCalls(X) {
     const doSpawn = tcool <= 0; if (doSpawn) tcool = 0.4;
     const t = X.now(), night = X.isNight();
     for (const s of slots) {
-      if (s.kind === 'race') continue;
-      const d = Math.hypot(car.x - s.x, car.z - s.z), ready = allowed && t >= s.coolUntil && (!s.night || night) && (!s.day || !night) && (!JOBS.has(s.kind) || X.offer === s);   // a job has a caller only once its call was answered (src/jobs/mission-director.js)
+      // Empty kerbs have no work between spawn checks. Keep walking the live
+      // slots in order as street fares and the Festino can join or leave.
+      if (s.kind === 'race' || (!doSpawn && !s.callers.length)) continue;
+      const ready = allowed && t >= s.coolUntil && (!s.night || night) && (!s.day || !night) && (!JOBS.has(s.kind) || X.offer === s);   // a job has a caller only once its call was answered (src/jobs/mission-director.js)
       if (!ready) { if (s.callers.length) despawn(s); continue; }
+      const d = Math.hypot(car.x - s.x, car.z - s.z);
       if (s.callers.length) {
         if (d > DROP_R) { despawn(s); continue; }
         for (const id of s.callers) pedestrians.setBounce(id, d < 130);
@@ -102,7 +105,7 @@ export function createCalls(X) {
     if (markT <= 0) {
       markT = 1;
       for (const s of slots) {
-        const d = Math.hypot(car.x - s.x, car.z - s.z), want = allowed && (JOBS.has(s.kind) ? X.offer === s : d < 750) && t >= s.coolUntil && (!s.night || night) && (!s.day || !night);
+        const want = allowed && (JOBS.has(s.kind) ? X.offer === s : Math.hypot(car.x - s.x, car.z - s.z) < 750) && t >= s.coolUntil && (!s.night || night) && (!s.day || !night);
         if (want && !s.marker) s.marker = X.addMarker(s.x, s.z, COLORS[s.kind], 6, undefined, s.kind === 'festino' ? 'carro' : s.kind);
         else if (!want && s.marker) { X.dropMarker(s.marker); s.marker = null; }
       }

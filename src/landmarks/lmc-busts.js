@@ -5,7 +5,7 @@
 // Marble busts on tall stone pedestals: the eight heroes of the Risorgimento along the paths of the Villa Garibaldi in Piazza Marina (Tüköry, Corrao,
 // Mazzini, Pilo, Balcescu, La Massa, Albanese, Garibaldi; OSM nodes 11602394xxx) and Benedetto Cairoli in the Giardino Inglese.
 // Photos (Bing Images, Alamy previews of the Villa Garibaldi): a white bust on a square shaft of pale grey stone with a moulded cap and an inscription
-// panel, standing on three steps. Not portraits: one head and shoulders for all, the beard and the hair are not modelled. They face the middle of
+// panel, standing on three steps. Not portraits: one head and shoulders for all, hair and beard shapes vary. They face the middle of
 // their garden (the photos show them turned to the paths, the exact bearing is not known).
 import { TREE_CLEAR } from '../props/tree-clear.js';
 import * as THREE from 'three';
@@ -21,6 +21,11 @@ BUSTS.push({ n: 'Pietro Novelli', x: -6073, z: 3667, to: [-6100, 3640], col: tru
 BUSTS.push({ n: "Benedetto D'Acquisto", x: -6062, z: 3693, to: [-6021, 3713], shaven: true });   // Monreale (OSM n11549840819; photo: westend61 "bust of archbishop Benedetto D'Acquisto": white bust on a pale pedestal among hedges); which way both face is a guess
 for (const b of BUSTS) TREE_CLEAR.push([b.x, b.z, 1.6]);   // no generic tree or bollard on the pedestal
 
+// The existing 64 by 96 sheet holds the plaque and two neutral carving
+// samples. Keep a gutter between regions through the first mip levels.
+const PLAQUE = { uv: 'keep', uvo: [2 / 64, 31 / 96], uvk: [60 / 64, 63 / 96] };
+const STONE = { uv: 'keep', uvo: [2 / 64, 2 / 96], uvk: [28 / 64, 22 / 96] };
+const CARVED = { uv: 'keep', uvo: [34 / 64, 2 / 96], uvk: [28 / 64, 22 / 96] };
 let MATS = false;
 function mats() {
   if (MATS) return; MATS = true; initShared();
@@ -52,8 +57,28 @@ function mats() {
   defMat('bsWater', 0, 0, [1, 1], null, { roughness: 0.15, metalness: 0.1, color: '#5f7f86' });
   // the inscription panel: a sunk slab with lines of carved letters (not readable)
   defMat('bsPlate', 64, 96, [1, 1], (g, w, h) => {
-    g.fillStyle = '#cfcac0'; g.fillRect(0, 0, w, h); g.strokeStyle = '#a8a296'; g.lineWidth = 3; g.strokeRect(4, 4, w - 8, h - 8);
-    g.fillStyle = '#6d675c'; for (let y = 18; y < h - 14; y += 11) { const l = 16 + ((y * 7) % 20); g.fillRect((w - l * 1.6) / 2, y, l * 1.6, 3); }
+    const fill = (x, y, a, b, col) => { g.fillStyle = col; g.fillRect(x, y, a, b); };
+    fill(0, 0, w, h, '#e8e5dc');
+    fill(3, 3, 58, 61, '#887e6e');
+    fill(5, 5, 55, 58, '#b8afa0');
+    fill(7, 7, 51, 54, '#e8dfd2');
+    fill(7, 7, 50, 53, '#cfcac0');
+    for (const x of [10, 52]) for (const y of [10, 56]) {
+      fill(x, y, 2, 3, '#846c4a'); fill(x, y, 2, 1, '#f2d18d');
+    }
+    // Staggered cuts rather than invented names or dates.
+    for (let j = 0; j < 6; j++) {
+      const y = 16 + j * 7, n = [7, 9, 5, 8, 6, 4][j];
+      for (let i = 0; i < n; i++) {
+        const x = 32 - n * 2 + 4 * i;
+        fill(x, y + 1, 3, 3, '#f4edde'); fill(x, y, 2 + i % 2, 3, '#706a5e');
+      }
+    }
+    fill(0, 68, w, 28, '#f9f8f4');
+    for (let i = 0; i < 72; i++) fill(i * 17 % 63, 69 + i * 23 % 26, 1 + i % 3, 1, '#675b481d');
+    fill(0, 69, 32, 4, '#6e564d37'); fill(0, 73, 32, 1, '#fffefa');
+    fill(0, 92, 32, 2, '#6d5e4c2e');
+    for (let i = 0; i < 6; i++) fill(3 + 5 * i, 73, 1, 3 + i * 7 % 15, '#735b481a');
   });
 }
 
@@ -62,18 +87,28 @@ function buildBust(B) {
   const y = groundY(B.x, B.z), dx = B.to[0] - B.x, dz = B.to[1] - B.z, l = Math.hypot(dx, dz) || 1, M = frame(B.x, y, B.z, dx / l, dz / l);
   begin(y);
   const st = '#bdb8ac', L = B.lift || 0;   // lift: a taller shaft (Novelli's column)
-  bx('flat', M, -0.95, 0.95, -0.3, 0.12, -0.95, 0.95, { c: '#a9a498' }); bx('flat', M, -0.75, 0.75, 0.12, 0.3, -0.75, 0.75, { c: st }); bx('flat', M, -0.6, 0.6, 0.3, 0.48, -0.6, 0.6, { c: st });   // three steps
-  bx('flat', M, -0.48, 0.48, 0.48, 0.7, -0.48, 0.48, { c: '#c9c4b8' });   // the plinth
-  if (B.col) cyl('flat', 0.27, 0.3, 1.35 + L, 12, { M, p: [0, 0.7, 0], c: st }); else bx('flat', M, -0.36, 0.36, 0.7, 2.05 + L, -0.36, 0.36, { c: st });   // the shaft, square or a round column
-  box('bsPlate', 0.46, 0.7, 0.02, { M, p: [0, 1.05, B.col ? 0.305 : 0.365], uv: 'keep' });
-  bx('flat', M, -0.45, 0.45, 2.05 + L, 2.2 + L, -0.45, 0.45, { c: '#cdc8bc' }); bx('flat', M, -0.4, 0.4, 2.2 + L, 2.3 + L, -0.4, 0.4, { c: '#d6d1c6' });   // the moulded cap
-  // the bust: a round socle, the chest and shoulders, the neck and the head, all white marble
-  const W = '#ece8df';
-  cyl('bsMarble', 0.16, 0.2, 0.14, 10, { M, p: [0, 2.3 + L, 0], c: W });
-  sphere('bsMarble', 0.3, { M, p: [0, 2.62 + L, 0], ky: 0.62, kz: 0.55, c: W, seg: 10 });   // chest and shoulders
-  cyl('bsMarble', 0.075, 0.09, 0.16, 8, { M, p: [0, 2.74 + L, 0.01], c: W });
-  sphere('bsMarble', 0.125, { M, p: [0, 3.0 + L, 0.02], ky: 1.2, kz: 1.08, c: W, seg: 10 });   // the head
-  if (!B.shaven) sphere('bsMarble', 0.06, { M, p: [0, 2.92 + L, 0.11], ky: 1.1, kz: 0.8, c: '#e2ddd3', seg: 6 });   // the beard of most of them
+  // Same steps, column and collision outline. The stone, carving and
+  // plaque now merge together. Reference for the taller Monreale column:
+  // https://anniehoa.com/Sicily/monreale-Cefalu/monreale-church.htm
+  const slab = (r, a, b, c) => bx('bsPlate', M, -r, r, a, b, -r, r, { ...STONE, c });
+  slab(.95, -.3, .12, '#a9a498');
+  slab(.75, .12, .3, st);
+  slab(.6, .3, .48, st);
+  slab(.48, .48, .7, '#c9c4b8');
+  if (B.col) cyl('bsPlate', .27, .3, 1.35 + L, 10, { ...STONE, M, p: [0, .7, 0], c: st, open: true });
+  else slab(.36, .7, 2.05 + L, st);
+  panel('bsPlate', .46, .7, { ...PLAQUE, M, p: [0, 1.05, B.col ? .315 : .375] });
+  slab(.45, 2.05 + L, 2.2 + L, '#cdc8bc');
+  slab(.4, 2.2 + L, 2.3 + L, '#d6d1c6');
+  const W = '#ece8df', shade = '#d8d3c6';
+  const carving = (y, z, c = W) => ({ ...CARVED, M, p: [0, y + L, z], c });
+  cyl('bsPlate', .16, .2, .14, 6, { ...carving(2.3, 0), open: true });
+  sphere('bsPlate', .302, { ...carving(2.61, 0, shade), ky: .64, kz: .55, seg: 6 });
+  cyl('bsPlate', .075, .09, .18, 5, { ...carving(2.74, .01), open: true });
+  sphere('bsPlate', .121, { ...carving(3, .02), ky: 1.21, kz: 1.05, seg: 6 });
+  sphere('bsPlate', .134, { ...carving(3.05, B.col ? -.042 : -.02, '#bcb8ad'), ky: .84, seg: 5 });
+  if (!B.shaven) cyl('bsPlate', .086, .044, .103, 4, carving(2.834, .085, '#c7c3b7'));
+  box('bsPlate', .036, .062, .049, { ...carving(2.965, .148), rx: -.35 });
   return end(B.n);
 }
 
@@ -141,7 +176,7 @@ function buildPio(P) {
   begin(y);
   if (P.plinth) {
     bx('flat', M, -0.6, 0.6, -0.3, 0.25, -0.6, 0.6, { c: '#b5ae9f' }); bx('flat', M, -0.42, 0.42, 0.25, 1.45, -0.42, 0.42, { c: '#c9c2b3' }); bx('flat', M, -0.5, 0.5, 1.45, 1.58, -0.5, 0.5, { c: '#d3ccbd' });
-    panel('bsPlate', 0.4, 0.5, { M, p: [0, 0.65, 0.425] });
+    panel('bsPlate', 0.4, 0.5, { ...PLAQUE, M, p: [0, 0.65, 0.425] });
     friar(mul(M, tr(0, 1.58, 0)), true);
     return end('Padre Pio');
   }
@@ -188,7 +223,7 @@ function buildCirc() {
   bx('flat', M, -0.85, 0.85, -0.3, 0.12, -0.45, 0.45, { c: '#cfcbc2' });   // the foot
   bx('bsTile', M, -0.7, 0.7, 0.12, 0.6, -0.32, 0.32, {});   // the tiled block
   bx('flat', M, -0.74, 0.74, 0.6, 0.66, -0.36, 0.36, { c: W });
-  box('bsPlate', 0.9, 0.38, 0.02, { M, p: [0, 0.17, 0.33], uv: 'keep' });   // the plaque on the front
+  box('bsPlate', 0.9, 0.38, 0.02, { ...PLAQUE, M, p: [0, 0.17, 0.33] });   // the plaque on the front
   bx('bsMarble', M, -0.3, 0.3, 0.66, 1.45, -0.08, 0.08, { c: W });   // the stele
   cyl('bsMarble', 0.3, 0.3, 0.16, 12, { M, p: [0, 1.45, -0.08], rx: Math.PI / 2, c: W });   // its rounded top (the lower half sits in the stele)
   for (const s of [-1, 1]) { cyl('flat', 0.16, 0.12, 0.5, 8, { M, p: [s * 1.05, -0.2, 0.1], c: '#a85a3a' });   /* bare ground draws 0.2 m below groundY */ sphere('flat', 0.22, { M, p: [s * 1.05, 0.4, 0.1], ky: 0.8, c: '#4f7a38', seg: 6 }); }   // potted plants
@@ -274,7 +309,7 @@ function buildGibilrossa() {
   for (let k = 0; k < 6; k++) { const h = 5.6 - k * 0.45; bx('flat', M, -h, h, k ? 0.3 + k * 0.5 : -drop, 0.8 + k * 0.5, -h, h, { c: S[k % 2] }); }   // the stepped base, the lowest step carried down the slope
   bx('flat', M, -3.1, 3.1, 3.3, 5.7, -3.1, 3.1, { c: '#b3a585' });   // the block
   bx('flat', M, -3.25, 3.25, 5.55, 5.8, -3.25, 3.25, { c: '#c0b394' });   // its cornice
-  panel('bsPlate', 1.6, 1.9, { M, p: [0, 3.55, 3.12] });   // the plaque toward the city
+  panel('bsPlate', 1.6, 1.9, { ...PLAQUE, M, p: [0, 3.55, 3.12] });   // the plaque toward the city
   cyl('flat', 0.14, 2.45 * Math.SQRT2, 13.8, 4, { M: mul(M, rotY(Math.PI / 4)), p: [0, 5.8, 0], c: '#b6a888' });   // the shaft
   bx('flat', M, -0.55, 0.55, 8.6, 9.9, 1.55, 1.95, { c: '#9a8e74' });   // the emblem panel
   cyl('flat', 0.03, 0.03, 1.2, 4, { M, p: [0, 19.4, 0], c: '#4a4a46' });   // the rod on top
@@ -323,7 +358,7 @@ function buildImmMonreale() {
   bx('flat', M, -1.3, 1.3, -0.4, 0.2, -1.3, 1.3, { c: '#bdb5a4' });   // the step
   bx('flat', M, -1.05, 1.05, 0.2, 0.55, -1.05, 1.05, { c: S });   // the base moulding
   bx('flat', M, -0.9, 0.9, 0.55, 2.0, -0.9, 0.9, { c: W });   // the die
-  panel('bsPlate', 0.8, 0.9, { M, p: [0, 0.85, 0.91] });   // the inscription toward the square
+  panel('bsPlate', 0.8, 0.9, { ...PLAQUE, M, p: [0, 0.85, 0.91] });   // the inscription toward the square
   bx('flat', M, -1.05, 1.05, 2.0, 2.25, -1.05, 1.05, { c: S });   // the cornice
   bx('flat', M, -0.7, 0.7, 2.25, 2.95, -0.7, 0.7, { c: W });   // the upper die
   bx('flat', M, -0.8, 0.8, 2.95, 3.12, -0.8, 0.8, { c: S });
@@ -353,7 +388,7 @@ function buildGenioVG() {
   for (const [rx, ry, rz, r, k] of [[0, 1.0, 0, 1.4, 0.75], [0.7, 1.2, 0.5, 0.8, 0.8], [-0.7, 1.2, 0.4, 0.8, 0.7], [0.2, 1.1, -0.8, 0.9, 0.7], [0, 1.9, 0, 0.85, 0.9], [-0.1, 2.5, -0.1, 0.55, 0.8]]) sphere('flat', r, { M, p: [rx, ry, rz], ky: k, c: R, seg: 7 });   // the rocks
   statue('bsMarble', mul(M, tr(0, 2.7, -0.1)), 1.7, { c: W });   // the Genio
   sphere('bsMarble', 0.32, { M, p: [0.8, 2.35, 0.35], ky: 0.8, kz: 1.4, c: W, seg: 7 });   // the beast beside him
-  box('bsPlate', 0.95, 0.5, 0.08, { M: mul(M, rotY(0.35)), p: [-0.75, 1.55, 1.05], rx: -0.35, uv: 'keep' });   // the inscription stone
+  box('bsPlate', 0.95, 0.5, 0.08, { ...PLAQUE, M: mul(M, rotY(0.35)), p: [-0.75, 1.55, 1.05], rx: -0.35 });   // the inscription stone
   return end('Fontana del Genio (Villa Giulia)');
 }
 BUST_LANDMARKS.push({ name: 'Fontana del Genio (Villa Giulia)', x: GVG.x, z: GVG.z, radius: 5, build: buildGenioVG, walls: ringSegs([...Array(12)].map((_, i) => [GVG.x + Math.cos(i * Math.PI / 6) * 4.4, GVG.z + Math.sin(i * Math.PI / 6) * 4.4])) });

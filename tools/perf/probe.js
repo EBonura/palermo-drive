@@ -196,6 +196,10 @@
 	return vec4( mix( 0.585122381 * a + 0.783140355 * b - 0.368262736 * sqrt( b ), value.rgb * 12.92, vec3( lessThanEqual( value.rgb, vec3( 0.0031308 ) ) ) ), value.a );
 }`);
   // categories by what draws them: material type and the program key are the most stable handle there is
+  function drawTriangles(k,a) {
+    const el = k === 'drawElements' || k === 'drawElementsInstanced', n = k === 'drawRangeElements' ? a[3] : el ? a[1] : a[2], inst = k === 'drawElementsInstanced' ? a[4] : k === 'drawArraysInstanced' ? a[3] : 1;
+    return (a[0] === 4 ? n / 3 : a[0] === 5 || a[0] === 6 ? Math.max(0, n - 2) : 0) * inst;
+  }
   let defaultProgramKey;
   const catOf = o => { const m = matOf(o); if (!m) return '?'; const k = (m.customProgramCacheKey && m.customProgramCacheKey !== defaultProgramKey ? m.customProgramCacheKey() : '') || ''; return m.type.replace('Material', '') + (k ? ':' + String(k).replace(/\s+/g, ' ').slice(0, 24) : '') + (m.transparent ? ':T' : '') + (m.alphaTest > 0 ? ':A' : ''); };
 
@@ -205,8 +209,7 @@
     // what reaches GL: src/render/engine-lean.js turns a mesh sorted by part into a few draws of the runs in view, so three's own count (tris, whole meshes) is too high
     let cur = null, curShadow = false;
     onDraw = (k, a) => {
-      const el = k === 'drawElements' || k === 'drawElementsInstanced', n = k === 'drawRangeElements' ? a[3] : el ? a[1] : a[2], inst = k === 'drawElementsInstanced' ? a[4] : k === 'drawArraysInstanced' ? a[3] : 1;
-      const t = (a[0] === 4 ? n / 3 : a[0] === 5 || a[0] === 6 ? Math.max(0, n - 2) : 0) * inst;
+      const t = drawTriangles(k,a);
       if (curShadow) { tot.glShadowDraws++; tot.glShadowTris += t; } else { tot.glDraws++; tot.glTris += t; }
       if (cur) { cur.glDraws++; cur.glTris += t; }
     };
@@ -263,7 +266,7 @@
         const verts = c * (inst === Infinity ? 1 : inst), tris = obj.isMesh ? verts / 3 : 0;
         const pn = obj.parent && obj.parent !== S ? (obj.parent.name || '') : '';
         const key = (obj.name || pn || obj.geometry?.type || obj.type).slice(0, 26).replace(/_-?\d+_-?\d+$/, '') + ' | ' + (cats.get(obj) || catOf(obj));
-        let row = rows.get(key); if (!row) { row = { key, draws: 0, tris: 0, shaded: 0, indexed: !!geo.index, px: 0, drawsHit: 0 }; rows.set(key, row); }
+        let row = rows.get(key); if (!row) { row = { key, draws: 0, tris: 0, submitted: 0, submittedCalls: 0, shaded: 0, indexed: !!geo.index, px: 0, drawsHit: 0 }; rows.set(key, row); }
         row.draws++; row.tris += tris; row.shaded += geo.index ? Math.min(c, geo.attributes.position.count) * (inst === Infinity ? 1 : inst) : verts;
         let top = obj, depth = 0; while (top.parent && top.parent !== S && top.parent.name !== 'world') { top = top.parent; depth++; }
         const u = obj.userData, kk = (top.parent && top.parent.name === 'world' ? 'world/' : '') + (top.name || top.type).replace(/[-_]?-?\d+([_,]-?\d+)*$/, '') + (depth ? '/' + (obj.name || obj.parent.name || '').slice(0, 18).replace(/_-?\d+_-?\d+$/, '') : '') + (obj.isInstancedMesh ? ' [inst' + (u.leanSub ? ', parts' : '') + ']' : u.leanRuns ? ' [runs]' : u.leanSub ? ' [parts]' : '') + (obj.matrixAutoUpdate ? ' (moves)' : '') + (depth && obj.matrixAutoUpdate ? ' ' + [obj.parent.name, obj.geometry.type, mat.name || mat.type, mat.color ? mat.color.getHexString() : '', mat.transparent ? 'T' : '', Math.round(tris) + 't', obj.visible ? '' : 'hidden'].join(',') : '');
@@ -275,10 +278,18 @@
     };
     // three only uploads a material's uniforms when the material changes, so the id goes straight to GL at each draw
     let curId = 0; const locs = new Map();
+    // A single renderer call can expand into several clipped index runs.
+    // Count native submissions while the object ID is still current.
+    onDraw = (k,a) => {
+      if (!curId) return;
+      const row = byId[curId-1];
+      row.submitted += drawTriangles(k,a);
+      row.submittedCalls++;
+    };
     beforeDraw = c => { if (!curId) return; const pr = c.getParameter(c.CURRENT_PROGRAM); if (!pr) return; let l = locs.get(pr); if (l === undefined) { l = c.getUniformLocation(pr, 'uProbeId'); locs.set(pr, l); } if (l) c.uniform3f(l, (curId & 255) / 255, ((curId >> 8) & 255) / 255, ((curId >> 16) & 255) / 255); };
     R.setRenderTarget(rt); R.clear(); R.render(S, G.camera);
     const px = new Uint8Array(w * h * 4); R.readRenderTargetPixels(rt, 0, 0, w, h, px);
-    beforeDraw = null; R.renderBufferDirect = rbd; R.setRenderTarget(null); rt.dispose();
+    onDraw = beforeDraw = null; R.renderBufferDirect = rbd; R.setRenderTarget(null); rt.dispose();
     undo.forEach(f => f()); THREE.ColorManagement.enabled = lin;
     const hit = new Uint32Array(byId.length + 2);
     for (let i = 0; i < px.length; i += 4) { const id = px[i] | (px[i + 1] << 8) | (px[i + 2] << 16); if (id > 0 && id <= byId.length) hit[id]++; else hit[byId.length + 1]++; }
@@ -402,7 +413,11 @@
     // Built releases inline Three and omit the raw modules. A census
     // only needs the base material method to distinguish custom shaders.
     // Part comparisons use the game's renderer directly.
-    if (P.plan.every(step => step.do === 'census' || step.do === 'partcheck')) {
+    if (P.plan.every(step => ['census','partcheck','idpass','shot','fps','time'].includes(step.do))) {
+      // For bundled builds the local benchmark server still serves the
+      // matching Three package. Only import helpers for commands needing them.
+      if (P.plan.some(step => step.do === 'idpass'))
+        THREE = await import('three').catch(() => import(location.origin + '/__cdn/three/build/three.module.js'));
       S.traverse(o => {
         if (defaultProgramKey) return;
         for (let proto = matOf(o); proto; proto = Object.getPrototypeOf(proto)) {
@@ -439,7 +454,23 @@
         post({ ab: await ab(step.v, on, step.rounds || 3, step.n || 16, step.warm || 10), pr: R.getPixelRatio() });
       }
       if (step.do === 'partcheck') post(await partcheck(step.points || 40, step.terrainOnly));
-      if (step.do === 'idpass') post(await idpass());
+      if (step.do === 'idpass') {
+        if (!P.scene) post(await idpass());
+        else {
+          window.__installDrive();
+          try {
+            sync = false;
+            window.__drv.start(P.scene.line, P.scene.v, P.scene.altitude);
+            const deadline = performance.now() + 60000;
+            while (window.__drv.status().dist < P.metres) {
+              if (performance.now() > deadline) throw Error('Route did not reach ' + P.metres + ' m');
+              await frame();
+            }
+            sync = true;
+            post({ pose: window.__drv.status(), ...await idpass() });
+          } finally { window.__drv.stop(); }
+        }
+      }
       if (step.do === 'eval') { await frame(); post({ eval: await (new Function('G', 'R', 'S', 'THREE', 'gl', 'return (async () => {' + step.js + '})()'))(G, R, S, THREE, gl) }); }
       if (step.do === 'diff') post(await diff(step.v, step.shots, step.points));
       if (step.do === 'shot') { R.setPixelRatio(step.spr || pr0); for (let i = 0; i < 6; i++) await frame(); post({ shot: R.domElement.toDataURL('image/jpeg', 0.85) }); }

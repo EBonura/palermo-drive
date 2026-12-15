@@ -6,6 +6,7 @@
 import { fareClock } from './fare-clock.js';
 import { TOURIST, DRIVER, FAVORITA, NIGHT_CLIENTS, PULLE, URGENT_LINES, NATIONS, FRIEND, STORIES, favoritaFor } from '../../assets/missions/lines.js';
 import { PAY_X } from '../progress/economy.js';
+import { closeCall } from '../traffic/close-call.js';
 import { garage } from '../garage/garage.js';
 import { esc } from '../core/esc.js';
 
@@ -126,9 +127,7 @@ export function createFares(X) {
     f.speedAcc = sp > 21 ? (f.speedAcc || 0) + dt : 0;
     if (f.speedAcc >= 4) { f.speedAcc = 0; tip(1, T('Pidali a tavuliatta', 'Pedal to the metal')); if (ev.fast <= 0) { ev.fast = 20; tline('fast'); dline('fast'); } }
     if (sp > 8 && ev.miss <= 0) {
-      let hit = false;
-      const ag = X.traffic && X.traffic.agents ? X.traffic.agents() || [] : [];
-      for (const a of ag) { const d = Math.hypot(a.x - car.x, a.z - car.z) - (a.r || 1.2); if (d > 0.55 && d < 1.2) { hit = true; break; } }
+      let hit = closeCall(X.traffic, car);
       if (!hit && pedestrians.near && pedestrians.near(car.x + car.vx * 0.25, car.z + car.vz * 0.25, 1.5) > 0) hit = true;
       if (hit) { ev.miss = 1.6; tip(1, T('P’un pilu!', 'Close call!')); if (Math.random() < 0.5) { tline('miss'); dline('miss'); } }
     }

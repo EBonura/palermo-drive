@@ -193,8 +193,8 @@ export function createPolice(env, T) {
   }
 
   // ---------- the canotti (src/police/police-canotti.js) ----------
-  const canotti = createCanotti({ scene: env.scene, car, sea, T, slotTarget, los, peds: () => peds });
-  const heli = createHeli({ scene: env.scene, car, T, los, groundY: T.groundY, peds: () => peds });
+  const canotti = createCanotti({ scene: env.scene, camera: env.camera, car, sea, T, slotTarget, los, peds: () => peds });
+  const heli = createHeli({ scene: env.scene, camera: env.camera, car, T, los, groundY: T.groundY, peds: () => peds });
 
   // ---------- HUD ----------
   const css = document.createElement('style');

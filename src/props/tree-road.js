@@ -32,6 +32,11 @@ export function carriageway(own, others, box) {
   };
   return {
     count: polys.length,
+    contains(x,z) {
+      const list=grid.get(Math.floor(x/CELL)*100003+Math.floor(z/CELL));
+      if (list) for (const e of list) if (x>=e.a && x<=e.c && z>=e.b && z<=e.d && on(e,x,z)) return true;
+      return false;
+    },
     near(x, z, r) {
       const r2 = r * r;
       for (let gx = Math.floor((x - r) / CELL); gx <= Math.floor((x + r) / CELL); gx++) for (let gz = Math.floor((z - r) / CELL); gz <= Math.floor((z + r) / CELL); gz++) {
@@ -57,5 +62,37 @@ export function carriageway(own, others, box) {
       }
       const m = Math.hypot(bx, bz), f = inside ? -1 : 1; return m > 1e-6 ? [f * bx / m, f * bz / m] : [0, 0];
     },
+  };
+}
+
+// A mapped pedestrian path sometimes cuts a narrow band out of the asphalt
+// right across a traffic lane. A trunk at its centre passes the usual kerb
+// test. Require a driven lane and asphalt on BOTH sides along its bearing.
+// A true median, raised island or hole in that footpath stays plantable.
+const driven = new Set(['motorway','motorway_link','trunk','trunk_link','primary','primary_link','secondary','secondary_link','tertiary','tertiary_link','residential','unclassified','living_street','service']);
+export function crossingGap(tile, cw, box) {
+  const s = tile?.streets;
+  if (!cw.count || !tile?.roads?.length || !s?.paving?.length) return null;
+  const paths = carriageway(s.paving, null, box);
+  let islands;
+  return (x,z) => {
+    if (!paths.contains(x,z)) return false;
+    for (const r of tile.roads) {
+      if (r.br || r.tn || !driven.has(r.k) || r.j === 'roundabout') continue;
+      const p = r.p, half = Math.max(1, Math.min(5, (r.w || 5) / 2 - .5));
+      for (let i=2; i<p.length; i+=2) {
+        const ax=p[i-2], az=p[i-1], bx=p[i], bz=p[i+1];
+        if (x<Math.min(ax,bx)-half || x>Math.max(ax,bx)+half || z<Math.min(az,bz)-half || z>Math.max(az,bz)+half) continue;
+        if (segDist2(x,z,ax,az,bx,bz) > half*half) continue;
+        const len=Math.hypot(bx-ax,bz-az);
+        if (len < .1) continue;
+        const tx=(bx-ax)/len, tz=(bz-az)/len;
+        if (!(cw.contains(x+tx*2.5,z+tz*2.5) || cw.contains(x+tx*4.5,z+tz*4.5))) continue;
+        if (!(cw.contains(x-tx*2.5,z-tz*2.5) || cw.contains(x-tx*4.5,z-tz*4.5))) continue;
+        islands ||= carriageway(s.raised,[s.median,s.green,s.verge],box);
+        return !islands.contains(x,z);
+      }
+    }
+    return false;
   };
 }

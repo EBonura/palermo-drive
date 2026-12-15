@@ -107,30 +107,66 @@ export function surfFacade(sh, cutout) {
 
 // ---- the streets (src/roads/streets.js layerMaterial): asphalt, balate (paving), the raised pavement and the medians
 const STREET = { asphalt: [0.1, 1], paving: [0.42, 2], raised: [0.08, 3], median: [0.06, 3] };   // the mirror at a glancing look; the grime's kind
+// In the default texture-only modes the grime and painter weights are zero.
+// The rain branch in daynight.js is the only consumer of these fields. Expand
+// pdFilm at that use so dry roads skip all three asphalt noise samples, and
+// keep sharing the samples with grime in the optional painted modes.
+const STREET_DETAIL_ONLY = TEXONLY && !MIRROR;
+const STREET_NOISE = {
+  1: 'float a = msN( vMsP.xz * 0.11 ) * 0.65 + msN( vMsP.xz * 0.43 + 3.7 ) * 0.35, b = msN( vMsP.xz * 0.05 + 1.3 );',
+  2: 'vec2 s = floor( vMsP.xz * vec2( 1.6, 1.1 ) ); float h = msH( s ), w = msN( vMsP.xz * 0.2 );',
+};
+const STREET_FILM = {
+  1: '0.14 + 0.86 * smoothstep(0.38, 0.67, 0.7 * a + 0.3 * b)',
+  2: '0.28 + 0.42 * w + 0.25 * h',
+};
 export function surfStreet(mat, layer, mapMetres = 1) {
   if (!MSURF || !STREET[layer]) return;
   const [mir, kind] = STREET[layer], prev = mat.onBeforeCompile, key = mat.customProgramCacheKey, dl = DETAIL_ON ? { asphalt: DL.asphalt, paving: DL.balate, raised: DL.paving }[layer] : undefined;
   mat.onBeforeCompile = function (sh, r) {
     if (prev) prev.call(this, sh, r);
-    sh.uniforms.uMsK = MSURF_K; if (MIRROR) sh.uniforms.uVehEnv = VEH_ENV;
+    // On the villa variant, gardenPatch has already blended in the lawn.
+    const garden = !!sh.uniforms.gMask;
+    const slabUV = `vMapUv * ${f(mapMetres / 2.56)}`;
+    const tarmac = layer === 'asphalt' && dl !== undefined ? `
+      vec4 grains = texture( uDetail, vec3( vMapUv * ${f(mapMetres / 3.2)}, ${f(dl)} ) );
+      // Keep weathered spots smaller than the 3.2 m repeat. Long,
+      // road-aligned repairs already have unique geometry in roadwear.
+      float patched = smoothstep( 0.63, 0.93, msN( vMsP.xz * 0.41 + 5.3 ) );
+      vec2 rb = mix( grains.ba, grains.rg, patched );
+      vec3 tarmac = vec3( rb.x, mix(rb.x, rb.y, 1.0/3.0), rb.y ) * 1.9922;` : '';
+    const slabGrad = garden && dl !== undefined ? `vec2 slabDx = dFdx( ${slabUV} ), slabDy = dFdy( ${slabUV} );` : '';
+    const wet = kind <= 2;
+    const lazyFilm = STREET_DETAIL_ONLY && wet
+      ? `\nfloat msStreetFilm() { ${STREET_NOISE[kind]} return ${STREET_FILM[kind]}; }\n` : '';
+    if (!STREET_DETAIL_ONLY) sh.uniforms.uMsK = MSURF_K;
+    if (MIRROR) sh.uniforms.uVehEnv = VEH_ENV;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMsP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMsP = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
     if (dl !== undefined) { sh.uniforms.uDetail = { value: detailTexture() };   // the picture takes the place of the old canvas pattern: the map is read at its last mip, where only its one colour is left (the uvs are turned triangle by triangle, a coarser mip would show it)
       sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\n\tdiffuseColor *= mix( texture2D( map, vMapUv, 12.0 ), texture2D( map, vMapUv ), smoothstep( 70.0, 170.0, length( vViewPosition ) ) );\n#endif'); }
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMsP;' + COMMON_GLSL + (dl !== undefined ? DETAIL_FN : ''))
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMsP;' + COMMON_GLSL + lazyFilm + (dl !== undefined ? DETAIL_FN : ''))
       .replace('#include <color_fragment>', `#include <color_fragment>
-	${dl !== undefined ? `diffuseColor.rgb *= mix( vec3( 1.0 ), ${layer === 'asphalt' ? `mix( texture( uDetail, vec3( vMapUv * ${f(mapMetres / 3.2)}, ${f(DL.asphalt2)} ) ).rgb, texture( uDetail, vec3( vMapUv * ${f(mapMetres / 3.2)}, ${f(dl)} ) ).rgb, smoothstep( 0.5, 0.58, msN( vMsP.xz * 0.045 ) * 0.7 + msN( vMsP.xz * 0.19 + 5.3 ) * 0.3 ) ) * 1.9922   /* the road, its grain along the kerb (src/roads/streets.js turns these uvs): plain tarmac, and the patched and cracked picture where a noise in the world says so, a third of it */` : layer === 'raised' ? `texture( uDetail, vec3( vMapUv * ${f(mapMetres / 2.56)}, ${f(dl)} ) ).rgb * 1.9922   /* the slabs, 64 cm, square to the kerb: src/roads/streets.js turns these uvs */` : `dtAt( vMsP, vec3( 0.0, 1.0, 0.0 ), 3.2, ${f(dl)} )`}, ${DTK} * ( 1.0 - smoothstep( 70.0, 170.0, length( vViewPosition ) ) ) );` : ''}
-	float msK = ${f(mir)} * uMsK.z;
-	${kind === 1 ? `{ // asphalt: older and newer surface in patches, a darker oily band where the wheels do not run
-		float a = msN( vMsP.xz * 0.11 ) * 0.65 + msN( vMsP.xz * 0.43 + 3.7 ) * 0.35, b = msN( vMsP.xz * 0.05 + 1.3 );
+	${STREET_DETAIL_ONLY ? '' : `float msK = ${f(mir)} * uMsK.z;`}
+    ${wet ? '#define PD_WET_ROAD\n' + (lazyFilm ? '#define pdFilm msStreetFilm()' : 'float pdFilm;') : ''}
+	${slabGrad}
+	${tarmac}
+	${garden ? (STREET_DETAIL_ONLY ? '' : 'msK *= 1. - gk; ') + 'if (gk < 1.) {' : ''}
+	${dl !== undefined ? `diffuseColor.rgb *= mix( vec3( 1.0 ), ${layer === 'asphalt' ? 'tarmac' : layer === 'raised' ? `texture${garden ? 'Grad' : ''}( uDetail, vec3( ${slabUV}, ${f(dl)} )${garden ? ', slabDx, slabDy' : ''} ).rgb * 1.9922   /* the slabs, 64 cm, square to the kerb: src/roads/streets.js turns these uvs */` : `dtAt( vMsP, vec3( 0.0, 1.0, 0.0 ), 3.2, ${f(dl)} )`}, ${DTK} * ${garden ? "(1. - gk) * " : ""}( 1.0 - smoothstep( 70.0, 170.0, length( vViewPosition ) ) ) );` : ''}
+	${STREET_DETAIL_ONLY ? '' : kind === 1 ? `{ // asphalt: older and newer surface in patches, a darker oily band where the wheels do not run
+		${STREET_NOISE[kind]}
 		diffuseColor.rgb *= mix( 1.0, 0.84 + 0.3 * a - 0.1 * smoothstep( 0.6, 0.66, b ), uMsK.y );
-		msK *= 0.6 + 0.8 * a; }` : kind === 2 ? `{ // balate: each slab its own shade and its own polish
-		vec2 s = floor( vMsP.xz * vec2( 1.6, 1.1 ) ); float h = msH( s ), w = msN( vMsP.xz * 0.2 );
+		msK *= 0.6 + 0.8 * a;
+        // Reuse patch noise to collect rain unevenly on worn asphalt.
+        pdFilm = ${STREET_FILM[kind]}; }` : kind === 2 ? `{ // balate: each slab its own shade and its own polish
+		${STREET_NOISE[kind]}
 		diffuseColor.rgb *= mix( 1.0, 0.9 + 0.2 * h - 0.08 * w, uMsK.y );
-		msK *= 0.55 + 0.9 * h; }` : `{ // pavement: slabs not all of one shade, dust near the kerb in patches
+		msK *= 0.55 + 0.9 * h;
+        pdFilm = ${STREET_FILM[kind]}; }` : `{ // pavement: slabs not all of one shade, dust near the kerb in patches
 		float h = msH( floor( vMsP.xz * 2.0 ) ), w = msN( vMsP.xz * 0.3 + 5.1 );
-		diffuseColor.rgb *= mix( 1.0, 0.88 + 0.2 * h - 0.08 * w, uMsK.y ); }`}`)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + PAINTER_GLSL)
+		diffuseColor.rgb *= mix( 1.0, 0.88 + 0.2 * h - 0.08 * w, uMsK.y ); }`}
+	${garden ? "}" : ""}`)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + (STREET_DETAIL_ONLY ? '' : PAINTER_GLSL))
       .replace('#include <opaque_fragment>', MIRROR_AT('msK', 'vec3( 0.0, 1.0, 0.0 )', 'vMsP') + '\n\t#include <opaque_fragment>');
   };
   mat.customProgramCacheKey = () => (key ? key.call(mat) : '') + '|st' + layer + MSURF_KEY + (dl !== undefined ? '|dt' + dl : '');

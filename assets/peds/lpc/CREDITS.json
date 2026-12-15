@@ -1019,5 +1019,19 @@
   ],
   "notes": "original by ElizaWy; sleeveless adapted from original by JaidynReiman",
   "def": "torso/shirts/sleeveless/torso_clothes_sleeveless2"
+ },
+ {
+  "file": "hair/dreadlocks_long",
+  "authors": [
+   "bluecarrot16"
+  ],
+  "licenses": [
+   "CC0"
+  ],
+  "urls": [
+   "https://opengameart.org/content/lpc-hair"
+  ],
+  "notes": "",
+  "def": "hair/afro/hair_dreadlocks_long"
  }
 ]

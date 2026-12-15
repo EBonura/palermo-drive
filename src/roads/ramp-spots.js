@@ -30,3 +30,19 @@ export function placed(list = SPOTS) {
     return { x, z, th, kind, L, w, zx: x + sn * mid, zz: z + cs * mid, zl, zw: w + 1.6 };
   });
 }
+
+// Called several times per simulated driver per step. Traffic scratch
+// arrays can have unused slots after count, unlike the player query.
+export function workZoneQuery(zones) {
+  // the traffic's view of a work zone: one long parked obstacle made of circles (the same fields as a parked car, src/props/props.js parked.near)
+  const obstacles = zones.map(z => { const r = z.zw / 2, c = []; for (let zo = -z.zl / 2 + r; zo <= z.zl / 2 - r + 0.01; zo += r * 1.2) c.push([0, zo, r]); return { x: z.zx, z: z.zz, rot: z.th, st: 0, ramp: true, sp: { L: z.zl, W: z.zw, m: 1e6, c, kind: 'ramp' } }; });
+  return function zonesNear(x, z, r, out, count = out.length) {
+    for (let i = 0; i < obstacles.length; i++) {
+      const o = obstacles[i], limit = r + o.sp.L / 2 + 2, dx = o.x - x;
+      if (Math.abs(dx) >= limit) continue;
+      const dz = o.z - z;
+      if (Math.abs(dz) < limit && Math.hypot(dx, dz) < limit) out[count++] = o;
+    }
+    return count;
+  };
+}

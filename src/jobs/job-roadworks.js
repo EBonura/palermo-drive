@@ -73,7 +73,7 @@ export default function setup(X) {
   const EDGES = G.EDGES;
 
   // ------------------------------------------------------------------------------------ the atlas: white, stripes, cone, two signs
-  const R_WHITE = [0, 0, 32, 32], R_STRIPE = [48, 0, 304, 40], R_CONE = [320, 0, 352, 64], R_SIGN1 = [0, 64, 256, 192], R_SIGN2 = [256, 64, 512, 192];
+  const R_WHITE = [0, 0, 32, 32], R_STRIPE = [48, 0, 304, 40], R_CONE = [320, 0, 352, 64], R_REAR = [0, 196, 128, 252], R_JERSEY = [360, 0, 508, 60], R_SIGN1 = [0, 64, 256, 192], R_SIGN2 = [256, 64, 512, 192];
   const cv = document.createElement('canvas'); cv.width = ATLAS_W; cv.height = ATLAS_H;
   const atlas = new THREE.CanvasTexture(cv); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 4;
   let atlasLang = '';
@@ -86,16 +86,42 @@ export default function setup(X) {
     const [sx, sy, sx1, sy1] = R_STRIPE; g.save(); g.beginPath(); g.rect(sx, sy, sx1 - sx, sy1 - sy); g.clip();   // red and white, at 45 degrees
     g.fillStyle = '#f4f1ea'; g.fillRect(sx, sy, sx1 - sx, sy1 - sy); g.fillStyle = '#d8281f';
     for (let k = -2; k < 9; k++) { const x0 = sx + k * 40; g.beginPath(); g.moveTo(x0, sy1); g.lineTo(x0 + 20, sy1); g.lineTo(x0 + 20 + 40, sy); g.lineTo(x0 + 40, sy); g.closePath(); g.fill(); }
+    g.fillStyle = '#ffffff88'; g.fillRect(sx, sy + 1, sx1 - sx, 2);
+    g.fillStyle = '#20120b66'; g.fillRect(sx, sy1 - 4, sx1 - sx, 4);
+    for (const x of [sx + 17, sx1 - 17]) {
+      g.fillStyle = '#37373a'; g.fillRect(x, 16, 6, 6);
+      g.fillStyle = '#b7b8b6'; g.fillRect(x + 1, 16, 4, 4);
+    }
     g.restore();
+    // Profile and recessed ribs of a moulded barrier in the unused atlas strip.
+    const shell = g.createLinearGradient(0, 0, 0, 60);
+    for (const [t, c] of [[0, '#cdcdcd'], [.08, '#fff'], [.6, '#d9d9d9'], [.68, '#fff'], [.8, '#ccc'], [.95, '#aaa'], [1, '#555']]) shell.addColorStop(t, c);
+    g.fillStyle = shell; g.fillRect(...rect(R_JERSEY));
+    for (let x = 368; x < 507; x += 24) {
+      g.fillStyle = '#0002'; g.fillRect(x, 8, 10, 26);
+      g.fillStyle = '#fff6'; g.fillRect(x + 10, 9, 2, 25);
+    }
+    for (const x of [384, 468]) { g.fillStyle = '#202020'; g.fillRect(x, 53, 16, 7); }
     const [cx0, cy0, cx1, cy1] = R_CONE; g.fillStyle = '#e8501e'; g.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0); g.fillStyle = '#f4f1ea'; g.fillRect(cx0, cy0 + 30, cx1 - cx0, 14); g.fillRect(cx0, cy0 + 8, cx1 - cx0, 8);   // top is canvas y 0
+    g.fillStyle = '#919593'; g.fillRect(...rect(R_REAR));
+    for (const y of [207, 236]) {
+      g.fillStyle = '#656462'; g.fillRect(0, y, 128, 5);
+      g.fillStyle = '#b6bab6'; g.fillRect(0, y, 128, 2);
+    }
+    const cone = g.createLinearGradient(cx0, 0, cx0, cy1);
+    cone.addColorStop(0, '#571e0477'); cone.addColorStop(.06, '#ffffff18');
+    cone.addColorStop(.7, '#ffffff00'); cone.addColorStop(1, '#321c0eaf');
+    g.fillStyle = cone; g.fillRect(...rect(R_CONE));
     const sign = (r, a, b, tri) => {
       const [x0, y0, x1, y1] = r, w = x1 - x0, h = y1 - y0;
-      g.fillStyle = '#f4f1ea'; g.fillRect(x0, y0, w, h); g.strokeStyle = '#c8281f'; g.lineWidth = 12; g.strokeRect(x0 + 6, y0 + 6, w - 12, h - 12);
+      g.fillStyle = '#ffcf38'; g.fillRect(x0, y0, w, h);
+      g.strokeStyle = '#27211e'; g.lineWidth = 5; g.beginPath(); g.roundRect(x0 + 6, y0 + 6, w - 12, h - 12, 7); g.stroke();
       g.fillStyle = '#17120f'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 44px "Arial Narrow", Impact, sans-serif';
-      const tx = tri ? x0 + w * 0.62 : x0 + w / 2;
-      g.fillText(a, tx, y0 + h * 0.36); g.fillText(b, tx, y0 + h * 0.68);
+      const tx = tri ? x0 + w * 0.675 : x0 + w / 2;
+      const width = tri ? w * .53 : w * .84;
+      g.fillText(a, tx, y0 + h * .35, width); g.fillText(b, tx, y0 + h * .69, width);
       if (tri) {   // the warning triangle with a man and his shovel
-        const tx0 = x0 + 14, ty1 = y1 - 18, tw = 78, th = 70;
+        const tx0 = x0 + 14, ty1 = y1 - 25, tw = 78, th = 70;
         g.fillStyle = '#f4f1ea'; g.strokeStyle = '#c8281f'; g.lineWidth = 7; g.beginPath(); g.moveTo(tx0 + tw / 2, ty1 - th); g.lineTo(tx0 + tw, ty1); g.lineTo(tx0, ty1); g.closePath(); g.fill(); g.stroke();
         g.strokeStyle = '#17120f'; g.fillStyle = '#17120f'; g.lineWidth = 4; const mx = tx0 + tw / 2 - 4, my = ty1 - 18;
         g.beginPath(); g.arc(mx, my - 24, 4, 0, 6.3); g.fill(); g.beginPath(); g.moveTo(mx, my - 20); g.lineTo(mx - 3, my - 4); g.moveTo(mx, my - 16); g.lineTo(mx + 12, my - 10); g.moveTo(mx - 3, my - 4); g.lineTo(mx - 9, my + 2); g.moveTo(mx - 3, my - 4); g.lineTo(mx + 2, my + 3); g.stroke();
@@ -110,27 +136,34 @@ export default function setup(X) {
   const UV_WHITE = (() => { const u = uvr(R_WHITE); return [(u[0] + u[2]) / 2, (u[1] + u[3]) / 2, (u[0] + u[2]) / 2, (u[1] + u[3]) / 2]; })(), UV_STRIPE = uvr(R_STRIPE), UV_CONE = uvr(R_CONE), UV_SIGN1 = uvr(R_SIGN1), UV_SIGN2 = uvr(R_SIGN2);
   // the texture inset by half a texel so that the edge of a region never samples the next one
   const inset = u => [u[0] + 0.5 / ATLAS_W, u[1] + 0.5 / ATLAS_H, u[2] - 0.5 / ATLAS_W, u[3] - 0.5 / ATLAS_H];
-  const UV_S = inset(UV_STRIPE), UV_C = inset(UV_CONE), UV_1 = inset(UV_SIGN1), UV_2 = inset(UV_SIGN2);
+  const UV_REAR = inset(uvr(R_REAR)), UV_J = inset(uvr(R_JERSEY)), UV_S = inset(UV_STRIPE), UV_C = inset(UV_CONE), UV_1 = inset(UV_SIGN1), UV_2 = inset(UV_SIGN2);
 
+  // The UV values are reused by every site. Quantise once for normalised Uint16.
+  for (const rect of [UV_WHITE, UV_S, UV_C, UV_1, UV_2, UV_J, UV_REAR]) for (let i = 0; i < 4; i++) rect[i] = Math.round(rect[i] * 65535);
   const solidMat = new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, roughness: 0.85, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const lampMat = new THREE.MeshBasicMaterial({ color: 0xffa81a, toneMapped: false });
   const colCache = new Map(), tmpC = new THREE.Color();
-  const lin = hex => { let c = colCache.get(hex); if (!c) { tmpC.setHex(hex); colCache.set(hex, c = [tmpC.r, tmpC.g, tmpC.b]); } return c; };
+  const lin = hex => { let c = colCache.get(hex); if (!c) { tmpC.setHex(hex); colCache.set(hex, c = [tmpC.r, tmpC.g, tmpC.b].map(v => Math.round(255 * v))); } return c; };
 
   // ------------------------------------------------------------------------------------ the pooled buffer: boxes and cones in world space
   class Buf {
     constructor(capV, capI, withUv) {
-      this.cv = capV; this.ci = capI; this.pos = new Float32Array(capV * 3); this.nor = new Float32Array(capV * 3); this.col = new Float32Array(capV * 3); this.uv = withUv ? new Float32Array(capV * 2) : null;
+      this.cv = capV; this.ci = capI; this.pos = new Float32Array(capV * 3); this.nor = new Int8Array(capV * 3); this.col = new Uint8Array(capV * 3); this.uv = withUv ? new Uint16Array(capV * 2) : null;
       this.idx = new Uint16Array(capI); this.nv = 0; this.ni = 0; this.reset();
     }
     reset() { this.nv = this.ni = 0; this.x0 = this.z0 = this.y0 = 1e9; this.x1 = this.z1 = this.y1 = -1e9; }
     // a quad centred (cx, cy, cz), half extents ht along t and hb along b, outward normal n; t x b = n; corners bottom-left, bottom-right, top-right, top-left seen from outside
     quad(cx, cy, cz, tx, ty, tz, bx, by, bz, ht, hb, nx, ny, nz, c, uv) {
       if (this.nv + 4 > this.cv || this.ni + 6 > this.ci) return false;
+      // The bridge uses a along the road, the mobile closures across
+      // it. Face the outward normal in either frame, keeping text upright.
+      if ((ty * bz - tz * by) * nx + (tz * bx - tx * bz) * ny + (tx * by - ty * bx) * nz < 0) {
+        tx = -tx; ty = -ty; tz = -tz;
+      }
       const o = this.nv, rgb = lin(c), S = QS;
       for (let k = 0; k < 4; k++) {
         const a = S[k][0], b = S[k][1], j = (o + k) * 3, x = cx + tx * ht * a + bx * hb * b, y = cy + ty * ht * a + by * hb * b, z = cz + tz * ht * a + bz * hb * b;
-        this.pos[j] = x; this.pos[j + 1] = y; this.pos[j + 2] = z; this.nor[j] = nx; this.nor[j + 1] = ny; this.nor[j + 2] = nz; this.col[j] = rgb[0]; this.col[j + 1] = rgb[1]; this.col[j + 2] = rgb[2];
+        this.pos[j] = x; this.pos[j + 1] = y; this.pos[j + 2] = z; this.nor[j] = Math.round(nx * 127); this.nor[j + 1] = Math.round(ny * 127); this.nor[j + 2] = Math.round(nz * 127); this.col[j] = rgb[0]; this.col[j + 1] = rgb[1]; this.col[j + 2] = rgb[2];
         if (this.uv) { this.uv[(o + k) * 2] = k === 0 || k === 3 ? uv[0] : uv[2]; this.uv[(o + k) * 2 + 1] = k < 2 ? uv[1] : uv[3]; }
         if (x < this.x0) this.x0 = x; if (x > this.x1) this.x1 = x; if (z < this.z0) this.z0 = z; if (z > this.z1) this.z1 = z; if (y < this.y0) this.y0 = y; if (y > this.y1) this.y1 = y;
       }
@@ -153,11 +186,11 @@ export default function setup(X) {
         const o = this.nv, rgb = lin(c), nx = Math.cos(am) * 0.96, nz = Math.sin(am) * 0.96;
         for (let q = 0; q < 4; q++) {
           const a = q === 0 || q === 3 ? a0 : a1, top = q >= 2, r = top ? r1 : r0, j = (o + q) * 3, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, y = y0 + (top ? h : 0);
-          this.pos[j] = x; this.pos[j + 1] = y; this.pos[j + 2] = z; this.nor[j] = nx; this.nor[j + 1] = 0.28; this.nor[j + 2] = nz; this.col[j] = rgb[0]; this.col[j + 1] = rgb[1]; this.col[j + 2] = rgb[2];
+          this.pos[j] = x; this.pos[j + 1] = y; this.pos[j + 2] = z; this.nor[j] = Math.round(nx * 127); this.nor[j + 1] = 36; this.nor[j + 2] = Math.round(nz * 127); this.col[j] = rgb[0]; this.col[j + 1] = rgb[1]; this.col[j + 2] = rgb[2];
           this.uv[(o + q) * 2] = q === 0 || q === 3 ? UV_C[0] : UV_C[2]; this.uv[(o + q) * 2 + 1] = top ? UV_C[3] : UV_C[1];
           if (x < this.x0) this.x0 = x; if (x > this.x1) this.x1 = x; if (z < this.z0) this.z0 = z; if (z > this.z1) this.z1 = z; if (y < this.y0) this.y0 = y; if (y > this.y1) this.y1 = y;
         }
-        const i = this.ni, ix = this.idx; ix[i] = o; ix[i + 1] = o + 1; ix[i + 2] = o + 2; ix[i + 3] = o; ix[i + 4] = o + 2; ix[i + 5] = o + 3; this.nv += 4; this.ni += 6;
+        const i = this.ni, ix = this.idx; ix[i] = o; ix[i + 1] = o + 2; ix[i + 2] = o + 1; ix[i + 3] = o; ix[i + 4] = o + 3; ix[i + 5] = o + 2; this.nv += 4; this.ni += 6;
       }
     }
   }
@@ -174,8 +207,8 @@ export default function setup(X) {
     const buf = new Buf(CAP_V, CAP_I, true), lamps = new Buf(CAP_L, 600, false);
     const geo = new THREE.BufferGeometry(), lg = new THREE.BufferGeometry();
     for (const [g, b] of [[geo, buf], [lg, lamps]]) {
-      g.setAttribute('position', new THREE.BufferAttribute(b.pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('normal', new THREE.BufferAttribute(b.nor, 3).setUsage(THREE.DynamicDrawUsage));
-      g.setAttribute('color', new THREE.BufferAttribute(b.col, 3).setUsage(THREE.DynamicDrawUsage)); if (b.uv) g.setAttribute('uv', new THREE.BufferAttribute(b.uv, 2).setUsage(THREE.DynamicDrawUsage));
+      g.setAttribute('position', new THREE.BufferAttribute(b.pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('normal', new THREE.BufferAttribute(b.nor, 3, true).setUsage(THREE.DynamicDrawUsage));
+      g.setAttribute('color', new THREE.BufferAttribute(b.col, 3, true).setUsage(THREE.DynamicDrawUsage)); if (b.uv) g.setAttribute('uv', new THREE.BufferAttribute(b.uv, 2, true).setUsage(THREE.DynamicDrawUsage));
       g.setIndex(new THREE.BufferAttribute(b.idx, 1).setUsage(THREE.DynamicDrawUsage)); g.boundingSphere = new THREE.Sphere(); g.setDrawRange(0, 0);
     }
     const mesh = new THREE.Mesh(geo, solidMat), lampMesh = new THREE.Mesh(lg, lampMat);
@@ -186,7 +219,13 @@ export default function setup(X) {
   function publish(s) {   // the buffers are written: upload, bound, cull box
     const { buf, lamps, mesh, lampMesh } = s;
     for (const [m, b] of [[mesh, buf], [lampMesh, lamps]]) {
-      const g = m.geometry; for (const k of ['position', 'normal', 'color', 'uv']) if (g.attributes[k]) g.attributes[k].needsUpdate = true; g.index.needsUpdate = true; g.setDrawRange(0, b.ni);
+      const g = m.geometry;
+      // Slots are sized for the widest road. Refresh only the used prefixes.
+      for (const a of [...Object.values(g.attributes), g.index]) {
+        a.clearUpdateRanges(); a.addUpdateRange(0, a === g.index ? b.ni : b.nv * a.itemSize);
+        a.needsUpdate = true;
+      }
+      g.setDrawRange(0, b.ni);
       const cx = (buf.x0 + buf.x1) / 2, cz = (buf.z0 + buf.z1) / 2, cy = (buf.y0 + buf.y1) / 2;
       g.boundingSphere.center.set(cx, cy, cz); g.boundingSphere.radius = Math.hypot(buf.x1 - buf.x0, buf.z1 - buf.z0, buf.y1 - buf.y0) / 2 + 1;
       m.userData.leanMover = { box: [buf.x0 - 1, buf.z0 - 1, buf.x1 + 1, buf.z1 + 1, buf.y1 + 1, buf.y0 - 1], parts: null };
@@ -212,11 +251,11 @@ export default function setup(X) {
       // the sign over the middle of the line ("strada chiusa"), on two thin posts, looking out
       const am = (ln.aMin + ln.aMax) / 2, vs = v + sd * 0.12, ys = gAt(am, vs);
       for (const o of [-0.5, 0.5]) b.box(wx(am + o, vs), wz(am + o, vs), ys, 0.05, 1.2, 0.05, 0, 0x8a8a86);
-      b.box(wx(am, vs), wz(am, vs), ys + 1.2, 1.3, 0.62, 0.04, 0, 0xffffff, sd > 0 ? UV_2 : UV_WHITE, sd < 0 ? UV_2 : UV_WHITE);
+      b.box(wx(am, vs), wz(am, vs), ys + 1.2, 1.3, 0.62, 0.04, 0, 0xffffff, sd > 0 ? UV_2 : UV_REAR, sd < 0 ? UV_2 : UV_REAR);
       // the warning sign on a pole at the right-hand kerb of the approach (the barrier line is its mirror at the other end)
       const as = sd < 0 ? ln.aMax - 0.9 : ln.aMin + 0.9, vp = v + sd * 0.8, yp = gAt(as, vp);
       b.box(wx(as, vp), wz(as, vp), yp, 0.07, 2.1, 0.07, 0, 0x8a8a86);
-      b.box(wx(as, vp), wz(as, vp), yp + 1.65, 0.9, 0.62, 0.04, 0, 0xffffff, sd > 0 ? UV_1 : UV_WHITE, sd < 0 ? UV_1 : UV_WHITE);
+      b.box(wx(as, vp + sd * .06), wz(as, vp + sd * .06), yp + 1.65, 0.9, 0.62, 0.04, 0, 0xffffff, sd > 0 ? UV_1 : UV_REAR, sd < 0 ? UV_1 : UV_REAR);
       // cones in front of the line, and two out in the road to lead into it
       const cs = [ln.aMin + 1.0, ln.aMin + span * 0.36, ln.aMin + span * 0.64, ln.aMax - 1.0];
       for (const a of cs) { const x = wx(a, v + sd * 1.0), z = wz(a, v + sd * 1.0), y = gAt(a, v + sd * 1.0); b.box(x, z, y, 0.34, 0.03, 0.34, 0, 0x2a2826); b.cone(x, z, y + 0.03, 0.15, 0.04, 0.68, 0xffffff); }
@@ -471,8 +510,8 @@ export default function setup(X) {
       cl.buf = new Buf(12000, 18000, true); cl.lamps = new Buf(1200, 1800, false);
       const mk = (b, mat, name) => {
         const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.BufferAttribute(b.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(b.nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(b.col, 3));
-        if (b.uv) g.setAttribute('uv', new THREE.BufferAttribute(b.uv, 2)); g.setIndex(new THREE.BufferAttribute(b.idx, 1)); g.boundingSphere = new THREE.Sphere(); g.setDrawRange(0, 0);
+        g.setAttribute('position', new THREE.BufferAttribute(b.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(b.nor, 3, true)); g.setAttribute('color', new THREE.BufferAttribute(b.col, 3, true));
+        if (b.uv) g.setAttribute('uv', new THREE.BufferAttribute(b.uv, 2, true)); g.setIndex(new THREE.BufferAttribute(b.idx, 1)); g.boundingSphere = new THREE.Sphere(); g.setDrawRange(0, 0);
         const m = new THREE.Mesh(g, mat); m.name = name; m.visible = false; scene.add(m); return m;
       };
       cl.mesh = mk(cl.buf, solidMat, 'roadworks_corleone'); cl.mesh.castShadow = cl.mesh.receiveShadow = true; cl.lampMesh = mk(cl.lamps, lampMat, 'roadworks_corleone_lamps');
@@ -491,7 +530,7 @@ export default function setup(X) {
       { clAt(d, 0.3, P); const o = clOff(d, 0.3), x = P.x + P.rx * o, z = P.z + P.rz * o; last = [x, z, yAt(x, z, true)]; }   // the wall begins where the row across meets the line
       for (let s = 0.95; s < d.L - 0.4; s += 1.9, i++) {
         const o = clOff(d, s), o2 = clOff(d, s + 0.5); clAt(d, s, P); const x = P.x + P.rx * o, z = P.z + P.rz * o, y = yAt(x, z, true);
-        frame(P.dx, P.dz); b.box(x, z, y, 1.82, 0.82, 0.42, Math.atan2(o2 - o, 0.5), i % 2 ? 0xf2efe8 : 0xd8281f);
+        frame(P.dx, P.dz); b.box(x, z, y, 1.82, 0.82, 0.42, Math.atan2(o2 - o, 0.5), i % 2 ? 0xf2efe8 : 0xd8281f, UV_J, UV_J);
         if (i % 4 === 0) L.box(x, z, y + 0.84, 0.18, 0.18, 0.18, 0, 0xffffff);
         // the wall: a segment every three barriers, on the deck's level
         if (i % 3 === 2) { if (last) { const seg = [last[0], last[1], x, z]; seg.lv = (last[2] + y) / 2; cl.segs.push(seg); addWall(seg); } last = [x, z, y]; }
@@ -500,13 +539,13 @@ export default function setup(X) {
       // a row across each end, from the left parapet to the line, so the closed lanes are shut all round (the pavement by the parapet too)
       for (const s of [0.3, d.L - 0.3]) {
         clAt(d, s, P); frame(P.dx, P.dz); const o = clOff(d, s), w = o + d.edge, nb = Math.max(1, Math.round(w / 1.9)), bw = w / nb;
-        for (let k = 0; k < nb; k++) { const v = -d.edge + bw * (k + 0.5), x = P.x + P.rx * v, z = P.z + P.rz * v; b.box(x, z, yAt(x, z, true), bw - 0.06, 0.82, 0.42, Math.PI / 2, k % 2 ? 0xd8281f : 0xf2efe8); }
+        for (let k = 0; k < nb; k++) { const v = -d.edge + bw * (k + 0.5), x = P.x + P.rx * v, z = P.z + P.rz * v; b.box(x, z, yAt(x, z, true), bw - 0.06, 0.82, 0.42, Math.PI / 2, k % 2 ? 0xd8281f : 0xf2efe8, UV_J, UV_J); }
         const x0 = P.x - P.rx * d.edge, z0 = P.z - P.rz * d.edge, x1 = P.x + P.rx * o, z1 = P.z + P.rz * o, seg = [x0, z0, x1, z1]; seg.lv = yAt(x1, z1, true); cl.segs.push(seg); addWall(seg);
       }
       // the works signs at the right kerb, facing the traffic that comes: on the approach, and where the barriers begin
       for (const s of [-CL_CONES - 26, -6]) {
         clAt(d, s, P); const o = d.half - 0.4, x = P.x + P.rx * o, z = P.z + P.rz * o, y = yAt(x, z, s > 0); frame(P.dx, P.dz);
-        b.box(x, z, y, 0.07, 2.1, 0.07, 0, 0x8a8a86); b.box(x, z, y + 1.65, 0.9, 0.62, 0.04, Math.PI / 2, 0xffffff, UV_1, UV_WHITE);   // turned a quarter: its +e2 face looks back down the road
+        b.box(x, z, y, 0.07, 2.1, 0.07, 0, 0x8a8a86); b.box(x - P.dx * .06, z - P.dz * .06, y + 1.65, 0.9, 0.62, 0.04, Math.PI / 2, 0xffffff, UV_1, UV_REAR);   // turned a quarter: its +e2 face looks back down the road
       }
       // the closed lanes: heaps of rubble, lengths of pipe, a few cones, spaced along the middle of the bridge
       for (let s = CL_TAPER + 8; s < d.L - CL_TAPER; s += rr(16, 24)) {

@@ -124,6 +124,17 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
     const plain = new THREE.MeshStandardMaterial();
     const tram = new THREE.InstancedMesh(geo, plain, 1);
     tram.castShadow = true; depth(tram, plain); mats.push(plain);
+    // Custom depth shaders are excluded from the generic depth cache.
+    // One representative per shared motion shader covers every tier.
+    if (renderer.shadowMap.enabled) for (const name of ['traffic_carrozzaTour','traffic_panda']) {
+      const mesh=scene.getObjectByName(name);
+      if (!mesh?.customDepthMaterial) continue;
+      const paint=mesh.material;
+      mesh.material=mesh.customDepthMaterial;
+      mesh.material.side=SHADOW_SIDE[paint.side];
+      try { inShadowPass(() => compile(mesh)); stats.depth++; }
+      finally { mesh.material=paint; }
+    }
     keep.push(geo, tex, ...mats);
   }
 

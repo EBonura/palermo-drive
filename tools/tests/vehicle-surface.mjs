@@ -8,12 +8,12 @@ registerHooks({ resolve(specifier, context, next) { return specifier === 'three'
 const { buildParametricTrafficGeometry, VEHICLE_FAMILIES } = await import('../../src/vehicles/parametric-vehicles.js');
 const { bakeOcclusion, bakeShade, SURF, setVehEnv, VEH_ENV, surfTraffic } = await import('../../src/vehicles/surface.js');
 
-const TRIS = { 'city-micro': [652, 5692], 'modern-hatch': [718, 6174] };   // traffic shell, whole model: as before the surfaces, and the 12 triangles of the belly (src/vehicles/period-cars.js)
+const TRIS = { 'city-micro': [652, 5692], 'modern-hatch': [840, 6296] };   // traffic shell, whole model: includes the current wheel and body revisions
 for (const id of Object.keys(TRIS)) {
   const shell = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true, occupants: false }), whole = buildParametricTrafficGeometry(id, { lodLevel: 0 });
   // the cabin behind the glass (src/vehicles/cabin.js): only in the shell of a family that asks; its glass becomes the pane class, the whole car's does not.
   // Seat backs and a floor and NOBODY: the people are sprites (src/streetlife/pedestrians.js occupant) at geometry.userData.seats, never triangles.
-  const full = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true }), asks = !!VEHICLE_FAMILIES[id].surface?.occupants, n = full.attributes.position.count / 3 - TRIS[id][0];
+  const full = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true }), asks = !!VEHICLE_FAMILIES[id].surface?.occupants, n = (full.attributes.position.count - shell.attributes.position.count) / 3;
   assert.equal(n, asks ? 28 : 0, id + ': ' + n + ' triangles of cabin');
   assert.equal(!!full.userData.seats, asks, id + ': seats only with a cabin'); assert.ok(!shell.userData.seats && !whole.userData.seats);
   if (asks) { const S = full.attributes.surf.array, T = full.attributes.tint.array, C = full.attributes.color.array, by = {};
@@ -84,5 +84,10 @@ globalThis.location ??= { search: '' };   // (src/core/mat-share.js reads the qu
     assert.deepEqual(a.attributes.color.array.slice(0, n * 3), b.attributes.color.array, id + ': the outside shaded as before');
     const S = a.attributes.surf.array; let pane = 0; for (let i = 0; i < S.length; i += 2) { if (S[i] === SURF.glass) assert.fail(id + ': glass left'); if (S[i] === SURF.pane) pane++; }
     assert.ok(pane > 0, id + ': panes'); for (const p of a.userData.seats) assert.ok(p.every(Number.isFinite) && p[1] > 0.4 && p[1] < 1.2, id + ': a seat inside the car'); }
-  for (const id of ['bus', 'vespa', 'apePick']) assert.ok(!on[id].userData.seats, id + ': no cabin'); }
+  for (const id of ['bus', 'apePick']) {
+    assert.equal(on[id].userData.crew, M.CREW.driver);
+    assert.ok(on[id].userData.seats.length > 0 && !off[id].userData.seats);
+    assert.equal(on[id].attributes.surf.array.filter((v,i) => i % 2 === 0 && v === SURF.occ).length / 3, 22);
+  }
+  assert.ok(!on.vespa.userData.seats, 'vespa: no cabin'); }
 console.log('vehicle-surface: ok');

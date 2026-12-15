@@ -4,6 +4,7 @@
 // A small name tag floats over his head (one sprite, one canvas, drawn when he is within LABEL_R metres), so nobody can miss who he is.
 // createWanderer(h) -> { update(dt), id(), x, z, lx, lz, grab() -> id, give(walkHome) }
 //   grab(): the job takes him (spawned if he is not there yet, and never hidden while held); give(true): the job lets him go and he walks back to his spot and takes up filming again.
+import { cameraLabel } from './street-icons.js';
 import * as THREE from 'three';
 export const WANDERER = {
   lat: 38.1180, lon: 13.3647,   // Piazza Garraffello, in the Vucciria: the market square (to be checked on the ground)
@@ -13,11 +14,7 @@ export const WANDERER_NAME = 'The Sicilian Wanderer';
 const SHOW_R = 260, HIDE_R = 340, LABEL_R = 70;
 
 function makeLabel(scene) {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 80; const g = c.getContext('2d');
-  g.fillStyle = 'rgba(13,7,10,.82)'; g.beginPath(); g.roundRect(2, 6, 508, 68, 34); g.fill();
-  g.fillStyle = '#f5a9c9'; g.beginPath(); g.arc(40, 40, 11, 0, 7); g.fill();
-  g.fillStyle = '#fff'; g.font = '700 38px "Barlow Condensed","Arial Narrow",system-ui,sans-serif'; g.textBaseline = 'middle'; g.fillText(WANDERER_NAME.toUpperCase(), 66, 42);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = cameraLabel(WANDERER_NAME);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, fog: false, depthWrite: false })); sp.scale.set(2.7, 0.42, 1); sp.visible = false; sp.renderOrder = 40; scene.add(sp);
   return sp;
 }

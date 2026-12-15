@@ -8,6 +8,9 @@
 //                    except at a slipway or the end of a pier, where there is no wall and the ground falls away: the sea module takes the lapa from there)
 //   freight          the ro-ro lots of the commercial port: semi-trailers in rows (no collision); the cranes are src/city/port-yard.js
 import * as THREE from 'three';
+import { Freight, NEUTRAL, freightMaterial } from '../props/freight-geometry.js';
+import { freightUV } from '../props/freight-atlas.js';
+import { freeCanvas } from '../render/texture-engine.js';
 import { groundY, pairs } from '../core/core.js';
 import { dockCarve } from './port-yard.js';   // the empty dry dock of the shipyard is a water basin (src/city/port-yard.js)
 
@@ -68,7 +71,7 @@ function carveQuays(x, z, y) {
     for (let i = 0; i < n; i += 2) {
       const j = (i + 2) % n, ax = p[i], az = p[i + 1], dx = p[j] - ax, dz = p[j + 1] - az, l2 = dx * dx + dz * dz || 1;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)), d = hh(x - ax - dx * t, z - az - dz * t);
-      if (d < best) { best = d; bw = r.flags.charCodeAt(i >> 1) === 49; bh = r.h; bb = r.blend; }
+      if (d < best) { best = d; bw = r.flags.charCodeAt(i >> 1) !== 48; bh = r.h; bb = r.blend; }
     }
   }
   if (inside > -1e8) return inside;
@@ -80,50 +83,86 @@ function carveQuays(x, z, y) {
 const landSide = (x, z) => { const a = grid.get(ck(Math.floor(x / CELL), Math.floor(z / CELL))); if (!a) return false; for (const r of a) if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1 && inRing(r.p, x, z)) return true; return false; };
 
 // ---------- the meshes ----------
-let matDeck = null, matWall = null, matProp = null;
+let matDeck = null, matWall = null;
 function mats() {
   if (matDeck) return;
-  const tex = (w, h, paint, rep) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; paint(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const tex = (w, h, paint) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; paint(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return freeCanvas(t, paint); };
   matDeck = new THREE.MeshStandardMaterial({ roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, map: tex(128, 128, (g, w, h) => {
-    g.fillStyle = '#9d9a92'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 700; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(60,58,52,0.10)' : 'rgba(235,230,215,0.10)'; g.fillRect(Math.random() * w, Math.random() * h, 2.5, 2.5); }
-    g.strokeStyle = 'rgba(50,48,44,0.45)'; g.lineWidth = 1.5; g.strokeRect(0.75, 0.75, w - 1.5, h - 1.5);                 // the slab joints
+    const rand = rng(863);
+    // Four poured slabs per repeat. Broken aggregate along recessed
+    // joints and a thin salt lip on each edge. Same 128 px deck map.
+    g.fillStyle = '#746f66'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 64) for (let x = 0; x < w; x += 64) {
+      g.fillStyle = ['#aaa69b', '#a19d93', '#a5a195', '#a4a095'][x / 64 + y / 32];
+      g.fillRect(x + 1, y + 1, 63, 63);
+      g.fillStyle = '#f9ecd446';
+      g.fillRect(x + 1, y + 1, 62, 1); g.fillRect(x + 1, y + 2, 1, 61);
+      for (let i = 0; i < 15; i++) {
+        g.fillStyle = i % 2 ? '#47382e16' : '#fff4d817';
+        const a = 1 + 55 * rand();
+        g.fillRect(x + a, y + 1, 1 + rand() * 7, 1 + rand() * 3);
+        g.fillRect(x + 1, y + a, 1 + rand() * 3, 1 + rand() * 7);
+      }
+    }
+    for (let i = 0; i < 700; i++) {
+      g.fillStyle = rand() < .5 ? '#3730241c' : '#fff4dc1c';
+      g.fillRect(rand() * w, rand() * h, 1 + rand() * 3, 1 + rand() * 2);
+    }
   }) });
   matWall = new THREE.MeshStandardMaterial({ roughness: 0.95, side: THREE.DoubleSide, map: tex(128, 256, (g, w, h) => {
+    const rand = rng(1863);
     g.fillStyle = '#8c8a82'; g.fillRect(0, 0, w, h);
     g.strokeStyle = 'rgba(40,38,34,0.55)'; g.lineWidth = 2;
     for (let y = 0; y < h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); for (let x = ((y / 32) & 1) * 32; x < w; x += 64) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke(); } }
-    for (let i = 0; i < 500; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(50,48,42,0.12)' : 'rgba(230,225,210,0.10)'; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
+    // Salt bleaching along the upper edge of each course and dark weeps
+    // below the vertical joints. Keep a seamless pattern across the repeat.
+    for (let y = 0; y < h; y += 32) {
+      for (let x = ((y / 32) & 1) * 32 - 64; x < w; x += 64) {
+        g.fillStyle = rand() < .5 ? '#decf9d22' : '#3b302720';
+        g.fillRect(x + 1, y + 1, 62, 30);
+        g.fillStyle = '#ffefc654'; g.fillRect(x + 2, y + 1, 60, 1);
+        for (let i = 0; i < 6; i++) {
+          g.fillStyle = '#342f2219';
+          g.fillRect((x + w + rand() * 8 - 4) % w, y + 30, 1 + rand() * 2, 2 + rand() * 17);
+        }
+      }
+    }
+    for (let i = 0; i < 500; i++) { g.fillStyle = rand() < 0.5 ? 'rgba(50,48,42,0.12)' : 'rgba(230,225,210,0.10)'; g.fillRect(rand() * w, rand() * h, 3, 3); }
     const gr = g.createLinearGradient(0, h * 0.62, 0, h); gr.addColorStop(0, 'rgba(40,70,40,0)'); gr.addColorStop(1, 'rgba(36,66,38,0.7)'); g.fillStyle = gr; g.fillRect(0, h * 0.62, w, h * 0.38);   // weed and wet stone below the waterline
   }) });
-  matProp = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.1 });
 }
 const C = h => new THREE.Color(h);
-const SHADE = (c, k) => new THREE.Color(c.r * k, c.g * k, c.b * k);
-
-class Bf {
-  constructor() { this.p = []; this.n = []; this.c = []; this.u = []; }
-  tri(a, b, c, n, col, uv) { for (const [v, i] of [[a, 0], [b, 1], [c, 2]]) { this.p.push(v[0], v[1], v[2]); this.n.push(n[0], n[1], n[2]); this.c.push(col.r, col.g, col.b); this.u.push(uv ? uv[i][0] : 0, uv ? uv[i][1] : 0); } }
-  quad(a, b, c, d, n, col, uv) { this.tri(a, b, c, n, col, uv && [uv[0], uv[1], uv[2]]); this.tri(a, c, d, n, col, uv && [uv[0], uv[2], uv[3]]); }
-  // an axis-aligned box rotated about y by `ry` (the local x runs along the quay): centre (x, z), base y0, size sx, sy, sz
-  box(x, y0, z, sx, sy, sz, ry, col) {
-    const c = Math.cos(ry), s = Math.sin(ry), P = (lx, ly, lz) => [x + lx * c + lz * s, y0 + ly, z - lx * s + lz * c], hx = sx / 2, hz = sz / 2;
-    const v = [P(-hx, 0, -hz), P(hx, 0, -hz), P(hx, 0, hz), P(-hx, 0, hz), P(-hx, sy, -hz), P(hx, sy, -hz), P(hx, sy, hz), P(-hx, sy, hz)];
-    const f = (a, b, cc, d, n, k) => this.quad(v[a], v[b], v[cc], v[d], n, SHADE(col, k));
-    f(4, 7, 6, 5, [0, 1, 0], 1.0);
-    f(3, 7, 4, 0, [-c, 0, s], 0.8); f(1, 5, 6, 2, [c, 0, -s], 0.85); f(0, 4, 5, 1, [-s, 0, -c], 0.75); f(2, 6, 7, 3, [s, 0, c], 0.9);
+// Outward wound sides and a flat cap. The old cylinders faced inward and
+// had an internal cap at the neck. Both pieces share the freight paint.
+function mooring(m, x, y, z) {
+  m.at(x, y, z);
+  const ring = (r, h) => Array.from({ length: 7 }, (_, i) => {
+    const a = -i * 2 * Math.PI / 7;
+    return [Math.cos(a) * r, h, Math.sin(a) * r];
+  });
+  const base = ring(.26, 0), neck = ring(.205, .48), lip = ring(.32, .48), cap = ring(.30, .62);
+  const iron = [.24, .26, .3];
+  for (let i = 0; i < cap.length; i++) {
+    const j = (i + 1) % cap.length;
+    m.face('mooring', iron, [base[i], base[j], neck[j], neck[i]]);
+    m.face('mooring', NEUTRAL, [lip[i], lip[j], cap[j], cap[i]]);
   }
-  cyl(x, y0, z, r, h, seg, col) {
-    for (let i = 0; i < seg; i++) {
-      const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1), k = SHADE(col, 0.8 + 0.2 * Math.cos((a0 + a1) / 2));
-      this.quad([x + c0 * r, y0, z + s0 * r], [x + c1 * r, y0, z + s1 * r], [x + c1 * r, y0 + h, z + s1 * r], [x + c0 * r, y0 + h, z + s0 * r], [Math.cos((a0 + a1) / 2), 0, Math.sin((a0 + a1) / 2)], k);
-      this.tri([x, y0 + h, z], [x + c0 * r, y0 + h, z + s0 * r], [x + c1 * r, y0 + h, z + s1 * r], [0, 1, 0], col);
-    }
+  m.face('plain', [.13, .11, .08], cap, cap.flatMap(() => freightUV.plain.slice(0, 2)));
+}
+
+// Deck and masonry do not consume vertex colours. Index the triangulated
+// rings and the wall corners directly so a large pier uploads each point once.
+class Surface {
+  constructor() { this.p = []; this.n = []; this.u = []; this.index = []; }
+  point(x, y, z, normal, u, v) {
+    this.p.push(x, y, z); this.n.push(...normal); this.u.push(u, v);
   }
   mesh(mat) {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2));
+    g.setIndex(this.index);
     return new THREE.Mesh(g, mat);
   }
 }
@@ -135,40 +174,68 @@ export function buildQuayMeshes(key, tile) {
   mats();
   const g = new THREE.Group(); g.name = 'quays ' + key;
   if (walls && t.freightWalls) walls.removeTile('q' + key + 'f');
-  const deck = new Bf(), wall = new Bf(), prop = new Bf();
-  const white = C('#ffffff');
+  const deck = new Surface(), wall = new Surface(), prop = new Freight();
+  const up = [0, 1, 0];
   // the decks over the water: flat tops
   for (const r of t.rings) {
-    if (!r.top) continue;
+    // Continue the existing two-metre rim across the dry core of the
+    // Arenella mole before fitGroundMesh lowers the grid beneath it.
+    const core = !r.top && r.x0 >= 860 && r.x1 <= 1060 &&
+      r.z0 >= -3340 && r.z1 <= -3165;
+    if (!r.top && !core) continue;
     const pts = pairs(r.p).map(p => new THREE.Vector2(p[0], p[1])), tri = THREE.ShapeUtils.triangulateShape(pts, []);
-    for (const f of tri) {
-      let a = pts[f[0]], b = pts[f[1]], c = pts[f[2]];
-      if ((b.y - a.y) * (c.x - a.x) - (b.x - a.x) * (c.y - a.y) < 0) [b, c] = [c, b];
-      const y = r.h + 0.02;
-      deck.tri([a.x, y, a.y], [b.x, y, b.y], [c.x, y, c.y], [0, 1, 0], white, [[a.x / 4, a.y / 4], [b.x / 4, b.y / 4], [c.x / 4, c.y / 4]]);
+    if (!tri.length) continue;
+    const offset = deck.p.length / 3;
+    // The outer mole also carries an asphalt strip at the driving grade.
+    const deckY = r.h + (r.top === 2 || core ? -.035 : .02);
+    for (const p of pts) deck.point(p.x, deckY, p.y, up, p.x / 4, p.y / 4);
+    for (const [i, j, k] of tri) {
+      const a = pts[i], b = pts[j], c = pts[k];
+      const flip = (b.y - a.y) * (c.x - a.x) - (b.x - a.x) * (c.y - a.y) < 0;
+      deck.index.push(offset + i, offset + (flip ? k : j), offset + (flip ? j : k));
+    }
+  }
+  // Retaining walls on the Diga Foranea already carry collision and
+  // coping. Close only the exposed face below the deck, down to sea level.
+  for (const r of t.rings) {
+    if (r.top !== 2) continue;
+    for (let i = 0; i < r.flags.length; i++) {
+      if (r.flags[i] !== '2') continue;
+      const j = (i + 1) % r.flags.length;
+      const x = r.p[i*2], z = r.p[i*2+1], u = r.p[j*2], v = r.p[j*2+1];
+      const len = hh(u-x, v-z), base = wall.p.length / 3;
+      const nn = [(v-z)/len, 0, (x-u)/len];
+      wall.point(x, -2, z, nn, 0, 0); wall.point(u, -2, v, nn, len/4, 0);
+      wall.point(u, r.h+.02, v, nn, len/4, .905); wall.point(x, r.h+.02, z, nn, 0, .905);
+      wall.index.push(base, base+2, base+1, base, base+3, base+2);
     }
   }
   // the walls: stone face from the deck to the sea floor, coping along the top, bollards
-  const stone = C('#c9c4b6'), iron = C('#2d2f33'), carry = { v: 3 };
+  const stone = C('#c9c4b6').toArray(), carry = { v: 3 };
   for (const w of t.data.quays.w) {
     const [x0, z0, x1, z1, h] = w, L = hh(x1 - x0, z1 - z0); if (L < 0.4) continue;
     const ux = (x1 - x0) / L, uz = (z1 - z0) / L; let nx = uz, nz = -ux;   // a normal: make it point out to sea (the side that is not deck or land)
     const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
     if (landSide(mx + nx * 0.5, mz + nz * 0.5) || (!landSide(mx - nx * 0.5, mz - nz * 0.5) && groundY(mx + nx * 3, mz + nz * 3) > groundY(mx - nx * 3, mz - nz * 3))) { nx = -nx; nz = -nz; }
     const yt = h + 0.02, yb = SEA_FLOOR - 0.2, nn = [nx, 0, nz];
-    wall.quad([x0, yb, z0], [x1, yb, z1], [x1, yt, z1], [x0, yt, z0], nn, white, [[0, 0], [L / 4, 0], [L / 4, (yt - yb) / 4], [0, (yt - yb) / 4]]);
+    const base = wall.p.length / 3;
+    wall.point(x0, yb, z0, nn, 0, 0); wall.point(x1, yb, z1, nn, L / 4, 0);
+    wall.point(x1, yt, z1, nn, L / 4, (yt - yb) / 4); wall.point(x0, yt, z0, nn, 0, (yt - yb) / 4);
+    // Match outward normals: the double-sided shader flips back-facing normals.
+    if (nx * uz - nz * ux > 0) wall.index.push(base, base + 2, base + 1, base, base + 3, base + 2);
+    else wall.index.push(base, base + 1, base + 2, base, base + 2, base + 3);
     // coping: a 0.45 m wide light stone course on the land side of the edge
-    const ry = Math.atan2(-uz, ux);
-    prop.box(mx - nx * 0.22, yt - 0.02, mz - nz * 0.22, L + 0.02, 0.26, 0.45, ry, stone);
+    prop.at(mx - nx * .22, yt - .02, mz - nz * .22, -uz, ux);
+    prop.shell(-L / 2 - .01, 0, -.225, L / 2 + .01, .26, .225, stone);
     // bollards
     carry.v -= L;
-    while (carry.v < 0 && L > 3) { const s = L + carry.v, px = x0 + ux * s - nx * 1.0, pz = z0 + uz * s - nz * 1.0; prop.cyl(px, yt, pz, 0.24, 0.5, 8, iron); prop.cyl(px, yt + 0.5, pz, 0.32, 0.12, 8, iron); carry.v += 20; }
+    while (carry.v < 0 && L > 3) { const s = L + carry.v, px = x0 + ux * s - nx * 1.0, pz = z0 + uz * s - nz * 1.0; mooring(prop, px, yt, pz); carry.v += 20; }
     if (carry.v < 0) carry.v = 0;
   }
   if (deck.p.length) { const m = deck.mesh(matDeck); m.receiveShadow = true; g.add(m); }
   if (wall.p.length) { const m = wall.mesh(matWall); m.receiveShadow = true; g.add(m); }
   freight(key, t, prop);
-  if (prop.p.length) { const m = prop.mesh(matProp); m.castShadow = true; m.receiveShadow = true; g.add(m); }
+  if (prop.p.length) { const m = new THREE.Mesh(prop.geo(), freightMaterial()); m.castShadow = true; m.receiveShadow = true; g.add(m); }
   t.group = g;
   return g;
 }
@@ -201,8 +268,16 @@ function freight(key, t, prop) {
       if (rn() > fill || (j % 4 === 3)) continue;   // an aisle every fourth row
       const u = (i - (gx - 1) / 2) * 13.2 + (rn() - 0.5) * 1.2, v = (j - (gz - 1) / 2) * 3.4, px = cx + f[0] * u + s[0] * v, pz = cz + f[1] * u + s[1] * v;
       const y0 = groundY(px, pz), c = C(TRAILER_COL[Math.floor(rn() * TRAILER_COL.length)]);
-      prop.box(px, y0 + 0.9, pz, 12.2, 3.1, 2.55, Math.atan2(-f[1], f[0]), SHADE(c, 0.9 + 0.2 * rn()));
-      prop.box(px, y0 + 0.15, pz, 12.0, 0.75, 2.3, Math.atan2(-f[1], f[0]), SHADE(C('#2d2f33'), 1));   // the chassis and wheels under the box
+      // Same seeded footprint, now with a visible gap between landing gear
+      // and rear axles. No per-tyre cylinders in these densely packed rows.
+      prop.at(px, y0, pz, f[0], f[1]);
+      const tint = c.multiplyScalar(.9 + .2 * rn()).toArray().map(v => Math.min(v, 1));
+      prop.shell(-1.275, .9, -6.1, 1.275, 4, 6.1, tint, j % 3 ? 'curtain' : 'box', 'end', 'rear', 'roof', NEUTRAL);
+      prop.shell(-1.15, 0, -5.62, 1.15, .9, -2.44, NEUTRAL, 'bogie', null, 'plain', null, [.022, .022, .026]);
+      prop.face('plain', [.022, .022, .026], [[-1.15, 0, -2.44], [1.15, 0, -2.44], [1.15, .9, -2.44], [-1.15, .9, -2.44]]);
+      const stand = [[-.76, 0, 3.9], [.76, 0, 3.9], [.8, .9, 3.9], [-.8, .9, 3.9]];
+      prop.face('plain', [.05, .052, .054], stand);
+      prop.face('plain', [.05, .052, .054], stand.reverse());
     }
   }
 }

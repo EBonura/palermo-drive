@@ -5,7 +5,7 @@
 // The letters are the 5 x 7 matrix of the real boards. A destination that fits at twice the size is drawn so; one of two words goes on two rows; else one small row.
 import * as THREE from 'three';
 
-export const LED = { COLS: 136, ROWS: 18, NUM: 38, CELL: 4 };
+export const LED = { COLS: 136, ROWS: 18, NUM: 38, CELL: 3 };
 // 5 x 7 glyphs: a character, then its seven rows as two hex digits each (bit 4 is the left column)
 const FONT = Object.fromEntries(('00e11131519110e 1040c040404040e 20e11010204081f 31f02040201110e 402060a121f0202 51f101e0101110e 60608101e11110e 71f010204080808 80e11110e11110e 90e11110f01020c '
   + 'A0e1111111f1111 B1e11111e11111e C0e11101010110e D1c12111111121c E1f10101e10101f F1f10101e101010 G0e11101711110f H1111111f111111 I0e04040404040e J0702020202120c K11121418141211 '
@@ -32,20 +32,42 @@ export function ledDots(ref, to) {
   return on;
 }
 
+// One central diode with a softer amber halo behind smoked glass. The 3×3
+// footprint leaves room for mipmaps inside the old 4×4, single-level budget.
+function boardTexture(on) {
+  const { COLS, ROWS, CELL } = LED;
+  const w = COLS * CELL, h = ROWS * CELL, data = new Uint8Array(w * h * 4);
+  const amber = [[78, 46, 9], [255, 165, 18], [255, 225, 123]];
+  for (let y = 0; y < h; y++) {
+    const glass = Math.round(12 * (1 - y / h) ** 3);
+    // DataTexture rows start at the bottom, ledDots starts at the top.
+    let p = (h - y - 1) * w * 4;
+    const row = Math.floor(y / CELL) * COLS;
+    for (let x = 0; x < w; x++) {
+      const lit = on[row + Math.floor(x / CELL)];
+      const weight = Number(x % CELL === 1) + Number(y % CELL === 1);
+      data[p++] = lit ? amber[weight][0] : 6 + weight * 9 + glass;
+      data[p++] = lit ? amber[weight][1] : 8 + weight * 6 + glass;
+      data[p++] = lit ? amber[weight][2] : 10 + weight * 2 + glass;
+      data[p++] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, w, h);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 const boards = new Map();
 export function ledBoard(ref, to) {
-  const key = ref + '|' + to; let m = boards.get(key); if (m) return m;
-  const { COLS, ROWS, CELL } = LED, cv = document.createElement('canvas'); cv.width = COLS * CELL; cv.height = ROWS * CELL;
-  const paint = () => { const g = cv.getContext('2d'), on = ledDots(ref, to);
-    g.fillStyle = '#070605'; g.fillRect(0, 0, cv.width, cv.height);
-    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {   // a lit dot with its hot middle; an unlit one barely shows, as on the real board
-      const lit = on[y * COLS + x], px = x * CELL, py = y * CELL;
-      g.fillStyle = lit ? '#ff9d14' : '#1c1408'; g.fillRect(px, py, CELL - 1, CELL - 1);
-      if (lit) { g.fillStyle = '#ffd27a'; g.fillRect(px + 1, py + 1, CELL - 3, CELL - 3); }
-    } };
-  paint();
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
-  m = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }); m.name = 'bus-led-' + ref; m.userData.noShadow = true;
+  const key = ref + '|' + to;
+  if (boards.has(key)) return boards.get(key);
+  const m = new THREE.MeshBasicMaterial({ map: boardTexture(ledDots(ref, to)), toneMapped: false });
+  m.name = 'bus-led-' + ref;
+  m.userData.noShadow = true;
   boards.set(key, m);
   return m;
 }

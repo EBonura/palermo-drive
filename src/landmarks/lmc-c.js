@@ -29,33 +29,100 @@ function* buildStabilimento() {
   begin(0);
   defMat('mnYellow', 256, 256, [8, 8], (g, w, h) => paintFacade(g, w, h, 8, 8, { base: '#efdfae', trim: '#fffaf0', glass: '#6a2c2c', seed: 801, plinth: { h: 0.6, c: '#ddca98' }, grime: 0,
     bands: [{ y: 4.0, h: 0.3, c: '#fff6e8' }, { y: 7.6, h: 0.4, c: '#fff6e8' }], rows: [{ y0: 0.9, y1: 3.4, xs: [2, 6], w: 1.2, kind: 'arch', fr: 0.22, sill: false }, { y0: 4.8, y1: 7.1, xs: [2, 6], w: 1.1, kind: 'arch', fr: 0.2, sill: false }] }));
-  defMat('mnStripe', 128, 64, [7, 4.4], (g, w, h) => { g.fillStyle = '#f0e6c8'; g.fillRect(0, 0, w, h); g.fillStyle = '#8a2a35'; for (let x = 0; x < w; x += 16) { g.fillRect(x, 8, 8, h - 8); } g.fillStyle = '#4a2028'; for (let x = 3; x < w; x += 16) g.fillRect(x, 26, 4, h - 26); g.fillStyle = '#e8d8b4'; g.fillRect(0, 0, w, 8); g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, h - 5, w, 5); });
+  defMat('mnStripe', 128, 64, [7, 4.4], (g, w, h) => {
+    g.fillStyle = '#f0e6c8'; g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 16) {
+      g.fillStyle = '#8a303c'; g.fillRect(x, 8, 8, h - 8);
+      g.fillStyle = '#531e28'; g.fillRect(x + 1, 23, 7, h - 23);
+      g.fillStyle = '#9f4044'; g.fillRect(x + 2, 26, 5, h - 28);
+      g.fillStyle = '#321d24'; for (let y = 28; y < 39; y += 2) g.fillRect(x + 2, y, 5, 1);
+      g.fillStyle = '#ffdf98'; g.fillRect(x + 5, 43, 1, 2);
+      g.fillStyle = '#5f322240'; g.fillRect(x + 8, 8, 1, h - 8);
+    }
+    g.fillStyle = '#86513759'; g.fillRect(0, 7, w, 4); g.fillRect(0, h - 4, w, 4);
+  });
   defMat('mnBlock', 256, 256, [14, 9], (g, w, h) => paintFacade(g, w, h, 14, 9, { base: '#eadcaa', trim: '#fff6e8', glass: '#5a2a2c', seed: 804, grime: 0, rows: [{ y0: 0.9, y1: 3.6, n: 5, m: 1.4, w: 1.3, kind: 'rect', fr: 0.12 }, { y0: 4.9, y1: 7.6, n: 5, m: 1.4, w: 1.3, kind: 'rect', fr: 0.12 }] }));
   defMat('mnShed', 256, 128, [14, 5], (g, w, h) => paintFacade(g, w, h, 14, 5, { base: '#ece0b0', trim: '#fff6e8', glass: '#3a2a26', seed: 802, grime: 0, rows: [{ y0: 0.8, y1: 3.4, n: 5, m: 1.6, w: 1.5, kind: 'rect', fr: 0.1 }] }));
   // the painted front of the pavilion between and outside the towers: the entrance between white columns, three arched windows over it, small windows in the plain outer wings
-  const arcW = (g, X, Y, sx, sy, cx, wd, y0, y1, fill) => { g.fillStyle = '#fff6e0'; g.beginPath(); g.moveTo(X(cx - wd / 2 - 0.22), Y(y0)); g.lineTo(X(cx - wd / 2 - 0.22), Y(y1 - wd / 2)); g.ellipse(X(cx), Y(y1 - wd / 2), (wd / 2 + 0.22) * sx, (wd / 2 + 0.22) * sy, 0, PI, 0); g.lineTo(X(cx + wd / 2 + 0.22), Y(y0)); g.fill();
-    g.fillStyle = fill; g.beginPath(); g.moveTo(X(cx - wd / 2), Y(y0)); g.lineTo(X(cx - wd / 2), Y(y1 - wd / 2)); g.ellipse(X(cx), Y(y1 - wd / 2), (wd / 2) * sx, (wd / 2) * sy, 0, PI, 0); g.lineTo(X(cx + wd / 2), Y(y0)); g.fill();
-    g.fillStyle = 'rgba(255,246,224,0.75)'; for (let m = cx - wd / 2 + 0.55; m < cx + wd / 2 - 0.2; m += 0.55) g.fillRect(X(m), Y(y1 - wd * 0.2), 1.2, (y1 - wd * 0.2 - y0) * sy); g.fillRect(X(cx - wd / 2), Y(y1 - wd / 2), wd * sx, 1.5); };
+  // Reflections are painted once, with the same horizon across all three fanlights.
+  const arcW = (g, X, Y, sx, sy, cx, wd, y0, y1, trim) => {
+    const r = wd / 2, spring = y1 - r;
+    g.save(); g.translate(X(cx), Y(spring)); g.scale(sx, sy);
+    const arch = (extra, c) => {
+      const a = r + extra;
+      g.beginPath(); g.moveTo(-a, spring - y0); g.lineTo(-a, 0); g.arc(0, 0, a, PI, 2 * PI);
+      g.lineTo(a, spring - y0); g.closePath(); g.fillStyle = c; g.fill();
+    };
+    arch(.30, '#bc9569'); arch(.25, '#fff9e7'); arch(.10, '#d9ba8d'); arch(.06, trim);
+    const glass = g.createLinearGradient(0, spring - y0, 0, -r);
+    for (const [t, c] of [[0, '#36252d'], [.28, '#645059'], [.31, '#b7bfad'], [.36, '#789aa3'], [.73, '#435561'], [1, '#211d2b']]) glass.addColorStop(t, c);
+    arch(-.06, glass); g.clip();
+    g.strokeStyle = trim; g.lineWidth = .085;
+    g.beginPath(); g.moveTo(-r, 0); g.lineTo(r, 0);
+    const n = 2 * Math.ceil(r / .6);
+    for (let i = 1; i < n; i++) {
+      const a = i * PI / n, u = -r + i * wd / n;
+      g.moveTo(0, 0); g.lineTo(r * Math.cos(a), -r * Math.sin(a));
+      g.moveTo(u, 0); g.lineTo(u, spring - y0);
+    }
+    g.moveTo(.36 * r, 0); g.arc(0, 0, .36 * r, PI * 2, PI, true);
+    g.stroke(); g.translate(-.035, -.035); g.lineWidth = .028; g.strokeStyle = '#ecc28b'; g.stroke();
+    g.restore();
+  };
   defMat('mnFront', 512, 176, [28, 9.4], (g, w, h) => {
     const sx = w / 28, sy = h / 9.4, X = (m) => (m + 14) * sx, Y = (m) => h - m * sy, R = (x0, x1, y0, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
     R(-14, 14, 0, 9.4, '#efdfae'); noiseDots(g, w, h, 600, 2, 805, ['rgba(150,120,60,0.10)', 'rgba(255,252,225,0.16)']); R(-14, 14, 0, 0.5, '#ddca98');
-    R(-5.8, 5.8, 0, 4.1, '#4a2228'); R(-2.0, 2.0, 0, 3.4, '#1f0f12'); for (let m = -5.4; m < 5.5; m += 0.5) if (Math.abs(m) > 2.2) R(m, m + 0.07, 0.5, 3.8, '#8a4a50');
+    R(-6.25, 6.25, 0, 4.35, '#43222a');
+    for (let i = 0; i < 16; i++) {
+      const u = -5.6 + i * .7;
+      R(u, u + .60, .55, 3.9, '#262231');
+      R(u, u + .60, 2.08, 3.04, i % 3 ? '#66828b' : '#586974');
+      R(u, u + .60, 1.85, 2.08, '#a0a18f');
+      R(u, u + .60, 1.79, 1.86, '#715557');
+      R(u, u + .60, 3.05, 3.16, '#893c36');
+      R(u, u + .04, .5, 3.75, '#bb805e');
+    }
+    R(-1.3, 1.3, 0, 3.04, '#201d24');
+    R(-14, 14, 4.08, 4.36, '#b49261'); R(-6.45, 6.45, 3.73, 4.36, '#351f2455');
     for (const x of [-5.9, -2.35, 2.35, 5.9]) { R(x - 0.3, x + 0.3, 0, 4.1, '#f6ecc8'); R(x - 0.45, x + 0.45, 3.75, 4.1, '#fff6e0'); }
     for (const sg of [-1, 1]) { for (const x of [10.6, 12.6]) { R(sg * x - 0.55, sg * x + 0.55, 2.15, 3.35, '#fff6e0'); R(sg * x - 0.42, sg * x + 0.42, 2.25, 3.25, '#5a2c30'); } for (const x of [10.2, 11.6, 13.0]) { R(sg * x - 0.4, sg * x + 0.4, 6.0, 6.8, '#fff6e0'); R(sg * x - 0.3, sg * x + 0.3, 6.08, 6.72, '#5a2c30'); } R(sg * 10.6 - 0.6, sg * 10.6 + 0.6, 0, 1.9, '#6a2c34'); }
     R(-14, 14, 4.35, 4.7, '#fff6e0'); R(-6, 6, 4.7, 5.55, 'rgba(90,40,45,0.35)'); for (let m = -6; m < 6; m += 0.32) R(m, m + 0.07, 4.7, 5.5, '#5a2c30'); R(-6, 6, 5.45, 5.55, '#5a2c30');
     arcW(g, X, Y, sx, sy, 0, 4.4, 5.55, 8.55, '#6a2632'); for (const x of [-4.0, 4.0]) arcW(g, X, Y, sx, sy, x, 2.5, 5.55, 8.2, '#6a2632');
-    R(-14, 14, 8.75, 9.0, '#fff6e0'); for (let m = -13.4; m < 13.5; m += 1.4) R(m, m + 0.3, 9.05, 9.3, '#e49a7a'); R(-14, 14, 7.55, 7.68, 'rgba(150,115,60,0.45)');
+    R(-14, 14, 8.75, 9.0, '#fff6e0'); for (let m = -13.4; m < 13.5; m += 1.4) R(m, m + 0.3, 9.05, 9.3, '#e49a7a'); R(-14, 14, 8.61, 8.75, '#ae875c');
   });
   // a front tower's face: the ground arch, two small windows, the orange roundel in a white ring, pink pinstripes and a pale carved band under the cornice
   defMat('mnTowF', 128, 384, [4, 11.9], (g, w, h) => {
     const sx = w / 4, sy = h / 11.9, X = (m) => (m + 2) * sx, Y = (m) => h - m * sy, R = (x0, x1, y0, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
     R(-2, 2, 0, 11.9, '#efdfae'); noiseDots(g, w, h, 500, 2, 806, ['rgba(150,120,60,0.10)', 'rgba(255,252,225,0.16)']); R(-2, 2, 0, 0.5, '#ddca98');
     arcW(g, X, Y, sx, sy, 0, 1.2, 0.4, 3.4, '#6a2c34'); R(-2, 2, 4.35, 4.7, '#fff6e0'); for (const x of [-0.75, 0.75]) R(x - 0.35, x + 0.35, 5.3, 6.0, '#5a2c30');
-    g.fillStyle = '#fff6e0'; g.beginPath(); g.ellipse(X(0), Y(7.55), 1.05 * sx, 1.05 * sy, 0, 0, 2 * PI); g.fill(); g.fillStyle = '#d9704a'; g.beginPath(); g.ellipse(X(0), Y(7.55), 0.72 * sx, 0.72 * sy, 0, 0, 2 * PI); g.fill();
+    // Moulded oculus and paired slips under it, in the coral and ivory tower palette.
+    for (const x of [-.75, .75]) {
+      R(x - .43, x + .43, 5.17, 5.30, '#ba9262'); R(x - .47, x + .47, 5.26, 5.35, '#fff8e5');
+      R(x - .29, x + .29, 5.4, 5.92, '#46545a'); R(x - .03, x + .03, 5.4, 5.92, '#eac69d');
+    }
+    const ring = (radius, y, color) => {
+      g.fillStyle = color; g.beginPath(); g.arc(X(0), Y(y), radius * sx, 0, 2 * PI); g.fill();
+    };
+    ring(1.13, 7.47, '#b78d62'); ring(1.11, 7.55, '#fff6e0'); ring(.95, 7.55, '#e7c89b');
+    ring(.88, 7.55, '#fff9ea'); ring(.76, 7.55, '#9e4536'); ring(.68, 7.49, '#de7548');
+    for (const side of [-1, 1]) {
+      const a = side * 1.8;
+      R(a - .12, a + .12, .1, 10.55, '#fffae7'); R(a - .04, a + .04, 4.7, 10.55, '#df9c72');
+    }
+    R(-2, 2, 10.41, 10.56, '#c09b71');
     for (let m = -1.5; m < 1.6; m += 0.5) R(m - 0.05, m + 0.05, 8.9, 10.5, '#dfa87c'); R(-2, 2, 10.55, 11.35, '#f8f4e6'); g.strokeStyle = 'rgba(110,100,80,0.7)'; g.lineWidth = 1.5; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(X(-1.6 + i * 0.8), Y(10.95), 0.28 * sx, i % 2 ? 0 : PI, i % 2 ? PI : 2 * PI); g.stroke(); }
     R(-2, 2, 11.55, 11.9, '#fff6e0');
   });
-  defMat('deck', 128, 128, [3, 3], (g, w, h) => { g.fillStyle = '#9a7d58'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 16) { g.fillStyle = 'rgba(60,40,20,0.45)'; g.fillRect(0, y, w, 2); } noiseDots(g, w, h, 300, 2, 803, ['rgba(60,40,20,0.2)', 'rgba(220,190,140,0.2)']); });
+  defMat('deck', 128, 128, [3, 3], (g, w, h) => {
+    for (let y = 0; y < h; y += 10) {
+      g.fillStyle = ['#a98968', '#9e805f', '#99795c'][(y / 10) % 3]; g.fillRect(0, y, w, 10);
+      const joint = (y * 7) % w;
+      g.fillStyle = '#715744'; g.fillRect(0, y, w, 1); g.fillRect(joint, y, 1, 10);
+      for (const dx of [-3, 3]) for (const dy of [2, 8]) g.fillRect((joint + dx + w) % w, y + dy, 1, 1);
+      g.fillStyle = '#c5a584'; g.fillRect(0, y + 1, w, .75);
+    }
+    noiseDots(g, w, h, 300, 2, 803, ['rgba(60,40,20,0.2)', 'rgba(220,190,140,0.2)']);
+  });
   const LEN = 112, DEP = 26, YEL = '#efdfae', CREAM = '#f6ecc8', CONC = '#b9b09a', PINK = '#e49a7a';
   bx('deck', M, -LEN / 2, LEN / 2, deck - 0.4, deck, -DEP / 2, DEP / 2, { noao: true });
   // the concrete edge of the platform and its round columns

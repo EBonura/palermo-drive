@@ -10,6 +10,7 @@
 //     solar canopies; a terracotta paved fan-shaped piazza in front of the east hall.
 // No brands, logos or shop names anywhere (the owner's rule): the shopfronts are plain glass, the tower and the pylons carry no signs.
 import * as THREE from 'three';
+import { paintMallGlass } from './mall-glass.js';
 import { streamed } from './parts.js';
 import { palm, PI, bx, box, cyl, lathe, defMat, panel, prism, frame, groundY, initShared, begin, endSteps, pauseModel, gridMesh, RNG, noiseDots } from './lmc-kit.js';
 import { TREE_CLEAR } from '../props/tree-clear.js';
@@ -70,12 +71,15 @@ function mats() {
   // Conca d'Oro: golden ochre panels under a diamond lattice (a diamond every 2.5 m)
   const lattice = (g, w, h, base, line, seed) => {
     g.fillStyle = base; g.fillRect(0, 0, w, h); grain(g, w, h, 600, seed, 0.07);
+    // Raised golden folds with a highlight along the upper edge.
+    g.shadowOffsetY = -2; g.shadowColor = '#ffedbfad';
     g.strokeStyle = line; g.lineWidth = 3;
     for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(k * w / 2 - w / 2, h); g.lineTo(k * w / 2 + w / 2, 0); g.stroke(); g.beginPath(); g.moveTo(k * w / 2 - w / 2, 0); g.lineTo(k * w / 2 + w / 2, h); g.stroke(); }
+    g.shadowColor = 'transparent'; g.shadowOffsetY = 0;
     g.fillStyle = 'rgba(70,50,20,0.25)'; g.fillRect(0, h - 2, w, 2);   // a panel joint every 2.5 m up
   };
-  defMat('mlConca', 128, 128, [2.5, 2.5], (g, w, h) => lattice(g, w, h, '#b39c6b', 'rgba(100,80,45,0.36)', 9701));
-  defMat('mlPylon', 128, 128, [2.2, 2.2], (g, w, h) => lattice(g, w, h, '#b99f68', 'rgba(90,70,38,0.5)', 9702), { side: THREE.DoubleSide });
+  defMat('mlConca', 128, 128, [2.5, 2.5], (g, w, h) => lattice(g, w, h, '#c9a354', 'rgba(100,80,45,0.36)', 9701));
+  defMat('mlPylon', 128, 128, [2.2, 2.2], (g, w, h) => lattice(g, w, h, '#d1a856', 'rgba(90,70,38,0.5)', 9702), { side: THREE.DoubleSide });
   defMat('mlOchre', 128, 128, [4, 4], (g, w, h) => { g.fillStyle = '#d3b97f'; g.fillRect(0, 0, w, h); grain(g, w, h, 500, 9703); });
   // roofs: a pale membrane with seams (Conca d'Oro, La Torre's halls), dark bitumen with seams (the Forum)
   defMat('mlRoof', 128, 128, [10, 10], (g, w, h) => { g.fillStyle = '#d7d4cc'; g.fillRect(0, 0, w, h); grain(g, w, h, 900, 9704, 0.06); g.fillStyle = 'rgba(90,85,75,0.16)'; for (let x = 0; x < w; x += 16) g.fillRect(x, 0, 1, h); });
@@ -86,10 +90,16 @@ function mats() {
     g.fillStyle = '#e8e6df'; for (let x = 0; x < w; x += w / 8) { g.fillRect(x, 0, 2, h * 0.31); g.fillRect(x, h * 0.69, 2, h * 0.31); }
     g.fillRect(0, h * 0.31, w, 2); g.fillRect(0, h * 0.69, w, 2);
   });
-  // shopfront glass: dark glazing, aluminium mullions every 1.5 m and a transom at 3 m (the panel's own uv, tiled by uvk)
-  defMat('mlShop', 64, 96, [1, 1], (g, w, h) => { g.fillStyle = '#3e4a52'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(190,215,225,0.18)'; g.fillRect(4, 4, w * 0.45, h - 8); g.fillStyle = '#c3c6c8'; g.fillRect(0, 0, 3, h); g.fillRect(w - 3, 0, 3, h); g.fillRect(0, h * 0.32, w, 3); g.fillRect(0, 0, w, 3); });
+  defMat('mlShop', 96, 64, [1, 1], paintMallGlass);
   defMat('mlSky', 0, 0, [1, 1], null, { color: '#8fa6b0', roughness: 0.15, metalness: 0.2 });
-  defMat('mlSolar', 64, 64, [1.6, 1.6], (g, w, h) => { g.fillStyle = '#24324a'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(160,180,210,0.22)'; for (let x = 0; x < w; x += 16) g.fillRect(x, 0, 1, h); for (let y = 0; y < h; y += 32) g.fillRect(0, y, w, 1); }, { roughness: 0.3, metalness: 0.3 });
+  defMat('mlSolar', 64, 64, [1.6, 1.6], (g, w, h) => {
+    g.fillStyle = '#8799ab'; g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 8) for (let y = 0; y < h; y += 8) {
+      g.fillStyle = ((x + 3 * y) % 40) ? '#192f4e' : '#203e60'; g.fillRect(x, y, 7.6, 7.6);
+      g.fillStyle = '#7897c066'; g.fillRect(x + 3, y, 0.8, 8);
+    }
+    g.fillStyle = '#b4bac2'; g.fillRect(0, 0, 1, h); g.fillRect(32, 0, 1, h); g.fillRect(0, 0, w, 1);
+  }, { roughness: 0.3, metalness: 0.3 });
   defMat('mlAC', 0, 0, [1, 1], null, { color: '#b9bbb8', roughness: 0.6, metalness: 0.2 });
   defMat('mlSteel', 0, 0, [1, 1], null, { color: '#f1f1ee', roughness: 0.5, metalness: 0.1 });
   defMat('mlMetal', 128, 64, [3, 1.5], (g, w, h) => { g.fillStyle = '#9ea3a6'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(40,45,50,0.25)'; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 2, h); }, { roughness: 0.45, metalness: 0.35, side: THREE.DoubleSide });
@@ -155,8 +165,14 @@ function* solarField(Q, P, y, ang, o = {}) {
         const e = Math.min(s + 6, s1 - 1), m = (s + e) / 2, mx = px + ux * m, mz = pz + uz * m;
         if (!inPoly(mx, mz, P) || dEdge(mx, mz, P) < 3 || !ok(mx, mz)) continue;
         const M = frame(mx, y, mz, vx, vz);
-        box('mlSolar', e - s - 0.2, 0.06, W, { M, p: [0, 0.35, 0], rx: tilt, noao: true });
-        bx('flat', M, -(e - s) / 2 + 0.3, -(e - s) / 2 + 0.4, 0, 0.35, -0.6, 0.6, { c: '#8a8c8c', noao: true });
+        // Low flight exposes both the ends and undersides. Keep each panel
+        // closed, with a single thin folded steel bracket under the frame.
+        const w = e - s - 0.2;
+        if (w <= 0) continue;
+        box('mlSolar', w, 0.06, W, { M, p: [0, 0.35, 0], rx: tilt, noao: true });
+        for (const side of [-1, 1]) {
+          panel('flat', 1.2, 0.35, { M, p: [-(e - s) / 2 + 0.35, 0, 0], ry: side * PI / 2, c: '#8a8c8c' });
+        }
       }
     }
   }
@@ -180,15 +196,26 @@ function dome(c, y, R, key = 'mlOchre', o = {}) {
   for (let k = 0; k < 12; k++) { const a = k / 12 * 2 * PI, M = frame(c[0], y + (o.drum || 2.4), c[1], Math.sin(a), Math.cos(a)); box('mlSteel', 0.18, 0.18, R * 0.98, { M, p: [0, (o.k || 0.38) * R * 0.5, R * 0.49], rx: -Math.atan2((o.k || 0.38) * R, R) * 0.9, noao: true }); }
   cyl('mlSteel', R * 0.12, R * 0.12, 0.5, 12, { p: [c[0], y + (o.drum || 2.4) + (o.k || 0.38) * R - 0.2, c[1]] });
 }
+// Pair of sliding doors under a projecting operator rail. The metalwork
+// runs over the corresponding strokes in the 96 by 64 glass map.
+function vestibule(M, w, h) {
+  panel('mlShop', w, h, { M, p: [0, -.3, .29] });
+  for (const x of [-w/4, w/4]) bx('mlSteel', M, x-.07, x+.07, -.3, h*.58-.3, .26, .47);
+  bx('mlSteel', M, -w*.27, w*.27, h*.56-.3, h*.59-.3, .27, .6);
+  bx('mlSteel', M, -w/2, w/2, h*.64-.3, h*.64-.21, .26, .41);
+}
 // a glazed entrance in the wall nearest (x, z): glass w x h, a frame, a canopy on two posts
 function entrance(P, x, z, w, h, o = {}) {
   const { M } = wallAt(P, x, z);
-  panel('mlShop', w, h, { M, p: [0, -0.3, 0.08], uvk: [w / 1.5, 1] });
-  bx('flat', M, -w / 2 - 0.5, w / 2 + 0.5, h - 0.3, h + 0.6, 0, 0.35, { c: o.fc || '#3a3d40', noao: true });
-  for (const s of [-1, 1]) bx('flat', M, s * w / 2, s * (w / 2 + 0.5), -0.3, h, 0, 0.35, { c: o.fc || '#3a3d40', noao: true });
+  // The hall plinth projects .12 m. Clear it even at ground level,
+  // and return the entrance to the wall across narrow facade notches.
+  bx('flat', M, -w/2, w/2, -.45, h, -4.8, .24, { c: '#24323b' });
+  vestibule(M, w, h);
+  bx('flat', M, -w / 2 - 0.5, w / 2 + 0.5, h - 0.3, h + 0.6, 0, .65, { c: o.fc || '#3a3d40', noao: true });
+  for (const s of [-1, 1]) bx('flat', M, s * w / 2, s * (w / 2 + 0.5), -0.3, h, -.3, .65, { c: o.fc || '#3a3d40', noao: true });
   const d = o.depth || 4;
   bx(o.ck || 'flat', M, -w / 2 - 1.2, w / 2 + 1.2, h + 0.6, h + 1.2, 0, d, { c: o.cc || '#e6e3dc', noao: true });
-  for (const s of [-1, 1]) cyl('mlSteel', 0.14, 0.14, h + 0.7, 8, { M, p: [s * (w / 2 + 0.6), -0.2, d - 0.5] });
+  for (const s of [-1, 1]) cyl('mlSteel', 0.14, 0.14, h + 1.45, 8, { M, open: true, p: [s * (w / 2 + 0.6), -.8, d - 0.5] });
   return M;
 }
 // a tapering blade standing in frame M: base w0 x d at y=0, top w1 wide shifted by lean, the top cut from hL (at -x) to hR (at +x)
@@ -206,7 +233,7 @@ function pylonPair(M, s = 1) {
   blade('mlPylon', new THREE.Matrix4().makeTranslation(3.3 * s, 0, 0).premultiply(M).multiply(new THREE.Matrix4().makeRotationZ(-0.05)), 5.6 * s, 4.2 * s, 2.6 * s, 27 * s, 32 * s, 0.6 * s);
 }
 // a car park lamp post with two heads
-function lamp(x, z, h = 9) { const y = groundY(x, z); cyl('mlAC', 0.1, 0.14, h, 6, { p: [x, y, z], c: '#8d9294' }); box('mlAC', 2.4, 0.12, 0.12, { p: [x, y + h, z], c: '#8d9294' }); for (const s of [-1, 1]) box('mlLamp', 0.6, 0.15, 0.3, { p: [x + s * 1.1, y + h - 0.15, z] }); }
+function lamp(x, z, h = 9) { const y = groundY(x, z); cyl('mlAC', 0.1, 0.14, h + .14, 6, { open: true, p: [x, y - .1, z], c: '#8d9294' }); box('mlAC', 2.4, 0.12, 0.22, { p: [x, y + h, z], c: '#8d9294' }); for (const s of [-1, 1]) box('mlLamp', 0.6, 0.15, 0.3, { p: [x + s * 1.1, y + h - 0.15, z] }); }
 const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
 // ====================================================================================================
@@ -281,7 +308,7 @@ function* buildForum() {
     const p = lerp2(A, B, t), { M } = wallAt(F, p[0], p[1], yT - 7);
     bx('mlWhite', M, -w / 2, w / 2, 0, 7 + up, -1, out);
     bx('flat', M, -w / 2 - 0.05, w / 2 + 0.05, 7 + up - 0.4, 7 + up, -1, out + 0.05, { c: '#dcdcd6', noao: true });
-    if (w > 10) panel('mlShop', w * 0.5, 2.2, { M, p: [-w * 0.15, 2.5, out + 0.03], uvk: [w * 0.5 / 1.5, 0.7] });
+    if (w > 10) panel('mlShop', w * 0.5, 2.2, { M, p: [-w * 0.15, 2.5, out + 0.03], uvo: [0, .64], uvk: [1, .35] });
   });
   yield* pauseModel();
   // the tower on the boulevard's axis: dark brick, slit windows, no sign
@@ -300,13 +327,23 @@ function* buildForum() {
   // the wave canopy over the curved entrance, on slanted white posts
   { const cx = FORUM_BULGE.reduce((s, p) => s + p[0], 0) / FORUM_BULGE.length, cz = FORUM_BULGE.reduce((s, p) => s + p[1], 0) / FORUM_BULGE.length;
     const w = wallAt(F, cx, cz), M = frame(cx, groundY(cx, cz), cz, w.e.nx, w.e.nz), rows = [];
-    for (let z = -6; z <= 16; z += 2) { const r = []; for (let x = -20; x <= 20; x += 2.5) r.push([x, 9.8 + 1.3 * Math.sin((x + 20) / 40 * PI * 1.5) * (0.5 + z / 30) + z * 0.1, z]); rows.push(r); }
+    // The wave is linear along each row of constant x. Retain the
+    // support line at z=10, interpolating the straight spans in between.
+    for (const z of [-6, 4, 10, 16]) { const r = []; for (let x = -20; x <= 20; x += 2.5) r.push([x, 9.8 + 1.3 * Math.sin((x + 20) / 40 * PI * 1.5) * (0.5 + z / 30) + z * 0.1, z]); rows.push(r); }
     gridMesh('mlCanopyUnder', rows, (i, j, p) => [p[0] / 4, p[2] / 4], { M });
     gridMesh('mlSteel', rows.map(r => r.map(p => [p[0], p[1] + 0.35, p[2]])), (i, j, p) => [0, 0], { M, flip: true });
-    for (const x of [-17, -9, -1, 7, 15]) { const P0 = [x - 1.5, 0, 12], top = rows[8][Math.round((x + 20) / 2.5)]; const dx = top[0] - P0[0], dy = top[1] - P0[1], dz = top[2] - P0[2], L = Math.hypot(dx, dy, dz);
-      const R = new THREE.Matrix4().lookAt(new THREE.Vector3(0, 0, 0), new THREE.Vector3(dx, dy, dz), new THREE.Vector3(0, 1, 0)); R.multiply(new THREE.Matrix4().makeRotationX(PI / 2)); R.setPosition(P0[0], P0[1], P0[2]);
+    for (const x of [-17, -9, -1, 7, 15]) { const P0 = [x - 1.5, -.5, 12], top = rows[2][Math.round((x + 20) / 2.5)]; const dx = top[0] - P0[0], dy = top[1] - P0[1], dz = top[2] - P0[2], L = Math.hypot(dx, dy, dz);
+      const R = new THREE.Matrix4().lookAt(new THREE.Vector3(0, 0, 0), new THREE.Vector3(dx, dy, dz), new THREE.Vector3(0, 1, 0)); R.multiply(new THREE.Matrix4().makeRotationX(-PI / 2)); R.setPosition(P0[0], P0[1], P0[2]);
       cyl('mlSteel', 0.22, 0.3, L, 8, { M: new THREE.Matrix4().multiplyMatrices(M, R), noao: true }); }
-    panel('mlShop', 22, 6, { M, p: [0, 0, 1.0], uvk: [22 / 1.5, 1.6] }); }
+    // Close the recess between the rounded wings. A flat pane on the
+    // canopy axis used to stick out several metres into the plaza.
+    const [ax,az] = F[54], [ex,ez] = F[57], dx = ex-ax, dz = ez-az;
+    const width = Math.hypot(dx,dz), x = (ax+ex)/2, z = (az+ez)/2;
+    const face = frame(x, groundY(x,z), z, dz, -dx);
+    bx('flat', face, -width/2, width/2, -.6, 7.7, -2.4, .24, { c: '#24323b' });
+    vestibule(face, width, 7.7);
+    bx('mlSteel', face, -width/2, width/2, 7.35, 7.7, -.1, .45);
+  }
   yield* pauseModel();
   // the round piazza inside, and the plant on the roofs
   dome(FORUM_RING, yT, 16, 'mlPanel', { k: 0.16, drum: 0.8 });
@@ -334,7 +371,7 @@ function palmTree(x, y, z, h) {
 // 3. La Torre
 // ====================================================================================================
 const TW = FP_TORREW, TE = FP_TORREE, TB = FP_TORREBRIDGE;
-const TORRE_FAN = [-5153.7, -1955.0];
+const TORRE_FAN = lerp2(TE[14], TE[15], .5);
 
 function* buildTorre() {
   mats();
@@ -353,7 +390,9 @@ function* buildTorre() {
       for (const [s0, s1] of cutLine(px, pz, ux, uz, P)) {
         if (s1 - s0 < 16) continue;
         const L = s1 - s0 - 8, m = (s0 + s1) / 2, M = frame(px + ux * m, y + 0.06, pz + uz * m, vx, vz);
-        for (const dv of [-5.6, 5.6]) for (let s = -L / 2; s <= L / 2; s += 2.5) bx('flat', M, s - 0.06, s + 0.06, 0.01, 0.03, dv - 2.4, dv + 2.4, { c: '#e9e7e0', noao: true });
+        for (const dv of [-5.6, 5.6]) for (let s = -L / 2; s <= L / 2; s += 2.5) {
+          panel('flat', 0.12, 4.8, { M, p: [s, 0.03, dv + 2.4], rx: -PI / 2, c: '#e9e7e0' });
+        }
         for (let s = -L / 2 + 5; s <= L / 2 - 5; s += 12.5) {
           if (!inPoly(px + ux * (m + s), pz + uz * (m + s), P)) continue;
           box('mlSolar', 10, 0.12, 6.4, { M, p: [s, 3.6, 0], rx: 0.12, noao: true });
@@ -368,10 +407,17 @@ function* buildTorre() {
   { const m0 = lerp2(TB[0], TB[3], 0.5), m1 = lerp2(TB[1], TB[2], 0.5), dx = m1[0] - m0[0], dz = m1[1] - m0[1], L = Math.hypot(dx, dz), W = Math.hypot(TB[3][0] - TB[0][0], TB[3][1] - TB[0][1]);
     const yb = Math.max(groundY(m0[0], m0[1]), groundY(m1[0], m1[1])), M = frame((m0[0] + m1[0]) / 2, yb, (m0[1] + m1[1]) / 2, dz / L, -dx / L), hl = L / 2 + 1;
     bx('mlBrick', M, -hl, hl, -6, 0.6, -W / 2, W / 2);
-    for (const s of [-1, 1]) panel('mlShop', 2 * hl, 5, { M: new THREE.Matrix4().multiplyMatrices(M, new THREE.Matrix4().makeRotationY(s > 0 ? 0 : PI)), p: [0, 0.6, W / 2 - 0.6], uvk: [2 * hl / 1.5, 1.2] });
+    for (const s of [-1, 1]) panel('mlShop', 2 * hl, 5, { M: new THREE.Matrix4().multiplyMatrices(M, new THREE.Matrix4().makeRotationY(s > 0 ? 0 : PI)), p: [0, 0.6, W / 2 - 0.6], uvo: [0, .64], uvk: [2, .35] });
     const rows = []; for (const x of [-hl - 1, hl + 1]) { const r = []; for (let k = 0; k <= 14; k++) { const a = k / 14 * PI; r.push([x, 5.6 + Math.sin(a) * 3.2, -Math.cos(a) * (W / 2 + 0.8)]); } rows.push(r); }
     gridMesh('mlMetal', rows, (i, j, p) => [j * 0.5, i * 4], { M });
-    for (let x = -hl; x <= hl; x += 3.5) for (const s of [-1, 1]) cyl('mlSteel', 0.12, 0.12, 5, 6, { M, p: [x, 0.6, s * (W / 2 - 0.3)] }); }
+    // Seat the uprights in the brick plinth and the beam under the
+    // barrel roof, omitting the concealed cylinder end caps.
+    for (const s of [-1, 1]) {
+      bx('mlSteel', M, -hl-.15, hl+.15, 5.48, 5.68, s*(W/2-.62), s*(W/2+.8));
+      for (let x = -hl; x <= hl; x += 3.5)
+        cyl('mlSteel', .12, .12, 5, 6, { M, open: true, p: [x, .56, s * (W/2-.3)] });
+    }
+  }
   yield* pauseModel();
   // the fan-shaped piazza in front of the east hall
   { const w = wallAt(TE, TORRE_FAN[0], TORRE_FAN[1]), c = [w.px, w.pz], rows = [], a0 = Math.atan2(w.e.nz, w.e.nx);
@@ -381,7 +427,7 @@ function* buildTorre() {
     // the entrance's curved metal canopy, as in the photos
     const M = w.M, rr = []; for (const x of [-12, 12]) { const r = []; for (let k = 0; k <= 10; k++) { const a = k / 10 * PI * 0.55; r.push([x, 7.2 + Math.sin(a) * 2.4, Math.cos(a) * -1 + k * 0.9]); } rr.push(r); }
     gridMesh('mlMetal', rr, (i, j, p) => [j * 0.5, i * 4], { M });
-    for (const x of [-10, 0, 10]) cyl('mlSteel', 0.18, 0.18, 8.2, 8, { M, p: [x, 0, 8.6] }); }
+    for (const x of [-10, 0, 10]) cyl('mlSteel', 0.18, 0.18, 10.1, 8, { M, p: [x, -.5, 8.6] }); }
   yield* pauseModel();
   // the other entrances: the south end of the west hall, the bridge's west side
   entrance(TW, TW[0][0] + 6, TW[0][1] - 10, 12, 5.2, { cc: '#f1efe9' });

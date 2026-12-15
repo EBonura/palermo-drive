@@ -4,6 +4,7 @@
 // and the jump that src/player/vehicle.js announces on landing ('pd-stunt'). While a passenger rides, the fare's own tips pay instead, so nothing pays twice.
 // Pay goes to the Garage wallet through 'pd-fare', like every other payout.
 // createShowOff(X) -> { update(dt, riding) }; X is the context built in src/events/missions.js.
+import { closeCall } from '../traffic/close-call.js';
 import { garage } from '../garage/garage.js';
 import { SHOW_CAP } from './economy.js';
 import { nearAlbero } from '../landmarks/albero-falcone.js';
@@ -42,10 +43,7 @@ export function createShowOff(X) {
     else { if (wheelT >= 0.6) pay('wheels'); wheelT = 0; }
     if (jump !== null) { pay('jump', Math.min(2, 0.5 + jump)); jump = null; }
     // a close call: a car passed within a hand's breadth at speed
-    if (sp > 8 && missCool <= 0) {
-      const ag = traffic && traffic.agents ? traffic.agents() || [] : [];
-      for (const a of ag) { const d = Math.hypot(a.x - car.x, a.z - car.z) - (a.r || 1.2); if (d > 0.55 && d < 1.2) { missCool = 1.6; pay('miss'); break; } }
-    }
+    if (sp > 8 && missCool <= 0 && closeCall(traffic, car)) { missCool = 1.6; pay('miss'); }
   }
   return { update };
 }

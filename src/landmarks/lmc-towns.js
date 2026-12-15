@@ -2,11 +2,8 @@
 // Everything is drawn in code from photos that were looked at only. Footprints are the OSM buildings of the world tiles (14_8 and 15_8; -13_7 for Monreale; 4_14 for
 // Belmonte Mezzagno, -22_-13 for Capaci). Heights are estimates read off the photos against the footprints, not measurements.
 // Villabate, Chiesa Madre di Sant'Agata (mid 19th century): the front is the north end, on Piazza Matrice; the regional orthophoto (Regione Siciliana SITR, 2012-13) shows one
-// tiled gable roof with a round apse at the south end and no tower. The front is drawn from the parish's own emblem (a drawing of the church on the 2019 San Giuseppe festival
-// poster, cronachevillabatesi.it/images/san-giuseppe-villabate2019.jpg): a tall cream gabled front with corner pilasters, a cross on the point, a round window and one portal
-// under a small pediment. The half round windows high in the side walls are those seen from inside (wanderlog.com/place/details/633560). Not verified: no photo of the real front
-// was found (the diocese census picture refuses requests; the street photos pass beside the square without seeing it), so proportions, colours and relief are the emblem's; a
-// text snippet speaks of three doors, the emblem shows one; the sides and the back are plain.
+// tiled gable roof with a round apse at the south end and no tower. For the single portal, statues, lunette and iron fence see the Geoplan photograph in agata-facade.js.
+// Side windows are inferred from the inside (wanderlog.com/place/details/633560). The height and depth of the steps are approximations.
 // Villabate, Chiesa di San Giuseppe: a modern church under a tent roof of brown sheet that sweeps up from deep eaves to a tall point with three iron crosses, walls of upright
 // slats between concrete posts, a low flat wing to the south, and a freestanding white bell tower to the north that tapers, carries a cross shaped ledge under the pointed bell
 // openings and ends in two blades of unequal height. Mapillary 523328348824437 and 1199042473884603 (March 2021, from the east: roof, walls, tower), 160889729320719 and
@@ -25,6 +22,8 @@
 // not set on one plinth; the floor is the ground at the middle of the front. Not verified: the heights, the south side (the monastery stands there), the bronze door inside
 // the porch, the carving of the porch, the number of arches round each apse.
 // Belmonte Mezzagno and Capaci: their Chiesa Madre, see the notes over each model below for what is drawn from a photo and what from the type.
+import { WEED_CLEAR } from '../props/tree-clear.js';
+import { paintAgataFront } from './agata-facade.js';
 import * as THREE from 'three';
 import { PI, begin, end, defMat, part, box, bx, cyl, cone, sphere, panel, prism, gable, extrude, pyramid, balus, rail, palm, ensureTrunk, gridMesh, mul, tr, rotY, frame, pairsOf, groundRange, groundY, initShared, paintFacade, paintAshlar, noiseDots, streaks } from './lmc-kit.js';
 
@@ -53,50 +52,62 @@ function wall(key, a, b, y0, y1, sg, o = {}) {
 // Frame F: the middle of the front on the ground, +z out of the front.
 // ---------------------------------------------------------------------------------------------------
 const AG_F = [7047.4, 4275.2], AG_N = [0.408, -0.913], AG_W = 12.4, AG_L = 39;
-function paintAgataFront(g, w, h) {   // 12.4 m wide, 16 m tall: cream render, the sides of the corner pilasters, the round window, the portal
-  const sx = w / 12.4, sy = h / 16, X = x => (x + 6.2) * sx, Y = y => h - y * sy;
-  const R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
-  R(-6.2, 0, 6.2, 16, '#ecdcae'); noiseDots(g, w, h, w * h / 60, 2, 1301, ['rgba(120,90,50,0.08)', 'rgba(255,255,240,0.09)']);
-  R(-6.2, 0, 6.2, 0.9, '#b9a888');
-  for (const s of [-1, 1]) for (let y = 0.9; y < 12.4; y += 0.55) R(s * 5.15 - 0.55, y, s * 5.15 + 0.55, y + 0.04, 'rgba(110,80,40,0.35)');
-  R(-1.65, 0, 1.65, 4.75, '#d8bd88'); R(-1.2, 0, 1.2, 4.35, '#4a3020'); R(-0.03, 0, 0.03, 4.35, '#1e130c');
-  for (const x of [-1.05, 0.2]) for (const y of [0.35, 1.7, 3.05]) R(x, y, x + 0.85, y + 1.05, '#3a2417');
-  g.fillStyle = '#d3b57c'; g.beginPath(); g.arc(X(0), Y(10.8), 1.35 * sx, 0, 2 * PI); g.fill(); g.fillStyle = '#302b28'; g.beginPath(); g.arc(X(0), Y(10.8), 0.95 * sx, 0, 2 * PI); g.fill();
-  g.strokeStyle = '#8a7c66'; g.lineWidth = 1.5; for (let a = 0; a < 4; a++) { g.beginPath(); g.moveTo(X(0), Y(10.8)); g.lineTo(X(0) + Math.cos(a * PI / 4) * 0.95 * sx, Y(10.8) + Math.sin(a * PI / 4) * 0.95 * sy); g.moveTo(X(0), Y(10.8)); g.lineTo(X(0) - Math.cos(a * PI / 4) * 0.95 * sx, Y(10.8) - Math.sin(a * PI / 4) * 0.95 * sy); g.stroke(); }
-}
+WEED_CLEAR.push([...AG_F, 3.1]); // Keep the church steps free of procedural weeds.
 function buildSantAgata() {
   initShared();
   const pts = pairsOf(SANTAGATA.p), gr = groundRange(pts), W = toWorld(AG_F, AG_N), H = 12, rise = 2.5;
   const y0 = (groundY(...W(-AG_W / 2, 0)) + groundY(...W(AG_W / 2, 0))) / 2;
   begin(y0);
-  facadeMat('vbAgWall', 4.3, H, { base: '#e2d2a8', trim: '#f2e9d0', glass: '#2a2624', seed: 1301, plinth: { h: 0.9, c: '#bba98a' }, grime: 1,
+  facadeMat('vbAgWall', 4.3, H, { base: '#e0dbcf', trim: '#e8c991', glass: '#2a2624', seed: 1301, plinth: { h: 0.9, c: '#bba98a' }, grime: 1,
     bands: [{ y: 11.1, h: 0.5, c: '#f0e6c8' }], rows: [{ y0: 8.3, y1: 9.8, xs: [2.15], w: 2.4, kind: 'arch', fr: 0.16, sill: false }] });
-  defMat('vbAgFront', 192, 256, [12.4, 16], paintAgataFront);
+  defMat('vbAgFront', 256, 320, [12.4, 16], paintAgataFront);
   prism('flat', pts, Math.min(gr.lo, y0) - 1.2, y0, { c: '#968768' });
   prism('vbAgWall', pts, y0, y0 + H, { uvo: [0, -y0 / H] });
   prism('flat', pts, y0 + H, y0 + H + 0.1, { c: '#8f8a82' });
   // the roof: a gable from the front to the apse, the apse under half a cone of tiles
   const F = frame(AG_F[0], y0, AG_F[1], AG_N[0], AG_N[1]), apse = 5.6, gl = AG_L - apse;
-  gable('tile', 'vbAgWall', mul(F, tr(0, H, -gl / 2)), AG_W, gl, 0, rise, { ov: 0.3, c: '#bd8466', wc: '#e2d2a8' });
+  // Terminate the tile overhang within the gable, behind the painted dentils.
+  gable('tile', 'vbAgWall', mul(F, tr(0, H, -(gl+.58) / 2)), AG_W, gl-.58, 0, rise, { ov: 0.3, c: '#bd8466', wc: '#e2d2a8' });
   const cg = new THREE.ConeGeometry(AG_W / 2 + 0.25, rise, 10, 1, true, PI / 2, PI); cg.translate(0, rise / 2, 0);
   part('tile', cg, { M: mul(F, tr(0, H + 0.05, -gl)), c: '#bd8466' });
-  // the front: one gabled slab standing just proud of the end wall, the pilasters, the cornices along the gable, the portal's frame and pediment, the ring of the window
-  // (FP is set back so the relief stays within a quarter of a metre of the footprint's wall, which is what the car meets)
-  const hw = AG_W / 2 + 0.05, eave = 13, top = 15.6, FP = mul(F, tr(0, 0, -0.12));
-  extrude('vbAgFront', poly([[-hw, 0], [hw, 0], [hw, eave], [0, top], [-hw, eave]]), 0.5, { M: mul(FP, tr(0, 0, -0.35)), uv: 'keep', uvk: [1 / 12.4, 1 / 16], uvo: [0.5, 0], noao: true });
-  bx('flat', FP, -hw, hw, -1.4, 0.05, -0.35, 0.17, { c: '#968768' });
-  for (const s of [-1, 1]) {
-    bx('flat', FP, s * (hw - 1.15), s * hw, 0, eave - 0.15, 0.1, 0.32, { c: '#dcc38c' });
-    for (const [a, b] of [[0.9, 1.2], [7.2, 7.55], [eave - 0.45, eave - 0.1]]) bx('flat', FP, s * (hw - 1.3), s * (hw + 0.1), a, b, 0.1, 0.42, { c: '#e8d6a4' });
-    const len = Math.hypot(hw, top - eave), ang = Math.atan2(top - eave, hw);
-    box('flat', len + 0.25, 0.3, 0.75, { M: FP, p: [s * hw / 2, (eave + top) / 2 - 0.1, -0.1], rz: -s * ang, c: '#cfb078', noao: true });
-    bx('flat', FP, s * 1.35, s * 1.72, 0, 4.75, 0.1, 0.36, { c: '#d8bd88' });
+  // Stepped entrance in shallow relief. Keep the surveyed collision ring
+  // and leave the square clear, including the gap between the two gates.
+  const hw = AG_W / 2 + .05, eave = 13, top = 15.6, FP = mul(F, tr(0,0,-.12));
+  const outline = poly([[-hw,0],[hw,0],[hw,eave],[0,top],[-hw,eave]]);
+  extrude('flat',outline,.48,{ M:mul(FP,tr(0,0,-.35)), c:'#e6decf' });
+  // Only the front gets the image. ExtrudeGeometry wraps the picture
+  // sideways at the reveal and repeats it backwards on the rear face.
+  part('vbAgFront',new THREE.ShapeGeometry(outline),{
+    M:mul(FP,tr(0,0,.16)), uv:'keep', uvk:[1/(2*hw),1/16], uvo:[.5,0], noao:true
+  });
+  bx('flat',FP,-hw,hw,-1.4,.02,-.35,.17,{ c:'#b1a490' });
+  const stone = '#c29a60', iron = { M:FP, c:'#272625', noao:true };
+  for (const s of [-1,1]) {
+    bx('flat',FP,s*(hw-1.03),s*hw,0,eave,.1,.32,{ c:stone });
+    for (const [a,b] of [[8.93,9.14],[eave-.34,eave]])
+      bx('flat',FP,s*(hw-1.14),s*(hw+.08),a,b,.1,.41,{ c:'#d1ac70' });
+    box('flat',Math.hypot(hw,top-eave)+.25,.3,.75,{ M:FP, p:[s*hw/2,(eave+top)/2-.1,-.1],
+      rz:-s*Math.atan2(top-eave,hw), c:stone, noao:true });
+    bx('flat',FP,s*1.27,s*1.62,1.4,5.86,.1,.34,{ c:'#d5ac6d' });
+    box('flat',2.31,.2,.28,{ M:FP, p:[s,7.34,.22], rz:-s*.45, c:stone });
+    // Narrow pickets use front-facing strips. Keep their bases on the ground at both ends.
+    for (let i=0;i<15;i++)
+      panel('flat',.057,2.64,{ ...iron, p:[s*(2.35+i*.206),-.15,.42] });
+    for (const y of [.14,2.36]) panel('flat',3.15,.09,{ ...iron, p:[s*3.8,y,.44] });
+    for (const x of [2.23,5.38]) panel('flat',.13,3,{ ...iron,p:[s*x,-.15,.45] });
   }
-  bx('flat', FP, -2.0, 2.0, 4.75, 5.05, 0.1, 0.5, { c: '#e6d2a0' });
-  extrude('flat', poly([[-2.0, 0], [2.0, 0], [0, 1.15]]), 0.3, { M: mul(FP, tr(0, 5.05, 0.1)), c: '#dcc38c' });
-  part('flat', new THREE.TorusGeometry(1.15, 0.17, 4, 16), { M: mul(FP, tr(0, 10.8, 0.2)), c: '#d8bd88', noao: true });
+  // A single tread/riser strip avoids hidden faces inside the steps.
+  const stair = [], edge = (y,z) => [[-2.1,y,z],[2.1,y,z]];
+  for (let i=0; i<7; i++) {
+    const z=.5-i*.05;
+    stair.push(edge(i*.2,z),edge((i+1)*.2,z));
+    panel('flat',4.2,.05,{ M:FP,p:[0,i*.2+.13,z+.008],c:'#816d52' });
+  }
+  stair.push(edge(1.4,.14));
+  gridMesh('flat',stair,()=>[0,0],{ M:FP,c:'#dbc9a8' });
+  for (const x of [-2.14,2.14]) bx('flat',FP,x-.05,x+.05,.02,1.4,.14,.5,{ c:'#b9a991' });
   bx('flat', FP, -0.35, 0.35, top - 0.1, top + 0.45, -0.3, 0.2, { c: '#cfb078' });
-  bx('dark', FP, -0.07, 0.07, top + 0.4, top + 2.0, -0.12, 0.0, { c: '#3a342e', noao: true }); bx('dark', FP, -0.5, 0.5, top + 1.35, top + 1.5, -0.12, 0.0, { c: '#3a342e', noao: true });
+  bx('flat', FP, -0.07, 0.07, top + 0.4, top + 2.0, -0.12, 0.0, { c: '#3a342e', noao: true }); bx('flat', FP, -0.5, 0.5, top + 1.35, top + 1.5, -0.12, 0.0, { c: '#3a342e', noao: true });
   const o = end('Chiesa Madre di Sant Agata, Villabate');
   o.userData.solids = [[SANTAGATA.p, null, y0 + H]];
   return o;

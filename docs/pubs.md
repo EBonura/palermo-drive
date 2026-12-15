@@ -370,3 +370,9 @@ Closed or moved: none of the twelve is closed. Santa Monica (Via Enrico Parisi 7
 - Address: Piazza Aragona 5-6, Kalsa. OpenStreetMap node 8898354089 (38.1151423, 13.3662175), a short way east of Piazza Sant'Anna. A record shop and bar with DJ sets; the logo reads "Downtown Palermo, Castigamatti, 2015".
 - Front, after the Restaurant Guru and Vinyl World listing photos (looking only): faded salmon-pink plaster, a wide dark square-headed doorway with an iron trellis, a ceiling of stacked wooden crates inside, vintage armchairs and café tables under a mustard parasol, a lemon tree, string lights over the piazza (not drawn), a small Piaggio Ape bar (not drawn). No photo shows the round badge on the wall: its place over the door is a guess. The door is moved 2 m along the facade (`along`) so the mapped street lamp does not stand in front of it.
 - Hours 15:00 to 01:00 as one listing gives them (listings disagree). Errand: eight vinyl records, 18:00 to 06:00. The drink at the door is a "Cocktail", none free. Every line is a draft for the owner.
+
+## 15. Beta Cocktails Laboratory (@beta.palermo)
+
+- Via Malta 25, confirmed by the project owner. [Restaurant Guru](https://restaurantguru.it/Beta-Coktails-Laboratory-Palermo) connects the handle to the address. [SiiFree](https://www.siifree.it/aperitivi/beta-cocktails-laboratory) gives the approximate pin and photos. The baked door uses the nearest suitable game façade on Via Malta.
+- The second SiiFree photo shows a tall glass front with white lettering, a cream surround, a planter, a small table, blue and pink light strips. The front is drawn in code using these references. No photos are included.
+- Game hours 18:30–02:00 and a fictional hunt for six shakers from 19:00. These timings are for gameplay.

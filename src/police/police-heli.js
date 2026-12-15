@@ -1,3 +1,5 @@
+import { airframe, airframeMaterial } from './airframe.js';
+import { vehicleTier, vehicleSpan } from '../vehicles/detail.js';
 // The police helicopter: it goes after a lapa that flies away from a chase on its wings (src/player/vehicle-air.js). Owned by the traffic work; driven by src/police/police.js.
 //
 // Escalation (7 Dec 2026): it comes from three sirens when the lapa flies, and at five sirens it is always up, watching the streets too.
@@ -6,10 +8,10 @@
 // throttle slowly loses it but a slow or turning lapa does not. It sees the lapa within SEE metres while it flies (nothing up there to hide behind), so the heat does not
 // fade; landed, it sees it only within SEE_LOW (and a wall between them hides it, the same line of sight as the cars). Hovering slowly next to it in the air is a bust,
 // as stopping among the cars is on the road. With the heat gone, or the lapa landed and lost for a while, it climbs away and goes once out of view.
-// Built in code like every model: a blue and white body, a glass bubble, a tail boom with its fin, skids, and two rotors spun as their own instanced meshes. The two officers
+// Built in code like every model: a blue and white body, a glass bubble, a tail boom with its fin, skids, and two rotors spun as separate meshes. The two officers
 // in the cockpit are sprites of the crowd, seated, as on the canotti (src/police/police-canotti.js): people are never modelled. No allocation per frame.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
 
 const hyp = (a, b) => Math.sqrt(a * a + b * b);
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -22,45 +24,28 @@ const LOST = 14;          // seconds without seeing a landed lapa before it give
 const MIN_AGL = 6;        // the lapa counts as flying above this height over the ground
 const LB = [0, -0.35, -0.2];   // the light bar under the cabin (x, y, z from the rotor hub base)
 
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _e2 = new THREE.Euler();
-function put(list, g, x, y, z, rx, ry, rz, sx, sy, sz, col) {
-  const q = g.toNonIndexed(); q.deleteAttribute('uv');
-  q.applyMatrix4(_m.compose(_p.set(x, y, z), _q.setFromEuler(_e2.set(rx, ry, rz)), _s.set(sx, sy, sz)));
-  const n = q.attributes.position.count, cc = new Float32Array(n * 3); _c.set(col);
-  for (let i = 0; i < n; i++) { cc[i * 3] = _c.r; cc[i * 3 + 1] = _c.g; cc[i * 3 + 2] = _c.b; }
-  q.setAttribute('color', new THREE.BufferAttribute(cc, 3));
-  list.push(q);
-}
-// origin at the bottom of the skids under the rotor mast, +z the nose
-function bodyGeometry() {
-  const SPH = new THREE.SphereGeometry(1, 12, 8), BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 8);
-  const L = [], BLUE = '#1f4fa0', WHITE = '#eef1f4', GLASS = '#26323f', DARK = '#23272c', GREY = '#8d949c';
-  put(L, SPH, 0, 1.45, 0.2, 0, 0, 0, 1.0, 0.95, 2.0, BLUE);            // the cabin
-  put(L, SPH, 0, 1.2, 0.25, 0, 0, 0, 1.02, 0.55, 1.95, WHITE);         // the white belly band
-  put(L, SPH, 0, 1.6, 1.15, 0, 0, 0, 0.82, 0.72, 1.05, GLASS);         // the glass bubble at the front
-  put(L, CYL, 0, 1.75, -2.6, Math.PI / 2, 0, 0, 0.2, 3.4, 0.28, BLUE); // the tail boom (0.2 wide, 0.28 tall after the turn)
-  put(L, BOX, 0, 2.35, -4.15, -0.35, 0, 0, 0.08, 1.1, 0.55, BLUE);     // the fin
-  put(L, BOX, 0, 1.75, -4.05, 0, 0, 0, 1.2, 0.06, 0.4, WHITE);         // the tail plane
-  put(L, BOX, 0, 2.42, -0.1, 0, 0, 0, 0.6, 0.35, 1.1, DARK);           // the engine hump
-  put(L, CYL, 0, 2.7, 0, 0, 0, 0, 0.07, 0.4, 0.07, GREY);              // the mast
-  for (const sx of [-1, 1]) {
-    put(L, CYL, sx * 0.75, 0.05, 0.1, Math.PI / 2, 0, 0, 0.05, 3.0, 0.05, GREY);   // a skid
-    put(L, CYL, sx * 0.62, 0.45, 0.85, 0, 0, sx * 0.3, 0.04, 0.85, 0.04, GREY);    // its struts
-    put(L, CYL, sx * 0.62, 0.45, -0.6, 0, 0, sx * 0.3, 0.04, 0.85, 0.04, GREY);
-    put(L, BOX, sx * 0.99, 1.4, -0.3, 0, 0, 0, 0.04, 0.22, 1.3, WHITE);   // the white flash on the side ("POLIZIA" is too small to read up there)
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _p = new THREE.Vector3(), _s = new THREE.Vector3();
+function rotorGeometry(r,w,flat=false){
+  const arm = flat ? new THREE.PlaneGeometry(r*2,w).rotateX(-Math.PI/2) : new THREE.BoxGeometry(r*2,.04,w);
+  const g=new THREE.BufferGeometry(),idx=Array.from(arm.index.array);
+  if(flat) idx.push(...idx.slice().reverse());
+  for(const attr of ['position','normal']){
+    const a=arm.attributes[attr].array, data=new Float32Array(a.length*2);
+    data.set(a);
+    for(let i=0;i<a.length;i+=3){
+      data[a.length+i]=a[i+2]; data[a.length+i+1]=a[i+1]; data[a.length+i+2]=-a[i];
+    }
+    g.setAttribute(attr,new THREE.BufferAttribute(data,3));
   }
-  put(L, SPH, 0, 0.9, 1.4, 0, 0, 0, 0.16, 0.16, 0.16, '#fff6c8');      // the searchlight
-  const g = mergeGeometries(L, false); for (const q of L) q.dispose(); SPH.dispose(); BOX.dispose(); CYL.dispose(); return g;
-}
-function rotorGeometry(r, w) {   // two crossed blades, origin at the hub
-  const BOX = new THREE.BoxGeometry(1, 1, 1), L = [];
-  put(L, BOX, 0, 0, 0, 0, 0, 0, r * 2, 0.04, w, '#2a2d31');
-  put(L, BOX, 0, 0, 0, 0, Math.PI / 2, 0, r * 2, 0.04, w, '#2a2d31');
-  const g = mergeGeometries(L, false); for (const q of L) q.dispose(); BOX.dispose(); return g;
+  g.setIndex(idx.concat(idx.map(i=>i+arm.attributes.position.count)));
+  arm.dispose();
+  return g;
 }
 
-export function createHeli({ scene, car, T, los, groundY, peds }) {
+export function createHeli({ scene, camera, car, T, los, groundY, peds }) {
   const h = { on: false, leave: false, x: 0, y: 0, z: 0, hd: 0, vx: 0, vy: 0, vz: 0, spin: 0, lostT: 0, los: false, crew: [-1, -1] };
+  let span, tier;
+  const levels = [], blades = [];
   let body = null, main = null, tail = null, time = 0, active = false, coolT = 0;
   const CREW_X = 0.32, CREW_Y = 1.05, CREW_Z = 0.75;
   h.seat = [-1, 1].map(sx => o => { const s = Math.sin(h.hd), c = Math.cos(h.hd); o.x = h.x + c * sx * CREW_X + s * CREW_Z; o.z = h.z - s * sx * CREW_X + c * CREW_Z; o.y = h.y + CREW_Y; o.th = h.hd; });
@@ -70,11 +55,13 @@ export function createHeli({ scene, car, T, los, groundY, peds }) {
   }
   function land() { const P = peds && peds(); for (let k = 0; k < 2; k++) { if (h.crew[k] >= 0 && P) P.remove(h.crew[k]); h.crew[k] = -1; } }
   function build() {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    body = new THREE.Mesh(bodyGeometry(), mat);
-    const rm = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false });   // a spinning rotor reads as a blur
+    const mat = airframeMaterial();
+    const high = levels[0] = levels[1] = airframe(0); span = vehicleSpan(high);
+    body = new THREE.Mesh(high, mat); body.name = 'patrol-helicopter';
+    const rm = new THREE.MeshLambertMaterial({ color: 0x2a2d31, transparent: true, opacity: 0.55, depthWrite: false });   // a spinning rotor reads as a blur
     main = new THREE.Mesh(rotorGeometry(4.6, 0.28), rm); tail = new THREE.Mesh(rotorGeometry(0.7, 0.12), rm);
-    for (const m of [body, main, tail]) { m.matrixAutoUpdate = false; m.frustumCulled = false; m.visible = false; scene.add(m); }
+    blades[0] = [main.geometry,tail.geometry];
+    for (const m of [body, main, tail]) { m.matrixAutoUpdate = false; m.visible = false; scene.add(m); }
   }
   const carY = () => car.flying && Number.isFinite(car.fy) ? car.fy : groundY(car.x, car.z);
   const flying = () => !!car.flying && car.agl > MIN_AGL;
@@ -121,6 +108,16 @@ export function createHeli({ scene, car, T, los, groundY, peds }) {
     const fwd = h.vx * Math.sin(h.hd) + h.vz * Math.cos(h.hd), side = h.vx * Math.cos(h.hd) - h.vz * Math.sin(h.hd);
     _e.set(clamp(fwd / VMAX, -1, 1) * 0.28, h.hd, clamp(-side / VMAX, -1, 1) * 0.35);
     _q.setFromEuler(_e);
+    if (camera) {
+      const next = vehicleTier(tier,span,h.x,h.y,h.z,camera);
+      if (tier !== next) {
+        tier = next;
+        body.geometry = levels[next] ??= airframe(next);
+        const pair = blades[next>=4?1:0] ??= [rotorGeometry(4.6,.28,true),rotorGeometry(.7,.12,true)];
+        main.geometry = pair[0];
+        tail.geometry = pair[1];
+      }
+    }
     body.matrix.compose(_p.set(h.x, h.y, h.z), _q, _s.set(1, 1, 1));
     h.spin += dt * 38;
     _m.makeRotationY(h.spin); main.matrix.copy(body.matrix).multiply(_m.setPosition(0, 2.9, 0));

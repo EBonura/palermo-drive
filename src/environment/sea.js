@@ -1,10 +1,11 @@
+import { vehicleLOD } from '../vehicles/detail.js';
 // The sea: water surface, shoreline foam, boats and the drown-in-the-sea game over. Owned by the sea work.
 //
 // createSea({ scene, camera, renderer, sun, SUN_DIR, D, groundY }) -> { update(dt, camera), checkPlayer({ car, game, vehicle, placeAt, shout }), isWater(x, z), wake(car, dt), dip(x, z, speed) }
 //
-// Water: one camera-following disc (~3.5k triangles, one draw call). The fragment shader does everything from three
-// small textures: a signed distance to the shore (fine 2 m raster round the harbour and the coast, coarse raster for the
-// open sea), a tileable procedural slope map (three scrolling layers) and nothing else. No render targets, no extra passes.
+// Water: one camera-following disc (1,104 triangles, one draw call). The fragment shader does everything from three
+// small textures: a signed distance to the shore (fine 3 m raster round the harbour and the coast, coarse raster for the
+// open sea), a tileable procedural slope map (two scrolling layers by default) and nothing else. No render targets, no extra passes.
 // The terrain grids hold no bathymetry (sea cells are a flat -1.5 m), so depth comes from the distance to the shore.
 // The land mask is the OSM coastline plus quays, piers and pontoons, so "land" here is whatever a lapa can stand on.
 //
@@ -13,7 +14,7 @@
 // to say it took care of it, else the page reloads). A window event 'pd-drowned' ({ x, z }) tells missions to fail the run.
 import * as THREE from 'three';
 import { scratchFor, signedDistanceGen } from './shore-distance.js';
-import { WATER_HOLES } from '../city/port-yard.js';
+import { WATER_HOLES, dockTide } from '../city/dock-ground.js';
 const SEA_VCOLOR4 = !THREE.ShaderChunk.color_pars_vertex.includes('vec3 vColor');
 import { pairs, rng, weldModel } from '../core/core.js';
 import { li, T } from '../core/lang.js';   // the game over card is written in the language shown, one at a time (src/core/lang.js)
@@ -96,44 +97,65 @@ function halfTexture(sdf, w, h) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Procedural water slope texture: R,G = slope (x, y), A = soft noise (foam breakup, seabed patches). Tiles.
+// Procedural water slope texture: R,G = slope (x, y), B = caustic filaments, A = soft noise (foam breakup, seabed patches). Tiles.
 // ---------------------------------------------------------------------------------------------------------------
 function makeWaterTexture(S) {
   const rand = rng(7311);
   const tileNoise = cells => {
-    const g = new Float32Array(cells * cells); for (let i = 0; i < g.length; i++) g[i] = rand();
-    return (x, y) => {
-      const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
-      const xi = ((x0 % cells) + cells) % cells, xj = (xi + 1) % cells, yi = ((y0 % cells) + cells) % cells, yj = (yi + 1) % cells;
-      return (g[yi * cells + xi] * (1 - ux) + g[yi * cells + xj] * ux) * (1 - uy) + (g[yj * cells + xi] * (1 - ux) + g[yj * cells + xj] * ux) * uy;
+    // Each lattice and its wrapped last row/column get built once. All
+    // octaves sample the same S x S domain, so the weights are separable.
+    const stride = cells + 1, g = new Float32Array(stride * stride);
+    for (let y=0; y<cells; y++) {
+      for (let x=0; x<cells; x++) g[y*stride + x] = rand();
+      g[y*stride + cells] = g[y*stride];
+    }
+    g.copyWithin(cells*stride,0,stride);
+    const origin = new Uint16Array(S), weight = new Float64Array(S);
+    for (let i=0; i<S; i++) {
+      const u=i/S*cells;
+      origin[i]=Math.floor(u);
+      const f=u-origin[i];
+      weight[i]=f*f*(3-2*f);
+    }
+    return (x,y) => {
+      const k=origin[y]*stride+origin[x], tx=weight[x], ty=weight[y];
+      return (g[k]*(1-tx) + g[k+1]*tx)*(1-ty)
+        + (g[k+stride]*(1-tx) + g[k+stride+1]*tx)*ty;
     };
   };
-  const oct = [4, 8, 16, 32, 64].map(c => ({ c, f: tileNoise(c) })), amp = [1, 0.6, 0.34, 0.2, 0.11];
-  const al = [6, 12, 24].map(c => ({ c, f: tileNoise(c) })), aamp = [0.55, 0.3, 0.15];
+  const oct = [4, 8, 16, 32, 64].map(tileNoise), amp = [1, 0.6, 0.34, 0.2, 0.11];
+  const al = [6, 12, 24].map(tileNoise), aamp = [0.55, 0.3, 0.15];
   const H = new Float32Array(S * S), A = new Float32Array(S * S);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     let h = 0, a = 0;
-    for (let o = 0; o < oct.length; o++) { const n = oct[o].f(x / S * oct[o].c, y / S * oct[o].c), r = 1 - Math.abs(2 * n - 1); h += amp[o] * r * r; }
-    for (let o = 0; o < al.length; o++) a += aamp[o] * al[o].f(x / S * al[o].c, y / S * al[o].c);
+    for (let o = 0; o < oct.length; o++) { const n = oct[o](x,y), r = 1 - Math.abs(2 * n - 1); h += amp[o] * r * r; }
+    for (let o = 0; o < al.length; o++) a += aamp[o] * al[o](x,y);
     H[y * S + x] = h; A[y * S + x] = a;
   }
   let amin = 1e9, amax = -1e9; for (const a of A) { if (a < amin) amin = a; if (a > amax) amax = a; }
   const gx = new Float32Array(S * S), gy = new Float32Array(S * S); let sum2 = 0;
-  const at = (x, y) => H[((y + S) % S) * S + ((x + S) % S)];
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const a = at(x + 1, y) - at(x - 1, y), b = at(x, y + 1) - at(x, y - 1);
-    gx[y * S + x] = a; gy[y * S + x] = b; sum2 += a * a + b * b;
+  for (let y = 0; y < S; y++) {
+    const row = y*S, up = y ? row-S : (S-1)*S, down = y<S-1 ? row+S : 0;
+    for (let x = 0; x < S; x++) {
+      const a = H[row + (x<S-1 ? x+1 : 0)] - H[row + (x ? x-1 : S-1)];
+      const b = H[down+x] - H[up+x];
+      gx[row+x] = a; gy[row+x] = b; sum2 += a*a + b*b;
+    }
   }
   const k = 1 / (3 * Math.sqrt(sum2 / (2 * S * S))), data = new Uint8Array(S * S * 4);
   for (let i = 0; i < S * S; i++) {
     data[i * 4] = Math.round((clamp(gx[i] * k, -1, 1) * 0.5 + 0.5) * 255);
     data[i * 4 + 1] = Math.round((clamp(gy[i] * k, -1, 1) * 0.5 + 0.5) * 255);
-    data[i * 4 + 2] = 128;
+    // The third channel rides along with both moving slope reads. Fold
+    // the low-frequency field around a contour to focus light into ribbons.
+    data[i * 4 + 2] = Math.round(255 * (1 - smooth(0, .095, Math.abs(A[i]-.5))));
     data[i * 4 + 3] = Math.round(smooth(0.08, 0.92, (A[i] - amin) / (amax - amin)) * 255);
   }
   const t = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  // A two-tap anisotropy limit damps fine ripples at grazing angles.
+  // Keep both scrolling slopes and the sky/reflection response.
+  t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true;
   return t;
 }
 
@@ -171,18 +193,24 @@ ${CLOUD_GLSL}
 #endif
 
 float shoreDist(vec2 p) {
-  float c = texture2D(uSdfC, (p - uBoxC.xy) * uBoxC.zw).r;
   vec2 uf = (p - uBoxF.xy) * uBoxF.zw;
-  float f = texture2D(uSdfF, clamp(uf, 0.0, 1.0)).r;
-  vec2 e = min(uf, 1.0 - uf) / (uBoxF.zw * 70.0);                 // metres to the window edge, in 70 m units: the fine field fades out there
-  float inside = clamp(min(e.x, e.y), 0.0, 1.0);
-  return mix(c, f, inside * (1.0 - smoothstep(40.0, 80.0, f)));
+  vec2 e = min(uf, 1.0 - uf) / (uBoxF.zw * 70.0);
+  float inside = clamp(min(e.x,e.y),0.0,1.0);
+  // Single-level distance maps. Most pixels need only one of these
+  // lookups. Preserve both blends at the moving window and offshore.
+  float f = 0.;
+  if (inside > 0.) {
+    f = texture2D(uSdfF,uf).r;
+    inside *= 1.0 - smoothstep(40.0,80.0,f);
+    if (inside >= 1.) return f;
+  }
+  float c = texture2D(uSdfC,(p-uBoxC.xy)*uBoxC.zw).r;
+  return mix(c,f,inside);
 }
 
-vec3 skyCol(vec3 r) {
+vec3 skyCol(vec3 r, float s) {
   float h = clamp(r.y, 0.0, 1.0);
   vec3 c = mix(uHorizon, uZenith, pow(h, 0.55));
-  float s = max(dot(r, uSunDir), 0.0);
   return c + uSunCol * (pow(s, 10.0) * 0.12 + pow(s, 200.0) * 1.5);
 }
 
@@ -194,74 +222,91 @@ void main() {
   float dist = length(toCam);
   vec3 V = toCam / dist;
 
-  // slopes: three scrolling layers of the same tile at different scales and angles
-  vec2 s1 = texture2D(uNrm, (p + uTime * vec2(0.50, 0.30)) / 5.0).rg;
+  // Scrolling slopes at different scales and angles. B is moving caustics, A soft foam breakup.
+  vec4 wave1 = texture2D(uNrm, (p + uTime * vec2(0.50, 0.30)) / 5.0);
   mat2 R2 = mat2(0.8, -0.6, 0.6, 0.8);
-  vec2 s2 = texture2D(uNrm, (R2 * p + uTime * vec2(-0.20, 0.34)) / 17.0).rg;
-  vec2 sl = (s1 - 0.5) * 1.0 + (s2 - 0.5) * 1.3 * R2;
+  vec4 wave2 = texture2D(uNrm, (R2 * p + uTime * vec2(-0.20, 0.34)) / 17.0);
+  vec2 sl = (wave1.rg - 0.5) * 1.0 + (wave2.rg - 0.5) * 1.3 * R2;
   #ifndef LOW
   vec2 s3 = texture2D(uNrm, (p * mat2(0.6, 0.8, -0.8, 0.6) + uTime * vec2(0.12, -0.10)) / 61.0).rg;
   sl += (s3 - 0.5) * 1.6 * mat2(0.6, -0.8, 0.8, 0.6);
   #endif
-  float calm = 0.55 + 0.45 * smoothstep(0.0, 30.0, d);          // lapping, not chop, at the quay
+  // Distance alone used to give every pontoon a sandy beach. Grade
+  // La Cala into the sheltered, deeper port basin. Use a smooth ellipse
+  // so the transition stays continuous when viewed from above.
+  vec2 basin = (p - vec2(390.,-1260.)) * vec2(.00106,.00082);
+  float port = (1. - smoothstep(.47,1.,dot(basin,basin))) * (1.-smoothstep(55.,110.,d));
+  float calm = (.55 + .45 * smoothstep(0.,30.,d)) * (1. - .51 * port);
   sl *= 0.46 * calm / (1.0 + dist * 0.0011);
   vec3 N = normalize(vec3(-sl.x, 1.0, -sl.y));
 
-  // depth from the distance to the shore: shallow shelf, then dropping away
-  float depth = 0.25 + 0.06 * min(d, 70.0) + 0.5 * max(d - 70.0, 0.0);
-
-  // seabed seen through the water (sand, rock, a hint of posidonia), shifted by the waves
-  vec2 q = p + N.xz * min(depth, 3.0) * 0.8;
-  float bn = texture2D(uNrm, q / 11.0).a;
-  vec3 sand = vec3(0.70, 0.60, 0.38), rock = vec3(0.26, 0.24, 0.20), weed = vec3(0.10, 0.17, 0.08);
-  vec3 bed = mix(sand, rock, smoothstep(0.30, 0.95, bn) * 0.22);   // rock only as a faint shading over the sand, with soft edges: at 0.50..0.78 and 0.85 it was dark blotches all over the shallows (owner's call)
-  #ifndef LOW
-  float bn2 = texture2D(uNrm, q / 2.9 + 0.37).a;
-  bed = mix(bed, weed, smoothstep(0.55, 0.95, bn2) * 0.55 * smoothstep(0.8, 3.0, depth));
-  bed *= 0.85 + 0.3 * bn2;
-  #endif
-  // Both trips through the water plus the seabed's depth attenuation.
-  vec3 trans = exp(-vec3(1.40, 0.52, 0.45) * depth);
-  vec3 scat = mix(vec3(0.020, 0.50, 0.46), vec3(0.004, 0.085, 0.24), 1.0 - exp(-depth * 0.13));
   float sunK = 1.0;   // [clouds] src/environment/clouds.js: under a cloud the water loses the sun's glint and a good part of its light
   #ifdef CLOUD_SH
   if (uCloudL.z > 0.0) sunK = cloudSun(vWorld);
   #endif
+  float depth = .25 + .06 * min(d,70.) + .5 * max(d-70.,0.) + port*5.;
+  float trans = exp(-depth*.5);
+  vec3 scat = mix(vec3(.014,.49,.51),vec3(.004,.085,.24),1.-exp(-depth*.13));
+  scat = mix(scat, vec3(.012,.135,.167), port);
+  // No seabed fetch on open water. At the cutoff even blue transmission
+  // is below half a thousandth. Derivatives taken outside the branch keep
+  // the seabed stable at the boundary and through the waterline.
+  vec2 q = p + N.xz * min(depth,3.) * .8;
+  vec2 dx = dFdx(q), dy = dFdy(q);
+  vec3 floorLight = vec3(0.);
+  if (depth < 17.) {
+    float bn = textureGrad(uNrm,q/11.,dx/11.,dy/11.).a;
+    vec3 bed = mix(vec3(.74,.645,.428),vec3(.27,.255,.215),smoothstep(.30,.95,bn)*.22);
+    #ifndef LOW
+    float bn2 = textureGrad(uNrm,q/2.9 + .37,dx/2.9,dy/2.9).a;
+    bed = mix(bed,vec3(.10,.17,.08),smoothstep(.55,.95,bn2)*.55*smoothstep(.8,3.,depth));
+    bed *= .85 + .3 * bn2;
+    #endif
+    // First order corrections around the common attenuation exponent
+    // approximate red/green/blue falloff without three more exponentials.
+    vec3 atten = vec3(trans*trans*(1.+.1*depth),1.-.02*depth,1.+.05*depth)*trans;
+    float lace = max(wave1.b, wave2.b);
+    float shimmer = (lace-.31) * (1.-smoothstep(1.,4.,depth)) * max(uSunDir.y,0.) * sunK * min(1.,uSunCol.g);
+    floorLight = bed * atten * (1. + .52*shimmer);
+  }
   float lit = (0.62 + 0.55 * max(dot(N, uSunDir), 0.0) * sunK) * (0.6 + 0.4 * sunK);
-  vec3 body = (bed * trans + scat * (1.0 - exp(-depth * 0.5))) * lit * uAmb;
+  vec3 body = (floorLight + scat * (1.0 - trans)) * lit * uAmb;
 
   // sky reflection (fresnel) and the sun glint path
-  float ndv = max(dot(N, V), 0.0);
+  float ndv = clamp(dot(N, V), 0.0, 1.0);
   float fres = mix(0.03, 1.0, pow(1.0 - ndv, 4.2));
   vec3 Rf = reflect(-V, N); Rf.y = abs(Rf.y);
-  vec3 col = mix(body, skyCol(Rf), fres);
   float sd = max(dot(Rf, uSunDir), 0.0);
+  vec3 col = mix(body, skyCol(Rf, sd), fres);
   col += uSunCol * (pow(sd, 900.0) * 34.0 + pow(sd, 90.0) * 1.3 + pow(sd, 7.0) * 0.07) * (0.35 + 0.65 * fres) * sunK;
 
-  // shoreline: lapping foam, crisp waterline, lines of surf running out from the edge
+  // shoreline: lapping foam, crisp waterline, lines of surf rolling towards the beach
   // Both foam factors are exactly zero past 7 m. Take gradients before
   // branching so the mip level stays defined along the boundary.
-  vec2 uv1 = p / 9.0 + vec2(uTime * 0.010, 0.0);
   vec2 uv2 = p / 2.7 - vec2(0.0, uTime * 0.018);
-  vec2 dx1 = dFdx(uv1), dy1 = dFdy(uv1), dx2 = dFdx(uv2), dy2 = dFdy(uv2);
+  vec2 dx2 = dFdx(uv2), dy2 = dFdy(uv2);
   float foam = 0.0;
   if (d < 7.0) {
-    float n1 = textureGrad(uNrm, uv1, dx1, dy1).a;
+    float n1 = wave2.a;
     float n2 = textureGrad(uNrm, uv2, dx2, dy2).a;
     float lap = 0.5 + 0.5 * sin(uTime * 0.75 + n1 * 6.283);
     float wd = 0.30 + 1.30 * lap;
     float edge = 1.0 - smoothstep(0.0, wd, d + (n1 - 0.5) * 0.9);
     foam = edge * smoothstep(0.30, 0.62, n2 * 0.6 + n1 * 0.55);
     foam = max(foam * 0.9, (1.0 - smoothstep(0.0, 0.22, d)) * 0.85);
-    float rings = smoothstep(0.80, 1.0, sin(d * 1.15 - uTime * 0.8 + n1 * 3.0)) * (1.0 - smoothstep(0.8, 7.0, d)) * smoothstep(0.35, 0.9, n2 + n1 * 0.5) * 0.35;
-    foam = clamp(foam + rings, 0.0, 1.0);
+    float rings = smoothstep(0.80, 1.0, sin(d * 1.15 + uTime * 0.8 + n1 * 3.0)) * (1.0 - smoothstep(0.8, 7.0, d)) * smoothstep(0.35, 0.9, n2 + n1 * 0.5) * 0.35;
+    foam = clamp(foam + rings, 0.0, 1.0) * (1.0 - .85 * port);
+    // A narrow, rippling contact shadow under the harbour walls.
+    col *= 1. - .34 * port * (1. - smoothstep(.0, 2.1, d + .6*(n2-.5)));
     col = mix(col, vec3(0.96, 0.98, 1.0) * (0.78 + 0.22 * lit) * uAmb, foam);
   }
 
   // soft waterline; clear glass round the drowning spot so the lapa can be seen going down
   float alpha = smoothstep(-0.1, 0.25, d);
-  float clearA = uClear.w * (1.0 - smoothstep(0.35 * uClear.z, uClear.z, length(p - uClear.xy)));
-  alpha = min(alpha, 1.0 - 0.58 * clearA * (1.0 - foam));
+  if (uClear.w > 0.) {
+    float clearA = uClear.w * (1.0 - smoothstep(0.35 * uClear.z, uClear.z, length(p - uClear.xy)));
+    alpha = min(alpha, 1.0 - 0.58 * clearA * (1.0 - foam));
+  }
   gl_FragColor = vec4(col, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -269,7 +314,9 @@ void main() {
 }`;
 
 function makeDisc() {
-  const NR = 48, M = 38, r0 = 2, R = 24000, pos = [], idx = [];
+  // Keep the 48-sided horizon and interpolation precision near the camera.
+  // The water is planar, so the intermediate logarithmic rings can be sparse.
+  const NR = 48, M = 11, r0 = 2, R = 24000, pos = [], idx = [];
   pos.push(0, 0, 0);
   for (let i = 0; i <= M; i++) {
     const r = r0 * Math.pow(R / r0, i / M);
@@ -389,14 +436,15 @@ function yachtGeometry(count) {
   m.box(0, 0.95, -3.0, 2.6, 0.3, 1.4, white, 2);               // sunbathing pad
   return m.geometry(count);
 }
-function ferryGeometry(count) {
+function ferryGeometry(count, far = false) {
   const m = new Mesher(), white = C('#f1f2f0'), dark = C('#1b2733'), deck = C('#9aa0a4'), grey = C('#787f86'), orange = C('#d9561f');
-  loft(m, { L: 136, B: 25, F: 9.5, draft: 6, rise: 5, transom: 0.92, band: { col: white, tint: 0 }, top: { col: white, tint: 1 }, bottom: { col: C('#7a2d24'), tint: 0 }, deck: { col: deck, tint: 0 }, N: 12 });
+  loft(m, { L: 136, B: 25, F: 9.5, draft: 6, rise: 5, transom: 0.92, band: { col: white, tint: 0 }, top: { col: white, tint: 1 }, bottom: { col: C('#7a2d24'), tint: 0 }, deck: { col: deck, tint: 0 }, N: far ? 5 : 12 });
   const win = (cx, y, cz, len, w, h) => { m.box(cx, y, cz, w + 0.12, h, len, dark); };
   m.box(0, 9.5, -8, 21.5, 6.0, 96, white, 0);                  // main deck block
   win(0, 12.2, -8, 90, 21.5, 1.3); win(0, 14.4, -8, 90, 21.5, 1.0);
   m.box(0, 15.5, -14, 19.5, 4.0, 70, white, 0); win(0, 17.4, -14, 64, 19.5, 1.2);
   m.box(0, 19.5, 14, 17.0, 3.4, 26, white, 0); win(0, 20.8, 14, 24, 17.0, 1.2); // bridge block
+  if (far) return m.geometry(count);
   m.box(0, 22.9, 16, 18.4, 1.4, 6, dark);                      // bridge windows
   m.box(0, 20.0, -34, 8.5, 9.0, 11, white, 2);                 // funnel
   m.box(0, 28.0, -34, 8.7, 1.4, 11.2, dark);
@@ -467,7 +515,7 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
   const extras = new Map();   // tile key -> shore items harvested when the tile reached full detail
   let extrasDirty = false, extrasAt = 0;
 
-  // Is (x, z) open water? Exact (a 2 m field, bilinear) near the camera, the manifest coastline (world.isLand) elsewhere.
+  // Is (x, z) open water? Exact (a 3 m field, bilinear) near the camera, the manifest coastline (world.isLand) elsewhere.
   // Never true before the manifest is in: nobody drowns while the map is still loading.
   function isWater(x, z) {
     if (front) { const v = sampleField(front, x, z); if (v === v) return v > 0; }
@@ -564,6 +612,7 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
         for (let i = 0, o = j * WW; i < WW; i++, o++) winU16[o] = THREE.DataUtils.toHalfFloat(back.sdf[o]);
         if ((j & 31) === 31) yield;
       }
+      dockTide(winU16,WW,wx0,wz0,1/WK,THREE.DataUtils.toHalfFloat);
       winTex.image.data.set(winU16); winTex.needsUpdate = true;
     }
     textureUniform = winScratch.uniform;
@@ -702,15 +751,18 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
     spots(6, 300, 460, 900, -820, -340, 6, 40, (x, z) => { if (!free({ x, z, yaw: 0, L: 1, B: 1 }, 6)) return false; add('buoy', x, z, 0, 1, 1, 1, { c1: C(BC[Math.floor(rand() * 4)]), c2: C('#fff') }); return true; });
     spots(8, 400, 500, 1500, -900, 100, 25, 220, (x, z) => { if (!free({ x, z, yaw: 0, L: 1, B: 1 }, 8)) return false; add('buoy', x, z, 0, 1, 1, 1, { c1: C(BC[Math.floor(rand() * 4)]), c2: C('#fff') }); return true; });
 
-    const geos = { gozzo: gozzoGeometry, yacht: yachtGeometry, ferry: ferryGeometry, buoy: buoyGeometry }, geosFar = { gozzo: gozzoFarGeometry, yacht: yachtFarGeometry };
+    const geos = { gozzo: gozzoGeometry, yacht: yachtGeometry, ferry: ferryGeometry, buoy: buoyGeometry }, geosFar = { gozzo: gozzoFarGeometry, yacht: yachtFarGeometry, ferry: n => ferryGeometry(n,true) };
     for (const kind of Object.keys(list)) {
       const arr = list[kind]; if (!arr.length) continue;
       const g = geos[kind](arr.length), mesh = new THREE.InstancedMesh(g, boatMat, arr.length);
       mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       arr.forEach((b, i) => { b.c1.toArray(g.attributes.iCol1.array, i * 3); b.c2.toArray(g.attributes.iCol2.array, i * 3); });
       scene.add(mesh);
-      const far = !NOBOATLOD && geosFar[kind] ? new THREE.InstancedMesh(geosFar[kind](arr.length), boatMat, arr.length) : null;   // the boats beyond BOAT_FAR_IN metres are drawn by this one (animateBoats sorts them)
+      const far = !NOBOATLOD && (vehicleLOD || kind !== 'ferry') && geosFar[kind] ? new THREE.InstancedMesh(geosFar[kind](arr.length), boatMat, arr.length) : null;   // the boats beyond BOAT_FAR_IN metres are drawn by this one (animateBoats sorts them)
       if (far) { far.frustumCulled = false; far.instanceMatrix.setUsage(THREE.DynamicDrawUsage); far.count = 0; far.visible = false; scene.add(far); }
+      mesh.name = 'boat_' + kind;
+      mesh.userData.boatFleet = true;
+      if (far) { far.name = mesh.name + '_far'; far.userData.boatFleet = true; }
       fleets.push({ kind, arr, mesh, far });
       // the boats barely move: a box per stretch of water lets the street-canyon culling (src/render/engine-lean.js) leave a fleet out when none of its parts can be seen from where the car is
       g.computeBoundingSphere();
@@ -751,7 +803,12 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
       let all = false, nearDirty = false, farDirty = false;
       if (far && (reclass || f.slotted === undefined)) {
         let ch = f.slotted === undefined;
-        for (let i = 0; i < arr.length; i++) { const b = arr[i], dx = b.x - cx, dz = b.z - cz, d2 = dx * dx + dz * dz, fr = b.far ? d2 > BOAT_FAR_OUT * BOAT_FAR_OUT : d2 > BOAT_FAR_IN * BOAT_FAR_IN; if (fr !== !!b.far) { b.far = fr; ch = true; } }
+        const altitude = camera.position.y - SEA_Y;
+        const extent = mesh.geometry.boundingSphere.radius * camera.projectionMatrix.elements[5];
+        for (let i = 0; i < arr.length; i++) { const b = arr[i], dx = b.x - cx, dz = b.z - cz, d2 = dx*dx + dz*dz + altitude*altitude;
+          const cutoff = b.far ? BOAT_FAR_OUT : BOAT_FAR_IN;
+          const radius = vehicleLOD ? Math.min(cutoff,extent*b.scale/(b.far ? .067 : .055)) : cutoff;
+          const fr = d2 > radius*radius; if (fr !== !!b.far) { b.far = fr; ch = true; } }
         if (ch) {
           f.slotted = true; all = true; let nn = 0, nf = 0;
           const g0 = mesh.geometry.attributes, g1 = far.geometry.attributes;
@@ -780,58 +837,70 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
   }
 
   // -- particles: spray after the water (renderOrder 5), bubbles before it so the clear water shows them
-  const PT_VERT = 'attribute float aSize; attribute float aAlpha; attribute vec3 aCol; uniform float uScale; varying float vA; varying vec3 vC;\n' +
-    'void main(){ vA = aAlpha; vC = aCol; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(aSize * uScale / max(0.3, -mv.z), 0.0, 160.0); gl_Position = projectionMatrix * mv; }';
+  const PT_VERT = 'attribute float aSize; attribute float aAlpha; attribute vec3 aCol; uniform float uScale; uniform vec3 uAmb; varying float vA; varying vec3 vC;\n' +
+    'void main(){ vA = aAlpha; vC = aCol * uAmb; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(aSize * uScale / max(0.3, -mv.z), 0.0, 160.0); gl_Position = projectionMatrix * mv; }';
   const PT_FRAG = 'varying float vA; varying vec3 vC;\nvoid main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float a = (1.0 - smoothstep(0.5, 1.0, r)) * vA; if (a < 0.01) discard; gl_FragColor = vec4(vC, a); }';
   function makePoints(N, order) {
-    const pos = new Float32Array(N * 3).fill(-9999), size = new Float32Array(N), alpha = new Float32Array(N), col = new Float32Array(N * 3);
+    // One packed dynamic upload, with no dead particles in the draw range.
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
-    g.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1)); g.setAttribute('aCol', new THREE.BufferAttribute(col, 3));
-    const mat = new THREE.ShaderMaterial({ uniforms: { uScale: { value: 500 } }, vertexShader: PT_VERT, fragmentShader: PT_FRAG, transparent: true, depthWrite: false });
-    const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.renderOrder = order; scene.add(pts);
+    const stream = new THREE.InterleavedBuffer(new Float32Array(N * 8), 8).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('position', new THREE.InterleavedBufferAttribute(stream, 3, 0));
+    g.setAttribute('aSize', new THREE.InterleavedBufferAttribute(stream, 1, 3));
+    g.setAttribute('aAlpha', new THREE.InterleavedBufferAttribute(stream, 1, 4));
+    g.setAttribute('aCol', new THREE.InterleavedBufferAttribute(stream, 3, 5));
+    g.setDrawRange(0, 0);
+    const mat = new THREE.ShaderMaterial({ uniforms: { uScale: { value: 500 }, uAmb: uniforms.uAmb }, vertexShader: PT_VERT, fragmentShader: PT_FRAG, transparent: true, depthWrite: false });
+    const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.renderOrder = order; pts.visible = false; scene.add(pts);
     const st = Array.from({ length: N }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 1, s0: 1, s1: 1, a0: 1, g: 0, drag: 0, rise: false }));
-    return { pts, mat, pos, size, alpha, col, st, N, i: 0, g };
+    return { pts, mat, stream, st, N, i: 0, g, dirty: false };
   }
   const spray = makePoints(260, 5), bubbles = makePoints(120, -20);
   function emit(sys, o) {
     const p = sys.st[sys.i]; sys.i = (sys.i + 1) % sys.N;
-    Object.assign(p, { on: true, age: 0, g: 0, drag: 0, rise: false }, o); sys.dirty = true;
-    sys.col.set([o.r ?? 1, o.gc ?? 1, o.b ?? 1], (sys.i + sys.N - 1) % sys.N * 3);
+    Object.assign(p, { on: true, age: 0, g: 0, drag: 0, rise: false, r: 1, gc: 1, b: 1 }, o);
+    sys.dirty = true;
   }
-  // With no particle alive and the last one's end already on the GPU there is nothing to step, send or draw: away from the water (most of the city) the two systems used to re-send
-  // their four buffers each and be drawn, every frame, for nothing (24 Nov 2026: 8 of the 30 buffer uploads of a frame at Quattro Canti, and 2 of its draws).
-  function stepPoints(sys, dt) {
+  function stepPoints(sys, dt, sc) {
+    if (!sys.dirty) return;
+    sys.mat.uniforms.uScale.value = sc;
+    const data = sys.stream.array;
     let live = 0;
     for (let i = 0; i < sys.N; i++) {
       const p = sys.st[i];
-      if (!p.on) { sys.alpha[i] = 0; continue; }
-      live++;
+      if (!p.on) continue;
       p.age += dt; const u = p.age / p.life;
-      if (u >= 1) { p.on = false; sys.alpha[i] = 0; sys.pos[i * 3 + 1] = -9999; continue; }
-      p.vy -= p.g * dt; const k = Math.exp(-p.drag * dt); p.vx *= k; p.vz *= k; if (p.drag) p.vy *= k;
+      if (u >= 1) { p.on = false; continue; }
+      p.vy -= p.g * dt;
+      if (p.drag) { const k = Math.exp(-p.drag * dt); p.vx *= k; p.vz *= k; p.vy *= k; }
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-      if (p.rise && p.y > SEA_Y - 0.02) { p.on = false; sys.alpha[i] = 0; sys.pos[i * 3 + 1] = -9999; emit(spray, { x: p.x, y: SEA_Y + 0.03, z: p.z, vx: 0, vy: 0, vz: 0, life: 0.7, s0: 0.25, s1: 0.7, a0: 0.55 }); continue; }
-      sys.pos[i * 3] = p.x; sys.pos[i * 3 + 1] = p.y; sys.pos[i * 3 + 2] = p.z;
-      sys.size[i] = p.s0 + (p.s1 - p.s0) * u; sys.alpha[i] = p.a0 * (1 - u * u);
+      if (p.rise && p.y > SEA_Y - 0.02) { p.on = false; emit(spray, { x: p.x, y: SEA_Y + 0.03, z: p.z, vx: 0, vy: 0, vz: 0, life: 0.7, s0: 0.25, s1: 0.7, a0: 0.55 }); continue; }
+      const k = live++ * 8;
+      data[k] = p.x; data[k+1] = p.y; data[k+2] = p.z;
+      data[k+3] = p.s0 + (p.s1 - p.s0) * u; data[k+4] = p.a0 * (1 - u * u);
+      data[k+5] = p.r; data[k+6] = p.gc; data[k+7] = p.b;
     }
-    if (live || sys.dirty) for (const a of ['position', 'aSize', 'aAlpha', 'aCol']) sys.g.attributes[a].needsUpdate = true;
-    sys.pts.visible = live > 0 || !!sys.dirty;   // (the frame after the last one ends still goes up and is drawn: every point at alpha 0, as before)
+    sys.g.setDrawRange(0, live);
+    if (live) {
+      sys.stream.clearUpdateRanges();
+      sys.stream.addUpdateRange(0, live * 8);
+      sys.stream.needsUpdate = true;
+    }
+    sys.pts.visible = live > 0;
     sys.dirty = live > 0;
   }
 
   // ring and foam patch on the surface
   const RING_VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
-  const RING_FRAG = 'uniform float uP; uniform float uA; uniform float uF; varying vec2 vUv;\n' +
+  const RING_FRAG = 'uniform float uP; uniform float uA; uniform float uF; uniform vec3 uAmb; varying vec2 vUv;\n' +
     'void main(){ vec2 c = vUv - 0.5; float r = length(c) * 2.0, ang = atan(c.y, c.x);\n' +
     ' float wob = 0.035 * sin(ang * 7.0 + uP * 3.0) + 0.025 * sin(ang * 13.0 - uP * 5.0);\n' +
     ' float R = 0.08 + 0.92 * uP;\n' +
     ' float ring = 1.0 - smoothstep(0.0, 0.10, abs(r - R + wob));\n' +
     ' float foamPatch = (1.0 - smoothstep(0.0, R * 0.9 + wob, r)) * (0.55 - 0.35 * uP) * uF;\n' +
     ' float a = (ring * 0.85 + foamPatch) * uA * (1.0 - uP * 0.5) * (1.0 - smoothstep(0.9, 1.0, r));\n' +
-    ' if (a < 0.01) discard; gl_FragColor = vec4(0.93, 0.97, 1.0, a); }';
+    ' if (a < 0.01) discard; gl_FragColor = vec4(vec3(0.93, 0.97, 1.0) * uAmb, a); }';
   const rings = [0, 1].map(() => {
-    const mat = new THREE.ShaderMaterial({ uniforms: { uP: { value: 1 }, uA: { value: 0 }, uF: { value: 1 } }, vertexShader: RING_VERT, fragmentShader: RING_FRAG, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+    const mat = new THREE.ShaderMaterial({ uniforms: { uP: { value: 1 }, uA: { value: 0 }, uF: { value: 1 }, uAmb: uniforms.uAmb }, vertexShader: RING_VERT, fragmentShader: RING_FRAG, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat);
     m.visible = false; m.frustumCulled = false; m.renderOrder = 2; scene.add(m); return m;
   });
@@ -865,16 +934,28 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
     rings.forEach((m, i) => { m.material.uniforms.uF.value = 1; m.position.set(x, SEA_Y + 0.04, z); m.scale.setScalar(i ? 22 : 16); m.visible = true; });
     splashSound(speed);
   }
-  let ac = null;
-  function splashSound(speed) {
+  let ac = null, strokeSound = null;
+  function splashSound(speed, stroke = false) {
     try {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       ac = ac || new AC(); if (ac.state === 'suspended') ac.resume();
       const vol = (S.game && S.game.settings && S.game.settings.volume != null ? S.game.settings.volume : 0.8) * clamp(0.5 + speed / 25, 0.5, 1);
-      const len = ac.sampleRate * 1.6, buf = ac.createBuffer(1, len, ac.sampleRate), ch = buf.getChannelData(0);
-      let lp = 0;
-      for (let i = 0; i < len; i++) { const t = i / ac.sampleRate; lp += (Math.random() * 2 - 1 - lp) * (0.35 - 0.3 * Math.min(1, t * 1.5)); ch[i] = lp * Math.exp(-t * 3.2) * (t < 0.01 ? t / 0.01 : 1); }
-      const src = ac.createBufferSource(), gain = ac.createGain(); src.buffer = buf; gain.gain.value = 1.6 * vol; src.connect(gain).connect(ac.destination); src.start();
+      // Strokes repeat every second. Cache their short splash rather than
+      // filling another full landing sample during the render loop.
+      let buf = stroke && strokeSound;
+      if (!buf) {
+        buf = ac.createBuffer(1, Math.ceil(ac.sampleRate * (stroke ? .42 : 1.6)), ac.sampleRate);
+        const ch = buf.getChannelData(0);
+        let lp = 0;
+        for (let i = 0; i < ch.length; i++) {
+          const t = i / ac.sampleRate;
+          lp += (Math.random() * 2 - 1 - lp) * (0.35 - 0.3 * Math.min(1, t * 1.5));
+          ch[i] = lp * Math.exp(-t * (stroke ? 13 : 3.2)) * (t < 0.01 ? t / 0.01 : 1);
+        }
+        if (stroke) strokeSound = buf;
+      }
+      const src = ac.createBufferSource(), gain = ac.createGain();
+      src.buffer = buf; gain.gain.value = (stroke ? .58 : 1.6) * vol; src.connect(gain).connect(ac.destination); src.start();
     } catch (e) { /* no audio: fine */ }
   }
 
@@ -884,8 +965,9 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
   let wakeAcc = 0, wakeFed = false;
   function wake(car, dt) {
     wakeFed = true; wk.step(dt, car);
-    const sp = Math.abs(car.vf || 0), sn = Math.sin(car.th), cs = Math.cos(car.th);
-    if (sp < 12 || (car.wet || 0) < 0.5) { wakeAcc = 0; return; }
+    const sp = Math.abs(car.vf || 0);
+    if (car.swimmer || sp < 12 || (car.wet || 0) < 0.5) { wakeAcc = 0; return; }
+    const sn = Math.sin(car.th), cs = Math.cos(car.th);
     wakeAcc += dt * (sp - 12) * 3.5;
     while (wakeAcc >= 1) {
       wakeAcc -= 1;
@@ -895,15 +977,24 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
     }
   }
   let dipT = -1, dipK = 0;
-  function dip(x, z, speed, vx = 0, vz = 0) {   // the lapa lands on the water on its floats: a few small drops, one flat ripple and a thump, no game over
-    const n = 10 + Math.min(26, speed * 1.2);
+  function dip(x, z, speed, vx = 0, vz = 0, stroke = false) {   // the lapa lands on the water on its floats: a few small drops, one flat ripple and a thump, no game over
+    const n = stroke ? 6 : 10 + Math.min(26, speed * 1.2), radius = stroke ? .23 : .5;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.283, h = 0.5 + Math.random() * (1 + speed * 0.04), up = 1.6 + Math.random() * (2 + speed * 0.06);
-      emit(spray, { x: x + Math.cos(a) * 0.5, y: SEA_Y + 0.08, z: z + Math.sin(a) * 0.5, vx: Math.cos(a) * h + vx * 0.1, vy: up, vz: Math.sin(a) * h + vz * 0.1,
+      emit(spray, { x: x + Math.cos(a) * radius, y: SEA_Y + 0.08, z: z + Math.sin(a) * radius, vx: Math.cos(a) * h + vx * 0.1, vy: stroke ? up * .56 : up, vz: Math.sin(a) * h + vz * 0.1,
         life: 0.35 + Math.random() * 0.4, s0: 0.06 + Math.random() * 0.06, s1: 0.04, a0: 0.75, g: 9.8, r: 0.96, gc: 0.98, b: 1 });
     }
-    if (!S.on) { dipT = 0; dipK = clamp(speed / 12, 0.4, 1); rings[0].material.uniforms.uF.value = 0; rings[0].position.set(x, SEA_Y + 0.04, z); rings[0].scale.setScalar(5 + Math.min(speed, 20) * 0.35); rings[0].visible = true; }
-    splashSound(Math.min(speed, 12) * 0.5);
+    if (!S.on) {
+      dipT = 0; dipK = clamp(speed / 12, 0.4, 1);
+      const ring = rings[0], u = ring.material.uniforms;
+      // A stroke can arrive while the previous ring still fades. Reset its
+      // phase before moving it, or a full-size circle flashes for one frame.
+      u.uF.value = 0; u.uP.value = 0; u.uA.value = .8 * dipK;
+      ring.position.set(x, SEA_Y + .04, z);
+      ring.scale.setScalar(stroke ? 1.65 : 5 + Math.min(speed, 20) * .35);
+      ring.visible = true;
+    }
+    splashSound(Math.min(speed, 12) * 0.5, stroke);
   }
 
   function startDrown(a) {
@@ -995,10 +1086,12 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
     uniforms.uTime.value = time;
     water.position.x = camera.position.x; water.position.z = camera.position.z;
     if (boatsReady) animateBoats(time, camera);
-    renderer.getDrawingBufferSize(_sz);
-    const sc = _sz.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
-    spray.mat.uniforms.uScale.value = sc; bubbles.mat.uniforms.uScale.value = sc;
-    stepPoints(spray, dt); stepPoints(bubbles, dt);
+    // Neither system needs a CPU scan or a resolution lookup on dry land.
+    if (spray.dirty || bubbles.dirty) {
+      renderer.getDrawingBufferSize(_sz);
+      const sc = _sz.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+      stepPoints(spray, dt, sc); stepPoints(bubbles, dt, sc);
+    }
     if (wakeFed) wakeFed = false; else wk.step(dt, null);
     if (dipT >= 0) {   // the ripple of a landing on floats
       dipT += dt;

@@ -17,6 +17,8 @@
 // the offender gets away. Slap an offender twice more after he has given in and a vigile writes the player a fine. Nobody is hurt: stars, an arc, a boing, and up again.
 // Pay: final euro of the card (base numbers times PAY_X of src/progress/economy.js), through 'pd-fare'. Events for the goals and secrets: 'pd-civic' { type, bonus, clean }.
 // Words: Palermitan DRAFTS for the owner, written to assets/ORTOGRAFIA.md. Test link: ?civic=munnizza|tripla|monopattino asks for one a second into the drive and again twice a second until it is made: 30 to 70 m away, or for the vehicles anywhere within reach (a car of the traffic is stopped wherever it is when no street fits).
+import { alertMap, hazardMap } from './street-icons.js';
+import { litterKit } from './civic-litter.js';
 import * as THREE from 'three';
 import { strikeHooks, aroundHooks } from './civic-hook.js';
 import { sfx } from '../audio/sfx.js';
@@ -74,23 +76,17 @@ export default function setup(X) {
   const EF = { e: null, t: 0, d: 0 };
 
   // ------------------------------------------------------------------ the marker: a red "!" over the offender, and a pin on the minimap
-  const markTex = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-    g.fillStyle = '#3a0d12'; g.beginPath(); g.arc(32, 32, 30, 0, 7); g.fill();
-    g.fillStyle = '#ff3b30'; g.beginPath(); g.arc(32, 32, 26, 0, 7); g.fill();
-    g.fillStyle = '#fff'; g.font = 'bold 44px Arial Black, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', 32, 35);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-  })();
+  const markTex = alertMap(), lampTex = hazardMap();
   const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex, depthTest: true, depthWrite: false, transparent: true, toneMapped: false }));
   mark.renderOrder = 7; mark.visible = false; scene.add(mark);   // hidden by the buildings like everything else (the owner, 6 Dec 2026: a "!" showing through walls meant nothing); the minimap pin and the toast say where and what
   let pin = null;
-  const lamp = () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffa020, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })); m.scale.setScalar(0.55); m.visible = false; scene.add(m); return m; };
+  const lamp = () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: lampTex, color: 0xffa020, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })); m.scale.setScalar(0.55); m.visible = false; scene.add(m); return m; };
   const lamps = [lamp(), lamp()];   // the hazard lights of the car in triple file
 
   // ------------------------------------------------------------------ the bin bag, and its burst
-  const bag = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 7), new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.45, metalness: 0.1 }));
-  bag.scale.set(1, 1.25, 1); bag.visible = false; scene.add(bag);
-  const BITS = 16, bits = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.22, 0.16), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), BITS);
+  const { bag, paper, scraps } = litterKit();
+  bag.visible = false; scene.add(bag);
+  const BITS = 16, bits = new THREE.InstancedMesh(paper, scraps, BITS);
   bits.visible = false; bits.frustumCulled = false; scene.add(bits);
   { const cols = ['#f4f1e6', '#d9c27a', '#7fb35a', '#c9452f', '#8a6b4a', '#e8e8e8']; const c = new THREE.Color(); for (let i = 0; i < BITS; i++) bits.setColorAt(i, c.set(cols[i % cols.length])); }
   const bitV = new Float32Array(BITS * 6); let bitT = -1;

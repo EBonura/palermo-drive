@@ -1,3 +1,6 @@
+import { bindWheelPool, wheelMaterials, wheelbase, steeringAngle } from '../vehicles/wheel-motion.js';
+import { bindCoachPool, coachMaterials } from '../vehicles/horse-motion.js';
+import { streetFinish } from '../vehicles/street-finish.js';
 // Traffic: vehicles driving the OSM road graph. Owned by the traffic work.
 // createTraffic(env) with env = { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D }.
 // Returns { update(dt, camera), collidePlayer(car), agents(), setVolume(v) }.
@@ -10,7 +13,10 @@
 // view around the camera, despawned out of view, and drawn with one InstancedMesh per model. A knot that nobody can untie (each waits for the next, round in a
 // ring) is broken by unjam(); a vehicle that has stood in one place too long is taken away once nobody sees it (cull). tools/perf/gridlock.mjs counts gridlocks.
 // A vehicle stopped behind something that is not going to move (the lapa standing still, a double-parked car, a bus at its stop) goes round it when there is room (planOt).
+import { distanceMesh, vehicleTier, vehicleSpan, budgets } from '../vehicles/detail.js';
 import * as THREE from 'three';
+import { activePools } from './active-pools.js';
+import { driverGrid, GRID_MIN } from './driver-grid.js';
 import { shadowReach, trafficView } from './shadow-view.js';
 import { proj, freeCanvas, weldModel } from '../core/core.js';
 import { topY } from '../roads/bridges.js';   // the highest deck at a point: traffic on a bridge road drives on it
@@ -19,7 +25,7 @@ import { footBlocksVehicleStep, FOOT_RADIUS } from '../player/foot-collisions.js
 import { resolveParkedContact } from '../player/vehicle-contact.js';
 import { createGraph, CLASS } from './traffic-graph.js';
 import { signalSites, light as signalLight, clock as signalClock, STOP_BACK } from './signals.js';   // the signals: which approach each one governs, and its light on the shared wall clock
-import { buildModels, buildModel, withCabins, makeMaterial, busSignGeometry } from '../../assets/traffic/models.js';
+import { buildModels, buildModel, scooterLevel, withCabins, makeMaterial, busSignGeometry } from '../../assets/traffic/models.js';
 import { prebake } from '../vehicles/car-prebake.js';
 import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from '../vehicles/parametric-vehicles.js';
 import { buildTwoWheelTrafficGeometry } from '../vehicles/traffic-geometry.js';
@@ -272,13 +278,21 @@ export function createTraffic(env) {
   const MODELS = withCabins(buildModels), MAT = makeMaterial();
 Object.assign(MODELS, withCabins(buildPoliceModels));
   // a car of those once it is taken (by the player or by another one, src/online/remotes.js): built again without the cabin, the first time, so nobody empty shows through its glass
-  const PLAIN = {}, plain = m => MODELS[m].userData.seats && !FULL[m] ? PLAIN[m] || (PLAIN[m] = buildModel(m) || buildPoliceModel(m) || MODELS[m]) : MODELS[m];
   for (const { id } of FAMILIES) MODELS[id] = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true });
   for (const { id } of TWO_WHEEL) MODELS[id] = buildTwoWheelTrafficGeometry(id);
-  // The stolen one is built whole (cabin, spokes, discs): the player sits in it. Asked of a worker while the player on foot is near one (src/vehicles/car-prebake.js),
-  // and built here at the theft only if that answer is not in.
-  const FULL = {}, whole = {};
-  for (const { id } of FAMILIES) FULL[id] = () => whole[id] || (whole[id] = buildParametricTrafficGeometry(id, { lodLevel: 0 }));
+  // Keep the inexpensive original for distant batches. Share the same
+  // foreground exterior between the street, a theft and a remote driver.
+  const roadBase = { ...MODELS }, whole = {};
+  const finish = (id, geo) => distanceMesh(streetFinish(id, geo, VEHICLE_FAMILIES[id]), budgets[0]);
+  for (const id of Object.keys(MODELS)) MODELS[id] = finish(id, roadBase[id]);
+  function plain(id) {
+    if (whole[id]) return whole[id];
+    if (VEHICLE_FAMILIES[id]) {
+      return whole[id] = finish(id, buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true, occupants: false }));
+    }
+    if (!MODELS[id].userData.seats) return MODELS[id];
+    return whole[id] = finish(id, buildModel(id) || buildPoliceModel(id) || roadBase[id]);
+  }
   // The driving camera also keeps cars whose shadows might cross its view.
   // Test each model against the actual light (including the fading shadow
   // map) or mirror camera, using the current poses without reordering slots.
@@ -293,7 +307,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     }
     return false;
   }
-  const CAP = MAXV + 16, MESH = {};
+  const coaches=coachMaterials(MAT), wheels=wheelMaterials(MAT);
+  const CAP = MAXV + 16, MESH = {}, tiers = {}, pools = activePools();
   for (const name of Object.keys(MODELS)) {
     // The theft and remote-player paths still consume the original triangle
     // lists. Only the street pool uses an indexed copy. The weld replaces
@@ -307,7 +322,35 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     m.count = 0; m.intersectsFrustum = intersectsTraffic; m.castShadow = true; m.receiveShadow = true;
     m.userData.seats = MODELS[name].userData.seats || null; m.userData.crew = MODELS[name].userData.crew || 0;   // a car whose cabin shows: where its people sit and who they are (writeInstances)
     m.userData.viewMaterial = MAT;
-    m.name = 'traffic_' + name; scene.add(m); MESH[name] = m;   // named for the measuring tools (src/diag/bench.js hides the traffic by it)
+    m.name = 'traffic_' + name; scene.add(m); MESH[name] = m;
+    const levels = tiers[name] = [m];
+    m.userData.span = vehicleSpan(m.geometry);
+    // Reuse a batch wherever two budgets choose the same geometry. Signs,
+    // occupants and decals share the first batch's instance slots.
+    for (let i = 1; i < budgets.length; i++) {
+      // Preserve the finished silhouette and surface attributes through
+      // the three closest levels before falling back to a distant shell.
+      const low = i>=3 && (name==='vespa' || name==='vespaB') ? weldModel(scooterLevel(i))
+        : distanceMesh(i >= 3 && MODELS[name] !== roadBase[name] ? roadBase[name] : m.geometry, budgets[i]);
+      const same = levels.find(obj => obj.geometry === low);
+      if (same) { levels.push(same); continue; }
+      const far = new THREE.InstancedMesh(low,MAT,CAP);
+      far.name = m.name + '_lod' + i + '_far';
+      far.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      far.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP*3),3).setUsage(THREE.DynamicDrawUsage);
+      far.count = 0; far.intersectsFrustum = intersectsTraffic;
+      far.castShadow = i < 4; far.receiveShadow = true;
+      far.userData.viewMaterial = MAT;
+      far.userData.seats = m.userData.seats;
+      far.userData.crew = m.userData.crew;
+      scene.add(far); levels.push(far);
+    }
+    if(source.attributes.hitch){
+      for(const pool of new Set(levels)) bindCoachPool(pool,coaches,CAP);
+    } else if(source.attributes.wheelPivot){
+      const span=wheelbase(source);
+      for(const pool of new Set(levels)) bindWheelPool(pool,wheels,span);
+    }
   }
   const DECAL = makePoliceDecal(MESH.apePol, CAP); scene.add(DECAL);   // the word POLIZIA on the lapino
   const CART_DECAL = makeCarrettoDecal(MESH.carretto, CAP); scene.add(CART_DECAL);   // the painted boards of the Sicilian cart
@@ -870,8 +913,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     // leaders and obstacles in the forward corridor (crossers, merging traffic)
     const fx = Math.sin(v.h), fz = Math.cos(v.h), rx = -fz, rz = fx;
     const reach = 6 + sp * 1.4;
-    for (let i = 0; i < vs.length; i++) {
-      const dx = PX[i] - v.x, dz = PZ[i] - v.z;   // where everybody is, taken once a step (stepAll): most of them are far away and their objects are never touched
+    const nearby = indexed ? drivers.near(v.x, v.z) : vs.length;
+    for (let k = 0; k < nearby; k++) {
+      const i = indexed ? drivers.ids[k] : k;
+      const dx = PX[i] - v.x, dz = PZ[i] - v.z;
       if (dx > 30 || dx < -30 || dz > 30 || dz < -30) continue;
       const o = vs[i]; if (o === v) continue;
       const al = dx * fx + dz * fz; if (al <= 0 || al > reach + L2 + o.ty.L / 2) continue;
@@ -1030,7 +1075,12 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   function integrate(v, dt) {
     if (v.fly) { stepFly(v, dt); return; }
     if (v.pinT > 0) { v.pinT -= dt; v.v = 0; v.acc = 0; v.stuck = 0; return; }   // ringed by the crowd of A Boccia (src/boccia.js)
-    if (v.cop && v.cop.mode === 'direct') { police.drive(v, dt); collideAbandoned(v); return; }   // boxing the lapa in, off the road graph
+    if (v.cop && v.cop.mode === 'direct') {
+      const x=v.x, z=v.z;
+      police.drive(v, dt);
+      v.metres=(v.metres||0)+(v.x-x)*Math.sin(v.h)+(v.z-z)*Math.cos(v.h);
+      collideAbandoned(v); return;
+    }   // boxing the lapa in, off the road graph
     const ty = v.ty, route = v.route;
     v.stopT = Math.max(0, v.stopT - dt);
     v.v = Math.max(0, v.v + (v.acc || 0) * dt);
@@ -1062,6 +1112,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       v.v = v.ex = v.ez = v.rv = v.yaw = 0;
       v.stopT = Math.max(v.stopT, 0.35);
     } else {
+      // Exclude lateral collision impulses and corrections to the lane.
+      v.metres = (v.metres || 0) + (v.v - v.rv) * dt;
       v.x = x; v.z = z; v.h = heading;
     }
     collideAbandoned(v);
@@ -1154,13 +1206,17 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   });
 
   // ---------- step ----------
-  let PX = new Float64Array(256), PZ = new Float64Array(256);
+  const drivers = driverGrid();
+  let indexed = false, PX = new Float64Array(80), PZ = new Float64Array(80);
   function stepAll(dt) {
     time += dt; sigT = signalClock.now();
     pStill = hyp2(car.vx, car.vz) < 0.5 ? pStill + dt : 0;
     buildOcc(); stepN++;
+    // Nobody moves, joins or leaves while the drivers decide.
     if (PX.length < vs.length) { PX = new Float64Array(vs.length * 2); PZ = new Float64Array(vs.length * 2); }
-    for (let i = 0; i < vs.length; i++) { PX[i] = vs[i].x; PZ[i] = vs[i].z; }   // nobody moves and nobody joins or leaves until every driver has decided (control), so one copy serves them all
+    for (let i = 0; i < vs.length; i++) { PX[i] = vs[i].x; PZ[i] = vs[i].z; }
+    indexed = vs.length >= GRID_MIN;
+    if (indexed) drivers.update(vs);
     // the driver of a vehicle far away or out of view thinks at half the rate (it goes on moving on its last decision): nobody can see the difference, and this is most of the cost of the traffic
     for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (!v.fly && !(v.cop && v.cop.mode === 'direct')) { if (!v.lazy) control(v, dt); else if ((v.id + stepN) & 1) control(v, dt * 2); } }
     for (let i = 0; i < vs.length; i++) integrate(vs[i], dt);
@@ -1269,7 +1325,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     attr.needsUpdate = true;
   }
   function writeInstances(cam, sunDir, loose) {
-    for (const k in MESH) MESH[k].count = 0;
+    pools.begin();
     const cull = !!cam && !loose;
     // The people in the cars whose cabin shows (src/vehicles/cabin.js): sprites of the crowd (src/streetlife/pedestrians.js occupant), ALWAYS sprites, written here from the matrix
     // just written, for the cars the camera sees within OCC_R. Nothing is kept for them: who is aboard is a hash of the vehicle's id. Not on the low tier.
@@ -1284,7 +1340,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i], c = Math.cos(v.h), s = Math.sin(v.h);
       let seen = true;   // false: only its shadow can show
-      const ahead = v.fly ? 0 : v.v * acc, px = v.x + s * ahead, pz = v.z + c * ahead;
+      const speed = v.fly || v.pinT > 0 ? 0 : v.v - (v.rv || 0);
+      const ahead = speed * acc, px = v.x + s * ahead, pz = v.z + c * ahead;
       const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN, py = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0);
       if (cull) {
         const view = trafficView(dFr.planes, reach, px, py + 2, pz, v.ty.drawRadius,
@@ -1292,8 +1349,12 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         if (!view) continue;
         seen = view === 2;
       }
-      const m = MESH[v.ty.model]; if (m.count >= CAP) continue;   // (a model's pool is full: the vehicle is not drawn rather than written past the buffers)
-      const n = m.count++;
+      // Only the near pool feeds the line boards and livery decals. Each pool
+      // owns its slot colours so moving a vehicle never borrows another paint.
+      const levels = tiers[v.ty.model];
+      v.tier = cam ? vehicleTier(v.tier,levels[0].userData.span,px,py,pz,cam) : 0;
+      const m = levels[v.tier]; if (m.count >= CAP) continue;   // (a model's pool is full: the vehicle is not drawn rather than written past the buffers)
+      const n = pools.reserve(m);
       let rl = v.roll, pi = v.pitch || 0;
       if (v.rk) { const t = (performance.now() - v.rk.t0) / 1000; if (t > 1.6) v.rk = null; else { const w = Math.exp(-3 * t) * Math.sin(t * 14); rl += v.rk.a * w; pi += v.rk.p * w; } }   // rocking on its springs after a slap (nudge)
       const cr = Math.cos(rl), sr = Math.sin(rl), cp = Math.cos(pi), sp = Math.sin(pi), o = n * 16, A = m.instanceMatrix.array;
@@ -1302,6 +1363,16 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       A[o + 8] = s * cp; A[o + 9] = -sp; A[o + 10] = c * cp; A[o + 11] = 0;
       // the simulation steps 30 times a second: on a faster screen the vehicle is drawn where it has got to since the last step, or it would judder against the camera
       A[o + 12] = px; A[o + 13] = py; A[o + 14] = pz; A[o + 15] = 1;
+      const travel=m.userData.horseTravel;
+      if(travel){
+        const distance=(v.metres||0)+ahead, weight=Math.min(1,Math.abs(speed)*2.5);
+        if(travel.getX(n)!==Math.fround(distance)||travel.getY(n)!==Math.fround(weight)){
+          travel.setXY(n,distance,weight);
+          dirtySlot(travel,n);
+        }
+      }
+      const motion=m.geometry.attributes.wheelMotion;
+      if(motion) motion.setXY(n,(v.metres||0)+ahead,steeringAngle(speed,v.yaw,m.userData.wheelbase));
       const S = m.userData.seats;
       if (S && occ && seen) {
         const dx = px - ocx, dz = pz - ocz, d2 = dx * dx + dz * dz;
@@ -1309,14 +1380,14 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
           seatPeople(occ, S, v.id, A, o, v.h, Math.min(1, (OCC_R * OCC_R - d2) * OCC_FADE), m.userData.crew);
         }
       }
-      if (v.name === 'bus') {
+      if (v.name === 'bus' && m === levels[0]) {
         const attr = m === MESH.bus ? SIGN_ROW : SIGN_ROW_O, row = v.plan ? v.plan.row : v.row || 0;
         if (attr.array[n] !== row) { attr.array[n] = row; dirtySlot(attr, n); }
       }
       const O = m.userData.owner || (m.userData.owner = new Int32Array(CAP));   // (a colour only goes to the GPU when another vehicle takes the slot)
       if (O[n] !== v.id) { O[n] = v.id; const C = m.instanceColor.array; C[n * 3] = v.col.r; C[n * 3 + 1] = v.col.g; C[n * 3 + 2] = v.col.b; dirtySlot(m.instanceColor, n); }
     }
-    for (const k in MESH) { const m = MESH[k]; if (!m.count) continue; const q = m.instanceMatrix; q.clearUpdateRanges(); q.addUpdateRange(0, m.count * 16); q.needsUpdate = true; }   // only the slots in use, and nothing for a model with no vehicle on the road
+    pools.upload();
     if (SIGN) { SIGN.count = MESH.bus.count; SIGN_O.count = MESH.busOld.count; SIGN_T.count = MESH.teamBus.count; }
     DECAL.count = MESH.apePol.count; CART_DECAL.count = MESH.carretto.count;
     if (occ) occ.occupantsEnd();
@@ -1750,7 +1821,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     spawnNamed: (name, dmin = 25, dmax = 120) => spawnOffscreen(name, dmin, dmax),   // one of a type out of view near the lapa: for the capture and test tools (through the debug handle)
     vehicles: vs, vehicleY: baseY, arrotini: arrotini.list, bindClock: arrotini.bindClock,   // src/audio/city-audio.js: the vehicles to hear, and the knife-grinders (each on duty has x, z, h and v, his vehicle once he is near enough to have one); bindClock(game.time): they work the DAY hours, 04:00 to 19:00
     prepareNear(x, z) {   // the player is on foot at (x, z): have the whole model ready for the families close by
-      for (const v of vs) { const id = v.ty.model; if (FULL[id] && !whole[id] && Math.abs(v.x - x) < 25 && Math.abs(v.z - z) < 25) prebake(id, g => { whole[id] ||= g; }); }
+      for (const v of vs) { const id = v.ty.model; if (VEHICLE_FAMILIES[id] && !whole[id] && Math.abs(v.x - x) < 25 && Math.abs(v.z - z) < 25) prebake(id, g => { whole[id] ||= finish(id, g); }); }
     },
     // what another player's stolen street vehicle looks like (src/online/remotes.js): the same geometry and material as the one taken, nothing removed from the street
     streetLook(model) {
@@ -1772,7 +1843,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
       const deckY = v.route[0]?.br ? topY(v.x, v.z) : NaN;
       const y = Number.isFinite(deckY) ? deckY : groundY(v.x, v.z);
-      const stolen = { model, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: FULL[model] ? FULL[model]() : plain(model), material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
+      const stolen = { model, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: plain(model), material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
       // taking a patrol's car brings the police (at least three sirens); taking a picciotto's scooter counts with his quarter, not with them
       if (v.cop && v.cop.mob) dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind: 'steal', amt: 8 } }));
       else if (v.cop || model === 'polizia' || model === 'carab' || model === 'apePol') police.chaos('steal');

@@ -123,7 +123,7 @@ export class Kit {
         _D.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const len = _D.length(); if (len < 1e-5) return;
         _Q.setFromUnitVectors(_Y, _D.multiplyScalar(1 / len));
         const m = new THREE.Matrix4().compose(_V.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), _Q, _S.set(1, 1, 1));
-        kit.addM(name, mat, cyl(r, r2, len, seg), m.premultiply(parent));
+        kit.addM(name, mat, cyl(r, r2, len, kit.compact ? 4 : seg, !!kit.compact), m.premultiply(parent));
       },
       child(x, y, z, rx = 0, ry = 0, rz = 0) {
         const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1));

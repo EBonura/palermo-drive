@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createMarkingGeometries, crossingHasPaint, generateMarkingBatches, MARKING_CATALOG, paintRoadStrip, paintZebraCrossing } from '../../src/signage/markings.js';
+import { createMarkingGeometries, crossingHasPaint, generateMarkingBatches, MARKING_CATALOG, goreChevron, paintedSpan, paintRoadStrip, paintZebraCrossing } from '../../src/signage/markings.js';
 
 const roads = [{
   k: 'residential', w: 8, l: 2, o: 0, pk: 'pq',
@@ -82,5 +82,17 @@ for (const corners of crestQuads) {
   const [a, b, c] = corners;
   assert.ok((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > 0);
 }
+
+const main = { x0: 0, z0: 0, x1: 0, z1: 40, hw: 4 };
+const gore = goreChevron(10, 25, 1, 4, main, 3, () => true);
+assert.ok(gore.ax > 4 && gore.bx < 7 && gore.mx > gore.ax && gore.mx < gore.bx);
+assert.ok(gore.mz < 25 && gore.az === gore.bz, 'apex faces the join');
+const reversed = goreChevron(10, 25, 1, 4, { ...main, z0: 40, z1: 0 }, 3, () => true);
+assert.deepEqual(reversed, gore, 'way direction independent');
+assert.equal(goreChevron(10, 25, 1, 4, main, 3, x => x < 6), null, 'no isolated wing on a median');
+assert.equal(goreChevron(10, 45, 1, 4, main, 3, () => true), null, 'no extension beyond a bend');
+assert.equal(paintedSpan(0, 5, 3, 5, (x,z) => z < 5.1), false, 'check both paint edges');
+assert.equal(paintedSpan(0, 5, 3, 5, x => Math.abs(x-1.5) > .3), false, 'no bridging islands');
+assert.equal(paintedSpan(0, 5, 6, 5, () => true), false, 'no bridging skipped bars');
 
 console.log('Signage markings passed: deterministic road paint, signals, crossings, arrows, parking, terrain projection and batched geometry.');

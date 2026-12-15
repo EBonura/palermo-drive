@@ -1,3 +1,4 @@
+import { cyclePanel, saddle, finishCycle } from './cycle-panels.js';
 // Procedural low-poly builder for two-wheel vehicles (scooters, motorcycles, bicycles, e-scooters).
 // Coordinate convention matches Palermo Drive vehicle rigs:
 // origin on the ground (y = 0) under the middle of the vehicle, +z forward, +x left, +y up.
@@ -62,9 +63,9 @@ function clamp(value, min, max) {
 }
 
 function createBuilderContext(model, options) {
-  // lite: the traffic's version (src/vehicles/traffic-geometry.js), seen from a car's distance, dozens at once: round parts with half the sides, tyres with a
+  // lite: the traffic's version (src/vehicles/traffic-geometry.js), seen from a car's distance, dozens at once: round parts with fewer sides, tyres with a
   // four-sided section, no rim rings and none of the parts under 4 cm. The Garage's and the player's are built whole.
-  const lite = !!options.lite, sides = n => lite ? Math.max(4, Math.min(8, Math.round(n / 2))) : n;
+  const lite = !!options.lite, sides = n => lite ? Math.max(4, Math.min(10, Math.round(n * .7))) : n;
   const geometries = new Set();
   const materials = new Set();
 
@@ -109,6 +110,7 @@ function createBuilderContext(model, options) {
     indicator: makeMat('#e89a26', { roughness: 0.28, metalness: 0.08, emissive: '#ff8a16', emissiveIntensity: 0.35 }),
   };
 
+  for(const [key,mat] of Object.entries(mats)) mat.userData.cycleSurface=key;
   // Every primitive is immutable after attachment. Keep identical parts within
   // a rig on the same buffers so one rig owns and disposes each geometry once.
   const primitives = new Map();
@@ -128,6 +130,7 @@ function createBuilderContext(model, options) {
   }
 
   function addBox(parent, w, h, d, mat, pos = [0, 0, 0], rot = [0, 0, 0]) {
+    if (lite && mat===mats.seat) return addMesh(parent,saddle(w,h,d),mat,pos,rot);
     const geometry = primitive(`box|${w}|${h}|${d}`, () => new THREE.BoxGeometry(w, h, d));
     return addMesh(lite && Math.max(w, h, d) < 0.04 ? new THREE.Group() : parent, geometry, mat, pos, rot);   // (lite: a tiny part is made, for whoever names or turns it, and not attached)
   }
@@ -155,7 +158,7 @@ function createBuilderContext(model, options) {
     const length = dir.length();
     if (length < 1e-5) return null;
     const mid = a.clone().add(b).multiplyScalar(0.5);
-    const geo = trackGeo(cylinder(radius, radius, length, lite ? 8 : segs));   // (lite: four sides, through sides())
+    const geo = trackGeo(cylinder(radius, radius, length, lite ? 8 : segs));
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.copy(mid);
     mesh.quaternion.setFromUnitVectors(UP, dir.normalize());
@@ -172,8 +175,8 @@ function buildWheel(ctx, wheelGroup, model, isFront) {
   const bicycle = category === 'bicycle', electric = category === 'e-scooter';
   const tireTube = bicycle ? Math.max(0.014, w * 0.48) : Math.min(w * 0.48, r * 0.34);
   const majorR = r - tireTube;
-  const addRing = (radius, tube, rings, segments, material) => ctx.lite && material !== mats.rubber ? null :   // (lite: the tyre only, a four-sided section round ten sides)
-    addMesh(wheelGroup, ctx.lite ? new THREE.TorusGeometry(radius, tube, 4, 10).rotateY(PI / 2) : new THREE.TorusGeometry(radius, tube, rings, segments).rotateY(PI / 2), material);
+  const addRing = (radius, tube, rings, segments, material) =>
+    addMesh(wheelGroup, ctx.lite ? new THREE.TorusGeometry(radius, tube, material===mats.rubber ? 6 : 3, bicycle ? 22 : 18).rotateY(PI / 2) : new THREE.TorusGeometry(radius, tube, rings, segments).rotateY(PI / 2), material);
   addRing(majorR, tireTube, bicycle || electric ? 8 : 10, electric ? 18 : 22, mats.rubber);
 
   if (bicycle) {
@@ -191,7 +194,7 @@ function buildWheel(ctx, wheelGroup, model, isFront) {
     }
 
     // One instanced draw per wheel keeps the fine wire spokes inexpensive.
-    const spokeCount = ctx.lite ? 3 : 8;
+    const spokeCount = ctx.lite ? 11 : 8;
     const spokeGeometry = ctx.trackGeo(new THREE.BoxGeometry(ctx.lite ? 0.008 : 0.004, ctx.lite ? 0.008 : 0.004, (majorR - tireTube * 0.8) * 2));
     const spokes = new THREE.InstancedMesh(spokeGeometry, mats.chrome, spokeCount);
     const spokeTransform = new THREE.Object3D();
@@ -259,14 +262,22 @@ function buildScooter(ctx, rig, model) {
   addCyl(lean, 0.032, 0.032, 0.26, 8, mats.chrome, [0.13, r + 0.16, -halfWb + 0.06], [0.22, 0, 0]);
 
   if (model.id === 'urban-scooter') {
-    // Vespa-inspired curved leg shield (stepped curved apron)
-    addBox(lean, W * 0.56, 0.34, 0.08, mats.frame, [0, deckY + 0.20, halfWb - 0.14], [-0.28, 0, 0]);
-    addBox(lean, W * 0.52, 0.32, 0.08, mats.frame, [0, deckY + 0.48, halfWb - 0.22], [-0.14, 0, 0]);
+    if(ctx.lite) {
+      ctx.addMesh(lean, cyclePanel([[-.29,.39,.154,.282],[-.24,.375,.195,.329],[-.185,.327,.211,.339],[-.117,.205,.204,.219],[-.082,.098,.161,.098]]),mats.frame,[0,deckY,halfWb]);
+    } else {
+      // Vespa-inspired curved leg shield (stepped curved apron)
+      addBox(lean, W * 0.56, 0.34, 0.08, mats.frame, [0, deckY + 0.20, halfWb - 0.14], [-0.28, 0, 0]);
+      addBox(lean, W * 0.52, 0.32, 0.08, mats.frame, [0, deckY + 0.48, halfWb - 0.22], [-0.14, 0, 0]);
+    }
     // Front horn-cast tie
     addBox(lean, 0.12, 0.44, 0.09, mats.accent, [0, deckY + 0.36, halfWb - 0.15], [-0.2, 0, 0]);
-    // Bulbous rear side cowls
-    addSphere(lean, 0.24, 12, 10, mats.frame, [0, deckY + 0.28, -halfWb + 0.18], [0.95, 0.85, 1.85]);
-    addBox(lean, W * 0.56, 0.24, 0.62, mats.frame, [0, deckY + 0.26, -halfWb + 0.22]);
+    if(ctx.lite) {
+      ctx.addMesh(lean,cyclePanel([[-.926,.531,.054,.072],[-.816,.533,.158,.161],[-.61,.503,.232,.201],[-.422,.502,.238,.222],[-.235,.522,.168,.206],[-.106,.498,.132,.174],[-.024,.48,.108,.118]],12,.79),mats.frame);
+    } else {
+      // Bulbous rear side cowls
+      addSphere(lean, 0.24, 12, 10, mats.frame, [0, deckY + 0.28, -halfWb + 0.18], [0.95, 0.85, 1.85]);
+      addBox(lean, W * 0.56, 0.24, 0.62, mats.frame, [0, deckY + 0.26, -halfWb + 0.22]);
+    }
     // Stepped retro saddle
     addBox(lean, 0.28, 0.11, 0.62, mats.seat, [0, 0.74, -0.24]);
     // Chrome rear grab rail
@@ -279,7 +290,7 @@ function buildScooter(ctx, rig, model) {
     addBox(lean, 0.10, 0.07, 0.04, mats.taillight, [0, 0.64, -L / 2 + 0.12]);
   } else if (model.id === 'sport-scooter') {
     // Sharp angular front fairing & beak
-    addBox(lean, W * 0.54, 0.48, 0.22, mats.frame, [0, deckY + 0.36, halfWb - 0.14], [-0.36, 0, 0]);
+    if(!ctx.lite)addBox(lean, W * 0.54, 0.48, 0.22, mats.frame, [0, deckY + 0.36, halfWb - 0.14], [-0.36, 0, 0]);
     addBox(lean, W * 0.36, 0.12, 0.28, mats.accent, [0, deckY + 0.24, halfWb + 0.02], [0.15, 0, 0]);
     // Twin sport headlights integrated in fairing
     addBox(lean, 0.10, 0.06, 0.04, mats.headlight, [0.10, deckY + 0.42, halfWb - 0.01], [-0.3, 0, 0]);
@@ -289,7 +300,8 @@ function buildScooter(ctx, rig, model) {
     // Center tunnel spine
     addBox(lean, 0.15, 0.14, wb * 0.42, mats.accent, [0, deckY + 0.09, 0.06]);
     // Sharp tapered rear tail
-    addBox(lean, W * 0.46, 0.24, 0.78, mats.frame, [0, deckY + 0.30, -halfWb + 0.24], [0.12, 0, 0]);
+    if(ctx.lite) ctx.addMesh(lean,cyclePanel([[-.933,.68,.092,.064],[-.69,.658,.184,.124],[-.488,.615,.192,.157],[-.212,.531,.162,.182],[-.041,.477,.137,.121]]),mats.frame);
+    else addBox(lean, W * 0.46, 0.24, 0.78, mats.frame, [0, deckY + 0.30, -halfWb + 0.24], [0.12, 0, 0]);
     addBox(lean, W * 0.48, 0.08, 0.56, mats.accent, [0, deckY + 0.18, -0.02]);
     // Split sport saddle
     addBox(lean, 0.27, 0.10, 0.38, mats.seat, [0, 0.76, -0.14]);
@@ -301,10 +313,12 @@ function buildScooter(ctx, rig, model) {
     addBox(lean, 0.16, 0.05, 0.04, mats.taillight, [0, 0.72, -L / 2 + 0.06]);
   } else {
     // delivery-scooter: practical leg shield, windscreen, wide mirrors, rear thermal cargo box
-    addBox(lean, W * 0.54, 0.54, 0.12, mats.frame, [0, deckY + 0.34, halfWb - 0.14], [-0.22, 0, 0]);
+    if(ctx.lite)ctx.addMesh(lean,cyclePanel([[-.281,.753,.134,.135],[-.194,.673,.182,.247],[-.118,.562,.211,.286],[-.054,.481,.181,.166],[-.024,.431,.078,.093]]),mats.frame,[0,0,halfWb]);
+    else addBox(lean, W * 0.54, 0.54, 0.12, mats.frame, [0, deckY + 0.34, halfWb - 0.14], [-0.22, 0, 0]);
     addBox(lean, 0.42, 0.36, 0.02, mats.glass, [0, 1.18, halfWb - 0.18], [-0.18, 0, 0]);
     // Rear body & utility seat
-    addBox(lean, W * 0.48, 0.24, 0.62, mats.frame, [0, deckY + 0.28, -halfWb + 0.28]);
+    if(ctx.lite)ctx.addMesh(lean,cyclePanel([[-.805,.604,.083,.071],[-.652,.59,.184,.138],[-.391,.554,.194,.169],[-.138,.53,.143,.158],[-.028,.457,.122,.124]]),mats.frame);
+    else addBox(lean, W * 0.48, 0.24, 0.62, mats.frame, [0, deckY + 0.28, -halfWb + 0.28]);
     addBox(lean, 0.28, 0.10, 0.42, mats.seat, [0, 0.76, -0.06]);
     // Rear tubular cargo rack
     addBox(lean, 0.46, 0.03, 0.48, mats.dark, [0, 0.76, -halfWb + 0.04]);
@@ -334,7 +348,7 @@ function buildScooter(ctx, rig, model) {
 
   // Front fork & mudguard (children of fork, centered at z = +wheelbase/2)
   addForkLegPair(ctx, fork, [0.07, r, 0], [0.07, 0.94, -0.14], 0.022, mats.alloy);
-  addBox(fork, model.wheelWidth + 0.05, 0.04, r * 1.4, mats.frame, [0, r * 2 + 0.03, 0.02], [-0.15, 0, 0]);
+  if(!ctx.lite)addBox(fork, model.wheelWidth + 0.05, 0.04, r * 1.4, mats.frame, [0, r * 2 + 0.03, 0.02], [-0.15, 0, 0]);
 
   // Handlebar assembly (child of fork)
   const halfBarW = model.riderAnchors.leftHand[0];
@@ -395,9 +409,14 @@ function buildMotorcycle(ctx, rig, model) {
       addTube(lean, [x, 0.72, halfWb - 0.28], [x, 0.72, -0.16], 0.016, mats.accent);
       addTube(lean, [x, 0.72, -0.16], [x * 0.8, 0.84, -halfWb + 0.04], 0.015, mats.dark);
     }
-    // Sculpted angular fuel tank
-    addBox(lean, 0.34, 0.22, 0.48, mats.frame, [0, 0.86, 0.14], [0.14, 0, 0]);
-    addBox(lean, 0.38, 0.14, 0.26, mats.accent, [0, 0.80, 0.26], [-0.22, 0, 0]);
+    if(ctx.lite) {
+      ctx.addMesh(lean,cyclePanel([[-.14,.818,.082,.066],[-.066,.86,.149,.118],[.105,.887,.192,.157],[.236,.903,.197,.132],[.36,.889,.141,.108],[.421,.863,.076,.067]],12,.71),mats.frame);
+      for(const s of [-1,1])ctx.addMesh(lean,cyclePanel([[-.116,.01,.022,.015],[.022,0,.053,.072],[.132,.04,.011,.099]],8),mats.accent,[s*.158,.788,.255]);
+    } else {
+      // Sculpted angular fuel tank
+      addBox(lean, 0.34, 0.22, 0.48, mats.frame, [0, 0.86, 0.14], [0.14, 0, 0]);
+      addBox(lean, 0.38, 0.14, 0.26, mats.accent, [0, 0.80, 0.26], [-0.22, 0, 0]);
+    }
     // Radiator
     addBox(lean, 0.30, 0.22, 0.05, mats.dark, [0, r + 0.26, 0.34], [-0.25, 0, 0]);
     // Minimalist saddle & short tail
@@ -413,11 +432,14 @@ function buildMotorcycle(ctx, rig, model) {
     addBox(lean, 0.12, 0.04, 0.03, mats.taillight, [0, 0.88, -0.76]);
   } else if (model.id === 'sport-moto') {
     // Full aerodynamic side fairings & belly pan
-    addBox(lean, 0.42, 0.42, 0.68, mats.frame, [0, r + 0.24, 0.26], [-0.12, 0, 0]);
+    if(ctx.lite) ctx.addMesh(lean,cyclePanel([[-.174,.483,.137,.138],[-.021,.51,.203,.237],[.238,.539,.22,.274],[.41,.616,.192,.216],[.55,.695,.115,.098]]),mats.frame);
+    else addBox(lean, 0.42, 0.42, 0.68, mats.frame, [0, r + 0.24, 0.26], [-0.12, 0, 0]);
     addBox(lean, 0.34, 0.14, 0.62, mats.accent, [0, r - 0.02, 0.12]);
     // Sharp aerodynamic nose cowl & tinted bubble windscreen
-    addBox(lean, 0.36, 0.28, 0.42, mats.frame, [0, 0.82, halfWb - 0.06], [-0.35, 0, 0]);
-    addBox(lean, 0.28, 0.24, 0.32, mats.smokedGlass, [0, 1.00, halfWb - 0.18], [-0.62, 0, 0]);
+    if(ctx.lite) ctx.addMesh(lean,cyclePanel([[-.342,.854,.12,.077],[-.203,.873,.185,.139],[-.052,.829,.204,.153],[.097,.8,.17,.089],[.158,.774,.064,.048]]),mats.frame,[0,0,halfWb]);
+    else addBox(lean, 0.36, 0.28, 0.42, mats.frame, [0, 0.82, halfWb - 0.06], [-0.35, 0, 0]);
+    if(ctx.lite) ctx.addMesh(lean,cyclePanel([[-.327,1.114,.104,.018],[-.206,1.061,.15,.027],[-.045,.949,.15,.023],[.014,.891,.116,.022]]),mats.smokedGlass,[0,0,halfWb]);
+    else addBox(lean, 0.28, 0.24, 0.32, mats.smokedGlass, [0, 1.00, halfWb - 0.18], [-0.62, 0, 0]);
     // Twin integrated headlights
     addBox(lean, 0.11, 0.045, 0.03, mats.headlight, [0.10, 0.78, halfWb + 0.14], [-0.35, 0, 0]);
     addBox(lean, 0.11, 0.045, 0.03, mats.headlight, [-0.10, 0.78, halfWb + 0.14], [-0.35, 0, 0]);
@@ -425,8 +447,8 @@ function buildMotorcycle(ctx, rig, model) {
     addSphere(lean, 0.22, 12, 10, mats.frame, [0, 0.88, 0.12], [0.90, 0.70, 1.25]);
     // High-set racing seat & sharp tail cowl
     addBox(lean, 0.23, 0.07, 0.34, mats.seat, [0, 0.80, -0.26]);
-    addBox(lean, 0.22, 0.14, 0.46, mats.frame, [0, 0.92, -0.62], [0.24, 0, 0]);
-    addBox(lean, 0.16, 0.05, 0.18, mats.accent, [0, 0.99, -0.68], [0.24, 0, 0]);
+    if(!ctx.lite) addBox(lean, 0.22, 0.14, 0.46, mats.frame, [0, 0.92, -0.62], [0.24, 0, 0]);
+    if(!ctx.lite) addBox(lean, 0.16, 0.05, 0.18, mats.accent, [0, 0.99, -0.68], [0.24, 0, 0]);
     // Upswept sport exhaust
     addCyl(lean, 0.055, 0.038, 0.52, 10, mats.alloy, [-0.18, r + 0.20, -0.44], [PI / 2 - 0.44, 0, 0]);
     // Taillight
@@ -447,8 +469,9 @@ function buildMotorcycle(ctx, rig, model) {
       addBox(lean, 0.36, 0.016, 0.26, mats.chrome, [0, r + 0.18 + i * 0.04, 0.06]);
     }
     // Teardrop fuel tank with chrome knee pads
-    addSphere(lean, 0.21, 12, 10, mats.frame, [0, 0.85, 0.14], [0.85, 0.68, 1.38]);
-    addBox(lean, 0.37, 0.10, 0.24, mats.accent, [0, 0.84, 0.16]);
+    if(ctx.lite) ctx.addMesh(lean,cyclePanel([[-.164,.84,.079,.064],[-.042,.856,.146,.121],[.144,.866,.179,.139],[.306,.86,.161,.121],[.41,.85,.064,.067]],10,.91),mats.frame);
+    else addSphere(lean, 0.21, 12, 10, mats.frame, [0, 0.85, 0.14], [0.85, 0.68, 1.38]);
+    if(!ctx.lite) addBox(lean, 0.37, 0.10, 0.24, mats.accent, [0, 0.84, 0.16]);
     // Flat ribbed bench seat
     addBox(lean, 0.26, 0.10, 0.72, mats.seat, [0, 0.76, -0.34]);
     // Chrome twin megaphone exhaust pipes (left & right)
@@ -472,7 +495,7 @@ function buildMotorcycle(ctx, rig, model) {
   const forkColor = model.id === 'sport-moto' ? mats.accent : mats.chrome;
   addForkLegPair(ctx, fork, [0.10, r, 0], [0.10, forkTopY, forkTopZ], 0.022, forkColor);
   addBox(fork, 0.24, 0.04, 0.06, mats.dark, [0, forkTopY - 0.02, forkTopZ]);
-  addBox(fork, model.wheelWidth + 0.03, 0.03, r * 1.15, model.id === 'classic-moto' ? mats.chrome : mats.frame, [0, r * 2 + 0.025, 0.02], [-0.18, 0, 0]);
+  if(!ctx.lite)addBox(fork, model.wheelWidth + 0.03, 0.03, r * 1.15, model.id === 'classic-moto' ? mats.chrome : mats.frame, [0, r * 2 + 0.025, 0.02], [-0.18, 0, 0]);
 
   // Handlebar (child of fork)
   const halfBarW = model.riderAnchors.leftHand[0];
@@ -517,8 +540,8 @@ function buildBicycle(ctx, rig, model) {
     // Step-through low second tube instead of high top tube
     addTube(lean, [0, bb[1] + 0.12, bb[2] - 0.04], [0, headBot[1] + 0.08, headBot[2] - 0.03], tubeR * 0.9, mats.frame);
     // Mudguards / fenders
-    addBox(lean, model.wheelWidth + 0.02, 0.018, r * 1.35, mats.accent, [0, r * 2 + 0.025, -halfWb - 0.04], [0.22, 0, 0]);
-    addBox(fork, model.wheelWidth + 0.02, 0.018, r * 1.25, mats.accent, [0, r * 2 + 0.025, 0.02], [-0.22, 0, 0]);
+    if(!ctx.lite)addBox(lean, model.wheelWidth + 0.02, 0.018, r * 1.35, mats.accent, [0, r * 2 + 0.025, -halfWb - 0.04], [0.22, 0, 0]);
+    if(!ctx.lite)addBox(fork, model.wheelWidth + 0.02, 0.018, r * 1.25, mats.accent, [0, r * 2 + 0.025, 0.02], [-0.22, 0, 0]);
     // Rear rack
     addBox(lean, 0.15, 0.016, 0.38, mats.alloy, [0, r * 2 + 0.08, -halfWb - 0.02]);
     for (const s of [-1, 1]) {
@@ -774,10 +797,11 @@ export function buildTwoWheeler(modelId, options = {}) {
     buildEScooter(ctx, rigGroups, model);
   }
 
+  if (ctx.lite) finishCycle(ctx,rigGroups,model);
   const plateWidth = model.category === 'motorcycle' || model.category === 'scooter' ? 0.2 : 0.14;
   const plateHeight = model.category === 'motorcycle' || model.category === 'scooter' ? 0.06 : 0.05;
   const plateText = options.plateText || generatePlateText(options.vehicleId || model.id);
-  const plates = attachLicensePlatePair(lean, plateText, {
+  const plates = options.plates === false ? null : attachLicensePlatePair(lean, plateText, {
     width: plateWidth, height: plateHeight,
     front: { x: 0, y: Math.max(0.42, model.dimensions[1] * 0.48), z: model.wheelbase * 0.5 + 0.14 },
     rear: { x: 0, y: Math.max(0.38, model.dimensions[1] * 0.3), z: -model.dimensions[2] * 0.5 - 0.035 },

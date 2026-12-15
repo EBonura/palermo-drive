@@ -25,7 +25,21 @@ function layout(pos, idx) {
     sorted[j] = idx[i]; sorted[j+1] = idx[i+1]; sorted[j+2] = idx[i+2];
     put[part] += 3;
   }
-  return { start, count, idx: sorted };
+  // A grid vertex occurs in up to six triangle corners. Build one
+  // compact list per cell, keeping shared edges in both neighbours.
+  // Reuse the temporary input index and the write cursors as scratch.
+  const seen = new Uint8Array(pos.length / 3);
+  let next = 0;
+  for (let i = 0; i < used; i++) {
+    for (let j = start[i]; j < put[i]; j++) {
+      const vertex = sorted[j];
+      if (seen[vertex] === i + 1) continue;
+      seen[vertex] = i + 1;
+      idx[next++] = vertex;
+    }
+    put[i] = next;
+  }
+  return { start, count, idx: sorted, vertices: idx.slice(0, next), ends: put };
 }
 
 export function gridParts(n, pos, makeIndex) {
@@ -34,11 +48,13 @@ export function gridParts(n, pos, makeIndex) {
   // Transfer only independent buffers. Heights and origins vary by tile.
   const start = template.start.slice(), count = template.count.slice(), idx = template.idx.slice();
   const boxes = new Float32Array(start.length * 6);
+  const { vertices, ends } = template;
+  let j = 0;
   for (let i = 0; i < start.length; i++) {
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity, top = -Infinity, bottom = Infinity;
-    const end = start[i] + count[i];
-    for (let j = start[i]; j < end; j++) {
-      const k = idx[j] * 3, x = pos[k], y = pos[k+1], z = pos[k+2];
+    const end = ends[i];
+    for (; j < end; j++) {
+      const k = vertices[j] * 3, x = pos[k], y = pos[k+1], z = pos[k+2];
       if (x < x0) x0 = x;
       if (x > x1) x1 = x;
       if (z < z0) z0 = z;

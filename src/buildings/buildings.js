@@ -6,6 +6,9 @@
 // alpha-tested mesh (balcony railings).
 import { sliceOver } from '../core/slice.js';
 import * as THREE from 'three';
+import { CASSARO } from '../render/cassaro.js';
+import { speronePanel } from './sperone.js';
+import { coreCount, coreBay } from './estate-cores.js';
 import { compactIds } from '../render/compact.js';
 import { D, HAS_NEAR, groundY, proj, pairs, signedArea, rng, inPoly } from '../core/core.js';
 import SPECS from '../../assets/facades/specs.js';
@@ -13,26 +16,32 @@ import { STYLE_FIX, ovestLook } from '../city/height-fix-ovest.js';
 import { NIGHT } from '../environment/daynight.js'; // [day/night] shared uniform: share of lit windows (0 by day)
 import { ZONES, zoneAt, floorsAt, applyDistrictHeights } from '../city/districts.js';
 import { PUB_ROUTES } from '../streetlife/pub-routes.js';
-import { T, LAYERS, LID, GROUP_SPAN, GMAP, UPGRP, paintLayer, releaseLayerCanvases } from './atlas-layers.js';   // the painters of the wall atlas (they run in the work pool's workers too)
+import { PLINTH_RAILS, T, LAYERS, LID, GROUP_SPAN, GMAP, UPGRP, paintLayer, releaseLayerCanvases } from './atlas-layers.js';   // the painters of the wall atlas (they run in the work pool's workers too)
 import { PHOTO_COL } from './photo-colours.js';
 import { SCHOOL_IDS } from './schools-ids.js';   // the buildings of the school plots: school ground floors (src/landmarks/lmc-schools.js)
-import { MIPS, newMips, mipLayer, flipInto } from './atlas-task.js';
+import { atlasPlan } from './atlas-plan.js';
+import { MIPS, newMips, mipLayer, flipInto, applyAtlasChunk } from './atlas-task.js';
 import { workersDrawLikePage } from '../workers/probe.js';
 import { makeClutter, HABIT, CLUTTER } from './clutter.js';
 import { KIT_UV } from './clutter-kit.js';
+import { fitVillaFloors, villaBays, isVillaZone } from './villa-bays.js';
 import { IND_ROOF, indRoof } from './ind-roofs.js';   // saw-tooth and vaulted roofs of a few halls (northern industrial zone)
 import { ROOF_RC, ROOF_FLAT, ROOF_RIB } from '../city/roof-fix-aerial.js';   // roofs read off the aerial
 import { roofWant, OLDZ } from '../city/roof-want.js';   // the roof decision, shared with the low ring and the far city
 import { indPitch, indAt } from '../city/ind-zones.js';   // which sheds get a pitched metal roof (red on the aerial, or mapped as gabled)
-import { ROOFS, fitRing, ringSlopes, coppiTint, simplifyRing, makeTerrace, chimneys } from './roofs.js';   // old-town coppi roofs round blocks and courtyards, terrace life (src/buildings/roofs.js)   // AC units, dishes, pots and washing on the balconies and walls
+import { ROOFS, fitRing, ringSlopes, hipSlopes, coppiTint, simplifyRing, makeTerrace, chimneys } from './roofs.js';   // old-town coppi roofs round blocks and courtyards, terrace life (src/buildings/roofs.js)   // AC units, dishes, pots and washing on the balconies and walls
 import * as workPool from '../workers/work-pool.js';
 const PUB_DOORS = Object.values(PUB_ROUTES).map(r => r.door);   // the pubs' hand-built fronts (src/streetlife/pub-fronts.js) doors: see pubSign below
 
 const CL = makeClutter({ KIT: LID.kit, BLANK: LID.blank, col: c => new THREE.Color(c) });
 const TER = makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF: KIT_UV.leaf });   // [rooftops] terrace life: casotti, tank clusters, aerials, dishes, solar heaters, washing (src/buildings/roofs.js)
 const RC = new THREE.Color(), ROOF_BASE_FLAT = new THREE.Color('#d3ccbf'), ROOF_BASE_TILE = new THREE.Color('#7d7f80'); const ROOF_BASE_METAL = new THREE.Color('#a9aeb0');   // roof tints: the photo colour over the base colour of the roof texture
+const SHEET_TINT = new THREE.Color(ROOF_BASE_FLAT.r / ROOF_BASE_METAL.r, ROOF_BASE_FLAT.g / ROOF_BASE_METAL.g, ROOF_BASE_FLAT.b / ROOF_BASE_METAL.b);
 const GRPV = Array.from({ length: 64 }, () => new THREE.Vector2(0, 1));
-GROUP_SPAN.forEach((s, i) => GRPV[i].set(s[0], s[1]));   // uGrp[index] = (first layer, count)
+// Negative counts select ordered ground-floor strips. Keep GROUP_SPAN
+// positive for CPU clients and for tests of the actual atlas bounds.
+const orderedShops = new Set([LID.g_sub, LID.g_shops, LID.pwg, LID.og_shop]);
+GROUP_SPAN.forEach(([first, count], i) => GRPV[i].set(first, orderedShops.has(i+200) ? -count : count));
 // Build the 2D-array texture once (a generator that yields per layer, so the world streamer can warm it up in slices).
 // Its pixels (61 MB of JavaScript memory, 20 more for the mipmaps) are dropped once they are on the GPU; a lost GL context takes them with it (phones can do this in the background), so they are drawn again on restore. The layers are seeded: the same pixels come back.
 //
@@ -56,18 +65,18 @@ function* paintAtlas(data, mips, only) {   // only: the numbers of the layers to
   }
   cv.width = cv.height = 0; releaseLayerCanvases();   // the painters' canvases: made again if a lost GL context paints the atlas again
 }
-// The same atlas painted by the work pool: slices of ATLAS_SLICE layers go to the idle workers and come back as finished pixels (and mip levels) to be copied into place; the main thread only waits.
-// It waits on the promise of the slices: handed that, the scheduler of the world leaves this task alone until they are back (src/city/world.js runTasks). Asking every turn whether they were back kept the
-// scheduler on this task for the whole of the building time of each frame, and the tiles behind it got none until the atlas was done.
-const ATLAS_SLICE = 8;
+// Pool and page write disjoint layers. Keep the per-layer scheduler
+// yields and wait for outstanding work before any whole-atlas retry.
 function* paintAtlasInPool(data, mips) {
-  let failed = null; const mine = [], jobs = [];
-  for (let from = 0; from < LAYERS.length; from += ATLAS_SLICE) {
-    jobs.push(workPool.run('atlas', { from, to: Math.min(from + ATLAS_SLICE, LAYERS.length), mips: !!mips }).then(r => {
-      data.set(r.data, r.from * T * T * 4); mine.push(...r.left);
-      if (mips) mips.forEach((m, l) => m.data.set(r.mips[l], r.from * m.w * m.w * 4));
-    }).catch(e => { failed = e; }));
-  }
+  let failed = null;
+  const mine = [], plan = atlasPlan(LAYERS);
+  const jobs = plan.jobs.map(({from,to}) =>
+    workPool.run('atlas', { from, to, mips: !!mips }).then(r => {
+      applyAtlasChunk(data, mips, r);
+      mine.push(...r.left);
+    }).catch(e => { failed = e; })
+  );
+  if (plan.page.length) yield* paintAtlas(data, mips, plan.page);
   yield Promise.all(jobs);
   if (failed) return false;
   if (mine.length) yield* paintAtlas(data, mips, mine.sort((a, c) => a - c));   // the layers a worker's canvas would not draw like the page's: text and clipping
@@ -99,6 +108,7 @@ function* buildAtlasIter() {
 
 function atlasMaterial(tex, cutout) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0, side: cutout ? THREE.DoubleSide : THREE.FrontSide, alphaTest: cutout ? 0.45 : 0 });
+  if (!cutout) m.userData.cassaro = 'facade';
   m.onBeforeCompile = sh => {
     sh.uniforms.uTex = { value: tex };
     sh.uniforms.uWin = NIGHT.win; sh.uniforms.uGrp = { value: GRPV };
@@ -109,18 +119,46 @@ function atlasMaterial(tex, cutout) {
       .replace('#include <common>', '#include <common>\nuniform highp sampler2DArray uTex;\nuniform float uWin;\nuniform vec2 uGrp[64];\nvarying float vLayer;\nvarying vec2 vTileUv;\nvarying vec3 vWp;\nvarying float vNy;\nfloat bH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }')
       .replace('#include <color_fragment>', `
         float lay = floor(vLayer + 0.5);
-        if (lay >= 200.0) { vec2 gp = uGrp[int(lay - 200.0)]; lay = gp.x + floor(bH(floor(vTileUv) * 1.37 + 7.3) * gp.y); }   // a layer group: one variant per bay and floor
+        if (lay >= 200.0) {
+          vec2 gp = uGrp[int(lay - 200.0)];
+          if (gp.y == -4.0) {
+            // Keep the two pairs in their own half of every four-bay block.
+            // Reverse each pair independently, so a trade can never repeat
+            // after just one neighbour, even across block boundaries.
+            int bay = int(floor(vTileUv.x));
+            int flip = (bay >> (2 + ((bay >> 1) & 1))) & 1;
+            lay = gp.x + float((bay & 3) ^ flip);
+          } else if (gp.y == -8.0) {
+            // Preserve the established suburban sequence.
+            int bay = int(floor(vTileUv.x));
+            int block = bay >> 3;
+            int stride = 3 + ((block >> 1) & 2);
+            lay = gp.x + float((bay * stride + block * 2) & 7);
+          } else if (gp.y == 1.0) {
+            lay = gp.x;
+          } else {
+            lay = gp.x + floor(bH(floor(vTileUv) * 1.37 + 7.3) * gp.y);
+          }
+        }
         vec4 tc = texture(uTex, vec3(vTileUv, lay));
         float lum = dot(tc.rgb, vec3(0.3333));
         float vl = dot(vColor.rgb, vec3(0.3333)); // vColor is a vec4 since r180 (.rgb works on the old vec3 too)
         diffuseColor.rgb *= tc.rgb * mix(vec3(vl * 1.15), vColor.rgb, smoothstep(0.15, 0.32, lum));
         ${cutout ? 'diffuseColor.a *= tc.a;' : ''}
-        ${cutout ? '' : `{ float q = vWp.x + vWp.z;   // weathering in the world, from the noise layer: repainted and damp patches (R), rain streaks (G); walls only
-          float pn = texture(uTex, vec3(q * 0.025, vWp.y * 0.02, ${LID.wxnoise}.0)).r, dn = texture(uTex, vec3(q * 0.15, vWp.y * 0.01, ${LID.wxnoise}.0)).g;
-          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.94 + 0.2 * pn, 0.97 + 0.08 * pn, 1.08 - 0.22 * pn) * (1.0 - 0.18 * smoothstep(0.55, 0.85, dn)), 1.0 - abs(vNy)); }`}
+        ${cutout ? '' : `{ // Use explicit gradients so roof edges and wall edges keep the same mip level.
+          vec2 weather = vec2(vWp.x + vWp.z, vWp.y);
+          vec2 wx = dFdx(weather), wy = dFdy(weather);
+          if (abs(vNy) < 1.0) {
+            const vec2 wash = vec2(0.025, 0.02), streak = vec2(0.15, 0.01);
+            float pn = textureGrad(uTex, vec3(weather * wash, ${LID.wxnoise}.0), wx * wash, wy * wash).r;
+            float dn = textureGrad(uTex, vec3(weather * streak, ${LID.wxnoise}.0), wx * streak, wy * streak).g;
+            diffuseColor.rgb *= mix(vec3(1.0), vec3(0.94 + 0.2 * pn, 0.97 + 0.08 * pn, 1.08 - 0.22 * pn) * (1.0 - 0.18 * smoothstep(0.55, 0.85, dn)), 1.0 - abs(vNy));
+          }
+        }`}
         // [day/night] lit windows: the dark bluish glass texels glow warm, a random share of them (uWin, 0 by day) one bay at a time
         vec3 winGlow = vec3(0.0);
-        ${cutout ? '' : `if (uWin > 0.002 && lum < 0.16 && tc.b > tc.g * 1.09 && tc.b > tc.r * 1.5) {
+        ${cutout ? '' : `if (lay >= ${LID.blade_bar_0}.0 && lay <= ${LID.vetrina_3_0}.0) winGlow = tc.rgb * (.12 + .72*uWin);
+        else if (uWin > 0.002 && lum < 0.16 && tc.b > tc.g * 1.09 && tc.b > tc.r * 1.5) {
           vec3 cid = vec3(floor(vTileUv), lay + 37.0 * floor(vWp.x / 31.0) + 91.0 * floor(vWp.z / 29.0));
           float wh = fract(sin(dot(cid, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
           float tv = step(0.93, fract(wh * 7.31));
@@ -287,6 +325,9 @@ class NullGB {
 // Styles
 // =====================================================================================
 const C = c => new THREE.Color(c);
+const SHUTTERS = ['#446253','#344b48','#75543e','#526972','#5b6345'].map(c=>C(c));
+const SHADES = ['#982f29','#215950','#dba748','#3d5363','#ac502e'].map(c=>C(c));
+const HEM = C('#f6dead'), POT = C('#b75a38'), LEAF = C('#49632c'), FLOWER = C('#da335c');
 const CANOPY_GLASS = C('#8aa1ac');   // the glass of an entrance canopy (ocanopy)
 const PAL = {
   bar: ['#c2a878', '#b9a185', '#c9b087', '#bfa27a', '#cdb892', '#b49a72', '#d0b88c', '#c9a58a', '#d4b894'].map(C),
@@ -342,6 +383,7 @@ const STYLES = {
 };
 // The old town: which zones, the palette of its plaster (real albedo before the 1.3 of the build; terracotta, salmon, ochre, cream, grey), and its ground floors by kind of street.
 const CORE_Z = new Set(['corso', 'roma', 'old', 'centro', 'kalsa', 'alberg']), TILE_KEYS = new Set(['bar', 'n19', 'res', 'low', 'lib', 'fish']);
+const COASTAL_Z = new Set(['sferra', 'arenella', 'acquasanta', 'tn', 'mondello', 'valdesi', 'marine', 'isola', 'capaci']);
 const VILLA_Z = { mondello: 0.6, valdesi: 0.55, sferra: 0.45, arenella: 0.45, acquasanta: 0.45, favorita: 0.55, uditore: 0.35, rigano: 0.35, periph: 0.3, vsr: 0.3, medaglie: 0.3, cepsga: 0.3, rural: 0.4, monreale: 0.5, isola: 0.4, capaci: 0.4, bellolampo: 0.35, marine: 0.3 };   // [rooftops] share of small houses with a tiled roof, by zone   // [rooftops] the historic core, and the styles that are tiled there
 const TPAL = new Map();   // the plaster palette of a town zone as colours, for the houses of a long street wall (oldHouses)
 const OLD_PAL = ['#ae6a52', '#b87258', '#a46048', '#cb9a86', '#c48c7a', '#c9a064', '#d0aa70', '#bf9158', '#d6bf84', '#dcc896', '#d2b672', '#dcd1ba', '#d6cbb4', '#bcb09c', '#aea492', '#d0a99c', '#a2745a', '#b5b8a4', '#e4dfd2', '#c29c70', '#8f8474', '#9a8c7c'].map(C);
@@ -362,6 +404,8 @@ const TOWN_GROUND = {
   side: [['g_garage', 3.2], ['g_door2', 2.4], ['og_door', 1], ['g_shop_s', 1.2], ['g_bottega', .5], ['g_bar', .25], ['g_pane', .2], ['og_low', .8]],
   minor: [['g_garage', 3.6], ['g_door2', 2.8], ['og_door', 1.2], ['og_low', 1.2], ['g_shop_s', .4]],
 };
+const SHOP_SIGNS = {g_bar:'blade_bar',g_pane:'blade_pane',g_tabacchi:'blade_tabacchi',g_farm:'blade_farm'};
+const SHOP_REVEALS = new Set(['g_shop_s','g_shop_o','pw_shop','og_shop','g_bar','g_tabacchi','g_farm','g_pane','g_bottega']);
 const REPEATABLE = new Set(['pwg', 'og_door', 'og_shop', 'og_low', 'g_shop_s', 'g_shop_o', 'g_win', 'pw_shop', 'g_garage', 'ch_low', 'ch_base', 'blank_g', 'ind_a', 'silo', 'ruin_wall', 'zen_g', 'bch_a', 'g_mk_a', 'g_mk_b', 'g_mk_c', 'g_sub']);
 
 // =====================================================================================
@@ -608,15 +652,6 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
     }
     if (top) gb.q([cn[0][0], y1, cn[0][1], 0, 0, k], [cn[1][0], y1, cn[1][1], 1, 0, k], [cn[2][0], y1, cn[2][1], 1, 1, k], [cn[3][0], y1, cn[3][1], 0, 1, k], 0, 1, 0, L, col);
   }
-  function cylAt(gb, cx, cz, rad, y0, y1, col, k, sides = 6) {   // [tri budget] 6 sides and a cap of sides - 2 triangles (was 8 and 8): 16 triangles instead of 32
-    const L = LID.blank;
-    for (let i = 0; i < sides; i++) {
-      const a0 = i / sides * 6.2832, a1 = (i + 1) / sides * 6.2832, am = (a0 + a1) / 2;
-      const x0 = cx + Math.cos(a0) * rad, z0 = cz + Math.sin(a0) * rad, x1 = cx + Math.cos(a1) * rad, z1 = cz + Math.sin(a1) * rad;
-      gb.panel(x0, z0, x1, z1, y0, y1, .5, .5, k * .8, k, Math.cos(am), Math.sin(am), L, col);
-      if (i >= 1 && i <= sides - 2) gb.tUp([cx + Math.cos(0) * rad, y1, cz + Math.sin(0) * rad, 1, .5, k], [x0, y1, z0, 0, 0, k], [x1, y1, z1, 1, 0, k], L, col);
-    }
-  }
   const tankCols = [C('#e8e8e0'), C('#e2e2da'), C('#58687a'), C('#2c2e30'), C('#7a8f7c'), C('#d9d4c4')];
   function roofProps(gb, outer, holes, y, area, r) {
     if (area < 40) return;
@@ -650,7 +685,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       const rad = 0.65 + r() * 0.35, s = spot(rad + 1.0); if (!s) continue;
       const col = tankCols[(r() * tankCols.length) | 0];
       boxAt(gb, s[0], s[1], rad * 1.5, rad * 1.5, 0, y, y + 0.35, C('#8a8a86'), 0.9, false); // stand (the tank hides its top)
-      cylAt(gb, s[0], s[1], rad, y + 0.35, y + 0.35 + 1.1 + r() * 0.6, col, 1.0);
+      TER.cylUp(gb, s[0], s[1], rad, y + 0.35, y + 0.35 + 1.1 + r() * 0.6, col);
       stats.tanks++;
     }
     if (r() < 0.35) { // antenna mast
@@ -703,10 +738,27 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       if (f && dm <= dCap + 0.05) { hipRing = { rings: rr, inner: f.inner, pitch }; rise = dm * pitch; pitched = true; }
     }
     if (pitched) stats.tiled++; else stats.flat++;
-    const parH = pitched ? 0 : S.parapet;
+    // On slopes the uphill door used to get as little as 70 cm and
+    // the next floor just 1 m. Keep the roof envelope (also used by the
+    // coarse model and physics), borrowing from the parapet only when
+    // the measured wall itself would be too short for an entrance.
+    const hillside = hi - lo > .5 && !B.spec && !B.ov && !B.arch && !B.school && !S.church && !S.ind && !S.silo && !S.ruin;
+    const parH = pitched ? 0 : hillside ? Math.min(S.parapet, roofY - hi - 2.4) : S.parapet;
     const yTop = roofY - (pitched ? (B.eave ? 0 : rise) : parH); // baked roof = ridge (lidar); survey heights (e) are eaves, the ridge stands on top
     const sp = B.spec || NOSPEC;
     const F = stack !== undefined ? { g0: 0.3, nUp: Math.max(1, Math.round((yTop - lo - 0.3) / S.fh)) } : calcFloors(S, yTop - lo, B.lv, sp);
+    const villa = B.villa && stack === undefined && !nHole && area >= 42 && area <= 410 && yTop - lo < 12;
+    let grade = hi;
+    if (hillside && F.nUp && hi - lo > 1 && yTop > hi + 5.1) {
+      // A long front can straddle a crest. Sample the centre on the
+      // steep sites only, without lifting the measured roof.
+      for (let i = 0, j = outerPts.length - 1; i < outerPts.length; j = i++) {
+        const a = outerPts[i], b = outerPts[j];
+        if ((a[0]-b[0])**2 + (a[1]-b[1])**2 > 16*16)
+          grade = Math.max(grade, groundY((a[0]+b[0])*.5, (a[1]+b[1])*.5));
+      }
+    }
+    if (villa || hillside) fitVillaFloors(F, yTop - lo, grade - lo);
     let yg = lo + F.g0;
     if (yg < hi + 1.6 && F.nUp > 0) yg = Math.min(hi + 1.6, yTop - 1);
     const nUp = F.nUp, fh = nUp ? (yTop - yg) / nUp : 0;
@@ -772,7 +824,12 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         const winL = L[B.upSide], nbS = SIDEW && kind === 'party' && E.nTop !== null && winL !== undefined && len >= 2.6 && nUp > 0 && !S.church && fh > 2.2 ? Math.max(1, Math.round(len / ((S.bay || 3.6) * (B.bayK || 1)))) : 0;
         let kS = -1;
         if (nbS) for (let k = 0; k < nUp; k++) if (yg + (k + 0.6) * fh >= E.nTop) { kS = k; break; }   // the first storey whose top 40% shows over the roof in front (its sill may hide behind that parapet)
-        if (kS >= 0) {
+        const panel = E.gable ? speronePanel(E, yTop - lo0) : -1;
+        if (panel >= 0) {
+          col = white;
+          // Inset the shared edges two texels. The strip adds an integer bay offset.
+          strip(0, 1, foot0, foot1, yTop, yTop, 2/256, 254/256, L.sperone, 0.72, 0.97, panel/2 + 2/256, panel/2 + 126/256);
+        } else if (kS >= 0) {
           const yS = yg + kS * fh, nf = nUp - kS, bw = len / nbS;
           strip(0, 1, foot0, foot1, yS, yS, 0, (yS - lo0) / 4, blind, 0.72, 0.9, 0, len / 4);
           const on = []; for (let i = 0; i < nbS; i++) on.push(E.ownPart || hh(ax * 0.37 + i * 1.71 + 0.3, az * 0.53 + i * 0.91 + 0.7) < 0.75);
@@ -790,15 +847,26 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         // A house is 10 to 24 m of wall with its own plaster colour, bay width, storey count (when the storey height stays in range), cornice and balcony habit; the strips below are laid per house.
         hs = B.old && kind === 'street' ? oldHouses(E, B, S, len, nUp, yTop - yg, nb) : null;
         if (hs) { nb = hs.nb; bts = hs.bts; }
-        let upT = W.up || B.up; const nobT = W.nob || B.nob || 'n19_nob', gmode = W.ground;
-        if (S.alt && !W.up && hh(ax * 0.77 + 3, az * 1.31) < S.altP) upT = S.alt; // e.g. an exterior stairwell bay on a housing insulae
+        const upT = W.up || B.up, nobT = W.nob || B.nob || 'n19_nob', gmode = W.ground;
+        const cores = S.alt && !W.up && !W.bl && nUp > 0 && upT === 'zen_up' &&
+          hh(ax * 0.77 + 3, az * 1.31) < S.altP ? coreCount(nb) : 0;
         // ground floor runs
         const runs = [];
-        const addRun = (lay, brk, h) => { const q = runs[runs.length - 1]; if (q && q.lay === lay && !brk && REPEATABLE.has(lay)) q.n++; else runs.push({ lay, n: 1, h }); };   // brk: a new house starts here, so a run never crosses two colours
+        // A long workshop wall can share one continuous UV strip. Keep the
+        // material picker independent so batching never changes its RNG stream.
+        const addRun = (lay, brk, h) => {
+          const q = runs[runs.length - 1];
+          // A house boundary also changes the tint, even for identical tiles.
+          if (q && q.lay === lay && !brk && (REPEATABLE.has(lay) || (S.ind && lay.startsWith('ind_')))) q.n++;
+          else runs.push({ lay, n: 1, h });
+        };
         if (S.church) for (let i = 0; i < nb; i++) addRun(nb > 2 && i === (nb >> 1) && kind === 'street' && r() < 0.9 ? 'ch_door' : 'ch_base');
         else if (W.bl && W.bl.ground) for (let i = 0; i < nb; i++) addRun(W.bl.ground[(nb - 1 - i) % W.bl.ground.length]);   // a hand-drawn facade (src/buildings/hero-facades.js): the layer of every bay, in order
-        else if (kind === 'street') {
-          let prev = null;
+        else if (S.ruin && stack === undefined) {
+          // The low Zisa shell faces a courtyard, outside the street classifier.
+          for (let i = 0; i < nb; i++) addRun('ruin_wall');
+        } else if (kind === 'street') {
+          let prev = null, core = 0, next = coreBay(nb, cores, core);
           const GL = GROUND_MODES[gmode] || B.gl || groundMix(S, B);
           for (let i = 0; i < nb; i++) {
             const hi = hs ? hs.of[i] : 0, brk = hs && hs.h[hi].i0 === i;
@@ -806,12 +874,20 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             if (lay === prev && !REPEATABLE.has(lay)) lay = pick(GL, r);
             if (W.portal && W.portal.bay === i && (W.portal.wall === undefined || (bm && W.portal.wall === bm.i))) lay = 'g_arch';
             if (B.ov && B.ov.ret) lay = i === (nb - 1 >> 1) ? B.ov.ret : 'ret_glass';   // a retail box: the entrance and its sign in the middle of the street wall, glazing either side
-            addRun(lay, brk, hi); prev = lay;
+            // Keep the original random sequence, even when a lobby replaces a shop.
+            prev = lay;
+            if (i === next) {
+              if (!gmode && !W.portal && !B.ov && stack === undefined) lay = 'g_lobby';
+              next = coreBay(nb, cores, ++core);
+            }
+            addRun(lay, brk, hi);
           }
         } else if (B.ov && !B.school) for (let i = 0; i < nb; i++) addRun(B.ov.back);
         else for (let i = 0; i < nb; i++) { const q = r(); addRun(stack !== undefined ? 'blank_g' : q < 0.12 ? 'g_door2' : q < 0.25 ? 'g_win' : 'blank_g'); }
+        const porch = villa && bw >= 2.65 && yg - Math.max(foot0, foot1) > 2.65 &&
+          villaBays(runs, nb, kind === 'street', S === STYLES.lib, uo);
         // post-war street walls: the rhythm of balcony columns, and now and then pilotis (the ground floor stands back under the block, concrete columns in front)
-        const PF = S.pwf && kind === 'street' && !W.up && !W.ground && nUp > 0 && bw >= 2.9 ? S.pwf : null;
+        const PF = S.pwf && !B.classroom && kind === 'street' && !W.up && !W.ground && nUp > 0 && bw >= 2.9 ? S.pwf : null;
         let pcol = null, rec = 0;
         if (PF) {
           const pu = hh(ax * 0.31 + 5.7, az * 0.53 + 1.1), ps = PF.pat.reduce((a, b) => a + b, 0); let pat = 0, acc = PF.pat[0];
@@ -827,7 +903,72 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         for (const run of runs) {
           const t0 = bt(i0), t1 = bt(i0 + run.n);
           if (hs && run.h !== undefined) col = hs.h[run.h].col;
-          strip(t0, t1, foot0 + (foot1 - foot0) * t0, foot0 + (foot1 - foot0) * t1, Math.max(yg, foot0 + 1), Math.max(yg, foot1 + 1), 0, 1, L[GMAP[run.lay] || run.lay], 0.64, 0.9, i0, i0 + run.n);
+          // Keep the original door and window runs, so the generator consumes
+          // the same random stream and mapped entrances stay in place.
+          const mapped = B.classroom && (run.lay === 'g_win' ? B.classroom.ground :
+            run.lay === 'g_door2' ? 'un_arch_g' : null);
+          // One atlas strip can span a whole block. Keep individual wine
+          // shops and tailors, but let neighbouring bays host other trades.
+          // Preserve authored fronts, recesses and the detail pass RNG.
+          const row = !W.bl && run.n > 1 && (run.lay === 'pw_shop' || run.lay === 'g_shop_o');
+          const layer = row ? L.pwg : L[mapped || GMAP[run.lay] || run.lay];
+          const bottom = t => foot0 + (foot1 - foot0) * t;
+          if (BASE && hillside && !rec && kind === 'street' && yg - Math.min(bottom(t0), bottom(t1)) > 6.15) {
+            // A downhill front may expose another storey or several.
+            // Step back up one bay at a time instead of stretching a shop
+            // over the whole retaining wall. These windows use the same
+            // material and bay phase as the adjoining upper storeys.
+            const step = Math.abs(bottom(t1) - bottom(t0)) > 2 ? 1 : run.n;
+            for (let j = i0; j < i0 + run.n; j += step) {
+              const a = bt(j), b = bt(j+step), left = bottom(a), right = bottom(b);
+              const depth = yg - Math.max(left, right);
+              const rows = Math.floor((depth - 3) / 2.65);
+              const lintel = rows > 0 ? yg - rows * Math.min(3.3, (depth - 3) / rows) : yg;
+              strip(a, b, left, right, lintel, lintel, 0, 1, layer, .64, .9, j, j+step);
+              if (rows > 0) strip(a, b, lintel, lintel, yg, yg, 0, rows, L[B.upSide] ?? L.blank, .9, .97, j, j+step);
+            }
+          } else if (BASE && run === porch && Math.abs(foot1 - foot0) < .5 && len >= 8.5) {
+            // A vestibule within the surveyed footprint. The raised threshold
+            // meets the terrain, and the stone returns carry the floor above.
+            const depth = .65 + .45 * hh(ax, az);
+            const x = ax + dx*t0, z = az + dz*t0, X = ax + dx*t1, Z = az + dz*t1;
+            const rx = -nx*depth, rz = -nz*depth, low = Math.max(bottom(t0), bottom(t1)) + .43; // the wall feet extend .30 m underground
+            grec = depth;
+            strip(t0,t1,low,low,yg,yg,0,1,layer,.68,.47,i0,i0+1);
+            grec = 0;
+            gbuf.strip(x,z,x+rx,z+rz,bottom(t0),bottom(t0),yg,yg,0,.3,0,1,.82,.52,.37,.76,ux,uz,L.blank,stoneC);
+            gbuf.strip(X,Z,X+rx,Z+rz,bottom(t1),bottom(t1),yg,yg,0,.3,0,1,.82,.52,.37,.76,-ux,-uz,L.blank,stoneC);
+            gbuf.q([x,yg,z,0,0,.66],[X,yg,Z,1,0,.66],[X+rx,yg,Z+rz,1,.3,.4],[x+rx,yg,z+rz,0,.3,.4],0,-1,0,L.blank,stoneC);
+            gbuf.strip(x,z,X,Z,bottom(t0),bottom(t1),low,low,0,1,0,.13,.6,.6,.85,.85,nx,nz,L.blank,stoneC);
+            gbuf.q([x,low,z,0,0,1],[X,low,Z,1,0,1],[X+rx,low,Z+rz,1,.3,.63],[x+rx,low,z+rz,0,.3,.63],0,1,0,L.terrace,stoneC);
+          } else if (BASE && CASSARO && !rec && kind === 'street' && !W.bl && stack === undefined &&
+              SHOP_REVEALS.has(run.lay) && bw > 2.5 && yg > Math.max(foot0,foot1)+2.4 &&
+              !(i0 === 0 && E.reflexA) && !(i0+run.n === nb && E.reflexB)) {
+            // Keep end piers at the original footprint. One inset per continuous shop,
+            // preserving the atlas phase even where adjacent houses use unequal bays.
+            const margin = Math.min(.095,.32*run.n/((t1-t0)*len));
+            const gap = margin*(t1-t0)/run.n, a = t0+gap, b = t1-gap;
+            const x = ax+dx*a, z = az+dz*a, X = ax+dx*b, Z = az+dz*b;
+            const d = .38, rx = -nx*d, rz = -nz*d;
+            strip(t0,a,bottom(t0),bottom(a),yg,yg,0,1,layer,.64,.9,i0,i0+margin);
+            grec = d;
+            strip(a,b,bottom(a),bottom(b),yg,yg,0,1,layer,.54,.72,i0+margin,i0+run.n-margin);
+            grec = 0;
+            strip(b,t1,bottom(b),bottom(t1),yg,yg,0,1,layer,.64,.9,i0+run.n-margin,i0+run.n);
+            gbuf.strip(x,z,x+rx,z+rz,bottom(a),bottom(a),yg,yg,0,1,0,1,.72,.44,.54,.87,ux,uz,L.blank,col);
+            gbuf.strip(X,Z,X+rx,Z+rz,bottom(b),bottom(b),yg,yg,0,1,0,1,.72,.44,.54,.87,-ux,-uz,L.blank,col);
+            gbuf.q([x,yg,z,0,0,.61],[X,yg,Z,1,0,.61],[X+rx,yg,Z+rz,1,1,.38],[x+rx,yg,z+rz,0,1,.38],0,-1,0,L.blank,col);
+            // Keep a door beside the display, just inside the shop reveal.
+            if ((run.lay === 'og_shop' || run.lay === 'g_shop_o') && bw > 3) {
+              const w = Math.min((b-a)*len*.61,2.6);
+              const sx = x+rx*.96, sz = z+rz*.96;
+              const display = L['vetrina_'+Math.floor(hh(x,z)*4)];
+              gbuf.panel(sx,sz,sx+ux*w,sz+uz*w,Math.max(bottom(a),bottom(b))+.22,yg-.65,1,1,.84,1,nx,nz,display,white);
+            }
+            gbuf.q([x,bottom(a),z,0,0,.8],[X,bottom(b),Z,1,0,.8],[X+rx,bottom(b),Z+rz,1,1,.45],[x+rx,bottom(a),z+rz,0,1,.45],0,1,0,L.blank,col);
+          } else {
+            strip(t0,t1,bottom(t0),bottom(t1),Math.max(yg,foot0+1),Math.max(yg,foot1+1),0,1,layer,.64,.9,i0,i0+run.n);
+          }
           i0 += run.n;
         }
         col = B.col; grec = 0;
@@ -880,6 +1021,17 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
                 if (top) strip(i / nb, (i + 1) / nb, yt, yt, yTop, yTop, 0, 1, L[W.bl.top[(nb - 1 - i) % W.bl.top.length]], 0.945, 0.93, 0, 1);
               }
             }
+            else if (nf >= 1 && cores) {
+              // One strip per stair core and one per uninterrupted run of flats.
+              let first = 0;
+              for (let i = 0; i < cores; i++) {
+                const j = coreBay(nb, cores, i);
+                if (j > first) strip(first / nb, j / nb, y0, y0, yTop, yTop, 0, nf, L[upT], .97, .93, first, j);
+                strip(j / nb, (j + 1) / nb, y0, y0, yTop, yTop, 0, nf, L[S.alt], .97, .93, j, j + 1);
+                first = j + 1;
+              }
+              if (first < nb) strip(first / nb, 1, y0, y0, yTop, yTop, 0, nf, L[upT], .97, .93, first, nb);
+            }
             else if (nf >= 1 && pcol) {   // one strip per run of bays with the same kind of window: balcony doors or plain windows
               for (let i = 0, j; i < nb; i = j) {
                 for (j = i; j < nb && pcol[j] === pcol[i]; j++);
@@ -889,10 +1041,97 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             else if (nf >= 1) strip(0, 1, y0, y0, yTop, yTop, 0, nf, L[upT], 0.97, 0.93, 0, nb);
           }
         }
+        // Projecting stone courses and jambs on the narrow pedestrian streets.
+        // Keep these in the detail mesh. No extra objects or changes to the shared RNG.
+        if (CASSARO && DET && hs && !rec && !W.bl && bw > 2.25 && nUp > 0) {
+          const angle = Math.atan2(uz, ux);
+          const trim = (s, w, depth, low, high, k) => {
+            const offset = depth * .45;
+            boxAt(dbuf, ax+ux*s+nx*offset, az+uz*s+nz*offset, w, depth, angle, low, high, stoneC, k);
+          };
+          trim(len/2, len, .19, yg-.21, yg-.07, .84);
+          trim(len/2, len, .26, yg-.07, yg+.015, 1.03);
+          for (let i=1; i<nb; i++) {
+            const t = bt(i), y = foot0 + t*(foot1-foot0);
+            if (yg-y < 2.1) continue;
+            trim(len*t, .21, .11, y, yg-.21, .83);
+            trim(len*t, .34, .19, y, y+.63, .64);
+            trim(len*t, .30, .16, yg-.39, yg-.21, .96);
+          }
+        }
+        // Near-cell additions only. Hash the house independently so turning
+        // detail on never changes the ground-floor layout or the next house.
+        if (DET && CASSARO && kind === 'street' && !rec && !W.bl && !S.church &&
+            !W.canopy && stack === undefined && nUp > 0 && bw >= 2.45) {
+          const seed = hh(ax * .78, az * .63);
+          // Overhanging coping, with a deeply shaded return below the lip.
+          if (len > 5 && (hs || S.pwf) && !E.reflexA && !E.reflexB) {
+            const d = hs ? .42 : .56;
+            const x = ax+nx*d, z = az+nz*d, X = ax+dx+nx*d, Z = az+dz+nz*d;
+            dbuf.panel(x,z,X,Z,yTop-.3,yTop,1,.2,.7,1,nx,nz,L.blank,stoneC);
+            dbuf.slab(ax,az,ax+dx,az+dz,X,Z,x,z,yTop-.3,.46,-1,L.blank,stoneC);
+            dbuf.slab(ax,az,ax+dx,az+dz,X,Z,x,z,yTop,1,1,L.blank,stoneC);
+          }
+          // Hinged timber leaves on selected first and second floor bays.
+          // The diagonal planes read edge-on down the long streets.
+          if (hs) for (const h of hs.h) {
+            const fh = (yTop-yg)/h.nUp;
+            if (fh < 2.6 || h.bw < 2.75) continue;
+            const paint = SHUTTERS[Math.floor(hh(ax+h.i0,az+4)*SHUTTERS.length)];
+            for (let i=h.i0; i<h.i1; i++) {
+              const u = hh(ax+3.17*i,az+17);
+              if (u > .74) continue;
+              const t = (bt(i)+bt(i+1))*.5;
+              if (pubSign(t,yg,h.bw*.42)) continue;
+              const y = yg + (u < .18 && h.nUp > 1 ? fh : 0);
+              const low = y+.29*fh, high = y+.82*fh;
+              for (const sign of [-1,1]) {
+                const offset = sign*h.bw*.217;
+                const x = ax+dx*t+ux*offset+nx*.045, z = az+dz*t+uz*offset+nz*.045;
+                const v = .28+.25*hh(x,z), d = .62-v*.44;
+                const X = x+ux*sign*v+nx*d, Z = z+uz*sign*v+nz*d;
+                const inv = 1/Math.hypot(v,d), sx = (nx*v-ux*sign*d)*inv, sz = (nz*v-uz*sign*d)*inv;
+                dbuf.panel(x,z,X,Z,low,high,1,1,.65,1,sx,sz,L.blank,paint);
+                dbuf.panel(x,z,X,Z,low,high,1,1,.55,.8,-sx,-sz,L.blank,paint);
+              }
+            }
+          }
+          // Fabric shades with a contrasting lower hem and a dark underside.
+          let bay = 0;
+          for (const run of runs) {
+            const start = bay; bay += run.n;
+            if (!SHOP_REVEALS.has(run.lay) || hh(ax+start*.97,az+2) > .82) continue;
+            const a = bt(start)+.21/len, b = bt(bay)-.21/len;
+            const y = yg-.17;
+            if (y-Math.max(foot0,foot1)<2.98 || pubSign((a+b)/2,y,(b-a)*len*.5)) continue;
+            const x = ax+dx*a, z = az+dz*a, X = ax+dx*b, Z = az+dz*b;
+            const d = 1.15+seed*.4, rx = nx*d, rz = nz*d;
+            const cloth = SHADES[(Math.floor(seed*SHADES.length)+start)%SHADES.length];
+            const sign = SHOP_SIGNS[run.lay];
+            if (sign) {
+              const px = x-ux*.12, pz = z-uz*.12;
+              const ex = px+nx*.8, ez = pz+nz*.8;
+              dbuf.panel(px,pz,ex,ez,y-.69,y+.11,1,1,.92,1,ux,uz,L[sign],white);
+              dbuf.panel(ex,ez,px,pz,y-.69,y+.11,1,1,.92,1,-ux,-uz,L[sign],white);
+            }
+            const point = (t,v) => [x+(X-x)*t+rx*v,y-.48*v,z+(Z-z)*t+rz*v,t,v,.64+.36*v];
+            for (let j=0; j<6; j++) {
+              const C = j%2 ? HEM : cloth;
+              const A=point(j/6,0), Bq=point((j+1)/6,0), D=point(j/6,1), F=point((j+1)/6,1);
+              dbuf.q(A,Bq,F,D,nx*.36,.93,nz*.36,L.canvas_stripe,C);
+              dbuf.q(A,Bq,F,D,-nx*.36,-.93,-nz*.36,L.canvas_stripe,C);
+              dbuf.panel(D[0],D[2],F[0],F[2],y-.71,y-.48,1,1,.78,1,nx,nz,L.canvas_stripe,C);
+            }
+            dbuf.panel(x+rx,z+rz,X+rx,Z+rz,y-.77,y-.71,1,1,.87,1,nx,nz,L.blank,HEM);
+          }
+        }
         // balconies on street fronts (per-spec pattern, otherwise palazzi styles get the default pattern)
         const bmode = B.old ? 'old' : B.school && !W.balc ? 'none' : W.balc || S.balc || (S.rail && S.nobile ? 'default' : 'none'), rail = W.rail || B.railAlt || S.rail || 'rail_a';
-        if (DET && kind === 'street' && (bmode !== 'none' || W.bal || W.canopy) && (hs || bw >= (W.balc ? 2.5 : 2.9)) && nUp > 0) {
-          if (bmode === 'none') { /* the balconies and the canopy of a hand-drawn front (W.bal, W.canopy), below */ }
+        // A piazza can be too far from the road centreline to count as a street.
+        // Honour the explicitly modelled frontage there, without adding automatic balconies.
+        const authoredFront = kind === 'back' && W.bl && W.bal;
+        if (DET && (kind === 'street' || authoredFront) && (bmode !== 'none' || W.bal || W.canopy) && (hs || bw >= (W.balc ? 2.5 : 2.9)) && nUp > 0) {
+          if (authoredFront || bmode === 'none') { /* the balconies and the canopy of a hand-drawn front (W.bal, W.canopy), below */ }
           else if (bmode === 'old') {   // old town: every house has its own balcony habit (oldHouses): iron balconies on every floor in a run per window or two, one on the piano nobile only, a few, or none
             if (hs) for (const h of hs.h) {
               const lo = h.i0 + (h.i0 === 0 && E.reflexA ? 1 : 0), hi = h.i1 - (h.i1 === nb && E.reflexB ? 1 : 0), fhH = (yTop - yg) / h.nUp, bwH = h.bw;
@@ -901,7 +1140,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
               for (let f = 1; f <= h.nUp; f++) {
                 const u = hh(ax * 1.7 + f * 3.1 + h.k * 11.3, az * 0.9 + f * 5.3), nobF = f === 1 && hasNob, yF = yg + (f - 1) * fhH;
                 if (h.bal === 'nob' ? f !== 1 : u > (h.bal === 'full' ? 0.93 : nobF ? 0.9 : 0.62)) continue;
-                const rl = h.rail, dp = h.dp + 0.1 * (f === 1) + 0.12 * hh(ax + f * 0.37, az * 1.1);
+                const rl = h.rail, dp = h.dp + 0.28 * (f === 1) + 0.12 * hh(ax + f * 0.37, az * 1.1);
                 if (h.bal === 'nob' || (h.bal === 'full' && f === 1) || (nobF ? u < 0.45 : u < 0.19)) { const w2 = (hi - lo) * bwH / 2 - 0.3, t = (bt(lo) + bt(hi)) / 2; obalc(t, yF, w2, Math.max(1, Math.round(w2 / (nobF ? 1.1 : 1.6))), rl, dp); continue; }
                 for (let i = lo, k = 0; i < hi; k++) {
                   const h2 = hh(ax * 3.1 + i * 1.3 + f * 7.7, az * 2.3 + k), n = 1 + (h2 < 0.35) + (h2 < 0.12), run = Math.min(n, hi - i);
@@ -951,12 +1190,13 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             }
           }
           // A hand-drawn front (assets/facades/specs.js) asks for its depth as geometry. Bays are counted left to right as the viewer reads the wall, like the layers of `bl`.
-          //   bal: [{ f: [first floor, last floor], k: [first bay, last bay + 1], run: one slab along the whole range, w: half width of one, rail, dp }]   canopy: { k, dy (m above the first floor line, negative = below), dp }
+          //   bal: [{ f: [first floor, last floor], k: [first bay, last bay + 1], run: one slab along the whole range, w: half width of one, rise: offset above floor (m), rail, dp }]   canopy: { k, dy (m above the first floor line, negative = below), dp }
           for (const q of nUp > 0 && W.bal || []) {
             const k0 = q.k ? q.k[0] : 0, k1 = q.k ? q.k[1] : nb, rl = q.rail || rail, dp = q.dp || 0.62;
             for (let f = q.f[0]; f <= Math.min(q.f[1], nUp); f++) {
-              if (q.run) { const w2 = (k1 - k0) * bw / 2 - 0.25; obalc((2 * nb - k0 - k1) / (2 * nb), floorBase(f), w2, Math.max(1, Math.round(w2 / 1.1)), rl, dp); }
-              else for (let k = k0; k < k1; k++) obalc((nb - k - 0.5) / nb, floorBase(f), q.w ?? Math.min(1.55, bw * 0.4), 1, rl, dp);
+              const base = floorBase(f) + (q.rise ?? 0);
+              if (q.run) { const w2 = (k1 - k0) * bw / 2 - 0.25; obalc((2 * nb - k0 - k1) / (2 * nb), base, w2, Math.max(1, Math.round(w2 / 1.1)), rl, dp); }
+              else for (let k = k0; k < k1; k++) obalc((nb - k - 0.5) / nb, base, q.w ?? Math.min(1.55, bw * 0.4), 1, rl, dp);
             }
           }
           if (W.canopy) ocanopy((nb - W.canopy.k[1]) / nb, (nb - W.canopy.k[0]) / nb, yg + (W.canopy.dy ?? -1.2), W.canopy.dp || 2.2);
@@ -991,18 +1231,43 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           dc.r.panel(rx0, rz0, rx1, rz1, rb, rt, wu, 1, 1, 1, nx, nz, rl, white);
           dc.r.panel(px0 + ux * ins, pz0 + uz * ins, rx0 + ux * ins, rz0 + uz * ins, rb, rt, du, 1, 1, 1, -ux, -uz, rl, white);
           dc.r.panel(px1 - ux * ins, pz1 - uz * ins, rx1 - ux * ins, rz1 - uz * ins, rb, rt, du, 1, 1, 1, ux, uz, rl, white);
-          clut(HABIT.old, cx, cz, yt, rt, w2, dp, true, true, yFloor);
+          // A trough hangs from the outer rail. Two overlapping foliage
+          // planes and the lit terracotta lip stay in the facade batch.
+          if (!W.bare && CASSARO && yFloor < yg + 7 && w2 > .9 && hh(cx+rt,cz) < .38) {
+            const x = cx+nx*(dp+.08), z = cz+nz*(dp+.08);
+            const w = Math.min(1.6,w2*1.35);
+            const band = (start,end,low,high,off,c) => {
+              const a = x+off*nx, b = z+off*nz;
+              dbuf.panel(a+ux*start,b+uz*start,a+ux*end,b+uz*end,low,high,1,1,.57,1,nx,nz,L.blank,c);
+            };
+            boxAt(dbuf,x,z,w,.29,Math.atan2(uz,ux),rt-.31,rt-.04,POT,.87);
+            band(-w*.52,w*.52,rt-.12,rt-.04,.16,POT);
+            for (let k=-1;k<=1;k++) {
+              const c = w*.32*k, h = .17+.2*hh(x+k,z);
+              band(c-w*.19,c+w*.19,rt-.06,rt+h,.04+.04*k,LEAF);
+              band(c-.11,c+.09,rt+h-.10,rt+h+.03,.14,FLOWER);
+            }
+          }
+          if (!W.bare) clut(HABIT.old, cx, cz, yt, rt, w2, dp, true, true, yFloor);
           stats.balconies++;
         }
-        function pwBalc(t, yFloor, w2, dp, rl0, top, sl0, sr0) {   // a deep post-war balcony: slab front, soffit and the floor (it was the first floor's only, but a camera above sees them all: the owner, 8 Dec 2026); rail on the front and on the sides that are not against a neighbouring balcony, 8 to 12 triangles
+        function pwBalc(t, yFloor, w2, dp, rl0, top, sl0, sr0) {   // a deep post-war balcony: slab front, soffit and the floor (it was the first floor's only, but a camera above sees them all: the owner, 8 Dec 2026); rail on the front and on the sides that are not against a neighbouring balcony, 6 to 16 triangles
           if (pubSign(t, yFloor, w2)) return;
           if (w2 < 0.8) return;
           const cx = ax + dx * t, cz = az + dz * t, th = 0.17, yb = yFloor + 0.08, yt = yb + th, px0 = cx - ux * w2, pz0 = cz - uz * w2, px1 = cx + ux * w2, pz1 = cz + uz * w2;
           const qx0 = px0 + nx * dp, qz0 = pz0 + nz * dp, qx1 = px1 + nx * dp, qz1 = pz1 + nz * dp, sl = B.slab, LB = L.blank;
-          dbuf.panel(qx0, qz0, qx1, qz1, yb, yt, 1, .1, .85, .95, nx, nz, LB, sl);
+          // A continuous kerb wraps down over the soffit, closing the
+          // formerly open ends with the existing rail quads. Open ironwork
+          // keeps a separate stone fascia and street-level end faces.
+          const wraps = PLINTH_RAILS.has(rl0);
+          if (!wraps) {
+            dbuf.panel(qx0, qz0, qx1, qz1, yb, yt, 1, .1, .85, .95, nx, nz, LB, sl);
+            if (top && sl0) dbuf.panel(px0, pz0, qx0, qz0, yb, yt, .3, .1, .8, .9, -ux, -uz, LB, sl);
+            if (top && sr0) dbuf.panel(px1, pz1, qx1, qz1, yb, yt, .3, .1, .8, .9, ux, uz, LB, sl);
+          }
           dbuf.slab(px0, pz0, px1, pz1, qx1, qz1, qx0, qz0, yb, .5, -1, LB, sl);
           dbuf.slab(px0, pz0, px1, pz1, qx1, qz1, qx0, qz0, yt, 1, 1, LB, sl);
-          const rl = L[rl0], rc = rl0 === 'rail_s' ? sl : white, rb = yt, rt = yt + 1.0, ins = 0.05, rx0 = qx0 - nx * ins, rz0 = qz0 - nz * ins, rx1 = qx1 - nx * ins, rz1 = qz1 - nz * ins, wu = w2 * 2 / 1.6, du = dp / 1.6;
+          const rl = L[rl0], rc = rl0 === 'rail_s' ? sl : white, rb = wraps ? yb : yt, rt = yt + 1.0, ins = wraps ? 0 : 0.05, rx0 = qx0 - nx * ins, rz0 = qz0 - nz * ins, rx1 = qx1 - nx * ins, rz1 = qz1 - nz * ins, wu = w2 * 2 / 1.6, du = dp / 1.6;
           dc.r.panel(rx0, rz0, rx1, rz1, rb, rt, wu, 1, 1, 1, nx, nz, rl, rc);
           if (sl0) dc.r.panel(px0 + ux * ins, pz0 + uz * ins, rx0 + ux * ins, rz0 + uz * ins, rb, rt, du, 1, 1, 1, -ux, -uz, rl, rc);
           if (sr0) dc.r.panel(px1 - ux * ins, pz1 - uz * ins, rx1 - ux * ins, rz1 - uz * ins, rb, rt, du, 1, 1, 1, ux, uz, rl, rc);
@@ -1094,13 +1359,15 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       if (!pitched && parH > 0 && kind !== 'party' && len >= 1.5) {
         const t = 0.25, ext = len > 1 ? t : 0, sA = E.reflexA ? 0 : ext, sB = E.reflexB ? 0 : ext;
         if (hs) { for (const h of hs.h) { col = h.col; strip(bt(h.i0), bt(h.i1), yTop, yTop, yTop + parH, yTop + parH, 0, parH / 4, L.blank, 0.9, 1, bt(h.i0) * len / 4, bt(h.i1) * len / 4); } col = B.col; }
+        // Crop out the transparent handrail at the top of the parapet tile.
+        else if (B.seaside) strip(0, 1, yTop, yTop, yTop + parH, yTop + parH, .04, .88, L.rail_s, .9, 1, 0, len / 2);
         else strip(0, 1, yTop, yTop, yTop + parH, yTop + parH, 0, parH / 4, L.blank, 0.9, 1, 0, len / 4);
         const x0 = ax - ux * sA, z0 = az - uz * sA, x1 = bx + ux * sB, z1 = bz + uz * sB, ix0 = x0 - nx * t, iz0 = z0 - nz * t, ix1 = x1 - nx * t, iz1 = z1 - nz * t;
         if (BASE) gbuf.panel(ix0, iz0, ix1, iz1, yTop, yTop + parH, len / 4, parH / 4, .85, 1, -nx, -nz, L.blank, col);
         if (BASE) gbuf.q([x0, yTop + parH, z0, 0, 0, 1], [x1, yTop + parH, z1, 1, 0, 1], [ix1, yTop + parH, iz1, 1, .2, 1], [ix0, yTop + parH, iz0, 0, .2, 1], 0, 1, 0, L.blank, B.stone);
         if (DET && B.roofRail && kind !== 'court') {   // [rooftops] a railing on the parapet: the post-war terraces are used (washing, chairs), so the low parapet carries a rail
           const rl0 = B.roofRail, rl = L[rl0], rc = rl0 === 'rail_s' ? B.slab : white, rb = yTop + parH, rt = rb + 0.75, xm0 = x0 - nx * t / 2, zm0 = z0 - nz * t / 2, xm1 = x1 - nx * t / 2, zm1 = z1 - nz * t / 2, wu = len / 1.6;
-          dc.r.panel(xm0, zm0, xm1, zm1, rb, rt, wu, 0.75, 1, 1, nx, nz, rl, rc);
+          dc.r.panel(xm0, zm0, xm1, zm1, rb, rt, wu, 1, 1, 1, nx, nz, rl, rc);   // include the top rail on a shorter terrace panel
         }
       }
     }
@@ -1170,8 +1437,20 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         const k = B.roofK, V = i => [all[i].x, yTop, all[i].y, all[i].x / 3.5, all[i].y / 3.5, k];
         for (const t of tris) gbuf.tUp(V(t[0]), V(t[1]), V(t[2]), B.terrLay, B.roofCol);
       } catch (e) { /* skip broken ring */ }
-      if (BASE && B.ir && stack === undefined && !nHole) indRoof(gbuf, THREE, outerPts, yTop, B.ir, B.terrLay, B.roofCol);
-      if (!S.ruin && !S.silo) { if (ROOFS && !S.ind && !B.school) { if (DET) TER.terrace(dbuf, dc.r, outerPts, hp, yTop, area, outerPts[0][0] * 131.7 + outerPts[0][1] * 71.3 + yTop * 7, { col: B.col, pw: !!S.pwf || S.pal === 'pw' }); } else roofProps(dbuf, outerPts, hp, yTop, area, r); }   // (roofProps always runs: it draws from the building's random stream, and what the later parts of the building take from it must not depend on the level)
+      const ribbed = B.ir && stack === undefined && !nHole;
+      if (BASE && ribbed) {
+        const sheet = B.terrLay === LID.roof_metal ? B.roofCol : B.roofCol.clone().multiply(SHEET_TINT);
+        indRoof(gbuf, THREE, outerPts, yTop, B.ir, LID.roof_metal, sheet, LID.ind_a);
+      }
+      if (!S.ruin && !S.silo) {
+        if (ROOFS && !S.ind && !B.school) {
+          if (DET && !ribbed) TER.terrace(dbuf, dc.r, outerPts, hp, yTop, area, outerPts[0][0] * 131.7 + outerPts[0][1] * 71.3 + yTop * 7, { col: B.col, seaside: B.seaside, pw: !!S.pwf || S.pal === 'pw' });
+        } else {
+          // Roof furniture needs a flat terrace. Consume the same building
+          // random stream for following parts, even when no props are drawn.
+          roofProps(ribbed ? NULL : dbuf, outerPts, hp, yTop, area, r);
+        }
+      }
     } else if (hipRing) {
       const lay = B.pitchLay ?? LID.tiles;
       if (BASE) try {   // the flat roof at the eave, under the slopes: covers the few decimetres where the straightened outline parts from the walls
@@ -1191,16 +1470,9 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         if (DET && ia > 60 && flat) TER.terrace(dbuf, dc.r, io, ih, yTop + allP[0][2] * pc, ia, io[0][0] * 131.7 + io[0][1] * 71.3, { col: B.col });
       } catch (e) { /* skip broken ring */ }
     } else if (BASE) {
-      const { ua, ub, vm } = ridge, lay = B.pitchLay ?? (B.greyRoof ? LID.tiles_grey : LID.tiles), k = B.roofK;
-      const RP = p => { const u = p[0] * ax + p[1] * az, uc = Math.min(ub, Math.max(ua, u)); return [uc * ax - vm * az, uc * az + vm * ax, uc]; };
-      const Eave = p => { const u = p[0] * ax + p[1] * az, v = -p[0] * az + p[1] * ax, uc = Math.min(ub, Math.max(ua, u)); return [p[0], yTop, p[1], u / 3, Math.abs(v - vm) * 1.15 / 3, k]; };   // the texture is laid on the plan (along the ridge, across it), so a hip end is not stretched into streaks
-      const Rid = (p, q) => [q[0], roofY, q[1], q[2] / 3, 0, k];
-      const N = outerPts.length;
-      for (let i = 0; i < N; i++) {
-        const a = outerPts[i], b = outerPts[(i + 1) % N], ra = RP(a), rb = RP(b);
-        gbuf.tUp(Eave(a), Eave(b), Rid(b, rb), lay, B.roofColP || B.roofCol);
-        if (Math.hypot(ra[0] - rb[0], ra[1] - rb[1]) > 0.05) gbuf.tUp(Eave(a), Rid(b, rb), Rid(a, ra), lay, B.roofColP || B.roofCol);
-      }
+      const lay = B.pitchLay ?? (B.greyRoof ? LID.tiles_grey : LID.tiles);
+      // For a survey height the ridge sits above the measured eave.
+      hipSlopes(gbuf, outerPts, ridge, ax, az, yTop, rise, lay, B.roofColP || B.roofCol, B.roofK);
     }
     return yTop;
   }
@@ -1289,9 +1561,18 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         sub: !!Z.sub, estate: Z.estate || 0, sn: near && near.r && near.r.n || '', sc: near && near.r && near.r.k || '',   // the street it stands on (ground-floor mix)
         gl: Z.gl && (key === 'low' || key === 'fish' || key === 'res') ? Z.gl : null, pitchMul: Z.roof ?? 1, eave: !!b.e, gr, houseCol: !spec && !osm && !isStone, townPal: Z.town ? (TPAL.get(zone) || TPAL.set(zone, Z.plaster.map(c => new THREE.Color(c))).get(zone)) : null,
       };
+      if (!spec && !OV && !old && !b.split && area < 600 && H0 < 16 &&
+          (key === 'fish' || key === 'lib' || key === 'res' || key === 'low') && COASTAL_Z.has(zone)) {
+        B.seaside = true;
+        // Vary the width of the projecting courses without adding another strip.
+        if (S.corn) B.corn = S.corn * (.77 + .43 * hh(cx * .9, cz * 1.3));
+      }
       if (OV && OV.gl) B.gl = OV.gl;
       if (IND_ROOF[b.id]) B.ir = IND_ROOF[b.id]; else if (ROOF_RIB[b.id]) B.ir = ROOF_RIB[b.id];
       if (SCHOOL_IDS.has(b.id) || b.t === 'school' || b.t === 'kindergarten' || b.am === 'school' || b.am === 'kindergarten') { B.gl = SCHOOL_GROUND; B.school = true; }   // a school: windows, doors and blank wall below, never shops; and no washing, pots or dishes (src/buildings/clutter.js)
+      if (isVillaZone(zone, cx, cz) && !spec && !OV && !old && !b.split && !B.school && !b.parts && !b.yb &&
+          (key === 'fish' || key === 'lib' || key === 'res' || key === 'low') &&
+          (!b.t || /^(house|residential|detached|villa|apartments|yes)$/.test(b.t))) B.villa = true;
       B.uo = Math.floor(hh(cx * 3.1, cz * 1.7) * 60);
       if (S.pwf) {   // post-war: balcony depth, the rails of this block (two, and a third for the odd balcony), concrete of the arcade columns
         B.brick = brick; if (brick) B.up = 'pwbw';
@@ -1304,6 +1585,14 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       B.upSide = spec ? B.up : old ? 'old_up' : B.up; if (!spec && B.upSide) B.upSide = UPGRP[B.upSide] || B.upSide;   // [side walls] plain windows, never the ashlar ones
       if (isStone && !S.church && S.up.length && key !== 'low') { const sh = r() < 0.6 ? 'g' : 'b'; B.up = old ? 'ost_up' : 'st_up_' + sh; if (old) B.nob = 'ost_nob'; }
       else if (old) { B.up = 'old_up'; B.nob = 'old_nob'; }
+      // Modern institutional plots (schools, nurseries and hospitals).
+      // Exclude historic, stone and bespoke buildings. These bays
+      // previously inherited residential laundry and balcony doors.
+      if (B.school && !B.old && !spec && !OV && !isStone && !b.hi &&
+          (S.pwf || key === 'res' || key === 'low')) {
+        B.classroom = CLASSROOMS[Math.floor(hh(cx * .28, cz * .39) * CLASSROOMS.length)];
+        B.up = B.upSide = B.classroom.upper;
+      }
       if (!spec) { B.up = UPGRP[B.up] || B.up; if (B.nob) B.nob = UPGRP[B.nob] || B.nob; }
       if (spec && spec.win && spec.win !== 'rect' && WIN_TILES[spec.win]) { const [u, n] = WIN_TILES[spec.win](isStone, r() < 0.6 ? 'g' : 'b'); B.up = u; B.nob = n; }
       { const q = r(); B.terrLay = q < 0.16 ? LID.terrace_b : q < 0.27 ? LID.terrace_c : LID.terrace; }
@@ -1322,6 +1611,8 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       // [rooftops] who gets the coppi ring roof: the palazzi and houses of the historic core (most of them), of the 19th c. town round it (about half), and the hill borgate
       if (ROOFS && !S.church && !S.ind && !S.ruin && !(Z.beach && !ROOF_RC[b.id]) && !/church|cathedral|chapel|religious|mosque|synagogue/.test(b.t || '') && TILE_KEYS.has(key)) B.tileP = tiledSplit ? 1.01 : CORE_Z.has(zone) ? 0.86 : OLDZ.has(zone) ? 0.45 : Z.town ? 0.6 : key === 'lib' ? 0.7 : key === 'fish' ? 0.3 : (key === 'low' || key === 'res') && area < 600 ? (VILLA_Z[zone] || 0) : 0;   // outside the town: Liberty villini, and the villas of the seaside and the hills (the rest of the periferie keeps its flat terraces)
       if (ROOFS && !spec && (!B.old || B.town) && !S.church && (!S.ind || ROOF_RC[b.id]) && !S.ruin && !(Z.beach && !ROOF_RC[b.id]) && !OLDZ.has(zone) && (Math.hypot(cx, cz) > 2000 || ROOF_RC[b.id])) { const w = ROOF_FLAT.has(b.id) ? -1 : roofWant(b, area, H0); if (w) { B.rcRoof = w; B.tileP = w > 0 ? 1.01 : 0; if (S.ind) B.rcForce = true; } }   // [roof shapes] outside the old centre the roof follows the orthophoto colour and the baked roof:shape, not chance
+      if (ROOFS && B.seaside && !B.school && hh(cx * .31, cz * .7) < .24)
+        B.roofRail = key === 'lib' ? 'rail_l' : key === 'fish' ? 'rail_m' : 'rail_x';
       if (ROOFS && !B.old && (S.pwf || key === 'pal' || key === 'blk' || key === 'pw') && hh(cx * 0.61 + 3.7, cz * 0.43 + 9.1) < 0.45) B.roofRail = B.pr ? B.pr[0] : S.rail;   // [rooftops] a rail on top of the parapet
       if (ROOFS && (B.old || B.tileP) && !S.ind && !S.ruin && !(Z.beach && !ROOF_RC[b.id])) { B.pitchLay = LID.tiles; B.roofColP = coppiTint(THREE, hh(cx * 0.83 + 1.9, cz * 0.47 + 7.7), hh(cx * 0.29, cz * 1.13)); }   // [rooftops] old-town roofs are coppi: terracotta, whatever grey the 2012-13 orthophoto gives them
       let stackY;
@@ -1410,6 +1701,12 @@ function groundMix(S, B) {
   const E = SHOP_EXTRA[ctx];
   return m[ctx] = [...S.ground.map(([l, w]) => [l, w * E.k * (l === 'g_shop_s' || l === 'g_garage' ? (E.sh ?? 1) : 1)]), ...E.add];   // the shutters-down shops thin out: it is daytime
 }
+const CLASSROOMS = [
+  { upper: 'un_rib', ground: 'un_rib_g' },
+  { upper: 'un_agr', ground: 'un_agr_g' },
+  { upper: 'un_frame', ground: 'un_frame_g' },
+  { upper: 'un_grid', ground: 'un_grid_g' },
+];
 const SCHOOL_GROUND = [['g_win', 3], ['g_door2', 0.8], ['blank_g', 1.2]];
 const GROUND_MODES = {
   shops: [['g_shop_s', 3], ['g_shop_o', 2]], arcade: [['g_arch', 1]], blind: [['blank_g', 3], ['g_win', 1]], rustic: [['g_rust_win', 1]],

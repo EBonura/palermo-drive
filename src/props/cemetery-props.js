@@ -1,14 +1,15 @@
 // Cemetery fill (12 Dec 2026, outskirts lane ovest, cemeteries and river). The big cemeteries of Palermo were bare green ground with a few scattered trees. On the Esri World Imagery aerial
 // (looked at, not stored) Sant'Orsola with Santo Spirito, the Cappuccini cemetery, Santa Maria dei Rotoli and Santa Maria di Gesu are dense fields of pale low tombs and small family chapels in
 // straight rows, split by paths, with rows of cypresses between the blocks. No street photo looks inside (Mapillary has the walls, the road trees and the Cappuccini and Rotoli fronts only), so
-// what is built is what the aerial shows and nothing more: no gate, no facade, no inscription.
+// only the field layout follows the aerial. The generic stone façades draw on local architectural references (cemetery-stone.js).
 // Where: src/props/cemetery-data.js holds a 5 m grid per cemetery (T tombs, C cypress crowns), made from the aerial's brightness, saturation and contrast inside the OSM cemetery polygons.
 // Tombs: on a lattice rotated to the rows' direction (measured on the aerial), a unit is 5.8 m along the row and 2.3 m across, every 4.5 m, every seventh row left out as a wider path; a unit
-// is built where its centre falls on a T cell (not on a building, asphalt, a mapped wall or water). Neighbouring units in a row are welded into one low box whose top alternates two pale shades
-// (the single tombs), so a row of five tombs is 10 + 8 triangles. About one unit in a few is a small chapel with a pitched roof (the aerial shows them in the Cappuccini and Santa Maria di Gesu
+// is built where its centre falls on a T cell (not on a building, asphalt, a mapped wall or water). Neighbouring units are welded into one low box with the stone pattern repeating by unit.
+// Every row uses ten triangles, regardless of length. About one unit in a few is a small chapel with a pitched roof (the aerial shows them in the Cappuccini and Santa Maria di Gesu
 // blocks, among the tombs at the other two). Cypresses: not drawn here but planted through the tile's tree list (t.woodTrees, species 8, the slim cypress) by cemCypresses(), so they have the three
-// levels, the culling and the trunk of every other tree. All of a tile's tombs are ONE vertex-coloured mesh (one draw call) culled by distance (CEM_FAR) by the cull loop of props.js.
+// levels, the culling and the trunk of every other tree. All of a tile's tombs are one textured indexed mesh (one draw call) culled by distance (CEM_FAR) by the cull loop of props.js.
 // Not verified: the real tomb and chapel sizes (read by eye against the cars and walls of the aerial), their colours (pale stone, a few ochre, pink, white), the heights, the exact cypress count.
+import { cemeteryUV, cemeteryMaterial, CEM_U } from './cemetery-stone.js';
 import * as THREE from 'three';
 import { groundY } from '../core/core.js';
 import { CEM_SITES } from './cemetery-data.js';
@@ -58,39 +59,96 @@ export function cemCypresses(x0, z0, x1, z1, skip) {
 const rgb = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255].map(v => Math.pow(v, 2.2)); };
 const STONE = ['#d9d3c2', '#cfc8b4', '#e2ded2', '#c9c1ab', '#d6cdb8', '#bdb6a3'].map(rgb), MARBLE = rgb('#ece9e0');
 const CHAPEL = ['#e4ded0', '#d6c39a', '#d9b9a3', '#c4bfb2', '#e9e5da', '#cdb58c'].map(rgb), ROOF = ['#9c4b35', '#8a4632', '#6e6a64', '#a95a3c'].map(rgb);
+// Flat-shaded faces share four vertices per quad. Normals are calculated
+// once per face. Write straight to packed buffers while the tile streams.
 class MB {
-  constructor() { this.p = []; this.c = []; this.n = 0; this.ctr = [0, 0, 0]; }
-  // outward winding: a triangle is turned if its normal points at the centre of the solid being built (this.ctr)
-  tri(col, k, a, b, c) {
-    const nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-    const o = this.ctr; if (nx * ((a[0] + b[0] + c[0]) / 3 - o[0]) + ny * ((a[1] + b[1] + c[1]) / 3 - o[1]) + nz * ((a[2] + b[2] + c[2]) / 3 - o[2]) < 0) { const t = b; b = c; c = t; }
-    this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); for (let i = 0; i < 3; i++) this.c.push(col[0] * k, col[1] * k, col[2] * k); this.n++;
+  constructor() {
+    this.size = 0; this.n = 0;
+    this.p = new Float32Array(960); this.normal = new Int8Array(960);
+    this.c = new Uint8Array(960); this.uv = new Uint16Array(640);
+    this.index = new Uint16Array(480);
   }
-  quad(col, k, a, b, c, d) { this.tri(col, k, a, b, c); this.tri(col, k, a, c, d); }
+  grow() {
+    for (const key of ['p', 'normal', 'c', 'uv', 'index']) {
+      const old = this[key];
+      const Type = key === 'index' && this.p.length / 3 > 65535 ? Uint32Array : old.constructor;
+      this[key] = new Type(old.length * 2);
+      this[key].set(old);
+    }
+  }
+  // Bottom-left, bottom-right, then top-right and top-left, or just an apex.
+  // Wind outwards about the solid centre, independently of the UV direction.
+  face(key, col, k, a, b, c, d, repeat = 1, offset = 0) {
+    const first = this.size, count = d ? 4 : 3;
+    if ((first + count) * 3 > this.p.length) this.grow();
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+    const x = c[0] - a[0], y = c[1] - a[1], z = c[2] - a[2];
+    const nx = dy * z - dz * y, ny = dz * x - dx * z, nz = dx * y - dy * x;
+    const o = this.ctr, flip = nx * (a[0] - o[0]) + ny * (a[1] - o[1]) + nz * (a[2] - o[2]) < 0;
+    const scale = (flip ? -127 : 127) / Math.hypot(nx, ny, nz);
+    const uv = cemeteryUV[key], u = uv[0] + CEM_U * offset, end = u + (uv[2] - uv[0]) * repeat;
+    for (let i = 0; i < count; i++) {
+      const pos = i === 0 ? a : i === 1 ? b : i === 2 ? c : d;
+      const v = this.size++, j = 3 * v;
+      this.p[j] = pos[0]; this.p[j + 1] = pos[1]; this.p[j + 2] = pos[2];
+      this.normal[j] = Math.round(nx * scale); this.normal[j + 1] = Math.round(ny * scale); this.normal[j + 2] = Math.round(nz * scale);
+      for (let t = 0; t < 3; t++) this.c[j + t] = Math.round(col[t] * k * 255);
+      this.uv[v * 2] = i === 2 && !d ? (u + end) / 2 : i === 1 || i === 2 ? end : u;
+      this.uv[v * 2 + 1] = i < 2 ? uv[1] : uv[3];
+    }
+    for (let i = 2; i < count; i++) {
+      const j = 3 * this.n++;
+      this.index[j] = first; this.index[j + 1] = first + (flip ? i : i - 1);
+      this.index[j + 2] = first + (flip ? i - 1 : i);
+    }
+  }
+  geometry() {
+    const g = new THREE.BufferGeometry(), n = 3 * this.size;
+    g.setAttribute('position', new THREE.BufferAttribute(this.p.slice(0, n), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(this.normal.slice(0, n), 3, true));
+    g.setAttribute('color', new THREE.BufferAttribute(this.c.slice(0, n), 3, true));
+    g.setAttribute('uv', new THREE.BufferAttribute(this.uv.slice(0, this.size * 2), 2, true));
+    g.setIndex(new THREE.BufferAttribute(this.index.slice(0, this.n * 3), 1));
+    return g;
+  }
 }
-// a run of n units from p0 along (ux, uz): one box, the top cut in n pieces of two shades. yb: the foot, yt: the top; w: half width
-function run(mb, x, z, ux, uz, n, w, yb, yt, cols) {
-  const vx = -uz, vz = ux, L = n * PU, P = (a, b, y) => [x + ux * a + vx * b, y, z + uz * a + vz * b];
-  const sd = cols[0]; mb.ctr = P(L / 2, 0, (yb + yt) / 2);
-  for (let i = 0; i < n; i += 2) { const e = Math.min(i + 2, n); mb.quad(cols[(i >> 1) % cols.length], 1, P(i * PU, -w, yt), P(i * PU, w, yt), P(e * PU, w, yt), P(e * PU, -w, yt)); }   // (one top piece for two units: 2 triangles for 11 m of tombs)
-  mb.quad(sd, 0.72, P(0, -w, yb), P(L, -w, yb), P(L, -w, yt), P(0, -w, yt));   // the long sides (counter-clockwise seen from outside)
-  mb.quad(sd, 0.8, P(0, w, yb), P(0, w, yt), P(L, w, yt), P(L, w, yb));
-  mb.quad(sd, 0.66, P(0, -w, yb), P(0, -w, yt), P(0, w, yt), P(0, w, yb));   // the two ends
-  mb.quad(sd, 0.66, P(L, -w, yb), P(L, w, yb), P(L, w, yt), P(L, -w, yt));
+
+function run(mb, x, z, ux, uz, n, w, yb, yt) {
+  const L = n * PU, P = (a, b, y) => [x + ux * a - uz * b, y, z + uz * a + ux * b];
+  const r = hash(x, z, 7.7), col = r < .07 ? MARBLE : STONE[Math.floor(hash(x, z, 8.1) * STONE.length)];
+  const offset = Math.floor(r * 4) / 4;
+  mb.ctr = P(L / 2, 0, (yb + yt) / 2);
+  for (const side of [-w, w]) {
+    mb.face('base', col, side < 0 ? .8 : .87, P(0, side, yb), P(L, side, yb), P(L, side, yt), P(0, side, yt), n, offset);
+  }
+  for (const t of [0, L]) {
+    mb.face('base', col, .76, P(t, -w, yb), P(t, w, yb), P(t, w, yt), P(t, -w, yt), .5);
+  }
+  mb.face('lid', col, 1, P(0, -w, yt), P(L, -w, yt), P(L, w, yt), P(0, w, yt), n, offset);
 }
-// a small family chapel at (x, z): walls a x b, height h, gable roof along the row
+
 function chapel(mb, x, z, ux, uz, gy, seed) {
-  const vx = -uz, vz = ux, a = 1.4 + hash(seed, 1) * 0.3, b = 1.3 + hash(seed, 2) * 0.3, h = 2.2 + hash(seed, 3) * 0.8, ry = h + 0.7 + hash(seed, 4) * 0.3;
+  const a = 1.4 + hash(seed, 1) * .3, b = 1.3 + hash(seed, 2) * .3;
+  const y1 = gy + 2.2 + hash(seed, 3) * .8, ridge = y1 + .55 + hash(seed, 4) * .55;
   const wc = CHAPEL[Math.floor(hash(seed, 5) * CHAPEL.length)], rc = ROOF[Math.floor(hash(seed, 6) * ROOF.length)];
-  const P = (i, j, y) => [x + ux * i + vx * j, y, z + uz * i + vz * j], y0 = gy - 0.15, y1 = gy + h; mb.ctr = P(0, 0, gy + h * 0.6);
-  mb.quad(wc, 0.8, P(-a, -b, y0), P(a, -b, y0), P(a, -b, y1), P(-a, -b, y1));
-  mb.quad(wc, 0.86, P(-a, b, y0), P(-a, b, y1), P(a, b, y1), P(a, b, y0));
-  mb.quad(wc, 0.7, P(-a, -b, y0), P(-a, -b, y1), P(-a, b, y1), P(-a, b, y0));
-  mb.quad(wc, 0.7, P(a, -b, y0), P(a, b, y0), P(a, b, y1), P(a, -b, y1));
-  const g = gy + ry, e = 0.35;   // eaves overhang e, ridge along the row
-  mb.quad(rc, 0.9, P(-a - e, -b - e, y1), P(a + e, -b - e, y1), P(a + e, 0, g), P(-a - e, 0, g));
-  mb.quad(rc, 1, P(-a - e, b + e, y1), P(-a - e, 0, g), P(a + e, 0, g), P(a + e, b + e, y1));
-  mb.tri(wc, 0.7, P(-a, -b, y1), P(-a, 0, g), P(-a, b, y1)); mb.tri(wc, 0.7, P(a, -b, y1), P(a, b, y1), P(a, 0, g));
+  const P = (i, j, y) => [x + ux * i - uz * j, y, z + uz * i + ux * j];
+  // The hillside falls away from the sampled centre, particularly at Rotoli.
+  // Extend the footing to the lowest corner without moving the roof.
+  let y0 = gy - .15;
+  for (const i of [-a, a]) for (const j of [-b, b]) {
+    y0 = Math.min(y0, groundY(x + ux * i - uz * j, z + uz * i + ux * j) - .05);
+  }
+  mb.ctr = P(0, 0, gy + (y1 - gy) * .6);
+  const entrance = hash(seed, 7) < .5 ? -a : a, e = .35;
+  for (const t of [-a, a]) {
+    mb.face(t === entrance ? 'portal' : 'side', wc, .87, P(t, -b, y0), P(t, b, y0), P(t, b, y1), P(t, -b, y1));
+    mb.face(t === entrance && hash(seed, 8) < .7 ? 'gable' : 'rear', wc, .84, P(t, -b, y1), P(t, b, y1), P(t, 0, ridge));
+  }
+  for (const v of [-1, 1]) {
+    const t = v * b, edge = v * (b + e);
+    mb.face('side', wc, v < 0 ? .88 : .94, P(-a, t, y0), P(a, t, y0), P(a, t, y1), P(-a, t, y1));
+    mb.face('tiles', rc, v < 0 ? .94 : 1, P(-a - e, edge, y1), P(a + e, edge, y1), P(a + e, 0, ridge), P(-a - e, 0, ridge));
+  }
 }
 
 export function* cemSet(env, over) {
@@ -112,9 +170,7 @@ export function* cemSet(env, over) {
       let cur = null;   // the run being built: { x, z (its start), n, ymax, ymin }
       const flush = () => {
         if (!cur) return;
-        const c = [], r = hash(cur.x, cur.z, 7.7);
-        for (let i = 0; i < cur.n; i++) c.push(r < 0.07 ? MARBLE : STONE[Math.floor(hash(cur.x + i, cur.z - i, 8.1) * STONE.length)]);
-        run(mb, cur.x, cur.z, ux, uz, cur.n, UW / 2, cur.ymin - 0.25, cur.ymax + 0.75 + hash(cur.x, cur.z, 9.1) * 0.4, c); cur = null;
+        run(mb, cur.x, cur.z, ux, uz, cur.n, UW / 2, cur.ymin - 0.25, cur.ymax + 0.75 + hash(cur.x, cur.z, 9.1) * 0.4); cur = null;
       };
       for (let i = Math.floor(lo[0] / PU) - 1; i <= Math.ceil(hi[0] / PU) + 1; i++) {
         const cu = (i + 0.5) * PU, cv = j * PV, x = ox + ux * cu + vx * cv, z = oz + uz * cu + vz * cv;
@@ -136,14 +192,12 @@ export function* cemSet(env, over) {
     }
   }
   if (!mb.n) return null;
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(mb.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(mb.c, 3)); g.computeVertexNormals();
-  return { geo: g, n: mb.n };
+  return { geo: mb.geometry(), n: mb.n };
 }
 
 export function cemMesh(set, parent, mat) {
   const g = set.geo; g.computeBoundingSphere();
-  const m = new THREE.Mesh(g, mat); m.name = 'prop_cemetery'; m.matrixAutoUpdate = false; m.castShadow = true; m.receiveShadow = true; m.boundingSphere = g.boundingSphere;
+  const m = new THREE.Mesh(g, cemeteryMaterial(mat)); m.name = 'prop_cemetery'; m.matrixAutoUpdate = false; m.castShadow = true; m.receiveShadow = true; m.boundingSphere = g.boundingSphere;
   m.userData.kind = 'cemetery'; m.userData.maxd = CEM_FAR; m.userData.shadowd = 45; parent.add(m);
   return { mesh: m, geo: g, tris: set.n };
 }

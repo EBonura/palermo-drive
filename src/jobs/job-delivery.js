@@ -10,7 +10,7 @@
 // places and dominated the director; src/events/missions.js makes the hunt slots from HUNT_PLACES only. Nothing is built while the job is not running (setup makes plain slot records only).
 // Words are [italian, english] pairs; the first is Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026 (the document "new mission lines to rewrite").
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { parcelGeo } from './parcel-model.js';
 import { PAY_X } from '../progress/economy.js';
 import { JOBS, KIND_COLOR } from '../events/event-calls.js';
 import { FOOD_PLACES, TAXI_DESTS, ITEMS, HUNT_PLACES } from '../events/event-places.js';
@@ -47,16 +47,6 @@ const L = {
 const pick = a => a[(Math.random() * a.length) | 0];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const fill = (s, o) => s.replace('{items}', o.items).replace('{shop}', o.shop).replace('{dest}', o.dest);
-
-// the parcel: a Tekkamancia box with the place's own colours on it, one geometry, vertex colours (the shapes of src/events/event-food.js are not exported, so a box and a tray)
-function parcelGeo(c0, c1) {
-  const part = (w, h, d, x, y, z, hex) => {
-    let g = new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed(); g.deleteAttribute('uv'); g.deleteAttribute('normal');
-    const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; }
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
-  };
-  return mergeGeometries([part(0.9, 0.62, 0.8, 0, 0.31, 0, COL), part(0.94, 0.07, 0.84, 0, 0.62, 0, '#0b3a34'), part(0.5, 0.1, 0.42, 0.05, 0.71, 0, c0), part(0.38, 0.07, 0.3, 0.05, 0.79, 0, c1), part(0.9, 0.1, 0.02, 0, 0.3, 0.41, '#ffffff')]);
-}
 
 export default function setup(X) {
   const { car, T, hud, eur, speed, say, groundAt, pedestrians } = X;

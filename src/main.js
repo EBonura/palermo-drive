@@ -1,3 +1,4 @@
+import { cassaroContact } from './render/cassaro.js';
 import './diag/gl-recorder.js';   // first of all: with ?glrec it wraps the WebGL contexts before any is made (it does nothing without the parameter)
 import { canvasStats } from './diag/canvas-tally.js';   // first of all: notes every canvas, for the ?coords box
 import { onViewport } from './core/viewport.js';
@@ -404,7 +405,10 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 // ---------- player car (src/player/vehicle.js) ----------
 const ramps = createRamps({ scene, camera, groundY, walls2d, raisedMask, CURB });
 { const near = parked.near, bump = parked.bump;   // the traffic steers round the work zones of the ramps as round parked cars (src/roads/ramps.js)
-  parked.near = (x, z, r, out) => { near(x, z, r, out); return ramps.zonesNear(x, z, r, out); };
+  parked.near = (x, z, r, out, reuse) => {
+    const count = near(x, z, r, out, reuse);
+    return ramps.zonesNear(x, z, r, out, count);
+  };
   parked.bump = (c, ...a) => c.ramp ? 1 : bump(c, ...a); }
 const vehicle = createVehicle({ rampAt: ramps.surfaceAt, scene, camera, keys, walls2d, closestOnSeg, raisedMask, CURB, roadVerts, viewBlock: propsApi.occlude, sea, world });   // sea, world: floats and wings (src/player/vehicle-water.js, src/player/vehicle-air.js)
 const { car, camState, placeAt, physics, updateCamera } = vehicle;
@@ -861,7 +865,7 @@ const FOOT_TURN = 2.4;   // rad/s
 const FOOT_SWIM = 2, FOOT_SWIM_FAST = 3.4;   // m/s in the sea: a swim, and a crawl with run (the owner, 6 Dec 2026: "we should be able to swim")
 const inSea = (x, z) => !!world?.manifest && !world.isLand(x, z) && (!sea.isWater || sea.isWater(x, z));
 const SWIM_SINK = 0.95;   // the swimmer's feet this far under the surface: head and shoulders out, a touch shallower than the crowd's swimmers (src/streetlife/pedestrians.js, 1.0 to 1.1) so the shoulders show from behind, now that the player is drawn at the crowd's scale
-let swimFx = { x: 0, z: 0, th: 0, vf: 0, vx: 0, vz: 0, wet: 1 }, swimSplashT = 0;
+let swimFx = { swimmer: true, x: 0, z: 0, th: 0, vf: 0, vx: 0, vz: 0, wet: 1 }, swimSplashT = 0;
 const FOOT_WALK = 4, FOOT_JOG = 6, FOOT_RUN = 10;   // m/s, see above (the owner, 6 Dec 2026: "the walk is way too slow, make both walk and run faster")
 let footTurn = 0;
 function walkPhysics(dt) {
@@ -990,7 +994,7 @@ const shouts = createShouts(camera, () => game.state !== 'play' || !!game.garage
 addEventListener('pd-shout', e => { const d = e.detail || {}; shouts.shout(d.x, d.y, d.z, d.text, d.follow, d.crowd ? { crowd: true } : undefined); });   // crowd: the small balloon of the street's people (src/streetlife/dancers.js onlookers); follow: a parked car in the air keeps its balloon (src/props/props.js)
 let horn; // created once game settings exist (volume)
 let clouds = null, weather = null; // src/environment/clouds.js, made after the day/night cycle
-const windLitter = createWindLitter({ scene, car, camera, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), walls2d, closestOnSeg, isLand: (x, z) => !world?.manifest || world.isLand(x, z), hidden: () => !!sfida?.active?.() });
+const windLitter = createWindLitter({ scene, car, camera, world, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), walls2d, closestOnSeg, landNearby: (x,z,r) => world?.landNearby?.(x,z,r), isLand: (x, z) => !world?.manifest || world.isLand(x, z), hidden: () => !!sfida?.active?.() });
 const worldEnv = { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D, shout: shouts.shout, world, sea }; // world: the tile streamer, see docs/TILES.md for onTile; sea: isWater and shoreAt (the police stay off the water, src/police/police.js)
 const stadium = createStadium({ ...worldEnv, vehicle });
 const traffic = createTraffic({ ...worldEnv, abandonedVehicles, getLastVehiclePose: () => lastVehiclePose });
@@ -1410,6 +1414,7 @@ function frame(now) {
   dayNight.update(dt); // advances the clock (play only) and relights everything; rewrites SUN_DIR
   drawBlend(true);
   const carPos = vehicle.updateVisual(dt);
+  cassaroContact(car, vehicle, onFoot);
   if (onFoot) {
     const floorY = groundY(car.x, car.z) + (car.deck || 0) + (raisedMask(car.x, car.z) ? CURB : 0), moving = Math.abs(car.vf) > 0.12;
     pedestrian.t += dt * (moving ? Math.min(3.6, 1.15 * Math.sqrt(Math.abs(car.vf))) : 0);   // walk cycles a second: a faster gait is a longer stride as well as a quicker one (the same 1.9 at the walk, 2.4 at the jog, 3 at the run; was capped at 2.3, so the run slid)
@@ -1419,7 +1424,7 @@ function frame(now) {
     if (car.swim && game.state === 'play') {   // the stroke's little wake, and a splash now and then
       const sp = Math.abs(car.vf); Object.assign(swimFx, { x: car.x + Math.sin(car.th) * 1.1, z: car.z + Math.cos(car.th) * 1.1, th: car.th, vf: sp * 2.6, vx: car.vx, vz: car.vz });
       sea.wake?.(swimFx, dt);
-      if (sp > 0.5 && (swimSplashT -= dt) <= 0) { swimSplashT = 1.4 - sp * 0.2; sea.dip?.(car.x + Math.sin(car.th) * 0.4, car.z + Math.cos(car.th) * 0.4, 0.6, car.vx, car.vz); }
+      if (sp > 0.5 && (swimSplashT -= dt) <= 0) { swimSplashT = 1.4 - sp * 0.2; sea.dip?.(car.x + Math.sin(car.th) * 0.4, car.z + Math.cos(car.th) * 0.4, 0.6, car.vx, car.vz, true); }
     }
     const a = Math.atan2(camera.position.x - car.x, camera.position.z - car.z), rel = Math.atan2(Math.sin(a - car.th), Math.cos(a - car.th));
     let dir = 1, flip = false;

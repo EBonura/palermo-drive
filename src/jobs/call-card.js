@@ -4,7 +4,7 @@
 // prominent, it should be in a coloured pill in a corner describing the mission type"). Under it: the face of who is calling, their name, one line of what they say, where it
 // is, and what it pays in the wallet's gold, with the two buttons at the bottom. The two buttons under it (src/ui/answer.js) say yes or no; left alone the bar on the refuse button runs out and the card slides away, and nothing is lost.
 // Away means not drawn: once it has slid out it is hidden, so no edge of it shows on a phone whose notch pushes the HUD in (the owner saw a sliver of it, 23 Nov 2026).
-// The face is the caller's own sprite, cut from the crowd atlas (assets/peds/lpc: atlas.png and index.json): the head, in a round frame like the minimap, drawn large and pixelated.
+// The face is the caller's own sprite, cropped by tools/lpc/portraits.mjs from the crowd atlas: the head, in a round frame like the minimap, drawn large and pixelated.
 // createCallCard({ T, eur }) -> { show(o), hide(), update(dt) -> 'yes' | 'gone' | null, on(), picked(), onPick }   ('gone': refused or not answered)
 //   show({ ped (a cast id of assets/peds/sprites.js, or the number of one person of the cast), tag (the type's name, for the pill), who, line, where, pay (euro), note (small words beside the pay), col (the kind's colour), secs })
 import { esc } from '../core/esc.js';
@@ -13,8 +13,9 @@ import { zone } from '../ui/hud.js';
 import { createAnswer } from '../ui/answer.js';
 import { chips, busyElse as otherOpen, originOf } from '../ui/hud-ask.js';
 import { assetUrl } from '../core/asset-url.js';
+import { VARIANTS } from '../../assets/peds/sprites.js';
+import { FACE_PX, portraitStyle } from '../../assets/peds/lpc/portraits.js';
 
-const FACE_PX = 27, FACE_TOP = 7, FACE_LEFT = 5.5, CELL_W = 38;   // the face: a square of the top of the front idle cell (the cell is CELL_W wide, the head in its middle)
 const COND = "'Barlow Condensed','Arial Narrow',system-ui,sans-serif";
 const CSS = `
 #pd-call { position: absolute; right: max(10px, env(safe-area-inset-right)); top: 34%; z-index: 6; display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; width: 300px; max-width: 46vw; padding: 9px 14px 14px 12px;
@@ -125,16 +126,12 @@ export function createCallCard({ T, eur }) {
   const ans = createAnswer({ T, rank: 2, onPick: () => api.onPick?.() }); el.appendChild(ans.el);   // the jobs' call has the keys when a tape offer is up as well (src/progress/tapes.js)
   let on = false;
 
-  // the faces: the atlas index, fetched once, the first time a call rings
-  let index = null, asked = false, wantPed = null;
-  const base = assetUrl('peds/lpc/');
+  // Keep the 2014 x 3465 crowd image out of the CSS decode cache. Only
+  // load the small portrait sheet on the first call, keyed to its source.
+  const portraits = assetUrl('peds/lpc/portraits.webp') + (typeof __PD_ATLAS__ === 'undefined' ? '' : '?v=' + __PD_ATLAS__);
   function paint(ped) {
-    wantPed = ped;
-    if (!index) { if (!asked) { asked = true; fetch(base + 'index.json').then(r => r.json()).then(j => { index = j; paint(wantPed); }).catch(() => {}); } face.style.backgroundImage = 'none'; return; }
-    const e = (typeof ped === 'number' ? index.entries[ped] : index.entries.find(x => x.id === ped)) || index.entries.find(x => x.id === 'suit'), cell = e && e.cells[0];   // a number: that very person of the cast (the entries are in the cast's order)
-    if (cell === undefined) { face.style.backgroundImage = 'none'; return; }
-    const k = face.offsetWidth / FACE_PX || 2, cx = (cell % index.cols) * index.cell[0] + FACE_LEFT * index.cell[0] / CELL_W, cy = Math.floor(cell / index.cols) * index.cell[1] + FACE_TOP;
-    face.style.backgroundImage = `url(${base}${typeof __PD_ATLAS__ === 'undefined' ? 'atlas.png' : __PD_ATLAS__})`; face.style.backgroundSize = `${index.atlas[0] * k}px ${index.atlas[1] * k}px`; face.style.backgroundPosition = `${-cx * k}px ${-cy * k}px`;
+    portraitStyle(VARIANTS, ped, face.style);
+    face.style.backgroundImage = 'url("' + portraits + '")';
   }
 
   function show(o) {

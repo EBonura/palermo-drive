@@ -202,6 +202,42 @@ export function paintRoadStrip(x0, z0, x1, z1, halfWidth, groundY, elevation, em
   emit(corners);
 }
 
+// Paired bars at the tapered split of two carriageways, as on Viale
+// Regione Siciliana Sud. Walk away from the join, regardless of way order.
+// Photo: https://www.palermomania.it/news/mobilita-palermo/lavori-e-distribuzione-limitazioni-al-traffico-in-viale-regione-siciliana-sud-e-nelle-vie-limitrofe-per-132-giorni-135558.html
+// Project against the local segment: the tangent at the join can already
+// be obsolete at the next bend. Never hatch a grass or concrete island.
+export function goreChevron(x, z, dx, dz, road, slipHalf, asphalt) {
+  const vx = road.x1 - road.x0, vz = road.z1 - road.z0;
+  const len = Math.hypot(vx,vz);
+  if (len < .05) return null;
+  const t = ((x-road.x0)*vx + (z-road.z0)*vz) / (len*len);
+  if (t < 0 || t > 1) return null;
+  const qx = road.x0 + t*vx, qz = road.z0 + t*vz;
+  const d = Math.hypot(x-qx,z-qz), gap = d-road.hw-slipHalf;
+  if (gap < 1.8 || gap > 6.5) return null;
+  const nx = (x-qx)/d, nz = (z-qz)/d;
+  const ax = qx+nx*(road.hw+.3), az = qz+nz*(road.hw+.3);
+  const bx = x-nx*(slipHalf+.3), bz = z-nz*(slipHalf+.3);
+  const reach = Math.min(1.9, .4*(gap-.6));
+  const back = (vx*dx + vz*dz > 0 ? -reach : reach)/len;
+  const mx = (ax+bx)*.5 + vx*back, mz = (az+bz)*.5 + vz*back;
+  if (!paintedSpan(ax, az, mx, mz, asphalt) || !paintedSpan(mx, mz, bx, bz, asphalt)) return null;
+  return { ax, az, bx, bz, mx, mz };
+}
+
+export function paintedSpan(x, z, u, v, asphalt) {
+  const length = Math.hypot(u-x, v-z);
+  if (length < .05 || length > 4.8) return false;
+  const steps = Math.ceil(length*2);
+  const nx = (v-z)*.21/length, nz = (x-u)*.21/length;
+  for (let i = 0; i <= steps; i++) {
+    const px = x+(u-x)*i/steps, pz = z+(v-z)*i/steps;
+    if (!asphalt(px,pz) || !asphalt(px+nx,pz+nz) || !asphalt(px-nx,pz-nz)) return false;
+  }
+  return true;
+}
+
 function appendTriangles(target, corners) {
   for (const index of [0, 1, 2, 0, 2, 3]) target.push(...corners[index]);
 }

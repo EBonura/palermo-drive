@@ -15,6 +15,7 @@
 
 // art: the Italian article for "Cerca ...!"; shape: drawn by src/events/event-pubs.js
 export const ITEMS = {
+  shaker: { it: 'shaker', en: 'cocktail shakers', art: 'gli', shape: 'shaker' },
   moretti: { it: 'casci ri Moretti', en: 'crates of Moretti', art: 'le', shape: 'crate' },
   whisky: { it: 'buttigghi ri whisky', en: 'bottles of whisky', art: 'le', shape: 'bottle' },
   fiaschi: { it: 'fiaschi ri Sangue ri Sicilia', en: 'flasks of Sangue di Sicilia', art: 'i', shape: 'flask' },
@@ -231,6 +232,21 @@ export const PUBS = [
       start: ['Attruova i dischi ’n vinili!', 'Find the vinyl records!'],
       thanks: [['Sì nu mitu! Stasira u primu disco u mettu ppì tia!', 'You are a legend! Tonight the first record is for you!'], ['Saivati i vinili! Veni a ballari, offru iu!', 'Records saved! Come and dance, it is on me!']],
       none: [['Nianti dischi? Allura stasira sulu silenziu.', 'No records? Then tonight only silence.']],
+    },
+  },
+  {
+    id: 'beta', name: 'Beta Cocktails Laboratory', sub: 'Via Malta 25', real: true,
+    lat: 38.1159343, lon: 13.3645774, onStreet: 'Via Malta', src: 'Venue listing and doorway photo, docs/pubs.md section 15',
+    front: 'beta', open: [18.5, 2],
+    crowd: { mix: { young: 0.5, night: 0.3, tourists: 0.2 }, night: 6, day: 0, r: 2.1 },
+    caller: 'nightgirl2',
+    errand: {
+      item: 'shaker', n: 6, window: [19, 2], who: 'La barista', pay: 1.6, bonus: 7,
+      call: [['Mi cascàru sei shaker dû muturinu! Li senti comu sònanu?', 'Six shakers fell off my scooter! Hear them rattling?'],
+        ['A ogni buca, unu shaker. Ri ccà â Kalsa, finìru tutti!', 'One shaker per pothole. By the time I got to Kalsa, I was out!']],
+      start: ['Arricògghi i sei shaker e torna ô Beta!', 'Collect six shakers and get back to Beta!'],
+      thanks: [['Chi beddu sonu! Ora sì ca si pò fari musica!', 'What a sound! Now we can make some music!']],
+      none: [['Mi tocca usari u buccali dâ marmellata.', 'Guess I’ll be using the jam jar.']],
     },
   },
 ];

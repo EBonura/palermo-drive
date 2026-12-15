@@ -415,6 +415,27 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 #pd-ui .gx-root.side .gx-tree.mossi .gx-tg.gx-mv .gx-mi { display: inline-flex; flex-direction: row; align-items: center; gap: calc(var(--u) * 1); flex: none; width: auto; height: auto; } #pd-ui .gx-root.side .gx-tree.mossi .gx-tg.gx-mv .gx-mi svg { display: block; flex: none; width: calc(var(--u) * 13); height: calc(var(--u) * 13); } #pd-ui .gx-root.side .gx-tree.mossi .gx-tg.gx-mv .gx-mi em { display: contents; }
 #pd-ui .gx-root.side .gx-tg.gx-mv.locked .gx-mi { opacity: .7; }
 /* a short screen (a phone on its side): the band of a parts tree is 18 shorter and the stats a little tighter, so the stats never run into the band (the owner, 5 Dec 2026) */
+/* In portrait the three branches run down the screen. The same buttons
+   keep their focus on rotation and navigation reads the live rectangles. */
+.gx-tree .gx-vertical { display: none; }
+@media (max-aspect-ratio: 4/5) {
+  #pd-ui .gx-root.side[data-step="1"] {
+    --u: min(calc(var(--vw) * 100 / 410), calc(var(--vh) * 100 / 740), 1.45px);
+    --colw: calc(var(--pad-l) + var(--u) * 105);
+    --bh: calc(var(--u) * 292 + var(--pad-b));
+  }
+  #pd-ui .pd-screen .gx-root.side[data-step="1"] .gx-top { bottom: var(--bh); padding-inline: calc(var(--u) * 5); }
+  #pd-ui .pd-screen .gx-root.side[data-step="1"] .gx-band { left: 0; }
+  #pd-ui .gx-root.side[data-step="1"] .gx-tree {
+    left: calc(50% - var(--u) * 195); width: calc(var(--u) * 390); height: calc(var(--u) * 276);
+  }
+  #pd-ui .gx-root.side[data-step="1"] .gx-tree > svg:first-child { display: none; }
+  .gx-tree .gx-vertical { display: block; }
+  #pd-ui .gx-root.side[data-step="1"] .gx-node {
+    left: var(--gx-x) !important; top: var(--gx-y) !important; height: calc(var(--u) * 48) !important;
+  }
+  #pd-ui .gx-root.side[data-step="1"] .gx-tg .gx-tx { padding-inline: calc(var(--u) * 4); }
+}
 @media (max-height: 460px) {
   .gx-root.side[data-step="2"] .gx-grid.gx-wrap .gx-card { height: calc(var(--u) * 42); }
   .gx-root.side[data-step="2"]:not(:has(.gx-tree.pow)) { --bh: calc(var(--u) * 136 + var(--pad-b)); }   /* not Puteri: no stats there, and its cards are taller */
@@ -517,6 +538,9 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   scene.setPanel(() => {
     const t = root.querySelector('.gx-top'), d = root.querySelector('.gx-band'), v = root.querySelector('.gx-view'), i = root.querySelector('.gx-info'), side = root.classList.contains('side');
     // left: the section column and the stats beside the vehicle, so it stands to their right (the owner, 5 December 2026)
+    // The stats sit above the turntable on an upright phone.
+    if (side && v && i && d && root.dataset.step === '1' && vp.w * 5 <= vp.h * 4)
+      return { upright: true, top: (v.offsetTop + i.offsetTop + i.offsetHeight) * vp.z, bottom: d.offsetHeight * vp.z, left: v.offsetLeft * vp.z };
     return t && d ? { top: (t.offsetTop + (side ? 0 : t.offsetHeight)) * vp.z, bottom: d.offsetHeight * vp.z, left: side && v && i ? (v.offsetLeft + i.offsetLeft + i.offsetWidth) * vp.z : 0 } : 0;
   });
   scene.setInput(screen, card);                          // drag to turn round the vehicle, pinch or wheel to zoom; not over the bar, the band or the buttons
@@ -584,9 +608,9 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   // the width a tree has in drawing pixels: a probe from 12 right of the column to the right safe area (a phone's notch), measured against one 100 wide, so zoom needs no arithmetic
   const bandRoom = () => { const u = (root.querySelector('.gx-uprobe')?.getBoundingClientRect().width || 0) / 100, w = root.querySelector('.gx-rprobe')?.getBoundingClientRect().width || 0; return u && w ? Math.min(700, w / u - 6) : 690; };
   // a Targa card (Design A): the picture on the left, the name and the price or state, the numeral in the corner
-  const targa = ({ key, x, y, w, h, pic, name, tag, tagIn, desc, pressed, locked, fit, cls = '', pre = '' }) => {
+  const targa = ({ key, x, y, w, h, pic, name, tag, tagIn, desc, pressed, locked, fit, cls = '', pre = '', position = '' }) => {
     const bi = buyInfo(key), off = offOn(bi);   // (the Arrotino's: a badge and the old price struck through, both on the picture)
-    return `<button class="gx-node gx-tg${cls}${locked ? ' locked' : ''}${fit ? ' fit' : ''}${bi ? armCls(key, bi) : ''}" data-nav data-gx="${key}" aria-pressed="${pressed}" style="left:${at(x)};top:${at(y)};width:${at(w)};height:${at(h)}" type="button">${pic}<span class="gx-tx"><b>${esc(name)}</b>${desc !== undefined ? `<em>${esc(desc)}</em>` : ''}<small${tagIn ? ' class="in"' : ''}>${pre}${tagIn && tag ? '✓ ' : ''}${esc(tag)}</small>${bi ? armHtml(key, bi) : ''}</span>${off ? `<i class="gx-off">-50%</i><i class="gx-was">${eur(garage.listPrice(bi.sale, sel))}</i>` : ''}</button>`;
+    return `<button class="gx-node gx-tg${cls}${locked ? ' locked' : ''}${fit ? ' fit' : ''}${bi ? armCls(key, bi) : ''}" data-nav data-gx="${key}" aria-pressed="${pressed}" style="left:${at(x)};top:${at(y)};width:${at(w)};height:${at(h)}${position}" type="button">${pic}<span class="gx-tx"><b>${esc(name)}</b>${desc !== undefined ? `<em>${esc(desc)}</em>` : ''}<small${tagIn ? ' class="in"' : ''}>${pre}${tagIn && tag ? '✓ ' : ''}${esc(tag)}</small>${bi ? armHtml(key, bi) : ''}</span>${off ? `<i class="gx-off">-50%</i><i class="gx-was">${eur(garage.listPrice(bi.sale, sel))}</i>` : ''}</button>`;
   };
   const tabBtn = (key, label, on, small) => `<button data-nav data-gx="${key}" aria-pressed="${on}" type="button"><span>${esc(label)}</span>${small ? `<small>${small}</small>` : ''}</button>`;
   function paintTop() {
@@ -746,10 +770,16 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     const W = 126, H = 44, at2 = ([c, r]) => [c * 141, r * 49];
     const wires = Object.entries(TREE).filter(([, t]) => t[2]).map(([id, t]) => { const [x, y] = at2(t), [px, py] = at2(TREE[t[2]]); return wire(px + W, py + H / 2, x, y + H / 2, garage.ownsVehicle(id)); })
       .sort((a, b) => a.includes('"on"') - b.includes('"on"')).join('');
+    const vertical = Object.entries(TREE).filter(([, t]) => t[2]).map(([id, [col,row,parent]]) => {
+      const [p,q] = TREE[parent];
+      return wire(p*57+48,q*132+63,col*57,row*132+63,garage.ownsVehicle(id));
+    }).join('');
     elBand.dataset.key = 'tree';
-    elBand.innerHTML = `<div class="gx-tree"><svg viewBox="0 0 700 142" aria-hidden="true">${wires}</svg>${ORDER.map(id => {
+    elBand.innerHTML = `<div class="gx-tree"><svg viewBox="0 0 700 142" aria-hidden="true">${wires}</svg><svg class="gx-vertical" viewBox="0 0 390 276" aria-hidden="true"><g transform="matrix(0 1 1 0 0 0)">${vertical}</g></svg>${ORDER.map(id => {
       const v = vehicleById(id), [x, y] = at2(TREE[id]), use = garage.type === id && garage.ownsVehicle(id), tag = garage.ownsVehicle(id) ? (use ? tr('inUse') : tr('mine')) : eur(garage.price(v.price, 'v:' + id));
-      return targa({ key: 'base:' + id, x, y, w: W, h: H, pic: `<img src="assets/ui/menu/v-${id}.jpg" alt="">`, name: shortName(v), tag, tagIn: use, pressed: sel === id, locked: !!lockedBy(id) });
+      const [col,row] = TREE[id];
+      const position = `;--gx-x:calc(var(--u) * ${row*132});--gx-y:calc(var(--u) * ${col*57})`;
+      return targa({ key: 'base:' + id, position, x, y, w: W, h: H, pic: `<img src="assets/ui/menu/v-${id}.jpg" alt="">`, name: shortName(v), tag, tagIn: use, pressed: sel === id, locked: !!lockedBy(id) });
     }).join('')}</div>`;
   }
   // Puteri (the owner, 5 December 2026): two trees on one screen, drawn like Mezzi. Above, the sea then the sky (each level wears the ones before it); below, the Cafuḍḍa.
@@ -1044,7 +1074,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     for (const b of [...elBand.querySelectorAll('[data-thumb]')]) {
       const [field, id] = b.dataset.thumb.split(':'), sp = D.dc.cleanSpec({ ...D.spec, [field]: field === 'old' ? id === 'old' : id }), k = JSON.stringify(sp);
       let f = D.thumbs.get(k);
-      if (!f) { try { f = (await D.dc.compose(sp)).idle.front; } catch (e) { continue; } if (D.thumbs.size > 120) D.thumbs.clear(); D.thumbs.set(k, f); }
+      if (!f) { try { f = await D.dc.portrait(sp); } catch (e) { continue; } if (D.thumbs.size > 120) D.thumbs.clear(); D.thumbs.set(k, f); }
       if (step !== 3 || elBand.dataset.key !== key) return;
       if (b.isConnected) put(b.firstChild, f);
     }
@@ -1069,7 +1099,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   async function toDriver() {
     step = 3; pending = null; hv = null; D.face = 0; D.rail = DRAIL[D.tab][0][0]; paintAll(); showPreview(); focusFirst();
     try {
-      if (!D.dc) { D.dc = await import('./driver-compose.js'); D.M = await D.dc.loadManifest(); }
+      if (!D.M) { D.dc = await import('./driver-compose.js'); D.M = await D.dc.loadManifest(); }
       if (step !== 3) return;
       if (!D.spec) D.spec = D.dc.cleanSpec(driver.spec() || (Q.get('gdrv') === 'rnd' ? D.dc.randomSpec() : D.dc.defaultSpec()));
       paintAll(); if (!D.shown) moveIn(0, 12); D.shown = true; await composeDriver();

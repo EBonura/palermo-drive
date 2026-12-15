@@ -95,6 +95,10 @@ function scheduled(t, w) {   // the states' weights at game hour t (counted from
 // Streaks: thin quads along each drop's fall, facing the camera, in a box that wraps round it (the drops fall and drift with time in the shader).
 // Never thinner than about a pixel and a half: a far drop fades rather than shrinks to a flicker.
 const RN = 2400, RB = 34, RH = 22;   // drops, the box's side and height (m)
+// At 1.4 / 0.6 m/s the wind covers exactly 14 / 6 boxes in this
+// interval. Snap each fall speed to full vertical wraps as well, so
+// resetting the clock doesn't teleport all 2400 drops simultaneously.
+const RAIN_PERIOD = 340;
 const RAIN_VERT = `
 attribute vec4 aD; uniform float uT; uniform vec2 uWind; uniform float uPx; uniform float uLen;
 varying float vA; varying float vY;
@@ -103,11 +107,20 @@ void main() {
   vec3 v = vec3(uWind.x, -fall, uWind.y), p = aD.xyz + v * uT;
   vec3 box = vec3(${RB}.0, ${RH}.0, ${RB}.0), c0 = cameraPosition - box * vec3(0.5, 0.62, 0.5);
   p = c0 + mod(p - c0, box);
-  vec3 e = cameraPosition - p; float d = length(e);
-  vec3 ax = normalize(v), sd = normalize(cross(ax, e / max(d, 1e-3)));
+  vec3 e = cameraPosition - p;
+  float radial = length(e.xz);
+  // Transparent drops out of range need no projection or fragment work.
+  if (radial >= ${(RB * 0.48).toFixed(2)}) {
+    gl_Position = vec4(2., 0., 0., 1.); vA = 0.; vY = 0.; return;
+  }
+  float d = length(e);
+  vec3 ax = normalize(v), sd = cross(v, e);
+  sd *= inversesqrt(max(dot(sd,sd), 1e-8));
   float w = 0.006, wpx = d * uPx;   // a drop is about a centimetre wide, but never under 1.5 px
   vec3 wp = p + sd * position.x * max(w, wpx) + ax * position.y * uLen * (0.7 + 0.6 * aD.w);
-  vA = smoothstep(0.8, 2.5, d) * (1.0 - smoothstep(${(RB * 0.28).toFixed(2)}, ${(RB * 0.48).toFixed(2)}, length(e.xz))) * min(1.0, w / wpx * 1.6 + 0.35);
+  vA = smoothstep(0.8, 2.5, d) * (1.0 - smoothstep(${(RB * 0.28).toFixed(2)}, ${(RB * 0.48).toFixed(2)}, radial)) * min(1.0, w / max(wpx, 1e-5) + 0.45);
+  // Soften the ceiling and floor where the volume wraps while flying.
+  vA *= smoothstep(0.0, 1.25, min(p.y - c0.y, c0.y + box.y - p.y));
   vY = position.y;
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`;
@@ -131,7 +144,12 @@ export function createWeather({ scene, renderer, camera, game }) {
   geo.index = quad.index; geo.setAttribute('position', quad.attributes.position);
   const ad = new Float32Array(RN * 4);
   { let a = 0x2f6b1c3d; const r = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-    for (let i = 0; i < RN; i++) { ad[i * 4] = r() * RB; ad[i * 4 + 1] = r() * RH; ad[i * 4 + 2] = r() * RB; ad[i * 4 + 3] = r(); } }
+    for (let i = 0; i < RN; i++) {
+      ad[i * 4] = r() * RB; ad[i * 4 + 1] = r() * RH; ad[i * 4 + 2] = r() * RB;
+      const fall = Math.round((7.5 + 2.5 * r()) * RAIN_PERIOD / RH) * RH / RAIN_PERIOD;
+      ad[i * 4 + 3] = (fall - 7.5) / 2.5;
+    }
+  }
   geo.setAttribute('aD', new THREE.InstancedBufferAttribute(ad, 4));
   geo.instanceCount = 0;
   const RU = { uT: { value: 0 }, uWind: { value: new THREE.Vector2(1.4, 0.6) }, uPx: { value: 0.002 }, uLen: { value: 0.75 }, uCol: { value: new THREE.Color() }, uAmt: { value: 0 } };
@@ -173,14 +191,15 @@ export function createWeather({ scene, renderer, camera, game }) {
     else { const gh = Math.abs(d); WX.wet += (wetT - WX.wet) * (1 - Math.exp(-gh / (wetT > WX.wet ? 0.12 : 1.2))); }
 
     // -- the rain: gone above the clouds' bases, its colour the haze's, lightened
-    rt = (rt + dt) % 1000;
+    rt = (rt + dt) % RAIN_PERIOD;
     const amt = WX.precip * ss(560, 380, camera.position.y);
     if (amt > 0.01) {
       rain.visible = true;
       geo.instanceCount = Math.round(RN * Math.min(1, 0.35 + amt));
-      RU.uT.value = rt; RU.uAmt.value = 0.32 * Math.min(1, amt * 1.3);
+      RU.uT.value = rt; RU.uAmt.value = 0.43 * Math.min(1, amt * 1.3);
       renderer.getDrawingBufferSize(_sz);
-      RU.uPx.value = 1.5 * 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, _sz.y);
+      // PlaneGeometry(2, 1) spans [-1, 1], so this is the half-width.
+      RU.uPx.value = 0.78 * 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, _sz.y);
       const f = scene.fog.color, n = game.time?.night || 0;
       RU.uCol.value.setRGB(Math.min(1, f.r * 1.25 + 0.08), Math.min(1, f.g * 1.25 + 0.08), Math.min(1, f.b * 1.25 + 0.08)).lerp(_amber, 0.25 * n);
     } else { rain.visible = false; geo.instanceCount = 0; }

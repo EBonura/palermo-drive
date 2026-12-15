@@ -34,7 +34,7 @@ export function fastIndex(roads) {
   if (!roads?.some(isFastRoad)) return null;
   const C = 32, cells = [new Map(), new Map()]; let any = false;
   const add = (f, x0, z0, x1, z1, hw) => {
-    const s = [x0, z0, x1, z1, hw];
+    const s = segment(x0, z0, x1, z1, hw);
     for (let a = Math.floor(Math.min(x0, x1) / C); a <= Math.floor(Math.max(x0, x1) / C); a++)
       for (let b = Math.floor(Math.min(z0, z1) / C); b <= Math.floor(Math.max(z0, z1) / C); b++) { const k = a * 100003 + b; let l = cells[f].get(k); if (!l) cells[f].set(k, l = []); l.push(s); }
   };
@@ -49,14 +49,29 @@ export function fastIndex(roads) {
     let best = 40; const ci = Math.floor(x / C), cj = Math.floor(z / C);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       const l = g.get((ci + a) * 100003 + cj + b); if (!l) continue;
-      for (const s of l) { const d = distSeg(x, z, { x0: s[0], z0: s[1], x1: s[2], z1: s[3] }) - s[4]; if (d < best) best = d; }
+      for (const s of l) {
+        const limit = best + s.hw;
+        if (x < s.left - limit || x > s.right + limit || z < s.top - limit || z > s.bottom + limit) continue;
+        const d = distSeg(x, z, s) - s.hw;
+        if (d < best) best = d;
+      }
     }
     return best;
   };
   return { fast: (x, z) => gap(cells[0], x, z), other: (x, z) => gap(cells[1], x, z) };
 }
 
-const distSeg = (x, z, s) => { const dx = s.x1 - s.x0, dz = s.z1 - s.z0, l2 = dx * dx + dz * dz, t = l2 > 0 ? Math.max(0, Math.min(1, ((x - s.x0) * dx + (z - s.z0) * dz) / l2)) : 0; return hh(s.x0 + dx * t - x, s.z0 + dz * t - z); };
+function segment(x0, z0, x1, z1, hw, id = -1, st = 0) {
+  const dx = x1 - x0, dz = z1 - z0;
+  return { x0, z0, dx, dz, l2: dx * dx + dz * dz, hw, id, st,
+    left: Math.min(x0, x1), right: Math.max(x0, x1), top: Math.min(z0, z1), bottom: Math.max(z0, z1),
+    length: id < 0 ? 0 : hh(dx, dz) || 1, mark: 0 };
+}
+
+function distSeg(x, z, s) {
+  const t = s.l2 > 0 ? Math.max(0, Math.min(1, ((x - s.x0) * s.dx + (z - s.z0) * s.dz) / s.l2)) : 0;
+  return hh(s.x0 + s.dx * t - x, s.z0 + s.dz * t - z);
+}
 
 export function expresswayRails(data, fences) {
   const roads = data && data.roads; if (OFF || !roads || !roads.length) return [];
@@ -64,21 +79,39 @@ export function expresswayRails(data, fences) {
   const links = roads.map((r, id) => r.k === 'primary_link' && !r.tn && !r.br && r.p.length >= 4 ? id : -1).filter(id => id >= 0);
   if (!mains.length && !links.length) return [];
   // segment grid of every drivable road
-  const grid = new Map(), segs = [];
+  const grid = new Map(), structures = new Map();
   roads.forEach((r, id) => {
     if (!DRIVE.has(r.k) || !r.p || r.p.length < 4) return;
     const hw = hwOf(r);
     for (let i = 0; i + 3 < r.p.length; i += 2) {
-      const s = { x0: r.p[i], z0: r.p[i + 1], x1: r.p[i + 2], z1: r.p[i + 3], hw, id, st: r.tn || r.br ? 1 : 0 }; segs.push(s);
-      for (let a = Math.floor(Math.min(s.x0, s.x1) / CELL); a <= Math.floor(Math.max(s.x0, s.x1) / CELL); a++)
-        for (let b = Math.floor(Math.min(s.z0, s.z1) / CELL); b <= Math.floor(Math.max(s.z0, s.z1) / CELL); b++) { const k = a * 100003 + b; let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(s); }
+      const s = segment(r.p[i], r.p[i + 1], r.p[i + 2], r.p[i + 3], hw, id, r.tn || r.br ? 1 : 0);
+      if (s.st) {
+        let list = structures.get(r.k);
+        if (!list) structures.set(r.k, list = []);
+        list.push(s);
+      }
+      for (let a = Math.floor(s.left / CELL); a <= Math.floor(s.right / CELL); a++)
+        for (let b = Math.floor(s.top / CELL); b <= Math.floor(s.bottom / CELL); b++) { const k = a * 100003 + b; let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(s); }
     }
   });
-  const near = (x, z) => { const r = [], ci = Math.floor(x / CELL), cj = Math.floor(z / CELL); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = grid.get((ci + a) * 100003 + cj + b); if (l) for (const s of l) if (!r.includes(s)) r.push(s); } return r; };
-  const distSeg = (x, z, s) => { const dx = s.x1 - s.x0, dz = s.z1 - s.z0, l2 = dx * dx + dz * dz, t = l2 > 0 ? Math.max(0, Math.min(1, ((x - s.x0) * dx + (z - s.z0) * dz) / l2)) : 0; return hh(s.x0 + dx * t - x, s.z0 + dz * t - z); };
+  // Consecutive 2.5 m probes revisit the same 24 m cells. Cache the most
+  // recent few lists, preserving first-hit order for median selection.
+  const cache = Array.from({ length: 8 }, () => ({ key: NaN, items: [] }));
+  let mark = 0;
+  const near = (x, z) => {
+    const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL), key = ci * 100003 + cj;
+    const slot = cache[key & 7], result = slot.items;
+    if (slot.key === key) return result;
+    slot.key = key; result.length = 0; mark++;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const list = grid.get(key + a * 100003 + b);
+      if (list) for (const s of list) if (s.mark !== mark) { s.mark = mark; result.push(s); }
+    }
+    return result;
+  };
   // links of Viale Regione Siciliana (primary_link) count when one end touches an expressway carriageway
   const linkOk = new Set(links.filter(id => { const p = roads[id].p; return [[p[0], p[1]], [p[p.length - 2], p[p.length - 1]]].some(([x, z]) => near(x, z).some(s => mains.includes(s.id) && distSeg(x, z, s) < 6)); }));
-  const ids = mains.concat([...linkOk]), isMain = new Set(ids), stSegs = segs.filter(s => s.st);
+  const ids = mains.concat([...linkOk]), isMain = new Set(ids);
   const st = data.streets || {}, aoi = st.aoi;
   if (!ids.length || !aoi) return [];
   const mask = rasterMask([st.asphalt || []], aoi, 2);
@@ -91,7 +124,7 @@ export function expresswayRails(data, fences) {
   const mate = (a, b) => a.k === b.k && (a.n || '') === (b.n || '');
   const out = [];
   for (const id of ids) {
-    const r = roads[id], hw0 = hwOf(r), lane = isLane(r), main = r.k === 'motorway' || r.k === 'trunk' || r.k === 'primary', dbl = main;
+    const r = roads[id], stSegs = structures.get(r.k), hw0 = hwOf(r), lane = isLane(r), main = r.k === 'motorway' || r.k === 'trunk' || r.k === 'primary', dbl = main;
     // centre samples every STEP m along the line, with the tangent (averaged at the corners)
     const C = []; let base = 0, nextAt = 0;
     for (let i = 0; i + 3 < r.p.length; i += 2) {
@@ -120,7 +153,7 @@ export function expresswayRails(data, fences) {
         { // another carriageway beside this one: a narrow median takes one rail in the middle, built by the lower way id
           for (const s of near(c.x + nx * 8, c.z + nz * 8)) {
             const o = roads[s.id]; if (s.id === id || s.st || !isFastRoad(o)) continue;
-            const dx = s.x1 - s.x0, dz = s.z1 - s.z0, l = hh(dx, dz) || 1; if (Math.abs(dx * c.tx + dz * c.tz) / l < 0.6) continue;   // running along it (the other way, or the Viale's lane beside the carriageway)
+            if (Math.abs(s.dx * c.tx + s.dz * c.tz) / s.length < 0.6) continue;   // running along it (the other way, or the Viale's lane beside the carriageway)
             const d = distSeg(c.x, c.z, s), qx = c.x + nx * d, qz = c.z + nz * d;
             if (distSeg(qx, qz, s) > 3) continue;   // it is not on this side
             const gap = d - s.hw - (lane || isLane(o) ? hw0 : Ed[i]);   // (beside a lane the mapped width: the asphalt of the two runs together there, and its edge is not the carriageway's)
@@ -134,10 +167,10 @@ export function expresswayRails(data, fences) {
         if (ok) for (const s of near(qx, qz)) {   // junctions, slip roads, service roads, exits: nothing stands on or beside another road
           if (s.id === id) continue;
           const o = roads[s.id];
-          if (isMain.has(s.id) && mate(r, o)) { const dx = s.x1 - s.x0, dz = s.z1 - s.z0, l = hh(dx, dz) || 1; if (Math.abs(dx * c.tx + dz * c.tz) / l > 0.9) continue; }   // the same road going on (or its other carriageway)
+          if (isMain.has(s.id) && mate(r, o)) { if (Math.abs(s.dx * c.tx + s.dz * c.tz) / s.length > 0.9) continue; }   // the same road going on (or its other carriageway)
           if (distSeg(qx, qz, s) < s.hw + (s.st ? 5 : 1.2)) { ok = false; break; }
         }
-        if (ok) for (const s of stSegs) { if (roads[s.id] && (mate(r, roads[s.id]) || roads[s.id].k === r.k) && distSeg(c.x, c.z, s) < 14) { ok = false; break; } }   // a bridge or tunnel of this road: the rail stops short of it
+        if (ok && stSegs) for (const s of stSegs) { if (distSeg(c.x, c.z, s) < 14) { ok = false; break; } }   // a bridge or tunnel of this road: the rail stops short of it
         if (ok && haveNear(qx, qz)) { ok = false; }
         if (ok) { if (!run.length) runMed = beside || tramSide; if (run.length) runLen += hh(qx - run[run.length - 1][0], qz - run[run.length - 1][1]); run.push([qx, qz]); } else flush();
       }

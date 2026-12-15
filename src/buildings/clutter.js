@@ -2,7 +2,7 @@
 // src/buildings/buildings.js calls these while it emits a wall's balconies and bays; they write into the same merged buffers (GB: gb the opaque mesh, rb the
 // alpha-tested one of the railings), so the clutter costs no draw call of its own. Pictures come from the atlas tile 'kit' (src/buildings/clutter-kit.js).
 // A wall frame F = { ux, uz } along the wall (left to right as the viewer reads it) and { nx, nz } out of it. Positions are world metres.
-// Triangles: AC unit 8 on a slab, 12 hung; dish 8; pot 2 + 2 (leaves); washing 2 per 1.1 m.
+// Triangles: AC unit 8 on a slab, 12 hung; dish 8; pot 2 + 2 (leaves); washing 2 per 0.96 m.
 // ?clutter=off leaves it all out (for comparing).
 import { KIT_UV } from './clutter-kit.js';
 
@@ -70,17 +70,28 @@ export function makeClutter({ KIT, BLANK, col }) {
     }
   }
 
-  // washing hung on a line from (xa, za) to (xb, zb), top at y, in front of the wall (normal F). Pieces of about 0.6 m, each showing its own half of the picture
-  // (one of four starting points, mirrored or not, a little longer or shorter), so a line never repeats the same washing every metre.
+  // Two garments per quad with a shared rope, a little sag and a
+  // different dye per section. Keep endpoints continuous across seams.
+  const dyes = ['#faf3df','#b45543','#5884a5','#e3b680','#78877c','#d29b98','#fffdf5','#645766'].map(c => col(c));
   function washing(rb, xa, za, xb, zb, y, F, h = 0.75) {
-    const len = Math.hypot(xb - xa, zb - za), n = Math.max(1, Math.round(len / 0.6)), hw = (w1 - w0) / 2; COUNT.wash += n;
-    let seed = Math.abs(Math.floor(xa * 7.3 + za * 3.1 + y * 11.7)) % 9973;
-    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed % 1000) / 1000; };
-    for (let i = 0; i < n; i++) {
-      const t0 = i / n, t1 = (i + 1) / n, X0 = xa + (xb - xa) * t0, Z0 = za + (zb - za) * t0, X1 = xa + (xb - xa) * t1, Z1 = za + (zb - za) * t1;
-      const s0 = w0 + hw * Math.floor(rnd() * 4) / 3, [ua, ub] = rnd() < 0.5 ? [s0, s0 + hw] : [s0 + hw, s0], hh = h * (0.8 + 0.35 * rnd());
-      const vb = x1 - (x1 - x0) * Math.min(1, hh / h);   // a shorter piece shows only the top of the picture, so nothing is squashed
-      rb.q([X0, y - hh, Z0, ua, vb, 1], [X1, y - hh, Z1, ub, vb, 1], [X1, y, Z1, ub, x1, 1], [X0, y, Z0, ua, x1, 1], F.nx, 0, F.nz, KIT, WHITE);
+    const len = Math.hypot(xb-xa,zb-za), n = Math.max(1,Math.round(len/.96));
+    COUNT.wash += n;
+    let seed = 1 + Math.abs(Math.floor(xa*7.3 + za*3.1 + y*11.7)) % 9973;
+    const rnd = () => ((seed = seed*16807 % 2147483647) % 1000)/1000;
+    const sag = Math.min(.09,len*.028);
+    const top = t => y - 4*t*(1-t)*sag;
+    const step = (w1-w0)/4;
+    let slot = Math.floor(rnd()*3), dye = Math.floor(rnd()*dyes.length);
+    for (let i=0; i<n; i++) {
+      const t = i/n, u = (i+1)/n;
+      const ax = xa+(xb-xa)*t, az = za+(zb-za)*t, bx = xa+(xb-xa)*u, bz = za+(zb-za)*u;
+      const end = w0+step*slot, rev = rnd()<.5;
+      const a = rev ? end+step*2 : end, b = rev ? end : end+step*2;
+      const low = h*(.87+.13*rnd());
+      rb.q([ax,top(t)-low,az,a,x0,1], [bx,top(u)-low,bz,b,x0,1],
+        [bx,top(u),bz,b,x1,1], [ax,top(t),az,a,x1,1], F.nx,0,F.nz,KIT,dyes[dye]);
+      slot = (slot+1+Math.floor(rnd()*2))%3;
+      dye = (dye+1+Math.floor(rnd()*(dyes.length-1)))%dyes.length;
     }
   }
 

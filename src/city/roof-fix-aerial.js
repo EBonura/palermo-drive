@@ -7,6 +7,10 @@ import { REPLACE } from './block-splits.js';   // OSM blocks that are really row
 export { REPLACE };
 export const SLIVERS = new Set(['w278476161', 'w278477117', 'w278801125', 'w278476594', 'w278803350', 'w278802350', 'w278801221']);
 
+// A survey artefact in open water, 20 m beyond the head of the harbour
+// mole at (917, -1116). Esri World Imagery z18 and the quay outline agree.
+SLIVERS.add('x53617');
+
 export const ROOF_RC = {
   'w278478162': '9e9c96',   // aerial: flat roof
   'w990890861': '8e6e51',   // aerial: tile roof

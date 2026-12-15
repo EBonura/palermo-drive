@@ -77,7 +77,19 @@ try {
       races.stop();
       check(disposed.size === rigs.length, 'all resources released');
       check(rigs.every(r => r.tpl.users === 0), 'preview or race still holds a template');
-      return { builds: timings.length, maxBuildMs: Math.max(...timings.map(row => row[2])),
+      const coach=X.traffic.streetLook('carrozza').geometry;
+      let lost=false, coachRaces=0;
+      coach.addEventListener('dispose',()=>{lost=true;});
+      for (const race of races.slots().filter(s=>s.def.opp.includes('carrozza'))) {
+        car.x=race.x; car.z=race.z;
+        races.update(1/60,true);
+        const rival=races.stage?.rivals.find(r=>r.kind==='carrozza');
+        check(rival?.rig.root.children[0].geometry===coach,'coach not shared '+race.def.id);
+        races.stop(); coachRaces++;
+        check(!lost,'traffic coach disposed on leaving the grid');
+      }
+      check(coachRaces>0,'missing horse race grid');
+      return { coachRaces, builds: timings.length, maxBuildMs: Math.max(...timings.map(row => row[2])),
         largestBytes: Math.max(...timings.map(row => row[3])), result: 'Approach, cancellation, reuse, direct arrival, partial grid and fallback passed' };
     } finally { vehicle.buildVehicleModel = build; }
   }));

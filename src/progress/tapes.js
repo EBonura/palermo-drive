@@ -5,6 +5,7 @@
 // within 40 m of another tape); here only the ground height is read, once the ground is there. A tape is a landmark: a big cassette turning to face the lapa, with a tall soft beam of light over it.
 // Only an uncollected tape within SHOW_R has anything in the scene; one geometry, one canvas texture and one beam texture serve them all.
 // progress() is { found, total }; list() the tapes in order for the menu; the same picture on every device (no quality switch).
+import { paintFace } from './tape-face.js';
 import * as THREE from 'three';
 import { freeCanvas } from '../core/core.js';
 import { TAPES } from './tapes-data.js';
@@ -45,30 +46,6 @@ const KEY = 'palermoDrive.tapes.v1';
 const SHOW_R = 320, MAP_R = 150, R_COLLECT = 5.5, HOVER = 3.3, W = 3.6, H = W * 0.64, THICK = 0.44, GLOW = 13, BEAM_H = 40, BEAM_W = 10, POP = 0.55, OFFER = 9;   // OFFER: seconds the panel asks, the same as a call
 
 // ---------- the look: one cassette face and one glow, painted once ----------
-const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
-function paintFace(g, w, h) {
-  g.fillStyle = '#1c1a22'; g.fillRect(0, 0, w, h);   // the whole canvas is shell: the thin sides of the box sample a corner of it
-  const sh = g.createLinearGradient(0, 0, 0, h); sh.addColorStop(0, '#34303d'); sh.addColorStop(1, '#201d27');
-  g.fillStyle = sh; rr(g, 6, 6, w - 12, h - 12, 22); g.fill();
-  g.strokeStyle = '#ffb347'; g.lineWidth = 5; rr(g, 6, 6, w - 12, h - 12, 22); g.stroke();   // an amber rim, so the outline reads from far away
-  const lx = 34, ly = 30, lw = w - 68, lh = h * .5;   // the label: cream, with a red and an amber stripe
-  g.fillStyle = '#f4e8c8'; rr(g, lx, ly, lw, lh, 12); g.fill();
-  g.fillStyle = '#d9422b'; g.fillRect(lx, ly + 10, lw, 14);
-  g.fillStyle = '#ffb347'; g.fillRect(lx, ly + 28, lw, 8);
-  g.fillStyle = '#1c1a22'; for (let i = 0; i < 3; i++) g.fillRect(lx + 20, ly + lh - 44 + i * 12, lw * (i === 2 ? .45 : .7), 3);   // the writing lines
-  const wy = ly + lh * .42, wh = lh * .56, ww = lw * .66, wx = (w - ww) / 2;   // the window with the two reels, cut into the label
-  g.fillStyle = '#15131a'; rr(g, wx, wy, ww, wh, wh / 2); g.fill();
-  for (const cx of [wx + wh / 2 + 6, wx + ww - wh / 2 - 6]) {
-    const cy = wy + wh / 2;
-    g.fillStyle = '#f4e8c8'; g.beginPath(); g.arc(cx, cy, wh * .36, 0, 6.283); g.fill();
-    g.fillStyle = '#15131a'; g.beginPath(); g.arc(cx, cy, wh * .2, 0, 6.283); g.fill();
-    g.strokeStyle = '#f4e8c8'; g.lineWidth = 4; for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; g.beginPath(); g.moveTo(cx + Math.cos(a) * wh * .13, cy + Math.sin(a) * wh * .13); g.lineTo(cx + Math.cos(a) * wh * .22, cy + Math.sin(a) * wh * .22); g.stroke(); }
-  }
-  const by = h - 66, bw = w * .56, bx = (w - bw) / 2;   // the trapezoid at the bottom with its two holes
-  g.fillStyle = '#4a4556'; g.beginPath(); g.moveTo(bx, h - 12); g.lineTo(bx + 24, by); g.lineTo(bx + bw - 24, by); g.lineTo(bx + bw, h - 12); g.closePath(); g.fill();
-  g.fillStyle = '#15131a'; for (const cx of [bx + bw * .3, bx + bw * .7]) { g.beginPath(); g.arc(cx, by + 22, 8, 0, 6.283); g.fill(); }
-  g.fillStyle = '#8a8497'; for (const [cx, cy] of [[22, 22], [w - 22, 22], [22, h - 22], [w - 22, h - 22]]) { g.beginPath(); g.arc(cx, cy, 5, 0, 6.283); g.fill(); }
-}
 function paintGlow(g, w, h) {
   const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
   r.addColorStop(0, 'rgba(255,200,110,.95)'); r.addColorStop(.25, 'rgba(255,170,70,.5)'); r.addColorStop(.6, 'rgba(255,140,50,.14)'); r.addColorStop(1, 'rgba(255,140,50,0)');
@@ -77,7 +54,7 @@ function paintGlow(g, w, h) {
 function paintBeam(g, w, h) {   // across: soft edges; up: bright at the cassette, gone at the top
   const im = g.createImageData(w, h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const u = Math.abs(x / (w - 1) - .5) * 2, v = y / (h - 1), a = Math.pow(1 - u, 1.3) * Math.pow(1 - v, .9), o = (y * w + x) * 4, core = Math.pow(1 - u, 5) * (1 - v) * .6;
+    const u = Math.abs(x / (w - 1) - .5) * 2, v = 1 - y / (h - 1), a = Math.pow(1 - u, 1.3) * Math.pow(1 - v, .9), o = (y * w + x) * 4, core = Math.pow(1 - u, 5) * (1 - v) * .6;
     im.data[o] = 255; im.data[o + 1] = 150 + 90 * core; im.data[o + 2] = 40 + 120 * core; im.data[o + 3] = 255 * Math.min(1, a * .95);
   }
   g.putImageData(im, 0, 0);
@@ -102,14 +79,18 @@ export function createTapes({ scene, car, groundY, proj, mapMarkers, getRadio = 
   const geo = new THREE.BoxGeometry(W, H, THICK);
   const uv = geo.attributes.uv;   // the two big faces show the whole texture; the four thin sides sample one dark corner of it
   for (let i = 0; i < 16; i++) uv.setXY(i, .01, .01);   // box vertices: +x, -x, +y, -y sides (0 to 15), then the +z and -z faces (16 to 23), each reading right from outside
-  const face = mkTex(512, 328, paintFace); face.anisotropy = 4;
-  const mat = new THREE.MeshBasicMaterial({ map: face });
-  const glowTex = mkTex(128, 128, paintGlow);
+  // No collectible art or context restoration callbacks are needed
+  // on a completed save. The same maps serve all 31 positions.
+  const remaining = done.size < T.length;
+  const face = remaining && mkTex(512, 328, paintFace);
+  if (face) face.anisotropy = 4;
+  const mat = remaining && new THREE.MeshBasicMaterial({ map: face });
+  const glowTex = remaining && mkTex(128, 128, paintGlow);
   const beamGeo = new THREE.BufferGeometry();   // two crossed quads, so the beam shows from every side
   beamGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0, 0, 0, -1, 0, 0, 1, 0, 1, 1, 0, 1, -1].map((v, i) => i % 3 === 0 ? v * BEAM_W / 2 : i % 3 === 2 ? v * BEAM_W / 2 : v * BEAM_H)), 3));
   beamGeo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1]), 2));
   beamGeo.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
-  const beamMat = new THREE.MeshBasicMaterial({ map: mkTex(64, 256, paintBeam), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false });   // one pass: three.js draws a two-sided see-through material twice, back then front, choosing its program again each time (two lookups and a second draw per beam in view, every frame). Added light is the same in either order
+  const beamMat = remaining && new THREE.MeshBasicMaterial({ map: mkTex(64, 256, paintBeam), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false });   // one pass: three.js draws a two-sided see-through material twice, back then front, choosing its program again each time (two lookups and a second draw per beam in view, every frame). Added light is the same in either order
   function build(t) {
     const g = new THREE.Group(), m = new THREE.Mesh(geo, mat), bm = new THREE.Mesh(beamGeo, beamMat);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, opacity: .8 }));
@@ -199,6 +180,7 @@ export function createTapes({ scene, car, groundY, proj, mapMarkers, getRadio = 
 
   let slow = 0, clock = 0;
   function update(dt, c) {
+    if (!remaining) return;
     clock += dt;
     offerUpdate(dt);
     if ((slow -= dt) <= 0) {

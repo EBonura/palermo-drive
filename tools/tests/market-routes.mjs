@@ -8,12 +8,17 @@
 import assert from 'node:assert/strict';
 import { SNAP, ROUTES } from '../../src/events/event-routes.js';
 import { MARKETS } from '../../src/streetlife/markets-data.js';
-import { stallLen, MARKET_K } from '../../src/guide/market-lanes.js';
+import { nearStall, stallLen, MARKET_K } from '../../src/guide/market-lanes.js';
 
 export const MAX_M = 15, DROP_M = 6;
 export const stallMetres = f => { let m = 0; for (let i = 0; i + 3 < f.length; i += 2) m += stallLen(f[i], f[i + 1], f[i + 2], f[i + 3]); return m; };
 
 // the helper itself: a line down the first stalls of Ballarò counts, a line far from any market does not, and a stall behind the end of a stretch adds nothing
+for (const market of MARKETS) for (const [x,z] of market.s) {
+  assert.ok(nearStall(x,z,2.4));
+  assert.ok(nearStall(x-2.3,z,2.4));
+}
+assert.ok(!nearStall(10000,10000,5.5));
 const s0 = MARKETS[0].s[0];
 assert.ok(stallLen(s0[0] - 10, s0[1], s0[0] + 10, s0[1]) >= 3, 'a line past a stall counts');
 assert.equal(stallLen(5000, 5000, 5100, 5000), 0);

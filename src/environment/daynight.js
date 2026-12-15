@@ -22,6 +22,7 @@ import { VEH_LAMPS, setVehEnv } from '../vehicles/surface.js';
 import { SHADE, envProbe } from '../render/shading.js';
 import { CLOUD_SHADOWS, CLOUD_U, CLOUD_GLSL } from './clouds.js';
 import { WX } from './weather.js';
+import { cassaroSurface, CASSARO } from '../render/cassaro.js';
 import { detailWorld, DETAIL_KEY } from '../render/city-surface.js';   // detail textures on the plain materials
 
 // Shared uniforms other modules read (buildings.js facade shader): imported, never copied.
@@ -176,19 +177,27 @@ function patchSky(sky) {
   // The physical sky is far brighter than the city under our exposure and ACES clips it to white: scale its output down (0.42) so the
   // zenith reads the saturated blue of a clear Palermo day. r183 dropped Sky's legacy gamma (retColor = pow(texColor, ...)); put it back.
   const m = /gl_FragColor = vec4\( ([^;]*?), 1\.0 \);/.exec(sky.material.fragmentShader);
-  if (!m) { console.warn('[daynight] sky shader not recognised, leaving the day sky alone'); return; }
+  if (!m || !sky.material.fragmentShader.includes('void main() {')) { console.warn('[daynight] sky shader not recognised, leaving the day sky alone'); return; }
   const expr = m[1], day = expr.includes('0.42') ? expr : (expr.includes('texColor') && !expr.includes('pow') ? 'pow( texColor, vec3( 1.0 / 2.4 ) )' : expr) + ' * 0.42';
   const fs0 = sky.material.fragmentShader, wx = SKY_WEATHER.replace(/PD_NOISE/g, fs0.includes('float noise( vec2 p )') ? 'noise' : 'pdNoNoise');   // (no noise in the Sky: a plain gradient)
-  sky.material.fragmentShader = SKY_UNIFORMS + fs0.replace('void main() {', wx + 'void main() {').replace(m[0],
+  // Once twilight owns the full dome, skip the physical day scattering.
+  // Weather and output transforms still apply to both paths.
+  const main = `void main() {
+    vec3 dirN = normalize( vWorldPosition - cameraPosition );
+    vec3 skyCol;
+    if ( uMix >= 1.0 ) {
+      skyCol = pdTwilight( dirN );
+    } else {`;
+  sky.material.fragmentShader = SKY_UNIFORMS + fs0.replace('void main() {', wx + main).replace(m[0],
     `vec3 dayCol = ${day};
-     vec3 dirN = normalize( vWorldPosition - cameraPosition );
      { // x2: the physical sky reads pale grey-white (zenith 199, 207, 216 at 30 degrees up); the style guide wants a saturated clean blue, zenith #3a7ebf to horizon #8ac8f7. Blend towards that
        // gradient, less in the glow round the sun (the physical sky keeps the sun's halo), and more the higher the camera is (uDayG), so street level changes little
        vec3 dg = mix( uDayH, uDayZ, pow( clamp( dirN.y, 0.0, 1.0 ), 0.45 ) );
        float sc = max( dot( dirN, uSunV ), 0.0 );
        dayCol = mix( dayCol, dg, uDayG * ( 1.0 - 0.85 * pow( sc, 10.0 ) ) );
      }
-     vec3 skyCol = uMix > 0.001 ? mix( dayCol, pdTwilight( dirN ), uMix ) : dayCol;
+     skyCol = uMix > 0.001 ? mix( dayCol, pdTwilight( dirN ), uMix ) : dayCol;
+     }
      if ( uWx.x > 0.001 ) skyCol = pdWeather( skyCol, dirN );
      gl_FragColor = vec4( skyCol, 1.0 );`);
   sky.material.needsUpdate = true;
@@ -287,6 +296,19 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     }
     #endif`;
   const WASH_EMIT = `
+    #ifdef PD_WET_ROAD
+    // A broken sheen at shallow angles, fading beyond the next block.
+    // The horizon colour and street lamp field are already available.
+    float sheen = 0.0;
+    if (uWet > 0.002) {
+      float dist = length(vViewPosition);
+      float grazing = 1.0 - abs(dot(normal, vViewPosition)) / max(dist, 0.01);
+      sheen = pdFilm * uWet * (1.0 - smoothstep(24., 86., dist)) * grazing * grazing;
+      #ifdef USE_FOG
+        totalEmissiveRadiance += fogColor * (0.22 * sheen);
+      #endif
+    }
+    #endif
     if (uNightK.x > 0.002) {
       vec3 wpos = cameraPosition - vViewPosition * mat3(viewMatrix);
       vec3 wn = normalize(normal * mat3(viewMatrix));
@@ -297,6 +319,9 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
       if (any(lessThan(cu, vec2(0.0))) || any(greaterThan(cu, vec2(1.0)))) lf = texture2D(uLampWin, wpos.xz * uLampWinK.z).rgb * (1.0 - smoothstep(uLampWinK.w * 0.88, uLampWinK.w, max(wd.x, wd.y)));   // beyond the centro field: the one round the car, faded out at its edge
       else lf = texture2D(uLampTex, cu).rgb;
       float near = clamp(lf.r * 1.4 + lf.g * 0.9, 0.0, 1.4);
+      #ifdef PD_WET_ROAD
+        totalEmissiveRadiance += vec3(0.46, 0.24, 0.085) * (sheen * uNightK.x * lf.r * lf.r);
+      #endif
       float fl = 0.0;
       if (wall > 0.0 && wpos.x > uFloodBox.x && wpos.z > uFloodBox.y && wpos.x < uFloodBox.z && wpos.z < uFloodBox.w)   // (fl only counts on walls, and is 0 beyond every disc)
         for (int i = 0; i < 7; i++) { vec4 f = uFlood[i]; vec2 fd = wpos.xz - f.xy; float d2 = dot(fd, fd); if (d2 < f.z * f.z) fl += f.w * (1.0 - smoothstep(f.z * 0.35, f.z, sqrt(d2))); }
@@ -345,9 +370,10 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
         f = f.replace('#include <common>', '#include <common>\n' + CLOUD_GLSL).replace('#include <lights_fragment_begin>', CLOUD_LIGHTS());
       }
       sh.fragmentShader = f;
+      if (night) cassaroSurface(sh, m.userData.cassaro);
     };
     m.onBeforeCompile.dnwash = true;
-    m.customProgramCacheKey = function () { return (own ? key.call(this) : prev.toString()) + (night ? '|dnwash' : '|dncloud') + (plain ? DETAIL_KEY + (m.userData.detailLayer ?? '') : ''); };
+    m.customProgramCacheKey = function () { return (own ? key.call(this) : prev.toString()) + (CASSARO && m.userData.cassaro ? '|cassaro-' + m.userData.cassaro : '') + (night ? '|dnwash' : '|dncloud') + (plain ? DETAIL_KEY + (m.userData.detailLayer ?? '') : ''); };
   }
   scene.traverse(o => { if (o.userData.honestLight) o.traverse(q => { for (const m of matsOf(q)) if (!seenMats.has(m)) { seenMats.add(m); if (m.isMeshStandardMaterial) wash(m, false); } }); });
   scene.traverse(o => { for (const m of matsOf(o)) if (m.isMeshStandardMaterial && !seenMats.has(m)) { seenMats.add(m); wash(m); } });
@@ -506,11 +532,11 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   const poolGeo = new THREE.PlaneGeometry(2, 2); poolGeo.rotateX(-Math.PI / 2);
   // Source order determines the per-lamp colour variation. Reuse only
   // the unchanged prefix, then rebuild the suffix in scene order.
-  const previous = [], bulbs = [], bulbCol = [], bulbSize = [], poolM = [], poolC = [];
+  const previous = [], bulbs = [], bulbCol = [], bulbSize = [], poolM = [], poolC = [], poolTilt = [];
   const mLamp = new THREE.Matrix4(), lampBox = new THREE.Box3();
   function truncateLamps(n, np) {
     bulbs.length = bulbCol.length = n * 3; bulbSize.length = n;
-    poolM.length = np * 4; poolC.length = np * 3;
+    poolM.length = np * 4; poolC.length = np * 3; poolTilt.length = np * 2;
   }
   function buildLamps() {
     const m = mLamp, p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), col = new THREE.Color();
@@ -540,6 +566,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
         for (let i = 0; i < lp.length; i += 4) {
           const wob = 0.8 + 0.2 * Math.abs(Math.sin((lp[i] * 12.9898 + lp[i + 2] * 78.233) * 43758.5453 + (hashK++)));
           bulbs.push(lp[i], lp[i + 1] + lp[i + 3], lp[i + 2]); bulbCol.push(base.r * wob, base.g * wob, base.b * wob); bulbSize.push(kind.size * (0.9 + 0.2 * wob));
+          poolTilt.push(0, 0);
           poolM.push(lp[i], lp[i + 1] + 0.07, lp[i + 2], kind.r * (0.9 + 0.2 * wob)); poolC.push(base.r * kind.k * wob, base.g * kind.k * wob, base.b * kind.k * wob);
         }
         return;
@@ -551,9 +578,27 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
           v.set(b[0] * s.x, b[1] * s.y, b[2] * s.z).applyQuaternion(q).add(p);
           bulbs.push(v.x, v.y, v.z); bulbCol.push(base.r * wob, base.g * wob, base.b * wob); bulbSize.push(kind.size * (0.9 + 0.2 * wob));
         }
+        // Roadside poles have their local Z along the road. Fit both pools
+        // to that grade, otherwise a horizontal quad cuts a bright straight
+        // line across a hill. Probe once per changed pole, not per frame.
+        let gx = 0, gz = 0, energy = 1;
+        if (kind === LAMP_KINDS.lamp_pole && s.z > 0 && Math.abs(m.elements[9]) < 0.001) {
+          const tx = m.elements[8] / s.z, tz = m.elements[10] / s.z;
+          const a = groundY(p.x - 4 * tx, p.z - 4 * tz), b = groundY(p.x + 4 * tx, p.z + 4 * tz);
+          const grade = (b - a) / 8;
+          // Do not follow a cliff, an underpass or the ground under a bridge.
+          if (Math.abs(grade) > 0.035 && Math.abs(grade) < 0.3 && Math.abs((a + b) / 2 - p.y) < 0.35) {
+            gx = grade * tx; gz = grade * tz;
+            // The uphill half now contributes too. Ease back the additive
+            // decal on steep roads, leaving the lamp field and real lights intact.
+            energy = 1 - 0.5 * ss(0.035, 0.15, Math.abs(grade));
+          }
+        }
         for (const b of kind.pools) {
+          poolTilt.push(gx, gz);
           v.set(b[0] * s.x, 0, b[2] * s.z).applyQuaternion(q).add(p);
-          poolM.push(v.x, p.y + 0.07, v.z, kind.r * (0.9 + 0.2 * wob)); poolC.push(base.r * kind.k * wob, base.g * kind.k * wob, base.b * kind.k * wob);
+          poolM.push(v.x, p.y + (gx || gz ? 0.2 : 0.07), v.z, kind.r * (0.9 + 0.2 * wob));
+          poolC.push(base.r * kind.k * wob * energy, base.g * kind.k * wob * energy, base.b * kind.k * wob * energy);
         }
       }
     });
@@ -666,6 +711,8 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     pools.boundingSphere = null;
     for (let i = fixedPools; i < np; i++) {
       m.makeScale(poolM[i * 4 + 3], 1, poolM[i * 4 + 3]).setPosition(poolM[i * 4], poolM[i * 4 + 1], poolM[i * 4 + 2]);
+      m.elements[1] = poolTilt[i * 2] * m.elements[0];
+      m.elements[9] = poolTilt[i * 2 + 1] * m.elements[10];
       pools.setMatrixAt(i, m); pools.setColorAt(i, col.setRGB(poolC[i * 3], poolC[i * 3 + 1], poolC[i * 3 + 2]));
     }
     mark(pools.instanceMatrix, fixedPools, np);

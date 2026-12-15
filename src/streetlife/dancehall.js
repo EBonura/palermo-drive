@@ -8,7 +8,10 @@
 // plays it is heard as the folk song of Piazza Bellini is (src/streetlife/dancers.js): full within NEAR metres, nothing beyond FAR, through the music volume, the car radio handed over while it is heard.
 // The crowd and the crew are the dance's scripted people of src/streetlife/pedestrians.js (spawnDancer / dance): nobody is knocked over, the lapa meets them like a bollard; the stage, the speakers and
 // the truss are solids of the same kind (setSolids, key 'dancehall').
+import { venueMap } from '../render/venue-map.js';
+import { releaseCanvas } from '../render/texture-engine.js';
 import * as THREE from 'three';
+import { stageRig } from './stage-rig.js';
 import { musicUrl, musicCross } from '../audio/music-url.js';
 import { getRadio } from '../audio/radio.js';
 import { inNightHours, NIGHT_HOURS } from '../core/night-hours.js';
@@ -35,14 +38,19 @@ const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rand = 
 
 // ---- the pictures painted in code: the speakers' grilles, the banner
 function canvasTex(w, h, paint) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); paint(g, w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  return venueMap(w, h, paint, 4);
 }
 function speakerTex(kind) {   // kind 0: two 15" woofers; 1: a horn over a woofer; 2: the top box, red gold green stripes and a horn
   return canvasTex(128, 128, (g, w, h) => {
     g.fillStyle = '#16151a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#3a3640'; g.lineWidth = 4; g.strokeRect(3, 3, w - 6, h - 6);
-    const cone = (x, y, r) => { const gr = g.createRadialGradient(x - r * 0.2, y - r * 0.2, r * 0.1, x, y, r); gr.addColorStop(0, '#5a5560'); gr.addColorStop(0.55, '#26232b'); gr.addColorStop(1, '#0b0a0e'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.strokeStyle = '#77727e'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#9a96a2'; g.beginPath(); g.arc(x, y, r * 0.22, 0, TAU); g.fill(); };
+    const cone = (x, y, r) => { g.save(); g.translate(x, 0); g.scale(kind ? .69 : .84, 1); g.translate(-x, 0); const gr = g.createRadialGradient(x - r * 0.2, y - r * 0.2, r * 0.1, x, y, r); gr.addColorStop(0, '#5a5560'); gr.addColorStop(0.55, '#26232b'); gr.addColorStop(1, '#0b0a0e'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.strokeStyle = '#77727e'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#9a96a2'; g.beginPath(); g.arc(x, y, r * 0.22, 0, TAU); g.fill(); g.restore(); };
     const horn = (y) => { g.fillStyle = '#2c2a31'; g.fillRect(22, y, w - 44, 26); g.fillStyle = '#0c0b0f'; g.fillRect(30, y + 6, w - 60, 14); };
+    // Stamped corner guards and fixing screws. Correct the cone aspect on
+    // the wider cabinets so the drivers read as circles rather than ovals.
+    for (const x of [4, w - 13]) for (const y of [4, h - 13]) {
+      g.fillStyle = '#655f6a'; g.fillRect(x, y, 9, 9);
+      g.fillStyle = '#101116'; g.fillRect(x + 3, y + 3, 3, 3);
+    }
     if (kind === 0) { cone(w / 2, 34, 27); cone(w / 2, 94, 27); }
     else if (kind === 1) { horn(12); cone(w / 2, 86, 32); }
     else { const C = ['#c8202a', '#f0b820', '#1f8a3a']; for (let i = 0; i < 3; i++) { g.fillStyle = C[i]; g.fillRect(6, 8 + i * 12, w - 12, 12); } horn(54); g.fillStyle = '#f0b820'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText('SHAKALAB', w / 2, 112); }
@@ -54,6 +62,16 @@ function bannerTex() {
     const C = ['#c8202a', '#f0b820', '#1f8a3a']; for (let i = 0; i < 3; i++) { g.fillStyle = C[i]; g.fillRect(0, i * 10, w, 10); g.fillRect(0, h - 30 + i * 10, w, 10); }
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 104px Impact, "Arial Black", sans-serif';
     g.lineWidth = 10; g.strokeStyle = '#000'; g.strokeText('SHAKALAB', w / 2, h / 2 + 2); g.fillStyle = '#f0b820'; g.fillText('SHAKALAB', w / 2, h / 2 + 2);   // the name alone (the owner took the place line off, 6 Dec 2026)
+    for (let i = 0; i < w; i += 40) {
+      const fold = g.createLinearGradient(i, 0, i + 40, 0);
+      fold.addColorStop(0, 'rgba(0,0,0,0)'); fold.addColorStop(.27, 'rgba(0,0,0,.22)');
+      fold.addColorStop(.55, 'rgba(255,235,210,.09)'); fold.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = fold; g.fillRect(i, 0, 40, h);
+    }
+    for (const x of [14, w - 14]) for (const y of [14, h - 14]) {
+      g.fillStyle = '#111'; g.beginPath(); g.arc(x, y, 7, 0, TAU); g.fill();
+      g.strokeStyle = '#cfc3a0'; g.lineWidth = 2; g.stroke();
+    }
   });
 }
 
@@ -80,15 +98,9 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY, hoo
   // ---- the set: stage, sound system, truss with the banner and the bulbs, the decks
   let set = null; const mats = [], geos = [], texs = [];
   const M = (o) => { const m = new THREE.MeshLambertMaterial(o); mats.push(m); return m; };
-  function box(group, w, h, d, mat, f, r, y, rotY = 0) {
-    const g = new THREE.BoxGeometry(w, h, d); geos.push(g); const m = new THREE.Mesh(g, mat); const [x, z] = at(f, r);
-    m.position.set(x, y + h / 2, z); m.rotation.y = BR + rotY; m.castShadow = m.receiveShadow = true; group.add(m); return m;
-  }
   function build() {
     const G = new THREE.Group(); G.name = 'dancehall'; const y0 = stageY();
-    const black = M({ color: 0x1b1a1f }), plank = M({ color: 0x3a3430 }), steel = M({ color: 0x8e9096 }), skirt = M({ color: 0x111013 });
-    box(G, STAGE_W, STAGE_H, STAGE_DEEP, plank, STAGE_D, 0, y0);   // the stage
-    box(G, STAGE_W + 0.04, STAGE_H - 0.06, 0.04, skirt, STAGE_D - STAGE_DEEP / 2 - 0.01, 0, y0);   // its black skirt at the front
+    const black = M({ color: 0x1b1a1f });
     // the sound system: a stack of three boxes either side of the stage, on the grass, and a wall of boxes at the back of the stage
     const tex = [speakerTex(0), speakerTex(1), speakerTex(2)]; texs.push(...tex);
     const front = tex.map(t => M({ map: t })), side = black, SK = new THREE.Group(); SK.name = 'stacks'; G.add(SK); G.userData.stacks = SK;
@@ -128,23 +140,21 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY, hoo
     SK.add(speakers);
     // the truss: two posts and a beam over the front of the stage, the banner hanging from it
     const TH = 5.2, tw = STAGE_W / 2 + 0.3;
-    for (const sd of [-1, 1]) box(G, 0.28, TH, 0.28, steel, STAGE_D - STAGE_DEEP / 2 + 0.2, sd * tw, y0);
-    box(G, STAGE_W + 0.9, 0.28, 0.28, steel, STAGE_D - STAGE_DEEP / 2 + 0.2, 0, y0 + TH - 0.28);
     const bt = bannerTex(); texs.push(bt);
     { const g = new THREE.PlaneGeometry(STAGE_W - 0.6, (STAGE_W - 0.6) * 192 / 1024); geos.push(g); const bmat = new THREE.MeshBasicMaterial({ map: bt }); mats.push(bmat); const m = new THREE.Mesh(g, bmat); const back = new THREE.Mesh(g, black); back.rotation.y = Math.PI; m.add(back); const [x, z] = at(STAGE_D - STAGE_DEEP / 2 + 0.05, 0); m.position.set(x, y0 + TH - 0.28 - 0.75, z); m.rotation.y = BR + Math.PI; G.add(m); }
-    // the decks: a table at the back of the stage, two turntables and a mixer
-    box(G, 1.8, 0.95, 0.75, black, STAGE_D + 0.75, 0, y0 + STAGE_H);
-    for (const sd of [-1, 1]) { const g = new THREE.CylinderGeometry(0.2, 0.2, 0.03, 18); geos.push(g); const m = new THREE.Mesh(g, M({ color: 0x0c0c0e })); const [x, z] = at(STAGE_D + 0.72, sd * 0.5); m.position.set(x, y0 + STAGE_H + 0.97, z); G.add(m); }
-    // the bulbs: a string along the beam and two down to the grass either side, glowing (no light of their own: the night's lamps light the scene)
-    const bulbG = new THREE.SphereGeometry(0.07, 8, 6); geos.push(bulbG);
-    const cols = [0xffd27a, 0xff6a4a, 0x8aff7a, 0xffe9b0]; const bm = cols.map(c => { const m = new THREE.MeshBasicMaterial({ color: c }); mats.push(m); return m; });
-    const pts = [];
-    for (let k = 0; k <= 20; k++) { const u = k / 20, r = -tw + u * tw * 2; pts.push([STAGE_D - STAGE_DEEP / 2 + 0.05, r, y0 + TH - 0.45 - Math.sin(u * Math.PI) * 0.35]); }
-    for (const sd of [-1, 1]) for (let k = 1; k <= 14; k++) { const u = k / 14; pts.push([STAGE_D - STAGE_DEEP / 2 + 0.2 - u * 8, sd * (tw + u * 3.2), y0 + TH - 0.3 - u * (TH - 2.4) - Math.sin(u * Math.PI) * 0.5]); }
-    const inst = cols.map((c, i) => { const im = new THREE.InstancedMesh(bulbG, bm[i], pts.length); im.count = 0; G.add(im); return im; });
-    const mt = new THREE.Matrix4();
-    pts.forEach((p, k) => { const [x, z] = at(p[0], p[1]); const im = inst[k % 4]; mt.makeTranslation(x, p[2], z); im.setMatrixAt(im.count++, mt); });
-    inst.forEach(im => { im.instanceMatrix.needsUpdate = true; });
+    // The three strings share a single batch. Bake their cables in the static set.
+    const strings = [[], [], []];
+    for (let k = 0; k <= 20; k++) {
+      const u = k / 20;
+      strings[0].push([(u * 2 - 1) * tw, TH - .36 - Math.sin(u * Math.PI) * .14, STAGE_DEEP / 2 + .04]);
+    }
+    for (let j = 1; j <= 2; j++) for (let k = 0; k <= 14; k++) {
+      const u = k / 14;
+      strings[j].push([(j === 1 ? 1 : -1) * (tw + u * 3.2), TH - .3 - u * (TH - 2.4) - Math.sin(u * Math.PI) * .5, STAGE_DEEP / 2 - .2 + u * 8]);
+    }
+    const rig = stageRig(STAGE_W, STAGE_DEEP, STAGE_H, TH, tw, strings);
+    rig.position.copy(speakers.position); rig.rotation.y = speakers.rotation.y;
+    mats.push(rig.material); geos.push(rig.geometry); G.add(rig); G.userData.rig = rig.material;
     // Keep the city's light count fixed. Adding PointLights on approach forces
     // three.js to recompile every lit material in view in a single frame.
     // Light the set locally with a warm wash and red/green glows instead.
@@ -163,7 +173,7 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY, hoo
     }
     lamp(0xffd9a0, 0, y0 + TH - 0.8);
     for (const sd of [-1, 1]) lamp(sd < 0 ? 0xff3a2a : 0x3aff6a, sd * tw, y0 + 3.6);
-    G.userData.wash = [plank, steel, ...front];
+    G.userData.wash = front;
     for (const mat of G.userData.wash) {
       mat.emissive.copy(mat.color).multiply(new THREE.Color(0xffd9a0));
       mat.emissiveMap = mat.map;
@@ -184,7 +194,7 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY, hoo
     scene.remove(set);
     set.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
     set = null;
-    for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); for (const t of texs) t.dispose(); geos.length = mats.length = texs.length = 0;
+    for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); for (const t of texs) releaseCanvas(t); geos.length = mats.length = texs.length = 0;
   }
 
   // ---- the people
@@ -323,6 +333,7 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY, hoo
       const { stacks, lamps, wash } = set.userData;
       stacks.visible = plug === 'on';
       const level = !stacks.visible ? 0.25 : cut > 0 ? 0 : quality < 0.7 ? 0.75 + 0.25 * Math.random() : 1;
+      set.userData.rig.color.setScalar(.45 + .55 * level);
       for (const mat of lamps) mat.opacity = level;
       for (const mat of wash) mat.emissiveIntensity = 0.35 * level;
     }

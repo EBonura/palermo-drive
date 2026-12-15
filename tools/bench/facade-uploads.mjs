@@ -29,6 +29,9 @@ try {
       geo.scale(scale, scale, scale);
       const p = camera.position.clone().addScaledVector(camera.getWorldDirection(camera.position.clone()), distance);
       geo.translate(p.x, p.y, p.z);
+      // This case exercises the single-frame path regardless of the
+      // building selected from the live scene.
+      geo.attributes.position.count = Math.min(geo.attributes.position.count, 21999);
       geo.attributes.position.onUpload(() => sent.push(id));
       geo.index.onUpload(() => indexed.push(id));
       const m = new template.constructor(geo, template.material);
@@ -52,7 +55,90 @@ try {
   assert.deepEqual(result.sent, [3, 4]);
   assert.deepEqual(result.indexed, []);
 
-  const batches = wall => page.evaluate(async wall => {
+  const dense = await page.evaluate(() => {
+    const { scene, camera, renderer, hooks, lean } = game;
+    const sample = lean.debug.leaves().find(m => m.isMesh && !m.isInstancedMesh &&
+      m.geometry.attributes.aLayer && m.geometry.attributes.uv && m.geometry.attributes.position.array);
+    const group = new scene.constructor(), frames = [];
+    function run(cancel, attach=false) {
+      const m = sample.clone(false), g = m.geometry = sample.geometry.clone();
+      const all = g.attributes, sent = [], tile = { want: 2 };
+      for (const [key,a] of Object.entries(all)) {
+        a.array = new a.array.constructor(36952 * a.itemSize);
+        a.count = 36952;
+        a.onUpload(() => sent.push(key));
+      }
+      g.index.onUpload(() => sent.push('index'));
+      g.boundingSphere.center.copy(camera.position);
+      group.add(m);
+      hooks.occ.stageFacade(tile,m);
+      for (let i=0;i<3;i++) {
+        if (cancel && i===1) tile.dead = true;
+        if (attach && i===1) {
+          // Simulate the tile going live before the rest of its queue.
+          const live = new scene.constructor();
+          live.add(group);
+          m.frustumCulled = false;
+          g.setIndex([0,1,2]);
+          g.index.onUpload(() => sent.push('index'));
+          renderer.render(live,camera);
+        }
+        renderer.render(scene,camera);
+        if (g.attributes !== all) throw Error('Missing facade attributes');
+        frames.push(sent.splice(0));
+      }
+      group.remove(m);
+      g.dispose();
+    }
+    run(false);
+    run(true);
+    run(false,true);
+    return frames;
+  });
+  assert.deepEqual(dense, [
+    ['position','uv','aLayer'], ['normal'], ['color'],
+    ['position','uv','aLayer'], [], [],
+    ['position','uv','aLayer'], ['normal','color','index'], []
+  ]);
+
+  const buildings = await page.evaluate(async () => {
+    const { scene, camera, renderer, hooks, lean } = game;
+    const template = lean.debug.leaves().find(m => m.isMesh && !m.isInstancedMesh &&
+      m.geometry.attributes.normal && m.geometry.attributes.uv && m.geometry.attributes.color &&
+      !m.geometry.attributes.aLayer && m.geometry.attributes.position.array);
+    const result = [];
+    for (const low of [true,false]) {
+      const root = new scene.constructor(), group = low ? root : new scene.constructor();
+      if (!low) root.add(group);
+      const m = template.clone(false), g = m.geometry = template.geometry.clone();
+      m.name = low ? 'low_walls' : 'tree';
+      m.visible = true;
+      group.add(m);
+      const all = g.attributes, sent = [];
+      for (const [key,a] of Object.entries(all)) {
+        a.array = new a.array.constructor(17760 * a.itemSize);
+        a.count = 17760;
+        a.onUpload(() => sent.push(key));
+      }
+      g.boundingSphere.center.copy(camera.position);
+      const stage = options => hooks.occ.stageBuilding({want:low?1:2,d:300,...options},root,[m],low);
+      for (const opt of [{dead:true},{d:100},{want:0}]) {
+        if (!stage(opt).next().done) throw Error('Ineligible building');
+      }
+      const it = stage({}), step = it.next();
+      if (step.done) throw Error('Missing staged building');
+      renderer.render(scene,camera);
+      if (g.attributes !== all) throw Error('Lost original attributes');
+      await step.value;
+      if (!it.next().done) throw Error('Building delayed twice');
+      result.push(sent);
+      g.dispose();
+    }
+    return result;
+  });
+  assert.deepEqual(buildings, [['position','normal'],['position','normal','color','uv']]);
+
+  const batches = (wall, count=32000, d=350) => page.evaluate(async ({wall,count,d}) => {
     const { scene, camera, renderer, hooks, world } = game;
     const source = [...world.tiles.values()].find(t => t.parts.terrain?.geometry.attributes.position.array);
     const template = wall ? game.lean.debug.leaves().find(o => o.isMesh && !o.isInstancedMesh &&
@@ -60,8 +146,8 @@ try {
     const m = template.clone(false), g = m.geometry = template.geometry.clone();
     const all = g.attributes, sent = [], frames = [];
     for (const a of Object.values(all)) {
-      a.array = new a.array.constructor(32000 * a.itemSize);
-      a.count = 32000;
+      a.array = new a.array.constructor(count * a.itemSize);
+      a.count = count;
     }
     g.boundingSphere.center.copy(camera.position);
     for (const [key, a] of Object.entries(all)) a.onUpload(() => sent.push(key));
@@ -74,7 +160,7 @@ try {
         if (!test.next().done) throw new Error('Staged an ineligible fence');
       }
     }
-    const it = wall ? hooks.occ.stageFence({ want: 2, d: 350 }, group) : hooks.occ.stageTerrain({ want: 2 }, m);
+    const it = wall ? hooks.occ.stageFence({ want: 2, d: 350 }, group) : hooks.occ.stageTerrain({ want: 2, d }, m);
     for (let step = it.next(); !step.done; step = it.next()) {
       renderer.render(scene, camera);
       if (g.attributes !== all) throw new Error('Staged attributes were not restored');
@@ -83,7 +169,11 @@ try {
     }
     g.dispose();
     return frames;
-  }, wall);
+  }, {wall,count,d});
+  assert.deepEqual(await batches(false,51501,100), [['position','normal'],['color','uv']]);
+  assert.deepEqual(await batches(false,51501), [
+    ['position','aPave'],['normal','aRoad'],['color','aYard'],['uv']
+  ]);
   assert.deepEqual(await batches(false), [['position', 'normal'], ['color', 'uv']]);
   assert.deepEqual(await batches(true), [['position', 'aLayer'], ['normal'], ['color']]);
 } finally { await browser.close(); server.close(); }

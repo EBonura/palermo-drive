@@ -78,6 +78,16 @@ function applyFade(r, sc, cam, g, mat) {
   if (k >= 0) { q.a[k].value = u.fa; mat.uniformsNeedUpdate = true; }
 }
 
+// Dedicated main-view pools never return to solid draws. Keep their
+// material pair shared and update the phase just before each draw.
+export function setViewFade(mesh, incoming, amount) {
+  const u = mesh.userData;
+  u.fbase ||= mesh.material;
+  mesh.material = pairOf(u.fbase).m[incoming ? 0 : 1];
+  mesh.onBeforeRender = applyFade;
+  u.fa = amount;
+}
+
 export function settleFade(im) {
   const u = im.userData;
   if (u.fs === undefined) return;

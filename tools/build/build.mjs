@@ -15,6 +15,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { driverPages } from './driver-pages.mjs';
 import { buildDataBlobs } from './data.mjs';
 import { RELAY_URL } from '../../src/online/relay-url.js';
 import { MUSIC_BASE } from '../../src/audio/music-url.js';   // the music in a bucket: left out of the site, allowed by the policy
@@ -64,10 +65,10 @@ if (DATA_MODE === 'bin') {
   ({ blobs: dataBlobs, tiles: hasTiles, worldHash } = await buildDataBlobs({ ROOT, OUT, hash, prune: !flag('no-prune', false), simplify: +simp, log: console.log }));
 }
 
-// The two large sprite sheets are also used by the unbundled game. Keep the PNGs
+// Surface maps and sprite sheets are also used by the unbundled game. Keep the PNGs
 // for development and existing clients. New clients share hashed WebPs, including
 // the caller portraits. Keep RGB even behind zero alpha for mipmap filtering.
-async function spriteSheet(dir, name) {
+async function losslessImage(dir, name) {
   const src = path.join(ROOT, 'assets', dir, name + '.png');
   const bytes = await sharp(src).webp({ lossless: true, exact: true, effort: 5 }).toBuffer();
   const file = name + '.' + hash(bytes) + '.webp';
@@ -75,8 +76,10 @@ async function spriteSheet(dir, name) {
   fs.writeFileSync(path.join(OUT, 'assets', dir, file), bytes);
   return JSON.stringify(file);
 }
-const [atlasFile, scrubFile] = await Promise.all([
-  spriteSheet('peds/lpc', 'atlas'), spriteSheet('textures/sprites', 'scrub'),
+const [atlasFile, scrubFile, detailFile, grainFile, basoleFile, garageFile, tifosiFile] = await Promise.all([
+  losslessImage('peds/lpc', 'atlas'), losslessImage('textures/sprites', 'scrub'),
+  losslessImage('textures/detail', 'palermo'), losslessImage('textures/detail', 'cassaro-grain'),
+  losslessImage('textures/detail', 'cassaro-basole'), losslessImage('peds/lpc', 'garage'), losslessImage('peds/lpc', 'tifosi'),
 ]);
 
 // ---------- 2. JS bundle ----------
@@ -139,7 +142,10 @@ const res = await esbuild.build({
   sourcemap: DIAG_SOURCEMAP ? 'external' : false, sourcesContent: !!DIAG_SOURCEMAP,
   splitting: SPLIT, chunkNames: 'chunks/[name]-[hash]',
   nodePaths: [...(flag('nodes', '') ? [path.resolve(flag('nodes', ''))] : []), path.join(HERE, 'node_modules')],   // --nodes=<dir>: try another three.js version
-  define: { __PD_ATLAS__: atlasFile, __PD_SCRUB__: scrubFile, __PD_PROD__: 'true', __PD_WORKER__: JSON.stringify('./' + workerName), __PD_CAR_WORKER__: JSON.stringify('./' + carName), __PD_ONLINE__: flag('online', true) !== 'false' ? 'true' : 'false', __PD_PLAYLOG_URL__: JSON.stringify(PLAYLOG), __PD_PLAYLOG_TEST__: flag('playlog', '') ? 'true' : 'false' }, entryNames: SPLIT ? 'app.[hash]' : 'app', outdir: path.join(OUT, 'js'), metafile: true, write: false, logLevel: 'warning',
+  define: {
+    __PD_DETAIL__: detailFile, __PD_GRAIN__: grainFile, __PD_BASOLE__: basoleFile,
+    __PD_GARAGE_SHEET__: garageFile, __PD_TIFOSI__: tifosiFile,
+    __PD_ATLAS__: atlasFile, __PD_SCRUB__: scrubFile, __PD_PROD__: 'true', __PD_WORKER__: JSON.stringify('./' + workerName), __PD_CAR_WORKER__: JSON.stringify('./' + carName), __PD_ONLINE__: flag('online', true) !== 'false' ? 'true' : 'false', __PD_PLAYLOG_URL__: JSON.stringify(PLAYLOG), __PD_PLAYLOG_TEST__: flag('playlog', '') ? 'true' : 'false' }, entryNames: SPLIT ? 'app.[hash]' : 'app', outdir: path.join(OUT, 'js'), metafile: true, write: false, logLevel: 'warning',
   plugins: [plugin],
 });
 const jsOut = path.join(OUT, 'js');
@@ -264,6 +270,7 @@ function copyTree(src, dst) {
   }
 }
 copyTree(path.join(ROOT, 'assets'), path.join(OUT, 'assets'));
+await driverPages(path.join(OUT, 'assets/peds/lpc/driver'), hash);
 { // the walls' places, baked again from this tree every build (tools/bake/walls.mjs, about a second), so a stale bake never ships
   const { bakeWalls } = await import(pathToFileURL(path.join(ROOT, 'tools/bake/walls.mjs')).href);
   const r = await bakeWalls(ROOT, path.join(OUT, 'assets/world/walls.json'));

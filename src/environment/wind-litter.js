@@ -3,6 +3,7 @@
 // soft painted shapes, no outlines. The pieces live only near the player: one that falls behind or out of reach is laid down again on the ground ahead, upwind.
 // Never in the sea (the terrain's shore rule, groundY < 1.6, and world.isLand) and never through a wall (walls2d). ?litter=off turns it off, ?litter=N sets the count.
 import * as THREE from 'three';
+import { litterGround, tiltCard } from './litter-ground.js';
 import { pitchDepth, PALME_C, PALME_TH, PALME_S, PALME_R } from '../stadium/stadium-ground.js';   // the Barbera's and the Palme's playing areas: kept clear
 
 const TAU = Math.PI * 2;
@@ -30,32 +31,75 @@ function paintAtlas() {
   // 0: cartaccia, a crumpled sheet smoothed out again: an uneven outline, facets of light and shade along the creases
   { const [x, y] = clipCell(0), cx = x + 64, cy = y + 64, out = [];
     for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, r = 44 + rnd() * 16; out.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.82]); }
-    poly(out, '#e9e6dc');
+    poly(out, '#e9e6dc'); g.clip();
     for (let i = 0; i < 11; i++) { const j = (i + 1) % 11, v = 200 + Math.floor(rnd() * 50); poly([[cx + (rnd() - 0.5) * 14, cy + (rnd() - 0.5) * 12], out[i], out[j]], `rgb(${v},${v - 3},${v - 12})`); }
+    g.translate(cx,cy);g.rotate(.3);
+    g.strokeStyle='#ac704a';g.lineWidth=2;g.strokeRect(-27,-11,54,22);
+    g.font='bold 9px sans-serif';g.fillStyle='#995f3f';g.fillText('PANELLE',-21,3);
     g.restore(); }
   // 1: a newspaper page, folded once: headline, columns of grey lines, a photo; the right half a shade darker
   { const [x, y] = clipCell(1), x0 = x + 10, y0 = y + 14, w = 108, h = 100;
     poly([[x0, y0], [x0 + w, y0 + 3], [x0 + w - 2, y0 + h], [x0 + 2, y0 + h - 2]], '#dcd8cc');
-    g.fillStyle = '#3c3a36'; g.fillRect(x0 + 8, y0 + 8, 90, 9);
-    g.fillStyle = '#7b7a74'; g.fillRect(x0 + 60, y0 + 24, 38, 28);
-    g.fillStyle = '#8f8d86'; for (let c = 0; c < 3; c++) for (let l = 0; l < 13; l++) { if (c === 2 && l < 5) continue; g.fillRect(x0 + 8 + c * 31, y0 + 24 + l * 5.6, 26 - (l % 4 === 3 ? 10 : 0), 2.2); }
-    g.fillStyle = 'rgba(60,50,30,0.16)'; g.fillRect(x0 + w / 2, y0, w / 2, h);
+    g.translate(x0,y0);
+    g.fillStyle='#302f2d'; g.font='bold 14px Georgia,serif';
+    g.fillText('La Vuci',5,16);
+    g.font='bold 7px sans-serif'; g.fillText('PALERMO',64,15);
+    g.fillRect(5,19,97,2);
+    g.font='bold 10px Georgia,serif'; g.fillText('TRAFFICU!',5,34);
+    // Tram windows and roofline in a tiny two-tone halftone.
+    g.fillStyle='#8c8a7e'; g.fillRect(63,24,38,28);
+    g.fillStyle='#484842'; g.fillRect(66,30,32,18);
+    g.fillStyle='#c3c1b5'; for(let i=0;i<5;i++)g.fillRect(68+6*i,32,4,8);
+    for(let c=0;c<3;c++)for(let l=0;l<19;l++){
+      if(c===2&&l<5)continue;
+      g.fillStyle=l===7?'#494943':'#939187';
+      g.fillRect(6+33*c,38+3*l,29-((l*13+c*3)%7),l===7?2:1);
+    }
+    g.fillStyle='rgba(60,50,30,.16)'; g.fillRect(54,2,51,96);
+    g.fillStyle='rgba(255,254,242,.5)'; g.fillRect(52,1,2,96);
     g.restore(); }
   // 2: a flyer (volantino): pink with a yellow band and a block of print
   { const [x, y] = clipCell(2), x0 = x + 26, y0 = y + 12;
     poly([[x0, y0], [x0 + 76, y0 + 2], [x0 + 75, y0 + 104], [x0 + 1, y0 + 102]], '#e78fae');
-    g.fillStyle = '#f3d23e'; g.fillRect(x0 + 1, y0 + 30, 74, 18); g.fillStyle = '#5a2236'; g.fillRect(x0 + 10, y0 + 10, 56, 10);
-    g.fillStyle = '#ffffff'; for (let l = 0; l < 6; l++) g.fillRect(x0 + 10, y0 + 58 + l * 7, 52 - (l % 3) * 9, 3);
+    g.translate(x0,y0);
+    g.fillStyle='#55253b'; g.font='900 17px sans-serif'; g.fillText('LIVE',5,20);
+    g.fillStyle='#f7cc4c'; g.fillRect(1,24,74,14);
+    g.fillStyle='#55253b'; g.font='bold 10px sans-serif'; g.fillText('MAGIONE',9,35);
+    g.beginPath();g.arc(38,65,23,0,TAU);g.fill();
+    for(const [rad,col] of [[19,'#9c4461'],[16,'#55253b'],[8,'#f7cc4c'],[2,'#55253b']]){
+      g.fillStyle=col;g.beginPath();g.arc(38,65,rad,0,TAU);g.fill();
+    }
+    g.fillRect(7,94,61,3);
+    poly([[54,102],[74,84],[74,103]],'#ffdbbb');
     g.restore(); }
   // leaves: a lobed plane leaf, a ficus leaf, a small curled one; dry browns and dusty olive, light midrib and veins
   const leaf = (c, lobed, w, fill, rib, curl) => { const [x, y] = clipCell(c), cx = x + 64, cy = y + 64;
     g.save(); g.translate(cx, cy); g.rotate(-0.5); g.fillStyle = fill; g.beginPath();
-    if (lobed) { g.moveTo(0, 50); for (let k = 0; k <= 10; k++) { const t = Math.PI * (0.05 + 0.9 * k / 10), rr = k % 2 ? 30 : 52; g.lineTo(-Math.cos(t) * rr * 0.95, 10 - Math.sin(t) * rr); } g.closePath(); }
+    if (lobed) {
+      g.moveTo(0,38);
+      for(const [a,b] of [[-17,42],[-24,31],[-47,27],[-31,11],[-53,-12],[-32,-11],[-34,-31],[-12,-16],[0,-54],[13,-17],[34,-31],[31,-9],[51,-15],[37,7],[46,24],[26,25],[17,40]]) g.lineTo(a,b);
+      g.closePath();
+    }
     else { g.moveTo(0, 52); g.quadraticCurveTo(w, 0, 0, -54); g.quadraticCurveTo(-w * (curl ? 0.6 : 1), 0, 0, 52); }
     g.fill();
-    g.fillStyle = 'rgba(0,0,0,0.18)'; g.beginPath(); g.moveTo(0, 52); g.quadraticCurveTo(w * 0.9, 0, 0, -54); g.lineTo(0, 52); g.fill();   // one half in shade
-    g.strokeStyle = rib; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, 56); g.lineTo(0, lobed ? -36 : -48); g.stroke();
-    g.lineWidth = 1.2; for (let k = 0; k < 5; k++) { const yy = 34 - k * 16; g.beginPath(); g.moveTo(0, yy); g.lineTo(-w * 0.55, yy - 12); g.moveTo(0, yy); g.lineTo(w * 0.55, yy - 12); g.stroke(); }
+    // Keep veins and mottling inside the blade, including curled leaves.
+    g.save();g.clip();
+    g.fillStyle='rgba(49,28,7,.26)';g.fillRect(0,-56,60,108);
+    for(let i=0;i<105;i++){
+      g.fillStyle=i%3?'rgba(73,37,9,.28)':'rgba(255,205,103,.38)';
+      g.fillRect((rnd()-.5)*(lobed?94:w),rnd()*96-48,1+rnd()*3,1+rnd()*3);
+    }
+    g.strokeStyle=rib; g.lineWidth=1.2;
+    if (lobed) {
+      for (const [a,b] of [[-47,27],[-53,-12],[-34,-31],[34,-31],[51,-15],[46,24]]) {
+        g.beginPath();g.moveTo(0,28);g.lineTo(a,b);g.stroke();
+      }
+    } else for(let k=0;k<5;k++){
+      const yy=34-k*16, reach=w*.5;
+      g.beginPath();g.moveTo(-reach,yy-23);g.lineTo(0,yy);g.lineTo(reach,yy-23);g.stroke();
+    }
+    g.restore();
+    g.strokeStyle=rib;g.lineWidth=2.3;g.beginPath();g.moveTo(0,56);g.lineTo(0,lobed?-36:-48);g.stroke();
     g.restore(); g.restore(); };
   leaf(3, true, 0, '#a26a34', '#d7b07a');
   leaf(4, false, 26, '#9b9440', '#cfc983');
@@ -64,13 +108,21 @@ function paintAtlas() {
   { const [x, y] = clipCell(6), cx = x + 64;
     poly([[cx - 40, y + 30], [cx - 30, y + 8], [cx - 18, y + 30], [cx + 18, y + 30], [cx + 30, y + 8], [cx + 40, y + 30], [cx + 46, y + 108], [cx + 10, y + 120], [cx - 30, y + 116], [cx - 48, y + 100]], '#f1f0ea');
     poly([[cx - 26, y + 34], [cx - 10, y + 40], [cx - 22, y + 104], [cx - 40, y + 98]], '#cfd1cf'); poly([[cx + 6, y + 44], [cx + 30, y + 36], [cx + 36, y + 100], [cx + 12, y + 110]], '#dcdcd6');
-    g.fillStyle = '#3f7fb5'; g.fillRect(cx - 14, y + 62, 30, 14);
+    g.strokeStyle='#356e92';g.lineWidth=2;g.beginPath();g.arc(cx,y+69,19,0,TAU);g.stroke();
+    g.fillStyle='#356e92';g.font='bold 10px sans-serif';g.fillText('GRAZIE',cx-18,y+72);
+    for(const dx of [-30,30]){
+      g.clearRect(cx+dx-2,y+20,4,9);
+    }
     g.restore(); }
   // 7: a sweet or crisp wrapper: red with a silver lining showing at the twisted ends
   { const [x, y] = clipCell(7), cx = x + 64, cy = y + 64;
     poly([[cx - 34, cy - 20], [cx + 34, cy - 22], [cx + 36, cy + 20], [cx - 32, cy + 22]], '#c8282c');
     poly([[cx - 34, cy - 20], [cx - 54, cy - 30], [cx - 50, cy + 30], [cx - 32, cy + 22]], '#c9ccd1'); poly([[cx + 34, cy - 22], [cx + 54, cy - 34], [cx + 56, cy + 28], [cx + 36, cy + 20]], '#b9bcc2');
-    g.fillStyle = '#f3d23e'; g.fillRect(cx - 18, cy - 8, 36, 14);
+    for(let i=-17;i<21;i+=6)for(const d of [-1,1])
+      poly([[cx+33*d,cy+i],[cx+51*d,cy+i*1.37],[cx+51*d,cy+i*1.37+4]],'#87898d');
+    g.translate(cx,cy);g.rotate(-.13);
+    g.fillStyle='#f8d04e';g.fillRect(-29,-10,59,20);
+    g.fillStyle='#ae3023';g.font='italic bold 14px sans-serif';g.fillText('Bedda',-22,5);
     g.restore(); }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   return tex;
@@ -86,7 +138,7 @@ function cardGeo() {
   return g;
 }
 
-export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d, closestOnSeg, isLand, hidden }) {
+export function createWindLitter({ scene, car, camera, world, groundY, floorY, walls2d, closestOnSeg, isLand, landNearby, hidden }) {
   const q = new URLSearchParams(location.search), arg = q.get('litter');
   if (arg === 'off' || typeof document === 'undefined') return { update() {} };
   const N = Math.max(0, Math.min(160, +arg || 96));
@@ -97,13 +149,15 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
       .replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv = vec2((mod(aCell, 4.0) + uv.x) / 4.0, (1.0 - floor(aCell / 4.0) + uv.y) / 2.0);\n#endif');
   };
   mat.customProgramCacheKey = () => 'wind-litter-1';
-  const geo = cardGeo(), cellAttr = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
+  const geo = cardGeo(), cellAttr = new THREE.InstancedBufferAttribute(new Uint8Array(N), 1);
   geo.setAttribute('aCell', cellAttr);
   const im = new THREE.InstancedMesh(geo, mat, N); im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; im.name = 'wind-litter';
+  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   scene.add(im);
 
   let seed = 99173; const rnd = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; };
   const pickKind = () => { let r = rnd() * KW; for (const k of KINDS) if ((r -= k.w) <= 0) return k; return KINDS[0]; };
+  const surface = litterGround(world, groundY, floorY);
   const P = [];
   for (let i = 0; i < N; i++) P.push({ k: KINDS[0], s: 0.2, x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, wx: 0, wy: 0, wz: 0, air: false, ph: rnd() * TAU, live: false });
   const ca = Math.cos(PALME_TH), sa = Math.sin(PALME_TH);
@@ -138,7 +192,16 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
   };
   const wv = { x: 0, z: 0, s: 0 };
 
+  let offshore;
   const place = (p, first, index) => {   // lay a piece down on the ground near the player, ahead and upwind, where it can be seen and nothing stands between
+    // None of the six attempts can reach beyond 17 m. Preserve the
+    // private random stream for the return journey (three draws per try).
+    if (offshore === undefined) offshore = landNearby?.(car.x, car.z, 17.01) === false;
+    if (offshore) {
+      for(let j=0;j<18;j++) rnd();
+      p.live=false; p.y=-999;
+      return false;
+    }
     if (Number.isNaN(W.upwind)) {
       wind(car.x, car.z, wv);
       W.upwind = Math.atan2(-wv.z, -wv.x);
@@ -150,9 +213,9 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
       const r = first ? 2 + rnd() * 14 : 8 + rnd() * 9, x = car.x + Math.cos(a) * r, z = car.z + Math.sin(a) * r;
       if (!dry(x, z) || !clearLine(car.x, car.z, x, z)) continue;
       p.k = pickKind(); p.s = p.k.size[0] + rnd() * (p.k.size[1] - p.k.size[0]);
-      p.x = x; p.z = z; p.y = floorY(x, z) + 0.015; p.vx = p.vy = p.vz = 0; p.air = false;
+      p.x = x; p.z = z; p.y = surface(p) + 0.015; p.vx = p.vy = p.vz = 0; p.air = false;
       p.rx = (rnd() - 0.5) * 0.3; p.ry = rnd() * TAU; p.rz = (rnd() - 0.5) * 0.3; p.wx = p.wy = p.wz = 0; p.live = true;
-      cellAttr.array[index] = p.k.cell; cellAttr.needsUpdate = true;
+      if (cellAttr.array[index] !== p.k.cell) { cellAttr.array[index] = p.k.cell; cellAttr.needsUpdate = true; }
       return true;
     }
     p.live = false; p.y = -999; return false;
@@ -165,6 +228,8 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
       if (!car || !isFinite(car.x)) return;
       const off = !!hidden?.();   // a Sciarra (src/sciarra/sfida.js) has its own close camera and its ring: no litter at all while it lasts
       im.visible = !off; if (off) return;
+      offshore = undefined;
+      let drawn = 0;
       if (!inited) { inited = true; for (let i = 0; i < N; i++) place(P[i], true, i); }
       dt = Math.min(dt, 0.05); W.t += dt;
       W.dir = 0.7 + 0.35 * Math.sin(W.t * 0.021);
@@ -179,7 +244,7 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
           // the lapa's wake: what is close to a fast lapa is thrown up and along
           const dx = p.x - car.x, dz = p.z - car.z, d = Math.sqrt(dx * dx + dz * dz);
           if (csp > 4 && d < 3.6 && Math.abs(p.y - cy) < 2.5) { const f = (1 - d / 3.6) * Math.min(1, csp / 14); p.vx += (cvx * 0.6 + dx / (d + 0.1) * 2) * f * dt * 6; p.vz += (cvz * 0.6 + dz / (d + 0.1) * 2) * f * dt * 6; if (!p.air) { p.air = true; p.vy = (1.6 + 2.4 * f) * k.lift; } p.wx += (rnd() - 0.5) * 12 * f; p.wz += (rnd() - 0.5) * 12 * f; }
-          const fl = floorY(p.x, p.z);
+          const fl = surface(p);
           if (!p.air) {
             const over = wv.s - k.need;
             if (over > 0) {   // the gust takes it: it slides and rolls, and the stronger ones lift it
@@ -200,7 +265,7 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
           // move, and stop at walls: a piece that would cross one bounces back off it (so the litter gathers in the corners and along the house fronts)
           const nx = p.x + p.vx * dt, nz = p.z + p.vz * dt;
           if (Math.abs(nx - p.x) + Math.abs(nz - p.z) > 1e-5) {
-            if (clearLine(p.x, p.z, nx, nz) && dry(nx, nz)) { p.x = nx; p.z = nz; }
+            if (clearLine(p.x, p.z, nx, nz) && dry(nx, nz)) { p.x = nx; p.z = nz; if (p.patch && !p.air) p.y = surface(p) + 0.015; }
             else { p.vx *= -0.25; p.vz *= -0.25; p.wx *= 0.5; }
           }
           p.rx += p.wx * dt; p.ry += p.wy * dt; p.rz += p.wz * dt;
@@ -217,6 +282,7 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
             scale *= near * near * (3 - 2 * near);
           }
         }
+        drawn = i + 1;
         // Three's XYZ Euler matrix with uniform scale, written straight
         // into the instance buffer (one float rounding per component).
         const a = Math.cos(p.rx), b = Math.sin(p.rx), c = Math.cos(p.ry), d = Math.sin(p.ry);
@@ -224,9 +290,14 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
         m[o] = c * e * scale; m[o+1] = (a*f + b*e*d) * scale; m[o+2] = (b*f - a*e*d) * scale; m[o+3] = 0;
         m[o+4] = -c * f * scale; m[o+5] = (a*e - b*f*d) * scale; m[o+6] = (b*e + a*f*d) * scale; m[o+7] = 0;
         m[o+8] = d * scale; m[o+9] = -b * c * scale; m[o+10] = a * c * scale; m[o+11] = 0;
+        if (p.patch && !p.air) tiltCard(m, o, p);
         m[o+12] = p.x; m[o+13] = p.y + p.s * 0.02; m[o+14] = p.z; m[o+15] = 1;
       }
-      im.instanceMatrix.needsUpdate = true;
+      // Keep stable slots for wind and collisions. Empty water has
+      // neither a draw nor an instance upload.
+      im.count = drawn;
+      if (!drawn) im.visible = false;
+      if (drawn) im.instanceMatrix.needsUpdate = true;
     },
     get count() { return N; },
   };

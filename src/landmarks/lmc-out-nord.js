@@ -11,6 +11,7 @@
 //     "Sferracavallo (40284431924).jpg": a white notched stele with rust coloured steel beams and a lamp bracket, the two bronze saints standing before it, on a stone base inside an iron railing.
 //     Not seen: the back of the stele and its inscriptions.
 import * as THREE from 'three';
+import { paintAssemblyBay, paintAssemblyRoof } from '../buildings/shipyard-walls.js';
 import '../buildings/out-nord-specs.js';   // (colours read off street photos, added to PHOTO_COL)
 import { TREE_CLEAR, WEED_CLEAR } from '../props/tree-clear.js';
 import { HALL_YARDS } from '../city/hall-yards.js';
@@ -217,7 +218,7 @@ function buildMonument() {
 // Round 2 (12 Dec 2026). Photos and aerials looked at only for shapes, colours and proportions:
 //   Cantieri Navali di Palermo, Acquasanta (OSM w278803248 and the halls beside it: w278802131, w278801443, x44938, w278475677): Esri World Imagery aerial of the yard (the long hall with a tan roof
 //     and rows of skylights, a second hall at its south-east end, two more along the quay on the north-east, the cranes on the quay) and Commons "Cantieri navali palermo.jpg" (the cranes seen from the
-//     hill) and "Cantieri navali palermo2.jpg" (a shed with a low gabled steel roof and light panels). No Mapillary coverage exists. The walls are drawn as plain pale cladding: the wall colour,
+//     hill) and "Cantieri navali palermo2.jpg" (a shed with a low gabled steel roof and light panels). No Mapillary coverage exists. The metal siding is illustrated: the wall colour,
 //     the doors and the lettering are not verified, and the OSM heights (32 m for the big hall) are taken as given. The cranes (three, placed on the aerial) are simple lattice towers.
 //   Cimitero di Santa Maria dei Rotoli, the entrance building (OSM r17874286.0, a ring of arcaded galleries round a courtyard): Mapillary 1228510494271483, 139261281529010, 466305407995437,
 //     1192064557911141 (a long ochre sandstone wall under a strong cornice with a row of small arched windows with louvred shutters high up, the big arched gate on the Via Pian dei Lanzi side, a
@@ -227,23 +228,11 @@ let MATS2 = false;
 function mats2() {
   if (MATS2) return; MATS2 = true; initShared();
   const grain = (g, w, h, n, seed, a = 0.07) => { const r = RNG(seed); for (let i = 0; i < n; i++) { g.fillStyle = r() < 0.5 ? `rgba(60,45,25,${a})` : `rgba(255,250,235,${a})`; g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); } };
-  // the yard's halls: pale ribbed cladding, a darker concrete dado, a band of ribbons high up (64 px = 4 m wide, 16 m high)
-  defMat('onClad', 64, 256, [4, 16], (g, w, h) => {
-    g.fillStyle = '#d6d2c4'; g.fillRect(0, 0, w, h); grain(g, w, h, 500, 9830, 0.05);
-    g.fillStyle = 'rgba(70,65,55,0.14)'; for (let x = 0; x < w; x += 4) g.fillRect(x, 0, 1, h);                    // the ribs
-    g.fillStyle = '#a9a396'; g.fillRect(0, h - 24, w, 24);                                                        // the dado, 1.5 m
-    g.fillStyle = 'rgba(60,55,45,0.35)'; g.fillRect(0, h - 25, w, 1); g.fillRect(0, 40, w, 2);
-  });
-  defMat('onShedRoof', 128, 128, [12, 12], (g, w, h) => {
-    g.fillStyle = '#c9ab8c'; g.fillRect(0, 0, w, h); grain(g, w, h, 400, 9831, 0.05);
-    g.fillStyle = 'rgba(70,55,40,0.18)'; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 1, h);
-    g.fillStyle = 'rgba(70,90,110,0.35)'; for (let y = 10; y < h; y += 42) g.fillRect(0, y, w, 8);               // the skylight bands
-  });
-  defMat('onShedRoofW', 128, 128, [12, 12], (g, w, h) => {
-    g.fillStyle = '#dcdad2'; g.fillRect(0, 0, w, h); grain(g, w, h, 400, 9835, 0.05);
-    g.fillStyle = 'rgba(70,65,55,0.14)'; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 1, h);
-    g.fillStyle = 'rgba(70,90,110,0.35)'; for (let y = 10; y < h; y += 42) g.fillRect(0, y, w, 8);               // the skylight bands
-  });
+  // Keep the same 16,384 wall texels, with the full height of one bay
+  // mapped from slab to eave. The two roof colours share the skylight layout.
+  defMat('onClad', 128, 128, [24, 24], paintAssemblyBay);
+  defMat('onShedRoof', 128, 128, [12, 12], g => paintAssemblyRoof(g, false));
+  defMat('onShedRoofW', 128, 128, [12, 12], g => paintAssemblyRoof(g, true));
   defMat('onCrane', 32, 32, [2, 2], (g, w, h) => { g.fillStyle = '#d9d5c6'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(70,70,70,0.5)'; g.lineWidth = 1; g.strokeRect(1, 1, w - 2, h - 2); g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke(); });
   defMat('onCraneY', 32, 32, [2, 2], (g, w, h) => { g.fillStyle = '#d4aa22'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(70,50,10,0.5)'; g.lineWidth = 1; g.strokeRect(1, 1, w - 2, h - 2); g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke(); });
   // ---- the cemetery building: ochre sandstone, 5 m a bay and 6.7 m high; the bay has a small arched window with louvred shutters under a string course, a cornice on top ----
@@ -315,10 +304,26 @@ function buildCantieri(L = CANT, cranes = CRANES, name = 'Cantieri Navali di Pal
   const sol = [];
   for (const b of L) {
     const g = gOf(b.P), top = g.avg + b.h, eave = top - (b.roof ? 3.0 : 1.2);
-    prism('onClad', b.P, g.lo - 0.4, eave, { uvo: [0, -g.avg / 16] });
+    // One panel per surveyed edge. Keep each door whole, and use a
+    // slice of cladding on the small returns where a door cannot fit.
+    const P = b.P, base = g.lo - .4, height = eave - base;
+    let area = 0;
+    for (let i = 0; i < P.length; i++) {
+      const [x,z] = P[i], [X,Z] = P[(i+1)%P.length];
+      area += x*Z - z*X;
+    }
+    for (let i = 0; i < P.length; i++) {
+      const [x,z] = P[i], [X,Z] = P[(i+1)%P.length];
+      const dx = X-x, dz = Z-z, len = Math.hypot(dx,dz);
+      if (len < .01) continue;
+      const k = Math.sign(area) / len;
+      const M = frame((x+X)/2, base, (z+Z)/2, dz*k, -dx*k);
+      const bays = len < 13 ? Math.min(.24, len/24) : Math.max(1, Math.round(len / Math.max(20, height)));
+      panel('onClad', len, height, { M, uvk: [bays,.988], uvo: [0,.006], noao: false });
+    }
     if (b.roof) {
       const ob = obb(b.P), M = frame(ob.cx, eave, ob.cz, ob.ux, ob.uz);
-      gable(b.roof === true ? 'onShedRoof' : b.roof, 'onClad', M, ob.d, ob.w - 0.2, 0, 3.0, { ov: 0, wc: '#d6d2c4' });
+      gable(b.roof === true ? 'onShedRoof' : b.roof, 'onShedRoof', M, ob.d, ob.w + .2, 0, 3.0, { ov: 0, wc: '#d6d2c4' });
     } else prism('onShedRoof', b.P, eave, top);
     sol.push([b.P.flat(), null, top]);
   }
@@ -353,10 +358,20 @@ function buildRotoli() {
   return o;
 }
 
+// Esri World Imagery z19, 281621–2 / 201994–5. The gap between
+// the outer revetment and the service road is pale concrete, not lawn.
+// Follow the two mapped quay outlines. Only tint the existing ground.
+const portAprons = [
+  [[1000,-1968],[1027,-1975],[1081,-1794],[1165,-1500],[1242,-1227],[1264,-1203],
+   [1265,-1186],[1211,-1170],[1111,-1500],[1045,-1719],[1000,-1870]],
+  [[1072,-2843],[1105,-2777],[1193,-2500],[1231,-2381],[1300,-2218],
+   [1260,-2255],[1211,-2373],[1170,-2500],[1112,-2678],[1070,-2785]],
+];
+
 export const OUT_NORD = [
   { name: 'Chiesa di San Giovanni Battista (Tommaso Natale)', x: -6428, z: -8091, radius: 40, skipIds: ['w87015595'], build: buildChurch },
   { name: 'Stazione di Tommaso Natale', x: -6407, z: -8230, radius: 30, skipIds: ['w285440179'], build: buildStation },
-  { name: 'Cantieri Navali di Palermo (Acquasanta)', x: 690, z: -2370, radius: 170, skipIds: CANT.map(b => b.id), build: () => buildCantieri() },
+  { name: 'Cantieri Navali di Palermo (Acquasanta)', x: 690, z: -2370, radius: 170, pave: portAprons, skipIds: CANT.map(b => b.id), build: () => buildCantieri() },
   { name: 'Cantieri Navali, capannoni sud', x: 690, z: -2555, radius: 80, skipIds: CANT_S.map(b => b.id), build: () => buildCantieri(CANT_S, [], 'Cantieri Navali, capannoni sud') },
   { name: 'Cimitero dei Rotoli, ingresso', x: 870, z: -4838, radius: 60, skipIds: ['r17874286.0'], build: buildRotoli },
   { name: 'Monumento ai Santi Cosma e Damiano (Sferracavallo)', x: MON[0], z: MON[1], radius: 20, skipIds: [], build: buildMonument },

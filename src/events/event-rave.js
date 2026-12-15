@@ -5,11 +5,13 @@
 // src/events/missions.js and src/events/event-calls.js, baked routes and hunt items (src/events/event-routes.js, assets/missions/snap-places.mjs), the card, the arrow and the minimap of src/events/event-hud.js.
 // The text is Palermitan, written by an agent: it is all in assets/missions/lines.js (RAVE_LINES, CALL.rave, CALL.leaf) and in the T(...) calls below, for the owner to correct.
 // createRaveEvents(X, rave) -> { start(slot), update(dt), stop(), active() }
+import { updateHuntInstances } from './hunt-instances.js';
 import * as THREE from 'three';
 import { PAY_X } from '../progress/economy.js';
 import { RAVE_LINES as RL } from '../../assets/missions/lines.js';
 import { RAVE } from './event-places.js';
 import { SNAP } from './event-routes.js';
+import { soundCargo } from '../jobs/sound-cargo.js';
 import { leafArt } from './item-art.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -24,18 +26,13 @@ export function createRaveEvents(X, rave) {
   const beamMat = new THREE.MeshBasicMaterial({ color: '#7ad65a', transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, fog: false });
   const itemMat = new THREE.MeshBasicMaterial({ vertexColors: true });
   const homeBeacon = X.makeBeacon('#6bbf59', 8); homeBeacon.beam.scale.set(0.35, 1, 0.35);
-  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
   const mmss = m => Math.floor(m / 60) + ':' + String(Math.floor(m % 60)).padStart(2, '0');
   const dist = (x, z) => { const d = X.guide.left(x, z); return d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 5) * 5 + ' m'; };
   const headAt = (x, z, h = 2.4) => () => ({ x, y: groundAt(x, z) + h, z });
 
   // the two speaker stacks on the back of the lapa (they follow the vehicle's pose)
   function makeCargo() {
-    const g = new THREE.Group(), bm = new THREE.MeshStandardMaterial({ color: 0x1a1a20, roughness: 0.8 }), cm = new THREE.MeshStandardMaterial({ color: 0x55555e, roughness: 0.7 });
-    for (const sx of [-0.32, 0.32]) {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.85, 0.46), bm); b.position.set(sx, 0.42, 0); g.add(b);
-      for (const y of [0.25, 0.62]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 10), cm); c.rotation.x = Math.PI / 2; c.position.set(sx, y, -0.24); g.add(c); }
-    }
+    const g = soundCargo({ speakersOnly: true });
     g.visible = false; scene.add(g); return g;
   }
   function placeCargo() {
@@ -147,15 +144,7 @@ export function createRaveEvents(X, rave) {
     e.total = n; setItems(); X.seek(e.items);   // the way to the nearest one, on the road and on the map (src/events/missions.js seek)
     hud.toast(T('Attruova i fuogghi allegri!', 'Find the happy leaves!'), RAVE.leaf.name); fsay('arrive', 0.6);
   }
-  function setItems() {
-    for (let i = 0; i < e.items.length; i++) {
-      const it = e.items[i];
-      if (it.got) { _m.makeScale(0, 0, 0); e.mesh.setMatrixAt(i, _m); e.beams.setMatrixAt(i, _m); continue; }
-      const t = X.now() + it.ph; _q.setFromAxisAngle(_up, t * 1.6); _p.set(it.x, it.y + Math.sin(t * 2.4) * 0.14, it.z); _m.compose(_p, _q, _s); e.mesh.setMatrixAt(i, _m);
-      _p.set(it.x, it.y - 0.6, it.z); _q.identity(); _m.compose(_p, _q, _s); e.beams.setMatrixAt(i, _m);
-    }
-    e.mesh.instanceMatrix.needsUpdate = true; e.beams.instanceMatrix.needsUpdate = true;
-  }
+  function setItems() { updateHuntInstances(e.items, e.mesh, e.beams, X.now(), 1.6, 2.4, 0.14); }
   function nearestLeft() { let b = null, bd = 1e12; for (const it of e.items) if (!it.got) { const d = (it.x - car.x) ** 2 + (it.z - car.z) ** 2; if (d < bd) { bd = d; b = it; } } return b || e.anchor; }
   function startHand() {
     const L = SNAP['rave:leaf'];
@@ -229,7 +218,7 @@ export function createRaveEvents(X, rave) {
     if (!e) return;
     for (const it of e.items || []) if (it.marker) X.dropMarker(it.marker);
     if (e.mesh) { scene.remove(e.mesh, e.beams); e.mesh.geometry.dispose(); e.mesh.dispose?.(); e.beams.dispose?.(); }
-    if (e.cargo) { scene.remove(e.cargo); e.cargo.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+    if (e.cargo) { scene.remove(e.cargo); e.cargo.geometry.dispose(); e.cargo.material.map.dispose(); e.cargo.material.dispose(); }
     if (e.contact >= 0) pedestrians.remove(e.contact);
     if (e.fr && e.fr.id >= 0) { pedestrians.detach(e.fr.id); pedestrians.remove(e.fr.id); }
     homeBeacon.show(false); if (e.homeMarker) X.dropMarker(e.homeMarker);
