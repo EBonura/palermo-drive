@@ -4,7 +4,7 @@ import {readdirSync,readFileSync} from 'node:fs';
 import {SCENES} from './drives.mjs';
 // node tools/perf/district-index.mjs --sample 24  # CSV for district-views
 import {sampleStreets} from './district-sample.mjs';
-import {tileDrive} from './tile-drive.mjs';
+import {tileDrive,tileLook} from './tile-drive.mjs';
 const tiles=new Map();
 const bounds=JSON.parse(readFileSync('world/manifest.json')).bbox;
 for(const file of readdirSync('world/tiles').filter(f=>/^-?\d+_-?\d+\.json$/.test(f))){
@@ -18,7 +18,7 @@ for(const file of readdirSync('world/tiles').filter(f=>/^-?\d+_-?\d+\.json$/.tes
   const props=t.props?.items?.length||0,buildings=t.buildings.length;
   const drive=tileDrive(t,bounds);
   const startsInside=!!drive && Math.floor(drive.line[0]/500)===x && Math.floor(drive.line[1]/500)===z;
-  tiles.set(key,{x,z,key,names,props,buildings,candidate:drive?.name,startsInside,roads:t.roads.length,scenes:[]});
+  tiles.set(key,{look:!drive&&tileLook(t,bounds,key),x,z,key,names,props,buildings,candidate:drive?.name,startsInside,roads:t.roads.length,scenes:[]});
 }
 for(const [id,{at,line}] of Object.entries(SCENES)){
   const p=line||at.slice(0,2);
@@ -43,6 +43,10 @@ for(const [id,{at,line}] of Object.entries(SCENES)){
 }
 const all=[...tiles.values()],roads=all.filter(t=>t.roads),covered=roads.filter(t=>t.scenes.length);
 const gaps=roads.filter(t=>!t.scenes.length).sort((a,b)=>b.props+b.buildings-a.props-a.buildings);
+if(process.argv[2]==='--static'){
+  console.log(roads.filter(t=>t.look).sort((a,b)=>b.buildings+b.props-a.buildings-a.props||a.key.localeCompare(b.key)).map(t=>t.key).join(','));
+  process.exit(0);
+}
 if(process.argv[2]==='--sample'){
   const n=Number(process.argv[3]);
   if(!Number.isSafeInteger(n)||n<1)throw Error('Expected positive sample count');

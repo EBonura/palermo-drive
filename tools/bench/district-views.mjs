@@ -1,6 +1,6 @@
 // tools/release/withbrowser.sh node tools/bench/district-views.mjs <build> <output> [spot,...] [hour] [weather]
 // IDs may also be tile coordinates, e.g. -5_-18,-10_-19.
-import {tileDrive,routeOffset} from '../perf/tile-drive.mjs';
+import {tileDrive,tileLook,routeOffset} from '../perf/tile-drive.mjs';
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
@@ -22,8 +22,9 @@ try{
   for(const id of (process.argv[4]||'villini,sperone,zen,brancaccio,arenella,uditore,cep,oreto,tn,sferra,foroFlight').split(',')){
     const p=await browser.newPage(),errors=[];
     try{
+      const select = process.env.PD_SURVEY_STATIC==="1" ? tileLook : tileDrive;
       const scene = /^-?\d+_-?\d+$/.test(id)
-        ? tileDrive(JSON.parse(readFileSync(new URL('../../world/tiles/'+id+'.json',import.meta.url))),bounds)
+        ? select(JSON.parse(readFileSync(new URL('../../world/tiles/'+id+'.json',import.meta.url))),bounds,id)
         : SCENES[id];
       assert.ok(scene?.line, 'No suitable driving segment for '+id);
       const {name,line,v,altitude}=scene;
@@ -39,13 +40,16 @@ try{
       await p.goto('http://127.0.0.1:'+port+'/?play&clean&fixres&debug&time='+hour+'&weather='+weather+'&help=0&cloud=off&p2p=off&at='+at.join(','));
       await p.waitForFunction(()=>window.game?.world&&!document.querySelector('#loading:not(.gone)'),{timeout:90000});
       await new Promise(r=>setTimeout(r,3200));
-      await p.evaluate(PAGE_DRIVER);
-      await p.evaluate((...args)=>window.__drv.start(...args),line,v,altitude);
-      await new Promise(r=>setTimeout(r,altitude?9500:2800));
+      if(!scene.stationary){
+        await p.evaluate(PAGE_DRIVER);
+        await p.evaluate((...args)=>window.__drv.start(...args),line,v,altitude);
+        await new Promise(r=>setTimeout(r,altitude?9500:2800));
+      }
       // Record transient physics states with the shot. An airborne pedestrian
       // or overturned car in a still can otherwise look like a placement error.
       const status=await p.evaluate(()=>{
-        const state=window.__drv.status(), p=window.__peds;
+        const p=window.__peds,car=window.game.car;
+        const state=window.__drv?.status() ?? {stationary:true,x:car.x,z:car.z};
         state.weather=window.game.weather.WX.name;
         state.wet=window.game.weather.WX.wet;
         state.airbornePeople=[];
@@ -68,10 +72,11 @@ try{
         });
         return state;
       });
+      assert.equal(!!status.stationary,!!scene.stationary);
       status.routeOffset=routeOffset(line,status.x,status.z);
       const file=id+'-'+hour+'.jpg';
       await p.screenshot({path:resolve(out,file),quality:91});
-      console.log(id,hour,status.dist,errors.length);
+      console.log(id,hour,status.stationary?'static':status.dist,errors.length);
       assert.deepEqual(errors,[]);
       assert.equal(status.weather,weather);
       shots.push({name,id,hour,weather,file,status,bundle});

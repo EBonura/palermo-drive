@@ -20,11 +20,11 @@ for(const file of sources){
     const tile=Math.floor(s.x/500)+'_'+Math.floor(s.z/500);
     const flags=[];
     if(id!==tile)flags.push('Crossed tile boundary');
-    if(s.backs||s.dist<15)flags.push('Check route');
+    if(!s.stationary&&(s.backs||s.dist<15))flags.push('Check route');
     if(s.routeOffset>5)flags.push(s.routeOffset+' m from planned route');
     if(s.insideParked?.some(p=>p.depth>.35))flags.push('Possible parked overlap');
     // Annotate active physics separately from spatial review flags.
-    const motion=[];
+    const motion=s.stationary?['Stationary view']:[];
     if(s.airbornePeople?.some(([x,z])=>Math.hypot(x-s.x,z-s.z)<35)) motion.push('Airborne pedestrian nearby');
     if(s.tumbling?.some(([x,z])=>Math.hypot(x-s.x,z-s.z)<35)) motion.push('Tumbling vehicle nearby');
     rows.set(k,{name,id,hour,src,tile,flags,motion,bundle:bundle||data.bundle||'Earlier sample'});
@@ -53,7 +53,7 @@ details{margin:1.6em 0}summary{cursor:pointer;font-weight:bold}
 </style>
 <nav><a href="../Palermo-Review.html">Palermo Drive</a><a href="../Quartiere/districts.html">Road inventory ↗</a></nav>
 <h1>Palermo, street by street</h1>
-<p>Short driving samples outside the usual routes. Open a frame at full size to inspect the road and façades. Flags identify candidates for review. A single frame cannot establish a collision or a performance problem.</p>
+<p>Short drives and stationary views on tracks and narrow paths. Open a frame at full size to inspect the road and façades. Flags identify candidates for review. A single frame cannot establish a collision or a performance problem.</p>
 <details><summary>Street coverage · ${new Set(shots.map(s=>s.tile).filter(k=>roads.includes(k))).size} of ${roads.length} road tiles</summary>
 <p>North is up. Each square spans 500 m. Green marks a captured position, orange a match for the current filters and grey a road tile without a capture. Choose a 2 km block to browse it.</p>
 <div id="areas"></div><span id="areaName" aria-live="polite"></span> <button id="clear" hidden>Show all areas</button></details>

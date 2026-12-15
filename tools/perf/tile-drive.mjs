@@ -77,3 +77,27 @@ export function routeOffset(line,x,z) {
   }
   return Math.round(nearest*10)/10;
 }
+
+// A stationary sightline for short ways and tracks. Avoid looking across
+// the playable boundary and keep the sample point inside its own tile.
+export function tileLook(tile,bounds,id) {
+  const [x,z]=id.split('_').map(n=>500*Number(n));
+  const clip=[Math.max(bounds[0],x+1),Math.max(bounds[1],z+1),
+    Math.min(bounds[2],x+499),Math.min(bounds[3],z+499)];
+  let best=null,high=0;
+  for(const r of tile.roads){
+    if(r.tn||r.br)continue;
+    for(const p of runs(r.p,clip)){
+      for(let i=2;i<p.length;i+=2){
+        const a=p[i-2],b=p[i-1],dx=p[i]-a,dz=p[i+1]-b;
+        const len=Math.hypot(dx,dz);
+        const score=Math.min(80,len)*(r.n?2:1)*Math.min(6,r.w||2);
+        if(len<.5||score<=high)continue;
+        const reverse=r.o===-1,t=reverse ? .65 : .35;
+        best={name:r.n||r.k,line:[a+t*dx,b+t*dz,reverse?a:p[i],reverse?b:p[i+1]],stationary:true};
+        high=score;
+      }
+    }
+  }
+  return best;
+}
