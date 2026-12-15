@@ -22,6 +22,7 @@ import { MIPS, newMips, mipLayer, flipInto } from './atlas-task.js';
 import { workersDrawLikePage } from '../workers/probe.js';
 import { makeClutter, HABIT, CLUTTER } from './clutter.js';
 import { KIT_UV } from './clutter-kit.js';
+import { fitVillaFloors, villaBays } from './villa-bays.js';
 import { IND_ROOF, indRoof } from './ind-roofs.js';   // saw-tooth and vaulted roofs of a few halls (northern industrial zone)
 import { ROOF_RC, ROOF_FLAT, ROOF_RIB } from '../city/roof-fix-aerial.js';   // roofs read off the aerial
 import { roofWant, OLDZ } from '../city/roof-want.js';   // the roof decision, shared with the low ring and the far city
@@ -370,6 +371,7 @@ const STYLES = {
 };
 // The old town: which zones, the palette of its plaster (real albedo before the 1.3 of the build; terracotta, salmon, ochre, cream, grey), and its ground floors by kind of street.
 const CORE_Z = new Set(['corso', 'roma', 'old', 'centro', 'kalsa', 'alberg']), TILE_KEYS = new Set(['bar', 'n19', 'res', 'low', 'lib', 'fish']);
+const GARDEN_Z = new Set(['villini', 'mondello', 'valdesi', 'tn']);
 const COASTAL_Z = new Set(['sferra', 'arenella', 'acquasanta', 'tn', 'mondello', 'valdesi', 'marine', 'isola', 'capaci']);
 const VILLA_Z = { mondello: 0.6, valdesi: 0.55, sferra: 0.45, arenella: 0.45, acquasanta: 0.45, favorita: 0.55, uditore: 0.35, rigano: 0.35, periph: 0.3, vsr: 0.3, medaglie: 0.3, cepsga: 0.3, rural: 0.4, monreale: 0.5, isola: 0.4, capaci: 0.4, bellolampo: 0.35, marine: 0.3 };   // [rooftops] share of small houses with a tiled roof, by zone   // [rooftops] the historic core, and the styles that are tiled there
 const TPAL = new Map();   // the plaster palette of a town zone as colours, for the houses of a long street wall (oldHouses)
@@ -729,6 +731,8 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
     const yTop = roofY - (pitched ? (B.eave ? 0 : rise) : parH); // baked roof = ridge (lidar); survey heights (e) are eaves, the ridge stands on top
     const sp = B.spec || NOSPEC;
     const F = stack !== undefined ? { g0: 0.3, nUp: Math.max(1, Math.round((yTop - lo - 0.3) / S.fh)) } : calcFloors(S, yTop - lo, B.lv, sp);
+    const villa = B.villa && stack === undefined && !nHole && area >= 42 && area <= 410 && yTop - lo < 12;
+    if (villa) fitVillaFloors(F, yTop - lo, hi - lo);
     let yg = lo + F.g0;
     if (yg < hi + 1.6 && F.nUp > 0) yg = Math.min(hi + 1.6, yTop - 1);
     const nUp = F.nUp, fh = nUp ? (yTop - yg) / nUp : 0;
@@ -846,6 +850,8 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           }
         } else if (B.ov && !B.school) for (let i = 0; i < nb; i++) addRun(B.ov.back);
         else for (let i = 0; i < nb; i++) { const q = r(); addRun(stack !== undefined ? 'blank_g' : q < 0.12 ? 'g_door2' : q < 0.25 ? 'g_win' : 'blank_g'); }
+        const porch = villa && bw >= 2.65 && yg - Math.max(foot0, foot1) > 2.65 &&
+          villaBays(runs, nb, kind === 'street', S === STYLES.lib, uo);
         // post-war street walls: the rhythm of balcony columns, and now and then pilotis (the ground floor stands back under the block, concrete columns in front)
         const PF = S.pwf && !B.classroom && kind === 'street' && !W.up && !W.ground && nUp > 0 && bw >= 2.9 ? S.pwf : null;
         let pcol = null, rec = 0;
@@ -869,7 +875,21 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             run.lay === 'g_door2' ? 'un_arch_g' : null);
           const layer = L[mapped || GMAP[run.lay] || run.lay];
           const bottom = t => foot0 + (foot1 - foot0) * t;
-          if (BASE && CASSARO && !rec && kind === 'street' && !W.bl && stack === undefined &&
+          if (BASE && run === porch && Math.abs(foot1 - foot0) < .5 && len >= 8.5) {
+            // A vestibule within the surveyed footprint. The raised threshold
+            // meets the terrain, and the stone returns carry the floor above.
+            const depth = .65 + .45 * hh(ax, az);
+            const x = ax + dx*t0, z = az + dz*t0, X = ax + dx*t1, Z = az + dz*t1;
+            const rx = -nx*depth, rz = -nz*depth, low = Math.max(bottom(t0), bottom(t1)) + .43; // the wall feet extend .30 m underground
+            grec = depth;
+            strip(t0,t1,low,low,yg,yg,0,1,layer,.68,.47,i0,i0+1);
+            grec = 0;
+            gbuf.strip(x,z,x+rx,z+rz,bottom(t0),bottom(t0),yg,yg,0,.3,0,1,.82,.52,.37,.76,ux,uz,L.blank,stoneC);
+            gbuf.strip(X,Z,X+rx,Z+rz,bottom(t1),bottom(t1),yg,yg,0,.3,0,1,.82,.52,.37,.76,-ux,-uz,L.blank,stoneC);
+            gbuf.q([x,yg,z,0,0,.66],[X,yg,Z,1,0,.66],[X+rx,yg,Z+rz,1,.3,.4],[x+rx,yg,z+rz,0,.3,.4],0,-1,0,L.blank,stoneC);
+            gbuf.strip(x,z,X,Z,bottom(t0),bottom(t1),low,low,0,1,0,.13,.6,.6,.85,.85,nx,nz,L.blank,stoneC);
+            gbuf.q([x,low,z,0,0,1],[X,low,Z,1,0,1],[X+rx,low,Z+rz,1,.3,.63],[x+rx,low,z+rz,0,.3,.63],0,1,0,L.terrace,stoneC);
+          } else if (BASE && CASSARO && !rec && kind === 'street' && !W.bl && stack === undefined &&
               SHOP_REVEALS.has(run.lay) && bw > 2.5 && yg > Math.max(foot0,foot1)+2.4 &&
               !(i0 === 0 && E.reflexA) && !(i0+run.n === nb && E.reflexB)) {
             // Keep end piers at the original footprint. One inset per continuous shop,
@@ -1486,6 +1506,9 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       if (OV && OV.gl) B.gl = OV.gl;
       if (IND_ROOF[b.id]) B.ir = IND_ROOF[b.id]; else if (ROOF_RIB[b.id]) B.ir = ROOF_RIB[b.id];
       if (SCHOOL_IDS.has(b.id) || b.t === 'school' || b.t === 'kindergarten' || b.am === 'school' || b.am === 'kindergarten') { B.gl = SCHOOL_GROUND; B.school = true; }   // a school: windows, doors and blank wall below, never shops; and no washing, pots or dishes (src/buildings/clutter.js)
+      if (GARDEN_Z.has(zone) && !spec && !OV && !old && !b.split && !B.school && !b.parts && !b.yb &&
+          (key === 'fish' || key === 'lib' || key === 'res' || key === 'low') &&
+          (!b.t || /^(house|residential|detached|villa|apartments|yes)$/.test(b.t))) B.villa = true;
       B.uo = Math.floor(hh(cx * 3.1, cz * 1.7) * 60);
       if (S.pwf) {   // post-war: balcony depth, the rails of this block (two, and a third for the odd balcony), concrete of the arcade columns
         B.brick = brick; if (brick) B.up = 'pwbw';
