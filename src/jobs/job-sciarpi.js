@@ -14,12 +14,12 @@
 // Test link: ?debug&sciarpi=1 puts the lapa at Ninu's ring; with &auto the hunt starts 3 s later. window.__missions.X.kinds.sciarpi holds the state.
 import { updateHuntInstances } from '../events/hunt-instances.js';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { scarfModel } from './scarf-model.js';
 import { ICON_COLOR } from '../ui/map-icons.js';
 import { esc } from '../core/esc.js';
 
 const COL = ICON_COLOR.sciarpi;
-const PINK = '#f29ac0', BLACK = '#151214';
+const PINK = '#f29ac0';
 const PER_SCARF = 15, ALL_BONUS = 40;                 // euro, final (not multiplied by PAY_X: the rule of 5 Dec gives final money)
 const R_PICK2 = 5 * 5, JOIN_R = 5.5, BUILD_R = 320, COOL = 120, DROP_T = 5;   // metres of a pick-up (the points are on the centreline of roads up to 14 m wide); of Ninu's ring; Ninu stands when this near; seconds before the next hunt; of the result card
 const LEASH_R = 1550;                                 // metres from Ninu: the farthest scarf (Via Belgio) is 950 m away as the crow flies, the road between bends out
@@ -58,30 +58,6 @@ const L = {
   scarf: ['Sciaippa', 'Scarf'],
 };
 
-// ---------------------------------------------------------------------------------------------------- the scarf: a merged vertex-coloured strip, held up like at the stadium
-// About 1.7 m long and 0.24 m tall before the x1.5 of the food items: a wave along it, pink with black bands, black ends and a fringe hanging at both ends.
-function scarfGeo() {
-  const P = [], c = new THREE.Color();
-  const put = (g, hex) => { g = g.toNonIndexed(); g.deleteAttribute('uv'); c.set(hex); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); P.push(g); };
-  const N = 18, LEN = 1.7, H = 0.26, TH = 0.035, dx = LEN / N;
-  const band = i => (i < 2 || i >= N - 2) ? BLACK : (i === 5 || i === N - 6) ? BLACK : PINK;   // black ends, a black band in from each end, pink in the middle
-  const wave = t => [Math.sin(t * Math.PI * 2) * 0.09, Math.sin(t * Math.PI) * 0.12];          // [z, y] of the strip along its length (t 0..1): a gentle S and a sag like a scarf held by both ends
-  for (let i = 0; i < N; i++) {
-    const t0 = i / N, t1 = (i + 1) / N, [z0, y0] = wave(t0), [z1, y1] = wave(t1);
-    const g = new THREE.BoxGeometry(Math.hypot(dx, z1 - z0) + 0.004, H, TH);
-    g.rotateY(-Math.atan2(z1 - z0, dx)); g.translate(-LEN / 2 + (i + 0.5) * dx, -(y0 + y1) / 2, (z0 + z1) / 2);
-    put(g, band(i));
-    if (band(i) === PINK) { const s = new THREE.BoxGeometry(Math.hypot(dx, z1 - z0) + 0.004, H * 0.16, TH + 0.01); s.rotateY(-Math.atan2(z1 - z0, dx)); s.translate(-LEN / 2 + (i + 0.5) * dx, -(y0 + y1) / 2, (z0 + z1) / 2); put(s, BLACK); }   // the thin black stripe along the pink middle
-  }
-  for (const end of [-1, 1]) for (let k = 0; k < 5; k++) {   // the fringe: five threads carrying on from each end, pink and black, spread over the strip's height
-    const t = new THREE.BoxGeometry(0.13, 0.022, 0.022), [ze, ye] = wave(end > 0 ? 1 : 0);
-    t.translate(end * (LEN / 2 + 0.06), -ye - H / 2 + 0.03 + k * (H - 0.06) / 4, ze);
-    put(t, k % 2 ? BLACK : PINK);
-  }
-  const g = mergeGeometries(P); for (const q of P) q.dispose();
-  g.translate(0, 0.9, 0); g.scale(1.5, 1.5, 1.5); return g;
-}
-
 export default function setup(X) {
   const { scene, car, T, hud, eur, speed, say, groundAt, pedestrians, params, vehicle } = X;
   if (!X.world) return;                                          // the stadium and the streets round it are in the whole-city tiles
@@ -111,7 +87,8 @@ export default function setup(X) {
   // ---- drawing: one InstancedMesh of scarves and one of light columns, made on the first hunt and kept
   let mesh = null, beams = null;
   function makeMeshes() {
-    mesh = new THREE.InstancedMesh(scarfGeo(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), SPOTS.length);
+    const {geometry,material} = scarfModel();
+    mesh = new THREE.InstancedMesh(geometry, material, SPOTS.length);
     const beamGeo = new THREE.CylinderGeometry(0.3, 0.5, 60, 8, 1, true).translate(0, 30, 0);
     beams = new THREE.InstancedMesh(beamGeo, new THREE.MeshBasicMaterial({ color: PINK, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, fog: false }), SPOTS.length);
     mesh.frustumCulled = beams.frustumCulled = false; beams.renderOrder = 5;

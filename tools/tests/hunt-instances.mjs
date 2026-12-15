@@ -64,9 +64,23 @@ setup({scene,car,kinds,slots:[],world:{},params:new URLSearchParams(),T:a=>a,
   makeBeacon:()=>({set:noop,show:noop}),groundAt:()=>3,now:()=>1,addMarker:()=>({}),
   speed:()=>10,dropMarker:noop,say:noop,aim:noop,setPhase:noop,seek:noop,seekAt:noop});
 const job=kinds.sciarpi;
+let knit;
 for(let run=0;run<2;run++){
   job.start();
   assert.equal(scene.children.length,2);
+  const scarf=scene.children.find(m=>!m.material.transparent);
+  const g=scarf.geometry, map=scarf.material.map;
+  assert.equal(g.index.count/3,236);
+  assert.ok(map.generateMipmaps && map.image.data.byteLength<=12288);
+  if(run) assert.equal(map,knit);
+  knit=map;
+  g.computeBoundingBox();
+  const span=g.boundingBox.max.x-g.boundingBox.min.x;
+  assert.ok(span>2.9 && span<2.94);
+  for (let i=0;i<100;i+=4) {
+    assert.ok(Math.abs(g.attributes.uv.getX(i)-i/96)<1e-6);
+    assert.ok(Math.abs(g.attributes.uv.getX(i+2)-(1-i/96))<1e-6);
+  }
   for(const m of scene.children){
     assert.equal(m.count,job.R.items.length);
     assert.ok(m.visible);
