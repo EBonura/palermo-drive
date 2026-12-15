@@ -12,20 +12,63 @@ import { assetUrl } from '../core/asset-url.js';
 
 const BASE = assetUrl('peds/lpc/driver/'), FRAME = 64, ROW = { back: 0, left: 1, front: 2 }, DIRS = ['front', 'left', 'back'];
 let manifest = null, loading = null;
-const sheets = new Map();   // 'rel/anim' -> Promise of { data, w, h } or null
+const sheets = new Map();   // one promise per decoded layer and animation
 
 export function loadManifest() {
   if (manifest) return Promise.resolve(manifest);
-  return loading || (loading = fetch(BASE + 'driver.json').then(r => r.json()).then(m => { manifest = m; m.fileSet = new Set(m.files); setPalettes(m.pal); return m; }));
+  if (!loading) loading = fetch(BASE + 'driver.json').then(r => {
+    if (!r.ok) throw new Error('Driver manifest HTTP ' + r.status);
+    return r.json();
+  }).then(m => {
+    m.fileSet = new Set(m.files); setPalettes(m.pal); manifest = m;
+    return m;
+  }).catch(err => { loading = null; throw err; });
+  return loading;
+}
+// Across the full wardrobe the uncompressed source sheets used to hold
+// 69 MiB. Keep only the nontransparent pixels of the poses we actually
+// draw. In a 64x64 frame the low 12 bits are the pixel, the rest index
+// that sheet's original colour table. Recolouring stays lossless.
+const POSES = { idle: [0], sit: [2], walk: [1,3,5,7], thrust: [2,5,6] };
+function unpack(img, anim) {
+  const canvas = document.createElement('canvas');
+  const width = img.naturalWidth;
+  if (width < (1 + Math.max(...POSES[anim])) * FRAME || img.naturalHeight < FRAME * DIRS.length) throw new Error('Incomplete driver sheet');
+  canvas.width = width; canvas.height = FRAME * DIRS.length;
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const src = g.getImageData(0, 0, canvas.width, canvas.height).data;
+  canvas.width = canvas.height = 0;
+  const cells = [], codes = new Map(), temp = new Uint32Array(FRAME * FRAME);
+  for (const idx of POSES[anim]) for (const row of Object.values(ROW)) {
+    let n = 0;
+    for (let y = 0; y < FRAME; y++) {
+      let i = ((row * FRAME + y) * width + idx * FRAME) * 4;
+      for (let x = 0; x < FRAME; x++, i += 4) {
+        if (!src[i+3]) continue;
+        const rgb = (src[i] << 16) | (src[i+1] << 8) | src[i+2];
+        let code = codes.get(rgb);
+        if (code === undefined) { code = codes.size; codes.set(rgb, code); }
+        temp[n++] = (code << 12) | (y * FRAME + x);
+      }
+    }
+    cells[idx * DIRS.length + row] = temp.slice(0,n);
+  }
+  return { cells, colors: Uint32Array.from(codes.keys()) };
 }
 function sheet(rel, anim) {
-  const key = rel + anim; if (!manifest.fileSet.has(key)) return Promise.resolve(null);
+  const key = rel + anim;
+  if (!manifest.fileSet.has(key)) return null;
   let p = sheets.get(key);
   if (!p) {
-    p = new Promise(res => {
-      const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, img.width, img.height); res({ data: d.data, w: img.width, h: img.height }); };
-      img.onerror = () => res(null); img.src = BASE + rel + anim + '.png';
-    });
+    // Never persist an incomplete look after a transient network failure.
+    // A missing sheet in the manifest is optional, a failed download isn't.
+    p = new Promise((resolve,reject) => {
+      const img = new Image();
+      img.onload = () => { try { resolve(unpack(img, anim)); } catch (err) { reject(err); } };
+      img.onerror = () => reject(new Error('Could not load driver layer ' + key));
+      img.src = BASE + key + '.png';
+    }).catch(err => { sheets.delete(key); throw err; });
     sheets.set(key, p);
   }
   return p;
@@ -83,46 +126,56 @@ function recolor(mats, mat) {
   }
   return m.size ? m : null;
 }
-async function composeAnim(layers, body, anim) {
-  const parts = [];
-  await Promise.all(layers.map(async L => {
-    const defn = manifest.layers[L.id];
-    for (const [n, ly] of defn.entries()) { const rel = ly.rel[body]; if (!rel) continue; const sh = await sheet(rel, anim); if (sh) parts.push({ z: L.z ?? ly.z, n, id: L.id, sh, map: recolor(ly.mats, L.mat), order: layers.indexOf(L) }); }
-  }));
-  parts.sort((a, b) => a.z - b.z || a.order - b.order || a.n - b.n);
-  if (!parts.length) return null;
-  const W = Math.max(...parts.map(p => p.sh.w)), H = 256, out = new Uint8ClampedArray(W * H * 4);
-  for (const p of parts) {
-    const w = Math.min(W, p.sh.w), h = Math.min(H, p.sh.h), d = p.sh.data;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = (y * p.sh.w + x) * 4; if (!d[i + 3]) continue;
-      let r = d[i], g = d[i + 1], b = d[i + 2];
-      if (p.map) { const k = p.map.get((r << 16) | (g << 8) | b); if (k !== undefined) { r = k >> 16; g = (k >> 8) & 255; b = k & 255; } }
-      const o = (y * W + x) * 4; out[o] = r; out[o + 1] = g; out[o + 2] = b; out[o + 3] = 255;
+// Sort and recolour once per animation, even for a four-step walk.
+// The head image and shirt mask used by the accessory painters come from
+// the same sorted stack, without rescanning a second and third sheet.
+async function partsFor(sp, st, anim) {
+  const parts = [], loads = [];
+  for (const [order,L] of st.layers.entries()) {
+    for (const [n,ly] of manifest.layers[L.id].entries()) {
+      const rel = ly.rel[sp.body], load = rel && sheet(rel,anim);
+      if (!load) continue;
+      loads.push(load.then(({cells,colors}) => {
+        const map = recolor(ly.mats,L.mat);
+        parts.push({ z: L.z ?? ly.z, n, order, cells,
+          colors: map ? colors.map(c => map.get(c) ?? c) : colors,
+          head: L.id.includes('heads/human'), shirt: L.id.includes('torso/shirts') });
+      }));
     }
   }
-  return { data: out, w: W, h: H };
+  await Promise.all(loads);
+  return parts.sort((a,b) => a.z-b.z || a.order-b.order || a.n-b.n);
 }
-function frameOf(sh, dir, idx) {
-  const out = new Uint8ClampedArray(FRAME * FRAME * 4); if (!sh) return out; const sx = idx * FRAME, sy = ROW[dir] * FRAME; if (sx + FRAME > sh.w) return out;
-  for (let y = 0; y < FRAME; y++) { const i = ((sy + y) * sh.w + sx) * 4; out.set(sh.data.subarray(i, i + FRAME * 4), y * FRAME * 4); }
-  return out;
+function paint(parts, cell, f, hf, torso) {
+  for (const p of parts) {
+    const pixels = p.cells[cell];
+    for (let i = 0; i < pixels.length; i++) {
+      const packed = pixels[i], pixel = packed & 4095, rgb = p.colors[packed >>> 12], j = pixel * 4;
+      f[j] = rgb >>> 16; f[j+1] = rgb >>> 8 & 255; f[j+2] = rgb & 255; f[j+3] = 255;
+      if (p.head && hf) { hf[j] = f[j]; hf[j+1] = f[j+1]; hf[j+2] = f[j+2]; hf[j+3] = 255; }
+      if (p.shirt && torso) torso[pixel] = 1;
+    }
+  }
 }
 const rgbKey = c => (c[0] << 16) | (c[1] << 8) | c[2];
 
 // the three directions of one animation frame, with the painted extras on top
-async function frames(sp, st, anim, idx) {
-  const isHead = id => /heads\/human/.test(id), isTorso = id => /torso\/shirts/.test(id), body = sp.body;
-  const [full, head, torso] = await Promise.all([composeAnim(st.layers, body, anim), composeAnim(st.layers.filter(l => isHead(l.id)), body, anim), composeAnim(st.layers.filter(l => isTorso(l.id)), body, anim)]);
+function frames(sp, st, parts, idx, dirs = DIRS) {
   const skin = ramp('body', sp.skin), skinSet = new Set(skin.map(rgbKey)), res = {};
   const eyeKeys = new Set(['blue', 'green', 'brown', 'gray'].flatMap(n => ramp('eye', n).map(rgbKey)));   // the glasses are placed from the eyes in the head layer, as on the people of the street (tools/lpc/frames.mjs)
-  for (const dir of DIRS) {
-    const hf = frameOf(head, dir, idx), f = frameOf(full, dir, idx), hd = X.bbox(hf);
+  const extras = st.extras.length > 0;
+  const hf = extras && new Uint8ClampedArray(FRAME * FRAME * 4);
+  const torso = extras && new Uint8Array(FRAME * FRAME);
+  for (const dir of dirs) {
+    const f = new Uint8ClampedArray(FRAME * FRAME * 4);
+    if (extras) { hf.fill(0); torso.fill(0); }
+    paint(parts, idx * DIRS.length + ROW[dir], f, hf, torso);
+    const hd = extras && X.bbox(hf);
     if (hd) {
       // the eye row of this head: its topmost white of the eye (the head's middle is too high on the LPC heads, the glasses sat on the fringe)
       let ey;
       for (let y = hd.y0 + Math.round(hd.h * 0.3); y <= hd.y1 && ey === undefined; y++) for (let x = hd.x0; x <= hd.x1; x++) { const i = (y * FRAME + x) * 4; if (hf[i + 3] && hf[i] > 230 && hf[i + 1] > 230 && hf[i + 2] > 230) { ey = y; break; } }
-      const A = { hd, dir, ey, eyes: X.eyesOf(hf, hd, dir, eyeKeys), sit: false, torso: torso ? X.maskOf(frameOf(torso, dir, idx)) : new Uint8Array(FRAME * FRAME),
+      const A = { hd, dir, ey, eyes: X.eyesOf(hf, hd, dir, eyeKeys), sit: false, torso,
         skinAt: (x, y) => { if (x < 0 || y < 0 || x >= FRAME || y >= FRAME) return false; const i = (y * FRAME + x) * 4; return !!f[i + 3] && skinSet.has((f[i] << 16) | (f[i + 1] << 8) | f[i + 2]); } };
       for (const [kind, ...a] of st.extras) {
         switch (kind) {
@@ -144,17 +197,25 @@ async function frames(sp, st, anim, idx) {
 export async function composeSlap(spec) {
   const sp = cleanSpec(spec), st = stackOf(sp);
   if (!st.layers.every(L => manifest.layers[L.id].every(ly => !ly.rel[sp.body] || manifest.fileSet.has(ly.rel[sp.body] + 'thrust')))) return null;
-  return Promise.all([2, 5, 6].map(i => frames(sp, st, 'thrust', i)));
+  const parts = await partsFor(sp, st, 'thrust');
+  return POSES.thrust.map(i => frames(sp, st, parts, i));
+}
+
+// Option tiles and the main menu display only the front-facing portrait.
+export async function portrait(spec) {
+  const sp = cleanSpec(spec), st = stackOf(sp);
+  return frames(sp, st, await partsFor(sp, st, 'idle'), 0, ['front']).front;
 }
 
 // everything the screen needs for a spec: the seated person for the lapa (sit sheet, frame 2), and the standing one for the portrait (idle sheet, frame 0)
 export async function compose(spec, { includeWalk = false } = {}) {
   const sp = cleanSpec(spec), st = stackOf(sp);
-  const [sit, idle] = await Promise.all([frames(sp, st, 'sit', 2), frames(sp, st, 'idle', 0)]);
+  const [seated, standing] = await Promise.all([partsFor(sp, st, 'sit'), partsFor(sp, st, 'idle')]);
+  const sit = frames(sp, st, seated, 2), idle = frames(sp, st, standing, 0);
   if (!includeWalk) return { spec: sp, sit, idle };
   // The walk is only asked for when the player gets out on foot, so mid drive: one frame at a time, giving the screen back in between, instead of
   // twelve sheets laid over one another in one go (a frame of 120 ms on the phone test)
-  const walk = [];
-  for (const i of [1, 3, 5, 7]) { await new Promise(r => setTimeout(r, 0)); walk.push(await frames(sp, st, 'walk', i)); }
+  const walk = [], parts = await partsFor(sp, st, 'walk');
+  for (const i of POSES.walk) { await new Promise(r => setTimeout(r, 0)); walk.push(frames(sp, st, parts, i)); }
   return { spec: sp, sit, idle, walk };
 }

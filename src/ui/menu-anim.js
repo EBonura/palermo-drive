@@ -48,7 +48,7 @@ export async function readyCrew(mine) {
     const specs = [dc.randomSpec(), mine || dc.defaultSpec(), dc.randomSpec()];
     for (let k = 0; k < 3; k++) {
       if (k !== 1 && crew[k]) continue;
-      const f = (await dc.compose(specs[k])).idle.front, c = document.createElement('canvas'); c.width = c.height = 64;
+      const f = await dc.portrait(specs[k]), c = document.createElement('canvas'); c.width = c.height = 64;
       const g = c.getContext('2d'), im = g.createImageData(64, 64); im.data.set(f); g.putImageData(im, 0, 0); crew[k] = c.toDataURL();
     }
   } catch (e) { /* the plain card grows instead */ }

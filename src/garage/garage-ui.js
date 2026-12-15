@@ -1044,7 +1044,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     for (const b of [...elBand.querySelectorAll('[data-thumb]')]) {
       const [field, id] = b.dataset.thumb.split(':'), sp = D.dc.cleanSpec({ ...D.spec, [field]: field === 'old' ? id === 'old' : id }), k = JSON.stringify(sp);
       let f = D.thumbs.get(k);
-      if (!f) { try { f = (await D.dc.compose(sp)).idle.front; } catch (e) { continue; } if (D.thumbs.size > 120) D.thumbs.clear(); D.thumbs.set(k, f); }
+      if (!f) { try { f = await D.dc.portrait(sp); } catch (e) { continue; } if (D.thumbs.size > 120) D.thumbs.clear(); D.thumbs.set(k, f); }
       if (step !== 3 || elBand.dataset.key !== key) return;
       if (b.isConnected) put(b.firstChild, f);
     }
@@ -1069,7 +1069,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   async function toDriver() {
     step = 3; pending = null; hv = null; D.face = 0; D.rail = DRAIL[D.tab][0][0]; paintAll(); showPreview(); focusFirst();
     try {
-      if (!D.dc) { D.dc = await import('./driver-compose.js'); D.M = await D.dc.loadManifest(); }
+      if (!D.M) { D.dc = await import('./driver-compose.js'); D.M = await D.dc.loadManifest(); }
       if (step !== 3) return;
       if (!D.spec) D.spec = D.dc.cleanSpec(driver.spec() || (Q.get('gdrv') === 'rnd' ? D.dc.randomSpec() : D.dc.defaultSpec()));
       paintAll(); if (!D.shown) moveIn(0, 12); D.shown = true; await composeDriver();
