@@ -384,6 +384,20 @@ function parkedScooter(g) {
         }
       }
       def(name, pm, {tint:DETAIL_ON});
+      if (DETAIL_ON) {
+        // Preserve the seven painted sectors, separate head and full
+        // silhouette height even when the post is only a few pixels tall.
+        const reduced = (body, sphere) => {
+          const m = new MB();
+          lathe(m, body, 0, i => band(bands[i]));
+          lathe(m, sphere, 0, () => band(3));
+          return m.geo();
+        };
+        const mid = reduced([PROF[0], PROF[3], PROF[4], PROF[6], PROF[8]], [hp[0],hp[2],hp[4],hp[6]]);
+        const far = reduced([PROF[0], [.13,.54], PROF[8]], [hp[0],hp[3],hp[6]]);
+        const post = MODELS[name];
+        post.streetLevels = [post.geo,post.geo,post.geo,mid,far,far];
+      }
     } else MODELS[name] = { ...MODELS.paletto0 };
     if (DETAIL_ON) {
       MODELS[name].palette = palette;
@@ -4751,6 +4765,9 @@ function* instantiate(res, parent, BUD) {
         weldModel(g);
         compactFurniture(M, g);
       }
+      if (M.palette) for (const g of new Set(M.streetLevels)) {
+        if (g !== M.geo) compactFurniture(M, weldModel(g));
+      }
       if (M.parked) compactParked(M.geo);
     }
     const per = (M.geo.index || M.geo.attributes.position).count / 3;
@@ -4797,7 +4814,14 @@ function* instantiate(res, parent, BUD) {
           if (PLOD !== 'none' && PLOD !== 'nocars' && vehicleLOD) im.userData.streetLevels = M.streetLevels;
         }
       }
-      else if (M.mat === 'std' && per >= 30) im.userData.viewMaterial = im.material;
+      else if (M.mat === 'std' && per >= 30) {
+        im.userData.viewMaterial = im.material;
+        if (M.palette && vehicleLOD && PLOD !== 'none') {
+          im.userData.streetNear = M.geo;
+          im.userData.streetSpan = vehicleSpan(M.geo);
+          im.userData.streetLevels = M.streetLevels;
+        }
+      }
       meshes.push(im); meshOf[name + '|' + ckey] = im; parent.add(im); tris += per * n; total += n;
       if (M.lo && !M.parked && !(PLOD === 'none' && M.mat !== 'tree') && !(PLOD === 'nocars' && M.mat === 'veh')) {   // level of detail: the far version shares the instances (matrices, colours, culling sphere: a felled tree falls in both) and takes over beyond LOD_D
         const lo = new THREE.InstancedMesh(M.lo, im.material, n); lo.name = im.name + '_lo'; lo.matrixAutoUpdate = false;

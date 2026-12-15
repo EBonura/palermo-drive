@@ -75,12 +75,24 @@ try {
     const pick=((i*2654435761)>>>0)%997;
     expected[key]=((i*1327104081)>>>0)%997%3 ? pick%5 : 5+pick%6;
   }
-  const audit=await p.evaluate((baseline,expected)=>{
+  const audit=await p.evaluate((baseline,expected,requireLevels)=>{
     const slots=new Set(), designs=new Set(), meshes=new Set();
     let count=0;
     game.scene.traverse(o=>{
       if(!o.isInstancedMesh || !o.name.startsWith('prop_paletto'))return;
-      meshes.add(o.geometry.uuid);
+      const levels = o.userData.streetLevels;
+      meshes.add((levels?.[0] || o.geometry).uuid);
+      if (levels) {
+        const sizes = levels.map(g => g.index.count/3);
+        if (sizes.join() !== '175,175,175,77,35,35') throw Error('Unexpected post levels '+sizes);
+        for (const g of new Set(levels)) {
+          const { color, uv, position } = g.attributes;
+          if (!uv || uv.count !== position.count) throw Error('Missing glaze coordinates');
+          const slots = new Set();
+          for (let j=0;j<color.count;j++) slots.add(Math.round(color.getY(j)/color.getX(j)));
+          if ([...slots].sort().join() !== '0,1,2,3') throw Error('Missing paint sector');
+        }
+      } else if (requireLevels) throw Error('Post detail levels disabled');
       for(let i=0;i<o.count;i++){
         const m=o.instanceMatrix.array, k=i*16;
         const key=[m[k+12],m[k+14]].join(',');
@@ -93,7 +105,7 @@ try {
       }
     });
     return {count,unique:slots.size,designs:designs.size,meshes:meshes.size};
-  },separate,expected);
+  },separate,expected,process.argv.includes('--levels'));
   console.log(audit);
   assert.equal(audit.unique,FIB.length/2);
   assert.equal(audit.count,audit.unique);

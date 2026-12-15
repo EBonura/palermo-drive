@@ -36,6 +36,8 @@ check store-door tools/release/withbrowser.sh node tools/bench/store-entrance.mj
 check newbookclub-street tools/release/withbrowser.sh node tools/tests/newbookclub-street.mjs "$build"
 check trees tools/release/withbrowser.sh node tools/bench/tree-transitions.mjs "$build"
 check ground node tools/bench/coarse-ground.mjs
+check ground-air tools/release/withbrowser.sh node tools/bench/ground-views.mjs "$build" --air
+check pedine tools/release/withbrowser.sh node tools/perf/foro-posts.mjs "$build" "$logs/pedine" 13 --levels --surface
 check planting-mask node tools/tests/planting-mask.mjs
 check planting-street tools/release/withbrowser.sh node tools/tests/planting-street.mjs "$build"
 check cabin-view tools/release/withbrowser.sh node tools/tests/cabin-view.mjs

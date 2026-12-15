@@ -166,7 +166,7 @@ export function finishFurniture(models) {
   // Glazed ceramic. Pack each instance's palette offset into the existing
   // colour stream so the view batcher can reorder fallen and upright posts.
   const post=models.paletto0;
-  unwrap('paletto0',post.geo,PAINT);
+  for (const g of new Set(post.streetLevels)) unwrap('paletto0',g,PAINT);
   const glaze=new THREE.MeshStandardMaterial({vertexColors:true,map,roughness:.36});
   glaze.customProgramCacheKey=()=> 'foro-ceramic-v1';
   glaze.onBeforeCompile=sh=>{
