@@ -15,6 +15,7 @@
 // Build order and readiness follow the camera (markView): tiles the camera can see (its frustum plus a margin for turning, and everything
 // close) are built before the rest of the ring, and visiblePending() counts what those tiles and the far city chunks in view still need,
 // so the loading screen and the start transition lift as soon as the view is complete instead of waiting for the whole ring.
+import { decodeTint, dropTwins } from './tile-prep.js';
 import { roughShore } from './rough-shore.js';
 import { addCarParks } from './roof-fix-aerial.js';
 import { cemTile, cemCypresses } from '../props/cemetery-props.js';   // the cypress rows of the big cemeteries (planted through the tile's tree list below)
@@ -1446,7 +1447,6 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
   // ---------- ground colours relative to the city's own (tile.gt): two 25 x 25 grids of 20 m cells, two hex digits a cell: lightness, warmth ----------
   const GT_STEP = { t: 0.04, a: 0.015 }, _gt = new THREE.Color();
-  const decodeTint = str => { if (!str) return null; const a = new Uint8Array(1250); for (let i = 0; i < 1250; i++) a[i] = parseInt(str[i], 16); return a; };
   // The asphalt takes the hard-surface tint of the orthophotos, but lightened by at most ASPH_LIGHT: a cell whose "asphalt" pixels are dust, a bare verge or a sunlit
   // concrete apron reads the top of the scale (digit f, 6 % of all cells, x1.37), and a whole carriageway came out pale beige with its white lines lost on it (nw13, the A29
   // and Via Nazionale at Isola; the photo's asphalt is mid grey). Darker cells and the warmth are kept as they are.
@@ -1507,30 +1507,6 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const f = Math.exp((l - 8) * 0.045), dw = (w - 8) * st;
       return _gt.setRGB(Math.min(1.45, f * Math.exp(dw / 2)), f, Math.min(1.45, f * Math.exp(-dw / 2)));
     };
-  }
-  // Some footprints come twice in the map data (two OSM ways for one building: the same corners and height, often starting from another corner):
-  // drawn twice, every wall of the pair fights for the same pixels and flickers. The richer copy (more fields: type, levels) stays.
-  function dropTwins(d) {
-    const B = d.buildings; if (!B || B.length < 2) return;
-    const corners = b => { const c = []; for (let i = 0; i < b.p.length; i += 2) c.push(Math.round(b.p[i] * 10) * 1e6 + Math.round(b.p[i + 1] * 10)); return c.sort((x, y) => x - y); };
-    const key = b => { let h = b.p.length; for (let i = 0; i < b.p.length; i += 2) h = (h + Math.imul(Math.round(b.p[i] * 10) ^ Math.imul(Math.round(b.p[i + 1] * 10), 0x85ebca6b), 0x9e3779b1)) >>> 0; return h + ':' + Math.round(b.h || 0); };   // the same whatever corner the ring starts from
-    const seen = new Map(); let drop = null;
-    for (let i = 0; i < B.length; i++) {
-      const k = key(B[i]), j = seen.get(k);
-      if (j === undefined) { seen.set(k, i); continue; }
-      const ca = corners(B[j]), cb = corners(B[i]); if (ca.some((v, q) => v !== cb[q])) continue;   // a hash collision, not a twin
-      const keepB = Object.keys(B[i]).length > Object.keys(B[j]).length;
-      (drop = drop || new Set()).add(keepB ? j : i); if (keepB) seen.set(k, i);
-    }
-    if (drop) d.buildings = B.filter((_, i) => !drop.has(i));
-    // A split building whose parts repeat one outline (levels stacked in the map data with no base height: every copy is drawn from the ground,
-    // so the copies' facades fight along the whole front, Via Altarello): one part per outline, the tallest.
-    for (const b of d.buildings) {
-      if (!b.split || !b.parts || b.parts.length < 2) continue;
-      const best = new Map();
-      for (const q of b.parts) { const k = corners({ p: q[0] }).join(','), o = best.get(k); if (!o || q[1] > o[1]) best.set(k, q); }
-      if (best.size < b.parts.length) b.parts = b.parts.filter(q => best.get(corners({ p: q[0] }).join(',')) === q);
-    }
   }
   function prepareTile(t) {
     const d = t.data;
