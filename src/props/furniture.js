@@ -54,7 +54,6 @@ function unwrap(name,g,finish) {
       else if(w<.2 || low>=2.49 || (front && low>=.95 && w<3)) tile=PAINT;
     }
     if(name==='cabinet' && front && w>.39 && w<.42 && h>1.2) tile=DOOR;
-    if(name==='shelter' && front && w>.39 && w<.41 && h>.8 && h<.84) tile=ROUTES;
     if(name==='bench' && w<1) tile=PAINT;
     if(name==='stall_table' && !top && low>.75 && high<.91 && w>.35) tile=CRATE;
     if(name.startsWith('mega')) {
@@ -86,6 +85,7 @@ function unwrap(name,g,finish) {
     for(let k=i;k<end;k++){
       let s=(u(k)-left)/(w||1);
       if(board && low>.6) s=1-s;
+      if((insert==='routes'||insert==='bus') && n.getZ(i)<-.99) s=1-s;
       if(tile===DOOR && left>0) s=1-s;
       const t=(high-v(k))/(h||1);
       let row=b+dv*t;

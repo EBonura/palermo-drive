@@ -2,6 +2,7 @@ import { blocksThroughRoad } from './parking-clearance.js';
 import { compactParked } from './parked-buffers.js';
 import { DETAIL_ON } from '../render/detail-tex.js';
 import { compactFurniture, finishFurniture, sackTile } from './furniture.js';
+import { stopPole, stopShelter } from './bus-furniture.js';
 import { basin, castFountain, hydrant, streetBin } from './civic-furniture.js';
 import { finishPoster } from '../signage/poster-finish.js';
 import { SURF } from '../vehicles/surface.js';
@@ -504,27 +505,11 @@ function parkedScooter(g) {
     sigHead(ma, 0, 2.62, 0.115, true);    // and the one on the pole
     MODELS.signal_arm = { geo: sigGeo(ma), mat: 'sig', tint: false };
   }
-  const bs = new MB(); bs.prism(0, -.07, 0, 2.65, 0.04, 0.04, 6, C('#7d8286'));
-  bs.box(-0.25, 2.2, -0.02, 0.25, 2.7, 0.02, C('#1f5aa8'), 1, 1); bs.face(C('#f0f0f0'), [[-0.14, 2.3, 0.025], [0.14, 2.3, 0.025], [0.14, 2.55, 0.025], [-0.14, 2.55, 0.025]]);
-  if (DETAIL_ON) {
-    bs.panel(-.246,2.204,.246,2.696,.027,'bus');
-    bs.box(-.146,1.31,-.042,.146,1.88,.009,C('#323943'));
-    bs.panel(-.134,1.32,.134,1.87,.011,'routes');
-  }
+  const bs = new MB(), sh = new MB();
+  stopPole(bs, slab, DETAIL_ON);
+  stopShelter(sh, slab, DETAIL_ON);
   def('busstop', bs);
-  const sh = new MB();    // small glazed shelter, open to +z
-  sh.box(-1.4, 2.3, -0.5, 1.4, 2.4, 0.5, C('#5c6064'), 1, 1);
-  for (const x of [-1.35, 1.35]) sh.box(x - 0.03, 0, -0.45, x + 0.03, 2.3, -0.4, C('#5c6064'), 1, 1, false);
-  sh.box(-1.35, 0.5, -0.5, 1.35, 2.2, -0.45, C('#9db8c0'), 1, 1, false);
-  sh.box(-0.8, 0.42, -0.4, 0.8, 0.46, -0.05, C('#5c6064'), 1, 1);
-  for (const x of [-.65,.65]) {
-    slab(sh,x-.035,0,-.25,x+.035,.42,-.17,iron);
-    sh.box(x-.02,.48,-.46,x+.02,2.3,-.39,iron);
-  }
-  sh.box(.76,.84,-.46,1.22,1.78,-.37,iron);
-  sh.box(.79,.87,-.37,1.19,1.69,-.36,C('#dbd6bf'));
-  sh.box(-1.41,2.32,.49,1.41,2.38,.52,C('#245690'));
-  def('shelter', sh);
+  def('shelter', sh, { dbl: true });
   const mn = new MB(), st = C('#cdc6b4');
   mn.box(-0.7, 0, -0.7, 0.7, 1.2, 0.7, st, 0.7, 1); mn.box(-0.55, 1.2, -0.55, 0.55, 1.6, 0.55, st, 0.9, 1);
   mn.prism(0, 0, 1.6, 3.0, 0.22, 0.14, 6, st); mn.lump(0, 3.15, 0, 0.17, 0.2, 0.15, st, 0, 0.08, 0.85);
