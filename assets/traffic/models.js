@@ -917,6 +917,7 @@ export function carrettoDecalGeometry() {
   return g;
 }
 export const CARRETTO = CT;
+export const raceCoachModel = () => carrozza();
 export const carrettoModel = () => carretto();   // the cart and its horse as one geometry (the standing one, src/traffic/carretto.js, uses it too)
 
 // One car of buildModels on its own, without a cabin: the one the player has taken (src/traffic/traffic.js takeVehicle), whose glass is as it was.

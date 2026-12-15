@@ -1,3 +1,4 @@
+import { fitRaceFan } from './race-verge.js';
 // Pedestrians: 4-direction billboard sprites walking sidewalks, pedestrian streets and piazze. Owned by the pedestrian work.
 // createPedestrians(env) with env = { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D, traffic, world }.
 // Returns { update(dt, camera), draw(camera), collidePlayer(car), stats }.
@@ -1669,10 +1670,10 @@ export function createPedestrians(env) {
       attr.needsUpdate = true;
     };
   }
-  const SC = 96, RC = 96, DNC = 360, OC = 64;   // (and 64 at the end for the people in the traffic's cars, see occupant)   // 96 places for the missions and the groups, 96 more for the people riding the monopattini and the vespas of the traffic (spawnRider), who are in nobody's way, and 360 for the folk dancers and their onlookers and the crowd of the dancehall of Piazza Magione (spawnDancer)
-  const sPos = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC + OC) * 3), 3).setUsage(THREE.DynamicDrawUsage);
-  const sA = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC + OC) * 4), 4).setUsage(THREE.DynamicDrawUsage);
-  const sB = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC + OC) * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  const SC = 96, RC = 96, DNC = 360, OC = 64, FAN = 46;   // (and 64 at the end for the people in the traffic's cars, see occupant)   // 96 places for the missions and the groups, 96 more for the people riding the monopattini and the vespas of the traffic (spawnRider), who are in nobody's way, and 360 for the folk dancers and their onlookers and the crowd of the dancehall of Piazza Magione (spawnDancer)
+  const sPos = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC + OC + FAN) * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  const sA = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC + OC + FAN) * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  const sB = new THREE.InstancedBufferAttribute(new Float32Array((SC + RC + DNC + OC + FAN) * 4), 4).setUsage(THREE.DynamicDrawUsage);
   const posesChanged = changedRows(sA), lightingChanged = changedRows(sB);
   function uploadScripted(first, end) {
     uploadPrefix(sPos, end);
@@ -1953,11 +1954,28 @@ export function createPedestrians(env) {
     const k = (d + 0.3) / d; cw[0] = x0; cw[1] = z0; cw[2] = x0 + (x1 - x0) * k; cw[3] = z0 + (z1 - z0) * k;
     return walls2d.some(Math.min(cw[0], cw[2]), Math.min(cw[1], cw[3]), Math.max(cw[0], cw[2]), Math.max(cw[1], cw[3]), cwHit);
   }
+  // Race spectators share standing sprites and their shadows, but stay out
+  // of recruitment, collisions and the mission character slot budget.
+  let roadsideFans = null;
+  function raceFans(people) {
+    if (people) {
+      if (people.length > FAN) throw Error('Race spectator capacity exceeded');
+      const variants = ['tifoso','nightgirl','tifoso2','tuta','tifosa','teen','hooded','nightboy','ragazzo']
+        .flatMap(variantsOf);
+      for (let i=0;i<people.length;i++) {
+        const p=people[i];
+        p.v=variants[i % variants.length] ?? 0;
+        p.pose=0; p.roll=0; p.lift=0;
+        p.px=p.x; p.pz=p.z;
+      }
+    }
+    roadsideFans=people;
+  }
   function updateScripted(dt, cam) {
     dt = clamp(dt, 0, 0.05); scriptClock += dt;
     const cpx = cam.position.x, cpz = cam.position.z;
     const order = scriptOrder; order.length = 0;
-    if (!scripted.size) { sK = 0; sSprites.geometry.instanceCount = sShadows.geometry.instanceCount = 0; sShow(false, false); return; }
+    if (!scripted.size && !roadsideFans) { sK = 0; sSprites.geometry.instanceCount = sShadows.geometry.instanceCount = 0; sShow(false, false); return; }
     const sp = sPos.array, sa = sA.array, sb = sB.array;
     let k = 0;
     for (const c of scripted.values()) {
@@ -1979,6 +1997,16 @@ export function createPedestrians(env) {
         const ty = groundAt(c.x, c.z); c.y += (ty - c.y) * Math.min(1, 14 * dt);
       }
       order.push(c);
+    }
+    if (roadsideFans) for (let j=0;j<roadsideFans.length;j++) {
+      const p=roadsideFans[j];
+      const dx=p.x-cpx, dz=p.z-cpz;
+      const d2=dx*dx+dz*dz;
+      if (d2<85*85 && (!p.checkAt || scriptClock>=p.checkAt)) {
+        fitRaceFan(roadsideFans,j,walkCell,groundAt);
+        p.checkAt=scriptClock+.45+j*.006;
+      }
+      if (d2<230*230) order.push(p);
     }
     // thrown, knocked or swept by a script (src/sciarra/brawl.js, src/jobs/job-civic.js, src/sciarra/sfida.js...): in the air, or moved more than 0.25 m in a frame, nobody goes through a wall
     // (the owner, 6 Dec 2026: people "very easily disappear into buildings"); walking to a goal is the script's own business
@@ -2273,7 +2301,7 @@ export function createPedestrians(env) {
       show(count) { g.instanceCount = count; mesh.visible = count > 0; uploadPeople(p, a, b, count); },
       dispose() { scene.remove(mesh); g.dispose(); } };
   }
-  const api = { personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, stats, spawnScripted, spawnWriter, spawnRider, occupantsBegin, occupant, occupantsEnd, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, stimulus, mind: () => { const rx = [0, 0, 0, 0, 0, 0, 0, 0], act = [0, 0, 0], at = {}; let bus = 0, board = 0, stop = null; for (let i = 0; i < N.n; i++) { rx[RX[i]]++; act[ACT[i]]++; if (ACT[i] === 2) at[GKND[i]] = (at[GKND[i]] || 0) + 1; if (BUS[i]) { bus++; stop = stop || { x: X[i], z: Z[i] }; } if (ACT[i] === 1 && GKND[i] === K_BOARD) board++; } return { n: N.n, rx, act, at, bus, board, stop, sit: POSEF.reduce((a, p, i) => a + (i < N.n && p ? 1 : 0), 0) }; }, recruit, nearestPerson, fling, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, sunAt: (x, z) => ({ hx: sunH[0], hz: sunH[1], len: Math.min(2.6, 1 / sunTan), sun: inSun(x, z) }), miracle, onKnock: f => { knockCbs.push(f); } };
+  const api = { raceFans, personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, stats, spawnScripted, spawnWriter, spawnRider, occupantsBegin, occupant, occupantsEnd, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, stimulus, mind: () => { const rx = [0, 0, 0, 0, 0, 0, 0, 0], act = [0, 0, 0], at = {}; let bus = 0, board = 0, stop = null; for (let i = 0; i < N.n; i++) { rx[RX[i]]++; act[ACT[i]]++; if (ACT[i] === 2) at[GKND[i]] = (at[GKND[i]] || 0) + 1; if (BUS[i]) { bus++; stop = stop || { x: X[i], z: Z[i] }; } if (ACT[i] === 1 && GKND[i] === K_BOARD) board++; } return { n: N.n, rx, act, at, bus, board, stop, sit: POSEF.reduce((a, p, i) => a + (i < N.n && p ? 1 : 0), 0) }; }, recruit, nearestPerson, fling, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, sunAt: (x, z) => ({ hx: sunH[0], hz: sunH[1], len: Math.min(2.6, 1 / sunTan), sun: inSun(x, z) }), miracle, onKnock: f => { knockCbs.push(f); } };
   if (params.has('debug')) { window.__peds.beach = { bathers, splashes, beachAll, waterAt, nearBeach, sandDist, knockBather, k: () => beachK }; window.__peds.api = api; window.__peds.dbg = { sSprites, sPos, sA, sB, atlas, spriteMat, sprites, shadowMat, shadows, sShadows }; }
   env.traffic?.bindPedestrians?.(api);   // police, lookouts, the team bus and the double-parking quarrels (src/police/police.js, src/traffic/gags.js) use this API
   return api;
