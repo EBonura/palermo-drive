@@ -175,16 +175,34 @@ function collapsePanel(m, index) {
   a.addUpdateRange(index * a.itemSize, a.itemSize);
   a.needsUpdate = true;
 }
+// The two buried ends at every joint are absent from the index buffer.
+// On impact, use the fallen section's two spent side quads for the exposed
+// ends. Each end still belongs to its standing neighbour, so taking out a
+// second section automatically removes the first reveal too.
+function collapseWall(g, f) {
+  const pos = g.attributes.position;
+  for (let i = f.v0; i < f.v1; i++) pos.setXYZ(i, f.x, f.y, f.z);
+  pos.addUpdateRange(f.v0 * pos.itemSize, (f.v1 - f.v0) * pos.itemSize);
+  pos.needsUpdate = true;
+  if (f.leftEnd < 0 && f.rightEnd < 0) return;
+  const index = g.index;
+  const reveal = (i, v) => {
+    if (v < 0) return;
+    const dst = index.array;
+    dst[i] = dst[i+3] = v;
+    dst[i+1] = v+1;
+    dst[i+2] = dst[i+4] = v+2;
+    dst[i+5] = v+3;
+  };
+  reveal(f.firstIndex, f.leftEnd);
+  reveal(f.firstIndex + 6, f.rightEnd);
+  index.addUpdateRange(f.firstIndex, 12);
+  index.needsUpdate = true;
+}
 function breakWall(f, vs, nx, nz, car, vsIn) {
   f.gone = true; broken.add(f.id);
   const m = f.tile && f.tile.wall;
-  if (m && f.v1 > f.v0) {
-    const pos = m.geometry.attributes.position;
-    for (let i = f.v0; i < f.v1; i++) pos.setXYZ(i, f.x, f.y, f.z);
-    // Keep prior breaks pending until the renderer actually draws the tile.
-    pos.addUpdateRange(f.v0 * pos.itemSize, (f.v1 - f.v0) * pos.itemSize);
-    pos.needsUpdate = true;
-  }
+  if (m && f.v1 > f.v0) collapseWall(m.geometry, f);
   if (f.rails) for (const q of f.rails) {
     const rail = f.tile && f.tile.panels;
     if (rail) collapsePanel(rail, q.i);
@@ -281,13 +299,12 @@ class WBuf extends Buf {
     const g = new THREE.BufferGeometry();
     // Positions stay writable at full precision for breakage. Pack static
     // channels directly from the grow buffers without an extra float copy.
-    const channel = (buf, signed) => {
-      const src = buf.a.subarray(0,buf.length), packed = compactUnit16(src,signed);
-      return new THREE.BufferAttribute(packed === src ? buf.done() : packed, 3, packed !== src);
-    };
+    const normal = new Int8Array(this.n.length);
+    for (let i=0;i<normal.length;i++) normal[i]=Math.round(this.n.a[i]*127);
+    const src=this.c.a.subarray(0,this.c.length), colors=compactUnit16(src,false);
     g.setAttribute('position', new THREE.BufferAttribute(this.p.done(), 3));
-    g.setAttribute('normal', channel(this.n,true));
-    g.setAttribute('color', channel(this.c,false));
+    g.setAttribute('normal', new THREE.BufferAttribute(normal, 3, true));
+    g.setAttribute('color', new THREE.BufferAttribute(colors===src ? this.c.done() : colors, 3, colors!==src));
     g.setAttribute('aUv', new THREE.BufferAttribute(this.uv.done(), 2)); g.setAttribute('aLayer', new THREE.BufferAttribute(compactIds(this.ly.done()), 1));
     const Index = this.ly.length < 65536 ? Uint16Array : Uint32Array;
     g.setIndex(new THREE.BufferAttribute(new Index(this.indices.a.subarray(0, this.indices.length)), 1));
@@ -326,16 +343,35 @@ function bush(B, x, y, z, r, col) {   // a squat six sided clump: 30 triangles
     put(at(2, i + 1), 0.7); put(at(2, i), 0.7); put([x, y + r * 1.12, z, 0, 0, 1], 1); B.tri();
   }
 }
+// The coping and balustrade rail follow both end heights and the same
+// mitres as the wall. Horizontal blocks separated on inclined streets.
+function coping(B, a, b, ux, uz, half, bottom, top, col) {
+  const ly = LAYER.cap;
+  B.layer = ly.i;
+  const v = (e, sign, h, nx, ny, nz, shade) => {
+    const x = e.x + sign * half * e.nx, z = e.z + sign * half * e.nz;
+    B.v(x, e.y1 + h, z, nx, ny, nz, col, (ny ? x : e.s) / ly.pw, (ny ? z : top - h) / ly.ph, shade);
+  };
+  for (const sign of [1,-1]) {
+    const side = (e,h,k) => v(e,sign,h,-uz*sign,0,ux*sign,k);
+    const l = sign > 0 ? a : b, r = sign > 0 ? b : a;
+    side(l,bottom,.67); side(r,bottom,.67); side(r,top,1); side(l,top,1); B.quad();
+    const end = (s,h,k) => v(r,s,h,ux*sign,0,uz*sign,k);
+    end(sign,bottom,.67); end(-sign,bottom,.67); end(-sign,top,1); end(sign,top,1); B.quad();
+  }
+  const n = (e,s) => v(e,s,top,0,1,0,1.08);
+  n(a,1); n(b,1); n(b,-1); n(a,-1); B.quad();
+}
 // what stands on and round one piece a-b of a stretch with the look L: a coping, a balustrade, pillars, a bush
 function dressing(B, L, a, b, i, last, col) {
   const dx = b.x - a.x, dz = b.z - a.z, len = hh(dx, dz); if (len < 0.3) return;
-  const ux = dx / len, uz = dz / len, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, top = (a.y1 + b.y1) / 2;
+  const ux = dx / len, uz = dz / len, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
   const along = t => [a.x + dx * t, a.z + dz * t, a.y1 + (b.y1 - a.y1) * t];
-  if (L.coping) block(B, LAYER.cap, mx, mz, ux, uz, len / 2, L.th / 2 + 0.07, top - 0.02, top + 0.13, new THREE.Color(L.coping));
+  if (L.coping) coping(B, a, b, ux, uz, L.th / 2 + .07, -.02, .13, new THREE.Color(L.coping));
   if (L.balus) {   // balusters under a coping
     const n = Math.max(2, Math.round(len / 0.44)), h = L.balus.h - 0.16;
     for (let k = 0; k < n; k++) { const [x, z, y] = along((k + 0.5) / n); block(B, LAYER.cap, x, z, ux, uz, 0.08, 0.1, y - 0.02, y + h, col, false); }
-    block(B, LAYER.cap, mx, mz, ux, uz, len / 2, L.th / 2 + 0.04, top + h, top + L.balus.h, col);
+    coping(B, a, b, ux, uz, L.th / 2 + .04, h, L.balus.h, col);
   }
   if (L.pier) {
     const p = L.pier, ends = []; if (i % p.every === 0) ends.push(a); if (i === last) ends.push(b);
@@ -424,36 +460,65 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
       if (r.k === 'r') { const gl = groundY(q[0] + nx * 1.6, q[1] + nz * 1.6), gr = groundY(q[0] - nx * 1.6, q[1] - nz * 1.6); drop = Math.abs(gl - gr); y0 = Math.min(gl, gr, g) - 0.4; if (!L0) { y1 = Math.max(gl, gr, g) + 0.3; if (y1 - y0 < 1.4) y1 = y0 + 1.4; if (y1 - y0 > RETAIN_MAX) y1 = y0 + RETAIN_MAX; } }   // RETAIN_MAX: where the ground drops more than that across the wall (a cliff, a steep hillside, a deep cutting) the wall stands that high from its foot and the slope is left to go on above it, not a face that climbs to the sky
       return { x: q[0], z: q[1], nx, nz, y0, y1, s: sAcc, drop };
     });
+    // Use unit directions on both sides of the turn, even if a surveyed
+    // segment is much shorter than its neighbour. Close loops with the same
+    // join at both ends. Keep the terrain and retaining-wall samples above.
+    const last = V.length - 1;
+    const loop = last > 2 && V[0].x === V[last].x && V[0].z === V[last].z;
+    for (let i=0; i<=last; i++) {
+      if (!loop && (i===0 || i===last)) continue;
+      const a=V[i===0 ? last-1 : i-1], v=V[i], b=V[i===last ? 1 : i+1];
+      const l=i===0 ? V[last].s-a.s : v.s-a.s, r=i===last ? b.s : b.s-v.s;
+      if (l<.01 || r<.01) continue;
+      const ax=(v.x-a.x)/l, az=(v.z-a.z)/l, bx=(b.x-v.x)/r, bz=(b.z-v.z)/r;
+      const d=1+ax*bx+az*bz;
+      if (d<.01) continue;
+      // Limit mitres at acute switchbacks to 1.5 half-widths.
+      const k=d<.889 ? 1.5/Math.sqrt(2*d) : 1/d;
+      v.nx=-(az+bz)*k; v.nz=(ax+bx)*k;
+    }
+    let previousEnd = -1, previousBreak = null;
+    const canBreak = r.fence || breakSpeed(r.bk || r.k, r.h, 0) > 0;
     for (let i = 0; i + 1 < V.length; i++) {
       if ((i & 31) === 31 && sliceOver()) yield;
       const a = V[i], b = V[i + 1], wid = key + ':w' + li + ':' + i, hgt = r.k === 'r' ? Math.max(a.y1 - a.y0, b.y1 - b.y0) : r.h;
       const thr = r.fence ? BREAK_SPEED : breakSpeed(r.bk || r.k, hgt, Math.max(a.drop, b.drop)), breakable = thr > 0;   // see breakSpeed: a wall that holds up ground, a city wall stay solid
-      if (breakable && broken.has(wid)) continue;   // smashed earlier in the session: the gap stays
-      const vStart = wall.p.length / 3, E = [a, b];
+      if (breakable && broken.has(wid)) { previousEnd = -1; previousBreak = null; continue; }   // smashed earlier in the session: the gap stays
+      const vStart = wall.p.length / 3, E = [a, b], firstIndex = wall.indices.length;
+      const leftEnd = previousEnd;
+      previousEnd = -1;
       const L = [[a.x + a.nx * hw, a.z + a.nz * hw], [b.x + b.nx * hw, b.z + b.nz * hw]], R = [[a.x - a.nx * hw, a.z - a.nz * hw], [b.x - b.nx * hw, b.z - b.nz * hw]];
       // one vertex: end e (0 a, 1 b) of the face P at height y; u over the layer's width along the wall, v over its height below the wall top (so a stone course follows the wall)
       const vt = (P, e, y, nx, nz, k) => wall.v(P[e][0], y, P[e][1], nx, 0, nz, base, E[e].s / LY.pw, (E[e].y1 - y) / LY.ph, k);
       if (!L0?.bare) {
-      wall.layer = LY.i;
-      vt(L, 0, a.y0, a.nx, a.nz, foot); vt(L, 1, b.y0, a.nx, a.nz, foot);
-      vt(L, 1, b.y1, a.nx, a.nz, 1); vt(L, 0, a.y1, a.nx, a.nz, 1);
-      wall.quad();
-      vt(R, 1, b.y0, -a.nx, -a.nz, foot); vt(R, 0, a.y0, -a.nx, -a.nz, foot);
-      vt(R, 0, a.y1, -a.nx, -a.nz, 1); vt(R, 1, b.y1, -a.nx, -a.nz, 1);
-      wall.quad();
-      // the two ends: inside the wall until a neighbouring piece is smashed, then they are what you see of it (a wall is solid, not a hollow shell)
-      { const dx = b.x - a.x, dz = b.z - a.z, dl = hh(dx, dz) || 1;
+        const dx = b.x - a.x, dz = b.z - a.z, dl = b.s - a.s || 1;
+        const nx = -dz / dl, nz = dx / dl;
+        wall.layer = LY.i;
+        vt(L, 0, a.y0, nx, nz, foot); vt(L, 1, b.y0, nx, nz, foot);
+        vt(L, 1, b.y1, nx, nz, 1); vt(L, 0, a.y1, nx, nz, 1);
+        wall.quad();
+        vt(R, 1, b.y0, -nx, -nz, foot); vt(R, 0, a.y0, -nx, -nz, foot);
+        vt(R, 0, a.y1, -nx, -nz, 1); vt(R, 1, b.y1, -nx, -nz, 1);
+        wall.quad();
+        // Keep end vertices only where a joint can actually open. On tile
+        // reload an existing breach has exposed ends from the start.
         for (const [e, sg] of [[0, -1], [1, 1]]) {
+          const visible = e === 0 ? i === 0 || (canBreak && leftEnd < 0)
+            : i === V.length - 2 || (canBreak && broken.size && broken.has(key + ':w' + li + ':' + (i+1)));
+          if (!visible && !canBreak) continue;
+          if (!visible && e === 1) previousEnd = wall.ly.length;
+          if (!visible && e === 0 && previousBreak) previousBreak.rightEnd = wall.ly.length;
           const ev = (P, top, u, k) => { const y = top ? E[e].y1 : E[e].y0; wall.v(P[e][0], y, P[e][1], dx / dl * sg * 0.8, 0.6, dz / dl * sg * 0.8, base, E[e].s / LY.pw + u, (E[e].y1 - y) / LY.ph, k); }, uR = sg * 2 * hw / LY.pw;   // the texture runs on round the corner from the left face, away from the wall
           // shaded as tilted up a little (0.6 of the normal): a flat end facing away from the sun was a black slot, which read as a hollow wall; wound so the face looks out of the wall at both ends (the near end used to be wound inwards: seen from the gap it was lit as a back face, nearly black)
           if (sg > 0) { ev(L, 0, 0, foot); ev(R, 0, uR, foot); ev(R, 1, uR, 1); ev(L, 1, 0, 1); }
           else { ev(R, 0, uR, foot); ev(L, 0, 0, foot); ev(L, 1, 0, 1); ev(R, 1, uR, 1); }
-          wall.quad();
-        } }
-      wall.layer = CAP.i;   // the cap
-      for (const [P, e] of [[L, 0], [L, 1], [R, 1], [R, 0]]) wall.v(P[e][0], E[e].y1, P[e][1], 0, 1, 0, top, P[e][0] / CAP.pw, P[e][1] / CAP.ph, 1);
-      wall.quad();
+          if (visible) wall.quad();
+        }
+        wall.layer = CAP.i;   // the cap
+        for (const [P, e] of [[L, 0], [L, 1], [R, 1], [R, 0]]) wall.v(P[e][0], E[e].y1, P[e][1], 0, 1, 0, top, P[e][0] / CAP.pw, P[e][1] / CAP.ph, 1);
+        wall.quad();
       }
+      previousBreak = null;
       if (L0) dressing(wall, L0, a, b, i, V.length - 2, base);
       const len = hh(b.x - a.x, b.z - a.z);
       if (len > 0.3) {
@@ -465,7 +530,8 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
         }
         if (breakable) {
           const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, y0 = Math.min(a.y0, b.y0);
-          fn = { id: wid, wk: true, kind: r.k === 'h' ? 'hedge' : r.k === 'j' ? 'barrier' : (r.k === 'd' || r.k === 'r' || hgt < 1.9) ? 'low' : 'wall', fence: !!r.fence, rails, thr, layer: LY.i, v0: vStart, v1: wall.p.length / 3, x: mx, z: mz, y: y0 + 0.45, h: hgt, len, dx: (b.x - a.x) / len, dz: (b.z - a.z) / len, col: base, tile: null, gone: false };
+          fn = { id: wid, wk: true, kind: r.k === 'h' ? 'hedge' : r.k === 'j' ? 'barrier' : (r.k === 'd' || r.k === 'r' || hgt < 1.9) ? 'low' : 'wall', fence: !!r.fence, rails, thr, layer: LY.i, v0: vStart, v1: wall.p.length / 3, firstIndex, leftEnd, rightEnd: -1, x: mx, z: mz, y: y0 + 0.45, h: hgt, len, dx: (b.x - a.x) / len, dz: (b.z - a.z) / len, col: base, tile: null, gone: false };
+          previousBreak = fn;
           wallPieces.push(fn); nBreak += len;
         } else nSolid += len;
         addSeg(a.x, a.z, b.x, b.z, fn, r.k === 'r' || L0 ? 0 : hgt + (onTop ? onTop.h : 0),
@@ -475,9 +541,12 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
   }
   if (sliceOver()) yield;
   const rec = { panels: null, wall: null };
-  for (const f of wallPieces) f.tile = rec;
   if (wall.p.length) {
     const m = wall.mesh(wallMaterial());
+    for (const f of wallPieces) {
+      f.tile = rec;
+      if (f.gone && f.v1 > f.v0) collapseWall(m.geometry, f);
+    }
     m.castShadow = true; m.receiveShadow = true; group.add(m); rec.wall = m;
   }
 
