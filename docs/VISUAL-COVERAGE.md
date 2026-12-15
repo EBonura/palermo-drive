@@ -1020,3 +1020,18 @@ The two street passes consume the wall-density grid after terrain generation. Di
 - Of the 107 base models, four parked car bodies had collapsed faces where wheel arch returns meet the belt and odd tyre fans close. Replaced the last quad with a triangle at those two construction sites. Kept the paired reverse faces that shade both sides of the overhead traffic signal hoods.
 - Against the preceding emitters, 328 collapsed triangles removed across 30 affected geometry builds. Every attribute of the other 248,970 vertices matched in order. Independent wheel motion checks passed 39 moving models. The 60 street body checks peaked at 2,932 triangles. Across 42 parked frames the compact versus uncompressed pixel difference peaked at one channel step.
 - Nearest parked Panda 2,834, Punto 2,706, Smart 2,866, van 2,758. Their five further triangle counts stayed the same. All 107 catalogue cards were rechecked against the registry after refreshing these four renders.
+
+### Morning route validation
+
+Local app.8a01bf764b, Mac WebKit, 1688 × 780. One 22-second run per route at 13:00. These desktop timings do not predict iPhone FPS.
+
+| Route | FPS | p99 ms | Max ms | Frames over 25 ms |
+|---|---:|---:|---:|---:|
+| Foro Italico, driving | 60 | 20 | 31 | 3 |
+| Foro Italico, flying | 59.98 | 21 | 36 | 4 |
+| Brancaccio | 60 | 19 | 31 | 1 |
+| San Filippo Neri | 60 | 20 | 26 | 1 |
+
+The 5,280 measured frames had nine intervals over 25 ms and none over 50 ms. No page errors. Reproduce with `node tools/perf/gpucost.mjs drive --root BUILD --spots foroBack,foroFlight,brancaccio,zen --cam 0 --time 13 --secs 22`.
+
+The city suite passed 195 checks with app.f6831ecee9 and source fixtures during development. The subsequent high chase, canopy and arch work was checked separately. On app.8a01bf764b the packed chase-wall, billboard-stream, traffic-uploads and cabin-cameras checks passed, as did the updated geometry census, street body, wheel motion, vehicle surface, projected LOD and detail tests. No physical handset results for this revision.
