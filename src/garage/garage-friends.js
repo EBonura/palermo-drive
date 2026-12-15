@@ -15,31 +15,45 @@ const PEOPLE = [
 const _c = new THREE.Vector3(), _l = { r: 1, g: 1, b: 1 };
 
 export function createFriends({ tint, day = true } = {}) {
-  const group = new THREE.Group(), sprites = []; let alive = true, tex = null, clock = 0;
+  const group = new THREE.Group(), sprites = []; let alive = true, tex = null, shadows = null;
   const shadow = canvasTex(64, 64, g => soft(g, 32, 32, 30, 'rgba(0,0,0,0.75)', 'rgba(0,0,0,0)'));
   (async () => {
     try {
       const info = await (await fetch(BASE + 'garage.json')).json();
+      if (!alive) return;
       tex = await new THREE.TextureLoader().loadAsync(BASE + 'garage.png');
       if (!alive) { tex.dispose(); return; }
       tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
       const [CW, CH] = info.cell, [W, H] = info.atlas, w = CW * info.px, h = CH * info.px;
+      const shadowMat = new THREE.MeshBasicMaterial({ map: shadow, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      shadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(.85, .5).rotateX(-Math.PI / 2), shadowMat, PEOPLE.length);
+      shadows.count = 0; shadows.renderOrder = 1;
+      group.add(shadows);
       for (const p of PEOPLE) {
         const cells = info.who[p.id]; if (!cells) continue;
-        const geo = new THREE.PlaneGeometry(w, h).translate(0, h / 2 - info.ground * info.px, 0), uv = geo.attributes.uv;
-        const mat = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, fog: false }); if (tint) { tint(p.x, p.z, _l); mat.color.setRGB(Math.min(_l.r, 1.15), Math.min(_l.g, 1.15), Math.min(_l.b, 1.15)); }
+        const geo = new THREE.PlaneGeometry(w, h).translate(0, h / 2 - info.ground * info.px, 0);
+        // Independent transforms on one texture source. onBeforeRender is
+        // too late to upload vertex UVs for the current frame, but the map
+        // transform is read immediately when this material is drawn.
+        const map = sprites.length ? tex.clone() : tex;
+        const mat = new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, fog: false }); if (tint) { tint(p.x, p.z, _l); mat.color.setRGB(Math.min(_l.r, 1.15), Math.min(_l.g, 1.15), Math.min(_l.b, 1.15)); }
         const mesh = new THREE.Mesh(geo, mat); mesh.position.set(p.x, 0, p.z); mesh.frustumCulled = false; mesh.renderOrder = 2;
-        const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shadow, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-        sh.position.set(p.x, 0.012, p.z); sh.renderOrder = 1; group.add(sh); sprites.push({ p, mesh: sh, set: () => {} });
-        let pose = 0;
-        mesh.onBeforeRender = (r, sc, cam) => {   // turn to the camera, and pick the cell that matches the angle between where the person looks and where the camera is
-          cam.getWorldPosition(_c); const dx = _c.x - p.x, dz = _c.z - p.z, a = Math.atan2(dx, dz);
-          mesh.rotation.y = a; mesh.updateMatrixWorld();
-          const fx = Math.sin(p.face), fz = Math.cos(p.face), onRight = fx * Math.cos(a) - fz * Math.sin(a), toCam = fx * Math.sin(a) + fz * Math.cos(a), th = Math.atan2(onRight, toCam);
-          let dir = 0, flip = false; if (Math.abs(th) < Math.PI / 4) dir = 0; else if (Math.abs(th) > Math.PI * 3 / 4) dir = 2; else { dir = 1; flip = th > 0; }
-          const n = cells[dir * 2 + pose], col = n % info.cols, row = Math.floor(n / info.cols), u0 = col * CW / W, u1 = (col + 1) * CW / W, v1 = 1 - row * CH / H, v0 = 1 - (row + 1) * CH / H;
-          const l = flip ? u1 : u0, r2 = flip ? u0 : u1;
-          uv.setXY(0, l, v1); uv.setXY(1, r2, v1); uv.setXY(2, l, v0); uv.setXY(3, r2, v0); uv.needsUpdate = true;
+        shadows.setMatrixAt(shadows.count++, new THREE.Matrix4().makeTranslation(p.x, .012, p.z));
+        const fx = Math.sin(p.face), fz = Math.cos(p.face);
+        let pose = 0, last = -1;
+        mesh.onBeforeRender = (r, sc, cam) => {
+          cam.getWorldPosition(_c);
+          const dx = _c.x - p.x, dz = _c.z - p.z;
+          mesh.rotation.y = Math.atan2(dx, dz); mesh.updateMatrixWorld();
+          const side = fx*dz - fz*dx, dot = fx*dx + fz*dz;
+          const dir = Math.abs(dot) > Math.abs(side) ? (dot > 0 ? 0 : 2) : 1;
+          const flip = dir === 1 && side > 0;
+          const n = cells[dir * 2 + pose], key = n*2 + Number(flip);
+          if (key === last) return;
+          last = key;
+          const col = n % info.cols, row = Math.floor(n / info.cols);
+          map.repeat.set((flip ? -CW : CW) / W, CH / H);
+          map.offset.set((col + Number(flip)) * CW / W, 1 - (row + 1) * CH / H);
         };
         group.add(mesh); sprites.push({ p, mesh, set: v => { pose = v; } });
       }
@@ -47,10 +61,15 @@ export function createFriends({ tint, day = true } = {}) {
   })();
   return {
     group,
-    update(sec) { clock = sec; for (const s of sprites) s.set(s.p.beat(clock)); },
+    update(sec) { for (const s of sprites) s.set(s.p.beat(sec)); },
     dispose() {
       alive = false;
-      for (const s of sprites) { s.mesh.geometry.dispose(); s.mesh.material.dispose(); }
+      for (const s of sprites) {
+        s.mesh.geometry.dispose();
+        if (s.mesh.material.map !== tex) s.mesh.material.map.dispose();
+        s.mesh.material.dispose();
+      }
+      if (shadows) { shadows.dispose(); shadows.geometry.dispose(); shadows.material.dispose(); }
       shadow.dispose(); if (tex) tex.dispose();
     },
   };

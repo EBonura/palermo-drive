@@ -333,7 +333,7 @@ function bottleUp(f, x, y, col) {
 }
 // the arm that raises a drink to the mouth. The hanging forearm of the LPC pose is taken away and redrawn bent up: a thick, outlined forearm in the colour of the sleeve (or the skin),
 // a fist, and the bottle or glass at the mouth. Standing: the elbow stays where it was. Sitting (A.sit): the hand that rests on the knee brings the drink up.
-export function sip(f, A, hand, skin, kind, col) {
+export function sip(f, A, hand, skin, kind, col, drawGlass = glass) {
   const { hd: h, dir } = A, s = sideOf(dir), cx = Math.round(h.cx), sit = !!A.sit, my = h.y0 + Math.round(h.h * 0.72), shown = dir !== 'back';
   const skinAt = (x, y) => A.skinAt(x, y), runMid = (x, y) => { let a0 = x, a1 = x; while (skinAt(a0 - 1, y)) a0--; while (skinAt(a1 + 1, y)) a1++; return Math.round((a0 + a1) / 2); };
   let hx = runMid(hand.x, hand.y), hy = hand.y;
@@ -362,7 +362,7 @@ export function sip(f, A, hand, skin, kind, col) {
   shape(f, pts, (x, y) => (!seen.has(key(x - 1, y - 1)) || !seen.has(key(x, y - 1))) ? light : (!seen.has(key(x + 1, y + 1)) || !seen.has(key(x, y + 1))) ? dark : ac, line);
   if (shown) {
     shape(f, rect(fx - 1, base - 2, fx + 1, base), (x, y) => (y === base - 2 ? skin[4] : skin[3]), skin[0]);   // the fist round the bottle
-    if (kind === 'glass') glass(f, fx, base - 1, col); else bottleUp(f, fx, base, col);
+    if (kind === 'glass') drawGlass(f, fx, base - 1, col); else bottleUp(f, fx, base, col);
   } else shape(f, rect(fx - 1, base - 1, fx + 1, base + 1), () => skin[3], skin[0]);
 }
 // ---------- the officina's mechanic (assets/peds/lpc/garage.png only) ----------

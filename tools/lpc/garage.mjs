@@ -9,9 +9,22 @@ const OUT = process.argv[2] || path.join(ROOT, 'assets/peds/lpc'), byId = id => 
 const MECH = { ...VARIANTS[byId('amico1_tuta')], id: 'mecca', top: '#24365c', sleeve: 'long', sleeveStripe: false, chain: false, bottom: { type: 'trousers', col: '#24365c' }, shoes: '#3a2a20', drink: null };
 const LOIT = { ...VARIANTS[byId('amico2_giacca')], id: 'friend', drink: { type: 'glass', col: '#ffffff' } };
 const WHO = [['mechanic', MECH, [['bib', 'navy'], ['rag', 'red'], ['wrench']]], ['loiterer', LOIT, []]], DIRS = ['front', 'left', 'back'], used = [], frames = [];
+// The short, flared white porcelain at a Palermo bar, with a dark coffee
+// surface, a sliver of crema and a hollow handle. Paint from the grip in
+// each pose so the same cup follows the raising hand.
+function espresso(f, x, y) {
+  const colors = { k:[44,34,43], c:[88,47,29], g:[206,128,64], w:[255,253,242], s:[174,188,202] };
+  const rows = ['.kkkkk..', 'kwcgcwk.', 'kwwwswsk', '.kwssk.k', '.kwsksk.', '..kkk...'];
+  rows.forEach((row,j) => {
+    for (let i=0;i<row.length;i++) {
+      const c = colors[row[i]];
+      if (c) f.set([...c,255],4*((y+j-4)*64+x+i-3));
+    }
+  });
+}
 for (const [name, sp, more] of WHO) {
   const P = stackOf(sp, 900 + frames.length); P.extras.push(...more);
-  const r = await personFrames(P, { drink: true, sit: false }); used.push(...r.used);
+  const r = await personFrames(P, { drink: true, sit: false, glass: espresso }); used.push(...r.used);
   frames.push({ name, f: r.frames });
 }
 let x0 = 64, y0 = 64, x1 = 0, y1 = 0;
