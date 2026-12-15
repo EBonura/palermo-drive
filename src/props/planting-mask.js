@@ -25,9 +25,10 @@ export function plantingMask(tile, x0, z0) {
   if (extra) for (const [p, ...holes] of extra) add({ p, holes });
   // Keep the airport check off the common path elsewhere in the city.
   const air = x0 <= -4030 && x0 + 500 >= -4560 && z0 <= 660 && z0 + 500 >= -620;
-  if (!air && !rings.length) return null;
+  const track = trackMask(tile?.roads);
+  if (!air && !rings.length && !track) return null;
   return (x, z, repairOnly = false) => {
-    if (!repairOnly && air && airClear(x, z, false)) return true;
+    if (!repairOnly && (track?.(x, z) || (air && airClear(x, z, false)))) return true;
     for (let i = repairOnly ? firstRepair : 0; i < rings.length; i++) {
       const q = rings[i];
       if (x < q.l || x > q.r || z < q.t || z > q.b || !inPoly(q.pts, x, z)) continue;
@@ -36,4 +37,49 @@ export function plantingMask(tile, x0, z0) {
     }
     return false;
   };
+}
+
+// Dirt tracks are drawn separately from asphalt. Filter at the final
+// planting step so distant crowns and near trunks agree without shifting
+// any of the tile's other random placements. Road lists are immutable.
+const trackMasks = new WeakMap();
+const CELL = 24;
+function trackMask(roads) {
+  if (!roads) return null;
+  if (trackMasks.has(roads)) return trackMasks.get(roads);
+  let cells = null;
+  for (const road of roads) {
+    if (road.k !== 'track' || road.tn || road.br) continue;
+    // buildTracks half-width plus a woodland trunk and shoulder.
+    const radius = Math.max(road.w || 3.5, 2.2) * .34 + 1.4, p = road.p;
+    for (let j = 2; j < p.length; j += 2) {
+      const x = p[j-2], z = p[j-1], u = p[j]-x, v = p[j+1]-z;
+      const length2 = u*u + v*v;
+      if (!length2) continue;
+      const segment = { x, z, u, v, inv: 1/length2, r2: radius*radius };
+      const x1 = Math.floor((Math.max(x,p[j])+radius)/CELL);
+      const z1 = Math.floor((Math.max(z,p[j+1])+radius)/CELL);
+      cells ||= new Map();
+      for (let a = Math.floor((Math.min(x,p[j])-radius)/CELL); a <= x1; a++) {
+        for (let b = Math.floor((Math.min(z,p[j+1])-radius)/CELL); b <= z1; b++) {
+          const key = a*100003+b;
+          let list = cells.get(key);
+          if (!list) cells.set(key, list = []);
+          list.push(segment);
+        }
+      }
+    }
+  }
+  const mask = cells && ((x,z) => {
+    const list = cells.get(Math.floor(x/CELL)*100003+Math.floor(z/CELL));
+    if (list) for (const s of list) {
+      const dx = x-s.x, dz = z-s.z;
+      const t = Math.max(0, Math.min(1, (dx*s.u+dz*s.v)*s.inv));
+      const a = dx-t*s.u, b = dz-t*s.v;
+      if (a*a+b*b < s.r2) return true;
+    }
+    return false;
+  });
+  trackMasks.set(roads, mask);
+  return mask;
 }
