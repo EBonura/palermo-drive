@@ -1,3 +1,4 @@
+import { compactParked } from './parked-buffers.js';
 import { DETAIL_ON } from '../render/detail-tex.js';
 import { compactFurniture, finishFurniture, sackTile } from './furniture.js';
 import { basin, castFountain, hydrant, streetBin } from './civic-furniture.js';
@@ -4750,6 +4751,7 @@ function* instantiate(res, parent, BUD) {
         weldModel(g);
         compactFurniture(M, g);
       }
+      if (M.parked) compactParked(M.geo);
     }
     const per = (M.geo.index || M.geo.attributes.position).count / 3;
     for (const [ckey, e] of cells.entries()) {
@@ -4789,7 +4791,7 @@ function* instantiate(res, parent, BUD) {
           // One physics slot per vehicle. The view builds draw lists per
           // level, so no distance-switched copies of entire street blocks.
           M.streetLevels ||= budgets.map((target,tier) => name==='scooter' && tier>=3
-            ? weldModel(parkedScooter(scooterLevel(tier).clone())) : distanceMesh(M.geo,target));
+            ? compactParked(weldModel(parkedScooter(scooterLevel(tier).clone()))) : distanceMesh(M.geo,target));
           im.userData.streetNear = M.geo;
           im.userData.streetSpan = vehicleSpan(M.geo);
           if (PLOD !== 'none' && PLOD !== 'nocars' && vehicleLOD) im.userData.streetLevels = M.streetLevels;
