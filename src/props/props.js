@@ -4363,7 +4363,10 @@ function* generate(S, BUD) {
     // b) planes along Via della Liberta and the other grand avenues of the 1960s grid; palms along the seafronts
     const AVENUE = /^(Via|Viale) della Libertà$/, FRONT = /Regina Elena|Lungomare|Foro Italico|Piano di Gallo|Viale Marina|Lido/;
     // Streets whose real canopy closes over the carriageway, read off the Mapillary photos of the faithfulness survey (round 2: po02 and po31 planes and jacaranda, zi08 and zi09 plane rows, su13 pollarded planes, su18 broadleaves, pt10 plane and ficus, pt12 ficus; Viale Campania: Mapillary 2177363602571406, a broadleaf row closing over the parked cars); the same planting is carried along the whole named street, which the photos do not show: [name, tree, scale, spacing in m]
-    const CANOPY = [[/Ruggero Settimo|^Viale Lazio$|Imperatore Federico/, 'plane', 1.55, 11], [/^Viale Michelangelo$/, 'plane_bare_b', 1.05, 11], [/Ernesto Basile/, 'plane_bare', 1.15, 11], [/Filippo Paruta/, 'tree', 1.55, 10], [/Domenico Costantino/, 'ficus', 1.1, 14], [/Leonardo da Vinci/, 'plane_bare', 1.4, 12], [/^Viale Campania$/, 'plane', 1.3, 12], [/Regione Siciliana/, 'pine', 1.15, 22], [/^Via Villagrazia$/, 'pine', 1.1, 13, [-1830, 3060, -1560, 3260]], [/^Corso dei Mille$/, 'tree', 1.5, 12, [1590, 1440, 1830, 1580]]];   // (the two boxed rows: Mapillary 281343220306160, a conifer row on Via Villagrazia west of the Altofonte junction; 4264778606886323, the big broadleaves behind the low wall on the Corso dei Mille east of Brancaccio)   // (Viale Regione Siciliana: its outer edges here, the strip on the left of its one-way ways below)
+    // Mapillary 300342348349115 and 410100540587070. Shade the
+    // outer kerbs on the divided approach to Valdesi.
+    const savoia = /^Viale Margherita di Savoia$/;
+    const CANOPY = [[savoia, 'holm', 1.34, 12, [-2510,-8180,-2180,-6700]], [/Ruggero Settimo|^Viale Lazio$|Imperatore Federico/, 'plane', 1.55, 11], [/^Viale Michelangelo$/, 'plane_bare_b', 1.05, 11], [/Ernesto Basile/, 'plane_bare', 1.15, 11], [/Filippo Paruta/, 'tree', 1.55, 10], [/Domenico Costantino/, 'ficus', 1.1, 14], [/Leonardo da Vinci/, 'plane_bare', 1.4, 12], [/^Viale Campania$/, 'plane', 1.3, 12], [/Regione Siciliana/, 'pine', 1.15, 22], [/^Via Villagrazia$/, 'pine', 1.1, 13, [-1830, 3060, -1560, 3260]], [/^Corso dei Mille$/, 'tree', 1.5, 12, [1590, 1440, 1830, 1580]]];   // (the two boxed rows: Mapillary 281343220306160, a conifer row on Via Villagrazia west of the Altofonte junction; 4264778606886323, the big broadleaves behind the low wall on the Corso dei Mille east of Brancaccio)   // (Viale Regione Siciliana: its outer edges here, the strip on the left of its one-way ways below)
     for (const r of S.roads) {
       const nm = r.n || '';
       const lib = AVENUE.test(nm), front = FRONT.test(nm) && DRIVE.has(r.k), can = !lib && !front ? CANOPY.find(c => c[0].test(nm)) : null;
@@ -4381,7 +4384,7 @@ function* generate(S, BUD) {
           if (can && cz < RS_BARE_Z && /Regione Siciliana/.test(nm)) continue;   // (the north-west stretch of the Viale has a bare verge with guard rail and cut banks, Mapillary 478590503396916, 829547127667255, 200285628423714, 192005336103082, 648528864099006; the pines are east of z -4300)
           if (nearJunction(cx, cz, 7) && !front) continue;
           for (const sg of [1, -1]) {
-            if (can && sg === -1 && r.o === 1 && /Regione Siciliana/.test(nm)) continue;   // (the left of a one-way way of the Viale is its separator: planted below)
+            if (can && sg === -1 && r.o === 1 && (/Regione Siciliana/.test(nm) || can[0] === savoia)) continue;   // (the left of a one-way way of the Viale is its separator: planted below)
             if (!lib && !can && rf() > (front ? 0.7 : 0.5)) continue;
             const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 18, road); if (e < 1) continue;
             const d = e + (front ? 1.5 : 1.8), x = cx + nx * d, z = cz + nz * d;
@@ -4425,6 +4428,35 @@ function* generate(S, BUD) {
         }
       }
       st.viale_sep = sn;
+    }
+
+    // Here the asphalt polygon spans both roads. Check the actual
+    // opposing two-lane paths before fitting a breakable hedge between
+    // them. Only the northbound road emits it. Leave openings at crossings.
+    const divided = r => r.o === 1 && r.l === 2 && !r.tn && !r.br && savoia.test(r.n);
+    for (const r of S.roads) {
+      if (!divided(r) || r.p[1] <= r.p.at(-1)) continue;
+      if (BUD.over()) yield;
+      const other = q => q !== r && divided(q) && q.p[1] < q.p.at(-1);
+      const p = r.p;
+      for (let i=2;i<p.length;i+=2) {
+        const dx=p[i]-p[i-2], dz=p[i+1]-p[i-1], len=hyp2(dx,dz);
+        if (len<4) continue;
+        const tx=dx/len, tz=dz/len;
+        for (let a=1.5;a<len-1.4;a+=2.85) {
+          const cx=p[i-2]+tx*a, cz=p[i-1]+tz*a;
+          if (cz < -8160 || cz > -6710) continue;
+          const q=nearRoad(cx,cz,9.5,other);
+          if (!q || q.d<7.65 || tx*q.tx+tz*q.tz>-.998) continue;
+          const x=(cx+q.px)/2, z=(cz+q.pz)/2;
+          if (!inBounds(x,z,2) || nearJunction(x,z,10) || onCrossing?.(x,z) ||
+              zebras.some(c=>hyp2(c[0]-x,c[1]-z)<10) || occHit(x,z,.7)) continue;
+          const nearest=nearRoad(x,z,3.72);
+          if (nearest) continue;
+          put('hedge',x,gy(x,z),z,Math.atan2(-tz,tx),.95,C('#ffffff').multiplyScalar(.85+.17*hash3(x,z,53)));
+          st.hedges=(st.hedges||0)+1;
+        }
+      }
     }
 
     // the Libertà is lined with clipped hedges between the carriageway and the gardens

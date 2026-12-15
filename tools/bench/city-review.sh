@@ -104,6 +104,9 @@ check venue-recovery tools/release/withbrowser.sh node tools/tests/venue-recover
 check slap-art tools/release/withbrowser.sh node tools/tests/slap-art.mjs
 check sciarra-reply tools/release/withbrowser.sh node tools/tests/sciarra-reply.mjs "$build"
 for n in driver-compose garage-friends; do check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs; done
+check savoia tools/release/withbrowser.sh node tools/bench/savoia.mjs "$build"
+check pole-setback tools/release/withbrowser.sh node tools/tests/pole-setback.mjs "$build"
+check luparello python3 tools/ground_luparello.py
 check mask-candidates node tools/bench/mask-candidates.mjs
 check vehicle-art tools/release/withbrowser.sh node tools/tests/vehicle-art-generators.mjs
 check tape-collection tools/release/withbrowser.sh node tools/bench/tape-collection.mjs "$build"
