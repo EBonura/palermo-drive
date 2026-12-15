@@ -7,20 +7,39 @@ const puppeteer = createRequire(new URL('../build/package.json', import.meta.url
 const browser = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: true, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu'] });
 const { server, port } = await startServer(resolve(process.argv[2]), '');
 try {
+  const strips = process.argv.includes('--strips');
   const air = process.argv.includes('--air');
   const city = air ? ['1092,-163,-2.61','932,-344,-2.61'] : ['1434,243.9,-2.61','17.5,0,0'];
   for (const at of [...city,'-3033,-10177,-1.07','-2743,-1678,3']) {
     const page = await browser.newPage();
     await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-    await page.goto(`http://127.0.0.1:${port}/?play&debug&help=0&cloud=off&p2p=off&time=13&weather=clear&at=${at}`);
+    await page.goto(`http://127.0.0.1:${port}/?play&${strips ? 'keepgeo&' : ''}debug&help=0&cloud=off&p2p=off&time=13&weather=clear&at=${at}`);
     await page.waitForFunction(() => window.game?.lean && !document.querySelector('#loading:not(.gone)'), { timeout: 90000 });
     await new Promise(r => setTimeout(r, 4500));
-    const result = await page.evaluate(elevated => {
+    const result = await page.evaluate((elevated, strips) => {
       const { renderer: r, camera, scene, lean } = game, gl = r.getContext();
       // Fixed elevated camera for repeated bounds comparisons. For actual
       // motion use gpucost.mjs waste --spots foroFlight --cam 0 --metres 530.
       if (elevated) { camera.position.y += 16; camera.updateMatrixWorld(true); }
-      const data = lean.debug.leaves().filter(o => /^(hills|far)_/.test(o.name) && o.userData.leanRuns).map(o => {
+      // Reconstruct the old row order within each part, leaving skirts in
+      // place. Count only tiles whose triangle order actually changed.
+      const grids = [];
+      if (strips) for (const o of lean.debug.leaves()) {
+        if (!o.name.startsWith('terrain_') || !o.userData.leanRuns || o.userData.cut) continue;
+        const attr = o.geometry.index, current = attr.array.slice(), prior = current.slice();
+        const n = Math.sqrt(o.geometry.attributes.position.count+4)-2;
+        if (n !== 101 && n !== 201) continue;
+        const { start, count } = o.userData.leanRuns;
+        for (let i = 0; i < start.length; i++) {
+          const quads = [];
+          for (let j = start[i]; j < start[i]+count[i] && current[j+5] < n*n; j+=6) quads.push(j);
+          quads.sort((a,b) => current[a]-current[b]);
+          let j = start[i];
+          for (const k of quads) { prior.set(current.subarray(k,k+6), j); j+=6; }
+        }
+        if (prior.some((v,i)=>v!==current[i])) grids.push({ attr, current, prior });
+      }
+      const data = strips ? [] : lean.debug.leaves().filter(o => /^(hills|far)_/.test(o.name) && o.userData.leanRuns).map(o => {
         const u = o.userData, coarse = o.name.startsWith('far_'), box = u.leanBox;
         const wide = coarse ? null : u.leanSub.slice();
         if (wide) for (let i = 0; i < wide.length; i += 6) { wide[i+4] = box[4]+0.6; wide[i+5] = box[5]; }
@@ -32,7 +51,7 @@ try {
       const original = r.renderBufferDirect;
       let count;
       r.renderBufferDirect = function(c, s, g, m, o, group) {
-        if (count && c === camera && (elevated ? /^far_/ : /^(far|hills)_/).test(o.name)) {
+        if (count && c === camera && (strips ? grids.some(g=>g.attr===o.geometry.index) : (elevated ? /^far_/ : /^(far|hills)_/).test(o.name))) {
           const runs = o.userData.leanRuns;
           if (runs) {
             count.draws += runs.n;
@@ -56,6 +75,10 @@ try {
         r.render(scene, camera);
         for (const pass of [0,1,2]) {
           const old = pass !== 1;
+          for (const g of grids) {
+            g.attr.array.set(old ? g.prior : g.current);
+            g.attr.needsUpdate = true;
+          }
           for (const d of data) {
             d.u.leanSub = old ? d.wide : d.sub;
             d.u.leanRuns = old && d.coarse ? null : d.runs;
@@ -72,8 +95,8 @@ try {
         }
       }
       r.renderBufferDirect = original;
-      return { before, after, changed, max, unstable, coarse: data.filter(d=>d.coarse).length };
-    }, air);
+      return { before, after, changed, max, unstable, coarse: strips ? grids.length : data.filter(d=>d.coarse).length };
+    }, air, strips);
     console.log(at, JSON.stringify(result));
     assert.ok(result.coarse && result.after.triangles && result.after.triangles <= result.before.triangles);
     assert.ok(result.max <= 4 && result.unstable < 1000);

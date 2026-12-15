@@ -42,6 +42,7 @@ check parking-clearance node tools/tests/parking-clearance.mjs
 check terrain-parts node tools/bench/terrain-parts.mjs
 check ground node tools/bench/coarse-ground.mjs
 check ground-air tools/release/withbrowser.sh node tools/bench/ground-views.mjs "$build" --air
+check ground-strips tools/release/withbrowser.sh node tools/bench/ground-views.mjs "$build" --air --strips
 check pedine tools/release/withbrowser.sh node tools/perf/foro-posts.mjs "$build" "$logs/pedine" 13 --levels --surface
 check planting-mask node tools/tests/planting-mask.mjs
 check planting-street tools/release/withbrowser.sh node tools/tests/planting-street.mjs "$build"

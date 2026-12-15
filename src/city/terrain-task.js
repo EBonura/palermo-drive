@@ -92,18 +92,23 @@ export function roadField(f) {
   return { x0, z0, n, dist: chamfer(null, n, dist) };
 }
 
-// Emit the same triangles in the same order as the sliced fallback in world.js.
+// Unpartitioned grids keep the exact order of the sliced fallback in world.js.
 // Each tile owns its index buffer: the renderer can reorder it by visibility.
-function gridIndex(n) {
+function gridIndex(n, strip = n - 1) {
   const nb = n * n, total = nb + 4 * n;
   const Index = total < 65536 ? Uint16Array : Uint32Array;
   const idx = new Index(6 * (n - 1) * (n + 3));
   let k = 0;
-  for (let j = 0; j < n - 1; j++) {
-    for (let i = 0; i < n - 1; i++) {
-      const a = j * n + i;
-      idx[k++] = a; idx[k++] = a + n; idx[k++] = a + 1;
-      idx[k++] = a + 1; idx[k++] = a + n; idx[k++] = a + n + 1;
+  // Five quads across fit two rows in 12 vertices and divide all three
+  // 100 m cell widths. Only reorder the cached, partitioned surface.
+  const rows = strip === n - 1 ? strip : (n - 1) / 5;
+  for (let z = 0; z < n - 1; z += rows) for (let x = 0; x < n - 1; x += strip) {
+    for (let j = z; j < z + rows; j++) {
+      for (let i = x; i < x + strip; i++) {
+        const a = j * n + i;
+        idx[k++] = a; idx[k++] = a + n; idx[k++] = a + 1;
+        idx[k++] = a + 1; idx[k++] = a + n; idx[k++] = a + n + 1;
+      }
     }
   }
   // All four edges are interleaved, including duplicate corners.
@@ -218,7 +223,7 @@ export function terrainTask(p) {
   if (!p.clip) {
     finishSkirts(n, value);
     if (p.parts && (n === 51 || n === 101 || n === 201) && step * (n - 1) === 500 && x0 % 500 === 0 && z0 % 500 === 0) {
-      Object.assign(value, gridParts(n, pos, () => gridIndex(n)));
+      Object.assign(value, gridParts(n, pos, () => gridIndex(n, n === 51 ? 50 : 5)));
     } else value.idx = gridIndex(n);
     value.bounds = packedBounds(pos);
   }

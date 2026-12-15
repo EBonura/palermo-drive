@@ -3,6 +3,25 @@ import { terrainTask, PALETTE } from '../../src/city/terrain-task.js';
 
 // Reproduce the main thread's centroid partition independently, including
 // the boundary skirts. Detach every response before asking for another tile.
+// Predict post-transform reuse, without assuming a specific device cache.
+function misses(indices, size) {
+  const recent = [];
+  let total = 0;
+  for (const v of indices) {
+    const i = recent.indexOf(v);
+    if (i < 0) total++;
+    else recent.splice(i, 1);
+    recent.unshift(v);
+    if (recent.length > size) recent.pop();
+  }
+  return total;
+}
+function faces(indices) {
+  const codes = [];
+  for (let i = 0; i < indices.length; i += 3)
+    codes.push(indices[i] * 4294967296 + indices[i+1] * 65536 + indices[i+2]);
+  return codes.sort((a,b) => a-b);
+}
 let triangles = 0;
 for (const n of [51, 101, 201]) {
   for (const [x0, z0] of [[1000, 0], [-500, -1000], [0, -9500], [-3000, 3500]]) {
@@ -26,7 +45,17 @@ for (const n of [51, 101, 201]) {
     for (const group of parts.values()) {
       assert.equal(r.start[part], offset);
       assert.equal(r.count[part], group.length);
-      assert.deepEqual(Array.from(r.idx.subarray(offset, offset + group.length)), group);
+      const emitted = r.idx.subarray(offset, offset + group.length);
+      assert.deepEqual(faces(emitted), faces(group));
+      if (x0 === 1000 && part === 0) {
+        for (const size of [16, 32, 64]) {
+          const old = misses(group, size), current = misses(emitted, size);
+          console.log({ n, size, old, current });
+          assert.ok(current <= old * 1.17);
+          if (n === 51) assert.equal(current, old);
+          else if (size < 2 * (n - 1) / 5) assert.ok(current < old * 0.7);
+        }
+      }
       const axis = k => group.map(v => pos[v*3+k]);
       const x = axis(0), y = axis(1), z = axis(2);
       assert.deepEqual(Array.from(r.boxes.subarray(part*6, part*6+6)),
