@@ -8,7 +8,7 @@ mkdirSync(dest,{recursive:true});
 const rows=new Map();
 for(const file of sources){
   const data=JSON.parse(readFileSync(file));
-  for(const {name,id,hour,status:s,file:rel} of data.shots||data){
+  for(const {name,id,hour,status:s,file:rel,bundle} of data.shots||data){
     if(!/^-?\d+_-?\d+$/.test(id)||!Number.isFinite(hour))continue;
     const k=id+'-'+hour;
     if(rows.has(k))continue;
@@ -21,12 +21,13 @@ for(const file of sources){
     const flags=[];
     if(id!==tile)flags.push('Crossed tile boundary');
     if(s.backs||s.dist<15)flags.push('Check route');
+    if(s.routeOffset>5)flags.push(s.routeOffset+' m from planned route');
     if(s.insideParked?.some(p=>p.depth>.35))flags.push('Possible parked overlap');
     // Annotate active physics separately from spatial review flags.
     const motion=[];
     if(s.airbornePeople?.some(([x,z])=>Math.hypot(x-s.x,z-s.z)<35)) motion.push('Airborne pedestrian nearby');
     if(s.tumbling?.some(([x,z])=>Math.hypot(x-s.x,z-s.z)<35)) motion.push('Tumbling vehicle nearby');
-    rows.set(k,{name,id,hour,src,tile,flags,motion,bundle:data.bundle||'Earlier sample'});
+    rows.set(k,{name,id,hour,src,tile,flags,motion,bundle:bundle||data.bundle||'Earlier sample'});
   }
 }
 const shots=[...rows.values()];

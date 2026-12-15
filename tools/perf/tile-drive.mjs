@@ -64,3 +64,16 @@ export function tileDrive(tile, bounds) {
   }
   return best;
 }
+
+// A benchmark can travel the requested distance after rolling downhill or
+// being nudged off the intended road. Flag such frames for manual review.
+// A line measures the route centre, not the paved width or collision mesh.
+export function routeOffset(line,x,z) {
+  let nearest=Infinity;
+  for(let i=2;i<line.length;i+=2) {
+    const a=line[i-2],b=line[i-1],dx=line[i]-a,dz=line[i+1]-b;
+    const t=Math.min(1,Math.max(0,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
+    nearest=Math.min(nearest,Math.hypot(x-a-t*dx,z-b-t*dz));
+  }
+  return Math.round(nearest*10)/10;
+}

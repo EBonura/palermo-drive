@@ -1,6 +1,6 @@
 // tools/release/withbrowser.sh node tools/bench/district-views.mjs <build> <output> [spot,...] [hour] [weather]
 // IDs may also be tile coordinates, e.g. -5_-18,-10_-19.
-import {tileDrive} from '../perf/tile-drive.mjs';
+import {tileDrive,routeOffset} from '../perf/tile-drive.mjs';
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
@@ -12,6 +12,8 @@ const bounds=JSON.parse(readFileSync(new URL('../../world/manifest.json',import.
 const weather=process.argv[6]||'clear';
 assert.ok(['clear','rain','scirocco','overcast','cumulus'].includes(weather));
 const out=resolve(process.argv[3]);
+const bundle=readFileSync(resolve(process.argv[2],'index.html'),'utf8')
+  .match(/src=["'](?:\.\/)?js\/(app\.[\w-]+\.js)["']/)?.[1];
 mkdirSync(out,{recursive:true});
 const browser=await require('puppeteer-core').launch({executablePath:process.env.PD_CHROME,headless:true,args:['--mute-audio','--use-angle=metal','--enable-gpu']});
 const {server,port}=await startServer(resolve(process.argv[2]),'');
@@ -66,12 +68,13 @@ try{
         });
         return state;
       });
+      status.routeOffset=routeOffset(line,status.x,status.z);
       const file=id+'-'+hour+'.jpg';
       await p.screenshot({path:resolve(out,file),quality:91});
       console.log(id,hour,status.dist,errors.length);
       assert.deepEqual(errors,[]);
       assert.equal(status.weather,weather);
-      shots.push({name,id,hour,weather,file,status});
+      shots.push({name,id,hour,weather,file,status,bundle});
       writeFileSync(resolve(out,'shots.json'),JSON.stringify(shots,null,2));
     }finally{await p.close()}
   }

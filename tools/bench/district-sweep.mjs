@@ -28,12 +28,13 @@ function recover(batch){
   const index=join(batch,'shots.json');
   if(!existsSync(index))return;
   for(const shot of JSON.parse(readFileSync(index))){
+    if(shot.bundle)assert.equal(shot.bundle,bundle);
     assert.ok(ids.includes(shot.id)&&shot.file===shot.id+'-'+shot.hour+'.jpg');
     if(!existsSync(join(batch,shot.file))||statSync(join(batch,shot.file)).size<100)continue;
     const {x,z,dist,backs}=shot.status;
     const actual=Math.floor(x/500)+'_'+Math.floor(z/500);
     complete.set(shot.id,{...shot,file:batch.slice(out.length+1)+'/'+shot.file,actual,
-      review:actual!==shot.id||dist<15||!!backs||shot.status.insideParked.some(p=>p.depth>.35)});
+      review:actual!==shot.id||shot.status.routeOffset>5||dist<15||!!backs||shot.status.insideParked.some(p=>p.depth>.35)});
   }
 }
 for(const b of readdirSync(out))if(/^run-\d+$/.test(b))recover(file(b));
