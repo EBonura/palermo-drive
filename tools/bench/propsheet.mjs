@@ -65,7 +65,7 @@ for (const sp of SP[0] === "all" ? Object.keys(cnt) : SP) {
       if (m.mat === 'sprite' && window.__ts.scrubBatch) {
         im = window.__ts.scrubBatch({m:[x,y,z,0,1], c:[1,1,1]});
       } else {
-        if (m.mat === 'poster') mat.userData.need?.();
+        if (m.mat === 'poster') mat.userData.need?.({ over: () => false })?.next();
         im = new THREE.InstancedMesh(geo, mat, 1);
         im.setMatrixAt(0, new THREE.Matrix4().makeRotationY(yaw).setPosition(x,y,z));
         im.setColorAt(0, m.paletteOffset || (m.mat === 'veh' ? new THREE.Color('#b33') :

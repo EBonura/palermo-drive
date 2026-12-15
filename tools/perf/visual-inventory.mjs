@@ -197,7 +197,7 @@ try {
     // place and can allocate separate meshes for distant parked vehicles.
     const uploaded = new Map();
     for (const [id,m] of Object.entries(census.PROP_MODELS)) {
-      if (!m.parked && !m.palette) continue;
+      if (!m.parked && !m.streetLevels) continue;
       const levels = census.prepareProp(id).streetLevels;
       if (levels.length !== 6) throw Error('Missing projected tier '+id);
       let previous = 3000;

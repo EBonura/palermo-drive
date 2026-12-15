@@ -10,7 +10,18 @@ const add = (family, id, detail) => entries.push([family, id, detail]);
 const names = {tree:'Trees',veh:'Parked vehicles',sig:'Signals',poster:'Billboards',sprite:'Vegetation cards'};
 for (const [id,p] of Object.entries(data.props)) {
   assert.equal(p.triangles.length,p.buffers.length);
-  const levels = p.triangles.map((n,i)=>n.toLocaleString('en-GB')+' tris · '+(p.buffers[i].packedBytes/1024).toFixed(1)+' KiB');
+  // Projected variants are resolved only after prepareProp. Their six
+  // screen-size slots can share geometry both within and across models.
+  const levels = p.projected ? p.projected.map(({triangles,bytes,sharedWith},i)=>{
+    assert.ok(triangles > 0 && triangles <= 3000);
+    if (sharedWith) {
+      const [owner,tier] = sharedWith.split('/');
+      const source = data.props[owner]?.projected?.[tier];
+      assert.ok(source?.bytes > 0 && source.triangles === triangles);
+    } else assert.ok(bytes > 0);
+    return 'L'+i+' · '+triangles.toLocaleString('en-GB')+' tris · '+
+      (sharedWith ? 'shares '+sharedWith.replace('/', ' L') : (bytes/1024).toFixed(1)+' KiB');
+  }) : p.triangles.map((n,i)=>n.toLocaleString('en-GB')+' tris · '+(p.buffers[i].packedBytes/1024).toFixed(1)+' KiB');
   add(p.furniture ? 'Furniture' : names[p.material] || 'Props',id,levels.join('  →  '));
 }
 for (const id of data.layers) add('Building atlas',id,'Texture layer');
@@ -54,7 +65,7 @@ article[hidden]{display:none}code{overflow-wrap:anywhere;color:#ffe1a3}output{di
 small{font-variant-numeric:tabular-nums;color:#c7bdc5}
 @media(max-width:680px){article{grid-template-columns:1fr;gap:4px}form{grid-template-columns:1fr 1fr}}
 </style>
-<h1>Palermo Drive</h1><p>Asset inventory · ${Object.keys(data.props).length} registered props, ${data.layers.length} building layers and ${data.images.length} source images. ${summary} Geometry shows triangles and packed buffer sizes per registered level. Procedural candidates may include tools or unused paths. A listing does not imply visual approval.</p>
+<h1>Palermo Drive</h1><p>Asset inventory · ${Object.keys(data.props).length} registered props, ${data.layers.length} building layers and ${data.images.length} source images. ${summary} Geometry shows triangles and packed buffer sizes from near to far. L0 to L5 show the six screen-size slots where available. Shared slots reuse the named buffer. Procedural candidates may include tools or unused paths. A listing does not imply visual approval.</p>
 <header><form onsubmit="return false"><input type="search" placeholder="Find an asset" aria-label="Find an asset"><select aria-label="Category"><option value="">All assets</option>${groups.map(g=>'<option>'+esc(g)+'</option>').join('')}</select></form><output aria-live="polite"></output></header>
 <main>${entries.map(([g,id,n])=>'<article><span>'+esc(g)+'</span><code>'+esc(id)+'</code><small>'+esc(n)+'</small></article>').join('\n')}</main>
 <script>

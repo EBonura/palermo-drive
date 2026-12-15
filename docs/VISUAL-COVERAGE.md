@@ -1007,3 +1007,7 @@ The two street passes consume the wall-density grid after terrain generation. Di
 ### Via Don Pino Puglisi high chase correction
 - A real driving replay confirmed the 5_15 clip. At 23 m, lens-to-wall segment distance rose from 1.30 to 3.27 m. The high chase view eases sideways along high near-parallel walls, checks the shifted sightline, and keeps the car and original spring unchanged. The side check uses footprint heights, so a tall plain wall can get the same allowance as a balcony.
 - Desktop Chrome, tools/bench/chase-wall.mjs. Fixed pose high/close/high perpendicular distances 1.02/1.30/1.02 → 3.00/1.29/3.00 m. Near plane unchanged at 1.5 m. Median high camera-only time per update across nine 1,000-update batches was 1.3 → 1.8 µs. Wall ends and reversed winding checks passed. Tascia and bus camera fixtures each passed four modes. BalconiEst comparisons checked at 390 and 1200 px.
+
+### Catalogue refresh
+- Re-rendered 107 fitted models and checked every reported triangle count against the live registry. The billboard inspector drains the same generator as the game. All 19 models with six projected slots now include buffer ownership in the searchable index, including bin_big and its two distinct meshes.
+- 1,255 index rows across props, building layers, source images, build variants and candidate modules. 549 packaged images, 33.51 MiB on disk including fallbacks. Gallery image decoding and index search passed at 390 and 1200 px.
