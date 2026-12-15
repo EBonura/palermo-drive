@@ -58,12 +58,14 @@ def correct(h, roads, sides):
             _, side = closest(x, z, sides[k])
             gap, _ = closest(*side, roads[k])
             rise = height(h, *side)-y
-            # At the pinch keep the shoulder level for 6 m, then allow 1.6 m
+            # At the pinch keep the shoulder level for 6 m, then allow 3 m
             # of rise. Restore the original service road where it diverges.
-            shelf = min(1, max(-1, rise/2)) * 1.6 * ease((a-6)/10)
+            shelf = min(1, max(-1, rise/2)) * 3.0 * ease((a-6)/10)
             bank = rise * ease((a-10)/max(5, gap-17))
             target = y + shelf + (bank-shelf) * ease((gap-17)/11)
-            weight *= ease((min(40, gap+19)-a)/12) * ease((-6175-x)/12)
+            # Fade on the outside of the service lane. A longer shelf
+            # rises through the low outbuilding at the foot of the bank.
+            weight *= ease((min(40, gap+8)-a)/7) * ease((-6175-x)/12)
         out[i] = round(original + (target-original)*weight, 1)
     return out
 
@@ -104,12 +106,18 @@ def main():
     for group in (roads, sides):
         group.sort(key=lambda p: p[p.index(-7500)-1])
 
+    footprint = next(b for b in tile['buildings'] if b['id'] == 'w285440983')
+
     def check(h):
         main = grade(h, roads, (-7, -3, 0, 3, 7))
         side = grade(h, sides, (0,))
         wall = grade(h, walls, (0,))
         print(f'Peak rise over 2 m: motorway {main:.2f}, service roads {side:.2f}, retaining walls {wall:.2f}')
-        return main < 0.4 and side < 0.32 and wall < 0.45
+        shoulder = grade(h, sides, (-3, 3))
+        p = footprint['p']
+        clearance = footprint['r'] - max(height(h, x, z) for x, z in zip(p[::2], p[1::2]))
+        print(f'Service lane edges {shoulder:.2f}, minimum corner roof clearance {clearance:.2f}')
+        return main < 0.4 and side < 0.32 and wall < 0.45 and shoulder < 0.46 and clearance > 0.8
 
     h = grid['h']
     if check(h):

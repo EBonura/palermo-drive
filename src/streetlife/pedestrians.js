@@ -141,11 +141,17 @@ export function createPedestrians(env) {
       if (own) w.bld.push(it);
     };
     const poly = (g, rings, own) => add({ g, rings, line: null, w: 0 }, bbox(rings[0]), own);
-    const line = (g, p, wd) => { const b = bbox(p), m = wd / 2 + 1; add({ g, rings: null, line: p, w: wd }, [b[0] - m, b[1] - m, b[2] + m, b[3] + m], false); };
+    const line = (g, p, wd, erase = false) => { const b = bbox(p), m = wd / 2 + 1; add({ g, rings: null, line: p, w: wd, erase }, [b[0] - m, b[1] - m, b[2] + m, b[3] + m], false); };
     for (const p of st.green || []) poly(0, p, false);
     for (const p of st.sand || []) poly(0, p, false);
     for (const p of st.paving || []) poly(1, p, false);
     for (const p of st.raised || []) poly(1, p, false);
+    // Raised motorway medians and shoulders look like pavement in
+    // the street mesh. Clear them after paving but before explicit
+    // footways and crossings, leaving bridges and tunnels alone.
+    for (const r of d.roads || []) {
+      if (r.k === 'motorway' && !r.tn && !r.br) line(1, r.p, (r.w || 14) + 5, true);
+    }
     for (const p of st.water || []) poly(3, p, false);
     if (t.i === -2 && t.j === 0) for (const booth of peranni) poly(3, [booth.ring], false);
     for (const b of d.buildings || []) if (!b.yb) poly(3, b.holes && b.holes.length ? [b.p, ...b.holes] : [b.p], true);
@@ -204,7 +210,11 @@ export function createPedestrians(env) {
   let curPass = 0;
   const drawItem = it => {
     tg.beginPath();
-    if (it.line) { const p = it.line; tg.lineWidth = it.w; tg.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) tg.lineTo(p[i], p[i + 1]); tg.stroke(); }
+    if (it.line) {
+      if (it.erase) tg.globalCompositeOperation = 'destination-out';
+      const p = it.line; tg.lineWidth = it.w; tg.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) tg.lineTo(p[i], p[i + 1]); tg.stroke();
+      if (it.erase) tg.globalCompositeOperation = 'source-over';
+    }
     else { for (const ring of it.rings) { tg.moveTo(ring[0], ring[1]); for (let i = 2; i < ring.length; i += 2) tg.lineTo(ring[i], ring[i + 1]); tg.closePath(); } tg.fill('evenodd'); if (curPass === 3) tg.stroke(); }
   };
   function buildBlock(w, bx, bz) {

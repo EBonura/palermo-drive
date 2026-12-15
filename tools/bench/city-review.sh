@@ -57,6 +57,8 @@ check palm-fronds tools/release/withbrowser.sh node tools/tests/palm-fronds.mjs
 check shipyard-halls tools/release/withbrowser.sh node tools/tests/shipyard-halls.mjs
 check beach-shore tools/release/withbrowser.sh node tools/build/beach-shore-smoke.mjs "$build"
 check planting-mask node tools/tests/planting-mask.mjs
+check motorway-median tools/release/withbrowser.sh node tools/bench/motorway-median.mjs "$build"
+check belgio python3 tools/ground_belgio.py
 check planting-street tools/release/withbrowser.sh node tools/tests/planting-street.mjs "$build"
 check cabin-view tools/release/withbrowser.sh node tools/tests/cabin-view.mjs
 check cabin-cameras tools/release/withbrowser.sh node tools/bench/cabin-cameras.mjs "$build"
@@ -67,7 +69,7 @@ check parked-buffers node tools/tests/parked-buffers.mjs
 check parked-pixels tools/release/withbrowser.sh node tools/bench/parked-pixels.mjs
 check wing-trails node tools/tests/wing-trails.mjs
 check tyre-smoke tools/release/withbrowser.sh node tools/tests/tyre-smoke.mjs
-for n in roadwear sea-splashes sea-wake barbera-details canotto-wash night-props; do
+for n in discarded-props roadwear sea-splashes sea-wake barbera-details canotto-wash night-props; do
  check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs
 done
 check bus-stop tools/release/withbrowser.sh node tools/build/bus-furniture-smoke.mjs
