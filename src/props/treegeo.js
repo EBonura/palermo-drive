@@ -419,9 +419,9 @@ function fanPalm(H, n, seed, o = {}) {
       const kin = [hub[0] + x * .5, hub[1] + y * .58 + L * .13 - fall * .16, hub[2] + z * .5];
       const tip = [hub[0] + x, hub[1] + y - fall * .81, hub[2] + z];
       const cc = j & 1 ? col : tint(col, 1.1, 1.08, 0.95);
-      if (LO) {
-        // At distance the narrow base resolves to a point.
-        m.tri(hub, [kin[0] - tx * kw, kin[1], kin[2] - tz * kw], [kin[0] + tx * kw, kin[1], kin[2] + tz * kw], cc, kv, [.35 * cx, 1, .35 * cz], .9);
+      if (LO || (j > 0 && j < M - 1)) {
+        // Only the outer edges of the fan need full-width bases.
+        m.tri(LO ? hub : [...hub, .85], [kin[0] - tx * kw, kin[1], kin[2] - tz * kw], [kin[0] + tx * kw, kin[1], kin[2] + tz * kw], cc, kv, [.35 * cx, 1, .35 * cz], .9);
       } else {
         m.tri([hub[0] + tx * sd, hub[1], hub[2] + tz * sd, 0.85], [hub[0] - tx * sd, hub[1], hub[2] - tz * sd, 0.85], [kin[0] + tx * kw, kin[1], kin[2] + tz * kw, 1], cc, kv, [0.35 * cx, 1, 0.35 * cz], 0.9);
         m.tri([hub[0] - tx * sd, hub[1], hub[2] - tz * sd, 0.85], [kin[0] - tx * kw, kin[1], kin[2] - tz * kw, 1], [kin[0] + tx * kw, kin[1], kin[2] + tz * kw, 1], cc, kv, [0.35 * cx, 1, 0.35 * cz], 0.9);
@@ -455,22 +455,23 @@ function datePalm(H, n, seed) {
       const NS = 9, rach = [top.slice()]; let q = top.slice();
       for (let st = 1; st <= NS; st++) { const t = st / NS, pitch = p0 - bend * Math.pow(t, 1.15), cp = Math.cos(pitch), sp = Math.sin(pitch); q = [q[0] + dx * cp * Lr / NS, q[1] + sp * Lr / NS, q[2] + dz * cp * Lr / NS]; rach.push(q); }
       const col = dry ? dead : greens[(i + ti) % greens.length], col2 = tint(col, 1.12, 1.1, 0.92);
-      for (let st = 0; st < (LO ? 0 : NS - 1); st += 2) {   // the rachis: a thin ribbon, two steps to a triangle (the far version leaves it to the frond card)
-        const A = rach[st], B = rach[Math.min(NS, st + 2)], w = 0.05 * (1 - st / NS) + 0.012;
-        m.tri([A[0] - px * w, A[1], A[2] - pz * w], [A[0] + px * w, A[1], A[2] + pz * w], [B[0] - px * w, B[1], B[2] - pz * w], tint(col, 0.85, 0.85, 0.7), 0.9, [0, 1, 0], 0.7);
-      }
-      // the leaflets: a strip of the feather-frond card of the leaf atlas (cell 4) along the rachis, folded into a V (the two halves hang down from the rachis, as the paired leaflets do), so the frond is a fine
-      // comb against the sky and not a few big triangles
-      const W = 1.7 * T.lf * (dry ? 0.7 : 1), cu = 0, cv = 0, K = dry ? 0.85 : 1, nrm = [0.3 * dx, 1, 0.3 * dz];
-      const edge = (st, sg) => { const A = rach[st], t = st / NS; return [A[0] + sg * px * W * 0.95, A[1] - 0.3 * W - 0.1 * t, A[2] + sg * pz * W * 0.95]; };
-      const STEPS = LO === 2 ? [0, 9] : LO ? [0, 4, 9] : [0, 3, 6, 9];   // four pieces along the frond are enough for the curve
+      // The four-pixel midrib is already painted on cell 4. Fold the
+      // halves along it and trim their clear margins together with UVs.
+      // The first medium bend is later, so needs the full tip width.
+      const W = 1.7 * T.lf * (dry ? 0.7 : 1), K = dry ? 0.85 : 1, nrm = [0.3 * dx, 1, 0.3 * dz];
+      const width = st => LO === 2 ? .80 : st === 0 ? .30 : st === 3 ? .64 : .80;
+      const edge = (st, sg) => {
+        const A = rach[st], t = st / NS, f = width(st);
+        return [A[0] + sg * px * W * .95 * f, A[1] - (.3 * W + .1 * t) * f, A[2] + sg * pz * W * .95 * f];
+      };
+      const STEPS = LO === 2 ? [0, 9] : LO ? [0, 4, 9] : [0, 3, 6, 9];
       for (let si = 0; si < STEPS.length - 1; si++) {
         const st = STEPS[si], sn = STEPS[si + 1];
-        const v0 = cv + 0.003 + (st / NS) * 0.494, v1 = cv + 0.003 + (sn / NS) * 0.494, A = rach[st], B = rach[sn], k0 = (0.8 + 0.5 * st / NS) * K, k1 = (0.8 + 0.5 * sn / NS) * K;
+        const v0 = .003 + (st / NS) * 0.494, v1 = .003 + (sn / NS) * 0.494, A = rach[st], B = rach[sn], k0 = (0.8 + 0.5 * st / NS) * K, k1 = (0.8 + 0.5 * sn / NS) * K;
         for (const sg of [-1, 1]) {
-          const Ea = edge(st, sg), Eb = edge(sn, sg), ue = sg < 0 ? cu + 0.003 : cu + 0.247, cc = sg < 0 ? col : col2;
-          m.vert(A, cc, k0, nrm, [cu + 0.125, v0]); m.vert(Ea, cc, k0, nrm, [ue, v0]); m.vert(Eb, cc, k1, nrm, [ue, v1]);
-          m.vert(A, cc, k0, nrm, [cu + 0.125, v0]); m.vert(Eb, cc, k1, nrm, [ue, v1]); m.vert(B, cc, k1, nrm, [cu + 0.125, v1]);
+          const Ea = edge(st, sg), Eb = edge(sn, sg), ua = .125 + sg * .122 * width(st), ub = .125 + sg * .122 * width(sn), cc = sg < 0 ? col : col2;
+          m.vert(A, cc, k0, nrm, [.125, v0]); m.vert(Ea, cc, k0, nrm, [ua, v0]); m.vert(Eb, cc, k1, nrm, [ub, v1]);
+          m.vert(A, cc, k0, nrm, [.125, v0]); m.vert(Eb, cc, k1, nrm, [ub, v1]); m.vert(B, cc, k1, nrm, [.125, v1]);
         }
       }
     }
