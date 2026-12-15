@@ -51,14 +51,16 @@ function facade(x, z, roadPt, faceTo) {
 
 const OUT = {};
 for (const v of PUBS) {
-  const [vx, vz] = proj(v.lat, v.lon), s = snap(net, vx, vz, v.onStreet ? { name: v.onStreet } : {});
-  const f = facade(vx, vz, s, !!v.scene);
+  const [vx, vz] = proj(v.lat, v.lon), pin = snap(net, vx, vz, v.onStreet ? { name: v.onStreet } : {});
+  const f = facade(vx, vz, pin, !!v.scene);
   if (!f) { console.log(v.id, 'NO FACADE near', Math.round(vx), Math.round(vz)); continue; }
   // door: the closest point of the edge to the OSM point, kept at least 1.8 m from the corners, then shifted along the facade. The model's +x is to
   // the right as seen from the street, i.e. along (nz, -nx); the edge direction may run the other way, hence the sign.
   const lo = Math.min(1.8, f.L / 2), sgn = Math.sign(f.dx * f.nz - f.dz * f.nx) || 1;
   const dpos = Math.max(lo, Math.min(f.L - lo, f.t * f.L + (v.along || 0) * sgn));
   const door2 = [r1(f.ax + f.dx * dpos), r1(f.az + f.dz * dpos)];
+  // Corner venues can have the return ring follow the shifted entrance along the same street.
+  const s = v.roadAtDoor ? snap(net, ...door2, { name: v.onStreet }) : pin;
   const o = { door: door2, n: [r2(f.nx), r2(f.nz)], len: r1(f.L), road: [r1(s.x), r1(s.z), r2(s.dx), r2(s.dz), s.w, s.n || ''], off: r1(Math.hypot(vx - door2[0], vz - door2[1])) };
   if (v.crowd && v.crowd.atVenue) o.crowdAt = [r1(vx), r1(vz)];   // the crowd sits at the point itself, not in front of the door (Piazza Magione)
 

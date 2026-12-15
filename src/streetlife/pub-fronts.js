@@ -299,7 +299,7 @@ function* buildKrust() {
 // ---------------------------------------------------------------------------------------------------------------------------------- shared paint
 // a stucco wall with courses (rustication) and a stone plinth; returns the canvas context in a frame of metres (y up from the pavement)
 function* wallPaint(W, H, o) {
-  const PX = 100, [c, g] = canvas(W * PX, H * PX), y = m => (H - m) * PX, x = m => (m + W / 2) * PX;
+  const PX = o.px || 100, [c, g] = canvas(W * PX, H * PX), y = m => (H - m) * PX, x = m => (m + W / 2) * PX;
   g.fillStyle = o.base; g.fillRect(0, 0, W * PX, H * PX); yield* speckIter(g, W * PX, H * PX, o.speck || 5000, 0.12, o.dark || '#6a5a40', o.light || '#fff4dc');
   if (o.courses) for (let m = o.plinth || 0.6; m < (o.top || 3.6); m += o.courses) { g.fillStyle = 'rgba(90,70,40,.28)'; g.fillRect(0, y(m) - 1, W * PX, 3); g.fillStyle = 'rgba(255,248,230,.22)'; g.fillRect(0, y(m) + 2, W * PX, 2); }
   if (o.plinth) {
@@ -1007,68 +1007,211 @@ function* buildCastigamatti() {
   return F.finish();
 }
 
-// Beta, Via Malta. The glass, lettering, table and neon are painted together.
-// Keep the lane clear and use the shared pub light pool.
-function betaGlass(open) {
-  const [c, g] = canvas(384, 512);
-  const bg = g.createLinearGradient(0,0,0,512);
-  bg.addColorStop(0, open ? '#171237' : '#293039');
-  bg.addColorStop(.7, open ? '#211942' : '#494745');
-  bg.addColorStop(1, open ? '#685caa' : '#22252c');
-  g.fillStyle = bg; g.fillRect(0,0,384,512);
-  if (open) {
-    // Bottles on the back bar, behind the window table.
-    for (const y of [252, 298]) {
-      g.fillStyle = '#afa488'; g.fillRect(218,y,166,3);
-      for (let x=226; x<378; x+=17) {
-        g.fillStyle = ['#6c918c','#9f633d','#799499','#8b824e'][x%4];
-        g.fillRect(x,y-22,10,22); g.fillRect(x+3,y-32,4,11);
-        g.fillStyle = '#dac9b4'; g.fillRect(x,y-15,10,7);
+// Beta, Via Malta. Trace the linked letterforms from the owner's mark.
+function betaMark(g,x,y,w) {
+  g.save();
+  g.translate(x-w/2,y); g.scale(w/550,w/550);
+  g.strokeStyle=g.fillStyle='#fff2d6'; g.lineWidth=30;
+  g.beginPath();
+  g.moveTo(15,0); g.lineTo(15,204);
+  g.arc(102,204,87,Math.PI,-Math.PI/2,true);
+  g.moveTo(275,291); g.arc(275,204,87,Math.PI/2,Math.PI*2);
+  g.lineTo(275,204);
+  g.moveTo(362,0); g.lineTo(362,204);
+  g.arc(449,204,87,Math.PI,Math.PI/2,true);
+  g.moveTo(362,204); g.arc(449,204,87,Math.PI,2*Math.PI);
+  g.lineTo(536,305); g.moveTo(362,48); g.lineTo(448,48); g.stroke();
+  g.font='28px Arial'; g.textAlign='center';
+  g.fillText('C O C K T A I L S   —   L A B O R A T O R Y',275,385,550);
+  g.restore();
+}
+
+// One strip for all four panes. Each bay has its own view into the bar.
+function* betaGlass(open) {
+  const [c,g]=open?canvas(1024,448):canvas(512,224);
+  if(!open)g.scale(.5,.5);
+  const rect=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h);};
+  function neon(x,y,w,h,color) {
+    g.shadowColor=color; g.shadowBlur=18; rect(x-2,y-2,w+4,h+4,color);
+    g.shadowBlur=7; rect(x,y,w,h,'#fffaff'); g.shadowBlur=0;
+  }
+  for(let i=0;i<4;i++){
+    g.save(); g.translate(i*256,0);
+    g.beginPath(); g.rect(0,0,256,448); g.clip();
+    const sky=g.createLinearGradient(0,0,60,448);
+    sky.addColorStop(0,'#10101e'); sky.addColorStop(.45,open?'#43304c':'#485161'); sky.addColorStop(1,'#171421');
+    rect(0,0,256,448,sky);
+    if(open){
+      if(i===2){
+        rect(30,96,226,270,'#24172b');
+        neon(54,216,2,96,'#ec294e'); neon(120,216,2,96,'#465cff'); neon(183,216,2,96,'#ff3050');
+        rect(0,369,256,7,'#a18a9d'); rect(21,376,7,67,'#110f17');rect(221,376,7,67,'#110f17');
+      }else{
+        const end=i===3?128:256;
+        shelves(g,2,135,end,135,3,i===3?8:15);
+        rect(0,292,end,117,'#161521');rect(0,286,end,6,'#d8c8af');
+        if(i===3){
+          rect(128,60,128,350,'#160e1d');
+          const glow=g.createRadialGradient(185,65,4,185,70,120);
+          glow.addColorStop(0,'#78eaff');glow.addColorStop(1,'#442663');
+          rect(128,60,128,84,glow);neon(169,218,42,2,'#ffd495');
+          for(let j=0;j<4;j++){
+            const y=166+j*14;
+            rect(182,y,7,2,'#9cd4fc');
+          }
+          neon(169,219,2,40,'#ff918a');neon(210,219,2,40,'#ff918a');
+          rect(169,259,44,2,'#ffd495');
+          rect(130,324,126,120,'#716070');rect(153,397,74,18,'#312332');
+        }
+        for(let j=i===0?6:0;j<(i===3?5:12);j++){
+          const x=j*22, tube=g.createLinearGradient(x,0,x+22,0);
+          tube.addColorStop(0,'#321d44');tube.addColorStop(.45,i===1?'#c2deff':'#ff385c');tube.addColorStop(1,'#514489');
+          rect(x,70,21,66+(j%4)*12,tube);
+        }
+        if(i===1){
+          // A dark flag above the posted hours, and a clear path past the bar.
+          rect(149,90,87,64,'#202449');
+          g.textAlign='center'; g.fillStyle='#cfddfa'; g.font='46px sans-serif';
+          g.fillText('☠︎',193,140); g.textAlign='start';
+          rect(7,175,116,113,'#251a2e');
+          rect(7,287,116,117,'#111020');
+          rect(7,404,116,44,'#93828e');rect(34,420,80,19,'#493c3c');
+          rect(174,211,65,39,'#cf9345');g.font='bold 11px Arial';g.fillStyle='#20192a';g.fillText('ORARIO',183,225);
+          for(let j=0;j<3;j++)rect(180,230+5*j,52,1,'#784730');
+        }
+        if(i===0){
+          for(let j=0;j<3;j++)rect(121+j*37,218+j*3,32,56-j*4,['#bfc4ce','#ac9184','#e8dcc0'][j]);
+          for(let j=0;j<3;j++){
+            const y=225+j*3;
+            rect(125+j*37,y,24,3,'#493044');
+            for(let k=0;k<4;k++)rect(125+j*37,y+8+4*k,21-2*k,1,'#534951');
+            rect(132+j*37,y+25,10,9,'#a4574c');
+          }
+          rect(81,245,26,41,'#bb5265');
+          rect(86,252,16,6,'#ede4da');
+          rect(27,355,192,6,'#775259');
+          rect(116,361,8,79,'#0b0a0c');
+          rect(115,333,10,22,'#98b1a8');
+        }
+        if(i<2){
+          g.shadowBlur=12;g.shadowColor=i?'#00ffb6':'#587aff';
+          g.font='italic 31px cursive';g.fillStyle='#caffff';g.fillText(i?'♫':'Stoli',31,266);g.shadowBlur=0;
+        }
+      }
+      if(i<3){
+        neon(62,62,132,2,'#4155ff');
+        const haze=g.createRadialGradient(121,65,1,121,65,110);
+        haze.addColorStop(0,'#576eff66');haze.addColorStop(1,'#586aff00');
+        rect(8,60,240,124,haze);
+      }
+    }else{
+      for(let j=68;j<448;j+=8)rect(0,j,256,2,'#212536');
+    }
+    const reflection=g.createLinearGradient(0,0,243,53);
+    reflection.addColorStop(0,'#b9ddff03');reflection.addColorStop(.33,open?'#c5ddff28':'#bfdafc55');reflection.addColorStop(.34,'#ffffff06');reflection.addColorStop(1,'#fff4de18');
+    rect(0,60,256,388,reflection);
+    rect(0,0,256,52,'#17141d');rect(0,52,256,8,'#070812');
+    for(const x of [0,248])rect(x,0,8,448,'#100f17');
+    if(i===1||i===3){rect(125,60,7,388,'#100e15');rect(119,251,3,53,'#bdad94');}
+    if(i===3){
+      g.font='bold 13px Arial';g.textAlign='center';g.fillStyle='#ffe5b6';
+      g.fillText('LASCIATE OGNI PREGIUDIZIO',128,24);
+      g.fillText("VOI CH’ENTRATE",128,41);
+    }
+    betaMark(g,i===3?69:i===1?72:128,i===3?183:134,i===3?77:i===1?111:126);
+    g.restore(); yield;
+  }
+  return texOf(c);
+}
+
+// Unwrap the corner of w279883051. Its Via Malta door sits 2.24 m
+// from the left edge. Batch disjoint panels into a single textured mesh.
+function betaPanels(F,map,panels,basic=false) {
+  const mesh=F.quad(map,0,0,0,1,1,{basic});
+  const pos=[],uv=[],idx=[];
+  for(const [side,x,y,z,w,h,u,v] of panels){
+    const n=pos.length/3;
+    for(const dx of [-w/2,w/2]){
+      for(const dy of [0,h]){
+        if(side)pos.push(-2.24-z,y+dy,x+dx);
+        else pos.push(x+dx,y+dy,z);
+        uv.push(dx<0?u:v,dy?1:0);
       }
     }
-    g.fillStyle = '#101324'; g.fillRect(214,306,170,81);
-    for (const [x,y,w,h,color] of [[55,24,270,5,'#383cff'],[37,214,4,112,'#395eff'],[129,197,4,129,'#ff256b']]) {
-      g.shadowColor = color; g.shadowBlur = 24; g.fillStyle = color;
-      g.fillRect(x-3,y-3,w+6,h+6); g.fillRect(x-3,y-3,w+6,h+6);
-      g.fillStyle = '#fff6ff'; g.fillRect(x,y,w,h); g.shadowBlur = 0;
-    }
-    for (const x of [82,249]) {
-      g.strokeStyle = '#09091b'; g.lineWidth = 5;
-      g.strokeRect(x,349,58,68); g.fillStyle = '#10101b';
-      for (let j=0; j<=4; j++) g.fillRect(x+j*14,351,2,65);
-      g.fillStyle = '#10101b'; g.fillRect(x,410,61,9);
-      for (const u of [x,x+54]) g.fillRect(u,416,4,68);
-    }
-    g.fillStyle = '#161220'; g.fillRect(180,392,9,98); g.fillRect(144,484,80,6);
-    g.fillStyle = '#a24694'; g.fillRect(102,371,165,18);
-    g.fillStyle = '#1b1527'; g.fillRect(102,389,165,7);
+    idx.push(n,n+2,n+1,n+1,n+2,n+3);
   }
-  g.fillStyle = 'rgba(158,187,237,.09)';
-  g.beginPath(); g.moveTo(0,80); g.lineTo(384,0); g.lineTo(384,60); g.lineTo(0,196); g.fill();
-  g.textAlign = 'center'; g.fillStyle = '#eeeaf7';
-  g.font = '90px "Helvetica Neue", sans-serif'; g.fillText('beta',192,151);
-  g.font = 'bold 14px Arial'; g.fillText('C O C K T A I L S   L A B O R A T O R Y',192,179);
-  return texOf(c,4);
+  mesh.position.set(0,0,0);
+  const geo=mesh.geometry;
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.deleteAttribute('normal');geo.setIndex(idx);geo.computeVertexNormals();
+  return mesh;
 }
-function* buildBeta() {
-  const F = new Front(), wall = yield* wallPaint(6.2,4.65,{base:'#e8d4ad',plinth:.42,courses:.46});
-  rectM(wall,1.67,2.1,.32,.24,'#f6efdd');
-  wall.g.fillStyle = '#292937'; wall.g.font = 'bold 18px Arial'; wall.g.fillText('25',wall.x(1.72),wall.y(2.15));
-  F.quad(texOf(wall.c),0,0,.065,6.2,4.65,{offset:2});
-  const room = F.quad(yield* P(()=>betaGlass(true)),0,0,.13,2.7,3.6,{basic:true});
-  const closed = F.quad(yield* P(()=>betaGlass(false)),0,0,.13,2.7,3.6);
-  for (const side of [-1,1]) {
-    F.box(side*1.4,0,.13,.12,3.68,.19,'#191722');
-    F.box(side*1.53,0,.14,.14,3.85,.26,'#d9c3a0');
-    F.box(side*1.91,0,.42,.54,.45,.56,'#363641');
-    F.cyl(side*1.91,.44,.42,.037,1.15,'#6b4d32',6);
-    for (let i=0;i<4;i++) F.push(new THREE.IcosahedronGeometry(.31).translate(side*1.91+.13*Math.sin(i*2),1.12+i*.23,.42),['#344e30','#4b623d'][i%2]);
+
+// Share corners on the small metal fittings and foliage for softer
+// lighting. The solid batch has no UV seams to preserve.
+function softenBetaPart(g) {
+  const p=g.attributes.position, vertices=[], ids=[], corners=new Map();
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    const key=x+','+y+','+z;
+    if(!corners.has(key)){
+      corners.set(key,vertices.length/3);
+      vertices.push(x,y,z);
+    }
+    ids.push(corners.get(key));
   }
-  F.box(0,3.6,.14,2.9,.12,.24,'#191722');
-  F.box(0,3.72,.16,3.26,.18,.31,'#d9c3a0');
-  F.box(0,0,.22,2.86,.09,.42,'#837c78');
-  const pool = F.pool(0,1.25,2.3,'#5950ff',.6);
-  F.hooks.push((night,open)=>{room.visible=open; closed.visible=!open; pool.visible=open && night>0;});
+  const result=new THREE.BufferGeometry();
+  result.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  result.setIndex(g.index?Array.from(g.index.array,i=>ids[i]):ids);
+  result.computeVertexNormals();
+  return result;
+}
+
+function* buildBeta(){
+  const F=new Front(), wall=yield* wallPaint(14.4,4.5,{px:60,base:'#efd29b',plinth:.84,plinthColor:'#aa9785',speck:9500});
+  const ink='#201e27', bone='#ceaf84';
+  for(const y of [4.13,4.18,4.21])rectM(wall,-7.2,y,14.4,.018,'#534439');
+  for(const x of [-5.55,-2.25,1.05,5.1]){
+    rectM(wall,x-1.17,0,2.34,3.76,'#986e48');
+    rectM(wall,x-1.13,0,2.26,3.72,ink);
+    rectM(wall,x-1.27,3.72,2.54,.15,'#aa885a');
+  }
+  betaPanels(F,texOf(wall.c),[[true,-4.95,0,.08,10.06,4.5,0,10/14.4],[false,-.12,0,.08,4.4,4.5,10/14.4,1]]);
+  const panes=[-8.35,-5.05,-1.75,0].map((x,i)=>[i<3,x,.07,.12,2.15,3.58,(256*i+1)/1024,(256*i+255)/1024]);
+  const lit=betaPanels(F,yield* betaGlass(true),panes,true);
+  const shut=betaPanels(F,yield* betaGlass(false),panes);
+  F.box(0,0,.21,2.28,.09,.4,'#998779');
+  F.box(1.57,3.29,.28,.78,.64,.39,'#c9bfaa');
+  F.push(new THREE.CircleGeometry(.25,12).translate(1.51,3.62,.482),'#504c49');
+  for(let i=-2;i<=2;i++) F.box(1.51,3.61+i*.076,.49,.46,.012,.02,'#afa38e');
+  const start=F.parts.length;
+  for(const x of [-8.35,-5.05,-1.75]){
+    F.box(x,3.77,.21,2.55,.11,.25,bone);
+    F.box(x,0,.18,2.3,.075,.28,'#948376');
+    for(const s of [-1,1])F.box(x+1.1*s,0,.14,.075,3.72,.13,ink);
+  }
+  for(const x of [-6.7,-3.4]){
+    F.box(x,0,.54,.88,.38,.64,'#493c36');
+    F.cyl(x,.37,.54,.037,1.14,'#694331',5);
+    for(let j=0;j<3;j++)F.push(new THREE.IcosahedronGeometry(.39).translate(x+.15*Math.sin(j*3.8),1.22+.24*j,.54),['#293729','#3e5036','#586942'][j]);
+  }
+  for(const x of [-8.4,-1.78]){
+    F.box(x,.74,1.04,.72,.04,.72,'#423848');
+    F.box(x,0,1.04,.06,.74,.06,ink);
+    F.box(x,0,1.04,.44,.035,.44,ink);
+    F.cyl(x,.78,1.04,.05,.14,'#9db2a5',5);
+    F.push(new THREE.IcosahedronGeometry(.067).translate(x,.95,1.04),'#6e853c');
+    for(const s of [-1,1])F.chair(x+s*.61,1.04,-s*1.45);
+    yield;
+  }
+  for(const {g} of F.parts.slice(start))g.rotateY(-Math.PI/2).translate(-2.24,0,0);
+  for(const part of F.parts){
+    if(part.g.type==='BoxGeometry'||part.g.type==='IcosahedronGeometry')part.g=softenBetaPart(part.g);
+  }
+  const pool=F.pool(-3.08,-5,2.2,'#6e5aff',.55);
+  pool.scale.z=2;
+  F.hooks.push((night,open)=>{lit.visible=open;shut.visible=!open;pool.visible=open&&night>0;});
   return F.finish();
 }
 
