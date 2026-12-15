@@ -1655,3 +1655,9 @@ LID.fis_up = 200 + GROUPS.length;
 GROUP_SPAN.push([LID.fis_win, 2]);
 GROUPS.push('fis_up');
 UPGRP.fis_win = UPGRP.fis_a = 'fis_up';
+
+// Reuse the closed, open and half-open shutters on long garden walls.
+// The remaining res_up layers include an AC unit and a projecting balcony.
+LID.villa_windows = 200 + GROUPS.length;
+GROUP_SPAN.push([LID.res_a, 3]);
+GROUPS.push('villa_windows');

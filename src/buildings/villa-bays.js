@@ -2,6 +2,14 @@
 // light stone thresholds and a covered terrace looking onto the garden.
 // https://www.immobiliare.it/annunci/124585149/ (Viale Aiace)
 // https://www.booking.com/hotel/it/villa-mallandrino.de.html (Mondello)
+// The broad rural zone overlaps villa streets on the west side of the
+// mapped garden district, including Via Capo Gallo and Via Santocanale.
+// Keep the same function in street planting and in the wall builder.
+const gardenZones = new Set(['villini', 'mondello', 'valdesi', 'tn']);
+export function isVillaZone(zone, x, z) {
+  return gardenZones.has(zone) || (zone === 'rural' && x >= -5050 && x <= -3750 && z >= -10000 && z <= -8750);
+}
+
 const entrances = new Set(['g_door', 'g_door2', 'fis_door', 'g_lib', 'g_portone']);
 const residential = new Set([...entrances, 'g_win', 'fis_win', 'blank_g', 'g_garage']);
 const garden = ['res_b', 'fis_win', 'res_a', 'g_win', 'lib_up_a'];
@@ -24,7 +32,13 @@ export function villaBays(runs, count, front, liberty, seed) {
   const entry = runs.find(r => entrances.has(r.lay));
   const hasGarage = front && count >= 3 && runs.some(r => r.lay === 'g_garage');
   const window = liberty ? 'lib_up' : garden[seed % garden.length];
-  const bay = (lay, n) => { if (n) runs.push({ lay, n }); };
+  const bay = (lay, n) => {
+    if (!n) return;
+    // Let long runs vary the shutters within the original strip. Short
+    // pairs keep their symmetry, including either side of a porch.
+    if (lay === window && !liberty && n >= 3) lay = 'villa_windows';
+    runs.push({ lay, n });
+  };
   runs.length = 0;
   if (!front) {
     // Keep occasional blind service walls. A side door stays at the end,

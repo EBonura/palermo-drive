@@ -22,7 +22,7 @@ import { MIPS, newMips, mipLayer, flipInto } from './atlas-task.js';
 import { workersDrawLikePage } from '../workers/probe.js';
 import { makeClutter, HABIT, CLUTTER } from './clutter.js';
 import { KIT_UV } from './clutter-kit.js';
-import { fitVillaFloors, villaBays } from './villa-bays.js';
+import { fitVillaFloors, villaBays, isVillaZone } from './villa-bays.js';
 import { IND_ROOF, indRoof } from './ind-roofs.js';   // saw-tooth and vaulted roofs of a few halls (northern industrial zone)
 import { ROOF_RC, ROOF_FLAT, ROOF_RIB } from '../city/roof-fix-aerial.js';   // roofs read off the aerial
 import { roofWant, OLDZ } from '../city/roof-want.js';   // the roof decision, shared with the low ring and the far city
@@ -381,7 +381,6 @@ const STYLES = {
 };
 // The old town: which zones, the palette of its plaster (real albedo before the 1.3 of the build; terracotta, salmon, ochre, cream, grey), and its ground floors by kind of street.
 const CORE_Z = new Set(['corso', 'roma', 'old', 'centro', 'kalsa', 'alberg']), TILE_KEYS = new Set(['bar', 'n19', 'res', 'low', 'lib', 'fish']);
-const GARDEN_Z = new Set(['villini', 'mondello', 'valdesi', 'tn']);
 const COASTAL_Z = new Set(['sferra', 'arenella', 'acquasanta', 'tn', 'mondello', 'valdesi', 'marine', 'isola', 'capaci']);
 const VILLA_Z = { mondello: 0.6, valdesi: 0.55, sferra: 0.45, arenella: 0.45, acquasanta: 0.45, favorita: 0.55, uditore: 0.35, rigano: 0.35, periph: 0.3, vsr: 0.3, medaglie: 0.3, cepsga: 0.3, rural: 0.4, monreale: 0.5, isola: 0.4, capaci: 0.4, bellolampo: 0.35, marine: 0.3 };   // [rooftops] share of small houses with a tiled roof, by zone   // [rooftops] the historic core, and the styles that are tiled there
 const TPAL = new Map();   // the plaster palette of a town zone as colours, for the houses of a long street wall (oldHouses)
@@ -1520,7 +1519,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       if (OV && OV.gl) B.gl = OV.gl;
       if (IND_ROOF[b.id]) B.ir = IND_ROOF[b.id]; else if (ROOF_RIB[b.id]) B.ir = ROOF_RIB[b.id];
       if (SCHOOL_IDS.has(b.id) || b.t === 'school' || b.t === 'kindergarten' || b.am === 'school' || b.am === 'kindergarten') { B.gl = SCHOOL_GROUND; B.school = true; }   // a school: windows, doors and blank wall below, never shops; and no washing, pots or dishes (src/buildings/clutter.js)
-      if (GARDEN_Z.has(zone) && !spec && !OV && !old && !b.split && !B.school && !b.parts && !b.yb &&
+      if (isVillaZone(zone, cx, cz) && !spec && !OV && !old && !b.split && !B.school && !b.parts && !b.yb &&
           (key === 'fish' || key === 'lib' || key === 'res' || key === 'low') &&
           (!b.t || /^(house|residential|detached|villa|apartments|yes)$/.test(b.t))) B.villa = true;
       B.uo = Math.floor(hh(cx * 3.1, cz * 1.7) * 60);

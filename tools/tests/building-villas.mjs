@@ -1,7 +1,21 @@
 // node tools/tests/building-villas.mjs
 import assert from 'node:assert/strict';
-import { LID } from '../../src/buildings/atlas-layers.js';
-import { fitVillaFloors, villaBays } from '../../src/buildings/villa-bays.js';
+import { LID, GROUP_SPAN, LAYERS } from '../../src/buildings/atlas-layers.js';
+import { fitVillaFloors, villaBays, isVillaZone } from '../../src/buildings/villa-bays.js';
+
+// The streets at Capo Gallo and Santocanale straddle the west garden
+// boundary. Keep the rural hills and named non-residential zones out.
+assert.ok(isVillaZone('rural', -4158, -9652));
+assert.ok(isVillaZone('rural', -4781, -9309));
+for (const name of ['tn','valdesi','mondello','villini']) assert.ok(isVillaZone(name, 0, 0));
+for (const [x,z] of [[-5200,-9110],[-4070,-8600],[-3570,-9500],[-4200,-10200]])
+  assert.ok(!isVillaZone('rural',x,z));
+assert.ok(!isVillaZone('brin', -4158, -9652));
+const [first,n] = GROUP_SPAN[LID.villa_windows-200];
+assert.deepEqual(LAYERS.slice(first, first+n).map(v=>v.name), ['res_a','res_b','res_c']);
+const row = [{lay:'fis_win',n:5}];
+villaBays(row,5,false,false,1);
+assert.deepEqual(row,[{lay:'villa_windows',n:5}]);
 
 let layouts = 0;
 for (const seed of [0, 1, 2, 3, 4, 55, 93]) {
