@@ -35,7 +35,7 @@ try {
     scene.add(sun, new T.HemisphereLight(0xe7f5ff, 0xffd6af, 1.95));
     scene.background = new T.Color(0xc6ddeb);
     const mat = treeDetail(new T.MeshStandardMaterial({vertexColors:true, roughness:0.9, side:T.DoubleSide}));
-    const counts = {}, area = {}, gaps = {};
+    const counts = {}, area = {}, gaps = {}, cards = {stone: [], stone_b: [], aleppo: []};
     const scratch = document.createElement('canvas');
     scratch.width = scratch.height = size;
     const check = scratch.getContext('2d',{willReadFrequently:true});
@@ -54,12 +54,15 @@ try {
         g.computeBoundingBox();
         if (g.boundingBox.min.y > .02) throw Error('missing foot '+name);
         if (!Object.values(g.attributes).every(a => a.array.every(Number.isFinite))) throw Error('nonfinite '+name);
-        if (level === 2) {
+        if (level === 2 || cards[name]) {
           let total = 0;
           const tri = new T.Triangle();
-          for (let k=0; k<g.attributes.position.count; k+=3)
+          for (let k=0; k<g.attributes.position.count; k+=3) {
+            if (level !== 2 && g.attributes.uv.getY(k) <= .5) continue;
             total += tri.setFromAttributeAndIndices(g.attributes.position,k,k+1,k+2).getArea();
-          area[name] = total;
+          }
+          if (level === 2) area[name] = total;
+          else cards[name].push(total);
         }
         counts[name].push(g.attributes.position.count / 3);
         const mesh = new T.InstancedMesh(g, mat, 1);
@@ -89,10 +92,24 @@ try {
         if (i===0) ctx.fillText(name,size*offset+2,size*row+11);
       }
     }
-    return {counts,area,gaps,png:gallery.toDataURL()};
+    return {counts,area,gaps,cards,png:gallery.toDataURL()};
   });
   assert.deepEqual(errors, []);
   assert.deepEqual(result.gaps, {});
+  // Viale Ercole, near and medium. Keep the light through the crowns
+  // without losing the mass of the umbrella or adding extra overdraw.
+  const pineBudgets = {
+    stone:   [[570,316], [1706,385]],
+    stone_b: [[394,218], [1158,256]],
+    aleppo:  [[238,74], [353,260]]
+  };
+  for (const [key, [triangles, cards]] of Object.entries(pineBudgets)) {
+    for (let i=0; i<2; i++) {
+      assert.ok(result.counts[key][i] <= triangles[i], key+' triangle budget '+i);
+      const a = result.cards[key][i];
+      assert.ok(a <= cards[i] && a >= .95*cards[i], key+' leaf card area '+i);
+    }
+  }
   const before = {
     plane:24, plane_b:24, plane_bare:90, plane_bare_b:76, holm:120, holm_b:98,
     stone:126, stone_b:98, tree:92, ficus:230, jacaranda:94

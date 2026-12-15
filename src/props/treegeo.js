@@ -13,7 +13,7 @@ const TAU = Math.PI * 2;
 // edge filtering. The V origin is at the bottom of the canvas. Shrink the
 // quad and UVs together so the projected leaf size and position stay fixed.
 const CROP = [
-  [.13,0,.95,.81], [.13,0,.96,.81], [0,0,1,.96], [.025,0,.97,.88]
+  [.13,0,.95,.81], [.13,0,.96,.81], [.015,0,.98,.935], [.025,0,.97,.88]
 ];
 const SOLID = [0.875, 0.25];
 // leaf card size and density per level (full, lo, lo2): fewer, bigger cards where the leaf atlas does the work, the count falls with the square of the size (bigger and fewer cover the same)
@@ -359,7 +359,7 @@ function cardCrown(m, lobes, o) {
         const shade = lit * (0.9 + 0.2 * r());
         // Cull only after the final random sample, so every surviving
         // leaf keeps its exact position, orientation, size and colour.
-        if (o.sharedCore?.inside(p)) continue;
+        if (o.sharedCore?.inside(p) || (o.innerCutoff && depth < o.innerCutoff)) continue;
         m.card(anchor, facing, spray ? size * .89 : size, o.leaf, spray ? white : col, shade, nn, o.seed * 977 + (li + 1) * 131 + ci * 31 + i, spray);
       }
   });
@@ -499,7 +499,10 @@ const BUILD = {
     const top = trunk[3], pads = v ? [[-0.6, 10.0, 0.3, 4.3, 2.3, 4.0], [-4.3, 9.1, 1.0, 3.1, 1.8, 3.0], [3.5, 9.5, -1.6, 3.3, 1.9, 3.2]] : [[0.3, 10.8, 0.2, 4.7, 2.4, 4.4], [4.2, 10.0, 1.6, 3.3, 1.9, 3.2], [-3.9, 10.2, -1.6, 3.5, 2.0, 3.3], [0.4, 9.9, -4.3, 3.0, 1.8, 2.9]];
     if (LO === 2) m.fork = { origin: top, radius:.27, bark };
     const L = pads.map(([x, y, z, rx, ry, rz], i) => { m.tube([top, [x * 0.7, y - 1.2, z * 0.7]], [0.27, 0.12], 4, bark, { seed: 11 + x, dark: 0.8 }); return { c: [x, y, z], r: [rx, ry * (LO ? 0.62 : 1), rz], n: 2, d: i < 1 ? 1 : 0, flat: 0.5 }; });   // (the far versions keep the pads flat: thin discs on a tall bare trunk, not domes)
-    crown(m, L, { ...(LO ? { card: LO === 2 ? 1.0 : 1.2, clump: LO === 2 ? 1.0 : 1.25, cover: 3.2 } : { k0: 1.35, d0: 1, minN: 3 }), leaf: 2, cardGain: 1.6, sat: 2, seed: 12 + v, cols: ['#3a6234', '#44703c', '#355a30', '#527a40'].map(C), cen: [0.2, 10.2, 0], R: [6.4, 3.0, 6.4], size: 1.1, kLow: 0.6, gain: 1.0, inside: 0.7, bias: 0.6, jit: 0.42 });
+    // The dense near sprays already shade the umbrella. Omit their
+    // buried centres and solid backing. The sparser middle level still
+    // needs the primary pads to keep the gaps between branches natural.
+    crown(m, L, { ...(LO ? { card: LO === 2 ? 1.0 : 1.2, clump: LO === 2 ? 1.0 : 1.25, cover: 3.2 } : { k0: 1.35, d0: 1, minN: 3 }), leaf: 2, core: LO ? .45 : 0, coreMin: 1.8, innerCutoff: LO ? 0 : .38, cardGain: 1.6, sat: 2, seed: 12 + v, cols: ['#3a6234', '#44703c', '#355a30', '#527a40'].map(C), cen: [0.2, 10.2, 0], R: [6.4, 3.0, 6.4], size: 1.1, kLow: 0.6, gain: 1.0, inside: 0.7, bias: 0.6, jit: 0.42 });
     return m.geo();
   },
   // Ficus macrophylla / magnolioides (the big dark trees of the squares and the avenues): a huge fluted trunk on flaring buttress roots that splits at once into heavy limbs, a very wide, dense, dark dome, aerial roots hanging
@@ -610,9 +613,10 @@ const BUILD = {
       for (const [p, d, L] of [[trunk[2], [0.75, 0.55, 0.2], 2.6], [trunk[1], [-0.8, 0.55, -0.3], 2.8], [trunk[3], [0.2, 0.9, -0.5], 1.6]]) { const e = add(p, mul(norm(d), L)); m.tube([p, e], [0.13, 0.06], 4, bark, { seed: 7 }); tips.push(e); }
       tips.push(trunk[3]);
     }
-    // thin, flat, slightly ragged pads at the ends of the branches: the sky shows between them
+    // The overlapping needle cards cover these small pads without
+    // 4 extra solids. Keep the backing on the sparsest distant crown.
     const L = tips.map((p, i) => ({ c: [p[0], p[1] + 0.45, p[2]], r: [(lo ? 2.1 : 1.9) - 0.25 * (i & 1), 0.8, lo ? 2.0 : 1.8], n: lo ? 2 : 3, flat: 0.45 }));
-    crown(m, L, { ...(LO ? {} : { k0: 1.1, d0: 0.75, minN: 3 }), leaf: lo ? undefined : 2, sat: lo ? 0 : 1, seed: 9, cols: ['#718f42', '#678640', '#779545', '#7e9b4a'].map(C), cen: [0.4, 6.0, 0.1], R: [3.2, 2.2, 3.2], size: lo ? 1.3 : 1.0, gain: 1.0, kLow: 0.65, bias: 0.4, cup: 0.45, jit: 0.45 });
+    crown(m, L, { ...(LO ? {} : { k0: 1.1, d0: 0.75, minN: 3 }), leaf: lo ? undefined : 2, core: LO === 2 ? .45 : 0, sat: lo ? 0 : 1, seed: 9, cols: ['#718f42', '#678640', '#779545', '#7e9b4a'].map(C), cen: [0.4, 6.0, 0.1], R: [3.2, 2.2, 3.2], size: lo ? 1.3 : 1.0, gain: 1.0, kLow: 0.65, bias: 0.4, cup: 0.45, jit: 0.45 });
     return m.geo();
   },
   plane_b() { return this.plane(1); },
