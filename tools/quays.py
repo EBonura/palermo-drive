@@ -104,6 +104,30 @@ def build(land, piers, pier_areas, sand_geoms, roads, log=print):
     return decks, walls_open, wall_all, ext
 
 
+# The Diga Foranea service road continues beyond the commercial harbour
+# zone. Use the mapped retaining walls as the outside of the two shoulders.
+# Top 2 sits just beneath the existing asphalt, so the road stays visible.
+# Flag 2 adds a seaward face without a second collider or mooring bollards.
+def outer_mole(i, j):
+    runs = {
+        (2, -3): (
+            [(1300, -1149.6), (1347.3, -1098.1), (1441.1, -1000)],
+            [(1300, -1120.9), (1357.9, -1063.5), (1417.5, -1000)]),
+        (2, -2): (
+            [(1441.1, -1000), (1500, -938.5)],
+            [(1417.5, -1000), (1454.1, -960.9), (1500, -914)]),
+        (3, -2): (
+            [(1500, -938.5), (1663.5, -769.2), (1685.7, -743.8)],
+            [(1500, -914), (1608.9, -802.2), (1650.4, -757.9),
+             (1642.9, -750.4), (1666.6, -726.6)])
+    }
+    if (i, j) not in runs:
+        return []
+    east, west = runs[i, j]
+    flags = '2' * (len(east)-1) + ('2' if i == 3 else '0') + '2' * (len(west)-1) + '0'
+    return [[QUAY_H, 2, 0, [v for pt in east+west[::-1] for v in pt], flags]]
+
+
 def tile_record(decks, walls, wall_all, i, j, T=500.0):
     """The 'quays' record of tile (i, j) or None."""
     from shapely.geometry import box
@@ -138,6 +162,7 @@ def tile_record(decks, walls, wall_all, i, j, T=500.0):
             for a, b in zip(c, c[1:]):
                 if math.hypot(b[0] - a[0], b[1] - a[1]) >= 0.4:
                     w_out.append([round(a[0], 1), round(a[1], 1), round(b[0], 1), round(b[1], 1), h])
+    d_out.extend(outer_mole(i, j))
     if not d_out and not w_out:
         return None
     return {"d": d_out, "w": w_out}

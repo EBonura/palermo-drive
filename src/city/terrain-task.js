@@ -249,6 +249,21 @@ export function terrainTask(p) {
 // the adjacent upper road down with it. Neither tile border moves.
 export function fitGroundMesh(pos,n,step,x0,z0) {
   dredgeDock(pos,n,step,x0,z0);
+  // The Diga Foranea deck covers this narrow diagonal at full detail.
+  // Dredge its render grid only. Leave coarse terrain in place when the
+  // detailed quay is absent, and keep the physical surface at quay height.
+  if (step === 5 && ((x0 === 1000 && z0 === -1500) ||
+      ((x0 === 1000 || x0 === 1500) && z0 === -1000))) {
+    for (let x = Math.max(x0,1305); x <= Math.min(x0+500,1695); x += step) {
+      const mid = -924.6 + (x-1500)*1.05;
+      const lo = Math.max(0,Math.ceil((mid-36-z0)/step));
+      const hi = Math.min(n-1,Math.floor((mid+36-z0)/step));
+      for (let j=lo; j<=hi; j++) {
+        const k = 3*(j*n+(x-x0)/step)+1;
+        pos[k] = Math.min(pos[k],-1.5);
+      }
+    }
+  }
   if (x0 === -7000 && z0 === -8000 && step === 5 && n === 101) {
     const east = 3 * (33*n + 99) + 1; // -6505, -7835
     const west = 3 * (28*n + 94) + 1; // -6530, -7860

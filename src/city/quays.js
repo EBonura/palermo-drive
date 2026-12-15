@@ -71,7 +71,7 @@ function carveQuays(x, z, y) {
     for (let i = 0; i < n; i += 2) {
       const j = (i + 2) % n, ax = p[i], az = p[i + 1], dx = p[j] - ax, dz = p[j + 1] - az, l2 = dx * dx + dz * dz || 1;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)), d = hh(x - ax - dx * t, z - az - dz * t);
-      if (d < best) { best = d; bw = r.flags.charCodeAt(i >> 1) === 49; bh = r.h; bb = r.blend; }
+      if (d < best) { best = d; bw = r.flags.charCodeAt(i >> 1) !== 48; bh = r.h; bb = r.blend; }
     }
   }
   if (inside > -1e8) return inside;
@@ -182,11 +182,28 @@ export function buildQuayMeshes(key, tile) {
     const pts = pairs(r.p).map(p => new THREE.Vector2(p[0], p[1])), tri = THREE.ShapeUtils.triangulateShape(pts, []);
     if (!tri.length) continue;
     const offset = deck.p.length / 3;
-    for (const p of pts) deck.point(p.x, r.h + .02, p.y, up, p.x / 4, p.y / 4);
+    // The outer mole also carries an asphalt strip at the driving grade.
+    const deckY = r.h + (r.top === 2 ? -.035 : .02);
+    for (const p of pts) deck.point(p.x, deckY, p.y, up, p.x / 4, p.y / 4);
     for (const [i, j, k] of tri) {
       const a = pts[i], b = pts[j], c = pts[k];
       const flip = (b.y - a.y) * (c.x - a.x) - (b.x - a.x) * (c.y - a.y) < 0;
       deck.index.push(offset + i, offset + (flip ? k : j), offset + (flip ? j : k));
+    }
+  }
+  // Retaining walls on the Diga Foranea already carry collision and
+  // coping. Close only the exposed face below the deck, down to sea level.
+  for (const r of t.rings) {
+    if (r.top !== 2) continue;
+    for (let i = 0; i < r.flags.length; i++) {
+      if (r.flags[i] !== '2') continue;
+      const j = (i + 1) % r.flags.length;
+      const x = r.p[i*2], z = r.p[i*2+1], u = r.p[j*2], v = r.p[j*2+1];
+      const len = hh(u-x, v-z), base = wall.p.length / 3;
+      const nn = [(v-z)/len, 0, (x-u)/len];
+      wall.point(x, -2, z, nn, 0, 0); wall.point(u, -2, v, nn, len/4, 0);
+      wall.point(u, r.h+.02, v, nn, len/4, .905); wall.point(x, r.h+.02, z, nn, 0, .905);
+      wall.index.push(base, base+2, base+1, base, base+3, base+2);
     }
   }
   // the walls: stone face from the deck to the sea floor, coping along the top, bollards

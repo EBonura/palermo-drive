@@ -1604,6 +1604,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (t.want < 2) return;
     t.stage = 'masksRound'; yield* neighbourMasks(t);
     if (t.want < 2) return;
+    // Cover the dredged ground before revealing it, including during
+    // sliced uploads. A downgrade keeps the deck until coarse land returns.
+    t.stage = 'quays';
+    if (!t.parts.quays && tileQuays(t.k)) {
+      const qg = buildQuayMeshes(t.k);
+      if (qg) yield* place(t, 'quays', qg);
+    }
+    if (t.want < 2) return;
     t.stage = 'terrainFull'; const terrain = yield* terrainMesh(t, 1);
     t.stage = 'structures'; yield* prepareTileStructures(t.k);
     t.stage = 'terrainPlace'; yield* place(t, 'terrain', terrain);
@@ -1626,7 +1634,6 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (t.want < 2) { if (mk) disposeObj(mk); return; }
       if (mk) yield* place(t, 'paint', mk);
     }
-    t.stage = 'quays'; { const qg = buildQuayMeshes(t.k); if (qg) yield* place(t, 'quays', qg); }
     t.stage = 'fences'; { const fg = yield* buildFences(cityIn(t).reduce((f, l) => l.clearFences ? l.clearFences(f) : f, t.data.fences), t.k, t.data); if (t.want < 2) { if (fg) disposeObj(fg); dropFences(t.k); return; } if (fg) yield* place(t, 'fences', fg); }   // (a landmark may leave out the fences across its way in: the stadium's gate)
     t.stage = 'tram'; { const tg = buildTram(t.data.tram, t.k); if (tg) yield* place(t, 'tram', tg); }
     t.stage = 'tracks'; { const tr = yield* buildTracks(t); if (tr) yield* place(t, 'tracks', tr); }
@@ -1819,9 +1826,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (t.fade) endTileFade(t.fade, false);
     hooks.occ?.drop(t);
     onTileDrop(t.k); emit('drop', t);
-    const keepFull = detachFull(t); setPart(t, 'quays', null); disposeQuayMeshes(t.k); setPart(t, 'fences', null); setPart(t, 'tram', null); dropFences(t.k); setPart(t, 'streetsHi', null); setPart(t, 'paint', null); setPart(t, 'tracks', null); t.woodTrees = null;
+    const keepFull = detachFull(t); setPart(t, 'fences', null); setPart(t, 'tram', null); dropFences(t.k); setPart(t, 'streetsHi', null); setPart(t, 'paint', null); setPart(t, 'tracks', null); t.woodTrees = null;
     unregisterPhysics(t); t.paintMasks = null; t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null; t.hasFull = false; t.masked = false; t.treesReal = false;   // (the props of the tile go with the drop event: its blobs come back)
-    if (t.lod === 2 || !t.parts.bldLow || t.parts.terrain?.userData.cut) {
+    if (t.lod === 2 || t.parts.quays || !t.parts.bldLow || t.parts.terrain?.userData.cut) {
       if (yield* ensureData(t)) {
         if (!t.parts.bldLow) { t.stage = 'downgrade:buildings'; yield* place(t, 'bldLow', yield* lowBuildings(t)); }
         t.stage = 'downgrade:terrain';
@@ -1829,6 +1836,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         t.pvf = null;
       }
     }
+    setPart(t, 'quays', null); disposeQuayMeshes(t.k);
     t.stage = 'downgrade:finish';
     if (keepFull) settleFull(t, keepFull);
     t.lod = 1;

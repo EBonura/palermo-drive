@@ -17,7 +17,8 @@ export const TREE_CLEAR = [
 // Diga Foranea's final straight, from the end of the existing harbour
 // exclusions to the outer tip. Bare concrete in Esri World Imagery (z18).
 // Follow the outer edge, where the survey places a row of phantom trees.
-for (let i = 0; i <= 12; i++) TREE_CLEAR.push([1323 + 30 * i, -1123 + 31.5 * i, 25]);
+const mole = Array.from({length: 13}, (_,i) => [1323 + 30*i, -1123 + 31.5*i, 25]);
+TREE_CLEAR.push(...mole);
 // The lists grow to thousands of circles once the railways add a corridor along every track, and every tree, bollard and weed of every tile asks, so a list is looked up through a 32 m grid
 // (rebuilt when the list has grown): inAny(list, x, z, from) says whether a circle of the list at index `from` or later holds the point.
 const GRID = 32, IDX = new Map();
@@ -36,5 +37,5 @@ export const treeClearedBase = (x, z) => { if (inAny(TREE_CLEAR, x, z)) return t
 export const treeCleared = (x, z) => treeClearedBase(x, z) || cemCleared(x, z);   // (the cemeteries plant their own cypresses: src/props/cemetery-props.js)   // + the dance floor of the rave and its track (src/events/rave-ground.js), and the yard of the landfill mission (src/events/discarica-ground.js)
 // Ground the 2D weeds of src/props/props.js keep off as well (the canes at the foot of a wall, the tufts of the lots): [x, z, radius]. A landmark that draws tended ground adds its circles
 // (the stage, the pit and the stand of the Teatro di Verdura, src/landmarks/lmc-verdura.js). The weeds take no random numbers, so nothing else moves.
-export const WEED_CLEAR = [];
+export const WEED_CLEAR = mole.slice();
 export const weedCleared = (x, z) => inAny(WEED_CLEAR, x, z);

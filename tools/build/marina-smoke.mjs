@@ -51,12 +51,14 @@ try {
     scene.clear();
     hooks.ground = () => 0;
     let calls = 0, triangles = 0, bytes = 0, tiles = 0;
-    for (let x = 0; x <= 2; x++) for (let z = -1; z >= (x ? -7 : -5); z--) {
+    for (let x = 0; x <= 3; x++) for (let z = -1; z >= (x ? -7 : -5); z--) {
+      if (x === 3 && z !== -2) continue;
       const data = await fetch('/world/tiles/' + x + '_' + z + '.json').then(r => r.json());
       const key = (200 + x) * 1000 + 200 + z;
       registerQuays(data, key);
       const g = buildQuayMeshes(key);
       check(g && g.children.length <= 3 && buildQuayMeshes(key) === g, 'one batch per surface');
+      if (x === 3) check(g.children.length === 2 && !data.quays.w.length, 'no duplicate fixtures at lighthouse');
       calls += g.children.length; tiles++;
       let disposed = 0;
       for (const m of g.children) {
@@ -73,7 +75,8 @@ try {
       check(disposed === g.children.length && !g.parent, 'dispose tile exactly once');
       unregisterQuays(key);
     }
-    check(tiles === 19 && calls <= 54 && triangles < 49000 && bytes < 3200000, 'quay buffer and triangle budget');
+    // The lighthouse tile adds only a deck and a seaward face.
+    check(tiles === 20 && calls <= 56 && triangles < 49000 && bytes < 3200000, 'quay buffer and triangle budget');
     renderer.dispose();
     return { motor, sail, boats: marina.nBoats, tris, tiles, calls, triangles, bytes };
   });
