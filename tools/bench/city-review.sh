@@ -66,6 +66,7 @@ done
 check parked-buffers node tools/tests/parked-buffers.mjs
 check parked-pixels tools/release/withbrowser.sh node tools/bench/parked-pixels.mjs
 check wing-trails node tools/tests/wing-trails.mjs
+check tyre-smoke tools/release/withbrowser.sh node tools/tests/tyre-smoke.mjs
 for n in roadwear sea-splashes sea-wake barbera-details canotto-wash night-props; do
  check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs
 done
@@ -77,6 +78,7 @@ check garage-touch tools/release/withbrowser.sh node tools/bench/garage-cards.mj
 check tape-face tools/release/withbrowser.sh node tools/tests/tape-face.mjs
 check pub-notes node tools/tests/pub-notes.mjs
 check stadium-fruit node tools/tests/stadium-fruit.mjs
+check tile-drive node tools/tests/tile-drive.mjs
 check pub-canvas tools/release/withbrowser.sh node tools/tests/pub-canvas.mjs
 check venue-recovery tools/release/withbrowser.sh node tools/tests/venue-recovery.mjs
 check slap-art tools/release/withbrowser.sh node tools/tests/slap-art.mjs

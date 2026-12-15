@@ -2,6 +2,7 @@
 // Count route intersections in world grid coordinates, not camera visibility.
 import {readdirSync,readFileSync} from 'node:fs';
 import {SCENES} from './drives.mjs';
+import {tileDrive} from './tile-drive.mjs';
 const tiles=new Map();
 for(const file of readdirSync('world/tiles').filter(f=>/^-?\d+_-?\d+\.json$/.test(f))){
   const key=file.slice(0,-5),[x,z]=key.split('_').map(Number);
@@ -12,7 +13,7 @@ for(const file of readdirSync('world/tiles').filter(f=>/^-?\d+_-?\d+\.json$/.tes
   }
   const names=[...roads].sort((a,b)=>b[1]-a[1]).slice(0,3).map(r=>r[0]);
   const props=t.props?.items?.length||0,buildings=t.buildings.length;
-  tiles.set(key,{x,z,key,names,props,buildings,roads:t.roads.length,scenes:[]});
+  tiles.set(key,{x,z,key,names,props,buildings,candidate:tileDrive(t)?.name,roads:t.roads.length,scenes:[]});
 }
 for(const [id,{at,line}] of Object.entries(SCENES)){
   const p=line||at.slice(0,2);
@@ -37,6 +38,7 @@ for(const [id,{at,line}] of Object.entries(SCENES)){
 }
 const all=[...tiles.values()],roads=all.filter(t=>t.roads),covered=roads.filter(t=>t.scenes.length);
 const gaps=roads.filter(t=>!t.scenes.length).sort((a,b)=>b.props+b.buildings-a.props-a.buildings);
+console.error("Unmatched tiles with a potential sample",gaps.filter(t=>t.candidate).length);
 console.error(all.length,roads.length,covered.length,gaps.length,gaps.slice(0,5).map(t=>[t.key,t.names[0],t.props+t.buildings]));
 console.log(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Palermo Drive · District routes</title><style>
@@ -56,6 +58,7 @@ function show(){
     const mark=document.createElement(t.scenes.length?'em':'b');
     mark.textContent=tag;s.append(name+' · ',mark);
     p.textContent=t.buildings+' buildings, '+t.props+' prop items, '+t.roads+' road records. Tile centre ('+(500*t.x+250)+', '+(500*t.z+250)+').';
+    if(!t.scenes.length)p.textContent+=t.candidate?' Suggested short drive on '+t.candidate+'.':' Needs a custom approach.';
     d.append(s,p);list.append(d);
   }
 }

@@ -1,5 +1,7 @@
 // tools/release/withbrowser.sh node tools/bench/district-views.mjs <build> <output> [spot,...] [hour]
-import {mkdirSync,writeFileSync} from 'node:fs';
+// IDs may also be tile coordinates, e.g. -5_-18,-10_-19.
+import {tileDrive} from '../perf/tile-drive.mjs';
+import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
@@ -15,7 +17,11 @@ try{
   for(const id of (process.argv[4]||'villini,sperone,zen,brancaccio,arenella,uditore,cep,oreto,tn,sferra,foroFlight').split(',')){
     const p=await browser.newPage(),errors=[];
     try{
-      const {name,line,v,altitude}=SCENES[id];
+      const scene = /^-?\d+_-?\d+$/.test(id)
+        ? tileDrive(JSON.parse(readFileSync(new URL('../../world/tiles/'+id+'.json',import.meta.url))))
+        : SCENES[id];
+      assert.ok(scene?.line, 'No suitable driving segment for '+id);
+      const {name,line,v,altitude}=scene;
       const [x,z,u,w]=line, hour=Number(process.argv[5]||(shots.length%2?22:13));
       const at=[x,z,Math.atan2(u-x,w-z)];
       p.on('pageerror',e=>errors.push(e.message));
@@ -31,7 +37,30 @@ try{
       await p.evaluate(PAGE_DRIVER);
       await p.evaluate((...args)=>window.__drv.start(...args),line,v,altitude);
       await new Promise(r=>setTimeout(r,altitude?9500:2800));
-      const status=await p.evaluate(()=>window.__drv.status());
+      // Record transient physics states with the shot. An airborne pedestrian
+      // or overturned car in a still can otherwise look like a placement error.
+      const status=await p.evaluate(()=>{
+        const state=window.__drv.status(), p=window.__peds;
+        state.airbornePeople=[];
+        for(let i=0;i<(p?.N.n||0);i++)if(p.HOP[i]>.5)
+          state.airbornePeople.push([p.X[i],p.Z[i],p.HOP[i]]);
+        state.tumbling=(game.traffic?.debug?.vs||[]).filter(v=>v.fly)
+          .map(v=>[v.x,v.z,v.fly.y,v.roll,v.pitch]);
+        // Candidate overlaps only. A projected sprite can overlap the car
+        // without its feet ever entering the box. Ignore grazing contacts.
+        state.insideParked=[];
+        window.__props?.phys.debugFootNear(state.x,state.z,55,(kind,x,z,th,l,w,c)=>{
+          if(kind!=='box')return;
+          const sn=Math.sin(th), cs=Math.cos(th);
+          for(let i=0;i<(p?.N.n||0);i++){
+            if(p.ST[i]>2)continue;
+            const dx=p.X[i]-x,dz=p.Z[i]-z;
+            const depth=Math.min(w*.5-Math.abs(dx*cs-dz*sn),l*.5-Math.abs(dx*sn+dz*cs));
+            if(depth>.1)state.insideParked.push({i,x:p.X[i],z:p.Z[i],model:c.model,depth});
+          }
+        });
+        return state;
+      });
       const file=id+'-'+hour+'.jpg';
       await p.screenshot({path:resolve(out,file),quality:91});
       console.log(id,hour,status.dist,errors.length);
