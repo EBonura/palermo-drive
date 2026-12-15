@@ -28,7 +28,7 @@ try{
       const [x,z,u,w]=line, hour=Number(process.argv[5]||(shots.length%2?22:13));
       const at=[x,z,Math.atan2(u-x,w-z)];
       p.on('pageerror',e=>errors.push(e.message));
-      p.on('console',m=>{if(m.type()==='error'&&/shader|WebGL/i.test(m.text()))errors.push(m.text())});
+      p.on('console',m=>{if(m.type()==='error'&&/shader|WebGL|\[world\] task/i.test(m.text()))errors.push(m.text())});
       await p.setViewport({width:844,height:390,deviceScaleFactor:2,isMobile:true,hasTouch:true});
       await p.evaluateOnNewDocument(()=>{
         let seed=42;
