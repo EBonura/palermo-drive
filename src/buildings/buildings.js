@@ -19,6 +19,7 @@ import { PUB_ROUTES } from '../streetlife/pub-routes.js';
 import { PLINTH_RAILS, T, LAYERS, LID, GROUP_SPAN, GMAP, UPGRP, paintLayer, releaseLayerCanvases } from './atlas-layers.js';   // the painters of the wall atlas (they run in the work pool's workers too)
 import { PHOTO_COL } from './photo-colours.js';
 import { SCHOOL_IDS } from './schools-ids.js';   // the buildings of the school plots: school ground floors (src/landmarks/lmc-schools.js)
+import { atlasPlan } from './atlas-plan.js';
 import { MIPS, newMips, mipLayer, flipInto, applyAtlasChunk } from './atlas-task.js';
 import { workersDrawLikePage } from '../workers/probe.js';
 import { makeClutter, HABIT, CLUTTER } from './clutter.js';
@@ -64,18 +65,18 @@ function* paintAtlas(data, mips, only) {   // only: the numbers of the layers to
   }
   cv.width = cv.height = 0; releaseLayerCanvases();   // the painters' canvases: made again if a lost GL context paints the atlas again
 }
-// The same atlas painted by the work pool: slices of ATLAS_SLICE layers go to the idle workers and come back as finished pixels (and mip levels) to be copied into place; the main thread only waits.
-// It waits on the promise of the slices: handed that, the scheduler of the world leaves this task alone until they are back (src/city/world.js runTasks). Asking every turn whether they were back kept the
-// scheduler on this task for the whole of the building time of each frame, and the tiles behind it got none until the atlas was done.
-const ATLAS_SLICE = 8;
+// Pool and page write disjoint layers. Keep the per-layer scheduler
+// yields and wait for outstanding work before any whole-atlas retry.
 function* paintAtlasInPool(data, mips) {
-  let failed = null; const mine = [], jobs = [];
-  for (let from = 0; from < LAYERS.length; from += ATLAS_SLICE) {
-    jobs.push(workPool.run('atlas', { from, to: Math.min(from + ATLAS_SLICE, LAYERS.length), mips: !!mips }).then(r => {
+  let failed = null;
+  const mine = [], plan = atlasPlan(LAYERS);
+  const jobs = plan.jobs.map(({from,to}) =>
+    workPool.run('atlas', { from, to, mips: !!mips }).then(r => {
       applyAtlasChunk(data, mips, r);
       mine.push(...r.left);
-    }).catch(e => { failed = e; }));
-  }
+    }).catch(e => { failed = e; })
+  );
+  if (plan.page.length) yield* paintAtlas(data, mips, plan.page);
   yield Promise.all(jobs);
   if (failed) return false;
   if (mine.length) yield* paintAtlas(data, mips, mine.sort((a, c) => a - c));   // the layers a worker's canvas would not draw like the page's: text and clipping

@@ -33,14 +33,17 @@ const PAGE = async mode => {
   else if (!(sameAsPage = pool.usesWorkers() && task.probeMatches(await pool.run('probe', {})))) { mainPaint(Array.from({ length: N }, (_, i) => i)); left.push(...Array(N)); }   // as the game does: no workers when this browser's OffscreenCanvas draws differently from the page's
   else {
     const jobs = [];
-    for (let from = 0; from < N; from += 8) jobs.push(pool.run('atlas', { from, to: Math.min(from + 8, N), mips: true }).then(r => {
+    const {atlasPlan} = await import((self.__BASE || '') + '/src/buildings/atlas-plan.js');
+    const plan = atlasPlan(LAYERS);
+    for (const {from,to} of plan.jobs) jobs.push(pool.run('atlas', { from, to, mips: true }).then(r => {
       task.applyAtlasChunk(data,mips,r);
       allocated += r.data.byteLength + r.mips.reduce((s,a)=>s+a.byteLength,0);
-      copied += (Math.min(from+8,N)-from-r.left.length)*(T*T*4+mips.reduce((s,m)=>s+m.w*m.w*4,0));
+      copied += (to-from-r.left.length)*(T*T*4+mips.reduce((s,m)=>s+m.w*m.w*4,0));
       left.push(...r.left);
     }));
+    mainPaint(plan.page);
     await Promise.all(jobs);
-    mainPaint(left);   // what the workers left for the main thread
+    mainPaint(left); left.push(...plan.page);   // what the workers left for the main thread
   }
   const ms = performance.now() - t0, hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
   const sha = async a => hex(await crypto.subtle.digest('SHA-256', a));

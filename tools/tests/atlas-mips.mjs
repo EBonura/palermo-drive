@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { T } from '../../src/buildings/atlas-layers.js';
+import { atlasPlan } from '../../src/buildings/atlas-plan.js';
+import { T, LAYERS } from '../../src/buildings/atlas-layers.js';
 import { applyAtlasChunk, mipLayer, newMips } from '../../src/buildings/atlas-task.js';
 
 // The WebGL sRGB array uses a 12-bit lookup on linear-light means.
@@ -56,3 +57,16 @@ for (const levels of [null, newMips(8)]) {
   }
 }
 console.log('PASS sparse worker layers with and without mipmaps');
+
+// No two threads may write the same atlas bytes. New unclassified
+// painters can still be returned in the worker's dynamic 'left' list.
+for (const layers of [LAYERS, [...LAYERS].reverse(), [{name:'g_arch'}], [{name:'new_layer'}]]) {
+  const {page,jobs}=atlasPlan(layers);
+  const indices=[...page];
+  for (const {from,to} of jobs) {
+    assert.ok(to>from && to-from<=8);
+    for (let i=from;i<to;i++) indices.push(i);
+  }
+  assert.deepEqual(indices.sort((a,b)=>a-b),layers.map((_,i)=>i));
+  assert.equal(page.length>0,layers.some(l=>l.name==='g_arch'));
+}
