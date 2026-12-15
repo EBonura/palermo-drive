@@ -99,7 +99,7 @@ function model(write) {
   return geo;
 }
 
-function hull(k, cabin) {
+function hull(k, cabin, motor) {
   return model(face => {
     // Clockwise in x,z, viewed from above. Bow is +z, with a little sheer.
     const rim = [[-.78,-1],[-1,.15],[-.8,.6],[0,1],[.8,.6],[1,.15],[.78,-1]];
@@ -114,6 +114,20 @@ function hull(k, cabin) {
       const a = 6+(i===6 ? 0 : deck[i][2]+1)*90;
       const b = 6+(i===6 ? 2 : deck[j][2]+1)*90;
       face(v(i,true,a),v(j,true,b),v(j,false,b),v(i,false,a));
+    }
+    // Raised, tilted outboard on the small open Costa Sud boats. Sample
+    // the existing dark engine cover and its silver highlight for the cap.
+    if (motor) {
+      const hood = [[-.19,-1.06],[-.19,-.87],[.19,-.87],[.19,-1.06]];
+      const cover = (i,top) => {
+        const [x,z] = hood[i];
+        return [x,top ? .86 : .46,z+(top ? -.05 : .06),k*64+32+x*20,top ? 139 : 146];
+      };
+      for (let i=0; i<4; i++) {
+        const j = (i+1)%4;
+        face(cover(i,false),cover(j,false),cover(j,true),cover(i,true));
+      }
+      face(...hood.map(([x,z])=>[x,.86,z-.05,k*64+32+x*20,136+20*(z+1)]));
     }
     if (!cabin) return;
     const glass = (i,high,u) => {
@@ -130,11 +144,14 @@ function hull(k, cabin) {
 }
 
 const hulls = [], decks = [];
+let registered = false;
 export function marinaPaint() {
+  if (registered) return;
+  registered = true;
   defMat('mnMarina',256,256,[1,1],paint,{roughness:.72});
 }
-export function moored(x,y,z,ry,len,beam,k,cabin,c) {
-  const geo = hulls[cabin ? 3 : k] ??= hull(k,cabin);
+export function moored(x,y,z,ry,len,beam,k,cabin,c,motor=false) {
+  const geo = hulls[cabin ? 3 : motor ? 4+k : k] ??= hull(k,cabin,motor);
   part('mnMarina',geo,{p:[x,y,z],s:[beam*.5,1,len*.5],ry,c,noao:true,uv:'keep'});
 }
 

@@ -9,6 +9,7 @@ const { outputFiles } = req('esbuild').buildSync({
   stdin: { contents: `
     export { OUT_MONDELLO_HARBOUR } from "./src/landmarks/lmc-out-mondello-harbour.js";
     export { MN_HARBOUR } from './src/landmarks/lmc-mondello.js';
+    export { OUT_EST } from './src/landmarks/lmc-out-est.js';
     export { hooks } from './src/core/core.js';
   `, resolveDir: process.cwd() },
   nodePaths: [path.resolve('tools/build/node_modules')], bundle: true, write: false, format: 'iife', globalName: 'study',
@@ -18,12 +19,14 @@ try {
   const p = await browser.newPage();
   await p.evaluate(() => { window.PALERMO_DATA = { bounds: [-10000, -10000, 10000, 10000] }; });
   await p.addScriptTag({ content: outputFiles[0].text });
-  const stats = await p.evaluate(() => {
+  const inspect = site => p.evaluate(site => {
     // Flat seabed keeps every berth available, including the shoreward ends.
     study.hooks.ground = () => -1;
     const shore = study.MN_HARBOUR.build();
     if (shore.children.some(m => /:(flat|mnTerra)/.test(m.name))) throw Error('Submerged quay furniture');
-    const build = study.OUT_MONDELLO_HARBOUR[0].build;
+    if (site === 'Bandita') study.hooks.ground = () => 1;
+    const build = site === 'Mondello' ? study.OUT_MONDELLO_HARBOUR[0].build
+      : study.OUT_EST.find(l => l.name.endsWith(site)).build;
     const { children, userData } = build();
     const marina = children.find(m => m.name.endsWith(':mnMarina'));
     const { index, attributes: { position, uv, normal } } = marina.geometry;
@@ -39,7 +42,8 @@ try {
         i += 3;
         continue;
       }
-      if (uv.getX(j) >= .75 || uv.getY(j) < 1-152/256) continue;
+      // First point of a deck fan, excluding the outboards on the same atlas.
+      if (uv.getX(j) >= .75 || Math.abs(uv.getY(j)*256-108) > .1) continue;
       if (normal.getY(j) < .85) throw Error('Reversed or tilted deck');
       const rim = [0,1,2,5,8,11,14].map(k => point(i+k));
       if (position.getY(at(i+5)) < .46) throw Error('Bow must be raised');
@@ -53,9 +57,13 @@ try {
         return Math.hypot(x-a-u*t,z-b-v*t);
       }));
     }
+    let atPier = 0;
     for (const deck of decks) {
-      if (Math.abs(edgeDistance(deck[0])-.3) > .01 || edgeDistance(deck[3]) < 1)
-        throw Error('Stern must face the pier with 30cm of clearance at '+deck[0]);
+      if (site !== 'Mondello' && edgeDistance(deck[0]) > 5) continue;
+      atPier++;
+      const gap = site === 'Mondello' ? .3 : .56;
+      if (Math.abs(edgeDistance(deck[0])-gap) > .01 || edgeDistance(deck[3]) < 1)
+        throw Error('Stern must face the pier with clearance at '+deck[0]);
     }
     // A separating axis between each pair of convex hulls rules out adjacent
     // boats clipping, including at opposite ends of different pontoons.
@@ -74,13 +82,20 @@ try {
     if (marina.material !== rebuilt.material) throw Error('Marina sheet recreated');
     if (!position.array.every((v,i) => v === rebuilt.geometry.attributes.position.array[i])) throw Error('Berths changed on reload');
     const { width, height } = marina.material.map.image;
-    return { boats: decks.length, draws: children.length, triangles: userData.tris, width, height };
-  });
-  console.log(stats);
-  assert.equal(stats.draws, 2);
-  assert.ok(stats.boats >= 125);
-  assert.ok(stats.triangles <= 5500);
-  assert.deepEqual([stats.width, stats.height],[256,256]);
+    return { site, atPier, boats: decks.length, draws: children.length, triangles: userData.tris, width, height };
+  }, site);
+  for (const site of ['Mondello','Erasmo','Bandita']) {
+    const stats = await inspect(site);
+    console.log(stats);
+    assert.deepEqual([stats.width, stats.height],[256,256]);
+    const [draws,boats,atPier,tris] = {
+      Mondello: [2,137,137,5500], Erasmo: [1,24,8,664], Bandita: [1,26,0,832],
+    }[site];
+    assert.equal(stats.draws, draws);
+    assert.equal(stats.boats,boats);
+    assert.equal(stats.atPier,atPier);
+    assert.ok(stats.triangles <= tris);
+  }
 } finally {
   await browser.close();
 }

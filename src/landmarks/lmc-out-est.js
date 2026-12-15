@@ -15,6 +15,7 @@
 // 3. A row of palms beside the depot's road, the walls of two plots the map draws as tall buildings (Oreto, Trinacria Gas) and the sewage treatment plant of Acqua dei Corsari: see the notes above each.
 //    Looked at and not built: Stand Florio (already in src/landmarks/round2/lmc-r2-x1.js), the Ospedale Buccheri La Ferla (in the hospital data of src/landmarks/schools-data.js), the church of San Gaetano
 //    in Brancaccio and the old bathing establishments (no name for them in the map data and no photo found).
+import { marinaPaint, moored, walkway } from './mondello-boats.js';
 import * as THREE from 'three';
 import { bx, cyl, part, prism, defMat, begin, end, groundY, initShared, noiseDots, RNG, palm } from './lmc-kit.js';
 import { TREE_CLEAR } from '../props/tree-clear.js';
@@ -197,34 +198,57 @@ function buildRoccellaStation() {
 // ---- the small harbours of the Costa Sud (round 6, read off the Esri aerial: nothing here is seen from the road, the street photos along Via Messina Marine never face the water)
 // Sant'Erasmo (Mapillary night photos 4324472447591940, 381029886745052, 260973975845833 on the quay: pale paved deck, a low white parapet lit from inside, small open boats on pontoons and stern-to the quay):
 // two pontoons and the moored boats in the basin (the quay, its wall and parapet and the mole were already right in the streamed ground: a first try at a mole with rubble looked cruder than that and was dropped).
-// Bandita (aerial only, 518089382547293 shows the lot behind it): the small boats drawn up on the hard west of the mole (also left as the ground has it). Boat positions are the white dots of the aerial, about 3 m; the sizes are guesses (4 to 6.5 m open boats), no names, no cabins, no masts.
-const HB_HULLS = ['#f0ede4', '#f0ede4', '#f4f1e8', '#e9e4d6', '#2f5f9e', '#f0ede4', '#c9482f', '#f2efe6', '#3d7f93', '#e8d9b0'];
-function boat(x, z, yaw, len, c, y0) {
-  const w = len * 0.17, pl = [[-0.7, -0.5], [-1, -0.2], [-1, 0.15], [-0.45, 0.45], [0, 0.5], [0.45, 0.45], [1, 0.15], [1, -0.2], [0.7, -0.5]], co = Math.cos(yaw), si = Math.sin(yaw);
-  prism('flat', pl.map(([u, v]) => [x + u * w * co + v * len * si, z - u * w * si + v * len * co]), y0 - 0.3, y0 + 0.4, { c, noao: true });
+// Open blue, white and pale green boats, raised outboards and the
+// hauled-out groups along the Bandita hard. Positions approximate.
+// https://palermo.italiani.it/il-nuovo-look-del-porticciolo-di-santerasmo/
+// https://www.robertolabarbera.it/images/articoli/porticciolo-bandita-palermo-2024.webp
+const SKIFFS = [[2,'#faf6eb'],[0,'#e8ecff'],[2,'#b6ecea'],[1,'#f6eddf'],[2,'#fffcf1']];
+function skiff(rn, x, y, z, yaw, len, motor) {
+  const [coat,tint] = SKIFFS[Math.floor(rn()*SKIFFS.length)];
+  moored(x,y,z,yaw,len,len*.34,coat,false,tint,motor);
 }
 function buildErasmo() {
-  mats(); begin(0);
+  marinaPaint(); begin(0);
   const rn = RNG(6101);
-  // two pontoons
-  for (const [x0, z0, x1, z1] of [[1556, 211, 1582, 197], [1575, 242, 1603, 228]]) {
-    const L = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(-(z1 - z0) / L, (x1 - x0) / L), M = new THREE.Matrix4().makeRotationY(ang).setPosition((x0 + x1) / 2, 0, (z0 + z1) / 2);
-    bx('flat', M, -L / 2, L / 2, -0.1, 0.35, -0.8, 0.8, { c: '#c9c4b6', noao: true });
+  // The aerial dots were too imprecise at the two floating docks. Snap
+  // those boats to berth axes and leave room for the outboard at the stern.
+  for (const [x,z,u,v] of [[1556,211,1582,197],[1575,242,1603,228]]) {
+    const L = Math.hypot(u-x,v-z), tx = (u-x)/L, tz = (v-z)/L;
+    for (let i=0; i<6; i++) {
+      const d = (i+.5)*L/6;
+      walkway(x+tx*d,-.1,z+tz*d,Math.atan2(tx,tz),1.6,.45,L/6,false,i===0,i===5);
+    }
+    for (const [along,side,motor] of [[9,-1,true],[14,1,false],[19,-1,false],[23,1,true]]) {
+      const len = 4+rn()*2, inset = (1.36+len/2)*side;
+      const bx = x+tx*along-tz*inset, bz = z+tz*along+tx*inset;
+      if (groundY(bx,bz) > .15) continue;
+      skiff(rn,bx,-.12,bz,Math.atan2(-tz*side,tx*side),len,motor);
+    }
   }
-  const BO = [[1561.6, 215, 1.2], [1565.5, 200, 0.4], [1569, 197, 2.1], [1575, 206.6, 0.9], [1582.5, 231, 5.2], [1586, 243.6, 4.4], [1590, 236, 5.6], [1593.5, 226.6, 4.8], [1594, 221.5, 4.2],
-    ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => [1500 + k * 5.6, 280.5 + (k % 2) * 0.6, 3.14]),
-    [1501, 289.5, 0.5], [1499, 302, 2.4], [1508, 327, 1.1], [1533, 326, 3.9], [1537, 315, 0.2], [1548, 327, 5.0], [1548, 314, 2.9]];
-  for (const [x, z, yaw] of BO) { if (groundY(x, z) > 0.15) continue; boat(x, z, yaw, 4 + rn() * 2.5, HB_HULLS[(rn() * HB_HULLS.length) | 0], 0); }
-  return end('Porticciolo di Sant\'Erasmo');
+  // Bow to the stone quay near the cafe, then a few at anchor.
+  for (let i=0; i<9; i++) {
+    const x = 1500+i*5.6, z = 280.5+i%2*.6;
+    if (groundY(x,z) <= .15) skiff(rn,x,-.12,z,Math.PI,4+rn()*2,i!==4);
+  }
+  for (const [x,z,yaw] of [[1501,289.5,.5],[1513,302,2.4],[1508,327,1.1],[1533,326,3.9],[1537,315,.2],[1548,327,5],[1548,314,2.9]]) {
+    if (groundY(x,z) <= .15) skiff(rn,x,-.12,z,yaw,4+rn()*2,false);
+  }
+  return end("Porticciolo di Sant'Erasmo");
 }
 function buildBandita() {
-  mats(); begin(0);
+  marinaPaint(); begin(0);
   const rn = RNG(6102);
+  // Loose ranks down the hard. Separate each row by more than the full
+  // hull length and reject steep or wet patches at either end of a hull.
   let n = 0;
-  for (let tries = 0; tries < 400 && n < 26; tries++) {   // the hard west of the mole, drawn up in loose rows
-    const x = 4851 + rn() * 62, z = 1897 + rn() * 62, g = groundY(x, z);
-    if (g < 0.35 || g > 3.5 || (x > 4895 && z < 1915)) continue;
-    boat(x, z, (rn() < 0.7 ? 0.55 : 2.0) + (rn() - 0.5) * 0.9, 3.4 + rn() * 2.6, HB_HULLS[(rn() * HB_HULLS.length) | 0], g + 0.25); n++;
+  for (let row=0; row<5 && n<26; row++) for (let i=0; i<10 && n<26; i++) {
+    const x = 4859+4.2*i+rn()*.7+[3,0,-4,3,0][row], z = 1911+row*8.5+rn()*2.3;
+    const yaw = Math.PI-.18+(row%2)*.34+.36*(rn()-.5), len = 3.7+rn()*2.1;
+    const a = groundY(x,z-len*.43), b = groundY(x,z+len*.43), g = groundY(x,z);
+    const lo = Math.min(a,b,g), hi = Math.max(a,b,g);
+    if (lo < .35 || hi > 3.5 || hi-lo > .32 || rn() < .2) continue;
+    skiff(rn,x,lo+.15,z,yaw,len,false);
+    n++;
   }
   return end('Porticciolo della Bandita');
 }
