@@ -1,4 +1,4 @@
-// tools/release/withbrowser.sh node tools/bench/ground-views.mjs dist-stg
+// tools/release/withbrowser.sh node tools/bench/ground-views.mjs dist-stg [--air]
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -7,14 +7,19 @@ const puppeteer = createRequire(new URL('../build/package.json', import.meta.url
 const browser = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: true, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu'] });
 const { server, port } = await startServer(resolve(process.argv[2]), '');
 try {
-  for (const at of ['1434,243.9,-2.61','17.5,0,0','-3033,-10177,-1.07','-2743,-1678,3']) {
+  const air = process.argv.includes('--air');
+  const city = air ? ['1092,-163,-2.61','932,-344,-2.61'] : ['1434,243.9,-2.61','17.5,0,0'];
+  for (const at of [...city,'-3033,-10177,-1.07','-2743,-1678,3']) {
     const page = await browser.newPage();
     await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await page.goto(`http://127.0.0.1:${port}/?play&debug&help=0&cloud=off&p2p=off&time=13&weather=clear&at=${at}`);
     await page.waitForFunction(() => window.game?.lean && !document.querySelector('#loading:not(.gone)'), { timeout: 90000 });
     await new Promise(r => setTimeout(r, 4500));
-    const result = await page.evaluate(() => {
+    const result = await page.evaluate(elevated => {
       const { renderer: r, camera, scene, lean } = game, gl = r.getContext();
+      // Fixed elevated camera for repeated bounds comparisons. For actual
+      // motion use gpucost.mjs waste --spots foroFlight --cam 0 --metres 530.
+      if (elevated) { camera.position.y += 16; camera.updateMatrixWorld(true); }
       const data = lean.debug.leaves().filter(o => /^(hills|far)_/.test(o.name) && o.userData.leanRuns).map(o => {
         const u = o.userData, coarse = o.name.startsWith('far_'), box = u.leanBox;
         const wide = coarse ? null : u.leanSub.slice();
@@ -27,7 +32,7 @@ try {
       const original = r.renderBufferDirect;
       let count;
       r.renderBufferDirect = function(c, s, g, m, o, group) {
-        if (count && c === camera && /^(far|hills)_/.test(o.name)) {
+        if (count && c === camera && (elevated ? /^far_/ : /^(far|hills)_/).test(o.name)) {
           const runs = o.userData.leanRuns;
           if (runs) {
             count.draws += runs.n;
@@ -68,7 +73,7 @@ try {
       }
       r.renderBufferDirect = original;
       return { before, after, changed, max, unstable, coarse: data.filter(d=>d.coarse).length };
-    });
+    }, air);
     console.log(at, JSON.stringify(result));
     assert.ok(result.coarse && result.after.triangles && result.after.triangles <= result.before.triangles);
     assert.ok(result.max <= 4 && result.unstable < 1000);

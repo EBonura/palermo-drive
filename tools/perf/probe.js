@@ -454,7 +454,23 @@
         post({ ab: await ab(step.v, on, step.rounds || 3, step.n || 16, step.warm || 10), pr: R.getPixelRatio() });
       }
       if (step.do === 'partcheck') post(await partcheck(step.points || 40, step.terrainOnly));
-      if (step.do === 'idpass') post(await idpass());
+      if (step.do === 'idpass') {
+        if (!P.scene) post(await idpass());
+        else {
+          window.__installDrive();
+          try {
+            sync = false;
+            window.__drv.start(P.scene.line, P.scene.v, P.scene.altitude);
+            const deadline = performance.now() + 60000;
+            while (window.__drv.status().dist < P.metres) {
+              if (performance.now() > deadline) throw Error('Route did not reach ' + P.metres + ' m');
+              await frame();
+            }
+            sync = true;
+            post({ pose: window.__drv.status(), ...await idpass() });
+          } finally { window.__drv.stop(); }
+        }
+      }
       if (step.do === 'eval') { await frame(); post({ eval: await (new Function('G', 'R', 'S', 'THREE', 'gl', 'return (async () => {' + step.js + '})()'))(G, R, S, THREE, gl) }); }
       if (step.do === 'diff') post(await diff(step.v, step.shots, step.points));
       if (step.do === 'shot') { R.setPixelRatio(step.spr || pr0); for (let i = 0; i < 6; i++) await frame(); post({ shot: R.domElement.toDataURL('image/jpeg', 0.85) }); }

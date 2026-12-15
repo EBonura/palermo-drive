@@ -8,6 +8,7 @@
 //   node tools/perf/gpucost.mjs aa [--spots qc] [--k 4] [--pairs 2]                                   # MSAA on against off: separate pages (a context attribute), alternated
 //   node tools/perf/gpucost.mjs shots --out <dir> [--spots qc] [--times 12,20]                         # JPEGs at the iPhone's pixel ratio for comparing the look
 //   node tools/perf/gpucost.mjs diff --v gate,vogel [--spots qc] [--times 12,18.5,23] [--out dir] [--points 30]   # the same instant drawn with and without a variant: pixel differences (--points: at random places on the roads round the spot)
+//   node tools/perf/gpucost.mjs waste --spots foroFlight --cam 0 --metres 530  # profile a moving route at distance
 //   node tools/perf/gpucost.mjs waste [--spots qc] [--top 45]                                          # each object in a flat colour: triangles drawn against pixels that reach the screen
 //   node tools/perf/gpucost.mjs eval --js file [--spots qc]                                            # a snippet run in the settled page (G, R, S, THREE, gl), its result as JSON
 //   node tools/perf/gpucost.mjs partcheck [--spots qc] [--points 40] [--terrain-only]                                   # random road places: only the parts in view against every part, pixels that differ
@@ -125,6 +126,12 @@ async function page(port, spot, plan, { q = '', attr = null, settle = 8000, limi
     at = routeStart(route);
     fs.writeFileSync(probe, `(${drivePage})(${JSON.stringify(route)},${+arg('secs', 24)},${settle},${PAGE_DRIVER},${measureFrames},${!!arg('reveal', false)})`);
     q += '&cloud=off';
+  } else if (MODE === 'waste' && arg('metres', '')) {
+    const scene = SCENES[spot], metres = Number(arg('metres', ''));
+    if (!scene?.line || !Number.isFinite(metres) || metres <= 0) throw Error('Expected a driving route and positive --metres');
+    at = routeStart(scene);
+    q += '&cloud=off';
+    fs.writeFileSync(probe, `window.__PROBE = ${JSON.stringify({...cfg, scene, metres})}; window.__installDrive = ${PAGE_DRIVER};\n` + fs.readFileSync(path.join(HERE, 'probe.js'), 'utf8'));
   } else fs.writeFileSync(probe, `window.__PROBE = ${JSON.stringify(cfg)};\n` + fs.readFileSync(path.join(HERE, 'probe.js'), 'utf8'));
   const url = `http://127.0.0.1:${port}/?help=0&play&at=${at}&fixres&debug&p2p=off&cam=${arg('cam', 1)}${/(^|&)time=/.test(q + '&' + Q) ? '' : '&time=' + arg('time', 12)}${Q ? '&' + Q : ''}${q ? '&' + q : ''}`;
   const out = [];
@@ -184,7 +191,9 @@ try {
     }
     if (MODE === 'waste') {
       const m = await page(port, spot, [{ do: 'idpass', pr: 1 }]), o = m.find(x => x.idpass);
+      if (!o && arg('metres', '')) throw Error('No moving sample for ' + spot);
       if (o) {
+        if (o.pose) console.log('  route', JSON.stringify(o.pose));
         console.log(`  ${o.w}x${o.h}, ${o.drawn} draws, ${o.trisAll} triangles, ${o.idpass.reduce((a, r) => a + r.shaded, 0)} vertices (three's count: whole meshes), of which meshes sorted by part draw ${Math.round(o.runTris || 0)} of their ${Math.round(o.runWhole || 0)} triangles; sky or empty ${o.background} % of the pixels`);
         const sum = key => o.idpass.reduce((n,row) => n + row[key],0);
         console.log('  GL submissions excluding shadows',sum('submittedCalls'),'draws,',sum('submitted'),'triangles');

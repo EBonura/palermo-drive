@@ -430,3 +430,11 @@ The second argument of city-review is optional. Without an older renderer it run
 ### Final check of the revised asphalt
 
 Rebuilt with the changes in f4db6dde and ran city-review.sh with the comparison renderer. All 77 checks passed. At 22:00 in the game, Mac WebKit drove Via Uditore and Foro Italico toward Porta Felice at 60 FPS with peaks of 32 and 29 ms. The flight at the same hour averaged 59.74 FPS with a 72 ms frame near (1360,117). The previous renderer invocation took 4 ms. The CPU timing peak was 14 ms. This leaves the cause unresolved. Two 22-second night flight repeats averaged 59.98 and 59.99 FPS with peaks of 29 and 31 ms. No script errors across these five runs. Physical iPhone frame pacing, especially flight and heat after sustained play, remains unverified.
+
+### Elevated terrain and moving submissions
+
+The coarse ground now contracts partial kilometre blocks to the remaining rows and columns when hills or streaming remove cells. Recompute conservative extrema over the remaining rectangle using the uploaded grid's float precision. Fully populated blocks still use cached extrema. No index ordering, surface, clipping distance or level thresholds changed.
+
+- `node tools/bench/coarse-ground.mjs` checked 224,363 cell occurrences under six visibility masks.
+- `tools/release/withbrowser.sh node tools/bench/ground-views.mjs "$BUILD"` and the same command with `--air` compare the render against full fallback chunks and wide hill bounds. Zero changed or unstable pixels across 32 street and 32 raised views. The elevated pass counts only coarse ground. Old versus new totals across those raised views were 916,958 versus 900,368 submitted triangles and 542 versus 526 draws. Different page loads can vary in streamed content.
+- `node tools/perf/gpucost.mjs waste --root "$BUILD" --spots foroFlight --cam 0 --metres 530 --time 13 --top 110` starts a winged route before sampling the main pass. Omit the distance for the parked test. The colour-ID pass measures coverage at 844×390 and excludes shadows from GL counts. Use drive mode separately for timing.
