@@ -15,6 +15,7 @@ import { streetFinish } from '../vehicles/street-finish.js';
 // A vehicle stopped behind something that is not going to move (the lapa standing still, a double-parked car, a bus at its stop) goes round it when there is room (planOt).
 import { distanceMesh, vehicleTier, vehicleSpan, budgets } from '../vehicles/detail.js';
 import * as THREE from 'three';
+import { activePools } from './active-pools.js';
 import { driverGrid, GRID_MIN } from './driver-grid.js';
 import { shadowReach, trafficView } from './shadow-view.js';
 import { proj, freeCanvas, weldModel } from '../core/core.js';
@@ -307,7 +308,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     return false;
   }
   const coaches=coachMaterials(MAT), wheels=wheelMaterials(MAT);
-  const CAP = MAXV + 16, MESH = {}, tiers = {}, pools = [];
+  const CAP = MAXV + 16, MESH = {}, tiers = {}, pools = activePools();
   for (const name of Object.keys(MODELS)) {
     // The theft and remote-player paths still consume the original triangle
     // lists. Only the street pool uses an indexed copy. The weld replaces
@@ -321,7 +322,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     m.count = 0; m.intersectsFrustum = intersectsTraffic; m.castShadow = true; m.receiveShadow = true;
     m.userData.seats = MODELS[name].userData.seats || null; m.userData.crew = MODELS[name].userData.crew || 0;   // a car whose cabin shows: where its people sit and who they are (writeInstances)
     m.userData.viewMaterial = MAT;
-    m.name = 'traffic_' + name; scene.add(m); MESH[name] = m; pools.push(m);
+    m.name = 'traffic_' + name; scene.add(m); MESH[name] = m;
     const levels = tiers[name] = [m];
     m.userData.span = vehicleSpan(m.geometry);
     // Reuse a batch wherever two budgets choose the same geometry. Signs,
@@ -342,7 +343,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       far.userData.viewMaterial = MAT;
       far.userData.seats = m.userData.seats;
       far.userData.crew = m.userData.crew;
-      scene.add(far); levels.push(far); pools.push(far);
+      scene.add(far); levels.push(far);
     }
     if(source.attributes.hitch){
       for(const pool of new Set(levels)) bindCoachPool(pool,coaches,CAP);
@@ -1324,7 +1325,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     attr.needsUpdate = true;
   }
   function writeInstances(cam, sunDir, loose) {
-    for (const m of pools) m.count = 0;
+    pools.begin();
     const cull = !!cam && !loose;
     // The people in the cars whose cabin shows (src/vehicles/cabin.js): sprites of the crowd (src/streetlife/pedestrians.js occupant), ALWAYS sprites, written here from the matrix
     // just written, for the cars the camera sees within OCC_R. Nothing is kept for them: who is aboard is a hash of the vehicle's id. Not on the low tier.
@@ -1353,7 +1354,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const levels = tiers[v.ty.model];
       v.tier = cam ? vehicleTier(v.tier,levels[0].userData.span,px,py,pz,cam) : 0;
       const m = levels[v.tier]; if (m.count >= CAP) continue;   // (a model's pool is full: the vehicle is not drawn rather than written past the buffers)
-      const n = m.count++;
+      const n = pools.reserve(m);
       let rl = v.roll, pi = v.pitch || 0;
       if (v.rk) { const t = (performance.now() - v.rk.t0) / 1000; if (t > 1.6) v.rk = null; else { const w = Math.exp(-3 * t) * Math.sin(t * 14); rl += v.rk.a * w; pi += v.rk.p * w; } }   // rocking on its springs after a slap (nudge)
       const cr = Math.cos(rl), sr = Math.sin(rl), cp = Math.cos(pi), sp = Math.sin(pi), o = n * 16, A = m.instanceMatrix.array;
@@ -1386,12 +1387,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const O = m.userData.owner || (m.userData.owner = new Int32Array(CAP));   // (a colour only goes to the GPU when another vehicle takes the slot)
       if (O[n] !== v.id) { O[n] = v.id; const C = m.instanceColor.array; C[n * 3] = v.col.r; C[n * 3 + 1] = v.col.g; C[n * 3 + 2] = v.col.b; dirtySlot(m.instanceColor, n); }
     }
-    for (const m of pools) {
-      if (!m.count) continue;
-      const q=m.instanceMatrix, motion=m.geometry.attributes.wheelMotion;
-      q.clearUpdateRanges(); q.addUpdateRange(0,m.count*16); q.needsUpdate=true;
-      if(motion){ motion.clearUpdateRanges(); motion.addUpdateRange(0,m.count*2); motion.needsUpdate=true; }
-    }   // only the slots in use, and nothing for a model with no vehicle on the road
+    pools.upload();
     if (SIGN) { SIGN.count = MESH.bus.count; SIGN_O.count = MESH.busOld.count; SIGN_T.count = MESH.teamBus.count; }
     DECAL.count = MESH.apePol.count; CART_DECAL.count = MESH.carretto.count;
     if (occ) occ.occupantsEnd();
