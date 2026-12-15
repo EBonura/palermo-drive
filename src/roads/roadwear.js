@@ -21,6 +21,7 @@
 // shades the other, dark floor shaded by the sun side. No geometry goes below the road, so nothing z-fights.
 // Physics: collidePlayer() tests the lapa's wheels against the drawn outlines of the holes and calls vehicle.bump() plus a little
 // speed loss, yaw kick, forced two-wheel lean and loss of grip. Dynamic tyre marks come from car.skid (vehicle.js) and work anywhere.
+import { IRON, streetGrain, wearShader } from './ironwork.js';
 import * as THREE from 'three';
 import { pairs, rng, rasterMaskIter } from '../core/core.js';
 import { zoneAt } from '../city/districts.js';
@@ -77,7 +78,7 @@ class Mb {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, this.alpha ? 4 : 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    if (mat.map) g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.setIndex(this.i);
     g.computeBoundingSphere();
     const m = new THREE.Mesh(g, mat);
@@ -429,15 +430,10 @@ export function createRoadWear(env) {
   }
 
   // ---------- cell meshes ----------
-  const grain = (() => {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'), R = rng(31337);
-    g.fillStyle = '#eeeeee'; g.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 2400; i++) { const v = 205 + Math.floor(R() * 50); g.fillStyle = `rgb(${v},${v},${v - 3})`; const s = 1 + R() * 2; g.fillRect(R() * 128, R() * 128, s, s); }
-    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    return t;
-  })();
+  const grain = streetGrain();
   const po = (f, u) => ({ polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: u });
   const wearMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, roughness: 0.92, metalness: 0, ...po(-4, -8) });
+  wearMat.onBeforeCompile = wearShader;
   const waterMat = new THREE.MeshStandardMaterial({ color: COL.water, roughness: 0.12, metalness: 0.4, envMapIntensity: 0.6, ...po(-5, -10) });
   const markMat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 1, metalness: 0, ...po(-6, -12) });
 
@@ -543,13 +539,16 @@ export function createRoadWear(env) {
     for (let i = 0; i < n - 1; i++) { const a = ids[i * 2], b = ids[i * 2 + 1], c = ids[i * 2 + 2], d = ids[i * 2 + 3]; B.t(a, c, b); B.t(b, c, d); }
   }
 
-  function quad(B, cx, cz, rot, hl, hw, c0, c1, jit, R, k = 1, y = 0) {   // rectangle with jittered corners, colour fades c0 -> c1 along its length
-    const c = Math.cos(rot), s = Math.sin(rot), ids = [];
-    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-      const la = a * hl + (jit ? (R() - 0.5) * jit : 0), lb = b * hw + (jit ? (R() - 0.5) * jit : 0), x = cx + c * la - s * lb, z = cz + s * la + c * lb;
-      ids.push(B.v(x, gy(x, z) + y, z, 0, 1, 0, a < 0 ? c0 : c1, k));
+  function drain(B,m) {
+    const c = Math.cos(m.rot), s = Math.sin(m.rot), first = B.nv;
+    for (let i=0;i<4;i++) {
+      const u=i&1, v=i>>1, a=(u-.5)*.92, b=(v-.5)*.54;
+      const x=m.x+c*a-s*b, z=m.z+s*a+c*b;
+      const id=B.v(x,gy(x,z),z,0,1,0,COL.mhCover[0]);
+      B.uv[2*id]=-IRON-u;
+      B.uv[2*id+1]=v;
     }
-    B.t(ids[0], ids[2], ids[1]); B.t(ids[0], ids[3], ids[2]);
+    B.t(first,first+2,first+1); B.t(first+1,first+2,first+3);
   }
 
   function buildCell(cell) {
@@ -564,21 +563,26 @@ export function createRoadWear(env) {
     for (const c of cell.cracks) if (c.q < qf) strip(B, c.pts, 3, (i, p) => p[i * 3 + 2] * 0.6, COL.crack);
     for (const m of cell.mhs) {
       if (m.q > qf) continue;
-      const R = rng(m.seed);
       if (m.grate) {
-        quad(B, m.x, m.z, m.rot, 0.46, 0.27, COL.mhGap, COL.mhGap, 0, R, 1);
-        for (let b = 0; b < 4; b++) { const o = -0.34 + b * 0.227; const c = Math.cos(m.rot), s = Math.sin(m.rot); quad(B, m.x + c * o, m.z + s * o, m.rot, 0.045, 0.23, COL.mhFrame, COL.mhFrame, 0, R, 1, 0.005); }
+        drain(B,m);
       } else {
-        const n = 8, ring = [], outer = [], inner = [];
+        const n = 12, ring = [], outer = [], inner = [];
         for (let i = 0; i < n; i++) {
-          const a = TAU * i / n + 0.3, ox = Math.cos(a), oz = Math.sin(a), sf = ox * SUNH[0] + oz * SUNH[1];
+          const a = TAU * i / n + m.rot, ox = Math.cos(a), oz = Math.sin(a), sf = ox * SUNH[0] + oz * SUNH[1];
           const gap = m.sunk ? 0.15 + 0.1 * m.dep * 10 : 0.07;
           outer.push(B.v(m.x + ox * m.r * (1 + gap), gy(m.x + ox * m.r * (1 + gap), m.z + oz * m.r * (1 + gap)), m.z + oz * m.r * (1 + gap), m.sunk ? -ox * 0.6 : 0, 1, m.sunk ? -oz * 0.6 : 0, COL.mhGap, 1 - (m.sunk ? 0.3 * sf : 0)));
           inner.push(B.v(m.x + ox * m.r, gy(m.x + ox * m.r, m.z + oz * m.r) + 0.004, m.z + oz * m.r, 0, 1, 0, COL.mhFrame, 1 - (m.sunk ? 0.25 * sf : 0)));
-          ring.push(B.v(m.x + ox * m.r * 0.78, gy(m.x + ox * m.r * 0.78, m.z + oz * m.r * 0.78) + 0.006, m.z + oz * m.r * 0.78, 0, 1, 0, COL.mhCover[i & 1], 1 - (m.sunk ? 0.2 * sf : 0)));
+          // The lip uses world-space grain. Give the cover its own
+          // boundary vertices so the shader never blends texture channels.
+          ring.push(B.v(m.x + ox*m.r, B.p[inner[i]*3+1], m.z + oz*m.r, 0, 1, 0, COL.mhCover[i&1], 1 - (m.sunk ? 0.2*sf : 0)));
+          const q=2*ring[i];
+          B.uv[q]=IRON+.5+.49*Math.cos(a-m.rot);
+          B.uv[q+1]=.5+.49*Math.sin(a-m.rot);
         }
         const cc = B.v(m.x, gy(m.x, m.z) + 0.006, m.z, 0, 1, 0, COL.mhCover[0], 0.9);
-        for (let i = 0; i < n; i++) { const j = (i + 1) % n; B.t(outer[i], inner[j], outer[j]); B.t(outer[i], inner[i], inner[j]); B.t(inner[i], ring[j], inner[j]); B.t(inner[i], ring[i], ring[j]); B.t(ring[i], cc, ring[j]); }
+        B.uv[2*cc]=IRON+.5;
+        B.uv[2*cc+1]=.5;
+        for (let i = 0; i < n; i++) { const j = (i + 1) % n; B.t(outer[i], inner[j], outer[j]); B.t(outer[i], inner[i], inner[j]); B.t(ring[i], cc, ring[j]); }
       }
     }
     for (const b of cell.blots) {   // worn-away zebra paint
@@ -668,9 +672,13 @@ export function createRoadWear(env) {
 
   // ---------- dynamic tyre marks of the player's lapa: a capped ring of quads, fading out ----------
   const DN = 900, dpos = new Float32Array(DN * 4 * 3), dcol = new Float32Array(DN * 4 * 4), dnrm = new Float32Array(DN * 4 * 3), dbirth = new Float32Array(DN), dpeak = new Float32Array(DN);
-  const didx = new Uint16Array(DN * 6);
+  // Repeat just the indices. Even when the live ring crosses slot zero,
+  // the oldest through newest tyre marks are one contiguous draw.
+  const didx = new Uint16Array(DN * 12);
   for (let i = 0; i < DN; i++) { const b = i * 4; didx.set([b, b + 2, b + 1, b + 1, b + 2, b + 3], i * 6); for (let k = 0; k < 4; k++) { dnrm[(b + k) * 3 + 1] = 1; dcol[(b + k) * 4] = dcol[(b + k) * 4 + 1] = dcol[(b + k) * 4 + 2] = 0.03; } }
+  didx.copyWithin(DN * 6,0,DN * 6);
   const dgeo = new THREE.BufferGeometry();
+  dgeo.setDrawRange(0,0);
   dgeo.setAttribute('position', new THREE.BufferAttribute(dpos, 3).setUsage(THREE.DynamicDrawUsage));
   dgeo.setAttribute('normal', new THREE.BufferAttribute(dnrm, 3));
   dgeo.setAttribute('color', new THREE.BufferAttribute(dcol, 4).setUsage(THREE.DynamicDrawUsage));
@@ -680,6 +688,16 @@ export function createRoadWear(env) {
   let dhead = 0, dlive = 0, tNow = 0, fadeAcc = 0;
   const FADE0 = 20, FADE1 = 55;
   const wheels = [{ px: 0, pz: 0, has: false, t: 0, o: 0.66 }, { px: 0, pz: 0, has: false, t: 0, o: -0.66 }];
+  function dirtyRange(attr,i) {
+    // Offscreen updates can still be waiting for a renderer upload.
+    const pending=attr.updateRanges[0], start=i*4*attr.itemSize, count=4*attr.itemSize;
+    if (!pending) attr.addUpdateRange(start,count);
+    else {
+      const end=Math.max(start+count,pending.start+pending.count);
+      pending.start=Math.min(start,pending.start);
+      pending.count=end-pending.start;
+    }
+  }
   function marks(dt) {
     tNow += dt;
     const sn = Math.sin(car.th), cs = Math.cos(car.th), sk = car.skid || 0, speed = Math.abs(car.vf || 0);
@@ -697,6 +715,8 @@ export function createRoadWear(env) {
               const a = clamp(sk, 0, 1) * Math.min(1, 0.35 + w.t * 1.4) * 0.7;
               dpeak[i] = a; dbirth[i] = tNow;
               for (let k = 0; k < 4; k++) dcol[(b + k) * 4 + 3] = a;
+              dirtyRange(dgeo.attributes.position,i);
+              dirtyRange(dgeo.attributes.color,i);
               dgeo.attributes.position.needsUpdate = true; dgeo.attributes.color.needsUpdate = true;
             }
             w.px = x; w.pz = z;
@@ -706,16 +726,23 @@ export function createRoadWear(env) {
     }
     fadeAcc += dt;
     if (dlive && fadeAcc > 0.25) {   // fade old marks out
-      fadeAcc = 0; let any = false;
-      for (let i = 0; i < DN; i++) {
-        if (dpeak[i] <= 0) continue;
-        const age = tNow - dbirth[i], f = age < FADE0 ? 1 : age > FADE1 ? 0 : 1 - (age - FADE0) / (FADE1 - FADE0), a = dpeak[i] * f, b = i * 4;
-        if (f === 0) dpeak[i] = 0;
-        for (let k = 0; k < 4; k++) dcol[(b + k) * 4 + 3] = a;
-        any = true;
+      fadeAcc = 0;
+      const oldest=(dhead+DN-dlive)%DN;
+      let expired=0, changed=false;
+      for (let j=0;j<dlive;j++) {
+        const i=(oldest+j)%DN, age=tNow-dbirth[i];
+        if (age < FADE0) break;
+        if (age >= FADE1) { expired++; continue; }
+        const alpha=dpeak[i]*(FADE1-age)/(FADE1-FADE0);
+        for (let k=0;k<4;k++) dcol[i*16+k*4+3]=alpha;
+        dirtyRange(dgeo.attributes.color,i);
+        changed=true;
       }
-      if (any) dgeo.attributes.color.needsUpdate = true; else { dlive = 0; dmesh.visible = false; }
+      dlive-=expired;
+      if (changed) dgeo.attributes.color.needsUpdate=true;
+      if (!dlive) { dhead=0; dmesh.visible=false; }
     }
+    if (dlive) dgeo.setDrawRange(((dhead+DN-dlive)%DN)*6,dlive*6);
   }
 
   // ---------- physics: the lapa's wheels against the holes ----------
