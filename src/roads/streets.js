@@ -12,7 +12,7 @@ import { sliceOver } from '../core/slice.js';
 import { paintLawn } from '../city/lawn.js';
 import { gardenDraw, gardenPatch, GARDEN_REGION as GR } from '../city/gardens.js';
 import { isFastRoad, isLane, builtAt, fastAt } from './road-class.js';
-import { crossingHasPaint, paintRoadStrip, zebraLengthForRoad } from '../signage/markings.js';
+import { crossingHasPaint, goreChevron, paintedSpan, paintRoadStrip, zebraLengthForRoad } from '../signage/markings.js';
 import { zoneAt } from '../city/districts.js';   // (Monreale's old town: see oldTown)
 
 export const CURB = 0.15;
@@ -515,21 +515,24 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     for (const s of a) if (s.id !== id && distSeg(x, z, s) < s.hw + extra) return false;
     return true;
   };
-  const P = [], N = [], Cc = [];
-  let nq = 0;
+  const P = [], N = [], Cc = [], indices = [];
   const quad = (x0, z0, x1, z1, hw, shade) => paintRoadStrip(x0, z0, x1, z1, hw, groundY, 0.035, corners => {
-    for (const index of [0, 1, 2, 0, 2, 3]) {
-      P.push(...corners[index]);
+    // Both triangles have the same paint and normal. Share the diagonal
+    // vertices without welding neighbouring strokes of different wear.
+    const i = P.length / 3;
+    for (const p of corners) {
+      P.push(...p);
       N.push(0, 1, 0);
       Cc.push(PAINT.r * shade, PAINT.g * shade, PAINT.b * shade);
     }
-    nq++;
+    indices.push(i, i+1, i+2, i, i+2, i+3);
   });
   // a filled triangle of paint (x, z pairs), draped like the strips
   const tri = (a, b, c, shade) => {
     const e = 0.035, cr = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const i = P.length / 3;
+    indices.push(i, i+1, i+2);
     for (const q of cr < 0 ? [a, b, c] : [a, c, b]) { P.push(q[0], groundY(q[0], q[1]) + e, q[1]); N.push(0, 1, 0); Cc.push(PAINT.r * shade, PAINT.g * shade, PAINT.b * shade); }
-    nq++;
   };
   // a lane arrow at (x, z) for traffic along (ax, az): turns holds 0 (straight), 1 (right), -1 (left). 4.5 m long, the urban size of the Codice della Strada figures.
   const arrowAt = (x, z, ax, az, turns, shade) => {
@@ -838,7 +841,7 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
       if ((id & 31) === 31 && sliceOver()) yield;
     }
   }
-  // gore hatching: where a slip road leaves or joins a fast road the wedge between the two carriageways is painted with diagonal bars (the chevrons)
+  // Paired chevrons bounded by two white lines along the paved wedge.
   if (mask) for (let id = 0; id < roads.length; id++) {
     const lk = roads[id]; if (!(lk.k === 'motorway_link' || lk.k === 'trunk_link' || lk.k === 'primary_link') || lk.tn || lk.br || lk.p.length < 4) continue;
     for (const end of [0, 1]) {
@@ -846,38 +849,51 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
       let main = null, bd = 9;
       for (const s of grid.get(Math.floor(ex / cell) * 100003 + Math.floor(ez / cell)) || []) { const r = roads[s.id]; if (s.id === id || !fastRoad(r) || r.k.endsWith('_link')) continue; const d = distSeg(ex, ez, s); if (d < bd) { bd = d; main = s; } }
       if (!main) continue;
-      const lhw = cw(lk) / 2, mhw = main.hw, mdx = main.x1 - main.x0, mdz = main.z1 - main.z0, ml = Math.hypot(mdx, mdz) || 1, mtx = mdx / ml, mtz = mdz / ml;
-      // walk along the slip road away from the join, every 2.2 m
+      const lhw = cw(lk) / 2, trunk = segs.filter(s => s.id === main.id);
+      let last = null, joined = false;
+      const paint = g => {
+        const shade = .82 + .18*rng();
+        quad(g.ax, g.az, g.mx, g.mz, .21, shade);
+        quad(g.mx, g.mz, g.bx, g.bz, .21, shade);
+      };
+      // Walk along the slip road away from the join, every 3 m.
       const pts = []; for (let i = 0; i < p.length; i += 2) pts.push([p[i], p[i + 1]]); if (end) pts.reverse();
       let acc = 0, nextAt = 2, bars = 0;
       for (let i = 0; i + 1 < pts.length && acc < 70 && bars < 22; i++) {
         const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.05) continue;
-        for (; nextAt <= acc + L && bars < 22; nextAt += 2.4) {
+        for (; nextAt <= Math.min(70, acc + L) && bars < 22; nextAt += 3) {
           const u = (nextAt - acc) / L, x = a[0] + (b[0] - a[0]) * u, z = a[1] + (b[1] - a[1]) * u;
           // nearest point on the fast road and the gap between the two edges
-          let bm = null, dm = 1e9; for (const s of grid.get(Math.floor(x / cell) * 100003 + Math.floor(z / cell)) || []) { if (s.id !== main.id && roads[s.id] !== roads[main.id]) continue; const d = distSeg(x, z, s); if (d < dm) { dm = d; bm = s; } }
-          if (!bm) continue;
-          const gap = dm - mhw - lhw; if (gap < 0.9 || gap > 6.5) continue;
-          const tt = Math.max(0, Math.min(1, ((x - bm.x0) * mdx + (z - bm.z0) * mdz) / (ml * ml))), qx = bm.x0 + (bm.x1 - bm.x0) * tt, qz = bm.z0 + (bm.z1 - bm.z0) * tt;
-          const ux = (x - qx) / (dm || 1), uz = (z - qz) / (dm || 1);   // from the fast road toward the slip road
-          const sx = qx + ux * (mhw + 0.35), sz = qz + uz * (mhw + 0.35), fx = x - ux * (lhw + 0.35), fz = z - uz * (lhw + 0.35);   // inner edges of both carriageways
-          const sl = Math.min(gap * 0.9, 4), dirx = (mtx * (end ? -1 : 1)), dirz = (mtz * (end ? -1 : 1));
-          quad(sx, sz, fx + dirx * sl * 0.6, fz + dirz * sl * 0.6, 0.17, 0.82 + 0.18 * rng()); bars++;
+          let bm = null, dm = 1e9;
+          for (const s of trunk) {
+            const d = distSeg(x, z, s);
+            if (d < dm) { dm = d; bm = s; }
+          }
+          const g = bm && goreChevron(x, z, b[0]-a[0], b[1]-a[1], bm, lhw, mask);
+          // Only paint connected runs. Missing samples break both lines.
+          if (g && last && paintedSpan(last.ax,last.az,g.ax,g.az,mask) && paintedSpan(last.bx,last.bz,g.bx,g.bz,mask)) {
+            if (!joined) paint(last);
+            paint(g);
+            quad(last.ax,last.az,g.ax,g.az,.09,.9);
+            quad(last.bx,last.bz,g.bx,g.bz,.09,.9);
+            joined = true;
+            bars++;
+          } else joined = false;
+          last = g;
         }
         acc += L;
       }
     }
     if (sliceOver()) yield;
   }
-  if (!nq) return null;
-  const idx = new Uint32Array(P.length / 3); for (let i = 0; i < idx.length; i++) idx[i] = i;
+  if (!indices.length) return null;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3));
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(Cc), 3));
-  geo.setIndex(new THREE.BufferAttribute(idx.length < 65536 ? new Uint16Array(idx) : idx, 1));
+  geo.setIndex(indices);
   paintMat = paintMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
   const m = new THREE.Mesh(geo, paintMat); m.name = 'road_paint'; m.castShadow = false; m.receiveShadow = true; m.renderOrder = 2;
-  const g = new THREE.Group(); g.add(m); g.userData.tris = P.length / 9;
+  const g = new THREE.Group(); g.add(m); g.userData.tris = indices.length / 3;
   return g;
 }
