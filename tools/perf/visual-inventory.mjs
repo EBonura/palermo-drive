@@ -33,7 +33,7 @@ const { outputFiles } = buildSync({
     export { compactParked } from './src/props/parked-buffers.js';
     export { compactFurniture } from './src/props/furniture.js';
     export { weldModel } from './src/core/core.js';
-    export { PROP_MODELS } from './src/props/props.js';
+    export { PROP_MODELS, prepareProp } from './src/props/props.js';
     export { LAYERS } from './src/buildings/atlas-layers.js';
     export { leafAtlas } from './src/props/tree-detail.js';
   `,resolveDir:process.cwd()},
@@ -193,6 +193,24 @@ try {
     if(!census.onForoPath(1072.7,-192.4) || census.onForoPath(1078,-192.4))
       throw Error('Foro path mask');
     const foro={tiles:path.map(m=>measure(m.geometry)),joints};
+    // Prepare after the source census. This mutates the registry in
+    // place and can allocate separate meshes for distant parked vehicles.
+    const uploaded = new Map();
+    for (const [id,m] of Object.entries(census.PROP_MODELS)) {
+      if (!m.parked && !m.palette) continue;
+      const levels = census.prepareProp(id).streetLevels;
+      if (levels.length !== 6) throw Error('Missing projected tier '+id);
+      let previous = 3000;
+      props[id].projected = levels.map((g,tier) => {
+        const triangles = (g.index || g.attributes.position).count / 3;
+        if (!(triangles>0 && triangles<=previous)) throw Error('Invalid tier '+id+' '+tier);
+        previous = triangles;
+        if (uploaded.has(g)) return {triangles, sharedWith:uploaded.get(g)};
+        uploaded.set(g,id+'/'+tier);
+        const bytes = Object.values(g.attributes).concat(g.index||[]).reduce((n,a)=>n+a.array.byteLength,0);
+        return {triangles,bytes};
+      });
+    }
     return {props,layers,cards,market,foro};
   });
   assert.equal(new Set(data.layers).size,data.layers.length);

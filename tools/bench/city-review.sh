@@ -76,6 +76,7 @@ check cabin-cameras tools/release/withbrowser.sh node tools/bench/cabin-cameras.
 for n in remote-sheet heli ship beach-furniture lamp-hardware pedalo-geometry festino-cart furniture-atlas; do
  check "$n" tools/release/withbrowser.sh node tools/build/$n-smoke.mjs
 done
+check traffic-pools node tools/tests/traffic-pools.mjs
 check parked-buffers node tools/tests/parked-buffers.mjs
 check parked-pixels tools/release/withbrowser.sh node tools/bench/parked-pixels.mjs
 check wing-trails node tools/tests/wing-trails.mjs
