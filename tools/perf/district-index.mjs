@@ -6,6 +6,7 @@ import {SCENES} from './drives.mjs';
 import {sampleStreets} from './district-sample.mjs';
 import {tileDrive} from './tile-drive.mjs';
 const tiles=new Map();
+const bounds=JSON.parse(readFileSync('world/manifest.json')).bbox;
 for(const file of readdirSync('world/tiles').filter(f=>/^-?\d+_-?\d+\.json$/.test(f))){
   const key=file.slice(0,-5),[x,z]=key.split('_').map(Number);
   const t=JSON.parse(readFileSync('world/tiles/'+file));
@@ -15,7 +16,7 @@ for(const file of readdirSync('world/tiles').filter(f=>/^-?\d+_-?\d+\.json$/.tes
   }
   const names=[...roads].sort((a,b)=>b[1]-a[1]).slice(0,3).map(r=>r[0]);
   const props=t.props?.items?.length||0,buildings=t.buildings.length;
-  const drive=tileDrive(t);
+  const drive=tileDrive(t,bounds);
   const startsInside=!!drive && Math.floor(drive.line[0]/500)===x && Math.floor(drive.line[1]/500)===z;
   tiles.set(key,{x,z,key,names,props,buildings,candidate:drive?.name,startsInside,roads:t.roads.length,scenes:[]});
 }

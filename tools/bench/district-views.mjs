@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import {SCENES,PAGE_DRIVER} from '../perf/drives.mjs';
 import {startServer} from '../build/serve.mjs';
 const require=createRequire(resolve('tools/build/package.json'));
+const bounds=JSON.parse(readFileSync(new URL('../../world/manifest.json',import.meta.url))).bbox;
 const out=resolve(process.argv[3]);
 mkdirSync(out,{recursive:true});
 const browser=await require('puppeteer-core').launch({executablePath:process.env.PD_CHROME,headless:true,args:['--mute-audio','--use-angle=metal','--enable-gpu']});
@@ -18,7 +19,7 @@ try{
     const p=await browser.newPage(),errors=[];
     try{
       const scene = /^-?\d+_-?\d+$/.test(id)
-        ? tileDrive(JSON.parse(readFileSync(new URL('../../world/tiles/'+id+'.json',import.meta.url))))
+        ? tileDrive(JSON.parse(readFileSync(new URL('../../world/tiles/'+id+'.json',import.meta.url))),bounds)
         : SCENES[id];
       assert.ok(scene?.line, 'No suitable driving segment for '+id);
       const {name,line,v,altitude}=scene;
