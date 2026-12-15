@@ -154,22 +154,33 @@ export function createRemotes(env) {
   const seeded = str => { let h = 2166136261; for (const c of String(str)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822519); h = Math.imul(h ^ (h >>> 13), 3266489917); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; };
   // the player's own Autista when its 7 bytes came (src/online/appearance.js), else a look made up from the name
   const specFor = (look, name, manifest) => composer.cleanSpec((look && unpackLook(look, manifest)) || composer.randomSpec(seeded(name)));
+  // Keep the nine swing cells off the GPU until the first swing. A
+  // late swing composition must never re-upload the fifteen walking cells.
+  function personSheet(cells) {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 64 * cells, height: 64 });
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    return tex;
+  }
   function personModel(name, look) {
-    const FRAME = 64, CELLS = 24, canvas = Object.assign(document.createElement('canvas'), { width: FRAME * CELLS, height: FRAME });
-    const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+    const FRAME = 64, tex = personSheet(15);
     const S = FRAME * LPC_PX, geo = new THREE.PlaneGeometry(S, S).translate(0, S / 2 - LPC_GROUND * LPC_PX, 0), uv = geo.attributes.uv;
     const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, toneMapped: false });
     const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 3;
+    mesh.visible = false; // no blank sheet while the appearance is loading
     const root = new THREE.Group(); root.add(mesh);
-    let gone = false, walk = 0, lastT = 0, cell = -1, flip = null, swingAt = -1, canSwing = false;
+    let gone = false, walk = 0, lastT = 0, cell = -1, flip = null, swingAt = -1, swingMap = null;
     (async () => {
       composer = composer || await import('../garage/driver-compose.js'); const manifest = await composer.loadManifest();
-      const spec = specFor(look, name, manifest), out = await composer.compose(spec, { includeWalk: true }); if (gone) return;
-      const g = canvas.getContext('2d');
-      putDriverWalk(g, out.idle, out.walk);
-      tex.needsUpdate = true;
-      const hit = await composer.composeSlap(spec); if (gone || !hit) return;   // the swing's own cells, after the walking ones
-      hit.forEach((pose, ph) => putDriverPose(g, pose, 5 + ph)); canSwing = true; tex.needsUpdate = true;
+      const spec = specFor(look, name, manifest), out = await composer.compose(spec, { includeWalk: true, includeSeat: false }); if (gone) return;
+      putDriverWalk(tex.image.getContext('2d'), out.idle, out.walk);
+      mesh.visible = true;
+      const hit = await composer.composeSlap(spec); if (gone || !hit) return;
+      swingMap = personSheet(9);
+      const g = swingMap.image.getContext('2d');
+      hit.forEach((pose, ph) => putDriverPose(g, pose, ph));
     })().catch(e => console.warn('[online] walker sprite', e));
     const pose = ({ speed, t }) => {
       const dt = lastT ? Math.min(0.1, Math.max(0, t - lastT)) : 0; lastT = t;
@@ -179,10 +190,17 @@ export function createRemotes(env) {
       let dir = 1, fl = false; if (Math.abs(rel) < Math.PI / 4) dir = 0; else if (Math.abs(rel) > Math.PI * 3 / 4) dir = 2; else fl = rel > 0;
       let c = moving ? 3 + (Math.floor(walk * 4) % 4) * 3 + dir : dir;
       if (swingAt === 0) swingAt = t;
-      if (swingAt > 0) { const u = t - swingAt; if (u >= 0.34) swingAt = -1; else if (canSwing) c = CELLS - 9 + (u < 0.08 ? 0 : u < 0.255 ? 1 : 2) * 3 + dir; }
-      if (c !== cell || fl !== flip) { const u0 = c / CELLS, u1 = (c + 1) / CELLS, l = fl ? u1 : u0, rr = fl ? u0 : u1; uv.setXY(0, l, 1); uv.setXY(1, rr, 1); uv.setXY(2, l, 0); uv.setXY(3, rr, 0); uv.needsUpdate = true; cell = c; flip = fl; }
+      if (swingAt > 0) { const u = t - swingAt; if (u >= 0.34) swingAt = -1; else if (swingMap) c = 15 + (u < 0.08 ? 0 : u < 0.255 ? 1 : 2) * 3 + dir; }
+      if (c !== cell || fl !== flip) {
+        const hitting = c >= 15, cells = hitting ? 9 : 15, frame = hitting ? c - 15 : c;
+        // Fades temporarily replace the material with a clone. Keep both in sync.
+        mesh.material.map = mat.map = hitting ? swingMap : tex;
+        const u0 = frame / cells, u1 = (frame + 1) / cells, l = fl ? u1 : u0, rr = fl ? u0 : u1;
+        uv.setXY(0, l, 1); uv.setXY(1, rr, 1); uv.setXY(2, l, 0); uv.setXY(3, rr, 0);
+        uv.needsUpdate = true; cell = c; flip = fl;
+      }
     };
-    const model = fakeModel(root, [mesh], p => { pose(p); mesh.rotation.z = p.lean || 0; }, () => { gone = true; geo.dispose(); mat.dispose(); tex.dispose(); });
+    const model = fakeModel(root, [mesh], p => { pose(p); mesh.rotation.z = p.lean || 0; }, () => { gone = true; geo.dispose(); mat.dispose(); tex.dispose(); swingMap?.dispose(); });
     model.swing = () => { swingAt = 0; };
     return model;
   }
@@ -218,7 +236,7 @@ export function createRemotes(env) {
     if (r.livery !== liv || r.type !== vt || r.pk !== pk || !r.model) {
       const old = r.model;
       // (the old one comes off the street too: a person's and a street vehicle's dispose() only frees them, and the person was left standing where they had got in, for good)
-      if (old) { old.root.remove(...old.root.children.filter(c => c === r.tag || (r.bubble && c === r.bubble.sprite) || c === r.badge)); scene.remove(old.root); old.dispose(); r.fadeMats = null; r.seatTex?.dispose(); r.seatTex = null; r.seatFor = null; }
+      if (old) { old.root.remove(...old.root.children.filter(c => c === r.tag || (r.bubble && c === r.bubble.sprite) || c === r.badge)); scene.remove(old.root); clearFade(r); old.dispose(); r.seatTex?.dispose(); r.seatTex = null; r.seatFor = null; }
       r.livery = liv; r.type = vt; r.pk = pk;
       const own = () => vehicle.buildVehicleModel ? vehicle.buildVehicleModel({ type: special ? 'calessino' : vt, livery: special ? ALL_LIVERIES.calessino[0].id : lid, parts: special ? {} : parts || {} }) : vehicle.buildLapa(lid);
       r.model = vt === 'foot' ? personModel(name, look) : special ? streetModel(vt.slice(7), liv) || own() : own();   // a street model this game does not have: the lapa, as for any unknown vehicle
@@ -250,16 +268,27 @@ export function createRemotes(env) {
     r.far = far;
     if (far) {
       clearBubble(r); clearBadge(r); clearMark(r);
-      if (r.model) { scene.remove(r.model.root); r.fadeMats && r.fadeMats.forEach(([, , c]) => c.dispose()); r.fadeMats = null; if (r.model.dispose) r.model.dispose(); r.model = null; r.flames = null; r.seatTex?.dispose(); r.seatTex = null; r.seatFor = null; }
+      if (r.model) { scene.remove(r.model.root); clearFade(r); if (r.model.dispose) r.model.dispose(); r.model = null; r.flames = null; r.seatTex?.dispose(); r.seatTex = null; r.seatFor = null; }
       if (r.tag) { r.tag.material.map.dispose(); r.tag.material.dispose(); r.tag = null; }
       r.livery = -1; r.type = '';
     } else if (r.info) { r.alpha = 0; setInfo(r, ...r.info); }
   }
 
+  // A late appearance packet can replace a still-fading model. Restore
+  // shared materials before disposal or returning its parts to the pool.
+  function clearFade(r) {
+    if (!r.fadeMats) return;
+    for (const [mesh, original, clone] of r.fadeMats) {
+      mesh.material = original;
+      clone.dispose();
+    }
+    r.fadeMats = null;
+  }
+
   function applyAlpha(r) {
     const a = r.alpha;
     if (a >= 0.999) {
-      if (r.fadeMats) { for (const [m, o, c] of r.fadeMats) { m.material = o; c.dispose(); } r.fadeMats = null; }
+      clearFade(r);
     } else if (r.model) {
       if (!r.fadeMats) {
         r.fadeMats = r.model.meshes.map(m => { const o = m.material, c = o.clone(); if (m.customDepthMaterial && m.geometry.attributes.wheelPivot) { c.onBeforeCompile=o.onBeforeCompile; c.customProgramCacheKey=o.customProgramCacheKey; } c.userData.base = o.opacity; c.transparent = true; m.material = c; return [m, o, c]; });
@@ -276,7 +305,7 @@ export function createRemotes(env) {
     dying.push(r);
   }
   function dispose(r) {
-    r.fadeMats && r.fadeMats.forEach(([, , c]) => c.dispose()); r.fadeMats = null;
+    clearFade(r);
     if (r.model) { scene.remove(r.model.root); if (r.model.dispose) r.model.dispose(); }   // dispose: the shared template is free to go when nobody uses it
     r.seatTex?.dispose();
     if (r.tag) { r.tag.material.map.dispose(); r.tag.material.dispose(); }

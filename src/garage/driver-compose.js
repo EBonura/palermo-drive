@@ -208,10 +208,10 @@ export async function portrait(spec) {
 }
 
 // everything the screen needs for a spec: the seated person for the lapa (sit sheet, frame 2), and the standing one for the portrait (idle sheet, frame 0)
-export async function compose(spec, { includeWalk = false } = {}) {
+export async function compose(spec, { includeWalk = false, includeSeat = true } = {}) {
   const sp = cleanSpec(spec), st = stackOf(sp);
-  const [seated, standing] = await Promise.all([partsFor(sp, st, 'sit'), partsFor(sp, st, 'idle')]);
-  const sit = frames(sp, st, seated, 2), idle = frames(sp, st, standing, 0);
+  const [seated, standing] = await Promise.all([includeSeat ? partsFor(sp, st, 'sit') : null, partsFor(sp, st, 'idle')]);
+  const sit = seated && frames(sp, st, seated, 2), idle = frames(sp, st, standing, 0);
   if (!includeWalk) return { spec: sp, sit, idle };
   // The walk is only asked for when the player gets out on foot, so mid drive: one frame at a time, giving the screen back in between, instead of
   // twelve sheets laid over one another in one go (a frame of 120 ms on the phone test)
