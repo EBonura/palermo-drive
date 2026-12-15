@@ -1,3 +1,4 @@
+import { blocksThroughRoad } from './parking-clearance.js';
 import { compactParked } from './parked-buffers.js';
 import { DETAIL_ON } from '../render/detail-tex.js';
 import { compactFurniture, finishFurniture, sackTile } from './furniture.js';
@@ -3235,6 +3236,7 @@ function* generate(S, BUD) {
       if (!supportedSurface || nearWall(px, pz, 0.12)) return false;
     }
     if (occHit(x, z, L * 0.4) || occHit(x + hx * L * 0.3, z + hz * L * 0.3, 1) || occHit(x - hx * L * 0.3, z - hz * L * 0.3, 1)) return false;
+    if (blocksThroughRoad(x, z, hx, hz, sp.c, nearRoad)) return false;
     put(model, x, groundY(x, z), z, Math.atan2(hx, hz), 1, paint || burntCar(x, z) || carPaint(model));
     occAdd(x, z, L * 0.36); occAdd(x + hx * L * 0.3, z + hz * L * 0.3, 0.9); occAdd(x - hx * L * 0.3, z - hz * L * 0.3, 0.9);
     carCount++; return true;
