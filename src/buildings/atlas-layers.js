@@ -9,6 +9,7 @@ import { uniLayers } from './uni-facades.js';
 import { paintRoofKit } from './roof-kit.js';
 import { coppi, seamRoof, terraceJoints } from './roof-layers.js';
 import { coastalPainters, beachFront } from './coastal-layers.js';
+import { shopBay, spray } from './suburban-fronts.js';
 import { industrialPainters } from './industrial-layers.js';
 import { retailLayers } from './out-ovest-layers.js';
 import { rng } from '../core/rng.js';
@@ -888,7 +889,7 @@ function concrete(g, r, base = '#cfcdc6') {
   g.fillStyle = 'rgba(40,36,32,.3)'; g.fillRect(0, 0, 3, T); g.fillRect(0, T - 3, T, 3); // panel joints
 }
 const estate = estatePainters({ concrete, glazing, tapp, pwLaundry, acUnit, dishAt, leaf,
-  SH, reveal, rollShutter, tags, sillStain, dado });
+  SH, reveal, rollShutter, tags: (g, r, x, y, w) => spray(g, x + 21, y + 9, w / 160, '#29272a'), sillStain, dado });
 layer('zen_a', estate.ribbon);
 layer('zen_b', estate.loggia);
 layer('zen_stair', estate.stairs);
@@ -1366,76 +1367,61 @@ function subBase(g, r, band = 34) {   // render in the block's own colour (the v
   slabEdge(g, 0, 0, T, 12, '#e4d7c1');
   tools(g).ramp(0, 12, T, 54, '#422c2163', '#422c2100');
 }
-function tags(g, r, x, y, w, h, n = 2) {   // spray tags: a few quick strokes in one colour each
-  const cols = ['#1c1c22', '#2a4a8a', '#8a1f2a', '#1f6a3a', '#e8e4d8', '#6a2a7a'];
-  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
-  for (let i = 0; i < n; i++) {
-    g.strokeStyle = cols[(r() * cols.length) | 0]; g.globalAlpha = .55 + r() * .3; g.lineWidth = 2.5 + r() * 2.5;
-    let px = x + r() * w * .5, py = y + h * (.25 + r() * .5); g.beginPath(); g.moveTo(px, py);
-    for (let k = 0; k < 7; k++) { px += 6 + r() * w * .09; py += (r() - .5) * h * .45; py = Math.max(y + 6, Math.min(y + h - 6, py)); g.lineTo(Math.min(px, x + w - 4), py); }
-    g.stroke();
-  }
-  g.restore();
-}
-function meterBox(g, x, y) { g.fillStyle = '#b9b6ac'; g.fillRect(x, y, 26, 34); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x, y + 34, 26, 3); g.fillRect(x + 3, y + 4, 20, 1.5); g.fillStyle = '#6a6a66'; g.fillRect(x + 11, y + 34, 3, 60); }
 function drip(g, r, x, y) { g.fillStyle = 'rgba(70,58,44,.22)'; g.fillRect(x + 8, y + 26, 4, 50 + r() * 60); g.fillRect(x + 30, y + 26, 3, 20 + r() * 30); }   // the stain under an air conditioner
-function subShutter(col, o = {}) {
+function subShutter(type, colour) {
   return (g, r) => {
     subBase(g, r, 22);
-    const x = o.x ?? 26, w = o.w ?? 204, y = 76;
-    const { frame, box, ramp } = tools(g);
-    frame(x - 8, y - 10, w + 16, T - y + 14, '#d6d0c2');
-    if (o.up) { // crates inside a half-shuttered neighbourhood shop
-      ramp(x, y + 58, w, 122, '#261b13', '#b99367');
-      for (const sy of [150, 182]) {
-        box(x + 42, sy, w - 84, 24, '#231e19');
-        crateRow(g, r, x + 46, x + w - 36, sy, 24, PRODUCE);
-        box(x + 39, sy + 24, w - 78, 4, '#d1ad7a');
-      }
-      for (const sx of [x + 39, x + w - 92]) box(sx, y + 64, 53, 4, '#fff5cb');
-      box(x + 9, 218, 113, 38, '#533d27');
-      crateRow(g, r, x + 10, x + 124, 190, 31, PRODUCE);
-      crateRow(g, r, x + 10, x + 124, 217, 31, PRODUCE);
-      rollShutter(g, r, x, y, w, 58, col);
-    } else { rollShutter(g, r, x, y, w, T - y, col); if (o.tag !== 0) tags(g, r, x + 6, y + 30, w - 12, T - y - 50, o.tag ?? 2); }
-    frame(x - 2, y - 8, w + 4, 8, '#53504a');
-    ramp(x, y, w, 42, '#171210a8', '#17121000');
-    ramp(x, y, 14, T - y, '#1712108e', '#17121000', true);
-    if (o.sign) {
-      frame(x, 26, w, 34, o.sign);
-      lettering(g, o.up ? 'ORTOFRUTTA' : 'OFFICINA', x + w / 2, 43, 22, '#fff0db', w - 18);
-    }
-    else if (o.ac !== 0) { const ax = 30 + r() * 150; acUnit(g, ax, 30); drip(g, r, ax, 30); }
-    if (o.meter) meterBox(g, 6, 120);
-    if (o.note) {
-      const left = x + w * .3;
-      frame(left, y + 60, 72, 42, '#f5dc63');
-      lettering(g, 'AFFITTASI', left + 36, y + 74, 14, '#a92a21', 65);
-      box(left + 7, y + 84, 58, 3, '#413633');
-      box(left + 17, y + 91, 38, 3, '#413633');
+    shopBay(g, r, type, colour);
+    if (type === 'gate') {
+      stripedAwning(g, 17, 27, 222, 25, '#d9a43a', '#fff5cb');
+      tools(g).ramp(17, 55, 222, 34, '#271b147d', '#271b1400');
+    } else if (type === 'tags' || type === 'lease' || type === 'meter') {
+      const x = 30 + r() * 150;
+      acUnit(g, x, 30); drip(g, r, x, 30);
     }
   };
 }
 const SUBG = [
-  subShutter('#9a9c98', { tag: 2 }),
-  subShutter('#8a8c88', { sign: '#3a5a7a', tag: 1 }),
-  subShutter('#a4a6a0', { meter: 1, tag: 3 }),
-  subShutter('#55705c', { note: 1, tag: 1 }),
-  subShutter('#7b6a58', { tag: 2, ac: 0 }),
-  subShutter('#8e908a', { up: 1, sign: '#8a2a26' }),
-  (g, r) => {   // the door of the stair: bronze aluminium and glass in a marble surround, the entry phone, the number
+  subShutter('tags', '#9a9c98'),
+  subShutter('workshop', '#8a8c88'),
+  subShutter('meter', '#a4a6a0'),
+  subShutter('lease', '#55705c'),
+  subShutter('gate', '#7b6a58'),
+  subShutter('market', '#8e908a'),
+  (g, r) => {   // Recessed bronze-framed entrance with post boxes inside and a brass intercom.
     subBase(g, r);
-    const { frame, ramp } = tools(g);
-    frame(60, 56, 136, T - 56, '#d9d4c8');
-    frame(74, 72, 108, T - 72, '#4a3a2a');
-    glazing(g, 80, 78, 96, 160);
-    ramp(80, 78, 96, 47, '#1b150d99', '#1b150d00');
-    frame(124, 78, 8, 160, '#604931');
+    const { frame, ramp, box, line, oval } = tools(g);
+    frame(55, 56, 146, 200, '#d9d4c8');
+    frame(68, 66, 120, 183, '#413220');
+    ramp(75, 76, 106, 160, '#181411', '#987459');
+    for (let y = 188; y < 230; y += 10) box(74, y, 108, 3, '#d3b389');
+    for (const x of [75, 180]) line(x, 228, 128, 162, '#553621', 2);
+    box(99, 88, 58, 4, '#ffebbf');
+    for (const x of [85, 110]) for (let y = 118; y < 165; y += 12) {
+      frame(x, y, 22, 11, '#b89a72');
+      box(x + 3, y + 4, 15, 2, '#302717');
+    }
+    glazing(g, 75, 76, 106, 160);
+    ramp(75, 76, 106, 42, '#1b150d99', '#1b150d00');
+    for (const x of [73, 125, 175]) frame(x, 76, 7, 159, '#695035');
+    for (const y of [102, 164, 224]) frame(73, y, 109, 6, '#675238');
+    for (const x of [117, 135]) frame(x, 155, 5, 33, '#bf9b56');
     slabEdge(g, 47, 46, 162, 13, '#f2ead9');
-    g.fillStyle = '#4a3a2a'; g.fillRect(80, 150, 96, 5); g.fillStyle = '#c8b46a'; g.fillRect(126, 160, 4, 22);
-    g.fillStyle = '#b4b0a4'; g.fillRect(202, 120, 22, 44); g.fillStyle = '#2a2a2a'; for (let i = 0; i < 6; i++) g.fillRect(205, 124 + i * 6, 16, 3);   // entry phone
-    g.fillStyle = '#f0ece0'; g.fillRect(202, 84, 22, 18); g.fillStyle = '#1f3f6e'; g.fillRect(206, 89, 14, 8);   // house number
-    g.fillStyle = '#b9b4a6'; g.fillRect(56, T - 10, 144, 10); acUnit(g, 8, 28);
+    ramp(49, 59, 158, 21, '#342c2085', '#342c2000');
+    frame(207, 120, 24, 49, '#cbb379');
+    for (let i = 0; i < 7; i++) {
+      box(211, 124 + i * 6, 11, 4, '#eae1bf');
+      oval(225, 126 + i * 6, 1.7, 1.7, '#514433');
+    }
+    frame(207, 91, 24, 19, '#f0ece0');
+    // Reversed like the facade UV. Avoid a font dependency on this layer.
+    box(222, 96, 3, 11, '#24435f'); box(225, 97, 2, 2, '#24435f');
+    for (const y of [99, 104]) {
+      oval(216, y, 4, 3.7, '#24435f');
+      oval(216, y, 1.6, 1.6, '#f0ece0');
+    }
+    for (const y of [235, 246]) frame(56, y, 145, 10, '#b9b4a6');
+    acUnit(g, 8, 28);
   },
   (g, r) => {   // a flat on the ground floor: the blind half down behind an iron grate, an air conditioner, the gas pipe
     subBase(g, r, 44);
@@ -1444,7 +1430,16 @@ const SUBG = [
     for (const y of [112, 150, 186]) { g.beginPath(); g.moveTo(68, y); g.lineTo(176, y); g.stroke(); }
     acUnit(g, 186, 60); drip(g, r, 186, 60);
     g.fillStyle = '#d8b83a'; g.fillRect(34, 0, 4, T - 40); g.fillStyle = '#9a9a94'; g.fillRect(28, T - 70, 16, 22);   // yellow gas pipe and its meter
-    tags(g, r, 60, 206, 150, 40, 1);
+    const { box, ramp, frame, oval } = tools(g);
+    ramp(71, 92, 104, 24, '#171310b3', '#17131000');
+    frame(65, 196, 116, 7, '#d3cab7');
+    ramp(65, 203, 116, 12, '#271d137b', '#271d1300');
+    for (const y of [48, 118, 174]) frame(31, y, 10, 5, '#938879');
+    frame(21, 185, 31, 27, '#a9a695');
+    box(26, 189, 20, 7, '#443d31');
+    for (const x of [29, 34, 39, 44]) box(x, 191, 2, 3, '#eee9dd');
+    oval(36, 203, 4, 4, '#706c66');
+    spray(g, 117, 214, .5, '#342719');
   },
 ];
 SUBG.forEach((fn, i) => layer('g_sub_' + i, fn)); LID.g_sub = 200 + GROUPS.length; GROUP_SPAN.push([LID.g_sub_0, SUBG.length]); GROUPS.push('g_sub');
