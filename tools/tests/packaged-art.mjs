@@ -1,11 +1,16 @@
 // node tools/tests/packaged-art.mjs BUILD
 // Verify lossless sprite and surface maps, including RGB under transparent edges.
 import assert from 'node:assert/strict';
-import {readdirSync,statSync} from 'node:fs';
+import {readdirSync,statSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {createRequire} from 'node:module';
 const sharp=createRequire(new URL('../build/package.json',import.meta.url))('sharp');
 const root=join(process.argv[2],'assets');
+// The call card loads its pre-baked sheet by stable path with an
+// atlas version query. It bypasses the hashed PNG conversion below.
+const portraits = 'peds/lpc/portraits.webp';
+assert.ok(readFileSync(join(root,portraits)).equals(readFileSync(join('assets',portraits))),
+  'Packaged caller portraits differ from the source sheet');
 const suffix=/\.[0-9a-f]{10}\.webp$/;
 const maps=readdirSync(root,{recursive:true}).filter(path=>suffix.test(path));
 const expected=['peds/lpc/atlas','peds/lpc/garage','peds/lpc/tifosi','textures/sprites/scrub',
