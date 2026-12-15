@@ -66,15 +66,28 @@ export function layout(L, D, I) {
   for (const z of cz) for (const x of cx) pillars.push([x, z]);
   return { iz, pumps, pillars };
 }
+// Four outward-facing sides. No top hidden inside another panel or
+// between a support and the soffit, and no overlapping stripe at distance.
+function cladding(m, col, x0, x1, z0, z1, low, high, shade) {
+  m.quad(col, [x0,low,z1], [x1,low,z1], [x1,high,z1], [x0,high,z1], shade);
+  m.quad(col, [x1,low,z0], [x0,low,z0], [x0,high,z0], [x1,high,z0], shade);
+  m.quad(col, [x0,low,z0], [x0,low,z1], [x0,high,z1], [x0,high,z0], shade);
+  m.quad(col, [x1,low,z1], [x1,low,z0], [x1,high,z0], [x1,high,z1], shade);
+}
 function station(m, o) {
-  const { L, D, I, H, band, stripe, kiosk, ks } = o;
+  const { L, D, I, H, k, kiosk, ks } = o;
+  const [band, stripe] = SCHEMES[k];
   const x0 = -L / 2, x1 = L / 2, z0 = -D / 2, z1 = D / 2;
-  // the canopy: fascia band, stripe, grey roof and pale underside
-  m.frust(H - 0.42, [x0, z0, x1, z1], H + 0.2, [x0, z0, x1, z1], band, 0.85, 1);
-  m.frust(H - 0.08, [x0 - 0.02, z0 - 0.02, x1 + 0.02, z1 + 0.02], H + 0.08, [x0 - 0.02, z0 - 0.02, x1 + 0.02, z1 + 0.02], stripe, 0.9, 1);
-  m.frust(H + 0.2, [x0 + 0.1, z0 + 0.1, x1 - 0.1, z1 - 0.1], H + 0.27, [x0 + 0.1, z0 + 0.1, x1 - 0.1, z1 - 0.1], ROOF, 0.9, 1);
-  finish(m,"roof",5,1);
-  m.quad(UNDER, [x0, H - 0.41, z0], [x1, H - 0.41, z0], [x1, H - 0.41, z1], [x0, H - 0.41, z1], 1);
+  // Viale Regione Siciliana: pale casing around the yellow ribbon.
+  // https://assets.gds.it/2018/06/distributore-rapinato-800x800.jpg
+  const soffit = H-.42, top = H+.27;
+  const shell = k === 0 ? stripe : band, ribbon = k === 0 ? band : stripe;
+  cladding(m, shell, x0, x1, z0, z1, soffit, H-.12, .83);
+  cladding(m, ribbon, x0, x1, z0, z1, H-.12, H+.04, 1);
+  cladding(m, shell, x0, x1, z0, z1, H+.04, top, 1);
+  m.quad(ROOF, [x0,top,z1], [x1,top,z1], [x1,top,z0], [x0,top,z0]);
+  finish(m,"roof",1,1);
+  m.quad(UNDER, [x0,soffit,z0], [x1,soffit,z0], [x1,soffit,z1], [x0,soffit,z1]);
   finish(m,"ceiling",1,1);
   // Thin recessed fixtures, facing down, in two rows above the lanes.
   for (const x of [-L*.28,L*.28]) for (const z of [-D*.25,D*.25]){
@@ -90,8 +103,8 @@ function station(m, o) {
     finish(m,"pump",5);
   }
   for (const [x, z] of pillars) {
-    m.frust(0.17, [x - 0.4, z - 0.55, x + 0.4, z + 0.55], H - 0.42, [x - 0.4, z - 0.55, x + 0.4, z + 0.55], PILLAR, 0.82, 1);
-    finish(m,"pillar",5,0); finish(m,"pillar",5);
+    cladding(m, PILLAR, x-.4, x+.4, z-.55, z+.55, .17, soffit, .91);
+    finish(m,"pillar",4,0); finish(m,"pillar",4);
   }
   // the kiosk behind the canopy
   if (kiosk) {
@@ -162,7 +175,7 @@ export function* fuelSet(env, items, over) {
   for (const t of mine) {
     const sc = SCHEMES[t.k], base = env.gy(t.x, t.z), sub = new MB(), W = (lx, lz) => [t.x + lx * t.c + lz * t.s, t.z - lx * t.s + lz * t.c];
     sub.sheet=[];
-    station(sub, { L: t.L, D: t.D, I: t.I, H: t.H, band: sc[0], stripe: sc[1], kiosk: !!t.ki, ks: t.ki && { x: t.ki[0], z: t.ki[1], w: t.ki[2], d: t.ki[3], col: KIOSK[t.ki[4]] } });
+    station(sub, { L: t.L, D: t.D, I: t.I, H: t.H, k: t.k, kiosk: !!t.ki, ks: t.ki && { x: t.ki[0], z: t.ki[1], w: t.ki[2], d: t.ki[3], col: KIOSK[t.ki[4]] } });
     if (t.to) totem(sub, t.to[0], t.to[1], sc[0]);
     for (let i = 0; i < sub.p.length; i += 3) { const lx = sub.p[i], lz = sub.p[i + 2]; out.p.push(t.x + lx * t.c + lz * t.s, base + sub.p[i + 1], t.z - lx * t.s + lz * t.c); }
     out.c.push(...sub.c);

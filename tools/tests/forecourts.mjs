@@ -22,6 +22,7 @@ for(const t of FUEL_SITES){
   const {position:p,uv}=g.attributes;
   assert.equal(uv.count,p.count);
   const counts={};
+  let highestSupport=-Infinity, ceiling=Infinity;
   for(let i=0;i<g.index.count;i+=3){
     const j=g.index.getX(i),x=uv.getX(j)*512,y=(1-uv.getY(j))*256;
     if(x<0)continue;
@@ -31,14 +32,26 @@ for(const t of FUEL_SITES){
     });
     assert.ok(k);
     counts[k]=(counts[k]||0)+1;
+    if(k==='pillar'||k==='ceiling'||k==='roof'){
+      for(let a=i;a<i+3;a++){
+        const vertex=g.index.getX(a);
+        if(k==='pillar') highestSupport=Math.max(highestSupport,p.getY(vertex));
+        if(k==='ceiling') ceiling=Math.min(ceiling,p.getY(vertex));
+        if(k!=='pillar') assert.ok(g.attributes.normal.getY(vertex)*(k==='ceiling'?-1:1)>.999);
+      }
+    }
   }
+  assert.equal(counts.ceiling,2);
+  assert.equal(counts.roof,2);
+  assert.equal(highestSupport,ceiling,t.key);
   assert.equal(counts.pump,pumps.length*4);
   assert.equal(counts.pillar,pillars.length*8);
   assert.equal(counts.light,8);
   assert.equal(counts.rates||0,t.to?4:0);
   assert.equal(counts.window||0,t.ki?2:0);
   tris+=g.index.count/3;
-  old+=g.index.count/3-8+pumps.length*4+(t.to?32:0);
+  // Reconstruct the original station budget, including hidden caps and fascia overlap.
+  old+=g.index.count/3+4+2*pillars.length-8+pumps.length*4+(t.to?32:0);
   bytes+=g.index.array.byteLength+Object.values(g.attributes).reduce((n,a)=>n+a.array.byteLength,0);
 }
 console.log({sites:FUEL_SITES.length,old,tris,oldBytes:old*108,bytes});
