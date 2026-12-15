@@ -49,8 +49,12 @@ function sampleCandidates(bits, x0, z0, W, H, k, step) {
   const pad = 0.5 + 1e-9;
   for (let i = 0; i < bits.length; i++) {
     if (!bits[i]) continue;
-    // Width need not be a multiple of eight. Split a byte crossing a row.
-    for (let p = i * 8, end = Math.min(p + 8, W * H); p < end;) {
+    // Process consecutive occupied bytes as a single interval. Split it
+    // at each row boundary, even when rows end in the middle of a byte.
+    let p = i * 8;
+    while (bits[i + 1]) i++;
+    const end = Math.min((i + 1) * 8, W * H);
+    while (p < end) {
       const z = Math.floor(p / W), x = p - z * W, n = Math.min(W - x, end - p);
       const a = Math.max(0, Math.ceil((x0 + x / k) / step - pad) - gx0);
       const b = Math.min(cols - 1, Math.floor((x0 + (x + n) / k) / step + pad) - gx0);
