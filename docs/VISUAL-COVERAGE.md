@@ -887,3 +887,14 @@ The full review on app.995050222f passed 155 checks. The three additional checks
 - The gallery now plots the captured position on the 500 m road grid. Choose a 2 km block to restrict the gallery. Verified area selection, reset, street search, night filter and image decoding at 390 and 1,200 px.
 - The 60 samples starting at offset 396 finished and were checked. The atlas holds 464 views across 458 of 1,066 tiles with road records. The road count includes footways and segments outside the driving bounds. On the current scene list, 698 gaps qualify for a standard drive starting inside the tile.
 - A short drive may roll away from its start during scene settlement. New shots store distance from the intended polyline and the build name. Flag distances above 5 m for review. Tile 3_8 had a 15 m offset in both builds. The original matched views remain in the terrain comparison. Starting at the third waypoint on the same road yielded a 19 m run ending 0.5 m from the route. That retest appears in the map. Four more hillside comparisons cover Via Pietro Bonanno, San Martino delle Scale, Palermo–Sciacca and the western approach.
+
+### 05:57 GMT checkpoint
+
+The city review on local app.169c208cf0 passed 166 checks, including traffic transfers. The later scarf, slope, church, signal and candidate-list changes had focused checks. The following driving tests use app.61bf7a41bf including those changes. WebKit on Mac, 1688 × 780, daytime, 22 s each. No page errors or frames over 50 ms. The Bellolampo driver reversed once. These are desktop measurements and cannot establish iPhone results.
+
+| Route | Metres | FPS | Median, p99, max ms | Frames >25 ms | Mean calls | Mean triangles | Render ms |
+|---|---:|---:|---|---:|---:|---:|---:|
+| Maqueda | 254 | 60 | 17, 20, 35 | 1 | 278 | 536394 | 2.58 |
+| Foro towards Porta Felice | 293 | 60 | 17, 20, 30 | 2 | 460 | 800371 | 3.27 |
+| Low flight | 835 | 60.02 | 17, 21, 31 | 3 | 521 | 902314 | 3.67 |
+| Bellolampo | 185 | 60 | 17, 19, 27 | 1 | 331 | 681499 | 2.13 |
