@@ -4490,7 +4490,7 @@ function* generate(S, BUD) {
     }
     stats.trees_street2 = tn;
     // Via Messina Marine east of x 5900: the verges are walls of tall reed (Arundo), thickest on the sea side (Mapillary 757332014982753, 461218134939582, 480027223082106, 160681389408519: canes
-    // 2 to 4 m over a steel or yellow guard rail, no trees). 2D cane sprites in stands with gaps, 1.3 to 3.5 m off the asphalt edge, both sides. Not verified: the real density (read by eye).
+    // 2 to 4 m over a steel or yellow guard rail, no trees). 2D cane sprites in stands with gaps, set back behind the rail on both sides. Not verified: the real density (read by eye).
     let rn = 0;
     for (const { r, p } of eligible) {
       if (!/Messina Marine/.test(r.n || '')) continue;
@@ -4501,11 +4501,24 @@ function* generate(S, BUD) {
           const cx = a[0] + tx * s, cz = a[1] + tz * s;
           if (cx < 5900 || !inBounds(cx, cz) || nearJunction(cx, cz, 9)) continue;
           for (const sg of [1, -1]) {
-            if (tspot(cx * 0.2, cz * 0.2, sg + 41) > 0.8) continue;   // gaps of 10 m or so: a drive, a gate, a stand cut
-            const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) continue;
-            const o = e + 1.3 + 2.2 * tspot(cx, cz, sg + 51), x = cx + nx * o, z = cz + nz * o;
-            if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearBridge(x, z)) continue;
-            spr(sprPick(SPR_CANE, tspot(x, z, 3)), x, z, 0.8 + 0.7 * tspot(x, z, 7), tspot(x, z, 1), tspot(x, z, 2), tspot(x, z, 4), true); rn++;
+            const nx = -tz * sg, nz = tx * sg, sea = nx - nz > 0;
+            // A hash of floating coordinates scatters single holes. Group
+            // stems along the shoreline, leaving longer gaps on the land side.
+            const patch = Math.floor((cx + cz) / 15);
+            const stand = hash3(patch, sea ? 1 : 0, 43);
+            if (stand > (sea ? .86 : .59)) continue;
+            const e = march(cx, cz, nx, nz, 12, road);
+            if (e < 1 || e > 11) continue;
+            const kind = sprPick(SPR_CANE, tspot(cx, cz, sg + 53));
+            const scale = .68 + .28 * tspot(cx, cz, sg + 47) + .17 * stand;
+            // Even when facing along the road the entire billboard must
+            // clear the shoulder. No extra clipping in the render loop.
+            const radius = SPRITES[kind][2] * scale * .5;
+            const o = e + radius + 1.2 + 1.35 * tspot(cx, cz, sg + 51);
+            const x = cx + nx * o, z = cz + nz * o;
+            if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearBridge(x, z) || wallWithin(x,z,radius)) continue;
+            // The old cane card already has straw and seed heads.
+            spr(kind, x, z, scale, tspot(x,z,1), tspot(x,z,2), tspot(x,z,4)); rn++;
           }
         }
       }

@@ -77,7 +77,7 @@ R=math.radians
 
 def cane(v=0):
     im,d=new(); rnd=random.Random(3+v*7)
-    LEAF=(128,156,96); STALK=(176,174,96); DRY=(196,176,116); PLUME=(222,210,182)
+    LEAF=(128,156,96); STALK=(176,174,96); DRY=(196,176,116); PLUME=(201,180,145)
     back=[(-9,-24,92,0),(-3,-11,106,1),(3,4,112,0),(9,19,98,1),(14,31,78,0),(-14,-33,74,0)]
     mid=[(-6,-17,100,1),(4,11,104,1),(-11,-27,70,0),(11,30,66,0)]
     front=[(-1,-4,88,0),(8,22,84,0),(1,2,60,0),(-5,-14,64,0)]
@@ -87,20 +87,31 @@ def cane(v=0):
     if v==2:   # an old dry stand, mostly straw, many plumes
         LEAF=(170,166,104); STALK=(190,176,110)
         back=[(-10,-20,100,1),(-2,-6,114,1),(6,10,108,1),(12,26,92,0)]; mid=[(-7,-14,96,1),(3,6,100,0),(10,20,84,1)]; front=[(-3,-9,80,0),(5,14,74,0),(0,0,64,0)]
+    # The coastal stands have exposed woody stems and much narrower
+    # blades than maize. Keep a dark, irregular secondary row behind.
+    for i in range(13):
+        x=64+rnd.uniform(-24,24)
+        a=R((x-64)*.41+rnd.uniform(-8,8))
+        stem=curve(x,126,a,rnd.uniform(51,103),R(rnd.uniform(-6,6)),14)
+        ink=tone(STALK,rnd.uniform(.43,.72))
+        stroke(d,stem,1.1,.5,ink)
+        for j in (6,9,11):
+            side=(-1)**(i+j)
+            leaf(d,*stem[j],a+side*R(26),16,1.7,ink,bend=side*R(74),rib=False)
     for layer,stalks in enumerate((back,mid,front)):
         dk=DEPTH[layer]
         for k,(x0,deg,L,pl) in enumerate(stalks):
             a=R(deg*.8+rnd.uniform(-2,2)); pts=curve(64+x0,126,a,L*.93,a*.35+R(3),20)
-            stroke(d,pts,2.8,1.35,tone(STALK,dk))
+            stroke(d,pts,1.55,.75,tone(STALK,dk))
             d.line([(x-.6,y) for x,y in pts],tone(STALK,dk*1.23),.44)
             for i in range(3,len(pts)-1,3): d.line([pts[i][0]-1.4,pts[i][1],pts[i][0]+1.4,pts[i][1]],fill=tone(STALK,dk*0.78),width=0.5)
             side=1 if k%2 else -1
-            for i in range(5,len(pts)-1,2):
+            for i in range(7,len(pts)-1,2):
                 t=i/(len(pts)-1); side=-side; lx,ly=pts[i]
                 col=tone(DRY if (t<0.36 and layer>0) else LEAF,dk*rnd.uniform(0.92,1.08))
-                leaf(d,lx,ly,a+side*R(rnd.uniform(20,54)),(30-12*t)+rnd.uniform(-4,4),rnd.uniform(3.2,6.1),col,bend=side*R(rnd.uniform(55,129)),shade=.74)
+                leaf(d,lx,ly,a+side*R(rnd.uniform(14,42)),(25-10*t)+rnd.uniform(-4,4),rnd.uniform(1.35,2.8),col,bend=side*R(rnd.uniform(55,129)),shade=.74)
             if pl:
-                tx,ty=pts[-1]; length=min(18,ty-4); pp=curve(tx,ty,a+R(8),length,R(25))
+                tx,ty=pts[-1]; length=min(14,ty-4); pp=curve(tx,ty,a+R(8),length,R(25))
                 d.line(pp,tone(PLUME,dk),.72)
                 for i in range(1,13):
                     for side in (-1,1):

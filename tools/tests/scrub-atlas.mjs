@@ -11,7 +11,7 @@ const {data,info} = await sharp(body).raw().toBuffer({resolveWithObject:true});
 assert.deepEqual([info.width,info.height,info.channels],[2048,768,4]);
 const atlas = readFileSync('src/props/props.js','utf8');
 const {outputFiles} = require('esbuild').buildSync({
-  stdin:{contents:atlas+'\nexport { SPRITES, MATS, scrubBatch }; export * as T from "three";',resolveDir:path.resolve('src/props')},
+  stdin:{contents:atlas+'\nexport { SPRITES, MATS }; export * as T from "three";',resolveDir:path.resolve('src/props')},
   define:{'import.meta.url':'"http://localhost/src/core/asset-url.js"'},
   nodePaths:[path.resolve('tools/build/node_modules')],bundle:true,format:'iife',globalName:'flora',write:false
 });
