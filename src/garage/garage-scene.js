@@ -203,6 +203,14 @@ export function createGarageScene({ renderer, vehicle, game }) {
     if (room.platform) { const ps = clamp(0.5 * Math.hypot(size.len, size.wid) * 1.15 / room.radius, 0.7, 1.2); if (S.fresh > 0 || fix) S.plat.x = ps; else spring(S.plat, ps, 4, dt); room.platform.scale.set(S.plat.x, 1, S.plat.x); }   // the platform grows or shrinks to the vehicle
     room.turntable.rotation.y = Y.x;
     camera.aspect = W / H; camera.fov = FOV; camera.zoom = band ? 0.66 : 1;   // the strip between the bar and the band is short: a wider lens fits the whole vehicle in it, the walls being too close to step back
+    // In a tall window the back wall stops the camera well before the
+    // desired distance. Fit the rotating vehicle in the remaining opening.
+    if (band?.upright) {
+      const distance = Math.hypot(px, py - S.ly.x, pz);
+      const aperture = Math.min(t0 * (H - band.top - band.bottom) / H, th);
+      const fitZoom = aperture * Math.sqrt(Math.max(0, (distance / rs) ** 2 - 1));
+      camera.zoom = clamp(fitZoom * 0.93 / U.zoom, 0.2, camera.zoom);
+    }
     if (pw > 1 || ph > 1 || pl > 1) camera.setViewOffset(W, H, (pw - pl) / 2, band ? (band.bottom - band.top) / 2 : 0, W, H); else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     camera.position.set(px, py, pz); camera.lookAt(0, S.ly.x, 0);
@@ -253,5 +261,6 @@ export function createGarageScene({ renderer, vehicle, game }) {
       if (vehicle.audio) { vehicle.audio.bassUpdate(false, 0, FAR, FAR); vehicle.audio.hornUpdate('', false, 0, FAR, FAR); }
     },
   };
+  if (Q.has('garagecards')) window.__garageCards = { api, renderer }; // tools/bench/garage-cards.mjs
   return api;
 }

@@ -61,6 +61,8 @@ check wing-trails node tools/tests/wing-trails.mjs
 for n in roadwear sea-splashes sea-wake barbera-details canotto-wash night-props; do
  check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs
 done
+check garage-cards tools/release/withbrowser.sh node tools/bench/garage-cards.mjs "$build" "$logs/cards" --check
+check garage-touch tools/release/withbrowser.sh node tools/bench/garage-cards.mjs "$build" "$logs/touch" --check --touch
 check tape-face tools/release/withbrowser.sh node tools/tests/tape-face.mjs
 check pub-notes node tools/tests/pub-notes.mjs
 check slap-art tools/release/withbrowser.sh node tools/tests/slap-art.mjs

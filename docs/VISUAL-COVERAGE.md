@@ -529,3 +529,22 @@ Do not infer a surface from an absent polygon alone. [Via San Marciano](https://
 The subsequent bay ordering check covers 66,803 bays and 40,884 adjacent pairs within 25,919 merged walls. In Chromium WebGL2 (SwiftShader), repeated pairs went from 4,004 to zero and repeated triples from 55 to zero. Other groups retained the old selector. Separate strips can still meet on the same variant. The shader tests one group ID and skips the sine hash for that group. No additional geometry or draw calls.
 
 The integrated local build 4e9722d36c passed all 95 checks in the city suite before the new delivery and ordering checks. A rebuilt app 07f7029a35 passed texture delivery and the day and night market checks. The sky verification in tools/textures/cassaro.py --check covered all 1,122 world tiles and matched all 561 neighbouring page edges. The additional 32 packed colour flight comparisons also peaked at one RGB level. No deployment or phone result.
+
+### Garage vehicle cards and narrow screens
+
+All nine vehicle images under assets/ui/menu now show the current default models in the officina, with adjusted camera angles for the two longest models. Their combined size dropped from 156,571 to 146,576 bytes. All retain 270×180 dimensions. Capture from a local build with tools/bench/garage-cards.mjs and a temporary output folder. Review the nine captures before updating the JPEGs. The four other menu pictures and nine journal cards remain separate artwork to review.
+
+The vehicle picker stacks the three unlock branches vertically in a narrow desktop window. It keeps the same buttons across rotations. The turntable camera fits the vehicle inside the remaining area when the workshop wall prevents the camera from moving farther back. Focus checks include the bus and Calessino on portrait desktop. The game still requests landscape on phones. The touch check covers the rotation prompt, 844×390, 568×320 and 932×430. Desktop checks cover 320×568, 390×844, 768×1024, 844×390 and 1440×900. The check verifies thumbnail dimensions, centred hit targets and visibility within the viewport.
+
+For the local 07f7029a35 app, each 24 s Mac WebKit drive at 1688×780 recorded zero page errors. Other local work including garage captures overlapped some samples. On repeated routes the daytime flight ran without captures and the night drive overlapped a local build. These are desktop results and cannot establish an iPhone frame rate.
+
+| Route | Hour | FPS | p99 ms | Peak ms | Frames above 25 ms |
+|---|---:|---:|---:|---:|---:|
+| Foro low flight | 13 | 59.61 | 25 | 47 | 13 |
+| Foro to Porta Felice | 13 | 59.91 | 21 | 34 | 7 |
+| Via Maqueda | 13 | 59.84 | 22 | 35 | 8 |
+| Foro low flight | 22 | 59.95 | 21 | 32 | 3 |
+| Foro to Porta Felice | 22 | 59.96 | 20 | 34 | 3 |
+| Via Maqueda | 22 | 59.33 | 30 | 48 | 21 |
+| Repeat flight, bf96ec770d | 13 | 60.02 | 20 | 37 | 5 |
+| Repeat Maqueda, bf96ec770d | 22 | 59.95 | 20 | 49 | 5 |
