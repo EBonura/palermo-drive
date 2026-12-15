@@ -3884,6 +3884,14 @@ function* generate(S, BUD) {
       // rubble and rubbish on the lots, as in the photos: tipped in heaps along the edge by the road (where a lorry can back up), several together, and loose
       // litter thin over the dust further in. Built-up outskirts only; a 23 m noise says which edges are tips.
       { let rn = 0; const RT7 = 7;
+        // Rubble2 includes a tied sack and all three include bottles.
+        // A larger dump is a cluster of heaps, not a giant bin bag.
+        // Bound the body of the heap by the available verge. The few
+        // loose bottle decals may spill out a little farther.
+        const tipScale = (name, gap, u) => {
+          const radius = name === 'rubble2' ? 2.4 : name === 'rubble1' ? 2 : 1.6;
+          return Math.min(.9 + .28 * u, (gap - .25) / radius);
+        };
         for (let gx = Math.ceil(S.x0 / RT7); !centralTile && gx * RT7 < S.x1; gx++) {
           if (BUD.over()) yield;
           for (let gz = Math.ceil(S.z0 / RT7); gz * RT7 < S.z1; gz++) {
@@ -3893,10 +3901,15 @@ function* generate(S, BUD) {
             const tip = vn(x * 2.2 + 70, z * 2.2 - 30) > 0.6 && builtUp(x, z) > 0.15, d = tip ? asphaltNear(x, z, 9)[0] : 9;
             if (tip && d > 1.5 && d < 9) {
               const u = hash3(gx * 0.87, gz * 0.29, 84.8), name = u < 0.55 ? 'rubble' + Math.floor(h2 * 3) : u < 0.8 ? 'bag_pile' + Math.floor(h3 * 4) : u < 0.9 ? 'cardboard' : ['dump_mattress', 'dump_chair', 'dump_sofa', 'dump_wreck'][Math.floor(h2 * 4)];
-              put(name, x, gy(x, z), z, h3 * TAU, name[0] === 'r' ? 1.5 + 1.1 * h2 : 0.9 + 0.5 * h2); occAdd(x, z, 1.6); rn++;
+              put(name, x, gy(x, z), z, h3 * TAU, name[0] === 'r' ? tipScale(name,d,h2) : 0.9 + 0.5 * h2); occAdd(x, z, 1.6); rn++;
               if (name[0] === 'r') for (let q = 0; q < 2; q++) {   // a tip is never one heap: two more beside it, smaller, so they run together into a band
                 const a2 = (h3 + q * 0.37) * TAU, bx = x + Math.cos(a2) * (1.8 + q * 0.9), bz = z + Math.sin(a2) * (1.8 + q * 0.9);
-                if (!inB(bx, bz) && !asphalt(bx, bz) && !kerbed(bx, bz)) { put('rubble' + ((q + Math.floor(h2 * 3)) % 3), bx, gy(bx, bz), bz, a2, 1.0 + 0.7 * h3); rn++; }
+                if (!inB(bx, bz) && !kerbed(bx, bz)) {
+                  const extra = 'rubble' + ((q + Math.floor(h2 * 3)) % 3);
+                  const gap = d >= 6.25 ? 3.5 : asphaltNear(bx,bz,3.5)[0];
+                  const size = tipScale(extra,gap,h3);
+                  if (size >= .55) { put(extra, bx, gy(bx, bz), bz, a2, size); rn++; }
+                }
               }
               const lx = x + (h3 - 0.5) * 4, lz = z + (h2 - 0.5) * 4; if (!inB(lx, lz) && !asphalt(lx, lz)) { put('litter' + (u < 0.5 ? 0 : 1), lx, gy(lx, lz) + 0.01, lz, u * TAU, 1.1 + 0.5 * h3); rn++; }
             } else if (h1 < 0.06 && builtUp(x, z) > 0.15) { put('litter' + (h2 < 0.5 ? 0 : 1), x, gy(x, z) + 0.01, z, h3 * TAU, 1 + 0.6 * h2); rn++; }
