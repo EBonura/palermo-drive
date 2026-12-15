@@ -73,6 +73,30 @@ function buildHarbour() {
       }
     }
   }
+  // The original aerial stopped at the southern edge of the frame.
+  // Esri 18/100925/140776 and the mapped pier lines continue into -6_-20.
+  // Finish the floating walkway and its return after the old seeded berths.
+  const elbow = [-2950, -9965.3];
+  const arms = [
+    [W(...PONTOONS[1].b), elbow, [9,-17,26,-33,42,49], .115],
+    [[-2952.9,-9961], [-2907.5,-10024.7], [-20,-32,-47,-61], .10]
+  ];
+  for (const [[x,z],[u,v],berths,depth] of arms) {
+    const len = Math.hypot(u-x,v-z), tx = (u-x)/len, tz = (v-z)/len;
+    const yaw = Math.atan2(tx,tz), n = Math.ceil(len/6), span = len/n;
+    // Slight height offset prevents coplanar faces at the elbow.
+    for (let i=0; i<n; i++) {
+      const d = (i+.5)*span;
+      walkway(x+tx*d,SEAL-depth,z+tz*d,yaw,1.8,.35,span,false,i===0,i===n-1);
+    }
+    // Signed distance along the arm selects the berth side.
+    for (const berth of berths) {
+      const d = Math.abs(berth), side = Math.sign(berth);
+      const l = 5 + r()*2, offset = (.9+.3+l/2)*side;
+      moored(x+tx*d-tz*offset,SEAL,z+tz*d+tx*offset,Math.atan2(-tz*side,tx*side),
+        l,2.1,2,l>6,PAINT[Math.floor(r()*PAINT.length)]);
+    }
+  }
   return end('Mondello harbour pontoons');
 }
 export const OUT_MONDELLO_HARBOUR = [

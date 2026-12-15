@@ -952,3 +952,22 @@ Retain the existing 90 triangle threshold. Six sites × eight directions × two 
 ### Farm track margins
 - The same agricultural aerial reference above shows darker vegetation between the tyre paths. The shared track painter now varies the strip along the road and breaks up the two margins independently. No extra triangles, texture storage, uniforms or work each frame. Local packed comparison at 13:00, -3_-15, -14_-12, 2_12, -19_2 and 4_12. Other planting and paper changes are visible too. Checked 9,408 indices in 18,816 bytes with zero misaligned UV pairs, six earth meshes and four paved on two maps.
 - Full city review on app.d2d9302c24 passed 185 checks. This build includes the breakwater and predates the subsequent road, planting, lighting and margin work. The street survey spans builds, including static viewpoints that cannot be driven. Passing its capture checks does not guarantee visual quality.
+
+### Woodland and wind-blown paper
+- A shared tile-local planting mask keeps distant crowns, near trunks and props clear of mapped ground tracks. 800 far placements inside the clearance before and zero after on the 1,122-tile scan. On -19_-11, -17_-15 and 4_12 a browser check found 20 near/far overlaps before and zero after. The new index costs memory while loaded. It does no per-frame searching. Footpaths and elevated routes are excluded.
+- Bare hillside debris follows the rendered triangle rather than the bilinear terrain height, with four corner elevations cached per moving card. Median paper corner gaps on -8_-22 and 4_12 fell from 21.7 and 22.7 cm to 2.1 and 2.2 cm. Ground queries in a synthetic 7,560-frame test fell from 1,186,935 to 493,195. Rotation added about 0.0025 ms per frame in that test. Does not fit elevated road surfaces.
+- Nine rolled-back static views were recaptured with a post-load vehicle hold in the benchmark only. Same bundle, hour and weather, 0–0.1 m drift. The 978-view mixed-build survey covers 964 road tiles. Zero automatic flags. Known exceptions include submerged pier spawns in Mondello (-6_-20), possible shoreline terrain protrusions around 2_-7 and faint or missing pedestrian paths on hillsides.
+
+### Mac WebKit retest, 13:00
+- Local app.1ad1758d05 compared with the earlier grifone build on the same Mac, 22 s each, 844×390 at 2×, camera 0. One sample per route per build. No errors or frames over 50 ms in either pass. Bellolampo reversed once again. The 99th percentiles match. Counts above 25 ms rose from seven to twelve in aggregate. This does not establish a performance improvement on the phone.
+
+| Route | Metres | FPS before → after | p99 ms both | Max ms before → after | >25 ms before → after |
+|---|---:|---:|---:|---:|---:|
+| Via Maqueda | 254 | 60 → 59.95 | 20 | 35 → 39 | 1 → 4 |
+| Foro toward port | 295 | 60 → 60 | 20 | 30 → 35 | 2 → 4 |
+| Foro low flight | 835 | 60.02 → 60.02 | 21 | 31 → 33 | 3 → 4 |
+| Bellolampo | 184 | 60 → 60 | 19 | 27 → 22 | 1 → 0 |
+
+### Mondello outer berths and survey coverage
+- [Satellite reference](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100925/140776) and the mapped pier lines in -6_-20 and -6_-21. Extended the missing floating arm and its return with ten illustrative moored boats. Fresh local app.15a667e019 checked from above and near the water. This is scenery, so teleporting a vehicle onto the water here can still submerge it. In the flat seabed test the harbour has 147 boats and 5,363 triangles (previously 137 and 5,001), two draws, one shared 256² sheet, with hull separation, clearance, outer deck locations and repeatability checked.
+- Final mixed-build gallery 1,073 captures from 1,059 of 1,066 tiles containing mapped roads. No further drive or stationary samples inside the survey limits. Seven edge tiles have no qualifying route. The last 95 daytime and night routes ran on app.1ad1758d05. Viale Venere covered only 11 m twice on the 2.8 s run but continued to 31 m at 4.8 s with no reversals. Used the longer capture. All views load at 390 and 1200 px. Automatic flags apply only to the spatial and motion tests, not all art, lighting, surfaces or geometry.

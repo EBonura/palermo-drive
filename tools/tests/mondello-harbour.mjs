@@ -57,6 +57,10 @@ try {
         return Math.hypot(x-a-u*t,z-b-v*t);
       }));
     }
+    if (site === 'Mondello') {
+      for (const pt of [[-2972,-9988],[-2950,-9965.3],[-2925.2,-10000]])
+        if (edgeDistance(pt) > 2.4) throw Error('Missing outer walkway at '+pt);
+    }
     let atPier = 0;
     for (const deck of decks) {
       if (site !== 'Mondello' && edgeDistance(deck[0]) > 5) continue;
@@ -89,7 +93,7 @@ try {
     console.log(stats);
     assert.deepEqual([stats.width, stats.height],[256,256]);
     const [draws,boats,atPier,tris] = {
-      Mondello: [2,137,137,5500], Erasmo: [1,24,8,664], Bandita: [1,26,0,832],
+      Mondello: [2,147,147,5500], Erasmo: [1,24,8,664], Bandita: [1,26,0,832],
     }[site];
     assert.equal(stats.draws, draws);
     assert.equal(stats.boats,boats);
