@@ -12,13 +12,18 @@ const puppeteer = require('puppeteer-core');
 const files = root => readdirSync(root,{recursive:true,withFileTypes:true})
   .filter(f=>f.isFile()).map(f=>path.join(f.parentPath,f.name)).sort();
 const images = files('assets').filter(f=>/\.(png|jpe?g|webp|avif|ktx2|svg|gif)$/i.test(f));
-const painters = files('src').filter(f=>f.endsWith('.js') &&
-  /createElement\(['"]canvas|new (?:THREE\.)?(?:CanvasTexture|DataTexture|DataArrayTexture|TextureLoader|OffscreenCanvas)\(/.test(readFileSync(f,'utf8')));
-// Many painters supply a callback to the kit and never allocate a
-// texture themselves. Keep this candidate list separate from direct
-// allocators and verify the actual material owners in landmark-build.
-const viaHelpers = files('src').filter(f=>f.endsWith('.js') && !painters.includes(f) &&
-  /\b(?:canvasTex|canvasTexture|textureCanvas|canvasMap|dataTexture|defMat|painter)\s*\(/.test(readFileSync(f,'utf8')));
+// One entry per module, in priority order. Some callbacks only use an
+// injected 2D context, for instance the harbour cladding and tree bark.
+// Include mesh-only builders separately to find unregistered event props.
+const painters=[],viaHelpers=[],contextOnly=[],meshOnly=[];
+for(const file of files('src')){
+  if(!file.endsWith('.js')) continue;
+  const code=readFileSync(file,'utf8');
+  if(/createElement\(\s*['"]canvas|new (?:THREE\.)?(?:CanvasTexture|DataTexture|DataArrayTexture|TextureLoader|OffscreenCanvas)\s*\(/.test(code)) painters.push(file);
+  else if(/\b(?:canvasTex|canvasTexture|textureCanvas|canvasMap|dataTexture|defMat|painter)\s*\(/.test(code)) viaHelpers.push(file);
+  else if(/\.(?:fillRect|strokeRect|createImageData|putImageData|createLinearGradient|fillText|drawImage)\s*\(/.test(code)) contextOnly.push(file);
+  else if(/\bnew (?:THREE\.\w*Geometry|\w*Geometry|Freight|Soup)\s*\(/.test(code)) meshOnly.push(file);
+}
 const { outputFiles } = buildSync({
   stdin:{contents:`
     export { marketModels } from './src/streetlife/market-models.js';
@@ -191,5 +196,5 @@ try {
     return {props,layers,cards,market,foro};
   });
   assert.equal(new Set(data.layers).size,data.layers.length);
-  console.log(JSON.stringify({...data,images,painters,viaHelpers},null,2));
+  console.log(JSON.stringify({...data,images,painters,viaHelpers,contextOnly,meshOnly},null,2));
 } finally { await browser.close(); }

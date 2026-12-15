@@ -37,6 +37,8 @@ for(const path of data.images){
 for(const [path,n] of [...shipped].sort((a,b)=>b[1]-a[1])) add('Build variants',path,size(n)+' packaged');
 for (const path of data.painters) add('Procedural art',path,'Direct candidate');
 for (const path of data.viaHelpers) add('Procedural art',path,'Helper candidate');
+for (const path of data.contextOnly||[]) add('Procedural art',path,'Canvas drawing candidate');
+for (const path of data.meshOnly||[]) add('Model builders',path,'Geometry candidate');
 const groups = [...new Set(entries.map(e=>e[0]))].sort();
 console.log(`<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

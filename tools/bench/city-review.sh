@@ -51,6 +51,7 @@ check ground-street-packing tools/release/withbrowser.sh node tools/bench/ground
 check ground-packing tools/release/withbrowser.sh node tools/bench/ground-views.mjs "$build" --air --packing
 check pedine tools/release/withbrowser.sh node tools/perf/foro-posts.mjs "$build" "$logs/pedine" 13 --levels --surface
 check boats tools/release/withbrowser.sh node tools/bench/boat-views.mjs "$build"
+check shipyard-halls tools/release/withbrowser.sh node tools/tests/shipyard-halls.mjs
 check beach-shore tools/release/withbrowser.sh node tools/build/beach-shore-smoke.mjs "$build"
 check planting-mask node tools/tests/planting-mask.mjs
 check planting-street tools/release/withbrowser.sh node tools/tests/planting-street.mjs "$build"
