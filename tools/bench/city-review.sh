@@ -24,10 +24,11 @@ for n in hunt-instances canopies ground-guide signage-markings harbour-dock dock
  check "$n" node tools/tests/$n.mjs
 done
 check crowd-wardrobe node tools/tests/crowd-wardrobe.mjs
-for n in mondello-harbour ficus tree-lod building-upper-details building-shop-order building-shop-bays tree-accent crowd-dyes building-workshops landmark-base-materials food-pickups pub-pickups building-estates cloud-weather far-vegetation hills-rock landmark-skyline scrub-atlas sea-surface sports-grounds wind-litter discarica-scene garden-surfaces terraces storefronts magione-stage rave-stops peripheral-landmarks; do
+check tile-prep node tools/tests/tile-prep.mjs "$build"
+for n in mission-cargo piazza-cappuccini mondello-harbour ficus tree-lod building-upper-details building-shop-order building-shop-bays tree-accent crowd-dyes building-workshops landmark-base-materials food-pickups pub-pickups building-estates cloud-weather far-vegetation hills-rock landmark-skyline scrub-atlas sea-surface sports-grounds wind-litter discarica-scene garden-surfaces terraces storefronts magione-stage rave-stops peripheral-landmarks; do
  check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs
 done
-for n in sound-cargo freight marina ramps tram wall-paint bridge-index expressway roadworks tour-shops; do
+for n in pedestrian-portrait sound-cargo freight marina ramps tram wall-paint bridge-index expressway roadworks tour-shops; do
  check "$n" tools/release/withbrowser.sh node tools/build/$n-smoke.mjs
 done
 check texture-delivery tools/release/withbrowser.sh node tools/bench/texture-delivery.mjs "$build"

@@ -8,7 +8,7 @@
 // createHornsEvents(X, { game }) -> { start(slot), update(dt), stop(), leashed(), active() }
 import * as THREE from 'three';
 import { PAY_X } from '../progress/economy.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { hornsGeo } from './horns-model.js';
 import { HORNS_LINES as HL } from '../../assets/missions/lines.js';
 import { HORNS } from './event-places.js';
 import { SNAP } from './event-routes.js';
@@ -18,29 +18,14 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const pick = a => a[(Math.random() * a.length) | 0];
 const GATE_HALF = 4.6, SLOW = 4, FAST = 13, GIVE_T = 4.4, PASS_T = 2.2, SPARKS = 56;
 
-// the horns: two big tapering curved horns and a leather plate, in one coloured geometry (cream at the root, darker at the tip); the whole is about 3.6 m wide, wider than any arch
-function hornsGeo() {
-  const col = (g, hex) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-  const P = [], up = new THREE.Vector3(0, 1, 0), root = new THREE.Color('#f4ead0'), tip = new THREE.Color('#9a7a4a'), tmp = new THREE.Color();
-  const curve = new THREE.CatmullRomCurve3([[0.25, 0.15, 0], [0.8, 0.12, 0], [1.4, 0.3, 0], [1.8, 0.8, 0], [1.85, 1.4, 0], [1.6, 1.85, 0]].map(p => new THREE.Vector3(...p)));
-  const N = 16, pts = curve.getPoints(N);
-  for (const sx of [-1, 1]) for (let i = 0; i < N; i++) {
-    const a = pts[i], b = pts[i + 1], t0 = i / N, t1 = (i + 1) / N, r0 = 0.19 * (1 - t0) + 0.03, r1 = 0.19 * (1 - t1) + 0.03;
-    const dir = new THREE.Vector3(b.x - a.x, b.y - a.y, b.z - a.z), l = dir.length(); dir.normalize();
-    const g = new THREE.CylinderGeometry(r1, r0, l * 1.06, 8, 1, false); const q = new THREE.Quaternion().setFromUnitVectors(up, dir);
-    g.applyQuaternion(q); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); if (sx < 0) g.scale(-1, 1, 1);
-    P.push(col(g, '#' + tmp.copy(root).lerp(tip, Math.pow((t0 + t1) / 2, 1.4)).getHexString()));
-  }
-  P.push(col(new THREE.CylinderGeometry(0.5, 0.55, 0.14, 14).translate(0, 0.02, 0), '#5a3b22'), col(new THREE.TorusGeometry(0.5, 0.045, 6, 18).rotateX(Math.PI / 2).translate(0, 0.1, 0), '#d9a441'));
-  const g = mergeGeometries(P); g.scale(1.12, 0.95, 0.95); return g;   // about 4.3 m across, wider than the 3.9 m clear way of the arch (src/landmarks/lmc-cuto.js), so the tips really reach into its jambs
-}
-
 export function createHornsEvents(X, opts = {}) {
   const { scene, car, pedestrians, T, hud, eur, speed, say, groundAt, vehicle } = X;
   const game = opts.game;
   let e = null;
-  const hornsMesh = new THREE.Mesh(hornsGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 })); hornsMesh.visible = false; hornsMesh.frustumCulled = false;
-  const rig = new THREE.Group(); rig.add(hornsMesh); rig.visible = false; scene.add(rig);
+  const rig = new THREE.Group();
+  rig.visible = false;
+  scene.add(rig);
+  let hornsMesh;
   // sparks: one Points object, a ring of particles
   const sp = { pos: new Float32Array(SPARKS * 3), vel: new Float32Array(SPARKS * 3), life: new Float32Array(SPARKS), k: 0 };
   const sGeo = new THREE.BufferGeometry(); sGeo.setAttribute('position', new THREE.BufferAttribute(sp.pos, 3));
@@ -120,6 +105,14 @@ export function createHornsEvents(X, opts = {}) {
 
   // ------------------------------------------------------------------ the mission
   function start(slot) {
+    if (!hornsMesh) {
+      hornsMesh = new THREE.Mesh(hornsGeo(), new THREE.MeshStandardMaterial({
+        vertexColors: true, roughness: .55, metalness: .05
+      }));
+      hornsMesh.visible = false;
+      hornsMesh.frustumCulled = false;
+      rig.add(hornsMesh);
+    }
     const R = X.ROUTES.horns[0], G = SNAP['horns:arch'], limit = R[1] / 5 + 90;
     e = { slot, phase: 'give', len: R[1], limit, left: limit, t: 0, cit: slot.callers[0] !== undefined ? slot.callers[0] : -1, pass: null, passT: 0, armed: false, prevS: null, wrongT: 0, thanks: 0, pay: 0, kind: '', fx: 0,
       gate: CUTO_PASSAGE ? { x: CUTO_PASSAGE.x, z: CUTO_PASSAGE.z, ux: Math.sin(CUTO_PASSAGE.thIn), uz: Math.cos(CUTO_PASSAGE.thIn) } : { x: G[0], z: G[1], ux: G[2], uz: G[3] }, crowd: [], crowdMade: false, passer: -1, gave: false, laughed: false };
@@ -226,7 +219,7 @@ export function createHornsEvents(X, opts = {}) {
     hud.burst();
   }
   function update(dt) {
-    updateSparks(dt);
+    if (sparks.visible) updateSparks(dt);
     if (!e) { if (rig.visible) rig.visible = false; return; }
     placeHorns(dt); updateE(dt);
   }
