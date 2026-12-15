@@ -335,3 +335,35 @@ Build 2156a5ab78, before the cabin changes and later planting work. Mac WebKit m
 | Tommaso Natale | 60 | 60 | 24 / 31 | 0 / 1 |
 
 A separate 26 s Foro flight averaged 60.02 FPS with 21 ms p99. These are desktop results. They cannot establish 60 FPS on an iPhone.
+
+## 15 December • overnight checks
+
+The census at 94e7801b included 107 prop variants, 300 building layers, 544 image files and 89 candidate texture-painting modules. Source files include inputs, old assets kept for cached clients and shared masks. The inventory changes as art is added. An edited file alone does not establish visual coverage.
+
+### Building façades and street furniture
+
+At 92b696cc, 299 of the 300 building layers have different pixels compared with 49e51738. Keep the weathering mask wxnoise as authored. On the last 17 updated layers, the audit compared 300 alpha channels against the previous build and found no change. All nine mip levels matched in WebKit and software Chromium. In GPU Chromium, deliberately blocking the worker file can produce one different layer. An unmodified control also exhibited this. Keep the normal worker and fallback paths under test. Photo references include [Teatro Biondo](https://panormus.es/Palermo/Via-Roma/Teatro-Biondo.html) and [Villino Florio](https://www.italia.it/it/sicilia/palermo/luoghi-della-cultura/villino-florio).
+
+Checked 74 civic furniture variants and 92 geometry levels. Combined unique buffers fell from 1,043,294 to 645,058 bytes with 180 extra triangles across the library. A 1,122-tile planting audit checked 200,041 roots. A matched Foro Italico bus view found two palms growing in the crossing and confirmed that removing them kept the island intact. At the southeast pitch the near and far counts on the field fell from 4 and 24 to zero.
+
+### Streaming, flight and kerbside vehicles
+
+- The 100 m ground cells now reuse the visibility of each 500 m tile. In a Node 22 microbenchmark with a 40 × 40 cell chunk, a hidden mask every fifth tile diagonal and a fine mask every seventh, 4,000 calls per round took ~22 → ~5 microseconds per call after warmup. The manifest check covers partial edge chunks and the absence of a fine layer. No new culling or reduction in ground coverage.
+- Collected wingtip samples at 25 Hz by interpolating between successive live tip positions. Draw only active segments and prevent a zero-width tip when the live row lands on a sample. The signed 16-bit attributes halve the non-position stream. Check 25, 30 and 60 Hz plus irregular updates, landing, takeoff and teleport. Reference for the two white trails in [figure 1.1](https://pure.tue.nl/ws/portalfiles/portal/46931092/757694-1.pdf#page=6).
+- Dedicated parked vehicle buffers across 42 variants fell from 4,685,054 to 2,545,728 bytes. Positions and indices are unchanged. The maximum absolute colour difference across 404,462 foreground pixels in a software WebGL comparison was 1/255. Retain full pivots for vehicles with moving wheels.
+- The water pass separates swimmers from hulls, retires stationary boat wakes and avoids scanning 380 particle slots on dry frames. Verify at [Mondello](https://www.albaria.com/1pagina/1pagina2010/nuoto_mondello_traversata_2010.htm) and along the Oreto.
+
+### Ground details and effects
+
+The grain texture uses separate channels for asphalt, iron covers and drain slots. Each triangle uses only one pattern. An isolated sunken cover and grate use 38 triangles against 50 before, still one draw. Wheel collision data and road condition seeds are unchanged. The skid ring draws only the unexpired range, with 12 indices for the first pair of marks against a 5,400-index allocation previously drawn in full. Compare [Via Mater Dolorosa](https://www.palermomania.it/news/la-parola-alla-citta/via-mater-dolorosa-tombino-sotto-quota-e-scavo-aperto-allarme-sicurezza-a-pallavicino-135862.html) and [Palermo road repairs](https://palermo.repubblica.it/cronaca/2020/09/17/foto/dal_centro_storico_alla_periferia_il_grand_tour_delle_buche_di_palermo-267545154/1/).
+
+The tape label acknowledges Dario Cascio. The red band and dark shell recall [vintage cassette packaging](https://simple.ripley.cl/cassette-original-fausto-papetti-vintage-nuevo-mpm10001467950). Completed saves skip painting. The beacon fades towards the sky. Venues share music sheets until the last emitter is disposed. Cafuḍḍa and its impact flash use two draws together instead of four, with no changes to timing.
+
+```sh
+node tools/bench/coarse-ground.mjs
+for name in parked-buffers pub-notes wing-trails; do node "tools/tests/$name.mjs"; done
+tools/release/withbrowser.sh node tools/bench/parked-pixels.mjs
+for name in sea-wake sea-splashes canotto-wash roadwear tape-face slap-art barbera-details; do
+  tools/release/withbrowser.sh node "tools/tests/$name.mjs"
+done
+```
