@@ -7,6 +7,7 @@ import { drivenWheels } from '../vehicles/wheel-motion.js';
 // its latest snapshot, carried on by predict(), and its buffer follows the network's jitter, not the time between snapshots.
 import { VehicleRoot } from '../vehicles/detail.js';
 import * as THREE from 'three';
+import { putDriverWalk, putDriverPose } from '../garage/driver-sheet.js';
 import { LIVERIES as ALL_LIVERIES } from '../garage/garage.js';
 import { predict } from './predict.js';
 import { createSlap } from '../sciarra/slap.js';
@@ -157,18 +158,18 @@ export function createRemotes(env) {
     const FRAME = 64, CELLS = 24, canvas = Object.assign(document.createElement('canvas'), { width: FRAME * CELLS, height: FRAME });
     const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
     const S = FRAME * LPC_PX, geo = new THREE.PlaneGeometry(S, S).translate(0, S / 2 - LPC_GROUND * LPC_PX, 0), uv = geo.attributes.uv;
-    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, toneMapped: false });
     const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 3;
     const root = new THREE.Group(); root.add(mesh);
     let gone = false, walk = 0, lastT = 0, cell = -1, flip = null, swingAt = -1, canSwing = false;
     (async () => {
       composer = composer || await import('../garage/driver-compose.js'); const manifest = await composer.loadManifest();
       const spec = specFor(look, name, manifest), out = await composer.compose(spec, { includeWalk: true }); if (gone) return;
-      const g = canvas.getContext('2d'), put = (f, c) => { if (f) g.putImageData(new ImageData(new Uint8ClampedArray(f), FRAME, FRAME), c * FRAME, 0); };
-      ['front', 'left', 'back'].forEach((d, i) => { put(out.idle && out.idle[d], i); for (let ph = 0; ph < 4; ph++) put(out.walk && out.walk[ph] && out.walk[ph][d], 3 + ph * 3 + i); });
+      const g = canvas.getContext('2d');
+      putDriverWalk(g, out.idle, out.walk);
       tex.needsUpdate = true;
       const hit = await composer.composeSlap(spec); if (gone || !hit) return;   // the swing's own cells, after the walking ones
-      ['front', 'left', 'back'].forEach((d, i) => hit.forEach((p, ph) => put(p[d], CELLS - 9 + ph * 3 + i))); canSwing = true; tex.needsUpdate = true;
+      hit.forEach((pose, ph) => putDriverPose(g, pose, 5 + ph)); canSwing = true; tex.needsUpdate = true;
     })().catch(e => console.warn('[online] walker sprite', e));
     const pose = ({ speed, t }) => {
       const dt = lastT ? Math.min(0.1, Math.max(0, t - lastT)) : 0; lastT = t;

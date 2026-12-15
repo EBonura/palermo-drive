@@ -10,6 +10,7 @@
 //   driver.clear()            forget the driver: the player's vehicles go back to the default one
 //   driver.dress(rig, own)    called for every vehicle rig that is made (src/player/vehicle-models.js): puts the sprite in the seat; own: the player's (a saved driver, else the default)
 import * as THREE from 'three';
+import { putDriverWalk, putDriverPose } from './driver-sheet.js';
 import { DEFAULT_DRIVER_PNG } from './driver-default.js';
 
 const KEY = 'pd.driver', CELL = { x: 12, y: 6, w: 40, h: 58 }, FRAME = 64, SPRITE_CELLS = 15;   // idle front/side/back plus four walk frames in three directions
@@ -39,10 +40,7 @@ const streetSprite = (() => {
 const draw = (t, img) => { const g = t.canvas.getContext('2d'); g.clearRect(0, 0, t.canvas.width, t.canvas.height); g.drawImage(img, 0, 0); t.tex.needsUpdate = true; };
 function paintStreetSprite(idle, walk, complete = Array.isArray(walk) && walk.length === 4) {
   const c = streetSprite.canvas, g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
-  const dir = ['front', 'left', 'back'];
-  const put = (frame, cell) => { if (!frame) return; g.putImageData(new ImageData(new Uint8ClampedArray(frame), FRAME, FRAME), cell * FRAME, 0); };
-  dir.forEach((d, i) => put(idle && idle[d], i));
-  for (let phase = 0; phase < 4; phase++) dir.forEach((d, i) => put(walk && walk[phase] && walk[phase][d], 3 + phase * 3 + i));
+  putDriverWalk(g, idle, walk);
   streetSprite.tex.needsUpdate = true; spriteReady = complete; spriteVersion++;
 }
 let stockImg = null;   // the default driver's picture, once decoded
@@ -145,7 +143,7 @@ function ensureSlapSprite() {
     if (!out) { slapTex?.dispose(); slapTex = null; return; }
     const canvas = slapTex ? slapTex.image : Object.assign(document.createElement('canvas'), { width: FRAME * 9, height: FRAME });
     const g = canvas.getContext('2d'); g.clearRect(0, 0, canvas.width, canvas.height);
-    out.forEach((pose, p) => ['front', 'left', 'back'].forEach((d, k) => g.putImageData(new ImageData(new Uint8ClampedArray(pose[d]), FRAME, FRAME), (p * 3 + k) * FRAME, 0)));
+    out.forEach((pose, p) => putDriverPose(g, pose, p));
     if (!slapTex) { slapTex = new THREE.CanvasTexture(canvas); slapTex.colorSpace = THREE.SRGBColorSpace; slapTex.magFilter = slapTex.minFilter = THREE.NearestFilter; slapTex.generateMipmaps = false; }
     slapTex.needsUpdate = true;
   })().catch(e => console.warn('[player] swing sprite failed', e)).finally(() => { slapPending = false; });

@@ -40,6 +40,19 @@ try {
       for(const [j,k] of ['old','earring','chain','scarf','leather','tattoo'].entries())sp[k]=!!((n+3*j)%4);
       return d.cleanSpec(sp);
     }
+    const {putDriverWalk,putDriverPose}=await import('/src/garage/driver-sheet.js');
+    function checkSheet(a,slap) {
+      const frames=[a.idle,...a.walk,...(slap||[])].flatMap(p=>[p.front,p.left,p.back]);
+      let n=0;
+      const ctx={putImageData(img,x,y) {
+        if(img.data!==frames[n] || x!==64*n || y!==0 || img.width!==64 || img.height!==64)
+          throw Error('Copied or misplaced driver frame '+n);
+        n++;
+      }};
+      putDriverWalk(ctx,a.idle,a.walk);
+      slap?.forEach((pose,i)=>putDriverPose(ctx,pose,i+5));
+      if(n!==frames.length) throw Error('Missing driver frame');
+    }
     const specs=Array.from({length:60},(_,i)=>look(i));
     const portrait=d.portrait;
     if(await portrait(specs[0]).then(()=>true,()=>false))throw Error('Saved an incomplete appearance');
@@ -49,6 +62,7 @@ try {
     const checks=new Uint8Array(specs.length*32);
     for(const [i,sp] of specs.entries()){
       const a=await d.compose(sp,{includeWalk:true}), slap=await d.composeSlap(sp);
+      checkSheet(a,slap);
       const thumb=await portrait(sp);
       if(!thumb.every((v,k)=>v===a.idle.front[k]))throw Error('Wrong portrait '+i);
       g.putImageData(new ImageData(thumb,64,64),i%10*64,Math.floor(i/10)*64);

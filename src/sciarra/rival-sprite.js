@@ -4,6 +4,7 @@
 // (idle front, side, back, then four walking steps of each), as src/online/remotes.js draws a player on foot.
 //   createRivalSprite({ scene, camera, look (7 bytes, src/sciarra/look-wire.js), onReady }) -> { update(c, walking), dispose() }
 import * as THREE from 'three';
+import { putDriverWalk } from '../garage/driver-sheet.js';
 import { unpackLook } from './look-wire.js';
 
 const FRAME = 64, CELLS = 15, SIZE = 1.65, PIVOT = 0.3;   // PIVOT: metres above the feet that a roll turns about (a KO lies at that height)
@@ -23,8 +24,8 @@ export function createRivalSprite({ scene, camera, look, onReady, sunAt = null }
     const composer = await import('../garage/driver-compose.js'), manifest = await composer.loadManifest();
     const spec = composer.cleanSpec(unpackLook(look, manifest) || composer.defaultSpec());
     const out = await composer.compose(spec, { includeWalk: true }); if (gone) return;
-    const g = canvas.getContext('2d'), put = (f, c) => { if (f) g.putImageData(new ImageData(new Uint8ClampedArray(f), FRAME, FRAME), c * FRAME, 0); };
-    ['front', 'left', 'back'].forEach((d, i) => { put(out.idle && out.idle[d], i); for (let ph = 0; ph < 4; ph++) put(out.walk && out.walk[ph] && out.walk[ph][d], 3 + ph * 3 + i); });
+    const g = canvas.getContext('2d');
+    putDriverWalk(g, out.idle, out.walk);
     tex.needsUpdate = true; ready = true; onReady?.();
   })().catch(e => console.warn('[sciarra] rival sprite', e));
   // c: the scripted person it stands in for; step: -1 standing, 0 to 3 a walking step
