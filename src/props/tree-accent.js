@@ -3,11 +3,29 @@
 // Sizes in pixels of the 1024 by 512 leaf atlas (top-left origin).
 export const CITRUS = 832, OLEANDER = 960;
 export const SPRAY_Y = 320, SPRAY_RADIUS = 48;
+export const CROWN_X = [824, 968], CROWN_Y = 456;
 
 // All colours here are linear, like the leaf atlas. Each spray carries
 // its own leaves so the fruit or flowers stay attached at every angle.
 export function paintSprays(g) {
   g.save();
+  // Two small crown masks below the white centre, built up from shaded
+  // clumps. Keep a transparent gutter for minification.
+  let s = 381;
+  const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (const cx of CROWN_X) {
+    for (let i=0; i<28; i++) {
+      const a=i*2.4, r=i<14 ? 25+5*rnd() : 19*rnd();
+      const x=cx+r*Math.cos(a), y=CROWN_Y+r*Math.sin(a);
+      for (let j=0; j<9; j++) {
+        const v=Math.round(156 + rnd()*50 - (y-CROWN_Y)*1.3);
+        g.fillStyle = 'rgb('+v+','+v+','+v+')';
+        g.beginPath();
+        g.arc(x+(rnd()-.5)*19,y+(rnd()-.5)*19,j ? 2+4*rnd() : 7,0,7);
+        g.fill();
+      }
+    }
+  }
   g.fillStyle = '#fff';
   g.fillRect(880, 368, 32, 32);
   const oval = (x, y, w, h, a, colour) => {

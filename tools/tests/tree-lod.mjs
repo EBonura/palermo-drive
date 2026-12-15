@@ -1,0 +1,114 @@
+// tools/release/withbrowser.sh node tools/tests/tree-lod.mjs [gallery.png]
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const require = createRequire(new URL('../build/package.json', import.meta.url));
+const bundle = require('esbuild').buildSync({
+  stdin: { contents: `
+    export * as T from 'three';
+    export { treeGeo } from './src/props/treegeo.js';
+    export { treeDetail } from './src/props/tree-detail.js';
+  `, resolveDir: process.cwd() },
+  write: false, globalName: 'flora', bundle: true, nodePaths: [resolve('tools/build/node_modules')]
+});
+const browser = await require('puppeteer-core').launch({
+  executablePath: process.env.PD_CHROME, headless: true, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu']
+});
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.addScriptTag({content: bundle.outputFiles[0].text});
+  const result = await page.evaluate(() => {
+    const { T, treeGeo, treeDetail } = flora;
+    const species = 'plane plane_b plane_bare plane_bare_b holm holm_b stone stone_b tree ficus orange jacaranda macchia oleander aleppo cypress cypress_b palm_fan_a palm_fan_b palm_fan_c palm_date_a palm_date_b'.split(' ');
+    const gallery = document.createElement('canvas');
+    const size = 158, rows = Math.ceil(species.length/2);
+    gallery.width = 6 * size;
+    gallery.height = size * rows;
+    const ctx = gallery.getContext('2d');
+    const renderer = new T.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+    renderer.setSize(size, size);
+    const scene = new T.Scene(), sun = new T.DirectionalLight(0xfff3dc, 2.35);
+    sun.position.set(-5, 8, 4);
+    scene.add(sun, new T.HemisphereLight(0xe7f5ff, 0xffd6af, 1.95));
+    scene.background = new T.Color(0xc6ddeb);
+    const mat = treeDetail(new T.MeshStandardMaterial({vertexColors:true, roughness:0.9, side:T.DoubleSide}));
+    const counts = {}, area = {}, gaps = {};
+    const scratch = document.createElement('canvas');
+    scratch.width = scratch.height = size;
+    const check = scratch.getContext('2d',{willReadFrequently:true});
+    for (const [idx, name] of species.entries()) {
+      const row = idx % rows, offset = Math.floor(idx / rows)*3;
+      counts[name] = [];
+      const base = treeGeo(name);
+      base.computeBoundingBox();
+      const {min, max} = base.boundingBox;
+      const half = Math.max(Math.abs(min.x), max.x, (max.y-min.y)*.5) * 1.08;
+      const camera = new T.OrthographicCamera(-half, half, half, -half, .1, 80);
+      camera.position.set(0, (min.y+max.y)*.5, 40);
+      for (const [i,level] of [false,true,2].entries()) {
+        if (i===2 && name.startsWith('palm')) continue;
+        const g = treeGeo(name, level);
+        g.computeBoundingBox();
+        if (g.boundingBox.min.y > .02) throw Error('missing foot '+name);
+        if (!Object.values(g.attributes).every(a => a.array.every(Number.isFinite))) throw Error('nonfinite '+name);
+        if (level === 2) {
+          let total = 0;
+          const tri = new T.Triangle();
+          for (let k=0; k<g.attributes.position.count; k+=3)
+            total += tri.setFromAttributeAndIndices(g.attributes.position,k,k+1,k+2).getArea();
+          area[name] = total;
+        }
+        counts[name].push(g.attributes.position.count / 3);
+        const mesh = new T.InstancedMesh(g, mat, 1);
+        scene.add(mesh);
+        renderer.render(scene, camera);
+        if (renderer.info.render.calls !== 1) throw Error('draw count changed');
+        ctx.drawImage(renderer.domElement, size*(offset+i), size*row);
+        // Sweep each mesh from street level. There must be at
+        // least one non-sky pixel on every row between trunk and crown.
+        for (const angle of [0, .74, 1.53, 2.26]) {
+          mesh.setMatrixAt(0,new T.Matrix4().makeRotationY(angle));
+          mesh.instanceMatrix.needsUpdate = true;
+          renderer.render(scene,camera);
+          check.drawImage(renderer.domElement,0,0);
+          const data = check.getImageData(0,0,size,size).data;
+          let empty = 0, worst = 0;
+          const rowAt = fraction => Math.floor(size*(.5 + (camera.position.y - max.y*fraction)/(2*half)));
+          for (let y=rowAt(.67); y<rowAt(.08); y++) {
+            let solid = false;
+            for (let x=0; x<size; x++) if (data[4*(y*size+x)+2]<220) { solid = true; break; }
+            empty = solid ? 0 : empty+1;
+            worst = Math.max(worst,empty);
+          }
+          if (worst) gaps[name+'_'+i] = Math.max(worst,gaps[name+'_'+i]||0);
+        }
+        scene.remove(mesh);
+        if (i===0) ctx.fillText(name,size*offset+2,size*row+11);
+      }
+    }
+    return {counts,area,gaps,png:gallery.toDataURL()};
+  });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(result.gaps, {});
+  const before = {
+    plane:24, plane_b:24, plane_bare:90, plane_bare_b:76, holm:120, holm_b:98,
+    stone:126, stone_b:98, tree:92, ficus:230, jacaranda:94
+  };
+  let triangles = 0, area = 0;
+  for (const [key, budget] of Object.entries(before)) {
+    const n = result.counts[key][2];
+    assert.ok(n <= budget, key+' far triangle budget');
+    triangles += n;
+    area += result.area[key];
+  }
+  // More coverage on repaired bare branches, less on overlapping foliage.
+  // This sums 3D triangle surface area, not measured GPU time.
+  assert.ok(area <= 2302);
+  console.log({variants:Object.keys(result.counts).length, triangles, area, gaps:result.gaps});
+  if (process.argv[2]) writeFileSync(process.argv[2],Buffer.from(result.png.split(',')[1],'base64'));
+} finally {
+  await browser.close();
+}

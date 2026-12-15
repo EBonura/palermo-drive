@@ -5,7 +5,7 @@
 // open leaf sprays (Mini.sprig, 5 triangles) to break the outline; the pines of the woods use the same lobes in the cheap `*_lo` shapes. The palms are ribbons of quads with notched edges and fans of blades, not combs of leaflets.
 // Sprays and fronds need two-sided materials. Atlas UVs carry both bark
 // and foliage. Only models with cutout cards require alpha testing.
-import { CITRUS, OLEANDER, SPRAY_Y, SPRAY_RADIUS } from './tree-accent.js';
+import { CITRUS, OLEANDER, SPRAY_Y, SPRAY_RADIUS, CROWN_X, CROWN_Y } from './tree-accent.js';
 import * as THREE from 'three';
 
 const TAU = Math.PI * 2;
@@ -224,6 +224,7 @@ class Mini {
 function boughs(m, p0, d0, L0, r0, o, seed, level = 0, out = []) {
   const r = rnd(seed + level * 17.3), wob = o.wob ?? 0.25, up = o.up ?? 0.18, n = Array.isArray(o.nseg) ? o.nseg[Math.min(level, o.nseg.length - 1)] : (o.nseg ?? 3);   // (nseg: segments of a bough, one number or one per level)
   if (o.fan && level === 0) {   // no bough of its own: the first fork is the trunk top, the limbs leave it at once
+    if (LO === 2 && !o.twig) m.fork = { origin:p0, radius:r0, bark:o.col };
     const kids = typeof o.kids === 'function' ? o.kids(0, r) : (o.kids ?? 2);
     for (let k = 0; k < kids; k++) { const yaw = r() * TAU + k * TAU / kids, tilt = (o.fork0 ?? o.fork ?? 0.7) * (0.7 + 0.6 * r()); boughs(m, p0, norm(add(mul(d0, 0.35), mul(dirOf(yaw, tilt), 0.9))), L0, r0, o, seed + 53 * (k + 1), 1, out); }
     return out;
@@ -231,10 +232,13 @@ function boughs(m, p0, d0, L0, r0, o, seed, level = 0, out = []) {
   let d = d0, p = p0; const path = [p0];
   for (let i = 1; i <= n; i++) { d = norm(add(add(d, [(r() - 0.5) * wob, 0, (r() - 0.5) * wob]), [0, up / n, 0])); p = add(p, mul(d, L0 / n)); path.push(p); }
   const rad = path.map((_, i) => r0 * (1 - 0.45 * i / n)), r1 = rad[n], last = level >= o.levels - 1;
-  if (!(LO === 2 && level > 0) && !(LO === 1 && last && level > 1)) m.tube(path, rad, o.segs ? o.segs[Math.min(level, o.segs.length - 1)] : (level === 0 ? 5 : 4), o.col, { seed: seed + level, col2: o.col2, mot: o.mot, dark: level ? 0.85 : 0.7, cap: last && !o.twig });
+  if (LO === 2 && o.twig) {
+    // Let the child branch overlap its parent at the thinner end.
+    taper(m, p0, last ? p : lerp(p0, p, 1.14), r0, o.col);
+  } else if (!(LO === 2 && level > 0) && !(LO === 1 && last && level > 1)) m.tube(path, rad, o.segs ? o.segs[Math.min(level, o.segs.length - 1)] : (level === 0 ? 5 : 4), o.col, { seed: seed + level, col2: o.col2, mot: o.mot, dark: level ? 0.85 : 0.7, cap: last && !o.twig });
   if (last) {
     m.tips.push(p, lerp(path[0], p, 0.5));
-    if (o.twig) m.tuft(p, d, o.twig, o.col2 || o.col, seed + 5, { n: o.twigN ?? 5, spread: 0.9, wide: 0.05, hint: [0, 1, 0], w: 0.5 });   // a broom of bare twigs on the end of a bare limb
+    if (o.twig) m.tuft(p, d, o.twig, o.col2 || o.col, seed + 5, { n: LO === 2 ? 2 : (o.twigN ?? 5), spread: 0.9, wide: 0.05, hint: [0, 1, 0], w: 0.5 });   // a broom of bare twigs on the end of a bare limb
     out.push({ p, d, r: r1, level }); return out;
   }
   const kids = typeof o.kids === 'function' ? o.kids(level, r) : (o.kids ?? 2);
@@ -247,11 +251,64 @@ function boughs(m, p0, d0, L0, r0, o, seed, level = 0, out = []) {
 }
 
 
+// The last level used to discard every limb but still draw the leaves or
+// twigs at their ends. Keep a continuous scaffold in the same budget.
+// Two crossed tapers stay visible end-on and cost two triangles per fork.
+function taper(m, start, end, radius, bark) {
+  const axis = norm(sub(end, start));
+  const side = norm(cross(axis, Math.abs(axis[1]) > .9 ? [1,0,0] : [0,1,0]));
+  for (const v of [side, cross(axis,side)]) {
+    const w = mul(v, radius);
+    m.tri(add(start,w), sub(start,w), end, bark);
+  }
+}
+
+// Printed masses tucked into the last atlas cell cover the same branch
+// ends in upright and overhead views, without the holes of edge-on leaves.
+function farCrown(m, lobes, o) {
+  const { origin, radius, bark } = m.fork;
+  // The 24-triangle plane has room for three high forks. Match each
+  // variant's crown (one rounded, the other wider and more open).
+  const plane = o.leaf === 0;
+  const pads = plane ? [-1,0,1].map(i => {
+    const wide = o.wide;
+    return { c:[i*(wide ? 3.1 : 2.3), 11.1-Math.abs(i)*(wide ? .7 : 1.6), i ? 1 : -1.4],
+      r:[3.7, 3.1, 3.7] };
+  }) : lobes;
+  for (const [i, {c,r}] of pads.entries()) {
+    taper(m, origin, c, radius*1.18, bark);
+    const col = o.cols[i%o.cols.length], a = i*2.4 + .4;
+    const width = r[0]*(o.leaf===3 ? .89 : plane ? .76 : .74);
+    const height = r[1]*(o.leaf===2 ? 1.06 : .82);
+    for (let j=0; j<2; j++) {
+      const x = Math.cos(a+j*Math.PI*.5), z = Math.sin(a+j*Math.PI*.5);
+      const u = [width*x, 0, width*z], v = [-z*width*.38,height,x*width*.38];
+      if (plane && !j) {
+        m.card(c, cross(u,v), width*2.23, o.leaf, col, 1.3, norm([-z,.45,x]), o.seed+i);
+        continue;
+      }
+      const cx = CROWN_X[(i+j)%2];
+      for (const t of [0,1,2,0,2,3]) {
+        const s = t===1||t===2 ? 1 : -1, h = t>1 ? 1 : -1;
+        const p = add(add(c,mul(u,s)),mul(v,h));
+        const n = norm([s*x-z, .35+h*.45, s*z+x]);
+        m.vert(p,col,1.12 + h*.44,n,[(cx+s*SPRAY_RADIUS)/1024,1-(CROWN_Y-h*SPRAY_RADIUS)/512]);
+      }
+    }
+    if (!plane && !(i%2)) {
+      const n = [Math.cos(a),.45,Math.sin(a)];
+      m.card(add(c,mul(n,r[0]*.6)), n, Math.min(r[1]*1.4,r[0]*1.12), o.leaf, col, 1.28, norm(n), o.seed+i);
+    }
+  }
+  return m;
+}
+
 // A crown of leaf cards (o.leaf: the atlas cell), the way the good-looking browser games do their trees: a dark solid core in every lobe, much smaller than the lobe, so the middle of the crown is a mass and
 // no sky shows straight through it, and many cut-out cards of leaves spread through the outer part of every lobe, facing every way. The outline is then made of leaves (ragged, with sky between the clumps)
 // and not of facets. Lighting: each card takes the crown's outward normal, so the crown shades as one soft volume; colour darker below and inside, lighter and warmer on the sunlit top.
 // o.cards: cards per square metre of lobe shell (density), o.card: card size in metres, o.core: the core's size as a share of the lobe, o.open: how far in from the shell the cards may go (0 shell only, 1 to the centre)
 function cardCrown(m, lobes, o) {
+  if (m.fork) return farCrown(m, lobes, o);
   const r = rnd(o.seed * 13 + 1), cols = o.cols, cen = o.cen, R = o.R, kLow = Math.max(0.68, o.kLow ?? 0.55), gain = (o.gain ?? 1.1) * (o.cardGain ?? 1.3), core = o.core ?? 0.45, sz = (o.card ?? 1.85 * (o.size ?? 1)) * (LO === 2 ? CARD_SZ[2] : LO ? CARD_SZ[1] : (o.k0 ?? CARD_SZ[0])), dens = (o.cards ?? 1.1) * 0.85 * (LO === 2 ? CARD_DENS[2] : LO ? CARD_DENS[1] : (o.d0 ?? CARD_DENS[0])), open = o.open ?? 0.45;
   const white = o.spray && C(0xffffff);
   const darkCols = cols.map(c => c.clone().multiplyScalar(0.72));
@@ -421,7 +478,7 @@ const BUILD = {
     const tips = boughs(m, trunk[2], [0, 1, 0], v ? 3.4 : 3.0, 0.24, { levels: 3, fan: 1, kids: lv => lv === 0 ? (v ? 3 : 4) : 2, fork0: v ? 0.7 : 0.62, fork: 0.55, shrink: 0.72, up: 0.3, wob: 0.35, col: bark, col2: bark2, mot: 0.3, nseg: [2, 2, 1], segs: [5, 4, 3] }, 23 + 40 * v);
     const L = tips.slice(0, v ? 5 : 6).map((t, i) => ({ c: [t.p[0] + t.d[0] * 0.5, t.p[1] + 1.0 + t.d[1] * 0.3, t.p[2] + t.d[2] * 0.5], r: [3.5 + 0.4 * (i & 1), 2.6, 3.5 + 0.4 * (i & 1)], n: 2, d: i < 2 ? 1 : 0 }));
     L.push({ c: [0.1, v ? 10.4 : 10.0, 0], r: [3.4, 2.4, 3.4], n: 2, d: 1 });
-    crown(m, L, { leaf: 0, cards: 0.95, core: 0, sat: 2, seed: 14 + 17 * v, cols: ['#7a9448', '#86a050', '#6d8a40', '#93a85a'].map(C), cen: [0.1, 8.6, 0], R: [6.3, 3.9, 6.3], size: 0.95, kLow: 0.55, gain: 1.1, inside: 0.62, bias: 0.55 });
+    crown(m, L, { leaf: 0, wide: v, cards: 0.95, core: 0, sat: 2, seed: 14 + 17 * v, cols: ['#7a9448', '#86a050', '#6d8a40', '#93a85a'].map(C), cen: [0.1, 8.6, 0], R: [6.3, 3.9, 6.3], size: 0.95, kLow: 0.55, gain: 1.1, inside: 0.62, bias: 0.55 });
     return m.geo();
   },
   // Pinus pinea: a tall straight trunk, orange-brown in plates, that rises bare to 9 m and spreads into a few stout limbs, and a wide, flat-topped umbrella of dark green clouds with the sky between
@@ -430,6 +487,7 @@ const BUILD = {
     const trunk = v ? [[0, 0, 0], [-0.3, 3.0, 0.2], [-0.7, 6.0, 0.4], [-0.5, 8.3, 0.3]] : [[0, 0, 0], [0.2, 3.0, 0.05], [0.4, 6.0, -0.05], [0.3, 9.0, 0.05]];
     m.tube(trunk, [0.5, 0.38, 0.31, 0.27], 6, bark, { col2: bark2, mot: 0.4, seed: 4 + v, dark: 0.6, jit: 0.3 });
     const top = trunk[3], pads = v ? [[-0.6, 10.0, 0.3, 4.3, 2.3, 4.0], [-4.3, 9.1, 1.0, 3.1, 1.8, 3.0], [3.5, 9.5, -1.6, 3.3, 1.9, 3.2]] : [[0.3, 10.8, 0.2, 4.7, 2.4, 4.4], [4.2, 10.0, 1.6, 3.3, 1.9, 3.2], [-3.9, 10.2, -1.6, 3.5, 2.0, 3.3], [0.4, 9.9, -4.3, 3.0, 1.8, 2.9]];
+    if (LO === 2) m.fork = { origin: top, radius:.27, bark };
     const L = pads.map(([x, y, z, rx, ry, rz], i) => { m.tube([top, [x * 0.7, y - 1.2, z * 0.7]], [0.27, 0.12], 4, bark, { seed: 11 + x, dark: 0.8 }); return { c: [x, y, z], r: [rx, ry * (LO ? 0.62 : 1), rz], n: 2, d: i < 1 ? 1 : 0, flat: 0.5 }; });   // (the far versions keep the pads flat: thin discs on a tall bare trunk, not domes)
     crown(m, L, { ...(LO ? { card: LO === 2 ? 1.0 : 1.2, clump: LO === 2 ? 1.0 : 1.25, cover: 3.2 } : { k0: 1.35, d0: 1, minN: 3 }), leaf: 2, cardGain: 1.6, sat: 2, seed: 12 + v, cols: ['#3a6234', '#44703c', '#355a30', '#527a40'].map(C), cen: [0.2, 10.2, 0], R: [6.4, 3.0, 6.4], size: 1.1, kLow: 0.6, gain: 1.0, inside: 0.7, bias: 0.6, jit: 0.42 });
     return m.geo();
@@ -475,7 +533,7 @@ const BUILD = {
   // a generic broadleaf (carob, olive, jacaranda): a slim forked trunk and a rounder, smaller crown (the species tint of src/props/species.js turns it into each)
   tree() {
     const m = new Mini(), bark = C('#6e5a44'), bark2 = C('#52422f');
-    m.tube([[0, 0, 0], [0.1, 1.5, 0], [0.1, 2.8, 0]], [0.26, 0.2, 0.17], 5, bark, { col2: bark2, mot: 0.35, seed: 7 });
+    m.tube([[0, 0, 0], [0.1, 1.5, 0], [0.1, 2.8, 0]], [0.26, 0.2, 0.17], 5, bark, { keep:1, col2: bark2, mot: 0.35, seed: 7 });
     const tips = boughs(m, [0.1, 2.7, 0], [0, 1, 0], 1.9, 0.14, { levels: 2, fan: 1, kids: 3, fork0: 0.8, fork: 0.75, shrink: 0.7, up: 0.25, wob: 0.3, col: bark, nseg: 2, segs: [4, 4] }, 71);
     const L = tips.slice(0, 3).map((t, i) => ({ c: [t.p[0] + t.d[0] * 0.6, t.p[1] + 0.9, t.p[2] + t.d[2] * 0.6], r: [1.9, 1.6, 1.9], n: 5, d: i === 0 ? 1 : 0 }));
     L.push({ c: [0.1, 5.4, 0], r: [1.9, 1.5, 1.9], n: 5, d: 0 });
