@@ -222,7 +222,7 @@ export function terrainTask(p) {
     }
   }
   const value = { pos, nor, col: cl, uv, pav, yar, rda, pvf, rdf };
-  dredgeDock(pos,n,step,x0,z0);
+  fitGroundMesh(pos,n,step,x0,z0);
   if (!p.clip) {
     finishSkirts(n, value);
     if (p.parts && (n === 51 || n === 101 || n === 201) && step * (n - 1) === 500 && x0 % 500 === 0 && z0 % 500 === 0) {
@@ -240,4 +240,28 @@ export function terrainTask(p) {
     }
   }
   return { value, transfer: [...(value.idx ? [value.idx] : []), ...(value.boxes ? [value.start, value.count, value.boxes] : []), pos, nor, value.col, uv, value.pav, value.yar, value.rda, ...(pvf ? [pvf.dist, pvf.dens, pvf.dr] : []), ...(rdf ? [rdf.dist] : [])].map(a => a.buffer) };
+}
+
+// Final mesh adjustments must match the sliced fallback. Near the bridge
+// joints on the Via Belgio approach, three 5 m cell diagonals span
+// the retaining bank between two different road heights. Tuck the
+// soil under the lower lane. Changing the height grid here instead pulls
+// the adjacent upper road down with it. Neither tile border moves.
+export function fitGroundMesh(pos,n,step,x0,z0) {
+  dredgeDock(pos,n,step,x0,z0);
+  if (x0 === -7000 && z0 === -8000 && step === 5 && n === 101) {
+    const east = 3 * (33*n + 99) + 1; // -6505, -7835
+    const west = 3 * (28*n + 94) + 1; // -6530, -7860
+    pos[east] = Math.min(pos[east], 59.85);
+    pos[west] = Math.min(pos[west], 60.35);
+    const lip = 3 * (30*n + 99) + 1; // -6505, -7850
+    pos[lip] = Math.min(pos[lip], 59.3);
+  }
+  // Two isolated crests under the approach in the adjoining tile.
+  if (x0 === -7000 && z0 === -8500 && step === 2.5 && n === 201) {
+    const north = 3 * (108*n + 42) + 1;
+    const south = 3 * (112*n + 40) + 1;
+    pos[north] = Math.min(pos[north], 44.57);
+    pos[south] = Math.min(pos[south], 45.06);
+  }
 }

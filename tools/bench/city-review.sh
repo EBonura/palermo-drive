@@ -20,7 +20,7 @@ check() {
     echo "fail $name ($logs/$name.log)" >&2
   fi
 }
-for n in harbour-dock dock-tide boat-view sky-stream building-villas building-index scrub-view district-sample driver-grid stop-weeds building-vaults building-coast building-roof-kit forecourts market-models market-routes pool-transfer river-strip vehicle-detail vehicle-screen-lod vehicle-surface street-body wheel-motion atlas-mips balcony-detail newbookclub newbookclub-atlas; do
+for n in harbour-dock dock-tide boat-view sky-stream building-villas building-index scrub-view district-sample driver-grid event-proximity work-zone-query stop-weeds building-vaults building-coast building-roof-kit forecourts market-models market-routes pool-transfer river-strip vehicle-detail vehicle-screen-lod vehicle-surface street-body wheel-motion atlas-mips balcony-detail newbookclub newbookclub-atlas; do
  check "$n" node tools/tests/$n.mjs
 done
 check crowd-wardrobe node tools/tests/crowd-wardrobe.mjs
@@ -59,6 +59,11 @@ check beach-shore tools/release/withbrowser.sh node tools/build/beach-shore-smok
 check planting-mask node tools/tests/planting-mask.mjs
 check rubble-scale tools/release/withbrowser.sh node tools/bench/rubble-scale.mjs "$build"
 check motorway-median tools/release/withbrowser.sh node tools/bench/motorway-median.mjs "$build"
+check pezzingoli python3 -B tools/ground_pezzingoli.py
+check belgio-west python3 -B tools/ground_belgio_west.py
+check tram-clearance tools/release/withbrowser.sh node tools/tests/tram-clearance.mjs "$build"
+check parked-walkers tools/release/withbrowser.sh node tools/bench/parked-walkers.mjs "$build"
+check hillside-floors tools/release/withbrowser.sh node tools/bench/hillside-floors.mjs
 check belgio python3 tools/ground_belgio.py
 check monreale python3 -B tools/ground_monreale.py
 check morvillo python3 -B tools/ground_morvillo.py

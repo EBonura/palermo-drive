@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { terrainTask, PALETTE } from '../../src/city/terrain-task.js';
+import { terrainTask, PALETTE, fitGroundMesh } from '../../src/city/terrain-task.js';
 
 // Reproduce the main thread's centroid partition independently, including
 // the boundary skirts. Detach every response before asking for another tile.
@@ -80,3 +80,19 @@ for (const n of [51, 101, 201]) {
   }
 }
 console.log('Terrain partitions match for ' + triangles + ' triangles.');
+
+// Only the sampled crests may move. A second pass must never raise soil.
+for (const [z, step, points] of [
+  [-8000, 5, [[99,33,59.85], [94,28,60.35], [99,30,59.3]]],
+  [-8500, 2.5, [[42,108,44.57], [40,112,45.06]]]
+]) {
+  const n = 500 / step + 1;
+  const pos = new Float32Array(3*n*n).fill(80);
+  const expected = pos.slice();
+  for (const [i,j,y] of points) expected[3*(j*n+i)+1] = y;
+  fitGroundMesh(pos,n,step,-7000,z);
+  assert.deepEqual(pos,expected);
+  pos.fill(40);
+  fitGroundMesh(pos,n,step,-7000,z);
+  assert.ok(pos.every(v => v === 40));
+}

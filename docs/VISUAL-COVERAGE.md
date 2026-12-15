@@ -739,3 +739,24 @@ App 290ef18483, WebKit on Mac at 1688 × 780. 24 seconds of settled driving per 
 - [Monte Pellegrino paths](https://www.costacrociere.it/costa-club/magazine/natura/monte-pellegrino.html). The wooded roads in -16_-10, -21_0 and -22_-8 revealed hard colour changes across the trunk rings. Pine normals now follow the trunk and lighting joins across the bark UV seam. Broken plates replace painted blocks of colour in the shared bark cell. The combined packed buffers for the three pine variants across three levels total 178,316 bytes, down from 206,564. No increase in atlas size. Aleppo near / middle / far triangles 238 / 74 / 56, previously 238 / 74 / 100. The tree-lod test compares all Aleppo card positions, UVs, normals and colours across the last transition, and checks 22 species for gaps.
 - [Palermo tram](https://commons.wikimedia.org/wiki/File:Bombardier_Flexity_Outlook_Palermo_11.jpg) at Roccella. Two outer cabs and a centre body with gaiters, wheelsets and overhead contact. 756 triangles for the train, two instanced draws for the fleet, one more than before. Atlas sizes unchanged. Verified the bend, roof, platform and profile.
 - The Monreale parapet generator previously joined opposite sides of a switchback while sorting points by x. Sorting by road progress and respecting side roads reduced the tile's wall geometry from 30,502 to 3,270 triangles, collision segments from 2,132 to 430. Nearest wall vertex 3.58 m from a 6 m road centreline. The repeated reversal check found no further matches in 62,522 fence lines. Verified tile -17_10 by day and night.
+
+### Outer roads and hillside ground floors
+
+- The street survey reached 248 views across 242 distinct tiles. No automated flags remained in the selected views. This is a sample, with replacement frames for corrected scenes. The flags check travel, placement and capture failures, and do not grade the artwork.
+- On Via Baracca, the uphill shopfront now has 2.40 m of clearance instead of 0.70 m. The hillside audit covered 3,477 sections on 17 tiles. Ground floor panels with less than two metres of clearance fell from 3,120 to 232, including hidden and rear walls. The fit preserves roofs and collision dimensions. It skips custom façades, industrial buildings, schools and churches. Full-detail triangles fell 4.1% on the sample and middle detail stayed roughly level.
+- Via Pezzingoli at -15_12. Regraded 120 points across two junctions. The quarter-metre matched asphalt sweep found 504 intrusions before and none after across 34,396 samples. All four tile edges stayed fixed. The maximum rise over two metres on the main road fell from 65.5 to 32.4 cm. The two side roads have steeper gradients.
+- Western approach to Via Belgio. The original centreline check missed visible terrain breaking through the outer lanes. Sample both sides of every carriageway. The baked correction shares a height grid across the seam. Maximum main road rise over two metres fell from 45.5 to 24.6 cm. Leave the retaining bank at the bridge in place for gameplay and lower only the exposed mesh vertices.
+- Roccella. The tram clearance test found no plants on the tracks in the packaged scene. It retained 1,173 verge plants out of 14,884 plant cards in the test. The spatial query measured 0.43 ms for 15,902 points against 5.97 ms for exhaustive checks in Node.
+- Traffic and missions. Reuse scratch buffers, skip idle callers and reject distant work zones before testing the radius. The work zone test matched 10,000 seeded queries. The 100,000-query median fell from 23.52 to 8.86 ms in Node and 6.44 to 3.20 ms in JavaScriptCore. These are isolated query timings.
+
+```sh
+python3 -B tools/ground_pezzingoli.py
+python3 -B tools/ground_belgio_west.py
+for tile in -14_-16 -14_-17; do
+  tools/release/withbrowser.sh node tools/check-terrain-over-road.mjs \
+    --tile "$tile" --names 'Raccordo per Via Belgio' --step .25 \
+    --offset 0,3.5,-3.5,5,-5 --cover 0 --out "/tmp/belgio$tile.json"
+done
+```
+
+In the two Via Belgio scans, 11,563 and 12,664 positions loaded at full detail with no page errors. Exclude 119 and 920 positions without matching asphalt, as well as elevated spans, when checking surface intrusion. Neither tile had soil above the sampled at-grade asphalt. The second tile uses 2.5 m terrain cells because of the tunnel cuts. Its two crests were still visible with a 5 m correction.
