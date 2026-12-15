@@ -15,3 +15,15 @@ for (const model of STREET_MODELS) {
   assert.deepEqual(partsFromCodes(type,partCodes(type,kit)),kit,model);
 }
 console.log('Travel unlocks, overrides and street part codes passed');
+
+const {garageDesigns,streetDesigns}=await import('../../src/player/travel-designs.js');
+assert.deepEqual(Object.keys(garageDesigns).sort(),VEHICLES.map(v=>v.id).sort());
+assert.deepEqual(Object.keys(streetDesigns).sort(),[...STREET_MODELS].sort());
+const wings=new Set(), floats=new Set();
+for(const {span,chord,sweep,rise,length,shape,float,paint,accent} of [...Object.values(garageDesigns),...Object.values(streetDesigns)]){
+  assert.ok(span>0 && chord>0 && sweep>=0 && rise>0 && length>0 && length<1);
+  wings.add([shape,span,chord,sweep,rise,paint,accent].join(':'));
+  floats.add([float,length,paint,accent].join(':'));
+}
+for(const set of [wings,floats])assert.equal(set.size,VEHICLES.length+STREET_MODELS.length);
+console.log(wings.size,'distinct wing and float designs');

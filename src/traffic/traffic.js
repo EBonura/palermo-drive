@@ -1850,7 +1850,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (model === 'teamBus' && SIGN_T) extras.push({ geometry: SIGN_T.geometry, material: SIGN_T.material, row: TEAM_ROW });
       if (model === 'apePol') extras.push({ geometry: DECAL.geometry, material: DECAL.material });
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
-      const ty = TYPES[model];
+      const ty = TYPES[model === 'carrozzaTour' ? 'carrozza' : model];
       return { model, length: ty?.L, width: ty?.W, line: (model === 'bus' || model === 'busOld') ? ROWS[0] : undefined, geometry: plain(model), material: MAT, extras };
     },
     takeVehicle(v) {

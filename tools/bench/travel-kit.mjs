@@ -23,7 +23,41 @@ try {
   const out=process.argv[3];
   if(out)mkdirSync(out,{recursive:true});
   await new Promise(r=>setTimeout(r,2500));
-  const results=await p.evaluate(types=>{
+  // Same route, seed and fully equipped bus for before/after comparisons.
+  if(!out){
+    const timing=await p.evaluate(async()=>{
+      const {renderer,keys}=game, times=[],calls=[],triangles=[];
+      const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+      // Only count frames that actually rendered the game scene.
+      const render=renderer.render;
+      let drew=false;
+      renderer.render=function(scene,...args){
+        if(scene===game.scene)drew=true;
+        return render.call(this,scene,...args);
+      };
+      keys.KeyW=true;
+      let last=await frame();
+      for(let i=0;i<300;i++){
+        const t=await frame();
+        if(!drew)continue;
+        drew=false;
+        if(i>=30){
+          times.push(t-last);
+          calls.push(renderer.info.render.calls);
+          triangles.push(renderer.info.render.triangles);
+        }
+        last=t;
+      }
+      keys.KeyW=false;
+      renderer.render=render;
+      if(!times.length)throw Error("No scene frames");
+      const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+      return {frames:times.length,fps:1000/mean(times),p95:times.sort((a,b)=>a-b)[Math.floor(times.length*.95)],slow:times.filter(t=>t>25).length,calls:mean(calls),triangles:mean(triangles)};
+    });
+    console.log('mobile bus',timing);
+  }
+  const results=await p.evaluate(async({types,capture})=>{
+    const shots={}, costs=[];
     const {vehicle:v,car:c,scene,camera,traffic,keys}=game;
     const models=scene.children.filter(m=>m.name?.startsWith('traffic_')&&!m.name.includes('_lod')).map(m=>m.name.slice(8)).filter(m=>traffic.streetLook(m));
     const coaches=traffic.vehicles.filter(v=>v.name==='tourCoach').map(v=>[v.v,v.route.length,!v.plan]);
@@ -44,7 +78,15 @@ try {
       c.x=x;c.z=z;water.reset();
     }
     game.setOnFoot(false);
-    check('owned bus');
+    if(!capture){
+      check('owned bus');
+      for(const {id} of v.VEHICLES){
+        v.preview({type:id,parts:{swim:'galleggianti',fly:'ali'}});
+        if(!v.rig.A.wing||v.rig.type!==id)throw Error('Wrong preview '+id);
+        check(id);
+      }
+      v.preview(null);
+    }
     for(const m of models){
       const type=types[m];
       if(!type)throw Error('missing network model '+m);
@@ -52,16 +94,34 @@ try {
       if(!v.takeStreetVehicle(type,data))throw Error(m);
       const kit=scene.getObjectByName('street-travel-kit');
       if(!kit)throw Error('no kit '+m);
+      const meshes=kit.parent.children.filter(n=>n.name==='street-travel-kit');
+      const tris=meshes.reduce((sum,n)=>sum+n.geometry.attributes.position.count/3,0);
+      costs.push({model:m,tris,draws:meshes.length});
+      if(meshes.length>2 || tris>1100)throw Error('Street kit cost '+m+' '+tris);
+      if(capture){
+        const {renderer}=game;
+        v.camState.mode=0;await new Promise(requestAnimationFrame);v.updateVisual(.016);v.updateCamera(.016);
+        const g=kit.parent, len=data.length||4, k=Math.max(2.65,len*.97);
+        if(!g.visible)throw Error('Hidden '+m);
+        camera.position.set(k*.53,k*.63,-k*1.38).applyQuaternion(g.quaternion).add(g.position);
+        camera.lookAt(g.position.x,g.position.y+(len>7?1.55:.86),g.position.z);
+        camera.near=.04;camera.fov=52;camera.updateProjectionMatrix();
+        renderer.render(scene,camera);
+        shots[m]=renderer.domElement.toDataURL('image/jpeg',.87);
+      }
       kit.geometry.computeBoundingSphere();
       if(!Number.isFinite(kit.geometry.boundingSphere.radius))throw Error('geometry '+m);
-      check(m);
+      if(!capture)check(m);
       const record=v.detachParked({x:c.x,z:c.z,th:c.th});
       if(!v.attachParked(record))throw Error('re-entry '+m);
-      check(m);
+      if(!capture)check(m);
     }
     v.restoreOwn();
-    return {coaches,count:models.length};
-  },Object.fromEntries(STREET_MODELS.map(m=>[m,vehicleTypeForStreetModel(m)])));
+    return {coaches,count:models.length,shots,costs};
+  },{types:Object.fromEntries(STREET_MODELS.map(m=>[m,vehicleTypeForStreetModel(m)])),capture:!!out});
+  if(out)for(const [name,url] of Object.entries(results.shots))writeFileSync(resolve(out,'street-'+name+'.jpg'),Buffer.from(url.split(',')[1],'base64'));
+  console.log('Street kit worst case',Math.max(...results.costs.map(x=>x.tris)),Math.max(...results.costs.map(x=>x.draws)));
+  delete results.shots;delete results.costs;
   assert.equal(results.count,STREET_MODELS.length);
   console.log(results);
   for(const model of await p.evaluate(()=>game.vehicle.VEHICLES.map(v=>v.id))){
@@ -82,7 +142,7 @@ try {
       }
       c.lean=0;v.camState.mode=0;v.updateVisual(.016);v.updateCamera(.016);
       const g=v.rig.root, len=v.rig.A.len, k=Math.max(2.6,len*.88);
-      cam.position.set(k*.77,k*.46,k*.93).applyQuaternion(g.quaternion).add(g.position);
+      cam.position.set(k*.55,k*.69,-k*1.48).applyQuaternion(g.quaternion).add(g.position);
       cam.lookAt(g.position.x,g.position.y+(len>7?1.6:.83),g.position.z);
       cam.near=.04;cam.fov=58;cam.updateProjectionMatrix();
       renderer.render(scene,cam);
