@@ -91,19 +91,23 @@ export function platforms(stops, ground) {
       panel(label(st.n), 1.49, -1.49, h, h + .41, z - .02);
     };
     if (st.sh) {
-      panel(rect.glass, -2.2, 2.2, .3, 2.52, back);
-      for (const x of [-2.2, 2.2]) {
-        p.face(rect.arm, at(x,.3,back-.07), at(x,.3,back+.07), at(x,2.52,back+.07), at(x,2.52,back-.07));
-      }
-      // Three facets approximate the shallow barrel canopies on line 1.
+      // The line 1 shelters have a concave back and oxblood steel ribs,
+      // with a slim metal canopy cantilevered over a silver slatted bench.
+      // Use both sides of one skin, splitting the atlas vertically with it.
       const span = Math.min(2.45, 2*w-.25);
-      for (let i = 0; i < 3; i++) {
-        const z0 = back - .1 + span * i / 3, z1 = z0 + span / 3;
-        const y0 = i ? 2.77 : 2.52, y1 = i < 2 ? 2.77 : 2.52;
-        p.face(rect.awning, at(-2.36,y1,z1), at(2.36,y1,z1), at(2.36,y0,z0), at(-2.36,y0,z0));
+      const profile = [[.3, .09, 1], [1.23, -.12, .58], [2.12, .02, .18], [2.52, .34, 0]];
+      for (let i = 1; i < profile.length; i++) {
+        const [y0, z0, v0] = profile[i-1], [y1, z1, v1] = profile[i];
+        for (const x of [-2.2, 0, 2.2]) {
+          const [u,v,width,height] = x ? rect.rib : rect.glass;
+          const paint = [u, v + height*v1, width, height*(v0-v1)];
+          const edge = (y,z,d) => at(x || d*2.2, y, back + z + (x ? d*.105 : 0));
+          p.face(paint, edge(y0,z0,-1), edge(y0,z0,1), edge(y1,z1,1), edge(y1,z1,-1));
+        }
       }
+      top(rect.awning, -2.36, 2.36, 2.52, back + span - .1, back + .22);
+      for (const x of [-2.36, 1.49]) panel(rect.trim, x, x+.87, 2.39, 2.52, back + span - .1);
       board(2.13, back + span - .1);
-      panel(rect.glass, 2.2, -2.2, .3, 2.52, back - .035);
     } else {
       // Freestanding board on the non-boarding edge.
       for (const x of [-1.38, 1.38]) panel(rect.arm, x-.05, x+.05, .3, 2.24, back);

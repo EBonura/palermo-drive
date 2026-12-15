@@ -22,13 +22,30 @@ try {
     const T = await import('three');
     const { hooks } = await import('/src/core/core.js');
     const { initTrams, drawTrams, buildTram } = await import('/src/roads/trams.js');
-    const { label } = await import('/src/roads/tram-atlas.js');
+    const { label, rect } = await import('/src/roads/tram-atlas.js');
     const { tramTrackGeometry } = await import('/src/roads/tram-track.js');
     const { railLandmarks } = await import('/src/landmarks/rail-strip.js');
     const { RAILS } = await import('/src/landmarks/rail-sud-data.js');
     const { RAILS_CN } = await import('/src/landmarks/rail-cn-data.js');
     const tiles = '-10_-3 -10_-4 -10_-5 -11_-2 -11_-3 -11_-4 -12_-3 -12_-4 -4_-4 -5_-4 -6_-1 -6_-2 -6_-3 -6_-4 -6_0 -6_1 -6_2 -7_-3 -8_-3 -9_-3 -9_-4 -9_-5 1_1 2_1 2_2 3_2 3_3 4_2 4_3 5_3 6_3 6_4 7_4 8_4 8_5 9_5 9_6'.split(' ');
     const check = (ok, label) => { if (!ok) throw new Error(label); };
+    // Canvas upload discards the pixels. Ensure atlas recovery repaints
+    // the same sheet, including seeded ballast, tactile paving and lights.
+    function checkRepaint(texture, width, height) {
+      const image = texture.image;
+      check(image.width === width && image.height === height, 'texture budget');
+      const original = image.toDataURL();
+      texture.onUpdate();
+      check(image.width === 1 && image.height === 1, 'released paint');
+      texture.dispose();
+      check(image.toDataURL() === original, 'repeatable paint');
+    }
+    const areas = [...Object.values(rect), label('')];
+    for (const [i, [x,y,w,h]] of areas.entries()) {
+      check(x >= 0 && y >= 0 && x+w <= 512 && y+h <= 272, 'above the name rows');
+      for (const [u,v,a,b] of areas.slice(0, i))
+        check(x+w <= u || u+a <= x || y+h <= v || v+b <= y, 'disjoint paint regions');
+    }
     function measure(g) {
       const n = g.attributes.position.count;
       check(g.index && g.index.array.every(i => i < n), 'valid indices');
@@ -46,6 +63,7 @@ try {
     const train = scene.children[0], { map } = train.material;
     check(train.count === 36 && train.isInstancedMesh && measure(train.geometry).triangles <= 22, 'tram modules');
     check(map.image.width === 512 && map.image.height === 512, 'shared transit atlas');
+    checkRepaint(map, 512, 512);
     const before = train.instanceMatrix.array.slice();
     hooks.tick(1/30); drawTrams();
     check(train.instanceMatrix.array.some((x,i) => before[i] !== x) && train.instanceMatrix.array.every(Number.isFinite), 'fleet movement');
@@ -58,6 +76,7 @@ try {
     const ys = ramps.line.attributes.position;
     check(Array.from({ length: ys.count }, (_,i) => ys.getX(i)).filter(x => [9,12,18,21].includes(x)).length === 4, 'both kerb transitions');
     const data = await Promise.all(tiles.map(t => fetch('/world/tiles/' + t + '.json').then(r => r.json()).then(d => d.tram)));
+    let track;
     const stats = [];
     for (const slope of [false, true]) {
       sloped = slope; samples = 0;
@@ -70,6 +89,13 @@ try {
           check(label(st.n)[1] >= 272, 'missing sign ' + st.n);
         }
         for (const m of g.children) {
+          if (m.isMesh && m.material.map !== map) {
+            if (!track) {
+              track = m.material.map;
+              checkRepaint(track, 128, 128);
+            }
+            check(track === m.material.map, 'one track sheet');
+          }
           const info = measure(m.geometry);
           bytes += info.bytes + (m.instanceMatrix?.array.byteLength || 0);
           if (m.isMesh) tileTris += info.triangles * (m.count || 1);
@@ -94,15 +120,23 @@ try {
       check(triangles < (slope ? 52000 : 34000) && bytes < (slope ? 1500000 : 680000), 'geometry budget');
       stats.push({ slope, platforms, draws, triangles, bytes, samples });
     }
+    check(track, 'track paint exists');
     const rail = [
       ...railLandmarks(RAILS, { masts: true, mastMin: 200 }),
       ...railLandmarks(RAILS_CN, { masts: true, cuts: [[-4573,-5741,9],[-4657,-5736,4],[-5539,-6445,4]] }),
     ];
-    let calls = 0, triangles = 0;
+    let calls = 0, triangles = 0, ballast;
     for (const cell of rail) {
       const g = cell.build(); calls += g.children.length; triangles += g.userData.tris;
-      for (const m of g.children) m.geometry.dispose();
+      for (const m of g.children) {
+        if (m.name.includes(':railStrip')) {
+          ballast ??= m.material.map;
+          check(m.material.map === ballast, 'shared railway sheet');
+        }
+        m.geometry.dispose();
+      }
     }
+    checkRepaint(ballast, 128, 96);
     check(rail.length === 38 && calls <= 72 && triangles < 16000, 'railway budget');
     renderer.dispose();
     return { stats, rail: { cells: rail.length, calls, triangles } };

@@ -15,12 +15,25 @@ function mats() {
   if (READY) return; READY = true; initShared();
   defMat('railStrip', 128, 96, [W, 3], (g, w, h) => {   // 37.6 px per metre across, 32 along; canvas y runs along the track
     const r = RNG(9811);
-    g.clearRect(0, 0, w, h);
-    for (let y = 0; y < h; y++) {   // ballast: a ragged edge on each side, brown-grey with stones
-      const a = 6 + 1.7 * Math.sin(y * Math.PI / 12) + r() * 3, b = w - 6 - 1.5 * Math.cos(y * Math.PI / 16) - r() * 3;
-      g.fillStyle = y % 5 < 2 ? '#857f72' : '#797367'; g.fillRect(a, y, b - a, 1);
+    // Broken stone. Give each chip a sunlit top and an occluded lower
+    // face in one upload rather than thousands of individual canvas calls.
+    const image = g.createImageData(w, h), pixels = image.data;
+    for (let y = 0; y < h; y += 2) {
+      const edge = 6 + Math.round(r()*4), end = w - 6 - Math.round(r()*4);
+      for (let x = edge; x < end;) {
+        const size = 1 + Math.floor(r()*3), tone = 73 + Math.floor(r()*76);
+        const warm = Math.floor(r()*16), i = 4*(x + y*w);
+        const flip = r() < .3;
+        for (let j = 0; j < size; j++) {
+          const lit = tone + (j ? 5 : 19), shadow = tone - (j === size-1 ? 22 : 6);
+          const a = i + j*4 + (flip ? w*4 : 0), b = i + j*4 + (flip ? 0 : w*4);
+          pixels[a] = lit+warm; pixels[a+1] = lit+3; pixels[a+2] = lit-6; pixels[a+3] = 255;
+          pixels[b] = shadow+warm; pixels[b+1] = shadow+3; pixels[b+2] = shadow-6; pixels[b+3] = 255;
+        }
+        x += size;
+      }
     }
-    for (let i = 0; i < 900; i++) { g.fillStyle = r() < 0.5 ? 'rgba(170,163,148,0.5)' : 'rgba(40,36,30,0.5)'; g.fillRect(6 + r() * (w - 12), r() * h, 1 + r() * 2, 1 + r() * 2); }
+    g.putImageData(image, 0, 0);
     const box = (x, y, dx, dy, c) => { g.fillStyle = c; g.fillRect(x, y, dx, dy); };
     for (const x of [37, 91]) {
       const rust = g.createLinearGradient(x - 14, 0, x + 14, 0);
@@ -28,12 +41,20 @@ function mats() {
       box(x - 14, 0, 28, h, rust);
     }
     for (let k = 0; k < 5; k++) {
-      const y = k * 19.2 + 4; // cast concrete, darkened centre and anchor clips
-      box(15, y + 1, 99, 9, '#38332eb0'); box(15, y, 98, 8, k % 2 ? '#888076' : '#968c7e');
-      box(15, y, 98, 1, '#c5bcb0'); box(48, y + 1, 32, 7, '#5e534a55');
+      const y = Math.round(k*h/5) + 4;
+      const concrete = k % 2 ? '#988d7b' : '#a99b87';
+      // Worn waists and raised pads beneath each fastening.
+      box(15, y, 100, 11, '#2d231ca6'); box(15, y, 98, 8, concrete);
+      box(15, y, 98, 1, '#d5c9b6'); box(15, y+7, 98, 1, '#74614e');
+      box(48, y+1, 32, 6, '#59493c5c'); box(48, y+1, 32, 1, '#726257');
+      box(48, y+6, 32, 1, '#c3b59f');
+      for (let i = 0; i < 16; i++) box(15 + r()*96, y+1+r()*5, 2, 1, '#3d342b44');
       for (const x of [37, 91]) {
-        box(x - 7, y, 14, 8, '#493c33');
-        for (const dx of [-6, 3]) { box(x + dx, y + 2, 3, 4, '#92512e'); box(x + dx, y + 2, 2, 1, '#d8b697'); }
+        box(x-8, y, 16, 9, '#403128'); box(x-7, y+1, 14, 6, '#685141');
+        for (const dx of [-6, 3]) {
+          box(x+dx, y+1, 3, 5, '#a35934'); box(x+dx, y+2, 3, 1, '#d5a579');
+          box(x+dx+1, y+3, 1, 2, '#3b2e25');
+        }
       }
     }
     for (const x of [37, 91]) { // 1.435 m gauge, oxidised foot and polished railhead
