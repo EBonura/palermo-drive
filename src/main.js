@@ -994,7 +994,7 @@ const shouts = createShouts(camera, () => game.state !== 'play' || !!game.garage
 addEventListener('pd-shout', e => { const d = e.detail || {}; shouts.shout(d.x, d.y, d.z, d.text, d.follow, d.crowd ? { crowd: true } : undefined); });   // crowd: the small balloon of the street's people (src/streetlife/dancers.js onlookers); follow: a parked car in the air keeps its balloon (src/props/props.js)
 let horn; // created once game settings exist (volume)
 let clouds = null, weather = null; // src/environment/clouds.js, made after the day/night cycle
-const windLitter = createWindLitter({ scene, car, camera, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), walls2d, closestOnSeg, landNearby: (x,z,r) => world?.landNearby?.(x,z,r), isLand: (x, z) => !world?.manifest || world.isLand(x, z), hidden: () => !!sfida?.active?.() });
+const windLitter = createWindLitter({ scene, car, camera, world, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), walls2d, closestOnSeg, landNearby: (x,z,r) => world?.landNearby?.(x,z,r), isLand: (x, z) => !world?.manifest || world.isLand(x, z), hidden: () => !!sfida?.active?.() });
 const worldEnv = { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D, shout: shouts.shout, world, sea }; // world: the tile streamer, see docs/TILES.md for onTile; sea: isWater and shoreAt (the police stay off the water, src/police/police.js)
 const stadium = createStadium({ ...worldEnv, vehicle });
 const traffic = createTraffic({ ...worldEnv, abandonedVehicles, getLastVehiclePose: () => lastVehiclePose });

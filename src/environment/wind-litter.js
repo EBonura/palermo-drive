@@ -3,6 +3,7 @@
 // soft painted shapes, no outlines. The pieces live only near the player: one that falls behind or out of reach is laid down again on the ground ahead, upwind.
 // Never in the sea (the terrain's shore rule, groundY < 1.6, and world.isLand) and never through a wall (walls2d). ?litter=off turns it off, ?litter=N sets the count.
 import * as THREE from 'three';
+import { litterGround, tiltCard } from './litter-ground.js';
 import { pitchDepth, PALME_C, PALME_TH, PALME_S, PALME_R } from '../stadium/stadium-ground.js';   // the Barbera's and the Palme's playing areas: kept clear
 
 const TAU = Math.PI * 2;
@@ -137,7 +138,7 @@ function cardGeo() {
   return g;
 }
 
-export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d, closestOnSeg, isLand, landNearby, hidden }) {
+export function createWindLitter({ scene, car, camera, world, groundY, floorY, walls2d, closestOnSeg, isLand, landNearby, hidden }) {
   const q = new URLSearchParams(location.search), arg = q.get('litter');
   if (arg === 'off' || typeof document === 'undefined') return { update() {} };
   const N = Math.max(0, Math.min(160, +arg || 96));
@@ -156,6 +157,7 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
 
   let seed = 99173; const rnd = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; };
   const pickKind = () => { let r = rnd() * KW; for (const k of KINDS) if ((r -= k.w) <= 0) return k; return KINDS[0]; };
+  const surface = litterGround(world, groundY, floorY);
   const P = [];
   for (let i = 0; i < N; i++) P.push({ k: KINDS[0], s: 0.2, x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, wx: 0, wy: 0, wz: 0, air: false, ph: rnd() * TAU, live: false });
   const ca = Math.cos(PALME_TH), sa = Math.sin(PALME_TH);
@@ -211,7 +213,7 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
       const r = first ? 2 + rnd() * 14 : 8 + rnd() * 9, x = car.x + Math.cos(a) * r, z = car.z + Math.sin(a) * r;
       if (!dry(x, z) || !clearLine(car.x, car.z, x, z)) continue;
       p.k = pickKind(); p.s = p.k.size[0] + rnd() * (p.k.size[1] - p.k.size[0]);
-      p.x = x; p.z = z; p.y = floorY(x, z) + 0.015; p.vx = p.vy = p.vz = 0; p.air = false;
+      p.x = x; p.z = z; p.y = surface(p) + 0.015; p.vx = p.vy = p.vz = 0; p.air = false;
       p.rx = (rnd() - 0.5) * 0.3; p.ry = rnd() * TAU; p.rz = (rnd() - 0.5) * 0.3; p.wx = p.wy = p.wz = 0; p.live = true;
       if (cellAttr.array[index] !== p.k.cell) { cellAttr.array[index] = p.k.cell; cellAttr.needsUpdate = true; }
       return true;
@@ -242,7 +244,7 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
           // the lapa's wake: what is close to a fast lapa is thrown up and along
           const dx = p.x - car.x, dz = p.z - car.z, d = Math.sqrt(dx * dx + dz * dz);
           if (csp > 4 && d < 3.6 && Math.abs(p.y - cy) < 2.5) { const f = (1 - d / 3.6) * Math.min(1, csp / 14); p.vx += (cvx * 0.6 + dx / (d + 0.1) * 2) * f * dt * 6; p.vz += (cvz * 0.6 + dz / (d + 0.1) * 2) * f * dt * 6; if (!p.air) { p.air = true; p.vy = (1.6 + 2.4 * f) * k.lift; } p.wx += (rnd() - 0.5) * 12 * f; p.wz += (rnd() - 0.5) * 12 * f; }
-          const fl = floorY(p.x, p.z);
+          const fl = surface(p);
           if (!p.air) {
             const over = wv.s - k.need;
             if (over > 0) {   // the gust takes it: it slides and rolls, and the stronger ones lift it
@@ -263,7 +265,7 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
           // move, and stop at walls: a piece that would cross one bounces back off it (so the litter gathers in the corners and along the house fronts)
           const nx = p.x + p.vx * dt, nz = p.z + p.vz * dt;
           if (Math.abs(nx - p.x) + Math.abs(nz - p.z) > 1e-5) {
-            if (clearLine(p.x, p.z, nx, nz) && dry(nx, nz)) { p.x = nx; p.z = nz; }
+            if (clearLine(p.x, p.z, nx, nz) && dry(nx, nz)) { p.x = nx; p.z = nz; if (p.patch && !p.air) p.y = surface(p) + 0.015; }
             else { p.vx *= -0.25; p.vz *= -0.25; p.wx *= 0.5; }
           }
           p.rx += p.wx * dt; p.ry += p.wy * dt; p.rz += p.wz * dt;
@@ -288,6 +290,7 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
         m[o] = c * e * scale; m[o+1] = (a*f + b*e*d) * scale; m[o+2] = (b*f - a*e*d) * scale; m[o+3] = 0;
         m[o+4] = -c * f * scale; m[o+5] = (a*e - b*f*d) * scale; m[o+6] = (b*e + a*f*d) * scale; m[o+7] = 0;
         m[o+8] = d * scale; m[o+9] = -b * c * scale; m[o+10] = a * c * scale; m[o+11] = 0;
+        if (p.patch && !p.air) tiltCard(m, o, p);
         m[o+12] = p.x; m[o+13] = p.y + p.s * 0.02; m[o+14] = p.z; m[o+15] = 1;
       }
       // Keep stable slots for wind and collisions. Empty water has
