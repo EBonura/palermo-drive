@@ -45,40 +45,71 @@ export function createGroundGuide({ scene, car, groundY, heightAt = groundY, rou
   scene.add(mesh);
   const FWD = new THREE.Vector3(0, 0, -1), dir = new THREE.Vector3();
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), scl = new THREE.Vector3();
-  let t = 0;
+  let t = 0, lastColor;
   // The marks stand still on the road: at every SPACING metres of the route counted from its start (not from the car), so driving on only
   // brings new ones in ahead and lets the passed ones fade; the wave of light runs over them in the direction to go.
   const P = { x: 0, z: 0, dx: 0, dz: 1, ok: false };
+  // Each update can place 14 marks along the same route. Measure each
+  // segment once, but subtract lengths in the original order for every
+  // mark so an exact corner still picks the same direction. Refresh even
+  // when a reroute edits the existing array in place.
+  let lengths = new Float64Array(64), measured = 0;
   function carS(route) {   // how far along the route the car is (route.i0, .px/.pz: its place on it, src/guide/route-guide.js)
     let s = 0; const i0 = Math.min(route.i0 || 0, route.length - 1);
-    for (let i = 1; i < i0; i++) s += Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]);
+    for (let i = 1; i < i0; i++) {
+      lengths[i] = Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]);
+      s += lengths[i];
+    }
+    measured = Math.max(0, i0 - 1);
     if (i0 > 0) s += Math.hypot(route.px - route[i0 - 1][0], route.pz - route[i0 - 1][1]);
     return s;
   }
+  // On foot prepend the walker and optionally the join, without rebuilding
+  // a copy of the whole remaining route each frame.
+  const here = [0, 0], join = [0, 0];
+  let prefix = 0, start = 0, end = 0;
+  function point(route, i) {
+    return i < prefix ? (i ? join : here) : route[start + i - prefix];
+  }
   function at(route, s) {   // the point s metres from the route's start, and the direction there
-    for (let i = 1; i < route.length; i++) {
-      const a = route[i - 1], b = route[i], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
-      if (L > 1e-6 && s <= L) { P.x = a[0] + dx * s / L; P.z = a[1] + dz * s / L; P.dx = dx / L; P.dz = dz / L; P.ok = true; return P; }
+    for (let i = 1; i < end; i++) {
+      if (i > measured) {
+        const a = point(route, i - 1), b = point(route, i);
+        lengths[i] = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        measured = i;
+      }
+      const L = lengths[i];
+      if (L > 1e-6 && s <= L) {
+        const a = point(route, i - 1), b = point(route, i), dx = b[0] - a[0], dz = b[1] - a[1];
+        P.x = a[0] + dx * s / L; P.z = a[1] + dz * s / L; P.dx = dx / L; P.dz = dz / L; P.ok = true; return P;
+      }
       s -= L;
     }
     P.ok = false; return P;
   }
-  const footPath = [], here = [0, 0], join = [0, 0];
   const sm = (a, b, x) => { const t2 = Math.min(1, Math.max(0, (x - a) / (b - a))); return t2 * t2 * (3 - 2 * t2); };
   function update(dt) {
     t += dt; mat.uniforms.uT.value = t;
-    const pick = routes.find(([r]) => r.length > 1);
+    let pick;
+    for (let i = 0; i < routes.length; i++) if (routes[i][0].length > 1) { pick = routes[i]; break; }
     if (!pick) { mesh.count = 0; return; }
-    const [road, col] = pick; mat.uniforms.uCol.value.set(col);
-    // on foot the walker is often off the route (a pavement, a piazza, a lane): the marks start at their feet and go straight to the route, then along it
-    const foot = !!car.onFoot; let route = road;
-    if (foot) {
-      const i0 = Math.min(road.i0 || 0, road.length - 1);
-      here[0] = car.x; here[1] = car.z; join[0] = road.px ?? road[i0][0]; join[1] = road.pz ?? road[i0][1];
-      footPath.length = 0; footPath.push(here); if (Math.hypot(join[0] - car.x, join[1] - car.z) > 0.5) footPath.push(join);
-      for (let i = i0; i < road.length; i++) footPath.push(road[i]);
-      route = footPath;
+    const route = pick[0], color = pick[1];
+    // Three parses CSS strings with regular expressions. Only parse on
+    // a change of guide colour. Mutable Color objects still update live.
+    if (typeof color !== 'string' || color !== lastColor) {
+      mat.uniforms.uCol.value.set(color);
+      lastColor = color;
     }
+    // on foot the walker is often off the route (a pavement, a piazza, a lane): the marks start at their feet and go straight to the route, then along it
+    const foot = !!car.onFoot;
+    prefix = start = measured = 0;
+    if (foot) {
+      start = Math.min(route.i0 || 0, route.length - 1);
+      here[0] = car.x; here[1] = car.z; join[0] = route.px ?? route[start][0]; join[1] = route.pz ?? route[start][1];
+      prefix = Math.hypot(join[0] - car.x, join[1] - car.z) > 0.5 ? 2 : 1;
+    }
+    end = prefix + route.length - start;
+    if (end > lengths.length) lengths = new Float64Array(end * 2);
     const SP = foot ? F_SPACING : SPACING, ST = foot ? F_START : START, SZ = foot ? F_SIZE : SIZE;
     const s0 = foot ? 0 : carS(route), first = Math.ceil((s0 + ST * 0.5) / SP), reach = ST + N * SP;
     let n = 0;
