@@ -678,12 +678,51 @@ export function createVehicle(env) {
     car.footViewHeading = wrap(car.footViewHeading + yaw);
     car.footViewPitch = clamp((car.footViewPitch || 0) + pitch, -0.3, 0.75);
   }
+  function ensureCabin(wantCar, wantBus, displays, rear) {
+    if (!cockpit) {
+      cockpit = new THREE.Group();
+      cockpit.name = 'player-cockpit';
+      cockpit.frustumCulled = false;
+      cockpit.visible = false;
+      scene.add(cockpit);
+    }
+    if (wantCar && !carCabin) carCabin = createCarCabin(cockpit);
+    if (wantBus && !busCabin) busCabin = createBusCabin(cockpit);
+    if (displays && !tablet) tablet = createRadioTablet(cockpit);
+    if (!phone) phone = createNavigationPhone(cockpit);
+    if (rear && !mirrors) mirrors = createCockpitMirrors(cockpit);
+  }
+  // Prepare just the driver overlays under the loading cover.
+  function warmCabin(renderer) {
+    ensureCabin(true, true, true, true);
+    // Exercise the actual rear framebuffer once while covered. On Metal
+    // allocating it alone still leaves first-use pipeline stalls on switch.
+    mirrors.render(renderer, scene, camera, car, cockpit, performance.now());
+    // Upload both cabins and screens in one tiny main-colour-space draw.
+    // Preserve the active layout when starting in a saved interior view.
+    const parts = [cockpit, carCabin.root, busCabin.root, tablet.root, phone.root, mirrors.root];
+    const visible = parts.map(o => o.visible);
+    const scissor = renderer.getScissor(new THREE.Vector4());
+    const test = renderer.getScissorTest();
+    const eye = new THREE.PerspectiveCamera(80, 2, .01, 10);
+    eye.position.copy(cockpit.position);
+    eye.quaternion.copy(cockpit.quaternion);
+    try {
+      for (const o of parts) o.visible = true;
+      renderer.setScissor(0, 0, 1, 1);
+      renderer.setScissorTest(true);
+      renderer.render(cockpit, eye);
+    } finally {
+      renderer.setScissor(scissor);
+      renderer.setScissorTest(test);
+      parts.forEach((o,i) => { o.visible = visible[i]; });
+    }
+  }
   function drawCockpitDisplays(renderer, radioView, now, drawPedestrians, minimap, street, units) {
     if (!cockpit?.visible) return;
     if (busCabin?.root.visible) busCabin.update(car, units);
     if (tablet?.root.visible) tablet.update(radioView);
     if (phone?.root.visible) phone.update(minimap, street, now);
-    if (mirrors) mirrors.prewarm?.(renderer, scene);   // compiles the mirror shaders off the frame the mirrors first show
     if (mirrors?.root.visible) mirrors.render(renderer, scene, camera, car, cockpit, now, drawPedestrians);
   }
   // Keep the real bonnet and cab at the selected lens while the world
@@ -792,15 +831,10 @@ export function createVehicle(env) {
     cam.roll += (rollT - cam.roll) * Math.min(1, 8 * dt);
 
     if (interior) {
-      if (!cockpit) { cockpit = new THREE.Group(); cockpit.name = 'player-cockpit'; cockpit.frustumCulled = false; scene.add(cockpit); }
-      if (busLength && !busCabin) busCabin = createBusCabin(cockpit);
       const nativeDash = !streetData && !!rig?.A?.nativeDash;
-      if (!busLength && !nativeDash && !carCabin) carCabin = createCarCabin(cockpit);   // the cabins are data (assets/vehicles/cockpit-cabins.json): glass, pillars, door panels, side windows, dials, the three-spoke wheel
+      ensureCabin(!busLength && !nativeDash, !!busLength, showDisplays, showMirrors);
       if (busCabin) busCabin.root.visible = !!busLength;
       if (carCabin) carCabin.root.visible = !busLength && !nativeDash;
-      if (showDisplays && !tablet) tablet = createRadioTablet(cockpit);
-      if (!phone) phone = createNavigationPhone(cockpit);
-      if (!mirrors) mirrors = createCockpitMirrors(cockpit);   // made with the cabin (hidden) so their shaders are compiled before they first show
       const horizontalScale = Math.min(1, camera.aspect / 1.55);
       // Campu visivu (and the speed widening) is for the street only: the cabin is stretched across and up by the same ratio the wider lens shrinks it, so it fills the screen as it does at 60 degrees
       const fovK = Math.tan(camera.fov * Math.PI / 360) / Math.tan((forwardBus ? 67 : COCKPIT_FOV) * Math.PI / 360);
@@ -1409,7 +1443,7 @@ export function createVehicle(env) {
   syncSaved();
   const api = {
     footStep: () => { footTicks++; },
-    car, camState, placeAt, physics, updateVisual, updateCamera, camBlend, cycleCamera, cameraCar: isCameraCar, cameraBusLength, resetFootView, turnFootView, drawCockpitDisplays, hideCockpit, beginBodyLens, endBodyLens,
+    car, camState, placeAt, physics, updateVisual, updateCamera, camBlend, cycleCamera, cameraCar: isCameraCar, cameraBusLength, resetFootView, turnFootView, warmCabin, drawCockpitDisplays, hideCockpit, beginBodyLens, endBodyLens,
     needsMirrorFrame(now) { return !!(cockpit?.visible && mirrors?.root.visible && mirrors.needsFrame(now)); },
     setVolume, buildLapa, buildVehicleModel, bump,
     get LIVERIES() { return ALL_LIVERIES[curLook.type] || ALL_LIVERIES.calessino; },

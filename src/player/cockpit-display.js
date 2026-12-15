@@ -291,11 +291,23 @@ export function createCockpitMirrors(parent) {
     depthBuffer: true,
     stencilBuffer: false,
   });
+  // Treat this as a second display, like an XR eye. In Three r187 this
+  // selects the main view's tone mapping and sRGB programs instead of
+  // linking a second set of world shaders for a linear offscreen pass.
+  // The framebuffer stores display-encoded bytes in RGBA8.
+  target.isXRRenderTarget = true;
+  target.texture.colorSpace = THREE.SRGBColorSpace;
+  target.texture.internalFormat = 'RGBA8';
   const rear = new THREE.PerspectiveCamera(42, width / height, 0.45, 85);
   rear.userData.cockpitMirror = true;
   // Both variants use the same rear view. Keep one frame batch and one
   // sampled batch each. Only resize their small arrays on aspect changes.
   const backing=overlay(materials.backing), feed=overlay({map:target.texture});
+  // Decode the display bytes once before the overlay's output transform.
+  feed.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\ndiffuseColor = sRGBTransferEOTF(diffuseColor);');
+  };
   const root=new THREE.Group();
   root.name=name;
   parent.add(root);
@@ -367,30 +379,11 @@ export function createCockpitMirrors(parent) {
   let lastFrame = -Infinity;
   let rearOffset = 1.4;
   let disposed = false;
-  let warmed = false;
   const refreshInterval = 1000 / displays.mirrors.refreshHz;
   const needsFrame = now => !disposed && now - lastFrame >= refreshInterval;
   return {
     root,
     needsFrame,
-    prewarm(renderer, scene) {
-      if (warmed || disposed || !renderer || !scene) return;
-      warmed = true;
-      const prev = renderer.getRenderTarget();
-      const visible = root.visible;
-      root.visible = false;
-      try {
-        renderer.setRenderTarget(target);
-        if (typeof renderer.compileAsync === 'function') {
-          renderer.compileAsync(scene, rear).catch(() => {});
-        } else if (typeof renderer.compile === 'function') {
-          renderer.compile(scene, rear);
-        }
-      } finally {
-        renderer.setRenderTarget(prev);
-        root.visible = visible;
-      }
-    },
     setBusLength(length,ratio=1) {
       if(layoutScale!==ratio){
         carMirrors.fit(ratio);busMirrors.fit(ratio);

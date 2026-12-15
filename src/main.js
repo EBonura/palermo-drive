@@ -1297,7 +1297,10 @@ if (world) world.hurry = 2;   // 2: the long build budget of the first loading s
     return requestAnimationFrame(() => waitForCity(t0, calm));
   }
   if (world) world.hurry = false;
-  if (params.get('warm') !== 'off') signage.warm(renderer);
+  if (params.get('warm') !== 'off') {
+    signage.warm(renderer);
+    vehicle.warmCabin(renderer);
+  }
   const el = document.getElementById('loading');
   loadingUp = false;
   titleT0 = performance.now();
