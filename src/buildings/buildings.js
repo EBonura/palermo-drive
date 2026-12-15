@@ -1124,8 +1124,11 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         }
         // balconies on street fronts (per-spec pattern, otherwise palazzi styles get the default pattern)
         const bmode = B.old ? 'old' : B.school && !W.balc ? 'none' : W.balc || S.balc || (S.rail && S.nobile ? 'default' : 'none'), rail = W.rail || B.railAlt || S.rail || 'rail_a';
-        if (DET && kind === 'street' && (bmode !== 'none' || W.bal || W.canopy) && (hs || bw >= (W.balc ? 2.5 : 2.9)) && nUp > 0) {
-          if (bmode === 'none') { /* the balconies and the canopy of a hand-drawn front (W.bal, W.canopy), below */ }
+        // A piazza can be too far from the road centreline to count as a street.
+        // Honour the explicitly modelled frontage there, without adding automatic balconies.
+        const authoredFront = kind === 'back' && W.bl && W.bal;
+        if (DET && (kind === 'street' || authoredFront) && (bmode !== 'none' || W.bal || W.canopy) && (hs || bw >= (W.balc ? 2.5 : 2.9)) && nUp > 0) {
+          if (authoredFront || bmode === 'none') { /* the balconies and the canopy of a hand-drawn front (W.bal, W.canopy), below */ }
           else if (bmode === 'old') {   // old town: every house has its own balcony habit (oldHouses): iron balconies on every floor in a run per window or two, one on the piano nobile only, a few, or none
             if (hs) for (const h of hs.h) {
               const lo = h.i0 + (h.i0 === 0 && E.reflexA ? 1 : 0), hi = h.i1 - (h.i1 === nb && E.reflexB ? 1 : 0), fhH = (yTop - yg) / h.nUp, bwH = h.bw;
@@ -1184,12 +1187,13 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             }
           }
           // A hand-drawn front (assets/facades/specs.js) asks for its depth as geometry. Bays are counted left to right as the viewer reads the wall, like the layers of `bl`.
-          //   bal: [{ f: [first floor, last floor], k: [first bay, last bay + 1], run: one slab along the whole range, w: half width of one, rail, dp }]   canopy: { k, dy (m above the first floor line, negative = below), dp }
+          //   bal: [{ f: [first floor, last floor], k: [first bay, last bay + 1], run: one slab along the whole range, w: half width of one, rise: offset above floor (m), rail, dp }]   canopy: { k, dy (m above the first floor line, negative = below), dp }
           for (const q of nUp > 0 && W.bal || []) {
             const k0 = q.k ? q.k[0] : 0, k1 = q.k ? q.k[1] : nb, rl = q.rail || rail, dp = q.dp || 0.62;
             for (let f = q.f[0]; f <= Math.min(q.f[1], nUp); f++) {
-              if (q.run) { const w2 = (k1 - k0) * bw / 2 - 0.25; obalc((2 * nb - k0 - k1) / (2 * nb), floorBase(f), w2, Math.max(1, Math.round(w2 / 1.1)), rl, dp); }
-              else for (let k = k0; k < k1; k++) obalc((nb - k - 0.5) / nb, floorBase(f), q.w ?? Math.min(1.55, bw * 0.4), 1, rl, dp);
+              const base = floorBase(f) + (q.rise ?? 0);
+              if (q.run) { const w2 = (k1 - k0) * bw / 2 - 0.25; obalc((2 * nb - k0 - k1) / (2 * nb), base, w2, Math.max(1, Math.round(w2 / 1.1)), rl, dp); }
+              else for (let k = k0; k < k1; k++) obalc((nb - k - 0.5) / nb, base, q.w ?? Math.min(1.55, bw * 0.4), 1, rl, dp);
             }
           }
           if (W.canopy) ocanopy((nb - W.canopy.k[1]) / nb, (nb - W.canopy.k[0]) / nb, yg + (W.canopy.dy ?? -1.2), W.canopy.dp || 2.2);
@@ -1226,7 +1230,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           dc.r.panel(px1 - ux * ins, pz1 - uz * ins, rx1 - ux * ins, rz1 - uz * ins, rb, rt, du, 1, 1, 1, ux, uz, rl, white);
           // A trough hangs from the outer rail. Two overlapping foliage
           // planes and the lit terracotta lip stay in the facade batch.
-          if (CASSARO && yFloor < yg + 7 && w2 > .9 && hh(cx+rt,cz) < .38) {
+          if (!W.bare && CASSARO && yFloor < yg + 7 && w2 > .9 && hh(cx+rt,cz) < .38) {
             const x = cx+nx*(dp+.08), z = cz+nz*(dp+.08);
             const w = Math.min(1.6,w2*1.35);
             const band = (start,end,low,high,off,c) => {
@@ -1241,7 +1245,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
               band(c-.11,c+.09,rt+h-.10,rt+h+.03,.14,FLOWER);
             }
           }
-          clut(HABIT.old, cx, cz, yt, rt, w2, dp, true, true, yFloor);
+          if (!W.bare) clut(HABIT.old, cx, cz, yt, rt, w2, dp, true, true, yFloor);
           stats.balconies++;
         }
         function pwBalc(t, yFloor, w2, dp, rl0, top, sl0, sr0) {   // a deep post-war balcony: slab front, soffit and the floor (it was the first floor's only, but a camera above sees them all: the owner, 8 Dec 2026); rail on the front and on the sides that are not against a neighbouring balcony, 6 to 16 triangles

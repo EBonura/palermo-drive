@@ -170,7 +170,26 @@ export function heroLayers(H) {
     gBase(g, r); g.fillStyle = '#d8cfb6'; g.fillRect(40, 20, 176, T); g.fillStyle = 'rgba(255,255,250,.3)'; g.fillRect(40, 20, 2, T);
     col(g, 46, 18, 56, T - 22); col(g, 192, 18, 56, T - 22);
     g.fillStyle = '#d0c6ac'; archPath(g, 128, 118, 56, T - 22); g.fill(); g.fillStyle = '#14110e'; archPath(g, 128, 120, 46, T - 22); g.fill(); oleaf(g, r, 84, 120, 44, T - 142, '#3a2b22'); oleaf(g, r, 130, 120, 44, T - 142, '#3a2b22');
-    g.fillStyle = '#c8bda2'; g.fillRect(36, 40, 184, 10); shield(g, 128, 28, 11);
+    // Limestone joints and a radial fanlight in the recessed arch.
+    for (const [radius, width, color] of [[57, 4, dk], [54, 3, lt], [47, 3, '#796752'], [38, 2, '#9d8969'], [17, 3, '#9d8969']]) {
+      g.strokeStyle = color; g.lineWidth = width;
+      g.beginPath(); g.arc(128, 120, radius, Math.PI, 2 * Math.PI); g.stroke();
+    }
+    for (let i = 1; i < 12; i++) {
+      const t = i * Math.PI / 12;
+      for (const [lo, hi, color] of [[17, 45, '#998568'], [48, 55, dk]]) {
+        g.strokeStyle = color; g.lineWidth = 1.7; g.beginPath();
+        g.moveTo(128 + lo * Math.cos(t), 120 - lo * Math.sin(t));
+        g.lineTo(128 + hi * Math.cos(t), 120 - hi * Math.sin(t)); g.stroke();
+      }
+    }
+    for (const x of [116, 140]) {
+      g.strokeStyle = '#c69b57'; g.lineWidth = 2.5;
+      g.beginPath(); g.arc(x, 175, 5, 0, Math.PI * 2); g.stroke();
+    }
+    g.fillStyle = dk; g.fillRect(38, 46, 182, 10);
+    g.fillStyle = '#c8bda2'; g.fillRect(36, 40, 184, 10);
+    g.fillStyle = lt; g.fillRect(36, 40, 184, 3); shield(g, 128, 32, 17);
   });
   add('hr_gangi_gd', (g, r) => { gBase(g, r); opatch(g, r, 1, [0, .3]); gFrame(g, 100, 70, 56, 130); oleaf(g, r, 100, 70, 56, 130, '#3a2b22'); gPier(g); });
   const gN = (name, ped, mid) => add(name, (g, r) => {   // the piano nobile: terracotta pilasters, a pedimented window in a terracotta frame over an iron balcony (the middle bay: the arms and a small window over the portal)
@@ -181,10 +200,23 @@ export function heroLayers(H) {
       g.fillStyle = dk; g.fillRect(90, 92, 76, 4); g.fillRect(98, 162, 60, 4);
       shield(g, 128, 56, 14); return;
     }
-    g.fillStyle = TC; g.beginPath(); if (ped === 'seg') { g.moveTo(56, 70); g.quadraticCurveTo(128, 22, 200, 70); } else { g.moveTo(56, 72); g.lineTo(128, 36); g.lineTo(200, 72); } g.closePath(); g.fill();
-    g.fillStyle = 'rgba(255,230,200,.3)'; g.fillRect(56, 68, 144, 3);
-    gFrame(g, 92, 78, 72, 112); g.fillStyle = '#16120f'; g.fillRect(92, 78, 72, 112); const gr = g.createLinearGradient(0, 78, 0, 190); gr.addColorStop(0, '#34414f'); gr.addColorStop(1, '#10161e'); g.fillStyle = gr; g.fillRect(97, 84, 62, 106); oshut(g, 92, 78, 37, 112, SH.o); oshut(g, 127, 78, 37, 112, SH.o);
-    rail(g, 60, 196, 214, 28);
+    // Stepped terracotta moulding, alternating segmental and triangular crowns.
+    gFrame(g, 92, 78, 72, 130);
+    for (const [y, color] of [[76, dk], [71, TCD], [66, '#e0a077'], [63, TCD], [60, TC], [56, '#e9ab82']]) {
+      g.beginPath(); g.moveTo(56, y);
+      if (ped === 'seg') g.quadraticCurveTo(128, y - 48, 200, y);
+      else { g.lineTo(128, y - 36); g.lineTo(200, y); }
+      g.strokeStyle = color; g.lineWidth = 5; g.stroke();
+      if (y === 60) { g.fillStyle = TC; g.fill(); }
+    }
+    g.fillStyle = TCD; g.fillRect(55, 65, 146, 8);
+    g.fillStyle = '#ecaf87'; g.fillRect(55, 65, 146, 3);
+    g.fillStyle = '#16120f'; g.fillRect(90, 76, 76, 132);
+    for (const x of [93, 129]) oshut(g, x, 79, 34, 129, SH.o);
+    g.fillStyle = dk; g.fillRect(92, 77, 72, 8);
+    // The railing and brackets are geometry. Keep the threshold in the distant facade.
+    g.fillStyle = '#d2bea1'; g.fillRect(65, 208, 126, 7);
+    g.fillStyle = dk; g.fillRect(65, 215, 126, 4);
   });
   gN('hr_gangi_ns', 'seg', false); gN('hr_gangi_nt', 'tri', false); gN('hr_gangi_nm', 'tri', true);
   add('hr_gangi_u', (g, r) => {   // the top storey: plain cream wall between the pilasters under a terracotta frieze with white swags
