@@ -452,22 +452,60 @@ function parkedScooter(g) {
     for (let i = 0; i < SEG; i++) { const j = (i + 1) % SEG; mb.face(col, [A[i], A[j], B[j], B[i]]); }
     if (SEG >= 6) { mb.face(col, A); mb.face(col, B); } mb.ctr = null;
   };
-  // one head: housing bottom at (x, y0, z0), lenses facing +z; hangs from whatever the caller builds behind it
-  const sigHead = (mb, x, y0, z0, lite = false) => {   // lite ([round 5], the mast arm's two heads): 52 triangles instead of 144: no visor cheeks, six sided lenses, one roof over each
-    mb.box(x - 0.31, y0 - 0.1, z0 - 0.04, x + 0.31, y0 + 1.12, z0 - 0.01, HOUSING, 1, 1, false);   // the backplate, with its white reflective border on the front
-    const LS = lite ? 6 : 8;
-    const wf = C('#e8e6dc'), bz = z0 - 0.0085;
-    for (const [a, b, c, d] of [[-0.31, -0.1, 0.31, -0.07], [-0.31, 1.09, 0.31, 1.12], [-0.31, -0.07, -0.28, 1.09], [0.28, -0.07, 0.31, 1.09]])
-      mb.face(wf, [[x + a, y0 + b, bz], [x + c, y0 + b, bz], [x + c, y0 + d, bz], [x + a, y0 + d, bz]]);
-    mb.box(x - 0.17, y0, z0 - 0.01, x + 0.17, y0 + 1.02, z0 + 0.27, HOUSING, 0.85, 1);
+  // Via Libertà: green enamel cowls, shadowed inside, with a longer peak
+  // than cheek. The exposed edge catches light. FrontSide needs both skins.
+  const ENAMEL = C('#274442');
+  const sigHood = (mb, x, y, z, lite) => {
+    const skin = vs => { mb.face(ENAMEL, vs); mb.face(HOUSING, vs.reverse(), .52); };
+    if (lite) {
+      // Three facets on the twin-head mast, including a black underside.
+      const apex = [x, y + .164, z, .8];
+      const left = [x - .105, y + .134, z + .098, 1.4], right = [x + .105, y + .134, z + .098, 1.4];
+      skin([[x - .165, y + .065, z, .8], left, apex]);
+      skin([apex, left, right]);
+      skin([apex, right, [x + .165, y + .065, z, .8]]);
+      return;
+    }
+    const first = mb.p.length;
+    let root, lip;
+    for (let i = 0; i <= 7; i++) {
+      const q = (i / 7 - .5) * 4, dx = .16 * Math.sin(q), dy = .16 * Math.cos(q);
+      const a = [x + dx, y + dy, z, .75];
+      const b = [x + dx, y + dy, z + .15 - .105 * (q / 2) ** 2, 1.38];
+      if (i) skin([root, lip, b, a]);
+      root = a; lip = b;
+    }
+    // Shade the two surfaces as a rolled shell. Each six-vertex quad is
+    // immediately followed by its dark reverse winding.
+    mb.nrm ||= [];
+    for (let i = first; i < mb.p.length; i += 3) {
+      const nx = mb.p[i] - x, ny = mb.p[i + 1] - y;
+      const k = ((i - first) % 36 < 18 ? 1 : -1) / .16;
+      mb.nrm.push([i / 3, [nx * k, ny * k, 0]]);
+    }
+  };
+  // The four sloping strips close the backplate all the way to the pole.
+  // A convex lens needs no centre vertex: the shader gets its own lampC.
+  const sigHead = (mb, x, y0, z0, lite = false) => {
+    const LS = lite ? 6 : 8, wf = C('#e8e6dc');
+    const rim = (pad, z) => [[x - .31 + pad, y0 - .1 + pad, z], [x + .31 - pad, y0 - .1 + pad, z],
+      [x + .31 - pad, y0 + 1.12 - pad, z], [x - .31 + pad, y0 + 1.12 - pad, z]];
+    const outer = rim(0, z0 - .075), inner = rim(.03, z0 - .005);
+    mb.face(HOUSING, outer.slice().reverse());
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      mb.face(wf, [outer[i], outer[j], inner[j], inner[i]]);
+    }
+    mb.face(HOUSING, inner);
+    mb.box(x - .17, y0, z0 - .005, x + .17, y0 + 1.02, z0 + .27, ENAMEL, .72, 1);
     for (let k = 0; k < 3; k++) {
-      const yc = y0 + 0.855 - k * 0.345, zf = z0 + 0.275, a0 = LAMPS.length;
-      for (let i = 0; i < LS; i++) { const q0 = TAU * i / LS, q1 = TAU * (i + 1) / LS; mb.face(LENS[k], [[x, yc, zf], [x + Math.cos(q0) * 0.125, yc + Math.sin(q0) * 0.125, zf], [x + Math.cos(q1) * 0.125, yc + Math.sin(q1) * 0.125, zf]]); }
-      LAMPS.push([mb.p.length / 3 - LS * 3, mb.p.length / 3, k + 1, x, yc, zf]);
-      if (lite) { mb.face(HOUSING, [[x - 0.165, yc + 0.15, z0 + 0.27], [x - 0.165, yc + 0.15, z0 + 0.42], [x + 0.165, yc + 0.15, z0 + 0.42], [x + 0.165, yc + 0.15, z0 + 0.27]], 0.9); continue; }   // (lite: the roof only, one quad)
-      mb.box(x - 0.165, yc + 0.135, z0 + 0.27, x + 0.165, yc + 0.155, z0 + 0.42, HOUSING, 0.9, 1, false);   // the visor over each lens: a roof and two cheeks
-      mb.box(x - 0.165, yc - 0.15, z0 + 0.27, x - 0.145, yc + 0.155, z0 + 0.38, HOUSING, 0.9, 1, false);
-      mb.box(x + 0.145, yc - 0.15, z0 + 0.27, x + 0.165, yc + 0.155, z0 + 0.38, HOUSING, 0.9, 1, false);
+      const yc = y0 + .855 - k * .345, zf = z0 + .275, start = mb.p.length / 3;
+      mb.face(LENS[k], Array.from({ length: LS }, (_, i) => {
+        const q = TAU * i / LS;
+        return [x + Math.cos(q) * .125, yc + Math.sin(q) * .125, zf];
+      }));
+      LAMPS.push([start, mb.p.length / 3, k + 1, x, yc, zf]);
+      sigHood(mb, x, yc, z0 + .27, lite);
     }
   };
   const sigGeo = mb => {   // the geometry plus the lens attributes
