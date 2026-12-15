@@ -31,12 +31,11 @@ try {
     await new Promise(r => setTimeout(r,3200));
     await p.waitForFunction(() => window.__peds?.N.n > 8 && window.__props?.phys, { timeout:30000 });
     await p.evaluate(PAGE_DRIVER);
-    const result = await p.evaluate(async (line, v) => {
+    const result = await p.evaluate(async (line, v, id) => {
       const p = window.__peds, props = window.__props, frame = () => new Promise(requestAnimationFrame);
       const ms = [], states = [0,0,0];
       let peak = 0, samples = 0, n = 0, parked = 0, inspected = 0;
-      function inspect() {
-        const car = game.car;
+      function inspect(car = game.car) {
         let inside = 0;
         props.phys.debugFootNear(car.x, car.z, 100, (kind,x,z,th,l,w) => {
           if (kind !== 'box') return;
@@ -64,7 +63,11 @@ try {
       // this exact footprint is still present, independent of NPC timing.
       const rx=579.289, rz=3850.517;
       let punto=false;
-      props.phys.debugFootNear(game.car.x, game.car.z, 90, (kind,x,z,th,l,w,c) => {
+      // The end of the Corso dei Mille drive can have no overlapping cars.
+      // Keep the natural drive and force the overlap by the real bays
+      // just behind spawn, independent of the distance driven in 120 frames.
+      const probe = id === '2_2' ? { x:1484, z:1338 } : game.car;
+      props.phys.debugFootNear(probe.x, probe.z, 90, (kind,x,z,th,l,w,c) => {
         if (kind!=='box') return;
         if (c.model==='punto' && Math.abs((rx-x)*Math.cos(th)-(rz-z)*Math.sin(th))<w/2 &&
             Math.abs((rx-x)*Math.sin(th)+(rz-z)*Math.cos(th))<l/2) {
@@ -83,7 +86,7 @@ try {
           break;
         }
       });
-      const naturalStates=states.slice(), initial=inspect();
+      const naturalStates=states.slice(), initial=inspect(probe);
       if (target && p.walkCell) {
         const [x,z]=target;
         if (p.walkCell(x,z)) throw Error('Footprint missing');
@@ -93,14 +96,14 @@ try {
         if (p.walkCell(x,z)) throw Error('Restored car failed to invalidate block');
       }
       await new Promise(r => setTimeout(r,800));
-      const remain=inspect();
+      const remain=inspect(probe);
       ms.sort((a,b)=>a-b);
       let maskBytes=0;
       for (const tile of p.wts.values()) for (const m of tile.parking || []) maskBytes+=m?.byteLength || 0;
       return { crowd:Math.round(n/ms.length),parked:Math.round(parked/32),maskBytes,inspected,punto,
         avg:ms.reduce((s,v)=>s+v,0)/ms.length,
         p95:ms[Math.floor(.95*ms.length)],samples,firstPeak,seeded,initial,remain,naturalStates };
-    },line,v);
+    },line,v,id);
     console.log(JSON.stringify({id,name,...result}));
     assert.deepEqual(errors,[]);
     if (!process.argv.includes('--observe')) {

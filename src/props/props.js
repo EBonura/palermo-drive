@@ -3343,6 +3343,13 @@ function* generate(S, BUD) {
   // Outside the old centre the thinning follows the houses along the street (builtUp), not only the district seed that happens to be near: a village street no seed
   // reaches was counted as countryside (a third of the cars), and at the kerb a footprint that fits the asphalt by a hand's width often failed the 0.5 m cells of its mask.
   {
+    // A merged junction or parallel carriageways can exceed the 9 m
+    // search radius. Verify the next mask cell before calling that a kerb.
+    // Mapped parking bays use their own geometry.
+    const kerbDistance = (c, nx, nz) => {
+      const e = march(c[0], c[1], nx, nz, 9, road);
+      return e >= 8.99 && road(c[0] + nx * 9.3, c[1] + nz * 9.3) ? 0 : e;
+    };
     const PK_CLASS = { primary: 0.55, secondary: 0.72, tertiary: 0.82, unclassified: 0.78, residential: 0.9, living_street: 0.5, service: 0.35 };
     const PK_CAP = Math.round(900 * S.den / 0.8);
     const stops = P.items.filter(i => i.k === 'busstop').map(i => [i.x, i.z]);
@@ -3485,7 +3492,8 @@ function* generate(S, BUD) {
           if (blue) {   // the bay is painted whether a car stands in it or not; a slot that takes no bay (a mapped bay is there, a junction, a narrow spot) is a plain slot below
             const c = at(sc), A = at(sc - pitch / 2), B = at(sc + pitch / 2), cl = hyp2(B[0] - A[0], B[1] - A[1]) || 1;
             const tx = (B[0] - A[0]) / cl, tz = (B[1] - A[1]) / cl, nx = -tz * sg, nz = tx * sg, rtx0 = tx, rtz0 = tz;
-            const e = march(c[0], c[1], nx, nz, 9, road), e2 = march(c[0], c[1], -nx, -nz, 9, road);
+            const e = kerbDistance(c, nx, nz);
+            const e2 = e && march(c[0], c[1], -nx, -nz, 9, road);
             const depth = mode === 'p' ? 2.0 : 4.8, free = r.o ? 2.7 : 4.6;
             const wideB = e + e2 - 2 * (depth + 0.1) >= free;
             const ok = inBounds(c[0], c[1]) && (r.pk || !fastAt(r, c[0], c[1])) && e >= depth && e + e2 - depth >= free && !(!wideB && sg !== only && tag === '-') &&
@@ -3531,7 +3539,8 @@ function* generate(S, BUD) {
           const tx = (B[0] - A[0]) / cl, tz = (B[1] - A[1]) / cl, nx = -tz * sg, nz = tx * sg;   // sg 1: right of travel
           s += step;
           if (!inBounds(c[0], c[1]) || (!r.pk && fastAt(r, c[0], c[1]))) continue;   // (a fast road has no parked cars, unless OSM maps a parking lane on it)
-          const e = march(c[0], c[1], nx, nz, 9, road), e2 = march(c[0], c[1], -nx, -nz, 9, road);
+          const e = kerbDistance(c, nx, nz);
+          const e2 = e && march(c[0], c[1], -nx, -nz, 9, road);
           const oneway = r.o ? (r.o > 0 ? 1 : -1) : 0, free = oneway ? 2.7 : 4.6;   // what has to stay open: one lane of one-way traffic, two narrow lanes otherwise (the traffic steers round the cars and keeps flowing)
           const wide = e + e2 - 2 * (W + 0.3) >= free;   // room for a row of cars each side and the lanes between
           if ((!wide && sg !== only && tag === '-') || e < W / 2 + 0.4) { run = false; continue; }

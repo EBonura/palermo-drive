@@ -104,6 +104,7 @@ check venue-recovery tools/release/withbrowser.sh node tools/tests/venue-recover
 check slap-art tools/release/withbrowser.sh node tools/tests/slap-art.mjs
 check sciarra-reply tools/release/withbrowser.sh node tools/tests/sciarra-reply.mjs "$build"
 for n in driver-compose garage-friends; do check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs; done
+check parking-kerb tools/release/withbrowser.sh node tools/bench/parking-kerb.mjs "$build"
 check breakwater tools/release/withbrowser.sh node tools/bench/breakwater.mjs "$build"
 check track-dust tools/release/withbrowser.sh node tools/bench/track-dust.mjs "$build"
 check ciraulo-grade python3 tools/ground_ciraulo.py
