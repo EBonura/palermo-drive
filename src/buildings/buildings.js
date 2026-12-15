@@ -112,7 +112,20 @@ function atlasMaterial(tex, cutout) {
       .replace('#include <common>', '#include <common>\nuniform highp sampler2DArray uTex;\nuniform float uWin;\nuniform vec2 uGrp[64];\nvarying float vLayer;\nvarying vec2 vTileUv;\nvarying vec3 vWp;\nvarying float vNy;\nfloat bH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }')
       .replace('#include <color_fragment>', `
         float lay = floor(vLayer + 0.5);
-        if (lay >= 200.0) { vec2 gp = uGrp[int(lay - 200.0)]; lay = gp.x + floor(bH(floor(vTileUv) * 1.37 + 7.3) * gp.y); }   // a layer group: one variant per bay and floor
+        if (lay >= 200.0) {
+          if (lay == ${LID.g_sub}.0) {
+            // The wall UV already includes a per-wall integer offset. Each block
+            // of 8 shop bays takes all 8 variants once. An odd stride and even
+            // offset alternate parity, including across block boundaries.
+            int bay = int(floor(vTileUv.x));
+            int block = bay >> 3;
+            int stride = 3 + ((block >> 1) & 2);
+            lay = ${GROUP_SPAN[LID.g_sub - 200][0]}.0 + float((bay * stride + block * 2) & 7);
+          } else {
+            vec2 gp = uGrp[int(lay - 200.0)];
+            lay = gp.x + floor(bH(floor(vTileUv) * 1.37 + 7.3) * gp.y);
+          }
+        }
         vec4 tc = texture(uTex, vec3(vTileUv, lay));
         float lum = dot(tc.rgb, vec3(0.3333));
         float vl = dot(vColor.rgb, vec3(0.3333)); // vColor is a vec4 since r180 (.rgb works on the old vec3 too)
