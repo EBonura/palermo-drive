@@ -94,3 +94,17 @@ assert.ok(!check(0), 'bridge above a sidewalk');
 tile.roads[0].br = false;
 streets.asphalt.pop();
 assert.ok(!check(0), 'end of a street');
+
+// An orchard track crosses a negative cell boundary, turns and ends.
+// Only the planting path should be masked, never the paving repair test.
+{
+  const road = { k:'track', w:4, p:[-75,-50,-25,-50,-25,-50,-25,-20] };
+  const tracks = plantingMask({roads:[road]},-500,-500);
+  assert.ok(tracks(-48,-52.7));
+  assert.ok(!tracks(-48,-52.9));
+  assert.ok(tracks(-25,-18));
+  assert.ok(!tracks(-25,-17));
+  assert.ok(!tracks(-25,-35,true));
+  for (const skip of [{br:true},{tn:true},{k:'path'}])
+    assert.equal(plantingMask({roads:[{...road,...skip}]},-500,-500),null);
+}
