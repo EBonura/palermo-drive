@@ -30,7 +30,7 @@ Aim for steady 60 FPS on mobile. Record median and tail latency, frames above 25
 
 | Family | Evidence | Remaining work |
 |---|---|---|
-| Street trees | 22 registered tree and shrub variants, 61 geometry levels. Test for invalid geometry, UV clipping and opaque/cutout material selection. | Distant stand-ins checked at noon and night, including mixed species, flight and fades. Check overpasses in motion. |
+| Street trees | 22 registered tree and shrub variants, 61 geometry levels. Test for invalid geometry, UV clipping and opaque/cutout material selection. | Distant stand-ins checked at noon and night, including mixed species, flight and fades. Via Emiro Giafar approach and all mapped deck footprints checked. Inspect crown edges on tight flyover bends. |
 | Building atlas | 301 named layers in the latest catalogue. 37 changed in the storefront pass and 91 in the following balcony pass, with some overlap. All 8 mip levels matched the reference calculation. | Individual atlas review complete. Check in-world scale, seams and visibility on roof, industrial, coastal, religious, landmark and residential variants. |
 | Street furniture | 74 of 107 registered variants use the shared furniture finish. | Inspect finish scale and wear on each family, including low-detail switches. |
 | Ballarò, Capo and Vucciria | All five stall bodies, four striped awnings, tarp and crate pile share the existing furniture map. Frame and goods position, tint and UV streams match the intact models. Vucciria fruit and canopy captures at (322.7,-336.7) and (320.6,-355.5). Checked 78 routes and stall clearance. | Fish, cured meat, cheese and signs now use the 64px strip of the shared atlas. Verify moving shots, shadows and closing time on a phone. |
@@ -1079,3 +1079,11 @@ Desktop Apple GPU, 13:00, camera 0, 22 seconds each. Local WebKit, no phone infe
 | b4570007ce | Maqueda | 60 | 17 / 20 / 30 | 5 / 0 | 2.54 | 271 | 529447 |
 | be96c6ae5c | Foro flight | 60.01 | 17 / 21 / 29 | 3 / 0 | 3.73 | 522 | 905530 |
 | b4570007ce | Foro flight | 60.02 | 17 / 20 / 32 | 3 / 0 | 3.59 | 519 | 901312 |
+
+### Brancaccio · Via Emiro Giafar overpass
+
+The [Brancaccio aerial](https://www.dieci.media/2024/03/palermo-lavori-svincolo-brancaccio/) is regional context. Widths come from the actual game structures. Decks are absent from the terrain asphalt mask. Insert bridge polylines at half deck width plus 0.6 m in the existing cached planting grid. Leave tunnels and paving-only checks untouched. No per-frame queries added.
+
+- Source survey across 1,122 tiles, 179 with 147 distinct bridges. 37 distant roots inside eight deck footprints and five additional roots within the margin. 199,109 → 199,067 roots across 1,069 populated tiles. No intrusions on the updated independent segment check in tools/tests/planting-mask.mjs --all. This checks roots, not every branch.
+- Packed b4570007ce → 7d4098174d, b41711975 at 13:00. Nine approach poses with ordinary trees followed by nine with the distant layer deliberately held on, to isolate streaming overlap. Four distant intrusions → zero, 143 → 139 distant trees. Near intrusions remained zero. Added tools/tests/giafar-deck.mjs to the city suite. Checked the comparison gallery at 390 and 1200 px.
+- Separate planting-street and far-vegetation fixtures passed. The former checked 352 far and 449 near trees for pitch overlap as well as the Foro crossing and median palm.

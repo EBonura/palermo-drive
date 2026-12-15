@@ -45,6 +45,21 @@ for (const k of keys) {
   const build = buildFarTrees({ k, i, j, data }, zoneAt);
   let result;
   do result = build.next(); while (!result.done);
+  // Compare actual tree roots with structure records independently of
+  // the spatial index. A deck may cover several tiles.
+  for (const bridge of data.structs || []) {
+    if (bridge.k !== 'b') continue;
+    const {p,w} = bridge;
+    for (let j=2; j<p.length; j+=2) {
+      const x=p[j-2], z=p[j-1], dx=p[j]-x, dz=p[j+1]-z, length=Math.hypot(dx,dz);
+      if (!length) continue;
+      for (const [, ,px,pz] of __treeAudit) {
+        const along=Math.min(length,Math.max(0,((px-x)*dx+(pz-z)*dz)/length));
+        const distance=Math.hypot(px-x-dx*along/length,pz-z-dz*along/length);
+        assert.ok(distance>=w/2+.6-1e-6, bridge.id);
+      }
+    }
+  }
   const geo = result.value?.children[0].geometry;
   assert.equal(geo?.instanceCount ?? 0, __treeAudit.length, k);
   if (geo) {
@@ -135,4 +150,14 @@ assert.ok(!check(0), 'end of a street');
   assert.ok(!mask(10,22));
   assert.ok(!mask(10,20,true));
   assert.equal(plantingMask({roads:[path],streets:{paving:[{}]}},0,0),null);
+}
+
+// Structural geometry is present even when no ordinary road crosses
+// this tile. Retain plantings above tunnels and just past the shoulder.
+{
+  const bridge = {k:'b',w:10,p:[-48,0,-48,0,-48,50,-24,50]};
+  const mask = plantingMask({structs:[bridge]},-500,0);
+  assert.ok(mask(-48,25) && mask(-42.5,25) && mask(-34,55.5));
+  assert.ok(!mask(-42.3,25) && !mask(-34,55.7) && !mask(-48,25,true));
+  assert.equal(plantingMask({structs:[{...bridge,k:'t'}]},-500,0),null);
 }
