@@ -80,7 +80,14 @@ class Mini {
     // Palm scars are already painted into the atlas. Preserve the foot,
     // bend and crown and keep the original texture height at each ring.
     let height;
-    if (o.palm) {
+    if (o.plane && !LO) {
+      // One extra ring to flare at pavement height without ballooning
+      // the shaft. Keep the texture anchored to physical height.
+      const foot = lerp(path[0], path[1], .19);
+      path = [path[0], foot, ...path.slice(1)];
+      radii = [radii[0]*1.24,radii[0]*.92,...radii.slice(1)];
+      height = path.map(p=>p[1]/path.at(-1)[1]);
+    } else if (o.palm) {
       const last = path.length - 1;
       const keep = LO ? [0, 1, Math.round(last * .45), Math.round(last * .75), last]
         : path.map((_, i) => i).filter(i => i <= 1 || i === last || i % 2 === 0);
@@ -101,8 +108,8 @@ class Mini {
     // only the UV seam. Thin twigs keep their solid colour.
     const bark = radii[0] >= .11;
     if (bark) {
-      const start = o.palm === 'date' ? .5 : o.palm === 'fan' ? .625 : .25;
-      const width = o.palm ? .125 : .25;
+      const start = o.palm === 'date' ? .5 : o.palm === 'fan' ? .625 : o.plane ? .40625 : .25;
+      const width = o.palm ? .125 : o.plane ? .09375 : .15625;
       for (let i=0; i<rings.length; i++) {
         const ring = rings[i], v = .018+.464*(height ? height[i] : i/(rings.length-1));
         ring.push(ring[0].slice());
@@ -483,9 +490,9 @@ const cache = {};
 const BUILD = {
   // Platanus x acerifolia: a tall pale mottled trunk that forks high into big limbs, and a broad round crown of bright yellowish-green lumps with the sky between them
   plane(v = 0) {   // v: the second individual (another trunk, another number of limbs, another crown), so a row of planes is not one tree repeated
-    const m = new Mini(), bark = C('#a8a28e'), bark2 = C('#7f7a66');
+    const m = new Mini(), bark = C('#cdc4ad'), bark2 = C('#aea489');
     const trunk = v ? [[0, 0, 0], [-0.35, 2.4, 0.2], [-0.2, 4.7, 0.45]] : [[0, 0, 0], [0.18, 2.6, 0.0], [0.05, 5.2, 0.1]];
-    m.tube(trunk, [0.44, 0.34, 0.28], 6, bark, { col2: bark2, mot: 0.38, seed: 8 + v, dark: 0.8, jit: 0.15 });
+    m.tube(trunk, [0.44, 0.34, 0.28], 6, bark, { plane: true, flute: .055, col2: bark2, mot: 0.16, seed: 8 + v, dark: 0.8, jit: 0.15 });
     const tips = boughs(m, trunk[2], [0, 1, 0], v ? 3.4 : 3.0, 0.24, { levels: 3, fan: 1, kids: lv => lv === 0 ? (v ? 3 : 4) : 2, fork0: v ? 0.7 : 0.62, fork: 0.55, shrink: 0.72, up: 0.3, wob: 0.35, col: bark, col2: bark2, mot: 0.3, nseg: [2, 2, 1], segs: [5, 4, 3] }, 23 + 40 * v);
     const L = tips.slice(0, v ? 5 : 6).map((t, i) => ({ c: [t.p[0] + t.d[0] * 0.5, t.p[1] + 1.0 + t.d[1] * 0.3, t.p[2] + t.d[2] * 0.5], r: [3.5 + 0.4 * (i & 1), 2.6, 3.5 + 0.4 * (i & 1)], n: 2, d: i < 2 ? 1 : 0 }));
     L.push({ c: [0.1, v ? 10.4 : 10.0, 0], r: [3.4, 2.4, 3.4], n: 2, d: 1 });
@@ -625,7 +632,7 @@ const BUILD = {
   plane_bare(v = 0) {
     const m = new Mini(), bark = C('#9a9582'), bark2 = C('#6f6a58'), twig = C('#5f5849');
     const trunk = v ? [[0, 0, 0], [-0.2, 1.5, 0.2], [-0.05, 2.9, 0.25]] : [[0, 0, 0], [0.1, 1.6, 0.0], [0.0, 3.2, 0.1]];
-    m.tube(trunk, [0.52, 0.4, 0.34], 7, bark, { col2: bark2, mot: 0.38, seed: 8, dark: 0.7, jit: 0.2 });
+    m.tube(trunk, [0.52, 0.4, 0.34], 7, bark, { plane: true, flute: .055, col2: bark2, mot: 0.16, seed: 8, dark: 0.7, jit: 0.2 });
     boughs(m, trunk[2], [0, 1, 0], 2.9, 0.36, { levels: 3, fan: 1, kids: lv => lv === 0 ? (v ? 5 : 4) : (v ? 2 : 3), fork0: v ? 0.7 : 0.62, fork: 0.85, shrink: 0.75, up: 0.3, wob: 0.4, col: bark, col2: twig, mot: 0.25, nseg: 2, segs: [5, 5, 4], twig: 1.5, twigN: 7 }, 23 + 40 * v);
     return m.geo();
   },

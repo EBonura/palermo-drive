@@ -54,6 +54,20 @@ try {
         g.computeBoundingBox();
         if (g.boundingBox.min.y > .02) throw Error('missing foot '+name);
         if (!Object.values(g.attributes).every(a => a.array.every(Number.isFinite))) throw Error('nonfinite '+name);
+        // The plane plate and ordinary bark rectangles share one atlas
+        // cell. No triangle may interpolate across the internal seam.
+        const uv=g.attributes.uv;
+        let plates=0;
+        for(let k=0;k<uv.count;k+=3){
+          let n=0;
+          for(let j=k;j<k+3;j++){
+            const u=uv.getX(j);
+            if(uv.getY(j)<.5 && u>.40625 && u<.5)n++;
+          }
+          if(n && n!==3)throw Error('bark seam '+name);
+          if(n)plates++;
+        }
+        if(Boolean(plates)!==name.startsWith('plane'))throw Error('plane bark '+name);
         if (level === 2 || cards[name]) {
           let total = 0;
           const tri = new T.Triangle();

@@ -16,11 +16,40 @@ export function paintBark(g) {
     g.save(); g.translate(-w*.55,0); g.strokeStyle = '#fff9ecae'; g.lineWidth = w*.31; g.stroke(); g.restore();
   }
   // Broadleaf bark. Long fissures split into shorter flaking plates.
-  g.save(); g.beginPath(); g.rect(0,0,256,256); g.clip();
+  g.save(); g.beginPath(); g.rect(0,0,160,256); g.clip(); g.scale(.625,1);
   for (let i=0; i<530; i++) {
     const x = random()*256, y = random()*300-44;
     groove(x,y,1+random()*(i<80?8:3),6+random()*(i<80?90:26));
   }
+  g.restore();
+  // Plane trees on Via della Libertà. Flakes lift in overlapping islands
+  // of pale cream, grey olive and tobacco, with dark edges at their feet.
+  // Reserve the right 96 pixels of the broadleaf cell. A separate seed
+  // keeps the palm grooves byte-stable.
+  g.save(); g.translate(160,0);
+  g.beginPath(); g.rect(0,0,96,256); g.clip();
+  g.fillStyle='#d6d4bc'; g.fillRect(0,0,96,256);
+  const saved=state;
+  for(let i=0;i<210;i++){
+    const x=random()*96, y=random()*256;
+    const r=(i<55 ? 7 : 1.5)+random()*(i<55 ? 12 : 6);
+    const tone=['#fdfbef','#807b68','#afa987','#989988','#fffdeb','#73614f'][i%6];
+    g.beginPath();
+    for(let j=0;j<16;j++){
+      const a=j*Math.PI/8,d=r*(.52+.57*random());
+      g.lineTo(x+Math.cos(a)*d,y+Math.sin(a)*d*1.43);
+    }
+    g.closePath(); g.fillStyle=tone; g.fill();
+    g.strokeStyle='#55463666'; g.lineWidth=.7; g.stroke();
+  }
+  // Fine exposed fibres and weathering where the trunk meets paving.
+  g.globalAlpha=.35;
+  for(let i=0;i<145;i++) groove(random()*96,random()*260-10,.5+random(),2+random()*12);
+  g.globalAlpha=1;
+  const stain=g.createLinearGradient(0,210,0,250);
+  stain.addColorStop(0,'#49312500'); stain.addColorStop(1,'#39281999');
+  g.fillStyle=stain; g.fillRect(0,210,96,46);
+  state=saved;
   g.restore();
   // Canary date palms have overlapping, cupped leaf bases. Fan palms have
   // shallow transverse scars. Keep both patterns continuous at the seam.

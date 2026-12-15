@@ -103,6 +103,8 @@ async function drivePage(route, seconds, settle, install, measure, reveal) {
       timing.loading = marks;
     } else {
       while (!window.game || document.querySelector('#loading:not(.gone)')) await wait(250);
+      // Debug-only A/B control for the main-view plant subsets.
+      if (new URLSearchParams(location.search).has('wholeScrub')) window.game.lean.wholeScrub = true;
       await wait(settle);
       install();
       if (route.line) window.__drv.start(route.line, route.v, route.altitude);
