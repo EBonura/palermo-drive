@@ -2007,7 +2007,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // a job asks for a Sciarra now (src/jobs/job-civic.js: the offender slapped): { x, z, variants } -> detail.ok when the ring opens. No chance, no runway: it always starts if a ring fits
   addEventListener('pd-sfida-want', e => {
     const d = e.detail; if (!d || d.ok || S || pending || game.state !== 'play') return;
-    if (G) { const g = G; G = null; pedestrians.remove(g.id); }
+    if (G) { const g = G; G = null; car.sciarraThreat = false; pedestrians.remove(g.id); }
     const ring = findRing(car.x, car.z); if (!ring) return;
     d.ok = true; pending = true;
     shout(d.x, floorY(d.x, d.z) + 1.9, d.z, T('Ah sì? E sciarra sia!', 'Oh yeah? A fight it is!'));
@@ -2047,6 +2047,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
   const chaser = (id, v, more) => Object.assign({ id, c: pedestrians.puppet(id), v, phase: 'chase', t: 0, need: more.retaliation ? 1 : 1 + ((Math.random() * 3) | 0), hits: 0, wait: 0 }, more);
   function comeUp() {
+    car.sciarraThreat = true;
     const c = G.c, dx = c.x - car.x, dz = c.z - car.z, d = Math.hypot(dx, dz) || 1;
     pedestrians.walkTo(G.id, car.x + dx / d * BACK_D, car.z + dz / d * BACK_D, CHASE_V);
   }
@@ -2066,14 +2067,14 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     });
   }
   function letGo() {
-    const g = G; G = null; if (!g) return;
+    const g = G; G = null; car.sciarraThreat = false; if (!g) return;
     theirHand.cancel();
     const ax = g.c.x - car.x, az = g.c.z - car.z, d = Math.hypot(ax, az) || 1;
     pedestrians.walkTo(g.id, g.c.x + ax / d * 25, g.c.z + az / d * 25, 1.4, () => pedestrians.remove(g.id)); setTimeout(() => pedestrians.remove(g.id), 20000);
   }
   // their last slap landed, or the player's on them: the Sciarra starts, with the one who came after you and, the hotter the street, more of the people round
   function fight() {
-    const g = G; G = null; if (!g) return;
+    const g = G; G = null; car.sciarraThreat = false; if (!g) return;
     theirHand.cancel();
     const ring = findRing(car.x, car.z); if (!ring) { shout(g.c.x, floorY(g.c.x, g.c.z) + 1.9, g.c.z, T('Ahi!', 'Ow!')); G = g; g.phase = 'go'; letGo(); return; }
     const h = heat(), want = Math.max(1, Math.min(MAX_FOES, Math.max(1 + Math.floor(h / 3), 1 + (g.mates || 0), g.fermo || 0))), gx = g.c.x, gz = g.c.z;

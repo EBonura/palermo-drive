@@ -19,6 +19,8 @@ import { echo, onPress, inScroller } from '../ui/press.js';
 
 import { eur } from '../core/money.js';
 import * as mossi from '../sciarra/mossi.js';
+import { districtGuide } from '../sciarra/district-guide.js';
+import { NAMES, LEVELS } from '../city/danger-data.js';
 import * as skills from '../sciarra/skills.js';   // the player's five Sciarra stats (the Sciarra tab), the owner 7 Dec 2026   // the Sciarra moves: owned, the four on (the Mossi tab of Autista)
 import { MOVES, POOL } from '../sciarra/sfida-rules.js';   // a debt (src/garage/garage.js charge) shows with a minus sign
 
@@ -407,6 +409,15 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 #pd-ui .gx-root.side .gx-tree.mastria .gx-tg.gx-pw > .gx-ic { flex: 0 0 calc(var(--u) * 40); width: calc(var(--u) * 40); } #pd-ui .gx-root.side .gx-tree.mastria .gx-tg.gx-pw > .gx-ic svg { width: 64%; height: 64%; }
 #pd-ui .gx-root.side .gx-tree.mastria .gx-tg.gx-pw .gx-tx { padding: calc(var(--u) * 6) calc(var(--u) * 7); }
 #pd-ui .gx-root.side .gx-tree.mastria .gx-tg.gx-pw .gx-tx b { font-size: calc(var(--u) * 14); }
+#pd-ui .gx-root .gx-tree.gx-areas { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:calc(var(--u)*6) }
+#pd-ui .gx-areas button { display:grid; align-content:center; justify-items:center; gap:calc(var(--u)*3); padding:0; background:#261e2b; border:2px solid #ffffff25; border-radius:calc(var(--u)*8); color:#fff; font:600 calc(var(--u)*15)/1.12 'Barlow Condensed',sans-serif; cursor:pointer }
+#pd-ui .gx-areas button[aria-pressed=true] { border-color:#ffb3d4; background:#483043 }
+#pd-ui .gx-areas button span { letter-spacing:2px; font-size:.78em; color:#ffda77 }
+#pd-ui .gx-areas button i { color:#ffffff40; font-style:normal }
+#pd-ui .gx-areas strong { color:var(--risk) }
+#pd-ui .gx-areas small { color:#f0e5ed; font-size:.88em }
+#pd-ui .gx-places, #pd-ui .gx-nextarea { font:600 calc(var(--u)*15)/1.2 'Barlow Condensed',sans-serif; color:white }
+#pd-ui .gx-nextarea { padding:calc(var(--u)*5) 0; border:0; color:#ffda77; background:none; cursor:pointer }
 #pd-ui .gx-root.side .gx-tree.mastria .gx-tg.gx-pw .gx-tx em { white-space: pre-line; }
 /* Mossi: no picture column, the name across the card on up to two lines, the style and target icons small before the price */
 #pd-ui .gx-root.side .gx-tree.mossi .gx-tg.gx-mv .gx-tx { gap: calc(var(--u) * 3); padding: 0 calc(var(--u) * 7); }
@@ -548,6 +559,10 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   let wantDriver = false, fromMenu = false, wantOb = null, ob = null;   // ob: the first-run screens, while they run
   const Q = new URLSearchParams(location.search);   // test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon
   let step = 1, sel = garage.type, group = 'stile', cat = 'paint', pending = null, hv = null, popT = 0, entered = false, statFocus = null, lastAuto = null;
+  const areas = [1,2,3,4,5].map(l => NAMES.filter((_, i) => i && LEVELS[i] === l));
+  let district = 2, page = 0;
+  const perPage = 4;
+  const pages = () => Math.ceil(areas[district-1].length / perPage);
   const D = { klook: null, mlook: null, mlookAt: '', dc: null, M: null, spec: null, tab: 'body', rail: 'build', face: 0, ver: 0, idle: null, thumbs: new Map() };   // the driver screen: the composer (loaded on first use), its manifest, the options being edited
   const li = () => getLang() === 'it' ? 0 : 1;
   const tr = k => S[k][li()];
@@ -740,6 +755,13 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
         what = `<h2>${esc(n ? nm(n) : tr('stock'))}</h2><p>${esc(nm(P))}${n ? ` · ${esc(tr('tier'))} ${n.tier}` : ''}${fin ? ` · ${esc(nm(fin))}` : ''}</p><div class="gx-sbox">${statBars(sel, o ? { part: cat, id: o.id } : null, true)}</div>`;
         if (hv && hv.k === 'fin' && !(garage.nodeOf(cat, sel) && nodeFinishes(cat, garage.nodeOf(cat, sel), sel).includes(hv.id))) pay = `<div class="gx-need">${esc(tr('finFrom'))}&nbsp;<b>${TREES[cat].fin[hv.id]}</b></div>`;   // a locked finish: from which tier
       } else what = `<h2>${esc(title)}</h2><p>${esc(line)}</p>`;
+    } else if (D.tab === 'mastria' && D.rail === 'districts') {
+      const en = li(), own = skills.perks().lv, guide = districtGuide(district, en, own);
+      const names = areas[district-1].slice(page * perPage, (page+1) * perPage);
+      what = `<h2>${en ? 'Your average' : 'Livello medio'} ${own.toFixed(1).replace('.', en ? '.' : ',')}</h2>
+        <p>${en ? '5 stats' : '5 statistiche'} · ${guide.reward}</p>
+        <div class="gx-places">${names.map(esc).join('<br>')}</div>`;
+      if (pages() > 1) what += `<button class="gx-nextarea" type="button" data-nav data-gx="moreareas">${en ? 'More districts' : 'Altri quartieri'} · ${page+1}/${pages()} →</button>`;
     } else if (D.tab === 'mastria') {   // the stat looked at: the panel with the next level in cyan, its price; a second tap on its card buys it (as the tree did)
       if (!skills.stat(D.klook)) D.klook = 'forza';
       const id = D.klook, s = skills.stat(id), price = skills.nextPrice(id);
@@ -919,13 +941,13 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       elBand.dataset.key = 'v:' + cat;
     } else {
       rail = D.tab === 'mossi' ? mossi.loadout().map((id, i) => ['m' + i, `${i + 1} · ${mossi.moveName(id, li())}`, 'm' + i === D.rail])
-        : D.tab === 'mastria' ? [['klv', tr('kLevels'), true]]
+        : D.tab === 'mastria' ? [['kmanu', tr('kLevels'), D.rail !== 'districts'], ['districts', li() ? 'Districts' : 'Quartieri', D.rail === 'districts']]
         : drvRail().map(r => [r[0], tr(r[2] === 'col' && D.tab !== 'body' ? 'sBotCol' : r[1]), r[0] === D.rail]);
       body = D.tab === 'mossi' ? paintMoves() : D.tab === 'mastria' ? paintSkills() : paintDriver(); elBand.dataset.key = 'd:' + D.tab + D.rail;
     }
     // A cummegghè sits at the right end of the tab row (the owner, 5 December 2026), off the picture of the lapa
     const rnd = step === 2 && !ob && cat === 'paint' ? `<button class="gx-rnd" data-nav data-gx="rndlook" type="button"><i class="pdk" data-k="Y"></i>${esc(tr('random'))}</button>` : '';
-    const hint = step === 3 && D.tab === 'mastria' ? `<em class="gx-rhint">${esc(tr('kMore'))}</em>` : step === 3 && D.tab === 'mossi' ? `<em class="gx-rhint">${esc(tr('mPick'))}</em>` : '';
+    const hint = step === 3 && D.tab === 'mastria' && D.rail !== 'districts' ? `<em class="gx-rhint">${esc(tr('kMore'))}</em>` : step === 3 && D.tab === 'mossi' ? `<em class="gx-rhint">${esc(tr('mPick'))}</em>` : '';
     elBand.innerHTML = railBtns(rail, rnd + hint) + `<div class="gx-body${body.startsWith('<div class="gx-tree') ? ' gx-still' : ''}">${body}</div>`;
     if (step === 3) paintThumbs();
     if (step === 2) partThumbs();
@@ -1016,7 +1038,20 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   const STAT_IC = { forza: 'manu', pacienza: 'cori',
     ciatu: '<path d="M3 9h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3M3 19h7"/>', lestizza: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>', parata: '<path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/>' };
   const statIcon = id => (STAT_IC[id][0] === '<' ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${STAT_IC[id]}</svg>` : mossi.styleIcon(STAT_IC[id]));
+  function paintDistricts() {
+    const en = li(), own = skills.perks().lv;
+    const cards = areas.map((names, i) => {
+      const l = i+1, g = districtGuide(l, en, own);
+      return `<button type="button" data-nav data-gx="district:${l}" aria-pressed="${district === l}" style="--risk:${g.colour}">
+        <span aria-label="${en ? 'Danger' : 'Pericolo'} ${l}/5">${'●'.repeat(l)}<i>${'●'.repeat(5-l)}</i></span>
+        <b>${esc(names[0])}</b><strong>${g.label}</strong>
+        <small>${en ? 'Suggested level' : 'Liv. consigliato'} ${g.recommended}</small>
+      </button>`;
+    });
+    return `<div class="gx-tree pow mastria gx-areas" style="width:${at(bandRoom())} !important;height:${at(100)} !important">${cards.join('')}</div>`;
+  }
   function paintSkills() {
+    if (D.rail === 'districts') return paintDistricts();
     const L = li(), room = bandRoom(), n = skills.STATS.length, W = Math.floor((room - (n - 1) * 10) / n), H = 100, look = skills.stat(D.klook) ? D.klook : 'forza';
     let html = '';
     skills.STATS.forEach((s, i) => {
@@ -1322,6 +1357,11 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     else if (k === 'next') { group = 'stile'; cat = null; toStep(2); }
     else if (k === 'dtab') setDtab(a);
     else if (k === 'mv') pickMove(a);
+    else if (k === 'district') {
+      if (district === +a) { page = (page+1) % pages(); keep(paintInfo); }
+      else { district = +a; page = 0; paintAll(); }
+    }
+    else if (k === 'moreareas') { page = (page+1) % pages(); keep(paintInfo); }
     else if (k === 'sk') pickSkill(a);
     else if (k === 'dsp') setDrv(a, c);
     else if (k === 'dtg') toggleDrv(a);
@@ -1420,6 +1460,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   function nav(dir) {
     if (!entered || ob || !root.classList.contains('side')) return false;
     const a = document.activeElement, g = a && root.contains(a) ? groupOf(a) : null;
+    if (a?.matches('.gx-nextarea')) return goTo(pressedIn(groupEls.rail()));
     if (!g) return goTo(colRow());
     const list = groupEls[g]();
     if (g === 'col') {
@@ -1428,6 +1469,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       return true;
     }
     if (g === 'rail') {
+      if (dir === 'up' && elWhat.querySelector('.gx-nextarea')) return goTo(elWhat.querySelector('.gx-nextarea'));
       if (dir === 'left' || dir === 'right') { const n = list[list.indexOf(a) + (dir === 'right' ? 1 : -1)]; return goTo(n || (dir === 'left' ? colRow() : null)); }
       if (dir === 'down') { const b = groupEls.band(); return goTo(nearest(a, b, 'down') || pressedIn(b)); }
       return true;

@@ -1,3 +1,5 @@
+import { dangerAt } from '../city/danger.js';
+import { districtGuide } from './district-guide.js';
 // Spectators can still slap a foe with F, or join from anywhere inside the ring.
 const FIST = '<path d="M6.5 12V8.5a1.5 1.5 0 0 1 3 0V11M9.5 10.5V7a1.5 1.5 0 0 1 3 0v3.5M12.5 10.5V7.5a1.5 1.5 0 0 1 3 0v3.5M15.5 11V9.5a1.5 1.5 0 0 1 3 0V14c0 3.5-2.6 6-6 6s-6-2-6-5.2V12.5a1.5 1.5 0 0 0-2.5-1"/>';
 const CSS = `
@@ -16,6 +18,9 @@ html.pd-paused #pd-join { visibility: hidden; }
 #pd-join .jb-s { font-size: 15px; font-weight: 600; color: #f5a9c9; line-height: 1.2; display: flex; align-items: center; gap: .5em; flex-wrap: wrap; }
 #pd-join kbd { display: inline-block; min-width: 1.5em; padding: 1px 7px; border-radius: 7px; background: #fff; color: #0d0709; font: 800 15px/1.4 system-ui, sans-serif; text-align: center; box-shadow: 0 2px 0 #b8b2b5; }
 #pd-join .jb-d { margin-left: auto; padding-left: 8px; font-size: 22px; font-weight: 800; color: #fff; white-space: nowrap; }
+#pd-join .jb-risk { font-size:14px; font-weight:700; line-height:1.2; margin:1px 0 4px }
+#pd-join .jb-risk:empty, #pd-join.near .jb-d { display:none }
+#pd-join .jb-q { overflow-wrap:anywhere }
 #pd-join.near .jb-arrow { display: none; }
 #pd-join.on button { pointer-events:auto; touch-action:manipulation; cursor:pointer; background:#ff9bca; color:#220719; border:0; border-radius:12px; padding:8px 14px; min-height:44px; font:800 16px system-ui; }
 html.pd-gp #pd-join kbd { display:none; }
@@ -28,7 +33,7 @@ html.pd-gp #pd-join kbd { display:none; }
 export function createJoinBanner({ tr, car, onJoin, touch = () => false }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'pd-join'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
-  el.innerHTML = `<div class="jb-fist"><svg viewBox="0 0 24 24" aria-hidden="true">${FIST}</svg><div class="jb-arrow"><i></i></div></div><div class="jb-t"><div class="jb-q"></div><div class="jb-s"></div></div><div class="jb-d"></div>`;
+  el.innerHTML = `<div class="jb-fist"><svg viewBox="0 0 24 24" aria-hidden="true">${FIST}</svg><div class="jb-arrow"><i></i></div></div><div class="jb-t"><div class="jb-q"></div><div class="jb-risk"></div><div class="jb-s"></div></div><div class="jb-d"></div>`;
   document.body.appendChild(el);
   const q = el.querySelector('.jb-q'), s = el.querySelector('.jb-s'), dist = el.querySelector('.jb-d'), arrow = el.querySelector('.jb-arrow');
   let key = '', current;
@@ -43,10 +48,17 @@ export function createJoinBanner({ tr, car, onJoin, touch = () => false }) {
     current = o;
     if (!o) { if (el.classList.contains('on')) { el.classList.remove('on'); key = ''; } return; }
     const near = car.onFoot && o.inside, d = Math.max(1, Math.round(o.d));
-    const k = `${o.name}|${near}|${o.pending}|${car.onFoot}|${touch()}`;
+    const level = near ? dangerAt(o.x,o.z) : 0;
+    const k = `${level}|${tr('it','en')}|${o.name}|${near}|${o.pending}|${car.onFoot}|${touch()}`;
     if (k !== key) {
       key = k;
       q.textContent = tr(`${o.name} è a sciarra!`, `${o.name} is in a Sciarra!`);
+      const risk = el.querySelector('.jb-risk');
+      if (near) {
+        const guide = districtGuide(level,tr('it','en') === 'en');
+        risk.style.color = guide.colour;
+        risk.textContent = guide.label + ' · ' + guide.reward;
+      } else risk.textContent = '';
       s.textContent = '';
       if (near) {
         const b = document.createElement('button'); b.type = 'button';
