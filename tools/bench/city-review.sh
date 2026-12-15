@@ -33,6 +33,7 @@ for n in pedestrian-portrait sound-cargo freight marina ramps tram wall-paint br
  check "$n" tools/release/withbrowser.sh node tools/build/$n-smoke.mjs
 done
 check texture-delivery tools/release/withbrowser.sh node tools/bench/texture-delivery.mjs "$build"
+check lighting-reentry tools/release/withbrowser.sh node tools/bench/lighting-reentry.mjs "$build"
 check inventory tools/release/withbrowser.sh node tools/perf/visual-inventory.mjs
 check sprites tools/release/withbrowser.sh node tools/bench/sprite-sheets.mjs "$build"
 check wall-joins tools/release/withbrowser.sh node tools/build/wall-joins-smoke.mjs

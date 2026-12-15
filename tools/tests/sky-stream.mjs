@@ -74,3 +74,53 @@ assert.equal(origin.value.y,-9000);
 assert.equal(sky.value.generateMipmaps,false);
 assert.equal(sky.value.flipY,false);
 console.log('Sky page settling, re-entry, stale completion, independent retry and disposal passed');
+
+// After a teleport, cross back and forth without requesting either page
+// twice. A cached swap must observe the same six-frame settling period.
+visit(430);
+const west=requests.at(-1);
+west.finish();
+assert.equal(requests[6].disposed,1);
+visit(570);
+const east=requests.at(-1);
+east.finish();
+assert.equal(west.disposed,0);
+const loaded=requests.length;
+for(let n=0;n<5;n++){
+  visit(430,6);
+  assert.equal(sky.value,east.texture);
+  visit(430,1);
+  assert.equal(sky.value,west.texture);
+  assert.equal(origin.value.x,0);
+  visit(570);
+  assert.equal(sky.value,east.texture);
+  assert.equal(origin.value.x,1000);
+}
+assert.equal(requests.length,loaded);
+assert.equal(east.disposed+west.disposed,0);
+// At a corner, an outstanding third page cannot evict the active pair
+// after we turn back. A successful third page must retire the spare.
+visit(570,7,570);
+const stale=requests.at(-1);
+visit(430);
+stale.finish();
+assert.equal(stale.disposed,1);
+assert.equal(sky.value,west.texture);
+visit(570,7,570);
+const diagonal=requests.at(-1);
+diagonal.finish();
+assert.equal(east.disposed,1);
+assert.equal(west.disposed,0);
+assert.equal(sky.value,diagonal.texture);
+visit(721,1,570);
+assert.equal(west.disposed,1);
+visit(430,7,430);
+const fresh=requests.at(-1);
+assert.notEqual(fresh,west);
+fresh.finish();
+now+=20000;
+visit(430,1,430);
+assert.equal(diagonal.disposed,1);
+assert.equal(fresh.disposed,0);
+assert.equal(sky.value,fresh.texture);
+console.log('Sky texture reuse, diagonal eviction, stale callback and idle expiry passed');

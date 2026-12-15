@@ -29,8 +29,30 @@ const loader = new THREE.TextureLoader();
 // A turn back across the boundary does not cancel a browser image load.
 // Track its request independently of which square the player wants now.
 const loading = new Set(), retryAt = new Map();
-let candidate = null, settled = 0;
+// The outgoing page is useful on a U-turn, but only while still in its
+// baked border. Bound retention to one RGBA page and 20 s of idle time.
+let candidate = null, settled = 0, previous = null, playerX, playerZ;
+function withinPage(x, z) {
+  return Math.abs(playerX-x) <= 720 && Math.abs(playerZ-z) <= 720;
+}
+function activate(texture, x, z) {
+  const old = sky.value, ox = origin.value.x, oz = origin.value.y;
+  if (previous && previous.texture !== texture) previous.texture.dispose();
+  previous = null;
+  if (old) {
+    if (withinPage(ox, oz)) previous = {texture:old, x:ox, z:oz, until:performance.now()+20000};
+    else old.dispose();
+  }
+  sky.value = texture;
+  origin.value.set(x,z);
+}
 function updateSky(x, z) {
+  playerX = x;
+  playerZ = z;
+  if (previous && (!withinPage(previous.x,previous.z) || performance.now() >= previous.until)) {
+    previous.texture.dispose();
+    previous = null;
+  }
   if (Math.abs(x-origin.value.x) <= 535 && Math.abs(z-origin.value.y) <= 535) {
     candidate = null;
     return;
@@ -42,6 +64,10 @@ function updateSky(x, z) {
     settled = 0;
   }
   if (settled < 6) { settled++; return; }
+  if (previous && previous.x === i*1000 && previous.z === j*1000) {
+    activate(previous.texture, previous.x, previous.z);
+    return;
+  }
   if (loading.has(key) || !SKY_PAGES.has(key)) return;
   const retry = retryAt.get(key);
   if (retry && performance.now() < retry) return;
@@ -53,9 +79,7 @@ function updateSky(x, z) {
     t.flipY = false;
     t.generateMipmaps = false;
     t.minFilter = THREE.LinearFilter;
-    sky.value?.dispose();
-    sky.value = t;
-    origin.value.set(i*1000, j*1000);
+    activate(t, i*1000, j*1000);
   }, undefined, () => {
     loading.delete(key);
     retryAt.set(key, performance.now() + 10000);
