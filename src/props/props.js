@@ -224,18 +224,8 @@ function parkedScooter(g) {
 
 // (the Piaggio Ape and the tourists' Ape Calessino are the traffic's models, with the parked cars above)
 
-// Cassonetto (1100 l wheelie bin, dark green) and loose bin bags
+// The larger bin and its sacks are built with the waste props below.
 {
-  const mb = new MB(), green = C('#4b6a5a');
-  mb.frust(0.12, [-0.55, -0.62, 0.55, 0.62], 1.12, [-0.58, -0.66, 0.58, 0.66], green, 0.7, 1);
-  mb.frust(1.12, [-0.58, -0.66, 0.58, 0.66], 1.26, [-0.55, -0.4, 0.55, 0.66], C('#3b4f44'), 0.9, 1);   // sloped lid
-  for (const [u, y, s, col] of [[-0.3, 0.55, 0.3, '#d8d2c0'], [0.2, 0.8, 0.22, '#3a6f9a'], [0.35, 0.4, 0.25, '#c7a24a']]) // faded graffiti blotches
-    mb.face(C(col), [[0.5 + 0.12, y, u - s], [0.5 + 0.12, y + 0.2, u - s], [0.5 + 0.12, y + 0.2, u + s], [0.5 + 0.12, y, u + s]], 1);
-  def('bin_big', mb, { dbl: true });
-  const bags = new MB();
-  for (const [x, y, z, r, col] of [[0, 0.25, 0, 0.32, '#1c1c1f'], [0.4, 0.2, 0.15, 0.27, '#d9d8d0']])
-    bags.lump(x, y, z, r, r * 0.85, r, C(col), 0, 0.2, 0.7);
-  def('bags', bags);
   const sm = new MB(); streetBin(sm);
   def('bin_small', sm);
 }
@@ -1011,7 +1001,13 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
 
   { const mb = new MB(); cassonetto(mb, 0, { lid: 'black', lite: 1 });   // the plain cassonetto: black, flat lid shut
     def('bin_big', mb, { dbl: true });
-    const bg = new MB(); bag(bg, 0, 0, 0, 0.3, '#1b1b1e', 1.4, 0.3, 11); bag(bg, 0.45, 0, 0.12, 0.25, '#e8e8e2', 0.4, 2.0, 12); def('bags', bg, { dbl: true }); }
+    // Keep the tied ends apart. The previous horizontal sack put
+    // both knots inside the other bag from a driver's viewing angle.
+    const bg = new MB();
+    bag(bg, -.045, 0, 0, .3, '#1b1b1e', .32, 3.5, 11);
+    bag(bg, .45, 0, .12, .25, '#e8e8e2', .52, 1.05, 12);
+    def('bags', bg, { dbl: true });
+  }
   const bo = new MB();   // overflowing cassonetto: the blue flaps thrown open, bags on and in it, more spilling in front
   const fb = cassonetto(bo, 0, { lid: 'blue', open: 1, lite: 1 });   // [round 5] 1348 to about 400: the bin without its small print, four sacks on it and four in front
   const Hb = new Heap(); Hb.block(fb[0], fb[1], fb[2], fb[3], CASS_TOP - 0.07);
