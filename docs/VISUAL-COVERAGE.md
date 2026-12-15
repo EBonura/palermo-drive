@@ -4,6 +4,7 @@ Run from the checkout with build dependencies installed.
 
 ```sh
 tools/release/withbrowser.sh node tools/perf/visual-inventory.mjs > /tmp/palermo-inventory.json
+node tools/perf/visual-index.mjs /tmp/palermo-inventory.json > /tmp/palermo-inventory.html
 ```
 
 The report enumerates every registered street model with its triangle counts, the building layer names, leaf UV bounds, source images and candidate procedural painters. It reads the real registries before loading a map. The painter scan is a discovery aid. It includes support code and cannot find every custom geometry builder. Follow each family into its placement, rendering, shader and distant representations. Do not count a file as improved just because it appeared in the report.
@@ -34,8 +35,8 @@ Aim for steady 60 FPS on mobile. Record median and tail latency, frames above 25
 | Street furniture | 74 of 107 registered variants use the shared furniture finish. | Inspect finish scale and wear on each family, including low-detail switches. |
 | Ballarò, Capo and Vucciria | All five stall bodies, four striped awnings, tarp and crate pile share the existing furniture map. Frame and goods position, tint and UV streams match the intact models. Vucciria fruit and canopy captures at (322.7,-336.7) and (320.6,-355.5). Checked 78 routes and stall clearance. | Fish, cured meat, cheese and signs now use the 64px strip of the shared atlas. Verify moving shots, shadows and closing time on a phone. |
 | Other registered props | 11 remaining after excluding furniture and trees. Seven parked vehicles use screen-size LOD. Both signals, billboard, weeds and parked scooter checked. | Verify moving traffic and transitions on device. |
-| Source images | 543 files at census, including 302 sky pages, 203 pedestrian images and 31 UI files. | Trace live use, distinguish source art and material data, preserve readability and attribution. |
-| Procedural artwork | 77 candidate source modules at census. | Audit roads and markings, signage, walls, bridges, water, weather, terrain, vegetation, stadium, jobs, event spaces, people, vehicles and interiors, effects and UI. |
+| Source images | 544 files at the 15 December census, including 302 sky pages, 203 pedestrian images and 31 UI files. | Trace live use, distinguish source art and material data, preserve readability and attribution. |
+| Procedural artwork | 93 direct and 95 helper candidate modules at the 15 December census. | Audit roads and markings, signage, walls, bridges, water, weather, terrain, vegetation, stadium, jobs, event spaces, people, vehicles and interiors, effects and UI. |
 
 ## Checks for each pass
 
@@ -566,3 +567,9 @@ At 776 m of the Foro flight, the colour-ID pass reached (934, −344). It record
 The fallback now uses the same normalized 16-bit colour and normal formats as the hills. Positions, skirts, streaming holes and over-range values keep their existing precision. On 49 chunks this reduces raw attribute storage by 855,036 bytes, excluding driver padding. Compare with terrainfloat using ground-views.mjs BUILD --far, with and without --air. All 64 views kept the same submissions. Eight changed pixels across the road tests and 43 across the elevated tests, maximum one channel step out of 255, zero unstable pixels. This measures storage and image accuracy, not a device FPS gain.
 
 A second waiting-area audit counted 45 generated plants rooted in 2.6 m queues before the change and zero after. Only the gutter scatter is limited to low tufts up to 58 cm. See [Via Andrea Cirrincione](https://palermo.gds.it/foto/cronaca/2025/03/06/le-foto-di-via-andrea-cirrincione-a-palermo-5aab8306-c039-432c-92fd-cbdc86b5b4b3/).
+
+### 15 December · Workshops and lighting
+
+- Northern warehouses and sawtooth halls. See [Via Ugo La Malfa](https://case.trovit.it/affitto-palermo-via-ugo-malfa) and [Via Michele Utveggio](https://www.immobiliare.it/annunci/125967289/). Closed the open gables and recessed the glazing. Arched sections no longer intersect generic roof equipment. Across 121 isolated records the count fell from 118,024 to 106,585 triangles. Some individual roofs gained up to 124. All 15 paired views kept their draw counts.
+- Street lighting. [Piazza Marina](https://panormus.es/Palermo/Via-Vittorio-Emanuele/Piazza-Marina.html) and [Via Trabucco](https://palermo.gds.it/articoli/cronaca/2024/12/09/amg-a-palermo-nuovi-proiettori-a-led-per-gli-spazi-esterni-di-sette-chiese-e-per-la-villetta-di-via-trabucco-a94dec31-d7dc-40c4-90a8-40c9916f220f/). Anchored suspended lamps and candelabra arms. Wire spans went from 20 to 16 triangles, with the pendant and wire in one tile mesh. Lamp positions, colours and illumination matrices matched across ten refreshes.
+- The searchable inventory generated from the current registrations has 1,139 entries. It counts 107 prop IDs, 300 layers, 544 source images and 188 candidate modules. A model level is a child of its registered ID. The inventory lists candidates separately from visual checks. Dedicated event meshes, world geometry and procedural registrations still need their own tests.
