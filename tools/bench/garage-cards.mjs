@@ -1,4 +1,4 @@
-// tools/release/withbrowser.sh node tools/bench/garage-cards.mjs BUILD OUTPUT [--check]
+// tools/release/withbrowser.sh node tools/bench/garage-cards.mjs BUILD OUTPUT [--check | --art]
 import { createRequire } from 'node:module';
 import { resolve, join } from 'node:path';
 import { mkdirSync } from 'node:fs';
@@ -53,6 +53,31 @@ try {
       }
       console.log(width,visible);
       assert.deepEqual(visible,VEHICLES.map(v=>'v-'+v.id+'.jpg').sort());
+    }
+  } else if (process.argv.includes('--art')) {
+    for (const [id,type,width,height,angle,zoom] of [
+      ['garage','calessino',450,282,.4,1.56],
+      ['gar','tascia',372,320,.79,1.03],
+      ['gar-alt','calessino',372,320,.7,1.05],
+      ['garage-alt','calessino',450,282,.68,1.34],
+    ]) {
+      const url = await page.evaluate(async ({type,livery,width,height,angle,zoom})=>{
+        const {api:g,renderer:r} = window.__garageCards;
+        g.setPanel(()=>0);
+        g.setLook({type,livery,parts:{}});
+        await new Promise(res=>setTimeout(res,450));
+        for(let i=0;i<80;i++) g.frame(1/60,1);
+        const cam = g.camera.clone();
+        cam.clearViewOffset();
+        cam.aspect = width/height;
+        cam.zoom = zoom;
+        cam.updateProjectionMatrix();
+        g.room.turntable.rotation.y = g.room.cam.az - angle;
+        r.render(g.scene,cam);
+        return r.domElement.toDataURL('image/png');
+      },{type,livery:defaultLivery(type),width,height,angle,zoom});
+      await require('sharp')(Buffer.from(url.split(',')[1],'base64')).resize(width,height,{fit:'fill'})
+        .jpeg({quality:82,mozjpeg:true}).toFile(join(out,id+'.jpg'));
     }
   } else for (const {id} of VEHICLES) {
     const url = await page.evaluate(async ({type,livery})=>{

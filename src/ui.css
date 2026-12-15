@@ -1105,6 +1105,16 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 .pd-jgrid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(2, 1fr); gap: calc(var(--u) * 7); padding-bottom: calc(var(--u) * 12); perspective: 900px; }
 .pd-j.cat .pd-jgrid, .pd-jlist:empty { display: none; }
 .pd-jt { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; text-align: left; padding: calc(var(--u) * 11); border-radius: calc(var(--u) * 8); background: #241720; min-width: 0; min-height: 0; }
+/* Keep the secret category recognisable without revealing its rewards. */
+.pd-jt[data-jcat="sec"] {
+  background: repeating-radial-gradient(circle at 50% 31%, transparent 0 12px, #ffce7b14 12px 13px), radial-gradient(circle at 50% 31%, #743653, #1c1221 72%);
+}
+.pd-jt[data-jcat="sec"]::before {
+  content: ''; position: absolute; top: 12%; left: 50%; transform: translateX(-50%);
+  height: 38%; aspect-ratio: .65;
+  background: radial-gradient(circle closest-side at 50% 32%, #ffe299 98%, transparent), linear-gradient(105deg, #fdda8c, #ca893b) 50% 100% / 70% 50% no-repeat;
+  clip-path: polygon(0 0,100% 0,100% 49%,64% 53%,85% 100%,15% 100%,36% 53%,0 49%);
+}
 .pd-jt > i { position: absolute; inset: 0; background-size: cover; background-position: center; }
 .pd-jt > i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(13,8,11,.1) 20%, rgba(13,8,11,.9)); }
 .pd-jt > b, .pd-jt > small, .pd-jt > u { position: relative; }

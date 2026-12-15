@@ -696,6 +696,9 @@ export function createVehicle(env) {
     if (mirrors?.root.visible) mirrors.render(renderer, scene, camera, car, cockpit, now, drawPedestrians);
   }
   function hideCockpit() {
+    // Film, free and scripted cameras bypass updateCamera0. Do not inherit
+    // a stale seated sprite when the player gets out or leaves cockpit view.
+    if (rig) rig.driver.visible = !car.onFoot && !car.hopIn;
     if (cockpit) cockpit.visible = false;
     if (interiorActive) { interiorActive = false; applyVehicleVisibility(); }
   }

@@ -20,11 +20,11 @@ check() {
     echo "fail $name ($logs/$name.log)" >&2
   fi
 }
-for n in building-coast building-roof-kit forecourts market-models market-routes pool-transfer river-strip vehicle-detail vehicle-screen-lod vehicle-surface street-body wheel-motion atlas-mips balcony-detail newbookclub newbookclub-atlas; do
+for n in stop-weeds building-coast building-roof-kit forecourts market-models market-routes pool-transfer river-strip vehicle-detail vehicle-screen-lod vehicle-surface street-body wheel-motion atlas-mips balcony-detail newbookclub newbookclub-atlas; do
  check "$n" node tools/tests/$n.mjs
 done
 check crowd-wardrobe node tools/tests/crowd-wardrobe.mjs
-for n in building-shop-order building-shop-bays tree-accent crowd-dyes building-workshops landmark-base-materials food-pickups pub-pickups building-estates cloud-weather far-vegetation hills-rock landmark-skyline scrub-atlas sea-surface sports-grounds wind-litter discarica-scene garden-surfaces terraces storefronts magione-stage rave-stops peripheral-landmarks; do
+for n in tree-lod building-upper-details building-shop-order building-shop-bays tree-accent crowd-dyes building-workshops landmark-base-materials food-pickups pub-pickups building-estates cloud-weather far-vegetation hills-rock landmark-skyline scrub-atlas sea-surface sports-grounds wind-litter discarica-scene garden-surfaces terraces storefronts magione-stage rave-stops peripheral-landmarks; do
  check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs
 done
 for n in freight marina ramps tram wall-paint bridge-index expressway roadworks tour-shops; do
@@ -61,6 +61,9 @@ check wing-trails node tools/tests/wing-trails.mjs
 for n in roadwear sea-splashes sea-wake barbera-details canotto-wash night-props; do
  check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs
 done
+check bus-stop tools/release/withbrowser.sh node tools/build/bus-furniture-smoke.mjs
+check journal tools/release/withbrowser.sh node tools/bench/journal-check.mjs "$build" "$logs/journal"
+check driver-out tools/release/withbrowser.sh node tools/bench/journal-art.mjs "$build" "$logs/driver-out" autista
 check garage-cards tools/release/withbrowser.sh node tools/bench/garage-cards.mjs "$build" "$logs/cards" --check
 check garage-touch tools/release/withbrowser.sh node tools/bench/garage-cards.mjs "$build" "$logs/touch" --check --touch
 check tape-face tools/release/withbrowser.sh node tools/tests/tape-face.mjs
