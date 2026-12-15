@@ -2183,6 +2183,11 @@ function* generate(S, BUD) {
     if (sp?.kind === 'bags' || model.startsWith('mega') || model === 'cardboard') {
       if (nearStall(x, z, model.startsWith('mega') ? 5.5 : 2.4)) return;
     }
+    // Raised tram beds can look like a pavement to the bin and bag
+    // generators. Filter final placement only, keeping the seeded sequence
+    // and occupancy intact. Leave scripted dumps and loose physics alone.
+    if ((sp?.kind === 'bin' || model === 'bin_small' || (sp?.kind === 'bags' && !sp.mega)) &&
+        railSegs.length && onRails(x, z)) return;
     // Keep generated waste out of store entrances. Reject only the final
     // placement, preserving the tile's random sequence and occupancy.
     if (res.smk && (sp?.kind === 'bags' || model.startsWith('dump_') || model.startsWith('mega') || model === 'cardboard')) {
@@ -2479,10 +2484,10 @@ function* generate(S, BUD) {
     const ax = ln[i], az = ln[i + 1], bx = ln[i + 2], bz = ln[i + 3];
     if (Math.max(ax, bx) > S.x0 - 6 && Math.min(ax, bx) < S.x1 + 6 && Math.max(az, bz) > S.z0 - 6 && Math.min(az, bz) < S.z1 + 6) railSegs.push([ax, az, bx - ax, bz - az]);
   }
-  const onRails = (x, z) => {
+  const onRails = (x, z, clearance = RAIL_CLEAR) => {
     for (const q of railSegs) {
       const l2 = q[2] * q[2] + q[3] * q[3] || 1, t = Math.max(0, Math.min(1, ((x - q[0]) * q[2] + (z - q[1]) * q[3]) / l2));
-      if (hyp2(x - q[0] - q[2] * t, z - q[1] - q[3] * t) < RAIL_CLEAR) return true;
+      if (hyp2(x - q[0] - q[2] * t, z - q[1] - q[3] * t) < clearance) return true;
     }
     return false;
   };
@@ -2924,7 +2929,10 @@ function* generate(S, BUD) {
           if (lampNear(x, z, 20) || lampPts.some(q => hyp2(q[0] - x, q[1] - z) < 22) || wallWithin(x, z, 0.5)) continue;
           if (nearJunction(x, z, 4) || hyp2(x, z) < 45 || hyp2(x - QC5[0], z - QC5[1]) < 50) continue;
           lampPts.push([x, z]);
-          put('lamp_pole', x, gy(x, z), z, Math.atan2(nx, nz) + Math.PI / 2); occAdd(x, z, 0.5);
+          // Keep procedural posts clear of the 2.4 m wide tram. Mapped
+          // lights, signals, catenary poles and station fittings stay put.
+          if (!railSegs.length || !onRails(x, z, 1.55)) put('lamp_pole', x, gy(x, z), z, Math.atan2(nx, nz) + Math.PI / 2);
+          occAdd(x, z, 0.5);
         }
         acc = Math.max(0, acc);
       }
@@ -3054,7 +3062,7 @@ function* generate(S, BUD) {
           if (a1 === a2 || inB(x, z) || (!hush && treeCleared(x, z))) continue;   // (the access road of the stadium crosses a pavement here: no bollards across it)
           const sx = x + (a1 ? -uz : uz) * 0.1, sz = z + (a1 ? ux : -ux) * 0.1;
           if (road(sx, sz) || occHit(sx, sz, 0.3) || wallWithin(sx, sz, 0.4)) continue;
-          if (!hush) put(ZONES[zoneOf(sx, sz)]?.sub ? 'bollard_rw' : 'bollard', sx, groundY(sx, sz) + (raisedMask(sx, sz) ? CURB : 0.01), sz);
+          if (!hush && (!railSegs.length || !onRails(sx, sz, 1.55))) put(ZONES[zoneOf(sx, sz)]?.sub ? 'bollard_rw' : 'bollard', sx, groundY(sx, sz) + (raisedMask(sx, sz) ? CURB : 0.01), sz);
           occAdd(sx, sz, 0.3); n++;
         }
       }
@@ -3084,7 +3092,7 @@ function* generate(S, BUD) {
           if (!on) continue;
           const x = x0 + sx * 0.3, z = z0 + sz * 0.3;
           if (!inBounds(x, z) || road(x, z) || inB(x, z) || occHit(x, z, 0.3) || nearJunction(x, z, 4) || treeCleared(x, z)) continue;
-          if (!hushed(x, z)) put('bollard_rw', x, groundY(x, z) + (raisedMask(x, z) ? CURB : 0.01), z);
+          if (!hushed(x, z) && (!railSegs.length || !onRails(x, z, 1.55))) put('bollard_rw', x, groundY(x, z) + (raisedMask(x, z) ? CURB : 0.01), z);
           occAdd(x, z, 0.3); n++;
         }
         s0 += L;
