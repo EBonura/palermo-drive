@@ -5,6 +5,7 @@
 // open leaf sprays (Mini.sprig, 5 triangles) to break the outline; the pines of the woods use the same lobes in the cheap `*_lo` shapes. The palms are ribbons of quads with notched edges and fans of blades, not combs of leaflets.
 // Sprays and fronds need two-sided materials. Atlas UVs carry both bark
 // and foliage. Only models with cutout cards require alpha testing.
+import { CITRUS, OLEANDER, SPRAY_Y, SPRAY_RADIUS } from './tree-accent.js';
 import * as THREE from 'three';
 
 const TAU = Math.PI * 2;
@@ -50,7 +51,7 @@ class Mini {
   vert(v, col, k, nn, uv = SOLID) { this.p.push(v[0], v[1], v[2]); const kk = (v[3] === undefined ? 1 : v[3]) * k; this.c.push(col.r * kk, col.g * kk, col.b * kk); this.n.push(nn[0], nn[1], nn[2]); if (uv !== SOLID) this.usesAtlas = true; const tex = v[4] || uv; this.uv.push(tex[0], tex[1]); }
   // A leaf card: a square of the leaf atlas (cell: 0 broad lobed leaves, 1 small oval leaves, 2 needle tufts, 3 big glossy ficus leaves) centred on c, turned to face about `face` and spun at random, size metres across.
   // All four corners take the lighting normal nn (the crown's own outward normal, not the card's): the crown is lit as one soft mass, like a cloud, while the cut-out leaves give it a ragged, see-through outline.
-  card(c, face, size, cell, col, k, nn, seed) {
+  card(c, face, size, cell, col, k, nn, seed, spray) {
     const r = rnd(seed), f = norm(face), t0 = Math.abs(f[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], u0 = norm(cross(t0, f)), v0 = cross(f, u0), a = r() * TAU, ca = Math.cos(a), sa = Math.sin(a);
     const u = add(mul(u0, ca * size * 0.5), mul(v0, sa * size * 0.5)), v = add(mul(u0, -sa * size * 0.5), mul(v0, ca * size * 0.5));
     const [left,bottom,right,top] = CROP[cell];
@@ -58,7 +59,10 @@ class Mini {
     for (const i of [0,1,2,0,2,3]) {
       const x = (i===1 || i===2) ? right : left, y = i>1 ? top : bottom;
       const q = add(add(c,mul(u,x*2-1)),mul(v,y*2-1));
-      const uv = [cell*.25 + e + x*(.25-2*e), .5 + e + y*(.5-2*e)];
+      const uv = spray
+        ? [(spray + (i===1 || i===2 ? SPRAY_RADIUS : -SPRAY_RADIUS))/1024,
+           1 - (SPRAY_Y + (i>1 ? -SPRAY_RADIUS : SPRAY_RADIUS))/512]
+        : [cell*.25 + e + x*(.25-2*e), .5 + e + y*(.5-2*e)];
       this.vert(q,col,k*(.86+.09*x+.14*y-.01*Math.min(x,y)),nn,uv);
     }
     return this;
@@ -249,6 +253,7 @@ function boughs(m, p0, d0, L0, r0, o, seed, level = 0, out = []) {
 // o.cards: cards per square metre of lobe shell (density), o.card: card size in metres, o.core: the core's size as a share of the lobe, o.open: how far in from the shell the cards may go (0 shell only, 1 to the centre)
 function cardCrown(m, lobes, o) {
   const r = rnd(o.seed * 13 + 1), cols = o.cols, cen = o.cen, R = o.R, kLow = Math.max(0.68, o.kLow ?? 0.55), gain = (o.gain ?? 1.1) * (o.cardGain ?? 1.3), core = o.core ?? 0.45, sz = (o.card ?? 1.85 * (o.size ?? 1)) * (LO === 2 ? CARD_SZ[2] : LO ? CARD_SZ[1] : (o.k0 ?? CARD_SZ[0])), dens = (o.cards ?? 1.1) * 0.85 * (LO === 2 ? CARD_DENS[2] : LO ? CARD_DENS[1] : (o.d0 ?? CARD_DENS[0])), open = o.open ?? 0.45;
+  const white = o.spray && C(0xffffff);
   const darkCols = cols.map(c => c.clone().multiplyScalar(0.72));
   lobes.forEach((l, i) => { if (core > 0 && l.r[0] > (o.coreMin ?? 1.6)) m.lobe(l.c, l.r[0] * core, l.r[1] * core, l.r[2] * core, darkCols[0], o.seed * 3 + i * 17, { detail: 0, jit: 0.3, flat: 0.7, cols: darkCols, cen, R, kLow, bias: 0.8, gain, others: [], w: 0.9 }); });
   // the cards gather in clumps (a few leafy masses on the shell of every lobe, with sky between them), the way a real crown is a cluster of branch ends and not an even ball
@@ -280,7 +285,15 @@ function cardCrown(m, lobes, o) {
         const inC = Math.min(1, len(sub(p, cc)) / crs), lit = (kLow + (1 - kLow) * (0.35 + 0.65 * hy) * (0.55 + 0.45 * depth) * (0.75 + 0.25 * inC)) * gain;
         const base = cols[Math.floor(r() * cols.length)], col = tint(base, 0.95 + 0.1 * r(), 0.96 + 0.08 * r(), 0.92 + 0.14 * r());
         const face = norm(add(mul(norm(add(own, loc)), 0.85), [(r() - 0.5) * 0.7, (r() - 0.5) * 0.6 + 0.25, (r() - 0.5) * 0.7]));
-        m.card(p, face, sz * (0.75 + 0.5 * r()), o.leaf, col, lit * (0.9 + 0.2 * r()), nn, o.seed * 977 + (li + 1) * 131 + ci * 31 + i);
+        // Print the accents on existing foliage. Use the same random samples
+        // for position, orientation and lighting on all species.
+        const spray = o.spray && i === 0 && ci % 2 === 0 ? o.spray : 0;
+        const size = sz * (0.75 + 0.5 * r());
+        // Keep printed sprays on the branch tip and turn them towards
+        // the street rather than presenting a thin edge at eye level.
+        const anchor = spray ? lerp(cc, cen, .1) : o.spray ? lerp(p, cc, LO ? .72 : .25) : p;
+        const facing = spray ? [nn[0], .32 * nn[1], nn[2]] : face;
+        m.card(anchor, facing, spray ? size * .89 : size, o.leaf, spray ? white : col, lit * (0.9 + 0.2 * r()), nn, o.seed * 977 + (li + 1) * 131 + ci * 31 + i, spray);
       }
   });
   return m;
@@ -471,17 +484,11 @@ const BUILD = {
   },
   // Nerium oleander: an upright vase-shaped clump of dark grey-green narrow leaves with pink flower clusters (the shrub of the medians and the verges): two stacked lobes, a few leaf sprays on the outline, flowers on the shell
   oleander() {
-    const m = new Mini(), r = rnd(77), pink = ['#e0668c', '#ee86a6', '#d4547c'].map(C);
+    const m = new Mini();
     const L = [{ c: [0, 0.6, 0], r: [1.0, 1.1, 1.0], d: 0, n: 3, flat: 0.55 }, { c: [0.12, 1.6, 0.06], r: [0.8, 0.95, 0.8], d: 0, n: 3, flat: 0.6 }];
-    crown(m, L, { leaf: 1, card: 0.65, clump: 0.5, cards: 1.1, core: 0.62, coreMin: 0.5, open: 0.3, seed: 77, cols: ['#4c6e3c', '#58793f', '#42643a', '#5f8244'].map(C), cen: [0.05, 1.4, 0.03], R: [1.1, 1.6, 1.1], size: 0.6, kLow: 0.6, inside: 0.7, bias: 0.5, jit: 0.4, gain: 1.15 });
-    for (let i = 0; i < 14; i++) {   // flower clusters: a few small pink blossoms (tiny triangles, 6 to 9 cm) bunched on the outside of the lobes, so they read as flowers and not as shards
-      const lb = L[i < 8 ? 1 : 0], a = i * 2.4 + r(), y = 0.2 + 0.75 * r(), rr = Math.sqrt(1 - y * y), nx = Math.cos(a) * rr, nz = Math.sin(a) * rr;
-      const p = [lb.c[0] + nx * lb.r[0] * 1.05, lb.c[1] + y * lb.r[1], lb.c[2] + nz * lb.r[2] * 1.05];
-      for (let k = 0; k < 6; k++) {
-        const q = 0.06 + 0.03 * r(), o = [p[0] + (r() - 0.5) * 0.26, p[1] + (r() - 0.5) * 0.18, p[2] + (r() - 0.5) * 0.26];
-        m.tri([o[0] - nz * q, o[1] - q * 0.5, o[2] + nx * q], [o[0] + nz * q, o[1] - q * 0.4, o[2] - nx * q], [o[0] + nx * q * 0.6, o[1] + q, o[2] + nz * q * 0.6], pink[(i + k) % 3], 1.15, [nx, 0.5, nz], 0.6);
-      }
-    }
+    // Use part of the saved far budget for smaller, better distributed
+    // sprays and let the two opaque cores meet through the middle.
+    crown(m, L, { leaf: 1, spray: OLEANDER, card: LO === 2 ? .44 : .65, clump: LO === 2 ? .35 : .5, cards: 1.1, core: LO === 2 ? .76 : .62, coreMin: 0.5, open: 0.3, seed: 77, cols: ['#4c6e3c', '#58793f', '#42643a', '#5f8244'].map(C), cen: [0.05, 1.4, 0.03], R: [1.1, 1.6, 1.1], size: 0.6, kLow: 0.6, inside: 0.7, bias: 0.5, jit: 0.4, gain: 1.15 });
     return m.geo();
   },
   // macchia: a clump of wild scrub (lentisk, bramble, young carob) for the plots of the outskirts (src/props/props.js): four low lobes of small-leaf cards round dark cores, near-white so the tint of the place colours it
@@ -503,9 +510,16 @@ const BUILD = {
   // bitter orange / citrus street tree: short trunk, small dense round crown with a few fruit
   orange() {
     const m = new Mini();
-    m.tube([[0, 0, 0], [0, 1.0, 0], [0, 1.9, 0]], [0.16, 0.13, 0.1], 4, C('#5b4a3a'), { seed: 9 });
-    crown(m, [{ c: [0, 3.0, 0], r: [1.7, 1.4, 1.7], d: 1, n: 5 }, { c: [0.9, 2.5, 0.5], r: [1.1, 0.9, 1.1], d: 0, n: 3 }, { c: [-0.8, 2.6, -0.5], r: [1.1, 0.9, 1.1], d: 0, n: 3 }, { c: [0.1, 3.9, -0.3], r: [1.2, 0.9, 1.2], d: 0, n: 3 }], { leaf: 1, card: 0.95, clump: 0.8, cards: 1.7, core: 0.72, coreMin: 0.8, open: 0.3, sat: 3, seed: 41, cols: ['#46703a', '#527c40', '#3f6a34'].map(C), cen: [0, 3.0, 0], R: [1.9, 1.5, 1.9], size: 0.8, kLow: 0.55, inside: 0.6, bias: 0.6 });
-    for (const [x, y, z] of [[1.5, 2.9, 0.7], [-1.2, 3.5, 1.0], [0.3, 4.0, -1.2], [-0.6, 2.5, -1.4]]) m.tri([x - 0.2, y, z], [x + 0.2, y, z], [x, y + 0.22, z + 0.05], C('#e48a1c'), 1.1, [x, 0.3, z], 0.8);   // a few oranges: small bright triangles on the outside of the crown
+    const bark = C('#5b4a3a'), top = 2.55;   // meet the opaque crown at all levels
+    if (LO === 2) {
+      // The thin-trunk cull in tube() used to leave this crown floating.
+      // Spend the four former fruit triangles on two crossing silhouettes.
+      for (const [x, z] of [[.16, 0], [0, .16]]) {
+        const a = [-x, 0, -z], b = [x, 0, z], c = [x*.63, top, z*.63], d = [-x*.63, top, -z*.63];
+        m.tri(a, b, c, bark).tri(a, c, d, bark);
+      }
+    } else m.tube([[0, 0, 0], [0, 1.0, 0], [0, top, 0]], [0.16, 0.13, 0.1], 4, bark, { seed: 9 });
+    crown(m, [{ c: [0, 3.0, 0], r: [1.7, 1.4, 1.7], d: 1, n: 5 }, { c: [0.9, 2.5, 0.5], r: [1.1, 0.9, 1.1], d: 0, n: 3 }, { c: [-0.8, 2.6, -0.5], r: [1.1, 0.9, 1.1], d: 0, n: 3 }, { c: [0.1, 3.9, -0.3], r: [1.2, 0.9, 1.2], d: 0, n: 3 }], { leaf: 1, spray: CITRUS, card: 0.95, clump: 0.8, cards: 1.7, core: 0.72, coreMin: 0.8, open: 0.3, sat: 3, seed: 41, cols: ['#46703a', '#527c40', '#3f6a34'].map(C), cen: [0, 3.0, 0], R: [1.9, 1.5, 1.9], size: 0.8, kLow: 0.55, inside: 0.6, bias: 0.6 });
     return m.geo();
   },
   // Pinus halepensis: a slender, often leaning grey-red trunk and a thin, irregular crown in light olive-green with the sky showing between the tufts of needles

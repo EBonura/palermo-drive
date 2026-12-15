@@ -1,6 +1,7 @@
 // A detail texture for the trees: one small tiling canvas of leaf-sized dabs, sampled in world space from two sides, multiplied into the
 // vertex colour. It breaks the flat facets of a crown into clusters of leaves and the bark into mottled patches, at the price of two texture reads per pixel of a tree and no geometry.
 // It fades out with distance (where a texel is smaller than a pixel it is only noise). Used by the tree materials of src/props/props.js and src/city/world.js (the woods and the street trees of the tiles).
+import { paintSprays } from './tree-accent.js';
 import { paintBark } from './tree-bark.js';
 import * as THREE from 'three';
 
@@ -30,7 +31,7 @@ function detailTexture() {
 
 // The leaf atlas: one 1024 x 512 canvas painted here in code, eight cells of 256 px (4 across, 2 down). 0: broad lobed leaves (the plane), 1: small oval leaves in clusters (holm oak, citrus, carob, olive,
 // oleander, jacaranda), 2: tufts of needles (the pines), 3: big glossy oval leaves (the ficus), 4: a feather palm frond seen flat (the Canary date palm: a rachis down the middle and narrow leaflets on both
-// sides, base at the bottom), 5: bark, 6: palm scars, 7: opaque white (the bark, the solid cores and the other palm parts sample it, so they keep their vertex colour). Grey values with alpha: the vertex colour of a card is multiplied
+// sides, base at the bottom), 5: bark, 6: palm scars, 7: fruit and flowers around the white centre for solid surfaces. Ordinary leaves are grey with alpha: the vertex colour of a card is multiplied
 // by them, so one atlas serves every species. Leaves behind are painted darker than the ones in front, so a single card already has depth.
 let atlas = null;
 export const ATLAS_W = 1024, ATLAS_H = 512;
@@ -41,7 +42,7 @@ export function leafAtlas() {
   let s = 777; const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
   g.clearRect(0, 0, ATLAS_W, ATLAS_H);
   paintBark(g);
-  g.fillStyle = '#fff'; g.fillRect(3 * H, H, H, H);   // cell 7: opaque
+  paintSprays(g);
   const grey = v => { const q = Math.max(0, Math.min(255, Math.round(v * 255))); return `rgb(${q},${q},${q})`; };
   const cellXY = c => [(c % 4) * H, Math.floor(c / 4) * H];
   const leaf = (x, y, a, L, v, lobed, wide = 0.3) => {
