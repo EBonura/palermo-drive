@@ -390,6 +390,9 @@ function stArches(x0, x1, opens, y0, y1) {
   for (const [a, b] of opens) { s.lineTo(a, y0); s.absarc((a + b) / 2, y0, (b - a) / 2, PI, 0, true); }
   s.lineTo(x1, y0); s.lineTo(x1, y1); s.lineTo(x0, y1); s.lineTo(x0, y0); return s;
 }
+// Both the meshes and collision runs use the same measured canopy bays.
+const ST_CANOPIES = [{z:8.8,span:21,island:false},{z:16.25,span:18,island:true}];
+const hasStationBench = i => i===-2 || i===-1 || i===1;
 function* buildStazione() {
   initShared(); gardenMats();
   const gr = groundRange(ST_P), gy = gr.hi + 0.15, nx = ST_NX, nz = ST_NZ, lo = gr.lo - 1.5 - gy, D = ST.DEPTH;
@@ -483,8 +486,7 @@ function* buildStazione() {
   }
   // The service lane and through road are at local z=14 and 20.
   // Leave the crossing at x=2 open and keep supports on the paving.
-  for (const island of [false,true]) {
-    const z=island ? 16.25 : 8.8, span=island ? 18 : 21;
+  for (const {z,span,island} of ST_CANOPIES) {
     const [wx,wz]=at(0,z), floor=groundY(wx,wz)-gy;
     const top=floor+(island ? 3.68 : 3.32), width=island ? 1.31 : 1.48;
     const metal='#393e42', edge='#616970';
@@ -505,7 +507,7 @@ function* buildStazione() {
       const mid=x+(span-.75)/6;
       piece(mid,.81,top-.035,.037,0,.23,'#d7d4b9');
       if(i===0)continue;
-      if(i===-3||i===2){
+      if(!hasStationBench(i)){
         piece(mid,1.64,top-.92,.92,0,.12,metal);
         for (const side of [-1,1]){
           piece(mid,1.51,top-.85,.75,side*.065,.018,'#d2dce0');
@@ -527,8 +529,12 @@ const ST_WALLS = (() => {   // along the feet of the piers, and back down the tw
   for (const [x0, x1, zf] of ST_SEC) pts.push([x0 === -39 ? -39.3 : x0, zf + 0.12], [x1 === 39 ? 39.3 : x1, zf + 0.12]);
   pts.push([39.3, -1.5]);
   for (let i = 0; i < pts.length - 1; i++) { const a = wpt(ST_MID, ST_NX, ST_NZ, ...pts[i]), b = wpt(ST_MID, ST_NX, ST_NZ, ...pts[i + 1]); if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.2) out.push([r1(a[0]), r1(a[1]), r1(b[0]), r1(b[1])]); }
-  for(const z of [8.8,16.25])for(let i=-3;i<=3;i++){
-    const x=i*((z>10?18:21)-.75)/3;
+  for(const {z,span} of ST_CANOPIES)for(let i=-3;i<=3;i++){
+    const step=(span-.75)/3, x=i*step;
+    if (hasStationBench(i)) {
+      const mid=x+step/2;
+      out.push([...wpt(ST_MID,ST_NX,ST_NZ,mid-1.09,z),...wpt(ST_MID,ST_NX,ST_NZ,mid+1.09,z)]);
+    }
     out.push([...wpt(ST_MID,ST_NX,ST_NZ,x-.12,z),...wpt(ST_MID,ST_NX,ST_NZ,x+.12,z)]);
   }
   return out;

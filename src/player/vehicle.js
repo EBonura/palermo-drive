@@ -609,9 +609,9 @@ export function createVehicle(env) {
   const camState = { mode: -1, init: false, pos: new THREE.Vector3(), lookY: 0, lookLag: false };
   let cockpit = null, carCabin = null, busCabin = null, tablet = null, phone = null, mirrors = null, lastCameraMode = null, interiorActive = false;
   const carCameraNames = ['Ri fora', 'Ri rintra', 'Cofanu', 'Luntanu', 'Tablet', 'Specchi', 'Ri supra'];   // the same names as the camera row in Opzioni (src/ui/ui.js cam0-cam6)
-  const otherCameraNames = ['Ri fora', 'Luntanu', 'Cofanu', 'Ri supra'];
+  const otherCameraNames = ['Ri fora', 'Luntanu', 'In prima', 'Ri supra'];
   const carCameraEnglish = ['Chase', 'Cockpit', 'Hood', 'Far chase', 'Tablet', 'Mirrors', 'Top-down'];
-  const otherCameraEnglish = ['Chase', 'Far chase', 'Hood', 'Top-down'];
+  const otherCameraEnglish = ['Chase', 'Far chase', 'First person', 'Top-down'];
   // Model-space driver eye, below the roof and behind the front glass.
   // The taxi and the two police models use the same sedan shell.
   const sedanEye = { x: 0.34, y: 1.24, z: -0.28 };
@@ -625,6 +625,11 @@ export function createVehicle(env) {
     ...Object.entries(VEHICLE_FAMILIES).map(([id, family]) => { const [x, y, z] = defineChassisReference(family).cockpit.driverEye; return [id, { x, y, z }]; }),   // Marco's car families, stolen from traffic
   ]);
   function isCameraCar() { return streetData && !previewing ? streetCockpitEyes.has(streetData.model) : !!rig?.A?.cockpitEye; }
+  function cameraBusLength() {
+    if (previewing) return 0;
+    if (streetData) return streetCockpitEyes.get(streetData.model) === busEye ? (streetData.length || 11.8) : 0;
+    return rig?.A?.busCab ? rig.A.len : 0;
+  }
   const camClear = createCameraClear({ scene, groundY });
   const cam = { pull: 1, ang: 0, fov: baseFov, trauma: 0, kick: 0, mom: 0, nosEnv: 0, roll: 0, t: 0, lastNosId: 0, lastHit: 0, look: new THREE.Vector3(), up: new THREE.Vector3() };
   let leftGap = 0, rightGap = 0, cameraSlide = 0;
@@ -650,7 +655,7 @@ export function createVehicle(env) {
   const COCKPIT_FOV = 60;   // the lens the cabins were laid out for (assets/vehicles/cockpit-cabins.json)
   // camState.mode (and the saved Opzioni choice) always counts in the car's seven views: 0 Ri fora, 1 Ri rintra, 2 Cofanu, 3 Luntanu, 4 Tablet,
   // 5 Specchi, 6 Ri supra, or -1 for the default (Luntanu). It is never rewritten here: a vehicle with no cabin shows the nearest of its four
-  // views (Ri fora, Luntanu, Cofanu, Ri supra; a view from the cabin becomes Cofanu) and getting back in a car finds the choice as it was.
+  // views (Ri fora, Luntanu, Cofanu, Ri supra; a cabin view becomes first person) and getting back in a car finds the choice as it was.
   // (It used to be rewritten with the four-view number, and those numbers mean other views: Luntanu, 3, came back as Ri supra after the lapa.)
   const OTHER_VIEWS = [0, 3, 2, 6];   // the four views of a vehicle with no cabin, as car view numbers, in their own order
   function normalizeCameraMode(mode, carViews) {
@@ -731,7 +736,7 @@ export function createVehicle(env) {
     dt = clamp(dt, 0, 0.1);
     cam.t += dt;
     const carViews = isCameraCar();
-    const busLength = !carViews || previewing ? 0 : streetData ? (streetCockpitEyes.get(streetData.model) === busEye ? streetData.length : 0) : rig?.A?.busCab ? rig.A.len : 0;   // a bus from the street, or your own (A.busCab)
+    const busLength = cameraBusLength();
     const m = normalizeCameraMode(camState.mode, carViews);   // the view this vehicle shows; camState.mode keeps the player's choice as it is
     const walking = !!car.onFoot;
     const showMirrors = carViews && m === 5;
@@ -743,8 +748,8 @@ export function createVehicle(env) {
     const overhead = !walking && m === (carViews ? 6 : 3);
     if (!camState.init || lastCameraMode !== m || car.flying || walking) cameraSlide = 0;
     if (interior !== interiorActive) { interiorActive = interior; applyVehicleVisibility(); }
-    if (rig) rig.root.inspect = interior || previewing || showcase;
-    if (streetVisual) streetVisual.inspect = interior;
+    if (rig) rig.root.inspect = interior || (!walking && m === 2) || previewing || showcase;
+    if (streetVisual) streetVisual.inspect = interior || (!walking && m === 2);
     if (cockpit) cockpit.visible = interior;
     if (!walking && lastCameraMode !== m) {
       if (lastCameraMode !== null) {
@@ -752,7 +757,7 @@ export function createVehicle(env) {
         camState.init = !overhead && dt > 0;   // paused (dt 0, the camera row in Opzioni): jump to the new view at once, or the glide would never move and the menu would show the old view
         const english = document.documentElement.lang === 'en';
         const names = carViews ? (english ? carCameraEnglish : carCameraNames) : (english ? otherCameraEnglish : otherCameraNames);
-        dispatchEvent(new CustomEvent('pd-toast', { detail: { text: names[m], ms: 1500 } }));
+        dispatchEvent(new CustomEvent('pd-toast', { detail: { text: busLength && m === 2 ? (english ? 'Windscreen' : 'Parabrezza') : names[m], ms: 1500 } }));
       }
       lastCameraMode = m;
     }
@@ -1404,7 +1409,7 @@ export function createVehicle(env) {
   syncSaved();
   const api = {
     footStep: () => { footTicks++; },
-    car, camState, placeAt, physics, updateVisual, updateCamera, camBlend, cycleCamera, cameraCar: isCameraCar, resetFootView, turnFootView, drawCockpitDisplays, hideCockpit, beginBodyLens, endBodyLens,
+    car, camState, placeAt, physics, updateVisual, updateCamera, camBlend, cycleCamera, cameraCar: isCameraCar, cameraBusLength, resetFootView, turnFootView, drawCockpitDisplays, hideCockpit, beginBodyLens, endBodyLens,
     needsMirrorFrame(now) { return !!(cockpit?.visible && mirrors?.root.visible && mirrors.needsFrame(now)); },
     setVolume, buildLapa, buildVehicleModel, bump,
     get LIVERIES() { return ALL_LIVERIES[curLook.type] || ALL_LIVERIES.calessino; },

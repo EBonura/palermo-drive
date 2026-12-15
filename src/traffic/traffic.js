@@ -1483,15 +1483,13 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     }
     // Keep one independent coach within the existing traffic budget.
     // Unlike an AMAT service it follows the bus road graph without a stop plan.
-    if (time >= nextCoach && !counts.tourCoach && vs.length < target) {
-      if (candEdges.length) {
-        let coach = spawnOffscreen('tourCoach', R_SPAWN_MIN, R_KEEP_UNSEEN - 10, (_x,_z,e)=>e.len>21 && e.w>=7);
-        if (!coach && PLANS.length) {
-          rebuildBusCandidates(cx,cz);
-          for (let k=0;k<8 && !coach;k++) coach=trySpawnBus('tourCoach');
-        }
-        nextCoach = time + (coach ? 12 + 9*Math.random() : 1.8);
+    if (time >= nextCoach && !counts.tourCoach && vs.length < target && candEdges.length) {
+      let coach = spawnOffscreen('tourCoach', R_SPAWN_MIN, R_KEEP_UNSEEN - 10, (_x,_z,e)=>e.len>21 && e.w>=7);
+      if (!coach && PLANS.length) {
+        rebuildBusCandidates(cx,cz);
+        for (let k=0;k<8 && !coach;k++) coach=trySpawnBus('tourCoach');
       }
+      nextCoach = time + (coach ? 12 + 9*Math.random() : 1.8);
     }
     const deficit = target - vs.length;
     if (deficit > 0) {

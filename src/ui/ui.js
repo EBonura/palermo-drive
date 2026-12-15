@@ -85,7 +85,7 @@ const S = {
   units: ['Unità', 'Units'],
   camera: ['Camera', 'Camera'],
   fov: ['Campu visivu', 'Field of view'], mapPos: ['Minimappa', 'Minimap'], mapTop: ['In avutu', 'Top'], mapBottom: ['In vasciu', 'Bottom'],
-  cam0: ['Ri fora', 'Chase'], cam1: ['Ri rintra', 'Cockpit'], cam2: ['Cofanu', 'Hood'], cam3: ['Luntanu', 'Far chase'], cam4: ['Tablet', 'Tablet'], cam5: ['Specchi', 'Mirrors'], cam6: ['Ri supra', 'Top-down'],
+  cam0: ['Ri fora', 'Chase'], cam1: ['Ri rintra', 'Cockpit'], cam2: ['Cofanu', 'Hood'], camRider: ['In prima', 'First person'], camBus: ['Parabrezza', 'Windscreen'], cam3: ['Luntanu', 'Far chase'], cam4: ['Tablet', 'Tablet'], cam5: ['Specchi', 'Mirrors'], cam6: ['Ri supra', 'Top-down'],
   language: ['Lingua', 'Language'],
   cloudH: ['Saibbari ntô cloud', 'Cloud save'],
   cloudNote: ['I tò progressi si saibbanu suli ntô nostru server (nta l’UE) cu stu còdici a casu. Scrìvilu a quacchi banna: nta n’avutru dispositivu, o si cancelli i dati rû browser, ti sierbi ppì truvalli arrè.', 'Your progress saves itself to our server (in the EU) under this random code. Write it down: on another device, or after you clear your browser data, you need it to get it back.'],
@@ -1357,6 +1357,11 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     const carViews = !!vehicle?.cameraCar?.(), c = st.camera < 0 ? 3 : st.camera % 7, at = carViews ? c : [0, 3, 6].includes(c) ? c : 2;
     for (const b of screens.options.querySelectorAll('[data-opt="camera"] .pd-segb')) {
       const v = +b.dataset.v;
+      if (v === 2) {
+        const label = b.firstElementChild;
+        label.dataset.k = !carViews ? 'camRider' : vehicle.cameraBusLength?.() ? 'camBus' : 'cam2';
+        applyLangTo(label);
+      }
       b.hidden = !carViews && ![0, 2, 3, 6].includes(v); b.setAttribute('aria-pressed', String(v === at));
     }
   }
