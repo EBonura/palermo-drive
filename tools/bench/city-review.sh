@@ -20,13 +20,13 @@ check() {
     echo "fail $name ($logs/$name.log)" >&2
   fi
 }
-for n in hunt-instances canopies ground-guide signage-markings harbour-dock dock-tide boat-view sky-stream building-villas building-index scrub-view district-sample driver-grid event-proximity work-zone-query stop-weeds building-vaults building-coast building-roof-kit forecourts market-models market-routes pool-transfer river-strip vehicle-detail vehicle-screen-lod vehicle-surface street-body wheel-motion atlas-mips balcony-detail newbookclub newbookclub-atlas; do
+for n in slope far-pending hunt-instances canopies ground-guide signage-markings harbour-dock dock-tide boat-view sky-stream building-villas building-index scrub-view district-sample driver-grid event-proximity work-zone-query stop-weeds building-vaults building-coast building-roof-kit forecourts market-models market-routes pool-transfer river-strip vehicle-detail vehicle-screen-lod vehicle-surface street-body wheel-motion atlas-mips balcony-detail newbookclub newbookclub-atlas; do
  check "$n" node tools/tests/$n.mjs
 done
 check crowd-wardrobe node tools/tests/crowd-wardrobe.mjs
 check tag-atlas tools/release/withbrowser.sh node tools/bench/tag-atlas.mjs
 check tile-prep node tools/tests/tile-prep.mjs "$build"
-for n in mission-cargo piazza-cappuccini mondello-harbour ficus tree-lod building-upper-details building-shop-order building-shop-bays tree-accent crowd-dyes building-workshops landmark-base-materials food-pickups pub-pickups building-estates cloud-weather far-vegetation hills-rock landmark-skyline scrub-atlas sea-surface sports-grounds wind-litter discarica-scene garden-surfaces terraces storefronts magione-stage rave-stops peripheral-landmarks; do
+for n in sant-agata mission-cargo piazza-cappuccini mondello-harbour ficus tree-lod building-upper-details building-shop-order building-shop-bays tree-accent crowd-dyes building-workshops landmark-base-materials food-pickups pub-pickups building-estates cloud-weather far-vegetation hills-rock landmark-skyline scrub-atlas sea-surface sports-grounds wind-litter discarica-scene garden-surfaces terraces storefronts magione-stage rave-stops peripheral-landmarks; do
  check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs
 done
 for n in pedestrian-portrait sound-cargo freight marina ramps tram wall-paint bridge-index expressway roadworks tour-shops; do
@@ -76,7 +76,7 @@ check prickly-pear tools/release/withbrowser.sh node tools/bench/prickly-pear.mj
 check planting-street tools/release/withbrowser.sh node tools/tests/planting-street.mjs "$build"
 check cabin-view tools/release/withbrowser.sh node tools/tests/cabin-view.mjs
 check cabin-cameras tools/release/withbrowser.sh node tools/bench/cabin-cameras.mjs "$build"
-for n in remote-sheet heli ship beach-furniture lamp-hardware pedalo-geometry festino-cart furniture-atlas; do
+for n in remote-sheet heli ship beach-furniture lamp-hardware pedalo-geometry festino-cart furniture-atlas signal-head; do
  check "$n" tools/release/withbrowser.sh node tools/build/$n-smoke.mjs
 done
 check traffic-pools node tools/tests/traffic-pools.mjs

@@ -112,6 +112,24 @@ try {
       g.setAttribute('uv',new T.BufferAttribute(uv,2));m.material=near;
     }
     shoot('near',[-1050,92,-8000],[-1020,220,-7650]);
+    // Check a subpixel pan over the hillside, including distant mip levels.
+    // Compare the middle half of the frame to avoid most silhouette edges.
+    {
+      const gl=renderer.getContext();
+      let prev=new Uint8Array(432*216*4),cur=prev.slice(),sum=0,large=0;
+      for(let i=0;i<=8;i++){
+        cam.setViewOffset(864,432,i/8,0,864,432);
+        renderer.render(scene,cam);
+        gl.readPixels(216,108,432,216,gl.RGBA,gl.UNSIGNED_BYTE,cur);
+        if(i) for(let j=1;j<cur.length;j+=4){
+          const d=Math.abs(cur[j]-prev[j]);sum+=d;if(d>12)large++;
+        }
+        [prev,cur]=[cur,prev];
+      }
+      cam.clearViewOffset();
+      frames.near.panDelta=sum/(432*216*8);
+      frames.near.panSpikes=large;
+    }
     for (const m of root.children) m.material=mat;
     for (const step of hills.sync(3500,9500,5200,new Set(),()=>true)) await step;
     shoot('south',[3570,830,10040],[3500,485,9440]);
