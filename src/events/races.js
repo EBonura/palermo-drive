@@ -116,7 +116,13 @@ export function createRaces(X) {
 
   // ---- opponents
   function carrozzaMesh(travel) {
-    if (!coach) { coach = raceCoachModel(); carMat = makeMaterial(); }
+    if (!coach) {
+      // The standard traffic coach has no cabin variant. Only the gait
+      // uniforms belong to this racer. Never dispose the shared geometry.
+      const street = X.traffic?.streetLook?.('carrozza');
+      coach = street?.geometry || raceCoachModel();
+      carMat = street?.material || makeMaterial();
+    }
     const {paint,depth}=coachMaterials(carMat,travel);
     const m = new THREE.Mesh(coach, paint); m.customDepthMaterial=depth; m.castShadow = !noShadow;
     const root = new VehicleRoot(); root.add(m); root.track(m); return root;
