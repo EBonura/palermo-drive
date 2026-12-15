@@ -31,6 +31,7 @@ import * as workPool from '../workers/work-pool.js';
 import { beginFade, endFade, fadeStep, settleFade } from '../render/lodfade.js';
 import { PALETTE } from './terrain-task.js';
 import { slice, sliceOver } from '../core/slice.js';
+import { industrialHall, industrialUV } from '../buildings/industrial-lod.js';
 import { DOCK_ID, dockFaces } from './dock-lod.js';
 import { buildBuildingsIter, warmBuildings, rasterRoof, smoothOutline } from '../buildings/buildings.js';
 import { applyDistrictHeights, zoneAt } from './districts.js';
@@ -297,6 +298,7 @@ function getLowMats() {
   };
   return lowMats;
 }
+const CLADDING = new THREE.Color('#dbdee0');
 const PLASTER = ['#dccfb2', '#d2c2a2', '#c9b79c', '#d0b49c', '#c4a288', '#e0d5bd', '#c4ac88', '#d6c6a4', '#cfc3ab', '#d9c9a8'].map(c => new THREE.Color(c));
 const _lr = new THREE.Color();
 const ROOFS = ['#b4aa9c', '#a69d90', '#bdb4a4', '#9d958a'].map(c => new THREE.Color(c)), TERRACOTTA = new THREE.Color('#a8654c'), COPPI_FAR = COPPI_HEX.map(c => new THREE.Color(c)), CORE_FAR = new Set(['corso', 'roma', 'old', 'kalsa', 'alberg']);   // (not 'centro': with no street name it is the fallback of half the city)
@@ -978,7 +980,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         const gs = pts.map(p => groundY(p[0], p[1]));
         let gmax = -1e9, gmin = 1e9; for (const y of gs) { gmax = Math.max(gmax, y); gmin = Math.min(gmin, y); }
         const roof = Math.max(roofAbs === null ? gmax + b.h : roofAbs, gmax + 2.5);
-        const col = PLASTER[b.c % PLASTER.length], v = 0.92 + ((b.c >> 4) % 9) * 0.02;
+        const hall = industrialHall(b, Math.abs(area), roof - gmin, pts[0][0], pts[0][1]);
+        const col = hall ? CLADDING : PLASTER[b.c % PLASTER.length], v = 0.92 + ((b.c >> 4) % 9) * 0.02;
         const cr = col.r * v, cg = col.g * v, cb = col.b * v;
         let acc = 0;
         for (let i = 0; i < pts.length; i++) {
@@ -992,6 +995,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           wp[o3] = a[0]; wp[o3 + 1] = ya; wp[o3 + 2] = a[1]; wp[o3 + 3] = bb[0]; wp[o3 + 4] = yb; wp[o3 + 5] = bb[1]; wp[o3 + 6] = bb[0]; wp[o3 + 7] = roof; wp[o3 + 8] = bb[1]; wp[o3 + 9] = a[0]; wp[o3 + 10] = roof; wp[o3 + 11] = a[1];
           for (let q = 0; q < 4; q++) { const o = o3 + q * 3; wn[o] = nx; wn[o + 1] = 0; wn[o + 2] = nz; wc[o] = cr; wc[o + 1] = cg; wc[o + 2] = cb; }
           wu[o2] = u0; wu[o2 + 1] = v0a; wu[o2 + 2] = u1; wu[o2 + 3] = v0b; wu[o2 + 4] = u1; wu[o2 + 5] = vt; wu[o2 + 6] = u0; wu[o2 + 7] = vt;
+          if (hall) industrialUV(wu, o2, len);
           wi[nwi++] = wv; wi[nwi++] = wv + 2; wi[nwi++] = wv + 1; wi[nwi++] = wv; wi[nwi++] = wv + 3; wi[nwi++] = wv + 2; wv += 4;
           acc += len;
         }
