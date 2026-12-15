@@ -26,6 +26,7 @@
 import { FLEW, placeLine } from './shouts.js';
 import { talkLine, talkKind } from './street-talk.js';   // what people say when you stop next to them (placeholder lines, the owner reviews them)
 import * as THREE from 'three';
+import { peranni } from './peranni-layout.js';
 import { CLOUD_SHADOWS, CLOUD_U, CLOUD_GLSL } from '../environment/clouds.js';   // the clouds' shadows on the crowd
 import { makeWardrobe, CLOTH_GLSL } from './crowd-wardrobe.js';
 import { zoneAt as districtAt } from '../city/districts.js';
@@ -146,6 +147,7 @@ export function createPedestrians(env) {
     for (const p of st.paving || []) poly(1, p, false);
     for (const p of st.raised || []) poly(1, p, false);
     for (const p of st.water || []) poly(3, p, false);
+    if (t.i === -2 && t.j === 0) for (const booth of peranni) poly(3, [booth.ring], false);
     for (const b of d.buildings || []) if (!b.yb) poly(3, b.holes && b.holes.length ? [b.p, ...b.holes] : [b.p], true);
     const roadSegs = new Map();                           // 32 m grid of carriageway segments for the zebra builder
     for (const r of d.roads || []) {

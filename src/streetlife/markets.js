@@ -9,6 +9,7 @@
 // The pieces are instances of the market's own meshes (the canopy, the bulbs, the crates) or of a few wreck meshes made when the first stall of a kind is smashed (the frame and the
 // goods of the table, which the intact stall draws as one mesh); src/props/props.js flies them (throwPiece). A smashed stall stays smashed for the session.
 import * as THREE from 'three';
+import { createPeranni } from './peranni.js';
 import { marketModels, LOOT, LUMP } from './market-models.js';
 import { furnitureMap } from '../props/furniture.js';
 import { MARKETS } from './markets-data.js';
@@ -46,6 +47,7 @@ export function createMarkets(env) {
   const off = q.get('markets') === '0';
   const cratePos = s => [s[0] + Math.cos(s[2]) * 1.55 + Math.sin(s[2]) * 0.55, s[1] - Math.sin(s[2]) * 1.55 + Math.cos(s[2]) * 0.55];   // the pile beside the stall, a little to its front
 
+  const updatePeranni = createPeranni(env, mat);
   const markets = MARKETS.map(M => {
     const S = M.s.filter(s => !KEEP_CLEAR.some(([x, z, r]) => Math.hypot(s[0] - x, s[1] - z) < r)), n = S.length;   // (no stall on a landmark that stands in the market)
     // which stalls go to which mesh
@@ -173,6 +175,7 @@ export function createMarkets(env) {
     const cx = camera.position.x, cz = camera.position.z;
     if (peds && peds.night) { const nt = peds.night(); hour = nt.hour; open = hour > 6.5 && hour < 20.5; }
     navMarkets(open && !off);
+    updatePeranni(cx, cz, open);
     const lit = open ? Math.min(1, NIGHT.win.value * 3) : 0;
     bulbMat.emissiveIntensity = 0.15 + 3.2 * lit;
     let any = false;

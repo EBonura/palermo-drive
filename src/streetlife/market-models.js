@@ -88,6 +88,8 @@ class G {
   }
 }
 
+export { G as MarketGeometry };
+
 // ------------------------------------------------------------------ the models (front of the table is +z, y up, 2.2 m wide)
 const WOOD = C('#a98a5a'), WOODD = C('#6b5238'), POLE = C('#5d5a55'), CLOTH = C('#efe9d8');
 function base(g, top = WOOD) {   // trestle table and the four poles of the frame (the canopy is a separate model)
