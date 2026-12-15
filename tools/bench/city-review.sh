@@ -33,6 +33,8 @@ done
 check texture-delivery tools/release/withbrowser.sh node tools/bench/texture-delivery.mjs "$build"
 check inventory tools/release/withbrowser.sh node tools/perf/visual-inventory.mjs
 check sprites tools/release/withbrowser.sh node tools/bench/sprite-sheets.mjs "$build"
+check wall-joins tools/release/withbrowser.sh node tools/build/wall-joins-smoke.mjs
+check mall-entrances tools/release/withbrowser.sh node tools/tests/mall-entrances.mjs
 check fences tools/release/withbrowser.sh node tools/build/fence-detail-smoke.mjs --tiles
 check store-door tools/release/withbrowser.sh node tools/bench/store-entrance.mjs "$build"
 check newbookclub-street tools/release/withbrowser.sh node tools/tests/newbookclub-street.mjs "$build"
@@ -51,13 +53,14 @@ check ground-street-packing tools/release/withbrowser.sh node tools/bench/ground
 check ground-packing tools/release/withbrowser.sh node tools/bench/ground-views.mjs "$build" --air --packing
 check pedine tools/release/withbrowser.sh node tools/perf/foro-posts.mjs "$build" "$logs/pedine" 13 --levels --surface
 check boats tools/release/withbrowser.sh node tools/bench/boat-views.mjs "$build"
+check palm-fronds tools/release/withbrowser.sh node tools/tests/palm-fronds.mjs
 check shipyard-halls tools/release/withbrowser.sh node tools/tests/shipyard-halls.mjs
 check beach-shore tools/release/withbrowser.sh node tools/build/beach-shore-smoke.mjs "$build"
 check planting-mask node tools/tests/planting-mask.mjs
 check planting-street tools/release/withbrowser.sh node tools/tests/planting-street.mjs "$build"
 check cabin-view tools/release/withbrowser.sh node tools/tests/cabin-view.mjs
 check cabin-cameras tools/release/withbrowser.sh node tools/bench/cabin-cameras.mjs "$build"
-for n in remote-sheet ship beach-furniture lamp-hardware pedalo-geometry festino-cart furniture-atlas; do
+for n in remote-sheet heli ship beach-furniture lamp-hardware pedalo-geometry festino-cart furniture-atlas; do
  check "$n" tools/release/withbrowser.sh node tools/build/$n-smoke.mjs
 done
 check parked-buffers node tools/tests/parked-buffers.mjs
@@ -73,6 +76,9 @@ check garage-cards tools/release/withbrowser.sh node tools/bench/garage-cards.mj
 check garage-touch tools/release/withbrowser.sh node tools/bench/garage-cards.mjs "$build" "$logs/touch" --check --touch
 check tape-face tools/release/withbrowser.sh node tools/tests/tape-face.mjs
 check pub-notes node tools/tests/pub-notes.mjs
+check stadium-fruit node tools/tests/stadium-fruit.mjs
+check pub-canvas tools/release/withbrowser.sh node tools/tests/pub-canvas.mjs
+check venue-recovery tools/release/withbrowser.sh node tools/tests/venue-recovery.mjs
 check slap-art tools/release/withbrowser.sh node tools/tests/slap-art.mjs
 check sciarra-reply tools/release/withbrowser.sh node tools/tests/sciarra-reply.mjs "$build"
 for n in driver-compose garage-friends; do check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs; done
