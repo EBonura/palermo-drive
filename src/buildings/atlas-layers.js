@@ -46,8 +46,14 @@ function peel(g, r, cx, cy, s) {
 }
 function streak(g, x, y0, len, w, a = .13) {
   const gr = g.createLinearGradient(0, y0, 0, y0 + len);
-  gr.addColorStop(0, `rgba(45,38,30,${a})`); gr.addColorStop(1, 'rgba(45,38,30,0)');
-  g.fillStyle = gr; g.fillRect(x - w / 2, y0, w, len);
+  gr.addColorStop(0, `rgba(45,38,30,${a*.72})`); gr.addColorStop(1, 'rgba(45,38,30,0)');
+  // Runoff splits and narrows as it dries. Keep the old seed stream and
+  // use a single gradient for both tails, even on long façades.
+  g.fillStyle = gr; g.beginPath();
+  g.moveTo(x - w * .5, y0); g.lineTo(x + w * .5, y0);
+  g.lineTo(x + w * .32, y0 + len * .2); g.lineTo(x + w * .28, y0 + len * .72);
+  g.lineTo(x + w * .12, y0 + len * .33); g.lineTo(x - w * .04, y0 + len * .25);
+  g.lineTo(x - w * .22, y0 + len); g.closePath(); g.fill();
 }
 // Smooth, seamlessly tiling blotches: a tiny random grid tiled 3x3 and bilinearly upscaled.
 function softNoise(g, r, cells, rgb, amax, sy = 1) {
@@ -514,6 +520,29 @@ function chGlass(g, x, y, w, h) {   // dark glass with a faint reflection, bluis
   const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#34414f'); gr.addColorStop(1, '#10161e'); g.fillStyle = gr; g.fillRect(x, y, w, h);
   g.fillStyle = 'rgba(200,215,230,.13)'; g.beginPath(); g.moveTo(x, y + h * .6); g.lineTo(x + w * .6, y); g.lineTo(x + w, y); g.lineTo(x, y + h * .95); g.fill();
 }
+// Recessed glazing and an ashlar arch. The warm moulding casts a narrow
+// shadow over the pane. Keep its dark blue glass for the night shader.
+function archedLight(g, y, radius, sill) {
+  const x = 128;
+  g.save();
+  archPath(g, x, y, radius, sill); g.clip();
+  chGlass(g, x-radius, y-radius, radius*2, sill-y+radius);
+  g.strokeStyle = '#171513'; g.lineWidth = 7; archPath(g,x,y,radius,sill); g.stroke();
+  g.strokeStyle = '#c5bca5'; g.lineWidth = 2; g.beginPath();
+  for (const a of [Math.PI*.25, Math.PI*.5, Math.PI*.75]) {
+    g.moveTo(x,y); g.lineTo(x+Math.cos(a)*(radius-3),y-Math.sin(a)*(radius-3));
+  }
+  g.moveTo(x-radius,y); g.lineTo(x+radius,y); g.moveTo(x,y); g.lineTo(x,sill);
+  g.stroke(); g.restore();
+  g.save();
+  g.strokeStyle = 'rgba(60,42,26,.38)'; g.lineWidth = 1.4; g.beginPath();
+  for (let i=0; i<=10; i++) {
+    const a=i*Math.PI/10, dx=Math.cos(a), dy=-Math.sin(a);
+    g.moveTo(x+(radius+1)*dx,y+(radius+1)*dy);
+    g.lineTo(x+(radius+10)*dx,y+(radius+10)*dy);
+  }
+  g.stroke(); g.restore();
+}
 layer('ch_base', (g, r) => {   // the church ground floor: courses of ashlar, a moulded plinth, a stone string course along the top; mostly blind
   chStone(g, r);
   chPiers(g);
@@ -556,9 +585,28 @@ layer('ch_door', (g, r) => {   // the portal: two columns on plinths carrying an
   g.fillStyle = '#efe8d5'; g.strokeStyle = 'rgba(60,45,30,.55)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(24, 62); g.quadraticCurveTo(cx, 0, 232, 62); g.closePath(); g.fill(); g.stroke();
   g.fillStyle = 'rgba(70,55,40,.42)'; g.beginPath(); g.moveTo(44, 58); g.quadraticCurveTo(cx, 18, 212, 58); g.closePath(); g.fill();
   g.fillStyle = '#e4dbc2'; g.beginPath(); g.arc(cx, 40, 8, 0, 7); g.fill(); g.strokeStyle = 'rgba(60,45,30,.5)'; g.stroke();
+  // Warm stone trim, dark undercuts, joints in the column drums.
+  g.fillStyle = 'rgba(142,88,46,.22)'; g.fillRect(36,70,184,168);
+  for (const x of [38,186]) {
+    for (const y of [102,108,144,184,218,224]) {
+      g.fillStyle = 'rgba(62,39,19,.38)'; g.fillRect(x,y,32,1.5);
+      g.fillStyle = 'rgba(255,248,220,.55)'; g.fillRect(x,y+1.5,28,1);
+    }
+    g.fillStyle = 'rgba(47,30,18,.22)'; g.fillRect(x+32,100,4,124);
+  }
+  g.fillStyle = '#998469'; g.fillRect(34,68,188,2); g.fillRect(34,83,188,2);
+  for (let i=40; i<220; i+=12) {
+    g.fillStyle = '#947958'; g.fillRect(i,71,8,8);
+    g.fillStyle = '#eee3c9'; g.fillRect(i-1,71,7,6);
+  }
   g.fillStyle = '#16120f'; archPath(g, cx, 130, 38, T - 18); g.fill();   // the doorway: dark arched opening, glazed lunette, two timber leaves
   g.save(); archPath(g, cx, 130, 33, T - 18); g.clip(); chGlass(g, cx - 38, 92, 76, 40); oleaf(g, r, cx - 38, 138, 38, T - 156, WOOD[0]); oleaf(g, r, cx, 138, 38, T - 156, WOOD[0]); g.fillStyle = '#e4ddcc'; g.fillRect(cx - 38, 134, 76, 5); g.restore();
   g.fillStyle = 'rgba(255,252,240,.4)'; g.fillRect(cx - 41, 128, 3, T - 146); g.fillStyle = 'rgba(40,30,18,.4)'; g.fillRect(cx + 38, 128, 3, T - 146);
+  archedLight(g,130,33,134);
+  for (const x of [121,135]) {
+    g.fillStyle = '#241915'; g.fillRect(x-3,174,6,14);
+    g.fillStyle = '#d3ad62'; g.fillRect(x-1,175,2,10);
+  }
   for (let i = 0; i < 3; i++) { g.fillStyle = i % 2 ? '#d8cfb8' : '#e6dec9'; g.fillRect(24 - i * 4, T - 18 + i * 6, 208 + i * 8, 6); g.fillStyle = 'rgba(40,30,18,.3)'; g.fillRect(24 - i * 4, T - 18 + i * 6 + 5, 208 + i * 8, 1.5); }   // steps
 });
 layer('ch_rose', (g, r) => {   // the storey over the portal: a rose window in a stone ring with spokes, pier edges either side
@@ -581,7 +629,8 @@ function stoneUp(g, r, sh, kind) {
   if (kind === 'arch') {
     g.fillStyle = '#f2ead4'; g.beginPath(); g.moveTo(74, 214); g.lineTo(74, 80); g.arc(128, 80, 54, Math.PI, 0); g.lineTo(182, 214); g.fill();
     g.fillStyle = '#242a31'; g.beginPath(); g.moveTo(84, 214); g.lineTo(84, 82); g.arc(128, 82, 44, Math.PI, 0); g.lineTo(172, 214); g.fill();
-    g.fillStyle = '#d9d0bc'; g.fillRect(124, 40, 8, 8); g.fillStyle = '#c9bfa8'; g.fillRect(68, 214, 120, 7);
+    archedLight(g,82,44,214);
+    g.fillStyle = '#d9d0bc'; g.fillRect(122, 26, 12, 12); g.fillStyle = '#c9bfa8'; g.fillRect(68, 214, 120, 7);
     if (sh) { leaf(g, 48, 90, 24, 124, SH[sh]); leaf(g, 184, 90, 24, 124, SH[sh]); }
   } else win(g, 88, 44, 80, 150, { sh, st: 'half', fr: 9, frc: '#efe6cf' });
   streak(g, 100, 214, 36, 9); streak(g, 60, 0, 50, 14, .16);
@@ -593,6 +642,7 @@ function archUp(g, r, sh) {
   plaster(g, r, '#e5dfd0'); band(g, T - 9, 6, '#f2ecdd');
   g.fillStyle = '#f6f1e4'; g.beginPath(); g.moveTo(80, 220); g.lineTo(80, 84); g.arc(128, 84, 48, Math.PI, 0); g.lineTo(176, 220); g.fill();
   g.fillStyle = '#2a3038'; g.beginPath(); g.moveTo(90, 220); g.lineTo(90, 86); g.arc(128, 86, 38, Math.PI, 0); g.lineTo(166, 220); g.fill();
+  archedLight(g,86,38,220);
   g.fillStyle = '#e6e0d2'; g.fillRect(126, 48, 4, 172); g.fillRect(90, 130, 76, 3);
   leaf(g, 54, 84, 24, 136, SH[sh]); leaf(g, 178, 84, 24, 136, SH[sh]);
   streak(g, 100, 226, 28, 8); streak(g, 44, 0, 50, 12, .15);
