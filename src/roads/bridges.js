@@ -1482,6 +1482,9 @@ function buildTunnel(st, cut = st.cut) {
   // (... and where the bridge's own road comes to the deck the wall has no parapet: its coping lay across the road at both ends of the deck, Piazza Tredici Vittime)
   const onApproach = (x, z) => onAnyApproach(x, z);
   const topAt = (q, sg) => { const x = q.x + q.nx * sg * (W + 0.3), z = q.z + q.nz * sg * (W + 0.3), t = rawAt(x, z, q), dk = r.k === 'b' ? deckAt(q.x + q.nx * sg * hw, q.z + q.nz * sg * hw) : NaN; return dk === dk ? [Math.max(q.f + 1, Math.min(t + parOf(t - q.f), dk - GIRDER)), t] : onApproach(q.x + q.nx * sg * W, q.z + q.nz * sg * W) ? [t - 0.04, t] : [t + parOf(t - q.f), t]; };
+  // A parallel cutting can suppress just one side. Track the built faces so
+  // their end caps cannot stand alone in the neighbouring carriageway.
+  const wallSides = new Uint8Array(m - 1);
   let nextLamp = 6;
   const IN = q => inTiles(q.x, q.z);   // (see initStructs)
   for (let k = 0; k + 1 < m; k++) {
@@ -1515,6 +1518,7 @@ function buildTunnel(st, cut = st.cut) {
     } else if (s === 1) for (const sg of [1, -1]) {   // open cutting: a retaining wall each side, its coping a parapet over the ground beside it
       const mx = (a.x + b.x) / 2 + (a.nx + b.nx) / 2 * sg * hw, mz = (a.z + b.z) / 2 + (a.nz + b.nz) / 2 * sg * hw;
       if (inOtherCut(cut.cid, mx, mz)) continue;   // inside the next carriageway's cutting
+      wallSides[k] |= sg > 0 ? 1 : 2;
       const [ta, ga] = topAt(a, sg), [tb, gb] = topAt(b, sg), o = hw * sg, O = W * sg, nx = a.nx * sg, nz = a.nz * sg, ua = a.s + sideU(sg), ub = b.s + sideU(sg);
       const ha = ta - (a.f - 0.3), hb = tb - (b.f - 0.3);   // the wall's height from its foot
       cq(A(a, o, a.f - 0.3), A(b, o, b.f - 0.3), A(b, o, tb), A(a, o, ta), -nx, 0, -nz, wallC, [ua, 0, ha, 1], [ub, 0, hb, 1], [ub, hb, 0, 1], [ua, ha, 0, 1]);
@@ -1531,6 +1535,7 @@ function buildTunnel(st, cut = st.cut) {
     if (Q[k].open) continue;   // the cutting goes on as the next bridge's (tools/bridge_profiles.py)
     const q = Q[k], tx = q.nz, tz = -q.nx;
     for (const sg of [1, -1]) {
+      if (!(wallSides[before === 1 ? k - 1 : k] & (sg > 0 ? 1 : 2))) continue;
       const [t] = topAt(q, sg), u = q.s + sideU(sg), h = t - (q.f - 0.3);
       cq(A(q, hw * sg, q.f - 0.3), A(q, W * sg, q.f - 0.3), A(q, W * sg, t), A(q, hw * sg, t), before === 1 ? tx : -tx, 0, before === 1 ? tz : -tz, wallC, [u, 0, h, 1], [u + 0.5, 0, h, 1], [u + 0.5, h, 0, 1], [u, h, 0, 1], 0.95);
     }
