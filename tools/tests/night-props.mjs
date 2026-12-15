@@ -70,6 +70,24 @@ try {
     }
     car.x=1200;step();
     if(site.hearts||site.g.visible)throw Error('Heart emitter survived a teleport');
+    // Use a fresh scene per site so the horn cooldown cannot leak between tests.
+    if(night.sites.length!==6)throw Error('Expected six lookout sites');
+    for(const {o} of night.sites){
+      const driver={...car,x:5,z:0};
+      const local={...env,car:driver,scene:new T.Scene(),proj:(lat,lon)=>[(lon-o.lon)*87600,(o.lat-lat)*111100]};
+      const test=createNightLife({env:local,groundAt,say:()=>{},isNight:()=>dark,worldOn:()=>true});
+      const s=test.sites.find(t=>t.o.id===o.id);
+      const tick=()=>test.update(1/60,false);
+      dark=false;tick();tick();
+      if(!s.g||s.body.position.y||s.hearts)throw Error('Daytime activity '+o.id);
+      dark=true;
+      for(let i=0;i<270;i++)tick();
+      const y=s.body.position.y;
+      tick();
+      if(!s.hearts?.alive||s.body.position.y===y||s.fog<.8)throw Error('Inactive lookout '+o.id);
+      dispatchEvent(new CustomEvent('pd-horn',{detail:{x:driver.x,z:driver.z}}));tick();
+      if(s.state!=='angry')throw Error('Missing reaction '+o.id);
+    }
     scene.clear();scene.add(sky,key);
     sky.intensity=1.2;key.intensity=1.55;scene.background=new T.Color(0x7d878c);
     const params=new URLSearchParams('debug'),pedestrians={spawnScripted:()=>3,face(){},info:()=>({x:0,y:0,z:0})};

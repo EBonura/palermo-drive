@@ -1228,10 +1228,9 @@ function addTravelKit(T, M, P, A) {
       blade(0,.94,lift,chord*.86,accent,-chord*.69);
       for(const t of [.28,.8]) T.add(trim,box(.07*chord,.7*chord,.16*chord),side*(x0+t*span),y0+t*lift-.345*chord,z0-t*sweep);
     }else if(shape==='line'||shape==='jet'||shape==='cargo'){
-      const w=chord*(line?.77:.56);
+      const w=chord*.56;
       T.add(body,box(w,.52*w,.105),x,tip+.24*w,z);
       T.add(accent,box(w,.08*w,.11),x,tip+.54*w,z);
-      number(x,tip+.24*w,z-.055,w*.92);
       if(!line)for(const t of shape==='cargo'?[.37,.77]:[.54]){
         const px=side*(x0+span*t);
         T.add(trim,cylZ(.19*chord,.23*chord,chord,8),px,y0+lift*t-.24*chord,z0-sweep*t);
