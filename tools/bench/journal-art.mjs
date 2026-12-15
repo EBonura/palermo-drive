@@ -57,7 +57,11 @@ try {
         const bytes=await page.screenshot({type:'png'});
         await require('sharp')(bytes).resize(w,h).jpeg({quality:78,mozjpeg:true}).toFile(join(out,id+'-'+i+'.jpg'));
       }
-      if(id==='autista') assert.deepEqual(await page.evaluate(()=>[game.car.onFoot,game.vehicle.rig.driver.visible]),[true,false]);
+      if(id==='autista') {
+        assert.deepEqual(await page.evaluate(()=>[game.car.onFoot,game.vehicle.rig.driver.visible]),[true,false]);
+        await page.evaluate(()=>game.setOnFoot(false));
+        await page.waitForFunction(()=>!game.car.onFoot && game.vehicle.rig.driver.visible,{timeout:5000});
+      }
       assert.deepEqual(errors,[]);console.log(id,'ok');
     } finally {await page.close();}
   }

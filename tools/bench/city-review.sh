@@ -20,7 +20,7 @@ check() {
     echo "fail $name ($logs/$name.log)" >&2
   fi
 }
-for n in stop-weeds building-coast building-roof-kit forecourts market-models market-routes pool-transfer river-strip vehicle-detail vehicle-screen-lod vehicle-surface street-body wheel-motion atlas-mips balcony-detail newbookclub newbookclub-atlas; do
+for n in stop-weeds building-vaults building-coast building-roof-kit forecourts market-models market-routes pool-transfer river-strip vehicle-detail vehicle-screen-lod vehicle-surface street-body wheel-motion atlas-mips balcony-detail newbookclub newbookclub-atlas; do
  check "$n" node tools/tests/$n.mjs
 done
 check crowd-wardrobe node tools/tests/crowd-wardrobe.mjs
@@ -44,6 +44,8 @@ check parking-clearance node tools/tests/parking-clearance.mjs
 check terrain-parts node tools/bench/terrain-parts.mjs
 check ground node tools/bench/coarse-ground.mjs
 check ground-air tools/release/withbrowser.sh node tools/bench/ground-views.mjs "$build" --air
+check far-packing tools/release/withbrowser.sh node tools/bench/ground-views.mjs "$build" --far
+check far-air-packing tools/release/withbrowser.sh node tools/bench/ground-views.mjs "$build" --air --far
 check ground-strips tools/release/withbrowser.sh node tools/bench/ground-views.mjs "$build" --air --strips
 check ground-street-packing tools/release/withbrowser.sh node tools/bench/ground-views.mjs "$build" --packing
 check ground-packing tools/release/withbrowser.sh node tools/bench/ground-views.mjs "$build" --air --packing
@@ -52,7 +54,7 @@ check planting-mask node tools/tests/planting-mask.mjs
 check planting-street tools/release/withbrowser.sh node tools/tests/planting-street.mjs "$build"
 check cabin-view tools/release/withbrowser.sh node tools/tests/cabin-view.mjs
 check cabin-cameras tools/release/withbrowser.sh node tools/bench/cabin-cameras.mjs "$build"
-for n in pedalo-geometry festino-cart furniture-atlas; do
+for n in lamp-hardware pedalo-geometry festino-cart furniture-atlas; do
  check "$n" tools/release/withbrowser.sh node tools/build/$n-smoke.mjs
 done
 check parked-buffers node tools/tests/parked-buffers.mjs
