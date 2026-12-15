@@ -33,6 +33,7 @@ const PUB_DOORS = Object.values(PUB_ROUTES).map(r => r.door);   // the pubs' han
 const CL = makeClutter({ KIT: LID.kit, BLANK: LID.blank, col: c => new THREE.Color(c) });
 const TER = makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF: KIT_UV.leaf });   // [rooftops] terrace life: casotti, tank clusters, aerials, dishes, solar heaters, washing (src/buildings/roofs.js)
 const RC = new THREE.Color(), ROOF_BASE_FLAT = new THREE.Color('#d3ccbf'), ROOF_BASE_TILE = new THREE.Color('#7d7f80'); const ROOF_BASE_METAL = new THREE.Color('#a9aeb0');   // roof tints: the photo colour over the base colour of the roof texture
+const SHEET_TINT = new THREE.Color(ROOF_BASE_FLAT.r / ROOF_BASE_METAL.r, ROOF_BASE_FLAT.g / ROOF_BASE_METAL.g, ROOF_BASE_FLAT.b / ROOF_BASE_METAL.b);
 const GRPV = Array.from({ length: 64 }, () => new THREE.Vector2(0, 1));
 GROUP_SPAN.forEach((s, i) => GRPV[i].set(s[0], s[1]));   // uGrp[index] = (first layer, count)
 // Build the 2D-array texture once (a generator that yields per layer, so the world streamer can warm it up in slices).
@@ -1352,8 +1353,20 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         const k = B.roofK, V = i => [all[i].x, yTop, all[i].y, all[i].x / 3.5, all[i].y / 3.5, k];
         for (const t of tris) gbuf.tUp(V(t[0]), V(t[1]), V(t[2]), B.terrLay, B.roofCol);
       } catch (e) { /* skip broken ring */ }
-      if (BASE && B.ir && stack === undefined && !nHole) indRoof(gbuf, THREE, outerPts, yTop, B.ir, B.terrLay, B.roofCol);
-      if (!S.ruin && !S.silo) { if (ROOFS && !S.ind && !B.school) { if (DET) TER.terrace(dbuf, dc.r, outerPts, hp, yTop, area, outerPts[0][0] * 131.7 + outerPts[0][1] * 71.3 + yTop * 7, { col: B.col, seaside: B.seaside, pw: !!S.pwf || S.pal === 'pw' }); } else roofProps(dbuf, outerPts, hp, yTop, area, r); }   // (roofProps always runs: it draws from the building's random stream, and what the later parts of the building take from it must not depend on the level)
+      const ribbed = B.ir && stack === undefined && !nHole;
+      if (BASE && ribbed) {
+        const sheet = B.terrLay === LID.roof_metal ? B.roofCol : B.roofCol.clone().multiply(SHEET_TINT);
+        indRoof(gbuf, THREE, outerPts, yTop, B.ir, LID.roof_metal, sheet, LID.ind_a);
+      }
+      if (!S.ruin && !S.silo) {
+        if (ROOFS && !S.ind && !B.school) {
+          if (DET && !ribbed) TER.terrace(dbuf, dc.r, outerPts, hp, yTop, area, outerPts[0][0] * 131.7 + outerPts[0][1] * 71.3 + yTop * 7, { col: B.col, seaside: B.seaside, pw: !!S.pwf || S.pal === 'pw' });
+        } else {
+          // Roof furniture needs a flat terrace. Consume the same building
+          // random stream for following parts, even when no props are drawn.
+          roofProps(ribbed ? NULL : dbuf, outerPts, hp, yTop, area, r);
+        }
+      }
     } else if (hipRing) {
       const lay = B.pitchLay ?? LID.tiles;
       if (BASE) try {   // the flat roof at the eave, under the slopes: covers the few decimetres where the straightened outline parts from the walls
