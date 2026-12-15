@@ -24,6 +24,7 @@ for n in hunt-instances canopies ground-guide signage-markings harbour-dock dock
  check "$n" node tools/tests/$n.mjs
 done
 check crowd-wardrobe node tools/tests/crowd-wardrobe.mjs
+check tag-atlas tools/release/withbrowser.sh node tools/bench/tag-atlas.mjs
 check tile-prep node tools/tests/tile-prep.mjs "$build"
 for n in mission-cargo piazza-cappuccini mondello-harbour ficus tree-lod building-upper-details building-shop-order building-shop-bays tree-accent crowd-dyes building-workshops landmark-base-materials food-pickups pub-pickups building-estates cloud-weather far-vegetation hills-rock landmark-skyline scrub-atlas sea-surface sports-grounds wind-litter discarica-scene garden-surfaces terraces storefronts magione-stage rave-stops peripheral-landmarks; do
  check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs

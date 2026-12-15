@@ -1,4 +1,4 @@
-// Where the time goes from navigation to the first playable frame, and from there to "settled" (nothing left building), with the main thread slowed by CDP.
+// Where the time goes from navigation until the loading overlay is gone, and from there to "settled" (nothing left building), with the main thread slowed by CDP.
 //   cd tools/build && node build.mjs --out=$HOME/.cache/palermo-drive/load/prod                      # the shipped bundle: milestones, the wire, shaders, textures, script compile (--trace)
 //   cd tools/build && node build.mjs --minify=false --out=$HOME/.cache/palermo-drive/load/dev        # a readable bundle: what the main thread was doing, by module and by tile stage (--prof)
 //   tools/release/withbrowser.sh node tools/perf/loadtime.mjs --root <dist> [--cpu 1,6,16] [--prof 1 | --trace 1] [--net kbps,ms] [--max 300] [--label x] [--out dir] [--q 'extra=query']
@@ -57,12 +57,36 @@ const PAGE = exp => {
   HTMLCanvasElement.prototype.getContext = function (t) { if (!seen.has(this)) { seen.add(this); if (this.id !== 'view') { P.cv.n++; const px = this.width * this.height; P.cv.px += px; P.cv.max = Math.max(P.cv.max, px); } } return gc.apply(this, arguments); };
   const c2 = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
   for (const k of ['getImageData', 'putImageData', 'drawImage']) wrap(c2, k, k, P.c2);
+  // Optional attribution run only. Stack collection adds overhead, so
+  // leave this off for direct load-time comparisons.
+  if (exp === 'readbacks' && c2) {
+    const read = c2.getImageData;
+    P.readbacks = {};
+    c2.getImageData = function (x,y,w,h) {
+      const start = now(), image = read.apply(this,arguments), elapsed = now()-start;
+      const site = new Error().stack.split('\n').slice(2,4).map(s=>s.trim()).join(' / ');
+      const key = w+'x'+h+' '+site;
+      add(P.readbacks,key,elapsed,1,image.data.byteLength);
+      return image;
+    };
+  }
   for (const k of ['toDataURL', 'toBlob']) wrap(HTMLCanvasElement.prototype, k, k, P.c2);
   const cib = window.createImageBitmap; if (cib) window.createImageBitmap = function () { const t = now(); return cib.apply(this, arguments).finally(() => add(P.c2, 'createImageBitmap(async)', now() - t)); };
   // frames: the page's own work in each animation frame
   const raf = window.requestAnimationFrame.bind(window); let ft = -1, cur = 0, last = 0;
   window.requestAnimationFrame = cb => raf(t => { const a = now(); cb(t); const b = now(); if (t !== ft) { if (ft >= 0) { P.work.push([last, cur]); P.frames++; } ft = t; cur = 0; last = a; } cur += b - a; });
-  let seenLoading = false; new MutationObserver(() => { const el = document.getElementById('loading'); if (el) seenLoading = true; if (P.out < 0 && seenLoading && (!el || el.classList.contains('out'))) P.out = now(); }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
+  // The HTML starts with .out during the opening transition. Only
+  // .gone ends the final overlay, including the square reveal animation.
+  let seenLoading = false;
+  const loading = new MutationObserver(() => {
+    const el = document.getElementById('loading');
+    if (el) seenLoading = true;
+    if (seenLoading && (!el || el.classList.contains('gone'))) {
+      P.out = now();
+      loading.disconnect();
+    }
+  });
+  loading.observe(document, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
   addEventListener('DOMContentLoaded', () => { P.dcl = now(); if (exp === 'noanim') { const st = document.createElement('style'); st.textContent = '#loading::after { animation: none !important; }'; document.head.appendChild(st); } });   // EXPERIMENT noanim: the loading screen's moving bar stopped
   // the state of the world, twice a second
   let patched = false;
@@ -212,6 +236,7 @@ for (const cpu of CPUS) {
     firstLinkAt: Math.round(Math.min(...P.ev.filter(e => e[0] === 'linkProgram').map(e => e[1]), 1e9)), lastLinkAt: Math.round(Math.max(...P.ev.filter(e => e[0] === 'linkProgram').map(e => e[1]), 0)), linkAfterOut: P.ev.filter(e => e[0] === 'linkProgram' && e[1] > upOut).length };
   // frames
   { const a = P.work.filter(w => w[0] >= upOut).slice(0, 12).map(w => +w[1].toFixed(1)); out.frames = { n: P.frames, beforeOut: P.work.filter(w => w[0] < upOut).length, firstAfterOut: a, medianBefore: +median(P.work.filter(w => w[0] < upOut && w[0] > upOut - 5000).map(w => w[1])).toFixed(1) }; }
+  if (P.readbacks) out.readbacks = P.readbacks;
   out.series = P.series; out.tiles = P.tl; out.tri = P.tri;
   if (R.profile) out.profile = analyse(R.profile, R.profile.endTime / 1000 - R.pageNow, R.pageNow, [[0, upOut], [upOut, M.settled || R.pageNow], [M.settled || R.pageNow, R.pageNow]]);
   if (R.trace) out.trace = analyseTrace(R.trace, R.pageNow, M.loadingScreenOut);
@@ -224,7 +249,7 @@ await browser.close(); server.close();
 const s1 = v => v === null || v === undefined ? '-' : (v / 1000).toFixed(1) + ' s';
 console.log(`\nloadtime  root ${path.basename(ROOT)}  window 844x390 DPR3  ${NET ? 'network ' + NET[0] + ' kbps ' + NET[1] + ' ms' : 'network: localhost'}  (page clock, navigation = 0; CPU slowed ${CPUS.join(', ')}x)`);
 console.log('\nmilestones' + (EXP ? '  EXPERIMENT ' + EXP : '')); console.log('| what | ' + results.map(r => r.cpu + 'x').join(' | ') + ' |'); console.log('| --- |' + results.map(() => ' ---:|').join(''));
-for (const [k, label] of [['domContentLoaded', 'DOMContentLoaded'], ['firstGLDraw', 'first GL draw'], ['firstViewBuilt', 'first tile at full detail'], ['loadingScreenOut', 'loading screen lifts (first playable frame)'], ['worldQueueEmpty', 'world queue empty and nothing in view pending'], ['crowd85', 'crowd at 85 % of its target'], ['frameCostSteady', 'frame cost back to steady'], ['settled', 'SETTLED (last of the three above)']]) console.log(`| ${label} | ${results.map(r => s1(r.milestones[k])).join(' | ')} |`);
+for (const [k, label] of [['domContentLoaded', 'DOMContentLoaded'], ['firstGLDraw', 'first GL draw'], ['firstViewBuilt', 'first tile at full detail'], ['loadingScreenOut', 'loading overlay gone'], ['worldQueueEmpty', 'world queue empty and nothing in view pending'], ['crowd85', 'crowd at 85 % of its target'], ['frameCostSteady', 'frame cost back to steady'], ['settled', 'SETTLED (last of the three above)']]) console.log(`| ${label} | ${results.map(r => s1(r.milestones[k])).join(' | ')} |`);
 console.log(`| steady frame (ms, page work) | ${results.map(r => r.milestones.steadyFrameMs).join(' | ')} |`);
 for (const r of results) {
   console.log(`\n== ${r.cpu}x ==  on the wall ${r.wallSeconds.toFixed(0)} s   final: ${JSON.stringify(r.milestones.final)}`);

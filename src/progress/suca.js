@@ -18,7 +18,7 @@ const KEY = 'palermoDrive.suca', R_COLLECT = 7, OFF = 0.04, CAP = 1024, WORDS = 
 // the collect effect, seconds since the tag was collected: a punch (0 to PUNCH), the dissolve (D0 to D0 + DD), then the ghost settles (until DUR)
 const DUR = 1.4, D0 = .12, DD = 1.15, PUNCH = .22, EDGE = .22, NFLECK = 48, NDRIP = 6, NP = 360;
 
-// ---------- the atlas: 4 x 2 spray-paint variants of each word, then the same 16 greyed out with a check ----------
+// ---------- the atlas: 20 spray-paint variants across three words, then the same 20 greyed out with a check ----------
 // The third word is the rare one (see isRare): one of the 800 tags says CULU I PUAMPA instead, on two lines, in one of four colours (one row of the atlas, no underline or crown).
 const CW = 512, CH = 256, COLS = 4, WROWS = [2, 2, 1], WBASE = [0, 2, 4], FRESH = 5, ROWS = 2 * FRESH;   // the greyed copies sit FRESH rows below the fresh ones
 const LINES = [['SUCA'], ['800A'], ['CULU I', 'PUAMPA']], LAYOUT = [[84, 24, [112]], [84, 24, [112]], [52, 14, [64, 172]]];   // per word: letter size, gap, the height of each line
@@ -106,20 +106,33 @@ function makeAtlas() {
   const k = .625, cv = document.createElement('canvas'), cw = CW * k, ch = CH * k;
   cv.width = cw * COLS; cv.height = ch * ROWS;
   const g = cv.getContext('2d', { willReadFrequently: true }), paint = () => {
-  for (let w = 0; w < WORDS.length; w++) for (let v = 0; v < WROWS[w] * COLS; v++) {
-    const cx = (v % COLS) * cw, cy = (WBASE[w] + Math.floor(v / COLS)) * ch;
-    g.save(); g.beginPath(); g.rect(cx, cy, cw, ch); g.clip(); g.translate(cx, cy); g.scale(k, k);
-    paintTag(g, w < 2 ? VARIANTS[v] : { fill: VARIANTS[v * 2].fill, edge: VARIANTS[v * 2].edge }, rng(7001 + v * 131 + w * 977), WORDS[w]);   // (the rare word: the first, third, fifth and seventh style, without underline or crown)
-    g.restore();
-    // collected: grey and faint, with a green check in the corner (the bottom half of the atlas)
-    const im = g.getImageData(cx, cy, cw, ch), d = im.data, dy = cy + FRESH * ch;
-    for (let i = 0; i < d.length; i += 4) { const l = (d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) * .75 + 50; d[i] = d[i + 1] = d[i + 2] = l; d[i + 3] *= .5; }
-    g.putImageData(im, cx, dy);
-    g.save(); g.beginPath(); g.rect(cx, dy, cw, ch); g.clip(); g.translate(cx + 452 * k, dy + 52 * k); g.scale(k, k);
-    g.lineCap = g.lineJoin = 'round';
-    for (const [lw, c] of [[13, 'rgba(16,16,20,.7)'], [7, '#6fd68a']]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(-17, 1); g.lineTo(-5, 14); g.lineTo(18, -15); g.stroke(); }
-    g.restore();
-  } };
+    // Paint one full row before reading it. Retain the original order
+    // and clip for every word and cap temporary storage at one row.
+    for (let w=0; w<WORDS.length; w++) for (let row=0; row<WROWS[w]; row++) {
+      const cy = (WBASE[w]+row)*ch, dy = cy + FRESH*ch;
+      for (let col=0; col<COLS; col++) {
+        const v = row*COLS+col, cx = col*cw;
+        g.save(); g.beginPath(); g.rect(cx, cy, cw, ch); g.clip(); g.translate(cx, cy); g.scale(k, k);
+        paintTag(g, w < 2 ? VARIANTS[v] : { fill: VARIANTS[v * 2].fill, edge: VARIANTS[v * 2].edge }, rng(7001 + v * 131 + w * 977), WORDS[w]);   // (the rare word: the first, third, fifth and seventh style, without underline or crown)
+        g.restore();
+      }
+      const im = g.getImageData(0,cy,cw*COLS,ch), d = im.data;
+      for (let i=0; i<d.length; i+=4) {
+        if (!d[i+3]) continue;
+        const l = (d[i]*.3 + d[i+1]*.59 + d[i+2]*.11)*.75 + 50;
+        d[i] = d[i+1] = d[i+2] = l;
+        d[i+3] *= .5;
+      }
+      g.putImageData(im,0,dy);
+      for (let col=0; col<COLS; col++) {
+        const cx = col*cw;
+        g.save(); g.beginPath(); g.rect(cx, dy, cw, ch); g.clip(); g.translate(cx + 452 * k, dy + 52 * k); g.scale(k, k);
+        g.lineCap = g.lineJoin = 'round';
+        for (const [lw, c] of [[13, 'rgba(16,16,20,.7)'], [7, '#6fd68a']]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(-17, 1); g.lineTo(-5, 14); g.lineTo(18, -15); g.stroke(); }
+        g.restore();
+      }
+    }
+  };
   paint();
   const tex = freeCanvas(new THREE.CanvasTexture(cv), paint);
   tex.colorSpace = THREE.SRGBColorSpace; tex.premultiplyAlpha = true; tex.anisotropy = 4;
