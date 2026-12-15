@@ -13,11 +13,16 @@
 // is painted again, and while one stays blank the land is drawn directly under the pieces, so the map is never solid sea.
 //
 
+import { footprint } from './map-footprints.js';
 import { drawIcon, ICON_COLOR } from './map-icons.js';
 const W = 200; // canvas size in px (the CSS size varies, see ui/mobile css)
 const T = 500; // tile size in metres (docs/TILES.md)
 const SEA = '#3a8bb5', LAND = '#e4dccb', BLD = '#b98f62', TRACK = '#d6c7a2';
-const AREA = { green: '#93b46a', forest: '#86a862', water: SEA, plaza: '#f2ead8', pier: '#bdbab2', sand: '#ece0bc' };
+const AREA = {
+  green: '#93b46a', cemetery: '#93b46a', forest: '#86a862', grass: '#b0c68b',
+  farm: '#d2d5a5', orchard: '#c6cf93', olive: '#b9c68a', scrub: '#b9c48e',
+  pitch: '#89b987', water: SEA, plaza: '#f2ead8', pier: '#bdbab2', sand: '#ece0bc',
+};
 const PRE = 130; // metres beyond the visible radius that are painted ahead of time
 const EXTRA_ROADS = new Set(['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link']);
 
@@ -83,7 +88,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     bbox = M.bbox;
   }
   function paintBase(p) {
-    const g = p.g; paintStamp++;
+    const g = p.g; paintStamp++; p.edges = null;
     g.setTransform(S, 0, 0, S, -p.i * T * S, -p.j * T * S); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setLineDash([]); g.lineCap = g.lineJoin = 'round';   // the whole state, every time: a context may have been reset
     const t0 = performance.now();
     g.fillStyle = SEA; g.fillRect(p.i * T, p.j * T, T, T);
@@ -91,14 +96,56 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     const ms = performance.now() - t0; if (ms > stats.baseMax) stats.baseMax = ms;
   }
   function poly(path, a) { path.moveTo(a[0], a[1]); for (let i = 2; i < a.length; i += 2) path.lineTo(a[i], a[i + 1]); }
+  // Whole footprints belong to a single tile even when a church or
+  // palazzo crosses a tile seam. Keep just the overhanging outlines in
+  // the existing canvas LRU. Whichever side finishes second adds them
+  // to the other side, without repainting its streets or fetching data.
+  function paintBuildings(p, buildings) {
+    const x0 = p.i * T, z0 = p.j * T, x1 = x0 + T, z1 = z0 + T;
+    const all = new Path2D();
+    let edges = null;
+    let minI = p.i, minJ = p.j, maxI = p.i, maxJ = p.j;
+    if (buildings) for (const b of buildings) {
+      footprint(all, b);
+      const a = b.p;
+      let crosses = false;
+      for (let n = 0; n < a.length; n += 2) {
+        if (a[n] < x0) { minI = p.i - 1; crosses = true; }
+        if (a[n] > x1) { maxI = p.i + 1; crosses = true; }
+        if (a[n+1] < z0) { minJ = p.j - 1; crosses = true; }
+        if (a[n+1] > z1) { maxJ = p.j + 1; crosses = true; }
+      }
+      if (crosses) footprint(edges ||= new Path2D(), b);
+    }
+    p.g.fillStyle = BLD;
+    p.g.fill(all);
+    p.edges = edges && { path: edges, minI, maxI, minJ, maxJ };
+    for (let i = p.i - 1; i <= p.i + 1; i++) for (let j = p.j - 1; j <= p.j + 1; j++) {
+      const near = pieces.get(key(i,j));
+      if (!near?.detail || near === p || near.blank) continue;
+      const e = near.edges;
+      if (e && p.i >= e.minI && p.i <= e.maxI && p.j >= e.minJ && p.j <= e.maxJ) p.g.fill(e.path);
+      if (edges && i >= minI && i <= maxI && j >= minJ && j <= maxJ) {
+        near.g.fillStyle = BLD; near.g.fill(edges);
+      }
+    }
+  }
   function paintDetail(p, d) {
     const g = p.g;
     paintBase(p);
     // areas (parks, forest, water, plazas, piers)
+    // Batch consecutive like-coloured parcels, keeping the painter's
+    // order where fields, pitches and water features overlap.
+    let parcels = null, last = '';
     if (d.areas) for (const a of d.areas) {
       const col = AREA[a.k]; if (!col || !a.p || a.p.length < 6) continue;
-      const pa = new Path2D(); poly(pa, a.p); pa.closePath(); g.fillStyle = col; g.fill(pa);
+      if (col !== last) {
+        if (parcels) g.fill(parcels);
+        parcels = new Path2D(); g.fillStyle = last = col;
+      }
+      footprint(parcels, a);
     }
+    if (parcels) g.fill(parcels);
     // roads: one stroke per colour and width
     g.lineCap = g.lineJoin = 'round';
     const buckets = new Map();
@@ -116,15 +163,10 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     const order = [...buckets.values()].sort((a, b) => a.ord - b.ord || a.w - b.w);
     let reset = false;
     for (const b of order) { g.strokeStyle = b.col; g.lineWidth = b.w; g.stroke(b.path); if (g.strokeStyle !== b.col) reset = true; }   // (a style that does not read back: the context was reset under us, the owner's phone drew such roads black)
-    // buildings
-    if (d.buildings && d.buildings.length) {
-      const bp = new Path2D();
-      for (const b of d.buildings) { if (b.p.length < 6) continue; poly(bp, b.p); bp.closePath(); }
-      g.fillStyle = BLD; g.fill(bp);
-    }
+    paintBuildings(p,d.buildings);
     if (reset || g.lineWidth === 1 && order.length && order[order.length - 1].w !== 1 || (g.isContextLost && g.isContextLost())) { stats.resets++; p.tries = (p.tries || 0) + 1; p.detail = p.tries > 3; paintBase(p); return; }   // try again on a later frame, a few times
     p.detail = true; stats.detailed++;
-    if (isBlank(p)) verify(p);
+    verify(p);
   }
   function getPiece(i, j, make) {
     const k = key(i, j); let p = pieces.get(k);
@@ -197,21 +239,29 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
   function paintRoute(ctx, route, color, cx, cy, ca, sa, k) {
     if (route.length < 2) return;
     ctx.lineCap = ctx.lineJoin = 'round';
-    for (let pass = 0; pass < 2; pass++) {
-      ctx.strokeStyle = pass ? color : '#120a0e';
-      ctx.lineWidth = pass ? 4 : 7;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      if (route.i0 > 0) {
-        const dx = (route.px - car.x) * k, dz = (route.pz - car.z) * k;
-        ctx.lineTo(cx + dx * ca - dz * sa, cy + dx * sa + dz * ca);
+    // Build the centreline just once for both strokes. Ignore runs wholly
+    // outside one edge, retaining crossings and later re-entry on loops.
+    // cy is 60% of the cockpit screen height, 50% on the circular map.
+    const right = cx*2 + 6, bottom = cy*2 + 6;
+    let px = cx, py = cy, skipped = false;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    const first = route.i0 || 0;
+    for (let i = first ? first-1 : 0; i < route.length; i++) {
+      const dx = ((i < first ? route.px : route[i][0]) - car.x) * k;
+      const dz = ((i < first ? route.pz : route[i][1]) - car.z) * k;
+      const x = cx + dx * ca - dz * sa, y = cy + dx * sa + dz * ca;
+      if ((x < -6 && px < -6) || (y < -6 && py < -6) ||
+          (x > right && px > right) || (y > bottom && py > bottom)) skipped = true;
+      else {
+        if (skipped) ctx.moveTo(px, py);
+        ctx.lineTo(x, y);
+        skipped = false;
       }
-      for (let i = route.i0 || 0; i < route.length; i++) {
-        const dx = (route[i][0] - car.x) * k, dz = (route[i][1] - car.z) * k;
-        ctx.lineTo(cx + dx * ca - dz * sa, cy + dx * sa + dz * ca);
-      }
-      ctx.stroke();
+      px = x; py = y;
     }
+    ctx.strokeStyle = '#120a0e'; ctx.lineWidth = 7; ctx.stroke();
+    ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.stroke();
   }
 
   function paintArrow(ctx, x, y) {
@@ -284,6 +334,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     // a heading up map turning at that rate looks the same; twice a second for what the sum below cannot see, such as a marker changing colour or a move smaller than its steps;
     // and not at all while the picture would come out the same to the pixel (standing still): sameAsDrawn compares everything the picture is made of with what is on the canvas.
     sinceDraw += dt || 0.016;
+    if (sinceDraw < .03) return;   // no marker scan on frames between display updates
     let sig = Math.round(car.x * 4) * 1.7 + Math.round(car.z * 4) * 2.3 + Math.round(viewTh() * 200) * 31 + Math.round(zoom * 500) * 97 + mapRoute.length + (mapRoute.i0 || 0) + followRoute.length * 7 + (followRoute.i0 || 0) * 13 + pinRoute.length * 3 + (pinRoute.i0 || 0) * 5;
     for (const m of mapMarkers) sig += m.x * 0.7 + m.z * 1.3 + (m.size || 0);
     if (sinceDraw < (sig !== lastSig ? 0.03 : 0.5)) return;
@@ -303,30 +354,29 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     // screen space: rotate each offset by the same angle as the map (heading up), scale like the map.
     // Off-map markers are pinned to the rim so the direction still reads.
     const a = viewTh() - Math.PI, ca = Math.cos(a), sa = Math.sin(a), k = zoom;
-    const drawRoute = (route, color) => {
-      if (route.length < 2) return;
+    if (mapRoute.length > 1 || followRoute.length > 1 || pinRoute.length > 1) {
       mini.save(); mini.beginPath(); mini.arc(W / 2, W / 2, W / 2, 0, Math.PI * 2); mini.clip();
-      paintRoute(mini, route, color, W / 2, W / 2, ca, sa, k);
+      paintRoute(mini, pinRoute, '#ffc93c', W / 2, W / 2, ca, sa, k);   // the player's own pin: gold, under everything (a mission's way hides it anyway, src/guide/map-pin.js)
+      paintRoute(mini, followRoute, '#00c8f0', W / 2, W / 2, ca, sa, k);   // a player we follow: blue, under a mission's pink
+      paintRoute(mini, mapRoute, '#e8559a', W / 2, W / 2, ca, sa, k);
       mini.restore();
-    };
-    drawRoute(pinRoute, '#ffc93c');   // the player's own pin: gold, under everything (a mission's way hides it anyway, src/guide/map-pin.js)
-    drawRoute(followRoute, '#00c8f0');   // a player we follow: blue, under a mission's pink
-    drawRoute(mapRoute, '#e8559a');
-    let near = null, nearD = 1e9;   // the nearest other player on the map: its name is written beside it when the map is big enough to read it
+    }
+    let near = null, nearD = 1e9, nx, ny;   // the nearest other player on the map: its name is written beside it when the map is big enough to read it
     for (const m of mapMarkers) {
       const dx = (m.x - car.x) * k, dz = (m.z - car.z) * k;
       let px = dx * ca - dz * sa, pz = dx * sa + dz * ca;
-      const r = Math.hypot(px, pz), rim = W / 2 - 8, off = r > rim;
+      const rim = W / 2 - 8, r2 = dx * dx + dz * dz, off = r2 > rim * rim;
       if (off && NO_RIM.has(m.icon)) continue;
+      const r = Math.sqrt(r2);
       if (off) { px *= rim / r; pz *= rim / r; }
       // another player's ring grows as the player comes near: 3.5 px (200 px canvas) from 400 m out, 6.5 px inside 40 m, never more, so it stays a thin ring round the arrow and clear of a mission mark
-      const rs = m.player ? 3.5 + 3 * Math.min(1, Math.max(0, (400 - Math.hypot(m.x - car.x, m.z - car.z)) / 360)) : m.size || 5;
+      const rs = m.player ? 3.5 + 3 * Math.min(1, Math.max(0, (400 - r / k) / 360)) : m.size || 5;
       drawMarker(W / 2 + px, W / 2 + pz, m, off, rs);
-      if (m.player && !off && r < nearD) { nearD = r; near = [m, W / 2 + px, W / 2 + pz]; }
+      if (m.player && !off && r < nearD) { nearD = r; near = m; nx = W / 2 + px; ny = W / 2 + pz; }
     }
     // On a phone the map is about 98 px wide, a 200 px canvas shown at half size: a name would be 5 px tall. So there it is the dot only; from 150 px up, the nearest player gets a name.
-    if (near && near[0].name && canvas.clientWidth >= 150) {
-      const [m, x, y] = near; mini.font = "700 12px 'Barlow Condensed', system-ui, sans-serif"; mini.textBaseline = 'middle'; mini.lineJoin = 'round';
+    if (near && near.name && canvas.clientWidth >= 150) {
+      const m = near, x = nx, y = ny; mini.font = "700 12px 'Barlow Condensed', system-ui, sans-serif"; mini.textBaseline = 'middle'; mini.lineJoin = 'round';
       const w = mini.measureText(m.name).width, left = x + 12 + w > W - 6; mini.textAlign = left ? 'right' : 'left';
       const tx = left ? x - 12 : x + 12; mini.lineWidth = 3.5; mini.strokeStyle = 'rgba(11,7,9,.85)'; mini.strokeText(m.name, tx, y); mini.fillStyle = '#e8fbff'; mini.fillText(m.name, tx, y); mini.textAlign = 'start';
     }

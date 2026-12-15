@@ -13,6 +13,7 @@
 //   map.applyLang()              the language changed
 // spots: [{ name, x, z, q }], quarters: [{ name, x, z }], getEvents(): [{ id, kind, name, x, z, night? }], getCar(): { x, z, th } | null.
 
+import { footprint } from './map-footprints.js';
 import { drawIcon, ICON_COLOR } from './map-icons.js';   // the same icons as the minimap
 import { vp } from '../core/viewport.js';
 import { SUCA_TAGS } from '../progress/suca-tags.js';   // the 800 wall tags (src/progress/suca.js), shown on demand   // the quarter that has its eyes on you, filled (the same as on the minimap)
@@ -83,7 +84,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   let showTags = false;   // off until asked for: 800 of them; SUCA and 800A are one layer (the owner, 9 Dec 2026). The saved value was [SUCA, 800A]: either one on turns the layer on
   try { const v = JSON.parse(localStorage.getItem(TAG_KEY) || '[]'); showTags = v[0] === 1 || v[1] === 1; } catch (e) { /* private mode */ }
   const pins = []; // reused: { x, z, kind: 'spot'|'event', ref }
-  let M = null, landPath = null, terrain = null, terrainJob = null, built = null, data = null, loading = false, bldPath = null, haveBld = false;
+  let M = null, landPath = null, terrain = null, terrainJob = null, built = null, data = null, loading = false, haveBld = false;
   const roads = { a: null, b: null, c: null }, areas = {};
 
   // ---------- data: coast and terrain from the manifest ----------
@@ -142,12 +143,19 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   }
 
   // ---------- data: roads, areas, built-up haze ----------
+  function bounds() { return { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity }; }
+  function extend(c, x, z) {
+    c.x0 = Math.min(c.x0, x); c.z0 = Math.min(c.z0, z);
+    c.x1 = Math.max(c.x1, x); c.z1 = Math.max(c.z1, z);
+  }
   function cellsOf(list, q) {
     const m = new Map();
     for (const a of list) {
       const n = a[0], p = new Float32Array(2 * n); let x = a[1] * q, z = a[2] * q; p[0] = x; p[1] = z;
       for (let j = 1; j < n; j++) { x += a[1 + 2 * j] * q; z += a[2 + 2 * j] * q; p[2 * j] = x; p[2 * j + 1] = z; }
-      const key = ckey(Math.floor(x / CELL), Math.floor(z / CELL)); let c = m.get(key); if (!c) m.set(key, c = { list: [], path: null }); c.list.push(p);
+      const key = ckey(Math.floor(x / CELL), Math.floor(z / CELL)); let c = m.get(key); if (!c) m.set(key, c = { ...bounds(), list: [], path: null });
+      for (let i = 0; i < p.length; i += 2) extend(c, p[i], p[i+1]);
+      c.list.push(p);
     }
     return m;
   }
@@ -177,13 +185,23 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
       for (let i = 0; i < n; i++) { const v = Math.sqrt(a[i]); if (v < 0.02) continue; const o = i * 4; d[o] = C.haze[0]; d[o + 1] = C.haze[1]; d[o + 2] = C.haze[2]; d[o + 3] = Math.round(v * 0.62 * 255); }
       c.getContext('2d').putImageData(id, 0, 0); built = { c, x: b.x0, z: b.z0, w: b.nx * b.s, h: b.nz * b.s };
       dirty = true; schedule();
-      setTimeout(centroBuildings, 300); // the one big Path2D, built now rather than in the frame that first needs it
+      setTimeout(centroBuildings, 300);
     }).catch(e => { loading = false; console.warn('[startmap] data', e); });
   }
-  function centroBuildings() { // the centro's own footprints (D.buildings), one Path2D
-    if (bldPath || !D || !D.buildings) return;
-    bldPath = new Path2D();
-    for (const b of D.buildings) { const p = b.p; if (!p || p.length < 6) continue; bldPath.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) bldPath.lineTo(p[i], p[i + 1]); bldPath.closePath(); }
+  // At street scale, drawing every one of the centre's 5,775 footprints
+  // for a view of Mondello is wasteful. Keep complete buildings together
+  // and check the true extents of each batch, including cross-tile walls.
+  const blocks = new Map();
+  function centroBuildings() {
+    if (haveBld || !D || !D.buildings) return;
+    for (const b of D.buildings) {
+      const p = b.p; if (!p || p.length < 6) continue;
+      const key = ckey(Math.floor(p[0] / 250), Math.floor(p[1] / 250));
+      let c = blocks.get(key);
+      if (!c) blocks.set(key, c = { ...bounds(), path: new Path2D() });
+      for (let i = 0; i < p.length; i += 2) extend(c, p[i], p[i+1]);
+      footprint(c.path, b);
+    }
     haveBld = true;
   }
 
@@ -228,9 +246,14 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     g.lineWidth = 3.5; g.strokeStyle = C.halo; g.strokeText(str, x, y); g.fillStyle = fill; g.fillText(str, x, y);
     return true;
   }
+  function visible(c, pad) {
+    return c.x0 <= vx + W / (2*k) + pad && c.x1 >= vx - W / (2*k) - pad &&
+      c.z0 <= vz + H / (2*k) + pad && c.z1 >= vz - H / (2*k) - pad;
+  }
   function visibleCells(map, fn, margin) {
     const x0 = vx - W / 2 / k - margin, x1 = vx + W / 2 / k + margin, z0 = vz - H / 2 / k - margin, z1 = vz + H / 2 / k + margin;
-    for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) { const c = map.get(ckey(cx, cz)); if (c) fn(c); }
+    const pad = g.lineWidth / 2 + 1 / k;
+    for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) { const c = map.get(ckey(cx, cz)); if (c && visible(c, pad)) fn(c); }
   }
   const PIN = (() => { const p = new Path2D(); p.moveTo(0, 0); p.bezierCurveTo(-5, -8, -9, -12, -9, -17); p.arc(0, -17, 9, Math.PI, 0); p.bezierCurveTo(9, -12, 5, -8, 0, 0); p.closePath(); return p; })();
 
@@ -238,16 +261,19 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   function drawPinRoute() {
     if (!inGame()) return;
     const r = pin.route, car = getCar();
-    let pts = null;
-    if (preview) pts = preview;
-    else if (r.length > 1) { pts = [car.x, car.z]; if (r.i0 > 0) pts.push(r.px, r.pz); for (let i = r.i0 || 0; i < r.length; i++) pts.push(r[i][0], r[i][1]); }
-    if (!pts || pts.length < 4) return;
+    if (preview ? preview.length < 4 : r.length < 2) return;
     g.lineCap = g.lineJoin = 'round';
-    for (const [w, col] of [[8, '#1a0e14'], [4.5, '#ffc93c']]) {
-      g.lineWidth = w / k; g.strokeStyle = col; g.beginPath(); g.moveTo(pts[0], pts[1]);
-      for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
-      g.stroke();
+    g.beginPath();
+    if (preview) {
+      g.moveTo(preview[0],preview[1]);
+      for (let i = 2; i < preview.length; i += 2) g.lineTo(preview[i],preview[i+1]);
+    } else {
+      g.moveTo(car.x,car.z);
+      if (r.i0 > 0) g.lineTo(r.px,r.pz);
+      for (let i = r.i0 || 0; i < r.length; i++) g.lineTo(r[i][0],r[i][1]);
     }
+    g.lineWidth = 8 / k; g.strokeStyle = '#1a0e14'; g.stroke();
+    g.lineWidth = 4.5 / k; g.strokeStyle = '#ffc93c'; g.stroke();
   }
   function drawRoads(tier, cas, fill, wM, minPx) {
     const m = roads[tier]; if (!m) return;
@@ -278,7 +304,11 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
       if (terrain) { g.imageSmoothingEnabled = true; g.drawImage(terrain.c, terrain.x, terrain.z, terrain.w, terrain.h); }
       g.restore();
     }
-    if (k > 0.2) { centroBuildings(); if (bldPath) { g.fillStyle = C.bld; g.fill(bldPath); } }
+    if (k > .2) {
+      centroBuildings();
+      g.fillStyle = C.bld;
+      for (const c of blocks.values()) if (visible(c, 1/k)) g.fill(c.path);
+    }
     if (roads.c && k >= 0.1) drawRoads('c', C.roadC[0], C.roadC[1], 4.5, 1.1);
     if (roads.b && k >= 0.035) drawRoads('b', C.roadB[0], C.roadB[1], 9, 1.5);
     if (roads.a) drawRoads('a', C.roadA[0], C.roadA[1], 14, 2.4);
@@ -408,12 +438,32 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   }
 
   // Other players, everybody online (src/online/online.js asks the relay for the roster while this map is open): the ones we hold at their exact place, the others at their 50 m square. Without a roster answer, only the ones we hold. A cyan ring like the minimap's, the name beside it (canvas text only: the names come from strangers).
+  // Poll the roster at the same cadence even while it is empty. Keep a
+  // snapshot of the visible rings so a stationary lobby doesn't repaint
+  // the city and the last ring disappears when its player disconnects.
+  let roster = [];
+  const drawnPlayers = [];
+  function pollPlayers() {
+    if (!shown || !getPlayers) return;
+    roster = getPlayers() || [];
+    let i = 0;
+    for (const p of roster) {
+      const x = sx(p.x), y = sy(p.z);
+      if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+      if (drawnPlayers[i++] !== p.x || drawnPlayers[i++] !== p.z || drawnPlayers[i++] !== p.name) { mark(); return; }
+    }
+    if (i !== drawnPlayers.length) mark();
+  }
   function drawPlayers() {
-    const list = getPlayers && getPlayers(); if (!list || !list.length) return;
-    for (const p of list) {
+    drawnPlayers.length = 0;
+    const c = getCar && getCar();
+    for (const p of roster) {
       const x = sx(p.x), y = sy(p.z); if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
-      const c = getCar && getCar(), d = c ? Math.hypot(p.x - c.x, p.z - c.z) : 1e9, rr = 6 + 3.5 * clamp((500 - d) / 460, 0, 1);   // 6 px from 500 m out, 9.5 px inside 40 m (the lapa's own arrow stays visible through the ring)
-      g.lineWidth = rr * 0.9 + 1; g.strokeStyle = '#0b0709'; g.beginPath(); g.arc(x, y, rr, 0, 7); g.stroke(); g.lineWidth = rr * 0.5 + 1; g.strokeStyle = '#00e1ff'; g.beginPath(); g.arc(x, y, rr, 0, 7); g.stroke();
+      drawnPlayers.push(p.x,p.z,p.name);
+      const d = c ? Math.hypot(p.x - c.x, p.z - c.z) : 1e9, rr = 6 + 3.5 * clamp((500 - d) / 460, 0, 1);
+      g.beginPath(); g.arc(x, y, rr, 0, 7);
+      g.lineWidth = rr * .9 + 1; g.strokeStyle = '#0b0709'; g.stroke();
+      g.lineWidth = rr * .5 + 1; g.strokeStyle = '#00e1ff'; g.stroke();
       g.textAlign = x > W - 120 ? 'right' : 'left'; text(String(p.name || '').slice(0, 16), x + (x > W - 120 ? -14 : 14), y, 16, 700, '#04566b'); g.textAlign = 'center';
     }
   }
@@ -449,7 +499,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   function frame() {
     raf = 0; if (!shown) return;
     if (!M) prepManifest();
-    if (terrainJob) { if (terrainJob(5)) { terrainJob = null; } dirty = true; }
+    if (terrainJob && terrainJob(5)) { terrainJob = null; dirty = true; }
     if (M && !data) load();
     if (data && !haveBld) centroBuildings();
     if (dirty) draw();
@@ -650,7 +700,9 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   return {
     show() {
       shown = true; closePop(); cv.style.opacity = '0';   // (again: the canvas was emptied by hide(); the next whole frame shows it)
-      clearInterval(playersT); playersT = setInterval(() => { if (shown && getPlayers && getPlayers().length) mark(); }, 700);   // the others keep moving while this is open
+      clearInterval(playersT);
+      roster = getPlayers?.() || [];
+      playersT = setInterval(pollPlayers, 700);
       events = (getEvents && getEvents()) || []; buildPins(); buildThings();
       prepManifest(); applyLang(); load();
       // the screen may still be hidden or mid-transition when this runs: fit and centre only once the map has a real size
@@ -658,7 +710,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
       const place = () => { W = 0; resize(); if (!W && shown && tries++ < 60) { requestAnimationFrame(place); return; } limits(); if (!restoreView()) fit(); clampView(); mark(); };
       place();
     },
-    hide() { if (shown && W) saveView(); shown = false; clearInterval(playersT); closePop(); toggleLegend(false); if (raf) { cancelAnimationFrame(raf); raf = 0; } cv.width = cv.height = 1; ov.style.display = 'none'; ovOn = false; },   // a full-screen canvas is 15 MB at pixel ratio 2: show() sizes it again
+    hide() { if (shown && W) saveView(); shown = false; clearInterval(playersT); roster = []; drawnPlayers.length = 0; closePop(); toggleLegend(false); if (raf) { cancelAnimationFrame(raf); raf = 0; } cv.width = cv.height = 1; ov.style.display = 'none'; ovOn = false; },   // a full-screen canvas is 15 MB at pixel ratio 2: show() sizes it again
     resize,
     applyLang,
     bar,   // Legenda | zoom: src/ui/ui.js puts it in the menu's top row
