@@ -49,14 +49,12 @@ try {
       if (packing) for (const o of lean.debug.leaves()) {
         if (far ? !o.name.startsWith('far_') : !o.name.startsWith('terrain_') || o.userData.cut || !o.userData.leanRuns) continue;
         const geometry = o.geometry;
-        for (const key of far ? ['color','normal'] : ['color']) {
-          const prior = geometry.attributes[key];
-          const values = window.pack(prior.array, key === 'normal');
-          if (values === prior.array) continue;
-          const current = new prior.constructor(values, 3, true);
-          saved += prior.array.byteLength - values.byteLength;
-          grids.push({ geometry, prior, current, key, attr: geometry.index });
-        }
+        const prior = geometry.attributes.color;
+        const values = window.pack(prior.array, false);
+        if (values === prior.array) continue;
+        const current = new prior.constructor(values, 3, true);
+        saved += prior.array.byteLength - values.byteLength;
+        grids.push({ geometry, prior, current, attr: geometry.index });
       }
       const data = strips || packing ? [] : lean.debug.leaves().filter(o => /^(hills|far)_/.test(o.name) && o.userData.leanRuns).map(o => {
         const u = o.userData, coarse = o.name.startsWith('far_'), box = u.leanBox;
@@ -96,7 +94,7 @@ try {
           const old = pass !== 1;
           for (const g of grids) {
             if (packing) {
-              g.geometry.attributes[g.key] = old ? g.prior : g.current;
+              g.geometry.attributes.color = old ? g.prior : g.current;
               continue;
             }
             g.attr.array.set(old ? g.prior : g.current);
@@ -118,7 +116,7 @@ try {
         }
       }
       r.renderBufferDirect = original;
-      return { before, after, changed, max, unstable, saved, coarse: strips || packing ? new Set(grids.map(g => g.attr)).size : data.filter(d=>d.coarse).length };
+      return { before, after, changed, max, unstable, saved, coarse: strips || packing ? grids.length : data.filter(d=>d.coarse).length };
     }, air, strips, packing, far);
     assert.deepEqual(errors, []);
     console.log(at, JSON.stringify(result));

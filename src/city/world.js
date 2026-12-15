@@ -413,10 +413,10 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const idx = new Uint16Array((vx - 1) * (vz - 1) * 6);
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      // Match the hill format. Position and the mutable hole index stay exact.
-      const normal = pack ? compactUnit16(nor, true) : nor;
+      // Preserve the smooth normals used for faceting and rock shading.
+      // Quantising them produced isolated lighting jumps over Foro Italico.
       const color = pack ? compactUnit16(col, false) : col;
-      geo.setAttribute('normal', new THREE.BufferAttribute(normal, 3, normal !== nor));
+      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       geo.setAttribute('color', new THREE.BufferAttribute(color, 3, color !== col));
       geo.setIndex(new THREE.BufferAttribute(idx, 1));
       geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(F.x0 + (ci0 + ci1) / 2 * s, 100, F.z0 + (cj0 + cj1) / 2 * s), Math.hypot(vx, vz) * s * 0.75 + 800);

@@ -26,10 +26,13 @@ export function cassaroContact(car, vehicle, onFoot) {
 const sky = { value: null };
 const origin = { value: new THREE.Vector2(1e6, 1e6) };
 const loader = new THREE.TextureLoader();
-let pending = null, retryAt = 0, failedKey = null, candidate = null, settled = 0;
+// A turn back across the boundary does not cancel a browser image load.
+// Track its request independently of which square the player wants now.
+const loading = new Set(), retryAt = new Map();
+let candidate = null, settled = 0;
 function updateSky(x, z) {
   if (Math.abs(x-origin.value.x) <= 535 && Math.abs(z-origin.value.y) <= 535) {
-    candidate = pending = null;
+    candidate = null;
     return;
   }
   const i = Math.round(x/1000), j = Math.round(z/1000), key = i*100+j;
@@ -37,14 +40,16 @@ function updateSky(x, z) {
   if (candidate !== key) {
     candidate = key;
     settled = 0;
-    pending = null;
   }
   if (settled < 6) { settled++; return; }
-  if (pending === key || !SKY_PAGES.has(key) || (key === failedKey && performance.now() < retryAt)) return;
-  pending = key;
+  if (loading.has(key) || !SKY_PAGES.has(key)) return;
+  const retry = retryAt.get(key);
+  if (retry && performance.now() < retry) return;
+  loading.add(key);
   loader.load(assetUrl('textures/detail/sky/' + i + '_' + j + '.webp'), t => {
-    if (pending !== key) { t.dispose(); return; }
-    pending = failedKey = null;
+    loading.delete(key);
+    retryAt.delete(key);
+    if (candidate !== key) { t.dispose(); return; }
     t.flipY = false;
     t.generateMipmaps = false;
     t.minFilter = THREE.LinearFilter;
@@ -52,10 +57,8 @@ function updateSky(x, z) {
     sky.value = t;
     origin.value.set(i*1000, j*1000);
   }, undefined, () => {
-    if (pending !== key) return;
-    pending = null;
-    failedKey = key;
-    retryAt = performance.now() + 10000;
+    loading.delete(key);
+    retryAt.set(key, performance.now() + 10000);
   });
 }
 
