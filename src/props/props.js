@@ -3964,7 +3964,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
       const wild = (x, z) => { const th = oldCity(x, z) ? 0.62 : builtUp(x, z) > 0.6 ? 0.52 : 0.43; return Math.max(0, Math.min(1, (negl(x, z) - th) / 0.16)); };   // 0 = tended, 1 = overgrown
       const SPR_LOW = ['spr_grass', 'spr_grass_b', 'spr_grass_b', 'spr_oats', 'spr_grass', 'spr_weed', 'spr_daisies', 'spr_grass_b'];
       // a line of clumps from (ax, az) along (dx, dz) of length L, pushed o0..o1 to the side (nx, nz): runs of touching tufts, gaps between, thicker where it is wilder
-      const line = (ax, az, dx, dz, L, nx, nz, o0, o1, sz, seed, ok, wide) => {
+      const line = (ax, az, dx, dz, L, nx, nz, o0, o1, sz, seed, ok, wide, palette) => {
         for (let t = 0.2 + hash3(ax * 0.37, az * 0.53, seed) * 0.8, k = 0; t < L - 0.15; k++) {
           const x0 = ax + dx * t / L, z0 = az + dz * t / L, w = wild(x0, z0);
           if (w <= 0) { t += 2.5; continue; }
@@ -3972,7 +3972,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
           if (run < 0.62 - 0.3 * w) { t += 0.9; continue; }
           const h1 = hash3(ax * 0.41 + k, az * 0.67, seed + 0.3), h2 = hash3(ax * 0.23, az * 0.89 + k, seed + 1.7), h3 = hash3(k * 1.9, ax - az, seed + 2.1);
           const big = h3 > 0.955 && w > 0.5 && sz > 0.6;                     // in the worst stretches a real one: ailanthus or fig sapling, fennel, a bush
-          const kind = sprPick(big ? SPR_WALL : h3 < 0.2 ? SPR_CRACK : SPR_LOW, hash3(k * 0.7 + ax, az * 0.37, seed + 3.4)), kk = big ? 0.45 + 0.3 * h2 : sz * (0.6 + 0.5 * w * h1 + 0.35 * h2 * h2);
+          const kind = sprPick(palette || (big ? SPR_WALL : h3 < 0.2 ? SPR_CRACK : SPR_LOW), hash3(k * 0.7 + ax, az * 0.37, seed + 3.4)), kk = big ? 0.45 + 0.3 * h2 : sz * (0.6 + 0.5 * w * h1 + 0.35 * h2 * h2);
           // out from the line by a third of the plant's own width as well: the card turns to the camera, and seen along a wall a plant nearer than that was cut by the wall face
           const o = o0 + (o1 - o0) * h2 + (wide ? 0.33 * SPRITES[kind][2] * kk : 0), x = x0 + nx * o, z = z0 + nz * o;
           t += 0.3 + h1 * 0.55;                                              // close enough to touch: a clump, not a row of single plants
@@ -4007,7 +4007,9 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
           let nx = dz / L, nz = -dx / L; const mx = a[0] + dx / 2, mz = a[1] + dz / 2;
           if (!kerbed(mx + nx * 0.6, mz + nz * 0.6)) { nx = -nx; nz = -nz; if (!kerbed(mx + nx * 0.6, mz + nz * 0.6)) continue; }   // which side the pavement is
           line(a[0], a[1], dx, dz, L, nx, nz, 0.3, 0.5, 0.7, 51, kerbed);
-          line(a[0], a[1], dx, dz, L, -nx, -nz, 0.05, 0.14, 0.42, 55, null);   // and small tufts in the gutter joint, fewer (its own run noise)
+          // Only low tufts can grow in the gutter joint, never the wall
+          // saplings. Max card height 1.6 m × .25 × 1.45 = .58 m.
+          line(a[0], a[1], dx, dz, L, -nx, -nz, 0.05, 0.14, 0.25, 55, null, false, SPR_LOW);
         }
       }
       if (S.green.length) { const lawn = lawnMask || (yield* rasterMaskIter([S.green], S.aoi, 1)), LT = 2.6;   // the lawns, medians and planted strips: daisies and long grass
