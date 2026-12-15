@@ -3,11 +3,13 @@
 // scooter that used to drop the rest was taken out: it confused the players.) One event type, many places (src/events/event-places.js FOOD_PLACES), each with its
 // own item. Items are one InstancedMesh with a light column each.
 // createFood(X) -> { start(slot), update(dt), stop(), active() }
+import { showPickups, hidePickups } from './pickup-batch.js';
 import * as THREE from 'three';
 import { PAY_X } from '../progress/economy.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FOOD } from '../../assets/missions/lines.js';
 import { esc } from '../core/esc.js';
+import { foodMaterial, finishFood } from './food-finish.js';
 import { FOOD_ART } from './item-art.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -39,20 +41,9 @@ export function createFood(X) {
   let e = null;                                                 // the running event
   const beamGeo = new THREE.CylinderGeometry(0.3, 0.5, 60, 8, 1, true).translate(0, 30, 0);
   const beamMat = new THREE.MeshBasicMaterial({ color: '#ffd24a', transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, fog: false });
-  const itemMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  let itemMat;
   const homeBeacon = X.makeBeacon('#6bbf59', 8); homeBeacon.beam.scale.set(0.35, 1, 0.35);
-  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 
-  function setItems(meshItems, beams, list) {
-    for (let i = 0; i < list.length; i++) {
-      const it = list[i];
-      if (it.got) { _m.makeScale(0, 0, 0); meshItems.setMatrixAt(i, _m); beams.setMatrixAt(i, _m); continue; }
-      const t = X.now() + it.ph, y = it.y + Math.sin(t * 2.4) * 0.14;
-      _q.setFromAxisAngle(_up, t * 1.6); _p.set(it.x, y, it.z); _m.compose(_p, _q, _s); meshItems.setMatrixAt(i, _m);
-      _p.set(it.x, it.y - 0.6, it.z); _q.identity(); _m.compose(_p, _q, _s); beams.setMatrixAt(i, _m);
-    }
-    meshItems.instanceMatrix.needsUpdate = true; beams.instanceMatrix.needsUpdate = true;
-  }
   function addItem(x, z, list) {
     const y = groundAt(x, z), it = { x, z, y, ph: Math.random() * 6, got: false, marker: X.addMarker(x, z, '#ffd24a', 5, 'diamond') };
     const i = list.length; list.push(it); return i;
@@ -60,13 +51,14 @@ export function createFood(X) {
   function start(slot) {
     const P = slot.food, item = X.ITEMS[slot.item], H = X.HUNT[slot.pid];
     e = { slot, P, item, phase: 'hunt', left: HUNT_TIME, items: [], got: 0, huntGot: 0, cap: HUNT_N, t: 0, thanks: 0, restT: 0 };
-    e.mesh = new THREE.InstancedMesh(FOOD_ART[slot.item] ? FOOD_ART[slot.item]() : itemGeo(item.shape, item.c[0], item.c[1]), itemMat, HUNT_N);
+    const source = FOOD_ART[slot.item] ? FOOD_ART[slot.item]() : itemGeo(item.shape, item.c[0], item.c[1]);
+    itemMat ||= foodMaterial();
+    e.mesh = new THREE.InstancedMesh(finishFood(source, slot.item), itemMat, HUNT_N);
     e.beams = new THREE.InstancedMesh(beamGeo, beamMat, HUNT_N);
     e.mesh.frustumCulled = e.beams.frustumCulled = false; e.beams.renderOrder = 5;
-    e.mesh.count = e.beams.count = 0;
+    hidePickups(e);
     scene.add(e.mesh, e.beams);
     for (let k = 0; k + 1 < H.hunt.length && e.items.length < HUNT_N; k += 2) addItem(H.hunt[k], H.hunt[k + 1], e.items);
-    e.mesh.count = e.beams.count = e.items.length;
     e.total = e.items.length;
     X.calls.hideBeacon();
     X.setPhase('hunt'); X.seek(e.items);   // the way to the nearest one, on the road and on the map (src/events/missions.js seek)
@@ -83,7 +75,7 @@ export function createFood(X) {
     for (const it of e.items) if (!it.got && it.marker) { X.dropMarker(it.marker); it.marker = null; }
     // what is left on the road is gone
     for (const it of e.items) if (!it.got) it.got = true;
-    setItems(e.mesh, e.beams, e.items);
+    hidePickups(e);
     if (e.got === 0) { say(pick(FOOD.none)[0], () => ({ x: e.slot.kerb.x, y: groundAt(e.slot.kerb.x, e.slot.kerb.z) + 2, z: e.slot.kerb.z }), 0); finish(false); return; }
     X.guide.to(e.slot.x, e.slot.z);   // the way back to the vendor, worked out from where the car is (the hunt before it has no route)
     homeBeacon.set(e.slot.x, e.slot.z); homeBeacon.show(true); e.homeMarker = X.addMarker(e.slot.x, e.slot.z, '#6bbf59', 8, 'target');
@@ -128,10 +120,10 @@ export function createFood(X) {
   function update(dt) {
     if (!e) return;
     e.t += dt;
-    if (e.phase !== 'done') { collect(); setItems(e.mesh, e.beams, e.items); }
     if (e.phase === 'hunt') {
+      collect(); showPickups(e, X.now());
       e.left -= dt;
-      const rest = e.items.filter(i => !i.got).length;
+      const rest = e.total - e.got;
       if (e.left <= 0 || (e.huntGot >= HUNT_N && rest === 0)) { startReturn(); return; }
       const nl = X.seekAt() || nearestLeft(); X.aim(nl.x, nl.z, true);
       const m = Math.max(0, e.left);
