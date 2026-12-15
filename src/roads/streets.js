@@ -2,6 +2,7 @@
 // Moved out of main.js so the centro map (D.streets) and the streamed world tiles (src/city/world.js) build the same way.
 // buildStreets(streets, opts) returns a Group; streetsIter is the same thing as a generator that yields every few polygons,
 // so the world streamer can spread a tile over several frames.
+import { altofonteAsphalt } from './altofonte.js';
 import { marketAsphalt } from './peranni-asphalt.js';
 import { repairedPaving } from './monreale-paving.js';
 import { surfStreet } from '../render/city-surface.js';
@@ -298,6 +299,8 @@ function layerMaterial(layer, offset, gardens) {
 let curbMat = null;
 const WHITE = new THREE.Color(1, 1, 1);
 
+const asphaltRepairs = (x, z) => marketAsphalt(x, z) || altofonteAsphalt(x, z);
+
 // opts: layers (names to build, default all of LAYERS), curbs (default true), offset (depth offset for streamed tiles).
 export function* streetsIter(streets, group, opts = {}) {
   const layers = opts.layers || Object.keys(LAYERS), offset = !!opts.offset, dmax = opts.drape || DRAPE_MAX, chunk = opts.chunk === undefined ? 250 : opts.chunk; // opts.drape: longest triangle edge (m); streamed tiles use more
@@ -310,7 +313,7 @@ export function* streetsIter(streets, group, opts = {}) {
   for (const layer of layers) {
     // Repair only the rendered surface in its original material pass.
     // The raster inputs drive deterministic furniture, trees and traffic.
-    const patch = layer === 'paving' ? repairedPaving : layer === 'asphalt' ? marketAsphalt : null;
+    const patch = layer === 'paving' ? repairedPaving : layer === 'asphalt' ? asphaltRepairs : null;
     const extra = patch && streets.aoi && patch(streets.aoi[0], streets.aoi[1]);
     const polys = extra ? (streets[layer] || []).concat(extra) : streets[layer];
     if (!polys || !polys.length) continue;

@@ -21,6 +21,7 @@ import { sliceOver } from '../core/slice.js';
 import * as THREE from 'three';
 import { Buf, hooks } from '../core/core.js';
 import { TEX } from './streets.js';
+import { altofonteCrossings } from './altofonte.js';
 import { riverStrip } from './river-strip.js';
 import { concreteMaterial } from '../walls/wall-tex.js';
 import { RED_FOOT, footRed } from './foot-red.js';
@@ -1181,10 +1182,11 @@ function buildRoadDeck(st) {
   if (st.L > 34) {
     const bed = r.rv && st.bed !== undefined ? st.bed : null, np = Math.max(1, Math.round(st.L / 28));
     const cP = CONC.clone().multiplyScalar(tone * 1.05), cCap = new THREE.Color('#c6c1b6').multiplyScalar(tone);
+    const crossings = r.oc || altofonteCrossings(r.id) || [];
     let lastPier = -99;
     for (let i = 1; i < np; i++) {
       let s = st.L * i / np;
-      const blocked = (q, m = 3.2) => (r.oc || []).some((c, j) => Math.abs(q - c) < ((r.ud && r.ud[j] ? r.ud[j].w : 8) / 2 + m));
+      const blocked = (q, m = 3.2) => crossings.some((c, j) => Math.abs(q - c) < ((r.ud && r.ud[j] ? r.ud[j].w : 8) / 2 + m));
       if (arch && s > arch[0] - 5 && s < arch[1] + 5) continue;
       if (blocked(s)) {   // ... it moves to the nearest verge or median between the roads below, down to a strip 3.4 m wide (the 85 m of Via Basile over six carriageways of the Viale had no pier at all)
         let ok = false;
