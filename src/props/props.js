@@ -1088,17 +1088,59 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
 
   const mt = new MB();    // mattress leaning on a wall (wall at z=0, out +z)
   mt.frust(0, [-0.45, 0.5, 0.45, 0.7], 1.9, [-0.45, 0.05, 0.45, 0.25], C('#d8d0bb'), 0.85, 1);
-  for (const y of [0.4, 0.9, 1.4]) mt.face(C('#8c8470'), [[-0.45, y, 0.5 - y * 0.236 + 0.21], [0.45, y, 0.5 - y * 0.236 + 0.21], [0.45, y + 0.05, 0.5 - (y + 0.05) * 0.236 + 0.21], [-0.45, y + 0.05, 0.5 - (y + 0.05) * 0.236 + 0.21]], 1);
+  // Exposed piping follows the recline of the front panel.
+  const welt = C('#91876d');
+  function seam(x,y,w,h,col) {
+    const v=(a,b)=>[a,b,.706-b*(.45/1.9)];
+    mt.face(col,[v(x,y),v(x+w,y),v(x+w,y+h),v(x,y+h)]);
+  }
+  for(const x of [-.444,.422]) seam(x,.018,.022,1.864,welt);
+  for(const y of [.018,1.86]) seam(-.422,y,.844,.022,welt);
+  for(const y of [.54,1.28]) for(const x of [-.32,.19]) {
+    seam(x,y,.13,.046,welt);
+    seam(x+.018,y+.01,.094,.026,C('#bdb69e'));
+  }
   def('dump_mattress', mt);
-  const fr = new MB();    // dead fridge
-  fr.box(-0.32, 0, -0.32, 0.32, 1.65, 0.32, C('#e4e3dc'), 0.8, 1); fr.box(0.2, 0.9, 0.32, 0.26, 1.4, 0.38, C('#8a8a8a'), 1, 1, false); fr.box(-0.32, 1.1, 0.32, 0.32, 1.12, 0.325, C('#a9a8a0'), 1, 1, false);
+
+  const fr = new MB(), enamel=C('#e4e3dc'), seal=C('#514940');
+  fr.box(-.32,0,-.32,.32,1.63,.26,C('#c3beb3'),.63,1,false);
+  fr.box(-.316,.068,.26,.316,1.636,.278,seal,.67,1,false);
+  for(const [lo,hi,y] of [[.08,1.103,.73],[1.12,1.65,1.18]]) {
+    fr.frust(lo,[-.314,.278,.314,.342],hi,[-.314,.278,.314,.332],enamel,.84,1,false);
+    fr.box(.202,y,.33,.245,y+.235,.38,C('#666764'),.6,1);
+  }
+  for(let i=0;i<3;i++) {
+    const y=.012+.018*i;
+    fr.face(seal,[[-.26,y,.262],[.26,y,.262],[.26,y+.01,.262],[-.26,y+.01,.262]]);
+  }
   def('dump_fridge', fr);
-  const chr = new MB(), wd = C('#6d4c30');
-  chr.box(-0.22, 0.42, -0.22, 0.22, 0.47, 0.22, wd, 0.9, 1); chr.box(-0.22, 0.47, -0.22, 0.22, 0.95, -0.18, wd, 0.9, 1);
-  for (const [x, z] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) chr.box(x - 0.02, 0, z - 0.02, x + 0.02, 0.42, z + 0.02, wd, 1, 1, false);
+
+  const chr = new MB(), wd = C('#704632');
+  chr.frust(.414,[-.205,-.21,.205,.21],.466,[-.22,-.22,.22,.22],C('#90643c'),.68,1,false);
+  for(const x of [-.19,.19]){
+    for(const z of [-.19,.19]) chr.frust(0,[x-.014,z-.014,x+.014,z+.014],.414,[x-.022,z-.022,x+.022,z+.022],wd,.65,1,false);
+    chr.frust(.466,[x-.022,-.182,x+.022,-.14],.95,[x-.02,-.22,x+.02,-.18],wd,.81,1,false);
+  }
+  for(const y of [.65,.84]){
+    const z=-.16-.08*(y-.466);
+    chr.frust(y,[-.17,z-.013,.17,z+.013],y+.094,[-.17,z-.021,.17,z+.005],wd,.72,1);
+  }
   def('dump_chair', chr);
-  const sf = new MB(), fab = C('#7a3b3b');   // sofa on its back
-  sf.box(-0.9, 0.0, -0.4, 0.9, 0.45, 0.45, fab, 0.7, 1); sf.box(-0.9, 0.45, -0.4, 0.9, 0.9, -0.2, fab, 0.8, 1); sf.box(-0.9, 0.45, -0.4, -0.7, 0.7, 0.45, fab, 0.8, 1); sf.box(0.7, 0.45, -0.4, 0.9, 0.7, 0.45, fab, 0.8, 1);
+
+  const sf = new MB(), fab = C('#853f39'), worn=C('#985046');
+  sf.box(-.86,0,-.38,.86,.28,.39,C('#592728'),.54,.95,false);
+  sf.frust(.28,[-.89,-.39,.89,-.20],.83,[-.86,-.4,.86,-.29],fab,.55,.94,false);
+  for(const k of [-1,1]){
+    const x=k*.338, arm=k*.775;
+    sf.frust(.28,[x-.331,-.17,x+.331,.45],k<0?.424:.458,
+      [x-.302,-.16,x+.302,.416],k<0?worn:fab,.68,1,false);
+    sf.frust(.37,[x-.332,-.26,x+.332,-.082],k<0?.9:.865,
+      [x-.315,-.365,x+.315,-.19],k<0?fab:worn,.55,1,false);
+    sf.frust(.21,[arm-.125,-.36,arm+.125,.415],.63,
+      [arm-.119,-.34,arm+.119,.44],fab,.58,1,false);
+    sf.frust(.63,[arm-.119,-.34,arm+.119,.44],.7,
+      [arm-.073,-.31,arm+.073,.401],worn,.8,1,false);
+  }
   def('dump_sofa', sf);
   const wr = new MB();    // broken scooter lying on its side, no front wheel
   wr.box(-0.5, 0.0, -0.2, 0.4, 0.3, 0.2, C('#9a2a2a'), 0.7, 1, false); wr.box(0.2, 0.0, -0.2, 0.55, 0.12, 0.2, C('#3a3a3e'), 0.9, 1, false);

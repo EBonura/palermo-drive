@@ -124,6 +124,9 @@ function unwrap(name,g,finish) {
           1-((insert==='phone'?392:272)+(square?104:224)*row)/HEIGHT);
       } else if(tile>=PLASTIC){
         let a=s,b=row;
+        // The upholstery print spans both cushions. Keep the printed
+        // centre seam in the gap instead of dividing each cushion again.
+        if(tile===FABRIC && !side && w<.8)a=(left<0 ? 0 : .53)+s*.47;
         if(tile===QUILT){a=row;b=s;}
         // Follow the four corners of a rotated box or sheet, not its AABB.
         if((tile===PAPER || tile===PACKING) && end-i===6){
