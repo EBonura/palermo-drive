@@ -573,3 +573,18 @@ A second waiting-area audit counted 45 generated plants rooted in 2.6 m queues b
 - Northern warehouses and sawtooth halls. See [Via Ugo La Malfa](https://case.trovit.it/affitto-palermo-via-ugo-malfa) and [Via Michele Utveggio](https://www.immobiliare.it/annunci/125967289/). Closed the open gables and recessed the glazing. Arched sections no longer intersect generic roof equipment. Across 121 isolated records the count fell from 118,024 to 106,585 triangles. Some individual roofs gained up to 124. All 15 paired views kept their draw counts.
 - Street lighting. [Piazza Marina](https://panormus.es/Palermo/Via-Vittorio-Emanuele/Piazza-Marina.html) and [Via Trabucco](https://palermo.gds.it/articoli/cronaca/2024/12/09/amg-a-palermo-nuovi-proiettori-a-led-per-gli-spazi-esterni-di-sette-chiese-e-per-la-villetta-di-via-trabucco-a94dec31-d7dc-40c4-90a8-40c9916f220f/). Anchored suspended lamps and candelabra arms. Wire spans went from 20 to 16 triangles, with the pendant and wire in one tile mesh. Lamp positions, colours and illumination matrices matched across ten refreshes.
 - The searchable inventory generated from the current registrations has 1,139 entries. It counts 107 prop IDs, 300 layers, 544 source images and 188 candidate modules. A model level is a child of its registered ID. The inventory lists candidates separately from visual checks. Dedicated event meshes, world geometry and procedural registrations still need their own tests.
+
+### Outer route verification · local bundle 2818934079
+
+Run gpucost.mjs drive with --spots tn,brancaccio,cep --cam 0 --secs 24 --limit 110 at --time 13 and 22. Desktop WebKit at 1688 × 780, one pass per route and time. Each averaged 60 FPS, median 17 ms. Zero page errors, recoveries or frames over 50 ms in the 8,645 frames. Counts below are renderer counters and include complete meshes before range filtering. These are not physical iPhone or paired speedup measurements.
+
+| Route | Hour | p99 ms | Peak ms | Above 25 ms | Mean calls | Mean triangles |
+|---|---|---|---|---|---|---|
+| Tommaso Natale | 13 | 19 | 28 | 1 | 354 | 732,223 |
+| Brancaccio | 13 | 20 | 24 | 0 | 293 | 534,646 |
+| Borgo Nuovo | 13 | 20 | 28 | 1 | 319 | 681,784 |
+| Tommaso Natale | 22 | 20 | 35 | 3 | 358 | 733,123 |
+| Brancaccio | 22 | 20 | 29 | 2 | 304 | 547,677 |
+| Borgo Nuovo | 22 | 20 | 29 | 1 | 326 | 686,163 |
+
+The previous city-review run passed all 105 checks on the earlier compact build and source tests. The four additions for vaults, lighting hardware and both far-ground comparisons passed separately. The current journal and driver re-entry checks also passed on 2818934079. No deployment.
