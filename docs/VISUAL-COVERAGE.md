@@ -426,3 +426,7 @@ tools/release/withbrowser.sh node tools/bench/district-views.mjs "$BUILD" /tmp/p
 ```
 
 The second argument of city-review is optional. Without an older renderer it runs asphalt shader smoke tests only. Run driving measurements sequentially and without other GPU workloads. Review the city at street height and above rooftops, including outer districts. Watch close traffic, driveable props, in-flight transitions and the overnight reliability of the worker fallback. Keep current staging and production unchanged.
+
+### Final check of the revised asphalt
+
+Rebuilt with the changes in f4db6dde and ran city-review.sh with the comparison renderer. All 77 checks passed. At 22:00 in the game, Mac WebKit drove Via Uditore and Foro Italico toward Porta Felice at 60 FPS with peaks of 32 and 29 ms. The flight at the same hour averaged 59.74 FPS with a 72 ms frame near (1360,117). The previous renderer invocation took 4 ms. The CPU timing peak was 14 ms. This leaves the cause unresolved. Two 22-second night flight repeats averaged 59.98 and 59.99 FPS with peaks of 29 and 31 ms. No script errors across these five runs. Physical iPhone frame pacing, especially flight and heat after sustained play, remains unverified.
