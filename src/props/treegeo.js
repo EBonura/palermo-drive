@@ -232,7 +232,8 @@ function boughs(m, p0, d0, L0, r0, o, seed, level = 0, out = []) {
   let d = d0, p = p0; const path = [p0];
   for (let i = 1; i <= n; i++) { d = norm(add(add(d, [(r() - 0.5) * wob, 0, (r() - 0.5) * wob]), [0, up / n, 0])); p = add(p, mul(d, L0 / n)); path.push(p); }
   const rad = path.map((_, i) => r0 * (1 - 0.45 * i / n)), r1 = rad[n], last = level >= o.levels - 1;
-  if (LO === 2 && o.twig) {
+  if (o.taperTips && last) taper(m, p0, p, r0, o.col);
+  else if (LO === 2 && o.twig) {
     // Let the child branch overlap its parent at the thinner end.
     taper(m, p0, last ? p : lerp(p0, p, 1.14), r0, o.col);
   } else if (!(LO === 2 && level > 0) && !(LO === 1 && last && level > 1)) m.tube(path, rad, o.segs ? o.segs[Math.min(level, o.segs.length - 1)] : (level === 0 ? 5 : 4), o.col, { seed: seed + level, col2: o.col2, mot: o.mot, dark: level ? 0.85 : 0.7, cap: last && !o.twig });
@@ -312,6 +313,11 @@ function cardCrown(m, lobes, o) {
   const r = rnd(o.seed * 13 + 1), cols = o.cols, cen = o.cen, R = o.R, kLow = Math.max(0.68, o.kLow ?? 0.55), gain = (o.gain ?? 1.1) * (o.cardGain ?? 1.3), core = o.core ?? 0.45, sz = (o.card ?? 1.85 * (o.size ?? 1)) * (LO === 2 ? CARD_SZ[2] : LO ? CARD_SZ[1] : (o.k0 ?? CARD_SZ[0])), dens = (o.cards ?? 1.1) * 0.85 * (LO === 2 ? CARD_DENS[2] : LO ? CARD_DENS[1] : (o.d0 ?? CARD_DENS[0])), open = o.open ?? 0.45;
   const white = o.spray && C(0xffffff);
   const darkCols = cols.map(c => c.clone().multiplyScalar(0.72));
+  if (o.sharedCore) {
+    const { centre, radius, height } = o.sharedCore;
+    m.lobe(centre, radius, height, radius, darkCols[0], 131,
+      {cen, R, jit:.1, flat:.9, cols:darkCols, gain:.8});
+  }
   lobes.forEach((l, i) => { if (core > 0 && l.r[0] > (o.coreMin ?? 1.6)) m.lobe(l.c, l.r[0] * core, l.r[1] * core, l.r[2] * core, darkCols[0], o.seed * 3 + i * 17, { detail: 0, jit: 0.3, flat: 0.7, cols: darkCols, cen, R, kLow, bias: 0.8, gain, others: [], w: 0.9 }); });
   // the cards gather in clumps (a few leafy masses on the shell of every lobe, with sky between them), the way a real crown is a cluster of branch ends and not an even ball
   const hiddenAt = (p, li) => { for (let lj = 0; lj < lobes.length; lj++) { if (lj === li) continue; const q = lobes[lj], v = [(p[0] - q.c[0]) / q.r[0], (p[1] - q.c[1]) / q.r[1], (p[2] - q.c[2]) / q.r[2]]; if (dot(v, v) < 0.6) return true; } return false; };
@@ -350,7 +356,11 @@ function cardCrown(m, lobes, o) {
         // the street rather than presenting a thin edge at eye level.
         const anchor = spray ? lerp(cc, cen, .1) : o.spray ? lerp(p, cc, LO ? .72 : .25) : p;
         const facing = spray ? [nn[0], .32 * nn[1], nn[2]] : face;
-        m.card(anchor, facing, spray ? size * .89 : size, o.leaf, spray ? white : col, lit * (0.9 + 0.2 * r()), nn, o.seed * 977 + (li + 1) * 131 + ci * 31 + i, spray);
+        const shade = lit * (0.9 + 0.2 * r());
+        // Cull only after the final random sample, so every surviving
+        // leaf keeps its exact position, orientation, size and colour.
+        if (o.sharedCore?.inside(p)) continue;
+        m.card(anchor, facing, spray ? size * .89 : size, o.leaf, spray ? white : col, shade, nn, o.seed * 977 + (li + 1) * 131 + ci * 31 + i, spray);
       }
   });
   return m;
@@ -505,7 +515,8 @@ const BUILD = {
       const T = [ca * 1.25, h + 0.4, sa * 1.25], O = [ca * out * 1.3, 0.0, sa * out * 1.3], S1 = [ca * 1.65 - sa * w, 0, sa * 1.65 + ca * w], S2 = [ca * 1.65 + sa * w, 0, sa * 1.65 - ca * w];
       m.tri(T, S1, O, bark2, 0.9, [ca, 0.4, sa], 0.7).tri(T, O, S2, bark2, 0.8, [ca, 0.4, sa], 0.7);
     }
-    const tips = boughs(m, [0, 2.5, 0], [0, 1, 0], 4.4, 0.8, { levels: 3, fan: 1, kids: lv => lv === 0 ? 5 : lv === 1 ? 2 : 2, fork0: 1.2, fork: 0.8, shrink: 0.8, up: 0.12, wob: 0.55, col: bark, col2: bark2, mot: 0.3, nseg: [3, 2, 2], segs: [6, 4, 3] }, 41);
+    const middle = LO && LO !== 2;
+    const tips = boughs(m, [0, 2.5, 0], [0, 1, 0], 4.4, 0.8, { levels: 3, fan: 1, taperTips: middle, kids: lv => lv === 0 ? 5 : lv === 1 ? 2 : 2, fork0: 1.2, fork: 0.8, shrink: 0.8, up: 0.12, wob: 0.55, col: bark, col2: bark2, mot: 0.3, nseg: [3, 2, 2], segs: [6, 4, 3] }, 41);
     const nl = LO === 2 ? 6 : LO ? 12 : tips.length, kl = LO === 2 ? 1.7 : LO ? 1.35 : 1;   // the far versions: fewer, wider lobes
     const L = tips.filter((_, i) => Math.floor(i * nl / tips.length) !== Math.floor((i - 1) * nl / tips.length) || i === 0).slice(0, nl).map((t, i) => ({ c: [t.p[0] + t.d[0] * 1.2, t.p[1] + 1.1, t.p[2] + t.d[2] * 1.2], r: [(2.3 + 0.5 * (i % 3)) * kl, 1.5 * (kl > 1 ? 1.2 : 1), (2.3 + 0.5 * ((i + 1) % 3)) * kl], n: 2, d: i < 3 ? 1 : 0 }));
     L.push({ c: [0, 8.8, 0], r: [2.8, 1.9, 2.8], n: 2, d: 1 });
@@ -514,8 +525,17 @@ const BUILD = {
       const t = tips[i % tips.length], k = 0.25 + 0.7 * ((i * 0.37) % 1), x = t.p[0] * k, z = t.p[2] * k, y0 = (t.p[1] - 2.6) * k + 2.7, sway = 0.15 * Math.sin(i * 1.7);
       m.tube([[x, y0, z], [x * 1.01 + sway, y0 * 0.55, z * 1.01], [x * 1.02, 0.12, z * 1.02 - sway]], [0.07 + 0.03 * (i % 3), 0.06, 0.05], 3, bark2, { seed: 5 + i, dark: 0.85 });
     }
-    for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, rr = 1.9 + 0.5 * (i % 2); m.tube([[Math.cos(a) * 1.4, 3.0, Math.sin(a) * 1.4], [Math.cos(a) * rr, 1.5, Math.sin(a) * rr], [Math.cos(a) * rr * 1.05, 0.0, Math.sin(a) * rr * 1.05]], [0.16, 0.14, 0.17], 5, bark2, { seed: 15 + i, dark: 0.8, flute: 0.2 }); }
-    crown(m, L, { leaf: 3, cardGain: 1.45, sat: 1, seed: 21, cols: ['#3a5e2a', '#4a7232', '#2f5025', '#5f8a3a', '#7a9a44'].map(C), cen: [0, 7.4, 0], R: [9.0, 3.6, 9.0], size: 1.15, gain: 1.0, kLow: 0.55, inside: 0.55, bias: 0.5 });
+    // Keep the exposed hanging roots and buttresses at medium range,
+    // but omit the seven cylinders tucked into the fused trunk.
+    if (!LO) for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, rr = 1.9 + 0.5 * (i % 2); m.tube([[Math.cos(a) * 1.4, 3.0, Math.sin(a) * 1.4], [Math.cos(a) * rr, 1.5, Math.sin(a) * rr], [Math.cos(a) * rr * 1.05, 0.0, Math.sin(a) * rr * 1.05]], [0.16, 0.14, 0.17], 5, bark2, { seed: 15 + i, dark: 0.8, flute: 0.2 }); }
+    // The ten spreading branches overlap east of the trunk. Replace
+    // seventeen interior solids there with one dark backing for the
+    // medium crown. Keep a rim of ordinary sprays over its outer edges.
+    const sharedCore = middle ? {
+      centre: [2,9,0], radius: 5.25, height: 1.8,
+      inside: p => Math.abs(p[1]-9) < 1.35 && (p[0]-2)**2+p[2]**2 < 16
+    } : null;
+    crown(m, L, { leaf: 3, sharedCore, core: middle ? 0 : .45, cardGain: 1.45, sat: 1, seed: 21, cols: ['#3a5e2a', '#4a7232', '#2f5025', '#5f8a3a', '#7a9a44'].map(C), cen: [0, 7.4, 0], R: [9.0, 3.6, 9.0], size: 1.15, gain: 1.0, kLow: 0.55, inside: 0.55, bias: 0.5 });
     return m.geo();
   },
   // Quercus ilex and the other dark broadleaves of the Favorita (holm oak, carob, eucalyptus): a short thick forked trunk and a big, dense, very dark lobed dome that meets the next one along an avenue (the tunnel of Viale Diana)
