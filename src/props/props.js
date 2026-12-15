@@ -240,9 +240,23 @@ function parkedScooter(g) {
   // One model for all thirteen adverts (src/props/adverts.js): the poster quad reads its cell of the advert atlas by the instance colour (posterMat), the rest are vertex colours.
   // uv marks the parts: the poster 0..1, the frame -1, the lamp lenses -2 (lit at night).
   const steel = C('#6d7175'), frame = C('#4a4d50'), bb = new MB(), PY0 = 4.1, PY1 = 4.1 + 6 * POSTER_DH / POSTER_DW;
-  for (const x of [-2.2, 2.2]) bb.box(x - 0.14, 0, -0.14, x + 0.14, 4.1, 0.14, steel, 0.7, 1, false);
+  const zinc = C('#a1a5a4'), concrete = C('#afa99b');
+  for (const x of [-2.2, 2.2]) {
+    bb.box(x - 0.27, -0.2, -0.27, x + 0.27, 0.26, 0.27, concrete, 0.55, 1, false);
+    bb.box(x - 0.2, 0.26, -0.2, x + 0.2, 0.34, 0.2, frame, 0.7, 1, false);
+    bb.box(x - 0.14, 0.34, -0.14, x + 0.14, 4.1, 0.14, steel, 0.7, 1, false);
+    // Upright channels project behind the crossbars on the reverse.
+    bb.box(x - 0.10, 3.76, -0.44, x + 0.10, PY1 - 0.14, -0.13, steel, 0.55, 1, true);
+  }
   bb.box(-3.1, 4.0, -0.22, 3.1, PY1 + 0.1, -0.02, frame, 0.8, 1, true);
-  bb.box(-3.0, 3.9, 0.0, 3.0, 4.0, 0.7, frame, 0.8, 1, true);   // the walkway under it
+  // Folded galvanised sheets. Shade each lip in the shared vertex stream.
+  for (let i = 0; i < 6; i++) {
+    const x = i - 3;
+    bb.face(zinc, [[x,4.08,-0.225,0.57], [x,PY1,-0.225,0.9], [x+0.94,PY1,-0.225,1], [x+0.94,4.08,-0.225,0.7]], i % 2 ? 0.91 : 1);
+    bb.face(steel, [[x+0.94,4.08,-0.225], [x+0.94,PY1,-0.225], [x+0.99,PY1,-0.255], [x+0.99,4.08,-0.255]]);
+  }
+  for (const y of [4.32, PY1 - 0.38]) bb.box(-3.04, y, -0.35, 3.04, y + 0.12, -0.22, frame, 0.63, 1, true);
+  bb.box(-3.0, 3.9, -0.03, 3.0, 4.0, 0.7, steel, 0.8, 1, true);   // the walkway under it
   for (const x of BB_LAMPS) {   // a lamp on an arm over the poster, looking down at it
     bb.box(x - 0.03, PY1 + 0.02, -0.06, x + 0.03, PY1 + 0.08, 0.95, steel, 0.9, 1, false);
     bb.box(x - 0.18, PY1 + 0.0, 0.82, x + 0.18, PY1 + 0.14, 1.06, BLACKMET, 0.8, 1, false);
