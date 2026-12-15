@@ -7,6 +7,7 @@
 // The default is occ, shadow and walk; ?lean=occ,sort picks parts by name for measuring. game.lean.stats() with ?debug.
 import * as THREE from 'three';
 import { transformedBox, instanceBounds } from './instance-bounds.js';
+import { boatView } from './boat-view.js';
 import { viewBatches } from './view-batches.js';
 import { createFanGrid } from './fan-grid.js';
 import { hooks } from '../core/core.js';
@@ -656,6 +657,12 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
         const a = always[n]; if (a.isInstancedMesh && a.count === 0) continue;   // an empty pool still costs three a full program setup
         const m = a.userData.leanMover;   // something that moves but stays inside known boxes (src/environment/sea.js, the boats)
         if (m && fanOK && a.visible && verdict(m.box, 0, m.parts, m) !== 0) { if (trackHidden) hiddenNow.push(a); continue; }
+        if (m && a.userData.boatFleet && a.visible && on.parts && !api.wholeInstances && !api.wholeBoats) {
+          const visible = boatView(a, viewPlanes);
+          if (visible) flat.push(visible);
+          else if (trackHidden) hiddenNow.push(a);
+          continue;
+        }
         if (!batch || !a.userData.viewMaterial || !batches.add(a, api.wholeVehicles)) flat.push(a);
       }
       let hid = 0, out = 0, tested = 0;

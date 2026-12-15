@@ -759,6 +759,9 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
       scene.add(mesh);
       const far = !NOBOATLOD && (vehicleLOD || kind !== 'ferry') && geosFar[kind] ? new THREE.InstancedMesh(geosFar[kind](arr.length), boatMat, arr.length) : null;   // the boats beyond BOAT_FAR_IN metres are drawn by this one (animateBoats sorts them)
       if (far) { far.frustumCulled = false; far.instanceMatrix.setUsage(THREE.DynamicDrawUsage); far.count = 0; far.visible = false; scene.add(far); }
+      mesh.name = 'boat_' + kind;
+      mesh.userData.boatFleet = true;
+      if (far) { far.name = mesh.name + '_far'; far.userData.boatFleet = true; }
       fleets.push({ kind, arr, mesh, far });
       // the boats barely move: a box per stretch of water lets the street-canyon culling (src/render/engine-lean.js) leave a fleet out when none of its parts can be seen from where the car is
       g.computeBoundingSphere();
