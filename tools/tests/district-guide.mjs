@@ -13,32 +13,34 @@ try {
   const p=await browser.newPage(), errors=[];
   p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
   const shot=async name=>{if(process.argv[3]) await p.screenshot({path:path.join(process.argv[3],name+'.png')})};
-  for (const [width,height] of [[844,390],[1280,720],[568,320]]) {
-    const touch=width<1000;
-    await p.setViewport({width,height,isMobile:touch,hasTouch:touch});
-    await p.goto(base+'garagecards&ui=garage&gfix&gstep=driver&gtab=mastria');
-    const pick=async key=>{
-      const sel='[data-gx="'+key+'"]';
-      await p.waitForSelector(sel,{visible:true,timeout:30000});
-      if(touch) await p.tap(sel); else await p.click(sel);
-    };
-    await p.waitForFunction(()=>!document.querySelector('#loading:not(.gone)'),{timeout:90000}); await new Promise(r=>setTimeout(r,700));
-    await pick('rail:districts');
-    await new Promise(r=>setTimeout(r,500));
-    await shot('garage'+width);
-    assert.equal(await p.$$eval('.gx-areas button',b=>b.length),5);
-    assert.match(await p.$eval('.gx-what',e=>e.innerText),/Kalsa/);
-    await pick('moreareas');
-    assert.match(await p.$eval('.gx-what',e=>e.innerText),/Bonagia/);
-    await pick('district:2');
-    assert.match(await p.$eval('.gx-what',e=>e.innerText),/Villa Tasca/);
-    await pick('district:5');
-    assert.match(await p.$eval('.gx-what',e=>e.innerText),/ZEN/);
-    await pick('rail:kmanu');
-    await p.waitForSelector('[data-gx="sk:forza"]');
-    console.log('Garage OK',width);
-  }
   await p.setViewport({width:844,height:390,isMobile:true,hasTouch:true});
+  await p.goto(base+'debug&play&mapdebug&fixres');
+  await p.waitForFunction(()=>window.game?.world && !document.querySelector('#loading:not(.gone)'));
+  await p.tap('#mini');
+  await new Promise(r=>setTimeout(r,1100));
+  await p.waitForFunction(()=>window.__pdMap?.debug().W && !document.querySelector('#loading:not(.gone)'),{timeout:6000});
+  await p.evaluate(()=>window.__pdMap.debug().setView(670,360,.115));
+  const panel='.pd-district';
+  const visible=()=>p.$eval(panel,e=>!e.hidden);
+  assert.equal(await visible(),false);
+  await shot('plain');
+  await p.tap('[data-map="danger"]');
+  await p.waitForFunction(()=>document.querySelector('.pd-district').innerText.includes('Kalsa'),{timeout:3000});
+  await shot('districts');
+  assert.match(await p.$eval(panel,e=>e.innerText),/€18/);
+  await p.keyboard.press('r');
+  assert.equal(await visible(),false);
+  await p.keyboard.press('r');
+  assert.equal(await visible(),true);
+  await p.evaluate(()=>window.__pdMap.debug().setView(-1650,-1700,.039));
+  await new Promise(r=>setTimeout(r,300));
+  await shot('overview');
+  for (const [width,height] of [[568,320],[1280,720]]) {
+    await p.setViewport({width,height,isMobile:true,hasTouch:true});
+    await new Promise(r=>setTimeout(r,350));
+    await shot('map'+width);
+  }
+  console.log('map OK');
   await p.goto(base+'debug&play&fixres&danger=2&at=1092,-163,-2.61');
   await p.waitForSelector('#pd-hood.on',{visible:true});
   await p.waitForFunction(()=>!document.querySelector('#pd-hood.ex'));

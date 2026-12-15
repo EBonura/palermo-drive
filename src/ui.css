@@ -1292,3 +1292,22 @@ html.pd-paused #pd-call, html.pd-paused .pd-tapeoffer, html.pd-paused .pa, html.
 html:not(.pd-gp.pd-wings) #flight-hint, html.pd-foot #flight-hint { display: none; }
 #foot-hint .pd-nokey { color: #f5a9c9; }
 html:has(.sf-root:not([hidden])) #foot-hint, html:not(.pd-foot) #foot-hint { display: none; }
+
+/* Optional Sciarra layer. Leave the map interactive through the key. */
+.pd-district, .pd-district-target { position:absolute; z-index:2; pointer-events:none }
+.pd-district { left:var(--pad-l); bottom:var(--pad-b); background:#190f19f2; border-radius:9px; padding:9px 12px; color:white; font:600 15px/1.15 var(--pd-cond); box-shadow:0 2px 10px #0003 }
+.pd-district header, .pd-district footer { display:flex; align-items:center; gap:4px }
+.pd-district header { justify-content:space-between; gap:14px }
+.pd-district strong { font:18px/1.15 'Racing Sans One',sans-serif; color:var(--zone) }
+.pd-district span, .pd-district footer { color:#e4d7e0; font-size:14px }
+.pd-district footer { margin-top:8px }
+.pd-district b { background:var(--zone); color:#160f19; border-radius:4px; min-width:23px; line-height:21px; text-align:center }
+.pd-district b:first-child { margin-left:6px }
+.pd-district b.here { outline:2px solid white; outline-offset:1px }
+.pd-district-target { left:50%; top:50%; transform:translate(-50%,-50%); width:14px; height:14px; border:3px solid #fff; border-radius:50%; box-shadow:0 0 0 2px #251520,inset 0 0 0 1px #251520 }
+@media(max-height:460px) {
+  .pd-district { padding:6px 9px; font-size:14px }
+  .pd-district footer { margin-top:5px }
+}
+.pd-risk-toggle svg { width:calc(var(--hu)*17); height:calc(var(--hu)*17); color:#ffd578 }
+@media(max-aspect-ratio:2/1) { .pd-risk-toggle span { display:none } }
