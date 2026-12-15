@@ -67,6 +67,20 @@ try {
         if (!g) continue;
         const pos = g.attributes.position;
         model.triangles.push((g.index || pos).count/3);
+        if (id==='umbrella') {
+          // Keep a continuous peak, four raised rib ends and clearance
+          // below the valance when the café prop is scaled to 85%.
+          const tips=new Set();
+          let peak=false, lowest=Infinity;
+          for(let i=0;i<pos.count;i++){
+            const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+            if (Math.abs(x)+Math.abs(z)<.001 && y>2.8) peak=true;
+            if (Math.max(Math.abs(x),Math.abs(z))>1.3) lowest=Math.min(lowest,y);
+            if (Math.min(Math.abs(x),Math.abs(z))>1.3 && y>2.4) tips.add(x+','+z);
+          }
+          if (!peak || tips.size!==4 || lowest*.85<1.85 || model.triangles[0]>51)
+            throw Error('Café canopy clearance or budget');
+        }
         if (id.startsWith('palm_') && g===m.lo) {
           // Check for shared stem anchors and tips across both levels of
           // each palm. Intermediate widths and curve subdivisions differ.

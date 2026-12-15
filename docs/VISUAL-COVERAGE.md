@@ -1011,3 +1011,7 @@ The two street passes consume the wall-density grid after terrain generation. Di
 ### Catalogue refresh
 - Re-rendered 107 fitted models and checked every reported triangle count against the live registry. The billboard inspector drains the same generator as the game. All 19 models with six projected slots now include buffer ownership in the searchable index, including bin_big and its two distinct meshes.
 - 1,255 index rows across props, building layers, source images, build variants and candidate modules. 549 packaged images, 33.51 MiB on disk including fallbacks. Gallery image decoding and index search passed at 390 and 1200 px.
+
+### Square terrace parasols
+- [Via Maqueda terrace photos](https://palermo.repubblica.it/cronaca/2024/07/22/news/palermo_via_maqueda_dehors_nuove_regole-423408246/) informed the hanging canvas profile. A continuous mast and open underside replace two stacked caps. The main café scale retains over 1.85 m under the low hem. Existing street colours and beach parasols are unchanged.
+- Same shared material and batch. 51 → 46 triangles, 3,281 → 3,076 packed bytes. Fitted views in Dehors. The census verifies four high corners, centre peak, clearance, UVs and budget.

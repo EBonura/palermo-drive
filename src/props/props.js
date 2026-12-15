@@ -645,12 +645,20 @@ for (const n of ['palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_
   mb.prism(-1.0, 0.0, 0, 2.6, 0.03, 0.03, 4, C('#6d6d6d'));
   def('stall_table', mb);
   const um = new MB();
-  um.prism(0, 0, 0, 2.5, 0.03, 0.03, 4, C('#6d6d6d'));
-  um.prism(0,0,2.48,2.94,.025,.02,5,C('#646465'));
-  const rim = [-1.4,-1.4,1.4,1.4], mid = [-.46,-.46,.46,.46];
-  slab(um,-1.4,2.24,-1.4,1.4,2.4,1.4,WHITE,.72,.87);
-  um.frust(2.4,rim,2.69,mid,WHITE,.84,.96,false);
-  um.frust(2.69,mid,2.9,[-.05,-.05,.05,.05],WHITE,.96,1,false);
+  // Via Maqueda café canvas. A continuous mast reaches the peak.
+  // The hem sags between the four raised rib ends. A single two-sided
+  // skin leaves the underside open instead of capping each roof tier.
+  um.prism(0, 0, 0, 2.94, .034, .025, 4, C('#686362'));
+  const apex = [0, 2.9, 0, 1];
+  for (const [x,z] of [[1,0],[0,1],[-1,0],[0,-1]]) {
+    const edge = (u,y,k) => [x*1.4 - z*u, y, z*1.4 + x*u, k];
+    const top = [edge(-1.4,2.43,.98),edge(-.42,2.385,.82),edge(.42,2.385,.86),edge(1.4,2.43,.98)];
+    const hem = [edge(-1.4,2.28,.68),edge(-.42,2.19,.81),edge(.42,2.19,.78),edge(1.4,2.28,.68)];
+    for (let j=0;j<3;j++) {
+      um.face(WHITE, [apex,top[j+1],top[j]]);
+      um.face(WHITE, [top[j],top[j+1],hem[j+1],hem[j]]);
+    }
+  }
   def('umbrella', um, { tint: true, dbl: true });
 }
 
