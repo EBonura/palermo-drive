@@ -9,6 +9,7 @@ import { uniLayers } from './uni-facades.js';
 import { paintRoofKit } from './roof-kit.js';
 import { coppi, seamRoof, terraceJoints } from './roof-layers.js';
 import { coastalPainters, beachFront } from './coastal-layers.js';
+import { shutterDetail, sillRail, veranda, condenser, balconyScreen } from './upper-details.js';
 import { shopBay, spray } from './suburban-fronts.js';
 import { industrialPainters } from './industrial-layers.js';
 import { retailLayers } from './out-ovest-layers.js';
@@ -709,7 +710,15 @@ layer('g_lib', (g, r) => coastal.liberty(g, r, 'door'));
 // Variants are gathered in groups (PWD balcony-door bays, PWW plain bays, PWBD and PWBW the same on exposed brick, PWG shop fronts); the shader picks one per bay and floor. Balconies are geometry (buildings.js, pwBalc).
 function pwRender(g, r) {   // the render panel of one flat: neutral light render (no warm blotches, the building colour tints it), a lighter slab band at the foot, a shadow under the slab above
   g.fillStyle = '#ebe8e1'; g.fillRect(0, 0, T, T); softNoise(g, r, 5, '110,102,92', .14); softNoise(g, r, 9, '255,255,250', .2); softNoise(g, r, 3, '70,66,60', .14, 2.4);
-  for (let i = 0; i < 500; i++) { g.fillStyle = r() < .5 ? 'rgba(80,74,66,.10)' : 'rgba(255,255,255,.12)'; g.fillRect(r() * T, r() * T, 1 + r() * 1.6, 1 + r() * 1.6); }
+  // Trade the subpixel grain for visible fittings. Consume the same samples
+  // so the local palette, pier weathering and shade selections stay stable.
+  for (let i = 0; i < 500; i++) {
+    const light = r() >= .5, x = r() * T, y = r() * T, w = 1 + r() * 1.6, h = 1 + r() * 1.6;
+    if (i % 3 === 0) {
+      g.fillStyle = light ? 'rgba(255,255,255,.16)' : 'rgba(80,74,66,.14)';
+      g.fillRect(x, y, w * 1.3, h * 1.3);
+    }
+  }
   const gr = g.createLinearGradient(0, 0, 0, 56); gr.addColorStop(0, 'rgba(40,34,28,.48)'); gr.addColorStop(1, 'rgba(40,34,28,0)'); g.fillStyle = gr; g.fillRect(0, 0, T, 56);
   for (let i = 0; i < 2; i++) streak(g, 20 + r() * 216, 0, 60 + r() * 90, 6 + r() * 12, .1);
   pwFrame(g, r);
@@ -778,12 +787,33 @@ function pwWin(g, r, x, y, w, h, o = {}) {   // a flat's window or French window
     tapp(g, x - 1, y - 2, w + 2, drop, o.blind);
     for (const u of [x - 2, x + w - 2]) frame(u, y - 3, 4, h + 3, '#9f9a8e');
     ramp(x, y, w, drop, '#18151052', '#ffffff00', true);
+    if (!o.ground) shutterDetail(g, x, y, w, Math.min(h, drop));
     if (drop < h - 3) streak(g, x + w / 2, y + drop - 2, Math.min(h - drop, 24), w, .58);
   }
-  if (o.perc) { const c = SH[o.perc], lw = w / 2 + .5; if (o.pst === 'open') { leaf(g, x - fr - lw, y, lw, h, c); leaf(g, x + w + fr, y, lw, h, c); } else { leaf(g, x, y, lw, h, c); leaf(g, x + w - lw, y, lw, h, c); } }
+  if (o.perc) {
+    const c = SH[o.perc];
+    if (o.pst === 'open') {
+      // Wide three-light windows need folding leaves. A full-width leaf
+      // would run through the corner pier and be cropped by the atlas.
+      const span = Math.min(w / 2, x - fr - 19, T - x - w - fr - 19);
+      for (const left of [x - fr - span, x + w + fr]) {
+        leaf(g, left, y, span, h, c);
+        if (span < w / 2) frame(left + span / 2 - 2, y, 4, h, c[0]);
+        for (const v of [y + 8, y + h - 13]) box(left + 2, v, span - 4, 3, '#241d166d');
+      }
+    } else {
+      for (const left of [x, x + w / 2]) {
+        leaf(g, left, y, w / 2, h, c);
+        ramp(left, y, w / 2, h, '#352d236d', '#fdf8e429', true);
+      }
+      for (const v of [y + 8, y + h - 14]) {
+        for (const u of [x + 3, x + w - 18]) frame(u, v, 15, 4, '#615b50');
+      }
+      frame(x + w / 2 - 4, y + h * .5, 8, 12, '#9d855b');
+    }
+  }
   recess(g, x, y, w, h);
   if (o.sill) sillStain(g, r, x - fr, y + h + fr + 8, w + 2 * fr);
-  if (o.grille) grilleAt(g, x, y, w, h);
   if (o.sill) slabEdge(g, x - fr - 7, y + h + fr, w + 2 * fr + 14, 8, '#f1eadb');
 }
 function pwLaundry(g, r, y, n = 5) {
@@ -810,45 +840,56 @@ function pwLaundry(g, r, y, n = 5) {
 const PWBL = ['#7f8588', '#7a5a3e', '#4d6a4e', '#8c8a80', '#6a4e3a'];   // tapparella colours: grey, brown, green, putty, dark brown
 const pwBl = r => PWBL[(r() * PWBL.length) | 0];
 const PWD = [   // bays with the balcony door
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, blind: pwBl(r), down: 1 }); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, blind: pwBl(r), down: .45 }); acUnit(g, 186, 96); },
+  (g, r) => { pwRender(g, r); pwWin(g, r, 62, 58, 132, 176, { door: 1, leaves: 3, blind: pwBl(r), down: .78 }); },
+  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, blind: pwBl(r), down: .45 }); condenser(g, 183, 96, 1); },
   (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, curt: .5, perc: r() < .5 ? 'w' : 'g', pst: 'open' }); },
   (g, r) => {   // Enclosed veranda with sliding aluminium glazing.
     pwRender(g, r);
-    const { frame, box, ramp } = tools(g);
-    frame(30, 50, 196, 182, '#bbbcb6');
-    ramp(36, 56, 184, 170, '#425566', '#192029');
-    glazing(g, 36, 56, 184, 170, .23);
-    for (const x of [81, 127, 173]) frame(x - 2, 56, 4, 170, '#c3c5c3');
-    frame(36, 114, 184, 4, '#bbbcb6');
-    for (const x of [74, 135]) box(x, 149, 3, 12, '#d6d6c9');
-    slabEdge(g, 25, 32, 206, 15, '#d6d7d1');
+    veranda(g, glazing);
     windowBox(g, r, 181, 226, 1.25);
   },
   (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, blind: pwBl(r), down: .2 }); pwLaundry(g, r, 128); },
   // [texround2] more bays with the balcony door, so a column of balconies does not repeat one flat
   (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, perc: 'w', pst: 'open', curt: .3 }); windowBox(g, r, 53, 231, 1.3); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, blind: '#4d6a4e', down: 1 }); acUnit(g, 186, 70); dishAt(g, 38, 88); },
+  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, blind: '#4d6a4e', down: 1 }); balconyScreen(g, 36, 106, '#45735e', '#568168'); windowBox(g, r, 53, 230, 1.35); },
   (g, r) => { pwRender(g, r); pwWin(g, r, 84, 66, 88, 168, { door: 1, leaves: 2, curt: .35 }); awnDrop(g, 66, 46, 124, 70 + r() * 40, ['#c9803a', '#2f6a8a', '#b8322e', '#d8c070'][(r() * 4) | 0]); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, blind: '#8c8a80', down: .75 }); acUnit(g, 28, 136); drip(g, r, 28, 136); },
+  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, blind: '#8c8a80', down: .75 }); condenser(g, 27, 136, -1); drip(g, r, 28, 136); },
   (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, perc: 'g', pst: 'closed' }); pwLaundry(g, r, 112); },
 ];
 const PWW = [   // plain bays
   (g, r) => { pwRender(g, r); pwWin(g, r, 84, 70, 88, 118, { blind: pwBl(r), down: .7, sill: 1 }); },
   (g, r) => { pwRender(g, r); pwWin(g, r, 84, 70, 88, 118, { leaves: 2, perc: 'w', pst: 'closed', sill: 1 }); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 108, 98, 40, 54, { fr: 4 }); drainpipe(g, 190, 232); acUnit(g, 49, 154); },   // a stair or bathroom window, a drainpipe, a meter box
-  (g, r) => { pwRender(g, r); pwWin(g, r, 50, 78, 156, 104, { leaves: 3, blind: pwBl(r), down: .4, sill: 1 }); },
+  (g, r) => {   // Stairwell glazing above the return flight.
+    pwRender(g, r); pwWin(g, r, 94, 48, 72, 157, { fr: 5, leaves: 2, sill: 1, frame: '#a89b87' });
+    for (const y of [87, 126, 165]) slabEdge(g, 94, y, 72, 4, '#c7b392');
+    drainpipe(g, 190, 232); condenser(g, 32, 154, -1);
+  },
+  (g, r) => { pwRender(g, r); pwWin(g, r, 50, 78, 156, 104, { leaves: 3, blind: pwBl(r), down: .25, sill: 1 }); balconyScreen(g, 38, 59, '#386856', '#477e64'); },
   (g, r) => { pwRender(g, r); pwWin(g, r, 84, 86, 88, 112, { curt: .4, sill: 1 }); awnDrop(g, 70, 52, 116, 40 + r() * 50, ['#c9803a', '#4f7a5c', '#b8322e', '#d8c070'][(r() * 4) | 0]); },
-  // [texround2] more plain bays: a grille, pots on the sill, two small windows with a split unit, a dish on the wall, a wide window with white persiane
+  // Potted plants, a glazed service veranda, an iron guard and folding persiane.
   (g, r) => { pwRender(g, r); pwWin(g, r, 84, 70, 88, 118, { blind: pwBl(r), down: .35, sill: 1 }); windowBox(g, r, 106, 194); windowBox(g, r, 155, 194); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 56, 90, 50, 70, { fr: 4, sill: 1, blind: pwBl(r), down: .6 }); pwWin(g, r, 148, 90, 50, 70, { fr: 4, sill: 1, leaves: 2, perc: 'w', pst: 'closed' }); acUnit(g, 104, 176); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 80, 88, 104, { leaves: 2, grille: 1, sill: 1 }); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 50, 78, 156, 104, { leaves: 3, perc: 'w', pst: 'open', sill: 1 }); dishAt(g, 224, 56); },
-  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 70, 88, 118, { blind: pwBl(r), down: 1, sill: 1 }); acUnit(g, 182, 130); g.strokeStyle = '#6a6a66'; g.lineWidth = 2; g.beginPath(); g.moveTo(190, 156); g.lineTo(190, 200); g.stroke(); },
+  (g, r) => { pwRender(g, r); veranda(g, glazing, true); },
+  (g, r) => {
+    pwRender(g, r); pwWin(g, r, 64, 54, 128, 136, { leaves: 2, curt: .4, sill: 1 });
+    windowBox(g, r, 149, 195, 1.4); sillRail(g, 56, 152, 144);
+  },
+  (g, r) => { pwRender(g, r); pwWin(g, r, 50, 78, 156, 104, { leaves: 3, perc: 'w', pst: 'open', sill: 1 }); dishAt(g, 210, 48); },
+  (g, r) => { pwRender(g, r); pwWin(g, r, 84, 70, 88, 118, { blind: pwBl(r), down: 1, sill: 1 }); condenser(g, 185, 130, 1); },
 ];
 const brickBay = (door, o) => (g, r) => {
-  pwBrick(g, r); const y = door ? 58 : 70, h = door ? 176 : 118; g.fillStyle = '#e4e0d4'; g.fillRect(70, y - 22, 116, 12); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(70, y - 10, 116, 3);   // a concrete lintel
-  pwWin(g, r, 84, y, 88, h, { ...o, door: door ? 1 : 0, leaves: door ? 2 : 1, frame: '#e8e4da' });
+  pwBrick(g, r);
+  const y = door ? 58 : 70, h = door ? 176 : 118;
+  const width = o.blind ? 124 : 88, x = (T - width) / 2;
+  const { ramp, box } = tools(g);
+  // A pale cast surround and an oversailing lintel cut the running bond.
+  box(x - 12, y - 15, width + 24, h + 24, '#d2bf9f');
+  ramp(x - 12, y - 16, 13, h + 22, '#efdfc7', '#867055', true);
+  ramp(x + width, y - 16, 12, h + 22, '#7f6a56', '#e7d8b7', true);
+  pwWin(g, r, x, y, width, h, { ...o, door, leaves: 2, frame: '#e8e4da' });
+  slabEdge(g, x - 19, y - 27, width + 38, 14, '#dfd9c5');
+  for (const u of [x - 13, x + width + 5]) streak(g, u, y - 12, 43, 7, .26);
+  if (o.blind) drainpipe(g, 23, 232);
+  else windowBox(g, r, door ? 53 : 120, door ? 230 : 193, door ? 1.4 : 1.1);
 };
 const PWBD = [brickBay(1, { blind: '#7f8588', down: .5 }), brickBay(1, { curt: .5, perc: 'g', pst: 'open' })];
 const PWBW = [brickBay(0, { blind: '#7a5a3e', down: .6, sill: 1 }), brickBay(0, { perc: 'w', pst: 'closed', sill: 1 })];
@@ -1425,7 +1466,7 @@ const SUBG = [
   },
   (g, r) => {   // a flat on the ground floor: the blind half down behind an iron grate, an air conditioner, the gas pipe
     subBase(g, r, 44);
-    pwWin(g, r, 70, 92, 104, 104, { blind: '#786452', down: .47, sill: 1 });
+    pwWin(g, r, 70, 92, 104, 104, { ground: true, blind: '#786452', down: .47, sill: 1 });
     g.strokeStyle = '#1e1e22'; g.lineWidth = 3; for (let x = 76; x <= 170; x += 13) { g.beginPath(); g.moveTo(x, 90); g.lineTo(x, 198); g.stroke(); }
     for (const y of [112, 150, 186]) { g.beginPath(); g.moveTo(68, y); g.lineTo(176, y); g.stroke(); }
     acUnit(g, 186, 60); drip(g, r, 186, 60);
