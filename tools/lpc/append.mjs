@@ -2,6 +2,7 @@
 // REDO=1 paints entries that are already there again, in the cells they have (after a change to how they are drawn); with NEWONLY=1 as well it only adds the cells they did not have (new poses).
 // The full build (build.mjs) needs the generator's clone for the layers of every type; this one only needs the layers of the entries it adds. The entries must be the LAST ones of VARIANTS
 // (assets/peds/sprites.js) so the cell numbers of everyone else stay as they are. It keeps the cell size and the crop of the existing atlas (12, 8 of the 64 px frame, found by matching a known figure).
+import { writePortraits } from './portraits.mjs';
 import fs from 'fs'; import path from 'path';
 import { sharp, ROOT } from './lib.mjs'; import { stackOf } from './cast.mjs'; import { personFrames } from './frames.mjs';
 const { VARIANTS, EXTRA_POSE, SIT_TOO } = await import(path.join(ROOT, 'assets/peds/sprites.js'));
@@ -39,4 +40,5 @@ for (const [n, f] of redo) {
 index.atlas = [W, H];
 await sharp(atlas, { raw: { width: W, height: H, channels: 4 } }).png({ compressionLevel: 9 }).toFile(path.join(OUT, 'atlas.png.tmp'));
 fs.renameSync(path.join(OUT, 'atlas.png.tmp'), path.join(OUT, 'atlas.png')); fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index));
+await writePortraits(OUT, index, atlas);
 console.log('appended', cells.length, 'cells, repainted', redo.length, '; atlas', W, 'x', H);

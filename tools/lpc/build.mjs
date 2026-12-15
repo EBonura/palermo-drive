@@ -2,6 +2,7 @@
 // For every entry of the cast (assets/peds/sprites.js) it picks a stack of LPC layers (cast.mjs), composes the walk, idle, run and sit sheets, paints our extras on top (extras.mjs),
 // crops all frames to one cell size and packs them into assets/peds/lpc/atlas.png (RGBA, alpha 0 or 255) with index.json (cell numbers), cast.js, CREDITS.json and CREDITS.md.
 import { paintWriters, writerCells } from './writers.mjs';
+import { writePortraits } from './portraits.mjs';
 import fs from 'fs'; import path from 'path';
 import { sharp, creditsOf, ROOT, HERE, CLONE, defFile, DEFS } from './lib.mjs';
 import { stackOf } from './cast.mjs'; import { personFrames, mergePair, swapPose } from './frames.mjs'; import { castJs } from './castjs.mjs';
@@ -51,6 +52,7 @@ if (!ONLY) await paintWriters(index, atlas, cells.length, CX0, CY0);
 fs.mkdirSync(OUT, { recursive: true });
 await sharp(atlas, { raw: { width: W, height: H, channels: 4 } }).png({ compressionLevel: 9 }).toFile(path.join(OUT, 'atlas.png'));
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index));
+await writePortraits(OUT, index, atlas);
 fs.writeFileSync(path.join(OUT, 'cast.js'), castJs(index, 0.0348, 20));
 const credits = creditsOf(allUsed); fs.writeFileSync(path.join(OUT, 'CREDITS.json'), JSON.stringify(credits, null, 1));
 // keep the sheet definitions and palettes the build used (data only) so it can be rerun without a clone of the generator
