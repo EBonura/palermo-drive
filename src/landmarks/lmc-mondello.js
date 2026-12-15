@@ -384,6 +384,9 @@ function buildHarbour() {
   // the quay front: blue lamp posts and terracotta pots with oleander, as in the piazza photos
   for (let q = 4, k = 0; q < 132; q += 9, k++) {
     const x = -3052 + Dx * q - Nx * 2.2, z = -10084 + Dz * q - Nz * 2.2, y = groundY(x, z);
+    // The playable shoreline cuts inside the aerial quay near the pontoons.
+    // Never plant the decorative row on the seabed between the moorings.
+    if (y < .3) continue;
     if (k % 2 === 0) lampPost(x, y, z, Math.atan2(-Nx, -Nz));
     else { cyl('mnTerra', 0.5, 0.36, 0.7, 8, { p: [x, y, z], noao: true }); sphere('flat', 0.7, { p: [x, y + 1.1, z], c: '#4f7d3a', seg: 6, noao: true }); sphere('flat', 0.22, { p: [x + 0.3, y + 1.55, z + 0.2], c: '#e07a96', seg: 4, noao: true }); }
   }
