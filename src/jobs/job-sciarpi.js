@@ -12,6 +12,7 @@
 // checked to be connected on that graph (one-ways kept).
 // Words: Palermitan DRAFTS for the owner (marked), Italian/English pairs as [it, en].
 // Test link: ?debug&sciarpi=1 puts the lapa at Ninu's ring; with &auto the hunt starts 3 s later. window.__missions.X.kinds.sciarpi holds the state.
+import { updateHuntInstances } from '../events/hunt-instances.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ICON_COLOR } from '../ui/map-icons.js';
@@ -109,7 +110,6 @@ export default function setup(X) {
 
   // ---- drawing: one InstancedMesh of scarves and one of light columns, made on the first hunt and kept
   let mesh = null, beams = null;
-  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _z = new THREE.Matrix4().makeScale(0, 0, 0);
   function makeMeshes() {
     mesh = new THREE.InstancedMesh(scarfGeo(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), SPOTS.length);
     const beamGeo = new THREE.CylinderGeometry(0.3, 0.5, 60, 8, 1, true).translate(0, 30, 0);
@@ -119,14 +119,7 @@ export default function setup(X) {
     scene.add(mesh, beams);
   }
   function draw() {
-    for (let i = 0; i < R.items.length; i++) {
-      const it = R.items[i];
-      if (it.got) { mesh.setMatrixAt(i, _z); beams.setMatrixAt(i, _z); continue; }
-      const t = X.now() + it.ph;
-      _q.setFromAxisAngle(_up, t * 1.2); _p.set(it.x, it.y + Math.sin(t * 2.2) * 0.15, it.z); _m.compose(_p, _q, _s); mesh.setMatrixAt(i, _m);
-      _q.identity(); _p.set(it.x, it.y - 0.6, it.z); _m.compose(_p, _q, _s); beams.setMatrixAt(i, _m);
-    }
-    mesh.instanceMatrix.needsUpdate = true; beams.instanceMatrix.needsUpdate = true;
+    updateHuntInstances(R.items, mesh, beams, X.now(), 1.2, 2.2, 0.15);
   }
 
   // ---- the hunt
@@ -138,7 +131,7 @@ export default function setup(X) {
     if (!homeBeacon) { homeBeacon = X.makeBeacon(COL, JOIN_R + 1.5, { beam: false }); homeBeacon.set(GIVER.x, GIVER.z); homeBeacon.show(false); }
     ring?.show(false); stopT = 0;
     R = { phase: 'hunt', t: 0, got: 0, items: SPOTS.map(([x, z, where]) => ({ x, z, where, y: groundAt(x, z), ph: Math.random() * 6, got: false, marker: X.addMarker(x, z, PINK, 5, 'diamond') })), pay: 0, bonus: 0, drop: 0, back: false };
-    mesh.count = beams.count = R.items.length; mesh.visible = beams.visible = true;
+    draw();   // Populate the first frame before exposing reused instances.
     X.calls.hideBeacon();
     say(tx(pick(L.start)), head(2.0), 0.1);
     X.setPhase('hunt'); X.seek(R.items);   // the way to the nearest one, on the road and on the map (src/events/missions.js seek)

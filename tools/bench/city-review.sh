@@ -20,7 +20,7 @@ check() {
     echo "fail $name ($logs/$name.log)" >&2
   fi
 }
-for n in harbour-dock dock-tide boat-view sky-stream building-villas building-index scrub-view district-sample driver-grid event-proximity work-zone-query stop-weeds building-vaults building-coast building-roof-kit forecourts market-models market-routes pool-transfer river-strip vehicle-detail vehicle-screen-lod vehicle-surface street-body wheel-motion atlas-mips balcony-detail newbookclub newbookclub-atlas; do
+for n in hunt-instances canopies ground-guide signage-markings harbour-dock dock-tide boat-view sky-stream building-villas building-index scrub-view district-sample driver-grid event-proximity work-zone-query stop-weeds building-vaults building-coast building-roof-kit forecourts market-models market-routes pool-transfer river-strip vehicle-detail vehicle-screen-lod vehicle-surface street-body wheel-motion atlas-mips balcony-detail newbookclub newbookclub-atlas; do
  check "$n" node tools/tests/$n.mjs
 done
 check crowd-wardrobe node tools/tests/crowd-wardrobe.mjs
