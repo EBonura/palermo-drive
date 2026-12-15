@@ -211,8 +211,15 @@ def patch(src, i, j):
         return None, stats
     Rz2 = poly_only(D(L["raised"], cut_r)) if not cut_r.is_empty else L["raised"]
     P2 = poly_only(D(L["paving"], cut_p)) if not cut_p.is_empty else L["paving"]
-    A2 = poly_only(shapely.make_valid(U([A, cut_r, cut_p]).buffer(0.02, join_style=2).buffer(-0.02, join_style=2)))
+    # A crossing only adds asphalt. As in road_edge, mitred buffer cleanup
+    # can collapse a whole connected polygon (Via Pitrè, tile -8_1).
+    # Compare inside this tile so the neighbouring margin cannot mask it.
+    merged = poly_only(shapely.make_valid(U([A, cut_r, cut_p])))
+    cleaned = poly_only(shapely.make_valid(merged.buffer(0.02, join_style=2).buffer(-0.02, join_style=2)))
+    A2 = cleaned if I(cleaned, tile).area >= 0.98 * I(merged, tile).area else merged
     A2, Rz2, P2 = (poly_only(shapely.make_valid(I(g, R).simplify(SIMPLIFY))) for g in (A2, Rz2, P2))
+    if I(A2, tile).area < 0.98 * I(A, tile).area:
+        return None, dict(stats, refused="lost asphalt after simplification")
     Rz2, P2 = poly_only(D(Rz2, A2)), poly_only(D(P2, A2))
 
     # kerbs, as tools/tiles.py: the asphalt's outline where a pavement, a green or a median touches it
