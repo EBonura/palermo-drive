@@ -12,7 +12,8 @@ import * as THREE from 'three';
 
 const TAU = Math.PI * 2;
 const hex = h => new THREE.Color(h);
-const rnd = (() => { let s = 12345; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; })();
+let paintSeed = 12345;
+const rnd = () => (paintSeed = (Math.imul(paintSeed, 1664525) + 1013904223) >>> 0) / 4294967296;
 
 function* P(paint) { const t = paint(); yield; return t; }   // one step of a front's build: a canvas painted, then the frame is given back
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
@@ -188,7 +189,20 @@ class Front {
     for (const p of this.pools) { p.mat.opacity = p.k * night; if (SHARE) p.o.visible = p.mat.opacity > 0; }
     for (const h of this.hooks) h(night, open, t);
   }
-  dispose() { for (const o of this.owned) o.dispose?.(); }
+  trimAfterUpload() {
+    // Only private wall and sign canvases. The small halo is shared by
+    // multiple venues and needs to survive individual fronts streaming out.
+    for (const o of this.owned) if (o.isCanvasTexture) o.onUpdate = trimCanvas;
+  }
+  dispose() {
+    for (const o of this.owned) {
+      if (o.isCanvasTexture && o.onUpdate === trimCanvas) {
+        o.onUpdate = null;
+        o.image.width = o.image.height = 0;
+      }
+      o.dispose?.();
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------- Krust
@@ -1060,9 +1074,35 @@ function* buildBeta() {
 
 const BUILDERS = { beta: buildBeta, castigamatti: buildCastigamatti, krust: buildKrust, whisky: buildWhisky, taverna: buildTaverna, punkfunk: buildPunkfunk, wdmagione: buildWdMagione, lizard: buildLizard, monkey: buildMonkey, sanlorenzo: buildSanlorenzo, polacco: buildPolacco, drunks: buildDrunks, mindhouse: buildMindhouse };
 
-export function* buildFrontIter(kind) {
+function trimCanvas(texture) {
+  texture.image.width = texture.image.height = 1;
+}
+
+// A restore can arrive halfway through painting another front. Replay
+// one step at a time without advancing that front's random stream.
+function* replay(builder, seed) {
+  const it = builder();
+  for (;;) {
+    const saved = paintSeed;
+    let step;
+    try {
+      paintSeed = seed;
+      step = it.next();
+      seed = paintSeed;
+    } finally { paintSeed = saved; }
+    if (step.done) return step.value;
+    yield;
+  }
+}
+
+export function* buildFrontIter(kind, restoreSeed) {
   const b = BUILDERS[kind]; if (!b) return null;
-  const F = yield* b();
-  return { group: F.group, update: (n, o, t) => F.update(n, o, t), dispose: () => F.dispose() };
+  const seed = restoreSeed ?? paintSeed;
+  const F = yield* (restoreSeed === undefined ? b() : replay(b, seed));
+  return {
+    group: F.group, update: (n, o, t) => F.update(n, o, t), dispose: () => F.dispose(),
+    trimAfterUpload: () => F.trimAfterUpload(),
+    rebuild: () => buildFrontIter(kind, seed)
+  };
 }
 export function buildFront(kind) { for (const it = buildFrontIter(kind); ;) { const r = it.next(); if (r.done) return r.value; } }   // all at once
