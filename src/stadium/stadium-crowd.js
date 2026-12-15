@@ -8,7 +8,7 @@ import { sliceOver } from '../core/slice.js';
 import { assetUrl } from '../core/asset-url.js';
 
 export const crowdState = { hype: 0, seats: [] };   // seats: a few positions in the stands for the chant balloons (src/stadium/stadium.js)
-const URL_PNG = assetUrl('peds/lpc/tifosi.png');
+const CROWD_URL = assetUrl('peds/lpc/' + (typeof __PD_TIFOSI__ === 'undefined' ? 'tifosi.png' : __PD_TIFOSI__));
 const SCALE = 0.85, ROW = 1.0, SPACE = 1.05, FILL = 0.6, FILL_CURVA = 0.92;   // the fan is the crowd's person at this scale; rows 1 m up the slope, a fan every 1.05 m along them; the share of seats taken (the Curva Nord is packed)
 const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const lerp3 = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
@@ -94,7 +94,7 @@ export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense }) {
   mesh.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
   mesh.instanceMatrix.needsUpdate = true; mesh.frustumCulled = true; mesh.name = 'stadium-crowd'; mesh.castShadow = false; mesh.receiveShadow = false;
   mesh.onBeforeRender = () => { U.uTime.value = performance.now() / 1000; U.uHype.value = crowdState.hype; };
-  img.src = URL_PNG;
+  img.src = CROWD_URL;
   crowdState.seats = [];
   const gap = stride * Math.max(1, Math.floor(n / 240));
   for (let o = 0; o < P.length; o += gap) crowdState.seats.push([P[o], P[o + 1] + 1.2, P[o + 2]]);

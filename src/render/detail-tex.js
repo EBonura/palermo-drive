@@ -43,6 +43,6 @@ export function detailTexture() {
     const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
     packDetails(g.getImageData(0, 0, DS, DS * SOURCE_LAYERS).data, data); t.needsUpdate = true;
   };
-  img.src = assetUrl('textures/detail/palermo.png');
+  img.src = assetUrl('textures/detail/' + (typeof __PD_DETAIL__ === 'undefined' ? 'palermo.png' : __PD_DETAIL__));
   TEX = t; return t;
 }

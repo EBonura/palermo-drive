@@ -21,7 +21,7 @@ export function createFriends({ tint, day = true } = {}) {
     try {
       const info = await (await fetch(BASE + 'garage.json')).json();
       if (!alive) return;
-      tex = await new THREE.TextureLoader().loadAsync(BASE + 'garage.png');
+      tex = await new THREE.TextureLoader().loadAsync(BASE + (typeof __PD_GARAGE_SHEET__ === 'undefined' ? 'garage.png' : __PD_GARAGE_SHEET__));
       if (!alive) { tex.dispose(); return; }
       tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
       const [CW, CH] = info.cell, [W, H] = info.atlas, w = CW * info.px, h = CH * info.px;

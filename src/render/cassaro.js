@@ -62,7 +62,9 @@ function updateSky(x, z) {
 const maps = new Map();
 function map(name) {
   if (!maps.has(name)) {
-    const t = loader.load(assetUrl('textures/detail/cassaro-' + name + '.png'));
+    const file = typeof __PD_GRAIN__ === 'undefined' ? 'cassaro-' + name + '.png'
+      : name === 'basole' ? __PD_BASOLE__ : __PD_GRAIN__;
+    const t = loader.load(assetUrl('textures/detail/' + file));
     t.flipY = false;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 2;
