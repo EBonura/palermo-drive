@@ -367,3 +367,47 @@ for name in sea-wake sea-splashes canotto-wash roadwear tape-face slap-art barbe
   tools/release/withbrowser.sh node "tools/tests/$name.mjs"
 done
 ```
+
+### Ten district routes
+
+Mac WebKit at the mobile viewport, 22 seconds per drive, daytime then night. Local build 94e7801b with the scrub pass in progress. Other work was running on this computer. These results predate the later road shader and garage changes. No script errors. No physical phone measurements.
+
+| Route | FPS | p99 ms | Peak ms | Frames over 25 ms |
+|---|---:|---:|---:|---:|
+| ZEN / Via Patti | 60 / 60 | 20 / 20 | 37 / 27 | 3 / 1 |
+| Sperone | 59.95 / 60 | 20 / 19 | 31 / 30 | 3 / 1 |
+| Brancaccio | 60 / 60.01 | 19 / 20 | 36 / 32 | 2 / 4 |
+| Borgo Nuovo / Via Tindari | 60 / 60 | 19 / 20 | 28 / 34 | 2 / 3 |
+| Sferracavallo | 59.86 / 60 | 20 / 20 | 80 / 32 | 4 / 3 |
+| Arenella | 59.87 / 60 | 20 / 20 | 68 / 32 | 3 / 2 |
+| Uditore | 60.02 / 60.01 | 19 / 20 | 33 / 30 | 2 / 2 |
+| Tommaso Natale | 60 / 60 | 20 / 20 | 32 / 26 | 3 / 1 |
+| Via Oreto | 60 / 60 | 20 / 20 | 29 / 32 | 1 / 2 |
+| Valdesi | 60 / 60.01 | 20 / 20 | 29 / 28 | 1 / 2 |
+
+The 80 ms frame at Sferracavallo followed a 72 ms render near (−6990, −8719). The 68 ms gap at Arenella followed a 3 ms render near (819, −4154). Three separate 30-second daytime repeats per route all averaged 60 FPS. Sferracavallo peaks were 34, 32 and 26 ms. Arenella peaks were 25, 31 and 28 ms. Neither spike reproduced. Keep the earlier CEP stall and these two as open observations. The low flight on this build averaged 59.98 FPS with p99 of 21 ms and peak of 30 ms.
+
+```sh
+for hour in 13 22; do
+  node tools/perf/gpucost.mjs drive --root "$BUILD" --spots zen,sperone,brancaccio,cep,sferra,arenella,uditore,tn,oreto,villini --cam 0 --secs 22 --time "$hour" --limit 100 --json "/tmp/outer-$hour.json"
+done
+```
+
+### Road texture sampling and lawns
+
+Both asphalt grains have the same projection and scale. They now share one filtered sample. The source image stays intact. The twelve-layer array saves 65,536 bytes before mipmaps. Tests verified every red and blue value, bounded green reconstruction within 2/3 of one step, and compared three camera heights each in normal, bold and disabled modes. Maximum rendered difference was 1/255 with the detail enabled and zero with it disabled. Keep the soil, kerbs and stone paving separate.
+
+In the lawn generator, merge runs of nonempty bytes before splitting at each raster row. Of 448,328 potential samples, the same 298,080 were rejected. On synthetic 500 m tiles at 25% occupancy with 32-byte runs, median preparation fell from 250 to 91 microseconds in Node. An empty tile was unchanged at 39 microseconds. Those timings isolate mask preparation.
+
+```sh
+node tools/tests/asphalt-pack.mjs
+node tools/bench/mask-candidates.mjs
+tools/release/withbrowser.sh node tools/bench/asphalt-views.mjs
+# To run the pixel comparison, prepare the old modules in a temporary directory.
+baseline=$(mktemp -d)
+mkdir -p "$baseline/render" "$baseline/core"
+for f in render/city-surface render/detail-tex core/asset-url; do
+  git show "68dc6f05^:src/$f.js" > "$baseline/$f.js"
+done
+tools/release/withbrowser.sh node tools/bench/asphalt-views.mjs "$baseline/render"
+```
