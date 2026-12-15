@@ -46,6 +46,7 @@ check peranni-street tools/release/withbrowser.sh node tools/tests/peranni-stree
 check monreale-street tools/release/withbrowser.sh node tools/tests/monreale-street.mjs "$build"
 check parking-clearance node tools/tests/parking-clearance.mjs
 check terrain-parts node tools/bench/terrain-parts.mjs
+check terrain-fields tools/release/withbrowser.sh node tools/bench/terrain-fields.mjs "$build"
 check ground node tools/bench/coarse-ground.mjs
 check facade-uploads tools/release/withbrowser.sh node tools/bench/facade-uploads.mjs "$build"
 check ground-air tools/release/withbrowser.sh node tools/bench/ground-views.mjs "$build" --air

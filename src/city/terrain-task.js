@@ -30,8 +30,19 @@ const scale = (o, s) => { o.r *= s; o.g *= s; o.b *= s; return o; };
 // ---- the distance fields (src/city/world.js paveFieldIter and roadFieldIter), made from the flattened rings and roads of the tile and its eight neighbours: { xy, off } is every ring (or road line) one after another,
 // off the start of each (and the end of the last). Seeds are cells set to 1 whatever the order, so the order of rings does not matter.
 const PV_M = 50, RF_M = 30;
-const chamfer = (sd, n, seeded = null) => {   // seeded: a distance array that already holds its zeros
-  const dist = seeded || new Float32Array(n * n).fill(1e4), D2 = PV_C * Math.SQRT2;
+// Each worker runs one synchronous terrain job at a time. Keep only
+// the most recent size per scratch array. No scratch storage leaves the
+// worker, including on failed jobs or diagnostic requests for full fields.
+const workspace = {};
+function scratch(pool, key, Type, length, initial = 0) {
+  const a = pool?.[key];
+  if (a?.length === length) return a.fill(initial);
+  const out = new Type(length);
+  if (pool) pool[key] = out;
+  return initial ? out.fill(initial) : out;
+}
+const chamfer = (sd, n, seeded = null, pool, key) => {   // seeded: a distance array that already holds its zeros
+  const dist = seeded || scratch(pool, key, Float32Array, n * n, 1e4), D2 = PV_C * Math.SQRT2;
   if (!seeded) for (let q = 0; q < n * n; q++) if (sd[q]) dist[q] = 0;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const q = j * n + i; let v = dist[q];
@@ -45,8 +56,8 @@ const chamfer = (sd, n, seeded = null) => {   // seeded: a distance array that a
   }
   return dist;
 };
-export function paveField(f) {
-  const T = f.T, x0 = f.i * T - PV_M, z0 = f.j * T - PV_M, n = Math.round((T + 2 * PV_M) / PV_C) + 1, seed = new Uint8Array(n * n), seedR = new Uint8Array(n * n), x1 = x0 + (n - 1) * PV_C, z1 = z0 + (n - 1) * PV_C;
+export function paveField(f, pool) {
+  const T = f.T, x0 = f.i * T - PV_M, z0 = f.j * T - PV_M, n = Math.round((T + 2 * PV_M) / PV_C) + 1, seed = scratch(pool, 'seed', Uint8Array, n * n), seedR = scratch(pool, 'seedR', Uint8Array, n * n), x1 = x0 + (n - 1) * PV_C, z1 = z0 + (n - 1) * PV_C;
   let any = 0;
   const mark = (ax, az, bx, bz, sd) => {
     const len = Math.hypot(bx - ax, bz - az), k = Math.max(1, Math.ceil(len / (PV_C * 0.5)));
@@ -68,8 +79,8 @@ export function paveField(f) {
     for (let r = 0; r + 1 < o.s.off.length; r++) ring(o.s.xy, o.s.off[r], o.s.off[r + 1], seedR);
   }
   if (!any) return null;
-  const dist = chamfer(seed, n), dr = chamfer(seedR, n);
-  const S = new Int32Array((n + 1) * (n + 1)), dens = new Float32Array(n * n), R = 9;
+  const dist = chamfer(seed, n, null, pool, 'dist'), dr = chamfer(seedR, n, null, pool, 'dr');
+  const S = scratch(pool, 'sum', Int32Array, (n + 1) * (n + 1)), dens = new Float32Array(n * n), R = 9;
   for (let j = 0; j < n; j++) { let row = 0; for (let i = 0; i < n; i++) { row += seed[j * n + i]; S[(j + 1) * (n + 1) + i + 1] = S[j * (n + 1) + i + 1] + row; } }
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const a = Math.max(0, i - R), b = Math.min(n, i + R + 1), c = Math.max(0, j - R), e = Math.min(n, j + R + 1);
@@ -77,8 +88,8 @@ export function paveField(f) {
   }
   return { x0, z0, n, dist, dens, dr };
 }
-export function roadField(f) {
-  const T = f.T, x0 = f.i * T - RF_M, z0 = f.j * T - RF_M, n = Math.round((T + 2 * RF_M) / PV_C) + 1, x1 = x0 + (n - 1) * PV_C, z1 = z0 + (n - 1) * PV_C, dist = new Float32Array(n * n).fill(1e4);
+export function roadField(f, pool) {
+  const T = f.T, x0 = f.i * T - RF_M, z0 = f.j * T - RF_M, n = Math.round((T + 2 * RF_M) / PV_C) + 1, x1 = x0 + (n - 1) * PV_C, z1 = z0 + (n - 1) * PV_C, dist = scratch(pool, 'road', Float32Array, n * n, 1e4);
   let any = 0;
   for (const o of f.roads) {
     if (!o) continue;
@@ -149,7 +160,8 @@ function finishSkirts(n, { pos, nor, col, uv, pav, yar, rda }) {
 
 export function terrainTask(p) {
   const { n, step, x0, z0, urban, lat, lowY, tint, pavez, gt, gtSt, gr, hist } = p, nb = n * n, NL = n + 2;
-  const pvf = p.pvf !== undefined ? p.pvf : paveField(p.fld), rdf = p.rdf !== undefined ? p.rdf : roadField(p.fld);
+  const pool = p.densityOnly ? workspace : null;
+  const pvf = p.pvf !== undefined ? p.pvf : paveField(p.fld, pool), rdf = p.rdf !== undefined ? p.rdf : roadField(p.fld, pool);
   const C = {}; PALETTE.forEach((k, i) => { C[k] = col(p.pal[i * 3], p.pal[i * 3 + 1], p.pal[i * 3 + 2]); });
   const _c = col(), _r = col();
   const cutBank = (out, road, steep, noise) => { copy(_r, C.cut); lerp(_r, C.scrub, 0.2 + noise * 0.5); return lerp(out, _r, road * steep * 0.85); };
@@ -178,7 +190,12 @@ export function terrainTask(p) {
     return gtm;
   };
   const total = nb + 4 * n;
-  const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), cl = new Float32Array(total * 3), uv = new Float32Array(total * 2), pav = new Float32Array(total), yar = new Float32Array(total), rda = new Float32Array(total);
+  // Without a distance field the only possible writes are zero or
+  // the explicit paving polygon flag. Cuts still interpolate floats.
+  const binary = p.pack && !p.clip;
+  const Paving = binary && !pvf ? Uint8Array : Float32Array;
+  const Road = binary && !rdf ? Uint8Array : Float32Array;
+  const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), cl = new Float32Array(total * 3), uv = new Float32Array(total * 2), pav = new Paving(total), yar = new Paving(total), rda = new Road(total);
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
       const v = j * n + i, x = x0 + i * step, z = z0 + j * step, k = v * 3, lk = (j + 1) * NL + i + 1, y = lowY ? lowY[v] : lat[lk], e = step;
@@ -234,12 +251,18 @@ export function terrainTask(p) {
     if (p.pack) {
       // Float normals also drive the triplanar projection on coastal slopes.
       value.col = compactUnit16(cl, false);
-      value.pav = compactIds(pav);
-      value.yar = compactIds(yar);
-      value.rda = compactIds(rda);
+      if (pvf) value.pav = compactIds(pav);
+      if (pvf) value.yar = compactIds(yar);
+      if (rdf) value.rda = compactIds(rda);
     }
   }
-  return { value, transfer: [...(value.idx ? [value.idx] : []), ...(value.boxes ? [value.start, value.count, value.boxes] : []), pos, nor, value.col, uv, value.pav, value.yar, value.rda, ...(pvf ? [pvf.dist, pvf.dens, pvf.dr] : []), ...(rdf ? [rdf.dist] : [])].map(a => a.buffer) };
+  // Street generation reads only dens. terrcheck still compares all
+  // distance samples against the independent main-thread calculation.
+  if (pool) {
+    if (pvf) value.pvf = { x0: pvf.x0, z0: pvf.z0, n: pvf.n, dens: pvf.dens };
+    value.rdf = null;
+  }
+  return { value, transfer: [...(value.idx ? [value.idx] : []), ...(value.boxes ? [value.start, value.count, value.boxes] : []), pos, nor, value.col, uv, value.pav, value.yar, value.rda, ...(pvf ? (pool ? [pvf.dens] : [pvf.dist, pvf.dens, pvf.dr]) : []), ...(value.rdf ? [rdf.dist] : [])].map(a => a.buffer) };
 }
 
 // Final mesh adjustments must match the sliced fallback. Near the bridge
