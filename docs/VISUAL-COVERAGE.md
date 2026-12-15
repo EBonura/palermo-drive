@@ -479,3 +479,28 @@ The 12 food pickups in 40e4cd6a use a shared 128² canvas, about 85 KiB with mip
 The worker caches each terrain part's unique vertex indices. Boundary vertices remain present in both cells, skirts included. The three grid sizes together retain 116,950 additional bytes in a worker that sees all sizes. On an aligned 201² grid the hot bounds pass visits 43,255 vertices instead of 244,800 corners. Median Node 22 timings for gridParts including slicing the output index were 0.475 to 0.125 ms at 201², 0.129 to 0.035 ms at 101² and 0.036 to 0.010 ms at 51², alternating the two implementations after warmup. This excludes cold layout generation and is not an FPS measurement. The independent terrain-parts test covered all indices and bounds over 431,200 triangles including detached worker transfers.
 
 A Via Comandante Simone Gulì test at 22:00 found three parked vehicles in the traffic path. 97f1cbf0 checks the road sweep during generation. A local replay recorded no collision launches in the first 25 metres, down from three, and retained both kerb vehicles. The Via Pietro Novelli diagnostic found sparse vegetation and rubble on an unpaved pedestrian corridor. 2811e257 adds the five verified Monreale gaps in the existing stone pass. Check the generated contours with `tools/.venv/bin/python tools/tests/monreale-paving.py`.
+
+### Second outer route survey
+
+Mac WebKit, simulated mobile 1688×780, 22 seconds each at 13:00 and 22:00. The local app 8aafeb1783 preceded the Acquasanta and Monreale corrections. Some other local diagnostics ran during this survey, so the results are for triage. Use the following to reproduce from the repo.
+
+```sh
+spots=favoritaDrive,villabateDrive,monrealeDrive,isolaDrive,bellolampoDrive,belmonteDrive,capaciDrive,acquasantaDrive,cruillasDrive
+for hour in 13 22; do
+  node tools/perf/gpucost.mjs drive --root "$BUILD" --spots "$spots" --cam 0 --time "$hour" --secs 22 --limit 110 --json "/tmp/drive-$hour.json"
+done
+```
+
+| Area | Day FPS | Night FPS | Day / night p99 ms | Day / night peak ms |
+|---|---:|---:|---:|---:|
+| Favorita | 60.00 | 58.95 | 19 / 21 | 28 / 293 |
+| Villabate | 59.91 | 60.00 | 20 / 20 | 61 / 31 |
+| Monreale | 60.00 | 60.01 | 19 / 20 | 27 / 32 |
+| Isola delle Femmine | 60.01 | 60.00 | 19 / 19 | 21 / 27 |
+| Bellolampo | 60.00 | 60.01 | 19 / 19 | 29 / 26 |
+| Belmonte Mezzagno | 60.00 | 59.96 | 19 / 20 | 24 / 25 |
+| Capaci | 60.00 | 60.01 | 20 / 19 | 30 / 25 |
+| Acquasanta | 60.01 | 59.99 | 19 / 20 | 38 / 25 |
+| Cruillas | 60.01 | 60.00 | 19 / 19 | 28 / 24 |
+
+The driver reversed once at Bellolampo by day and again at night, covering 184 m. All other routes covered 229–354 m without reversing. All 18 runs had zero page errors. At the Favorita the maximum 293 ms gap between render starts followed a 285 ms render near (−2038, −5426), with a 308 ms animation interval. The 61 ms gap at Villabate followed a 3 ms render near (6580, 3774). On 1a312ec4 two 26-second follow-ups for each spot all averaged 60 FPS. Peaks were 29 and 28 ms at night on Viale Ercole and 30 and 29 ms by day on Via Giulio Cesare. Neither anomaly was reproduced or conclusively explained.
