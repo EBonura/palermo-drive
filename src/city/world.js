@@ -16,6 +16,7 @@
 // close) are built before the rest of the ring, and visiblePending() counts what those tiles and the far city chunks in view still need,
 // so the loading screen and the start transition lift as soon as the view is complete instead of waiting for the whole ring.
 import { decodeTint, dropTwins } from './tile-prep.js';
+import { paintTrack } from '../roads/track-dust.js';
 import { roughShore } from './rough-shore.js';
 import { addCarParks } from './roof-fix-aerial.js';
 import { cemTile, cemCypresses } from '../props/cemetery-props.js';   // the cypress rows of the big cemeteries (planted through the tile's tree list below)
@@ -1274,9 +1275,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
 
   // ---------- dirt tracks (highway=track, when the bake has them): a narrow strip of packed earth along the centreline ----------
-  // (lifted just above the park grass layer, streets.js green = CURB + 0.01 with polygon offset -5, or tracks in parks would be buried). Textured with the verge's dust and grit (a flat #a48c66 band, as wide as a road,
+  // (lifted just above the park grass layer, streets.js green = CURB + 0.01 with polygon offset -5, or tracks in parks would be buried). Textured with arc-aligned wheel paths (a flat #a48c66 band, as wide as a road,
   // was the tan stripe beside 12 of the 45 south-east viewpoints), narrower than the mapped width, and left out where the street layers already cover the ground (the hard mask: asphalt, paving, pavements).
-  const TRACK_COL = new THREE.Color().setRGB(1.2, 0.95, 0.68);   // a tint over the verge texture (dusty grey-brown): packed earth, a little warmer than the verges
+  const TRACK_COL = new THREE.Color().setRGB(1.2, 0.95, 0.68);   // a tint over the track dust: packed earth, a little warmer than the verges
   let trackMat = null;
   const MOUTH_COL = new THREE.Color().setRGB(0.93, 0.92, 0.9);   // the asphalt texture as it is, a shade darker than the town's (patched, dusty)
   // The last MOUTH m of a track before it meets a road with asphalt are paved too, as in the photos of the country lanes (zs39, Villabate: the photo is on asphalt 10 m up
@@ -1286,7 +1287,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   let mouthMat = null;
   function* buildTracks(t) {
     const roads = t.data.roads.filter(r => r.k === 'track'); if (!roads.length) return null;
-    const out = [[], []].map(() => ({ P: [], N: [], Cc: [], UV: [], I: [] })), MS = [GROUND_TEX.verge.metres, GROUND_TEX.asphalt.metres];   // 0 earth, 1 the paved mouths
+    const out = [[], []].map(() => ({ P: [], N: [], Cc: [], UV: [], I: [] })), MS = [6, GROUND_TEX.asphalt.metres];   // 0 earth, 1 the paved mouths
     const hard = (x, z, tx, tz) => maskAt(x, z, 'hard') === true || maskAt(x + tz * 2.5, z - tx * 2.5, 'hard') === true || maskAt(x - tz * 2.5, z + tx * 2.5, 'hard') === true;
     for (const r of roads) {
       const q = pairs(r.p), hw = Math.max(r.w || 3.5, 2.2) * 0.34;
@@ -1312,7 +1313,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           const [tx, tz] = tan[i];
           const lx = p[i][0] + tz * hw, lz = p[i][1] - tx * hw, rx = p[i][0] - tz * hw, rz = p[i][1] + tx * hw, v = o.P.length / 3;
           o.P.push(lx, groundY(lx, lz) + 0.17, lz, rx, groundY(rx, rz) + 0.17, rz); o.N.push(0, 1, 0, 0, 1, 0);
-          o.UV.push(lx / M, lz / M, rx / M, rz / M);
+          if (kind) o.UV.push(lx / M, lz / M, rx / M, rz / M);
+          else o.UV.push(0, arc[i] / M, 1, arc[i] / M);
           const k = 0.88 + 0.12 * Math.sin(i * 1.7 + p[i][0] * 0.05), c = kind ? MOUTH_COL : TRACK_COL;
           o.Cc.push(c.r * k, c.g * k, c.b * k, c.r * k, c.g * k, c.b * k);
           if (prev >= 0) o.I.push(prev, prev + 1, v, prev + 1, v + 1, v);   // strip quads: vertices come in left/right pairs along each run (wound counter-clockwise seen from above)
@@ -1324,7 +1326,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (!out[0].I.length && !out[1].I.length) return null;
     yield;
     const g = new THREE.Group(); let tris = 0;
-    trackMat = trackMat || new THREE.MeshStandardMaterial({ map: GROUND_TEX.verge, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 });
+    if (out[0].I.length && !trackMat) trackMat = new THREE.MeshStandardMaterial({ map: canvasTex(128, paintTrack, MS[0]), vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 });
     mouthMat = mouthMat || new THREE.MeshStandardMaterial({ map: GROUND_TEX.asphalt, vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 });
     for (const kind of [0, 1]) {
       const o = out[kind]; if (!o.I.length) continue;
@@ -1333,7 +1335,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(o.N), 3));
       geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(o.Cc), 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(o.UV), 2));
-      geo.setIndex(new THREE.BufferAttribute(new Uint32Array(o.I), 1));
+      geo.setIndex(new THREE.BufferAttribute(o.P.length / 3 < 65536 ? new Uint16Array(o.I) : new Uint32Array(o.I), 1));
       const m = new THREE.Mesh(geo, kind ? mouthMat : trackMat); m.receiveShadow = true; m.name = kind ? 'track_mouths' : 'tracks';
       g.add(m); tris += o.I.length / 3;
     }
