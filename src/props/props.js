@@ -54,6 +54,7 @@ import { AMAT_STREETS } from '../signage/amat-streets.js';   // the streets the 
 import { reservedCorridors, parkingLaneTest } from '../signage/reserved-lanes.js';
 import { assetUrl } from '../core/asset-url.js';
 import { collectStops, inWaitingArea } from './stop-weeds.js';
+import { tramClearance } from './tram-clearance.js';
 import { plantingMask } from './planting-mask.js';
 import { channelClearance } from './channel-clearance.js';
 import { riverBanks } from './river-banks.js';   // cane and scrub along the Oreto beside its bridges
@@ -2161,6 +2162,7 @@ function* generate(S, BUD) {
   const CW = carriageway(S.asphalt, S.asphaltN, S.aoi);
   const onCrossing = crossingGap(S.fenceCtx, CW, S.aoi);
   const inChannel = channelClearance(S.fenceCtx);
+  const onRails = tramClearance(S);
   const noPlants = plantingMask(S.fenceCtx, S.x0, S.z0);
   const rand = rng(S.seed);
   const R = (a, b) => a + rand() * (b - a);
@@ -2192,7 +2194,7 @@ function* generate(S, BUD) {
     // generators. Filter final placement only, keeping the seeded sequence
     // and occupancy intact. Leave scripted dumps and loose physics alone.
     if ((sp?.kind === 'bin' || model === 'bin_small' || (sp?.kind === 'bags' && !sp.mega)) &&
-        railSegs.length && onRails(x, z)) return;
+        onRails?.(x, z)) return;
     // Keep generated waste out of store entrances. Reject only the final
     // placement, preserving the tile's random sequence and occupancy.
     if (res.smk && (sp?.kind === 'bags' || model.startsWith('dump_') || model.startsWith('mega') || model === 'cardboard')) {
@@ -2246,6 +2248,9 @@ function* generate(S, BUD) {
   const spr = (kind,x,z,k,t1,t2,t3,tan) => {
     if (shore(x,z) || weedCleared(x,z)) return;
     const [column,row,size]=SPRITES[kind];
+    // A camera-facing card can turn its full half-width across the tram bed.
+    // Cull at placement only, after the species, size and position are fixed.
+    if (onRails?.(x, z, 1.5 + .5*size*k)) return;
     if (S.waiting.length && inWaitingArea(S.waiting, x, z, size*k)) return;
     const y=gy(x,z)-(raisedMask(x,z)||asphalt(x,z)?0:.2);
     if(tan)plantColour.setRGB(2.5*(.85+.3*t1),1.75*(.85+.3*t2),.9*(.85+.3*t3));
@@ -2482,27 +2487,13 @@ function* generate(S, BUD) {
     return [max, 0, 0];
   };
   const treePts = [];   // where the trees stand (the street trees of 13 keep their distance)
-  // Tram rails (the tile's and its neighbours', S.tram) are no place for a trunk: Viale Leonardo da Vinci and Via Notarbartolo have the tracks beside the carriageway on ground that is not asphalt, so the asphalt test above let a palm or a plane
-  // stand with its trunk between the rails. A trunk keeps RAIL_CLEAR m from the middle of a track (half the gauge, the sleeper ends and the trunk's own radius). The crown may still lean over, as street trees do.
-  const RAIL_CLEAR = 2.4, railSegs = [];
-  for (const ln of S.tram || []) for (let i = 0; i + 3 < ln.length; i += 2) {
-    const ax = ln[i], az = ln[i + 1], bx = ln[i + 2], bz = ln[i + 3];
-    if (Math.max(ax, bx) > S.x0 - 6 && Math.min(ax, bx) < S.x1 + 6 && Math.max(az, bz) > S.z0 - 6 && Math.min(az, bz) < S.z1 + 6) railSegs.push([ax, az, bx - ax, bz - az]);
-  }
-  const onRails = (x, z, clearance = RAIL_CLEAR) => {
-    for (const q of railSegs) {
-      const l2 = q[2] * q[2] + q[3] * q[3] || 1, t = Math.max(0, Math.min(1, ((x - q[0]) * q[2] + (z - q[1]) * q[3]) / l2));
-      if (hyp2(x - q[0] - q[2] * t, z - q[1] - q[3] * t) < clearance) return true;
-    }
-    return false;
-  };
   const hushed = (x, z) => inAny(TREE_CLEAR, x, z, OWN_CLEARS);
   const placeTree = (x, z, kind, canopy = 0.95, tc = null, mapped = false) => {
     const hush = hushed(x, z);
     // A ficus is the giant of the squares: its buttress roots run 4 to 6 m out from the trunk. Where the rules put one beside a street it took the pavement and put its roots across the lane (Via Vergine Maria).
     // Only a mapped ficus stays whatever stands near it; one that the rules chose needs that much free ground off the asphalt, else a holm oak (dark and evergreen like it, a plain trunk) stands there.
     if (kind === 'ficus' && !mapped && CW.count && CW.near(x, z, 4.6 * canopy)) kind = 'holm';
-    if (!inBounds(x, z) || road(x, z) || inB(x, z) || (!hush && treeCleared(x, z)) || (railSegs.length && onRails(x, z))) return false;
+    if (!inBounds(x, z) || road(x, z) || inB(x, z) || (!hush && treeCleared(x, z)) || onRails?.(x, z)) return false;
     const r = { ficus: 3.2, tree: 2.2, jacaranda: 2.2, holm: 2.8, orange: 1.4, pine: 2, plane: 2.4, plane_bare: 2.4, aleppo: 2, shrub: 0.8, macchia: 0.9, hedge: 0.9 }[kind] ?? 0.5;
     if (TREE_VARIANT.has(kind) && hash3(x * 0.73, z * 0.41, 3.7) < 0.5) kind += '_b';   // (by position, not from the random stream of the tile)
     if (occHit(x, z, Math.min(r, 1.6) * 0.6)) return false;
@@ -2936,7 +2927,7 @@ function* generate(S, BUD) {
           lampPts.push([x, z]);
           // Keep procedural posts clear of the 2.4 m wide tram. Mapped
           // lights, signals, catenary poles and station fittings stay put.
-          if (!railSegs.length || !onRails(x, z, 1.55)) put('lamp_pole', x, gy(x, z), z, Math.atan2(nx, nz) + Math.PI / 2);
+          if (!onRails?.(x, z, 1.55)) put('lamp_pole', x, gy(x, z), z, Math.atan2(nx, nz) + Math.PI / 2);
           occAdd(x, z, 0.5);
         }
         acc = Math.max(0, acc);
@@ -3067,7 +3058,7 @@ function* generate(S, BUD) {
           if (a1 === a2 || inB(x, z) || (!hush && treeCleared(x, z))) continue;   // (the access road of the stadium crosses a pavement here: no bollards across it)
           const sx = x + (a1 ? -uz : uz) * 0.1, sz = z + (a1 ? ux : -ux) * 0.1;
           if (road(sx, sz) || occHit(sx, sz, 0.3) || wallWithin(sx, sz, 0.4)) continue;
-          if (!hush && (!railSegs.length || !onRails(sx, sz, 1.55))) put(ZONES[zoneOf(sx, sz)]?.sub ? 'bollard_rw' : 'bollard', sx, groundY(sx, sz) + (raisedMask(sx, sz) ? CURB : 0.01), sz);
+          if (!hush && !onRails?.(sx, sz, 1.55)) put(ZONES[zoneOf(sx, sz)]?.sub ? 'bollard_rw' : 'bollard', sx, groundY(sx, sz) + (raisedMask(sx, sz) ? CURB : 0.01), sz);
           occAdd(sx, sz, 0.3); n++;
         }
       }
@@ -3097,7 +3088,7 @@ function* generate(S, BUD) {
           if (!on) continue;
           const x = x0 + sx * 0.3, z = z0 + sz * 0.3;
           if (!inBounds(x, z) || road(x, z) || inB(x, z) || occHit(x, z, 0.3) || nearJunction(x, z, 4) || treeCleared(x, z)) continue;
-          if (!hushed(x, z) && (!railSegs.length || !onRails(x, z, 1.55))) put('bollard_rw', x, groundY(x, z) + (raisedMask(x, z) ? CURB : 0.01), z);
+          if (!hushed(x, z) && !onRails?.(x, z, 1.55)) put('bollard_rw', x, groundY(x, z) + (raisedMask(x, z) ? CURB : 0.01), z);
           occAdd(x, z, 0.3); n++;
         }
         s0 += L;
