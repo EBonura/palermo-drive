@@ -411,3 +411,18 @@ for f in render/city-surface render/detail-tex core/asset-url; do
 done
 tools/release/withbrowser.sh node tools/bench/asphalt-views.mjs "$baseline/render"
 ```
+
+### Integrated review and overnight handoff
+
+The local build at a3c7ca0c included the pending map changes that became 61ca2631. It passed 77 checks. A 26-second low flight at Foro Italico was airborne for 97.8% of samples, averaged 59.89 FPS and recorded 21 ms p99, 34 ms peak, eight frames over 25 ms and zero over 50 ms in desktop WebKit. This does not predict thermal behaviour or fill rate on an iPhone.
+
+The ten street captures and one low flight use the actual game, a clean browser profile and the same route driver as the benchmark. They are diagnostic shots. The driver can hit pedestrians or scenery, particularly at Valdesi and Sferracavallo. Via Uditore at 22:00 exposed repeated rectangular asphalt repairs under orange streetlights. The underlying road polygons correctly reported asphalt. Compare [Via Uditore street photography](https://www.immobiliare.it/annunci/114080867/). After this review the shader confines high-contrast weathering to smaller patches with one noise evaluation. Realigned the old shader's patch mask in asphalt-views so the numeric threshold tests texture packing independently of that intentional pattern change. Rechecked all nine comparisons and the compiled night drive.
+
+The UI inventory found 30 raster inputs, with 27 shipped and three authoring-only cover sources, plus an SVG icon. Keep app identity, licensed pedestrian artwork, journal art and menu imagery intact. All 203 pedestrian PNGs are referenced. The wardrobe test matched 1,620 frames across 60 looks and reduced retained layer arrays from 72,089,600 to 1,223,768 bytes. The remaining canvas helpers in render/canvas-region.js and workers/worker.js perform uploads or provide canvas compatibility. They own no independent art. Loading item rotation now reuses matrices, stops when hidden and respects reduced motion.
+
+```sh
+bash tools/bench/city-review.sh "$BUILD" "$baseline/render"
+tools/release/withbrowser.sh node tools/bench/district-views.mjs "$BUILD" /tmp/palermo-districts
+```
+
+The second argument of city-review is optional. Without an older renderer it runs asphalt shader smoke tests only. Run driving measurements sequentially and without other GPU workloads. Review the city at street height and above rooftops, including outer districts. Watch close traffic, driveable props, in-flight transitions and the overnight reliability of the worker fallback. Keep current staging and production unchanged.

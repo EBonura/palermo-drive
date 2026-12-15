@@ -24,7 +24,8 @@ try{
       await p.addScriptTag({content:outputFiles[0].text});
     }
     const stats=await p.evaluate(async()=>{
-      async function sample({T,detailTexture,surfStreet}){
+      let patchMask;
+      async function sample({T,detailTexture,surfStreet}, matchMask=false){
         const data=detailTexture().image.data;
         for(let i=0;i<100&&data[0]===128&&data[4]===128;i++)await new Promise(r=>setTimeout(r,15));
         if(data.every(x=>x===128))throw Error('blank texture');
@@ -36,6 +37,19 @@ try{
         const uv=g.attributes.uv;
         for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*110,uv.getY(i)*110);
         surfStreet(mat,'asphalt',4);
+        // Measure the sampling change separately from later art direction.
+        // Capture today's blend weight and use it in the old two-read shader.
+        const compile=mat.onBeforeCompile;
+        mat.onBeforeCompile=function(sh,r){
+          compile.call(this,sh,r);
+          const mask=sh.fragmentShader.match(/float patched = ([^;]+);/);
+          if(mask)patchMask=mask[1];
+          if (matchMask && patchMask && !mask) {
+            const old='smoothstep( 0.5, 0.58, msN( vMsP.xz * 0.045 ) * 0.7 + msN( vMsP.xz * 0.19 + 5.3 ) * 0.3 )';
+            if(!sh.fragmentShader.includes(old))throw Error('Unrecognised two-read baseline');
+            sh.fragmentShader=sh.fragmentShader.replace(old,patchMask);
+          }
+        };
         scene.add(new T.Mesh(g,mat),new T.HemisphereLight(0xfffaff,0xc3d5ff,2.1));
         const gl=r.getContext(),frames=[];
         for(const y of [1.5,6,40]){
@@ -51,7 +65,7 @@ try{
       }
       const b=await sample(current);
       if(!window.previous)return {smoke:true};
-      const a=await sample(previous);
+      const a=await sample(previous,true);
       let max=0,total=0;
       for(let f=0;f<a.length;f++)for(let i=0;i<a[f].length;i++){
         const delta=Math.abs(a[f][i]-b[f][i]);max=Math.max(max,delta);total+=delta;

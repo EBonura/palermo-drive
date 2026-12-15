@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# From the project root, pass a local debug-enabled build and optionally
+# the pre-packing render source directory for the asphalt pixel comparison.
+set -eu
+build=${1:?Usage: bash tools/bench/city-review.sh BUILD [OLD_RENDER_DIR]}
+test -f "$build/index.html" || { echo "No build at $build" >&2; exit 2; }
+shift
+logs=$(mktemp -d "${TMPDIR:-/tmp}/palermo-checks.XXXXXXXX")
+printf 'Logs in %s\n' "$logs"
+passed=0
+failed=0
+check() {
+  local name="$1"
+  shift
+  if "$@" >"$logs/$name.log" 2>&1; then
+    passed=$((passed+1))
+    echo "pass $name"
+  else
+    failed=$((failed+1))
+    echo "fail $name ($logs/$name.log)" >&2
+  fi
+}
+for n in building-coast building-roof-kit forecourts market-models market-routes pool-transfer river-strip vehicle-detail vehicle-screen-lod vehicle-surface street-body wheel-motion atlas-mips balcony-detail newbookclub newbookclub-atlas; do
+ check "$n" node tools/tests/$n.mjs
+done
+for n in building-estates cloud-weather far-vegetation hills-rock landmark-skyline scrub-atlas sea-surface sports-grounds wind-litter discarica-scene garden-surfaces terraces storefronts magione-stage rave-stops peripheral-landmarks; do
+ check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs
+done
+for n in freight marina ramps tram wall-paint bridge-index expressway roadworks tour-shops; do
+ check "$n" tools/release/withbrowser.sh node tools/build/$n-smoke.mjs
+done
+check inventory tools/release/withbrowser.sh node tools/perf/visual-inventory.mjs
+check sprites tools/release/withbrowser.sh node tools/bench/sprite-sheets.mjs "$build"
+check fences tools/release/withbrowser.sh node tools/build/fence-detail-smoke.mjs --tiles
+check store-door tools/release/withbrowser.sh node tools/bench/store-entrance.mjs "$build"
+check newbookclub-street tools/release/withbrowser.sh node tools/tests/newbookclub-street.mjs "$build"
+check trees tools/release/withbrowser.sh node tools/bench/tree-transitions.mjs "$build"
+check ground node tools/bench/coarse-ground.mjs
+check planting-mask node tools/tests/planting-mask.mjs
+check planting-street tools/release/withbrowser.sh node tools/tests/planting-street.mjs "$build"
+check cabin-view tools/release/withbrowser.sh node tools/tests/cabin-view.mjs
+check cabin-cameras tools/release/withbrowser.sh node tools/bench/cabin-cameras.mjs "$build"
+for n in pedalo-geometry festino-cart furniture-atlas; do
+ check "$n" tools/release/withbrowser.sh node tools/build/$n-smoke.mjs
+done
+check parked-buffers node tools/tests/parked-buffers.mjs
+check parked-pixels tools/release/withbrowser.sh node tools/bench/parked-pixels.mjs
+check wing-trails node tools/tests/wing-trails.mjs
+for n in roadwear sea-splashes sea-wake barbera-details canotto-wash night-props; do
+ check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs
+done
+check tape-face tools/release/withbrowser.sh node tools/tests/tape-face.mjs
+check pub-notes node tools/tests/pub-notes.mjs
+check slap-art tools/release/withbrowser.sh node tools/tests/slap-art.mjs
+check sciarra-reply tools/release/withbrowser.sh node tools/tests/sciarra-reply.mjs "$build"
+for n in driver-compose garage-friends; do check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs; done
+check mask-candidates node tools/bench/mask-candidates.mjs
+check vehicle-art tools/release/withbrowser.sh node tools/tests/vehicle-art-generators.mjs
+check tape-collection tools/release/withbrowser.sh node tools/bench/tape-collection.mjs "$build"
+check asphalt-pack node tools/tests/asphalt-pack.mjs
+check asphalt-views tools/release/withbrowser.sh node tools/bench/asphalt-views.mjs "$@"
+check loading-preview tools/release/withbrowser.sh node tools/tests/loading-preview.mjs
+check map-views tools/release/withbrowser.sh node tools/tests/map-views.mjs
+echo "$passed passed, $failed failed"
+test "$failed" -eq 0

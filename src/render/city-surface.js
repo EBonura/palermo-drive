@@ -117,7 +117,9 @@ export function surfStreet(mat, layer, mapMetres = 1) {
     const slabUV = `vMapUv * ${f(mapMetres / 2.56)}`;
     const tarmac = layer === 'asphalt' && dl !== undefined ? `
       vec4 grains = texture( uDetail, vec3( vMapUv * ${f(mapMetres / 3.2)}, ${f(dl)} ) );
-      float patched = smoothstep( 0.5, 0.58, msN( vMsP.xz * 0.045 ) * 0.7 + msN( vMsP.xz * 0.19 + 5.3 ) * 0.3 );
+      // Keep weathered spots smaller than the 3.2 m repeat. Long,
+      // road-aligned repairs already have unique geometry in roadwear.
+      float patched = smoothstep( 0.63, 0.93, msN( vMsP.xz * 0.41 + 5.3 ) );
       vec2 rb = mix( grains.ba, grains.rg, patched );
       vec3 tarmac = vec3( rb.x, mix(rb.x, rb.y, 1.0/3.0), rb.y ) * 1.9922;` : '';
     const slabGrad = garden && dl !== undefined ? `vec2 slabDx = dFdx( ${slabUV} ), slabDy = dFdy( ${slabUV} );` : '';
