@@ -15,6 +15,7 @@ import { streetFinish } from '../vehicles/street-finish.js';
 // A vehicle stopped behind something that is not going to move (the lapa standing still, a double-parked car, a bus at its stop) goes round it when there is room (planOt).
 import { distanceMesh, vehicleTier, vehicleSpan, budgets } from '../vehicles/detail.js';
 import * as THREE from 'three';
+import { driverGrid, GRID_MIN } from './driver-grid.js';
 import { shadowReach, trafficView } from './shadow-view.js';
 import { proj, freeCanvas, weldModel } from '../core/core.js';
 import { topY } from '../roads/bridges.js';   // the highest deck at a point: traffic on a bridge road drives on it
@@ -911,8 +912,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     // leaders and obstacles in the forward corridor (crossers, merging traffic)
     const fx = Math.sin(v.h), fz = Math.cos(v.h), rx = -fz, rz = fx;
     const reach = 6 + sp * 1.4;
-    for (let i = 0; i < vs.length; i++) {
-      const dx = PX[i] - v.x, dz = PZ[i] - v.z;   // where everybody is, taken once a step (stepAll): most of them are far away and their objects are never touched
+    const nearby = indexed ? drivers.near(v.x, v.z) : vs.length;
+    for (let k = 0; k < nearby; k++) {
+      const i = indexed ? drivers.ids[k] : k;
+      const dx = PX[i] - v.x, dz = PZ[i] - v.z;
       if (dx > 30 || dx < -30 || dz > 30 || dz < -30) continue;
       const o = vs[i]; if (o === v) continue;
       const al = dx * fx + dz * fz; if (al <= 0 || al > reach + L2 + o.ty.L / 2) continue;
@@ -1202,13 +1205,17 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   });
 
   // ---------- step ----------
-  let PX = new Float64Array(256), PZ = new Float64Array(256);
+  const drivers = driverGrid();
+  let indexed = false, PX = new Float64Array(80), PZ = new Float64Array(80);
   function stepAll(dt) {
     time += dt; sigT = signalClock.now();
     pStill = hyp2(car.vx, car.vz) < 0.5 ? pStill + dt : 0;
     buildOcc(); stepN++;
+    // Nobody moves, joins or leaves while the drivers decide.
     if (PX.length < vs.length) { PX = new Float64Array(vs.length * 2); PZ = new Float64Array(vs.length * 2); }
-    for (let i = 0; i < vs.length; i++) { PX[i] = vs[i].x; PZ[i] = vs[i].z; }   // nobody moves and nobody joins or leaves until every driver has decided (control), so one copy serves them all
+    for (let i = 0; i < vs.length; i++) { PX[i] = vs[i].x; PZ[i] = vs[i].z; }
+    indexed = vs.length >= GRID_MIN;
+    if (indexed) drivers.update(vs);
     // the driver of a vehicle far away or out of view thinks at half the rate (it goes on moving on its last decision): nobody can see the difference, and this is most of the cost of the traffic
     for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (!v.fly && !(v.cop && v.cop.mode === 'direct')) { if (!v.lazy) control(v, dt); else if ((v.id + stepN) & 1) control(v, dt * 2); } }
     for (let i = 0; i < vs.length; i++) integrate(vs[i], dt);
