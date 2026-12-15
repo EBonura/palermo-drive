@@ -20,11 +20,11 @@ check() {
     echo "fail $name ($logs/$name.log)" >&2
   fi
 }
-for n in stop-weeds building-vaults building-coast building-roof-kit forecourts market-models market-routes pool-transfer river-strip vehicle-detail vehicle-screen-lod vehicle-surface street-body wheel-motion atlas-mips balcony-detail newbookclub newbookclub-atlas; do
+for n in boat-view sky-stream building-villas stop-weeds building-vaults building-coast building-roof-kit forecourts market-models market-routes pool-transfer river-strip vehicle-detail vehicle-screen-lod vehicle-surface street-body wheel-motion atlas-mips balcony-detail newbookclub newbookclub-atlas; do
  check "$n" node tools/tests/$n.mjs
 done
 check crowd-wardrobe node tools/tests/crowd-wardrobe.mjs
-for n in tree-lod building-upper-details building-shop-order building-shop-bays tree-accent crowd-dyes building-workshops landmark-base-materials food-pickups pub-pickups building-estates cloud-weather far-vegetation hills-rock landmark-skyline scrub-atlas sea-surface sports-grounds wind-litter discarica-scene garden-surfaces terraces storefronts magione-stage rave-stops peripheral-landmarks; do
+for n in ficus tree-lod building-upper-details building-shop-order building-shop-bays tree-accent crowd-dyes building-workshops landmark-base-materials food-pickups pub-pickups building-estates cloud-weather far-vegetation hills-rock landmark-skyline scrub-atlas sea-surface sports-grounds wind-litter discarica-scene garden-surfaces terraces storefronts magione-stage rave-stops peripheral-landmarks; do
  check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs
 done
 for n in freight marina ramps tram wall-paint bridge-index expressway roadworks tour-shops; do
@@ -50,11 +50,12 @@ check ground-strips tools/release/withbrowser.sh node tools/bench/ground-views.m
 check ground-street-packing tools/release/withbrowser.sh node tools/bench/ground-views.mjs "$build" --packing
 check ground-packing tools/release/withbrowser.sh node tools/bench/ground-views.mjs "$build" --air --packing
 check pedine tools/release/withbrowser.sh node tools/perf/foro-posts.mjs "$build" "$logs/pedine" 13 --levels --surface
+check boats tools/release/withbrowser.sh node tools/bench/boat-views.mjs "$build"
 check planting-mask node tools/tests/planting-mask.mjs
 check planting-street tools/release/withbrowser.sh node tools/tests/planting-street.mjs "$build"
 check cabin-view tools/release/withbrowser.sh node tools/tests/cabin-view.mjs
 check cabin-cameras tools/release/withbrowser.sh node tools/bench/cabin-cameras.mjs "$build"
-for n in lamp-hardware pedalo-geometry festino-cart furniture-atlas; do
+for n in ship beach-furniture lamp-hardware pedalo-geometry festino-cart furniture-atlas; do
  check "$n" tools/release/withbrowser.sh node tools/build/$n-smoke.mjs
 done
 check parked-buffers node tools/tests/parked-buffers.mjs
