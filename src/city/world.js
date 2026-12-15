@@ -21,7 +21,7 @@ import { cemTile, cemCypresses } from '../props/cemetery-props.js';   // the cyp
 import * as THREE from 'three';
 import { applyBounds, tileBounds } from '../render/tile-bounds.js';
 import { compactIds, compactUnit16 } from '../render/compact.js';
-import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, flushCanvas, weldSteps, compactCut, rememberTileMask } from '../core/core.js';
+import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, landMayReach, canvasTex, flushCanvas, weldSteps, compactCut, rememberTileMask } from '../core/core.js';
 import { DETAIL_ON, DL, detailTexture } from '../render/detail-tex.js';
 import { foroMask, foroPath, onForoPath } from '../roads/foro-path.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from '../roads/streets.js';
@@ -2157,6 +2157,12 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       return best;
     },
     detailAt(x, z) { const t = tiles.get(nk(Math.floor(x / T), Math.floor(z / T))); return t !== undefined && t.lod === 2 && t.phys ? 2 : t !== undefined ? t.lod : 0; },
+    // False only if the entire patch misses the mainland and all islands.
+    landNearby(x, z, radius) {
+      if (!landPoly || landMayReach(landPoly.pts,x,z,radius)) return true;
+      for (const island of landPoly.islands) if (landMayReach(island,x,z,radius)) return true;
+      return false;
+    },
     // Dry land per the manifest coastline (the baked D.land only covers the centro). False until the manifest is in.
     isLand(x, z) {
       if (!landPoly) return false;

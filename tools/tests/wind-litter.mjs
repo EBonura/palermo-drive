@@ -1,15 +1,16 @@
 // tools/release/withbrowser.sh node tools/tests/wind-litter.mjs [/tmp/atlas.png]
 import {createRequire} from 'node:module';
-import {writeFileSync} from 'node:fs';
+import {readFileSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 const require=createRequire(resolve('tools/build/package.json'));
 const {outputFiles}=require('esbuild').buildSync({
-  stdin:{contents:"export {createWindLitter} from './src/environment/wind-litter.js'",resolveDir:process.cwd()},
+  stdin:{contents:"export {createWindLitter} from './src/environment/wind-litter.js';export {pairs,landMayReach,inPoly} from './src/core/core.js'",resolveDir:process.cwd()},
   bundle:true,write:false,globalName:'street',nodePaths:[resolve('tools/build/node_modules')]
 });
 const browser=await require('puppeteer-core').launch({executablePath:process.env.PD_CHROME,headless:true});
 try {
   const page=await browser.newPage();
+  await page.evaluate(()=>window.PALERMO_DATA={bounds:[-20000,-20000,20000,20000]});
   await page.addScriptTag({content:outputFiles[0].text});
   const {atlas,...stats}=await page.evaluate(()=>{
     let mesh,hidden=false;
@@ -38,7 +39,7 @@ try {
       car.vx=i<180?0:i<540?28:-28;
       car.x+=car.vx/60;camera.position.x=car.x;
       sim.update(1/60);
-      if(mesh.visible===hidden)throw Error('Fight visibility');
+      if(mesh.visible!==(!hidden && mesh.count>0))throw Error('Fight visibility');
       for(const v of words)hash=Math.imul(hash^v,16777619);
       for(const v of cells.array)hash=Math.imul(hash^v,16777619);
     }
@@ -49,4 +50,46 @@ try {
   });
   if(process.argv[2])writeFileSync(process.argv[2],Buffer.from(atlas,'base64'));
   console.log(stats);
+  const {land,islands}=JSON.parse(readFileSync('world/manifest.json'));
+  console.log(await page.evaluate(flat=>{
+    const rings=flat.map(street.pairs);
+    const onLand=(x,z)=>rings.some(p=>street.inPoly(p,x,z));
+    const nearby=(x,z,r)=>rings.some(p=>street.landMayReach(p,x,z,r));
+    // Probe both sides of every mapped edge, including the island. Any
+    // point within a 17 m placement square must keep the exact dry test.
+    let probes=0;
+    for(const ring of rings)for(let i=0;i<ring.length;i++){
+      const [x,z]=ring[i], [u,v]=ring[(i+1)%ring.length];
+      for(const t of [0,.25,.5,.75])for(const dx of [-17,17])for(const dz of [-17,17]){
+        if(!nearby(x+(u-x)*t+dx,z+(v-z)*t+dz,17.01))throw Error('missed shoreline edge '+i);
+        probes++;
+      }
+    }
+    const car={x:2400,z:-163,vx:0,vz:0};
+    function run(fast){
+      const result={ground:0};
+      result.sim=street.createWindLitter({car,scene:{add(o){result.mesh=o}},
+        groundY:()=>{result.ground++;return 3;},floorY:()=>3,isLand:onLand,
+        landNearby:fast?nearby:undefined,walls2d:{some:()=>false}});
+      return result;
+    }
+    const a=run(false),b=run(true);
+    function step(){
+      a.sim.update(1/60);b.sim.update(1/60);
+      const x=a.mesh,y=b.mesh;
+      if(x.count!==y.count||x.visible!==y.visible||
+        !x.instanceMatrix.array.every((v,i)=>v===y.instanceMatrix.array[i])||
+        !x.geometry.attributes.aCell.array.every((v,i)=>v===y.geometry.attributes.aCell.array[i]))
+        throw Error('offshore shortcut changed placement');
+    }
+    for(let i=0;i<120;i++)step();
+    if(b.mesh.visible || b.mesh.instanceMatrix.version || b.ground!==120)throw Error('offshore work');
+    const full=a.ground,fast=b.ground;
+    for(let i=0;i<=300;i++){
+      car.x=1550-i*2;car.vx=-20;
+      step();
+    }
+    if(!b.mesh.visible)throw Error('did not repopulate');
+    return {probes,full,fast,returned:b.mesh.count};
+  },[land,...islands]));
 }finally{await browser.close()}

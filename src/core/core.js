@@ -321,10 +321,28 @@ function bandsOf(pts) {
   for (let i = 0; i < n; i++) { const z = pts[i][1]; if (z < zmin) zmin = z; if (z > zmax) zmax = z; }
   const B = Math.min(1024, Math.max(8, n >> 3)), h = (zmax - zmin) / B || 1, lists = Array.from({ length: B }, () => []);
   for (let i = 0, j = n - 1; i < n; j = i++) {
-    const a = pts[i][1], b = pts[j][1], lo = Math.max(0, Math.floor((Math.min(a, b) - zmin) / h)), hi = Math.min(B - 1, Math.floor((Math.max(a, b) - zmin) / h));
+    const a = pts[i][1], b = pts[j][1], lo = Math.min(B - 1, Math.max(0, Math.floor((Math.min(a, b) - zmin) / h))), hi = Math.min(B - 1, Math.floor((Math.max(a, b) - zmin) / h));
     for (let k = lo; k <= hi; k++) lists[k].push(i);
   }
   const ix = { zmin, zmax, h, B, lists }; ringBands.set(pts, ix); return ix;
+}
+// Conservative overlap for a whole patch of placement queries. If its
+// centre is outside, the ring must have an edge in the patch to reach it.
+// A segment's bounding box can only err on the side of doing more work.
+export function landMayReach(pts, x, z, r) {
+  if (inPoly(pts,x,z)) return true;
+  const ix=ringBands.get(pts) || bandsOf(pts);
+  const first=Math.max(0,Math.floor((z-r-ix.zmin)/ix.h)-1);
+  const last=Math.min(ix.B-1,Math.floor((z+r-ix.zmin)/ix.h)+1);
+  for(let k=first;k<=last;k++){
+    const list=ix.lists[k];
+    for(let j=0;j<list.length;j++){
+      const i=list[j], a=pts[i], b=pts[i?i-1:pts.length-1];
+      if(Math.min(a[0],b[0])<=x+r && Math.max(a[0],b[0])>=x-r &&
+         Math.min(a[1],b[1])<=z+r && Math.max(a[1],b[1])>=z-r)return true;
+    }
+  }
+  return false;
 }
 export function inPoly(pts, x, z) {
   if (pts.length > 64) {

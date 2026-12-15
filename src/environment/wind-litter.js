@@ -137,7 +137,7 @@ function cardGeo() {
   return g;
 }
 
-export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d, closestOnSeg, isLand, hidden }) {
+export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d, closestOnSeg, isLand, landNearby, hidden }) {
   const q = new URLSearchParams(location.search), arg = q.get('litter');
   if (arg === 'off' || typeof document === 'undefined') return { update() {} };
   const N = Math.max(0, Math.min(160, +arg || 96));
@@ -190,7 +190,16 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
   };
   const wv = { x: 0, z: 0, s: 0 };
 
+  let offshore;
   const place = (p, first, index) => {   // lay a piece down on the ground near the player, ahead and upwind, where it can be seen and nothing stands between
+    // None of the six attempts can reach beyond 17 m. Preserve the
+    // private random stream for the return journey (three draws per try).
+    if (offshore === undefined) offshore = landNearby?.(car.x, car.z, 17.01) === false;
+    if (offshore) {
+      for(let j=0;j<18;j++) rnd();
+      p.live=false; p.y=-999;
+      return false;
+    }
     if (Number.isNaN(W.upwind)) {
       wind(car.x, car.z, wv);
       W.upwind = Math.atan2(-wv.z, -wv.x);
@@ -217,6 +226,8 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
       if (!car || !isFinite(car.x)) return;
       const off = !!hidden?.();   // a Sciarra (src/sciarra/sfida.js) has its own close camera and its ring: no litter at all while it lasts
       im.visible = !off; if (off) return;
+      offshore = undefined;
+      let drawn = 0;
       if (!inited) { inited = true; for (let i = 0; i < N; i++) place(P[i], true, i); }
       dt = Math.min(dt, 0.05); W.t += dt;
       W.dir = 0.7 + 0.35 * Math.sin(W.t * 0.021);
@@ -269,6 +280,7 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
             scale *= near * near * (3 - 2 * near);
           }
         }
+        drawn = i + 1;
         // Three's XYZ Euler matrix with uniform scale, written straight
         // into the instance buffer (one float rounding per component).
         const a = Math.cos(p.rx), b = Math.sin(p.rx), c = Math.cos(p.ry), d = Math.sin(p.ry);
@@ -278,7 +290,11 @@ export function createWindLitter({ scene, car, camera, groundY, floorY, walls2d,
         m[o+8] = d * scale; m[o+9] = -b * c * scale; m[o+10] = a * c * scale; m[o+11] = 0;
         m[o+12] = p.x; m[o+13] = p.y + p.s * 0.02; m[o+14] = p.z; m[o+15] = 1;
       }
-      im.instanceMatrix.needsUpdate = true;
+      // Keep stable slots for wind and collisions. Empty water has
+      // neither a draw nor an instance upload.
+      im.count = drawn;
+      if (!drawn) im.visible = false;
+      if (drawn) im.instanceMatrix.needsUpdate = true;
     },
     get count() { return N; },
   };
