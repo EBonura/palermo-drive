@@ -1421,7 +1421,7 @@ function frame(now) {
     if (car.swim && game.state === 'play') {   // the stroke's little wake, and a splash now and then
       const sp = Math.abs(car.vf); Object.assign(swimFx, { x: car.x + Math.sin(car.th) * 1.1, z: car.z + Math.cos(car.th) * 1.1, th: car.th, vf: sp * 2.6, vx: car.vx, vz: car.vz });
       sea.wake?.(swimFx, dt);
-      if (sp > 0.5 && (swimSplashT -= dt) <= 0) { swimSplashT = 1.4 - sp * 0.2; sea.dip?.(car.x + Math.sin(car.th) * 0.4, car.z + Math.cos(car.th) * 0.4, 0.6, car.vx, car.vz); }
+      if (sp > 0.5 && (swimSplashT -= dt) <= 0) { swimSplashT = 1.4 - sp * 0.2; sea.dip?.(car.x + Math.sin(car.th) * 0.4, car.z + Math.cos(car.th) * 0.4, 0.6, car.vx, car.vz, true); }
     }
     const a = Math.atan2(camera.position.x - car.x, camera.position.z - car.z), rel = Math.atan2(Math.sin(a - car.th), Math.cos(a - car.th));
     let dir = 1, flip = false;
