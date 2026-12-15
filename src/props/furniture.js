@@ -195,7 +195,7 @@ export function finishFurniture(models) {
       metalness:finish===PAINT ? .09 : 0
     }));
     m.finish=materials.get(key);
-    for(const geo of [m.geo,m.lo,m.lo2]) if(geo) unwrap(name,geo,finish);
+    for(const geo of new Set(m.streetLevels || [m.geo,m.lo,m.lo2])) if(geo) unwrap(name,geo,finish);
   }
 }
 

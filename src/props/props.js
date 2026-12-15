@@ -968,6 +968,33 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
     // hinge frame: u along x, v from the hinge line (at z = hz, on the rim) towards dir, w up; swung up by a
     const hinge = (hz, dir, a) => { const co = Math.cos(a), si = Math.sin(a); return (u, v, w) => [x + u, YR + v * si + w * co, hz + dir * (v * co - w * si)]; };
 
+    // Each swivel uses a hexagonal tyre in profile and a tapered fork that
+    // meets the tub. The old crossed cards stopped short of it by nine cm.
+    const castors = small => {
+      for (const s of [-1,1]) for (const t of [-1,1]) {
+        const wx = x + s * .61, wz = t * .43 + (s * t > 0 ? .03 : -.02);
+        if (!small) {
+          mb.face(TYRE, [[wx,.01,wz-.055],[wx,.01,wz+.055],[wx,.11,wz+.11],
+            [wx,.21,wz+.055],[wx,.21,wz-.055],[wx,.11,wz-.11]], 1.35);
+        } else mb.face(TYRE, [[wx,.01,wz-.09],[wx,.01,wz+.09],[wx,.3,wz+.06],[wx,.3,wz-.06]]);
+        G(TYRE, steel, [[wx-.05,.01,wz-.023],[wx+.05,.01,wz+.023],[wx+.04,.31,wz+.053],[wx-.04,.31,wz-.018]]);
+      }
+    };
+    // City collection bins, Via Ragusa Moleti. Keep the castors, lid
+    // overhang and worn reflectors at the same anchors below 2% screen height.
+    if (o.distant) {
+      mb.frust(Y0, [x - HW0, -HD0, x + HW0, HD0], Y1, [x - HW1, -HD1, x + HW1, HD1], body, .87, 1, false);
+      mb.frust(Y1, [x - RW, -RD, x + RW, RD], YR + .05, [x - .765, -.61, x + .765, .625], rimC, .9, .71, false);
+      F(C('#92acae'), -.4, 1, .05, 1.11);
+      for (const s of [-1, 1]) {
+        const cx = x + .59 * s;
+        mb.face(C('#c5807d'), [[cx - .085, .62, hd(.62) + .012], [cx + .085, .62, hd(.62) + .012],
+          [cx + .085, 1.12, hd(1.12) + .012], [cx - .085, 1.12, hd(1.12) + .012]]);
+      }
+      castors(true);
+      return;
+    }
+
     // tub, rim
     mb.frust(Y0, [x - HW0, -HD0, x + HW0, HD0], Y1, [x - HW1, -HD1, x + HW1, HD1], body, 0.62, 1, !lite);
     mb.box(x - RW, Y1, -RD, x + RW, YR, RD, rimC, 0.85, 1.05, !lite);
@@ -975,14 +1002,17 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
     if (!lite) for (const u of [-0.47, -0.235, 0, 0.235, 0.47]) F(body, u - 0.022, Y0 + 0.05, u + 0.022, Y1 - 0.03, 1.25, 1.75);   // moulded ribs of the front
     // dust and drips
     const dustLo = dust.clone().multiplyScalar(0.8), bodyHi = body.clone().multiplyScalar(0.8), dripC = dust.clone().multiplyScalar(1.05);
-    if (lite < 2) FG(dustLo, bodyHi, -hw(Y0), Y0, hw(Y0), Y0 + 0.34); if (!lite) for (const s of [-1, 1]) SG(s, dustLo, bodyHi, -HD0, Y0, HD0, Y0 + 0.3);
+    if (lite < 2) FG(dustLo, bodyHi, -hw(Y0), Y0, hw(Y0), Y0 + 0.30); if (!lite) for (const s of [-1, 1]) SG(s, dustLo, bodyHi, -HD0, Y0, HD0, Y0 + 0.3);
     if (!lite) for (const [u, w, len] of [[0.33, 0.035, 0.42], [-0.53, 0.022, 0.3]]) { FG(body, dripC, u - w, Y1 - len, u + w, Y1); mb.face(dripC, [[x + u - w, Y1, RD + 0.008, 1], [x + u + w, Y1, RD + 0.008, 1], [x + u + w * 0.6, YR - 0.01, RD + 0.008, 1.15], [x + u - w * 0.6, YR - 0.01, RD + 0.008, 1.15]]); }
     if (!lite) { SG(1, body, dripC, -0.32, Y1 - 0.5, -0.27, Y1); SG(-1, body, dripC, 0.05, Y1 - 0.35, 0.11, Y1); }
     if (!burnt && lite < 2) {
       // hazard chevrons on the corners: front (both), sides (at the front edge)
       const RED = C('#c9272b'), WHT = C('#ecebe6');
-      const band = (P, y0) => { mb.face(WHT, [P(0, y0, 0.92), P(1, y0, 0.92), P(1, y0 + 0.5, 1), P(0, y0 + 0.5, 1)]);
-        for (let k = 0; k < (lite ? 2 : 3); k++) { const yb = y0 + 0.01 + k * (lite ? 0.24 : 0.165); mb.face(RED, [P(0.5, yb + 0.075, 1, 1), P(1, yb, 1, 1), P(1, yb + 0.08, 1, 1), P(0.5, yb + 0.155, 1, 1), P(0, yb + 0.08, 1, 1), P(0, yb, 1, 1)]); } };
+      const band = (P, y0) => {
+        mb.face(WHT, [P(0, y0, .72), P(1, y0, .72), P(1, y0 + .5, .86), P(0, y0 + .5, .86)]);
+        for (const y of [y0 + .02, y0 + .26]) mb.face(RED, [P(0, y, .85, 1), P(1, y + .11, .94, 1),
+          P(1, y + .21, .94, 1), P(0, y + .10, .85, 1)]);
+      };
       for (const s of [-1, 1]) {
         band((t, y, k, lay = 0) => [x + s * (hw(y) - 0.025 - t * 0.17), y, hd(y) + 0.008 + lay * 0.008, k], 0.62);
         if (!lite) band((t, y, k, lay = 0) => [x + s * (hw(y) + 0.008 + lay * 0.008), y, hd(y) - 0.03 - t * 0.14, k], 0.62);
@@ -1001,20 +1031,20 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
         F(C('#5cbbe6'), -0.02, 0.76, 0.2, 0.87, 0.92, 1, 1); F(C('#d9472f'), 0.01, 0.795, 0.17, 0.835, 1, 1, 2);
         }
       }
-      F(C('#2d6db3'), -0.36, 0.43, 0.02, 0.52, 0.85, 1, 1); F(C('#cfdc4e'), -0.07, 0.445, 0.0, 0.505, 1, 1, 2); F(C('#e9ecee'), -0.33, 0.455, -0.12, 0.495, 1, 1, 2);
+      F(C('#2d6db3'), -0.36, 0.43, 0.02, 0.52, 0.85, 1, 2); F(C('#e9ecee'), -0.33, 0.455, -0.12, 0.495, 1, 1, 3);
     }
-    // steel: tube frame under the tub, pedal bar in front, castors on their stalks, the lifting pins on the sides and the pedal rod up to the lid
-    mb.box(x - 0.68, Y0 - 0.06, HD0 - 0.03, x + 0.68, Y0 - 0.015, HD0 + 0.02, steel, 0.6, 0.9, false);
-    if (!lite) for (const s of [-1, 1]) mb.box(x + s * 0.655 - 0.025, Y0 - 0.06, -HD0 - 0.02, x + s * 0.655 + 0.025, Y0 - 0.015, HD0 - 0.03, steel, 0.6, 0.9, false);
-    mb.box(x + 0.12, 0.09, RD - 0.005, x + 0.62, 0.13, RD + 0.04, steel, 0.75, 1.05, false);
-    if (!lite) for (const u of [0.14, 0.6]) mb.face(steel, [[x + u - 0.02, 0.11, RD + 0.02, 0.9], [x + u + 0.02, 0.11, RD + 0.02, 0.9], [x + u + 0.02, Y0 - 0.05, HD0, 0.6], [x + u - 0.02, Y0 - 0.05, HD0, 0.6]]);
-    if (lite) { for (const s of [-1, 1]) for (const t of [-1, 1]) { const wx = x + s * 0.61, wz = t * 0.43 + (s * t > 0 ? 0.03 : -0.02);   // the castors: two crossed flat wheels each
-        mb.face(TYRE, [[wx, 0.01, wz - 0.1], [wx, 0.01, wz + 0.1], [wx, 0.21, wz + 0.1], [wx, 0.21, wz - 0.1]], 1.3); mb.face(TYRE, [[wx - 0.05, 0.01, wz], [wx + 0.05, 0.01, wz], [wx + 0.05, 0.21, wz], [wx - 0.05, 0.21, wz]], 1.3); } }
-    else for (const s of [-1, 1]) for (const t of [-1, 1]) { const wx = x + s * 0.61, wz = t * 0.43 + (s * t > 0 ? 0.03 : -0.02);
-      mb.cylX(wx, 0.1, wz, 0.1, 0.06, 6, TYRE, 1.3, s);
-      mb.face(steel, [[wx + s * 0.036, 0.08, wz - 0.03, 0.8], [wx + s * 0.036, 0.08, wz + 0.03, 0.8], [wx + s * 0.036, Y0 - 0.02, wz + 0.05, 1], [wx + s * 0.036, Y0 - 0.02, wz - 0.05, 1]]); }
-    if (!lite) { for (const s of [-1, 1]) mb.cylX(x + s * (hw(1.02) + 0.035), 1.02, 0.02, 0.07, 0.07, 5, steel, 0.8, s);
-      S(1, steel, 0.2, Y0 - 0.05, 0.245, 1.0, 0.75, 1.1, 2); }
+    // Raised stiffeners on the pressed panels. Leave room for the labels.
+    if (lite === 1 && !burnt) {
+      for (const y of [.56, .93]) F(body, -.47, y, .47, y + .023, .63, 2.6, 2);
+      for (const s of [-1, 1]) for (const y of [.56, .93]) S(s, body, -.48, y, .48, y + .023, .63, 2.6);
+    }
+    // Folded front rail and a pedal with two links to the chassis.
+    mb.face(steel, [[x-.68,.244,.51,.55],[x+.68,.244,.51,.55],[x+.68,.31,.49,1],[x-.68,.31,.49,1]]);
+    mb.face(steel, [[x+.12,.09,.64],[x+.62,.09,.64],[x+.62,.13,.64],[x+.12,.13,.64]]);
+    mb.face(steel, [[x+.12,.13,.64],[x+.62,.13,.64],[x+.62,.13,.59],[x+.12,.13,.59]]);
+    for (const u of [.14,.6]) mb.face(steel, [[x+u-.018,.13,.62],[x+u+.018,.13,.62],
+      [x+u+.018,.29,.49,.64],[x+u-.018,.29,.49,.64]]);
+    castors(lite === 2);
 
     // lids
     if (blue) {
@@ -1040,6 +1070,11 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
 
   { const mb = new MB(); cassonetto(mb, 0, { lid: 'black', lite: 1 });   // the plain cassonetto: black, flat lid shut
     def('bin_big', mb, { dbl: true });
+    const distant = new MB(); cassonetto(distant, 0, { distant: true });
+    // Reuse the projected post path so an overturned bin owns one physics
+    // slot. Its furthest two levels share a mesh across the entire view.
+    const bin = MODELS.bin_big, far = distant.geo();
+    bin.streetLevels = [bin.geo, bin.geo, bin.geo, bin.geo, far, far];
     // Keep the tied ends apart. The previous horizontal sack put
     // both knots inside the other bag from a driver's viewing angle.
     const bg = new MB();
@@ -4795,7 +4830,7 @@ export function prepareProp(name) {
       weldModel(g);
       compactFurniture(M, g);
     }
-    if (M.palette) for (const g of new Set(M.streetLevels)) {
+    if (M.streetLevels && !M.parked) for (const g of new Set(M.streetLevels)) {
       if (g !== M.geo) compactFurniture(M, weldModel(g));
     }
     if (M.parked) compactParked(M.geo);
@@ -4855,9 +4890,9 @@ function* instantiate(res, parent, BUD) {
           if (PLOD !== 'none' && PLOD !== 'nocars' && vehicleLOD) im.userData.streetLevels = M.streetLevels;
         }
       }
-      else if (M.mat === 'std' && per >= 30) {
+      else if ((M.mat === 'std' || M.streetLevels) && per >= 30) {
         im.userData.viewMaterial = im.material;
-        if (M.palette && vehicleLOD && PLOD !== 'none') {
+        if (M.streetLevels && vehicleLOD && PLOD !== 'none') {
           im.userData.streetNear = M.geo;
           im.userData.streetSpan = vehicleSpan(M.geo);
           im.userData.streetLevels = M.streetLevels;
