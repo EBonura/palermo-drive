@@ -115,6 +115,11 @@ export function surfStreet(mat, layer, mapMetres = 1) {
     // On the villa variant, gardenPatch has already blended in the lawn.
     const garden = !!sh.uniforms.gMask;
     const slabUV = `vMapUv * ${f(mapMetres / 2.56)}`;
+    const tarmac = layer === 'asphalt' && dl !== undefined ? `
+      vec4 grains = texture( uDetail, vec3( vMapUv * ${f(mapMetres / 3.2)}, ${f(dl)} ) );
+      float patched = smoothstep( 0.5, 0.58, msN( vMsP.xz * 0.045 ) * 0.7 + msN( vMsP.xz * 0.19 + 5.3 ) * 0.3 );
+      vec2 rb = mix( grains.ba, grains.rg, patched );
+      vec3 tarmac = vec3( rb.x, mix(rb.x, rb.y, 1.0/3.0), rb.y ) * 1.9922;` : '';
     const slabGrad = garden && dl !== undefined ? `vec2 slabDx = dFdx( ${slabUV} ), slabDy = dFdy( ${slabUV} );` : '';
     sh.uniforms.uMsK = MSURF_K; if (MIRROR) sh.uniforms.uVehEnv = VEH_ENV;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMsP;')
@@ -125,8 +130,9 @@ export function surfStreet(mat, layer, mapMetres = 1) {
       .replace('#include <color_fragment>', `#include <color_fragment>
 	float msK = ${f(mir)} * uMsK.z;
 	${slabGrad}
+	${tarmac}
 	${garden ? 'msK *= 1. - gk; if (gk < 1.) {' : ''}
-	${dl !== undefined ? `diffuseColor.rgb *= mix( vec3( 1.0 ), ${layer === 'asphalt' ? `mix( texture( uDetail, vec3( vMapUv * ${f(mapMetres / 3.2)}, ${f(DL.asphalt2)} ) ).rgb, texture( uDetail, vec3( vMapUv * ${f(mapMetres / 3.2)}, ${f(dl)} ) ).rgb, smoothstep( 0.5, 0.58, msN( vMsP.xz * 0.045 ) * 0.7 + msN( vMsP.xz * 0.19 + 5.3 ) * 0.3 ) ) * 1.9922   /* the road, its grain along the kerb (src/roads/streets.js turns these uvs): plain tarmac, and the patched and cracked picture where a noise in the world says so, a third of it */` : layer === 'raised' ? `texture${garden ? 'Grad' : ''}( uDetail, vec3( ${slabUV}, ${f(dl)} )${garden ? ', slabDx, slabDy' : ''} ).rgb * 1.9922   /* the slabs, 64 cm, square to the kerb: src/roads/streets.js turns these uvs */` : `dtAt( vMsP, vec3( 0.0, 1.0, 0.0 ), 3.2, ${f(dl)} )`}, ${DTK} * ${garden ? "(1. - gk) * " : ""}( 1.0 - smoothstep( 70.0, 170.0, length( vViewPosition ) ) ) );` : ''}
+	${dl !== undefined ? `diffuseColor.rgb *= mix( vec3( 1.0 ), ${layer === 'asphalt' ? 'tarmac' : layer === 'raised' ? `texture${garden ? 'Grad' : ''}( uDetail, vec3( ${slabUV}, ${f(dl)} )${garden ? ', slabDx, slabDy' : ''} ).rgb * 1.9922   /* the slabs, 64 cm, square to the kerb: src/roads/streets.js turns these uvs */` : `dtAt( vMsP, vec3( 0.0, 1.0, 0.0 ), 3.2, ${f(dl)} )`}, ${DTK} * ${garden ? "(1. - gk) * " : ""}( 1.0 - smoothstep( 70.0, 170.0, length( vViewPosition ) ) ) );` : ''}
 	${kind === 1 ? `{ // asphalt: older and newer surface in patches, a darker oily band where the wheels do not run
 		float a = msN( vMsP.xz * 0.11 ) * 0.65 + msN( vMsP.xz * 0.43 + 3.7 ) * 0.35, b = msN( vMsP.xz * 0.05 + 1.3 );
 		diffuseColor.rgb *= mix( 1.0, 0.84 + 0.3 * a - 0.1 * smoothstep( 0.6, 0.66, b ), uMsK.y );
