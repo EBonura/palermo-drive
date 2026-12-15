@@ -39,6 +39,13 @@ try{
       });
       await p.goto('http://127.0.0.1:'+port+'/?play&clean&fixres&debug&time='+hour+'&weather='+weather+'&help=0&cloud=off&p2p=off&at='+at.join(','));
       await p.waitForFunction(()=>window.game?.world&&!document.querySelector('#loading:not(.gone)'),{timeout:90000});
+      if(scene.stationary)await p.evaluate(at=>{
+        // A URL freeze can fire before the terrain loads, leaving the car
+        // level on a slope. Settle on the loaded surface, then hold just
+        // the survey vehicle so gravity cannot roll it down a steep track.
+        window.game.placeAt(...at);
+        setTimeout(()=>window.game.vehicle.holdSim(true),350);
+      },at);
       await new Promise(r=>setTimeout(r,3200));
       if(!scene.stationary){
         await p.evaluate(PAGE_DRIVER);
