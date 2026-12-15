@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { transformedBox, instanceBounds } from './instance-bounds.js';
 import { boatView } from './boat-view.js';
+import { createScrubView } from './scrub-view.js';
 import { viewBatches } from './view-batches.js';
 import { createFanGrid } from './fan-grid.js';
 import { hooks } from '../core/core.js';
@@ -630,6 +631,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   function outsideVehicle(B, o) {
     return outsideView(B, o) || (!api.skipInstanceDepth && fanTest(B, o) === 1);
   }
+  const scrub = createScrubView(outsideView);
   const batches = viewBatches(test, outsideVehicle, outsideCrown);
   const trueChildren = { saved: null }, flat = [];
   const hiddenNow = [];   // what occ removed this frame (read by the validator in tools/build/enginebench.mjs)
@@ -666,6 +668,8 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
         if (!batch || !a.userData.viewMaterial || !batches.add(a, api.wholeVehicles)) flat.push(a);
       }
       let hid = 0, out = 0, tested = 0;
+      const clipPlants = on.parts && fanOK && !api.wholeInstances && !api.wholeScrub;
+      if (clipPlants) scrub.begin();
       let remaining = 0, word = -1;
       while (remaining || word + 1 < leafWords.length) {
         if (!remaining) { remaining = leafWords[++word]; if (!remaining) continue; }
@@ -682,6 +686,12 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
           const v = runs ? pickRuns(boxes, o, U.leanSub, runs) : verdict(boxes, o, U.leanSub, U);
           if (v === 1) { hid++; if (trackHidden) hiddenNow.push(l); continue; }
           if (v === 2) { out++; if (trackHidden) hiddenNow.push(l); continue; }
+          if (clipPlants && U.kind === 'spr') {
+            const visible = scrub.select(l);
+            if (visible) flat.push(visible);
+            else if (trackHidden) hiddenNow.push(l);
+            continue;
+          }
         }
         if ((!batch && !(fanOK && !api.wholeInstances && l.userData.streetLevels)) || !l.userData.viewMaterial || !batches.add(l, api.wholeVehicles)) flat.push(l);
       }
