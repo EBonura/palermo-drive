@@ -56,12 +56,68 @@ try {
       }
       return { vertices: n, triangles: g.index.count / 3, bytes };
     }
+    // UV seams duplicate vertices. Weld by physical position and require
+    // each directed edge to have a matching edge in the opposite direction.
+    function closed(g) {
+      const p = g.attributes.position, ids = [], edges = new Map();
+      for (let i = 0; i < p.count; i++) {
+        ids.push([p.getX(i),p.getY(i),p.getZ(i)].map(v => Math.round(v*1e5)).join(','));
+      }
+      const idx = g.index.array;
+      for (let i = 0; i < idx.length; i += 3) {
+        for (let j = 0; j < 3; j++) {
+          const u = ids[idx[i+j]], v = ids[idx[i+(j+1)%3]];
+          check(u !== v, 'nonzero tram edge');
+          const key = u < v ? u+' '+v : v+' '+u;
+          edges.set(key, (edges.get(key) || 0) + (u < v ? 1 : -1));
+        }
+      }
+      check([...edges.values()].every(v => v === 0), 'closed tram');
+    }
+    function checkBounds(cabs, centre, checkDirection) {
+      const { parts } = cabs.userData.leanMover;
+      check(parts.length === 6*centre.count && parts === centre.userData.leanMover.parts, 'per-tram bounds');
+      const mat = new T.Matrix4(), p = new T.Vector3(), origin = new T.Vector3(), forward = new T.Vector3();
+      for (let t = 0; t < centre.count; t++) {
+        centre.getMatrixAt(t,mat);
+        origin.setFromMatrixPosition(mat);
+        const j = t*6;
+        for (const m of [0,1,2]) {
+          const mesh = m === 1 ? centre : cabs;
+          mesh.getMatrixAt(m === 1 ? t : t*2 + (m === 2 ? 1 : 0), mat);
+          if (m !== 1 && checkDirection) {
+            p.setFromMatrixPosition(mat).sub(origin);
+            forward.set(0,0,1).transformDirection(mat);
+            check(forward.dot(p) > 0, 'both cabs face out');
+          }
+          const pos = mesh.geometry.attributes.position;
+          for (let i = 0; i < pos.count; i++) {
+            p.fromBufferAttribute(pos,i).applyMatrix4(mat);
+            check(p.x >= parts[j] && p.x <= parts[j+2] && p.z >= parts[j+1] && p.z <= parts[j+3]
+              && p.y >= parts[j+5] && p.y <= parts[j+4], 'visible shell and contact wire');
+          }
+        }
+      }
+    }
     const scene = new T.Scene(), renderer = new T.WebGLRenderer(), camera = new T.PerspectiveCamera(60, 1, .1, 12000);
     let samples = 0, sloped = false;
     hooks.ground = (x,z) => { samples++; return sloped ? .02*x + .013*z : 0; };
     initTrams({ scene, raised: () => false });
-    const train = scene.children[0], { map } = train.material;
-    check(train.count === 36 && train.isInstancedMesh && measure(train.geometry).triangles <= 22, 'tram modules');
+    const [train, middle] = scene.children, { map } = train.material;
+    check(train.count === 24 && middle.count === 12 && middle.material === train.material, 'two cabs per tram');
+    const cab = measure(train.geometry), body = measure(middle.geometry);
+    check(cab.triangles*2 + body.triangles <= 800, 'complete tram budget');
+    for (const mesh of [train, middle]) {
+      check(mesh.isInstancedMesh && mesh.castShadow && mesh.receiveShadow, 'instanced and shadowed');
+      check(!mesh.intersectsFrustum({ intersectsBox: () => false }), 'distant camera');
+      check(mesh.intersectsFrustum({ intersectsBox: () => true }), 'visible camera');
+      const { min,max } = mesh.geometry.boundingBox;
+      check(max.x <= 1.201 && min.x >= -1.201 && min.y >= -.001, 'body footprint');
+      if (mesh === train) check(max.z <= 4.301 && min.z >= -4.301, '8.6 metre cab');
+      else check(Math.abs(max.y-5.7) < .001 && max.z < 5.2 && min.z > -5.2, 'collector and bellows');
+      closed(mesh.geometry);
+    }
+    checkBounds(train, middle, true);
     check(map.image.width === 512 && map.image.height === 512, 'shared transit atlas');
     checkRepaint(map, 512, 512);
     const before = train.instanceMatrix.array.slice();
@@ -69,8 +125,12 @@ try {
     check(train.instanceMatrix.array.some((x,i) => before[i] !== x) && train.instanceMatrix.array.every(Number.isFinite), 'fleet movement');
     camera.position.set(0, 9000, 0); camera.lookAt(0, 0, 0);
     renderer.render(scene, camera);
-    check(renderer.info.render.calls === 1, 'single fleet draw');
-    scene.remove(train);
+    check(renderer.info.render.calls === 2, 'two fleet draws');
+    scene.remove(train, middle);
+    sloped = true;
+    for (let i = 0; i < 600; i++) hooks.tick(.1);
+    drawTrams();
+    checkBounds(train, middle, false);
 
     const ramps = tramTrackGeometry([{ p: [0,0, 0,0, 30,0] }], x => x >= 12 && x <= 18 ? .2 : .05);
     const ys = ramps.line.attributes.position;
@@ -139,7 +199,7 @@ try {
     checkRepaint(ballast, 128, 96);
     check(rail.length === 38 && calls <= 72 && triangles < 16000, 'railway budget');
     renderer.dispose();
-    return { stats, rail: { cells: rail.length, calls, triangles } };
+    return { cab, body, stats, rail: { cells: rail.length, calls, triangles } };
   });
   assert.deepEqual(errors, []);
   console.log('Trams passed', result);

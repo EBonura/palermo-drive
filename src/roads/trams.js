@@ -84,29 +84,43 @@ function at(pt, s) { // position and heading at chainage s
 function startTrams() {
   if (meshes || !root) return;
   const pats = TRAM_PATTERNS.map(p => pathOf({ ...p }));
-  const geo = tramBody(MOD_LEN), mat = new THREE.MeshStandardMaterial({ map: tramAtlas(), roughness: 0.55, metalness: 0.15 });
-  const total = pats.reduce((n, p) => n + Math.max(1, Math.min(5, Math.round(p.L / (p.head * 60 * SPEED)))), 0) * MODULES;
-  meshes = new THREE.InstancedMesh(geo, mat, total); meshes.castShadow = true; meshes.receiveShadow = true; meshes.name = 'trams';
-  meshes.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(total * 3), 3);
-  root.add(meshes);
+  const mat = new THREE.MeshStandardMaterial({ map: tramAtlas(), roughness: 0.55, metalness: 0.15 });
+  const fleetSize = p => Math.max(1, Math.min(5, Math.round(p.L / (p.head * 60 * SPEED))));
+  const total = pats.reduce((n,p) => n+fleetSize(p), 0);
+  // Share two citywide batches and a single texture. Reverse the rear
+  // driving cab instead of putting two windscreens on every module.
+  const batch = (centre, count) => {
+    const geo = tramBody(MOD_LEN, centre);
+    const m = new THREE.InstancedMesh(geo, mat, count);
+    m.castShadow = m.receiveShadow = true; m.name = 'trams';
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    // Bodies only yaw, so a vertical collector does not enlarge the
+    // horizontal visibility radius. Include a centimetre for Float32.
+    geo.computeBoundingBox();
+    const { min, max } = geo.boundingBox;
+    reach = Math.max(reach, Math.hypot(max.x, Math.max(-min.z, max.z))+.01);
+    height = Math.max(height, max.y+.01);
+    root.add(m);
+    return m;
+  };
+  meshes = [batch(false, 2*total), batch(true, total)];
   let mi = 0;
   pats.forEach((pt, pi) => {
-    const n = Math.max(1, Math.min(5, Math.round(pt.L / (pt.head * 60 * SPEED))));
+    const n = fleetSize(pt);
     const col = new THREE.Color(pt.color).lerp(new THREE.Color('#ffffff'), 0.82);
     for (let k = 0; k < n; k++) {
       const T = { pi, pt, s: (pt.L / n) * k + 30, v: SPEED * (k % 2 ? 0.6 : 1), dwell: 0, hold: 0, next: 0, idx: mi, px: new Float64Array(MODULES), pz: new Float64Array(MODULES), pyaw: new Float64Array(MODULES) };
       T.next = pt.stops.findIndex(st => st.s > T.s);
-      for (let m = 0; m < MODULES; m++) { meshes.setColorAt(mi + m, col); }
-      mi += MODULES; trams.push(T);
+      meshes[0].setColorAt(mi*2, col); meshes[0].setColorAt(mi*2+1, col);
+      meshes[1].setColorAt(mi, col);
+      mi++; trams.push(T);
     }
   });
-  meshes.instanceColor.needsUpdate = true; meshes.count = mi;
   // Test the same per-tram bounds for the camera and each shadow map.
   // One city-wide sphere would always pass, even far from every track.
-  geo.computeBoundingSphere(); reach = geo.boundingSphere.center.length() + geo.boundingSphere.radius;
   const parts = new Float32Array(trams.length * 6), box = new THREE.Box3();
-  meshes.userData.leanMover = { box: [0, 0, 0, 0, 0, 0], parts };
-  meshes.intersectsFrustum = frustum => {
+  const mover = { box: [0, 0, 0, 0, 0, 0], parts };
+  const intersects = frustum => {
     for (let i = 0; i < parts.length; i += 6) {
       box.min.set(parts[i], parts[i + 5], parts[i + 1]);
       box.max.set(parts[i + 2], parts[i + 4], parts[i + 3]);
@@ -114,6 +128,11 @@ function startTrams() {
     }
     return false;
   };
+  for (const m of meshes) {
+    m.instanceColor.needsUpdate = true;
+    m.userData.leanMover = mover;
+    m.intersectsFrustum = intersects;
+  }
   const other = pi => pats.findIndex((q, j) => j !== pi && q.line === pats[pi].line);
   const tick = dt => { stepTrams(dt, pats, other); };
   const prevTick = hooks.tick; hooks.tick = dtt => { if (prevTick) prevTick(dtt); tick(dtt); };
@@ -151,26 +170,28 @@ function blocked(T, car) { // a car on the track within 14 m ahead of the nose
 function place(T, m) { const a = at(T.pt, T.s - m * (MOD_LEN + GAP) - MOD_LEN / 2); T.px[m] = a.x; T.pz[m] = a.z; T.pyaw[m] = a.yaw; }
 // The instances are written once a frame (drawTrams, called from world.update before the frame is drawn), not at each of the 2 to 4 physics steps in it:
 // only the last write of a frame was ever seen.
-let moved = true, reach = 0;
+let moved = true, reach = 0, height = 0;
 export function drawTrams() { if (moved) writeInstances(); }
 function writeInstances() {
   if (!meshes) return;
   moved = false;
-  const L = meshes.userData.leanMover, B = L.box, P = L.parts; let q = 0;
+  const L = meshes[0].userData.leanMover, B = L.box, P = L.parts; let q = 0;
   B[0] = B[1] = B[5] = Infinity; B[2] = B[3] = B[4] = -Infinity;
   for (const T of trams) {
     let x0 = Infinity, z0 = Infinity, y0 = Infinity, x1 = -Infinity, z1 = -Infinity, y1 = -Infinity;
     for (let m = 0; m < MODULES; m++) {
       const s = T.s - m * (MOD_LEN + GAP) - MOD_LEN / 2, a = at(T.pt, s), x = a.x, z = a.z, yaw = a.yaw;
-      _e.set(0, yaw, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(x, groundY(x, z) + (raisedFn(x, z) ? LIFT_RAISED : LIFT), z);
-      meshes.setMatrixAt(T.idx + m, _m.compose(_p, _q, _s));
+      _e.set(0, m === 2 ? yaw + Math.PI : yaw, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(x, groundY(x, z) + (raisedFn(x, z) ? LIFT_RAISED : LIFT), z);
+      _m.compose(_p, _q, _s);
+      if (m === 1) meshes[1].setMatrixAt(T.idx, _m);
+      else meshes[0].setMatrixAt(T.idx*2 + (m === 2 ? 1 : 0), _m);
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; if (_p.y < y0) y0 = _p.y; if (_p.y > y1) y1 = _p.y;
     }
-    P[q] = x0 - reach; P[q + 1] = z0 - reach; P[q + 2] = x1 + reach; P[q + 3] = z1 + reach; P[q + 4] = y1 + reach; P[q + 5] = y0 - reach;
+    P[q] = x0 - reach; P[q + 1] = z0 - reach; P[q + 2] = x1 + reach; P[q + 3] = z1 + reach; P[q + 4] = y1 + height; P[q + 5] = y0 - .01;
     if (P[q] < B[0]) B[0] = P[q]; if (P[q + 1] < B[1]) B[1] = P[q + 1]; if (P[q + 2] > B[2]) B[2] = P[q + 2]; if (P[q + 3] > B[3]) B[3] = P[q + 3]; if (P[q + 4] > B[4]) B[4] = P[q + 4]; if (P[q + 5] < B[5]) B[5] = P[q + 5];
     q += 6;
   }
-  meshes.instanceMatrix.needsUpdate = true;
+  meshes[0].instanceMatrix.needsUpdate = meshes[1].instanceMatrix.needsUpdate = true;
 }
 const R_CAR = 0.78, R_TRAM = 1.5;
 function collideTrams(car) {

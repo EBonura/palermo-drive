@@ -8,9 +8,10 @@ const names = [...new Set(TRAM_PATTERNS.flatMap(line => line.stops.map(s => s.n)
 export const rect = {
   side: [3, 3, 250, 90], cab: [259, 3, 74, 90], roof: [339, 3, 170, 90],
   paving: [3, 99, 250, 66], kerb: [3, 171, 250, 14],
-  glass: [259, 99, 186, 90], slats: [451, 99, 58, 90],
+  glass: [259, 99, 186, 90], driver: [451, 99, 58, 90],
   awning: [3, 195, 154, 74], seat: [163, 195, 90, 74],
   red: [259, 195, 10, 74], arm: [275, 195, 10, 74],
+  slats: [340, 241, 24, 28], boot: [370, 241, 51, 28], duct: [428, 241, 32, 28],
   trim: [340,223,120,10], rib: [471, 195, 34, 74], shaft: [291, 195, 26, 74], joint: [323, 195, 10, 74],
 };
 export function label(name) {
@@ -47,15 +48,18 @@ function paint(g) {
     for (let i = 0; i < h; i++) box(x + w * .48 - i * .18, y + i, w * .14, 1, '#d9f4ff13');
   };
   strip(0, 0, 336, 96, ['#bfc4c4', '#fff', '#f1f4f1', '#fff', '#bbbfc4']);
-  box(0, 6, 336, 2, '#868d8e'); box(0, 17, 256, 45, black);
-  box(0, 81, 336, 6, steel); box(0, 87, 336, 9, '#19191b');
+  box(0, 6, 336, 2, '#878e92'); box(0, 14, 256, 1, '#a3a5a5');
+  box(0, 17, 256, 45, black); box(0, 62, 256, 1, '#98999b');
+  box(0, 81, 336, 2, '#7a7d80'); box(0, 83, 336, 7, '#d0d2cf');
+  box(0, 90, 336, 6, '#282d32');
   for (const [x, w] of [[4, 32], [81, 45], [130, 45], [220, 32]]) {
     glass(x, 19, w, 40); box(x, 27, w, 2, black);
     box(x + 5, 29, 1, 25, '#f3dd9670'); box(x + 10, 26, 1, 30, '#f8df9b70');
     for (let i = 0; i < 4; i++) box(x + 2 + i * 7, 51, 5, 8, '#14223588');
   }
   for (const x of [38, 178]) {
-    box(x, 14, 40, 70, black);
+    box(x, 14, 40, 70, black); box(x, 12, 40, 2, '#afb2b3');
+    box(x-2, 18, 2, 65, '#ecedee'); box(x+40, 18, 2, 65, '#ecedee');
     for (const dx of [2, 21]) {
       box(x + dx, 15, 17, 67, '#858f94'); glass(x + dx + 1, 16, 15, 61);
       box(x + dx, 79, 17, 2, '#f4c340'); box(x + dx + 3, 56, 2, 3, '#ebc254');
@@ -94,6 +98,15 @@ function paint(g) {
     box(x, 16, 31, 64, steel); box(x + 1, 17, 29, 60, '#adb3b6');
     for (let y = 19; y < 77; y += 4) box(x + 2, y, 27, 2, '#566068');
   }
+  // Cab side light, ribbed gangway rubber, rooftop equipment vents.
+  strip(337, 238, 30, 34, [steel, '#acb4b5', '#6b7173']);
+  for (let y = 241; y < 269; y += 3) box(339, y, 26, 1, black);
+  box(367, 238, 57, 34, '#272b31');
+  for (let i = 369; i < 424; i += 5) {
+    box(i, 238, 3, 34, '#575960'); box(i, 238, 1, 34, '#81858a');
+  }
+  strip(425, 238, 38, 34, ['#c6cacc', '#969da2', '#687176', '#303438']);
+  for (let i = 244; i < 267; i += 4) box(430, i, 28, 2, '#363d42');
   // Paving slabs and yellow tactile band on the boarding side.
   box(0, 96, 256, 72, '#84817b');
   for (let x = 0; x < 256; x += 13) for (let y = 98; y < 165; y += 13) {
@@ -142,8 +155,17 @@ function paint(g) {
   for (const y of [198, 202, 254, 260]) {
     box(478, y, 16, 2, '#2f262b'); box(478, y, 15, 1, '#f1ded4');
   }
-  strip(448, 96, 64, 96, [steel, '#acb4b5', '#6b7173']);
-  for (let y = 102; y < 188; y += 5) box(452, y, 56, 2, black);
+  // Teardrop cab side lights set into the white nose.
+  strip(448, 96, 64, 96, ['#bfc4c4', '#fff', '#f1f4f1', '#fff', '#bbbfc4']);
+  box(448, 175, 64, 1, '#808585'); box(448, 176, 64, 12, '#d8d9d6');
+  g.save(); g.beginPath();
+  g.moveTo(458, 117); g.quadraticCurveTo(500, 118, 499, 157);
+  g.lineTo(499, 162); g.quadraticCurveTo(458, 164, 458, 141); g.closePath();
+  g.fillStyle = black; g.fill(); g.clip();
+  g.lineWidth = 4; g.strokeStyle = black;
+  glass(459, 118, 41, 44); g.stroke(); g.restore();
+  box(489, 137, 2, 25, '#101b21'); box(465, 147, 19, 9, '#101b2190');
+  box(501, 109, 1, 63, '#919a9d'); box(502, 149, 6, 3, '#ce621c');
   strip(0, 192, 160, 80, [steel, '#b1bfc1', '#93a4b1', '#e8e9e7', steel]);
   for (let x = 4; x < 160; x += 19) { box(x, 192, 2, 80, '#35434a'); box(x + 2, 192, 1, 80, pale); }
   box(160, 192, 96, 80, '#343538');
