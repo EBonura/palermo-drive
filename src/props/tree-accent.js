@@ -18,10 +18,16 @@ export function paintSprays(g) {
       const a=i*2.4, r=i<14 ? 25+5*rnd() : 19*rnd();
       const x=cx+r*Math.cos(a), y=CROWN_Y+r*Math.sin(a);
       for (let j=0; j<9; j++) {
-        const v=Math.round(156 + rnd()*50 - (y-CROWN_Y)*1.3);
+        const v=Math.round(142 + rnd()*84 - (y-CROWN_Y)*1.25);
         g.fillStyle = 'rgb('+v+','+v+','+v+')';
         g.beginPath();
-        g.arc(x+(rnd()-.5)*19,y+(rnd()-.5)*19,j ? 2+4*rnd() : 7,0,7);
+        // A shadowed centre and alternating leaf pairs along each shoot.
+        const px=x+(rnd()-.5)*19, py=y+(rnd()-.5)*19;
+        if (!j) g.arc(px,py,7,0,7);
+        else {
+          const len=3+4*rnd(), angle=a+(j%2 ? -.68 : .68);
+          g.ellipse(px,py,len,len*.55,angle,0,Math.PI*2);
+        }
         g.fill();
       }
     }

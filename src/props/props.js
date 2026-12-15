@@ -2769,6 +2769,11 @@ function* generate(S, BUD) {
       }
     }
     const tint = C('#ffffff').multiplyScalar(R(0.85, 1.12)); if (tc) tint.multiply(tc);
+    // Mix dusty olive and cooler greens within a row without advancing
+    // the placement RNG or creating another instance batch.
+    const warmth = hash3(x, z, 8.4) - .5;
+    tint.r *= 1 + warmth*.42;
+    tint.b *= 1 - warmth*.36;
     const rot = R(0, TAU);
     if (!hush) put(kind, x, gy(x, z), z, rot, s, tint);
     occAdd(x, z, Math.min(r, 1.6) * 0.6); treePts.push([x, z]);

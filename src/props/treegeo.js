@@ -251,12 +251,21 @@ function boughs(m, p0, d0, L0, r0, o, seed, level = 0, out = []) {
   if (o.fan && level === 0) {   // no bough of its own: the first fork is the trunk top, the limbs leave it at once
     if (LO === 2 && !o.twig) m.fork = { origin:p0, radius:r0, bark:o.col };
     const kids = typeof o.kids === 'function' ? o.kids(0, r) : (o.kids ?? 2);
-    for (let k = 0; k < kids; k++) { const yaw = r() * TAU + k * TAU / kids, tilt = (o.fork0 ?? o.fork ?? 0.7) * (0.7 + 0.6 * r()); boughs(m, p0, norm(add(mul(d0, 0.35), mul(dirOf(yaw, tilt), 0.9))), L0, r0, o, seed + 53 * (k + 1), 1, out); }
+    // Give the scaffold limbs separate sectors. A short upright leader
+    // and longer lateral limbs produce uneven tiers of branch tips.
+    const start = seed * 2.39996;
+    for (let k = 0; k < kids; k++) {
+      const yaw = start + (k + (r() - .5) * .52) * TAU / kids;
+      const tilt = (o.fork0 ?? o.fork ?? .7) * (k === 0 ? .65 : 1.08 + .36*r());
+      const reach = k === 0 ? 1.1 : .82 + .23*r();
+      const branch = norm(add(mul(d0, .35), mul(dirOf(yaw, tilt), .9)));
+      boughs(m, p0, branch, L0*reach, r0, o, seed + 53*(k+1), 1, out);
+    }
     return out;
   }
   let d = d0, p = p0; const path = [p0];
   for (let i = 1; i <= n; i++) { d = norm(add(add(d, [(r() - 0.5) * wob, 0, (r() - 0.5) * wob]), [0, up / n, 0])); p = add(p, mul(d, L0 / n)); path.push(p); }
-  const rad = path.map((_, i) => r0 * (1 - 0.45 * i / n)), r1 = rad[n], last = level >= o.levels - 1;
+  const rad = path.map((_, i) => r0 * (1 - (level ? .58 : .45) * i / n)), r1 = rad[n], last = level >= o.levels - 1;
   if (o.taperTips && last) taper(m, p0, p, r0, o.col);
   else if (LO === 2 && o.twig) {
     // Let the child branch overlap its parent at the thinner end.
@@ -276,6 +285,30 @@ function boughs(m, p0, d0, L0, r0, o, seed, level = 0, out = []) {
   return out;
 }
 
+
+// The dense centre of a small tree is visible between its outer sprays.
+// Cross the two leaf masks on a slope so the crown also reads from above.
+function leafPad(m, c, u, v, x, z, col, index) {
+  const cx = CROWN_X[index%2];
+  m.usesAtlas = true;
+  for (const t of [0,1,2,0,2,3]) {
+    const s = t===1||t===2 ? 1 : -1, h = t>1 ? 1 : -1;
+    const p = add(add(c,mul(u,s)),mul(v,h));
+    const n = norm([s*x-z, .35+h*.45, s*z+x]);
+    m.vert(p,col,1.12 + h*.44,n,[(cx+s*SPRAY_RADIUS)/1024,1-(CROWN_Y-h*SPRAY_RADIUS)/512]);
+  }
+}
+
+function leafyCore(m, l, i, col, scale) {
+  const [rx, ry, rz] = l.r;
+  const count = LO ? 2 : 3;
+  for (let j=0; j<count; j++) {
+    const angle = i*2.4 + j*Math.PI/count, x = Math.cos(angle), z = Math.sin(angle);
+    const slope = j===2 ? -.84 : .34;
+    leafPad(m, l.c, [rx*x*scale,0,rz*z*scale],
+      [-z*rx*scale*slope,ry*scale*(j === 2 ? .5 : 1),x*rz*scale*slope], x,z,col,i+j);
+  }
+}
 
 // The last level used to discard every limb but still draw the leaves or
 // twigs at their ends. Keep a continuous scaffold in the same budget.
@@ -313,13 +346,7 @@ function farCrown(m, lobes, o) {
         m.card(c, cross(u,v), width*2.23, o.leaf, col, 1.3, norm([-z,.45,x]), o.seed+i);
         continue;
       }
-      const cx = CROWN_X[(i+j)%2];
-      for (const t of [0,1,2,0,2,3]) {
-        const s = t===1||t===2 ? 1 : -1, h = t>1 ? 1 : -1;
-        const p = add(add(c,mul(u,s)),mul(v,h));
-        const n = norm([s*x-z, .35+h*.45, s*z+x]);
-        m.vert(p,col,1.12 + h*.44,n,[(cx+s*SPRAY_RADIUS)/1024,1-(CROWN_Y-h*SPRAY_RADIUS)/512]);
-      }
+      leafPad(m, c, u, v, x, z, col, i+j);
     }
     if (!plane && !(i%2)) {
       const n = [Math.cos(a),.45,Math.sin(a)];
@@ -343,7 +370,12 @@ function cardCrown(m, lobes, o, level = LO) {
     m.lobe(centre, radius, height, radius, darkCols[0], 131,
       {cen, R, jit:.1, flat:.9, cols:darkCols, gain:.8});
   }
-  lobes.forEach((l, i) => { if (core > 0 && l.r[0] > (o.coreMin ?? 1.6)) m.lobe(l.c, l.r[0] * core, l.r[1] * core, l.r[2] * core, darkCols[0], o.seed * 3 + i * 17, { detail: 0, jit: 0.3, flat: 0.7, cols: darkCols, cen, R, kLow, bias: 0.8, gain, others: [], w: 0.9 }); });
+  lobes.forEach((l, i) => {
+    if (!core || l.r[0] <= (o.coreMin ?? 1.6)) return;
+    if (o.leafy) return leafyCore(m, l, i, cols[i%cols.length], core*(LO ? 1.1 : 1.26));
+    m.lobe(l.c, l.r[0]*core, l.r[1]*core, l.r[2]*core, darkCols[0], o.seed*3+i*17,
+      { detail:0, jit:.3, flat:.7, cols:darkCols, cen, R, kLow, bias:.8, gain, others:[], w:.9 });
+  });
   // the cards gather in clumps (a few leafy masses on the shell of every lobe, with sky between them), the way a real crown is a cluster of branch ends and not an even ball
   const hiddenAt = (p, li) => { for (let lj = 0; lj < lobes.length; lj++) { if (lj === li) continue; const q = lobes[lj], v = [(p[0] - q.c[0]) / q.r[0], (p[1] - q.c[1]) / q.r[1], (p[2] - q.c[2]) / q.r[2]]; if (dot(v, v) < 0.6) return true; } return false; };
   const clump = (o.clump ?? 1.5) * (level === 2 ? CLUMP2 : level ? CLUMP1 : 1);   // clump radius in metres (the very far version: fewer, bigger clumps)
@@ -379,9 +411,24 @@ function cardCrown(m, lobes, o, level = LO) {
         const size = sz * (0.75 + 0.5 * r());
         // Keep printed sprays on the branch tip and turn them towards
         // the street rather than presenting a thin edge at eye level.
-        const anchor = spray ? lerp(cc, cen, .1) : o.spray ? lerp(p, cc, level ? .72 : .25) : p;
+        // As foliage thins, pull the outer sprays back to their parent
+        // lobes. This keeps isolated lilac clusters attached to the forks.
+        let anchor = p;
+        if (spray) anchor = lerp(cc, cen, .1);
+        else if (o.spray) anchor = lerp(p, cc, level ? .72 : .25);
+        else if (li >= 0 && o.leaf !== 2) {
+          const pull = o.cluster ?? (o.leafy ? .24 : .12);
+          anchor = lerp(p, lobes[li].c, level ? pull : pull*.48);
+        }
         const facing = spray ? [nn[0], .32 * nn[1], nn[2]] : face;
-        const shade = lit * (0.9 + 0.2 * r());
+        // A flush of warm new growth above cool, shaded inner foliage.
+        const flush = Math.min(1, Math.max(0, hy * .72 + own[1]*.24 + inC*.24));
+        if (!spray) {
+          col.r *= .69 + .66*flush;
+          col.g *= .86 + .23*flush;
+          col.b *= 1.24 - .37*flush;
+        }
+        const shade = lit * (.76 + .19 * r() + .26*flush);
         // Cull only after the final random sample, so every surviving
         // leaf keeps its exact position, orientation, size and colour.
         if (o.sharedCore?.inside(p) || (o.innerCutoff && depth < o.innerCutoff)) continue;
@@ -422,7 +469,7 @@ function fanPalm(H, n, seed, o = {}) {
   for (let i = 0; i < total; i++) {
     // Independent seeds keep the surviving fronds anchored across levels.
     const r = rnd(seed * 13.3 + i * 31);
-    const a = i * 2.39996 + seed, tier = i % 3 === 0 ? 0 : i % 3 === 1 ? 1 : 2, el = [1.18, 0.65, 0.04][tier] + (r() - 0.5) * 0.59, ce = Math.cos(el), se = Math.sin(el), Ls = [0.9, 1.5, 1.9][tier] + 0.4 * r(), dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx;
+    const a = i * 2.39996 + seed, tier = i % 3 === 0 ? 0 : i % 3 === 1 ? 1 : 2, el = [1.33, .53, -.21][tier] + (r() - 0.5) * 0.59, ce = Math.cos(el), se = Math.sin(el), Ls = [1.12, 1.62, 1.79][tier] + 0.4 * r(), dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx;
     const hub = [top[0] + dx * ce * Ls, top[1] + 0.25 + se * Ls - (tier ? 0.3 : 0), top[2] + dz * ce * Ls];
     // A continuous petiole with a slight twist, visible from street level.
     const base = [px * .09, -.04, pz * .09], end = [px * .055, .035, pz * .055];
@@ -475,7 +522,7 @@ function datePalm(H, n, seed) {
       // Select a subset of the same fronds when viewed from farther away.
       const order = i + ti * 100;
       const r = rnd(seed * 9.7 + order * 37);
-      const a = i * 2.39996 + seed + ti * 1.37, dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx, Lr = Lbase * T.L * (0.9 + 0.2 * r()), p0 = T.p + (r() - 0.5) * 0.3, bend = T.bend * (0.85 + 0.3 * r());
+      const a = i * 2.39996 + seed + ti * 1.37, dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx, Lr = Lbase * T.L * (.77 + .39 * r()), p0 = T.p + (r() - 0.5) * 0.3, bend = T.bend * (.87 + .47 * r());
       const dry = ti === 2 && i % 6 === 0;   // an old brown frond hanging at the bottom
       const NS = 9, rach = [top.slice()]; let q = top.slice();
       for (let st = 1; st <= NS; st++) { const t = st / NS, pitch = p0 - bend * Math.pow(t, 1.15), cp = Math.cos(pitch), sp = Math.sin(pitch); q = [q[0] + dx * cp * Lr / NS, q[1] + sp * Lr / NS, q[2] + dz * cp * Lr / NS]; rach.push(q); }
@@ -512,9 +559,9 @@ const BUILD = {
     const trunk = v ? [[0, 0, 0], [-0.35, 2.4, 0.2], [-0.2, 4.7, 0.45]] : [[0, 0, 0], [0.18, 2.6, 0.0], [0.05, 5.2, 0.1]];
     m.tube(trunk, [0.44, 0.34, 0.28], 6, bark, { plane: true, flute: .055, col2: bark2, mot: 0.16, seed: 8 + v, dark: 0.8, jit: 0.15 });
     const tips = boughs(m, trunk[2], [0, 1, 0], v ? 3.4 : 3.0, 0.24, { levels: 3, fan: 1, kids: lv => lv === 0 ? (v ? 3 : 4) : 2, fork0: v ? 0.7 : 0.62, fork: 0.55, shrink: 0.72, up: 0.3, wob: 0.35, col: bark, col2: bark2, mot: 0.3, nseg: [2, 2, 1], segs: [5, 4, 3] }, 23 + 40 * v);
-    const L = tips.slice(0, v ? 5 : 6).map((t, i) => ({ c: [t.p[0] + t.d[0] * 0.5, t.p[1] + 1.0 + t.d[1] * 0.3, t.p[2] + t.d[2] * 0.5], r: [3.5 + 0.4 * (i & 1), 2.6, 3.5 + 0.4 * (i & 1)], n: 2, d: i < 2 ? 1 : 0 }));
+    const L = tips.filter((_, i) => i % 2 === 0 || i === 1 || i === 5).map((t, i) => ({ c: [t.p[0] + t.d[0] * 0.5, t.p[1] + 1.0 + t.d[1] * 0.3, t.p[2] + t.d[2] * 0.5], r: [3.55 - .35*(i%3), 2.25 + .42*(i&1), 3.25 + .44*(i&1)], n: 2, d: i < 2 ? 1 : 0 }));
     L.push({ c: [0.1, v ? 10.4 : 10.0, 0], r: [3.4, 2.4, 3.4], n: 2, d: 1 });
-    crown(m, L, { leaf: 0, wide: v, cards: 0.95, core: 0, sat: 2, seed: 14 + 17 * v, cols: ['#7a9448', '#86a050', '#6d8a40', '#93a85a'].map(C), cen: [0.1, 8.6, 0], R: [6.3, 3.9, 6.3], size: 0.95, kLow: 0.55, gain: 1.1, inside: 0.62, bias: 0.55 });
+    crown(m, L, { leaf: 0, wide: v, innerCutoff:v ? .74 : 0, cards: 0.95, core: 0, sat: 2, seed: 14 + 17 * v, cols: ['#7a9448', '#86a050', '#6d8a40', '#93a85a'].map(C), cen: [0.1, 8.6, 0], R: [6.3, 3.9, 6.3], size: 0.95, kLow: 0.55, gain: 1.1, inside: 0.62, bias: 0.55 });
     return m.geo();
   },
   // Pinus pinea: a tall straight trunk, orange-brown in plates, that rises bare to 9 m and spreads into a few stout limbs, and a wide, flat-topped umbrella of dark green clouds with the sky between
@@ -523,12 +570,16 @@ const BUILD = {
     const trunk = v ? [[0, 0, 0], [-0.3, 3.0, 0.2], [-0.7, 6.0, 0.4], [-0.5, 8.3, 0.3]] : [[0, 0, 0], [0.2, 3.0, 0.05], [0.4, 6.0, -0.05], [0.3, 9.0, 0.05]];
     m.tube(trunk, [0.5, 0.38, 0.31, 0.27], 6, bark, { pine: true, dark: 0.62 });
     const top = trunk[3], pads = v ? [[-0.6, 10.0, 0.3, 4.3, 2.3, 4.0], [-4.3, 9.1, 1.0, 3.1, 1.8, 3.0], [3.5, 9.5, -1.6, 3.3, 1.9, 3.2]] : [[0.3, 10.8, 0.2, 4.7, 2.4, 4.4], [4.2, 10.0, 1.6, 3.3, 1.9, 3.2], [-3.9, 10.2, -1.6, 3.5, 2.0, 3.3], [0.4, 9.9, -4.3, 3.0, 1.8, 2.9]];
+    // The umbrella spreads in shelves. Keep the same horizontal plan
+    // and lift each limb, its wood and all its sprays together.
+    const rises = v ? [-.34, -.34, -.34] : [.35, -.1, .4, -.28];
+    pads.forEach((pad,i) => { pad[1] += rises[i]; });
     if (LO === 2) m.fork = { origin: top, radius:.27, bark };
     const L = pads.map(([x, y, z, rx, ry, rz], i) => { m.tube([top, [x * 0.7, y - 1.2, z * 0.7]], [0.27, 0.12], 4, bark, { pine: true, dark: 0.8 }); return { c: [x, y, z], r: [rx, ry * (LO ? 0.62 : 1), rz], n: 2, d: i < 1 ? 1 : 0, flat: 0.5 }; });   // (the far versions keep the pads flat: thin discs on a tall bare trunk, not domes)
     // The dense near sprays already shade the umbrella. Omit their
     // buried centres and solid backing. The sparser middle level still
     // needs the primary pads to keep the gaps between branches natural.
-    crown(m, L, { ...(LO ? { card: LO === 2 ? 1.0 : 1.2, clump: LO === 2 ? 1.0 : 1.25, cover: 3.2 } : { k0: 1.35, d0: 1, minN: 3 }), leaf: 2, core: LO ? .45 : 0, coreMin: 1.8, innerCutoff: LO ? 0 : .38, cardGain: 1.6, sat: 2, seed: 12 + v, cols: ['#3a6234', '#44703c', '#355a30', '#527a40'].map(C), cen: [0.2, 10.2, 0], R: [6.4, 3.0, 6.4], size: 1.1, kLow: 0.6, gain: 1.0, inside: 0.7, bias: 0.6, jit: 0.42 });
+    crown(m, L, { ...(LO ? { card: LO === 2 ? 1.0 : 1.2, clump: LO === 2 ? 1.0 : 1.25, cover: 3.2 } : { k0: 1.35, d0: 1, minN: 3 }), leaf: 2, core: LO ? .45 : 0, coreMin: 1.8, innerCutoff: LO ? 0 : .38, cardGain: 1.6, sat: 2, seed: 12 + v, cols: ['#3a6234', '#44703c', '#355a30', '#527a40'].map(C), cen: [0.2, v ? 9.86 : 10.2, 0], R: [6.4, 3.0, 6.4], size: 1.1, kLow: 0.6, gain: 1.0, inside: 0.7, bias: 0.6, jit: 0.42 });
     return m.geo();
   },
   // Ficus macrophylla / magnolioides (the big dark trees of the squares and the avenues): a huge fluted trunk on flaring buttress roots that splits at once into heavy limbs, a very wide, dense, dark dome, aerial roots hanging
@@ -547,8 +598,10 @@ const BUILD = {
     const middle = LO && LO !== 2;
     const tips = boughs(m, [0, 2.5, 0], [0, 1, 0], 4.4, 0.8, { levels: 3, fan: 1, taperTips: middle, kids: lv => lv === 0 ? 5 : lv === 1 ? 2 : 2, fork0: 1.2, fork: 0.8, shrink: 0.8, up: 0.12, wob: 0.55, col: bark, col2: bark2, mot: 0.3, nseg: [3, 2, 2], segs: [6, 4, 3] }, 41);
     const nl = LO === 2 ? 6 : LO ? 12 : tips.length, kl = LO === 2 ? 1.7 : LO ? 1.35 : 1;   // the far versions: fewer, wider lobes
-    const L = tips.filter((_, i) => Math.floor(i * nl / tips.length) !== Math.floor((i - 1) * nl / tips.length) || i === 0).slice(0, nl).map((t, i) => ({ c: [t.p[0] + t.d[0] * 1.2, t.p[1] + 1.1, t.p[2] + t.d[2] * 1.2], r: [(2.3 + 0.5 * (i % 3)) * kl, 1.5 * (kl > 1 ? 1.2 : 1), (2.3 + 0.5 * ((i + 1) % 3)) * kl], n: 2, d: i < 3 ? 1 : 0 }));
-    L.push({ c: [0, 8.8, 0], r: [2.8, 1.9, 2.8], n: 2, d: 1 });
+    const L = tips.filter((_, i) => Math.floor(i * nl / tips.length) !== Math.floor((i - 1) * nl / tips.length) || i === 0).slice(0, nl).map((t, i) => ({ c: [t.p[0] + t.d[0] * 1.2, t.p[1] + 1.1, t.p[2] + t.d[2] * 1.2], r: [(2.25 + 0.4 * (i % 3)) * kl, 1.5 * (kl > 1 ? 1.2 : 1), (2.25 + 0.4 * ((i + 1) % 3)) * kl], n: 2, d: i < 3 ? 1 : 0 }));
+    // Keep a low central mass under the high leader at long range.
+    if (LO === 2) for (const l of L) l.c[1] = Math.min(l.c[1], 10.25);
+    L.push({ c: [0, 8.25, 0], r: [3.05, 2.18, 3.05], n: 2, d: 1 });
     // aerial roots: a curtain of thin columns from the limbs to the ground, and a few thick ones against the trunks
     for (let i = 0; i < (LO ? 6 : 10); i++) {
       const t = tips[i % tips.length], k = 0.25 + 0.7 * ((i * 0.37) % 1), x = t.p[0] * k, z = t.p[2] * k, y0 = (t.p[1] - 2.6) * k + 2.7, sway = 0.15 * Math.sin(i * 1.7);
@@ -557,14 +610,14 @@ const BUILD = {
     // Keep the exposed hanging roots and buttresses at medium range,
     // but omit the seven cylinders tucked into the fused trunk.
     if (!LO) for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, rr = 1.9 + 0.5 * (i % 2); m.tube([[Math.cos(a) * 1.4, 3.0, Math.sin(a) * 1.4], [Math.cos(a) * rr, 1.5, Math.sin(a) * rr], [Math.cos(a) * rr * 1.05, 0.0, Math.sin(a) * rr * 1.05]], [0.16, 0.14, 0.17], 5, bark2, { seed: 15 + i, dark: 0.8, flute: 0.2 }); }
-    // The ten spreading branches overlap east of the trunk. Replace
+    // The ten spreading branches overlap above the trunk. Replace
     // seventeen interior solids there with one dark backing for the
     // medium crown. Keep a rim of ordinary sprays over its outer edges.
     const sharedCore = middle ? {
-      centre: [2,9,0], radius: 5.25, height: 1.8,
-      inside: p => Math.abs(p[1]-9) < 1.35 && (p[0]-2)**2+p[2]**2 < 16
+      centre: [0,9,0], radius: 5.25, height: 1.8,
+      inside: p => Math.abs(p[1]-9) < 1.35 && p[0]**2+p[2]**2 < 16
     } : null;
-    crown(m, L, { leaf: 3, sharedCore, core: middle ? 0 : .45, cardGain: 1.45, sat: 1, seed: 21, cols: ['#3a5e2a', '#4a7232', '#2f5025', '#5f8a3a', '#7a9a44'].map(C), cen: [0, 7.4, 0], R: [9.0, 3.6, 9.0], size: 1.15, gain: 1.0, kLow: 0.55, inside: 0.55, bias: 0.5 });
+    crown(m, L, { leaf: 3, innerCutoff:LO ? .61 : .48, sharedCore, core: middle ? 0 : .45, cardGain: 1.45, sat: 1, seed: 21, cols: ['#3a5e2a', '#4a7232', '#2f5025', '#5f8a3a', '#7a9a44'].map(C), cen: [0, 7.4, 0], R: [9.0, 3.6, 9.0], size: 1.15, gain: 1.0, kLow: 0.55, inside: 0.55, bias: 0.5 });
     return m.geo();
   },
   // Quercus ilex and the other dark broadleaves of the Favorita (holm oak, carob, eucalyptus): a short thick forked trunk and a big, dense, very dark lobed dome that meets the next one along an avenue (the tunnel of Viale Diana)
@@ -573,9 +626,9 @@ const BUILD = {
     const trunk = v ? [[0, 0, 0], [-0.4, 1.6, 0.2], [-0.6, 3.1, 0.3]] : [[0, 0, 0], [0.08, 1.8, 0], [0.1, 3.6, 0]];
     m.tube(trunk, [0.55, 0.42, 0.34], 6, bark, { col2: bark2, mot: 0.4, seed: 5 + v, dark: 0.7 });
     const tips = boughs(m, trunk[2], [0, 1, 0], v ? 2.4 : 2.7, 0.3, { levels: 2, fan: 1, kids: v ? 3 : 4, fork0: v ? 1.1 : 0.95, fork: 0.85, shrink: 0.78, up: 0.25, wob: 0.3, col: bark, col2: bark2, mot: 0.3, nseg: 2, segs: [5, 4] }, 61 + 20 * v);
-    const L = tips.slice(0, 4).map((t, i) => ({ c: [t.p[0] + t.d[0] * 0.8, t.p[1] + 1.4, t.p[2] + t.d[2] * 0.8], r: [3.0, 2.5, 3.0], n: 2, d: i < 2 ? 1 : 0 }));
+    const L = tips.slice(0, 4).map((t, i) => ({ c: [t.p[0] + t.d[0] * 0.8, t.p[1] + 1.4, t.p[2] + t.d[2] * 0.8], r: [2.85 + .2*(i%2), 1.8 + .35*(i%3), 2.85], n: 2, d: i < 2 ? 1 : 0 }));
     L.push({ c: [v ? -0.4 : 0.1, v ? 7.0 : 7.6, 0], r: [3.1, 2.4, 3.1], n: 2, d: 1 });
-    crown(m, L, { leaf: 1, cardGain: 1.85, sat: 2, seed: 51 + v, cols: ['#24391f', '#2b4526', '#2e4a2f', '#213519', '#30492c'].map(C), cen: [0.1, 6.6, 0], R: [5.0, 3.4, 5.0], size: 1.1, gain: 0.95, kLow: 0.6, inside: 0.62, bias: 0.55 });
+    crown(m, L, { leaf: 1, leafy:v, core:v ? .55 : .45, innerCutoff:v ? .60 : .51, cardGain: 1.85, sat: 2, seed: 51 + v, cols: ['#24391f', '#2b4526', '#2e4a2f', '#213519', '#30492c'].map(C), cen: [0.1, 6.6, 0], R: [5.0, 3.4, 5.0], size: 1.1, gain: 0.95, kLow: 0.6, inside: 0.62, bias: 0.55 });
     return m.geo();
   },
   holm_b() { return this.holm(1); },
@@ -586,22 +639,21 @@ const BUILD = {
     const tips = boughs(m, [0.1, 2.7, 0], [0, 1, 0], 1.9, 0.14, { levels: 2, fan: 1, kids: 3, fork0: 0.8, fork: 0.75, shrink: 0.7, up: 0.25, wob: 0.3, col: bark, nseg: 2, segs: [4, 4] }, 71);
     const L = tips.slice(0, 3).map((t, i) => ({ c: [t.p[0] + t.d[0] * 0.6, t.p[1] + 0.9, t.p[2] + t.d[2] * 0.6], r: [1.9, 1.6, 1.9], n: 5, d: i === 0 ? 1 : 0 }));
     L.push({ c: [0.1, 5.4, 0], r: [1.9, 1.5, 1.9], n: 5, d: 0 });
-    crown(m, L, { leaf: 1, card: 1.15, clump: 0.95, cards: 1.5, core: 0.5, coreMin: 1.2, sat: 3, seed: 31, cols: ['#587e3a', '#648a40', '#527a38'].map(C), cen: [0, 4.8, 0], R: [3.2, 2.5, 3.2], size: 1.0, kLow: 0.55, inside: 0.62, bias: 0.5 });
+    crown(m, L, { leaf: 1, innerCutoff:.64, card: 1.15, clump: 0.95, cards: 1.5, core: 0.5, coreMin: 1.2, sat: 3, seed: 31, cols: ['#587e3a', '#648a40', '#527a38'].map(C), cen: [0, 4.8, 0], R: [3.2, 2.5, 3.2], size: 1.0, kLow: 0.55, inside: 0.62, bias: 0.5 });
     return m.geo();
   },
-  // Nerium oleander: an upright vase-shaped clump of dark grey-green narrow leaves with pink flower clusters (the shrub of the medians and the verges): two stacked lobes, a few leaf sprays on the outline, flowers on the shell
+  // Nerium oleander: an upright vase-shaped clump of dark grey-green narrow leaves with pink flower clusters (the shrub of the medians and the verges): a low base and two uneven stems, a few leaf sprays on the outline, flowers on the shell
   oleander() {
     const m = new Mini();
-    const L = [{ c: [0, 0.6, 0], r: [1.0, 1.1, 1.0], d: 0, n: 3, flat: 0.55 }, { c: [0.12, 1.6, 0.06], r: [0.8, 0.95, 0.8], d: 0, n: 3, flat: 0.6 }];
-    // Use part of the saved far budget for smaller, better distributed
-    // sprays and let the two opaque cores meet through the middle.
-    crown(m, L, { leaf: 1, spray: OLEANDER, card: LO === 2 ? .44 : .65, clump: LO === 2 ? .35 : .5, cards: 1.1, core: LO === 2 ? .76 : .62, coreMin: 0.5, open: 0.3, seed: 77, cols: ['#4c6e3c', '#58793f', '#42643a', '#5f8244'].map(C), cen: [0.05, 1.4, 0.03], R: [1.1, 1.6, 1.1], size: 0.6, kLow: 0.6, inside: 0.7, bias: 0.5, jit: 0.4, gain: 1.15 });
+    const L = [{ c: [0, 0.6, 0], r: [1.0, 1.1, 1.0], d: 0, n: 3, flat: 0.55 }, { c: [-.28, 1.34, .1], r: [.71, 1.03, .68], n: 2 }, { c: [.46, 1.18, -.17], r: [.49, .74, .56], d: 0, n: 3, flat: 0.6 }];
+    // Overlapping tilted sprays keep the two flowering stems connected.
+    crown(m, L, { leaf: 1, leafy:true, spray: OLEANDER, card: LO === 2 ? .44 : .65, clump: LO === 2 ? .35 : .5, cards: 1.35, core: LO === 2 ? .69 : .55, coreMin: 0.5, open: 0.3, seed: 77, cols: ['#4c6e3c', '#58793f', '#42643a', '#5f8244'].map(C), cen: [0.05, 1.4, 0.03], R: [1.1, 1.6, 1.1], size: 0.6, kLow: 0.6, inside: 0.7, bias: 0.5, jit: 0.4, gain: 1.15 });
     return m.geo();
   },
   // macchia: a clump of wild scrub (lentisk, bramble, young carob) for the plots of the outskirts (src/props/props.js): four low lobes of small-leaf cards round dark cores, near-white so the tint of the place colours it
   macchia() {
-    const m = new Mini(), L = [[0, 0.55, 0, 1.0, 0.7, 0.9], [0.75, 0.42, 0.3, 0.7, 0.5, 0.65], [-0.6, 0.38, -0.45, 0.65, 0.48, 0.6], [-0.1, 1.0, 0.15, 0.55, 0.45, 0.5]].map(([x, y, z, rx, ry, rz]) => ({ c: [x, y, z], r: [rx, ry, rz], n: 1 }));
-    crown(m, L, { leaf: 1, card: 0.7, clump: 0.55, cards: 0.8, core: 0.7, coreMin: LO ? 0.8 : 0.4, open: 0.35, flat: 0.5, under: 0.7, seed: 91, cols: ['#d8ddd0', '#c4cbbb', '#e6e8de', '#b8c0ad'].map(C), cen: [0, 0.6, 0], R: [1.4, 0.9, 1.3], size: 0.6, kLow: 0.62, gain: 0.85 });
+    const m = new Mini(), L = [[0, 0.55, 0, 1.0, 0.7, 0.9], [.86, .38, .14, .67, .42, .6], [-0.6, 0.38, -0.45, 0.65, 0.48, 0.6], [-.34, .88, .28, .48, .6, .46]].map(([x, y, z, rx, ry, rz]) => ({ c: [x, y, z], r: [rx, ry, rz], n: 1 }));
+    crown(m, L, { leaf: 1, leafy:true, card: 0.7, clump: 0.55, cards: 0.8, core: 0.7, coreMin: LO ? 0.8 : 0.4, open: 0.35, flat: 0.5, under: 0.7, seed: 91, cols: ['#d8ddd0', '#c4cbbb', '#e6e8de', '#b8c0ad'].map(C), cen: [0, 0.6, 0], R: [1.4, 0.9, 1.3], size: 0.6, kLow: 0.62, gain: 0.85 });
     return m.geo();
   },
   // Jacaranda mimosifolia (Via Ruggero Settimo, the squares of the old avenues in June): a spreading, slightly flat crown of light feathery green that is half lilac with blossom
@@ -609,15 +661,15 @@ const BUILD = {
     const m = new Mini(), bark = C('#6b5d50'), bark2 = C('#4f443a');
     m.tube([[0, 0, 0], [-0.15, 1.8, 0.1], [-0.05, 3.4, 0.25]], [0.32, 0.25, 0.2], 5, bark, { col2: bark2, mot: 0.35, seed: 13 });
     const tips = boughs(m, [-0.05, 3.3, 0.25], [0, 1, 0], 2.4, 0.17, { levels: 2, fan: 1, kids: 3, fork0: 0.85, fork: 0.7, shrink: 0.7, up: 0.2, wob: 0.35, col: bark, nseg: 2, segs: [4, 4] }, 83);
-    const L = tips.slice(0, 3).map((t, i) => ({ c: [t.p[0] + t.d[0] * 0.8, t.p[1] + 0.9, t.p[2] + t.d[2] * 0.8], r: [2.8, 1.8, 2.8], n: 3, d: i < 2 ? 1 : 0, flat: 0.5 }));
-    L.push({ c: [0, 6.8, 0], r: [2.6, 1.6, 2.6], n: 3, d: 1, flat: 0.5 });
-    crown(m, L, { ...(LO ? {} : { k0: 1.45, d0: 1, minN: 3 }), leaf: 1, sat: 2, seed: 33, cols: ['#b9a6dc', '#a891d2', '#c4b4e4', '#9d88cc', '#8fb066', '#a2c27a'].map(C), cen: [0, 6.2, 0], R: [4.2, 2.5, 4.2], size: 0.9, kLow: 0.68, gain: 1.15, inside: 0.62, bias: 0.5 });
+    const L = tips.slice(0, 3).map((t, i) => ({ c: [t.p[0] + t.d[0] * 0.8, t.p[1] + 0.9, t.p[2] + t.d[2] * 0.8], r: [2.7, 1.35 + .25*i, 2.6], n: 3, d: i < 2 ? 1 : 0, flat: 0.5 }));
+    L.push({ c: [0, 6.45, 0], r: [2.6, 1.6, 2.6], n: 3, d: 1, flat: 0.5 });
+    crown(m, L, { ...(LO ? {} : { k0: 1.45, d0: 1, minN: 3 }), leaf: 1, leafy:true, cluster:.52, core:.6, innerCutoff:.54, sat: 2, seed: 33, cols: ['#b9a6dc', '#a891d2', '#c4b4e4', '#9d88cc', '#8fb066', '#a2c27a'].map(C), cen: [0, 6.2, 0], R: [4.2, 2.5, 4.2], size: 0.9, kLow: 0.68, gain: 1.15, inside: 0.62, bias: 0.5 });
     return m.geo();
   },
   // bitter orange / citrus street tree: short trunk, small dense round crown with a few fruit
   orange() {
     const m = new Mini();
-    const bark = C('#5b4a3a'), top = 2.55;   // meet the opaque crown at all levels
+    const bark = C('#5b4a3a'), top = 2.55;   // meet the crown at all levels
     if (LO === 2) {
       // The thin-trunk cull in tube() used to leave this crown floating.
       // Spend the four former fruit triangles on two crossing silhouettes.
@@ -625,8 +677,13 @@ const BUILD = {
         const a = [-x, 0, -z], b = [x, 0, z], c = [x*.63, top, z*.63], d = [-x*.63, top, -z*.63];
         m.tri(a, b, c, bark).tri(a, c, d, bark);
       }
-    } else m.tube([[0, 0, 0], [0, 1.0, 0], [0, top, 0]], [0.16, 0.13, 0.1], 4, bark, { seed: 9 });
-    crown(m, [{ c: [0, 3.0, 0], r: [1.7, 1.4, 1.7], d: 1, n: 5 }, { c: [0.9, 2.5, 0.5], r: [1.1, 0.9, 1.1], d: 0, n: 3 }, { c: [-0.8, 2.6, -0.5], r: [1.1, 0.9, 1.1], d: 0, n: 3 }, { c: [0.1, 3.9, -0.3], r: [1.2, 0.9, 1.2], d: 0, n: 3 }], { leaf: 1, spray: CITRUS, card: 0.95, clump: 0.8, cards: 1.7, core: 0.72, coreMin: 0.8, open: 0.3, sat: 3, seed: 41, cols: ['#46703a', '#527c40', '#3f6a34'].map(C), cen: [0, 3.0, 0], R: [1.9, 1.5, 1.9], size: 0.8, kLow: 0.55, inside: 0.6, bias: 0.6 });
+    } else {
+      const fork = [.08, 1.45, .02];
+      m.tube([[0,0,0], fork], [.17,.12], 5, bark, { seed:9, keep:1 });
+      taper(m, fork, [.87,2.63,.43], .12, bark);
+      taper(m, fork, [-.61,2.87,-.42], .11, bark);
+    }
+    crown(m, [{ c: [0, 3.0, 0], r: [1.7, 1.4, 1.7], d: 1, n: 5 }, { c: [1.03, 2.68, .49], r: [1.1, 0.9, 1.1], d: 0, n: 3 }, { c: [-.94, 2.94, -.51], r: [1.1, 0.9, 1.1], d: 0, n: 3 }, { c: [-.28, 3.83, -.24], r: [1.2, 0.9, 1.2], d: 0, n: 3 }], { leaf: 1, leafy:true, spray: CITRUS, card: 0.95, clump: 0.8, cards: 1.55, core: 0.63, coreMin: 0.8, open: 0.3, sat: 3, seed: 41, cols: ['#46703a', '#527c40', '#3f6a34'].map(C), cen: [0, 3.0, 0], R: [1.9, 1.5, 1.9], size: 0.8, kLow: 0.55, inside: 0.6, bias: 0.6 });
     return m.geo();
   },
   // Pinus halepensis: a slender, often leaning grey-red trunk and a thin, irregular crown in light olive-green with the sky showing between the tufts of needles
@@ -662,9 +719,16 @@ const BUILD = {
     const m = new Mini(), H = 17, R = v ? 3.3 : 2.6, seg = LO === 2 ? 4 : LO ? 5 : 6, r = rnd(61 + v), cols = ['#28482b', '#254329', '#2c4e2f'].map(C);
     m.tube([[0, 0, 0], [0, 2.0, 0]], [0.34, 0.26], 5, C('#5b4a3a'), { seed: 5, keep: 1 });
     const prof = [[0.4 * R, 1.3], [0.9 * R, 0.14 * H], [R, 0.38 * H], [0.95 * R, 0.62 * H], [0.74 * R, 0.82 * H], [0.4 * R, 0.95 * H], [0.03, H]];
-    const ring = (i) => { const out = []; for (let k = 0; k < seg; k++) { const th = TAU * k / seg; out.push([Math.cos(th) * prof[i][0], prof[i][1], Math.sin(th) * prof[i][0]]); } return out; };
+    // Stagger the tufts round the spire, with a narrow wind-bent tip.
+    const rings = prof.map(([radius,y],i) => Array.from({length:seg}, (_,k) => {
+      const a = TAU*k/seg + .21*Math.sin(i*2.6);
+      const r = radius*(.89+.11*Math.sin(a*3+i*2+v));
+      const bend = (y/H)**2;
+      return [Math.cos(a)*r + (v ? -.64 : .44)*bend,
+        y + .18*r*Math.sin(2*a+i), Math.sin(a)*r + .27*bend];
+    }));
     for (let i = 0; i < prof.length - 1; i++) {
-      const A = ring(i), B = ring(i + 1);
+      const A = rings[i], B = rings[i+1];
       for (let k = 0; k < seg; k++) {
         const j = (k + 1) % seg, mid = [(A[k][0] + A[j][0]) / 2, 0, (A[k][2] + A[j][2]) / 2], out = norm([mid[0], 0.25 * Math.hypot(mid[0], mid[2]), mid[2]]), col = cols[(r() * cols.length) | 0], kk = 0.96 + r() * 0.08;
         m.tri(A[k], B[k], B[j], col, kk, out, 0.9).tri(A[k], B[j], A[j], col, kk, out, 0.9);

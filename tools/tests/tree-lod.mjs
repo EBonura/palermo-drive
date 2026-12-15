@@ -49,7 +49,6 @@ try {
       const camera = new T.OrthographicCamera(-half, half, half, -half, .1, 80);
       camera.position.set(0, (min.y+max.y)*.5, 40);
       for (const [i,level] of [false,true,2].entries()) {
-        if (i===2 && name.startsWith('palm')) continue;
         const g = treeGeo(name, level);
         g.computeBoundingBox();
         if (g.boundingBox.min.y > .02) throw Error('missing foot '+name);
@@ -124,6 +123,42 @@ try {
   });
   assert.deepEqual(errors, []);
   assert.deepEqual(result.gaps, {});
+  // Previous production candidate, one instance of each model. Preserve
+  // the individual tier ceilings so cheaper shrubs cannot mask a costly oak.
+  const limits = {
+    plane: [462, 208, 24],
+    plane_b: [384, 212, 24],
+    plane_bare: [398, 188, 62],
+    plane_bare_b: [372, 168, 56],
+    holm: [444, 268, 42],
+    holm_b: [312, 167, 34],
+    stone: [568, 316, 34],
+    stone_b: [394, 218, 28],
+    tree: [412, 181, 34],
+    ficus: [1334, 410, 94],
+    orange: [348, 158, 98],
+    jacaranda: [366, 141, 34],
+    macchia: [164, 60, 36],
+    oleander: [184, 116, 70],
+    aleppo: [238, 74, 56],
+    cypress: [82, 66, 54],
+    cypress_b: [82, 66, 54],
+    palm_fan_a: [532, 248, 130],
+    palm_fan_b: [596, 258, 140],
+    palm_fan_c: [444, 218, 120],
+    palm_date_a: [491, 252, 109],
+    palm_date_b: [557, 276, 113],
+  };
+  assert.deepEqual(Object.keys(result.counts).sort(),Object.keys(limits).sort());
+  const totals = [0,0,0];
+  for (const [name, levels] of Object.entries(result.counts)) {
+    assert.equal(levels.length, 3);
+    levels.forEach((n,i) => {
+      assert.ok(n > 0 && n <= limits[name][i], name+' triangle budget '+i);
+      totals[i] += n;
+    });
+  }
+  console.log('All variants, near / middle / far', totals);
   // Viale Ercole, near and medium. Keep the light through the crowns
   // without losing the mass of the umbrella or adding extra overdraw.
   const pineBudgets = {
