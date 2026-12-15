@@ -669,6 +669,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     // cells follow the near grid (5 m where the bake carved a road bench into it, else 10 m), twice as coarse at low detail
     const tc = tileCarved(t.k), cell = tileQuays(t.k) ? Math.min(t.nearStep || 5, tc === 2 ? 2.5 : 5) : tc === 2 ? 2.5 : t.nearStep || (t.shape || tc ? 5 : 25), step = cell * stride, n = Math.round(T / step) + 1;   // (a river trench or tunnel cutting needs fine cells)
     const x0 = t.i * T, z0 = t.j * T;
+    // Reject remote paving polygons once per tile, before serialising
+    // their vertices to the worker or walking the fallback height grid.
+    const touches = a => a.x1 >= x0 && a.x0 <= x0 + T && a.z1 >= z0 && a.z0 <= z0 + T;
     // a tunnel's open cutting (src/roads/bridges.js) is walled: at full detail the terrain is cut away along its walls and stands as it is up to them (its ground
     // without the cutting), the floor being the tunnel's own mesh; on a coarser grid the step is left to the cells
     const clip = stride === 1 && cutTouches(x0, z0, x0 + T, z0 + T);
@@ -676,6 +679,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const g = TERRCHECK ? memoised(g0) : g0;   // ?terrcheck: one answer for one place
     let pvf = null, rdf = null;   // the paving and road fields: made by the pool's task with the vertices, else here (below)
     const nb = n * n, total = nb + 4 * n;   // the grid, then the skirt (below): one set of arrays, sized for both
+    const localPaving = PAVEZ.filter(touches);
     const tint = t.tint, urban = t.urban, UVS = 1 / GROUND_TEX.terrain.metres;
     const gtT = tintFn(t, 't');   // the orthophoto's ground colours, relative
     // Low detail cells cannot follow a road bench: on a steep hillside a coarse cell would cover the road for hundreds of metres (the
@@ -696,7 +700,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const fld = yield* fieldsPayload(t, nbData);
       let res = null;
       const latSent = TERRCHECK ? lat.slice() : lat;
-      yield workPool.run('terrain', { n, clip, pack: !TERRCHECK && !Q.has('terrainfloat'), parts: !TERRCHECK && hooks.occ?.terrainParts, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: pavezFlat(), gt: (t.gt && t.gt.t) || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, TERRCHECK ? [] : [lat.buffer]).then(r => { res = r; }, () => {});   // (a task that failed leaves res empty: the terrain is then made here, below) waited on as a promise: the scheduler goes on to the other tiles meanwhile (see paintAtlasInPool, src/buildings/buildings.js)
+      yield workPool.run('terrain', { n, clip, pack: !TERRCHECK && !Q.has('terrainfloat'), parts: !TERRCHECK && hooks.occ?.terrainParts, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: localPaving.map(pavezFlat), gt: (t.gt && t.gt.t) || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, TERRCHECK ? [] : [lat.buffer]).then(r => { res = r; }, () => {});   // (a task that failed leaves res empty: the terrain is then made here, below) waited on as a promise: the scheduler goes on to the other tiles meanwhile (see paintAtlasInPool, src/buildings/buildings.js)
       if (!res && !lat.length) { lat = new Float64Array(NL * NL); yield* fillLat(); }   // the task failed with the lattice already handed over to it (its buffer went with the message and is empty here): made again for the loop below, which read heights that were not numbers
       pooledRes = res; pooled = !!res;
       if (res) { pvf = t.pvf = res.pvf; rdf = res.rdf; }
@@ -743,7 +747,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           break;
         }
         let zoned = false;
-        for (const pz of PAVEZ) if (x > pz.x0 - step && x < pz.x1 + step && z > pz.z0 - step && z < pz.z1 + step && inPoly(pz.pts, x, z)) { zoned = true; break; }
+        for (const pz of localPaving) if (x > pz.x0 - step && x < pz.x1 + step && z > pz.z0 - step && z < pz.z1 + step && inPoly(pz.pts, x, z)) { zoned = true; break; }
         if (zoned) { pav[j * n + i] = 1; _c.lerp(C.pave, 0.9); }
         else if (pvf && !covered && y > 1.6 && !(x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1)) {   // built-up ground with no paving polygon and no land cover over it
           const dw = paveAt(pvf, pvf.dist, x, z), dp = paveAt(pvf, pvf.dr, x, z);
@@ -1458,8 +1462,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // the land cover and the landmarks' paving as flat numbers for the pool (src/city/terrain-task.js); a tile's cover is flattened once
   const flatPoly = pts => { const f = new Float64Array(pts.length * 2); for (let i = 0; i < pts.length; i++) { f[i * 2] = pts[i][0]; f[i * 2 + 1] = pts[i][1]; } return f; };
   const tintFlat = t => t.tintFlat || (t.tintFlat = t.tint.map(a => ({ x0: a.x0, z0: a.z0, x1: a.x1, z1: a.z1, s: a.s, cover: a.cover, col: { r: a.col.r, g: a.col.g, b: a.col.b }, poly: flatPoly(a.pts) })));
-  let pavezFlatOf = null, pavezFlatList = null;
-  const pavezFlat = () => pavezFlatOf === PAVEZ ? pavezFlatList : (pavezFlatOf = PAVEZ, pavezFlatList = PAVEZ.map(p => ({ x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1, poly: flatPoly(p.pts) })));
+  const pavezFlat = p => p.flat || (p.flat = { x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1, poly: flatPoly(p.pts) });
   // The rings of a tile's buildings, its pavement and square polygons and its drivable roads, as flat arrays for the pool's field maker (src/city/terrain-task.js): made once for a tile's data and kept
   // (made again if the list of buildings has been replaced since, see dropTwins). The tile and its eight neighbours go in a task.
   const flatRings = list => {

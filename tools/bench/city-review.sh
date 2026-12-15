@@ -29,7 +29,7 @@ check tile-prep node tools/tests/tile-prep.mjs "$build"
 for n in roccella-depot sant-agata mission-cargo piazza-cappuccini mondello-harbour ficus tree-lod building-upper-details building-shop-order building-shop-bays tree-accent crowd-dyes building-workshops landmark-base-materials food-pickups pub-pickups building-estates cloud-weather far-vegetation hills-rock landmark-skyline scrub-atlas sea-surface sports-grounds wind-litter discarica-scene garden-surfaces terraces storefronts magione-stage rave-stops peripheral-landmarks; do
  check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs
 done
-for n in pedestrian-portrait sound-cargo freight marina ramps tram wall-paint bridge-index expressway roadworks tour-shops; do
+for n in pedestrian-portrait sound-cargo freight marina ramps tram wall-paint bridge-index bridge-caps expressway roadworks tour-shops; do
  check "$n" tools/release/withbrowser.sh node tools/build/$n-smoke.mjs
 done
 check texture-delivery tools/release/withbrowser.sh node tools/bench/texture-delivery.mjs "$build"
@@ -104,6 +104,7 @@ check venue-recovery tools/release/withbrowser.sh node tools/tests/venue-recover
 check slap-art tools/release/withbrowser.sh node tools/tests/slap-art.mjs
 check sciarra-reply tools/release/withbrowser.sh node tools/tests/sciarra-reply.mjs "$build"
 for n in driver-compose garage-friends; do check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs; done
+check quay-paving tools/release/withbrowser.sh node tools/bench/quay-paving.mjs "$build"
 check savoia tools/release/withbrowser.sh node tools/bench/savoia.mjs "$build"
 check pole-setback tools/release/withbrowser.sh node tools/tests/pole-setback.mjs "$build"
 check luparello python3 tools/ground_luparello.py

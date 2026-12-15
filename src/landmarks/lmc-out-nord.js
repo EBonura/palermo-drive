@@ -358,10 +358,20 @@ function buildRotoli() {
   return o;
 }
 
+// Esri World Imagery z19, 281621–2 / 201994–5. The gap between
+// the outer revetment and the service road is pale concrete, not lawn.
+// Follow the two mapped quay outlines. Only tint the existing ground.
+const portAprons = [
+  [[1000,-1968],[1027,-1975],[1081,-1794],[1165,-1500],[1242,-1227],[1264,-1203],
+   [1265,-1186],[1211,-1170],[1111,-1500],[1045,-1719],[1000,-1870]],
+  [[1072,-2843],[1105,-2777],[1193,-2500],[1231,-2381],[1300,-2218],
+   [1260,-2255],[1211,-2373],[1170,-2500],[1112,-2678],[1070,-2785]],
+];
+
 export const OUT_NORD = [
   { name: 'Chiesa di San Giovanni Battista (Tommaso Natale)', x: -6428, z: -8091, radius: 40, skipIds: ['w87015595'], build: buildChurch },
   { name: 'Stazione di Tommaso Natale', x: -6407, z: -8230, radius: 30, skipIds: ['w285440179'], build: buildStation },
-  { name: 'Cantieri Navali di Palermo (Acquasanta)', x: 690, z: -2370, radius: 170, skipIds: CANT.map(b => b.id), build: () => buildCantieri() },
+  { name: 'Cantieri Navali di Palermo (Acquasanta)', x: 690, z: -2370, radius: 170, pave: portAprons, skipIds: CANT.map(b => b.id), build: () => buildCantieri() },
   { name: 'Cantieri Navali, capannoni sud', x: 690, z: -2555, radius: 80, skipIds: CANT_S.map(b => b.id), build: () => buildCantieri(CANT_S, [], 'Cantieri Navali, capannoni sud') },
   { name: 'Cimitero dei Rotoli, ingresso', x: 870, z: -4838, radius: 60, skipIds: ['r17874286.0'], build: buildRotoli },
   { name: 'Monumento ai Santi Cosma e Damiano (Sferracavallo)', x: MON[0], z: MON[1], radius: 20, skipIds: [], build: buildMonument },

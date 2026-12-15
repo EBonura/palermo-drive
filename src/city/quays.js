@@ -89,9 +89,25 @@ function mats() {
   const tex = (w, h, paint) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; paint(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return freeCanvas(t, paint); };
   matDeck = new THREE.MeshStandardMaterial({ roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, map: tex(128, 128, (g, w, h) => {
     const rand = rng(863);
-    g.fillStyle = '#9d9a92'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 700; i++) { g.fillStyle = rand() < 0.5 ? 'rgba(60,58,52,0.10)' : 'rgba(235,230,215,0.10)'; g.fillRect(rand() * w, rand() * h, 2.5, 2.5); }
-    g.strokeStyle = 'rgba(50,48,44,0.45)'; g.lineWidth = 1.5; g.strokeRect(0.75, 0.75, w - 1.5, h - 1.5);                 // the slab joints
+    // Four poured slabs per repeat. Broken aggregate along recessed
+    // joints and a thin salt lip on each edge. Same 128 px deck map.
+    g.fillStyle = '#746f66'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 64) for (let x = 0; x < w; x += 64) {
+      g.fillStyle = ['#aaa69b', '#a19d93', '#a5a195', '#a4a095'][x / 64 + y / 32];
+      g.fillRect(x + 1, y + 1, 63, 63);
+      g.fillStyle = '#f9ecd446';
+      g.fillRect(x + 1, y + 1, 62, 1); g.fillRect(x + 1, y + 2, 1, 61);
+      for (let i = 0; i < 15; i++) {
+        g.fillStyle = i % 2 ? '#47382e16' : '#fff4d817';
+        const a = 1 + 55 * rand();
+        g.fillRect(x + a, y + 1, 1 + rand() * 7, 1 + rand() * 3);
+        g.fillRect(x + 1, y + a, 1 + rand() * 3, 1 + rand() * 7);
+      }
+    }
+    for (let i = 0; i < 700; i++) {
+      g.fillStyle = rand() < .5 ? '#3730241c' : '#fff4dc1c';
+      g.fillRect(rand() * w, rand() * h, 1 + rand() * 3, 1 + rand() * 2);
+    }
   }) });
   matWall = new THREE.MeshStandardMaterial({ roughness: 0.95, side: THREE.DoubleSide, map: tex(128, 256, (g, w, h) => {
     const rand = rng(1863);
