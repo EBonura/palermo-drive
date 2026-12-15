@@ -177,14 +177,18 @@
   // in under it; on the way out they fade out and the squares flip away behind them. The first load, main.js (pdLoading.leave) and every screen transition (src/ui/transition.js: cover, content, leave) all go
   // through here, so the whole game has the one loading screen. Each square is an element with its own transform animation (Web Animations, delayed along the diagonal), which the browser runs on the
   // compositor: a phone with its main thread busy loading the world still flips them smoothly. #lsq is a black sheet from the first paint; the screen itself (#loading) has no background but its shade.
-  var sq = document.getElementById('lsq'), lbox = document.getElementById('loading'), sqs = [], COLS = 14, SQFLIP = 0.42, shownOnce = false, up = false, still = false, mode = '';   // mode: '' no squares, 'in' flipping in or whole, 'out' flipping away
+  var sq = document.getElementById('lsq'), lbox = document.getElementById('loading'), sqs = [], COLS = 14, SQFLIP = 0.42, shownOnce = false, still = false;
   try { still = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* squares flip */ }
   var build = function () {
-    var w = window.innerWidth, h = window.innerHeight, size = Math.ceil(w / COLS), rows = Math.ceil(h / size), ox = (w - COLS * size) / 2, oy = (h - rows * size) / 2, span = COLS + rows - 2, r, c, d, frag = document.createDocumentFragment();
+    // Keep the same animated nodes through a turn. A square centred on
+    // the longer viewport axis covers portrait and landscape even while
+    // JS is busy decoding the city and resize events are still queued.
+    var rows = COLS, span = 2 * COLS - 2, r, c, d, frag = document.createDocumentFragment();
     sq.textContent = ''; sqs.length = 0;
+    sq.style.setProperty('--tile', 'calc(100vmax / ' + COLS + ')');
     for (r = 0; r < rows; r++) for (c = 0; c < COLS; c++) {
       d = document.createElement('i');
-      d.style.cssText = 'left:' + (ox + c * size - 0.5) + 'px;top:' + (oy + r * size - 0.5) + 'px;width:' + (size + 1) + 'px;height:' + (size + 1) + 'px;background:' + ((c + r) & 1 ? '#0b0709' : '#e8559a');
+      d.style.cssText = 'left:calc(50% + var(--tile) * ' + (c-COLS/2) + ');top:calc(50% + var(--tile) * ' + (r-rows/2) + ');background:' + ((c + r) & 1 ? '#0b0709' : '#e8559a');
       d._k = (c + r) / span; frag.appendChild(d); sqs.push(d);
     }
     sq.appendChild(frag);
@@ -207,7 +211,7 @@
       if (!sq || !lbox) return Promise.resolve();
       return pd.idle.then(function () {
         if (over) { lbox.classList.remove('gone'); lbox.classList.add('again', 'out'); sq.className = 'on over'; }
-        build(); up = true; mode = 'in';
+        build();
         return (pd.covered = flip(1, ms));
       });
     },
@@ -225,18 +229,12 @@
         return settle(200);
       }).then(function () {
         if (onReveal) onReveal();
-        sq.classList.add('rev'); mode = 'out';
+        sq.classList.add('rev');
         return flip(-1, ms || 560);
-      }).then(function () { sq.className = ''; sq.textContent = ''; sqs.length = 0; up = false; mode = ''; lbox.classList.remove('again'); lbox.classList.add('out', 'gone'); }));
+      }).then(function () { sq.className = ''; sq.textContent = ''; sqs.length = 0; lbox.classList.remove('again'); lbox.classList.add('out', 'gone'); }));
     }
   };
-  // a turned or resized screen: the grid is laid out again for the new size (the squares were sized for the old one); whole if they were whole, flipping away again if they were on their way out
-  var relayT = 0, relay = function () {
-    if (still) wakeModel();
-    clearTimeout(relayT);
-    relayT = setTimeout(function () { if (!sqs.length) return; build(); if (mode === 'out') flip(-1, 360); }, 120);
-  };
-  window.addEventListener('resize', relay); window.addEventListener('orientationchange', relay);
+  if (still) window.addEventListener('resize', function () { wakeModel(); });
   // the first screen: the squares flip in and the text fades in when the wave is half way
   if (sq && lbox) {
     // the fade is a delayed animation fixed at the start (the compositor runs it), not a timer: while the game loads the main thread is busy and a timer fires late, which left a gap after the squares
