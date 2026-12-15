@@ -1143,10 +1143,33 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
       [arm-.073,-.31,arm+.073,.401],worn,.8,1,false);
   }
   def('dump_sofa', sf);
-  const wr = new MB();    // broken scooter lying on its side, no front wheel
-  wr.box(-0.5, 0.0, -0.2, 0.4, 0.3, 0.2, C('#9a2a2a'), 0.7, 1, false); wr.box(0.2, 0.0, -0.2, 0.55, 0.12, 0.2, C('#3a3a3e'), 0.9, 1, false);
-  wr.prism(-0.7, 0.05, 0, 0.12, 0.2, 0.2, 5, TYRE); wr.box(0.5, 0.1, -0.35, 0.6, 0.25, 0.35, BLACKMET, 1, 1, false); wr.box(-0.3, 0.3, -0.1, 0.0, 0.4, 0.1, C('#1d1d20'), 0.9, 1, false);
-  def('dump_wreck', wr, { dbl: true });
+  // Stripped scooter lying on its right side. The high edge is the
+  // saddle, the low edge the footboard. Keep the fork visibly empty.
+  function strippedScooter(close) {
+    const w = new MB(), paint = C('#a43b30'), alloy = C('#9a9383');
+    w.prism(-.62,.14,.08,.205,.184,.184,close?12:5,TYRE);
+    w.frust(0,[-.67,-.23,-.15,.095],close ? .22 : .31,[-.73,-.24,-.065,.105],paint,.52,1,false);
+    if (close) w.frust(.22,[-.73,-.24,-.065,.105],.33,[-.59,-.19,-.135,.04],paint,1,1.28,false);
+    w.frust(.04,[-.65,-.344,-.09,-.22],.31,[-.61,-.32,-.055,-.20],BLACKMET,.68,1.5,false);
+    w.frust(.024,[-.18,.095,.34,.2],.205,[-.16,.105,.315,.19],BLACKMET,.7,1.5,false);
+    w.frust(0,[.215,-.215,.33,.17],.28,[.27,-.23,.335,.19],paint,.7,1.2,false);
+    if (close) {
+      w.prism(-.62,.14,.204,.218,.112,.099,9,alloy);
+      w.prism(-.62,.14,.218,.23,.065,.056,7,BLACKMET);
+      w.frust(.22,[-.64,.095,-.225,.155],.268,[-.61,.091,-.235,.137],alloy,.58,1,false);
+      w.box(-.74,.095,-.216,-.711,.235,-.105,C('#e17829'));
+      w.box(-.12,.205,.113,.28,.212,.126,alloy,1,1,false);
+      w.frust(.1,[.29,-.32,.365,-.14],.155,[.33,-.32,.387,-.15],BLACKMET,.9,1,false);
+      w.prism(.35,-.3,0,.315,.032,.029,6,BLACKMET);
+      w.prism(.35,-.3,.315,.395,.041,.041,6,TYRE);
+      w.box(.32,.114,.125,.573,.146,.163,alloy);
+      w.box(.54,.109,.111,.59,.165,.169,BLACKMET);
+    }
+    return w;
+  }
+  def('dump_wreck', strippedScooter(true), { dbl: true });
+  MODELS.dump_wreck.lo = strippedScooter(false).geo();
+  MODELS.dump_wreck.d1 = 45;
 
   // litter clusters: papers, bottles, cans, butts. Flat quads and tiny boxes only.
   const quad = (mb, x, z, w, d, rot, col) => { const c = Math.cos(rot), s = Math.sin(rot); const P = [[-w, -d], [w, -d], [w, d], [-w, d]].map(([a, b]) => [x + a * c - b * s, 0.015, z + a * s + b * c]); mb.face(col, P, 1); };

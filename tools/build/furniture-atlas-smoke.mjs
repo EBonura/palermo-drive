@@ -59,6 +59,9 @@ try {
       if (renderer.info.render.calls !== 1) throw Error(name + ' draw count');
       scene.remove(mesh); mesh.dispose();
     }
+    const wreck = models.dump_wreck;
+    const wreckLevels = [wreck.geo, wreck.lo].map(g => g.index.count / 3);
+    if (wreckLevels[0] > 230 || wreckLevels[1] > 53 || wreck.d1 > 45) throw Error('wreck budget');
     // Looking straight down off centre should hit blue water, not a stone lid.
     const f = models.fountain;
     const ray = new T.Raycaster(new T.Vector3(.93, 2, 0), new T.Vector3(0, -1, 0));
@@ -66,7 +69,7 @@ try {
     if (!hit || Math.abs(hit.point.y - .465) > .001) throw Error('hidden pool');
     if (renderer.getContext().getError() !== 0) throw Error('WebGL error');
     renderer.dispose();
-    return { variants: variants.length, levels, unassigned, bytes, tris };
+    return { variants: variants.length, levels, unassigned, bytes, tris, wreckLevels };
   });
   console.log(result);
   assert.deepEqual(errors, []);
