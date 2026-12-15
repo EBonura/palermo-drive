@@ -270,6 +270,16 @@ layer('cornice', (g, r) => {
   let gr = g.createLinearGradient(0, 0, 0, 70); gr.addColorStop(0, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(60,45,30,.3)'); g.fillStyle = gr; g.fillRect(0, 0, T, 70);
   for (let x = 6; x < T; x += 32) { g.fillStyle = '#e4dcc6'; g.fillRect(x, 78, 20, 56); g.fillStyle = 'rgba(40,30,20,.45)'; g.fillRect(x + 20, 78, 12, 56); }
   gr = g.createLinearGradient(0, 138, 0, T); gr.addColorStop(0, 'rgba(255,255,255,.3)'); gr.addColorStop(1, 'rgba(50,38,26,.35)'); g.fillStyle = gr; g.fillRect(0, 138, T, T - 138);
+  // Make the mouldings and the dentils read at grazing angles.
+  for (const y of [28, 64, 135, 163, 216]) {
+    g.fillStyle = '#fff5dc99'; g.fillRect(0, y, T, 4);
+    g.fillStyle = '#543e2766'; g.fillRect(0, y + 4, T, 6);
+  }
+  for (let x = 6; x < T; x += 32) {
+    g.fillStyle = '#fff7e6a8'; g.fillRect(x, 78, 3, 55);
+    g.fillStyle = '#5d4b354a'; g.fillRect(x + 16, 78, 4, 55);
+    streak(g, x + 13, 144, 35 + r() * 75, 3 + r() * 7, .13);
+  }
   for (let i = 0; i < 300; i++) { g.fillStyle = 'rgba(90,70,50,.1)'; g.fillRect(r() * T, r() * T, 2, 2); }
 });
 layer('terrace_b', (g, r) => { // bitumen membrane
@@ -677,6 +687,15 @@ layer('rail_l', (g) => { // Liberty ironwork: whiplash curves and lyre scrolls
     g.beginPath(); g.arc(x + 32, 36, 6, 0, 6.3); g.fill();
     g.lineWidth = 3; g.beginPath(); g.arc(x + 32, 224, 9, 0, 6.3); g.stroke();
   }
+  // Pick out the iron's patina without changing the cutout silhouette.
+  g.save(); g.globalCompositeOperation = 'source-atop';
+  g.fillStyle = '#796c52'; g.fillRect(0, 12, T, 2); g.fillRect(0, T - 22, T, 2);
+  for (let x = 0; x < T; x += 64) {
+    g.fillStyle = '#605c51'; g.fillRect(x, 21, 1.5, 213);
+    g.fillStyle = '#967648'; g.fillRect(x + 25, 29, 14, 14); g.fillRect(x + 19, 215, 26, 6);
+    g.fillStyle = '#c0a977'; g.fillRect(x + 28, 32, 5, 3);
+  }
+  g.restore();
 });
 
 // ---- Liberty (stile floreale): ornate stucco frames, whiplash lintels, polychrome bands, wooden doors
@@ -913,7 +932,25 @@ layer('ruin_wall', (g, r) => {
 layer('rubble', (g, r) => {
   g.fillStyle = '#9a9488'; g.fillRect(0, 0, T, T);
   for (let i = 0; i < 700; i++) { const k = r(); g.fillStyle = k < .4 ? 'rgba(60,54,46,.45)' : k < .75 ? 'rgba(200,190,160,.5)' : 'rgba(150,80,60,.4)'; g.fillRect(r() * T, r() * T, 2 + r() * 8, 2 + r() * 6); }
-  g.fillStyle = '#5f8a3a'; for (let i = 0; i < 22; i++) { g.beginPath(); g.arc(r() * T, r() * T, 3 + r() * 9, 0, 6.3); g.fill(); }
+  // Irregular limestone fragments, tile shards and sparse volunteer plants.
+  const colours = ['#ccbaa0', '#ab9277', '#bd7853', '#d1c3a7', '#998b76'];
+  for (let i = 0; i < 115; i++) {
+    const x = r() * T, y = r() * T, w = 2 + r() * 7, h = 2 + r() * 4, c = colours[Math.floor(r() * colours.length)];
+    wrapped(x, y, 12, (u, v) => {
+      g.fillStyle = '#4d3c318c'; g.fillRect(u - w, v, 2 * w, h + 2);
+      g.fillStyle = c; g.beginPath(); g.moveTo(u - w, v); g.lineTo(u, v - h); g.lineTo(u + w, v - 1);
+      g.lineTo(u + w * .7, v + h); g.lineTo(u - w * .9, v + h * .6); g.fill();
+      g.fillStyle = '#f4e6c587'; g.fillRect(u - w * .5, v - h * .5, w, 1.2);
+    });
+  }
+  for (let i = 0; i < 19; i++) {
+    const x = 14 + r() * (T - 28), y = 14 + r() * (T - 28);
+    for (let j = 0; j < 9; j++) {
+      const a = j * 2.4;
+      g.fillStyle = j % 3 ? '#646836' : '#949048';
+      g.beginPath(); g.ellipse(x + 4 * Math.cos(a), y + 4 * Math.sin(a), 4 + r() * 5, 2, a, 0, Math.PI * 2); g.fill();
+    }
+  }
   softNoise(g, r, 6, '40,36,30', .3);
 });
 

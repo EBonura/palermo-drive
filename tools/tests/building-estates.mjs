@@ -37,7 +37,7 @@ try {
   const checks = await page.evaluate(() => {
     const { LAYERS, T, paintLayer, releaseLayerCanvases } = atlas;
     const ids = LAYERS.flatMap(({ name }, i) =>
-      /^(hr_malf_p|og_shop_3|og_low_2|blank$|blank_v_|g_blank_|old_wall_|fence_h_|un_|roof_kit|fis_|lib_|g_lib|g_gars_|g_win|g_door2?$|res_[abcde]$|deck|bch_|zen_|pw[bwd]|rail_[cgsmrx]|g_sub_|g_pilot|g_lobby|terrace|tiles|roof_metal|silo|ind_|ret_|cop_)/.test(name) ? [i] : []);
+      /^(hr_|rubble$|cornice$|rail_l$|og_shop_3|og_low_2|blank$|blank_v_|g_blank_|old_wall_|fence_h_|un_|roof_kit|fis_|lib_|g_lib|g_gars_|g_win|g_door2?$|res_[abcde]$|deck|bch_|zen_|pw[bwd]|rail_[cgsmrx]|g_sub_|g_pilot|g_lobby|terrace|tiles|roof_metal|silo|ind_|ret_|cop_)/.test(name) ? [i] : []);
     function pass(order) {
       const c = document.createElement('canvas'); c.width = c.height = T;
       const g = c.getContext('2d', { willReadFrequently: true }), results = {};
@@ -61,7 +61,7 @@ try {
     if (name.startsWith('rail_') || name === 'fence_h_0') assert.ok(holes > 0 && holes < T * T, name);
     else assert.equal(holes, 0, name);
   }
-  console.log(Object.keys(checks[0]).length + ' institutional, residential, retail, coastal and roof layers passed reverse-order redraw and alpha checks');
+  console.log(Object.keys(checks[0]).length + ' institutional, landmark, residential, retail, coastal and roof layers passed reverse-order redraw and alpha checks');
 } finally {
   await browser.close();
 }
