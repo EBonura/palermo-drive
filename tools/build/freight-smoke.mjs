@@ -47,6 +47,50 @@ try {
 
     let onTile;
     const port = buildPortYard({ scene, world: { onTile(fn) { onTile = fn; return () => { onTile = null; }; } } });
+    const lining=port.root.getObjectByName('dock-lining');
+    const dock=measure(lining.geometry);
+    const sheet=lining.material.map;
+    check(sheet.image.width===128 && sheet.image.height===128 && dock.triangles<=40,'dock budget');
+    const {dockCarve,dredgeDock,WATER_HOLES}=await import('/src/city/dock-ground.js');
+    const {terrainTask,PALETTE}=await import('/src/city/terrain-task.js');
+    let probes=0;
+    for(const step of [2.5,5,10]){
+      const n=500/step+1,ring=WATER_HOLES[0];
+      for(const z0 of [-3000,-2500]){
+        const pos=new Float32Array(n*n*3);
+        for(let j=0;j<n;j++) for(let i=0;i<n;i++){
+          const x=500+i*step,z=z0+j*step,k=(j*n+i)*3;
+          pos[k]=x;pos[k+1]=dockCarve(x,z,2)-.2;pos[k+2]=z;
+        }
+        const baseline=pos.slice();
+        dredgeDock(pos,n,step,500,z0);
+        const lat=Float64Array.from({length:(n+2)**2},(_,i)=>
+          dockCarve(500+(i%(n+2)-1)*step,z0+(Math.floor(i/(n+2))-1)*step,2));
+        const worker=terrainTask({n,x0:500,z0,lat,step,gr:{},hist:[500,1000],urban:0,uvs:1,
+          pvf:null,rdf:null,pavez:[],pal:new Float64Array(PALETTE.length*3).fill(.35),pack:true,parts:true}).value;
+        check(worker.idx && pos.every((v,i)=>worker.pos[i]===v),'packed worker dock diverged');
+        for(let k=0;k<pos.length;k+=3) {
+          check(pos[k]===baseline[k] && pos[k+2]===baseline[k+2] && pos[k+1]<=baseline[k+1],'dredge only lowers terrain');
+          if(pos[k]<730 || pos[k]>905 || pos[k+2] < -2720 || pos[k+2] > -2360)
+            check(pos[k+1]===baseline[k+1],'outside dock');
+        }
+        // Sample each wall against both triangle halves of the real grid.
+        for(let i=0;i<ring.length;i+=2){
+          const a=ring[i],b=ring[i+1],c=ring[(i+2)%ring.length],d=ring[(i+3)%ring.length];
+          const count=Math.ceil(Math.hypot(c-a,d-b)*10);
+          for(let q=0;q<count;q++){
+            const x=a+(c-a)*q/count,z=b+(d-b)*q/count;
+            if(z<z0 || z>=z0+500) continue;
+            const u=(x-500)/step,v=(z-z0)/step,dx=u%1,dz=v%1;
+            const k=(Math.floor(v)*n+Math.floor(u))*3+1;
+            const y=dx+dz<=1?pos[k]*(1-dx-dz)+pos[k+3]*dx+pos[k+3*n]*dz:
+              pos[k+3*n+3]*(dx+dz-1)+pos[k+3]*(1-dz)+pos[k+3*n]*(1-dx);
+            check(y<0,'terrain above tide at '+[step,x,z,y]);
+            probes++;
+          }
+        }
+      }
+    }
     const cranes = port.root.children.filter(m => m.material.map === map);
     const kinds = new Set(cranes.map(m => m.geometry));
     check(cranes.length === 9 && kinds.size === 5, 'shared crane templates');
@@ -66,6 +110,7 @@ try {
     renderer.render(scene, camera);
     check(renderer.info.render.calls && !renderer.getContext().getError(), 'crane render');
     port.dispose(); check(!onTile && !port.root.parent, 'port teardown');
+    check(!sheet.userData._releaseCanvas && sheet.image.width===0,'dock canvas teardown');
     renderer.dispose();
 
     // Exercise generated stacks, rotations and the fence clearance grid.
@@ -87,7 +132,7 @@ try {
       S: { x0: -10000, z0: -10000, x1: 10000, z1: 10000 }, gy: () => 0, occAdd() {},
     }, [], () => false));
     check(fuel.n === FUEL_SITES.length && measure(fuel.geo).triangles > 0, 'shared MB fuel compatibility');
-    return { yard, crane: measure(first.geometry), templates: kinds.size, stations: fuel.n, placements: anchors.length };
+    return { dock, probes, yard, crane: measure(first.geometry), templates: kinds.size, stations: fuel.n, placements: anchors.length };
   });
   assert.deepEqual(errors, []);
   console.log('Freight passed', result);

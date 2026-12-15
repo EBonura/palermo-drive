@@ -1,3 +1,4 @@
+import { dredgeDock } from './dock-ground.js';
 import { compactUnit16, compactIds } from '../render/compact.js';
 import { gridParts } from './terrain-parts.js';
 import { packedBounds } from '../render/packed-bounds.js';
@@ -221,6 +222,7 @@ export function terrainTask(p) {
     }
   }
   const value = { pos, nor, col: cl, uv, pav, yar, rda, pvf, rdf };
+  dredgeDock(pos,n,step,x0,z0);
   if (!p.clip) {
     finishSkirts(n, value);
     if (p.parts && (n === 51 || n === 101 || n === 201) && step * (n - 1) === 500 && x0 % 500 === 0 && z0 % 500 === 0) {

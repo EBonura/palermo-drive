@@ -54,6 +54,7 @@ const STADIUM_APRON = 175;   // metres from the centre of the pitch: the bowl an
 import { dumpGround, dumpSurf } from '../events/discarica-ground.js';   // the pit and the pad of the landfill mission (src/events/discarica.js)
 import { raveGround, raveSurf, raveWood, raveWoodTile } from '../events/rave-ground.js';   // the dance floor of the rave in the woods of Monte Pellegrino and its track (src/events/rave.js)
 import { treeCleared, treeClearedBase } from '../props/tree-clear.js';
+import { dredgeDock } from './dock-ground.js';
 import { initQuays, registerQuays, unregisterQuays, carve as carveQuay, tileQuays, buildQuayMeshes, disposeQuayMeshes } from './quays.js';   // the harbour's quays (board item n10)
 import { inLane } from '../roads/bridges.js';   // the lane of a deck at street level: fences stand clear of it
 import { buildCanopies } from '../buildings/canopies.js';
@@ -758,6 +759,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         if (sliceOver()) yield;
       }
     }
+    if (!grid) dredgeDock(pos,n,step,x0,z0);
     if (TERRCHECK && pooledRes) {   // the pool's arrays against the loop's
       const chk = window.__terrCheck || (window.__terrCheck = { tiles: 0, vertices: 0, bad: [], poolBad: [] }), bad = [];
       for (const [name, a, b, len] of [['pos', pos, pooledRes.pos, nb * 3], ['nor', nor, pooledRes.nor, nb * 3], ['col', col, pooledRes.col, nb * 3], ['uv', uv, pooledRes.uv, nb * 2], ['pav', pav, pooledRes.pav, nb], ['yar', yar, pooledRes.yar, nb], ['rda', rda, pooledRes.rda, nb]]) {

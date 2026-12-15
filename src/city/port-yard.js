@@ -13,29 +13,13 @@ import * as THREE from 'three';
 import { freightAtlas } from '../props/freight-atlas.js';
 import { craneGeometry } from './yard-cranes.js';
 import { finishHull, shipFinish } from './ship-finish.js';
+import { dockLining } from './dock-lining.js';
+import { releaseCanvas } from '../render/texture-engine.js';
+import { BASIN, DECK, FLOOR, DECK_W } from './dock-ground.js';
+export { WATER_HOLES, dockCarve } from './dock-ground.js';
 import { groundY } from '../core/core.js';
 
 const T = 500;
-// ---- the empty dock (water basin), game metres, read off the aerial ----
-const BASIN = [[747.5, -2695], [794.6, -2698.3], [887.2, -2402.5], [830.4, -2383], [791.7, -2500]];
-const BB = [Math.min(...BASIN.map(p => p[0])) - 14, Math.min(...BASIN.map(p => p[1])) - 14, Math.max(...BASIN.map(p => p[0])) + 14, Math.max(...BASIN.map(p => p[1])) + 14];
-export const WATER_HOLES = [BASIN.flat()];   // flooded basins the coastline mask paints as water (src/environment/sea.js)
-const DECK = 1.6, FLOOR = -7, DECK_W = 6, BLEND = 8;
-export function dockCarve(x, z, y) {
-  if (x < BB[0] || x > BB[2] || z < BB[1] || z > BB[3]) return y;
-  let inside = false, best = 1e9;
-  for (let i = 0, j = BASIN.length - 1; i < BASIN.length; j = i, i++) {
-    const [xi, zi] = BASIN[i], [xj, zj] = BASIN[j];
-    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
-    const dx = xj - xi, dz = zj - zi, t = Math.max(0, Math.min(1, ((x - xi) * dx + (z - zi) * dz) / (dx * dx + dz * dz))), d = Math.hypot(x - xi - dx * t, z - zi - dz * t);
-    if (d < best) best = d;
-  }
-  if (inside) return best < 2 ? FLOOR * (best / 2) + DECK * (1 - best / 2) : FLOOR;
-  if (best < DECK_W) return DECK;
-  if (best < DECK_W + BLEND) { const t = (best - DECK_W) / BLEND, s = t * t * (3 - 2 * t); return DECK * (1 - s) + y * s; }
-  return y;
-}
-
 // ---- simple hull and basin geometry, merged with vertex colours ----
 class Soup {
   constructor() { this.p = []; this.n = []; this.c = []; }
@@ -171,17 +155,7 @@ export function buildPortYard({ scene, world }) {
   // the hull: its local x is the bow direction; three's rotation.y turns +x towards -z for positive angles, so use atan2 of the (dz, dx) components
   { const m = new THREE.Mesh(hullGeo(), shipFinish()); m.rotation.y = -Math.atan2(-0.97, -0.243); m.position.set(SHIP.x, 0, SHIP.z); root.add(m); }
   const apron = new THREE.Mesh(apronGeo(), new THREE.MeshLambertMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); apron.receiveShadow = true; root.add(apron);
-  // the basin: stone wall from the deck down into the water, and a coping
-  {
-    const S = new Soup(), wall = col('#9b958a'), cope = col('#cbc5b6');
-    const cx = BASIN.reduce((a, p) => a + p[0], 0) / BASIN.length, cz = BASIN.reduce((a, p) => a + p[1], 0) / BASIN.length;
-    for (let i = 0; i < BASIN.length; i++) {
-      const a = BASIN[i], b = BASIN[(i + 1) % BASIN.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); let nx = dz / L, nz = -dx / L; if ((a[0] - cx) * nx + (a[1] - cz) * nz < 0) { nx = -nx; nz = -nz; }
-      S.quad([a[0], FLOOR, a[1]], [b[0], FLOOR, b[1]], [b[0], DECK + 0.05, b[1]], [a[0], DECK + 0.05, a[1]], wall);
-      S.quad([a[0], DECK + 0.12, a[1]], [b[0], DECK + 0.12, b[1]], [b[0] + nx * 1.6, DECK + 0.12, b[1] + nz * 1.6], [a[0] + nx * 1.6, DECK + 0.12, a[1] + nz * 1.6], cope);
-    }
-    const m = new THREE.Mesh(S.geo(), new THREE.MeshLambertMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide })); m.receiveShadow = true; root.add(m);
-  }
+  root.add(dockLining(BASIN,DECK+.04,FLOOR,DECK_W));
   const unsub = world && world.onTile ? world.onTile((ev, t) => {
     if (ev !== 'full') return;
     if (APRONS.some(q => Math.floor(q[0][0] / T) === t.i && Math.floor(q[0][1] / T) === t.j)) { apron.geometry.dispose(); apron.geometry = apronGeo(); }
@@ -192,7 +166,7 @@ export function buildPortYard({ scene, world }) {
     for (const geo of cranes.values()) geo.dispose();
     for (const child of root.children) if (child.material !== mat) {
       child.geometry.dispose();
-      child.material.map?.dispose();
+      releaseCanvas(child.material.map);
       child.material.dispose();
     }
     mat.dispose();  // the atlas remains shared with streamed yards
