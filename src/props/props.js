@@ -1,3 +1,5 @@
+import { hasGarden, gardenPlant } from './garden-plants.js';
+import { makeIndex } from './building-index.js';
 import { beachEdge } from './surf-setback.js';
 import { parasol, lounger, lidoKiosk } from './beach-furniture.js';
 import { blocksThroughRoad } from './parking-clearance.js';
@@ -2076,58 +2078,6 @@ const CAFE_OUT = { viaLib: 0.85, lido: 0.9, mondello: 0.9, politeama: 0.8, valde
 const LIDO_UMB = ['#ffcb23','#ffce32','#f6b928','#ffd734','#f5b92c','#f7c030'];
 const BEACH_UMB = ['#e8e4d8', '#2f6fb0', '#d9482a', '#e6c040', '#2a8a8a', '#f2f2ee', '#d9588a', '#1f4f8a'];
 
-// ------------------------------------------------------------------ building index (exact point test + nearest wall)
-function makeIndex(buildings) {
-  const BC = 32, bgrid = new Map(), bl = [];
-  const bkey = (ix, iz) => (ix + 512) * 1024 + (iz + 512);
-  for (const b of buildings) {
-    const outer = pairs(b.p), holes = (b.holes || []).map(pairs);
-    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-    for (const [x, z] of outer) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
-    const o = { outer, holes, x0, z0, x1, z1, h: b.h || 0 }; bl.push(o);
-    for (let ix = Math.floor(x0 / BC); ix <= Math.floor(x1 / BC); ix++) for (let iz = Math.floor(z0 / BC); iz <= Math.floor(z1 / BC); iz++) {
-      const k = bkey(ix, iz); let a = bgrid.get(k); if (!a) bgrid.set(k, a = []); a.push(o);
-    }
-  }
-  const cellB = (x, z) => bgrid.get(bkey(Math.floor(x / BC), Math.floor(z / BC)));
-  function bAt(x, z) {   // the building at (x, z), or null
-    const a = cellB(x, z); if (!a) return null;
-    for (const o of a) {
-      if (x < o.x0 || x > o.x1 || z < o.z0 || z > o.z1) continue;
-      if (inPoly(o.outer, x, z)) { let hole = false; for (const h of o.holes) if (inPoly(h, x, z)) { hole = true; break; } if (!hole) return o; }
-    }
-    return null;
-  }
-  const inB = (x, z) => bAt(x, z) !== null;
-  // nearest wall edge within maxd: {d, px, pz, nx, nz} with n pointing away from the building
-  function nearWall(x, z, maxd) {
-    let best = null;
-    const i0 = Math.floor((x - maxd) / BC), i1 = Math.floor((x + maxd) / BC), j0 = Math.floor((z - maxd) / BC), j1 = Math.floor((z + maxd) / BC);
-    const seen = new Set();
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-      const a = bgrid.get(bkey(i, j)); if (!a) continue;
-      for (const o of a) {
-        if (seen.has(o)) continue; seen.add(o);
-        if (x < o.x0 - maxd || x > o.x1 + maxd || z < o.z0 - maxd || z > o.z1 + maxd) continue;
-        const ring = o.outer;
-        for (let q = 0; q < ring.length; q++) {
-          const A = ring[q], B = ring[(q + 1) % ring.length], dx = B[0] - A[0], dz = B[1] - A[1], l2 = dx * dx + dz * dz;
-          if (l2 < 0.01) continue;
-          const t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[1]) * dz) / l2)), px = A[0] + dx * t, pz = A[1] + dz * t;
-          const d = hyp2(x - px, z - pz);
-          if (d < maxd && (!best || d < best.d)) {
-            const l = Math.sqrt(l2); let nx = dz / l, nz = -dx / l;
-            if (inB(px + nx * 0.4, pz + nz * 0.4)) { nx = -nx; nz = -nz; }
-            best = { d, px, pz, nx, nz };
-          }
-        }
-      }
-    }
-    return best;
-  }
-  return { bl, inB, bAt, nearWall };
-}
-
 // Parked cars: instanced in 100 m cells (a 500 m tile is hundreds of them: the distance cull has to be fine), and the ones the lapa moved are
 // remembered for the session by their slot (tile and original spot): tile key + ':' + x + ',' + z  ->  { x, z, h } where they stand now.
 const CELL_OF = { panda: 100, punto: 100, smart: 100, van: 100, spr: 125 };   // (the 2D weeds are many and small: smaller cells, so the far ones are not drawn)
@@ -2230,7 +2180,7 @@ function* generate(S, BUD) {
       if ((i % 900) === 0 && BUD.over()) yield;
     }
   }
-  const bl = S.idx.bl, own = bl.slice(0, S.ownCount), inB = S.idx.inB, nearWall = S.idx.nearWall;
+  const bl = S.idx.bl, own = bl.slice(0, S.ownCount), inB = S.idx.inB, nearWall = S.idx.nearWall, wallWithin = S.idx.wallWithin;
   // a 2D plant (SPRITES): k scales its size, t1..t3 (0..1) vary its colour a little, warmer or greener or paler
   // the sea and its beaches: nothing of the lots grows there (the sea floor is ground too, to the generator: weeds and scrub stood out of the water off the Arenella).
   // Ground under 1.6 m is shore or sea bed (the terrain's own rule, src/city/terrain-task.js), and the sand polygons are the beaches.
@@ -2251,7 +2201,7 @@ function* generate(S, BUD) {
     put('spr',x,y,z,row*SPRITE_COLS+column,size*k,plantColour);
   };
   const sprPick = (list, h) => list[Math.floor(h * list.length) % list.length];
-  const wallClear = (x, z, r) => !inB(x, z) && !nearWall(x, z, r);
+  const wallClear = (x, z, r) => !inB(x, z) && !wallWithin(x, z, r);
 
   // ---------- street masks
   // [perf pass] bit-packed tiled raster (core.js rasterMask) instead of a 66 MB RGBA read-back per call
@@ -2318,8 +2268,12 @@ function* generate(S, BUD) {
   // How built-up a spot is, 0 (open country) to 1 (a street of houses): the share of the 120 m square around it that is covered by buildings. The district seeds reach only so far;
   // a village or suburb street outside them is "rural" to the zone tables (a third of the cars) though the houses stand on both sides of it.
   const BU = 40, BU0 = 0.05, BU1 = 0.15, bCov = new Map();
+  let gardens = false;
   for (let bi = 0; bi < bl.length; bi++) {
-    const o = bl[bi], k = Math.floor((o.x0 + o.x1) / 2 / BU) * 4096 + Math.floor((o.z0 + o.z1) / 2 / BU); bCov.set(k, (bCov.get(k) || 0) + Math.abs(signedArea(o.outer)));
+    const o = bl[bi], x = (o.x0 + o.x1) / 2, z = (o.z0 + o.z1) / 2;
+    const k = Math.floor(x / BU) * 4096 + Math.floor(z / BU), area = Math.abs(signedArea(o.outer));
+    bCov.set(k, (bCov.get(k) || 0) + area);
+    if (hasGarden(S.bdata[bi], x, z, area)) gardens = o.garden = true;
     if ((bi & 255) === 255 && BUD.over()) yield;
   }
   // Coverage is fixed once the building pass above finishes. Every plant
@@ -2500,7 +2454,7 @@ function* generate(S, BUD) {
     const r = { ficus: 3.2, tree: 2.2, jacaranda: 2.2, holm: 2.8, orange: 1.4, pine: 2, plane: 2.4, plane_bare: 2.4, aleppo: 2, shrub: 0.8, macchia: 0.9, hedge: 0.9 }[kind] ?? 0.5;
     if (TREE_VARIANT.has(kind) && hash3(x * 0.73, z * 0.41, 3.7) < 0.5) kind += '_b';   // (by position, not from the random stream of the tile)
     if (occHit(x, z, Math.min(r, 1.6) * 0.6)) return false;
-    const wd = nearWall(x, z, 1.1); if (wd && kind !== 'shrub' && kind !== 'macchia') return false;
+    if (kind !== 'shrub' && kind !== 'macchia' && wallWithin(x, z, 1.1)) return false;
     let s = R(0.85, 1.2) * canopy;
     // Kerb clearance by size (the trees used to be checked only at the trunk point, so a big one at the kerb put its trunk or buttress roots on the carriageway): the trunk and its roots must clear the
     // asphalt by their own radius. A tree that is too close is moved straight away from the road to where it fits (the crown may still lean over the road, as street trees do); if it cannot be moved
@@ -2510,7 +2464,7 @@ function* generate(S, BUD) {
       const need = (BASE_R[kk] ?? 0.5) * s + 0.3, [d, ax, az] = asphaltNear(x, z, need);
       if (d < need) {
         const m = need - d + 0.3, nx = x - ax * m, nz = z - az * m;
-        if (!(ax || az) || !inBounds(nx, nz) || inB(nx, nz) || asphaltNear(nx, nz, need)[0] < need * 0.95 || (kind !== 'shrub' && nearWall(nx, nz, 1.1)) || occHit(nx, nz, Math.min(r, 1.6) * 0.6)) { if (mr * s > 3) return false; }
+        if (!(ax || az) || !inBounds(nx, nz) || inB(nx, nz) || asphaltNear(nx, nz, need)[0] < need * 0.95 || (kind !== 'shrub' && wallWithin(nx, nz, 1.1)) || occHit(nx, nz, Math.min(r, 1.6) * 0.6)) { if (mr * s > 3) return false; }
         else { x = nx; z = nz; }
       }
     }
@@ -2521,7 +2475,7 @@ function* generate(S, BUD) {
       const tn = Math.min((bt ?? 0.4) * s, 1.5) + TRUNK_CLEAR;
       if (CW.near(x, z, tn)) {
         const [ax, az] = CW.away(x, z, tn + 3); let ok = false;
-        if (ax || az) for (let k = 1; k <= 6; k++) { const nx = x + ax * 0.5 * k, nz = z + az * 0.5 * k; if (CW.near(nx, nz, tn)) continue; ok = inBounds(nx, nz) && !road(nx, nz) && !inB(nx, nz) && !nearWall(nx, nz, 1.1) && !occHit(nx, nz, Math.min(r, 1.6) * 0.6); if (ok) { x = nx; z = nz; } break; }
+        if (ax || az) for (let k = 1; k <= 6; k++) { const nx = x + ax * 0.5 * k, nz = z + az * 0.5 * k; if (CW.near(nx, nz, tn)) continue; ok = inBounds(nx, nz) && !road(nx, nz) && !inB(nx, nz) && !wallWithin(nx, nz, 1.1) && !occHit(nx, nz, Math.min(r, 1.6) * 0.6); if (ok) { x = nx; z = nz; } break; }
         if (!ok) return false;
       }
     }
@@ -2805,7 +2759,7 @@ function* generate(S, BUD) {
         const a = lp[i], b = lp[i + 1], l = hyp2(b[0] - a[0], b[1] - a[1]);
         for (let u = 1; u < l - 1; u += 3) {
           const x = a[0] + (b[0] - a[0]) * u / l, z = a[1] + (b[1] - a[1]) * u / l;
-          if (!inBounds(x, z) || inB(x, z) || nearWall(x, z, 2) || occHit(x, z, 1.5) || road(x, z) || road(x + 1.8, z) || road(x - 1.8, z) || road(x, z + 1.8) || road(x, z - 1.8)) continue;   // (off the asphalt by a car's width: the cars parked along the kerb stay where they were)
+          if (!inBounds(x, z) || inB(x, z) || wallWithin(x, z, 2) || occHit(x, z, 1.5) || road(x, z) || road(x + 1.8, z) || road(x - 1.8, z) || road(x, z + 1.8) || road(x, z - 1.8)) continue;   // (off the asphalt by a car's width: the cars parked along the kerb stay where they were)
           const nr = nearRoad(x, z, 25); if (nr && (!tb || nr.d < tb.d)) tb = { x, z, d: nr.d, px: nr.px, pz: nr.pz };
         }
       }
@@ -2925,7 +2879,7 @@ function* generate(S, BUD) {
           if (!inBounds(x, z) || !raisedMask(x, z) || inB(x, z)) continue;
           const nr = nearRoad(x, z, 14); if (!nr || !(nr.road.k === 'primary' || nr.road.k === 'secondary' || nr.road.k === 'tertiary')) continue;
           if (nr.road.k === 'tertiary' && rand() < 0.45) continue;
-          if (lampNear(x, z, 20) || lampPts.some(q => hyp2(q[0] - x, q[1] - z) < 22) || nearWall(x, z, 0.5)) continue;
+          if (lampNear(x, z, 20) || lampPts.some(q => hyp2(q[0] - x, q[1] - z) < 22) || wallWithin(x, z, 0.5)) continue;
           if (nearJunction(x, z, 4) || hyp2(x, z) < 45 || hyp2(x - QC5[0], z - QC5[1]) < 50) continue;
           lampPts.push([x, z]);
           put('lamp_pole', x, gy(x, z), z, Math.atan2(nx, nz) + Math.PI / 2); occAdd(x, z, 0.5);
@@ -2950,7 +2904,7 @@ function* generate(S, BUD) {
           const cx = a[0] + tx * s, cz = a[1] + tz * s;
           if (!inBounds(cx, cz) || !road(cx, cz) || nearJunction(cx, cz, 12) || !fastAt(r, cx, cz)) continue;
           const e = march(cx, cz, nx, nz, 12, road), x = cx + nx * (e + 2.4), z = cz + nz * (e + 2.4);
-          if (e > 11 || !inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 0.6) || lampNear(x, z, 24)) continue;
+          if (e > 11 || !inBounds(x, z) || road(x, z) || inB(x, z) || wallWithin(x, z, 0.6) || lampNear(x, z, 24)) continue;
           put('lamp_pole', x, gy(x, z), z, Math.atan2(nx, nz) + Math.PI / 2); occAdd(x, z, 0.5); n++;
         }
         acc = s - L;
@@ -2975,7 +2929,7 @@ function* generate(S, BUD) {
           if (hash3(cx * 0.13, cz * 0.17, 8.3) > BB_STEP / BB_EVERY || !inBounds(cx, cz) || !road(cx, cz) || nearJunction(cx, cz, 25) || !fastAt(r, cx, cz)) continue;
           const e = march(cx, cz, nx, nz, 12, road); if (e > 11) continue;
           const x = cx + nx * (e + BB_OFF), z = cz + nz * (e + BB_OFF);
-          if (!inBounds(x, z) || march(x, z, -nx, -nz, BB_OFF - 1.5, (qx, qz) => !road(qx, qz)) < BB_OFF - 1.8 || road(x + nx * 2, z + nz * 2) || road(x + tx * 3.5, z + tz * 3.5) || road(x - tx * 3.5, z - tz * 3.5) || inB(x, z) || nearWall(x, z, 4) || occHit(x, z, 3.2) || nearJunction(x, z, 25)) continue;
+          if (!inBounds(x, z) || march(x, z, -nx, -nz, BB_OFF - 1.5, (qx, qz) => !road(qx, qz)) < BB_OFF - 1.8 || road(x + nx * 2, z + nz * 2) || road(x + tx * 3.5, z + tz * 3.5) || road(x - tx * 3.5, z - tz * 3.5) || inB(x, z) || wallWithin(x, z, 4) || occHit(x, z, 3.2) || nearJunction(x, z, 25)) continue;
           if (Math.abs(gy(x, z) - gy(cx, cz)) > 1.5 || bbs.some(q => hyp2(q[0] - x, q[1] - z) < 40)) continue;
           const fx = -tx * 0.85 - nx * 0.53, fz = -tz * 0.85 - nz * 0.53;   // facing the oncoming traffic, turned 32 degrees to the road
           // the advert: a fixed hash of the position (the same for everyone), stepped on past the ones the billboards of this tile within 800 m already show
@@ -3033,7 +2987,7 @@ function* generate(S, BUD) {
         const inward = inPoly(pts, A[0] + (-uz) * 1.5, A[1] + ux * 1.5) ? 1 : -1;
         for (let s = 3; s < L - 2; s += 24) {
           const x = A[0] + ux * s + (-uz) * inward * 1.4, z = A[1] + uz * s + ux * inward * 1.4;
-          if (!inBounds(x, z) || inB(x, z) || road(x, z) || nearWall(x, z, 0.8) || lampNear(x, z, 16)) continue;
+          if (!inBounds(x, z) || inB(x, z) || road(x, z) || wallWithin(x, z, 0.8) || lampNear(x, z, 16)) continue;
           put('candelabra', x, gy(x, z), z, R(0, TAU)); occAdd(x, z, 6); n++;
         }
       }
@@ -3057,7 +3011,7 @@ function* generate(S, BUD) {
           const hush = hushed(x, z);
           if (a1 === a2 || inB(x, z) || (!hush && treeCleared(x, z))) continue;   // (the access road of the stadium crosses a pavement here: no bollards across it)
           const sx = x + (a1 ? -uz : uz) * 0.1, sz = z + (a1 ? ux : -ux) * 0.1;
-          if (road(sx, sz) || occHit(sx, sz, 0.3) || nearWall(sx, sz, 0.4)) continue;
+          if (road(sx, sz) || occHit(sx, sz, 0.3) || wallWithin(sx, sz, 0.4)) continue;
           if (!hush) put(ZONES[zoneOf(sx, sz)]?.sub ? 'bollard_rw' : 'bollard', sx, groundY(sx, sz) + (raisedMask(sx, sz) ? CURB : 0.01), sz);
           occAdd(sx, sz, 0.3); n++;
         }
@@ -3083,7 +3037,7 @@ function* generate(S, BUD) {
             if (!inBounds(x0, z0) || hash3(p[0][0] * 0.31 + bi, p[0][1] * 0.47, 5.3) > 0.35 || !ZONES[zoneOf(x0, z0)]?.sub) continue;
             const a1 = asphalt(x0 - uz * 0.9, z0 + ux * 0.9), a2 = asphalt(x0 + uz * 0.9, z0 - ux * 0.9); if (a1 === a2) continue;
             sx = a1 ? uz : -uz; sz = a1 ? -ux : ux;   // away from the asphalt
-            on = !inB(x0 + sx * 3.5, z0 + sz * 3.5) && !!nearWall(x0 + sx * 7, z0 + sz * 7, 8);   // a wall 4 to 15 m behind the kerb, open ground between
+            on = !inB(x0 + sx * 3.5, z0 + sz * 3.5) && wallWithin(x0 + sx * 7, z0 + sz * 7, 8);   // a wall 4 to 15 m behind the kerb, open ground between
           }
           if (!on) continue;
           const x = x0 + sx * 0.3, z = z0 + sz * 0.3;
@@ -3167,7 +3121,7 @@ function* generate(S, BUD) {
     for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const px = x + fx * a + wx * b, pz = z + fz * a + wz * b;
       const supportedSurface = road(px, pz) || (mappedBay && paving(px, pz) && !raisedMask(px, pz) && !inB(px, pz));
-      if (!supportedSurface || nearWall(px, pz, 0.12)) return false;
+      if (!supportedSurface || wallWithin(px, pz, 0.12)) return false;
     }
     if (occHit(x, z, L * 0.4) || occHit(x + hx * L * 0.3, z + hz * L * 0.3, 1) || occHit(x - hx * L * 0.3, z - hz * L * 0.3, 1)) return false;
     if (blocksThroughRoad(x, z, hx, hz, sp.c, nearRoad)) return false;
@@ -3505,7 +3459,7 @@ function* generate(S, BUD) {
       for (let q = 0; q < count; q++) {
         // These scooters face along the wall, so reserve a whole scooter length.
         const u = (q - (count - 1) / 2) * 2.12 + R(-.06,.06), px = x + ax * u, pz = z + az * u;
-        if (inB(px, pz) || occHit(px, pz, 0.5) || nearWall(px, pz, 0.35)) continue;
+        if (inB(px, pz) || occHit(px, pz, 0.5) || wallWithin(px, pz, 0.35)) continue;
         if (!(road(px, pz) || raisedMask(px, pz) || paving(px, pz))) continue;
         const rot=Math.atan2(ax,az)+R(-.15,.15)+(rand()<.5?Math.PI:0), paint=C(pick(SCOOT));
         const dx=Math.sin(rot), dz=Math.cos(rot);
@@ -3543,8 +3497,8 @@ function* generate(S, BUD) {
     for (const [sx, sz] of spots) if (inBounds(sx, sz)) for (let t = 0; t < 900 && a < 14; t++) {   // each one stands along a front, 2.3 to 3.2 m off the wall and parallel to it: none out in the piazza or across the crossing
       const w = nearWall(sx + R(-40, 40), sz + R(-40, 40), 7); if (!w) continue;
       const off = R(2.3, 3.2), x = w.px + w.nx * off, z = w.pz + w.nz * off, flip = rand() < 0.5 ? 1 : -1;
-      if (inB(x, z) || !(paving(x, z) || raisedMask(x, z)) || occHit(x, z, 2.4) || nearWall(x, z, 2) || treeCleared(x, z) || hyp2(x - sx, z - sz) < 14) continue;
-      let clear = true; for (const u of [-1.6, 1.6]) { const ex = x - w.nz * u, ez = z + w.nx * u; if (inB(ex, ez) || nearWall(ex, ez, 1.2) || !(paving(ex, ez) || raisedMask(ex, ez))) clear = false; }   // both ends of it too
+      if (inB(x, z) || !(paving(x, z) || raisedMask(x, z)) || occHit(x, z, 2.4) || wallWithin(x, z, 2) || treeCleared(x, z) || hyp2(x - sx, z - sz) < 14) continue;
+      let clear = true; for (const u of [-1.6, 1.6]) { const ex = x - w.nz * u, ez = z + w.nx * u; if (inB(ex, ez) || wallWithin(ex, ez, 1.2) || !(paving(ex, ez) || raisedMask(ex, ez))) clear = false; }   // both ends of it too
       if (!clear) continue;
       const taxi = rand() < 0.65, hu = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
       put(taxi ? 'apetaxi' : 'ape', x, gy(x, z), z, Math.atan2(-w.nz * flip, w.nx * flip) + R(-0.06, 0.06), 1, C(pickBy(taxi ? APETAXI_COLS : APE_COLS, hu)).multiplyScalar(0.95 + (hu * 7 % 1) * 0.08)); occAdd(x, z, 2); a++;
@@ -3568,7 +3522,7 @@ function* generate(S, BUD) {
       rows.forEach((v, ri) => {
         for (let i = 0; i < n; i++) {
           const u = (i - (n - 1) / 2) * GAP + (ri % 2) * GAP / 2 + R(-0.15, 0.15), x = w.px + w.nx * v + tx * u, z = w.pz + w.nz * v + tz * u;
-          if (!walkable(x, z) || occHit(x, z, 0.7) || nearWall(x, z, 1.0) || treeCleared(x, z)) continue;   // (no table on a landmark's clear ground, e.g. round the Fontana del Garraffello)
+          if (!walkable(x, z) || occHit(x, z, 0.7) || wallWithin(x, z, 1.0) || treeCleared(x, z)) continue;   // (no table on a landmark's clear ground, e.g. round the Fontana del Garraffello)
           const rot = Math.atan2(w.nx, w.nz) + R(-0.35, 0.35);
           put(rand() < 0.5 ? 'cafe_set' : 'cafe_set_b', x, gy(x, z), z, rot, 1); occAdd(x, z, 0.8); sets++; placed++;
           if (rand() < 0.6) put('umbrella', x, gy(x, z), z, R(0, TAU), 0.85, C(pick(UMB)));
@@ -3578,18 +3532,18 @@ function* generate(S, BUD) {
       // benches against the wall between the terrace and the door, every other table of the first row
       for (let i = 0; i < n; i += 2) {
         const u = (i - (n - 1) / 2) * GAP + GAP / 2, x = w.px + w.nx * 0.6 + tx * u, z = w.pz + w.nz * 0.6 + tz * u;
-        if (rand() < 0.5 && walkable(x, z) && !occHit(x, z, 0.15) && !nearWall(x, z, 0.3)) { put('bench', x, gy(x, z), z, Math.atan2(w.nx, w.nz) + R(-0.1, 0.1)); occAdd(x, z, 0.3); benches++; }
+        if (rand() < 0.5 && walkable(x, z) && !occHit(x, z, 0.15) && !wallWithin(x, z, 0.3)) { put('bench', x, gy(x, z), z, Math.atan2(w.nx, w.nz) + R(-0.1, 0.1)); occAdd(x, z, 0.3); benches++; }
       }
       if (!placed) continue;
       for (const sgn of [-1, 1]) {
         const e = sgn < 0 ? xmin : xmax, ty = Math.atan2(-tz, tx) + R(-0.05, 0.05);
         if (rand() < 0.8) {   // the planter at the end of the terrace
           const x = w.px + w.nx * 1.5 + tx * (e + sgn * 1.35), z = w.pz + w.nz * 1.5 + tz * (e + sgn * 1.35);
-          if (walkable(x, z) && !occHit(x, z, 0.5) && !nearWall(x, z, 0.5)) { put('planter' + Math.floor(rand() * 3), x, gy(x, z), z, ty, 1); occAdd(x, z, 0.7); planters++; }
+          if (walkable(x, z) && !occHit(x, z, 0.5) && !wallWithin(x, z, 0.5)) { put('planter' + Math.floor(rand() * 3), x, gy(x, z), z, ty, 1); occAdd(x, z, 0.7); planters++; }
         }
         if (rand() < 0.8) {  // a bench against the wall beside the terrace, facing the street
           const x = w.px + w.nx * 0.6 + tx * (e + sgn * 2.3), z = w.pz + w.nz * 0.6 + tz * (e + sgn * 2.3);
-          if (walkable(x, z) && !occHit(x, z, 0.15) && !nearWall(x, z, 0.3)) { put('bench', x, gy(x, z), z, Math.atan2(w.nx, w.nz) + R(-0.1, 0.1)); occAdd(x, z, 0.3); benches++; }
+          if (walkable(x, z) && !occHit(x, z, 0.15) && !wallWithin(x, z, 0.3)) { put('bench', x, gy(x, z), z, Math.atan2(w.nx, w.nz) + R(-0.1, 0.1)); occAdd(x, z, 0.3); benches++; }
         }
       }
     }
@@ -3657,7 +3611,7 @@ function* generate(S, BUD) {
             const cx = A[0] + tx * s, cz = A[1] + tz * s; if (!inBounds(cx, cz) || !inRun(cx, cz) || nearJunction(cx, cz, 7)) continue;
             for (const side of [-1, 1]) {
               const off = r.w / 2 + 0.35, x = cx - tz * side * off, z = cz + tx * side * off;
-              if (!walk(x, z) || occHit(x, z, 0.8) || nearWall(x, z, 0.2)) continue;
+              if (!walk(x, z) || occHit(x, z, 0.8) || wallWithin(x, z, 0.2)) continue;
               put('planter' + Math.floor(hash3(x, z, 1.9) * 3), x, gy(x, z), z, Math.atan2(-tz, tx), 1); occAdd(x, z, 0.8); pots++;
             }
           }
@@ -3700,7 +3654,7 @@ function* generate(S, BUD) {
     const sl = new MB(), white = C('#d8d6cc'), worn = C('#b9b8ae'), rl = rng(S.seed2 + 9091);
     const { ox, oz, tx, tz } = SBL, nx = tz, nz = -tx;   // u along the road (NNE), v away from it toward the stand
     const at = (u, v) => [ox + tx * u + nx * v, oz + tz * u + nz * v];
-    const clear = (x, z) => inBounds(x, z) && !inB(x, z) && !road(x, z) && !raisedMask(x, z) && hyp2(x - pitchCentre.x, z - pitchCentre.z) < 168 && !nearWall(x, z, 0.4);
+    const clear = (x, z) => inBounds(x, z) && !inB(x, z) && !road(x, z) && !raisedMask(x, z) && hyp2(x - pitchCentre.x, z - pitchCentre.z) < 168 && !wallWithin(x, z, 0.4);
     const line = (a, b2, col, shade) => paintRoadStrip(a[0], a[1], b2[0], b2[1], 0.05, groundY, 0.03, corners => sl.face(col, corners, shade));
     let stalls = 0, cars = 0;
     // rows (v of the aisle side, v of the back, which way the noses point): one row facing the road strip, then pairs back to back with 6 m aisles
@@ -3827,7 +3781,10 @@ function* generate(S, BUD) {
             t += 0.9 + g1 * 1.8; if (g3 > 0.78 || t > L - 0.4) continue;
             const o = 0.7 + g2 * 1.3, x = ax + dx * t / L + nx * o, z = az + dz * t / L + nz * o;
             if (!S.inBounds(x, z) || inB(x, z) || asphalt(x, z) || nearBridge(x, z)) continue;
-            spr(sprPick(SPR_WALL, hash3(q * 0.9 + ax, az * 0.31, 24.4)), x, z, 0.8 + 0.6 * g2, g1, g2, g3);
+            // The boundary is often across a driveway from the house.
+            // Keep the shorter setback below for plants in open plots.
+            if (gardens && S.idx.nearHome(x,z,11)) gardenPlant(spr,true,x,z,g1,g2,g3);
+            else spr(sprPick(SPR_WALL, hash3(q * 0.9 + ax, az * 0.31, 24.4)), x, z, 0.8 + 0.6 * g2, g1, g2, g3);
           }
         }
       }
@@ -3855,7 +3812,7 @@ function* generate(S, BUD) {
           const h1 = hash3(gx * 0.71, gz * 1.13, 5.5), h2 = hash3(gx * 1.37, gz * 0.59, 6.6), h3 = hash3(gx * 0.33, gz * 0.47, 7.7);
           const x = (gx + h1 - 0.5) * STEP, z = (gz + h2 - 0.5) * STEP, n = vn(x, z);
           if (n < 0.47 || h3 > (n - 0.47) * 3.2 + 0.25) continue;   // clearings, and thinner at the edge of a clump
-          if (!S.inBounds(x, z) || shore(x, z) || apron(x, z) || oldCity(x, z) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || nearWall(x, z, 3) || asphaltNear(x, z, 2.5)[0] < 2.5) continue;
+          if (!S.inBounds(x, z) || shore(x, z) || apron(x, z) || oldCity(x, z) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || wallWithin(x, z, 3) || asphaltNear(x, z, 2.5)[0] < 2.5) continue;
           const u = hash3(gx, gz, 8.8), kind = u < 0.02 ? 'aleppo' : u < 0.05 ? 'shrub' : u < 0.2 ? 'tree' : 'macchia', big = u > 0.12;
           if (placeTree(x, z, kind, kind === 'tree' ? (big ? 0.8 + h1 * 0.4 : 0.36 + h1 * 0.34) : kind === 'shrub' ? 1 + h1 * 0.5 : kind === 'macchia' ? 0.9 + h1 * 1.4 : 0.7 + h1 * 0.3, GREENS_W[(gx + gz) & 3])) pn++;
         }
@@ -3871,10 +3828,14 @@ function* generate(S, BUD) {
           if (h1 > 0.64) continue;   // (the test below can never pass above 0.34 + 0.5 * 0.6, and never fails at or under 0.34: the noise is only asked in between, a third of the cells)
           if (h1 > 0.34 && h1 > 0.34 + 0.5 * Math.max(0, vn(gx * ST, gz * ST) - 0.4)) continue;   // about two cells in five: the cap below is a guard, never the limit (a cap reached would leave the far side of the tile bare)
           const h2 = hash3(gx * 1.57, gz * 0.39, 16.6), h3 = hash3(gx * 0.43, gz * 0.77, 17.7), x = (gx + h2 - 0.5) * ST, z = (gz + h3 - 0.5) * ST;
-          if (!S.inBounds(x, z) || apron(x, z) || oldCity(x, z) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || occHit(x, z, 0.4) || nearWall(x, z, 1.7)) continue;   // (not within 1.7 m of a house: a lot plant is up to 3 m wide and half of it stood in the wall, and where the house's floor is below the lie of the land it hung in the air; the foot of the walls has its own small weeds below)
+          if (!S.inBounds(x, z) || apron(x, z) || oldCity(x, z) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || occHit(x, z, 0.4) || wallWithin(x, z, 1.7)) continue;   // (not within 1.7 m of a house: a lot plant is up to 3 m wide and half of it stood in the wall, and where the house's floor is below the lie of the land it hung in the air; the foot of the walls has its own small weeds below)
           const u = hash3(gx, gz, 18.8), canes = vn(gx * ST * 1.6 + 400, gz * ST * 1.6 - 170) > 0.74 && u < 0.6;   // canes come in stands (a 30 m noise), not one by one
+          if (gardens && S.idx.nearHome(x,z,canes ? 13 : 6)) {
+            if (gardenPlant(spr,false,x,z,h3,h1,h2)) sn++;
+            continue;
+          }
           const list = canes ? SPR_CANE : SPR_LOT, h4 = hash3(gx * 0.27, gz * 1.91, 19.9);
-spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 + 0.15 * h4, h3, h4, h2); sn++;
+          spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 + 0.15 * h4, h3, h4, h2); sn++;
         }
       }
       stats.sprites_plots = sn;
@@ -3917,7 +3878,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
           const run = vn(x0 * 9 + seed * 7, z0 * 9 - seed * 3);              // a 5.5 m noise: where on the line the clumps sit
           if (run < 0.62 - 0.3 * w) { t += 0.9; continue; }
           const h1 = hash3(ax * 0.41 + k, az * 0.67, seed + 0.3), h2 = hash3(ax * 0.23, az * 0.89 + k, seed + 1.7), h3 = hash3(k * 1.9, ax - az, seed + 2.1);
-          const big = h3 > 0.955 && w > 0.5 && sz > 0.6;                     // in the worst stretches a real one: ailanthus or fig sapling, fennel, a bush
+          const big = h3 > 0.955 && w > 0.5 && sz > 0.6 && !(gardens && S.idx.nearHome(x0,z0,6));                     // in the worst stretches a real one: ailanthus or fig sapling, fennel, a bush
           const kind = sprPick(palette || (big ? SPR_WALL : h3 < 0.2 ? SPR_CRACK : SPR_LOW), hash3(k * 0.7 + ax, az * 0.37, seed + 3.4)), kk = big ? 0.45 + 0.3 * h2 : sz * (0.6 + 0.5 * w * h1 + 0.35 * h2 * h2);
           // out from the line by a third of the plant's own width as well: the card turns to the camera, and seen along a wall a plant nearer than that was cut by the wall face
           const o = o0 + (o1 - o0) * h2 + (wide ? 0.33 * SPRITES[kind][2] * kk : 0), x = x0 + nx * o, z = z0 + nz * o;
@@ -4000,7 +3961,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
       const want = Math.floor(area / 500 * DEN * Math.min(1, (x1 - x0) * (z1 - z0) / Math.max(1, (Math.max(...xs) - Math.min(...xs)) * (Math.max(...zs) - Math.min(...zs)))));
       for (let i = 0, tries = 0; i < want && tries < want * 12; tries++) {
         const x = R(x0, x1), z = R(z0, z1);
-        if (!inPoly(pts, x, z) || nearWall(x, z, 3.5)) continue;
+        if (!inPoly(pts, x, z) || wallWithin(x, z, 3.5)) continue;
         const sp = treeSpec(x, z, rand() < 0.5 ? { kd: 'tall' } : null);
         if (placeTree(x, z, sp.m, 1, sp.t)) { i++; pn++; }
       }
@@ -4323,7 +4284,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
           for (const sg of [1, -1]) {
             const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 18, road); if (e < 1) continue;
             const x = cx + nx * (e + 0.75), z = cz + nz * (e + 0.75);
-            if (!inBounds(x, z) || !(raisedMask(x, z) || paving(x, z)) || inB(x, z) || occHit(x, z, 0.7) || nearWall(x, z, 1.0)) continue;
+            if (!inBounds(x, z) || !(raisedMask(x, z) || paving(x, z)) || inB(x, z) || occHit(x, z, 0.7) || wallWithin(x, z, 1.0)) continue;
             put('hedge', x, gy(x, z), z, Math.atan2(-tz, tx), 1, C('#ffffff').multiplyScalar(RF(0.9, 1.08))); st.hedges = (st.hedges || 0) + 1;
           }
         }
@@ -4345,7 +4306,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
           if (!inBounds(cx, cz)) continue;
           const e = march(cx, cz, nx, nz, 9, road); if (e < 1) continue;
           const x = cx + nx * (e + 0.55), z = cz + nz * (e + 0.55);
-          if (!inBounds(x, z) || !(raisedMask(x, z) || paving(x, z)) || inB(x, z) || nearWall(x, z, 0.6) || nearJunction(x, z, 5)) continue;
+          if (!inBounds(x, z) || !(raisedMask(x, z) || paving(x, z)) || inB(x, z) || wallWithin(x, z, 0.6) || nearJunction(x, z, 5)) continue;
           if (lampNear(x, z, 24) || rl.some(q => hyp2(q[0] - x, q[1] - z) < 24)) continue;
           rl.push([x, z]); put('lamp_pole', x, gy(x, z), z, Math.atan2(nx, nz) + Math.PI / 2); occAdd(x, z, 0.5); st.lamps++;
         }
@@ -4384,7 +4345,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
       const r1 = rt(), r2 = rt(); if (r1 < 0.25) continue;
       const w = nearWall(it.x, it.z, 7); if (!w) continue;
       const x = w.px + w.nx * 1.35, z = w.pz + w.nz * 1.35;
-      if (inB(x, z) || (asphalt(x, z) && !raisedMask(x, z) && !paving(x, z)) || occHit(x, z, 1.1) || nearWall(x, z, 0.6)) continue;
+      if (inB(x, z) || (asphalt(x, z) && !raisedMask(x, z) && !paving(x, z)) || occHit(x, z, 1.1) || wallWithin(x, z, 0.6)) continue;
       put('stall_table', x, gy(x, z), z, Math.atan2(w.nx, w.nz), 1); occAdd(x, z, 1.1); n++;
       if (r2 < 0.6) put('umbrella', x, gy(x, z), z, r2 * 6, 0.8, C(CRATE[Math.floor(r2 * 4) % 4]));
     }
@@ -4441,7 +4402,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
             if (tspot(cx, cz, sg + 11) > (row ? row.chance : tight ? 0.95 : cl[1] * f * scale)) continue;
             const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) continue;
             const off = fast ? 3.5 : tight ? 0.9 : 1.7, x = cx + nx * (e + off), z = cz + nz * (e + off);
-            if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, tight ? 0.6 : 1.7) || (!hushed(x, z) && treeCleared(x, z)) || nearJunction(x, z, 8) || near2(zebras, x, z, 4) || near2(treePts, x, z, 6) || lampNear(x, z, 2.5) || nearFence(x, z, 1.3) || nearBridge(x, z)) continue;
+            if (!inBounds(x, z) || road(x, z) || inB(x, z) || wallWithin(x, z, tight ? 0.6 : 1.7) || (!hushed(x, z) && treeCleared(x, z)) || nearJunction(x, z, 8) || near2(zebras, x, z, 4) || near2(treePts, x, z, 6) || lampNear(x, z, 2.5) || nearFence(x, z, 1.3) || nearBridge(x, z)) continue;
             const y = groundY(x, z); if (y < 1.0 || Math.abs(y - groundY(cx, cz)) > 1.5 || fall(x, z) > 0.3) continue;
             const sp = spOf(pickBy(mix, tspot(x, z, 5)), x, z);
             if (placeTree(x, z, sp.m, 1.05 + 0.25 * tspot(x, z, 9), sp.t)) tn++;
@@ -4495,7 +4456,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
             if (h1 > V.chance) continue;
             const nx = -tz * sg, nz = tx * sg, e = (r.w || 8) / 2;
             const o = V.off[0] + h2 * (V.off[1] - V.off[0]), x = cx + nx * (e + o), z = cz + nz * (e + o);
-            if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 1.2) || shore(x, z) || (!hushed(x, z) && treeCleared(x, z)) || lampNear(x, z, 1.2)) continue;
+            if (!inBounds(x, z) || road(x, z) || inB(x, z) || wallWithin(x, z, 1.2) || shore(x, z) || (!hushed(x, z) && treeCleared(x, z)) || lampNear(x, z, 1.2)) continue;
             const y = groundY(x, z); if (y < 1.0 || fall(x, z) > 0.5) continue;
             const kind = h3 < 0.18 ? 'shrub' : 'macchia';
             if (placeTree(x, z, kind, kind === 'shrub' ? 1.1 + h1 * 0.6 : 1.5 + h2 * 1.5, GREENS_V[(h3 * 5 | 0) % 5])) vn++;
@@ -4556,7 +4517,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
           if (!inBounds(cx, cz) || nearJunction(cx, cz, 5) || near2(zebras, cx, cz, 3)) { prev = null; continue; }
           const e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) { prev = null; continue; }
           const x = cx + nx * (e + 1.0), z = cz + nz * (e + 1.0);
-          if (!inBounds(x, z) || road(x, z) || inB(x, z) || nearWall(x, z, 0.9) || occHit(x, z, 0.5) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z) || propBlocked(x, z, 1.6) || (trams.length && nearTram(x, z))) { prev = null; continue; }
+          if (!inBounds(x, z) || road(x, z) || inB(x, z) || wallWithin(x, z, 0.9) || occHit(x, z, 0.5) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z) || propBlocked(x, z, 1.6) || (trams.length && nearTram(x, z))) { prev = null; continue; }
           const y = groundY(x, z); if (y < 0.8 || Math.abs(y - groundY(cx, cz)) > 1.8 || fall(x, z) > 0.4) { prev = null; continue; }
           if (np >= POLE_CAP) break;
           const conc = pspot(x, z, 6) < 0.45;   // concrete poles in the new quarters, wood elsewhere
@@ -4590,7 +4551,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
             if (!inBounds(cx, cz) || pspot(cx, cz, 12) > 0.5 + 0.5 * bu) continue;
             const e = march(cx, cz, nx, nz, 12, road); if (e < 1 || e > 11) continue;
             const x = cx + nx * (e + 0.7), z = cz + nz * (e + 0.7);
-            if (!inBounds(x, z) || road(x, z) || raisedMask(x, z) || inB(x, z) || nearWall(x, z, 0.8) || nearJunction(x, z, 6) || near2(zebras, x, z, 3) || lampHere(x, z, 30) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z)) continue;
+            if (!inBounds(x, z) || road(x, z) || raisedMask(x, z) || inB(x, z) || wallWithin(x, z, 0.8) || nearJunction(x, z, 6) || near2(zebras, x, z, 3) || lampHere(x, z, 30) || treeCleared(x, z) || nearFence(x, z, 0.8) || nearBridge(x, z)) continue;
             const y = groundY(x, z); if (y < 0.8 || Math.abs(y - groundY(cx, cz)) > 1.8 || fall(x, z) > 0.4) continue;
             put('lamp_pole', x, y, z, Math.atan2(nx, nz) + Math.PI / 2); occAdd(x, z, 0.5); nl++;
           }
@@ -4889,7 +4850,7 @@ export function buildProps(ctx) {
       ctx, tk: t.k, tram, P, waiting, paintMasks: t.paintMasks, seed: 1868 + k, seed2: 7011 + k, seed3: 4242 + k, cell: 250,
       signage: d.signage, nearbyBays, nearbySigns, parkingSurfaceAt: W?.parkingSurfaceAt,
       x0, z0, x1, z1, aoi: [x0, z0, x1, z1], inBounds: (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1,
-      idx: makeIndex(blds), bdata: blds, ownCount: d.buildings.length,   // (bdata[i] is the building of idx.bl[i]: its name and heights)
+      idx: makeIndex(blds, pairs, inPoly), bdata: blds, ownCount: d.buildings.length,   // (bdata[i] is the building of idx.bl[i]: its name and heights)
       sideZebras: t.sideZebras || [],   // the zebras at the mouths of side streets (src/roads/streets.js sideZebrasIter, made with the tile's paint)
       asphaltN: round.map(o => o.data.streets && o.data.streets.asphalt).filter(Boolean),   // the neighbours' asphalt: a road just over the tile border is not in the tile's own layer
       roads: d.roads, hotRoads: d.roads.concat(nroads), curbs: st.curbs || [], asphalt: st.asphalt || [], paving: st.paving || [], raised: (st.raised || []).concat(st.median || []), green: (st.green || []).concat(st.verge || []),

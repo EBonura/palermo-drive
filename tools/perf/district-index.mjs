@@ -2,6 +2,8 @@
 // Count route intersections in world grid coordinates, not camera visibility.
 import {readdirSync,readFileSync} from 'node:fs';
 import {SCENES} from './drives.mjs';
+// node tools/perf/district-index.mjs --sample 24  # CSV for district-views
+import {sampleStreets} from './district-sample.mjs';
 import {tileDrive} from './tile-drive.mjs';
 const tiles=new Map();
 for(const file of readdirSync('world/tiles').filter(f=>/^-?\d+_-?\d+\.json$/.test(f))){
@@ -13,7 +15,9 @@ for(const file of readdirSync('world/tiles').filter(f=>/^-?\d+_-?\d+\.json$/.tes
   }
   const names=[...roads].sort((a,b)=>b[1]-a[1]).slice(0,3).map(r=>r[0]);
   const props=t.props?.items?.length||0,buildings=t.buildings.length;
-  tiles.set(key,{x,z,key,names,props,buildings,candidate:tileDrive(t)?.name,roads:t.roads.length,scenes:[]});
+  const drive=tileDrive(t);
+  const startsInside=!!drive && Math.floor(drive.line[0]/500)===x && Math.floor(drive.line[1]/500)===z;
+  tiles.set(key,{x,z,key,names,props,buildings,candidate:drive?.name,startsInside,roads:t.roads.length,scenes:[]});
 }
 for(const [id,{at,line}] of Object.entries(SCENES)){
   const p=line||at.slice(0,2);
@@ -38,6 +42,12 @@ for(const [id,{at,line}] of Object.entries(SCENES)){
 }
 const all=[...tiles.values()],roads=all.filter(t=>t.roads),covered=roads.filter(t=>t.scenes.length);
 const gaps=roads.filter(t=>!t.scenes.length).sort((a,b)=>b.props+b.buildings-a.props-a.buildings);
+if(process.argv[2]==='--sample'){
+  const n=Number(process.argv[3]);
+  if(!Number.isSafeInteger(n)||n<1)throw Error('Expected positive sample count');
+  console.log(sampleStreets(gaps,n).join(','));
+  process.exit(0);
+}
 console.error("Unmatched tiles with a potential sample",gaps.filter(t=>t.candidate).length);
 console.error(all.length,roads.length,covered.length,gaps.length,gaps.slice(0,5).map(t=>[t.key,t.names[0],t.props+t.buildings]));
 console.log(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
