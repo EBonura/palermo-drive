@@ -14,7 +14,7 @@ import { vehicleLOD } from '../vehicles/detail.js';
 // to say it took care of it, else the page reloads). A window event 'pd-drowned' ({ x, z }) tells missions to fail the run.
 import * as THREE from 'three';
 import { scratchFor, signedDistanceGen } from './shore-distance.js';
-import { WATER_HOLES } from '../city/port-yard.js';
+import { WATER_HOLES, dockTide } from '../city/dock-ground.js';
 const SEA_VCOLOR4 = !THREE.ShaderChunk.color_pars_vertex.includes('vec3 vColor');
 import { pairs, rng, weldModel } from '../core/core.js';
 import { li, T } from '../core/lang.js';   // the game over card is written in the language shown, one at a time (src/core/lang.js)
@@ -612,6 +612,7 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
         for (let i = 0, o = j * WW; i < WW; i++, o++) winU16[o] = THREE.DataUtils.toHalfFloat(back.sdf[o]);
         if ((j & 31) === 31) yield;
       }
+      dockTide(winU16,WW,wx0,wz0,1/WK,THREE.DataUtils.toHalfFloat);
       winTex.image.data.set(winU16); winTex.needsUpdate = true;
     }
     textureUniform = winScratch.uniform;

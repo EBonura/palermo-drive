@@ -36,3 +36,32 @@ function signedDistance(x,z) {
   }
   return inside ? -best : best;
 }
+
+// The dock is convex. Within its wall the shortest perpendicular to the
+// five supporting lines gives the exact shore distance.
+const planes=BASIN.map(([x,z],i)=>{
+  const [u,v]=BASIN[(i+1)%BASIN.length],len=Math.hypot(u-x,v-z);
+  return {x,z,nx:(z-v)/len,nz:(u-x)/len};
+});
+
+// Only the uploaded water texture. Gameplay keeps the original shore field.
+// Extend the tide beneath the concrete by a fraction of one texel so that
+// bilinear filtering at the corners cannot reveal the bed through the seam.
+export function dockTide(data,n,x0,z0,step,encode) {
+  if(x0>BB[2] || z0>BB[3] || x0+n*step<BB[0] || z0+n*step<BB[1]) return;
+  const i0=Math.max(0,Math.floor((BB[0]-x0)/step)),i1=Math.min(n,Math.ceil((BB[2]-x0)/step));
+  const j0=Math.max(0,Math.floor((BB[1]-z0)/step)),j1=Math.min(n,Math.ceil((BB[3]-z0)/step));
+  for(let j=j0;j<j1;j++){
+    const z=z0+(j+.5)*step;
+    for(let i=i0;i<i1;i++){
+      const x=x0+(i+.5)*step;
+      let d=Infinity;
+      for(let k=0;k<planes.length;k++){
+        const p=planes[k];
+        d=Math.min(d,(x-p.x)*p.nx+(z-p.z)*p.nz);
+        if(d < -4.5) break;
+      }
+      if(d>=-4.5 && d<=5) data[j*n+i]=encode(d+1.65);
+    }
+  }
+}
