@@ -409,22 +409,154 @@ export function paintFacade(g, W, H, Wm, Hm, c) {
 // ====================================================================================================
 // shared materials (defined once)
 // ====================================================================================================
+// Wrap the outer patches of limewash or natural colour over the tile edges.
+// Fade to the same hue at zero alpha, avoiding dark rings on pale stone.
+function mottling(g, w, h, seed, dark, light) {
+  const r = rng(seed);
+  for (let i = 0; i < 13; i++) {
+    const radius = (.09 + r() * .22) * w;
+    const cx = r() * w, cy = r() * h, colour = i & 1 ? dark : light;
+    for (let x = cx + radius > w ? cx - w : cx; x < w + radius; x += w) {
+      for (let y = cy + radius > h ? cy - h : cy; y < h + radius; y += h) {
+        const wash = g.createRadialGradient(x, y, 0, x, y, radius);
+        wash.addColorStop(0, colour);
+        wash.addColorStop(1, colour.slice(0, 7) + '00');
+        g.fillStyle = wash;
+        g.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+      }
+    }
+  }
+}
+
+// Roof walks at the cathedral and Santa Caterina: curved coppi, deep channels,
+// short offset laps. One gradient per column instead of one per individual tile.
+function roofCoppi(g, w, h) {
+  const r = rng(351);
+  g.fillStyle = '#c4714c'; g.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += 16) {
+    const tone = g.createLinearGradient(x, 0, x + 16, 0);
+    tone.addColorStop(0, '#6c3623');
+    tone.addColorStop(.14, '#9b5138');
+    tone.addColorStop(.32, '#cd805d');
+    tone.addColorStop(.55, '#aa604b');
+    tone.addColorStop(.64, '#613428');
+    tone.addColorStop(.75, '#ea9067');
+    tone.addColorStop(.87, '#e8a276');
+    tone.addColorStop(1, '#733927');
+    g.fillStyle = tone; g.fillRect(x, 0, 16, h);
+    for (let y = 0; y < h; y += 16) {
+      g.fillStyle = r() < .5 ? '#783a2130' : '#ffe5ac30';
+      g.fillRect(x, y, 16, 16);
+      g.fillStyle = '#54271075'; g.fillRect(x, y + 11, 10, 2);
+      g.fillRect(x + 10, y + 14, 6, 2);
+      g.fillStyle = '#ffcc9d87'; g.fillRect(x + 11, y + 13, 4, 1);
+    }
+  }
+}
+
+function foldedMetal(g, w, h) {
+  g.fillStyle = '#a9aca4'; g.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += 32) {
+    const joint = g.createLinearGradient(x, 0, x + 32, 0);
+    joint.addColorStop(0, '#d4d8cf');
+    joint.addColorStop(.05, '#949b94');
+    joint.addColorStop(.09, '#747971');
+    joint.addColorStop(.22, '#a6aaa3');
+    joint.addColorStop(.84, '#b5b9af');
+    joint.addColorStop(1, '#989d95');
+    g.fillStyle = joint; g.fillRect(x, 0, 32, h);
+    for (let y = x % 64; y < h; y += 64) {
+      g.fillStyle = '#f8fff373'; g.fillRect(x + 3, y, 29, 1);
+      g.fillStyle = '#3e494750'; g.fillRect(x + 3, y + 1, 29, 2);
+    }
+  }
+  streaks(g, w, h, 12, 342, .11, 58, '38,63,55');
+  noiseDots(g, w, h, 168, 2.5, 341, ['#3c463c24', '#fffff524']);
+}
+
+function paleMarble(g, w, h) {
+  g.fillStyle = '#e4e0d4'; g.fillRect(0, 0, w, h);
+  mottling(g, w, h, 332, '#786c6327', '#fffef77a');
+  // Short mineral veins, with a pale calcite edge, continue through each repeat.
+  const r = rng(331);
+  for (const [y, drift] of [[17, -6], [39, 10], [97, 18]]) {
+    g.beginPath(); g.moveTo(0, y);
+    for (let x = 8; x < w; x += 8) g.lineTo(x, y + Math.sin(x * PI / 64) * drift + (r() - .5) * 11);
+    g.lineTo(w, y);
+    g.strokeStyle = '#fffdf557'; g.lineWidth = 3; g.stroke();
+    g.strokeStyle = '#60554d39'; g.lineWidth = 1; g.stroke();
+  }
+  noiseDots(g, w, h, 128, 2, 333, ['#69635921', '#fffffa27']);
+}
+
+// Short, fractured beds and vertical joints in the exposed limestone around
+// Monte Pellegrino. Broken edges keep the crags distinct from coursed masonry.
+function limestone(g, w, h) {
+  g.fillStyle = '#bcb3a0'; g.fillRect(0, 0, w, h);
+  mottling(g, w, h, 380, '#5e594759', '#f9f2d95f');
+  const r = rng(381);
+  for (let i = 0; i < 36; i++) {
+    const x = r() * 192, y = 10 + r() * 209, length = 12 + r() * 51;
+    const rise = (r() - .65) * 16;
+    g.beginPath(); g.moveTo(x, y);
+    g.lineTo(x + length * .3, y + rise * .6);
+    g.lineTo(x + length * .48, y + rise - 3);
+    g.lineTo(x + length, y + rise);
+    g.lineTo(x + length * .73, y + rise + 5);
+    g.lineTo(x + length * .25, y + 6 + r() * 9);
+    g.fillStyle = i % 3 ? '#52413250' : '#ffefc965'; g.fill();
+    g.strokeStyle = '#44372834'; g.lineWidth = 1; g.stroke();
+    if (!(i % 3)) {
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + 4, y + 11);
+      g.lineTo(x + 1, y + 19); g.lineTo(x + 7, y + 26);
+      g.strokeStyle = '#43352b77'; g.lineWidth = 2; g.stroke();
+    }
+  }
+  for (const [y, rise] of [[19, 5], [61, 12], [84, 9], [153, -10], [188, 7], [224, 12]]) {
+    g.beginPath(); g.moveTo(0, y);
+    for (let x = 16; x < w; x += 16) {
+      const slope = Math.sin(x * 2 * PI / w) * rise;
+      g.lineTo(x, y + slope + 12 * (r() - .5));
+    }
+    g.lineTo(w, y);
+    g.strokeStyle = '#fff1cc63'; g.lineWidth = 6; g.stroke();
+    g.strokeStyle = '#42362669'; g.lineWidth = 2; g.stroke();
+  }
+  noiseDots(g, w, h, 765, 4, 382, ['#3c342c50', '#d7cdb951', '#78706040']);
+}
+
 let SHARED = false;
 export function initShared() {
   if (SHARED) return; SHARED = true;
   defMat('tufa', 256, 256, [3.3, 3.3], (g, w, h) => paintAshlar(g, w, h, 3.3, 3.3, 0.55, 1.2, '#e6d7ae', '#b9a780', 311, 1.2, 0.05));
   defMat('stone', 256, 256, [3.2, 3.2], (g, w, h) => paintAshlar(g, w, h, 3.2, 3.2, 0.45, 1.0, '#a29a8c', '#6d665a', 312, 1.5, 0.09));
-  defMat('plaster', 128, 128, [4, 4], (g, w, h) => { g.fillStyle = '#e6dac8'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 400, 2.5, 321, ['rgba(120,90,60,0.08)', 'rgba(255,255,255,0.10)']); streaks(g, w, h, 14, 322, 0.07, 60); });
-  defMat('marble', 128, 128, [3, 3], (g, w, h) => { g.fillStyle = '#e4e0d4'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 300, 2.2, 331, ['rgba(110,105,95,0.09)', 'rgba(255,255,250,0.12)']); });
-  defMat('tile', 128, 128, [2.4, 2.4], (g, w, h) => { g.fillStyle = '#c4714c'; g.fillRect(0, 0, w, h); const r_ = rng(351); for (let y = 0; y < h; y += 8) { for (let x = 0; x < w; x += 8) { g.fillStyle = `hsl(${14 + r_() * 8},${34 + r_() * 10}%,${46 + r_() * 12}%)`; g.fillRect(x, y, 7, 7); } g.fillStyle = 'rgba(60,25,15,.45)'; g.fillRect(0, y + 7, w, 1); } });
-  defMat('lead', 128, 128, [3, 3], (g, w, h) => { g.fillStyle = '#a9aca4'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 300, 2.5, 341, ['rgba(60,70,60,0.12)', 'rgba(255,255,245,0.08)']); g.fillStyle = 'rgba(70,80,72,0.22)'; for (let x = 0; x < w; x += 16) g.fillRect(x, 0, 1.5, h); });
-  defMat('red', 128, 128, [2.5, 2.5], (g, w, h) => { g.fillStyle = '#b4655d'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 700, 3, 361, ['rgba(120,60,60,0.2)', 'rgba(220,150,130,0.18)', 'rgba(90,60,50,0.15)']); });
-  defMat('earth', 128, 128, [4, 4], (g, w, h) => { g.fillStyle = '#a79a7e'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 600, 3, 371, ['rgba(80,60,40,0.18)', 'rgba(220,200,160,0.2)']); });
-  defMat('rock', 256, 256, [6, 6], (g, w, h) => {
-    g.fillStyle = '#bcb3a0'; g.fillRect(0, 0, w, h); const r_ = rng(381);
-    noiseDots(g, w, h, 1600, 4, 382, ['rgba(60,52,44,0.25)', 'rgba(215,205,185,0.25)', 'rgba(120,112,96,0.2)']);
-    g.strokeStyle = 'rgba(40,34,28,0.35)'; g.lineWidth = 2; for (let i = 0; i < 14; i++) { g.beginPath(); let x = r_() * w, y = r_() * h; g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (r_() - 0.5) * 50; y += 18 + r_() * 26; g.lineTo(x, y); } g.stroke(); }
+  defMat('plaster', 128, 128, [4, 4], (g, w, h) => {
+    g.fillStyle = '#e6dac8'; g.fillRect(0, 0, w, h);
+    mottling(g, w, h, 320, '#8c694735', '#fff7dcb0');
+    noiseDots(g, w, h, 235, 2.5, 321, ['#785a3c1e', '#ffffff30']);
+    streaks(g, w, h, 14, 322, .09, 60);
   });
+  defMat('marble', 128, 128, [3, 3], paleMarble);
+  defMat('tile', 128, 128, [2.4, 2.4], roofCoppi);
+  defMat('lead', 128, 128, [3, 3], foldedMetal);
+  defMat('red', 128, 128, [2.5, 2.5], (g, w, h) => {
+    g.fillStyle = '#b4655d'; g.fillRect(0, 0, w, h);
+    mottling(g, w, h, 360, '#5c301f37', '#f0a6813e');
+    streaks(g, w, h, 17, 362, .095, 45, '79,38,28');
+    noiseDots(g, w, h, 310, 2.6, 361, ['#783c3c3b', '#dc96823a', '#5a3c322b']);
+  });
+  defMat('earth', 128, 128, [4, 4], (g, w, h) => {
+    g.fillStyle = '#a79a7e'; g.fillRect(0, 0, w, h);
+    mottling(g, w, h, 370, '#583f2246', '#ffe4ae54');
+    const r = rng(372);
+    for (let i = 0; i < 42; i++) {
+      const x = r() * w, y = r() * h, size = 1 + r() * 4;
+      g.fillStyle = '#49331d7a'; g.fillRect(x, y + 1, size, 2);
+      g.fillStyle = '#fff2c983'; g.fillRect(x, y, size * .8, 1.5);
+    }
+    noiseDots(g, w, h, 305, 2.8, 371, ['#503c2844', '#dcc8a04f']);
+  });
+  defMat('rock', 256, 256, [6, 6], limestone);
   defMat('flat', 0, 0, [1, 1], null);
   defMat('dark', 0, 0, [1, 1], null, { roughness: 1 });
   defMat('bronze', 0, 0, [1, 1], null, { roughness: 0.6, metalness: 0 });
