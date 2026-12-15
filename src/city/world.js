@@ -31,6 +31,7 @@ import * as workPool from '../workers/work-pool.js';
 import { beginFade, endFade, fadeStep, settleFade } from '../render/lodfade.js';
 import { PALETTE } from './terrain-task.js';
 import { slice, sliceOver } from '../core/slice.js';
+import { DOCK_ID, dockFaces } from './dock-lod.js';
 import { buildBuildingsIter, warmBuildings, rasterRoof, smoothOutline } from '../buildings/buildings.js';
 import { applyDistrictHeights, zoneAt } from './districts.js';
 import { roofTiledAt, COPPI_HEX } from './roof-want.js';   // the roof decision of the full-detail buildings, so the low ring shows the same roof
@@ -945,11 +946,22 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     // typed from the start and grown by doubling (plain arrays by push were a fifth of all the garbage of a load)
     const roomF = (a, n) => { if (n <= a.length) return a; const b = new Float32Array(Math.max(n, a.length * 2)); b.set(a); return b; };
     let wp = new Float32Array(12288), wn = new Float32Array(12288), wc = new Float32Array(12288), wu = new Float32Array(8192), wi = new Uint32Array(6144), rp = new Float32Array(6144), rc = new Float32Array(6144);
-    let wv = 0, rv = 0, nwi = 0;
+    let wv = 0, rv = 0, nwi = 0, dockStart = -1;
     const solids = [];
     for (const b of d.buildings) {
       if (skip.has(b.id)) continue;
       if (sliceOver()) yield;
+      if (b.id === DOCK_ID) {
+        // The untextured roofs and the dock share one vertex-colour batch.
+        const faces = dockFaces();
+        dockStart = rv;
+        rp = roomF(rp, (rv + faces.length * 6) * 3);
+        rc = roomF(rc, (rv + faces.length * 6) * 3);
+        for (const { points, colour } of faces) for (const k of [0,1,2,0,2,3]) {
+          rp.set(points[k], rv * 3); rc.set(colour, rv++ * 3);
+        }
+        continue;
+      }
       solids.length = 0;
       let sh = d.near ? 0 : -b.g; // survey heights (e): eave above the lowest ground under the building, see buildings.js
       if (b.e) { let lo = Infinity; for (let i = 0; i < b.p.length; i += 2) lo = Math.min(lo, groundY(b.p[i], b.p[i + 1])); sh = lo - b.g; }
@@ -1014,6 +1026,10 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (rv) {
       const geo = new THREE.BufferGeometry(), nor = new Float32Array(rv * 3);
       for (let i = 1; i < nor.length; i += 3) nor[i] = 1;
+      if (dockStart >= 0) {
+        let i = dockStart * 3;
+        for (const { normal } of dockFaces()) for (let k = 0; k < 6; k++, i += 3) nor.set(normal, i);
+      }
       geo.setAttribute('position', new THREE.BufferAttribute(rp.slice(0, rv * 3), 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       geo.setAttribute('color', new THREE.BufferAttribute(rc.slice(0, rv * 3), 3));

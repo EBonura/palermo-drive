@@ -5,6 +5,7 @@
 // boxes are shown until the tile has real buildings (low or full detail, src/city/world.js), then its index range drops out of the chunk's draw range.
 // Nothing here fetches tiles: the whole layer is one small file, so the horizon costs a few triangles per tile, not a tile download.
 import * as THREE from 'three';
+import { dockFaces, isDockBox } from './dock-lod.js';
 import { tileRuns } from '../render/tile-runs.js';
 import '../render/lodfade.js';   // (the shared dither test, fadeBayer, in the alphatest chunks)
 
@@ -57,6 +58,16 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
       cols = {}; for (const name of ['x', 'z', 'w', 'd', 'q', 'c', 'm']) { cols[name] = u8.subarray(o, o + nb); o += nb; }
       cols.cell = cell;
       for (const e of dir.values()) { let tr = 0; for (let b = e.off; b < e.off + e.n; b++) { const m = cols.m[b]; tr += 2 + 2 * ((m & 1) + (m >> 1 & 1) + (m >> 2 & 1) + (m >> 3 & 1)); } e.tris = tr; }
+      // Replace only the two adjacent records for the dock. A future
+      // different bake retains all its original geometry by default.
+      const port = dir.get(nk(2, -3));
+      if (port) for (let b = port.off; b + 1 < port.off + port.n; b++) {
+        if (isDockBox(cols, b)) {
+          port.dock = b;
+          port.tris += dockFaces().length * 2 - 20;
+          break;
+        }
+      }
       loaded = true;
     }).catch(e => { failed = true; console.warn('[far city]', e); });
   }
@@ -76,8 +87,9 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
   // one 2 km chunk: all its tiles' boxes in one geometry, index ranges per tile
   function* buildChunk(key) {
     const t0 = performance.now(), tiles = byChunk.get(key), { x: bx, z: bz, w: bw, d: bd, q: bq, c: bc, m: bm, cell } = cols;
-    let nv = 0, ni = 0;
-    for (const e of tiles) for (let b = e.off; b < e.off + e.n; b++) { const m = bm[b], s = (m & 1) + (m >> 1 & 1) + (m >> 2 & 1) + (m >> 3 & 1); nv += 4 + 4 * s; ni += 6 + 6 * s; }
+    let ni = 0;
+    for (const e of tiles) ni += e.tris * 3;
+    const nv = ni / 6 * 4;
     const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), col = new Float32Array(nv * 3), faces = new Uint8Array(nv / 4), ranges = [];
     let v = 0, nbx = 0, lowestRoof = Infinity, minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     const quad = (ax, ay, az, bx2, by, bz2, y1, y0, nx, ny, nz, c) => { // wall: bottom edge a->b, normal given; or roof when y0 === null
@@ -91,6 +103,22 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
       const v0 = v, x0 = e.i * T, z0 = e.j * T;
       let minY = Infinity, maxY = -Infinity;
       for (let b = e.off; b < e.off + e.n; b++) {
+        if (b === e.dock) {
+          for (const { points, normal, colour } of dockFaces()) {
+            // Angled faces must survive axis-aligned chunk culling.
+            faces[v / 4] = normal[1] ? 16 : 15;
+            for (const p of points) {
+              pos.set(p, v * 3); col.set(colour, v * 3);
+              for (let i = 0; i < 3; i++) nor[v * 4 + i] = Math.round(normal[i] * 127);
+              minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
+              minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]);
+              minZ = Math.min(minZ, p[2]); maxZ = Math.max(maxZ, p[2]);
+              if (normal[1]) lowestRoof = Math.min(lowestRoof, p[1]);
+              v++;
+            }
+          }
+          b++; continue;
+        }
         const xa = x0 + bx[b] * cell, za = z0 + bz[b] * cell, xb = Math.min(x0 + T, xa + bw[b] * cell), zb = Math.min(z0 + T, za + bd[b] * cell), m = bm[b], p = pal[bc[b]];
         const g = Math.min(ground(xa, za), ground(xb, za), ground(xa, zb), ground(xb, zb), ground((xa + xb) / 2, (za + zb) / 2));
         const top = g + HQ[bq[b]], bot = g - SKIRT;
