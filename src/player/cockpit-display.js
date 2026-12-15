@@ -228,6 +228,7 @@ export function createNavigationPhone(parent) {
   };
 }
 
+// Positive steer is left, counterclockwise around camera-local +Z.
 export function createCarCabin(parent) {
   const root = composeOverlay(parent, cabins.car);
   const wheel = root.getObjectByName('cockpit-car-wheel');
@@ -237,7 +238,7 @@ export function createCarCabin(parent) {
     root,
     fit,
     update(car) {
-      wheel.rotation.z = -car.steer * 1.5;
+      wheel.rotation.z = car.steer * 1.5;
       needle.rotation.z = -Math.PI * (.75 + 1.5 * Math.min(1, Math.abs(car.vf || 0) * 3.6 / 200));
     },
     dispose() { if (!disposed) { disposed = true; root.userData.dispose(); } },
@@ -257,7 +258,7 @@ export function createBusCabin(parent) {
     fit,
     update(car, units, now = performance.now()) {
       if (disposed) return;
-      wheel.rotation.z = -car.steer * 2.2;
+      wheel.rotation.z = car.steer * 2.2;
       const mph = units === 'mph';
       const speed = Math.round(Math.abs(car.vf) * (mph ? 2.237 : 3.6));
       const drive = car.vf < -0.3 ? 'R' : 'D';

@@ -27,6 +27,23 @@ try {
     for(const mode of await p.evaluate(()=>game.vehicle.cameraCar()) ? [1,2,4,5] : [2]){
       await p.evaluate(m=>game.vehicle.camState.mode=m,mode);
       await new Promise(r=>setTimeout(r,380));
+      if(mode===1 && (model==='tascia'||model==='autobus')){
+        // Follow the top of the rim in screen space, including the bus wheel's tilt.
+        for(const [key,sign] of [['a',-1],['d',1]]){
+          await p.keyboard.down(key);
+          try {
+            await p.waitForFunction(({sign,model})=>{
+              const {scene,camera,car}=game;
+              const wheel=scene.getObjectByName(model==='autobus'?'cockpit-bus-wheel':'cockpit-car-wheel');
+              if(!wheel || car.steer*sign>-.1)return false;
+              const x=y=>wheel.position.clone().set(0,y,0).applyMatrix4(wheel.matrixWorld).project(camera).x;
+              return (x(.18)-x(0))*sign>.003;
+            },{timeout:4000},{sign,model});
+          } finally { await p.keyboard.up(key); }
+        }
+        await p.waitForFunction(()=>Math.abs(game.car.steer)<.001,{timeout:4000});
+        console.log(model,'wheel follows left and right steering and recentres');
+      }
       let parked;
       for(const speed of [0,45]){
         const sample=await p.evaluate(({speed,mode,capture})=>{
