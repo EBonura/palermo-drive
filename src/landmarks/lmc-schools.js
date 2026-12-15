@@ -169,8 +169,8 @@ function fitText(g, text, x, y, maxW, size, weight = 'bold') {
   g.fillText(text, x, y);
 }
 // the name board: 512 x 128, white, a blue frame, the emblem on the left, the two lines of the name, the strip of EU logos along the foot
-function paintSign(o) {
-  const [top, main] = signLines(o), uni = o.k === 'uni';
+function paintSign(o, [top, main]) {
+  const uni = o.k === 'uni';
   if (o.k === 'hosp') return (g, w, h) => {   // a hospital's board: white letters on the blue of the health service, a white H on the left
     g.fillStyle = '#1e4f95'; g.fillRect(0, 0, w, h); g.strokeStyle = '#f2f4f7'; g.lineWidth = 4; g.strokeRect(6, 6, w - 12, h - 12);
     g.fillStyle = '#f2f4f7'; g.fillRect(22, 22, 70, h - 44); g.fillStyle = '#1e4f95'; g.fillRect(36, 34, 12, h - 68); g.fillRect(66, 34, 12, h - 68); g.fillRect(36, h / 2 - 6, 42, 12);
@@ -197,10 +197,26 @@ function paintSign(o) {
   };
 }
 
+// Separate entrances can share the same printed board. Use the actual
+// printed lines and layout so a shared name never changes the emblem.
+const printedBoards = new Map();
+function schoolBoard(o, idx) {
+  const lines = signLines(o);
+  const layout = o.k === 'hosp' || o.k === 'uni' ? o.k : 'school';
+  const label = JSON.stringify([layout, ...lines]);
+  let key = printedBoards.get(label);
+  if (!key) {
+    key = 'schSign' + idx;
+    defMat(key, 512, 128, [1, 1], paintSign(o, lines), { roughness: 0.55 });
+    printedBoards.set(label, key);
+  }
+  return key;
+}
+
 function* buildSchool(o, idx) {
   mats();
   const seed = seedOf(o.osm), r = RNG(seed), rail = RAIL_COL[seed % RAIL_COL.length], wallC = WALL_COL[(seed >> 4) % WALL_COL.length];
-  const signKey = 'schSign' + idx; defMat(signKey, 512, 128, [1, 1], paintSign(o), { roughness: 0.55 });
+  const signKey = schoolBoard(o, idx);
   begin(groundY(o.x, o.z));
   // ---- the railing round the plot ----
   const gate = o.gate, GATE_W = o.k === 'uni' || o.k === 'hosp' ? 6 : 4.4, WH = 0.6 + ((seed >> 9) % 8) * 0.1, BH = 1.1 + ((seed >> 13) % 4) * 0.15;   // wall 0.6 to 1.3 m, bars 1.1 to 1.55 m

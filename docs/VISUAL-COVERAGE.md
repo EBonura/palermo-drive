@@ -451,3 +451,17 @@ On the daytime 530 m moving sample near (1092,−163), the posts went from 47,60
 - Pub errands, de9946e0. The eleven models total 2,748 triangles and 60,302 geometry bytes, down from 4,308 and 465,264. One design active at a time, with a new 128×64 canvas costing about 43 KiB with mips. Marker uploads stop on the return trip. References include the [heritage catalogue](https://catalogo.beniculturali.it/detail/DemoEthnoAnthropologicalHeritage/0900560406) and [bottle profile](https://www.mineralpavani.it/it/birre/9-birra-moretti-cl66-x-15-bottiglie-8001435500013.html).
 - Valdesi and ZEN crowd variation, 2634903d. In two 200-person synthetic tests identical nearby pairs fell from 145 to 27 and from 188 to 31. The sprite test covers 630 recoloured sprites and 74,919 skin samples. Shader selection reuses the existing clipping channel, with swimming and seat clipping handled separately. No new sprite sheets, instance attributes or random draws.
 - Daytime 24-second Mac WebKit benchmarks after the pedine pass and before the three changes above, 1688×780 canvas. Low flight averaged 59.99 FPS with a 40 ms peak and four frames over 25 ms. Driving toward Porta Felice averaged 60 FPS with a 31 ms peak and three frames over 25 ms. Both had a 20 ms p99 and zero frames above 50 ms. Physical phone performance remains unverified.
+
+### Landmarks, school signs and multiplayer sheets
+
+The inventory now lists helper callers separately. Direct canvas constructors alone missed 95 candidate modules including the landmark batches. To measure actual use, run the following from a clean checkout with the benchmark dependencies.
+
+```sh
+LANDMARK_TEXTURES=/tmp/landmark-textures.json tools/release/withbrowser.sh node tools/bench/landmark-build.mjs /tmp/landmarks.json
+```
+
+This audit records one entry per bound canvas texture, its dimensions, visible pixels, RGBA hash and owners. It includes generated variants produced by the builders. Its synchronous sample sees the stadium crowd's intentional 1×1 placeholder before the asynchronous artwork arrives. The canvases are cumulative across the whole map, not a simultaneous memory measurement.
+
+Before updating the shared landmark finishes, all 1,033 landmark builds matched the geometry, mosaic, instance and planting baseline. Sharing identical school signs by printed text and emblem reduced the total from 916 to 906 canvas maps. All 221 school sign owner and pixel hash pairs matched, using 211 distinct 512×128 canvases instead of 221. This avoids 2.5 MiB of base RGBA data if all are generated.
+
+The integrated local app 8aafeb1783 passed 83 checks. The subsequent driver-sheet change passed the 60-look compositor checks and local simulated relay tests for walking, slaps and appearance. The 24-cell walking and slap sheet reuses existing clamped buffers, avoiding up to 384 KiB of transient copies per fully composed walker. The transparent quad is single pass. Multiplayer protocol and appearance bytes did not change.
