@@ -27,6 +27,7 @@ import { FLEW, placeLine } from './shouts.js';
 import { talkLine, talkKind } from './street-talk.js';   // what people say when you stop next to them (placeholder lines, the owner reviews them)
 import * as THREE from 'three';
 import { CLOUD_SHADOWS, CLOUD_U, CLOUD_GLSL } from '../environment/clouds.js';   // the clouds' shadows on the crowd
+import { makeWardrobe, CLOTH_GLSL } from './crowd-wardrobe.js';
 import { zoneAt as districtAt } from '../city/districts.js';
 import { fastAt } from '../roads/road-class.js';
 import { pitchCentre } from '../stadium/stadium-ground.js';
@@ -537,7 +538,7 @@ export function createPedestrians(env) {
       #endif
       #include <fog_pars_vertex>
       void main() {
-        // iB.w: hide the lower part of the sprite below this fraction of its height (seated passengers show no legs); 0 for the crowd. Below -1 it is a bather: -(10 + d), d metres
+        // iB.w: hide the lower part of the sprite below this fraction of its height (seated passengers show no legs); (-1,0) dyes clothing. Below -1 it is a bather: -(10 + d), d metres
         // of the figure under the water (negative: lifted out of it), which sinks the sprite by d and hides it below the surface unless it is rolled over (see "the beaches")
         float sub = iB.w < -1.0 ? -iB.w - 10.0 : 0.0;
         vY = position.y; vClip = iB.w < -1.0 ? (iA.w == 0.0 && sub > 0.0 ? (${GROUND}.0 + sub / (uPx * iA.z)) / ${CELL_H}.0 : 0.0) : iB.w;
@@ -572,6 +573,7 @@ export function createPedestrians(env) {
         if (vFade < ign) discard;
         vec4 c = vNear > 0.5 ? texture2D(mapNear, vUvN) : texture2D(mapFar, vUvF);   // one lookup: a sprite is all one or all the other, and the LPC crowd has no near atlas at all
         if (c.a < 0.4) discard;
+        ${LPC ? CLOTH_GLSL : ''}
         c.rgb = pow(c.rgb, vec3(2.2));   // the atlases hold sRGB in 5 bits per channel: back to linear
         gl_FragColor = vec4(c.rgb * (uAmb + uSun * vSun) * vBright, 1.0);
         #include <tonemapping_fragment>
@@ -699,7 +701,8 @@ export function createPedestrians(env) {
   // where this person is, wherever their slot has moved to: for a speech bubble that follows them
   const follow = i => { const who = UID[i], at = { x: X[i], y: Y[i] + 1.9, z: Z[i] }; let k = i; return () => { if (k >= N.n || UID[k] !== who) for (k = 0; k < N.n && UID[k] !== who; k++); if (k < N.n) { at.x = X[k]; at.y = Y[k] + 1.9; at.z = Z[k]; } return at; }; };
   const ACT = U(CAP), GKND = U(CAP), POSEF = U(CAP), GX = F(CAP), GZ = F(CAP), FX = F(CAP), FZ = F(CAP), GT = F(CAP);   // the street's day: going to a spot (1) or at it (2), which kind, a pose held there, where to stand, what to face, seconds to get there   // the street's mind (below): a reaction, its seconds left, what it is to, whether they were walking and where; bump and look cooldowns
-  const copyArrs = [UID, DIR, X, Z, Y, TH, THT, NUDGE, V, V0, PH, AGE, VX, VZ, VY, HOP, ROLL, RD, TMR, STEER, TRAV, NEXTT, SHT, SHC, BRI, SIZE, REACT, WAITT, TFLY, SLAPPED, ST, VAR, ZN, CLS, TICK, NEARF, MIR, LEAVE, BUS, ACC, RX, RXT, RXX, RXZ, RXW, RXH, BMP, EYC, ACT, GKND, POSEF, GX, GZ, FX, FZ, GT];
+  const DYE = U(CAP), outfit = makeWardrobe(VARIANTS, atlas.farDone, VAR, DYE, X, Z, LPC);
+  const copyArrs = [UID, DYE, DIR, X, Z, Y, TH, THT, NUDGE, V, V0, PH, AGE, VX, VZ, VY, HOP, ROLL, RD, TMR, STEER, TRAV, NEXTT, SHT, SHC, BRI, SIZE, REACT, WAITT, TFLY, SLAPPED, ST, VAR, ZN, CLS, TICK, NEARF, MIR, LEAVE, BUS, ACC, RX, RXT, RXX, RXZ, RXW, RXH, BMP, EYC, ACT, GKND, POSEF, GX, GZ, FX, FZ, GT];
   // ======================================================================== level of detail
   // The near atlas has three texels per design unit; it only helps when a near texel covers about a screen pixel or more, so the people close enough for that
   // (this depends on the screen: a phone at 1.25 pixel ratio gets about 8 m, a desktop at 1.5 about 17 m) ask for a near slot of their cast entry, and use it once built.
@@ -824,9 +827,9 @@ export function createPedestrians(env) {
   }
   function addAgent(x, z, cl, zn, atIdle, face, tmr) {
     const vi = pickVariant(zn); if (vi < 0) return -1;
-    const i = N.n++, v = VARIANTS[vi]; UID[i] = ++uidN; DIR[i] = 0;
+    const i = N.n++, look = outfit(i, vi, x, z), v = VARIANTS[look]; UID[i] = ++uidN; DIR[i] = 0;
     BUS[i] = 0;
-    X[i] = x; Z[i] = z; Y[i] = groundY(x, z) + (raisedMask(x, z) ? CURB : 0); VAR[i] = vi; ZN[i] = zn; CLS[i] = cl; LEAVE[i] = -1; MIR[i] = 0;
+    X[i] = x; Z[i] = z; Y[i] = groundY(x, z) + (raisedMask(x, z) ? CURB : 0); VAR[i] = look; ZN[i] = zn; CLS[i] = cl; LEAVE[i] = -1; MIR[i] = 0;
     TH[i] = atIdle ? face : bestHeading(x, z, Math.random() * TAU, [0, 0.4, -0.4, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, 3.1], 8, GP[zn]);
     THT[i] = TH[i]; NUDGE[i] = 0; V[i] = 0; V0[i] = (v.speed || 1.1) * rand(0.85, 1.15); PH[i] = Math.random(); AGE[i] = !started || jumpedNow ? 5 : 0;
     VX[i] = VZ[i] = VY[i] = HOP[i] = ROLL[i] = 0; RD[i] = 1; SLAPPED[i] = 0; RX[i] = 0; RXT[i] = 0; BMP[i] = 0; ACT[i] = 0; POSEF[i] = 0; GT[i] = rand(2, 16); EYC[i] = rand(0, 4); TMR[i] = atIdle ? tmr : 0; STEER[i] = Math.random() * 0.1; TRAV[i] = 0; NEXTT[i] = rand(10, 35);
@@ -1516,7 +1519,7 @@ export function createPedestrians(env) {
       lodPick(VAR[i], dir, pose, dist, SIZE[i], NEARF[i]); NEARF[i] = lodNear;
       A[w * 4] = lodX; A[w * 4 + 1] = lodY; A[w * 4 + 2] = SLAPPED[i] && st === FLY ? SIZE[i] * (1.35 + 0.35 * Math.max(0, 1 - TMR[i] * 3)) : SIZE[i]; A[w * 4 + 3] = ROLL[i];
       const fade = clamp((fadeStart - dist) / 16, 0, 1) * clamp(AGE[i] / 0.8, 0, 1) * (LEAVE[i] >= 0 ? Math.max(0, LEAVE[i]) : 1);
-      B[w * 4] = fade; B[w * 4 + 1] = SHC[i] * (1 - nightK); B[w * 4 + 2] = BRI[i]; B[w * 4 + 3] = 0;   // iB.w every frame: the slots shift as people come and go, and one a bather had last frame would sink this one to the neck (and clip it)
+      B[w * 4] = fade; B[w * 4 + 1] = SHC[i] * (1 - nightK); B[w * 4 + 2] = BRI[i]; B[w * 4 + 3] = -DYE[i] / 32;   // iB.w every frame: the slots shift as people come and go, and one a bather had last frame would sink this one to the neck (and clip it)
       w++;
     }
     const nc = writeChairs(w, cpx, cpz, fadeStart), nb = writeBeach(w + nc, cpx, cpz, fadeStart), all = w + nc + nb;
@@ -1865,7 +1868,7 @@ export function createPedestrians(env) {
   function fling(v, x, z, nx, nz) {
     if (N.n >= CAP) return false;
     const i = addAgent(x, z, cell(x, z) || 1, zoneCode(x, z), true, 0, 1); if (i < 0) return false;
-    VAR[i] = v; AGE[i] = 5; knock(i, nx, nz, true); return true;
+    VAR[i] = v; DYE[i] = 0; AGE[i] = 5; knock(i, nx, nz, true); return true;
   }
   const attOut = { x: 0, y: 0, z: 0, th: 0 }, scriptOrder = [], scriptSeats = [];
   // does the move from (x0, z0) to (x1, z1), padded by 0.3 m, cross a building wall (walls2d; bridge and tunnel walls, s.lv, are left out)
