@@ -130,7 +130,7 @@ function clipZ(L, zmax) {   // a ring of [x, z] cut at z = zmax (keeps z <= zmax
 }
 const hash = (c, k) => { const s = Math.sin((c + 1) * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); };
 
-export function makeChurch([id, name, flat, fr, bh, hc, st], extra) {   // extra({ F, at, y0, FZ, FW, EAVE, ridge, loc, toW }): optional, adds props to a row's model (src/landmarks/lmc-out-chiese.js)
+export function makeChurch([id, name, flat, fr, bh, hc, st]) {
   const ring = pairsOf(flat), [mx, mz, nx, nz, L] = fr;
   const style = st || (hash(hc, 1) < 0.5 ? 'baroque' : hash(hc, 1) < 0.78 ? 'gothic' : 'plain');   // (a row may name its style, read from photos of the real front)
   const FW = Math.max(9, Math.min(L, style === 'baroque' ? 28 : style === 'gothic' ? 20 : 15));
@@ -211,7 +211,6 @@ export function makeChurch([id, name, flat, fr, bh, hc, st], extra) {   // extra
         bx('flat', D, -0.07, 0.07, R * 0.8 + R * 1.8, R * 0.8 + R * 2.5, -0.07, 0.07, { c: '#3e3a36', noao: true });
       }
     }
-    if (extra) extra({ F, at, y0, FZ, FW, EAVE, ridge, loc, toW, bd });
     const o = end(name);
     o.userData.solids = [[flat, null, y0 + EAVE]];
     return o;

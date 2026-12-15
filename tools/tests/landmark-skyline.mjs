@@ -64,6 +64,14 @@ try {
     const mats = new Set(), models = [...CHURCHES, ...OUT_CHIESE, ...OUT_PINS_SUD];
     for (const entry of models) {
       const model = entry.build();
+      if (entry.skipIds?.includes('w81411194')) {
+        const front = model.getObjectByName("Sant'Oliva:olivaFront");
+        const { normal, uv } = front.geometry.attributes;
+        // Corso Calatafimi is NW of the church. The old front faced the alley.
+        if (normal.getX(0) > -.44 || normal.getZ(0) > -.88) throw Error('Sant’Oliva faces away from Corso Calatafimi');
+        if (!uv.array.every(v => v >= 0 && v <= 1) || model.children.length > 3 ||
+            model.userData.tris > 400 || front.material.map.image.width > 256) throw Error('Sant’Oliva geometry or paint budget');
+      }
       model.traverse(m => {
         if (m.isMesh && /:cw/.test(m.name)) {
           if (!m.material.map || !m.geometry.attributes.uv.array.every(Number.isFinite)) throw Error(m.name);
