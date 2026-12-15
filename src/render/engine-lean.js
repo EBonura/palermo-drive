@@ -96,7 +96,16 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   function* stageTerrain(t, m) {
     const g = m.geometry, { position, normal, color, uv } = g.attributes;
     if (position.count < 32000 || api.bypass || !viewPlanes.intersectsSphere(g.boundingSphere)) return;
-    yield* stageAttributes(t, m, [{ position, normal }, { position, color, uv }]);
+    const { aPave, aYard, aRoad } = g.attributes;
+    // Cut terrain at the port includes 51k vertices and three masks.
+    // Stage the masks too, so only the index remains for the first draw.
+    // Keep the short path close to the player and for ordinary grids.
+    if (position.count > 43690 && t.d > 150 && aPave && aYard && aRoad) {
+      yield* stageAttributes(t, m, [
+        { position, aPave }, { position, normal, aRoad },
+        { position, color, aYard }, { position, uv }
+      ]);
+    } else yield* stageAttributes(t, m, [{ position, normal }, { position, color, uv }]);
   }
   function* stageFence(t, group) {
     // Only distant tiles. Nearby collisions need the visible wall immediately.
@@ -111,10 +120,30 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       yield* stageAttributes(t, m, [{ position, aLayer }, { position, normal }, { position, color }], group);
     }
   }
-  function* stageAttributes(t, m, batches, group = null) {
+  // Limit the extra wait to one frame per distant building group. The
+  // low walls and landmark trees can otherwise arrive with all the roofs,
+  // facade indices and ornament in the same frame. Skip nested props.
+  function* stageBuilding(t, root, nodes, low) {
+    if (api.bypass || pendingUpload || !(t.d > 150) || root.parent) return;
+    let best, size = 15000;
+    for (const m of nodes) {
+      if (!m.isMesh || m.isInstancedMesh || !m.visible || !m.parent) continue;
+      if (low ? m.name !== 'low_walls' : m.parent.parent !== root || !m.parent.visible) continue;
+      const g = m.geometry, a = g.attributes;
+      if (!a.normal || !a.color || !a.uv || a.aLayer || !a.position?.array || a.position.count <= size ||
+          !g.boundingSphere || !viewPlanes.intersectsSphere(g.boundingSphere)) continue;
+      best = m;
+      size = a.position.count;
+    }
+    if (!best) return;
+    const { position, normal, color, uv } = best.geometry.attributes;
+    const attrs = low || size > 22000 ? { position, normal } : { position, normal, color, uv };
+    yield* stageAttributes(t, best, [attrs], best.parent, root, low ? 1 : 2);
+  }
+  function* stageAttributes(t, m, batches, group = null, root = group, level = 2) {
     const g = m.geometry;
     for (const attrs of batches) {
-      if (pendingUpload || t.dead || t.want < 2 || m.parent !== group || group?.parent) return;
+      if (pendingUpload || t.dead || t.want < level || m.parent !== group || root?.parent) return;
       const job = pendingUpload = { g, attrs };
       // A skipped render is harmless. The first draw uploads whatever remains.
       yield new Promise(resolve => requestAnimationFrame(() => {
@@ -126,19 +155,40 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   }
   function uploadFacade(flat) {
     while (facades.length) {
-      const { t, m } = facades.shift();
+      const job = facades[0], { t, m } = job;
       if (t.dead || t.want < 2 || !m.visible || !m.parent || m.parent.parent ||
-          !viewPlanes.intersectsSphere(m.geometry.boundingSphere)) continue;
-      uploadMesh.geometry = m.geometry;
+          !viewPlanes.intersectsSphere(m.geometry.boundingSphere)) {
+        facades.shift();
+        continue;
+      }
+      const g = m.geometry;
+      // A dense facade at Palazzo Butera sends 1.66 MB of attributes.
+      // Use the frames spent building landmarks to spread that transfer.
+      // Stop immediately on attachment. Normal projection fills any gaps.
+      if (job.parts) {
+        savedAttributes = g.attributes;
+        g.attributes = job.parts[job.step++];
+      }
+      uploadMesh.geometry = g;
       flat.push(uploadMesh);
-      st.stagedFacades++;
+      if (!job.parts || job.step === job.parts.length) {
+        facades.shift();
+        st.stagedFacades++;
+      }
       break;
     }
   }
   st.stagedFacades = 0;
   if (on.occ) hooks.occ = {
-    stageTerrain, stageFence, terrainParts: on.parts,
-    stageFacade(t, m) { facades.push({ t, m }); },
+    stageTerrain, stageFence, stageBuilding, terrainParts: on.parts,
+    stageFacade(t, m) {
+      const { position, uv, aLayer, normal, color } = m.geometry.attributes;
+      // Reusing the position attribute keeps the upload proxy valid. Three
+      // recognises the same attribute and only sends its buffer once.
+      const parts = position.count >= 22000 && uv && aLayer && normal && color
+        ? [{ position, uv, aLayer }, { position, normal }, { position, color }] : null;
+      facades.push({ t, m, parts, step: 0 });
+    },
     begin() { const solids = []; return { solids, add(flat, holes, roofY) { solids.push(flat, holes, roofY); } }; },
     end(t, job) { rasterQueue.push({ i: t.i, j: t.j, k: key(t.i, t.j), solids: job.solids }); },
     drop(t) { grids.delete(key(t.i, t.j)); if (rasterJob && rasterJob.k === key(t.i, t.j)) rasterJob = null; for (let q = rasterQueue.length - 1; q >= 0; q--) if (rasterQueue[q].k === key(t.i, t.j)) rasterQueue.splice(q, 1); },

@@ -477,7 +477,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
   // The JavaScript copy of the geometry. Tile terrain, streets and buildings never change once built, and collisions, masks and the minimap read the tile data, not the meshes (the fences edit theirs, the camera reads the landmarks and bridges,
   // the instanced parts move: those keep their arrays). So a mesh's arrays go once it is on the GPU and the lean renderer has its boxes. Three.js would upload them again after a lost GL context: the tile is rebuilt then (contextRestored below).
-  const FREE_PARTS = new Set(['streets', 'streetsHi', 'paint', 'tracks', 'bldLow']);
+  const FREE_PARTS = new Set(['streets', 'streetsHi', 'paint', 'tracks']);
   const onGPU = [];   // meshes whose arrays are all uploaded
   function freeAfterUpload(o, keepIndex) {   // keepIndex: the far meshes rewrite their index as tiles come and go
     if (Q.has('keepgeo')) return;   // ?keepgeo: tests that read the built geometry (tools/perf/tilehash.mjs)
@@ -513,6 +513,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (obj) {   // the matrices frozen and the programs linked a slice at a time too (a part of a tile has thousands of nodes; both were one step of 10 to 20 ms of the throttled frame)
       const nodes = []; obj.traverse(o => { nodes.push(o); });
       for (let i = 0; i < nodes.length; i++) { const o = nodes[i]; o.updateMatrix(); o.matrixAutoUpdate = false; if ((i & 15) === 15 && sliceOver()) yield; }
+      // Register before the detached upload so the release counter
+      // includes the attributes already resident at scene attachment.
+      if (name === 'bldLow') freeAfterUpload(obj);
       if (name === 'bldFull' && !world.hurry) {
         for (const node of nodes) {
           const map = node.material?.map;
@@ -522,6 +525,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         }
       }
       if (hooks.prep && hooks.prepOne) { for (let i = 0; i < nodes.length; i++) { hooks.prepOne(nodes[i]); if (sliceOver()) yield; } sliced = true; }
+      if ((name === 'bldLow' || name === 'bldFull') && !tele && !world.hurry && hooks.occ?.stageBuilding)
+        yield* hooks.occ.stageBuilding(t, obj, nodes, name === 'bldLow');
     }
     if (obj && name === 'terrain') {
       freeAfterUpload(obj);   // count uploads before staging any attributes

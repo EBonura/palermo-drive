@@ -220,13 +220,16 @@ export const measureFrames = async (seconds, sections = false) => {
       // exposes the projected scene, including detached upload proxies.
       const owners = buffers && new WeakMap();
       if (buffers) {
-        const seen = new WeakSet(), before = g.scene.onBeforeRender;
+        const seen = new WeakMap(), before = g.scene.onBeforeRender;
         g.scene.onBeforeRender = function (...args) {
           before.apply(this, args);
           this.traverse(o => {
             const geo = o.geometry;
-            if (!geo || seen.has(geo)) return;
-            seen.add(geo);
+            // A detached upload proxy can stage different subsets of the
+            // same geometry on consecutive frames. Attribute identity is
+            // stable for ordinary meshes, so these still skip the scan.
+            if (!geo || seen.get(geo) === geo.attributes) return;
+            seen.set(geo, geo.attributes);
             const name = o.name || o.parent?.name || o.material?.type || o.type;
             for (const [key, a] of Object.entries({ ...geo.attributes, index: geo.index })) {
               const array = a?.isInterleavedBufferAttribute ? a.data.array : a?.array;
@@ -283,6 +286,10 @@ export const measureFrames = async (seconds, sections = false) => {
   const streaming = tiles && g.world?.propsPending ? { built: tiles.built, initial: tiles.queued(), nearSamples: 0, pendingNear: 0 } : undefined;
   const worldStart = streaming && g.world.stats();
   if (streaming) streaming.lowDetailFrames = 0;
+  // Match full-detail tile sets before comparing streaming bursts. A small
+  // steering change can move the last tile across the triangle budget.
+  const detailTiles = buffers && streaming ? new Set() : null;
+  if (detailTiles) streaming.detail = [];
   // A failed tick, a different camera, and a stalled WebView all look like
   // a gap when counting only completed draws. Keep independent counts.
   const events = { ticks: 0, errors: 0, samples: [], maxGap: 0 };
@@ -319,6 +326,13 @@ export const measureFrames = async (seconds, sections = false) => {
     if (streaming && g.world.detailAt(g.car.x, g.car.z) !== 2) streaming.lowDetailFrames++;
     if (streaming && frames.length % 15 === 0) {
       streaming.nearSamples++;
+      if (detailTiles) {
+        for (const tile of g.world.tiles.values()) {
+          if (tile.lod !== 2 || detailTiles.has(tile.id)) continue;
+          detailTiles.add(tile.id);
+          streaming.detail.push([tile.id, frames.length]);
+        }
+      }
       if (g.world.propsPending(g.car.x, g.car.z)) streaming.pendingNear++;
     }
     // Read diagnostic counters only after an expensive frame. The world
