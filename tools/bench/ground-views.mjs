@@ -1,4 +1,4 @@
-// tools/release/withbrowser.sh node tools/bench/ground-views.mjs dist-stg [--air]
+// tools/release/withbrowser.sh node tools/bench/ground-views.mjs dist-stg [--air] [--strips | --packing | --far]
 import { compactUnit16 } from '../../src/render/compact.js';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
@@ -8,7 +8,8 @@ const puppeteer = createRequire(new URL('../build/package.json', import.meta.url
 const browser = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: true, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu'] });
 const { server, port } = await startServer(resolve(process.argv[2]), '');
 try {
-  const packing = process.argv.includes('--packing');
+  const far = process.argv.includes('--far');
+  const packing = far || process.argv.includes('--packing');
   const strips = process.argv.includes('--strips');
   const air = process.argv.includes('--air');
   const city = air ? ['1092,-163,-2.61','932,-344,-2.61'] : ['1434,243.9,-2.61','17.5,0,0'];
@@ -21,7 +22,7 @@ try {
     await page.goto(`http://127.0.0.1:${port}/?play&${packing ? 'keepgeo&terrainfloat&' : strips ? 'keepgeo&' : ''}debug&help=0&cloud=off&p2p=off&time=13&weather=clear&at=${at}`);
     await page.waitForFunction(() => window.game?.lean && !document.querySelector('#loading:not(.gone)'), { timeout: 90000 });
     await new Promise(r => setTimeout(r, 4500));
-    const result = await page.evaluate((elevated, strips, packing) => {
+    const result = await page.evaluate((elevated, strips, packing, far) => {
       const { renderer: r, camera, scene, lean } = game, gl = r.getContext();
       // Fixed elevated camera for repeated bounds comparisons. For actual
       // motion use gpucost.mjs waste --spots foroFlight --cam 0 --metres 530.
@@ -46,13 +47,16 @@ try {
       }
       let saved = 0;
       if (packing) for (const o of lean.debug.leaves()) {
-        if (!o.name.startsWith('terrain_') || o.userData.cut || !o.userData.leanRuns) continue;
-        const geometry = o.geometry, prior = geometry.attributes.color;
-        const values = window.pack(prior.array, false);
-        if (values === prior.array) continue;
-        const current = new prior.constructor(values, 3, true);
-        saved += prior.array.byteLength - values.byteLength;
-        grids.push({ geometry, prior, current, attr: geometry.index });
+        if (far ? !o.name.startsWith('far_') : !o.name.startsWith('terrain_') || o.userData.cut || !o.userData.leanRuns) continue;
+        const geometry = o.geometry;
+        for (const key of far ? ['color','normal'] : ['color']) {
+          const prior = geometry.attributes[key];
+          const values = window.pack(prior.array, key === 'normal');
+          if (values === prior.array) continue;
+          const current = new prior.constructor(values, 3, true);
+          saved += prior.array.byteLength - values.byteLength;
+          grids.push({ geometry, prior, current, key, attr: geometry.index });
+        }
       }
       const data = strips || packing ? [] : lean.debug.leaves().filter(o => /^(hills|far)_/.test(o.name) && o.userData.leanRuns).map(o => {
         const u = o.userData, coarse = o.name.startsWith('far_'), box = u.leanBox;
@@ -92,7 +96,7 @@ try {
           const old = pass !== 1;
           for (const g of grids) {
             if (packing) {
-              g.geometry.attributes.color = old ? g.prior : g.current;
+              g.geometry.attributes[g.key] = old ? g.prior : g.current;
               continue;
             }
             g.attr.array.set(old ? g.prior : g.current);
@@ -114,12 +118,16 @@ try {
         }
       }
       r.renderBufferDirect = original;
-      return { before, after, changed, max, unstable, saved, coarse: strips || packing ? grids.length : data.filter(d=>d.coarse).length };
-    }, air, strips, packing);
+      return { before, after, changed, max, unstable, saved, coarse: strips || packing ? new Set(grids.map(g => g.attr)).size : data.filter(d=>d.coarse).length };
+    }, air, strips, packing, far);
     assert.deepEqual(errors, []);
     console.log(at, JSON.stringify(result));
     assert.ok(result.coarse && result.after.triangles && result.after.triangles <= result.before.triangles);
     if (packing) assert.ok(result.saved > 0);
+    if (far) {
+      assert.deepEqual(result.before,result.after);
+      assert.ok(result.max <= 1);
+    }
     assert.ok(result.max <= 4 && result.unstable < 1000);
     await page.close();
   }

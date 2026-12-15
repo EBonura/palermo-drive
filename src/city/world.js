@@ -20,7 +20,7 @@ import { addCarParks } from './roof-fix-aerial.js';
 import { cemTile, cemCypresses } from '../props/cemetery-props.js';   // the cypress rows of the big cemeteries (planted through the tile's tree list below)
 import * as THREE from 'three';
 import { applyBounds, tileBounds } from '../render/tile-bounds.js';
-import { compactIds } from '../render/compact.js';
+import { compactIds, compactUnit16 } from '../render/compact.js';
 import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, canvasTex, flushCanvas, weldSteps, compactCut, rememberTileMask } from '../core/core.js';
 import { DETAIL_ON, DL, detailTexture } from '../render/detail-tex.js';
 import { foroMask, foroPath, onForoPath } from '../roads/foro-path.js';
@@ -389,6 +389,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     col[k] = _c.r; col[k + 1] = _c.g; col[k + 2] = _c.b;
   }
   function buildFar() {
+    const pack = !Q.has('terrainfloat');
     const F = M.far, h = Float32Array.from(F.h), s = F.s;
     const CELLS = 40; // 8 tiles; tile edges land on cell edges because the grid origin and step are multiples of 100 m
     const H = (i, j) => h[Math.min(F.nz - 1, Math.max(0, j)) * F.nx + Math.min(F.nx - 1, Math.max(0, i))];
@@ -412,8 +413,11 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const idx = new Uint16Array((vx - 1) * (vz - 1) * 6);
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      // Match the hill format. Position and the mutable hole index stay exact.
+      const normal = pack ? compactUnit16(nor, true) : nor;
+      const color = pack ? compactUnit16(col, false) : col;
+      geo.setAttribute('normal', new THREE.BufferAttribute(normal, 3, normal !== nor));
+      geo.setAttribute('color', new THREE.BufferAttribute(color, 3, color !== col));
       geo.setIndex(new THREE.BufferAttribute(idx, 1));
       geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(F.x0 + (ci0 + ci1) / 2 * s, 100, F.z0 + (cj0 + cj1) / 2 * s), Math.hypot(vx, vz) * s * 0.75 + 800);
       const mesh = new THREE.Mesh(geo, mat); mesh.name = 'far_' + a + '_' + b; mesh.receiveShadow = true;
