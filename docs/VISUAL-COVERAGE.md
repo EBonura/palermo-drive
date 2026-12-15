@@ -31,12 +31,12 @@ Aim for steady 60 FPS on mobile. Record median and tail latency, frames above 25
 | Family | Evidence | Remaining work |
 |---|---|---|
 | Street trees | 22 registered tree and shrub variants, 61 geometry levels. Test for invalid geometry, UV clipping and opaque/cutout material selection. | Check distant tile stand-ins, mixed stands, overpasses and night views. |
-| Building atlas | 300 named layers. 37 changed in the storefront pass and 91 in the following balcony pass, with some overlap. All 8 mip levels matched the reference calculation. | Review roof tiles, industrial, coastal, religious, landmark and residential variants individually. |
+| Building atlas | 301 named layers in the latest catalogue. 37 changed in the storefront pass and 91 in the following balcony pass, with some overlap. All 8 mip levels matched the reference calculation. | Review roof tiles, industrial, coastal, religious, landmark and residential variants individually. |
 | Street furniture | 74 of 107 registered variants use the shared furniture finish. | Inspect finish scale and wear on each family, including low-detail switches. |
 | Ballarò, Capo and Vucciria | All five stall bodies, four striped awnings, tarp and crate pile share the existing furniture map. Frame and goods position, tint and UV streams match the intact models. Vucciria fruit and canopy captures at (322.7,-336.7) and (320.6,-355.5). Checked 78 routes and stall clearance. | Fish, cured meat, cheese and signs now use the 64px strip of the shared atlas. Verify moving shots, shadows and closing time on a phone. |
-| Other registered props | 11 remaining after excluding furniture and trees. Seven parked vehicles use screen-size LOD. Both signals, billboard, weeds and parked scooter checked. | Verify moving traffic and transitions on device. |
+| Other registered props | 11 remaining after excluding furniture and trees. Seven parked vehicles use screen-size LOD. The largest in the parked registry has 2,874 triangles. Both signals, billboard, weeds and parked scooter checked. | Verify moving traffic and transitions on device. |
 | Source images | 544 files at the 15 December census, including 302 sky pages, 203 pedestrian images and 31 UI files. | Trace live use, distinguish source art and material data, preserve readability and attribution. |
-| Procedural artwork | 94 direct and 98 helper candidate modules at the 15 December census. | Audit roads and markings, signage, walls, bridges, water, weather, terrain, vegetation, stadium, jobs, event spaces, people, vehicles and interiors, effects and UI. |
+| Procedural artwork | 94 direct, 99 helper, 26 canvas-context and 68 geometry candidates in the latest census. | Audit roads and markings, signage, walls, bridges, water, weather, terrain, vegetation, stadium, jobs, event spaces, people, vehicles and interiors, effects and UI. |
 
 ## Checks for each pass
 
@@ -760,3 +760,44 @@ done
 ```
 
 In the two Via Belgio scans, 11,563 and 12,664 positions loaded at full detail with no page errors. Exclude 119 and 920 positions without matching asphalt, as well as elevated spans, when checking surface intrusion. Neither tile had soil above the sampled at-grade asphalt. The second tile uses 2.5 m terrain cells because of the tunnel cuts. Its two crests were still visible with a 5 m correction.
+
+### Slip roads, junctions and forecourts
+
+- [Viale Regione Siciliana Sud](https://www.palermomania.it/news/mobilita-palermo/lavori-e-distribuzione-limitazioni-al-traffico-in-viale-regione-siciliana-sud-e-nelle-vie-limitrofe-per-132-giorni-135558.html). Check -5_4 near -2263,2098. The borders and paired chevrons follow the current segment through bends and require a paved surface. In an isolated paint pass on 50 link-road tiles, indexed paint buffers used 7,129,044 bytes instead of 10,444,224 and 91,398 triangles instead of 91,616. This measures geometry memory for the paint alone.
+- [Palermo fuel canopy](https://assets.gds.it/2018/06/distributore-rapinato-800x800.jpg). The active set of 125 fuel stations has flush bands and full-height posts. Their combined meshes fell from 24,582 triangles to 23,082. Corrected the underside and post orientation in the opt-in mapped canopy pass separately.
+- The latest street gallery spans 284 views on 278 distinct tiles. On Via Linea Ferrata the sparse centre and lane tests missed visible ground near the crossing. At 20 cm spacing in the packaged build, 62 of 23,562 matched at-grade samples had intrusions, the worst 8.95 cm. After grading 165 nodes, the smallest clearance was 9.76 cm. The intended triangular grass island between the roads remains. Across the junction the maximum two-metre rise in the lanes fell from 53 to 26 cm. Peak centre rise on the named road rose from 17.6 to 18.6 cm and on the southern branch from 24.3 to 24.9 cm. Building corner heights are unchanged. The two packed runs used app.1879319d99 and app.e16ad7c526.
+
+```sh
+python3 -B tools/ground_ferrata.py
+tools/release/withbrowser.sh node tools/check-terrain-over-road.mjs \
+  --root "$BUILD" --circle -8439,7618,32 --tile -17_15 \
+  --names '.*' --kinds '^unclassified$' --step .2 --cover 0 \
+  --offset "$(node -e 'console.log(Array.from({length:31},(_,i)=>(i-15)/5).join(","))')" \
+  --out /tmp/ferrata.json
+node -e 'const rows=require("/tmp/ferrata.json").rows.filter(r=>!r.lv&&r.asp!=null&&r.ter!=null);console.log(rows.length,rows.filter(r=>r.ter>r.asp).length)'
+```
+
+### Guidance and mission pickup draws
+
+- The route guide reuses segment lengths, parsed colours and the walking path. Matrices, phases, fade, colours and instance counts matched across 240 states of 20 baked routes. On a synthetic ground plane the median for 500 updates in Node 22 was 3.22 ms instead of 16.70 ms at 80% of a 130-point drive, 0.43 instead of 0.74 ms after walking 10%, and 0.59 instead of 1.24 ms for an 11-point drive. Real terrain sampling costs extra.
+- Scarf and leaf missions pack remaining pickups into the leading instance slots while preserving marker and mission order. Each collected leaf saves 270 triangles plus its beam, and the beams only upload after slot or elevation changes. The scarf job also populates the draw list before the first frame on replay. The hunt-instances test checks both animations, mid-list removal, partial handoff, terrain refinement, two scarf runs and the stationary beam buffer version.
+
+### Building texture inspection
+
+Run `node tools/perf/wall-catalogue.mjs > /tmp/walls.html` to inspect all 301 procedural layers, including their eight smaller mip levels. The standalone page uses the same seeded painters and sRGB filter as the game. The horizontal flip previews lettering in street orientation. Turn it off to see storage orientation. Checkerboard areas show transparency. The generated page is for local review only.
+
+[San Francesco Saverio, Palermo](https://www.loquis.com/it/loquis/245052/Chiesa%2Bdi%2BSan%2BFrancesco%2BSaverio) informed the warmer stone accents against the light walls. The generic church doorway, arched masonry windows and shuttered arches gained recessed glazing, fanlights and moulding joints. Runoff tapers on shared weathered surfaces. No extra texture layers, shader work or geometry. In Chromium, painting with isolated canvas state produced identical pixels to the sequential paint pass on every layer.
+
+### December 15 route checkpoint at 04:46 GMT
+
+Mac WebKit at 1688 × 780, app.995050222f, camera 0, daytime 13:00, 22 seconds per route in sequence. No page errors. The desktop GPU and refresh cap can hide differences on mobile. All builds here are local.
+
+| Route | Distance m | FPS | Median ms | p99 ms | Peak ms | >25 ms | >50 ms | Mean render ms | Draw calls | Triangles |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Via Maqueda | 254 | 60.00 | 17 | 20 | 36 | 2 | 0 | 3.19 | 276 | 528,129 |
+| Foro Italico to Porta Felice | 295 | 60.00 | 17 | 20 | 31 | 3 | 0 | 3.62 | 458 | 800,638 |
+| Low flight at Palazzo Butera | 834 | 60.01 | 17 | 21 | 35 | 4 | 0 | 3.95 | 522 | 906,234 |
+
+One earlier app.60ff0ee9e8 flight had a 126 ms interval at (983,-289) and a 124 ms animation callback gap, near the original phone capture. The repeat peaked at 29 ms, the instrumented flight at 36 ms. The latest flight's worst interval was at (976,-297). Cause remains unresolved. Preserve that flight path and test on physical iOS hardware before concluding the issue has cleared. Compared with the earlier local route pass, mean render time rose by about 0.2 to 0.6 ms, so the capped FPS alone is insufficient evidence of a speedup.
+
+The city review run using app.1879319d99 passed 153 checks. Subsequent focused checks covered pickup compaction and scarf replay, Via Linea Ferrata, portal and shop art, mipmaps, the 1,246-entry inventory, and all nine catalogue scales at 390 and 1,200 pixel widths. Run the expanded city review on the final candidate before release.
