@@ -801,7 +801,7 @@ export function buildTwoWheeler(modelId, options = {}) {
   const plateWidth = model.category === 'motorcycle' || model.category === 'scooter' ? 0.2 : 0.14;
   const plateHeight = model.category === 'motorcycle' || model.category === 'scooter' ? 0.06 : 0.05;
   const plateText = options.plateText || generatePlateText(options.vehicleId || model.id);
-  const plates = attachLicensePlatePair(lean, plateText, {
+  const plates = options.plates === false ? null : attachLicensePlatePair(lean, plateText, {
     width: plateWidth, height: plateHeight,
     front: { x: 0, y: Math.max(0.42, model.dimensions[1] * 0.48), z: model.wheelbase * 0.5 + 0.14 },
     rear: { x: 0, y: Math.max(0.38, model.dimensions[1] * 0.3), z: -model.dimensions[2] * 0.5 - 0.035 },

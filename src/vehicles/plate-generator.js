@@ -21,13 +21,12 @@ export function generatePlateText(seed) {
 // when that gives a clearly larger, more readable size than a single squeezed line.
 function drawPlateText(ctx, text, x, y, w, h, maxSize, minSize) {
   const { fontWeight, fontFamily, letterSpacing } = PLATE_TEXT_PROFILE;
+  if ('letterSpacing' in ctx) ctx.letterSpacing = letterSpacing;
   const fitSize = (line, limit) => {
-    for (let s = limit; s > minSize; s--) {
-      ctx.font = `${fontWeight} ${s}px ${fontFamily}`;
-      const measured = ctx.measureText?.(line)?.width;
-      if (!(Number.isFinite(measured) ? measured > w : line.length * s * 0.62 > w)) return s;
-    }
-    return minSize;
+    // With relative letter spacing the advance scales with the font size.
+    ctx.font = `${fontWeight} ${limit}px ${fontFamily}`;
+    const width = ctx.measureText(line).width;
+    return width > w ? Math.max(minSize, Math.floor(limit * w / width)) : limit;
   };
   let lines = [text], size = fitSize(text, maxSize);
   if (size < h * 0.45 && text.includes(' ')) {
@@ -38,11 +37,10 @@ function drawPlateText(ctx, text, x, y, w, h, maxSize, minSize) {
     if (twoSize > size) { lines = two; size = twoSize; }
   }
   ctx.font = `${fontWeight} ${size}px ${fontFamily}`;
-  if ('letterSpacing' in ctx) ctx.letterSpacing = letterSpacing;
   lines.forEach((line, i) => ctx.fillText(line, x, y + (i - (lines.length - 1) / 2) * size * 1.05, w));
 }
 
-function plateTexture(width, height, paint, refresh = true) {
+function plateTexture(width, height, paint) {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext('2d'); if (!ctx) return null;
@@ -51,47 +49,65 @@ function plateTexture(width, height, paint, refresh = true) {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.minFilter = texture.magFilter = THREE.LinearFilter;
   texture.generateMipmaps = false;
-  if (refresh) texture.needsUpdate = true;
   return texture;
 }
 
-function createTexture(text) {
-  const { width, height, background, ink, border, borderWidth, maxFontSize, minFontSize, horizontalPadding } = PLATE_TEXT_PROFILE;
-  return plateTexture(width, height, ctx => {
-    ctx.fillStyle = background; ctx.fillRect(0, 0, width, height);
-    ctx.strokeStyle = border; ctx.lineWidth = borderWidth; ctx.strokeRect(borderWidth / 2, borderWidth / 2, width - borderWidth, height - borderWidth);
-    ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    drawPlateText(ctx, text, width * 0.5, height * 0.51, width - horizontalPadding * 2, height - borderWidth * 2, maxFontSize, minFontSize);
-  });
+// One physical layout for the full-size plates and the half-size traffic atlas.
+// The outer metal lip and the two registration bands never overlap the label.
+function paintPlate(ctx, label) {
+  const { width: w, height: h, border, background, borderWidth: rim, ink, minFontSize, maxFontSize } = PLATE_TEXT_PROFILE;
+  ctx.save();
+  ctx.fillStyle = border;
+  ctx.fillRect(0, 0, w, h);
+  const face = ctx.createLinearGradient(0, rim, 0, h - rim);
+  face.addColorStop(0, '#b9bdb7');
+  face.addColorStop(0.07, background);
+  face.addColorStop(0.91, '#e6e7df');
+  face.addColorStop(1, '#b6b8ae');
+  ctx.fillStyle = face;
+  ctx.fillRect(rim, rim, w - rim * 2, h - rim * 2);
+
+  const band = 48;
+  ctx.fillStyle = '#123783';
+  ctx.fillRect(rim, rim, band - rim, h - rim * 2);
+  ctx.fillRect(w - band, rim, band - rim, h - rim * 2);
+  ctx.fillStyle = '#ffcf38';
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6;
+    ctx.fillRect(25 + 14 * Math.cos(a), 37 + 14 * Math.sin(a), 4, 4);
+  }
+  ctx.beginPath();
+  ctx.arc(w - 27, 39, 14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 38px Arial, sans-serif';
+  ctx.fillText('I', 27, 88);
+  ctx.font = '900 23px Arial, sans-serif';
+  ctx.fillText('PA', w - 27, 88, 36);
+
+  for (const x of [band + 14, w - band - 14]) {
+    for (const y of [16, h - 16]) {
+      ctx.fillStyle = '#717577';
+      ctx.fillRect(x - 4, y - 4, 8, 8);
+      ctx.fillStyle = '#c6c9c6';
+      ctx.fillRect(x - 3, y - 3, 6, 4);
+    }
+  }
+  ctx.fillStyle = ink;
+  drawPlateText(ctx, label, w / 2, h * 0.53, w - 2 * (band + 10), h - rim * 2, maxFontSize, minFontSize);
+  ctx.restore();
 }
 
-function playerPlateTexture(label) {
-  return plateTexture(512, 128, ctx => {
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, 512, 128);
-    ctx.fillStyle = '#003399';
-    ctx.fillRect(0, 0, 50, 128);
-    ctx.fillRect(466, 0, 46, 128);
-    ctx.strokeStyle = '#000000';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(3, 3, 506, 122);
-    ctx.beginPath(); ctx.arc(25, 42, 13, 0, Math.PI * 2); ctx.strokeStyle = '#ffd52e'; ctx.lineWidth = 3.5; ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 34px sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('I', 25, 94);
-    ctx.font = '900 24px sans-serif';
-    ctx.fillText('PA', 489, 88);
-    ctx.fillStyle = '#000000';
-    const fontSize = label.length > 14 ? 30 : label.length > 8 ? 48 : 74;
-    ctx.font = `900 ${fontSize}px sans-serif`;
-    ctx.fillText(label, 258, 68, 404);
-  });
+function createTexture(text) {
+  const { width, height } = PLATE_TEXT_PROFILE;
+  return plateTexture(width, height, ctx => paintPlate(ctx, text));
 }
 
 /** Owns the player's plate material and its current texture. */
 export function createPlayerPlate(text) {
-  let label = String(text || '800A'), texture = playerPlateTexture(label);
+  let label = String(text || '800A'), texture = createTexture(label);
   if (!texture) return null;
   const material = new THREE.MeshBasicMaterial({ map: texture, fog: false });
   return {
@@ -99,12 +115,9 @@ export function createPlayerPlate(text) {
     setText(text) {
       const next = String(text || '800A');
       if (!texture || next === label) return;
-      const replacement = playerPlateTexture(next);
-      if (!replacement) return;
-      material.map = replacement;
-      material.needsUpdate = true;
-      texture.dispose();
-      texture = replacement; label = next;
+      paintPlate(texture.image.getContext('2d'), next);
+      texture.needsUpdate = true;
+      label = next;
     },
     dispose() {
       if (!texture) return;
@@ -202,14 +215,12 @@ export function createTrafficLicensePlateGeometry(width, height) {
 export function createTrafficLicensePlateMaterial() {
   const tileW = 256, tileH = 64, rows = WORDS.length;
   const texture = plateTexture(tileW, tileH * rows, ctx => {
-    for (let row = 0; row < rows; row++) {
-      const y = row * tileH, text = WORDS[row];
-      ctx.fillStyle = PLATE_TEXT_PROFILE.background; ctx.fillRect(0, y, tileW, tileH);
-      ctx.strokeStyle = PLATE_TEXT_PROFILE.border; ctx.lineWidth = 3; ctx.strokeRect(2, y + 2, tileW - 4, tileH - 4);
-      ctx.fillStyle = PLATE_TEXT_PROFILE.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      drawPlateText(ctx, text, tileW / 2, y + tileH / 2, tileW - 24, tileH - 8, 46, 8);
+    ctx.scale(tileW / PLATE_TEXT_PROFILE.width, tileH / PLATE_TEXT_PROFILE.height);
+    for (const text of WORDS) {
+      paintPlate(ctx, text);
+      ctx.translate(0, PLATE_TEXT_PROFILE.height);
     }
-  }, false);
+  });
   if (!texture) return null;
   const material = new THREE.MeshBasicMaterial({ map: texture, fog: false, toneMapped: false, side: THREE.DoubleSide });
   material.onBeforeCompile = shader => {

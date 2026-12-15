@@ -140,7 +140,8 @@ export function buildTwoWheelTrafficGeometry(modelId) {
   if (!model) {
     throw new RangeError(`Unsupported two-wheel traffic model: ${modelId}`);
   }
-  const rig = buildTwoWheeler(modelId, { frameColor: PAINT_SENTINEL, lite: true });
+  // Plates are excluded from this bake. Avoid creating their meshes and cached canvases.
+  const rig = buildTwoWheeler(modelId, { frameColor: PAINT_SENTINEL, lite: true, plates: false });
   try {
     const axle = model.wheelbase / 2;
     const frontPivot = [model.wheelRadius, axle, 1, 0];
