@@ -23,16 +23,24 @@ try {
   await shot('map-clean');
   await p.goto(base+'debug&play&fixres&danger=2&at=1092,-163,-2.61');
   await p.waitForSelector('#pd-hood.on',{visible:true});
-  await p.waitForFunction(()=>!document.querySelector('#pd-hood.ex'));
+  const checkLevel=async()=>{
+    await p.waitForSelector('#pd-hood.on .ph-t span',{visible:true,timeout:3000});
+    assert.equal(await p.$eval('#pd-hood .ph-t',el=>el.innerText.trim()),'Livello quartiere 2');
+  };
+  await checkLevel();
+  await new Promise(r=>setTimeout(r,3200));
+  await checkLevel();
   assert.equal(await p.$('#pd-hood .ph-r'),null);
   await shot('quiet');
   await p.keyboard.press('e');
   await p.waitForFunction(()=>game.car.onFoot);
+  await checkLevel();
   await p.evaluate(()=>{game.car.sciarraThreat=3});
-  await p.waitForSelector('#pd-hood.ex small',{visible:true,timeout:5000});
+  await p.waitForSelector('#pd-hood.on small',{visible:true,timeout:5000});
   assert.match(await p.$eval('#pd-hood',el=>el.innerText),/Livello quartiere 2[\s\S]*€23/);
   await shot('threat');
   await p.evaluate(()=>{game.car.sciarraThreat=0});
-  await p.waitForFunction(()=>!document.querySelector('#pd-hood.ex'));
+  await p.waitForFunction(()=>!document.querySelector('#pd-hood small').textContent);
+  await checkLevel();
   assert.deepEqual(errors,[]);
 } finally {await browser?.close();server.close()}

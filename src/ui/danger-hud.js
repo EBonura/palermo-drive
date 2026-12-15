@@ -1,5 +1,5 @@
 // The neighbourhood in the map capsule (src/ui.css #pd-card, the words column #pd-info). Built here and appended by src/police/police.js, which owns the column:
-//   #pd-hood  the area's name and, during a chase, its level and the encounter reward
+//   #pd-hood  the area's name and level, plus the encounter reward during a chase
 // createDangerHud(car) -> { els: [hood], draw() }; draw() every frame (it only touches the page when something changed). Same on a phone and a desktop.
 import { areaAt, covered, dangerAt } from '../city/danger.js';
 import { opponentGuide } from '../sciarra/opponent.js';
@@ -16,8 +16,7 @@ const CSS = `
   #pd-hood { display:none; font-family:'Racing Sans One','Barlow Condensed',sans-serif }
   #pd-hood.on { display:block }
   #pd-hood .ph-n { min-width:0; font-size:12.5px; line-height:1.2; color:#ffb3d4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-  #pd-hood .ph-t { display:none; margin-top:3px; font:600 12px/1.15 'Barlow Condensed',sans-serif; color:#ffe09a }
-  #pd-hood.ex .ph-t { display:block }
+  #pd-hood .ph-t { margin-top:2px; font:600 12px/1.15 'Barlow Condensed',sans-serif; color:#ffe09a }
   #pd-hood .ph-t small { display:block; color:#fff; font:inherit }
   @media (max-height: 460px) { #pd-wanted .pw-ico { width: 13px; height: 13px; } #pd-wanted { margin-top: 4px; } #pd-wanted .pw-bar { margin-top: 2px; } }   /* a phone on its side: the rows are a little tighter so that the capsule stays about as tall as the map */
 `;
@@ -47,14 +46,17 @@ export function createDangerHud(car) {
     const n = townAt(car.x, car.z) || areaAt(car.x, car.z) || 'Palermo';
     if (n !== name) area.textContent = name = n;
     const level = car.onFoot && car.sciarraThreat || 0;
-    const localLevel = level ? dangerAt(car.x, car.z) : 0;
+    const localLevel = dangerAt(car.x, car.z);
     const en = document.documentElement.lang === 'en';
-    if (level === threat && localLevel === district && en === english) return;
-    threat = level; district = localLevel; english = en;
-    hood.classList.toggle('ex', !!level);
-    if (!level) { line.textContent = pay.textContent = ''; return; }
-    line.textContent = (en ? 'District level ' : 'Livello quartiere ') + localLevel;
-    pay.textContent = opponentGuide(level, en).reward;
+    if (localLevel !== district || en !== english) {
+      line.textContent = (en ? 'District level ' : 'Livello quartiere ') + localLevel;
+      district = localLevel;
+    }
+    if (level !== threat || en !== english) {
+      pay.textContent = level ? opponentGuide(level, en).reward : '';
+      threat = level;
+    }
+    english = en;
   }
   return { els: [hood], draw };
 }
