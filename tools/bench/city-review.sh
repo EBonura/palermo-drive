@@ -57,8 +57,12 @@ check palm-fronds tools/release/withbrowser.sh node tools/tests/palm-fronds.mjs
 check shipyard-halls tools/release/withbrowser.sh node tools/tests/shipyard-halls.mjs
 check beach-shore tools/release/withbrowser.sh node tools/build/beach-shore-smoke.mjs "$build"
 check planting-mask node tools/tests/planting-mask.mjs
+check rubble-scale tools/release/withbrowser.sh node tools/bench/rubble-scale.mjs "$build"
 check motorway-median tools/release/withbrowser.sh node tools/bench/motorway-median.mjs "$build"
 check belgio python3 tools/ground_belgio.py
+check monreale python3 -B tools/ground_monreale.py
+check morvillo python3 -B tools/ground_morvillo.py
+check a29 python3 -B tools/ground_a29.py
 check planting-street tools/release/withbrowser.sh node tools/tests/planting-street.mjs "$build"
 check cabin-view tools/release/withbrowser.sh node tools/tests/cabin-view.mjs
 check cabin-cameras tools/release/withbrowser.sh node tools/bench/cabin-cameras.mjs "$build"
