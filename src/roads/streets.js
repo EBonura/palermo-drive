@@ -2,6 +2,7 @@
 // Moved out of main.js so the centro map (D.streets) and the streamed world tiles (src/city/world.js) build the same way.
 // buildStreets(streets, opts) returns a Group; streetsIter is the same thing as a generator that yields every few polygons,
 // so the world streamer can spread a tile over several frames.
+import { repairedPaving } from './monreale-paving.js';
 import { surfStreet } from '../render/city-surface.js';
 import * as THREE from 'three';
 import { groundY, FBuf, weldSteps, pairs, canvasTex, rnd, rng, signedArea, speckle, rasterMaskIter, hooks } from '../core/core.js';
@@ -306,13 +307,17 @@ export function* streetsIter(streets, group, opts = {}) {
   const gardens = opts.gardens !== false;
   if (offset && gardens) gardenDraw(streets, opts.renderer);
   for (const layer of layers) {
-    const polys = streets[layer];
+    // Add missing stone to the existing draw. Never mutate st.paving:
+    // its raster feeds the deterministic street furniture and traffic.
+    const extra = layer === 'paving' && streets.aoi && repairedPaving(streets.aoi[0], streets.aoi[1]);
+    const polys = extra ? (streets.paving || []).concat(extra) : streets[layer];
     if (!polys || !polys.length) continue;
     const tex = { asphalt: TEX.asphalt, paving: TEX.balate, raised: TEX.sidewalk, median: TEX.median, green: TEX.grass, sand: TEX.sand, verge: TEX.verge }[layer];
     const m = tex ? tex.metres : 1, lift = LAYERS[layer], bufs = new Map(), ybufs = new Map(), ym = TEX.yard.metres, yw = offset && YARD_WIDTH[layer];
     TINT = opts.tint ? opts.tint(layer) : null;
     const kd = (layer === 'raised' || layer === 'asphalt') && streets.curbs && streets.curbs.length ? kerbDirs(streets.curbs) : null;
     for (const poly of polys) {
+      const repair = extra && extra.includes(poly);
       // one mesh per chunk (opts.chunk metres, default 250; 0 = a single mesh, as the streamed world tiles want) so frustum culling helps
       const ck = chunk ? Math.floor(poly[0][0] / chunk) * 100003 + Math.floor(poly[0][1] / chunk) : 0;
       const yard = yw && isYard(poly, yw, yctx), bm = yard ? ybufs : bufs;
@@ -326,7 +331,7 @@ export function* streetsIter(streets, group, opts = {}) {
         let [a, b, c] = t.map(i => all[i]);
         if ((b.y - a.y) * (c.x - a.x) - (b.x - a.x) * (c.y - a.y) < 0) [b, c] = [c, b];
         ROT = kd && !yard ? kerbTurn(kd, (a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3, layer === 'asphalt' ? Math.PI : Math.PI / 2) : null;
-        drapeCut(buf, a, b, c, lift, WHITE, yard ? ym : m, dmax); ROT = null;
+        drapeCut(buf, a, b, c, lift, WHITE, yard ? ym : m, repair ? Math.min(4, dmax) : dmax); ROT = null;
         if (sliceOver()) { const tt = TINT; yield; GROUND = g0; FINE = f0; TINT = tt; }
       }
     }

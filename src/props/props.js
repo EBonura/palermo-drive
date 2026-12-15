@@ -2248,6 +2248,7 @@ function* generate(S, BUD) {
     const m = MODELS[model]; if (!m) return;
     if (TREE_LIKE.has(model) && (inChannel?.(x,z) || onCrossing?.(x,z))) return;
     // Reject only the final placement. Preserve street seeds and occupancy.
+    if (noPlants && model.startsWith('rubble') && noPlants(x, z, true)) return;
     if (noPlants && (TREE_LIKE.has(model) || model === 'shrub' || model === 'macchia' || model === 'spr') && noPlants(x,z)) return;
     if (propBlocked(x, z, 1.6, TREE_LIKE.has(model) || model === 'macchia' || model === 'shrub')) return;   // (decided as anywhere else, only not put)
     const sp = SPECS[model], park = sp && sp.kind === 'park', slot = park ? S.tk + ':' + Math.round(x) + ',' + Math.round(z) : null;
