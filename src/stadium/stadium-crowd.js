@@ -16,7 +16,9 @@ const lerp3 = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, 
 // ST[i][k]: the seat surface rows (x, y, z) of the bowl at sample k; tiers: [first row, second row, from, to]: the slopes the fans stand on; I, O: the inner and outer rings per sample;
 // skip(x, y, z): true where there must be nobody (the vehicle gate); dense(x, z): true in the Curva Nord (src/stadium/curva-nord.js), where nearly every seat is taken
 export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense }) {
-  const N = I.length, R = mulberry(20260502), P = [], A = [];
+  // Keep rows flat while counting occupied seats. The final matrix array is
+  // sized once, without a pair of intermediate JS arrays for every fan.
+  const N = I.length, R = mulberry(20260502), P = [], stride = 9;
   for (const [ia, ib, f0, f1] of tiers) for (let k = 0; k < N; k++) {
     if (sliceOver()) yield;
     const k1 = (k + 1) % N, fx = I[k][0] - O[k][0], fz = I[k][1] - O[k][1], fl = Math.hypot(fx, fz) || 1, yaw = Math.atan2(fx / fl, fz / fl);   // facing the pitch
@@ -24,51 +26,68 @@ export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense }) {
     for (let r = 0; r < nr; r++) {
       const f = f0 + (f1 - f0) * (r + 0.5) / nr, a = lerp3(ST[ia][k], ST[ib][k], f), b = lerp3(ST[ia][k1], ST[ib][k1], f), len = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.round(len / SPACE));
       for (let j = 0; j < n; j++) {
-        const t = (j + 0.3 + R() * 0.4) / n, p = lerp3(a, b, t);
-        if (R() > (dense && dense(p[0], p[2]) ? FILL_CURVA : FILL)) continue; p[0] += (R() - 0.5) * 0.3; p[2] += (R() - 0.5) * 0.3;
-        if (skip && skip(p[0], p[1], p[2])) continue;
-        P.push([p[0], p[1], p[2], yaw, 0.9 + R() * 0.2]); A.push([Math.floor(R() * TIFOSI.fans), R(), (k + t) / N, R()]);
+        const t = (j + 0.3 + R() * 0.4) / n;
+        let x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t;
+        const y = a[1] + (b[1] - a[1]) * t;
+        if (R() > (dense && dense(x, z) ? FILL_CURVA : FILL)) continue;
+        x += (R() - 0.5) * 0.3; z += (R() - 0.5) * 0.3;
+        if (skip && skip(x, y, z)) continue;
+        P.push(x, y, z, yaw, 0.9 + R() * 0.2, Math.floor(R() * TIFOSI.fans), R(), (k + t) / N, R());
       }
     }
   }
-  const n = P.length, [cw, ch] = TIFOSI.cell, W = cw * TIFOSI.px * SCALE, H = ch * TIFOSI.px * SCALE, foot = TIFOSI.ground * TIFOSI.px * SCALE;
-  const geo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), fan = new Float32Array(n * 4);
+  const n = P.length / stride, [cw, ch] = TIFOSI.cell, W = cw * TIFOSI.px * SCALE, H = ch * TIFOSI.px * SCALE, foot = TIFOSI.ground * TIFOSI.px * SCALE;
+  const geo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), fan = new Uint8Array(n * 4);
   geo.setAttribute('aFan', new THREE.InstancedBufferAttribute(fan, 4));
   const cv = document.createElement('canvas'); cv.width = cv.height = 1;
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
   const img = new Image();   // transparent until the picture is in; then a texture of its own size replaces the 1 pixel one
-  img.onload = () => { const t2 = new THREE.Texture(img); t2.colorSpace = THREE.SRGBColorSpace; t2.magFilter = THREE.NearestFilter; t2.minFilter = THREE.NearestFilter; t2.generateMipmaps = false; t2.needsUpdate = true; mat.map = t2; tex.dispose(); };
-  const U = { uTime: { value: 0 }, uHype: { value: 0 }, uGrid: { value: new THREE.Vector2(TIFOSI.cols, TIFOSI.rows) } };
-  const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
+  img.onload = () => { const t2 = new THREE.Texture(img); t2.colorSpace = THREE.SRGBColorSpace; t2.magFilter = THREE.NearestFilter; t2.minFilter = THREE.LinearMipmapLinearFilter; t2.needsUpdate = true; mat.map = t2; tex.dispose(); };
+  const trim = TIFOSI.trim.map(([x, y, w, h]) => new THREE.Vector4(x / cw, y / ch, w / cw, h / ch));
+  const U = { uTrim: { value: trim }, uTime: { value: 0 }, uHype: { value: 0 }, uGrid: { value: new THREE.Vector2(TIFOSI.cols, TIFOSI.rows) } };
+  // Filter the distant terraces instead of flashing between black, pink and
+  // transparent at every pixel. Keep LPC edges sharp near the front rows.
+  const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.43, side: THREE.DoubleSide });
+  mat.color.setScalar(1.04);
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aFan; uniform float uTime; uniform float uHype; uniform vec2 uGrid;\nfloat gWave, gJump;')
+      .replace('#include <common>', '#include <common>\nattribute vec4 aFan; uniform float uTime; uniform float uHype; uniform vec2 uGrid; uniform vec4 uTrim[' + trim.length + '];\nfloat gWave, gJump; vec2 fanUV;')
       .replace('#include <uv_vertex>', `#include <uv_vertex>
-        float wv = fract(uTime / 16.0 - aFan.z);
+        vec3 timing = aFan.yzw * (1.0 / 255.0);
+        float wv = fract(uTime / 16.0 - timing.y);
         gWave = step(wv, 0.06);                                                    // the wave: a stretch of the bowl that stands up and cheers while it passes
-        gJump = sin(uTime * (5.0 + aFan.w * 2.5) + aFan.y * 6.2831);              // each fan jumps in its own time
-        float armsUp = max(gWave, uHype > 0.5 ? step(0.0, sin(uTime * (2.2 + aFan.w) + aFan.y * 6.2831)) : 0.0);
+        gJump = sin(uTime * (5.0 + timing.z * 2.5) + timing.x * 6.2831);              // each fan jumps in its own time
+        float armsUp = max(gWave, uHype > 0.5 ? step(0.0, sin(uTime * (2.2 + timing.z) + timing.x * 6.2831)) : 0.0);
         float cellIdx = aFan.x * 2.0 + armsUp;
         vec2 cr = vec2(mod(cellIdx, uGrid.x), floor(cellIdx / uGrid.x));
-        vMapUv = vec2((cr.x + uv.x) / uGrid.x, 1.0 - (cr.y + 1.0 - uv.y) / uGrid.y);`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n        transformed.y += gWave * 0.05 + uHype * max(gJump, 0.0) * 0.1;');
+        vec4 rect = uTrim[int(cellIdx)];
+        fanUV = rect.xy + uv * rect.zw;
+        vMapUv = vec2((cr.x + fanUV.x) / uGrid.x, 1.0 - (cr.y + 1.0 - fanUV.y) / uGrid.y);`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n        transformed.xy = vec2(fanUV.x - 0.5, fanUV.y);\n        transformed.x += 0.018 * fanUV.y * armsUp * gJump;\n        transformed.y += gWave * 0.05 + uHype * max(gJump, 0.0) * 0.1;');
   };
   mat.customProgramCacheKey = () => 'stadium-crowd';
   const mesh = new THREE.InstancedMesh(geo, mat, n), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3(), v = new THREE.Vector3();
-  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Uint8Array(n * 3), 3, true);
   // The shader can raise a fan by 0.15 local units during a jump.
   // Include that movement in the bounds used by both visibility paths.
   geo.computeBoundingBox();
   geo.boundingBox.max.y += 0.15;
+  geo.boundingBox.min.x -= 0.018; geo.boundingBox.max.x += 0.018;   // sway with raised scarf
   geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere());
-  const c = new THREE.Color(), bounds = new THREE.Box3(), point = new THREE.Vector3();
+  const bounds = new THREE.Box3(), point = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
     if ((i & 255) === 0 && sliceOver()) yield;
-    const [x, y, z, yaw, sz] = P[i]; q.setFromAxisAngle(e, yaw); s.set(W * sz, H * sz, 1); v.set(x, y - foot * sz, z);
-    bounds.expandByPoint(point.set(x - s.x / 2, v.y, z - s.x / 2));
-    bounds.expandByPoint(point.set(x + s.x / 2, v.y + s.y * 1.15, z + s.x / 2));
-    mesh.setMatrixAt(i, M.compose(v, q, s)); fan.set(A[i], i * 4); const k = 0.82 + R() * 0.22; c.setRGB(k, k, k); mesh.setColorAt(i, c);
+    const o = i * stride, x = P[o], y = P[o + 1], z = P[o + 2], sz = P[o + 4];
+    q.setFromAxisAngle(e, P[o + 3]); s.set(W * sz, H * sz, 1); v.set(x, y - foot * sz, z);
+    bounds.expandByPoint(point.set(x - s.x * .518, v.y, z - s.x * .518));
+    bounds.expandByPoint(point.set(x + s.x * .518, v.y + s.y * 1.15, z + s.x * .518));
+    mesh.setMatrixAt(i, M.compose(v, q, s));
+    // ID is exact. Timing and the per-seat light tint take one byte each.
+    const k = (0.82 + R() * 0.22) / 1.04;
+    fan[i * 4] = P[o + 5];
+    for (let j = 1; j < 4; j++) fan[i * 4 + j] = Math.round(P[o + 5 + j] * 255);
+    mesh.instanceColor.setXYZ(i, k, k, k);
   }
   // Positions in the instance matrix are rounded to float32 metres.
   mesh.boundingBox = bounds.expandByScalar(.002);
@@ -76,7 +95,9 @@ export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense }) {
   mesh.instanceMatrix.needsUpdate = true; mesh.frustumCulled = true; mesh.name = 'stadium-crowd'; mesh.castShadow = false; mesh.receiveShadow = false;
   mesh.onBeforeRender = () => { U.uTime.value = performance.now() / 1000; U.uHype.value = crowdState.hype; };
   img.src = URL_PNG;
-  crowdState.seats = []; for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 240))) crowdState.seats.push([P[i][0], P[i][1] + 1.2, P[i][2]]);
+  crowdState.seats = [];
+  const gap = stride * Math.max(1, Math.floor(n / 240));
+  for (let o = 0; o < P.length; o += gap) crowdState.seats.push([P[o], P[o + 1] + 1.2, P[o + 2]]);
   mesh.userData.tris = n * 2;
   return mesh;
 }
