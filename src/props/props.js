@@ -1,3 +1,4 @@
+import { parasol, lounger, lidoKiosk } from './beach-furniture.js';
 import { blocksThroughRoad } from './parking-clearance.js';
 import { compactParked } from './parked-buffers.js';
 import { DETAIL_ON } from '../render/detail-tex.js';
@@ -1286,57 +1287,13 @@ const MATS = {
   poster: posterMaterial(),   // the billboards: the red channel of the instance colour says which advert
 };
 
-// Beach (Mondello lido and the other sand strips): striped umbrella, sunbed, summer kiosk
+// Beach furniture shares the existing atlas, materials and physical profiles.
 {
-  const um = new MB(), pole = C('#e9e6dc');
-  um.prism(0, 0, 0, 2.3, 0.025, 0.025, 4, pole);
-  const apex = [0, 2.55, 0], rr = 1.45, n = 8;
-  for (let i = 0; i < n; i++) {
-    const a0 = i / n * TAU + 0.2, a1 = (i + 1) / n * TAU + 0.2, k = i % 2 ? 0.42 : 1;
-    um.face(WHITE, [apex, [Math.cos(a0) * rr, 2.05, Math.sin(a0) * rr], [Math.cos(a1) * rr, 2.05, Math.sin(a1) * rr]].reverse(), k);
+  for(const [name,build] of [['beach_umbrella',parasol],['sunbed',lounger],['kiosk',lidoKiosk]]){
+    const mesh=new MB();
+    build(mesh,DETAIL_ON);
+    def(name,mesh,{tint:true,dbl:true});
   }
-  def('beach_umbrella', um, { tint: true, dbl: true });
-  const sb = new MB(), fr = C('#f1eee6');
-  sb.box(-0.32, 0.2, -0.45, 0.32, 0.27, 0.5, fr, 0.8, 1, false);                  // mattress
-  sb.face(fr, [[-0.32, 0.27, -0.45], [0.32, 0.27, -0.45], [0.32, 0.62, -0.78], [-0.32, 0.62, -0.78]], 0.95);   // back rest
-  def('sunbed', sb, { tint: true, dbl: true });
-  const ks = new MB();   // lido kiosk: pale box with a striped awning over the hatch
-  const boards = C('#eadfc6');
-  if (DETAIL_ON) {
-    ks.ctr = [0,1.25,0];
-    for (let i=0;i<10;i++) {
-      const y=i*.25, k=(.76+.024*i)*(i%2 ? 1 : .91);
-      for (const z of [-1.2,1.2]) ks.face(boards,[[-1.6,y,z,k*.82],[1.6,y,z,k*.82],[1.6,y+.25,z,k],[-1.6,y+.25,z,k]]);
-      for (const x of [-1.6,1.6]) ks.face(boards,[[x,y,-1.2,k*.82],[x,y,1.2,k*.82],[x,y+.25,1.2,k],[x,y+.25,-1.2,k]]);
-    }
-    ks.ctr = null;
-  } else ks.box(-1.6, 0, -1.2, 1.6, 2.5, 1.2, boards, .75, 1);
-  ks.box(-1.7, 2.5, -1.3, 1.7, 2.65, 1.3, C('#b5654a'), 0.8, 1, DETAIL_ON);
-  ks.box(-1.1, 0.95, 1.2, 1.1, 1.75, 1.23, C('#2c2b2e'), 1, 1, false);               // hatch
-  ks.box(-1.2, 0.9, 1.2, 1.2, 0.98, 1.6, C('#8b7455'), 0.9, 1, false);                // counter
-  for (let i = 0; i < 6; i++) { const x0 = -1.5 + i * 0.5, x1 = x0 + 0.5; ks.face(WHITE, [[x0, 2.25, 1.2], [x1, 2.25, 1.2], [x1, 1.95, 1.9], [x0, 1.95, 1.9]], i % 2 ? 0.45 : 1); }
-  if (DETAIL_ON) {
-    const trim = C('#25565a');
-    for (const x of [-1.55,1.55]) for (const z of [-1.16,1.16]) ks.box(x-.06,0,z-.06,x+.06,2.5,z+.06,trim,.65,1,false);
-    for (const x of [-1.11,0,1.11]) ks.box(x-.033,.98,1.23,x+.033,1.8,1.28,trim,.8,1,false);
-    ks.box(-1.18,1.75,1.2,1.18,1.83,1.31,trim);
-    // Shelves and backlit bottles below the awning, on the same mesh.
-    const glass = ['#6a9c89','#c78944','#b34535','#9aafbc'].map(C);
-    for (let row=0;row<2;row++) {
-      const y = 1+row*.36;
-      ks.face(C('#997d54'),[[-1.1,y,1.24],[1.1,y,1.24],[1.1,y+.032,1.24],[-1.1,y+.032,1.24]]);
-      for (let i=0;i<14;i++) {
-        if ((i+row*3)%9===4) continue;
-        const x = (i-6.5)*.15, h = y+.18+.075*hash3(row,i,2);
-        ks.face(glass[(i+row)%4],[[x-.05,y+.032,1.24,.6],[x+.05,y+.032,1.24,.6],[x+.05,h,1.24],[x+.02,h+.055,1.24],[x-.02,h+.055,1.24],[x-.05,h,1.24]]);
-      }
-    }
-    for (let i=0;i<6;i++) {
-      const x = -1.5+i*.5;
-      ks.face(i%2 ? trim : WHITE,[[x,1.82,1.9],[x+.5,1.82,1.9],[x+.5,1.95,1.9],[x,1.95,1.9]]);
-    }
-  }
-  def('kiosk', ks, { tint: true, dbl: true });
 }
 
 if (DETAIL_ON) finishFurniture(MODELS);
@@ -2115,6 +2072,7 @@ const ZONE_DIST = { viaLib: 850, sacco: 900, resut: 1000, fiera: 1000, politeama
   valdesi: 1300, uditore: 1300, rigano: 1300, periph: 1400, vsr: 1400, medaglie: 1400, cepsga: 1400, rural: 3200, favorita: 2600, porto: 1800, brin: 1800, acquasanta: 1200, arenella: 1300, tn: 1300 };
 const ZONE_CARS = { rural: 0.3, favorita: 0.4, porto: 0.5, brin: 0.4, lido: 1.25, mondello: 1.25, viaLib: 1.3, sacco: 1.2, zen: 0.9, sferra: 1.1, villabate: 1.15, monrealeOld: 1.3, monreale: 1.2, isola: 1.0, bellolampo: 0.5, belmonte: 1.25, capaci: 1.1, borgata: 0.9 };
 const CAFE_OUT = { viaLib: 0.85, lido: 0.9, mondello: 0.9, politeama: 0.8, valdesi: 0.7, sferra: 0.7, villabate: 0.6, monrealeOld: 0.5, monreale: 0.4, isola: 0.6, bellolampo: 0.2, belmonte: 0.4, capaci: 0.5, borgata: 0.3 };   // share of cafes with tables outside
+const LIDO_UMB = ['#ffcb23','#ffce32','#f6b928','#ffd734','#f5b92c','#f7c030'];
 const BEACH_UMB = ['#e8e4d8', '#2f6fb0', '#d9482a', '#e6c040', '#2a8a8a', '#f2f2ee', '#d9588a', '#1f4f8a'];
 
 // ------------------------------------------------------------------ building index (exact point test + nearest wall)
@@ -4251,11 +4209,17 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
           const x = (alongX ? a : b) + RF(-0.4, 0.4), z = (alongX ? b : a) + RF(-0.4, 0.4);
           if (!inBounds(x, z) || !inPoly(pts, x, z) || inB(x, z) || asphalt(x, z) || occHit(x, z, 1.2)) continue;
           const y = groundY(x, z);
-          put('beach_umbrella', x, y, z, RF(0, TAU), RF(0.95, 1.12), C(pickF(BEACH_UMB))); st.umbrellas++;
-          const base = alongX ? 0 : Math.PI / 2, sc = C(pickF(['#f1eee6', '#f1eee6', '#e6d9b8', '#cfe3ee']));
+          const lido=packed || zn==='valdesi';
+          put('beach_umbrella', x, y, z, RF(0, TAU), RF(0.95, 1.12), C(pickF(lido ? LIDO_UMB : BEACH_UMB))); st.umbrellas++;
+          // Pair the loungers across the pole, not end-to-end. At Mondello
+          // use the local seaward normal from job-pedalo. Preserve seed order.
+          const base=lido ? Math.atan2(.888,-.46) : alongX ? 0 : Math.PI/2;
+          const sc=C(pickF(['#f1eee6', '#ffffff', '#e6d9b8', '#cfe3ee']));
           for (const side of [-1, 1]) {
-            const sx = x + (alongX ? 0 : side * 0.95), sz = z + (alongX ? side * 0.95 : 0);
-            put('sunbed', sx, groundY(sx, sz), sz, base + RF(-0.25, 0.25), 1, sc); st.sunbeds++;
+            const sx=x+side*.95*Math.cos(base), sz=z-side*.95*Math.sin(base), rot=base+RF(-.15,.15);
+            const sy=groundY(sx,sz);
+            if(!inPoly(pts,sx,sz) || (sy<1 && S.isLand && !S.isLand(sx,sz)) || asphalt(sx,sz) || inB(sx,sz))continue;
+            put('sunbed',sx,sy,sz,rot,1,sc); st.sunbeds++;
           }
           occAdd(x, z, 1.4);
         }
@@ -4922,7 +4886,7 @@ export function buildProps(ctx) {
       sideZebras: t.sideZebras || [],   // the zebras at the mouths of side streets (src/roads/streets.js sideZebrasIter, made with the tile's paint)
       asphaltN: round.map(o => o.data.streets && o.data.streets.asphalt).filter(Boolean),   // the neighbours' asphalt: a road just over the tile border is not in the tile's own layer
       roads: d.roads, hotRoads: d.roads.concat(nroads), curbs: st.curbs || [], asphalt: st.asphalt || [], paving: st.paving || [], raised: (st.raised || []).concat(st.median || []), green: (st.green || []).concat(st.verge || []),
-      sand: sandRings(d),
+      sand: sandRings(d), isLand: W?.manifest && W.isLand,
       fences: null, fenceIn: d.fences || [], fenceCtx: d, woods: t.woodTrees || null, areas: d.areas || [], den, carCap: Math.round(420 * den), treeCap: Math.round(420 * den), megaCap: 10,
     };
   }
