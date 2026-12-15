@@ -20,7 +20,7 @@ check() {
     echo "fail $name ($logs/$name.log)" >&2
   fi
 }
-for n in boat-view sky-stream building-villas stop-weeds building-vaults building-coast building-roof-kit forecourts market-models market-routes pool-transfer river-strip vehicle-detail vehicle-screen-lod vehicle-surface street-body wheel-motion atlas-mips balcony-detail newbookclub newbookclub-atlas; do
+for n in harbour-dock boat-view sky-stream building-villas stop-weeds building-vaults building-coast building-roof-kit forecourts market-models market-routes pool-transfer river-strip vehicle-detail vehicle-screen-lod vehicle-surface street-body wheel-motion atlas-mips balcony-detail newbookclub newbookclub-atlas; do
  check "$n" node tools/tests/$n.mjs
 done
 check crowd-wardrobe node tools/tests/crowd-wardrobe.mjs
@@ -55,7 +55,7 @@ check planting-mask node tools/tests/planting-mask.mjs
 check planting-street tools/release/withbrowser.sh node tools/tests/planting-street.mjs "$build"
 check cabin-view tools/release/withbrowser.sh node tools/tests/cabin-view.mjs
 check cabin-cameras tools/release/withbrowser.sh node tools/bench/cabin-cameras.mjs "$build"
-for n in ship beach-furniture lamp-hardware pedalo-geometry festino-cart furniture-atlas; do
+for n in remote-sheet ship beach-furniture lamp-hardware pedalo-geometry festino-cart furniture-atlas; do
  check "$n" tools/release/withbrowser.sh node tools/build/$n-smoke.mjs
 done
 check parked-buffers node tools/tests/parked-buffers.mjs
@@ -77,6 +77,7 @@ for n in driver-compose garage-friends; do check "$n" tools/release/withbrowser.
 check mask-candidates node tools/bench/mask-candidates.mjs
 check vehicle-art tools/release/withbrowser.sh node tools/tests/vehicle-art-generators.mjs
 check tape-collection tools/release/withbrowser.sh node tools/bench/tape-collection.mjs "$build"
+check packaged-art node tools/tests/packaged-art.mjs "$build"
 check asphalt-pack node tools/tests/asphalt-pack.mjs
 check asphalt-views tools/release/withbrowser.sh node tools/bench/asphalt-views.mjs "$@"
 check loading-preview tools/release/withbrowser.sh node tools/tests/loading-preview.mjs
