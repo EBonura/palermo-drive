@@ -839,7 +839,11 @@ export function createPedestrians(env) {
   const bestHeading = (x, z, base, offs, maxd, pk) => {
     let best = base + Math.PI, bs = 0.4;
     for (const o of offs) {
-      const a = base + o, r = run(x, z, a, maxd), s = r - runPen * pk - Math.abs(o) * 0.25 + Math.random() * 1.3;
+      // One draw per direction, including rejected ones. Even a completely clear
+      // ray cannot beat this bound (all street penalties are non-negative).
+      const turn = Math.abs(o) * 0.25, bonus = Math.random() * 1.3;
+      if (maxd - turn + bonus <= bs) continue;
+      const a = base + o, r = run(x, z, a, maxd), s = r - runPen * pk - turn + bonus;
       if (r >= 1.5 && s > bs) { bs = s; best = a; }
     }
     return best;
