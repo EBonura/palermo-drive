@@ -9,24 +9,39 @@ function paint(size, draw) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 export const handArt = () => paint(128, g => {   // an open hand, palm out, fingers up: the outline is drawn first and fat, then everything is filled over it
-  const parts = [[44, 70, 44, 24], [57, 70, 57, 14], [70, 70, 72, 18], [82, 74, 88, 30], [44, 86, 20, 62]];
-  g.lineCap = g.lineJoin = 'round';
-  for (const [col, extra] of [['#3a1c12', 9], ['#f2b98c', 0]]) {
-    g.strokeStyle = g.fillStyle = col;
-    for (const [x0, y0, x1, y1] of parts) { g.lineWidth = 13 + extra; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
-    g.beginPath(); g.ellipse(64, 82, 27 + extra / 2, 25 + extra / 2, 0, 0, Math.PI * 2); g.fill();
-    g.fillRect(50 - extra / 2, 92, 30 + extra, 24 + extra / 2);
-  }
-  g.fillStyle = '#e02f4a'; g.fillRect(46, 110, 38, 14);   // a red cuff
+  const palm = new Path2D('M46 112 Q46 103 37 95 L12 65 C5 54 15 47 24 54 L37 65 L31 26 C30 15 44 13 46 24 L51 51 L51 14 C51 3 65 3 66 14 L67 51 L72 17 C74 7 87 10 86 20 L82 54 L92 32 C97 22 109 29 105 39 L95 75 Q94 89 84 99 L83 112 Z');
+  const skin = g.createLinearGradient(40,15,82,106);
+  skin.addColorStop(0,'#ffe0af'); skin.addColorStop(.64,'#f5b885'); skin.addColorStop(1,'#df804f');
+  g.lineCap=g.lineJoin='round';
+  g.lineWidth=9; g.strokeStyle='#341b20'; g.stroke(palm);
+  g.fillStyle=skin; g.fill(palm);
+  g.strokeStyle='#b96243'; g.lineWidth=3;
+  g.stroke(new Path2D('M38 66 Q58 72 57 91 M51 62 Q65 55 81 64 M66 83 Q75 83 82 76'));
+  g.strokeStyle='#fff0c0';g.lineWidth=4;
+  g.stroke(new Path2D('M16 59 L29 72 M37 26 L39 40 M57 14 L57 31 M78 18 L76 33 M98 33 L93 44'));
+  g.fillStyle='#341b20';g.fillRect(40,103,50,23);
+  g.fillStyle='#e02f4a';g.fillRect(44,107,42,15);
+  g.fillStyle='#ffb063';g.fillRect(44,110,42,4);
 });
-const starArt = () => paint(128, g => {
-  const burst = (r0, r1, col) => { g.fillStyle = col; g.beginPath(); for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10, r = i % 2 ? r0 : r1; g.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } g.fill(); };
-  burst(30, 62, '#e02f4a'); burst(24, 50, '#ffd83d'); burst(14, 28, '#fff8e0');
+const starArt = () => paint(128,g=>{
+  const burst=(r0,r1,col)=>{
+    g.fillStyle=col;g.beginPath();
+    for(let i=0;i<24;i++){
+      const a=i*Math.PI/12, r=i%2?r0:r1*(i%6===0?1:i%4===0?.9:.77);
+      g.lineTo(64+Math.cos(a)*r,64+Math.sin(a)*r);
+    }
+    g.closePath();g.fill();
+  };
+  burst(32,63,'#a42137'); burst(30,59,'#ff5531');
+  burst(25,50,'#ffcf37'); burst(16,33,'#fff9df');
+  for(const [x,y,r] of [[19,37,4],[30,92,3],[99,24,3],[107,97,5],[90,110,2]]){
+    g.fillStyle='#ffdb5c';g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+  }
 });
 
 export function createSlap({ scene, camera }) {
   const plane = (map, size) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.05, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.05, depthWrite: false, depthTest: false, side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false }));
     m.visible = false; m.frustumCulled = false; m.renderOrder = 6; scene.add(m); return m;
   };
   const hand = plane(handArt(), 1.15), star = plane(starArt(), 1.5);

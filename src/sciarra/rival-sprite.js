@@ -11,11 +11,11 @@ export function createRivalSprite({ scene, camera, look, onReady, sunAt = null }
   const canvas = Object.assign(document.createElement('canvas'), { width: FRAME * CELLS, height: FRAME });
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
   const geo = new THREE.PlaneGeometry(SIZE, SIZE).translate(0, SIZE / 2 - PIVOT, 0), uv = geo.attributes.uv;
-  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, toneMapped: false });
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 3; mesh.position.y = PIVOT; mesh.name = 'sfida_rival';
   const root = new THREE.Group(); root.add(mesh); root.visible = false; scene.add(root);
   // its shadow: the same quad and cell laid on the ground away from the sun, as the crowd's and the player's are (src/streetlife/pedestrians.js SIL); the street person it stands in for is drawn at size 0 and casts none
-  const sil = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, color: 0x0d0a0f, transparent: true, opacity: 0.36, alphaTest: 0.08, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+  const sil = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, color: 0x0d0a0f, transparent: true, opacity: 0.36, alphaTest: 0.08, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
   sil.matrixAutoUpdate = false; sil.frustumCulled = false; sil.visible = false; sil.renderOrder = 1; sil.name = 'sfida_rival_shadow'; scene.add(sil);
   const silOn = !!sunAt && new URLSearchParams(location.search).get('pedshadow') !== 'blob';
   let gone = false, ready = false, cell = -1, flip = null;
