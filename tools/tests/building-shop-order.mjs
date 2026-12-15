@@ -85,6 +85,7 @@ try {
         continue;
       }
       if (j+200 === LID.g_sub && id !== pixels[p+1]) throw Error('Suburban shop drift');
+      if (i >= 2 && GROUP_SPAN[j][1] === 4 && id === pixels[p-8]) throw Error('Alternating trades at ' + i);
       if (i && id === pixels[p - 4]) counts.current++;
       if (i && pixels[p + 1] === pixels[p - 3]) counts.old++;
       block.add(id);
@@ -99,6 +100,36 @@ try {
   assert.equal(result.current, 0);
   assert.equal(result.other, 0);
   console.log('Shopfront ordering', result);
+  // Shader ordering only applies if the street builder passes a group.
+  // Exercise the actual merged strips, including some recessed shops.
+  const tiles = ['-3_-2','-3_-1','-5_-2','-9_-18','-2_-2','-6_-13','-6_-14','0_0','6_4','-8_-19','-6_-18','-2_-1'];
+  const rows = await page.evaluate(data => {
+    const { LID, buildBuildingsIter } = walls;
+    let mixed = 0, singles = 0, copies = 0;
+    for (const tile of data) {
+      tile.buildings = tile.buildings.filter(b => b.t !== 'roof');
+      const it = buildBuildingsIter({ skip: new Set() }, tile, undefined, { detail:'off' });
+      let step;
+      do { step = it.next(); } while (!step.done);
+      step.value.traverse(o => {
+        const a = o.geometry?.attributes;
+        if (!a?.aLayer) return;
+        for (let i = 0; i < a.aLayer.count; i+=4) {
+          const layer = a.aLayer.getX(i);
+          const count = Math.round(a.uv.getX(i+1) - a.uv.getX(i));
+          if (layer === LID.pwg && count > 1) mixed++;
+          if (layer === LID.pw_shop || layer === LID.g_shop_o) {
+            if (count === 1) singles++;
+            if (count > 1) copies += count-1;
+          }
+        }
+      });
+    }
+    return { mixed, singles, copies };
+  }, tiles.map(key => JSON.parse(readFileSync(root+'world/tiles/'+key+'.json'))));
+  assert.ok(rows.mixed > 0 && rows.singles > 0);
+  assert.equal(rows.copies, 0);
+  console.log('Ground-floor strips',rows);
 } finally {
   await browser.close();
 }

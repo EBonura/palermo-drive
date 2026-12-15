@@ -119,13 +119,19 @@ function atlasMaterial(tex, cutout) {
         float lay = floor(vLayer + 0.5);
         if (lay >= 200.0) {
           vec2 gp = uGrp[int(lay - 200.0)];
-          // Four or eight distinct shops per block. Odd strides and even
-          // offsets keep neighbours different even at block boundaries.
-          if (gp.y < 0.0) {
+          if (gp.y == -4.0) {
+            // Keep the two pairs in their own half of every four-bay block.
+            // Reverse each pair independently, so a trade can never repeat
+            // after just one neighbour, even across block boundaries.
             int bay = int(floor(vTileUv.x));
-            int block = bay >> (gp.y == -8.0 ? 3 : 2);
+            int flip = (bay >> (2 + ((bay >> 1) & 1))) & 1;
+            lay = gp.x + float((bay & 3) ^ flip);
+          } else if (gp.y == -8.0) {
+            // Preserve the established suburban sequence.
+            int bay = int(floor(vTileUv.x));
+            int block = bay >> 3;
             int stride = 3 + ((block >> 1) & 2);
-            lay = gp.x + float((bay * stride + block * 2) & (int(-gp.y) - 1));
+            lay = gp.x + float((bay * stride + block * 2) & 7);
           } else if (gp.y == 1.0) {
             lay = gp.x;
           } else {
