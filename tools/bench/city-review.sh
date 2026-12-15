@@ -23,7 +23,8 @@ check() {
 for n in building-coast building-roof-kit forecourts market-models market-routes pool-transfer river-strip vehicle-detail vehicle-screen-lod vehicle-surface street-body wheel-motion atlas-mips balcony-detail newbookclub newbookclub-atlas; do
  check "$n" node tools/tests/$n.mjs
 done
-for n in building-estates cloud-weather far-vegetation hills-rock landmark-skyline scrub-atlas sea-surface sports-grounds wind-litter discarica-scene garden-surfaces terraces storefronts magione-stage rave-stops peripheral-landmarks; do
+check crowd-wardrobe node tools/tests/crowd-wardrobe.mjs
+for n in crowd-dyes building-workshops pub-pickups building-estates cloud-weather far-vegetation hills-rock landmark-skyline scrub-atlas sea-surface sports-grounds wind-litter discarica-scene garden-surfaces terraces storefronts magione-stage rave-stops peripheral-landmarks; do
  check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs
 done
 for n in freight marina ramps tram wall-paint bridge-index expressway roadworks tour-shops; do

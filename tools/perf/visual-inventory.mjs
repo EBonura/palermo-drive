@@ -49,7 +49,11 @@ try {
     const cards = {}, owners = new Map();
     for (const [id,m] of Object.entries(census.PROP_MODELS)) {
       const model = props[id] = {material:m.mat, furniture:!!m.finish, triangles:[], buffers:[]};
-      for (const g of [m.geo,m.lo,m.lo2]) {
+      // A painted post shares six projected-size slots across three
+      // unique meshes. Audit each mesh once per design, including its UVs.
+      const levels = m.streetLevels ? new Set(m.streetLevels) : [m.geo,m.lo,m.lo2];
+      if (m.palette && levels.size !== 3) throw Error('Missing post tier '+id);
+      for (const g of levels) {
         if (!g) continue;
         const pos = g.attributes.position;
         model.triangles.push((g.index || pos).count/3);
