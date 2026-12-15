@@ -16,7 +16,7 @@ import { STYLE_FIX, ovestLook } from '../city/height-fix-ovest.js';
 import { NIGHT } from '../environment/daynight.js'; // [day/night] shared uniform: share of lit windows (0 by day)
 import { ZONES, zoneAt, floorsAt, applyDistrictHeights } from '../city/districts.js';
 import { PUB_ROUTES } from '../streetlife/pub-routes.js';
-import { T, LAYERS, LID, GROUP_SPAN, GMAP, UPGRP, paintLayer, releaseLayerCanvases } from './atlas-layers.js';   // the painters of the wall atlas (they run in the work pool's workers too)
+import { PLINTH_RAILS, T, LAYERS, LID, GROUP_SPAN, GMAP, UPGRP, paintLayer, releaseLayerCanvases } from './atlas-layers.js';   // the painters of the wall atlas (they run in the work pool's workers too)
 import { PHOTO_COL } from './photo-colours.js';
 import { SCHOOL_IDS } from './schools-ids.js';   // the buildings of the school plots: school ground floors (src/landmarks/lmc-schools.js)
 import { MIPS, newMips, mipLayer, flipInto, applyAtlasChunk } from './atlas-task.js';
@@ -1243,15 +1243,23 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           clut(HABIT.old, cx, cz, yt, rt, w2, dp, true, true, yFloor);
           stats.balconies++;
         }
-        function pwBalc(t, yFloor, w2, dp, rl0, top, sl0, sr0) {   // a deep post-war balcony: slab front, soffit and the floor (it was the first floor's only, but a camera above sees them all: the owner, 8 Dec 2026); rail on the front and on the sides that are not against a neighbouring balcony, 8 to 12 triangles
+        function pwBalc(t, yFloor, w2, dp, rl0, top, sl0, sr0) {   // a deep post-war balcony: slab front, soffit and the floor (it was the first floor's only, but a camera above sees them all: the owner, 8 Dec 2026); rail on the front and on the sides that are not against a neighbouring balcony, 6 to 16 triangles
           if (pubSign(t, yFloor, w2)) return;
           if (w2 < 0.8) return;
           const cx = ax + dx * t, cz = az + dz * t, th = 0.17, yb = yFloor + 0.08, yt = yb + th, px0 = cx - ux * w2, pz0 = cz - uz * w2, px1 = cx + ux * w2, pz1 = cz + uz * w2;
           const qx0 = px0 + nx * dp, qz0 = pz0 + nz * dp, qx1 = px1 + nx * dp, qz1 = pz1 + nz * dp, sl = B.slab, LB = L.blank;
-          dbuf.panel(qx0, qz0, qx1, qz1, yb, yt, 1, .1, .85, .95, nx, nz, LB, sl);
+          // A continuous kerb wraps down over the soffit, closing the
+          // formerly open ends with the existing rail quads. Open ironwork
+          // keeps a separate stone fascia and street-level end faces.
+          const wraps = PLINTH_RAILS.has(rl0);
+          if (!wraps) {
+            dbuf.panel(qx0, qz0, qx1, qz1, yb, yt, 1, .1, .85, .95, nx, nz, LB, sl);
+            if (top && sl0) dbuf.panel(px0, pz0, qx0, qz0, yb, yt, .3, .1, .8, .9, -ux, -uz, LB, sl);
+            if (top && sr0) dbuf.panel(px1, pz1, qx1, qz1, yb, yt, .3, .1, .8, .9, ux, uz, LB, sl);
+          }
           dbuf.slab(px0, pz0, px1, pz1, qx1, qz1, qx0, qz0, yb, .5, -1, LB, sl);
           dbuf.slab(px0, pz0, px1, pz1, qx1, qz1, qx0, qz0, yt, 1, 1, LB, sl);
-          const rl = L[rl0], rc = rl0 === 'rail_s' ? sl : white, rb = yt, rt = yt + 1.0, ins = 0.05, rx0 = qx0 - nx * ins, rz0 = qz0 - nz * ins, rx1 = qx1 - nx * ins, rz1 = qz1 - nz * ins, wu = w2 * 2 / 1.6, du = dp / 1.6;
+          const rl = L[rl0], rc = rl0 === 'rail_s' ? sl : white, rb = wraps ? yb : yt, rt = yt + 1.0, ins = wraps ? 0 : 0.05, rx0 = qx0 - nx * ins, rz0 = qz0 - nz * ins, rx1 = qx1 - nx * ins, rz1 = qz1 - nz * ins, wu = w2 * 2 / 1.6, du = dp / 1.6;
           dc.r.panel(rx0, rz0, rx1, rz1, rb, rt, wu, 1, 1, 1, nx, nz, rl, rc);
           if (sl0) dc.r.panel(px0 + ux * ins, pz0 + uz * ins, rx0 + ux * ins, rz0 + uz * ins, rb, rt, du, 1, 1, 1, -ux, -uz, rl, rc);
           if (sr0) dc.r.panel(px1 - ux * ins, pz1 - uz * ins, rx1 - ux * ins, rz1 - uz * ins, rb, rt, du, 1, 1, 1, ux, uz, rl, rc);

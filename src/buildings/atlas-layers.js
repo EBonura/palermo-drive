@@ -692,10 +692,26 @@ function acUnit(g, x, y) {
 
 // Rail strips repeat across the entire floor. Plants are placed by bay in
 // the window painters and balcony clutter, never tiled with the parapet.
+// These railing textures have a continuous opaque plinth at least 42 px
+// high. In a 1.17 m strip it can also cover the 17 cm slab edge.
+export const PLINTH_RAILS = new Set(['rail_s', 'rail_c', 'rail_g', 'rail_x', 'rail_r', 'rail_m']);
+
 function parapet(g, r, top, cap) {
   const { box, ramp } = tools(g);
   g.clearRect(0, 0, T, T);
-  box(0, top, T, T - top, '#e9e5db');
+  // Uditore / Leonardo da Vinci Alta. Pale rendered balcony bands with
+  // inset joints, a shadow under the coping and a separate lower fascia.
+  // https://pic.trovacasa.it/image/1900577098/m-c.jpg
+  box(0, top, T, T - top, '#e5ded1');
+  softNoise(g, r, 4, '83,67,45', .17);
+  g.clearRect(0, 0, T, top);
+  for (const x of [16, 144]) {
+    box(x, top + 12, 2, 196 - top, '#59472f38');
+    box(x + 2, top + 14, 2, 194 - top, '#fff9e586');
+  }
+  ramp(0, 199, T, 9, '#eadfca00', '#fff8eeaa');
+  box(0, 208, T, 6, '#755b4899');
+  ramp(0, 214, T, 42, '#d2c6ad', '#b0a38d');
   slabEdge(g, 0, top, T, 12, '#f6f3ea');
   ramp(0, top + 12, T, 66, '#49332552', '#49332500');
   ramp(0, 217, T, 39, '#52352400', '#52352433');
@@ -953,7 +969,7 @@ layer('rail_m', (g, r) => {   // white aluminium posts and three tubes
   for (const x of [0, 128]) box(x, 196, 12, 38, '#7c817c');
   g.fillStyle = '#d8dad6';
   for (let x = 0; x < T; x += 128) g.fillRect(x, 20, 10, T - 20);
-  g.fillStyle = '#e4e1d8'; g.fillRect(0, 226, T, 30); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 226, T, 4);
+  ramp(0, 212, T, 44, '#e4e1d8', '#b7ae9f'); box(0, 212, T, 4, '#59493688');
 });
 layer('rail_x', (g, r) => {   // painted iron lattice (ringhiera a losanghe) over a low kerb
   g.clearRect(0, 0, T, T); g.fillStyle = '#2c2c30'; g.strokeStyle = '#2c2c30'; g.fillRect(0, 12, T, 9); g.fillRect(0, 196, T, 8); g.lineWidth = 4;
