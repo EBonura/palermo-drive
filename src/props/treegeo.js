@@ -209,8 +209,18 @@ class Mini {
     const r = rnd(seed), { P, F } = ico(LO ? 0 : (o.detail ?? 0)), jit = o.jit ?? 0.34, flat = o.flat ?? 0.6, cols = o.cols || [col], cen = o.cen || c, R = o.R || [rx, ry, rz], kLow = o.kLow ?? 0.55, bias = o.bias ?? 0.6, others = o.others || [];
     const V = P.map(p => { const j = 1 + (r() - 0.5) * jit; return [p[0] * j, p[1] * j, p[2] * j]; });
     const at = p => [c[0] + p[0] * rx, c[1] + p[1] * (p[1] < 0 ? ry * flat : ry), c[2] + p[2] * rz];
+    // Let sunlight wrap across a clump even when it has only 20 faces.
+    // Share the local and canopy normals at corners, retaining the original
+    // face winding, colour variation and seeded distribution of leaf cards.
+    const points = V.map(p => {
+      const v = at(p);
+      const outward = norm([(v[0]-cen[0])/R[0], (v[1]-cen[1])/R[1], (v[2]-cen[2])/R[2]]);
+      v[5] = norm(add(mul(norm(p), 1-bias), mul(outward, bias)));
+      v[3] = 1 + .18*p[1];
+      return v;
+    });
     for (const f of F) {
-      const a = at(V[f[0]]), b = at(V[f[1]]), d = at(V[f[2]]), fc = mul(add(add(a, b), d), 1 / 3);
+      const a = points[f[0]], b = points[f[1]], d = points[f[2]], fc = mul(add(add(a, b), d), 1 / 3);
       let hid = false;
       for (const q of others) { const u = [(fc[0] - q.c[0]) / q.r[0], (fc[1] - q.c[1]) / q.r[1], (fc[2] - q.c[2]) / q.r[2]]; if (dot(u, u) < (o.inside ?? 0.8)) { hid = true; break; } }
       if (hid) { r(); continue; }

@@ -16,7 +16,24 @@ function detailTexture() {
   const g = cv.getContext('2d');
   let s = 12345; const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
   g.fillStyle = '#808080'; g.fillRect(0, 0, N, N);
-  const dab = (x, y, rx, ry, a, v) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.fill(); g.restore(); };
+  const dab = (x, y, rx, ry, a, v) => {
+    g.save(); g.translate(x, y); g.rotate(a);
+    g.fillStyle = `rgb(${v},${v},${v})`;
+    g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.fill();
+    // Opposing leaves and a brighter folded blade. Bake into the existing
+    // single-channel tile so woods and garden shrubs share the same cost.
+    if (rx < 14) {
+      g.beginPath();
+      g.ellipse(-rx*.28, -ry*.9, rx*.63, ry*.51, .69, 0, 7);
+      g.fill(); g.beginPath();
+      g.ellipse(rx*.26, ry*.88, rx*.68, ry*.48, -.8, 0, 7);
+      g.fill();
+      const hi = Math.min(255,v+32);
+      g.fillStyle = `rgb(${hi},${hi},${hi})`;
+      g.beginPath(); g.moveTo(-rx,0); g.quadraticCurveTo(0,-ry*1.75,rx,0); g.fill();
+    }
+    g.restore();
+  };
   for (let layer = 0; layer < 3; layer++) {   // big soft patches first, then leaf dabs, then fine specks: three scales so it reads at every distance
     const n = [40, 150, 330][layer], sz = [44, 20, 8][layer], spread = [46, 64, 80][layer];
     for (let i = 0; i < n; i++) {

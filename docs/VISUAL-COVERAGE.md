@@ -1112,3 +1112,6 @@ Packed prop visibility passed 364 transitions on Foro Italico and 592 on Viale, 
 
 ### Driver layers, local 308337a172
 All 200 decoded layers and 60 composed looks matched source hashes in Chrome, including the PNG fallback portrait after an unavailable hashed page. 18 pages total 97,126 bytes vs 539,512 original image bytes. Originals stay deployed for compatibility. Default portrait image bytes 8,080 → 5,848 across six → two images, manifest +2,196 bytes before HTTP compression. No timing claim. Retained sparse arrays 1,223,768 bytes. Packaged art and garage friends passed.
+
+### Release candidate foliage retouch
+Production-mode builds 2f5b9571e2 → b6c1bf90ca. Five matched camera views around Foro Italico (1092, -163) and two model sheets. Crown lighting now interpolates across shared corners, and the existing 256² red channel contains clustered leaf impressions. No additional textures or shader samples. 22 tree variants passed tree-lod before and after, same 466 triangles in the far budget sum and 2152.86 surface area, no reported gaps. Citrus and oleander geometry and area matched. Far vegetation day and night and packaged art passed. Both builds passed tools/release/smoke.mjs. Final driven distances 127 / 80 / 63 m (centre / phone viewport / coast). Chrome phone emulation does not measure actual phone performance.
