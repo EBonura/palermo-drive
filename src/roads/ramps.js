@@ -10,7 +10,7 @@
 // car is parked inside it (src/props/props.js reads the same list, src/roads/ramp-spots.js).
 // ?ramp=x,z,th[,kind][;x,z,th...] puts ramps there instead (screenshots, tests); kind is 'ramp' or 'truck'.
 import * as THREE from 'three';
-import { KINDS, placed, ZONE_BEFORE, ZONE_AFTER } from './ramp-spots.js';
+import { KINDS, placed, workZoneQuery, ZONE_BEFORE, ZONE_AFTER } from './ramp-spots.js';
 import { barrierModel, beaconModel, coneModels, rampModel } from './worksite-models.js';
 import { worksiteAtlas } from './worksite-atlas.js';
 import { hooks } from '../core/core.js';
@@ -218,9 +218,7 @@ export function createRamps(env) {
     return true;
   };
 
-  // the traffic's view of a work zone: one long parked obstacle made of circles (the same fields as a parked car, src/props/props.js parked.near)
-  const obstacles = zones.map(z => { const r = z.zw / 2, c = []; for (let zo = -z.zl / 2 + r; zo <= z.zl / 2 - r + 0.01; zo += r * 1.2) c.push([0, zo, r]); return { x: z.zx, z: z.zz, rot: z.th, st: 0, ramp: true, sp: { L: z.zl, W: z.zw, m: 1e6, c, kind: 'ramp' } }; });
-  function zonesNear(x, z, r, out) { for (const o of obstacles) if (Math.hypot(o.x - x, o.z - z) < r + o.sp.L / 2 + 2) out.push(o); return out.length; }
+  const zonesNear = workZoneQuery(zones);
   let tick = 1;
   function update(dt) {
     dt = Math.min(dt, 0.05);
