@@ -18,34 +18,44 @@
 import { marinaPaint, moored, walkway } from './mondello-boats.js';
 import * as THREE from 'three';
 import { bx, cyl, part, prism, defMat, begin, end, groundY, initShared, noiseDots, RNG, palm } from './lmc-kit.js';
-import { TREE_CLEAR } from '../props/tree-clear.js';
+import { TANKS, paintTank, paintRim } from './roccella-tanks.js';
+import { TREE_CLEAR, WEED_CLEAR } from '../props/tree-clear.js';
 
-// ---- the Roccella depot: [x, y, diameter] in the pixels of the 3x enlargement the positions were read from (crop origin 420,40 of a 1400 x 1000 export of lon 13.398-13.412, lat 38.084-38.094)
-const SX = 0.014 * 87580 / 1400, SZ = 0.01 * 110540 / 1000, X0 = 3218, Z0 = 2401;
-const TANKS = [
-  [810, 845, 120], [688, 905, 110], [630, 985, 120], [845, 900, 110], [785, 965, 120], [720, 1030, 115],
-  [510, 1115, 110], [270, 1100, 80], [200, 1200, 105], [405, 1235, 110], [360, 995, 90],
-  [785, 240, 110], [805, 190, 50], [745, 170, 70],
-  [470, 845, 60], [420, 900, 70], [545, 885, 35], [495, 930, 40], [530, 765, 50], [582, 800, 50],
-  [880, 720, 55], [935, 745, 55], [805, 745, 50], [845, 770, 50], [890, 800, 55], [935, 825, 55],
-  [545, 710, 30], [575, 730, 30], [620, 750, 35], [840, 695, 35],
-].map(([dx, dy, dd]) => ({ x: X0 + (420 + dx / 3) * SX, z: Z0 + (40 + dy / 3) * SZ, d: dd / 3 * SX }));
-const PADS = [6, 7, 8, 9, 10];   // the isolated big tanks that stand on a square of bare brown earth in the aerial
-const DEPOT_C = TANKS.reduce((a, t) => [a[0] + t.x / TANKS.length, a[1] + t.z / TANKS.length], [0, 0]);
-for (const t of TANKS) if (t.d > 12) TREE_CLEAR.push([t.x, t.z, t.d * 0.8]);
+// ---- the Roccella depot
+for (const [i,t] of TANKS.entries()) {
+  TREE_CLEAR.push([t.x,t.z,Math.max(t.r+3,t.r*1.6)]);
+  WEED_CLEAR.push([t.x,t.z,t.r*(i>=6 && i<=10 ? 1.48 : 1.04)]);
+}
 
-const LIDS = {}, LID = (seg) => LIDS[seg] || (LIDS[seg] = new THREE.CircleGeometry(1, seg).rotateX(-Math.PI / 2));
-const tankWalls = () => TANKS.flatMap((t) => { const n = t.d > 16 ? 10 : 6, r = t.d / 2 * 0.98, o = []; for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI, b = (i + 1) / n * 2 * Math.PI; o.push([t.x + Math.cos(a) * r, t.z + Math.sin(a) * r, t.x + Math.cos(b) * r, t.z + Math.sin(b) * r]); } return o; });
+// Reuse one unit shell and lid for each facet count, including the
+// handrail. Individual diameters must not evict the kit's cylinder cache.
+const tankForms = new Map();
+function tankForm(seg) {
+  if (!tankForms.has(seg)) {
+    // CylinderGeometry starts at +Z but CircleGeometry at +X.
+    const shell = new THREE.CylinderGeometry(1,1,1,seg,1,true).translate(0,.5,0);
+    const lid = new THREE.CircleGeometry(1,seg,-Math.PI/2).rotateX(-Math.PI/2);
+    tankForms.set(seg,{shell,lid});
+  }
+  return tankForms.get(seg);
+}
+
+function tankWalls() {
+  const walls = [];
+  for (const {x,z,r,seg} of TANKS) {
+    for (let i=0;i<seg;i++) {
+      const a=i*2*Math.PI/seg, b=(i+1)*2*Math.PI/seg;
+      walls.push([x+Math.sin(a)*r,z+Math.cos(a)*r,x+Math.sin(b)*r,z+Math.cos(b)*r]);
+    }
+  }
+  return walls;
+}
 
 let MATS = false;
 function mats() {
   if (MATS) return; MATS = true; initShared();
-  // the shell of a tank: cream steel in horizontal courses 2.4 m tall, a seam now and then
-  defMat('oeTank', 128, 128, [9, 2.4], (g, w, h) => {
-    g.fillStyle = '#f1ede2'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 260, 2.2, 9801, ['rgba(120,105,80,0.10)', 'rgba(255,255,250,0.12)']);
-    g.fillStyle = 'rgba(70,62,48,0.35)'; g.fillRect(0, h - 3, w, 3); g.fillRect(w - 2, 0, 2, h); g.fillRect(w * 0.5, 0, 1.5, h);
-    const r = RNG(9802); for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(80,60,40,0.10)'; g.fillRect(r() * w, 0, 2 + r() * 4, h); }   // rust streaks
-  });
+  defMat('oeTank',128,256,[1,1],paintTank,{roughness:.76});
+  defMat('oeRim',64,32,[1,1],paintRim,{ alphaTest:.38,side:THREE.DoubleSide,noShadow:true });
   defMat('oeEarth', 64, 64, [6, 6], (g, w, h) => { g.fillStyle = '#b08a64'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 200, 2.4, 9803, ['rgba(80,55,35,0.2)', 'rgba(220,190,150,0.2)']); });
   // the tower (Mapillary 775369833176633): weathered pale beige concrete, a rib down every corner of the shaft, stains under the cap
   defMat('oePale', 128, 128, [10, 2], (g, w, h) => {
@@ -64,14 +74,23 @@ function mats() {
 
 function buildDepot() {
   mats();
-  const gy = (x, z) => groundY(x, z);
-  begin(Math.min(...TANKS.map(t => gy(t.x, t.z))));
-  TANKS.forEach((t, i) => {
-    const y = Math.min(gy(t.x, t.z), gy(t.x + t.d / 2, t.z), gy(t.x - t.d / 2, t.z), gy(t.x, t.z + t.d / 2), gy(t.x, t.z - t.d / 2)) - 0.3, r = t.d / 2, h = Math.max(6, Math.min(14, 0.36 * t.d)), seg = r > 8 ? 14 : 8;
-    if (PADS.includes(i)) bx('oeEarth', null, t.x - r * 1.35, t.x + r * 1.35, y + 0.3, y + 0.55, t.z - r * 1.35, t.z + r * 1.35);
-    cyl('oeTank', r, r, h, seg, { p: [t.x, y, t.z], c: i % 5 === 3 ? '#d9d1ba' : '#ffffff', open: true });
-    part('flat', LID(seg), { p: [t.x, y + h + 0.02, t.z], s: [r - 0.2, 1, r - 0.2], c: i % 4 === 1 ? '#b9b49f' : '#d6d0bf', noao: true });
-    if (r > 8) cyl('flat', r + 0.15, r + 0.15, 0.45, seg, { p: [t.x, y + h - 0.45, t.z], c: '#bfb9a8', open: true });   // the stiffening ring at the top of the shell
+  begin(Math.min(...TANKS.map(t => groundY(t.x,t.z))));
+  TANKS.forEach(({x,z,r,seg},i) => {
+    const y = Math.min(groundY(x,z),groundY(x+r,z),groundY(x-r,z),groundY(x,z+r),groundY(x,z-r))-.3;
+    const h = Math.max(5.5,.74*r);
+    if (i>=6 && i<=10) {
+      const M = new THREE.Matrix4().makeRotationY(-.61).setPosition(x,0,z);
+      const s = r*1.3;
+      bx('oeEarth',M,-s,s,y+.3,y+.54,-s,s);
+    }
+    const { shell,lid } = tankForm(seg);
+    part('oeTank',shell,{ p:[x,y,z], s:[r,h,r], uv:'keep', uvk:[Math.round(Math.PI*r/6),120/256], uvo:[0,132/256],
+      c:i%5===3 ? '#e9dec0' : '#ffffff' });
+    // Only rotate by whole facets so that the lid remains watertight.
+    const ry = (i*5%seg)*2*Math.PI/seg;
+    part('oeTank',lid,{ p:[x,y+h,z], ry, s:[r,1,r], uv:'keep', uvk:[.94,.47], uvo:[.03,.015],
+      c:['#d0c6b3','#e2d5bb','#d8c7a8','#ffffff'][i%4], noao:true });
+    if (r>8) part('oeRim',shell,{ p:[x,y+h,z], s:[r,.92,r], uv:'keep', uvk:[Math.round(r*2.5),1], noao:true });
   });
   return end('Deposito carburanti, Roccella');
 }
@@ -255,7 +274,7 @@ function buildBandita() {
 
 export const OUT_EST = [
   { name: 'Stazione di Roccella', x: 4067, z: 3141, radius: 45, skipIds: ['w346035149'], walls: ringWalls(RS_P), build: buildRoccellaStation },
-  { name: 'Deposito carburanti, Roccella', x: Math.round(DEPOT_C[0]), z: Math.round(DEPOT_C[1]), radius: 190, skipIds: [], walls: tankWalls(), build: buildDepot },
+  { name: 'Deposito carburanti, Roccella', x: 3750, z: 2710, radius: 240, skipIds: [], walls: tankWalls(), build: buildDepot },
   { name: 'Palme, Roccella', x: 3910, z: 2880, radius: 90, skipIds: [], build: buildPalms },
   { name: 'Muro, Oreto', x: 1540, z: 3281, radius: 130, skipIds: ['w1560815549'], walls: ringWalls(OR_P), build: buildOreto },
   { name: 'Muro, Brancaccio autostrada', x: 4434, z: 3357, radius: 50, skipIds: ['w1463733334'], walls: ringWalls(TR_P), build: buildTrinacria },
