@@ -28,14 +28,15 @@ const PAGE = async mode => {
     const g = cv.getContext('2d', { willReadFrequently: true });
     for (const i of list) { paintLayer(g, i); task.flipInto(data, g.getImageData(0, 0, T, T).data, i); task.mipLayer(data, mips, i); }
   };
-  const left = []; let sameAsPage = null;
+  const left = []; let allocated = 0, copied = 0; let sameAsPage = null;
   if (mode === 'main') mainPaint(Array.from({ length: N }, (_, i) => i));
   else if (!(sameAsPage = pool.usesWorkers() && task.probeMatches(await pool.run('probe', {})))) { mainPaint(Array.from({ length: N }, (_, i) => i)); left.push(...Array(N)); }   // as the game does: no workers when this browser's OffscreenCanvas draws differently from the page's
   else {
     const jobs = [];
     for (let from = 0; from < N; from += 8) jobs.push(pool.run('atlas', { from, to: Math.min(from + 8, N), mips: true }).then(r => {
-      data.set(r.data, r.from * T * T * 4);
-      mips.forEach((m, l) => m.data.set(r.mips[l], r.from * m.w * m.w * 4));
+      task.applyAtlasChunk(data,mips,r);
+      allocated += r.data.byteLength + r.mips.reduce((s,a)=>s+a.byteLength,0);
+      copied += (Math.min(from+8,N)-from-r.left.length)*(T*T*4+mips.reduce((s,m)=>s+m.w*m.w*4,0));
       left.push(...r.left);
     }));
     await Promise.all(jobs);
@@ -52,7 +53,7 @@ const PAGE = async mode => {
   }
   const layers = [];   // per layer: the hash of its level 0 and of each mip level
   for (let i = 0; i < N; i++) layers.push([await sha(data.subarray(i * T * T * 4, (i + 1) * T * T * 4)), ...await Promise.all(mips.map(m => sha(m.data.subarray(i * m.w * m.w * 4, (i + 1) * m.w * m.w * 4))))].join(','));
-  return { N, ms, walls, wallsLeft: wallsLeft.length, left: left.length, offscreen2d: typeof OffscreenCanvas !== 'undefined' && !!new OffscreenCanvas(1, 1).getContext('2d'), worker: typeof Worker !== 'undefined', usesWorkers: pool.usesWorkers() && sameAsPage, sameAsPage, total: await sha(new TextEncoder().encode(layers.join('\n'))), layers };
+  return { N, ms, allocated, copied, walls, wallsLeft: wallsLeft.length, left: left.length, offscreen2d: typeof OffscreenCanvas !== 'undefined' && !!new OffscreenCanvas(1, 1).getContext('2d'), worker: typeof Worker !== 'undefined', usesWorkers: pool.usesWorkers() && sameAsPage, sameAsPage, total: await sha(new TextEncoder().encode(layers.join('\n'))), layers };
 };
 
 const WEBKIT = process.argv.includes('--webkit');
@@ -94,6 +95,7 @@ for (const [label, args] of Object.entries(CONFIGS)) {
   console.log(`  features: Worker ${main.worker}, OffscreenCanvas 2D ${main.offscreen2d}`);
   console.log(`  main thread          ${main.total}  ${main.ms.toFixed(0)} ms`);
   for (const [name, r] of cases) {
+    if (r.allocated) console.log({allocated:r.allocated,copied:r.copied});
     const diff = r.layers.map((l, i) => l === main.layers[i] || unstable.has(i) ? -1 : i).filter(i => i >= 0);
     const wdiff = Object.keys(main.walls).filter(k => main.walls[k] !== r.walls[k]);
     if (diff.length || wdiff.length) bad++;

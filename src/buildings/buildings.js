@@ -19,7 +19,7 @@ import { PUB_ROUTES } from '../streetlife/pub-routes.js';
 import { T, LAYERS, LID, GROUP_SPAN, GMAP, UPGRP, paintLayer, releaseLayerCanvases } from './atlas-layers.js';   // the painters of the wall atlas (they run in the work pool's workers too)
 import { PHOTO_COL } from './photo-colours.js';
 import { SCHOOL_IDS } from './schools-ids.js';   // the buildings of the school plots: school ground floors (src/landmarks/lmc-schools.js)
-import { MIPS, newMips, mipLayer, flipInto } from './atlas-task.js';
+import { MIPS, newMips, mipLayer, flipInto, applyAtlasChunk } from './atlas-task.js';
 import { workersDrawLikePage } from '../workers/probe.js';
 import { makeClutter, HABIT, CLUTTER } from './clutter.js';
 import { KIT_UV } from './clutter-kit.js';
@@ -72,8 +72,8 @@ function* paintAtlasInPool(data, mips) {
   let failed = null; const mine = [], jobs = [];
   for (let from = 0; from < LAYERS.length; from += ATLAS_SLICE) {
     jobs.push(workPool.run('atlas', { from, to: Math.min(from + ATLAS_SLICE, LAYERS.length), mips: !!mips }).then(r => {
-      data.set(r.data, r.from * T * T * 4); mine.push(...r.left);
-      if (mips) mips.forEach((m, l) => m.data.set(r.mips[l], r.from * m.w * m.w * 4));
+      applyAtlasChunk(data, mips, r);
+      mine.push(...r.left);
     }).catch(e => { failed = e; }));
   }
   yield Promise.all(jobs);

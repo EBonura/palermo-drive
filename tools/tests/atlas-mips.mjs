@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { T } from '../../src/buildings/atlas-layers.js';
-import { mipLayer, newMips } from '../../src/buildings/atlas-task.js';
+import { applyAtlasChunk, mipLayer, newMips } from '../../src/buildings/atlas-task.js';
 
 // The WebGL sRGB array uses a 12-bit lookup on linear-light means.
 // Compare every channel against a scalar reference, including transparent
@@ -35,3 +35,24 @@ for (const {w,data:out} of mips) {
   source = expected;
 }
 console.log('All atlas mip levels match the sRGB reference');
+
+// Worker chunks can omit a prefix, skip internal layers, or be entirely empty.
+for (const levels of [null, newMips(8)]) {
+  const base = new Uint8Array(T*T*4*8).fill(255);
+  for (const level of levels || []) level.data.fill(255);
+  function pixels(w) {
+    const stride = w*w*4;
+    return Uint8Array.from({length:stride*5},(_,i)=>2+Math.floor(i/stride));
+  }
+  applyAtlasChunk(base,levels,{from:2,data:pixels(T),left:[0,1,3,5,6],
+    mips:levels?.map(m=>pixels(m.w)) || []});
+  applyAtlasChunk(base,levels,{from:7,data:new Uint8Array(0),left:[4,5,6],mips:[]});
+  for (const {w,data:out} of [{w:T,data:base},...(levels || [])]) {
+    const stride = w*w*4;
+    for (let i=0;i<8;i++) {
+      const expected = i===2 || i===4 ? i : 255;
+      assert.ok(out.subarray(i*stride,(i+1)*stride).every(c=>c===expected));
+    }
+  }
+}
+console.log('PASS sparse worker layers with and without mipmaps');
