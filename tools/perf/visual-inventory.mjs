@@ -20,7 +20,7 @@ for(const file of files('src')){
   if(!file.endsWith('.js')) continue;
   const code=readFileSync(file,'utf8');
   if(/createElement\(\s*['"]canvas|new (?:THREE\.)?(?:CanvasTexture|DataTexture|DataArrayTexture|TextureLoader|OffscreenCanvas)\s*\(/.test(code)) painters.push(file);
-  else if(/\b(?:canvasTex|canvasTexture|textureCanvas|canvasMap|dataTexture|defMat|painter)\s*\(/.test(code)) viaHelpers.push(file);
+  else if(/\b(?:venueMap|canvasTex|canvasTexture|textureCanvas|canvasMap|dataTexture|defMat|painter)\s*\(/.test(code)) viaHelpers.push(file);
   else if(/\.(?:fillRect|strokeRect|createImageData|putImageData|createLinearGradient|fillText|drawImage)\s*\(/.test(code)) contextOnly.push(file);
   else if(/\bnew (?:THREE\.\w*Geometry|\w*Geometry|Freight|Soup)\s*\(/.test(code)) meshOnly.push(file);
 }

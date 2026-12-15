@@ -1,6 +1,7 @@
 // The permanent zinc booths and second-hand furniture in Piazza Peranni.
 // https://carapalermo.com/2022/06/08/il-mercato-delle-pulci/
 // https://www.minube.com.ar/rincon/mercado-de-pulgas-a128841
+import { venueMap } from '../render/venue-map.js';
 import * as THREE from 'three';
 import { peranni } from './peranni-layout.js';
 import { MarketGeometry } from './market-models.js';
@@ -14,10 +15,7 @@ const shades = ['#90502d','#526d62','#a07a36','#476075'];
 
 // Four shadowed interiors behind the solid furniture, plus ribbed sheet metal
 // and a closed roller door. Painted once, only when this block streams in.
-function enamel() {
-  const canvas = document.createElement('canvas');
-  canvas.width=512; canvas.height=256;
-  const g = canvas.getContext('2d');
+function paintEnamel(g) {
   let seed=2901;
   const random=()=> (seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
   function rect(x,y,w,h,col) { g.fillStyle=col; g.fillRect(x,y,w,h); }
@@ -69,8 +67,10 @@ function enamel() {
   rect(386,226,124,28,'#ccb678'); rect(387,227,122,26,'#2f493a');
   g.fillStyle='#f8e5bb'; g.textAlign='center'; g.font='bold 13px serif';
   g.fillText('MERCATO',448,238); g.fillText('DELLE PULCI',448,250);
-  const tex = new THREE.CanvasTexture(canvas); tex.colorSpace=THREE.SRGBColorSpace;
-  return tex;
+}
+
+function enamel() {
+  return venueMap(512, 256, paintEnamel);
 }
 
 function counter(kind) {

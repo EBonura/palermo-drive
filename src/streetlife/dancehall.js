@@ -8,6 +8,8 @@
 // plays it is heard as the folk song of Piazza Bellini is (src/streetlife/dancers.js): full within NEAR metres, nothing beyond FAR, through the music volume, the car radio handed over while it is heard.
 // The crowd and the crew are the dance's scripted people of src/streetlife/pedestrians.js (spawnDancer / dance): nobody is knocked over, the lapa meets them like a bollard; the stage, the speakers and
 // the truss are solids of the same kind (setSolids, key 'dancehall').
+import { venueMap } from '../render/venue-map.js';
+import { releaseCanvas } from '../render/texture-engine.js';
 import * as THREE from 'three';
 import { stageRig } from './stage-rig.js';
 import { musicUrl, musicCross } from '../audio/music-url.js';
@@ -36,8 +38,7 @@ const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rand = 
 
 // ---- the pictures painted in code: the speakers' grilles, the banner
 function canvasTex(w, h, paint) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); paint(g, w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  return venueMap(w, h, paint, 4);
 }
 function speakerTex(kind) {   // kind 0: two 15" woofers; 1: a horn over a woofer; 2: the top box, red gold green stripes and a horn
   return canvasTex(128, 128, (g, w, h) => {
@@ -193,7 +194,7 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY, hoo
     scene.remove(set);
     set.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
     set = null;
-    for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); for (const t of texs) t.dispose(); geos.length = mats.length = texs.length = 0;
+    for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); for (const t of texs) releaseCanvas(t); geos.length = mats.length = texs.length = 0;
   }
 
   // ---- the people

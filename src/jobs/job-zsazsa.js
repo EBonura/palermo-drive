@@ -20,6 +20,8 @@
 // window.__zsazsa (debug only) has { slot, club, find(), front(), run, dressed, used, sound, crowdLoaded, offer() }.
 // Words are [italian, english] pairs. The Palermitan below is a DRAFT for the owner (Cademia spelling, assets/ORTOGRAFIA.md): it was written by us, not corrected by him. Where a line is the
 // owner's own from src/jobs/job-delivery.js (passed by him on 22 Nov 2026) it is marked.
+import { venueMap } from '../render/venue-map.js';
+import { releaseCanvas } from '../render/texture-engine.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paintMrPrince } from './mr-prince.js';
@@ -90,8 +92,7 @@ function caseGeo() {
 
 // the dressing's canvas atlas (1024 x 1024): the sign (0,0 to 1024,384), the poster (0,384 to 384,1024), the door (384,384 to 640,1024), the spill of light (640,384 to 1024,768)
 const FONT = '"Racing Sans One","Barlow Condensed",Impact,sans-serif';
-function atlas() {   // the job's: the lit sign, the poster, the door, the spill
-  const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d');
+function atlas(g) {   // the job's: the lit sign, the poster, the door, the spill
   const glow = (col, blur, fn) => { g.save(); g.shadowColor = col; g.shadowBlur = blur; fn(); g.restore(); };
   const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); };
   g.textAlign = 'center'; g.textBaseline = 'alphabetic';
@@ -120,11 +121,9 @@ function atlas() {   // the job's: the lit sign, the poster, the door, the spill
   const sg = g.createRadialGradient(832, 576, 4, 832, 576, 190); sg.addColorStop(0, 'rgba(255,170,80,.62)'); sg.addColorStop(.55, 'rgba(255,90,170,.22)'); sg.addColorStop(1, 'rgba(255,90,170,0)');
   g.fillStyle = sg; g.fillRect(640, 384, 384, 384);
   paintMrPrince(g);
-  return c;
 }
 // the permanent atlas (1024 x 512): the sign switched off (the same dark panel, the tubes unlit, no glow), the number plate at (0,384 to 256,512)
-function atlasOff() {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d');
+function atlasOff(g) {
   const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); };
   g.textAlign = 'center'; g.textBaseline = 'alphabetic';
   g.fillStyle = '#12061a'; rr(64, 64, 896, 256, 26); g.fill();
@@ -133,7 +132,6 @@ function atlasOff() {
   g.font = '76px ' + FONT; g.fillStyle = '#3d4a52'; g.fillText('MON AMOUR', 512, 285);
   g.fillStyle = '#c9c9c0'; g.fillRect(0, 384, 256, 128); g.strokeStyle = '#222'; g.lineWidth = 10; g.strokeRect(5, 389, 246, 118);
   g.fillStyle = '#16161a'; g.font = '104px ' + FONT; g.fillText('30', 128, 478);
-  return c;
 }
 
 
@@ -267,7 +265,7 @@ export default function setup(X) {
     quad(P, I, Uv, [sp[0], y0 + 2.4, sp[1]], sc(R, 3.1), sc(Y, 1.1625), [0, 0, 1024, 384], 512);
     { const pp = at(DOOR_U + 1.45, RAIL_N + 0.07); quad(P, I, Uv, [pp[0], y0 + 1.5, pp[1]], sc(R, 0.15), sc(Y, 0.075), [0, 384, 256, 512], 512); }   // the number 30 on the gate post
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(Uv, 2)); g.setIndex(I); g.computeBoundingSphere();
-    const tex = new THREE.CanvasTexture(atlasOff()); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const tex = venueMap(1024, 512, atlasOff, 4);
     const m = new THREE.MeshBasicMaterial({ map: tex, ...basic() });
     const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 5;
     // the solid front (boxes, vertex colours, lit) and the bars (alpha-tested), moved up to the ground there
@@ -288,7 +286,7 @@ export default function setup(X) {
   function unbuild() {
     const b = B; if (!b) return; B = null; undress();
     scene.remove(b.mesh); scene.remove(b.solid); scene.remove(b.barMesh);
-    b.g.dispose(); b.m.dispose(); b.tex.dispose(); b.sg.dispose(); b.sm.dispose(); b.bg.dispose(); b.bm.dispose(); b.btex.dispose();
+    b.g.dispose(); b.m.dispose(); releaseCanvas(b.tex); b.sg.dispose(); b.sm.dispose(); b.bg.dispose(); b.bm.dispose(); b.btex.dispose();
   }
   if (X.world) X.world.onTile((kind, t) => {
     if (!TILES.some(a => a[0] === t.i && a[1] === t.j)) return;
@@ -308,7 +306,7 @@ export default function setup(X) {
     const py = groundAt(px,pz);
     quad(P,I,Uv,[px,py+1.15,pz],sc(R,1.14),sc(Y,1.15),[712,772,952,1014]);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(Uv, 2)); g.setIndex(I); g.computeBoundingSphere();
-    const tex = new THREE.CanvasTexture(atlas()); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const tex = venueMap(1024, 1024, atlas, 4);
     const m = new THREE.MeshBasicMaterial({ map: tex, ...basic() });
     const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 5; mesh.matrixAutoUpdate = false; mesh.userData.leanMover = B.lean;
     scene.add(mesh); B.g.setDrawRange(6, 6);   // the lit sign takes the dark one's place (the first quad of the permanent mesh; its second quad is the number plate, which stays)
@@ -321,7 +319,7 @@ export default function setup(X) {
   }
   function undress() {
     const d = D; if (!d) return; D = null;
-    scene.remove(d.mesh); d.g.dispose(); d.m.dispose(); d.tex.dispose(); if (B) B.g.setDrawRange(0, 12);   // the sign goes dark again
+    scene.remove(d.mesh); d.g.dispose(); d.m.dispose(); releaseCanvas(d.tex); if (B) B.g.setDrawRange(0, 12);   // the sign goes dark again
     for (const id of d.ids) pedestrians.remove(id); if (d.guitarist >= 0) pedestrians.remove(d.guitarist);
     mute(d);
   }

@@ -40,7 +40,7 @@ function uploadSoon(texture) {
   }
 }
 
-export function freeCanvas(texture, paint) {
+export function freeCanvas(texture, paint, preload = true) {
   watchCanvas();
   const canvas = texture.image, { width, height } = canvas;
   const restore = () => {
@@ -48,10 +48,10 @@ export function freeCanvas(texture, paint) {
     canvas.height = height;
     paint(canvas.getContext('2d'), width, height);
     texture.needsUpdate = true;
-    uploadSoon(texture);
+    if (preload) uploadSoon(texture);
   };
   texture.onUpdate = () => { canvas.width = canvas.height = 1; };
-  uploadSoon(texture);
+  if (preload) uploadSoon(texture);
   texture.addEventListener('dispose', restore);
   repaint.add(restore);
   texture.userData = texture.userData || {};

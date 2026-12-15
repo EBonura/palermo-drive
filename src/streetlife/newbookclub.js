@@ -1,5 +1,6 @@
 // A community writing circle on the lawn of Piazza Magione.
 // Share the dancehall lawn on the opposite shift, using the city event clock.
+import { venueMap } from '../render/venue-map.js';
 import * as THREE from 'three';
 import { inDayHours } from '../core/night-hours.js';
 
@@ -11,10 +12,8 @@ const circles = [
   [2.85,-2.25,1.46,.57,['nightboy','metal_long','nightgirl3','metal_vest','metal_f']]
 ];
 
-function stationery() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512; canvas.height = 512;
-  const g = canvas.getContext('2d');
+function paintStationery(g) {
+  const canvas = g.canvas;
   g.fillStyle = '#fcf2d7'; g.fillRect(0,0,512,512);
   // Trace the supplied Newbookclub mark in its original 863-unit square.
   g.fillStyle = '#111113'; g.fillRect(5,5,502,246);
@@ -67,8 +66,10 @@ function stationery() {
   g.drawImage(canvas,12,25,204,204,410,412,76,76);
   g.fillStyle=gold;g.fillRect(391,384,4,128);
   g.fillStyle='#fff';g.fillRect(0,0,5,5);
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
+}
+
+function stationery() {
+  const map = venueMap(512, 512, paintStationery);
   return new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide,vertexColors:true});
 }
 
