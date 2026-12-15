@@ -1,3 +1,4 @@
+import { compactUnit16, compactIds } from '../render/compact.js';
 import { gridParts } from './terrain-parts.js';
 import { packedBounds } from '../render/packed-bounds.js';
 
@@ -226,6 +227,15 @@ export function terrainTask(p) {
       Object.assign(value, gridParts(n, pos, () => gridIndex(n, n === 51 ? 50 : 5)));
     } else value.idx = gridIndex(n);
     value.bounds = packedBounds(pos);
+    // Pack only completed meshes. Clipping and terrcheck need float inputs.
+    // Bright tints and fractional mask values retain their original type.
+    if (p.pack) {
+      // Float normals also drive the triplanar projection on coastal slopes.
+      value.col = compactUnit16(cl, false);
+      value.pav = compactIds(pav);
+      value.yar = compactIds(yar);
+      value.rda = compactIds(rda);
+    }
   }
-  return { value, transfer: [...(value.idx ? [value.idx] : []), ...(value.boxes ? [value.start, value.count, value.boxes] : []), pos, nor, cl, uv, pav, yar, rda, ...(pvf ? [pvf.dist, pvf.dens, pvf.dr] : []), ...(rdf ? [rdf.dist] : [])].map(a => a.buffer) };
+  return { value, transfer: [...(value.idx ? [value.idx] : []), ...(value.boxes ? [value.start, value.count, value.boxes] : []), pos, nor, value.col, uv, value.pav, value.yar, value.rda, ...(pvf ? [pvf.dist, pvf.dens, pvf.dr] : []), ...(rdf ? [rdf.dist] : [])].map(a => a.buffer) };
 }

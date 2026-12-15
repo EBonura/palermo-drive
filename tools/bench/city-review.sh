@@ -24,7 +24,7 @@ for n in building-coast building-roof-kit forecourts market-models market-routes
  check "$n" node tools/tests/$n.mjs
 done
 check crowd-wardrobe node tools/tests/crowd-wardrobe.mjs
-for n in crowd-dyes building-workshops landmark-base-materials food-pickups pub-pickups building-estates cloud-weather far-vegetation hills-rock landmark-skyline scrub-atlas sea-surface sports-grounds wind-litter discarica-scene garden-surfaces terraces storefronts magione-stage rave-stops peripheral-landmarks; do
+for n in building-shop-bays tree-accent crowd-dyes building-workshops landmark-base-materials food-pickups pub-pickups building-estates cloud-weather far-vegetation hills-rock landmark-skyline scrub-atlas sea-surface sports-grounds wind-litter discarica-scene garden-surfaces terraces storefronts magione-stage rave-stops peripheral-landmarks; do
  check "$n" tools/release/withbrowser.sh node tools/tests/$n.mjs
 done
 for n in freight marina ramps tram wall-paint bridge-index expressway roadworks tour-shops; do
@@ -36,6 +36,7 @@ check fences tools/release/withbrowser.sh node tools/build/fence-detail-smoke.mj
 check store-door tools/release/withbrowser.sh node tools/bench/store-entrance.mjs "$build"
 check newbookclub-street tools/release/withbrowser.sh node tools/tests/newbookclub-street.mjs "$build"
 check trees tools/release/withbrowser.sh node tools/bench/tree-transitions.mjs "$build"
+check peranni-market tools/release/withbrowser.sh node tools/tests/peranni-market.mjs "$build" "$logs/market"
 check peranni-street tools/release/withbrowser.sh node tools/tests/peranni-street.mjs "$build"
 check monreale-street tools/release/withbrowser.sh node tools/tests/monreale-street.mjs "$build"
 check parking-clearance node tools/tests/parking-clearance.mjs
@@ -43,6 +44,8 @@ check terrain-parts node tools/bench/terrain-parts.mjs
 check ground node tools/bench/coarse-ground.mjs
 check ground-air tools/release/withbrowser.sh node tools/bench/ground-views.mjs "$build" --air
 check ground-strips tools/release/withbrowser.sh node tools/bench/ground-views.mjs "$build" --air --strips
+check ground-street-packing tools/release/withbrowser.sh node tools/bench/ground-views.mjs "$build" --packing
+check ground-packing tools/release/withbrowser.sh node tools/bench/ground-views.mjs "$build" --air --packing
 check pedine tools/release/withbrowser.sh node tools/perf/foro-posts.mjs "$build" "$logs/pedine" 13 --levels --surface
 check planting-mask node tools/tests/planting-mask.mjs
 check planting-street tools/release/withbrowser.sh node tools/tests/planting-street.mjs "$build"

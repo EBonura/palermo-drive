@@ -27,8 +27,20 @@ for (const n of [51, 101, 201]) {
   for (const [x0, z0] of [[1000, 0], [-500, -1000], [0, -9500], [-3000, 3500]]) {
     const lat = Float64Array.from({ length: (n+2)**2 }, (_, i) => 10 * Math.sin(i + z0));
     const p = { n, x0, z0, lat, step: 500 / (n-1), gr: {}, hist: [500, 1000], urban: 0, uvs: 1,
-      pvf: null, rdf: null, pavez: [], pal: new Float64Array(PALETTE.length * 3) };
-    const { idx, pos } = terrainTask(p).value;
+      pvf: null, rdf: null, pavez: [], pal: new Float64Array(PALETTE.length * 3).fill(0.35) };
+    const original = terrainTask(p).value;
+    const { idx, pos } = original;
+    const packed = terrainTask({ ...p, parts: true, pack: true });
+    const compact = structuredClone(packed.value, { transfer: packed.transfer });
+    for (const key of ['pos', 'uv', 'nor', 'pav', 'yar', 'rda']) {
+      assert.deepEqual(Float32Array.from(compact[key]), original[key]);
+    }
+    assert.ok(compact.col instanceof Uint16Array);
+    assert.ok(compact.col.every((v, i) => Math.abs(original.col[i] - v / 65535) <= 0.5 / 65535 + 1e-10));
+    if (x0 === 1000) {
+      const bytes = data => Object.values(data).reduce((n,v) => n + (v?.byteLength || 0), 0);
+      console.log({ n, bytesSaved: bytes(terrainTask({ ...p, parts: true }).value) - bytes(compact) });
+    }
     const { value, transfer } = terrainTask({ ...p, parts: true });
     const r = structuredClone(value, { transfer });
     assert.deepEqual(r.pos, pos);

@@ -1,4 +1,5 @@
 // tools/release/withbrowser.sh node tools/bench/ground-views.mjs dist-stg [--air]
+import { compactUnit16 } from '../../src/render/compact.js';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -7,16 +8,20 @@ const puppeteer = createRequire(new URL('../build/package.json', import.meta.url
 const browser = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: true, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu'] });
 const { server, port } = await startServer(resolve(process.argv[2]), '');
 try {
+  const packing = process.argv.includes('--packing');
   const strips = process.argv.includes('--strips');
   const air = process.argv.includes('--air');
   const city = air ? ['1092,-163,-2.61','932,-344,-2.61'] : ['1434,243.9,-2.61','17.5,0,0'];
   for (const at of [...city,'-3033,-10177,-1.07','-2743,-1678,3']) {
     const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror', e => { errors.push(e.message); console.error(e.stack); });
     await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-    await page.goto(`http://127.0.0.1:${port}/?play&${strips ? 'keepgeo&' : ''}debug&help=0&cloud=off&p2p=off&time=13&weather=clear&at=${at}`);
+    if (packing) await page.evaluateOnNewDocument(`window.pack = ${compactUnit16.toString()}`);
+    await page.goto(`http://127.0.0.1:${port}/?play&${packing ? 'keepgeo&terrainfloat&' : strips ? 'keepgeo&' : ''}debug&help=0&cloud=off&p2p=off&time=13&weather=clear&at=${at}`);
     await page.waitForFunction(() => window.game?.lean && !document.querySelector('#loading:not(.gone)'), { timeout: 90000 });
     await new Promise(r => setTimeout(r, 4500));
-    const result = await page.evaluate((elevated, strips) => {
+    const result = await page.evaluate((elevated, strips, packing) => {
       const { renderer: r, camera, scene, lean } = game, gl = r.getContext();
       // Fixed elevated camera for repeated bounds comparisons. For actual
       // motion use gpucost.mjs waste --spots foroFlight --cam 0 --metres 530.
@@ -39,7 +44,17 @@ try {
         }
         if (prior.some((v,i)=>v!==current[i])) grids.push({ attr, current, prior });
       }
-      const data = strips ? [] : lean.debug.leaves().filter(o => /^(hills|far)_/.test(o.name) && o.userData.leanRuns).map(o => {
+      let saved = 0;
+      if (packing) for (const o of lean.debug.leaves()) {
+        if (!o.name.startsWith('terrain_') || o.userData.cut || !o.userData.leanRuns) continue;
+        const geometry = o.geometry, prior = geometry.attributes.color;
+        const values = window.pack(prior.array, false);
+        if (values === prior.array) continue;
+        const current = new prior.constructor(values, 3, true);
+        saved += prior.array.byteLength - values.byteLength;
+        grids.push({ geometry, prior, current, attr: geometry.index });
+      }
+      const data = strips || packing ? [] : lean.debug.leaves().filter(o => /^(hills|far)_/.test(o.name) && o.userData.leanRuns).map(o => {
         const u = o.userData, coarse = o.name.startsWith('far_'), box = u.leanBox;
         const wide = coarse ? null : u.leanSub.slice();
         if (wide) for (let i = 0; i < wide.length; i += 6) { wide[i+4] = box[4]+0.6; wide[i+5] = box[5]; }
@@ -51,7 +66,7 @@ try {
       const original = r.renderBufferDirect;
       let count;
       r.renderBufferDirect = function(c, s, g, m, o, group) {
-        if (count && c === camera && (strips ? grids.some(g=>g.attr===o.geometry.index) : (elevated ? /^far_/ : /^(far|hills)_/).test(o.name))) {
+        if (count && c === camera && (strips || packing ? grids.some(g=>g.attr===o.geometry.index) : (elevated ? /^far_/ : /^(far|hills)_/).test(o.name))) {
           const runs = o.userData.leanRuns;
           if (runs) {
             count.draws += runs.n;
@@ -76,6 +91,10 @@ try {
         for (const pass of [0,1,2]) {
           const old = pass !== 1;
           for (const g of grids) {
+            if (packing) {
+              g.geometry.attributes.color = old ? g.prior : g.current;
+              continue;
+            }
             g.attr.array.set(old ? g.prior : g.current);
             g.attr.needsUpdate = true;
           }
@@ -95,10 +114,12 @@ try {
         }
       }
       r.renderBufferDirect = original;
-      return { before, after, changed, max, unstable, coarse: strips ? grids.length : data.filter(d=>d.coarse).length };
-    }, air, strips);
+      return { before, after, changed, max, unstable, saved, coarse: strips || packing ? grids.length : data.filter(d=>d.coarse).length };
+    }, air, strips, packing);
+    assert.deepEqual(errors, []);
     console.log(at, JSON.stringify(result));
     assert.ok(result.coarse && result.after.triangles && result.after.triangles <= result.before.triangles);
+    if (packing) assert.ok(result.saved > 0);
     assert.ok(result.max <= 4 && result.unstable < 1000);
     await page.close();
   }

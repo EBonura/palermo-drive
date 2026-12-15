@@ -683,7 +683,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const fld = yield* fieldsPayload(t, nbData);
       let res = null;
       const latSent = TERRCHECK ? lat.slice() : lat;
-      yield workPool.run('terrain', { n, clip, parts: !TERRCHECK && hooks.occ?.terrainParts, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: pavezFlat(), gt: (t.gt && t.gt.t) || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, TERRCHECK ? [] : [lat.buffer]).then(r => { res = r; }, () => {});   // (a task that failed leaves res empty: the terrain is then made here, below) waited on as a promise: the scheduler goes on to the other tiles meanwhile (see paintAtlasInPool, src/buildings/buildings.js)
+      yield workPool.run('terrain', { n, clip, pack: !TERRCHECK && !Q.has('terrainfloat'), parts: !TERRCHECK && hooks.occ?.terrainParts, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: pavezFlat(), gt: (t.gt && t.gt.t) || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, TERRCHECK ? [] : [lat.buffer]).then(r => { res = r; }, () => {});   // (a task that failed leaves res empty: the terrain is then made here, below) waited on as a promise: the scheduler goes on to the other tiles meanwhile (see paintAtlasInPool, src/buildings/buildings.js)
       if (!res && !lat.length) { lat = new Float64Array(NL * NL); yield* fillLat(); }   // the task failed with the lattice already handed over to it (its buffer went with the message and is empty here): made again for the loop below, which read heights that were not numbers
       pooledRes = res; pooled = !!res;
       if (res) { pvf = t.pvf = res.pvf; rdf = res.rdf; }
@@ -879,11 +879,11 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(A[0], 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(A[1], 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(A[2], 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(A[2], 3, A[2].BYTES_PER_ELEMENT === 2));
     geo.setAttribute('uv', new THREE.BufferAttribute(A[3], 2));
-    geo.setAttribute('aPave', new THREE.BufferAttribute(compactIds(A[4]), 1));
-    geo.setAttribute('aYard', new THREE.BufferAttribute(compactIds(A[5]), 1));
-    geo.setAttribute('aRoad', new THREE.BufferAttribute(compactIds(A[6]), 1));
+    geo.setAttribute('aPave', new THREE.BufferAttribute(grid ? A[4] : compactIds(A[4]), 1));
+    geo.setAttribute('aYard', new THREE.BufferAttribute(grid ? A[5] : compactIds(A[5]), 1));
+    geo.setAttribute('aRoad', new THREE.BufferAttribute(grid ? A[6] : compactIds(A[6]), 1));
     geo.setIndex(new THREE.BufferAttribute(I, 1));
     if (grid?.bounds) applyBounds(geo, grid.bounds);
     const m = new THREE.Mesh(geo, getLowMats().terrain); m.receiveShadow = true; m.name = 'terrain_' + t.id;
