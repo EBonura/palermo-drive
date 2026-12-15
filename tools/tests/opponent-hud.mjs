@@ -30,7 +30,7 @@ try {
   await p.waitForFunction(()=>game.car.onFoot);
   await p.evaluate(()=>{game.car.sciarraThreat=3});
   await p.waitForSelector('#pd-hood.ex small',{visible:true,timeout:5000});
-  assert.match(await p.$eval('#pd-hood',el=>el.innerText),/Avversario[\s\S]*€23/);
+  assert.match(await p.$eval('#pd-hood',el=>el.innerText),/Livello quartiere 2[\s\S]*€23/);
   await shot('threat');
   await p.evaluate(()=>{game.car.sciarraThreat=0});
   await p.waitForFunction(()=>!document.querySelector('#pd-hood.ex'));
