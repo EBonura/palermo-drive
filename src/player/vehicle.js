@@ -30,6 +30,7 @@ import { createSphere } from './vehicle-sphere.js';
 import { createCoast } from './vehicle-coast.js';   // the empty vehicle that rolls on after a driver gets out at speed
 import { createWater, WET_TOP, WET_GRIP } from './vehicle-water.js';   // floats: drive on the sea (src/player/vehicle-water.js)
 import { createAir, CAP as AIR_CAP } from './vehicle-air.js';   // wings: fly (src/player/vehicle-air.js)
+import { createTyreSmoke } from './vehicle-smoke.js';
 import { createTrails } from './vehicle-trails.js';   // vapour from the wing tips while flying (src/player/vehicle-trails.js)
 import { QUALITY } from '../ui/mobile.js';
 import { vp } from '../core/viewport.js';
@@ -226,30 +227,7 @@ export function createVehicle(env) {
   let flames = [], rearZ = 0.7, rearTrack = 0.66, hornCustom = false, stripped = false, holdSimFlag = false, swapLock = false, events = null;
 
 
-  // tyre smoke: one Points object with a ring buffer of puffs
-  const SMOKE_N = 56;
-  const smoke = (() => {
-    const pos = new Float32Array(SMOKE_N * 3), life = new Float32Array(SMOKE_N).fill(1), size = new Float32Array(SMOKE_N);
-    const vel = new Float32Array(SMOKE_N * 3);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('aLife', new THREE.BufferAttribute(life, 1));
-    g.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { uScale: { value: 500 } }, transparent: true, depthWrite: false,
-      vertexShader: 'attribute float aLife; attribute float aSize; uniform float uScale; varying float vLife;\nvoid main(){ vLife=aLife; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_PointSize=aSize*(1.0+aLife*2.2)*uScale/max(0.5,-mv.z); gl_Position=projectionMatrix*mv; }',
-      fragmentShader: 'varying float vLife;\nvoid main(){ float r=length(gl_PointCoord-0.5)*2.0; float a=(1.0-smoothstep(0.35,1.0,r))*(1.0-vLife)*0.42*step(vLife,0.999); if(a<0.01) discard; gl_FragColor=vec4(vec3(0.82,0.8,0.78),a); }',
-    });
-    const pts = new THREE.Points(g, mat); pts.frustumCulled = false; scene.add(pts);
-    return { pts, pos, life, size, vel, i: 0, mat };
-  })();
-  function puff(x, y, z, vx, vz, sz) {
-    const s = smoke, i = s.i; s.i = (i + 1) % SMOKE_N;
-    s.pos[i * 3] = x; s.pos[i * 3 + 1] = y; s.pos[i * 3 + 2] = z;
-    s.vel[i * 3] = vx; s.vel[i * 3 + 1] = 0.7 + Math.random() * 0.5; s.vel[i * 3 + 2] = vz;
-    s.life[i] = 0; s.size[i] = sz;
-    s.pts.visible = true; s.pts.geometry.attributes.position.needsUpdate = true; s.pts.geometry.attributes.aLife.needsUpdate = true; s.pts.geometry.attributes.aSize.needsUpdate = true;   // a puff made after this frame's update (the events, the dump) is drawn in this frame all the same
-  }
+  const { puff, update: updateSmoke } = createTyreSmoke(scene, camera, vp);
 
   // ---------- state ----------
   const car = {
@@ -1289,21 +1267,7 @@ export function createVehicle(env) {
           car.vx * 0.25 + (Math.random() - 0.5) * 0.8, car.vz * 0.25 + (Math.random() - 0.5) * 0.8, 0.9 + Math.random() * 0.5);
       }
     }
-    {
-      const s = smoke; let live = 0;
-      for (let i = 0; i < SMOKE_N; i++) {
-        if (s.life[i] >= 1) continue;
-        s.life[i] += dt / 0.9;
-        if (s.life[i] >= 1) { s.life[i] = 1; continue; }
-        live++;
-        s.pos[i * 3] += s.vel[i * 3] * dt; s.pos[i * 3 + 1] += s.vel[i * 3 + 1] * dt; s.pos[i * 3 + 2] += s.vel[i * 3 + 2] * dt;
-        s.vel[i * 3] *= 0.97; s.vel[i * 3 + 2] *= 0.97;
-      }
-      s.pts.visible = live > 0;   // with no puff alive the shader throws every point away: no draw, and its three buffers are not sent again
-      if (live) { s.pts.geometry.attributes.position.needsUpdate = true; s.pts.geometry.attributes.aLife.needsUpdate = true; s.pts.geometry.attributes.aSize.needsUpdate = true; }
-      const cv = document.getElementById('view'), pr = cv && vp.h ? cv.height / vp.h : 1;   // the canvas is as tall as the window (renderer.setSize(innerWidth, innerHeight) in main.js)
-      s.mat.uniforms.uScale.value = vp.h * pr / (2 * Math.tan(camera.fov * PI / 360));
-    }
+    updateSmoke(dt);
 
     // sound: engine, tyres, impacts, a bought horn, the subwoofer
     const A = _au; A.rpm = car.rpm; A.thr = car.thr; A.nosAmt = car.nosAmt; A.active = active; A.vf = car.vf; A.slip = car.slip; A.drift = car.drift; A.hb = !!car.hb; A.scrape = car.scrape; A.grounded = tyresDown; A.air = !!car.flying;
