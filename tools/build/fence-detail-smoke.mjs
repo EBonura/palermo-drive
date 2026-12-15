@@ -131,6 +131,51 @@ try {
     rails.getMatrixAt(attachedIndex, matrix);
     check(matrix.elements[0] === 0 && rails.instanceMatrix.array[0] !== 0, 'only the attached railing dropped');
     dropFences('attached');
+    // Count actual WebGL matrix traffic after the first allocation. The
+    // attached wall emits 9 chunks and 8 flakes with disjoint lifetimes.
+    const chunks = scene.getObjectByName('wall_debris'), leaves = scene.getObjectByName('hedge_debris');
+    let bytes = 0;
+    const sub = gl.bufferSubData;
+    gl.bufferSubData = function(target, offset, src, start, count) {
+      if (src === chunks.instanceMatrix.array || src === leaves.instanceMatrix.array)
+        bytes += (count || src.length) * src.BYTES_PER_ELEMENT;
+      return sub.apply(this, arguments);
+    };
+    function frame(dt) {
+      tickFences(dt);
+      bytes = 0;
+      renderer.render(scene, camera);
+      const { calls, triangles } = renderer.info.render;
+      return [calls, triangles, bytes];
+    }
+    frame(.016); // allocate the two buffers
+    const impact = frame(.016), settling = frame(2.5), idle = frame(4);
+    const versions = chunks.instanceMatrix.version + leaves.instanceMatrix.version;
+    frame(.016);
+    check(versions === chunks.instanceMatrix.version + leaves.instanceMatrix.version, 'idle buffers untouched');
+    const hedge = n => {
+      const panel = { ...mounted.fn, id: 'brush-' + n, kind: 'hedge', gone: false, rails: null, tile: null };
+      check(hooks.breakFence({fn:panel}, 22, 0, 1, {vx:0,vz:-22}), 'hedge impact');
+    };
+    hedge(0);
+    const restart = frame(.016);
+    for (let i = 1; i < 33; i++) hedge(i);
+    const full = frame(.016);
+    tickFences(3);
+    hedge(33);
+    tickFences(1.8);
+    tickFences(.016); // skipped renders must still publish a single current range
+    for (const [pool, first, last] of [[chunks, 15, 20], [leaves, 138, 164]]) {
+      check(pool.count === last && pool.instanceMatrix.updateRanges.length === 1, 'ring prefix after expiry');
+      for (let i = 0; i < last; i++) {
+        pool.getMatrixAt(i, matrix);
+        check((matrix.determinant() !== 0) === (i >= first), 'expired interior slot across wrap');
+      }
+    }
+    const cleared = frame(6);
+    gl.bufferSubData = sub;
+    const bursts = { impact, settling, idle, restart, full, cleared };
+
     // Colliders may be live a slice before the tile has its render mesh.
     const { slice } = await import('/src/core/slice.js');
     const originalBudget = slice.ms;
@@ -147,7 +192,7 @@ try {
     check(renderer.getContext().getError() === 0, 'WebGL error');
     renderer.dispose();
 
-    const stats = { styles: STYLES.length, tiles: 0, calls: 0, triangles: 0, panels: 0, guardRails: 0, wallBytes: 0, oldBytes: 0 };
+    const stats = { bursts, styles: STYLES.length, tiles: 0, calls: 0, triangles: 0, panels: 0, guardRails: 0, wallBytes: 0, oldBytes: 0 };
     if (replay) {
       hooks.ground = () => 0;
       // The hairpin in -17_10 doubles back in x. Connecting samples in x
@@ -207,6 +252,15 @@ try {
     return stats;
   }, process.argv.includes('--tiles'));
   assert.deepEqual(errors, []);
+  // [draws, triangles, matrix bytes]. Restart must discard old unused slots.
+  assert.deepEqual(metrics.bursts, {
+    impact: [2, 124, 17 * 64],
+    settling: [1, 108, 9 * 64],
+    idle: [0, 0, 0],
+    restart: [2, 112, 31 * 64],
+    full: [2, 2280, 390 * 64],
+    cleared: [0, 0, 0],
+  });
   console.log('Fence detail passed', metrics);
 } finally {
   await browser.close();

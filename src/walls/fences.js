@@ -94,10 +94,16 @@ function writeFlyers() {
     }
     n++;
   }
-  debris.count = n;
-  if (!n) return;
   if (changed) debris.instanceColor.needsUpdate = true;
-  const a = debris.instanceMatrix;
+  publishDebris(debris, n);
+}
+// Only the prefix through the last live slot is needed. Replace the pending
+// range because several physics steps can precede a single render.
+function publishDebris(mesh, n) {
+  mesh.count = n;
+  mesh.visible = n > 0;
+  if (!n) return;
+  const a = mesh.instanceMatrix;
   a.clearUpdateRanges();
   a.addUpdateRange(0, n * a.itemSize);
   a.needsUpdate = true;
@@ -105,7 +111,7 @@ function writeFlyers() {
 // chunks of a broken wall and leaves of a broken hedge: two small instanced pools shared by the whole world
 const CH = 150, LF = 240;
 let chunkIM = null, leafIM = null;
-const chunks = [], leafs = []; let chunkN = 0, leafN = 0, poolsDirty = false;
+const chunks = [], leafs = []; let chunkN = 0, leafN = 0;
 let chunkLayer = null;
 function debrisPools() {
   if (chunkIM) return;
@@ -114,42 +120,49 @@ function debrisPools() {
   g.setAttribute('aUv', new THREE.BufferAttribute(au, 2)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
   chunkLayer = new THREE.InstancedBufferAttribute(new Float32Array(CH), 1); g.setAttribute('aLayer', chunkLayer);
   g.deleteAttribute('uv');
-  chunkIM = new THREE.InstancedMesh(g, wallMaterial(), CH); chunkIM.count = CH; chunkIM.frustumCulled = false; chunkIM.name = 'wall_debris'; chunkIM.castShadow = false;
-  leafIM = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide }), LF); leafIM.count = LF; leafIM.frustumCulled = false; leafIM.name = 'hedge_debris';
-  _m.makeScale(0, 0, 0);
-  for (let i = 0; i < CH; i++) { chunkIM.setMatrixAt(i, _m); chunkIM.setColorAt(i, _c.set('#ffffff')); }
-  for (let i = 0; i < LF; i++) { leafIM.setMatrixAt(i, _m); leafIM.setColorAt(i, _c.set('#ffffff')); }
+  chunkIM = new THREE.InstancedMesh(g, wallMaterial(), CH); chunkIM.frustumCulled = false; chunkIM.name = 'wall_debris'; chunkIM.castShadow = false;
+  leafIM = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide }), LF); leafIM.frustumCulled = false; leafIM.name = 'hedge_debris';
+  for (const mesh of [chunkIM, leafIM]) {
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    publishDebris(mesh, 0);
+  }
   root.add(chunkIM); root.add(leafIM);
 }
-const _c = new THREE.Color();
 function spawnChunk(x, y, z, vx, vy, vz, sx, sy, sz, col, life, layer) {
   const i = chunkN++ % CH; chunks[i] = { i, x, y, z, vx, vy, vz, rx: Math.random() * 6, ry: Math.random() * 6, wx: (Math.random() - 0.5) * 12, wy: (Math.random() - 0.5) * 12, sx, sy, sz, age: 0, life, on: true };
-  chunkIM.setColorAt(i, col); chunkIM.instanceColor.needsUpdate = true; chunkLayer.setX(i, layer); chunkLayer.needsUpdate = true; poolsDirty = true;
+  chunkIM.setColorAt(i, col); chunkIM.instanceColor.needsUpdate = true; chunkLayer.setX(i, layer); chunkLayer.needsUpdate = true;
 }
 function spawnLeaf(x, y, z, vx, vy, vz, s, col, life) {
   const i = leafN++ % LF; leafs[i] = { i, x, y, z, vx, vy, vz, rx: Math.random() * 6, ry: Math.random() * 6, wx: (Math.random() - 0.5) * 14, wy: (Math.random() - 0.5) * 14, s, age: 0, life, on: true };
-  leafIM.setColorAt(i, col); leafIM.instanceColor.needsUpdate = true; poolsDirty = true;
+  leafIM.setColorAt(i, col); leafIM.instanceColor.needsUpdate = true;
 }
 function stepDebris(dt) {
-  if (!chunkIM) return;
-  let any = false;
+  if (!chunks.length && !leafs.length) return;
+  let chunkEnd = 0, leafEnd = 0;
   for (const f of chunks) {
-    if (!f || !f.on) continue; any = true;
+    if (!f.on) continue;
     f.age += dt; f.vy -= 9.8 * dt; f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt; f.rx += f.wx * dt; f.ry += f.wy * dt;
     const g = groundY(f.x, f.z) + f.sy * 0.5;
     if (f.y < g) { f.y = g; f.vy *= -0.3; f.vx *= 0.65; f.vz *= 0.65; f.wx *= 0.5; f.wy *= 0.5; }
     if (f.age > f.life) { f.on = false; _m.makeScale(0, 0, 0); } else { _e.set(f.rx, f.ry, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(f.x, f.y, f.z); const k = Math.min(1, (f.life - f.age) * 2); _s.set(f.sx * k, f.sy * k, f.sz * k); _m.compose(_p, _q, _s); }
+    if (f.on) chunkEnd = f.i + 1;
     chunkIM.setMatrixAt(f.i, _m);
   }
   for (const f of leafs) {
-    if (!f || !f.on) continue; any = true;
+    if (!f.on) continue;
     f.age += dt; f.vy -= 4.5 * dt; f.vx *= 1 - 0.8 * dt; f.vz *= 1 - 0.8 * dt; f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt; f.rx += f.wx * dt; f.ry += f.wy * dt;
     const g = groundY(f.x, f.z) + 0.03;
     if (f.y < g) { f.y = g; f.vy = 0; f.vx *= 0.6; f.vz *= 0.6; f.wx *= 0.4; f.wy *= 0.4; }
     if (f.age > f.life) { f.on = false; _m.makeScale(0, 0, 0); } else { _e.set(f.rx, f.ry, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(f.x, f.y, f.z); const k = Math.min(1, (f.life - f.age) * 2); _s.set(f.s * k, f.s * k, f.s * k); _m.compose(_p, _q, _s); }
+    if (f.on) leafEnd = f.i + 1;
     leafIM.setMatrixAt(f.i, _m);
   }
-  if (any || poolsDirty) { chunkIM.instanceMatrix.needsUpdate = true; leafIM.instanceMatrix.needsUpdate = true; poolsDirty = false; }
+  // Keep ring order and matching colours/layers until the pool empties.
+  // Expired interior slots were zeroed above. Start the next burst at zero.
+  publishDebris(chunkIM, chunkEnd);
+  publishDebris(leafIM, leafEnd);
+  if (!chunkEnd) chunks.length = chunkN = 0;
+  if (!leafEnd) leafs.length = leafN = 0;
 }
 export function tickFences(dt) {
   stepDebris(dt);
