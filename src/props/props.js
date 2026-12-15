@@ -1,3 +1,4 @@
+import { beachEdge } from './surf-setback.js';
 import { parasol, lounger, lidoKiosk } from './beach-furniture.js';
 import { blocksThroughRoad } from './parking-clearance.js';
 import { compactParked } from './parked-buffers.js';
@@ -4192,6 +4193,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
     const st = { umbrellas: 0, sunbeds: 0, kiosks: 0, plane: 0, palms: 0, lamps: 0, burnt: 0 };
 
     // a) beaches: rows of striped umbrellas with two sunbeds each (packed at the Mondello lido, sparse on wild strips), summer kiosks on the edge
+    const edge = S.sand.length && beachEdge(S.coast,S.x0,S.z0,S.x1,S.z1);
     for (const ring of S.sand) {
       if (BUD.over()) yield;
       const pts = pairs(ring); if (pts.length < 3) continue;
@@ -4208,20 +4210,25 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
           if (rf() > pU) continue;
           const x = (alongX ? a : b) + RF(-0.4, 0.4), z = (alongX ? b : a) + RF(-0.4, 0.4);
           if (!inBounds(x, z) || !inPoly(pts, x, z) || inB(x, z) || asphalt(x, z) || occHit(x, z, 1.2)) continue;
-          const y = groundY(x, z);
+          const near=edge && edge(x,z);
+          const inset=near && inBounds(near.x,near.z) && inPoly(pts,near.x,near.z) &&
+            !inB(near.x,near.z) && !asphalt(near.x,near.z) && !occHit(near.x,near.z,1.2) &&
+            S.isLand(x,z) && S.isLand(near.x,near.z);
+          const ux=inset?near.x:x, uz=inset?near.z:z;
           const lido=packed || zn==='valdesi';
-          put('beach_umbrella', x, y, z, RF(0, TAU), RF(0.95, 1.12), C(pickF(lido ? LIDO_UMB : BEACH_UMB))); st.umbrellas++;
+          put('beach_umbrella', ux, groundY(ux,uz), uz, RF(0, TAU), RF(0.95, 1.12), C(pickF(lido ? LIDO_UMB : BEACH_UMB))); st.umbrellas++;
           // Pair the loungers across the pole, not end-to-end. At Mondello
           // use the local seaward normal from job-pedalo. Preserve seed order.
-          const base=lido ? Math.atan2(.888,-.46) : alongX ? 0 : Math.PI/2;
+          const base=inset ? near.yaw : lido ? Math.atan2(.888,-.46) : alongX ? 0 : Math.PI/2;
           const sc=C(pickF(['#f1eee6', '#ffffff', '#e6d9b8', '#cfe3ee']));
           for (const side of [-1, 1]) {
-            const sx=x+side*.95*Math.cos(base), sz=z-side*.95*Math.sin(base), rot=base+RF(-.15,.15);
+            const sx=ux+side*.95*Math.cos(base), sz=uz-side*.95*Math.sin(base), rot=base+RF(-.15,.15);
             const sy=groundY(sx,sz);
             if(!inPoly(pts,sx,sz) || (sy<1 && S.isLand && !S.isLand(sx,sz)) || asphalt(sx,sz) || inB(sx,sz))continue;
             put('sunbed',sx,sy,sz,rot,1,sc); st.sunbeds++;
           }
           occAdd(x, z, 1.4);
+          if(inset)occAdd(ux,uz,1.4);
         }
       }
       // kiosks and cabins along the shore edge
@@ -4886,7 +4893,7 @@ export function buildProps(ctx) {
       sideZebras: t.sideZebras || [],   // the zebras at the mouths of side streets (src/roads/streets.js sideZebrasIter, made with the tile's paint)
       asphaltN: round.map(o => o.data.streets && o.data.streets.asphalt).filter(Boolean),   // the neighbours' asphalt: a road just over the tile border is not in the tile's own layer
       roads: d.roads, hotRoads: d.roads.concat(nroads), curbs: st.curbs || [], asphalt: st.asphalt || [], paving: st.paving || [], raised: (st.raised || []).concat(st.median || []), green: (st.green || []).concat(st.verge || []),
-      sand: sandRings(d), isLand: W?.manifest && W.isLand,
+      sand: sandRings(d), coast: W?.manifest?.land, isLand: W?.manifest && W.isLand,
       fences: null, fenceIn: d.fences || [], fenceCtx: d, woods: t.woodTrees || null, areas: d.areas || [], den, carCap: Math.round(420 * den), treeCap: Math.round(420 * den), megaCap: 10,
     };
   }
