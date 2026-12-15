@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { freightAtlas } from '../props/freight-atlas.js';
 import { craneGeometry } from './yard-cranes.js';
+import { finishHull, shipFinish } from './ship-finish.js';
 import { groundY } from '../core/core.js';
 
 const T = 500;
@@ -90,13 +91,53 @@ function hullGeo() {
     S.quad(a[5], a[4], b[4], b[5], DARK); S.quad(a[4], a[3], b[3], b[4], WH);                       // starboard
     S.quad(a[2], b[2], b[3], a[3], DK);                                                              // deck
     S.quad(a[0], a[5], b[5], b[0], DARK); }                                                          // bottom
-  const x0 = -0.5 * L, y1 = 14;
-  const blk = (u, w, wy, h, bw, c) => S.box(x0 + u, wy, 0, w, h, bw, c);
-  blk(60, 120, y1, 8, 24, SU); blk(66, 100, y1 + 8, 8, 22, SU); blk(74, 78, y1 + 16, 8, 19, SU);     // stepped cabin block
-  blk(150, 34, y1 + 24, 6, 15, SU); blk(160, 12, y1 + 30, 4, 10, SU);                                // bridge house
-  blk(108, 14, y1 + 24, 10, 10, FN); blk(108, 16, y1 + 34, 1.2, 11, DARK);                           // the funnel and its black top
-  blk(205, 40, y1, 3, 16, SU);                                                                       // forecastle housing
-  return S.geo();
+  // Close the transom and the gap below the aft accommodation.
+  const stern = R[0];
+  S.quad(stern[0],stern[1],stern[4],stern[5],DARK);
+  S.quad(stern[1],stern[2],stern[3],stern[4],WH);
+  const bands = [[S.p.length/3,0]];
+  const block = (x,w,y,h,width,c,strip=0,z=0) => {
+    S.box(x,y,z,w,h,width,c);
+    bands.push([S.p.length/3,strip,y,h]);
+  };
+  // An uninterrupted stack supports the navigating bridge. The stepped
+  // decks tuck into the curved hull instead of sitting above its sheer.
+  block(-12,230,10,8,27,WH,2);
+  block(-15,218,18,6,25,WH,3);
+  block(-10,202,24,7,24,SU,1);
+  block(-8,192,31,7,23,SU,1);
+  block(-1,169,38,4,21,WH,3);
+  block(79,17,42,4,32,SU,3);
+  block(79,18,46,1,33,SU);
+  block(-38,19,42,10,13,FN);
+  block(-38,19.25,48,1.1,13.25,WH);
+  block(-38,19.25,50,1.1,13.25,DARK);
+  block(-38,20,52,2,14,DARK);
+  block(64,1,42,11,1,WH);
+  block(64,1,50,1,10,WH);
+  block(114,19,15,2,11,WH);
+  // The promenade hides the inner faces of the tapered lifeboats.
+  const orange = col('#dc6523'), cap = col('#fdb65d');
+  for (const side of [-1,1]) for (let i=0;i<6;i++) {
+    const x=-86+i*28, z=side*15.2;
+    const a=[x-7,18,z], b=[x+7,18,z], c=[x+9,20.5,z], d=[x-9,20.5,z];
+    const e=[x-9,20.5,side*12], f=[x+9,20.5,side*12];
+    S.quad(a,b,c,d,orange);
+    S.quad(d,c,f,e,cap);
+    S.tri(a,d,e,orange); S.tri(b,c,f,orange);
+    S.quad(a,b,f,e,DARK);
+    S.quad([x-7,19.7,z+side*.05],[x+7,19.7,z+side*.05],
+           [x+7,20.2,z+side*.05],[x-7,20.2,z+side*.05],DARK);
+  }
+  for (const x of [25,43]) {
+    const point=(i,r,y)=>[x+r*Math.cos(i*Math.PI/4),y,r*Math.sin(i*Math.PI/4)];
+    for(let i=0;i<8;i++) {
+      S.quad(point(i,2,42),point(i+1,2,42),point(i+1,2.8,45),point(i,2.8,45),WH);
+      S.tri(point(i,2.8,45),point(i+1,2.8,45),[x,47,0],SU);
+    }
+  }
+  bands.push([S.p.length/3,0]);
+  return finishHull(S.geo(),bands);
 }
 const SHIP = { x: 894.5, z: -2587, yaw: Math.atan2(-0.243, -0.97) };   // bow towards the north: local +x (the bow) points along (-0.243, -0.97) in x, z
 
@@ -128,7 +169,7 @@ export function buildPortYard({ scene, world }) {
     const m = new THREE.Mesh(cranes.get(kind), mat); m.rotation.y = yaw; m.scale.setScalar(1.15); m.position.set(x, groundY(x, z) - 0.3, z); m.castShadow = true; root.add(m); items.push({ m, x, z });
   }
   // the hull: its local x is the bow direction; three's rotation.y turns +x towards -z for positive angles, so use atan2 of the (dz, dx) components
-  { const m = new THREE.Mesh(hullGeo(), new THREE.MeshLambertMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide })); m.rotation.y = -Math.atan2(-0.97, -0.243); m.position.set(SHIP.x, 0, SHIP.z); root.add(m); }
+  { const m = new THREE.Mesh(hullGeo(), shipFinish()); m.rotation.y = -Math.atan2(-0.97, -0.243); m.position.set(SHIP.x, 0, SHIP.z); root.add(m); }
   const apron = new THREE.Mesh(apronGeo(), new THREE.MeshLambertMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); apron.receiveShadow = true; root.add(apron);
   // the basin: stone wall from the deck down into the water, and a coping
   {
@@ -137,9 +178,7 @@ export function buildPortYard({ scene, world }) {
     for (let i = 0; i < BASIN.length; i++) {
       const a = BASIN[i], b = BASIN[(i + 1) % BASIN.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); let nx = dz / L, nz = -dx / L; if ((a[0] - cx) * nx + (a[1] - cz) * nz < 0) { nx = -nx; nz = -nz; }
       S.quad([a[0], FLOOR, a[1]], [b[0], FLOOR, b[1]], [b[0], DECK + 0.05, b[1]], [a[0], DECK + 0.05, a[1]], wall);
-      S.quad([a[0], FLOOR, a[1]], [a[0], DECK + 0.05, a[1]], [b[0], DECK + 0.05, b[1]], [b[0], FLOOR, b[1]], wall);   // (both faces: the winding follows the polygon)
       S.quad([a[0], DECK + 0.12, a[1]], [b[0], DECK + 0.12, b[1]], [b[0] + nx * 1.6, DECK + 0.12, b[1] + nz * 1.6], [a[0] + nx * 1.6, DECK + 0.12, a[1] + nz * 1.6], cope);
-      S.quad([a[0], DECK + 0.12, a[1]], [a[0] + nx * 1.6, DECK + 0.12, a[1] + nz * 1.6], [b[0] + nx * 1.6, DECK + 0.12, b[1] + nz * 1.6], [b[0], DECK + 0.12, b[1]], cope);
     }
     const m = new THREE.Mesh(S.geo(), new THREE.MeshLambertMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide })); m.receiveShadow = true; root.add(m);
   }
@@ -151,6 +190,11 @@ export function buildPortYard({ scene, world }) {
   return { root, dispose() {
     unsub?.(); scene.remove(root);
     for (const geo of cranes.values()) geo.dispose();
+    for (const child of root.children) if (child.material !== mat) {
+      child.geometry.dispose();
+      child.material.map?.dispose();
+      child.material.dispose();
+    }
     mat.dispose();  // the atlas remains shared with streamed yards
   } };
 }
