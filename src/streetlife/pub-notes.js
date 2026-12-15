@@ -53,15 +53,21 @@ const FRAG = `
     #include <colorspace_fragment>
   }`;
 
+// Every venue using the same painter can share its glyphs. Custom
+// painters (such as the night mission hearts) get separate lifetimes.
+const sheets = new WeakMap();
 export function createNotes(scene, opts = {}) {
   const cells = opts.glyphs || GLYPHS;
   const geo = new THREE.InstancedBufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]), 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2)); geo.setIndex([0, 1, 2, 0, 2, 3]);
   const pos = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3), A = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), col = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3);
-  for (let i = 0; i < N; i++) A.array[i * 4] = 2;                                  // age past 1: not drawn
-  geo.setAttribute('iPos', pos); geo.setAttribute('iA', A); geo.setAttribute('iCol', col); geo.instanceCount = N;
-  const map = (opts.atlas || atlas)(), mat = new THREE.ShaderMaterial({ uniforms: { uMap: { value: map } }, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false });
+  geo.setAttribute('iPos', pos); geo.setAttribute('iA', A); geo.setAttribute('iCol', col); geo.instanceCount = 0;
+  const paint = opts.atlas || atlas;
+  let sheet = sheets.get(paint);
+  if (!sheet) sheets.set(paint, sheet = { map: paint(), users: 0 });
+  sheet.users++;
+  const map = sheet.map, mat = new THREE.ShaderMaterial({ uniforms: { uMap: { value: map } }, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false });
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 7; mesh.visible = false; scene.add(mesh);
   const P = Array.from({ length: N }, () => ({ on: false, age: 0, life: 3.4, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, sw: 0, ph: 0, sz: 1, rot: 0, wob: 0 }));
   let emit = 0, alive = 0;
@@ -76,22 +82,35 @@ export function createNotes(scene, opts = {}) {
   }
   // level: how loud the song is at the lapa (0..1); (x, y, z) the doorway, n the outward normal
   function update(dt, level, x, y, z, nx, nz) {
+    if (!alive && !(level > 0.04)) return;
     if (level > 0.04) { emit -= dt; if (emit <= 0) { emit = (1.15 - 0.5 * level) * (0.7 + Math.random() * 0.6); const p = P.find(q => !q.on); if (p) spawn(p, x, y, z, nx, nz); } }
     alive = 0;
     for (let i = 0; i < N; i++) {
-      const p = P[i], a = A.array, k = i * 4;
-      if (!p.on) { a[k] = 2; continue; }
-      p.age += dt / p.life; if (p.age >= 1) { p.on = false; a[k] = 2; continue; }
-      alive++;
+      const p = P[i], a = A.array, k = alive * 4;
+      if (!p.on) continue;
+      p.age += dt / p.life; if (p.age >= 1) { p.on = false; continue; }
+      const j = 3 * alive++;
       const t = p.age * p.life;
       p.x += p.vx * dt + p.nz * Math.cos(t * 2.2 + p.ph) * p.sw * dt; p.z += p.vz * dt - p.nx * Math.cos(t * 2.2 + p.ph) * p.sw * dt; p.y += p.vy * dt; p.vx *= 1 - 0.18 * dt; p.vz *= 1 - 0.18 * dt;
-      pos.array[i * 3] = p.x; pos.array[i * 3 + 1] = p.y; pos.array[i * 3 + 2] = p.z;
+      pos.array[j] = p.x; pos.array[j + 1] = p.y; pos.array[j + 2] = p.z;
       a[k] = p.age; a[k + 1] = p.cell; a[k + 2] = p.sz; a[k + 3] = p.rot + Math.sin(t * 3 + p.ph) * 0.18 * p.wob;
-      col.array[i * 3] = p.tint[0]; col.array[i * 3 + 1] = p.tint[1]; col.array[i * 3 + 2] = p.tint[2];
+      col.array[j] = p.tint[0]; col.array[j + 1] = p.tint[1]; col.array[j + 2] = p.tint[2];
     }
     mesh.visible = alive > 0;
-    if (alive || emit > -1) { pos.needsUpdate = A.needsUpdate = col.needsUpdate = true; }
+    geo.instanceCount = alive;
+    if (alive) { publish(pos); publish(A); publish(col); }
   }
-  function dispose() { scene.remove(mesh); geo.dispose(); mat.dispose(); map.dispose(); }
+  function publish(attr) {
+    // Every visible slot has been rewritten, including any pending range.
+    attr.clearUpdateRanges();
+    attr.addUpdateRange(0,alive*attr.itemSize);
+    attr.needsUpdate = true;
+  }
+  function dispose() {
+    if (!sheet) return;
+    scene.remove(mesh); geo.dispose(); mat.dispose();
+    if (!--sheet.users) { sheets.delete(paint); map.dispose(); }
+    sheet = null;
+  }
   return { update, dispose, get alive() { return alive; } };
 }
