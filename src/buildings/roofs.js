@@ -248,13 +248,13 @@ export function makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF = null }) {
     for (let i = 0; i < n; i++) { const yy = y + h - 0.15 - i * 0.55; rod(gb, x, z, yy, 1.3 - i * 0.25, a, 0.05, POLE); }
   }
   // a solar water heater on its frame: the panel tilted to the south (+z), the tank lying across its top
-  function solar(gb, x, z, y) {
+  function solar(gb, supports, x, z, y) {
     const w = 2.0, dz = 1.0, yb = y + 0.35, yt = y + 1.25, z0 = z + 0.5, z1 = z - 0.5;
     const n = [0, Math.cos(0.73), Math.sin(0.73)];
     const [u, v, U, V] = ROOF_UV.collector;
     gb.q([x - w / 2, yb, z0, u, v, 1], [x + w / 2, yb, z0, U, v, 1], [x + w / 2, yt, z1, U, V, 1], [x - w / 2, yt, z1, u, V, 1], n[0], n[1], n[2], hardware, WHITE);
     gb.q([x - w / 2, yb, z0, 0, 0, .7], [x + w / 2, yb, z0, 1, 0, .7], [x + w / 2, yt, z1, 1, 1, .7], [x - w / 2, yt, z1, 0, 1, .7], 0, -n[1], -n[2], L, FRAME);   // its back
-    bar(gb, x - w / 2 + 0.05, z1, y, yt, 0.06, FRAME); bar(gb, x + w / 2 - 0.05, z1, y, yt, 0.06, FRAME);
+    bar(supports, x - w / 2 + 0.05, z1, y, yt, 0.06, FRAME); bar(supports, x + w / 2 - 0.05, z1, y, yt, 0.06, FRAME);
     cylLy(gb, x, yt + 0.28, z1 - 0.1, 0.28, w + 0.1, 0, TANK_UP[2], 5);
     ROOF_COUNT.solar++;
   }
@@ -262,6 +262,10 @@ export function makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF = null }) {
   // gb opaque, rb cutout; outer/holes the terrace (rings as src/buildings/buildings.js winds them), y its floor, area m2, seed a number, o: { col: plaster, pw: post-war block }
   function terrace(gb, rb, outer, holes, y, area, seed, o = {}) {
     if (area < 30) return;
+    // Thin supports are cards. In the opaque front-face batch both
+    // crossed planes disappear from one quadrant, leaving bars in the sky.
+    // Use the existing two-sided batch with the same opaque white texel.
+    const supports = rb || gb;
     let s = (Math.abs(Math.floor(seed)) % 2147483646) + 1; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     for (const p of outer) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
@@ -354,7 +358,7 @@ export function makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF = null }) {
       } else {   // lying on two trestles
         const rr = 0.42 + R() * 0.2, l = 1.6 + R() * 0.8, p = spot(l / 2 + 0.3, near); if (!p) continue;
         const a = ang + (R() < 0.5 ? 0 : 1.5708), ca = Math.cos(a), sa = Math.sin(a);
-        for (const e of [-0.35, 0.35]) rod(gb, p[0] + ca * l * e, p[1] + sa * l * e, y + 0.17, rr * 1.7, a + 1.5708, 0.35, STAND);   // two trestles
+        for (const e of [-0.35, 0.35]) rod(supports, p[0] + ca * l * e, p[1] + sa * l * e, y + 0.17, rr * 1.7, a + 1.5708, 0.35, STAND);   // two trestles
         cylLy(gb, p[0], y + 0.35 + rr, p[1], rr, l, a, TANK_LY[(R() * TANK_LY.length) | 0], 5);
         taken.push([p[0], p[1], l / 2]);
       }
@@ -364,15 +368,15 @@ export function makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF = null }) {
     // TV aerials: on the casotto, or on the terrace
     const nAer = (R() < 0.75) + (R() < 0.35 * (0.5 + big)) + (R() < 0.15 * big);
     for (let i = 0; i < nAer; i++) {
-      if (cas && i === 0) { const P = cas[4], q = P[(R() * 4) | 0]; aerial(gb, q[0] * 0.8 + cas[0] * 0.2, q[1] * 0.8 + cas[1] * 0.2, cas[3], 2.2 + R() * 1.6, R() * 3.14, R); }
-      else { const p = spot(0.6); if (p) aerial(gb, p[0], p[1], y, 2.6 + R() * 2.2, R() * 3.14, R); }
+      if (cas && i === 0) { const P = cas[4], q = P[(R() * 4) | 0]; aerial(supports, q[0] * 0.8 + cas[0] * 0.2, q[1] * 0.8 + cas[1] * 0.2, cas[3], 2.2 + R() * 1.6, R() * 3.14, R); }
+      else { const p = spot(0.6); if (p) aerial(supports, p[0], p[1], y, 2.6 + R() * 2.2, R() * 3.14, R); }
       ROOF_COUNT.aerials++;
     }
     // satellite dishes on short poles, all looking south
     const nDish = (R() < 0.45) + (R() < 0.22 * (0.5 + big));
-    for (let i = 0; i < nDish; i++) { const p = spot(0.7); if (!p) continue; bar(gb, p[0], p[1], y, y + 1.0, 0.06, POLE); if (CL.dish(gb, p[0], y + 0.9, p[1] - 0.1, { ux: 1, uz: 0, nx: 0, nz: 1 })) ROOF_COUNT.dishes++; taken.push([p[0], p[1], 0.5]); }
+    for (let i = 0; i < nDish; i++) { const p = spot(0.7); if (!p) continue; bar(supports, p[0], p[1], y, y + 1.0, 0.06, POLE); if (CL.dish(gb, p[0], y + 0.9, p[1] - 0.1, { ux: 1, uz: 0, nx: 0, nz: 1 })) ROOF_COUNT.dishes++; taken.push([p[0], p[1], 0.5]); }
     // a solar water heater
-    if (R() < 0.22 + 0.15 * big) { const p = spot(1.3); if (p) { solar(gb, p[0], p[1], y); taken.push([p[0], p[1], 1.2]); } }
+    if (R() < 0.22 + 0.15 * big) { const p = spot(1.3); if (p) { solar(gb, supports, p[0], p[1], y); taken.push([p[0], p[1], 1.2]); } }
     // split AC units, standing on the terrace (more on the post-war blocks)
     const nAc = Math.round(R() * (o.pw ? 3 : 1.6) * (0.4 + big));
     for (let i = 0; i < nAc; i++) { const p = spot(0.6); if (!p) continue; const a = ang + ((R() * 4) | 0) * 1.5708; CL.acUnit(gb, p[0], y, p[1], { ux: Math.cos(a), uz: Math.sin(a), nx: Math.sin(a), nz: -Math.cos(a) }, R() < 0.5, false); taken.push([p[0], p[1], 0.55]); ROOF_COUNT.ac++; }
@@ -381,7 +385,7 @@ export function makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF = null }) {
       const l = 2.6 + R() * 2.2, p = spot(l / 2 + 0.3);
       if (p) {
         const a = ang + (R() < 0.5 ? 0 : 1.5708), ca = Math.cos(a), sa = Math.sin(a), xa = p[0] - ca * l / 2, za = p[1] - sa * l / 2, xb = p[0] + ca * l / 2, zb = p[1] + sa * l / 2, yt = y + 1.85;
-        bar(gb, xa, za, y, yt + 0.05, 0.06, POLE); bar(gb, xb, zb, y, yt + 0.05, 0.06, POLE);
+        bar(supports, xa, za, y, yt + 0.05, 0.06, POLE); bar(supports, xb, zb, y, yt + 0.05, 0.06, POLE);
         const F = { ux: ca, uz: sa, nx: sa, nz: -ca };
         CL.washing(rb, xa, za, xb, zb, yt, F, 0.7);
         CL.washing(rb, xb, zb, xa, za, yt, { ux: -ca, uz: -sa, nx: -sa, nz: ca }, 0.7);   // seen from both sides
@@ -408,7 +412,7 @@ export function makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF = null }) {
         const timber = o.seaside && w > 3, yt = y + 2.25, layer = timber ? LID.deck : LID.kit;
         const [l0, m0, l1, m1] = timber ? [0, 0, w / 2.5, d / 2.5] : KIT_LEAF;
         const Q = [c(-w / 2, -d / 2), c(w / 2, -d / 2), c(w / 2, d / 2), c(-w / 2, d / 2)];
-        for (const q of Q) bar(gb, q[0], q[1], y, yt, 0.09, timber ? DOOR[0] : POLE);
+        for (const q of Q) bar(supports, q[0], q[1], y, yt, 0.09, timber ? DOOR[0] : POLE);
         rb.q([Q[0][0], yt, Q[0][1], l0, m0, 1], [Q[1][0], yt, Q[1][1], l1, m0, 1], [Q[2][0], yt, Q[2][1], l1, m1, 1], [Q[3][0], yt, Q[3][1], l0, m1, 1], 0, 1, 0, layer, WHITE);
         rb.q([Q[0][0], yt - 0.02, Q[0][1], l0, m0, .7], [Q[1][0], yt - 0.02, Q[1][1], l1, m0, .7], [Q[2][0], yt - 0.02, Q[2][1], l1, m1, .7], [Q[3][0], yt - 0.02, Q[3][1], l0, m1, .7], 0, -1, 0, layer, WHITE);   // seen from below too
         taken.push([p[0], p[1], Math.max(w, d) / 2]);

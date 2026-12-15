@@ -48,14 +48,28 @@ const gb = {
   t(a, b, c, nx, ny, nz, layer) { face([a, b, c], layer, nx, nz); },
   tUp(a, b, c, layer) { face([a, b, c], layer, 0, 0); },
 };
+// The 7 cm aerial mast uses two perpendicular cards and each crossbar
+// is one card. All of them need the two-sided batch to survive camera turns.
+let mastFaces = 0, crossbars = 0;
+const rb = { ...gb, q(...args) {
+  const [a,b,c,,,,,layer] = args;
+  if (layer === LID.blank) {
+    const width = Math.hypot(b[0]-a[0], b[2]-a[2]);
+    if (Math.abs(width-.07)<eps && c[1]-a[1]>2) mastFaces++;
+    if (Math.abs(c[1]-a[1]-.05)<eps && width>.79) crossbars++;
+  }
+  gb.q(...args);
+}};
 for (let i = 0; i < 300; i++) {
   walls.length = tanks.length = 0;
   const c = Math.cos(i), s = Math.sin(i);
   const ring = [[-10, -9], [10, -9], [10, 9], [-10, 9]].map(([u, v]) => [u * c - v * s, u * s + v * c]);
-  terrace(gb, gb, ring, [], 0, 360, i * 72361);
+  terrace(gb, rb, ring, [], 0, 360, i * 72361);
 }
 assert.ok(trios > 0);
+assert.ok(mastFaces > 0 && mastFaces%2 === 0);
+assert.ok(crossbars >= mastFaces && crossbars <= mastFaces * 1.5);
 assert.deepEqual(found, new Set(Object.keys(ROOF_UV)));
 // Upper bounds measured on the untextured roofs with the same footprints.
 assert.ok(triangles <= 53520 && vertices <= 118372);
-console.log({ triangles, vertices, trios });
+console.log({ triangles, vertices, trios, mastFaces, crossbars });
