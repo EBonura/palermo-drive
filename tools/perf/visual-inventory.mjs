@@ -20,6 +20,8 @@ const { outputFiles } = buildSync({
     export { MARKETS } from './src/streetlife/markets-data.js';
     export { foroPath, foroMask, onForoPath } from './src/roads/foro-path.js';
     export { FIB } from './src/props/foro-paletti.js';
+    export { compactParked } from './src/props/parked-buffers.js';
+    export { compactFurniture } from './src/props/furniture.js';
     export { weldModel } from './src/core/core.js';
     export { PROP_MODELS } from './src/props/props.js';
     export { LAYERS } from './src/buildings/atlas-layers.js';
@@ -77,10 +79,18 @@ try {
                   m.palette[Math.round(slot)+m.paletteOffset.r])) throw Error('Invalid palette slot '+id);
           }
         }
-        const arrays=Object.values(mesh.attributes).concat(mesh.index||[]);
+        // Keep source float UV checks below. Record the packed buffers
+        // separately so previous welded-only reports remain comparable.
+        const bytes=geo=>Object.values(geo.attributes).concat(geo.index||[])
+          .reduce((n,a)=>n+a.array.byteLength,0);
+        const weldedBytes=bytes(mesh);
+        const packed=m.parked?census.compactParked(mesh.clone()):m.finish?mesh.clone():mesh;
+        if (m.finish && !g.index) census.compactFurniture(m,packed);
+        const packedBytes=bytes(packed);
+        if (packedBytes>weldedBytes) throw Error('Oversized packed mesh '+id);
         model.buffers.push({
           sharedWith, vertices:mesh.attributes.position.count,
-          bytes:arrays.reduce((n,a)=>n+a.array.byteLength,0)
+          bytes:weldedBytes, packedBytes
         });
         if (m.finish) {
           const uv=mesh.attributes.uv;
