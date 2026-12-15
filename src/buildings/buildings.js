@@ -7,6 +7,7 @@
 import { sliceOver } from '../core/slice.js';
 import * as THREE from 'three';
 import { CASSARO } from '../render/cassaro.js';
+import { speronePanel } from './sperone.js';
 import { coreCount, coreBay } from './estate-cores.js';
 import { compactIds } from '../render/compact.js';
 import { D, HAS_NEAR, groundY, proj, pairs, signedArea, rng, inPoly } from '../core/core.js';
@@ -807,7 +808,12 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         const winL = L[B.upSide], nbS = SIDEW && kind === 'party' && E.nTop !== null && winL !== undefined && len >= 2.6 && nUp > 0 && !S.church && fh > 2.2 ? Math.max(1, Math.round(len / ((S.bay || 3.6) * (B.bayK || 1)))) : 0;
         let kS = -1;
         if (nbS) for (let k = 0; k < nUp; k++) if (yg + (k + 0.6) * fh >= E.nTop) { kS = k; break; }   // the first storey whose top 40% shows over the roof in front (its sill may hide behind that parapet)
-        if (kS >= 0) {
+        const panel = E.gable ? speronePanel(E, yTop - lo0) : -1;
+        if (panel >= 0) {
+          col = white;
+          // Inset the shared edges two texels. The strip adds an integer bay offset.
+          strip(0, 1, foot0, foot1, yTop, yTop, 2/256, 254/256, L.sperone, 0.72, 0.97, panel/2 + 2/256, panel/2 + 126/256);
+        } else if (kS >= 0) {
           const yS = yg + kS * fh, nf = nUp - kS, bw = len / nbS;
           strip(0, 1, foot0, foot1, yS, yS, 0, (yS - lo0) / 4, blind, 0.72, 0.9, 0, len / 4);
           const on = []; for (let i = 0; i < nbS; i++) on.push(E.ownPart || hh(ax * 0.37 + i * 1.71 + 0.3, az * 0.53 + i * 0.91 + 0.7) < 0.75);

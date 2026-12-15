@@ -1,6 +1,7 @@
 // The painters of the buildings' wall atlas: every layer of it (facades, roofs, railings, the weathering noise) drawn with canvas 2D on a 256 px tile, and the groups of variant layers the building shader picks
 // from. No THREE, no game data and no DOM beyond document.createElement('canvas'), so the same file runs on the main thread (src/buildings/buildings.js) and in a pool worker (src/buildings/atlas-task.js, src/workers/work-pool.js: the worker
 // gives itself a document that makes OffscreenCanvas). Every layer is seeded by its index (paintLayer): the same pixels come back wherever it is drawn.
+import { paintSperone } from './sperone.js';
 import { estatePainters, drainpipe, windowBox, slabEdge, balconyBay, lobby, arcade } from './estate-layers.js';
 import { skim, groundRender, flankRender, hedge } from './rendered-walls.js';
 import { shopfront, groundDetails, tools } from './shopfronts.js';
@@ -1661,3 +1662,5 @@ UPGRP.fis_win = UPGRP.fis_a = 'fis_up';
 LID.villa_windows = 200 + GROUPS.length;
 GROUP_SPAN.push([LID.res_a, 3]);
 GROUPS.push('villa_windows');
+
+fitting('sperone', paintSperone);
