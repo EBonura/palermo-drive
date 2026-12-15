@@ -57,31 +57,40 @@ try {
         vec2 vTileUv = vec2(gl_FragCoord.x, 0.5);
         ${select}
         vec2 original = uGrp[int(vLayer - 200.)];
-        float old = floor(bH(floor(vTileUv) * 1.37 + 7.3) * original.y);
+        float old = floor(bH(floor(vTileUv) * 1.37 + 7.3) * abs(original.y));
+        // The suburban group already used the eight-bay ordering.
+        if (vLayer == ${LID.g_sub}.0) {
+          int i = int(floor(vTileUv.x));
+          int b = i >> 3;
+          old = float((i * (3 + ((b >> 1) & 2)) + b * 2) & 7);
+        }
         result = vec4((lay - original.x) / 255., old / 255., 0., 1.);
       }`);
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
-    gl.uniform2fv(gl.getUniformLocation(program, 'uGrp[0]'), GROUP_SPAN.flat());
+    gl.uniform2fv(gl.getUniformLocation(program, 'uGrp[0]'), shader.uniforms.uGrp.value.flatMap(v=>[v.x,v.y]));
     gl.disable(gl.DITHER);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     const pixels = new Uint8Array(w * h * 4);
     gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-    const counts = { pairs: w - 1, old: 0, current: 0, other: 0, groups: h - 1 };
+    const ordered = [LID.g_sub, LID.g_shops, LID.pwg, LID.og_shop];
+    const counts = { pairs: (w - 1)*ordered.length, old: 0, current: 0, other: 0, groups: h - ordered.length };
     const block = new Set();
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const p = (j * w + i) * 4, id = pixels[p];
       if (id >= GROUP_SPAN[j][1]) throw Error('Layer out of range');
-      if (j !== LID.g_sub - 200) {
+      if (!ordered.includes(j+200)) {
         if (id !== pixels[p + 1]) counts.other++;
         continue;
       }
+      if (j+200 === LID.g_sub && id !== pixels[p+1]) throw Error('Suburban shop drift');
       if (i && id === pixels[p - 4]) counts.current++;
       if (i && pixels[p + 1] === pixels[p - 3]) counts.old++;
       block.add(id);
-      if (i % 8 === 7) {
-        if (block.size !== 8) throw Error('Missing variant at ' + i);
+      const size = GROUP_SPAN[j][1];
+      if ((i+1) % size === 0) {
+        if (block.size !== size) throw Error('Missing variant at ' + i);
         block.clear();
       }
     }

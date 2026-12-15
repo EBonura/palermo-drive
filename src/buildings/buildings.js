@@ -36,7 +36,10 @@ const TER = makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF: KIT_UV.leaf });   //
 const RC = new THREE.Color(), ROOF_BASE_FLAT = new THREE.Color('#d3ccbf'), ROOF_BASE_TILE = new THREE.Color('#7d7f80'); const ROOF_BASE_METAL = new THREE.Color('#a9aeb0');   // roof tints: the photo colour over the base colour of the roof texture
 const SHEET_TINT = new THREE.Color(ROOF_BASE_FLAT.r / ROOF_BASE_METAL.r, ROOF_BASE_FLAT.g / ROOF_BASE_METAL.g, ROOF_BASE_FLAT.b / ROOF_BASE_METAL.b);
 const GRPV = Array.from({ length: 64 }, () => new THREE.Vector2(0, 1));
-GROUP_SPAN.forEach((s, i) => GRPV[i].set(s[0], s[1]));   // uGrp[index] = (first layer, count)
+// Negative counts select ordered ground-floor strips. Keep GROUP_SPAN
+// positive for CPU clients and for tests of the actual atlas bounds.
+const orderedShops = new Set([LID.g_sub, LID.g_shops, LID.pwg, LID.og_shop]);
+GROUP_SPAN.forEach(([first, count], i) => GRPV[i].set(first, orderedShops.has(i+200) ? -count : count));
 // Build the 2D-array texture once (a generator that yields per layer, so the world streamer can warm it up in slices).
 // Its pixels (61 MB of JavaScript memory, 20 more for the mipmaps) are dropped once they are on the GPU; a lost GL context takes them with it (phones can do this in the background), so they are drawn again on restore. The layers are seeded: the same pixels come back.
 //
@@ -115,16 +118,17 @@ function atlasMaterial(tex, cutout) {
       .replace('#include <color_fragment>', `
         float lay = floor(vLayer + 0.5);
         if (lay >= 200.0) {
-          if (lay == ${LID.g_sub}.0) {
-            // The wall UV already includes a per-wall integer offset. Each block
-            // of 8 shop bays takes all 8 variants once. An odd stride and even
-            // offset alternate parity, including across block boundaries.
+          vec2 gp = uGrp[int(lay - 200.0)];
+          // Four or eight distinct shops per block. Odd strides and even
+          // offsets keep neighbours different even at block boundaries.
+          if (gp.y < 0.0) {
             int bay = int(floor(vTileUv.x));
-            int block = bay >> 3;
+            int block = bay >> (gp.y == -8.0 ? 3 : 2);
             int stride = 3 + ((block >> 1) & 2);
-            lay = ${GROUP_SPAN[LID.g_sub - 200][0]}.0 + float((bay * stride + block * 2) & 7);
+            lay = gp.x + float((bay * stride + block * 2) & (int(-gp.y) - 1));
+          } else if (gp.y == 1.0) {
+            lay = gp.x;
           } else {
-            vec2 gp = uGrp[int(lay - 200.0)];
             lay = gp.x + floor(bH(floor(vTileUv) * 1.37 + 7.3) * gp.y);
           }
         }
@@ -873,7 +877,11 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           // the same random stream and mapped entrances stay in place.
           const mapped = B.classroom && (run.lay === 'g_win' ? B.classroom.ground :
             run.lay === 'g_door2' ? 'un_arch_g' : null);
-          const layer = L[mapped || GMAP[run.lay] || run.lay];
+          // One atlas strip can span a whole block. Keep individual wine
+          // shops and tailors, but let neighbouring bays host other trades.
+          // Preserve authored fronts, recesses and the detail pass RNG.
+          const row = !W.bl && run.n > 1 && (run.lay === 'pw_shop' || run.lay === 'g_shop_o');
+          const layer = row ? L.pwg : L[mapped || GMAP[run.lay] || run.lay];
           const bottom = t => foot0 + (foot1 - foot0) * t;
           if (BASE && run === porch && Math.abs(foot1 - foot0) < .5 && len >= 8.5) {
             // A vestibule within the surveyed footprint. The raised threshold

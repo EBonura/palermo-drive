@@ -40,6 +40,16 @@ try {
     canvas.width = canvas.height = 256;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const ids = [atlas.LID.zen_g, ...Array.from({ length: count }, (_, i) => start + i)];
+    const trades = new Set();
+    const put = ctx.fillText.bind(ctx);
+    ctx.fillText = (txt,...args) => {
+      if (/^(FERRAMENTA|SALUMERIA|CARTOLERIA|MERCERIA)$/.test(txt)) trades.add(txt);
+      put(txt,...args);
+    };
+    for (const key of ['g_shops','pwg','og_shop']) {
+      const [first,n] = atlas.GROUP_SPAN[atlas.LID[key]-200];
+      for(let i=0;i<n;i++)ids.push(first+i);
+    }
     const images = new Map();
     for (const i of [...ids, ...ids.reverse()]) {
       atlas.paintLayer(ctx, i);
@@ -49,11 +59,11 @@ try {
       if (images.has(i) && images.get(i) !== image) throw Error('Order-dependent paint at ' + i);
       images.set(i, image);
     }
-    return { ...chunk, unique: new Set(images.values()).size, count };
+    return { ...chunk, trades:trades.size, unique: new Set(images.values()).size, count };
   }, outputFiles[0].text);
   // The original layers use a clipped plaster effect on 0, 4 and 7.
   // Lettering sends 1, 3 and 5 to the main thread as before.
-  assert.deepEqual(checks, { left: [0, 1, 3, 4, 5, 7], levels: 8, unique: 9, count: 8 });
+  assert.deepEqual(checks, { left: [0, 1, 3, 4, 5, 7], levels: 8, unique: 21, trades: 4, count: 8 });
   console.log('Shop bay checks passed', checks);
 } finally {
   await browser.close();

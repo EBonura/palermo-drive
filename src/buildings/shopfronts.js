@@ -247,7 +247,49 @@ export function groundDetails(g,r,name){
   if(shutter){
     const x=name.startsWith('g_gars')?44:31;
     for(let i=0;i<95;i++)box(x+r()*158,88+r()*122,r()*16,1,r()<.5?'#e4c6914a':'#23170e55');
-    if(!name.startsWith('g_gars')) for(let i=0;i<3;i++){
+    if(name==='g_shops_0'){
+      // Perforated steel curtain, enamel key-cutting plaque and key blank.
+      for(let y=86;y<130;y+=5)for(let x=39;x<216;x+=12){
+        box(x,y,8,3,'#262521');box(x,y+3,8,1,'#c4bab1');
+      }
+      frame(78,141,100,43,'#19384e');
+      text('DUPLICAZIONE',128,151,10,91,'#ffe59d');
+      text('CHIAVI',112,170,17,57,'#fff8da');
+      oval(162,169,8,8,brass);oval(162,169,4,4,ink);
+      box(142,167,15,4,brass);box(142,170,4,5,brass);box(148,170,3,3,brass);
+    }else if(name==='g_shops_2'){
+      // A separate glazed stationery cabinet beside the closed entrance.
+      frame(32,74,85,165,'#43372d');
+      ramp(37,78,75,140,'#805430','#e6af71');
+      const covers=['#b83e28','#fff1c4','#325472','#327767','#f1a232'];
+      for(let j=0;j<3;j++){
+        const y=118+42*j;
+        for(let i=0;i<3;i++){
+          const u=40+i*23, h=24+Math.floor(7*r());
+          frame(u,y-h,19,h,covers[(j*2+i)%5]);
+          box(u+3,y-h+5,13,6,ivory);box(u+5,y-h+7,9,1,ink);
+          box(u+15,y-h,1,h,shade);
+        }
+        box(37,y,75,5,'#593a25');box(37,y,75,1,ivory);
+      }
+      ramp(37,78,75,140,'#a3b5d056','#17233638');
+      line(108,80,40,179,'#fff6cd45',6);
+      frame(144,117,51,66,ivory);text('SCUOLA',169,128,10,46,'#933b24');
+      for(let i=0;i<5;i++)box(150+i*8,142-i*2,6,26+i*2,covers[i]);
+    }else if(name==='g_shops_3'){
+      // Scalloped canvas valance and a faded painted sewing motif.
+      for(let i=0;i<16;i++){
+        const u=24+13*i,c=i%2?'#e7d1aa':'#803348';
+        box(u,69,13,20,c);oval(u+6.5,89,6.5,5,c);
+      }
+      for(const d of [-1,1]){
+        oval(128+d*14,174,12,10,'#f0d6abad');
+        oval(128+d*14,174,8,6,'#464b44');
+        line(128+d*6,165,128-d*19,129,'#f0d6abad',5);
+      }
+      oval(128,156,3,3,ink);
+      text('RIPARAZIONI',128,199,12,102,'#f8dfba');
+    }else if(!name.startsWith('g_gars')) for(let i=0;i<3;i++){
       const u=x+14+r()*82,v=119+r()*25;
       frame(u,v,23,34,i===1?'#982c24':'#e2d6ae');
       text(i===1?'LIVE':'FESTA',u+11,v+7,6,20,ink);

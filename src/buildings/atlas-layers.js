@@ -1366,11 +1366,59 @@ const BLANKG = [   // the blind ground floor: the same, with the damp foot of th
   (g, r) => { obase(g); wash(g, r, 4); dado(g, 64, .4); g.fillStyle = 'rgba(70,58,44,.10)'; for (let x = 0; x < T; x += 8) g.fillRect(x, T - 92 - ((x * 7) % 11), 8, 11); },   // a ragged tide mark of rising damp
   (g, r) => { obase(g); wash(g, r, 3); dado(g, 58, .4); opatch(g, r, 1, [1, 1], 1.5); },
 ];
-const SHOPS = [   // the plain street shop (g_shop_s) in four states: shutters of different colours, one half raised on a lit window
-  (g, r) => { plaster(g, r, '#e2dccd', { peel: 0 }); g.fillStyle = '#f1ebdb'; g.fillRect(0, 0, 14, T); g.fillRect(T - 14, 0, 14, T); sign(g, r, 24, 24, 208, 40); g.fillStyle = '#d9d2c0'; g.fillRect(20, 66, 216, 4); rollShutter(g, r, 26, 70, 204, 170, '#8f8e86'); g.fillStyle = '#c6bda7'; g.fillRect(14, 240, 228, 16); dado(g, 30, .3); },
-  (g, r) => { plaster(g, r, '#e2dccd', { peel: 0 }); g.fillStyle = '#f1ebdb'; g.fillRect(0, 0, 14, T); g.fillRect(T - 14, 0, 14, T); sign(g, r, 24, 24, 208, 40); g.fillStyle = '#d9d2c0'; g.fillRect(20, 66, 216, 4); glassFront(g, 28, 96, 200, 138, '#ecd49a', '#7a5a34'); for (let i = 0; i < 7; i++) { g.fillStyle = PRODUCE[(r() * PRODUCE.length) | 0]; g.fillRect(40 + i * 26, 160 + (i % 2) * 14, 18, 22); } rollShutter(g, r, 26, 70, 204, 30, '#7a7a74'); g.fillStyle = '#c6bda7'; g.fillRect(14, 240, 228, 16); dado(g, 30, .3); },
-  (g, r) => { plaster(g, r, '#e2dccd', { peel: 0 }); g.fillStyle = '#f1ebdb'; g.fillRect(0, 0, 14, T); g.fillRect(T - 14, 0, 14, T); sign(g, r, 24, 24, 208, 40); g.fillStyle = '#d9d2c0'; g.fillRect(20, 66, 216, 4); rollShutter(g, r, 26, 70, 204, 170, '#74695a'); g.fillStyle = '#c6bda7'; g.fillRect(14, 240, 228, 16); dado(g, 30, .3); },
-  (g, r) => { plaster(g, r, '#e2dccd', { peel: 0 }); g.fillStyle = '#f1ebdb'; g.fillRect(0, 0, 14, T); g.fillRect(T - 14, 0, 14, T); sign(g, r, 24, 24, 208, 40); g.fillStyle = '#d9d2c0'; g.fillRect(20, 66, 216, 4); rollShutter(g, r, 26, 70, 204, 170, '#5f7062'); g.fillStyle = '#c6bda7'; g.fillRect(14, 240, 228, 16); dado(g, 30, .3); },
+// Corso Finocchiaro Aprile and the side streets. Each shop keeps its trade
+// across repaints, including when the worker builds the layers out of order.
+function streetShop(trade, fascia, shutter, open = false) {
+  return (g,r) => {
+    plaster(g,r,'#e2dccd',{peel:0});
+    const {box,frame,text,ramp,oval,lamp}=tools(g);
+    for(const x of [0,T-14]) box(x,0,14,T,'#f1ebdb');
+    frame(22,23,212,42,fascia);
+    text(trade,128,45,23,194,'#fff1ce',open?'Georgia':'Arial');
+    box(20,66,216,4,'#d9d2c0');
+    if (open) {
+      // A narrow entry to the left of a lit deli counter, with hanging
+      // salami, cheeses, jars on the back wall and price cards on the glass.
+      box(26,85,204,155,'#392821');
+      ramp(31,91,139,138,'#73442e','#d6a465');
+      for(const x of [52,108,148]) lamp(x,107,33);
+      for(let i=0;i<6;i++){
+        const x=40 + i*10, y=116+(i%3)*5;
+        box(x,98,1,y-98,'#392922');
+        oval(x,y+11,4,13,i%2?'#a04027':'#70211a');
+        box(x-4,y+7,8,4,'#ecce91');
+      }
+      for(let i=0;i<6;i++){
+        const x=103+i*10;
+        box(x,138,8,14,i%2?'#514221':'#9b3326');
+        box(x,136,8,3,'#e4bc56'); box(x,142,8,6,'#eee4ba');
+      }
+      frame(33,155,133,53,'#4d4944');
+      ramp(36,158,127,44,'#ffe6a5','#795035');
+      for(const x of [54,95,136]){
+        for(let i=0;i<3;i++){
+          box(x-16,187-i*6,32,6,'#ca8125');
+          oval(x,187-i*6,16,3,'#ffe098');
+        }
+        frame(x-9,191,18,8,'#fffaee');
+        text('€',x,195,7,8,'#58241d');
+      }
+      glazing(g,31,96,139,133);
+      ramp(178,96,47,133,'#463732','#b78552');
+      glazing(g,178,96,47,133);
+      box(178,180,47,4,'#463732'); box(183,151,4,22,'#f4db93');
+      rollShutter(g,r,26,70,204,30,shutter);
+      ramp(26,100,204,16,'#2c150f99','#2c150f00');
+    } else rollShutter(g,r,26,70,204,170,shutter);
+    box(14,240,228,16,'#c6bda7');
+    dado(g,30,.3);
+  };
+}
+const SHOPS = [
+  streetShop('FERRAMENTA','#254662','#8f8e86'),
+  streetShop('SALUMERIA','#7b2224','#7a7a74',true),
+  streetShop('CARTOLERIA','#315140','#74695a'),
+  streetShop('MERCERIA','#58304a','#5f7062')
 ];
 export const GMAP = { g_shop_s: 'g_shops', g_garage: 'g_gars', blank_g: 'g_blank' };   // ground-floor layer -> its group
 // Stone fronts of the old town (isStone: a third or more of the buildings in the oldest zones) had the plain stoneUp window, one pane in a flat frame, whatever the street: here are the same windows, surrounds, shutters
