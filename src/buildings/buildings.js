@@ -737,12 +737,27 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       if (f && dm <= dCap + 0.05) { hipRing = { rings: rr, inner: f.inner, pitch }; rise = dm * pitch; pitched = true; }
     }
     if (pitched) stats.tiled++; else stats.flat++;
-    const parH = pitched ? 0 : S.parapet;
+    // On slopes the uphill door used to get as little as 70 cm and
+    // the next floor just 1 m. Keep the roof envelope (also used by the
+    // coarse model and physics), borrowing from the parapet only when
+    // the measured wall itself would be too short for an entrance.
+    const hillside = hi - lo > .5 && !B.spec && !B.ov && !B.arch && !B.school && !S.church && !S.ind && !S.silo && !S.ruin;
+    const parH = pitched ? 0 : hillside ? Math.min(S.parapet, roofY - hi - 2.4) : S.parapet;
     const yTop = roofY - (pitched ? (B.eave ? 0 : rise) : parH); // baked roof = ridge (lidar); survey heights (e) are eaves, the ridge stands on top
     const sp = B.spec || NOSPEC;
     const F = stack !== undefined ? { g0: 0.3, nUp: Math.max(1, Math.round((yTop - lo - 0.3) / S.fh)) } : calcFloors(S, yTop - lo, B.lv, sp);
     const villa = B.villa && stack === undefined && !nHole && area >= 42 && area <= 410 && yTop - lo < 12;
-    if (villa) fitVillaFloors(F, yTop - lo, hi - lo);
+    let grade = hi;
+    if (hillside && F.nUp && hi - lo > 1 && yTop > hi + 5.1) {
+      // A long front can straddle a crest. Sample the centre on the
+      // steep sites only, without lifting the measured roof.
+      for (let i = 0, j = outerPts.length - 1; i < outerPts.length; j = i++) {
+        const a = outerPts[i], b = outerPts[j];
+        if ((a[0]-b[0])**2 + (a[1]-b[1])**2 > 16*16)
+          grade = Math.max(grade, groundY((a[0]+b[0])*.5, (a[1]+b[1])*.5));
+      }
+    }
+    if (villa || hillside) fitVillaFloors(F, yTop - lo, grade - lo);
     let yg = lo + F.g0;
     if (yg < hi + 1.6 && F.nUp > 0) yg = Math.min(hi + 1.6, yTop - 1);
     const nUp = F.nUp, fh = nUp ? (yTop - yg) / nUp : 0;
@@ -894,7 +909,21 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           const row = !W.bl && run.n > 1 && (run.lay === 'pw_shop' || run.lay === 'g_shop_o');
           const layer = row ? L.pwg : L[mapped || GMAP[run.lay] || run.lay];
           const bottom = t => foot0 + (foot1 - foot0) * t;
-          if (BASE && run === porch && Math.abs(foot1 - foot0) < .5 && len >= 8.5) {
+          if (BASE && hillside && !rec && kind === 'street' && yg - Math.min(bottom(t0), bottom(t1)) > 6.15) {
+            // A downhill front may expose another storey or several.
+            // Step back up one bay at a time instead of stretching a shop
+            // over the whole retaining wall. These windows use the same
+            // material and bay phase as the adjoining upper storeys.
+            const step = Math.abs(bottom(t1) - bottom(t0)) > 2 ? 1 : run.n;
+            for (let j = i0; j < i0 + run.n; j += step) {
+              const a = bt(j), b = bt(j+step), left = bottom(a), right = bottom(b);
+              const depth = yg - Math.max(left, right);
+              const rows = Math.floor((depth - 3) / 2.65);
+              const lintel = rows > 0 ? yg - rows * Math.min(3.3, (depth - 3) / rows) : yg;
+              strip(a, b, left, right, lintel, lintel, 0, 1, layer, .64, .9, j, j+step);
+              if (rows > 0) strip(a, b, lintel, lintel, yg, yg, 0, rows, L[B.upSide] ?? L.blank, .9, .97, j, j+step);
+            }
+          } else if (BASE && run === porch && Math.abs(foot1 - foot0) < .5 && len >= 8.5) {
             // A vestibule within the surveyed footprint. The raised threshold
             // meets the terrain, and the stone returns carry the floor above.
             const depth = .65 + .45 * hh(ax, az);
