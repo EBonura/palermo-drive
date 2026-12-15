@@ -67,6 +67,7 @@ check shipyard-halls tools/release/withbrowser.sh node tools/tests/shipyard-hall
 check beach-shore tools/release/withbrowser.sh node tools/build/beach-shore-smoke.mjs "$build"
 check planting-mask node tools/tests/planting-mask.mjs
 check rubble-scale tools/release/withbrowser.sh node tools/bench/rubble-scale.mjs "$build"
+check furniture-tiers tools/release/withbrowser.sh node tools/bench/furniture-tiers.mjs "$logs/furniture"
 check motorway-median tools/release/withbrowser.sh node tools/bench/motorway-median.mjs "$build"
 check ferrata python3 -B tools/ground_ferrata.py
 check pezzingoli python3 -B tools/ground_pezzingoli.py

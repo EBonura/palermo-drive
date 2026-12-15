@@ -882,7 +882,9 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
       for (let t = 0; t < 4; t++) { const a = hash3(seed, i, 1 + t * 11) * TAU, rr = Math.pow(hash3(seed, i, 2 + t * 11), 0.7) * 0.95, cx = ox + Math.cos(a) * rx * rr, cz = oz + Math.sin(a) * rz * rr, b = Math.max(y0, H.at(cx, cz, r * 0.6) - r * 0.5);
         if (b < base && (t === 0 || b < y0 + hmax || b < base - 0.05)) { x = cx; z = cz; base = b; } if (t >= 1 && base < y0 + hmax) break; }   // a bag rolls off to the lower of two or three spots
       const lying = hash3(seed, i, 6), tilt = burnt ? 1.3 + lying * 0.3 : lying < 0.55 ? 1.25 + lying * 0.6 : lying * 0.9, yaw = hash3(seed, i, 7) * TAU;
+      const start = mb.p.length;
       bag(mb, x, base, z, r, hx, tilt, yaw, seed * 7 + i, burnt);
+      if (mb.pieces) recordPiece(mb, start, C(hx));
       H.put(x, z, r * 1.05, base + (tilt > 1 ? r * 1.6 : r * 2.1));
     }
     return H;
@@ -893,7 +895,9 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
     for (let i = 0; i < n; i++) {
       const a = hash3(seed, i, 1) * TAU, rr = Math.sqrt(hash3(seed, i, 2)) * 0.95, r = rmin + hash3(seed, i, 3) * (rmax - rmin), x = ox + Math.cos(a) * rx * rr, z = oz + Math.sin(a) * rz * rr;
       const b = Math.min(hmax, Math.max(0, H.at(x, z, r * 0.6) - r * 0.4)), ry = r * (0.45 + 0.3 * hash3(seed, i, 5));
+      const start = mb.p.length;
       mb.lump(x, b + ry * 0.8, z, r * 1.2, ry, r * (0.8 + hash3(seed, i, 5) * 0.4), C(pickP(pal, hash3(seed, i, 4))), 0, 0.4, 0.55, seed + i);
+      if (mb.pieces) recordPiece(mb,start,C(pickP(pal,hash3(seed,i,4))));
       H.put(x, z, r, b + ry * 1.6);
     }
   };
@@ -940,27 +944,80 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
   // drop boxes and crates on a heap's field so they sit on the bags
   const onHeap = (H, x, z, r) => H ? Math.max(0, H.at(x, z, r) - 0.12) : 0;
 
+  // Record the settled extents once. Re-rolling a smaller pile at each
+  // distance changed the colours, moved the box and filled gaps with stone.
+  function recordPiece(m, start, col) {
+    let x=Infinity,y=Infinity,z=Infinity,X=-Infinity,Y=-Infinity,Z=-Infinity;
+    for(let k=start;k<m.p.length;k+=3){
+      x=Math.min(x,m.p[k]); X=Math.max(X,m.p[k]);
+      y=Math.min(y,m.p[k+1]); Y=Math.max(Y,m.p[k+1]);
+      z=Math.min(z,m.p[k+2]); Z=Math.max(Z,m.p[k+2]);
+    }
+    m.pieces.push({x,y,z,X,Y,Z,col});
+  }
+  // A folded panel keeps both triangles joined as the camera turns.
+  function distantPiece(m,{x,y,z,X,Y,Z,col}) {
+    const u=(X-x)*.09, v=(Z-z)*.09;
+    m.face(col,[[x,y,z+v,.7],[X,y,Z-v,.7],[X-u,Y,z],[x+u,Y,Z]]);
+  }
+  function smallHeap(name, source, d1, d2, H) {
+    const mid=new MB(), far=new MB();
+    for(const piece of source.pieces) {
+      const {x,y,z,X,Y,Z,col}=piece;
+      const u=(X-x)*.14,v=(Z-z)*.14,h=Y-y;
+      if (name==='rubble2' && h<.55) {
+        // Irregular ridge over a low stone, closed on all four sides.
+        const corners=[[x,y,z,.74],[X,y,z,.72],[X,y,Z,.66],[x,y,Z,.7]];
+        const l=[x+u,Y,z+3*v], r=[X-2*u,Y,Z-2*v];
+        mid.face(col,[corners[0],corners[1],r,l]);
+        mid.face(col,[corners[2],corners[3],l,r]);
+        mid.face(col,[corners[1],corners[2],r]);
+        mid.face(col,[corners[3],corners[0],l]);
+        far.face(col,[corners[0],corners[2],l]);
+      } else {
+        mid.frust(y,[x+u*.3,z+v*.3,X-u*.3,Z-v*.3],y+h*.86,
+          [x+u,z+v,X-u,Z-v],col,.68,1,false);
+        distantPiece(far,piece);
+      }
+    }
+    if(name==='rubble2'){
+      for(const m of [mid,far]){
+        if (m===mid) m.face(C('#cfcac0'),[[-1.3,.1,.45],[-.1,.1,.45],[-.1,.1,.85],[-1.3,.1,.85]]);
+        m.face(C('#b0704f'),[[.5,.16,-1.3],[1.6,.16,-1.3],[1.6,.16,-.55],[.5,.16,-.55]]);
+      }
+    } else {
+      const large=name==='bag_pile3', x=large ? .85:.75,z=large ? .35:.25;
+      const y=large?onHeap(H,x,z,.25):onHeap(H,.55,.2,.2);
+      const w=large ? .3:.22,h=large ? .48:.39,d=large ? .24:.18;
+      mid.box(x-w,y,z-d,x+w,y+h,z+d,BOARD[large?1:2],.8,1,false);
+      far.face(BOARD[large?1:2],[[x-w,y,z-d],[x+w,y,z-d],[x+w,y+h,z+d],[x-w,y+h,z+d]]);
+      if(large) {
+        const base=onHeap(H,-.9,.5,.25);
+        mid.box(-1.18,base,.3,-.62,base+.2,.7,C('#4f8a4a'),.8,1,false);
+      }
+    }
+    Object.assign(MODELS[name], {lo:mid.geo(),lo2:far.geo(),d1,d2});
+  }
+
   // [round 5] a third of the sacks, each bigger (the heaps were 358 to 1266 triangles for one pile on a kerb): 3, 4, 5 sacks, a box on the bigger ones, a few scraps
-  for (let v = 0; v < 3; v++) { const mb = new MB(), H = mound(mb, 3 + v, 0, 0, 0.5 + v * 0.25, 0.4 + v * 0.15, 0.4 + v * 0.15, 0, 31 + v * 7, BAGP, 0.24, 0.4);
+  for (let v = 0; v < 3; v++) { const mb = new MB(); if(v===2) mb.pieces=[];
+    const H = mound(mb, 3 + v, 0, 0, 0.5 + v * 0.25, 0.4 + v * 0.15, 0.4 + v * 0.15, 0, 31 + v * 7, BAGP, 0.24, 0.4);
     if (v > 0) box(mb, 0.55 + v * 0.1, onHeap(H, 0.55, 0.2, 0.2), 0.25, 0.22, 0.3, 0.18, 0.4 + v, v);
-    scraps(mb, 2 + v, 0, 0, 0.8 + v * 0.25, 0.65 + v * 0.2, 5 + v); bottlesOn(mb, 1 + (v > 1 ? 1 : 0), 0, 0, 0.9 + v * 0.3, 5 + v); def('bag_pile' + v, mb, { dbl: true }); }
+    scraps(mb, 2 + v, 0, 0, 0.8 + v * 0.25, 0.65 + v * 0.2, 5 + v); bottlesOn(mb, 1 + (v > 1 ? 1 : 0), 0, 0, 0.9 + v * 0.3, 5 + v); def('bag_pile' + v, mb, { dbl: true });
+    if (v===2) smallHeap('bag_pile2',mb,45,110,H); }
   // builders' rubble, as it is tipped on every vacant lot of the outskirts (the photos of the ZEN's lots): broken blocks, plaster and tiles in a low grey heap, a slab or two, a few bags
   const RUBP = [['#b9b4a8', 8], ['#a39d90', 6], ['#d8d4c8', 5], ['#8a857a', 4], ['#c8b79a', 3], ['#b0704f', 2], ['#e6e2d8', 2]];
   // [round 5] 4, 5 and 6 big stones (20 triangles each) and two slabs, a sack on the biggest only: 100, 125 and 160 instead of 278, 430 and 582
-  for (let v = 0; v < 3; v++) { const mb = new MB(); stones(mb, 4 + v, 0, 0, 0.9 + v * 0.55, 0.7 + v * 0.3, 0.3 + v * 0.18, 201 + v * 9, RUBP, 0.22, 0.42);
+  for (let v = 0; v < 3; v++) { const mb = new MB(); if(v===2) mb.pieces=[];
+    stones(mb, 4 + v, 0, 0, 0.9 + v * 0.55, 0.7 + v * 0.3, 0.3 + v * 0.18, 201 + v * 9, RUBP, 0.22, 0.42);
     mb.box(-0.7 - v * 0.3, 0, 0.45, -0.1, 0.1, 0.85, C('#cfcac0'), 0.8, 1, false); mb.box(0.5, 0, -0.9 - v * 0.2, 1.0 + v * 0.3, 0.16, -0.55, C('#b0704f'), 0.8, 1, false);
-    if (v > 1) mound(mb, 1, 0.6 + v * 0.35, 0.5, 0.4, 0.3, 0.2, 0, 231 + v, BAGP, 0.26, 0.34); bottlesOn(mb, 2, 0, 0, 1.6 + v * 0.5, 41 + v); def('rubble' + v, mb, { dbl: true }); }
-  { const mb = new MB(), H = mound(mb, 7, 0, 0, 1.4, 1.0, 0.8, 0, 91, BAGP, 0.26, 0.44);
+    if (v > 1) mound(mb, 1, 0.6 + v * 0.35, 0.5, 0.4, 0.3, 0.2, 0, 231 + v, BAGP, 0.26, 0.34); bottlesOn(mb, 2, 0, 0, 1.6 + v * 0.5, 41 + v); def('rubble' + v, mb, { dbl: true });
+    if (v===2) smallHeap('rubble2',mb,45,110); }
+  { const mb = new MB(); mb.pieces=[];
+    const H = mound(mb, 7, 0, 0, 1.4, 1.0, 0.8, 0, 91, BAGP, 0.26, 0.44);
     box(mb, 0.85, onHeap(H, 0.85, 0.35, 0.25), 0.35, 0.3, 0.38, 0.24, 0.3, 1); crate(mb, -0.9, onHeap(H, -0.9, 0.5, 0.25), 0.5, 1.1, '#4f8a4a');
-    scraps(mb, 5, 0, 0, 1.5, 1.2, 17); bottlesOn(mb, 3, 0, 0, 1.4, 17); def('bag_pile3', mb, { dbl: true }); }
-  // [round 5] the levels of the heaps and the rubble that are still over 150 triangles: lo about a third (fewer sacks and stones, four sided sacks), lo2 a block or two in their colours
-  {
-    const lvl = (name, lo, lo2, d1, d2) => { bagN = 4; const mb = new MB(); lo(mb); bagN = 5; MODELS[name].lo = mb.geo(); const m2 = new MB(); lo2(m2); MODELS[name].lo2 = m2.geo(); MODELS[name].d1 = d1; MODELS[name].d2 = d2; };
-    const heap2 = (m, rx, rz, h) => { m.frust(0, [-rx, -rz, rx, rz], h, [-rx * 0.45, -rz * 0.45, rx * 0.45, rz * 0.45], C('#d9d7cf'), 0.75, 1, false); m.box(-rx * 0.2, 0, rz * 0.3, rx * 0.35, h * 0.5, rz * 0.9, C('#26262b'), 0.8, 1, false); };
-    lvl('bag_pile3', m => { const H = mound(m, 4, 0, 0, 1.4, 1.0, 0.8, 0, 91, BAGP, 0.3, 0.46); box(m, 0.85, onHeap(H, 0.85, 0.35, 0.25), 0.35, 0.3, 0.38, 0.24, 0.3, 1); }, m => heap2(m, 1.5, 1.1, 0.8), 55, 130);
-    lvl('bag_pile2', m => { const H = mound(m, 2, 0, 0, 1.0, 0.7, 0.7, 0, 45, BAGP, 0.3, 0.42); box(m, 0.75, onHeap(H, 0.75, 0.2, 0.2), 0.25, 0.22, 0.3, 0.18, 2.4, 2); }, m => heap2(m, 0.9, 0.7, 0.55), 45, 110);
-    lvl('rubble2', m => { stones(m, 3, 0, 0, 1.99, 1.3, 0.66, 219, RUBP, 0.3, 0.46); m.box(0.5, 0, -1.3, 1.6, 0.16, -0.55, C('#b0704f'), 0.8, 1, false); }, m => m.frust(0, [-1.6, -1.0, 1.6, 1.0], 0.5, [-0.8, -0.5, 0.8, 0.5], C('#a9a498'), 0.75, 1, false), 45, 110);
-  }
+    scraps(mb, 5, 0, 0, 1.5, 1.2, 17); bottlesOn(mb, 3, 0, 0, 1.4, 17); def('bag_pile3', mb, { dbl: true });
+    smallHeap('bag_pile3',mb,55,130,H); }
 
   // Palermo's cassonetto (photos: munnizza/refs/manny-*.png): the AMIA/RAP side-loader, a big black plastic tub on four castors and a steel tube frame,
   // tapered to the bottom under a thick rim, red and white chevrons on the corners, the light-blue AMIA sticker, the "divieto di sosta" sticker and a few more,
@@ -1127,11 +1184,40 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
     MODELS.bin_over.lo2 = b2.geo(); MODELS.bin_over.d1 = 50; MODELS.bin_over.d2 = 120;
   }
 
+  // Give the recognisable items the same footprint at all distances.
+  // Trade the hidden undersides for the fridge seal and recessed pulls.
+  function bulkyItem(m, extra, level) {
+    if (extra === 'mattress') {
+      m.frust(0,[2.6,.55,3.5,.75],1.7,[2.6,.08,3.5,.28],C('#d8d0bb'),.85,1,false);
+    } else if (extra === 'fridge') {
+      m.box(2.6,0,.3,3.25,1.7,.95,C('#e4e3dc'),.8,1,false);
+      if (level===2) return;
+      const wood=C('#6d4c30');
+      m.box(-3,0,1.3,-2.6,.47,1.7,wood,.9,1,false);
+      m.box(-3,.47,1.3,-2.6,.95,1.36,wood,.9,1,false);
+      function trim(x,y,w,h) {
+        m.face(C('#514940'),[[x,y,.957],[x+w,y,.957],[x+w,y+h,.957],[x,y+h,.957]]);
+      }
+      trim(2.6,1.105,.65,.025);
+      if (!level) { trim(3.13,.81,.047,.235); trim(3.13,1.19,.047,.235); }
+    } else if (extra === 'sofa' && level!==2) {
+      const char=C('#26221e');
+      m.box(2.4,0,.3,3.9,.45,1.2,char,.7,1,false);
+      m.box(2.4,.45,.3,3.9,.95,.5,char,.8,1,false);
+      if (!level) {
+        const seam=C('#0d0c0a');
+        m.face(seam,[[2.4,.28,1.207],[3.9,.28,1.207],[3.9,.31,1.207],[2.4,.31,1.207]]);
+        m.face(seam,[[3.13,.456,.5],[3.16,.456,.5],[3.16,.456,1.2],[3.13,.456,1.2]]);
+      }
+    }
+  }
+
   // Signature mega-piles: wall at z=0, out +z. Two bins swallowed by a mound taller than they are, spilling
   // across the pavement, with crates, boxes and bulky junk dumped alongside. The burnt ones are black and scorched.
   const megaPile = (name, seed, burnt, extra, lvl = 0) => {   // lvl 1: the far version (about 300 triangles: lite 2 bins, four sided sacks, no small print)
     if (lvl) bagN = 4;
     const mb = new MB(), pal = burnt ? BURNP : BAGP, H = new Heap();
+    if (lvl) mb.pieces=[];
     const binCols = ['#2a2622', '#1f1c19'];   // (burnt shells; unburnt they are the black AMIA bins, one with the blue flaps, one with the black lid)
     [-1.05, 0.5].forEach((x, k) => { const mbB = new MB(); cassonetto(mbB, 0, { lid: k ? 'black' : 'blue', open: k ? 1.3 : 1, burnt, col: binCols[k], lite: lvl ? 2 : 1 });   // the bins (built at the origin, moved back to the wall)
       for (let i = 0; i < mbB.p.length; i += 3) { mb.p.push(mbB.p[i] + x, mbB.p[i + 1], mbB.p[i + 2] + 0.8); } mb.c.push(...mbB.c); H.block(x - 0.75, 0.2, x + 0.75, 1.4, CASS_TOP - 0.07); });
@@ -1146,31 +1232,41 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
     mb.face(C(burnt ? '#3a342c' : '#a98558'), [[-1.6, 0.012, 2.4], [-0.6, 0.012, 2.6], [-0.5, 0.012, 3.2], [-1.7, 0.012, 3.0]], 1);
     if (!burnt && !lvl) scraps(mb, 6, 0, 1.9, 3.0, 1.4, seed);
     if (!lvl) bottlesOn(mb, 3, 0, 2.4, 2.0, seed);
-    if (extra === 'mattress') { mb.frust(0, [2.6, 0.55, 3.5, 0.75], 1.7, [2.6, 0.08, 3.5, 0.28], C('#d8d0bb'), 0.85, 1); }
-    if (extra === 'fridge') { mb.box(2.6, 0, 0.3, 3.25, 1.7, 0.95, C(burnt ? '#2a2723' : '#e4e3dc'), 0.8, 1); mb.box(-3.0, 0, 1.3, -2.6, 0.47, 1.7, C('#6d4c30'), 0.9, 1); mb.box(-3.0, 0.47, 1.3, -2.6, 0.95, 1.36, C('#6d4c30'), 0.9, 1); }
-    if (extra === 'sofa') { mb.box(2.4, 0, 0.3, 3.9, 0.45, 1.2, C(burnt ? '#26221e' : '#7a3b3b'), 0.7, 1); mb.box(2.4, 0.45, 0.3, 3.9, 0.95, 0.5, C(burnt ? '#26221e' : '#7a3b3b'), 0.8, 1); }
+    bulkyItem(mb, extra, lvl);
     if (burnt) { // scorch mark on the ground and a few glowing embers
       const P = []; for (let i = 0; i < 10; i++) { const a = i * TAU / 10, rr = 2.4 + hash3(seed, i, 3) * 1.0; P.push([Math.cos(a) * rr * 1.15 - 0.1, 0.013, 1.5 + Math.sin(a) * rr * 0.7]); }
       mb.face(C('#0c0b0a'), P.slice().reverse(), 1);
       if (!lvl) for (const [x, y, z] of [[0.3, 0.3, 1.9], [-0.6, 0.5, 1.4], [0.9, 0.2, 2.3]]) mb.lump(x, y, z, 0.1, 0.06, 0.1, C('#b5421c'), 0, 0.1, 0.9, seed);
     }
-    if (lvl) { bagN = 5; MODELS[name].lo = mb.geo(); } else def(name, mb, { dbl: true });
+    if (lvl) { bagN = 5; MODELS[name].lo = mb.geo(); megaFar(name, burnt, extra, mb.pieces); } else def(name, mb, { dbl: true });
   };
-  // the very far pile (about 50 triangles): the two bins, the heap and the spill as four blocks in their colours
-  const megaFar2 = (name, burnt) => {
-    const m = new MB(), tub = C(burnt ? '#2a2622' : '#3b4f44'), sk = C(burnt ? '#1a1815' : '#dcdad2'), dk = C(burnt ? '#100f0d' : '#26262b'), lid = C(burnt ? '#1c1a18' : '#2f9fd2');
-    for (const x of [-1.05, 0.5]) m.box(x - 0.7, 0.3, 0.2, x + 0.7, 1.28, 1.4, tub, 0.7, 1, false);
-    m.box(-1.75, 1.28, 0.3, 0.2, 1.38, 1.4, lid, 0.8, 1, false);
-    m.frust(0, [-2.3, 0.3, 2.3, 2.6], 1.5, [-1.0, 0.6, 0.9, 1.5], sk, 0.8, 1, false);
-    m.frust(0, [-1.2, 1.9, 1.8, 3.2], 0.5, [-0.6, 2.2, 1.2, 2.9], dk, 0.8, 1, false);
-    MODELS[name].lo2 = m.geo();
-  };
+  // Keep the raised lids and the recognisable bulky item when the
+  // pile is only a few pixels across. Reuse the middle tier's sack sites.
+  function megaFar(name,burnt,extra,pieces) {
+    const m=new MB(), tub=C(burnt?'#282421':'#292b2d');
+    for (const x of [-1.05,.5]) {
+      m.box(x-.7,.3,.2,x+.7,1.28,1.4,tub,.7,1,false);
+      const lid=x<0 && !burnt?C('#2f9fd2'):tub;
+      const h=x<0?1.84:2.47;
+      m.face(lid,[[x-.75,1.28,.2],[x+.75,1.28,.2],[x+.75,h,.46],[x-.75,h,.46]]);
+    }
+    for(const piece of pieces) distantPiece(m,piece);
+    bulkyItem(m, extra, 2);
+    if(burnt){
+      m.face(C('#0c0b0a'),[[-3.5,.013,1],[-1.5,.013,-.5],[2,.013,-.5],
+        [3.4,.013,1.5],[1.5,.013,3.6],[-2.4,.013,3]]);
+      if(extra==='sofa'){
+        m.face(tub,[[2.4,0,1.2],[3.9,0,1.2],[3.9,.45,1.2],[2.4,.45,1.2]]);
+        m.face(tub,[[2.4,.45,1.2],[3.9,.45,1.2],[3.9,.45,.3],[2.4,.45,.3]]);
+        m.face(tub,[[2.4,.45,.3],[3.9,.45,.3],[3.9,.95,.3],[2.4,.95,.3]]);
+      }
+    }
+    MODELS[name].lo2=m.geo();
+  }
   megaPile('mega0', 211, false, ''); megaPile('mega1', 233, false, 'mattress'); megaPile('mega2', 257, false, 'fridge');
   megaPile('mega_burnt0', 281, true, 'sofa'); megaPile('mega_burnt1', 303, true, '');
   megaPile('mega0', 211, false, '', 1); megaPile('mega1', 233, false, 'mattress', 1); megaPile('mega2', 257, false, 'fridge', 1);
   megaPile('mega_burnt0', 281, true, 'sofa', 1); megaPile('mega_burnt1', 303, true, '', 1);
-  for (const n of ['mega0', 'mega1', 'mega2']) megaFar2(n, false);
-  for (const n of ['mega_burnt0', 'mega_burnt1']) megaFar2(n, true);
   for (const n of ['mega0', 'mega1', 'mega2', 'mega_burnt0', 'mega_burnt1']) { MODELS[n].d1 = 70; MODELS[n].d2 = 160; }   // a big heap: its levels change late
 
   const cb = new MB();   // cardboard from the shops: boxes with the flaps open, one folded flat, a sheet leaning on the wall

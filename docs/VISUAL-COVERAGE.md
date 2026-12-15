@@ -32,7 +32,7 @@ Aim for steady 60 FPS on mobile. Record median and tail latency, frames above 25
 |---|---|---|
 | Street trees | 22 registered tree and shrub variants, 61 geometry levels. Test for invalid geometry, UV clipping and opaque/cutout material selection. | Distant stand-ins checked at noon and night, including mixed species, flight and fades. Via Emiro Giafar approach and all mapped deck footprints checked. Inspect crown edges on tight flyover bends. |
 | Building atlas | 301 named layers in the latest catalogue. 37 changed in the storefront pass and 91 in the following balcony pass, with some overlap. All 8 mip levels matched the reference calculation. | Individual atlas review complete. Check in-world scale, seams and visibility on roof, industrial, coastal, religious, landmark and residential variants. |
-| Street furniture | 74 of 107 registered variants use the shared furniture finish. | Inspect finish scale and wear on each family, including low-detail switches. |
+| Street furniture | 74 of 107 registered variants use the shared furniture finish. | All 74 isolated, both sides rendered. 22 multi-level designs checked at ten angles. Follow up in streets on weathering and light response. |
 | Ballarò, Capo and Vucciria | All five stall bodies, four striped awnings, tarp and crate pile share the existing furniture map. Frame and goods position, tint and UV streams match the intact models. Vucciria fruit and canopy captures at (322.7,-336.7) and (320.6,-355.5). Checked 78 routes and stall clearance. | Fish, cured meat, cheese and signs now use the 64px strip of the shared atlas. Verify moving shots, shadows and closing time on a phone. |
 | Other registered props | 11 remaining after excluding furniture and trees. Seven parked vehicles use screen-size LOD. The largest in the parked registry has 2,866 triangles. Both signals, billboard, weeds and parked scooter checked. | Verify moving traffic and transitions on device. |
 | Source images | 545 files at the 15 December census, including 302 sky pages, 204 pedestrian images and 31 UI files. | Trace live use, distinguish source art and material data, preserve readability and attribution. |
@@ -1087,3 +1087,19 @@ The [Brancaccio aerial](https://www.dieci.media/2024/03/palermo-lavori-svincolo-
 - Source survey across 1,122 tiles, 179 with 147 distinct bridges. 37 distant roots inside eight deck footprints and five additional roots within the margin. 199,109 → 199,067 roots across 1,069 populated tiles. No intrusions on the updated independent segment check in tools/tests/planting-mask.mjs --all. This checks roots, not every branch.
 - Packed b4570007ce → 7d4098174d, b41711975 at 13:00. Nine approach poses with ordinary trees followed by nine with the distant layer deliberately held on, to isolate streaming overlap. Four distant intrusions → zero, 143 → 139 distant trees. Near intrusions remained zero. Added tools/tests/giafar-deck.mjs to the city suite. Checked the comparison gallery at 390 and 1200 px.
 - Separate planting-street and far-vegetation fixtures passed. The former checked 352 far and 449 near trees for pitch overlap as well as the Foro crossing and median palm.
+
+### Roadside furniture across distances
+
+[Palermo household refuse](https://www.repstatic.it/content/localirep/img/rep-palermo/2026/01/08/082202555-e27c9457-9ef5-472e-b1ff-690a5d14bd26.jpg) and [ZEN 2](https://www.repstatic.it/content/localirep/img/rep-palermo/2021/03/05/175939066-2381e5d0-1c82-4f1a-9948-287118ac45f5.jpg) informed the separation of identifiable large objects from small bags and rubble. In the original five large piles a shared distant wedge erased the refrigerator, mattress, sofa, raised lids and scorch marks. The smaller piles changed positions, colours and footprint. Reuse settled bounds during model construction, with no new render materials, runtime work per frame or change to collisions. Distant bags are folded faces, intentionally simplified at 110 to 160 m.
+
+- `tools/release/withbrowser.sh node tools/bench/furniture-tiers.mjs OUTPUT_DIR` renders the loaded atlas on all 74 finished variants. For each of the 22 with multiple geometries, compare 64 × 64 binary silhouettes at eight compass directions plus two oblique angles, holding the near camera framing. Gallery enlarges each model. Site-specific supermarket sign faces are separate.
+- Baseline c46fe350 and current source, same harness. 66 sheets unchanged. On the eight revised designs, 80 comparisons per switch. Mean close-to-mid intersection over union 75.8% → 79.1%, mid-to-far 47.7% → 77.7%. Worst mid-to-far 11.4% → 38.9% (remaining weakness on low stones). These ratios only measure coverage, not colour or texture quality. One copy of each totals 4,960 → 4,958 close triangles, 2,076 → 2,008 mid, 300 → 272 far. All levels at or below the previous individual counts.
+- Packed f86ce62430. Five Via Rampolla clusters kept matching transforms across tiers. Searchable catalogue, comparison buttons and asset inventory tested at 390 and 1200 CSS px. Desktop WebKit 13:00, camera 0, 22 seconds per route. No mobile timing inference.
+
+| Route | FPS | p50 / p99 / max ms | >25 / >50 ms | Render ms | Calls | Triangles |
+|---|---:|---|---|---:|---:|---:|
+| Maqueda | 60 | 17 / 20 / 29 | 3 / 0 | 2.54 | 275 | 533084 |
+| Foro flight | 60.01 | 17 / 21 / 34 | 5 / 0 | 3.53 | 517 | 898597 |
+| ZEN | 60 | 17 / 20 / 35 | 2 / 0 | 2.75 | 293 | 540698 |
+
+Packed prop visibility passed 364 transitions on Foro Italico and 592 on Viale, including the tile boundary. Standalone discarded furniture budgets and footprints passed.
