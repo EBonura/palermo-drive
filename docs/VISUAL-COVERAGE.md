@@ -36,7 +36,7 @@ Aim for steady 60 FPS on mobile. Record median and tail latency, frames above 25
 | Ballarò, Capo and Vucciria | All five stall bodies, four striped awnings, tarp and crate pile share the existing furniture map. Frame and goods position, tint and UV streams match the intact models. Vucciria fruit and canopy captures at (322.7,-336.7) and (320.6,-355.5). Checked 78 routes and stall clearance. | Fish, cured meat, cheese and signs now use the 64px strip of the shared atlas. Verify moving shots, shadows and closing time on a phone. |
 | Other registered props | 11 remaining after excluding furniture and trees. Seven parked vehicles use screen-size LOD. The largest in the parked registry has 2,874 triangles. Both signals, billboard, weeds and parked scooter checked. | Verify moving traffic and transitions on device. |
 | Source images | 544 files at the 15 December census, including 302 sky pages, 203 pedestrian images and 31 UI files. | Trace live use, distinguish source art and material data, preserve readability and attribution. |
-| Procedural artwork | 94 direct, 99 helper, 26 canvas-context and 68 geometry candidates in the latest census. | Audit roads and markings, signage, walls, bridges, water, weather, terrain, vegetation, stadium, jobs, event spaces, people, vehicles and interiors, effects and UI. |
+| Procedural artwork | 95 direct, 100 helper, 26 canvas-context and 67 geometry candidates in the latest census. | Audit roads and markings, signage, walls, bridges, water, weather, terrain, vegetation, stadium, jobs, event spaces, people, vehicles and interiors, effects and UI. |
 
 ## Checks for each pass
 
@@ -801,3 +801,36 @@ Mac WebKit at 1688 × 780, app.995050222f, camera 0, daytime 13:00, 22 seconds p
 One earlier app.60ff0ee9e8 flight had a 126 ms interval at (983,-289) and a 124 ms animation callback gap, near the original phone capture. The repeat peaked at 29 ms, the instrumented flight at 36 ms. The latest flight's worst interval was at (976,-297). Cause remains unresolved. Preserve that flight path and test on physical iOS hardware before concluding the issue has cleared. Compared with the earlier local route pass, mean render time rose by about 0.2 to 0.6 ms, so the capped FPS alone is insufficient evidence of a speedup.
 
 The city review run using app.1879319d99 passed 153 checks. Subsequent focused checks covered pickup compaction and scarf replay, Via Linea Ferrata, portal and shop art, mipmaps, the 1,246-entry inventory, and all nine catalogue scales at 390 and 1,200 pixel widths. Run the expanded city review on the final candidate before release.
+
+### Mondello and sound equipment
+
+- [Fishing pier](https://panormus.es/Palermo/Costa-y-playas/Mondello-imagenes/muelle-pescadores.jpg) and [aerial reference](https://www.marinareservation.com/timthumb.php?h=605&src=%2Fupload%2Fmarina%2F481%2FMondello_Marina_1.jpg&w=910). Painted fishing hulls, glazed launches, concrete pier and timber decks. Quay furniture skips submerged spots. In the game captures the pontoon and boat batch has 4,884 triangles in two draws. The flat seabed test deliberately fills the shoreward berths too, 137 boats at 5,001 triangles. It checks hull separation, stern clearance and repeatability on reload. The shared 256² sheet costs about 341 KiB including mips.
+- [Palermo sound equipment](https://www.musiqua.it/band/lux-eventi-service-27776). The new Magione rig has grips, transport cases, grille patterns and straps. One draw and 116 triangles replace ten draws and 264 triangles. Geometry drops from 15,920 to 8,632 bytes. The 128² colour sheet adds about 85 KiB with mips while the job is active. The smaller Karcere variant shares that painter and keeps just the cabinets, 48 triangles in one mesh. Tested rotated placement, bounds and disposal for both, and payment at a stub destination for Magione. The isolated night view omits street lamps.
+
+### Flight transfers
+
+The desktop trace originally recorded 1,662,840 bytes of new buffer storage at (982,-291), near the phone capture. This was a 36,952-vertex façade. Three batches now transfer 775,992, 443,424 and 443,424 bytes while landmark work continues. Attribute formats and index order are unchanged. The proxy remains outside the visible draw list. If a tile attaches early, normal projection uploads the rest. The test exercises early attachment, cancellation, near and far terrain, walls and landmarks, and verifies unchanged visible calls and triangle counts during staging.
+
+The large 51,501-vertex cut terrain mesh at the port now stages its masks with its other attributes. Distant grids over 43,690 vertices can take two extra upload steps. Low walls and large landmark groups can wait one extra frame when over 150 metres away. The former detail level remains in place during the transition. Real phone testing should check the timing of detail changes during high speed turns.
+
+```sh
+node tools/perf/gpucost.mjs drive --root "$BUILD" --spots foroFlight --cam 0 --time 13 \
+  --secs 24 --q 'sections&tricap=1350000&uploads&meshtrace&shadertrace&frameprobe' \
+  --limit 150 --json /tmp/flight.json
+node tools/perf/flight-transfers.mjs /tmp/flight.json
+```
+
+Use multiple JSON arguments to require matching sampled full-detail tile sets. The tracer walks the scene each frame. Do not use it for FPS. The test override allows more full tiles into view. The game still defaults to 1.2 million estimated triangles for the streaming budget.
+
+- At the higher test budget, app.995050222f versus app.3ab2d9c53e with identical 13-tile sets showed 13 versus 6 frames above 1 MiB of new buffer storage across 923 and 924 m. Total uploads were 65.04 and 64.60 MB. The largest frame actually increased from 2.10 to 2.32 MB with the landmark burst at Villa Garibaldi.
+- With landmark and low-wall staging included, app.0101b09c74 recorded 4 and 3 frames above 1 MiB and peaks of 2.03 and 2.06 MB. Both runs included one more starting tile, 1_1. No frame on either flight dropped the tile under the vehicle below full detail. These are separate observations. The evidence does not establish the cause of the earlier 126 ms animation gap.
+
+The ordinary 22-second runs on app.c6c73949c7 (default triangle budget, no diagnostic tracing, 13:00, camera 0, 1688 × 780 desktop WebKit) gave these results. No runtime errors, all medians 17 ms and no frame over 50 ms. These do not resolve phone performance. The two Foro p99 values were one millisecond higher than the preceding ordinary run, so the evidence supports smaller individual transfers but no clear frame time gain.
+
+| Route | Distance m | FPS | p99 ms | Peak ms | >25 ms | Mean render ms | Draw calls | Triangles |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Via Maqueda | 254 | 60.00 | 20 | 31 | 2 | 2.51 | 282 | 538,884 |
+| Foro Italico northbound | 295 | 59.95 | 21 | 34 | 4 | 3.53 | 457 | 802,277 |
+| Low flight | 836 | 59.98 | 22 | 34 | 6 | 3.83 | 520 | 901,029 |
+
+The full review on app.995050222f passed 155 checks. The three additional checks on the newer work cover GPU staging, both sound loads and Mondello. The searchable inventory now contains 1,247 entries including generated and source variants.
