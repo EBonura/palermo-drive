@@ -197,15 +197,35 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
   }
   const dist = (key, fx, fz) => { const ci = Math.floor(key / 1000) - 100, cj = key % 1000 - 100, x0 = ci * CH * T, z0 = cj * CH * T, s = CH * T; return Math.hypot(Math.max(x0 - fx, 0, fx - x0 - s), Math.max(z0 - fz, 0, fz - z0 - s)); };
   const bounds = (key, fn) => { const x0 = (Math.floor(key / 1000) - 100) * CH * T, z0 = (key % 1000 - 100) * CH * T; return fn(x0, z0, x0 + CH * T, z0 + CH * T); };
+  // Both the per-frame reveal check and the sliced build task ask for
+  // unbuilt chunks. A disc remains inside the previous search if its
+  // radius plus movement (bounded by the sum of axis distances) fits.
+  // Keep a small margin for motion and fog changes. Still check the exact
+  // radius and current frustum on each call, in original directory order.
+  const candidates = [];
+  let searchX = 0, searchZ = 0, searchR = -1, builtCount = 0;
+  function nearby(fx, fz, R) {
+    if (R + Math.abs(fx - searchX) + Math.abs(fz - searchZ) > searchR - 0.001) {
+      searchX = fx; searchZ = fz; searchR = R + 250;
+      candidates.length = 0;
+      for (const key of byChunk.keys()) if (!chunks.has(key) && dist(key, fx, fz) <= searchR) candidates.push(key);
+    } else if (chunks.size !== builtCount) {
+      // Evictions invalidate the search. New builds only shrink the list.
+      let n = 0;
+      for (const key of candidates) if (!chunks.has(key)) candidates[n++] = key;
+      candidates.length = n;
+    }
+    builtCount = chunks.size;
+    return candidates;
+  }
   // Keep the chunks within R of (fx, fz) built, drop the ones beyond R + 1.5 km. A generator: the caller runs it in slices.
   // seen(x0, z0, x1, z1): optional, true for a chunk the camera can see; those are built first (nearest first), then the others.
   function* sync(fx, fz, R, seen) {
     if (!loaded) return;
-    for (const [key, ch] of chunks) if (dist(key, fx, fz) > R + 1500) { ch.mesh.removeFromParent(); ch.geo.dispose(); chunks.delete(key); }
+    for (const [key, ch] of chunks) if (dist(key, fx, fz) > R + 1500) { ch.mesh.removeFromParent(); ch.geo.dispose(); chunks.delete(key); searchR = -1; }
     for (;;) {
       let best = -1, bs = Infinity;
-      for (const key of byChunk.keys()) {
-        if (chunks.has(key)) continue;
+      for (const key of nearby(fx, fz, R)) {
         const d = dist(key, fx, fz); if (d > R) continue;
         const s = d + (seen && !bounds(key, seen) ? 1e6 : 0);
         if (s < bs) { bs = s; best = key; }
@@ -218,7 +238,7 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
   function missing(fx, fz, R, seen) {
     if (!loaded) return 0;
     let n = 0;
-    for (const key of byChunk.keys()) if (!chunks.has(key) && dist(key, fx, fz) <= R && bounds(key, seen)) n++;
+    for (const key of nearby(fx, fz, R)) if (dist(key, fx, fz) <= R && bounds(key, seen)) n++;
     return n;
   }
   return {
@@ -246,7 +266,7 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
       for (const e of dir.values()) { if (skip.has(e.k)) continue; const x = (e.i + 0.5) * T - fx, z = (e.j + 0.5) * T - fz; if (x * x + z * z < R * R) n += e.tris; }
       return n;
     },
-    contextRestored() { for (const ch of chunks.values()) { ch.mesh.removeFromParent(); ch.geo.dispose(); } chunks.clear(); },   // the meshes gave up their arrays: the next sync builds them again
+    contextRestored() { for (const ch of chunks.values()) { ch.mesh.removeFromParent(); ch.geo.dispose(); } chunks.clear(); searchR = -1; },   // the meshes gave up their arrays: the next sync builds them again
     stats() { let tris = 0, boxes = 0; for (const ch of chunks.values()) tris += ch.tris; for (const e of dir.values()) boxes += e.n; return { loaded, chunks: chunks.size, built, buildMs: +buildMs.toFixed(0), tris, boxes, tiles: dir.size }; },
   };
 }
