@@ -47,6 +47,7 @@ import { parkingBayFits, parkingBays, parkingFit, parkingLotBaysIter } from '../
 import { AMAT_STREETS } from '../signage/amat-streets.js';   // the streets the AMAT zone orders make paid: procedural blue goes on these only
 import { reservedCorridors, parkingLaneTest } from '../signage/reserved-lanes.js';
 import { assetUrl } from '../core/asset-url.js';
+import { collectStops, inWaitingArea } from './stop-weeds.js';
 import { plantingMask } from './planting-mask.js';
 import { channelClearance } from './channel-clearance.js';
 import { riverBanks } from './river-banks.js';   // cane and scrub along the Oreto beside its bridges
@@ -2297,6 +2298,7 @@ function* generate(S, BUD) {
   const spr = (kind,x,z,k,t1,t2,t3,tan) => {
     if (shore(x,z) || weedCleared(x,z)) return;
     const [column,row,size]=SPRITES[kind];
+    if (S.waiting.length && inWaitingArea(S.waiting, x, z, size*k)) return;
     const y=gy(x,z)-(raisedMask(x,z)||asphalt(x,z)?0:.2);
     if(tan)plantColour.setRGB(2.5*(.85+.3*t1),1.75*(.85+.3*t2),.9*(.85+.3*t3));
     else plantColour.setRGB(.82+.3*t1,.86+.24*t2,.74+.3*t3);
@@ -2664,6 +2666,7 @@ function* generate(S, BUD) {
     if (k === 'busstop') {
       const sp = snapOff(it.x, it.z); if (!sp || occHit(sp[0], sp[1], 1)) continue;
       const nr = nearRoad(sp[0], sp[1], 14), y = gy(sp[0], sp[1]);
+      if (sp[0] !== it.x || sp[1] !== it.z) S.waiting.push(sp[0],sp[1]);
       put('busstop', sp[0], y, sp[1], nr ? Math.atan2(nr.tx, nr.tz) : 0);
       occAdd(sp[0], sp[1], 1);
       const tnStop = sp[0] > -6700 && sp[0] < -6400 && sp[1] > -8300 && sp[1] < -8020 && /Natale/.test(it.n || '');
@@ -4914,7 +4917,10 @@ export function buildProps(ctx) {
     // the data of the tiles round it: the copy its full detail was built from (src/city/world.js neighbourGround), in the order the tiles are made in. Without one (a tile the world did not build that way), whatever
     // of them happens to hold its data now, as before
     const round = job.nb ? job.nb.filter((o, q) => o && q !== 4).map(data => ({ data })) : W ? [...W.tiles.values()].filter(o => o !== t && o.data && Math.abs(o.i - t.i) <= 1 && Math.abs(o.j - t.j) <= 1) : [];
+    const waiting = [];
+    collectStops(waiting, d.props?.items, x0, z0, T);
     for (const o of round) {
+      collectStops(waiting, o.data.props?.items, x0, z0, T);
       if (o.data.signage?.bays) nearbyBays.push(...o.data.signage.bays);
       if (SIGNAGE_VERTICAL) for (const sign of o.data.signage?.signs || []) {
         if (sign.x > x0 - 8 && sign.x < x1 + 8 && sign.z > z0 - 8 && sign.z < z1 + 8) nearbySigns.push(sign);
@@ -4932,7 +4938,7 @@ export function buildProps(ctx) {
     const props = d.props || { items: [], areas: [], counts: {} };
     const P = d.signage?.crossings?.length ? { ...props, items: props.items.concat(d.signage.crossings) } : props;
     return {
-      ctx, tk: t.k, tram, P, paintMasks: t.paintMasks, seed: 1868 + k, seed2: 7011 + k, seed3: 4242 + k, cell: 250,
+      ctx, tk: t.k, tram, P, waiting, paintMasks: t.paintMasks, seed: 1868 + k, seed2: 7011 + k, seed3: 4242 + k, cell: 250,
       signage: d.signage, nearbyBays, nearbySigns, parkingSurfaceAt: W?.parkingSurfaceAt,
       x0, z0, x1, z1, aoi: [x0, z0, x1, z1], inBounds: (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1,
       idx: makeIndex(blds), bdata: blds, ownCount: d.buildings.length,   // (bdata[i] is the building of idx.bl[i]: its name and heights)
