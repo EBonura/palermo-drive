@@ -532,11 +532,11 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   const poolGeo = new THREE.PlaneGeometry(2, 2); poolGeo.rotateX(-Math.PI / 2);
   // Source order determines the per-lamp colour variation. Reuse only
   // the unchanged prefix, then rebuild the suffix in scene order.
-  const previous = [], bulbs = [], bulbCol = [], bulbSize = [], poolM = [], poolC = [];
+  const previous = [], bulbs = [], bulbCol = [], bulbSize = [], poolM = [], poolC = [], poolTilt = [];
   const mLamp = new THREE.Matrix4(), lampBox = new THREE.Box3();
   function truncateLamps(n, np) {
     bulbs.length = bulbCol.length = n * 3; bulbSize.length = n;
-    poolM.length = np * 4; poolC.length = np * 3;
+    poolM.length = np * 4; poolC.length = np * 3; poolTilt.length = np * 2;
   }
   function buildLamps() {
     const m = mLamp, p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), col = new THREE.Color();
@@ -566,6 +566,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
         for (let i = 0; i < lp.length; i += 4) {
           const wob = 0.8 + 0.2 * Math.abs(Math.sin((lp[i] * 12.9898 + lp[i + 2] * 78.233) * 43758.5453 + (hashK++)));
           bulbs.push(lp[i], lp[i + 1] + lp[i + 3], lp[i + 2]); bulbCol.push(base.r * wob, base.g * wob, base.b * wob); bulbSize.push(kind.size * (0.9 + 0.2 * wob));
+          poolTilt.push(0, 0);
           poolM.push(lp[i], lp[i + 1] + 0.07, lp[i + 2], kind.r * (0.9 + 0.2 * wob)); poolC.push(base.r * kind.k * wob, base.g * kind.k * wob, base.b * kind.k * wob);
         }
         return;
@@ -577,9 +578,27 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
           v.set(b[0] * s.x, b[1] * s.y, b[2] * s.z).applyQuaternion(q).add(p);
           bulbs.push(v.x, v.y, v.z); bulbCol.push(base.r * wob, base.g * wob, base.b * wob); bulbSize.push(kind.size * (0.9 + 0.2 * wob));
         }
+        // Roadside poles have their local Z along the road. Fit both pools
+        // to that grade, otherwise a horizontal quad cuts a bright straight
+        // line across a hill. Probe once per changed pole, not per frame.
+        let gx = 0, gz = 0, energy = 1;
+        if (kind === LAMP_KINDS.lamp_pole && s.z > 0 && Math.abs(m.elements[9]) < 0.001) {
+          const tx = m.elements[8] / s.z, tz = m.elements[10] / s.z;
+          const a = groundY(p.x - 4 * tx, p.z - 4 * tz), b = groundY(p.x + 4 * tx, p.z + 4 * tz);
+          const grade = (b - a) / 8;
+          // Do not follow a cliff, an underpass or the ground under a bridge.
+          if (Math.abs(grade) > 0.035 && Math.abs(grade) < 0.3 && Math.abs((a + b) / 2 - p.y) < 0.35) {
+            gx = grade * tx; gz = grade * tz;
+            // The uphill half now contributes too. Ease back the additive
+            // decal on steep roads, leaving the lamp field and real lights intact.
+            energy = 1 - 0.5 * ss(0.035, 0.15, Math.abs(grade));
+          }
+        }
         for (const b of kind.pools) {
+          poolTilt.push(gx, gz);
           v.set(b[0] * s.x, 0, b[2] * s.z).applyQuaternion(q).add(p);
-          poolM.push(v.x, p.y + 0.07, v.z, kind.r * (0.9 + 0.2 * wob)); poolC.push(base.r * kind.k * wob, base.g * kind.k * wob, base.b * kind.k * wob);
+          poolM.push(v.x, p.y + (gx || gz ? 0.2 : 0.07), v.z, kind.r * (0.9 + 0.2 * wob));
+          poolC.push(base.r * kind.k * wob * energy, base.g * kind.k * wob * energy, base.b * kind.k * wob * energy);
         }
       }
     });
@@ -692,6 +711,8 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     pools.boundingSphere = null;
     for (let i = fixedPools; i < np; i++) {
       m.makeScale(poolM[i * 4 + 3], 1, poolM[i * 4 + 3]).setPosition(poolM[i * 4], poolM[i * 4 + 1], poolM[i * 4 + 2]);
+      m.elements[1] = poolTilt[i * 2] * m.elements[0];
+      m.elements[9] = poolTilt[i * 2 + 1] * m.elements[10];
       pools.setMatrixAt(i, m); pools.setColorAt(i, col.setRGB(poolC[i * 3], poolC[i * 3 + 1], poolC[i * 3 + 2]));
     }
     mark(pools.instanceMatrix, fixedPools, np);
