@@ -74,19 +74,63 @@ export function retailLayers({ T, glazing, reveal }) {
       R(g, '#32343655', 0, y, T, 3);
       R(g, '#ffffe888', 0, y + 3, T, 1.5);
     }
+    // Weathering under an eave cap and a recessed ventilation bank.
+    const { box, frame, ramp } = tools(g);
+    frame(0, 0, T, 13, '#829398');
+    ramp(0, 13, T, 32, '#151e2480', '#13202c00');
+    frame(71, 36, 114, 41, '#69777b');
+    box(75, 40, 106, 33, '#283031');
+    for (let y = 40; y < 72; y += 6) {
+      box(75, y, 106, 4, '#849193');
+      box(75, y, 106, 1, '#c5d1d5');
+    }
+    for (let x = 109; x < 165; x += 36) box(x, 39, 3, 35, '#464e4c');
+    ramp(72, 77, 114, 15, '#3b3d3c70', '#39393900');
+    ramp(0, 184, T, 42, '#66402300', '#77502a55');
     reveal(g, 0, 0, T, 226);
     R(g, 'rgba(50,56,60,.30)', 0, 0, T, 10); R(g, '#8d908e', 0, T - 30, T, 30); R(g, 'rgba(0,0,0,.25)', 0, T - 30, T, 3);
     for (let i = 0; i < 14; i++) { const x = r() * T, gr = g.createLinearGradient(0, 0, 0, 150); gr.addColorStop(0, 'rgba(70,60,50,.22)'); gr.addColorStop(1, 'rgba(70,60,50,0)'); R(g, gr, x, 0, 3 + r() * 9, 150); }
   });
+  // Weathered render over blockwork with barred, recessed workshop windows.
+  // Yards around Via Michele Utveggio and the older industrial streets.
+  // https://www.caasa.it/palermo/palermo-zona-brancaccio/capannone/in-vendita.html
   add('ind_blk', (g, r) => {
-    R(g, '#d6d2c8', 0, 0, T, T);
-    for (let y = 60; y < T - 40; y += 16) { R(g, 'rgba(60,54,46,.30)', 0, y, T, 2); for (let x = ((y / 16) % 2) * 32; x < T; x += 64) R(g, 'rgba(60,54,46,.30)', x, y, 2, 16); }
-    for (let i = 0; i < 70; i++) R(g, r() < .5 ? 'rgba(255,255,250,.14)' : 'rgba(70,60,50,.12)', r() * T, 60 + r() * 150, 20 + r() * 40, 8 + r() * 16);
-    for (let y = 60; y < 208; y += 16) R(g, '#ffffe84e', 0, y + 2, T, 1.5);
-    R(g, '#e2ded2', 0, 0, T, 60); R(g, 'rgba(0,0,0,.2)', 0, 58, T, 3); R(g, 'rgba(60,54,46,.22)', 0, T - 42, T, 42); R(g, 'rgba(0,0,0,.2)', 0, T - 42, T, 2);
-    clerestory(g, r, 19, 15, 218, 32, 6);
-    const { ramp, box } = tools(g);
-    box(0, 0, 9, 256, '#b2b1a7'); ramp(9, 0, 16, 256, '#29271e5e', '#29271e00', true);
+    const { box, ramp, frame } = tools(g);
+    box(0, 0, T, T, '#d6cfbe');
+    for (let y = 126, row = 0; y < 218; y += 11, row++) {
+      box(0, y, T, 1.5, '#443b2a55');
+      box(0, y + 2, T, 1, '#fff8cf65');
+      for (let x = row % 2 ? -16 : 0; x < T; x += 32) {
+        box(x, y, 1.5, 11, '#483f334b');
+        box(x + 2, y + 2, 30, 9, r() < .5 ? '#faffed26' : '#77675721');
+      }
+    }
+    box(0, 0, T, 126, '#e3d7b7');
+    box(0, 0, T, 22, '#bb974e');
+    box(0, 21, T, 4, '#694f2e');
+    ramp(0, 25, T, 33, '#442e1e99', '#48392400');
+    for (const x of [29, 141]) {
+      frame(x - 5, 45, 96, 63, '#c7b996');
+      clerestory(g, r, x, 49, 86, 51, 3);
+      for (let u = x + 3; u < x + 86; u += 8) {
+        box(u, 46, 3, 57, '#373630');
+        box(u, 46, 1, 57, '#aba491');
+      }
+      for (const y of [54, 92]) box(x, y, 86, 3, '#342e2b');
+      frame(x - 7, 104, 100, 6, '#d7c8ae');
+      ramp(x - 6, 110, 98, 14, '#4c352885', '#42372800');
+    }
+    box(0, 121, T, 5, '#928974');
+    ramp(0, 126, T, 12, '#342d2580', '#31251f00');
+    ramp(0, 214, T, 42, '#9e8e79', '#5d564c');
+    for (let i = 0; i < 72; i++) {
+      const x = r() * T, y = i < 36 ? 24 : 194 + r() * 54;
+      ramp(x, y, 2 + r() * 7, 10 + r() * 40, '#5c452838', '#65452200');
+    }
+    box(0, 0, 15, T, '#b1a89a');
+    ramp(13, 0, 16, T, '#281f1987', '#261b1400', true);
+    ramp(3, 0, 10, T, '#b4b5aa', '#46453f', true);
+    for (const y of [26, 124, 220]) frame(2, y, 12, 5, '#767873');
   });
   // the long office slab along Via Ugo La Malfa (Mapillary 295770655353830, 292039389067636, April 2017 and later): salmon-pink render, tall glazed bays between diagonal steel braces, dark blue glass wings
   // further along. One tile is one bay and one storey; the wall colour is in the tile, so the specs that use them (src/city/height-fix-ind.js) are white.

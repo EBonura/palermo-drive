@@ -803,7 +803,14 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           hh(ax * 0.77 + 3, az * 1.31) < S.altP ? coreCount(nb) : 0;
         // ground floor runs
         const runs = [];
-        const addRun = (lay, brk, h) => { const q = runs[runs.length - 1]; if (q && q.lay === lay && !brk && REPEATABLE.has(lay)) q.n++; else runs.push({ lay, n: 1, h }); };   // brk: a new house starts here, so a run never crosses two colours
+        // A long workshop wall can share one continuous UV strip. Keep the
+        // material picker independent so batching never changes its RNG stream.
+        const addRun = (lay, brk, h) => {
+          const q = runs[runs.length - 1];
+          // A house boundary also changes the tint, even for identical tiles.
+          if (q && q.lay === lay && !brk && (REPEATABLE.has(lay) || (S.ind && lay.startsWith('ind_')))) q.n++;
+          else runs.push({ lay, n: 1, h });
+        };
         if (S.church) for (let i = 0; i < nb; i++) addRun(nb > 2 && i === (nb >> 1) && kind === 'street' && r() < 0.9 ? 'ch_door' : 'ch_base');
         else if (W.bl && W.bl.ground) for (let i = 0; i < nb; i++) addRun(W.bl.ground[(nb - 1 - i) % W.bl.ground.length]);   // a hand-drawn facade (src/buildings/hero-facades.js): the layer of every bay, in order
         else if (kind === 'street') {

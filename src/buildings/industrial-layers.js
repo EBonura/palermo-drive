@@ -45,7 +45,7 @@ export function industrialPainters({ concrete, softNoise, streak, dado, rollShut
     frame(x - 6, y - 9, w + 12, 10, '#bfc0b7');
     ramp(x, y, w, 30, '#211c1799', '#211c1700');
     // Waist-height inspection lights and rubber seals.
-    const n = w > 128 ? 4 : 3;
+    const n = 3;
     for (let i = 0; i < n; i++) {
       const u = x + (i + .5) * w / n;
       frame(u - 11, 143, 22, 14, '#343231');
@@ -81,18 +81,49 @@ export function industrialPainters({ concrete, softNoise, streak, dado, rollShut
     apron(g, r, 38);
     ramp(0, 0, 256, 18, '#15151592', '#201f1f00');
   };
+  // Wide steel folding leaves and a maintenance door under a projecting
+  // sheet-metal hood. Paired bays keep their separate rolling shutters.
   const single = (g, r) => {
-    const { box, frame, oval } = tools(g);
-    concrete(g, r, '#c9c7c0');
-    for (let y = 16; y < 256; y += 48) box(0, y, 256, 2, '#3e3b3337');
-    for (const x of [0, 230]) column(g, x, 12, 256);
-    apron(g, r, 54);
-    clerestory(g, r, 33, 15, 179, 32, 6);
-    loadingDoor(g, r, 42, 75, 159, '#747e7a');
-    frame(212, 151, 11, 27, '#595955');
-    oval(217, 157, 2, 2, '#c4432f'); oval(217, 165, 2, 2, '#72ae5a');
-    frame(16, 119, 17, 20, '#e3dac7');
-    box(17, 121, 15, 6, '#99442c');
+    const { box, frame, oval, line, ramp } = tools(g);
+    concrete(g, r, '#dfd7c1');
+    for (const x of [0, 242]) column(g, x, 14, 256);
+    apron(g, r, 48);
+    clerestory(g, r, 32, 16, 192, 32, 8);
+    frame(34, 73, 188, 188, '#363736');
+    for (let i = 0; i < 4; i++) {
+      const x = 40 + i * 44;
+      frame(x, 80, 44, 180, i % 2 ? '#456171' : '#536f7a');
+      ramp(x + 4, 86, 35, 160, '#a4c0c637', '#18121775');
+      frame(x + 5, 113, 34, 31, '#25323b');
+      ramp(x + 8, 116, 28, 24, '#8096a0', '#24313a');
+      box(x + 8, 118, 26, 2, '#f5f7da88');
+      for (let u = 7; u < 40; u += 7) {
+        box(x + u, 151, 2, 90, '#20222645');
+        box(x + u + 2, 151, 1, 90, '#d6d8ce45');
+      }
+      for (const y of [100, 156, 229]) frame(x, y, 5, 8, '#433d35');
+      for (let k = 0; k < 12; k++) streak(g, x + r() * 42, 256 - r() * 25, 25, 4, .5);
+    }
+    // The inset leaf stays within a single folding panel.
+    frame(131, 163, 37, 93, '#293740');
+    frame(134, 166, 31, 88, '#506977');
+    box(139, 174, 21, 22, '#273337');
+    for (let y = 175; y < 196; y += 5) box(139, y, 21, 2, '#8295a0');
+    box(135, 211, 10, 3, '#c6c5b9');
+    frame(16, 157, 13, 20, '#f0ead8');
+    box(17, 159, 11, 6, '#98462a');
+    frame(225, 172, 9, 21, '#4b4d4c');
+    for (const y of [178, 186]) oval(229, y, 2, 2, y === 178 ? '#dd5832' : '#83ad5d');
+    for (const x of [29, 215]) {
+      frame(x, 207, 11, 52, '#36322c');
+      for (let y = 212; y < 254; y += 16) box(x + 1, y, 9, 8, '#dfb647');
+    }
+    ramp(20, 69, 216, 44, '#171310d9', '#17131000');
+    for (const x of [29, 222]) line(x, 69, x + 6, 92, '#353438', 4);
+    frame(16, 56, 224, 15, '#b88a47');
+    box(17, 57, 221, 4, '#ecd48e');
+    box(20, 70, 216, 5, '#34302c');
+    for (let x = 23; x < 240; x += 16) box(x, 71, 12, 2, '#79746c');
     dado(g, 24, .31);
   };
   const pair = (g, r) => {
