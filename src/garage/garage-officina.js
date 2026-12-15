@@ -8,7 +8,7 @@
 //   group: the static room; turntable: a Group at the origin the scene turns, vehicle goes on its top (y = top); platform: the part of it the scene scales to the vehicle's size (radius is the size at scale 1);
 //   cam: { az } where the camera stands (angle from +z, radians); bounds: the box the camera stays in; lights: real lights for the vehicle.
 import * as THREE from 'three';
-import { Bake, surface, canvasTex, disposeTree, rng, blot, soft, smooth, clamp } from './garage-kit.js';
+import { Bake, surface, canvasTex, disposeTree, rng, soft, smooth, clamp } from './garage-kit.js';
 import { createFriends } from './garage-friends.js';
 
 const X0 = -4.6, X1 = 4.6, Z0 = -5, Z1 = 6.2, H = 3.8;       // the room
@@ -80,7 +80,21 @@ function wallTex() {   // limewash above, an oil-paint band below; tiles every 2
     g.fillStyle = '#3f6c62'; g.fillRect(0, band, w, h - band);
     for (let i = 0; i < 26; i++) soft(g, R() * w, R() * band, 26 + R() * 50, `rgba(${R() < 0.6 ? '120,96,60' : '250,240,215'},${0.1 + R() * 0.12})`);
     for (let i = 0; i < 1600; i++) { g.fillStyle = `rgba(90,76,52,${R() * 0.16})`; g.fillRect(R() * w, R() * band, 1 + R() * 2, 1 + R() * 2); }
-    for (let i = 0; i < 5; i++) { const x = R() * w, y = band - 14 - R() * 60; blot(g, w, x, y, 7 + R() * 10, 5 + R() * 7, R() * 3, '#b58a62'); }   // plaster fallen off, brick showing
+    // Shallow chips in the limewash with an exposed mortar edge.
+    for (let i=0;i<7;i++) {
+      const x=18+R()*(w-36), y=band-6-R()*78, size=3+R()*9;
+      g.beginPath();
+      for (let j=0;j<18;j++) {
+        const a=TAU*j/18, r=size*(.45+R()*.65);
+        g.lineTo(x+r*Math.cos(a),y+r*.57*Math.sin(a));
+      }
+      g.closePath(); g.fillStyle='#b49e80'; g.fill();
+      g.strokeStyle='rgba(114,85,60,.46)'; g.lineWidth=1.3; g.stroke();
+      for(let j=0;j<14;j++){
+        g.fillStyle=j%2?'rgba(114,97,68,.36)':'rgba(246,228,196,.52)';
+        g.fillRect(x+(R()-.5)*size*2,y+(R()-.5)*size*1.6,1+R()*2,1+R()*2);
+      }
+    }
     const gr = g.createLinearGradient(0, band - 50, 0, band); gr.addColorStop(0, 'rgba(130,110,70,0)'); gr.addColorStop(1, 'rgba(130,110,70,0.3)'); g.fillStyle = gr; g.fillRect(0, band - 50, w, 50);   // damp rising
     g.fillStyle = '#ece3c8'; g.fillRect(0, band, w, 3); g.fillStyle = 'rgba(20,40,36,0.5)'; g.fillRect(0, band + 3, w, 2);
     for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '20,36,34' : '200,210,190'},${R() * 0.2})`; g.fillRect(R() * w, band + R() * (h - band), 1 + R() * 3, 1 + R() * 2); }
@@ -189,19 +203,48 @@ function decorAtlas() {
 }
 function platformTex() {   // turntable top: steel plate, diamond tread, a hazard ring, tick marks
   return canvasTex(512, 512, (g, w, h) => {
-    const R = rng(9), c = w / 2; g.fillStyle = '#6d7379'; g.fillRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(30,34,38,0.28)'; g.lineWidth = 2;
-    for (let i = -w; i < w * 2; i += 22) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke(); g.beginPath(); g.moveTo(i + h, 0); g.lineTo(i, h); g.stroke(); }
-    for (let i = 0; i < 40; i++) soft(g, R() * w, R() * h, 20 + R() * 40, `rgba(${R() < 0.5 ? '20,18,16' : '190,196,200'},0.14)`);
-    g.fillStyle = '#d6b21a'; g.beginPath(); g.arc(c, c, c * 0.985, 0, TAU); g.fill();
-    g.save(); g.beginPath(); g.arc(c, c, c * 0.985, 0, TAU); g.arc(c, c, c * 0.9, 0, TAU, true); g.clip();
-    g.fillStyle = '#1a1a1c'; for (let a = 0; a < 36; a += 2) { g.beginPath(); g.moveTo(c, c); g.arc(c, c, c, a / 36 * TAU, (a + 1) / 36 * TAU); g.fill(); }
+    const R = rng(9), c = w / 2;
+    // Six bolted panels on a dark rolled rim. Draw both sides of each
+    // raised tread in two paths so the whole relief costs two strokes.
+    const steel = g.createLinearGradient(0, 0, w, h);
+    for (const [t,col] of [[0,'#393f42'],[.32,'#727778'],[.58,'#535b60'],[1,'#838178']]) steel.addColorStop(t,col);
+    g.fillStyle = steel; g.fillRect(0, 0, w, h);
+    const ring = (r,width,col) => {
+      g.beginPath(); g.arc(c,c,r,0,TAU); g.lineWidth = width; g.strokeStyle = col; g.stroke();
+    };
+    g.save(); g.beginPath(); g.arc(c,c,224,0,TAU); g.clip();
+    for (let i = 0; i < 46; i++) soft(g,R()*w,R()*h,15+R()*58,i%2 ? 'rgba(27,23,17,.18)' : 'rgba(214,208,188,.13)');
+    const tread = new Path2D();
+    for (let j=0;j<36;j++) for (let i=0;i<36;i++) {
+      const x=i*15, y=j*15, skew=(i+j)%2 ? 4 : -4;
+      tread.moveTo(x-4,y-skew); tread.lineTo(x+4,y+skew);
+    }
+    g.lineCap='round'; g.lineWidth=3; g.strokeStyle='rgba(22,22,20,.48)'; g.stroke(tread);
+    g.translate(0,-1.5); g.lineWidth=2; g.strokeStyle='rgba(205,209,202,.43)'; g.stroke(tread);
     g.restore();
-    g.save(); g.beginPath(); g.arc(c, c, c * 0.9, 0, TAU); g.clip();
-    g.fillStyle = '#6d7379'; g.fillRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(30,34,38,0.28)'; for (let i = -w; i < w * 2; i += 22) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke(); g.beginPath(); g.moveTo(i + h, 0); g.lineTo(i, h); g.stroke(); }
-    for (let i = 0; i < 40; i++) soft(g, R() * w, R() * h, 20 + R() * 40, `rgba(${R() < 0.5 ? '20,18,16' : '190,196,200'},0.14)`);
-    g.restore();
+    for (let i=0;i<6;i++) {
+      g.save(); g.translate(c,c); g.rotate(i*TAU/6);
+      g.fillStyle='#323637'; g.fillRect(-2,25,4,199);
+      g.fillStyle='#969994'; g.fillRect(1,25,1,199);
+      g.restore();
+    }
+    ring(239,25,'#c49b23');
+    for(let i=0;i<36;i+=2){
+      g.beginPath(); g.arc(c,c,239,i/36*TAU,(i+1)/36*TAU);
+      g.lineWidth=25; g.strokeStyle='#242425'; g.stroke();
+    }
+    ring(224,6,'#343537'); ring(221,1.5,'#b7b4a5');
+    ring(252,5,'#393d3e'); ring(254,1.5,'#a6a699');
+    for(let i=0;i<24;i++){
+      const a=(i+.5)*TAU/24,x=c+Math.cos(a)*212,y=c+Math.sin(a)*212;
+      g.fillStyle='#343637'; g.beginPath(); g.arc(x,y,4,0,TAU); g.fill();
+      g.fillStyle='#9c9c92'; g.beginPath(); g.arc(x,y-1,2.3,0,TAU); g.fill();
+    }
+    for(let i=0;i<480;i++){
+      const a=R()*TAU,r=228+R()*22;
+      g.fillStyle=i%3 ? 'rgba(86,74,57,.5)' : 'rgba(187,178,157,.5)';
+      g.fillRect(c+r*Math.cos(a),c+r*Math.sin(a),1+R()*4,1+R()*2);
+    }
     g.strokeStyle = 'rgba(240,240,230,0.7)'; g.lineWidth = 5;
     for (let a = 0; a < 8; a++) { const t = a / 8 * TAU; g.beginPath(); g.moveTo(c + Math.cos(t) * c * 0.78, c + Math.sin(t) * c * 0.78); g.lineTo(c + Math.cos(t) * c * 0.86, c + Math.sin(t) * c * 0.86); g.stroke(); }
     g.beginPath(); g.arc(c, c, c * 0.1, 0, TAU); g.fillStyle = '#2a2d31'; g.fill();
@@ -415,9 +458,11 @@ function buildProps(P, day) {
   // hanging bulb and cord over the bench
   P.cyl('#17131a', -3.95, 3.2, -2.9, 0.008, 0.008, 1.2, 4); P.cyl('#9a9a94', -3.95, 2.38, -2.9, 0.04, 0.04, 0.07, 8);
   // tyres: two stacks and one leaning, in the back corner
-  const stack = (x, z, n, r = 0.3) => { for (let i = 0; i < n; i++) { P.tor(RUBBER, x, 0.11 + i * 0.205, z, r - 0.1, 0.1, { rx: Math.PI / 2, ry: i * 0.5 }); P.cyl('#8a8e92', x, 0.11 + i * 0.205, z, r - 0.17, r - 0.17, 0.12, 10); } };
+  const stack = (x, z, n, r = 0.3) => { for (let i = 0; i < n; i++) { P.tor(RUBBER, x, 0.11 + i * 0.205, z, r - 0.1, 0.1, { rx: Math.PI / 2, rz: i * 0.5 }); P.cyl('#8a8e92', x, 0.11 + i * 0.205, z, r - 0.17, r - 0.17, 0.12, 10); } };
   stack(4.05, -4.3, 5); stack(3.45, -4.55, 3); stack(4.1, -3.45, 4, 0.28);
-  P.tor(RUBBER, 2.0, 0.34, -4.8, 0.24, 0.1, { rx: 1.25 }); P.cyl('#8a8e92', 2.0, 0.34, -4.77, 0.13, 0.13, 0.12, 10, true, { rx: 1.25 });
+  // A torus starts in XY, the hub cylinder along Y. Keep both on one axle.
+  P.tor(RUBBER, 2.0, 0.34, -4.8, 0.24, 0.1, { rx: 1.25 - Math.PI / 2 });
+  P.cyl('#8a8e92', 2.0, 0.34, -4.8, 0.13, 0.13, 0.12, 10, true, { rx: 1.25 });
   stack(X0 + 0.5, 0.2, 2); stack(X0 + 0.5, 0.95, 3, 0.27);
   // oil drums, a rolling toolbox, a mop bucket, a jack, a plastic chair
   const drum = (x, z, c) => { P.cyl(c, x, 0.45, z, 0.29, 0.29, 0.9, 14); for (const y of [0.15, 0.45, 0.75]) P.cyl(c === '#2a63b0' ? '#1d4780' : '#8a1a14', x, y, z, 0.3, 0.3, 0.04, 14); P.cyl('#2a2a2e', x, 0.9, z, 0.2, 0.2, 0.01, 12); };

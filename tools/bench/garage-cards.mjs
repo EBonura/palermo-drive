@@ -15,7 +15,9 @@ try {
   page.on('pageerror', e=>{errors.push(e.message);console.error(e.message);});
   const touch = process.argv.includes('--touch');
   await page.setViewport({width:810,height:540,deviceScaleFactor:1,isMobile:touch,hasTouch:touch});
-  await page.goto('http://127.0.0.1:'+port+'/?garagecards&ui=garage&gday&gfix&gstep=1&help=0&time=13&cloud=off&p2p=off');
+  const room=process.argv.includes('--room');
+  const light=process.argv.includes('--night')?'gnight':'gday';
+  await page.goto('http://127.0.0.1:'+port+'/?garagecards&ui=garage&'+light+'&gfix&gstep=1&help=0&time=13&cloud=off&p2p=off');
   await page.waitForFunction(()=>window.__garageCards?.api.room,{timeout:25000});
   await new Promise(r=>setTimeout(r,2500));
   if (process.argv.includes('--check')) {
@@ -54,8 +56,11 @@ try {
       console.log(width,visible);
       assert.deepEqual(visible,VEHICLES.map(v=>'v-'+v.id+'.jpg').sort());
     }
-  } else if (process.argv.includes('--art')) {
-    for (const [id,type,width,height,angle,zoom] of [
+  } else if (room || process.argv.includes('--art')) {
+    for (const [id,type,width,height,angle,zoom] of room ? [
+      [light,'calessino',810,540,.76,.98],
+      [light+'-scooter','motorino',810,540,.6,.89],
+    ] : [
       ['garage','calessino',450,282,.4,1.56],
       ['gar','tascia',372,320,.79,1.03],
       ['gar-alt','calessino',372,320,.7,1.05],
@@ -74,10 +79,11 @@ try {
         cam.updateProjectionMatrix();
         g.room.turntable.rotation.y = g.room.cam.az - angle;
         r.render(g.scene,cam);
-        return r.domElement.toDataURL('image/png');
+        return {image:r.domElement.toDataURL('image/png'),tris:g.room.tris,texKB:g.room.texKB,calls:r.info.render.calls};
       },{type,livery:defaultLivery(type),width,height,angle,zoom});
-      await require('sharp')(Buffer.from(url.split(',')[1],'base64')).resize(width,height,{fit:'fill'})
-        .jpeg({quality:82,mozjpeg:true}).toFile(join(out,id+'.jpg'));
+      if(room) console.log(id,url.tris,url.texKB,url.calls);
+      await require('sharp')(Buffer.from(url.image.split(',')[1],'base64')).resize(width,height,{fit:'fill'})
+        .jpeg({quality:room?96:82,mozjpeg:true}).toFile(join(out,id+'.jpg'));
     }
   } else for (const {id} of VEHICLES) {
     const url = await page.evaluate(async ({type,livery})=>{
