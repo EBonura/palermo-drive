@@ -1,7 +1,7 @@
 // Tips on the loading screen. A classic script with no imports, deferred from index.html: it runs on its own as soon as the page is parsed, before the game's
 // bundle (and the data it waits for) has arrived, so the tips are there for the whole of a slow download. One tip at a time, every few seconds, in the language of
 // the Options (the saved setting, or ?lang=), in that language only, as everywhere in the game. It reads nothing but localStorage, fetches
-// nothing, and stops by itself when main.js takes #loading away. The build copies it, minified, to js/ (tools/build/build.mjs); the CSP allows it ('self').
+// one item preview, and stops by itself when main.js takes #loading away. The build copies it, minified, to js/ (tools/build/build.mjs); the CSP allows it ('self').
 // Every tip says something the game really does (checked against the code); the first one is always about the two upgrades of the Garage.
 (function () {
   'use strict';
@@ -50,7 +50,15 @@
   } catch (e) { /* no media queries: no tip */ }
   // ---- the model: plain WebGL, see above
   var modelCanvas = document.createElement('canvas'), M = null, mkey = '', mrun = false, mt0 = 0, mdim = 0;
-  var mmul = function (a, b) { var o = new Float32Array(16), i, j, k, t; for (i = 0; i < 4; i++) for (j = 0; j < 4; j++) { t = 0; for (k = 0; k < 4; k++) t += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = t; } return o; };
+  var mmul = function (a, b, o) { var i, j, k, t; for (i = 0; i < 4; i++) for (j = 0; j < 4; j++) { t = 0; for (k = 0; k < 4; k++) t += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = t; } return o; };
+  // Only yaw changes while the preview spins. Keep the projection and
+  // scratch matrices for the lifetime of this small loading renderer.
+  var ce = Math.cos(.38), se = Math.sin(.38), fov = 1 / Math.tan(Math.PI / 12), d = .98 / Math.sin(Math.PI / 12), nr = .5, fr = 10;
+  var view = mmul(new Float32Array([fov,0,0,0, 0,fov,0,0, 0,0,(nr+fr)/(nr-fr),-1, 0,0,2*nr*fr/(nr-fr),0]),
+    new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,-d,1]), new Float32Array(16));
+  var pitch = new Float32Array([1,0,0,0, 0,ce,se,0, 0,-se,ce,0, 0,0,0,1]);
+  var yaw = new Float32Array(16), rotation = new Float32Array(16), transform = new Float32Array(16);
+  yaw[5] = yaw[15] = 1;
   var mini = function () {
     var gl = modelCanvas.getContext('webgl', { antialias: true, alpha: true, depth: true, powerPreference: 'low-power' }); if (!gl) return null;
     var sh = function (t, src) { var o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); return o; }, pr = gl.createProgram();
@@ -62,16 +70,19 @@
   };
   var mframe = function (now) {
     if (!mrun) return;
-    if (!lboxEl || lboxEl.classList.contains('gone')) { mrun = false; return; }
-    requestAnimationFrame(mframe);
+    mrun = false;
+    if (!lboxEl || lboxEl.classList.contains('gone')) return;
     if (!M || !M.n || lboxEl.classList.contains('out')) return;   // nothing loaded yet, or the screen is faded out: no drawing
     var gl = M.gl, dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(modelCanvas.clientWidth * dpr);
     if (w !== mdim && w > 0) { mdim = w; modelCanvas.width = modelCanvas.height = w; gl.viewport(0, 0, w, w); }
-    var a = 0.5 + (now - mt0) / 1000 * (Math.PI * 2 / 14), cy = Math.cos(a), sy = Math.sin(a), el = 0.38, ce = Math.cos(el), se = Math.sin(el), f = 1 / Math.tan(Math.PI / 12), d = 0.98 / Math.sin(Math.PI / 12), nr = 0.5, fr = 10;
-    var P = new Float32Array([f, 0, 0, 0, 0, f, 0, 0, 0, 0, (nr + fr) / (nr - fr), -1, 0, 0, 2 * nr * fr / (nr - fr), 0]), T = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -d, 1]);
-    var RX = new Float32Array([1, 0, 0, 0, 0, ce, se, 0, 0, -se, ce, 0, 0, 0, 0, 1]), RY = new Float32Array([cy, 0, -sy, 0, 0, 1, 0, 0, sy, 0, cy, 0, 0, 0, 0, 1]);
-    gl.uniformMatrix4fv(M.m, false, mmul(mmul(P, T), mmul(RX, RY)));
+    var a = still ? 0.5 : 0.5 + (now - mt0) / 1000 * (Math.PI * 2 / 14), cy = Math.cos(a), sy = Math.sin(a);
+    yaw[0] = yaw[10] = cy; yaw[2] = -sy; yaw[8] = sy;
+    gl.uniformMatrix4fv(M.m, false, mmul(view, mmul(pitch, yaw, rotation), transform));
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, M.n);
+    if (!still) { mrun = true; requestAnimationFrame(mframe); }
+  };
+  var wakeModel = function () {
+    if (M && M.n && !mrun) { mrun = true; mt0 = performance.now(); requestAnimationFrame(mframe); }
   };
   var showModel = function (key) {
     if (!M && M !== false) M = mini() || false;
@@ -85,7 +96,7 @@
       gl.bindBuffer(gl.ARRAY_BUFFER, M.cb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buf, 4 + n * 12, n * 4), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(M.c); gl.vertexAttribPointer(M.c, 3, gl.UNSIGNED_BYTE, true, 4, 0);
       M.n = n; modelCanvas.className = 'on';
-      if (!mrun) { mrun = true; mt0 = performance.now(); requestAnimationFrame(mframe); }
+      wakeModel();
     }).catch(function () { /* no model */ });
   };
   var lboxEl = document.getElementById('loading');
@@ -202,7 +213,7 @@
     },
     content: function (on) {   // the shade, the title, the item with its name and the tip fade in or out (the CSS transition of #loading)
       if (!lbox) return Promise.resolve();
-      if (on) { if (shownOnce) refresh(); shownOnce = true; lbox.classList.remove('out'); }
+      if (on) { if (shownOnce) refresh(); shownOnce = true; lbox.classList.remove('out'); wakeModel(); }
       else lbox.classList.add('out');
       return settle(on ? 0 : 420);
     },
@@ -221,6 +232,7 @@
   };
   // a turned or resized screen: the grid is laid out again for the new size (the squares were sized for the old one); whole if they were whole, flipping away again if they were on their way out
   var relayT = 0, relay = function () {
+    if (still) wakeModel();
     clearTimeout(relayT);
     relayT = setTimeout(function () { if (!sqs.length) return; build(); if (mode === 'out') flip(-1, 360); }, 120);
   };
