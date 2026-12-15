@@ -150,9 +150,40 @@ try {
     const stats = { styles: STYLES.length, tiles: 0, calls: 0, triangles: 0, panels: 0, guardRails: 0, wallBytes: 0, oldBytes: 0 };
     if (replay) {
       hooks.ground = () => 0;
-      for (const k of ['-13_7', '-12_7', '-11_7', '-10_7', '-6_-2', '-6_0', '4_5', '4_6', '5_6', '6_6', '7_6', '3_6']) {
+      // The hairpin in -17_10 doubles back in x. Connecting samples in x
+      // order once produced 7.2 km of parapet across this 500 m tile.
+      const { MONREALE_PARAPETS } = await import('/src/walls/wall-looks-monreale.js');
+      const { MESSINA_RAILS } = await import('/src/walls/wall-looks-messina.js');
+      const { EXTRA } = await import('/src/walls/wall-looks-sud.js');
+      for (const p of [...MONREALE_PARAPETS, ...MESSINA_RAILS]) {
+        for (let i = 2; i < p.length; i += 2)
+          check(Math.hypot(p[i] - p[i-2], p[i+1] - p[i-1]) <= 3.5, 'wall jump at ' + p[i] + ',' + p[i+1]);
+      }
+      // Hand-traced lines use longer sections. Check for a reversal
+      // along the same line rather than constraining their spacing.
+      for (const { name, line: p } of EXTRA) for (let i = 4; i < p.length; i += 2) {
+        const ax = p[i-2]-p[i-4], az = p[i-1]-p[i-3], bx = p[i]-p[i-2], bz = p[i+1]-p[i-1];
+        check(ax*bx + az*bz >= -.995 * Math.hypot(ax,az) * Math.hypot(bx,bz), 'folded wall at ' + name);
+      }
+      for (const k of ['-17_10', '-13_7', '-12_7', '-11_7', '-10_7', '-6_-2', '-6_0', '4_5', '4_6', '5_6', '6_6', '7_6', '3_6']) {
         const data = await fetch('/world/tiles/' + k + '.json').then(r => r.json());
         const tile = build(data.fences, k, data);
+        if (k === '-17_10') {
+          const roads = data.roads.filter(r => r.n === 'Strada statale di Monreale');
+          const walls = tile.children.find(m => m.geometry?.attributes.aLayer);
+          const pos = walls.geometry.attributes.position;
+          let nearest = Infinity;
+          for (const {p} of roads) for (let i = 2; i < p.length; i += 2) {
+            const x = p[i-2], z = p[i-1], dx = p[i]-x, dz = p[i+1]-z;
+            for (let j = 0; j < pos.count; j++) {
+              const a = pos.getX(j)-x, b = pos.getZ(j)-z;
+              const t = Math.max(0, Math.min(1, (a*dx+b*dz)/(dx*dx+dz*dz)));
+              nearest = Math.min(nearest, Math.hypot(a-dx*t,b-dz*t));
+            }
+          }
+          check(nearest > 3 && nearest < 4, 'Monreale parapet missing or in carriageway: ' + nearest);
+          stats.monreale = { nearest, tris: walls.geometry.index.count/3, segments: segments.length };
+        }
         for(const m of tile.children){
           const g=m.geometry;
           if(!g?.attributes.aLayer)continue;
