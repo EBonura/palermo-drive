@@ -38,7 +38,7 @@ const FADE0 = 8000, FADE1 = 9600;             // clouds fade out between these (
 const LOD0 = 3500, LOD1 = 5500;               // between these a cloud lets its smaller puffs go and the body puffs grow to fill in (far away they are a few pixels)
 const NCLOUD = 84, EXTRA = 76, MAXP = 1600;   // clouds in the field as shipped; more for a grey sky (src/environment/weather.js); puff slots (the veil included)
 const WIND = new THREE.Vector2(0.92, 0.39).multiplyScalar(4);   // m/s, towards the east-south-east
-const STRIDE = 10;                            // floats per instance: x y z r | base top alpha veil | rotation variant
+const STRIDE = 9;                             // floats per instance: x y z r | base top alpha variant (-1 for veil) | rotation
 const VEIL_D = 9000;                          // the sky veil's distance ahead of the camera while inside a cloud
 const IN_FOG = 0.011;                         // fog density deep inside a cloud: about 150 m of sight
 
@@ -101,7 +101,7 @@ function puffTexture() {
 
 // ------------------------------------------------------------------------------------------------ the shader
 const VERT = `
-attribute vec4 iA; attribute vec4 iB; attribute vec2 iC;   // x y z r | base top alpha veil | rotation variant
+attribute vec4 iA; attribute vec4 iB; attribute float iRot;   // x y z r | base top alpha variant (-1 for veil) | rotation
 uniform vec3 uTight;   // x: how far from its middle a puff's texture has anything in it (1: the quad's edge), y: pixels a metre covers 1 m away, z: 0 leaves every quad whole (tests)
 varying vec2 vUv; varying vec3 vWp; varying vec4 vB; varying vec3 vR; varying vec3 vU; varying vec3 vF; varying float vK;
 #include <fog_pars_vertex>
@@ -109,7 +109,7 @@ void main() {
   vec3 f = iA.xyz - cameraPosition; float d = max(length(f), 1e-3); f /= d;
   bool steep = abs(f.y) > 0.995;
   vec3 R = normalize(cross(f, steep ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0))), U = cross(R, f);   // faces the camera's position, not its axis: turning the view never spins a puff
-  float c = cos(iC.x), s = sin(iC.x);
+  float c = cos(iRot), s = sin(iRot);
   vR = R * c + U * s; vU = U * c - R * s; vF = -f;
   // Most of a puff's quad is empty: the lobes fill a quarter of the texture, and the flat base cuts what hangs under it. A puff that is big on the screen is drawn as
   // the octagon round what the texture holds, upright, with its foot cut along the base: the pixels left out are those the fragment shader would have fetched and
@@ -127,7 +127,7 @@ void main() {
     q = sign(position.xy);
     wp = iA.xyz + (vR * q.x + vU * q.y) * iA.w;
   }
-  vUv = (q * 0.5 + 0.5 + vec2(mod(iC.y, 2.0), floor(iC.y * 0.5))) * 0.5;
+  vUv = (q * 0.5 + 0.5 + vec2(mod(iB.w, 2.0), floor(iB.w * 0.5))) * 0.5;
   vWp = wp; vB = iB;
   vK = iB.w < -0.5 ? 1.0 : smoothstep(0.18, 0.7, d / iA.w);   // a puff fades as the camera nears its middle, long before its quad could cut the view
   vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
@@ -256,7 +256,8 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
   const ib = new THREE.InstancedInterleavedBuffer(data, STRIDE, 1); ib.setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('iA', new THREE.InterleavedBufferAttribute(ib, 4, 0));
   geo.setAttribute('iB', new THREE.InterleavedBufferAttribute(ib, 4, 4));
-  geo.setAttribute('iC', new THREE.InterleavedBufferAttribute(ib, 2, 8));
+  geo.setAttribute('iRot', new THREE.InterleavedBufferAttribute(ib, 1, 8));
+  const dirty = { start: 0, count: 0 };
   geo.instanceCount = 0;
 
   const U = {
@@ -367,8 +368,8 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
         if (crop && outside(ex, ey, ez, r * Math.SQRT2)) continue;
         const o = n * STRIDE;
         stage[o] = px; stage[o + 1] = py; stage[o + 2] = pz; stage[o + 3] = r;
-        stage[o + 4] = c.base; stage[o + 5] = top; stage[o + 6] = pa; stage[o + 7] = 0;
-        stage[o + 8] = P.rot + drift * 0.004 * (P.seed - 0.5); stage[o + 9] = P.v;
+        stage[o + 4] = c.base; stage[o + 5] = top; stage[o + 6] = pa; stage[o + 7] = P.v;
+        stage[o + 8] = P.rot + drift * 0.004 * (P.seed - 0.5);
         keys[n] = ((65535 - Math.min(65535, Math.round(d * 4))) * qk + n) >>> 0;   // far first; quarter metres, then the slot
         n++;
       }
@@ -396,7 +397,7 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
       const r = VEIL_D * Math.tan(camera.fov * Math.PI / 360) * Math.max(camera.aspect, 1) * 1.6;
       data[o] = cam.x + _v.x * VEIL_D; data[o + 1] = cam.y + _v.y * VEIL_D; data[o + 2] = cam.z + _v.z * VEIL_D; data[o + 3] = r;
       data[o + 4] = 0; data[o + 5] = 1; data[o + 6] = 1; data[o + 7] = -1;
-      data[o + 8] = 0; data[o + 9] = 0;
+      data[o + 8] = 0;
       w = 1;
     } else U.uVeil.value = 0;
     for (let s = 0; s < n; s++) {
@@ -404,7 +405,13 @@ export function createClouds({ scene, renderer, camera, sky, sun, hemi, game, SU
       for (let q = 0; q < STRIDE; q++) data[dst + q] = stage[src + q];
     }
     const total = n + w;
-    ib.clearUpdateRanges(); ib.addUpdateRange(0, total * STRIDE); ib.needsUpdate = true;
+    if (total) {
+      // Three consumes the range on upload. Retain its descriptor for
+      // the next frame, replacing any prefix queued before a skipped draw.
+      dirty.count = total * STRIDE;
+      ib.updateRanges[0] = dirty;
+      ib.needsUpdate = true;
+    }
     geo.instanceCount = total;
     mesh.visible = total > 0;
     stats.puffs = n; stats.inside = inside;

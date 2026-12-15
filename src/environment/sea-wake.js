@@ -68,12 +68,16 @@ const FRAG = [
 ].join('\n');
 
 export function createWake({ scene, seaY, uniforms }) {
-  const pos = new Float32Array(RR * K * 3), aA = new Float32Array(RR * K * 4), aB = new Float32Array(RR * K * 2), idx = [];
+  // Each visible row changes as it ages. Send its position, spread and
+  // strength together in one contiguous upload, even when the wake shrinks.
+  const stride = 9, data = new Float32Array(RR * K * stride), idx = [];
+  const stream = new THREE.InterleavedBuffer(data, stride).setUsage(THREE.DynamicDrawUsage);
+  const dirty = { start: 0, count: 0 };
   for (let j = 0; j < RR - 1; j++) for (let c = 0; c < K - 1; c++) { const a = j * K + c, b = a + K; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
-  g.setAttribute('aA', new THREE.BufferAttribute(aA, 4).setUsage(THREE.DynamicDrawUsage));
-  g.setAttribute('aB', new THREE.BufferAttribute(aB, 2).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('position', new THREE.InterleavedBufferAttribute(stream, 3, 0));
+  g.setAttribute('aA', new THREE.InterleavedBufferAttribute(stream, 4, 3));
+  g.setAttribute('aB', new THREE.InterleavedBufferAttribute(stream, 2, 7));
   g.setIndex(idx);
   const mat = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uLife: { value: LIFE } }]), vertexShader: VERT, fragmentShader: FRAG, fog: true,
@@ -110,15 +114,20 @@ export function createWake({ scene, seaY, uniforms }) {
       if (bow) { px += _dx * tip; pz += _dz * tip; age = BOWAGE; }   // the tip of the bow: the lines start here, along the floats, on the same smooth track as the rest
       const w = W0 + WMAX * (1 - Math.exp(-RT[s] * age / WMAX)), E = w + 0.9, rx = _dz, rz = -_dx, st = S[s];
       for (let c = 0; c < K; c++) {
-        const v = j * K + c, u = U[c], o = v * 3;
-        pos[o] = px + rx * u * E * scale; pos[o + 1] = y; pos[o + 2] = pz + rz * u * E * scale;
-        aA[v * 4] = u; aA[v * 4 + 1] = E; aA[v * 4 + 2] = w; aA[v * 4 + 3] = age;
-        aB[v * 2] = st; aB[v * 2 + 1] = bow ? 0 : 1;
+        const u = U[c], o = (j * K + c) * stride;
+        data[o] = px + rx * u * E * scale; data[o + 1] = y; data[o + 2] = pz + rz * u * E * scale;
+        data[o + 3] = u; data[o + 4] = E; data[o + 5] = w; data[o + 6] = age;
+        data[o + 7] = st; data[o + 8] = bow ? 0 : 1;
       }
     }
     // Exclude duplicate rows, both on launch and while old foam dissipates.
     g.setDrawRange(start * 6, (count + 1 - start) * 6);
-    g.attributes.position.needsUpdate = true; g.attributes.aA.needsUpdate = true; g.attributes.aB.needsUpdate = true;
+    dirty.start = start * K * stride;
+    dirty.count = (count + 2 - start) * K * stride;
+    // Three clears ranges after each upload. Reuse the same descriptor
+    // and overwrite the pending range if simulation outruns rendering.
+    stream.updateRanges[0] = dirty;
+    stream.needsUpdate = true;
   }
 
   return {

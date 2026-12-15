@@ -78,6 +78,12 @@ try {
       let puffs=0;
       for(let i=0;i<72;i++){pose(i);clouds.update(0);puffs+=clouds.stats.puffs;}
       const stride=clouds.mesh.geometry.attributes.iA.data.stride;
+      if (stride!==9) throw Error('Expected 36 bytes per puff');
+      const variants=clouds.mesh.geometry.attributes.iB;
+      for(let i=0;i<clouds.mesh.geometry.instanceCount;i++) {
+        const v=variants.getW(i);
+        if(!Number.isInteger(v)||v<0||v>3)throw Error('Unexpected puff variant '+v);
+      }
       frames[name]={png,puffs:puffs/72,bytes:puffs/72*stride*4,rain:wx.rain.geometry.instanceCount};
     }
     // Rain crosses its time wrap continuously and fades above the cloud base.

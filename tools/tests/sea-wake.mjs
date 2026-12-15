@@ -55,8 +55,22 @@ try {
       let foam=0;
       for(let i=0;i<pixels.length;i+=4)if(pixels[i]>pixels[0]+16)foam++;
       const bow=g.attributes.position.getZ(0)-car.z+(swimmer?1.1:0);
+      // Check the actual WebGL writes while moving, then as the bow
+      // disappears and only the historical rows remain visible.
+      const uploads=[], original=gl.bufferSubData;
+      gl.bufferSubData=function(target,offset,data,first=0,length=data.length-first){
+        if(target===gl.ARRAY_BUFFER) uploads.push([offset,length*data.BYTES_PER_ELEMENT]);
+        return original.apply(this,arguments);
+      };
+      wk.step(0,car);
+      renderer.render(scene,cam);
+      const activeBytes=(wk.count()+2)*2*9*4;
       car.vf=0;
-      for(let i=0;i<120;i++)wk.step(dt,car);
+      wk.step(dt,car);
+      renderer.render(scene,cam);
+      const fadingBytes=wk.count()*2*9*4;
+      gl.bufferSubData=original;
+      for(let i=1;i<120;i++)wk.step(dt,car);
       const afterTwo=mesh.visible;
       for(let i=0;i<200;i++)wk.step(dt,car);
       const gone=!mesh.visible;
@@ -65,7 +79,7 @@ try {
       car.z+=1000;
       wk.step(dt,car);
       const teleport=wk.count();
-      runs.push({swimmer,foam,atRest,calls,triangles,bow,afterTwo,gone,teleport,png});
+      runs.push({swimmer,foam,atRest,calls,triangles,bow,afterTwo,gone,teleport,uploads,activeBytes,fadingBytes,png});
     }
     return runs;
   });
@@ -73,6 +87,7 @@ try {
   for(const {png,...run} of result){
     if(process.argv[2])writeFileSync(process.argv[2]+(run.swimmer?'-swim.png':'-wake.png'),Buffer.from(png.split(',')[1],'base64'));
     console.log(run);
+    assert.deepEqual(run.uploads,[[0,run.activeBytes],[2*2*9*4,run.fadingBytes]]);
     assert.equal(run.calls,1);
     assert.ok(run.foam>200);
     assert.ok(run.triangles>0 && run.triangles<=(run.swimmer?40:112));
