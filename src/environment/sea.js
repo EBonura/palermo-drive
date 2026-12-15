@@ -937,8 +937,9 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
   let wakeAcc = 0, wakeFed = false;
   function wake(car, dt) {
     wakeFed = true; wk.step(dt, car);
-    const sp = Math.abs(car.vf || 0), sn = Math.sin(car.th), cs = Math.cos(car.th);
-    if (sp < 12 || (car.wet || 0) < 0.5) { wakeAcc = 0; return; }
+    const sp = Math.abs(car.vf || 0);
+    if (car.swimmer || sp < 12 || (car.wet || 0) < 0.5) { wakeAcc = 0; return; }
+    const sn = Math.sin(car.th), cs = Math.cos(car.th);
     wakeAcc += dt * (sp - 12) * 3.5;
     while (wakeAcc >= 1) {
       wakeAcc -= 1;
