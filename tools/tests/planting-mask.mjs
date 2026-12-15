@@ -38,11 +38,31 @@ assert.ok(air(-4350, 550) && !air(-4350, 534));
 assert.ok(airClear(-4350, 534), 'Keep the wider weed setback');
 const keys = process.argv.includes('--all') ? readdirSync('world/tiles').filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)) :
   ['-6_-19', '7_7', '-5_-13', '-3_-9', '-19_5', '-4_3', '-21_12', '-6_3', '-9_1', '-10_-15'];
-let roots = 0, sites = 0;
+let roots = 0, sites = 0, stands = 0;
 for (const k of keys) {
   const [i, j] = k.split('_').map(Number), data = JSON.parse(readFileSync('world/tiles/' + k + '.json'));
   global.__treeAudit = [];
-  for (const _ of buildFarTrees({ k, i, j, data }, zoneAt)) { }
+  const build = buildFarTrees({ k, i, j, data }, zoneAt);
+  let result;
+  do result = build.next(); while (!result.done);
+  const geo = result.value?.children[0].geometry;
+  assert.equal(geo?.instanceCount ?? 0, __treeAudit.length, k);
+  if (geo) {
+    stands++;
+    // Both Three and the lean renderer must enclose the rotated card,
+    // even with the camera looking straight down from flight.
+    const { foot, span } = geo.attributes, box = geo.boundingBox, sphere = geo.boundingSphere;
+    for (let n = 0; n < geo.instanceCount; n++) {
+      const x = foot.getX(n), y = foot.getY(n), z = foot.getZ(n);
+      assert.equal(x, Math.fround(__treeAudit[n][2]));
+      assert.equal(z, Math.fround(__treeAudit[n][3]));
+      const radius = Math.hypot(span.getX(n) / 2, span.getY(n));
+      assert.ok(radius > 0 && Math.min(x-box.min.x, y-box.min.y, z-box.min.z,
+        box.max.x-x, box.max.y-y, box.max.z-z) >= radius-1e-6, k);
+      const c = sphere.center;
+      assert.ok(Math.hypot(x-c.x, y-c.y, z-c.z) + radius <= sphere.radius+1e-6, k);
+    }
+  }
   if (k === '-6_-19') {
     // Viale Regina Elena. Preserve named figs even when their crown
     // dimensions would otherwise select the umbrella pine.
@@ -68,7 +88,7 @@ for (const k of keys) {
     if (airClear(x, z, false) || shapes.some(s => inPoly(s.p, x, z) && !s.holes?.some(h => inPoly(h, x, z)))) assert.fail('Blocked root ' + [k, x, z]);
   }
 }
-console.log({ tiles: keys.length, sites, roots });
+console.log({ tiles: keys.length, sites, roots, stands });
 assert.ok(roots > 1000 && sites >= 10);
 
 const { carriageway, crossingGap } = m.exports;

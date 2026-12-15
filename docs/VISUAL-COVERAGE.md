@@ -30,7 +30,7 @@ Aim for steady 60 FPS on mobile. Record median and tail latency, frames above 25
 
 | Family | Evidence | Remaining work |
 |---|---|---|
-| Street trees | 22 registered tree and shrub variants, 61 geometry levels. Test for invalid geometry, UV clipping and opaque/cutout material selection. | Check distant tile stand-ins, mixed stands, overpasses and night views. |
+| Street trees | 22 registered tree and shrub variants, 61 geometry levels. Test for invalid geometry, UV clipping and opaque/cutout material selection. | Distant stand-ins checked at noon and night, including mixed species, flight and fades. Check overpasses in motion. |
 | Building atlas | 301 named layers in the latest catalogue. 37 changed in the storefront pass and 91 in the following balcony pass, with some overlap. All 8 mip levels matched the reference calculation. | Individual atlas review complete. Check in-world scale, seams and visibility on roof, industrial, coastal, religious, landmark and residential variants. |
 | Street furniture | 74 of 107 registered variants use the shared furniture finish. | Inspect finish scale and wear on each family, including low-detail switches. |
 | Ballarò, Capo and Vucciria | All five stall bodies, four striped awnings, tarp and crate pile share the existing furniture map. Frame and goods position, tint and UV streams match the intact models. Vucciria fruit and canopy captures at (322.7,-336.7) and (320.6,-355.5). Checked 78 routes and stall clearance. | Fish, cured meat, cheese and signs now use the 64px strip of the shared atlas. Verify moving shots, shadows and closing time on a phone. |
@@ -1066,3 +1066,16 @@ Desktop Apple GPU, 13:00, camera 0, 22 seconds each. Local WebKit, no phone infe
 | be96c6ae5c | foroFlight | 60.02 | 17 / 21 / 32 | 4 / 0 | 0 |
 | be96c6ae5c | brancaccio | 60 | 17 / 20 / 37 | 3 / 0 | 0 |
 | be96c6ae5c | zen | 60.01 | 17 / 20 / 26 | 2 / 0 | 0 |
+
+### Distant grove uploads and visibility
+
+- A portrait needs one root, two dimensions, three linear tint channels and a slot. Keeping all floats at full precision takes 33 bytes per instance instead of 77. The quad costs 128 vertex bytes per stand in both versions. First-draw WebGL ARRAY_BUFFER measurements in tools/tests/far-vegetation.mjs for -5_-11, -7_-18 and -2_-12 totalled 73,149 → 31,569 bytes for 945 trees. Seven PNGs identical (three tile views, nine-species row under two light levels, overhead and half fade). The renderer still submits one draw per stand.
+- tools/tests/planting-mask.mjs --all checked 199,109 roots in 1,069 nonempty stands across 1,122 tiles with flat test terrain. Both culling volumes enclose all camera-facing orientations. Five tree transition stops had zero missing or duplicated cells. The packed distant-groves probe at (-2220,-5260) compares identical frames with and without portraits in four directions at 13:00 and 22:00. Counts depend on streaming, so the check requires a visible contribution in every direction.
+- Desktop WebKit, 1688 × 780, 13:00, cam 0, 22 seconds per route. One run each. The new geometry uses Three's regular instanced path instead of the lean renderer's cached matrix path. No clear change to cadence, no evidence of an iPhone FPS increase. Rerun before drawing conclusions about individual spikes.
+
+| Build | Route | FPS | p50 / p99 / max ms | >25 / >50 ms | Render ms | Calls | Triangles |
+|---|---|---:|---|---|---:|---:|---:|
+| be96c6ae5c | Maqueda | 60 | 17 / 20 / 35 | 3 / 0 | 2.57 | 272 | 522336 |
+| b4570007ce | Maqueda | 60 | 17 / 20 / 30 | 5 / 0 | 2.54 | 271 | 529447 |
+| be96c6ae5c | Foro flight | 60.01 | 17 / 21 / 29 | 3 / 0 | 3.73 | 522 | 905530 |
+| b4570007ce | Foro flight | 60.02 | 17 / 20 / 32 | 3 / 0 | 3.59 | 519 | 901312 |

@@ -45,7 +45,7 @@ function material() {
   const map = typeof document === 'undefined' ? new THREE.Texture() :
     new THREE.TextureLoader().load(assetUrl('textures/sprites/treefar.webp'), () => { ready.value = 1; });
   map.colorSpace = THREE.SRGBColorSpace;
-  return MAT = new THREE.MeshLambertMaterial({ map, alphaTest: 0.26 });
+  return MAT = new THREE.MeshLambertMaterial({ map, vertexColors: true, alphaTest: 0.26 });
 }
 // Keep the foot on the ground and the crown upright. At steep camera pitches
 // progressively tip the card towards the screen so it never goes edge-on.
@@ -57,7 +57,7 @@ function tileMaterial(fade) {
     sh.uniforms.uFade = fade;
     sh.uniforms.uAtlasReady = ready;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float portrait; varying float vKeep; uniform float uFade; uniform float uAtlasReady;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 foot; attribute vec2 span; attribute float portrait; varying float vKeep; uniform float uFade; uniform float uAtlasReady;')
       .replace('#include <uv_vertex>', `#include <uv_vertex>
         float slot = mod(portrait, 16.0);
         vec2 cell = vec2(mod(slot, 4.0), floor(slot * 0.25));
@@ -65,11 +65,12 @@ function tileMaterial(fade) {
         vMapUv = (cell + 0.125 + 0.75 * xy) * 0.25;`)
       .replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>
         transformedNormal = viewMatrix[1].xyz;`)
+      .replace('#include <begin_vertex>', 'vec3 transformed = foot + position * span.xyx;')
       .replace('#include <project_vertex>', `
-        vec4 root = modelViewMatrix * instanceMatrix[3];
+        vec4 root = modelViewMatrix * vec4(foot, 1.);
         vec3 up = normalize(mix(viewMatrix[1].xyz, vec3(0., 1., 0.), smoothstep(.55, .98, abs(viewMatrix[1].z))));
         vec3 right = normalize(vec3(up.y, -up.x, 0.));
-        vec4 mvPosition = root + vec4(right * position.x * instanceMatrix[0].x + up * position.y * instanceMatrix[1].y, 0.);
+        vec4 mvPosition = root + vec4(right * position.x * span.x + up * position.y * span.y, 0.);
         gl_Position = projectionMatrix * mvPosition;
         vKeep = uFade * uAtlasReady * smoothstep(${NEAR_OUT.toFixed(1)}, ${NEAR_IN.toFixed(1)}, length(root.xyz));
         if (vKeep == 0.) gl_Position = vec4(2., 2., 2., 1.);`);
@@ -244,14 +245,21 @@ export function* buildFarTrees(t, zoneAt, tileData = null) {
   }
   if (globalThis.__treeAudit) for (let i = 0; i < n; i++) globalThis.__treeAudit.push([t.k, 'far_' + out[i * 5 + 4], out[i * 5], out[i * 5 + 1], out[i*5+2]/TYPES[out[i*5+4]][1], 'far:' + tag[i]]);   // (measuring hook of tools)
   yield;
-  const geo = new THREE.PlaneGeometry(1,1).translate(0,.5,0);
-  // Rotating cards: enclose every orientation about the root, including flight.
-  // The lean renderer reads the box, Three reads the sphere.
-  geo.boundingBox = new THREE.Box3(new THREE.Vector3(-2,0,-2), new THREE.Vector3(2,1,2));
-  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Math.sqrt(1.25));
+  // A card never rotates in model space. Store just the root, dimensions
+  // and linear tint, retaining Float32 precision for the distant horizon.
+  const plane = new THREE.PlaneGeometry(1,1).translate(0,.5,0);
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.setIndex(plane.index);
+  for (const [key, attr] of Object.entries(plane.attributes)) geo.setAttribute(key, attr);
+  geo.instanceCount = n;
+  const data = new Float32Array(n * 8), cards = new THREE.InstancedInterleavedBuffer(data, 8);
+  geo.setAttribute('foot', new THREE.InterleavedBufferAttribute(cards, 3, 0));
+  geo.setAttribute('span', new THREE.InterleavedBufferAttribute(cards, 2, 3));
+  geo.setAttribute('color', new THREE.InterleavedBufferAttribute(cards, 3, 5));
   const slots = new Uint8Array(n);
   geo.setAttribute('portrait', new THREE.InstancedBufferAttribute(slots, 1));
-  const fade = { value: 1 }, mesh = new THREE.InstancedMesh(geo, tileMaterial(fade), n), m4 = new THREE.Matrix4(), col = new THREE.Color();
+  const fade = { value: 1 }, mesh = new THREE.Mesh(geo, tileMaterial(fade)), col = new THREE.Color();
+  const box = geo.boundingBox = new THREE.Box3(), point = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
     const x = out[i*5], z = out[i*5+1], r = out[i*5+2], h = out[i*5+3], sp = out[i*5+4];
     const [base, radius, height] = TYPES[sp], u = hash(x,z,23);
@@ -268,9 +276,14 @@ export function* buildFarTrees(t, zoneAt, tileData = null) {
     }
     slots[i] = id + ((u * 2) % 1 < .5 ? 0 : 16);
     const [,w,H] = portraits[id], width = w * r / radius;
-    m4.makeScale(width, H * h / (id === 13 && tag[i] === 'mapped' ? 13 : height), width);
-    m4.setPosition(x, groundY(x,z) - .1, z);
-    mesh.setMatrixAt(i, m4);
+    const k = i * 8;
+    data[k] = x; data[k+1] = groundY(x,z) - .1; data[k+2] = z;
+    data[k+3] = width; data[k+4] = H * h / (id === 13 && tag[i] === 'mapped' ? 13 : height);
+    // Enclose all camera-facing orientations, including a top-down view.
+    const extent = Math.sqrt(.25 * data[k+3] ** 2 + data[k+4] ** 2);
+    point.fromArray(data, k);
+    box.expandByPoint(point.addScalar(-extent));
+    box.expandByPoint(point.addScalar(2 * extent));
     const v = .88 + hash(x,z,21) * .24;
     col.setRGB(v, v, v);
     if (wood) {
@@ -278,10 +291,11 @@ export function* buildFarTrees(t, zoneAt, tileData = null) {
       col.setRGB(shade*(1+hash01(z,x)*.12), shade*(.96+hash01(z,z)*.1), shade*.9);
     }
     if (sp === 'olive') col.setRGB(v * 1.2, v * 1.1, v * 1.5);
-    mesh.setColorAt(i, col);
+    col.toArray(data, k + 5);
     if (sliceOver()) yield;
   }
-  mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; mesh.name = 'trees_far'; mesh.castShadow = false; mesh.receiveShadow = false; mesh.computeBoundingSphere();
+  geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+  mesh.name = 'trees_far'; mesh.castShadow = false; mesh.receiveShadow = false;
   const gr = new THREE.Group(); gr.name = 'treefar'; gr.add(mesh); gr.userData.tris = n * 2; gr.userData.fade = fade;
   return gr;
 }

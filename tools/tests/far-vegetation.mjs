@@ -50,6 +50,13 @@ try {
     const camera=new T.PerspectiveCamera(32,4,0.25,1600), scene=new T.Scene();
     const renderer=new T.WebGLRenderer({alpha:true});
     renderer.setSize(1200,300);
+    // Measure actual first-draw vertex uploads, including the static quad.
+    const gl=renderer.getContext(), upload=gl.bufferData;
+    let uploaded=0;
+    gl.bufferData=function(target,data,...rest) {
+      if(target===gl.ARRAY_BUFFER) uploaded+=data.byteLength;
+      return upload.call(this,target,data,...rest);
+    };
     const sun=new T.DirectionalLight(0xfff4e6,2.0);
     sun.position.set(1,2,1);
     scene.add(sun,new T.HemisphereLight(0xffffff,0xdab484,1.7));
@@ -79,6 +86,9 @@ try {
     }
     const at=(d,key)=>capture(key,250,4,200+d,250,5,200);
     const whole=at(85,'row'), triangles=renderer.info.render.triangles, calls=renderer.info.render.calls;
+    sun.intensity=.07;
+    const night=at(85,'night');
+    sun.intensity=2;
     row.userData.fade.value=.5;
     const half=at(85,'half');
     row.userData.fade.value=0;
@@ -105,8 +115,9 @@ try {
       const [i,j]=key.split('_').map(Number);
       const gr=build(i,j,data);
       scene.add(gr);
+      uploaded=0;
       const pixels=capture(key,i*500+250,18,j*500+530,i*500+250,5,j*500+250);
-      real[key]={count:gr.children[0].count,triangles:gr.userData.tris,calls:renderer.info.render.calls,pixels};
+      real[key]={uploaded,count:gr.children[0].geometry.instanceCount,triangles:gr.userData.tris,calls:renderer.info.render.calls,pixels};
       scene.remove(gr);
     }
     const clear=build(1,0,{props:{items:[{k:'tree',x:773.6,z:152.8}]}})===null;
@@ -124,7 +135,7 @@ try {
       const sparse=window.__treeAudit.map(([,sp,x,z,k])=>[Math.fround(x),Math.fround(z),sp.slice(4),Math.fround(k)].join('/'));
       forest.push({zone,near:sites.size,far:sparse.length,unique:new Set(sparse).size,missing:sparse.filter(s=>!sites.has(s)).length});
     }
-    return {shots,forest,arc,yaw,near,mid,whole,half,off,above,close,clear,triangles,calls,species,real};
+    return {shots,night,forest,arc,yaw,near,mid,whole,half,off,above,close,clear,triangles,calls,species,real};
   },Object.fromEntries(['-5_-11','-7_-18','-2_-12'].map(k=>[k,JSON.parse(readFileSync('world/tiles/'+k+'.json'))])));
   const {shots,...stats}=result;
   console.log(stats);
@@ -135,6 +146,8 @@ try {
     assert.equal(unique,far);
     assert.equal(missing,0);
   }
+  assert.equal(stats.night,stats.whole);
+  for (const v of Object.values(stats.real)) assert.equal(v.uploaded,128+33*v.count);
   assert.equal(stats.calls,1);
   assert.equal(stats.triangles,18);
   assert.equal(stats.off,0);
