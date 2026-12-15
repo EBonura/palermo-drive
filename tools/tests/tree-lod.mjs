@@ -78,6 +78,20 @@ try {
           if (level === 2) area[name] = total;
           else cards[name].push(total);
         }
+        if(name==='aleppo' && level===2){
+          const leaves = geo => {
+            const a=geo.attributes, values=[];
+            for(let k=0;k<a.uv.count;k++) if(a.uv.getY(k)>.5){
+              for(const attr of [a.position,a.normal,a.uv,a.color])
+                for(let j=0;j<attr.itemSize;j++) values.push(attr.array[k*attr.itemSize+j]);
+            }
+            return values;
+          };
+          const far=leaves(g),mid=leaves(treeGeo(name,true));
+          if(!far.length || far.length!==mid.length || far.some((x,i)=>x!==mid[i]))
+            throw Error('Aleppo crown changed at far transition');
+          if(g.attributes.position.count/3>56)throw Error('Aleppo far geometry budget');
+        }
         counts[name].push(g.attributes.position.count / 3);
         const mesh = new T.InstancedMesh(g, mat, 1);
         scene.add(mesh);

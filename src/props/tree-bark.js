@@ -21,6 +21,23 @@ export function paintBark(g) {
     const x = random()*256, y = random()*300-44;
     groove(x,y,1+random()*(i<80?8:3),6+random()*(i<80?90:26));
   }
+  // Broken plates and transverse checks cut across the long grooves.
+  // The existing 160 px cell also serves the dark evergreen broadleaves.
+  const beforePlates=state;
+  for(let x=-4; x<256; x+=16){
+    for(let y=-random()*26; y<256;){
+      const h=6+random()*31, w=12+random()*7;
+      g.beginPath(); g.moveTo(x+3,y); g.lineTo(x+w,y-2);
+      g.lineTo(x+w-2-random()*5,y+h*.56); g.lineTo(x+w-1,y+h-3);
+      g.lineTo(x+1,y+h); g.lineTo(x-2+random()*6,y+h*.42); g.closePath();
+      g.fillStyle=random()<.55?'#fff8de59':'#5c493939'; g.fill();
+      g.strokeStyle='#2b1e1866'; g.lineWidth=1.8; g.stroke();
+      g.strokeStyle='#fff4d899'; g.lineWidth=1.3;
+      g.beginPath();g.moveTo(x+3,y+1);g.lineTo(x+w-2,y-1);g.stroke();
+      y+=h;
+    }
+  }
+  state=beforePlates;
   g.restore();
   // Plane trees on Via della Libertà. Flakes lift in overlapping islands
   // of pale cream, grey olive and tobacco, with dark edges at their feet.
