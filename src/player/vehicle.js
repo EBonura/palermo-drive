@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { D, groundY, hooks, typing } from '../core/core.js';
 import { garage, cleanLook, lookKey, LIVERIES as ALL_LIVERIES, VEHICLES, STATS } from '../garage/garage.js';
-import { buildVehicleModel, buildLocalRig, repaint, tickShared, geoKey } from './vehicle-models.js';
+import { fitStreetKit, buildVehicleModel, buildLocalRig, repaint, tickShared, geoKey } from './vehicle-models.js';
 import { createVehicleAudio } from './vehicle-audio.js';
 import { createRiderDial, createRadioTablet, createNavigationPhone, createCockpitMirrors, createCarCabin, createBusCabin, layoutCockpitDisplays } from './cockpit-display.js';
 import { VEHICLE_FAMILIES } from '../vehicles/parametric-vehicles.js';
@@ -130,6 +130,7 @@ export function createVehicle(env) {
   // rig.root (world position and yaw) > lean (tips or banks) > tilt (pitch, roll) > [driver, bar, wheels, parts]. See vehicle-models.js.
   let borrowed = false, borrowedLook = null;   // driving a vehicle taken from the street (or one left on the street and taken back): the Garage's own choice stays in the save, untouched
   let streetWheels = null;
+  let streetKit = null;
   let rig = null, curLook = null, savedLook = null, previewing = false, vehicleVisible = true, streetVisual = null, streetData = null, parkedPose = null;
   let driverHome = null;   // where the rider sits on your own rig while it rides a stolen two-wheeler's street model
   function applyVehicleVisibility() {
@@ -144,6 +145,7 @@ export function createVehicle(env) {
     streetWheels?.dispose(); streetWheels=null;
     streetVisual.traverse(node => { if (node.isInstancedMesh) node.dispose(); });
     for (const geometry of streetVisual.userData.ownedGeometries || []) geometry.dispose();
+    streetKit = null;
     streetVisual = null;
     streetData = null;
     applyVehicleVisibility();
@@ -168,6 +170,12 @@ export function createVehicle(env) {
       }
       const extra = new THREE.InstancedMesh(geometry, part.material, 1);
       extra.setMatrixAt(0, m); extra.instanceMatrix.needsUpdate = true; extra.frustumCulled = false; root.add(extra);
+    }
+    streetKit = fitStreetKit(root, data, curLook.type, curLook.parts);
+    // The street model has no rider. Reattach on both takeover and re-entry.
+    if (rig?.driver && rig.A.kind === 'bike') {
+      driverHome = rig.driver.parent;
+      root.add(rig.driver);
     }
     scene.add(root); streetVisual = root; applyVehicleVisibility();
   }
@@ -897,6 +905,13 @@ export function createVehicle(env) {
         }
         camera.rotateY(Math.PI);
         camera.rotateX(cart ? -.13 : bike ? -.245 : -.17);
+        if (bike) {
+          // Horizontal and vertical camera axes projected on world up.
+          // Remove 75% of the horizon roll around the optical axis only.
+          const {x,y,z,w}=camera.quaternion;
+          const roll=Math.atan2(2*(x*y+w*z),1-2*(x*x+z*z));
+          camera.rotateZ(-.75*roll);
+        }
         if (bike && !streetVisual) {
           riderDial ||= createRiderDial();
           if (riderDial.root.parent !== rig.bar) rig.bar.add(riderDial.root);
@@ -1416,7 +1431,7 @@ export function createVehicle(env) {
     if (rig.cone) { rig.cone.scale.set(1 + 0.12 * bp, 1 + 0.12 * bp, 1 + 0.9 * bp); rig.sub.scale.setScalar(1 + 0.025 * bp); if (bp > 0.3) cam.trauma = Math.max(cam.trauma, 0.05 * bp); }
 
     if (events) events.update(dt, active || footIdle < 4);
-    trails.update(dt, car, rig, camera, air.state.rest);   // (resting on a roof is driving, not flying)
+    trails.update(dt, car, streetKit || rig, camera, air.state.rest);   // (resting on a roof is driving, not flying)
 
     // bar
     if (active === nosHidden) { nosEl.hidden = !active; nosHidden = !active; }
@@ -1447,7 +1462,7 @@ export function createVehicle(env) {
     needsMirrorFrame(now) { return !!(cockpit?.visible && mirrors?.root.visible && mirrors.needsFrame(now)); },
     setVolume, buildLapa, buildVehicleModel, bump,
     get LIVERIES() { return ALL_LIVERIES[curLook.type] || ALL_LIVERIES.calessino; },
-    VEHICLES, setLivery: id => garage.setLivery(id), garage, preview, look: () => curLook,
+    VEHICLES, fitStreetKit, borrowedParts: () => borrowedLook?.parts, setLivery: id => garage.setLivery(id), garage, preview, look: () => curLook,
     setShowcase: v => { showcase = !!v; },
     testHorn: () => { hornTest = 1.6; },
     unlockAudio: audio.gesture,
@@ -1471,6 +1486,7 @@ export function createVehicle(env) {
     if (streetVisual) {
       root = new VehicleRoot();
       for (const child of streetVisual.children) {
+        if (child === rig?.driver) continue;
         const copy = child.clone(true);
         if (child === streetVisual.children[0]) {
           // Parked copies outlive the driver's private motion uniforms.
@@ -1505,10 +1521,10 @@ export function createVehicle(env) {
     if (!record?.root) return false;
     const look = record.look, data = record.streetData;
     previewing = false; stripped = record.stripped; borrowed = !!data;
+    clearStreetVisual();
     mount(data ? look : savedLook); if (data) borrowedLook = curLook;   // your own vehicle comes back as the Garage has it now (it may have changed while you were on foot)
     setStreetVisual(data); parkedPose = null;
-    // wings and floats go with the vehicle: taking a street car took them off (takeStreetVehicle), so your own gets them back here
-    car.wings = !data && !!savedLook.parts.fly; car.floats = !data && !!savedLook.parts.swim;
+    car.wings = !!curLook.parts.fly; car.floats = !!curLook.parts.swim;
     document.documentElement.classList.toggle('pd-wings', car.wings);
     if (!car.wings) air.reset();
     activeVehicleId = record.id;
@@ -1523,15 +1539,18 @@ export function createVehicle(env) {
     previewing = false;
     stripped = false;
     borrowed = true;
-    if (curLook.type !== type) mount(cleanLook({ type, livery: ALL_LIVERIES[type]?.[0]?.id, parts: {} }));
+    // Carry the equipped travel tier, never the previous vehicle's paint
+    // or tuning. No purchase or persistent Garage change on takeover.
+    const parts = {};
+    for (const key of ['swim','fly']) if (savedLook.parts[key]) parts[key] = savedLook.parts[key];
+    clearStreetVisual();
+    mount(cleanLook({type, livery: ALL_LIVERIES[type]?.[0]?.id, parts}));
     borrowedLook = curLook;
     applyStrip();
-    car.wings = false; car.floats = false; air.reset(); water.reset();
-    document.documentElement.classList.remove('pd-wings');
+    car.wings = !!parts.fly; car.floats = !!parts.swim;
+    air.reset(); water.reset();
+    document.documentElement.classList.toggle('pd-wings', car.wings);
     setStreetVisual(street);
-    // a stolen two-wheeler (Vespa, motorino, monopattino) shows its own street model, which has no rider, and the rig that carries yours is hidden:
-    // your rider rides on the street model instead (the owner, 5 Dec 2026: no sprite on a stolen monopattino)
-    if (streetVisual && rig?.driver && VEHICLES.find(v => v.id === type)?.kind === 'bike') { driverHome = rig.driver.parent; streetVisual.add(rig.driver); }
     applyVehicleVisibility();
     return true;
   };

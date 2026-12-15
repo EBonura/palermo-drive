@@ -1061,37 +1061,166 @@ function addParts(K, M, P, A) {
     const cr = Math.min(B.w, B.h) * 0.38;
     CN.add(MAT.dark, cylZ(cr, cr * 0.5, 0.07, 14, false), B.x, B.y, z0 - 0.02); CN.add(MAT.chrome, tor(cr, cr * 0.1, 4, 16), B.x, B.y, z0 - 0.052); CN.add(MAT.chrome, cylZ(cr * 0.28, cr * 0.28, 0.05, 8), B.x, B.y, z0 - 0.045);
   }
-  // --- the two endgame upgrades: orange floats and an outboard (drive on the sea), feathered wings (fly) ---
-  if (P.swim && A.flank) addFloats(T, A);
-  if (P.fly && A.flank) addWings(T, M, A);
+  if (A.flank) {
+    const scale = K.s;
+    K.s = 1; // attachment coordinates already include the Lapa 50's scale
+    addTravelKit(T, M, P, A);
+    K.s = scale;
+  }
   K.stage = null;
 }
-// Floats: a pontoon either side of the wheels on two struts, and a little outboard on the tail with its propeller just above the road (src/player/vehicle-water.js).
-function addFloats(T, A) {
-  const F = A.flank, bike = A.kind === 'bike', car = A.kind === 'car', r = A.floatR || (bike ? 0.085 : car ? 0.17 : 0.15), xo = F.x + (bike ? 0.36 : 0.3), L = A.len * (bike ? 0.55 : 0.64), z0 = F.z * 0.45, y = 0.2;
-  for (const sx of [-1, 1]) {
-    T.add(MAT.orange, cylZ(r, r, L - 2 * r, 12), sx * xo, y, z0);
-    for (const e of [-1, 1]) T.add(MAT.orange, sph(r, 10, 8), sx * xo, y, z0 + e * (L / 2 - r), 0, 0, 0, 1, 1, e > 0 ? 1.9 : 1.2);
-    T.add(MAT.white, tor(r * 1.02, r * 0.18, 5, 14), sx * xo, y, z0 + L * 0.16, 0, PI / 2, 0);
-    for (const e of [-0.28, 0.3]) T.limb(MAT.chrome, [sx * (F.x - 0.04), y + 0.16, z0 + L * e], [sx * xo, y + 0.02, z0 + L * e], 0.022);
+// span, chord, sweep, dihedral, pontoon length fraction, accent, silhouette.
+// These dimensions belong to the body, independently of its handling preset.
+const outfits = {
+  calessino: [1.24,.48,.22,.29,.73,'#fdb645','fan'],
+  cassone: [1.36,.53,.22,.13,.78,'#f1a53b','biplane'],
+  lapa50: [1.08,.37,.26,.22,.69,'#eb5261','fan'],
+  vespa: [.88,.34,.27,.26,.64,'#fff0ce','fan'],
+  scooterone: [1.02,.43,.47,.15,.72,'#ff7431','jet'],
+  motorino: [.78,.31,.21,.23,.61,'#feda4f','biplane'],
+  tascia: [1.34,.63,.56,.14,.72,'#ff6791','jet'],
+  camion: [2.13,1.04,.26,.14,.8,'#f9ac24','biplane'],
+  autobus: [2.91,1.46,.88,.16,.83,'#ff8429','line'],
+  tourCoach: [3.04,1.35,1.12,.2,.84,'#26b9b8','jet'],
+  teamBus: [2.94,1.4,.7,.18,.82,'#ff80b3','fan'],
+  cart: [1.52,.57,.25,.36,.77,'#ffcd38','fan'],
+  pedal: [.86,.28,.1,.25,.71,'#64e3cb','biplane'],
+  stand: [.67,.26,.22,.25,.75,'#e5ff5c','jet'],
+  van: [1.62,.7,.23,.16,.76,'#eb6240','biplane'],
+};
+function addTravelKit(T, M, P, A) {
+  if (!P.swim && !P.fly) return;
+  const [span,chord,sweep,rise,fraction,colour,shape] = outfits[A.style] || outfits[A.type] || outfits.tascia;
+  const bike=A.kind==='bike', bus=A.busCab, F=A.flank, W=A.wingAt;
+  const body=M.body, trim=M.trim || M.arch || MAT.dark, accent=colMat(colour), white=MAT.white;
+  const line=shape==='line' && (A.line || busLine(P));
+  const board=line && ledBoard(line.ref,line.to);
+  function number(x,y,z,w) {
+    if (!board) return;
+    const a=w*.5, b=w*.24;
+    T.add(board,ledQuad([x+a,y-b,z],[x-a,y-b,z],[x-a,y+b,z],[x+a,y+b,z],0,LED.NUM/LED.COLS));
   }
-  const zr = (A.back ? A.back.z : -A.len / 2) - (bike ? 0.28 : 0.2), cow = colMat('#c9342a', 0.5), grey = colMat('#b9bec3', 0.45, 0.3);
-  T.add(grey, box(0.24, 0.3, 0.3), 0, 0.64, zr); T.add(cow, box(0.25, 0.1, 0.31), 0, 0.84, zr);
-  T.add(MAT.dark, box(0.05, 0.46, 0.1), 0, 0.38, zr - 0.04); T.add(MAT.dark, cyl(0.06, 0.06, 0.16, 8), 0, 0.2, zr - 0.04, 0, 0, PI / 2);
-  for (const sx of [-1, 1]) T.add(MAT.chrome, box(0.02, 0.04, 0.12), sx * 0.07, 0.2, zr - 0.04);
-  T.add(MAT.dark, box(0.04, 0.04, 0.3), 0, 0.88, zr - 0.2);   // the tiller
+  const x0=W?.x ?? (bike?.15:F.x-.04), y0=W?.y ?? (bike?1.11:A.kind==='car'?1.01:F.y+.76);
+  const z0=W?.z ?? (bike?-.36:A.kind==='car'?-.52:F.z*.4);
+  const r=A.floatR || (bike?.103:A.kind==='car'?.184:.158);
+  const length=A.len*fraction, y=r+.08, center=bus?0:bike?-.06:-.12;
+  for (const side of [-1,1]) {
+    if(P.swim) {
+      // Inflatable tubes with contrasting welded seams, pointed noses,
+      // a rubbing strip, saddle brackets and a route disc on each stern.
+      const x=side*(F.x+r+(bike?.15:.095)), half=length*.5;
+      T.add(body,cylZ(r,r,length,10,true),x,y,center);
+      T.add(trim,cylZ(r,.67*r,.62*r,10),x,y,center-half-.31*r);
+      T.add(accent,cylZ(.26*r,r,1.45*r,10),x,y+.16*r,center+half+.69*r,-.22);
+      T.add(trim,box(.13*r,.25*r,length),x+side*r,y,center);
+      for(const f of [-.34,.29]) {
+        const z=center+length*f;
+        T.add(f<0?accent:white,cylZ(r*1.035,r*1.035,r*.5,10,true),x,y,z);
+        T.limb(trim,[side*(F.x-.04),y+r,z],[x,y,z],r*.45);
+      }
+      number(x,y,center-half-.72*r,1.23*r);
+      if (board) {
+        const a=x+side*r*1.09, z=center-half+2*r, d=-side*r;
+        T.add(board,ledQuad([a,y-.48*r,z-d],[a,y-.48*r,z+d],[a,y+.48*r,z+d],[a,y+.48*r,z-d],0,LED.NUM/LED.COLS));
+      }
+      if ((bike && shape!=='jet') || A.type==='calessino') {
+        const h=y+r*1.34, z=center+half;
+        T.add(colMat('#ffda22'),sph(.86*r,6,4),x,h,z);
+        T.add(colMat('#ff7220'),box(.97*r,.34*r,.73*r),x,h-.09*r,z+.89*r);
+        T.add(MAT.black,box(1.55*r,.24*r,.22*r),x,h+.2*r,z+.33*r);
+      }
+    }
+    if(!P.fly) continue;
+    // Tapered airfoil with a swept trailing edge. The tip is also the
+    // vapour ribbon socket, including on scaled traffic bodies.
+    function blade(lo,hi,lift,depth,paint,offset=0) {
+      const section=t=>{
+        const x=side*(x0+t*span), y=y0+offset+t*lift, z=z0-t*sweep;
+        const d=depth*(1-.57*t), h=.105*d;
+        return [[x,y-h,z-d*.55],[x,y-h,z+d*.45],[x,y+h,z+d*.45],[x,y+h,z-d*.55]];
+      };
+      T.add(paint,hexa([...section(lo),...section(hi)]));
+    }
+    if (bike || shape==='biplane' || bus)
+      T.limb(trim,[0,y0-(bike?.44:.55),z0],[side*(x0+.14*span),y0+.14*rise*span,z0-.14*sweep],bike?.043:.075);
+    const lift=rise*span;
+    if(shape==='fan'){
+      for(let n=-1;n<=1;n++){
+        const end=n===0?1:.78;
+        blade(0,end-.15,lift+n*span*.35,chord,n===0?body:white);
+        blade(end-.15,end,lift+n*span*.35,chord,n===0?trim:accent);
+      }
+    }else{
+      blade(0,.75,lift,chord,body);
+      blade(.75,.84,lift,chord,white);
+      blade(.84,1,lift,chord,trim);
+    }
+    const x=side*(x0+span), tip=y0+lift, z=z0-sweep;
+    if(shape==='biplane'){
+      blade(0,.94,lift,chord*.86,accent,-chord*.69);
+      for(const t of [.28,.8]) T.add(trim,box(.07*chord,.7*chord,.16*chord),side*(x0+t*span),y0+t*lift-.345*chord,z0-t*sweep);
+    }else if(shape==='line'||shape==='jet'){
+      const w=chord*.56;
+      T.add(body,box(w,.52*w,.105),x,tip+.24*w,z);
+      T.add(accent,box(w,.08*w,.11),x,tip+.54*w,z);
+      number(x,tip+.24*w,z-.055,w*.92);
+      if(shape==='jet'){
+        const px=side*(x0+span*.54);
+        T.add(trim,cylZ(.19*chord,.23*chord,chord,8),px,y0+lift*.54-.24*chord,z0-sweep*.54);
+        T.add(accent,cylZ(.14*chord,.14*chord,.06,8),px,y0+lift*.54-.24*chord,z0-sweep*.54-chord*.5);
+      }
+    }
+    T.add(side===1?MAT.tail:MAT.lamp,box(.06,.07,.105),x,tip,z+.2*chord);
+    A.wing={x:Math.abs(x),y:tip,z};
+  }
+  if(P.swim){
+    const z=-A.len*.5-.14, k=bike?.65:bus?1.6:1;
+    for(const side of (bus?[-1,1]:[0])){
+      const x=side*.73;
+      T.add(trim,box(.16*k,.43*k,.15*k),x,.13+.22*k,z);
+      T.add(body,box(.3*k,.26*k,.34*k),x,.13+.5*k,z);
+      T.add(accent,box(.31*k,.068*k,.35*k),x,.13+.55*k,z);
+      T.add(MAT.chrome,box(.31*k,.048*k,.04),x,.16,z-.1*k,0,0,.52);
+    }
+  }
 }
-// Wings: an angel's pair of five-feather fans on the shoulders, white with rosanero tips (src/player/vehicle-air.js).
-function addWings(T, M, A) {
-  const F = A.flank, W = A.wingAt, bike = A.kind === 'bike', car = A.kind === 'car';   // wingAt: a base that says where its shoulders are (the lorry)
-  const y0 = W ? W.y : bike ? 1.2 : car ? 1.05 : F.y + 0.8, x0 = W ? W.x : bike ? 0.12 : car ? F.x - 0.04 : F.x - 0.02, z0 = W ? W.z : bike ? -0.36 : car ? -0.55 : F.z * 0.4, sc = W ? W.sc || 1 : bike ? 0.8 : 1;
-  const LEN = [0.7, 0.95, 1.1, 0.95, 0.72];   // the feathers, top to bottom, in metres
-  for (let i = 0; i < 5; i++) {
-    const a = 0.95 - i * 0.34, len = LEN[i] * sc;
-    for (const sx of [-1, 1]) T.add(i > 2 ? PINKM : MAT.white, box(len, 0.17 * sc, 0.022), sx * (x0 + Math.cos(a) * len / 2), y0 + Math.sin(a) * len / 2, z0 - 0.014 * i, 0, 0, sx * a);
+
+// Street bodies use instanced paint rather than the garage palette. Bake
+// the fitted accessories into one vertex-colour batch on takeover only.
+const streetKitMat = new THREE.MeshLambertMaterial({vertexColors:true});
+export function fitStreetKit(root,data,type,parts) {
+  if(!parts.fly && !parts.swim)return null;
+  const model=data.model, bike=['vespa','scooterone','motorino'].includes(type), bus=type==='autobus';
+  const cart=/^carr/.test(model), van=/van/.test(model), ape=/^ape/.test(model);
+  const style=cart?'cart':van?'van':/-bike$/.test(model)?'pedal':/monopattino|e-scooter/.test(model)?'stand':
+    /sport|naked/.test(model)&&bike?'scooterone':model==='apePick'||model==='apeCrate'?'cassone':outfits[model]?model:type;
+  const half=(data.width || (bike?.6:bus?2.52:ape?1.45:1.8))*.5;
+  const A={type,style,kind:bike?'bike':ape?'lapa':'car',busCab:bus,line:data.line,
+    len:data.length || (bike?1.85:bus?11.8:ape?3.2:4),flank:{x:half,y:.6,z:-.6},
+    wingAt:bus?{x:half-.04,y:2.62,z:.75}:cart||van?{x:half-.05,y:1.55,z:-.85}:null,
+    floatR:bus?.33:cart?.22:0};
+  const K=new Kit().group('kit',[0,0,0]);
+  const body={color:data.color || new THREE.Color('#f4e2ad')};
+  const trim=colMat(bus?(model==='teamBus'?'#17141c':'#1b2f96'):'#282933');
+  addTravelKit(K.on('kit'),{body,trim},parts,A);
+  const pieces=[];
+  function attach(geo,mat){
+    const mesh=new THREE.Mesh(geo,mat);
+    mesh.name='street-travel-kit';
+    root.add(mesh);
+    root.userData.ownedGeometries.push(geo);
   }
-  for (const sx of [-1, 1]) T.add(MAT.dark, box(0.2, 0.16, 0.12), sx * (x0 - 0.02), y0 - 0.02, z0 + 0.04);   // the harness
-  A.wing = { x: x0 + Math.cos(0.95 - 2 * 0.34) * LEN[2] * sc, y: y0 + Math.sin(0.95 - 2 * 0.34) * LEN[2] * sc, z: z0 - 0.028 };   // the tip of the longest feather (right wing, mirrored for the left): where src/player/vehicle-trails.js starts a ribbon
+  for(const {geom,mat} of Object.values(K.finish()).flat()){
+    if(mat.map){attach(geom,mat);continue}
+    const colors=new Float32Array(geom.attributes.position.count*3);
+    for(let i=0;i<colors.length;i+=3)mat.color.toArray(colors,i);
+    geom.setAttribute('color',new THREE.BufferAttribute(colors,3));
+    geom.deleteAttribute('uv');
+    pieces.push(geom);
+  }
+  attach(mergeGeometries(pieces,false),streetKitMat);
+  for(const g of pieces)g.dispose();
+  return {A,tilt:root,tpl:{spec:{tiltPivot:[0,0,0]}}};
 }
 export const NEON = Object.fromEntries([['rosa', '#ff2f9e'], ['ciano', '#18e6ff'], ['verde', '#37ff6a'], ['viola', '#9b4dff'], ['ambra', '#ffb020'], ['arcobaleno', '#18e6ff']]);
 
@@ -1153,8 +1282,8 @@ function template(look) {
   if (t) { tplCache.delete(key); tplCache.set(key, t); return t; }   // most recently used last
   const K = new Kit(), A = {}, M = paintedSet(look.type);
   BUILD[look.type](K, M, look.parts, A);
-  addParts(K, M, look.parts, A);
   A.type = look.type;
+  addParts(K, M, look.parts, A);
   const groups = K.finish(), pal = packPlain(groups, K, look.type);
   t = { key, type: look.type, A, groups, pal, bodyMat: M.body, wheels: K.wheels, anims: K.anims, spec: { wheelsIn: 'lean', leanMode: 'tip', len: A.len, ...K.spec }, users: 0, tris: 0 };
   for (const name in t.groups) for (const b of t.groups[name]) t.tris += b.geom.attributes.position.count / 3;

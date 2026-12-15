@@ -362,7 +362,7 @@ try {
       for (let i = 0; i <= top; i++) for (const id of OPEN[ORDER[i]]) { let n = nodeOf('stickers', id); while (n) { st.owned['n:stickers:' + n.id] = 1; n = n.from ? nodeOf('stickers', n.from) : null; } }
       if (s.cfg && typeof s.cfg === 'object') for (const k of Object.keys(s.cfg)) { const c = s.cfg[k]; if (c && c.tree && ORDER.includes(c.tree.stickers)) { const d = [c.fin && c.fin.stickers, c.parts && c.parts.stickers].find(x => x && nodeOf('stickers', x)); c.tree.stickers = d || 'palermo'; } } }
     if (s.cfg && typeof s.cfg === 'object') {              // ver 2: a setup per base
-      for (const v of VEHICLES) { const c = s.cfg[v.id]; if (c && typeof c === 'object') st.cfg[v.id] = { liv: validLivery(v.id, c.liv) ? c.liv : defaultLivery(v.id), parts: cleanParts(v.id, c.parts), tree: {}, fin: {} }; }
+      for (const v of VEHICLES) { const c = s.cfg[v.id]; if (c && typeof c === 'object') st.cfg[v.id] = { liv: validLivery(v.id, c.liv) ? c.liv : defaultLivery(v.id), parts: cleanParts(v.id, c.parts), travelSet: c.travelSet ?? !!(c.parts?.fly || c.parts?.swim), tree: {}, fin: {} }; }
       if (s.ver >= 3) for (const v of VEHICLES) {           // ver 3: the upgrade trees
         const c = s.cfg[v.id], my = cfgOf(v.id); if (!c || typeof c !== 'object') continue;
         if (c.fin && typeof c.fin === 'object') for (const part of Object.keys(TREES)) if (typeof c.fin[part] === 'string' && partApplies(v.id, part, c.fin[part])) my.fin[part] = c.fin[part];
@@ -412,6 +412,19 @@ const ownedKey = {
   v: id => 'v:' + id,
   p: (part, opt) => `p:${part}:${opt}`,
 };
+// Purchases are shared. Until a player selects a specific tier (including
+// None) for a base, give it the highest tier they have already unlocked.
+function travelDefaults() {
+  for (const v of VEHICLES) {
+    const cfg = cfgOf(v.id);
+    if (cfg.travelSet) continue;
+    cfg.travelSet = false;
+    if (st.owned[ownedKey.p('swim','galleggianti')]) cfg.parts.swim = 'galleggianti';
+    if (st.owned[ownedKey.p('fly','ali')]) cfg.parts.fly = 'ali';
+  }
+}
+if (!forced) travelDefaults();
+
 export const garage = {
   get type() { return st.type; },
   get cash() { return st.cash; },
@@ -454,6 +467,7 @@ export const garage = {
   setVehicle(id) { if (!VEHICLES.some(v => v.id === id)) return; st.type = id; save(); emit(); },
   setLivery(id, type = st.type) { if (!validLivery(type, id)) return; cfgOf(type).liv = id; save(); emit(); },
   setPart(part, opt, type = st.type) {
+    if (part === 'swim' || part === 'fly') cfgOf(type).travelSet = true;
     if (partById(part)?.power) return;
     if (TREES[part]) { const m = opt && nodeForLook(type, part, opt); if (m && m.fin) cfgOf(type).fin[part] = m.fin; fitNode(type, part, m ? m.id : ''); save(); emit(); return; }   // a look on a tree part: its node
     if (opt && partApplies(type, part, opt)) cfgOf(type).parts[part] = opt; else delete cfgOf(type).parts[part]; save(); emit();
@@ -500,7 +514,9 @@ export const garage = {
     if (this.ownsPart(part, opt)) return true;
     if (part === 'fly' && !this.ownsPart('swim', 'galleggianti')) return false;   // the powers are a tree too: the sea, then the sky (the owner, 5 December 2026)
     const pr = this.partPrice(part, opt); if (st.cash < pr) return false;
-    st.cash -= pr; st.owned[ownedKey.p(part, opt)] = 1; save(); emit(); return true;
+    st.cash -= pr; st.owned[ownedKey.p(part, opt)] = 1;
+    if (part === 'swim' || part === 'fly') travelDefaults();
+    save(); emit(); return true;
   },
   // a present from the first-run screens (src/garage/garage-ui.js): yours without paying
   gift(part, opt) { if (!this.partPrice(part, opt)) return; st.owned[ownedKey.p(part, opt)] = 1; grantOld(part, opt); save(); emit(); },

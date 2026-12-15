@@ -1481,15 +1481,15 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       rebuildBusCandidates(cx, cz);
       for (let k = 0; k < 8; k++) if (trySpawnBus()) break;
     }
-    // Keep one independent coach within the existing traffic budget.
+    // Allow a second coach in busy areas, within the existing traffic budget.
     // Unlike an AMAT service it follows the bus road graph without a stop plan.
-    if (time >= nextCoach && !counts.tourCoach && vs.length < target && candEdges.length) {
+    if (time >= nextCoach && (counts.tourCoach || 0) < (target >= 30 ? 2 : 1) && vs.length < target && candEdges.length) {
       let coach = spawnOffscreen('tourCoach', R_SPAWN_MIN, R_KEEP_UNSEEN - 10, (_x,_z,e)=>e.len>21 && e.w>=7);
       if (!coach && PLANS.length) {
         rebuildBusCandidates(cx,cz);
         for (let k=0;k<8 && !coach;k++) coach=trySpawnBus('tourCoach');
       }
-      nextCoach = time + (coach ? 12 + 9*Math.random() : 1.8);
+      nextCoach = time + (coach ? 4 + 3*Math.random() : 1.8);
     }
     const deficit = target - vs.length;
     if (deficit > 0) {
@@ -1850,7 +1850,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (model === 'teamBus' && SIGN_T) extras.push({ geometry: SIGN_T.geometry, material: SIGN_T.material, row: TEAM_ROW });
       if (model === 'apePol') extras.push({ geometry: DECAL.geometry, material: DECAL.material });
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
-      return { model, geometry: plain(model), material: MAT, extras };
+      const ty = TYPES[model];
+      return { model, length: ty?.L, width: ty?.W, line: (model === 'bus' || model === 'busOld') ? ROWS[0] : undefined, geometry: plain(model), material: MAT, extras };
     },
     takeVehicle(v) {
       const i = vs.indexOf(v); if (i < 0 || v.dead || v.fly || !MODELS[v.ty.model]) return null;
@@ -1861,7 +1862,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
       const deckY = v.route[0]?.br ? topY(v.x, v.z) : NaN;
       const y = Number.isFinite(deckY) ? deckY : groundY(v.x, v.z);
-      const stolen = { model, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: plain(model), material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
+      const stolen = { model, line: (model === 'bus' || model === 'busOld') ? ROWS[v.plan?.row ?? v.row ?? 0] : undefined, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: plain(model), material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
       // taking a patrol's car brings the police (at least three sirens); taking a picciotto's scooter counts with his quarter, not with them
       if (v.cop && v.cop.mob) dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind: 'steal', amt: 8 } }));
       else if (v.cop || model === 'polizia' || model === 'carab' || model === 'apePol') police.chaos('steal');

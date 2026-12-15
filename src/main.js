@@ -1,3 +1,4 @@
+import { vehicleTypeForStreetModel } from './online/street-codes.js';
 import { cassaroContact } from './render/cassaro.js';
 import './diag/gl-recorder.js';   // first of all: with ?glrec it wraps the WebGL contexts before any is made (it does nothing without the parameter)
 import { canvasStats } from './diag/canvas-tally.js';   // first of all: notes every canvas, for the ?coords box
@@ -658,16 +659,6 @@ function closestParkedCar(radius = 3.1) {
   bd = radius * radius;
   for (let i = 0; i < n; i++) { const p = around[i], d = (p.x - car.x) ** 2 + (p.z - car.z) ** 2; if (d < bd) { bd = d; best = p; } }
   return best;
-}
-function vehicleTypeForStreetModel(model) {
-  if (/^(vespa|vespaB|bummularu|bummularuB)$/.test(model)) return 'vespa';
-  if (/motorino|monopattino|e-scooter|-bike$/.test(model)) return 'motorino';   // (the electric scooters and the bicycles of the traffic's two-wheelers)
-  if (/-moto$/.test(model)) return 'vespa';
-  if (/scooter/.test(model)) return 'scooterone';
-  if (/^(ape|apetaxi|apePick|apeCrate|apeFrutta|apeSfincione|apeFood|apePol|apeBummuli)$/.test(model)) return 'calessino';
-  if (/^(bus|busOld|teamBus|tourCoach)$/.test(model)) return 'autobus';   // a bus drives as a bus (it drove as the Lapa 50: the owner, 5 December 2026, "it drives like an elongated car")
-  if (model === 'van') return 'lapa50';
-  return 'tascia';
 }
 function closestStealableVehicle(preferred = null) {
   let best = null, bd = Infinity;
