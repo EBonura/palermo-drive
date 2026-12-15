@@ -16,6 +16,7 @@
 // close) are built before the rest of the ring, and visiblePending() counts what those tiles and the far city chunks in view still need,
 // so the loading screen and the start transition lift as soon as the view is complete instead of waiting for the whole ring.
 import { decodeTint, dropTwins } from './tile-prep.js';
+import { hillPaths, appendHillPaths } from '../roads/hill-paths.js';
 import { paintTrack } from '../roads/track-dust.js';
 import { roughShore } from './rough-shore.js';
 import { addCarParks } from './roof-fix-aerial.js';
@@ -1285,9 +1286,11 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // in a second mesh of the same group (one more draw call in a tile with tracks).
   const MOUTH = 11, MOUTH_STEP = 3;
   let mouthMat = null;
-  function* buildTracks(t) {
-    const roads = t.data.roads.filter(r => r.k === 'track'); if (!roads.length) return null;
-    const out = [[], []].map(() => ({ P: [], N: [], Cc: [], UV: [], I: [] })), MS = [6, GROUND_TEX.asphalt.metres];   // 0 earth, 1 the paved mouths
+  const trackStrip = () => ({ P: [], Cc: [], UV: [], I: [] });
+  function* buildTracks(t, foot) {
+    const roads = t.data.roads.filter(r => r.k === 'track'); if (!roads.length && !foot) return null;
+    const trailVertices = foot ? foot.P.length / 3 : 0;
+    const out = [foot || trackStrip(), trackStrip()], MS = [6, GROUND_TEX.asphalt.metres];   // 0 earth, 1 the paved mouths
     const hard = (x, z, tx, tz) => maskAt(x, z, 'hard') === true || maskAt(x + tz * 2.5, z - tx * 2.5, 'hard') === true || maskAt(x - tz * 2.5, z + tx * 2.5, 'hard') === true;
     for (const r of roads) {
       const q = pairs(r.p), hw = Math.max(r.w || 3.5, 2.2) * 0.34;
@@ -1312,7 +1315,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           if (!inRun) { prev = -1; continue; }
           const [tx, tz] = tan[i];
           const lx = p[i][0] + tz * hw, lz = p[i][1] - tx * hw, rx = p[i][0] - tz * hw, rz = p[i][1] + tx * hw, v = o.P.length / 3;
-          o.P.push(lx, groundY(lx, lz) + 0.17, lz, rx, groundY(rx, rz) + 0.17, rz); o.N.push(0, 1, 0, 0, 1, 0);
+          o.P.push(lx, groundY(lx, lz) + 0.17, lz, rx, groundY(rx, rz) + 0.17, rz);
           if (kind) o.UV.push(lx / M, lz / M, rx / M, rz / M);
           else o.UV.push(0, arc[i] / M, 1, arc[i] / M);
           const k = 0.88 + 0.12 * Math.sin(i * 1.7 + p[i][0] * 0.05), c = kind ? MOUTH_COL : TRACK_COL;
@@ -1332,11 +1335,16 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const o = out[kind]; if (!o.I.length) continue;
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(o.P), 3));
-      geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(o.N), 3));
+      // All the track normals are (0,1,0). Four aligned bytes keep that
+      // direction exactly, without a temporary JS number array.
+      const normals = new Uint8Array(o.P.length / 3 * 4);
+      for (let i = 1; i < normals.length; i += 4) normals[i] = 255;
+      geo.setAttribute('normal', new THREE.BufferAttribute(normals, 4, true));
       geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(o.Cc), 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(o.UV), 2));
       geo.setIndex(new THREE.BufferAttribute(o.P.length / 3 < 65536 ? new Uint16Array(o.I) : new Uint32Array(o.I), 1));
       const m = new THREE.Mesh(geo, kind ? mouthMat : trackMat); m.receiveShadow = true; m.name = kind ? 'track_mouths' : 'tracks';
+      if (!kind && trailVertices) m.userData.trailVertices = trailVertices;
       g.add(m); tris += o.I.length / 3;
     }
     g.userData.tris = tris;
@@ -1613,6 +1621,13 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     if (t.want < 2) return;
     t.stage = 'terrainFull'; const terrain = yield* terrainMesh(t, 1);
+    // Sample before GPU upload releases the position buffer.
+    const trails = hillPaths(t.data);
+    let foot;
+    if (trails?.length && !terrain.userData.cut) {
+      foot = trackStrip();
+      yield* appendHillPaths(trails, terrain.geometry.attributes.position.array, t.i*T, t.j*T, foot, sliceOver);
+    }
     t.stage = 'structures'; yield* prepareTileStructures(t.k);
     t.stage = 'terrainPlace'; yield* place(t, 'terrain', terrain);
     t.stage = 'structureReveal';
@@ -1636,7 +1651,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     t.stage = 'fences'; { const fg = yield* buildFences(cityIn(t).reduce((f, l) => l.clearFences ? l.clearFences(f) : f, t.data.fences), t.k, t.data); if (t.want < 2) { if (fg) disposeObj(fg); dropFences(t.k); return; } if (fg) yield* place(t, 'fences', fg); }   // (a landmark may leave out the fences across its way in: the stadium's gate)
     t.stage = 'tram'; { const tg = buildTram(t.data.tram, t.k); if (tg) yield* place(t, 'tram', tg); }
-    t.stage = 'tracks'; { const tr = yield* buildTracks(t); if (tr) yield* place(t, 'tracks', tr); }
+    t.stage = 'tracks'; { const tr = yield* buildTracks(t, foot); foot = null; if (tr) yield* place(t, 'tracks', tr); }
     if (t.want < 2) return;
     t.woodTrees = null; t.stage = 'trees'; { const tg = yield* buildTrees(t); if (tg) yield* place(t, 'trees', tg); }
     if (t.want < 2) return;

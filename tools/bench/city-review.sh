@@ -108,6 +108,7 @@ check parking-kerb tools/release/withbrowser.sh node tools/bench/parking-kerb.mj
 check breakwater tools/release/withbrowser.sh node tools/bench/breakwater.mjs "$build"
 check litter-ground node tools/tests/litter-ground.mjs
 check litter-slopes tools/release/withbrowser.sh node tools/bench/litter-slopes.mjs "$build" "$logs/litter"
+check hill-paths node tools/tests/hill-paths.mjs
 check track-dust tools/release/withbrowser.sh node tools/bench/track-dust.mjs "$build"
 check ciraulo-grade python3 tools/ground_ciraulo.py
 check regione-grade python3 tools/ground_regione.py

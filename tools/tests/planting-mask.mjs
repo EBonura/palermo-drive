@@ -108,3 +108,11 @@ assert.ok(!check(0), 'end of a street');
   for (const skip of [{br:true},{tn:true},{k:'path'}])
     assert.equal(plantingMask({roads:[{...road,...skip}]},-500,-500),null);
 }
+{
+  const path = {k:'path',p:[5,20,30,20]};
+  const mask = plantingMask({roads:[path],streets:{}},0,0);
+  assert.ok(mask(10,21));
+  assert.ok(!mask(10,22));
+  assert.ok(!mask(10,20,true));
+  assert.equal(plantingMask({roads:[path],streets:{paving:[{}]}},0,0),null);
+}

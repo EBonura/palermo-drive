@@ -3,6 +3,7 @@
 // Buffer neither the lawn nor the pitch: a tree just outside is legitimate.
 import { inPoly, pairs } from '../core/core.js';
 import { repairedPaving } from '../roads/monreale-paving.js';
+import { hillPaths } from '../roads/hill-paths.js';
 import { airClear } from './air-clear.js';
 
 export function plantingMask(tile, x0, z0) {
@@ -25,7 +26,7 @@ export function plantingMask(tile, x0, z0) {
   if (extra) for (const [p, ...holes] of extra) add({ p, holes });
   // Keep the airport check off the common path elsewhere in the city.
   const air = x0 <= -4030 && x0 + 500 >= -4560 && z0 <= 660 && z0 + 500 >= -620;
-  const track = trackMask(tile?.roads);
+  const track = trackMask(tile);
   if (!air && !rings.length && !track) return null;
   return (x, z, repairOnly = false) => {
     if (!repairOnly && (track?.(x, z) || (air && airClear(x, z, false)))) return true;
@@ -44,14 +45,17 @@ export function plantingMask(tile, x0, z0) {
 // any of the tile's other random placements. Road lists are immutable.
 const trackMasks = new WeakMap();
 const CELL = 24;
-function trackMask(roads) {
+function trackMask(tile) {
+  const roads = tile?.roads;
   if (!roads) return null;
-  if (trackMasks.has(roads)) return trackMasks.get(roads);
+  if (trackMasks.has(tile)) return trackMasks.get(tile);
+  const paths = hillPaths(tile);
   let cells = null;
   for (const road of roads) {
-    if (road.k !== 'track' || road.tn || road.br) continue;
+    const foot = road.k === 'path' && paths?.includes(road);
+    if (!foot && (road.k !== 'track' || road.tn || road.br)) continue;
     // buildTracks half-width plus a woodland trunk and shoulder.
-    const radius = Math.max(road.w || 3.5, 2.2) * .34 + 1.4, p = road.p;
+    const radius = foot ? 1.3 : Math.max(road.w || 3.5, 2.2) * .34 + 1.4, p = road.p;
     for (let j = 2; j < p.length; j += 2) {
       const x = p[j-2], z = p[j-1], u = p[j]-x, v = p[j+1]-z;
       const length2 = u*u + v*v;
@@ -80,6 +84,6 @@ function trackMask(roads) {
     }
     return false;
   });
-  trackMasks.set(roads, mask);
+  trackMasks.set(tile, mask);
   return mask;
 }
