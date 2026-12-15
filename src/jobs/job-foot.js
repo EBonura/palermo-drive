@@ -12,7 +12,9 @@
 import * as THREE from 'three';
 import { strikeHooks } from './civic-hook.js';
 import { sfx } from '../audio/sfx.js';
-import { hatch, PANDA, makeMaterial } from '../../assets/traffic/models.js';
+import { lookoutCar } from '../events/lookout-car.js';
+import { carSteam } from './steam.js';
+import { pintMap } from './street-icons.js';
 
 const PELL = [38.157, 13.352], PELL_R = 1500, HIGH = 55, CARS = 3, SPOT = [60, 260], GONE_R = 1900;
 const L = {
@@ -33,14 +35,7 @@ export default function setup(X) {
   const dbg = params.has('debug'), force = params.has('pellegrino');
 
   // ------------------------------------------------------------------ the pint
-  const pintTex = (() => {
-    const c = document.createElement('canvas'); c.width = 64; c.height = 96; const g = c.getContext('2d');
-    g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(10, 14); g.lineTo(54, 14); g.lineTo(48, 92); g.lineTo(16, 92); g.closePath(); g.fill();
-    g.fillStyle = '#e6a21c'; g.beginPath(); g.moveTo(13, 30); g.lineTo(51, 30); g.lineTo(47, 88); g.lineTo(17, 88); g.closePath(); g.fill();
-    g.fillStyle = '#fffbe8'; g.beginPath(); g.ellipse(32, 24, 25, 11, 0, 0, 7); g.fill();
-    g.strokeStyle = '#3a2a10'; g.lineWidth = 3; g.beginPath(); g.moveTo(10, 14); g.lineTo(16, 92); g.lineTo(48, 92); g.lineTo(54, 14); g.stroke();
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-  })();
+  const pintTex = pintMap();
   const pint = new THREE.Sprite(new THREE.SpriteMaterial({ map: pintTex, transparent: true, depthWrite: false, toneMapped: false }));
   pint.scale.set(0.32, 0.48, 1); pint.visible = false; scene.add(pint);
   let pintT = -1;
@@ -61,24 +56,19 @@ export default function setup(X) {
 
   // ------------------------------------------------------------------ the steamed-up cars of Monte Pellegrino
   const G = traffic && traffic.debug && traffic.debug.G, EF = { e: null, t: 0, d: 0 };
-  let centre = null, geo = null, mat = null, puffTex = null, heartTex = null, nightNo = 0, wasNight = false, knocked = 0, placedNight = -1, retry = 0, placed = 0;
+  let centre = null, nightNo = 0, wasNight = false, knocked = 0, placedNight = -1, retry = 0, placed = 0;
   const cars = [];
   const night = () => force || X.isNight();
-  function art() {
-    const b = hatch(PANDA); geo = b.geometry ? b.geometry() : b; mat = makeMaterial();
-    const blob = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 64; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
-    puffTex = blob(g => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 30); r.addColorStop(0, 'rgba(255,255,255,.85)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
-    heartTex = blob(g => { g.fillStyle = '#ff4f8b'; g.beginPath(); g.moveTo(32, 54); g.bezierCurveTo(4, 34, 10, 8, 32, 22); g.bezierCurveTo(54, 8, 60, 34, 32, 54); g.fill(); });
-  }
   function makeCar(x, z, th) {
-    if (!geo) art();
-    const m = new THREE.Mesh(geo, mat); m.position.set(x, groundAt(x, z), z); m.rotation.y = th; m.castShadow = m.receiveShadow = true; m.name = 'pell_car'; scene.add(m);
-    const heart = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTex, transparent: true, depthWrite: false, toneMapped: false })); heart.scale.setScalar(0.55); scene.add(heart);
-    const puffs = []; for (let i = 0; i < 3; i++) { const p = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false, opacity: 0.6 })); p.scale.setScalar(0.8); scene.add(p); puffs.push(p); }
-    return { m, heart, puffs, x, z, th, y: m.position.y, t: Math.random() * 9, state: 'busy', v: 0, chaser: 0, chaseT: 0 };
+    const vehicle = lookoutCar([0xeee4d1, 0x577387, 0xa94439][cars.length % 3], true), m = vehicle.root;
+    vehicle.glass.opacity = .9; vehicle.glass.emissiveIntensity = .42;
+    m.position.set(x, groundAt(x, z), z); m.rotation.y = th; m.name = 'pell_car'; scene.add(m);
+    const steam = carSteam(x, m.position.y, z); scene.add(steam.mesh);
+    return { m, vehicle, steam, x, z, th, y: m.position.y, t: Math.random() * 9, state: 'busy', v: 0, chaser: 0, chaseT: 0 };
   }
   function dropCar(c) {
-    scene.remove(c.m, c.heart, ...c.puffs); c.heart.material.dispose(); for (const p of c.puffs) p.material.dispose();
+    c.vehicle.dispose();
+    scene.remove(c.m, c.steam.mesh); c.steam.mesh.material.dispose();
     if (c.chaser > 0) peds.remove(c.chaser);
     const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1);
   }
@@ -96,6 +86,7 @@ export default function setup(X) {
     }
   }
   function knock(c) {
+    c.vehicle.glass.opacity = .3; c.vehicle.glass.emissiveIntensity = .1;
     c.state = 'knocked'; knocked++; sfx('tock', 1); setTimeout(() => sfx('tock', 1), 180);
     const all = placed >= 2 && knocked >= placed;
     const r = Math.random(), say = (txt, k = 0) => setTimeout(() => { if (cars.includes(c)) shout(c.x, c.y + 1.9, c.z, txt); }, k);
@@ -117,20 +108,22 @@ export default function setup(X) {
     const inArea = force || Math.hypot(car.x - centre[0], car.z - centre[1]) < PELL_R;
     if (!on || (!force && Math.hypot(car.x - centre[0], car.z - centre[1]) > GONE_R)) { while (cars.length) dropCar(cars[0]); if (!on) knocked = 0; return; }
     if (inArea && cars.length < 2 && placedNight !== nightNo && (retry -= dt) <= 0) { retry = 2; knocked = 0; place(); placed = cars.length; if (cars.length >= 2) placedNight = nightNo; }
-    for (const c of [...cars]) {
+    // Preserve encounter order without copying cars on every frame.
+    for (let i = 0; i < cars.length; i++) {
+      const c = cars[i];
+      c.vehicle.detail(camera);
       c.t += dt;
       if (c.state === 'busy') {
-        c.m.rotation.z = 0.03 * Math.sin(c.t * 6.5); c.m.position.y = c.y + 0.02 * Math.abs(Math.sin(c.t * 6.5));
-        c.heart.visible = true; c.heart.position.set(c.x, c.y + 2.1 + 0.15 * Math.sin(c.t * 3), c.z); c.heart.scale.setScalar(0.5 + 0.08 * Math.sin(c.t * 6));
-        for (let i = 0; i < c.puffs.length; i++) { const p = c.puffs[i], u = (c.t * 0.45 + i / 3) % 1; p.visible = true; p.position.set(c.x + Math.sin(i * 2.1) * 0.5, c.y + 1.5 + u * 1.6, c.z + Math.cos(i * 2.1) * 0.5); p.material.opacity = 0.55 * (1 - u); p.scale.setScalar(0.6 + u * 0.9); }
+        c.vehicle.body.rotation.z = 0.03 * Math.sin(c.t * 6.5); c.vehicle.body.position.y = 0.02 * Math.abs(Math.sin(c.t * 6.5));
+        c.steam.time.value = c.t;
         continue;
       }
-      c.m.rotation.z *= 0.85; c.heart.visible = false; for (const p of c.puffs) p.visible = false;
+      c.vehicle.body.position.y = 0; c.vehicle.body.rotation.z *= 0.85; c.steam.mesh.visible = false;
       if (c.wait > 0) { c.wait -= dt; if (c.wait <= 0 && c.out === 'chase') startChase(c); continue; }
       if (c.out === 'leave' || c.out === 'gone') {   // off in a hurry, down the road
         c.v = Math.min(14, c.v + dt * 5); c.x += Math.sin(c.th) * c.v * dt; c.z += Math.cos(c.th) * c.v * dt; c.y = groundAt(c.x, c.z); c.m.position.set(c.x, c.y, c.z);
         if (c.v > 2 && !c.revved) { c.revved = true; sfx('whoosh', 0.6); }
-        if (c.t > 30 || Math.hypot(c.x - car.x, c.z - car.z) > 160) dropCar(c);
+        if (c.t > 30 || Math.hypot(c.x - car.x, c.z - car.z) > 160) { dropCar(c); i--; }
       } else if (c.out === 'chase') stepChase(c, dt);
     }
   }

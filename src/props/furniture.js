@@ -29,7 +29,7 @@ function unwrap(name,g,finish) {
     if(sack){
       for(let j=0;j<sack.coords.length;j+=2){
         const k=i+j/2;
-        uv.setXY(k,((sack.tile-24)*128+8+112*sack.coords[j])/1024,1-(712+48*sack.coords[j+1])/HEIGHT);
+        refuseUV(uv, k, sack.tile, sack.coords[j], sack.coords[j+1]);
         c.setXYZ(k,c.getX(k)*255/185,c.getY(k)*255/185,c.getZ(k)*255/185);
       }
       i+=sack.coords.length/2;
@@ -129,7 +129,7 @@ function unwrap(name,g,finish) {
           a=corner===1||corner===2?1:0;
           b=corner<2?1:0;
         }
-        uv.setXY(k,((tile-24)*128+8+112*a)/1024,1-(712+48*b)/HEIGHT);
+        refuseUV(uv, k, tile, a, b);
       } else if(tile>=LEAF) uv.setXY(k,((tile-LEAF)*128+8+112*s)/1024,1-(520+112*row)/HEIGHT);
       else uv.setXY(k,neutral?0:((tile%4)*256+16+(tile===CLAY?100:224)*(a+du*s))/1024,
         neutral?1:1-((tile>>2)*256+16+224*row)/HEIGHT);
@@ -202,6 +202,12 @@ export function marketUV(out,tile,s,t) {
   if(tile>=16) out.push(((tile-16)*128+8+112*s)/1024,1-(648+48*t)/HEIGHT);
   else if(tile>=LEAF) out.push(((tile-LEAF)*128+8+112*s)/1024,1-(520+112*t)/HEIGHT);
   else out.push(((tile%4)*256+16+224*s)/1024,1-((tile>>2)*256+16+224*t)/HEIGHT);
+}
+
+// Loose litter in the civic job uses the same inserts as the static heaps.
+export const refuseTiles = { PLASTIC, PAPER };
+export function refuseUV(uv, vertex, tile, s, t) {
+  uv.setXY(vertex, ((tile - 24) * 128 + 8 + 112 * s) / 1024, 1 - (712 + 48 * t) / HEIGHT);
 }
 
 export const sackTile = (burnt,pale) => burnt ? CHAR : pale ? CARRIER : PLASTIC;
