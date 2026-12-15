@@ -1,6 +1,6 @@
 // Terrain over a road: is the drawn ground above a road's asphalt, is a road not drawn at all, is it in a cutting?
 //
-//   tools/release/withbrowser.sh node tools/check-terrain-over-road.mjs --names 'Regione Siciliana' [--kinds regexp] [--near] [--step 6] [--tile -14_-16] [--offset 0,-3.5,3.5] [--out file.json] [--overlay dir]
+//   tools/release/withbrowser.sh node tools/check-terrain-over-road.mjs --names 'Regione Siciliana' [--kinds regexp] [--near] [--step 6] [--tile -14_-16] [--root debug-build] [--circle -8439,7618,35] [--offset 0,-3.5,3.5] [--out file.json] [--overlay dir]
 //
 // On the REAL loaded world (headless, a teleport to each tile so that it streams in at full detail; ?keepgeo keeps the built geometry) it walks the centre line of every road
 // whose name matches --names (and --kinds), every --step metres, and reads off what is drawn there:
@@ -46,6 +46,8 @@ if (WITHNEAR) {   // roads of the big classes that run within 22 m of a picked o
   const have = new Set(picked);
   for (const r of roads) if (!have.has(r) && !NAMES.test(r.n || '') && new RegExp(NEARK).test(r.k) && nearOne(r)) picked.push(r);
 }
+const circle = arg('circle')?.split(',').map(Number);
+if (circle && (circle.length !== 3 || !circle.every(Number.isFinite) || circle[2] <= 0)) throw Error('Expected --circle x,z,radius');
 const samples = [];
 const lanes = picked.flatMap(w => offsets.map(offset => ({...w, offset})));
 lanes.forEach((w, wi) => { const p = w.p, OFFSET = w.offset; let s = 0;
@@ -55,15 +57,16 @@ lanes.forEach((w, wi) => { const p = w.p, OFFSET = w.offset; let s = 0;
       const x = ax + (bx - ax) * u / k + OFFSET * Math.cos(hd);
       const z = az + (bz - az) * u / k - OFFSET * Math.sin(hd);
       if (TILE && TILE !== Math.floor(x/T)+'_'+Math.floor(z/T)) continue;
+      if (circle && Math.hypot(x-circle[0],z-circle[1]) > circle[2]) continue;
       samples.push({wi,x,z,s:s + L * u / k,hd});
     }
     s += L; } });
-if (!samples.length) { console.log('no road matches'); process.exit(TILE ? 1 : 0); }
+if (!samples.length) { console.log('no road matches'); process.exit(TILE || circle ? 1 : 0); }
 const byTile = new Map();
 for (const sm of samples) { const k = Math.floor(sm.x / T) + '_' + Math.floor(sm.z / T); if (!byTile.has(k)) byTile.set(k, []); byTile.get(k).push(sm); }
 console.log(`${picked.length} ways, ${samples.length} samples, ${byTile.size} tiles`);
 
-const srv = await startServer(REPO), base = `http://127.0.0.1:${srv.port}/`;
+const srv = await startServer(path.resolve(arg('root',REPO)), ''), base = `http://127.0.0.1:${srv.port}/`;
 const b = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu'] });
 const pg = await b.newPage(), errs = [];
 await pg.setViewport({ width: 800, height: 450 });

@@ -59,6 +59,7 @@ check beach-shore tools/release/withbrowser.sh node tools/build/beach-shore-smok
 check planting-mask node tools/tests/planting-mask.mjs
 check rubble-scale tools/release/withbrowser.sh node tools/bench/rubble-scale.mjs "$build"
 check motorway-median tools/release/withbrowser.sh node tools/bench/motorway-median.mjs "$build"
+check ferrata python3 -B tools/ground_ferrata.py
 check pezzingoli python3 -B tools/ground_pezzingoli.py
 check belgio-west python3 -B tools/ground_belgio_west.py
 check tram-clearance tools/release/withbrowser.sh node tools/tests/tram-clearance.mjs "$build"
