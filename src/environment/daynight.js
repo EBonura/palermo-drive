@@ -296,6 +296,19 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     }
     #endif`;
   const WASH_EMIT = `
+    #ifdef PD_WET_ROAD
+    // A broken sheen at shallow angles, fading beyond the next block.
+    // The horizon colour and street lamp field are already available.
+    float sheen = 0.0;
+    if (uWet > 0.002) {
+      float dist = length(vViewPosition);
+      float grazing = 1.0 - abs(dot(normal, vViewPosition)) / max(dist, 0.01);
+      sheen = pdFilm * uWet * (1.0 - smoothstep(24., 86., dist)) * grazing * grazing;
+      #ifdef USE_FOG
+        totalEmissiveRadiance += fogColor * (0.22 * sheen);
+      #endif
+    }
+    #endif
     if (uNightK.x > 0.002) {
       vec3 wpos = cameraPosition - vViewPosition * mat3(viewMatrix);
       vec3 wn = normalize(normal * mat3(viewMatrix));
@@ -306,6 +319,9 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
       if (any(lessThan(cu, vec2(0.0))) || any(greaterThan(cu, vec2(1.0)))) lf = texture2D(uLampWin, wpos.xz * uLampWinK.z).rgb * (1.0 - smoothstep(uLampWinK.w * 0.88, uLampWinK.w, max(wd.x, wd.y)));   // beyond the centro field: the one round the car, faded out at its edge
       else lf = texture2D(uLampTex, cu).rgb;
       float near = clamp(lf.r * 1.4 + lf.g * 0.9, 0.0, 1.4);
+      #ifdef PD_WET_ROAD
+        totalEmissiveRadiance += vec3(0.46, 0.24, 0.085) * (sheen * uNightK.x * lf.r * lf.r);
+      #endif
       float fl = 0.0;
       if (wall > 0.0 && wpos.x > uFloodBox.x && wpos.z > uFloodBox.y && wpos.x < uFloodBox.z && wpos.z < uFloodBox.w)   // (fl only counts on walls, and is 0 beyond every disc)
         for (int i = 0; i < 7; i++) { vec4 f = uFlood[i]; vec2 fd = wpos.xz - f.xy; float d2 = dot(fd, fd); if (d2 < f.z * f.z) fl += f.w * (1.0 - smoothstep(f.z * 0.35, f.z, sqrt(d2))); }

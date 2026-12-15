@@ -94,6 +94,7 @@ check mask-candidates node tools/bench/mask-candidates.mjs
 check vehicle-art tools/release/withbrowser.sh node tools/tests/vehicle-art-generators.mjs
 check tape-collection tools/release/withbrowser.sh node tools/bench/tape-collection.mjs "$build"
 check packaged-art node tools/tests/packaged-art.mjs "$build"
+check rain-views tools/release/withbrowser.sh node tools/bench/rain-views.mjs "$build"
 check asphalt-pack node tools/tests/asphalt-pack.mjs
 check asphalt-views tools/release/withbrowser.sh node tools/bench/asphalt-views.mjs "$@"
 check loading-preview tools/release/withbrowser.sh node tools/tests/loading-preview.mjs

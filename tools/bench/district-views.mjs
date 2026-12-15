@@ -1,4 +1,4 @@
-// tools/release/withbrowser.sh node tools/bench/district-views.mjs <build> <output> [spot,...] [hour]
+// tools/release/withbrowser.sh node tools/bench/district-views.mjs <build> <output> [spot,...] [hour] [weather]
 // IDs may also be tile coordinates, e.g. -5_-18,-10_-19.
 import {tileDrive} from '../perf/tile-drive.mjs';
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
@@ -9,6 +9,8 @@ import {SCENES,PAGE_DRIVER} from '../perf/drives.mjs';
 import {startServer} from '../build/serve.mjs';
 const require=createRequire(resolve('tools/build/package.json'));
 const bounds=JSON.parse(readFileSync(new URL('../../world/manifest.json',import.meta.url))).bbox;
+const weather=process.argv[6]||'clear';
+assert.ok(['clear','rain','scirocco','overcast','cumulus'].includes(weather));
 const out=resolve(process.argv[3]);
 mkdirSync(out,{recursive:true});
 const browser=await require('puppeteer-core').launch({executablePath:process.env.PD_CHROME,headless:true,args:['--mute-audio','--use-angle=metal','--enable-gpu']});
@@ -32,7 +34,7 @@ try{
         let seed=42;
         Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
       });
-      await p.goto('http://127.0.0.1:'+port+'/?play&clean&fixres&debug&time='+hour+'&weather=clear&help=0&cloud=off&p2p=off&at='+at.join(','));
+      await p.goto('http://127.0.0.1:'+port+'/?play&clean&fixres&debug&time='+hour+'&weather='+weather+'&help=0&cloud=off&p2p=off&at='+at.join(','));
       await p.waitForFunction(()=>window.game?.world&&!document.querySelector('#loading:not(.gone)'),{timeout:90000});
       await new Promise(r=>setTimeout(r,3200));
       await p.evaluate(PAGE_DRIVER);
@@ -42,6 +44,8 @@ try{
       // or overturned car in a still can otherwise look like a placement error.
       const status=await p.evaluate(()=>{
         const state=window.__drv.status(), p=window.__peds;
+        state.weather=window.game.weather.WX.name;
+        state.wet=window.game.weather.WX.wet;
         state.airbornePeople=[];
         for(let i=0;i<(p?.N.n||0);i++)if(p.HOP[i]>.5)
           state.airbornePeople.push([p.X[i],p.Z[i],p.HOP[i]]);
@@ -66,7 +70,8 @@ try{
       await p.screenshot({path:resolve(out,file),quality:91});
       console.log(id,hour,status.dist,errors.length);
       assert.deepEqual(errors,[]);
-      shots.push({name,id,hour,file,status});
+      assert.equal(status.weather,weather);
+      shots.push({name,id,hour,weather,file,status});
       writeFileSync(resolve(out,'shots.json'),JSON.stringify(shots,null,2));
     }finally{await p.close()}
   }

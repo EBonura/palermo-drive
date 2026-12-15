@@ -131,6 +131,7 @@ export function surfStreet(mat, layer, mapMetres = 1) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMsP;' + COMMON_GLSL + (dl !== undefined ? DETAIL_FN : ''))
       .replace('#include <color_fragment>', `#include <color_fragment>
 	float msK = ${f(mir)} * uMsK.z;
+    ${kind <= 2 ? '#define PD_WET_ROAD\n    float pdFilm;' : ''}
 	${slabGrad}
 	${tarmac}
 	${garden ? 'msK *= 1. - gk; if (gk < 1.) {' : ''}
@@ -138,10 +139,13 @@ export function surfStreet(mat, layer, mapMetres = 1) {
 	${kind === 1 ? `{ // asphalt: older and newer surface in patches, a darker oily band where the wheels do not run
 		float a = msN( vMsP.xz * 0.11 ) * 0.65 + msN( vMsP.xz * 0.43 + 3.7 ) * 0.35, b = msN( vMsP.xz * 0.05 + 1.3 );
 		diffuseColor.rgb *= mix( 1.0, 0.84 + 0.3 * a - 0.1 * smoothstep( 0.6, 0.66, b ), uMsK.y );
-		msK *= 0.6 + 0.8 * a; }` : kind === 2 ? `{ // balate: each slab its own shade and its own polish
+		msK *= 0.6 + 0.8 * a;
+        // Reuse patch noise to collect rain unevenly on worn asphalt.
+        pdFilm = 0.14 + 0.86 * smoothstep(0.38, 0.67, 0.7 * a + 0.3 * b); }` : kind === 2 ? `{ // balate: each slab its own shade and its own polish
 		vec2 s = floor( vMsP.xz * vec2( 1.6, 1.1 ) ); float h = msH( s ), w = msN( vMsP.xz * 0.2 );
 		diffuseColor.rgb *= mix( 1.0, 0.9 + 0.2 * h - 0.08 * w, uMsK.y );
-		msK *= 0.55 + 0.9 * h; }` : `{ // pavement: slabs not all of one shade, dust near the kerb in patches
+		msK *= 0.55 + 0.9 * h;
+        pdFilm = 0.28 + 0.42 * w + 0.25 * h; }` : `{ // pavement: slabs not all of one shade, dust near the kerb in patches
 		float h = msH( floor( vMsP.xz * 2.0 ) ), w = msN( vMsP.xz * 0.3 + 5.1 );
 		diffuseColor.rgb *= mix( 1.0, 0.88 + 0.2 * h - 0.08 * w, uMsK.y ); }`}
 	${garden ? "}" : ""}`)
