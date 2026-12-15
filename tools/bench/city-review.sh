@@ -20,7 +20,7 @@ check() {
     echo "fail $name ($logs/$name.log)" >&2
   fi
 }
-for n in pedestrian-heading race-coach race-verge slope far-pending hunt-instances canopies ground-guide signage-markings harbour-dock dock-tide boat-view sky-stream building-villas building-index scrub-view district-sample driver-grid event-proximity work-zone-query stop-weeds building-vaults building-coast building-roof-kit forecourts market-models market-routes pool-transfer river-strip vehicle-detail vehicle-screen-lod vehicle-surface street-body wheel-motion atlas-mips balcony-detail newbookclub newbookclub-atlas; do
+for n in camera-sides pedestrian-heading race-coach race-verge slope far-pending hunt-instances canopies ground-guide signage-markings harbour-dock dock-tide boat-view sky-stream building-villas building-index scrub-view district-sample driver-grid event-proximity work-zone-query stop-weeds building-vaults building-coast building-roof-kit forecourts market-models market-routes pool-transfer river-strip vehicle-detail vehicle-screen-lod vehicle-surface street-body wheel-motion atlas-mips balcony-detail newbookclub newbookclub-atlas; do
  check "$n" node tools/tests/$n.mjs
 done
 check crowd-wardrobe node tools/tests/crowd-wardrobe.mjs
@@ -41,6 +41,7 @@ check fences tools/release/withbrowser.sh node tools/build/fence-detail-smoke.mj
 check store-door tools/release/withbrowser.sh node tools/bench/store-entrance.mjs "$build"
 check signage-detail tools/release/withbrowser.sh node tools/build/signage-detail-smoke.mjs
 check billboard-stream tools/release/withbrowser.sh node tools/bench/billboard-stream.mjs "$build"
+check chase-wall tools/release/withbrowser.sh node tools/bench/chase-wall.mjs "$build"
 check newbookclub-street tools/release/withbrowser.sh node tools/tests/newbookclub-street.mjs "$build"
 check trees tools/release/withbrowser.sh node tools/bench/tree-transitions.mjs "$build"
 check peranni-market tools/release/withbrowser.sh node tools/tests/peranni-market.mjs "$build" "$logs/market"

@@ -34,6 +34,7 @@ import { createTyreSmoke } from './vehicle-smoke.js';
 import { createTrails } from './vehicle-trails.js';   // vapour from the wing tips while flying (src/player/vehicle-trails.js)
 import { QUALITY } from '../ui/mobile.js';
 import { vp } from '../core/viewport.js';
+import { facadeOffset } from './camera-sides.js';
 import { createCameraClear } from './camera-clear.js';   // the chase camera stays under tunnel roofs, gate vaults and flyover decks
 import { sfx } from '../audio/sfx.js';
 import { footprintOf } from './player-footprint.js';
@@ -626,9 +627,16 @@ export function createVehicle(env) {
   function isCameraCar() { return streetData && !previewing ? streetCockpitEyes.has(streetData.model) : !!rig?.A?.cockpitEye; }
   const camClear = createCameraClear({ scene, groundY });
   const cam = { pull: 1, ang: 0, fov: baseFov, trauma: 0, kick: 0, mom: 0, nosEnv: 0, roll: 0, t: 0, lastNosId: 0, lastHit: 0, look: new THREE.Vector3(), up: new THREE.Vector3() };
-  function wallHit(x0, z0, x1, z1) {
+  let leftGap = 0, rightGap = 0, cameraSlide = 0;
+  function wallHit(x0, z0, x1, z1, lens, forward, clearance) {
     let tMin = 1;
-    walls2d.query(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1), s => {
+    const margin = lens ? 6 : 0;
+    walls2d.query(Math.min(x0, x1 - margin), Math.min(z0, z1 - margin), Math.max(x0, x1 + margin), Math.max(z0, z1 + margin), s => {
+      if (lens) {
+        const push = facadeOffset(s, lens, forward, clearance);
+        leftGap = Math.min(leftGap, push);
+        rightGap = Math.max(rightGap, push);
+      }
       if (s.lv !== undefined) return;   // parapets and tunnel walls never block the camera
       if (s.rampGate) return;   // nor does the steel of a ramp (the camera behind a lapa that has just jumped off one would be pulled in at its lip)
       const rx = x1 - x0, rz = z1 - z0, sx = s[2] - s[0], sz = s[3] - s[1], den = rx * sz - rz * sx;
@@ -704,6 +712,7 @@ export function createVehicle(env) {
     const showDisplays = carViews && (m === 4 || showMirrors);
     const interior = !walking && carViews && (m === 1 || showDisplays);
     const overhead = !walking && m === (carViews ? 6 : 3);
+    if (!camState.init || lastCameraMode !== m || car.flying || walking) cameraSlide = 0;
     if (interior !== interiorActive) { interiorActive = interior; applyVehicleVisibility(); }
     if (rig) rig.root.inspect = interior || previewing || showcase;
     if (streetVisual) streetVisual.inspect = interior;
@@ -825,7 +834,22 @@ export function createVehicle(env) {
     camState.lookY = camState.lookLag ? camState.lookY + (lyT - camState.lookY) * kv : lyT;
     const p = _p.copy(camState.pos);
     if (!overhead && !(car.flying && car.agl > 8)) {   // (up in the air the walls and trunks below do not matter)
-      let t = wallHit(car.x, car.z, p.x, p.z);
+      // A wide high chase view needs space for the near plane plus the
+      // overhang. Never feed this temporary offset back into the chase spring.
+      const slide = !walking && !car.flying && h > 3.7;
+      leftGap = rightGap = 0;
+      const clearance = slide ? Math.min(3.3, 1.2 + 1.5 * camera.aspect * Math.tan(camera.fov * Math.PI / 360)) : 0;
+      let t = wallHit(car.x, car.z, p.x, p.z, slide ? p : null, f, clearance);
+      if (!slide || t < 1) cameraSlide = 0;
+      else {
+        const want = (leftGap + rightGap) * sstep(3.5, 4.4, p.y - gy);
+        cameraSlide += (want - cameraSlide) * (1 - Math.exp(-13 * dt));
+        if (Math.abs(cameraSlide) > .01) {
+          const x = p.x - f.z * cameraSlide, z = p.z + f.x * cameraSlide;
+          // Never let the correction put the car behind another wall.
+          if (wallHit(car.x, car.z, x, z) === 1) { p.x = x; p.z = z; }
+        }
+      }
       if (viewBlock) t = Math.min(t, viewBlock(car.x, car.z, p.x, p.z));   // trunks, poles, kiosks: the same pull-in as a wall
       const kT = t < 1 ? Math.max(0.15, t * 0.85) : 1;
       cam.pull += (kT - cam.pull) * (kT < cam.pull ? 1 : Math.min(1, 5 * dt));   // in at once, back out over a fraction of a second: a pole going by is a nudge, not a jolt
