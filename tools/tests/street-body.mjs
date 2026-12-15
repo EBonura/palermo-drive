@@ -16,6 +16,13 @@ function check(id,base) {
   const g=streetFinish(id,base,VEHICLE_FAMILIES[id]);
   if (g===base) return;
   const n=triangles(g);
+  if (['panda','punto','smart','van','polizia','carab','taxi'].includes(id) || VEHICLE_FAMILIES[id]) {
+    const p=g.attributes.position;
+    const same=(i,j)=>p.getX(i)===p.getX(j) && p.getY(i)===p.getY(j) && p.getZ(i)===p.getZ(j);
+    for (let i=0;i<p.count;i+=3) {
+      assert.ok(!same(i,i+1) && !same(i,i+2) && !same(i+1,i+2),id+' collapsed face '+i/3);
+    }
+  }
   assert.ok(n<=budgets[0],id+' exceeds foreground budget: '+n);
   assert.equal(g.userData.seats,base.userData.seats);
   assert.equal(streetFinish(id,base,VEHICLE_FAMILIES[id]),g);

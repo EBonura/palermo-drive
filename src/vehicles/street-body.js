@@ -231,6 +231,13 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
       const levels=arch?[0,.12,.64,1]:[0,.12,.41,.64,.87,1];
       for(let i=1;i<levels.length;i++){
         const v=levels[i-1],V=levels[i],trim=i===1&&(suv||cargo);
+        // Both edges of a vertical arch return meet at the same belt point.
+        if (V===1 && a[0]===b[0]) {
+          const tip=at(a,V);
+          if (s>0) face(at(b,v),at(a,v),tip,null,white,paint);
+          else face(tip,at(a,v),at(b,v),null,white,paint);
+          continue;
+        }
         panel(at(b,v),at(a,v),at(a,V),at(b,V),trim?black:i===1?0xcdced0:white,trim?SURF.plastic:paint);
       }
       const inside=([z,y])=>[s*(w-.23),y,z];

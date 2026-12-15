@@ -33,7 +33,7 @@ export function streetFinish(name, base, family) {
   let pivot = fixed;
   function face(a,b,d,e,color,kind=SURF.plastic) {
     c.setHex(color);
-    for (const v of [a,b,d,a,d,e]) {
+    for (const v of e ? [a,b,d,a,d,e] : [a,b,d]) {
       points.push(...v); colours.push(c.r,c.g,c.b); surf.push(kind,0);
       pivots.push(...pivot); tint.push(kind===SURF.paint ? 1 : 0);
     }
@@ -79,7 +79,9 @@ export function streetFinish(name, base, family) {
     const ring=(j,k)=>[x+sign*b*k,r+r*Math.cos(j*sign*2*Math.PI/segments),z+r*Math.sin(j*sign*2*Math.PI/segments)];
     for(let j=0;j<segments;j++) {
       face(ring(j,-.5),ring(j+1,-.5),ring(j+1,.5),ring(j,.5),0x161619,SURF.rubber);
-      if(j*2+2<segments) face(ring(0,-.5),ring(Math.min(segments-1,j*2+3),-.5),ring(j*2+2,-.5),ring(j*2+1,-.5),dark,SURF.rubber);
+      // Close an odd-sided tyre fan with one triangle.
+      if (j*2+3 === segments) face(ring(0,-.5),ring(j*2+2,-.5),ring(j*2+1,-.5),null,dark,SURF.rubber);
+      else if (j*2+3 < segments) face(ring(0,-.5),ring(j*2+3,-.5),ring(j*2+2,-.5),ring(j*2+1,-.5),dark,SURF.rubber);
     }
     pivot=fixed;
   }
