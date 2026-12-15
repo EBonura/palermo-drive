@@ -12,37 +12,52 @@ try {
     await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await page.goto(`http://127.0.0.1:${port}/?play&debug&help=0&cloud=off&p2p=off&time=13&weather=clear&at=${at}`);
     await page.waitForFunction(() => window.game?.pedestrians && !document.querySelector('#loading:not(.gone)'), { timeout: 90000 });
-    await new Promise(r => setTimeout(r, 3500));
+    // Start once there are live slots. A fixed sleep could end before
+    // traffic streamed in under load, leaving the attribute map empty.
+    await page.waitForFunction(() => {
+      let live = false;
+      game.scene.traverse(m => {
+        if (m.name.startsWith('traffic_') && m.userData.owner && m.count && m.geometry.attributes.wheelMotion)
+          live = true;
+      });
+      return live;
+    }, { timeout: 60000, polling: 300 });
     const result = await page.evaluate(async () => {
       const gl = game.renderer.getContext();
       const attrs = new Map();
       game.scene.traverse(m => {
-        if (m.name.startsWith('traffic_') && m.instanceColor && m.userData.owner)
-          attrs.set(m.instanceColor.array, m);
+        if (!m.name.startsWith('traffic_') || !m.instanceColor || !m.userData.owner) return;
+        attrs.set(m.instanceColor.array, { mesh:m, width:3, kind:'paint' });
+        attrs.set(m.instanceMatrix.array, { mesh:m, width:16, kind:'matrix' });
+        const motion = m.geometry.attributes.wheelMotion;
+        if (motion) attrs.set(motion.array, { mesh:m, width:2, kind:'wheel' });
       });
       const original = gl.bufferSubData;
-      let checks = 0, full = 0, sent = 0, error = '';
+      const stats = {};
+      for (const key of ['paint','matrix','wheel']) stats[key] = { checks:0, full:0, sent:0 };
+      let error = '';
       gl.bufferSubData = function (target, offset, array, first, length) {
         const res = original.apply(this, arguments);
-        const mesh = attrs.get(array);
-        if (mesh && checks < 36) {
-          const need = mesh.count * 3;
-          if (offset !== first * 4 || first % 3 || !length || length % 3 || first + length > array.length)
+        const slot = attrs.get(array);
+        if (slot && stats[slot.kind].checks < 36) {
+          const { mesh, width, kind } = slot, need = mesh.count * width;
+          if (kind !== 'paint' && (first !== 0 || length !== need)) error = 'invalid active prefix';
+          if (offset !== first * 4 || first % width || !length || length % width || first + length > array.length)
             error = 'invalid slot range';
           const live = new Uint32Array(need), cpu = new Uint32Array(array.buffer, array.byteOffset, need);
           gl.getBufferSubData(target, 0, live);
           if (live.some((word, i) => word !== cpu[i])) error = 'GPU data differs';
-          full += array.byteLength;
-          sent += 4 * length;
-          checks++;
+          stats[kind].full += array.byteLength;
+          stats[kind].sent += 4 * length;
+          stats[kind].checks++;
         }
         return res;
       };
       try {
-        for (let i = 0; i < 100 && checks < 36; i++) {
+        for (let i = 0; i < 240 && Object.values(stats).some(s => s.checks < 36); i++) {
           // Simulate owner changes at both ends without moving the vehicles.
-          for (const mesh of attrs.values()) {
-            if (!mesh.count) continue;
+          for (const {mesh,kind} of attrs.values()) {
+            if (kind !== 'paint' || !mesh.count) continue;
             const n = i % 2 ? mesh.count - 1 : 0;
             mesh.userData.owner[n] = -1;
             mesh.instanceColor.array[n * 3] = -1;
@@ -50,11 +65,12 @@ try {
           await new Promise(requestAnimationFrame);
         }
       } finally { gl.bufferSubData = original; }
-      return { checks, full, sent, error };
+      return { stats, error };
     });
     console.log(at, result);
     assert.equal(result.error, '');
-    assert.ok(result.checks && result.sent > 0 && result.sent < result.full);
+    for (const s of Object.values(result.stats))
+      assert.ok(s.checks > 0 && s.sent > 0 && s.sent < s.full);
     await page.close();
   }
 } finally { await browser.close(); server.close(); }

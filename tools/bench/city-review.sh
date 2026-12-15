@@ -77,6 +77,7 @@ for n in remote-sheet heli ship beach-furniture lamp-hardware pedalo-geometry fe
  check "$n" tools/release/withbrowser.sh node tools/build/$n-smoke.mjs
 done
 check traffic-pools node tools/tests/traffic-pools.mjs
+check traffic-uploads tools/release/withbrowser.sh node tools/bench/traffic-uploads.mjs "$build"
 check parked-buffers node tools/tests/parked-buffers.mjs
 check parked-pixels tools/release/withbrowser.sh node tools/bench/parked-pixels.mjs
 check wing-trails node tools/tests/wing-trails.mjs
