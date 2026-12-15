@@ -56,6 +56,33 @@ try {
     return { hidden, loading, loaded, handoff, empty, disposed, calls, triangles, pixels: width * height,
       bounds: [...bounds.min.toArray(), ...bounds.max.toArray()].map(x => Math.round(x * 1000)) };
   });
+  const rave = await page.evaluate(async () => {
+    const {createRaveEvents} = await import('/src/events/event-rave.js');
+    const T = await import('three'), scene = new T.Scene(), noop=()=>{};
+    const car = {x:133,z:223,th:Math.PI/2,lift:1};
+    const job = createRaveEvents({
+      scene, car, ROUTES:{'rave:karcere':[[0,300,[]]]}, pedestrians:{}, T:a=>a,
+      setPhase:noop, groundAt:()=>3, speed:()=>10, aim:noop, hud:{toast:noop,set:noop},
+      guide:{left:()=>50,path:noop,off:noop},calls:{hideBeacon:noop},
+      addMarker:noop, destBeacon:{show:noop,set:noop},
+      makeBeacon:()=>({beam:new T.Group(),show:noop})
+    },{});
+    job.start({kind:'rave'});
+    const m=job.state.cargo, hidden=!m.visible;
+    let disposed=0;
+    for(const part of [m.geometry,m.material,m.material.map])
+      part.addEventListener('dispose',()=>disposed++);
+    job.update(1/60);
+    m.geometry.computeBoundingBox();
+    const {min,max}=m.geometry.boundingBox;
+    const aligned=m.visible && m.rotation.y===car.th && m.position.distanceTo(new T.Vector3(131.75,4.95,223))<1e-6;
+    job.stop();
+    return {hidden,aligned,disposed,empty:!scene.children.length,
+      triangles:m.geometry.index.count/3, bounds:[...min,...max].map(v=>Math.round(v*1000))};
+  });
+  assert.deepEqual(rave.bounds,[-570,-5,-259,570,845,232]);
+  assert(rave.hidden && rave.aligned && rave.empty && rave.disposed===3 && rave.triangles===48);
+  console.log('Karcere',rave);
   assert.deepEqual(errors, []);
   assert.deepEqual(result.bounds, [-590, 0, -510, 590, 1615, 210]);
   assert(result.hidden && result.loading && result.loaded && result.handoff && result.empty);

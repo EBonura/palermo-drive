@@ -68,7 +68,7 @@ function rigSheet() {
   return map;
 }
 
-export function soundCargo() {
+export function soundCargo({ speakersOnly = false } = {}) {
   const parts = [], ply = [66, 8, 42, 24], grip = [59, 1, 56, 63], gold = [119, 2, 7, 90];
   function box(w, h, d, x, y, z, side, front = side, lid = ply, back = ply, hidden = -1) {
     const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
@@ -85,20 +85,31 @@ export function soundCargo() {
     }
     parts.push(g);
   }
-  box(1.15, .5, .62, 0, .25, -.15, grip, [1, 96, 78, 31]);
+  if (!speakersOnly) box(1.15, .5, .62, 0, .25, -.15, grip, [1, 96, 78, 31]);
   for (const x of [-.33, .33]) {
+    const first = parts.length;
     box(.52, .86, .48, x, .93, -.05, grip);
     box(.5, .82, .03, x, .93, -.305, ply, [1, 1, 56, 92], ply, ply, 4);
     const panel = new THREE.PlaneGeometry(.33, .1).translate(x, .74, .192);
     const uv = panel.attributes.uv;
     for (let i = 0; i < 4; i++) uv.setXY(i, (82 + uv.getX(i) * 45) / 128, (1 + uv.getY(i) * 12) / 128);
     parts.push(panel);
+    if (speakersOnly) {
+      // The Karcere load has no subwoofer or flight case. Match the
+      // original pair's bounds and centre spacing on its smaller bed.
+      for (let i = first; i < parts.length; i++) {
+        parts[i].translate(-x, -.93, .05).scale(.5/.52, .85/.86, .46/.48)
+          .translate(Math.sign(x)*.32, .42, 0);
+      }
+    }
   }
-  const flight = [81, 96, 47, 17];
-  box(.7, .24, .5, 0, 1.48, -.05, flight, flight, ply, flight);
-  box(.72, .03, .52, 0, 1.6, -.05, gold, gold, [63, 58, 48, 30], gold);
-  box(1.17, .06, .08, 0, .46, -.47, gold, gold, gold);
-  for (const x of [-.58, .58]) box(.01, .06, .59, x, .46, -.135, gold, gold, gold, gold, x < 0 ? 0 : 1);
+  if (!speakersOnly) {
+    const flight = [81, 96, 47, 17];
+    box(.7, .24, .5, 0, 1.48, -.05, flight, flight, ply, flight);
+    box(.72, .03, .52, 0, 1.6, -.05, gold, gold, [63, 58, 48, 30], gold);
+    box(1.17, .06, .08, 0, .46, -.47, gold, gold, gold);
+    for (const x of [-.58, .58]) box(.01, .06, .59, x, .46, -.135, gold, gold, gold, gold, x < 0 ? 0 : 1);
+  }
   // Night-only job. A faint cool fill keeps cone detail between street lamps.
   const map = rigSheet();
   return new THREE.Mesh(mergeGeometries(parts), new THREE.MeshLambertMaterial({

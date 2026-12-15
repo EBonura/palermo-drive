@@ -11,6 +11,7 @@ import { PAY_X } from '../progress/economy.js';
 import { RAVE_LINES as RL } from '../../assets/missions/lines.js';
 import { RAVE } from './event-places.js';
 import { SNAP } from './event-routes.js';
+import { soundCargo } from '../jobs/sound-cargo.js';
 import { leafArt } from './item-art.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -31,11 +32,7 @@ export function createRaveEvents(X, rave) {
 
   // the two speaker stacks on the back of the lapa (they follow the vehicle's pose)
   function makeCargo() {
-    const g = new THREE.Group(), bm = new THREE.MeshStandardMaterial({ color: 0x1a1a20, roughness: 0.8 }), cm = new THREE.MeshStandardMaterial({ color: 0x55555e, roughness: 0.7 });
-    for (const sx of [-0.32, 0.32]) {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.85, 0.46), bm); b.position.set(sx, 0.42, 0); g.add(b);
-      for (const y of [0.25, 0.62]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 10), cm); c.rotation.x = Math.PI / 2; c.position.set(sx, y, -0.24); g.add(c); }
-    }
+    const g = soundCargo({ speakersOnly: true });
     g.visible = false; scene.add(g); return g;
   }
   function placeCargo() {
@@ -221,7 +218,7 @@ export function createRaveEvents(X, rave) {
     if (!e) return;
     for (const it of e.items || []) if (it.marker) X.dropMarker(it.marker);
     if (e.mesh) { scene.remove(e.mesh, e.beams); e.mesh.geometry.dispose(); e.mesh.dispose?.(); e.beams.dispose?.(); }
-    if (e.cargo) { scene.remove(e.cargo); e.cargo.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+    if (e.cargo) { scene.remove(e.cargo); e.cargo.geometry.dispose(); e.cargo.material.map.dispose(); e.cargo.material.dispose(); }
     if (e.contact >= 0) pedestrians.remove(e.contact);
     if (e.fr && e.fr.id >= 0) { pedestrians.detach(e.fr.id); pedestrians.remove(e.fr.id); }
     homeBeacon.show(false); if (e.homeMarker) X.dropMarker(e.homeMarker);
