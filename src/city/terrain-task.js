@@ -249,6 +249,18 @@ export function terrainTask(p) {
 // the adjacent upper road down with it. Neither tile border moves.
 export function fitGroundMesh(pos,n,step,x0,z0) {
   dredgeDock(pos,n,step,x0,z0);
+  // Arenella. The five-metre triangles cut through both sides of the
+  // diagonal mole and its neighbouring jetty. Keep the sea floor beneath
+  // the detailed decks only. Match both sides of the x=1000 tile seam.
+  if (step === 5 && z0 === -3500 && (x0 === 500 || x0 === 1000)) {
+    for (let x = Math.max(885,x0); x <= Math.min(1070,x0+500); x += step) {
+      const last = x < 990 ? -3195 : -3150;
+      for (let z = x < 900 ? -3335 : -3340; z <= last; z += step) {
+        const k = ((z-z0)/step*n+(x-x0)/step)*3+1;
+        pos[k] = Math.min(pos[k],-2.4);
+      }
+    }
+  }
   // The Diga Foranea deck covers this narrow diagonal at full detail.
   // Dredge its render grid only. Leave coarse terrain in place when the
   // detailed quay is absent, and keep the physical surface at quay height.

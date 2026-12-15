@@ -178,12 +178,16 @@ export function buildQuayMeshes(key, tile) {
   const up = [0, 1, 0];
   // the decks over the water: flat tops
   for (const r of t.rings) {
-    if (!r.top) continue;
+    // Continue the existing two-metre rim across the dry core of the
+    // Arenella mole before fitGroundMesh lowers the grid beneath it.
+    const core = !r.top && r.x0 >= 860 && r.x1 <= 1060 &&
+      r.z0 >= -3340 && r.z1 <= -3165;
+    if (!r.top && !core) continue;
     const pts = pairs(r.p).map(p => new THREE.Vector2(p[0], p[1])), tri = THREE.ShapeUtils.triangulateShape(pts, []);
     if (!tri.length) continue;
     const offset = deck.p.length / 3;
     // The outer mole also carries an asphalt strip at the driving grade.
-    const deckY = r.h + (r.top === 2 ? -.035 : .02);
+    const deckY = r.h + (r.top === 2 || core ? -.035 : .02);
     for (const p of pts) deck.point(p.x, deckY, p.y, up, p.x / 4, p.y / 4);
     for (const [i, j, k] of tri) {
       const a = pts[i], b = pts[j], c = pts[k];
