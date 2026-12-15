@@ -7,7 +7,7 @@
 //   pay: the taxi fare of the length times 1.5 (it can fail: the rule of docs on mission pay), times the share of the crowd still there and the speakers' health.
 // The pick-up is a street near the lapa found on the traffic graph (as src/jobs/fare-street.js does), the route has no baked line: the guide finds it as the lapa drives (guide.to).
 // Words are [palermitan, english] pairs, DRAFTS for the owner to correct (Cademia Siciliana spelling).
-import * as THREE from 'three';
+import { soundCargo } from './sound-cargo.js';
 import { PAY_X } from '../progress/economy.js';
 import { JOBS, KIND_COLOR } from '../events/event-calls.js';
 import { DANCEHALL } from '../streetlife/dancehall.js';
@@ -74,15 +74,7 @@ export default function setup(X) {
 
   // ---- the load: two stacks, a sub across the back and the mixer case on top, sticking out over the tailgate (it follows the vehicle like the rave's speakers)
   function makeCargo() {
-    const g = new THREE.Group(), bm = new THREE.MeshLambertMaterial({ color: 0x18171c }), cm = new THREE.MeshLambertMaterial({ color: 0x4d4a55 }), gm = new THREE.MeshLambertMaterial({ color: 0xb8bcc4 }), ym = new THREE.MeshLambertMaterial({ color: COL });
-    const box = (w, h, d, x, y, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; };
-    box(1.15, 0.5, 0.62, 0, 0.25, -0.15, bm);                                         // the sub, across the bed
-    for (const sx of [-0.33, 0.33]) {
-      box(0.52, 0.86, 0.48, sx, 0.93, -0.05, bm);                                      // a top box on the sub
-      for (const y of [0.74, 1.12]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.04, 12), cm); c.rotation.x = Math.PI / 2; c.position.set(sx, y, -0.3); g.add(c); }
-    }
-    box(0.7, 0.24, 0.5, 0, 1.48, -0.05, gm); box(0.72, 0.03, 0.52, 0, 1.6, -0.05, ym);   // the mixer's flight case, a gold stripe
-    box(1.17, 0.06, 0.08, 0, 0.5, -0.47, ym);                                          // a strap over the lot
+    const g = soundCargo();
     g.visible = false; scene.add(g); return g;
   }
   function placeCargo(r) {
@@ -139,7 +131,7 @@ export default function setup(X) {
     },
     stop() {
       const r = run; if (!r) return; run = null;
-      scene.remove(r.cargo); r.cargo.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      scene.remove(r.cargo); r.cargo.geometry.dispose(); r.cargo.material.map.dispose(); r.cargo.material.dispose();
       for (const id of r.dj) pedestrians.remove(id);
       beacon.show(false); if (r.marker) X.dropMarker(r.marker); X.guide.off();
       if (r.phase !== 'drop') DH()?.coming(false);   // given up half way (the leash): the dancehall keeps waiting, with whoever is still there
