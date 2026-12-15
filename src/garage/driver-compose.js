@@ -6,6 +6,7 @@
 //   const M = await loadManifest();            M.options.hair ...: what the screen offers
 //   spec = cleanSpec(saved or {})              fills in and corrects every field; defaultSpec(), randomSpec()
 //   const out = await compose(spec);           { sit, idle, walk[4] }: front/side/back 64x64 RGBA frames for the seat, idle portrait and walk cycle
+import { POSES } from './driver-poses.js';
 import * as X from '../../assets/peds/lpc/extras.js';
 import { setPalettes, ramp } from '../../assets/peds/lpc/ramps.js';
 import { assetUrl } from '../core/asset-url.js';
@@ -20,6 +21,10 @@ export function loadManifest() {
     if (!r.ok) throw new Error('Driver manifest HTTP ' + r.status);
     return r.json();
   }).then(m => {
+    if (m.pages) {
+      m.pageFor = new Map();
+      for (const page of m.pages) for (const index of page.indices) m.pageFor.set(m.files[index],page);
+    }
     m.fileSet = new Set(m.files); setPalettes(m.pal); manifest = m;
     return m;
   }).catch(err => { loading = null; throw err; });
@@ -29,27 +34,34 @@ export function loadManifest() {
 // 69 MiB. Keep only the nontransparent pixels of the poses we actually
 // draw. In a 64x64 frame the low 12 bits are the pixel, the rest index
 // that sheet's original colour table. Recolouring stays lossless.
-const POSES = { idle: [0], sit: [2], walk: [1,3,5,7], thrust: [2,5,6] };
-function unpack(img, anim) {
+function decode(img, anim, page) {
   const canvas = document.createElement('canvas');
   const width = img.naturalWidth;
-  if (width < (1 + Math.max(...POSES[anim])) * FRAME || img.naturalHeight < FRAME * DIRS.length) throw new Error('Incomplete driver sheet');
-  canvas.width = width; canvas.height = FRAME * DIRS.length;
+  const height = page ? page.h * DIRS.length * POSES[anim].length : FRAME * DIRS.length;
+  if ((page ? width !== page.w * page.indices.length : width < (1 + Math.max(...POSES[anim])) * FRAME) ||
+      img.naturalHeight < height) throw new Error('Incomplete driver sheet');
+  canvas.width = width; canvas.height = height;
   const g = canvas.getContext('2d', { willReadFrequently: true });
   g.drawImage(img, 0, 0);
-  const src = g.getImageData(0, 0, canvas.width, canvas.height).data;
+  const src = g.getImageData(0, 0, width, height).data;
   canvas.width = canvas.height = 0;
+  if (!page) return unpack(src,width,anim);
+  return page.indices.map((_,slot)=>unpack(src,width,anim,page,slot));
+}
+function unpack(src,width,anim,page,slot) {
+  const {left,top,w,h} = page || {left:0,top:0,w:FRAME,h:FRAME};
   const cells = [], codes = new Map(), temp = new Uint32Array(FRAME * FRAME);
-  for (const idx of POSES[anim]) for (const row of Object.values(ROW)) {
+  for (const [frame,idx] of POSES[anim].entries()) for (const row of Object.values(ROW)) {
     let n = 0;
-    for (let y = 0; y < FRAME; y++) {
-      let i = ((row * FRAME + y) * width + idx * FRAME) * 4;
-      for (let x = 0; x < FRAME; x++, i += 4) {
+    const ox = page ? slot*w : idx*FRAME, oy = page ? (frame*DIRS.length+row)*h : row*FRAME;
+    for (let y = 0; y < h; y++) {
+      let i = ((oy+y)*width+ox)*4;
+      for (let x = 0; x < w; x++, i += 4) {
         if (!src[i+3]) continue;
         const rgb = (src[i] << 16) | (src[i+1] << 8) | src[i+2];
         let code = codes.get(rgb);
         if (code === undefined) { code = codes.size; codes.set(rgb, code); }
-        temp[n++] = (code << 12) | (y * FRAME + x);
+        temp[n++] = (code << 12) | ((y+top)*FRAME + x+left);
       }
     }
     cells[idx * DIRS.length + row] = temp.slice(0,n);
@@ -63,12 +75,27 @@ function sheet(rel, anim) {
   if (!p) {
     // Never persist an incomplete look after a transient network failure.
     // A missing sheet in the manifest is optional, a failed download isn't.
-    p = new Promise((resolve,reject) => {
+    const page = manifest.pageFor?.get(key);
+    if (page?.pending) return page.pending.then(()=>sheet(rel, anim));
+    const load = new Promise((resolve,reject) => {
       const img = new Image();
-      img.onload = () => { try { resolve(unpack(img, anim)); } catch (err) { reject(err); } };
+      img.onload = () => { try { resolve(decode(img, anim, page)); } catch (err) { reject(err); } };
       img.onerror = () => reject(new Error('Could not load driver layer ' + key));
-      img.src = BASE + key + '.png';
-    }).catch(err => { sheets.delete(key); throw err; });
+      img.src = BASE + (page ? page.file : key + '.png');
+    });
+    if (page) {
+      // Concurrent requests for this page share one image decode.
+      // Publish the other layers after success, retaining no decoded image.
+      page.pending = load.then(layers=>{
+        for (const [i,index] of page.indices.entries()) sheets.set(manifest.files[index],Promise.resolve(layers[i]));
+      }).catch(()=>{
+        // A cached manifest may outlive its hashed page. Retry just the
+        // requested layers using the original, stable PNG paths.
+        for (const index of page.indices) manifest.pageFor.delete(manifest.files[index]);
+      }).finally(()=>{ page.pending=null; });
+      return page.pending.then(()=>sheet(rel, anim));
+    }
+    p = load.catch(err => { sheets.delete(key); throw err; });
     sheets.set(key, p);
   }
   return p;

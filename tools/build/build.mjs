@@ -15,6 +15,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { driverPages } from './driver-pages.mjs';
 import { buildDataBlobs } from './data.mjs';
 import { RELAY_URL } from '../../src/online/relay-url.js';
 import { MUSIC_BASE } from '../../src/audio/music-url.js';   // the music in a bucket: left out of the site, allowed by the policy
@@ -269,6 +270,7 @@ function copyTree(src, dst) {
   }
 }
 copyTree(path.join(ROOT, 'assets'), path.join(OUT, 'assets'));
+await driverPages(path.join(OUT, 'assets/peds/lpc/driver'), hash);
 { // the walls' places, baked again from this tree every build (tools/bake/walls.mjs, about a second), so a stale bake never ships
   const { bakeWalls } = await import(pathToFileURL(path.join(ROOT, 'tools/bake/walls.mjs')).href);
   const r = await bakeWalls(ROOT, path.join(OUT, 'assets/world/walls.json'));

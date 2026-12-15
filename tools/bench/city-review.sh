@@ -128,6 +128,7 @@ check luparello python3 tools/ground_luparello.py
 check mask-candidates node tools/bench/mask-candidates.mjs
 check vehicle-art tools/release/withbrowser.sh node tools/tests/vehicle-art-generators.mjs
 check tape-collection tools/release/withbrowser.sh node tools/bench/tape-collection.mjs "$build"
+check packed-wardrobe tools/release/withbrowser.sh node tools/tests/driver-compose.mjs --packed "$build"
 check packaged-art node tools/tests/packaged-art.mjs "$build"
 check rain-views tools/release/withbrowser.sh node tools/bench/rain-views.mjs "$build"
 check asphalt-pack node tools/tests/asphalt-pack.mjs
