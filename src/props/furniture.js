@@ -73,7 +73,9 @@ function unwrap(name,g,finish) {
     if(insert) tile=inserts[insert];
     const blade=name==='pot3' && c.getY(i)>c.getX(i)*1.1;
     const water=name==='fountain' && top && c.getZ(i)>c.getX(i);
-    const neutral=(name==='shelter' && w>2.6 && h>1.6) ||
+    // The warm opal glass has no chipped paint. Leave the adjoining steel textured.
+    const glass=(name==='candelabra'||name==='lamp_pole') && c.getX(i)>.5 && c.getX(i)>c.getZ(i)*1.35;
+    const neutral=glass || (name==='shelter' && w>2.6 && h>1.6) ||
       (name==='fountain' && c.getZ(i)>c.getX(i));
     const full=tile===DOOR || tile===ROUTES || tile===CRATE || tile>=LEAF || (name==='awning' && !side);
     // Sub-rectangles keep thin rails and boards from stretching a full tile.

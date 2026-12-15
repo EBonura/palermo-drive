@@ -2,6 +2,8 @@ import { blocksThroughRoad } from './parking-clearance.js';
 import { compactParked } from './parked-buffers.js';
 import { DETAIL_ON } from '../render/detail-tex.js';
 import { compactFurniture, finishFurniture, sackTile } from './furniture.js';
+import { squareLight, streetLight } from './lighting-hardware.js';
+import { wireRuns } from './wire-runs.js';
 import { stopPole, stopShelter } from './bus-furniture.js';
 import { basin, castFountain, hydrant, streetBin } from './civic-furniture.js';
 import { finishPoster } from '../signage/poster-finish.js';
@@ -235,15 +237,8 @@ function parkedScooter(g) {
 
 // Lamps
 {
-  const grey = C('#8c9094'), mb = new MB();
-  mb.prism(0, 0, 0, .5, .17, .12, 5, grey, { k0: .6 });
-  mb.prism(0, 0, .5, 8.91, .1, .07, 5, grey, { cap: false });
-  // Seat the crossbar on the shaft and close the lenses seen from below.
-  mb.box(-1.6, 8.9, -.04, 1.6, 9, .04, grey, 1, 1);
-  for (const s of [-1, 1]) {
-    const x = s * 1.45;
-    mb.frust(8.82, [x-.28, -.12, x+.28, .12], 8.95, [x-.35, -.16, x+.35, .16], C('#d4d7d1'), 1, .74);
-  }
+  const mb = new MB();
+  streetLight(mb);
   def('lamp_pole', mb);
   // a roadside billboard of the fast roads (photos su07, su09, nw30): a 6 x 2.82 m poster on two steel posts, 4 m up, front +z, with a walkway under it and two lamps over it.
   // One model for all thirteen adverts (src/props/adverts.js): the poster quad reads its cell of the advert atlas by the instance colour (posterMat), the rest are vertex colours.
@@ -273,16 +268,7 @@ function parkedScooter(g) {
   def('lamp_wall', wl);
   // black candelabra post with globes (Piazza Pretoria style)
   const cd = new MB();
-  // [round 5] 224 to about 100: a six sided foot, a five sided post with its collar, four thin arms and octahedron globes (8 triangles each instead of 20)
-  const GLOBE = C('#f1ede0'), globe = (x, y, z, rx, ry) => { cd.ctr = [x, y, z]; const P = [[x, y + ry, z, 1], [x, y - ry, z, 0.8], [x + rx, y, z, 0.9], [x - rx, y, z, 0.9], [x, y, z + rx, 0.9], [x, y, z - rx, 0.9]];
-    for (const [a, b, c] of [[0, 2, 4], [0, 4, 3], [0, 3, 5], [0, 5, 2], [1, 4, 2], [1, 3, 4], [1, 5, 3], [1, 2, 5]]) cd.face(GLOBE, [P[a], P[b], P[c]]); cd.ctr = null; };
-  cd.prism(0, 0, 0, 0.9, 0.22, 0.14, 6, blk, { k0: 0.7 }); cd.prism(0, 0, 0.9, 3.75, 0.07, 0.05, 5, blk);
-  for (let i = 0; i < 4; i++) {
-    const a = i * Math.PI / 2 + 0.78, dx = Math.cos(a), dz = Math.sin(a);
-    cd.prism(dx * 0.35, dz * 0.35, 3.65, 3.95, 0.025, 0.025, 4, blk, { cap: false });
-    globe(dx * 0.4, 4.15, dz * 0.4, 0.17, 0.2);
-  }
-  globe(0, 4.35, 0, 0.18, 0.22);
+  squareLight(cd);
   def('candelabra', cd);
   // a supermarket's totem at the entrance of its car park: two posts and a sign box 4.4 to 5.4 m up, front +z; the sign's two faces are in the tile's supermarket mesh (res.smk)
   const tm = new MB(), post = C('#7d8287');
@@ -297,7 +283,8 @@ function parkedScooter(g) {
   const mb = new MB(), con = C('#b8b4aa'), arm = C('#4a4640'), ins = C('#6e7a74');
   mb.prism(0, 0, 0, 9.4, 0.16, 0.1, 6, con, { k0: 0.7 });
   mb.box(-0.06, 8.72, -1.0, 0.06, 8.84, 1.0, arm, 0.9, 1);
-  for (const z of [-0.8, 0, 0.8]) mb.box(-0.04, 8.84, z - 0.04, 0.04, 8.97, z + 0.04, ins, 1, 1, false);
+  // The middle insulator was entirely inside the concrete mast.
+  for (const z of [-0.8, 0.8]) mb.box(-0.04, 8.84, z - 0.04, 0.04, 8.97, z + 0.04, ins, 1, 1, false);
   def('utility_pole', mb, { tint: true });
 }
 
@@ -4568,18 +4555,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
       }
       return false;
     };
-    const wm = new MB(), wcol = C('#1c1c1f');
-    // a wire from (a) to (b) hanging by `sag` in the middle: a flat ribbon and an upright one crossed, 0.05 m wide
-    const wire = (ax, ay, az, bx, by, bz, sag) => {
-      const N = 5; let px = ax, py = ay, pz = az;
-      for (let i = 1; i <= N; i++) {
-        const u = i / N, x = ax + (bx - ax) * u, z = az + (bz - az) * u, y = ay + (by - ay) * u - 4 * sag * u * (1 - u);
-        const dx = x - px, dz = z - pz, l = hyp2(dx, dz) || 1, hx = -dz / l * 0.025, hz = dx / l * 0.025;
-        wm.face(wcol, [[px - hx, py, pz - hz], [x - hx, y, z - hz], [x + hx, y, z + hz], [px + hx, py, pz + hz]]);
-        wm.face(wcol, [[px, py - 0.025, pz], [x, y - 0.025, z], [x, y + 0.025, z], [px, py + 0.025, pz]]);
-        px = x; py = y; pz = z;
-      }
-    };
+    const wm = wireRuns(), wire = wm.span;
     const lampHere = (x, z, r) => {   // a lamp pole of any of the rows so far (the real ones, the kerb rows of 4 and 12 c, these)
       if (lampsReal.some(q => hyp2(q.x - x, q.z - z) < r)) return true;
       const b = buckets.lamp_pole; if (b) for (const e of b.values()) for (let i = 0; i < e.m.length; i += 5) if (hyp2(e.m[i] - x, e.m[i + 2] - z) < r) return true;
@@ -4656,7 +4632,7 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
     // x, ground y, z, height of the lens above the ground), which src/environment/daynight.js reads into its halos and pools of light.
     let nc = 0; const wireLamps = [];
     {
-      const bAt = S.idx.bAt, CAT_CAP = Math.round(50 * DEN), lampCol = C('#3a3b3d'), lensCol = C('#e9e6d8');
+      const bAt = S.idx.bAt, CAT_CAP = Math.round(50 * DEN);
       const facade = (cx, cz, nx, nz) => {   // the first building wall from the centre line along (nx, nz), within 16 m: [distance, building]
         for (let d = 1.5; d <= 16; d += 0.5) { const o = bAt(cx + nx * d, cz + nz * d); if (o) return [d, o]; }
         return null;
@@ -4678,19 +4654,18 @@ spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 
             if (!fl || !fr || fl[0] + fr[0] > 26 || fl[1].h < 9 || fr[1].h < 9) continue;
             const lx = cx + nx * (fl[0] - 0.35), lz = cz + nz * (fl[0] - 0.35), rx = cx - nx * (fr[0] - 0.35), rz = cz - nz * (fr[0] - 0.35);
             const y = Math.max(groundY(lx, lz), groundY(rx, rz), groundY(cx, cz)) + Math.min(7.4, Math.min(fl[1].h, fr[1].h) - 1.5), span = fl[0] + fr[0], sag = 0.012 * span + 0.15;
-            wire(lx, y, lz, rx, y, rz, sag);
-            // the lamp: a short stem from the lowest point of the wire and a flat shade with a pale lens under it
-            const mx = (lx + rx) / 2, mz = (lz + rz) / 2, my = y - sag, hs = 0.28;
-            wm.box(mx - 0.03, my - 0.45, mz - 0.03, mx + 0.03, my, mz + 0.03, lampCol);
-            wm.frust(my - 0.62, [mx - hs, mz - hs, mx + hs, mz + hs], my - 0.45, [mx - 0.1, mz - 0.1, mx + 0.1, mz + 0.1], lampCol, 0.7, 1, false);
-            wm.face(lensCol, [[mx - hs + 0.03, my - 0.625, mz - hs + 0.03], [mx + hs - 0.03, my - 0.625, mz - hs + 0.03], [mx + hs - 0.03, my - 0.625, mz + hs - 0.03], [mx - hs + 0.03, my - 0.625, mz + hs - 0.03]]);
+            // Continue from the attachment offsets to the first samples inside
+            // each facade. Symmetric extensions preserve the existing lamp anchor.
+            wire(lx + nx*.35, y, lz + nz*.35, rx - nx*.35, y, rz - nz*.35, sag);
+            const mx = (lx + rx) / 2, mz = (lz + rz) / 2, my = y - sag;
+            wm.pendant(mx, my, mz);
             const gm = groundY(mx, mz); wireLamps.push(mx, gm, mz, my - 0.66 - gm);
             nc++; nw++;
           }
         }
       }
     }
-    if (nw) { res.wires = wm.geo(); if (wireLamps.length) res.wireLamps = new Float32Array(wireLamps); }
+    if (nw) { res.wires = wm.geometry(); if (wireLamps.length) res.wireLamps = new Float32Array(wireLamps); }
     stats.poles_rural = np; stats.wire_spans = nw; stats.lamps_rural = nl; stats.catenary = nc;
   }
 
@@ -4844,7 +4819,7 @@ function* instantiate(res, parent, BUD) {
     const w = new THREE.Mesh(res.wires, MATS.dbl); w.name = 'prop_wires'; w.matrixAutoUpdate = false; w.castShadow = false; w.receiveShadow = false;
     res.wires.computeBoundingSphere(); w.boundingSphere = res.wires.boundingSphere; w.userData.kind = 'wires'; w.userData.maxd = 450 * PFAR;
     if (res.wireLamps) w.userData.lampPts = res.wireLamps;   // the lamps hung on wires: src/environment/daynight.js lights them
-    parent.add(w); meshes.push(w); geos.push(res.wires); tris += res.wires.attributes.position.count / 3;
+    parent.add(w); meshes.push(w); geos.push(res.wires); tris += res.wires.index.count / 3;
   }
   if (res.smk) {   // the supermarkets' fronts and signs (generate, 2b): one mesh, culled by distance like the cells; its shop doors are lamps for src/environment/daynight.js
     const m = new THREE.Mesh(res.smk.geo, signMat()); m.name = 'prop_supermarkets'; m.matrixAutoUpdate = false; m.castShadow = false; m.receiveShadow = true;
