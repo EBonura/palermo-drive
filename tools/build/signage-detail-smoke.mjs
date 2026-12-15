@@ -77,9 +77,11 @@ try {
 
     const { warmStreetProps, PROP_MODELS } = await import('/src/props/props.js');
     const compiled = [];
+    let poster;
     warmStreetProps(mesh => {
       const key = ['billboard', 'signal'].find(name => PROP_MODELS[name].geo === mesh.geometry);
       if (!key) return;
+      if (key === 'billboard') poster = mesh.material;
       mesh.frustumCulled = false;
       scene.add(mesh);
       renderer.render(scene, camera);
@@ -88,8 +90,33 @@ try {
       compiled.push(key);
     }, renderer);
     check(compiled.length === 2 && renderer.getContext().getError() === 0, 'street shaders');
+    const { paintAtlas, COUNT, ROWS, COLS, CELL_W, CELL_H } = await import('/src/props/adverts.js');
+    const { map } = poster;
+    check(map.image.width === 1, 'warmup allocated the poster sheet');
+    const start = () => poster.userData.need({ over: () => true });
+    const cancelled = start(), active = start();
+    const slices = [];
+    for (let i = 0; i < COUNT; i++) {
+      check(map.image.width === 1, 'incomplete sheet published');
+      const t = performance.now();
+      check(!(i ? active : cancelled).next().done, 'lost a poster slice');
+      slices.push(performance.now() - t);
+      if (!i) cancelled.return();
+    }
+    check(active.next().done && start().next().done, 'painted twice');
+    const ref = document.createElement('canvas');
+    ref.width = COLS * CELL_W; ref.height = ROWS * CELL_H;
+    paintAtlas(ref.getContext('2d'));
+    const pixels = c => c.getContext('2d').getImageData(0, 0, ref.width, ref.height).data;
+    const want = pixels(ref), got = pixels(map.image);
+    check(got.every((v, i) => v === want[i]), 'poster art changed');
+    renderer.initTexture(map);
+    check(map.image.width === 1, 'poster canvas retained after upload');
+    map.dispose();
+    check(pixels(map.image).every((v, i) => v === want[i]), 'poster recovery');
+    renderer.initTexture(map);
     renderer.dispose();
-    return { atlasCells: regions.size, calls, compiled };
+    return { atlasCells: regions.size, calls, compiled, slices };
   });
   assert.deepEqual(errors, []);
   console.log('Signage detail passed', metrics);

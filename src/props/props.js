@@ -22,7 +22,7 @@ import { placeWallsIter } from '../walls/wall-place.js';   // the walls as src/w
 import * as THREE from 'three';
 import { footBox, FOOT_RADIUS, FOOT_MAX_PUSH } from '../player/foot-collisions.js';
 import { groundY, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas, weldModel } from '../core/core.js';
-import { paintAtlas, COLS as POSTER_COLS, ROWS as POSTER_ROWS, CELL_W, CELL_H, COUNT as POSTERS, DW as POSTER_DW, DH as POSTER_DH } from './adverts.js';   // the thirteen adverts on the billboards
+import { paintAtlas, paintPoster, COLS as POSTER_COLS, ROWS as POSTER_ROWS, CELL_W, CELL_H, COUNT as POSTERS, DW as POSTER_DW, DH as POSTER_DH } from './adverts.js';   // the thirteen adverts on the billboards
 import { NIGHT } from '../environment/daynight.js';   // (read only: its shared night uniform lights the billboards)
 import { paintStorefronts as paintSigns, COLS as SIGN_COLS, ROWS as SIGN_ROWS, CELL_W as SIGN_W, CELL_H as SIGN_H, BRANDS, brandOf } from './supermarkets.js';   // the supermarkets' parody signs
 import { zoneAt, ZONES } from '../city/districts.js';
@@ -1275,21 +1275,53 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
 // glow and the poster takes a soft light, stronger at the top under them. No extra draw: one InstancedMesh per props cell, as before.
 const posterCol = k => new THREE.Color((k + 0.5) / 16, 0, 0);
 function posterMaterial() {
-  const cv = document.createElement('canvas'); cv.width = POSTER_COLS * CELL_W; cv.height = POSTER_ROWS * CELL_H;
-  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  const paint = () => { paintAtlas(cv.getContext('2d'), cv.width, cv.height); map.needsUpdate = true; freeCanvas(map, (g, w, h) => paintAtlas(g, w, h)); };
-  // Painted and uploaded when the first billboard is placed (userData.need, called where a tile's props put one), not at the start: the billboards stand along the fast
-  // roads only, and until one is near the atlas would hold 11 MB of the GPU's memory for nothing. A tile is built over many frames, so the atlas
-  // is there before its billboards are drawn.
-  let asked = false;
-  const need = () => {
-    if (asked) return; asked = true;
-    // the headlines are Impact; a device without it uses Barlow Condensed, which the page loads (src/ui.css): wait for it there, a little
-    const pc = document.createElement('canvas'); pc.width = pc.height = 1;
-    const probe = pc.getContext('2d'); probe.font = '40px monospace'; const a = probe.measureText('MWMWiiii').width; probe.font = '40px Impact, monospace';
-    if (probe.measureText('MWMWiiii').width !== a || !document.fonts?.load) paint();
-    else Promise.race([document.fonts.load('700 40px "Barlow Condensed"'), new Promise(r => setTimeout(r, 4000))]).then(paint, paint);
-  };
+  // Warm the shader with a tiny placeholder. Publish only a complete sheet,
+  // including if two tile jobs interleave or the first one is cancelled.
+  const stub = document.createElement('canvas'); stub.width = stub.height = 1;
+  const map = new THREE.CanvasTexture(stub); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  let g, next = 0, waiting = false;
+  function step() {
+    if (!g) {
+      const cv = document.createElement('canvas');
+      cv.width = POSTER_COLS * CELL_W; cv.height = POSTER_ROWS * CELL_H;
+      g = cv.getContext('2d');
+    }
+    paintPoster(g, next, next % POSTER_COLS * CELL_W, Math.floor(next / POSTER_COLS) * CELL_H, CELL_W, CELL_H);
+    if (++next === POSTERS) {
+      map.image = g.canvas; g = null;
+      map.needsUpdate = true;
+      freeCanvas(map, paintAtlas);
+    }
+  }
+  // A late web font must not block road generation. Keep its callback
+  // bounded too, even if no more tiles request this material.
+  function resume() {
+    waiting = false;
+    const end = performance.now() + 1;
+    while (next < POSTERS) {
+      step();
+      if (performance.now() >= end) break;
+    }
+    if (next < POSTERS) requestAnimationFrame(resume);
+  }
+  function* need(budget) {
+    if (waiting || next === POSTERS) return;
+    if (!next) {
+      const probe = stub.getContext('2d');
+      probe.font = '40px monospace'; const a = probe.measureText('MWMWiiii').width;
+      probe.font = '40px Impact, monospace';
+      const font = '700 40px "Barlow Condensed"';
+      if (probe.measureText('MWMWiiii').width === a && document.fonts?.load && !document.fonts.check(font)) {
+        waiting = true;
+        Promise.race([document.fonts.load(font), new Promise(r => setTimeout(r, 4000))]).then(resume, resume);
+        return;
+      }
+    }
+    while (next < POSTERS) {
+      step();
+      if (budget.over()) yield;
+    }
+  }
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: 0.75, metalness: 0.0 });
   m.userData.need = need;
   m.onBeforeCompile = sh => {
@@ -3078,7 +3110,7 @@ function* generate(S, BUD) {
           const near = bbs.filter(q => hyp2(q[0] - x, q[1] - z) < 800).map(q => q[2]);
           let k = Math.floor(hash3(x, z, 1.7) * POSTERS) % POSTERS;
           for (let j = 0; j < POSTERS && near.includes(k); j++) k = (k + 5) % POSTERS;   // (5 and 13 are coprime: the steps visit every advert)
-          MATS.poster.userData.need(); put('billboard', x, gy(x, z), z, Math.atan2(fx, fz), 1, posterCol(k)); occAdd(x, z, 3.2); bbs.push([x, z, k]); n++;
+          yield* MATS.poster.userData.need(BUD); put('billboard', x, gy(x, z), z, Math.atan2(fx, fz), 1, posterCol(k)); occAdd(x, z, 3.2); bbs.push([x, z, k]); n++;
         }
       }
     }
