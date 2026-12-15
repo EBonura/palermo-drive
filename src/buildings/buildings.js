@@ -862,7 +862,10 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         };
         if (S.church) for (let i = 0; i < nb; i++) addRun(nb > 2 && i === (nb >> 1) && kind === 'street' && r() < 0.9 ? 'ch_door' : 'ch_base');
         else if (W.bl && W.bl.ground) for (let i = 0; i < nb; i++) addRun(W.bl.ground[(nb - 1 - i) % W.bl.ground.length]);   // a hand-drawn facade (src/buildings/hero-facades.js): the layer of every bay, in order
-        else if (kind === 'street') {
+        else if (S.ruin && stack === undefined) {
+          // The low Zisa shell faces a courtyard, outside the street classifier.
+          for (let i = 0; i < nb; i++) addRun('ruin_wall');
+        } else if (kind === 'street') {
           let prev = null, core = 0, next = coreBay(nb, cores, core);
           const GL = GROUND_MODES[gmode] || B.gl || groundMix(S, B);
           for (let i = 0; i < nb; i++) {

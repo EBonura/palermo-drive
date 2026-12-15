@@ -31,7 +31,7 @@ Aim for steady 60 FPS on mobile. Record median and tail latency, frames above 25
 | Family | Evidence | Remaining work |
 |---|---|---|
 | Street trees | 22 registered tree and shrub variants, 61 geometry levels. Test for invalid geometry, UV clipping and opaque/cutout material selection. | Check distant tile stand-ins, mixed stands, overpasses and night views. |
-| Building atlas | 301 named layers in the latest catalogue. 37 changed in the storefront pass and 91 in the following balcony pass, with some overlap. All 8 mip levels matched the reference calculation. | Review roof tiles, industrial, coastal, religious, landmark and residential variants individually. |
+| Building atlas | 301 named layers in the latest catalogue. 37 changed in the storefront pass and 91 in the following balcony pass, with some overlap. All 8 mip levels matched the reference calculation. | Individual atlas review complete. Check in-world scale, seams and visibility on roof, industrial, coastal, religious, landmark and residential variants. |
 | Street furniture | 74 of 107 registered variants use the shared furniture finish. | Inspect finish scale and wear on each family, including low-detail switches. |
 | Ballarò, Capo and Vucciria | All five stall bodies, four striped awnings, tarp and crate pile share the existing furniture map. Frame and goods position, tint and UV streams match the intact models. Vucciria fruit and canopy captures at (322.7,-336.7) and (320.6,-355.5). Checked 78 routes and stall clearance. | Fish, cured meat, cheese and signs now use the 64px strip of the shared atlas. Verify moving shots, shadows and closing time on a phone. |
 | Other registered props | 11 remaining after excluding furniture and trees. Seven parked vehicles use screen-size LOD. The largest in the parked registry has 2,866 triangles. Both signals, billboard, weeds and parked scooter checked. | Verify moving traffic and transitions on device. |
@@ -1047,3 +1047,22 @@ The city suite passed 195 checks with app.f6831ecee9 and source fixtures during 
 - [Piazza view](https://upload.wikimedia.org/wikipedia/commons/5/5d/Piazza_Croce_dei_Vespri_Palazzo_Valguarnera_Gangi_Palermo.jpg) and [Palazzo Valguarnera-Gangi](https://en.advisor.travel/poi/Palazzo-Valguarnera-Gangi-10778) informed the alternating window crowns and projecting iron balconies. The door furniture is an interpretation. Four bare balconies in existing batches cost 80 detail triangles. The centre bay remains open. No new material or atlas layer.
 - Matched 13:00 mobile-sized Chrome views across Piazza Croce dei Vespri, along the wall and at the portal. Packed d36b5a130e → 9b140126bf. The initial capture caught a front facing a square classified as a back. Explicit designs now work there without enabling generic balconies. Only three of 301 PNGs changed. Atlas worker checks in Chrome and WebKit matched the reference painter, mip and parapet checks passed. Tested the catalogue filters, decoding and all three pairs at 390 and 1200 CSS pixels.
 - Fence detail smoke test across 13 tiles (ade5272c). For a single wall hit, 2,280 → 124 debris triangles, 24,960 → 1,088 matrix bytes in motion. After expiry, two draws → zero. Full pool still supports 390 pieces. These are isolated workload counts.
+
+### Zisa courtyard near Via Cipressi
+
+Across 1,122 tiles, one ruin-style shell qualified (w279328620.7, tile -4_0). Three sides shared walls with neighbours. Its only exposed edge drew ordinary plaster because the courtyard faced away from the street. Use the existing ruin_wall slot for irregular stonework, with [Palermo tufo at Fossa della Garofala](https://www.ioamolasicilia.com/wp-content/uploads/2022/03/IMG_20211002_105938-01.jpg) as a material reference, not a survey of this building. Omit full-height false windows on this 2.03 m shell.
+
+Packed 9b140126bf → be96c6ae5c, 13:00, 844 × 390 at 2×. Camera (-1643.74, ground + 1.6, 242.26) towards (-1645.55, ground + 1.1, 237.60), plus an elevated check from (-1641, ground + 15, 248). No extra layers or geometry. Compared with the atlas before the Gangi pass, 297 of 301 PNGs stayed byte-identical. All mip levels passed, Chrome and WebKit painter checks passed.
+
+### Packed WebKit route check · be96c6ae5c
+
+Desktop Apple GPU, 13:00, camera 0, 22 seconds each. Local WebKit, no phone inference. The 12-second trial stopped before the markers and is excluded.
+
+| Build | Route | FPS | p50 / p99 / max ms | >25 / >50 ms | Errors |
+|---|---|---:|---|---|---:|
+| 8a01bf764b | foroFlight | 59.98 | 17 / 21 / 36 | 4 / 0 | 0 |
+| 8a01bf764b | brancaccio | 60 | 17 / 19 / 31 | 1 / 0 | 0 |
+| 8a01bf764b | zen | 60 | 17 / 20 / 26 | 1 / 0 | 0 |
+| be96c6ae5c | foroFlight | 60.02 | 17 / 21 / 32 | 4 / 0 | 0 |
+| be96c6ae5c | brancaccio | 60 | 17 / 20 / 37 | 3 / 0 | 0 |
+| be96c6ae5c | zen | 60.01 | 17 / 20 / 26 | 2 / 0 | 0 |

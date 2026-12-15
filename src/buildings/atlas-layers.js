@@ -1031,12 +1031,37 @@ layer('roof_metal', (g, r) => seamRoof(g, r, softNoise));
 
 // ---- ruins and bombed gaps (Kalsa, Albergheria): bare tufa and brick, black openings, weeds
 layer('ruin_wall', (g, r) => {
-  ashlar(g, r, 0, 0, T, T, '#d6c7a4', 30, 58, .34);
-  for (let i = 0; i < 6; i++) { g.fillStyle = r() < .6 ? 'rgba(150,80,60,.35)' : 'rgba(40,34,28,.28)'; g.fillRect(r() * T, r() * T, 20 + r() * 40, 14 + r() * 28); } // brick patches and soot
-  g.fillStyle = '#e4d8bb'; g.fillRect(0, 0, 90 + r() * 60, 26 + r() * 40);
-  for (const x of [40, 152]) { g.fillStyle = '#100e0c'; g.beginPath(); g.moveTo(x, 214); g.lineTo(x, 100); g.lineTo(x + 26, 84); g.lineTo(x + 60, 100 + r() * 14); g.lineTo(x + 56, 214); g.fill(); }
-  g.fillStyle = '#4f7a3a'; for (let i = 0; i < 14; i++) { g.beginPath(); g.arc(r() * T, 214 + r() * 40, 6 + r() * 12, 0, 6.3); g.fill(); }
-  for (let i = 0; i < 4; i++) streak(g, r() * T, r() * 60, 130, 12, .2); dado(g, 50, .4);
+  // Low remnants of tufo masonry. Stagger the joints and wear away the
+  // mortar at the corners. No phantom windows on a two-metre boundary wall.
+  g.fillStyle = '#ab9a80'; g.fillRect(0, 0, T, T);
+  const stone = ['#d1c3a8', '#c7baa5', '#e2d7bf', '#cbb9a2', '#dfcfae'];
+  let y = 0;
+  for (let row = 0; y < T; row++) {
+    const h = T - y < 48 ? T - y : 22 + Math.floor(14 * r());
+    const offset = row % 2 ? -16 : 0;
+    for (let x = offset; x < T + offset;) {
+      let w = 22 + Math.floor(35 * r());
+      if (x + w + 18 > T + offset) w = T + offset - x;
+      const dx = 1 + r() * 5, dy = 1 + r() * 6;
+      const tint = stone[Math.floor(r() * stone.length)];
+      for (const u of x < 0 ? [x, x + T] : [x]) {
+        g.fillStyle = tint;
+        g.beginPath(); g.moveTo(u + dx, y + 1); g.lineTo(u + w - 1, y + 1);
+        g.lineTo(u + w - 1, y + h - dy); g.lineTo(u + w - 4, y + h - 1);
+        g.lineTo(u + 1, y + h - 1); g.lineTo(u + 1, y + dy); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(255,249,214,.4)'; g.fillRect(u + dx, y + 1, w - dx - 2, 2);
+        g.fillStyle = 'rgba(77,56,33,.18)'; g.fillRect(u + 1, y + h - 4, w - 5, 3);
+      }
+      x += w;
+    }
+    y += h;
+  }
+  for (let i = 0; i < 800; i++) {
+    g.fillStyle = i % 3 ? 'rgba(78,53,28,.18)' : 'rgba(255,247,208,.38)';
+    g.fillRect(r() * T, r() * T, 1 + r() * 2, 1 + r() * 3);
+  }
+  for (let i = 0; i < 9; i++) streak(g, r() * T, r() * 45, 60 + r() * 135, 13, .18);
+  dado(g, 52, .42);
 });
 layer('rubble', (g, r) => {
   g.fillStyle = '#9a9488'; g.fillRect(0, 0, T, T);
