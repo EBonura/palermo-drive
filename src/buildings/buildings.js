@@ -1,3 +1,4 @@
+import { facadeBlocks } from './facade-blocks.js';
 import { romaCorner } from './roma-procida.js';
 import { shopsOnWall } from './shop-matches.js';
 // Buildings: facade styles, ground floors, balconies, cornices, rooftops. Owned by the facades/buildings work.
@@ -14,6 +15,7 @@ import { coreCount, coreBay } from './estate-cores.js';
 import { compactIds } from '../render/compact.js';
 import { D, HAS_NEAR, groundY, proj, pairs, signedArea, rng, inPoly } from '../core/core.js';
 import SPECS from '../../assets/facades/specs.js';
+import './viale-specs.js';
 import { STYLE_FIX, ovestLook } from '../city/height-fix-ovest.js';
 import { NIGHT } from '../environment/daynight.js'; // [day/night] shared uniform: share of lit windows (0 by day)
 import { ZONES, zoneAt, floorsAt, applyDistrictHeights } from '../city/districts.js';
@@ -389,6 +391,12 @@ const STYLES = {
 const CORE_Z = new Set(['corso', 'roma', 'old', 'centro', 'kalsa', 'alberg']), TILE_KEYS = new Set(['bar', 'n19', 'res', 'low', 'lib', 'fish']);
 const COASTAL_Z = new Set(['sferra', 'arenella', 'acquasanta', 'tn', 'mondello', 'valdesi', 'marine', 'isola', 'capaci']);
 const VILLA_Z = { mondello: 0.6, valdesi: 0.55, sferra: 0.45, arenella: 0.45, acquasanta: 0.45, favorita: 0.55, uditore: 0.35, rigano: 0.35, periph: 0.3, vsr: 0.3, medaglie: 0.3, cepsga: 0.3, rural: 0.4, monreale: 0.5, isola: 0.4, capaci: 0.4, bellolampo: 0.35, marine: 0.3 };   // [rooftops] share of small houses with a tiled roof, by zone   // [rooftops] the historic core, and the styles that are tiled there
+const facadeTints = new Map();
+function facadeTint(hex) {
+  let tint = facadeTints.get(hex);
+  if (!tint) facadeTints.set(hex, tint = C(hex));
+  return tint;
+}
 const TPAL = new Map();   // the plaster palette of a town zone as colours, for the houses of a long street wall (oldHouses)
 const OLD_PAL = ['#ae6a52', '#b87258', '#a46048', '#cb9a86', '#c48c7a', '#c9a064', '#d0aa70', '#bf9158', '#d6bf84', '#dcc896', '#d2b672', '#dcd1ba', '#d6cbb4', '#bcb09c', '#aea492', '#d0a99c', '#a2745a', '#b5b8a4', '#e4dfd2', '#c29c70', '#8f8474', '#9a8c7c'].map(C);
 const BAND_RAILS = [['rail_s', 3], ['rail_g', .7], ['rail_m', 1]];   // the condo belt (Z.bands): solid parapets, glass, white aluminium; never the old iron lattices
@@ -763,6 +771,15 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           grade = Math.max(grade, groundY((a[0]+b[0])*.5, (a[1]+b[1])*.5));
       }
     }
+    // Divide the surveyed height between the entrance and upper floors.
+    // Keep the original storey and bay counts so balcony and window arrays
+    // still agree, including when the detail pass arrives much later.
+    if (B.block && stack === undefined && !villa && !hillside && F.nUp > 0) {
+      const ratio = S.nobile ? 1.28 : S.pwf ? 1.21 : 1.10;
+      const target = (yTop - lo) * ratio / (F.nUp + ratio);
+      if (target >= 3 && target <= 5.4)
+        F.g0 += Math.max(-.5, Math.min(.5, target - F.g0));
+    }
     if (villa || hillside) fitVillaFloors(F, yTop - lo, grade - lo);
     let yg = lo + F.g0;
     if (yg < hi + 1.6 && F.nUp > 0) yg = Math.min(hi + 1.6, yTop - 1);
@@ -799,6 +816,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         const so = (stack !== undefined ? 0.03 : 0) - grec; // stacked volumes sit 3 cm proud of the base mass parapet below them
         const x0 = ax + dx * t0 + nx * so, z0 = az + dz * t0 + nz * so, x1 = ax + dx * t1 + nx * so, z1 = az + dz * t1 + nz * so;
         const c0 = kc(t0), c1 = kc(t1), j0 = 0.95 + 0.1 * hh(x0, z0), j1 = 0.95 + 0.1 * hh(x1, z1);
+        if (B.block && stack === undefined && yb0 <= foot0 + .25) k0 *= B.footLight;
         gbuf.strip(x0, z0, x1, z1, yb0, yb1, yt0, yt1, u0 + uo, u1 + uo, v0, v1, k0 * c0 * j0, k0 * c1 * j1, k1 * c1 * j1, k1 * c0 * j0, nx, nz, lay, col);
       };
       if (E.fence && kind === 'street' && len > 8 && DET) {   // the estate plot's railing (see the set-back loop): one alpha quad per 6 m, plinth + hedge + iron bars in one layer
@@ -1591,12 +1609,28 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       else if (S.pwf && (!Z.elig || OLDZ.has(zone))) base = PAL.pw[b.c % PAL.pw.length].clone();   // post-war blocks in the old zones (and in the unclassified rest) take the 1950s to 80s render colours
       else if (key === 'church') base = PAL.church[b.c % PAL.church.length].clone();
       else { const list = isStone ? Z.stone : Z.plaster; base = new THREE.Color(list[b.c % list.length]); }
+      // Unmeasured house fronts borrow the district's render palette.
+      // A small sample cannot specify individual addresses. Mix rather
+      // than replace, and leave stone, brick, landmarks and schools alone.
+      const block = !spec && !OV && !osm && !brick && !isStone && !b.yb &&
+        !b.am && !SCHOOL_IDS.has(b.id) && !S.church && !S.ind && !S.ruin && !S.silo &&
+        (!b.t || /^(house|residential|detached|villa|apartments|yes|terrace)$/.test(b.t)) &&
+        area >= 36 && area <= 3500 && H0 >= 4 && H0 < 65 &&
+        facadeBlocks[Math.floor(cx / 256) * 256 + Math.floor(cz / 256)];
+      if (block && Z.plaster?.length) {
+        const colours = Z.plaster;
+        const local = block[2] || colours[(b.c + block[0]) % colours.length];
+        base.lerp(facadeTint(local), block[2] ? .46 : old ? .55 : .32);
+      }
       const grime = spec && spec.grime !== undefined ? spec.grime : Z.grime, gr = grime * r();
       const col = base.multiplyScalar(1.3 * (0.94 + 0.1 * r()) * (1 - 0.2 * gr));
       col.lerp(grey((col.r + col.g + col.b) / 3), 0.12 + 0.28 * gr + (old && !osm && !isStone ? 0.12 : 0));
       const stone = new THREE.Color(1, 1, 1).lerp(col, 0.3).multiplyScalar(1.15);
       const B = {
-        raw: b,
+        // Vertex shade at pavement level. Only narrow, enclosed blocks
+        // get a substantial falloff. The roof and the lights are unchanged.
+        raw: b, block,
+        footLight: block ? 1 - Math.min(.24, block[1] * .0035) * Math.min(1, block[0] / 13) : 1,
         S, r, ch: chunkOf(cx, cz), dc: dchunkOf(cx, cz, chunkOf(cx, cz)), col, stone, slab: stone.clone().multiplyScalar(0.92), iron: C('#24242a'), lv: Number(b.lv) || spec && spec.floors || nFl || 0,
         railAlt: S.railAlt && r() < 0.5 ? S.railAlt : null, up: S.up[(r() * S.up.length) | 0], nob: S.nob ? S.nob[(r() * S.nob.length) | 0] : null, greyRoof: S.church && r() < 0.35, roofK: 1,
         spec, self: b.split && rast === null ? b : undefined, parts2: b.split && rast === null && b.parts ? b.parts.map(q => ({ flat: q[0], pts: pairs(q[0]), rr: q[1] + shift })) : null, bp: spec && spec.walls ? pts0 : null, stoneWall: isStone, arch: !!b.yb,
@@ -1623,6 +1657,13 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         B.bands = Z.bands || 0;
         B.pr = [0, 1, 2].map(k => pick(B.bands ? (Z.redRail ? RED_RAILS : BAND_RAILS) : PW_RAILS, () => hh(cx * (0.9 + k * 0.37) + k, cz * (1.1 + k * 0.23) + 2.9 * k)));
         B.conc = new THREE.Color(0.78, 0.77, 0.74).lerp(col, 0.15);
+      }
+      if (block && S.pwf) {
+        // Deeper balconies on the broad apartment blocks, compact ones
+        // on low terraces. Stay within the style's existing depth limits.
+        const [min,max] = S.pwf.depth;
+        const scale = Math.max(0, Math.min(1, (H0 + block[0] - 14) / 28));
+        B.pdp = .45 * B.pdp + .55 * (min + (max - min) * scale);
       }
       if (old) { B.old = true; B.town = !!Z.town; B.bayK = 0.82 + 0.5 * hh(cx * 0.37, cz * 0.61); B.corn = Math.max(S.corn, 0.28) * (0.8 + 0.7 * hh(cx * 0.9, cz * 1.3)); B.balcP = key === 'res' ? 0.5 : key === 'low' ? 0 : 0.62; B.habH = Z.habH || null; }   // habH: a zone's own balcony habit of plain houses (the hill borgate and Belmonte Mezzagno: a balcony on most upper floors)
       B.upSide = spec ? B.up : old ? 'old_up' : B.up; if (!spec && B.upSide) B.upSide = UPGRP[B.upSide] || B.upSide;   // [side walls] plain windows, never the ashlar ones

@@ -37,6 +37,7 @@ import { slice, sliceOver } from '../core/slice.js';
 import { industrialHall, industrialUV } from '../buildings/industrial-lod.js';
 import { DOCK_ID, dockFaces } from './dock-lod.js';
 import { buildBuildingsIter, warmBuildings, rasterRoof, smoothOutline } from '../buildings/buildings.js';
+import { ROOF_PAIRS } from './reconstructed-heights.js';
 import { applyDistrictHeights, zoneAt } from './districts.js';
 import { roofTiledAt, COPPI_HEX } from './roof-want.js';   // the roof decision of the full-detail buildings, so the low ring shows the same roof
 import { ROOFS as ROOF_ON } from '../buildings/roofs.js';   // [rooftops] far tiles: the old town's roofs are coppi too
@@ -1453,12 +1454,16 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           d.streets.asphalt = (d.streets.asphalt || []).concat(d.signage.asphalt);
         }
         addCarParks(d, t.id);   // tarmac car parks round the Liceo Cannizzaro (src/city/roof-fix-aerial.js)
-        // The rounded shop is a wing of the adjoining palazzo. Keep the
-        // collision surface, low mesh and full façade at one roof height.
-        if (t.id === '0_0') {
-          const corner = d.buildings.find(b => b.id === 'w279882146');
-          const wing = d.buildings.find(b => b.id === 'w279883938');
-          if (corner && wing?.r != null) { corner.r = wing.r; corner.h = wing.r - corner.g; }
+        // Apply reviewed joins before collision, low and full geometry.
+        // Skip stale pairs if an older world tile was cached on the phone.
+        const joins = ROOF_PAIRS[t.id];
+        if (joins) for (const [id, wingId, roof, top, base, wingBase, n, m] of joins) {
+          const target = d.buildings.find(b => b.id === id);
+          const wing = d.buildings.find(b => b.id === wingId);
+          if (target?.r !== roof || wing?.r !== top || target.g !== base || wing.g !== wingBase ||
+              target.p.length !== n || wing.p.length !== m || target.split || wing.split || target.parts || wing.parts) continue;
+          target.r = top;
+          target.h = top - base;
         }
         t.data = d; stat.fetched++;
         dropTwins(d);   // before anything is built from it

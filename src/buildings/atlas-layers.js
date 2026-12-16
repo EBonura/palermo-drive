@@ -11,7 +11,7 @@ import { uniLayers } from './uni-facades.js';
 import { paintRoofKit } from './roof-kit.js';
 import { coppi, seamRoof, terraceJoints } from './roof-layers.js';
 import { coastalPainters, beachFront } from './coastal-layers.js';
-import { shutterDetail, sillRail, veranda, condenser, balconyScreen } from './upper-details.js';
+import { shutterDetail, sillRail, condenser, balconyScreen } from './upper-details.js';
 import { shopBay, spray } from './suburban-fronts.js';
 import { industrialPainters } from './industrial-layers.js';
 import { retailLayers } from './out-ovest-layers.js';
@@ -743,6 +743,17 @@ function parapet(g, r, top, cap) {
   ramp(0, 217, T, 39, '#52352400', '#52352433');
   for (let i = 0; i < 9; i++)
     ramp(4 + r() * 242, top + 13, 2 + r() * 8, 15 + r() * 91, '#72523722', '#72523700');
+  // Two precast panels between uprights. A chipped lower reveal,
+  // streaks from the coping and a vertical shadow at each expansion joint.
+  for (const x of [16, 144]) {
+    ramp(x, top + 13, 16, 193 - top, '#413f4091', '#413f4000', true);
+    box(x - 3, top + 13, 3, 193 - top, '#fffbea');
+    for (const u of [3, 12, 90])
+      ramp(x + u, top + 11, 4, 62 + u / 2, '#66524370', '#66524300');
+  }
+  box(0, 207, T, 7, '#5e5653');
+  box(0, 214, T, 5, '#f8f7e9');
+  ramp(0, 218, T, 38, '#cbc9c4', '#77736f');
   ramp(0, cap, T, 9, '#adada2', '#29282a');
   box(0, cap + 8, T, 3, '#373339');
   const step = top > 50 ? T / 10 : T / 2;
@@ -827,6 +838,17 @@ function pwFrame(g, r, pw = 17) {
     if (r() < .6) streak(g, x + pw / 2, T - 24 - 50, 56 + r() * 40, 4 + r() * 4, .2);
   }
   balconyBay(g, r, pw);
+  // The beam below each slab and the recessed plaster must read at
+  // driving distance, once each floor shrinks to only 20–30 pixels.
+  const { box, ramp } = tools(g);
+  ramp(pw, 0, T - 2*pw, 92, '#161d277e', '#161d2700');
+  ramp(0, 228, T, 28, '#fcf9e9', '#aaa9a6');
+  box(0, 234, T, 3, '#534c434a');
+  box(0, 250, T, 6, '#4d4945');
+  for (const x of [5, 17, 229, 242]) {
+    ramp(x, 232, 4, 18, '#6145296d', '#61452900');
+    ramp(x + 3, 0, 7, 71, '#342c2444', '#342c2400');
+  }
 }
 function sillStain(g, r, x, y, w, k = 1) {   // rain runs off a sill and leaves two or three dirty streaks below it, wider at the ends
   for (let i = 0; i < 3; i++) { const sx = x + (i === 1 ? .5 : i === 0 ? .08 : .92) * w + (r() - .5) * 6; streak(g, sx, y, (36 + r() * 70) * k, 5 + r() * 9, .13 + r() * .1); }
@@ -849,6 +871,37 @@ function pwBrick(g, r) {   // exposed facing brick (klinker) in running bond, a 
   g.fillStyle = '#d9d5ca'; g.fillRect(0, T - 24, T, 24); g.fillStyle = 'rgba(40,34,28,.3)'; g.fillRect(0, T - 24, T, 3);
   const gr = g.createLinearGradient(0, 0, 0, 30); gr.addColorStop(0, 'rgba(30,20,14,.28)'); gr.addColorStop(1, 'rgba(30,20,14,0)'); g.fillStyle = gr; g.fillRect(0, 0, T, 30);
 }
+// Zisa and the tram corridor (photo study zs22 / zw27). The sliders
+// often enclose the whole balcony, with a pale opaque apron, narrow
+// fanlights and overlapping aluminium tracks. Keep all this in one bay.
+function enclosedLoggia(g, service) {
+  const { box, ramp } = tools(g);
+  const trim = service ? '#acaa9f' : '#e3e6e3';
+  box(7, 15, 242, 217, '#363537');
+  ramp(12, 20, 232, 183, '#b8d0dd', '#344456');
+  // Behind one open pane: a deeply shadowed door, curtain and sill.
+  const gap = service ? 71 : 129;
+  box(gap, 63, 56, 131, '#182334');
+  ramp(gap + 3, 70, 27, 117, '#7d736d', '#443532', true);
+  for (let i = 0; i < 4; i++) {
+    const x = 12 + i * 58;
+    if (Math.abs(x - gap) > 4) {
+      const y = 87 + i * 6;
+      box(x, y, 58, 109 - i * 6, '#8a939678');
+      box(x, y + 1, 58, 5, '#dae9e976');
+      for (let j = 0; j < 2; j++) box(x + 6 + j*28, y + 10, 18, 39, '#212d3c76');
+      ramp(x, 63, 58, 130, '#deeffc42', '#24323e29', true);
+    }
+    box(x, 20, 6, 176, trim); box(x + 6, 20, 3, 176, '#303d47');
+    box(x + 2, 21, 1, 175, '#f7fffd');
+  }
+  box(11, 56, 234, 7, trim); box(11, 63, 234, 3, '#20313a');
+  box(11, 177, 234, 51, trim);
+  ramp(11, 182, 234, 44, '#555e61aa', '#eef1e526');
+  for (let x = 16; x < 243; x += 8) box(x, 183, 2, 43, '#53616071');
+  ramp(7, 15, 242, 29, '#101316ca', '#1c202300');
+}
+
 function pwWin(g, r, x, y, w, h, o = {}) {   // a flat's window or French window: frame set in the wall, glass, then tapparella, louvred shutters, curtain
   const fr = o.fr ?? 5, fc = o.frame || '#e4e0d4';
   // Recessed balcony doors sit deeper than the flat's smaller windows.
@@ -865,6 +918,13 @@ function pwWin(g, r, x, y, w, h, o = {}) {   // a flat's window or French window
   g.fillStyle = fc; g.fillRect(x - fr, y - fr, w + 2 * fr, h + 2 * fr);
   const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#34414f'); gr.addColorStop(1, '#10161e'); g.fillStyle = gr; g.fillRect(x, y, w, h);
   glazing(g, x, y, w, h, o.curt);
+  if (!o.ground) {
+    // Blue-grey sky over a dark lower pane, preserving night lights.
+    ramp(x, y, w, h * .79, '#a5c4dbca', '#7390af00');
+    box(x, y + h * .50, w, 4, '#bdd8e873');
+    ramp(x, y, 11, h, '#172331ac', '#1b252d00', true);
+    box(x + w - 4, y, 3, h, '#dff2ff79');
+  }
   g.fillStyle = fc; const n = o.leaves || 1; for (let i = 1; i < n; i++) g.fillRect(x + w * i / n - 1.5, y, 3, h);
   if (o.door) {
     box(x, y + h * .22, w, 3, fc);
@@ -880,7 +940,12 @@ function pwWin(g, r, x, y, w, h, o = {}) {   // a flat's window or French window
     tapp(g, x - 1, y - 2, w + 2, drop, o.blind);
     for (const u of [x - 2, x + w - 2]) frame(u, y - 3, 4, h + 3, '#9f9a8e');
     ramp(x, y, w, drop, '#18151052', '#ffffff00', true);
-    if (!o.ground) shutterDetail(g, x, y, w, Math.min(h, drop));
+    if (!o.ground) {
+      shutterDetail(g, x, y, w, Math.min(h, drop));
+      ramp(x, y, w, Math.min(drop, 24), '#261e1bbc', '#261e1b00');
+      box(x, y + drop - 6, w, 4, '#4a4844');
+      if (drop < h - 12) ramp(x, y + drop - 2, w, 13, '#101820b8', '#10182000');
+    }
     if (drop < h - 3) streak(g, x + w / 2, y + drop - 2, Math.min(h - drop, 24), w, .58);
   }
   if (o.perc) {
@@ -930,7 +995,7 @@ function pwLaundry(g, r, y, n = 5) {
     g.restore();
   }
 }
-const PWBL = ['#7f8588', '#7a5a3e', '#4d6a4e', '#8c8a80', '#6a4e3a'];   // tapparella colours: grey, brown, green, putty, dark brown
+const PWBL = ['#c5c2b7', '#948880', '#506960', '#cbc7bd', '#664e42'];   // tapparella colours: grey, brown, green, putty, dark brown
 const pwBl = r => PWBL[(r() * PWBL.length) | 0];
 const PWD = [   // bays with the balcony door
   (g, r) => { pwRender(g, r); pwWin(g, r, 62, 58, 132, 176, { door: 1, leaves: 3, blind: pwBl(r), down: .78 }); },
@@ -938,7 +1003,7 @@ const PWD = [   // bays with the balcony door
   (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, curt: .5, perc: r() < .5 ? 'w' : 'g', pst: 'open' }); },
   (g, r) => {   // Enclosed veranda with sliding aluminium glazing.
     pwRender(g, r);
-    veranda(g, glazing);
+    enclosedLoggia(g, false);
     windowBox(g, r, 181, 226, 1.25);
   },
   (g, r) => { pwRender(g, r); pwWin(g, r, 84, 58, 88, 176, { door: 1, leaves: 2, blind: pwBl(r), down: .2 }); pwLaundry(g, r, 128); },
@@ -961,7 +1026,7 @@ const PWW = [   // plain bays
   (g, r) => { pwRender(g, r); pwWin(g, r, 84, 86, 88, 112, { curt: .4, sill: 1 }); awnDrop(g, 70, 52, 116, 40 + r() * 50, ['#c9803a', '#4f7a5c', '#b8322e', '#d8c070'][(r() * 4) | 0]); },
   // Potted plants, a glazed service veranda, an iron guard and folding persiane.
   (g, r) => { pwRender(g, r); pwWin(g, r, 84, 70, 88, 118, { blind: pwBl(r), down: .35, sill: 1 }); windowBox(g, r, 106, 194); windowBox(g, r, 155, 194); },
-  (g, r) => { pwRender(g, r); veranda(g, glazing, true); },
+  (g, r) => { pwRender(g, r); enclosedLoggia(g, true); },
   (g, r) => {
     pwRender(g, r); pwWin(g, r, 64, 54, 128, 136, { leaves: 2, curt: .4, sill: 1 });
     windowBox(g, r, 149, 195, 1.4); sillRail(g, 56, 152, 144);

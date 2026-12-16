@@ -1,0 +1,31 @@
+// Run with tools/release/withbrowser.sh node tools/reconstruction/report.test-browser.mjs path/to/index.html
+import {createRequire} from 'node:module';
+import {pathToFileURL} from 'node:url';
+import assert from 'node:assert/strict';
+const p=createRequire(new URL('../build/package.json',import.meta.url))('puppeteer-core');
+const browser=await p.launch({executablePath:process.env.PD_CHROME});
+try {
+ const page=await browser.newPage(), errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ for(const width of [390,1366]){
+   await page.setViewport({width,height:844});
+   await page.goto(pathToFileURL(process.argv[2]).href);
+   assert.deepEqual(errors,[]);
+   const count=await page.evaluate(async()=>{
+     const select=document.querySelector('#choice');
+     if(!select.options.length || select.options.length!==document.querySelectorAll('circle').length)throw Error('Missing map locations');
+     for(let i=0;i<select.options.length;i++){
+       const prev=select.selectedIndex;
+       document.querySelector('#next').click();
+       if(select.selectedIndex!==(prev+1)%select.options.length) throw Error('Navigation');
+       await Promise.all([...document.images].map(img=>img.decode()));
+       if(document.body.scrollWidth>innerWidth)throw Error('Overflow '+select.value);
+     }
+     document.querySelector('circle').dispatchEvent(new MouseEvent('click'));
+     if(select.selectedIndex!==0)throw Error('Map link');
+     return select.options.length;
+   });
+   assert.deepEqual(errors,[]);
+   console.log(width,count,'locations OK');
+ }
+}finally{await browser.close()}

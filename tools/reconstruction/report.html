@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Palermo Drive · Street Atlas</title>
+<style>
+*{box-sizing:border-box}body{background:#10171b;color:#f5f0df;margin:auto;max-width:1720px;padding:2.7vw;font:16px/1.45 system-ui}header,nav,.bar,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}header{border-top:3px solid #ffac7e;padding:18px 0}header,b,figcaption,small{font:600 12px/1.6 ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase}header,small,a{color:#ffb289}nav{justify-content:start;gap:22px;font-size:14px;margin-bottom:24px}nav a{text-decoration:none}a:hover{text-decoration:underline}h1,h2,p{margin:0}h1{font-size:clamp(42px,5.6vw,98px);letter-spacing:-.065em;line-height:1}h2{font-size:clamp(24px,2.3vw,46px);letter-spacing:-.04em;line-height:1.1}p{max-width:69ch;color:#bac9c9;margin:13px 0}section{scroll-margin-top:16px;padding:24px 0;border-top:1px solid #394347}.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:24px;align-items:center}.numbers{display:flex;gap:3vw;margin:24px 0 8px}.numbers span{display:block;font-size:clamp(24px,2.6vw,44px);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.05em}b{color:#a4b9b9;letter-spacing:.02em}
+svg{width:100%;max-height:292px;background:#16252a;border-radius:6px}circle{cursor:pointer;stroke:#141f24;stroke-width:.05;fill:#ffac7e}circle:hover,circle:focus{stroke:white;stroke-width:.16;fill:white}circle.active{fill:#faf2c9;stroke:#ffac7e;stroke-width:.18}button,select{background:#202d32;border:1px solid #425358;color:#f5f0df;border-radius:4px;padding:10px 15px;font:inherit;cursor:pointer;max-width:100%}button[aria-pressed=true],button:hover{color:#141f24;background:#ffb289}select{width:min(100%,400px)}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}figure{margin:0;min-width:0}figcaption{padding:4px 0 8px;color:#d8ddd5}img{width:100%;aspect-ratio:16/9;display:block;object-fit:contain;background:#070d10}footer,details{font-size:14px;color:#bed0d1}details{border-top:1px solid #394347;padding:14px 0}summary{cursor:pointer;color:#f5f0df;font-size:16px}.wipe{position:relative;margin:12px auto;max-width:1130px}.wipe img+img{position:absolute;inset:0;clip-path:inset(0 0 0 var(--split,50%))}input{width:100%;accent-color:#ffac7e}.scroll{overflow:auto;max-height:440px}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}td,th{padding:10px 14px 10px 0;border-bottom:1px solid #394347}th{background:#10171b;position:sticky;top:0;color:#ffb289}#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:8px;margin:16px 0}#list button{text-align:left}
+@media(max-width:780px){body{padding:16px}.hero,.grid{grid-template-columns:1fr}.numbers{justify-content:space-between}svg{max-height:220px}.bar select{width:100%;order:3}.grid{gap:16px}nav{gap:12px}.hero{gap:4px}}
+</style>
+<header>Palermo Drive　/　Street atlas <span>Local build · Staging unchanged</span></header>
+<nav><a href="#overview">01　Coverage</a><a href="#views">02　Compare streets</a><a href="#perf">03　Driving tests</a><a href="#queue">04　Roof review</a></nav>
+<section id="overview" class="hero"><div><h1>Palermo at eye level</h1><div class="numbers" id="numbers"></div>
+<p>Via Roma has a hand-built corner. Elsewhere, the generator adjusts existing façades using local roof and footprint data. The photographs are separate references. Lenses, lighting and dates differ. The two game views share a camera.</p>
+<small id="headline"></small><div id="picks" class="bar" style="margin-top:16px;justify-content:start"></div></div><div><svg id="map" role="group" aria-label="Palermo with clickable camera positions"></svg><footer>Teal · 256 m cells with building profiles<span>Orange · photo locations</span></footer></div></section>
+<section id="views"><div class="bar"><button id="prev">← Previous</button><select id="choice" aria-label="Choose street"></select><button id="next">Next →</button></div>
+<div style="margin-top:24px"><small id="index"></small><h2 id="title"></h2></div>
+<div class="grid"><figure><figcaption>Street photograph</figcaption><a target="_blank"><img id="ref" alt="Street reference"></a></figure>
+<figure><figcaption>Before · staging</figcaption><a target="_blank"><img id="before" alt="Staging view"></a></figure>
+<figure><figcaption>After · local</figcaption><a target="_blank"><img id="after" alt="Local view"></a></figure></div>
+<footer><span><a id="credit" target="_blank" rel="noopener"></a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></span><span id="counts"></span></footer>
+<p id="note"></p>
+<details open><summary>Slide between the game builds</summary><div class="wipe"><img id="left" alt="Before"><img id="right" alt="After"><input id="slider" type="range" aria-label="Reveal staging on left"></div></details>
+<details><summary>All camera locations</summary><div id="list"></div></details></section>
+<section id="perf"><h2>Driving tests</h2><p id="result"></p><details><summary>Route results and method</summary><div class="scroll"><table><thead><tr><th>400 m route</th><th>FPS</th><th>P95 interval (ms)</th><th>Frames over 33.4 ms</th><th>Mean JS (ms)</th></tr></thead><tbody id="runs"></tbody></table></div><p><span id="order"></span> Chrome on an Apple M3 Mac with touch emulation, 896 × 414 at 2×, 3× CPU slowdown, MSAA off. Each pass covers 400 m in 25 seconds. This cannot measure heat or GPU limits on an iPhone. The stills use separate fixed cameras without moving traffic. Streaming and detail timing can change the triangle count in a single frame. Use the driving runs for performance comparisons.</p></details></section>
+<section id="queue"><h2>Roof review</h2><p id="pending"></p><details><summary>How the reconstruction works</summary><p>Surveyed heights and footprints → local profiles → façade proportions, balcony depth and colour → packaged game tiles. The build also assigns mapped shops to unambiguous walls. A separate photo review checks proposed roof changes before collision and both building models use the corrected height.</p><p>Each local profile uses at least five building height samples. Only cells with multiple colour references influence the palette. The map shows available profiles. Individual landmarks and existing custom façades keep their authored design. Only <span id="colours"></span> cells have enough independent colour samples to influence nearby façades.</p></details><details><summary>All flagged buildings</summary><div class="scroll"><table><thead><tr><th>OSM / survey ID</th><th>Tile</th><th>Height (m)</th><th>Reason</th></tr></thead><tbody id="flags"></tbody></table></div></details></section>
+<script>
+const {rows,cells,geo,tests}=/*DATA*/;
+const $=id=>document.getElementById(id), fmt=n=>n.toLocaleString('en-US');
+const summary=geo.summary;
+$('colours').textContent=cells.filter(c=>c[3]).length;
+$('numbers').innerHTML=[[summary.buildings,'Buildings scanned'],[cells.length,'Local profiles'],[rows.length,'Street views']].map(([n,l])=>'<div><span>'+fmt(n)+'</span><b>'+l+'</b></div>').join('');
+$('pending').textContent=summary.uniqueFlags+' possible height errors. '+summary.approved+' approved correction, '+summary.pending+' awaiting evidence. A low building next to a tall one can be intentional.';
+const map=$('map');
+const xs=cells.map(a=>a[0]),zs=cells.map(a=>a[1]);
+map.setAttribute('viewBox',[Math.min(...xs)-1,Math.min(...zs)-1,Math.max(...xs)-Math.min(...xs)+3,Math.max(...zs)-Math.min(...zs)+3].join(' '));
+map.innerHTML=cells.map(([x,z,p])=>'<rect x="'+x+'" y="'+z+'" width=".96" height=".96" fill="#6accbd" opacity="'+Math.min(1,.25+p/80)+'"/>').join('');
+const markers=[];
+function show(i){
+ const r=rows[i];$('choice').value=i;$('index').textContent=String(i+1).padStart(2,'0')+' / '+rows.length+'　 ·　'+r.date+'　 ·　'+(r.focus||'Street view');
+ $('title').textContent=r.name;
+ for(const k of ['ref','before','after']){
+ const src=r.id+(k==='ref'?'':'-'+k)+'.jpg';$(k).src=src;$(k).parentNode.href=src;
+ }
+ $('left').src=$('before').src;$('right').src=$('after').src;
+ $('credit').textContent='Mapillary · '+r.author;$('credit').href=r.url;
+ $('counts').textContent=fmt(r.a.triangles)+' → '+fmt(r.b.triangles)+' triangles　·　'+r.a.calls+' → '+r.b.calls+' draws';
+ $('note').textContent=r.note||'The two game cameras match. Street photographs have different lenses, lighting and capture dates.';
+ markers.forEach((m,j)=>m.classList.toggle('active',j===i));
+ history.replaceState(null,'','#'+r.id)
+}
+rows.forEach((r,i)=>{
+ const m=document.createElementNS(map.namespaceURI,'circle');m.setAttribute('cx',r.x/256);m.setAttribute('cy',r.z/256);m.setAttribute('r',.89);m.setAttribute('tabindex',0);m.setAttribute('role','button');m.setAttribute('aria-label',r.name);map.append(m);markers.push(m);
+ const go=()=>{show(i);$('views').scrollIntoView()};
+ m.onclick=go;m.onkeydown=e=>{if(e.key==='Enter')go()};
+ const title=document.createElementNS(map.namespaceURI,'title');title.textContent=r.name;m.append(title);
+ const btn=document.createElement('button');btn.textContent=r.name;btn.onclick=go;$('list').append(btn);
+ $('choice').add(new Option(r.name,i));
+});
+for(const [id,label] of [['ro20','Corner'],['zs14','Balconies'],['pt26','Trees'],['zs10','Missing walls']]){
+ const i=rows.findIndex(r=>r.id===id);if(i<0)continue;
+ const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>{show(i);$('views').scrollIntoView()};$('picks').append(btn);
+}
+$('choice').onchange=e=>show(+e.target.value);
+$('prev').onclick=()=>show((+$('choice').value+rows.length-1)%rows.length);
+$('next').onclick=()=>show((+$('choice').value+1)%rows.length);
+$('slider').oninput=e=>e.target.parentNode.style.setProperty('--split',e.target.value+'%');
+function add(id,items){const tr=$(id).insertRow();for(const s of items)tr.insertCell().textContent=s}
+$('order').textContent=tests[0]?.[3]?'Staging → local → staging repeat.':'Staging → local.';
+for(const [name,...runs] of tests)add('runs',[name,...runs[0].map((_,i)=>runs.map(r=>r[i]).join(' → '))]);
+const watch=tests.filter(([,a,b])=>b[0]<a[0]-1||b[1]>a[1]+2||b[2]>a[2]+5||b[3]>a[3]+1).map(t=>t[0]);
+$('headline').textContent=tests.length ? tests.length+' driving tests · '+watch.length+' flagged against first baseline' : 'Benchmarks pending';
+$('result').textContent=tests.length?(watch.length?'Recheck '+watch.join(', ')+' on mobile.':'No large drops in this run. Verify on a physical phone before release.'):'Waiting for the matched run.';
+for(const r of geo.candidates)add('flags',[r.id,r.tile,r.H.toFixed(1),r.review?'Reviewed · corrected':r.higher?'Shared wall with taller wing':'Below neighbouring roofs']);
+for(const a of document.querySelectorAll('nav a'))a.onclick=()=>{const target=document.querySelector(a.hash);if(target.tagName==='DETAILS')target.open=true};
+show(Math.max(0,rows.findIndex(r=>r.id===(location.hash.slice(1)||'ro20'))));
+</script></html>

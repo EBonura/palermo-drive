@@ -67,13 +67,24 @@ function matchTile(data) {
   return matched;
 }
 
+// The binary build resolves points while baking each tile. Attach the result
+// directly to its building so eviction, winding and ordering need no id table.
+// Unpacked development maps still use the identical matcher lazily.
+export function bakeShopFronts(data) {
+  for (const [building, matches] of matchTile(data)) building.shopFronts = matches;
+  data.shopsBaked = true;
+}
+
 // Only an exact contour edge can claim a point. Winding may be reversed
 // when the renderer normalises the footprint.
 export function shopsOnWall(data, building, ax, az, bx, bz) {
   if (!building || building.split || building.yb || !data.props) return null;
-  let tile = tiles.get(data);
-  if (!tile) tiles.set(data, tile = matchTile(data));
-  const matches = tile.get(building);
+  let matches = building.shopFronts;
+  if (!data.shopsBaked) {
+    let tile = tiles.get(data);
+    if (!tile) tiles.set(data, tile = matchTile(data));
+    matches = tile.get(building);
+  }
   if (!matches) return null;
   const p = building.p;
   let result = null;

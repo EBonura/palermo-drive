@@ -1,0 +1,38 @@
+import {validatePair,compareDrives} from './validation.mjs';
+// Build a portable, local QA page. The photos and geometry review list stay outside the game.
+import fs from 'node:fs';
+import path from 'node:path';
+import {facadeBlocks} from '../../src/buildings/facade-blocks.js';
+const [source,dir,results='data/reconstruction']=process.argv.slice(2);
+const read=f=>JSON.parse(fs.readFileSync(f,'utf8'));
+const qa=name=>read(path.join(results,name+'.json'));
+const geo=qa('geometry');
+const refs=read(source);
+if(!refs.length||new Set(refs.map(r=>r.id)).size!==refs.length)throw Error('Empty or duplicate views');
+const rows=[];
+for (const {file,...r} of refs) {
+  if(!/^[\w-]+$/.test(r.id) || !/^https:\/\/www\.mapillary\.com\/app\/\?pKey=\d+$/.test(r.url)) throw Error(r.id);
+  const shot=side=>path.join(dir,r.id+'-'+side);
+  if(!['before','after'].every(k=>fs.existsSync(shot(k)+'.jpg')&&fs.existsSync(shot(k)+'.json'))) throw Error('Missing pair '+r.id);
+  const a=read(shot('before')+'.json'),b=read(shot('after')+'.json');
+  validatePair(r,a,b);
+  fs.copyFileSync(file,path.join(dir,r.id+'.jpg'));
+  rows.push({...r,a,b});
+}
+const tests=[];
+if(fs.existsSync(path.join(results,'candidate.json'))){
+  const before=qa('staging'),after=qa('candidate');
+  tests.push(...compareDrives(before,after));
+  if(fs.existsSync(path.join(results,'baseline2.json'))){
+    const repeat=qa('baseline2');
+    if(repeat.ver!==before.ver)throw Error('Staging version changed');
+    compareDrives(before,repeat).forEach(([, ,values],i)=>tests[i].push(values));
+  }
+}
+const cells=Object.entries(facadeBlocks).map(([key,[,pct,rgb]])=>{
+ const x=Math.round(+key/256);return [x,+key-x*256,pct,!!rgb];
+});
+const template=fs.readFileSync(new URL('./report.html',import.meta.url),'utf8');
+const json=JSON.stringify({rows,cells,geo,tests}).replaceAll('<','\\u003c');
+fs.writeFileSync(path.join(dir,'index.html'),template.replace('/*DATA*/',()=>json));
+console.log(rows.length,'paired views,',tests.length,'drives');

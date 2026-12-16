@@ -1,3 +1,4 @@
+import { surveyCanopy, fitSurveyTree } from './survey-canopy.js';
 import { facesForoMedian, isForoRow, foroPalm, furnishForoRow } from './foro-street.js';
 import { scaleaGardens } from './scalea.js';
 import { hasGarden, gardenPlant } from './garden-plants.js';
@@ -2836,6 +2837,13 @@ function* generate(S, BUD) {
       if (it.kd === 'fruit') {   // a CTR orchard symbol stands for a few trees of the grove (the Conca d'Oro citrus, the olive and almond orchards of the hills): a short irregular row of four
         for (const [dx, dz] of [[0, 0], [6.5, 2], [-4.5, 6], [2.5, -6.5]]) { const x = it.x + dx, z = it.z + dz, sq = treeSpec(x, z, it); placeTree(x, z, sq.m, 0.85, sq.t); }
         continue;
+      }
+      const survey = !it.ge && !it.sp && surveyCanopy(it.x,it.z);
+      if (survey) {
+        const local = rng(S.seed3 + Math.round(it.x*31 + it.z*17));
+        if (fitSurveyTree(it.x,it.z,survey,
+          (x,z) => onCrossing?.(x,z) || noPlants?.(x,z) || hushed(x,z) || inChannel?.(x,z),
+          (x,z,kind,size) => placeTree(x,z,kind,size,null,false,(a,b)=>a+local()*(b-a)))) continue;
       }
       const sp = treeSpec(it.x, it.z, it), kd = sp.m, isPalm = kd.startsWith('palm');
       const cs = it.r ? (isPalm && it.h ? Math.max(0.6, Math.min(1.6, it.h / (SPECS[kd] ? SPECS[kd].H : 9))) : Math.max(0.55, Math.min(2.4, it.r / (SPECS[kd] ? SPECS[kd].crown : 2.7)))) : 0.95;
