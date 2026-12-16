@@ -1,3 +1,4 @@
+import { romaCorner } from './roma-procida.js';
 import { shopsOnWall } from './shop-matches.js';
 // Buildings: facade styles, ground floors, balconies, cornices, rooftops. Owned by the facades/buildings work.
 //
@@ -814,24 +815,6 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         bm = bpEdge(ax, az, bx, bz);
         if (bm) { const w = B.spec.walls[bm.i]; if (w) W = { ...sp, ...w }; }
       }
-      // Via Roma's round corner is eleven short chords. Carry the shop
-      // and piano nobile UVs across them instead of painting eleven blind walls.
-      if (B.romaCorner && len < 2 && stack === undefined) {
-        const u = (E.index + 1) / 3 - uo + 1, split = lo + (yTop - lo) * .52;
-        col = C('#e1d6c5');
-        strip(0, 1, foot0, foot1, split, split, 0, 1, L.pwg, .71, .98, u, u + 1 / 3);
-        strip(0, 1, split, split, yTop, yTop, 0, 1, L.ost_nob, .96, .84, u, u + 1 / 3);
-        if (parH > 0) strip(0, 1, yTop, yTop, roofY, roofY, 0, parH / 4, L.blank, .88, 1, u, u + 1 / 3);
-        // Project radially so neighbouring pieces share their endpoints.
-        for (const [y, scale] of [[split, 1.055], [yTop, 1.13]]) {
-          const x0 = 266.5 + (ax - 266.5) * scale, z0 = 96.8 + (az - 96.8) * scale;
-          const x1 = 266.5 + (bx - 266.5) * scale, z1 = 96.8 + (bz - 96.8) * scale;
-          gbuf.q([x0,y-.14,z0,0,0,.7], [x1,y-.14,z1,1,0,.7], [x1,y+.08,z1,1,1,1], [x0,y+.08,z0,0,1,1], nx,0,nz,L.blank,col);
-          gbuf.q([ax,y-.14,az,0,0,.5], [bx,y-.14,bz,1,0,.5], [x1,y-.14,z1,1,1,.7], [x0,y-.14,z0,0,1,.7], 0,-1,0,L.blank,col);
-          gbuf.q([x0,y+.08,z0,0,0,1], [x1,y+.08,z1,1,0,1], [bx,y+.08,bz,1,1,1], [ax,y+.08,az,0,1,1], 0,1,0,L.blank,col);
-        }
-        return;
-      }
       if ((kind === 'party' && !S.silo || len < 2.6 && !S.silo) && S.church && yTop - Math.min(foot0, foot1) > 12) {   // a church wall nobody fronts: pilastered nave wall with the cornice and the clerestory window at the top (it is what shows over the roofs round it)
         const yc = yTop - 6.4, lo = Math.min(foot0, foot1);
         strip(0, 1, foot0, foot1, yc, yc, 0, (yc - lo) / 6.4, L.ch_mid, 0.72, 0.97, 0, len / 5);
@@ -1543,6 +1526,10 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
     for (const b of data.buildings) {
       if (ctx.skip.has(b.id) || dupIds.has(b.id)) continue;
       if (sliceOver()) yield;
+      if (b.id === 'w279882146' && b.p.length === 24) {
+        if (BASE) romaCorner(chunkOf(266.5,96.8), b, LID, C, groundY(266.5,92.7), boxAt);
+        continue;
+      }
       const r = rng(b.c * 7919 + 13);
       const solids = [];
       const pts0 = pairs(b.p);
@@ -1609,7 +1596,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       col.lerp(grey((col.r + col.g + col.b) / 3), 0.12 + 0.28 * gr + (old && !osm && !isStone ? 0.12 : 0));
       const stone = new THREE.Color(1, 1, 1).lerp(col, 0.3).multiplyScalar(1.15);
       const B = {
-        raw: b, romaCorner: b.id === 'w279882146',
+        raw: b,
         S, r, ch: chunkOf(cx, cz), dc: dchunkOf(cx, cz, chunkOf(cx, cz)), col, stone, slab: stone.clone().multiplyScalar(0.92), iron: C('#24242a'), lv: Number(b.lv) || spec && spec.floors || nFl || 0,
         railAlt: S.railAlt && r() < 0.5 ? S.railAlt : null, up: S.up[(r() * S.up.length) | 0], nob: S.nob ? S.nob[(r() * S.nob.length) | 0] : null, greyRoof: S.church && r() < 0.35, roofK: 1,
         spec, self: b.split && rast === null ? b : undefined, parts2: b.split && rast === null && b.parts ? b.parts.map(q => ({ flat: q[0], pts: pairs(q[0]), rr: q[1] + shift })) : null, bp: spec && spec.walls ? pts0 : null, stoneWall: isStone, arch: !!b.yb,

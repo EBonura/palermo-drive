@@ -1,6 +1,10 @@
 // Plaster colours read off street photos, building by building (the outskirts pass, December 2026): OSM id -> colour, used like an OSM building:colour (src/buildings/buildings.js).
 // Each entry names the photo it was read from (Mapillary image id), so it can be checked again. Colours are albedo, like the zone palettes of src/city/districts.js.
 export const PHOTO_COL = {
+  // Via Roma from the Procida crossing, pale limestone and warm render (2098460533640389).
+  'r4779697.0': '#e1dacd',
+  w279882967: '#ded5c5',
+  w279883938: '#dfd1c0',
   'r2071045.0': '#ecc4b8',   // Ospedale dei Bambini: a peach plaster front (Mapillary 488981212444419, Via dei Cantieri side)
   w80717352: '#b8c392',   // Brancaccio, the six-storey block on the corner of the forecourt: sage green with white parapets (1954059548092071, 144532240980506)
   // Borgo Nuovo

@@ -3130,9 +3130,10 @@ function* generate(S, BUD) {
       }
       const length = zebraLengthForRoad(mappedRoad);
       const fragments = [];
+      const wearScale = Math.abs(cx-266.2)<.5 && Math.abs(cz-82.3)<.5 ? .53 : 1;
       const emit = (corners, bar) => {
         const [shade, color] = wear[bar] || [1, col];
-        zb.face(color, corners, shade);
+        zb.face(color, corners, shade * wearScale);
       };
       const bars = paintZebraCrossing({ x: cx, z: cz, tx, tz, e1, e2 }, {
         groundY, paintable, length,
@@ -3958,9 +3959,13 @@ function* generate(S, BUD) {
         }
       });
     }
+    if (inBounds(269.8,91.8) && !road(269.8,91.8) && !occHit(269.8,91.8,.4)) {
+      put('candelabra',269.8,gy(269.8,91.8),91.8,0,1.55);
+      occAdd(269.8,91.8,.4);
+    }
     // Scooters at the foot of the rounded shopfront, off the crossing.
     for (let i = 0; i < 3; i++) {
-      const x = 267.55 + i * .85, z = 91.35 + i * .32;
+      const x = 264.7 + i * .82, z = 91.8 - i * .46;
       if (!inBounds(x,z) || inB(x,z) || road(x,z) || occHit(x,z,.42)) continue;
       put('scooter', x, gy(x,z), z, -.25 + i * .22, 1, C(['#343434','#37566d','#6a2721'][i]));
       occAdd(x,z,.43);
@@ -3976,7 +3981,7 @@ function* generate(S, BUD) {
       baskets.push({x,z});
       return true;
     };
-    for (const [x,z] of [[227.7,-48],[246,32],[-748,-1520]]) {
+    for (const [x,z] of [[269.5,90.8],[227.7,-48],[246,32],[-748,-1520]]) {
       if (inBounds(x,z) && addBasket(x,z)) continue;
       if (!inBounds(x,z)) continue;
       const nr = nearRoad(x,z,12);
@@ -4719,6 +4724,15 @@ function* generate(S, BUD) {
       }
     }
 
+    // East kerb opposite the three shop bays. Use the same crown spacing
+    // checks as the rest of the avenue, including the survey tree register.
+    const procidaTree = rng(S.seed3 + 1943);
+    for (const z of [86,95,104,113,122]) {
+      const x = 275.5 + .39*(z-90.9) + 7.5;
+      if (!inBounds(x,z) || road(x,z) || inB(x,z) || nearWall(x,z,1.1) ||
+          occHit(x,z,.45) || treePts.some(q=>hyp2(q[0]-x,q[1]-z)<5)) continue;
+      placeTree(x,z,'holm',.76,null,false,(a,b)=>a+procidaTree()*(b-a));
+    }
     // Small pruned crowns on Via Roma. Measure the pavement edge rather
     // than the traffic lane so the trunks stay clear of buses and shops.
     const romaRandom = rng(S.seed3 + 1381), romaRange = (a, b) => a + romaRandom() * (b - a);
@@ -4739,10 +4753,8 @@ function* generate(S, BUD) {
             const x = cx + nx * (e + .88), z = cz + nz * (e + .88);
             if (nearWall(x,z,1.35) || !inBounds(x,z) || treePts.some(q => hyp2(q[0]-x,q[1]-z)<5)) continue;
             if (x > 262 && x < 270 && z > 80 && z < 94) {
-              if (!road(x,z) && !occHit(x,z,.35)) {
-                put('candelabra', x, gy(x,z), z, 0, 1.32);
-                occAdd(x,z,.4);
-              }
+              // This corner has a lamp and a street bin in place of a tree.
+              continue;
             } else placeTree(x,z,'holm',.7,null,false,romaRange);
           }
         }

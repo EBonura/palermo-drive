@@ -1453,6 +1453,13 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           d.streets.asphalt = (d.streets.asphalt || []).concat(d.signage.asphalt);
         }
         addCarParks(d, t.id);   // tarmac car parks round the Liceo Cannizzaro (src/city/roof-fix-aerial.js)
+        // The rounded shop is a wing of the adjoining palazzo. Keep the
+        // collision surface, low mesh and full façade at one roof height.
+        if (t.id === '0_0') {
+          const corner = d.buildings.find(b => b.id === 'w279882146');
+          const wing = d.buildings.find(b => b.id === 'w279883938');
+          if (corner && wing?.r != null) { corner.r = wing.r; corner.h = wing.r - corner.g; }
+        }
         t.data = d; stat.fetched++;
         dropTwins(d);   // before anything is built from it
         roughShore(d);   // the Costa Sud's beach and park polygons become dry ground (src/city/rough-shore.js)

@@ -1,3 +1,4 @@
+import { romaBay } from './roma-procida.js';
 // The painters of the buildings' wall atlas: every layer of it (facades, roofs, railings, the weathering noise) drawn with canvas 2D on a 256 px tile, and the groups of variant layers the building shader picks
 // from. No THREE, no game data and no DOM beyond document.createElement('canvas'), so the same file runs on the main thread (src/buildings/buildings.js) and in a pool worker (src/buildings/atlas-task.js, src/workers/work-pool.js: the worker
 // gives itself a document that makes OffscreenCanvas). Every layer is seeded by its index (paintLayer): the same pixels come back wherever it is drawn.
@@ -1780,3 +1781,6 @@ GROUP_SPAN.push([LID.res_a, 3]);
 GROUPS.push('villa_windows');
 
 fitting('sperone', paintSperone);
+
+fitting('procida_shop', (g,r) => romaBay(g,r,true));
+fitting('procida_upper', (g,r) => romaBay(g,r,false));
