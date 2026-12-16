@@ -379,10 +379,35 @@ layer('g_shop_s', (g, r) => {
   g.fillStyle = '#c6bda7'; g.fillRect(14, 240, 228, 16);
   dado(g, 30, .3);
 });
+// Via Roma: a dark inset behind a thin metal bead and the pale stone
+// threshold. Keep the reflection above merchandise, just under the fascia.
+function shopGlass(g, x, y, w, h) {
+  const {box, ramp} = tools(g);
+  ramp(x, y, w, 18, '#20191480', '#20191400');
+  box(x, y, 4, h, '#12192252');
+  box(x + w - 2, y, 2, h, '#eadcc37a');
+  box(x - 1, y, 1.5, h, '#faf3e4ad');
+  box(x, y + h - 4, w, 4, '#17181c7d');
+  box(x, y + h, w, 2, '#d7c7abcc');
+  if (w > 60) {
+    box(x, y + 22, w, 3, '#201f20ad');
+    box(x, y + 21, w, 1, '#f5e6cda6');
+    box(x + 6, y + 12, w * .32, 2, '#fff6d9a6');
+  }
+}
 function store(type) {
   return (g,r) => {
     plaster(g,r,'#e1d8c4',{peel:0});
     shopfront(g,r,type);
+    if (type === 'bottega' || type.startsWith('mk_')) return;
+    const top = type === 'shop_o' || type === 'bar' ? 85 : 77;
+    for (const x of [29, 102]) shopGlass(g, x, top, 70, 222 - top);
+    shopGlass(g, 184, top, 42, 219 - top);
+    const { box, ramp } = tools(g);
+    box(15, 69, 3, 166, '#362d2570');
+    box(238, 69, 2, 166, '#fff5d7ad');
+    ramp(12, 236, 232, 7, '#eee3c9', '#9f9587');
+    box(12, 243, 232, 2, '#52483f');
   };
 }
 layer('g_shop_o',store('shop_o'));

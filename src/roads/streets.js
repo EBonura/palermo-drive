@@ -385,6 +385,7 @@ const CAR_W = { motorway: 8, motorway_link: 4.5, trunk: 9, trunk_link: 4.5, prim
   tertiary: 8, tertiary_link: 4.5, unclassified: 6, residential: 5.5, living_street: 4.5, service: 3.5 };
 const EDGE_LINED = new Set(['motorway', 'trunk', 'primary', 'motorway_link', 'trunk_link', 'primary_link', 'secondary', 'secondary_link']);
 const EDGE_IF_FAST = new Set(['tertiary', 'tertiary_link', 'unclassified']);   // these too when OSM gives them a limit of 50 or more
+const BUS_PAINT = new THREE.Color('#e9ac38');
 const PAINT = new THREE.Color('#dedbd0');
 const CENTRO_MAIN = new Set(['primary', 'secondary', 'tertiary']);
 const TOWNS = new Set(['villabate', 'belmonte', 'capaci']);   // towns outside Palermo inside the map (see oldTown)
@@ -493,14 +494,14 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     return true;
   };
   const P = [], N = [], Cc = [], indices = [];
-  const quad = (x0, z0, x1, z1, hw, shade) => paintRoadStrip(x0, z0, x1, z1, hw, groundY, 0.035, corners => {
+  const quad = (x0, z0, x1, z1, hw, shade, color = PAINT) => paintRoadStrip(x0, z0, x1, z1, hw, groundY, 0.035, corners => {
     // Both triangles have the same paint and normal. Share the diagonal
     // vertices without welding neighbouring strokes of different wear.
     const i = P.length / 3;
     for (const p of corners) {
       P.push(...p);
       N.push(0, 1, 0);
-      Cc.push(PAINT.r * shade, PAINT.g * shade, PAINT.b * shade);
+      Cc.push(color.r * shade, color.g * shade, color.b * shade);
     }
     indices.push(i, i+1, i+2, i, i+2, i+3);
   });
@@ -558,6 +559,28 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
   let n = 0;
   for (let id = 0; id < roads.length; id++) {
     const r = roads[id], w = cw(r);
+    // Maqueda's two faded strips border the pedestrian corridor. Keep the
+    // paint on asphalt and leave the Quattro Canti crossing clear.
+    if (amask && !r.tn && !r.br && r.n === 'Via Maqueda' && r.k === 'pedestrian') {
+      const p = r.p;
+      let a = 0;
+      for (let j = 2; j < p.length; j += 2) {
+        const dx = p[j] - p[j - 2], dz = p[j + 1] - p[j - 1], len = Math.hypot(dx, dz);
+        if (!len) continue;
+        const tx = dx / len, tz = dz / len;
+        for (; a < len; a += 2.6) {
+          const x = p[j - 2] + tx * a, z = p[j - 1] + tz * a;
+          if (Math.abs(z) < 35 || Math.abs(z) > 460 || !clear(x, z, id, 1)) continue;
+          for (const off of [-1.9, 1.9]) {
+            const u = x - tz * off, v = z + tx * off, endX = u + tx * 1.3, endZ = v + tz * 1.3;
+            if (amask(u, v) && amask(endX, endZ)) quad(u, v, endX, endZ, 0.065, 0.62);
+          }
+        }
+        a -= len;
+      }
+      if (sliceOver()) yield;
+      continue;
+    }
     const roundabout = r.j === 'roundabout';
     const markedRing = roundabout && r.o && r.l >= 2 && r.l <= 4;
     if (!w || r.tn || r.br || (roundabout && !markedRing) || w < 5.5 || r.p.length < 4) continue;
@@ -621,7 +644,7 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     const freeAt = a => { const i = Math.min(m - 1, Math.max(0, Math.round((a - S[0].a) / SAMPLE))); return !blocked[i]; };
     // f across the carriageway; mode 'dash' | 'solid' | 'centre' (dashed, solid for the last APPROACH m before a junction)
     const openAt = a => !fastOpen || fastOpen[Math.min(m - 1, Math.max(0, Math.round((a - S[0].a) / SAMPLE)))];
-    const line = (f, mode, hw, onlyOpen, lateral = 0) => {   // onlyOpen: a solid line only where a lane is a fast road
+    const line = (f, mode, hw, onlyOpen, lateral = 0, shade, color) => {   // onlyOpen: a solid line only where a lane is a fast road
       const a0 = S[0].a, a1 = S[m - 1].a;
       if (mode === 'solid') {   // continuous in 3 m pieces so solid lines follow curves and slopes cleanly
         for (let a = a0; a < a1 - 0.6; a += 3) {
@@ -629,7 +652,7 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
           if (onlyOpen && !(openAt(a) && openAt(b))) continue;
           if (bareAt((a + b) / 2)) continue;
           const p = pos(a, f, lateral), q = pos(b, f, lateral);
-          quad(p[0], p[1], q[0], q[1], hw, 0.8 + 0.2 * rng());
+          quad(p[0], p[1], q[0], q[1], hw, shade ?? (0.8 + 0.2 * rng()), color);
         }
         return;
       }
@@ -662,7 +685,15 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     const oldTown = zn === 'monrealeOld' || (!!r.o && (r.w || 0) <= 8 && TOWNS.has(zn));
     const bareStreet = (UNLINED.has(r.k) || oldTown) && !r.l && !markedRing;
     if (bareStreet) { /* no centre line, no dividers */ }
-    else if (r.o) {
+    else if (!roundabout && r.o && r.n === 'Via della Libertà' && r.k === 'tertiary' && wide === 3 && r.p[1] >= -1500 && r.p[1] < -1050) {
+      // Central carriageway towards Politeama. The yellow stripe runs
+      // outside the white, at a fixed separation even as the lanes widen.
+      for (const side of [-1, 1]) {
+        const f = 0.5 + side / 6;
+        line(f, 'solid', 0.066, false, 0, 0.72);
+        line(f, 'solid', 0.13, false, -side * 0.28, 0.82, BUS_PAINT);
+      }
+    } else if (r.o) {
       const count = markedRing ? r.l : wide;
       for (let i = 1; i < count; i++) line(i / count, 'dash', 0.075);
     } else if (w >= 11 && r.l >= 4 && r.l <= 8 && r.l % 2 === 0) {
@@ -674,6 +705,10 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     } else if (w >= 11) {
       line(0.5, 'solid', 0.09);
       line(0.25, 'dash', 0.075); line(0.75, 'dash', 0.075);
+    } else if (r.n === 'Via Principe di Scalea' && r.p[1] < -9000 && r.p[1] > -9300) {
+      // Twin lines along the villas, one stripe more weathered.
+      line(0.5, 'solid', 0.065, false, 0.15, 0.58);
+      line(0.5, 'solid', 0.065, false, -0.15, 0.8);
     } else {
       line(0.5, 'centre', 0.075);   // two lanes: dashed white centre line, solid on the way to a junction
     }

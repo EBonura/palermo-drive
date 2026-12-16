@@ -1,3 +1,4 @@
+import { shopsOnWall } from './shop-matches.js';
 // Buildings: facade styles, ground floors, balconies, cornices, rooftops. Owned by the facades/buildings work.
 //
 // One 2D-array texture holds every facade/roof tile (painted procedurally below). Walls are emitted as
@@ -328,6 +329,8 @@ const C = c => new THREE.Color(c);
 const SHUTTERS = ['#446253','#344b48','#75543e','#526972','#5b6345'].map(c=>C(c));
 const SHADES = ['#982f29','#215950','#dba748','#3d5363','#ac502e'].map(c=>C(c));
 const HEM = C('#f6dead'), POT = C('#b75a38'), LEAF = C('#49632c'), FLOWER = C('#da335c');
+const MAQUEDA_WHOLE = new Set(['w279881871', 'w279887030', 'w279883238']);
+const CENTRO_PLASTER = ['#ded6c9', '#cec7bc', '#f1e0bd', '#d1b69c', '#ebe7df'].map(C);
 const CANOPY_GLASS = C('#8aa1ac');   // the glass of an entrance canopy (ocanopy)
 const PAL = {
   bar: ['#c2a878', '#b9a185', '#c9b087', '#bfa27a', '#cdb892', '#b49a72', '#d0b88c', '#c9a58a', '#d4b894'].map(C),
@@ -405,7 +408,7 @@ const TOWN_GROUND = {
   minor: [['g_garage', 3.6], ['g_door2', 2.8], ['og_door', 1.2], ['og_low', 1.2], ['g_shop_s', .4]],
 };
 const SHOP_SIGNS = {g_bar:'blade_bar',g_pane:'blade_pane',g_tabacchi:'blade_tabacchi',g_farm:'blade_farm'};
-const SHOP_REVEALS = new Set(['g_shop_s','g_shop_o','pw_shop','og_shop','g_bar','g_tabacchi','g_farm','g_pane','g_bottega']);
+const SHOP_REVEALS = new Set(['pwg_0','pwg_1','pwg_2','pwg_3','g_shop_s','g_shop_o','pw_shop','og_shop','g_bar','g_tabacchi','g_farm','g_pane','g_bottega']);
 const REPEATABLE = new Set(['pwg', 'og_door', 'og_shop', 'og_low', 'g_shop_s', 'g_shop_o', 'g_win', 'pw_shop', 'g_garage', 'ch_low', 'ch_base', 'blank_g', 'ind_a', 'silo', 'ruin_wall', 'zen_g', 'bch_a', 'g_mk_a', 'g_mk_b', 'g_mk_c', 'g_sub']);
 
 // =====================================================================================
@@ -495,6 +498,7 @@ function* buildLookupsIter(data = D, skip = null) {
 const RASTER = new WeakMap();
 export function rasterRoof(b) {   // the roof (lidar frame, as b.r) a raster-split building stands at, or null when it keeps its parts
   if (!b.split || !b.parts || !b.parts.length || !SIDEW) return null;
+  if (MAQUEDA_WHOLE.has(b.id)) return b.r;
   if (RASTER.has(b)) return RASTER.get(b);
   let n = 0, short = 0; const hs = [];
   for (const [poly, rr] of b.parts) {
@@ -787,7 +791,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       let col = B.col, stoneC = B.stone, slabC = B.slab, hs = null, nb = 0, bts = null; const L = LID;
       const bt = i => bts ? bts[i] : i / nb;   // where bay i starts along the wall, as a share of its length   // col, stoneC, slabC: the house being emitted (an old-town front is several houses, below)
       const kc = t => (t === 0 && E.reflexA) || (t === 1 && E.reflexB) ? 0.86 : 1;
-      const uo = B.uo + (Math.abs(Math.floor(ax * 3 + az * 7)) % 37);   // every wall starts at another bay of the layer groups
+      let uo = B.uo + (Math.abs(Math.floor(ax * 3 + az * 7)) % 37);   // every wall starts at another bay of the layer groups
       let grec = 0;   // pilotis: how far the ground-floor wall stands back from the facade line (set around the ground runs)
       const strip = (t0, t1, yb0, yb1, yt0, yt1, v0, v1, lay, k0, k1, u0, u1) => {
         if (!BASE) return;   // only the base pass writes wall strips
@@ -809,6 +813,24 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       if (B.spec && B.spec.walls) {
         bm = bpEdge(ax, az, bx, bz);
         if (bm) { const w = B.spec.walls[bm.i]; if (w) W = { ...sp, ...w }; }
+      }
+      // Via Roma's round corner is eleven short chords. Carry the shop
+      // and piano nobile UVs across them instead of painting eleven blind walls.
+      if (B.romaCorner && len < 2 && stack === undefined) {
+        const u = (E.index + 1) / 3 - uo + 1, split = lo + (yTop - lo) * .52;
+        col = C('#e1d6c5');
+        strip(0, 1, foot0, foot1, split, split, 0, 1, L.pwg, .71, .98, u, u + 1 / 3);
+        strip(0, 1, split, split, yTop, yTop, 0, 1, L.ost_nob, .96, .84, u, u + 1 / 3);
+        if (parH > 0) strip(0, 1, yTop, yTop, roofY, roofY, 0, parH / 4, L.blank, .88, 1, u, u + 1 / 3);
+        // Project radially so neighbouring pieces share their endpoints.
+        for (const [y, scale] of [[split, 1.055], [yTop, 1.13]]) {
+          const x0 = 266.5 + (ax - 266.5) * scale, z0 = 96.8 + (az - 96.8) * scale;
+          const x1 = 266.5 + (bx - 266.5) * scale, z1 = 96.8 + (bz - 96.8) * scale;
+          gbuf.q([x0,y-.14,z0,0,0,.7], [x1,y-.14,z1,1,0,.7], [x1,y+.08,z1,1,1,1], [x0,y+.08,z0,0,1,1], nx,0,nz,L.blank,col);
+          gbuf.q([ax,y-.14,az,0,0,.5], [bx,y-.14,bz,1,0,.5], [x1,y-.14,z1,1,1,.7], [x0,y-.14,z0,0,1,.7], 0,-1,0,L.blank,col);
+          gbuf.q([x0,y+.08,z0,0,0,1], [x1,y+.08,z1,1,0,1], [bx,y+.08,bz,1,1,1], [ax,y+.08,az,0,1,1], 0,1,0,L.blank,col);
+        }
+        return;
       }
       if ((kind === 'party' && !S.silo || len < 2.6 && !S.silo) && S.church && yTop - Math.min(foot0, foot1) > 12) {   // a church wall nobody fronts: pilastered nave wall with the cornice and the clerestory window at the top (it is what shows over the roofs round it)
         const yc = yTop - 6.4, lo = Math.min(foot0, foot1);
@@ -847,6 +869,18 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         // A house is 10 to 24 m of wall with its own plaster colour, bay width, storey count (when the storey height stays in range), cornice and balcony habit; the strips below are laid per house.
         hs = B.old && kind === 'street' ? oldHouses(E, B, S, len, nUp, yTop - yg, nb) : null;
         if (hs) { nb = hs.nb; bts = hs.bts; }
+        // Restrict to the two photographed stretches, facing the street axis.
+        const mz = (az + bz) * .5, offset = 15.7 + .51 * mz - (ax + bx) * .5;
+        const maqueda = !B.spec && kind === 'street' && ((mz > 205 && mz < 345) || (mz < -255 && mz > -405))
+          && Math.abs(ux - .51 * uz) < .16 && offset * nx > 2 && Math.abs(offset) < 11;
+        const mx = (ax + bx) * .5;
+        const cassaro = !B.spec && kind === 'street' && mx > 50 && mx < 195 &&
+          Math.abs(mz + .513 * mx - 13.7) < 10 && Math.abs(uz + .513 * ux) < .16;
+        if ((maqueda || cassaro) && hs) for (const h of hs.h) {
+          const tone = Math.floor(hh(ax + h.i0, az) * CENTRO_PLASTER.length);
+          h.col = h.col.clone().lerp(CENTRO_PLASTER[tone], .76);
+          if (cassaro || h.bal === 'none') h.bal = 'nob';
+        }
         const upT = W.up || B.up, nobT = W.nob || B.nob || 'n19_nob', gmode = W.ground;
         const cores = S.alt && !W.up && !W.bl && nUp > 0 && upT === 'zen_up' &&
           hh(ax * 0.77 + 3, az * 1.31) < S.altP ? coreCount(nb) : 0;
@@ -867,6 +901,10 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           for (let i = 0; i < nb; i++) addRun('ruin_wall');
         } else if (kind === 'street') {
           let prev = null, core = 0, next = coreBay(nb, cores, core);
+          const roma = !B.spec && mz > -90 && mz < 173 && Math.abs(mx - 240 - .39*mz) < 13 &&
+            Math.abs(ux - .39*uz) < .18;
+          const trades = !gmode && !W.portal && !B.ov && !B.school && !B.spec && !W.bl && !S.church &&
+            !S.ind && !B.classroom && stack === undefined && len >= 3 ? shopsOnWall(data, B.raw, ax, az, bx, bz) : null;
           const GL = GROUND_MODES[gmode] || B.gl || groundMix(S, B);
           for (let i = 0; i < nb; i++) {
             const hi = hs ? hs.of[i] : 0, brk = hs && hs.h[hi].i0 === i;
@@ -879,6 +917,18 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             if (i === next) {
               if (!gmode && !W.portal && !B.ov && stack === undefined) lay = 'g_lobby';
               next = coreBay(nb, cores, ++core);
+            }
+            // Do not feed the override back into the seeded choice of the next bay.
+            if (!gmode && !W.portal && !B.ov && !B.school && !B.spec && stack === undefined) {
+              if (roma && (lay === 'g_garage' || lay === 'g_shop_s' || lay === 'blank_g' || lay === 'g_win'))
+                lay = ['pwg_1','g_shop_o','pwg_0','pwg_3'][Math.floor(hh(ax+i,az+91)*4)];
+              if (cassaro && lay === 'g_shop_s') lay = 'og_shop';
+              if (maqueda && mz > -295 && mz < -280 && nx > 0 && lay.startsWith('g_mk_')) lay = 'g_bar';
+              if (maqueda && mz > 240 && mz < 250 && nx < 0 && lay === 'og_shop') lay = 'og_low';
+            }
+            if (trades && lay !== 'g_lobby' && !lay.startsWith('g_mk_') && !pubSign((bt(i)+bt(i+1))*.5,yg,bw*.48)) {
+              const trade = trades.find(s => s.t >= bt(i) && s.t < bt(i+1));
+              if (trade) lay = trade.lay;
             }
             addRun(lay, brk, hi);
           }
@@ -911,7 +961,11 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           // shops and tailors, but let neighbouring bays host other trades.
           // Preserve authored fronts, recesses and the detail pass RNG.
           const row = !W.bl && run.n > 1 && (run.lay === 'pw_shop' || run.lay === 'g_shop_o');
-          const layer = row ? L.pwg : L[mapped || GMAP[run.lay] || run.lay];
+          // The ordered PWG atlas group selects its trade by integer U.
+          // Restrict the phase change to this bay, including its recessed sides.
+          const phase = uo, fixedShop = run.lay.startsWith('pwg_');
+          if (fixedShop) uo = Number(run.lay.slice(4)) - i0;
+          const layer = row || fixedShop ? L.pwg : L[mapped || GMAP[run.lay] || run.lay];
           const bottom = t => foot0 + (foot1 - foot0) * t;
           if (BASE && hillside && !rec && kind === 'street' && yg - Math.min(bottom(t0), bottom(t1)) > 6.15) {
             // A downhill front may expose another storey or several.
@@ -969,6 +1023,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           } else {
             strip(t0,t1,bottom(t0),bottom(t1),Math.max(yg,foot0+1),Math.max(yg,foot1+1),0,1,layer,.64,.9,i0,i0+run.n);
           }
+          uo = phase;
           i0 += run.n;
         }
         col = B.col; grec = 0;
@@ -1106,7 +1161,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             if (y-Math.max(foot0,foot1)<2.98 || pubSign((a+b)/2,y,(b-a)*len*.5)) continue;
             const x = ax+dx*a, z = az+dz*a, X = ax+dx*b, Z = az+dz*b;
             const d = 1.15+seed*.4, rx = nx*d, rz = nz*d;
-            const cloth = SHADES[(Math.floor(seed*SHADES.length)+start)%SHADES.length];
+            const cloth = maqueda && mz > 225 && mz < 241 && nx > 0 ? CENTRO_PLASTER[0] : SHADES[(Math.floor(seed*SHADES.length)+start)%SHADES.length];
             const sign = SHOP_SIGNS[run.lay];
             if (sign) {
               const px = x-ux*.12, pz = z-uz*.12;
@@ -1416,7 +1471,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             }
           }
         }
-        edge({ gable: B.estate >= 1 && kind === 'back' && maxLen >= 30 && len >= 8 && len <= 20 && len < 0.45 * maxLen && !!S.pwf, ax: a[0], az: a[1], bx: b[0], bz: b[1], dx, dz, ux, uz, nx, nz, len, reflexA: crossA < -0.05, reflexB: crossB < -0.05, kind, fence: fenceOff, nTop: nt ? nt.top : null, ownPart: !!(nt && nt.part), ga: stack !== undefined ? stack + 0.3 : groundY(a[0], a[1]), gb: stack !== undefined ? stack + 0.3 : groundY(b[0], b[1]) });
+        edge({ index: i, gable: B.estate >= 1 && kind === 'back' && maxLen >= 30 && len >= 8 && len <= 20 && len < 0.45 * maxLen && !!S.pwf, ax: a[0], az: a[1], bx: b[0], bz: b[1], dx, dz, ux, uz, nx, nz, len, reflexA: crossA < -0.05, reflexB: crossB < -0.05, kind, fence: fenceOff, nTop: nt ? nt.top : null, ownPart: !!(nt && nt.part), ga: stack !== undefined ? stack + 0.3 : groundY(a[0], a[1]), gb: stack !== undefined ? stack + 0.3 : groundY(b[0], b[1]) });
       }
     }
 
@@ -1554,6 +1609,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       col.lerp(grey((col.r + col.g + col.b) / 3), 0.12 + 0.28 * gr + (old && !osm && !isStone ? 0.12 : 0));
       const stone = new THREE.Color(1, 1, 1).lerp(col, 0.3).multiplyScalar(1.15);
       const B = {
+        raw: b, romaCorner: b.id === 'w279882146',
         S, r, ch: chunkOf(cx, cz), dc: dchunkOf(cx, cz, chunkOf(cx, cz)), col, stone, slab: stone.clone().multiplyScalar(0.92), iron: C('#24242a'), lv: Number(b.lv) || spec && spec.floors || nFl || 0,
         railAlt: S.railAlt && r() < 0.5 ? S.railAlt : null, up: S.up[(r() * S.up.length) | 0], nob: S.nob ? S.nob[(r() * S.nob.length) | 0] : null, greyRoof: S.church && r() < 0.35, roofK: 1,
         spec, self: b.split && rast === null ? b : undefined, parts2: b.split && rast === null && b.parts ? b.parts.map(q => ({ flat: q[0], pts: pairs(q[0]), rr: q[1] + shift })) : null, bp: spec && spec.walls ? pts0 : null, stoneWall: isStone, arch: !!b.yb,

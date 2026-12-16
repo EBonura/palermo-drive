@@ -22,7 +22,7 @@ const RELOAD = 0.22;   // the share second page loads may use; one that would ta
 const DRIVE = { at: 'regione', s: 25, v: 16 };   // the drive: where, for how many seconds, at how many m/s (the speed tools/perf/memory.mjs drives at)
 // id, name, x, z, heading (none: the nearest road vertex, as ?at=x,z does). Quattro Canti, Ballarò and Viale Regione are the owner's test links, the rest the spots of tools/perf/gpucost.mjs.
 // The tour starts where the page loads, goes to the far places first and comes back through the centre, so the way back to the first place for the costs is short.
-const SPOTS = [
+const TOUR_SPOTS = [
   ['qc', 'Quattro Canti', 15, 5],
   ['mondello', 'Mondello', -3033.1, -10177.4, -1.07],
   ['monreale', 'Monreale, Duomo', -6125, 3752, 1.25],
@@ -30,6 +30,17 @@ const SPOTS = [
   ['castiglia', 'Viale L. Castiglia', -2019, 18],
   ['ballaro', 'Ballarò', 24.9, 488.6, -2.01],
   ['vucciria', 'Vucciria', 210, -182],
+];
+
+// Photo-reference routes are opt-in so the regular five-minute tour stays unchanged.
+const SPOTS = [
+  ...TOUR_SPOTS,
+  ['liberta', 'Via della Libertà', -734.2, -1462.4, 0.472],
+  ['roma', 'Via Roma', 218, -55, 0.376],
+  ['cassaro', 'Corso Vittorio Emanuele', 135.9, -56.2, 2.045],
+  ['maqueda', 'Via Maqueda', -128.2, -280.5, -2.666],
+  ['foro', 'Foro Italico', 1169.5, -54.8, 0.85],
+  ['scalea', 'Viale Principe di Scalea', -2885.1, -9158.8, 0.737],
 ];
 
 export async function runBench(E) {
@@ -773,7 +784,7 @@ export async function runBench(E) {
   async function stage1() {
     res = { v: 2, ver: (document.querySelector('meta[name="pd-version"]') || { dataset: {} }).dataset.name || 'dev', at: new Date().toISOString(), href: location.search, total: BUDGET / 1000, spots: [], notes: [], drop: [], re: [] };
     t0 = now(); W.t0 = t0; W.on = true; fixed(); say('BENCH  starting'); await first();
-    const ask = (Q.get('bs') || '').split(',').map(id => SPOTS.find(s => s[0] === id)).filter(Boolean), list = ask.length ? ask : SPOTS, cv = Q.get('bv') ? Q.get('bv').split(',') : null;   // ?bs=qc,mondello and ?bv=sh0,fog0 narrow a run to some places and variants
+    const ask = (Q.get('bs') || '').split(',').map(id => SPOTS.find(s => s[0] === id)).filter(Boolean), list = ask.length ? ask : TOUR_SPOTS, cv = Q.get('bv') ? Q.get('bv').split(',') : null;   // ?bs=qc,mondello and ?bv=sh0,fog0 narrow a run to some places and variants
     // 1. The tour: the plain reading of every place by day, whatever happens. Up to tourEnd a place also gets its reading by night; past it the nights are left out.
     // The wait at each place is what is left up to hardEnd shared among the places still to come, so a device that loads slowly gets shorter waits (and says what was not ready) instead of fewer places.
     const tourEnd = t0 + BUDGET * TOUR, hardEnd = t0 + BUDGET * TOURMAX, back = list.length > 1 ? 1 : 0, driveMs = (DRIVE.s + 4) * 1000;

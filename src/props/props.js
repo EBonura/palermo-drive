@@ -1,3 +1,5 @@
+import { facesForoMedian, isForoRow, foroPalm, furnishForoRow } from './foro-street.js';
+import { scaleaGardens } from './scalea.js';
 import { hasGarden, gardenPlant } from './garden-plants.js';
 import { makeIndex } from './building-index.js';
 import { beachEdge } from './surf-setback.js';
@@ -706,6 +708,17 @@ function tableModel(top = WOOD_L, base = WOOD_D, r = 0.34) {
   const m2 = new MB(), c2 = chairModel(C('#b99a62'), C('#2c2a28')), t2 = tableModel(C('#d6cfbf'), C('#2c2a28'), 0.36);
   addXf(m2, t2, 0, 0, 0); addXf(m2, c2, -0.58, 0.02, Math.PI / 2); addXf(m2, c2, 0.58, -0.02, -Math.PI / 2);
   def('cafe_set_b', m2);
+  // Cassaro menu board, with the face in the same vertex-colour batch.
+  const menu = new MB(), oak = C('#ac804e'), ink = C('#332923');
+  for (const side of [-1, 1]) {
+    menu.frust(.03, [-.3,side*.26-.02,.3,side*.26+.02], 1.04, [-.3,-.02,.3,.02], oak);
+    for (let j = 0; j < 8; j++) {
+      const y = .39 + j * .073, z = side * (.26 * (1.04-y) + .028);
+      const q = j === 7 ? .16 : .21 - .02 * (j % 3);
+      menu.box(-q, y, z-.005, q, y+(j === 7 ? .045 : .013), z+.005, ink);
+    }
+  }
+  def('cassaro_menu', menu);
 }
 
 // Rectangular planters (fioriere) and terracotta pots, the street dressing of the bars and the churches.
@@ -2744,7 +2757,7 @@ function* generate(S, BUD) {
   };
   const treePts = [];   // where the trees stand (the street trees of 13 keep their distance)
   const hushed = (x, z) => inAny(TREE_CLEAR, x, z, OWN_CLEARS);
-  const placeTree = (x, z, kind, canopy = 0.95, tc = null, mapped = false) => {
+  const placeTree = (x, z, kind, canopy = 0.95, tc = null, mapped = false, random = R) => {
     const hush = hushed(x, z);
     // A ficus is the giant of the squares: its buttress roots run 4 to 6 m out from the trunk. Where the rules put one beside a street it took the pavement and put its roots across the lane (Via Vergine Maria).
     // Only a mapped ficus stays whatever stands near it; one that the rules chose needs that much free ground off the asphalt, else a holm oak (dark and evergreen like it, a plain trunk) stands there.
@@ -2754,7 +2767,7 @@ function* generate(S, BUD) {
     if (TREE_VARIANT.has(kind) && hash3(x * 0.73, z * 0.41, 3.7) < 0.5) kind += '_b';   // (by position, not from the random stream of the tile)
     if (occHit(x, z, Math.min(r, 1.6) * 0.6)) return false;
     if (kind !== 'shrub' && kind !== 'macchia' && wallWithin(x, z, 1.1)) return false;
-    let s = R(0.85, 1.2) * canopy;
+    let s = random(0.85, 1.2) * canopy;
     // Kerb clearance by size (the trees used to be checked only at the trunk point, so a big one at the kerb put its trunk or buttress roots on the carriageway): the trunk and its roots must clear the
     // asphalt by their own radius. A tree that is too close is moved straight away from the road to where it fits (the crown may still lean over the road, as street trees do); if it cannot be moved
     // (a wall or another prop is in the way) a big one is left out and a small one stays. Nothing is shrunk: a stunted tree looks wrong.
@@ -2778,13 +2791,13 @@ function* generate(S, BUD) {
         if (!ok) return false;
       }
     }
-    const tint = C('#ffffff').multiplyScalar(R(0.85, 1.12)); if (tc) tint.multiply(tc);
+    const tint = C('#ffffff').multiplyScalar(random(0.85, 1.12)); if (tc) tint.multiply(tc);
     // Mix dusty olive and cooler greens within a row without advancing
     // the placement RNG or creating another instance batch.
     const warmth = hash3(x, z, 8.4) - .5;
     tint.r *= 1 + warmth*.42;
     tint.b *= 1 - warmth*.36;
-    const rot = R(0, TAU);
+    const rot = random(0, TAU);
     if (!hush) put(kind, x, gy(x, z), z, rot, s, tint);
     occAdd(x, z, Math.min(r, 1.6) * 0.6); treePts.push([x, z]);
     return true;
@@ -2937,7 +2950,12 @@ function* generate(S, BUD) {
     const p = pairs(a.p);
     for (let i = 0; i < p.length - 1; i++) {
       const A = p[i], B = p[i + 1], L = hyp2(B[0] - A[0], B[1] - A[1]);
-      for (let s = 2; s < L; s += 7) { const x = A[0] + (B[0] - A[0]) * s / L, z = A[1] + (B[1] - A[1]) * s / L, sp = treeSpec(x, z, { r: 3 }); placeTree(x, z, sp.m, 1, sp.t); }
+      const foro = isForoRow(A, B);
+      for (let s = 2; s < L; s += 7) {
+        const x = A[0] + (B[0] - A[0]) * s / L, z = A[1] + (B[1] - A[1]) * s / L, sp = treeSpec(x, z, { r: 3 });
+        placeTree(x, z, foro ? foroPalm(x) : sp.m, 1, foro ? null : sp.t);
+      }
+      if (foro && L > 9.5) furnishForoRow(A, B, L, { inBounds, road, inB, occHit, occAdd, lampsReal, nearAny, gy, put });
     }
   }
 
@@ -3485,9 +3503,11 @@ function* generate(S, BUD) {
               for (let q = 0; q < nAll; q++) {
                 const x = cx + nx * d + tx * q * 1.55, z = cz + nz * d + tz * q * 1.55;
                 if (q >= nb) { if (road(x, z) || !raisedMask(x, z) || !wallClear(x, z, 0.7) || occHit(x, z, 0.8)) continue;
-                  const over = hash3(x * 0.7, z * 0.7, 3) < 0.18 + 0.5 * squalor(x, z) * (r.k === 'primary' || r.k === 'secondary' ? 0.4 : 1);
+                  if (Math.abs(x - 267) < 5 && Math.abs(z - 91) < 5) continue;
+                const over = hash3(x * 0.7, z * 0.7, 3) < 0.18 + 0.5 * squalor(x, z) * (r.k === 'primary' || r.k === 'secondary' ? 0.4 : 1);
                   put(over ? 'bin_over' : 'bin_big', x, gy(x, z), z, Math.atan2(nx, nz) + Math.PI + (hash3(x, z, 5.1) - 0.5) * 0.12); occAdd(x, z, 0.8); ok++; bins++; binSites.push([x, z, nx, nz, tx, tz, over]); continue; }
                 if (road(x, z) || !raisedMask(x, z) || !wallClear(x, z, 0.7) || occHit(x, z, 0.8)) continue;   // only where there is pavement room
+                if (Math.abs(x - 267) < 5 && Math.abs(z - 91) < 5) continue;
                 const over = hash3(x * 0.7, z * 0.7, 3) < 0.18 + 0.5 * squalor(x, z) * (r.k === 'primary' || r.k === 'secondary' ? 0.4 : 1);
                 put(over ? 'bin_over' : 'bin_big', x, gy(x, z), z, Math.atan2(nx, nz) + Math.PI + R(-0.06, 0.06)); occAdd(x, z, 0.8); ok++; bins++; binSites.push([x, z, nx, nz, tx, tz, over]);
                 if (rand() < 0.3) { put('bags', x + nx * 0.2 - tx * 0.4, gy(x, z), z + nz * 0.2 - tz * 0.4, R(0, TAU), R(0.8, 1.1)); }
@@ -3707,6 +3727,8 @@ function* generate(S, BUD) {
           const tx = (B[0] - A[0]) / cl, tz = (B[1] - A[1]) / cl, nx = -tz * sg, nz = tx * sg;   // sg 1: right of travel
           s += step;
           if (!inBounds(c[0], c[1]) || (!r.pk && fastAt(r, c[0], c[1]))) continue;   // (a fast road has no parked cars, unless OSM maps a parking lane on it)
+          if (!r.pk && Math.abs(c[0] - 269) < 9 && Math.abs(c[1] - 87) < 9) continue;
+          if (!r.pk && r.n === 'Foro Italico Umberto I' && facesForoMedian(c[0], c[1], nx, nz)) continue;
           const e = kerbDistance(c, nx, nz);
           const e2 = e && march(c[0], c[1], -nx, -nz, 9, road);
           const oneway = r.o ? (r.o > 0 ? 1 : -1) : 0, free = oneway ? 2.7 : 4.6;   // what has to stay open: one lane of one-way traffic, two narrow lanes otherwise (the traffic steers round the cars and keeps flowing)
@@ -3916,26 +3938,87 @@ function* generate(S, BUD) {
         flank(mx + nx * 0.4, mz + nz * 0.4, dx / L, dz / L, nx, nz, false);
       }
     }
-    // Via Maqueda between Piazza Verdi and the Quattro Canti: long dark troughs of box and flowers down both kerbs, one every few metres (Commons "Via maqueda.JPG", Teatro Massimo view)
+    // Follow Maqueda itself. The planted troughs sit inside the pedestrian
+    // street, which is surfaced in asphalt even where there is no traffic.
     {
-      const [vx, vz] = proj(38.1199, 13.3573), ax = vx, az = vz, bx = 0, bz = 0, abx = bx - ax, abz = bz - az, ab2 = abx * abx + abz * abz;
-      const inRun = (x, z) => { const t = ((x - ax) * abx + (z - az) * abz) / ab2; if (t < 0.02 || t > 0.98) return false; const qx = ax + abx * t - x, qz = az + abz * t - z; return qx * qx + qz * qz < 45 * 45; };
       S.roads.forEach(r => {
-        if (!r.n || !/maqueda/i.test(r.n)) return;
+        if (r.n !== 'Via Maqueda' || r.k !== 'pedestrian') return;
         const p = pairs(r.p);
         for (let i = 0; i < p.length - 1; i++) {
           const A = p[i], B = p[i + 1], dx = B[0] - A[0], dz = B[1] - A[1], L = hyp2(dx, dz); if (L < 3) continue;
           const tx = dx / L, tz = dz / L;
-          for (let s = 2 + 3 * hash3(A[0], A[1], 4.4); s < L - 1; s += 5) {
-            const cx = A[0] + tx * s, cz = A[1] + tz * s; if (!inBounds(cx, cz) || !inRun(cx, cz) || nearJunction(cx, cz, 7)) continue;
+          for (let s = 2 + 3 * hash3(A[0], A[1], 4.4); s < L - 1; s += 15) {
+            const cx = A[0] + tx * s, cz = A[1] + tz * s; if (!inBounds(cx, cz) || Math.abs(cz) < 40 || Math.abs(cz) > 460 || nearJunction(cx, cz, 3)) continue;
             for (const side of [-1, 1]) {
-              const off = r.w / 2 + 0.35, x = cx - tz * side * off, z = cz + tx * side * off;
-              if (!walk(x, z) || occHit(x, z, 0.8) || wallWithin(x, z, 0.2)) continue;
-              put('planter' + Math.floor(hash3(x, z, 1.9) * 3), x, gy(x, z), z, Math.atan2(-tz, tx), 1); occAdd(x, z, 0.8); pots++;
+              const off = 2.8, x = cx - tz * side * off, z = cz + tx * side * off;
+              if ((!walk(x, z) && !road(x, z)) || occHit(x, z, 0.8) || wallWithin(x, z, 0.2)) continue;
+              put('planter0', x, gy(x, z), z, Math.atan2(-tz, tx), 1); occAdd(x, z, 0.8); pots++;
             }
           }
         }
       });
+    }
+    // Scooters at the foot of the rounded shopfront, off the crossing.
+    for (let i = 0; i < 3; i++) {
+      const x = 267.55 + i * .85, z = 91.35 + i * .32;
+      if (!inBounds(x,z) || inB(x,z) || road(x,z) || occHit(x,z,.42)) continue;
+      put('scooter', x, gy(x,z), z, -.25 + i * .22, 1, C(['#343434','#37566d','#6a2721'][i]));
+      occAdd(x,z,.43);
+    }
+    // Via Roma and Libertà have small litter baskets on the pavement,
+    // clear of crossings. Keep the mapped ones and fill gaps near stops.
+    const baskets = osm.filter(o => o.k === 'bin_small');
+    const addBasket = (x,z) => {
+      if (!inBounds(x,z) || road(x,z) || !walk(x,z) || onRails?.(x,z) ||
+          wallWithin(x,z,1.15) || occHit(x,z,.38) || nearAny(baskets,x,z,18)) return false;
+      put('bin_small',x,gy(x,z),z);
+      occAdd(x,z,.32);
+      baskets.push({x,z});
+      return true;
+    };
+    for (const [x,z] of [[227.7,-48],[246,32],[-748,-1520]]) {
+      if (inBounds(x,z) && addBasket(x,z)) continue;
+      if (!inBounds(x,z)) continue;
+      const nr = nearRoad(x,z,12);
+      if (!nr) continue;
+      const sign = (x-nr.px)*nr.tz > (z-nr.pz)*nr.tx ? 1 : -1;
+      const nx = nr.tz*sign, nz = -nr.tx*sign;
+      const e = march(nr.px,nr.pz,nx,nz,10,road);
+      for (const a of [0,1.4,-1.4,2.8,-2.8]) {
+        if (addBasket(nr.px+nx*(e+.67)+nr.tx*a,nr.pz+nz*(e+.67)+nr.tz*a)) break;
+      }
+    }
+    for (const it of osm) {
+      if (it.k !== 'busstop' || nearAny(baskets,it.x,it.z,22)) continue;
+      const nr = nearRoad(it.x,it.z,12);
+      if (!nr) continue;
+      for (const a of [2.4,-2.4]) {
+        if (addBasket(it.x+nr.tx*a,it.z+nr.tz*a)) break;
+      }
+    }
+    // Cassaro, the stretch between the Quattro Canti and Via Roma.
+    // The slender tables run along the edge of the pavement, facing the shops.
+    for (const r of S.roads) {
+      if (r.n !== 'Via Vittorio Emanuele' || r.k !== 'pedestrian') continue;
+      const p = r.p;
+      for (let i = 2; i < p.length; i += 2) {
+        const dx = p[i] - p[i-2], dz = p[i+1] - p[i-1], len = hyp2(dx, dz);
+        if (!len) continue;
+        const tx = dx / len, tz = dz / len;
+        for (let a = 1.6; a < len - 1; a += 3) {
+          const cx = p[i-2] + tx * a, cz = p[i-1] + tz * a;
+          if (cx < 65 || cx > 177 || nearJunction(cx, cz, 3)) continue;
+          const side = (cx < 105 || cx > 153 ? 1 : -1) * Math.sign(tx);
+          const x = cx - tz * side * 2.85, z = cz + tx * side * 2.85;
+          if (!inBounds(x,z) || inB(x,z) || nearWall(x,z,1.1) || occHit(x,z,.92)) continue;
+          const pot = Math.floor(cx / 3) % 4 === 0;
+          const angle = Math.atan2(-tz,tx);
+          if (cx > 141 && cx < 144) put('cassaro_menu', x, gy(x,z), z, angle + 1.35);
+          else put(pot ? 'planter0' : 'cafe_set_b', x, gy(x,z), z, angle + .13 * Math.sin(cx), pot ? 1 : .93);
+          occAdd(x,z,.85);
+          if (pot) pots++;
+        }
+      }
     }
     stats.pots = pots;
   }
@@ -4566,7 +4649,7 @@ function* generate(S, BUD) {
             const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 18, road); if (e < 1) continue;
             const d = e + (front ? 1.5 : 1.8), x = cx + nx * d, z = cz + nz * d;
             if (!inBounds(x, z) || (!can && !raisedMask(x, z) && !paving(x, z))) continue;
-            if (front ? placeTree(x, z, pickF(['palm_fan_a', 'palm_fan_b', 'palm_fan_a', 'palm_date_a'])) : can ? placeTree(x, z, can[1] === 'plane' && /Ruggero Settimo/.test(nm) && hash3(x * 0.37, z * 0.59, 9.1) < 0.22 ? 'jacaranda' : can[1], can[2], null) : placeTree(x, z, lib || grand ? 'plane' : 'tree', lib ? 1.45 : 0.9, null)) { if (front) st.palms++; else st.plane++; }
+            if (front ? placeTree(x, z, pickF(['palm_fan_a', 'palm_fan_b', 'palm_fan_a', 'palm_date_a'])) : can ? placeTree(x, z, can[1] === 'plane' && /Ruggero Settimo/.test(nm) && hash3(x * 0.37, z * 0.59, 9.1) < 0.22 ? 'jacaranda' : can[1], can[2], null) : placeTree(x, z, lib || grand ? 'plane' : 'tree', lib ? (cz < -1040 && cz > -1500 ? 1.13 : 1.45) : 0.9, null)) { if (front) st.palms++; else st.plane++; }
           }
         }
       }
@@ -4636,6 +4719,36 @@ function* generate(S, BUD) {
       }
     }
 
+    // Small pruned crowns on Via Roma. Measure the pavement edge rather
+    // than the traffic lane so the trunks stay clear of buses and shops.
+    const romaRandom = rng(S.seed3 + 1381), romaRange = (a, b) => a + romaRandom() * (b - a);
+    for (const r of S.roads) {
+      if (r.n !== 'Via Roma' || r.k !== 'tertiary') continue;
+      const p = r.p;
+      for (let i = 2; i < p.length; i += 2) {
+        if (BUD.over()) yield;
+        const dx = p[i] - p[i-2], dz = p[i+1] - p[i-1], len = hyp2(dx, dz);
+        if (!len) continue;
+        const tx = dx / len, tz = dz / len;
+        for (let a = 4; a < len; a += 10) {
+          const cx = p[i-2] + tx * a, cz = p[i-1] + tz * a;
+          if (cz < -83 || cz > 175 || nearJunction(cx, cz, 4)) continue;
+          for (const side of [-1, 1]) {
+            const nx = -tz * side, nz = tx * side, e = march(cx,cz,nx,nz,9,road);
+            if (e < 2 || e > 7) continue;
+            const x = cx + nx * (e + .88), z = cz + nz * (e + .88);
+            if (nearWall(x,z,1.35) || !inBounds(x,z) || treePts.some(q => hyp2(q[0]-x,q[1]-z)<5)) continue;
+            if (x > 262 && x < 270 && z > 80 && z < 94) {
+              if (!road(x,z) && !occHit(x,z,.35)) {
+                put('candelabra', x, gy(x,z), z, 0, 1.32);
+                occAdd(x,z,.4);
+              }
+            } else placeTree(x,z,'holm',.7,null,false,romaRange);
+          }
+        }
+      }
+    }
+
     // the Libertà is lined with clipped hedges between the carriageway and the gardens
     for (const r of S.roads) {
       if (!AVENUE.test(r.n || '')) continue;
@@ -4651,6 +4764,11 @@ function* generate(S, BUD) {
             const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 18, road); if (e < 1) continue;
             const x = cx + nx * (e + 0.75), z = cz + nz * (e + 0.75);
             if (!inBounds(x, z) || !(raisedMask(x, z) || paving(x, z)) || inB(x, z) || occHit(x, z, 0.7) || wallWithin(x, z, 1.0)) continue;
+            if (r.k === 'tertiary' && cz < -1040 && cz > -1500 && !nearAny(lampsReal,x,z,15) &&
+                Math.abs(cz - Math.round(cz / 36) * 36) < 1.55) {
+              put('candelabra', x, gy(x,z), z, 0, 1.55);
+              lampsReal.push({x,z});
+            }
             put('hedge', x, gy(x, z), z, Math.atan2(-tz, tx), 1, C('#ffffff').multiplyScalar(RF(0.9, 1.08))); st.hedges = (st.hedges || 0) + 1;
           }
         }
@@ -4696,6 +4814,15 @@ function* generate(S, BUD) {
           if (placeTree(px, pz, gpick(), 1.0)) gn++;
         }
       }
+      const rs = rng(S.seed3 + 8765), gardenRand = (a, b) => a + rs() * (b - a);
+      yield* scaleaGardens(S, nearRoad, gardenRand, BUD, (x, z, kind, size) => {
+        if (!inBounds(x, z) || paving(x, z) || nearRoad(x, z, 6) || nearWall(x, z, 2) ||
+            nearFence(x, z, 1.1) || nearJunction(x, z, 9) || hushed(x, z) ||
+            treePts.some(q => hyp2(q[0] - x, q[1] - z) < 3.6)) return false;
+        if (!placeTree(x, z, kind, size, null, false, gardenRand)) return false;
+        gn++;
+        return true;
+      });
       st.gardenTrees = gn;
     }
     stats.flavour = st;
@@ -4995,7 +5122,7 @@ function* generate(S, BUD) {
 
 // ------------------------------------------------------------------ instances -> meshes
 // (the small rubbish trimmed on 6 Dec 2026: a cell is culled by its nearest edge, so beyond these every piece is a speck of a pixel or two) How far (m) each model is drawn; the cell meshes are culled by distance in the scene's onBeforeRender
-const FAR = { bag_pile3: 180, mega0: 420, mega1: 420, mega2: 420, mega_burnt0: 420, mega_burnt1: 420, bag_pile0: 160, bag_pile1: 160, bag_pile2: 160, bin_over: 380, cardboard: 120, dump_mattress: 180, dump_fridge: 180, dump_chair: 180, dump_sofa: 180, dump_wreck: 180, litter0: 60, litter1: 60, litter_cafe: 60, mwaste0: 100, mwaste1: 100, mcrates: 200, cafe_set: 280, cafe_set_b: 280, planter0: 200, planter1: 200, planter2: 200, pot0: 160, pot1: 160, pot2: 200, pot3: 200, scooter: 300, bin_small: 250, bags: 250, bollard: 280, hydrant: 200, phone: 250, postbox: 200, cabinet: 200, bench: 300, lamp_wall: 320, awning: 300, stall_table: 320, umbrella: 340,
+const FAR = { cassaro_menu: 140, bag_pile3: 180, mega0: 420, mega1: 420, mega2: 420, mega_burnt0: 420, mega_burnt1: 420, bag_pile0: 160, bag_pile1: 160, bag_pile2: 160, bin_over: 380, cardboard: 120, dump_mattress: 180, dump_fridge: 180, dump_chair: 180, dump_sofa: 180, dump_wreck: 180, litter0: 60, litter1: 60, litter_cafe: 60, mwaste0: 100, mwaste1: 100, mcrates: 200, cafe_set: 280, cafe_set_b: 280, planter0: 200, planter1: 200, planter2: 200, pot0: 160, pot1: 160, pot2: 200, pot3: 200, scooter: 300, bin_small: 250, bags: 250, bollard: 280, hydrant: 200, phone: 250, postbox: 200, cabinet: 200, bench: 300, lamp_wall: 320, awning: 300, stall_table: 320, umbrella: 340,
   signal: 350, signal_arm: 380, busstop: 300, bin_big: 380, panda: 130, punto: 130, smart: 130, van: 130, ape: 500, apetaxi: 500, lamp_pole: 650, utility_pole: 500, candelabra: 450, monument: 600, monument_s: 600, shelter: 350, fountain: 600,
   shrub: 350, macchia: 450, ficus: 1300, holm_b: 1100, jacaranda: 1000, tree: 1000, holm: 1100, orange: 800, pine: 1100, pine_b: 1100, plane: 1100, plane_b: 1100, plane_bare: 1100, plane_bare_b: 1100, aleppo: 1100, cypress: 1300, cypress_b: 1300, palm_fan_a: 1300, palm_fan_b: 1500, palm_fan_c: 1100, palm_date_a: 1100, palm_date_b: 1200,
   beach_umbrella: 420, sunbed: 220, kiosk: 450, hedge: 260 };

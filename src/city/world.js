@@ -918,9 +918,10 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
 
   // Overlapping footprints in the map data put two walls in the same plane facing the same way, and the pair flickers. A wall that lies wholly
   // inside another one of the same plane (along it and in height) can never be seen: its two triangles are folded away. Partial overlaps stay.
-  function hideCoveredWalls(wp, wi, nv, wu) {
+  function* hideCoveredWalls(wp, wi, nv, wu) {
     const planes = new Map();
     for (let v = 0; v < nv; v += 4) {
+      if ((v & 1023) === 0 && sliceOver()) yield;   // every 256 quads on a dense tile
       const o = v * 3, ax = wp[o], az = wp[o + 2], bx = wp[o + 3], bz = wp[o + 5], dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
       const nx = dz / len, nz = -dx / len, u0 = -nz * ax + nx * az, u1 = -nz * bx + nx * bz;
       const k = Math.round(Math.atan2(nz, nx) * 200) * 1e7 + Math.round((nx * ax + nz * az) * 20);   // ~0.3 degrees, 5 cm (a number: no string per wall)
@@ -928,7 +929,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const L = planes.get(k); if (L) L.push(w); else planes.set(k, [w]);
     }
     const e = 0.05, eb = 0.7;   // eb: the foot of a wall is 0.6 m under the ground, a lower foot is never seen
+    let groups = 0;
     for (const L of planes.values()) {
+      if ((++groups & 255) === 0 && sliceOver()) yield;
       if (L.length < 2) continue;
       for (let i = 0; i < L.length; i++) { const a = L[i]; if (a[4] < 0) continue;
         for (let j = 0; j < L.length; j++) { const b = L[j]; if (i === j || b[4] < 0) continue;
@@ -1029,7 +1032,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const g = new THREE.Group();
     const mk = (geo, mat, name) => { const m = new THREE.Mesh(geo, mat); m.name = name; m.matrixAutoUpdate = false; g.add(m); };
     yield;   // a slice of its own
-    hideCoveredWalls(wp, wi, wv, wu);
+    yield* hideCoveredWalls(wp, wi, wv, wu);
     if (nwi) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(wp.slice(0, wv * 3), 3));
@@ -1971,7 +1974,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // one task at a time keeps the far chunks around the camera built (src/city/context.js sync); it sits behind the tile work in the queue
   function ensureFarTask(fx, fz) {
     if (!farCity || (farTask && !farTask.done)) return;
-    farTask = { t: { pd: 5e4 }, gen: (function* () { yield farCity.load(); yield* farCity.sync(fx, fz, farRadius(), seenBox); contextDirty = true; if (hills) yield* hills.sync(fx, fz, farRadius() + 1500, far.hidden, seenBox); })(), wait: null, name: 'far' };
+    farTask = { t: { pd: farMissing > 0 ? 4e3 : 5e4 }, gen: (function* () { yield farCity.load(); yield* farCity.sync(fx, fz, farRadius(), seenBox); contextDirty = true; if (hills) yield* hills.sync(fx, fz, farRadius() + 1500, far.hidden, seenBox); })(), wait: null, name: 'far' };
     tasks.push(farTask);
   }
   // ---------- centro landmarks (src/landmarks/landmarks.js): a model is built once the tile it stands on is loaded and the tiles its footprint reaches into are too (or are not coming), so
@@ -2088,15 +2091,16 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     tasks.sort((a, b) => a.t.pd - b.t.pd);
     for (const k of tasks) {
       if (k.wait || k.done) continue;
-      while (performance.now() - t0 < budget) {
+      for (;;) {
         let r;
         // A second generator shares the remaining frame budget with the first.
         const s0 = performance.now(), remaining = budget - (s0 - t0);
         if (remaining <= 0) break;
         slice.t0 = s0; slice.ms = world.hurry ? budget : Math.min(CFG.sliceMs, remaining);
         try { r = k.gen.next(); } catch (e) { console.error('[world] task', k.name, e); r = { done: true }; if (k.t.id) { k.t.failed = true; k.t.want = 0; } }
-        { const dtm = performance.now() - s0; stat.bms = (stat.bms || 0) + dtm; if (k.t.id) k.t.bms = (k.t.bms || 0) + dtm; if (k.t.stage === 'bldDet') stat.bmsDet = (stat.bmsDet || 0) + dtm; if (k.t.stage === 'bldLow') k.t.bmsLow = (k.t.bmsLow || 0) + dtm; }   // (bench: the main-thread ms of building, in all and per tile)
-        { const dtm = performance.now() - s0; if (dtm > 6 && (k.t.id || k.name)) { (stat.slow = stat.slow || []).push([+dtm.toFixed(1), k.t.id || k.name, k.t.stage || '']); if (stat.slow.length > 40) stat.slow.shift(); const top = stat.slowTop || (stat.slowTop = []); if (dtm > 30 && (top.length < 12 || dtm > top[top.length - 1][0])) { top.push([+dtm.toFixed(1), k.t.id || k.name, k.t.stage || '']); top.sort((a, b) => b[0] - a[0]); if (top.length > 12) top.pop(); } } }
+        const dtm = performance.now() - s0;
+        { stat.bms = (stat.bms || 0) + dtm; if (k.t.id) k.t.bms = (k.t.bms || 0) + dtm; if (k.t.stage === 'bldDet') stat.bmsDet = (stat.bmsDet || 0) + dtm; if (k.t.stage === 'bldLow') k.t.bmsLow = (k.t.bmsLow || 0) + dtm; }   // (bench: the main-thread ms of building, in all and per tile)
+        { if (dtm > 6 && (k.t.id || k.name)) { (stat.slow = stat.slow || []).push([+dtm.toFixed(1), k.t.id || k.name, k.t.stage || '']); if (stat.slow.length > 40) stat.slow.shift(); const top = stat.slowTop || (stat.slowTop = []); if (dtm > 30 && (top.length < 12 || dtm > top[top.length - 1][0])) { top.push([+dtm.toFixed(1), k.t.id || k.name, k.t.stage || '']); top.sort((a, b) => b[0] - a[0]); if (top.length > 12) top.pop(); } } }
         if (r.done) { k.done = true; if (k.t.id) k.t.task = null; break; }
         if (r.value && typeof r.value.then === 'function') { k.wait = r.value; r.value.then(() => { k.wait = null; }, () => { k.wait = null; }); break; }
       }
@@ -2267,9 +2271,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       wantedTimer += dt;
       if (wantedTimer > 0.5 || Math.hypot(focus.x - lastWanted.x, focus.z - lastWanted.z) > 30) {
         wantedTimer = 0; lastWanted.x = focus.x; lastWanted.z = focus.z;
-        updateWanted(focus.x, focus.z);
-      }
-      markView();
+        updateWanted(focus.x, focus.z);   // includes markView before prioritising tile jobs
+      } else markView();
       farTreesStep(dt);
       pump();
       runTasks(world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs);
