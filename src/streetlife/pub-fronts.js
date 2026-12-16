@@ -1124,8 +1124,9 @@ function* betaGlass(open) {
   return texOf(c);
 }
 
-// Unwrap the corner of w279883051. Its Via Malta door sits 2.24 m
-// from the left edge. Batch disjoint panels into a single textured mesh.
+// w279883051. The middle of the three Via Malta bays is the origin.
+// The single entrance on Piazza Borsa faces left around the corner.
+const BETA_CORNER = -5.05, BETA_SIDE = -2.3;
 function betaPanels(F,map,panels,basic=false) {
   const mesh=F.quad(map,0,0,0,1,1,{basic});
   const pos=[],uv=[],idx=[];
@@ -1133,7 +1134,7 @@ function betaPanels(F,map,panels,basic=false) {
     const n=pos.length/3;
     for(const dx of [-w/2,w/2]){
       for(const dy of [0,h]){
-        if(side)pos.push(-2.24-z,y+dy,x+dx);
+        if(side)pos.push(BETA_CORNER-z,y+dy,x+dx);
         else pos.push(x+dx,y+dy,z);
         uv.push(dx<0?u:v,dy?1:0);
       }
@@ -1177,26 +1178,28 @@ function* buildBeta(){
     rectM(wall,x-1.13,0,2.26,3.72,ink);
     rectM(wall,x-1.27,3.72,2.54,.15,'#aa885a');
   }
-  betaPanels(F,texOf(wall.c),[[true,-4.95,0,.08,10.06,4.5,0,10/14.4],[false,-.12,0,.08,4.4,4.5,10/14.4,1]]);
-  const panes=[-8.35,-5.05,-1.75,0].map((x,i)=>[i<3,x,.07,.12,2.15,3.58,(256*i+1)/1024,(256*i+255)/1024]);
+  betaPanels(F,texOf(wall.c),[[false,-.06,0,.08,10.14,4.5,0,10/14.4],[true,-2.16,0,.08,4.48,4.5,10/14.4,1]]);
+  const bays=[-3.3,0,3.3];
+  const panes=[...bays,BETA_SIDE].map((x,i)=>[i===3,x,.07,.12,2.15,3.58,(256*i+1)/1024,(256*i+255)/1024]);
   const lit=betaPanels(F,yield* betaGlass(true),panes,true);
   const shut=betaPanels(F,yield* betaGlass(false),panes);
+  const sideStart=F.parts.length;
   F.box(0,0,.21,2.28,.09,.4,'#998779');
   F.box(1.57,3.29,.28,.78,.64,.39,'#c9bfaa');
   F.push(new THREE.CircleGeometry(.25,12).translate(1.51,3.62,.482),'#504c49');
   for(let i=-2;i<=2;i++) F.box(1.51,3.61+i*.076,.49,.46,.012,.02,'#afa38e');
-  const start=F.parts.length;
-  for(const x of [-8.35,-5.05,-1.75]){
+  for(const {g} of F.parts.slice(sideStart))g.rotateY(-Math.PI/2).translate(BETA_CORNER,0,BETA_SIDE);
+  for(const x of bays){
     F.box(x,3.77,.21,2.55,.11,.25,bone);
     F.box(x,0,.18,2.3,.075,.28,'#948376');
     for(const s of [-1,1])F.box(x+1.1*s,0,.14,.075,3.72,.13,ink);
   }
-  for(const x of [-6.7,-3.4]){
+  for(const x of [-1.65,1.65]){
     F.box(x,0,.54,.88,.38,.64,'#493c36');
     F.cyl(x,.37,.54,.037,1.14,'#694331',5);
     for(let j=0;j<3;j++)F.push(new THREE.IcosahedronGeometry(.39).translate(x+.15*Math.sin(j*3.8),1.22+.24*j,.54),['#293729','#3e5036','#586942'][j]);
   }
-  for(const x of [-8.4,-1.78]){
+  for(const x of [-3.35,3.27]){
     F.box(x,.74,1.04,.72,.04,.72,'#423848');
     F.box(x,0,1.04,.06,.74,.06,ink);
     F.box(x,0,1.04,.44,.035,.44,ink);
@@ -1205,12 +1208,11 @@ function* buildBeta(){
     for(const s of [-1,1])F.chair(x+s*.61,1.04,-s*1.45);
     yield;
   }
-  for(const {g} of F.parts.slice(start))g.rotateY(-Math.PI/2).translate(-2.24,0,0);
   for(const part of F.parts){
     if(part.g.type==='BoxGeometry'||part.g.type==='IcosahedronGeometry')part.g=softenBetaPart(part.g);
   }
-  const pool=F.pool(-3.08,-5,2.2,'#6e5aff',.55);
-  pool.scale.z=2;
+  const pool=F.pool(0,.84,2.2,'#6e5aff',.55);
+  pool.scale.x=2;
   F.hooks.push((night,open)=>{lit.visible=open;shut.visible=!open;pool.visible=open&&night>0;});
   return F.finish();
 }

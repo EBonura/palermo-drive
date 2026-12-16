@@ -40,7 +40,7 @@ try {
         }
         bytes += g.index.array.byteLength;
       }
-      if (glow.geometry.index.count !== 106 * 24) throw Error('missing lamps');
+      if (glow.geometry.index.count !== 139 * 24) throw Error('missing lamps');
       const { width, height } = lit.material.map.image;
       r.render(scene, cam);
       stats.push({ bytes, pixels: width * height, tris: r.info.render.triangles, draws: r.info.render.calls });

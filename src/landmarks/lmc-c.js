@@ -128,7 +128,7 @@ function* buildStabilimento() {
   // the concrete edge of the platform and its round columns
   for (const z of [-DEP / 2, DEP / 2]) bx('flat', M, -LEN / 2 - 0.15, LEN / 2 + 0.15, deck - 0.95, deck - 0.05, z - 0.2, z + 0.2, { c: '#d5c9a6', noao: true });
   for (const x of [-LEN / 2, LEN / 2]) bx('flat', M, x - 0.2, x + 0.2, deck - 0.95, deck - 0.05, -DEP / 2, DEP / 2, { c: '#d5c9a6', noao: true });
-  for (let x = -LEN / 2 + 1.5; x <= LEN / 2; x += 6.05) for (const z of [-DEP / 2 + 0.8, DEP / 2 - 0.8]) cyl('flat', 0.48, 0.55, deck + 2.5, 7, { M: mul(M, tr(x, -3.4, z)), c: CONC, noao: true });
+  for (let x = -LEN / 2 + 1.5; x <= LEN / 2; x += 6.05) for (const z of [-DEP / 2 + 0.8, DEP / 2 - 0.8]) cyl('flat', 0.48, 0.55, deck + 2.6, 7, { M: mul(M, tr(x, -3.4, z)), c: CONC, noao: true });
   yield* pauseModel();
   // central pavilion
   const CW = 28, CD = 20, CH = 9.4, FZ = CD / 2 - 2;
@@ -181,6 +181,57 @@ function* buildStabilimento() {
   bx('flat', M, -LEN / 2 - 0.4, -CW / 2 - 16.6, deck + 9.0, deck + 9.55, -3.6, 9.4, { c: '#f0e2c4' });
   bx('flat', M, -LEN / 2 - 0.2, -CW / 2 - 16.8, deck + 9.55, deck + 10.0, -3.4, 9.2, { c: '#e9d8b8' });
   for (let x = -LEN / 2; x <= -CW / 2 - 17; x += 3.1) for (const z of [-3.3, 9.1]) sphere('flat', 0.3, { M: mul(M, tr(x, deck + 10.2, z)), c: CREAM, seg: 5 });
+  yield* pauseModel();
+  // Sea terraces and the open verandas. The bay spacing is estimated from
+  // the aerial view of Alle Terrazze (matrimonio.com, venue 412835).
+  const ivory = { c: '#fff6dd' }, wine = { c: '#73383a' };
+  const ledge = (x, y, z, w, h, d, style = ivory) =>
+    bx('flat', M, x-w/2, x+w/2, deck+y, deck+y+h, z-d/2, z+d/2, style);
+  for (const [start,stop] of [[-55.8,-14.3],[14.3,55.8]]) {
+    const mid = (start+stop)/2, width = stop-start;
+    // Make the outer edge legible even when the balusters become subpixel.
+    for (const z of [-12.8,12.8]) {
+      balus(mul(M,tr(mid,deck,z)),width,.96);
+      ledge(mid,.92,z,width,.12,.19);
+    }
+    for (let k=0;k<=10;k++) {
+      const x = start+width*k/10;
+      ledge(x,0,-9.7,.24,3.52,.24);
+      ledge(x,3.19,-9.7,.46,.33,.46);
+      ledge(x,0,-12.8,.29,1.09,.29);
+      if (k===10) continue;
+      const bay = x+width/20;
+      // Separated fabric sections with a narrow oxblood valance.
+      ledge(bay,3.55,-6.12,width/10-.08,.12,7.78,{c:k%2?'#fff2ce':'#f1deb1'});
+      ledge(bay,3.36,-9.98,width/10-.08,.19,.1,wine);
+      ledge(bay,.03,-6.3,width/10-.04,.018,6.5,{c:'#785944',noao:true});
+    }
+    ledge(mid,3.31,-9.7,width,.22,.23);
+    yield* pauseModel();
+  }
+  for (const side of [-1,1]) {
+    const x = side*55.84;
+    balus(mul(M,mul(tr(x,deck,0),rotY(side*PI/2))),25.6,.96);
+    ledge(x,.92,0,.18,.12,25.6);
+    // A pair of deep glazed loggias flanking the central tower.
+    const centre = side*8.13;
+    ledge(centre,4.18,-12.36,11.65,.32,1.12);
+    ledge(centre,8.68,-12.32,11.65,.24,.84);
+    balus(mul(M,tr(centre,deck+4.5,-12.94)),11.62,.86);
+    for (let j=0;j<4;j++) {
+      const px = side*(2.62+3.67*j);
+      ledge(px,0,-12.35,.31,8.75,.43);
+      ledge(px,8.23,-12.36,.55,.45,.55);
+      ledge(px,0,-12.36,.55,.73,.55);
+    }
+    ledge(side*13.76,9.7,-11.74,.5,1.15,.5);
+  }
+  // Keep the north block's string courses off the low cabin wing.
+  ledge(-43.45,4.31,-3.34,24.95,.25,.38);
+  ledge(-43.45,4.31,9.1,24.95,.25,.38);
+  for (const y of [4.35,9.42,13.08,15.47]) ledge(0,y,-11.95,5.15,.23,.55);
+  for (const x of [-2.22,2.22]) ledge(x,0,-11.98,.31,15.56,.34);
+  for (const x of [-2,0,2]) ledge(x,13.5,-12.04,.28,1.52,.22,wine);
   yield* pauseModel();
   // boardwalk to the beach gate
   const [gx, gz] = MG_PIER, sx = ob.cx + fr.nx * (CD / 2 + 1), sz = ob.cz + fr.nz * (CD / 2 + 1), dl = Math.hypot(gx - sx, gz - sz), gnx = (gx - sx) / dl, gnz = (gz - sz) / dl;

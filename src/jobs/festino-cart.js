@@ -97,6 +97,19 @@ function Kit() {
       add('lit', geo, col, x, y, z, 1, 1, 1, o);
     },
     sph(col, r, x, y, z, o, seg = 8) {
+      // Tiny flowers and leaves share an indexed eight-face bud.
+      if (r < .15) {
+        const bud = shape('petal', () => {
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute([1,0,0, 0,0,1, -1,0,0, 0,0,-1, 0,1,0, 0,-1,0], 3));
+          g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(12), 2));
+          g.setIndex([0,4,1, 1,4,2, 2,4,3, 3,4,0, 1,5,0, 2,5,1, 3,5,2, 0,5,3]);
+          g.computeVertexNormals();
+          return g;
+        });
+        add('lit', bud, col, x, y, z, r, r, r, o);
+        return;
+      }
       const small = r < .22;
       const geo = shape(small ? 'bud' : 's' + seg, () => small ? new THREE.SphereGeometry(1, 5, 3) : new THREE.SphereGeometry(1, seg, seg - 2));
       add('lit', geo, col, x, y, z, r, r, r, o);
@@ -139,8 +152,22 @@ export function buildCart(phone) {
   K.box(DRED, 3.6, 1.0, 8.4, 0, 1.2, 0, { side: TRIM });                                   // the lower hull
   K.box(RED, 4.4, 0.8, 9.0, 0, 2.1, 0);                                    // the upper hull, up to the deck
   K.box(GOLD, 4.5, 0.12, 9.1, 0, 2.5, 0); K.box(GOLD, 4.5, 0.12, 9.1, 0, 1.72, 0);   // gold trim
-  K.box(RED, 3.6, 0.5, 1.3, 0, 2.85, 4.2, { side: TRIM }); K.box(RED, 2.4, 0.5, 1.2, 0, 3.15, 5.0, { rx: -0.3 });   // the bow rises a little, like a prow
-  K.box(GOLD, 0.4, 0.25, 1.2, 0, 3.55, 5.5, { rx: -0.5 }); K.sph(GOLD, 0.26, 0, 3.8, 5.9, {}, 8);
+  // Swept bow. Each course follows the same rising, tapering line to the stem.
+  const prow = [[2.18, 2.45, 4.45], [1.58, 2.69, 5.33], [.8, 3.04, 5.96], [0, 3.62, 6.4]];
+  for (const side of [-1, 1]) for (let i = 1; i < prow.length; i++) {
+    const [x,y,z] = prow[i-1], [u,v,w] = prow[i];
+    const run = Math.hypot(u-x,w-z), ry = Math.atan2(side*(u-x),w-z), rx = -Math.atan2(v-y,run);
+    const plank = (offset,h,width,col,face) => K.box(col,width,h,Math.hypot(run,v-y)+.08,
+      side*(x+u)/2,(y+v)/2+offset,(z+w)/2,{ry,rx,side:face});
+    plank(-.34,.98,.19,DRED);
+    plank(-.08,.38,.22,RED,TRIM);
+    plank(.18,.12,.28,GOLD);
+    plank(-.78,.1,.24,GOLD);
+    K.bulb('#fff2ae',side*x,y+.31,z);
+  }
+  K.cyl(GOLD,.09,.17,1.12,0,3.85,6.36,{},8);
+  K.sph(GOLD,.24,0,4.44,6.36,{},6);
+  K.bulb('#fff4cf',0,4.69,6.36);
   for (let i = 0; i < 16; i++) for (const sx of [-1, 1]) { K.sph(i % 3 ? '#e0668f' : '#f3b6c9', 0.2, sx * 2.28, 2.2, -4.2 + i * 0.56, {}, 6); if (i % 2) K.sph('#4f7a3a', 0.14, sx * 2.28, 1.98, -3.95 + i * 0.56, {}, 5); }   // garlands of roses along the hull
   // the stern tower: two tiers, gilded columns, rose panels, an open temple with the saint
   K.box(IVO, 3.8, 2.2, 3.6, 0, 3.6, -2.7);
@@ -166,6 +193,16 @@ export function buildCart(phone) {
   for (const sx of [-1, 1]) { K.box(GOLD, 0.06, 0.06, 6.0, sx * 2.1, 3.3, 1.4); for (let i = 0; i < 7; i++) K.box(GOLD, 0.06, 0.8, 0.06, sx * 2.1, 2.9, -1.4 + i * 1.0); }
   K.box(GOLD, 1.5, 0.14, 1.2, 0, DECK + 0.07, 0.6); K.box(RED, 1.4, 0.04, 1.1, 0, DECK + 0.16, 0.6);
   for (const sx of [-1, 1]) { K.cyl('#3a3a3a', 0.04, 0.04, 2.6, sx * 1.9, 3.8, 3.7, {}, 5); K.box('#2f8a3f', 0.28, 0.5, 0.04, sx * 1.9 - 0.16, 4.8, 3.7); K.box('#f4f0e6', 0.28, 0.5, 0.04, sx * 1.9 + 0.12, 4.8, 3.7); K.box('#c42f2a', 0.28, 0.5, 0.04, sx * 1.9 + 0.4, 4.8, 3.7); }
+  // Red damask friezes, stepped mouldings and front-facing festoon lamps.
+  for (const [y,r] of [[4.82,2.05],[6.97,1.55]]) {
+    K.box(RED,2*r,.26,2*r-.18,0,y-.23,-2.7,{side:TRIM});
+    K.box(GOLD,2*r+.08,.07,2*r-.1,0,y-.4,-2.7);
+    for (let j=-6;j<=6;j++) K.bulb('#fff0b6',r*j/6,y,-2.7+r);
+  }
+  for (const sx of [-1,1]) {
+    K.cyl(GOLD,.26,.32,.23,sx*1.9,4.5,-.9,{},8);
+    K.cyl(GOLD,.25,.31,.2,sx*1.4,5.16,-1.3,{},8);
+  }
   // bulbs along the cornices and the rail (they glow)
   for (let i = 0; i < 10; i++) for (const sx of [-1, 1]) {
     K.bulb('#ffe2a8', sx * 2.07, 4.82, -4.5 + i * .4);
@@ -174,7 +211,14 @@ export function buildCart(phone) {
   for (let i = 0; i < 12; i++) for (const sx of [-1, 1]) K.bulb(i % 2 ? '#ffd27a' : '#ffe9c0', sx * 1.58, 6.97, -4.08 + i * .25);
   for (let i = 0; i < 16; i++) for (const sx of [-1, 1]) K.bulb('#ffe2a8', sx * 2.28, 2.5, -4.2 + i * 0.58);
   for (let i = 0; i < 10; i++) K.bulb('#fff0c8', Math.cos(i / 10 * 6.283) * 1.4, 9.42, -2.7 + Math.sin(i / 10 * 6.283) * 1.4);
-  const g = new THREE.Group(), lit = new THREE.Mesh(K.merged('lit'), new THREE.MeshLambertMaterial({ map: gilding(), vertexColors: true, emissive: new THREE.Color('#4a3a24') })), glow = new THREE.Mesh(K.merged('glow'), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+  // Bake warm uplighting into the existing batch, strongest on the tower.
+  const geometry = K.merged('lit'), { color, position } = geometry.attributes;
+  for (let i = 0; i < color.count; i++) {
+    const y = position.getY(i), z = position.getZ(i);
+    const gain = z < -.45 && y > 2.6 ? 1.85 + .7 * Math.cos(3*y) : 1.28;
+    for (let j = 0; j < 3; j++) color.array[i*3+j] = Math.min(255, color.array[i*3+j] * gain);
+  }
+  const g = new THREE.Group(), lit = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map: gilding(), vertexColors: true, emissive: new THREE.Color('#412318') })), glow = new THREE.Mesh(K.merged('glow'), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
   lit.castShadow = !phone; lit.receiveShadow = false; g.add(lit, glow);
   g.userData.tris = (lit.geometry.index.count + glow.geometry.index.count) / 3; g.userData.draws = 2;
   return g;
