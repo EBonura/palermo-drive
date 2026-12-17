@@ -1,3 +1,4 @@
+import { fazello } from './fazello.js';
 // Roof colours read off the Esri World Imagery aerial for the buildings round the Liceo Cannizzaro (x -1300..-460, z -2800..-1960) whose game roof contradicted it (outskirts lane est, 12 Dec 2026).
 // The game decides tiled pitched roof or flat terrace from `rc`, the orthophoto colour baked in the tile (src/city/roof-want.js): where `rc` is missing or reads the wrong family the value here replaces it
 // (applied with the height fixes in applyDistrictHeights, src/city/districts.js). 'tile' = warm terracotta, 'flat' = grey or white terrace. Taken from the mean colour of the pixels well inside each footprint.
@@ -74,6 +75,7 @@ export const CAR_PARKS = [
 ];
 const tileOf = (x, z) => Math.floor(x / 500) + '_' + Math.floor(z / 500);
 export function addCarParks(d, id) {
+  fazello(d,id);
   if (!d.streets) return;
   if (d.roads) d.roads = d.roads.filter(r => {   // the OSM pier lines of the Mondello harbour are drawn as dark ribbons on the sea floor; the pontoons are modelled (src/landmarks/lmc-out-mondello-harbour.js), the concrete pier and the road down the mole stay
     if (r.k !== 'pier' || !r.p) return true;

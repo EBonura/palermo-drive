@@ -1,3 +1,4 @@
+import { spaces as fazelloSpaces } from '../city/fazello.js';
 import { surveyVerge } from './verge-survey.js';
 import { surveyParking } from './survey-parking.js';
 import { surveyCanopy, fitSurveyTree } from './survey-canopy.js';
@@ -46,7 +47,7 @@ import { propBlocked } from '../roads/bridges.js';   // cuttings, embankments an
 import { airClear } from './air-clear.js';   // (the Boccadifalco runway, taxiways and apron: no lot scrub or weeds on them)
 import { pitchCentre } from '../stadium/stadium-ground.js';   // (the stadium's asphalt apron: no lot scrub or weeds within 175 m of the pitch, see STADIUM_APRON in src/city/world.js)
 import { nearStall } from '../guide/market-lanes.js';
-import { buildParkedModels, makeMaterial, scooterLevel } from '../../assets/traffic/models.js';   // the traffic cars' own models: parked cars are the same cars
+import { coach, buildParkedModels, makeMaterial, scooterLevel } from '../../assets/traffic/models.js';   // the traffic cars' own models: parked cars are the same cars
 import { BUS_STOPS } from '../../assets/traffic/bus-routes.js';
 import { placed as rampZones } from '../roads/ramp-spots.js';   // the road works around the ramps: no parked cars inside (src/roads/ramps.js)
 import { signalSites, legPoint, signalMaterial, createSignalLamps, STOP_BACK, clock as signalClock, light as signalLight } from '../traffic/signals.js';   // the traffic signals: where they stand, which road each head faces, the lamp it shows
@@ -1633,6 +1634,7 @@ const METAL = {
 const CAR_HE = (W, L) => [W / 2, 0.75, L / 2];
 const SPECS = {
   // parked cars: yeeted like the traffic (src/traffic/traffic.js launch / stepFly), at 4 m/s of closing speed; below that they are pushed. L, W as the traffic type.
+  tourCoach: {kind:'park',c:[-4.5,-2.25,0,2.25,4.5].map(z=>[0,z,1.25]),m:8,thr:9,L:11.8,W:2.5},
   panda: { kind: 'park', c: [[0, 1.0, 0.85], [0, -1.0, 0.85]], m: 0.95, thr: 4, L: 3.65, W: 1.64 },
   punto: { kind: 'park', c: [[0, 1.2, 0.9], [0, -1.2, 0.9]], m: 1.1, thr: 4, L: 4.06, W: 1.69 },
   smart: { kind: 'park', c: [[0, 0.55, 0.8], [0, -0.55, 0.8]], m: 0.8, thr: 4, L: 2.69, W: 1.56 },
@@ -3178,6 +3180,11 @@ function* generate(S, BUD) {
         e1 = e2 = roadWidth / 2;
         measured = false;
       }
+      // Don't generate junction crossings on the coach stands. Keep mapped crossings.
+      if (!mappedRoad && S.x0 === 500 && S.z0 === 500 && fazelloSpaces.some(b => {
+        const dx = cx - b.x, dz = cz - b.z, sn = Math.sin(b.angle), cs = Math.cos(b.angle);
+        return Math.abs(dx*sn + dz*cs) < b.length/2 + 1 && Math.abs(dx*cs - dz*sn) < b.width/2 + 1;
+      })) return;
       const length = zebraLengthForRoad(mappedRoad);
       const fragments = [];
       const wearScale = Math.abs(cx-266.2)<.5 && Math.abs(cz-82.3)<.5 ? .53 : 1;
@@ -3632,10 +3639,22 @@ function* generate(S, BUD) {
       }
       return false;
     };
+    if(S.x0===500 && S.z0===500){
+      for(const {x,z,angle,model,paint} of fazelloSpaces){
+        if(!model)continue;
+        if(model==='tourCoach'&&!MODELS.tourCoach){
+          const geo=distanceMesh(streetFinish(model,coach(true).geometry()),budgets[0]);
+          MODELS.tourCoach={geo,parked:true,mat:'veh',tint:true};
+        }
+        put(model,x,groundY(x,z),z,angle,1,C(paint));
+        for(const [,d,r] of SPECS[model].c)occAdd(x+d*Math.sin(angle),z+d*Math.cos(angle),r);
+        carCount++;
+      }
+    }
     let bayCars = 0;
     for (const bay of allBays) {
       if (BUD.over()) yield;
-      if (bay.reserved || !inBounds(bay.x, bay.z) || blocked(bay.x, bay.z, bay.hx, bay.hz, bay.length)) continue;
+      if (bay.sourceKind === "fazello" || bay.reserved || !inBounds(bay.x, bay.z) || blocked(bay.x, bay.z, bay.hx, bay.hz, bay.length)) continue;
       const random = rng(S.seed3 + Math.round(bay.x * 17 + bay.z * 41));
       // a paid kerb bay (AMAT) is nearly always taken, as in the photos of Mondello, Sferracavallo and the centre; a lot stall or a free bay less so
       if (random() < (bay.color === 'paid' ? 0.1 : 0.28)) continue;
