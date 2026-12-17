@@ -94,6 +94,7 @@ await p.evaluate((route, nitro, overlay, pace) => {
     performance.setResourceTimingBufferSize(2000);
     performance.clearResourceTimings();
     window.__initialLean = window.game.lean?.stats();
+    window.__buildingSamples = { checked: 0, missingBase: 0, missingDetail: 0 };
     const ends = window.__frameEnds = [], samples = window.__samples = [];
     renderer.render = function (s, c, ...args) {
       const result = render.call(this, s, c, ...args);
@@ -101,6 +102,13 @@ await p.evaluate((route, nitro, overlay, pace) => {
         ends.push(window.__RN());
         if (ends.length % 10 === 1) {
           const {x,z} = window.game.car, {calls,triangles} = renderer.info.render;
+          // One tile lookup every ten renders. A faster frame must not
+          // come at the expense of catching up with the driver later.
+          const tile = window.game.world.tiles.get((Math.floor(x/500)+200)*1000+Math.floor(z/500)+200);
+          const check = window.__buildingSamples;
+          check.checked++;
+          if (!tile?.parts.bldFull) check.missingBase++;
+          if (!tile?.parts.bldDet) check.missingDetail++;
           samples.push([Math.round(x),Math.round(z),calls,triangles,renderer.domElement.width]);
         }
       }
@@ -131,9 +139,9 @@ for (;;) {
   if (shots) { await p.screenshot({ path: path.join(OUT, 'frames', String(n++).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 55 }); await wait(150); } else await wait(1000);
 }
 if (pace) {
-  const {ends, why, vmaxSeen, initial, final, samples} = await p.evaluate(() => ({
+  const {ends, why, vmaxSeen, initial, final, samples, buildings} = await p.evaluate(() => ({
     initial: window.__initialLean, final: window.game.lean?.stats(),
-    samples: window.__samples, ends: window.__frameEnds, why: window.__sb.S.why, vmaxSeen: window.__sb.S.vmaxSeen,
+    buildings: window.__buildingSamples, samples: window.__samples, ends: window.__frameEnds, why: window.__sb.S.why, vmaxSeen: window.__sb.S.vmaxSeen,
   }));
   const resources = await p.evaluate(() => performance.getEntriesByType('resource')
     .filter(r => r.startTime >= window.__sb.S.t0 && r.responseEnd <= window.__frameEnds.at(-1))
@@ -150,6 +158,7 @@ if (pace) {
     for (const key of ['fanT', 'leafT']) summary[key + 'Ms'] = (final[key] - initial[key]) / (final.fr - initial.fr);
     summary.rebuilds = final.rebuilds - initial.rebuilds;
   }
+  summary.buildings = buildings;
   summary.resourceCount = resources.length;
   summary.transferKB = Math.round(resources.reduce((n,r) => n + r.transfer,0)/1024);
   summary.encodedKB = Math.round(resources.reduce((n,r) => n + r.bytes,0)/1024);
