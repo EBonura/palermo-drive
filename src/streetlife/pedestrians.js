@@ -36,6 +36,7 @@ import { pitchCentre } from '../stadium/stadium-ground.js';
 import { inYard } from '../events/discarica-ground.js';
 import { VARIANTS as ALL_VARIANTS, CELL_W as CELL_W0, CELL_H as CELL_H0, GROUND as GROUND0, POSES, CELLS_PER_ENTRY, POSE_SIT, POSE_SIT_SIP, POSE_RIDE, RIDE_TYPES, EXTRA_POSE } from '../../assets/peds/sprites.js';
 import { LPC_CELL, LPC_GROUND, LPC_PX, LPC_HIP } from '../../assets/peds/lpc/cast.js';
+import { BC, CPM, walkMask } from '../workers/walk-mask.js';
 import { run as dispatch, usesWorkers } from '../workers/work-pool.js';
 import { createLpcAtlas } from '../../assets/peds/lpc/atlas.js';
 import { createPedAtlas } from '../../assets/peds/atlas.js';
@@ -48,7 +49,6 @@ const boing = k => sfx('boing', Math.min(1, k));   // (update() has a local call
 const hyp2 = (a, b) => Math.sqrt(a * a + b * b); // [perf pass] Math.hypot boxes a heap number per call; this runs thousands of times per frame
 
 const TAU = Math.PI * 2;
-const CPM = 2;                                           // mask cells per metre
 const PX0 = 0.0438;                                       // metres per design unit (an adult is about 37 units = 1.6 m: big head, short body); far cells have one texel per unit, near cells three
 const WALK = 0, IDLE = 1, WAIT = 2, DODGE = 3, FLY = 4, LIE = 5, GETUP = 6;
 const QUALITY = { cap: 1000, R: 120 };   // the crowd, the same on every device: up to 1000 people within 120 m (see docs/PERF.md, crowd)
@@ -78,7 +78,7 @@ export function createPedestrians(env) {
   let quality = QUALITY;
   if (params.has('peds')) quality = { cap: Math.max(0, +params.get('peds') | 0), R: quality.R };
   const CAP = 1000;
-  const stats = { ms: 0, avgMs: 0, maxMs: 0, count: 0, target: 0, tileMs: 0, tiles: 0 };
+  const stats = { ms: 0, avgMs: 0, maxMs: 0, count: 0, target: 0, tileMs: 0, tiles: 0, workerBlocks: 0 };
   if (!world) return { update() {}, draw() {}, collidePlayer() {}, stats, strikeNearest: () => null, strikeAround: () => 0, recruit: () => [], nearestPerson: () => null, fling: () => false, puppet: () => null, spawnScripted: () => -1, spawnCrowd: () => [], removeCrowd() {}, crowdFamilies: () => [], walkTo() {}, face() {}, attachTo() {}, detach() {}, remove() {}, spawnRider: () => -1, spawnDancer: () => -1, dance() {}, setSolids() {}, walkAt: () => 0, info: () => null, setBounce() {}, near: () => 0, onKnock() {}, night: () => ({ night: false, k: 0, hour: null }) };
 
   // ======================================================================== walkability mask (per world tile)
@@ -88,7 +88,7 @@ export function createPedestrians(env) {
   // rasterised up front: 62.5 m blocks are drawn on demand around the camera (so no 1000 x 1000 read-back stalls a frame), and blocks that
   // fall far behind are freed. Cell classes: 0 blocked or no tile, 1 sidewalk/paving/piazza, 2 minor carriageway, grass or sand (allowed,
   // disliked), 3 zebra.
-  const WTS = 500, BC = 125, BM = BC / CPM, DZ = 31.25;                 // world tile size, cells per block side, block size in metres, district cell
+  const WTS = 500, BM = BC / CPM, DZ = 31.25;                 // world tile size, cells per block side, block size in metres, district cell
   const wkey = (i, j) => (i + 512) * 1024 + (j + 512);
   const wts = new Map(), pendingTiles = [];
   let lwt = null;                                         // last tile looked up (agents cluster, so this hits almost always)
@@ -132,7 +132,7 @@ export function createPedestrians(env) {
   // index a tile's data into a mask holder (nothing is rasterised yet)
   function register(t) {
     const d = t.data, st = d.streets || {}, x0 = t.i * WTS, z0 = t.j * WTS, nb = WTS * CPM / BC;
-    const w = { t, x0, z0, x1: x0 + WTS, z1: z0 + WTS, i: t.i, j: t.j, blocks: new Array(nb * nb).fill(null), parking: new Array(nb * nb).fill(null), dirty: new Uint8Array(nb * nb), bi: new Array(nb * nb).fill(null), bld: [], idle: new Map(), dz: new Uint8Array((WTS / DZ) * (WTS / DZ)).fill(255) };
+    const w = { t, x0, z0, x1: x0 + WTS, z1: z0 + WTS, i: t.i, j: t.j, ahead: new Array(nb * nb), blocks: new Array(nb * nb).fill(null), parking: new Array(nb * nb).fill(null), dirty: new Uint8Array(nb * nb), bi: new Array(nb * nb).fill(null), bld: [], idle: new Map(), dz: new Uint8Array((WTS / DZ) * (WTS / DZ)).fill(255) };
     // passes: 0 class-2 fill, 1 class-1 fill, 2 class-3 fill, 3 erase
     const add = (it, bx, own) => {
       it.a = bx[0]; it.b = bx[1]; it.c = bx[2]; it.d = bx[3];
@@ -191,6 +191,7 @@ export function createPedestrians(env) {
       const bb = bbox(ring), b = { ring, a: bb[0], b: bb[1], c: bb[2], d: bb[3], area: ar, coastal: null, alive: true, w };
       w.sand.push(b); beachAll.push(b); beachQ.push(b);
     }
+    revision++;
     wts.set(wkey(t.i, t.j), w); lwt = null;
     return w;
   }
@@ -198,6 +199,7 @@ export function createPedestrians(env) {
     const k = wkey(t.i, t.j), w = wts.get(k), pi = pendingTiles.indexOf(t);
     if (pi >= 0) pendingTiles.splice(pi, 1);
     if (!w) return;
+    revision++;
     wts.delete(k); lwt = null;
     for (const b of w.sand) { b.alive = false; const q = beachAll.indexOf(b); if (q >= 0) beachAll.splice(q, 1); }
     // whoever stands on the tile leaves with it (the despawn loop removes them)
@@ -205,45 +207,65 @@ export function createPedestrians(env) {
     for (const c of chairs) if (c.x >= w.x0 && c.x < w.x1 && c.z >= w.z0 && c.z < w.z1) c.dead = true;
   }
 
-  const tcv = document.createElement('canvas'); tcv.width = tcv.height = BC;
-  const tg = tcv.getContext('2d', { willReadFrequently: true });
-  const PASS_COL = ['#00ff00', '#ff0000', '#0000ff'];
-  let curPass = 0;
-  const drawItem = it => {
-    tg.beginPath();
-    if (it.line) {
-      if (it.erase) tg.globalCompositeOperation = 'destination-out';
-      const p = it.line; tg.lineWidth = it.w; tg.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) tg.lineTo(p[i], p[i + 1]); tg.stroke();
-      if (it.erase) tg.globalCompositeOperation = 'source-over';
-    }
-    else { for (const ring of it.rings) { tg.moveTo(ring[0], ring[1]); for (let i = 2; i < ring.length; i += 2) tg.lineTo(ring[i], ring[i + 1]); tg.closePath(); } tg.fill('evenodd'); if (curPass === 3) tg.stroke(); }
-  };
-  function buildBlock(w, bx, bz) {
-    const t0 = performance.now(), nb = WTS * CPM / BC;
+  // During steady motion predict the narrow strip that will enter the
+  // crowd next. Never wait on a job or expose a block before ensureBlocks
+  // would have built it. Replaced tiles cannot receive an old result.
+  let revision = 0, inFlight = 0, pooled = false;
+  function maskJob(w, bx, bz) {
+    const nb = WTS * CPM / BC;
     const x0 = w.x0 + bx * BM, z0 = w.z0 + bz * BM, list = w.bi[bz * nb + bx] || [];
-    tg.setTransform(1, 0, 0, 1, 0, 0); tg.globalCompositeOperation = 'source-over'; tg.clearRect(0, 0, BC, BC);
-    tg.setTransform(CPM, 0, 0, CPM, -x0 * CPM, -z0 * CPM); tg.lineJoin = 'round'; tg.lineCap = 'round';
-    for (let pass = 0; pass < 4; pass++) {
-      curPass = pass;
-      if (pass === 3) { tg.globalCompositeOperation = 'destination-out'; tg.strokeStyle = '#000'; tg.lineWidth = 0.9; tg.fillStyle = '#000'; }
-      else { tg.fillStyle = PASS_COL[pass]; tg.strokeStyle = PASS_COL[pass]; }
-      for (let q = 0; q < list.length; q++) if (list[q].g === pass) drawItem(list[q]);
-      if (pass === 3) {   // footprints of the neighbouring tile that reach over the border into this block
-        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-          if ((!a && !b) || (a < 0 && bx > 0) || (a > 0 && bx < nb - 1) || (b < 0 && bz > 0) || (b > 0 && bz < nb - 1)) continue;
-          const n = wts.get(wkey(w.i + a, w.j + b)); if (!n) continue;
-          for (let q = 0; q < n.bld.length; q++) { const it = n.bld[q]; if (it.c >= x0 - 1 && it.a <= x0 + BM + 1 && it.d >= z0 - 1 && it.b <= z0 + BM + 1) drawItem(it); }
-        }
-      }
+    const border = [];
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      if ((!a && !b) || (a < 0 && bx > 0) || (a > 0 && bx < nb - 1) || (b < 0 && bz > 0) || (b > 0 && bz < nb - 1)) continue;
+      const n = wts.get(wkey(w.i + a, w.j + b)); if (!n) continue;
+      for (let q = 0; q < n.bld.length; q++) { const it = n.bld[q]; if (it.c >= x0 - 1 && it.a <= x0 + BM + 1 && it.d >= z0 - 1 && it.b <= z0 + BM + 1) border.push(it); }
     }
-    const d = tg.getImageData(0, 0, BC, BC).data, m = new Uint8Array(BC * BC);
-    for (let i = 0, j = 3; i < m.length; i++, j += 4) {
-      if (d[j] < 128) continue;
-      const r = d[j - 3], g = d[j - 2], b = d[j - 1];
-      m[i] = r >= g && r >= b ? 1 : b > g ? 3 : 2;
+    return { x0, z0, list, border };
+  }
+  function buildBlock(w, bx, bz) {
+    const t0 = performance.now(), k = bz * 8 + bx;
+    const job = w.ahead[k];
+    w.ahead[k] = null;
+    const ready = job && job.version === revision && job.mask;
+    const mask = ready || walkMask(maskJob(w, bx, bz));
+    if (ready) stats.workerBlocks++;
+    w.dirty[k] = 1;
+    w.blocks[k] = mask;
+    stats.tiles++;
+    stats.tileMs += performance.now() - t0;
+    // Probe with a real block containing paths. Compare all cells before
+    // enabling the worker on a browser with different canvas rasterisation.
+    if (!probed && mask.some(Boolean) && usesWorkers()) {
+      probed = true;
+      dispatch('walkMask', maskJob(w,bx,bz)).then(remote => {
+        pooled = remote.length === mask.length && remote.every((v,i) => v === mask[i]);
+      }, () => {});
     }
-    w.dirty[bz * nb + bx] = 1;
-    w.blocks[bz * nb + bx] = m; stats.tiles++; stats.tileMs += performance.now() - t0;
+  }
+  let probed = params.get('walkWorkers') === 'off';
+  function lookAhead(x, z, dx, dz, r) {
+    if (!pooled || inFlight >= 2 || !usesWorkers()) return;
+    const speed = hyp2(dx,dz);
+    if (speed < .1) return;
+    const lead = Math.min(16, 22 / speed);
+    const px = x + dx * lead, pz = z + dz * lead;
+    const x0 = Math.floor((x-r)/BM), x1 = Math.floor((x+r)/BM);
+    const z0 = Math.floor((z-r)/BM), z1 = Math.floor((z+r)/BM);
+    const xe = Math.floor((px+r)/BM), ze = Math.floor((pz+r)/BM);
+    const xs = Math.floor((px-r)/BM), zs = Math.floor((pz-r)/BM);
+    if (xs >= x0 && xe <= x1 && zs >= z0 && ze <= z1) return;
+    for (let j = zs; j <= ze; j++) for (let i = xs; i <= xe; i++) {
+      if (i >= x0 && i <= x1 && j >= z0 && j <= z1) continue;
+      const w = wts.get(wkey(Math.floor(i/8),Math.floor(j/8))), k = (j&7)*8 + (i&7);
+      if (!w || w.blocks[k] || w.ahead[k]?.version === revision) continue;
+      const job = w.ahead[k] = { version: revision, mask: null };
+      inFlight++;
+      dispatch('walkMask', maskJob(w,i&7,j&7)).then(mask => {
+        inFlight--;
+        job.mask = mask;
+      }, () => { inFlight--; pooled = false; });
+      return; // at most one post per frame, leaving the pool to the terrain
+    }
   }
   // Only ambient walkers avoid parked cars. Keep the underlying street
   // mask for scripted scenes, the public walkAt query and crowd density.
@@ -335,8 +357,8 @@ export function createPedestrians(env) {
   function evictBlocks(x, z, r) {
     wts.forEach(w => {
       for (let k = 0; k < w.blocks.length; k++) {
-        if (w.blocks[k] === null) continue;
-        if (hyp2(w.x0 + ((k & 7) + 0.5) * BM - x, w.z0 + ((k >> 3) + 0.5) * BM - z) > r) w.blocks[k] = w.parking[k] = null;
+        if (w.blocks[k] === null && !w.ahead[k]) continue;
+        if (hyp2(w.x0 + ((k & 7) + 0.5) * BM - x, w.z0 + ((k >> 3) + 0.5) * BM - z) > r) w.ahead[k] = w.blocks[k] = w.parking[k] = null;
       }
     });
   }
@@ -1402,6 +1424,7 @@ export function createPedestrians(env) {
     if (!started || jumped) { ensureBlocks(cx, cz, 70, 60); }
     else if ((frameNo & 3) === 0) ensureBlocks(cx, cz, R + 25, 1.5);
     if ((frameNo & 127) === 0) evictBlocks(cx, cz, R + 190);
+    if (started && !jumped) lookAhead(cx, cz, cx-lastCx, cz-lastCz, R+25);
     lastCx = cx; lastCz = cz; jumpedNow = jumped;
 
     // despawn the far ones, and retarget the crowd size twice a second

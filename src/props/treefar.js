@@ -295,6 +295,10 @@ export function* buildFarTrees(t, zoneAt, tileData = null) {
     if (sliceOver()) yield;
   }
   geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+  // The main camera can concatenate opaque stands. A fading stand keeps
+  // its own material so its hand-off to nearby trees stays independent.
+  mesh.userData.viewMaterial = mesh.material;
+  mesh.userData.groveFade = fade;
   mesh.name = 'trees_far'; mesh.castShadow = false; mesh.receiveShadow = false;
   const gr = new THREE.Group(); gr.name = 'treefar'; gr.add(mesh); gr.userData.tris = n * 2; gr.userData.fade = fade;
   return gr;

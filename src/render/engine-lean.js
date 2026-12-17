@@ -481,11 +481,11 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     const nearlyFlat = Math.abs(_nT.y) < 1e-4 * _nT.length() || Math.abs(_nB.y) < 1e-4 * _nB.length();
     const left = Math.floor(camX / T) - 1, north = Math.floor(camZ / T) - 1;
     fanGrid.update(grids, key, left, north);
-    castFan(fanGrid.heights, fanGrid.width, left * T, north * T, camX, camY, camZ, X, fx, fz, nearlyFlat);
+    castFan(fanGrid.heights, fanGrid.clear, fanGrid.width, left * T, north * T, camX, camY, camZ, X, fx, fz, nearlyFlat);
   }
   // Keep the camera numbers local to the inner loop. WebKit can optimise
   // this independently of the matrix and grid setup, even on a moving view.
-  function castFan(heights, width, x0, z0, camX, camY, camZ, X, fx, fz, nearlyFlat) {
+  function castFan(heights, clear, width, x0, z0, camX, camY, camZ, X, fx, fz, nearlyFlat) {
     let steps = 0;
     for (let e = 0; e <= RAYS; e++) {
       const sx = -X + 2 * X * e / RAYS, q = 1 / Math.sqrt(1 + sx * sx), dx = (fx - fz * sx) * q, dz = (fz + fx * sx) * q, base = e * REC;
@@ -495,8 +495,17 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
         if (d >= NEAR_R) step = FAR_STEP;
         const x = camX + dx * d, z = camZ + dz * d;
         steps++;
-        const h = heights[((z - z0) / CELL | 0) * width + ((x - x0) / CELL | 0)];
-        if (h === EMPTY || h !== h) { open = true; continue; }
+        const cell = ((z - z0) / CELL | 0) * width + ((x - x0) / CELL | 0);
+        const h = heights[cell];
+        if (h === EMPTY) {
+          open = true;
+          // Keep the exact 4 m / 8 m sampling lattice. The 100 m sample
+          // must run in the loop so it can change the step before advancing.
+          const radius = clear[cell];
+          if (radius > 1) d += d < NEAR_R ? Math.min(NEAR_R - d - NEAR_STEP, radius * CELL) : (radius >> 1) * FAR_STEP;
+          continue;
+        }
+        if (h !== h) { open = true; continue; }
         if (d < EYE_R) open = false;   // a solid this close may have the eye in it (the high camera in a narrow street stands in the buildings, and their walls are not drawn from inside): the first one a ray meets does not count
         if (!open) continue;
         const y = h - camY, sl = y >= 0 ? y / (d + CD) : y / Math.max(1, d - CD);
@@ -745,7 +754,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
         }
         if ((!batch && !(fanOK && !api.wholeInstances && l.userData.streetLevels)) || !l.userData.viewMaterial || !batches.add(l, api.wholeVehicles)) flat.push(l);
       }
-      batches.flush(flat, api.wholeTrees, cam);
+      batches.flush(flat, api.wholeTrees, cam, viewPlanes);
       st.leafT += performance.now() - t3; st.fr++;
       st.tested = tested; st.hidden = hid; st.outside = out; st.drawn = flat.length - always.length;
       if (pendingUpload) {

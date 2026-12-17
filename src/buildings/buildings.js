@@ -1,3 +1,4 @@
+import { unpackOutline, roofIndices } from './outline.js';
 import { apartmentFront, galleryBay } from './apartment-front.js';
 import { facadeBlocks } from './facade-blocks.js';
 import { romaCorner } from './roma-procida.js';
@@ -536,35 +537,13 @@ export function rasterRoof(b) {   // the roof (lidar frame, as b.r) a raster-spl
 // [side walls] Outlines traced off a raster (1 to 2 m stair steps along a diagonal front): every step was a wall too short for a window (< 2.6 m: blind), so the whole front read as tan blocks.
 // Such an outline is drawn smoothed (Douglas-Peucker, 1.1 m), which turns the staircase back into the straight front it stands for. Only the drawing: collisions keep the mapped line.
 const SMOOTH = new WeakMap();
-function dpRing(pts, tol) {   // closed ring [[x, z], ...] -> simplified ring, the two points furthest apart kept as anchors
-  const n = pts.length; let a = 0, b = 0, best = -1;
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const d = (pts[i][0] - pts[j][0]) ** 2 + (pts[i][1] - pts[j][1]) ** 2; if (d > best) { best = d; a = i; b = j; } }
-  const keep = new Uint8Array(n); keep[a] = keep[b] = 1;
-  const run = (i0, i1) => {   // i0 -> i1 going forward round the ring
-    let far = -1, fd = tol; const x0 = pts[i0][0], z0 = pts[i0][1], dx = pts[i1][0] - x0, dz = pts[i1][1] - z0, L = Math.hypot(dx, dz) || 1e-9;
-    for (let k = (i0 + 1) % n; k !== i1; k = (k + 1) % n) { const d = Math.abs((pts[k][0] - x0) * dz - (pts[k][1] - z0) * dx) / L; if (d > fd) { fd = d; far = k; } }
-    if (far >= 0) { keep[far] = 1; run(i0, far); run(far, i1); }
-  };
-  run(a, b); run(b, a);
-  return pts.filter((_, i) => keep[i]);
+export function bakedRoof(b, flat) {
+  return SIDEW && b.outlineBake && flat === smoothOutline(b) && roofIndices(b);
 }
-export function smoothOutline(b) {   // b.p, or its smoothed copy when it is a traced staircase
+export function smoothOutline(b) {
   if (!SIDEW) return b.p;
   if (SMOOTH.has(b)) return SMOOTH.get(b);
-  const p = b.p, k = p.length >> 1; let out = p;
-  if (k >= 5) {   // nodes along a straight wall (OSM puts one at every entrance and party wall): each piece was a wall of its own, blind when under 2.6 m. Merged when within 15 cm of the line
-    const ring = []; for (let i = 0; i < k; i++) ring.push([p[2 * i], p[2 * i + 1]]);
-    const sm = dpRing(ring, 0.15);
-    if (sm.length >= 3 && sm.length < k) out = sm.flat();
-  }
-  if (k >= 12) {
-    let short = 0; for (let i = 0; i < k; i++) { const j = (i + 1) % k; if (Math.hypot(p[2 * j] - p[2 * i], p[2 * j + 1] - p[2 * i + 1]) < 2.6) short++; }
-    if (short / k > 0.6) {
-      const ring = []; for (let i = 0; i < k; i++) ring.push([p[2 * i], p[2 * i + 1]]);
-      const sm = dpRing(ring, 1.1);
-      if (sm.length >= 3) out = sm.flat();
-    }
-  }
+  const out = unpackOutline(b);
   SMOOTH.set(b, out); return out;
 }
 const SIDEW = !(typeof location !== 'undefined' && /[?&]sidewalls=off\b/.test(location.search));   // [side walls] ?sidewalls=off: party walls blind from top to bottom, as before
@@ -1569,10 +1548,19 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
     if (!pitched) {
       const hp = rings.slice(1).map(h => h.pts);
       if (BASE) try {
-        const contour = outerPts.map(p => new THREE.Vector2(p[0], p[1])), hs = hp.map(h => h.map(p => new THREE.Vector2(p[0], p[1])));
-        const tris = THREE.ShapeUtils.triangulateShape(contour, hs), all = contour.concat(...hs);
-        const k = B.roofK, V = i => [all[i].x, yTop, all[i].y, all[i].x / 3.5, all[i].y / 3.5, k];
-        for (const t of tris) gbuf.tUp(V(t[0]), V(t[1]), V(t[2]), B.terrLay, B.roofCol);
+        const baked = !hp.length && bakedRoof(B.source, flat);
+        if (baked) {
+          const V = i => {
+            const [x, z] = outerPts[baked.charCodeAt(i) - 65];
+            return [x, yTop, z, x / 3.5, z / 3.5, B.roofK];
+          };
+          for (let i = 0; i < baked.length; i += 3) gbuf.tUp(V(i), V(i+1), V(i+2), B.terrLay, B.roofCol);
+        } else {
+          const contour = outerPts.map(p => new THREE.Vector2(p[0], p[1])), hs = hp.map(h => h.map(p => new THREE.Vector2(p[0], p[1])));
+          const tris = THREE.ShapeUtils.triangulateShape(contour, hs), all = contour.concat(...hs);
+          const k = B.roofK, V = i => [all[i].x, yTop, all[i].y, all[i].x / 3.5, all[i].y / 3.5, k];
+          for (const t of tris) gbuf.tUp(V(t[0]), V(t[1]), V(t[2]), B.terrLay, B.roofCol);
+        }
       } catch (e) { /* skip broken ring */ }
       const ribbed = B.ir && stack === undefined && !nHole;
       if (BASE && ribbed) {
@@ -1722,6 +1710,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       }
       const stone = new THREE.Color(1, 1, 1).lerp(col, 0.3).multiplyScalar(1.15);
       const B = {
+        source: b,
         // Vertex shade at pavement level. Only narrow, enclosed blocks
         // get a substantial falloff. The roof and the lights are unchanged.
         raw: b, block,

@@ -37,7 +37,7 @@ import { PALETTE, fitGroundMesh } from './terrain-task.js';
 import { slice, sliceOver } from '../core/slice.js';
 import { industrialHall, industrialUV } from '../buildings/industrial-lod.js';
 import { DOCK_ID, dockFaces } from './dock-lod.js';
-import { buildBuildingsIter, warmBuildings, rasterRoof, smoothOutline } from '../buildings/buildings.js';
+import { buildBuildingsIter, warmBuildings, rasterRoof, smoothOutline, bakedRoof } from '../buildings/buildings.js';
 import { ROOF_PAIRS } from './reconstructed-heights.js';
 import { applyDistrictHeights, zoneAt } from './districts.js';
 import { roofTiledAt, COPPI_HEX } from './roof-want.js';   // the roof decision of the full-detail buildings, so the low ring shows the same roof
@@ -1036,15 +1036,19 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           acc += len;
         }
         try {
-          const contour = pts.map(p => new THREE.Vector2(p[0], p[1])), tris = THREE.ShapeUtils.triangulateShape(contour, []);
+          const baked = bakedRoof(b, flat);
+          const tris = baked ? null : THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), []);
           let fx = 0, fz = 0; for (const p of pts) { fx += p[0]; fz += p[1]; } fx /= pts.length; fz /= pts.length;
           const coppi = ROOF_ON && (b.c % 100) < 78 && fx > -1500 && fx < 1500 && fz > -1500 && fz < 1500 && CORE_FAR.has(zoneAt(fx, fz));   // [rooftops] seen from afar the centro storico is terracotta, as at full detail (src/buildings/roofs.js)
           const tiled = !coppi && ROOF_ON && roofTiledAt(b, Math.abs(area), b.r !== undefined ? b.r - b.g : b.h, fx, fz) > 0;   // [roof shapes] a small house outside the centre that will be tiled at full detail is terracotta here too
           const rcol = coppi || tiled ? COPPI_FAR[b.c % COPPI_FAR.length] : b.rc ? _lr.set('#' + b.rc) : (roof - gmin < 9 && (b.c & 3) === 0) ? TERRACOTTA : ROOFS[b.c % ROOFS.length];   // b.rc: the orthophoto roof colour
           const rr = rcol.r * v, rg = rcol.g * v, rbl = rcol.b * v;
-          rp = roomF(rp, (rv + tris.length * 3) * 3); rc = roomF(rc, (rv + tris.length * 3) * 3);
-          for (const tr of tris) {
-            const a = pts[tr[0]]; let bq = pts[tr[1]], c = pts[tr[2]];
+          const count = baked ? baked.length : tris.length * 3;
+          rp = roomF(rp, (rv + count) * 3); rc = roomF(rc, (rv + count) * 3);
+          for (let i = 0; i < count; i += 3) {
+            const tr = baked ? null : tris[i/3];
+            const a = pts[baked ? baked.charCodeAt(i) - 65 : tr[0]];
+            let bq = pts[baked ? baked.charCodeAt(i+1) - 65 : tr[1]], c = pts[baked ? baked.charCodeAt(i+2) - 65 : tr[2]];
             if ((bq[1] - a[1]) * (c[0] - a[0]) - (bq[0] - a[0]) * (c[1] - a[1]) < 0) { const q = bq; bq = c; c = q; }
             for (let q = 0; q < 3; q++) { const p = q === 0 ? a : q === 1 ? bq : c, o = rv++ * 3; rp[o] = p[0]; rp[o + 1] = roof; rp[o + 2] = p[1]; rc[o] = rr; rc[o + 1] = rg; rc[o + 2] = rbl; }
           }

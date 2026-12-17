@@ -1,3 +1,4 @@
+import { bakeOutlines } from "./outline-bake.mjs";
 import { bakeShopFronts } from '../../src/buildings/shop-matches.js';
 // Baked map data -> binary blobs (see codec.mjs). Used by build.mjs.
 //   - every classic <script src="*-data.js"> in index.html (palermo-data.js, props-data.js, context-data.js, ...)
@@ -149,7 +150,7 @@ export async function buildDataBlobs({ ROOT, OUT, hash, prune = true, simplify =
     const one = (src, dst) => {
       const raw = fs.readFileSync(src), obj = JSON.parse(raw);
       if (obj.streets) obj.streets = processStreets(obj.streets, simplify, { before: 0, after: 0 });
-      if (Array.isArray(obj.buildings)) bakeShopFronts(obj);
+      if (Array.isArray(obj.buildings)) { bakeShopFronts(obj); bakeOutlines(obj.buildings); }
       const b = pack(obj, src, log);
       digest.update(path.relative(OUT, dst)).update('\0').update(String(b.length)).update('\0').update(b);
       fs.writeFileSync(dst, b);

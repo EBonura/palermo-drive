@@ -60,10 +60,10 @@ function bounds(o, pool) {
   return b;
 }
 
-function upload(attr, first, end) {
+function upload(attr, first, end, stride = attr.itemSize) {
   // A culled batch may still have an unconsumed update from a previous
   // frame. Keep the union until Three actually uploads and clears it.
-  const start = first * attr.itemSize, stop = end * attr.itemSize;
+  const start = first * stride, stop = end * stride;
   const pending = attr.updateRanges[0];
   if (pending) {
     const last = Math.max(stop, pending.start + pending.count);
@@ -72,6 +72,80 @@ function upload(attr, first, end) {
   } else attr.addUpdateRange(start, stop - start);
   attr.needsUpdate = true;
 }
+
+// Visible treefar.js tiles all use the same portrait atlas and upright
+// plane. Their immutable instance streams share one draw while fully faded
+// in. Keep the original meshes for other cameras, tile streaming and LOD.
+function groveBatch() {
+  const stands = [], ids = [];
+  let mesh, capacity = 0;
+  function add(o) {
+    if (o.userData.groveFade.value !== 1 || o.material !== o.userData.viewMaterial ||
+        o.material.transparent || o.renderOrder || o.children.length) return false;
+    if (o.visible) stands.push(o);
+    return true;
+  }
+  function flush(flat, planes, wholeTrees) {
+    if (!stands.length) return 0;
+    let n = 0, count = 0;
+    for (const o of stands) {
+      if (planes && o.frustumCulled && !o.intersectsFrustum(planes)) continue;
+      stands[n++] = o;
+      count += o.geometry.instanceCount;
+    }
+    // Cap additional resident storage at 528 KiB. A very dense forest
+    // still draws every tile, using its existing standalone buffers.
+    if (wholeTrees || !planes || n < 2 || count > 16384) {
+      for (let i = 0; i < n; i++) flat.push(stands[i]);
+      stands.length = 0;
+      return 0;
+    }
+    stands.length = n;
+    // Match the opaque material order, including coplanar portraits.
+    stands.sort(byMaterial);
+    const first = stands[0];
+    if (count > capacity) {
+      mesh?.geometry.dispose();
+      capacity = THREE.MathUtils.ceilPowerOfTwo(count);
+      const g = new THREE.InstancedBufferGeometry(), src = first.geometry;
+      g.setIndex(src.index.clone());
+      for (const key of ['position','normal','uv']) g.setAttribute(key,src.attributes[key].clone());
+      const cards = new THREE.InstancedInterleavedBuffer(new Float32Array(capacity*8),8).setUsage(THREE.DynamicDrawUsage);
+      for (const key of ['foot','span','color']) {
+        const a = src.attributes[key];
+        g.setAttribute(key,new THREE.InterleavedBufferAttribute(cards,a.itemSize,a.offset));
+      }
+      g.setAttribute('portrait',new THREE.InstancedBufferAttribute(new Uint8Array(capacity),1).setUsage(THREE.DynamicDrawUsage));
+      mesh = new THREE.Mesh(g,first.material);
+      mesh.name = first.name;
+      mesh.frustumCulled = mesh.matrixAutoUpdate = false;
+      ids.length = 0;
+    }
+    mesh.material = first.material;
+    const g = mesh.geometry, cards = g.attributes.foot.data, slot = g.attributes.portrait;
+    let start = 0, i = 0;
+    while (i < n && ids[i] === stands[i].geometry.id) start += stands[i++].geometry.instanceCount;
+    let offset = start;
+    for (; i < n; i++) {
+      const src = stands[i].geometry;
+      cards.array.set(src.attributes.foot.data.array, offset * 8);
+      slot.array.set(src.attributes.portrait.array, offset);
+      ids[i] = src.id;
+      offset += src.instanceCount;
+    }
+    ids.length = n;
+    if (offset > start) {
+      upload(cards,start,offset,8);
+      upload(slot,start,offset);
+    }
+    g.instanceCount = count;
+    flat.push(mesh);
+    stands.length = 0;
+    return n - 1;
+  }
+  return { add, flush };
+}
+const byMaterial = (a,b) => a.material.id - b.material.id;
 
 export function viewBatches(test, outsideVehicle, outsideCrown) {
   // One scratch list shared by all geometries. Keep just numeric indices so
@@ -88,8 +162,10 @@ export function viewBatches(test, outsideVehicle, outsideCrown) {
     bins[bin][i] = source;
     bins[bin][i+1] = slot;
   }
+  const groves = groveBatch();
   const stats = { tested: 0, culled: 0, joined: 0, skippedTris: 0 };
   function add(o, wholeVehicles = false) {
+    if (o.userData.groveFade) return groves.add(o);
     if (wholeVehicles && o.userData.viewVehicle) return false;
     if (!o.visible || !o.count || o.material !== o.userData.viewMaterial || o.material.transparent ||
         !o.receiveShadow || o.renderOrder || o.children.length) return false;
@@ -102,7 +178,7 @@ export function viewBatches(test, outsideVehicle, outsideCrown) {
     return true;
   }
   let frame = 0;
-  function flush(flat, wholeTrees = false, camera = null) {
+  function flush(flat, wholeTrees = false, camera = null, planes = null) {
     stats.tested = stats.culled = stats.joined = stats.skippedTris = 0;
     const now = performance.now();
     frame++;
@@ -165,6 +241,7 @@ export function viewBatches(test, outsideVehicle, outsideCrown) {
       sources.length = 0;
     }
     active.length = 0;
+    stats.joined += groves.flush(flat, planes, wholeTrees);
   }
   function emit(flat,pool,sources,g,rows,n,total,wholeCell,blending = false) {
     const first = sources[0];

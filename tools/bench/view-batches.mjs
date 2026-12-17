@@ -231,3 +231,59 @@ for (let i = 0; i < 12; i++) {
 }
 assert.equal(checked, 12);
 console.log('Crown bounds cover tilted and sheared instances with wind.');
+
+// The eight-float card records and the separate portrait bytes must stay
+// paired when one tile drops out, comes back, fades, or is replaced.
+{
+  const batch = viewBatches(() => false);
+  const plane = new THREE.PlaneGeometry(1,1);
+  function stand(id,n) {
+    const g = new THREE.InstancedBufferGeometry();
+    g.instanceCount = n;
+    g.setIndex(plane.index);
+    for (const [name,attr] of Object.entries(plane.attributes)) g.setAttribute(name,attr);
+    const cards = new THREE.InstancedInterleavedBuffer(Float32Array.from({length:n*8},(_,i)=>100*id+i),8);
+    g.setAttribute('foot',new THREE.InterleavedBufferAttribute(cards,3,0));
+    g.setAttribute('span',new THREE.InterleavedBufferAttribute(cards,2,3));
+    g.setAttribute('color',new THREE.InterleavedBufferAttribute(cards,3,5));
+    g.setAttribute('portrait',new THREE.InstancedBufferAttribute(new Uint8Array(n).fill(id),1));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(),1);
+    const o = new THREE.Mesh(g,new THREE.MeshLambertMaterial());
+    o.userData.viewMaterial = o.material;
+    o.userData.groveFade = {value:1};
+    return o;
+  }
+  const a=stand(1,3), b=stand(2,5), c=stand(3,4), d=stand(4,1);
+  const planes = new THREE.Frustum();
+  const frame=(input, whole=false)=>{
+    const flat=[];
+    for (const o of input) if (!batch.add(o)) flat.push(o);
+    batch.flush(flat,whole,null,planes);
+    return flat;
+  };
+  function check(input,expected) {
+    const out=frame(input);
+    assert.equal(out.length,1);
+    const g=out[0].geometry, cards=g.attributes.foot.data;
+    const n=expected.reduce((total,o)=>total+o.geometry.instanceCount,0);
+    assert.equal(g.instanceCount,n);
+    assert.deepEqual([...cards.array.slice(0,n*8)],expected.flatMap(o=>[...o.geometry.attributes.foot.data.array]));
+    assert.deepEqual([...g.attributes.portrait.array.slice(0,n)],expected.flatMap(o=>[...o.geometry.attributes.portrait.array]));
+    return cards;
+  }
+  const cards=check([b,a],[a,b]), version=cards.version;
+  check([a,b],[a,b]);
+  assert.equal(cards.version,version);
+  assert.deepEqual(cards.updateRanges,[{start:0,count:64}]);
+  check([a,c,b],[a,b,c]);
+  check([a,c],[a,c]);
+  check([a,d,c],[a,c,d]);
+  d.geometry.boundingSphere.center.x = -100;
+  planes.planes[0].setComponents(1,0,0,0);
+  check([a,c,d],[a,c]);
+  c.userData.groveFade.value=.5;
+  assert.deepEqual(frame([a,b,c]),[c,frame([a,b])[0]]);
+  assert.deepEqual(frame([a,b],true),[a,b]);
+  assert.deepEqual(frame([a]),[a]);
+  console.log('Distant tree draws passed growth, reuse, clipping, tile replacement, fade and fallback checks.');
+}

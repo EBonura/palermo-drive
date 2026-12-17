@@ -36,11 +36,21 @@ try {
         gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,data);
         return new Uint32Array(data.buffer);
       };
-      const changes=[];
+      const changes=[], perf=[];
+      const rb=renderer.renderBufferDirect;
+      let calls=0,cards=0;
+      renderer.renderBufferDirect=function(...args){if(args[4]?.name==='trees_far'){calls++; cards+=args[2].instanceCount;}return rb.apply(this,args)};
+      const now=performance.now();performance.now=()=>now;
       for(const [dx,dz] of [[0,1],[0,-1],[1,0],[-1,0]]) {
         camera.lookAt(x+420*dx,y,z+420*dz);
         camera.updateMatrixWorld(true);
+        for(let warm=0;warm<4;warm++)pixels();
+        for(const o of stands)o.userData.viewMaterial=null;
+        calls=cards=0;const orig=pixels(),old=calls,total=cards;
+        for(const o of stands)o.userData.viewMaterial=o.material;
+        calls=cards=0;
         const a=pixels();
+        perf.push([old,calls,total,cards,a.reduce((n,v,i)=>n+(orig[i]!==v),0)]);
         for(const o of stands)o.visible=false;
         const b=pixels();
         for(const o of stands)o.visible=true;
@@ -49,9 +59,15 @@ try {
         for(let i=0;i<a.length;i++)if(a[i]!==b[i]&&a[i]===c[i])n++;
         changes.push(n);
       }
-      return {stands:stands.length,changes};
+      delete performance.now;renderer.renderBufferDirect=rb;return {stands:stands.length,changes,perf};
     });
     console.log({time,...result});
+    for (const [before, after, originalCards, cards, changedPixels] of result.perf) {
+      assert.equal(cards, originalCards);
+      assert.equal(changedPixels, 0);
+      assert.ok(after <= before);
+    }
+    assert.ok(result.perf.some(([before, after]) => after < before));
     assert.deepEqual(errors,[]);
     assert.ok(result.changes.every(n=>n>100));
   }
