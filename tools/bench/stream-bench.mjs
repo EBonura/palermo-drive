@@ -6,6 +6,7 @@
 //   --clock real|fixed real: the game runs on the real clock (streaming is time bound). fixed: the game's clock advances 1/60 s a frame whatever the frame really took
 //   --phone            844x390 touch viewport (the one graphics setting, as on every device);   default 1280x720
 //   --cpu N            CDP CPU slowdown (4 = a phone)         --net 4g|slow4g|none     CDP network emulation of the tile downloads
+//   --pace             time main camera renders only, without the flight recorder and tile scans. Writes pace.json instead of timeline.json.
 //   --shots            overlay map + a screenshot every 250 ms into <out>/frames/ (perturbs the run: measure without it)
 //   --q STR            extra query string for the game url (e.g. notreefar)
 //   --root DIR         the checkout to serve (default: the one this file lives in, or ../..)
@@ -41,6 +42,8 @@ if (pts.length < 3) pts = R.pts;
 const th0 = Math.atan2(pts[3][0] - pts[0][0], pts[3][1] - pts[0][1]);
 
 const phone = !!arg('phone', false), cpu = +arg('cpu', 1), net = arg('net', 'none'), clock = arg('clock', 'real'), shots = !!arg('shots', false), speed = arg('speed', ''), nitro = !!arg('nitro', false);
+const pace = !!arg('pace', false);
+if (pace && (shots || clock !== 'real' || arg('uturn', 0))) throw Error('--pace requires a real clock drive without shots or U-turn');
 const NETS = { '4g': { latency: 170, downloadThroughput: 9e6 / 8, uploadThroughput: 1.5e6 / 8 }, 'slow4g': { latency: 400, downloadThroughput: 1.6e6 / 8, uploadThroughput: 0.75e6 / 8 } };
 
 const srv = await startServer(path.resolve(arg('site', ROOT)));
@@ -61,7 +64,7 @@ await p.evaluateOnNewDocument((fixed) => {
   };
   if (fixed) { let vt = 0, last = -1; const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => raf(ts => { if (ts !== last) { last = ts; vt += 1000 / 60; } cb(vt); }); }   // one virtual 1/60 s per real frame, shared by every callback of that frame
 }, clock === 'fixed');
-const url = base + `?help=0&debug&play&p2p=off&rec${speed ? '&speed=' + speed : ''}${arg('q', '') ? '&' + arg('q', '') : ''}&at=${Math.round(pts[0][0])},${Math.round(pts[0][1])},${th0.toFixed(4)}`;
+const url = base + `?help=0&debug&play&p2p=off${pace ? '' : '&rec'}${speed ? '&speed=' + speed : ''}${arg('q', '') ? '&' + arg('q', '') : ''}&at=${Math.round(pts[0][0])},${Math.round(pts[0][1])},${th0.toFixed(4)}`;
 console.log('goto', url);
 await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
 await p.waitForFunction(() => !document.querySelector('#loading:not(.gone)') && window.game?.car && window.__missions && window.game.world.manifest, { timeout: 240000, polling: 250 });
@@ -75,7 +78,20 @@ const cdp = await p.createCDPSession();
 if (cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
 if (net !== 'none' && NETS[net]) { await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, ...NETS[net] }); }
 // hands off the other systems that could stop the car
-await p.evaluate((route, nitro, overlay) => { window.__sb.start({ route, vmax: 99, nitro, overlay, maxMs: 300000 }); }, pts, nitro, shots);
+await p.evaluate((route, nitro, overlay, pace) => {
+  if (pace) {
+    // Count completed main camera frames. RAF may fire even when the governor skips a render.
+    const {renderer, scene, camera} = window.game, render = renderer.render;
+    window.__initialLean = window.game.lean?.stats();
+    const ends = window.__frameEnds = [];
+    renderer.render = function (s, c, ...args) {
+      const result = render.call(this, s, c, ...args);
+      if (s === scene && c === camera && window.__sb.S.on) ends.push(window.__RN());
+      return result;
+    };
+  }
+  window.__sb.start({ route, vmax: 99, nitro, overlay, pace, maxMs: 300000 });
+}, pts, nitro, shots, pace);
 const UT = +arg('uturn', 0);   // metres driven at speed, then stop, turn 180 degrees on the spot and record what stands behind (the old way ahead) over 10 s: --uturn 1500
 if (UT) {
   const x0 = info0.x, z0 = info0.z; fs.mkdirSync(path.join(OUT, 'uturn'), { recursive: true });
@@ -96,6 +112,27 @@ for (;;) {
   const done = await p.evaluate(() => window.__sb.done);
   if (done || Date.now() - t0 > 330000) break;
   if (shots) { await p.screenshot({ path: path.join(OUT, 'frames', String(n++).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 55 }); await wait(150); } else await wait(1000);
+}
+if (pace) {
+  const {ends, why, vmaxSeen, initial, final} = await p.evaluate(() => ({
+    initial: window.__initialLean, final: window.game.lean?.stats(),
+    ends: window.__frameEnds, why: window.__sb.S.why, vmaxSeen: window.__sb.S.vmaxSeen,
+  }));
+  await b.close();
+  srv.server.close();
+  if (ends.length < 2) throw Error('No main camera intervals measured');
+  const intervals = ends.slice(1).map((t, i) => t - ends[i]);
+  const sorted = intervals.slice().sort((a, b) => a - b);
+  const summary = {route: arg('route', 'regione_sud_est'), phone, cpu, net, speed, nitro, why, vmaxSeen,
+    frames: ends.length, fps: intervals.length * 1000 / (ends.at(-1) - ends[0]),
+    p95: sorted[Math.ceil(sorted.length * .95) - 1], errors: errs};
+  if (initial && final && final.fr > initial.fr) {
+    for (const key of ['fanT', 'leafT']) summary[key + 'Ms'] = (final[key] - initial[key]) / (final.fr - initial.fr);
+    summary.rebuilds = final.rebuilds - initial.rebuilds;
+  }
+  fs.writeFileSync(path.join(OUT, 'pace.json'), JSON.stringify({...summary, intervals}));
+  console.log(summary);
+  process.exit(why === 'end of route' && !errs.length ? 0 : 1);
 }
 const res = await p.evaluate(() => window.__sb.result());
 let rec = null; try { rec = await p.evaluate(() => { const a = window.__pdRec; if (!a) return null; a.stop(); const r = a.analyse(); return { summary: r.summary, stutters: (r.stutters || []).slice(0, 60) }; }); } catch (e) { rec = { error: String(e).slice(0, 200) }; }

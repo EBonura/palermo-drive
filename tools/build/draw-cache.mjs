@@ -57,3 +57,27 @@ export function cacheAttributeVersions(source) {
       }
       return { get: get,`);
 }
+
+// Static tiles already store world coordinates. For identity transforms the
+// model-view and normal matrices are identical across draws. Compare the
+// actual camera matrix (mirrors, shadow passes, camera changes) and keep
+// independent copies on each object for callbacks and later consumers.
+export function staticWorldMatrices(source) {
+  const fn = 'function renderObject( object, scene, camera, geometry, material, group ) {';
+  const pair = /object\.modelViewMatrix\.multiplyMatrices\( camera\.matrixWorldInverse, object\.matrixWorld \);\s+object\.normalMatrix\.getNormalMatrix\( object\.modelViewMatrix \);/;
+  if (!source.includes(fn) || !pair.test(source)) {
+    console.warn('Unknown Three matrix layout, retaining original transforms');
+    return source;
+  }
+  return source.replace(fn, `const pdIdentity = new Matrix4(), pdEye = new Matrix4(), pdNormal = new Matrix3();
+    ${fn}`).replace(pair, `if (!object.matrixAutoUpdate && object.matrixWorld.equals(pdIdentity)) {
+      if (!pdEye.equals(camera.matrixWorldInverse)) {
+        pdEye.copy(camera.matrixWorldInverse);
+        pdNormal.getNormalMatrix(pdEye);
+      }
+      object.modelViewMatrix.copy(pdEye);
+      object.normalMatrix.copy(pdNormal);
+    } else {
+      $&
+    }`);
+}

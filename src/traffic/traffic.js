@@ -16,6 +16,7 @@ import { streetFinish } from '../vehicles/street-finish.js';
 import { distanceMesh, vehicleTier, vehicleSpan, budgets } from '../vehicles/detail.js';
 import * as THREE from 'three';
 import { activePools } from './active-pools.js';
+import { headingCache } from './heading-cache.js';
 import { driverGrid, GRID_MIN } from './driver-grid.js';
 import { shadowReach, trafficView } from './shadow-view.js';
 import { proj, freeCanvas, weldModel } from '../core/core.js';
@@ -868,7 +869,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (term < state.minI) state.minI = term;
     if (gap < state.minGap) { state.minGap = gap; state.blocker = o; }
   }
-  function control(v, dt) {
+  function control(v, dt, slot) {
     const ty = v.ty, route = v.route, e0 = route[0], rem = e0.len - v.t, L2 = ty.L / 2;
     const sp = v.v, a = ty.a, b = ty.b, sab = 2 * Math.sqrt(a * b);
     v.rv = 0;
@@ -915,7 +916,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       base = k === 0 ? rem : base + route[k].len;
     }
     // leaders and obstacles in the forward corridor (crossers, merging traffic)
-    const fx = Math.sin(v.h), fz = Math.cos(v.h), rx = -fz, rz = fx;
+    const fx = forward.sin[slot], fz = forward.cos[slot], rx = -fz, rz = fx;
     const reach = 6 + sp * 1.4;
     const nearby = indexed ? drivers.near(v.x, v.z) : vs.length;
     for (let k = 0; k < nearby; k++) {
@@ -925,7 +926,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const o = vs[i]; if (o === v) continue;
       const al = dx * fx + dz * fz; if (al <= 0 || al > reach + L2 + o.ty.L / 2) continue;
       const lt = dx * rx + dz * rz;
-      const ofx = Math.sin(o.h), ofz = Math.cos(o.h), cj = ofx * fx + ofz * fz, sj = Math.abs(ofx * rx + ofz * rz), acj = Math.abs(cj);
+      const ofx = forward.sin[i], ofz = forward.cos[i], cj = ofx * fx + ofz * fz, sj = Math.abs(ofx * rx + ofz * rz), acj = Math.abs(cj);
       const hl = acj * o.ty.L / 2 + sj * o.ty.W / 2, hw = sj * o.ty.L / 2 + acj * o.ty.W / 2;
       if (Math.abs(lt) >= hw + ty.W / 2 + 0.15) continue;
       if (gh && gh.has(o)) continue;
@@ -1080,7 +1081,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     v.acc = clamp(acc, -9, a);
   }
 
-  function integrate(v, dt) {
+  function integrate(v, dt, slot, damp) {
     if (v.fly) { stepFly(v, dt); return; }
     if (v.pinT > 0) { v.pinT -= dt; v.v = 0; v.acc = 0; v.stuck = 0; return; }   // ringed by the crowd of A Boccia (src/boccia.js)
     if (v.cop && v.cop.mode === 'direct') {
@@ -1110,8 +1111,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     v.yaw = clamp(err * 3.5, -maxYaw, maxYaw);
     const heading = v.h + v.yaw * dt;
     // rv is the small reverse speed while going round an obstruction.
-    const x = v.x + (Math.sin(heading) * (v.v - v.rv) + v.ex) * dt;
-    const z = v.z + (Math.cos(heading) * (v.v - v.rv) + v.ez) * dt;
+    forward.set(slot, heading);
+    const x = v.x + (forward.sin[slot] * (v.v - v.rv) + v.ex) * dt;
+    const z = v.z + (forward.cos[slot] * (v.v - v.rv) + v.ez) * dt;
     const pedestrianReach = (ty.L + ty.W) / 2 + FOOT_RADIUS;
     if (car.onFoot && Math.abs(car.x - x) <= pedestrianReach + Math.abs(x - v.x) &&
         Math.abs(car.z - z) <= pedestrianReach + Math.abs(z - v.z) &&
@@ -1125,7 +1127,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       v.x = x; v.z = z; v.h = heading;
     }
     collideAbandoned(v);
-    const damp = Math.exp(-4 * dt); v.ex *= damp; v.ez *= damp;
+    v.ex *= damp; v.ez *= damp;
     // progress along the route
     let t = (v.x - NX[e0.a]) * e0.dx + (v.z - NZ[e0.a]) * e0.dz;
     for (let g = 0; g < 2 && t > e0.len - 0.3 && route[1]; g++) {
@@ -1152,7 +1154,13 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     touchedNodes.length = 0;
     for (const e of touchedEdges) e.veh.length = 0;
     touchedEdges.length = 0;
-    for (const v of vs) {
+    // Capture positions and directions on the same pass through the fleet.
+    forward.reserve(vs.length);
+    if (PX.length < vs.length) { PX = new Float64Array(vs.length * 2); PZ = new Float64Array(vs.length * 2); }
+    for (let i = 0; i < vs.length; i++) {
+      const v = vs[i];
+      PX[i] = v.x; PZ[i] = v.z;
+      forward.set(i, v.h);
       if (v.fly || v.pav || (v.cop && v.cop.mode === 'direct')) continue;   // (a rider on the pavement is in nobody's way on the road)
       const e = v.route[0];
       if (!e.veh.length) touchedEdges.push(e);
@@ -1214,22 +1222,21 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   });
 
   // ---------- step ----------
-  const drivers = driverGrid();
+  const drivers = driverGrid(), forward = headingCache();
   let indexed = false, PX = new Float64Array(80), PZ = new Float64Array(80);
   function stepAll(dt) {
     time += dt; sigT = signalClock.now();
     pStill = hyp2(car.vx, car.vz) < 0.5 ? pStill + dt : 0;
     buildOcc(); stepN++;
     // Nobody moves, joins or leaves while the drivers decide.
-    if (PX.length < vs.length) { PX = new Float64Array(vs.length * 2); PZ = new Float64Array(vs.length * 2); }
-    for (let i = 0; i < vs.length; i++) { PX[i] = vs[i].x; PZ[i] = vs[i].z; }
     indexed = vs.length >= GRID_MIN;
     if (indexed) drivers.update(vs);
     // the driver of a vehicle far away or out of view thinks at half the rate (it goes on moving on its last decision): nobody can see the difference, and this is most of the cost of the traffic
-    for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (!v.fly && !(v.cop && v.cop.mode === 'direct')) { if (!v.lazy) control(v, dt); else if ((v.id + stepN) & 1) control(v, dt * 2); } }
-    for (let i = 0; i < vs.length; i++) integrate(vs[i], dt);
+    for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (!v.fly && !(v.cop && v.cop.mode === 'direct')) { if (!v.lazy) control(v, dt, i); else if ((v.id + stepN) & 1) control(v, dt * 2, i); } }
+    const damp = Math.exp(-4 * dt);
+    for (let i = 0; i < vs.length; i++) integrate(vs[i], dt, i, damp);
     if (peds) for (let i = 0; i < vs.length; i++) if (vs[i].ty.scooter && !vs[i].noRider && !(vs[i].rid > 0)) giveRider(vs[i]);   // (retried while the riders' places are full)
-    for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (!v.fly && (!v.lazy || ((v.id + stepN) & 1))) bumpParked(v); }
+    for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (!v.fly && (!v.lazy || ((v.id + stepN) & 1))) bumpParked(v, i); }
     if (stepN % 15 === 0) unjam();
   }
   // Deadlock: follow who each standing vehicle waits for (the leader it brakes for, else the one it gives way to at the junction). When that comes back round to
@@ -1263,9 +1270,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   }
   // a vehicle that does run into a parked car (it came out of a turn, was boxed in, the police ram): the car is pushed, or launched at 4 m/s and more, and the
   // vehicle loses speed. Quiet: no police chaos, the lapa did not do it.
-  function bumpParked(v) {
+  function bumpParked(v, slot) {
     if (v.route[0].br) return;
-    const ty = v.ty, s = Math.sin(v.h), c = Math.cos(v.h), circ = ty.circ;
+    forward.set(slot, v.h);
+    const ty = v.ty, s = forward.sin[slot], c = forward.cos[slot], circ = ty.circ;
     const nc = parked.near(v.x, v.z, ty.L / 2 + 3.5, PK_NEAR2, true);
     for (let ci = 0; ci < nc; ci++) {
       // Grid cells extend well beyond contact. Recheck from the current position after each bump.
@@ -1309,8 +1317,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   // the circles the other systems steer round (every vehicle, seen or not): written in the step's frame, the camera has no say
   function writeAgents() {
     let nOut = 0;
+    forward.reserve(vs.length);
     for (let i = 0; i < vs.length; i++) {
-      const v = vs[i], c = Math.cos(v.h), s = Math.sin(v.h);
+      const v = vs[i];
+      forward.set(i, v.h);
+      const c = forward.cos[i], s = forward.sin[i];
       for (let q = 0, circ = v.ty.circ; q < circ.length; q++) {   // (objects kept from frame to frame: this runs for every vehicle in every frame)
         const a = agentsOut[nOut] || (agentsOut[nOut] = { x: 0, z: 0, r: 0 }); nOut++;
         a.x = v.x + s * circ[q][0]; a.z = v.z + c * circ[q][0]; a.r = circ[q][1];
@@ -1339,6 +1350,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     // just written, for the cars the camera sees within OCC_R. Nothing is kept for them: who is aboard is a hash of the vehicle's id. Not on the low tier.
     const occ = OCCUPANTS && cam && peds && peds.occupant ? peds : null, ocx = cam ? cam.position.x : 0, ocz = cam ? cam.position.z : 0;
     if (occ) occ.occupantsBegin(cam);
+    forward.reserve(vs.length);
     let roadSweep = 80;
     if (cull) {
       cam.updateMatrixWorld(); dInv.copy(cam.matrixWorld).invert(); dFm.multiplyMatrices(cam.projectionMatrix, dInv); dFr.setFromProjectionMatrix(dFm);
@@ -1346,7 +1358,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (sunDir.y > 0.0625) roadSweep = Math.min(80, 4.5 / sunDir.y);
     }
     for (let i = 0; i < vs.length; i++) {
-      const v = vs[i], c = Math.cos(v.h), s = Math.sin(v.h);
+      const v = vs[i];
+      forward.set(i, v.h);
+      const c = forward.cos[i], s = forward.sin[i];
       let seen = true;   // false: only its shadow can show
       const speed = v.fly || v.pinT > 0 ? 0 : v.v - (v.rv || 0);
       const ahead = speed * acc, px = v.x + s * ahead, pz = v.z + c * ahead;

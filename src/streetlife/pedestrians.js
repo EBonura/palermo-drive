@@ -1,3 +1,4 @@
+import { walkerGrid } from './walker-grid.js';
 import { fitRaceFan } from './race-verge.js';
 // Pedestrians: 4-direction billboard sprites walking sidewalks, pedestrian streets and piazze. Owned by the pedestrian work.
 // createPedestrians(env) with env = { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D, traffic, world }.
@@ -1259,6 +1260,7 @@ export function createPedestrians(env) {
   };
 
   // spatial hash for pedestrian-pedestrian spacing
+  const neighbours = walkerGrid();
   const HS = 1024, hHead = new Int16Array(HS).fill(-1), hNext = new Int16Array(CAP);   // (-1 is an empty bucket: walkerAhead can be asked before the first update has built the lists)
   const hkey = (ix, iz) => (Math.imul(ix, 73856093) ^ Math.imul(iz, 19349663)) & (HS - 1);   // (imul: the same bits as the product cut to 32, without the detour through a double)
   // keep person i a little away from whoever is in bucket k (within 0.7 m; REACH: that and a hair, for the cells that are left out in update)
@@ -1467,8 +1469,9 @@ export function createPedestrians(env) {
     if (car.onFoot && gameRef?.state === 'play' && (eyeT -= dt) <= 0) { eyeT = 0.25; noticeWalker(); }
 
     // spatial hash
+    neighbours.reset();
     hHead.fill(-1); let mvx = 0, mvz = 0;   // how far anyone has gone, on each axis, from where these lists have them
-    for (let i = 0; i < N.n; i++) { const k = hkey(Math.floor(X[i] / 1.5), Math.floor(Z[i] / 1.5)); hNext[i] = hHead[k]; hHead[k] = i; }
+    for (let i = 0; i < N.n; i++) { const ix = Math.floor(X[i] / 1.5), iz = Math.floor(Z[i] / 1.5), k = hkey(ix, iz); neighbours.add(ix, iz); hNext[i] = hHead[k]; hHead[k] = i; }
 
     const sfx = Math.sin(car.th), sfz = Math.cos(car.th), seeAll = jumped || !started0;
     viewWedge(cam); started0 = true;
@@ -1512,17 +1515,21 @@ export function createPedestrians(env) {
         // bucket (then its people were met twice; only two on a diagonal can, the hashes of neighbours on one axis always differ in their low ten bits):
         // when they do, all nine are walked as before. The same pushes in the same order as walking all nine.
         const ix = Math.floor(X[i] / 1.5), iz = Math.floor(Z[i] / 1.5), M = HS - 1;
-        const a0 = Math.imul(ix - 1, 73856093), a1 = Math.imul(ix, 73856093), a2 = Math.imul(ix + 1, 73856093), b0 = Math.imul(iz - 1, 19349663), b1 = Math.imul(iz, 19349663), b2 = Math.imul(iz + 1, 19349663);
-        const p0 = (a0 ^ a1) & M, p1 = (a1 ^ a2) & M, p2 = (a0 ^ a2) & M, q0 = (b0 ^ b1) & M, q1 = (b1 ^ b2) & M, q2 = (b0 ^ b2) & M;
-        if (p0 === q0 || p0 === q1 || p0 === q2 || p1 === q0 || p1 === q1 || p1 === q2 || p2 === q0 || p2 === q1 || p2 === q2) {
-          apart(i, (a0 ^ b0) & M, dti); apart(i, (a0 ^ b1) & M, dti); apart(i, (a0 ^ b2) & M, dti);
-          apart(i, (a1 ^ b0) & M, dti); apart(i, (a1 ^ b1) & M, dti); apart(i, (a1 ^ b2) & M, dti);
-          apart(i, (a2 ^ b0) & M, dti); apart(i, (a2 ^ b1) & M, dti); apart(i, (a2 ^ b2) & M, dti);
-        } else {
-          const xa = ix * 1.5 + REACH + mvx, xb = ix * 1.5 + 1.5 - REACH - mvx, za = iz * 1.5 + REACH + mvz, zb = iz * 1.5 + 1.5 - REACH - mvz;   // this side of xa the cells of ix - 1 are within reach, beyond xb those of ix + 1
-          if (X[i] < xa && Z[i] < za) apart(i, (a0 ^ b0) & M, dti); if (X[i] < xa) apart(i, (a0 ^ b1) & M, dti); if (X[i] < xa && Z[i] > zb) apart(i, (a0 ^ b2) & M, dti);
-          if (Z[i] < za) apart(i, (a1 ^ b0) & M, dti); apart(i, (a1 ^ b1) & M, dti); if (Z[i] > zb) apart(i, (a1 ^ b2) & M, dti);
-          if (X[i] > xb && Z[i] < za) apart(i, (a2 ^ b0) & M, dti); if (X[i] > xb) apart(i, (a2 ^ b1) & M, dti); if (X[i] > xb && Z[i] > zb) apart(i, (a2 ^ b2) & M, dti);
+        // A walker outside this 3x3 started at least one cell width away.
+        // Revert to the original hash whenever anyone moved far enough to bridge the gap.
+        if (mvx >= 1.5 - REACH || mvz >= 1.5 - REACH || Math.floor(hx / 1.5) !== ix || Math.floor(hz / 1.5) !== iz || !neighbours.isolated(ix, iz)) {
+          const a0 = Math.imul(ix - 1, 73856093), a1 = Math.imul(ix, 73856093), a2 = Math.imul(ix + 1, 73856093), b0 = Math.imul(iz - 1, 19349663), b1 = Math.imul(iz, 19349663), b2 = Math.imul(iz + 1, 19349663);
+          const p0 = (a0 ^ a1) & M, p1 = (a1 ^ a2) & M, p2 = (a0 ^ a2) & M, q0 = (b0 ^ b1) & M, q1 = (b1 ^ b2) & M, q2 = (b0 ^ b2) & M;
+          if (p0 === q0 || p0 === q1 || p0 === q2 || p1 === q0 || p1 === q1 || p1 === q2 || p2 === q0 || p2 === q1 || p2 === q2) {
+            apart(i, (a0 ^ b0) & M, dti); apart(i, (a0 ^ b1) & M, dti); apart(i, (a0 ^ b2) & M, dti);
+            apart(i, (a1 ^ b0) & M, dti); apart(i, (a1 ^ b1) & M, dti); apart(i, (a1 ^ b2) & M, dti);
+            apart(i, (a2 ^ b0) & M, dti); apart(i, (a2 ^ b1) & M, dti); apart(i, (a2 ^ b2) & M, dti);
+          } else {
+            const xa = ix * 1.5 + REACH + mvx, xb = ix * 1.5 + 1.5 - REACH - mvx, za = iz * 1.5 + REACH + mvz, zb = iz * 1.5 + 1.5 - REACH - mvz;   // this side of xa the cells of ix - 1 are within reach, beyond xb those of ix + 1
+            if (X[i] < xa && Z[i] < za) apart(i, (a0 ^ b0) & M, dti); if (X[i] < xa) apart(i, (a0 ^ b1) & M, dti); if (X[i] < xa && Z[i] > zb) apart(i, (a0 ^ b2) & M, dti);
+            if (Z[i] < za) apart(i, (a1 ^ b0) & M, dti); apart(i, (a1 ^ b1) & M, dti); if (Z[i] > zb) apart(i, (a1 ^ b2) & M, dti);
+            if (X[i] > xb && Z[i] < za) apart(i, (a2 ^ b0) & M, dti); if (X[i] > xb) apart(i, (a2 ^ b1) & M, dti); if (X[i] > xb && Z[i] > zb) apart(i, (a2 ^ b2) & M, dti);
+          }
         }
         const cdx = X[i] - car.x, cdz = Z[i] - car.z;
         if (car.onFoot) {   // on foot: a person's own space, 0.55 m, and a bump when you come at them at a jog or a run (the street's mind)

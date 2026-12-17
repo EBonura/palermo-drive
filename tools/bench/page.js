@@ -15,8 +15,8 @@
     const P = o.route.flat(), n = P.length / 2, cum = new Float64Array(n);
     for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + Math.hypot(P[i * 2] - P[i * 2 - 2], P[i * 2 + 1] - P[i * 2 - 1]);
     Object.assign(S, { on: true, o, P, n, cum, cursor: 0, fr: 0, tiles: new Map(), F: [], long: [], lastT: RN(), vmaxSeen: 0, why: '', stuck: 0, farSet: new Set(), done: false, wallMs: 0 });
-    { const R = G.renderer, sm = R.shadowMap; if (!sm.__sbw) { sm.__sbw = true; const was = sm.render.bind(sm); sm.render = function (...a) { const c0 = R.info.render.calls, t0 = R.info.render.triangles; was(...a); S.shCl = R.info.render.calls - c0; S.shTl = R.info.render.triangles - t0; }; } S.shCl = 0; S.shTl = 0; }
-    if (!W.__upd) { W.__upd = W.update; W.update = function (...a) { const t = RN(); const r = W.__upd.apply(this, a); S.wallMs = RN() - t; return r; }; }   // the time the streaming code itself takes each frame
+    if (!o.pace) { const R = G.renderer, sm = R.shadowMap; if (!sm.__sbw) { sm.__sbw = true; const was = sm.render.bind(sm); sm.render = function (...a) { const c0 = R.info.render.calls, t0 = R.info.render.triangles; was(...a); S.shCl = R.info.render.calls - c0; S.shTl = R.info.render.triangles - t0; }; } S.shCl = 0; S.shTl = 0; }
+    if (!o.pace && !W.__upd) { W.__upd = W.update; W.update = function (...a) { const t = RN(); const r = W.__upd.apply(this, a); S.wallMs = RN() - t; return r; }; }   // the time the streaming code itself takes each frame
     if (o.overlay) makeOverlay();
     try { S.lo = new PerformanceObserver(l => { for (const e of l.getEntries()) S.long.push([+(e.startTime).toFixed(0), +(e.duration).toFixed(0)]); }); S.lo.observe({ entryTypes: ['longtask'] }); } catch (e) {}
     S.t0 = RN(); S.lastT = S.t0; S.tl0 = performance.now();
@@ -57,9 +57,17 @@
   function tick() {
     if (!S.on) return;
     const now = RN(), t = now - S.t0, iv = now - S.lastT; S.lastT = now; S.fr++;
-    if (S.fr % 20 === 1) farScan();
+    if (!S.o.pace && S.fr % 20 === 1) farScan();
     const { near, v } = steer(S.fr), sx = Math.sin(car.th), cz = Math.cos(car.th);
     S.vmaxSeen = Math.max(S.vmaxSeen, v);
+    if (!S.o.pace) sampleStream(t, iv, near, v, sx, cz);
+    const end = near.s > S.cum[S.n - 1] - 40;
+    if (end || (S.fr > 300 && v < 1.5 && (S.stuck += iv / 1000) > 4) || t > (S.o.maxMs || 240000)) { S.why = end ? 'end of route' : t > (S.o.maxMs || 240000) ? 'time' : 'stuck at ' + (car.x | 0) + ',' + (car.z | 0); S.done = true; stop(); return; }
+    if (v >= 1.5) S.stuck = 0;
+    requestAnimationFrame(tick);
+  }
+
+  function sampleStream(t, iv, near, v, sx, cz) {
     for (const tl of W.tiles.values()) {
       if (tl.dead) continue;
       let r = S.tiles.get(tl.id);
@@ -83,10 +91,6 @@
     const pk = [0, 0, 0, 0, 0]; W.peek(pk);
     S.F.push([+t.toFixed(0), +car.x.toFixed(0), +car.z.toFixed(0), +v.toFixed(1), +iv.toFixed(1), dFull, dLow, pk[1], pk[2], pk[3], pk[4], +S.wallMs.toFixed(1), near.s | 0, Math.round((W.estTris || 0) / 1000), n2, n2b, nF, n1, G.renderer.info.render.calls, Math.round(G.renderer.info.render.triangles / 100) / 10, S.shCl || 0, Math.round((S.shTl || 0) / 100) / 10, performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0, G.renderer.info.memory.geometries, G.renderer.info.memory.textures]);
     if (S.o.overlay) paintOverlay(dFull, dLow, v);
-    const end = near.s > S.cum[S.n - 1] - 40;
-    if (end || (S.fr > 300 && v < 1.5 && (S.stuck += iv / 1000) > 4) || t > (S.o.maxMs || 240000)) { S.why = end ? 'end of route' : t > (S.o.maxMs || 240000) ? 'time' : 'stuck at ' + (car.x | 0) + ',' + (car.z | 0); S.done = true; stop(); return; }
-    if (v >= 1.5) S.stuck = 0;
-    requestAnimationFrame(tick);
   }
 
   // ---- the debug map: top down, heading up, tiles coloured by what they show ----

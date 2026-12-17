@@ -35,7 +35,8 @@ import * as workPool from '../workers/work-pool.js';
 import { beginFade, endFade, fadeStep, settleFade } from '../render/lodfade.js';
 import { PALETTE, fitGroundMesh } from './terrain-task.js';
 import { slice, sliceOver } from '../core/slice.js';
-import { industrialHall, industrialUV } from '../buildings/industrial-lod.js';
+import { extrudeWalls } from '../buildings/low-walls.js';
+import { industrialHall } from '../buildings/industrial-lod.js';
 import { DOCK_ID, dockFaces } from './dock-lod.js';
 import { buildBuildingsIter, warmBuildings, rasterRoof, smoothOutline, bakedRoof } from '../buildings/buildings.js';
 import { ROOF_PAIRS } from './reconstructed-heights.js';
@@ -938,55 +939,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     return m;
   }
 
-  // Overlapping footprints in the map data put two walls in the same plane facing the same way, and the pair flickers. A wall that lies wholly
-  // inside another one of the same plane (along it and in height) can never be seen: its two triangles are folded away. Partial overlaps stay.
-  function* hideCoveredWalls(wp, wi, nv, wu) {
-    const planes = new Map();
-    for (let v = 0; v < nv; v += 4) {
-      if ((v & 1023) === 0 && sliceOver()) yield;   // every 256 quads on a dense tile
-      const o = v * 3, ax = wp[o], az = wp[o + 2], bx = wp[o + 3], bz = wp[o + 5], dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
-      const nx = dz / len, nz = -dx / len, u0 = -nz * ax + nx * az, u1 = -nz * bx + nx * bz;
-      const k = Math.round(Math.atan2(nz, nx) * 200) * 1e7 + Math.round((nx * ax + nz * az) * 20);   // ~0.3 degrees, 5 cm (a number: no string per wall)
-      const w = [Math.min(u0, u1), Math.max(u0, u1), Math.min(wp[o + 1], wp[o + 4]), wp[o + 7], v];
-      const L = planes.get(k); if (L) L.push(w); else planes.set(k, [w]);
-    }
-    const e = 0.05, eb = 0.7;   // eb: the foot of a wall is 0.6 m under the ground, a lower foot is never seen
-    let groups = 0;
-    for (const L of planes.values()) {
-      if ((++groups & 255) === 0 && sliceOver()) yield;
-      if (L.length < 2) continue;
-      for (let i = 0; i < L.length; i++) { const a = L[i]; if (a[4] < 0) continue;
-        for (let j = 0; j < L.length; j++) { const b = L[j]; if (i === j || b[4] < 0) continue;
-          if (a[0] >= b[0] - e && a[1] <= b[1] + e && a[2] >= b[2] - eb && a[3] <= b[3] + e && (j > i || a[0] > b[0] + e || a[1] < b[1] - e || a[2] > b[2] + e || a[3] < b[3] - e)) {   // a inside b (of two equal ones, the later goes)
-            const t = (a[4] / 4) * 6; for (let q = 0; q < 6; q++) wi[t + q] = a[4];   // every wall writes 4 corners and 6 indices, in step
-            a[4] = -1; break;
-          }
-          // b covers one end of a, over a's whole height: a is cut back to where b ends
-          if (a[2] >= b[2] - eb && a[3] <= b[3] + e && b[0] < a[1] - e && b[1] > a[0] + e && (b[0] <= a[0] + e) !== (b[1] >= a[1] - e)) {
-            const cut = b[0] <= a[0] + e ? b[1] : b[0];
-            trimWall(wp, wu, a[4], cut, b[0] <= a[0] + e);
-            if (b[0] <= a[0] + e) a[0] = cut; else a[1] = cut;
-          } } }
-    }
-  }
-  // Moves one end of wall v (4 corners: a low, b low, b top, a top) to the point `cut` along its line; `low`: the end with the smaller coordinate.
-  function trimWall(wp, wu, v, cut, low) {
-    const o = v * 3, ax = wp[o], az = wp[o + 2], bx = wp[o + 3], bz = wp[o + 5], dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
-    const nx = dz / len, nz = -dx / len, ua = -nz * ax + nx * az, ub = -nz * bx + nx * bz, t = (cut - ua) / (ub - ua);
-    const moveA = (ua < ub) === low;   // the end to move is a when a is on the cut side
-    const px = ax + dx * t, pz = az + dz * t, py = wp[o + 1] + (wp[o + 4] - wp[o + 1]) * t, uu = wu[v * 2] + (wu[v * 2 + 2] - wu[v * 2]) * t, vv = wu[v * 2 + 1] + (wu[v * 2 + 3] - wu[v * 2 + 1]) * t;
-    const [lo, hi] = moveA ? [0, 3] : [1, 2];   // the low and top corners of that end
-    wp[o + lo * 3] = px; wp[o + lo * 3 + 1] = py; wp[o + lo * 3 + 2] = pz; wp[o + hi * 3] = px; wp[o + hi * 3 + 2] = pz;
-    wu[v * 2 + lo * 2] = uu; wu[v * 2 + lo * 2 + 1] = vv; wu[v * 2 + hi * 2] = uu;
-  }
-
   // ---------- low-detail buildings: plain extrusions ----------
-  function* lowBuildings(t) {
+  function* lowBuildings(t, pooled = true) {
     const d = t.data, skip = ctx.skip;
     // typed from the start and grown by doubling (plain arrays by push were a fifth of all the garbage of a load)
     const roomF = (a, n) => { if (n <= a.length) return a; const b = new Float32Array(Math.max(n, a.length * 2)); b.set(a); return b; };
-    let wp = new Float32Array(12288), wn = new Float32Array(12288), wc = new Float32Array(12288), wu = new Float32Array(8192), wi = new Uint32Array(6144), rp = new Float32Array(6144), rc = new Float32Array(6144);
-    let wv = 0, rv = 0, nwi = 0, dockStart = -1;
+    let rings = new Float64Array(4096), used = 0, corners = 0;
+    let rp = new Float32Array(6144), rc = new Float32Array(6144);
+    let rv = 0, dockStart = -1;
     const solids = [];
     for (const b of d.buildings) {
       if (skip.has(b.id)) continue;
@@ -1019,21 +979,16 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         const hall = industrialHall(b, Math.abs(area), roof - gmin, pts[0][0], pts[0][1]);
         const col = hall ? CLADDING : PLASTER[b.c % PLASTER.length], v = 0.92 + ((b.c >> 4) % 9) * 0.02;
         const cr = col.r * v, cg = col.g * v, cb = col.b * v;
-        let acc = 0;
+        const need = used + 6 + pts.length * 3;
+        if (need > rings.length) {
+          const more = new Float64Array(Math.max(need, rings.length * 2));
+          more.set(rings); rings = more;
+        }
+        corners += pts.length;
+        rings[used++] = pts.length; rings[used++] = roof;
+        rings[used++] = cr; rings[used++] = cg; rings[used++] = cb; rings[used++] = hall;
         for (let i = 0; i < pts.length; i++) {
-          const a = pts[i], bb = pts[(i + 1) % pts.length], dx = bb[0] - a[0], dz = bb[1] - a[1], len = Math.hypot(dx, dz);
-          if (len < 0.3) continue;
-          const nx = dz / len, nz = -dx / len, ya = gs[i] - 0.6, yb = gs[(i + 1) % pts.length] - 0.6, base = Math.min(ya, yb);
-          const u0 = acc / 7.2, u1 = (acc + len) / 7.2, v0a = (ya - base) / 6.6, v0b = (yb - base) / 6.6, vt = (roof - base) / 6.6;
-          const o3 = wv * 3, o2 = wv * 2, n3 = o3 + 12;
-          wp = roomF(wp, n3); wn = roomF(wn, n3); wc = roomF(wc, n3); wu = roomF(wu, o2 + 8);
-          if (nwi + 6 > wi.length) { const w2 = new Uint32Array(wi.length * 2); w2.set(wi); wi = w2; }
-          wp[o3] = a[0]; wp[o3 + 1] = ya; wp[o3 + 2] = a[1]; wp[o3 + 3] = bb[0]; wp[o3 + 4] = yb; wp[o3 + 5] = bb[1]; wp[o3 + 6] = bb[0]; wp[o3 + 7] = roof; wp[o3 + 8] = bb[1]; wp[o3 + 9] = a[0]; wp[o3 + 10] = roof; wp[o3 + 11] = a[1];
-          for (let q = 0; q < 4; q++) { const o = o3 + q * 3; wn[o] = nx; wn[o + 1] = 0; wn[o + 2] = nz; wc[o] = cr; wc[o + 1] = cg; wc[o + 2] = cb; }
-          wu[o2] = u0; wu[o2 + 1] = v0a; wu[o2 + 2] = u1; wu[o2 + 3] = v0b; wu[o2 + 4] = u1; wu[o2 + 5] = vt; wu[o2 + 6] = u0; wu[o2 + 7] = vt;
-          if (hall) industrialUV(wu, o2, len);
-          wi[nwi++] = wv; wi[nwi++] = wv + 2; wi[nwi++] = wv + 1; wi[nwi++] = wv; wi[nwi++] = wv + 3; wi[nwi++] = wv + 2; wv += 4;
-          acc += len;
+          rings[used++] = pts[i][0]; rings[used++] = pts[i][1]; rings[used++] = gs[i];
         }
         try {
           const baked = bakedRoof(b, flat);
@@ -1057,15 +1012,22 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     const g = new THREE.Group();
     const mk = (geo, mat, name) => { const m = new THREE.Mesh(geo, mat); m.name = name; m.matrixAutoUpdate = false; g.add(m); };
-    yield;   // a slice of its own
-    yield* hideCoveredWalls(wp, wi, wv, wu);
+    // Small rings cost less than a worker round trip. Retain a compact
+    // input locally for the sliced fallback if a worker fails mid-job.
+    const payload = {data: rings.subarray(0, used), corners};
+    let walls;
+    if (pooled && corners >= 256 && workPool.usesWorkers() && !Q.has('localwalls')) {
+      yield workPool.run('lowWalls', payload).then(result => { walls = result; }, () => {});
+    } else yield;
+    if (!walls) walls = yield* extrudeWalls(payload, sliceOver);
+    const nwi = walls.index.length;
     if (nwi) {
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(wp.slice(0, wv * 3), 3));
-      geo.setAttribute('normal', new THREE.BufferAttribute(wn.slice(0, wv * 3), 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(wc.slice(0, wv * 3), 3));
-      geo.setAttribute('uv', new THREE.BufferAttribute(wu.slice(0, wv * 2), 2));
-      geo.setIndex(new THREE.BufferAttribute(wv < 65536 ? new Uint16Array(wi.subarray(0, nwi)) : wi.slice(0, nwi), 1));
+      geo.setAttribute('position', new THREE.BufferAttribute(walls.position, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(walls.normal, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(walls.color, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(walls.uv, 2));
+      geo.setIndex(new THREE.BufferAttribute(walls.index, 1));
       mk(geo, getLowMats().wall, 'low_walls');
     }
     yield;
@@ -2265,7 +2227,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const A = { value: a };
       for (const t of tiles.values()) {
         if (!t.parts.bldFull || !t.data) continue;
-        let low = null; for (const g = lowBuildings(t); ;) { const r = g.next(); if (r.done) { low = r.value; break; } }
+        let low = null; for (const g = lowBuildings(t, false); ;) { const r = g.next(); if (r.done) { low = r.value; break; } }
         if (!low) continue;
         low.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; }); root.add(low);
         world.__fd.push({ low, hf: beginFade(t.parts.bldFull, 1, A), hl: beginFade(low, 2, A), A });

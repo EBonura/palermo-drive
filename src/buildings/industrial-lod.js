@@ -13,14 +13,4 @@ export function industrialHall(b, area, height, x, z) {
   return (!b.t || b.t === 'yes') && height <= 16 && indAt(x,z);
 }
 
-// Crop the existing repeating 128 px distant wall across its wrap seam.
-// At the bottom we see the head of one group of windows as loading doors,
-// in the middle the plain spandrel and at the eaves a thin strip of glass.
-// No new texture, program, vertices or changes to residential sampling.
-export function industrialUV(uv, i, length) {
-  const u = Math.max(1, Math.round(length / 9)) * .5;
-  uv[i] = uv[i+6] = 0;
-  uv[i+2] = uv[i+4] = u;
-  uv[i+1] = uv[i+3] = .81;
-  uv[i+5] = uv[i+7] = 1.135;
-}
+export { industrialUV } from './low-walls.js';

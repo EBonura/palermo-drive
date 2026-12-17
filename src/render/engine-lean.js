@@ -1,3 +1,4 @@
+import { groupBounds, staticDrawer } from './static-runs.js';
 // The same picture from less work, on top of three.js (docs/PERF-ENGINE.md has the measurements and the reasoning). On by default; ?engine=off leaves three.js to itself, for comparing.
 //   occ     street-canyon culling: a fan of rays over a height grid of the buildings says what the walls hide, computed on the CPU in the same frame (no readback, no lag),
 //           and three.js walks a flat list of what is left instead of the whole scene graph
@@ -79,7 +80,7 @@ function patchFade() {
 export function createLeanEngine({ renderer, scene, camera, sun, world, parts }) {
   const on = { occ: parts.includes('occ'), shadow: parts.includes('shadow'), walk: parts.includes('walk'), sort: parts.includes('sort'), parts: parts.includes('occ') && !parts.includes('noparts') };
   const draw = { tree: drawPart('tree'), quick: drawPart('quick'), uni: drawPart('uni'), first: drawPart('first'), depth: drawPart('depth') }, hook = { quick: draw.quick || draw.first, uni: draw.uni };
-  const st = { rays: 0, steps: 0, tested: 0, hidden: 0, outside: 0, drawn: 0, leaves: 0, groups: 0, always: 0, rebuilds: 0, statics: 0, refreshes: 0, cullMs: 0, rasterMs: 0, grids: 0, pendingBoxes: 0, fanT: 0, leafT: 0, fr: 0 };
+  const st = { rays: 0, steps: 0, tested: 0, hidden: 0, outside: 0, drawn: 0, leaves: 0, groups: 0, always: 0, rebuilds: 0, reusedLeaves: 0, statics: 0, refreshes: 0, cullMs: 0, rasterMs: 0, grids: 0, pendingBoxes: 0, fanT: 0, leafT: 0, fr: 0 };
 
   // ---------- occluder grids, one per full detail tile, from the same solids the building generator emits ----------
   const grids = new Map(), rasterQueue = [];
@@ -246,6 +247,13 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   // clear theirs. Other meshes keep the ordinary dynamic visibility check.
   const leafWords = [];
   const leaves = [], leafGroup = [], always = [], groups = [], groupParent = [], groupKids = [], groupLast = [], boxQueue = [];
+  // Each frozen subtree occupies a contiguous span of all three lists.
+  // Reuse a settled span in place when the preceding siblings still occupy
+  // exactly the same slots. Moved or edited spans take the ordinary walk.
+  const firstLeaf = [], endLeaf = [], firstAlways = [], endAlways = [], endGroup = [], dirty = [];
+  const watched = new WeakSet(), changed = new WeakSet();
+  let edits = false;
+  const edited = e => { edits = true; changed.add(e.target); }; // includes same-length replacements
   let boxes = new Float32Array(0), groupOk = new Uint8Array(0), leafCount = 0;
   // Streaming changes the scene several times a second. Reuse the packed box
   // when the same object still occupies this slot. boxFor updates moved
@@ -260,8 +268,9 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     leafGroup[n] = g;
     const cell = l._cellLevel;
     if (cell) { cell.words = leafWords; cell.slot = n; }
-    if ((n & 31) === 0) leafWords[n >>> 5] = 0;
+    l._leanSlot = n;
     if (!cell || l.visible) leafWords[n >>> 5] |= 1 << (n & 31);
+    else leafWords[n >>> 5] &= ~(1 << (n & 31));
     // A scene change and a moved mesh can land on the same frame.
     // Don't let the rebuild consume the dirty flag before refreshing its box.
     if (l.matrixWorldNeedsUpdate) {
@@ -286,21 +295,45 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   function rebuild() {
     st.rebuilds++;
     if (worldRoot && worldRoot.matrixAutoUpdate) { worldRoot.updateMatrix(); worldRoot.matrixAutoUpdate = false; }
-    leafCount = always.length = groups.length = groupLast.length = boxQueue.length = subQueue.length = 0;
+    // Never strand unfinished bounding boxes. Their subtrees need
+    // re-enqueuing in the new traversal order, including work in progress.
+    for (const i of boxQueue) dirty[leafGroup[i]] = true;
+    for (const l of subQueue) dirty[leafGroup[l._leanSlot]] = true;
+    for (let i = groups.length - 1; i > 0; i--) {
+      if (dirty[i]) dirty[groupParent[i]] = true;
+    }
+    let ng = 0, na = 0;
+    leafCount = boxQueue.length = subQueue.length = 0;
     const addGroup = (o, parent) => {
-      const n = groups.length;
-      groups.push(o);
+      const n = ng++;
+      if (!watched.has(o)) {
+        watched.add(o);
+        o.addEventListener('childadded', edited);
+        o.addEventListener('childremoved', edited);
+      }
+      changed.delete(o);
+      groups[n] = o;
       groupParent[n] = parent;
       groupKids[n] = o.children.length;
-      groupLast.push(o.children[o.children.length - 1]);
+      groupLast[n] = o.children[o.children.length - 1];
+      firstLeaf[n] = leafCount;
+      firstAlways[n] = na;
       return n;
     };
     const walk = (o, g, under) => {
       if (under && o.matrixAutoUpdate && o.isMesh && /^(far_|hills_)/.test(o.name)) { o.updateMatrix(); o.matrixAutoUpdate = false; }   // the far terrain and hill chunks never move; they were left out when the tile parts were frozen
-      if (o.matrixAutoUpdate || !(o.isMesh || o.isGroup || o.type === 'Object3D')) { always.push(o); return; }
+      if (o.matrixAutoUpdate || !(o.isMesh || o.isGroup || o.type === 'Object3D')) { always[na++] = o; return; }
       if (o.isMesh && o.frustumCulled && !o.children.length && !o.isSkinnedMesh) { addLeaf(o, g); return; }
       if (o.matrixWorldNeedsUpdate) o.updateMatrixWorld(true);
-      if (o.isMesh) { always.push(o); return; }
+      if (o.isMesh) { always[na++] = o; return; }
+      if (groups[ng] === o && !dirty[ng] && groupParent[ng] === g &&
+          firstLeaf[ng] === leafCount && firstAlways[ng] === na) {
+        st.reusedLeaves += endLeaf[ng] - leafCount;
+        leafCount = endLeaf[ng];
+        na = endAlways[ng];
+        ng = endGroup[ng];
+        return;
+      }
       const n = addGroup(o, g);
       for (const c of o.children) {
         // Distance-managed props are instanced meshes under a tile group.
@@ -309,13 +342,19 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
           addLeaf(c, n);
         else walk(c, n, under);
       }
+      endGroup[n] = ng;
+      endLeaf[n] = leafCount;
+      endAlways[n] = na;
     };
     const r = addGroup(scene, -1);
     for (const c of scene.children) {
       if (isStaticRoot(c)) walk(c, r, c === worldRoot);
       else if (c.isMesh && !c.matrixAutoUpdate && c.frustumCulled && !c.children.length) addLeaf(c, r);
-      else always.push(c);
+      else always[na++] = c;
     }
+    groups.length = groupLast.length = ng;
+    always.length = na;
+    if (leafCount & 31) leafWords[leafCount >>> 5] &= (1 << (leafCount & 31)) - 1;
     leafWords.length = (leafCount + 31) >>> 5;
     leaves.length = leafGroup.length = leafCount;
     if (groupOk.length < groups.length) groupOk = new Uint8Array(2 * groups.length);
@@ -432,12 +471,15 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     }
   }
   function structureChanged() {
+    let repair = false;
     for (let n = 0; n < groups.length; n++) {
       const o = groups[n], c = o.children;
-      if (c.length !== groupKids[n] || c[c.length - 1] !== groupLast[n]) return true;
-      if (n && o.parent !== groups[groupParent[n]]) return true;
+      dirty[n] = c.length !== groupKids[n] || c[c.length - 1] !== groupLast[n] ||
+        (n !== 0 && o.parent !== groups[groupParent[n]]) || (edits && changed.has(o));
+      if (dirty[n]) repair = true;
     }
-    return false;
+    edits = false;
+    return repair;
   }
 
   // ---------- the fan of rays ----------
@@ -675,7 +717,11 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     if (R.singleSpan) return pickSpan(F, R);
     let n = 0, tot = 0;
     const { start, count, firsts, counts } = R;
+    const groups = F.length >= BOX * 24 && !api.linearParts ? groupBounds(F) : null;
     for (let p = 0, q = 0; q < F.length; p++, q += BOX) {
+      if (groups && !(p & 7) && outsideView(groups, q >> 3)) {
+        p += 7; q += 7 * BOX; continue;
+      }
       if (test(F, q) !== 0) continue;
       tot += count[p];
       if (n && firsts[n - 1] + counts[n - 1] === start[p]) counts[n - 1] += count[p];
@@ -781,6 +827,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   // ---------- drawing only the runs in view ----------
   // Between three's own call and GL: its render of a mesh with runs picked this frame becomes a few plain draws with no state change in between, for the main view only.
   const gl0 = renderer.getContext(), de = gl0.drawElements.bind(gl0), rbd = renderer.renderBufferDirect;
+  const staticDraw = staticDrawer(gl0, de, on.parts && !new URLSearchParams(location.search).has('plainRuns'));
   const runsOf = (c, mat, ob) => { const R = ob.userData.leanRuns; return R && R.frame === frameNo && c === camera && !api.bypass && !api.wholeParts && !mat.isMeshDepthMaterial && !mat.isMeshDistanceMaterial ? R : null; };
   let cur = null, drawReset = () => {};
   if (on.parts && !hook.quick) {
@@ -792,7 +839,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     gl0.drawElements = function (mode, cnt, type, off) {
       if (!cur) return de(mode, cnt, type, off);
       const R = cur, b = type === gl0.UNSIGNED_INT ? 4 : type === gl0.UNSIGNED_SHORT ? 2 : 1; cur = null;
-      for (let i = 0; i < R.n; i++) de(mode, R.counts[i], type, R.firsts[i] * b);   // plain draws: WEBGL_multi_draw lost the 16-bit meshes (the ground) on an older iPhone
+      staticDraw.submit(mode, type, b, R);
     };
   }
 
@@ -835,7 +882,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       dType = type; backToThree();
       if (!cur) return de(mode, cnt, type, off);
       const R = cur, b = type === gl0.UNSIGNED_INT ? 4 : type === gl0.UNSIGNED_SHORT ? 2 : 1; cur = null;
-      for (let i = 0; i < R.n; i++) de(mode, R.counts[i], type, R.firsts[i] * b);   // plain draws: WEBGL_multi_draw lost the 16-bit meshes (the ground) on an older iPhone
+      staticDraw.submit(mode, type, b, R);
     };
     gl0.drawArrays = (m, s, n) => { dType = 0; backToThree(); da(m, s, n); };
     gl0.drawElementsInstanced = (m, n, t, o, k) => { dType = t; backToThree(); dei(m, n, t, o, k); };
@@ -894,7 +941,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
         info.update(n, TRI, k);
       } else {
         if (ix === null) da(TRI, s, n);
-        else if (R) for (let i = 0; i < R.n; i++) de(TRI, R.counts[i], d.type, R.firsts[i] * d.bytes);
+        else if (R) staticDraw.submit(TRI, d.type, d.bytes, R);
         else de(TRI, n, d.type, s * d.bytes);
         info.update(n, TRI, 1);
       }
@@ -1133,7 +1180,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   const hookShadows = () => { origRender = renderer.shadowMap.render; renderer.shadowMap.render = shadowRender; };
   hookShadows();
   // A lost GL context takes the render targets with it (phones can do this when the app goes to the background) and three comes back with a new shadow map object: hook it again, the maps start over.
-  renderer.domElement.addEventListener('webglcontextrestored', () => { contextLost(); hookShadows(); liveRT = staticRT = pendRT = oldStaticRT = oldLiveRT = null; sun.shadow.map = null; pendLight.shadow.map = null; if (ghost) { ghost.shadow.map = null; ghost.shadow.intensity = 0; } size = 0; poseReady = false; job = null; fadeT0 = -1e9; staticsDirty = true; });
+  renderer.domElement.addEventListener('webglcontextrestored', () => { contextLost(); staticDraw.reset(); hookShadows(); liveRT = staticRT = pendRT = oldStaticRT = oldLiveRT = null; sun.shadow.map = null; pendLight.shadow.map = null; if (ghost) { ghost.shadow.map = null; ghost.shadow.intensity = 0; } size = 0; poseReady = false; job = null; fadeT0 = -1e9; staticsDirty = true; });
 
   const api = {
     bypass: false,   // set by the bench: one render exactly as without this module (the whole scene, three's own shadow pass)
