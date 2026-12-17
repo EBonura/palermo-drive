@@ -33,8 +33,8 @@ function shell(cab,near) {
   // Corresponding vertices at each height keep the windscreen flush.
   function ring(y,w,z){
     const p=cab?7.14:8.98;
-    return [[-w,y,-9.08],[w,y,-9.08],[w,y,p],[w*.91,y,z-(cab?.59:.05)],
-      [w*.68,y,z],[-w*.68,y,z],[-w*.91,y,z-(cab?.59:.05)],[-w,y,p]];
+    return [[-w,y,-9.08],[w,y,-9.08],[w,y,p],[w*.91,y,z-(cab ? .59 : .05)],
+      [w*.68,y,z],[-w*.68,y,z],[-w*.91,y,z-(cab ? .59 : .05)],[-w,y,p]];
   }
   const sections=[
     [.56,1.18,9.02,rubber],[.86,1.35,9.30,navy],[1.12,1.4,9.37,blue],
@@ -65,7 +65,7 @@ function shell(cab,near) {
   }
   box(0,.25,0,2.09,.46,10.6,rubber);
   for(const bogie of [-6.91,6.52]){
-    box(0,.29,bogie,1.41,.46,2.87,black);
+    box(0,near ? .29 : .02,bogie,near?1.41:1.83,near ? .46 : .73,2.87,black);
     if(!near)continue;
     for(const s of [-1,1]){
       panel(s*1.04,.33,bogie,2.25,.24,0x495660);
@@ -113,12 +113,12 @@ function shell(cab,near) {
     for(const z of [-1.86,3.12])for(let i=-4;i<=4;i++)
       box(0,z<0?3.93:3.88,z+i*.27,1.40,.035,.15,0x435363);
     if(!cab){
-      // Single-arm collector, running below the contact-line supports.
+      // Single-arm collector. Track origin .13 + collector 5.52 = 5.65 m wire.
       for(const x of [-.33,.33]){
         const bar=(y,z,Y,Z)=>quad([x,y,z],[x,Y,Z],[x,Y+.09,Z],[x,y+.09,z],rubber);
-        bar(3.71,-5.9,4.27,-7.35);bar(4.27,-7.35,4.9,-5.7);
+        bar(3.71,-5.9,4.55,-7.35);bar(4.55,-7.35,5.46,-5.7);
       }
-      box(0,4.9,-5.7,1.75,.07,.14,rubber);
+      box(0,5.46,-5.7,1.75,.07,.14,rubber);
     }
     if(cab){
       box(0,.65,9.31,.56,.26,.34,rubber);
