@@ -127,7 +127,7 @@ export function createMarkets(env) {
     for (let k = 0; k < n; k++) {
       const v = vs * (0.3 + Math.random() * 0.7), u = (Math.random() - 0.5) * w, f = (Math.random() - 0.5) * d;
       props.lump(x + Math.cos(r) * u + Math.sin(r) * f, y + Math.random() * 0.25, z - Math.sin(r) * u + Math.cos(r) * f, -nx * v + car.vx * 0.3 + (Math.random() - 0.5) * 3, 2 + Math.random() * 3.5, -nz * v + car.vz * 0.3 + (Math.random() - 0.5) * 3,
-        LUMP[kind] * (0.8 + Math.random() * 0.4), cols[(Math.random() * cols.length) | 0]);
+        LUMP[kind] * (0.8 + Math.random() * 0.4), cols[(Math.random() * cols.length) | 0], kind === 0);
     }
   };
   function smashStall(mk, i, nx, nz, vs, car) {

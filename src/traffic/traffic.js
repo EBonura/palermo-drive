@@ -17,10 +17,10 @@ import { distanceMesh, vehicleTier, vehicleSpan, budgets } from '../vehicles/det
 import * as THREE from 'three';
 import { activePools } from './active-pools.js';
 import { headingCache } from './heading-cache.js';
-import { yieldAtTie, busPassWindow, crossingGap } from './priority.js';
+import { yieldAtTie, busPassWindow, crossingGap, crossingBrake, debrisBrake } from './priority.js';
 import { driverGrid, GRID_MIN } from './driver-grid.js';
 import { shadowReach, trafficView } from './shadow-view.js';
-import { proj, freeCanvas, weldModel } from '../core/core.js';
+import { hooks, proj, freeCanvas, weldModel } from '../core/core.js';
 import { topY } from '../roads/bridges.js';   // the highest deck at a point: traffic on a bridge road drives on it
 import { parked } from '../props/props.js';   // the cars parked along the kerbs: obstacles to steer round, and to run into
 import { footBlocksVehicleStep, FOOT_RADIUS } from '../player/foot-collisions.js';
@@ -884,7 +884,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const ek = route[k], en = route[k + 1];
       const factor = v.turns[k];
       let vt = factor === 0 ? 99 : Math.max(3.2, vbase * factor);
-      if (k === 0 && ek.slowJ) vt = Math.min(vt, ek.giveWay ? 5.5 : 7.5);
+      // Short OSM links often split an approach just before a give-way.
+      // Look through them so braking starts before the last link.
+      if (ek.slowJ && !ek.sg && !v.cop?.pursue) vt = Math.min(vt, ek.giveWay ? 5.5 : 7.5);
       vt = Math.min(vt, en.v * ty.vf * 1.05 * bo, ty.vcap * bo);
       v0 = Math.min(v0, Math.sqrt(vt * vt + (ty.bus ? 3.6 : 6) * Math.max(0, dist - L2)));
       dist += en.len;
@@ -935,7 +937,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const i = indexed ? drivers.ids[k] : k;
       const dx = PX[i] - v.x, dz = PZ[i] - v.z;
       if (dx > 30 || dx < -30 || dz > 30 || dz < -30) continue;
-      const o = vs[i]; if (o === v) continue;
+      const o = vs[i]; if (o === v || (o.fly && o.fly.y > 2.6)) continue;
       const al = dx * fx + dz * fz; if (al <= 0 || al > reach + L2 + o.ty.L / 2) continue;
       const lt = dx * rx + dz * rz;
       const ofx = forward.sin[i], ofz = forward.cos[i], cj = ofx * fx + ofz * fz, sj = Math.abs(ofx * rx + ofz * rz), acj = Math.abs(cj);
@@ -947,18 +949,27 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (cj < 0.45 && S(v) > 3 && v.id < o.id) continue; // crossing or oncoming standoff: the lower id drives on
       interact(leader, ty, sp, sab, ot, al - L2 - hl, (o.v) * cj, o);
     }
-    { // the player
+    // One shared impact and player snapshot per traffic tick. The crossing
+    // prediction uses the actual velocity, including skids and reversing.
+    let caution = debrisUntil > time ? debrisBrake(v, fx, fz, hooks.streetImpact, debrisUntil-time) : 0;
+    {
       const dx = car.x - v.x, dz = car.z - v.z;
-      if (Math.abs(dx) < 30 && Math.abs(dz) < 30) {
+      const horizon = Math.min(48, Math.max(30, sp * 1.65 + L2 + 6));
+      if (Math.abs(dx) < horizon && Math.abs(dz) < horizon) {
         const al = dx * fx + dz * fz;
-        if (al > 0 && al < reach + L2 + 2) {
-          const pfx = Math.sin(car.th), pfz = Math.cos(car.th), cj = pfx * fx + pfz * fz, sj = Math.abs(pfx * rx + pfz * rz), acj = Math.abs(cj);
-          const F = car.foot || FOOT, hl = car.onFoot ? FOOT_RADIUS : acj * F.hl + sj * F.hw;
-          const hw = car.onFoot ? FOOT_RADIUS : sj * F.hl + acj * F.hw, lt = dx * rx + dz * rz;
-          if (Math.abs(lt) < hw + ty.W / 2 + 0.2 &&
-              (!car.onFoot || Math.abs(baseY(v) - (groundY(car.x, car.z) + (car.deck || 0))) <= 2.6)) {
-            const gap = !car.onFoot && ot && ot.includes('player') ? swingGap(v, 'player') + ty.s0 - 0.2 : al - L2 - hl;
-            interact(leader, ty, sp, sab, ot, gap, car.vx * fx + car.vz * fz, 'player');
+        if (al > 0 && al < Math.max(reach, sp * 1.65) + L2 + playerRadius) {
+          const cj = Math.abs(playerSin * fx + playerCos * fz), sj = Math.abs(playerSin * rx + playerCos * rz);
+          const F = car.foot || FOOT, hl = car.onFoot ? FOOT_RADIUS : cj * F.hl + sj * F.hw;
+          const hw = car.onFoot ? FOOT_RADIUS : sj * F.hl + cj * F.hw, lt = dx * rx + dz * rz;
+          const width = hw + ty.W / 2 + .2, vl = car.vx * fx + car.vz * fz;
+          const inLane = Math.abs(lt) < width;
+          const brake = inLane || v.cop?.pursue || v.reckless || ot ? 0 :
+            crossingBrake(al, lt, sp-vl, car.vx*rx+car.vz*rz, L2+hl, width, sp);
+          if ((inLane || brake) && playerLevel(v, e0)) {
+            if (inLane) {
+              const gap = !car.onFoot && ot && ot.includes('player') ? swingGap(v, 'player') + ty.s0 - .2 : al - L2 - hl;
+              interact(leader, ty, sp, sab, ot, gap, vl, 'player');
+            } else caution = Math.max(caution, brake);
           }
         }
       }
@@ -1096,6 +1107,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     } else v.otW = 0;
     let acc = a * (1 - Math.pow(sp / v0, 4)) + minI;
     if (v.ot && v.ot.ph === 0) acc = -3;
+    if (caution > 0) acc = Math.min(acc, -caution);
     v.acc = clamp(acc, -9, a);
   }
 
@@ -1242,9 +1254,26 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   // ---------- step ----------
   const drivers = driverGrid(), forward = headingCache();
   let indexed = false, PX = new Float64Array(80), PZ = new Float64Array(80);
+  let playerSin, playerCos, playerRadius, playerY, debrisSeq, debrisUntil = 0;
+  function playerLevel(v, edge) {
+    if (!car.onFoot && !edge.br && !car.flying && !car.deck && Math.abs(car.lift || 0) < 2.6) return true;
+    if (playerY === undefined) playerY = car.flying ? car.fy :
+      groundY(car.x, car.z) + (car.onFoot ? car.deck || 0 : car.lift || car.deck || 0);
+    return Math.abs(baseY(v) - playerY) <= (v.ty.bus ? 3.4 : 2.6);
+  }
   function stepAll(dt) {
     time += dt; sigT = signalClock.now();
     pStill = hyp2(car.vx, car.vz) < 0.5 ? pStill + dt : 0;
+    playerSin = Math.sin(car.th); playerCos = Math.cos(car.th);
+    const F = car.foot || FOOT;
+    playerRadius = car.onFoot ? FOOT_RADIUS : F.hl + F.hw;
+    playerY = undefined;
+    const impact = hooks.streetImpact;
+    if (!impact) debrisUntil = 0;
+    else if (debrisSeq !== impact.seq) {
+      debrisSeq = impact.seq;
+      debrisUntil = time + Math.min(1.3, .45 + impact.speed * .035);
+    }
     buildOcc(); stepN++;
     // Nobody moves, joins or leaves while the drivers decide.
     indexed = vs.length >= GRID_MIN;

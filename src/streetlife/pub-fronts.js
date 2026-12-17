@@ -205,6 +205,7 @@ class Front {
     for(const f of this.furniture){
       if(f.gone)continue;
       f.localYaw=rotation.y;
+      f.worldX=position.x; f.worldY=position.y; f.worldZ=position.z;
       const x=position.x+c*f.x+s*f.z, z=position.z-s*f.x+c*f.z;
       const line=edge(f,x-c*f.r,z+s*f.r,x+c*f.r,z-s*f.r,position.y+f.height);
       grid.addSeg(line,...line);

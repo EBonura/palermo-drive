@@ -55,7 +55,10 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
   };
   // mods (src/player/vehicle.js applyPreset, the Garage upgrades): grip scales the grip rates, bump the jolt and the grip lost on rough ground
   function tune(type, mods = null) { P = { ...BASE, ...(TUNE[type] || {}) }; if (mods) { P.kGrip *= mods.grip; P.kSlide *= mods.grip; P.bumpK *= mods.bump; P.glk = mods.bump; } }
-  function reset() { S.ready = false; S.vy = S.vb = 0; }
+  function reset() {
+    S.ready = S.air = S.ramp = S.hbPrev = false;
+    S.vy = S.vb = S.fv = S.kerb = 0;
+  }
 
   // ---------- the surface the ball rolls on ----------
   // ground averaged along the heading (a tile edge or a lidar step becomes a short ramp) and a kerb ramp from the raised-ground mask
@@ -71,17 +74,23 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
   const SIDE_STEP = 1.2;
   // slope under the axles (kerbs included, for the tilt of the body) and the real ground gradient (for the slope limit)
   const surf = (x, z) => gY(x, z, 1.2) + (raisedMask(x, z) ? CURB : 0);
+  const gradient = [0, 0];
   function tilt(sn, cs) {
     const lx = cs, lz = -sn, x = car.x, z = car.z;
     const fA = 1.2, sA = 0.8;
-    S.slopeF = (surf(x + sn * fA, z + cs * fA) - surf(x - sn * fA, z - cs * fA)) / (2 * fA);
+    // The pitch probes and the climb limit share the same deck margin.
+    const fx = x + sn * fA, fz = z + cs * fA, bx = x - sn * fA, bz = z - cs * fA;
+    const front = gY(fx,fz,fA), back = gY(bx,bz,fA);
+    const f = front + (raisedMask(fx,fz) ? CURB : 0), b = back + (raisedMask(bx,bz) ? CURB : 0);
     // a step of more than SIDE_STEP m within the arm is an edge, not a slope (the rim of a deck, a trench wall: the lapa pressed along a flyover's parapet read the road 13 m below on its outer side, a slope of 8, and
     // rolled over 80 degrees, half over the railing). Such a sample counts as level with the middle of the body, so the lapa rides flat along an edge instead of leaning off it
     const mid = surf(x, z), sl = surf(x + lx * sA, z + lz * sA), sr = surf(x - lx * sA, z - lz * sA);
     S.side = ((Math.abs(sl - mid) > SIDE_STEP ? mid : sl) - (Math.abs(sr - mid) > SIDE_STEP ? mid : sr)) / (2 * sA);
-    const gf = (gY(x + sn * fA, z + cs * fA, fA) - gY(x - sn * fA, z - cs * fA, fA)) / (2 * fA);
+    // Ignore a cliff below one axle for visual pitch, but still resist steep climbs.
+    S.slopeF = ((Math.abs(f-mid)>1.8 ? mid : f) - (Math.abs(b-mid)>1.8 ? mid : b)) / (2*fA);
+    const gf = (front-back)/(2*fA);
     const gs = (gY(x + lx * sA, z + lz * sA, sA) - gY(x - lx * sA, z - lz * sA, sA)) / (2 * sA);
-    return [gf, gs];
+    gradient[0] = gf; gradient[1] = gs; return gradient;
   }
 
   // ---------- the ball against the walls ----------
@@ -147,9 +156,14 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
     if (d > 0.01) {
       // drift: the steer asks for a yaw rate (not tied to speed); the nose is pulled back to the travel direction, more when hands-off
       const k = sstep(2, 7, v1) * (vf > 0 ? 1 : 0) * (1 + 0.9 * sstep(T.lockV * 0.9, T.lockV * 0.3, v1));   // a bit more yaw at lower speed, so a brake-tap still gets round a hairpin
-      const wD = clamp(car.sIn * P.wDrift * k - P.align * car.slip * (I.against || car.sIn === 0 ? 1.6 : 0.6), -2.8, 2.8);
+      // Ease off yaw near a spin, leaving countersteer available. Smoothed
+      // steering approaches zero asymptotically after a key is released.
+      const catchUp = I.against || Math.abs(car.sIn) < .08;
+      const limit = catchUp ? 0 : sstep(.52,1.15,Math.abs(car.slip));
+      const wD = clamp(car.sIn * P.wDrift * k * (1 - .7*limit)
+        - P.align * car.slip * (catchUp ? 1.6 : .6 + .8*limit), -2.8, 2.8) * aK;
       wT = wN + (wD - wN) * d;
-      if (hb && !S.hbPrev && car.sIn !== 0 && vf > T.driftV) car.w += Math.sign(car.sIn) * P.hbKick;   // handbrake flick: the tail swings out
+      if (hb && !S.air && !S.hbPrev && car.sIn !== 0 && vf > T.driftV) car.w += Math.sign(car.sIn) * P.hbKick;   // handbrake flick: the tail swings out
     }
     S.hbPrev = hb;
     car.w += (wT - car.w) * Math.min(1, P.resp * dt * (d > 0.5 ? 0.85 : 1));
@@ -173,7 +187,7 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
         vl -= Math.sign(vl) * dv;
         // the removed sideways speed turns into forward speed (the velocity swings round instead of shrinking), so a corner at the grip limit does not bleed speed
         vf += Math.sign(vf || 1) * Math.min(keep * dv * vl0 / Math.max(Math.abs(vf), 1.5), dv);
-        const hv0 = Math.hypot(vf, vl), sp = T.scrubDrift * d + 0.6 * T.scrubSlip * (hv0 > 0.5 ? Math.abs(vl) / hv0 : 0), hv = Math.hypot(vf, vl), m = hv > 0 ? Math.max(0, hv - sp * dt) / hv : 1;
+        const hv = Math.hypot(vf, vl), sp = T.scrubDrift * d + 0.6 * T.scrubSlip * (hv > 0.5 ? Math.abs(vl) / hv : 0), m = hv > 0 ? Math.max(0, hv - sp * dt) / hv : 1;
         vf *= m; vl *= m;
         vl += piv;
         car.vx = sn * vf + cs * vl; car.vz = cs * vf - sn * vl;
@@ -191,7 +205,7 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
     }
 
     // ----- move in sub-steps of at most 0.35 m, then collide -----
-    const v = Math.hypot(car.vx, car.vz), n = Math.min(10, Math.ceil(v * dt / 0.35)), sdt = dt / n;
+    const v = Math.hypot(car.vx, car.vz), n = Math.min(10, Math.ceil(v * dt / 0.35)), sdt = dt / (n || 1);
     let touched = false;
     for (let i = 0; i < n; i++) {
       car.x += car.vx * sdt; car.z += car.vz * sdt;
@@ -214,7 +228,7 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
     else if (S.ready && S.ramp && h < S.y - 0.3) { S.air = true; S.fv = S.vy; }   // the ground fell away under the lip of a ramp faster than the body can follow it: it leaves with the climb it had (speed and slope make the jump, nothing else does)
     else if (!S.ready || Math.abs(h - S.y) > 4 || Math.hypot(car.x - S.px, car.z - S.pz) > 4) { S.y = h; S.vy = 0; S.ready = true; }
     else {
-      const lim = (Math.hypot(car.vx, car.vz) * (S.grad + 0.35) + 2.5) * dt, y0 = S.y;
+      const lim = ((touched ? car.scrape : v) * (S.grad + 0.35) + 2.5) * dt, y0 = S.y;
       S.y += clamp(h - S.y, -lim, lim);
       S.vy = (S.y - y0) / dt; S.vb += (S.vy - S.vb) * Math.min(1, 4 * dt);
       // a quick rise against the slow trend (a kerb edge, a step; not a steady climb) jolts the body a little; heavier vehicles jolt more

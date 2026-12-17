@@ -1,3 +1,4 @@
+import { streetImpact, startSweep, sweepDebris } from '../walls/street-impact.js';
 import { openGates } from '../walls/gate-openings.js';
 import { lotRows } from '../city/parking-rows.js';
 import { spaces as fazelloSpaces } from '../city/fazello.js';
@@ -1747,7 +1748,7 @@ const SCALE_R = new Set(['rubble0','rubble1','rubble2','cypress', 'cypress_b', '
 
 
 for (const sp of Object.values(SPECS)) {
-  if (sp.kind === 'park') sp.contactRadius = Math.max(...sp.c.map(([x, z, r]) => Math.hypot(x, z) + r));
+  if (sp.c) sp.contactRadius = Math.max(...sp.c.map(([x, z, r]) => Math.hypot(x, z) + r));
 }
 
 function makePhysics(env) {
@@ -1794,17 +1795,17 @@ function makePhysics(env) {
   const bottleGeo = (() => { const g = new THREE.CylinderGeometry(0.035, 0.035, 0.24, 5); g.rotateZ(Math.PI / 2); return g; })();   // lies along x
   const leafGeo = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.12, 0, -0.08, 0.12, 0, -0.08, 0.12, 0, 0.1, -0.12, 0, -0.08, 0.12, 0, 0.1, -0.12, 0, 0.1], 3)); g.computeVertexNormals(); return g; })();
   const leafPool = mkPool(leafGeo, 700, false);
-  const leaves = []; let leafN = 0;
+  const leaves = [], liveLeaves = new Set(), leafAngles = new THREE.Euler(); let leafN = 0;
   const BAGC = ['#1b1b1e', '#2a2a30', '#d8d9d4', '#e6e6e0', '#9fc0d8', '#d9a0b0', '#9ec9a0', '#d9892a', '#c9c3b0', '#3a6f9a', '#17181b'].map(h => new THREE.Color(h));
   const BOARDC = ['#a98558', '#b8966a', '#9a7a4e'].map(h => new THREE.Color(h));
   const BOTC = ['#9ec4d4', '#3f7a5a', '#d8d8d0', '#7a4a22'].map(h => new THREE.Color(h));
   const LEAFC = ['#4a7a30', '#5f8a3a', '#7aa04a', '#3f6a2a'].map(h => new THREE.Color(h));
   const BITC = ['#e6e3d8', '#cfd6dc', '#d9c9a0', '#b8966a', '#e9e5d8', '#9ec4d4'].map(h => new THREE.Color(h));
-  const mkDebris = (geo, n, kind, cast) => ({ im: mkPool(geo, n, cast), items: [], n: 0, dirty: false, kind, cols: kind === 'bag' ? BAGC : kind === 'board' ? BOARDC : BOTC });
+  const mkDebris = (geo, n, kind, cast) => ({ im: mkPool(geo, n, cast), items: [], active: new Set(), n: 0, dirty: false, kind, cols: kind === 'bag' ? BAGC : kind === 'board' ? BOARDC : BOTC });
   const DEB = { bag: mkDebris(bagGeo, 560, 'bag', false), board: mkDebris(boardGeo, 160, 'board', false), bottle: mkDebris(bottleGeo, 140, 'bottle', false) };
   const spawnDeb = (kind, c, init) => {
-    const D2 = DEB[kind], idx = spawnIdx(D2.im, D2.n++); let it = D2.items.find(q => q.idx === idx); if (!it) D2.items.push(it = { idx });
-    Object.assign(it, { rest: false, hidden: false, owner: c, tilt: 0, tv: 0, spin: 0, roll: 0, rot: rnd() * 6.28, s: 1 }, init);
+    const D2 = DEB[kind], idx = spawnIdx(D2.im, D2.n++); const it = D2.items[idx] ||= { idx }; D2.active.add(it);
+    Object.assign(it, { rest: false, hidden: false, fruit: false, gradeIn: 0, owner: c, tilt: 0, tv: 0, spin: 0, roll: 0, rot: rnd() * 6.28, s: 1 }, init);
     D2.im.setColorAt(idx, init.col || D2.cols[(rnd() * D2.cols.length) | 0]); D2.im.instanceColor.needsUpdate = true; D2.dirty = true; return it;
   };
   // bursts fly away from the lapa: (nx,nz) points from the prop to the car, v is the car's velocity
@@ -1823,7 +1824,7 @@ function makePhysics(env) {
   };
   const spawnBits = (c, n, nx, nz, vc, pc) => {   // light litter puffs up and flutters down
     for (let i = 0; i < n; i++) {
-      const idx = spawnIdx(leafPool, leafN++); let l = leaves.find(q => q.idx === idx); if (!l) leaves.push(l = { idx });
+      const idx = spawnIdx(leafPool, leafN++); const l = leaves[idx] ||= { idx }; liveLeaves.add(l);
       const [vx, vz] = burstV(nx, nz, vc, 0.3 + rnd() * 0.5, pc);
       Object.assign(l, { x: c.x + (rnd() - 0.5), y: gy(c.x, c.z) + 0.2, z: c.z + (rnd() - 0.5), vx, vy: 1.5 + rnd() * 3, vz, rot: rnd() * 6, spin: (rnd() - 0.5) * 12, age: 0, life: 3 + rnd() * 2.5, s: r2(0.5, 0.9), gone: false });
       leafPool.setColorAt(idx, BITC[(rnd() * BITC.length) | 0]); leafPool.instanceColor.needsUpdate = true;
@@ -1833,7 +1834,7 @@ function makePhysics(env) {
     const sp = c.sp;
     for (let i = 0; i < n; i++) {
       const idx = spawnIdx(leafPool, leafN++), a = Math.random() * 6.283, r = Math.random() * sp.crown * c.s * 0.7;
-      let l = leaves.find(q => q.idx === idx); if (!l) leaves.push(l = { idx });
+      const l = leaves[idx] ||= { idx }; liveLeaves.add(l);
       Object.assign(l, { x: c.x + Math.cos(a) * r, y: gy(c.x, c.z) + sp.H * c.s * (0.6 + Math.random() * 0.4), z: c.z + Math.sin(a) * r, vx: dx * Math.random() * 4 + (Math.random() - 0.5) * 4, vy: 1 + Math.random() * 3, vz: dz * Math.random() * 4 + (Math.random() - 0.5) * 4, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 9, age: 0, life: 2.5 + Math.random() * 2, s: (0.9 + Math.random() * 0.8) * big, gone: false });
       leafPool.setColorAt(idx, LEAFC[(Math.random() * LEAFC.length) | 0]); leafPool.instanceColor.needsUpdate = true;
     }
@@ -1912,6 +1913,7 @@ function makePhysics(env) {
     const sp = c.sp, mv = sp.m * 0.6, e = 0.55, vo = vc * (1 + e) / (1 + mv) * 1.25 * (o.v || 1), sd = o.side || 0;
     // fly from the current pose
     if (c.st === 0) { c.q = new THREE.Quaternion().setFromAxisAngle(up, c.rot0); c.px = c.x0; c.py = c.y0 + sp.hc * c.s; c.pz = c.z0; }
+    startSweep(c,c.px,c.pz);
     Object.assign(c, { st: 'fly', vx: -nx * vo + pc.vx * 0.25 + (Math.random() - 0.5) * sd, vz: -nz * vo + pc.vz * 0.25 + (Math.random() - 0.5) * sd, vy: clamp(2.6 + vc * 0.32, 3, 9) * (o.up || 1), settle: 0 });
     const k = clamp(vc * 0.35, 1, 5) * (o.spin || 1);
     c.w = new THREE.Vector3((Math.random() - 0.5) * k * 1.6 + nz * k * 0.8, (Math.random() - 0.5) * k * 1.2, (Math.random() - 0.5) * k * 1.6 - nx * k * 0.8);
@@ -1933,7 +1935,7 @@ function makePhysics(env) {
     launch(p, nx, nz, vc, pc, o); if (!dyn.includes(p)) dyn.push(p); grow(p); stats.yeeted++;
   }
   // a lump of loose goods (an orange, a fish, a ham): one of the bag pool's balls, s times a bag, in a colour; it lies where it lands
-  const lump = (x, y, z, vx, vy, vz, s, col) => spawnDeb('bag', null, { x, y, z, vx, vy, vz, s, spin: (rnd() - 0.5) * 9, col });
+  const lump = (x, y, z, vx, vy, vz, s, col, fruit=false) => spawnDeb('bag', null, { x, y, z, vx, vy, vz, s, fruit, spin: (rnd() - 0.5) * 9, col });
   // ---- parked cars: the traffic's yeet (src/traffic/traffic.js launch / stepFly), then they stay where they land
   const shoutAt = c => {
     try { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: c.x, y: gy(c.x, c.z) + 1.4, z: c.z, follow: () => c.dead ? null : { x: c.x, y: gy(c.x, c.z) + (c.fl ? c.fl.y : 0) + 1.4, z: c.z } } })); } catch (err) { /* no events */ }
@@ -2139,6 +2141,7 @@ function makePhysics(env) {
     let nx = c.px + c.vx * dt, nz = c.pz + c.vz * dt;
     if (inB(nx, nz)) { c.vx *= -0.3; c.vz *= -0.3; nx = c.px; nz = c.pz; }
     c.px = nx; c.pz = nz; c.py += c.vy * dt;
+    sweepDebris(c,nx,c.py,nz,c.vx,c.vz);
     const wl = c.w.length();
     if (wl > 1e-4) { qd.setFromAxisAngle(ax.copy(c.w).multiplyScalar(1 / wl), wl * dt); c.q.premultiply(qd); }
     const he = c.sp.he; mm.makeRotationFromQuaternion(c.q); const e = mm.elements;
@@ -2173,24 +2176,40 @@ function makePhysics(env) {
   function stepDebris(dt) {
     for (const k in DEB) {
       const D2 = DEB[k];
-      for (const b of D2.items) {
-        if (b.rest || b.hidden) continue;
+      for (const b of D2.active) {
+        if (b.rest || b.hidden) { D2.active.delete(b); continue; }
         b.vy -= G * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
         if (inB(b.x, b.z)) { b.x -= b.vx * dt; b.z -= b.vz * dt; b.vx *= -0.3; b.vz *= -0.3; }
-        const g0 = gy(b.x, b.z) + (k === 'bag' ? 0.1 * b.s : k === 'board' ? 0.02 : 0.035);
+        const g0 = gy(b.x, b.z) + (k === 'bag' ? (b.fruit ? .17 : .1) * b.s : k === 'board' ? 0.02 : 0.035);
         if (k === 'board') b.tilt += b.tv * dt;
         b.rot += b.spin * dt;
         if (b.y < g0) {
-          b.y = g0; b.vy = -b.vy * (k === 'bag' ? 0.3 : 0.25);
-          const f = k === 'bottle' ? 0.985 : k === 'board' ? 0.9 : 0.7; b.vx *= f; b.vz *= f; b.spin *= 0.9;
+          b.y = g0; b.vy = -b.vy * (b.fruit ? .44 : k === 'bag' ? 0.3 : 0.25);
+          const f = b.fruit ? Math.exp(-2.6*dt) : k === 'bottle' ? 0.985 : k === 'board' ? 0.9 : 0.7; b.vx *= f; b.vz *= f; b.spin *= 0.9;
           if (k === 'board') { b.tv *= 0.5; b.tilt += (Math.round(b.tilt / Math.PI) * Math.PI - b.tilt) * 0.3; }
-          if (k === 'bottle') { const sp = hyp2(b.vx, b.vz); b.roll += sp * dt / 0.035; if (sp > 0.05) b.rot = Math.atan2(b.vx, b.vz); if (sp < 0.12 && Math.abs(b.vy) < 0.5) b.rest = true; }
+          if (b.fruit) {
+            // Follow the grade after the last bounce. Sample the gradient
+            // intermittently, keeping the fixed physics ticks inexpensive.
+            const speed = hyp2(b.vx,b.vz);
+            if (Math.abs(b.vy)<.5) {
+              b.vy = 0;
+              if (speed<.22) b.rest=true;
+              else if ((b.gradeIn-=dt)<=0) {
+                b.gradeIn=.12;
+                const h=g0-.17*b.s;
+                b.vx+=clamp(h-gy(b.x+.4,b.z),-.06,.06)*2;
+                b.vz+=clamp(h-gy(b.x,b.z+.4),-.06,.06)*2;
+              }
+            }
+            b.rot=Math.atan2(b.vx,b.vz); b.roll+=speed*dt/(.17*b.s);
+          } else if (k === 'bottle') { const sp = hyp2(b.vx, b.vz); b.roll += sp * dt / 0.035; if (sp > 0.05) b.rot = Math.atan2(b.vx, b.vz); if (sp < 0.12 && Math.abs(b.vy) < 0.5) b.rest = true; }
           else if (Math.abs(b.vy) < 0.6 && hyp2(b.vx, b.vz) < 0.8) { b.rest = true; if (k === 'board') b.tilt = Math.round(b.tilt / Math.PI) * Math.PI; }
         } else if (k === 'bottle') b.roll += 6 * dt;
+        if (b.rest) D2.active.delete(b);
         b.dirty = true; D2.dirty = true;
       }
     }
-    for (const l of leaves) {
+    for (const l of liveLeaves) {
       if (l.age >= l.life) continue;
       l.age += dt; l.vy += (-2.2 - l.vy * 1.6) * dt; l.vx *= 1 - 0.8 * dt; l.vz *= 1 - 0.8 * dt;
       l.x += l.vx * dt; l.y += l.vy * dt; l.z += l.vz * dt; l.rot += l.spin * dt;
@@ -2217,7 +2236,7 @@ function makePhysics(env) {
   function stepLoose(dt) {
     simT += dt;
     if (dyn.length) for (let k = dyn.length - 1; k >= 0; k--) { const c = dyn[k]; if (c.st === 'fly') stepFly(c, dt); else if (c.st === 'fall') stepFall(c, dt); else if (c.st === 'pfly') stepPark(c, dt); }
-    if (DEB.bag.n || DEB.board.n || DEB.bottle.n || leaves.length) stepDebris(dt);
+    if (DEB.bag.active.size || DEB.board.active.size || DEB.bottle.active.size || liveLeaves.size) stepDebris(dt);
     if (broken.size && (++tick % 60) === 0 && camPos) {
       for (const c of broken) if (!c.dead && simT - c.tb > 25 && c.st !== 'fly' && c.st !== 'fall' && hyp2(c.x0 - camPos.x, c.z0 - camPos.z) > 80 && hyp2(c.x - camPos.x, c.z - camPos.z) > 80) reset(c);
     }
@@ -2230,16 +2249,32 @@ function makePhysics(env) {
         const lst = grid.get(cellIJ(i, j)); if (!lst) continue;
         for (let q = lst.length - 1; q >= 0; q--) {
           const c = lst[q]; if (!c || c.dead || c.st === 'down' || c.st === 'fall' || c.st === 'fly' || c.st === 'pfly' || c.st === 'gone') continue;
-          const cr = Math.cos(c.rot), sr = Math.sin(c.rot), ss = c.s;
-          for (const [ox, oz, r0] of c.circ) {
-            const r = SCALE_R.has(c.model) ? r0 * ss : r0;
-            const wx = c.x + (ox * cr + oz * sr) * (c.st === 'rest' ? 0 : 1), wz = c.z + (-ox * sr + oz * cr) * (c.st === 'rest' ? 0 : 1);
-            let nx = px - wx, nz = pz - wz, d = hyp2(nx, nz); const rs = PR + r;
-            if (d >= rs) continue;
+          // Two probes at 120 Hz. Reject whole footprints before evaluating
+          // parked-car subcircles, and skip rotation for centred poles/trunks.
+          const ss = c.s, circles = c.circ;
+          const scale = SCALE_R.has(c.model) ? ss : 1;
+          if (circles.length > 1 && circles === c.sp.c) {
+            const reach = PR + c.sp.contactRadius * Math.max(1,scale);
+            if (Math.abs(px-c.x)>reach || Math.abs(pz-c.z)>reach) continue;
+          }
+          let cr, sr;
+          for (let k=0; k<circles.length; k++) {
+            const circle=circles[k], ox=circle[0], oz=circle[1], rs=PR + circle[2]*scale;
+            let wx=c.x, wz=c.z;
+            if ((ox || oz) && c.st !== 'rest') {
+              if (cr===undefined) { cr=Math.cos(c.rot); sr=Math.sin(c.rot); }
+              wx+=ox*cr+oz*sr; wz+=-ox*sr+oz*cr;
+            }
+            let nx=px-wx, nz=pz-wz;
+            const d2=nx*nx+nz*nz;
+            if (d2 >= rs*rs) continue;
+            let d=Math.sqrt(d2);
             if (pc.flying && pc.fy > c.y0 + (c.sp.H ?? (c.sp.he ? c.sp.hc+c.sp.he[1] : 4))*ss + .03) continue;
             if (d < 1e-4) { nx = sn; nz = cs; d = 1e-4; } else { nx /= d; nz /= d; }
             const arm = a * (cs * nx - sn * nz);
+            const intact=c.st===0, closing=-(pc.vx*nx+pc.vz*nz);
             hit(pc, c, nx, nz, rs - d, arm);
+            if (intact && c.st!==0) streetImpact(wx,wz,closing);
             break;
           }
         }
@@ -2261,17 +2296,17 @@ function makePhysics(env) {
         if (!b.dirty) continue; b.dirty = false;
         if (b.hidden) { mA.makeScale(0, 0, 0); D2.im.setMatrixAt(b.idx, mA); continue; }
         qA.setFromAxisAngle(up, b.rot);
-        if (k === 'board') qA.multiply(qB.setFromAxisAngle(vB.set(1, 0, 0), b.tilt)); else if (k === 'bottle') qA.multiply(qB.setFromAxisAngle(vB.set(1, 0, 0), b.roll));
+        if (k === 'board') qA.multiply(qB.setFromAxisAngle(vB.set(1, 0, 0), b.tilt)); else if (k === 'bottle' || b.fruit) qA.multiply(qB.setFromAxisAngle(vB.set(1, 0, 0), b.roll));
         mA.compose(vA.set(b.x, b.y, b.z), qA, sA.setScalar(b.s)); D2.im.setMatrixAt(b.idx, mA);
       }
       D2.im.instanceMatrix.needsUpdate = true; D2.dirty = false;
     }
     if (leafDirty) {
       let live = false;
-      for (const l of leaves) {
-        if (l.age >= l.life) { if (!l.gone) { l.gone = true; mA.makeScale(0, 0, 0); leafPool.setMatrixAt(l.idx, mA); live = true; } continue; }
+      for (const l of liveLeaves) {
+        if (l.age >= l.life) { liveLeaves.delete(l); if (!l.gone) { l.gone = true; mA.makeScale(0, 0, 0); leafPool.setMatrixAt(l.idx, mA); live = true; } continue; }
         l.gone = false; live = true;
-        qB.setFromEuler(new THREE.Euler(l.age * 3 + l.rot, l.rot, l.age * 2)); mA.compose(vA.set(l.x, l.y, l.z), qB, sA.setScalar(l.s * Math.min(1, (l.life - l.age) * 2)));
+        qB.setFromEuler(leafAngles.set(l.age * 3 + l.rot, l.rot, l.age * 2)); mA.compose(vA.set(l.x, l.y, l.z), qB, sA.setScalar(l.s * Math.min(1, (l.life - l.age) * 2)));
         leafPool.setMatrixAt(l.idx, mA);
       }
       leafPool.instanceMatrix.needsUpdate = true; if (!live) leafDirty = false;

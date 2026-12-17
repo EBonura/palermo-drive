@@ -1,3 +1,4 @@
+import { settleBody, touchDown } from './vehicle-suspension.js';
 import { clearsVehicle } from '../walls/clearance.js';
 import { drivenWheels } from '../vehicles/wheel-motion.js';
 // Player vehicle: seven vehicles (three lape, three two-wheelers, a tamarro hatchback), handling with drift/nitro/two-wheel lift
@@ -241,7 +242,7 @@ export function createVehicle(env) {
 
   // ---------- state ----------
   const car = {
-    x: 0, z: 0, th: 0, vx: 0, vz: 0, vf: 0, steer: 0, roll: 0, pitch: 0, lastVf: 0, lift: 0,
+    x: 0, z: 0, th: 0, vx: 0, vz: 0, vf: 0, steer: 0, roll: 0, pitch: 0, rollV: 0, pitchV: 0, lastVf: 0, lift: 0,
     w: 0, sIn: 0, thr: 0, slip: 0, drift: 0, rpm: 0.15, gear: 1, shiftT: 0, nos: 0.6, nosMax: 1.8, nosAmt: 0, nosOn: false, nosLock: false, nosFreeT: 0, boostT: 0,
     psiPrev: 0, psiDot: 0, dLatch: 0, ax: 0, ay: 0, braking: false, scrape: 0, tip: 0, livery: 'blu', type: 'calessino', kind: 'lapa',
     hop: 0, hopV: 0, gripLoss: 0, kickT: 0, kickSgn: 0, skid: 0,   // road wear: bounce spring, grip lost to a pothole, forced two-wheel lean / high-side, tyre scrub 0..1
@@ -260,6 +261,7 @@ export function createVehicle(env) {
   function placeAt(x, z, th) {   // th given: exactly there, facing th (test link ?at=x,z,th: the stadium's pitch, a roof...); else on the nearest road vertex
     const v = th === undefined ? nearestRoad(x, z) : [x, z, th];
     Object.assign(car, { x: v[0], z: v[1], th: v[2], vx: 0, vz: 0, vf: 0, steer: 0, w: 0, sIn: 0, slip: 0, drift: 0, dLatch: 0, gear: 1, shiftT: 0, psiDot: 0, scrape: 0, hop: 0, hopV: 0, gripLoss: 0, kickT: 0, skid: 0, bank: 0, bankV: 0, wheelie: 0, hsT: 0, hsCool: 0 });
+    car.rollV = car.pitchV = car.ax = car.ay = car.lastVf = 0;
     camState.init = false;
     sphere.reset(); air.reset(); water.reset();
   }
@@ -539,8 +541,7 @@ export function createVehicle(env) {
     // in the air the lapa banks into its turns (a left turn rolls it left, the other way round to a lapa on the road) and its nose follows the climb
     const rollT = flying ? -car.sIn * 0.5 : clamp(car.ay * T.rollGain, -T.rollMax, T.rollMax) + Math.atan(side) * (T.bike ? 0.4 : 1);
     const pitchT = flying ? -clamp(car.fvy * 0.03, -0.5, 0.42) : SPHERE && sphere.state.air ? -clamp(Math.atan2(sphere.state.fv, Math.max(6, Math.abs(vf))), -0.5, 0.5) : clamp(-car.ax * T.pitchK, -T.pitchMax, T.pitchMax) - Math.atan(SPHERE ? sphere.state.slopeF : slope) - car.wheelie;
-    car.roll += (rollT - car.roll) * Math.min(1, 7 * dt);
-    car.pitch += (pitchT - car.pitch) * Math.min(1, 7 * dt);
+    settleBody(car,T,rollT,pitchT,dt);
     if (!SPHERE) {   // the sphere model sets car.lift (and car.deck) itself
       // a bridge deck or tunnel floor under the car (hooks.level): car.deck is its height over the terrain; leaving it sideways or off the end is a free fall
       const gb = groundY(car.x, car.z);
@@ -579,22 +580,21 @@ export function createVehicle(env) {
       return;
     }
     const hit = kind === 'land' ? a : 1;
-    car.hopV = Math.min(2.6, car.hopV + 0.5 + 0.12 * hit);
+    if (kind === 'land') touchDown(car,hit,b === 'water',b === 'ramp');
+    else car.hopV = Math.min(2.6, car.hopV + .62);
     cam.trauma = Math.max(cam.trauma, kind === 'land' ? clamp(0.1 + hit / 22, 0, 0.7) : 0.2);
     if (kind === 'land') sfx(b === 'water' ? 'splash' : 'thump', clamp(0.3 + hit / 10, 0.3, 1.2));
     if (b !== 'water' && !(kind === 'up' && car.wet > 0.5)) {   // dust at the wheels
       const y = groundY(car.x, car.z) + car.lift + 0.15, sn = Math.sin(car.th), cs = Math.cos(car.th);
       for (let i = 0; i < 10; i++) { const sg = i % 2 ? 1 : -1, r = 0.3 + Math.random() * 0.5; puff(car.x - sn * rearZ + cs * rearTrack * sg, y, car.z - cs * rearZ - sn * rearTrack * sg, cs * sg * r * 2 + (Math.random() - 0.5), -sn * sg * r * 2 + (Math.random() - 0.5), 1.0 + Math.random() * 0.8); }
     }
-    if (kind === 'land' && hit > 8) { car.vx *= 0.7; car.vz *= 0.7; }   // a hard landing (fast and steep) costs speed, never the lapa
   }
 
   // touch-down after a ramp (src/roads/ramps.js, the sphere model's air): the body bounces, the camera shakes, a thump and dust, and a very hard one costs some speed
   function landed(hit) {
     if ((car.airT || 0) > 0.45) dispatchEvent(new CustomEvent('pd-stunt', { detail: { kind: 'jump', t: car.airT } }));   // a real jump off a ramp, not a kerb hop
     car.airT = 0;
-    airEvent('land', Math.min(hit, 8), 'ground');
-    if (hit > 12) { const k = 1 - Math.min(0.2, (hit - 12) * 0.02); car.vx *= k; car.vz *= k; }
+    airEvent('land', hit, 'ramp');
   }
 
   // A wheel dropped into a pothole (src/roads/roadwear.js): s = severity (about 0.1 small hole, 1 big hole at speed), side +1 left / -1 right,
@@ -1587,6 +1587,7 @@ export function createVehicle(env) {
   api.air = air; api.water = water;   // test hooks and the wake (src/main.js)
   api.teleport = (x, z, th) => {
     Object.assign(car, { x, z, th, vx: 0, vz: 0, vf: 0, w: 0, slip: 0, drift: 0, dLatch: 0, psiDot: 0, psiPrev: th, hop: 0, hopV: 0, gripLoss: 0, kickT: 0, bank: 0, bankV: 0, wheelie: 0, hsT: 0, steer: 0, sIn: 0 });
+    car.rollV = car.pitchV = car.ax = car.ay = car.lastVf = 0;
     camState.init = false;
     sphere.reset(); air.reset(); water.reset();
   };

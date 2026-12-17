@@ -130,6 +130,23 @@ export function createGraph() {
     }
     return e;
   }
+  // Re-evaluate only the approaches to a changed node, including existing
+  // neighbours across a streaming boundary. An outgoing one-way side road
+  // does not introduce cross traffic, nor does an opposite through lane.
+  function approachSpeeds(n) {
+    const approaches = NIN[n];
+    for (let i = 0; i < approaches.length; i++) {
+      const e = approaches[i];
+      e.slowJ = e.giveWay = false;
+      if (NDEG[n] < 3 || e.fast || e.rank >= 5 || e.ped) continue;
+      for (let j = 0; j < approaches.length; j++) {
+        const o = approaches[j];
+        if (o === e || o.rank < e.rank || o.ped || Math.abs(o.dx*e.dx + o.dz*e.dz) > .87) continue;
+        if (o.rank > e.rank) { e.slowJ = e.giveWay = true; break; }
+        if (e.rank <= 3 && o.dx*e.rx + o.dz*e.rz < 0) e.slowJ = true;
+      }
+    }
+  }
   const tmp = { o: undefined, j: undefined };
   function addRoad(tile, r) {
     const cls = CLASS[r.k]; if (!cls || r.tn) return;
@@ -146,6 +163,8 @@ export function createGraph() {
       NDEG[a]++; NDEG[b]++;
       const f = o === -1 ? null : addEdge(tile, a, b, road, cls, ped, transit, round), g = o === 1 ? null : addEdge(tile, b, a, road, cls, ped, transit, round);
       (f || g).seg = true;
+      if (NDEG[a] >= 3) approachSpeeds(a);
+      if (NDEG[b] >= 3) approachSpeeds(b);
       if (f && g) { f.rev = g.id; g.rev = f.id; }
     }
   }
@@ -180,7 +199,13 @@ export function createGraph() {
       l = NIN[e.b]; p = l.indexOf(e); if (p >= 0) { l[p] = l[l.length - 1]; l.pop(); }
       EDGES[e.id] = null; freeE.push(e.id);
     }
-    for (const e of tile.edges) { releaseNode(e.a); releaseNode(e.b); }
+    for (const e of tile.edges) {
+      if (e.seg) {
+        if (NIN[e.a].length) approachSpeeds(e.a);
+        if (NIN[e.b].length) approachSpeeds(e.b);
+      }
+      releaseNode(e.a); releaseNode(e.b);
+    }
     const n = tile.edges.length; tile.edges.length = 0; tile.cells.clear();
     G.version++;
     return n;

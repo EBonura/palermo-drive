@@ -10,6 +10,7 @@ const local = process.argv[2] && (await startServer(resolve(process.argv[2]), ''
 const root = local ? 'http://127.0.0.1:' + local.port : 'https://stg.palermo-drive.it';
 try {
   for (const [at, kind] of [
+    ['-16,270,0', 'market'],
     ['-577,683,0', 'profile'],
     ['-5990,3762,0', 'profile'],
     ['490,614,0', 'profile'],
@@ -35,6 +36,26 @@ try {
     const count = await t.evaluate(
       ({ at, kind }) => {
         const { walls2d, hooks, groundY } = game;
+        if (kind==='market') {
+          const mk=game.markets.markets.find(m=>m.M.id==='ballaro');
+          if(!mk?.on) throw Error('Ballaro closed');
+          const booth=mk.ent.find(e=>e.part===1 && mk.S[e.i][3]===0 && !e.gone);
+          const fruit=[];
+          const spawn=game.props.lump;
+          game.props.lump=(...args)=>{
+            const b=spawn(...args);
+            if(b.fruit) fruit.push(b);
+            return b;
+          };
+          try {
+            const seq=hooks.streetImpact?.seq || 0;
+            if(!hooks.breakFence(booth.segs[0],14,0,-1,{vx:0,vz:14,th:0,vf:14})) throw Error('stall intact');
+            if(!booth.gone || hooks.streetImpact?.seq!==seq+1 || fruit.length!==14) throw Error('impact missing');
+            for(let i=0;i<360;i++) game.props.stepLoose(1/120);
+            if(!fruit.some(b=>b.roll && b.rest) || fruit.some(b=>!Number.isFinite(b.x+b.y+b.z+b.roll))) throw Error('fruit motion');
+            return fruit.length;
+          } finally { game.props.lump=spawn; }
+        }
         const [x, z] = at.split(',').map(Number);
         const r = kind === 'bench' ? 150 : kind === 'fountain' ? 35 : kind === 'fuel' ? 18 : 60;
         const segments = new Set(),

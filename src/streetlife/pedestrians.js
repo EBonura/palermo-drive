@@ -44,6 +44,7 @@ import { createPedAtlas } from '../../assets/peds/atlas.js';
 import { LK } from '../../assets/peds/model.js';
 import { sfx } from '../audio/sfx.js';
 import { WX } from '../environment/weather.js';   // rain: people hurry and stop less (the street's day)
+import { hooks } from '../core/core.js';
 import { assetUrl } from '../core/asset-url.js';
 import { streetOdds } from '../city/danger.js';   // the quarter's temper: who slaps back, who runs (the owner, 11 Dec 2026)
 const boing = k => sfx('boing', Math.min(1, k));   // (update() has a local called sfx)
@@ -996,6 +997,13 @@ export function createPedestrians(env) {
       const dx = X[i] - x, dz = Z[i] - z, d2 = dx * dx + dz * dz; if (d2 > r2) continue;
       const v = VAR[i], d = Math.sqrt(d2), u = Math.random();
       if (CALM[v]) { if (u < 0.5) react(i, R_LOOK, x, z, rand(1.5, 3)); n++; continue; }
+      // Close witnesses first get clear of the debris. Further away, the
+      // usual curious bystanders can stop to watch or film as before.
+      if (kind === 'crash' && d < 7 - 2 * BOLD[v]) {
+        react(i, R_FLEE, x, z, 1.3 + 1.6 * (1 - BOLD[v]) + u);
+        if (n === 0 && u < TEMPER[v]) yell(i, 'Talìa unni vai!');
+        n++; continue;
+      }
       if (kind === 'horn') { if (u < 0.5) { react(i, R_LOOK, x, z, rand(1, 2.2)); if (d < 12 && u < 0.5 * TEMPER[v] && n < 2) yell(i); n++; } continue; }
       if (kind === 'slap' && d < 9 && BOLD[v] * TEMPER[v] > 0.55 && u < 0.3 * streetOdds(x, z).back / 0.5 && grudge(i, 'slap')) { n++; continue; }   // a bystander steps in: more often the rougher the quarter
       if (BOLD[v] < 0.35 && u < 0.75) react(i, NONNA[v] && u < 0.35 ? R_COWER : R_FLEE, x, z, rand(3, 6));
@@ -1181,9 +1189,23 @@ export function createPedestrians(env) {
     }
   }
   // A crash of the lapa (a car sent flying, a smashed wall or fence, a hard knock on a wall) is seen by the street like a knocked-over person.
-  addEventListener('pd-chaos', e => { const k = e.detail?.kind; if (!car.onFoot && (k === 'yeet' || k === 'knock' || k === 'hitcop' || k === 'wall' || k === 'fence')) stimulus('crash', car.x, car.z, 22); });
-  let scrape0 = 0;
-  function crashWatch() { const s = car.scrape || 0; if (!car.onFoot && s > 7 && scrape0 <= 7) stimulus('crash', car.x, car.z, 18); scrape0 = s; }
+  // A collision may also raise a police event and scrape in the same
+  // physics tick. Coalesce them and prefer the actual prop location.
+  let scrape0 = 0, impactSeq = hooks.streetImpact?.seq, chaosPending = false;
+  addEventListener('pd-chaos', e => {
+    const k = e.detail?.kind;
+    if (!car.onFoot && (k === 'yeet' || k === 'knock' || k === 'hitcop' || k === 'wall' || k === 'fence')) chaosPending = true;
+  });
+  function crashWatch() {
+    const s = car.scrape || 0, impact = hooks.streetImpact;
+    if (impact && impact.seq !== impactSeq) {
+      impactSeq = impact.seq;
+      if (!car.onFoot) stimulus('crash', impact.x, impact.z, Math.min(22, 9 + impact.speed * .65));
+    } else if (!car.onFoot && (chaosPending || (s > 7 && scrape0 <= 7))) {
+      stimulus('crash', car.x, car.z, chaosPending ? 22 : 18);
+    }
+    scrape0 = s; chaosPending = false;
+  }
 
   // ======================================================================== behaviour
   let agents = [], carSpd = 0;
@@ -1273,31 +1295,66 @@ export function createPedestrians(env) {
     }
   };
 
+  // Use the existing threat scan. Only sample the walk mask at the
+  // instant someone decides to hop. Never dive across an oncoming car.
+  function canHop(x,z,dx,dz) {
+    return walkCell(x+dx*.7,z+dz*.7) && walkCell(x+dx*1.6,z+dz*1.6) && walkCell(x+dx*2.6,z+dz*2.6);
+  }
+  let shoutDelay = 0;
   function stepDodgeChecks(dt) {
-    // car heading towards a pedestrian: hop out of the way after a short reaction time
-    const cvx = car.vx, cvz = car.vz, c2 = cvx * cvx + cvz * cvz;
-    if (c2 < 12 || car.onFoot) return;   // on foot nobody leaps out of your way: they keep their space and you can bump them (the street's mind)
-    const cs = Math.sqrt(c2), ux = cvx / cs, uz = cvz / cs;
+    if (shoutDelay > 0) shoutDelay -= dt;
+    if (car.onFoot || carSpd < 3.5 || Math.abs(car.deck || 0) > 2.5) return;
+    const ux = car.vx / carSpd, uz = car.vz / carSpd;
+    const reach = Math.min(22, 2 + carSpd * .95);
+    const nearMiss = carSpd > 11 ? Math.min(3.6, 1.9 + carSpd * .05) : 2;
     for (let i = 0; i < N.n; i++) {
-      const st = ST[i]; if (st >= DODGE) continue;
+      if (ST[i] >= DODGE) continue;
       const rx = X[i] - car.x, rz = Z[i] - car.z;
-      if (rx * rx + rz * rz > 22 * 22) { if (REACT[i] > 0) REACT[i] = -1; continue; }
-      const along = rx * ux + rz * uz; if (along < 0.5 || along > cs * 1.7 + 4) { if (REACT[i] > 0) REACT[i] = -1; continue; }
-      const lat = rx * uz - rz * ux;               // + : pedestrian is to the left of the car's path (x right, z back)
-      if (Math.abs(lat) > 2.0) { if (REACT[i] > 0) REACT[i] = -1; continue; }
-      if (REACT[i] === -2) continue;               // decided to stand its ground
-      if (REACT[i] < 0) { // first notice
-        const v = VARIANTS[VAR[i]]; REACT[i] = Math.random() < (v.phone ? 0.55 : v.chair ? 0 : 0.18) ? -2 : rand(0.1, v.phone ? 0.5 : 0.35); continue;
+      if (rx * rx + rz * rz > 22 * 22 || (car.flying && Math.abs(car.fy - Y[i]) > 2.5)) {
+        if (REACT[i] !== -1) REACT[i] = -1;
+        continue;
+      }
+      const along = rx * ux + rz * uz, lat = rx * uz - rz * ux;
+      // Standing one's ground is a decision for one encounter, not life.
+      if (along < .5 || along > reach || Math.abs(lat) > nearMiss) {
+        if (REACT[i] !== -1) REACT[i] = -1;
+        continue;
+      }
+      if (REACT[i] === -2) continue;
+      const v = VAR[i];
+      if (Math.abs(lat) > 2) {
+        // A close pass on the pavement: flinch, turn to watch or retreat.
+        // Let an actual collision course take precedence on the next tick.
+        if (!RX[i] && !CALM[v] && along < carSpd * .32) {
+          if (BOLD[v] < .45) react(i, R_FLEE, X[i]-lat*uz, Z[i]+lat*ux, 1.1);
+          else react(i, R_LOOK, car.x, car.z, .75);
+          if (shoutDelay <= 0 && TEMPER[v] > .65) { yell(i, 'Un ti vitti!'); shoutDelay = 1.4; }
+        }
+        continue;
+      }
+      if (REACT[i] < 0) {
+        const person = VARIANTS[v];
+        REACT[i] = Math.random() < (person.phone ? .55 : person.chair ? 0 : .18) ? -2 : rand(.1, person.phone ? .5 : .35);
+        continue;
       }
       REACT[i] -= dt; if (REACT[i] > 0) continue;
-      // hop sideways, away from the car's line
-      const sg = lat >= 0 ? 1 : -1;       // unit vector perpendicular to the car, on the pedestrian's side
+      const sg = lat >= 0 ? 1 : -1;
       const px = uz * sg, pz = -ux * sg;
-      let dx = px, dz = pz, ok = walkCell(X[i] + dx * 1.3, Z[i] + dz * 1.3) && walkCell(X[i] + dx * 2.5, Z[i] + dz * 2.5);
-      if (!ok) { dx = -px; dz = -pz; ok = walkCell(X[i] + dx * 1.3, Z[i] + dz * 1.3) && walkCell(X[i] + dx * 2.5, Z[i] + dz * 2.5); }
-      if (!ok) { REACT[i] = -2; continue; }
+      let dx = px, dz = pz;
+      if (!canHop(X[i], Z[i], dx, dz)) {
+        // A diagonal along a shopfront rather than back into the lane.
+        dx = .6*px + .8*ux; dz = .6*pz + .8*uz;
+        if (!canHop(X[i], Z[i], dx, dz)) {
+          if (Math.abs(lat) > .35 || !canHop(X[i], Z[i], -px, -pz)) { REACT[i] = -2; continue; }
+          dx = -px; dz = -pz;
+        }
+      }
       if (VAR[i] === WCV) { heal(i, dx, dz); continue; }
-      sfx('scatter', 0.8); ST[i] = DODGE; TMR[i] = 0; VX[i] = dx * 5.2; VZ[i] = dz * 5.2; TH[i] = THT[i] = Math.atan2(dx, dz); ROLL[i] = 0; V[i] = 0; REACT[i] = -2; env.shout?.(X[i], Y[i] + 1.9, Z[i], Math.random() < 0.3 ? FLEW : undefined, follow(i));
+      if (RX[i]) calmDown(i);
+      ACT[i] = POSEF[i] = BUS[i] = 0;
+      RXH[i] = THT[i]; RXW[i] = ST[i] === WALK ? 1 : 0;
+      sfx('scatter', 0.8); ST[i] = DODGE; TMR[i] = 0; VX[i] = dx * 5.2; VZ[i] = dz * 5.2; TH[i] = THT[i] = Math.atan2(dx, dz); ROLL[i] = 0; V[i] = 0; REACT[i] = -2;
+      if (shoutDelay <= 0) { yell(i, Math.random() < .3 ? FLEW : undefined); shoutDelay = 1.4; }
     }
   }
 
@@ -1547,7 +1604,17 @@ export function createPedestrians(env) {
         const nx = x + VX[i] * dti, nz = z + VZ[i] * dti;
         if (walkCell(nx, nz)) { X[i] = nx; Z[i] = nz; } else { VX[i] = VZ[i] = 0; }
         HOP[i] = 4 * 0.42 * Math.min(1, u) * (1 - Math.min(1, u));
-        if (u >= 1) { HOP[i] = 0; if (VAR[i] === HEALV) { ST[i] = WALK; V[i] = V0[i]; STEER[i] = 0; } else { ST[i] = IDLE; TMR[i] = rand(0.5, 1.1); THT[i] = TH[i] + rand(-0.7, 0.7); V[i] = 0; } }
+        if (u >= 1) {
+          HOP[i] = 0;
+          if (VAR[i] === HEALV) { ST[i] = WALK; V[i] = V0[i]; STEER[i] = 0; }
+          else {
+            ST[i] = IDLE; TMR[i] = rand(.5, 1.1); V[i] = 0;
+            if (!RX[i]) { // a vehicle dodge, unlike the on-foot stumble
+              RX[i] = R_LOOK; RXT[i] = TMR[i]; RXX[i] = car.x; RXZ[i] = car.z;
+              THT[i] = Math.atan2(car.x-X[i], car.z-Z[i]);
+            }
+          }
+        }
       } else if (st === FLY) {
         TMR[i] += dti;
         const nx = x + VX[i] * dti, nz = z + VZ[i] * dti;

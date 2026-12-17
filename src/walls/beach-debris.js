@@ -1,3 +1,4 @@
+import { startSweep, sweepDebris } from './street-impact.js';
 // The door keeps its number, gables travel with the end walls, and the
 // soffit stays with the roof. The low concrete doorstep stays on the sand.
 // Ranges are triangle offsets in cabinGeos(), before the renderer sorts them.
@@ -61,6 +62,12 @@ export function launchBeachDebris(f, speed) {
       vz: f.dz * (3 + v * .4) + f.dx * seed * 3,
       spin: (f.kind === 'lamp' ? .5 : umbrella ? 2.5 : 2) * Math.PI, yaw: seed * 5
     }];
+    if (f.localYaw === undefined) startSweep(f.motion[0],f.x,f.z);
+    else if (f.worldX !== undefined) {
+      const b=f.motion[0], c=Math.cos(f.localYaw), s=Math.sin(f.localYaw);
+      b.local={c,s,vx:c*b.vx+s*b.vz,vz:c*b.vz-s*b.vx};
+      startSweep(b,f.worldX+c*f.x+s*f.z,f.worldZ+c*f.z-s*f.x);
+    }
     active.add(f);
     return;
   }
@@ -93,6 +100,7 @@ export function launchBeachDebris(f, speed) {
       yaw: seed * 4.3,
     };
   });
+  for (const b of f.motion) startSweep(b,b.x,b.z);
   active.add(f);
 }
 
@@ -133,6 +141,12 @@ function move(f, b, t) {
   }
   const y =
     f.y + Math.max(-floor + b.end, b.start + b.up * t - 0.5 * G * t * t) + 0.23 * 4 * bounce * (1 - bounce);
+  if (b.fromX !== undefined && t <= duration) {
+    if (b.local) {
+      const {c,s,vx,vz}=b.local;
+      sweepDebris(b,f.worldX+c*ox+s*oz,f.worldY+y,f.worldZ+c*oz-s*ox,vx,vz);
+    } else sweepDebris(b,ox,y,oz,b.vx,b.vz);
+  }
   for (const { ids, p, n, lo, hi } of runs) {
     for (const id of ids) p.setY(id, p.getY(id) + y);
     for (const attr of [p, n]) {

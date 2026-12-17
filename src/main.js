@@ -1,3 +1,4 @@
+import { installImpacts, beginImpactFrame } from './walls/street-impact.js';
 import { clearsOnFoot } from './walls/clearance.js';
 import { vehicleTypeForStreetModel } from './online/street-codes.js';
 import { cassaroContact } from './render/cassaro.js';
@@ -1007,6 +1008,7 @@ let sfida = null;   // made below, once the game's state exists (src/sciarra/sfi
 const brawl = createBrawl({ scene, camera, car, pedestrians, groundY, shout: shouts.shout, cam: o => vehicle.camFx?.(o) });
 const carretto = createCarrettoProp({ ...worldEnv, proj }); carretto.bindPedestrians(pedestrians);
 const markets = createMarkets({ ...worldEnv, proj, props: propsApi }); markets.bindPedestrians(pedestrians);
+installImpacts(hooks,walls2d);
 // Potholes, patches and tyre marks on the asphalt; collidePlayer jolts the lapa over holes.
 const roadwear = createRoadWear({ ...worldEnv, vehicle });
 const mapMarkers = []; // { x, z, color, size } drawn on the minimap
@@ -1374,6 +1376,7 @@ function frame(now) {
   // the "turn your phone" prompt covers the screen in portrait: the game waits behind it (paused, with no menu opened) and goes on when the phone is turned
   if (mobile.rotatePrompt()) { if (game.state === 'play') { game.pause(); rotHeld = true; } } else if (rotHeld) { rotHeld = false; game.resume(); }
   if (game.state === 'play') {
+    beginImpactFrame();
     for (acc += dt; acc >= STEP; acc -= STEP) {
       savePose();
       // The props solver assumes the player is the full size and mass of a car.
@@ -1390,7 +1393,7 @@ function frame(now) {
         if (!high) {
           propsApi.collidePlayer?.(car, STEP);
           collideDrivenWithAbandoned();
-        }
+        } else propsApi.stepLoose?.(STEP);
         if (!high && !wet) world?.drivePlayer(car, STEP); /* world: off-road grip and bumps */
       }
     }
