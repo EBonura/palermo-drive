@@ -1,3 +1,4 @@
+import { surveyVerge } from './verge-survey.js';
 import { surveyParking } from './survey-parking.js';
 import { surveyCanopy, fitSurveyTree } from './survey-canopy.js';
 import { facesForoMedian, isForoRow, foroPalm, furnishForoRow } from './foro-street.js';
@@ -2823,6 +2824,15 @@ function* generate(S, BUD) {
     occAdd(x, z, Math.min(r, 1.6) * 0.6); treePts.push([x, z]);
     return true;
   };
+  const verge = surveyVerge(S.x0,S.z0);
+  if (verge) {
+    const seed = rng(S.seed3+9741), local = (a,b)=>a+(b-a)*seed();
+    for (const [x,z,kind,size] of verge) {
+      if (!inBounds(x,z) || nearFence(x,z,.9) || paving(x,z) || hushed(x,z) ||
+          nearJunction(x,z,6) || noPlants?.(x,z) || onCrossing?.(x,z)) continue;
+      placeTree(x,z,kind,size,null,false,local);
+    }
+  }
   // Traffic signals: one head on its pole (or mast arm) per road that arrives at a mapped signal, at the right kerb by the stop line (src/roads/streets.js), facing the
   // traffic that comes. src/traffic/signals.js says which roads and which phase; the heads are registered with the lamp board when the tile's meshes exist.
   res.sigs = [];
@@ -3490,6 +3500,24 @@ function* generate(S, BUD) {
   {
     const CAR_CLASSES = { residential: 0.62, tertiary: 0.5, secondary: 0.38, unclassified: 0.6, service: 0.3, living_street: 0.28, primary: 0.3 };
     let bins = 0, stalls = 0;
+    // Messina Marine, Mapillary 206728914336452. Two adjacent refuse
+    // containers by the seafront kerb. Reserve the pocket before parked cars.
+    if (inBounds(2711,1319)) {
+      const tx=-.884, tz=-.468, nx=-tz, nz=tx;
+      for (const along of [0,1.8,3.6,5.4]) {
+        const cx=2711+tx*along, cz=1319.27+tz*along;
+        const edge=march(cx,cz,nx,nz,10,road);
+        if (edge<4 || edge>9 || nearJunction(cx,cz,6)) continue;
+        const x=cx+nx*(edge+.88), z=cz+nz*(edge+.88);
+        if (road(x,z) || inB(x,z) || !wallClear(x,z,.8) || occHit(x,z,.8) ||
+            onCrossing?.(x,z) || onRails?.(x,z,1.5) || nearFence(x,z,.85) ||
+            laneCorridors?.(x,z,tx,tz,1.6,1.2) || Math.abs(gy(x,z)-gy(cx,cz))>.45) continue;
+        const over=bins===0;
+        put(over?'bin_over':'bin_big',x,gy(x,z),z,Math.atan2(-nx,-nz));
+        occAdd(x,z,.8); binSites.push([x,z,nx,nz,tx,tz,over]);
+        if (++bins===2) break;
+      }
+    }
     for (let ri = 0; ri < S.roads.length; ri++) {
       const r = S.roads[ri]; if (BUD.over()) yield;
       const base = CAR_CLASSES[r.k] * zoneCars(r); if (!base) continue;
@@ -4729,6 +4757,12 @@ function* generate(S, BUD) {
             const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 18, road); if (e < 1) continue;
             const d = e + (front ? 1.5 : 1.8), x = cx + nx * d, z = cz + nz * d;
             if (!inBounds(x, z) || (!can && !raisedMask(x, z) && !paving(x, z))) continue;
+            // 130536942428046. On this block of Leonardo da Vinci the
+            // tram wires stand clear of the shop side. Trees are opposite.
+            if (nm === 'Viale Leonardo da Vinci' && cx > -4640 && cx < -4460) {
+              if (nz < 0 && tx < 0 && placeTree(x,z,'plane',1.03)) st.plane++;
+              continue;
+            }
             // Mapillary 253761123168851. Compact crowns by the flats,
             // opposite an open kerb. Keep the existing survey points.
             if (nm === 'Via Imperatore Federico' && cx > -951 && cx < -839) {
@@ -5134,6 +5168,41 @@ function* generate(S, BUD) {
           prev = [x, y, z, nx, nz];
         }
         carry = Math.max(0, s - L2);
+      }
+    }
+    // 1002880193999847. A low wire beside Via Partanna Mondello.
+    // Follow the north verge, shifting along it if a gate takes the spot.
+    if (inBounds(-5032,-8648)) {
+      const tx=-.807, tz=.591, nx=-tz, nz=tx;
+      let last=null;
+      for (const s of [6,35,65]) {
+        for (const offset of [0,2,-2,4,-4]) {
+          const cx=-5000+tx*(s+offset), cz=-8670.8+tz*(s+offset);
+          const edge=march(cx,cz,nx,nz,11,road);
+          if (edge<3 || edge>9 || nearJunction(cx,cz,5)) continue;
+          const px=cx+nx*(edge+.9), pz=cz+nz*(edge+.9);
+          const shift=poleSetback(CW,px,pz,nx,nz);
+          if (shift===null) continue;
+          const x=px+nx*shift, z=pz+nz*shift, y=groundY(x,z);
+          if (!inBounds(x,z) || road(x,z) || inB(x,z) || nearFence(x,z,.6) ||
+              occHit(x,z,.6) || wallWithin(x,z,.85) || fall(x,z)>.4 || lampHere(x,z,2)) continue;
+          put('utility_pole',x,y,z,Math.atan2(nx,nz),1,C('#988469'));
+          occAdd(x,z,.5); np++;
+          if (last && Math.hypot(x-last[0],z-last[2])<42 && Math.abs(last[1]-y)<5) {
+            wire(last[0],last[1]+8.95,last[2],x,y+8.95,z,.54); nw++;
+          }
+          last=[x,y,z]; break;
+        }
+      }
+    }
+    // 1137241550078849. Curved poles over the north row of cars.
+    if (inBounds(234,2422)) {
+      for (const x of [234,269,304]) {
+        const cz=2423-(x-201.8)*.04336, edge=march(x,cz,0,-1,13,road);
+        const z=cz-edge-.72;
+        if (edge<3 || edge>12 || lampHere(x,z,20) || road(x,z) || inB(x,z) ||
+            wallWithin(x,z,.85) || occHit(x,z,.5) || nearFence(x,z,.6) || nearJunction(x,z,6)) continue;
+        put('lamp_pole',x,gy(x,z),z,-Math.PI/2); occAdd(x,z,.5); nl++;
       }
     }
     // b) lamps on the roads with houses but no pavement
