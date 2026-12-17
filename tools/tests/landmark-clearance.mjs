@@ -2,14 +2,41 @@
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { setLandmarkCrest, crestAt, clearsOnFoot, clearsVehicle } from '../../src/walls/clearance.js';
+import fs from 'node:fs';
+import { measure } from './landmark-profile.mjs';
 import { CHROME } from '../build/browser.mjs';
 
 const req = createRequire(new URL('../build/package.json', import.meta.url));
+// Independent fixture. A long transformed face spans every sample even
+// though its corners are outside the strip. A detachable sign must not
+// change the clearance, and reversing the wall must reverse the samples.
+{
+  const { Group, Mesh, BoxGeometry } = await import('../build/node_modules/three/build/three.module.js');
+  const group = new Group();
+  group.position.set(30, 4, 10);
+  const roof = new Mesh(new BoxGeometry(8, 2, 3));
+  const tower = new Mesh(new BoxGeometry(1, 10, 3));
+  tower.position.x = 1.25;
+  const sign = new Mesh(new BoxGeometry(8, 20, 3));
+  group.add(roof, tower, sign);
+  group.breakables = [{ ranges: [{ geometry: sign.geometry, start: 0, count: sign.geometry.index.count }] }];
+  const [forward, reverse] = measure(
+    group,
+    [
+      [28, 10, 32, 10],
+      [32, 10, 28, 10],
+    ],
+    () => 4,
+  );
+  assert.deepEqual(forward, [100, 100, 100, 100, 100, 500, 500, 500]);
+  assert.deepEqual(reverse, forward.slice().reverse());
+}
 const { outputFiles } = req('esbuild').buildSync({
   stdin: {
     contents: `
-    export { CENTRO_LANDMARKS } from './src/landmarks/landmarks.js'; export { CITY_LANDMARKS } from './src/landmarks/landmarks-city.js';
-    export { hooks } from './src/core/core.js'; export { slice } from './src/core/slice.js';
+    export { measure } from "./tools/tests/landmark-profile.mjs"; export { CENTRO_LANDMARKS } from './src/landmarks/landmarks.js'; export { CITY_LANDMARKS } from './src/landmarks/landmarks-city.js';
+    export { hooks, groundY } from './src/core/core.js'; export { slice } from './src/core/slice.js';
     export { strike, tickBreakables } from './src/walls/breakables.js';
     export { buildFront } from './src/streetlife/pub-fronts.js';
     export { PUBS } from './src/streetlife/pub-places.js';
@@ -28,9 +55,37 @@ try {
   const p = await browser.newPage();
   await p.addScriptTag({ path: path.resolve('palermo-data.js') });
   await p.addScriptTag({ content: outputFiles[0].text });
-  const { rows, stats } = await p.evaluate(() => {
+  const keys = await p.evaluate(() => {
+    const keys = new Set();
+    for (const l of [...models.CITY_LANDMARKS, ...models.CENTRO_LANDMARKS]) {
+      if (!l.walls?.some((w) => w.railHeight === undefined && !w.pond && w.aboveGround === undefined))
+        continue;
+      const r = Math.max(l.radius || 0, 80);
+      for (let i = Math.floor((l.x - r) / 500); i <= Math.floor((l.x + r) / 500); i++)
+        for (let j = Math.floor((l.z - r) / 500); j <= Math.floor((l.z + r) / 500); j++)
+          keys.add(i + '_' + j);
+    }
+    return [...keys];
+  });
+  const tiles = {};
+  for (const key of keys) {
+    const file = 'world/tiles/' + key + '.json';
+    if (fs.existsSync(file)) tiles[key] = JSON.parse(fs.readFileSync(file)).near;
+  }
+  const { rows, stats } = await p.evaluate((tiles) => {
     const { CITY_LANDMARKS, CENTRO_LANDMARKS, hooks, buildLater, finishNext, slice } = models;
-    hooks.ground = () => 0;
+    hooks.ground = (x, z) => {
+      const g = tiles[Math.floor(x / 500) + '_' + Math.floor(z / 500)];
+      if (!g) return;
+      const fx = Math.max(0, Math.min(g.nx - 1.001, (x - g.x0) / g.s)),
+        fz = Math.max(0, Math.min(g.nz - 1.001, (z - g.z0) / g.s));
+      const n = g.nx,
+        k = Math.floor(fz) * n + Math.floor(fx),
+        a = fx % 1,
+        b = fz % 1,
+        h = g.h;
+      return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + n] * (1 - a) + h[k + n + 1] * a) * b;
+    };
     const out = [],
       stats = { sites: 0, segments: 0, fuel: 0, pubs: 0 };
     const hit = (f) => {
@@ -70,15 +125,22 @@ try {
         if (!l.walls.every((s) => s.railHeight > 0 && s.railHeight < 10)) throw Error(l.name);
         continue;
       }
-      const fixtureOnly = !l.walls?.length || l.dropWalls?.length || l.school;
-      if (fixtureOnly && !/^(Bar davanti a Lettere|Mondello lamps|Mondello harbour and tower)/.test(l.name))
+      const fixtureOnly = !l.walls?.some(
+        (w) => w.railHeight === undefined && !w.pond && w.aboveGround === undefined,
+      );
+      if (
+        fixtureOnly &&
+        !/^(Piazza Mondello|Bar davanti a Lettere|Mondello lamps|Mondello harbour and tower)/.test(l.name)
+      )
         continue;
+      const source =
+        l.name === 'Porta Nuova (passage)' ? CENTRO_LANDMARKS.find((c) => c.name === 'Porta Nuova') : l;
       const ctx = { skip: new Set() },
-        job = l.buildSteps?.(ctx);
+        job = source.buildSteps?.(ctx);
       let group;
       for (;;) {
         slice.t0 = performance.now();
-        const step = buildLater(() => (job ? job.next() : { value: l.build(ctx), done: true }));
+        const step = buildLater(() => (job ? job.next() : { value: source.build(ctx), done: true }));
         if (step.done) {
           group = step.value;
           break;
@@ -88,35 +150,84 @@ try {
         slice.t0 = performance.now();
       } while (finishNext());
 
-      let high = 0;
-      group?.traverse((m) => {
-        if (!m.isMesh) return;
-        const pos = m.geometry.attributes.position;
-        for (let i = 0; i < pos.count; i++) high = Math.max(high, pos.getY(i));
-        m.geometry.dispose();
-      });
+      if (!fixtureOnly) out.push([l.name, models.measure(group, l.walls, models.groundY)]);
+      group?.traverse((m) => m.geometry?.dispose());
       for (const f of group?.breakables || []) hit(f);
-      if (fixtureOnly) continue;
-      out.push([l.name, l.walls.length, Math.ceil(high * 100) / 100]);
     }
     return { rows: out, stats };
-  });
+  }, tiles);
   console.log(stats);
   for (const k of ['fuel', 'lamp', 'bench', 'parasol', 'table', 'chair', 'planter']) assert(stats[k] > 0, k);
-  const heights = {};
-  for (const [name, count, high] of rows) {
-    assert(Number.isFinite(high) && high > 0, name);
-    if (high < 23.8) heights[name] = high;
+  const sites = new Map(rows);
+  // Independently known geometry. Both wings of the cloister, the low
+  // well and the instanced palm trunks must resolve to distinct heights.
+  const cloister = sites.get('San Giovanni degli Eremiti');
+  assert(Math.min(...cloister[1]) > 500);
+  assert(Math.max(...cloister.slice(2, 6).flat()) < 200);
+  assert(Math.min(...cloister.slice(6).flat()) > 900);
+  assert(Math.max(...sites.get('Palazzo Arcivescovile di Monreale').flat()) < 3000);
+  const entries = [];
+  let sections = 0,
+    samples = 0,
+    empty = 0,
+    variable = 0;
+  for (const [name, walls] of rows) {
+    const profiles = walls.map((bins) => {
+      if (!bins) return null;
+      sections++;
+      samples += bins.length;
+      empty += bins.filter((x) => !x).length;
+      // Only split at genuinely empty spans. Ordinary roofline changes
+      // keep the original grid segment, avoiding seams during wall slides.
+      function pack(values) {
+        const high = Math.max(...values);
+        const profile = values.every((x) => x === high) ? high : [high, ...values];
+        if (Array.isArray(profile)) variable++;
+        const seg = [0, 0, 1, 0];
+        setLandmarkCrest(seg, profile, 5, 6);
+        for (let i = 0; i < values.length; i++) {
+          const t = (i + 0.5) / values.length,
+            expected = 5 + t + values[i] / 100;
+          assert(Math.abs(crestAt(seg, t, 0) - expected) < 1e-6 && seg.top >= expected, name);
+          assert(clearsVehicle(seg, t, 0, expected + 0.04), name);
+          assert(!clearsVehicle(seg, t, 0, expected - 0.01), name);
+          assert(clearsOnFoot(seg, t, 0, 5 + t, values[i] / 100 + 0.04), name);
+          assert(!clearsOnFoot(seg, t, 0, 5 + t, values[i] / 100), name);
+        }
+        assert(Math.abs(crestAt(seg, 1, 0) - 6 - values.at(-1) / 100) < 1e-6, name);
+        return profile;
+      }
+      assert(
+        bins.every((x) => Number.isInteger(x) && x >= 0 && x < 10000),
+        name,
+      );
+      if (bins.includes(0)) {
+        const runs = [];
+        for (let j = 0; j < bins.length;) {
+          if (!bins[j]) {
+            j++;
+            continue;
+          }
+          const start = j;
+          while (bins[j]) j++;
+          runs.push([start / bins.length, j / bins.length, pack(bins.slice(start, j))]);
+        }
+        return { runs };
+      }
+      return pack(bins);
+    });
+    entries.push('  ' + JSON.stringify(name) + ': ' + JSON.stringify(profiles));
   }
+  assert.equal(new Set(rows.map((r) => r[0])).size, rows.length);
+  assert(empty / samples < 0.005);
   const file = 'src/walls/landmark-heights.js';
   const output =
-    '// Generated on level ground by tools/tests/landmark-clearance.mjs --write. Metres above footing.\nexport const landmarkHeights = ' +
-    JSON.stringify(heights, null, 2) +
-    ';\n';
-  const fs = await import('node:fs');
+    '// Generated by tools/tests/landmark-clearance.mjs --write. See setLandmarkCrest.\nexport const landmarkHeights = {\n' +
+    entries.join(',\n') +
+    '\n};\n';
   if (process.argv.includes('--write')) fs.writeFileSync(file, output);
-  else assert.equal(fs.readFileSync(file, 'utf8'), output, 'Regenerate measured landmark heights');
-  console.log(rows.length, 'models measured,', Object.keys(heights).length, 'below legacy flight cutoff');
+  else assert.equal(fs.readFileSync(file, 'utf8') === output, true, 'Regenerate measured landmark profiles');
+  console.log({ models: rows.length, sections, variable, samples, empty });
 } finally {
   await browser.close();
 }

@@ -8,10 +8,28 @@ export function setCrest(s, a, b, posts) {
   s.top = Math.max(a, b, posts?.a ?? -Infinity, posts?.b ?? -Infinity) + 1.5;
 }
 
+// Constant sections cost one number. Variable sections store a maximum for
+// the broad phase followed by equal-width samples, in centimetres above
+// the terrain chord. No mesh reads, profile scans or allocations at load.
+export function setLandmarkCrest(s, profile, a, b) {
+  if (typeof profile === 'number') {
+    setCrest(s,a + profile*.01,b + profile*.01);
+  } else {
+    setCrest(s,a,b);
+    s.profile = profile;
+    s.top += profile[0]*.01;
+  }
+}
+
 export function crestAt(s, x, z) {
   const dx = s[2] - s[0], dz = s[3] - s[1];
   const t = Math.max(0, Math.min(1, ((x-s[0])*dx + (z-s[1])*dz) / (dx*dx + dz*dz || 1)));
   let y = s.crest + t * s.rise;
+  const heights = s.profile;
+  if (heights) {
+    const n = heights.length-1;
+    return y + heights[Math.min(n,1+Math.floor(t*n))]*.01;
+  }
   const p = s.posts;
   if (p) {
     if (t <= p.span) y = Math.max(y, p.a);

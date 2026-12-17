@@ -1,6 +1,6 @@
 import { detach as detachBreakable } from '../walls/breakables.js';
 import { landmarkHeights } from '../walls/landmark-heights.js';
-import { setCrest, setRailCrest } from '../walls/clearance.js';
+import { setCrest, setRailCrest, setLandmarkCrest } from '../walls/clearance.js';
 import { lowRoofs } from '../buildings/low-roofs.js';
 import { wallShade } from './street-shade.js';
 // World streaming (?world=1): the whole of Palermo and Mondello, baked by tools/tiles.py into world/manifest.json and
@@ -1091,9 +1091,11 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     for (const l of lms) {
       let top = -1e9;
       for (const id of l.dropWalls || []) top = Math.max(top, tops.get(id) ?? -1e9);
-      const height = landmarkHeights[l.name];
+      const profiles = landmarkHeights[l.name];
+      let wi = 0;
       let pond, water, anchor, base;
       for (const w of l.walls || []) {
+        const profile = profiles?.[wi++];
         w.lm = 1;
         const foot=w.railFoot;
         if (foot && foot[0]===foot[2] && foot[1]===foot[3] && !w.endRise) {
@@ -1108,12 +1110,20 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           setCrest(w,water+.6,water+.6);
         } else if (w.aboveGround !== undefined) {
           setCrest(w,groundY(w[0],w[1])+w.aboveGround,groundY(w[2],w[3])+w.aboveGround);
-        } else if (top > -1e9) w.top = top;
-        else if (height !== undefined) {
-          // Conservative upper bound measured offline for the whole model.
-          const y = Math.max(groundY(w[0],w[1]),groundY(w[2],w[3])) + height;
-          setCrest(w,y,y);
-        } else w.top = groundY(w[0],w[1]) + 25;
+        } else if (profile?.runs) {
+          // Discontinuous geometry, e.g. a fountain rim dipping below grade.
+          const a = groundY(w[0],w[1]), rise = groundY(w[2],w[3])-a;
+          const dx = w[2]-w[0], dz = w[3]-w[1];
+          for (const [lo,hi,heights] of profile.runs) {
+            const part = [w[0]+dx*lo,w[1]+dz*lo,w[0]+dx*hi,w[1]+dz*hi];
+            part.lm = 1;
+            setLandmarkCrest(part,heights,a+rise*lo,a+rise*hi);
+            wallGrid.addSeg(t.k,part,part[0],part[1],part[2],part[3]);
+          }
+          continue;
+        } else if (profile != null) setLandmarkCrest(w,profile,groundY(w[0],w[1]),groundY(w[2],w[3]));
+        else if (top > -1e9) w.top = top;
+        else w.top = groundY(w[0],w[1]) + 25;
         wallGrid.addSeg(t.k, w, w[0], w[1], w[2], w[3]);
       }
     }

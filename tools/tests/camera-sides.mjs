@@ -20,3 +20,8 @@ for (let i=-100; i<=50; i++) {
   last = current;
 }
 console.log('Via Don Pino Puglisi, wall ends, barriers and reversed winding passed',push);
+// The high end of a stepped landmark must not push the lens at its low end.
+const stepped = Object.assign([...wall], {top:364,crest:340,rise:0,profile:[2000,2000,100]});
+assert.equal(offset(stepped),0);
+stepped.profile = [2000,100,2000];
+assert.equal(offset(stepped),push);

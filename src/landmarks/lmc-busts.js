@@ -278,7 +278,7 @@ BUST_LANDMARKS.push({ name: 'Faro di Capo Gallo', x: FARO.x, z: FARO.z, radius: 
 
 // The Fontana del Pescatore (OSM w240817280): a broad grey stone basin of eight sides, dry and weedy, a mass of dark rock in the middle with white marble figures on it (the
 // fisherman on top, a figure lower down), among pines (photo: lasiciliainrete.it "Fontana del Pescatore"). Size read from the photo: about 9 m across, the rim 0.9 m high.
-const PESC = [-4951, 2656], R_PESC = 4.75;
+const PESC = [-4951, 2656], R_PESC = (4.4 + .43) / Math.cos(Math.PI / 8); // outer corners of the octagonal coping
 TREE_CLEAR.push([PESC[0], PESC[1], 6]);
 function buildPescatore() {
   mats();
@@ -299,7 +299,7 @@ function buildPescatore() {
   for (const [rx, rz] of [[2.2, -1.4], [-2.4, 1.2], [1.6, 2.2], [-1.8, -2.0]]) sphere('flat', 0.35, { M, p: [rx, 0.25, rz], ky: 0.8, c: '#6a7a44', seg: 6 });   // weeds in the basin
   return end('Fontana del Pescatore');
 }
-BUST_LANDMARKS.push({ name: 'Fontana del Pescatore', x: PESC[0], z: PESC[1], radius: 6, build: buildPescatore, walls: ringSegs([...Array(8)].map((_, i) => [PESC[0] + Math.cos(i * Math.PI / 4) * (R_PESC), PESC[1] + Math.sin(i * Math.PI / 4) * R_PESC])) });
+BUST_LANDMARKS.push({ name: 'Fontana del Pescatore', x: PESC[0], z: PESC[1], radius: 6, build: buildPescatore, walls: ringSegs([...Array(8)].map((_, i) => [PESC[0] + Math.cos((i + .5) * Math.PI / 4) * (R_PESC), PESC[1] + Math.sin((i + .5) * Math.PI / 4) * R_PESC])) });
 
 // Obelisco di Gibilrossa (Basile, 1882): Garibaldi's camp before Palermo. Stepped stone base, a block with the plaque, a tall
 // four-sided shaft to a rod; the paths and curved wall round it are already in the tiles. High on the hill, facing the city.

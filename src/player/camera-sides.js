@@ -1,3 +1,4 @@
+import { crestAt } from '../walls/clearance.js';
 // The centre ray can clear a parallel facade while a balcony fills half
 // the phone view. Measure the signed lateral gap near the lens, easing
 // through the ends of a block. Ignore deck barriers and low garden walls.
@@ -13,7 +14,7 @@ export function facadeOffset(s, p, f, clearance) {
   const slope = cross / along;
   const side = z * f.x - x * f.z + (1 - a) * slope;
   const need = clearance - Math.abs(side);
-  if (need <= 0) return 0;
+  if (need <= 0 || (s.profile && crestAt(s,p.x,p.z) + 1.5 <= p.y + .5)) return 0;
   const parallel = Math.min(1, 2 - 4 * Math.abs(slope));
   return -Math.sign(side) * Math.min(2.25, need) * parallel * (1 - past / 4);
 }

@@ -153,7 +153,7 @@ function buildEremiti() {
   for (let i = 0; i < NA; i++) bayAt(MA, X0 + i * bay + 0.0);
   for (let i = 0; i <= NA; i += NA) { box('erArch', 0.7, 4.6, 0.7, { M: mul(MA, tr(X0 + i * bay, 0.9, 0)) }); }
   bx('erArch', MA, X0 - 0.3, X0 + NA * bay + 0.3, 5.46, 5.76, -0.45, 0.45);                                                  // the cornice over the arcade
-  const MB = mul(M, mul(tr(X0, 0, CZ), rotY(-PI / 2)));                                                                                           // the side wing: runs back towards the church
+  const MB = mul(M, mul(tr(X0, 0, CZ), rotY(PI / 2)));                                                                                           // the side wing: runs back towards the church
   bx('erArch', MB, -0.4, 6 * bay + 0.4, 0, 0.9, -0.4, 0.4);
   for (let i = 0; i < 6; i++) bayAt(MB, i * bay + 0.0);
   bx('erArch', MB, -0.3, 6 * bay + 0.3, 5.46, 5.76, -0.45, 0.45);

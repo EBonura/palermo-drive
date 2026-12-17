@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { setCrest, crestAt, clearsOnFoot, clearsVehicle } from '../../src/walls/clearance.js';
+import { setLandmarkCrest, setCrest, crestAt, clearsOnFoot, clearsVehicle } from '../../src/walls/clearance.js';
 import { wallVerdicts } from '../../src/walls/wall-place.js';
 
 // Exercise the actual driving step without importing the water renderer.
@@ -38,6 +38,13 @@ for (const mode of ['fly','jump']) {
   assert(drive(mode,3));
 }
 
+// A single segment with a low parapet beside a taller pier.
+setLandmarkCrest(seg, [450,60,450],10,10);
+for (const mode of ['jump','fly']) {
+  assert(drive(mode,.7,-1));
+  assert(!drive(mode,.7,1));
+  assert(drive(mode,4.6,1));
+}
 const rect = (a,b,c,d)=>[a,b,c,b,c,d,a,d];
 const dense = Array.from({length:21},(_,i)=>[i/10,0]).flat().concat([30,0]);
 const verdict = (p, streets, ctx={}, k='w')=>wallVerdicts([{k,h:2,p}],{streets,...ctx});

@@ -10,6 +10,9 @@ const local = process.argv[2] && (await startServer(resolve(process.argv[2]), ''
 const root = local ? 'http://127.0.0.1:' + local.port : 'https://stg.palermo-drive.it';
 try {
   for (const [at, kind] of [
+    ['-577,683,0', 'profile'],
+    ['-5990,3762,0', 'profile'],
+    ['490,614,0', 'profile'],
     ['490,614,0', 'bench'],
     ['-835,-1830,0', 'bench'],
     ['-1270,1415,0', 'chair'],
@@ -42,11 +45,18 @@ try {
           if (Math.hypot(mx - x, mz - z) > r) return;
           if (s.fn?.kind === kind) fixtures.add(s.fn);
           if (!s.lm) return;
+          if (kind === 'profile' && s.profile) {
+            const [high,...bins] = s.profile;
+            if (!Number.isFinite(s.crest+s.rise+s.top) || high !== Math.max(...bins) || high > 6000 ||
+                Math.min(...bins) <= 0 || s.top < Math.max(s.crest,s.crest+s.rise)+high/100-.001)
+              throw Error('invalid landmark profile');
+            if (high - Math.min(...bins) > 50) segments.add(s);
+          }
           if (kind === 'fuel' && s.railHeight === 1.75 && Number.isFinite(s.crest)) segments.add(s);
           if (kind === 'fountain' && s.aboveGround === 2.1 && Math.abs(s.crest - groundY(s[0], s[1]) - 2.1) < 0.01)
             segments.add(s);
         });
-        if (kind === 'fuel' || kind === 'fountain') return segments.size;
+        if (kind === 'profile' || kind === 'fuel' || kind === 'fountain') return segments.size;
         const f = [...fixtures][0];
         if (!f) return 0;
         const pc = { vx: 0, vz: 12, th: 0, vf: 12 };
