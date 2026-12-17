@@ -16,10 +16,14 @@ const sleep = ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function capture(page, shot) {
   const {id,x,z,yaw} = shot;
   if (!/^[\w-]+$/.test(id) || ![x,z,yaw].every(Number.isFinite)) throw Error('Bad camera '+id);
-  await page.evaluate(({x,z,yaw,h=1.65,pitch=0,fov=90})=>{
+  await page.evaluate(({x,z,yaw,h=1.65,pitch=0,fov=90,train})=>{
     const g=window.game;
     window.arrived=false;
     g.filmCam = cam=>{
+      if(train && g.trains){
+        g.trains.routes[train.index].time=train.time;
+        g.trains.update(0);
+      }
       const eye=g.groundY(x,z)+h;
       cam.position.set(x,eye,z);
       cam.up.set(0,1,0);

@@ -47,6 +47,17 @@ if(localPair){
 }
 const testNote=fs.existsSync(path.join(results,'test-note.txt'))
   ? fs.readFileSync(path.join(results,'test-note.txt'),'utf8').trim() : '';
-const json=JSON.stringify({rows,cells,geo,tests,testNote,localPair}).replaceAll('<','\\u003c');
+const coverage=fs.existsSync(path.join(results,'coverage.json')) ? qa('coverage') : null;
+const shops=['before','after'].every(side=>fs.existsSync(path.join(dir,'shops-'+side+'.png')));
+const roofs=coverage && fs.existsSync(path.join(dir,'roof0-before.json')) ?
+  read(new URL('./roof-views.json',import.meta.url)) : [];
+const trains=coverage && fs.existsSync(path.join(dir,'train0-before.json')) ?
+  read(new URL('./train-views.json',import.meta.url)) : [];
+for(const r of [...roofs,...trains]) {
+  const shot=side=>path.join(dir,r.id+'-'+side);
+  validatePair(r,read(shot('before')+'.json'),read(shot('after')+'.json'));
+}
+const clip=fs.existsSync(path.join(dir,'arrival.mp4'));
+const json=JSON.stringify({clip,trains,roofs,shops,coverage,rows,cells,geo,tests,testNote,localPair}).replaceAll('<','\\u003c');
 fs.writeFileSync(path.join(dir,'index.html'),template.replace('/*DATA*/',()=>json));
 console.log(rows.length,'paired views,',tests.length,'drives');

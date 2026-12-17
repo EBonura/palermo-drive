@@ -26,6 +26,21 @@ try {
        if(btn.getAttribute('aria-pressed')!=='true' || location.hash!=='#'+btn.dataset.id ||
           document.querySelector('#after').src!==btn.querySelector('img').src)throw Error('Wrong preview '+btn.dataset.id);
      }
+     for(const btn of document.querySelectorAll('#rail button')){
+       btn.click();
+       await Promise.all([...document.querySelectorAll('#rail img')].map(img=>img.decode()));
+       if(btn.getAttribute('aria-pressed')!=='true'||document.body.scrollWidth>innerWidth)throw Error('Train pair');
+     }
+     const toggles=document.querySelectorAll('#map + div button');
+     for(const toggle of toggles){
+       toggle.click();
+       if(toggle.getAttribute('aria-pressed')!=='true')throw Error('Map layer');
+     }
+     for(const panel of document.querySelectorAll('details')){
+       panel.open=true;
+       if(document.body.scrollWidth>innerWidth)throw Error('Expanded overflow '+panel.querySelector('summary').textContent);
+       panel.open=false;
+     }
      const slider=document.querySelector('#slider');
      slider.value='73';slider.dispatchEvent(new Event('input'));
      if(slider.parentNode.style.getPropertyValue('--split')!=='73%')throw Error('Wipe');

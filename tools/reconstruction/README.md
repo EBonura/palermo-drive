@@ -57,3 +57,29 @@ report includes it after the candidate, without discarding the first run.
 Keep all three files from the same test session. For a slow-loading frame
 set PD_CAPTURE_SETTLE_MS=6500 and capture both sides again with the same
 optional trailing comma-separated list of camera IDs.
+
+## Frontage and roof comparison
+
+The two reviewed manifests in this folder contain only public credits and
+game coordinates. Photos remain local. Keep any new raw surveys outside Git.
+Run the following after capturing the 26 palermo-views.json pairs.
+Use the same capture commands with roof-views.json for the six aerial pairs.
+The extra panels appear when their inputs are present.
+
+```sh
+node tools/reconstruction/coverage.mjs > "$q/coverage.json"
+tools/release/withbrowser.sh node tools/reconstruction/compare-shops.mjs "$out" 7f0f6dda
+```
+
+Use the results directory containing coverage.json as the third report argument.
+The pavement layer shows touched 500 m tiles. Each gold roof square is the
+centre of a footprint with a new estimate. No extra data is requested in play.
+
+Use train-views.json with capture.mjs on both builds. In debug mode a
+train camera sets the timetable for the shot. Run train-audit.mjs and
+node --test tools/reconstruction/train-motion.test.mjs to verify routes.
+Use tools/release/withbrowser.sh with node tools/reconstruction/train-perf.mjs
+and the packaged game folder to compare stationary cameras with moving
+trains hidden and visible. Use the same wrapper with train-clip.mjs BUILD
+and an output path ending in arrival.mp4 inside the report directory.
+The clip uses fixed steps and must never be used to estimate frame rates.

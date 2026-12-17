@@ -1,0 +1,62 @@
+[
+  {
+    "id": "roof0",
+    "name": "Via Enrico Ibsen",
+    "x": -3225,
+    "z": -6935,
+    "h": 34,
+    "yaw": 0,
+    "pitch": -0.6,
+    "fov": 76
+  },
+  {
+    "id": "roof1",
+    "name": "Via Giulio Palumbo",
+    "x": 7826,
+    "z": 2677,
+    "h": 34,
+    "yaw": 0,
+    "pitch": -0.6,
+    "fov": 76
+  },
+  {
+    "id": "roof2",
+    "name": "Via Pietro Cellino",
+    "x": -4894,
+    "z": -6578,
+    "h": 34,
+    "yaw": 0,
+    "pitch": -0.6,
+    "fov": 76
+  },
+  {
+    "id": "roof3",
+    "name": "Via Pandolfini",
+    "x": -4800,
+    "z": 306,
+    "h": 34,
+    "yaw": 0,
+    "pitch": -0.6,
+    "fov": 76
+  },
+  {
+    "id": "roof4",
+    "name": "Via Sambucia",
+    "x": -3196,
+    "z": 2981,
+    "h": 34,
+    "yaw": 0,
+    "pitch": -0.6,
+    "fov": 76
+  },
+  {
+    "id": "roof5",
+    "name": "Via Euripide",
+    "x": -4942,
+    "z": -8287,
+    "h": 34,
+    "yaw": 0,
+    "pitch": -0.6,
+    "fov": 76
+  }
+]

@@ -9,8 +9,8 @@
     "date": "2019-03-11",
     "url": "https://www.mapillary.com/app/?pKey=131732212309738",
     "name": "Via Ciaculli",
-    "note": "Check asphalt, kerb contact and road contrast on a narrow residential street.",
-    "focus": "Road control"
+    "note": "Very little changes along this narrow street. The opposite wall still needs a darker finish.",
+    "focus": "Building fronts"
   },
   {
     "id": "zs22",
@@ -22,8 +22,8 @@
     "date": "2026-04-01",
     "url": "https://www.mapillary.com/app/?pKey=1464406538478166",
     "name": "Via Guadagna",
-    "note": "Both cameras aligned with the lane instead of the kerb. Compare the balconies, ground-floor entrances and parking, particularly near Via Manfredi.",
-    "focus": "Apartment fronts",
+    "note": "The two main façades are hand-authored. The central stair pattern is deliberately excluded here.",
+    "focus": "Building fronts",
     "pitch": 0.17
   },
   {
@@ -36,8 +36,8 @@
     "date": "2021-05-30",
     "url": "https://www.mapillary.com/app/?pKey=2027804810691660",
     "name": "Foro Italico",
-    "note": "Check kerb shadows and lane paint under trees.",
-    "focus": "Road control"
+    "note": "Control for the seafront road width. Watch the markings and palm trunks.",
+    "focus": "Control"
   },
   {
     "id": "mo05",
@@ -49,8 +49,8 @@
     "date": "2019-10-05",
     "url": "https://www.mapillary.com/app/?pKey=512560016448034",
     "name": "Via Principe di Scalea",
-    "note": "Compare the canopy, roadside walls, hedge height and twin painted lines. The street photo is backlit.",
-    "focus": "Villa gardens"
+    "note": "The villa gates and trees stay in place. Most changes are behind the boundary.",
+    "focus": "Building fronts"
   },
   {
     "id": "ro20",
@@ -63,8 +63,8 @@
     "url": "https://www.mapillary.com/app/?pKey=2098460533640389",
     "name": "Via Roma · Procida",
     "pitch": 0.015,
-    "note": "Compare the window depth, masonry and storefront on the rounded corner.",
-    "focus": "Corner detail"
+    "note": "The rounded corner is hand-built. Compare the adjacent shop glazing and lower walls.",
+    "focus": "Shops"
   },
   {
     "id": "zs10",
@@ -76,8 +76,8 @@
     "date": "2019-03-10",
     "url": "https://www.mapillary.com/app/?pKey=173502544658070",
     "name": "Via Falsomiele",
-    "note": "Both game cameras are now centred on the asphalt. Compare the dry-stone garden wall and the taller shaded boundary opposite. Entrance positions and heights are estimates.",
-    "focus": "Lane walls"
+    "note": "Two nearby roof estimates rise from 4.9 to 8.3 m. Most of the roofs are screened by walls.",
+    "focus": "Roof heights"
   },
   {
     "id": "zw42",
@@ -89,8 +89,8 @@
     "date": "2019-03-11",
     "url": "https://www.mapillary.com/app/?pKey=160753756050074",
     "name": "Via Villagrazia toward Via Altofonte",
-    "note": "The view now follows the road beyond the junction. Look at the low wall on the right and the iron balconies on both sides. The photo has more parked cars.",
-    "focus": "Residential junction"
+    "note": "Compare the reworked frontage on the left. The alignment of the wall on the right still differs.",
+    "focus": "Building fronts"
   },
   {
     "id": "ce05",
@@ -102,8 +102,8 @@
     "date": "2021-09-03",
     "url": "https://www.mapillary.com/app/?pKey=580597646443503",
     "name": "Via Maqueda north toward Teatro Massimo",
-    "note": "Check the doorway, café chalkboards and projecting awnings. The building line on the left is still approximate.",
-    "focus": "Shopfronts"
+    "note": "Look under the awning to the right. The upper storeys still read warmer than the photograph.",
+    "focus": "Shops"
   },
   {
     "id": "ve22",
@@ -115,8 +115,8 @@
     "date": "2021-09-03",
     "url": "https://www.mapillary.com/app/?pKey=1022715601812472",
     "name": "Corso Vittorio Emanuele",
-    "note": "Look at the line of high tables on the left and the balconies above the shops across the street.",
-    "focus": "High tables"
+    "note": "The tables remain in place. The cabinet and glazing are easier to see at full size.",
+    "focus": "Shops"
   },
   {
     "id": "ce04",
@@ -128,8 +128,8 @@
     "date": "2021-08-27",
     "url": "https://www.mapillary.com/app/?pKey=835577393764395",
     "name": "Via Maqueda south of Quattro Canti",
-    "note": "Compare the white parasols and painted shopfronts on the right. Both game captures omit pedestrians.",
-    "focus": "Café terrace"
+    "note": "The terrace is unchanged. The limewash varies between floors and adjacent houses.",
+    "focus": "Shops"
   },
   {
     "id": "nw19",
@@ -141,8 +141,8 @@
     "date": "2024-09-16",
     "url": "https://www.mapillary.com/app/?pKey=1044816787086970",
     "name": "Via Barcarello",
-    "note": "Moved the camera from the road to the sea side of the cycle path for both captures. Compare the two strips, railing and skyline.",
-    "focus": "Seafront walk",
+    "note": "Control. This section of the promenade was already present in the previous build.",
+    "focus": "Control",
     "pitch": -0.1
   },
   {
@@ -155,8 +155,8 @@
     "date": "2022-04-19",
     "url": "https://www.mapillary.com/app/?pKey=2191995410952688",
     "name": "Viale Regina Elena",
-    "note": "Both cameras moved back along the road to include the near date palm. Look for the lower distant canopy and openings along the promenade.",
-    "focus": "Tree placement",
+    "note": "Control for palm placement. Most of the houses are hidden by trees and boundary walls.",
+    "focus": "Control",
     "pitch": 0.194,
     "fov": 92
   },
@@ -170,8 +170,8 @@
     "date": "2018-11-04",
     "url": "https://www.mapillary.com/app/?pKey=253761123168851",
     "name": "Via Imperatore Federico",
-    "note": "Both views centred in the lane to clear a parked car. Compare the open sky to the left and the row of compact rounded trees beside the flats.",
-    "focus": "Kerb trees"
+    "note": "Compare the kerb beside the flats. The clipped pedestrian space in the photograph is still different.",
+    "focus": "Building fronts"
   },
   {
     "id": "pt26",
@@ -183,8 +183,8 @@
     "date": "2021-03-30",
     "url": "https://www.mapillary.com/app/?pKey=504008877681751",
     "name": "Corso Tukory",
-    "note": "The three trees on the north kerb now have lower, wider crowns. The building on the left remains an approximation.",
-    "focus": "Canopy profile"
+    "note": "Look at the line of shop entrances behind the crossing. Signs and stalls are still sparse.",
+    "focus": "Building fronts"
   },
   {
     "id": "zw27",
@@ -196,8 +196,8 @@
     "date": "2019-03-08",
     "url": "https://www.mapillary.com/app/?pKey=130536942428046",
     "name": "Viale Leonardo da Vinci",
-    "note": "Plane crowns now sit across the rails. The right-hand blocks still repeat too regularly.",
-    "focus": "Tram corridor"
+    "note": "The long right-hand block retains a repetitive silhouette. The street-level finish changes more than the roofline.",
+    "focus": "Building fronts"
   },
   {
     "id": "zs21",
@@ -209,8 +209,8 @@
     "date": "2019-03-25",
     "url": "https://www.mapillary.com/app/?pKey=1137241550078849",
     "name": "Via dell'Orsa Maggiore",
-    "note": "The row on the left fills out. The red apartment wall still dominates the junction.",
-    "focus": "Street trees"
+    "note": "The red block still obscures the distant apartment buildings.",
+    "focus": "Building fronts"
   },
   {
     "id": "pe21",
@@ -222,8 +222,8 @@
     "date": "2019-10-05",
     "url": "https://www.mapillary.com/app/?pKey=2892951950952549",
     "name": "Via Vergine Maria",
-    "note": "The continuous Rotoli wall replaces open ground. The cypresses should rise higher above it.",
-    "focus": "Cemetery boundary"
+    "note": "Control. The cemetery wall predates this build. The cypresses still need to project above it.",
+    "focus": "Control"
   },
   {
     "id": "su39",
@@ -235,8 +235,8 @@
     "date": "2026-04-01",
     "url": "https://www.mapillary.com/app/?pKey=951154824175063",
     "name": "Via Gustavo Roccella",
-    "note": "Look to the right for the revised residential frontage. The far block remains too broad.",
-    "focus": "Roccella apartments",
+    "note": "The stepped silhouette in the photo is still missing. Compare the balcony bays on the left.",
+    "focus": "Building fronts",
     "pitch": 0.11
   },
   {
@@ -249,8 +249,8 @@
     "date": "2019-03-01",
     "url": "https://www.mapillary.com/app/?pKey=148651100553091",
     "name": "Via Giuseppe Pitrè",
-    "note": "The low block on the right has balcony rails. The left boundary still lacks the hedge in the photo.",
-    "focus": "Balconies",
+    "note": "The changed kerb moves the parked cars and makes room for vegetation beside the low buildings.",
+    "focus": "Pavements",
     "pitch": 0.05
   },
   {
@@ -263,8 +263,8 @@
     "date": "2022-04-19",
     "url": "https://www.mapillary.com/app/?pKey=1002880193999847",
     "name": "Via Partanna Mondello",
-    "note": "A small change in the distance. The slope and roofline are still different.",
-    "focus": "Utility poles"
+    "note": "The mountain backdrop still has a different profile. Very little changes here.",
+    "focus": "Building fronts"
   },
   {
     "id": "zs02",
@@ -276,8 +276,8 @@
     "date": "2021-04-10",
     "url": "https://www.mapillary.com/app/?pKey=247248730507682",
     "name": "Via Galletti",
-    "note": "The right side has new openings. The photo shows a parking area on the left that is missing in the game.",
-    "focus": "Garage fronts",
+    "note": "The kerb and bus stop markings changed. The left parking forecourt remains missing.",
+    "focus": "Pavements",
     "pitch": 0.1
   },
   {
@@ -290,8 +290,8 @@
     "date": "2019-03-12",
     "url": "https://www.mapillary.com/app/?pKey=475162747245931",
     "name": "Via Giovanni Evangelista di Blasi",
-    "note": "Tree crowns now extend over the road from the right. The wall is still too low.",
-    "focus": "Garden canopy"
+    "note": "Control. The garden canopy predates this build.",
+    "focus": "Control"
   },
   {
     "id": "su42",
@@ -303,8 +303,8 @@
     "date": "2018-09-22",
     "url": "https://www.mapillary.com/app/?pKey=206728914336452",
     "name": "Via Messina Marine · west",
-    "note": "Curved lights and a palm line the seaward edge. A parked car partly hides the new bins.",
-    "focus": "Kerb furniture"
+    "note": "Compare the parking strip and the pavement at the base of the shops on the left.",
+    "focus": "Pavements"
   },
   {
     "id": "su43",
@@ -316,8 +316,8 @@
     "date": "2021-03-12",
     "url": "https://www.mapillary.com/app/?pKey=295918745423914",
     "name": "Via Messina Marine · east",
-    "note": "Curved poles trace the kerb. The right side still needs continuous balconies.",
-    "focus": "Street lighting"
+    "note": "The street still needs the projecting balconies on the right. The hand-built fronts retain their layout.",
+    "focus": "Building fronts"
   },
   {
     "id": "li11",
@@ -329,21 +329,21 @@
     "date": "2014-06-02",
     "url": "https://www.mapillary.com/app/?pKey=3929084907126547",
     "name": "Via della Libertà",
-    "note": "Compare the spacing of the tree crowns. The median and the high-rise on the left still differ.",
-    "focus": "Avenue canopy"
+    "note": "Compare the apartment finishes through the canopy. The median remains too wide.",
+    "focus": "Building fronts"
   },
   {
     "id": "ro150",
     "file": "data/reconstruction/photos/ro150.jpg",
-    "x": 214.67,
-    "z": -49.09,
+    "x": 213.3,
+    "z": -53.5,
     "yaw": 0.384515,
     "author": "mrey",
     "date": "2021-09-03",
     "url": "https://www.mapillary.com/app/?pKey=1020085515473390",
     "name": "Via Roma · Cassaro",
-    "note": "Both game views are now taken by the shopfront. The pavement is too narrow for the photographed tree and basket.",
-    "focus": "Pavement control",
+    "note": "The footway by the crossing is now about 2.55 m wide where it was 0.8 m. A basket stands at the kerb. The shop window still differs.",
+    "focus": "Pavements",
     "h": 1.65
   }
 ]
