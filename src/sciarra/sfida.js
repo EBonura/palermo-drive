@@ -1,3 +1,5 @@
+import { pantry, foodCss } from './spisa-ui.js';
+import { allowed, eat, initFood, rate, alcohol } from './spisa-rules.js';
 // A Sciarra, the street fight (the owner's name for it, 6 Dec 2026; design: https://claude.ai/artifact/Bwr7ftL14HpgNgP6Q4WL1r; the code still says sfida): the rules (src/sciarra/sfida-rules.js)
 // on an ATB clock, in a ring that opens in the nearest open area when slapped people fight back (the more slaps, the more foes; cousins join in), dressed like a corner of the
 // street, with a cheering crowd, old-Final-Fantasy step-in attacks, timed taps, sprite effects and KOs; the beaten stay down with stars. Test link: ?sfida=picciottu (src/main.js); ?nosciarra turns the street trigger off.
@@ -483,7 +485,7 @@ function art() {
 }
 
 export function createSfida({ scene, camera, car, pedestrians, groundY, floorY = groundY, shout, sfx, shake, swing, parked = null, sweep = null, clearVehicles = null, fixed = null, traffic = null, game }) {
-  const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
+  const style = document.createElement('style'); style.textContent = CSS + foodCss; document.head.appendChild(style);
   const root = document.createElement('div'); root.className = 'sf-root'; root.hidden = true; document.body.appendChild(root);
   const theirHand = createSlap({ scene, camera });
   const waitMode = true;   // always "aspetta" (the owner, 6 Dec 2026: no Tempu switch): the clock stops while your bar is full and you choose
@@ -692,7 +694,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       if (foe.el.fp) { const n = Math.max(0, Math.min(SCIATU_MAX, r.sciatu | 0)); if (foe.fpN !== n) { const fp = foe.el.fp; while (fp.children.length > n) fp.lastChild.remove(); while (fp.children.length < n) fp.appendChild(document.createElement('i')); foe.fpN = n; } } }   // the foe's breath
   }
   const queued = side => S.queue.some(q => q.side === side) || (S.cur && S.cur.side === side);
-  const ready = () => S && S.phase === 'fight' && !S.coop?.wait && !queued('you');
+  const ready = () => S && S.phase === 'fight' && !S.eating && !S.coop?.wait && !queued('you');
   const moveAt = i => S.duel.you.moves[i];
   const CH_ALL = '<svg viewBox="0 0 16 16"><circle cx="8" cy="4" r="2.7" fill="currentColor"/><circle cx="3.6" cy="12" r="2.7" fill="currentColor"/><circle cx="12.4" cy="12" r="2.7" fill="currentColor"/></svg>';
   const CH_SOFT = '<svg viewBox="0 0 16 16"><path d="M8 2v9M4 8l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -721,7 +723,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     }
     return out;
   }
-  const cardKey = id => { const tf = aimed(); return id + '|' + (tf ? tf.style : '') + '|' + (S.duel.you.weak || 0) + '|' + costOf(S.duel, id) + '|' + (S.duel.you.lastAttack || '') + '|' + !!S.duel.you.healUsed; };
+  const cardKey = id => { const tf = aimed(); return id + '|' + (tf ? tf.style : '') + '|' + (S.duel.you.weak || 0) + '|' + costOf(S.duel, id) + '|' + (S.duel.you.lastAttack || '') + '|' + !!S.duel.you.healUsed + '|' + S.duel.you.food?.uses + '|' + S.duel.you.food?.boost; };
   const infoOff = e => { if (!e.target.closest?.('.sf-card, .sf-info')) closeInfo(); };   // a tap anywhere else closes the help too (the fight waits while it is open)
   function closeInfo() { if (!S?.infoEl) return; removeEventListener('pointerdown', infoOff, true); S.infoEl.remove(); S.infoEl = null; S.el.cards[S.infoI]?.classList.remove('inf-on'); S.infoI = -1; }
   function info(i) {   // the "i" of a card: its chips, one a line, in words; a tap anywhere closes it
@@ -761,6 +763,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function paintPanel() {
     if (!S?.el) return;
     const d = S.duel, r = ready();
+    S.pantry?.paint();
     S.el.panel.classList.toggle('wait', !r); S.el.panel.classList.toggle('ready', r);
     const mine = S.queue.find(q => q.side === 'you') || (S.cur?.side === 'you' ? S.cur : null), picked = mine?.move || null;
     S.el.cards.forEach((b, i) => { const id = moveAt(i), key = cardKey(id); if (b.dataset.k !== key) { b.dataset.k = key; b.dataset.m = id; paintCard(b, id, i); } { const no = !canUse(d, id); b.classList.toggle('off', no); b.setAttribute('aria-disabled', no); } b.classList.toggle('picked', id === picked); });
@@ -1039,14 +1042,17 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
     S.cam = { p: camera.position.clone(), look: camera.position.clone().addScaledVector(fwd, 8) };
     document.documentElement.classList.add('pd-sfida');
+    const bag = game.spisa;
+    if (!pvp && bag) initFood(S.duel, bag.startFight(), bag.glasses(), bag.abbu());
     root.hidden = false; root.classList.remove('sf-fight'); build();
+    if (S.duel.you.food) S.pantry=pantry(root,S,bag,ready,useFood,closeInfo);
     if (S.duel.blessed) later(1.2, () => { if (!S) return; const p = posOf('you'); shout(p.x, floorY(p.x, p.z) + 1.9, p.z, T('A Santuzza è cu mmia!', 'Santa Rosalia is with me!')); spawn(art().ring, { x: p.x, y: floorY(p.x, p.z) + 1, z: p.z, s0: 0.5, s1: 3, life: 0.8, op: 0.9 }); });
     later(0.6, () => { if (!S) return; const m = S.foes[0].mark; shout(m.x, floorY(m.x, m.z) + 1.9, m.z, n > 1 ? T('Siemu tutti cu iḍḍu!', 'We’re all with him!') : T(t.hello[0], t.hello[1])); });
     later(1.9, () => { if (!S) return; play('sf-cheer', 0.7); S.trauma = 0.2; cheer(0.8); });
     later(2.9, () => {
       if (!S) return;
       S.phase = 'fight'; root.classList.add('sf-fight'); setShot('idle');
-      if (document.documentElement.classList.contains('pd-gp')) { S.padSeen = true; paintFocus(); }
+      if (document.documentElement.classList.contains('pd-gp')) { S.padSeen = true; paintFocus(); S.pantry?.paint(); }
       if (!S.pvp && !S.coop) {
         try { S.coach = !localStorage.getItem('pd.sfida.styleTip') || new URLSearchParams(location.search).get('sfidatips') === '1'; } catch {}
       }
@@ -1218,7 +1224,36 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       pip.animate(gain ? [{ scale: '.4', backgroundColor: '#fff', borderColor: '#fff' }, { scale: '1.7', backgroundColor: '#fff', borderColor: '#fff', offset: 0.35 }, { scale: '1' }] : [{ scale: '1.5', backgroundColor: '#fff', borderColor: '#fff' }, { scale: '1.5', backgroundColor: '#fff', borderColor: '#fff', offset: 0.3 }, { scale: '.72' }], { duration: 360, delay: at, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' });
     }
   }
+  function useFood(id) {
+    if (!ready() || S.cur || !allowed(S.duel,id) || !game.spisa.count(id)) return;
+    const target = S.target?.k ?? 0;
+    if (S.coop?.guest) return coop.requestFood(id,target);
+    resolveFood(id,target);
+    if (S.coop && !S.duel.over) coop.sync();
+  }
+  function resolveFood(id,target) {
+    const bag=game.spisa;
+    if (!allowed(S.duel,id) || !bag.take(id)) return;
+    const cost=eat(S.duel,id,target);
+    if (alcohol[id]) bag.drink(alcohol[id]);
+    if (['ascarettu','azzusa','autista'].includes(id)) bag.clearAbbu();
+    S.shownYou=S.duel.you.pac;
+    if (cost) {
+      S.youBar=1-cost;
+      S.eating=true;
+      S.lastSide='you';
+    }
+    if (id==='pietro' && S.foes[target]) {
+      const a=S.foes[target].a;
+      tw(a,'f',-.45,.12);
+      later(.25,()=>tw(a,'f',0,.24));
+    }
+    play('sf-heal',1);
+    paintBars(); paintPanel(); paintAtb();
+    if (S.duel.over) ko('them');
+  }
   function choose(i) {
+    if (S?.pantry?.open()) return;
     if (!S || S.phase !== 'fight') return;
     const id = moveAt(i);
     if (!ready()) return refuse(i, S.cur || queued('you') ? null : 'wait');
@@ -1784,7 +1819,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   const pub = () => { if (!S || S.pvp || S.coop?.guest) return null; const info = fightInfo(S.type, S.pubVar | 0, S.foes.length); return info ? { info, roll: blowRoll(pubE), left: pubLeft } : null; };
   const watch = createWatch({ scene, pedestrians, floorY, shout, play, makeArena, burst, car, STREET, MARK, RING_R, mine: () => !!S });
   const coop = createCoop({
-    state: () => S, watch, car, radius: RING_R, root, begin, close,
+    resolveFood, state: () => S, watch, car, radius: RING_R, root, begin, close,
     available: () => !S && !pending && !G && game.state === 'play',
     notice: () => dispatchEvent(new CustomEvent('pd-toast', { detail: { text: T('Sciarra un dispunìbbili', 'Sciarra unavailable') } })),
     refresh() {
@@ -2202,6 +2237,14 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // ---------------------------------------------------------------- input: keys and the pad (the touch screen uses the buttons themselves)
   addEventListener('keydown', e => {
     if (!S || game.state !== 'play' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (S.pantry?.open() || (S.pantry && ['Digit5','Numpad5'].includes(e.code))) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (!e.isTrusted) return;
+      if (e.code.startsWith('Arrow')) S.pantry.step(/Left|Up/.test(e.code) ? -1 : 1);
+      else if (!e.repeat && /^(Enter|Space|NumpadEnter)$/.test(e.code)) S.pantry.confirm();
+      else if (!e.repeat && /^(Escape|Digit5|Numpad5)$/.test(e.code)) S.pantry.toggle();
+      return;
+    }
     if (S.infoEl && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeInfo(); return; }
     if (!/^(Escape|KeyP|Tab|F\d+)$/.test(e.code)) e.stopImmediatePropagation();
     if (!e.isTrusted) return;   // the keys src/ui/gamepad.js makes for the pad's buttons: the fight reads the pad itself (pollPad), so A counted twice and LB and RB undid themselves   // nothing else of the street hears the keys (walk, jump, slap, call, the digits' teleports); the pause still does
@@ -2223,11 +2266,21 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     const gp = pads.find(g => g.buttons.some(b => b.pressed) || g.axes.some(a => Math.abs(a) > 0.5)) || pads[0];
     if (!gp) { S.fleeHeld.pad = false; return; }
     const b = i => !!gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.4), ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
-    const now = { a: b(0), bb: b(1), y: b(3), lb: b(4), rb: b(5), l: b(14) || ax < -0.5, r: b(15) || ax > 0.5, u: b(12) || ay < -0.5, d: b(13) || ay > 0.5 };
+    const now = { a: b(0), bb: b(1), x: b(2), y: b(3), lb: b(4), rb: b(5), l: b(14) || ax < -0.5, r: b(15) || ax > 0.5, u: b(12) || ay < -0.5, d: b(13) || ay > 0.5 };
     const was = S.pad, edge = k => now[k] && !was[k]; S.pad = now;
-    if (!S.padSeen && Object.values(now).some(Boolean)) { S.padSeen = true; paintFocus(); }
+    if (!S.padSeen && Object.values(now).some(Boolean)) { S.padSeen = true; paintFocus(); S.pantry?.paint(); }
     if (S.endEl) { if (edge('a')) close(); return; }
     if (!now.bb) S.blockFlee = false;
+    if (S.pantry && (S.pantry.open() || edge('x'))) {
+      S.fleeHeld.pad=false;
+      if (now.bb) S.blockFlee=true;
+      if (edge('bb')) S.pantry.close();
+      else if (edge('x')) S.pantry.toggle();
+      else if (edge('a')) S.pantry.confirm();
+      else if (edge('l')||edge('u')) S.pantry.step(-1);
+      else if (edge('r')||edge('d')) S.pantry.step(1);
+      return;
+    }
     if (S.infoEl && now.bb) S.blockFlee = true;
     if (edge('y') && S.phase === 'fight') { info(S.focus); return; }
     if (S.infoEl) {
@@ -2261,7 +2314,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if ((S.clearT -= dt) <= 0) clearRing();
     S.t += dt;
     pollPad(); if (!S) return;
-    if (S.infoEl && !S.pvp && !S.coop) return;   // a move's help is open: the fight waits, bars, foes and timers, until it closes (the owner, 11 Dec 2026: "we should stop the game so the player has the time to read"); not between two players, where the other one's clock cannot stop
+    if ((S.infoEl || S.pantry?.open()) && !S.pvp && !S.coop) return;   // a move's help is open: the fight waits, bars, foes and timers, until it closes (the owner, 11 Dec 2026: "we should stop the game so the player has the time to read"); not between two players, where the other one's clock cannot stop
     // hit-stop and slow motion: the fight's own time
     let sdt = dt; if (S.slow > 0) { S.slow -= dt; sdt = dt * S.slowK; }
     S.sdt = sdt; S.clock += sdt;
@@ -2273,7 +2326,9 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (S.phase === 'fight') {
       // THE SIMPLE FIGHT (src/sciarra/sfida-rules.js): every bar fills by itself, gives one breath when full and starts again; the clock never stops
       {
-        if (S.duel.you.sciatu < SCIATU_MAX) { S.youBar += sdt / S.duel.you.atb; if (S.youBar >= 1) { S.youBar = 0; const n = fill(S.duel, 'you'); if (n) { play('sf-ready', 0.6); unNag(); paintPanel(); breathIn(n); } } }
+        if (S.eating || S.duel.you.sciatu < SCIATU_MAX) { S.youBar += sdt * rate(S.duel.you) / S.duel.you.atb; if (S.youBar >= 1) { S.youBar = 0;
+          if (S.eating) { S.eating=false; paintPanel(); }
+          const n = fill(S.duel, 'you'); if (n) { play('sf-ready', 0.6); unNag(); paintPanel(); breathIn(n); } } }
         else S.youBar = 1;
         if (S.pvp) { const foe = S.foes[0], r = S.duel.foes[0]; if (foe && !r.down && foe.inPlace && !(S.cur && S.cur.side === foe)) foe.bar = Math.min(1, foe.bar + sdt / r.atb); }   // their bar as this game reckons it (their Velocitudini came with the challenge): full, it waits for their HIT
         if (!S.pvp && !S.coop?.guest) for (const foe of S.foes) {   // (PvP: the other player moves when their HIT comes)

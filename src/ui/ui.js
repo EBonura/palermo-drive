@@ -63,6 +63,7 @@ const S = {
   quitBusy: ['Lassi a missioni a mità', 'You drop the current event'],
   collections: ['Collezioni', 'Collections'],
   radioNext: ['Cancia canzuna', 'Next track'], radioPower: ['Radio addumata o stutata', 'Radio on or off'],
+  qSpisa: ['Spisa','Groceries'],
   qCam: ['Camera', 'Camera'], qReset: ['Nta strata', 'On the road'], qFull: ['Schermu', 'Screen'],
   colSuca: ['Scritti SUCA e 800A', 'SUCA and 800A tags'], colTapes: ['Cassetti', 'Tapes'], tapeLbl: ['Cassetta', 'Tape'], tapePlay: ['Sienti', 'Play'], colSecrets: ['Segreti', 'Secrets'], colFood: ['Manciari truvatu', 'Food found'], colRaces: ['Cuoisi vinciuti', 'Races won'], colFares: ['Clienti puaittati', 'Fares driven'],
   colNone: ['Ancora nianti', 'Nothing yet'],
@@ -97,6 +98,10 @@ const S = {
   nameLabel: ['U tò nomu', 'Your name'], namePh: ['Nomu', 'Name'], netOn: ['Online', 'Online'], netOff: ['Offline', 'Offline'],
   controls: ['Comandi', 'Controls'], ctlKb: ['Tastiera', 'Keyboard'], ctlTouch: ['Schermu a tocco', 'Touch screen'],
   ctlHorn: ['Clacson', 'Horn'],
+  ctlTouchBag: ['Tocca a sporta e scegli chi usari','Tap the bag, then an item to use it'],
+  ctlTouchShop: ['Fèrmati â porta, scegli cu + e paga','Stop by a shop, tap + and pay'],
+  ctlSpisa: ['Spisa · usa cu Invìu o A, chiudi cu Esc o B','Groceries · use with Enter or A, close with Esc or B'],
+  ctlAccatta: ['Accatta â porta · ô pub teni ↓, paga cu X','Shop at a door · hold ↓ at a pub, pay with X'],
   ctlDrink: ['Vivi (â puaitta ri un pub o ô rave, ri sira)', 'Drink (at a pub door or the rave, after dark)'],
   ctlFly: ['Vola (cull’ali)', 'Fly with wings'],
   ctlSwap: ['Cancia mezzu', 'Swap vehicle'], ctlCam: ['Cancia visuali / centra a camera a piari', 'Change view / centre camera on foot'], ctlPadCall: ['A piari: chiama u tò mezzu', 'On foot: call your ride'],
@@ -487,6 +492,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
         <button class="pd-more" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 18 12"><path d="M2 2l7 8 7-8"/></svg></button>
       </div>
       <div class="pd-quick">
+        <button class="pd-qbtn" data-nav data-do="qSpisa" type="button"><span data-k="qSpisa"></span></button>
         <button class="pd-qbtn" data-nav data-do="qCam" type="button">${ICON_CAM}<span data-k="qCam"></span></button>
         <button class="pd-qbtn" data-nav data-do="qReset" type="button">${ICON_RESET}<span data-k="qReset"></span></button>
         <button class="pd-qbtn pd-qfull" data-nav data-do="qFull" type="button">${ICON_FULL}<span data-k="qFull"></span></button>
@@ -856,6 +862,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   function openPause() {
     if (game.state !== 'play' || busy) return;
     for (const k in screens) delete lastFocus[k];
+    screens.options.querySelector('[data-do=qSpisa]').hidden = !!game.inSfida?.();
     game.pause(); showTab(lastHub); sfx('open');
   }
   function closePause() {
@@ -945,6 +952,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       case 'radioNext': getRadio?.()?.next(); return;
       case 'radioStation': { const r = getRadio?.(); if (!r) return; r.unlock(); r.setStation(); return; }   // the next station; a radio not started yet starts on it
       case 'radioPower': { const r = getRadio?.(); if (!r) return; const first = idleAtDown; idleAtDown = false; if (first || r.view.mode === 'idle') r.unlock(); else r.toggle(); return; }   // the very first tap only starts the radio, it does not also switch it off
+      case 'qSpisa': if (!game.inSfida?.()) game.spisaUI?.openInventory(); return;
       case 'qCam': vehicle.cycleCamera?.(); return;
       case 'hudMenu': hudOpen(false); if (game.state === 'play' && !busy) { openPause(); showTab('options'); } return;
       case 'qReset': return game.backOnRoad ? game.backOnRoad() : vehicle.placeAt(vehicle.car.x, vehicle.car.z);
@@ -1188,7 +1196,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       ['X','RS ↓','ctlHazard'], ['O','X','ctlDoors'], ['J','~X','ctlHood']
     ]);
     const other = group(['Strata e radio','Street and radio'], [
-      ['C','Y','ctlCam'], ['1–9','','ctlJump'], ['B','D-pad ↓','ctlDrink'],
+      ['C','Y','ctlCam'], ['1–9','','ctlJump'], ['B','D-pad ↓','ctlDrink'], ['I','D-pad ↓','ctlSpisa'], ['Enter','D-pad ↓','ctlAccatta'],
       ['N','D-pad ←','ctlRadio'],
       ['M','D-pad →','ctlNext'], ['K','~D-pad →','ctlStation']
     ]) + group(['Online','Online'], [
@@ -1206,7 +1214,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       ['Enter|Space','A','ctlOk'], ['Esc','B','ctlBack'], ['','LT|RT','ctlPadTabs'], ['','LB|RB','ctlPadHub']
     ]);
     const tc = [[['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [['FRENO'], 'ctlRev'], [[i ? 'JUMP' : 'SAUTA'], 'ctlTouchJump'], [[i ? 'RUN' : 'CURRI'], 'ctlPadRun'], [['CAFUḌḌA'], 'ctlPadPunch'], [['NOS'], 'ctlTouchNitro'], [['CLACSON'], 'ctlHorn'], [['VOLA'], 'ctlFly'],
-      [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink']];
+      [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink'], [['Spisa'],'ctlTouchBag'], [['Accatta'],'ctlTouchShop']];
     const hasPad = root.classList.contains('pd-gp-seen') || !!root.dataset.pad || !touchUI;   // a pad has been used on this page (a phone with a pad), or a computer
     const touch = touchUI ? sect('ctlTouch') + tc.map(r => row(...r)).join('') + row([''], 'ctlWalk') : '';
     ctlGrid.innerHTML = touch + (hasPad ? foot + fight + drive + other : '');
@@ -1684,6 +1692,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   }
   const MAPKEY = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
   addEventListener('keydown', e => {
+    if (game.spisaUI?.isOpen()) return; // Spisa has its own keyboard focus while the street is paused.
     if (e.target && e.target.tagName === 'INPUT') return; // a text field (the driver's name in the Garage, the name card of src/online/online.js) types normally; it handles its own Enter and Escape
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const a = KEYMAP[e.code];

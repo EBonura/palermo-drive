@@ -1,0 +1,250 @@
+import { T } from '../core/lang.js';
+import { zone } from '../ui/hud.js';
+import { chips } from '../ui/hud-ask.js';
+import { ITEMS } from './items.js';
+
+const bag = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l1 13H3zM8 10V7a4 4 0 0 1 8 0v3"/></svg>';
+const safe = s => String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const euro = n => '€ ' + n.toFixed(2).replace('.', T(',', '.'));
+const clock = t => Math.floor(Math.ceil(t)/60) + ':' + String(Math.ceil(t)%60).padStart(2,'0');
+const hint = (key,pad) => '<i class="pdk" data-k="'+pad+'"></i><kbd class="pd-nokey">'+key+'</kbd>';
+const title = () => T('Spisa','Groceries');
+const buy = () => T('Accatta','Buy');
+const full = () => T('Tutta a spisa','All groceries');
+const closeLabel = () => T('Chiudi','Close');
+const effect = (item,key) => safe(T(item[key],item[key+'En'] || item[key]));
+
+// The panels share one cursor. Touch acts on a row directly. Navigation moves
+// through the same rows and on to the fixed footer, even with a very long bag.
+export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
+  const panel = document.createElement('div');
+  panel.id = 'spisa';
+  panel.hidden = true;
+  panel.setAttribute('role','dialog');
+  panel.tabIndex = -1;
+  panel.setAttribute('aria-labelledby','sp-title');
+  document.body.appendChild(panel);
+
+  const trigger = document.createElement('button');
+  trigger.id = 'sp-bag';
+  trigger.hidden = true;
+  trigger.innerHTML = bag + hint('I','DD') + '<span></span>';
+  trigger.addEventListener('click', () => action('spisa'));
+  chips().appendChild(trigger);
+  const timers = document.createElement('div');
+  timers.id = 'sp-timers';
+  trigger.after(timers);
+  const counter = document.createElement('button');
+  counter.id = 'sp-vendor';
+  counter.hidden = true;
+  counter.addEventListener('click', () => action('shop'));
+  zone('act').appendChild(counter);
+
+  let mode = '', nearby = null, vendor = null, cart = {}, list = [], pos = 0;
+  let heartbeat, nextTick = 0, lastStatus = '', warning = '', previous = null;
+  const find = sel => panel.querySelector(sel);
+  const lines = () => panel.querySelectorAll('[data-row]');
+  const total = () => list.reduce((sum,id)=> sum + (cart[id] || 0)*ITEMS[id].price,0);
+  function refreshStatus() {
+    const {wait,panza,seconds,slow,loan,melt} = spisa.status();
+    const drinks = spisa.glasses();
+    const time = wait>0 ? Math.ceil(wait)+'s' : '';
+    const key = [time,panza,Math.ceil(seconds),Math.ceil(slow),drinks,Math.ceil(loan),Math.ceil(melt)].join('/');
+    if (key === lastStatus) return;
+    lastStatus = key;
+    trigger.querySelector('span').textContent = time;
+    trigger.setAttribute('aria-label',title()+' '+time);
+    trigger.title = title()+' (I)';
+    const chips = [];
+    if (panza>0 && seconds>0) chips.push(T('Panza china','Full belly')+' <b>+'+panza+'</b> '+clock(seconds));
+    if (drinks>0) chips.push(T('Bicchieri','Drinks')+' <em aria-label="'+drinks+'/6">'+'<i></i>'.repeat(drinks)+'<u></u>'.repeat(Math.max(0,6-drinks))+'</em>');
+    if (slow>0) chips.push(T('Abbuffatu','Stuffed')+' <b>−10%</b> '+clock(slow));
+    if (loan>0) chips.push('Pietro · '+clock(loan));
+    if (melt>0) chips.push('Ascarettu · '+clock(melt));
+    timers.innerHTML = chips.map(c=>'<div>'+c+'</div>').join('');
+  }
+  function update(v,visible) {
+    const show = visible && !mode;
+    if (trigger.hidden === !!show) timers.hidden = trigger.hidden = !show;
+    if (counter.hidden === !!(show && v)) counter.hidden = !(show && v);
+    if (v && nearby?.id !== v.id) {
+      counter.innerHTML = hint('Enter','DD') + (v.pub?'<small>'+T('Tieni','Hold')+'</small>':'') + bag +
+        '<span>'+buy()+' · '+safe(v.name)+'</span>';
+    }
+    nearby = v;
+    if (!show) return;
+    const now = performance.now();
+    if (now >= nextTick) { nextTick = now + 240; refreshStatus(); }
+  }
+  function close() {
+    if (!mode) return;
+    const was = mode;
+    clearInterval(heartbeat);
+    panel.removeAttribute('aria-modal');
+    mode = ''; panel.hidden = true; panel.replaceChildren(); vendor = null;
+    nextTick = 0;
+    if (previous?.isConnected) previous.focus({preventScroll:true});
+    onClose?.(was);
+  }
+  function card(id) {
+    const item = ITEMS[id], name = safe(item.name), qty = spisa.count(id);
+    const art = '<span aria-hidden="true" class="spisa-art" data-item="'+id+'"></span>';
+    const street = effect(item,'street'), fight = effect(item,'fight');
+    const count = '<strong>×'+qty+'</strong>';
+    if (mode==='quick') return '<button data-row data-do="use">'+art+count+
+      '<b>'+name+'</b><small>'+street+'</small></button>';
+    const uses = '<small><span>'+T('Strata','Street')+'</span> '+street+'</small><small><span>Sciarra</span> '+fight+'</small>';
+    const info = art+'<span class="sp-info"><b>'+name+'</b>'+uses+'</span>';
+    if (mode==='shop') return '<div data-row role="group" aria-label="'+name+'">'+info+
+      '<b class="sp-price">'+euro(item.price)+'</b><button data-do="less" aria-label="'+T('Togli','Remove')+' '+name+'">−</button>'+
+      '<output>0</output><button data-do="more" aria-label="'+T('Aggiungi','Add')+' '+name+'">+</button></div>';
+    return '<button data-row data-do="use">'+info+count+'<span class="sp-use">'+T('Usa','Use')+'</span></button>';
+  }
+  function inventoryNote(quick) {
+    const {wait,slow} = spisa.status();
+    if (wait>0) return T('Aspetta ','Wait ')+clock(wait) +
+      (slow ? T(' · Azzusa e Autista dispunìbili',' · Azzusa and Autista ready') : '');
+    return quick ? T('Scegli e usa','Pick one to use') :
+      T('Usa ora in strada · Nenti oggetti tra giocatori','Use now on the street · Items disabled in PvP');
+  }
+  function open(next) {
+    if (!mode) {
+      previous = document.activeElement;
+      vendor = nearby;
+    }
+    const first = !mode, quick = next==='quick', shop = next==='shop';
+    mode = next; pos = 0; warning = ''; cart = {};
+    list = shop ? vendor.items : spisa.stock();
+    if (quick) list = list.slice(0,4);
+    counter.hidden = trigger.hidden = timers.hidden = true;
+    const heading = shop ? safe(vendor.name) : quick ? title() : full();
+    const note = shop ? safe(T(vendor.line,vendor.lineEn || 'What can I get you?')) : list.length ? inventoryNote(quick) : '';
+    const controls = !list.length ? '' : shop ? '↑↓ '+T('Scegli','Select')+'　←→ '+T('Quantità','Quantity') :
+      (quick?'←→ ':'↑↓ ')+T('Scegli','Select')+'　'+hint(quick?'I':'Enter','A')+' '+T('Usa','Use');
+    const empty = T('A spisa è vacanti. Cerca i putìi supra a mappa e fermati â porta.',
+      'Your bag is empty. Look for shops on the map and stop by the door.');
+    const pay = '<button data-row data-do="pay">'+hint('X','X')+'<span></span></button>';
+    const all = '<button data-row data-do="all"><i class="pdk" data-k="Y"></i>'+full()+' →</button>';
+    const door = '<button data-row data-do="shop">'+buy()+' · '+safe(vendor?.name)+'</button>';
+    panel.dataset.mode = mode;
+    panel.innerHTML = '<section><header><h2 id="sp-title">'+heading+'</h2>'+
+      (shop?'<strong>'+euro(money())+'</strong>':'')+
+      '<button data-do="back" aria-label="'+closeLabel()+'">'+hint('Esc','B')+'×</button></header>'+
+      '<p class="sp-note">'+note+'</p><div class="sp-list">'+(list.length?list.map(card).join(''):'<p class="sp-empty">'+empty+'</p>')+
+      '</div><footer><div role="status"></div><span class="sp-controls">'+controls+'</span>'+(shop?pay:(vendor?door:'')+(quick && list.length?all:''))+'</footer></section>';
+    panel.setAttribute('aria-modal','true');
+    panel.hidden = false;
+    if (shop) recalc();
+    select(0);
+    panel.focus({preventScroll:true});
+    // The street cooldown and ice-lolly expiration use wall time, even while paused.
+    clearInterval(heartbeat);
+    if (!shop && list.length) {
+      const info = find('.sp-note'), cold = spisa.count('ascarettu');
+      heartbeat = setInterval(()=>{
+        if (spisa.count('ascarettu')!==cold) {
+          open(mode);
+          say(T('Si squagghiò l’Ascarettu!','Your ice lolly melted!'));
+          return;
+        }
+        const note = inventoryNote(quick);
+        if (info.textContent!==note) info.textContent = note;
+      },500);
+    }
+    if (first) onOpen?.(mode);
+  }
+  function say(text) { find('[role=status]').textContent = text; }
+  function select(n) {
+    const rows = lines();
+    if (!rows.length) return;
+    rows[pos]?.classList.remove('sp-current');
+    rows[pos]?.removeAttribute('aria-current');
+    pos = (n+rows.length)%rows.length;
+    rows[pos].classList.add('sp-current');
+    rows[pos].setAttribute('aria-current','true');
+    rows[pos].scrollIntoView({block:'nearest',inline:'nearest'});
+    warning = '';
+    say(mode==='shop' && total()>money() ? T('Ti mancanu ','Short by ')+euro(total()-money()) : '');
+  }
+  function recalc() {
+    const cost = total(), pay = find('[data-do=pay]');
+    pay.querySelector('span').textContent = buy()+' · '+euro(cost);
+    pay.setAttribute('aria-disabled',String(!cost || cost>money()));
+    if (cost > money()) say(T('Ti mancanu ','Short by ')+euro(cost-money()));
+  }
+  function change(index,n) {
+    const id = list[index];
+    if (!id) return;
+    const qty = Math.max(0,(cart[id]||0)+n);
+    cart[id] = qty;
+    lines()[index].querySelector('output').textContent = qty;
+    recalc();
+  }
+  function apply(which,index) {
+    const id = list[index], item = ITEMS[id];
+    if (which==='pay' || which==='use') {
+      if (which==='pay' && !total()) { say(T('Scegli cu +','Add an item with +')); return; }
+      if (which==='use' && !item) return;
+      if (which==='use' && item.glasses>0 && item.glasses + spisa.glasses()>=6 && warning!==id) {
+        say(T('Cu sei bicchieri svieni. Premi di nuovo per bere.','Six drinks knock you out. Press again to drink.'));
+        warning = id; return;
+      }
+      const result = which==='pay' ? spisa.buy(vendor,cart) : spisa.use(id);
+      if (result !== true) { say(result); return; }
+      const msg = which==='pay' ? title()+' · −'+euro(total()) : item.name+' · '+T(item.street,item.streetEn || item.street);
+      close(); showToast?.(msg);
+    } else if (which==='less' || which==='more') change(index,which==='less'?-1:1);
+    else if (which==='all') open('inventory');
+    else if (which==='shop' && vendor) open('shop');
+    else if (which==='back') close();
+  }
+  function action(key) {
+    if (!mode) {
+      if (key==='shop' && nearby) open('shop');
+      else if (key==='spisa') open('quick');
+      else if (key==='all') open('inventory');
+      else return false;
+      return true;
+    }
+    if (key==='back') close();
+    else if (key==='ok' || (key==='spisa' && mode!=='shop')) {
+      const row = lines()[pos];
+      if (row) apply(row.dataset.do || 'more',pos);
+      else close();
+    } else if (key==='up' || key==='down') {
+      const down = key==='down';
+      if (mode==='quick' && list.length && pos<list.length) select(down?list.length:-1);
+      else select(pos+(down?1:-1));
+    } else if (key==='left' || key==='right') {
+      const d = key==='right'?1:-1;
+      if (mode==='shop') { if (pos<list.length) { say(''); change(pos,d); } }
+      else if (mode==='quick' && pos<list.length) select((pos+d+list.length)%list.length);
+      else select(pos+d);
+    } else if (key==='pay' && mode==='shop') apply('pay');
+    else if (key==='shop' && mode!=='shop' && vendor) open('shop');
+    else if (key==='all' && mode==='quick') open('inventory');
+    return true;
+  }
+  panel.addEventListener('keydown',e=>{
+    if (e.key==='Tab') {
+      e.preventDefault();
+      action(e.shiftKey?'up':'down');
+    }
+  });
+  panel.addEventListener('click',e=>{
+    e.stopPropagation();
+    if (e.target===panel) { close(); return; }
+    const el = e.target.closest('[data-do]');
+    if (!el) return;
+    const idx = Array.prototype.indexOf.call(lines(),el.closest('[data-row]'));
+    if (idx>=0 && idx!==pos) select(idx);
+    apply(el.dataset.do,idx);
+  });
+  for (const el of [trigger,counter,panel]) {
+    el.addEventListener('pointerdown',e=>e.stopPropagation());
+    for (const type of ['touchstart','touchmove','touchend','touchcancel'])
+      el.addEventListener(type,e=>e.stopPropagation(),{passive:true});
+  }
+  addEventListener('pd-lang',()=>{ lastStatus=''; nearby=null; nextTick=0; });
+  return { update, action, close, openInventory:()=>open('inventory'), isOpen:()=>!!mode, mode:()=>mode };
+}

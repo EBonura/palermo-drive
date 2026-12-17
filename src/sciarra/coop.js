@@ -1,3 +1,5 @@
+import { CODES, initFood, eat } from './spisa-rules.js';
+const FOOD_INIT=13, FOOD=14; // ordered guest request, echoed only after host acceptance
 // One partner per public NPC ring. Ordered relay messages have eight bytes:
 // tag, session, operation, five payload bytes. Only the host advances NPCs.
 // Slot numbers stay stable even when the original fight already had casualties.
@@ -13,7 +15,7 @@ const ACK = 64, PARTNER = 128;
 const moves = Object.keys(MOVES);
 const now = () => performance.now();
 
-export function createCoop({ state, watch, car, radius, available, begin, close, root, notice, playMove, partner, refresh, lose }) {
+export function createCoop({ state, watch, car, radius, available, begin, close, root, notice, playMove, partner, refresh, lose, resolveFood }) {
   let pending, serial = Math.floor(Math.random() * 256);
   function session(peer, id, guest) {
     return { ...peer, id, guest, rx: now(), tx: now(), events: [],
@@ -106,6 +108,8 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
     d.foes.forEach((f,i) => { s.foes[i].shown = f.pac = roster[i] & 63;
       if (c.styles != null) f.style = STYLES[(c.styles >> (2 * i)) & 3] || f.style; });
     hud(c, b[3]); refresh();
+    const f=d.you.food;
+    if (f) c.post(FOOD_INIT,f.bonus,f.glasses,f.heavy);
     c.post(READY, +d.blessed | (+d.ride << 1), ...d.you.moves.map(m => POOL.indexOf(m)));
   }
   function receive(peer, b, p, allowed) {
@@ -132,15 +136,20 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
       if (op === WIND && b.length === 3 + s.foes.length) {
         s.foes.forEach((f,i) => { f.bar = (b[i+3] & 15) / 15; s.duel.foes[i].sciatu = b[i+3] >> 4; });
       }
-      if (op === RETRY) { c.wait = null; refresh(); }
-      if (op === LOST || (op === HIT && b.length >= 6 && moves[b[4]] && s.foes[b[3]]) ||
+      if (op === RETRY) { c.request=null; c.wait = null; refresh(); }
+      if ((op === FOOD && c.request && b.length===5 && b[3]===c.request.code && b[4]===c.request.slot) || op === LOST || (op === HIT && b.length >= 6 && moves[b[4]] && s.foes[b[3]]) ||
           (b.length === 4 + s.foes.length && (op === STATE || (isStance(op) && s.foes[op & 3]) || (op >= ACK && POOL[(op & 63) >> 2] && s.foes[op & 3])))) {
         if (c.events.length >= 16) drop(); else c.events.push(b);
       }
+    } else if (op===FOOD_INIT && !c.helper && b.length===6) {
+      c.food=[Math.min(20,b[3]),Math.min(5,b[4]),Math.min(3,b[5])];
+    } else if (op===FOOD && c.helper?.you.food && !c.pick && b.length===6 && CODES[b[3]] && b[4]<c.slots.length) {
+      c.pick=b;
     } else if (op === READY && !c.helper && b.length === 8) {
       const deck = Array.from(b.slice(4), i => POOL[i]);
       if (deck.some(m => !m)) return false;
       c.helper = createDuel(s.type, { danger: s.duel.district.level, perks: c.skills, moves: deck, blessed: !!(b[3] & 1), ride: !!(b[3] & 2) });
+      if (c.food) initFood(c.helper,...c.food);
       c.helper.foes = s.duel.foes;
       c.max = c.helper.you.max; c.targetGuest = true;
       hud(c, c.max);
@@ -159,6 +168,11 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
     sync(ev.side === 'you' ? PARTNER + POOL.indexOf(ev.move) * 4 + slot
       : STANCE + 4 * STYLES.indexOf(MOVES[ev.move].style) + slot);
   }
+  function requestFood(id,slot) {
+    const s=state(), c=s.coop;
+    c.request={code:CODES.indexOf(id),slot}; c.wait=now();
+    c.post(FOOD,c.request.code,slot,s.duel.you.sciatu); refresh();
+  }
   function pick(move, foe) {
     const s = state(), c = s.coop;
     c.wait = now(); c.post(PICK, POOL.indexOf(move), foe.k, s.duel.you.sciatu); refresh();
@@ -172,6 +186,11 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
       const b = c.pick; c.pick = null;
       const k = c.slots[b[4]], move = POOL[b[3]];
       c.helper.you.sciatu = Math.min(SCIATU_MAX, b[5]);
+      if (b[2]===FOOD) {
+        if (eat(c.helper,CODES[b[3]],k)===null) { c.post(RETRY); return false; }
+        hud(c,c.helper.you.pac);
+        c.post(FOOD,b[3],b[4]); return true;
+      }
       const ev = act(c.helper, 'you', move, k);
       if (!ev) { c.post(RETRY); return false; }
       d.over = c.helper.over;
@@ -181,6 +200,13 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
     const b = c.events.shift();
     if (!b) return !!c.wait;
     const op = b[2];
+    if (op===FOOD) {
+      if (c.request && c.request.code===b[3] && c.request.slot===b[4]) {
+        c.request=null; c.wait=null;
+        resolveFood(CODES[b[3]],b[4]); refresh();
+      }
+      return true;
+    }
     if (op === LOST) { lose(); return true; }
     if (op === HIT) {
       const move = moves[b[4]], mv = MOVES[move];
@@ -223,5 +249,5 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
     const s = state(), c = s.coop;
     return c?.targetGuest && c.helper && !c.helper.over ? c.helper : s.duel;
   }
-  return { ask, defender, active: () => !!pending || !!state()?.coop, pending: () => !!pending, receive, tick, drop, end, next, pick, after, redirect, lost: () => end(LOST) };
+  return { sync, requestFood, ask, defender, active: () => !!pending || !!state()?.coop, pending: () => !!pending, receive, tick, drop, end, next, pick, after, redirect, lost: () => end(LOST) };
 }

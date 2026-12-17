@@ -24,11 +24,11 @@
 
 const INK = '#0b0709';
 export const ICON_COLOR = {
-  newbookclub: '#eecc55', fare: '#ffc83d', urgent: '#ff4a3a', food: '#ff8a3d', pub: '#ffb02e', race: '#fdfdfd', rave: '#b16bff', leaf: '#7ad65a', horns: '#ffb02e', dump: '#8a6a3a', penna: '#3a8dde', carro: '#f5d77a',
+  spisa: '#68e4bc', newbookclub: '#eecc55', fare: '#ffc83d', urgent: '#ff4a3a', food: '#ff8a3d', pub: '#ffb02e', race: '#fdfdfd', rave: '#b16bff', leaf: '#7ad65a', horns: '#ffb02e', dump: '#8a6a3a', penna: '#3a8dde', carro: '#f5d77a',
   granita: '#59c9e8', grill: '#ff7a1a', manci: '#ff5a36', shrine: '#f5d77a', friend: '#ff9ec4', arrotino: '#c9d3da', tour: '#e2573d', sciarpi: '#f29ac0', memorial: '#8fbf8a', stele: '#c8c2b4', school: '#6aaee8', club: '#ff3d9a',
   pickup: '#ffd24a', target: '#e8559a', waypoint: '#ffc93c', suca: '#ff4fd8', tagS: '#ff4fd8', tag8: '#c8ff3d', player: '#00e1ff', tape: '#ffb347',
 };
-const SQUARE = new Set(['food', 'pub', 'granita', 'grill', 'manci', 'tour', 'sciarpi']);
+const SQUARE = new Set(['spisa', 'food', 'pub', 'granita', 'grill', 'manci', 'tour', 'sciarpi']);
 
 function rrect(g, x, y, w, h, r) { if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); }
 
@@ -38,6 +38,9 @@ function glyph(g, kind) {
   switch (kind) {   // every picture keeps clear of the chip's edge: inside 8 units of the centre on a circle, 7.5 on a square
     case 'fare': g.font = "700 14px 'Barlow Condensed', system-ui, sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('€', 0, 0.5); break;
     case 'urgent': g.fillRect(-1.5, -4.5, 3, 7); g.fillRect(-1.5, 4.2, 3, 3); break;
+    case 'spisa':   // shopping bag
+      g.lineWidth = 1.8; g.beginPath(); g.arc(0,-2,3.3,Math.PI,2*Math.PI); g.stroke();
+      g.fillRect(-5.5,-2.5,11,8); g.fillStyle=ICON_COLOR.spisa; g.fillRect(-3,.5,6,1.5); break;
     case 'food': g.beginPath(); g.moveTo(-5.5, -6); g.lineTo(5.5, -6); g.lineTo(0, 6.5); g.closePath(); g.fillStyle = '#7a2a12'; g.fill(); g.fillStyle = '#ffe9a0'; g.beginPath(); g.arc(-1, -2.6, 1.5, 0, 7); g.arc(1.6, -0.4, 1.2, 0, 7); g.fill(); break;
     case 'pub': g.lineWidth = 1.8; g.beginPath(); g.arc(2.6, 0.5, 3, -1.5, 1.5); g.stroke(); g.fillStyle = '#fff8e0'; g.fillRect(-6.5, -5.5, 9, 11); g.fillStyle = '#7a4a12'; g.fillRect(-6.5, -5.5, 9, 3.6); break;
     case 'rave': [6, 12, 10, 6].forEach((h, i) => g.fillRect(-7.4 + i * 4.1, -h / 2, 2.6, h)); break;

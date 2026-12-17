@@ -1,0 +1,106 @@
+// Stable sale points also used by the map. Use the hunts' snapped streets,
+// since many original OSM food pins lie inside a building or courtyard.
+import { FOOD_PLACES } from '../events/event-places.js';
+import { SNAP } from '../events/event-routes.js';
+import { CORNETTI, MANCI_SITES } from '../events/friend-places.js';
+import { PUBS } from '../streetlife/pub-places.js';
+import { PUB_ROUTES } from '../streetlife/pub-routes.js';
+import { GRANITA, POLLANCHE, STIGGHIOLA_FAR, VENDORS } from '../../assets/missions/lines.js';
+import { BRANDS } from '../props/supermarkets.js';
+
+const fried = ['panelle','triplo','azzusa'];
+const grill = ['sticca','mangia'];
+const sweets = ['cannualu','setteveli','cafe'];
+const buns = ['rollo','barchetta'];
+const stock = {
+  crocche: fried, panelle: fried, arancine: ['accarne','abburru',...buns],
+  sfincioni: ['sfinciuni',...buns], meusa: ['mieusa','azzusa'], stigghiole: grill,
+  cannoli: ['cannualu','cafe'], iris: ['iris',...sweets], setteveli:sweets, cassatine:sweets,
+  brioche: ['brioscia','cannualu','cafe'], pizzette: ['sfinciuni',...buns],
+};
+const special = {
+  benny:['pizzetta','azzusa'], focacceria:['mieusa',...fried], nene:['pasta','accarne','abburru','barchetta'],
+};
+const lines = {
+  accarne:'Accarne o abburru?', panelle:'Cu tuttu? Puru u limuni?', sticca:'Càvuri càvuri!',
+  cannualu:'A ricutta è frisca!', pasta:'T’a fazzu pi puittari?', forst:'Atturrunata, comu piaci a tia.',
+  calia:'Calia e simienza!', pollanca:'Pollanche càvuri!', ascarettu:'Mànciatillu prima ca si squagghia!',
+};
+
+// Two metres outside the door, measured on prop_supermarkets.userData.fronts
+// in the packaged world. Keep these available on the map even before streaming.
+const doors = [
+  [6,-2180,-3816],[10,-1591.7,-3596.2],[1,-70.5,-462.4],[2,374.7,287.3],
+  [0,-2199.4,-1151.9],[2,-2340.3,1222.5],[0,-2358.6,926.9],[4,-2660.4,1216.8],
+  [1,-2335.7,1714.4],[13,-2399.7,1705.8],[0,-1809.9,958.1],[0,-1969.5,847.8],
+  [8,-3397.2,-6086.1],[7,-3885.7,-5480],[1,-3658.6,-5440.9],[0,-3905.4,-9015.7],
+  [3,4568.8,2975.8],[0,117.3,2209],[10,262.4,2569.9],[1,341.1,2587.3],
+];
+
+// The map can be used without a renderer. Only the live game registers
+// its fixed shops, never moving traffic or the player's inventory.
+export const SHOPS = [];
+export function salePoints(proj) {
+  const all = [];
+  function add(id,name,items,[x,z],options) {
+    all.push({id,name,items,x,z,line:lines[items[0]] || 'Chi ti dugnu?', ...options});
+  }
+  const pos = p => proj(p.lat,p.lon);
+  for (const p of FOOD_PLACES) {
+    const items = special[p.id] || stock[p.item];
+    add('food:'+p.id,p.name,items,SNAP['food:'+p.id]);
+  }
+  for (const p of PUBS) {
+    const items = ['forst','ceres'];
+    if (p.id === 'taverna') items.push('vinu','zibibbu');
+    if (p.id === 'whisky' || p.id === 'drunks') items.push('killer');
+    const {door,road} = PUB_ROUTES[p.id];
+    add('pub:'+p.id,p.name,items,road,{pub:true,night:true,door});
+  }
+  for (const [i,p] of MANCI_SITES.entries())
+    add('manci:'+p.id,'Manci · '+p.addr,['pasta','accarne','abburru',buns[i%2]],pos(p));
+  for (const p of [...VENDORS,...STIGGHIOLA_FAR.sites]) add('grill:'+p.id,'Stigghiularu · '+p.name,grill,pos(p));
+  for (const p of POLLANCHE.sites) add('corn:'+p.id,'Pollanche · '+p.name,['pollanca','azzusa'],pos(p));
+  for (const p of GRANITA.sites) add('ice:'+p.id,p.name,['ascarettu','brioscia','autista','azzusa'],pos(p));
+  for (const p of CORNETTI) add('kiosk:'+p.id,p.name,['ascarettu','autista','cafe','pietro'],pos(p),{night:true});
+  for (const [k,x,z] of doors) {
+    const chain=BRANDS[k];
+    add('store:'+x+':'+z,chain.name,['forst','ceres','azzusa',k%2?'calia':'pietro'],[x,z],{day:true,line:chain.slogan});
+  }
+  for (const [name,x,z,angle] of [['Ballarò',28,482,-.4],['Vucciria',325,-245,1.3],['Capo',-636,-306,3.14]])
+    add('market:'+name,'Putìa · '+name,['calia','babbaluci','vinu','zibibbu'],[x,z],{cart:true,angle});
+  add('stadium','Siminzaru · Barbera',['calia','babbaluci'],[-1564,-4108],{cart:true,angle:2});
+  add('carro','Siminzaru · Fistinu',['calia','babbaluci'],[1048,-236],{cart:true,angle:-1.7});
+  return all;
+}
+
+const mobile = {
+  apeSfincione:{id:'apeSfincione',name:'Lapa · Sfinciuni',line:'Sfinciuni càvudu!',items:['sfinciuni']},
+  apeFood:{id:'apeFood',name:'Lapa · Panelle',line:lines.panelle,items:['panelle']},
+};
+// Let passing traffic flow normally. Offer a brief stop only alongside
+// a stationary customer, never in line or already braking at lights.
+export function besideSeller(v,x,z) {
+  const dx=x-v.x,dz=z-v.z, side=Math.abs(dx*Math.cos(v.h)-dz*Math.sin(v.h));
+  return dx*dx+dz*dz<4.5**2 && side>1.35 && v.v>1.5 && v.acc>=0 && v.stopT<=0;
+}
+
+export function nearbyShop(all,vehicles,x,z,night,stopApe,level) {
+  let best=null, ape=null, limit=100;
+  for (const v of all) {
+    if ((night && v.day) || (!night && v.night)) continue;
+    let d=(v.x-x)**2+(v.z-z)**2;
+    if (v.door) d=Math.min(d,(v.door[0]-x)**2+(v.door[1]-z)**2);
+    if (d<limit) { best=v; limit=d; }
+  }
+  if (vehicles) for (const v of vehicles) {
+    if ((v.name!=='apeSfincione' && v.name!=='apeFood') || v.dead || v.fly || v.hide || v.cop) continue;
+    const d=(v.x-x)**2+(v.z-z)**2;
+    if (d<49 && d<limit && (!level || level(v))) { ape=v; limit=d; }
+  }
+  if (ape) {
+    if (besideSeller(ape,x,z)) stopApe?.(ape);
+    return {...mobile[ape.name],x:ape.x,z:ape.z,mobile:true};
+  }
+  return best;
+}

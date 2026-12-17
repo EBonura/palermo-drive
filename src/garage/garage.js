@@ -351,6 +351,7 @@ try {
   if (s && typeof s === 'object') {
     if (VEHICLES.some(v => v.id === s.type)) st.type = s.type;
     if (s.owned && typeof s.owned === 'object') st.owned = s.owned;
+    if (s.spisa && typeof s.spisa === "object") st.spisa = s.spisa;
     if (Number.isFinite(s.cash)) st.cash = s.cash;   // a debt is kept (charge below)
     // Melodia (a horn node whose tunes were finishes) became Tarantella, Fanfara and Mandolino: whoever owned it owns all three, and the tune they had on is fitted as its node
     if (st.owned['n:horn:melodia']) { delete st.owned['n:horn:melodia']; for (const id of ['tarantella', 'fanfara', 'mandolino']) st.owned['n:horn:' + id] = 1; }
@@ -384,7 +385,7 @@ try {
 
 function save() {
   if (forced) return;
-  try { localStorage.setItem(KEY, JSON.stringify({ ver: 3, type: st.type, cfg: st.cfg, owned: st.owned, cash: st.cash })); } catch (e) { /* storage unavailable */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ ver: 3, type: st.type, cfg: st.cfg, owned: st.owned, cash: st.cash, spisa: st.spisa })); } catch (e) { /* storage unavailable */ }
 }
 const emit = () => { for (const f of listeners) { try { f(); } catch (e) { console.warn('garage listener', e); } } };
 
@@ -428,6 +429,15 @@ if (!forced) travelDefaults();
 export const garage = {
   get type() { return st.type; },
   get cash() { return st.cash; },
+  get spisa() { return st.spisa; },
+  // Commit both halves of the purchase together. Fines still round to whole euros.
+  saveSpisa(stock, cost) {
+    if (!Number.isFinite(cost) || cost < 0 || (cost && cost > st.cash)) throw Error('Invalid checkout');
+    st.spisa = stock;
+    st.cash -= cost;
+    save();
+    if (cost) emit();
+  },
   get vehicle() { return vehicleById(st.type); },
   liveryOf(type = st.type) { return cfgOf(type).liv; },
   partsOf(type = st.type) { return cfgOf(type).parts; },

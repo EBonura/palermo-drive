@@ -1,0 +1,119 @@
+/* Spisa shares the game's action row and social chips, even on a notched screen. */
+#sp-bag[hidden], #sp-timers[hidden], #sp-vendor[hidden], #spisa[hidden] { display:none }
+#sp-bag, #sp-vendor, #spisa button {
+  appearance:none; border:0; color:white; cursor:pointer; pointer-events:auto;
+  background:var(--capsule,#2f2029); padding:0; margin:0;
+  font:700 16px/1.08 var(--pd-cond); touch-action:manipulation;
+}
+#sp-bag, #sp-vendor {
+  display:flex; align-items:center; justify-content:center; border-radius:999px;
+  box-shadow:0 2px 10px #08040644;
+}
+#sp-bag { position:relative; width:var(--S); height:var(--S); flex:none; font-size:calc(.32 * var(--S)) }
+#sp-bag svg, #sp-vendor svg { fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; width:46% }
+#sp-bag :is(kbd,.pdk), #sp-bag span:not(:empty) {
+  position:absolute; right:-10%; top:-5%; background-color:var(--pd-hot); color:var(--pd-ink);
+  border-radius:1em; min-width:1.35em; line-height:1.35; font-family:var(--pd-cond);
+}
+#sp-bag span:not(:empty) { top:auto; right:0; bottom:-8%; padding:0 .3em; background:#ffd36a }
+#sp-timers { position:absolute; left:0; top:calc(100% + 6px); font:700 clamp(12px,calc(var(--S)*.35),17px)/1 var(--pd-cond); font-variant-numeric:tabular-nums; pointer-events:none }
+#sp-timers div { background:var(--capsule); padding:.3em .65em; border-radius:50px; width:max-content; margin:0 0 3px; text-transform:uppercase }
+#sp-timers b { color:#ffd36a }
+#sp-timers em { display:inline-flex; gap:2px; vertical-align:middle }
+#sp-timers :is(i,u) { width:.45em; height:.72em; border:1px solid white; border-top:0; border-radius:0 0 3px 3px }
+#sp-timers i { background:#ffd36a; border-color:#ffd36a }
+#sp-vendor { gap:8px; min-height:44px; padding:5px 16px; border:1px solid #f5a9c999; font-size:clamp(15px,3.8vh,21px) }
+#sp-vendor span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:28vw }
+#sp-vendor small { display:none }
+html.pd-gp #sp-vendor small { display:inline }
+#sp-vendor svg { width:1.2em; color:var(--pd-amber) }
+#sp-vendor kbd,#spisa kbd { font:700 .85em var(--pd-cond); border-radius:5px; padding:.1em .4em; background:#fff2 }
+html.touch :is(#sp-vendor,#sp-bag,#spisa) kbd { display:none }
+#spisa {
+  --gold:#ffd36a; --lh:var(--rvh,1vh); --space:clamp(8px,calc(2.1 * var(--lh)),20px);
+  position:fixed; inset:0; z-index:785; display:grid; grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr); place-items:center; background:#0d060b8a;
+  padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+  color:white; font:600 clamp(15px,calc(2.5 * var(--lh)),19px)/1.13 var(--pd-cond);
+  font-variant-numeric:tabular-nums; user-select:none; -webkit-user-select:none; overscroll-behavior:none;
+}
+#spisa, #spisa * { box-sizing:border-box }
+#spisa section {
+  width:min(100%,760px); max-height:100%; min-height:0; display:flex; flex-direction:column;
+  padding:var(--space); border-radius:22px; background:linear-gradient(148deg,#29151ffb,#100b10fc 50%);
+  box-shadow:0 12px 48px #05020477; border:1px solid #fae3ee2b;
+}
+#spisa :is(header,footer,[data-row],button) { display:flex; align-items:center; gap:clamp(5px,1.2vw,14px) }
+#spisa header { padding-left:6px; flex:none }
+#spisa h2 { margin:0 auto 0 0; font:400 clamp(21px,calc(5.5 * var(--lh)),35px)/1.1 var(--pd-race); text-shadow:0 1px 16px #e8559a99; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+#spisa strong { font-size:1.2em; color:var(--gold); white-space:nowrap }
+#spisa button { justify-content:center; font:inherit; border-radius:999px; min-height:42px; min-width:42px }
+#spisa [data-do=back] { background:none; font-size:1.65em; gap:.4em; padding:0 8px }
+#spisa [data-do=back] :is(kbd,.pdk) { font-size:.52em }
+#spisa .sp-note { margin:0 0 calc(var(--space)*.7) 6px; color:var(--gold); font-size:1em; font-weight:600 }
+#spisa .sp-list { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; scrollbar-color:var(--pd-pink) transparent; scrollbar-width:thin; padding:2px }
+#spisa .sp-empty { margin:14px auto; max-width:36ch; text-align:center; font:600 1em/1.4 var(--pd-sans) }
+#spisa [data-row] {
+  background:#fff1; border-radius:12px; width:100%; text-align:left; padding:calc(var(--space)*.48) 9px;
+  line-height:1.15; justify-content:flex-start;
+}
+#spisa .sp-list [data-row]+[data-row] { margin-top:4px }
+#spisa .spisa-art { display:block; width:clamp(38px,calc(10 * var(--lh)),72px); aspect-ratio:1; flex:none }
+#spisa .sp-info { flex:auto; min-width:0 }
+#spisa b { font-size:1.14em }
+#spisa .sp-price { white-space:nowrap }
+#spisa small { display:block; font-size:.91em; color:#fff6fb; margin-top:2px }
+#spisa small span { font-size:.88em; text-transform:uppercase; font-weight:700; color:var(--pd-amber); letter-spacing:.04em; margin-right:3px }
+#spisa output { min-width:1.25em; text-align:center; font-weight:700 }
+#spisa :is([data-do=more],[data-do=less]) { font:600 23px var(--pd-sans); background:#fff2 }
+#spisa [data-do=more], #spisa [data-do=pay], #spisa .sp-use { color:var(--pd-ink); background:var(--pd-hot) }
+#spisa footer { padding-top:calc(var(--space)*.6); flex:none; justify-content:flex-end }
+#spisa [role=status] { margin-right:auto; color:var(--gold); font-size:.96em }
+#spisa .sp-use { padding:.4em .85em; border-radius:30px }
+#spisa footer [data-row] { width:auto; padding:6px 18px; border-radius:40px; font-weight:700; justify-content:center; text-align:center; flex:none; max-width:60% }
+#spisa footer [aria-disabled=true] { background:#48333e; color:#e9d6df }
+#spisa [data-do=pay] kbd { background:#100c0f33 }
+#spisa .sp-current { box-shadow:inset 0 0 0 2px var(--pd-hot); background-color:#e8559a29 }
+#spisa footer .sp-current { outline:2px solid white; outline-offset:1px }
+#spisa button:active { filter:brightness(1.3) }
+@media (hover:hover) {
+  #spisa button:hover, #sp-bag:hover,#sp-vendor:hover { box-shadow:inset 0 0 0 2px var(--pd-amber) }
+}
+#spisa[data-mode=quick] { background:#0d060b40 }
+#spisa[data-mode=quick] section { width:min(100%,810px) }
+#spisa[data-mode=quick] .sp-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(23%,160px),1fr)); gap:6px }
+#spisa[data-mode=quick] .sp-empty { grid-column:1/-1 }
+#spisa[data-mode=quick] .sp-list [data-row] { position:relative; display:block; margin:0; padding:10px; font-size:1em; line-height:1.08 }
+#spisa[data-mode=quick] strong { position:absolute; top:10px; right:12px; font-size:.97em }
+#spisa[data-mode=quick] small { color:var(--pd-amber); margin-top:5px }
+#spisa[data-mode=quick] .spisa-art { margin-bottom:6px }
+@media (max-width:640px),(max-height:360px) {
+  #spisa { font-size:14px; --space:7px }
+  #spisa .sp-list [data-row] { padding:5px }
+  #spisa .spisa-art { width:34px }
+  #spisa .sp-note { margin-bottom:5px }
+  #spisa footer [data-row] { padding:5px 12px }
+  #spisa footer { flex-wrap:wrap; gap:5px }
+  #spisa [role=status]:empty { display:none }
+  #spisa [role=status]:not(:empty) { flex:1 1 100%; text-align:center }
+}
+@media(max-width:470px) {
+  #spisa[data-mode=quick] .sp-list { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #spisa[data-mode=shop] .sp-list [data-row] { flex-wrap:wrap; justify-content:flex-end }
+  #spisa[data-mode=shop] .sp-info { min-width:calc(100% - 50px) }
+  #spisa .sp-price { margin-right:auto }
+}
+#spisa:focus { outline:none }
+#spisa .sp-controls { display:flex; align-items:center; gap:5px; font-size:.95em; margin-right:auto; color:#e7c9d8 }
+#spisa [role=status]:empty,#spisa [role=status]:not(:empty) + .sp-controls,
+html.touch:not(.pd-gp) #spisa .sp-controls { display:none }
+#spisa .sp-controls kbd { color:#fff }
+@media (max-height:430px) {
+  #spisa[data-mode=shop] { font-size:14px; --space:6px }
+  #spisa[data-mode=shop] .sp-list [data-row] { padding:3px 8px }
+  #spisa[data-mode=shop] small { margin:0 }
+  #spisa[data-mode=shop] .sp-list [data-row]+[data-row] { margin-top:3px }
+}
+@media(max-width:650px) {
+  #spisa .sp-controls { display:none }
+}

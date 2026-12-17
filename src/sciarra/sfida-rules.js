@@ -1,3 +1,4 @@
+import { foodTurn } from './spisa-rules.js';
 // The rules of a Sciarra, the street fight (the owner named it, 6 Dec 2026; design: https://claude.ai/artifact/Bwr7ftL14HpgNgP6Q4WL1r). The code still calls it sfida.
 // One player against one or more foes (d.foes): the more people the player slapped, the more come, and others join during the fight (src/sciarra/sfida.js).
 // Pure: no three.js and no DOM, so a whole fight can be played in node. src/sciarra/sfida.js puts it on the street and runs the clock.
@@ -146,7 +147,8 @@ export function damage(moveId, atk, def) {
   const repeat = (pvp || atk.danger >= 3) && atk.lastAttack === moveId;
   const matchup = mult(mv.style, def.style, pvp);
   const m = repeat ? 0.7 * Math.min(1, matchup) : matchup;
-  const raw = base * (atk.perks?.dmgK || 1);
+  const f=atk.food, drink=f ? (1+.06*f.glasses)*(f.boost ? f.mult : 1) : 1;
+  const raw = base * (atk.perks?.dmgK || 1)*drink;
   const per = Math.max(1, Math.round(raw * m)), hits = mv.hits || 1;
   const push = repeat ? Math.min(REPEAT_PUSH, mv.push || 0) : mv.push || 0;
   return { per, hits, push, total: Math.max(1, per * hits - atk.weak), m, repeat, neutral: Math.round(raw) * hits };
@@ -262,7 +264,7 @@ export function act(d, side, moveId, i) {
   if (MOVES[moveId].target === 'self') {   // a breather: nobody is hit
     const mv = MOVES[moveId], y = d.you, healed = Math.min(mv.heal || 0, y.max - y.pac), gained = Math.min(mv.gain || 0, SCIATU_MAX - y.sciatu);
     if (healed && d.foes[0].remote) y.healUsed = true;
-    y.pac += healed; y.sciatu += gained; d.actions++;
+    y.pac += healed; y.sciatu += gained; foodTurn(y, false); d.actions++;
     return { side, i, move: moveId, hits: [], total: 0, m: 1, counter: false, drained: 0, down: false, over: null, self: true, healed, gained, splash: [] };
   }
   if (MOVES[moveId].spread && side === 'you' && alive(d).length >= 2) return spreadAct(d, moveId, i);
@@ -277,6 +279,10 @@ export function act(d, side, moveId, i) {
     hits[0] = Math.max(0, hits[0] - atk.weak); if (dm.hits === 1) hits[0] = dm.total;
   }   // the push of a Timpulata comes off the first hit
   atk.weak = 0;
+  if (def.food?.shield) {
+    for (let j=0; j<hits.length && def.food.shield; j++,def.food.shield--) hits[j]=Math.round(hits[j]*.7);
+    dm.total=hits.reduce((a,b)=>a+b,0);
+  }
   const pac0 = def.pac;   // (a parry gives back from here: Pacienza stops at 0, so giving back to what is left would make a fighter on a few points unbeatable)
   def.pac = Math.max(0, def.pac - dm.total);
   if (dm.push) def.weak = dm.push;
@@ -289,6 +295,7 @@ export function act(d, side, moveId, i) {
     const n = damage(moveId, atk, f).total; f.pac = Math.max(0, f.pac - n); if (dm.push) f.weak = dm.push;
     const s = { i: f.k, n, down: false }; if (f.pac <= 0) { f.down = true; s.down = true; } ev.splash.push(s);
   }
+  foodTurn(atk, true);
   commitAttack(atk, moveId);
   settle(d, ev, def);
   return ev;
@@ -305,6 +312,7 @@ function spreadAct(d, moveId, i) {
     const dm = damage(moveId, atk, f), h = Math.max(0, j ? dm.per : dm.per - atk.weak);
     f.pac = Math.max(0, f.pac - h); hits.push(h); targets.push(f.k); ms.push(dm.m);
   }
+  foodTurn(atk, true);
   commitAttack(atk, moveId);
   atk.weak = 0; d.actions++;
   const total = hits.reduce((a, b) => a + b, 0), ev = { side: 'you', i, move: moveId, hits, targets, ms, total, m: ms[0], repeat: atk.danger >= 3 && atk.repeated, counter: ms.some(m => m > 1), drained: 0, down: false, over: null, splash: [], pac0: d.foes[i].pac };
@@ -326,7 +334,7 @@ export function power(d, ev, q) {
 // the Parata share and a quarter more off every hit of it, 'strong' the Parata share (half at first), 'good' nothing. Changes ev like tap(). Returns how much was blocked
 export function guard(d, ev, q) {
   if (ev.side !== 'them') return 0;
-  const def = d.you, base = def.perks?.parryK || 0, f = q === 'gold' ? Math.min(0.9, base + 0.25) : q === 'strong' ? base : 0;   // (q is always 'strong' now: the stat's share, with no tapping)
+  const def = d.you, base = def.perks?.parryK || 0, f = (q === 'gold' ? Math.min(0.9, base + 0.25) : q === 'strong' ? base : 0) * (1 - .06*(def.food?.glasses || 0));   // (q is always 'strong' now: the stat's share, with no tapping)
   if (!f) return 0;
   let n = 0; for (let k = 0; k < ev.hits.length; k++) { const m = Math.floor(ev.hits[k] * f); ev.hits[k] -= m; n += m; }
   if (!n) return 0;

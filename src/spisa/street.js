@@ -1,0 +1,86 @@
+import {createSpisa} from './store.js';
+import {createSpisaUI} from './ui.js';
+import {createVendors} from './vendors.js';
+import {nightEventsNow} from '../core/night-hours.js';
+import {getLang} from '../core/lang.js';
+
+const actions = {KeyI:'spisa',Enter:'ok',NumpadEnter:'ok',Space:'ok',KeyX:'pay',
+  Escape:'back',KeyP:'back',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',
+  KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down'};
+
+export function setupSpisa({game,car,wallet,drunk,scene,groundY,traffic,pedestrians,shout,sfx}) {
+  const vendors = createVendors({scene,groundY,traffic,car});
+  const notify = text => dispatchEvent(new CustomEvent('pd-toast',{detail:{text}}));
+  let borrower, nextAsk=0;
+  const spisa = createSpisa({wallet,car,drunk,english:()=>getLang()==='en',notify,
+    lend(){
+      const p=borrower || pedestrians.personNear(car.x,car.z,0,12);
+      if(!p) return false;
+      shout(p.x,p.y,p.z,getLang()==='en'?'Two minutes, promise!':'Du’ minuti e tu tornu!');
+      borrower=null;
+      return true;
+    },
+    blackout:()=>dispatchEvent(new Event('pd-pass-out'))});
+  let resume=false, vendor=null, visible=false, next=0, lastNight;
+  const ui=createSpisaUI({
+    spisa,money:()=>wallet.cash,showToast(msg){sfx('treat');notify(msg);},
+    onOpen(){resume=game.state==='play';if(resume) game.pause();},
+    onClose(){
+      const restore=resume;
+      resume=false;next=0;
+      // The pad polls before the next simulation tick. Restore its shop
+      // binding immediately when the player closes or pays.
+      if(restore){game.resume();updateSpisa();}
+    },
+  });
+  game.spisa=spisa;
+  game.spisaUI=ui;
+  if(window.game) Object.assign(window.game,{spisa,spisaUI:ui,vendors});
+  document.documentElement.style.setProperty('--spisa-sheet','url("'+new URL('assets/ui/spisa.webp',document.baseURI).href+'")');
+  // Button hints and assignments follow the context at the start of a press.
+  game.spisaButton=()=>!visible ? null : drunk.visible ? ['KeyB',vendor?'Enter':'KeyI'] :
+    vendor ? ['Enter','KeyI'] : ['KeyI','KeyI'];
+  addEventListener('keydown',e=>{
+    if(e.metaKey||e.ctrlKey||e.altKey||e.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName))return;
+    if(ui.isOpen()){
+      const a=actions[e.code];
+      if(e.code==='Tab')return;
+      if(a && (!e.repeat || a==='left'||a==='right'||a==='up'||a==='down'))ui.action(a);
+    } else {
+      if(!visible || game.state!=='play'||game.inSfida()|| e.repeat ||
+         (e.code!=='KeyI' && !(vendor && (e.code==='Enter'||e.code==='NumpadEnter'))))return;
+      if(document.querySelector('.pd-mcard.on,[aria-modal="true"],.mpx.list:not(.auto-list)'))return;
+      ui.action(e.code==='KeyI'?'spisa':'shop');
+    }
+    e.stopImmediatePropagation();e.preventDefault();
+  },true);
+  function updateSpisa(){
+    if(ui.isOpen() && game.state!=='pause'){resume=false;ui.close();}
+    visible=game.state==='play'&&!game.inSfida()&&!game.garage;
+    if(visible){
+      spisa.update();
+      const {x,z}=car, night=nightEventsNow(game);
+      vendors.update(x,z,night);
+      if (performance.now()>=nextAsk) {
+        nextAsk=performance.now()+8000;
+        borrower=null;
+        if(car.onFoot && spisa.count('pietro') && Math.random()<.18){
+          borrower=pedestrians.personNear(x,z,1,6);
+          if(borrower){
+            shout(borrower.x,borrower.y,borrower.z,getLang()==='en'?'Got a light?':'M’à presti a luci?');
+            nextAsk+=45000;
+          }
+        }
+      }
+      if (borrower && (x-borrower.x)**2+(z-borrower.z)**2>100) borrower=null;
+      if(car.flying || (car.wet||0)>.5 || Math.hypot(car.vx,car.vz)>1.6) {
+        vendor=null;next=0;
+      } else if(performance.now()>=next || night!==lastNight){
+        next=performance.now()+150; lastNight=night;
+        vendor=vendors.near(x,z,night);
+      }
+    } else {vendor=null;next=0;}
+    ui.update(vendor,visible);
+  }
+  return updateSpisa;
+}

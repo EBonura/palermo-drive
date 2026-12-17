@@ -1,3 +1,6 @@
+@import './spisa/ui.css';
+@import './spisa/art.css';
+.spisa-art { background-image: var(--spisa-sheet); }
 /* Title screen, menus, options, credits, start picker, side menu. Owned by the game-shell work.
    Fonts are self-hosted from assets/ui/fonts (Google Fonts, SIL OFL 1.1): Mr Dafoe, Racing Sans One,
    Barlow, Barlow Condensed. Everything below is scoped to #pd-ui or to the loading screen. */
@@ -1291,3 +1294,7 @@ html.pd-paused #pd-call, html.pd-paused .pd-tapeoffer, html.pd-paused .pa, html.
 html:not(.pd-gp.pd-wings) #flight-hint, html.pd-foot #flight-hint { display: none; }
 #foot-hint .pd-nokey { color: #f5a9c9; }
 html:has(.sf-root:not([hidden])) #foot-hint, html:not(.pd-foot) #foot-hint { display: none; }
+
+@media(max-width:900px) {
+  #pd-ui[data-st=pause] .pd-s-options .pd-quick .pd-qbtn {padding-inline:6px;min-width:0;flex-shrink:1}
+}

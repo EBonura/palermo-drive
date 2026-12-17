@@ -393,7 +393,7 @@ export function createVehicle(env) {
     // ----- longitudinal -----
     const thrOn = up || nosWant;
     let g = car.gear;
-    const vMul = (1 + (T.nosTop - 1) * nm) * (1 - (1 - WET_TOP) * wet);   // on the water the gears top out lower
+    const vMul = (car.spisaSlow ? .9 : 1) * (1 + (T.nosTop - 1) * nm) * (1 - (1 - WET_TOP) * wet);   // on the water the gears top out lower
     let aDrive = 0, brakeA = 0;
     if (car.shiftT > 0) car.shiftT -= dt;
     else {

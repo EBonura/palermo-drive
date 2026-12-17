@@ -180,7 +180,7 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
     }
     // Sciarra polls the pad directly. Consume edges while it owns input so
     // closing the result with A cannot also jump back on the street.
-    const c = game.state === 'play' && game.inSfida?.() ? 'fight' : context(t);
+    const c = game.spisaUI?.isOpen() ? 'spisa' : game.state === 'play' && game.inSfida?.() ? 'fight' : context(t);
     cur.classList.toggle('on', c === 'map' && padMode);
     if (c !== 'drive') wasMode = '';
     if (c !== lastCtx) { for (const k in held) delete held[k]; if (c !== 'drive') releaseAll(); if (c !== 'wheel') { wheelSel = -1; wheelMark(-1); } lastCtx = c; }
@@ -188,6 +188,17 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
     const A = edge('a', b(0)), B = edge('b', b(1)), X = edge('x', b(2)), Y = edge('y', b(3)), LB = edge('lb', b(4)), RB = edge('rb', b(5)), SEL = edge('sel', b(8)), START = edge('start', b(9)), R3 = edge('r3', b(11)), LT = edge('lt', b(6)), RT = edge('rt', b(7));   // LT, RT: read every frame, so a trigger held from the road is not a fresh press in the menu
     const dUp = edge('du', b(12)), dDown = edge('dd', b(13)), dLeft = edge('dl', b(14)), dRight = edge('dr', b(15));
 
+    if (c === 'spisa') {
+      const ui=game.spisaUI;
+      ctxAt=-1;
+      // Do not scroll past the first row while the opening D-pad press is held.
+      for(const k in dir) repeat('bag'+k,dir[k] && (k!=='down'||!b(13)||dDown||rep.bagdown?.on),t,()=>ui.action(k));
+      if (B || START) ui.close();
+      else if (A) ui.action('ok');
+      else if (X) ui.action('pay');
+      else if (Y) ui.action('all');
+      return;
+    }
     if (c === 'fight') { if (START) tap('KeyP'); return; }
     // The nearby players list can open automatically on approach. It has no X
     // binding. Give the ring action priority there too, without throwing a slap.
@@ -239,7 +250,19 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
       if (Y) tap('KeyC'); if (SEL) tap('KeyG'); if (START) tap('KeyP');
       if (!car?.onFoot) shortLong('l3', b(10), t, 'KeyR', 'KeyV');   // reset; kept down, the next vehicle owned
       if (R3) tap('KeyU');
-      if (dUp) tap('KeyT'); if (dDown && !answering) tap('KeyB'); if (dLeft) tap('KeyN');
+      if (dUp) tap('KeyT');
+      if (answering) delete held.bag;
+      else if (dDown || held.bag) {
+        const keys = held.bag?.keys || game.spisaButton?.();
+        if (keys) {
+          if (keys[0]===keys[1]) tap(keys[0]);
+          else {
+            shortLong('bag',b(13),t,...keys);
+            if (held.bag) held.bag.keys=keys;
+          }
+        }
+      }
+      if (dLeft) tap('KeyN');
       shortLong('right', b(15), t, 'KeyM', 'KeyK');   // next song; kept down, the next station
       // the right stick in the car (on foot it looks around): a push up turns the lights, left and right the indicators, down the hazards
       const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0;

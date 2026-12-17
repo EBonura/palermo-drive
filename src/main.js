@@ -49,6 +49,7 @@ import { createDancers } from './streetlife/dancers.js';
 import { createDancehall } from './streetlife/dancehall.js';
 import { createMissions } from './events/missions.js';
 import { createWarm } from './render/warm.js';   // shader programs linked before the first draw that needs them (src/render/warm.js)
+import { setupSpisa } from './spisa/street.js';
 import { createDrunk } from './streetlife/drunk.js';   // a drink at a pub's door or at the rave: the screen wobbles (src/streetlife/drunk.js)
 import { createShouts } from './streetlife/shouts.js';
 import { createAmbience } from './audio/ambience.js';   // rain, the scirocco, the sea, gulls, cicadas, crickets, bells, trams and hooves
@@ -1214,6 +1215,7 @@ const placeStart = (x, z) => new Promise(done => {
 });
 const cloud = createCloudSave(); cloud.start();
 setupUI({ getArrotini: () => traffic.arrotini, cloud, game, goals, applySettings, missions, suca, tapes, mapMarkers, mapPin, getRadio: () => radio, world, net, camera, renderer, scene, vehicle, placeAt: placeStart, SPOTS, QUARTIERI, proj, groundY, D });
+const updateSpisa = setupSpisa({game,car,wallet,drunk,scene,groundY,traffic,pedestrians,shout:shouts.shout,sfx});
 setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFootView: vehicle.turnFootView });
 let footLookDrag = null;
 const canLookOnFoot = () => game.state === 'play' && !game.garage && car.onFoot && !freeCam && !filmCam;
@@ -1392,6 +1394,7 @@ function frame(now) {
   cityAudio.update(dt, game.state === 'pause'); ambience.update(dt);
   if (game.state === 'play') { missions.update?.(dt); mapPin.update(dt); }
   drunk.update(dt);
+  updateSpisa();
   if (game.state === 'play') { suca.update(dt, car); tapes.update(dt, car); }
   if (game.state === 'play') { stadium.update(dt); carretto.update(dt); ramps.update(dt); markets.update(dt); }
   coords.update();
@@ -1475,7 +1478,7 @@ function frame(now) {
   if (freeCam) { vehicle.hideCockpit(); freeCam(); }
   else if (sfida?.camOn() && game.state !== 'title') { vehicle.hideCockpit(); sfida.camera(camera, game.state === 'pause' ? 0 : dt, () => updateCamera(dt)); }
   else if (filmCam && game.state === 'play') { vehicle.hideCockpit(); filmCam(camera, car, dt); }
-  else if ((game.state === 'title' || game.state === 'pause') && game.titleCam) { vehicle.hideCockpit(); if (camera.near !== 1.5) { camera.near = 1.5; camera.updateProjectionMatrix(); } game.titleCam(camera, titleT0 < 0 ? 0 : (now - titleT0) / 1000); }   // flyover on the title, the garage turntable from the side menu; high above the roofs, so a far near plane and a sharp depth buffer
+  else if ((game.state === 'title' || game.state === 'pause') && game.titleCam && !game.spisaUI?.isOpen()) { vehicle.hideCockpit(); if (camera.near !== 1.5) { camera.near = 1.5; camera.updateProjectionMatrix(); } game.titleCam(camera, titleT0 < 0 ? 0 : (now - titleT0) / 1000); }   // flyover on the title, the garage turntable from the side menu; high above the roofs, so a far near plane and a sharp depth buffer
   else updateCamera(game.state === 'pause' ? 0 : dt);   // paused, the lapa stands still but keeps its speed: with time going on the camera's buzz (it grows with speed) shook the whole picture
   drawBlend(false);
   if (world) world.overview = game.state === 'title';
