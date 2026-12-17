@@ -45,7 +45,14 @@ export function cacheAttributeVersions(source) {
   return source.replace(entry,
       'const pdOwner = Symbol(), pdVersion = Symbol(); function WebGLAttributes( gl ) {')
     .replace(init, init + ' let owner = {};')
-    .replace(drop, drop + ' owner = {};')
+    // A tile unload must not invalidate every other buffer on the GPU.
+    // If a previously tagged attribute was frozen, fall back to retiring
+    // the generation instead. Other renderers have independent tags.
+    .replace(drop, drop + `
+      if (attribute[pdOwner] === owner) {
+        if (Object.isFrozen(attribute)) owner = {};
+        else attribute[pdOwner] = null;
+      }`)
     .replace(check, `if (attribute[pdOwner] === owner && attribute[pdVersion] === attribute.version) return;
       ${check}`)
     .replace(end, `data.version = attribute.version;
@@ -118,4 +125,26 @@ export function worldSpaceCulling(source) {
       const m = object.matrixWorld.elements;
       if (!object.matrixAutoUpdate && ${identity}) return this.intersectsSphere(${owner}.boundingSphere);
       ${original}`);
+}
+
+// r187 marks the geometry and both instanced streams on every render.
+// Keep the frame number in a stable record. Each subsequent visit only
+// reads the weak map, avoiding writes for hundreds of objects per view.
+// The map still belongs to one renderer and dispose still discards it.
+export function cacheFrameMarks(source) {
+  const start = source.indexOf('function WebGLObjects( ');
+  const end = source.indexOf('\n}', start);
+  if (start < 0 || end < 0) return source;
+  let objects = source.slice(start, end);
+  for (const name of ['buffergeometry', 'object']) {
+    const test = 'if ( updateMap.get( '+name+' ) !== frame ) {';
+    const set = 'updateMap.set( '+name+', frame );';
+    if (objects.split(test).length !== 2 || objects.split(set).length !== 2) return source;
+    const mark = name+'Frame';
+    objects = objects.replace(test, `const ${mark} = updateMap.get( ${name} );
+      if ( ${mark} === undefined || ${mark}.last !== frame ) {`)
+      .replace(set, `if ( ${mark} === undefined ) updateMap.set( ${name}, { last: frame } );
+      else ${mark}.last = frame;`);
+  }
+  return source.slice(0,start)+objects+source.slice(end);
 }

@@ -42,7 +42,7 @@ import { slice, sliceOver } from '../core/slice.js';
 import { extrudeWalls } from '../buildings/low-walls.js';
 import { industrialHall } from '../buildings/industrial-lod.js';
 import { DOCK_ID, dockFaces } from './dock-lod.js';
-import { buildBuildingsIter, warmBuildings, rasterRoof, smoothOutline, bakedRoof } from '../buildings/buildings.js';
+import { planTile, buildBuildingsIter, warmBuildings, rasterRoof, smoothOutline, bakedRoof } from '../buildings/buildings.js';
 import { ROOF_PAIRS } from './reconstructed-heights.js';
 import { applyDistrictHeights, zoneAt } from './districts.js';
 import { roofTiledAt, COPPI_HEX } from './roof-want.js';   // the roof decision of the full-detail buildings, so the low ring shows the same roof
@@ -1690,6 +1690,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.stage = 'structureReveal';
     onTileFull(t.k);   // (the tunnels' walls and portals at once: this terrain is cut away under them)
     yield;
+    const lmSkip = cityIn(t).flatMap(l => l.skipIds || []);
+    t.buildingJob = planTile(t.data, lmSkip.length ? new Set([...ctx.skip, ...lmSkip]) : ctx.skip);
     const g = new THREE.Group(); t.stage = 'streetsHi';
     yield* streetsIter(t.data.streets, g, { gardens: gardenTile(t.i, t.j, T), renderer, layers: ['raised', 'median', 'verge', 'green'], curbs: true, offset: true, drape: 9, fine: t.benched, ground: groundFor(t), chunk: 0, density: densOf(t), fast: fastIndex(t.data.roads), tint: l => l === 'green' ? tintFn(t, 't') : streetTint(t,l) });
     yield* foroPath(g, t.i, t.j, T, groundFor(t));
@@ -1715,7 +1717,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.stage = 'bldFull'; const bg = new THREE.Group(), lms = cityIn(t);
     const occ = hooks.occ?.begin(t);   // the lean renderer: the building solids of this tile become its occluder grid (src/render/engine-lean.js)
     const tctx = lms.length || occ ? { ...ctx, skip: new Set([...ctx.skip, ...lms.flatMap(l => l.skipIds || [])]), onSolid: occ?.add } : ctx;
-    t.stage = 'bldFull:iter'; yield* buildBuildingsIter(tctx, t.data, bg, NOMID ? null : { detail: 'off' });   // (the detail of the buildings is a pass of its own, buildDetail, when the camera is near)
+    t.stage = 'bldFull:iter'; yield* buildBuildingsIter(tctx, t.data, bg, { detail: NOMID ? 'all' : 'off', plan: t.buildingJob });   // (the detail of the buildings is a pass of its own, buildDetail, when the camera is near)
     t.stage = 'bldFull:canopy';
     if (typeof location !== 'undefined' && location.search.includes('canopies')) try { const cg = buildCanopies(t.data.canopies, t.data.roads); if (cg) bg.add(cg); } catch (e) { console.error('[world] canopies', e); }
     t.stage = 'bldFull:free'; freeAfterUpload(bg);   // (the landmark models added next keep their arrays: src/player/camera-clear.js reads them)
@@ -1774,7 +1776,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.stage = 'bldDet';
     const lms = cityIn(t), dctx = lms.length ? { ...ctx, skip: new Set([...ctx.skip, ...lms.flatMap(l => l.skipIds || [])]) } : ctx;   // (the same buildings left out as the base pass left out)
     const g = new THREE.Group();
-    yield* buildBuildingsIter(dctx, t.data, g, { detail: 'only' });
+    yield* buildBuildingsIter(dctx, t.data, g, { detail: 'only', plan: t.buildingJob });
     if (t.want < 2 || !t.wantDet || t.dead || t.lod < 2) { disposeObj(g); return; }
     freeAfterUpload(g);
     g.traverse(m => { if (m.isMesh) m.visible = false; });   // (stepDetail dithers each chunk in once the camera is within detD of it)
@@ -1896,6 +1898,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const a = { value: 0.001 }; startFade(t, { a, kill: o, hf: beginFade(low, 1, a), hl: beginFade(o, 2, a) });
   }
   function* downgrade(t) {
+    t.buildingJob = null;
     t.stage = 'downgrade';
     if (t.fade) endTileFade(t.fade, false);
     hooks.occ?.drop(t);

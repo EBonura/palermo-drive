@@ -79,3 +79,25 @@ for (let i=0; i<10000; i++) {
   assert.equal(depth(v.clone(),{matrixWorld},camera),v.applyMatrix4(matrixWorld).applyMatrix4(camera).z);
 }
 console.log('10,000 depth projections matched the original sort key');
+
+import {cacheFrameMarks} from '../build/draw-cache.mjs';
+function frames(source) {
+  const start = source.indexOf('function WebGLObjects( ');
+  const make = new Function(source.slice(start,source.indexOf('\n}',start)+2)+';return WebGLObjects')();
+  const log = [], info={render:{frame:0}};
+  const init = id => make({}, {get:(_,g)=>g,update:g=>log.push([id,g.id])},
+    {update:a=>log.push([id,a]),remove(){}}, {}, info);
+  const a=init(1), b=init(2), geometry={id:'shared'};
+  const one={geometry,isInstancedMesh:true,instanceMatrix:'m',instanceColor:'c',hasEventListener:()=>true};
+  const two={...one,instanceMatrix:'m2',instanceColor:null};
+  const skin={geometry,isSkinnedMesh:true,skeleton:{update:()=>log.push('skeleton')}};
+  for (let i=0;i<100;i++) {
+    info.render.frame++;
+    for (const renderer of [a,b,a]) for(const o of [one,skin,two,skin,one]) renderer.update(o);
+    if (i%7===0) { a.dispose(); a.update(two); }
+    if (i%3===0) one.geometry={id:i};
+  }
+  return log;
+}
+assert.notEqual(cacheFrameMarks(src),src);
+assert.deepEqual(frames(cacheFrameMarks(projected)),frames(projected));

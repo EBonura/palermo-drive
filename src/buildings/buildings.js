@@ -1,3 +1,4 @@
+import { planBuildings, bindPlan } from './building-plan.js';
 import { civicRoofs, roofStripes } from './civic-roofs.js';
 import { CIVIC_FRONTS } from './civic-fronts.js';
 import { PARISH_FRONTS } from './parish-fronts.js';
@@ -441,81 +442,28 @@ const REPEATABLE = new Set(['pwg', 'og_door', 'og_shop', 'og_low', 'g_shop_s', '
 // =====================================================================================
 // Spatial lookups
 // =====================================================================================
-function* buildLookupsIter(data = D, skip = null) {
-  const BC = 30, bgrid = new Map(), binfo = [];
-  for (let i = 0; i < data.buildings.length; i++) {
-    const b = data.buildings[i], pts = pairs(b.p); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
-    for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
-    binfo.push({ pts, x0, z0, x1, z1, b });
-    for (let cx = Math.floor(x0 / BC); cx <= Math.floor(x1 / BC); cx++) for (let cz = Math.floor(z0 / BC); cz <= Math.floor(z1 / BC); cz++) {
-      const k = cx * 100003 + cz; let l = bgrid.get(k); if (!l) bgrid.set(k, l = []); l.push(i);
-    }
-    if (sliceOver()) yield;
-  }
-  const whoAt = (x, z, self) => {   // the building whose footprint holds (x, z), self left out (the neighbour of a party wall: how high it stands)
-    const l = bgrid.get(Math.floor(x / BC) * 100003 + Math.floor(z / BC)); if (!l) return null;
-    for (const i of l) { const q = binfo[i]; if (q.b === self) continue; if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && inPoly(q.pts, x, z)) return q; }
-    return null;
-  };
-  const inBuilding = (x, z, self) => {   // `self`: a split building (parts on a footprint) leaves out its own outline, which the walls of its inset parts lie inside of ([texround2] they all read as party walls)
-    const l = bgrid.get(Math.floor(x / BC) * 100003 + Math.floor(z / BC)); if (!l) return false;
-    for (const i of l) { const q = binfo[i]; if (q.b === self) continue; if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && inPoly(q.pts, x, z)) return true; }
-    return false;
-  };
-  const RC = 24, rgrid = new Map();
-  for (const r of data.roads) {
-    if (r.k === 'pier' || r.k === 'cycleway' || r.k === 'path') continue;
-    const p = r.p, hw = r.w / 2;
-    for (let i = 0; i + 3 < p.length; i += 2) {
-      const s = { x1: p[i], z1: p[i + 1], x2: p[i + 2], z2: p[i + 3], hw, r };
-      const x0 = Math.min(s.x1, s.x2) - hw - 6, x1 = Math.max(s.x1, s.x2) + hw + 6, z0 = Math.min(s.z1, s.z2) - hw - 6, z1 = Math.max(s.z1, s.z2) + hw + 6;
-      for (let cx = Math.floor(x0 / RC); cx <= Math.floor(x1 / RC); cx++) for (let cz = Math.floor(z0 / RC); cz <= Math.floor(z1 / RC); cz++) {
-        const k = cx * 100003 + cz; let l = rgrid.get(k); if (!l) rgrid.set(k, l = []); l.push(s);
-      }
-    }
-    if (sliceOver()) yield;
-  }
-  // distance from the carriageway edge to the nearest street, and that street
-  const roadNear = (x, z) => {
-    const l = rgrid.get(Math.floor(x / RC) * 100003 + Math.floor(z / RC)); let best = 1e9, br = null;
-    if (!l) return { d: best, r: br };
-    for (const s of l) {
-      const dx = s.x2 - s.x1, dz = s.z2 - s.z1, L2 = dx * dx + dz * dz;
-      let t = L2 > 0 ? ((x - s.x1) * dx + (z - s.z1) * dz) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
-      const d = Math.hypot(x - s.x1 - dx * t, z - s.z1 - dz * t) - s.hw;
-      if (d < best) { best = d; br = s.r; }
-    }
-    return { d: best, r: br };
-  };
-  // Buildings whose footprint lies inside another building of about the same height (duplicate OSM outlines): drawing both
-  // gives coplanar walls and roofs that z-fight, so the smaller one is dropped.
-  const dupIds = new Set();
-  data.buildings.forEach((A, i) => {
-    const q = binfo[i], ring = q.pts; let cx = 0, cz = 0; for (const p of ring) { cx += p[0]; cz += p[1]; } cx /= ring.length; cz /= ring.length;
-    const seen = new Set(), areaA = Math.abs(signedArea(ring)), hA = A.r !== undefined ? A.r : A.h;
-    for (let gx = Math.floor(q.x0 / BC); gx <= Math.floor(q.x1 / BC); gx++) for (let gz = Math.floor(q.z0 / BC); gz <= Math.floor(q.z1 / BC); gz++) for (const j of bgrid.get(gx * 100003 + gz) || []) {
-      if (j === i || seen.has(j)) continue; seen.add(j);
-      const Bq = data.buildings[j], rb = binfo[j], nhA = A.holes ? A.holes.length : 0, nhB = Bq.holes ? Bq.holes.length : 0;
-      // B's roof is its main roof, or the roof of one of its height parts. An apartment block mapped whole on top of the old Comune outlines of its wings (via Uditore at via Leonardo da Vinci) has main roof 84.5 m,
-      // while a wing stands at 93.6 m under a part at 93.5 m: that is not a duplicate of the main roof, so both were drawn and every wall of the wing z-fought with the part's. A roof within 2 m of either makes A a copy.
-      const hB = Bq.r !== undefined ? Bq.r : Bq.h; let sameRoof = Math.abs(hA - hB) <= 2;
-      if (!sameRoof && Bq.parts) for (const [pp, ph] of Bq.parts) {   // a wing that spans two parts (the unit's own roof matches only one of them) counts when any of its corners stands in a part at its roof
-        if (Math.abs(hA - ph) > 2) continue;
-        const pr = []; for (let k = 0; k + 1 < pp.length; k += 2) pr.push([pp[k], pp[k + 1]]);
-        if (inPoly(pr, cx, cz) || ring.some(p => inPoly(pr, cx + (p[0] - cx) * 0.9, cz + (p[1] - cz) * 0.9))) { sameRoof = true; break; }
-      }
-      if (!sameRoof) continue;
-      const areaB = Math.abs(signedArea(rb.pts));
-      if (nhA || nhB) {   // a building mapped twice, once as a way and once as a multipolygon with its courtyard (Palazzo Sambuca on Piazza Magione, Palermo Centrale: 32 in the city): the two copies z-fought, balconies doubled. Same outline: the one with the courtyard stays
-        if (Math.abs(areaA - areaB) > 0.05 * Math.max(areaA, areaB)) continue;
-        if (!(skip && skip.has(Bq.id)) && (nhA > nhB || (nhA === nhB && i < j))) continue;   // the copy of a building a landmark model stands in for goes too (r4781649 under the Palazzo Sambuca model)
-      } else if (!(skip && skip.has(Bq.id)) && (areaA > areaB || (areaA === areaB && i < j))) continue;
-      if (!inPoly(rb.pts, cx, cz)) continue;
-      let inside = 0; for (const p of ring) if (inPoly(rb.pts, cx + (p[0] - cx) * 0.9, cz + (p[1] - cz) * 0.9)) inside++;
-      if (inside >= ring.length * 0.85) { dupIds.add(A.id); break; }
-    }
-  });
-  return { whoAt, inBuilding, roadNear, dupIds };
+const localBuildings = typeof location !== 'undefined' && new URLSearchParams(location.search).has('localbuildings');
+
+// Start while the tile's streets are being built. Never transfer the tile
+// itself: it remains available for collision, rendering and sliced fallback.
+export function planTile(data, skip) {
+  if (localBuildings || !workPool.usesWorkers() || data.buildings.length < 20) return null;
+  const buildings = data.buildings.map(({id,p,h,r,parts,holes}) => ({id,p,h,r,parts,holes:holes && {length:holes.length}}));
+  const roads = data.roads.map(({p,w,k}) => ({p,w,k}));
+  const excluded = new Set();
+  for (const b of buildings) if (skip.has(b.id)) excluded.add(b.id);
+  const job = { excluded };
+  job.ready = workPool.run('buildingPlan', {buildings, roads, skip:excluded})
+    .then(plan => { job.plan = plan; }, () => {});
+  return job;
+}
+
+function* buildLookupsIter(data, skip, job) {
+  if (job && !job.plan) yield job.ready;
+  // City landmark replacements can arrive while the tile is streaming.
+  if (job?.plan && data.buildings.every(b => skip.has(b.id) === job.excluded.has(b.id)))
+    return bindPlan(data, job.plan, inPoly);
+  return bindPlan(data, yield* planBuildings(data, skip, sliceOver), inPoly);
 }
 
 // [side walls] A split building whose parts are lidar raster cells (most of their edges are 1 to 2 m steps) was drawn as a heap of stepped towers, every step a blind party wall too short for a
@@ -638,7 +586,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
   const t0 = performance.now();
   const { matMain, matRail } = yield* sharedIter();
   if (tile) applyDistrictHeights(data); // district-typical storeys where the baked height is only the generic estimate (idempotent; world.js may call it on tile load)
-  const { whoAt, inBuilding, roadNear, dupIds } = yield* buildLookupsIter(data, ctx.skip);
+  const { whoAt, inBuilding, roadNear, dupIds, fronts } = yield* buildLookupsIter(data, ctx.skip, opts?.plan);
   const white = new THREE.Color(1, 1, 1);
 
   const DCH = (typeof location !== 'undefined' && +new URLSearchParams(location.search).get('dch')) || 125;
@@ -1538,7 +1486,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
     const topOf = (x, z) => {
       if (B.parts2) for (const q of B.parts2) if (q.flat !== flat && inPoly(q.pts, x, z)) return { top: q.rr, part: true };
       const o = whoAt(x, z, B.self); if (!o) return null;
-      const ob = o.b, sh = ob.r !== undefined && !data.near ? -ob.g : 0;
+      const ob = o, sh = ob.r !== undefined && !data.near ? -ob.g : 0;
       const orr = rasterRoof(ob); if (orr !== null) return { top: orr + sh, part: false };
       if (ob.split && ob.parts) for (const q of ob.parts) if (inPoly(pairs(q[0]), x, z)) return { top: q[1] + sh, part: false };
       return { top: ob.r !== undefined ? ob.r + sh : groundY(x, z) + (ob.h || 0), part: false };
@@ -1658,7 +1606,8 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
     chunks = new Map(); dchunks = new Map(); let nb = 0;
     const tStart = performance.now();
     stats.styles = {}; stats.balconies = 0; stats.tanks = 0; stats.tiled = 0; stats.flat = 0; stats.specs = 0; stats.osmCol = 0;
-    for (const b of data.buildings) {
+    for (let bi=0; bi<data.buildings.length; bi++) {
+      const b=data.buildings[bi];
       if (ctx.skip.has(b.id) || dupIds.has(b.id)) continue;
       if (sliceOver()) yield;
       if (b.id === 'w279882146' && b.p.length === 24) {
@@ -1672,10 +1621,8 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       let shift = b.r !== undefined && !data.near ? -b.g : 0;
       const rast = rasterRoof(b);   // [side walls] null, or the one height a raster-split building stands at
       if (b.e) { let lo = Infinity; for (const p of pts0) lo = Math.min(lo, groundY(p[0], p[1])); shift = lo - b.g; }
-      let cx = 0, cz = 0, bestD = 1e9, near = null;
-      for (const p of pts0) { cx += p[0]; cz += p[1]; const q = roadNear(p[0], p[1]); if (q.d < bestD) { bestD = q.d; near = q; } }
-      cx /= pts0.length; cz /= pts0.length;
-      const area = Math.abs(signedArea(pts0));
+      const at = bi*5, cx = fronts[at], cz = fronts[at+1], area = fronts[at+2];
+      const near = fronts[at+4] < 0 ? null : { d:fronts[at+3], r:data.roads[fronts[at+4]] };
       let H0 = b.r !== undefined ? b.r - b.g : b.h;
       const spec = SPECS[b.id] || CIVIC_FRONTS[b.id] || null;
       const zone = zoneOf(cx, cz, near), Z = ZONES[zone] || ZONES.centro;

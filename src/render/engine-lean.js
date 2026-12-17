@@ -590,11 +590,16 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       else { tD1[i] = Infinity; tS1[i] = -Infinity; tDL[i] = Infinity; tSL[i] = -Infinity; }
       tTop[i] = sTop[e]; tBot[i] = sBot[e];
     }
-    for (let i = TN - 1; i > 0; i--) {
-      const a = 2 * i, b = a + 1;
-      tD1[i] = tD1[a] > tD1[b] ? tD1[a] : tD1[b]; tS1[i] = tS1[a] < tS1[b] ? tS1[a] : tS1[b];
-      tDL[i] = tDL[a] > tDL[b] ? tDL[a] : tDL[b]; tSL[i] = tSL[a] < tSL[b] ? tSL[a] : tSL[b];
-      tTop[i] = tTop[a] > tTop[b] ? tTop[a] : tTop[b]; tBot[i] = tBot[a] < tBot[b] ? tBot[a] : tBot[b];
+    // Only ancestors of live rays need reduction. The unused right
+    // subtrees keep their initial unbounded values, including the sibling
+    // of the last live node at each level.
+    for (let base = TN >> 1, last = RAYS >> 1; base; base >>= 1, last >>= 1) {
+      for (let i = base + last; i >= base; i--) {
+        const a = 2 * i, b = a + 1;
+        tD1[i] = tD1[a] > tD1[b] ? tD1[a] : tD1[b]; tS1[i] = tS1[a] < tS1[b] ? tS1[a] : tS1[b];
+        tDL[i] = tDL[a] > tDL[b] ? tDL[a] : tDL[b]; tSL[i] = tSL[a] < tSL[b] ? tSL[a] : tSL[b];
+        tTop[i] = tTop[a] > tTop[b] ? tTop[a] : tTop[b]; tBot[i] = tBot[a] < tBot[b] ? tBot[a] : tBot[b];
+      }
     }
   }
   function hid(i, qd, qt, qb) {   // is the box at distance qd, with slopes qt and qb of its top and bottom, hidden along every ray under node i (arguments, not variables of the closure: a number kept there is made anew on the heap at every test)
@@ -783,10 +788,10 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       const trackHidden = api.trackHidden;
       const batch = on.parts && fanOK && !api.wholeInstances && on.shadow && sun.castShadow;
       for (let n = 0; n < always.length; n++) {
-        const a = always[n]; if (a.isInstancedMesh && a.count === 0) continue;   // an empty pool still costs three a full program setup
+        const a = always[n]; if (!a.visible || (a.isInstancedMesh && a.count === 0)) continue;   // an empty pool still costs three a full program setup
         const m = a.userData.leanMover;   // something that moves but stays inside known boxes (src/environment/sea.js, the boats)
-        if (m && fanOK && a.visible && verdict(m.box, 0, m.parts, m) !== 0) { if (trackHidden) hiddenNow.push(a); continue; }
-        if (m && a.userData.boatFleet && a.visible && on.parts && !api.wholeInstances && !api.wholeBoats) {
+        if (m && fanOK && verdict(m.box, 0, m.parts, m) !== 0) { if (trackHidden) hiddenNow.push(a); continue; }
+        if (m && a.userData.boatFleet && on.parts && !api.wholeInstances && !api.wholeBoats) {
           const visible = boatView(a, viewPlanes);
           if (visible) flat.push(visible);
           else if (trackHidden) hiddenNow.push(a);
@@ -794,6 +799,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
         }
         if (!batch || !a.userData.viewMaterial || !batches.add(a, api.wholeVehicles)) flat.push(a);
       }
+      const dynamicCount = flat.length;
       let hid = 0, out = 0, tested = 0;
       const clipPlants = on.parts && fanOK && !api.wholeInstances && !api.wholeScrub;
       if (clipPlants) scrub.begin();
@@ -824,7 +830,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       }
       batches.flush(flat, api.wholeTrees, cam, viewPlanes);
       st.leafT += performance.now() - t3; st.fr++;
-      st.tested = tested; st.hidden = hid; st.outside = out; st.drawn = flat.length - always.length;
+      st.tested = tested; st.hidden = hid; st.outside = out; st.drawn = flat.length - dynamicCount;
       if (pendingUpload) {
         const { g, attrs } = pendingUpload;
         savedAttributes = g.attributes;
@@ -1095,7 +1101,20 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   };
   function collectStatics() {
     statics.length = 0;
-    for (let n = 0; n < leaves.length; n++) { const l = leaves[n]; if (l.castShadow && l.visible && groupOk[leafGroup[n]]) { ownDepth(l); statics.push(l); } }
+    // Distance-managed cells clear their bits synchronously with visibility.
+    // This is the pre-camera mask: off-screen casters must still participate.
+    for (let word = 0; word < leafWords.length; word++) {
+      let bits = leafWords[word];
+      while (bits) {
+        const n = word * 32 + 31 - Math.clz32(bits & -bits);
+        bits &= bits - 1;
+        const l = leaves[n];
+        if (l.castShadow && l.visible && groupOk[leafGroup[n]]) {
+          ownDepth(l);
+          statics.push(l);
+        }
+      }
+    }
     for (let n = 0; n < always.length; n++) always[n].traverse(ownDepth);
   }
   // A single tree cell can outweigh a whole street of small casters.
@@ -1179,6 +1198,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     dynamicCasters.length = 0;
     for (let i = 0; i < always.length; i++) {
       const o = always[i];
+      if (!o.visible) continue;
       if (!o.children.length && ((!o.castShadow && this.type !== THREE.VSMShadowMap) ||
           (o.isInstancedMesh && o.count === 0))) continue;
       dynamicCasters.push(o);
