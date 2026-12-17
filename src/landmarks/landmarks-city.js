@@ -84,6 +84,7 @@ import { OUT_PINS_CENTRO } from './lmc-out-pins-centro.js';   // start-pin polis
 import { OUT_PINS_SUD } from './lmc-out-pins-sud.js';   // start-pin fixes, lane sud (src/landmarks/lmc-out-pins-sud.js)
 import { OUT_CHIESE } from './lmc-out-chiese.js';   // parish churches of the borgate (src/landmarks/lmc-out-chiese.js)
 import { OUT_FUEL } from './lmc-out-fuel.js';   // petrol stations: collision, skipped buildings, cleared fences (src/landmarks/lmc-out-fuel.js)
+import { COAST_STREETS } from './lmc-coast-streets.js';
 import { OUT_EST } from './lmc-out-est.js';   // the fuel depot at Roccella and the water tower of Brancaccio (src/landmarks/lmc-out-est.js)
 import { OUT_CENTRO_NORD } from './lmc-out-centro-nord.js';
 import { OUT_MALLS } from './lmc-out-malls.js';   // big-box retail (src/landmarks/lmc-out-malls.js)
@@ -135,6 +136,7 @@ export const CITY_LANDMARKS = [
   BELLEVUE,
   ...CORALLO_SHORE,
   ...OUT_EST,
+  ...COAST_STREETS,
   ...OUT_CHIESE,
   ...OUT_FUEL,
   ...OUT_PINS_SUD,
