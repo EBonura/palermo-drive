@@ -29,6 +29,24 @@ try{
   await page.waitForFunction(()=>window.game?.spisa && !document.querySelector('#loading:not(.gone)'),{timeout:60000});
   await page.evaluate(()=>{const g=window.game;g.placeAt(-108.5,-229.7);});
   await page.waitForSelector('#sp-vendor',{visible:true,timeout:10000});
+  // Hold an approach speed until the prompt changes, then stop at the same shop.
+  await page.evaluate(()=>{
+    const car=window.game.car, {x,z}=car;
+    function approach(){
+      Object.assign(car,{x,z,vx:0,vz:4});
+      window.approaching=requestAnimationFrame(approach);
+    }
+    approach();
+  });
+  await page.waitForSelector('#sp-vendor:disabled',{visible:true,timeout:4000});
+  await key('Enter');
+  assert.equal(await mode(),'');
+  await shot('approach');
+  await page.evaluate(()=>{
+    cancelAnimationFrame(window.approaching);
+    Object.assign(window.game.car,{vx:0,vz:0});
+  });
+  await page.waitForSelector('#sp-vendor:enabled',{visible:true,timeout:4000});
   await shot('door');
   await page.tap('#sp-vendor');
   assert.equal(await mode(),'shop');

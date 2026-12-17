@@ -57,6 +57,9 @@ import { BATCH_Q } from './batches/lmc-batchQ.js';
 import { BATCH_R } from './batches/lmc-batchR.js';
 import { BATCH_S } from './batches/lmc-batchS.js';
 import { BATCH_T } from './batches/lmc-batchT.js';
+import { ACQUASANTA } from './lmc-acquasanta.js';
+import { ORIONE } from './lmc-orione.js';
+import { CIVIC_EXTRA } from './lmc-civic-extra.js';
 import { CHURCHES } from './lmc-churches.js';
 import { ROUND2 } from './round2/lmc-r2.js';
 import { PIAZZA } from './lmc-piazza.js';
@@ -110,6 +113,7 @@ export const CITY_LANDMARKS = [
   ...GATES,
   ARCO_CUTO,
   EUFEMIA,
+  ...ORIONE, ...ACQUASANTA, ...CIVIC_EXTRA,
   ...CHURCHES,
   ...ROUND2,
   ...BATCH_M, ...BATCH_N, ...BATCH_O, ...BATCH_P, ...BATCH_Q, ...BATCH_R, ...BATCH_S, ...BATCH_T,

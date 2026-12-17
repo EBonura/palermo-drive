@@ -23,7 +23,7 @@ export function setupSpisa({game,car,wallet,drunk,scene,groundY,traffic,pedestri
       return true;
     },
     blackout:()=>dispatchEvent(new Event('pd-pass-out'))});
-  let resume=false, vendor=null, visible=false, next=0, lastNight;
+  let resume=false, vendor=null, visible=false, next=0, lastNight, preview=null, lastMoving;
   const ui=createSpisaUI({
     spisa,money:()=>wallet.cash,showToast(msg,sub){sfx('treat');notify(msg,sub);},
     onOpen(){resume=game.state==='play';if(resume) game.pause();},
@@ -75,17 +75,20 @@ export function setupSpisa({game,car,wallet,drunk,scene,groundY,traffic,pedestri
         }
       }
       if (borrower && (x-borrower.x)**2+(z-borrower.z)**2>100) borrower=null;
-      if(car.flying || (car.wet||0)>.5 || Math.hypot(car.vx,car.vz)>1.6) {
-        vendor=null;next=0;
-      } else if(drunk.visible && pubs.has(drunk.spot?.id)) {
+      const speed=Math.hypot(car.vx,car.vz), moving=speed>1.6;
+      if(car.flying || (car.wet||0)>.5 || speed>12) {
+        vendor=preview=null;next=0;
+      } else if(!moving && drunk.visible && pubs.has(drunk.spot?.id)) {
         vendor=pubs.get(drunk.spot.id);
-        next=0;
-      } else if(performance.now()>=next || night!==lastNight){
-        next=performance.now()+150; lastNight=night;
-        vendor=vendors.near(x,z,night);
+        preview=null;next=0;
+      } else if(performance.now()>=next || night!==lastNight || moving!==lastMoving){
+        next=performance.now()+150; lastNight=night; lastMoving=moving;
+        const offer=vendors.near(x,z,night,moving);
+        preview=moving ? offer : null;
+        vendor=moving ? null : offer;
       }
-    } else {vendor=null;next=0;}
-    ui.update(vendor,visible,drunk.visible);
+    } else {vendor=preview=null;next=0;}
+    ui.update(vendor,visible,drunk.visible,preview);
   }
   return updateSpisa;
 }

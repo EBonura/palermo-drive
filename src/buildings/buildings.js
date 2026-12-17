@@ -1,3 +1,5 @@
+import { CIVIC_FRONTS } from './civic-fronts.js';
+import { PARISH_FRONTS } from './parish-fronts.js';
 import { unpackOutline, roofIndices } from './outline.js';
 import { apartmentFront, galleryBay } from './apartment-front.js';
 import { facadeBlocks } from './facade-blocks.js';
@@ -567,7 +569,7 @@ const PWH = { corso: 29, old: 27, kalsa: 26, alberg: 26, roma: 24, centro: 22, p
 const PWB = { pw: .5, blk: .3, pal: .12 };
 const OLDSTY = new Set(['bar', 'n19', 'res', 'lib', 'fish']);
 function chooseStyle(b, H, area, zone, r, o = {}) {
-  if (b.k === 'church' || b.t === 'church' || b.t === 'cathedral' || b.am === 'place_of_worship') return 'church';
+  if (b.k === 'church' || b.t === 'church' || b.t === 'chapel' || b.t === 'cathedral' || b.am === 'place_of_worship') return 'church';
   const Z = ZONES[zone] || ZONES.centro, name = b.n || '';
   const special = b.hi || GRAND.test(name) || ['university', 'government', 'civic', 'museum', 'hotel', 'monastery', 'castle', 'public'].includes(b.t) || b.am === 'courthouse' || b.am === 'college';
   if (area > 2500 && !special && (zone === 'mondello' || zone === 'valdesi' || zone === 'lido')) return H < 5.2 ? 'low' : 'res'; // one OSM outline for a whole block of houses and yards: plain houses, not a 130 m fishermen's row
@@ -869,10 +871,13 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         } else strip(0, 1, foot0, foot1, yTop, yTop, 0, (yTop - lo0) / 4, blind, 0.72, 0.97, 0, len / 4);
       } else {
         nb = W.bays ? Math.max(1, W.bays | 0) : Math.max(1, Math.round(len / ((W.bay || S.bay) * (B.bayK || 1))));
+        const parish = S.church && PARISH_FRONTS[B.raw.id];
+        const portal = parish && Math.abs((ax+bx)*.5-parish[0]) < .16 && Math.abs((az+bz)*.5-parish[1]) < .16;
+        if (portal && !(nb & 1)) nb += len / (nb+1) >= 3 ? 1 : -1;
         const bw = len / nb;
         // Old-town street fronts are cut into houses. One OSM outline is often a whole block front (Via Cavour: 73 m, one colour, one storey height, one window pitch), which read as one slab.
         // A house is 10 to 24 m of wall with its own plaster colour, bay width, storey count (when the storey height stays in range), cornice and balcony habit; the strips below are laid per house.
-        hs = B.old && kind === 'street' ? oldHouses(E, B, S, len, nUp, yTop - yg, nb) : null;
+        hs = !parish && B.old && kind === 'street' ? oldHouses(E, B, S, len, nUp, yTop - yg, nb) : null;
         if (hs) { nb = hs.nb; bts = hs.bts; }
         // Restrict to the two photographed stretches, facing the street axis.
         const mz = (az + bz) * .5, offset = 15.7 + .51 * mz - (ax + bx) * .5;
@@ -899,7 +904,10 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           if (q && q.lay === lay && !brk && (REPEATABLE.has(lay) || (S.ind && lay.startsWith('ind_')))) q.n++;
           else runs.push({ lay, n: 1, h });
         };
-        if (S.church) for (let i = 0; i < nb; i++) addRun(nb > 2 && i === (nb >> 1) && kind === 'street' && r() < 0.9 ? 'ch_door' : 'ch_base');
+        if (S.church) {
+          const door = parish ? portal : nb > 2 && kind === 'street' && r() < .9;
+          for (let i=0; i<nb; i++) addRun(door && i===(nb>>1) ? 'ch_door' : 'ch_base');
+        }
         else if (W.bl && W.bl.ground) for (let i = 0; i < nb; i++) addRun(W.bl.ground[(nb - 1 - i) % W.bl.ground.length]);   // a hand-drawn facade (src/buildings/hero-facades.js): the layer of every bay, in order
         else if (S.ruin && stack === undefined) {
           // The low Zisa shell faces a courtyard, outside the street classifier.
@@ -1112,6 +1120,33 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             }
             else if (nf >= 1) strip(0, 1, y0, y0, yTop, yTop, 0, nf, L[upT], 0.97, 0.93, 0, nb);
           }
+        }
+        // Relief shares the street detail buffer and its existing culling.
+        if (DET && portal && stack === undefined && yTop > yg+.6) {
+          const angle = Math.atan2(uz,ux), mid = len*.5;
+          const trim = (t,w,d,lo,hi,c=stoneC,k=1) =>
+            boxAt(dbuf,ax+ux*t+nx*d*.43,az+uz*t+nz*d*.43,w,d,angle,lo,hi,c,k);
+          const sill = Math.max(foot0,foot1), jamb = Math.min(2.1,bw*.39);
+          const crown = Math.min(yg-.28,sill+4.25);
+          if (crown > sill+.9) {
+            for (const sign of [-1,1]) {
+              const at = mid + sign*jamb;
+              trim(at,.26,.24,sill,crown);
+              trim(at,.39,.32,sill,sill+.45,slabC,.83);
+              trim(at,.38,.29,crown-.27,crown);
+            }
+            trim(mid,jamb*2+.55,.34,crown,crown+.21);
+            trim(mid,jamb*2+.74,.41,crown+.21,crown+.29,slabC);
+          }
+          if (len>7) for (const at of [.36,len-.36]) {
+            trim(at,.54,.18,sill,yTop-.36,stoneC,.92);
+            trim(at,.71,.27,yTop-.36,yTop-.17);
+          }
+          trim(mid,len,.32,yTop-.17,yTop+.12);
+          trim(mid,len+.16,.42,yTop+.12,yTop+.22,slabC);
+          trim(mid,.46,.36,yTop+.22,yTop+.55);
+          trim(mid,.12,.14,yTop+.55,yTop+1.91,slabC,.52);
+          trim(mid,1,.14,yTop+1.36,yTop+1.49,slabC,.52);
         }
         // Projecting stone courses and jambs on the narrow pedestrian streets.
         // Keep these in the detail mesh. No extra objects or changes to the shared RNG.
@@ -1629,7 +1664,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       cx /= pts0.length; cz /= pts0.length;
       const area = Math.abs(signedArea(pts0));
       let H0 = b.r !== undefined ? b.r - b.g : b.h;
-      const spec = SPECS[b.id] || null;
+      const spec = SPECS[b.id] || CIVIC_FRONTS[b.id] || null;
       const zone = zoneOf(cx, cz, near), Z = ZONES[zone] || ZONES.centro;
       // storeys: where the baked height is only the generic estimate, the district decides (same answer as applyDistrictHeights unless a street rule moved the zone)
       let nFl = 0;

@@ -22,8 +22,13 @@
 #sp-timers em { display:inline-flex; gap:2px; vertical-align:middle }
 #sp-timers :is(i,u) { width:.45em; height:.72em; border:1px solid white; border-top:0; border-radius:0 0 3px 3px }
 #sp-timers i { background:#ffd36a; border-color:#ffd36a }
-#sp-vendor { gap:8px; min-height:44px; padding:5px 16px; border:1px solid #f5a9c999; font-size:clamp(15px,3.8vh,21px) }
-#sp-vendor span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:28vw }
+#sp-vendor { gap:8px; min-height:46px; padding:4px 9px 4px 6px; border:1px solid #ffd66899;
+  background:#241c25f5; font-size:clamp(15px,3.8vh,21px) }
+#sp-vendor .spisa-art { flex:none; width:2.25em; aspect-ratio:1; background-image:var(--spisa-sheet) }
+#sp-vendor .sp-store { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:18vw }
+#sp-vendor b { background:var(--pd-amber); color:#251922; padding:.48em .8em; border-radius:2em; white-space:nowrap }
+#sp-vendor:disabled { pointer-events:none; opacity:1 }
+#sp-vendor:disabled b { color:var(--pd-amber); background:none; padding-inline:.2em }
 #sp-vendor small { display:none }
 html.pd-gp #sp-vendor small { display:inline }
 #sp-vendor svg { width:1.2em; color:var(--pd-amber) }

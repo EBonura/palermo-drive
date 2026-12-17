@@ -64,18 +64,23 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
     if (melt>0) chips.push('Ascarettu · '+clock(melt));
     timers.innerHTML = chips.map(c=>'<div>'+c+'</div>').join('');
   }
-  let drinking;
-  function update(v,visible,drink=false) {
+  let drinking, previewId;
+  function update(v,visible,drink=false,preview=null) {
+    const offer=v || preview;
     const show = visible && !mode;
     if (trigger.hidden === !!show) timers.hidden = trigger.hidden = !show;
-    if (counter.hidden === !!(show && v)) counter.hidden = !(show && v);
-    if (nearby?.id !== v?.id || drinking !== drink) {
+    if (counter.hidden === !!(show && offer)) counter.hidden = !(show && offer);
+    if (nearby?.id !== v?.id || drinking !== drink || previewId !== preview?.id) {
+      previewId=preview?.id;
+      counter.disabled=!!preview;
       drinking = drink;
       trigger.dataset.hold = v || drink ? T('Tieni','Hold') : '';
-      if (v) {
-        const shortcut = drink ? '<kbd class="pd-nokey">Enter</kbd><small>'+T('Tieni ↓, poi','Hold ↓, then')+
+      if (offer) {
+        const shortcut = preview ? '' : drink ? '<kbd class="pd-nokey">Enter</kbd><small>'+T('Tieni ↓, poi','Hold ↓, then')+
           ' <i class="pdk" data-k="X"></i></small>' : hint('Enter','DD');
-        counter.innerHTML = shortcut + bag + '<span>'+buy()+' · '+safe(v.name)+'</span>';
+        const label = preview ? T('Fermati per comprare','Stop to shop') : buy();
+        counter.innerHTML = '<span class="spisa-art" aria-hidden="true" data-item="'+safe(offer.items[0])+'"></span>'+
+          '<span class="sp-store">'+safe(offer.name)+'</span><b>'+label+'</b>'+shortcut;
       }
     }
     nearby = v;

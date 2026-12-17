@@ -106,5 +106,5 @@ export function createVendors({scene,groundY,traffic,car}) {
     stopped.set(v,t+25000);
   }
   const level=car && traffic.vehicleY ? v=>Math.abs(traffic.vehicleY(v)-groundY(car.x,car.z)-(car.deck||0))<2.5 : null;
-  return {all:SHOPS,update,near:(x,z,night)=>nearbyShop(SHOPS,traffic.vehicles,x,z,night,stopApe,level)};
+  return {all:SHOPS,update,near:(x,z,night,preview=false)=>nearbyShop(SHOPS,traffic.vehicles,x,z,night,preview?null:stopApe,level)};
 }

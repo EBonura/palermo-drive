@@ -1,3 +1,4 @@
+import { lowRoofs } from '../buildings/low-roofs.js';
 import { wallShade } from './street-shade.js';
 // World streaming (?world=1): the whole of Palermo and Mondello, baked by tools/tiles.py into world/manifest.json and
 // world/tiles/i_j.json (500 m tiles, same field names as PALERMO_DATA). Format and plan: docs/TILES.md.
@@ -25,7 +26,7 @@ import { cemTile, cemCypresses } from '../props/cemetery-props.js';   // the cyp
 import * as THREE from 'three';
 import { applyBounds, tileBounds } from '../render/tile-bounds.js';
 import { compactIds, compactUnit16 } from '../render/compact.js';
-import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, landMayReach, canvasTex, flushCanvas, weldSteps, compactCut, rememberTileMask } from '../core/core.js';
+import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, landMayReach, canvasTex, flushCanvas, compactCut, rememberTileMask } from '../core/core.js';
 import { DETAIL_ON, DL, detailTexture } from '../render/detail-tex.js';
 import { foroMask, foroPath, onForoPath } from '../roads/foro-path.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from '../roads/streets.js';
@@ -946,23 +947,15 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function* lowBuildings(t, pooled = true) {
     const d = t.data, skip = ctx.skip;
     // typed from the start and grown by doubling (plain arrays by push were a fifth of all the garbage of a load)
-    const roomF = (a, n) => { if (n <= a.length) return a; const b = new Float32Array(Math.max(n, a.length * 2)); b.set(a); return b; };
     let rings = new Float64Array(4096), used = 0, corners = 0;
-    let rp = new Float32Array(6144), rc = new Float32Array(6144);
-    let rv = 0, dockStart = -1;
+    const roofs = lowRoofs();
     const solids = [];
     for (const b of d.buildings) {
       if (skip.has(b.id)) continue;
       if (sliceOver()) yield;
       if (b.id === DOCK_ID) {
         // The untextured roofs and the dock share one vertex-colour batch.
-        const faces = dockFaces();
-        dockStart = rv;
-        rp = roomF(rp, (rv + faces.length * 6) * 3);
-        rc = roomF(rc, (rv + faces.length * 6) * 3);
-        for (const { points, colour } of faces) for (const k of [0,1,2,0,2,3]) {
-          rp.set(points[k], rv * 3); rc.set(colour, rv++ * 3);
-        }
+        roofs.dock(dockFaces());
         continue;
       }
       solids.length = 0;
@@ -1001,15 +994,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           const tiled = !coppi && ROOF_ON && roofTiledAt(b, Math.abs(area), b.r !== undefined ? b.r - b.g : b.h, fx, fz) > 0;   // [roof shapes] a small house outside the centre that will be tiled at full detail is terracotta here too
           const rcol = coppi || tiled ? COPPI_FAR[b.c % COPPI_FAR.length] : b.rc ? _lr.set('#' + b.rc) : (roof - gmin < 9 && (b.c & 3) === 0) ? TERRACOTTA : ROOFS[b.c % ROOFS.length];   // b.rc: the orthophoto roof colour
           const rr = rcol.r * v, rg = rcol.g * v, rbl = rcol.b * v;
-          const count = baked ? baked.length : tris.length * 3;
-          rp = roomF(rp, (rv + count) * 3); rc = roomF(rc, (rv + count) * 3);
-          for (let i = 0; i < count; i += 3) {
-            const tr = baked ? null : tris[i/3];
-            const a = pts[baked ? baked.charCodeAt(i) - 65 : tr[0]];
-            let bq = pts[baked ? baked.charCodeAt(i+1) - 65 : tr[1]], c = pts[baked ? baked.charCodeAt(i+2) - 65 : tr[2]];
-            if ((bq[1] - a[1]) * (c[0] - a[0]) - (bq[0] - a[0]) * (c[1] - a[1]) < 0) { const q = bq; bq = c; c = q; }
-            for (let q = 0; q < 3; q++) { const p = q === 0 ? a : q === 1 ? bq : c, o = rv++ * 3; rp[o] = p[0]; rp[o + 1] = roof; rp[o + 2] = p[1]; rc[o] = rr; rc[o + 1] = rg; rc[o + 2] = rbl; }
-          }
+          roofs.add(pts, roof, rr, rg, rbl, baked, tris);
         } catch (e) { /* skip broken ring */ }
       }
     }
@@ -1034,23 +1019,16 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       mk(geo, getLowMats().wall, 'low_walls');
     }
     yield;
-    if (rv) {
-      const geo = new THREE.BufferGeometry(), nor = new Float32Array(rv * 3);
-      for (let i = 1; i < nor.length; i += 3) nor[i] = 1;
-      if (dockStart >= 0) {
-        let i = dockStart * 3;
-        for (const { normal } of dockFaces()) for (let k = 0; k < 6; k++, i += 3) nor.set(normal, i);
-      }
-      geo.setAttribute('position', new THREE.BufferAttribute(rp.slice(0, rv * 3), 3));
-      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(rc.slice(0, rv * 3), 3));
-      // Roof triangles are already in draw order. Only tiny geometries
-      // bypass welding and need an explicit identity index.
-      if (rv < 12) geo.setIndex(Array.from({ length: rv }, (_, i) => i));
-      else yield* weldSteps(geo);
+    const roofMesh = roofs.finish();
+    if (roofMesh.index.length) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(roofMesh.position, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(roofMesh.normal, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(roofMesh.color, 3));
+      geo.setIndex(new THREE.BufferAttribute(roofMesh.index, 1));
       mk(geo, getLowMats().roof, 'low_roofs');
     }
-    g.userData.tris = (nwi + rv) / 3;
+    g.userData.tris = (nwi + roofMesh.index.length) / 3;
     return g;
   }
 
