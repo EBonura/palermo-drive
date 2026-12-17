@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {timetable,positionAt,railPoint,CAR_LENGTH} from '../../src/landmarks/train-motion.js';
+import {timetable,positionAt,railPoint,CAR_LENGTH,forwardAt} from '../../src/landmarks/train-motion.js';
 import {TRAIN_PATHS} from '../../src/landmarks/train-paths.js';
 
 test('short and long legs stop without teleporting or wrapping',()=>{
@@ -48,4 +48,20 @@ test('every station in the survey has a review camera',()=>{
   assert.equal(names.size,24);
   assert.deepEqual(names,new Set(STATIONS.map(s=>s.name.replace(/^Palermo /,''))));
   for(const s of STATIONS)if(!s.underground)assert.ok(s.platforms.length,s.name);
+});
+
+test('marker lights only change ends while stopped, including after a full loop',()=>{
+  for(const path of TRAIN_PATHS){
+    const route=timetable(path);
+    const half=route.legs.length/2;
+    for(let i=0;i<route.legs.length;i++){
+      const leg=route.legs[i], arrived=leg.start+leg.duration;
+      const next=route.legs[i+1]?.start??route.period;
+      assert.equal(forwardAt(route,leg.start),i<half);
+      assert.equal(forwardAt(route,arrived),i<half);
+      assert.equal(forwardAt(route,next-.1),i+1<half || next===route.period);
+      assert.ok(Math.abs(positionAt(route,arrived-.1)-leg.b)<.001);
+      assert.ok(Math.abs(positionAt(route,leg.start+.1)-leg.a)<.001);
+    }
+  }
 });

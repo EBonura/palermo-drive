@@ -23,13 +23,18 @@ function badge(g, ref, x, y, w, h) {
 
 function arrow(g, x, y, exit) {
   g.save(); g.translate(x, y);
-  if (exit) { g.rotate(-Math.PI * 3 / 4); g.scale(1.4, 1.65); }
+  if (exit) { g.rotate(-Math.PI * 3 / 4); g.scale(1.12, 1.25); }
   g.beginPath(); g.moveTo(-5, -13); g.lineTo(5, -13); g.lineTo(5, -2);
   g.lineTo(17, -2); g.lineTo(0, 13); g.lineTo(-17, -2); g.lineTo(-5, -2);
   g.fill(); g.restore();
 }
 
+// A19 westbound Villabate gantry: Palermo straight, Agrigento via right exit.
+// https://assets.gds.it/2017/11/autostrada-villabate-970x485.jpg
 function face(g, p, w, h) {
+  const turn = p.n === 1 && ['Villabate','Carini','Tommaso Natale'].includes(p.t[0]);
+  if (turn && p.t[0] === 'Villabate' && p.r.includes('SS189'))
+    p = {...p, t: ['Villabate','Agrigento']};
   const green = g.createLinearGradient(0, 0, 0, h);
   green.addColorStop(0, '#00603e'); green.addColorStop(.22, '#007849'); green.addColorStop(1, '#006741');
   g.fillStyle = green; g.fillRect(-PAD, -PAD, w + PAD * 2, h + PAD * 2);
@@ -52,7 +57,7 @@ function face(g, p, w, h) {
   for (let i = 0; i < refs; i++) {
     badge(g, p.r[i], (limit + 14) / 2 + (i - (refs - 1) / 2) * 77, bottom - band / 2, 69, band - 2);
   }
-  if (p.n) for (let i = 0; i < p.n; i++) arrow(g, w * (i + .5) / p.n, h - 23, false);
+  if (p.n) for (let i = 0; i < p.n; i++) arrow(g, w * (i + .5) / p.n, h - 23, turn);
   else arrow(g, w - 36, h / 2, true);
   for (const x of [12, w - 12]) for (const y of [12, h - 12]) {
     g.fillStyle = '#124939'; g.fillRect(x - 1, y - 1, 3, 3);

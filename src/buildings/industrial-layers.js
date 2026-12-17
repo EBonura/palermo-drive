@@ -44,9 +44,30 @@ export function industrialPainters({ concrete, softNoise, streak, dado, rollShut
     }
     frame(x - 6, y - 9, w + 12, 10, '#bfc0b7');
     ramp(x, y, w, 30, '#211c1799', '#211c1700');
+    // A raised shutter gives a shaded view down the loading aisle.
+    // The far opening, rafters and stacked pallets use the existing atlas.
+    if (x > 100) {
+      box(x,117,w,139,'#1c2024');
+      ramp(x+6,122,w-12,100,'#10161e','#454545');
+      for(let i=0;i<4;i++){
+        const d=i*8;
+        box(x+6+d,121+d,w-12-2*d,3,'#5d6060');
+        box(x+6+d,121+d,2,108-d,'#585855');
+      }
+      box(x+41,181,23,35,'#94acb9');
+      box(x+43,191,21,25,'#cbd3c8');
+      ramp(x,216,w,40,'#3b3936','#999082');
+      for(let i=0;i<3;i++){
+        const u=x+62+i%2*16,v=203-Math.floor(i/2)*18;
+        frame(u,v,16,18,'#a1835c');
+        box(u+6,v+1,3,16,'#d3b57b');
+      }
+      for(const v of [222,227,232])box(x+59,v,39,3,'#73533a');
+      box(x,115,w,4,'#848c88');
+    }
     // Waist-height inspection lights and rubber seals.
     const n = 3;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; x <= 100 && i < n; i++) {
       const u = x + (i + .5) * w / n;
       frame(u - 11, 143, 22, 14, '#343231');
       ramp(u - 9, 145, 18, 10, '#71808a', '#252628');

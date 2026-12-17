@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { freeCanvas } from '../render/texture-engine.js';
 
+const HEIGHT = 640;
 let material;
 function paint(ctx) {
   const rect = (x, y, w, h, color) => {
@@ -64,12 +65,38 @@ function paint(ctx) {
   rect(31, 176, 11, 20, '#292926');
   rect(33, 178, 7, 7, '#fffde1');
   rect(33, 187, 7, 7, '#ff5726');
+  // Recessed fire cabinet and alternating amber studs at the shoulders.
+  rect(352,178,26,27,'#39302c');
+  rect(354,180,22,23,'#af3326');
+  rect(358,183,14,10,'#5f1e18');
+  rect(358,195,14,3,'#ffe8ce');
+  for (const x of [58,314]) rect(x,217,8,4,'#ffc56a');
+  // Use the same sheet for the two portal heads, so no additional material
+  // or draw call is needed. Reserve a gutter for the road UV at row 500.
+  rect(0,512,512,128,'#262828');
+  band(516,78,['#00633e','#008150','#005739']);
+  rect(8,522,496,66,'#f1f4db');
+  rect(11,525,490,60,'#006d44');
+  ctx.font='bold 38px Arial, sans-serif';
+  ctx.textAlign='center'; ctx.fillStyle='#fffde8';
+  ctx.fillText('procedere con prudenza',256,568,462);
+  for(let x=0;x<96;x+=24){
+    rect(x,600,24,40,'#eee6d0');
+    ctx.fillStyle='#252824';
+    ctx.beginPath();ctx.moveTo(x,602);ctx.lineTo(x+12,602);
+    ctx.lineTo(x+24,638);ctx.lineTo(x+12,638);ctx.fill();
+  }
+  rect(110,600,44,40,'#0e1618');
+  rect(128,604,8,19,'#53ff9c');
+  ctx.fillStyle='#53ff9c';ctx.beginPath();
+  ctx.moveTo(116,618);ctx.lineTo(148,618);ctx.lineTo(132,634);ctx.fill();
+
 }
 
 function liningMaterial() {
   if (material) return material;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 512;
+  canvas.width = 512; canvas.height = HEIGHT;
   paint(canvas.getContext('2d'));
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -79,8 +106,10 @@ function liningMaterial() {
   return material;
 }
 
+export const linedBore = rec => rec.id === 't33848520' || rec.id === 't33848517';
+
 export function finishTunnel(group, { Q, seg, hw }, rec) {
-  if (rec.id !== 't33848520' && rec.id !== 't33848517') return;
+  if (!linedBore(rec)) return;
   // Half profile as [lateral offset, height above floor, atlas row].
   // Keep the shoulder clear above trucks and the kerb outside both lanes.
   const half = [
@@ -95,13 +124,25 @@ export function finishTunnel(group, { Q, seg, hw }, rec) {
     const start = positions.length / 3;
     for (const [x,y,v] of profile) {
       positions.push(q.x + q.nx*x, q.f + y, q.z + q.nz*x);
-      uv.push(q.s / 12, 1 - v / 512);
+      uv.push(q.s / 12, 1 - v / HEIGHT);
     }
     return start;
   }
   let prev;
   for (let i = 0; i < seg.length; i++) {
-    if (seg[i] !== 2) continue;
+    if (seg[i] !== 2) {
+      // Carry the lane markings through the daylight cut to both mouths.
+      if (Q[i].t && Q[i+1].t) {
+        const start=positions.length/3;
+        for (const q of [Q[i],Q[i+1]]) for (const side of [-1,1]) {
+          const x=side*(hw+.55);
+          positions.push(q.x+q.nx*x,q.f+.05,q.z+q.nz*x);
+          uv.push(q.s/12,1-(384+side*126)/HEIGHT);
+        }
+        indices.push(start,start+1,start+3,start,start+3,start+2);
+      }
+      continue;
+    }
     if (seg[i-1] !== 2) prev = ring(Q[i]);
     const next = ring(Q[i+1]);
     for (let j = 0; j < profile.length - 1; j++) {
@@ -111,7 +152,26 @@ export function finishTunnel(group, { Q, seg, hw }, rec) {
     }
     prev = next;
   }
+  // Only the entrance of each one-way bore gets a driver-facing board.
+  // The back of the other portal remains unobstructed from inside.
+  const entrance = seg.indexOf(2);
   if (!indices.length) return;
+  const q = Q[entrance];
+  function panel(l,r,b,t,u,v,U,V) {
+    const i=positions.length/3;
+    for (const [offset,y] of [[l,b],[r,b],[r,t],[l,t]]) {
+      positions.push(q.x + q.nx*offset - q.nz*.1, q.f+y, q.z + q.nz*offset + q.nx*.1);
+    }
+    uv.push(u/512,1-V/HEIGHT,U/512,1-V/HEIGHT,U/512,1-v/HEIGHT,u/512,1-v/HEIGHT);
+    indices.push(i,i+1,i+2,i,i+2,i+3);
+  }
+  // q.n points to the right when looking down the direction of travel.
+  if (entrance >= 0) panel(-3.15,3.15,5.23,6.27,2,514,510,597);
+  if (entrance >= 0) for (const side of [-1,1]) {
+    const x=side*(hw-.92);
+    panel(x-.41,x+.41,5.29,6.19,110,600,154,639);
+    for (let i=0;i<6;i++) panel(side*(hw-.06),side*(hw+.42),.18+i*.77,.95+i*.77,1,602,23,638);
+  }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));

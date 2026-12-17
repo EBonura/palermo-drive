@@ -1,7 +1,7 @@
 import {centraleParked} from './centrale-parked.js';
 import {TRAIN_PATHS} from './train-paths.js';
 import {createTrainCar} from './train-model.js';
-import {timetable,positionAt,railPoint,CAR_LENGTH} from './train-motion.js';
+import {timetable,positionAt,forwardAt,railPoint,CAR_LENGTH} from './train-motion.js';
 
 // The timetable runs independently of visibility. Only materialise a train
 // when the player is near it. Reuse each mesh across trips and teleports.
@@ -25,7 +25,9 @@ export function createTrains(scene,player,groundY){
     for(const r of routes){
       r.time=(r.time+dt)%r.line.period;
       const d=positionAt(r.line,r.time);
-      railPoint(r.line,d,r.centre);
+      const moved=d!==r.distance;
+      if(moved)railPoint(r.line,d,r.centre);
+      r.distance=d;
       const dx=player.x-r.centre.x,dz=player.z-r.centre.z;
       const dist2=dx*dx+dz*dz;
       if(dist2> (r.visible?360*360:330*330)){
@@ -40,18 +42,19 @@ export function createTrains(scene,player,groundY){
           r.cars.push(c);scene.add(c);
         }
       }
-      const forward=r.time<r.line.legs[r.line.legs.length/2].start;
+      const forward=forwardAt(r.line,r.time);
       if(r.forward!==forward){
         r.cars[0].userData.setLeading(forward);
         r.cars[2].userData.setLeading(!forward);
         r.forward=forward;
       }
       const near=dist2<(r.near?165*165:140*140);
+      if(!moved && r.visible && near===r.near)continue;
       for(let i=0;i<3;i++){
         const car=r.cars[i],s=d+(1-i)*CAR_LENGTH;
         if(near!==r.near)car.userData.setDetail(near);
         car.visible=true;
-        align(car,r.line,s);
+        if(moved || !r.visible)align(car,r.line,s);
       }
       r.visible=true;r.near=near;
     }

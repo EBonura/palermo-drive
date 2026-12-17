@@ -67,16 +67,28 @@ export function buildSigns(data) {
     } else {   // a gantry over the carriageway
       const eL = probeEdge(mask, s.x, s.z, -rx, -rz, found.hw) + 1.3, eR = probeEdge(mask, s.x, s.z, rx, rz, found.hw) + 1.3;
       const lx = s.x - rx * eL, lz = s.z - rz * eL, qx = s.x + rx * eR, qz = s.z + rz * eR, gl = groundY(lx, lz), gr = groundY(qx, qz), gc = groundY(s.x, s.z);
-      const span = eL + eR - 2.6, lane = span / s.nl, gm = Math.max(gl, gr, gc), top = gm + 7.2;
+      const span = eL + eR - 2.6, lane = span / s.nl, gm = Math.max(gl, gr, gc), top = gm + 8.1;
       let at = 0;
       for (const p of s.p) {   // panels left to right in the travelling direction
         if (p) {
-          const wd = p.n * lane - 0.5, cc = -eL + 1.3 + (at + p.n / 2) * lane;
-          board(s.x + rx * cc, s.z + rz * cc, tx, tz, Math.max(2.2, wd), gm + 4.9, top - 0.45, p);
+          const wd = p.n * lane - 0.26, cc = -eL + 1.3 + (at + p.n / 2) * lane;
+          // Stand the signs proud of the crossbeam on paired backing rails.
+          const cx = s.x + rx * cc, cz = s.z + rz * cc;
+          board(cx - tx*.37, cz - tz*.37, tx, tz, Math.max(2.2, wd), gm + 5, top - .12, p);
+          for (const side of [-1,1]) {
+            const offset = side * wd * .32;
+            box(cx + rx*offset, cz + rz*offset, tx, tz, rx, rz, .27, .075, gm + 5.12, top-.45);
+          }
         }
         at += p ? p.n : 1;
       }
-      for (const [px, pz, g] of [[lx, lz, gl], [qx, qz, gr]]) { box(px, pz, tx, tz, rx, rz, 0.28, 0.28, g - 0.2, top); wall(px, pz, rx, rz, 0.3); }
+      for (const [px, pz, g] of [[lx, lz, gl], [qx, qz, gr]]) {
+        box(px,pz,tx,tz,rx,rz,.22,.19,g+.43,top);
+        box(px,pz,tx,tz,rx,rz,.38,.30,g-.25,g+.44,'back');
+        box(px,pz,tx,tz,rx,rz,.27,.24,g+.44,g+.56,'beam');
+        box(px,pz,tx,tz,rx,rz,.26,.26,top-.62,top-.43,'beam');
+        wall(px,pz,rx,rz,.30);
+      }
       box(s.x + rx * (eR - eL) / 2, s.z + rz * (eR - eL) / 2, tx, tz, rx, rz, 0.25, (eL + eR) / 2 + 0.3, top - 0.45, top, 'beam');   // the beam
       nb++;
     }

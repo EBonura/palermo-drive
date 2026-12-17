@@ -112,12 +112,28 @@ function fitOut(p,idx,key,name){
   const count=Math.min(bays,Math.floor((p.length-5)/6));
   if(count<1)return;
   // Keep the windscreen on the outside edge of paired platforms.
-  const side=p.outer;
+  // Single islands also need a consistent furniture side so the back
+  // rest sits behind the seat rather than through its middle.
+  const side=p.outer || 1;
   const sidePost=side*Math.min(w*.32,1.45);
   let M;
   const block=(x,y,z,width,height,depth,c)=>box('flat',width,height,depth,{M,p:[x,y,z],c,noao:true});
   function board(x,y,z,width,height,u,v,du,dv,angle=0){
     panel(key,width,height,{M,p:[x,y,z],ry:angle,uvk:[du,dv],uvo:[u,v]});
+  }
+  // Freestanding approach boards and lamps beyond each end of the roof.
+  // Use the same sheet and material bins as the existing shelter.
+  for(const end of [-1,1]){
+    const offset=Math.min(mid-3,count*3+15);
+    if(offset<count*3+3)continue;
+    const q=pointAt(p,mid+end*offset);
+    M=frame(q.x,q.y,q.z,q.dx,q.dz);
+    block(sidePost,-.05,-end*1.26,.085,2.67,.085,steel);
+    block(sidePost,1.83,0,.12,.66,3.1,'#143865');
+    for(const sign of [-1,1])board(sidePost+sign*.066,1.86,0,3.06,.60,0,.5,1,.5,sign*Math.PI/2);
+    block(sidePost,-.05,end*1.26,.1,4.25,.1,steel);
+    block(sidePost*.5,4.12,end*1.26,Math.abs(sidePost)+.28,.11,.23,steel);
+    block(0,4.04,end*1.26,.32,.09,.2,'#f8f4de');
   }
   const center=pointAt(p,mid);
   const left=pointAt(p,mid-count*3),right=pointAt(p,mid+count*3);
@@ -135,7 +151,7 @@ function fitOut(p,idx,key,name){
     block(0,top-bay.y,0,w,.16,6.03,'#c4c8c6');
     for(const edge of [-1,1])block(edge*w*.49,top-bay.y-.09,0,.09,.25,6.04,fascia);
     block(0,top-bay.y-.08,0,.18,.09,2.2,'#fffbe2');
-    if(wind&&side)rail(M,5.86,1.08,{p:[sidePost,0,0],ry:Math.PI/2});
+    if(wind&&p.outer)rail(M,5.86,1.08,{p:[sidePost,0,0],ry:Math.PI/2});
     if(i===0 || i===count-1){
       // Two-sided blue station signs suspended on the long eaves.
       for(const sign of [-1,1]){
@@ -145,7 +161,7 @@ function fitOut(p,idx,key,name){
       for(const sign of [-1,1])board(0,top-bay.y-.97,2.1+sign*.035,.66,.66,(idx%2)*96/512,0,96/512,.5,sign<0?Math.PI:0);
     }
     if(i===Math.floor(count/2)){
-      const x=sidePost*.64;
+      const x=sidePost-side*.27;
       block(x,.46,0,.46,.10,2.3,seat);
       block(sidePost,.61,0,.08,.42,2.3,seat);
       for(const z of [-.85,.85])block(x,-.06,z,.33,.53,.10,steel);

@@ -27,8 +27,8 @@ const layouts={
 const steel='#53616b', rail='#cdd5d6', white='#f7f4e8', blue='#143264';
 
 // A single sign sheet per stop, including the vending machine and route map.
-function artwork(key,name){
-  defMat(key,256,128,[1,1],g=>{
+function artwork(key,name,style){
+  defMat(key,256,256,[1,1],g=>{
     const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
     rect(0,0,256,128,blue);
     g.fillStyle=white;g.textAlign='center';g.font='bold 24px Arial';
@@ -47,6 +47,32 @@ function artwork(key,name){
         rect(x-2,57+j*13,8,5,steel);rect(x+8,57+j*13,8,2,steel);
       }
     }
+    g.fillStyle=white;g.font='bold 7px Arial';
+    g.fillText('BIGLIETTI',40,60);
+    // A side elevation shares the existing sign sheet, including the
+    // coping shadow and a darker splash course along the foot.
+    const brick=style==='brick',round=style==='round';
+    rect(0,128,256,60,brick?'#d1b49a':'#9e9d97');
+    const step=brick?6:20;
+    for(let y=0;y<60;y+=step){
+      const width=brick?15:64;
+      for(let x=(y/step)%2?-width/2:0;x<256;x+=width){
+        const k=Math.floor(x/width+y/step+3)%3;
+        rect(x,128+y,width-1,step-1,brick?['#ae6750','#bb7660','#a95d40'][k]:
+          round?['#ecce99','#dec08a','#e8c992'][k]:['#cccac3','#d0cdc3','#c4c4bb'][k]);
+      }
+    }
+    rect(0,128,256,4,'#302a2140');rect(0,179,256,9,'#4c4945');
+    const glass=g.createLinearGradient(0,192,0,255);
+    glass.addColorStop(0,'#91b1c0');glass.addColorStop(.48,'#536a7b');
+    glass.addColorStop(.5,'#394d5b');glass.addColorStop(1,'#637985');
+    rect(0,192,192,64,glass);
+    for(let x=0;x<192;x+=32)rect(x,192,2,64,steel);
+    rect(0,229,192,2,'#c6dde5');
+    rect(194,192,62,64,'#edbf3f');
+    for(let y=193;y<256;y+=6)for(let x=195;x<256;x+=6){
+      rect(x,y+1,3,3,'#aa792a');rect(x,y,3,2,'#ffe480');
+    }
     for(let i=0;i<10;i++){
       rect(160,48+i*8,96,8,'rgb('+[24+15*i,28+15*i,30+15*i].join(',')+')');
       rect(160,48+i*8,96,2,'#33383b');
@@ -57,7 +83,7 @@ function artwork(key,name){
 function entrance(name,x,z,angle,style){
   const key='passante'+name;
   const build=()=>{
-    initShared();artwork(key,name);
+    initShared();artwork(key,name,style);
     // The garden above Orleans slopes across the landing. Keep the whole
     // run of treads over the turf, including the raised grass layer.
     let y=groundY(x,z);
@@ -70,16 +96,19 @@ function entrance(name,x,z,angle,style){
     const M=frame(x,y,z,Math.sin(angle),Math.cos(angle));
     begin(y);
     const b=(a,h,t,w,d,l,c,rx=0)=>box('flat',w,d,l,{M,p:[a,h-d/2,t],c,rx});
-    const tile=(u,v,w,h)=>({uvk:[w/256,h/128],uvo:[u/256,1-(v+h)/128]});
+    const tile=(u,v,w,h)=>({uvk:[w/256,h/256],uvo:[u/256,1-(v+h)/256]});
     const open=style==='open', round=style==='round', brick=style==='brick';
     const wall=round?'#e6cb91':brick?'#ab765a':'#ccc9be';
     b(0,-.21,0,4,.79,5.7,brick?'#aa7257':'#99968e');
     b(0,.19,2.52,2.12,.04,.35,'#ebbf44');
+    panel(key,2.12,.35,{M,p:[0,.214,2.695],rx:-PI/2,...tile(196,194,58,10)});
     // Falling treads darken under the landing. The ground stays intact.
     panel(key,2.08,4.2,{M,p:[0,.21,2.28],rx:-PI/2,...tile(161,49,94,78)});
     b(0,.73,-2.08,2.56,1.13,.24,wall);
     for(const s of [-1,1]){
       b(s*1.18,.73,.15,.27,1.15,4.7,wall);
+      panel(key,4.68,1.11,{M,p:[s*1.321,.19,.15],ry:s*PI/2,...tile(1,129,254,58)});
+      panel(key,4.68,1.11,{M,p:[s*1.039,.19,.15],ry:-s*PI/2,...tile(1,129,254,58)});
       b(s*1.18,1.34,.15,.32,.085,4.71,white);
       b(s*.975,.9,.66,.066,.07,3.25,rail,-.23);
       for(const t of [-.7,1.8])b(s*.98,.58,t,.055,.92,.055,rail);
@@ -95,6 +124,7 @@ function entrance(name,x,z,angle,style){
         const a=j*PI/7;
         const fan=(h,r,w,d,l,c)=>box('flat',w,d,l,{M,p:[Math.sin(a)*r,h-d/2,-Math.cos(a)*r],ry:-a,c});
         fan(1.67,1.76,.8,2.94,.11,'#415467');
+        panel(key,.79,2.89,{M,p:[Math.sin(a)*1.82,.22,-Math.cos(a)*1.82],ry:PI-a,...tile(2,194,28,60)});
         fan(1.7,1.83,.10,3.13,.13,wall);
         fan(3.24,1.83,.93,.29,.35,wall);
         fan(3.47,1.86,.96,.15,.47,steel);
@@ -102,6 +132,7 @@ function entrance(name,x,z,angle,style){
       b(0,3.42,.4,3.47,.17,4.35,steel);
     }else if(!open){
       b(0,3.19,0,3.41,.15,5.45,style==='glass'?'#84b5c1':rail);
+      if(style==='glass')panel(key,3.39,5.43,{M,p:[0,3.27,2.715],rx:-PI/2,...tile(1,194,189,60)});
       for(let j=-2;j<=2;j++)b(0,3.28,j*1.23,3.46,.085,.09,steel);
     }
     b(0,2.77,2.32,3.25,.62,.14,blue);

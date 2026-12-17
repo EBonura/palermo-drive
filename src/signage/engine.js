@@ -1,3 +1,4 @@
+import { roundaboutBoards } from './roundabouts.js';
 import {
   BufferGeometry, Float32BufferAttribute, Group, InstancedMesh,
   Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3,
@@ -106,7 +107,10 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
   function tileEntries(tile) {
     const mapped = tile.data?.signage?.signs || [], legacy = tile.data?.props?.items || [];
     const entries = [], seen = new Set();
-    for (const item of mapped.length ? mapped.concat(legacy) : legacy) {
+    const existing = mapped.length ? mapped.concat(legacy) : legacy;
+    const ring = roundaboutBoards(tile.data?.roads, (x,z) =>
+      (raisedMask(x,z) || !world.asphaltAt?.(x,z)) && Number.isFinite(groundY(x,z)), existing);
+    for (const item of ring.length ? existing.concat(ring) : existing) {
       if (item?.k !== 'sign') continue;
       if (item.oid != null && seen.has(item.oid)) continue;
       if (!signIsPhysical(item) && item.prov !== 'inferred') { stats.unmapped++; continue; }

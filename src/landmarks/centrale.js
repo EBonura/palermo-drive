@@ -1,3 +1,4 @@
+import {platformAtlas,finishSpan} from './platform-finish.js';
 import {box,frame,panel,groundY,initShared,begin,end,defMat,PI} from './lmc-kit.js';
 import {railLandmarks} from './rail-strip.js';
 import {CENTRALE_TRACKS,CENTRALE_PLATFORMS} from './centrale-data.js';
@@ -25,6 +26,7 @@ for(const {x,z} of islands){
 function build(){
   initShared();
   begin(groundY(605,800));
+  platformAtlas();
   const block=(M,x,y,z,w,h,d,c)=>box('flat',w,h,d,{M,p:[x,y,z],c});
   // A single atlas for both approaches. Track 1 is on the east side.
   const label='centraleBoards';
@@ -44,10 +46,7 @@ function build(){
       const t=j*12+6,X=x+t*dx,Z=z+t*dz;
       const M=frame(X,groundY(X,Z),Z,dx,dz);
       block(M,0,-.38,0,w,1.06,12.02,'#a29c90');
-      for(const s of [-1,1]){
-        block(M,s*(w/2-.4),.682,0,.14,.018,12,'#ffcf35');
-        block(M,s*(w/2-.09),.51,0,.18,.18,12,'#ece4cf');
-      }
+      finishSpan(M,w,j);
       if(j>=9)continue;
       block(M,0,.67,0,.43,4,.55,'#aba69c');
       block(M,0,4.32,0,w*.86,.37,.62,'#bcb9ae');
@@ -67,7 +66,8 @@ function build(){
             uvk:[1,96/1024],uvo:[0,(100*k+2)/1024]});
         }
       }else{
-        block(M,0,.68,2,.42,.42,1.9,'#565953');
+        for(const t of [1.25,2.75])block(M,0,.68,t,.78,.42,.1,'#454d53');
+        block(M,0,1.15,2,.095,.39,2.2,'#774f38');
         block(M,0,1.1,2,.91,.09,2.2,'#996547');
       }
     }

@@ -3,6 +3,7 @@
 // soft painted shapes, no outlines. The pieces live only near the player: one that falls behind or out of reach is laid down again on the ground ahead, upwind.
 // Never in the sea (the terrain's shore rule, groundY < 1.6, and world.isLand) and never through a wall (walls2d). ?litter=off turns it off, ?litter=N sets the count.
 import * as THREE from 'three';
+import { fastAt } from '../roads/road-class.js';
 import { litterGround, tiltCard } from './litter-ground.js';
 import { pitchDepth, PALME_C, PALME_TH, PALME_S, PALME_R } from '../stadium/stadium-ground.js';   // the Barbera's and the Palme's playing areas: kept clear
 
@@ -141,7 +142,7 @@ function cardGeo() {
 export function createWindLitter({ scene, car, camera, world, groundY, floorY, walls2d, closestOnSeg, isLand, landNearby, hidden }) {
   const q = new URLSearchParams(location.search), arg = q.get('litter');
   if (arg === 'off' || typeof document === 'undefined') return { update() {} };
-  const N = Math.max(0, Math.min(160, +arg || 96));
+  const N = Math.max(0, Math.min(160, +arg || 36));
   const map = paintAtlas();
   const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, alphaTest: 0.5 });
   mat.onBeforeCompile = sh => {   // the atlas cell of each piece rides in an instanced attribute
@@ -222,11 +223,31 @@ export function createWindLitter({ scene, car, camera, world, groundY, floorY, w
   };
 
   const hide = new THREE.Matrix4().makeScale(0, 0, 0);
+  // Do not blow newspapers across a motorway windscreen or through a
+  // tunnel roof. Only revisit the local road list after a move or tile load.
+  let lastRoads, lastX = Infinity, lastZ = Infinity, clearRoad = false;
+  function onFastRoad(x,z) {
+    const key = (Math.floor(x/500)+200)*1000 + Math.floor(z/500)+200;
+    const roads = world?.tiles?.get(key)?.data?.roads;
+    if (roads === lastRoads && (x-lastX)**2 + (z-lastZ)**2 < 9) return clearRoad;
+    lastX=x; lastZ=z; lastRoads=roads; clearRoad=false;
+    if (!roads) return false;
+    for (const road of roads) {
+      if (road.k !== 'motorway' && road.k !== 'trunk' && !fastAt(road,x,z)) continue;
+      const p=road.p, r=(road.cw || road.w || 8)/2 + 1.5;
+      for (let i=2;i<p.length;i+=2) {
+        const dx=p[i]-p[i-2], dz=p[i+1]-p[i-1], u=x-p[i-2], v=z-p[i-1];
+        const t=Math.max(0,Math.min(1,(u*dx+v*dz)/(dx*dx+dz*dz || 1)));
+        if ((u-t*dx)**2 + (v-t*dz)**2 < r*r) { clearRoad=true; return true; }
+      }
+    }
+    return false;
+  }
   let inited = false;
   return {
     update(dt) {
       if (!car || !isFinite(car.x)) return;
-      const off = !!hidden?.();   // a Sciarra (src/sciarra/sfida.js) has its own close camera and its ring: no litter at all while it lasts
+      const off = !!hidden?.() || onFastRoad(car.x,car.z);   // a Sciarra (src/sciarra/sfida.js) has its own close camera and its ring: no litter at all while it lasts
       im.visible = !off; if (off) return;
       offshore = undefined;
       let drawn = 0;

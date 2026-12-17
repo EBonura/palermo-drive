@@ -338,6 +338,11 @@ const MAQUEDA_WHOLE = new Set(['w279881871', 'w279887030', 'w279883238']);
 // stone. Compensate for the warm render pixels in the shared atlas.
 // Keep the terracotta and raw concrete ranges separate on suburban blocks.
 const LIME = ['#e6edf4','#ced7dd','#dfdad2','#abb8b8','#f2eeeb','#e7c8ba'].map(C);
+// Pale cement, salmon render, mint and travertine seen on Via Guadagna,
+// Via Galletti and the Corso in Villabate. Compensate for the warm plaster
+// already baked into the atlas. Authored colours still take priority.
+const CONDO = ['#c1d8da','#f0f2ec','#e7b7ad','#9ebbb9','#f5dfcc','#c7c4ce','#d4dfd8'].map(C);
+const WORKS = ['#ccd4dc','#a6b6c6','#ebebe5','#9bb1b2','#ded4c8'].map(C);
 const RENDER = ['#e6e8e5','#aab4bb','#d8c9bc','#c28c74','#eee3cf','#a6aaa5'].map(C);
 const CENTRO_PLASTER = ['#ded6c9', '#cec7bc', '#f1e0bd', '#d1b69c', '#ebe7df'].map(C);
 const CANOPY_GLASS = C('#8aa1ac');   // the glass of an entrance canopy (ocanopy)
@@ -418,7 +423,7 @@ const OLD_GROUND = {
 // chemist now and then, a fruit and vegetable front on the main street. Same four kinds of street as OLD_GROUND.
 const TOWN_GROUND = {
   market: [['g_mk_a', 3], ['g_mk_b', 2], ['g_mk_c', 1.6], ['g_bottega', 1.4], ['g_garage', 1.5], ['g_door2', 1]],
-  main: [['g_garage', 2.4], ['g_shop_s', 2.2], ['g_shop_o', 1.3], ['pw_shop', 1.1], ['g_door2', 1.5], ['g_bar', 1.1], ['g_tabacchi', .5], ['g_farm', .5], ['g_pane', .5], ['g_bottega', .8], ['g_portone', .4], ['g_mk_a', .4]],
+  main: [['g_garage', 1.4], ['g_shop_s', 1.35], ['g_shop_o', 2.1], ['pw_shop', 1.55], ['g_sub', 1.3], ['g_door2', 1.5], ['g_bar', 1.1], ['g_tabacchi', .5], ['g_farm', .5], ['g_pane', .5], ['g_bottega', .8], ['g_portone', .4], ['g_mk_a', .4]],
   side: [['g_garage', 3.2], ['g_door2', 2.4], ['og_door', 1], ['g_shop_s', 1.2], ['g_bottega', .5], ['g_bar', .25], ['g_pane', .2], ['og_low', .8]],
   minor: [['g_garage', 3.6], ['g_door2', 2.8], ['og_door', 1.2], ['og_low', 1.2], ['g_shop_s', .4]],
 };
@@ -954,6 +959,14 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             addRun(lay, brk, hi);
           }
         } else if (B.ov && !B.school) for (let i = 0; i < nb; i++) addRun(B.ov.back);
+        else if (S.ind && !B.spec && !W.bl && len > 8 && stack === undefined) {
+          // Workshops front their service yards even when the road is set back.
+          const loading = Math.floor(hh(ax+12,az)*nb);
+          for (let i=0; i<nb; i++) {
+            r(); // keep the same draws as the ordinary back wall
+            addRun(i===loading && len>14 ? 'ind_roll' : 'ind_a');
+          }
+        }
         else for (let i = 0; i < nb; i++) { const q = r(); addRun(stack !== undefined ? 'blank_g' : q < 0.12 ? 'g_door2' : q < 0.25 ? 'g_win' : 'blank_g'); }
         const porch = villa && bw >= 2.65 && yg - Math.max(foot0, foot1) > 2.65 &&
           villaBays(runs, nb, kind === 'street', S === STYLES.lib, uo);
@@ -1139,6 +1152,25 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             trim(len*t, .30, .16, yg-.39, yg-.21, .96);
           }
         }
+        // Via Utveggio: folded metal hoods over loading bays. One run per
+        // frontage, with a fascia and dark underside in the existing detail mesh.
+        if (DET && S.ind && !B.spec && !W.bl && !W.canopy && !B.ov && stack === undefined &&
+            bw>3 && len>9 && yTop-Math.max(foot0,foot1)>5) {
+          let start = 0;
+          for (const run of runs) {
+            const lo = start;
+            start += run.n;
+            if (run.lay !== 'ind_roll' && run.lay !== 'ind_b') continue;
+            const a = bt(lo)+.28/len, b = bt(start)-.28/len;
+            const x=ax+dx*a, z=az+dz*a, X=ax+dx*b, Z=az+dz*b;
+            const h=yTop-(yTop-Math.max(foot0,foot1))*.23;
+            const rx=nx*1.12, rz=nz*1.12;
+            dbuf.slab(x,z,X,Z,X+rx,Z+rz,x+rx,z+rz,h,.46,-1,L.blank,stoneC);
+            dbuf.slab(x,z,X,Z,X+rx,Z+rz,x+rx,z+rz,h+.16,.98,1,L.blank,stoneC);
+            dbuf.panel(x+rx,z+rz,X+rx,Z+rz,h,h+.16,1,1,.75,1,nx,nz,L.blank,B.iron);
+            break;
+          }
+        }
         // Near-cell additions only. Hash the house independently so turning
         // detail on never changes the ground-floor layout or the next house.
         if (DET && CASSARO && kind === 'street' && !rec && (!W.bl || W.cloth) && !S.church &&
@@ -1197,7 +1229,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
               dbuf.panel(ex,ez,px,pz,y-.69,y+.11,1,1,.92,1,-ux,-uz,L[sign],white);
             }
             const point = (t,v) => [x+(X-x)*t+rx*v,y-.48*v,z+(Z-z)*t+rz*v,t,v,.64+.36*v];
-            const panels = fabric ? 1 : 6;
+            const panels = fabric || B.town ? 1 : 6;
             for (let j=0; j<panels; j++) {
               const C = j%2 ? HEM : cloth;
               const A=point(j/panels,0), Bq=point((j+1)/panels,0), D=point(j/panels,1), F=point((j+1)/panels,1);
@@ -1239,7 +1271,10 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
               const w2 = (j - i) * bw / 2 - 0.15, t = (i + j) / 2 / nb, rl1 = hh(ax * 0.7 + i * 1.9, az * 1.1 + i) < 0.8 ? B.pr[0] : B.pr[1];
               for (let f = 1; f <= nUp; f++) {
                 if (f === nUp && nUp >= 5 && hh(ax * 0.17 + i * 2.3, az * 0.41 + 7.7) < 0.35) continue;   // the top floor is often set back
-                pwBalc(t, floorBase(f), w2, B.pdp, rl1, f === 1, true, true);
+                // Glazed end bays are enclosed up to the slab above, never across a roof setback.
+                const finish = w2 >= 2.9 && f < nUp-1 ? hh(ax*1.73+i*3.7+f,az*.81+f*4.9) : 1;
+                pwBalc(t, floorBase(f), w2, B.pdp, rl1, f === 1, true, true,
+                  finish < .36 ? floorBase(f+1) + .08 : 0, finish >= .17);
               }
             }
             else if (pcol) for (let i = 0; i < nb; i++) {
@@ -1338,7 +1373,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           if (!W.bare) clut(HABIT.old, cx, cz, yt, rt, w2, dp, true, true, yFloor);
           stats.balconies++;
         }
-        function pwBalc(t, yFloor, w2, dp, rl0, top, sl0, sr0) {   // a deep post-war balcony: slab front, soffit and the floor (it was the first floor's only, but a camera above sees them all: the owner, 8 Dec 2026); rail on the front and on the sides that are not against a neighbouring balcony, 6 to 16 triangles
+        function pwBalc(t, yFloor, w2, dp, rl0, top, sl0, sr0, ceiling = 0, shade = false) {   // a deep post-war balcony: slab front, soffit and the floor (it was the first floor's only, but a camera above sees them all: the owner, 8 Dec 2026); rail on the front and on the sides that are not against a neighbouring balcony, 6 to 16 triangles
           if (pubSign(t, yFloor, w2)) return;
           if (w2 < 0.8) return;
           const cx = ax + dx * t, cz = az + dz * t, th = 0.17, yb = yFloor + 0.08, yt = yb + th, px0 = cx - ux * w2, pz0 = cz - uz * w2, px1 = cx + ux * w2, pz1 = cz + uz * w2;
@@ -1358,7 +1393,22 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           dc.r.panel(rx0, rz0, rx1, rz1, rb, rt, wu, 1, 1, 1, nx, nz, rl, rc);
           if (sl0) dc.r.panel(px0 + ux * ins, pz0 + uz * ins, rx0 + ux * ins, rz0 + uz * ins, rb, rt, du, 1, 1, 1, -ux, -uz, rl, rc);
           if (sr0) dc.r.panel(px1 - ux * ins, pz1 - uz * ins, rx1 - ux * ins, rz1 - uz * ins, rb, rt, du, 1, 1, 1, ux, uz, rl, rc);
-          clut(HABIT.pw, cx, cz, yt, rt, w2, dp, sl0, sr0, yFloor);
+          if (shade && ceiling > rt + .9) {
+            // A partially lowered roller blind, fixed under the slab above.
+            const span = Math.min(3.4,w2), side = hh(cx,cz+yt)<.5 ? -1 : 1;
+            const u = side*(w2-.2-span/2), x = cx+nx*(dp-.08)+ux*u, z = cz+nz*(dp-.08)+uz*u;
+            dbuf.panel(x-ux*span/2,z-uz*span/2,x+ux*span/2,z+uz*span/2,
+              rt+.14+.74*hh(cx+yt,cz),ceiling,1,1,.9,1,nx,nz,L.canvas_stripe,CONDO[Math.floor(hh(cx,cz)*CONDO.length)]);
+          } else if (ceiling > rt + .9) {
+            // Reuse the aluminium loggia atlas. Two opaque faces, set back
+            // behind the rail, close just one end of the balcony.
+            const side = hh(cx+yb,cz-.5*yb)<.5 ? -1 : 1;
+            const end = side*(w2-.09), inside = end-side*Math.min(3.25,w2*.93);
+            const l = Math.min(end,inside), r = Math.max(end,inside);
+            const x = cx+nx*(dp-.12), z = cz+nz*(dp-.12);
+            dbuf.panel(x+ux*l,z+uz*l,x+ux*r,z+uz*r,yt,ceiling,1,1,.88,1.08,nx,nz,L.pwd_3,white);
+            dbuf.panel(cx+ux*end,cz+uz*end,x+ux*end,z+uz*end,yt,ceiling,1,1,.74,.9,side*ux,side*uz,L.pwd_3,white);
+          } else clut(HABIT.pw, cx, cz, yt, rt, w2, dp, sl0, sr0, yFloor);
           stats.balconies++;
         }
         function balcony(t, yFloor, w2, brackets, nBr, rl0) {
@@ -1662,6 +1712,14 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         const pigment = range[Math.floor(hh(cx*.31+23,cz*.48)*range.length)];
         col.lerp(pigment, old ? .50 : S.pwf ? .64 : .44);
       }
+      if (!spec && !osm && !OV && !brick && !b.yb && !SCHOOL_IDS.has(b.id) && !isStone && !S.church && !S.ruin && !S.silo) {
+        const range = S.ind ? WORKS : Z.town || S.pwf ? CONDO : null;
+        if (range && !block?.[2]) {
+          const tone = range[Math.floor(hh(cx*.54+11,cz*.82)*range.length)];
+          col.lerp(tone,S.ind ? .82 : Z.town ? .52 : .69);
+          col.multiplyScalar(S.ind ? 1.46 : 1.38);
+        }
+      }
       const stone = new THREE.Color(1, 1, 1).lerp(col, 0.3).multiplyScalar(1.15);
       const B = {
         // Vertex shade at pavement level. Only narrow, enclosed blocks
@@ -1712,7 +1770,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             B.pr[1] = iron ? 'rail_x' : pale ? 'rail_g' : 'rail_s';
             B.slab.lerp(facadeTint(iron ? '#bbaa99' : '#f2eee3'), pale ? .86 : .48);
             B.pdp = min + (max-min) * (pale ? .94 : iron ? .42 : .73);
-            B.col.lerp(facadeTint(pale ? '#b4a99c' : iron ? '#c59270' : '#d6cbb7'), .38);
+            if (!block[2]) B.col.lerp(facadeTint(pale ? '#e9ebee' : iron ? '#dfb4a0' : '#d8d2c9'), .15);
           }
         }
       }

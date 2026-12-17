@@ -1,3 +1,4 @@
+import { crispiMedian, medianFaces } from './urban-cut.js';
 // Bridges, viaducts and tunnels of the world tiles (records `structs` of tools/structures.py, written into every tile they touch).
 //
 // What it does, per structure (one copy per id, however many tiles hold it):
@@ -18,7 +19,7 @@
 // Secret spot: LANDMARK_ZONES. Falling off the Ponte Corleone (Viale Regione Siciliana over the Oreto, next to Baby Luna) fires
 // window event 'pd-landmark' with { id: 'baby-luna-jump', x, z, fall } once per fall, and calls the listeners of onLandmarkEvent().
 import { paintMotorwayDeck } from './a19.js';
-import { finishTunnel } from './tunnel-finish.js';
+import { finishTunnel, linedBore } from './tunnel-finish.js';
 import { sliceOver } from '../core/slice.js';
 import * as THREE from 'three';
 import { Buf, hooks } from '../core/core.js';
@@ -591,6 +592,7 @@ export function registerStructs(d, key) {
     }
     if (r.k === 'b' && r.md) {   // baked (tools/bridge_profiles.py): the trench of each road under a level bridge and of the roads that join it, the embankments of a flyover's ramps
       st.cuts = []; st.fills = [];
+      st.median = crispiMedian(r);
       const lows = (r.ud || []).filter(u => u.d).concat(r.uc || []);
       lows.forEach((u, i) => {
         const P = []; for (let k = 0; k < u.d.length; k++) P.push({ x: u.p[2 * k], z: u.p[2 * k + 1], g: u.f[k], f: u.f[k] - u.d[k], t: 0 });
@@ -901,6 +903,12 @@ function addWalls(st) {
   if (!walls) return;
   const r = st.rec, p = r.p, n = p.length / 2, off = r.w / 2 - PARAPET_W * 0.5, jump = r.k === 'b' && LANDMARK_ZONES.some(z => z.jump && z.structs.includes(r.id));
   if (st.cut) addCutWalls(st, st.cut, true);
+  for(let i=1;i<(st.median?.length || 0);i++){
+    const a=st.median[i-1], b=st.median[i];
+    const edge=[a.x,a.z,b.x,b.z];
+    edge.lv=(a.y+b.y)/2;
+    walls.addSeg('s'+r.id,edge,...edge);
+  }
   for (const c of st.cuts || []) addCutWalls(st, c, false);
   for (const f of st.fills || []) addFillWalls(st, f);
   for (let k = 0; k + 1 < n; k++) {
@@ -1228,6 +1236,18 @@ function buildRoadDeck(st) {
   }
   mats();
   if (!matMetal) matMetal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.25, side: THREE.DoubleSide });
+  if (st.median?.length) {
+    const palette=['#615a51','#c5bdae','#a99f91','#ddd8c7','#edaa36'].map(c=>new THREE.Color(c));
+    medianFaces(st.median,(a,b,c,d,nx,ny,nz,color)=>{
+      // The two ramps do not descend together. Follow the carved road under
+      // each corner of the edging and lane dashes, not the central crest.
+      if (color === 3) for (const v of [a,b,c,d]) {
+        const y = rawGround(v[0],v[2]);
+        if (Number.isFinite(y)) v[1] = carve(v[0],v[2],y) + .043;
+      }
+      quad(B.metal,a,b,c,d,nx,ny,nz,palette[color]);
+    });
+  }
   const mc = B.conc.mesh(concreteMaterial()), ma = B.asph.mesh(matAsph);
   mc.geometry.setAttribute('aConc', new THREE.BufferAttribute(new Float32Array(B.conc.cc), 4));
   mc.castShadow = true; mc.receiveShadow = true; ma.receiveShadow = true;
@@ -1471,6 +1491,8 @@ function buildTunnel(st, cut = st.cut) {
   const conc = (hex) => new THREE.Color(hex).lerp(new THREE.Color(hex).offsetHSL(-0.02, -0.03, 0), h1).multiplyScalar(tone);
   const white = new THREE.Color(1, 1, 1), wallC = conc('#d6d2c8'), portC = conc('#dedad1'), capC = conc('#c8c4ba'), band = conc('#aaa69b'), ceil = conc('#9c988f'), lampC = new THREE.Color('#ffe2a8');
   const A = (q, o, y) => [q.x + q.nx * o, y, q.z + q.nz * o];
+  // Match the exposed infill between Crispi's independently meshed lanes to the road.
+  const infill = st.median?.length ? new THREE.Color(.39,.44,.5) : white;
   const rawAt = (x, z, q) => { const v = rawGround(x, z); return v === undefined ? q.g : v; };   // (a tile not loaded yet: the baked ground)
   const flat = (b, a0, a1, b1, b0, col) => quad(b, a0, a1, b1, b0, 0, 1, 0, col, [a0[0] / M, a0[2] / M, a1[0] / M, a1[2] / M, b1[0] / M, b1[2] / M, b0[0] / M, b0[2] / M]);   // (world uvs: two floors that overlap match)
   // the concrete's coordinates at every vertex of buf, in metres: [along the wall, above its foot, below its top, dirt] (the foot is 0.3 m under the road, so the road meets a wall at 0.3)
@@ -1495,10 +1517,13 @@ function buildTunnel(st, cut = st.cut) {
     const a = Q[k], b = Q[k + 1], s = seg[k];
     if (!IN(a) || !IN(b)) continue;
     const fw = s === 1 ? W + 0.05 : hw;   // (an open cutting's floor runs under its walls: where the cutting is too shallow for a wall the strip under it was a hole to the sky)
-    if (a.t && b.t) flat(road, A(a, -fw, a.f + 0.01), A(a, fw, a.f + 0.01), A(b, fw, b.f + 0.01), A(b, -fw, b.f + 0.01), white);   // the tunnel's road, covered or open
+    // The A29 lining includes a marked floor. A second, depth-biased road
+    // surface covered that paint from about 25 metres ahead of a driver.
+    if (a.t && b.t && linedBore(r)) { /* supplied by finishTunnel */ }
+    else if (a.t && b.t) flat(road, A(a, -fw, a.f + 0.01), A(a, fw, a.f + 0.01), A(b, fw, b.f + 0.01), A(b, -fw, b.f + 0.01), white);   // the tunnel's road, covered or open
     else if (s === 1) for (const [o0, o1] of [[-fw, 0], [0, fw]]) {   // the floor of a ramp's cutting, under the street layers (carved ground: what the car drives on)
       const y = (q, o0) => { const o = Math.max(-hw + 0.1, Math.min(hw - 0.1, o0)), x = q.x + q.nx * o, z = q.z + q.nz * o; return carve(x, z, rawAt(x, z, q)) - 0.02; };   // (heights from inside the cutting: past the wall the carve is the street above)
-      flat(road, A(a, o0, y(a, o0)), A(a, o1, y(a, o1)), A(b, o1, y(b, o1)), A(b, o0, y(b, o0)), white);
+      flat(road, A(a, o0, y(a, o0)), A(a, o1, y(a, o1)), A(b, o1, y(b, o1)), A(b, o0, y(b, o0)), infill);
     }
     if (s === 2) {   // covered: lining, ceiling, lamps
       for (const sg of [1, -1]) {
@@ -1527,6 +1552,20 @@ function buildTunnel(st, cut = st.cut) {
       const ha = ta - (a.f - 0.3), hb = tb - (b.f - 0.3);   // the wall's height from its foot
       cq(A(a, o, a.f - 0.3), A(b, o, b.f - 0.3), A(b, o, tb), A(a, o, ta), -nx, 0, -nz, wallC, [ua, 0, ha, 1], [ub, 0, hb, 1], [ub, hb, 0, 1], [ua, ha, 0, 1]);
       cq(A(a, o, ta), A(b, o, tb), A(b, O, tb), A(a, O, ta), 0, 1, 0, capC, [ua, TOPS, NOTOP, 0.3], [ub, TOPS, NOTOP, 0.3], [ub, TOPS + 0.5, NOTOP, 0.3], [ua, TOPS + 0.5, NOTOP, 0.3]);
+      // Deep urban cuts have a raised toe, drainage channel and a coping
+      // reveal. Fold all three into the wall's existing textured batch.
+      if (r.k === 'b' && !/^(motorway|trunk)/.test(r.hw) && hw >= 3.5 && Math.min(ha,hb)>1.6) {
+        const strip=(p,v,l,h,color,shade,up=false,top=false)=>{
+          const aa=top?ta:a.f,bb=top?tb:b.f;
+          cq(A(a,o-p*sg,aa+v),A(b,o-p*sg,bb+v),A(b,o-l*sg,bb+h),A(a,o-l*sg,aa+h),
+            up?0:-nx,up?1:0,up?0:-nz,color,[ua,1,3,.65],[ub,1,3,.65],[ub,1.3,3,.65],[ua,1.3,3,.65],shade);
+        };
+        strip(.35,-.25,.35,.22,band,.64);
+        strip(.35,.22,0,.28,capC,1,true);
+        strip(.012,.30,.012,.43,band,.41);
+        strip(.048,-.25,.048,-.16,band,.55,false,true);
+        strip(.052,-.16,.052,-.008,capC,1.12,false,true);
+      }
       const oa = ta - ga + 0.6, ob = tb - gb + 0.6;   // the outer face, from 0.6 m under the ground beside the cutting: its foot band at the ground
       cq(A(a, O, ga - 0.6), A(b, O, gb - 0.6), A(b, O, tb), A(a, O, ta), nx, 0, nz, wallC, [ua + 0.5, 0.3, oa, 0.7], [ub + 0.5, 0.3, ob, 0.7], [ub + 0.5, ob + 0.3, 0, 0.7], [ua + 0.5, oa + 0.3, 0, 0.7], 0.95);
       if (ta < ga - 0.05 || tb < gb - 0.05) cq(A(a, O, Math.min(ta, ga)), A(b, O, Math.min(tb, gb)), A(b, O, gb), A(a, O, ga), -nx, 0, -nz, wallC, [ua, 0, 0.5, 1], [ub, 0, 0.5, 1], [ub, 0.5, 0, 1], [ua, 0.5, 0, 1], 0.9);   // an abutment's top is under the girders, below the ground behind it: the earth's face over it, or the strip beside a narrow deck was open
@@ -1581,7 +1620,7 @@ function buildTunnel(st, cut = st.cut) {
   const mt = buf.mesh(concreteMaterial()), mr = road.mesh(matAsph); mt.castShadow = true; mt.receiveShadow = true; mr.receiveShadow = true;
   mt.geometry.setAttribute('aConc', new THREE.BufferAttribute(new Float32Array(cc), 4));
   g.add(mt, mr);
-  if (r.id === 't33848520' || r.id === 't33848517') finishTunnel(g, cut, r);
+  if (linedBore(r)) finishTunnel(g, cut, r);
   else if (lamps.p.length) g.add(lamps.mesh(matLamp));
   return g;
 }

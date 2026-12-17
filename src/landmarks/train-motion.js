@@ -27,15 +27,22 @@ export function timetable(path,count=3){
   return {distances,points,period,legs,end};
 }
 
+// Integrate smoothstep velocity. Zero acceleration at both ends of the
+// ramp, with the same braking distance and timetable as a linear ramp.
+function rampDistance(t,ramp,v){
+  const u=t/ramp;
+  return v*ramp*u*u*u*(1-.5*u);
+}
+
 export function positionAt(route,time){
   const t=time%route.period;
   let i=route.legs.length-1;
   while(i&&route.legs[i].start>t)i--;
-  const {a,b,ramp,v,duration,start,accel,sign}=route.legs[i];
+  const {a,b,ramp,v,duration,start,sign}=route.legs[i];
   const u=t-start, left=duration-u;
   if(left<=0)return b;
-  if(u<ramp)return a+sign*.5*accel*u*u;
-  if(left<ramp)return b-sign*.5*accel*left*left;
+  if(u<ramp)return a+sign*rampDistance(u,ramp,v);
+  if(left<ramp)return b-sign*rampDistance(left,ramp,v);
   return a+sign*v*(u-ramp*.5);
 }
 
@@ -49,4 +56,13 @@ export function railPoint({distances,points},d,out){
   out.x=points[i][0]+f*(points[j][0]-points[i][0]);
   out.z=points[i][1]+f*(points[j][1]-points[i][1]);
   return out;
+}
+
+// The driver changes cabs halfway through each terminal dwell.
+export function forwardAt(route,time){
+  const {legs,period}=route;
+  const outbound=legs[legs.length/2-1], inbound=legs.at(-1);
+  const t=time%period;
+  return t<(outbound.start+outbound.duration+legs[legs.length/2].start)/2 ||
+    t>=(inbound.start+inbound.duration+period)/2;
 }

@@ -2538,6 +2538,9 @@ function* generate(S, BUD) {
   const plantColour=new THREE.Color();
   const spr = (kind,x,z,k,t1,t2,t3,tan) => {
     if (shore(x,z) || weedCleared(x,z)) return;
+    // Scatter can drift across a kerb from the source plot. Keep planted
+    // verges, but leave driveways and paved shop thresholds clear.
+    if (asphalt(x,z) || paving(x,z)) return;
     const [column,row,size]=SPRITES[kind];
     // The wide, rigid pads cannot fold through railings like grass.
     // Test once at placement against the whole camera-facing card.
