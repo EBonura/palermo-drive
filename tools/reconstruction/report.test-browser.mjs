@@ -21,10 +21,21 @@ try {
        await Promise.all([...document.images].map(img=>img.decode()));
        if(document.body.scrollWidth>innerWidth)throw Error('Overflow '+select.value);
      }
+     for(const btn of document.querySelectorAll('#picks button')){
+       btn.click();
+       if(btn.getAttribute('aria-pressed')!=='true' || location.hash!=='#'+btn.dataset.id ||
+          document.querySelector('#after').src!==btn.querySelector('img').src)throw Error('Wrong preview '+btn.dataset.id);
+     }
+     const slider=document.querySelector('#slider');
+     slider.value='73';slider.dispatchEvent(new Event('input'));
+     if(slider.parentNode.style.getPropertyValue('--split')!=='73%')throw Error('Wipe');
      document.querySelector('circle').dispatchEvent(new MouseEvent('click'));
      if(select.selectedIndex!==0)throw Error('Map link');
      return select.options.length;
    });
+   assert.deepEqual(errors,[]);
+   await page.reload();
+   assert.equal(await page.$eval('#choice',e=>e.selectedIndex),0);
    assert.deepEqual(errors,[]);
    console.log(width,count,'locations OK');
  }

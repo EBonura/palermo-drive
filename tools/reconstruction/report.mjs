@@ -35,8 +35,10 @@ const cells=Object.entries(facadeBlocks).map(([key,[,pct,rgb]])=>{
 let template=fs.readFileSync(new URL('./report.html',import.meta.url),'utf8');
 // A second review can compare local iterations without mislabelling a
 // development build as the public staging site.
-if(process.argv.includes('--local-pair')){
+const localPair=process.argv.includes('--local-pair');
+if(localPair){
   template=template.replaceAll('Before · staging','Before · previous local build')
+    .replaceAll('Staging view','Previous local build')
     .replaceAll('After · local','After · new local build')
     .replaceAll('Staging →','Previous local →')
     .replaceAll('staging repeat','baseline repeat')
@@ -45,6 +47,6 @@ if(process.argv.includes('--local-pair')){
 }
 const testNote=fs.existsSync(path.join(results,'test-note.txt'))
   ? fs.readFileSync(path.join(results,'test-note.txt'),'utf8').trim() : '';
-const json=JSON.stringify({rows,cells,geo,tests,testNote}).replaceAll('<','\\u003c');
+const json=JSON.stringify({rows,cells,geo,tests,testNote,localPair}).replaceAll('<','\\u003c');
 fs.writeFileSync(path.join(dir,'index.html'),template.replace('/*DATA*/',()=>json));
 console.log(rows.length,'paired views,',tests.length,'drives');
