@@ -141,9 +141,19 @@ html.pd-gp #sp-bag[data-hold]:not([data-hold=""])::after {
   .pd-hubbar .pd-hubtabs button span { font-size:10px }
 }
 
-#sp-timers .sp-life { display:flex; align-items:center; gap:.35em; color:#fff; font-variant-numeric:tabular-nums }
-.sp-life strong, #spisa .sp-hp { color:#ff90ac }
-.sp-life i { width:clamp(32px,5vw,72px); height:5px; border-radius:6px; background:linear-gradient(to right,#ff739c calc(100% * var(--life)),#ffffff35 0) }
+/* One instrument cluster. Share the existing lower row while driving. */
+#hud .hz-gauges #sp-life:not([hidden]) {
+  display:flex; position:absolute; align-items:center; gap:4px; left:16px; right:16px; bottom:8px;
+  height:6px; padding:0; background:none; pointer-events:none; color:white;
+  font:700 12px/1 var(--pd-cond); font-variant-numeric:tabular-nums;
+}
+#sp-life strong, #spisa .sp-hp { color:#ff90ac }
+#sp-life i { flex:1; height:100%; border-radius:5px; background:linear-gradient(to right,#ff739c calc(100% * var(--life)),#ffffff35 0) }
+html.touch #hud .hz-gauges #sp-life:not([hidden]) { left:12px; right:12px; bottom:6px; height:5px; font-size:11px }
+#hud .hz-gauges:has(.nosbar:not([hidden])) #sp-life:not([hidden]) { right:53% }
+#hud .hz-gauges:has(#sp-life:not([hidden])) .nosbar { left:51%; gap:4px }
+#hud .hz-gauges:has(.nosbar.over:not([hidden])) #sp-life:not([hidden]) { bottom:18px }
+html.touch #hud .hz-gauges:has(.nosbar.over:not([hidden])) #sp-life:not([hidden]) { bottom:15px }
 #spisa .sp-hp { flex:none; font:700 clamp(13px,2.1vw,19px)/1 var(--pd-cond); white-space:nowrap }
 .pd-brow2 .pd-btile { flex-direction:column; gap:3px; font-size:13px; letter-spacing:.045em }
 #pd-ui #spisa header [data-do=back] { position:static; flex:none; width:auto; min-width:38px; min-height:38px; font-size:1.65em; padding:0 8px }

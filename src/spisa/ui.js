@@ -35,6 +35,12 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
   const timers = document.createElement('div');
   timers.id = 'sp-timers';
   trigger.after(timers);
+  const life = document.createElement('div');
+  life.id = 'sp-life';
+  life.hidden = true;
+  life.setAttribute('role','meter');
+  life.innerHTML = '<strong aria-hidden="true">♥</strong><span></span><i></i>';
+  zone('gauges').appendChild(life);
   const counter = document.createElement('button');
   counter.id = 'sp-vendor';
   counter.hidden = true;
@@ -57,7 +63,12 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
     trigger.querySelector('span').textContent = time;
     trigger.setAttribute('aria-label',title()+' '+time);
     trigger.title = title()+' (I)';
-    const chips = ['<div class="sp-life" aria-label="'+T('Vita','Health')+' '+current+'/'+max+'"><strong>♥</strong> '+current+'/'+max+'<i style="--life:'+current/max+'"></i></div>'];
+    life.setAttribute('aria-label', T('Vita','Health'));
+    life.setAttribute('aria-valuemax', max);
+    life.setAttribute('aria-valuenow', current);
+    life.querySelector('span').textContent = current;
+    life.style.setProperty('--life', current / max);
+    const chips = [];
     if (panza>0 && seconds>0) chips.push(T('Panza china','Full belly')+' <b>+'+panza+'</b> '+clock(seconds));
     if (drinks>0) chips.push(T('Bicchieri','Drinks')+' <em aria-label="'+drinks+'/6">'+'<i></i>'.repeat(drinks)+'<u></u>'.repeat(Math.max(0,6-drinks))+'</em>');
     if (slow>0) chips.push(T('Abbuffatu','Stuffed')+' <b>−10%</b> '+clock(slow));
@@ -69,7 +80,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
   function update(v,visible,drink=false,preview=null) {
     const offer=v || preview;
     const show = visible && !mode;
-    if (trigger.hidden === !!show) timers.hidden = trigger.hidden = !show;
+    if (trigger.hidden === !!show) life.hidden = timers.hidden = trigger.hidden = !show;
     if (counter.hidden === !!(show && offer)) counter.hidden = !(show && offer);
     if (nearby?.id !== v?.id || drinking !== drink || previewId !== preview?.id) {
       previewId=preview?.id;
@@ -153,7 +164,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
     mode = next; pos = 0; warning = ''; cart = {};
     list = shop ? vendor.items : spisa.stock();
     if (quick) list = list.slice(0,4);
-    counter.hidden = trigger.hidden = timers.hidden = true;
+    counter.hidden = trigger.hidden = life.hidden = timers.hidden = true;
     const heading = shop ? safe(vendor.name) : quick ? title() : full();
     const note = shop ? safe(shopNote()) : list.length ? inventoryNote(quick) : '';
     const controls = !list.length ? '' : shop ? '↑↓ '+T('Scegli','Select')+'　←→ '+T('Quantità','Quantity') :
