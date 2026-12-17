@@ -781,12 +781,12 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         F.g0 += Math.max(-.5, Math.min(.5, target - F.g0));
     }
     if (villa || hillside) fitVillaFloors(F, yTop - lo, grade - lo);
-    let yg = lo + F.g0;
-    if (yg < hi + 1.6 && F.nUp > 0) yg = Math.min(hi + 1.6, yTop - 1);
-    const nUp = F.nUp, fh = nUp ? (yTop - yg) / nUp : 0;
+    let defaultGround = lo + F.g0;
+    if (defaultGround < hi + 1.6 && F.nUp > 0) defaultGround = Math.min(hi + 1.6, yTop - 1);
+    const nUp = F.nUp, defaultPitch = nUp ? (yTop - defaultGround) / nUp : 0;
     const hasNob = (S.nobile || sp.nobH) && nUp > 0;
-    const fh1 = hasNob ? Math.min(sp.nobH || fh, yTop - yg) : fh, fhU = nUp > 1 && hasNob ? (yTop - yg - fh1) / (nUp - 1) : fh;
-    const floorBase = f => yg + (f === 1 ? 0 : (hasNob ? fh1 + (f - 2) * fhU : (f - 1) * fh));
+    const fh1 = hasNob ? Math.min(sp.nobH || defaultPitch, yTop - defaultGround) : defaultPitch, fhU = nUp > 1 && hasNob ? (yTop - defaultGround - fh1) / (nUp - 1) : defaultPitch;
+    const defaultFloor = f => defaultGround + (f === 1 ? 0 : (hasNob ? fh1 + (f - 2) * fhU : (f - 1) * defaultPitch));
     // footprint edge lookup for per-wall specs (matches collinear edges of the building's own outline)
     const bpEdge = (ax, az, bx, bz) => {
       const P = B.bp; if (!P) return null;
@@ -833,6 +833,14 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         bm = bpEdge(ax, az, bx, bz);
         if (bm) { const w = B.spec.walls[bm.i]; if (w) W = { ...sp, ...w }; }
       }
+      // A sloping block may have its high corner more than ten metres
+      // above the street entrance. For a surveyed facade fit the floors
+      // to this edge alone, preserving the common roof and street grade.
+      const localFloors = W.streetFloors && stack === undefined && (kind === 'street' || kind === 'back');
+      const yg = localFloors ? Math.max(foot0, foot1) + 3.4 : defaultGround;
+      const nUp = localFloors ? W.streetFloors - 1 : F.nUp;
+      const fh = localFloors ? (yTop - yg) / nUp : defaultPitch;
+      const floorBase = localFloors ? f => yg + (f - 1) * fh : defaultFloor;
       if ((kind === 'party' && !S.silo || len < 2.6 && !S.silo) && S.church && yTop - Math.min(foot0, foot1) > 12) {   // a church wall nobody fronts: pilastered nave wall with the cornice and the clerestory window at the top (it is what shows over the roofs round it)
         const yc = yTop - 6.4, lo = Math.min(foot0, foot1);
         strip(0, 1, foot0, foot1, yc, yc, 0, (yc - lo) / 6.4, L.ch_mid, 0.72, 0.97, 0, len / 5);
@@ -1251,7 +1259,11 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             const k0 = q.k ? q.k[0] : 0, k1 = q.k ? q.k[1] : nb, rl = q.rail || rail, dp = q.dp || 0.62;
             for (let f = q.f[0]; f <= Math.min(q.f[1], nUp); f++) {
               const base = floorBase(f) + (q.rise ?? 0);
-              if (q.run) { const w2 = (k1 - k0) * bw / 2 - 0.25; obalc((2 * nb - k0 - k1) / (2 * nb), base, w2, Math.max(1, Math.round(w2 / 1.1)), rl, dp); }
+              if (q.run) {
+                const w2 = (k1 - k0) * bw / 2 - 0.25, t = (2 * nb - k0 - k1) / (2 * nb);
+                if (localFloors && S.pwf) pwBalc(t, base, w2, dp, rl, f === 1, true, true);
+                else obalc(t, base, w2, Math.max(1, Math.round(w2 / 1.1)), rl, dp);
+              }
               else for (let k = k0; k < k1; k++) obalc((nb - k - 0.5) / nb, base, q.w ?? Math.min(1.55, bw * 0.4), 1, rl, dp);
             }
           }

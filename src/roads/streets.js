@@ -264,7 +264,10 @@ function layerMaterial(layer, offset, gardens) {
   const tex = { asphalt: TEX.asphalt, paving: TEX.balate, raised: TEX.sidewalk, median: TEX.median, green: TEX.grass, sand: TEX.sand, verge: TEX.verge, yard: TEX.yard }[layer];
   mat = layer === 'water'
     ? new THREE.MeshStandardMaterial({ color: '#2a6f8c', roughness: 0.1 })
-    : new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: layer === 'asphalt' ? 0.85 : 0.95 });
+    : new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: layer === 'asphalt' ? 0.77 : 0.95 });
+  // Sunlit asphalt still reads grey beside warm paving. Keep the ortho
+  // variation, and the balate and footway materials on their own palettes.
+  if (layer === 'asphalt') mat.color.setRGB(.77, .81, .88);
   if (layer === 'yard') mat.color.setRGB(1.34, 1.32, 1.27);   // the texture is drawn dark so it can hold dark cracks; this brings the dust and asphalt to the grey of the photos
   if (masked) gardenPatch(mat, TEX.grass);   // Mondello's villa yards are gardens, see src/city/gardens.js
   if (['asphalt', 'paving', 'raised'].includes(layer)) mat.userData.cassaro = layer;
@@ -342,7 +345,7 @@ export function* streetsIter(streets, group, opts = {}) {
         const ga = GROUND(a[0], a[1]), gb = GROUND(b[0], b[1]);
         if (Math.abs(ga - gb) > 1.2 && Math.abs(ga - gb) > len * 0.6) continue;   // a kerb that crosses the wall of a cutting: one end on the street, one on the trench floor, it stood as a pale blade up the wall
         const A0 = [a[0], ga, a[1]], B0 = [b[0], gb, b[1]], A1 = [a[0], ga + CURB + 0.005, a[1]], B1 = [b[0], gb + CURB + 0.005, b[1]];
-        [[A0, ua, 1], [B0, ub, 1], [A1, ua, 0.5], [B0, ub, 1], [B1, ub, 0.5], [A1, ua, 0.5]].forEach(([q, u, w]) => curb.v(q[0], q[1], q[2], nx, 0, nz, stone, u, w, 0.8));
+        [[A0, ua, 1], [B0, ub, 1], [A1, ua, 0.5], [B0, ub, 1], [B1, ub, 0.5], [A1, ua, 0.5]].forEach(([q, u, w]) => curb.v(q[0], q[1], q[2], nx, 0, nz, stone, u, w, w === 1 ? .39 : .79));
         const Ai = [a[0] - nx * TOP, ga + CURB + 0.005, a[1] - nz * TOP], Bi = [b[0] - nx * TOP, gb + CURB + 0.005, b[1] - nz * TOP];
         [[A1, ua, 0.5], [B1, ub, 0.5], [Ai, ua, 0], [B1, ub, 0.5], [Bi, ub, 0], [Ai, ua, 0]].forEach(([q, u, w]) => curb.v(q[0], q[1], q[2], 0, 1, 0, stone, u, w));
       }
@@ -501,7 +504,12 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     for (const p of corners) {
       P.push(...p);
       N.push(0, 1, 0);
-      Cc.push(color.r * shade, color.g * shade, color.b * shade);
+      // Fade ordinary lane paint at existing vertices. Stable world-space
+      // values keep shared ends continuous and leave reserved lanes alone.
+      const wear = color === PAINT && hw <= .095 ? .62 + .26 * ((Math.imul(Math.floor(p[0]*2), 73856093) ^
+        Math.imul(Math.floor(p[2]*2), 19349663)) >>> 0) / 4294967296 : 1;
+      const k = shade * wear;
+      Cc.push(color.r * k, color.g * k, color.b * k);
     }
     indices.push(i, i+1, i+2, i, i+2, i+3);
   });
@@ -707,7 +715,7 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
       line(0.25, 'dash', 0.075); line(0.75, 'dash', 0.075);
     } else if (r.n === 'Via Principe di Scalea' && r.p[1] < -9000 && r.p[1] > -9300) {
       // Twin lines along the villas, one stripe more weathered.
-      line(0.5, 'solid', 0.065, false, 0.15, 0.58);
+      line(0.5, 'solid', 0.065, false, 0.15, 0.46);
       line(0.5, 'solid', 0.065, false, -0.15, 0.8);
     } else {
       line(0.5, 'centre', 0.075);   // two lanes: dashed white centre line, solid on the way to a junction

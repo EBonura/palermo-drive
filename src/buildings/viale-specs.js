@@ -27,10 +27,27 @@ specs.w279171851 = vialeBlock(3, '#efdcb8', 'rail_c', 1.3);
 function apartment(col, contFloors) {
   return {style:'pw', col, grime:.14, balc:'cont', contFloors, rail:'rail_g', bay:3.6};
 }
-// Via Guadagna, 1464406538478166
-specs['r1223071.0'] = apartment('#e4d4b3', 8);
-specs.w81202144 = apartment('#dfc8ab', 8);
-specs['r1223075.0'] = apartment('#dcb6a1', 8);
+// Via Guadagna, 1464406538478166. The left frontage is set back
+// behind parking, with pairs of short balconies and enclosed verandas.
+// Long iron rails wrap the corner opposite. Counts and offsets estimated.
+function guadagna(bays, spans, ground, rail='rail_a') {
+  return { bays, streetFloors:10, balc:'none', bl:{ ground, up:['pww','pwd','pww'] },
+    bal: spans.map(([a,b],i)=>({ k:[a,b], f:[1,9], run:true, dp:i%2?1.05:1.4, rail:i%3===1?'rail_g':rail })) };
+}
+const garages=['g_garage','g_garage','g_lobby','g_win'];
+const entries=['g_lobby','g_win','g_garage','g_door2','g_win'];
+specs['r1223071.0'] = {...apartment('#e4d4b3',8), floors:8, walls:{
+  1:guadagna(6,[[0,2],[3,5]],entries),
+  2:guadagna(7,[[0,2],[3,4],[5,7]],entries),
+  3:guadagna(16,[[0,3],[4,6],[7,9],[10,12],[13,16]],garages)
+}};
+specs.w81202144 = {...apartment('#dfc8ab',8), floors:9, walls:{
+  30:guadagna(12,[[0,4],[5,8],[9,12]],garages)
+}};
+specs['r1223075.0'] = {...apartment('#dcb6a1',8), walls:{
+  4:{...guadagna(9,[[0,5],[7,9]],garages),streetFloors:9},
+  7:{...guadagna(11,[[0,3],[4,7],[8,11]],entries),streetFloors:9}
+}};
 // Via dell’Orsa Maggiore, 1137241550078849
 specs.w80762333 = apartment('#c9c6bc', 6);
 specs.w80762313 = {style:'pw', col:'#c77a55'};

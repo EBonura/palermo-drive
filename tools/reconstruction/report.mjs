@@ -32,7 +32,17 @@ if(fs.existsSync(path.join(results,'candidate.json'))){
 const cells=Object.entries(facadeBlocks).map(([key,[,pct,rgb]])=>{
  const x=Math.round(+key/256);return [x,+key-x*256,pct,!!rgb];
 });
-const template=fs.readFileSync(new URL('./report.html',import.meta.url),'utf8');
+let template=fs.readFileSync(new URL('./report.html',import.meta.url),'utf8');
+// A second review can compare local iterations without mislabelling a
+// development build as the public staging site.
+if(process.argv.includes('--local-pair')){
+  template=template.replaceAll('Before · staging','Before · previous local build')
+    .replaceAll('After · local','After · new local build')
+    .replaceAll('Staging →','Previous local →')
+    .replaceAll('staging repeat','baseline repeat')
+    .replaceAll('unchanged staging build','unchanged baseline')
+    .replaceAll('Reveal staging','Reveal previous build');
+}
 const json=JSON.stringify({rows,cells,geo,tests}).replaceAll('<','\\u003c');
 fs.writeFileSync(path.join(dir,'index.html'),template.replace('/*DATA*/',()=>json));
 console.log(rows.length,'paired views,',tests.length,'drives');

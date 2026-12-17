@@ -4835,11 +4835,12 @@ function* generate(S, BUD) {
         }
       }
       const rs = rng(S.seed3 + 8765), gardenRand = (a, b) => a + rs() * (b - a);
+      const canopyShade = C('#d1ddc9');
       yield* scaleaGardens(S, nearRoad, gardenRand, BUD, (x, z, kind, size) => {
         if (!inBounds(x, z) || paving(x, z) || nearRoad(x, z, 6) || nearWall(x, z, 2) ||
             nearFence(x, z, 1.1) || nearJunction(x, z, 9) || hushed(x, z) ||
             treePts.some(q => hyp2(q[0] - x, q[1] - z) < 3.6)) return false;
-        if (!placeTree(x, z, kind, size, null, false, gardenRand)) return false;
+        if (!placeTree(x, z, kind, size, canopyShade, false, gardenRand)) return false;
         gn++;
         return true;
       });

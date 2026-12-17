@@ -13,6 +13,17 @@
 //   walls[i].canopy: { k: [first bay, last bay + 1] (may be fractional), dy?: m above the first floor line (negative: below), dp?: depth m }   a glazed entrance canopy as geometry
 //   src: photo source note (not used by the game)
 export default {
+  // Via Roma at Via Giovanni da Procida, Mapillary 2098460533640389.
+  // Tall restrained palazzi opposite the rotunda. Preserve the surveyed
+  // roofs and the storey counts from OSM rather than adding apartment rows.
+  'r4779697.0': {style:'n19', floors:4, g0:5.4, bay:3.9, stone:false, nob:'bar_nob_seg', up:'n19_up_b', ground:'rustic', balc:'nobile', rail:'rail_b', corn:.57, grime:.12},
+  w279882967: {style:'n19', floors:5, g0:5.6, bay:4, stone:false, nob:'bar_nob_tri', up:'n19_up_b', ground:'rustic', balc:'nobile', rail:'rail_a', corn:.65, grime:.15},
+  w279883938: {style:'n19', floors:7, g0:4.35, bay:4.3, stone:false, ground:'shops', balc:'alt', rail:'rail_b', corn:.47, grime:.13},
+  // Across the side street the low, weathered stone bays have tall portals
+  // and narrow iron balconies. Only dress the edges facing the junction.
+  w279883618: {style:'bar', stone:true, grime:.43, walls:{16:{bays:3, ground:'mixed', portal:{bay:1}, balc:'every', rail:'rail_b'}}},
+  w279885659: {style:'res', grime:.39, walls:{3:{bays:3, ground:'rustic', portal:{bay:1}, balc:'every', rail:'rail_a'}}},
+  w279885889: {style:'bar', stone:true, grime:.35, walls:{2:{bays:3, ground:'mixed', portal:{bay:0}, balc:'alt', rail:'rail_b'}}},
   // University campus, Viale delle Scienze: the fronts of src/buildings/uni-facades.js, from street-level photos (reference only). A `bl` at the top level of a spec dresses every wall of the building.
   // Edifici 3, 5 and the mensa have no usable photo of their fronts and keep the district's look.
   'w44331864': { name: 'Residenza universitaria', style: 'pw', balc: 'none', ground: 'blind', floors: 7, g0: 3.6, bay: 5.0, corn: 0.1, col: '#ebe8e0', grime: 0.15, bl: { ground: ['un_res_g'], up: ['un_res'] }, walls: { 3: { bl: { ground: ['un_res_end'], up: ['un_res_end'] } }, 6: { bl: { ground: ['un_res_end'], up: ['un_res_end'] } } } },

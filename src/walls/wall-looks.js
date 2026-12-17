@@ -77,7 +77,8 @@ import { SUD2_STRETCHES, SUD2_AREAS } from './wall-looks-sud2.js';
 import { HILLS_STRETCHES, HILLS_AREAS } from './wall-looks-hills.js';
 import './wall-looks-pins-nord.js';
 import { PORTO_AREAS } from './wall-looks-porto.js';
-STRETCHES.push(...SUD2_STRETCHES, ...HILLS_STRETCHES);
+import { SCALEA_STRETCHES } from './scalea-walls.js';
+STRETCHES.push(...SUD2_STRETCHES, ...HILLS_STRETCHES, ...SCALEA_STRETCHES);
 const TOL = 0.8;   // a piece belongs to a line when both its ends are this close to it (so a wall that only meets the line does not)
 for (const s of STRETCHES) {
   const xs = s.line.filter((v, i) => !(i % 2)), zs = s.line.filter((v, i) => i % 2);
