@@ -213,7 +213,10 @@ function awning(pair, hem = null) {   // striped canopy, sloping from the back (
     // One continuous printed strip in place of ten slats. The lamps sit in front.
     g.tile = T.HEM + hem;
     g.face(WHITE, [[-1.3,yf,zf],[1.3,yf,zf],[1.3,yf-.24,zf-.02],[-1.3,yf-.24,zf-.02]]);
+    // A plain inner fold stops the lettering reading backwards from
+    // underneath the stall. Both sides still share one instanced draw.
     g.tile = T.CANVAS;
+    g.face(ca, [[-1.3,yf,zf-.012],[1.3,yf,zf-.012],[1.3,yf-.24,zf-.032],[-1.3,yf-.24,zf-.032]], .82);
   }
   g.face(ca, [[-W / 2, yb, zb], [-W / 2, yf, zf], [-W / 2, yb - 0.3, zb]], 0.6); g.face(ca, [[W / 2, yb, zb], [W / 2, yb - 0.3, zb], [W / 2, yf, zf]], 0.6);
   return g.geo();

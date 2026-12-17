@@ -12,7 +12,7 @@ registerHooks({
 });
 
 const THREE = await import(threeUrl.href);
-const { marketModels } = await import('../../src/streetlife/market-models.js');
+const { marketCloth, marketModels } = await import('../../src/streetlife/market-models.js');
 const { MARKETS } = await import('../../src/streetlife/markets-data.js');
 const { bodies, parts } = marketModels();
 function check(geo) {
@@ -48,3 +48,18 @@ for (const [kind,body] of bodies.entries()) {
 assert.ok(after<before);
 for(const geo of [parts.tarp,parts.bulbs,parts.crates,...parts.aw])check(geo);
 console.log('Market body triangles across authored placements',{before,after});
+
+let printed = 0;
+for (const m of MARKETS) {
+  const cloth = marketCloth(m.id, parts.aw);
+  if (!['capo','ballaro','vucciria'].includes(m.id)) {
+    assert.equal(cloth, parts.aw);
+    continue;
+  }
+  assert.notEqual(cloth[1], parts.aw[1]);
+  assert.equal(check(cloth[1]), 26); // striped roof, two sides, print and lining
+  assert.ok(check(cloth[1]) < check(parts.aw[1]));
+  printed += m.s.filter(s => s[4] === 1).length;
+}
+assert.ok(printed > 0);
+console.log('Printed awnings', printed);
