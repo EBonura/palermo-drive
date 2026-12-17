@@ -8,6 +8,8 @@ export const TREE_CLEAR = [
   [704, -168, 16],   // and the second one
   [279.5, 526.8, 3.6],   // the mouth of the Arco di Cutò (src/landmarks/lmc-cuto.js): the OSM palm of the palace courtyard is mapped 4 m out in the street, and the bollards would stand across the way in
   [-1767, -4038, 4.5],   // where the access road of the Stadio Renzo Barbera (the way in to its main entrance, src/landmarks/lmc-a.js) crosses the pavement of Viale del Fante
+  // The tall point on Guadagna renders as a giant palm through the balconies (zs22).
+  [449,1477,1.2],
   // Via Villagrazia to Via Altofonte, Mapillary 160753756050074.
   // The pavement runs directly along the balconies, without a tree row.
   [-2845,4730,11], [-2852,4744,11], [-2859,4758,11], [-2866,4772,11],

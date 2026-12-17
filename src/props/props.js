@@ -1,3 +1,4 @@
+import { surveyParking } from './survey-parking.js';
 import { surveyCanopy, fitSurveyTree } from './survey-canopy.js';
 import { facesForoMedian, isForoRow, foroPalm, furnishForoRow } from './foro-street.js';
 import { scaleaGardens } from './scalea.js';
@@ -3611,6 +3612,27 @@ function* generate(S, BUD) {
           (model !== 'smart' && placeCar(bay.x, bay.z, bay.hx * direction, bay.hz * direction, 'smart', paintBy('smart', random(), random()), inset, bay))) bayCars++;   // a bay too short for the first pick takes a small car
     }
     stats.cars_signage_bays = bayCars;
+    // Reserve the photographed rows after mapped bays, before random fill.
+    // Keep both the tile cap and the through-lane clearance of ordinary cars.
+    let surveyCars = 0;
+    for (const {x,z,nx,nz,hx,hz} of surveyParking(S.roads,S.x0,S.z0)) {
+      if (carCount >= PK_CAP || surveyCars >= 6) break;
+      if (BUD.over()) yield;
+      const e = kerbDistance([x,z],nx,nz);
+      if (e < 2.7) continue;
+      const other = march(x,z,-nx,-nz,9,road);
+      const random = rng(Math.imul(Math.round(x*131+z*257+nx*3547),0x9e3779b1));
+      const model = random()<.45 ? 'punto' : 'panda', {L,W} = SPECS[model];
+      const paint = paintBy(model,random(),random());
+      for (const inset of [.28,.68]) {
+        // Allow the same setback on the other side, plus a clear lane.
+        if (e + other < 2.7 + 2*(W+inset)) break;
+        const d = e - W/2 - inset, px=x+nx*d, pz=z+nz*d;
+        if (!inBounds(px,pz) || blocked(px,pz,hx,hz,L)) continue;
+        if (placeCar(px,pz,hx,hz,model,paint,.15)) { surveyCars++; break; }
+      }
+    }
+    stats.cars_survey = surveyCars;
     // The tile's budget (PK_CAP) used to be spent in the order the roads come in the tile, so in a dense tile the last streets got no car at all (zs22: the cap of 900
     // was reached at road 84 of 92 and both kerbs of Via Guadagna stayed empty). A first pass adds up what the streets would ask for (occupancy x kerb length / a car's
     // pitch, both sides where the mapped carriageway is wide enough, PK_YIELD of the slots ending up as cars) and, when that is over the budget, every street's occupancy
@@ -4014,10 +4036,13 @@ function* generate(S, BUD) {
     }
     // Scooters at the foot of the rounded shopfront, off the crossing.
     for (let i = 0; i < 3; i++) {
-      const x = 264.7 + i * .82, z = 91.8 - i * .46;
+      const x = 263.62 + i * 1.12, z = 91.8 - i * .39, rot = -.55 + i*.09;
+      const dx = Math.sin(rot)*.8, dz = Math.cos(rot)*.8;
       if (!inBounds(x,z) || inB(x,z) || road(x,z) || occHit(x,z,.42)) continue;
-      put('scooter', x, gy(x,z), z, -.25 + i * .22, 1, C(['#343434','#37566d','#6a2721'][i]));
-      occAdd(x,z,.43);
+      if (!wallClear(x+dx,z+dz,.29) || !wallClear(x-dx,z-dz,.29) ||
+          occHit(x+dx,z+dz,.27) || occHit(x-dx,z-dz,.27) || onCrossing?.(x,z)) continue;
+      put('scooter', x, gy(x,z), z, rot, 1, C(['#343434','#37566d','#6a2721'][i]));
+      occAdd(x,z,.43); occAdd(x+dx,z+dz,.27); occAdd(x-dx,z-dz,.27);
     }
     // Via Roma and Libertà have small litter baskets on the pavement,
     // clear of crossings. Keep the mapped ones and fill gaps near stops.
@@ -5153,7 +5178,8 @@ function* generate(S, BUD) {
         if (!(r.k === 'residential' || r.k === 'tertiary' || r.k === 'secondary' || r.k === 'unclassified' || r.k === 'living_street') || r.br || r.tn || r.j === 'roundabout' || r.p.length < 4) continue;
         if ((r.ms || 0) >= 60 || /Regione Siciliana/.test(r.n || '') || isFastRoad(r)) continue;
         const p = pairs(r.p), mid = p[p.length >> 1];
-        if (hyp2(mid[0], mid[1]) < 1100 || pspot(p[0][0], p[0][1], 21) > 0.5 || builtUp(mid[0], mid[1]) < 0.6) continue;   // (not in the walled town: its lamps are on brackets on the walls)
+        const guadagna = r.n === 'Via Guadagna' && mid[1] > 1410 && mid[1] < 1525;
+        if (!guadagna && (hyp2(mid[0], mid[1]) < 1100 || pspot(p[0][0], p[0][1], 21) > 0.5 || builtUp(mid[0], mid[1]) < 0.6)) continue;   // (not in the walled town: its lamps are on brackets on the walls)
         if (BUD.over()) yield;
         for (let i = 0; i < p.length - 1 && nc < CAT_CAP; i++) {
           const a = p[i], b = p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = hyp2(dx, dz); if (L2 < 10) continue;

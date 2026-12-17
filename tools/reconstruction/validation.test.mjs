@@ -1,3 +1,4 @@
+import {surveyParking} from '../../src/props/survey-parking.js';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,4 +38,21 @@ test('Regina Elena matches three unspeciated trees in the source tile',()=>{
   });
   assert.deepEqual(trees.map(t=>t.kind),['palm_date_b','holm','holm']);
   assert.equal(surveyCanopy(-2874.4,-9284.2),null);
+});
+
+test('Guadagna survey uses the one-way road on both tiles and respects explicit parking tags',()=>{
+  for (const z0 of [1000,1500]) {
+    const {roads}=JSON.parse(readFileSync(new URL('../../world/tiles/0_'+z0/500+'.json',import.meta.url)));
+    const slots=[...surveyParking(roads,0,z0)];
+    assert.ok(slots.length>=4);
+    for(let i=0;i<slots.length;i+=2){
+      const a=slots[i], b=slots[i+1];
+      assert.ok(a.z>z0+2 && a.z<z0+498 && a.hz<0);
+      assert.ok(Math.abs(a.hx*a.nx+a.hz*a.nz)<1e-6);
+      assert.equal(a.nx,-b.nx);
+      assert.equal(a.nz,-b.nz);
+    }
+    for(const tag of [{pk:'nn'},{o:-1},{tn:true},{br:true}])
+      assert.equal([...surveyParking(roads.map(r=>({...r,...tag})),0,z0)].length,0);
+  }
 });
