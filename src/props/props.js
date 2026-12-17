@@ -4704,6 +4704,12 @@ function* generate(S, BUD) {
             const nx = -tz * sg, nz = tx * sg, e = march(cx, cz, nx, nz, 18, road); if (e < 1) continue;
             const d = e + (front ? 1.5 : 1.8), x = cx + nx * d, z = cz + nz * d;
             if (!inBounds(x, z) || (!can && !raisedMask(x, z) && !paving(x, z))) continue;
+            // Mapillary 253761123168851. Compact crowns by the flats,
+            // opposite an open kerb. Keep the existing survey points.
+            if (nm === 'Via Imperatore Federico' && cx > -951 && cx < -839) {
+              if (nz < 0 && placeTree(x, z, 'tree', 1.07)) st.plane++;
+              continue;
+            }
             if (front ? placeTree(x, z, pickF(['palm_fan_a', 'palm_fan_b', 'palm_fan_a', 'palm_date_a'])) : can ? placeTree(x, z, can[1] === 'plane' && /Ruggero Settimo/.test(nm) && hash3(x * 0.37, z * 0.59, 9.1) < 0.22 ? 'jacaranda' : can[1], can[2], null) : placeTree(x, z, lib || grand ? 'plane' : 'tree', lib ? (cz < -1040 && cz > -1500 ? 1.13 : 1.45) : 0.9, null)) { if (front) st.palms++; else st.plane++; }
           }
         }

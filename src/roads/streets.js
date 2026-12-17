@@ -648,6 +648,9 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
       bare = S.map(s => s.x > ao[0] + 1 && s.x < ao[2] - 1 && s.z > ao[1] + 1 && s.z < ao[3] - 1 && !offs.some(o => amask(s.x - s.tz * o, s.z + s.tx * o)));
       if (!bare.some(Boolean)) bare = null;
     }
+    // pt11, two lanes but no centre paint between the parked rows.
+    if (r.n === 'Via Imperatore Federico' && !r.o)
+      bare = S.map((s,i) => bare?.[i] || (s.x > -951 && s.x < -839));
     const bareAt = a => bare !== null && bare[Math.min(m - 1, Math.max(0, Math.round((a - S[0].a) / SAMPLE)))];
     const freeAt = a => { const i = Math.min(m - 1, Math.max(0, Math.round((a - S[0].a) / SAMPLE))); return !blocked[i]; };
     // f across the carriageway; mode 'dash' | 'solid' | 'centre' (dashed, solid for the last APPROACH m before a junction)

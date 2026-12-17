@@ -6,9 +6,12 @@
 // second palm on top of the existing tree or moving it into the bus bay.
 export function surveyCanopy(x,z) {
   if (x === -2874.4 && z === -9284.1)
-    return { kind:'palm_date_b', size:1.16, dx:.74, dz:-.67, steps:2 };
+    return { kind:'palm_date_b', size:1.01, dx:.74, dz:-.67, steps:2 };
+  // The next two crowns sit below the date palm, leaving the ridge visible.
+  if ((x === -2881.2 && z === -9293.1) || (x === -2888.4 && z === -9301))
+    return { kind:'holm', size:x === -2881.2 ? .78 : .94, dx:.74, dz:-.67, steps:2 };
   if ((x === -163 && z === 757) || (x === -155 && z === 755) || (x === -141 && z === 751))
-    return { kind:'plane', size:x === -163 ? .94 : 1.04, dx:-.22, dz:-.975, steps:5 };
+    return { kind:'holm', size:x === -163 ? 1.08 : 1.17, dx:-.22, dz:-.975, steps:5 };
   return null;
 }
 

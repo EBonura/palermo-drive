@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {camera,validatePair,compareDrives} from './validation.mjs';
@@ -25,4 +26,15 @@ test('survey tree retry is bounded, never plants onto blocked ground and stops o
   n=0;
   assert.equal(fitSurveyTree(-163,757,p,()=>false,()=>{n++;return false}),false);
   assert.equal(n,p.steps+1);
+});
+
+test('Regina Elena matches three unspeciated trees in the source tile',()=>{
+  const verge = [[-2874.4,-9284.1],[-2881.2,-9293.1],[-2888.4,-9301]];
+  const source = JSON.parse(readFileSync(new URL('../../world/tiles/-6_-19.json',import.meta.url)));
+  const trees = verge.map(([x,z])=>{
+    assert.ok(source.props.items.some(t=>t.k==='tree' && !t.ge && !t.sp && t.x===x && t.z===z));
+    return surveyCanopy(x,z);
+  });
+  assert.deepEqual(trees.map(t=>t.kind),['palm_date_b','holm','holm']);
+  assert.equal(surveyCanopy(-2874.4,-9284.2),null);
 });
