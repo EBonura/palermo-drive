@@ -58,3 +58,11 @@ function house(col) {
 specs.w80920547 = house('#d7af79');
 specs.w80920744 = house('#dfd1b7');
 specs.w80610760 = house('#e6c2a6');
+
+// Via Villagrazia at Via Altofonte, Mapillary 160753756050074.
+// Low limewashed houses with narrow full-height doors, projecting
+// iron balconies and shutters. Retain the stepped roofs on both sides.
+specs.w81110090 = { ...house('#d2bea0'), g0:3, bay:3.05, grime:.28, corn:.22 };
+specs.w81110219 = { ...house('#c7b799'), g0:3, bay:3.25, grime:.3, corn:.18 };
+specs.w81110209 = { style:'low', col:'#d6cab1', grime:.3, bay:3.2,
+  bl:{ ground:['g_door2','g_win','g_win','g_door2'] } };

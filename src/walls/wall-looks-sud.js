@@ -35,6 +35,18 @@ export function addExtraWalls(list, key) {
   const x0 = ti * 500 - 10, z0 = tj * 500 - 10, mine = EXTRA.filter(e => { const l = e.line; let hit = false; for (let i = 0; i < l.length; i += 2) if (l[i] >= x0 && l[i] <= x0 + 520 && l[i + 1] >= z0 && l[i + 1] <= z0 + 520) { hit = true; break; } return hit; });
   const rails = MESSINA_RAILS.filter(l => l[0] >= ti * 500 && l[0] < ti * 500 + 500 && l[1] >= tj * 500 && l[1] < tj * 500 + 500).map(l => ({ k: 'g', h: 0.8, s: 3, p: l }));   // (a run belongs to the tile its first point is in)
   rails.push(...MONREALE_PARAPETS.filter(l => l[0] >= ti * 500 && l[0] < ti * 500 + 500 && l[1] >= tj * 500 && l[1] < tj * 500 + 500).map(l => ({ p: l, bk: 'w', k: 'w', h: PARAPET.h, look: PARAPET })));
+  // Via Falsomiele, Mapillary 173502544658070. The missing north edge
+  // follows the asphalt outline in 0_8 with a 0.9 m verge. Keep the
+  // entrance by the cross-wall open. Use exact tile ownership here since
+  // EXTRA's padded bounds would duplicate the first section in -1_8.
+  if (ti === 0 && tj === 8) {
+    const stone = { h: 1.45, th: .42, ly: 'k', col: '#ebd6b4' };
+    const yard = { h: 2.05, th: .44, ly: 'r', col: '#c8b99c', coping: '#b7a888' };
+    rails.push(
+      { k: 'w', bk: 'w', h: stone.h, look: stone, p: [1,4474.5, 7.5,4472.5, 15,4470.2, 22.4,4467.9, 28,4466.1] },
+      { k: 'w', bk: 'w', h: yard.h, look: yard, p: [33.5,4464.7, 37.5,4463.8, 44.7,4461.7, 52,4459.7] }
+    );
+  }
   if (!mine.length) return rails.length ? (list || []).concat(rails) : list;
   const keep = (list || []).filter(r => { if (!r.p || r.k === 'g') return true; let on = 0, n = 0; for (let i = 0; i < r.p.length; i += 2) { n++; if (onLines(mine, r.p[i], r.p[i + 1], 6)) on++; } return on * 2 < n; });   // (a survey piece mostly on a traced line is the same wall)
   return keep.concat(mine.map(e => ({ p: e.line.slice(), bk: 'w', k: 'w', h: e.look.h, look: e.look })), rails);

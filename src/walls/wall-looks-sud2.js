@@ -2,7 +2,7 @@
 // 1. The university campus edge (Viale delle Scienze, Via Ernesto Basile): the map has only a railing line; Mapillary shows a low stone-faced or concrete retaining wall under the dark green railing
 //    (1426300941055528, 321813769278530, 836496286944806, 145305457555532: the pavement-high wall of rough stone with a pale lattice pattern, the fence on top, the school behind it). The base is drawn under the railing.
 // 2. Lanes at the foot of Monte Grifone and Monte Cuccio (Santa Maria di Gesu, Falsomiele): the photos show continuous walls of 2 to 3 m on both sides (2816632061931948, 2250996071721653, 1885681374933185, 670831577345835,
-//    3158175034449201, 487363053088355, 330758341812318, 292745009143663 and 554065672751231): dark dry stone on Via Santa Maria di Gesu, neat tan ashlar with a flat coping in the side lane. Via Falsomiele (292745009143663, 554065672751231) has the same walls in the photos but the map holds only short pieces there, so it is left alone.
+//    3158175034449201, 487363053088355, 330758341812318, 292745009143663 and 554065672751231): dark dry stone on Via Santa Maria di Gesu, neat tan ashlar with a flat coping in the side lane. Via Falsomiele (292745009143663, 554065672751231) has the same walls in the photos with a lower garden wall beside the yard.
 //    The generic rule drew them waist high (open ground); here they are drawn at the photographed height. Not verified: wall heights are read by eye against the cars; collision stays as the map says.
 const CAMPUS = { h: 1.0, th: 0.4, ly: 'r', col: '#b9b09c', rail: { s: 0, h: 1.2 } };
 const CAMPUS_LINES = [
@@ -24,6 +24,9 @@ const CAMPUS_LINES = [
 export const SUD2_STRETCHES = CAMPUS_LINES.map((line, i) => ({ name: 'Campus edge ' + i, line, look: CAMPUS }));
 
 const GREY_LANE = { h: 2.4, th: 0.5, ly: 'k', col: '#9c9a94', coping: '#7a776f' };   // Via Santa Maria di Gesu: dark dry stone
+// Existing CTR wall on the south side, opposite the open-sided shed.
+SUD2_STRETCHES.push({ name: 'Falsomiele south', line: [0,4481.6, 64.8,4462.5, 92.8,4454.9],
+  look: { ...GREY_LANE, h: 2.75, col: '#938779' } });
 const TUFA_LANE = { h: 2.1, th: 0.5, ly: 'r', col: '#bcab8c', coping: '#cdbb98' };   // the side lane by the convent: tan ashlar blocks, a flat coping
 // area boxes [x0, z0, x1, z1]: any wall piece (not a railing or guard rail) whose middle falls inside takes the look
 // Via Bonagia, the school frontage and the garden opposite it: a low rendered wall under an iron railing, a big tree behind (Mapillary 1405399466486577, 334019948146998, 1102923813550898; the map has a plain 2 m wall)
