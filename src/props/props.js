@@ -4769,6 +4769,19 @@ function* generate(S, BUD) {
               if (nz < 0 && placeTree(x, z, 'tree', 1.07)) st.plane++;
               continue;
             }
+            // Libertà, li11 (Mapillary 3929084907126547). Measure both
+            // planted strips from the central carriageway, independently
+            // of the direction of the parallel ways. Lower, darker crowns
+            // over the west hedge and a break in the east canopy.
+            if (lib && z > -1482 && z < -1320) {
+              const lateral = ((x + 740) * 78.6 - (z + 1473.8) * 40.2) / 88.29;
+              if (Math.abs(lateral) < 14) {
+                const west = lateral < 0;
+                const scale = west ? 1.46 : z > -1458 && z < -1433 ? 0.82 : 1.26;
+                if (placeTree(x, z, west ? 'holm' : 'plane', scale, C('#c0d4cd'))) st.plane++;
+                continue;
+              }
+            }
             if (front ? placeTree(x, z, pickF(['palm_fan_a', 'palm_fan_b', 'palm_fan_a', 'palm_date_a'])) : can ? placeTree(x, z, can[1] === 'plane' && /Ruggero Settimo/.test(nm) && hash3(x * 0.37, z * 0.59, 9.1) < 0.22 ? 'jacaranda' : can[1], can[2], null) : placeTree(x, z, lib || grand ? 'plane' : 'tree', lib ? (cz < -1040 && cz > -1500 ? 1.13 : 1.45) : 0.9, null)) { if (front) st.palms++; else st.plane++; }
           }
         }
