@@ -76,11 +76,11 @@ export function createMarkets(env) {
     const box = (e, x, z, r, u0, v0, u1, v1) => {
       const sn = Math.sin(r), cs = Math.cos(r), c = (u, v) => [x + cs * u + sn * v, z - sn * u + cs * v], k = [c(u0, v0), c(u1, v0), c(u1, v1), c(u0, v1)];
       for (let i = 0; i < 4; i++) { const a = k[i], b = k[(i + 1) % 4], seg = [a[0], a[1], b[0], b[1]]; seg.fn = e; seg.o = seg.slice(); e.segs.push(seg); walls2d.addSeg(seg, a[0], a[1], b[0], b[1]); seg[0] = seg[1] = seg[2] = seg[3] = FAR[0]; }
-      ent.push(e);
+      ent.push(e); return e;
     };
     S.forEach((s, i) => {
-      box({ mk: null, i, part: 1, thr: THR_STALL, segs: [], gone: false }, s[0], s[1], s[2], -1.1, -0.45, 1.1, 0.45);
-      if (s[5]) { const [px, pz] = cratePos(s); box({ mk: null, i, part: 2, thr: THR_CRATES, segs: [], gone: false }, px, pz, s[2], -0.3, -0.22, 0.92, 0.27); }
+      const stall = box({ mk: null, i, part: 1, thr: THR_STALL, segs: [], gone: false }, s[0], s[1], s[2], -1.1, -0.45, 1.1, 0.45);
+      if (s[5]) { const [px, pz] = cratePos(s); stall.crates = box({ mk: null, i, part: 2, thr: THR_CRATES, segs: [], gone: false }, px, pz, s[2], -0.3, -0.22, 0.92, 0.27); }
     });
     const m = { M, n, S, parts, bulb, meshes, where, ent, dead: new Uint8Array(n), on: false, y: new Float32Array(n), ids: new Int32Array(n).fill(-1), t0: 0, again: false };
     for (const e of ent) e.mk = m;
@@ -147,10 +147,21 @@ export function createMarkets(env) {
     lumps(6, px, y + 0.5, pz, s[2], 0.8, 0.4, nx, nz, vs, car, 0);
   }
   let lastShout = -9;
+  function detach(e) {
+    e.gone = true;
+    e.mk.dead[e.i] |= e.part;
+    for (const g of e.segs) g[0] = g[1] = g[2] = g[3] = FAR[0];
+  }
   function smash(e, vs, nx, nz, car) {   // n points from the wall to the lapa, vs is the lapa's speed into it
-    e.gone = true; e.mk.dead[e.i] |= e.part; for (const g of e.segs) g[0] = g[1] = g[2] = g[3] = FAR[0];
+    detach(e);
     car.vx += nx * vs * LOSS; car.vz += nz * vs * LOSS; if (car.vf !== undefined) car.vf = car.vx * Math.sin(car.th) + car.vz * Math.cos(car.th);
     (e.part === 1 ? smashStall : smashCrates)(e.mk, e.i, nx, nz, vs, car);
+    // At speed the collapsing frame takes its own stack with it. One
+    // impact, so apply neither a second slowdown nor another shout.
+    if (vs >= 10 && e.crates && !e.crates.gone) {
+      detach(e.crates);
+      smashCrates(e.mk, e.i, nx, nz, vs * .72, car);
+    }
     if (t - lastShout > 1.2) {   // the vendor swears at you (a balloon over their head), or the stall itself does when there is nobody behind it
       const mk = e.mk, s = mk.S[e.i], v = peds && mk.ids[e.i] >= 0 && peds.info(mk.ids[e.i]); lastShout = t;
       try { dispatchEvent(new CustomEvent('pd-shout', { detail: v ? { x: v.x, y: v.y + 1.9, z: v.z, follow: () => ({ x: v.x, y: v.y + 1.9, z: v.z }) } : { x: s[0], y: mk.y[e.i] + 1.4, z: s[1] } })); } catch (err) { /* no events */ }

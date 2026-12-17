@@ -39,9 +39,12 @@ export function createBeacons(scene, camera) {
       void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; float a = pow(1.0 - d, 2.0) + smoothstep(0.3, 0.0, d) * 0.7; gl_FragColor = vec4(vC, a); }`,
   });
   const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.renderOrder = 5; scene.add(pts);
-  let n = 0;
+  let n = 0, fixed = 0;
   return {
     begin() { n = 0; },
+    // Reserve emergency beacons first, even on redraws between simulation steps.
+    mark() { fixed = n; },
+    resume() { n = fixed; },
     add(x, y, z, r, gr, b, s) {
       if (n >= MAXP) return;
       pos[n * 3] = x; pos[n * 3 + 1] = y; pos[n * 3 + 2] = z; colr[n * 3] = r; colr[n * 3 + 1] = gr; colr[n * 3 + 2] = b; size[n] = s; n++;

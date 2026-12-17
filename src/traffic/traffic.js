@@ -42,6 +42,8 @@ import { FOOT } from '../player/player-footprint.js';                    // the 
 import { createGags } from './gags.js';                         // lookouts, the team bus, double-parking quarrels
 import { createCarrozze } from './carrozze.js';                 // the tourist carrozze: their loop, coachman and passengers
 import { createVendors } from './vendors.js';                   // the Apes and carrozze that call out now and then
+import { SURF } from '../vehicles/surface.js';
+import { rearLenses, drawStops } from './brake-lights.js';
 import { sfx } from '../audio/sfx.js';                                 // a hit car makes a noise (Nov 2026: it made none)
 import { createArrotini } from './arrotini.js';             // the knife-grinders: several, each on a loop of his own in a quarter of the city, by day only
 
@@ -327,6 +329,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     m.userData.viewMaterial = MAT;
     m.name = 'traffic_' + name; scene.add(m); MESH[name] = m;
     const levels = tiers[name] = [m];
+    m.userData.lenses = rearLenses(m.geometry, SURF.tail);
     m.userData.span = vehicleSpan(m.geometry);
     // Reuse a batch wherever two budgets choose the same geometry. Signs,
     // occupants and decals share the first batch's instance slots.
@@ -1391,6 +1394,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     attr.needsUpdate = true;
   }
   function writeInstances(cam, sunDir, loose) {
+    fx.resume();
     pools.begin();
     const cull = !!cam && !loose;
     // The people in the cars whose cabin shows (src/vehicles/cabin.js): sprites of the crowd (src/streetlife/pedestrians.js occupant), ALWAYS sprites, written here from the matrix
@@ -1432,6 +1436,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       A[o + 8] = s * cp; A[o + 9] = -sp; A[o + 10] = c * cp; A[o + 11] = 0;
       // the simulation steps 30 times a second: on a faster screen the vehicle is drawn where it has got to since the last step, or it would judder against the camera
       A[o + 12] = px; A[o + 13] = py; A[o + 14] = pz; A[o + 15] = 1;
+      if (seen && cam && !v.fly && m.userData.lenses &&
+          (v.acc < -1.1 || (v.v < .5 && (v.stopT > 0 || v.acc < -.1)))) {
+        const dx = px - ocx, dz = pz - ocz;
+        if (dx*s + dz*c > 0 && dx*dx + dz*dz < 2500) drawStops(fx,m.userData.lenses,A,o);
+      }
       const travel=m.userData.horseTravel;
       if(travel){
         const distance=(v.metres||0)+ahead, weight=Math.min(1,Math.abs(speed)*2.5);
@@ -1456,6 +1465,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const O = m.userData.owner || (m.userData.owner = new Int32Array(CAP));   // (a colour only goes to the GPU when another vehicle takes the slot)
       if (O[n] !== v.id) { O[n] = v.id; const C = m.instanceColor.array; C[n * 3] = v.col.r; C[n * 3 + 1] = v.col.g; C[n * 3 + 2] = v.col.b; dirtySlot(m.instanceColor, n); }
     }
+    fx.end();
     pools.upload();
     if (SIGN) { SIGN.count = MESH.bus.count; SIGN_O.count = MESH.busOld.count; SIGN_T.count = MESH.teamBus.count; }
     DECAL.count = MESH.apePol.count; CART_DECAL.count = MESH.carretto.count;
@@ -1558,7 +1568,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       while (tries-- > 0 && made > 0) if (trySpawn()) made--;
     }
     arrotini.update(Math.min(dt, 0.1));   // the knife-grinders: where each one is on his loop, and one that comes within range takes shape on the road (src/traffic/arrotini.js)
-    fx.begin(); police.update(Math.min(dt, 0.1), fx); gags.update(Math.min(dt, 0.1), fx); fx.end();
+    fx.begin(); police.update(Math.min(dt, 0.1), fx); gags.update(Math.min(dt, 0.1), fx); fx.mark();
     carrozze.update(Math.min(dt, 0.1)); vendors.update(Math.min(dt, 0.1));
     writeAgents();
   }

@@ -1306,7 +1306,7 @@ export function createPedestrians(env) {
     if (car.onFoot || carSpd < 3.5 || Math.abs(car.deck || 0) > 2.5) return;
     const ux = car.vx / carSpd, uz = car.vz / carSpd;
     const reach = Math.min(22, 2 + carSpd * .95);
-    const nearMiss = carSpd > 11 ? Math.min(3.6, 1.9 + carSpd * .05) : 2;
+    const nearMiss = carSpd > 11 ? Math.min(4.4, 2.1 + carSpd * .075) : 2;
     for (let i = 0; i < N.n; i++) {
       if (ST[i] >= DODGE) continue;
       const rx = X[i] - car.x, rz = Z[i] - car.z;
@@ -1325,8 +1325,8 @@ export function createPedestrians(env) {
       if (Math.abs(lat) > 2) {
         // A close pass on the pavement: flinch, turn to watch or retreat.
         // Let an actual collision course take precedence on the next tick.
-        if (!RX[i] && !CALM[v] && along < carSpd * .32) {
-          if (BOLD[v] < .45) react(i, R_FLEE, X[i]-lat*uz, Z[i]+lat*ux, 1.1);
+        if (!RX[i] && !CALM[v] && along < 1 + carSpd * .72) {
+          if (BOLD[v] < .65) react(i, R_FLEE, X[i]-lat*uz, Z[i]+lat*ux, 1.1);
           else react(i, R_LOOK, car.x, car.z, .75);
           if (shoutDelay <= 0 && TEMPER[v] > .65) { yell(i, 'Un ti vitti!'); shoutDelay = 1.4; }
         }

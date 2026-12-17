@@ -39,7 +39,7 @@ try {
         if (kind==='market') {
           const mk=game.markets.markets.find(m=>m.M.id==='ballaro');
           if(!mk?.on) throw Error('Ballaro closed');
-          const booth=mk.ent.find(e=>e.part===1 && mk.S[e.i][3]===0 && !e.gone);
+          const booth=mk.ent.find(e=>e.part===1 && e.crates && mk.S[e.i][3]===0 && !e.gone);
           const fruit=[];
           const spawn=game.props.lump;
           game.props.lump=(...args)=>{
@@ -50,7 +50,7 @@ try {
           try {
             const seq=hooks.streetImpact?.seq || 0;
             if(!hooks.breakFence(booth.segs[0],14,0,-1,{vx:0,vz:14,th:0,vf:14})) throw Error('stall intact');
-            if(!booth.gone || hooks.streetImpact?.seq!==seq+1 || fruit.length!==14) throw Error('impact missing');
+            if(!booth.gone || hooks.streetImpact?.seq!==seq+1 || !booth.crates.gone || fruit.length!==20) throw Error('impact missing');
             for(let i=0;i<360;i++) game.props.stepLoose(1/120);
             if(!fruit.some(b=>b.roll && b.rest) || fruit.some(b=>!Number.isFinite(b.x+b.y+b.z+b.roll))) throw Error('fruit motion');
             return fruit.length;

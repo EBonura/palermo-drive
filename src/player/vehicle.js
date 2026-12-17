@@ -539,8 +539,9 @@ export function createVehicle(env) {
       car.lean = car.tip * sg;
     }
     // in the air the lapa banks into its turns (a left turn rolls it left, the other way round to a lapa on the road) and its nose follows the climb
-    const rollT = flying ? -car.sIn * 0.5 : clamp(car.ay * T.rollGain, -T.rollMax, T.rollMax) + Math.atan(side) * (T.bike ? 0.4 : 1);
-    const pitchT = flying ? -clamp(car.fvy * 0.03, -0.5, 0.42) : SPHERE && sphere.state.air ? -clamp(Math.atan2(sphere.state.fv, Math.max(6, Math.abs(vf))), -0.5, 0.5) : clamp(-car.ax * T.pitchK, -T.pitchMax, T.pitchMax) - Math.atan(SPHERE ? sphere.state.slopeF : slope) - car.wheelie;
+    const transfer = T.bike || (SPHERE && sphere.state.air) || flying ? 1 : 1.35;
+    const rollT = flying ? -car.sIn * 0.5 : clamp(car.ay * T.rollGain * transfer, -T.rollMax, T.rollMax) + Math.atan(side) * (T.bike ? 0.4 : 1);
+    const pitchT = flying ? -clamp(car.fvy * 0.03, -0.5, 0.42) : SPHERE && sphere.state.air ? -clamp(Math.atan2(sphere.state.fv, Math.max(6, Math.abs(vf))), -0.5, 0.5) : clamp(-car.ax * T.pitchK * transfer, -T.pitchMax, T.pitchMax) - Math.atan(SPHERE ? sphere.state.slopeF : slope) - car.wheelie;
     settleBody(car,T,rollT,pitchT,dt);
     if (!SPHERE) {   // the sphere model sets car.lift (and car.deck) itself
       // a bridge deck or tunnel floor under the car (hooks.level): car.deck is its height over the terrain; leaving it sideways or off the end is a free fall
