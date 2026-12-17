@@ -632,7 +632,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   }
   const LAYERS = [
     { id:'spisa', get on() { return showShops; }, set: toggleShops, has: () => inGame() && SHOPS.length>0,
-      label: () => li() ? 'Shops only' : 'Sulu Spisa', sub: () => String(SHOPS.length) },
+      label: () => li() ? 'Shops only' : 'Sulu putìi', sub: () => String(SHOPS.length) },
     { id: 'events', get on() { return showEvents && !(showShops && inGame()); }, set: v => toggleEvents(v), has: () => !!events.length, label: () => L.events[li()], sub: () => '' },
     { id: 'tags', get on() { return showTags; }, set: v => setTags(v), has: () => true, label: () => L.tags[li()], sub: () => tagCounts().join('/') },
   ];

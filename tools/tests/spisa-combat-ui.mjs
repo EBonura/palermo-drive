@@ -19,6 +19,7 @@ try {
       return game.spisa.buy({items:Object.keys(c)},c);
     });
     assert.equal(result,true);
+    assert.match(await p.$eval('.sf-bag',e=>e.textContent),/Sacchiatta 0\/3/);
     await p.tap('.sf-bag');
     const list='.sf-pantry:not([hidden]) article';
     await p.waitForSelector(list,{visible:true,timeout:2500});

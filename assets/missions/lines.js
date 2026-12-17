@@ -883,7 +883,7 @@ export const STORIES = {
       fr: ['Un mur, enfin. Sans statues dessus.'],
     },
   },
-  // Scinneru râ barca: off the boat, still seasick, starving
+  // Scinneru râ vairca: off the boat, still seasick, starving
   cala: {
     board: {
       en: ['Off the boat at last. Ground still moving. Also starving.'],

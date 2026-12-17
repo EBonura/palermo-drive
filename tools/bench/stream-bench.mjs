@@ -27,7 +27,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const routes = JSON.parse(fs.readFileSync(path.join(HERE, 'routes.json'), 'utf8'));
 const R = routes[arg('route', 'regione_sud_est')]; if (!R) throw new Error('no such route');
 // cut the route
-const startS = +arg('start', 0), lenS = +arg('len', 1e9);
+// The western A29 tile extends beyond the playable coastline. Starting on
+// its clipped edge triggers a splash before the first input. Keep explicit
+// --start 0 available for debugging the world boundary.
+const startS = +arg('start', arg('route') === 'a29' ? 450 : 0), lenS = +arg('len', 1e9);
 let pts = [], acc = 0;
 for (let i = 0; i < R.pts.length; i++) {
   if (i) acc += Math.hypot(R.pts[i][0] - R.pts[i - 1][0], R.pts[i][1] - R.pts[i - 1][1]);

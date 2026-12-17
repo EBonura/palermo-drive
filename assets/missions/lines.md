@@ -1448,7 +1448,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
   _pn, Palazzo dei Normanni_
 - A Funtana râ Virgogna  
   _pp, Piazza Pretoria_
-- Scinneru râ barca  
+- Scinneru râ vairca\
   _cala, La Cala_
 - Arancina o arancinu?  
   _stz, Stazione Centrale_
@@ -1635,7 +1635,7 @@ Driver and vendor lines are Palermitan/Italian with an English gloss. Please cor
 - (jp) Ah, a wall. No statue. Thank you, wall.
 - (fr) Un mur, enfin. Sans statues dessus.
 
-### Scinneru râ barca (cala)
+### Scinneru râ vairca (cala)
 
 #### cala: board
 

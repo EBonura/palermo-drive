@@ -16,7 +16,7 @@ Overlay: title **Tuffo!** (subtitle "Game over - Splash"), buttons **Riprova** (
    _Santa Rosalia works miracles, but not for driving like that._
 4. Cercavi un arancino, hai trovato il fondale.  
    _You were after an arancino, you found the seabed._
-5. A mari ci vai cu 'a barca, non cu 'a lapa! (?)  
+5. A mari ci vai cu 'a vairca, non cu 'a lapa! (?)\
    _You go to sea in a boat, not in a lapa!_
 6. Nemmeno il tempo di dire "cannolo" e sei già sott'acqua.  
    _Not even time to say "cannolo" and you're already under._

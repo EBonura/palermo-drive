@@ -8,9 +8,9 @@ const safe = s => String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;')
 const euro = n => '€ ' + n.toFixed(2).replace('.', T(',', '.'));
 const clock = t => Math.floor(Math.ceil(t)/60) + ':' + String(Math.ceil(t)%60).padStart(2,'0');
 const hint = (key,pad) => '<i class="pdk" data-k="'+pad+'"></i><kbd class="pd-nokey">'+key+'</kbd>';
-const title = () => T('Spisa','Groceries');
+const title = () => T('Sacchiatta','Sacchiatta');
 const buy = () => T('Accatta','Buy');
-const full = () => T('Tutta a spisa','All groceries');
+const full = () => T('Tutta a sacchiatta','Full Sacchiatta');
 const closeLabel = () => T('Chiudi','Close');
 const effect = (item,key) => safe(T(item[key],item[key+'En'] || item[key]));
 
@@ -127,7 +127,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
     const note = shop ? safe(T(vendor.line,vendor.lineEn || 'What can I get you?')) : list.length ? inventoryNote(quick) : '';
     const controls = !list.length ? '' : shop ? '↑↓ '+T('Scegli','Select')+'　←→ '+T('Quantità','Quantity') :
       (quick?'←→ ':'↑↓ ')+T('Scegli','Select')+'　'+hint(quick?'I':'Enter','A')+' '+T('Usa','Use');
-    const empty = T('A spisa è vacanti. Cerca i putìi supra a mappa e fermati â porta.',
+    const empty = T('A sacchiatta è vacanti. Cerca i putìi supra a mappa e fermati â porta.',
       'Your bag is empty. Look for shops on the map and stop by the door.');
     const pay = '<button data-row data-do="pay">'+hint('X','X')+'<span></span></button>';
     const all = '<button data-row data-do="all"><i class="pdk" data-k="Y"></i>'+full()+' →</button>';

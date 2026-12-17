@@ -114,7 +114,7 @@ export const FARE_SPOTS = [
   { id: 'cat', kind: 'tourist', title: 'Prima a Cattedrali, poi a meusa', name: 'Cattedrale', lat: 38.1146, lon: 13.3558, src: 'assets/missions/lines.js PICKUPS' },
   { id: 'pn', kind: 'tourist', title: 'U rre avi fami', name: 'Palazzo dei Normanni', lat: 38.1112, lon: 13.354, src: 'assets/missions/lines.js PICKUPS' },
   { id: 'pp', kind: 'tourist', title: 'A Funtana râ Virgogna', name: 'Piazza Pretoria', lat: 38.1151, lon: 13.3622, src: 'assets/missions/lines.js PICKUPS' },
-  { id: 'cala', kind: 'tourist', title: 'Scinneru râ barca', name: 'La Cala', lat: 38.1203, lon: 13.3676, src: 'assets/missions/lines.js PICKUPS' },
+  { id: 'cala', kind: 'tourist', title: 'Scinneru râ vairca', name: 'La Cala', lat: 38.1203, lon: 13.3676, src: 'assets/missions/lines.js PICKUPS' },
   { id: 'stz', kind: 'tourist', title: 'Arancina o arancinu?', name: 'Stazione Centrale', lat: 38.1092, lon: 13.3655, src: 'assets/missions/lines.js PICKUPS' },
   { id: 'tx-poli', kind: 'taxi', title: 'U spettàculu accumincia', name: 'Politeama', lat: 38.1247846, lon: 13.3559943, src: 'src/main.js SPOTS' },
   { id: 'tx-notar', kind: 'taxi', title: 'U trenu un aspiatta', name: 'Stazione Notarbartolo', lat: 38.1315626, lon: 13.3408256, src: 'src/main.js SPOTS' },

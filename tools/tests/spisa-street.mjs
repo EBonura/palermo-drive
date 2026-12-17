@@ -67,7 +67,9 @@ try{
   await key('i');await shot('four');await page.tap('#spisa [data-do=all]');await shot('inventory');
   await pad(1);assert.equal(await mode(),'');
   await key('p');await shot('pause');
+  assert.equal(await page.$eval('[data-do=qSpisa]',e=>e.textContent.trim()),'Sacchiatta');
   await page.tap('[data-do=qSpisa]');
+  assert.match(await page.$eval('#sp-title',e=>e.textContent),/sacchiatta/i);
   assert.equal(await mode(),'inventory');
   await key('Escape');
   assert.equal(await mode(),'');

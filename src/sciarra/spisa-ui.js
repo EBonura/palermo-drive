@@ -3,10 +3,11 @@ import { allowed, alcohol } from './spisa-rules.js';
 import { T } from '../core/lang.js';
 
 export const foodCss = `
-.sf-root .sf-bag{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));pointer-events:auto;background:var(--ink);border:2px solid var(--am);box-shadow:3px 3px var(--pk);padding:6px 11px;transform:skew(-8deg);font:bold italic calc(17 * var(--u)) var(--pd-cond);min-height:43px;max-width:135px;line-height:1.1}
+.sf-root .sf-bag{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));pointer-events:auto;background:var(--ink);border:2px solid var(--am);box-shadow:3px 3px var(--pk);padding:6px 11px;transform:skew(-8deg);font:bold italic calc(17 * var(--u)) var(--pd-cond);min-height:43px;max-width:162px;line-height:1.1}
 .sf-root .sf-bag small{display:block;color:var(--am);font-size:12px}
+html.touch .sf-bag .pd-nokey{display:none}
 .sf-root .sf-bag:disabled{opacity:.72}
-@media(max-width:810px){.sf-root .sf-bag{bottom:auto;top:max(10px,env(safe-area-inset-top));left:calc(env(safe-area-inset-left) + 56px);font-size:15px;max-width:112px}}
+@media(max-width:810px){.sf-root .sf-bag{bottom:auto;top:max(10px,env(safe-area-inset-top));left:calc(env(safe-area-inset-left) + 56px);font-size:15px;max-width:140px}}
 .sf-root .sf-pantry{position:absolute;inset:0;z-index:12;pointer-events:auto;display:grid;place-items:center;background:#0f06105c}
 .sf-root .sf-pantry[hidden],.sf-root:not(.sf-fight) .sf-bag{display:none}
 .sf-pantry section{background:#160c15fa;box-shadow:4px 4px var(--pk);padding:10px;width:min(430px,84vw);color:white;box-sizing:border-box;font-size:17px}
@@ -26,7 +27,7 @@ export function pantry(root,s,bag,ready,use,closeInfo) {
   const d=s.duel, f=d.you.food;
   const btn=document.createElement('button'), modal=document.createElement('div');
   btn.className='sf-bag'; modal.className='sf-pantry'; modal.hidden=true;
-  modal.innerHTML='<section role="dialog" aria-label="Spisa"><header><b></b><button aria-label="Close">×</button></header><article></article><footer></footer></section>';
+  modal.innerHTML='<section role="dialog" aria-label="Sacchiatta"><header><b></b><button aria-label="Close">×</button></header><article></article><footer></footer></section>';
   root.append(btn,modal);
   const list=modal.querySelector('article');
   let buttons=[], cursor=0;
@@ -36,7 +37,7 @@ export function pantry(root,s,bag,ready,use,closeInfo) {
     const status=[f.glasses && T('Bicchieri ','Glasses ')+f.glasses, f.heavy && 'Abbuffatu '+f.heavy,
       f.coffee && 'Café '+f.coffee, f.boost && '×'+f.mult+' · '+f.boost, f.shield && 'Vinu '+f.shield,
       f.snails && '♥ '+f.snails, f.layers && '◆ '+f.layers].filter(Boolean).join(' · ');
-    const label=(s.padSeen?'ⓧ ':document.documentElement.classList.contains('touch')?'':'5 · ')+'Spisa '+f.uses+'/3<small>'+(s.eating ? T('Manciannu…','Eating…') : status)+'</small>';
+    const label='<i class="pdk" data-k="X"></i><span class="pd-nokey">5 · </span>Sacchiatta '+f.uses+'/3<small>'+(s.eating ? T('Manciannu…','Eating…') : status)+'</small>';
     if(btn.innerHTML!==label)btn.innerHTML=label;
     btn.disabled=!ready() || !!s.cur || f.uses>=3;
     if(btn.disabled || s.infoEl) close();
@@ -51,9 +52,9 @@ export function pantry(root,s,bag,ready,use,closeInfo) {
     if(open())return close();
     if(btn.disabled || !ready() || s.cur)return;
     closeInfo(); modal.hidden=false;
-    modal.querySelector('b').textContent='Spisa · '+f.uses+'/3';
+    modal.querySelector('b').textContent='Sacchiatta · '+f.uses+'/3';
     const ids=bag.stock().filter(id=>ITEMS[id] && bag.count(id)>0);
-    modal.querySelector('footer').textContent=ids.length ? T('Finu a 3 · Un turnu, si un è scrittu autru','Up to 3 · Costs a turn unless marked free') : T('Spisa vacanti · Accatta prima','Empty bag · Shop first');
+    modal.querySelector('footer').textContent=ids.length ? T('Finu a 3 · Un turnu, si un è scrittu autru','Up to 3 · Costs a turn unless marked free') : T('Sacchiatta vacanti · Accatta prima','Empty bag · Shop first');
     buttons=[]; cursor=0; list.replaceChildren(); list.scrollTop=0;
     for(const id of ids){
       const b=document.createElement('button'), item=ITEMS[id];

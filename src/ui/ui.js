@@ -63,7 +63,7 @@ const S = {
   quitBusy: ['Lassi a missioni a mità', 'You drop the current event'],
   collections: ['Collezioni', 'Collections'],
   radioNext: ['Cancia canzuna', 'Next track'], radioPower: ['Radio addumata o stutata', 'Radio on or off'],
-  qSpisa: ['Spisa','Groceries'],
+  qSpisa: ['Sacchiatta','Sacchiatta'],
   qCam: ['Camera', 'Camera'], qReset: ['Nta strata', 'On the road'], qFull: ['Schermu', 'Screen'],
   colSuca: ['Scritti SUCA e 800A', 'SUCA and 800A tags'], colTapes: ['Cassetti', 'Tapes'], tapeLbl: ['Cassetta', 'Tape'], tapePlay: ['Sienti', 'Play'], colSecrets: ['Segreti', 'Secrets'], colFood: ['Manciari truvatu', 'Food found'], colRaces: ['Cuoisi vinciuti', 'Races won'], colFares: ['Clienti puaittati', 'Fares driven'],
   colNone: ['Ancora nianti', 'Nothing yet'],
@@ -98,9 +98,9 @@ const S = {
   nameLabel: ['U tò nomu', 'Your name'], namePh: ['Nomu', 'Name'], netOn: ['Online', 'Online'], netOff: ['Offline', 'Offline'],
   controls: ['Comandi', 'Controls'], ctlKb: ['Tastiera', 'Keyboard'], ctlTouch: ['Schermu a tocco', 'Touch screen'],
   ctlHorn: ['Clacson', 'Horn'],
-  ctlTouchBag: ['Tocca a sporta e scegli chi usari','Tap the bag, then an item to use it'],
+  ctlTouchBag: ['Tocca a sacchiatta e scegli chi usari','Tap the bag, then an item to use it'],
   ctlTouchShop: ['Fèrmati â porta, scegli cu + e paga','Stop by a shop, tap + and pay'],
-  ctlSpisa: ['Spisa · usa cu Invìu o A, chiudi cu Esc o B','Groceries · use with Enter or A, close with Esc or B'],
+  ctlSpisa: ['Sacchiatta · usa cu Invìu o A, chiudi cu Esc o B','Sacchiatta · use with Enter or A, close with Esc or B'],
   ctlAccatta: ['Accatta â porta · si vidi Vivi, teni ↓ e poi {X}','Shop at a door · if Drink is shown, hold ↓ then {X}'],
   ctlDrink: ['Vivi (â puaitta ri un pub o ô rave, ri sira)', 'Drink (at a pub door or the rave, after dark)'],
   ctlFly: ['Vola (cull’ali)', 'Fly with wings'],
@@ -255,6 +255,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ICON_MENU = '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
 const ICON_HUD = '<svg viewBox="0 0 24 24"><path class="l1" d="M4 7h16"/><path class="l2" d="M4 12h16"/><path class="l3" d="M4 17h16"/></svg><i class="pd-bdot" aria-hidden="true"></i>';   // the top left button while driving: three lines that cross when its card is open, and a dot that beats while the radio plays
 const ICON_GEAR = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>';
+const ICON_BAG = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 16h32l2 26H6zM16 20v-6a8 8 0 0 1 16 0v6"/></svg>';
 const ICON_CAM = '<svg viewBox="0 0 48 48"><path d="M8 17h8l3-5h10l3 5h8v21H8z" /><circle cx="24" cy="26" r="6" /></svg>';
 const ICON_RESET = '<svg viewBox="0 0 48 48"><path d="M12 24a12 12 0 1 0 4-9" /><path d="M10 8v9h9" /></svg>';
 const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>';
@@ -492,7 +493,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
         <button class="pd-more" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 18 12"><path d="M2 2l7 8 7-8"/></svg></button>
       </div>
       <div class="pd-quick">
-        <button class="pd-qbtn" data-nav data-do="qSpisa" type="button"><span data-k="qSpisa"></span></button>
+        <button class="pd-qbtn" data-nav data-do="qSpisa" type="button">${ICON_BAG}<span data-k="qSpisa"></span></button>
         <button class="pd-qbtn" data-nav data-do="qCam" type="button">${ICON_CAM}<span data-k="qCam"></span></button>
         <button class="pd-qbtn" data-nav data-do="qReset" type="button">${ICON_RESET}<span data-k="qReset"></span></button>
         <button class="pd-qbtn pd-qfull" data-nav data-do="qFull" type="button">${ICON_FULL}<span data-k="qFull"></span></button>
@@ -1214,7 +1215,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       ['Enter|Space','A','ctlOk'], ['Esc','B','ctlBack'], ['','LT|RT','ctlPadTabs'], ['','LB|RB','ctlPadHub']
     ]);
     const tc = [[['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [['FRENO'], 'ctlRev'], [[i ? 'JUMP' : 'SAUTA'], 'ctlTouchJump'], [[i ? 'RUN' : 'CURRI'], 'ctlPadRun'], [['CAFUḌḌA'], 'ctlPadPunch'], [['NOS'], 'ctlTouchNitro'], [['CLACSON'], 'ctlHorn'], [['VOLA'], 'ctlFly'],
-      [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink'], [['Spisa'],'ctlTouchBag'], [['Accatta'],'ctlTouchShop']];
+      [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink'], [['Sacchiatta'],'ctlTouchBag'], [['Accatta'],'ctlTouchShop']];
     const hasPad = root.classList.contains('pd-gp-seen') || !!root.dataset.pad || !touchUI;   // a pad has been used on this page (a phone with a pad), or a computer
     const touch = touchUI ? sect('ctlTouch') + tc.map(r => row(...r)).join('') + row([''], 'ctlWalk') : '';
     ctlGrid.innerHTML = touch + (hasPad ? foot + fight + drive + other : '');
