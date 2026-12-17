@@ -10,6 +10,7 @@ const { outputFiles } = req('esbuild').buildSync({
     export { CITY_LANDMARKS } from './src/landmarks/landmarks-city.js';
     export { ACQUASANTA } from './src/landmarks/lmc-acquasanta.js';
     export { ORIONE } from './src/landmarks/lmc-orione.js';
+    export { STELAE } from './src/landmarks/lmc-stelae.js';
     export { CIVIC_EXTRA } from './src/landmarks/lmc-civic-extra.js';
     export { slice } from './src/core/slice.js';
     export { buildLater, finishNext } from './src/landmarks/lmc-kit.js';
@@ -25,8 +26,8 @@ try {
   const rows = await p.evaluate(() => {
     const { CITY_LANDMARKS, buildLater, finishNext, slice } = models;
     const stats = [];
-    for (const l of [...models.ACQUASANTA,...models.ORIONE,...models.CIVIC_EXTRA]) {
-      for (const id of l.skipIds) {
+    for (const l of [...models.ACQUASANTA,...models.ORIONE,...models.CIVIC_EXTRA,...models.STELAE]) {
+      for (const id of l.skipIds || []) {
         if (CITY_LANDMARKS.filter(site=>site.skipIds?.includes(id)).length!==1) throw Error('Footprint conflict '+id);
       }
       const ctx = { skip: new Set() }, job = l.buildSteps?.(ctx);
@@ -48,7 +49,7 @@ try {
     }
     return stats;
   });
-  assert.equal(rows.length,12);
+  assert.equal(rows.length,15);
   assert.ok(rows.every(([,t])=>t>0));
   console.log(rows);
 } finally { await browser.close(); }
