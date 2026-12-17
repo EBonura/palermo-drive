@@ -23,7 +23,8 @@ function obstacles(i,jTile) {
     for(const poly of tile.streets?.asphalt||[])for(const p of poly)add(p,2.2,'asphalt',true);
     for(const o of tile.fences||[])add(o.p,2.2,'fence '+o.k);
     for(const o of tile.structs||[])add(o.p,2.5+(o.w||4)/2,'structure '+o.id);
-    for(const o of tile.buildings||[])add(o.p,2.5,'house '+o.id,true);
+    // The generic Centrale roof is removed by the platform landmark.
+    for(const o of tile.buildings||[])if(o.id!=='w978238718')add(o.p,2.5,'house '+o.id,true);
     for(const o of tile.roads||[])add(o.p,2.5+Math.max(o.w||0,o.cw||0,3)/2,o.k+' '+(o.n||''));
   }
   for(const [x,z,r] of [[-4573,-5741,9],[-4657,-5736,4],[-5539,-6445,4]])list.push({x,z,r:r+5,dx:0,dz:0,n:'cut'});

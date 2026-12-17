@@ -328,6 +328,12 @@ function buildNotar() {
   bx('flat', F, -L / 2, L / 2, NGLASS - 0.45, NCAN + 0.25, -0.55, 0, { c: '#e3e1da', noao: true });
   bx('flat', F, -L / 2, L / 2, NGLASS - 0.55, NGLASS - 0.45, -0.55, 0, { c: '#7c7f82', noao: true });
   bx('flat', F, xa, xb, 0, 0.18, -NREC, -NREC + 1.6, { c: '#9c978c', noao: true });   // a low step along the glass
+  defMat('notarBoard',512,64,[1,1],g=>{
+    g.fillStyle='#163761';g.fillRect(0,0,512,64);
+    g.fillStyle='#fff';g.textAlign='center';g.font='bold 40px Arial';
+    g.fillText('Palermo Notarbartolo',256,47,486);
+  });
+  panel('notarBoard',12,1.5,{M:F,p:[0,NGLASS-.38,.05]});
   const o = end('Stazione Notarbartolo');
   o.userData.solids = [[NS.p, null, top + 0.15]];
   return o;

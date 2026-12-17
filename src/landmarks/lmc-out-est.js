@@ -5,9 +5,6 @@
 //    No names, logos or numbers on the tanks, and the pipework, gantries and the substation next to it are not drawn.
 // 2. The mushroom water tower of Brancaccio (Mapillary 775369833176633, 38.09355 N 13.38319 E, looking south-south-west): a pale concrete shaft with a wide shallow cap, in a walled compound with an iron
 //    railing and ivy over the wall, in place of the generic block of w80711238. The height (about 16 m) is read from the houses beside it in that one photo; the pump house or whatever else the compound holds isn't drawn.
-// 4. Palermo Roccella station (OSM w346035149, round 5): a long open platform shelter, not the windowed block the map's footprint gave: a white rendered plinth, dark green steel posts, panels of grey corrugated
-//    metal between them and a deep flat roof with a dark green fascia. Mapillary 473876967226997, 3882209048522933 and 624947935055129 (38.0876 N 13.4073 E, looking east-south-east along the
-//    road past its west end, 2018). The posts' height and the panel band are read against the lamp posts in those photos, not measured; the platform inside, the track side and the footbridge are not drawn.
 //    Looked at and not built: Brancaccio station (the photos show only the street and its wall), the churches of San Sergio, Santissimo Crocifisso (Acqua dei Corsari, Sant'Agostino area), San Agatone and
 //    Sacro Cuore (Villabate): no Mapillary photo within 110 m looks at any of them.
 // 5. (round 6, coast) Sant'Erasmo harbour boats and pontoons, Bandita beached boats: see the notes above buildErasmo. Shapes read off the Esri aerial, quay detail from Mapillary night photos.
@@ -186,34 +183,6 @@ function buildSewage() {
   return end('Depuratore, Acqua dei Corsari');
 }
 
-// ---- Roccella station
-const RS_P = [[4047.2, 3117.9], [4045.1, 3123.6], [4040.1, 3137.1], [4038.7, 3140.8], [4057.5, 3147.7], [4068.9, 3151.8], [4067.0, 3157.2], [4070.2, 3158.4], [4085.8, 3164.1], [4089.2, 3154.9], [4095.2, 3138.9], [4096.3, 3136.1], [4091.7, 3134.4], [4056.8, 3121.4]];
-function buildRoccellaStation() {
-  mats();
-  defMat('oeCorrug', 64, 64, [2.4, 2], (g, w, h) => {
-    g.fillStyle = '#a9b0ab'; g.fillRect(0, 0, w, h);
-    for (let x = 0; x < w; x += 4) { g.fillStyle = 'rgba(40,50,45,0.22)'; g.fillRect(x, 0, 1, h); g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(x + 2, 0, 1, h); }
-    noiseDots(g, w, h, 80, 1.6, 9821, ['rgba(60,60,50,0.12)']);
-  });
-  const y = Math.max(...RS_P.map(p => groundY(p[0], p[1])));
-  begin(y);
-  const c = RS_P.reduce((a, p) => [a[0] + p[0] / RS_P.length, a[1] + p[1] / RS_P.length], [0, 0]);
-  prism('flat', RS_P, y - 0.5, y + 0.55, { c: '#9c9a92', noao: true });   // the platform
-  for (let i = 0; i < RS_P.length; i++) {
-    const a = RS_P[i], b = RS_P[(i + 1) % RS_P.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
-    if (L < 1.5) continue;
-    const ux = dx / L, uz = dz / L, ang = Math.atan2(-uz, ux), M = new THREE.Matrix4().makeRotationY(ang).setPosition((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2);
-    const lo = Math.min(groundY(a[0], a[1]), groundY(b[0], b[1])) - 0.6;
-    bx('flat', M, -L / 2, L / 2, lo, y + 1.05, -0.17, 0.17, { c: '#e9e6dc', noao: true });   // the white plinth
-    bx('oeCorrug', M, -L / 2 + 0.15, L / 2 - 0.15, y + 1.05, y + 3.1, -0.06, 0.06);   // the panels between the posts
-    const n = Math.max(1, Math.round(L / 3.4));
-    for (let k = 0; k <= n; k++) cyl('flat', 0.13, 0.13, 4.45, 6, { p: [a[0] + ux * L * k / n, y + 0.5, a[1] + uz * L * k / n], c: '#1f5a3f', noao: true });
-  }
-  const R = RS_P.map(p => [c[0] + (p[0] - c[0]) * 1.045, c[1] + (p[1] - c[1]) * 1.045]);
-  prism('flat', R, y + 4.55, y + 5.05, { c: '#27503c', noao: true });   // the deep flat roof, its fascia and underside the same dark green
-  return end('Stazione di Roccella');
-}
-
 // ---- the small harbours of the Costa Sud (round 6, read off the Esri aerial: nothing here is seen from the road, the street photos along Via Messina Marine never face the water)
 // Sant'Erasmo (Mapillary night photos 4324472447591940, 381029886745052, 260973975845833 on the quay: pale paved deck, a low white parapet lit from inside, small open boats on pontoons and stern-to the quay):
 // two pontoons and the moored boats in the basin (the quay, its wall and parapet and the mole were already right in the streamed ground: a first try at a mole with rubble looked cruder than that and was dropped).
@@ -273,7 +242,6 @@ function buildBandita() {
 }
 
 export const OUT_EST = [
-  { name: 'Stazione di Roccella', x: 4067, z: 3141, radius: 45, skipIds: ['w346035149'], walls: ringWalls(RS_P), build: buildRoccellaStation },
   { name: 'Deposito carburanti, Roccella', x: 3750, z: 2710, radius: 240, skipIds: [], walls: tankWalls(), build: buildDepot },
   { name: 'Palme, Roccella', x: 3910, z: 2880, radius: 90, skipIds: [], build: buildPalms },
   { name: 'Muro, Oreto', x: 1540, z: 3281, radius: 130, skipIds: ['w1560815549'], walls: ringWalls(OR_P), build: buildOreto },

@@ -1,17 +1,14 @@
-// Street culture, batch 1 of the missing landmarks (the owner's list of 5 Dec 2026): the Opera dei Pupi theatres, the Fontana del Garraffello, the mosque's front and the
-// stations of the passante ferroviario. Built in code with the landmark kit (src/landmarks/lmc-kit.js) on top of the generic buildings, like the schools (src/landmarks/lmc-schools.js).
+// Street culture, batch 1 of the missing landmarks (the owner's list of 5 Dec 2026): the Opera dei Pupi theatres, the Fontana del Garraffello, the mosque's front. Built in code with the landmark kit (src/landmarks/lmc-kit.js) on top of the generic buildings, like the schools (src/landmarks/lmc-schools.js).
 // Sources: OSM (the theatres n6558498885 Teatro dei Pupi of Mimmo Cuticchio, n6860429485 Teatro Agramante, n9794864400 Carlo Magno of Enzo Mancuso, n9794919193 Kemonia of Franco
-// Cuticchio; the fountain n2419100589; the mosque w245450088; the railway=station nodes of the passante); street photos (the theatres: a green wooden door under an arched green
+// Cuticchio; the fountain n2419100589; the mosque w245450088); street photos (the theatres: a green wooden door under an arched green
 // board with gold letters, painted cartelloni of the paladins in frames each side, pots; the Garraffello: a lobed grey stone basin, a pillar with a carved cartouche and a figure on top,
-// palazzi round it; the passante stations: steel and glass canopies, the blue name board with white letters). The fronts were found by tools/culture_bake.py: the wall of the
-// building at the node that faces its street. Not verified, drawn as the likeliest reading: which posters each theatre shows, the fountain's exact lobes, each station's entrance
-// (put on the pavement of the street nearest the station, facing it).
+// palazzi round it). The fronts were found by tools/culture_bake.py: the wall of the
+// building at the node that faces its street. Not verified, drawn as the likeliest reading: which posters each theatre shows, the fountain's exact lobes.
 import * as THREE from 'three';
 import { TREE_CLEAR } from '../props/tree-clear.js';
 import { PI, bx, box, cyl, lathe, sphere, extrude, defMat, panel, frame, groundY, initShared, RNG, begin, end, statue, ringSegs } from './lmc-kit.js';
 
 const PUPI = [{"n": "Teatro dei Pupi", "sign": "TEATRO DEI PUPI · FIGLI D'ARTE CUTICCHIO", "f": [-169.66, -558.26, 0.273, 0.962], "h": 15.4, "osm": "n6558498885"}, {"n": "Teatro Agramante", "sign": "TEATRO AGRAMANTE · OPERA DEI PUPI", "f": [-428.33, 269.1, 0.876, -0.482], "h": 24.4, "osm": "n6860429485"}, {"n": "Opera dei Pupi teatro Carlo Magno Enzo Mancuso", "sign": "OPERA DEI PUPI · CARLO MAGNO", "f": [-15.61, -1377.14, 0.476, 0.88], "h": 11.7, "osm": "n9794864400"}, {"n": "Teatro dei Pupi Kemonia - Franco Cuticchio figlio d'arte", "sign": "TEATRO DEI PUPI KEMONIA", "f": [-624.39, 607.11, -0.868, 0.496], "h": 15.7, "osm": "n9794919193"}];
-const STATIONS = [{"n": "Palermo Fiera", "e": [-650.02, -2811.25, 0.86, -0.51], "osm": "n1746597333"}, {"n": "Palermo Imperatore Federico", "e": [-1057.25, -3243.97, -0.272, 0.962], "osm": "n1746597335"}, {"n": "Palermo Roccella", "e": [4067.43, 3121.13, 0.023, -1.0], "osm": "n3242834461"}, {"n": "Palermo Maredolce", "e": [1889.16, 2001.3, -0.937, 0.349], "osm": "n4010138939"}, {"n": "Palermo San Lorenzo Colli", "e": [-3901.99, -5194.49, -0.823, 0.568], "osm": "n5421526592"}, {"n": "Palermo La Malfa", "e": [-4529.32, -5703.81, 0.486, -0.874], "osm": "n5421531848"}, {"n": "Palermo Francia", "e": [-3438.29, -4404.11, 0.517, -0.856], "osm": "n5811454244"}, {"n": "Palermo Vespri", "e": [28.43, 1444.46, 0.625, -0.781], "osm": "n9063329761"}, {"n": "Palermo Brancaccio", "e": [2765.5, 2508.92, 1.0, -0.003], "osm": "n9063329766"}, {"n": "Palermo Guadagna", "e": [839.81, 1935.67, 0.04, -0.999], "osm": "n9063329769"}, {"n": "Palermo Politeama", "e": [-543.85, -917.05, 0.509, 0.861], "osm": "n10248861760"}, {"n": "Palermo Porto", "e": [24.81, -1460.66, -0.905, 0.426], "osm": "n10248861761"}, {"n": "Palermo De Gasperi", "e": [-2826.55, -3540.5, 0.783, -0.622], "osm": "n12026634427"}, {"n": "Palermo Giachery", "e": [-302.38, -2152.6, -0.868, 0.497], "osm": "n12152993489"}, {"n": "Palermo Libertà", "e": [-1721.54, -3059.32, 0.377, 0.926], "osm": "n13322206843"}];
 const MOSCHEA = {"f": [-189.86, -56.03, -0.256, -0.967], "osm": "w245450088"};
 const GARRAFFELLO = [325, -247];
 TREE_CLEAR.push([GARRAFFELLO[0], GARRAFFELLO[1], 6.5]);   // no tree and no cafe table on the fountain (src/props/props.js asks the same list); the market's stalls keep off it too (src/streetlife/markets.js KEEP_CLEAR)
@@ -47,7 +44,6 @@ function mats() {
     g.fillText(a, w / 2, h * 0.62); if (b) { g.font = 'italic 15px Georgia, serif'; g.fillText(b, w / 2, h * 0.86); }
   }, { alphaTest: 0.5, side: THREE.DoubleSide });
   defMat('cuWood', 64, 64, [1, 1.4], (g, w, h) => { g.fillStyle = '#2f6a45'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 8) { g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(x, 0, 1, h); } g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(6, 6, w - 12, h * 0.42); g.fillRect(6, h * 0.52, w - 12, h * 0.42); });
-  defMat('cuSteel', 0, 0, [1, 1], null, { roughness: 0.45, metalness: 0.4 });
   defMat('cuSilver', 0, 0, [1, 1], null, { roughness: 0.35, metalness: 0.7 });
   // the fountain's cartouche: a carved oval shield with scrolls, in the grey stone
   defMat('cuCart', 128, 128, [1, 1], (g, w, h) => {
@@ -63,14 +59,6 @@ function mats() {
     g.fillStyle = '#f2ecd2'; g.beginPath(); g.arc(30, 32, 14, 0, 7); g.fill(); g.fillStyle = '#1d6b45'; g.beginPath(); g.arc(36, 29, 12, 0, 7); g.fill();   // a crescent
     g.fillStyle = '#f2ecd2'; g.textAlign = 'center'; g.font = 'bold 22px Georgia, serif'; g.fillText('MOSCHEA DI PALERMO', 146, 40);
   });
-  // the station's name board: RFI blue, white letters
-  for (const [k, s] of STATIONS.entries()) defMat('cuSt' + k, 256, 64, [1, 1], (g, w, h) => {
-    g.fillStyle = '#1b3f8f'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.fillRect(0, h - 6, w, 2);
-    g.fillStyle = '#d4202c'; g.fillRect(12, 14, 34, 34); g.fillStyle = '#ffffff'; g.fillRect(19, 22, 20, 14); g.fillRect(21, 38, 4, 5); g.fillRect(33, 38, 4, 5); g.fillStyle = '#d4202c'; g.fillRect(22, 25, 14, 5);   // a train
-    g.fillStyle = '#ffffff'; g.textAlign = 'left'; let sz = 28; g.font = '600 ' + sz + 'px "Helvetica Neue", Arial, sans-serif'; while (g.measureText(s.n).width > w - 70 && sz > 12) { sz--; g.font = '600 ' + sz + 'px "Helvetica Neue", Arial, sans-serif'; }
-    g.fillText(s.n, 58, 42);
-  }, { noShadow: true });
-  defMat('cuStairs', 64, 64, [1, 1], (g, w, h) => { for (let y = 0; y < h; y += 8) { const k = 40 + (y / h) * -30; g.fillStyle = 'rgb(' + (110 - y) + ',' + (108 - y) + ',' + (104 - y) + ')'; g.fillRect(0, y, w, 6); g.fillStyle = '#2a2a2a'; g.fillRect(0, y + 6, w, 2); } });
 }
 
 // a pupo: a knight in shining armour on a little stand, as the theatres put one by the door (1.3 m)
@@ -132,33 +120,8 @@ function buildMoschea() {
   return end('Moschea di Palermo');
 }
 
-// a station entrance of the passante: a steel and glass canopy over the stairs down, parapets, the blue name board on a totem, a ticket machine
-function buildStation(s, k) {
-  mats();
-  const [x, z, nx, nz] = s.e, y = groundY(x, z), M = frame(x, y, z, nx, nz);   // local +z: towards the street
-  begin(y);
-  bx('cuStairs', M, -1.1, 1.1, 0.02, 0.06, -4.5, 0, { c: '#ffffff', noao: true });   // the steps going down (painted on the slab)
-  for (const sx of [-1.25, 1.25]) bx('flat', M, sx - 0.15, sx + 0.15, -0.1, 1.05, -4.6, 0, { c: '#c9c6bf' });   // the parapets
-  bx('flat', M, -1.4, 1.4, -0.1, 1.05, -4.75, -4.45, { c: '#c9c6bf' });
-  for (const [px, pz] of [[-1.6, -4.9], [1.6, -4.9], [-1.6, 0.2], [1.6, 0.2]]) bx('cuSteel', M, px - 0.07, px + 0.07, 0, 3.1, pz - 0.07, pz + 0.07, { c: '#5c6066', noao: true });
-  bx('cuSteel', M, -1.9, 1.9, 3.1, 3.25, -5.2, 0.5, { c: '#62666c', noao: true });   // the canopy frame
-  bx('glass', M, -1.8, 1.8, 3.25, 3.3, -5.1, 0.4, { c: '#9fb4bf', noao: true });
-  bx('cuSteel', M, 2.1, 2.22, 0, 3.6, 0.1, 0.22, { c: '#5c6066', noao: true });   // the totem
-  bx('flat', M, 2.0, 2.32, 2.4, 3.55, 0.05, 0.27, { c: '#1b3f8f', noao: true });
-  panel('cuSt' + k, 1.9, 0.48, { M, p: [0.62, 3.32, 0.25] });   // the name across the canopy's front edge
-  panel('cuSt' + k, 1.9, 0.48, { M, p: [-0.62, 3.32, -5.22], ry: PI });
-  bx('flat', M, -2.5, -1.9, 0, 1.7, -1.0, -0.5, { c: '#8a8f96', noao: true }); bx('glass', M, -2.42, -1.98, 1.0, 1.45, -0.49, -0.47, { c: '#203040', noao: true });   // the ticket machine
-  return end('station:' + s.n);
-}
-// the parapets' collision, in world segments
-function stationWalls(s) {
-  const [x, z, nx, nz] = s.e, rx = nz, rz = -nx, P = (a, b) => [x + rx * a + nx * b, z + rz * a + nz * b];
-  return [[...P(-1.25, 0), ...P(-1.25, -4.6)], [...P(1.25, 0), ...P(1.25, -4.6)], [...P(-1.4, -4.6), ...P(1.4, -4.6)]];
-}
-
 export const CULTURE_LANDMARKS = [
   ...PUPI.map((p, k) => ({ name: p.n, x: p.f[0], z: p.f[1], radius: 6, build: () => buildPupi(p, k) })),
   { name: 'Fontana del Garraffello', x: GARRAFFELLO[0], z: GARRAFFELLO[1], radius: 4, build: buildGarraffello, walls: ringSegs([...Array(12)].map((_, i) => [GARRAFFELLO[0] + Math.cos(i * PI / 6) * 2.3, GARRAFFELLO[1] + Math.sin(i * PI / 6) * 2.3])) },
   { name: 'Moschea di Palermo (insegna)', x: MOSCHEA.f[0], z: MOSCHEA.f[1], radius: 4, build: buildMoschea },
-  ...STATIONS.map((s, k) => ({ name: 'Stazione ' + s.n, x: s.e[0], z: s.e[1], radius: 7, build: () => buildStation(s, k), walls: stationWalls(s) })),
 ];

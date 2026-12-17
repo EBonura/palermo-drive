@@ -6,6 +6,11 @@
 //   walls / dropWalls  optional collision changes, see the report: walls are [x0,z0,x1,z1] segments to add, dropWalls are building ids whose footprint walls should not be registered
 // A built model may set userData.solids = [[flat, holes, roofY], ...]: where it stands solid, handed to the lean renderer's occluder grid as the generic building it replaces was (src/city/world.js)
 import { POLITEAMA, STADIO, UTVEGGIO, SANTUARIO } from './lmc-a.js';
+import { STATIONS, STATION_RAILS } from './station-data.js';
+import { surfaceStations } from './stations-surface.js';
+import { undergroundStations } from './stations-underground.js';
+import { railLandmarks } from './rail-strip.js';
+import { CENTRALE_YARD } from './centrale.js';
 import { GROUP_G } from './lmc-g.js';   // review-2 items 9, 13/14 and 15: Giardino Inglese, Villa Garibaldi, Stazione Centrale, Ponte dell'Ammiraglio, Piazza Mondello (src/landmarks/lmc-g.js)
 import { PONTE_AMM } from './lmc-g.js';
 import { ZISA, CINESE } from './lmc-f.js';   // review-2 items 6 and 7: the Zisa and the Palazzina Cinese rebuilt (src/landmarks/lmc-f.js)
@@ -98,7 +103,9 @@ export const CITY_LANDMARKS = [
   STABILIMENTO, MONDELLO_GATE, MONDELLO_BEACH, CINESE, GYMNASIUM, VILLA_GIULIA_GATE, TEATRO_GARIBALDI, UCCIARDONE, FIERA_GATE, IGIEA, FLORIO, IDA, STAZIONE_MARITTIMA,
   POVERE, GIUSTIZIA, NISCEMI, CASTELNUOVO, VERDURA, VERDURA_TEATRO, MAREDOLCE, TONNARA, CAPPUCCINI,
   FLOATING_DOCK,
-  ...GROUP_G,
+  ...GROUP_G, ...CENTRALE_YARD,
+  ...railLandmarks(STATION_RAILS,{name:'Passante e costa',masts:true,mastMin:160}),
+  ...surfaceStations(STATIONS), ...undergroundStations(STATIONS),
   ...MONDELLO_LANDMARKS,
   ...GATES,
   ARCO_CUTO,

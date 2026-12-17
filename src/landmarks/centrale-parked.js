@@ -54,7 +54,7 @@ export function centraleParked(scene,player,align){
     }
     if(!fleet)fleet=parkedFleet(scene,align);
     fleet.visible=true;
-    const detail=d2<(near?175*175:150*150);
+    const detail=d2<(near?110*110:90*90);
     if(near===detail)return;
     near=detail;
     for(const part of fleet.children)part.userData.setDetail(near);

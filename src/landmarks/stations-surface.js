@@ -9,6 +9,7 @@ import { TREE_CLEAR, WEED_CLEAR } from '../props/tree-clear.js';
 
 // Roof bays, fascia, seat finish, back screen. No dynamic lights.
 const stops = {
+  'Palermo Brancaccio': [4,'#676e70','#426372',false],
   'Palermo Cardillo': [2,'#547069','#2b696f',true],
   'Palermo La Malfa': [5,'#5f7580','#647984',true],
   'Palermo Maredolce': [3,'#45605b','#6d8082',false],
@@ -161,7 +162,8 @@ export function surfaceStations(stations){
   for(const station of stations){
     const {name,platforms,widths}=station;
     if(station.underground||!stops[name]||!platforms?.length)continue;
-    const paths=platforms.map((p,i)=>platform(p,widths?.[i]||2)).filter(Boolean);
+    // Keep clearance for the moving stock along the narrow Brancaccio island.
+    const paths=platforms.map((p,i)=>platform(p,Math.min(widths?.[i]||2,name==='Palermo Brancaccio'?4.3:Infinity))).filter(Boolean);
     if(!paths.length)continue;
     let radius=0;
     for(const p of paths){
