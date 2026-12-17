@@ -58,7 +58,16 @@ function entrance(name,x,z,angle,style){
   const key='passante'+name;
   const build=()=>{
     initShared();artwork(key,name);
-    const y=groundY(x,z),M=frame(x,y,z,Math.sin(angle),Math.cos(angle));
+    // The garden above Orleans slopes across the landing. Keep the whole
+    // run of treads over the turf, including the raised grass layer.
+    let y=groundY(x,z);
+    if(style==='round'){
+      for(const a of [-1,0,1])for(const t of [-2,0,2.6]){
+        const [px,pz]=p(a,t);
+        y=Math.max(y,groundY(px,pz)+.08);
+      }
+    }
+    const M=frame(x,y,z,Math.sin(angle),Math.cos(angle));
     begin(y);
     const b=(a,h,t,w,d,l,c,rx=0)=>box('flat',w,d,l,{M,p:[a,h-d/2,t],c,rx});
     const tile=(u,v,w,h)=>({uvk:[w/256,h/128],uvo:[u/256,1-(v+h)/128]});
