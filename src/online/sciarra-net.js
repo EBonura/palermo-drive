@@ -3,6 +3,9 @@
 // Old clients drop these first bytes as bad frames. The challenge and its answer live here; the fight's own messages (HIT, OUCH, PAC, KO) are src/sciarra/sfida.js's (pvpIn).
 //   CHAL  [16, id, pacienza, wins, losses, velocitudini]   challenger -> other: the card top left, with the record. Velocitudini: the stat's level (1 to 10), for the time bar the other game shows
 //   ACC   [17, id, pacienza, wins, losses, velocitudini]   the yes
+//   FOOD  [29, id] immediately after CHAL advertises item support. Old peers
+//   ignore it and reply with the usual six bytes. A trailing version on ACC
+//   and START confirms both peers support items before anyone spends stock.
 //   LOOK  [24, 7 bytes]                       the sender's Autista (src/sciarra/look-wire.js), right after a CHAL and after an ACC: the fight draws them as themselves (src/sciarra/rival-sprite.js)
 //   START [18, id, x lo, x hi, z lo, z hi, axis]   the challenger found the ring: centre in half metres (int16), axis in 256ths of a turn. Each side then frames it from where its camera has room
 //                                                  (the other side starts from the axis turned round, so where both cameras fit each stands on the other's far mark)
@@ -55,6 +58,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
     if (!best) { toast(tr('Nuḍḍu vicinu', 'Nobody close by'), tr(`Entro ${R} m`, `Within ${R} m`), true); return false; }
     const id = (seq = (seq + 1) & 255), [w, l] = rec();
     if (!to(best, [PVP.CHAL, id, myPac(), w, l, mySpeed()])) return false;
+    if (game.spisa) to(best, [PVP.FOOD, id]);
     myLook(best);
     lastAt = now; mine = { to: best, id, name: nameOf(best), until: now + TTL_MS };
     note(tr(`Sfida mandata a ${mine.name}`, `Challenge sent to ${mine.name}`));
@@ -81,15 +85,17 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
     if (!car.onFoot) { to(o.from, [PVP.NO, o.id, NO_BUSY]); incoming = null; toast(tr('Uara un si pò scìnniri', 'You can’t get out right now'), '', true); return; }   // (the line: the owner's OK, 12 Dec 2026)
     const [w, l] = rec();
     myLook(o.from);   // before the yes, so it is there when their ring opens
-    if (!to(o.from, [PVP.ACC, o.id, myPac(), w, l, mySpeed()])) { incoming = null; toast(tr(`${o.name} un c’è cchiù`, `${o.name} is gone`), '', true); return; }
+    const accept = [PVP.ACC, o.id, myPac(), w, l, mySpeed()];
+    if (o.items) accept.push(1);
+    if (!to(o.from, accept)) { incoming = null; toast(tr(`${o.name} un c’è cchiù`, `${o.name} is gone`), '', true); return; }
     o.accepted = true; o.waitUntil = performance.now() + WAIT_MS;
   }
-  function begin(h, name, pac, x, z, a, tight, speed) {
+  function begin(h, name, pac, x, z, a, tight, speed, items) {
     const p = others.get(h);
     if (!car.onFoot) getOut?.();   // the vehicle stays where it stopped
     if (!car.onFoot) return false;
     fight = { h, at: performance.now() };
-    const ok = sfida.start('rivale', { x, z, a, tight, trans: true, pvp: { handle: h, name, pac, max: pac, speed, look: p?.sciarraLook || null, send: bytes => send(h, bytes), onEnd: () => { show(h, true); fight = null; } } });
+    const ok = sfida.start('rivale', { x, z, a, tight, trans: true, pvp: { handle: h, name, pac, max: pac, speed, items, look: p?.sciarraLook || null, send: bytes => send(h, bytes), onEnd: () => { show(h, true); fight = null; } } });
     if (!ok) { fight = null; return false; }
     if (p) p.lastRx = Math.max(p.lastRx || 0, performance.now());
     return true;
@@ -110,6 +116,11 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
       if (b.length !== 2 || !(Math.hypot((p.x ?? 1e9) - car.x, (p.z ?? 1e9) - car.z) < 14)) return false;
       return sfida.helpIn(nameOf(h), b[1] & 7);
     }
+    if (b[0] === PVP.FOOD && b.length === 2) {
+      if (!incoming || incoming.accepted || incoming.from !== h || incoming.id !== b[1]) return false;
+      incoming.items = !!game.spisa;
+      return true;
+    }
     if (b[0] >= PVP.HIT) { if (fight && fight.h === h) { p.lastRx = now; return sfida.pvpIn(b); } return false; }   // the fight's own: only from the one I fight
     if (b[0] === PVP.CHAL && b.length === 6) {
       if (now - (p.lastChal || -1e9) < GAP_MS * 0.8) return false; p.lastChal = now;
@@ -121,7 +132,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
       incoming = { from: h, id: b[1], name: p.name || 'Player', pac: Math.max(1, b[2]), w: b[3], l: b[4], speed: b[5], until: now + TTL_MS, accepted: false, waitUntil: 0 };
       showCard(incoming); chirp('offer'); return true;
     }
-    if (b[0] === PVP.ACC && b.length === 6) {
+    if (b[0] === PVP.ACC && (b.length === 6 || (b.length === 7 && b[6] === 1))) {
       if (!mine || mine.to !== h || mine.id !== b[1]) return false;
       const o = mine; mine = null; note(null);
       if (b[2] > PAC_MAX) { to(h, [PVP.NO, o.id, NO_BUSY]); return true; }
@@ -132,15 +143,18 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
       const ring = sfida.findRing((car.x + p.x) / 2, (car.z + p.z) / 2) || sfida.findRing(car.x, car.z);
       if (!ring) { to(h, [PVP.NO, o.id, NO_RING]); toast(why(NO_RING), '', true); return true; }
       const ax = qa(ring.a), [x0, x1] = i16(ring.x), [z0, z1] = i16(ring.z);
-      to(h, [PVP.START, o.id, x0, x1, z0, z1, ax]);
-      begin(h, o.name, Math.max(1, b[2]), r16(x0, x1), r16(z0, z1), ua(ax), !!ring.tight, b[5]);
+      const items = !!game.spisa && b[6] === 1;
+      const start = [PVP.START, o.id, x0, x1, z0, z1, ax];
+      if (items) start.push(1);
+      if (!to(h, start)) return false;
+      begin(h, o.name, Math.max(1, b[2]), r16(x0, x1), r16(z0, z1), ua(ax), !!ring.tight, b[5], items);
       return true;
     }
-    if (b[0] === PVP.START && b.length === 7) {
+    if (b[0] === PVP.START && (b.length === 7 || (b.length === 8 && b[7] === 1))) {
       const o = incoming; if (!o || o.from !== h || o.id !== b[1] || !o.accepted) return false;
       incoming = null;
       if (!free()) { to(h, [PVP.KO, 2]); return true; }   // (it never started here: their side ends at once)
-      begin(h, o.name, o.pac, r16(b[2], b[3]), r16(b[4], b[5]), ua(b[6]) + Math.PI, true, o.speed);
+      begin(h, o.name, o.pac, r16(b[2], b[3]), r16(b[4], b[5]), ua(b[6]) + Math.PI, true, o.speed, !!o.items && b[7] === 1);
       return true;
     }
     if (b[0] === PVP.NO && b.length === 3) {

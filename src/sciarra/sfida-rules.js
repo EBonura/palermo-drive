@@ -1,4 +1,4 @@
-import { foodTurn } from './spisa-rules.js';
+import { foodTurn, drinkPower, shieldHits } from './spisa-rules.js';
 // The rules of a Sciarra, the street fight (the owner named it, 6 Dec 2026; design: https://claude.ai/artifact/Bwr7ftL14HpgNgP6Q4WL1r). The code still calls it sfida.
 // One player against one or more foes (d.foes): the more people the player slapped, the more come, and others join during the fight (src/sciarra/sfida.js).
 // Pure: no three.js and no DOM, so a whole fight can be played in node. src/sciarra/sfida.js puts it on the street and runs the clock.
@@ -147,7 +147,7 @@ export function damage(moveId, atk, def) {
   const repeat = (pvp || atk.danger >= 3) && atk.lastAttack === moveId;
   const matchup = mult(mv.style, def.style, pvp);
   const m = repeat ? 0.7 * Math.min(1, matchup) : matchup;
-  const f=atk.food, drink=f ? (1+.06*f.glasses)*(f.boost ? f.mult : 1) : 1;
+  const drink=drinkPower(atk.food);
   const raw = base * (atk.perks?.dmgK || 1)*drink;
   const per = Math.max(1, Math.round(raw * m)), hits = mv.hits || 1;
   const push = repeat ? Math.min(REPEAT_PUSH, mv.push || 0) : mv.push || 0;
@@ -230,7 +230,7 @@ function settle(d, ev, def) {
 // PvP messages (the first byte of a TO frame's direct field, src/online/sciarra-net.js; 4 to 7 are the drinks, 8 a bump): the fight's own, sent by src/sciarra/sfida.js
 //   HIT [20, seq, move (index in POOL), hit1, hit2, hit3, push]  OUCH [21, seq, taken, pacienza left]  PAC [22, pacienza, max]  KO [23, why: 0 down, 1 ran, 2 left]
 //   LOOK [24, 7 bytes]: the sender's Autista (src/sciarra/look-wire.js), sent with the challenge and with the yes
-export const PVP = { CHAL: 16, ACC: 17, START: 18, NO: 19, HIT: 20, OUCH: 21, PAC: 22, KO: 23, LOOK: 24, HELP: 25 };   // HELP [25][foe]: a passer-by's slap on one of my foes (src/sciarra/sfida.js helpIn)
+export const PVP = { CHAL: 16, ACC: 17, START: 18, NO: 19, HIT: 20, OUCH: 21, PAC: 22, KO: 23, LOOK: 24, HELP: 25, FOOD: 29 };   // HELP [25][foe]: a passer-by's slap on one of my foes (src/sciarra/sfida.js helpIn)
 // What an honest game can send (the owner, 11 Dec 2026: "no hit bigger than the move allows at top Forza, none faster than the fastest bar, no Panza above the maximum.
 // A fight that breaks them ends with no record"). topDmgK: the top Forza's multiplier (src/sciarra/skills.js EFFECT.forza), given by the caller so this file stays pure.
 export const maxBlow = (moveId, topDmgK, last) => Math.max(1, Math.round(Math.max(MOVES[moveId].dmg * HIT, (DUEL_HIT[moveId] || 0) * COUNTER) * topDmgK)) + (last ? POWER.gold : 0);   // the charge adds to the last blow only (power())
@@ -243,7 +243,7 @@ export function actRemote(d, i, moveId, hits, push = 0) {
   // the animation starts, without applying the multiplier a second time.
   if (foe.lastAttack === moveId && (foe.remote || foe.danger >= 3)) push = Math.min(push, REPEAT_PUSH);
   commitAttack(foe, moveId);
-  const hs = hits.map(n => Math.max(0, n | 0)), total = hs.reduce((a, b) => a + b, 0), y = d.you, pac0 = y.pac;
+  const hs = shieldHits(hits.map(n => Math.max(0, n | 0)), d.you.food), total = hs.reduce((a, b) => a + b, 0), y = d.you, pac0 = y.pac;
   y.pac = Math.max(0, y.pac - total); if (push) y.weak = push;
   d.actions++;
   const ev = { side: 'them', i, move: moveId, hits: hs, total, m: 1, push, counter: false, drained: 0, down: false, over: null, splash: [], pac0 };
@@ -280,7 +280,7 @@ export function act(d, side, moveId, i) {
   }   // the push of a Timpulata comes off the first hit
   atk.weak = 0;
   if (def.food?.shield) {
-    for (let j=0; j<hits.length && def.food.shield; j++,def.food.shield--) hits[j]=Math.round(hits[j]*.7);
+    shieldHits(hits,def.food);
     dm.total=hits.reduce((a,b)=>a+b,0);
   }
   const pac0 = def.pac;   // (a parry gives back from here: Pacienza stops at 0, so giving back to what is left would make a fighter on a few points unbeatable)

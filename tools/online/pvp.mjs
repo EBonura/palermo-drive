@@ -13,13 +13,13 @@ const voids = [];
 async function mk(name, x, z, extra = '') {
   const P = await player(h, { name, x, z, th: 0, size: [640, 400], isolated: true, extra: 'cloud=off&time=12' + (extra ? '&' + extra : '') });
   P.page.on('console', m => { if (/fight void/.test(m.text())) voids.push(name + ': ' + m.text()); });
-  // --trace: every message of the fight this page sends and gets (TO frames with a first byte of 20 to 23), with the time and the fight's state
+  // --trace: every message of the fight this page sends and gets (TO frames with a first byte of 20 to 23 or 29), with the time and the fight's state
   if (trace) await P.page.evaluate(() => {
     const T = window.__pvpTrace = [], seen = new WeakSet(), st = () => { const d = window.game.sfida.debug(); return d ? `${d.phase} cur=${d.cur} q=${d.queue} foe=${JSON.stringify(d.foes[0])} you=${d.duel.you.pac}` : '-'; };
     const send = WebSocket.prototype.send;
     WebSocket.prototype.send = function (b) {
-      if (!seen.has(this)) { seen.add(this); this.addEventListener('message', e => { const u = new Uint8Array(e.data); if (u[0] === 6 && u[3] >= 20 && u[3] <= 23) T.push(`${(performance.now() / 1000).toFixed(2)} rx ${[...u.slice(3)]} | ${st()}`); }); }
-      const u = b instanceof Uint8Array ? b : new Uint8Array(b); if (u[0] === 5 && u[3] >= 20 && u[3] <= 23) T.push(`${(performance.now() / 1000).toFixed(2)} tx ${[...u.slice(3)]} | ${st()}`);
+      if (!seen.has(this)) { seen.add(this); this.addEventListener('message', e => { const u = new Uint8Array(e.data); if (u[0] === 6 && ((u[3] >= 20 && u[3] <= 23) || u[3] === 29)) T.push(`${(performance.now() / 1000).toFixed(2)} rx ${[...u.slice(3)]} | ${st()}`); }); }
+      const u = b instanceof Uint8Array ? b : new Uint8Array(b); if (u[0] === 5 && ((u[3] >= 20 && u[3] <= 23) || u[3] === 29)) T.push(`${(performance.now() / 1000).toFixed(2)} tx ${[...u.slice(3)]} | ${st()}`);
       return send.call(this, b);
     };
   });
@@ -92,7 +92,8 @@ const TOP = { forza: 10, pacienza: 10, ciatu: 10, lestizza: 10, parata: 10 }, BA
 const ALL = ['buaffa', 'arriviessa', 'timpulata', 'scuppuluni', 'timpesta', 'taliata', 'sfuttuta', 'abbanniata', 'rifiatu', 'unghiu', 'pignatieddu'];
 const want = k => !only || only.split(',').includes(k);
 try {
-  const A = await mk('Anna', sx, sz), B = await mk('Bob', sx + 3, sz + 3);
+  const cash = want('items') ? 'cash=125' : '';
+  const A = await mk('Anna', sx, sz, cash), B = await mk('Bob', sx + 3, sz + 3, cash);
   for (const P of [A, B]) await foot(P);
   await sleep(2500);
   const spot = await ev(A, () => [window.game.car.x, window.game.car.z]);
@@ -100,6 +101,46 @@ try {
   await stand();
   ok('each sees the other on foot', !!(await sees(A)) && !!(await sees(B)));
   await sleep(2500);
+  if (want('items')) {
+    // Buy through the real wallet. Both peers spend from their own bag, then
+    // finish the fight to check buffed hits, acknowledgements and records.
+    const stock = {ceres:1, sticca:1, cafe:1};
+    for (const P of [A,B]) {
+      await stats(P, BASE);
+      ok(P.name+' stocked', await ev(P, c=>game.spisa.buy({items:Object.keys(c)}, c)===true, stock));
+    }
+    if (await open(A,B,'Sacchiatta')) {
+      for (const [P,id] of [[A,'ceres'],[B,'sticca']]) {
+        await P.page.waitForSelector('.sf-fight .sf-bag:enabled',{visible:true,timeout:16000});
+        await P.page.keyboard.press('5');
+        await P.page.click('.sf-pantry:not([hidden]) [data-item='+id+']');
+        ok(P.name+' spent '+id, await ev(P,k=>game.spisa.count(k)===0,id));
+      }
+      for (const P of [A,B]) ok(P.name+' capped after one item', await ev(P,glasses=>{
+        const y=game.sfida.debug().duel.you;
+        return y.food.uses===1 && y.food.glasses===glasses && game.spisa.count('cafe')===1 && document.querySelector('.sf-bag').disabled;
+      },P===A?2:0));
+      await brawl(A,B,'Sacchiatta');
+    }
+    await stand(); for (const P of [A,B]) await reset(P);
+    if (want('base')) await sleep(11000);
+  }
+  // Suppress only the capability offer, matching a challenger from the
+  // previous release. Neither side should spend items in a mixed fight.
+  if (only==='legacy') {
+    await ev(A,()=>{
+      const send=WebSocket.prototype.send;
+      WebSocket.prototype.send=function(bytes){
+        const b=new Uint8Array(bytes);
+        if (b.length===5 && b[0]===5 && b[3]===29) return;
+        return send.call(this,bytes);
+      };
+    });
+    if (await open(A,B,'legacy')) {
+      for(const P of [A,B]) ok(P.name+' legacy fallback',await ev(P,()=>!game.sfida.debug().duel.you.food && !document.querySelector('.sf-bag')));
+      await brawl(A,B,'legacy');
+    }
+  }
   if (want('base')) for (let i = 0; i < rounds; i++) {
     await stats(A, BASE); await stats(B, BASE); await stand(); for (const P of [A, B]) await reset(P); await sleep(11000 * (i > 0));
     if (await open(i % 2 ? B : A, i % 2 ? A : B, `base ${i + 1}`)) await brawl(A, B, `base ${i + 1}`);

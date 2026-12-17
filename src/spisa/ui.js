@@ -1,3 +1,4 @@
+import { pvpEffect } from './pvp-effect.js';
 import { T } from '../core/lang.js';
 import { zone } from '../ui/hud.js';
 import { chips } from '../ui/hud-ask.js';
@@ -82,15 +83,33 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
     const now = performance.now();
     if (now >= nextTick) { nextTick = now + 240; refreshStatus(); }
   }
+  // Reuse the street inventory in the pause hub. The other tabs remain live.
+  let returnToTab;
+  function openTab(host,back) {
+    returnToTab = back;
+    host.appendChild(panel);
+    panel.setAttribute('role','region');
+    open('inventory');
+  }
+  function leaveTab() {
+    returnToTab = null;
+    close();
+  }
   function close() {
     if (!mode) return;
-    const was = mode;
+    const was = mode, back = returnToTab;
+    returnToTab = null;
+    if (panel.parentNode !== document.body) {
+      document.body.appendChild(panel);
+      panel.setAttribute('role','dialog');
+    }
     clearInterval(heartbeat);
     panel.removeAttribute('aria-modal');
     mode = ''; panel.hidden = true; panel.replaceChildren(); vendor = null;
     nextTick = 0;
     if (previous?.isConnected) previous.focus({preventScroll:true});
     onClose?.(was);
+    back?.();
   }
   function card(id) {
     const item = ITEMS[id], name = safe(item.name), qty = spisa.count(id);
@@ -99,7 +118,9 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
     const count = '<strong>×'+qty+'</strong>';
     if (mode==='quick') return '<button data-row data-do="use">'+art+count+
       '<b>'+name+'</b><small>'+street+'</small></button>';
-    const uses = '<small><span>'+T('Strata','Street')+'</span> '+street+'</small><small><span>Sciarra</span> '+fight+'</small>';
+    const duel = safe(pvpEffect(id));
+    const uses = '<small><span>'+T('Strata','Street')+'</span> '+street+'</small><small><span>Sciarra</span> '+fight+'</small>'+
+      (duel && duel!==fight ? '<small><span>PvP</span> '+duel+'</small>' : '');
     const info = art+'<span class="sp-info"><b>'+name+'</b>'+uses+'</span>';
     if (mode==='shop') return '<div data-row role="group" aria-label="'+name+'">'+info+
       '<b class="sp-price">'+euro(item.price)+'</b><button data-do="less" aria-label="'+T('Togli','Remove')+' '+name+'">−</button>'+
@@ -111,12 +132,12 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
     if (wait>0) return T('Aspetta ','Wait ')+clock(wait) +
       (slow ? T(' · Azzusa e Autista dispunìbili',' · Azzusa and Autista ready') : '');
     return quick ? T('Scegli e usa','Pick one to use') :
-      T('Usa ora in strada · Nenti oggetti tra giocatori','Use now on the street · Items disabled in PvP');
+      T('Sciarra · 3 usi　 PvP · 1 usu, pastu +4 max','Fight · 3 uses　 PvP · 1 use, pre-fight meal +4 max');
   }
   function open(next) {
     if (!mode) {
       previous = document.activeElement;
-      vendor = nearby;
+      vendor = returnToTab ? null : nearby;
     }
     const first = !mode, quick = next==='quick', shop = next==='shop';
     mode = next; pos = 0; warning = ''; cart = {};
@@ -124,7 +145,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
     if (quick) list = list.slice(0,4);
     counter.hidden = trigger.hidden = timers.hidden = true;
     const heading = shop ? safe(vendor.name) : quick ? title() : full();
-    const note = shop ? safe(T(vendor.line,vendor.lineEn || 'What can I get you?')) : list.length ? inventoryNote(quick) : '';
+    const note = shop ? safe(shopNote()) : list.length ? inventoryNote(quick) : '';
     const controls = !list.length ? '' : shop ? '↑↓ '+T('Scegli','Select')+'　←→ '+T('Quantità','Quantity') :
       (quick?'←→ ':'↑↓ ')+T('Scegli','Select')+'　'+hint(quick?'I':'Enter','A')+' '+T('Usa','Use');
     const empty = T('A sacchiatta è vacanti. Cerca i putìi supra a mappa e fermati â porta.',
@@ -138,7 +159,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
       '<button data-do="back" aria-label="'+closeLabel()+'">'+hint('Esc','B')+'×</button></header>'+
       '<p class="sp-note">'+note+'</p><div class="sp-list">'+(list.length?list.map(card).join(''):'<p class="sp-empty">'+empty+'</p>')+
       '</div><footer><div role="status"></div><span class="sp-controls">'+controls+'</span>'+(shop?pay:(vendor?door:'')+(quick && list.length?all:''))+'</footer></section>';
-    panel.setAttribute('aria-modal','true');
+    if (!returnToTab) panel.setAttribute('aria-modal','true');
     panel.hidden = false;
     if (shop) recalc();
     select(0);
@@ -172,7 +193,13 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
     warning = '';
     say(mode==='shop' && total()>money() ? T('Ti mancanu ','Short by ')+euro(total()-money()) : '');
   }
+  function shopNote() {
+    return cart.ascarettu>1 ?
+      T('Accura! Si squàgghianu tutti tra 5 minuti.','All these ice lollies melt in 5 minutes.') :
+      T(vendor.line,vendor.lineEn || 'What can I get you?');
+  }
   function recalc() {
+    find('.sp-note').textContent=shopNote();
     const cost = total(), pay = find('[data-do=pay]');
     pay.querySelector('span').textContent = buy()+' · '+euro(cost);
     pay.setAttribute('aria-disabled',String(!cost || cost>money()));
@@ -186,6 +213,20 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
     lines()[index].querySelector('output').textContent = qty;
     recalc();
   }
+  let shownTip = false;
+  function firstPurchaseTip() {
+    if (shownTip) return '';
+    shownTip = true;
+    const key='palermoDrive.sacchiatta.tip';
+    try {
+      if (localStorage.getItem(key)) return '';
+      localStorage.setItem(key,'1');
+    } catch { /* private browsing: once per session */ }
+    const html=document.documentElement;
+    const how=html.classList.contains('pd-gp') ? T('Tieni ↓','Hold ↓') :
+      html.classList.contains('touch') ? T('Tocca a sacchiatta','Tap the bag') : T('Premi I','Press I');
+    return how+T(' · Usa ora o sarba pi na Sciarra',' · Use now or save for a fight');
+  }
   function apply(which,index) {
     const id = list[index], item = ITEMS[id];
     if (which==='pay' || which==='use') {
@@ -198,7 +239,9 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
       const result = which==='pay' ? spisa.buy(vendor,cart) : spisa.use(id);
       if (result !== true) { say(result); return; }
       const msg = which==='pay' ? title()+' · −'+euro(total()) : item.name+' · '+T(item.street,item.streetEn || item.street);
-      close(); showToast?.(msg);
+      close();
+      showToast?.(msg, which==='pay' ? firstPurchaseTip() : '');
+
     } else if (which==='less' || which==='more') change(index,which==='less'?-1:1);
     else if (which==='all') open('inventory');
     else if (which==='shop' && vendor) open('shop');
@@ -252,5 +295,5 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
       el.addEventListener(type,e=>e.stopPropagation(),{passive:true});
   }
   addEventListener('pd-lang',()=>{ lastStatus=''; nearby=null; drinking=undefined; nextTick=0; });
-  return { update, action, close, openInventory:()=>open('inventory'), isOpen:()=>!!mode, mode:()=>mode };
+  return { update, action, close, openTab, leaveTab, inTab:()=>!!returnToTab, isOpen:()=>!!mode, mode:()=>mode };
 }

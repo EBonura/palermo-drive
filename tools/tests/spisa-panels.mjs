@@ -78,6 +78,15 @@ try {
     ui.action('ok');
     return [price-wallet.cash,stock.status().panza,ui.mode(),!!document.querySelector('[aria-modal=true]')];
   }),[10,20,'',false]);
+  await page.evaluate(()=>{
+    ui.update({...vendor,id:'ice',items:['ascarettu']},true);
+    ui.action('shop'); ui.action('right'); ui.action('right');
+  });
+  const note=()=>page.$eval('#spisa .sp-note',e=>e.textContent);
+  assert.match(await note(),/5 minutes/);
+  await page.evaluate(()=>ui.action('left'));
+  assert.doesNotMatch(await note(),/5 minutes/);
+  await page.evaluate(()=>ui.close());
   assert.deepEqual(errors,[]);
   console.log('PASS Spisa touch, scroll, expiration, 29 items, checkout, selection, use and modal cleanup');
 } finally {

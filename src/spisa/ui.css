@@ -121,3 +121,17 @@ html.pd-gp #sp-bag[data-hold]:not([data-hold=""])::after {
   content:attr(data-hold); position:absolute; right:24%; top:-5%; padding:0 .4em;
   color:var(--pd-ink); background:var(--pd-hot); border-radius:1em; line-height:1.35;
 }
+
+/* The inventory also lives in the pause hub, below its persistent tab bar. */
+.pd-hubtabs [data-hub=sacchiatta][hidden] { display:none }
+.pd-s-sacchiatta #spisa { position:absolute; padding-top:6px; background:none; pointer-events:auto }
+@media(max-width:880px) {
+  .pd-hubbar.paused .pd-hubtabs button { padding-inline:clamp(4px,1vw,9px) }
+}
+@media(max-width:720px) {
+  .pd-hubbar.paused .pd-hubcash { display:none }
+}
+@media(max-width:590px) {
+  .pd-hubbar.paused .pd-hubtabs button { padding-inline:3px; min-width:39px }
+  .pd-hubbar.paused .pd-hubtabs button span { font-size:10px }
+}

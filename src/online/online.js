@@ -346,7 +346,7 @@ export function createOnline(env) {
     else if (f.direct[0] === slapWire.SLAP) onSlap(p, f.direct, now);
     else if (f.direct[0] === HIT_TYPE) bump.receive(car, rm.remotes.get(p.handle), f.direct, now);
     else if (f.direct[0] === APP.LOOK || f.direct[0] === APP.PAINT) { if (!appearance.receive(p, f.direct)) stats.rxDropped++; }   // a player's own Autista and paint
-    else if ((f.direct[0] >= 16 && f.direct[0] <= 25) || f.direct[0] === 28) { if (!sciarra || !sciarra.receive(p, f.direct, now)) stats.rxDropped++; }   // a Sciarra between players (src/online/sciarra-net.js)
+    else if ((f.direct[0] >= 16 && f.direct[0] <= 25) || f.direct[0] === 28 || f.direct[0] === 29) { if (!sciarra || !sciarra.receive(p, f.direct, now)) stats.rxDropped++; }   // a Sciarra between players (src/online/sciarra-net.js)
     else onOffer(p, f.direct, now);
   }
   // ENTER: a player is now one of ours, or one of ours changed its info (a repeated ENTER with nothing new is nothing)

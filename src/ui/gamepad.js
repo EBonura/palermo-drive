@@ -190,6 +190,8 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
 
     if (c === 'spisa') {
       const ui=game.spisaUI;
+      if (ui.inTab() && (LB || RB)) return hubStep(LB ? -1 : 1);
+      if (ui.inTab() && START) return document.querySelector('.pd-hubbar.on [data-do=resume]')?.click();
       ctxAt=-1;
       // Do not scroll past the first row while the opening D-pad press is held.
       for(const k in dir) repeat('bag'+k,dir[k] && (k!=='down'||!b(13)||dDown||rep.bagdown?.on),t,()=>ui.action(k));

@@ -255,7 +255,6 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ICON_MENU = '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
 const ICON_HUD = '<svg viewBox="0 0 24 24"><path class="l1" d="M4 7h16"/><path class="l2" d="M4 12h16"/><path class="l3" d="M4 17h16"/></svg><i class="pd-bdot" aria-hidden="true"></i>';   // the top left button while driving: three lines that cross when its card is open, and a dot that beats while the radio plays
 const ICON_GEAR = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>';
-const ICON_BAG = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 16h32l2 26H6zM16 20v-6a8 8 0 0 1 16 0v6"/></svg>';
 const ICON_CAM = '<svg viewBox="0 0 48 48"><path d="M8 17h8l3-5h10l3 5h8v21H8z" /><circle cx="24" cy="26" r="6" /></svg>';
 const ICON_RESET = '<svg viewBox="0 0 48 48"><path d="M12 24a12 12 0 1 0 4-9" /><path d="M10 8v9h9" /></svg>';
 const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>';
@@ -493,7 +492,6 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
         <button class="pd-more" type="button" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 18 12"><path d="M2 2l7 8 7-8"/></svg></button>
       </div>
       <div class="pd-quick">
-        <button class="pd-qbtn" data-nav data-do="qSpisa" type="button">${ICON_BAG}<span data-k="qSpisa"></span></button>
         <button class="pd-qbtn" data-nav data-do="qCam" type="button">${ICON_CAM}<span data-k="qCam"></span></button>
         <button class="pd-qbtn" data-nav data-do="qReset" type="button">${ICON_RESET}<span data-k="qReset"></span></button>
         <button class="pd-qbtn pd-qfull" data-nav data-do="qFull" type="button">${ICON_FULL}<span data-k="qFull"></span></button>
@@ -522,7 +520,9 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     go.addEventListener('click', e => { if (!e.detail) sfx('tick'); });   // from the keys or the pad (no pointerdown): the sound here, the ring comes from src/ui/press.js
     pressBlocker(e => e.detail > 0 && go.contains(e.target)); }   // a mouse or touch click already had its ring on the press
   // The one menu (the owner, 4 Dec 2026): the same bar of tabs from the main menu and in the pause, over the same screens. Map and Riprendi only in the pause.
+  mk('sacchiatta', '', '');
   const HUB = [['missions', 'missions', '<path d="M5 3v18M5 4h13l-3 4 3 4H5"/>'], ['garage', 'garageName', '<path d="M3 11l9-7 9 7v9H3zM7 20v-6h10v6"/>'], ['welDriver', 'hubDriver', '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>'],
+    ['sacchiatta', 'qSpisa', '<path d="M4 8h16l1 13H3zM8 10V7a4 4 0 0 1 8 0v3"/>'],
     ['map', 'hubMap', '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>'], ['options', 'options', '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/>']];
   const hub = h('div', 'pd-hubbar', `<div class="pd-hubtabs">${HUB.map(([t, k, icon]) => `<button data-nav data-hub="${t}" type="button"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span data-k="${k}"></span></button>`).join('')}</div>
     <div class="pd-hubend"><div class="pd-hubview" role="group"><button data-nav data-do="viewMap" aria-pressed="true" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg></button><button data-nav data-do="viewList" aria-pressed="false" type="button"><i class="pdk" data-k="Y"></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button></div><button class="pd-bbtn pd-bpow" data-nav data-do="radioPower" type="button"></button><button class="pd-bbtn pd-bnext" data-nav data-do="radioNext" type="button">${ICON_NEXT}</button><span class="pd-hubcash"></span>
@@ -655,7 +655,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     }
     openingT = setTimeout(() => M.classList.remove('pd-opening'), 1000);
   }
-  const HUB_OF = { missions: 'missions', collections: 'missions', options: 'options', garage: 'garage', start: 'map' };
+  const HUB_OF = { sacchiatta:'sacchiatta', missions: 'missions', collections: 'missions', options: 'options', garage: 'garage', start: 'map' };
   let lastHub = 'options';   // the pause opens on Opzioni the first time, then where it was left (the owner, 6 December 2026)
   const hubTab = () => (cur === 'garage' && garageUI.view() === 'driver' ? 'welDriver' : HUB_OF[cur]);
   function syncHub(name) {
@@ -664,11 +664,12 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     hub.classList.toggle('on', on); ui.toggleAttribute('data-hub', on);
     if (!on) return;
     const paused = game.state === 'pause', tab = hubTab();
+    hub.querySelector('[data-hub=sacchiatta]').hidden = !paused || !!game.inSfida?.();
     hub.classList.toggle('paused', paused); hub.dataset.tab = tab;   // on Mappa the row holds the map's controls (ui.css)
     for (const b of hub.querySelectorAll('[data-hub]')) b.setAttribute('aria-selected', String(b.dataset.hub === tab));
     const hc = hub.querySelector('.pd-hubcash');   // the balance on every tab (Design A); the garage also flashes what was just bought in it (src/garage/garage-ui.js paintTop)
     hc.textContent = welEur(garage.cash); hc.classList.remove('pop'); hc.classList.toggle('neg', garage.cash < 0);
-    if (paused) lastHub = tab;
+    if (paused && tab !== 'sacchiatta') lastHub = tab;
   }
   function showTab(tab) {   // put a tab's screen up, with no way back but out of the menu
     const paused = game.state === 'pause';
@@ -698,6 +699,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     if (name === 'options') { const r = screens.options.querySelector('.pd-obagain'); if (r) r.hidden = game.state !== 'title'; }   // the first choices again only from the main menu
     if (cur) { const a = document.activeElement; if (a && screens[cur].contains(a)) lastFocus[cur] = a; }
     setCam();
+    if (cur === 'sacchiatta') game.spisaUI.leaveTab();
     if (cur === 'garage' && name !== 'garage') garageUI.leave();
     if (name === 'garage' && cur !== 'garage') garageUI.enter();
     if (name === 'welcome' && !game.garage) { document.documentElement.classList.add('pd-in-garage'); garageScene.enter(); }   // back from the Garage: its turntable again
@@ -729,6 +731,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       if (name === 'garage') want = garageUI.focusEl() || want;
       if (name === 'options') want = screens.options.querySelector('.pd-otab[aria-selected=true]') || want;   // the column row of the open tab (Design A)   // the garage focuses the current base (step 1) or tab (step 2)
       if (want && name !== 'title') want.focus({ preventScroll: true });
+      if (name === 'sacchiatta') game.spisaUI.openTab(screens[name], () => showTab(lastHub));
       if (name === 'credits') startRoll();
     } else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   }
@@ -863,7 +866,6 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   function openPause() {
     if (game.state !== 'play' || busy) return;
     for (const k in screens) delete lastFocus[k];
-    screens.options.querySelector('[data-do=qSpisa]').hidden = !!game.inSfida?.();
     game.pause(); showTab(lastHub); sfx('open');
   }
   function closePause() {
@@ -953,7 +955,6 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       case 'radioNext': getRadio?.()?.next(); return;
       case 'radioStation': { const r = getRadio?.(); if (!r) return; r.unlock(); r.setStation(); return; }   // the next station; a radio not started yet starts on it
       case 'radioPower': { const r = getRadio?.(); if (!r) return; const first = idleAtDown; idleAtDown = false; if (first || r.view.mode === 'idle') r.unlock(); else r.toggle(); return; }   // the very first tap only starts the radio, it does not also switch it off
-      case 'qSpisa': if (!game.inSfida?.()) game.spisaUI?.openInventory(); return;
       case 'qCam': vehicle.cycleCamera?.(); return;
       case 'hudMenu': hudOpen(false); if (game.state === 'play' && !busy) { openPause(); showTab('options'); } return;
       case 'qReset': return game.backOnRoad ? game.backOnRoad() : vehicle.placeAt(vehicle.car.x, vehicle.car.z);

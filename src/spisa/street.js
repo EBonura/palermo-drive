@@ -12,7 +12,7 @@ export function setupSpisa({game,car,wallet,drunk,scene,groundY,traffic,pedestri
   const vendors = createVendors({scene,groundY,traffic,car});
   // Vivi also covers the taxi slot, wider doors and pubs open before dusk.
   const pubs = new Map(vendors.all.filter(v=>v.pub).map(v=>[v.id,v]));
-  const notify = text => dispatchEvent(new CustomEvent('pd-toast',{detail:{text}}));
+  const notify = (text,sub) => dispatchEvent(new CustomEvent('pd-toast',{detail:{text,sub,ms:sub?5200:undefined}}));
   let borrower, nextAsk=0;
   const spisa = createSpisa({wallet,car,drunk,english:()=>getLang()==='en',notify,
     lend(){
@@ -25,7 +25,7 @@ export function setupSpisa({game,car,wallet,drunk,scene,groundY,traffic,pedestri
     blackout:()=>dispatchEvent(new Event('pd-pass-out'))});
   let resume=false, vendor=null, visible=false, next=0, lastNight;
   const ui=createSpisaUI({
-    spisa,money:()=>wallet.cash,showToast(msg){sfx('treat');notify(msg);},
+    spisa,money:()=>wallet.cash,showToast(msg,sub){sfx('treat');notify(msg,sub);},
     onOpen(){resume=game.state==='play';if(resume) game.pause();},
     onClose(){
       const restore=resume;
