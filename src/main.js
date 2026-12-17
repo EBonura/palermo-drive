@@ -44,6 +44,7 @@ import { createSfida } from './sciarra/sfida.js';   // the turn-based street due
 import { nearAlbero, QUIET_R } from './landmarks/albero-falcone.js';
 // the Cafuḍḍa stays off the Albero Falcone: a slap reaches 2.5 m, so it is off a little past the quiet circle, and the storm further still, so nothing inside it is ever hit
 const SLAP_OFF = QUIET_R + 2.5;
+import { createTrains } from './landmarks/trains.js';
 import { createDancers } from './streetlife/dancers.js';
 import { createDancehall } from './streetlife/dancehall.js';
 import { createMissions } from './events/missions.js';
@@ -1191,6 +1192,8 @@ const playlog = createPlayLog({ game, car, renderer, perf, getName: () => net.st
 const suca = createSuca({ scene, D, skip: ctx.skip, drivable: DRIVABLE, mapMarkers, world, getVolume: () => game.settings.volume ?? 0.8 });
 if (window.game) window.game.suca = suca;
 let radio = null;   // (made below, after the UI)
+const trains = params.get('trains') === 'off' ? null : createTrains(scene,car,groundY);
+if (params.has('debug') && window.game) window.game.trains = trains;
 const dancers = createDancers({ pedestrians, props: propsApi, game, camera, scene, groundY, anchor: proj(SPOTS.find(s => s[0] === 'Piazza Bellini')[1], SPOTS.find(s => s[0] === 'Piazza Bellini')[2]) });   // the folk dancers of Piazza Bellini on summer evenings (src/streetlife/dancers.js)
 const dancehall = createDancehall({ pedestrians, game, camera, scene, groundY, hooks });   // the Shakalab dancehall on the lawn of Piazza Magione, nights (src/streetlife/dancehall.js)
 const tapes = createTapes({ scene, car, groundY, proj, mapMarkers, getRadio: () => radio, getVolume: () => game.settings.volume ?? 0.8, QUARTIERI });
@@ -1383,6 +1386,7 @@ function frame(now) {
   if (game.state !== 'pause') { traffic.update?.(dt, camera); pedestrians.update?.(dt, camera); }
   brawl.update(game.state === 'play' ? dt : 0, onFoot);
   sfida?.update(dt);
+  if (game.state === 'play') trains?.update(dt);
   dancers.update(dt);   // after the crowd's step: the people it places are drawn by pedestrians.draw below; it holds still (and the song stops) while the game is paused
   dancehall.update(dt);   // the Shakalab dancehall of Piazza Magione at night (src/streetlife/dancehall.js), the same way
   cityAudio.update(dt, game.state === 'pause'); ambience.update(dt);

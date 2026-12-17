@@ -22,7 +22,7 @@
 // photo), the Brancaccio and Roccella stations (no photo of the building).
 import '../buildings/out-sud-specs.js';   // (colours read off street photos, added to PHOTO_COL)
 import * as THREE from 'three';
-import { PI, panel, prism, defMat, frame, groundY, initShared, begin, end, part, RNG } from './lmc-kit.js';
+import { box, PI, panel, prism, defMat, frame, groundY, initShared, begin, end, part, RNG } from './lmc-kit.js';
 import { RAILS } from './rail-sud-data.js';
 import { railLandmarks } from './rail-strip.js';
 
@@ -142,7 +142,45 @@ function buildDIY() {
 // 4. the yards: drawn by the shared strip builder (src/landmarks/rail-strip.js). The Brancaccio yard has contact-line masts in the Mapillary photos (Via Pecoraino 78179965, 48518393), so its long tracks get masts.
 const RAIL_LM = railLandmarks(RAILS, { name: 'Binari', masts: true, mastMin: 200 });
 
+// Island in the 8.5 m gap between ways 151 and 138/213. The geometry
+// follows the surveyed axis. Platform finish and furniture are illustrative.
+function brancaccioPlatform(){
+  initShared();
+  defMat('brancaccioName',512,64,[1,1],g=>{
+    g.fillStyle='#173863';g.fillRect(0,0,512,64);
+    g.fillStyle='#fff';g.textAlign='center';g.font='bold 40px Arial';
+    g.fillText('Palermo Brancaccio',256,46,490);
+  });
+  const x=2739.57-.61*4.23,z=2500.09+.79*4.23;
+  const base=groundY(x,z);
+  begin(base);
+  for(let i=-4;i<4;i++){
+    const d=i*9+4.5,X=x+d*.791,Z=z+d*.612;
+    const M=frame(X,groundY(X,Z),Z,-.612,.791);
+    box('flat',9.02,1,3.65,{M,p:[0,-.32,0],c:'#a39c8e'});
+    for(const side of [-1,1]){
+      box('flat',9,.024,.16,{M,p:[0,.683,side*1.48],c:'#ffcf39'});
+      box('flat',9,.17,.18,{M,p:[0,.52,side*1.76],c:'#e6e1d6'});
+    }
+    if(i===-3||i===2){
+      for(const s of [-1,1])box('flat',.09,2.68,.09,{M,p:[s*1.99,.68,0],c:'#767a76'});
+      box('flat',4.9,.62,.12,{M,p:[0,2.78,0],c:'#213650'});
+      for(const s of [-1,1])panel('brancaccioName',4.88,.61,{M,p:[0,2.79,s*.067],ry:s<0?PI:0});
+    }
+    if(i===-1||i===0){
+      box('flat',9, .19,3.75,{M,p:[0,4.1,0],c:'#d7d7cc'});
+      for(const s of [-1,1]){
+        box('flat',.15,3.45,.17,{M,p:[s*3.1,.68,0],c:'#606872'});
+        box('flat',.11,.41,.88,{M,p:[s*1,.68,0],c:'#3d484e'});
+      }
+      box('flat',2.55,.12,1,{M,p:[0,1.09,0],c:'#708399'});
+    }
+  }
+  return end('Palermo Brancaccio');
+}
+
 export const OUT_SUD = [
+  {name:'Palermo Brancaccio',x:2737,z:2503,radius:42,skipIds:[],build:brancaccioPlatform},
   { name: 'Policlinico, edificio Giaccone', x: 116, z: 1191, radius: 22, skipIds: [], build: buildGiaccone },
   { name: 'Magazzino del bricolage, Viale Regione Siciliana', x: 4172, z: 2800, radius: 85, skipIds: ['w182688237'], build: buildDIY },
   { name: 'Scuola, Via Pompei Bonagia', x: -20, z: 3578, radius: 62, skipIds: SCHOOL.map(f => f.id), build: buildSchool },
