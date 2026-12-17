@@ -14,7 +14,7 @@ test('missing heights require comparable neighbours, excluding self and outliers
   near[4].area=800;
   assert.equal(fit(target,grid),undefined);
   near[3].id='other';
-  assert.equal(fit(target,grid),10);
+  assert.equal(fit(target,grid),9.5);  // Four neighbours, average the central 9 and 10.
   near[2].h=23;near[3].h=22;
   assert.equal(fit(target,grid),undefined);
 });
