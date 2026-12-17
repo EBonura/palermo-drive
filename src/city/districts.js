@@ -20,6 +20,7 @@
 //   redRail: balcony rails of those blocks are red-brown painted iron (rail_r, Sperone only)
 //   town            true: a town of its own (Villabate): the old-town facade machinery of buildings.js with the zone's palette and its own ground floors (TOWN_GROUND); docs/faithfulness/towns.md
 //   insArea         smallest footprint (m2) that may become a housing insula (default 300); front: how far (m) a facade may stand behind a garden strip or lane and still count as a street front
+import { ROOF_ESTIMATES } from './roof-neighbours.js';
 import { HEIGHT_FIX, STYLE_FIX } from './height-fix-ovest.js';
 import { PHOTO_COL } from '../buildings/photo-colours.js';
 import SPECS from '../../assets/facades/specs.js';
@@ -434,6 +435,13 @@ export function applyDistrictHeights(data, zoneFor) {
     b.r = b.g + fh + 0.8 + (fl - 1) * fh + 0.9; b.sunk = 1;
   }
   for (const b of data.buildings) {
+    // The offline fit only covers generic footprints. Keep new surveys,
+    // mapped levels and authored corrections ahead of it on tile reload.
+    if (b.r === undefined && b.lv == null && ROOF_ESTIMATES[b.id] &&
+        !HEIGHT_FIX[b.id] && !HEIGHT_FORCE[b.id] && !SPECS[b.id]) {
+      b.h = ROOF_ESTIMATES[b.id];
+      continue;
+    }
     if (b.r !== undefined || b.lv || (b.t && b.t !== 'terrace') || b.k || b.hi || b.am || b.dh) continue;   // (a name alone keeps the baked height too, except in the towns: Villabate's named villino and old station carry the generic 18 to 21 m of an unmeasured named building)
     const pat = (b.h - 1) / 3.4;
     if (Math.abs(pat - Math.round(pat)) > 0.06 || pat < 2.9 || pat > 6.1) continue; // not the generic 3..6 floor estimate: keep

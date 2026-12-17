@@ -7,6 +7,7 @@ if(process.argv.length>(write?3:2)) throw Error('Usage: node tools/reconstructio
 function run(...args) {
   execFileSync(process.execPath,args,{cwd,stdio:'inherit'});
 }
-run('--test','tools/reconstruction/geometry.test.mjs','tools/reconstruction/shops.test.mjs','tools/shop-matches.test.mjs','tools/reconstruction/validation.test.mjs','tools/reconstruction/walls.test.mjs');
+run('--test','tools/reconstruction/roof-neighbours.test.mjs','tools/reconstruction/geometry.test.mjs','tools/reconstruction/shops.test.mjs','tools/shop-matches.test.mjs','tools/reconstruction/validation.test.mjs','tools/reconstruction/walls.test.mjs');
+run('tools/reconstruction/roof-neighbours.mjs',...(write?['--write']:[]));
 run('tools/reconstruction/geometry.mjs',...(write?['--write']:[]));
 run('tools/reconstruction/facades.mjs',...(write?[]:['--check']));
