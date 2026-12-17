@@ -65,9 +65,22 @@ rows.forEach((r,i)=>{
  const btn=document.createElement('button');btn.textContent=r.name;btn.onclick=go;$('list').append(btn);
  $('choice').add(new Option(r.name,i));
 });
-const picks=localPair ? [['zs22','Guadagna · Balconies and parking'],['nw19','Barcarello · Seafront walk'],['mo05','Scalea · Villa gardens'],['ro20','Via Roma · Procida corner'],['pt11','Imperatore Federico · Street trees'],['ce04','Maqueda · Café terrace']] :
+const picks=localPair && rows.some(r=>r.id==='zw32') ?
+ [['zw32','Via di Blasi · Garden walls and shade'],['pe21','Rotoli · Cemetery wall'],['zw27','Leonardo da Vinci · Tram corridor'],['zs22','Guadagna · Balconies and parking'],['nw19','Barcarello · Seafront walk'],['mo05','Scalea · Villa gardens']] : localPair ? [['zs22','Guadagna · Balconies and parking'],['nw19','Barcarello · Seafront walk'],['mo05','Scalea · Villa gardens'],['ro20','Via Roma · Procida corner'],['pt11','Imperatore Federico · Street trees'],['ce04','Maqueda · Café terrace']] :
  [['ro20','Via Roma'],['zs14','Via Ciaculli'],['pt26','Corso Tukory'],['zs10','Via Falsomiele'],['ce04','Via Maqueda'],['ve22','Cassaro']];
 if(localPair) $('intro').textContent='Select a street to compare a Mapillary photograph with the two local builds. The game cameras match. The photographs differ in lens, light and date. The map shows where building data exists. The highlighted streets received individual checks.';
+if(localPair && rows.some(r=>r.id==='zw32')){
+ $('intro').textContent='Local build only. Start with the trees on Via di Blasi, the cemetery wall at Rotoli and the tram corridor. Street shading uses the distance to nearby walls. The two game cameras match each other. The photos vary in viewpoint and date. Building counts show survey coverage. Individual corrections cover selected streets.';
+ const detail=document.createElement('details'), heading=document.createElement('summary');
+ heading.textContent='All '+rows.length+' comparisons and remaining gaps';
+ detail.append(heading);
+ for(const r of rows){
+   const p=document.createElement('p'),a=document.createElement('a');
+   a.href='#'+r.id;a.textContent=r.name+' · '+r.focus;
+   p.append(a,document.createElement('br'),r.note);detail.append(p);
+ }
+ $('picks').after(detail);
+}
 for(const [id,label] of picks){
  const i=rows.findIndex(r=>r.id===id);if(i<0)continue;
  const btn=document.createElement('button'),img=new Image(),text=document.createElement('span');
