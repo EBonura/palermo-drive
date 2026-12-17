@@ -39,8 +39,8 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
   life.id = 'sp-life';
   life.hidden = true;
   life.setAttribute('role','meter');
-  life.innerHTML = '<strong aria-hidden="true">♥</strong><span></span><i></i>';
-  zone('gauges').appendChild(life);
+  life.innerHTML = '<i></i>';
+  document.getElementById('pd-card').appendChild(life);
   const counter = document.createElement('button');
   counter.id = 'sp-vendor';
   counter.hidden = true;
@@ -66,7 +66,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
     life.setAttribute('aria-label', T('Vita','Health'));
     life.setAttribute('aria-valuemax', max);
     life.setAttribute('aria-valuenow', current);
-    life.querySelector('span').textContent = current;
+    life.classList.toggle('low', current <= max * .25);
     life.style.setProperty('--life', current / max);
     const chips = [];
     if (panza>0 && seconds>0) chips.push(T('Panza china','Full belly')+' <b>+'+panza+'</b> '+clock(seconds));
