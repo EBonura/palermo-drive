@@ -333,8 +333,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // a tile hook may return a generator (src/signage/engine.js): the streamer steps it as a task of its own, a slice a frame, behind the tile's own work
   const runHook = (f, kind, t) => { try { const r = f(kind, t); if (r && typeof r.next === 'function') tasks.push({ t: { pd: t.pd || 0 }, gen: r, wait: null, name: 'hook:' + kind + ':' + t.id }); } catch (e) { console.error('[world] tile hook', e); } };
   const emit = (kind, t) => { if (kind === 'full') { if (fullSet.has(t)) return; fullSet.add(t); } else if (!fullSet.delete(t)) return; for (const f of tileFns) runHook(f, kind, t); };
-  let CITY = [];
-  import('../landmarks/landmarks-city.js').then(m => { CITY = m.CITY_LANDMARKS || []; PAVEZ = CITY.flatMap(l => (l.pave || []).map(pts => { const xs = pts.map(q => q[0]), zs = pts.map(q => q[1]); return { pts, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; })); }).catch(e => console.warn('city landmarks', e));
+  let CITY = [], roofSites = [];
+  import('../landmarks/landmarks-city.js').then(m => { CITY = m.CITY_LANDMARKS || []; roofSites = CITY.filter(l => l.landingSurfaces); PAVEZ = CITY.flatMap(l => (l.pave || []).map(pts => { const xs = pts.map(q => q[0]), zs = pts.map(q => q[1]); return { pts, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; })); }).catch(e => console.warn('city landmarks', e));
   let PAVEZ = [];   // ground polygons the landmarks ask to have paved (their `pave` lists)
   const cityIn = t => CITY.filter(l => Math.floor(l.x / T) === t.i && Math.floor(l.z / T) === t.j);
   let focus = { x: 0, z: 0 }, vel = { x: 0, z: 0 }, lastWanted = { x: 1e9, z: 1e9 }, wantedTimer = 0, forced = null;
@@ -1049,6 +1049,18 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function* registerPhysics(t) {
     const d = t.data;
     const roofs = t.roofs = new Map(), tops = new Map();   // roofs: cell -> records; tops: building id -> highest roof
+    function indexRoof(flat, h, holes) {
+      let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < flat.length; i += 2) { x0 = Math.min(x0, flat[i]); x1 = Math.max(x1, flat[i]); z0 = Math.min(z0, flat[i + 1]); z1 = Math.max(z1, flat[i + 1]); }
+      const rec = { x0, z0, x1, z1, flat, holes, h };
+      for (let ix = Math.floor(x0 / RC); ix <= Math.floor(x1 / RC); ix++) for (let iz = Math.floor(z0 / RC); iz <= Math.floor(z1 / RC); iz++) { const k = rk(ix, iz); let a = roofs.get(k); if (!a) roofs.set(k, a = []); a.push(rec); }
+    }
+    // A landmark can cross tile boundaries. Register its landing surfaces
+    // in every intersecting physics tile, even when the model lives next door.
+    for (const site of roofSites) {
+      if (site.x + site.radius < t.i*T || site.x - site.radius > (t.i+1)*T ||
+          site.z + site.radius < t.j*T || site.z - site.radius > (t.j+1)*T) continue;
+      for (const surface of site.landingSurfaces()) indexRoof(...surface);
+    }
     const addRing = (flat, top) => {
       const p = pairs(flat);
       for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], seg = [a[0], a[1], b[0], b[1]]; seg.top = top; wallGrid.addSeg(t.k, seg, a[0], a[1], b[0], b[1]); }
@@ -1059,9 +1071,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const rt = b.yb ? [] : roofTops(b, d);
       let top = -1e9; for (const [flat, h] of rt) {
         top = Math.max(top, h);
-        let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < flat.length; i += 2) { x0 = Math.min(x0, flat[i]); x1 = Math.max(x1, flat[i]); z0 = Math.min(z0, flat[i + 1]); z1 = Math.max(z1, flat[i + 1]); }
-        const rec = { x0, z0, x1, z1, flat, holes: b.holes, h: h - 0.9 };   // 0.9: the parapet; a flat roof is walked on under it
-        for (let ix = Math.floor(x0 / RC); ix <= Math.floor(x1 / RC); ix++) for (let iz = Math.floor(z0 / RC); iz <= Math.floor(z1 / RC); iz++) { const k = rk(ix, iz); let a = roofs.get(k); if (!a) roofs.set(k, a = []); a.push(rec); }
+        indexRoof(flat, h - .9, b.holes); // land below the parapet
       }
       tops.set(b.id, top);
       if (drop.has(b.id) || b.yb) { if (sliceOver()) yield; continue; }

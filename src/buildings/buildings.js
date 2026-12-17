@@ -836,7 +836,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         if (bm) { const w = B.spec.walls[bm.i]; if (w) W = { ...sp, ...w }; }
       }
       if (W.mural) {
-        // Solid backing even before the school landmark streams in.
+        // Solid backing even before the mural streams in.
         strip(0, 1, foot0, foot1, yTop, yTop, 0, 1, L.blank, .8, 1, 0, 1);
         return;
       }
@@ -1950,6 +1950,7 @@ const CLASSROOMS = [
 ];
 const SCHOOL_GROUND = [['g_win', 3], ['g_door2', 0.8], ['blank_g', 1.2]];
 const GROUND_MODES = {
+  plaster: [['blank_g', 1]],
   shops: [['g_shop_s', 3], ['g_shop_o', 2]], arcade: [['g_arch', 1]], blind: [['blank_g', 3], ['g_win', 1]], rustic: [['g_rust_win', 1]],
 };
 const WIN_TILES = { // window type -> [upper tile(s), nobile tile]

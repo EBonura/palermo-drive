@@ -20,8 +20,7 @@
 // Not verified, and plain or simplified: the faces and drapery of every statue; all carving (shapes only); the inscriptions (faint strokes); the sides of the Cathedral monument that no photo shows
 // (taken as plain); the backs of the fountain groups; the way the Garraffo, the sea horse and the Triton face (read from what stands behind them in the photos); the bearing of the Pellegrino statue (towards the
 // terrace, east) and the rocks behind it; the shape of the ground inside the dragons' recess. The palms round the sea horse and the trees of the recess are not drawn.
-// The antimafia murals of Via Duca della Verdura (Andrea Buglisi, "La porta dei Giganti", 2021, the portraits of Falcone and Borsellino, as reported by regione.sicilia.it and artribune) are not
-// painted: a hand drawn copy of two real faces, and of a living artist's work, would not be a fit likeness. Their walls stay as they are.
+// La porta dei Giganti is drawn by lmc-murals.js on two apartment blocks.
 import * as THREE from 'three';
 import { TREE_CLEAR } from '../../props/tree-clear.js';
 import { PI, bx, lathe, panel, extrude, begin, end, defMat, part, tr, rotY, mul, frame, groundY, rail, RNG } from '../lmc-kit.js';

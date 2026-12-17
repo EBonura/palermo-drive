@@ -404,6 +404,38 @@ function stArches(x0, x1, opens, y0, y1) {
 // Both the meshes and collision runs use the same measured canopy bays.
 const ST_CANOPIES = [{z:8.8,span:21,island:false},{z:16.25,span:18,island:true}];
 const hasStationBench = i => i===-2 || i===-1 || i===1;
+// SITR ATA orthophoto, 2012–13. The inner ring marks a change of roof
+// height above the ticket hall, not an open courtyard. Its axis differs
+// slightly from the street frontage. Roof levels and rib spacing estimated.
+const [[stAx,stAz],[stBx,stBz],[stCx,stCz]] = ST_H;
+const stWidth = Math.hypot(stBx-stAx,stBz-stAz), stDepth = Math.hypot(stCx-stBx,stCz-stBz);
+const stOrigin = [(stAx+stCx)/2,(stAz+stCz)/2], stNX = (stAz-stBz)/stWidth, stNZ = (stBx-stAx)/stWidth;
+// Shared centre, dimensions, base, thickness and finish for rendering and landing.
+const HALL_ROOFS = [
+  [0,-4,23,stDepth-7.7,10.63,2.2,'#d6d4ca'],
+  ...[-16,16].map(x=>[x,0,8.55,stDepth+.2,10.63,1.45,'#afc1c5']),
+  ...[-8.4,8.4].map(x=>[x,10.65,5.7,7.8,10.63,1.2,'#d8d6cc'])
+];
+function stationLandingSurfaces() {
+  const y = groundRange(ST_P).hi + .15;
+  return [
+    [ST_P.flat(),y + ST.HW + .15,[ST_H.flat()]],
+    [ST_H.flat(),y + 10.65],
+    ...HALL_ROOFS.map(([x,z,w,d,base,h]) => {
+      const ring = rectSegs(stOrigin,stNX,stNZ,x-w/2,x+w/2,z-d/2,z+d/2);
+      return [ring.flatMap(([u,v])=>[u,v]),y+base+h];
+    })
+  ];
+}
+function ticketHall(gy) {
+  const M = frame(stOrigin[0],gy,stOrigin[1],stNX,stNZ);
+  const roof = (x,z,w,d,y,h,c) => box('flat',w,h,d,{M,p:[x,y,z],c,noao:true});
+  prism('flat',ST_H,gy+10.2,gy+10.65,{c:'#979893'});
+  for(const part of HALL_ROOFS) roof(...part);
+  for(const x of [-16,16]) for(let i=-7;i<=7;i++)
+    roof(x,i*1.95,8.6,.16,12.07,.14,'#e4e1d7');
+  for(const x of [-11.4,0,11.4]) roof(x,-4,.22,stDepth-7.7,12.82,.17,'#a19d91');
+}
 function* buildStazione() {
   initShared(); gardenMats();
   const gr = groundRange(ST_P), gy = gr.hi + 0.15, nx = ST_NX, nz = ST_NZ, lo = gr.lo - 1.5 - gy, D = ST.DEPTH;
@@ -418,6 +450,7 @@ function* buildStazione() {
   const zb = (sec) => sec[2] - ST.ARC, front = [];
   for (let i = ST_SEC.length - 1; i >= 0; i--) { const s = ST_SEC[i], z = s[4] === 'l' ? -5.4 : zb(s) - 0.05; front.push(at(s[1], z), at(s[0], z)); }
   shell('stzWing', front.concat(ST_P.slice(11)), [ST_H], gy, ST.HW, { lo: gr.lo - 1.5, roof: '#9b968b', cc: TRIM });
+  ticketHall(gy);
   // a textured cell on a panel
   const cell = (key, w, h, o) => { const c = ST_CELL[key]; panel('stzAtlas', w, h, { uvk: [c[1] / 1024, 1], uvo: [c[0] / 1024, 0], ...o }); };
   const slab = (x0, x1, y0, y1, z0, z1, c, o = {}) => bx('stzStone', M, x0, x1, y0, y1, z0, z1, { c, ...o });
@@ -551,7 +584,7 @@ const ST_WALLS = (() => {   // along the feet of the piers, and back down the tw
   return out;
 })();
 // skipIds: the station is in the map twice, the same outline with its courtyard (r1223249 and r4779720); with only the first hidden the second stood under the model
-export const STAZIONE_CENTRALE = { name: 'Stazione Centrale', x: 513, z: 659, radius: 110, skipIds: ['r1223249.0', 'r4779720.0'], ...streamed(buildStazione), walls: ST_WALLS };
+export const STAZIONE_CENTRALE = { name: 'Stazione Centrale', x: 513, z: 659, radius: 110, skipIds: ['r1223249.0', 'r4779720.0'], ...streamed(buildStazione), landingSurfaces: stationLandingSurfaces, walls: ST_WALLS };
 
 // ====================================================================================================
 // 4. Ponte dell'Ammiraglio (1131): seven pointed arches of grey-ochre rubble, a high hump, a parapet; the dry bed of the Oreto under it is gravel and rushes, and the garden round it has a

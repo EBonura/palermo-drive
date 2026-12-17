@@ -1,3 +1,4 @@
+import { MURAL_SITES } from '../landmarks/mural-sites.js';
 // Secondary landmarks. Retain the mapped outline, courtyards and roof, and
 // infer bay rhythms and storey proportions from the available height.
 // Photo studies below describe visible faces only. Unmarked entries are inferred.
@@ -46,3 +47,13 @@ export const CIVIC_FRONTS = {
   w279884213: {...palace(6,'#c7bfb2',3.9,'shops','every'),stone:true,g0:5.6}, // Napolitano, ground only, Mapillary 1053009362133911
   w279328543: villa(3,'#daba9b',3.7,'rect','none'), // Luparello
 };
+
+// Keep the original edge indices for the painted walls. Ciccio sits under
+// existing balconies. The Collegio at Magione already has a bespoke shell.
+for (const {building,edge,lastEdge,id} of MURAL_SITES) {
+  if (id === 'sergio') continue;
+  const spec = CIVIC_FRONTS[building] ??= {};
+  const walls = spec.walls ??= {};
+  for (let i=edge; i<=lastEdge; i++)
+    walls[i] = id === 'ciccio' ? {ground:'plaster'} : {mural:true};
+}

@@ -283,3 +283,18 @@ mural by Rosk and Loste, based on Tony Gentile’s photograph of Giovanni Falcon
 and Paolo Borsellino. The [reference photograph by Effems](https://commons.wikimedia.org/wiki/File:Alla_Cala_(Palermo)_21_06_2026_01.jpg)
 is CC0. The reconstruction fills in occluded details. The reference photo’s
 dedication does not imply a license to the underlying works.
+
+### Painted walls · Palermo
+
+The ten WebP panels are stylised canvas interpretations, baked with `tools/bake/murals.mjs`. Reference photographs are linked from the comparison gallery and are not packaged with the game. Credits refer to the original works.
+
+- [Bakitha](https://tg24.sky.it/lifestyle/2021/05/22/viaggio-palermo-murales) — Rosk e Loste, Via dello Spasimo
+- [Federico II bambino](https://streetartcities.com/markers/0ba837cf-7800-4f87-a46a-3edbdf503e03) — Camilla Falsini, Via dello Spasimo
+- [Sogno di Papa Sergio I](https://tg24.sky.it/lifestyle/2021/05/22/viaggio-palermo-murales) — Sten & Lex, Piazza Magione
+- [Viva Santa Rosalia](https://streetartcities.com/markers/904a922b-006f-460b-bf88-06631ee571a9) — Igor Scalisi Palminteri, Vicolo dei Benedettini
+- [Franco Franchi](https://www.mercatoballaro.it/tour-il-faro-di-ballaro/) — Angelo CrazyOne, Vicolo Gallo
+- [Ciccio Ingrassia](https://www.balarm.it/news/palermo-celebra-ciccio-ingrassia-al-capo-un-murale-per-i-100-anni-del-grande-attore-132123) — Associazione CalaPanama, Via San Gregorio
+- [La porta dei Giganti · Giovanni Falcone](https://commons.wikimedia.org/wiki/File:La_porta_dei_Giganti._Andrea_Buglisi..jpg) — Andrea Buglisi, Via Duca della Verdura
+- [La porta dei Giganti · Paolo Borsellino](https://commons.wikimedia.org/wiki/File:La_porta_dei_Giganti._Andrea_Buglisi..jpg) — Andrea Buglisi, Via Sampolo
+- [Rosso assoluto · Padre Pino Puglisi](https://www.comune.palermo.it/novita/brancaccio-nuova-illuminazione-per-il-murale-dedicato-al-beato-padre-pino-puglisi/) — Andrea Buglisi, Via Brancaccio
+- [Adduma](https://www.sperone167.it/adduma-millo-viale-giuseppe-di-vittorio-2023/) — Millo, Viale Giuseppe Di Vittorio

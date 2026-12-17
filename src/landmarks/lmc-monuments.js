@@ -17,7 +17,7 @@
 //   Fontana d'Ercole (w552486011): "2012-11-03 Fontana d Ercole - Parco della Favorita - Palermo (Italy).jpg".
 // Not verified, and left plain or simplified: the backs of the Caduti memorial and of the Garibaldi pedestal; every relief, inscription and carved garland (painted as shapes without readable text, except the
 // date and names on the Capaci stelae); the faces and drapery of all statues; which way the popes and angels of the Immacolata face; the heights, estimated from photos.
-// The mural of Falcone and Borsellino at the Cala (n8543862917) is not painted: a hand drawn copy of two real faces would not be a fit likeness. Its wall stays as it is.
+// The Cala mural streams with the Nautico in lmc-schools.js.
 import * as THREE from 'three';
 import { TREE_CLEAR } from '../props/tree-clear.js';
 import { PI, bx, box, cyl, lathe, panel, extrude, begin, end, defMat, part, mul, tr, rotY, frame, groundY, initShared, rail, noiseDots, streaks, paintAshlar, RNG } from './lmc-kit.js';

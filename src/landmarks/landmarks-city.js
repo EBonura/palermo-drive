@@ -106,7 +106,9 @@ import { OUT_MONDELLO_HARBOUR } from './lmc-out-mondello-harbour.js';   // Monde
 import { OUT_VM } from './lmc-out-vm.js';   // Tonnara Bordonaro at Vergine Maria (src/landmarks/lmc-out-vm.js)
 import { VB_LANDMARKS } from './lmc-villa-boccadifalco.js';   // the Ospedale Villa Sofia and the Boccadifalco airfield (src/landmarks/lmc-villa-boccadifalco.js)
 
+import { MURALS } from './lmc-murals.js';
 export const CITY_LANDMARKS = [
+  ...MURALS,
   POLITEAMA, STADIO, UTVEGGIO, SANTUARIO, ZISA, CUBA, EREMITI, PONTE_AMM, NORMANNI,
   STABILIMENTO, MONDELLO_GATE, MONDELLO_BEACH, CINESE, GYMNASIUM, VILLA_GIULIA_GATE, TEATRO_GARIBALDI, UCCIARDONE, FIERA_GATE, IGIEA, FLORIO, IDA, STAZIONE_MARITTIMA,
   POVERE, GIUSTIZIA, NISCEMI, CASTELNUOVO, VERDURA, VERDURA_TEATRO, MAREDOLCE, TONNARA, CAPPUCCINI,
