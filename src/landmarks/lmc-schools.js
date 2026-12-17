@@ -208,6 +208,16 @@ function paintSign(o, [top, main]) {
     if (style?.board && style.board !== '#ffffff') {
       g.fillStyle = style.board; g.fillRect(0,0,w,h);
       g.fillStyle = style.ink || '#ffffff'; g.textAlign = 'center';
+      if (style.garland) {
+        fitText(g,main,w/2,75,w-44,47);
+        fitText(g,'1943',w/2,112,100,23);
+        g.strokeStyle='#23583e'; g.lineWidth=8;
+        for (let i=0;i<4;i++) {
+          g.beginPath(); g.moveTo(i*w/4,0);
+          g.quadraticCurveTo((i+.5)*w/4,44,(i+1)*w/4,0); g.stroke();
+        }
+        return;
+      }
       if (top) fitText(g,top,w/2,42,w-36,25);
       fitText(g,main,w/2,top?91:77,w-32,42);
       return;
@@ -250,6 +260,22 @@ function schoolBoard(o, idx) {
 // Photo observations only. Wall widths come from the site bake. Profiles
 // address individual entrances, not every branch of a school by that name.
 const fronts = {
+  w81370156: { wall:'#a45c41', band:'#749581', rail:'#47493d', low:true, plinth:'#a45c41' },
+  n9468588580: { wall:'#f4de9d', rail:'#642637', board:'#388bc1', ink:'#ffe470', ledge:true },
+  w80632980: { wall:'#d39153', rail:'#302f31', porch:7, canopy:'#f4e2c8', plinth:'#a49c8d', pair:true, broad:true },
+  w685098171: { wall:'#e7d7b7', rail:'#23477e', board:'#214880', plinth:'#d6c4a8', band:'#31496c', vents:true },
+  w680197918: { wall:'#d5c9b0', plinth:'#8b8985', wood:true },
+  w416871479: { wall:'#f2ddbb', arches:1, course:'#e6c399', twin:true },
+  w679997030: { wall:'#f3efe4', porch:9, four:true, band:'#566363' },
+  'r4781753.0': { wall:'#dbc5a2', board:'#c29855', ink:'#30271d', wood:true, garland:true },
+  'r1210960.0': { wall:'#eddfbc', band:'#b9877c', course:'#ab5643', rail:'#34544c', plinth:'#d8c69e' },
+  w683513244: { wall:'#d9a7a0', band:'#686a68', rail:'#2c604b', low:true },
+  w80743050: { wall:'#f5df9a', plinth:'#d2c7a4', rail:'#254d3c', course:'#f5efce' },
+  w155784076: { wall:'#e3dbcb', porch:5, band:'#4b5053', broad:true },
+  n5109240871: { wall:'#ce825e', board:'#ffdf56', ink:'#312e35', canopy:'#f8f5ef', porch:5, ledge:true },
+  n8614854559: { wall:'#e2ac8d', arches:1.04, plinth:'#ac9276' },
+  n9991099206: { wall:'#ede4cf', ledge:true, board:'#faf9f4', ink:'#22487b' },
+  n14331965301: { wall:'#eddbc3', rail:'#323336', balconyRows:true, board:'#eef0ed', ink:'#284772' },
   n9196124041: { wall:'#e6dfca', plinth:'#725144', course:'#f7eddb', porch:7, four:true },
   'r1223247.0': { wall:'#ece4d0', plinth:'#e2bd70', band:'#665b50' },
   r2090301: { wall:'#dacaad', plinth:'#92918b' },
@@ -344,6 +370,24 @@ const fronts = {
 function reviewedFront(o, f, M, width) {
   if (!f) return;
   const span = width / 2 - .14;
+  if (f.twin) {
+    for (const side of [-1,1]) for (let x=2.8;x<span-1.4;x+=4) {
+      for (const dx of [-.72,.72]) panel('schGrille',1.32,2.18,{M,p:[side*(x+dx),1.86,.19]});
+    }
+  }
+  if (f.balconyRows) {
+    for (let y=5;y<18;y+=3.2) for (const x of [-8,-3,3,8]) {
+      if (Math.abs(x)+1.85>span) continue;
+      bx('flat',M,x-1.85,x+1.85,y,y+.16,0,1.12,{c:f.wall});
+      panel('schBars',3.7,.94,{M,p:[x,y+.16,1.1],c:f.rail,uvk:[3.7,1]});
+    }
+  }
+  if (f.vents) {
+    for (const side of [-1,1]) {
+      panel('flat',1.2,2.55,{M,p:[side*2.15,.72,.15],c:f.wall});
+      for (let j=0;j<4;j++) part('flat',hub,{M,p:[side*2.15,1.12+.57*j,.16],c:'#423d36'});
+    }
+  }
   if (f.drums && span>2.6) {
     panel('flat',1.15,1.82,{M,p:[2,.45,.14],c:'#293638'});
     for(const x of [1.72,2.24]) {

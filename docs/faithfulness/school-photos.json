@@ -34,9 +34,15 @@
   "w403139586": {
     "name": "Istituto Comprensivo Statale Cruillas",
     "url": "https://www.iccruillas.edu.it/",
-    "notes": "Foto ufficiale della sede di via Salerno. Corpo centrale rosso, ali chiare, coppie di pilastri bianchi sul percorso pavimentato, vasi ai lati. Il civico del modello resta da confermare.",
     "method": "Web photo",
-    "status": "candidate"
+    "status": "candidate",
+    "notes": "Foto ufficiale della sede di via Salerno. Corpo centrale rosso, ali chiare, coppie di pilastri bianchi sul percorso pavimentato, vasi ai lati. Il civico del modello resta da confermare.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.3186169,38.14199284,13.31962053,38.14278803&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Blocco grigio a gradoni con vani tecnici in fila e area aperta a est."
+    }
   },
   "w681854190": {
     "name": "Istituto Salesiano Don Bosco Ranchibile",
@@ -48,11 +54,18 @@
   },
   "w683513244": {
     "name": "Istituto Comprensivo Statale \"Antonio Ugo\"",
-    "url": "https://www.mapillary.com/app/?pKey=836464057221948",
-    "author": "robertoinze",
-    "notes": "Vista stradale da verificare",
+    "scope": "campus",
+    "url": "https://www.mapillary.com/app/?pKey=785680660176506",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "verified",
+    "author": "ESTmapper1001",
+    "notes": "Sul lato di via Gubbio, corpo basso con telai verticali rosa, finestre a riquadri e inferriata verde. Verificato il lato del comparto scolastico, non il portone di via Arculeo.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.3316423,38.11702586,13.33244839,38.11766454&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Copertura verde ad ampie fasce in angolo tra due strade."
+    }
   },
   "w684023235": {
     "name": "IISS Pio La Torre - sede centrale",
@@ -112,27 +125,47 @@
   },
   "w889210325": {
     "name": "Scuola Elementare Palagonia|Scuola dell'infanzia Palagonia",
+    "scope": "unresolved",
     "url": "https://www.mapillary.com/app/?pKey=509518750199920",
+    "method": "Visual search",
+    "status": "candidate",
     "author": "p8fy9y9fs",
-    "notes": "Vista stradale da verificare",
-    "method": "Mapillary",
-    "status": "candidate"
+    "notes": "Esaminate 4 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.44913574,38.07834168,13.45037914,38.07932684&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Corpo centrale chiaro con ali sfalsate e parcheggio alberato."
+    }
   },
   "w1243635705": {
     "name": "Scuola Media Statale Antonio Pecoraro",
+    "scope": "host",
     "url": "https://www.mapillary.com/app/?pKey=260205539194927",
-    "author": "robertoinze",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "robertoinze",
+    "notes": "Corpo basso crema con tetto rosso e finestre a nastro dietro la recinzione. La vista da via dei Nebrodi non mostra il nome.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33084248,38.14717015,13.33164173,38.14780341&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Piccola terrazza bianca fra ali con tegole."
+    }
   },
   "w1247806571": {
     "name": "Istituto Superiore Majorana",
     "url": "https://www.mapillary.com/app/?pKey=274492784458030",
-    "author": "chrisbeddow",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "chrisbeddow",
+    "notes": "Vista coperta dagli alberi dello spartitraffico.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.3164441,38.18803183,13.31771376,38.1890378&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Fronte simmetrico bianco con parte centrale spezzata, alberi e parcheggio."
+    }
   },
   "w669372015": {
     "name": "Istituto comprensivo Leonardo Sciascia",
@@ -168,9 +201,17 @@
   },
   "w685098171": {
     "name": "Istituto Comprensivo Statale \"Giotto Cipolla\"",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "scope": "facade",
+    "url": "https://www.icsgiottocipolla.edu.it/luogo/sede-centrale/",
+    "method": "Visual review",
+    "status": "verified",
+    "notes": "Ingresso Giotto Cipolla. Intonaco crema con fori circolari, serramenti e cancellata blu, insegna blu su fondo chiaro e tre bandiere.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33369521,38.13080639,13.33449446,38.13143965&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Piccolo ritaglio in ombra sullo spigolo di una grande copertura."
+    }
   },
   "w356951929": {
     "name": "Istituto tecnico economico \"Vilfredo Pareto\"",
@@ -190,9 +231,14 @@
   },
   "w1427633603": {
     "name": "Scuola elementare Ghandi",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Le nuove viste mostrano un’attività commerciale sul lato opposto.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33028187,38.1450008,13.33112222,38.14566663&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Due blocchi distinti separati da un passaggio, perimetro incompleto."
+    }
   },
   "w42412740": {
     "name": "I.T.I.S. Alessandro Volta",
@@ -228,9 +274,17 @@
   },
   "w1319905724": {
     "name": "Scuola Elementare Giuseppe Cesare Abba",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "url": "https://www.mapillary.com/app/?pKey=2447832978696552",
+    "method": "Mapillary",
+    "status": "candidate",
+    "author": "chrisbeddow",
+    "notes": "Ripresa dal retro a più di 85 metri, edificio non distinguibile. Pagina del plesso senza foto esterna utilizzabile.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.36520598,38.1434154,13.36633748,38.14431191&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Ampia L scura intorno a cortile rettangolare con alberi."
+    }
   },
   "w221625094": {
     "name": "Scuola Media Statale Vittorio Emanuele Orlando",
@@ -266,11 +320,17 @@
   },
   "w680197918": {
     "name": "Ragusa Moleti",
-    "url": "https://www.mapillary.com/app/?pKey=1094060807771364",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
-    "method": "Mapillary",
-    "status": "candidate"
+    "scope": "facade",
+    "url": "https://palermo.gds.it/articoli/cronaca/2017/11/23/la-scuola-non-e-luogo-di-culto-preside-vieta-le-preghiere-tolta-la-foto-del-papa-e02380c0-3b7e-4e1a-bf91-3e4d82f5e25b/",
+    "method": "Visual review",
+    "status": "verified",
+    "notes": "Ingresso Ragusa Moleti nella foto di protesta. Zoccolo lapideo grigio, porta scura con breve gradinata, grate nere. Solo dettaglio della soglia.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33932532,38.10557707,13.3407023,38.10666807&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Tetto in coppi con braccio trasversale lungo strada."
+    }
   },
   "w1378396555": {
     "name": "Umberto I",
@@ -282,35 +342,64 @@
   },
   "w31257341": {
     "name": "Scuola Peppino Impastato",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Nessuna ripresa diretta del plesso Carramusa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.337245,38.12264102,13.33836166,38.12352577&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Tre ali a terrazza intorno a campo e alberi."
+    }
   },
   "w868087725": {
     "name": "Scuola Media Statale Pietro Palumbo",
     "url": "https://www.mapillary.com/app/?pKey=483120306273485",
-    "author": "p8fy9y9fs",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "p8fy9y9fs",
+    "notes": "Recinzioni e controluce sulla strada laterale.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.44822917,38.0789003,13.44937095,38.07980495&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Ali chiare sfalsate con collegamento trasversale, cortile e strada sul retro."
+    }
   },
   "w416871479": {
-    "name": "",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "name": "Scuola Ferrara - Piazza Magione",
+    "scope": "facade",
+    "url": "https://www.icsritaborsellino.edu.it/luogo/sede-centrale/",
+    "method": "Visual review",
+    "status": "verified",
+    "notes": "Sede Ferrara in Piazza Magione. Edificio chiaro a due piani, sequenza di finestre ad arco a coppie lungo entrambi i fronti, cornicione sottile, alberi e basse siepi.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.36965549,38.11312908,13.37088404,38.11410249&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Tre ali in cotto attorno a un cortile asfaltato e alberi."
+    }
   },
   "w717123114": {
     "name": "Istituto Comprensivo Statale \"Rita Atria\"",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Il cortile trovato non consente di identificare la sede di via del Celso.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.35919338,38.11587017,13.36007369,38.11656766&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Terrazza grigia con due rientranze sul retro."
+    }
   },
   "w1242785918": {
     "name": "Istituto San Francesco d'Assisi",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Nessuna ripresa frontale utile nel raggio di 100 m. Da verificare su altre fonti.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.32824323,38.14401066,13.32962478,38.14510529&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Grande U con copertura grigia uniforme e albero al centro della corte."
+    }
   },
   "w682718516": {
     "name": "Scuola Elementare F.P. Perez",
@@ -322,17 +411,29 @@
   },
   "r12466591": {
     "name": "Direzione Didattica II Circolo G. Rodari|Scuola Primaria Statale G. Rodari",
+    "scope": "unresolved",
     "url": "https://www.mapillary.com/app/?pKey=136547458507196",
+    "method": "Visual search",
+    "status": "candidate",
     "author": "robertoinze",
-    "notes": "Vista stradale da verificare",
-    "method": "Mapillary",
-    "status": "candidate"
+    "notes": "Esaminate 4 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.45155174,38.07503925,13.45248914,38.07578197&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Terrazza bianca con cavedi stretti e piazzale a nord."
+    }
   },
   "w1160944540": {
     "name": "Istituto Comprensivo Statale “Giovanni XXIII – Piazzi”|Scuola elmentare Giovanni XXIII - Trieste",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Il murale Piazzi si riferisce a un altro indirizzo.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.35187345,38.13959281,13.35295814,38.14045222&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Ala lunga con tetto rosato, testata più larga sulla sinistra."
+    }
   },
   "r6464816": {
     "name": "Università degli Studi di Palermo|Scienze Matematiche, Fisiche e Naturali",
@@ -353,10 +454,16 @@
   "w917800463": {
     "name": "Scuola Secondaria di I Grado Pietro Palumbo",
     "url": "https://www.mapillary.com/app/?pKey=463790488041436",
-    "author": "roberto_inzerillo",
-    "notes": "Ingresso da confermare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "roberto_inzerillo",
+    "notes": "Visibilità interrotta dalle barriere acustiche della statale.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.44945544,38.0800786,13.45035745,38.08079328&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Tetto bianco con rientranza centrale sul piazzale a sud."
+    }
   },
   "w1319906509": {
     "name": "Istituto Comprensivo Arenella Luigi Rizzo",
@@ -385,9 +492,16 @@
   },
   "w80743059": {
     "name": "Scuola Media Statale G A Cesareo",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "scope": "unresolved",
+    "method": "Visual search",
+    "status": "missing",
+    "notes": "Esaminate 0 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.37250879,38.09325573,13.37351812,38.09405544&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Corpo lineare chiaro con porzione centrale scura e verde davanti."
+    }
   },
   "w977504739": {
     "name": "Istituto Statale Nautico di Istruzione Superiore \"Gioeni-Trabia\"",
@@ -399,11 +513,18 @@
   },
   "r7550746": {
     "name": "Ettore Arculeo",
+    "scope": "context",
     "url": "https://www.mapillary.com/app/?pKey=140205988102788",
-    "author": "robertoinze",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "robertoinze",
+    "notes": "Pensilina scura fra alberi e muro di cinta, edificio coperto.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33732607,38.10074081,13.33827602,38.10149348&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Tetto scuro a C intorno a un cortile chiaro."
+    }
   },
   "w680330255": {
     "name": "Vittorino da Feltre",
@@ -415,9 +536,18 @@
   },
   "w80743050": {
     "name": "Scuola Elementare E.Salgari",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "scope": "campus",
+    "url": "https://www.icscesareosalgari.edu.it/",
+    "method": "Direct photo",
+    "status": "verified",
+    "author": "ICS Cesareo Salgari / Google",
+    "notes": "Foto pubblicata dalla scuola, fronte Salgari color giallo tenue scandito da fasce chiare, cancello verde scuro su muretto, alberi alti a ridosso della recinzione.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.3732635,38.09269711,13.37451946,38.09369223&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Ala scura a gomito allineata a due strade."
+    }
   },
   "w679566166": {
     "name": "Mario Rapisardi",
@@ -437,11 +567,18 @@
   },
   "w679997030": {
     "name": "Scuola Media Statale Antonio Gramsci",
-    "url": "https://www.mapillary.com/app/?pKey=852590028657541",
-    "author": "robertoinze",
-    "notes": "Vista stradale da verificare",
+    "scope": "facade",
+    "url": "https://www.mapillary.com/app/?pKey=949776949130404",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "verified",
+    "author": "robertoinze",
+    "notes": "Vista sul corpo basso con copertura piana, fascia bianca aggettante e grandi aperture sotto la pensilina. Sede identificata per posizione e sagoma, senza targa leggibile.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33268017,38.10664093,13.33347942,38.10727419&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Sagoma su ombra tra due edifici, riscontro incerto."
+    }
   },
   "w1242595641": {
     "name": "Istituto Comprensivo \"Francesco Riso\"",
@@ -477,23 +614,40 @@
   },
   "w919225553": {
     "name": "Raggio di Sole",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Retro residenziale poco leggibile, nessuna insegna riconoscibile.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.44976543,38.0734145,13.45056468,38.07404775&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Terrazza bianca con rientranze e vano scuro a gomito."
+    }
   },
   "w1319906510": {
     "name": "Stella Marina - Scuola Dell' Infanzia Comunale",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Nessuna ripresa frontale utile nel raggio di 100 m. Da verificare su altre fonti.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.37217882,38.15396995,13.37297806,38.15460321&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Terrazza bianca con appendice stretta verso il parcheggio."
+    }
   },
   "w685190121": {
     "name": "Asilo Nido Aquilone",
+    "scope": "unresolved",
     "url": "https://www.mapillary.com/app/?pKey=313202030198839",
+    "method": "Visual search",
+    "status": "candidate",
     "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
-    "method": "Mapillary",
-    "status": "candidate"
+    "notes": "Esaminate 2 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.3515195,38.1372959,13.35231874,38.13792916&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Tetto grigio in parte coperto dagli alberi."
+    }
   },
   "w917845175": {
     "name": "Direzione Didattica 1° Circolo Villabate - Sede centrale",
@@ -521,9 +675,14 @@
   },
   "w80920170": {
     "name": "Scuola Elementare E Materna Nino Bixio",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "La ricerca non distingue il plesso di via Cassaro dagli omonimi.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.40121592,38.07997185,13.40201517,38.08060511&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Sagoma sul verde al margine del tetto rosso, ingresso non individuabile."
+    }
   },
   "w44335415": {
     "name": "",
@@ -542,10 +701,16 @@
   "w31257368": {
     "name": "Istituto comprensivo Manzoni - Impastato scuola dell'infanzia",
     "url": "https://www.mapillary.com/app/?pKey=1178537062596229",
-    "author": "robertoinze",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "robertoinze",
+    "notes": "Curva e chiome impediscono di isolare l’ingresso.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.34081305,38.1200198,13.34169222,38.12071638&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Isolato con due cavedi profondi e terrazza grigia centrale."
+    }
   },
   "w33473313": {
     "name": "Rosolino Pilo",
@@ -715,11 +880,18 @@
   },
   "w44357925": {
     "name": "Asilo Nido Aziendale",
+    "scope": "host",
     "url": "https://www.mapillary.com/app/?pKey=276439570884276",
-    "author": "aborruso",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "aborruso",
+    "notes": "Corpo rosa sul viale universitario, piccolo portale ad arco con finestra superiore, cipressi a destra. Insegna del nido non leggibile.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.34562679,38.10106467,13.34643288,38.10170335&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Due ali parallele in cotto con cortile lungo e testata grigia."
+    }
   },
   "r324780": {
     "name": "Edificio 16 - Dipartimenti Scienze e Tecnologie Biologiche, Chimiche e Farmaceutiche (STEBICEF) - Scienze della Terra e del Mare (DISTEM)|Consorzio ARCA",
@@ -760,10 +932,16 @@
   "w49271444": {
     "name": "Istituto Trinacria - Scuola Paritaria",
     "url": "https://www.mapillary.com/app/?pKey=509193460208122",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "roberto_inzerillo",
+    "notes": "Si vedono condomini a distanza sul retro della sede.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.3341936,38.10315803,13.33508304,38.10386275&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Grande copertura rettangolare ruggine con tre fasce chiare."
+    }
   },
   "r403340": {
     "name": "Liceo Scientifico Statale \"Benedetto Croce\"",
@@ -774,10 +952,17 @@
     "image": "https://assets.gds.it/2017/11/liceo-croce-800x800.jpg"
   },
   "w80719909": {
-    "name": "",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "url": "https://www.mapillary.com/app/?pKey=500967701130991",
+    "method": "Mapillary",
+    "status": "candidate",
+    "author": "p8fy9y9fs",
+    "notes": "Vista troppo laterale, edificio nascosto dai palazzi.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.37210117,38.10013921,13.37304086,38.10088374&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Sagoma a cavallo del bordo della copertura e degli alberi, prospetto incerto."
+    }
   },
   "w80725585": {
     "name": "Scuola Elementare Guglielmo Oberdan",
@@ -789,15 +974,27 @@
   },
   "w81125431": {
     "name": "Raffaello Sanzio",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "scope": "unresolved",
+    "method": "Visual search",
+    "status": "missing",
+    "notes": "Esaminate 0 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.34436512,38.09458376,13.34565419,38.09560511&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Due corpi rettangolari collegati, cortile alberato e tetto a fasce."
+    }
   },
   "w81125439": {
     "name": "Raffello Sanzio",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Nessuna vista utile del plesso di via Barone.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.3448401,38.09493567,13.34658017,38.09631435&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Ali grigie a gomito, giardino e cortile centrale."
+    }
   },
   "w81131832": {
     "name": "Giovanni Falcone",
@@ -831,9 +1028,14 @@
   },
   "w81301820": {
     "name": "Istituto Maria Santissima del Rosario",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Nessuna ripresa frontale utile nel raggio di 100 m. Da verificare su altre fonti.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.37134874,38.10947792,13.37264009,38.11050107&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Blocco a U su tre strade, tetti misti e cortile con alberi."
+    }
   },
   "w81304062": {
     "name": "IPSSAR \"Pietro Piazza\"",
@@ -845,11 +1047,17 @@
   },
   "w81370156": {
     "name": "Scuola Primaria Statale \"E. Arculeo\" plesso \"A. Cuscina\"",
-    "url": "https://www.mapillary.com/app/?pKey=181615070499775",
-    "author": "robertoinze",
-    "notes": "Vista stradale da verificare",
-    "method": "Mapillary",
-    "status": "candidate"
+    "scope": "facade",
+    "url": "https://www.icarculeogramsci.edu.it/luogo/scuola-primaria-plesso-cuscina-via-cuscina-7/",
+    "method": "Visual review",
+    "status": "verified",
+    "notes": "Plesso Cuscinà ufficiale. Un piano color terra bruciata, finestre orizzontali con fasce verde salvia, ringhiera sul tetto, bandiere e targa gialla.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33489465,38.10284231,13.33584689,38.10359679&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Tetto grigio ampio, spigolo smussato e lucernari sparsi."
+    }
   },
   "r1225160": {
     "name": "Istituto Maria Adelaide",
@@ -870,10 +1078,16 @@
   "w81943318": {
     "name": "Istituto Comprensivo Pestalozzi-Cavour",
     "url": "https://www.mapillary.com/app/?pKey=3271129389657249",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "roberto_inzerillo",
+    "notes": "Le quattro riprese mostrano principalmente il supermercato e il suo accesso.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.32609326,38.10280431,13.32784589,38.10419295&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Due stecche parallele con collegamento centrale, parcheggio a nord."
+    }
   },
   "w81977362": {
     "name": "Istituto comprensivo statale Mantegna Bonanno - Plesso Borsellino",
@@ -897,12 +1111,18 @@
     "status": "missing"
   },
   "w155784076": {
-    "name": "",
-    "url": "https://www.mapillary.com/app/?pKey=163583695855041",
-    "author": "mrey",
-    "notes": "Vista stradale da verificare",
-    "method": "Mapillary",
-    "status": "candidate"
+    "name": "G. E. Nuccio",
+    "scope": "campus",
+    "url": "https://palermo.repubblica.it/cronaca/2021/03/04/news/ballaro_dice_no_all_accorpamento_dell_istituto_comprensivo_nuccio_significa_fare_perdere_l_identita_alla_nostra_scuola_-290251201/",
+    "method": "Direct photo",
+    "status": "verified",
+    "notes": "Nuccio, muro di cinta e facciata chiara a tre fasce di finestre verticali a griglia, ingresso centrale con bandiere. Via Mongitore 4 secondo il registro degli edifici.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.35702972,38.10988003,13.35807558,38.11070869&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Tetto in coppi con due brevi ali affacciate sul piazzale."
+    }
   },
   "r2776013": {
     "name": "Dipartimento di Giurisprudenza",
@@ -928,12 +1148,18 @@
     "status": "verified"
   },
   "w278475723": {
-    "name": "",
-    "url": "https://www.mapillary.com/app/?pKey=1475611706396743",
-    "author": "ESTmapper1001",
-    "notes": "Vista stradale da verificare",
+    "scope": "host",
+    "url": "https://www.mapillary.com/app/?pKey=471388762118856",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "ESTmapper1001",
+    "notes": "Parete sotto gli alberi a destra, bugnato crema con grandi finestre ad arco e specchiature salmone. Plesso Turrisi da confermare.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.35222854,38.11939016,13.3532824,38.12022516&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Falde in coppi ad angolo con due testate sporgenti."
+    }
   },
   "w278478320": {
     "name": "Liceo linguistico \"Ninni Cassarà\"",
@@ -944,16 +1170,24 @@
     "image": "https://www.pasch-net.de/resources/files/jpg927/fassade-mit-montepellegrino-formatkey-jpg-w1920.jpg"
   },
   "w278478890": {
-    "name": "",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Edificio senza nome, ripresa obliqua da dietro.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.34936839,38.1450492,13.35049532,38.14594209&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Tetto chiaro ad angolo sul cortile triangolare."
+    }
   },
   "w278479378": {
-    "name": "",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Nessuna ripresa frontale utile nel raggio di 100 m. Da verificare su altre fonti.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.34209584,38.14046308,13.34337463,38.14147629&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Tetto in coppi ad angolo lungo il viale alberato."
+    }
   },
   "w278479527": {
     "name": "Istituto Comprensivo Statale “Giovanni XXIII – Piazzi”",
@@ -964,18 +1198,28 @@
     "image": "https://assets.gds.it/2022/03/Palermo.Murale-di-Cesare-Terranova-e-Lenin-Mancuso-alla-scuola-De-Amicis._MuralesTerranova6_62110172-800x800.jpg"
   },
   "w278803388": {
-    "name": "",
+    "scope": "unresolved",
     "url": "https://www.mapillary.com/app/?pKey=1118175645346820",
+    "method": "Visual search",
+    "status": "candidate",
     "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
-    "method": "Mapillary",
-    "status": "candidate"
+    "notes": "Esaminate 2 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.350839,38.13731309,13.35163824,38.13794634&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Porzione di terrazza nel mezzo di coperture addossate."
+    }
   },
   "w278804282": {
-    "name": "",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Il nome manca e non ci sono nuove riprese pertinenti.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.35179866,38.13920019,13.35259791,38.13983344&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Volume minuscolo all’angolo in parte in ombra."
+    }
   },
   "r3706708": {
     "name": "Istituto Alberghiero \"Paolo Borsellino\"",
@@ -1002,10 +1246,14 @@
     "image": "https://guidascuole.zai.net/immagini/thumbnails/static/1280/1024/files/scuole/PAPM02000N.jpg"
   },
   "w279170289": {
-    "name": "",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Nessuna ripresa frontale utile nel raggio di 100 m. Da verificare su altre fonti.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33996186,38.124553,13.34112419,38.12547394&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Ala lunga con tre bracci, copertura ocra e corti strette."
+    }
   },
   "w279173336": {
     "name": "",
@@ -1017,25 +1265,41 @@
   },
   "w279177808": {
     "name": "Alessandro Manzoni",
+    "scope": "unresolved",
     "url": "https://www.mapillary.com/app/?pKey=1370100376679821",
+    "method": "Visual search",
+    "status": "candidate",
     "author": "robertoinze",
-    "notes": "Vista stradale da verificare",
-    "method": "Mapillary",
-    "status": "candidate"
+    "notes": "Esaminate 3 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.3424104,38.12630712,13.34320964,38.12694037&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Sagoma su una porzione dell’isolato, piccolo cavedio."
+    }
   },
   "w279324067": {
-    "name": "",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Le viste lungo la strada non identificano il portone Colozza.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.34919256,38.11569738,13.35041997,38.11666988&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Tre ali in coppi attorno a un campo rosso."
+    }
   },
   "w279327050": {
-    "name": "",
     "url": "https://www.mapillary.com/app/?pKey=2546369635668793",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "roberto_inzerillo",
+    "notes": "Traffico e alberi, non si distingue il portone.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33383565,38.11541151,13.33538504,38.11663912&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Tetto chiaro leggermente curvo con numerosi vani tecnici."
+    }
   },
   "w279329114": {
     "name": "",
@@ -1070,10 +1334,16 @@
     "image": "https://libertadifrequenza.it/images/images/universita/Ingresso_Collegio_San_Rocco.jpg"
   },
   "w279883625": {
-    "name": "",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "scope": "unresolved",
+    "method": "Visual search",
+    "status": "candidate",
+    "notes": "Esaminate 2 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.36019986,38.11274732,13.36122518,38.1135597&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Terrazza grigia con due corti e testata smussata all’incrocio."
+    }
   },
   "w279887735": {
     "name": "Accademia Di Belle Arti",
@@ -1084,30 +1354,51 @@
     "image": "https://assets.gds.it/2022/08/accademia_bella_arti-800x800.jpg"
   },
   "w280093717": {
-    "name": "",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Ripresa lontana della piazza con auto parcheggiate davanti ai negozi.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33837308,38.14661651,13.33929906,38.14735018&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Tetto ocra chiaro dai margini dentellati fra alberi."
+    }
   },
   "w280100139": {
-    "name": "",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Nessuna ripresa frontale utile nel raggio di 100 m. Da verificare su altre fonti.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33645889,38.14645819,13.33726726,38.14709869&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Copertura con sei bande parallele scure e filare di alberi."
+    }
   },
   "w280108974": {
-    "name": "",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "scope": "unresolved",
+    "method": "Visual search",
+    "status": "missing",
+    "notes": "Esaminate 0 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.32357907,38.16011162,13.32437831,38.16074488&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Terrazze sfalsate a U con piazzale sul lato est."
+    }
   },
   "w521941096": {
     "name": "Scuola dell'infanzia paritaria \"Sacri Cuori\"",
+    "scope": "host",
     "url": "https://www.mapillary.com/app/?pKey=3029938260628926",
-    "author": "robertoinze",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "robertoinze",
+    "notes": "Edificio in restauro, ponteggi e pannelli di legno coprono il piano inferiore.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33667297,38.10572271,13.33755328,38.1064202&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Terrazza a U con cavità rettangolare sul retro."
+    }
   },
   "w926581674": {
     "name": "Liceo Classico \"Vittorio Emanuele II\"",
@@ -1141,10 +1432,14 @@
     "status": "verified"
   },
   "w1250025258": {
-    "name": "",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Nessuna ripresa frontale utile nel raggio di 100 m. Da verificare su altre fonti.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.24973348,38.19542237,13.25073596,38.19621665&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Volume grigio ramificato accanto alla strada curva."
+    }
   },
   "w1289136769": {
     "name": "Biblioteca Policentrica Scuola di Medicina e Chirurgia",
@@ -1160,9 +1455,16 @@
   },
   "w1290303142": {
     "name": "Scuola Media Statale Giuseppe Sileno",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "scope": "unresolved",
+    "method": "Visual search",
+    "status": "candidate",
+    "notes": "Esaminate 4 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.37075445,38.15470182,13.37155369,38.15533507&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Corpo stretto e lungo in cotto sul margine di un lotto verde."
+    }
   },
   "n267371247": {
     "name": "Liceo Scientifico Albert Einstein (ex III Liceo)",
@@ -1182,69 +1484,127 @@
   },
   "n268654320": {
     "name": "scuola media Giuseppe Garibaldi",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "La foto della villa non documenta il fronte scolastico.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.35361923,38.13236194,13.35441847,38.13299519&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Quattro falde intorno a un cortile stretto."
+    }
   },
   "n268884163": {
     "name": "Ancelle",
     "url": "https://www.mapillary.com/app/?pKey=1822481054592633",
-    "author": "aborruso",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "aborruso",
+    "notes": "Vista dal parco coperta dalle chiome.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.34928847,38.13062908,13.350686,38.13173637&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Tre ali di diversa larghezza attorno a un grande giardino."
+    }
   },
   "n501565226": {
     "name": "Tomaselli",
+    "scope": "unresolved",
     "url": "https://www.mapillary.com/app/?pKey=272591654595461",
+    "method": "Visual search",
+    "status": "candidate",
     "author": "robertoinze",
-    "notes": "Vista stradale da verificare",
-    "method": "Mapillary",
-    "status": "candidate"
+    "notes": "Esaminate 2 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33522291,38.14125329,13.33608495,38.1419363&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Ala in cotto lungo il cortile rettangolare."
+    }
   },
   "n566661752": {
     "name": "Giuseppe Pitrè;Generale Di Maria",
     "url": "https://www.mapillary.com/app/?pKey=939446373470800",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "roberto_inzerillo",
+    "notes": "Il piano stradale visibile è commerciale e la sede resta fuori campo.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.34304979,38.13006368,13.34455808,38.13125872&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Complesso in coppi con due corti e terrazze a ovest."
+    }
   },
   "n1798108210": {
     "name": "Scuola Elementare Alessandro Manzoni",
-    "url": "https://www.mapillary.com/app/?pKey=150784080281543",
-    "author": "robertoinze",
-    "notes": "Vista stradale da verificare",
+    "scope": "host-only",
+    "url": "https://www.mapillary.com/app/?pKey=298092975250136",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "robertoinze",
+    "notes": "Facciata scolastica color ocra sulla sinistra, inferriata metallica e alberi. Visibile il retro da via Furitano, non il portone.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.3424966,38.12535904,13.34361897,38.12624832&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Ala stretta in coppi con appendici laterali e alberi a est."
+    }
   },
   "n2183854819": {
     "name": "Scuola Leader Baby",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "scope": "unresolved",
+    "method": "Visual search",
+    "status": "missing",
+    "notes": "Esaminate 0 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33359417,38.13570824,13.33439341,38.13634149&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Volume grigio a tre bracci accanto al campo sportivo."
+    }
   },
   "n3270067506": {
     "name": "Scuola elementare",
-    "url": "https://www.mapillary.com/app/?pKey=155389406589309",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
+    "scope": "context",
+    "url": "https://www.mapillary.com/app/?pKey=575252086750613",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "roberto_inzerillo",
+    "notes": "Muretto in pietra chiara con recinzione metallica, alberi e cartello attraversamento scolastico. Edificio schermato.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.28841975,38.07978369,13.28949873,38.08063858&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Copertura bianca a pettine e corte aperta a est."
+    }
   },
   "n3396011667": {
     "name": "Scuola media Dante Alighieri",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "url": "https://www.abbaalighieri.edu.it/luogo/sede-centrale/",
+    "status": "missing",
+    "notes": "Nessuna ripresa frontale utile nel raggio di 100 m. Da verificare su altre fonti. Pagina del plesso senza foto esterna utilizzabile.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.36176524,38.14666807,13.36273118,38.14743341&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Tetto bianco a C attorno a un cortile con due alberi."
+    }
   },
   "n3928219247": {
     "name": "Scuola Materna Paritaria L'Ippopotamo",
+    "scope": "unresolved",
     "url": "https://www.mapillary.com/app/?pKey=585630952828916",
+    "method": "Visual search",
+    "status": "candidate",
     "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
-    "method": "Mapillary",
-    "status": "candidate"
+    "notes": "Esaminate 4 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.32951403,38.1231707,13.33058387,38.12401835&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Ala lineare grigia sul cortile con un albero al centro."
+    }
   },
   "n4083288575": {
     "name": "Rettorato Università degli studi di Palermo",
@@ -1256,10 +1616,16 @@
   "n5058175339": {
     "name": "Istituo Piccoli Passi - Scuola dell'Infanzia Paritaria",
     "url": "https://www.mapillary.com/app/?pKey=800994897490327",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "roberto_inzerillo",
+    "notes": "Condomini e auto in primo piano, ingresso non leggibile.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33377514,38.10655363,13.33486668,38.10741848&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Lunga ala in ombra con fascia chiara visibile sul lato strada."
+    }
   },
   "n5092316170": {
     "name": "Centro Studi e Ricerche",
@@ -1271,17 +1637,31 @@
   },
   "n5109240871": {
     "name": "Titti School 2",
-    "url": "https://www.mapillary.com/app/?pKey=246504463898818",
-    "author": "robertoinze",
-    "notes": "Vista stradale da verificare",
+    "scope": "campus",
+    "url": "https://www.mapillary.com/app/?pKey=297636702009104",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "verified",
+    "author": "robertoinze",
+    "notes": "Insegne gialle ad arco e a bandiera della scuola al piano terra, pensilina bianca e lunghi balconi con bordi color mattone.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33300044,38.10489315,13.33383622,38.10555535&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Terrazze chiare a gomito sul fronte stradale con vani in ombra."
+    }
   },
   "n5110761180": {
     "name": "Il Biricoccolo",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "scope": "unresolved",
+    "method": "Visual search",
+    "status": "missing",
+    "notes": "Esaminate 0 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.32314576,38.1335701,13.32394501,38.13420335&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Terrazza grigia lungo la via, case addossate sul retro."
+    }
   },
   "n5229069433": {
     "name": "La bottega delle percussioni",
@@ -1294,32 +1674,56 @@
   "n5285161168": {
     "name": "Il Bosco dei Cento Acri",
     "url": "https://www.mapillary.com/app/?pKey=512190183276445",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "roberto_inzerillo",
+    "notes": "Facciate residenziali sul lato sinistro, primo piano coperto da camion e auto.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.31985744,38.09975745,13.32130864,38.10090726&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Stecca a terrazze diseguali con corpi tecnici e cortile pavimentato."
+    }
   },
   "n6261256265": {
     "name": "Cappuccetto Rosso - Scuola materna paritaria",
     "url": "https://www.mapillary.com/app/?pKey=533075344351208",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "roberto_inzerillo",
+    "notes": "Foto del retro con alberature fitte.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33612549,38.1410208,13.33692473,38.14165405&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Piccola porzione centrale in complesso più lungo con cavedi."
+    }
   },
   "n6269545634": {
     "name": "Euroform",
+    "scope": "unresolved",
     "url": "https://www.mapillary.com/app/?pKey=838639017066090",
+    "method": "Visual search",
+    "status": "candidate",
     "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
-    "method": "Mapillary",
-    "status": "candidate"
+    "notes": "Esaminate 4 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.3335936,38.10384737,13.33453442,38.10459281&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Terrazze bianche frastagliate con appendice sottile."
+    }
   },
   "n7148056391": {
     "name": "Piccole Impronte",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Nessuna foto utilizzabile in via Val Platani.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33813958,38.14974841,13.33915691,38.15055445&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Blocco a L con retro stretto e copertura mista chiara e grigia."
+    }
   },
   "n7326523530": {
     "name": "Istituto superiore Duca Abruzzi - Libero Grassi",
@@ -1330,27 +1734,47 @@
   },
   "n8536391425": {
     "name": "Scuola dell'Infanzia Paritaria Marameo",
-    "url": "https://www.mapillary.com/app/?pKey=481072659678965",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
+    "scope": "host-only",
+    "url": "https://www.mapillary.com/app/?pKey=475839333635801",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "roberto_inzerillo",
+    "notes": "Muretto, siepe e recinzione metallica chiara. Si vede il confine del lotto ma non il plesso.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.44825772,38.08153826,13.44905696,38.08217151&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Piccolo tetto misto fra alberi, perimetro incerto."
+    }
   },
   "n8536391426": {
     "name": "Associazione Euroform",
+    "scope": "unresolved",
     "url": "https://www.mapillary.com/app/?pKey=2856948824545927",
+    "method": "Visual search",
+    "status": "candidate",
     "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
-    "method": "Mapillary",
-    "status": "candidate"
+    "notes": "Esaminate 4 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.43497656,38.08007589,13.43610007,38.08096606&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Corpi sfalsati in coppi e terrazze chiare attorno a corte stretta."
+    }
   },
   "n8541086080": {
     "name": "Liceo Ginnasio Statale Francesco Scaduto",
     "url": "https://www.mapillary.com/app/?pKey=3936651249749332",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "roberto_inzerillo",
+    "notes": "Si vede la strada di accesso, senza affaccio riconoscibile sul cortile.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.44162399,38.07712854,13.44256824,38.07787669&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Isolato compatto con cavedi e taglio profondo sul lato sud."
+    }
   },
   "n8548776164": {
     "name": "Scuola Media Statale Antonio Gramsci",
@@ -1362,11 +1786,18 @@
   },
   "n8548776165": {
     "name": "Scuola Media Statale Antonio Gramsci",
-    "url": "https://www.mapillary.com/app/?pKey=930803881085818",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
+    "scope": "host-only",
+    "url": "https://www.mapillary.com/app/?pKey=382791189848227",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "robertoinze",
+    "notes": "Palazzo giallo scandito da fasce bianche, ringhiere verdi e volume basso con cancellata. Non è leggibile il nome della scuola.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33210586,38.10596787,13.3331974,38.10683272&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Tetto chiaro a L con testata bianca e corpo laterale grigio."
+    }
   },
   "n8551507773": {
     "name": "1,2,3, Libera ... Mente|Piccolo Principe - Scuola dell'Infanzia",
@@ -1378,27 +1809,47 @@
   },
   "n8572651513": {
     "name": "Euroform",
+    "scope": "unresolved",
     "url": "https://www.mapillary.com/app/?pKey=1246874672421968",
+    "method": "Visual search",
+    "status": "candidate",
     "author": "p8fy9y9fs",
-    "notes": "Vista stradale da verificare",
-    "method": "Mapillary",
-    "status": "candidate"
+    "notes": "Esaminate 4 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.4474305,38.08853708,13.44868303,38.08952948&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Tetto molto stretto lungo il lotto aperto, sporgenza curva al centro."
+    }
   },
   "n8575961817": {
     "name": "a piccoli passi",
     "url": "https://www.mapillary.com/app/?pKey=1499279120404290",
-    "author": "p8fy9y9fs",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "p8fy9y9fs",
+    "notes": "Viste dal retro e capannone in primo piano.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.44670947,38.07885778,13.44751214,38.07949375&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Terrazza chiara con piccoli volumi e superficie azzurra sulla destra."
+    }
   },
   "n8614854559": {
     "name": "Istituto Maria Immacolata - Boccone del Povero",
+    "scope": "campus",
     "url": "https://www.mapillary.com/app/?pKey=2856304034642449",
-    "author": "aborruso",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "verified",
+    "author": "aborruso",
+    "notes": "Complesso su via Ernesto Basile con muro di pietra, corpo laterale color pesca, finestre ad arco e prospetto adiacente con rosone. Non è visibile un cartello scolastico.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.35403483,38.10742979,13.35528508,38.10842038&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Ali a squadra su incrocio, cortile alberato."
+    }
   },
   "n8689504097": {
     "name": "Ateneo Musicale",
@@ -1410,11 +1861,18 @@
   },
   "n9177798702": {
     "name": "L'Ippopotamo 2",
+    "scope": "unresolved",
     "url": "https://www.mapillary.com/app/?pKey=754310328596156",
+    "method": "Visual search",
+    "status": "candidate",
     "author": "robertoinze",
-    "notes": "Vista stradale da verificare",
-    "method": "Mapillary",
-    "status": "candidate"
+    "notes": "Esaminate 4 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33088758,38.1059249,13.33225543,38.10700867&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Tetto ad angolo con una delle due ali in ombra."
+    }
   },
   "n9196124041": {
     "name": "Direzione Didattica Statale \"Ragusa Moleti\" plesso \"Sunseri\"",
@@ -1426,11 +1884,18 @@
   },
   "n9468588580": {
     "name": "Dimensione Bimbo",
-    "url": "https://www.mapillary.com/app/?pKey=5484521888287393",
-    "author": "robertoinze",
-    "notes": "Vista stradale da verificare",
+    "scope": "school",
+    "url": "https://www.mapillary.com/app/?pKey=219870369571873",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "verified",
+    "author": "robertoinze",
+    "notes": "Insegna Dimensione Bimbo, giallo su fondo azzurro sotto i balconi. Facciata giallo chiaro, cancello bordeaux e siepe.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.32846473,38.1032788,13.3296419,38.1042115&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Lunga stecca con file regolari di terrazze sul retro."
+    }
   },
   "n9532175241": {
     "name": "Università eCampus",
@@ -1439,10 +1904,18 @@
     "status": "missing"
   },
   "n9991099206": {
-    "name": "Liceo Classico Giuseppe Garibali",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "name": "Liceo Classico Giuseppe Garibaldi - Succursale",
+    "scope": "campus",
+    "url": "https://fieramedie.orientasicilia.it/index.php?articolo=104&sezione=104",
+    "method": "Direct photo",
+    "status": "verified",
+    "notes": "La foto della succursale del Garibaldi mostra al piano strada la targa bianca e blu fra le saracinesche, sopra i balconi chiari con intradosso rosso. MIM edificio 0820534297, via Generale Arimondi 42.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.35268639,38.13721403,13.35371399,38.13802821&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Fascia molto stretta sul bordo del fabbricato, sagoma parziale."
+    }
   },
   "n10076476067": {
     "name": "Praelodium",
@@ -1452,66 +1925,123 @@
   },
   "n10125876082": {
     "name": "Scuola Cuore Immacolato di Maria",
-    "url": "https://www.mapillary.com/app/?pKey=1000871387112954",
-    "author": "robertoinze",
-    "notes": "Vista stradale da verificare",
+    "scope": "host",
+    "url": "https://www.mapillary.com/app/?pKey=1072878469871169",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "robertoinze",
+    "notes": "Civile abitazione su via Cappuccini, bugnato grigio e balconi in ferro su mensole. Nessuna insegna di scuola leggibile.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.34655105,38.11078921,13.3473503,38.11142246&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Piccola porzione in ombra tra tetti contigui."
+    }
   },
   "n10680585707": {
     "name": "Centro Sperimentale di Cinematografia",
-    "url": "https://turismo.comune.palermo.it/palermo-welcome-cantieri-culturali-alla-zisa-dettaglio.php?det=198&id=405&tp=197",
-    "notes": "Foto comunale dei Cantieri Culturali alla Zisa per la sede Sicilia. Corpi bassi color ocra con coperture inclinate e piccole finestre. Si vede il complesso, il singolo ingresso resta da localizzare.",
-    "method": "Web photo",
-    "status": "candidate"
+    "scope": "host",
+    "url": "https://www.mapillary.com/app/?pKey=904995173623394",
+    "method": "Mapillary",
+    "status": "candidate",
+    "author": "aborruso",
+    "notes": "Cantieri Culturali. Padiglione basso ocra a doppio spiovente vicino al grande albero, infissi scuri. La singola porta del Centro resta da confermare.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33805737,38.11800424,13.33917632,38.1188908&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Falde alternate con lucernario lineare e piramide centrale."
+    }
   },
   "n10682946525": {
     "name": "Direzione Didattica Karol Wojtyla",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Nessuna ripresa frontale utile nel raggio di 100 m. Da verificare su altre fonti.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.3897462,38.04800967,13.39063108,38.04871077&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Grande U con corte rivolta a nord e fila di alberi davanti."
+    }
   },
   "n10696691645": {
     "name": "Scuola Primaria \"E. Arculeo\"",
-    "url": "https://www.mapillary.com/app/?pKey=510898396597590",
-    "author": "robertoinze",
-    "notes": "Vista stradale da verificare",
-    "method": "Mapillary",
-    "status": "candidate"
+    "scope": "unresolved",
+    "url": "https://www.icarculeogramsci.edu.it/luogo/plesso-arcoleo/",
+    "method": "Visual review",
+    "status": "candidate",
+    "notes": "Foto del plesso Arculeo in via Vito Schifani 3 con alberi e cancello verde. Il punto di gioco riporta Piazza Barbarino Costanzo. Corrispondenza da verificare.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33437685,38.10002613,13.33600503,38.10131616&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Lunga copertura chiara con cavedi in fila lungo il viale."
+    }
   },
   "n11283974882": {
     "name": "Scuola Immacolata Concezione",
+    "scope": "host",
     "url": "https://www.mapillary.com/app/?pKey=546347606364343",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "roberto_inzerillo",
+    "notes": "Corpo bianco a finestre rettangolari scure, recinzione verde adiacente al prospetto giallo della chiesa. Insegna non leggibile.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.3500506,38.13729771,13.35087382,38.13794996&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Ala a gomito in ombra lungo viale alberato."
+    }
   },
   "n11623185190": {
     "name": "La Primavera di Malala",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Nessuna ripresa frontale utile nel raggio di 100 m. Da verificare su altre fonti.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33034752,38.15388266,13.33114677,38.15451591&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Solo una porzione del tetto grigio sul lato del piazzale."
+    }
   },
   "n11624382967": {
     "name": "Scuola Paritaria SS. Crocifisso",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "scope": "unresolved",
+    "method": "Visual search",
+    "status": "missing",
+    "notes": "Esaminate 0 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33439113,38.15345204,13.33544499,38.15428703&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Blocco chiaro e due appendici lungo la strada curva."
+    }
   },
   "n11626921606": {
     "name": "Istituto Cardinale G. Guarino",
     "url": "https://www.mapillary.com/app/?pKey=750360620543554",
-    "author": "moon4",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "moon4",
+    "notes": "Vista d’insieme della piazza, portale del plesso non identificabile.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.356726,38.11326795,13.35752525,38.1139012&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Due ali strette unite dal corpo centrale a tetto bruno."
+    }
   },
   "n13272951303": {
     "name": "ICS Boccadifalco Tomasi di Lampedusa - Plesso Emanuela Loi",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "url": "https://www.icboccadifalcotomasidilampedusa.edu.it/",
+    "status": "missing",
+    "notes": "Le tre fotografie del plesso Loi sul sito ufficiale mostrano solo aule, non il prospetto.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.31386597,38.1240957,13.31497578,38.12497502&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Coperture in coppi articolate con testata curva e sporgenze regolari."
+    }
   },
   "n13283694835": {
     "name": "ICS Michelangelo Buonarroti",
@@ -1531,89 +2061,171 @@
   },
   "n13605551201": {
     "name": "La Scuola IBI",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "scope": "unresolved",
+    "method": "Visual search",
+    "status": "missing",
+    "notes": "Esaminate 0 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33926309,38.14631526,13.34006233,38.14694851&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Stretta porzione color sabbia fra due blocchi più alti."
+    }
   },
   "n14168906920": {
     "name": "Liceo Musicale Regina Margherita (plesso Guzzetta)",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Le foto del liceo principale non confermano il plesso Guzzetta.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.36208265,38.12041785,13.36289217,38.12105924&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Grande tetto bianco su via stretta con rientranza a nord."
+    }
   },
   "n14331965301": {
     "name": "Liceo Linguistico Statale Ninni Cassarà - Succursale",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "scope": "campus",
+    "url": "https://palermo.repubblica.it/cronaca/2022/03/01/news/palermo_vandali_al_liceo_cassara_il_ministro_bianchi_chiama_la_scuola-339866680/amp/",
+    "method": "Direct photo",
+    "status": "verified",
+    "notes": "Insegna leggibile «Ninni Cassarà, succursale di Palermo». Quattro colonne di balconi con ringhiere scure, tre bandiere e cancello rosso. MIM edificio 0820534845, via Fattori 86.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.32081482,38.16401473,13.32173738,38.16474569&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Perimetro in parte in ombra, disallineato dal tetto chiaro."
+    }
   },
   "w279170099": {
     "name": "CASTELLANA 40|SC.MATERNA VIA CASTELLANA",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "scope": "interior",
+    "url": "https://www.icsbuonarroti.edu.it/luogo/viacastellana/",
+    "method": "Visual review",
+    "status": "candidate",
+    "notes": "Solo interno ufficiale. Pareti gialle, corrimano azzurro e pilastro arancio. Facciata non verificata.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.30562005,38.12466744,13.30697877,38.12574397&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Ala chiara e ala in cotto a squadra sul parcheggio interno."
+    }
   },
   "r3712748.0": {
     "name": "PLESSO CASTELLANA",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "La foto reperita è di un altro plesso in via Castellana.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.31005643,38.1255445,13.31085567,38.12617775&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Terrazza bianca e grigia con cortile alberato a sud."
+    }
   },
   "w81943453": {
     "name": "COMUNALE DI MATTEO",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Nessuna ripresa frontale utile nel raggio di 100 m. Da verificare su altre fonti.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.31147851,38.09678296,13.31228689,38.09742346&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Volume rettangolare isolato sul piazzale, copertura a settori."
+    }
   },
   "w280104724": {
     "name": "MARIA SANTISSIMA DEL RIFUGIO",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "scope": "unresolved",
+    "method": "Visual search",
+    "status": "missing",
+    "notes": "Esaminate 0 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.31220582,38.14139442,13.31300507,38.14202767&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Edificio isolato con due tratti di coppi e fascia centrale chiara."
+    }
   },
   "w279173183": {
     "name": "CRISTO RE|IST.ANC.MISS.CRISTO RE",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Le foto riguardano altri edifici religiosi, nessun riscontro in via Petrazzi.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.31348119,38.13302143,13.31458757,38.13389804&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Blocco in coppi attorno a corte quadrata, annessi a sud."
+    }
   },
   "w81943457": {
     "name": "CAPITANO BASILE",
-    "url": "https://www.mapillary.com/app/?pKey=311147620529660",
-    "author": "robertoinze",
-    "notes": "Vista stradale da verificare",
+    "scope": "host-only",
+    "url": "https://www.mapillary.com/app/?pKey=314276933423288",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "robertoinze",
+    "notes": "Condominio grigio con balconi e corpo basso in mattoni, nessun elemento identifica il civico scolastico.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.32145993,38.1025691,13.32289971,38.10370987&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Ali a gomito, bordo della sagoma spostato rispetto al tetto chiaro."
+    }
   },
   "w81943292": {
     "name": "DIMENSIONE BIMBO 1",
+    "scope": "host",
     "url": "https://www.mapillary.com/app/?pKey=492807372033719",
-    "author": "robertoinze",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "robertoinze",
+    "notes": "Corpo grigio residenziale con balconi, rivestimento a mattoni al piano strada. Ingresso della scuola non identificato.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.32264053,38.10264057,13.323804,38.10356241&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Sagoma spostata rispetto al tetto con cavedi in fila."
+    }
   },
   "w279324425": {
     "name": "ABRACADABRA",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Nessuna foto riferibile con certezza al civico 9.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.32514216,38.11584846,13.32640611,38.11684991&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Stecca chiara con rientranze regolari, parcheggio sui due fronti."
+    }
   },
   "w279323225": {
     "name": "PIO LA TORRE",
     "url": "https://www.mapillary.com/app/?pKey=2951321921813234",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "roberto_inzerillo",
+    "notes": "Foto dal retro, barriera opaca. Si vede invece un cartello UMBERTO.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.3294204,38.11891296,13.33021964,38.11954622&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Ala in coppi sopra un giardino, annesso laterale con pannelli."
+    }
   },
   "w279167125": {
     "name": "CENTRO DIAC. LA NOCE -ISTITUTO VALDESE",
+    "scope": "unresolved",
     "url": "https://www.mapillary.com/app/?pKey=335947478123064",
+    "method": "Visual search",
+    "status": "candidate",
     "author": "robertoinze",
-    "notes": "Vista stradale da verificare",
-    "method": "Mapillary",
-    "status": "candidate"
+    "notes": "Esaminate 3 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33199853,38.12138085,13.3328366,38.12204486&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Terrazze chiare in fila con testata in cotto al centro."
+    }
   },
   "w279169399": {
     "name": "FINOCCHIARO APRILE",
@@ -1626,38 +2238,71 @@
   "w279170263": {
     "name": "ALMEYDA - CRISPI|DAMIANI ALMEYDA",
     "url": "https://www.mapillary.com/app/?pKey=178996474094791",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "roberto_inzerillo",
+    "notes": "Le chiome e le auto coprono l’ingresso in tutte e quattro le inquadrature.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33644576,38.12920426,13.33774738,38.13023556&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Tetto chiaro a U attorno a piazzale e blocco centrale."
+    }
   },
   "w278479057": {
     "name": "STELLA DEL MARE",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "url": "https://www.mapillary.com/app/?pKey=449850502751847",
+    "method": "Mapillary",
+    "status": "candidate",
+    "author": "cbcollect",
+    "notes": "Angolo troppo obliquo e facciata nascosta.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.34030839,38.14242255,13.34115444,38.1430929&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Tetto ad angolo in parte in ombra, cortile sul retro."
+    }
   },
   "w81388783": {
     "name": "TITTI SCHOOL",
+    "scope": "unresolved",
     "url": "https://www.mapillary.com/app/?pKey=2828848640708095",
+    "method": "Visual search",
+    "status": "candidate",
     "author": "robertoinze",
-    "notes": "Vista stradale da verificare",
-    "method": "Mapillary",
-    "status": "candidate"
+    "notes": "Esaminate 3 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.34199023,38.10855065,13.34378738,38.10997457&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Blocco in cotto intorno a una corte e annesso lungo la strada."
+    }
   },
   "x43309": {
     "name": "IL GIARDINO DEI PICCOLI BIMBI",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Nessuna foto riferibile con certezza al civico 14.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.344038,38.13895141,13.3448852,38.13962266&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Lotto irregolare con corte e coperture miste su incrocio."
+    }
   },
   "w244848287": {
     "name": "L'INFANZIA DELLA BABY FARM",
+    "scope": "host-only",
     "url": "https://www.mapillary.com/app/?pKey=226840512539435",
-    "author": "aborruso",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "aborruso",
+    "notes": "Lato destro dell’incrocio con basamento chiaro e siepe dietro il muretto. Nessuna insegna leggibile.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.34397578,38.13119087,13.34487321,38.13190193&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Fronte in coppi con tre rientranze e piccoli lucernari."
+    }
   },
   "r3706655.0": {
     "name": "LICEO ARTISTICO STATALE \" E. CATALANO \"",
@@ -1669,29 +2314,54 @@
   },
   "w278475702": {
     "name": "GIACOMO CUSMANO",
+    "scope": "host",
     "url": "https://www.mapillary.com/app/?pKey=561833181464126",
-    "author": "aborruso",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "aborruso",
+    "notes": "Fabbricato a destra con piano su pilastri, finestre continue, bandiere. Identità della materna al civico non leggibile.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.34707456,38.12547484,13.34861938,38.12669883&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Lunga ala in coppi con breve risvolto in angolo."
+    }
   },
   "w80764318": {
     "name": "PLESSO VIA VILLAGRAZIA110",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Nessun fronte visibile da via Villagrazia.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.35059409,38.08713487,13.35163311,38.0879581&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Blocco lineare chiaro con due vani tecnici scuri."
+    }
   },
   "w278478995": {
     "name": "IS DUCA ABRUZZI - E. PARETO|ITC. DUCA ABRUZZI- GRASSI|ITCG E TURISMO DUCA ABRUZZI - GRASSI|L.S DUCA ABRUZZI",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "url": "https://www.isducaeinaudipareto.edu.it/luogo/sede-centrale/",
+    "status": "missing",
+    "notes": "Nessuna ripresa frontale utile nel raggio di 100 m. Da verificare su altre fonti. Pagina del plesso senza foto esterna utilizzabile.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.35212692,38.14306304,13.35316822,38.14388808&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Due ali a gomito, una con pannelli scuri in fila."
+    }
   },
   "w81131901": {
     "name": "PLESSO CESALPINO",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "scope": "unresolved",
+    "method": "Visual search",
+    "status": "missing",
+    "notes": "Esaminate 0 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.35270809,38.10096154,13.35423464,38.10217106&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Terrazza lineare con rientranze regolari sul retro."
+    }
   },
   "w278803955": {
     "name": "I.C. POLITEAMA -PA",
@@ -1703,11 +2373,18 @@
   },
   "w278478849": {
     "name": "ARCADIA BIMBO CLUB",
-    "url": "https://www.mapillary.com/app/?pKey=168578152201698",
-    "author": "thetornado76",
-    "notes": "Vista stradale da verificare",
+    "scope": "host",
+    "url": "https://www.mapillary.com/app/?pKey=2013266145519898",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "thetornado76",
+    "notes": "Edificio d’angolo rosato a bugnato e balconi scuri sotto gli alberi. Non si legge l’insegna del club.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.35356556,38.12064718,13.35451095,38.12139623&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Falde in cotto ad angolo smussato intorno a un giardino."
+    }
   },
   "w278479816": {
     "name": "THOMAS MORE",
@@ -1720,30 +2397,53 @@
   "r3706725.0": {
     "name": "MY SCHOOL",
     "url": "https://www.mapillary.com/app/?pKey=265000188673299",
-    "author": "aborruso",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "aborruso",
+    "notes": "Isolato davanti al lotto che chiude la linea di vista.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.3565142,38.1268291,13.3576948,38.12776451&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Blocco in cotto con tre cavedi quadrati lungo la strada."
+    }
   },
   "w81202227": {
     "name": "SAN GIUSEPPE",
+    "scope": "unresolved",
     "url": "https://www.mapillary.com/app/?pKey=778495603057766",
+    "method": "Visual search",
+    "status": "candidate",
     "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
-    "method": "Mapillary",
-    "status": "candidate"
+    "notes": "Esaminate 4 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.35668033,38.10703717,13.35929614,38.10910972&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Intero isolato con più corti e giardini, singola sede non distinguibile."
+    }
   },
   "w278478814": {
     "name": "C.T. FEDERICO II|FEDERICO II - ARCHIMEDE",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Foto di immobili omonimi e nessun affaccio leggibile della scuola.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.35822573,38.13030115,13.35916198,38.13104296&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Corpo rettangolare grigio lungo il piazzale."
+    }
   },
   "w279881859": {
     "name": "COLLEGIO DI MARIA ALL'OLIVELLA",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Nessuna ripresa frontale utile nel raggio di 100 m. Da verificare su altre fonti.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.35987217,38.1190378,13.36067141,38.11967106&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Piccolo tetto in coppi a gomito con cortile in ombra."
+    }
   },
   "w80762349": {
     "name": "I.C. L.PIRANDELLO/B. ULIVIA -PA|I.C. PIRANDELLO/B.UL.-V.ORTIGIA|VIA ORTIGIA 19",
@@ -1755,9 +2455,17 @@
   },
   "r4781753.0": {
     "name": "F. FERRARA|F. FERRARA - SERALE",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "scope": "facade",
+    "url": "https://fieramedie.orientasicilia.it/index.php?articolo=127&sezione=104",
+    "method": "Visual review",
+    "status": "verified",
+    "notes": "Insegna ocra Francesco Ferrara e numero 11 visibili. Frontone con festoni verdi e data 1943 sopra cancello marrone a disegni geometrici. Saracinesche ai lati.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.36035,38.11787849,13.36132622,38.11865197&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Falde in cotto intorno a corte rettangolare con volume centrale."
+    }
   },
   "w278476410": {
     "name": "LA MASA = LA MASA|LA MASA G.",
@@ -1769,24 +2477,43 @@
   },
   "r1223067.0": {
     "name": "BOCCONE SILVIO|I.C. SILVIO BOCCONE -PA",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Il sito della scuola non offre una vista univoca di via del Vespro.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.36210948,38.1056033,13.36379703,38.10694037&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Stecca in coppi con tre ali verso est e cortili stretti."
+    }
   },
   "w80762333": {
     "name": "GLI AMICI DI MADDY",
-    "url": "https://www.mapillary.com/app/?pKey=470859917527288",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
+    "scope": "host-only",
+    "url": "https://www.mapillary.com/app/?pKey=1344112392642464",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "roberto_inzerillo",
+    "notes": "Lato sinistro, palazzo con balconi continui. Parcheggi e controluce impediscono di distinguere il piano terra.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.36351444,38.09327971,13.36431368,38.09391296&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Padiglione rettangolare in cotto su incrocio."
+    }
   },
   "w278479784": {
     "name": "PARRINO",
+    "scope": "unresolved",
     "url": "https://scuolaparrino.it/",
-    "notes": "Foto di cortile, da verificare. Possibile immagine di repertorio.",
-    "method": "Image search caption + source title",
-    "status": "candidate"
+    "method": "Visual search",
+    "status": "missing",
+    "notes": "La precedente foto Parrino restituisce HTTP 404. Non confermata la facciata.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.3636897,38.14021113,13.36479152,38.14108412&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Profilo in parte sfalsato su ala con copertura a fasce."
+    }
   },
   "r1223247.0": {
     "name": "C.T. ORETO/STAZIONE|I.C. SILVIO BOCCONE - ORETO|ORETO",
@@ -1798,78 +2525,150 @@
   },
   "w278800247": {
     "name": "MARIA AUSILIATRICE",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "status": "missing",
+    "notes": "Nessuna ripresa attribuibile al civico 9.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.37206978,38.15177935,13.37290784,38.15244336&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Tetto rosato a L con alberi nella corte."
+    }
   },
   "w80743176": {
     "name": "L'ARCA DI NOE'",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "url": "https://www.mapillary.com/app/?pKey=311631830511765",
+    "method": "Mapillary",
+    "status": "candidate",
+    "author": "p8fy9y9fs",
+    "notes": "Viste oltre 70 metri e troppo laterali.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.3750835,38.09242527,13.37609397,38.09322588&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Lunga copertura bianca e grigia a bordo parcheggio."
+    }
   },
   "r1210960.0": {
     "name": "SANTA MACRINA",
-    "url": "https://www.mapillary.com/app/?pKey=495606995022166",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
+    "scope": "facade",
+    "url": "https://www.mapillary.com/app/?pKey=1006923040120775",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "verified",
+    "author": "roberto_inzerillo",
+    "notes": "Corpo scolastico crema scandito da fasce verticali e orizzontali color mattone, serramenti rosa chiusi. Recinzione verde su muretto di pietra, attraversamento davanti al complesso.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.3825844,38.10387361,13.38355035,38.10463894&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Blocco chiaro con corte rettangolare e ala sporgente alberata."
+    }
   },
   "w80711094": {
     "name": "CONTE FEDERICO 1 - PRIMARIA",
     "url": "https://www.mapillary.com/app/?pKey=195092895774631",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "roberto_inzerillo",
+    "notes": "Viste molto radenti lungo via Conte Federico, nessun accesso individuato.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.38330429,38.09463849,13.38410354,38.09527175&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Volume irregolare chiaro sul margine di un lotto aperto."
+    }
   },
   "w49706747": {
     "name": "VIALE PICCIOTTI = INGRASSIA",
     "url": "https://www.mapillary.com/app/?pKey=2004024469746963",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "roberto_inzerillo",
+    "notes": "Fronte coperto dagli alberi.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.38482286,38.10339188,13.3856221,38.10402514&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Sagoma parziale su tetto chiaro allungato, lato in ombra."
+    }
   },
   "w338034328": {
     "name": "IL BIRICHINO DUE",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "scope": "unresolved",
+    "method": "Visual search",
+    "status": "missing",
+    "notes": "Esaminate 0 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.38915533,38.10038347,13.38995457,38.10101673&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Corpo basso rettangolare con tetto rossastro tra piazzali."
+    }
   },
   "w80688679": {
     "name": "DIAZ VECCHIO|MAREDOLCE TORRELUNGA",
     "url": "https://www.mapillary.com/app/?pKey=508478743655930",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "candidate",
+    "author": "roberto_inzerillo",
+    "notes": "Frontalmente si vede solo la strada trasversale, lateralmente un palazzo con balconi.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.39123622,38.09903011,13.39235288,38.09991486&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Terrazze a ferro di cavallo con corte in ombra."
+    }
   },
   "w80721327": {
     "name": "G. CORRAO - INFANZIA",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "url": "https://www.icspuglisi.edu.it/luogo/plesso-g-corrao/",
+    "status": "missing",
+    "notes": "Nessuna ripresa frontale utile nel raggio di 100 m. Da verificare su altre fonti. Pagina del plesso senza foto esterna utilizzabile.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.39548249,38.08823402,13.39628173,38.08886728&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Piccolo edificio isolato a tetto grigio lungo la curva."
+    }
   },
   "w80920562": {
     "name": "N. BIXIO - INFANZIA",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "scope": "unresolved",
+    "url": "https://www.icspuglisi.edu.it/luogo/plesso-n-bixio/",
+    "method": "Visual search",
+    "status": "missing",
+    "notes": "Civico 16 di via Bozzo confermato sulla pagina del plesso. Manca vista della facciata.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.40170917,38.07875691,13.40280642,38.07962628&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Lunga stecca chiara e rettilinea sul fronte stradale."
+    }
   },
   "w80632980": {
     "name": "NATOLI",
-    "url": "https://www.mapillary.com/app/?pKey=319073009666457",
-    "author": "roberto_inzerillo",
-    "notes": "Vista stradale da verificare",
+    "scope": "school",
+    "url": "https://www.mapillary.com/app/?pKey=332891955112814",
     "method": "Mapillary",
-    "status": "candidate"
+    "status": "verified",
+    "author": "roberto_inzerillo",
+    "notes": "Scritta SCUOLA ELEMENTARE a lettere singole in alto sul volume ocra, fascia sporgente chiara e bandiere sul portico, sbarre scure sopra lo zoccolo in pietra.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.41422819,38.09078875,13.4151496,38.09151881&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": true,
+      "note": "Corpo grigio stretto e lungo con brevi ali alle estremità."
+    }
   },
   "w80819941": {
     "name": "ILARIA ALPI - PRIMARIA",
-    "url": null,
-    "notes": "Nessuna vista utilizzabile",
-    "status": "missing"
+    "url": "https://www.icspuglisi.edu.it/luogo/plesso-ilaria-alpi/",
+    "status": "missing",
+    "notes": "Nessuna ripresa frontale utile nel raggio di 100 m. Da verificare su altre fonti. Pagina del plesso senza foto esterna utilizzabile.",
+    "aerial": {
+      "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.41720366,38.07035588,13.4180029,38.07098913&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
+      "year": 2013,
+      "aligned": false,
+      "note": "Stretta fascia su bordo alberato, volume poco leggibile."
+    }
   }
 }

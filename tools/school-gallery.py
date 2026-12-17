@@ -11,6 +11,8 @@ schools=read(R/'sites-final.json')
 records=read(R/'records-final.json')
 evidence=read(D/'photos72/evidence.json')
 local=read(D/'photo79.json') if (D/'photo79.json').exists() else {}
+for lane in sorted(D.glob('check81-?.json')):
+    local.update(read(lane))
 for key,ref in read(D.parents[1]/'docs/faithfulness/school-photos.json').items():
     candidate=local.get(key,evidence.get(key,{}))
     photo=candidate.get('photo') if candidate.get('url')==ref.get('url') else None
@@ -38,16 +40,26 @@ def link(url,label):
     if not url or not url.startswith(('https://','http://')):return ''
     return f'<a target="_blank" rel="noreferrer" href="{esc(url)}">{esc(label)}</a>'
 def pair(key):
-    suffix=next((s for s in 'edca' if (G/(key+s+'.jpg')).exists()),None)
-    if not suffix or not (G/(key+'b.jpg')).exists():return ''
-    return ''.join(f'<a href="gallery73/{key}{s}.jpg"><img alt="{t}" loading="lazy" src="gallery73/{key}{s}.jpg"><span>{t}</span></a>' for s,t in [('b','Prima'),(suffix,'Dopo')])
+    for before,suffix in ('jk','hi','be','bd','bc','ba'):
+        if all((G/(key+s+'.jpg')).is_file() for s in (before,suffix)):break
+    else:return ''
+    return ''.join(f'<a href="gallery73/{key}{s}.jpg"><img alt="{t}" loading="lazy" src="gallery73/{key}{s}.jpg"><span>{t}</span></a>' for s,t in [(before,'Prima'),(suffix,'Dopo')])
 def status(e):
     return ('Foto esaminata' if e.get('method') in ('Mapillary','Visual review','Official site','Direct photo','Web photo') else 'Riscontro indiretto') if e.get('status')=='verified' else ('Vista da verificare' if e.get('photo') else 'Foto mancante')
 labels={'confirmed':'Riscontro','candidate':'Da confermare','unmatched':'Senza riscontro','outside-scope':'Fuori registro'}
 def entry(row):
     key=row['osm']; e=evidence.get(key,{})
+    if key in ('n9991099206','w416871479'):row['n']=[e['name']]
     title=' · '.join(row['n'] or []) or e.get('name') or {'w155784076':'G. E. Nuccio','w279324067':'G. A. Colozza'}.get(key,key)
     ref=link(e.get('url'),'Fonte')
+    aerial=e.get('aerial')
+    detail=''
+    if aerial:
+        survey='Sagoma compatibile' if aerial['aligned'] else 'Sagoma incerta'
+        detail=f'<p>{link(aerial["source"],"Ortofoto SITR 2012–13")} · {survey} · {esc(aerial["note"])}</p>'
+    if aerial and e['status']!='verified':
+        detail+='<p>Da confermare con una foto della sede attuale.</p>'
+    if e.get('scope') in ('host','host-only'):detail+='<p>Visibile solo l’edificio. Sede da confermare.</p>'
     photo=e.get('photo','') or ''
     preview=''
     if photo and D in (D/photo).resolve().parents and (D/photo).is_file():
@@ -57,17 +69,17 @@ def entry(row):
     elif photo:ref+=' '+link(photo,'Fotografia')
     matches=' '.join(link(m.get('url'),m['code']) for m in row.get('matches',[]))
     kind='Nuovo ingresso' if row.get('addition') else 'Esistente'
-    return f'''<article id="{key}"><small>{kind} · {labels[row['confidence']]} · {status(e)}</small>
+    return f'''<article id="{key}"><small>{kind} · {labels[row['confidence']]} · {status(e)}{(" · Facciata da confermare" if aerial and e['status']!='verified' else "")}{(" · Verifica 128" if aerial else "")}{(" · Nuovo confronto" if (G/(key+"i.jpg")).exists() else "")}</small>
 <h3>{esc(title)}</h3>{esc(row.get('street') or '')} {matches}
 <div class="pair" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))">{preview}{pair(key) or 'Ripresa non disponibile'}</div>
-{ref} {esc(e.get('notes') or '')} <a href="#{key}">#{key}</a></article>'''
+{ref} {esc(e.get('notes') or '')} <a href="#{key}">#{key}</a>{detail}</article>'''
 def record(r):
     ref=bycode.get(r['code'],{})
     key=r.get('osm')
     anchor=f'<a href="#{key}">{key}</a>' if key else ''
     return f'<tr><td>{link(r["url"],r["code"])}</td><td>{esc(r["name"])}<br>{esc(r["address"])}</td><td>{labels[r["confidence"]]} {anchor} {link(r.get("building"),"Edificio MIM")} {link(ref.get("url"),"Foto del plesso" if ref.get("method")=="Web photo" else "Possibile foto")}</td></tr>'
 def score(s):
-    return (0 if s['osm']=='w965254400' else 1 if s['osm']=='w681858005' else 2 if evidence.get(s['osm'],{}).get('status')=='verified' else 3 if s.get('addition') else 4)
+    return (-2 if s['osm']=='w279170275' else -1 if (G/(s['osm']+'i.jpg')).exists() else 0 if s['osm']=='w965254400' else 1 if s['osm']=='w681858005' else 2 if evidence.get(s['osm'],{}).get('status')=='verified' else 3 if s.get('addition') else 4)
 direct=sum(status(evidence.get(s['osm'],{}))=='Foto esaminata' for s in schools if s['k'] in ('school','asilo'))
 total=sum(s['k'] in ('school','asilo') for s in schools)
 sitecounts=Counter(status(evidence.get(s['osm'],{})) for s in schools)
@@ -78,12 +90,12 @@ html='''<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewpor
 html+=f'''<nav><a href="#molo">Molo Trapezoidale</a><a href="#scuole">Confronti</a><a href="#registro">Registro MIM</a></nav>
 <section><p><b>{counts['confirmed']} / {len(records)} codici abbinati</b>{counts['candidate']} da confermare · {counts['unmatched']} senza riscontro. Più codici possono indicare un solo edificio.</p>
 <p><b>{sum(bool(s.get('addition')) for s in schools)} nuovi ingressi</b>{len(schools)} siti nell’area di gioco, inclusi comuni vicini, università e scuole di musica.</p></section>
-<p><b>{direct} / {total} scuole e asili con foto esaminata</b>Le altre immagini comprendono anche sedi universitarie e scuole di musica. Alcune foto coprono solo un lato o una vista aerea.</p>
+<p><b>{direct} / {total} scuole e asili con riscontro fotografico</b>Il controllo delle 128 sedi rimanenti ha aggiunto 16 riscontri diretti. Le ortofoto storiche mostrano 104 sagome compatibili e 24 incerte. Mancano ancora 112 conferme della sede attuale. Fonte Regione Siciliana, SITR, ATA 2012–13. Alcune foto coprono solo un lato o una vista aerea.</p>
 <p>{' · '.join(f'{k} {v}' for k,v in sitecounts.items())}</p>
 <details><summary>Metodo e limiti</summary><a href="register72/additional.json">Verifica integrativa degli edifici 2024/25</a> · Il confronto riguarda le scuole statali e paritarie del Comune di Palermo. Gli abbinamenti usano nome e via o posizione del civico. Per gli ingressi nuovi il civico identifica una sola facciata compatibile. Le immagini provengono da Mapillary, dai siti scolastici e da fonti locali. La verifica riguarda ciò che si vede nella foto, anche quando la vista è parziale. Il riscontro indiretto deriva da titolo e descrizione di una foto. Una vista da verificare può mostrare un altro edificio. Le riprese automatiche possono avere ostacoli o dettagli ancora in caricamento. Le modifiche riguardano soprattutto gli ingressi. Fonti {link("https://dati.istruzione.it/opendata/opendata/catalog/SCUANAGRAFESTAT","MIM statali")} · {link("https://dati.istruzione.it/opendata/opendata/catalog/SCUANAGRAFEPAR","MIM paritarie")} · {link("https://opendata.comune.palermo.it/opendata-dataset.php?dataset=1782","Civici del Comune")}.</details>
 <h2 id="molo">Molo Trapezoidale</h2>{link("https://www.archilovers.com/projects/320012/marina-fontana-danzante-musicale-palermo-marina-yachting.html","La fontana reale")} · {link("https://www.promisedlands.it/studio-architettura-Provenzano-associati","Architettura del porto")}'''
 for k in ['lake','marina','marinaAir','quay']:html+='<div class="pair">'+pair(k)+'</div>'
-html+='''<h2 id="scuole">Scuole e altri siti didattici</h2><aside><input id="query" type="search" placeholder="Nome, via o codice"><select id="filter"><option value="">Tutti i siti</option><option>Nuovo ingresso</option><option>Foto esaminata</option><option>Riscontro indiretto</option><option>Vista da verificare</option><option>Foto mancante</option></select> <output></output></aside>'''
+html+='''<h2 id="scuole">Scuole e altri siti didattici</h2><aside><input id="query" type="search" placeholder="Nome, via o codice"><select id="filter"><option value="">Tutti i siti</option><option>Nuovo confronto</option><option>Facciata da confermare</option><option>Verifica 128</option><option>Nuovo ingresso</option><option>Foto esaminata</option><option>Riscontro indiretto</option><option>Vista da verificare</option><option>Foto mancante</option></select> <output></output></aside>'''
 html+=''.join(map(entry,sorted(schools,key=score)))
 html+='<details id="registro"><summary>Elenco completo · 701 codici MIM</summary><table>'+''.join(map(record,records))+'</table></details>'
 html+='''<script>

@@ -1,0 +1,42 @@
+// Check the point just outside each school entrance against the actual
+// neighbouring building footprints, including parts in adjacent tiles.
+import {readFileSync, readdirSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {SCHOOLS} from '../../src/landmarks/schools-data.js';
+import {ADDITIONS} from '../../src/landmarks/school-additions.js';
+
+const schools = [...SCHOOLS,...ADDITIONS].filter(o=>o.k!=='hosp');
+const evidence = JSON.parse(readFileSync(new URL('../../docs/faithfulness/school-photos.json',import.meta.url)));
+const walls = schools.filter(o=>o.wall);
+const tiles = new URL('../../world/tiles/',import.meta.url);
+const blocked = [];
+function contains(p,x,z) {
+  let inside=false;
+  for (let i=0,j=p.length-2;i<p.length;j=i,i+=2) {
+    if ((p[i+1]>z)!==(p[j+1]>z) &&
+        x<p[i]+(p[j]-p[i])*(z-p[i+1])/(p[j+1]-p[i+1])) inside=!inside;
+  }
+  return inside;
+}
+for (const s of schools) {
+  const e=evidence[s.osm];
+  assert.ok(e,s.osm);
+  if (e.status==='verified') {
+    assert.ok(e.url && e.notes,s.osm);
+    assert.ok(!['host','host-only','interior','context'].includes(e.scope),s.osm);
+  }
+}
+for (const file of readdirSync(tiles)) {
+  if (!file.endsWith('.json')) continue;
+  const [i,j]=file.split('.')[0].split('_').map(Number);
+  const nearby=walls.filter(({wall:[x,z]})=>Math.abs(i-Math.floor(x/500))<=1 && Math.abs(j-Math.floor(z/500))<=1);
+  if (!nearby.length) continue;
+  const buildings=JSON.parse(readFileSync(new URL(file,tiles))).buildings || [];
+  for (const {wall:[x,z,n,m],osm} of nearby) {
+    for (const {id,p} of buildings) {
+      if (contains(p,x+.08*n,z+.08*m)) blocked.push([osm,id]);
+    }
+  }
+}
+assert.deepEqual(blocked,[]);
+console.log(schools.length,'school records checked,',walls.length,'clear entrance centres');
