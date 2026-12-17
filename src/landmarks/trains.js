@@ -1,3 +1,4 @@
+import {centraleParked} from './centrale-parked.js';
 import {TRAIN_PATHS} from './train-paths.js';
 import {createTrainCar} from './train-model.js';
 import {timetable,positionAt,railPoint,CAR_LENGTH} from './train-motion.js';
@@ -11,7 +12,16 @@ export function createTrains(scene,player,groundY){
       centre:{},cars:[],near:null,visible:false};
   });
   const fore={},aft={};
+  function align(car,line,s){
+    // Use the bogie positions to determine pitch on changing grades.
+    railPoint(line,s+6.6,fore);railPoint(line,s-6.6,aft);
+    const y1=groundY(fore.x,fore.z),y0=groundY(aft.x,aft.z);
+    car.position.set((fore.x+aft.x)*.5,(y1+y0)*.5+.13,(fore.z+aft.z)*.5);
+    car.rotation.set(-Math.atan2(y1-y0,13.2),Math.atan2(fore.x-aft.x,fore.z-aft.z),0,'YXZ');
+  }
+  const updateParked=centraleParked(scene,player,align);
   function update(dt){
+    updateParked();
     for(const r of routes){
       r.time=(r.time+dt)%r.line.period;
       const d=positionAt(r.line,r.time);
@@ -41,11 +51,7 @@ export function createTrains(scene,player,groundY){
         const car=r.cars[i],s=d+(1-i)*CAR_LENGTH;
         if(near!==r.near)car.userData.setDetail(near);
         car.visible=true;
-        // Use the bogie positions to determine pitch on changing grades.
-        railPoint(r.line,s+6.6,fore);railPoint(r.line,s-6.6,aft);
-        const y1=groundY(fore.x,fore.z),y0=groundY(aft.x,aft.z);
-        car.position.set((fore.x+aft.x)*.5,(y1+y0)*.5+.13,(fore.z+aft.z)*.5);
-        car.rotation.set(-Math.atan2(y1-y0,13.2),Math.atan2(fore.x-aft.x,fore.z-aft.z),0,'YXZ');
+        align(car,r.line,s);
       }
       r.visible=true;r.near=near;
     }
