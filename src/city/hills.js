@@ -14,6 +14,10 @@ const nk = (i, j) => (i + 200) * 1000 + (j + 200);
 // direction more often merge into a single draw in engine-lean.
 const tileOrder = [0, 4, 5, 1, 2, 3, 7, 6, 10, 11, 15, 14, 13, 9, 8, 12];
 
+// Keep the 500 m streaming unit, but give the dense grid four smaller
+// visibility boxes. Each 10-cell patch still fits two rows in vertex cache.
+const patchOrder = [[0, 0], [1, 0], [1, 1], [0, 1]];
+
 // node index (in a chunk's nn x nn grid) of node q of edge e of tile (tu, tv): 0 the -z side, 1 +x, 2 +z, 3 -x
 const edgeNode = (tu, tv, e, q, c, nn) => (e === 0 ? tv * c : e === 2 ? (tv + 1) * c : tv * c + q) * nn + (e === 3 ? tu * c : e === 1 ? (tu + 1) * c : tu * c + q);
 
@@ -123,16 +127,20 @@ export function createHills({ root, url, mat, farM, colour, free, coverageChange
     free?.(mesh);
     // Bound each run by its own relief, including the edge skirts.
     // Heights come from the exact Float32 positions sent to the GPU.
-    ch.bounds = new Float32Array(CT * CT * 2);
+    const parts = c / 10;
+    ch.bounds = new Float32Array(CT * CT * parts * parts * 2);
     for (let u = 0; u < CT; u++) for (let v = 0; v < CT; v++) {
       if (!act.has(nk(a * CT + u, b * CT + v))) continue;
-      let lo = Infinity, hi = -Infinity;
-      for (let j = v * c; j <= (v + 1) * c; j++) for (let i = u * c; i <= (u + 1) * c; i++) {
-        const k = id[j * nn + i] * 3, y = pos[k + 1];
-        lo = Math.min(lo, i % c && j % c ? y : pos[k + 4]); hi = Math.max(hi, y);
+      for (let part = 0; part < parts * parts; part++) {
+        const x = u * c + patchOrder[part][0] * 10, z = v * c + patchOrder[part][1] * 10;
+        let lo = Infinity, hi = -Infinity;
+        for (let j = z; j <= z + 10; j++) for (let i = x; i <= x + 10; i++) {
+          const k = id[j * nn + i] * 3, y = pos[k + 1];
+          lo = Math.min(lo, i % c && j % c ? y : pos[k + 4]); hi = Math.max(hi, y);
+        }
+        const q = ((u * CT + v) * parts * parts + part) * 2;
+        ch.bounds[q] = lo; ch.bounds[q + 1] = hi;
       }
-      const q = (u * CT + v) * 2;
-      ch.bounds[q] = lo; ch.bounds[q + 1] = hi;
     }
     ch.mesh = mesh; ch.nn = nn; ch.c = c; ch.id = id; ch.level = level; ch.act = act; pending.add(ch);
     root.add(mesh);
@@ -141,30 +149,35 @@ export function createHills({ root, url, mat, farM, colour, free, coverageChange
   // which tiles of a built chunk show: those with data that the streamer has not replaced by real terrain
   function index(ch, hidden) {
     const { a, b, c, nn, id, idx } = ch; let n = 0;
-    const runs = tileRuns(ch.mesh, CT * CT);
+    const parts = c / 10, side = T / parts;
+    const runs = tileRuns(ch.mesh, CT * CT * parts * parts);
     const on = (u, v) => u >= 0 && v >= 0 && u < CT && v < CT && ch.act.has(nk(a * CT + u, b * CT + v)) && !hidden.has(nk(a * CT + u, b * CT + v));
     for (const tile of tileOrder) {
       const u = Math.floor(tile / CT), v = tile % CT;
       if (!on(u, v)) continue;
-      const start = n;
-      // Ten columns keep two rows (22 vertices) in a typical 32-entry
-      // post-transform cache, without changing any triangles or draw runs.
-      for (let strip = u * c; strip < (u + 1) * c; strip += 10) {
-        for (let j = v * c; j < (v + 1) * c; j++) for (let i = strip; i < strip + 10; i++) {
+      const north = !on(u,v-1), east = !on(u+1,v), south = !on(u,v+1), west = !on(u-1,v);
+      for (let part = 0; part < parts * parts; part++) {
+        const start = n, px = patchOrder[part][0], pz = patchOrder[part][1];
+        const x = u * c + px * 10, z = v * c + pz * 10;
+        for (let j = z; j < z + 10; j++) for (let i = x; i < x + 10; i++) {
           const k = j * nn + i;
           idx[n++] = id[k]; idx[n++] = id[k + nn]; idx[n++] = id[k + 1];
           idx[n++] = id[k + 1]; idx[n++] = id[k + nn]; idx[n++] = id[k + nn + 1];
         }
-      }
-      for (let e = 0; e < 4; e++) {
-        if (on(u + (e === 1 ? 1 : e === 3 ? -1 : 0), v + (e === 2 ? 1 : e === 0 ? -1 : 0))) continue;
-        for (let q = 0; q < c; q++) {
-          const p = id[edgeNode(u, v, e, q, c, nn)], p2 = id[edgeNode(u, v, e, q + 1, c, nn)];
-          idx[n++] = p; idx[n++] = p2; idx[n++] = p + 1; idx[n++] = p2; idx[n++] = p2 + 1; idx[n++] = p + 1;
+        // Skirts remain only at exposed tile edges, never between patches.
+        for (let e = 0; e < 4; e++) {
+          if (!(e === 0 ? north && !pz : e === 1 ? east && px === parts - 1 :
+                e === 2 ? south && pz === parts - 1 : west && !px)) continue;
+          const offset = (e % 2 ? pz : px) * 10;
+          for (let q = offset; q < offset + 10; q++) {
+            const p = id[edgeNode(u, v, e, q, c, nn)], p2 = id[edgeNode(u, v, e, q + 1, c, nn)];
+            idx[n++] = p; idx[n++] = p2; idx[n++] = p + 1; idx[n++] = p2; idx[n++] = p2 + 1; idx[n++] = p + 1;
+          }
         }
+        const q = (tile * parts * parts + part) * 2;
+        runs.add(start, n - start, (a * CT + u) * T + px * side, (b * CT + v) * T + pz * side,
+          side, ch.bounds[q + 1], ch.bounds[q]);
       }
-      const q = (u * CT + v) * 2;
-      runs.add(start, n - start, (a * CT + u) * T, (b * CT + v) * T, T, ch.bounds[q + 1], ch.bounds[q]);
     }
     runs.finish();
     ch.mesh.geometry.setDrawRange(0, n); ch.mesh.geometry.index.needsUpdate = true; ch.mesh.visible = n > 0; ch.tris = n / 3;

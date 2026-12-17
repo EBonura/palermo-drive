@@ -111,6 +111,28 @@ const midList = [];
 midView.flush(midList);
 assert.equal(midList[0].count, 1);
 assert.equal(midView.stats.skippedTris, 108);
+// The 16 triangle scrub tier must compact colours and transforms in order,
+// including after a camera change or a temporary whole-cell draw.
+const scrub = source();
+scrub.geometry = new THREE.BoxGeometry(2, 4, 6, 2, 1, 1);
+scrub.geometry.setIndex(Array.from(scrub.geometry.index.array.slice(0,48)));
+scrub.userData.viewTree = true;
+let reversed = false;
+const scrubView = viewBatches(null, () => false, (box, off, radius) => {
+  assert.ok(radius >= Math.sqrt(10));
+  return (box[off] > 10) !== reversed;
+});
+for (const whole of [false, true, false]) {
+  const list = [];
+  assert.ok(scrubView.add(scrub));
+  scrubView.flush(list,whole);
+  assert.equal(list[0].count, whole ? 2 : 1);
+  assert.equal(list[0].instanceMatrix.array[12], reversed && !whole ? 20 : 0);
+  assert.equal(list[0].instanceColor.getY(0), reversed && !whole ? 1 : 0);
+  assert.equal(scrubView.stats.skippedTris, whole ? 0 : 16);
+  assert.equal(scrub.count, 2);
+  reversed = true;
+}
 const cell = source();
 cell.geometry = crown;
 cell.userData.viewTree = true;

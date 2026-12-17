@@ -1,3 +1,4 @@
+import { shadowPropCell } from '../props/prop-cell.js';
 import { groupBounds, staticDrawer } from './static-runs.js';
 // The same picture from less work, on top of three.js (docs/PERF-ENGINE.md has the measurements and the reasoning). On by default; ?engine=off leaves three.js to itself, for comparing.
 //   occ     street-canyon culling: a fan of rays over a height grid of the buildings says what the walls hide, computed on the CPU in the same frame (no readback, no lag),
@@ -1156,7 +1157,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     }
     return count;
   }
-  const dynamicCasters = [];
+  const dynamicCasters = [], staticSlice = [];
   const shadowRender = function (lights, sc, cam) {
     restore();   // what occ took out of the main view may still cast a shadow into it
     if (this.autoUpdate === false && this.needsUpdate === false) return;
@@ -1174,7 +1175,14 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     }
     const clear = renderer.clear;
     if (job) {   // a slice of the static casters into the map that is on its way; the very first map, or a jump, is drawn whole
-      staGroup.children = slices[job.n++];
+      if (job.first) pendLight.shadow.updateMatrices(pendLight);
+      const lightPlanes = pendLight.shadow.getFrustum();
+      staticSlice.length = 0;
+      for (const source of slices[job.n++]) {
+        const caster = shadowPropCell(source, lightPlanes);
+        if (caster) staticSlice.push(caster);
+      }
+      staGroup.children = staticSlice;
       if (!job.first) renderer.clear = noop;
       origRender.call(this, [pendLight], staGroup, cam);
       renderer.clear = clear; job.first = false;

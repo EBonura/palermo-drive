@@ -114,8 +114,8 @@ function gridIndex(n, strip = n - 1) {
   const idx = new Index(6 * (n - 1) * (n + 3));
   let k = 0;
   // Five quads across fit two rows in 12 vertices and divide all three
-  // 100 m cell widths. Only reorder the cached, partitioned surface.
-  const rows = strip === n - 1 ? strip : (n - 1) / 5;
+  // cell widths. Only reorder the cached, partitioned surface.
+  const rows = strip === n - 1 ? strip : (n - 1) / (n === 201 ? 10 : 5);
   for (let z = 0; z < n - 1; z += rows) for (let x = 0; x < n - 1; x += strip) {
     for (let j = z; j < z + rows; j++) {
       for (let i = x; i < x + strip; i++) {

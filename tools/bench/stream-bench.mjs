@@ -52,6 +52,34 @@ const srv = await startServer(path.resolve(arg('site', ROOT)));
 const base = arg('staging',false) ? 'https://stg.palermo-drive.it/' : `http://127.0.0.1:${srv.port}/`;
 const b = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--autoplay-policy=no-user-gesture-required'] });
 const p = await b.newPage(), errs = [], warns = []; await p.setBypassCSP(true);
+// Renderer.info counts full buffers even for partial draws. Hook before
+// the engine captures GL methods, including the optional multi-draw path.
+if (arg('gpu-stats', false)) await p.evaluateOnNewDocument(() => {
+  const proto = WebGL2RenderingContext.prototype;
+  const stats = window.__submitted = { calls: 0, triangles: 0 };
+  for (const name of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced']) {
+    const original = proto[name], arrays = name.startsWith('drawArrays'), instanced = name.endsWith('Instanced');
+    proto[name] = function(mode, ...args) {
+      stats.calls++;
+      if (mode === this.TRIANGLES) stats.triangles += args[arrays ? 1 : 0] / 3 * (instanced ? args.at(-1) : 1);
+      return original.call(this, mode, ...args);
+    };
+  }
+  const hooked = new WeakSet(), get = proto.getExtension;
+  proto.getExtension = function(name) {
+    const ext = get.call(this, name);
+    if (ext?.multiDrawElementsWEBGL && !hooked.has(ext)) {
+      hooked.add(ext);
+      const draw = ext.multiDrawElementsWEBGL;
+      ext.multiDrawElementsWEBGL = function(mode, counts, start, type, offsets, base, n) {
+        stats.calls++;
+        if (mode === 4) for (let i=0;i<n;i++) stats.triangles += counts[start+i]/3;
+        return draw.call(this, mode, counts, start, type, offsets, base, n);
+      };
+    }
+    return ext;
+  };
+});
 const seed = arg('seed', null);
 if (seed != null) {
   if (arg('staging', false) || !Number.isInteger(+seed)) throw Error('Use a local site and an integer seed');
@@ -97,6 +125,8 @@ await p.evaluate((route, nitro, overlay, pace) => {
     window.__buildingSamples = { checked: 0, missingBase: 0, missingDetail: 0 };
     const ends = window.__frameEnds = [], samples = window.__samples = [];
     renderer.render = function (s, c, ...args) {
+      const gl = window.__submitted;
+      if (gl && s === scene && c === camera) gl.calls = gl.triangles = 0;
       const result = render.call(this, s, c, ...args);
       if (s === scene && c === camera && window.__sb.S.on) {
         ends.push(window.__RN());
@@ -109,6 +139,11 @@ await p.evaluate((route, nitro, overlay, pace) => {
           check.checked++;
           if (!tile?.parts.bldFull) check.missingBase++;
           if (!tile?.parts.bldDet) check.missingDetail++;
+          if (gl) {
+            const totals = window.__gpuSamples ||= {calls:0, triangles:0};
+            totals.calls += gl.calls;
+            totals.triangles += gl.triangles;
+          }
           samples.push([Math.round(x),Math.round(z),calls,triangles,renderer.domElement.width]);
         }
       }
@@ -139,9 +174,9 @@ for (;;) {
   if (shots) { await p.screenshot({ path: path.join(OUT, 'frames', String(n++).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 55 }); await wait(150); } else await wait(1000);
 }
 if (pace) {
-  const {ends, why, vmaxSeen, initial, final, samples, buildings} = await p.evaluate(() => ({
+  const {ends, why, vmaxSeen, initial, final, samples, submitted, buildings} = await p.evaluate(() => ({
     initial: window.__initialLean, final: window.game.lean?.stats(),
-    buildings: window.__buildingSamples, samples: window.__samples, ends: window.__frameEnds, why: window.__sb.S.why, vmaxSeen: window.__sb.S.vmaxSeen,
+    submitted: window.__gpuSamples, buildings: window.__buildingSamples, samples: window.__samples, ends: window.__frameEnds, why: window.__sb.S.why, vmaxSeen: window.__sb.S.vmaxSeen,
   }));
   const resources = await p.evaluate(() => performance.getEntriesByType('resource')
     .filter(r => r.startTime >= window.__sb.S.t0 && r.responseEnd <= window.__frameEnds.at(-1))
@@ -159,6 +194,7 @@ if (pace) {
     summary.rebuilds = final.rebuilds - initial.rebuilds;
   }
   summary.buildings = buildings;
+  if (submitted) summary.submitted = submitted;
   summary.resourceCount = resources.length;
   summary.transferKB = Math.round(resources.reduce((n,r) => n + r.transfer,0)/1024);
   summary.encodedKB = Math.round(resources.reduce((n,r) => n + r.bytes,0)/1024);

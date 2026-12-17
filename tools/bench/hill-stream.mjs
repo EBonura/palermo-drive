@@ -52,6 +52,13 @@ function checkGeometry(root) {
       const k = 6 * r;
       box.min.set(boxes[k], boxes[k + 5], boxes[k + 1]);
       box.max.set(boxes[k + 2], boxes[k + 4], boxes[k + 3]);
+      // Each independently culled patch has 10×10 cells, plus the
+      // exposed skirts. Dense and distant grids keep their original steps.
+      const width = box.max.x - box.min.x;
+      assert.ok(width === 250 || width === 500);
+      assert.equal(box.max.z - box.min.z, width);
+      assert.ok(runs.count[r] >= 600 && runs.count[r] <= 840);
+      assert.equal((runs.count[r] - 600) % 60, 0);
       assert.equal(runs.start[r], cursor);
       for (let i = 0; i < runs.count[r]; i++) {
         point.fromBufferAttribute(pos, g.index.array[cursor++]);

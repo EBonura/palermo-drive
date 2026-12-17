@@ -1,17 +1,19 @@
-// Regular 500 m tiles align with the renderer's five 100 m cells per
+// Dense 500 m grids use 50 m cells. Other grids use five 100 m cells per
 // axis. The two outer skirts at +500 belong to extra cells. As in
 // engine-lean's subBoxes, use the centroid and keep source order per cell.
 const layouts = new Map();
-function layout(pos, idx) {
-  const ids = new Uint8Array(36), sizes = new Int32Array(36);
+function layout(n, pos, idx) {
+  const side = n === 201 ? 11 : 6; // include the two outer skirts
+  const divisor = 3 * 500 / (side - 1);
+  const ids = new Uint8Array(side * side), sizes = new Int32Array(side * side);
   const parts = new Uint8Array(idx.length / 3);
   let used = 0;
   const x0 = pos[0], z0 = pos[2];
   for (let i = 0; i < idx.length; i += 3) {
     const a = idx[i]*3, b = idx[i+1]*3, c = idx[i+2]*3;
-    const x = Math.floor((pos[a] + pos[b] + pos[c] - 3*x0) / 300);
-    const z = Math.floor((pos[a+2] + pos[b+2] + pos[c+2] - 3*z0) / 300);
-    const key = x * 6 + z;
+    const x = Math.floor((pos[a] + pos[b] + pos[c] - 3*x0) / divisor);
+    const z = Math.floor((pos[a+2] + pos[b+2] + pos[c+2] - 3*z0) / divisor);
+    const key = x * side + z;
     if (!ids[key]) ids[key] = ++used;
     const part = ids[key] - 1;
     parts[i/3] = part;
@@ -44,7 +46,7 @@ function layout(pos, idx) {
 
 export function gridParts(n, pos, makeIndex) {
   let template = layouts.get(n);
-  if (!template) layouts.set(n, template = layout(pos, makeIndex()));
+  if (!template) layouts.set(n, template = layout(n, pos, makeIndex()));
   // Transfer only independent buffers. Heights and origins vary by tile.
   const start = template.start.slice(), count = template.count.slice(), idx = template.idx.slice();
   const boxes = new Float32Array(start.length * 6);

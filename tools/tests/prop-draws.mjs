@@ -12,7 +12,7 @@ registerHooks({
 });
 
 const THREE = await import(threeUrl.href);
-const { markFurniture } = await import('../../src/props/prop-cell.js');
+const { markFurniture, shadowPropCell } = await import('../../src/props/prop-cell.js');
 const { viewBatches } = await import('../../src/render/view-batches.js');
 const g = new THREE.BoxGeometry(), m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide });
 function cell(signal) {
@@ -67,4 +67,27 @@ trees.setMatrixAt(0,new THREE.Matrix4().makeTranslation(2.95,0,-5));
 assert.equal(trees.intersectsFrustum(light),false);
 trees.userData.viewTree = true;
 assert.ok(trees.intersectsFrustum(light));
+
+// Large partially clipped shadow cells retain current transforms and colours.
+const large = cell(false);
+large.geometry = new THREE.SphereGeometry(1, 32, 16);
+assert.equal(shadowPropCell(large,light),null);
+large.setColorAt(1,new THREE.Color(.5,0,0));
+large.setMatrixAt(1,new THREE.Matrix4().makeTranslation(1,0,-4));
+const clipped = shadowPropCell(large,light);
+assert.equal(clipped.count,1);
+assert.equal(clipped.instanceMatrix.array[12],1);
+assert.equal(clipped.instanceColor.getX(0),.5);
+assert.equal(large.count,2);
+assert.equal(large.instanceMatrix.array[12],12);
+large.setMatrixAt(0,new THREE.Matrix4().makeTranslation(-1,0,-5));
+assert.equal(shadowPropCell(large,light),large);
+large.setMatrixAt(1,new THREE.Matrix4().makeTranslation(12,0,-4));
+assert.equal(shadowPropCell(large,light),clipped);
+assert.equal(clipped.instanceMatrix.array[12],-1);
+assert.equal(clipped.instanceColor.getX(0),1);
+let disposed = false;
+clipped.addEventListener('dispose',()=>{disposed=true;});
+large.dispose();
+assert.ok(disposed);
 console.log('Prop draw tests passed');

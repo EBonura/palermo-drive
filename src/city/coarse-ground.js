@@ -14,6 +14,16 @@ export function groundBlocks(pos, vx, vz) {
     }
     blocks.push({ x, z, endX, endZ, top, bottom });
   }
+  // The renderer keeps a contiguous span between the first and last
+  // visible blocks. Order by bearing from the city, so narrow street
+  // views don't pull in every intermediate row. No cell is removed.
+  const midX = (pos[0] + pos[pos.length - 3]) / 2;
+  const midZ = (pos[2] + pos[pos.length - 1]) / 2;
+  function bearing(b) {
+    const x = pos[0] + (b.x + b.endX) * 50, z = pos[2] + (b.z + b.endZ) * 50;
+    return Math.atan2(z * midX - x * midZ, x * midX + z * midZ);
+  }
+  blocks.sort((a, b) => bearing(a) - bearing(b));
   return blocks;
 }
 

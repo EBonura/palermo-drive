@@ -47,7 +47,7 @@ for (const n of [51, 101, 201]) {
     const parts = new Map();
     for (let i = 0; i < idx.length; i += 3) {
       const a = idx[i], b = idx[i+1], c = idx[i+2];
-      const cell = k => Math.floor((pos[a*3+k] + pos[b*3+k] + pos[c*3+k]) / 300);
+      const cell = k => Math.floor((pos[a*3+k] + pos[b*3+k] + pos[c*3+k]) / (n === 201 ? 150 : 300));
       const key = [cell(0), cell(2)].join(',');
       if (!parts.has(key)) parts.set(key, []);
       parts.get(key).push(a, b, c);
@@ -65,7 +65,7 @@ for (const n of [51, 101, 201]) {
           console.log({ n, size, old, current });
           assert.ok(current <= old * 1.17);
           if (n === 51) assert.equal(current, old);
-          else if (size < 2 * (n - 1) / 5) assert.ok(current < old * 0.7);
+          else if (size < 40) assert.ok(current < old * 0.7);
         }
       }
       const axis = k => group.map(v => pos[v*3+k]);
