@@ -1,3 +1,4 @@
+import { lotRows } from '../city/parking-rows.js';
 import { spaces as fazelloSpaces } from '../city/fazello.js';
 import { surveyVerge } from './verge-survey.js';
 import { surveyParking } from './survey-parking.js';
@@ -4162,29 +4163,54 @@ function* generate(S, BUD) {
     stats.pots = pots;
   }
 
-  // ---------- 8. OSM parking lots: fill with parked cars
-  {
-    let n = 0;
-    P.areas.forEach((a, ai) => {
-      if (a.k !== 'parking' || a.ptype === 'multi-storey' || a.ptype === 'underground') return;
-      const pts = pairs(a.p); if (pts.length < 4) return;
-      const area = Math.abs(signedArea(pts)); if (area < 40 || area > 8000) return;
-      const rl = rng(S.seed2 + 77 + ai * 131);   // as in 6b: the same cars on the same spots every time the tile is built
-      // principal axis from the longest edge
-      let best = 0, ang = 0;
-      for (let i = 0; i < pts.length - 1; i++) { const l = hyp2(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); if (l > best) { best = l; ang = Math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]); } }
-      const ca = Math.cos(ang), sa = Math.sin(ang);
-      const u = pts.map(p => p[0] * ca + p[1] * sa), v = pts.map(p => -p[0] * sa + p[1] * ca);
-      const u0 = Math.min(...u), u1 = Math.max(...u), v0 = Math.min(...v), v1 = Math.max(...v);
-      const wide = (v1 - v0) > 9;   // two rows of nose-in cars, else parallel
-      for (let uu = u0 + 1.3; uu < u1; uu += wide ? 2.5 : 5.3) for (let vv = v0 + 2.3; vv < v1; vv += wide ? 5.2 : 2.6) {
-        const rEmpty = rl(), rm = rl(), rcol = rl(), rshade = rl(), rf1 = rl(), rf2 = rl();
-        const x = uu * ca - vv * sa, z = uu * sa + vv * ca;
-        if (!inPoly(pts, x, z) || rEmpty < 0.28) continue;
-        const hx = wide ? -sa : ca, hz = wide ? ca : sa, model = pickBy(CARS, rm);
-        placeCar(x, z, hx * (rf1 < 0.5 ? 1 : -1), hz * (rf2 < 0.5 ? 1 : -1), model, paintBy(model, rcol, rshade)) && n++;
+  // 8. Surface lots. The offline planner splits rows at tile boundaries.
+  // Share the existing decal batch and parked vehicle instances, physics and LOD.
+  const rows = lotRows[S.x0/500 + '_' + S.z0/500];
+  if (rows) {
+    const sl = new MB(), white = C('#d4d1c6'), blue = C('#4588bf');
+    const total = rows.reduce((n,r) => n+r[3],0);
+    const limit = Math.min(120, Math.max(0, Math.round(900 * DEN / .8) - carCount));
+    const density = Math.min(.7, limit / total);
+    let n = 0, stalls = 0;
+    for (const [ox,oz,angle,count,flags] of rows) {
+      const tx = Math.cos(angle), tz = Math.sin(angle), parallel = flags & 1;
+      const step = parallel ? 5.5 : 2.55, depth = parallel ? 2.3 : 5.1;
+      const color = flags & 2 ? blue : white;
+      const line = (u,v,w,h) => paintRoadStrip(ox+tx*u-tz*v,oz+tz*u+tx*v,
+        ox+tx*w-tz*h,oz+tz*w+tx*h,.047,groundY,.03,corners => sl.face(color,corners,.88));
+      const rl = rng(Math.imul(Math.round(ox*100),131071) ^ Math.round(oz*100));
+      // Cluster cars in busier rows while keeping the same expected tile total.
+      const fillRate = density < .4 ? density * (rl() < .5 ? .35 : 1.65) : density;
+      let joined = false;
+      for (let i=0; i<count; i++) {
+        if (BUD.over()) yield;
+        const u = step*i, x = ox+tx*u, z = oz+tz*u;
+        const fill = rl(), model = pickBy(CARS,rl()), sign = rl()<.5 ? -1 : 1;
+        const shade = rl(), tint = rl();
+        if (!inBounds(x,z) || !road(x,z) || raisedMask(x,z) || inB(x,z)) { joined = false; continue; }
+        const a = u-step/2, b = u+step/2, d = depth/2;
+        // Skip a whole bay if a newer tile puts an island or a wall beneath it.
+        let clear = true;
+        for (const side of [-1,1]) for (const end of [-1,1]) {
+          const px = x+tx*side*(step/2-.15)-tz*end*(d-.15);
+          const pz = z+tz*side*(step/2-.15)+tx*end*(d-.15);
+          if (!road(px,pz) || raisedMask(px,pz)) clear = false;
+        }
+        if (!clear) { joined = false; continue; }
+        if (!joined) line(a,-d,a,d);
+        line(b,-d,b,d);
+        const back = flags & 4 ? d : -d;
+        line(a,back,b,back);
+        if (parallel) line(a,d,b,d);
+        joined = true;
+        stalls++;
+        if (n>=limit || fill>=fillRate) continue;
+        const hx = sign*(parallel ? tx : -tz), hz = sign*(parallel ? tz : tx);
+        if (placeCar(x,z,hx,hz,model,paintBy(model,shade,tint))) n++;
       }
-    });
+    }
+    if (stalls) res.decals.push(sl.geo());
+    stats.lot_stalls = stalls;
     stats.cars_lots = n;
   }
 
