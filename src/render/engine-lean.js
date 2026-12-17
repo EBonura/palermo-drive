@@ -626,8 +626,8 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     // Reuse each axis projection for both corners. Keep boxes straddling
     // the camera plane for Three and skip division for boxes behind it.
     const u = ax * fx, v = bx * fx, w = az * fz, h = bz * fz;
-    if (Math.min(u, v) + Math.min(w, h) <= 0.1)
-      return Math.max(u, v) + Math.max(w, h) <= 0.1 ? 2 : 0;
+    if ((fx >= 0 ? u : v) + (fz >= 0 ? w : h) <= 0.1)
+      return (fx >= 0 ? v : u) + (fz >= 0 ? h : w) <= 0.1 ? 2 : 0;
     // In front of the camera, projected slope increases with z for
     // positive x and decreases with x for positive z. Select the two
     // silhouette corners directly, including boxes spanning either axis.
@@ -719,7 +719,10 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     const { start, count, firsts, counts } = R;
     const groups = F.length >= BOX * 24 && !api.linearParts ? groupBounds(F) : null;
     for (let p = 0, q = 0; q < F.length; p++, q += BOX) {
-      if (groups && !(p & 7) && outsideView(groups, q >> 3)) {
+      // The enclosing box covers every child ray, starts no farther
+      // away and spans all child slopes. Only reject a whole block when
+      // it is outside the view or hidden across that entire interval.
+      if (groups && !(p & 7) && test(groups, q >> 3) !== 0) {
         p += 7; q += 7 * BOX; continue;
       }
       if (test(F, q) !== 0) continue;

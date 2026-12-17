@@ -1,5 +1,5 @@
 // Second level over the immutable part boxes. Keep index order (including
-// equal-depth surfaces), and only skip a group entirely outside a plane.
+// equal-depth surfaces), and test the entire group before individual parts.
 const groups = new WeakMap();
 const STEP = 8;
 export function groupBounds(boxes) {

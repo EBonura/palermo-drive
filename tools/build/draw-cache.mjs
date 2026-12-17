@@ -99,3 +99,23 @@ export function projectDepth(source) {
     .replace(update, update + `
       if (object._pdReleased === geometry && !object.isInstancedMesh && !object.isSkinnedMesh) return buffergeometry;`);
 }
+
+// Most city geometry already contains world coordinates. A frozen mesh can
+// still be moved by its parent, so check the live matrix on every query.
+export function worldSpaceCulling(source) {
+  const equalLoop = /for \( let i = 0; i < 16; i \+\+ \) \{\s+if \( te\[ i \] !== me\[ i \] \) return false;\s+\}\s+return true;/g;
+  const sphere = /_sphere\$\d+\.copy\( (geometry|object)\.boundingSphere \)\.applyMatrix4\( object\.matrixWorld \);/g;
+  if (source.match(equalLoop)?.length !== 1 || source.match(sphere)?.length !== 2) {
+    console.warn('Unknown Three core layout, retaining standard frustum tests');
+    return source;
+  }
+  // Translation normally rules out a match first, followed by rotation.
+  const order = [12,13,14,0,5,10,1,2,4,6,8,9,3,7,11,15];
+  const same = order.map(i => 'te['+i+'] === me['+i+']').join(' && ');
+  const identity = order.map(i => 'm['+i+'] === '+(i % 5 ? 0 : 1)).join(' && ');
+  return source.replace(equalLoop, 'return '+same+';')
+    .replace(sphere, (original, owner) => `
+      const m = object.matrixWorld.elements;
+      if (!object.matrixAutoUpdate && ${identity}) return this.intersectsSphere(${owner}.boundingSphere);
+      ${original}`);
+}
