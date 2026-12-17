@@ -67,3 +67,16 @@ test('wall shade fades to open sky and leaves terrain scratch data intact',()=>{
   assert.deepEqual([...shade],[24,99,44,11,0,0,99]);
   assert.deepEqual([dist,dens],original);
 });
+
+import {apartmentFront, galleryBay} from '../../src/buildings/apartment-front.js';
+test('gallery runs wrap a central stair without changing bay count',()=>{
+  assert.equal(apartmentFront(6,190,12,.5,''),0);
+  assert.equal(apartmentFront(20,400,15,.6,'Via della Libertà'),1);
+  assert.equal(apartmentFront(14,170,12,.1,'Via Messina Marine'),3);
+  for(let n=5;n<30;n++){
+    const run=Array.from({length:n},(_,i)=>galleryBay(2,i,n));
+    assert.deepEqual(run,[...run].reverse());
+    assert.equal(run.filter(v=>!v).length,n%2?1:2);
+    assert.equal(run[0],1);
+  }
+});

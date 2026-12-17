@@ -4083,6 +4083,13 @@ function* generate(S, BUD) {
       baskets.push({x,z});
       return true;
     };
+    // Via Roma at the Cassaro, Mapillary 1020085515473390.
+    // Use the rebuilt footway only when the kerb mask admits the props.
+    if (inBounds(216.98,-47) && !onCrossing?.(216.98,-47)) {
+      if (walk(215.68,-50.2) && !onCrossing?.(215.68,-50.2))
+        placeTree(215.68,-50.2,'holm',.72,null,false,()=>1);
+      addBasket(216.98,-47);
+    }
     for (const [x,z] of [[269.5,90.8],[227.7,-48],[246,32],[-748,-1520]]) {
       if (inBounds(x,z) && addBasket(x,z)) continue;
       if (!inBounds(x,z)) continue;

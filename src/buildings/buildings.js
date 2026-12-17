@@ -1,3 +1,4 @@
+import { apartmentFront, galleryBay } from './apartment-front.js';
 import { facadeBlocks } from './facade-blocks.js';
 import { romaCorner } from './roma-procida.js';
 import { shopsOnWall } from './shop-matches.js';
@@ -953,7 +954,8 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           while (pat < 4 && pu * ps >= acc) acc += PF.pat[++pat];
           if (B.bands && hh(ax * 0.57 + 3.3, az * 0.77 + 8.1) < B.bands) pat = 0;   // the condo belt: most street walls are one balcony band per floor
           const per = [1, 2, 3, 3, 1][pat], ph = Math.floor(hh(ax * 0.91 + 2.3, az * 1.7 + 0.9) * per);
-          pcol = Array.from({ length: nb }, (_, i) => (i === 0 && E.reflexA) || (i === nb - 1 && E.reflexB) ? 0 : pat === 0 ? 1 : pat === 1 ? ((i + ph) % 2 === 0 ? 1 : 0) : pat === 2 ? ((i + ph) % 3 !== 0 ? 1 : 0) : pat === 3 ? ((i + ph) % 3 === 0 ? 1 : 0) : hh(ax * 2.1 + i * 3.7, az * 1.3 + i) < 0.5 ? 1 : 0);
+          const front = nb >= 3 && stack === undefined && !W.balc && !W.bl && B.front;
+          pcol = Array.from({ length: nb }, (_, i) => (i === 0 && E.reflexA) || (i === nb - 1 && E.reflexB) ? 0 : front ? galleryBay(front,i,nb) : pat === 0 ? 1 : pat === 1 ? ((i + ph) % 2 === 0 ? 1 : 0) : pat === 2 ? ((i + ph) % 3 !== 0 ? 1 : 0) : pat === 3 ? ((i + ph) % 3 === 0 ? 1 : 0) : hh(ax * 2.1 + i * 3.7, az * 1.3 + i) < 0.5 ? 1 : 0);
           if (!pcol.some(Boolean)) pcol[nb >> 1] = 1;
           if (len >= 9 && !E.reflexA && !E.reflexB && hh(ax * 0.47 + 9.1, az * 0.83 + 4.3) < PF.pilot) rec = 2.6 + 1.2 * hh(ax * 1.3 + 0.7, az * 0.6 + 3.1);
         }
@@ -1099,7 +1101,10 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             else if (nf >= 1 && pcol) {   // one strip per run of bays with the same kind of window: balcony doors or plain windows
               for (let i = 0, j; i < nb; i = j) {
                 for (j = i; j < nb && pcol[j] === pcol[i]; j++);
-                strip(i / nb, j / nb, y0, y0, yTop, yTop, 0, nf, L[pcol[i] ? (B.brick ? 'pwbd' : 'pwd') : (B.brick ? 'pwbw' : 'pww')], 0.97, 0.93, i, j);
+                // Deep galleries shade the render behind them. Leave the
+                // stair stack in daylight. Same vertices and night mask.
+                const light = B.front && pcol[i] ? .83 - .09 * B.pdp : 1;
+                strip(i / nb, j / nb, y0, y0, yTop, yTop, 0, nf, L[pcol[i] ? (B.brick ? 'pwbd' : 'pwd') : (B.brick ? 'pwbw' : 'pww')], .97*light, .93*light, i, j);
               }
             }
             else if (nf >= 1) strip(0, 1, y0, y0, yTop, yTop, 0, nf, L[upT], 0.97, 0.93, 0, nb);
@@ -1217,7 +1222,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
               stoneC = B.stone; slabC = B.slab;
             }
           } else if (bmode === 'pw') {   // post-war: a deep balcony in front of every balcony door, in columns, a rail per column (now and then another one)
-            if (pcol && B.bands) for (let i = 0, j; i < nb; i = j) {   // the condo belt: each run of balcony bays is one slab and one parapet per floor, not a balcony per bay
+            if (pcol && (B.bands || B.front)) for (let i = 0, j; i < nb; i = j) {   // the condo belt: each run of balcony bays is one slab and one parapet per floor, not a balcony per bay
               for (j = i; j < nb && pcol[j] === pcol[i]; j++);
               if (!pcol[i]) continue;
               const w2 = (j - i) * bw / 2 - 0.15, t = (i + j) / 2 / nb, rl1 = hh(ax * 0.7 + i * 1.9, az * 1.1 + i) < 0.8 ? B.pr[0] : B.pr[1];
@@ -1679,6 +1684,19 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         const [min,max] = S.pwf.depth;
         const scale = Math.max(0, Math.min(1, (H0 + block[0] - 14) / 28));
         B.pdp = .45 * B.pdp + .55 * (min + (max - min) * scale);
+        if (!B.estate && !b.split && !b.parts && !old && !b.hi) {
+          B.front = apartmentFront(H0, area, block[0], hh(cx*.82,cz*.71), B.sn);
+          if (B.front) {
+            // Use a shared slab per run. A continuous parapet costs less
+            // than individual balcony boxes and keeps the bay spacing intact.
+            const pale = B.front === 1, iron = B.front === 3;
+            B.pr[0] = iron ? 'rail_x' : pale ? 'rail_s' : 'rail_m';
+            B.pr[1] = iron ? 'rail_x' : pale ? 'rail_g' : 'rail_s';
+            B.slab.lerp(facadeTint(iron ? '#bbaa99' : '#f2eee3'), pale ? .86 : .48);
+            B.pdp = min + (max-min) * (pale ? .94 : iron ? .42 : .73);
+            B.col.lerp(facadeTint(pale ? '#b4a99c' : iron ? '#c59270' : '#d6cbb7'), .38);
+          }
+        }
       }
       if (old) { B.old = true; B.town = !!Z.town; B.bayK = 0.82 + 0.5 * hh(cx * 0.37, cz * 0.61); B.corn = Math.max(S.corn, 0.28) * (0.8 + 0.7 * hh(cx * 0.9, cz * 1.3)); B.balcP = key === 'res' ? 0.5 : key === 'low' ? 0 : 0.62; B.habH = Z.habH || null; }   // habH: a zone's own balcony habit of plain houses (the hill borgate and Belmonte Mezzagno: a balcony on most upper floors)
       B.upSide = spec ? B.up : old ? 'old_up' : B.up; if (!spec && B.upSide) B.upSide = UPGRP[B.upSide] || B.upSide;   // [side walls] plain windows, never the ashlar ones
