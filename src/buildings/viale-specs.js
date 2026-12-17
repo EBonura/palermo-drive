@@ -51,13 +51,13 @@ specs['r1223075.0'] = {...apartment('#dcb6a1',8), walls:{
 // Via dell’Orsa Maggiore, 1137241550078849
 specs.w80762333 = apartment('#c9c6bc', 6);
 specs.w80762313 = {style:'pw', col:'#c77a55'};
-// Via Ciaculli, 131732212309738 and Via Galletti, 247248730507682
+// Via Ciaculli, 131732212309738
 function house(col) {
   return {style:'res', col, balc:'every', bay:3.5, rail:'rail_a', ground:'mixed'};
 }
 specs.w80920547 = house('#d7af79');
 specs.w80920744 = house('#dfd1b7');
-specs.w80610760 = house('#e6c2a6');
+
 
 // Via Villagrazia at Via Altofonte, Mapillary 160753756050074.
 // Low limewashed houses with narrow full-height doors, projecting
@@ -100,3 +100,53 @@ specs.w563955263 = pedestrianFront('#e2dbce',5,0,12,
 specs.w279888330 = pedestrianFront('#c5bbaa',5,4,5,
   ['g_shop_s','og_shop','g_bottega','g_shop_o','g_shop_s'],[],
   [[0,2,3,.85],[2,5,3,.88]]);
+
+// The wall numbers below come from intersecting the street cameras with
+// the unsimplified footprints. Floor and balcony rhythms are estimates.
+// Keep garage doors and lobby patterns on the residential wings too,
+// so a side turn doesn't reveal a second, invented shopping street.
+function flats(col, floors, walls, corn=.29) {
+  return {style:'pw', floors, g0:3.4, bay:3.55, corn, col, grime:.16,
+    balc:'none', ground:'mixed', bl:{ground:entries}, walls};
+}
+function loggias(bays, ground, up, spans, rail, dp) {
+  return {bays, bl:{ground,up}, bal:spans.map(k=>({k, f:[1,9], run:true, rail, dp}))};
+}
+const paired = ['pwd','pww','pww','pwd'];
+const streetWindows = ['g_win','g_win','g_lobby','g_win','g_garage'];
+
+// Via Galletti, Mapillary 247248730507682. The peach block has solid
+// balcony fronts with a break beside the stairs, and broad projecting
+// eaves. Keep the garages opposite low, set into the long ochre wall.
+specs.w80610760 = flats('#e4bea1',3,{
+  0:loggias(8,['g_pilot','g_garage','g_lobby','g_win'],paired,[[0,3],[4,7]],'rail_s',1.37)
+},.64);
+specs.w80588974 = flats('#c6ad8e',2,{
+  8:{bays:11, bl:{ground:garages, up:['pww']}}
+},.18);
+
+// Via Giuseppe Pitrè, Mapillary 148651100553091. Cream and grey homes
+// on the south pavement. Narrow railings on the near block give way to
+// stacked pair balconies, clear of the central stairwell.
+specs.w82092807 = flats('#e7d8be',3,{
+  9:loggias(6,streetWindows,paired,[[0,2],[3,5]],'rail_a',.94)
+});
+specs.w82092976 = flats('#d8d9ce',4,{
+  0:loggias(9,garages,paired,[[0,2],[2,4],[5,7],[7,9]],'rail_m',1.15),
+  3:{bays:3, bl:{ground:streetWindows, up:['pww']}}
+});
+specs.w82092983 = flats('#d2bd9e',5,{
+  0:loggias(9,entries,paired,[[0,3],[4,6],[7,9]],'rail_c',1.12)
+});
+
+// Via Gustavo Roccella, Mapillary 951154824175063. Projecting metal
+// balconies on the near left and a pale, glazed return. Separate
+// veranda stacks on the long block at the bend with a red stair core.
+specs.w81125448 = flats('#e5e4da',6,{
+  6:loggias(12,garages,paired,[[0,3],[4,7],[8,11]],'rail_m',1.34),
+  14:loggias(9,streetWindows,['pww','pwd','pww'],[[1,3],[4,6]],'rail_g',1.12)
+},.47);
+specs.w81125508 = flats('#ca997e',7,{
+  1:loggias(15,entries,paired,[[0,3],[4,7],[8,11],[12,15]],'rail_c',1.32),
+  3:loggias(4,garages,paired,[[1,4]],'rail_g',1.05)
+});
