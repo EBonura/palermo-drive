@@ -709,6 +709,24 @@ function tableModel(top = WOOD_L, base = WOOD_D, r = 0.34) {
   const m2 = new MB(), c2 = chairModel(C('#b99a62'), C('#2c2a28')), t2 = tableModel(C('#d6cfbf'), C('#2c2a28'), 0.36);
   addXf(m2, t2, 0, 0, 0); addXf(m2, c2, -0.58, 0.02, Math.PI / 2); addXf(m2, c2, 0.58, -0.02, -Math.PI / 2);
   def('cafe_set_b', m2);
+  // Cassaro, Mapillary 1022715601812472. Black box-section frames,
+  // high wooden seats, and the foot rail between each pair of legs.
+  const counter = new MB(), steel=C('#303236'), beech=C('#c19368');
+  function highTable(x,w,d,h) {
+    counter.box(x-w,h-.043,-d,x+w,h,d,beech,.68,1,false);
+    for(const a of [-1,1]) {
+      const u=x+a*(w-.024);
+      for(const b of [-1,1]) {
+        const v=b*(d-.02);
+        slab(counter,u-.014,0,v-.014,u+.014,h-.043,v+.014,steel);
+      }
+      slab(counter,u-.014,.21,-d,u+.014,.24,d,steel);
+    }
+  }
+  highTable(0,.44,.32,1.1);
+  highTable(-.64,.165,.165,.73);
+  highTable(.64,.165,.165,.73);
+  def('cassaro_high',counter);
   // Cassaro menu board, with the face in the same vertex-colour batch.
   const menu = new MB(), oak = C('#ac804e'), ink = C('#332923');
   for (const side of [-1, 1]) {
@@ -1656,6 +1674,7 @@ const SPECS = {
   bench: { kind: 'object', c: [[-0.7, 0, 0.32], [0.7, 0, 0.32]], thr: 3.5, m: 1.0, he: [0.9, 0.45, 0.25], hc: 0.45, ghost: true },
   stall_table: { kind: 'object', c: [[-0.65, 0, 0.5], [0.65, 0, 0.5]], thr: 2.5, m: 0.8, he: [0.9, 0.45, 0.5], hc: 0.45, ghost: true },
   cafe_set: { kind: 'object', c: [[0, 0, 0.55]], thr: 2.2, m: 0.6, he: [0.7, 0.45, 0.7], hc: 0.45, ghost: true },     // table and wooden chairs
+  cassaro_high: { kind: 'object', c: [[0,0,.55]], thr:2.2, m:.6, he:[.78,.55,.32], hc:.55, ghost:true },
   cafe_set_b: { kind: 'object', c: [[0, 0, 0.55]], thr: 2.2, m: 0.6, he: [0.7, 0.45, 0.7], hc: 0.45, ghost: true },
   planter0: { kind: 'object', c: [[-0.4, 0, 0.25], [0.4, 0, 0.25]], thr: 3.0, m: 1.0, he: [0.57, 0.3, 0.24], hc: 0.3, ghost: true },   // a trough of concrete and earth: heavy
   planter1: { kind: 'object', c: [[-0.4, 0, 0.25], [0.4, 0, 0.25]], thr: 3.0, m: 1.0, he: [0.57, 0.3, 0.24], hc: 0.3, ghost: true },
@@ -2395,7 +2414,7 @@ MODELS.ficus.d2 = 180;
 // things narrower than about a metre (their shadow is one to three texels of the 1024 map there, 0.31 m each, and the cell is still drawn), and the ones up to two metres at 80 m.
 const SHADOW_D = { panda: 60, punto: 60, smart: 60, van: 60,
   utility_pole: 60, bollard: 60, hydrant: 60, phone: 60, postbox: 60, cabinet: 60, bin_small: 60, fontanella: 60, litter0: 60, litter1: 60, litter_cafe: 60, cardboard: 60, mwaste0: 60, mwaste1: 60, mcrates: 60, busstop: 60,
-  bag_pile0: 80, bag_pile1: 80, bag_pile2: 80, bag_pile3: 80, bin_big: 80, bin_over: 80, scooter: 80, cafe_set: 80, cafe_set_b: 80, bench: 80, stall_table: 80, planter0: 60, planter1: 60, planter2: 60, pot0: 50, pot1: 50, pot2: 60, pot3: 60 };
+  bag_pile0: 80, bag_pile1: 80, bag_pile2: 80, bag_pile3: 80, bin_big: 80, bin_over: 80, scooter: 80, cafe_set: 80, cafe_set_b: 80, cassaro_high: 80, bench: 80, stall_table: 80, planter0: 60, planter1: 60, planter2: 60, pot0: 50, pot1: 50, pot2: 60, pot3: 60 };
 const PARKED_MOVED = new Map();
 const PARKED_TAKEN = new Set();
 // The traffic's side (src/traffic/traffic.js): parked cars as obstacles beside its lanes, and what happens when a vehicle runs into one.
@@ -3947,6 +3966,28 @@ function* generate(S, BUD) {
         flank(mx + nx * 0.4, mz + nz * 0.4, dx / L, dz / L, nx, nz, false);
       }
     }
+    // Café furniture sits on the pedestrian asphalt beside the kerb.
+    // Coordinates follow the game centreline with an open corridor down
+    // the middle. Leave doors, existing terraces and crossings clear.
+    if (inBounds(129.5,231.87) || inBounds(-128.06,-288.33)) {
+      const terrace = (x,z,rot,model,shade=false) => {
+        const r = model==='cafe_set_b' ? .82 : .39;
+        if (!inBounds(x,z) || inB(x,z) || nearWall(x,z,r) ||
+            onCrossing?.(x,z) || occHit(x,z,r)) return;
+        const y = gy(x,z);
+        put(model,x,y,z,rot);
+        if (shade) put('umbrella',x,y,z,rot,.87,C('#efece1'));
+        occAdd(x,z,r);
+      };
+      // 835577393764395, south of Quattro Canti.
+      terrace(128.53,230.01,1.09,'cafe_set_b',true);
+      terrace(129.50,231.87,1.09,'cafe_set_b');
+      terrace(130.36,233.51,1.09,'cafe_set_b',true);
+      terrace(135.89,228.43,0,'bin_small');
+      // 580597646443503, toward Teatro Massimo.
+      terrace(-128.06,-288.33,.5,'cassaro_menu');
+      terrace(-134.04,-285.95,.33,'cassaro_menu');
+    }
     // Follow Maqueda itself. The planted troughs sit inside the pedestrian
     // street, which is surfaced in asphalt even where there is no traffic.
     {
@@ -4027,6 +4068,7 @@ function* generate(S, BUD) {
           const pot = Math.floor(cx / 3) % 4 === 0;
           const angle = Math.atan2(-tz,tx);
           if (cx > 141 && cx < 144) put('cassaro_menu', x, gy(x,z), z, angle + 1.35);
+          else if(cx>126 && cx<154) put('cassaro_high',x,gy(x,z),z,angle,1);
           else put(pot ? 'planter0' : 'cafe_set_b', x, gy(x,z), z, angle + .13 * Math.sin(cx), pot ? 1 : .93);
           occAdd(x,z,.85);
           if (pot) pots++;
@@ -5143,7 +5185,7 @@ function* generate(S, BUD) {
 
 // ------------------------------------------------------------------ instances -> meshes
 // (the small rubbish trimmed on 6 Dec 2026: a cell is culled by its nearest edge, so beyond these every piece is a speck of a pixel or two) How far (m) each model is drawn; the cell meshes are culled by distance in the scene's onBeforeRender
-const FAR = { cassaro_menu: 140, bag_pile3: 180, mega0: 420, mega1: 420, mega2: 420, mega_burnt0: 420, mega_burnt1: 420, bag_pile0: 160, bag_pile1: 160, bag_pile2: 160, bin_over: 380, cardboard: 120, dump_mattress: 180, dump_fridge: 180, dump_chair: 180, dump_sofa: 180, dump_wreck: 180, litter0: 60, litter1: 60, litter_cafe: 60, mwaste0: 100, mwaste1: 100, mcrates: 200, cafe_set: 280, cafe_set_b: 280, planter0: 200, planter1: 200, planter2: 200, pot0: 160, pot1: 160, pot2: 200, pot3: 200, scooter: 300, bin_small: 250, bags: 250, bollard: 280, hydrant: 200, phone: 250, postbox: 200, cabinet: 200, bench: 300, lamp_wall: 320, awning: 300, stall_table: 320, umbrella: 340,
+const FAR = { cassaro_high: 85, cassaro_menu: 140, bag_pile3: 180, mega0: 420, mega1: 420, mega2: 420, mega_burnt0: 420, mega_burnt1: 420, bag_pile0: 160, bag_pile1: 160, bag_pile2: 160, bin_over: 380, cardboard: 120, dump_mattress: 180, dump_fridge: 180, dump_chair: 180, dump_sofa: 180, dump_wreck: 180, litter0: 60, litter1: 60, litter_cafe: 60, mwaste0: 100, mwaste1: 100, mcrates: 200, cafe_set: 280, cafe_set_b: 280, planter0: 200, planter1: 200, planter2: 200, pot0: 160, pot1: 160, pot2: 200, pot3: 200, scooter: 300, bin_small: 250, bags: 250, bollard: 280, hydrant: 200, phone: 250, postbox: 200, cabinet: 200, bench: 300, lamp_wall: 320, awning: 300, stall_table: 320, umbrella: 340,
   signal: 350, signal_arm: 380, busstop: 300, bin_big: 380, panda: 130, punto: 130, smart: 130, van: 130, ape: 500, apetaxi: 500, lamp_pole: 650, utility_pole: 500, candelabra: 450, monument: 600, monument_s: 600, shelter: 350, fountain: 600,
   shrub: 350, macchia: 450, ficus: 1300, holm_b: 1100, jacaranda: 1000, tree: 1000, holm: 1100, orange: 800, pine: 1100, pine_b: 1100, plane: 1100, plane_b: 1100, plane_bare: 1100, plane_bare_b: 1100, aleppo: 1100, cypress: 1300, cypress_b: 1300, palm_fan_a: 1300, palm_fan_b: 1500, palm_fan_c: 1100, palm_date_a: 1100, palm_date_b: 1200,
   beach_umbrella: 420, sunbed: 220, kiosk: 450, hedge: 260 };

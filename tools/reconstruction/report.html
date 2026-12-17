@@ -20,10 +20,10 @@ svg{width:100%;max-height:292px;background:#16252a;border-radius:6px}circle{curs
 <p id="note"></p>
 <details open><summary>Slide between the game builds</summary><div class="wipe"><img id="left" alt="Before"><img id="right" alt="After"><input id="slider" type="range" aria-label="Reveal staging on left"></div></details>
 <details><summary>All camera locations</summary><div id="list"></div></details></section>
-<section id="perf"><h2>Driving tests</h2><p id="result"></p><details><summary>Route results and method</summary><div class="scroll"><table><thead><tr><th>400 m route</th><th>FPS</th><th>P95 interval (ms)</th><th>Frames over 33.4 ms</th><th>Mean JS (ms)</th></tr></thead><tbody id="runs"></tbody></table></div><p><span id="order"></span> Chrome on an Apple M3 Mac with touch emulation, 896 × 414 at 2×, 3× CPU slowdown, MSAA off. Each pass covers 400 m in 25 seconds. This cannot measure heat or GPU limits on an iPhone. The stills use separate fixed cameras without moving traffic. Streaming and detail timing can change the triangle count in a single frame. Use the driving runs for performance comparisons.</p></details></section>
+<section id="perf"><h2>Driving tests</h2><p id="testNote"></p><p id="result"></p><details><summary>Route results and method</summary><div class="scroll"><table><thead><tr><th>400 m route</th><th>FPS</th><th>P95 interval (ms)</th><th>Frames over 33.4 ms</th><th>Mean JS (ms)</th></tr></thead><tbody id="runs"></tbody></table></div><p><span id="order"></span> Chrome on an Apple M3 Mac with touch emulation, 896 × 414 at 2×, 3× CPU slowdown, MSAA off. Each pass covers 400 m in 25 seconds. This cannot measure heat or GPU limits on an iPhone. The stills use separate fixed cameras without moving traffic. Streaming and detail timing can change the triangle count in a single frame. Use the driving runs for performance comparisons.</p></details></section>
 <section id="queue"><h2>Roof review</h2><p id="pending"></p><details><summary>How the reconstruction works</summary><p>Surveyed heights and footprints → local profiles → façade proportions, balcony depth and colour → packaged game tiles. The build also assigns mapped shops to unambiguous walls. A separate photo review checks proposed roof changes before collision and both building models use the corrected height.</p><p>Each local profile uses at least five building height samples. Only cells with multiple colour references influence the palette. The map shows available profiles. Individual landmarks and existing custom façades keep their authored design. Only <span id="colours"></span> cells have enough independent colour samples to influence nearby façades.</p></details><details><summary>All flagged buildings</summary><div class="scroll"><table><thead><tr><th>OSM / survey ID</th><th>Tile</th><th>Height (m)</th><th>Reason</th></tr></thead><tbody id="flags"></tbody></table></div></details></section>
 <script>
-const {rows,cells,geo,tests}=/*DATA*/;
+const {rows,cells,geo,tests,testNote}=/*DATA*/;
 const $=id=>document.getElementById(id), fmt=n=>n.toLocaleString('en-US');
 const summary=geo.summary;
 $('colours').textContent=cells.filter(c=>c[3]).length;
@@ -55,7 +55,7 @@ rows.forEach((r,i)=>{
  const btn=document.createElement('button');btn.textContent=r.name;btn.onclick=go;$('list').append(btn);
  $('choice').add(new Option(r.name,i));
 });
-for(const [id,label] of [['ro20','Corner'],['zs14','Balconies'],['pt26','Trees'],['zs10','Missing walls']]){
+for(const [id,label] of [['ro20','Corner'],['zs14','Balconies'],['pt26','Trees'],['zs10','Lane walls'],['ce04','Cafés'],['ve22','Cassaro']]){
  const i=rows.findIndex(r=>r.id===id);if(i<0)continue;
  const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>{show(i);$('views').scrollIntoView()};$('picks').append(btn);
 }
@@ -66,6 +66,7 @@ $('slider').oninput=e=>e.target.parentNode.style.setProperty('--split',e.target.
 function add(id,items){const tr=$(id).insertRow();for(const s of items)tr.insertCell().textContent=s}
 $('order').textContent=tests[0]?.[3]?'Staging → local → staging repeat.':'Staging → local.';
 for(const [name,...runs] of tests)add('runs',[name,...runs[0].map((_,i)=>runs.map(r=>r[i]).join(' → '))]);
+$('testNote').textContent=testNote;
 const watch=tests.filter(([,a,b])=>b[0]<a[0]-1||b[1]>a[1]+2||b[2]>a[2]+5||b[3]>a[3]+1).map(t=>t[0]);
 $('headline').textContent=tests.length ? tests.length+' driving tests · '+watch.length+' flagged against first baseline' : 'Benchmarks pending';
 $('result').textContent=tests.length?(watch.length?'Recheck '+watch.join(', ')+' on mobile.':'No large drops in this run. Verify on a physical phone before release.'):'Waiting for the matched run.';

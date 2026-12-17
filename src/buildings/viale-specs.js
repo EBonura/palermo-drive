@@ -66,3 +66,37 @@ specs.w81110090 = { ...house('#d2bea0'), g0:3, bay:3.05, grime:.28, corn:.22 };
 specs.w81110219 = { ...house('#c7b799'), g0:3, bay:3.25, grime:.3, corn:.18 };
 specs.w81110209 = { style:'low', col:'#d6cab1', grime:.3, bay:3.2,
   bl:{ ground:['g_door2','g_win','g_win','g_door2'] } };
+
+// Maqueda, both sides of the Quattro Canti, and the Cassaro. Bay
+// widths and heights are estimates. Face IDs refer to the uncut OSM
+// outline. The narrow ironwork stacks and shades follow the street side
+// only so courtyards don't acquire shop awnings.
+function pedestrianFront(col, floors, edge, bays, ground, cloth, balconyRuns, g0=4.2) {
+  return {style:'n19', col, floors, g0, grime:.17, stone:false, rail:'rail_a',
+    walls:{[edge]:{bays, bl:{ground}, cloth,
+      bal:balconyRuns.map(([a,b,last,depth])=>({
+        k:[a,b], f:[1,last], run:b-a>1, dp:depth, rail:'rail_a'
+      }))}}};
+}
+// Mapillary 835577393764395. Red shop canvas opposite shuttered bays.
+specs.w279881871 = pedestrianFront('#e2dbce',4,2,4,
+  ['g_shop_s','g_bar','g_shop_o','g_portone'],[null,'#8a2237','#8a2237',null],
+  [[0,1,3,.74],[1,3,1,.94],[3,4,3,.68]]);
+specs.w279887030 = pedestrianFront('#b9ad98',4,5,7,
+  ['g_shop_s','g_shop_s','g_door2','g_shop_o','g_bottega','g_portone','g_win'],
+  [null,null,null,'#ce9b49','#f1d398',null,null],
+  [[1,2,3,.69],[3,4,3,.76],[4,5,3,.76],[5,6,2,.64]]);
+// Mapillary 580597646443503. Timber door beside the cafés.
+specs.w279881829 = pedestrianFront('#e2dacc',5,1,5,
+  ['g_portone','g_shop_o','g_bottega','g_door2','g_portone'],
+  [null,'#314841','#e4d4ae',null,null],
+  [[0,1,3,.68],[1,4,1,.92],[4,5,3,.68]]);
+// Mapillary 1022715601812472. Glazed bays and long stacked balconies
+// facing the high tables along the north pavement.
+specs.w563955263 = pedestrianFront('#e2dbce',5,0,12,
+  ['g_shop_o','g_bar','og_shop','g_portone','g_shop_s','g_farm'],
+  [null,null,'#34383a',null,null,null],
+  [[0,3,3,.95],[3,6,2,1.05],[6,9,3,.98],[9,12,2,.98]],4.8);
+specs.w279888330 = pedestrianFront('#c5bbaa',5,4,5,
+  ['g_shop_s','og_shop','g_bottega','g_shop_o','g_shop_s'],[],
+  [[0,2,3,.85],[2,5,3,.88]]);

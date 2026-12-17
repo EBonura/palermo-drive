@@ -1125,7 +1125,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         }
         // Near-cell additions only. Hash the house independently so turning
         // detail on never changes the ground-floor layout or the next house.
-        if (DET && CASSARO && kind === 'street' && !rec && !W.bl && !S.church &&
+        if (DET && CASSARO && kind === 'street' && !rec && (!W.bl || W.cloth) && !S.church &&
             !W.canopy && stack === undefined && nUp > 0 && bw >= 2.45) {
           const seed = hh(ax * .78, az * .63);
           // Overhanging coping, with a deeply shaded return below the lip.
@@ -1164,13 +1164,15 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           let bay = 0;
           for (const run of runs) {
             const start = bay; bay += run.n;
-            if (!SHOP_REVEALS.has(run.lay) || hh(ax+start*.97,az+2) > .82) continue;
+            // Authored bays read from the pavement, in reverse mesh order.
+            const fabric = W.cloth?.[nb-1-start];
+            if (W.cloth ? !fabric : !SHOP_REVEALS.has(run.lay) || hh(ax+start*.97,az+2) > .82) continue;
             const a = bt(start)+.21/len, b = bt(bay)-.21/len;
             const y = yg-.17;
             if (y-Math.max(foot0,foot1)<2.98 || pubSign((a+b)/2,y,(b-a)*len*.5)) continue;
             const x = ax+dx*a, z = az+dz*a, X = ax+dx*b, Z = az+dz*b;
             const d = 1.15+seed*.4, rx = nx*d, rz = nz*d;
-            const cloth = maqueda && mz > 225 && mz < 241 && nx > 0 ? CENTRO_PLASTER[0] : SHADES[(Math.floor(seed*SHADES.length)+start)%SHADES.length];
+            const cloth = fabric ? C(fabric) : maqueda && mz > 225 && mz < 241 && nx > 0 ? CENTRO_PLASTER[0] : SHADES[(Math.floor(seed*SHADES.length)+start)%SHADES.length];
             const sign = SHOP_SIGNS[run.lay];
             if (sign) {
               const px = x-ux*.12, pz = z-uz*.12;
@@ -1179,9 +1181,10 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
               dbuf.panel(ex,ez,px,pz,y-.69,y+.11,1,1,.92,1,-ux,-uz,L[sign],white);
             }
             const point = (t,v) => [x+(X-x)*t+rx*v,y-.48*v,z+(Z-z)*t+rz*v,t,v,.64+.36*v];
-            for (let j=0; j<6; j++) {
+            const panels = fabric ? 1 : 6;
+            for (let j=0; j<panels; j++) {
               const C = j%2 ? HEM : cloth;
-              const A=point(j/6,0), Bq=point((j+1)/6,0), D=point(j/6,1), F=point((j+1)/6,1);
+              const A=point(j/panels,0), Bq=point((j+1)/panels,0), D=point(j/panels,1), F=point((j+1)/panels,1);
               dbuf.q(A,Bq,F,D,nx*.36,.93,nz*.36,L.canvas_stripe,C);
               dbuf.q(A,Bq,F,D,-nx*.36,-.93,-nz*.36,L.canvas_stripe,C);
               dbuf.panel(D[0],D[2],F[0],F[2],y-.71,y-.48,1,1,.78,1,nx,nz,L.canvas_stripe,C);

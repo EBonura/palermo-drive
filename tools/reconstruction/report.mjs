@@ -43,6 +43,8 @@ if(process.argv.includes('--local-pair')){
     .replaceAll('unchanged staging build','unchanged baseline')
     .replaceAll('Reveal staging','Reveal previous build');
 }
-const json=JSON.stringify({rows,cells,geo,tests}).replaceAll('<','\\u003c');
+const testNote=fs.existsSync(path.join(results,'test-note.txt'))
+  ? fs.readFileSync(path.join(results,'test-note.txt'),'utf8').trim() : '';
+const json=JSON.stringify({rows,cells,geo,tests,testNote}).replaceAll('<','\\u003c');
 fs.writeFileSync(path.join(dir,'index.html'),template.replace('/*DATA*/',()=>json));
 console.log(rows.length,'paired views,',tests.length,'drives');

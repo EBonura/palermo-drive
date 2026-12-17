@@ -4,13 +4,16 @@ import { cemCleared } from './cemetery-props.js';   // the grave fields and cypr
 // Ground the generic trees of src/props/props.js keep clear of: [x, z, radius] in metres. A landmark that is a tree itself (the strangler figs of the Villa Garibaldi, src/landmarks/lmc-g.js)
 // is the one tree there; the generic lumps under its crown only hide its aerial roots. The bollards that src/props/props.js sets along the edges of pavements keep clear of them too.
 export const TREE_CLEAR = [
-  // Via Villagrazia to Via Altofonte, Mapillary 160753756050074.
-  // The pavement runs directly along the balconies, without a tree row.
-  [-2845,4730,11], [-2852,4744,11], [-2859,4758,11], [-2866,4772,11],
   [648, -224, 24],   // the giant fig, crown about 40 m wide
   [704, -168, 16],   // and the second one
   [279.5, 526.8, 3.6],   // the mouth of the Arco di Cutò (src/landmarks/lmc-cuto.js): the OSM palm of the palace courtyard is mapped 4 m out in the street, and the bollards would stand across the way in
   [-1767, -4038, 4.5],   // where the access road of the Stadio Renzo Barbera (the way in to its main entrance, src/landmarks/lmc-a.js) crosses the pavement of Viale del Fante
+  // Via Villagrazia to Via Altofonte, Mapillary 160753756050074.
+  // The pavement runs directly along the balconies, without a tree row.
+  [-2845,4730,11], [-2852,4744,11], [-2859,4758,11], [-2866,4772,11],
+  // Maqueda south, photograph 835577393764395. Keep the café
+  // frontage clear of procedural palms, preserving the courtyard behind.
+  [128.6,231.2,5.1], [134.4,242.6,5.4],
   [773.6, 152.8, 13], [780.7, 162.5, 14],   // the dancehall's stage and dance floor on the lawn of Piazza Magione (src/streetlife/dancehall.js SPOT): kept open for the Shakalab nights
   // North tip of the southern mole (Esri World Imagery z18/101000/140809
   // and 101001/140809): rock armour beside the sea wall. Four canopy
@@ -41,4 +44,7 @@ export const treeCleared = (x, z) => treeClearedBase(x, z) || cemCleared(x, z); 
 // Ground the 2D weeds of src/props/props.js keep off as well (the canes at the foot of a wall, the tufts of the lots): [x, z, radius]. A landmark that draws tended ground adds its circles
 // (the stage, the pit and the stand of the Teatro di Verdura, src/landmarks/lmc-verdura.js). The weeds take no random numbers, so nothing else moves.
 export const WEED_CLEAR = mole.slice();
+// Regularly swept pedestrian pavements. Leave the planted troughs.
+for (let z=211;z<=273;z+=9) WEED_CLEAR.push([15.7+.51*z,z,8]);
+for (let z=-336;z<=-270;z+=9) WEED_CLEAR.push([15.7+.51*z,z,8]);
 export const weedCleared = (x, z) => inAny(WEED_CLEAR, x, z);
