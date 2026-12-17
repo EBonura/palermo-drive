@@ -1,3 +1,4 @@
+import { setCrest } from '../walls/clearance.js';
 // The three street markets (Ballaro, the Vucciria around Piazza Caracciolo and Garraffello, the Capo along Via Sant'Agostino) as living markets: lines of stalls
 // along the real streets (src/streetlife/markets-data.js, laid out by tools/make_markets.py from the baked tiles), each with a striped awning or a tarp on poles, crates of
 // fruit, vegetables, fish on ice, hams and cheeses, sacks of olives and spices, a few strings of bulbs, and the vendors standing behind the tables (the crowd's own
@@ -27,7 +28,7 @@ const VEND = ['fruttivendolo', 'vendor', 'pescivendolo', 'macellaio', 'vendor2']
 const NEAR_V = 62, FAR_V = 82, MAX_V = 36;                                     // vendors exist for stalls within NEAR_V of the camera (up to MAX_V at once)
 const TARP_TINT = ['#2a6aa8', '#3a7a40', '#e8e4da', '#b8742a'].map(C); const NO_TINT = new THREE.Color(1, 1, 1);
 const THR_STALL = 3.0, THR_CRATES = 1.6;   // closing speed (m/s) from which a stall, or the pile of crates beside it, breaks (a fence panel 3.0, a bench 3.5, a crate 1.2); slower they are walls
-const LOSS = 0.3;                          // share of the closing speed the lapa gives up to a stall it smashes (a fence panel 0.22, a garden wall 0.38): it goes on through
+const LOSS = 0.16;                          // share of the closing speed the lapa gives up to a stall it smashes (a fence panel 0.22, a garden wall 0.38): it goes on through
 const WRECK = 64;                          // pieces of each kind and part the wreck meshes keep (the oldest is recycled)
 const FAR = [1e7, 1e7, 1e7, 1e7];          // where a wall segment that is not in play sits (as the fences do)
 const NONE = new THREE.Vector3(0, 0, 0);
@@ -90,7 +91,11 @@ export function createMarkets(env) {
   const place = (mk) => {   // matrices from the stalls' ground heights (re-done when the market comes into range, the tiles' fine heights may arrive a moment later)
     // The table, bulbs and canopy share a footprint. Query terrain once per
     // intact stall, keeping the offset crate and detached pieces independent.
-    for (let i=0;i<mk.n;i++) if (!(mk.dead[i]&1)) mk.y[i]=groundY(mk.S[i][0],mk.S[i][1]);
+    for (let i=0;i<mk.n;i++) if (mk.dead[i]!==3) mk.y[i]=groundY(mk.S[i][0],mk.S[i][1]);
+    for (const e of mk.ent) if(!e.gone) {
+      const top=mk.y[e.i]+(e.part===1?2.65:.95);
+      for(const seg of e.segs)setCrest(seg,top,top);
+    }
     for (const im of mk.meshes) {
       const list = im.userData.list, isCr = im.geometry === geos.crates, isBody = im.userData.part === 'body';
       for (let k = 0; k < list.length; k++) {
@@ -154,7 +159,7 @@ export function createMarkets(env) {
   const chain = hooks.breakFence;   // the fences' hook (src/walls/fences.js): the lapa asks it about any wall segment that carries a piece (seg.fn)
   hooks.breakFence = (seg, vs, nx, nz, car) => {
     const e = seg.fn; if (!e || !e.mk) return chain ? chain(seg, vs, nx, nz, car) : false;
-    if (e.gone || vs < e.thr) return false;
+    if (e.gone || Math.max(vs,.45*Math.hypot(car.vx,car.vz)) < e.thr) return false;
     smash(e, vs, nx, nz, car); return true;
   };
 

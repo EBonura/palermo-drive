@@ -1080,7 +1080,7 @@ placeAt(0, 0);
   if (q.has('clean')) { const st = document.createElement('style'); st.textContent = 'body > :not(#view) { visibility: hidden !important; }'; document.head.appendChild(st); }
 }
 const signageParams = new URLSearchParams(location.search);
-const signage = createSignageEngine({ scene, world, car, groundY, raisedMask, curb: CURB,
+const signage = createSignageEngine({ registerSigns: propsApi.registerSigns, scene, world, car, groundY, raisedMask, curb: CURB,
   preview: signageParams.has('signagePreview'), showStats: signageParams.has('signageStats'),
   vertical: signageParams.get('signageVertical') !== 'off', bays: signageParams.get('signageBays') !== 'off',
   controls: signageParams.get('signageControls') !== 'off' });

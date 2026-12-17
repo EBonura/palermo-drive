@@ -1,3 +1,5 @@
+import { breakable, edge } from '../walls/breakables.js';
+import { setCrest } from '../walls/clearance.js';
 // Direction signs on the fast roads (tools/expressway_signs.py reads the OSM `destination` tags of the motorway and slip road ways into src/roads/expressway-signs.js).
 // A green roadside board on two posts near the start of a slip road that has a destination, and an overhead gantry over a carriageway whose way has `destination:lanes` (or a
 // destination), a panel per run of lanes with the same text. Place names and refs are OSM's; the sizes, colours and heights are design values. One merged mesh per tile on one shared
@@ -54,6 +56,7 @@ export function buildSigns(data) {
     }
     return best;
   };
+  const exits=[];
   let nb = 0;
   for (const s of mine) {
     const found = roadAt(s.x, s.z, s.k === 'x'); if (!found) continue;
@@ -61,8 +64,12 @@ export function buildSigns(data) {
     if (s.k === 'x') {   // a roadside exit sign, right of the slip road
       const e = probeEdge(mask, s.x, s.z, rx, rz, found.hw) + 1.6, cx = s.x + rx * e, cz = s.z + rz * e, g = groundY(cx, cz);
       const names = s.t, refs = s.r, w = names.some(n => n.length > 12) ? 3.2 : 2.5, h = 0.55 + 0.42 * (names.length + (refs.length ? 0.8 : 0));
+      const f=breakable('exit',g,3.5), start=P.length/3;
+      f.x=cx; f.z=cz;
       board(cx, cz, tx, tz, w, g + 1.7, g + 1.7 + h, s);
-      for (const sd of [-1, 1]) { const px = cx + rx * sd * (w / 2 - 0.3), pz = cz + rz * sd * (w / 2 - 0.3); box(px, pz, tx, tz, rx, rz, 0.06, 0.06, g - 0.1, g + 1.7 + h); wall(px, pz, rx, rz, 0.12); }
+      for (const sd of [-1, 1]) { const px = cx + rx * sd * (w / 2 - 0.3), pz = cz + rz * sd * (w / 2 - 0.3); box(px, pz, tx, tz, rx, rz, 0.06, 0.06, g - 0.1, g + 1.7 + h); segs.push(edge(f,px-rx*.12,pz-rz*.12,px+rx*.12,pz+rz*.12,1.7+h)); }
+      f.ranges.push({start,count:P.length/3-start});
+      exits.push(f);
       nb++;
     } else {   // a gantry over the carriageway
       const eL = probeEdge(mask, s.x, s.z, -rx, -rz, found.hw) + 1.3, eR = probeEdge(mask, s.x, s.z, rx, rz, found.hw) + 1.3;
@@ -88,6 +95,7 @@ export function buildSigns(data) {
         box(px,pz,tx,tz,rx,rz,.27,.24,g+.44,g+.56,'beam');
         box(px,pz,tx,tz,rx,rz,.26,.26,top-.62,top-.43,'beam');
         wall(px,pz,rx,rz,.30);
+        setCrest(segs.at(-1),top,top);
       }
       box(s.x + rx * (eR - eL) / 2, s.z + rz * (eR - eL) / 2, tx, tz, rx, rz, 0.25, (eL + eR) / 2 + 0.3, top - 0.45, top, 'beam');   // the beam
       nb++;
@@ -97,7 +105,8 @@ export function buildSigns(data) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
   geo.setIndex(I); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  for(const f of exits)f.ranges[0].geometry=geo;
   const m = new THREE.Mesh(geo, atlas().mat); m.name = 'direction_signs'; m.castShadow = true; m.receiveShadow = true;
   const g = new THREE.Group(); g.add(m); g.userData.tris = I.length / 3; g.userData.signs = nb;
-  return { group: g, segs };
+  return { group: g, segs, exits };
 }

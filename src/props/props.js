@@ -1677,9 +1677,11 @@ const SPECS = {
   utility_pole: { kind: 'bend', c: [[0, 0, 0.2]], thr: 10, tilt: 0.7, H: 9.4 },   // a pole of the power line: heavier than a lamp; the wires stay where they are
   signal: { kind: 'bend', c: [[0, 0, 0.2]], thr: 6.5, tilt: 1.1, H: 3.5 },
   signal_arm: { kind: 'bend', c: [[0, 0, 0.25]], thr: 8, tilt: 0.95, H: 5.5 },   // the mast arm: a taller, heavier pole
-  bollard: { kind: 'bend', c: [[0, 0, 0.13]], thr: 3, tilt: 1.5, H: 0.8 },
+  bollard: { kind: 'bend', c: [[0, 0, 0.13]], thr: 2.4, drag: .08, tilt: 1.5, H: 0.8 },
+  traffic_sign: {kind:'bend', c:[[0,0,.10]], thr:1.3, tilt:1.54, H:3, drag:.045},
+  cassaro_menu: {kind:'object', c:[[0,0,.31]], thr:.7, m:.12, he:[.3,.52,.26], hc:.52, ghost:true},
   busstop: { kind: 'bend', c: [[0, 0, 0.12]], thr: 1.5, drag: .06, fly: 5, m: 0.22, he: [0.25, 1.35, 0.25], hc: 1.35, ghost: true, tilt: 1.0, H: 2.7 },   // a sign on a thin pole: light
-  bench: { kind: 'object', c: [[-0.7, 0, 0.32], [0.7, 0, 0.32]], thr: 3.5, m: 1.0, he: [0.9, 0.45, 0.25], hc: 0.45, ghost: true },
+  bench: { kind: 'object', c: [[-0.7, 0, 0.32], [0.7, 0, 0.32]], thr: 2.3, m: 1.0, he: [0.9, 0.45, 0.25], hc: 0.45, ghost: true },
   stall_table: { kind: 'object', c: [[-0.65, 0, 0.5], [0.65, 0, 0.5]], thr: 2.5, m: 0.8, he: [0.9, 0.45, 0.5], hc: 0.45, ghost: true },
   cafe_set: { kind: 'object', c: [[0, 0, 0.55]], thr: 2.2, m: 0.6, he: [0.7, 0.45, 0.7], hc: 0.45, ghost: true },     // table and wooden chairs
   cassaro_high: { kind: 'object', c: [[0,0,.55]], thr:2.2, m:.6, he:[.78,.55,.32], hc:.55, ghost:true },
@@ -1707,7 +1709,7 @@ const SPECS = {
   macchia: { kind: 'soft', c: [[0, 0, 0.8]], thr: 2.5, H: 1.2, crown: 1.1 },   // wild scrub: driven through like a bush
   hedge: { kind: 'hedge', c: [[-1.0, 0, 0.5], [0, 0, 0.5], [1.0, 0, 0.5]], thr: 1.8, H: 1.1, crown: 1.5 },   // a clipped hedge block (the Libertà ones): bursts into leaves and clumps above 1.8 m/s (effective, see src/walls/fences.js) and leaves a gap for the session
   fountain: { kind: 'solid', c: [[0, 0, 1.6]] },
-  smk_totem: { kind: 'bend', thr: 3, tilt: 1.48, H: 3, drag: .12, c: [[-0.9, 0, 0.2], [0.9, 0, 0.2]] },
+  smk_totem: { kind: 'bend', thr: 3, tilt: 1.48, H: 5.4, drag: .12, c: [[-0.9, 0, 0.2], [0.9, 0, 0.2]] },
   // rubbish: soft things burst into debris, loose junk is launched like a light prop
   bags: { kind: 'bags', c: [[0, 0, 0.55]], thr: 0.9, n: 3, slow: 0.03 },
   bag_pile0: { kind: 'bags', c: [[0, 0, 0.75]], thr: 0.9, n: 3, slow: 0.03 },
@@ -1719,6 +1721,9 @@ const SPECS = {
   mega2: { kind: 'bags', c: [[0, 1.0, 1.5]], thr: 0.9, n: 16, slow: 0.14, mega: true, remain: 0.4 },
   mega_burnt0: { kind: 'bags', c: [[0, 1.0, 1.5]], thr: 0.9, n: 14, slow: 0.14, mega: true, remain: 0.5 },
   mega_burnt1: { kind: 'bags', c: [[0, 1.0, 1.5]], thr: 0.9, n: 14, slow: 0.14, mega: true, remain: 0.5 },
+  rubble0: {kind:'bits', c:[[0,0,.7]], thr:1.6, remain:.25, H:.55},
+  rubble1: {kind:'bits', c:[[0,0,1]], thr:1.6, remain:.3, H:.8},
+  rubble2: {kind:'bits', c:[[0,0,1.3]], thr:1.6, remain:.35, H:1.1},
   cardboard: { kind: 'board', c: [[0.1, 0.2, 0.75]], thr: 0.9 },
   litter0: { kind: 'bits', c: [[0, 0, 0.8]], thr: 1.6, bottles: 2 },
   litter1: { kind: 'bits', c: [[0, 0, 0.8]], thr: 1.6, bottles: 2 },
@@ -1738,7 +1743,7 @@ const MESH_R = { ficus: 9.5, plane: 6.5, plane_bare: 4.5, pine: 6.5, holm: 5.2, 
 const BASE_R = { ficus: 2.0, plane: 0.6, plane_bare: 0.6, pine: 0.5, holm: 0.7, jacaranda: 0.4, tree: 0.35, aleppo: 0.35, cypress: 0.35, orange: 0.3, palm_date_a: 0.55, palm_date_b: 0.6, palm_fan_a: 0.35, palm_fan_b: 0.35, palm_fan_c: 0.35 };
 const TREE_VARIANT = new Set(['plane', 'plane_bare', 'pine', 'holm']);   // models with a second individual (name + '_b')
 const TREE_LIKE = new Set(['cypress', 'cypress_b', 'jacaranda', 'holm_b', 'plane_b', 'plane_bare_b', 'pine_b', 'ficus', 'tree', 'holm', 'orange', 'pine', 'plane', 'plane_bare', 'aleppo', 'palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_date_b']);
-const SCALE_R = new Set(['cypress', 'cypress_b', 'macchia', 'jacaranda', 'holm_b', 'plane_b', 'plane_bare_b', 'pine_b', 'shrub', 'ficus', 'tree', 'holm', 'orange', 'pine', 'plane', 'plane_bare', 'aleppo', 'palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_date_b']);
+const SCALE_R = new Set(['rubble0','rubble1','rubble2','cypress', 'cypress_b', 'macchia', 'jacaranda', 'holm_b', 'plane_b', 'plane_bare_b', 'pine_b', 'shrub', 'ficus', 'tree', 'holm', 'orange', 'pine', 'plane', 'plane_bare', 'aleppo', 'palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_date_b']);
 
 
 for (const sp of Object.values(SPECS)) {
@@ -1855,9 +1860,41 @@ function makePhysics(env) {
     e[12] = c.x; e[13] = gy(c.x, c.z) + c.fl.y; e[14] = c.z; e[15] = 1;
     return m;
   }
+  // The post, board and supplemental plates occupy different artwork
+  // batches. Apply one pivot at the foot of the post to all of them.
+  function writeInstance(c) {
+    // The totem face is part of the shop atlas. Follow the posts, including
+    // on reset, without allocating a mesh per shop.
+    if(c.label) {
+      const l=c.label, p=l.position;
+      if(!l.local) {
+        const inv=baseMatrix(c,mB).invert();
+        l.local=Array.from({length:8},(_,i)=>new THREE.Vector3().fromBufferAttribute(p,l.start+i).applyMatrix4(inv));
+      }
+      for(let i=0;i<8;i++) {
+        vA.copy(l.local[i]).applyMatrix4(mA);
+        p.setXYZ(l.start+i,vA.x,vA.y,vA.z);
+      }
+      p.addUpdateRange(3*l.start,24);
+      p.needsUpdate=true;
+    }
+    if (!c.panels) {
+      c.im.setMatrixAt(c.i,mA);
+      dirty.add(c.im);
+      return;
+    }
+    for (const panel of c.panels) {
+      const {mesh,index,sign,height} = panel;
+      mB.copy(mA).multiply(panelOffset.makeTranslation(0,height,0));
+      mB.scale(sA.set(sign.width,sign.height,sign.thickness));
+      mesh.setMatrixAt(index,mB);
+      dirty.add(mesh);
+    }
+  }
+  const panelOffset = new THREE.Matrix4();
   function poseInstance(c) {
     if (c.st === 0) baseMatrix(c, mA); else if (c.st === 'gone') goneMatrix(c, mA); else if (c.st === 'fall' || c.st === 'down') tiltMatrix(c, mA); else if (c.st === 'pfly') parkMatrix(c, mA); else flyMatrix(c, mA);
-    c.im.setMatrixAt(c.i, mA); dirty.add(c.im);
+    writeInstance(c);
   }
   const moved = new Set();
   const grow = c => { if (!moved.has(c.im)) { moved.add(c.im); c.im.boundingSphere.radius += 60; } dirty.add(c); };   // the mesh's culling sphere has to cover where the car may go
@@ -1884,7 +1921,9 @@ function makePhysics(env) {
     launch(c, nx, nz, vc, pc, sp.kind === 'scooter' ? SCOOT : undefined);
     gDel(c); if (!dyn.includes(c)) dyn.push(c); touch(c); stats.yeeted++;
     // player loses momentum
-    const dv = vc * (1 - mv * e) / (1 + mv), loss = vc - dv;
+    // Lightweight props cannot absorb the momentum of an entire vehicle,
+    // even when several cafe tables or bins are struck in one step.
+    const loss = vc * Math.min(sp.ghost ? .18 : 1, mv*(1+e)/(1+mv));
     pc.vx += nx * loss; pc.vz += nz * loss; pc.vf = pc.vx * Math.sin(pc.th) + pc.vz * Math.cos(pc.th);
     if (simT - lastShout > 1.2) { lastShout = simT; try { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: c.x, y: c.py || c.y0 + 1, z: c.z, follow: () => c.dead ? null : { x: c.x, y: c.py || c.y0 + 1, z: c.z } } })); } catch (err) { /* no events */ } }
   }
@@ -2038,6 +2077,7 @@ function makePhysics(env) {
   }
   function hit(pc, c, nx, nz, pen, arm) {
     const sp = c.sp, vc = -(pc.vx * nx + pc.vz * nz);
+    const impact = vc > 0 ? Math.max(vc, .45*Math.hypot(pc.vx,pc.vz)) : 0;
     const snd = name => sfx(name, clamp(0.35 + vc / 14, 0.35, 1.2));   // louder with the speed of the blow
     const clang = () => snd(METAL[c.model] || 'metal-sign');
     switch (sp.kind) {
@@ -2050,7 +2090,7 @@ function makePhysics(env) {
         break;
       case 'scooter':
         if (c.st === 0 && vc >= (sp.fly)) { clang(); yeet(c, nx, nz, vc, pc); return; }
-        if (c.st === 0 && vc >= sp.thr) {
+        if (c.st === 0 && impact >= sp.thr) {
           clang();
           // topple sideways, away from the side the lapa came from
           const rx = Math.cos(c.rot), rz = -Math.sin(c.rot), side = (nx * rx + nz * rz) > 0 ? -1 : 1;
@@ -2060,12 +2100,12 @@ function makePhysics(env) {
         break;
       case 'bin':
         if (c.st === 0 && sp.fly && vc >= sp.fly) { clang(); spawnBags(c, sp.bags, nx, nz, vc, pc); yeet(c, nx, nz, vc, pc); stats.tipped++; return; }   // hard enough: the whole bin goes
-        if (c.st === 0 && vc >= sp.thr) {
+        if (c.st === 0 && impact >= sp.thr) {
           clang(); startFall(c, nx, nz, vc, 1.57, { lift: 0.55, slide: 0.9 }); spawnBags(c, sp.bags, nx, nz, vc, pc); stats.tipped++; slow(pc, nx, nz, 0.12); return;
         }
         break;
       case 'bags': case 'board': case 'bits': case 'object':
-        if (c.st === 0 && vc >= sp.thr) { snd(sp.kind === 'bags' ? 'rustle' : 'tock'); junk(pc, c, nx, nz, vc); return; }
+        if (c.st === 0 && impact >= sp.thr) { snd(sp.kind === 'bags' ? 'rustle' : 'tock'); junk(pc, c, nx, nz, vc); return; }
         if (sp.kind !== 'object') return;    // soft: the lapa just drives through rubbish below the threshold
         break;
       case 'soft':   // a bush: through it, slowed, a puff of leaves
@@ -2083,7 +2123,6 @@ function makePhysics(env) {
         if (c.st === 0 && vc >= sp.thr) { snd('rustle'); startFall(c, nx, nz, vc, 1.5); spawnLeaves(c, -nx, -nz); stats.trees++; slow(pc, nx, nz, 0.4); return; }
         break;
       case 'bend': {
-        const impact = vc > 0 ? Math.max(vc, .45*Math.hypot(pc.vx,pc.vz)) : 0;
         if (c.st === 0 && sp.fly && vc >= sp.fly) { clang(); yeet(c, nx, nz, vc, pc); stats.bent++; return; }   // the light ones (signs on thin poles, the small bin) are torn out
         if (c.st === 0 && impact >= sp.thr) { clang(); startFall(c, nx, nz, impact, sp.tilt); stats.bent++; slow(pc, nx, nz, sp.drag ?? .18); return; }
         break;
@@ -2166,7 +2205,7 @@ function makePhysics(env) {
     if (c.st === 'rest' || c.st === 0 || c.gk !== undefined) gDel(c);
     c.st = 0; c.x = c.x0; c.z = c.z0; c.sp = SPECS[c.model]; c.circ = c.sp.c; gAdd(c);
     for (const k in DEB) for (const b of DEB[k].items) if (b.owner === c) { b.owner = null; b.rest = true; b.hidden = true; b.dirty = true; DEB[k].dirty = true; }
-    baseMatrix(c, mA); c.im.setMatrixAt(c.i, mA); dirty.add(c.im);
+    baseMatrix(c, mA); writeInstance(c);
   }
 
   function collidePlayer(pc, dt = 1 / 120) {
@@ -2197,7 +2236,7 @@ function makePhysics(env) {
             const wx = c.x + (ox * cr + oz * sr) * (c.st === 'rest' ? 0 : 1), wz = c.z + (-ox * sr + oz * cr) * (c.st === 'rest' ? 0 : 1);
             let nx = px - wx, nz = pz - wz, d = hyp2(nx, nz); const rs = PR + r;
             if (d >= rs) continue;
-            if (pc.flying && c.sp.H && pc.fy > gy(c.x,c.z) + c.sp.H*ss + .03) continue;
+            if (pc.flying && pc.fy > c.y0 + (c.sp.H ?? (c.sp.he ? c.sp.hc+c.sp.he[1] : 4))*ss + .03) continue;
             if (d < 1e-4) { nx = sn; nz = cs; d = 1e-4; } else { nx /= d; nz /= d; }
             const arm = a * (cs * nx - sn * nz);
             hit(pc, c, nx, nz, rs - d, arm);
@@ -2239,6 +2278,18 @@ function makePhysics(env) {
     }
   }
   // tiles bring and take their colliders (c.im is the tile's instanced mesh for that model and cell)
+  function registerSigns(entries) {
+    const list=[], sp=SPECS.traffic_sign;
+    for(const entry of entries) {
+      if(!entry.post || !entry.mesh)continue;
+      const {x,z,baseY:y,heading:rot,mesh:im,index:i}=entry;
+      const c={model:'traffic_sign',im,i,x,y,z,rot,s:1,x0:x,y0:y,z0:z,rot0:rot,
+        sp,circ:sp.c,st:0,panels:[entry]};
+      for(const plate of entry.plates || []) if(plate.mesh)c.panels.push(plate);
+      gAdd(c); nColl++; list.push(c);
+    }
+    if(list.length)return ()=>remove(list);
+  }
   function add(list, meshOf) {
     for (const c of list) {
       c.im = meshOf[c.model + '|' + c.key];
@@ -2399,7 +2450,7 @@ function makePhysics(env) {
       }
     }
   }
-  return { collidePlayer, stepLoose, sweep, watchParking, clearVehicles, collideFoot, debugFootNear, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel, solidWithin, fixedWithin };
+  return { registerSigns, collidePlayer, stepLoose, sweep, watchParking, clearVehicles, collideFoot, debugFootNear, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel, solidWithin, fixedWithin };
 }
 
 // ------------------------------------------------------------------ district tables (zones come from src/city/districts.js zoneAt)
@@ -3055,7 +3106,7 @@ function* generate(S, BUD) {
   // on the band, under the first floor's balconies. On a low hall: the band along the top of the wall and the sign on it, standing a little over the parapet. A car park beside it gets a totem at the
   // entrance. All of it is one merged mesh per tile on the sign atlas (res.smk), plus the totems' posts as props. Nothing here draws from the tile's random stream.
   {
-    const SP = [], SC = [], SU = [], SI = [], shops = [], fronts = [], totems = [], SK = 0.002;   // positions, colours, uvs (the atlas, or x -1: warm glow y, x -2: own-colour glow y)
+    const SP = [], SC = [], SU = [], SI = [], shops = [], fronts = [], totems = [], labels = [], SK = 0.002;   // positions, colours, uvs (the atlas, or x -1: warm glow y, x -2: own-colour glow y)
     const cellUv = k => { const c = k % SIGN_COLS, r = Math.floor(k / SIGN_COLS); return [(c + SK) / SIGN_COLS, (c + 1 - SK) / SIGN_COLS, 1 - (r + 1 - SK * 4) / (SIGN_ROWS+1), 1 - (r + SK * 4) / (SIGN_ROWS+1)]; };
     const sc3 = new THREE.Color();
     // a frame on a wall: origin (ox, oz), n out of the wall, r = the viewer's right (looking at the wall), y absolute
@@ -3163,13 +3214,20 @@ function* generate(S, BUD) {
       }
       if (!tb) continue;
       const fl = hyp2(tb.px - tb.x, tb.pz - tb.z) || 1, fx = (tb.px - tb.x) / fl, fz = (tb.pz - tb.z) / fl, ty = gy(tb.x, tb.z);
-      put('smk_totem', tb.x, ty, tb.z, Math.atan2(fx, fz)); occAdd(tb.x, tb.z, 1.2); totems.push(lot);
+      const prior=colls.length;
+      put('smk_totem', tb.x, ty, tb.z, Math.atan2(fx, fz));
+      if(colls.length===prior)continue;
+      const face={start:SP.length/3,local:null};
+      labels.push(face);
+      colls[prior].label=face;
+      occAdd(tb.x, tb.z, 1.2); totems.push(lot);
       for (const sd of [1, -1]) { const T = frame(tb.x, tb.z, fx * sd, fz * sd); quad(T(-1.6, ty + 4.5, 0.145), T(1.6, ty + 4.5, 0.145), T(1.6, ty + 5.3, 0.145), T(-1.6, ty + 5.3, 0.145), WHITE, cellUv(s.k)); }
     }
     if (SP.length) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(SC, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(SU, 2));
       g.setIndex(SI);
+      for(const label of labels)label.position=g.attributes.position;
       g.computeVertexNormals();
       res.smk = { geo: g, lamps: new Float32Array(shops), fronts };
     }
@@ -5387,9 +5445,9 @@ const FAR = { cassaro_high: 85, cassaro_menu: 140, bag_pile3: 180, mega0: 420, m
   signal: 350, signal_arm: 380, busstop: 300, bin_big: 380, panda: 130, punto: 130, smart: 130, van: 130, ape: 500, apetaxi: 500, lamp_pole: 650, utility_pole: 500, candelabra: 450, monument: 600, monument_s: 600, shelter: 350, fountain: 600,
   shrub: 350, macchia: 450, ficus: 1300, holm_b: 1100, jacaranda: 1000, tree: 1000, holm: 1100, orange: 800, pine: 1100, pine_b: 1100, plane: 1100, plane_b: 1100, plane_bare: 1100, plane_bare_b: 1100, aleppo: 1100, cypress: 1300, cypress_b: 1300, palm_fan_a: 1300, palm_fan_b: 1500, palm_fan_c: 1100, palm_date_a: 1100, palm_date_b: 1200,
   beach_umbrella: 420, sunbed: 220, kiosk: 450, hedge: 260 };
-SPECS.bollard_rw = { kind: 'bend', c: [[0, 0, 0.13]], thr: 5.5, tilt: 1.5, H: 0.9 }; METAL.bollard_rw = 'metal-pole'; FAR.bollard_rw = 280; SHADOW_D.bollard_rw = 60;
+SPECS.bollard_rw = { kind: 'bend', c: [[0, 0, 0.13]], thr: 2.4, drag: .08, tilt: 1.5, H: 0.9 }; METAL.bollard_rw = 'metal-pole'; FAR.bollard_rw = 280; SHADOW_D.bollard_rw = 60;
 for (let v = 0; v < 11; v++) {   // the Foro Italico paletti: the same as any bollard (thr, tilt, sound), a little shorter
-  SPECS['paletto' + v] = { kind: 'bend', c: [[0, 0, 0.16]], thr: 5.5, tilt: 1.5, H: 0.9 }; METAL['paletto' + v] = 'metal-pole'; FAR['paletto' + v] = 280; SHADOW_D['paletto' + v] = 60;
+  SPECS['paletto' + v] = { kind: 'bend', c: [[0, 0, 0.16]], thr: 2.4, drag: .08, tilt: 1.5, H: 0.9 }; METAL['paletto' + v] = 'metal-pole'; FAR['paletto' + v] = 280; SHADOW_D['paletto' + v] = 60;
 }
 // distance (m, from the camera to a cell's culling sphere) beyond which the trees and bushes of a cell are drawn in their far versions: in practice the cell you are in and the ones you touch keep the full ones
 const WHITE_IC = new THREE.Color(1, 1, 1);
@@ -5798,6 +5856,7 @@ export function buildProps(ctx) {
   if (location.search.includes('debug')) window.__fadeFreeze = FREEZE;
   const api = { beginFrame, pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, clearVehicles: phys.clearVehicles, fixedWithin: phys.fixedWithin, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/streetlife/markets.js
   api.grid = phys.grid;
+  api.registerSigns = phys.registerSigns;
   api.watchParking = phys.watchParking;
   if (location.search.includes('debug')) { window.__props = Object.assign(api, { jobs, phys }); window.__signals = { clock: signalClock, lamps, light: signalLight }; }
   return api;

@@ -247,6 +247,15 @@ export default function setup(X) {
   function range(f, mesh, start, end) {
     if (end>start) f.ranges.push({geometry:mesh.geometry, start, count:end-start});
   }
+  function cone(x,z,y,list,slot,deck=false) {
+    const b=slot.buf, start=b.nv;
+    b.box(x,z,y,.34,.03,.34,0,0x2a2826);
+    b.cone(x,z,y+.03,.15,.04,.68,0xffffff);
+    if (b.nv===start) return;
+    const f=piece(list,x,z,y,.12,0,.71,deck);
+    f.kind='cone'; f.thr=.15;
+    range(f,slot.mesh,start,b.nv);
+  }
   function write(site) {
     // Once the detailed terrain arrives we redraw in the same slot.
     const fallen = site.walls.map(w=>w.fn.gone ? [w.fn.dx,w.fn.dz] : null);
@@ -284,8 +293,8 @@ export default function setup(X) {
       range(sign,s.mesh,signStart,b.nv);
       // cones in front of the line, and two out in the road to lead into it
       const cs = [ln.aMin + 1.0, ln.aMin + span * 0.36, ln.aMin + span * 0.64, ln.aMax - 1.0];
-      for (const a of cs) { const x = wx(a, v + sd * 1.0), z = wz(a, v + sd * 1.0), y = gAt(a, v + sd * 1.0); b.box(x, z, y, 0.34, 0.03, 0.34, 0, 0x2a2826); b.cone(x, z, y + 0.03, 0.15, 0.04, 0.68, 0xffffff); }
-      for (const a of [-hw * 0.45, hw * 0.45]) { const vv = v + sd * 4.6, x = wx(a, vv), z = wz(a, vv), y = gAt(a, vv); b.box(x, z, y, 0.34, 0.03, 0.34, 0, 0x2a2826); b.cone(x, z, y + 0.03, 0.15, 0.04, 0.68, 0xffffff); }
+      for (const a of cs) { const x = wx(a, v + sd * 1.0), z = wz(a, v + sd * 1.0), y = gAt(a, v + sd * 1.0); cone(x,z,y,site.walls,s); }
+      for (const a of [-hw * 0.45, hw * 0.45]) { const vv = v + sd * 4.6, x = wx(a, vv), z = wz(a, vv), y = gAt(a, vv); cone(x,z,y,site.walls,s); }
     }
     // the works between the lines: an open trench (a dark floor, planks round it), the spoil beside it, a heap of rubble, two lengths of pipe
     const tw = Math.min(hw * 1.0, 4.6), tl = 3.0, ac = -hw * 0.22, tY = gAt(ac, 0); site.ac = ac; site.tw = tw; site.tl = tl;
@@ -558,7 +567,7 @@ export default function setup(X) {
       // cones from the kerb into the taper, on the road before the deck
       for (let s = -CL_CONES; s < 0; s += 3.4) {
         const o = clOff(d, s); clAt(d, s, P); const x = P.x + P.rx * o, z = P.z + P.rz * o, y = yAt(x, z, false);
-        frame(P.dx, P.dz); b.box(x, z, y, 0.34, 0.03, 0.34, 0, 0x2a2826); b.cone(x, z, y + 0.03, 0.15, 0.04, 0.68, 0xffffff);
+        frame(P.dx, P.dz); cone(x,z,y,cl.segs,cl);
       }
       // the barriers along the closure line, red and white by turns, a lamp on every fourth
       let i = 0;
@@ -594,7 +603,7 @@ export default function setup(X) {
         const kind = Math.floor(rr(0, 3));
         if (kind === 0) for (let k = 0; k < 10; k++) { const a = rr(-1.4, 1.4), v = oc + rr(-0.9, 0.9), x = P.x + P.dx * a + P.rx * v, z = P.z + P.dz * a + P.rz * v, h = 0.1 + rr(0, 0.32 * (1 - Math.abs(a) / 1.6)), s2 = 0.2 + rr(0, 0.34); b.box(x, z, yAt(x, z, true), s2, h, s2 * rr(0.7, 1.3), rr(0, 3), [0x8a8782, 0x9b6a52, 0x6f6c68, 0xb7b0a2, 0x7e5a46][k % 5]); }
         else if (kind === 1) for (let k = 0; k < 3; k++) { const v = oc - 0.5 + k * 0.32, x = P.x + P.rx * v, z = P.z + P.rz * v; b.box(x, z, yAt(x, z, true) + (k === 1 ? 0.28 : 0), 2.4, 0.28, 0.28, 0.04 * (k - 1), 0xd5701c); }
-        else for (let k = 0; k < 3; k++) { const a = (k - 1) * 1.6, x = P.x + P.dx * a + P.rx * oc, z = P.z + P.dz * a + P.rz * oc, y = yAt(x, z, true); b.box(x, z, y, 0.34, 0.03, 0.34, 0, 0x2a2826); b.cone(x, z, y + 0.03, 0.15, 0.04, 0.68, 0xffffff); }
+        else for (let k = 0; k < 3; k++) { const a = (k - 1) * 1.6, x = P.x + P.dx * a + P.rx * oc, z = P.z + P.dz * a + P.rz * oc, y = yAt(x, z, true); cone(x,z,y,cl.segs,cl,true); }
       }
     }
     publish({ buf: b, lamps: L, mesh: cl.mesh, lampMesh: cl.lampMesh }); cl.lampMesh.visible = X.isDark();

@@ -38,7 +38,7 @@ function geometryKey(sign, post) { return `${sign.shape}|${sign.graphic}|${post 
  * Owns static, tile-scoped road-sign batches. The renderer never creates one Object3D per sign:
  * each tile uses one InstancedMesh per shape/artwork/mount. Posts share their board draw.
  */
-export function createSignageEngine({ scene, world, car, groundY, raisedMask = () => false, curb = 0.15,
+export function createSignageEngine({ scene, world, car, groundY, registerSigns, raisedMask = () => false, curb = 0.15,
   preview = false, showStats = false, vertical = true, bays = true, controls = true } = {}) {
   if (!scene || !world || typeof groundY !== 'function') throw new TypeError('SignageEngine requires scene, world and groundY');
   let texture = null, regions = null, boardMaterial = null;
@@ -95,6 +95,7 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
         scale.set(sign.width, sign.height, sign.thickness);
         matrix.compose(position, rotation, scale);
         mesh.setMatrixAt(i, matrix);
+        if (registerSigns) { entry.mesh=mesh; entry.index=i; entry.height ??= SIGN_HEIGHT; }
       }
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();
@@ -125,12 +126,15 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
       if (!Number.isFinite(baseY) || (item.mount !== 'wall' && Number.isFinite(world.roofAt?.(x, z))) ||
           Number.isFinite(topY(x, z))) { stats.skipped++; continue; }
       if (item.oid != null) seen.add(item.oid);
-      entries.push({ sign, x, z, heading, baseY, post: item.mount !== 'wall' });
+      const main={sign,x,z,heading,baseY,post:item.mount!=='wall'};
+      entries.push(main);
       let panelTop = SIGN_HEIGHT - sign.height / 2 - 0.06;
       for (const id of Array.isArray(item.panels) ? item.panels.slice(0, 3) : []) {
         const panel = resolveSign({ ...item, sid: id });
         if (panel?.category !== 'supplementary') continue;
-        entries.push({ sign: panel, x, z, heading, baseY, height: panelTop - panel.height / 2, post: false });
+        const plate={sign:panel,x,z,heading,baseY,height:panelTop-panel.height/2,post:false};
+        (main.plates ||= []).push(plate);
+        entries.push(plate);
         panelTop -= panel.height + 0.05;
       }
     }
@@ -221,7 +225,7 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
     for (const { sign } of entries) categories[sign.category] = (categories[sign.category] || 0) + 1;
     const bayCount = paint.count;
     scene.add(group);
-    tiles.set(tile.k, { group, count: entries.length, inferred, bayCount, kerbBays: paint.official,
+    tiles.set(tile.k, { group, release:registerSigns?.(entries), count: entries.length, inferred, bayCount, kerbBays: paint.official,
       controlCount: control.count, laneCount, cycleSymbols: cyclePaths.count, categories });
     stats.tiles = tiles.size; stats.placed += entries.length; stats.inferred += inferred; stats.bays += bayCount;
     stats.kerbBays += paint.official;
@@ -234,6 +238,7 @@ export function createSignageEngine({ scene, world, car, groundY, raisedMask = (
     const job = building.get(tile?.k); if (job) job.cancel = true;
     const batch = tiles.get(tile?.k);
     if (!batch) return;
+    batch.release?.();
     tiles.delete(tile.k); stats.tiles = tiles.size; stats.placed -= batch.count;
     stats.inferred -= batch.inferred; stats.bays -= batch.bayCount;
     stats.kerbBays -= batch.kerbBays;

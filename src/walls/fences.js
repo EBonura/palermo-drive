@@ -1,4 +1,4 @@
-import { strike, tickBreakables } from './breakables.js';
+import { strike, tickBreakables, detach } from './breakables.js';
 import { openGates } from '../walls/gate-openings.js';
 import { setCrest } from './clearance.js';
 // Walls and fences of the world tiles (tile.fences from tools/fences.py: OSM barrier ways and the Regione Siciliana CTR walls).
@@ -259,7 +259,7 @@ function breakFence(seg, vs, nx, nz, car) {
   if (eff < (f.thr || BREAK_SPEED)) return false;
   if (f.edges) {
     strike(f, car, nx, nz, vs);
-    sfx(f.kind === 'cabin' ? 'crunch' : 'metal-rail', Math.min(1, .35 + vs/14));
+    sfx(f.kind === 'cabin' ? 'crunch' : f.kind === 'cone' ? 'tock' : 'metal-rail', Math.min(1, .35 + vs/14));
     return true;
   }
   const vsIn = vs; vs = Math.max(vs, eff * 0.8);   // the debris flies as if hit at about the effective speed
@@ -616,7 +616,11 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
     }
     m.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere()); group.add(m);
   }
-  if (signs) { group.add(signs.group); for (const q of signs.segs) addSeg(q[0], q[1], q[2], q[3], null); }
+  if (signs) {
+    group.add(signs.group);
+    if(signs.exits.length)exitBoards.set(key, signs.exits);
+    for(const q of signs.segs) wallGrid.addSeg(tk,q,q[0],q[1],q[2],q[3]);
+  }
   group.userData.tris = (wall.indices.length / 3) + panels.length * 6 + (signs ? signs.group.userData.tris : 0);
   group.userData.panels = nPanels + nRail;
   totals.breakM += nBreak; totals.solidM += nSolid;
@@ -624,5 +628,10 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
 }
 const totals = { breakM: 0, solidM: 0 };
 
-export function dropFences(key) { if (wallGrid) wallGrid.removeTile('f' + key); }
+const exitBoards = new Map();
+export function dropFences(key) {
+  if (wallGrid) wallGrid.removeTile('f' + key);
+  const exits=exitBoards.get(key);
+  if(exits) { for(const f of exits)detach(f); exitBoards.delete(key); }
+}
 export const fenceStats = () => ({ broken: broken.size, flying: flyers.length, breakableMetres: Math.round(totals.breakM), solidMetres: Math.round(totals.solidM) });

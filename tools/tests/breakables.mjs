@@ -12,11 +12,11 @@ function fixture(kind) {
     addUpdateRange(offset,count){assert.deepEqual([offset,count],[0,6])}
   };
   const geometry={attributes:{position:attr}, partIndex:new Uint16Array([0,1,0,1,2]), index:{array:new Uint16Array([2,1,0,1,0])}};
-  f.ranges.push({geometry,start:0,count:kind==='cabin'?4:2,indexed:kind==='cabin'});
+  f.ranges.push({geometry,start:0,count:kind==='exit'?4:2,indexed:kind==='exit'});
   return {f,s,attr};
 }
 
-for(const kind of ['cabin','works']){
+for(const kind of ['exit','works']){
   const {f,s,attr}=fixture(kind);
   assert(clearsVehicle(s,0,0,14.56));
   assert(!clearsVehicle(s,0,0,14.52));
