@@ -1,3 +1,4 @@
+import { wallShade } from './street-shade.js';
 import { dredgeDock } from './dock-ground.js';
 import { compactUnit16, compactIds } from '../render/compact.js';
 import { gridParts } from './terrain-parts.js';
@@ -256,13 +257,13 @@ export function terrainTask(p) {
       if (rdf) value.rda = compactIds(rda);
     }
   }
-  // Street generation reads only dens. terrcheck still compares all
+  // Street tint consumes one byte per cell. terrcheck still compares all
   // distance samples against the independent main-thread calculation.
   if (pool) {
-    if (pvf) value.pvf = { x0: pvf.x0, z0: pvf.z0, n: pvf.n, dens: pvf.dens };
+    if (pvf) value.pvf = { x0: pvf.x0, z0: pvf.z0, n: pvf.n, dens: pvf.dens, shade: wallShade(pvf) };
     value.rdf = null;
   }
-  return { value, transfer: [...(value.idx ? [value.idx] : []), ...(value.boxes ? [value.start, value.count, value.boxes] : []), pos, nor, value.col, uv, value.pav, value.yar, value.rda, ...(pvf ? (pool ? [pvf.dens] : [pvf.dist, pvf.dens, pvf.dr]) : []), ...(value.rdf ? [rdf.dist] : [])].map(a => a.buffer) };
+  return { value, transfer: [...(value.idx ? [value.idx] : []), ...(value.boxes ? [value.start, value.count, value.boxes] : []), pos, nor, value.col, uv, value.pav, value.yar, value.rda, ...(pvf ? (pool ? [pvf.dens, value.pvf.shade] : [pvf.dist, pvf.dens, pvf.dr]) : []), ...(value.rdf ? [rdf.dist] : [])].map(a => a.buffer) };
 }
 
 // Final mesh adjustments must match the sliced fallback. Near the bridge

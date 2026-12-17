@@ -56,3 +56,14 @@ test('Guadagna survey uses the one-way road on both tiles and respects explicit 
       assert.equal([...surveyParking(roads.map(r=>({...r,...tag})),0,z0)].length,0);
   }
 });
+
+import {wallShade} from '../../src/city/street-shade.js';
+test('wall shade fades to open sky and leaves terrain scratch data intact',()=>{
+  const dist = Float32Array.of(0,0,5,10,15,50,0);
+  const dens = Float32Array.of(0,.25,.25,.25,.25,1,1);
+  const original = [dist.slice(),dens.slice()];
+  const shade = wallShade({dist,dens});
+  assert.ok(shade instanceof Uint8Array);
+  assert.deepEqual([...shade],[24,99,44,11,0,0,99]);
+  assert.deepEqual([dist,dens],original);
+});

@@ -1,3 +1,4 @@
+import { wallShade } from './street-shade.js';
 // World streaming (?world=1): the whole of Palermo and Mondello, baked by tools/tiles.py into world/manifest.json and
 // world/tiles/i_j.json (500 m tiles, same field names as PALERMO_DATA). Format and plan: docs/TILES.md.
 //
@@ -1480,9 +1481,22 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // concrete apron reads the top of the scale (digit f, 6 % of all cells, x1.37), and a whole carriageway came out pale beige with its white lines lost on it (nw13, the A29
   // and Via Nazionale at Isola; the photo's asphalt is mid grey). Darker cells and the warmth are kept as they are.
   const ASPH_LIGHT = 1.05;
-  function asphaltTint(fn) {
-    if (!fn) return null;
-    return (x, z) => { const c = fn(x, z); if (c.g > ASPH_LIGHT) c.multiplyScalar(ASPH_LIGHT / c.g); return c; };
+  // Apply once as street geometry is built, using the existing colour
+  // attribute. Keep open streets neutral and sheltered paving slightly cool.
+  function streetTint(t, layer) {
+    if (layer !== 'asphalt' && layer !== 'raised' && layer !== 'paving') return null;
+    const fn = tintFn(t,'a'), field = t.pvf, asphalt = layer === 'asphalt';
+    if (field && !field.shade) field.shade = wallShade(field);
+    if (!fn && !field) return null;
+    return (x,z) => {
+      const c = fn ? fn(x,z) : _gt.setRGB(1,1,1);
+      if (asphalt && c.g > ASPH_LIGHT) c.multiplyScalar(ASPH_LIGHT/c.g);
+      if (field) {
+        const k = paveAt(field,field.shade,x,z) * (asphalt ? .003 : 1/255);
+        c.r *= 1-k; c.g *= 1-k*.89; c.b *= 1-k*.68;
+      }
+      return c;
+    };
   }
   // the land cover and the landmarks' paving as flat numbers for the pool (src/city/terrain-task.js); a tile's cover is flattened once
   const flatPoly = pts => { const f = new Float64Array(pts.length * 2); for (let i = 0; i < pts.length; i++) { f[i * 2] = pts[i][0]; f[i * 2 + 1] = pts[i][1]; } return f; };
@@ -1607,7 +1621,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     t.stage = 'terrain'; yield* place(t, 'terrain', yield* terrainMesh(t, 2));
     yield;
     const g = new THREE.Group(); t.stage = 'streetsLow';
-    yield* streetsIter(t.data.streets, g, { gardens: gardenTile(t.i, t.j, T), renderer, layers: ['asphalt', 'paving', 'sand', 'water'], curbs: false, offset: true, drape: 18, fine: t.benched, ground: groundFor(t), chunk: 0, density: densOf(t), fast: fastIndex(t.data.roads), tint: l => l === 'asphalt' ? asphaltTint(tintFn(t, 'a')) : l === 'paving' ? tintFn(t, 'a') : null });
+    yield* streetsIter(t.data.streets, g, { gardens: gardenTile(t.i, t.j, T), renderer, layers: ['asphalt', 'paving', 'sand', 'water'], curbs: false, offset: true, drape: 18, fine: t.benched, ground: groundFor(t), chunk: 0, density: densOf(t), fast: fastIndex(t.data.roads), tint: l => streetTint(t,l) });
     t.pvf = null;
     if (t.want === 0) { disposeObj(g); return; }
     yield* place(t, 'streets', g);
@@ -1649,7 +1663,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     onTileFull(t.k);   // (the tunnels' walls and portals at once: this terrain is cut away under them)
     yield;
     const g = new THREE.Group(); t.stage = 'streetsHi';
-    yield* streetsIter(t.data.streets, g, { gardens: gardenTile(t.i, t.j, T), renderer, layers: ['raised', 'median', 'verge', 'green'], curbs: true, offset: true, drape: 9, fine: t.benched, ground: groundFor(t), chunk: 0, density: densOf(t), fast: fastIndex(t.data.roads), tint: l => l === 'green' ? tintFn(t, 't') : l === 'raised' ? tintFn(t, 'a') : null });
+    yield* streetsIter(t.data.streets, g, { gardens: gardenTile(t.i, t.j, T), renderer, layers: ['raised', 'median', 'verge', 'green'], curbs: true, offset: true, drape: 9, fine: t.benched, ground: groundFor(t), chunk: 0, density: densOf(t), fast: fastIndex(t.data.roads), tint: l => l === 'green' ? tintFn(t, 't') : streetTint(t,l) });
     yield* foroPath(g, t.i, t.j, T, groundFor(t));
     t.pvf = null;
     if (t.want < 2) { disposeObj(g); return; }

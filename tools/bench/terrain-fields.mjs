@@ -9,7 +9,7 @@ try{
   // Replay identical jobs in both modes, detaching output buffers exactly
   // as postMessage does. Include clipped grids and jobs without any roads.
   const req=createRequire(new URL('../build/package.json',import.meta.url));
-  const code=req('esbuild').buildSync({entryPoints:['src/city/terrain-task.js'],
+  const code=req('esbuild').buildSync({stdin:{contents:"export {terrainTask} from './src/city/terrain-task.js'; export {wallShade} from './src/city/street-shade.js';",resolveDir:process.cwd()},
     bundle:true,write:false,format:'iife',globalName:'testTerrain'}).outputFiles[0].text;
   for(const at of ['1158,-1448,3','17.5,0,0','-8069,-8472,0']){
     const page=await browser.newPage(),errors=[];
@@ -49,6 +49,7 @@ try{
         if(a.pvf)stats.paved++;
         for(const k of ['idx','pos','uv','nor','col','pav','yar','rda','start','count','boxes'])match(a[k],b[k],k);
         match(a.pvf?.dens,b.pvf?.dens,'density');
+        if(a.pvf)match(testTerrain.wallShade(a.pvf),b.pvf?.shade,'street shade');
         for(const k of ['x0','z0','n'])if(a.pvf?.[k]!==b.pvf?.[k])throw Error('field '+k);
         if(b.rdf||b.pvf?.dist||b.pvf?.dr)throw Error('Leaked scratch field');
       }
