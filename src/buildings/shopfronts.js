@@ -161,8 +161,152 @@ function market(g,r,type){
   }
 }
 
+// Roma (ro150) has full-height dark frames, narrow metal pulls, glass
+// transoms and stickers. The lettering often sits directly on glass or
+// plaster instead of a painted wooden sign. Keep both treatments in town.
+function fascia(g,type,title,subtitle,paint) {
+  const {frame,text,box,oval,ramp,line}=tools(g);
+  const lightbox=type==='farm'||type==='ottica'||type==='tabacchi';
+  const glazed=type==='moda'||type==='salone'||type==='fiori';
+  if(lightbox){
+    frame(15,18,226,40,'#585957');
+    ramp(18,20,220,34,'#fffbee','#d9ded9');
+    box(18,50,220,4,paint);
+    if(type==='farm'){
+      box(200,31,23,8,paint);box(208,23,7,24,paint);
+    }else if(type==='ottica'){
+      for(const x of [192,213]){
+        oval(x,36,10,8,paint);oval(x,36,7,5,'#d9e7eb');
+      }
+      box(199,33,7,2,paint);
+    }else{
+      box(194,21,33,29,paint);text('T',210,37,29,28);
+    }
+    text(title,104,subtitle?32:36,22,149,paint);
+    if(subtitle)text(subtitle,104,45,8,140,paint);
+  }else if(glazed){
+    frame(18,14,220,53,'#292b2e');
+    ramp(22,18,212,42,'#172129','#535359');
+    for(const x of [37,98,185])line(x,18,x+19,58,'#ffffff0c',19);
+    text(title,128,39,19,183,'#fff7eb',type==='moda'?'Georgia':'Arial');
+    for(const x of [31,212])box(x,55,13,2,'#fff9dc');
+  }else{
+    const label=subtitle?33:38;
+    if(type==='shop_o'||type==='mk_c'||type==='mk_b'){
+      ramp(19,14,218,46,'#51422d50','#efe8d500');
+      text(title,127,40,22,196,'#3a201852','Georgia');
+      text(title,128,38,22,196,paint,'Georgia');
+      frame(14,57,228,5,'#81796d');
+    }else{
+      frame(12,14,232,48,ink);frame(15,16,226,42,paint);
+      for(const y of [19,54])box(19,y,218,1.5,brass);
+      text(title,129,label+2,subtitle?23:22,195,ink,'Georgia');
+      text(title,128,label,subtitle?23:22,195,type==='pane'?'#ffdf89':ivory,'Georgia');
+      if(subtitle) text(subtitle,128,48,8,175,brass);
+    }
+  }
+}
+
+// A single reflection across the display and entrance. Broken at the
+// mullions, darker toward the pavement, with slivers of opposite balconies.
+function glass(g,x,w){
+  const {box,line,ramp}=tools(g);
+  g.save();g.beginPath();g.rect(x,74,w,144);g.clip();
+  ramp(x,74,w,108,'#b1d5ef60','#abcde000');
+  for(let u=12;u<226;u+=32){
+    if(u+30<x||u>x+w)continue;
+    const h=91+Math.sin(u*.2)*12;
+    box(u,h,32,166-h,'#31252733');
+    box(u,h,32,2,'#fef4d641');
+    for(const j of [5,19]){
+      box(u+j,h+5,8,16,'#15263050');
+      box(u+j,h+5,2,16,'#f4f6e636');
+    }
+    box(u,h+21,32,2,'#eee4cd44');
+  }
+  for(const dx of [65,77,158,213])line(dx,72,dx-47,219,'#eefbff20',dx===77?4:13);
+  ramp(x,74,14,144,'#080d19ba','#080d1900',true);
+  ramp(x+w-10,74,10,144,'#080d1900','#080d1977',true);
+  ramp(x,176,w,42,'#13172100','#0b112092');
+  g.restore();
+}
+
+function entrance(g,paint,type){
+  const {box,ramp,frame,text,line}=tools(g);
+  frame(178,69,54,165,paint);
+  ramp(184,77,42,142,'#171621','#453328');
+  // A lit rear door and the floor receding into a dark passage.
+  box(195,123,18,56,'#724c33');
+  ramp(196,126,16,52,'#efcc8d','#926240');
+  box(184,179,42,40,'#957863');
+  for(const x of [143,171,201,231,261])line(204,171,x,219,'#211d256e');
+  for(const y of [182,188,197,212])box(184,y,42,1,'#2a21236d');
+  for(const [x,y,w] of [[195,96,20],[199,109,11],[201,117,6]])box(x,y,w,2,'#ffefbc');
+  glass(g,184,42);
+  if(type==='moda'||type==='salone'){
+    frame(200,132,22,31,'#a82d28');
+    text(type==='moda'?'SALDI':'ORARI',211,140,6,20);
+    for(const y of [147,151,155])box(204,y,14,1,ivory);
+  }else{
+    frame(199,134,22,13,ivory);text('APERTO',210,141,5,18,paint);
+  }
+  frame(185,148,5,30,brass);line(186,149,186,176,ivory);
+}
+
+// Cassaro (ve22). A single narrow glazed display at the edge of a
+// half-closed shutter. Jewellery hung above a low felt tray.
+function cabinet(g){
+  const {frame,ramp,box,line,oval,text}=tools(g);
+  frame(42,58,86,156,'#383732');
+  ramp(47,62,76,142,'#302926','#725337');
+  for(const x of [64,87,108]){
+    box(x-4,65,8,2,ivory);
+    oval(x,80,13,16,'#ffd68f1f');
+    for(let j=0;j<3;j++){
+      const y=73+5*j;
+      line(x-8,y,x,y+30-j*5,brass);
+      line(x+8,y,x,y+30-j*5,ivory);
+    }
+    oval(x,104,2,4,'#fbe295');
+  }
+  for(const y of [141,166,191]){
+    frame(53,y-16,64,15,'#301f21');
+    for(let x=59;x<=112;x+=10){
+      oval(x,y-9,3,4,brass);oval(x,y-9,2,3,ink);box(x-1,y-13,2,2,ivory);
+    }
+    box(48,y,74,2,'#cbad89');
+  }
+  glass(g,47,76);
+  frame(130,114,27,18,'#94784e');text('ORO',144,123,8,23);
+  ramp(40,56,176,28,'#110d0fc2','#1b131200');
+}
+
+// Maqueda (ce05). Pale surround, high arched glass and black menu
+// board. Leave the arch head clear at street scale.
+function cafeArch(g){
+  const {box,oval,ramp,line,text,frame}=tools(g);
+  ramp(0,0,256,75,'#d6cbb7','#ebe3d2');
+  for(const x of [0,173])box(x,75,x===0?25:83,161,'#e1d8c6');
+  for(const [radius,colour] of [[85,'#fff8ea'],[81,'#837568'],[77,ink],[71,'#42505b']]){
+    g.beginPath();g.arc(100,95,radius,Math.PI,2*Math.PI);
+    g.fillStyle=colour;g.fill();
+  }
+  box(24,94,152,6,ink);
+  box(98,22,5,72,ink);
+  for(const x of [51,149])line(x,46,100,95,ink,4);
+  for(const x of [34,163])oval(x,87,3,3,ivory);
+  frame(179,76,54,158,ink);
+  ramp(184,82,44,146,'#41484a','#151918');
+  text('BAR',206,103,16,40);
+  text('CAFFÈ',206,122,8,39);
+  text('GELATI',206,134,8,39);
+  frame(185,151,4,31,brass);
+  box(173,31,69,31,ink);text('BAR',207,47,23,59);
+  box(26,221,149,13,ink);
+}
+
 export function shopfront(g,r,type){
-  const {box,oval,text,line,ramp,frame}=tools(g);
+  const {box,oval,ramp,frame}=tools(g);
   const [title,paint,subtitle]=palettes[type];
   const stall=type.startsWith('mk_')||type==='bottega';
   g.save();
@@ -179,34 +323,18 @@ export function shopfront(g,r,type){
     g.save();g.translate(25,73);
     g.beginPath();g.rect(0,0,150,150);g.clip();
     windowGoods(g,r,type);g.restore();
-    frame(178,69,54,165,paint);
-    ramp(184,77,42,142,'#bb8958','#211d22');
-    for(let y=119;y<203;y+=22)box(184,y,42,4,'#2218188a');
-    for(const x of [25,184]){
-      g.save();g.beginPath();g.rect(x,74,x===25?150:42,144);g.clip();
-      ramp(x,74,150,82,'#bddcec66','#abcde000');
-      for(let j=0;j<6;j++)box(x+j*27,87+r()*16,20,36,'#322b3545');
-      for(const dx of [42,54,133])line(x+dx,72,x+dx-47,219,'#eefbff24',dx===54?4:13);
-      g.restore();
-    }
+    glass(g,25,150);
+    if(type!=='bar')entrance(g,paint,type);
     for(const x of [25,98,172])frame(x,74,4,150,paint);
     frame(21,222,158,12,paint);frame(23,72,154,5,paint);
-    frame(185,148,5,30,brass);line(186,149,186,176,ivory);
-    frame(199,134,22,13,ivory);text('APERTO',210,141,5,18,paint);
     if(type==='farm'){
       box(64,98,16,49,'#57eb74');box(47,114,50,16,'#57eb74');
     }
   }
   ramp(22,59,212,46,'#150b09ce','#150b0900');
-  frame(12,14,232,48,ink);frame(15,16,226,42,paint);
-  for(const y of [19,54])box(19,y,218,1.5,brass);
-  if(type==='pane')for(let x=19;x<237;x+=5)for(let y=21;y<54;y+=5)
-    box(x,y,4,4,r()<.5?'#3eafb447':'#05192466');
-  const label=subtitle?33:38;
-  text(title,129,label+2,subtitle?23:22,195,ink,'Georgia');
-  text(title,128,label,subtitle?23:22,195,type==='pane'?'#ffdf89':ivory,'Georgia');
-  if(subtitle) text(subtitle,128,48,8,175,brass);
-  if(stall||type==='bar'||type==='shop_o'){
+  if(type==='bar')cafeArch(g);
+  else fascia(g,type,title,subtitle,paint);
+  if(stall||type==='shop_o'){
     for(let i=0;i<14;i++){
       const x=16+i*16,c=i%2?ivory:paint;
       box(x,60,16,19,c);oval(x+8,79,8,6,c);
@@ -225,6 +353,7 @@ export function groundDetails(g,r,name){
   if(!arch&&!shutter&&!/^(g_door2?|g_win|g_lobby|og_door_[14]|og_low_[01]|og_shop_[12])$/.test(name))return;
   g.save();
   const {box,oval,text,line,ramp,frame}=tools(g);
+  if(name==='og_shop_1')cabinet(g);
   if(arch){
     const R=name==='og_door_2'?74:name==='og_door_3'?49:60;
     const y=name==='og_door_0'?110:name==='og_door_2'?104:name==='og_door_3'?125:116;
