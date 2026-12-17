@@ -710,7 +710,31 @@ function buildPiazzaMondello() {
   for (const [x, z] of MO_LAMPS) lampPost(x, groundY(x, z), z, Math.atan2(x - MO_F[0], z - MO_F[1]));
   return end('Piazza Mondello');
 }
-export const PIAZZA_MONDELLO = { name: 'Piazza Mondello', x: -3040, z: -10150, radius: 55, skipIds: [], build: buildPiazzaMondello, walls: [...ringWalls(MO_F[0], MO_F[1], MO_RING + 0.15, 16, 0), ...MO_POTS.flatMap(([x, z]) => sqWalls(x, z, 0.55))], pave: [MO_ZONE] };
+// All parts of the Sirenetta share the model's central footing, even on
+// sloping terrain. Keep the taller bronze confined to the middle of the pool.
+function mondelloWalls() {
+  const [x,z] = MO_F, walls = [];
+  function add(segments, height, cx=x, cz=z) {
+    const railFoot = [cx,cz,cx,cz];
+    for (const s of segments) {
+      s.railFoot = railFoot;
+      s.railHeight = height;
+      walls.push(s);
+    }
+  }
+  add(ringWalls(x,z,MO_RING + .15,16,0), 1.1);
+  const basin = ringWalls(x,z,6.35,8,0);
+  for (const s of basin) s.endRise = .15;
+  add(basin, 1.3);
+  add(ringWalls(x,z,1.5), 2.15);
+  add(ringWalls(x,z,.42), 4.05);
+  for (const side of [-1,1]) {
+    add([[x+.22*side*.94,z-.22*side*.35,x+.88*side*.94,z-.88*side*.35]],4.64);
+  }
+  for (const [px,pz] of MO_POTS) add(sqWalls(px,pz,.55),1.75,px,pz);
+  return walls;
+}
+export const PIAZZA_MONDELLO = { name: 'Piazza Mondello', x: -3040, z: -10150, radius: 55, skipIds: [], build: buildPiazzaMondello, walls: mondelloWalls(), pave: [MO_ZONE] };
 
 // ----------------------------------------------------------------------------------------------------
 // San Girolamo, the church of the borgata on the harbour: a flat-topped white front as tall as a tower, a yellow cornice and a small iron cross on top; three round-arched belfry openings with

@@ -37,5 +37,6 @@ export function setRailCrest(s, groundY) {
   const p = s.railFoot || s;
   const a = groundY(p[0], p[1]), b = groundY(p[2], p[3]);
   const y = (s.railFoot ? Math.min(a, b) : (a + b) / 2) + s.railHeight;
-  setCrest(s, y, y);
+  const post = y + (s.endRise || 0);
+  setCrest(s, y, y, s.endRise ? { span: .08, a: post, b: post } : undefined);
 }

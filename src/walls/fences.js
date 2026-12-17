@@ -259,7 +259,7 @@ function breakFence(seg, vs, nx, nz, car) {
   if (eff < (f.thr || BREAK_SPEED)) return false;
   if (f.edges) {
     strike(f, car, nx, nz, vs);
-    sfx(f.kind === 'cabin' ? 'crunch' : f.kind === 'cone' ? 'tock' : 'metal-rail', Math.min(1, .35 + vs/14));
+    sfx(f.kind === 'cabin' ? 'crunch' : ['cone','parasol','lounger'].includes(f.kind) ? 'tock' : 'metal-rail', Math.min(1, .35 + vs/14));
     return true;
   }
   const vsIn = vs; vs = Math.max(vs, eff * 0.8);   // the debris flies as if hit at about the effective speed

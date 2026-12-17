@@ -1,9 +1,10 @@
-import { launchCabin, tickCabins, detachCabin } from './cabin-debris.js';
+import { launchBeachDebris, tickBeachDebris, detachBeachDebris } from './beach-debris.js';
 // Parts stay in their original batches. Only a hit allocates animation data.
 // Landmarks use triangle ranges (the weld keeps index order), work sites use
 // vertex ranges in reusable, non-interleaved buffers.
 import { setCrest } from './clearance.js';
 
+const beach = f => ['cabin', 'parasol', 'lounger'].includes(f.kind);
 const falling = new Set();
 export function breakable(kind, y, thr) {
   return { kind, y, thr, ranges: [], edges: [], gone: false };
@@ -62,12 +63,12 @@ export function strike(f, car, nx, nz, speed) {
     f.dz=(x-X)*side/length;
   }
   f.elapsed=0;
-  if (f.kind==='cabin') launchCabin(f,v);
+  if (beach(f)) launchBeachDebris(f,v);
   else {
     f.motion=f.ranges.map(capture);
     falling.add(f);
   }
-  const drag = speed*(f.kind==='cabin' ? .065 : f.kind==='cone' ? .005 : .045);
+  const drag = speed*(f.kind==='cabin' ? .065 : f.kind==='cone' || beach(f) ? .005 : .045);
   car.vx+=nx*drag; car.vz+=nz*drag;
   if (car.vf!==undefined) car.vf=car.vx*Math.sin(car.th)+car.vz*Math.cos(car.th);
 }
@@ -78,12 +79,12 @@ export function settle(f) {
   f.motion=null;
 }
 export function detach(f) {
-  if(f.kind==='cabin')return detachCabin(f);
+  if(beach(f))return detachBeachDebris(f);
   falling.delete(f);
   f.motion=null;
 }
 export function tickBreakables(dt) {
-  tickCabins(dt);
+  tickBeachDebris(dt);
   for (const f of falling) {
     const t=Math.min(1,(f.elapsed+=dt)/(f.kind==='cone' ? .68 : .28));
     pose(f, t*(2-t));

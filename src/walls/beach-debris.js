@@ -39,10 +39,26 @@ function vertices(range, offset, count) {
   return { ids, p, n, data, lo, hi };
 }
 
-export function launchCabin(f, speed) {
+export function launchBeachDebris(f, speed) {
   // Bound the cost of driving lengthwise through several rows.
   if (active.size >= LIMIT) land(active.values().next().value);
   const v = Math.min(speed, 24);
+  if (f.kind !== 'cabin') {
+    const umbrella = f.kind === 'parasol';
+    const start = umbrella ? 1.55 : .2, end = .025;
+    const seed = Math.sin(f.x * 31 + f.z * 17);
+    const up = (umbrella ? 6 : 3) + v * .23 + seed;
+    const duration = (up + Math.sqrt(up * up + 2 * G * (start - end))) / G;
+    f.motion = [{
+      runs: f.ranges.map(r => vertices(r, 0, r.count)),
+      ax: f.dx, az: f.dz, x: f.x, z: f.z, start, end, up, duration,
+      vx: f.dx * (3 + v * .4) - f.dz * seed * 3,
+      vz: f.dz * (3 + v * .4) + f.dx * seed * 3,
+      spin: (umbrella ? 2.5 : 2) * Math.PI, yaw: seed * 5
+    }];
+    active.add(f);
+    return;
+  }
   f.motion = groups.map((parts, i) => {
     const runs = parts.map(([r, o, n]) => vertices(f.ranges[r], o, n));
     const roof = i === 4,
@@ -122,15 +138,15 @@ function move(f, b, t) {
   return bounce === 1;
 }
 
-export function detachCabin(f) {
+export function detachBeachDebris(f) {
   active.delete(f);
   f.motion = null;
 }
 function land(f) {
   for (const b of f.motion) if (!b.done) move(f, b, 10);
-  detachCabin(f);
+  detachBeachDebris(f);
 }
-export function tickCabins(dt) {
+export function tickBeachDebris(dt) {
   if (!active.size) return;
   for (const f of active) {
     f.elapsed += dt;
@@ -139,6 +155,6 @@ export function tickCabins(dt) {
       if (!b.done) b.done = move(f, b, f.elapsed);
       if (!b.done) done = false;
     }
-    if (done) detachCabin(f);
+    if (done) detachBeachDebris(f);
   }
 }

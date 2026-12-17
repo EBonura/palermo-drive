@@ -2,6 +2,7 @@
 // Villa Giulia's gate, Teatro Garibaldi, the Ucciardone walls, the Fiera del Mediterraneo gate, Villa Igiea, two Liberty villini, the Stazione Marittima.
 // Each rebuilt model carries its photos and what is not verified above its builder; the photos were looked at only, nothing is stored.
 import * as THREE from 'three';
+import { breakable, edge } from '../walls/breakables.js';
 import { streamed } from './parts.js';
 import {
   afterWeld, PI, bx, begin, end, pauseModel, defMat, part, box, cyl, lathe, sphere, cone, panel, archBay, prism, pyramid, gable,
@@ -368,8 +369,15 @@ function* buildMondelloBeach() {
   const rn = RNG(821), wl = (z) => { for (let x = -3200; x < -2900; x += 2) if (groundY(x, z) < 0.3) return x; return -3000; };
   begin(0);
   const cols = ['#f2c230', '#2f6fb5', '#2f6fb5', '#f2f0e6', '#f2c230', '#e8473b', '#2f6fb5'];   // each lido's stretch in its own colour (Commons "Torre di Mondello 1": blocks of yellow and of blue umbrellas)
-  defMat('stilt', 0, 0, [1, 1], null, {});
-  let n = 0;
+  // Keep the hand-placed rows in one mutable batch, separate from the towers.
+  defMat('mnBeachFurniture', 0, 0, [1, 1], null);
+  const furniture = [];
+  function loose(kind, x, y, z) {
+    const f = breakable(kind, y, 1.2);
+    f.x = x; f.z = z;
+    furniture.push(f);
+    return f;
+  }
   for (let z = -9790; z <= -9440; z += 5.5) {
     yield* pauseModel();
     const xw = wl(z);
@@ -378,10 +386,19 @@ function* buildMondelloBeach() {
       const x = xw - 11 - row * 7.5 + (rn() - 0.5) * 1.6, zz = z + (rn() - 0.5) * 1.5, y = groundY(x, zz);
       if (y < 0.5 || Math.hypot(x - MG_C[0], zz - MG_C[1]) < 18 || nearPier(x, zz)) continue;
       rn(); const c = cols[((Math.floor((z + 9790) / 66) * 2) % cols.length + cols.length) % cols.length];   // (the number is still drawn, so the beds and the offsets stay where they were)
-      cyl('flat', 0.04, 0.04, 2.2, 4, { p: [x, y, zz], c: '#cfcfcf', noao: true });
-      cone('flat', 1.3, 0.55, 8, { p: [x, y + 2.05, zz], c, noao: true });
-      const ry = rn() * PI; for (const dx of [-0.8, 0.8]) bx('marble', tr(x, y, zz), dx - 0.3, dx + 0.3, 0.05, 0.35, -0.9, 0.9, { c: rn() < 0.5 ? '#f2f0e6' : '#8cb6d8', noao: true });
-      n++;
+      const pole = loose('parasol', x, y, zz);
+      edge(pole, x - .13, zz, x + .13, zz, 2.6);
+      edge(pole, x, zz - .13, x, zz + .13, 2.6);
+      cyl('mnBeachFurniture', .04, .04, 2.2, 4, { breakable: pole, p: [x,y,zz], c: '#cfcfcf', noao: true });
+      cone('mnBeachFurniture', 1.3, .55, 8, { breakable: pole, p: [x,y+2.05,zz], c, noao: true });
+      rn(); // preserve placement seed
+      for (const dx of [-.8, .8]) {
+        const bed = loose('lounger', x + dx, y, zz);
+        edge(bed, bed.x, zz - .85, bed.x, zz + .85, .35);
+        bx('mnBeachFurniture', tr(x,y,zz), dx-.3, dx+.3, .05, .35, -.9, .9,
+          { breakable: bed, c: rn() < .5 ? '#f2f0e6' : '#8cb6d8', noao: true });
+      }
+
     }
   }
   yield* pauseModel();
@@ -392,7 +409,9 @@ function* buildMondelloBeach() {
     bx('flat', tr(x, y, z), -1.4, 1.4, 2.0, 2.6, -1.4, 1.4, { c: '#c8584a' });
   }
   ensureTrunk();
-  return end('Mondello beach');
+  const group = end('Mondello beach');
+  group.breakables = furniture;
+  return group;
 }
 export const MONDELLO_BEACH = { name: 'Mondello beach front', x: -3060, z: -9640, radius: 180, skipIds: [], ...streamed(buildMondelloBeach) };
 
