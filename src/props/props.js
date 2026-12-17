@@ -2824,6 +2824,18 @@ function* generate(S, BUD) {
     occAdd(x, z, Math.min(r, 1.6) * 0.6); treePts.push([x, z]);
     return true;
   };
+  // Via Roma at the Cassaro, Mapillary 1020085515473390. Claim
+  // the recovered pavement before procedural parking fills this bay.
+  if (inBounds(216.98,-47)) {
+    const free = (x,z) => raisedMask(x,z) && !road(x,z) && !inB(x,z) &&
+      !onCrossing?.(x,z) && !onRails?.(x,z) && !wallWithin(x,z,1.15);
+    if (free(215.68,-50.2)) placeTree(215.68,-50.2,'holm',.70,null,false,()=>1);
+    if (free(216.98,-47) && !occHit(216.98,-47,.38) &&
+        !osm.some(o=>o.k==='bin_small' && hyp2(o.x-216.98,o.z+47)<10)) {
+      put('bin_small',216.98,gy(216.98,-47),-47);
+      occAdd(216.98,-47,.38);
+    }
+  }
   const verge = surveyVerge(S.x0,S.z0);
   if (verge) {
     const seed = rng(S.seed3+9741), local = (a,b)=>a+(b-a)*seed();
@@ -4083,13 +4095,6 @@ function* generate(S, BUD) {
       baskets.push({x,z});
       return true;
     };
-    // Via Roma at the Cassaro, Mapillary 1020085515473390.
-    // Use the rebuilt footway only when the kerb mask admits the props.
-    if (inBounds(216.98,-47) && !onCrossing?.(216.98,-47)) {
-      if (walk(215.68,-50.2) && !onCrossing?.(215.68,-50.2))
-        placeTree(215.68,-50.2,'holm',.72,null,false,()=>1);
-      addBasket(216.98,-47);
-    }
     for (const [x,z] of [[269.5,90.8],[227.7,-48],[246,32],[-748,-1520]]) {
       if (inBounds(x,z) && addBasket(x,z)) continue;
       if (!inBounds(x,z)) continue;

@@ -334,6 +334,11 @@ const SHUTTERS = ['#446253','#344b48','#75543e','#526972','#5b6345'].map(c=>C(c)
 const SHADES = ['#982f29','#215950','#dba748','#3d5363','#ac502e'].map(c=>C(c));
 const HEM = C('#f6dead'), POT = C('#b75a38'), LEAF = C('#49632c'), FLOWER = C('#da335c');
 const MAQUEDA_WHOLE = new Set(['w279881871', 'w279887030', 'w279883238']);
+// The limewash in ce05, ve22 and ro20 reads cooler than the local
+// stone. Compensate for the warm render pixels in the shared atlas.
+// Keep the terracotta and raw concrete ranges separate on suburban blocks.
+const LIME = ['#e6edf4','#ced7dd','#dfdad2','#abb8b8','#f2eeeb','#e7c8ba'].map(C);
+const RENDER = ['#e6e8e5','#aab4bb','#d8c9bc','#c28c74','#eee3cf','#a6aaa5'].map(C);
 const CENTRO_PLASTER = ['#ded6c9', '#cec7bc', '#f1e0bd', '#d1b69c', '#ebe7df'].map(C);
 const CANOPY_GLASS = C('#8aa1ac');   // the glass of an entrance canopy (ocanopy)
 const PAL = {
@@ -817,7 +822,13 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         const so = (stack !== undefined ? 0.03 : 0) - grec; // stacked volumes sit 3 cm proud of the base mass parapet below them
         const x0 = ax + dx * t0 + nx * so, z0 = az + dz * t0 + nz * so, x1 = ax + dx * t1 + nx * so, z1 = az + dz * t1 + nz * so;
         const c0 = kc(t0), c1 = kc(t1), j0 = 0.95 + 0.1 * hh(x0, z0), j1 = 0.95 + 0.1 * hh(x1, z1);
-        if (B.block && stack === undefined && yb0 <= foot0 + .25) k0 *= B.footLight;
+        if (B.footLight < 1 && stack === undefined) {
+          // Occlusion falls off across the existing storey seams. Use
+          // the same factor at shared heights to avoid a horizontal step.
+          const loss = 1 - B.footLight;
+          k0 *= 1 - loss * Math.max(0, 1 - (yb0-foot0)*.115);
+          k1 *= 1 - loss * Math.max(0, 1 - (yt0-foot0)*.115);
+        }
         gbuf.strip(x0, z0, x1, z1, yb0, yb1, yt0, yt1, u0 + uo, u1 + uo, v0, v1, k0 * c0 * j0, k0 * c1 * j1, k1 * c1 * j1, k1 * c0 * j0, nx, nz, lay, col);
       };
       if (E.fence && kind === 'street' && len > 8 && DET) {   // the estate plot's railing (see the set-back loop): one alpha quad per 6 m, plinth + hedge + iron bars in one layer
@@ -887,8 +898,8 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         const cassaro = !B.spec && kind === 'street' && mx > 50 && mx < 195 &&
           Math.abs(mz + .513 * mx - 13.7) < 10 && Math.abs(uz + .513 * ux) < .16;
         if ((maqueda || cassaro) && hs) for (const h of hs.h) {
-          const tone = Math.floor(hh(ax + h.i0, az) * CENTRO_PLASTER.length);
-          h.col = h.col.clone().lerp(CENTRO_PLASTER[tone], .76);
+          const tone = Math.floor(hh(ax + h.i0, az) * LIME.length);
+          if (!B.raw.col && !PHOTO_COL[B.raw.id]) h.col = h.col.clone().lerp(LIME[tone], .88);
           if (cassaro || h.bal === 'none') h.bal = 'nob';
         }
         const upT = W.up || B.up, nobT = W.nob || B.nob || 'n19_nob', gmode = W.ground;
@@ -1632,11 +1643,12 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       // Unmeasured house fronts borrow the district's render palette.
       // A small sample cannot specify individual addresses. Mix rather
       // than replace, and leave stone, brick, landmarks and schools alone.
+      const neighbourhood = facadeBlocks[Math.floor(cx / 256) * 256 + Math.floor(cz / 256)];
       const block = !spec && !OV && !osm && !brick && !isStone && !b.yb &&
         !b.am && !SCHOOL_IDS.has(b.id) && !S.church && !S.ind && !S.ruin && !S.silo &&
         (!b.t || /^(house|residential|detached|villa|apartments|yes|terrace)$/.test(b.t)) &&
         area >= 36 && area <= 3500 && H0 >= 4 && H0 < 65 &&
-        facadeBlocks[Math.floor(cx / 256) * 256 + Math.floor(cz / 256)];
+        neighbourhood;
       if (block && Z.plaster?.length) {
         const colours = Z.plaster;
         const local = block[2] || colours[(b.c + block[0]) % colours.length];
@@ -1645,12 +1657,18 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       const grime = spec && spec.grime !== undefined ? spec.grime : Z.grime, gr = grime * r();
       const col = base.multiplyScalar(1.3 * (0.94 + 0.1 * r()) * (1 - 0.2 * gr));
       col.lerp(grey((col.r + col.g + col.b) / 3), 0.12 + 0.28 * gr + (old && !osm && !isStone ? 0.12 : 0));
+      if (block && !block[2]) {
+        const range = old ? LIME : RENDER;
+        const pigment = range[Math.floor(hh(cx*.31+23,cz*.48)*range.length)];
+        col.lerp(pigment, old ? .50 : S.pwf ? .64 : .44);
+      }
       const stone = new THREE.Color(1, 1, 1).lerp(col, 0.3).multiplyScalar(1.15);
       const B = {
         // Vertex shade at pavement level. Only narrow, enclosed blocks
         // get a substantial falloff. The roof and the lights are unchanged.
         raw: b, block,
-        footLight: block ? 1 - Math.min(.24, block[1] * .0035) * Math.min(1, block[0] / 13) : 1,
+        footLight: neighbourhood && !S.church && !S.silo && !S.ind && !b.yb ?
+          1 - Math.min(.45, neighbourhood[1] * .009) * Math.min(1, neighbourhood[0] / 13) : 1,
         S, r, ch: chunkOf(cx, cz), dc: dchunkOf(cx, cz, chunkOf(cx, cz)), col, stone, slab: stone.clone().multiplyScalar(0.92), iron: C('#24242a'), lv: Number(b.lv) || spec && spec.floors || nFl || 0,
         railAlt: S.railAlt && r() < 0.5 ? S.railAlt : null, up: S.up[(r() * S.up.length) | 0], nob: S.nob ? S.nob[(r() * S.nob.length) | 0] : null, greyRoof: S.church && r() < 0.35, roofK: 1,
         spec, self: b.split && rast === null ? b : undefined, parts2: b.split && rast === null && b.parts ? b.parts.map(q => ({ flat: q[0], pts: pairs(q[0]), rr: q[1] + shift })) : null, bp: spec && spec.walls ? pts0 : null, stoneWall: isStone, arch: !!b.yb,
@@ -1684,7 +1702,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         const [min,max] = S.pwf.depth;
         const scale = Math.max(0, Math.min(1, (H0 + block[0] - 14) / 28));
         B.pdp = .45 * B.pdp + .55 * (min + (max - min) * scale);
-        if (!B.estate && !b.split && !b.parts && !old && !b.hi) {
+        if (!B.estate && !old && !b.hi) {
           B.front = apartmentFront(H0, area, block[0], hh(cx*.82,cz*.71), B.sn);
           if (B.front) {
             // Use a shared slab per run. A continuous parapet costs less
