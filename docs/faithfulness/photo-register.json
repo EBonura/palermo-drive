@@ -1,0 +1,3439 @@
+[
+  {
+    "id": "c307498.509",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101047/140745",
+    "notes": "Solo vista aerea. Corpo grigio scuro a rientranze unito alla copertura circolare della voce 30.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101047/140745"
+  },
+  {
+    "id": "c310467.1578",
+    "name": "Cappella",
+    "url": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_15cm_comuni/MapServer/export?bbox=13.28974592,38.08423276,13.29038874,38.08474207&bboxSR=4326&imageSR=3857&size=330,330&format=jpg&f=image",
+    "notes": "Solo vista aerea. Ala a gomito a ridosso della Madonna delle Croci. La parte chiara gira attorno al tetto a falde della navata. Non si distingue una seconda chiesa.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_15cm_comuni/MapServer/export?bbox=13.28974592,38.08423276,13.29038874,38.08474207&bboxSR=4326&imageSR=3857&size=330,330&format=jpg&f=image"
+  },
+  {
+    "id": "c359155.2631",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101071/140816",
+    "notes": "Solo vista aerea. Tetto rosso allungato con estremità rientrante accanto alla strada.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101071/140816"
+  },
+  {
+    "id": "w1181281532",
+    "name": "Collegiata Santissimo Crocefisso",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101038/140751",
+    "notes": "Solo vista aerea. Ala a copertura chiara e ocra, distinta dal volume maggiore della Collegiata.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101038/140751"
+  },
+  {
+    "id": "w1351899659",
+    "name": "Maria SS. del Rosario-Villaciambra",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101060/140771",
+    "notes": "Solo vista aerea. Copertura in coppi con estremità arrotondata inserita nell’isolato.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101060/140771"
+  },
+  {
+    "id": "w153227678",
+    "name": "Sacro Cuore",
+    "url": "https://www.prolocomonreale.it/wordpress/wp-content/uploads/2024/02/chiesa-sacro-cuore-773x1030.jpg",
+    "notes": "Portone in legno con colonne, timpano curvilineo e nicchia soprastante. Intonaco avorio tra lesene.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w153227680",
+    "name": "Chiesa di San Gaetano",
+    "url": "https://www.prolocomonreale.it/wordpress/wp-content/uploads/2024/03/san-gaetano-facciata.jpg",
+    "notes": "Muratura in pietra a vista, lunettone a tre luci e grande timpano triangolare.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w153253759",
+    "name": "chiesa del Monte",
+    "url": "https://www.prolocomonreale.it/wordpress/wp-content/uploads/2023/10/Chiesa-di-SantAgata-del-Monte.jpg",
+    "notes": "Fronte a capanna spoglio e campaniletto sul lato destro.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w153253764",
+    "name": "Collegio di Maria",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101040/140749",
+    "notes": "Solo vista aerea. Tre falde arancioni circondano la corte alberata del Collegio.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101040/140749"
+  },
+  {
+    "id": "w153253770",
+    "name": "Monastero di Santa Caterina",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101038/140752",
+    "notes": "Solo vista aerea. Più ali con tetti in coppi e copertura chiara longitudinale sul lato est.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101038/140752"
+  },
+  {
+    "id": "w153253775",
+    "name": "Santissima Trinità",
+    "url": "https://www.prolocomonreale.it/wordpress/wp-content/uploads/2023/10/Chiesa-del-Collegio-di-Maria.jpg",
+    "notes": "La Pro Loco identifica il fronte del Collegio di Maria con la Trinità. Due ordini di lesene e finestra centrale alta. Da confermare la divisione delle sagome con il collegio.",
+    "coverage": "partial"
+  },
+  {
+    "id": "w153253911",
+    "name": "Chiesa dell'Odigitria",
+    "url": "https://www.prolocomonreale.it/wordpress/wp-content/uploads/2023/10/Chiesa-di-SS.Maria-Odigitria-773x1030.jpg",
+    "notes": "Facciata piana con timpano, porta decentrata e singola campana in alto a destra.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w153255391",
+    "name": "Chiesa di San Castrense",
+    "url": "https://www.prolocomonreale.it/wordpress/wp-content/uploads/2023/10/Chiesa-di-San-Castrenze-1030x773.jpg",
+    "notes": "Corpo centrale più alto delle ali, finestra rettangolare sopra il portale scolpito.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w153256480",
+    "name": "Madonna delle Croci",
+    "url": "https://www.prolocomonreale.it/wordpress/wp-content/uploads/2024/01/20231226_120138-999x1030.jpg",
+    "notes": "Frontone triangolare, piccolo oculo sopra la cornice ricurva, basamento nascosto dal muro.",
+    "coverage": "partial"
+  },
+  {
+    "id": "w153259388",
+    "name": "Santissima Maria degli Agonizzanti",
+    "url": "https://www.prolocomonreale.it/wordpress/wp-content/uploads/2023/10/Chiesa-di-Santa-Maria-degli-Agonizzanti-773x1030.jpg",
+    "notes": "Facciata rosa, portale rettangolare incorniciato e finestra inferiata sopra.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w162148027",
+    "name": "Madonna dell'Orto",
+    "url": "https://www.prolocomonreale.it/wordpress/wp-content/uploads/2023/10/Chiesa-della-Madonna-dellOrto-773x1030.jpg",
+    "notes": "Prospetto stretto tra le case con finestra quadrata e cimasa curva sopra il portone.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w162148031",
+    "name": "San Vito",
+    "url": "https://www.prolocomonreale.it/wordpress/wp-content/uploads/2023/10/Chiesa-di-San-Vito-1030x773.jpg",
+    "notes": "Pietrame irregolare e vela campanaria con due fornici.",
+    "coverage": "partial"
+  },
+  {
+    "id": "w162150956",
+    "name": "Madonna delle Grazie",
+    "url": "https://www.prolocomonreale.it/wordpress/wp-content/uploads/2024/04/casa-santa-facciata-1030x773.jpg",
+    "notes": "Portone semplice, riquadro dipinto centrale, fianco chiaro e torre sul retro.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w178783081",
+    "name": "Istituto Boccone del Povero",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101027/140722",
+    "notes": "Solo vista aerea. Due corpi ortogonali su terrazza grigia, corpo centrale quadrato chiaro.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101027/140722"
+  },
+  {
+    "id": "w222678290",
+    "name": "Chiesa di Santa Chiara",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101038/140752",
+    "notes": "Solo vista aerea. Piccola falda color cotto integrata nel complesso di Santa Caterina.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101038/140752"
+  },
+  {
+    "id": "w225922774",
+    "name": "San Gioacchino",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101034/140767",
+    "notes": "Solo vista aerea. Tetto rosso rettangolare con ombra stretta lungo il lato interno.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101034/140767"
+  },
+  {
+    "id": "w282569717",
+    "name": "Chiesa dell'ospedale di Santa Caterina",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101041/140749",
+    "notes": "Solo vista aerea. Tetto rettangolare color sabbia, senza chiara separazione dalle coperture adiacenti.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101041/140749"
+  },
+  {
+    "id": "w285397765",
+    "name": "Cappella a sud di Palermo",
+    "url": "https://www.mapillary.com/app/?pKey=3939259232776980",
+    "notes": "Facciata color pesca, campanile a vela con tre archi, oculo, frontone e due lunette laterali. Conferma anche nella foto 239955551253118.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w338063070",
+    "name": "chiesa di Maria Santissima del Perpetuo Soccorso",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101014/140775",
+    "notes": "Solo vista aerea. Falde rosse ad angolo e breve risvolto sul cortile.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101014/140775"
+  },
+  {
+    "id": "w356789645",
+    "name": "San Basilio",
+    "url": "https://www.mapillary.com/app/?pKey=934420027359523",
+    "notes": "Vista parziale. Campanile quadrato con fasce scure e cella aperta. Posizione stimata lungo la linea di vista, corpo della chiesa ancora da verificare.",
+    "coverage": "partial"
+  },
+  {
+    "id": "w365921762",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101037/140789",
+    "notes": "Solo vista aerea. Ala in coppi trasversale fra due corpi dello stesso complesso.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101037/140789"
+  },
+  {
+    "id": "w373577954",
+    "name": "Immacolata Concezione in San Francesco",
+    "url": "https://www.prolocomonreale.it/wordpress/wp-content/uploads/2023/10/Chiesa-di-San-Francesco-773x1030.jpg",
+    "notes": "Portale scolpito con statua e campanile a tre luci sopra il coronamento curvo.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w48009587",
+    "name": "Chiesa del Sacro Cuore",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101042/140855",
+    "notes": "Solo vista aerea. Copertura poligonale grigia con costoloni chiari e fascia rossa perimetrale.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101042/140855"
+  },
+  {
+    "id": "w48009588",
+    "name": "San Agatone Papa",
+    "url": "https://www.mapillary.com/app/?pKey=2885433901728424",
+    "notes": "Vista parziale. Fianco chiaro e basso con tetto a capanna e apertura circolare sul fronte sud. Dettagli del portone stimati.",
+    "coverage": "partial"
+  },
+  {
+    "id": "w546956793",
+    "name": "Santa Maria la Reale",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101029/140761",
+    "notes": "Solo vista aerea. Lunga falda rossa parallela al margine alberato.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101029/140761"
+  },
+  {
+    "id": "w669664808",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101047/140745",
+    "notes": "Solo vista aerea. Tetto circolare scuro a spicchi con elemento centrale. Parte dello stesso edificio della voce 0.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101047/140745"
+  },
+  {
+    "id": "w675622030",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101041/140748",
+    "notes": "Solo vista aerea. Rettangolo stretto di tegole chiare allineato con il vicolo.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101041/140748"
+  },
+  {
+    "id": "w680110969",
+    "name": "Parrochia Cuore Eucaristico di Gesù",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101016/140786",
+    "notes": "Solo vista aerea. Navata lunga in cotto con fascia laterale chiara più bassa.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101016/140786"
+  },
+  {
+    "id": "w747164873",
+    "name": "Cappella",
+    "url": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2019_20cm_sicilia/ImageServer/exportImage?bbox=13.25097688,38.09604884,13.25152607,38.09648398&bboxSR=4326&imageSR=3857&size=330,330&format=jpg&f=image",
+    "notes": "Cimitero di San Martino delle Scale. Chioma e ombra coprono il punto anche nella verifica SITR del 2019. Nessuna conferma della sagoma.",
+    "coverage": "unresolved",
+    "roofOnly": true,
+    "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.25107964,38.09613026,13.25142331,38.09640256&bboxSR=4326&imageSR=3857&size=330,330&format=jpg&f=image"
+  },
+  {
+    "id": "w80610891",
+    "name": "Santissimo Crocifisso",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101027/140851",
+    "notes": "Solo vista aerea. Lunga navata in tegole rosse e corpi grigi disposti sul lato.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101027/140851"
+  },
+  {
+    "id": "w80922069",
+    "name": "Santissimo Crocifisso",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101045/140832",
+    "notes": "Solo vista aerea. Corpo longitudinale rosso e piccolo volume rettangolare grigio.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101045/140832"
+  },
+  {
+    "id": "w80924193",
+    "name": "San Sergio",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101027/140829",
+    "notes": "Solo vista aerea. Ampia copertura chiara arrotondata a pianta a ventaglio, retro rettangolare.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101027/140829"
+  },
+  {
+    "id": "w81370306",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101019/140782",
+    "notes": "Solo vista aerea. Piccola terrazza grigia con banda centrale chiara fra palazzi.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101019/140782"
+  },
+  {
+    "id": "w81943254",
+    "name": "Parrocchia Santissimo Crocifisso a Pietratagliata",
+    "url": "https://www.mapillary.com/app/?pKey=464090328230872",
+    "notes": "Sommità bianca con oculo e profilo curvilineo tra gli alberi. Il muro copre il portale.",
+    "coverage": "partial"
+  },
+  {
+    "id": "w81943373",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101019/140778",
+    "notes": "Solo vista aerea. Grande copertura circolare rossa con anello esterno rilevato.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101019/140778"
+  },
+  {
+    "id": "w1130606246",
+    "name": "San Giuseppe al Collegio di Maria al Carmine",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjjdcghM0rmLPbhYPe06TJLHq28-uiBZdEWar5gFEXDSMSC5csG0II7bTkYL7T1losntiql6LNtGifP0d-bjchKbmMJZs937Q7yFkIgm_OcGB6hTvg7GUnfXQjHrVo0vyzMhVYNj0Zp2IY/s1600/Chiesa+di+San+Giuseppe+al+Collegio+di+Maria+al+Carmine+%25285%2529.JPG",
+    "source": "https://panormvs28secolidistoria.blogspot.com/2016/04/chiesa-e-oratori-di-palermo-intra-moenia.html",
+    "notes": "Pietra grigia, paraste, portale con timpano spezzato e grate.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w1250013189",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100966/140773",
+    "notes": "Solo vista aerea. Tetto rettangolare in coppi e piccolo annesso chiaro sul lato corto.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100966/140773"
+  },
+  {
+    "id": "w1250014453",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100966/140776",
+    "notes": "Solo vista aerea. Tetto lungo in coppi con terminazione curva sul lato sud.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100966/140776"
+  },
+  {
+    "id": "w1250762290",
+    "name": "Santissimo Sepolcro (San Nicolò lo Gurgo)",
+    "coverage": "facade",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/f/f7/San_Nicol%C3%B2_lo_Gurgo.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:San_Nicol%C3%B2_lo_Gurgo.jpg",
+    "notes": "Fronte bianco piatto, portone scuro in cornice di pietra con frontone spezzato, nicchia e finestra quadrata a croce. Nome alternativo nella scheda della sagoma."
+  },
+  {
+    "id": "w1250795908",
+    "name": "San Giovanni Decollato",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/SGD_%28Palermo%29_14_07_2019.jpg/1920px-SGD_%28Palermo%29_14_07_2019.jpg",
+    "source": "https://milazzo.life/chiesa-chiesa-di-san-giovanni-decollato-palermo-pa-85174/",
+    "notes": "Prospetto bianco, oculo scuro, timpano curvo e due piccoli campanili.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w1251258115",
+    "name": "Maria Santissima Regina degli Apostoli",
+    "url": "https://www.mapillary.com/app/?pKey=824695725097742",
+    "notes": "Verificato il fianco chiaro a corsi orizzontali con finestre ogivali e alto coronamento. Facciata principale stimata.",
+    "coverage": "partial"
+  },
+  {
+    "id": "w1320068802",
+    "name": "Chiesa Santa Maria dei Rotoli",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100966/140806",
+    "notes": "Solo vista aerea. Rettangolo color sabbia con abside semicircolare e breve avancorpo.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100966/140806"
+  },
+  {
+    "id": "w1468057759",
+    "name": "Cappella",
+    "url": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_15cm_comuni/MapServer/export?bbox=13.35725807,38.11761976,13.35811212,38.11829644&bboxSR=4326&imageSR=3857&size=330,330&format=jpg&f=image",
+    "notes": "Solo vista aerea. La fascia sul fianco meridionale di Sant’Agostino è composta da piccoli tetti in cotto e terrazze intervallate da cavedi. Sagoma a contatto con w49786078.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_15cm_comuni/MapServer/export?bbox=13.35725807,38.11761976,13.35811212,38.11829644&bboxSR=4326&imageSR=3857&size=330,330&format=jpg&f=image"
+  },
+  {
+    "id": "w1499598830",
+    "name": "Chiesa di Sant'Eugenio Papa",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100978/140779",
+    "notes": "Solo vista aerea. Grande superficie grigia scura con angolo arrotondato e annesso sul fianco.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100978/140779"
+  },
+  {
+    "id": "w153596636",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101014/140795",
+    "notes": "Solo vista aerea. Tetto marrone scuro fra un tetto in cotto e il vicolo.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101014/140795"
+  },
+  {
+    "id": "w170024807",
+    "name": "Cappella sul lungomare",
+    "url": "https://www.mapillary.com/app/?pKey=1923978311100311",
+    "notes": "La facciata è sul lato corto verso nord-est. Timpano semplice, croce e porta alta con gradini, visti anche in 140242621423649.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w223122620",
+    "name": "Oratori di Porto e Riporto",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101008/140805",
+    "notes": "Solo vista aerea. Tetto scuro a due lunghe falde, schiarito lungo il lato occidentale.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101008/140805"
+  },
+  {
+    "id": "w223971362",
+    "name": "Sacra Famiglia",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100976/140781",
+    "notes": "Solo vista aerea. Corpo a falde rosse con testata a gomito intorno al cortile.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100976/140781"
+  },
+  {
+    "id": "w233500614",
+    "name": "Oratorio dell’Immacolatella",
+    "url": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0b/6b/ff/84/oratorio-dell-immacolatella.jpg?h=700&s=1&w=1200",
+    "source": "https://www.tripadvisor.com/Attraction_Review-g187890-d10356593-Reviews-Oratorio_dell_Immacolatella-Palermo_Province_of_Palermo_Sicily.html",
+    "notes": "Intonaco rosato, coppia di finestre, portale bianco e decorazione scolpita.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w272386923",
+    "name": "Cappella di Via Marchese di Villabianca",
+    "url": "https://www.mapillary.com/app/?pKey=176112614381981",
+    "notes": "Facciata stretta ocra e antracite, oculo e grande arco incorniciato, croce visibile in 624553621836585.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w278475955",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100984/140798",
+    "notes": "Solo vista aerea. Copertura mista color sabbia e grigio contigua al tetto chiaro vicino.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100984/140798"
+  },
+  {
+    "id": "w278479386",
+    "name": "Nostra Signora della Consolazione",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100989/140802",
+    "notes": "Solo vista aerea. Lunga copertura a due falde con abside curva e corpi laterali più bassi.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100989/140802"
+  },
+  {
+    "id": "w278479530",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100986/140791",
+    "notes": "Solo vista aerea. Tetto rosso a due falde con terminazione curva vicino al giardino.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100986/140791"
+  },
+  {
+    "id": "w279168595",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100987/140782",
+    "notes": "Solo vista aerea. Un’unica navata metallica grigio chiaro con estremità curva. Le due voci successive sono parti della stessa struttura.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100987/140782"
+  },
+  {
+    "id": "w279169544",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100987/140782",
+    "notes": "Solo vista aerea. Fascia laterale stretta e curva attorno alla testata della voce 58.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100987/140782"
+  },
+  {
+    "id": "w279170477",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100987/140782",
+    "notes": "Solo vista aerea. Piccolo corpo rettangolare chiaro trasversale sul lato sud della voce 58.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100987/140782"
+  },
+  {
+    "id": "w279174211",
+    "name": "San Francesco di Sales",
+    "url": "https://www.mapillary.com/app/?pKey=298032501876522",
+    "notes": "Prospetto triangolare, rosone a griglia, portico con gradini e contrafforti sul lato della ferrovia.",
+    "coverage": "facade",
+    "source": "https://commons.wikimedia.org/wiki/File:Chiesa_parrocchiale_di_San_Francesco_di_Sales_(Palermo)_01.jpg"
+  },
+  {
+    "id": "w279323827",
+    "name": "San Gabriele Arcangelo",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101007/140776",
+    "notes": "Solo vista aerea. Tetto ampio bianco rettangolare con corpi d’estremità ed elemento rosso semicircolare.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101007/140776"
+  },
+  {
+    "id": "w279881844",
+    "name": "San Giovanni alla Guilla",
+    "url": "https://www.palermodavedere.it/gallery/DSCN9270.jpg",
+    "source": "https://www.palermodavedere.it/san-giovanni-alla-guilla.html",
+    "notes": "Bifora, muratura consumata e timpano spezzato.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w279882992",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101011/140802",
+    "notes": "Solo vista aerea. Piccolo tetto rosso a doppia falda e sporgenza nella testata verso la strada.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101011/140802"
+  },
+  {
+    "id": "w279884477",
+    "name": "Cappella",
+    "url": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_15cm_comuni/MapServer/export?bbox=13.35486262,38.11634059,13.35532847,38.11670969&bboxSR=4326&imageSR=3857&size=330,330&format=jpg&f=image",
+    "notes": "Solo vista aerea. La fascia stretta coincide con il bordo inferiore della falda di Santi Cosma e Damiano, con cui condivide il confine. Nessuna navata indipendente visibile.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_15cm_comuni/MapServer/export?bbox=13.35486262,38.11634059,13.35532847,38.11670969&bboxSR=4326&imageSR=3857&size=330,330&format=jpg&f=image"
+  },
+  {
+    "id": "w279884798",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101005/140800",
+    "notes": "Solo vista aerea. Corpo basso chiaro adiacente alla grande navata. Da distinguere dalla voce 108.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101005/140800"
+  },
+  {
+    "id": "w279886896",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101010/140804",
+    "notes": "Solo vista aerea. Piccolo tetto grigio rettangolare parallelo al tetto lungo rosso sul lato opposto del vicolo.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101010/140804"
+  },
+  {
+    "id": "w279886930",
+    "name": "Santissima Annunziata alle Balate",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjhrehdkxmuRV0MWMlf4uEPxArz33AZpOnDN18V7PnNlts2Xw5AfMsn2pBEfZcUBCKDhUWgV-IdrWQCK9Wpo02UhF_DciFF3INKF4hUcrjDViyiJTBWkFY3VvkApKixefc0C-g3XCgSPLQ/s1600/Chiesa+di+Santa+Maria+l%2527Annunziata+alle+Balate+delli+Algozirii+%25285%2529.JPG",
+    "source": "https://panormvs28secolidistoria.blogspot.com/2016/04/chiesa-e-oratori-di-palermo-intra-moenia.html",
+    "notes": "Oculo, portone verde, cornice in pietra e campanile centrale.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w280092982",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100984/140772",
+    "notes": "Solo vista aerea. Tetto grigio irregolare a gradini con testata arrotondata.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100984/140772"
+  },
+  {
+    "id": "w280105226",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100965/140772",
+    "notes": "Solo vista aerea. Ala in coppi sul lato lungo della corte alberata.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100965/140772"
+  },
+  {
+    "id": "w285437008",
+    "name": "Chiesa Cristiana Evangelica \"Gesù Cristo È Il Signore\"",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100946/140751",
+    "notes": "Solo vista aerea. Tetto color cotto quasi quadrato all’angolo della strada.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100946/140751"
+  },
+  {
+    "id": "w34350144",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101020/140801",
+    "notes": "Solo vista aerea. Piccolo corpo trapezoidale color sabbia al margine dell’area verde.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101020/140801"
+  },
+  {
+    "id": "w552988378",
+    "name": "Chiesa di villa sofia",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100973/140783",
+    "notes": "Solo vista aerea. Navata isolata con tetto rosso e brevi sporgenze sulle testate.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100973/140783"
+  },
+  {
+    "id": "w565444628",
+    "name": "Sant’Ippolito",
+    "url": "https://tour.palermo.it/imgproxy/lMW8YfPNB3uTznfFyeMgrdOv28Ap7CpGDG1KpR6xSu8/g%3Ace/rs%3Afill%3A0%3A0%3A0/aHR0cHM6Ly9tZWRpYS56b256b2ZveC5jb20vY2l0aWVzL3BhbGVybW8vZ2VvcGxhY2VzL3BvaS84MDB4NDAwL3BhbGVybW8tY2hpZXNhLWRpLXNhbnQtaXBwb2xpdG8uanBn.jpg",
+    "source": "https://tour.palermo.it/it/palermo/cosa-vedere/dettagli/chiesa-di-sant-ippolito",
+    "notes": "Due ordini, cornici scure, lunettone centrale e lesene.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w719343108",
+    "name": "Chiesa Parrocchiale di Maria SS. Madre della Chiesa",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100972/140774",
+    "notes": "Solo vista aerea. Grande cupola rosa con lanterna e volume circolare minore su base quadrata scura.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100972/140774"
+  },
+  {
+    "id": "w86870867",
+    "name": "San Giacomo dei Militari",
+    "url": "https://www.viaggiarteecucina.it/wordpress/wp-content/uploads/2015/09/San-Giacomo-dei-Militari-esterno.jpg",
+    "source": "https://www.viaggiarteecucina.it/wordpress/2015/09/il-restauro-di-san-giacomo-dei-militari/",
+    "notes": "Portale a sesto acuto in pietra, finestre ad arco e portico laterale.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w86873789",
+    "name": "Santa Maria dell’Itria alla Pinta",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhyCrCn_I1CFVy18M0-kQs0GZ7g-H8H5d6NLqC34aKAX7jSbzzSGFJEtF0InXyLkVm1D2nvFeAZIlB_KA2V2f_L0n9wakUrAN3Hd2y9lNVYpX0dSGZVYaA0RDZjRka5Yu1PDE5qCnYOOqY/s1600/Chiesa+di+Santa+Maria+dell%2527Itria+o+della+Pinta.JPG",
+    "source": "https://panormvs28secolidistoria.blogspot.com/2016/04/chiesa-e-oratori-di-palermo-intra-moenia.html",
+    "notes": "Prospetto bianco, due nicchie, finestra timpanata e portale ad arco.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w87015602",
+    "name": "Santa Maria degli Angeli",
+    "url": "https://www.mapillary.com/app/?pKey=1666518417071841",
+    "notes": "Portone in legno, oculo, basamento scuro, campanile a destra con orologio. La cuspide rossa è visibile anche in 303656554749913.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w87015606",
+    "name": "Maria Santissima Assunta",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100935/140779",
+    "notes": "Solo vista aerea. Tetto piano chiaro con rientranza centrale rettangolare molto allungata.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100935/140779"
+  },
+  {
+    "id": "w97225073",
+    "name": "Maria Santissima Madre della Misericordia",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100984/140783",
+    "notes": "Solo vista aerea. Grande copertura circolare bianca collegata a un’ala rettangolare accanto al campo.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100984/140783"
+  },
+  {
+    "id": "w97225598",
+    "name": "Maria Santissima Regina Pacis",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100984/140786",
+    "notes": "Solo vista aerea. Pianta a croce con testate curve, copertura in coppi e due ali posteriori.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100984/140786"
+  },
+  {
+    "id": "w49772132",
+    "name": "Chiesa di Santa Maria della Catena",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Santa_Maria_della_Catena_(Palermo)",
+    "notes": "Portico rialzato con tre archi ribassati e pilastri terminali più alti.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w49772133",
+    "name": "Santa Maria Porto Salvo",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Santa_Maria_di_Porto_Salvo",
+    "notes": "Frontone sopra il portale rosso, lesene in pietra a vista e due finestre rettangolari sul fronte.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w49773340",
+    "name": "Santa Maria dei Miracoli",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Santa_Maria_dei_Miracoli_(Palermo)",
+    "notes": "Paramento chiaro con due finestre laterali, timpano curvo e oculo nel secondo ordine.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w49786080",
+    "name": "Chiesa di Santa Maria della Pietà",
+    "url": "https://www.mapillary.com/app/?pKey=1358415391241141",
+    "notes": "Muro laterale con alto zoccolo in pietra e cornice marcapiano. Ingresso non individuato.",
+    "coverage": "partial"
+  },
+  {
+    "id": "w49788642",
+    "name": "Chiesa di Santa Maria degli Angeli - La Gancia",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/a/a7/SMA_%28Palermo%29_15_07_2019_45.jpg",
+    "notes": "Facciata in conci di tufo con un portale strombato, una lunetta cieca e una monofora.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w279888250",
+    "name": "Chiesa di San Giovanni dei Napoletani",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_San_Giovanni_dei_Napoletani",
+    "notes": "Spigolo tagliato con portale ad arco e finestra rettangolare incorniciata sopra.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w370279778",
+    "name": "Chiesa Madre",
+    "url": "https://mindtrip.ai/attraction/torretta-sicily/chiesa-maria-ss-delle-grazie/at-AHYLat9B",
+    "notes": "Torretta. Lesene ocra, timpano sopra il portale e sopra il secondo ordine, cancellata in ferro.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w48849513",
+    "name": "Maria Santissima Mediatrice",
+    "url": "https://www.mapillary.com/app/?pKey=779503569417973",
+    "notes": "Fianco chiaro scandito da pilastri verticali, in parte nascosto dagli alberi.",
+    "coverage": "partial"
+  },
+  {
+    "id": "w49786077",
+    "name": "Chiesa di San Giovanni degli Eremiti",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_San_Giovanni_degli_Eremiti",
+    "notes": "Campanile quadrato con grandi archi, cupole rosse in successione e muratura spoglia.",
+    "coverage": "partial"
+  },
+  {
+    "id": "w49865185",
+    "name": "Chiesa di San Giuseppe Cafasso",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/c/c2/San_Giuseppe_Cafasso_%28Palermo%29_14_07_2019.jpg",
+    "notes": "Prospetto in pietra ocra, portale con timpano, finestra allungata e due volute di raccordo.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w1185704646",
+    "name": "Madonna dei Rimedi",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_della_Madonna_dei_Rimedi",
+    "notes": "Due ordini di lesene rosa e intonaco bianco, frontone e portale ad arco.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w49786257",
+    "name": "Chiesa del Santo Spirito",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_del_Santo_Spirito_(Palermo)",
+    "notes": "Fronte a capanna a corsi bicolori, rosone alto, archetti sul fianco.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w82665029",
+    "name": "Duomo di Monreale",
+    "url": "https://www.prolocomonreale.it/wordpress/wp-content/uploads/2020/05/BIG_Basilica-Monreale-1-180x180.jpg",
+    "notes": "Portico chiaro a tre arcate, torri quadrate asimmetriche e frontone con finestra centrale.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w153253769",
+    "name": "Sant'Antonio",
+    "url": "https://www.prolocomonreale.it/wordpress/wp-content/uploads/2024/03/santantonio-facciata.jpg",
+    "notes": "Oculo strombato, doppia vela con due campane e portale rettangolare.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w153253781",
+    "name": "Collegiata Santissimo Crocefisso",
+    "url": "https://www.prolocomonreale.it/wordpress/wp-content/uploads/2023/10/Chiesa-della-Collegiata.jpg",
+    "notes": "Collegiata su scalinata, torre con cuspide verde e finestre a lunetta. La seconda sagoma omonima va distinta.",
+    "coverage": "partial"
+  },
+  {
+    "id": "c314843.1670",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101040/140749",
+    "notes": "Solo vista aerea. Piccola copertura ad abside collegata alla chiesa adiacente. Non è visibile un ingresso indipendente.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101040/140749"
+  },
+  {
+    "id": "w487530926",
+    "name": "Chiesa delle Anime Sante del Purgatorio",
+    "url": "https://www.mapillary.com/app/?pKey=285122180011041",
+    "notes": "Piccolo prospetto chiaro con finestra alta e frontone in fondo alla piazza.",
+    "coverage": "partial"
+  },
+  {
+    "id": "w204272310",
+    "name": "Chiesa Evangelica Valdese",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/7/78/Palermo-Chiesa-Valdese-bjs2007-01.jpg",
+    "notes": "Portico su tre arcate con esili colonne, rosone centrale e alta torre sulla sinistra.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w45407453",
+    "name": "Chiesa di Terrasanta",
+    "url": "https://www.mapillary.com/app/?pKey=887124222138676",
+    "notes": "Corsi orizzontali bicolori, rosone e portale ad arco visti di scorcio.",
+    "coverage": "partial"
+  },
+  {
+    "id": "w278476174",
+    "name": "Cappella",
+    "url": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_15cm_comuni/MapServer/export?bbox=13.3444793,38.12979635,13.34528083,38.13043142&bboxSR=4326&imageSR=3857&size=330,330&format=jpg&f=image",
+    "notes": "Solo vista aerea. Fascia tra la strada alberata e l’ala a L a sud di Terrasanta. Sotto gli alberi si distinguono una tettoia chiara e l’accesso pavimentato, non una navata autonoma.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_15cm_comuni/MapServer/export?bbox=13.3444793,38.12979635,13.34528083,38.13043142&bboxSR=4326&imageSR=3857&size=330,330&format=jpg&f=image"
+  },
+  {
+    "id": "w279323274",
+    "name": "Chiesa della Santissima Trinità",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/e/ee/Cappella_della_Santissima_Trinit%C3%A0_alla_Zisa_Exterior.jpg",
+    "notes": "Portale classico con timpano affiancato dalla cappella con cupola e monofora.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w552861821",
+    "name": "Parrocchia Santo Stefano Protomartire",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/a/aa/Santo_Stefano_Protomartire_%28Palermo%29_19_06_2026_32.jpg",
+    "notes": "Fianco bianco con contrafforti, cupola ocra e vela campanaria sopra il fronte.",
+    "coverage": "partial"
+  },
+  {
+    "id": "w49786081",
+    "name": "Chiesa di Sant'Ignazio all'Olivella",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Sant'Ignazio_all'Olivella",
+    "notes": "Fronte barocco a due ordini, colonne aggettanti, frontone centrale e torri ai lati.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w49786083",
+    "name": "Santa Croce",
+    "url": "https://www.mapillary.com/app/?pKey=1715503538648842",
+    "notes": "Rosone a raggiera e aperture ogivali nel paramento ocra. Parte inferiore dietro gli alberi.",
+    "coverage": "partial"
+  },
+  {
+    "id": "w215618520",
+    "name": "Santa Lucia al Monte",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/7/7d/Chiesa_di_Santa_Lucia_al_Monte_%28Palermo%29_-_facciata.JPG",
+    "notes": "Due ordini sovrapposti, portale con frontone spezzato e finestra con arco al piano superiore.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w278802914",
+    "name": "Chiesa dei Santi Pietro e Paolo",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/7/7c/Chiesa_dei_Santi_Pietro_e_Paolo_%28Palermo%29_-_facciata1.JPG",
+    "notes": "Tre porte ogivali, ingresso centrale strombato e bifora sotto il coronamento ad archetti.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w543069968",
+    "name": "Cappella",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101005/140800",
+    "notes": "Solo vista aerea. Navata in cotto a doppia falda con estremità curva sul lato della piazza.",
+    "coverage": "partial",
+    "roofOnly": true,
+    "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101005/140800"
+  },
+  {
+    "id": "w487530927",
+    "name": "Chiesa Madre del Santissimo Crocifisso",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/7/74/Belmonte_Mezzagno_%28PA%29_-_chiesa_madre_del_Santissimo_Crocifisso.jpg",
+    "notes": "Due scale simmetriche, portale con coronamento scolpito, quattro campane e due pinnacoli.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w82636568",
+    "name": "Santa Maria di Monserrato",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Santa_Maria_di_Monserrato_(Palermo)",
+    "notes": "Portico a tre archi a tutto sesto, balaustra e pinnacoli.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w278478111",
+    "name": "Chiesa di Santa Rosalia",
+    "url": "https://commons.wikimedia.org/wiki/File:Chiesa_di_Santa_Rosalia_%28Palermo%29_-_Facciata.JPG",
+    "notes": "Pannelli rossi fra pilastri chiari, grande portale a tutto sesto e nicchia sommitale.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w49754802",
+    "name": "Chiesa di San Domenico",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_San_Domenico_(Palermo)",
+    "notes": "Colonne sporgenti, due campanili e coronamento curvo.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w49769037",
+    "name": "Basilica di San Francesco d'Assisi",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_San_Francesco_d'Assisi_(Palermo)",
+    "notes": "Rosone, portale ogivale a più archivolti e fianchi bassi.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w49864836",
+    "name": "Chiesa di Sant'Antonio abate",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Sant'Antonio_Abate_(Palermo)",
+    "notes": "Scalinata sul lato lungo, oculo e torre quadrata arretrata.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w86886700",
+    "name": "Santa Maria La nuova",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Santa_Maria_la_Nova_(Palermo)",
+    "notes": "Portico a tre archi ribassati, tre finestre con timpani e cornicione dentellato.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w86886706",
+    "name": "San Sebastiano",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_San_Sebastiano_(Palermo)",
+    "notes": "Oculo sopra il portale, paraste scure e volute laterali.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w86886711",
+    "name": "Chiesa di Sant'Andrea degli Armatori",
+    "url": "https://commons.wikimedia.org/wiki/File:Sant%27Andrea_-_Facciata.jpg",
+    "notes": "Fasce di pietra dorata, portale centrale arcuato e corpo superiore bianco con oculo.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w86886719",
+    "name": "Chiesa della Madonna del Lume",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjmEXy1Mg0gJ5nwu8Ul-PtmYB29Z1GO5hci9Efhm3BKGgC3xCxQNyR_66Sjzaygd-NUmvPSB8V1JPmPmo7E9ggvHs2lE5LBoxT9BcP8Msg64zamh-k03V2c9dl1iCjnrM5YqS9enrXkeHc/s320/Chiesa+Madonna+del+Lume+ai+Cassari.JPG",
+    "notes": "Due nicchie cieche, portale con timpano, finestrone e statue sul coronamento.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w86886724",
+    "name": "Sant'Eulalia dei catalani",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhvkIVF8LWQStlZHHK3KJ60KTNzqu7Wml24l2wR6I5R9bnS8KFWg7gzjlgRUsR-31shpGRnMl0-5nT54TDJTfB7v8N-MerpsubKtdnlEXq0W-ZyqIMpFZm6FkUhSHq_iqtd6eiSyQ8b6Z8/s320/Chiesa+di+Sant%2527Eulalia+dei+Catalani+alla+Vucciria+%25283%2529.JPG",
+    "notes": "Tre campate, medaglioni fra le aperture e grandi archi laterali tamponati.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w143740354",
+    "name": "Chiesa di San Matteo al Cassaro",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_San_Matteo_al_Cassaro",
+    "notes": "Vista obliqua, nicchie, colonne e coronamento chiaro.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w233500615",
+    "name": "Oratorio di San Lorenzo",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEi0YHQykTRm6n71thnxxSpusGeT0ibb4Cc_dySFHbmcjQFrZQIFcJLfvPjXKftHPMTytL8qJeVSK6SUbOqll-B5LdR36vR_LHYF9qn8CcZgj95gw9BpEkAzS-qDlnkDU3-CP_wVXVbv6uM/s320/Oratorio+di+San+Lorenzo+%2528174%2529.jpg",
+    "notes": "Portale ad arco ribassato, intonaco caldo e finestre alte dal vicolo.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w233501070",
+    "name": "Oratorio del Rosario San Domenico",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEg0aGxSQhhw_2VcVUHSrgqAN8HUmlcLEYllM1H80I0-HerCCjM3qHD3GOMKNACK742KKLFx_isPbEJIb1KEKBmuDNfO2gle4bO-G8m87rv4jCffbFMq4kTMSdUBgVcCajJDtHxoHVg7Y3U/s320/Oratorio+del+Santissimo+Rosario+in+San+Domenico+%2528162%2529.jpg",
+    "notes": "Stretto portale tra lesene bianche su intonaco ocra.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w71805652",
+    "name": "Annunciazione del Signore",
+    "url": "https://www.arcgis.com/home/webmap/viewer.html?basemap=satellite&center=13.3449595,38.0939683&level=19",
+    "notes": "Via Verdinois. Copertura rossa a ventaglio composta da più falde, corpo laterale grigio con estremità arrotondata.",
+    "coverage": "partial",
+    "roofOnly": true
+  },
+  {
+    "id": "w86870899",
+    "name": "Santa Maddalena",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEinKYOWXnctY8aFcv6WjtoaabfUjHGdrMSW0b-aE2lPLHShcL2JNuIn2Zk_lEinwnGnS9IzTAe3lklmiFaq7ibWR9fZaSqaWXlqv29TVW_NRlsaS_XnYJtXitesON4wj5iy0cSztEYJxrg/s320/Chiesa+Santa+Maria+Maddalena+%2528177%2529.JPG",
+    "notes": "Pietra a vista, tre monofore e torre quadrata sul fianco.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w80979177",
+    "name": "Convento di Santa Maria di Gesù",
+    "url": "https://www.ansa.it/sicilia/notizie/2023/07/25/incendio-nel-convento-di-santa-maria-di-gesu-a-palermo_3acd3810-a9d7-4cdd-894b-e97efc75aa9a.html",
+    "notes": "Muratura a vista, cornice a lunetta sul portale e finestra alta. Foto durante l’incendio del 2023.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w279167881",
+    "name": "Parrocchia \"Maria SS. Assunta\"",
+    "url": "https://www.mapillary.com/app/?pKey=1180896146598019",
+    "notes": "Fronte stretto e chiaro, porta ad arco, oculo centrale e cella a tre aperture.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w1327184632",
+    "name": "Madonna della Lettera",
+    "url": "https://pasqualinonet.wixsite.com/acquasanta/madonnadeellalettera",
+    "notes": "Paraste chiare, timpano e grande portale scuro. Campanile laterale cupolato.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w87015595",
+    "name": "San Giovanni Battista",
+    "url": "https://commons.wikimedia.org/wiki/File:Chiesa_S._Giovanni_Battista_a_Tommaso_Natale.jpg",
+    "notes": "Tommaso Natale. Torre con orologio a sinistra, lunettone centrale, nicchie laterali.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w49786082",
+    "name": "Chiesa di Santa Teresa alla Kalsa",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Santa_Teresa_alla_Kalsa",
+    "notes": "Portone verde sotto un timpano curvo, finestra alta e balaustre.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w86882287",
+    "name": "Chiesa di San Mattia e Noviziato dei Crociferi",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgvpgg5-8pvPHxheqPVl0T4YFjlDTOLOmVyt9V50DYDR-PhTJ56VlsTVeCJdZ-QDMdbMmMQz5cld74YKzixt4O3QPnoRd_wDJ47b3jGK_nTb1VwHKozl06-qzNLJVt6vuPO5TIOqGUVf4Q/s320/Chiesa+San+Mattia.JPG",
+    "notes": "Oculo fra lesene, due ordini e timpano triangolare.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w49790463",
+    "name": "San Giovanni Bosco",
+    "url": "https://www.mapillary.com/app/?pKey=537934063866491",
+    "notes": "Torre quadrata e gradinata sul lato di via Messina Marine, prospetto ripreso molto di scorcio.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w81301748",
+    "name": "Parrocchia Sacra Famiglia",
+    "url": "https://www.parrocchie.it/palermo/sacrafamiglia/",
+    "notes": "Facciata piana color pesca con rilievo, ingresso arretrato, croce e terrazza sulla muratura in pietra.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w232901239",
+    "name": "Santa Maria dei Naufraghi",
+    "url": "https://commons.wikimedia.org/wiki/File:Santa_Maria_dei_Naufraghi_%28Palermo%29_20_06_2026_01.jpg",
+    "notes": "Pietra dorata, portone con lunetta, frontone triangolare e torre sul lato destro.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w49769029",
+    "name": "Chiesa della Magione o della SS. Trinità",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEh2SUlBscWTK7znIlDcPt_r543sd7M-iBZU025OSqOSR04yOIw-8ulMB3aan6C_fErMAzx8Mu8CTxbv0pE8UHOR5bgSphinjGUYHimn8VgHqrmkPaZXzD7X5ZJa1HQ2QVwbdOchAERd498/s320/Chiesa+della+SS.+Trinit%25C3%25A0+la+Magione+-+Facciata+%25283%2529.JPG",
+    "notes": "Pietra a vista, portale ogivale, ali basse e corpo centrale sopraelevato.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w279882644",
+    "name": "Chiesa di Santa Caterina da Siena",
+    "url": "https://www.mapillary.com/app/?pKey=261779599106730",
+    "notes": "Prospetto del palazzo, fascia basamentale grigia e finestroni. Portone poco visibile.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w279884822",
+    "name": "Chiesa Santa Maria Dell‘itria Dei Cocchieri",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgVIwfPNXx940Y6xSpyBDMDHwgl8AVgi-S-M3Fw-pS_k8QlRcCAPPXTaOy70qDswLSK7DS_XfvbQB99kiyIZirc6p70os24WrwaJKrakG6P1Ne-AZjt3DrCB07KeDCrqmaUsuEX4bUhJZw/s320/Chiesa+S.+Maria+dell%2527Itria+dei+Cocchieri+%25286%2529.JPG",
+    "notes": "Rampa e gradini, facciata chiara con piccola vela campanaria.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w279885355",
+    "name": "Chiesa di Sant'Euno e San Giuliano",
+    "url": "https://turismo.comune.palermo.it/js/server/uploads/luoghi/photos/_14052018082031.jpg",
+    "notes": "Paraste chiare, portale a timpano curvo spezzato e loggetta alta con volute, cancello in ferro.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w279885668",
+    "name": "Chiesa di Santa Venera",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Santa_Venera_(Palermo)",
+    "notes": "Muratura grezza, grande apertura ad arco e abside cilindrica.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "r403706.0",
+    "name": "Santa Maria dello Spasimo",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Santa_Maria_dello_Spasimo_(Palermo)",
+    "notes": "Navata scoperta e grandi archi ogivali, esterno non visibile.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "r6201052.0",
+    "name": "Chiesa e Collegio di Santa Maria della Sapienza",
+    "url": "https://www.balarm.it/news/se-vai-alla-magione-lo-vedi-abbandonato-come-rinasce-l-ex-sapienza-di-palermo-149746",
+    "notes": "Largo fronte in abbandono su piazza Magione, finestre vuote e corpi laterali più alti.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w353224677",
+    "name": "Parrocchia Madonna della Provvidenza",
+    "url": "https://www.casaperferiedonorionepalermo.it/images/donorione/centro-don-orione-palermo.jpg",
+    "notes": "Vista aerea da Don Orione, tamponamenti arancio, copertura a coste e torre a lame.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w80924196",
+    "name": "Santissimo Salvatore",
+    "url": "https://www.mapillary.com/app/?pKey=326730008813166",
+    "notes": "Brancaccio. Si vedono la loggia ad archetti e il muro laterale all’angolo sinistro.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w48009589",
+    "name": "Chiesa di San Giuseppe",
+    "url": "https://www.mapillary.com/app/?pKey=1199042473884603",
+    "notes": "Villabate. Tetto bruno a tenda, recinzione e alto campanile separato.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w747164879",
+    "name": "Chiesa di Santa Maria della Pace",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Santa_Maria_della_Pace_(Palermo)",
+    "notes": "Tre finestre ad arco allineate alle porte e piccolo timpano centrale.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w81946577",
+    "name": "Cappella",
+    "url": "https://www.mapillary.com/app/?pKey=177911950783856",
+    "notes": "Oculo su intonaco chiaro, timpano spezzato e cantonali ocra. Portone coperto dal furgone.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w82636565",
+    "name": "Santa Lucia Vergine Maria",
+    "url": "https://www.balarm.it/news/tolto-il-cantiere-dopo-11-anni-e-restituita-a-palermo-come-rinasce-piazza-della-pace-165512",
+    "notes": "Facciata bianca con aperture verticali e croce sopra il frontone basso. Parte inferiore coperta dal cantiere.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w279173729",
+    "name": "Cappella",
+    "url": "https://www.arcgis.com/home/webmap/viewer.html?basemap=satellite&center=13.3349699,38.1390167&level=19",
+    "notes": "Estremità sud-ovest del complesso con tetto grigio. Piccolo aggetto chiaro al limite della chioma, nessuna facciata autonoma distinguibile.",
+    "coverage": "partial",
+    "roofOnly": true
+  },
+  {
+    "id": "w279176070",
+    "name": "Cappella",
+    "url": "https://www.arcgis.com/home/webmap/viewer.html?basemap=satellite&center=13.3349287,38.1391413&level=19",
+    "notes": "Piccolo volume semicircolare rosato nell’ala ovest chiara addossata al tetto grigio.",
+    "coverage": "partial",
+    "roofOnly": true
+  },
+  {
+    "id": "w279176155",
+    "name": "Cappella",
+    "url": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2019_20cm_sicilia/ImageServer/exportImage?bbox=13.33499341,38.13904911,13.33528913,38.13928342&bboxSR=4326&imageSR=3857&size=330,330&format=jpg&f=image",
+    "notes": "SITR Sicilia 2019. Sporgenza semicircolare chiara sul fianco est della copertura, non un edificio indipendente.",
+    "coverage": "partial",
+    "roofOnly": true
+  },
+  {
+    "id": "w278805151",
+    "name": "Chiesa di San Francesco di Paola",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_San_Francesco_di_Paola_(Palermo)",
+    "notes": "Fronte ondulato a tre aperture superiori e campanile a destra.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w49866776",
+    "name": "San Stanislao Kostka",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_San_Stanislao_Kostka",
+    "notes": "Intonaco ocra, timpano triangolare, balconata e due oculi ovali.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w143735554",
+    "name": "Chiesa dell'Immacolata Concezione",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhIhPsB-n5JLAxMLGAlCTorQCA31lF2oeDn0qByOy4qN_V_qDiXZRlYs7ReDVTKi1f3HQl8vuwAfoMDoNJs4olrtq1qAIMx833dJngz7WViSJKPYKbPhkIWLw2ePxk3oHlsF4BuwvoI6Oo/s320/Chiesa+Immacolata+Concezione+al+Capo%25EF%25BB%25BF+%25284%2529.JPG",
+    "notes": "Fronte alto in pietra, finestre ad arco e portale aggettante visti di scorcio.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w279881802",
+    "name": "chiesa di Santa Maria della Mercede",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Santa_Maria_della_Mercede_(Palermo)",
+    "notes": "Oculo scuro, nicchia sopra il portale e campanile a sinistra.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w279883149",
+    "name": "Chiesa di San Gregorio Papa",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_San_Gregorio_Papa_(Palermo)",
+    "notes": "Piano alto arretrato, portali scolpiti e cornice sporgente.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w279885526",
+    "name": "Chiesa dei Santi Cosma e Damiano",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgceL7d7Hv_9vbPdGl8Gpw-uyq5E-m4dOGTQO-pD5CacsSBX_pN9uW-LoG0PQSRWED_KRbPstc3ZBm1g5-ZQVYkzTVe7eKpIak3uQ1o4qwMsHExeL3ZYi7lZgr11FlPuF0Tw67o8g9Hdts/s320/Chiesa+SS.+Cosma+e+Damiano++%25281%2529.jpg",
+    "notes": "Due porte laterali e portale centrale con timpano. Fianco scuro in pietra.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w279886104",
+    "name": "Chiesa di Santa Maria di Gesu al Capo",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEg_jFBLSow1ZnX8HJUwK0nWkmnQffRMYiRhkrcqn4k2RqhGx6wd5WEFdXuZPz5qZQFGHkqxmjVmeQmYPv0BUqIInwsSiwtT240DR-4atHQ2Dta-6T8LrDS_EBuCX-7ukW7Qp3E91AB8HOg/s320/Chiesa+Santa+Maria+di+Ges%25C3%25B9.jpg",
+    "notes": "Portale rettangolare, nicchia e vela con due campane.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w566758781",
+    "name": "Chiesa del S. Angelo Custode",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_dell'Angelo_Custode_(Palermo)",
+    "notes": "Fronte rettangolare semplice con oculo e portale scolpito.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w42414083",
+    "name": "Chiesa di San Giovanni dei Lebbrosi",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_San_Giovanni_dei_Lebbrosi",
+    "notes": "Campanile quadrato sopra il portico, due cupole rosse visibili.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "r449394.0",
+    "name": "Abbazia Benedettina di San Martino delle Scale",
+    "url": "https://commons.wikimedia.org/wiki/File:San_Martino_delle_Scale.jpg",
+    "notes": "Fronte bianco tripartito da fasce in pietra grigia, oculo e ali basse.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w49750033",
+    "name": "Cattedrale di Palermo",
+    "url": "https://www.mapillary.com/app/?pKey=1191932794577786",
+    "notes": "Portico e cupola visti dal piano della Cattedrale fra le palme.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w49750035",
+    "name": "Chiesa del Santissimo Salvatore",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_del_Santissimo_Salvatore_(Palermo)",
+    "notes": "Fronte curvilineo su corso Vittorio Emanuele con paraste e nicchie.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w86870875",
+    "name": "Cappella della Madonna della Soledad",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEh9HwhWp6GEuX7pcYH8PFt0RFZvZqQHik4rnFe4cDOhVlL2g42S2fNMmhaR2J2yRgGparOA_iMgF78448IEN6ZQtwn6Ax-JC-gLViiUtNOcRZaz0TEdl_DAjRSXMnObFSPKZ7QJFRAbJXk/s320/Cappella+di+Nostra+Signora+della+Soledad++%25287%2529.JPG",
+    "notes": "Portale ad arco con cornice in pietra, intonaco rosa dietro la recinzione.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w279883975",
+    "name": "Chiesa di Santa Maria di Monte Oliveto",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgLZgrsPo0KlvobU9TdhrXw01MDY3yiuVWUuHwLsfWQ7KNA5K8w7aDif_jcCYzAbm2yTYbr2hvZMrtXsno4EB6KlubmANmMrJBk2hyphenhyphenwxcbueGkbAtlxbeDoFANy0kIgO23P_qSqJbFaEbw/s320/Chiesa+della+Madonna+di+Monte+Oliveto+detta+Badia+Nuova.jpg",
+    "notes": "Fronte in pietra scura, doppio ordine e corpo superiore traforato.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w279886240",
+    "name": "Chiesa di Santa Chiara",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Santa_Chiara_(Palermo)",
+    "notes": "Fronte bianco con oculo e timpano spezzato, torre a sinistra.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w557493834",
+    "name": "Chiesa di Sant'Agata alla Guilla",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Sant'Agata_alla_Guilla",
+    "notes": "Muratura irregolare, lesene angolari e timpano triangolare.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w926581675",
+    "name": "Chiesa di Santa Maria della Grotta al Cassaro",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Santa_Maria_della_Grotta_al_Cassaro",
+    "notes": "Due ordini, portale timpanato e finestra ad arco sopra la balconata.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w1248124755",
+    "name": "Parrocchia di San Nicolò di Bari all'alberghiera",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhUIQ414Zh09dEB2-2VQVRMbApfFcRZRV8HYIR_C1dO__dJp1eKYR1FO-KLXlHQwU3mYhHQZpoOxiroKcueeYOHQe7h0CrEjMGEdtgJkXK1lM0flKw46u8-3Ufjt0z64Vf-U0TluJx4oZc/s320/Chiesa+San+Nicol%25C3%25B2+di+Bari+all%2527Albergheria+%25284%2529.JPG",
+    "notes": "Torre in pietra con aperture ogivali e finestre strette.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w278476831",
+    "name": "Santuario di Santa Rosalia",
+    "url": "https://commons.wikimedia.org/wiki/File:Santuario_Santa_Rosalia_ext.JPG",
+    "notes": "Prospetto chiaro addossato alla roccia, balconata e portale con colonne.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w280100111",
+    "name": "Cappella",
+    "url": "https://www.arcgis.com/home/webmap/viewer.html?basemap=satellite&center=13.3211374,38.1427717&level=19",
+    "notes": "Piccolo aggetto sul lato ovest del corpo con copertura color sabbia e abside tonda a sud.",
+    "coverage": "partial",
+    "roofOnly": true
+  },
+  {
+    "id": "w1189157566",
+    "name": "Cappella Normanna San Michele Arcangelo",
+    "url": "https://commons.wikimedia.org/wiki/File:Altofonte07.jpg",
+    "notes": "Parete intonacata con tre finestre arcuate e grate a losanghe sopra una cornice continua.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w49789495",
+    "name": "Chiesa di San Francesco Saverio",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_San_Francesco_Saverio_(Palermo)",
+    "notes": "Grande cupola con tamburo, torre destra e facciata articolata.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w1124999169",
+    "name": "Chiesa Santa Maria del Soccorso (rovina)",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgD455DKxw5IXAl7SVA5IObJwRlyQ3G0JfuJ9dvi76X_1zqYjfCqE-d9TVWadaXVgclPcArrX58dRFZPhIx40lYxOaTsct1c66UX0ktxJa6ztRBeCKlZRRyJLpJu0IMT1NlxWaXjSy07jg/s320/Chiesa+Santa+Maria+del+Soccorso+%25286%2529.JPG",
+    "notes": "Rudere con nicchia incorniciata e timpano. Verificare la corrispondenza della particella.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w80933366",
+    "name": "Chiesa Maria SS. di Pompei",
+    "url": "https://www.mapillary.com/app/?pKey=492176395383369",
+    "notes": "Profilo a vela e grande croce separata, parte bassa dietro una siepe.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w81411194",
+    "name": "Sant'Oliva",
+    "url": "https://www.mapillary.com/app/?pKey=139026404927434",
+    "notes": "Torre chiara con due aperture strette e copertura inclinata, vista laterale.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w97225599",
+    "name": "San Michele Arcangelo",
+    "url": "https://www.mapillary.com/app/?pKey=866602277252932",
+    "notes": "Portico tripartito, corpo alto con lesene e torre centrale traforata.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w49790462",
+    "name": "Chiesa di Santa Cita",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Santa_Cita",
+    "notes": "Portone con timpano, parte superiore stretta e raccordi curvi.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w86877286",
+    "name": "Chiesa di San Giorgio dei Genovesi",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_San_Giorgio_dei_Genovesi_(Palermo)",
+    "notes": "Tre porte, oculo alto e cupola arretrata.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w143736591",
+    "name": "Oratorio del Rosario di Santa Cita",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhgLgiQLWygyesdK31QDkVhPMfPMoF1FRVaV9tLnJTzd8qNQEVDkdNPGMaNhW3kiJrbTxBhQNyD0xfymdmR-Q3efswfUo6aoWZRGKtmbpeYjQ3xhc6LhzKIVXsP7Zk0If38wd_jJ_50cZ0/s320/Oratorio+del+Santissimo+Rosario+in+Santa+Cita+%252837%2529.jpg",
+    "notes": "Portale a stipiti lapidei con cartiglio sopra la cornice.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w203887204",
+    "name": "ex chiesa di Sant'Alessandro dei Carbonai",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Sant'Alessandro_dei_Carbonai",
+    "notes": "Portale a timpano spezzato, oculo e torre sul lato destro.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w279882881",
+    "name": "Chiesa di Santa Maria di Valverde",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjvuZaSNgIk76JWA_XyvPw1uIo0u-DXQSoSS0Bsz7JdJgv7stKDBt74dBquat0ZOLIipn7Je-j79jyv4HpYJPabHlGy9Lx3DqktpcmfWjoQu0zBNweD194Bcj5xkH9WZG8Uvn-V12S2ERk/s320/Chiesa+Santa+Maria+in+Valverde++%2528182%2529.JPG",
+    "notes": "Prospetto a pannelli bianchi e rosa, finestrone con grata. Ingresso tagliato.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w49772130",
+    "name": "Sant'Antonio di Padova",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Sant'Antonio_di_Padova_(Palermo)",
+    "notes": "Facciata intonacata con lesene, oculo nel timpano e portale azzurro.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w49773335",
+    "name": "Chiesa del Carmine Maggiore",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_del_Carmine_Maggiore",
+    "notes": "Cupola policroma con lanternino, facciata assente dalla foto.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w81202236",
+    "name": "Sant'Agata la Pedata",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Sant'Agata_la_Pedata",
+    "notes": "Intonaco chiaro, portale rettangolare e campanile quadrato.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w279885755",
+    "name": "Oratorio del Carminello",
+    "url": "https://it.wikipedia.org/wiki/Oratorio_del_Carminello",
+    "notes": "Fronte alto su vicolo, portale largo, piccole finestre sfalsate.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w81132103",
+    "name": "San Raffaele Arcangelo",
+    "url": "https://www.mapillary.com/app/?pKey=2330278957447566",
+    "notes": "Fianco basso, finestre ad arco e torre larga a sommità piana.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w80840224",
+    "name": "San Ciro",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_San_Ciro_(Palermo)",
+    "notes": "Corpo centrale rialzato e curvo, coppie di finestre laterali ai piedi della roccia.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w526129719",
+    "name": "Cappella",
+    "url": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.25342827,38.05521566,13.25374569,38.05546715&bboxSR=4326&imageSR=3857&size=330,330&format=jpg&f=image",
+    "notes": "Ortofoto Regione Siciliana SITR. Sagoma rettangolare chiara lungo la strada nella ripresa 2012–13. Una chioma la copre nella foto recente. Non si vede il fronte.",
+    "coverage": "partial",
+    "roofOnly": true
+  },
+  {
+    "id": "w49786078",
+    "name": "Chiesa di Sant'Agostino",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Sant'Agostino_(Palermo)",
+    "notes": "Rosone traforato e portale ogivale a fasce concentriche.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w86873788",
+    "name": "Chiesa di Santa Ninfa dei Crociferi",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Santa_Ninfa_dei_Crociferi",
+    "notes": "Paraste scure, rilievi e finestra centrale al secondo ordine.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w143736594",
+    "name": "ex chiesa dello Spirito Santo",
+    "url": "https://www.arcgis.com/home/webmap/viewer.html?basemap=satellite&center=13.3575785,38.1174600&level=19",
+    "notes": "Corpo lungo con tetto chiaro a falde, a ridosso di un cortile interno. Esclusa la foto della chiesa moderna in mattoni.",
+    "coverage": "partial",
+    "roofOnly": true
+  },
+  {
+    "id": "w279881872",
+    "name": "Chiesa Di Santa Onofrio",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjqobTiyrjYIFtVeBGjT6YCqJ_-p2JoLZljoxcVgURM1IYXQ8sr8_3ZoHPfPBc81TU1dOsoKW8kdhizH8g1EKynN31LVlvvTpN6Owu2zs2orDHC-yMz6JoIRQ9eyPoyP8slGNGdAS8e-KY/s320/Oratorio+di+Sant%2527Onofrio+%252812%2529.jpg",
+    "notes": "Portale timpanato e balcone sovrastante dell’oratorio. Da confermare l’attribuzione al corpo della chiesa.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w279882163",
+    "name": "Chiesa della Madonna della Mazza",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgjuSKggmbhdDTm6vTEpMZIswUQ2tv5ozOWEcUgXVcD-9S-pqzrUiqh6WocW_QjdfS6sbb8_92qPzBlitwJZgCut9E5vWckuLTneC2k6PL5QdjDDNc1X1OHByRuA6YzOG0QolKk32pE0-U/s320/Chiesa+Santa+Maria+del+Soccorso+detta+della+Mazza+%252816%2529.jpg",
+    "notes": "Portone bruno incorniciato da colonne, nicchia e finestrella superiore.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w279885280",
+    "name": "Oratorio di Santo Stefano Protomartire",
+    "url": "https://it.wikipedia.org/wiki/Oratorio_di_Santo_Stefano_protomartire",
+    "notes": "Parete bianca piana, paraste ocra e portale rettangolare.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w279887479",
+    "name": "Chiesa Dei Tre Re Orientali",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjEYzwzWn_J30y-C2meiM52QuoMU1HtRybf4HiFopApQKiXyBi_D2fZV3l8Y1KpfCvXFvHi4R33jcKU3RKsT01BakvXic2YDAs8MmR7-6FS1WyWvH7CqP3N1XyKM4u09kNv8BrsZXQLio0/s320/Chiesa+della+Compagnia+dei+Tre+Re+%252886%2529.JPG",
+    "notes": "Portale in pietra e fianco con secondo accesso timpanato nel vicolo.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w279887553",
+    "name": "Chiesa di San Ranieri e dei Santi Quaranta Martiri Pisani",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_San_Ranieri_e_dei_Santi_Quaranta_Martiri_Pisani",
+    "notes": "Doppio timpano triangolare e finestre simmetriche sul portale.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w279888077",
+    "name": "Chiesa di San Gioacchino",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_San_Gioacchino_(Palermo)",
+    "notes": "Timpano spezzato sul portale, due oculi laterali e finestrone centrale.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w279888312",
+    "name": "ex Chiesa dei Diecimila Martiri",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_dei_Diecimila_Martiri",
+    "notes": "Profilo curvo sul vicolo, portale scolpito e finestrella alta.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w279174001",
+    "name": "Parrocchia Sant'Ernesto",
+    "url": "https://www.mapillary.com/app/?pKey=485449356133287",
+    "notes": "Quattro alte aperture arcuate con vetrate su parete chiara.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w278478959",
+    "name": "Cappella",
+    "url": "https://www.arcgis.com/home/webmap/viewer.html?basemap=satellite&center=13.3507360,38.1411412&level=19",
+    "notes": "Ala contigua a Maria Ausiliatrice in via Sampolo, coperture miste e terrazzo. La vista frontale non permette di isolare questa particella.",
+    "coverage": "partial",
+    "roofOnly": true
+  },
+  {
+    "id": "w1160934383",
+    "name": "Parrocchia Maria SS. Ausiliatrice",
+    "url": "https://www.lasiciliainrete.it/directory-tangibili/listing/chiesa-di-s-maria-ausiliatrice/",
+    "notes": "Paraste binate, finestra con grata e stemma, timpano triangolare sopra il portone.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "r3785527.0",
+    "name": "Chiesa di San Filippo Neri",
+    "url": "https://www.vaticannews.va/it/chiesa/news/2026-01/italia-chiesa-mafia-societa.html",
+    "notes": "Gradini larghi, croce centrale, finestre in gruppi di quattro e intonaco bianco.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w87015592",
+    "name": "Chiesa dei Santi Cosma e Damiano",
+    "url": "https://www.mapillary.com/app/?pKey=3740459096083085",
+    "notes": "Fianco chiaro fra gli alberi, portale in ombra.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w35582356",
+    "name": "Sant'Agata",
+    "url": "https://www.geoplan.it/storage/app/uploads/public/69f/a36/064/thumb_138256_528_0_0_0_auto.jpg",
+    "notes": "Villabate. Parete bianca, oculo profondo, cornici ocra, lunetta dorata e statue ai lati della porta.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w170024536",
+    "name": "Maria SS. delle Grazie",
+    "url": "https://www.vivasicilia.com/isola-delle-femmine",
+    "notes": "Isola delle Femmine. Tre oculi, tre portali, campanile a destra con orologio, profili ocra.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w1027087141",
+    "name": "Chiesa Maria Santissima del Rosario",
+    "url": "https://www.mapillary.com/app/?pKey=296481655293161",
+    "notes": "Parete intonacata, fascia basamentale e porta bruna accanto a una serranda.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w87015598",
+    "name": "San Girolamo",
+    "url": "https://www.mapillary.com/app/?pKey=765866954300447",
+    "notes": "Corpo chiaro con tre aperture campanarie in alto sul lungomare.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w49750065",
+    "name": "Chiesa di Santa Caterina",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Santa_Caterina_(Palermo)",
+    "notes": "Scalinata, portale fra colonne, piano superiore più stretto e balaustra.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w49772131",
+    "name": "Chiesa di San Nicolò da Tolentino (Palermo)",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_San_Nicola_da_Tolentino_(Palermo)",
+    "notes": "Timpano triangolare, finestrone scuro tra coppie di paraste e portale scolpito.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w49863590",
+    "name": "Chiesa di Sant'Anna la Misericordia",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Sant'Anna_la_Misericordia",
+    "notes": "Corpo centrale curvo, lesene binate, statue e portone ligneo.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w86870886",
+    "name": "Santa Maria dell’Ammiraglio (La Martorana)",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjdTJscM-VjY0mfWqkRlXNmS-jLA4J0MWEcZfHARrG_bEQamg-ymXBKBlVTP-E9S-4Bmx_-rUSB4aHjs0kJTb210M3hL4az6HLc0qDjMPY-4d3ye2U3zqsmhwFKngB_y2MHzRws3QHqvFI/s320/Concattedrale+di+Santa+Maria+dell%2527Ammiraglio+detta+la+Martorana+titolo+parrocchiale+San+Nicol%25C3%25B2+dei+Greci+%2528177%2529.JPG",
+    "notes": "Parte barocca a due ordini affiancata dalla torre a più livelli.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w86870896",
+    "name": "Chiesa di San Cataldo",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_San_Cataldo_(Palermo)",
+    "notes": "Archi ciechi ogivali, monofore e cupole rosse.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w86889402",
+    "name": "San Carlo Borromeo",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgT4c02rzoyN8aVvRrbJzxSh-yIRGNDbwK0Nz9uFhnAeEseCTHA_foZhPg4Wi8k0bhC9odV5YemEfxQhvjaUlnBQ-3W4SPZ9GykKQcp_tuU8Bqti8s1vkUF3rNW74oxDeifnELWlq3mtwU/s320/Chiesa+S.+Carlo+Borromeo+dei+Milanesi+%252813%2529.JPG",
+    "notes": "Ordine superiore con finestra rettangolare e timpano, ponteggio sul fronte.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w279886914",
+    "name": "Chiesa di Sant'Orsola",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_Sant'Orsola_(Palermo)",
+    "notes": "Campanile angolare con grandi arcate e facciata bicolore.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w332578307",
+    "name": "Chiesa del Gesù (Casa Professa)",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgSGWgirbts8b1DgPZ1_IFB-TqINpqn65vJEczP0P45XjyYUGvVR07tqj7Is5HQs13WQJQRGjlRpK3aQUDTp7dc7IavFMlsclUmQBIjDtncYJQhFW79Wa8flDuI1MNS5IDsV4kPXV7Fl6Y/s320/Chiesa+del+Ges%25C3%25B9+Casa+Professa+%2528150%2529.JPG",
+    "notes": "Tre portali, statue, parte centrale rialzata con volute e finestrone.",
+    "coverage": "facade",
+    "roofOnly": false
+  },
+  {
+    "id": "w424559529",
+    "name": "Chiesa di San Giuseppe dei Teatini",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_San_Giuseppe_dei_Teatini",
+    "notes": "Cantonale ai Quattro Canti articolato in tre ordini e cupola arretrata.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w82238244",
+    "name": "Convento San Giovanni Battista",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_di_San_Giovanni_Battista_(Baida)",
+    "notes": "Baida. Portico a tre archi e trifora al centro del timpano, non è la chiesa di Tommaso Natale.",
+    "coverage": "partial",
+    "roofOnly": false
+  },
+  {
+    "id": "w82238500",
+    "name": "Cappella",
+    "url": "https://www.arcgis.com/home/webmap/viewer.html?basemap=satellite&center=13.2964307,38.1145864&level=19",
+    "notes": "Ala ovest di Baida, copertura grigia a gomito con un breve tratto rosso trasversale.",
+    "coverage": "partial",
+    "roofOnly": true
+  },
+  {
+    "id": "w30877778",
+    "name": "Politeama Garibaldi",
+    "url": "https://it.wikipedia.org/wiki/Teatro_Politeama_(Palermo)",
+    "coverage": "facade",
+    "notes": "Arco monumentale, quadriga e doppio colonnato curvo."
+  },
+  {
+    "id": "r1694543.0",
+    "name": "Stadio Renzo Barbera",
+    "url": "https://it.wikipedia.org/wiki/Stadio_Renzo_Barbera",
+    "coverage": "partial",
+    "notes": "Curve a due livelli, riflettori e rettangolo di gioco. Esterno non visibile."
+  },
+  {
+    "id": "w25170742",
+    "name": "Castello Utveggio",
+    "url": "https://it.wikipedia.org/wiki/Castello_Utveggio",
+    "coverage": "partial",
+    "notes": "Sagoma massiccia e torri chiare sul crinale, viste da lontano."
+  },
+  {
+    "id": "w186187084",
+    "name": "La Zisa",
+    "url": "https://it.wikipedia.org/wiki/Zisa_(Palermo)",
+    "coverage": "facade",
+    "notes": "Fronte rettangolare, ingresso ad arco, finestre a coppie e coronamento frastagliato."
+  },
+  {
+    "id": "w81373199",
+    "name": "La Cuba",
+    "url": "https://it.wikipedia.org/wiki/Cuba_(Palermo)",
+    "coverage": "facade",
+    "notes": "Volumi aggettanti, arcate cieche alte e strette, basamento in pietra."
+  },
+  {
+    "id": "s1209_1182",
+    "name": "Ponte dell'Ammiraglio",
+    "url": "https://it.wikipedia.org/wiki/Ponte_dell'Ammiraglio",
+    "coverage": "facade",
+    "notes": "Profilo a schiena d’asino, arcate acute maggiori alternate a fornici minori."
+  },
+  {
+    "id": "r395010.0",
+    "name": "Palazzo dei Normanni",
+    "url": "https://it.wikipedia.org/wiki/Palazzo_dei_Normanni",
+    "coverage": "facade",
+    "notes": "Corpo alto merlato con aperture ogivali, ala lunga in pietra a più ordini."
+  },
+  {
+    "id": "w54033452",
+    "name": "Antico Stabilimento Balneare di Mondello",
+    "url": "https://www.mapillary.com/app/?pKey=2503467273129138",
+    "coverage": "facade",
+    "notes": "Prospetto centrale chiaro con due torrette, tre arcate e passerella sul mare."
+  },
+  {
+    "id": "w42988710",
+    "name": "Palazzina Cinese",
+    "url": "https://it.wikipedia.org/wiki/Palazzina_Cinese",
+    "coverage": "facade",
+    "notes": "Intonaco rosato, scalinata doppia, portico a colonne e tetto a pagoda."
+  },
+  {
+    "id": "s1192_139",
+    "name": "Villa Giulia gate",
+    "url": "https://www.mapillary.com/app/?pKey=179655860712222",
+    "coverage": "facade",
+    "notes": "Pilastri chiari con cornice aggettante, inferriata e ali laterali basse."
+  },
+  {
+    "id": "w279881777",
+    "name": "Teatro Garibaldi",
+    "url": "https://news.artnet.com/art-world/manifesta-12s-concept-unveiled-1163144",
+    "coverage": "facade",
+    "notes": "Parete bianca ad aperture arcuate e cancellata con pilastri sormontati da vasi."
+  },
+  {
+    "id": "s-300_-1900",
+    "name": "Ucciardone walls",
+    "url": "https://palermo.gds.it/articoli/cronaca/2025/08/21/palermo-intercettati-lanci-di-droga-e-telefonini-allucciardone-ae91fdf9-1e0f-414d-9ec4-174ff5398c71/",
+    "coverage": "facade",
+    "notes": "Mura alte in pietra grezza, torre cilindrica con postazione coperta e inferriate."
+  },
+  {
+    "id": "w83825693",
+    "name": "Villa Igiea",
+    "url": "https://it.wikipedia.org/wiki/Villa_Igiea",
+    "coverage": "facade",
+    "notes": "Corpi laterali avanzati e merlati, loggia centrale e giardino."
+  },
+  {
+    "id": "w191252065",
+    "name": "Villino Florio",
+    "url": "https://it.wikipedia.org/wiki/Villino_Florio",
+    "coverage": "facade",
+    "notes": "Torretta cilindrica, bovindo e scalinata esterna sdoppiata."
+  },
+  {
+    "id": "w229192665",
+    "name": "Villino Ida",
+    "url": "https://www.arte.it/guida-arte/palermo/da-vedere/monumento/villino-ida-3326",
+    "coverage": "facade",
+    "notes": "Intonaco chiaro, prospetto asimmetrico a due ordini e balcone d’angolo in ferro."
+  },
+  {
+    "id": "w44332709",
+    "name": "Stazione Marittima",
+    "url": "https://it.wikipedia.org/wiki/Stazione_di_Palermo_Marittima",
+    "coverage": "facade",
+    "notes": "Edificio longitudinale bianco e rosso con portico continuo sulla banchina."
+  },
+  {
+    "id": "r1225257.0",
+    "name": "Albergo delle Povere",
+    "url": "https://www.palermodavedere.it/albergo-delle-povere.html",
+    "coverage": "facade",
+    "notes": "Lunga facciata di pietra, ingresso sotto balcone e scansione ritmica delle paraste."
+  },
+  {
+    "id": "r1241799.0",
+    "name": "Palazzo di Giustizia",
+    "url": "https://it.wikipedia.org/wiki/Palazzo_di_Giustizia_(Palermo)",
+    "coverage": "facade",
+    "notes": "Portico centrale arretrato con alti pilastri e due ali finestrate."
+  },
+  {
+    "id": "r3398039.0",
+    "name": "Villa Niscemi",
+    "url": "https://it.wikipedia.org/wiki/Villa_Niscemi",
+    "coverage": "partial",
+    "notes": "Portale arcuato sotto balcone e terrazza laterale, terrazzo con pergolato."
+  },
+  {
+    "id": "w243098986",
+    "name": "Villa Castelnuovo",
+    "url": "https://it.wikipedia.org/wiki/Villa_Castelnuovo_(Palermo)",
+    "coverage": "partial",
+    "notes": "Palme davanti alla copertura curva e alle pareti chiare, vista dal parco."
+  },
+  {
+    "id": "w243098992",
+    "name": "Teatro di Verdura (entrance pavilion)",
+    "url": "https://it.wikipedia.org/wiki/Teatro_di_Verdura",
+    "coverage": "facade",
+    "notes": "Ingresso con frontone triangolare e due figure scolpite a sostegno della trabeazione."
+  },
+  {
+    "id": "s-2412_-4968",
+    "name": "Teatro di Verdura",
+    "url": "https://concerts50.com/venues/italy/palermo/teatro-di-verdura",
+    "coverage": "partial",
+    "notes": "Platea all’aperto con palco tra due filari di alberi e torri per le luci temporanee."
+  },
+  {
+    "id": "w44835616",
+    "name": "Castello di Maredolce",
+    "url": "https://it.wikipedia.org/wiki/Castello_di_Maredolce",
+    "coverage": "partial",
+    "notes": "Angolo del muro in pietra con aperture minute tra gli alberi."
+  },
+  {
+    "id": "r10316797.0",
+    "name": "Convento dei Cappuccini",
+    "url": "https://www.vrbo.com/en-ca/vacation-rentals/italy/sicily/province-of-palermo/palermo/catacombe-dei-cappuccini",
+    "coverage": "partial",
+    "notes": "Accesso laterale alle catacombe su scalinata con portico e timpano, non visibile l'intero convento."
+  },
+  {
+    "id": "s672_-200",
+    "name": "Villa Garibaldi (giant ficus)",
+    "url": "https://it.wikipedia.org/wiki/Giardino_Garibaldi",
+    "coverage": "facade",
+    "notes": "Chioma ampia, radici aeree e contrafforti multipli alla base del ficus."
+  },
+  {
+    "id": "r1223249.0",
+    "name": "Stazione Centrale",
+    "url": "https://it.wikipedia.org/wiki/Stazione_di_Palermo_Centrale",
+    "coverage": "facade",
+    "notes": "Prospetto in pietra su porticato, orologio centrale e aperture ad arco."
+  },
+  {
+    "id": "s-639_-2815",
+    "name": "Stazione Fiera",
+    "url": "https://it.wikipedia.org/wiki/Stazione_di_Palermo_Fiera",
+    "coverage": "partial",
+    "notes": "Banchine in trincea all’aperto e pensiline lineari."
+  },
+  {
+    "id": "s-1107_-3255",
+    "name": "Stazione Imperatore Federico",
+    "url": "https://it.wikipedia.org/wiki/Stazione_di_Imperatore_Federico",
+    "coverage": "facade",
+    "notes": "Ingresso basso con rivestimento chiaro e due marchi rossi ai lati."
+  },
+  {
+    "id": "s-1348_-909",
+    "name": "Stazione Lolli",
+    "url": "https://it.wikipedia.org/wiki/Stazione_di_Palermo_Lolli",
+    "coverage": "partial",
+    "notes": "Banchina sotterranea, soffitto bianco e fascia tattile chiara."
+  },
+  {
+    "id": "s-3907_-5203",
+    "name": "Stazione San Lorenzo Colli",
+    "url": "https://it.wikipedia.org/wiki/Stazione_di_Palermo_San_Lorenzo",
+    "coverage": "partial",
+    "notes": "Doppio binario tra pareti in cemento, accesso coperto al fondo."
+  },
+  {
+    "id": "s-6395_-8227",
+    "name": "Stazione Tommaso Natale",
+    "url": "https://it.wikipedia.org/wiki/Stazione_di_Palermo_Tommaso_Natale",
+    "coverage": "facade",
+    "notes": "Fabbricato giallo a due livelli con cornici rosa e persiane verdi."
+  },
+  {
+    "id": "s-3425_-4365",
+    "name": "Stazione Francia",
+    "url": "https://it.wikipedia.org/wiki/Stazione_di_Palermo_Francia",
+    "coverage": "partial",
+    "notes": "Banchina coperta e pareti in calcestruzzo con insegna blu."
+  },
+  {
+    "id": "s-645_752",
+    "name": "Stazione Palazzo Reale-Orleans",
+    "url": "https://it.wikipedia.org/wiki/Stazione_di_Palermo_Palazzo_Reale-Orleans",
+    "coverage": "partial",
+    "notes": "Banchina sotto copertura continua con grandi aperture rettangolari."
+  },
+  {
+    "id": "s28_1429",
+    "name": "Stazione Vespri",
+    "url": "https://it.wikipedia.org/wiki/Stazione_di_Palermo_Vespri",
+    "coverage": "facade",
+    "notes": "Pensilina piana ampia, parapetti metallici e insegna blu."
+  },
+  {
+    "id": "s832_1937",
+    "name": "Stazione Guadagna",
+    "url": "https://it.wikipedia.org/wiki/Stazione_di_Palermo_Guadagna",
+    "coverage": "facade",
+    "notes": "Copertura rettangolare su pilastri, recinto bianco e segnaletica."
+  },
+  {
+    "id": "s-556_-903",
+    "name": "Stazione Politeama",
+    "url": "https://it.wikipedia.org/wiki/Stazione_di_Palermo_Politeama",
+    "coverage": "facade",
+    "notes": "Scala in discesa, parapetti trasparenti e cartello blu sul varco."
+  },
+  {
+    "id": "s33_-1460",
+    "name": "Stazione Porto",
+    "url": "https://it.wikipedia.org/wiki/Stazione_di_Palermo_Porto",
+    "coverage": "facade",
+    "notes": "Accesso rialzato e lunga schermatura chiara traforata sotto tetto inclinato."
+  },
+  {
+    "id": "s-10754_-6770",
+    "name": "Stazione Capaci",
+    "url": "https://it.wikipedia.org/wiki/Stazione_di_Capaci",
+    "coverage": "partial",
+    "notes": "Banchina sotterranea, soffitto basso, luci allineate sul muro."
+  },
+  {
+    "id": "s-2878_-3519",
+    "name": "Stazione De Gasperi",
+    "url": "https://it.wikipedia.org/wiki/Stazione_di_Palermo_De_Gasperi",
+    "coverage": "partial",
+    "notes": "Banchina rettilinea con pareti grigie, sedute e imbocco scuro."
+  },
+  {
+    "id": "s-262_-2178",
+    "name": "Stazione Giachery",
+    "url": "https://it.wikipedia.org/wiki/Stazione_di_Giachery",
+    "coverage": "facade",
+    "notes": "Fronte largo e basso, insegna Giachery, ingressi laterali e serranda centrale."
+  },
+  {
+    "id": "s-1705_-3070",
+    "name": "Stazione Libertà",
+    "url": "https://it.wikipedia.org/wiki/Stazione_di_Palermo_Libert%C3%A0",
+    "coverage": "partial",
+    "notes": "Imbocco di galleria ad arco e fascia continua di luci alla parete."
+  },
+  {
+    "id": "w73395733",
+    "name": "Palazzo on Piazza Mondello",
+    "url": "https://www.mapillary.com/app/?pKey=109769134533211",
+    "coverage": "partial",
+    "notes": "Fianco stretto ocra con aperture sovrapposte e balcone sulla piazza."
+  },
+  {
+    "id": "s-751_396",
+    "name": "Porta Nuova (passage)",
+    "url": "https://it.wikipedia.org/wiki/Porta_Nuova_(Palermo)",
+    "coverage": "facade",
+    "notes": "Arco sopra basamento bugnato, loggia alta e tetto piramidale."
+  },
+  {
+    "id": "w49683271",
+    "name": "Porta dei Greci",
+    "url": "https://it.wikipedia.org/wiki/Porta_dei_Greci",
+    "coverage": "facade",
+    "notes": "Varco nel basamento a bugne sotto il lungo edificio a finestre regolari."
+  },
+  {
+    "id": "s40_674",
+    "name": "Porta Sant'Agata",
+    "url": "https://it.wikipedia.org/wiki/Porta_Sant'Agata",
+    "coverage": "facade",
+    "notes": "Arco acuto nella muratura grezza di pietra."
+  },
+  {
+    "id": "w566758785",
+    "name": "Porta Carini, west pylon",
+    "url": "https://it.wikipedia.org/wiki/Porta_Carini",
+    "coverage": "facade",
+    "notes": "Pilone occidentale a paraste con coronamento a pinnacoli e mensola sporgente."
+  },
+  {
+    "id": "w279884676",
+    "name": "Porta Carini, east pylon",
+    "url": "https://it.wikipedia.org/wiki/Porta_Carini",
+    "coverage": "facade",
+    "notes": "Pilone orientale gemello, cornice alta e pinnacoli sopra il passaggio."
+  },
+  {
+    "id": "w174497955",
+    "name": "Palazzo Fatta",
+    "url": "https://it.wikipedia.org/wiki/Palazzo_Fatta",
+    "coverage": "facade",
+    "notes": "Fronte chiaro con lunghi balconi sopra il piano ad archi."
+  },
+  {
+    "id": "w230569684",
+    "name": "Palazzo Villadorata-Galati",
+    "url": "https://www.mapillary.com/app/?pKey=121259430257417",
+    "coverage": "partial",
+    "notes": "Prospetto commerciale con zoccolo grigio, bugnato orizzontale e aperture alte."
+  },
+  {
+    "id": "r2983172.0",
+    "name": "Palazzo Tagliavia",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101003/140798",
+    "coverage": "partial",
+    "notes": "Coperture in tegole attorno al cortile interno, angolo tagliato sulla strada. Le foto dal basso non distinguono con certezza l’ingresso.",
+    "roofOnly": true
+  },
+  {
+    "id": "w234999664",
+    "name": "Palazzo Chiaramonte-Bordonardo",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100994/140795",
+    "coverage": "partial",
+    "notes": "Blocco quasi quadrato con copertura articolata, piccolo avancorpo e alberi fitti sui due lati. Non attribuisco la torre della villa omonima senza conferma.",
+    "roofOnly": true
+  },
+  {
+    "id": "r4781750.0",
+    "name": "Palazzo Oneto di Sperlinga",
+    "url": "https://www.tripadvisor.es/Attraction_Review-g187890-d23693794-Reviews-Palazzo_Oneto_Di_Sperlinga-Palermo_Province_of_Palermo_Sicily.html",
+    "coverage": "facade",
+    "notes": "Portone ad arco in pietra color miele, balconi e finestre sormontate da fastigi."
+  },
+  {
+    "id": "r20110967.0",
+    "name": "Palazzo Santa Rosalia",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101009/140795",
+    "coverage": "partial",
+    "notes": "Falda rossa con colmo ortogonale alla strada, corte stretta e copertura grigia accanto. Prospetto da isolare dai vicini.",
+    "roofOnly": true
+  },
+  {
+    "id": "w81301770",
+    "name": "Museo di Zoologia Döderlein",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101012/140809",
+    "coverage": "partial",
+    "notes": "Corpo allungato con due falde strette accanto a una copertura chiara piana. Nessuna foto esterna certa del museo.",
+    "roofOnly": true
+  },
+  {
+    "id": "w279881853",
+    "name": "Palazzo Conte Federico",
+    "url": "https://it.wikipedia.org/wiki/Palazzo_Conte_Federico",
+    "coverage": "partial",
+    "notes": "Portale ad arco e due balconi sovrapposti sul muro di pietra."
+  },
+  {
+    "id": "w162450143",
+    "name": "Museo di Geologia Gemmellaro",
+    "url": "https://www.palermofelicissima.it/2021/07/30/il-museo-gemmellaro-di-palermo-un-gioiello-da-tutelare-marcello-mussolin/",
+    "coverage": "partial",
+    "notes": "Dettaglio del museo con insegna rossa, portale rettangolare e inferriata."
+  },
+  {
+    "id": "w279882518",
+    "name": "Teatro Santa Cecilia",
+    "url": "https://it.wikipedia.org/wiki/Teatro_Santa_Cecilia",
+    "coverage": "facade",
+    "notes": "Tre portali arcuati, cornicione e finestre a tutto sesto tra lesene."
+  },
+  {
+    "id": "s1117_-79",
+    "name": "Monumento a Vincenzo Florio",
+    "url": "https://it.wikipedia.org/wiki/Monumento_a_Vincenzo_Florio",
+    "coverage": "facade",
+    "notes": "Statua in piedi su alto piedistallo bianco a più ordini."
+  },
+  {
+    "id": "s-89_-1010",
+    "name": "Monumento a Ignazio Florio",
+    "url": "https://www.archedesignrooms.com/boutique-hotel-palermo/boutique-hotel-palermo-centro.html",
+    "coverage": "facade",
+    "notes": "Statua scura di figura maschile in piedi accanto a un sostegno su alto basamento chiaro."
+  },
+  {
+    "id": "s-777_-1602",
+    "name": "Monumento a Francesco Crispi",
+    "url": "https://www.minube.it/posto-preferito/statua-di-francesco-crispi-a3629947",
+    "coverage": "facade",
+    "notes": "Figura in piedi sul piedistallo bianco con gruppo scultoreo alla base."
+  },
+  {
+    "id": "s305_-772",
+    "name": "Monumento ai caduti nella lotta contro la mafia",
+    "url": "https://www.tripadvisor.com/Attraction_Review-g187890-d14180916-Reviews-Monumento_Ai_Caduti_Nella_Lotta_Contro_La_Mafia-Palermo_Province_of_Palermo_Sici.html",
+    "coverage": "facade",
+    "notes": "Due grandi lastre verticali in acciaio ossidato sull’aiuola."
+  },
+  {
+    "id": "s296_-735",
+    "name": "Obelisco alle Tredici Vittime",
+    "url": "https://www.palermodavedere.it/obelisco-13-vittime.html",
+    "coverage": "facade",
+    "notes": "Fusto rastremato di pietra chiara, ornamento sulla sommità e basamento a gradoni."
+  },
+  {
+    "id": "s-104_82",
+    "name": "Monumento a Carlo V",
+    "url": "https://www.mapillary.com/app/?pKey=524753658612591",
+    "coverage": "facade",
+    "notes": "Figura scura su piedistallo chiaro al centro della piazza."
+  },
+  {
+    "id": "s-594_483",
+    "name": "Teatro Marmoreo di Filippo V",
+    "url": "https://www.mapillary.com/app/?pKey=689351683955855",
+    "coverage": "facade",
+    "notes": "Monumento bianco a gradoni con figura centrale sopra le siepi."
+  },
+  {
+    "id": "s543_-248",
+    "name": "Fontana del Garraffo",
+    "url": "https://it.wikipedia.org/wiki/Fontana_del_Garraffo",
+    "coverage": "facade",
+    "notes": "Vasca a gradoni, coppe sovrapposte e figura centrale tra gli alberi."
+  },
+  {
+    "id": "s834_-396",
+    "name": "Fontana del Cavallo Marino",
+    "url": "https://it.wikipedia.org/wiki/Fontana_del_Cavallo_Marino",
+    "coverage": "facade",
+    "notes": "Gruppo scultoreo chiaro su rocce irregolari davanti alla palma."
+  },
+  {
+    "id": "s-1330_708",
+    "name": "Fontana dei Due Draghi",
+    "url": "https://www.lasiciliainrete.it/directory-tangibili/listing/fontana-dei-due-draghi/",
+    "coverage": "facade",
+    "notes": "Vasca bassa arrotondata, pigna centrale e due draghi scolpiti a volute."
+  },
+  {
+    "id": "s-6077_3685",
+    "name": "Fontana del Tritone (Monreale)",
+    "url": "https://www.tripadvisor.at/Attraction_Review-g666663-d15211191-Reviews-Fontana_del_Tritone-Monreale_Province_of_Palermo_Sicily.html",
+    "coverage": "facade",
+    "notes": "Figura su rocce e animali marini al centro della vasca davanti al Duomo."
+  },
+  {
+    "id": "w279884203",
+    "name": "Porta di Vicari",
+    "url": "https://it.wikipedia.org/wiki/Porta_di_Vicari",
+    "coverage": "facade",
+    "notes": "Due piloni alti isolati, nicchie cieche rettangolari e balconata sommitale."
+  },
+  {
+    "id": "w153619353",
+    "name": "Porta Mazzara",
+    "url": "https://it.wikipedia.org/wiki/Porta_Mazzara",
+    "coverage": "facade",
+    "notes": "Arco acuto in pietra scura, muro irregolare e vegetazione sul coronamento."
+  },
+  {
+    "id": "r18689953.0",
+    "name": "Porta dei Leoni",
+    "url": "https://it.wikipedia.org/wiki/Porta_dei_Leoni_(Palermo)",
+    "coverage": "partial",
+    "notes": "Ingresso tra pilastri in pietra, frontone decorato e cancellata."
+  },
+  {
+    "id": "s1130_141",
+    "name": "Porta Reale",
+    "url": "https://it.wikipedia.org/wiki/Porta_Reale",
+    "coverage": "facade",
+    "notes": "Due piloni in pietra con coronamenti scolpiti tra i fabbricati."
+  },
+  {
+    "id": "w82092948",
+    "name": "Castello dell'Uscibene",
+    "url": "https://www.italianostra.org/archivio/palazzo-delluscibene-a-palermo-segnalazione-per-la-lista-rossa/",
+    "coverage": "partial",
+    "notes": "Muro in pietra scandito da alti archi ciechi con aperture minute e torre laterale."
+  },
+  {
+    "id": "w285429715",
+    "name": "Torre dell'Addaura",
+    "url": "https://commons.wikimedia.org/wiki/File:Torre_Addaura.jpg",
+    "coverage": "partial",
+    "notes": "Torre bianca cilindrica con merlatura e apertura quadrata tra i rami."
+  },
+  {
+    "id": "w1333776986",
+    "name": "Torre del Rotolo",
+    "url": "https://it.wikipedia.org/wiki/Torre_del_Rotolo",
+    "coverage": "facade",
+    "notes": "Torre cilindrica in muratura grezza su basamento allargato."
+  },
+  {
+    "id": "w278477636",
+    "name": "Torre della Tonnara di Vergine Maria",
+    "url": "https://it.wikipedia.org/wiki/Tonnara_Bordonaro",
+    "coverage": "partial",
+    "notes": "Volume rettangolare giallo chiaro, piccole aperture e aggetto sul lato mare."
+  },
+  {
+    "id": "w631345670",
+    "name": "Torre di Fuori",
+    "url": "https://www.capaci.info/isola/02Oasi/OasiIsolaFuori.htm",
+    "coverage": "partial",
+    "notes": "Rudere massiccio sul punto più alto dell’isolotto. Non leggibili le aperture."
+  },
+  {
+    "id": "w561342651",
+    "name": "Torre di Dentro",
+    "url": "https://www.italyreview.com/isola-delle-femmine.html",
+    "coverage": "facade",
+    "notes": "Torre cilindrica color ocra con piccola apertura quadrata in alto."
+  },
+  {
+    "id": "w279885898",
+    "name": "Teatro Nuovo Montevergini",
+    "url": "https://it.wikipedia.org/wiki/Teatro_Nuovo_Montevergini",
+    "coverage": "partial",
+    "notes": "Portale scolpito, finestrone centrale e fasce orizzontali di pietra."
+  },
+  {
+    "id": "w279885091",
+    "name": "Oratorio dei Bianchi",
+    "url": "https://it.wikipedia.org/wiki/Oratorio_dei_Bianchi_(Palermo)",
+    "coverage": "facade",
+    "notes": "Basamento a bugne con archi sotto alte finestre incorniciate e cornicione."
+  },
+  {
+    "id": "s-5458_7826",
+    "name": "Chiesa Madre di Altofonte",
+    "url": "https://milazzo.life/chiesa-chiesa-di-santa-maria-daltofonte-altofonte-pa-71842/",
+    "coverage": "facade",
+    "notes": "Prospetto chiaro, portone scuro con timpano triangolare e oculo sopra l’asse centrale."
+  },
+  {
+    "id": "w182545414",
+    "name": "Palazzo Arcivescovile di Monreale",
+    "url": "https://www.tripadvisor.com/Attraction_Review-g666663-d23100907-Reviews-Piazza_Guglielmo_II-Monreale_Province_of_Palermo_Sicily.html",
+    "coverage": "facade",
+    "notes": "Facciata chiara, portale centrale scolpito sotto coronamento curvo e balaustra alta."
+  },
+  {
+    "id": "r3233024.0",
+    "name": "Palazzo delle Ferrovie",
+    "url": "https://www.mapillary.com/app/?pKey=227007736033335",
+    "coverage": "partial",
+    "notes": "Angolo arrotondato con bugnato grigio e finestra tripartita sopra il piano commerciale."
+  },
+  {
+    "id": "w278476641",
+    "name": "Palazzo Utveggio",
+    "url": "https://www.mapillary.com/app/?pKey=370991054236188",
+    "coverage": "partial",
+    "notes": "Prospetto con basamento bugnato grigio, balconcini in ferro e intonaco ocra."
+  },
+  {
+    "id": "w237087193",
+    "name": "Palazzo Dato",
+    "url": "https://www.arteliberty.it/pa_palazzo_dato.html",
+    "coverage": "facade",
+    "notes": "Fronte arancio vivo, cantonale decorato e balconi con ringhiere scure."
+  },
+  {
+    "id": "w204463217",
+    "name": "Palazzo Ziino",
+    "url": "https://it.wikipedia.org/wiki/Palazzo_Ziino",
+    "coverage": "facade",
+    "notes": "Fronte chiaro a più livelli con cantonale bugnato e balconcini ripetuti."
+  },
+  {
+    "id": "w228199207",
+    "name": "Palazzo Branciforte",
+    "url": "https://it.wikipedia.org/wiki/Palazzo_Branciforte",
+    "coverage": "partial",
+    "notes": "Ponte coperto ad arcata unica con loggia a tre archi sopra il vicolo."
+  },
+  {
+    "id": "w86870881",
+    "name": "Palazzo Bonocore",
+    "url": "https://www.metroitalia.info/palermo/esplora/detail.php?id=HZ7I6AbPPOy3zvUt8fun",
+    "coverage": "facade",
+    "notes": "Ordine centrale con frontone triangolare e balconi a mensole, tre portoni ad arco."
+  },
+  {
+    "id": "w279883469",
+    "name": "Palazzo Costantino di Napoli",
+    "url": "https://www.mapillary.com/app/?pKey=2674172239427438",
+    "coverage": "facade",
+    "notes": "Portale a bugne, balcone continuo in ferro e cantonale scolpito."
+  },
+  {
+    "id": "w279883620",
+    "name": "Palazzo Lanza Tomasi",
+    "url": "https://www.lettersfromthemed.co.uk/post/2017/06/21/giuseppe-tomasi-di-lampedusas-book-the-leopard-a-sicilian-itinerary-in-pictures",
+    "coverage": "partial",
+    "notes": "Fronte interno chiaro, balconi con balaustra e portale centrale arcuato."
+  },
+  {
+    "id": "w279887923",
+    "name": "Palazzo Alliata di Pietratagliata",
+    "url": "https://it.wikipedia.org/wiki/Palazzo_Alliata_di_Pietratagliata",
+    "coverage": "facade",
+    "notes": "Parete in pietra nuda, finestroni gotici alti e balcone ad angolo."
+  },
+  {
+    "id": "w230569846",
+    "name": "Palazzo Francavilla",
+    "url": "https://www.matrimonio.com/location-matrimoni/palazzo-francavilla--e152958",
+    "coverage": "facade",
+    "notes": "Prospetto regolare su due livelli, finestre con timpani e balconi in ferro."
+  },
+  {
+    "id": "w279883631",
+    "name": "Villa Whitaker",
+    "url": "https://it.wikipedia.org/wiki/Villa_Whitaker",
+    "coverage": "facade",
+    "notes": "Fronte rossastro con bifore e trifore segnate da cornici bianche."
+  },
+  {
+    "id": "w25170515",
+    "name": "Villa Zito",
+    "url": "https://it.wikipedia.org/wiki/Villa_Zito",
+    "coverage": "partial",
+    "notes": "Loggiato laterale e basamento a bugne sopra il giardino."
+  },
+  {
+    "id": "w35607584",
+    "name": "Villa Pajno",
+    "url": "https://palermo.gds.it/video/cultura/2015/03/21/villa-pajno-a-palermo-la-residenza-privata-del-prefetto-apre-le-porte-ai-visitatori-video-e43bcfd5-ce9e-430c-9770-eea8b21a2d0b/amp/",
+    "coverage": "partial",
+    "notes": "Facciata nel giardino con tre aperture ad arco e balcone centrale."
+  },
+  {
+    "id": "w278804042",
+    "name": "Villino Favaloro",
+    "url": "https://it.wikipedia.org/wiki/Villino_Favaloro",
+    "coverage": "partial",
+    "notes": "Aperture rettangolari decorate e fascia marcapiano, in parte coperte dagli alberi."
+  },
+  {
+    "id": "w223970240",
+    "name": "Villa Airoldi",
+    "url": "https://www.palermodavedere.it/villa-airoldi.html",
+    "coverage": "facade",
+    "notes": "Loggiato su due ordini, timpano e balaustra continua al piano alto."
+  },
+  {
+    "id": "w191810308",
+    "name": "Villa Boscogrande",
+    "url": "https://it.wikipedia.org/wiki/Villa_Boscogrande",
+    "coverage": "partial",
+    "notes": "Portale arcuato affiancato da palme, balcone sovrastante nella foto storica."
+  },
+  {
+    "id": "w285429191",
+    "name": "Villa Lampedusa",
+    "url": "https://www.dimoredepoca.it/it/hotels/ville-e-palazzi/villa-lampedusa-luxury-suites",
+    "coverage": "facade",
+    "notes": "Corte con ali basse bianche e corpo centrale a lesene color miele, scalinata doppia."
+  },
+  {
+    "id": "w280096427",
+    "name": "Villa Pantelleria",
+    "url": "https://www.palermodavedere.it/villa-pantelleria.html",
+    "coverage": "partial",
+    "notes": "Corpo della villa visto dal viale, frontone tra gli alberi. Finestre non leggibili."
+  },
+  {
+    "id": "w280098820",
+    "name": "Villa Pantelleria forecourt",
+    "url": "https://wonderfulitaly.eu/en/case/rent-by-room/lovely-room-268291",
+    "coverage": "partial",
+    "notes": "Due pilastri in pietra con vasi sferici e viale alberato. Limiti del piazzale da verificare."
+  },
+  {
+    "id": "w223971359",
+    "name": "Villa Resuttano",
+    "url": "https://www.palermocityforyou.it/lang/es/palermo-insolito/villas-historicas/villa-resuttano-terrasi",
+    "coverage": "partial",
+    "notes": "Corte alberata, lesene ocra, portale alto affiancato da oculi e scalinata, parzialmente nascosta dagli alberi."
+  },
+  {
+    "id": "w234822297",
+    "name": "Villa Bordonaro",
+    "url": "https://ledimoredelquartetto.eu/portfolio/villa-bordonaro-ai-colli-palermo/",
+    "coverage": "facade",
+    "notes": "Facciata salmone a imposte verdi, corpo centrale rialzato e corte aperta."
+  },
+  {
+    "id": "w253476274",
+    "name": "Museo Pitre",
+    "url": "https://ilpapaverorossoweb.it/article/museo-pitr%C3%A8-il-custode-delle-tradizioni-popolari-siciliane",
+    "coverage": "facade",
+    "notes": "Pareti color mattone, aperture verdi e due torrette con tetto a pagoda."
+  },
+  {
+    "id": "w233807186",
+    "name": "Palchetto della Musica al Foro Italico",
+    "url": "https://www.francescoinviaggio.it/PALERMO%20ALBUM%20FOTO/112%29%20PALCHETTO%20DELLA%20MUSICA%20FORO%20ITALICO/slides/DSC_1519.html",
+    "coverage": "facade",
+    "notes": "Padiglione rialzato con scala laterale, colonne chiare, trabeazione e fregio superiore."
+  },
+  {
+    "id": "w25091496",
+    "name": "Torre Sperlinga",
+    "url": "https://www.italiaatavola.net/check-in/inferno-paradiso-piccolo-viaggio-fra-delizie-palermitane/82634/",
+    "coverage": "facade",
+    "notes": "Torre moderna a fasce orizzontali chiare e nucleo verticale centrale."
+  },
+  {
+    "id": "w278802638",
+    "name": "Ex Stazione Lolli",
+    "url": "https://www.siciliaintreno.org/index.php/temi/la-stazione-lolli/6-la-stazione-di-palermo-lolli-introduzione",
+    "coverage": "partial",
+    "notes": "Foto storica con pensilina sulla banchina, corpo centrale rialzato e torre dell’acqua adiacente."
+  },
+  {
+    "id": "w279887578",
+    "name": "Chiesa del Santissimo Crocifisso",
+    "url": "https://it.wikipedia.org/wiki/Chiesa_del_Santissimo_Crocifisso_(Palermo)",
+    "coverage": "partial",
+    "notes": "Ruderi, arco in pietra e pareti mutilate senza copertura."
+  },
+  {
+    "id": "r1291575.0",
+    "name": "Palazzo delle Finanze",
+    "url": "https://www.komoot.com/highlight/5737302",
+    "coverage": "facade",
+    "notes": "Prospetto chiaro su portico a colonne con grate e finestre allineate ai piani superiori."
+  },
+  {
+    "id": "w1185594961",
+    "name": "Palazzo d'Orleans",
+    "url": "https://it.wikipedia.org/wiki/Palazzo_d'Orleans",
+    "coverage": "facade",
+    "notes": "Fronte regolare a tre ordini, bugnato inferiore e triplice ingresso centrale."
+  },
+  {
+    "id": "w143740363",
+    "name": "Teatro Biondo",
+    "url": "https://www.metroitalia.info/palermo/esplora/detail.php?id=UxZCl62ppCjDLurrrIDW",
+    "coverage": "facade",
+    "notes": "Tre archi sotto il timpano centrale, balconata e grandi ingressi tra colonne."
+  },
+  {
+    "id": "r4779716.0",
+    "name": "Palazzo Comitini",
+    "url": "https://gds.it/articoli/archivio/2025/01/11/in-sicilia-la-riforma-delle-province-torna-ai-box-00798e09-e650-4c02-8e43-73dc3ecce134/",
+    "coverage": "facade",
+    "notes": "Prospetto su via Maqueda a balconi ravvicinati in ferro e portale lapideo scolpito."
+  },
+  {
+    "id": "w24890500",
+    "name": "Stazione di Palermo Notarbartolo",
+    "url": "https://it.wikipedia.org/wiki/Stazione_di_Palermo_Notarbartolo",
+    "notes": "Pensilina larga e sottile, volume basso con grandi vetrate e montanti inclinati.",
+    "coverage": "facade"
+  },
+  {
+    "id": "r1291721.0",
+    "name": "Palazzo Chiaramonte-Steri",
+    "url": "https://panormus.es/Palermo/Via-Vittorio-Emanuele/Piazza-Marina/Palazzo-Chiaramonte-Steri/esquina-noreste.jpg",
+    "notes": "Coronamento merlato sulla massa squadrata, bifore e scala esterna.",
+    "coverage": "facade",
+    "image": "https://panormus.es/Palermo/Via-Vittorio-Emanuele/Piazza-Marina/Palazzo-Chiaramonte-Steri/esquina-noreste.jpg"
+  },
+  {
+    "id": "w926609495",
+    "name": "Castello a Mare",
+    "url": "https://it.wikipedia.org/wiki/Castello_a_Mare_(Palermo)",
+    "notes": "Muro basso color miele, torre circolare e aperture ad arco sul lato del porto.",
+    "coverage": "partial"
+  },
+  {
+    "id": "r20998804.0",
+    "name": "Museo Archeologico Regionale Antonio Salinas",
+    "url": "https://panormus.es/Palermo/La-Loggia/Museo-Arqueologico-Salinas-imagenes/corredor-norte-claustro-mayor.jpg",
+    "notes": "Portico del chiostro con colonne e archi chiari, fronte esterno da verificare.",
+    "coverage": "partial",
+    "image": "https://panormus.es/Palermo/La-Loggia/Museo-Arqueologico-Salinas-imagenes/corredor-norte-claustro-mayor.jpg"
+  },
+  {
+    "id": "r403465.0",
+    "name": "Palazzo Arcivescovile",
+    "url": "https://it.wikipedia.org/wiki/Palazzo_Arcivescovile_(Palermo)",
+    "notes": "Passaggio ad arco e alte torri traforate di fronte alla cattedrale.",
+    "coverage": "partial"
+  },
+  {
+    "id": "r20108989.0",
+    "name": "Palazzo Alliata di Villafranca",
+    "url": "https://commons.wikimedia.org/wiki/File:Palazzo_Alliata_di_Villafranca_(Palermo)_-_Exterior.jpg",
+    "notes": "Lungo fronte con balconi in ferro e due portali in pietra sotto stemmi.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w143737450",
+    "name": "Palazzo Abatellis",
+    "url": "https://www.mapillary.com/app/?pKey=4841389259209252",
+    "notes": "Vicolo con alta muratura in pietra e fascia orizzontale continua.",
+    "coverage": "partial",
+    "author": "mrey"
+  },
+  {
+    "id": "r403480.0",
+    "name": "Palazzo Mirto",
+    "url": "https://turismo.comune.palermo.it/js/server/uploads/luoghi/photos/_19112014113603.jpg",
+    "notes": "Piano terra ocra ad archi e balconi aggettanti su mensole.",
+    "coverage": "facade",
+    "image": "https://turismo.comune.palermo.it/js/server/uploads/luoghi/photos/_19112014113603.jpg"
+  },
+  {
+    "id": "w86882286",
+    "name": "Palazzo Butera",
+    "url": "https://www.mapillary.com/app/?pKey=993405713137873",
+    "notes": "Balconi in ferro, tende chiare e intonaco ocra sul lato del vicolo.",
+    "coverage": "partial",
+    "author": "varun959"
+  },
+  {
+    "id": "w279883571",
+    "name": "Palazzo Sclafani",
+    "url": "https://fai-platform.imgix.net/uploads/23817929-6f63-49de-9dfc-0654864c20f5.jpg",
+    "notes": "Teoria di bifore sotto archi intrecciati e portale ogivale decentrato.",
+    "coverage": "facade",
+    "image": "https://fai-platform.imgix.net/uploads/23817929-6f63-49de-9dfc-0654864c20f5.jpg"
+  },
+  {
+    "id": "w194689842",
+    "name": "Tempietto (Palchetto della Musica)",
+    "url": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2b/c5/4b/51/caption.jpg?h=1200&s=1&w=1200",
+    "notes": "Padiglione classico con timpano, colonnato e parapetto su alto zoccolo.",
+    "coverage": "facade",
+    "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2b/c5/4b/51/caption.jpg?h=1200&s=1&w=1200"
+  },
+  {
+    "id": "s-462_-1010",
+    "name": "Monumento a Ruggero Settimo",
+    "url": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2b/c5/41/34/caption.jpg?h=1200&s=1&w=1200",
+    "notes": "Figura in piedi sul piedistallo a cornici davanti al Politeama.",
+    "coverage": "facade",
+    "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2b/c5/41/34/caption.jpg?h=1200&s=1&w=1200"
+  },
+  {
+    "id": "s-527_-977",
+    "name": "Monumento a Carlo Cottone",
+    "url": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/13/bb/2a/4b/cottone-monument.jpg?h=-1&s=1&w=1200",
+    "notes": "Figura in abito lungo con mano al petto su piedistallo con fregio.",
+    "coverage": "facade",
+    "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/13/bb/2a/4b/cottone-monument.jpg?h=-1&s=1&w=1200"
+  },
+  {
+    "id": "s-476_-925",
+    "name": "Palazzo angolo Piazza Castelnuovo",
+    "url": "https://www.mapillary.com/app/?pKey=282923183502745",
+    "notes": "Spigolo in bugnato scuro con finestre e cornici monumentali.",
+    "coverage": "partial",
+    "author": "aborruso"
+  },
+  {
+    "id": "r10247654.0",
+    "name": "Palazzo delle Poste",
+    "url": "https://it.wikipedia.org/wiki/Palazzo_delle_Poste_(Palermo)",
+    "notes": "Sequenza di colonne giganti, facciata chiara e finestre verticali arretrate.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w870659720",
+    "name": "Palchetto della Musica (Villabate)",
+    "url": "https://www.mapillary.com/app/?pKey=109735734525655",
+    "notes": "Loggia aperta su pilastri, basamento alto e tetto a falde.",
+    "coverage": "partial",
+    "author": "roberto_inzerillo"
+  },
+  {
+    "id": "s470_585",
+    "name": "Monumento a Vittorio Emanuele II",
+    "url": "https://www.mapillary.com/app/?pKey=435895704507782",
+    "notes": "Solo sagoma del piedistallo alto nel giardino della piazza.",
+    "coverage": "partial",
+    "author": "p8fy9y9fs"
+  },
+  {
+    "id": "w253675735",
+    "name": "Monumento ai Caduti e alla Libertà",
+    "url": "https://www.palermodavedere.it/gallery/DSCN4106_particolare.jpg",
+    "notes": "Vittoria alata in bronzo con corona sollevata su pilone con fregio e stemma.",
+    "coverage": "partial",
+    "image": "https://www.palermodavedere.it/gallery/DSCN4106_particolare.jpg"
+  },
+  {
+    "id": "s-903_-1738",
+    "name": "Monumento a Giuseppe Garibaldi",
+    "url": "https://www.mapillary.com/app/?pKey=406406773931554",
+    "notes": "Basamento lapideo con targa scura e statua in bronzo, in parte coperta.",
+    "coverage": "partial",
+    "author": "aborruso"
+  },
+  {
+    "id": "s-893_560",
+    "name": "Obelisco di Piazza Indipendenza",
+    "url": "https://www.mapillary.com/app/?pKey=328539441998953",
+    "notes": "Fusto in pietra al centro della rotonda, base coperta dalle auto.",
+    "coverage": "partial",
+    "author": "roberto_inzerillo"
+  },
+  {
+    "id": "s-2286_-5858",
+    "name": "Fontana d'Ercole",
+    "url": "https://it.wikipedia.org/wiki/Fontana_d%27Ercole_(Palermo)",
+    "notes": "Colonna scanalata sopra vasca, leoni alla base e figura in cima.",
+    "coverage": "facade"
+  },
+  {
+    "id": "s-170_-558",
+    "name": "Teatro dei Pupi",
+    "url": "https://cdn.getyourguide.com/image/format%3Dauto%2Cfit%3Dcrop%2Cgravity%3Dauto%2Cquality%3D60%2Cwidth%3D375%2Cheight%3D360%2Cdpr%3D2/tour_img/207b8eb086b55d8b993a007889d15a87228e115d0394a7bf8301f0063ba64bb1.jpg",
+    "notes": "Locandina incorniciata sul muro chiaro e porta verde con insegna curva. Vista limitata.",
+    "coverage": "partial",
+    "image": "https://cdn.getyourguide.com/image/format%3Dauto%2Cfit%3Dcrop%2Cgravity%3Dauto%2Cquality%3D60%2Cwidth%3D375%2Cheight%3D360%2Cdpr%3D2/tour_img/207b8eb086b55d8b993a007889d15a87228e115d0394a7bf8301f0063ba64bb1.jpg"
+  },
+  {
+    "id": "s-428_269",
+    "name": "Teatro Agramante",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. La posizione è sul margine del tetto a falde lungo il vicolo. Da qui non si distingue la porta del teatro.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101011/140797"
+  },
+  {
+    "id": "s-624_607",
+    "name": "Teatro dei Pupi Kemonia - Franco Cuticchio figlio d'arte",
+    "url": "https://cdn.destguides.com/files/store/itinerarystop/47488/background_image/jpeg_large_202112291737-cbfd7edaa1a0d279eeff389b12a68fb4.jpeg",
+    "notes": "Due ingressi ad arco con insegne verdi su fondo giallo e pannelli dei pupi.",
+    "coverage": "facade",
+    "image": "https://cdn.destguides.com/files/store/itinerarystop/47488/background_image/jpeg_large_202112291737-cbfd7edaa1a0d279eeff389b12a68fb4.jpeg"
+  },
+  {
+    "id": "s325_-247",
+    "name": "Fontana del Garraffello",
+    "url": "https://4.bp.blogspot.com/-cg9jrPCNYmU/VwqwPG9NwNI/AAAAAAAALC0/UvmWYnhyZXQYIv-KIZpR7qN828Y1ClIqA/s1600/CIMG1509.JPG",
+    "notes": "Vasca mistilinea, sostegni scuri e scudo marmoreo centrale.",
+    "coverage": "facade",
+    "image": "https://4.bp.blogspot.com/-cg9jrPCNYmU/VwqwPG9NwNI/AAAAAAAALC0/UvmWYnhyZXQYIv-KIZpR7qN828Y1ClIqA/s1600/CIMG1509.JPG"
+  },
+  {
+    "id": "w634816567",
+    "name": "Stadio delle Palme",
+    "url": "https://www.palermodavedere.it/gallery/DSCN6156.jpg",
+    "notes": "Ingresso con archi e cancelli gialli sotto la scritta comunale.",
+    "coverage": "partial",
+    "image": "https://www.palermodavedere.it/gallery/DSCN6156.jpg"
+  },
+  {
+    "id": "s1160_1061",
+    "name": "Ponte Corso dei Mille, archi",
+    "url": "https://www.mapillary.com/app/?pKey=360094835455333",
+    "notes": "Doppio arco bianco con tiranti e parapetti metallici.",
+    "coverage": "facade",
+    "author": "p8fy9y9fs"
+  },
+  {
+    "id": "w285440179",
+    "name": "Stazione di Tommaso Natale",
+    "url": "https://www.metroitalia.info/img/stop/stazione-tommaso-natale-palermo.jpg",
+    "notes": "Corpo giallo, fascia marcapiano e persiane verdi con archi ribassati.",
+    "coverage": "facade",
+    "image": "https://www.metroitalia.info/img/stop/stazione-tommaso-natale-palermo.jpg"
+  },
+  {
+    "id": "s-7506_-9213",
+    "name": "Monumento ai Santi Cosma e Damiano (Sferracavallo)",
+    "url": "https://www.repstatic.it/content/localirep/img/rep-palermo/2023/09/21/011155276-4448bddd-aa7b-4eb4-b5e0-0eec715c3403.jpg",
+    "notes": "Figure gemelle davanti alla stele bianca sul porto.",
+    "coverage": "facade",
+    "image": "https://www.repstatic.it/content/localirep/img/rep-palermo/2023/09/21/011155276-4448bddd-aa7b-4eb4-b5e0-0eec715c3403.jpg"
+  },
+  {
+    "id": "r9306789.0",
+    "name": "Villa Sofia",
+    "url": "https://it.wikipedia.org/wiki/Villa_Sofia_(Palermo)",
+    "notes": "Corpo arretrato con loggia, terrazza con balaustra e finestre ad arco.",
+    "coverage": "facade"
+  },
+  {
+    "id": "r4779985.0",
+    "name": "Palazzo Galletti",
+    "url": "https://commons.wikimedia.org/wiki/File:Palazzo_Galletti_-_Piazza_Marina_-_Palermo_-_Italy_2015.JPG",
+    "notes": "Bifore, cornice merlata e oculo sopra il portale.",
+    "coverage": "facade"
+  },
+  {
+    "id": "r3233025.0",
+    "name": "Palazzo Aiutamicristo",
+    "url": "https://commons.wikimedia.org/wiki/File:Palermo-Palazzo-Aiutamicristo-bjs2007-01.jpg",
+    "notes": "Portale bugnato, balconi in pietra su mensole e persiane.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w279888664",
+    "name": "Palazzo Sambuca",
+    "url": "https://images.trvl-media.com/lodging/92000000/91580000/91579900/91579822/53e50784.jpg?impolicy=resizecrop&ra=fill&rh=575&rw=575",
+    "notes": "Prospetto chiaro con androne ad arco, finestre incorniciate e balconi in ferro.",
+    "coverage": "facade",
+    "image": "https://images.trvl-media.com/lodging/92000000/91580000/91579900/91579822/53e50784.jpg?impolicy=resizecrop&ra=fill&rh=575&rw=575"
+  },
+  {
+    "id": "w249119795",
+    "name": "Palazzo Asmundo",
+    "url": "https://commons.wikimedia.org/wiki/File:Palazzo_asmundo.jpg",
+    "notes": "Tre campate centrali con balconata continua sul piano nobile.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w86870880",
+    "name": "Palazzo Guggino",
+    "url": "https://commons.wikimedia.org/wiki/File:Palazzo_Guggino_-_Palermo_-_Italy_2015.JPG",
+    "notes": "Angolo sulla piazza, balconi su mensole e due ordini superiori.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w279888616",
+    "name": "Palazzo del Duca di Castrofilippo",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Falde rosse lungo il vicolo su corte con ala trasversale.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101009/140806"
+  },
+  {
+    "id": "w409279594",
+    "name": "Palazzo Cirrincione",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Corpo chiaro lungo la strada e corte interna verso nord.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101002/140796"
+  },
+  {
+    "id": "w1124940023",
+    "name": "Palazzo Papè di Valdina",
+    "url": "https://www.lasiciliainrete.it/wordpress/wp-content/uploads/2021/01/Palazzo-Pape-Valdina-via-Protonotaro.jpg",
+    "notes": "Varco ad arco tamponato da cancellata, murature in rovina prive di copertura.",
+    "coverage": "partial",
+    "image": "https://www.lasiciliainrete.it/wordpress/wp-content/uploads/2021/01/Palazzo-Pape-Valdina-via-Protonotaro.jpg"
+  },
+  {
+    "id": "s580_-310",
+    "name": "Fontana della Doganella",
+    "url": "https://www.metroitalia.info/img/place/fontana-della-doganella-palermo.webp",
+    "notes": "Vaschetta di pietra a parete su gradini poligonali, targa sopra il bordo.",
+    "coverage": "partial",
+    "image": "https://www.metroitalia.info/img/place/fontana-della-doganella-palermo.webp"
+  },
+  {
+    "id": "s-1189_-1548",
+    "name": "Fontana del Glauco (Villa Trabia)",
+    "url": "https://www.repstatic.it/content/localirep/img/rep-palermo/2025/07/17/095931534-8b1d6710-54ef-4e86-bb07-4384fb3b1fa5.jpg",
+    "notes": "Figura in pietra su scogli nella vasca del giardino, braccio alzato verso il volto.",
+    "coverage": "facade",
+    "image": "https://www.repstatic.it/content/localirep/img/rep-palermo/2025/07/17/095931534-8b1d6710-54ef-4e86-bb07-4384fb3b1fa5.jpg"
+  },
+  {
+    "id": "s-1263_-806",
+    "name": "Monumento a Giovanni Meli",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Al centro della piazza si distingue il piccolo piedistallo tra le aiuole.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101002/140790"
+  },
+  {
+    "id": "s-4951_2656",
+    "name": "Fontana del Pescatore",
+    "coverage": "facade",
+    "url": "https://www.palermodavedere.it/gallery/Fontana-del-pescatore.jpg",
+    "notes": "Vasca in pietra con orlo sporgente e scogliera scolpita sotto gli alberi."
+  },
+  {
+    "id": "s6090_6476",
+    "name": "Obelisco di Gibilrossa",
+    "url": "https://oooh.events/event_data/198701_198950/941abe26-d5f4-4317-aa6c-724603483c5f/large.jpg",
+    "notes": "Foto da lontano. Punta dell’obelisco e basamento largo sul belvedere.",
+    "coverage": "partial",
+    "image": "https://oooh.events/event_data/198701_198950/941abe26-d5f4-4317-aa6c-724603483c5f/large.jpg"
+  },
+  {
+    "id": "s1162_302",
+    "name": "Fontana del Genio (Villa Giulia)",
+    "url": "https://www.mapillary.com/app/?pKey=825648011710366",
+    "notes": "Vasca circolare alta al centro del viale, gruppo scultoreo in ombra.",
+    "coverage": "partial",
+    "author": "aborruso"
+  },
+  {
+    "id": "s-530_368",
+    "name": "Fontana di Villa Bonanno",
+    "url": "https://www.palermodavedere.it/gallery/VBFKDSCN2999.jpg",
+    "notes": "Vasca azzurra a lobi, isole verdi, getto al centro.",
+    "coverage": "facade",
+    "image": "https://www.palermodavedere.it/gallery/VBFKDSCN2999.jpg"
+  },
+  {
+    "id": "s-385_-662",
+    "name": "Fontana di via Magliocco",
+    "url": "https://livesicilia.it/wp-content/uploads/2014/02/fontana-di-via-magliocco.jpg",
+    "notes": "Vasche rettangolari sfalsate con piastrelle color miele e bordo chiaro.",
+    "coverage": "facade",
+    "image": "https://livesicilia.it/wp-content/uploads/2014/02/fontana-di-via-magliocco.jpg"
+  },
+  {
+    "id": "s-1689_-860",
+    "name": "Fontana di Villa Malfitano",
+    "url": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/13/d4/85/fe/vue-de-la-villa-malfitano.jpg?h=1200&s=1&w=1200",
+    "notes": "Bordo circolare ribassato davanti alla villa e figura centrale.",
+    "coverage": "partial",
+    "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/13/d4/85/fe/vue-de-la-villa-malfitano.jpg?h=1200&s=1&w=1200"
+  },
+  {
+    "id": "s1290_61",
+    "name": "Obelisco di via Lincoln",
+    "url": "https://www.mapillary.com/app/?pKey=156571409810385",
+    "notes": "Guglia rastremata e basamento con lapide tra il traffico e il lungomare.",
+    "coverage": "facade",
+    "author": "p8fy9y9fs"
+  },
+  {
+    "id": "w80711238",
+    "name": "Torre piezometrica, Brancaccio",
+    "url": "https://www.mapillary.com/app/?pKey=775369833176633",
+    "notes": "Fusto cilindrico con anelli e ampia sommità a fungo.",
+    "coverage": "facade",
+    "author": "roberto_inzerillo"
+  },
+  {
+    "id": "s0_0",
+    "name": "Quattro Canti",
+    "url": "https://www.mapillary.com/app/?pKey=397110759846062",
+    "notes": "Un cantone concavo con statue su tre ordini e fontana in basso.",
+    "coverage": "partial",
+    "author": "moon4"
+  },
+  {
+    "id": "s72_26",
+    "name": "Fontana Pretoria",
+    "url": "https://www.mapillary.com/app/?pKey=388313204100548",
+    "notes": "Vasca centrale sopra gradinate concentriche, balaustre e statue.",
+    "coverage": "facade",
+    "author": "moon4"
+  },
+  {
+    "id": "s85_65",
+    "name": "Palazzo delle Aquile",
+    "url": "https://www.mapillary.com/app/?pKey=1269110217827113",
+    "notes": "Piano terra bugnato e file regolari di finestre con balconi.",
+    "coverage": "facade",
+    "author": "moon4"
+  },
+  {
+    "id": "s-358_-491",
+    "name": "Teatro Massimo",
+    "url": "https://it.wikipedia.org/wiki/Teatro_Massimo_(Palermo)",
+    "notes": "Pronao con frontone, abside laterale e cupola ribassata.",
+    "coverage": "facade"
+  },
+  {
+    "id": "s-456_151",
+    "name": "Cattedrale",
+    "url": "https://www.mapillary.com/app/?pKey=1191932794577786",
+    "notes": "Solo un fianco e il giardino della cattedrale con palme.",
+    "coverage": "partial",
+    "author": "danysk"
+  },
+  {
+    "id": "s875_-436",
+    "name": "Porta Felice",
+    "url": "https://www.mapillary.com/app/?pKey=282824663489777",
+    "notes": "Piedi dei due piloni e finestre con mensole e cornici curve.",
+    "coverage": "partial",
+    "author": "robertoinze"
+  },
+  {
+    "id": "s-700_502",
+    "name": "Palazzo dei Normanni",
+    "url": "https://www.lust-auf-italien.com/wp-content/uploads/2024/09/Palazzo-Normanni_Beitragsbild.jpg",
+    "notes": "Torre con arcate cieche, ingresso ogivale e lunga ala in pietra con loggia.",
+    "coverage": "facade",
+    "image": "https://www.lust-auf-italien.com/wp-content/uploads/2024/09/Palazzo-Normanni_Beitragsbild.jpg"
+  },
+  {
+    "id": "r6457022.0",
+    "name": "Hotel de France",
+    "url": "https://commons.wikimedia.org/wiki/File:Hotel_de_France_Palermo.jpg",
+    "notes": "Facciata chiara, bugnato al piano terra e lunghi balconi in ferro.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w44331824",
+    "name": "Edificio 4 - Facoltà di Agraria",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Passaggio fra ali oblique con serie di lucernari, centro nel cortile.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101016/140795"
+  },
+  {
+    "id": "w44331869",
+    "name": "Edificio 2",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Coperture chiare ad angolo e lato scuro lungo il perimetro.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101017/140794"
+  },
+  {
+    "id": "r18803863.0",
+    "name": "Liceo Cannizzaro",
+    "url": "https://commons.wikimedia.org/wiki/File:Liceo_Cannizzaro_-_Anni_%2750.jpg",
+    "notes": "Corpo lineare con due nastri di finestre e angolo cieco.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w244850278",
+    "name": "Villa Pottino",
+    "url": "https://www.pinterest.com/pin/347903139948838106/",
+    "notes": "Tre livelli, intonaco rosato, portico centrale e balcone continuo al piano alto. Anche il lato strada è stato controllato su Mapillary 311317317073511.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w278478513",
+    "name": "Grand Hotel et des Palmes",
+    "url": "https://commons.wikimedia.org/wiki/File:Grand_Hotel_et_des_Palmes_(Palermo)_-_Fa%C3%A7ade.jpg",
+    "notes": "Corpo centrale più alto, ingresso coperto e finestre con frontoni.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w143741768",
+    "name": "Palazzo Credito Italiano",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Coppi rossi, angolo acuto e due corti di forma diversa.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101005/140801"
+  },
+  {
+    "id": "w182675995",
+    "name": "Grand Hotel Piazza Borsa",
+    "url": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2b/d2/96/90/caption.jpg?h=-1&s=1&w=1100",
+    "notes": "Portale d’ingresso ad arco sotto stemma con due colonne su alti plinti.",
+    "coverage": "partial",
+    "image": "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/2b/d2/96/90/caption.jpg?h=-1&s=1&w=1100"
+  },
+  {
+    "id": "w245494195",
+    "name": "Palazzo Landolina di Torrebruna",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Edificio ad L attorno a più piccoli cortili quadrangolari.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100997/140794"
+  },
+  {
+    "id": "r3706610.0",
+    "name": "Palazzo Florio",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Copertura piatta bianca intorno a un vuoto centrale quadrato.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100996/140794"
+  },
+  {
+    "id": "w285443944",
+    "name": "Villa Spina",
+    "url": "https://palermo.repubblica.it/societa/2024/05/13/news/villa_spina_palermo_visite_terradamare-422943047/",
+    "notes": "Cinque finestre con frontoni e balconi laterali. Il doppio scalone curvo non è riprodotto.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w278477773",
+    "name": "Villa Gravina",
+    "url": "https://www.mapillary.com/app/?pKey=488599462459962",
+    "notes": "Alto muro di cinta e cornicione lungo strada, vista laterale.",
+    "coverage": "partial",
+    "author": "chrisbeddow"
+  },
+  {
+    "id": "w82216878",
+    "name": "Villa Arcuri",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Edificio a gomito lungo il viale, corpi contigui con coperture diverse.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101013/140757"
+  },
+  {
+    "id": "w278475128",
+    "name": "Teatro Orione",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Corpo allungato con tetto bianco a due larghezze a bordo campo.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100984/140801"
+  },
+  {
+    "id": "w34356852",
+    "name": "Edificio 14 - Dipartimento di Architettura",
+    "url": "https://www.unipa.it/strutture/cappellania/.content/immagini/14291739_1144466835598943_8194374982223894908_n.jpg",
+    "notes": "Numero 14 su pilastro all’ingresso del passaggio coperto in cemento chiaro.",
+    "coverage": "partial",
+    "image": "https://www.unipa.it/strutture/cappellania/.content/immagini/14291739_1144466835598943_8194374982223894908_n.jpg"
+  },
+  {
+    "id": "w34356894",
+    "name": "Edificio 15 - Dipartimenti Scienze Psicologiche, Pedagogiche, dell'Esercizio Fisico e della Formazione - Cultura e società",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Blocco chiaro allungato con tratto curvo e copertura vetrata laterale.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101022/140789"
+  },
+  {
+    "id": "r324777.0",
+    "name": "Edificio 17 - Dipartimenti Scienze e Tecnologie Biologiche, Chimiche e Farmaceutiche (STEBICEF) - Fischia e Chimica \"Emilio Segrè\"",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Moduli rettangolari e fasce scure parallele ai lati.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101024/140789"
+  },
+  {
+    "id": "r324780.0",
+    "name": "Edificio 16 - Dipartimenti Scienze e Tecnologie Biologiche, Chimiche e Farmaceutiche (STEBICEF) - Scienze della Terra e del Mare (DISTEM)",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Corpo chiaro con fascia di pannelli a lato di una corte alberata.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101023/140789"
+  },
+  {
+    "id": "w279882476",
+    "name": "Palazzo Jung",
+    "url": "https://commons.wikimedia.org/wiki/File:Palermo,_Palazzo_Jung_01.jpg",
+    "notes": "Portone centrale sotto il balcone, due ordini con persiane.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w34356856",
+    "name": "Edificio 19 - Polididattico",
+    "url": "https://www.mapillary.com/app/?pKey=512199336825630",
+    "notes": "Angolo aggettante, superfici rossastre, fascia orizzontale di vetri.",
+    "coverage": "partial",
+    "author": "aborruso"
+  },
+  {
+    "id": "w44333866",
+    "name": "Edificio 7 - Dipartimento di Ingegneria - presidenza e aule",
+    "url": "https://workplace.unipa.it/dipartimenti/ingegneria/.content/immagini/Edificio-7-Homepage.jpg?__scale=h%3A519%2Cw%3A1120",
+    "notes": "Grande scritta Ingegneria sopra la fila di montanti in cemento. Registro inferiore arretrato.",
+    "coverage": "facade",
+    "image": "https://workplace.unipa.it/dipartimenti/ingegneria/.content/immagini/Edificio-7-Homepage.jpg?__scale=h%3A519%2Cw%3A1120"
+  },
+  {
+    "id": "w44335413",
+    "name": "Edificio 10 - Dipartimento di Ingegneria",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Piccolo tetto rosso aderente al corridoio chiaro tra le ali.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101020/140790"
+  },
+  {
+    "id": "w44335414",
+    "name": "Edificio 9 - Dipartimento di Ingegneria",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Corpo chiaro con piccolo rientro lungo l’ala rossa, margine della foto incompleto.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101020/140790"
+  },
+  {
+    "id": "w44335418",
+    "name": "Aula magna di Ingegneria",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Aula rettangolare con copertura grigia a fasce e passaggio coperto di fianco.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101020/140789"
+  },
+  {
+    "id": "w44335419",
+    "name": "Edificio 10 - Dipartimento di Ingegneria",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Corpo chiaro con rientranza verso gli alberi e tetto rettangolare.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101020/140789"
+  },
+  {
+    "id": "w44335431",
+    "name": "Edificio 11 -  Area Sistemi Informativi e Portale di Ateneo",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Copertura bianca rettangolare e corpo tecnico rosso decentrato.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101021/140789"
+  },
+  {
+    "id": "w44335467",
+    "name": "Edificio 12 - Facoltà di Lettere",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Serie di terrazze a L tra due ali del complesso.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101021/140790"
+  },
+  {
+    "id": "r324440.0",
+    "name": "Edificio 13 - Dipartimento di  Scienze Economiche, Aziendali e Statistiche",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Due corpi paralleli ai margini della corte alberata.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101021/140792"
+  },
+  {
+    "id": "r15682152.0",
+    "name": "Edificio 8 - Dipartimento di Ingegneria",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Fasce scure regolari sui due lati della passerella centrale.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101019/140791"
+  },
+  {
+    "id": "w81431245",
+    "name": "Villa Montereale",
+    "url": "https://www.mapillary.com/app/?pKey=937557687027840",
+    "notes": "Pilastro del cancello con cimasa e muro sotto la vegetazione.",
+    "coverage": "partial",
+    "author": "roberto_inzerillo"
+  },
+  {
+    "id": "w81431411",
+    "name": "Villa Flora",
+    "url": "https://www.mapillary.com/app/?pKey=733673040635657",
+    "notes": "Vista parziale da via Cannolicchio. Fianco in pietra con finestra rettangolare alta.",
+    "coverage": "partial"
+  },
+  {
+    "id": "w143735555",
+    "name": "Palazzo di Giustizia, aggiunta",
+    "url": "https://2.bp.blogspot.com/-Ti9D_RU6DIs/VILfs9EJPWI/AAAAAAAAAJA/8KPxReHAUsw/s1600/IMG_3822.JPG",
+    "notes": "Parete laterale liscia e alta verso il vecchio palazzo di giustizia.",
+    "coverage": "partial",
+    "image": "https://2.bp.blogspot.com/-Ti9D_RU6DIs/VILfs9EJPWI/AAAAAAAAAJA/8KPxReHAUsw/s1600/IMG_3822.JPG"
+  },
+  {
+    "id": "w240806193",
+    "name": "Palazzo Cutò",
+    "url": "https://www.bedandbreakfast.eu/en/a/VlQwOO6v8VTa/palazzo-q-to",
+    "notes": "Verificato il solo ingresso. Portale rettangolare ocra, portone ligneo e muro in intonaco chiaro.",
+    "coverage": "partial"
+  },
+  {
+    "id": "r3785554.0",
+    "name": "Faro di Capo Gallo",
+    "url": "https://www.repstatic.it/content/localirep/img/rep-palermo/2016/07/23/122524117-57a9ac54-1613-4b54-8df1-66c702b4e075.jpg",
+    "notes": "Torre cilindrica bianca con ballatoio metallico e corpo basso di fianco.",
+    "coverage": "partial",
+    "image": "https://www.repstatic.it/content/localirep/img/rep-palermo/2016/07/23/122524117-57a9ac54-1613-4b54-8df1-66c702b4e075.jpg"
+  },
+  {
+    "id": "w279883645",
+    "name": "Palazzo Arcuri",
+    "url": "https://www.mapillary.com/app/?pKey=525899368678465",
+    "notes": "Vista parziale sul lato commerciale. Basamento con negozi, marcapiano e balconi in ferro.",
+    "coverage": "partial"
+  },
+  {
+    "id": "w926546486",
+    "name": "Museo d'Arte Contemporanea della Sicilia",
+    "url": "https://commons.wikimedia.org/wiki/File:Palazzo_Belmonte_Riso_Palermo_2024-07-26_11.52.14.jpg",
+    "notes": "Prospetto con portali ad arco, balconi in ferro e cornici scolpite.",
+    "coverage": "facade"
+  },
+  {
+    "id": "r12541932.0",
+    "name": "Ex-Collegio Massimo dei Gesuiti",
+    "url": "https://commons.wikimedia.org/wiki/File:Palermo,_Convitto_Nazionale.jpg",
+    "notes": "Facciata allungata su due livelli e loggia centrale a tre archi.",
+    "coverage": "facade"
+  },
+  {
+    "id": "r324778.0",
+    "name": "Edificio 18 - Dipartimento di Fisica e Chimica \"Emilio Segrè\"",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Lunga aiuola rettangolare tra due file di fabbricati paralleli.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101025/140788"
+  },
+  {
+    "id": "w191810310",
+    "name": "Villa De Cordova",
+    "url": "https://www.locationmatrimonio.it/villa_de_cordova.html",
+    "notes": "Due ordini di cinque aperture, frontone centrale e balcone singolo. Le scale non sono modellate.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w278479306",
+    "name": "Palazzo De Gregorio Marchese",
+    "url": "https://feverup.com/en/palermo/venue/palazzo-de-gregorio-cortile",
+    "notes": "Facciata ocra, portico ad archi, balconata al piano nobile e finestre superiori arcuate.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w191810313",
+    "name": "Villa Ferreri",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Fabbricato stretto con ala principale allungata e porzione trasversale.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100965/140757"
+  },
+  {
+    "id": "w278477251",
+    "name": "Villa San Giuseppe",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Tetto chiaro rettangolare con piccolo avancorpo lungo la strada.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100976/140807"
+  },
+  {
+    "id": "w280091321",
+    "name": "Villa Claudia",
+    "url": "https://www.ansa.it/sicilia/notizie/2021/04/04/covid-solo-3-anziani-trasferiti-da-casa-riposo-palermo_9d91d273-d84b-417f-909b-44ed1fdbf2b6.html",
+    "notes": "Fronte stradale rialzato con cornice aggettante, cantonali bugnati e alte finestre rettangolari.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w191810306",
+    "name": "Villa Mattaliano",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Corpo a T con ala sul retro e tetto pallido.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100955/140753"
+  },
+  {
+    "id": "w250508063",
+    "name": "Villa Malfitano",
+    "url": "https://commons.wikimedia.org/wiki/File:Villa_Malfitano_-_Fa%C3%A7ade_.jpg",
+    "notes": "Portico su colonne e due ali con finestre incorniciate, Villa Malfitano.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w558123501",
+    "name": "Monte di Pietà - Banca Carige",
+    "url": "https://commons.wikimedia.org/wiki/File:Piazza_Monte_Piet%C3%A0,_Palermo_2026.jpg",
+    "notes": "Fronte lapideo con timpano sopra il portone e piano alto ad archi.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w335336846",
+    "name": "Villa Martorana",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Ali rosse a L attorno al cortile e piccolo corpo bianco laterale.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100992/140760"
+  },
+  {
+    "id": "w81110230",
+    "name": "Villa Naselli Agliata",
+    "url": "https://www.tripadvisor.de/Attraction_Review-g187890-d13004487-Reviews-Villa_Naselli_Ambleri-Palermo_Province_of_Palermo_Sicily.html",
+    "notes": "Prospetto in intonaco ocra e crema, portale ad arco e campate rade. Torre non verificata nella sagoma disponibile.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w1359007929",
+    "name": "Villa Amarù",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Volume semplice coperto a padiglione tra gli alberi.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100981/140791"
+  },
+  {
+    "id": "w24818426",
+    "name": "Museo di Mineralogia",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Tetti a padiglione alle due estremità e copertura chiara al centro.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101014/140810"
+  },
+  {
+    "id": "w44331834",
+    "name": "Edificio 6 - Dipartimento di Ingegneria",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Due coperture con lucernari a pettine e una passerella al centro.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101018/140793"
+  },
+  {
+    "id": "w44331864",
+    "name": "Edificio 1 - Residenza Universitaria",
+    "url": "https://www.mapillary.com/app/?pKey=243022697600106",
+    "notes": "Fasce finestrate orizzontali visto dal viale oltre la recinzione.",
+    "coverage": "partial",
+    "author": "roberto_inzerillo"
+  },
+  {
+    "id": "w279884213",
+    "name": "Palazzo Napolitano",
+    "url": "https://www.mapillary.com/app/?pKey=1053009362133911",
+    "notes": "Solo il basamento visto da via Roma. Spigolo arrotondato, bugnato grigio e aperture a tutta altezza.",
+    "coverage": "partial"
+  },
+  {
+    "id": "r3949534.0",
+    "name": "Palazzo Celestri di Santa Croce Sant'Elia",
+    "url": "https://commons.wikimedia.org/wiki/File:Palazzo_Sant%27Elia.jpg",
+    "notes": "Ordine continuo di balconi su mensole e portali su strada in notturna.",
+    "coverage": "partial"
+  },
+  {
+    "id": "r4779697.0",
+    "name": "Palazzo Galletti",
+    "url": "https://www.mapillary.com/app/?pKey=670263234144074",
+    "notes": "Fianco con bugnato grigio e aperture su strada dietro il filare.",
+    "coverage": "partial",
+    "author": "mrey"
+  },
+  {
+    "id": "r4779709.0",
+    "name": "Palazzo Valguarnera - Gangi",
+    "url": "https://commons.wikimedia.org/wiki/File:Palazzo_Gangi_(Palermo)_14_07_2024_01.jpg",
+    "notes": "Facciata chiara scandita da lesene ocra con grande stemma centrale.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w279328543",
+    "name": "Villa Luparello",
+    "coverage": "partial",
+    "roofOnly": true,
+    "notes": "Vista aerea. Corpo compatto con tetto rosso, asse obliquo rispetto all’ala adiacente.",
+    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101010/140755"
+  },
+  {
+    "id": "w278476553",
+    "name": "Sant’Espedito",
+    "url": "https://assets.gds.it/2023/12/santespedito-800x800.jpeg",
+    "source": "https://palermo.gds.it/articoli/cronaca/2023/12/08/palermo-rubata-la-cassetta-delle-offerte-nella-chiesa-di-santespedito-79bf0a50-c848-498e-8fb0-029878c1ced8/",
+    "notes": "Scalinata, facciata tripartita, campanile e finestre circolari lungo la navata.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w279323461",
+    "name": "Spirito Santo all’Olivuzza",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7d/Chiesasspirito.jpg/500px-Chiesasspirito.jpg",
+    "source": "https://commons.wikimedia.org/wiki/Category%3ASpirito_Santo_%28Palermo%29",
+    "notes": "Fasce di mattoni, portale verticale chiaro e cinque aperture sul coronamento.",
+    "coverage": "facade"
+  },
+  {
+    "id": "w279885889",
+    "name": "Santa Maria degli Agonizzanti",
+    "url": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEh2k19dlIWHtk5C5nTK59fZFJyjYQIsTNMWDvGyqhXmfk-GGBaP1OdqHyxPwN3c-abljTj8ok3sgx7hsjPPinLmC1ZbQWoJhPI-xdb7jytR84E6p2SPZPOPt-8yUa88vdWMUAkgGXPIwVY/s1600/Chiesa+Santa+Maria+degli+Agonizzanti.JPG",
+    "source": "https://panormvs28secolidistoria.blogspot.com/2016/04/chiesa-e-oratori-di-palermo-intra-moenia.html",
+    "notes": "Portale e timpano curvi in pietra, colonne, finestre laterali. Facciata adiacente al punto OSM.",
+    "coverage": "facade"
+  }
+]
