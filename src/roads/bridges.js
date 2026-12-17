@@ -17,6 +17,8 @@
 //
 // Secret spot: LANDMARK_ZONES. Falling off the Ponte Corleone (Viale Regione Siciliana over the Oreto, next to Baby Luna) fires
 // window event 'pd-landmark' with { id: 'baby-luna-jump', x, z, fall } once per fall, and calls the listeners of onLandmarkEvent().
+import { paintMotorwayDeck } from './a19.js';
+import { finishTunnel } from './tunnel-finish.js';
 import { sliceOver } from '../core/slice.js';
 import * as THREE from 'three';
 import { Buf, hooks } from '../core/core.js';
@@ -697,7 +699,7 @@ export function carve(x, z, y, noCut) {
 // ---------- the level the car stands on ----------
 // yRef: where the car is now (its ball height); the answer is the highest deck or tunnel floor not more than a step above it, or NaN.
 const JOINT = 1.0;
-export function levelY(x, z, yRef) {
+export function levelY(x, z, yRef, tyreMargin = 0) {
   if (levelGrid.size === 0) return NaN;
   const a = levelGrid.get(ck(Math.floor(x / CELL), Math.floor(z / CELL))); if (!a) return NaN;
   let best = NaN;
@@ -707,7 +709,9 @@ export function levelY(x, z, yRef) {
     // them, a hole in the deck 62 m long bridges had every 6 m. A wheel over one read the trench floor and the car dipped and stuck: Via Pitre, x -2760)
     if (pass ? t < (e.j0 ? -JOINT / e.len : -0.002) || t > (e.j1 ? 1 + JOINT / e.len : 1.002) : t < -0.002 || t > 1.002) continue;
     const px = e.x0 + e.dx * t, pz = e.z0 + e.dz * t;
-    if (hh(x - px, z - pz) > e.hw) continue;
+    // A tyre probe can reach past the lining while the centre is still in
+    // the lane. Only those probes may use the extra horizontal margin.
+    if (hh(x - px, z - pz) > e.hw + (e.tun ? tyreMargin : 0)) continue;
     const y = e.y0 + (e.y1 - e.y0) * Math.max(0, Math.min(1, t));
     if (e.tun && yRef > y + TUN_H && yRef < 1e8) continue;   // a car above the tunnel's ceiling is on the road over it (every car driving over a covered tunnel fell to its floor); topY (1e9) still gets the floor
     if (y <= yRef + 1.2 && !(y <= best)) best = y;
@@ -1136,7 +1140,7 @@ function buildRoadDeck(st) {
   if (r.n === 'Ponte Bailey') baileyTruss(V, B, cw);
   // lane paint: edge lines, and a dashed centre line on two-way decks
   const ln = new THREE.Color('#d9d6cb'), at = (v, off, dy) => [v.x + v.nx * off, v.y + dy, v.z + v.nz * off];
-  for (let k = 0; k + 1 < n; k++) {
+  if (!paintMotorwayDeck(r, V, B.asph, fquad, ln)) for (let k = 0; k + 1 < n; k++) {
     const a = V[k], b = V[k + 1], seg = b.s - a.s; if (seg < 2) continue;
     for (const off of [-cw / 2 + 0.25, cw / 2 - 0.25]) fquad(B.asph, at(a, off - 0.07, 0.012), at(a, off + 0.07, 0.012), at(b, off + 0.07, 0.012), at(b, off - 0.07, 0.012), 0, 1, 0, ln, [0, 0, 0, 0, 0, 0, 0, 0]);
     if (!r.ow && cw >= 6 && k % 2 === 0) {
@@ -1577,7 +1581,8 @@ function buildTunnel(st, cut = st.cut) {
   const mt = buf.mesh(concreteMaterial()), mr = road.mesh(matAsph); mt.castShadow = true; mt.receiveShadow = true; mr.receiveShadow = true;
   mt.geometry.setAttribute('aConc', new THREE.BufferAttribute(new Float32Array(cc), 4));
   g.add(mt, mr);
-  if (lamps.p.length) g.add(lamps.mesh(matLamp));
+  if (r.id === 't33848520' || r.id === 't33848517') finishTunnel(g, cut, r);
+  else if (lamps.p.length) g.add(lamps.mesh(matLamp));
   return g;
 }
 

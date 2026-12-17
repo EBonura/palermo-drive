@@ -40,8 +40,8 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
   const S = { y: 0, vy: 0, vb: 0, ready: false, px: 0, pz: 0, kerb: 0, slopeF: 0, side: 0, grad: 0, hbPrev: false, hit: 0, air: false, fv: 0, ramp: false };
 
   // the ground under the ball: the terrain, or a bridge deck / tunnel floor (src/roads/bridges.js hooks.level) that the ball is on or a step below
-  const gY = (x, z) => {
-    if (hooks.level && S.ready) { const y = hooks.level(x, z, S.y); if (y === y) return y; }
+  const gY = (x, z, margin = 0) => {
+    if (hooks.level && S.ready) { const y = hooks.level(x, z, S.y, margin); if (y === y) return y; }
     const g = groundY(x, z), w = waterAt ? waterAt(x, z) : NaN, r = rampAt ? rampAt(x, z) : NaN;   // r: the top of a ramp (src/roads/ramps.js), standing on the ground
     const f = w > g ? w : g;   // floats: over the sea the ground is the water's surface
     return r > f ? r : f;
@@ -60,7 +60,7 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
   // ground averaged along the heading (a tile edge or a lidar step becomes a short ramp) and a kerb ramp from the raised-ground mask
   function surface(dt, sn, cs) {
     const x = car.x, z = car.z;
-    const g = (gY(x, z) * 2 + gY(x + sn * 0.6, z + cs * 0.6) + gY(x - sn * 0.6, z - cs * 0.6)) * 0.25;
+    const g = (gY(x, z) * 2 + gY(x + sn * 0.6, z + cs * 0.6, .6) + gY(x - sn * 0.6, z - cs * 0.6, .6)) * 0.25;
     const r = 0.5, lx = cs, lz = -sn;
     const n = (raisedMask(x, z) ? 1 : 0) + (raisedMask(x + sn * r, z + cs * r) ? 1 : 0) + (raisedMask(x - sn * r, z - cs * r) ? 1 : 0) + (raisedMask(x + lx * r, z + lz * r) ? 1 : 0) + (raisedMask(x - lx * r, z - lz * r) ? 1 : 0);
     const kt = CURB * sstep(0, 1, n / 5);
@@ -69,7 +69,7 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
   }
   const SIDE_STEP = 1.2;
   // slope under the axles (kerbs included, for the tilt of the body) and the real ground gradient (for the slope limit)
-  const surf = (x, z) => gY(x, z) + (raisedMask(x, z) ? CURB : 0);
+  const surf = (x, z) => gY(x, z, 1.2) + (raisedMask(x, z) ? CURB : 0);
   function tilt(sn, cs) {
     const lx = cs, lz = -sn, x = car.x, z = car.z;
     const fA = 1.2, sA = 0.8;
@@ -78,8 +78,8 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
     // rolled over 80 degrees, half over the railing). Such a sample counts as level with the middle of the body, so the lapa rides flat along an edge instead of leaning off it
     const mid = surf(x, z), sl = surf(x + lx * sA, z + lz * sA), sr = surf(x - lx * sA, z - lz * sA);
     S.side = ((Math.abs(sl - mid) > SIDE_STEP ? mid : sl) - (Math.abs(sr - mid) > SIDE_STEP ? mid : sr)) / (2 * sA);
-    const gf = (gY(x + sn * fA, z + cs * fA) - gY(x - sn * fA, z - cs * fA)) / (2 * fA);
-    const gs = (gY(x + lx * sA, z + lz * sA) - gY(x - lx * sA, z - lz * sA)) / (2 * sA);
+    const gf = (gY(x + sn * fA, z + cs * fA, fA) - gY(x - sn * fA, z - cs * fA, fA)) / (2 * fA);
+    const gs = (gY(x + lx * sA, z + lz * sA, sA) - gY(x - lx * sA, z - lz * sA, sA)) / (2 * sA);
     return [gf, gs];
   }
 

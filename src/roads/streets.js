@@ -223,11 +223,14 @@ function drape(buf, a, b, c, lift, col, m, max, depth = 0) {
 }
 let NUDGE = false;
 // drape a triangle, split first along the walls of any tunnel cutting it crosses (src/roads/bridges.js cutPieces): draped whole it hung from the top of the wall to the floor
-function drapeCut(buf, a, b, c, lift, col, m, max) {
+function drapeCut(buf, a, b, c, lift, col, m, max, layer) {
   const pc = hooks.cutPieces ? hooks.cutPieces(a.x, a.y, b.x, b.y, c.x, c.y) : null;
   if (!pc) { drape(buf, a, b, c, lift, col, m, max); return; }
   NUDGE = true;
-  for (const P of pc.out.concat(pc.in)) for (let q = 2; q + 3 < P.length; q += 2) drape(buf, new THREE.Vector2(P[0], P[1]), new THREE.Vector2(P[q], P[q + 1]), new THREE.Vector2(P[q + 2], P[q + 3]), lift, col, m, max);
+  // Surface planting belongs above the underpass. Projecting it onto the
+  // ramp leaves green stripes across both lanes at Viale Regione.
+  const pieces = layer === 'green' || layer === 'verge' ? pc.out : pc.out.concat(pc.in);
+  for (const P of pieces) for (let q = 2; q + 3 < P.length; q += 2) drape(buf, new THREE.Vector2(P[0], P[1]), new THREE.Vector2(P[q], P[q + 1]), new THREE.Vector2(P[q + 2], P[q + 3]), lift, col, m, max);
   NUDGE = false;
 }
 // The pavement's slabs lie square to the road: a raised triangle's uvs are turned to the direction of the kerb nearest its middle (ROT: cos, sin of that turn;
@@ -316,7 +319,7 @@ export function* streetsIter(streets, group, opts = {}) {
         let [a, b, c] = t.map(i => all[i]);
         if ((b.y - a.y) * (c.x - a.x) - (b.x - a.x) * (c.y - a.y) < 0) [b, c] = [c, b];
         ROT = kd && !yard ? kerbTurn(kd, (a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3, layer === 'asphalt' ? Math.PI : Math.PI / 2) : null;
-        drapeCut(buf, a, b, c, lift, WHITE, yard ? ym : m, repair && layer === 'paving' ? Math.min(4, dmax) : dmax); ROT = null;
+        drapeCut(buf, a, b, c, lift, WHITE, yard ? ym : m, repair && layer === 'paving' ? Math.min(4, dmax) : dmax, layer); ROT = null;
         if (sliceOver()) { const tt = TINT; yield; GROUND = g0; FINE = f0; TINT = tt; }
       }
     }

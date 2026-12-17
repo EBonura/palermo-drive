@@ -930,7 +930,10 @@ export function createVehicle(env) {
       fixedBody = streetVisual || rig.root;
       camState.pos.set(car.x + f.x*front, rig.root.position.y + eyeH, car.z + f.z*front);
       camera.position.copy(camState.pos);
-      camera.lookAt(car.x + f.x * 20, gy + 1.2 + (groundY(car.x + f.x * 20, car.z + f.z * 20) - gy0), car.z + f.z * 20);
+      const tx=car.x+f.x*20,tz=car.z+f.z*20;
+      const roadAhead=hooks.level?.(tx,tz,gy+1.2);
+      const rise=Number.isFinite(roadAhead) ? roadAhead-gy : car.deck ? 0 : groundY(tx,tz)-gy0;
+      camera.lookAt(tx,gy+1.2+clamp(rise,-4,4),tz);
       camera.rotateZ(cam.roll + car.roll * 0.5);
       setNear(0.5);   // the bonnet is right under the camera
       camState.init = true;

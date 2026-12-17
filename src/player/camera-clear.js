@@ -60,7 +60,9 @@ export function createCameraClear({ scene, groundY }) {
         const x0 = Math.min(ax, bx, cx), x1 = Math.max(ax, bx, cx), z0 = Math.min(az, bz, cz), z1 = Math.max(az, bz, cz);
         if (x1 - x0 > 80 || z1 - z0 > 80) continue;
         const rel = (ay + by + cy) / 3 - groundY((ax + bx + cx) / 3, (az + bz + cz) / 3);
-        if (!(rel > WIN_LO && rel < WIN_HI)) continue;
+        // A29 runs under more than 60 m of rock. A tunnel ceiling remains
+        // relevant at any depth. room() still filters by the driver's floor.
+        if (!(rel < WIN_HI && (rel > WIN_LO || r.o.name.startsWith('struct_t')))) continue;
         if ((r.n + 1) * 9 > r.tris.length) { const t = new Float32Array(r.tris.length * 2); t.set(r.tris); r.tris = t; }
         const o = r.n * 9, T = r.tris; T[o] = ax; T[o + 1] = ay; T[o + 2] = az; T[o + 3] = bx; T[o + 4] = by; T[o + 5] = bz; T[o + 6] = cx; T[o + 7] = cy; T[o + 8] = cz;
         for (let i = Math.floor(x0 / TILE); i <= Math.floor(x1 / TILE); i++) for (let j = Math.floor(z0 / TILE); j <= Math.floor(z1 / TILE); j++) { const k = i * 65536 + j; let l = r.bins.get(k); if (!l) r.bins.set(k, l = []); l.push(r.n); }
