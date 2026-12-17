@@ -8,6 +8,8 @@ const palace = (floors, col, bay, ground='arcade', balc='alt') => ({
   style:'bar', floors, col, bay, ground, balc, win:'arch', corn:.6, rail:'rail_b'
 });
 export const CIVIC_FRONTS = {
+  // Nautico Gioeni-Trabia. The short west wall faces the approach along La Cala.
+  w1037767464: {style:'pw',floors:5,ground:'blind',balc:'none',bay:3.8,corn:.08,col:'#dfc7aa',walls:{1:{mural:true}}},
   // Villa Pottino, via Notarbartolo. Mapillary 311317317073511 and
   // https://www.pinterest.com/pin/347903139948838106/
   w244850278: {...villa(3,'#e4c0a1',4.4,'ped','none'), corn:.76,

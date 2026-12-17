@@ -11,6 +11,7 @@
 // flags over the door, the white-and-blue name board with the PON strip. Not verified, drawn as the likeliest reading: each school's railing colour (seeded from its OSM id),
 // the exact door position (the middle of the street front nearest the gate), how many flags each school flies.
 import * as THREE from 'three';
+import { assetUrl } from '../core/asset-url.js';
 import { streamed } from './parts.js';
 import { PI, bx, cyl, part, extrude, defMat, panel, frame, groundY, initShared, RNG, begin, endSteps, pauseModel } from './lmc-kit.js';
 import { SCHOOLS } from './schools-data.js';
@@ -471,12 +472,35 @@ function reviewedFront(o, f, M, width) {
   }
 }
 
+// West end of w1037767464, edge 1. The adjoining Loggiato is a separate building.
+let calaMap;
+function calaMural() {
+  if (!calaMap) {
+    const backing = document.createElement('canvas');
+    backing.width = backing.height = 1;
+    const ctx = backing.getContext('2d');
+    ctx.fillStyle = '#dfc7aa';
+    ctx.fillRect(0, 0, 1, 1);
+    calaMap = new THREE.CanvasTexture(backing);
+    calaMap.colorSpace = THREE.SRGBColorSpace;
+    calaMap.anisotropy = 4;
+    new THREE.ImageLoader().load(assetUrl('textures/falcone-borsellino.webp'), image => {
+      calaMap.image = image;
+      calaMap.needsUpdate = true;
+    });
+    defMat('calaMural', 0, 0, [1, 1], null, { map: calaMap, noShadow: true });
+  }
+  const M = frame(767.5, 2.4, -429.5, -10.6, .8);
+  panel('calaMural', Math.hypot(.8, 10.6), 21.55, { M, p: [0, -.2, .055] });
+}
+
 function* buildSchool(o, idx) {
   mats();
   const seed = seedOf(o.osm), r = RNG(seed), front = fronts[o.osm];
   const rail = front?.rail || RAIL_COL[seed % RAIL_COL.length], wallC = front?.wall || WALL_COL[(seed >>> 4) % WALL_COL.length];
   const signKey = schoolBoard(o, idx);
   begin(groundY(o.x, o.z));
+  if (o.osm === 'w977504739') calaMural();
   // ---- the railing round the plot ----
   const gate = o.gate, GATE_W = o.k === 'uni' || o.k === 'hosp' ? 6 : 4.4, WH = front?.low ? .55 : 0.6 + ((seed >>> 9) % 8) * 0.1, BH = front?.bars || 1.1 + ((seed >>> 13) % 4) * 0.15;   // wall 0.6 to 1.3 m, bars 1.1 to 1.55 m
   const nearGate = (x, z) => gate && Math.hypot(x - gate[0], z - gate[1]) < GATE_W / 2 + 0.4;

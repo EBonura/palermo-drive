@@ -275,3 +275,11 @@ Dario Cascio, [The Sicilian Wanderer](https://www.youtube.com/@TheSicilianWander
 ## Pedestrian sprites (LPC)
 
 The people are composed from layers of the [Universal LPC Spritesheet Character Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator) (the Liberated Pixel Cup art and its many contributors on OpenGameArt), plus our own painted details on top. Every layer used, with its authors, licences and links, is listed in [the sprite credits](peds/lpc/CREDITS.md); the licence note for that art (kept apart because part of it is share-alike) is [the sprite licence note](peds/lpc/LICENSE.md). Where a layer offers a permissive licence (CC0, CC-BY, OGA-BY) next to CC-BY-SA / GPL we use it under the permissive one. <!-- The atlas is rebuilt with node tools/lpc/build.mjs. -->
+
+### La Cala · Istituto Nautico Gioeni-Trabia
+
+`textures/falcone-borsellino.webp` is an AI-assisted reconstruction of the 2017
+mural by Rosk and Loste, based on Tony Gentile’s photograph of Giovanni Falcone
+and Paolo Borsellino. The [reference photograph by Effems](https://commons.wikimedia.org/wiki/File:Alla_Cala_(Palermo)_21_06_2026_01.jpg)
+is CC0. The reconstruction fills in occluded details. The reference photo’s
+dedication does not imply a license to the underlying works.

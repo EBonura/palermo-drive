@@ -835,6 +835,11 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         bm = bpEdge(ax, az, bx, bz);
         if (bm) { const w = B.spec.walls[bm.i]; if (w) W = { ...sp, ...w }; }
       }
+      if (W.mural) {
+        // Solid backing even before the school landmark streams in.
+        strip(0, 1, foot0, foot1, yTop, yTop, 0, 1, L.blank, .8, 1, 0, 1);
+        return;
+      }
       // A sloping block may have its high corner more than ten metres
       // above the street entrance. For a surveyed facade fit the floors
       // to this edge alone, preserving the common roof and street grade.
