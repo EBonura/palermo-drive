@@ -8,21 +8,21 @@ import {TREE_CLEAR,WEED_CLEAR} from '../props/tree-clear.js';
 // access points keep a 4.3 x 6 m rectangle clear of asphalt and buildings.
 // Heading in sixteenths of a turn, local +z points out towards the street.
 const layouts={
-  Fiera:[-6,-8,5,'steel'],
-  'Imperatore Federico':[0,7,0,'open'],
-  Lolli:[0,0,2,'open'],
+  Fiera:[13,-5,1,'steel'],
+  'Imperatore Federico':[0,7,13,'open'],
+  Lolli:[2,0,2,'open'],
   'San Lorenzo Colli':[0,0,14,'steel'],
-  'Tommaso Natale':[-2,8,14,'brick'],
-  Francia:[-5,3,5,'brick'],
-  'Palazzo Reale-Orleans':[-7,-2,5,'round'],
-  Vespri:[3,-5,1,'glass'],
+  'Tommaso Natale':[-10,-3,11,'brick'],
+  Francia:[-8,-3,5,'brick'],
+  'Palazzo Reale-Orleans':[-10,-5,9,'round'],
+  Vespri:[3,-6,2,'glass'],
   Guadagna:[6,1,8,'open'],
   Politeama:[0,0,13,'glass'],
-  Porto:[0,0,13,'steel'],
+  Porto:[-4,2,13,'steel'],
   Capaci:[-1,-2,3,'steel'],
   'De Gasperi':[-8,-11,6,'glass'],
   Giachery:[3,-3,6,'open'],
-  'Libertà':[3,-1,0,'glass']
+  'Libertà':[-3,-4,1,'glass']
 };
 const steel='#53616b', rail='#cdd5d6', white='#f7f4e8', blue='#143264';
 
@@ -60,11 +60,11 @@ function entrance(name,x,z,angle,style){
     initShared();artwork(key,name);
     const y=groundY(x,z),M=frame(x,y,z,Math.sin(angle),Math.cos(angle));
     begin(y);
-    const b=(a,h,t,w,d,l,c,rx=0)=>box('flat',w,d,l,{M,p:[a,h,t],c,rx});
+    const b=(a,h,t,w,d,l,c,rx=0)=>box('flat',w,d,l,{M,p:[a,h-d/2,t],c,rx});
     const tile=(u,v,w,h)=>({uvk:[w/256,h/128],uvo:[u/256,1-(v+h)/128]});
     const open=style==='open', round=style==='round', brick=style==='brick';
     const wall=round?'#e6cb91':brick?'#ab765a':'#ccc9be';
-    b(0,-.15,0,4,.65,5.7,brick?'#aa7257':'#99968e');
+    b(0,-.21,0,4,.79,5.7,brick?'#aa7257':'#99968e');
     b(0,.19,2.52,2.12,.04,.35,'#ebbf44');
     // Falling treads darken under the landing. The ground stays intact.
     panel(key,2.08,4.2,{M,p:[0,.21,2.28],rx:-PI/2,...tile(161,49,94,78)});
@@ -84,7 +84,7 @@ function entrance(name,x,z,angle,style){
     if(round){
       for(let j=-3;j<=3;j++){
         const a=j*PI/7;
-        const fan=(h,r,w,d,l,c)=>box('flat',w,d,l,{M,p:[Math.sin(a)*r,h,-Math.cos(a)*r],ry:-a,c});
+        const fan=(h,r,w,d,l,c)=>box('flat',w,d,l,{M,p:[Math.sin(a)*r,h-d/2,-Math.cos(a)*r],ry:-a,c});
         fan(1.67,1.76,.8,2.94,.11,'#415467');
         fan(1.7,1.83,.10,3.13,.13,wall);
         fan(3.24,1.83,.93,.29,.35,wall);
@@ -97,11 +97,11 @@ function entrance(name,x,z,angle,style){
     }
     b(0,2.77,2.32,3.25,.62,.14,blue);
     for(const s of [-1,1])panel(key,3.22,.60,{M,p:[0,2.47,2.32+s*.08],ry:s<0?PI:0,...tile(1,1,254,46)});
-    b(-1.69,.99,1.69,.57,1.72,.56,steel);
+    b(-1.69,1.02,1.69,.57,1.72,.56,steel);
     panel(key,.55,.97,{M,p:[-1.69,.86,1.981],...tile(1,49,78,78)});
     b(1.68,1.49,1.75,.57,.98,.13,blue);
     panel(key,.51,.87,{M,p:[1.68,1.05,1.83],...tile(83,49,74,78)});
-    b(1.68,.68,1.75,.085,1.12,.10,steel);
+    b(1.68,.73,1.75,.085,1.12,.10,steel);
     return end('Stazione '+name);
   };
   const p=(a,t)=>[x+a*Math.cos(angle)+t*Math.sin(angle),z-a*Math.sin(angle)+t*Math.cos(angle)];
