@@ -1,0 +1,125 @@
+// Lolli, concrete cheeks and handrails https://commons.wikimedia.org/wiki/File:Palermo_Lolli_(2016)_train_station.07.jpg
+// Orleans, curved glazing https://commons.wikimedia.org/wiki/File:Palermo_Palazzo_Reale-Orleans_train_station.05.jpg
+// Francia, blue boards and brick paving https://www.archilovers.com/projects/34857/stazione-metropolitana-francia-palermo-gallery?210177
+import {begin,end,box,frame,panel,groundY,initShared,defMat,PI} from './lmc-kit.js';
+import {TREE_CLEAR,WEED_CLEAR} from '../props/tree-clear.js';
+
+// Approximate street furniture. Integer metre adjustments from the mapped
+// access points keep a 4.3 x 6 m rectangle clear of asphalt and buildings.
+// Heading in sixteenths of a turn, local +z points out towards the street.
+const layouts={
+  Fiera:[-6,-8,5,'steel'],
+  'Imperatore Federico':[0,7,0,'open'],
+  Lolli:[0,0,2,'open'],
+  'San Lorenzo Colli':[0,0,14,'steel'],
+  'Tommaso Natale':[-2,8,14,'brick'],
+  Francia:[-5,3,5,'brick'],
+  'Palazzo Reale-Orleans':[-7,-2,5,'round'],
+  Vespri:[3,-5,1,'glass'],
+  Guadagna:[6,1,8,'open'],
+  Politeama:[0,0,13,'glass'],
+  Porto:[0,0,13,'steel'],
+  Capaci:[-1,-2,3,'steel'],
+  'De Gasperi':[-8,-11,6,'glass'],
+  Giachery:[3,-3,6,'open'],
+  'Libertà':[3,-1,0,'glass']
+};
+const steel='#53616b', rail='#cdd5d6', white='#f7f4e8', blue='#143264';
+
+// A single sign sheet per stop, including the vending machine and route map.
+function artwork(key,name){
+  defMat(key,256,128,[1,1],g=>{
+    const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+    rect(0,0,256,128,blue);
+    g.fillStyle=white;g.textAlign='center';g.font='bold 24px Arial';
+    g.fillText(name,140,33,214);
+    rect(7,10,21,23,white);rect(10,13,15,10,blue);
+    for(const x of [10,21]){rect(x,26,4,4,blue);rect(x,32,4,5,white);}
+    rect(0,48,80,80,'#939da1');rect(3,51,74,11,'#c63125');
+    rect(16,68,47,28,'#203442');rect(19,71,41,22,'#89cbde');
+    rect(19,71,41,6,'#194674');rect(8,108,41,6,'#172a34');
+    rect(55,101,13,17,steel);rect(56,102,11,4,'#c4e685');
+    rect(82,48,76,80,white);
+    for(let i=0;i<3;i++){
+      const x=91+i*22;
+      rect(x,56,4,61,['#1865ac','#bf6547','#369173'][i]);
+      for(let j=0;j<5;j++){
+        rect(x-2,57+j*13,8,5,steel);rect(x+8,57+j*13,8,2,steel);
+      }
+    }
+    for(let i=0;i<10;i++){
+      rect(160,48+i*8,96,8,'rgb('+[24+15*i,28+15*i,30+15*i].join(',')+')');
+      rect(160,48+i*8,96,2,'#33383b');
+    }
+  });
+}
+
+function entrance(name,x,z,angle,style){
+  const key='passante'+name;
+  const build=()=>{
+    initShared();artwork(key,name);
+    const y=groundY(x,z),M=frame(x,y,z,Math.sin(angle),Math.cos(angle));
+    begin(y);
+    const b=(a,h,t,w,d,l,c,rx=0)=>box('flat',w,d,l,{M,p:[a,h,t],c,rx});
+    const tile=(u,v,w,h)=>({uvk:[w/256,h/128],uvo:[u/256,1-(v+h)/128]});
+    const open=style==='open', round=style==='round', brick=style==='brick';
+    const wall=round?'#e6cb91':brick?'#ab765a':'#ccc9be';
+    b(0,-.15,0,4,.65,5.7,brick?'#aa7257':'#99968e');
+    b(0,.19,2.52,2.12,.04,.35,'#ebbf44');
+    // Falling treads darken under the landing. The ground stays intact.
+    panel(key,2.08,4.2,{M,p:[0,.21,2.28],rx:-PI/2,...tile(161,49,94,78)});
+    b(0,.73,-2.08,2.56,1.13,.24,wall);
+    for(const s of [-1,1]){
+      b(s*1.18,.73,.15,.27,1.15,4.7,wall);
+      b(s*1.18,1.34,.15,.32,.085,4.71,white);
+      b(s*.975,.9,.66,.066,.07,3.25,rail,-.23);
+      for(const t of [-.7,1.8])b(s*.98,.58,t,.055,.92,.055,rail);
+      b(s*1.42,1.56,2.31,.13,3.14,.14,steel);
+      if(!open&&!round){
+        for(const t of [-2.33,-.12])b(s*1.42,1.55,t,.13,3.1,.14,steel);
+        b(s*1.59,3.02,0,.19,.24,5.43,steel);
+        b(s*.9,2.99,.3,.1,.06,3.37,white);
+      }
+    }
+    if(round){
+      for(let j=-3;j<=3;j++){
+        const a=j*PI/7;
+        const fan=(h,r,w,d,l,c)=>box('flat',w,d,l,{M,p:[Math.sin(a)*r,h,-Math.cos(a)*r],ry:-a,c});
+        fan(1.67,1.76,.8,2.94,.11,'#415467');
+        fan(1.7,1.83,.10,3.13,.13,wall);
+        fan(3.24,1.83,.93,.29,.35,wall);
+        fan(3.47,1.86,.96,.15,.47,steel);
+      }
+      b(0,3.42,.4,3.47,.17,4.35,steel);
+    }else if(!open){
+      b(0,3.19,0,3.41,.15,5.45,style==='glass'?'#84b5c1':rail);
+      for(let j=-2;j<=2;j++)b(0,3.28,j*1.23,3.46,.085,.09,steel);
+    }
+    b(0,2.77,2.32,3.25,.62,.14,blue);
+    for(const s of [-1,1])panel(key,3.22,.60,{M,p:[0,2.47,2.32+s*.08],ry:s<0?PI:0,...tile(1,1,254,46)});
+    b(-1.69,.99,1.69,.57,1.72,.56,steel);
+    panel(key,.55,.97,{M,p:[-1.69,.86,1.981],...tile(1,49,78,78)});
+    b(1.68,1.49,1.75,.57,.98,.13,blue);
+    panel(key,.51,.87,{M,p:[1.68,1.05,1.83],...tile(83,49,74,78)});
+    b(1.68,.68,1.75,.085,1.12,.10,steel);
+    return end('Stazione '+name);
+  };
+  const p=(a,t)=>[x+a*Math.cos(angle)+t*Math.sin(angle),z-a*Math.sin(angle)+t*Math.cos(angle)];
+  const r=style==='round'?1.77:1.39;
+  const walls=[[-r,-2.1],[r,-2.1],[r,2.27],[-r,2.27]].map(args=>p(...args));
+  TREE_CLEAR.push([x,z,3.8]);WEED_CLEAR.push([x,z,3.5]);
+  return {name:'Stazione '+name,x,z,radius:6,build,walls:walls.map((a,i)=>[...a,...walls[(i+1)%4]])};
+}
+
+export function undergroundStations(stations){
+  const out=[];
+  for(const s of stations){
+    if(!s.underground)continue;
+    const name=s.name.replace(/^Palermo /,'');
+    // Notarbartolo already has its own surveyed station building.
+    if(!layouts[name])continue;
+    const [dx,dz,heading,style]=layouts[name];
+    out.push(entrance(name,s.x+dx,s.z+dz,heading*PI/8,style));
+  }
+  return out;
+}
