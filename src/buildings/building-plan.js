@@ -96,12 +96,41 @@ export function* planBuildings(data, skip, sliceOver) {
   return { bgrid, bounds, rgrid, dupIds, fronts };
 }
 
-export function buildingPlanTask(data) {
-  const value = planBuildings(data, data.skip, () => false).next().value;
-  return { value, transfer:[value.fronts.buffer, value.bounds.buffer] };
+// Classify ordinary exterior edges while the worker still has the parcel
+// and street grids. A byte per edge covers both the base and detail pass.
+// The main thread handles smoothed outlines, split solids, and courtyards.
+function surveyEdges(data, plan) {
+  const { inBuilding, roadNear } = bindPlan(data, plan, inPoly);
+  const offsets = new Uint32Array(data.buildings.length);
+  let count = 0;
+  for (let i=0; i<offsets.length; i++) {
+    offsets[i] = count;
+    count += data.buildings[i].p.length / 2;
+  }
+  const kinds = new Uint8Array(count);
+  for (let i=0; i<offsets.length; i++) {
+    const points = pairs(data.buildings[i].p);
+    if (signedArea(points) < 0) points.reverse();
+    for (let j=0; j<points.length; j++) {
+      const a = points[j], b = points[(j+1)%points.length];
+      const dx = b[0]-a[0], dz = b[1]-a[1], len = Math.hypot(dx,dz);
+      if (len < .05) continue;
+      const nx = dz/len, nz = -dx/len, x = (a[0]+b[0])/2, z = (a[1]+b[1])/2;
+      const shared = inBuilding(x+nx*.6,z+nz*.6) || inBuilding(x+nx*1.3,z+nz*1.3);
+      kinds[offsets[i]+j] = shared ? 1 : roadNear(x+nx*2.2,z+nz*2.2).d < 3.2 ? 2 : 3;
+    }
+  }
+  return { offsets, kinds };
 }
 
-export function bindPlan(data, { bgrid, bounds, rgrid, dupIds, fronts }, contains) {
+export function buildingPlanTask(data) {
+  const value = planBuildings(data, data.skip, () => false).next().value;
+  value.edges = surveyEdges(data, value);
+  return { value, transfer:[value.fronts.buffer, value.bounds.buffer,
+    value.edges.offsets.buffer, value.edges.kinds.buffer] };
+}
+
+export function bindPlan(data, { bgrid, bounds, rgrid, dupIds, fronts, edges }, contains) {
   const rings = [];
   const whoAt = (x, z, self) => {
     const l = bgrid.get(Math.floor(x / BC) * 100003 + Math.floor(z / BC));
@@ -113,5 +142,5 @@ export function bindPlan(data, { bgrid, bounds, rgrid, dupIds, fronts }, contain
     return null;
   };
   const inBuilding = (x,z,self) => whoAt(x,z,self) !== null;
-  return { whoAt, inBuilding, roadNear:nearestStreet(rgrid), dupIds, fronts };
+  return { whoAt, inBuilding, roadNear:nearestStreet(rgrid), dupIds, fronts, edges };
 }

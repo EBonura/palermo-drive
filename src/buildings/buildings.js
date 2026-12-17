@@ -586,7 +586,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
   const t0 = performance.now();
   const { matMain, matRail } = yield* sharedIter();
   if (tile) applyDistrictHeights(data); // district-typical storeys where the baked height is only the generic estimate (idempotent; world.js may call it on tile load)
-  const { whoAt, inBuilding, roadNear, dupIds, fronts } = yield* buildLookupsIter(data, ctx.skip, opts?.plan);
+  const { whoAt, inBuilding, roadNear, dupIds, fronts, edges } = yield* buildLookupsIter(data, ctx.skip, opts?.plan);
   const white = new THREE.Color(1, 1, 1);
 
   const DCH = (typeof location !== 'undefined' && +new URLSearchParams(location.search).get('dch')) || 125;
@@ -654,6 +654,8 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
   function emitSolid(B, flat, holes, roofY, stack) {
     const S = B.S, r = B.r, ch = B.ch, dc = B.dc, gbuf = ch.m, dbuf = dc.m;   // gbuf: the walls, roof and windows; dbuf: the detail (balconies, canopies, cables, roof clutter), see the level notes at buildBuildingsIter
     const outerPts = pairs(flat);
+    const edgeStart = edges && flat === B.source.p && !B.self && !B.parts2
+      ? edges.offsets[B.sourceIndex] : -1;
     let lo = Infinity, hi = -Infinity;
     for (const p of outerPts) { const y = groundY(p[0], p[1]); lo = Math.min(lo, y); hi = Math.max(hi, y); }
     if (stack !== undefined) { lo = stack; hi = stack - 1.3; }
@@ -1501,12 +1503,13 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         const ux = dx / len, uz = dz / len, nx = uz, nz = -ux;
         const crossA = (a[0] - pa[0]) * dz - (a[1] - pa[1]) * dx, crossB = dx * (pb[1] - b[1]) - dz * (pb[0] - b[0]);
         const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+        const surveyed = edgeStart >= 0 && !ring.hole ? edges.kinds[edgeStart+i] : 0;
         let kind, nt = null, fenceOff = 0;
         if (ring.hole) kind = 'court';
         else if (stack !== undefined) kind = 'back';
-        else if (touches(mx + nx * 0.6, mz + nz * 0.6) || touches(mx + nx * 1.3, mz + nz * 1.3)) { kind = 'party'; nt = topOf(mx + nx * 0.6, mz + nz * 0.6) || topOf(mx + nx * 1.3, mz + nz * 1.3); }
+        else if (surveyed ? surveyed === 1 : touches(mx + nx * 0.6, mz + nz * 0.6) || touches(mx + nx * 1.3, mz + nz * 1.3)) { kind = 'party'; nt = topOf(mx + nx * 0.6, mz + nz * 0.6) || topOf(mx + nx * 1.3, mz + nz * 1.3); }
         else {
-          kind = roadNear(mx + nx * 2.2, mz + nz * 2.2).d < 3.2 ? 'street' : 'back';
+          kind = (surveyed ? surveyed === 2 : roadNear(mx + nx * 2.2, mz + nz * 2.2).d < 3.2) ? 'street' : 'back';
           if (kind === 'back' && B.S.church && len >= 6 && !touches(mx + nx * 3, mz + nz * 3) && !touches(mx + nx * 9, mz + nz * 9)) kind = 'street';   // a church wall that looks onto open ground (a piazza, a churchyard) is its front: portal, rose window
           // Set-back fronts: on the wide avenues and in the housing estates the facade stands behind a garden strip, a service lane or a parking row, and is still
           // the front (shops, balconies). Look further out along the normal for a street, stopping at the first building in the way.
@@ -1705,7 +1708,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       }
       const stone = new THREE.Color(1, 1, 1).lerp(col, 0.3).multiplyScalar(1.15);
       const B = {
-        source: b,
+        source: b, sourceIndex: bi,
         // Vertex shade at pavement level. Only narrow, enclosed blocks
         // get a substantial falloff. The roof and the lights are unchanged.
         raw: b, block,
