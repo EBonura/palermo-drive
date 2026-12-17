@@ -109,12 +109,15 @@ const carName = `car-worker.${hash(Buffer.from(carCode))}.js`; fs.writeFileSync(
 
 import { packUniforms } from './uniform-packing.mjs';
 import { indexInstanceBindings } from './instance-bindings.mjs';
+import { cacheViewLights, cacheAttributeVersions } from './draw-cache.mjs';
 
 const plugin = {
   name: 'pd',
   setup(b) {
     b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.module\.js$/ }, a => ({
-      contents: packUniforms(indexInstanceBindings(fs.readFileSync(a.path, 'utf8'))), loader: 'js'
+      contents: [indexInstanceBindings, packUniforms, cacheViewLights, cacheAttributeVersions]
+        .reduce((source, transform) => transform(source), fs.readFileSync(a.path, 'utf8')),
+      loader: 'js'
     }));
     b.onResolve({ filter: /\/(bench|rec)\.js$/ }, a => a.kind === 'dynamic-import' && sideFiles[path.basename(a.path, '.js')] ? { path: './' + sideFiles[path.basename(a.path, '.js')], external: true } : null);
     if (STG) b.onLoad({ filter: /[\\/]online[\\/]relay-url\.js$/ }, a => {   // the staging relay in place of the live one

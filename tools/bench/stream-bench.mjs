@@ -9,6 +9,7 @@
 //   --shots            overlay map + a screenshot every 250 ms into <out>/frames/ (perturbs the run: measure without it)
 //   --q STR            extra query string for the game url (e.g. notreefar)
 //   --root DIR         the checkout to serve (default: the one this file lives in, or ../..)
+//   --site DIR         serve a packaged build using the checkout’s benchmark tools
 //   --start S --len L  start the route S metres in, drive L metres
 import fs from 'node:fs';
 import path from 'node:path';
@@ -42,7 +43,7 @@ const th0 = Math.atan2(pts[3][0] - pts[0][0], pts[3][1] - pts[0][1]);
 const phone = !!arg('phone', false), cpu = +arg('cpu', 1), net = arg('net', 'none'), clock = arg('clock', 'real'), shots = !!arg('shots', false), speed = arg('speed', ''), nitro = !!arg('nitro', false);
 const NETS = { '4g': { latency: 170, downloadThroughput: 9e6 / 8, uploadThroughput: 1.5e6 / 8 }, 'slow4g': { latency: 400, downloadThroughput: 1.6e6 / 8, uploadThroughput: 0.75e6 / 8 } };
 
-const srv = await startServer(ROOT);
+const srv = await startServer(path.resolve(arg('site', ROOT)));
 const base = `http://127.0.0.1:${srv.port}/`;
 const b = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--autoplay-policy=no-user-gesture-required'] });
 const p = await b.newPage(), errs = [], warns = []; await p.setBypassCSP(true);
