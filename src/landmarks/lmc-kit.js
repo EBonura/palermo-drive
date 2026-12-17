@@ -8,6 +8,7 @@ export { noiseDots, noiseSteps } from './texture-dots.js';
 import { makePart, mergeParts } from './parts.js';
 import { groundY, rng, freeCanvas, weld, weldSteps } from '../core/core.js';
 import { sliceOver } from '../core/slice.js';
+import { finishChurch } from './church-finishes.js';
 import { splitBin } from './lmc-lod.js';
 
 export { groundY };
@@ -56,6 +57,12 @@ export function defMat(key, w, h, texM, paint, opts = {}) {
 let LATER = false;
 const JOBS = [], UNPAINTED = new Map();   // key -> its paint job
 export function buildLater(fn) { LATER = true; try { return fn(); } finally { LATER = false; } }
+// A finish that reads vertex attributes must run after the queued welds.
+// Standalone builds have already completed those welds synchronously.
+export function afterWeld(fn) {
+  if (!LATER) return fn();
+  JOBS.push((function* () { fn(); })());
+}
 export function finishNext() {
   const job = JOBS[0];
   if (!job) return false;
@@ -75,6 +82,7 @@ function getMat(key) {
       const steps = d.paint(g, w, h);
       if (steps?.next) yield* steps;
       if (coat) weather(g, w, h, key, coat);
+      finishChurch(g, w, h, key);
     }
     function repaint(g, w, h) {
       const steps = paint(g, w, h);

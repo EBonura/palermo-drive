@@ -357,12 +357,12 @@ function* buildTempietto() {
   // entablature: architrave, a frieze with its panel, a dentilled cornice; then the flat roof with a dark cresting, and a pediment at each end
   const EY = H0 + 2.48, xe = 2.15 + 0.38, ze0 = zbc - 0.38, ze1 = zfc + 0.38;
   bx('pzMar', M, -xe, xe, EY, EY + 0.22, ze0, ze1, { c: '#e0dcd0' });
-  bx('pzMar', M, -xe - 0.04, xe + 0.04, EY + 0.22, EY + 0.46, ze0 - 0.04, ze1 + 0.04, { c: '#d6d2c4' });
+  bx('pzMar', M, -xe - 0.04, xe + 0.04, EY + 0.22, EY + 0.46, ze0 - 0.04, ze1 + 0.04, { c: '#b7ae9d' });
   bx('pzMar', M, -xe - 0.2, xe + 0.2, EY + 0.46, EY + 0.62, ze0 - 0.2, ze1 + 0.2, { c: '#e2ded2' });
   bx('pzMar', M, -xe - 0.2, xe + 0.2, EY + 0.62, EY + 0.70, ze0 - 0.2, ze1 + 0.2, { c: '#d4d0c2' });
   yield* pauseModel();
   for (let i = -5; i <= 5; i++) {   // dentils under the cornice on the front and the back
-    for (const z of [ze1 + 0.1, ze0 - 0.1]) box('pzMar', 0.1, 0.1, 0.1, { M, p: [i * 0.45, EY + 0.37, z], c: '#d8d4c6' });
+    for (const z of [ze1 + 0.1, ze0 - 0.1]) box('pzMar', .14, .115, .19, { M, p: [i * 0.45, EY + 0.37, z], c: '#d8d4c6' });
   }
   box('pzCeil', xe * 2 - 0.1, 0.05, ze1 - ze0 - 0.1, { M, p: [0, H0 + 2.46, (ze0 + ze1) / 2], noao: true, uv: 'world' });   // the coffered ceiling under the beams
   for (const x of [-0.77 - 0.3, 0, 0.77 + 0.3]) bx('pzMar', M, x - 0.07, x + 0.07, H0 + 2.38, H0 + 2.48, ze0 + 0.3, ze1 - 0.3, { c: '#d6d2c4' });
@@ -448,6 +448,7 @@ function buildSettimo() {
   for (let i = 0; i < 3; i++) sqb(M, 1.75 - i * 0.15, i ? i * 0.3 : -0.2, (i + 1) * 0.3, i % 2 ? '#c9c5b9' : '#d6d2c6');
   sqb(M, 1.5, 0.9, 1.64, '#dcd8cc'); sqb(M, 1.47, 1.64, 1.68, '#a8a498'); sqb(M, 1.5, 1.68, 2.4, '#dedacf');
   sqb(M, 1.55, 2.4, 2.47, '#e6e2d6'); frustum('pzMar', M, 2.47, 2.68, 1.42, 1.42, 1.09, 1.09, '#d8d4c8');
+  sqb(M, 1.16, 2.68, 2.79, '#a39685'); sqb(M, 1.21, 2.79, 2.91, '#eee8da');
   sqb(M, 1.05, 2.68, 4.9, MW);
   decal('setText', M, 1.92, 1.08, 0, 3.4, 1.054, 0, 0, MW);
   sqb(M, 1.12, 4.9, 5.01, '#e6e2d6'); sqb(M, 1.05, 5.01, 5.42, '#dcd8cc');
@@ -500,7 +501,8 @@ function buildCottone() {
   frustum('pzMar', B, 1.45, 1.68, 1.31, 1.31, 0.99, 0.99, '#cfcbbf');
   frustum('pzMar', B, 1.68, 3.85, 0.97, 0.97, 0.9, 0.9, MW);
   decal('cotText', B, 1.7, 0.96, 0, 2.45, 0.949, 0, -0.032, MW);
-  sqb(B, 0.98, 3.85, 3.96, '#e2ded2'); sqb(B, 0.92, 3.96, 4.36, '#d8d4c8');
+  sqb(B, .965, 3.77, 3.85, '#9c9486');
+  sqb(B, 1.04, 3.85, 3.96, '#e2ded2'); sqb(B, 0.92, 3.96, 4.36, '#d8d4c8');
   for (let k = 0; k < 4; k++) decal('medusa', mul(B, rotY(k * PI / 2)), 1.82, 0.4, 0, 3.96, 0.925, 0, 0, MW);
   frustum('pzMar', B, 4.36, 4.62, 0.96, 0.96, 1.34, 1.34, '#d2cec1'); sqb(B, 1.39, 4.62, 4.84, MW);
   sqb(B, 0.92, 4.84, 5.0, '#dcd8cc'); sqb(B, 0.74, 5.0, 5.2, '#e2ded2');

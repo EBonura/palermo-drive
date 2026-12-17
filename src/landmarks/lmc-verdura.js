@@ -60,7 +60,7 @@ function mats() {
   defMat('tvHedge', 64, 64, [2, 2], (g, w, h) => { g.fillStyle = '#4f7a3c'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 500, 3, 4131, ['rgba(26,56,24,0.45)', 'rgba(130,170,84,0.4)', 'rgba(60,100,48,0.4)']); });
   defMat('tvSeats', 128, 64, [1, 1], (g, w, h) => {   // four seats, 2 m x 0.9 m: the backs above, the folded seats and legs below
     g.clearRect(0, 0, w, h);
-    for (let i = 0; i < 4; i++) { const x = i * 32; g.fillStyle = '#15244f'; g.fillRect(x + 3, 2, 26, 30); g.fillStyle = '#213466'; g.fillRect(x + 5, 4, 22, 6); g.fillStyle = '#101c40'; g.fillRect(x + 4, 34, 24, 12); g.fillStyle = '#23262c'; g.fillRect(x + 4, 46, 3, 18); g.fillRect(x + 25, 46, 3, 18); }
+    for (let i = 0; i < 4; i++) { const x = i * 32; g.fillStyle = '#2e5895'; g.fillRect(x + 3, 2, 26, 30); g.fillStyle = '#3c70ae'; g.fillRect(x + 5, 4, 22, 6); g.fillStyle = '#101c40'; g.fillRect(x + 4, 34, 24, 12); g.fillStyle = '#23262c'; g.fillRect(x + 4, 46, 3, 18); g.fillRect(x + 25, 46, 3, 18); }
   }, alpha);
   defMat('tvRail', 64, 64, [1, 1], (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.fillRect(0, 1, w, 5); g.fillRect(0, 30, w, 4); g.fillRect(0, h - 5, w, 4); for (let x = 2; x < w; x += 16) g.fillRect(x, 0, 3, h); }, alpha);
   defMat('tvTruss', 64, 128, [1, 1], (g, w, h) => {   // one face of a lattice tower, 1.8 m x 3.6 m
@@ -188,7 +188,12 @@ function buildEntrance() {
   mats();
   const gy = Math.max(groundY(...pw(-PW / 2, 0)), groundY(...pw(PW / 2, 0)), groundY(...pw(0, -PD))) + 0.05, M = frame(PAV[0], gy, PAV[1], PN[0], PN[1]);
   begin(gy);
-  const WALL = '#e4cf9a', TRIM = '#efe0b4', STONE = '#d9cdb2', px = 2.05;
+  const WALL = '#cfc4ab', TRIM = '#f6eed9', STONE = '#ece2cf', px = 2.05;
+  for (const side of [-1,1]){
+    for(const z of [-PD+.25,-.25])bx('flat',M,side*(PW/2-.12),side*(PW/2+.18),0,5.34,z-.24,z+.24,{c:TRIM});
+    bx('flat',M,side*(PW/2-.12),side*(PW/2+.24),5.27,5.46,-PD,0,{c:'#94846a'});
+    bx('flat',M,side*(PW/2-.12),side*(PW/2+.32),5.46,5.78,-PD,0,{c:TRIM});
+  }
   for (const sg of [-1, 1]) {
     bx('flat', M, sg * px, sg * PW / 2, -1, 6.0, -PD, 0, { c: WALL });
     panel('tvPavF', PW / 2 - px, 6.0, { M, p: [sg * (PW / 2 + px) / 2, 0, 0.02], uvk: [sg, 1], uvo: [sg < 0 ? 1 : 0, 0] });

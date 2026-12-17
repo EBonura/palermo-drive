@@ -112,9 +112,13 @@ function buildTower() {
   }
   // the tower: a ribbed shaft a little wider at the foot, a thin flared underside, a wide shallow cap with a rim and a low lid (about 16 m in all, the cap 8.4 m across against a shaft 4.6 m across)
   cyl('oePale', 2.25, 2.45, 12.6, 10, { p: [WT[0], y - 0.4, WT[1]] });
+  for(const h of [3.4,7.6,11.8]) {
+    const r=2.55-.2*h/12.6;
+    cyl('oeCap',r,r,.17,10,{p:[WT[0],y+h,WT[1]],open:true});
+  }
   cyl('oeCap', 3.6, 2.3, 0.8, 10, { p: [WT[0], y + 12.2, WT[1]] });
   cyl('oeCap', 4.2, 3.6, 0.55, 12, { p: [WT[0], y + 13.0, WT[1]] });
-  cyl('oeCap', 4.3, 4.3, 0.4, 12, { p: [WT[0], y + 13.55, WT[1]] });
+  cyl('oeCap', 4.49, 4.3, 0.4, 12, { p: [WT[0], y + 13.55, WT[1]] });
   cyl('oeCap', 3.9, 4.2, 0.35, 12, { p: [WT[0], y + 13.95, WT[1]] });
   cyl('flat', 3.0, 3.0, 0.1, 12, { p: [WT[0], y + 14.3, WT[1]], c: '#a79f92', noao: true });
   // the little house at the foot of the shaft, flat-roofed

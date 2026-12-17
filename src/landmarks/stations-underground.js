@@ -13,11 +13,11 @@ const layouts={
   Lolli:[2,0,2,'open'],
   'San Lorenzo Colli':[0,0,14,'steel'],
   'Tommaso Natale':[-10,-3,11,'brick'],
-  Francia:[-8,-3,5,'brick'],
+  Francia:[-8,-3,5,'steel'],
   'Palazzo Reale-Orleans':[-10,-5,9,'round'],
   Vespri:[3,-6,2,'glass'],
-  Guadagna:[6,1,8,'open'],
-  Politeama:[0,0,13,'glass'],
+  Guadagna:[6,1,8,'steel'],
+  Politeama:[0,0,13,'open'],
   Porto:[-4,2,13,'steel'],
   Capaci:[-1,-2,3,'steel'],
   'De Gasperi':[-8,-11,6,'glass'],
@@ -63,6 +63,33 @@ function artwork(key,name,style){
       }
     }
     rect(0,128,256,4,'#302a2140');rect(0,179,256,9,'#4c4945');
+    // Repeat the finishes on both faces of the existing access walls.
+    if(name==='Tommaso Natale'){
+      rect(0,128,256,59,'#eccb7d');
+      for(const y of [129,137,178])rect(0,y,256,4,'#db9275');
+      for(const x of [6,116,226])rect(x,128,5,51,'#ebaa8f');
+    }
+    if(name==='Politeama'){
+      rect(0,128,256,52,'#9cbbbf');rect(0,151,256,28,'#71929b');
+      for(let x=1;x<256;x+=51)rect(x,128,2,52,'#dee6e7');
+    }
+    if(name==='Porto'){
+      rect(0,128,256,55,'#dad1bd');
+      for(let x=2;x<256;x+=5)rect(x,129,2,53,'#928a76');
+    }
+    if(name==='Capaci'||name==='Libertà'||name==='Lolli'){
+      rect(0,129,256,8,'#525359');
+      for(let x=7;x<256;x+=42)rect(x,130,28,4,'#fff9db');
+    }
+    if(name==='De Gasperi'||name==='San Lorenzo Colli'||name==='Francia'){
+      rect(0,139,256,8,'#284979');
+      for(let x=12;x<256;x+=72)rect(x,141,36,2,white);
+    }
+    if(name==='Palazzo Reale-Orleans'){
+      for(let x=5;x<256;x+=51){
+        rect(x,137,40,34,'#e6ddc7');rect(x+2,139,36,30,'#495052');
+      }
+    }
     const glass=g.createLinearGradient(0,192,0,255);
     glass.addColorStop(0,'#91b1c0');glass.addColorStop(.48,'#536a7b');
     glass.addColorStop(.5,'#394d5b');glass.addColorStop(1,'#637985');
@@ -134,6 +161,34 @@ function entrance(name,x,z,angle,style){
       b(0,3.19,0,3.41,.15,5.45,style==='glass'?'#84b5c1':rail);
       if(style==='glass')panel(key,3.39,5.43,{M,p:[0,3.27,2.715],rx:-PI/2,...tile(1,194,189,60)});
       for(let j=-2;j<=2;j++)b(0,3.28,j*1.23,3.46,.085,.09,steel);
+    }
+    if(name==='Imperatore Federico'||name==='Giachery'){
+      // Pale slab with two red metro marks flanking the opening.
+      b(0,3.22,2.32,4.25,.28,.68,name==='Giachery'?steel:white);
+      for(const side of [-1,1]){
+        const u=side*1.8;
+        b(u,1.6,2.31,.59,3,.37,white);
+        for(const dir of [-1,1]){
+          b(u+dir*.18,2,2.52,.07,.48,.04,'#b2272c');
+          box('flat',.07,.3,.04,{M,p:[u,1.99,2.52],rz:-dir*.64,c:'#b2272c'});
+        }
+      }
+    }
+    if(name==='Tommaso Natale'){
+      b(0,3.43,0,3.75,.22,5.66,'#df9679');
+      for(const side of [-1,1])b(side*1.42,1.59,2.31,.19,3.09,.18,'#32604f');
+    }
+    if(name==='Vespri'||name==='Fiera'||name==='Guadagna'){
+      for(const side of [-1,1]){
+        b(side*1.65,3.16,0,.25,.28,5.59,name==='Guadagna'?white:rail);
+        b(side*1.42,2.65,1.93,.09,1.02,.10,steel,.78);
+      }
+    }
+    if(name==='Porto'){
+      for(const side of [-1,1]){
+        panel(key,4.68,1.58,{M,p:[side*1.34,1.38,.15],ry:side*PI/2,...tile(1,129,254,58)});
+        b(side*1.34,2.99,.15,.12,.08,4.68,white);
+      }
     }
     b(0,2.77,2.32,3.25,.62,.14,blue);
     for(const s of [-1,1])panel(key,3.22,.60,{M,p:[0,2.47,2.32+s*.08],ry:s<0?PI:0,...tile(1,1,254,46)});

@@ -18,12 +18,12 @@ export const CIVIC_FRONTS = {
   // Villa Spina. https://villaspinapalermo.it/la-villa/
   w285443944: {...villa(2,'#efcf9d',4.4,'ped','none'),
     walls:{7:{bays:5,portal:{bay:2},bal:[{f:[1,1],k:[0,1]},{f:[1,1],k:[4,5]}]}}},
-  w278477773: villa(2,'#e6c491',4.2,'rect'), // Gravina
+  w278477773: {...villa(2,'#debe93',4.2,'rect','none'), corn:.85,ground:'blind'}, // Gravina
   w82216878: villa(2,'#e8d4ab',3.8), // Arcuri
   w278475128: {style:'pw',floors:3,ground:'arcade',balc:'none',bay:4.5,col:'#dcc5aa'}, // Teatro Orione
-  w81431245: villa(2,'#d4ae80',3.6,'rect','none'), // Montereale
+  w81431245: {...villa(2,'#d0ba95',4.5,'rect','none'),ground:'blind',corn:.63}, // Montereale
   w81431411: {...villa(1,'#b49d82',5.4,'rect','none'),stone:true,corn:.2}, // Villa Flora, side only, Mapillary 733673040635657
-  w143735555: {style:'pw',floors:4,ground:'blind',balc:'none',bay:3.4,col:'#c9c6bf'}, // courthouse annex
+  w143735555: {style:'pw',floors:4,ground:'blind',balc:'none',bay:6.8,corn:.06,col:'#ad8270',grime:.06}, // courthouse annex
   w240806193: villa(2,'#dfc9af',4.4,'rect','none'), // Palazzo Q-tò, Monreale, entrance only
   w279883645: {...palace(5,'#dfcdb7',3.8,'shops','none'), // Arcuri, Mapillary 525899368678465
     walls:{16:{bays:4,bal:[{f:[1,2],run:true}]},17:{bays:4,bal:[{f:[1,2],run:true}]}}},

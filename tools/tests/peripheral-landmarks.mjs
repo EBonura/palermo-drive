@@ -87,7 +87,8 @@ try {
     assert(campuses.reduce((sum, r) => sum + r[k], 0) <= cap, 'Campus budget for ' + k);
   const coast = rows.filter(r => r.rocks);
   assert.equal(coast.length, 31);
-  assert.equal(coast.reduce((sum, r) => sum + r.tris, 0), 437855);
+  // Includes the Barcarello walk and flush tree pits (400b1d10).
+  assert.equal(coast.reduce((sum, r) => sum + r.tris, 0), 435751);
   const bytes = coast.reduce((sum, r) => sum + r.bytes, 0);
   assert(bytes < 38000000);
   console.log('Checked 228 campuses, four landmarks and', coast.length, 'shore meshes using', bytes, 'shore geometry bytes.');

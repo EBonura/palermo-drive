@@ -285,6 +285,12 @@ function buildNormanni() {
     for (let k = 0; k < n; k++) panel('noSpan', l / n, hh, { M: mul(M, tr(-l / 2 + (k + 0.5) * l / n, yb, 0.04)), uvk: [0.5, hh / 30], uvo: [red ? 0.5 : 0, 1 - hh / 30] });
     // the balcony ledge with its rail, the string course over the lower floor and a pediment over each tall window
     for (const [x0, x1] of [[-l / 2, l / 2]]) {
+      bx('flat', M, x0, x1, top - .88, top - .55, 0, .28, {c:'#805330'});
+      bx('flat', M, x0, x1, top - .55, top - .12, 0, .57, {c:'#dec39d'});
+      for(let j=0;j<n*2;j++){
+        const x=x0+(j+.5)*l/(n*2);
+        bx('flat',M,x-.18,x+.18,top-11.1,top-10.4,0,.58,{c:'#ae8456'});
+      }
       bx('flat', M, x0, x1, top - 10.4, top - 10.05, 0, 0.75, { c: red ? '#d9a88a' : '#c9a578', noao: true });
       const iron = { c: '#26242a', noao: true }, posts = Math.round((x1 - x0) / 1.15);
       bx('flat', M, x0, x1, top - 9.15, top - 9.07, 0.66, 0.74, iron);

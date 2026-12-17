@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { streamed } from './parts.js';
 import {
-  PI, bx, begin, end, pauseModel, defMat, part, box, cyl, lathe, sphere, cone, panel, archBay, prism, pyramid, gable,
+  afterWeld, PI, bx, begin, end, pauseModel, defMat, part, box, cyl, lathe, sphere, cone, panel, archBay, prism, pyramid, gable,
   mul, tr, rotY, frame, pairsOf, obb, facing, groundRange, groundY, initShared, ensureTrunk, paintAshlar, paintFacade, noiseDots, streaks, RNG,
   statue, palm, rail, balus, extrude,
 } from './lmc-kit.js';
@@ -24,6 +24,14 @@ const ang = (nx, nz) => Math.atan2(nx, nz);
 // ====================================================================================================
 function* buildStabilimento() {
   initShared();
+  // Smooth round finials, equal resolution around every axis.
+  const ball = new THREE.IcosahedronGeometry(1,0);
+  ball.attributes.normal.array.set(ball.attributes.position.array);
+  const knob = (key,r,{M,c}) => part(key,ball,{M,c,s:[r,r,r]});
+  const discFace = new THREE.CircleGeometry(1, 12);
+  const post = new THREE.BoxGeometry(1,1,1);
+  post.translate(0,.5,0);
+  post.setIndex([...post.index.array.slice(0,12),...post.index.array.slice(24)]);
   const pts = pairsOf(FP.mondelloStab.p), ob = obb(pts), fr = facing(ob, -1, 0.35);
   const deck = 1.9, M = frame(ob.cx, 0, ob.cz, fr.nx, fr.nz);   // +z towards the beach, x along the coast, y = 0 at the sea surface
   begin(0);
@@ -128,7 +136,7 @@ function* buildStabilimento() {
   // the concrete edge of the platform and its round columns
   for (const z of [-DEP / 2, DEP / 2]) bx('flat', M, -LEN / 2 - 0.15, LEN / 2 + 0.15, deck - 0.95, deck - 0.05, z - 0.2, z + 0.2, { c: '#d5c9a6', noao: true });
   for (const x of [-LEN / 2, LEN / 2]) bx('flat', M, x - 0.2, x + 0.2, deck - 0.95, deck - 0.05, -DEP / 2, DEP / 2, { c: '#d5c9a6', noao: true });
-  for (let x = -LEN / 2 + 1.5; x <= LEN / 2; x += 6.05) for (const z of [-DEP / 2 + 0.8, DEP / 2 - 0.8]) cyl('flat', 0.48, 0.55, deck + 2.6, 7, { M: mul(M, tr(x, -3.4, z)), c: CONC, noao: true });
+  for (let x = -LEN / 2 + 1.5; x <= LEN / 2; x += 6.05) for (const z of [-DEP / 2 + 0.8, DEP / 2 - 0.8]) cyl('flat', 0.48, 0.55, deck + 2.6, 7, { M: mul(M, tr(x, -3.4, z)), c: CONC, noao: true, open:true });
   yield* pauseModel();
   // central pavilion
   const CW = 28, CD = 20, CH = 9.4, FZ = CD / 2 - 2;
@@ -143,28 +151,38 @@ function* buildStabilimento() {
   // the curved gable over the middle, edged in cream, its round window, the knobs and masts
   const gab = (k) => { const q = new THREE.Shape(); q.moveTo(-5.9 * k, 0); q.lineTo(-5.9 * k, 1.1 * k); q.quadraticCurveTo(-3.3 * k, 1.0 * k, -2.6 * k, 2.4 * k); q.quadraticCurveTo(0, 4.7 * k, 2.6 * k, 2.4 * k); q.quadraticCurveTo(3.3 * k, 1.0 * k, 5.9 * k, 1.1 * k); q.lineTo(5.9 * k, 0); q.closePath(); return q; };
   const Mg = mul(M, tr(0, deck + CH + 0.3, FZ - 0.5));
-  extrude('flat', gab(1.05), 0.4, { M: Mg, c: CREAM, cs: 6 }); extrude('flat', gab(0.94), 0.5, { M: Mg, c: YEL, cs: 6 });
-  const disc = (r, z, c) => cyl('flat', r, r, 0.08, 12, { M: mul(M, mul(tr(0, deck + CH + 2.15, z), new THREE.Matrix4().makeRotationX(PI / 2))), c, noao: true });
+  extrude('flat', gab(1.05), 0.4, { M: Mg, c: CREAM, cs: 5 }); extrude('flat', gab(0.94), 0.5, { M: Mg, c: YEL, cs: 5 });
+  const disc = (r, z, c) => part('flat',discFace,{M,p:[0,deck+CH+2.15,z+.08],s:[r,r,1],c,noao:true});
   disc(0.8, FZ - 0.0, '#fff6e0'); disc(0.52, FZ + 0.06, '#5a2c30');
-  for (const [x, y] of [[-6.1, 1.5], [-2.8, 2.8], [0, 4.1], [2.8, 2.8], [6.1, 1.5]]) { sphere('flat', 0.3, { M: mul(Mg, tr(x, y, 0.25)), c: PINK, seg: 5 }); cyl('dark', 0.03, 0.04, x ? 1.8 : 2.8, 3, { M: mul(Mg, tr(x, y + 0.2, 0.25)), noao: true }); }
+  for (const [x, y] of [[-6.1, 1.5], [-2.8, 2.8], [0, 4.1], [2.8, 2.8], [6.1, 1.5]]) { knob('flat', 0.3, { M: mul(Mg, tr(x, y, 0.25)), c: PINK, seg: 5 }); cyl('dark', 0.03, 0.04, x ? 1.8 : 2.8, 3, { M: mul(Mg, tr(x, y + 0.2, 0.25)), noao: true, open:true }); }
   const tower = (Mt, hgt, wd) => {
     bx('mnYellow', Mt, -wd, wd, 0, hgt, -wd, wd); bx('flat', Mt, -wd - 0.4, wd + 0.4, hgt, hgt + 0.55, -wd - 0.4, wd + 0.4, { c: CREAM });
     bx('flat', Mt, -wd * 0.7, wd * 0.7, hgt + 0.55, hgt + 1.3, -wd * 0.7, wd * 0.7, { c: YEL });
     // the crown: two little turrets with ball finials toward the front, a rounded crest between them
     for (const a of [-1, 1]) {
       bx('flat', Mt, a * wd * 0.62 - 0.42, a * wd * 0.62 + 0.42, hgt + 0.55, hgt + 2.0, wd * 0.2, wd * 0.2 + 0.84, { c: YEL }); bx('flat', Mt, a * wd * 0.62 - 0.55, a * wd * 0.62 + 0.55, hgt + 2.0, hgt + 2.2, wd * 0.2 - 0.13, wd * 0.2 + 0.97, { c: CREAM });
-      sphere('flat', 0.36, { M: mul(Mt, tr(a * wd * 0.62, hgt + 2.55, wd * 0.2 + 0.42)), c: '#f2d68c', seg: 6 }); cyl('dark', 0.03, 0.04, 2.3, 3, { M: mul(Mt, tr(a * wd * 0.62, hgt + 2.85, wd * 0.2 + 0.42)), noao: true });
-      sphere('flat', 0.24, { M: mul(Mt, tr(a * wd * 1.12, hgt + 0.45, wd * 1.1)), c: PINK, seg: 5 });
+      knob('flat', 0.36, { M: mul(Mt, tr(a * wd * 0.62, hgt + 2.55, wd * 0.2 + 0.42)), c: '#f2d68c', seg: 6 }); cyl('dark', 0.03, 0.04, 2.3, 3, { M: mul(Mt, tr(a * wd * 0.62, hgt + 2.85, wd * 0.2 + 0.42)), noao: true, open:true });
+      knob('flat', 0.24, { M: mul(Mt, tr(a * wd * 1.12, hgt + 0.45, wd * 1.1)), c: PINK, seg: 5 });
     }
     const cr = new THREE.Shape(); cr.moveTo(-wd * 0.42, 0); cr.quadraticCurveTo(-wd * 0.4, 1.25, 0, 1.3); cr.quadraticCurveTo(wd * 0.4, 1.25, wd * 0.42, 0); cr.closePath();
-    extrude('flat', cr, 0.3, { M: mul(Mt, tr(0, hgt + 0.55, wd * 0.55)), c: CREAM, cs: 5 });
-    cyl('dark', 0.04, 0.06, 3.9, 4, { M: mul(Mt, tr(0, hgt + 1.3, 0)), noao: true }); sphere('flat', 0.2, { M: mul(Mt, tr(0, hgt + 4.2, 0)), c: '#d9b45a', seg: 5 });
+    extrude('flat', cr, 0.3, { M: mul(Mt, tr(0, hgt + 0.55, wd * 0.55)), c: CREAM, cs: 4 });
+    cyl('dark', 0.04, 0.06, 3.9, 4, { M: mul(Mt, tr(0, hgt + 1.3, 0)), noao: true, open:true }); knob('flat', 0.2, { M: mul(Mt, tr(0, hgt + 4.2, 0)), c: '#d9b45a', seg: 5 });
   };
   for (const sg of [-1, 1]) { const Mt = mul(M, tr(sg * 8.1, deck, FZ - 1.6)); tower(Mt, 11.9, 2.0); panel('mnTowF', 4.0, 11.9, { M: mul(Mt, tr(0, 0, 2.03)) }); }
   tower(mul(M, tr(0, deck, -CD / 2 + 0.6)), CH + 6.6, 2.4);
   box('dark', 4, 3.4, 0.2, { M: mul(M, tr(0, deck, FZ + 0.1)), noao: true, c: '#4a2a22' });
+  // The three glazed arches sit behind a projecting cream arcade.
+  for (const x of [-4, 0, 4]) {
+    archBay('flat', x ? 3.32 : 4.68, 3.34, x ? 2.5 : 4.4, x ? 2.65 : 3.0, .4,
+      { M: mul(M, tr(x, deck + 5.55, FZ + .27)), c: CREAM, cs: 5 });
+  }
+  for (const x of [-5.9,-2.34,2.34,5.9]) {
+    bx('flat',M,x-.19,x+.19,deck+4.64,deck+5.62,FZ+.26,FZ+.71,{c:CREAM});
+    bx('flat',M,x-.32,x+.32,deck+5.44,deck+5.63,FZ+.25,FZ+.84,{c:PINK});
+  }
+  bx('flat',M,-6.15,6.15,deck+8.88,deck+9.14,FZ+.19,FZ+.93,{c:CREAM});
   panel('mnFront', CW, CH, { M: mul(M, tr(0, deck, FZ + 0.25)), noao: true });   // the painted front
-  for (const x of [-5.9, -2.35, 2.35, 5.9]) cyl('flat', 0.27, 0.31, 4.1, 8, { M: mul(M, tr(x, deck, FZ + 0.75)), c: CREAM });
+  for (const x of [-5.9, -2.35, 2.35, 5.9]) cyl('flat', 0.27, 0.31, 4.1, 8, { M: mul(M, tr(x, deck, FZ + 0.75)), c: CREAM, open:true });
   bx('flat', M, -6.4, 6.4, deck + 4.2, deck + 4.65, FZ, FZ + 1.15, { c: CREAM }); rail(mul(M, tr(0, deck + 4.65, FZ + 1.1)), 12.6, 0.95, { c: '#7a3a40' });
   yield* pauseModel();
   // wings, as on the photos: from the pavilion a long gallery of cabin fronts (maroon and cream stripes, doors) under a balustrade,
@@ -180,7 +198,7 @@ function* buildStabilimento() {
   bx('mnBlock', M, -LEN / 2, -CW / 2 - 17, deck, deck + 9.0, -3.2, 9.0);
   bx('flat', M, -LEN / 2 - 0.4, -CW / 2 - 16.6, deck + 9.0, deck + 9.55, -3.6, 9.4, { c: '#f0e2c4' });
   bx('flat', M, -LEN / 2 - 0.2, -CW / 2 - 16.8, deck + 9.55, deck + 10.0, -3.4, 9.2, { c: '#e9d8b8' });
-  for (let x = -LEN / 2; x <= -CW / 2 - 17; x += 3.1) for (const z of [-3.3, 9.1]) sphere('flat', 0.3, { M: mul(M, tr(x, deck + 10.2, z)), c: CREAM, seg: 5 });
+  for (let x = -LEN / 2; x <= -CW / 2 - 17; x += 3.1) for (const z of [-3.3, 9.1]) knob('flat', 0.3, { M: mul(M, tr(x, deck + 10.2, z)), c: CREAM, seg: 5 });
   yield* pauseModel();
   // Sea terraces and the open verandas. The bay spacing is estimated from
   // the aerial view of Alle Terrazze (matrimonio.com, venue 412835).
@@ -196,15 +214,17 @@ function* buildStabilimento() {
     }
     for (let k=0;k<=10;k++) {
       const x = start+width*k/10;
-      ledge(x,0,-9.7,.24,3.52,.24);
-      ledge(x,3.19,-9.7,.46,.33,.46);
-      ledge(x,0,-12.8,.29,1.09,.29);
+      part('flat',post,{M,p:[x,deck,-9.7],s:[.24,3.52,.24],...ivory});
+      ledge(x,3.19,-9.7,.46,.36,.46);
+      part('flat',post,{M,p:[x,deck,-12.8],s:[.29,1.04,.29],...ivory});
       if (k===10) continue;
       const bay = x+width/20;
       // Separated fabric sections with a narrow oxblood valance.
-      ledge(bay,3.55,-6.12,width/10-.08,.12,7.78,{c:k%2?'#fff2ce':'#f1deb1'});
-      ledge(bay,3.36,-9.98,width/10-.08,.19,.1,wine);
-      ledge(bay,.03,-6.3,width/10-.04,.018,6.5,{c:'#785944',noao:true});
+      const cloth = {M,c:k%2?'#fff2ce':'#f1deb1'};
+      panel('flat',width/10-.08,7.78,{...cloth,rx:-PI/2,p:[bay,deck+3.67,-2.23]});
+      panel('flat',width/10-.08,7.78,{...cloth,rx:PI/2,p:[bay,deck+3.55,-10.01]});
+      panel('flat',width/10-.08,.31,{M,ry:PI,p:[bay,deck+3.36,-10.03],...wine});
+      panel('flat',width/10-.04,6.5,{M,rx:-PI/2,p:[bay,deck+.048,-3.05],c:'#785944'});
     }
     ledge(mid,3.31,-9.7,width,.22,.23);
     yield* pauseModel();
@@ -220,7 +240,7 @@ function* buildStabilimento() {
     balus(mul(M,tr(centre,deck+4.5,-12.94)),11.62,.86);
     for (let j=0;j<4;j++) {
       const px = side*(2.62+3.67*j);
-      ledge(px,0,-12.35,.31,8.75,.43);
+      part('flat',post,{M,p:[px,deck,-12.35],s:[.31,8.75,.43],...ivory});
       ledge(px,8.23,-12.36,.55,.45,.55);
       ledge(px,0,-12.36,.55,.73,.55);
     }
@@ -237,10 +257,20 @@ function* buildStabilimento() {
   const [gx, gz] = MG_PIER, sx = ob.cx + fr.nx * (CD / 2 + 1), sz = ob.cz + fr.nz * (CD / 2 + 1), dl = Math.hypot(gx - sx, gz - sz), gnx = (gx - sx) / dl, gnz = (gz - sz) / dl;
   const MG = frame(sx, 0, sz, gnx, gnz);
   bx('deck', MG, -2.4, 2.4, deck - 0.3, deck, 0, dl, { noao: true });
-  for (let z = 0; z < dl; z += 7) for (const x of [-2.2, 2.2]) cyl('flat', 0.32, 0.38, deck + 3.1, 6, { M: mul(MG, tr(x, -3.4, z)), c: CONC, noao: true });
+  for (let z = 0; z < dl; z += 7) for (const x of [-2.2, 2.2]) cyl('flat', 0.32, 0.38, deck + 3.1, 6, { M: mul(MG, tr(x, -3.4, z)), c: CONC, noao: true, open:true });
   for (const sg of [-1, 1]) { const Mr = mul(MG, mul(tr(sg * 2.4, deck, dl / 2), rotY(PI / 2))); rail(Mr, dl, 1.1, { c: '#c9c9c0' });
-    for (let z = 3; z < dl - 1; z += 5.5) { bx('flat', MG, sg * 2.36 - 0.2, sg * 2.36 + 0.2, deck, deck + 1.25, z - 0.2, z + 0.2, { c: YEL, noao: true }); cyl('flat', 0.17, 0.17, 0.07, 8, { M: mul(MG, mul(tr(sg * 2.13, deck + 0.95, z), new THREE.Matrix4().makeRotationZ(PI / 2))), c: '#d9704a', noao: true }); } }
-  return end('Antico Stabilimento Balneare');
+    for (let z = 3; z < dl - 1; z += 5.5) { bx('flat', MG, sg * 2.36 - 0.2, sg * 2.36 + 0.2, deck, deck + 1.25, z - 0.2, z + 0.2, { c: YEL, noao: true }); part('flat',discFace,{M:MG,p:[sg*2.151,deck+.95,z],ry:-sg*PI/2,s:[.17,.17,1],c:'#d9704a',noao:true}); } }
+  const group = end('Antico Stabilimento Balneare');
+  afterWeld(()=>{
+    for(const mesh of group.children){
+      if(mesh.material.map)continue;
+      const g=mesh.geometry;
+      g.deleteAttribute('uv');
+      const n=g.attributes.normal;
+      g.setAttribute('normal',new THREE.Int16BufferAttribute(Int16Array.from(n.array,x=>Math.round(x*32767)),3,true));
+    }
+  });
+  return group;
 }
 export const STABILIMENTO = { name: 'Antico Stabilimento Balneare di Mondello', x: -2990, z: -9604, radius: 100, skipIds: [FP.mondelloStab.id], ...streamed(buildStabilimento) };
 

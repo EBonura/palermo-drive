@@ -322,11 +322,11 @@ function buildNotar() {
   const xs = clipHalf(Lp, true, -NREC).filter(q => Math.abs(q[1] + NREC) < 0.02).map(q => q[0]), xa = Math.min(...xs), xb = Math.max(...xs), gw = xb - xa;
   panel('blnGlass', gw, NGLASS, { M: at((xa + xb) / 2, 0, -NREC + 0.06), uvk: [gw / 3.5, 1], noao: true });
   bx('flat', F, xa, xb, NGLASS - 0.15, NGLASS + 0.12, -NREC, -NREC + 0.3, { c: '#8a8e91', noao: true });
-  for (let x = xa + 6; x < xb - 3; x += 8.6) bx('flat', F, x - 0.25, x + 0.25, 0, NGLASS, -NREC + 0.45, -NREC + 0.95, { c: '#a3a7aa', noao: true });
+  for (let x = xa + 6; x < xb - 3; x += 8.6) bx('flat', mul(at(x,0,-NREC+.55), new THREE.Matrix4().makeRotationX(.11)), -.16, .16, 0, NGLASS, -.2, .2, {c:'#919699',noao:true});
   // the canopy: one deep flat slab over the whole front, a thicker fascia on its edge
   prism('flat', strip, y0 + NGLASS, y0 + NCAN, { c: '#dad8d0' });
-  bx('flat', F, -L / 2, L / 2, NGLASS - 0.45, NCAN + 0.25, -0.55, 0, { c: '#e3e1da', noao: true });
-  bx('flat', F, -L / 2, L / 2, NGLASS - 0.55, NGLASS - 0.45, -0.55, 0, { c: '#7c7f82', noao: true });
+  bx('flat', F, -L / 2, L / 2, NGLASS - 0.24, NCAN + 0.1, -0.55, 0, { c: '#e3e1da', noao: true });
+  bx('flat', F, -L / 2, L / 2, NGLASS - 0.35, NGLASS - 0.24, -NREC, 0, { c: '#4c535b', noao: true });
   bx('flat', F, xa, xb, 0, 0.18, -NREC, -NREC + 1.6, { c: '#9c978c', noao: true });   // a low step along the glass
   defMat('notarBoard',512,64,[1,1],g=>{
     g.fillStyle='#163761';g.fillRect(0,0,512,64);

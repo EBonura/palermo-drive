@@ -2460,7 +2460,7 @@
   {
     "id": "w280098820",
     "name": "Villa Pantelleria forecourt",
-    "url": "https://wonderfulitaly.eu/en/case/rent-by-room/lovely-room-268291",
+    "url": "https://www.palermodavedere.it/villa-pantelleria.html",
     "coverage": "partial",
     "notes": "Due pilastri in pietra con vasi sferici e viale alberato. Limiti del piazzale da verificare."
   },
@@ -2769,10 +2769,12 @@
   },
   {
     "id": "r9306789.0",
-    "name": "Villa Sofia",
-    "url": "https://it.wikipedia.org/wiki/Villa_Sofia_(Palermo)",
-    "notes": "Corpo arretrato con loggia, terrazza con balaustra e finestre ad arco.",
-    "coverage": "facade"
+    "name": "Ospedale Villa Sofia",
+    "url": "https://assets.gds.it/2022/06/ospedale_villa_sofia-800x800.jpg",
+    "notes": "Pronto soccorso e ali bianche con ringhiere scure, climatizzatori e avvolgibili bruni. Tetti del complesso nella vista aerea Esri.",
+    "coverage": "partial",
+    "source": "https://gds.it/tag/villa-sofia/",
+    "aerial": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/100973/140783"
   },
   {
     "id": "r4779985.0",

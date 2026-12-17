@@ -206,7 +206,8 @@ function buildSteri() {
   for (const e of outer) {
     if (e.l < 3) continue;
     bays('eStBay', e, y0, SH, SBW, { pick: e === west ? (cx, cz, i, n) => (i === 1 ? 'eStDoor' : 'eStBay') : undefined });
-    rim(e, top - 0.7, 0.8, '#a68b63'); merlons(e, top + 0.1, '#b0976d', { h: 1.4, pitch: 2.2 });
+    rim(e, top - .83, .18, '#866f55');
+    rim(e, top - .65, .75, '#bfac8c'); merlons(e, top + .1, '#c2ae8f', { h: 1.1, pitch: 1.75 });
   }
   for (const e of edges.filter(q => q.hole)) { if (e.l >= 3) bays('eStCourt', e, y0, SH, SCB); rim(e, top - 0.5, 0.6, '#a68b63'); }
   const o = end('Palazzo Chiaramonte-Steri');
@@ -400,7 +401,7 @@ function buildCastello() {
   const pts = pairsOf(CAS.p), gr = groundRange(pts), y0 = gr.avg, lo = Math.min(gr.lo, y0) - 1.2;
   defMat('eCmStone', 256, 256, [3.2, 3.2], (g, w, h) => { paintAshlar(g, w, h, 3.2, 3.2, 0.36, 0.85, '#c3a263', '#8d7549', 9401, 1.6, 0.1); wear(g, w, h, 3.2, 3.2, 9402, { dens: 8, damp: 3, streaks: 4 }); });
   defMat('eCmRub', 256, 256, [3.2, 3.2], (g, w, h) => {
-    paintAshlar(g, w, h, 3.2, 3.2, 0.34, 0.7, '#b39460', '#6e5c40', 9411, 2.4, 0.14); wear(g, w, h, 3.2, 3.2, 9412, { dens: 5, damp: 6, streaks: 3 });
+    paintAshlar(g, w, h, 3.2, 3.2, 0.34, 0.7, '#c4a66a', '#6e5c40', 9411, 2.4, 0.14); wear(g, w, h, 3.2, 3.2, 9412, { dens: 5, damp: 6, streaks: 3 });
     const r = RNG(9413); for (let i = 0; i < 26; i++) { g.fillStyle = r() < 0.5 ? 'rgba(88,104,52,0.26)' : 'rgba(40,36,26,0.18)'; g.beginPath(); g.ellipse(r() * w, r() * h, 3 + r() * 9, 2 + r() * 5, r() * 3, 0, 2 * PI); g.fill(); }   // moss and soot
   });
   defMat('eCmGate', 384, 384, [8, 8.5], paintCasGate);
@@ -415,7 +416,7 @@ function buildCastello() {
     if (e === gE) continue;
     const F = frame(e.mx, y0, e.mz, e.nx, e.nz), n = Math.max(1, Math.round(e.l / 3.2)), sl = e.l / n;
     for (let i = 0; i < n; i++) {
-      const x0 = -e.l / 2 + i * sl, hgt = 3.0 + r() * 3.4 + (r() < 0.16 ? 2.6 : 0) - (r() < 0.2 ? 1.6 : 0);
+      const x0 = -e.l / 2 + i * sl, hgt = 2.8 + r() * 1.9 + (r() < 0.16 ? 1.55 : 0) - (r() < 0.2 ? .85 : 0);
       bx('eCmRub', F, x0 - 0.1, x0 + sl + 0.1, 0.2, hgt, -CMT, 0, { c: i % 3 === 0 ? '#d8cdb8' : '#ffffff' });
       if (r() < 0.4) bx('eCmRub', F, x0 + sl * 0.2, x0 + sl * 0.8, hgt, hgt + 0.6 + r() * 0.8, -CMT * 0.7, -CMT * 0.1);
     }

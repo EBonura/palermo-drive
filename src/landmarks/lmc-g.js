@@ -115,7 +115,7 @@ export function stem(key, pts, radii, sides, o = {}) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   part(key, g, { uv: 'keep', noao: true, ...o });
 }
-function* ficus(cx, cz, S, seed) {
+function* ficus(cx, cz, S, seed, oldFig = false) {
   const gy = groundY(cx, cz), r = RNG(seed), rr = (a, b) => a + (b - a) * r();
   const V = S * 0.8, TH = 8.5 * V;   // V: the height scale (a fig is broader than tall); TH: where the trunk splits into limbs
   const at = (a, d, y) => [cx + Math.cos(a) * d, y, cz + Math.sin(a) * d];
@@ -155,10 +155,21 @@ function* ficus(cx, cz, S, seed) {
     if (top - end < 1.2) continue;
     stem('g_bark', [at(a + rr(-0.04, 0.04), d + rr(-0.4, 0.4), end), at(a, d, top)], [0.035 * S + 0.012, 0.075 * S + 0.02], 3, { c: r() < 0.5 ? '#cdbfa8' : '#a8957c' });
   }
+  if (oldFig) {
+    // Pendant roots below the main boughs, tapered towards the open end.
+    for(const {a,d1,y1} of limbs){
+      for(const dir of [-1,1]){
+        const d = d1 + .18*dir*S;
+        stem('g_bark',[at(a,d,y1),at(a,d+.16*dir,y1-2.6*V),at(a,d+.07*dir,y1-(dir===1?5.9:4.7)*V)],
+          [.12*S,.066*S,.022*S],3,{c:'#ad9c80'});
+      }
+    }
+  }
   // the crown: a dense dome of many small clumps, dark underneath, lighter on top, with leaf cards to break the outline
   const clump = (x, y, z, rad, ky, k) => {
     const h = (y - gy) / V, top = h > 17.5, c = top ? (r() < 0.5 ? '#fffff0' : '#f0ffd0') : h > 14 && r() < 0.5 ? '#e4f2d0' : '#b6c8ae';
-    blob('g_leaf', x, y, z, rad, { ky, seed: seed + k, jit: 0.42, ry: r() * 6, c, smooth: true });
+    const leaf = oldFig ? (top?'#c6efd9':h>14?'#a7d6c1':'#769a96') : c;
+    blob('g_leaf', x, y, z, rad, { ky, seed: seed + k, jit: oldFig ? .53 : .42, ry: r() * 6, c:leaf, smooth: true });
   };
   yield* pauseModel();
   limbs.forEach((L, i) => { const p = at(L.a, L.d1, L.y1 + 1.3 * V); clump(p[0], p[1], p[2], rr(4.6, 5.8) * S, 0.72, i); });
@@ -311,7 +322,7 @@ const VG_FIGS = [[648, -224, 1.3, 11], [704, -168, 0.85, 12]];
 function* buildVillaGaribaldi() {
   initShared(); gardenMats();
   begin(groundY(650, -222));
-  for (const [x, z, sc, sd] of VG_FIGS) yield* ficus(x, z, sc, sd);
+  for (const [x, z, sc, sd] of VG_FIGS) yield* ficus(x, z, sc, sd, true);
   yield* pauseModel();
   return yield* endSteps('Villa Garibaldi, ficus');
 }

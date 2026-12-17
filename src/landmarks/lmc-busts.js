@@ -119,8 +119,8 @@ function buildDoganella() {
   const [x, z, nx, nz] = DOGANELLA, y = groundY(x + nx, z + nz), M = frame(x, y, z, nx, nz), m = '#d6d2c8';
   begin(y);
   [[1.6, 2.0], [1.35, 1.65], [1.1, 1.3], [0.85, 0.95]].forEach(([hw, d], i) => bx('flat', M, -hw, hw, i * 0.2, i * 0.2 + 0.2, 0.05, d, { c: i % 2 ? '#c8c3b8' : m }));   // the four tiers
-  bx('bsMarble', M, -0.7, 0.7, 0.8, 1.3, 0.08, 0.85, { c: '#e2ded5' }); bx('bsMarble', M, -0.75, 0.75, 1.3, 1.38, 0.05, 0.9, { c: '#ece8df' });   // the basin and its lip
-  bx('bsWater', M, -0.62, 0.62, 1.31, 1.33, 0.14, 0.8, { c: '#ffffff', noao: true });
+  bx('bsMarble', M, -0.7, 0.7, 0.8, 1.3, 0.08, 0.85, { c: '#e2ded5' }); bx('bsMarble', M, -.79, .79, 1.3, 1.41, .05, 1.01, { c: '#ece8df' });   // the basin and its lip
+  bx('bsWater', M, -0.62, 0.62, 1.41, 1.426, .14, .85, { c: '#ffffff', noao: true });
   panel('bsDogBack', 2.5, 1.6, { M, p: [0, 1.3, 0.06] });
   bx('flat', M, -0.6, 0.6, 3.1, 3.7, 0.02, 0.07, { c: '#efece4', noao: true });   // the plaque over it
   return end('Fontana della Doganella');
@@ -137,8 +137,8 @@ function buildGlauco() {
   begin(y);
   for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10, r = 3.6; bx('flat', mul(M, mul(tr(Math.cos(a) * r, 0, Math.sin(a) * r), rotY(-a - Math.PI / 2))), -0.6, 0.6, -0.1, 0.45, -0.22, 0.22, { c: i % 2 ? '#bdb6a6' : '#c7c0b0' }); }   // the rim
   cyl('bsWater', 3.45, 3.45, 0.3, 20, { M, p: [0, 0.0, 0], c: '#ffffff', noao: true });   // the water
-  for (const [rx, rz, r, k] of [[0, 0, 1.3, 0.55], [0.7, 0.4, 0.8, 0.6], [-0.6, 0.5, 0.75, 0.55], [0.3, -0.7, 0.8, 0.5], [-0.5, -0.5, 0.7, 0.6]]) sphere('flat', r, { M, p: [rx, 0.2, rz], ky: k, c: '#8f877a', seg: 7 });   // the rock mound
-  for (const [rx, rz] of [[1.2, -0.2], [-1.1, 0.1], [0.2, 1.1], [-0.2, -1.1]]) sphere('flat', 0.35, { M, p: [rx, 0.55, rz], ky: 0.8, c: '#4f6d3a', seg: 6 });   // the plants on it
+  for (const [rx, rz, r, k] of [[0, 0, 1.3, 0.55], [1.12,-.37,.66,.83], [-.84,-.24,.81,.87], [0.7, 0.4, 0.8, 0.6], [-0.6, 0.5, 0.75, 0.55], [0.3, -0.7, 0.8, 0.5], [-0.5, -0.5, 0.7, 0.6]]) sphere('flat', r, { M, p: [rx, 0.2, rz], ky: k, c: '#8f877a', seg: 7 });   // the rock mound
+  for (const [rx, rz] of [[1.2, -0.2], [-1.1, 0.1], [0.2, 1.1], [-0.2, -1.1]]) sphere('flat', 0.35, { M, p: [rx, 0.55, rz], ky: .53, c: '#627533', seg: 6 });   // the plants on it
   sphere('bsMarble', 0.45, { M, p: [0.25, 1.05, 0.05], ky: 0.38, kz: 1.4, c: W, seg: 8 });   // the dolphin under him
   cyl('bsMarble', 0.12, 0.02, 0.5, 6, { M, p: [0.25, 1.0, -0.7], rx: -1.1, c: W });   // its tail curling up
   statue('bsMarble', mul(M, tr(-0.05, 1.05, 0.05)), 1.9, { c: W });   // Glaucus
@@ -201,7 +201,7 @@ function buildMeli() {
   mats();
   const P = MELI, y = groundY(P.x, P.z), M = frame(P.x, y, P.z, P.f[0], P.f[1]), ST = '#cfc9bb', BR = '#4c5550';
   begin(y);
-  bx('flat', M, -0.8, 0.8, -0.3, 0.35, -0.8, 0.8, { c: '#bdb7a9' }); bx('flat', M, -0.66, 0.66, 0.35, 0.55, -0.66, 0.66, { c: ST });   // the foot
+  bx('flat', M, -.73,.73,-.3,.35,-.73,.73,{c:'#a79e8d'}); bx('flat', M, -0.66, 0.66, 0.35, 0.55, -0.66, 0.66, { c: ST });   // the foot
   bx('flat', M, -0.55, 0.55, 0.55, 2.0, -0.55, 0.55, { c: '#d8d2c4' });   // the die
   bx('flat', M, -0.7, 0.7, 2.0, 2.18, -0.7, 0.7, { c: ST }); bx('flat', M, -0.45, 0.45, 2.18, 2.3, -0.4, 0.4, { c: '#9a9c94' });   // the cap and the bronze plinth
   statue('bsMarble', mul(M, tr(0, 2.3, 0)), 2.0, { c: BR });   // the poet
@@ -286,6 +286,11 @@ function buildPescatore() {
   begin(y);
   for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, side = 2 * R * Math.tan(Math.PI / 8); bx('flat', mul(M, mul(tr(Math.cos(a) * R, 0, Math.sin(a) * R), rotY(-a - Math.PI / 2))), -side / 2 - 0.05, side / 2 + 0.05, -2.5, 0.9, -0.3, 0.3, { c: i % 2 ? '#9d9c95' : '#a8a79f' }); }   // the rim
   for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, side = 2 * (R + 0.45) * Math.tan(Math.PI / 8); bx('flat', mul(M, mul(tr(Math.cos(a) * (R + 0.45), 0, Math.sin(a) * (R + 0.45)), rotY(-a - Math.PI / 2))), -side / 2, side / 2, -2.6, 0.2, -0.4, 0.4, { c: '#8f8e88' }); }   // the step round it
+  for (let i=0;i<8;i++) {
+    const a=i*Math.PI/4, d=(R+.43)*Math.tan(Math.PI/8);
+    const rim=mul(M,mul(tr(Math.cos(a)*R,0,Math.sin(a)*R),rotY(-a-Math.PI/2)));
+    bx('flat',rim,-d,d,.9,1.04,-.43,.43,{c:'#ccc3ae'});
+  }
   cyl('flat', R - 0.2, R - 0.2, 0.32, 8, { M, p: [0, -0.1, 0], c: '#6f6b60' });   // the dry floor
   for (const [rx, rz, r, k] of [[0, 0, 1.6, 0.7], [0.9, 0.5, 1.0, 0.8], [-0.8, 0.4, 1.0, 0.7], [0.3, -0.9, 1.1, 0.6], [-0.5, -0.6, 0.9, 0.8]]) sphere('flat', r, { M, p: [rx, 0.3, rz], ky: k, c: '#4f4c47', seg: 7 });   // the rock mass
   for (const [rx, ry, rz, r, k] of [[0.1, 1.2, 0, 1.0, 0.9], [-0.3, 1.9, 0.1, 0.6, 1.0], [-1.2, 0.9, 0.5, 0.7, 0.8]]) sphere('flat', r, { M, p: [rx, ry, rz], ky: k, c: '#55524c', seg: 7 });   // the rocks piled up
@@ -308,7 +313,7 @@ function buildGibilrossa() {
   const S = ['#b8ab8c', '#ad9f80'];
   for (let k = 0; k < 6; k++) { const h = 5.6 - k * 0.45; bx('flat', M, -h, h, k ? 0.3 + k * 0.5 : -drop, 0.8 + k * 0.5, -h, h, { c: S[k % 2] }); }   // the stepped base, the lowest step carried down the slope
   bx('flat', M, -3.1, 3.1, 3.3, 5.7, -3.1, 3.1, { c: '#b3a585' });   // the block
-  bx('flat', M, -3.25, 3.25, 5.55, 5.8, -3.25, 3.25, { c: '#c0b394' });   // its cornice
+  bx('flat', M, -3.51,3.51,5.55,5.8,-3.51,3.51,{c:'#e3d8bc'});   // its cornice
   panel('bsPlate', 1.6, 1.9, { ...PLAQUE, M, p: [0, 3.55, 3.12] });   // the plaque toward the city
   cyl('flat', 0.14, 2.45 * Math.SQRT2, 13.8, 4, { M: mul(M, rotY(Math.PI / 4)), p: [0, 5.8, 0], c: '#b6a888' });   // the shaft
   bx('flat', M, -0.55, 0.55, 8.6, 9.9, 1.55, 1.95, { c: '#9a8e74' });   // the emblem panel
@@ -383,7 +388,7 @@ function buildGenioVG() {
   begin(y);
   cyl('flat', 4.4, 4.4, 0.25 + drop, 24, { M, p: [0, -drop, 0], c: '#a9a69d' });   // the outer step
   cyl('flat', 4.0, 4.0, 0.25, 24, { M, p: [0, 0.25, 0], c: '#b3b0a7' });   // the inner step
-  cyl('flat', 3.45, 3.5, 0.7, 24, { M, p: [0, 0.5, 0], c: '#bdbab1' });   // the basin
+  lathe('flat',[[3.5,.5],[3.38,1.03],[3.57,1.1],[3.57,1.24],[3.12,1.24],[3.08,.9]],24,{M,c:'#bdbab1'});   // the basin
   cyl('bsWater', 3.15, 3.15, 0.04, 24, { M, p: [0, 1.0, 0] });   // the water
   for (const [rx, ry, rz, r, k] of [[0, 1.0, 0, 1.4, 0.75], [0.7, 1.2, 0.5, 0.8, 0.8], [-0.7, 1.2, 0.4, 0.8, 0.7], [0.2, 1.1, -0.8, 0.9, 0.7], [0, 1.9, 0, 0.85, 0.9], [-0.1, 2.5, -0.1, 0.55, 0.8]]) sphere('flat', r, { M, p: [rx, ry, rz], ky: k, c: R, seg: 7 });   // the rocks
   statue('bsMarble', mul(M, tr(0, 2.7, -0.1)), 1.7, { c: W });   // the Genio
@@ -424,11 +429,21 @@ function buildVBonanno() {
   const P = VBF, gs = [...Array(8)].map((_, i) => groundY(P.x + Math.cos(i * Math.PI / 4) * P.r, P.z + Math.sin(i * Math.PI / 4) * P.r)), y = (Math.min(...gs) + Math.max(...gs)) / 2, drop = y - Math.min(...gs) + 0.3;
   const M = frame(P.x, y, P.z, 0, 1);
   begin(y);
-  for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, rr = P.r + Math.sin(a * 3) * 0.5, side = 2 * rr * Math.tan(Math.PI / 28); bx('flat', mul(M, mul(tr(Math.cos(a) * rr, 0, Math.sin(a) * rr), rotY(-a - Math.PI / 2))), -side / 2 - 0.06, side / 2 + 0.06, -drop, 0.42, -0.22, 0.22, { c: i % 2 ? '#d6d2c8' : '#cfcbc0' }); }   // the low rim, gently lobed
-  cyl('flat', P.r - 0.1, P.r - 0.1, 0.12, 28, { M, p: [0, -0.02, 0], c: '#8fb9c9' });   // the pale blue floor
-  cyl('bsWater', P.r - 0.2, P.r - 0.2, 0.03, 28, { M, p: [0, 0.24, 0] });   // the shallow water
+  // Use one three-lobed outline for the stone, blue floor and water.
+  // The surface overlaps the inside of the rim by 4 cm to seal the joint.
+  const perimeter = offset => Array.from({length:28}, (_,i) => {
+    const a = i * Math.PI / 14, r = P.r + offset + Math.sin(a*3)*.5;
+    return new THREE.Vector2(Math.cos(a)*r, -Math.sin(a)*r);
+  });
+  const rim = new THREE.Shape(perimeter(.22));
+  rim.holes.push(new THREE.Path(perimeter(-.22).reverse()));
+  const pool = new THREE.Shape(perimeter(-.18));
+  extrude('flat', rim, drop+.42, { M, p:[0,-drop,0], rx:-Math.PI/2, c:'#d6d2c8' });
+  extrude('flat', pool, .12, { M, p:[0,-.02,0], rx:-Math.PI/2, c:'#5799b6' });
+  extrude('bsWater', pool, .03, { M, p:[0,.24,0], rx:-Math.PI/2 });
   for (const [rx, ry, rz, r, k] of [[0, 0.3, 0, 1.8, 0.45], [0.4, 0.7, 0.2, 1.1, 0.5], [-0.3, 1.0, -0.1, 0.6, 0.7]]) sphere('flat', r, { M, p: [rx, ry, rz], ky: k, c: '#a39e92', seg: 7 });   // the heap of stones
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.4; cyl('flat', 0.6, 0.6, 0.55, 10, { M, p: [Math.cos(a) * 5.2, 0.05, Math.sin(a) * 5.2], c: '#d9d5cb' }); sphere('flat', 0.5, { M, p: [Math.cos(a) * 5.2, 0.75, Math.sin(a) * 5.2], ky: 0.7, c: '#5f7f3e', seg: 6 }); }   // the planters
+  cyl('bsWater',.035,.11,2.22,6,{M,p:[0,1.35,0],c:'#d8fbff',noao:true});
   return end('Fontana di Villa Bonanno');
 }
 BUST_LANDMARKS.push({ name: 'Fontana di Villa Bonanno', x: VBF.x, z: VBF.z, radius: 10, build: buildVBonanno, walls: ringSegs([...Array(16)].map((_, i) => [VBF.x + Math.cos(i * Math.PI / 8) * (VBF.r + 0.2), VBF.z + Math.sin(i * Math.PI / 8) * (VBF.r + 0.2)])) });
@@ -441,14 +456,14 @@ TREE_CLEAR.push([MAG.x, MAG.z, 4]);
 function buildMagliocco() {
   mats();
   defMat('bsMagWall', 64, 64, [1.5, 1.5], (g, w, h) => {
-    g.fillStyle = '#e8dcc4'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#795435'; g.fillRect(0, 0, w, h);
     for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) { const o = r % 2 ? 11 : 0; g.fillStyle = ['#c9a87c', '#c29f72', '#cfb087'][(r + c) % 3]; g.fillRect(((c * 22 + o) % 66) + 1, r * 16 + 1, 20, 14); }
   });
   const P = MAG, y = groundY(P.x, P.z), M = frame(P.x, y, P.z, P.f[0], P.f[1]);
   begin(y);
   const W = 2.1, L = 2.17, t = 0.25, h = 0.6;
   for (const [x0, x1, z0, z1] of [[-W, W, -L, -L + t], [-W, W, L - t, L], [-W, -W + t, -L, L], [W - t, W, -L, L]]) {
-    bx('bsMagWall', M, x0, x1, -0.2, h, z0, z1, {}); bx('flat', M, x0 - 0.03, x1 + 0.03, h, h + 0.06, z0 - 0.03, z1 + 0.03, { c: '#ece6d8' });   // the low basin's walls and cap
+    bx('bsMagWall', M, x0, x1, -0.2, h, z0, z1, {}); bx('flat', M, x0 - .075, x1 + .075, h, h + .09, z0 - .075, z1 + .075, { c: '#ece6d8' });   // the low basin's walls and cap
   }
   bx('flat', M, -W + t, W - t, -0.2, 0.08, -L + t, L - t, { c: '#3f8fc7' });   // the blue floor
   bx('bsWater', M, -W + t, W - t, 0.44, 0.46, -L + t, L - t, { c: '#ffffff', noao: true });
@@ -475,10 +490,10 @@ function buildMalfitano() {
   const P = MALF, gs = [...Array(8)].map((_, i) => groundY(P.x + Math.cos(i * Math.PI / 4) * P.r, P.z + Math.sin(i * Math.PI / 4) * P.r)), y = (Math.min(...gs) + Math.max(...gs)) / 2, drop = y - Math.min(...gs) + 0.3;
   const M = frame(P.x, y, P.z, 0, 1), S = '#77746a', S2 = '#88847a';
   begin(y);
-  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, rr = P.r - 0.22, side = 2 * (rr + 0.22) * Math.tan(Math.PI / 24); bx('flat', mul(M, mul(tr(Math.cos(a) * rr, 0, Math.sin(a) * rr), rotY(-a - Math.PI / 2))), -side / 2 - 0.03, side / 2 + 0.03, -drop, 0.5, -0.24, 0.24, { c: '#d8d3c6' }); }   // the thick pale rim
-  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, rr = P.r - 0.22, side = 2 * (rr + 0.3) * Math.tan(Math.PI / 24); bx('flat', mul(M, mul(tr(Math.cos(a) * rr, 0, Math.sin(a) * rr), rotY(-a - Math.PI / 2))), -side / 2 - 0.04, side / 2 + 0.04, 0.5, 0.58, -0.3, 0.3, { c: '#e6e1d5' }); }   // its rounded cap
+  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, rr = P.r - 0.22, side = 2 * (rr + 0.22) * Math.tan(Math.PI / 24); bx('flat', mul(M, mul(tr(Math.cos(a) * rr, 0, Math.sin(a) * rr), rotY(-a - Math.PI / 2))), -side / 2 - 0.03, side / 2 + 0.03, -drop,.4,-.24,.24,{c:'#b6aa92' }); }   // the thick pale rim
+  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, rr = P.r - 0.22, side = 2 * (rr + 0.3) * Math.tan(Math.PI / 24); bx('flat', mul(M, mul(tr(Math.cos(a) * rr, 0, Math.sin(a) * rr), rotY(-a - Math.PI / 2))), -side / 2 - 0.04, side / 2 + 0.04,  .4,.47,-.3,.3,{c:'#d4cebc' }); }   // its rounded cap
   cyl('flat', P.r - 0.4, P.r - 0.4, 0.1, 24, { M, p: [0, -0.1, 0], c: '#33402c' });   // the dark floor
-  cyl('bsWater', P.r - 0.45, P.r - 0.45, 0.03, 24, { M, p: [0, 0.34, 0], c: '#9fb58f' });   // the green water
+  cyl('bsWater', P.r - 0.45, P.r - 0.45, 0.03, 24, { M, p: [0, 0.34, 0], c: '#809771' });   // the green water
   for (const [rx, ry, rz, r, k] of [[0, 0.3, 0, 1.25, 0.5], [0.5, 0.5, -0.3, 0.6, 0.7], [-0.45, 0.45, 0.35, 0.55, 0.7], [0.2, 0.75, 0.4, 0.45, 0.8]]) sphere('flat', r, { M, p: [rx, ry, rz], ky: k, c: '#6f6a5e', seg: 7 });   // the rocky mound
   for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, d = 0.7 + (i % 3) * 0.2; sphere('flat', 0.3 + (i % 2) * 0.1, { M, p: [Math.cos(a) * d, 0.75 + (i % 3) * 0.1, Math.sin(a) * d], ky: 0.8, c: i % 2 ? '#4f7038' : '#6b8a4a', seg: 6 }); }   // ferns and agaves on it
   cyl('flat', 0.22, 0.3, 0.75, 10, { M, p: [0, 0.8, 0], c: S });   // the pedestal
@@ -511,7 +526,8 @@ function buildSErasmo() {   // (the via Lincoln obelisk; the names stay from whe
   bx('flat', M, -1.25, 1.25, 0.66, 0.86, -1.25, 1.25, { c: C2 });
   for (let k = 0; k < 4; k++) {
     const R = mul(M, rotY(k * Math.PI / 2));
-    bx('flat', R, -0.75, 0.75, 1.05, 2.75, 1.1, 1.13, { c: '#e2dccb' });   // the framed panel
+      bx('flat',R,-.82,.82,.97,2.83,1.08,1.115,{c:'#897f6a'});
+  bx('flat', R, -0.75, 0.75, 1.05, 2.75, 1.1, 1.13, { c: '#e2dccb' });   // the framed panel
     if (k === 0) { for (let r = 0; r < 5; r++) bx('flat', R, -0.6, 0.6, 1.3 + r * 0.26, 1.36 + r * 0.26, 1.13, 1.15, { c: '#8d8571' }); }   // the inscription
     else { bx('flat', R, -0.34, 0.34, 1.6, 2.35, 1.13, 1.17, { c: '#a89f88' }); bx('flat', R, -0.22, 0.22, 1.45, 1.6, 1.13, 1.17, { c: '#a89f88' }); }   // the arms
   }

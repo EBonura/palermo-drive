@@ -76,7 +76,17 @@ function mats() {
     let s = 46; g.font = 'bold ' + s + 'px Arial, sans-serif'; while (g.measureText(txt).width > w - 40 && s > 12) { s--; g.font = 'bold ' + s + 'px Arial, sans-serif'; }
     g.fillText(txt, w / 2, sub ? h * 0.55 : h * 0.66); if (sub) { g.font = '20px Arial, sans-serif'; g.fillText(sub, w / 2, h * 0.84); }
   }, { roughness: 0.6 });
-  board('vnPalmeSign', 'STADIO DELLE PALME', '#f4f1ea', '#1d3f7a', 'VITO SCHIFANI');
+  board('vnPalmeSign', 'CITTÀ DI PALERMO', '#f4f1ea', '#434247', 'STADIO DELLE PALME · VITO SCHIFANI');
+  defMat('vnPalmeEntry',512,128,[1,1],g=>{
+    g.fillStyle='#eee9dc'; g.fillRect(0,0,512,128);
+    for (const x of [85,256,427]) {
+      g.fillStyle='#302c23'; g.beginPath(); g.arc(x,98,72,Math.PI,2*Math.PI);
+      g.lineTo(x+72,128); g.lineTo(x-72,128); g.fill();
+      g.fillStyle='#e4b52b';
+      for (let i=-66;i<=66;i+=6) g.fillRect(x+i,78,2,50);
+      for (const y of [76,95,114]) g.fillRect(x-69,y,138,3);
+    }
+  });
   board('vnOretoSign', 'PALAORETO', '#1d4f9a', '#ffffff', 'PALAZZETTO DELLO SPORT');
   board('vnPattiSign', 'PALASPORT FONDO PATTI', '#f4f1ea', '#a01e2a');
   board('vnEcoSign', 'ECOMUSEO MARE MEMORIA VIVA', '#1f4f6a', '#f2efe6', 'EX DEPOSITO LOCOMOTIVE DI SANT\'ERASMO');
@@ -157,7 +167,8 @@ function buildPalme() {
     }
     const top = 1.2 + RW * rh;
     bx('vnConc', M, -hl, hl, top, top + 1.2, -D, -D + 0.4, { c: '#c9c4b9' });
-    panel('vnPalmeSign', 22, 4.1, { M, p: [0, top - 5.5, -D - 0.03], ry: PI });
+    panel('vnPalmeSign', 14, 2.6, { M, p: [0, 4.65, -D - .03], ry: PI });
+    panel('vnPalmeEntry',18,4.5,{M,p:[0,.15,-D-.04],ry:PI});
     for (let x = -hl + 2; x <= hl - 2; x += 9.6) {   // the canopy posts and their raking beams
       bx('vnSteel', M, x - 0.18, x + 0.18, top, top + 4.6, -D + 0.05, -D + 0.45, { c: '#e2e4e6', noao: true });
       bx('vnSteel', M, x - 0.12, x + 0.12, top + 4.4, top + 4.75, -D, 1.5, { c: '#e2e4e6', noao: true });

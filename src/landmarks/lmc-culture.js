@@ -78,13 +78,31 @@ function buildPupi(p, k) {
   mats();
   const [x, z, nx, nz] = p.f, y = groundY(x, z), M = frame(x, y, z, nx, nz), r = RNG(8200 + k);
   begin(y);
+  if (k === 3) {
+    bx('flat',M,-3.67,3.67,-.15,3.92,0,.07,{c:'#e7be4f'});
+    for (const x of [-1.85,1.85]) {
+      bx('flat',M,x-.84,x+.84,0,2.83,.07,.13,{c:'#235540'});
+      bx('flat',M,x-.72,x+.72,0,2.79,.13,.15,{c:'#272526'});
+      panel('cuArch3',2.45,.96,{M,p:[x,2.8,.16]});
+      for (const s of [-1,1]) panel('cuPoster',.73,1.65,{M,p:[x+s*1.24,.63,.18]});
+    }
+    pupo(M,0,.54,'#ad3120',r);
+    return end('pupi:'+p.n);
+  }
   bx('cuWood', M, -1.0, 1.0, -0.2, 2.8, 0.0, 0.1, { c: '#ffffff', noao: true });   // the door frame and leaves
   bx('flat', M, -0.78, 0.78, 0, 2.55, 0.1, 0.12, { c: '#3a2a1e', noao: true });   // the doorway, a dark way in
+  if (k === 0) {
+    bx('flat',M,-.77,.77,0,2.54,.12,.145,{c:'#194732'});
+    bx('flat',M,-.04,.04,0,2.54,.145,.19,{c:'#416449'});
+    bx('stone',M,-1.02,1.02,0,.1,0,.37,{c:'#d5cdbd'});
+  }
+  // The side alley at Agramante is narrow. Keep the dressing within the wall line.
+  if (k === 1) bx('flat',M,-1.4,1.4,3.81,3.92,0,.27,{c:'#9a7057'});
   panel('cuArch' + k, 2.6, 0.98, { M, p: [0, 2.85, 0.12] });
   for (const s of [-1, 1]) {   // the cartelloni each side
     bx('flat', M, s * 1.35 - 0.48, s * 1.35 + 0.48, 0.75, 2.25, 0.02, 0.08, { c: '#5a3418', noao: true });
     panel('cuPoster', 0.9, 1.4, { M, p: [s * 1.35, 0.8, 0.085] });
-    cyl('flat', 0.2, 0.15, 0.36, 8, { M, p: [s * 2.1, 0, 0.35], c: '#a85a35' }); sphere('flat', 0.32, { M, p: [s * 2.1, 0.62, 0.35], c: '#4f7f3a', seg: 6, ky: 0.9 });   // a pot
+    cyl('flat', 0.2, 0.15, 0.36, 8, { M, p: [s * 2.1, 0, k === 1 ? .22 : .35], c: '#a85a35' }); sphere('flat', 0.32, { M, p: [s * 2.1, 0.62, k === 1 ? .22 : .35], c: '#4f7f3a', seg: 6, ky: 0.9 });   // a pot
   }
   pupo(M, 0.0 + 1.35 * (r() < 0.5 ? -1 : 1), 0.55, r() < 0.5 ? '#2a4f9a' : '#a01e2a', r);
   return end('pupi:' + p.n);
@@ -103,8 +121,9 @@ function buildGarraffello() {
   for (const s of [-1, 1]) for (const ax of [0, 1]) {   // four small spouts and basins round the pillar
     const px = ax ? s * 0.55 : 0, pz = ax ? 0 : s * 0.55; cyl('stone', 0.3, 0.22, 0.2, 10, { M, p: [px, 0.6, pz], c: '#cfc9bc' });
   }
+  for (const sx of [-1,1]) for (const sz of [-1,1]) cyl('stone',.095,.15,1.15,6,{M,p:[sx*.42,.34,sz*.3],c:'#52473a'});
   bx('stone', M, -0.62, 0.62, 1.5, 2.65, -0.14, 0.14, { c: '#d2ccbf' });   // the cartouche slab
-  panel('cuCart', 1.2, 1.12, { M, p: [0, 1.52, 0.145] }); panel('cuCart', 1.2, 1.12, { M, p: [0, 1.52, -0.145], ry: PI });
+  panel('cuCart', 1.23, 1.12, { M, p: [0, 1.52, 0.145] }); panel('cuCart', 1.2, 1.12, { M, p: [0, 1.52, -0.145], ry: PI });
   bx('stone', M, -0.25, 0.25, 2.65, 2.85, -0.2, 0.2, { c: '#cfc9bc' });
   statue('marble', frame(x, y + 2.85, z, 0, 1), 0.9, { c: '#d8d3c6' });   // the little figure on top
   return end('Fontana del Garraffello');

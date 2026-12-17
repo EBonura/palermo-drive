@@ -1,3 +1,4 @@
+import { civicRoofs, roofStripes } from './civic-roofs.js';
 import { CIVIC_FRONTS } from './civic-fronts.js';
 import { PARISH_FRONTS } from './parish-fronts.js';
 import { unpackOutline, roofIndices } from './outline.js';
@@ -42,6 +43,7 @@ import * as workPool from '../workers/work-pool.js';
 const PUB_DOORS = Object.values(PUB_ROUTES).map(r => r.door);   // the pubs' hand-built fronts (src/streetlife/pub-fronts.js) doors: see pubSign below
 
 const CL = makeClutter({ KIT: LID.kit, BLANK: LID.blank, col: c => new THREE.Color(c) });
+const tint = (c0, base) => new THREE.Color(Math.min(1.8, Math.max(0.35, c0.r / base.r)), Math.min(1.8, Math.max(0.35, c0.g / base.g)), Math.min(1.8, Math.max(0.35, c0.b / base.b)));
 const TER = makeTerrace({ THREE, LID, CL, inPoly, KIT_LEAF: KIT_UV.leaf });   // [rooftops] terrace life: casotti, tank clusters, aerials, dishes, solar heaters, washing (src/buildings/roofs.js)
 const RC = new THREE.Color(), ROOF_BASE_FLAT = new THREE.Color('#d3ccbf'), ROOF_BASE_TILE = new THREE.Color('#7d7f80'); const ROOF_BASE_METAL = new THREE.Color('#a9aeb0');   // roof tints: the photo colour over the base colour of the roof texture
 const SHEET_TINT = new THREE.Color(ROOF_BASE_FLAT.r / ROOF_BASE_METAL.r, ROOF_BASE_FLAT.g / ROOF_BASE_METAL.g, ROOF_BASE_FLAT.b / ROOF_BASE_METAL.b);
@@ -1598,11 +1600,15 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         }
       } catch (e) { /* skip broken ring */ }
       const ribbed = B.ir && stack === undefined && !nHole;
+      if (BASE && B.civicRoof?.stripes && !ribbed && area > 35)
+        roofStripes(B, outerPts, hp, yTop, gbuf, LID.blank, inPoly);
       if (BASE && ribbed) {
         const sheet = B.terrLay === LID.roof_metal ? B.roofCol : B.roofCol.clone().multiply(SHEET_TINT);
         indRoof(gbuf, THREE, outerPts, yTop, B.ir, LID.roof_metal, sheet, LID.ind_a);
       }
-      if (!S.ruin && !S.silo) {
+      // San Martino cemetery chapel. Trees conceal the roof in the aerial
+      // survey. Keep the mapped shell, omit invented residential utilities.
+      if (!S.ruin && !S.silo && B.source.id !== 'w747164873') {
         if (ROOFS && !S.ind && !B.school) {
           if (DET && !ribbed) TER.terrace(dbuf, dc.r, outerPts, hp, yTop, area, outerPts[0][0] * 131.7 + outerPts[0][1] * 71.3 + yTop * 7, { col: B.col, seaside: B.seaside, pw: !!S.pwf || S.pal === 'pw' });
         } else {
@@ -1818,7 +1824,6 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       B.roofCol = new THREE.Color(flatTint, flatTint * 0.97, flatTint * 0.92);
       if (b.rc && !S.ruin && !(Z.beach && !ROOF_RC[b.id]) && key !== 'church') { // the roof colour of the 2012-13 orthophoto (derived colour only): grey and dusty tan, not terracotta
         RC.set('#' + b.rc);
-        const tint = (c0, base) => new THREE.Color(Math.min(1.8, Math.max(0.35, c0.r / base.r)), Math.min(1.8, Math.max(0.35, c0.g / base.g)), Math.min(1.8, Math.max(0.35, c0.b / base.b)));
         if (S.ind) B.roofCol = B.roofColP = tint(RC, ROOF_BASE_METAL).multiplyScalar(0.97 + 0.06 * r());   // a shed or hall keeps its metal roof sheet and takes the orthophoto colour of the roof (red, white, dark)
         else {
           B.terrLay = LID.terrace; B.pitchLay = LID.tiles_grey;
@@ -1832,6 +1837,18 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         B.roofRail = key === 'lib' ? 'rail_l' : key === 'fish' ? 'rail_m' : 'rail_x';
       if (ROOFS && !B.old && (S.pwf || key === 'pal' || key === 'blk' || key === 'pw') && hh(cx * 0.61 + 3.7, cz * 0.43 + 9.1) < 0.45) B.roofRail = B.pr ? B.pr[0] : S.rail;   // [rooftops] a rail on top of the parapet
       if (ROOFS && (B.old || B.tileP) && !S.ind && !S.ruin && !(Z.beach && !ROOF_RC[b.id])) { B.pitchLay = LID.tiles; B.roofColP = coppiTint(THREE, hh(cx * 0.83 + 1.9, cz * 0.47 + 7.7), hh(cx * 0.29, cz * 1.13)); }   // [rooftops] old-town roofs are coppi: terracotta, whatever grey the 2012-13 orthophoto gives them
+      if (spec && ROOFS && civicRoofs[b.id]) {
+        const roof = B.civicRoof = civicRoofs[b.id];
+        B.tileP = roof.tiled ? 1.01 : 0;
+        B.rcRoof = roof.tiled ? 1 : -1;
+        if (roof.tiled) {
+          B.pitchLay = B.terrLay = LID.tiles;
+          B.roofCol = B.roofColP = coppiTint(THREE, .72, .48);
+        } else {
+          B.roofCol = tint(new THREE.Color(roof.tint), ROOF_BASE_FLAT);
+          B.roofRail = null;
+        }
+      }
       let stackY;
       const ni0 = BDBG ? B.ch.m.ni + B.ch.r.ni : 0;
       for (const [flat, holes, roofY, stacked] of solids) {

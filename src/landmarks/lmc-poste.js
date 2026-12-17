@@ -85,7 +85,7 @@ function buildPoste() {
     const a = pts[i], b = pts[(i + 1) % pts.length], ex = b[0] - a[0], ez = b[1] - a[1], l = Math.hypot(ex, ez); if (l < 1.5) continue;
     const Fe = frame((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, -ez / l, ex / l);
     bx('flat', Fe, -l / 2, l / 2, top - 0.9, top + 0.5, -0.3, 0.3, { c: '#dcdedc', noao: true });
-    bx('flat', Fe, -l / 2, l / 2, top - 1.3, top - 0.9, -0.15, 0.15, { c: '#8b8a86', noao: true });
+    bx('flat', Fe, -l / 2, l / 2, top - 1.3, top - 0.9, -0.15, 0.15, { c: '#696966', noao: true });
   }
   // the two wings of the front: flat marble walls with their painted bays, a cornice on top
   for (const sg of [-1, 1]) {
@@ -97,6 +97,7 @@ function buildPoste() {
   }
   // the podium and the broad flight of low steps along the whole colonnade
   bx('stone', F, -XC, XC, -(y0 - lo), PODIUM, -REC, 0, { c: '#c4c0b6' });
+  bx('flat',F,-XC,XC,PODIUM-.18,PODIUM,-.3,.22,{c:'#e2ddcf'});
   const NS = 14, TD = 0.62;
   for (let i = 0; i < NS; i++) bx('stone', F, -XC - 0.9 * (i / NS), XC + 0.9 * (i / NS), -(y0 - lo), PODIUM * (1 - (i + 1) / (NS + 1)) + 0.1, 0, TD * (i + 1), { c: '#bdb9af', noao: true });
   for (const sg of [-1, 1]) bx('flat', F, sg > 0 ? XC + 0.2 : -XC - 1.3, sg > 0 ? XC + 1.3 : -XC - 0.2, -(y0 - lo), PODIUM + 0.6, 0, TD * NS + 0.2, { c: '#cac6bc', noao: true });

@@ -208,7 +208,9 @@ function buildPalazzo() {
     const mid = [(f.a[0] + f.b[0]) / 2 + f.n[0] * 0.15, (f.a[1] + f.b[1]) / 2 + f.n[1] * 0.15];
     const F = frame(mid[0], y0, mid[1], f.n[0], f.n[1]);
     // the local +x is to the viewer's right: with the outward normal given, the face runs from the viewer's left end; the bay pattern is symmetric so only the length matters
-    panel('pwCorBay', len, PH, { M: mul(F, tr(0, -0.3, 0)), uvk: [f.bays, 1], uvo: [0, 0], noao: false });
+      bx('flat',F,-len/2,len/2,PH-.85,PH-.28,-.12,.55,{c:'#b39b81'});
+    bx('flat',F,-len/2,len/2,4.7,4.98,-.1,.29,{c:'#76604d'});
+  panel('pwCorBay', len, PH, { M: mul(F, tr(0, -0.3, 0)), uvk: [f.bays, 1], uvo: [0, 0], noao: false });
   }
   return end('Palazzo angolo Piazza Castelnuovo');
 }

@@ -446,7 +446,9 @@ function* buildStadio() {
   defMat('stSeats', 256, 256, [4, 4], (g, w, h) => {
     g.fillStyle = '#6d7d78'; g.fillRect(0, 0, w, h); const r = RNG(501);
     for (let row = 0; row < 5; row++) { const y = row * 51; g.fillStyle = '#b7b2a6'; g.fillRect(0, y, w, 12);
-      for (let s = 0; s < 8; s++) { const k = r(); g.fillStyle = k < 0.07 ? '#c9d2d4' : k < 0.16 ? '#2f6f9a' : (k < 0.55 ? '#2c8f7f' : '#3aa08c'); g.fillRect(s * 32 + 3, y + 14, 26, 31); g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(s * 32 + 3, y + 41, 26, 4); } }
+      for (let s = 0; s < 8; s++) { const k = r(); g.fillStyle = k < 0.07 ? '#c9d2d4' : k < 0.16 ? '#2f6f9a' : (k < 0.55 ? '#2c8f7f' : '#3aa08c'); g.fillRect(s * 32 + 3, y + 14, 26, 31); g.fillStyle = '#10253299'; g.fillRect(s * 32 + 3, y + 38, 26, 7);
+        g.fillStyle = '#112f3888'; g.fillRect(s*32+4,y+20,24,4);
+        g.fillStyle = '#d5f7fc88'; g.fillRect(s*32+5,y+14,22,3); } }
   }, { side: THREE.DoubleSide });
   defMat('stConc', 128, 128, [4, 4], (g, w, h) => { g.fillStyle = '#cfccc2'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 500, 2, 502, ['rgba(60,60,55,0.12)', 'rgba(250,250,240,0.14)']); g.fillStyle = 'rgba(40,40,40,0.22)'; g.fillRect(0, 60, w, 2); }, { side: THREE.DoubleSide });
   defMat('stRing', 64, 64, [3, 3], (g, w, h) => { g.fillStyle = '#d4aaa0'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 160, 2, 503, ['rgba(120,60,60,0.16)', 'rgba(255,225,215,0.18)']); }, { side: THREE.DoubleSide });
@@ -662,6 +664,11 @@ function* buildStadio() {
     for (let k = 0; k < N; k++) { const d = D[k][0] * tx + D[k][1] * tz; if (d > bd) { bd = d; bk = k; } }
     const x = O[bk][0] + D[bk][0] * 8, z = O[bk][1] + D[bk][1] * 8, y = groundY(x, z), Mt = frame(x, y - 0.5, z, -D[bk][0], -D[bk][1]);
     cyl('stSteel', 0.4, 0.8, 52, 8, { M: Mt, c: '#e4e6e8' });
+    for(const side of [-1,1]){
+      box('stSteel', .32, 6.52, .32, {M:Mt,p:[side*.36,45.4,-.36],rz:-side*.59,c:'#879599'});
+      bx('stSteel', Mt,side*4.74-.12,side*4.74+.12,51.6,55.94,-.22,.68,{c:'#a8b2b6'});
+    }
+    bx('stSteel', Mt,-4.94,4.94,55.65,55.94,-.27,.69,{c:'#c3ced5'});
     bx('stSteel', Mt, -4.8, 4.8, 50.5, 51.8, -1.2, 0.2, { c: '#cfd2d6', noao: true });
     bx('stSteel', Mt, -4.8, 4.8, 51.8, 55.6, -0.1, 0.12, { c: '#8d9298', noao: true });   // the frame the lamps are bolted to
     for (let r = 0; r < 3; r++) for (let q = 0; q < 7; q++) bx('stLamp', Mt, -4.5 + q * 1.5, -3.5 + q * 1.5, 51.8 + r * 1.3, 52.8 + r * 1.3, 0.1, 0.5, { noao: true });
@@ -760,7 +767,9 @@ function buildUtveggio() {
   // end towers
   for (const sg of [-1, 1]) {
     const Mt = mul(M, tr(sg * (LW / 2 - 4.2), 0, 1.5)), TH = sg < 0 ? 19.6 : 23.5;   // the right-hand tower is the tall one
-    bx('utvWall', Mt, -4.8, 4.8, 0, TH, -5.4, 5.4, { c: '#ffffff' });
+    bx('utvWall', Mt, -4.8, 4.8, 0, TH, -5.4, 5.4, { c: '#fff4df' });
+    bx('flat', Mt, -5.03, 5.03, TH-1.18, TH-.82, -5.62, 5.62, {c:'#916445'});
+    bx('flat', Mt, -5.18, 5.18, TH-.82, TH-.44, -5.76, 5.76, {c:'#edd6ac'});
     bx('flat', Mt, -5.4, 5.4, TH, TH + 0.8, -6.0, 6.0, { c: '#e5c4ae' });
     for (let q = 0; q < 4; q++) crenel(mul(Mt, mul(rotY(q * PI / 2), tr(0, TH + 0.8, q % 2 ? 5.9 : 5.5))), q % 2 ? 11.6 : 10.8, { c: '#e0b9a2' });
   }

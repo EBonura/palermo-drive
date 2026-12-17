@@ -9,7 +9,7 @@
 //     blocks among the trees, a helipad with a red cross, and a chain-link fence round the field. No signs, logos or names are drawn; the runway carries its two designators as road-marking digits.
 // A model is made of many small tiles of work: the airfield is cut into the 500 m cells of the streamed world (each cell is one landmark anchored in its own tile), so it streams like the rest of the city.
 import * as THREE from 'three';
-import { PI, defMat, initShared, begin, end, box, bx, cyl, panel, prism, gridMesh, extrude, frame, groundY, groundRange, pairsOf, centroid, obb, RNG, noiseDots, streaks } from './lmc-kit.js';
+import { PI, rail, defMat, initShared, begin, end, box, bx, cyl, panel, prism, gridMesh, extrude, frame, groundY, groundRange, pairsOf, centroid, obb, RNG, noiseDots, streaks } from './lmc-kit.js';
 import { VS_BUILDINGS, BF_BUILDINGS } from './lmc-vb-data.js';
 import { RUNWAY, TAXI, APRON } from '../props/air-clear.js';
 
@@ -27,14 +27,19 @@ function mats() {
   if (MATS) return; MATS = true; initShared();
   // Villa Sofia: cream concrete slab with a balcony band and four windows per 12.8 m, two storeys to a tile of 12.8 x 6.4 m
   defMat('hsSlab', 256, 128, [12.8, 6.4], (g, w, h) => {
-    g.fillStyle = '#e4dccb'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 500, 2, 8101, ['rgba(120,100,70,0.07)', 'rgba(255,255,250,0.09)']);
+    g.fillStyle = '#f3f2f0'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 500, 2, 8101, ['rgba(120,100,70,0.07)', 'rgba(255,255,250,0.09)']);
     for (let s = 0; s < 2; s++) {
       const y0 = h - (s + 1) * 64;   // top of the storey
       g.fillStyle = '#f4f0e6'; g.fillRect(0, y0, w, 7); g.fillStyle = 'rgba(60,50,35,0.28)'; g.fillRect(0, y0 + 7, w, 2);   // the balcony slab above, with its shadow
       for (let k = 0; k < 4; k++) {
         const x = k * 64 + 16; g.fillStyle = '#f1eee6'; g.fillRect(x - 2, y0 + 15, 36, 33); g.fillStyle = '#323c44'; g.fillRect(x, y0 + 17, 32, 29);
         g.fillStyle = 'rgba(170,195,215,0.35)'; g.fillRect(x, y0 + 17, 32, 9); g.fillStyle = '#e9e5d9'; g.fillRect(x + 15, y0 + 17, 2, 29);
-        g.fillStyle = k % 2 ? '#8e9a8a' : '#a39a86'; g.fillRect(x + 22, y0 + 17, 10, 29);   // a shutter half drawn on some
+        g.fillStyle = k % 2 ? '#6d4438' : '#886150'; g.fillRect(x, y0 + 17, 32, [4,16,9,2][(k+s)%4]);
+        if ((k+s)%3 === 0) {
+          g.fillStyle='#9b9998'; g.fillRect(x-13,y0+28,12,9);
+          g.fillStyle='#ebe9df'; g.fillRect(x-13,y0+27,11,8);
+          g.fillStyle='#717276'; g.beginPath(); g.arc(x-9,y0+31,3,0,2*PI); g.fill();
+        }
       }
       g.fillStyle = '#d6d0c0'; g.fillRect(0, y0 + 52, w, 3); g.fillStyle = 'rgba(40,30,20,0.18)'; for (let x = 0; x < w; x += 6) g.fillRect(x, y0 + 55, 1, 9);   // the railing
     }
@@ -150,14 +155,14 @@ function block(b, st) {
       }
     }
   }
-  if (st.bal) {   // long projecting balconies on the longer faces, a slab and a solid parapet on every storey but the ground one
+  if (st.bal) {   // long projecting balconies on the longer faces, a slab and a dark metal railing on every storey but the ground one
     const n = Math.round(H / 3.2);
     for (const e of E) {
       if (e.L < 14) continue;
       for (let s = 1; s < n; s++) {
         const M = frame(e.mx, top - H + s * 3.2 - 0.3, e.mz, e.nx, e.nz), len = e.L - 3;
         bx('flat', M, -len / 2, len / 2, 0, 0.25, 0, 1.45, { c: '#f1ede2', noao: true });
-        bx('flat', M, -len / 2, len / 2, 0.25, 1.05, 1.3, 1.42, { c: '#e9e4d6', noao: true });
+        rail(M,len,.91,{p:[0,.25,1.4],c:'#454549',noao:true});
       }
     }
   }
@@ -175,8 +180,8 @@ function buildVillaSofia() {
   for (const b of VS_BUILDINGS) {
     const id = b.id;
     let st;
-    if (id === 'r9306789.0') st = { wall: 'hsConc', c: '#ffffff', roof: '#8f8b82' };           // the main block: the tall tan concrete tower
-    else if (id === 'w280090618') st = { wall: 'hsStone', c: '#ffffff', roof: '#a8a398' };         // the older stone-clad entrance block
+    if (id === 'r9306789.0') st = { wall: 'hsConc', c: '#e3ded2', roof: '#bd886b' };           // the main block: the tall tan concrete tower
+    else if (id === 'w280090618') st = { wall: 'hsStone', c: '#f9f7f2', roof: '#989996' };         // the older stone-clad entrance block
     else if (b.h <= 5.5) st = { wall: 'hsSlab', c: '#f0ebdd', roof: b.rc ? '#' + b.rc : '#a9a59b' };
     else st = { wall: 'hsSlab', c: '#ffffff', bal: true, roof: b.rc ? '#' + b.rc : '#b7b2a6' };   // the cream slabs with their balconies
     const o = block(b, st);

@@ -143,6 +143,7 @@ function buildAbatellis() {
   defMat('abPortal', 384, 320, [8.4, 6.6], paintAbPortal, { alphaTest: 0.5 });
   begin(y0);
   const lo = Math.min(gr.lo, y0) - 1.5, top = y0 + AB_H - 0.8;
+  bx('flat', Fy, -L/2, L/2, 1.65, 1.86, -.03, .24, {c:'#bda987'});
   const ua = (E.mx * E.nz - E.mz * E.nx) / AB_TW;   // aligns the world-tiled walls with the front tile (the front itself is the panel below)
   prism('abFront', pts, lo, top, { uvo: [0, -y0 / AB_H] });
   prism('flat', pts, top, top + 0.15, { c: '#8b8272' });
@@ -280,8 +281,8 @@ function buildMirto() {
   const s = new THREE.Shape(); s.moveTo(-MI_GW / 2, 0); s.lineTo(-MI_AR, 0); s.lineTo(-MI_AR, MI_SPR); s.absarc(0, MI_SPR, MI_AR, PI, 0, true); s.lineTo(MI_AR, 0); s.lineTo(MI_GW / 2, 0); s.lineTo(MI_GW / 2, MI_GH); s.lineTo(-MI_GW / 2, MI_GH); s.lineTo(-MI_GW / 2, 0);
   extrude('miGate', s, 0.85, { M: aty(MI_CX, 0, -0.8), uv: 'keep', uvk: [1 / MI_GW, 1 / MI_GH], uvo: [0.5, 0], cs: 12, noao: true });
   const G = (x, y, z) => aty(MI_CX + x, y, z), STONE = '#e0c288', IRON = '#2c302e';
-  for (const sg of [-1, 1]) { bx('stone', G(sg * 3.05, 0, 0), -0.52, 0.52, 0, 5.9, 0, 0.22, { c: '#d6b87e' }); bx('stone', G(sg * 3.05, 0, 0), -0.64, 0.64, 0, 0.75, 0, 0.32, { c: '#e0d0ac' }); bx('stone', G(sg * 1.98, 0, 0), -0.23, 0.23, 0, MI_SPR, 0, 0.16, { c: '#cdb076' }); bx('stone', G(sg * 1.98, MI_SPR, 0), -0.34, 0.34, -0.1, 0.14, 0, 0.26, { c: STONE, noao: true }); }
-  bx('stone', G(0, 0, 0), -MI_GW / 2, MI_GW / 2, 5.9, 6.12, -0.85, 0.32, { c: '#c6a768', noao: true }); bx('stone', G(0, 0, 0), -MI_GW / 2 - 0.15, MI_GW / 2 + 0.15, 6.12, 6.42, -0.95, 0.55, { c: STONE, noao: true });
+  for (const sg of [-1, 1]) { bx('stone', G(sg * 3.05, 0, 0), -0.52, 0.52, 0, 5.9, 0, 0.22, { c: '#c99555' }); bx('stone', G(sg * 3.05, 0, 0), -0.64, 0.64, 0, 0.75, 0, 0.32, { c: '#e0d0ac' }); bx('stone', G(sg * 1.98, 0, 0), -0.23, 0.23, 0, MI_SPR, 0, 0.16, { c: '#cdb076' }); bx('stone', G(sg * 1.98, MI_SPR, 0), -0.34, 0.34, -0.1, 0.14, 0, 0.26, { c: STONE, noao: true }); }
+  bx('stone', G(0, 0, 0), -MI_GW / 2, MI_GW / 2, 5.9, 6.12, -0.85, 0.53, { c: '#c6a768', noao: true }); bx('stone', G(0, 0, 0), -MI_GW / 2 - 0.15, MI_GW / 2 + 0.15, 6.12, 6.42, -0.95, 0.55, { c: STONE, noao: true });
   bx('stone', G(0, 0, 0), -3.7, 3.7, MI_GH - 0.12, MI_GH + 0.1, -0.9, 0.18, { c: STONE, noao: true });
   bx('flat', G(0, 0, 0), -0.17, 0.17, 5.2, 5.85, 0, 0.22, { c: STONE, noao: true });
   for (let k = 1; k < 10; k++) { const a = PI * k / 10; bx('flat', mul(G(0, MI_SPR, -0.45), new THREE.Matrix4().makeRotationZ(a)), 0.3, MI_AR, -0.025, 0.025, 0, 0.05, { c: IRON, noao: true }); }
@@ -373,8 +374,8 @@ function buildButera() {
     panel('buTerr', T.L, BU_TERR, { M: T.at(0, 0, 0.04), uvk: [T.L / BU_TW, 1] });
     bx('flat', T.F, -T.L / 2, T.L / 2, BU_TERR - 0.55, BU_TERR + 0.05, 0, 0.45, { c: '#cdb689', noao: true });
     panel('buFront', U.L, BU_PH, { M: U.at(0, 0, 0.04), uvk: [U.L / BU_TW, 1] });
-    bx('flat', U.F, -U.L / 2, U.L / 2, BU_PH - 1.6, BU_PH - 0.9, 0, 0.5, { c: '#d6ad78', noao: true });
-    bx('flat', U.F, -U.L / 2, U.L / 2, BU_PH - 0.9, BU_PH, 0, 0.62, { c: '#c49b66', noao: true });
+    bx('flat', U.F, -U.L / 2, U.L / 2, BU_PH - 1.6, BU_PH - 0.9, 0, 0.43, { c: '#ab8148', noao: true });
+    bx('flat', U.F, -U.L / 2, U.L / 2, BU_PH - 0.9, BU_PH, 0, 0.78, { c: '#d6b17b', noao: true });
     bx('flat', U.F, -U.L / 2, U.L / 2, 5.25, 5.6, 0, 0.3, { c: '#d6ad78', noao: true });
     balus(U.at(0, BU_PH, 0.2), U.L, BU_BAL, { c: '#e6dccb' });
     rail(T.at(0, BU_TERR + 0.12, 0.15), T.L, 1.1, {});
@@ -491,7 +492,7 @@ function buildSclafani() {
     panel('scLow', SC_BW, SC_LOW, { M: aty(x, 0, 0.04), ...o });
     panel('scUp', SC_BW, SC_UP, { M: aty(x, SC_LOW, 0.04), ...o });
   }
-  bx('flat', Fy, -L / 2, L / 2, SC_LOW - 0.5, SC_LOW + 0.05, 0.04, 0.32, { c: '#cfa26b', noao: true });
+  bx('flat', Fy, -L / 2, L / 2, SC_LOW - .34, SC_LOW + .04, .04, .49, { c: '#725944', noao: true });
   bx('flat', Fy, -L / 2, L / 2, SC_H - 0.55, SC_H + 0.1, 0.04, 0.34, { c: '#c99a65', noao: true });
   bx('flat', Fy, -L / 2, L / 2, SC_GF - 0.18, SC_GF + 0.2, 0.04, 0.12, { c: '#c79a65', noao: true });
   // the portal in the seventh bay and a plain patch over the window it replaces

@@ -229,6 +229,7 @@ function buildPalchetto() {
   const E = frame(c[0], y0, c[1], PV_N[0], PV_N[1]);
   prism('flat', pts, Math.min(gr.lo, y0) - 0.8, y0 + 0.05, { c: '#8f8266' });
   for (const [a, w, d, seg] of [[0, 2 * hx, hz, 0], [PI / 2, 2 * hz, hx, 1], [PI, 2 * hx, hz, 2], [-PI / 2, 2 * hz, hx, 2]]) panel('pvWall', w, 3.75, { M: mul(mul(E, rotY(a)), tr(0, 0, d)), uvk: [1 / 3, 1], uvo: [seg / 3, 0] });
+  bx('flat',E,-hx-.16,hx+.16,3.54,3.75,-hz-.16,hz+.16,{c:'#957756'});
   bx('flat', E, -hx - 0.28, hx + 0.28, 3.75, 4.08, -hz - 0.28, hz + 0.28, { c: '#ecdcae' });   // the cornice that carries the terrace
   const T = 4.08, cx = hx - 0.3, cz = hz - 0.3, zs = [-cz, -cz / 3, cz / 3, cz];
   const cols = [...zs.flatMap(z => [[-cx, z], [cx, z]]), [0, -cz], [0, cz]];

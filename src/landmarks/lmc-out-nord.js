@@ -175,6 +175,8 @@ function buildStation() {
   prism('onStPlain', P, y0, base + 5.0);
   const x0 = -half, x1 = -half + UW;
   bx('onStPlain', S, x0, x1, 5.0, yW, -dep, 0);                                                   // the upper block
+  bx('onPink',S,x0,x1,4.83,5.06,-.05,.27,{noao:true});
+  bx('onPink',Q,-x1,-x0,4.83,5.06,-.05,.27,{noao:true});
   panel('onStG', s.L, 5.0, { M: S, p: [0, 0, 0.03], uvk: [1, 1] });
   panel('onStU', UW, 3.1, { M: S, p: [(x0 + x1) / 2, 5.0, 0.03], uvk: [1, 1] });
   panel('onStGf', p.L, 5.0, { M: Q, p: [0, 0, 0.03], uvk: [1, 1] });
@@ -206,7 +208,9 @@ function buildMonument() {
   // the cross in the notch
   bx('onRust', F, -0.04, 0.04, 3.9, 5.1, 0.5, 0.55); bx('onRust', F, -0.6, 0.6, 4.5, 4.58, 0.5, 0.55);
   // the two bronze saints: robed figures about 2.2 m high
-  for (const x of [-0.55, 0.45]) { cyl('onBronze', 0.3, 0.45, 1.5, 8, { M: F, p: [x, 0.7, 0.95], c: '#6a4a38' }); cyl('onBronze', 0.3, 0.3, 0.25, 8, { M: F, p: [x, 2.1, 0.95], c: '#6a4a38' }); sphere('onBronze', 0.26, { M: F, p: [x, 2.55, 0.95], seg: 8, c: '#6a4a38' }); }
+  for (const x of [-.7,.64]) {
+    for (const side of [-1,1]) cyl('onBronze',.13,.085,.85,6,{M:F,p:[x+side*.36,1.43,1.01],rz:side*.14,c:'#543b31'});
+    cyl('onBronze', 0.3, 0.45, 1.5, 8, { M: F, p: [x, 0.7, 0.95], c: '#6a4a38' }); cyl('onBronze', 0.3, 0.3, 0.25, 8, { M: F, p: [x, 2.1, 0.95], c: '#6a4a38' }); sphere('onBronze', 0.26, { M: F, p: [x, 2.55, 0.95], seg: 8, c: '#6a4a38' }); }
   // the iron railing in front: posts every 1.6 m with a top rail
   for (let x = -2.2; x <= 2.21; x += 1.1) cyl('flat', 0.03, 0.03, 1.15, 5, { M: F, p: [x, 0.0, 1.9], c: '#2c2c2c', noao: true });
   bx('flat', F, -2.25, 2.25, 1.05, 1.12, 1.87, 1.93, { c: '#2c2c2c', noao: true });

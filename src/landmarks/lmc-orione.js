@@ -14,14 +14,14 @@ function build() {
   const y = groundY(19.85,-3076.2);
   begin(y);
   const M = frame(19.85,y,-3076.2,-0.166,-0.986);
-  const concrete = '#c4bfb4', shade = '#24212a', brick = '#f4dbbc';
+  const concrete = '#d6d4c9', shade = '#24212a', brick = '#ffbf91';
   const slab = (a,b,bottom,top,near,far,c=concrete) =>
     bx('flat',M,a,b,bottom,top,-far,-near,{c});
   const wall = (a,b,bottom,top,near,far) =>
     bx('red',M,a,b,bottom,top,-far,-near,{c:brick,uv:'world'});
   const ridge = (x,near,far,width,h,rise) =>
     gable('flat','red',mul(M,tr(x,0,-(near+far)/2)),width,far-near,h,rise,
-          {c:'#9da4ad',wc:brick,ov:.13,th:.22});
+          {c:'#a6afba',wc:brick,ov:.13,th:.22});
 
   // The folded concrete roof has narrow, deep shadow slots below the eaves.
   wall(-5.8,5.8,-1.6,13.7,0,56.6);

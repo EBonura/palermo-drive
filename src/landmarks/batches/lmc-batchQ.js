@@ -141,7 +141,8 @@ function buildOratorio() {
   // the roof block, set far enough back not to show over the front from the piazza
   const back = [W(-4.2, -5.2), W(6.3, -5.2), W(6.2, -9.9), W(5.5, -24.6), W(-5.0, -23.4)];
   prism('bpSFSide', back, y0 + WTOP - 0.25, y0 + ROOF, { uvo: [0, -y0 / WTOP] });
-  prism('flat', back, y0 + ROOF, y0 + ROOF + 0.12, { c: '#977a64' });
+  prism('flat', back, y0 + ROOF, y0 + ROOF + 0.12, { c: '#b87353' });
+  for (const side of [-1,1]) bx('flat', F, side * 2.45 - 2.54, side * 2.45 + 2.54, ROOF + .83, ROOF + .98, -23.3, -5.35, {rz:-side*.27,c:side<0?'#c7825b':'#ac6546'});
   // the three painted faces, each with its stone behind
   const M0 = at(SFX, 0, 0), MN = mul(at(NJ[0], 0, 0), rotY(-SFA)), MS = mul(at(SJ[0], 0, 0), rotY(SFA));
   const face = (M, x0, x1, u0, ...top) => {   // outline from (x0, 0) to (x1, 0) and the top points right to left; u0 is where local x = 0 falls on the unrolled canvas

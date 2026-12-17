@@ -177,7 +177,7 @@ function buildSalinas() {
   const sk = skins('bfSalPlaster', pts, holes, y0, SAH, 5.5, 2, [1, 6, 7]);   // edges 1, 6 and 7 get their own fronts below
   cornice(sk.outer, SAH, 0.9, 0.6, '#cdb48a');
   // the cloister walls are skinned again with the arcade texture on top of the plain skin
-  for (const h of holes) { const ed = skin('bfSalClo', h, true, y0, SAH, 3.6, 1); cornice(ed, SAH, 0.7, 0.35, '#c8ab7c'); }
+  for (const h of holes) { const ed = skin('bfSalClo', h, true, y0, SAH, 3.85, 1); cornice(ed, SAH-.54, .16, .38, '#a28a6d'); cornice(ed, SAH, .55, .48, '#e6cfa9'); }
   // the front on Piazza Olivella: edges 6 and 7 are one straight 29 m wall, seven bays (the wall texture alternates triangle and segment, so the pediments fall as in the photo), portal in the middle bay
   const A = pts[0], C = pts[6], wl = Math.hypot(C[0] - A[0], C[1] - A[1]), W = frame((A[0] + C[0]) / 2, y0, (A[1] + C[1]) / 2, -(C[1] - A[1]) / wl, (C[0] - A[0]) / wl), w = (x, y, z) => mul(W, tr(x, y, z));
   panel('bfSalPlaster', wl, SAH, { M: w(0, 0, 0.08), uvk: [7 / 2, 1] });
@@ -288,6 +288,7 @@ function buildArciv() {
   prism('flat', pts, y0 + ARH, y0 + ARH + 0.2, { holes, c: '#a9765c' });   // terracotta roofs
   const NE = [0, 1, 2, 3, 4, 5];   // the six edges of the long straight front on Via Matteo Bonello, towards the cathedral
   const sk = skins('bfArcWall', pts, holes, y0, ARH, ARB, 2, NE);
+  cornice(sk.outer, ARH - .22, .19, .52, '#84643f');
   cornice(sk.outer, ARH + 0.15, 0.55, 0.65, '#c29c60'); cornice(sk.outer, ARH + 0.35, 0.2, 0.85, '#d9bb82'); for (const e of sk.inner) cornice(e, ARH + 0.15, 0.5, 0.4, '#c29c60');
   // the long front, laid out in one run from the corner on Via Vittorio Emanuele (x = 0) towards the bell tower of the cathedral and beyond
   const A = pts[6], B = pts[0], L = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L;
@@ -493,7 +494,7 @@ function buildAlliata() {
   begin(y0);
   const { holes } = body(AL, 'bfAliWall', y0, ALH, Math.min(gr.lo, y0) - 1.5);
   const sk = skins('bfAliWall', pts, holes, y0, ALH, 5.0, 2);
-  cornice(sk.outer, ALH, 1.0, 0.75, '#c8ab78'); for (const e of sk.inner) cornice(e, ALH, 1.0, 0.5, '#c8ab78');
+  cornice(sk.outer, ALH-.48, .24, .68, '#92725d'); cornice(sk.outer, ALH, .78, .94, '#d5b999'); for (const e of sk.inner) cornice(e, ALH, 1.0, 0.5, '#c8ab78');
   // iron balconies under the shuttered windows of the front (runs 17 and 18; the first two storeys above the street)
   for (const i of [17, 18]) {
     const e = sk.outer[i];

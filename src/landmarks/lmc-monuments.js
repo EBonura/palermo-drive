@@ -239,6 +239,7 @@ const VE = { O: [470.0, 584.8], N: unit(-0.52, -0.854) };
 function buildVittorio() {
   const { M, drop } = open(VE, 3.2), W = '#dfddd5', W2 = '#cfccc2', B = '#39403b', BD = '#272c29', S = 'mnStone';
   bx(S, M, -2.2, 2.2, -drop, 0.25, -3.1, 3.1, { c: '#a9a59b' }); bx(S, M, -1.98, 1.98, 0.25, 0.5, -2.88, 2.88, { c: '#b6b2a8' });
+  SQ(M,S,1.92,.71,.82,'#a69885',0,0,2.79);
   SQ(M, S, 1.84, 0.5, 0.82, W2, 0, 0, 2.7); SQ(M, S, 1.68, 0.82, 2.18, W, 0, 0, 2.52); SQ(M, S, 1.88, 2.18, 2.42, W2, 0, 0, 2.72);
   for (const s of [-1, 1]) {
     dec('shields', M, 3.9, 0.95, s * 1.7, 1.02, 0, s * PI / 2);
@@ -286,13 +287,13 @@ function colonnade(line) {
   }
 }
 function buildCaduti() {
-  const { M, drop } = open(CAD, 6), ST = '#d3bf98', ST2 = '#bfac87', PALE = '#e2dac6', B = '#33463e', S = 'mnStone';
+  const { M, drop } = open(CAD, 6), ST = '#d3bf98', ST2 = '#bfac87', PALE = '#e2dac6', B = '#233c35', S = 'mnStone';
   // the low platform and the steps up to the group
   bx(S, M, -11.8, 11.8, -drop, 0.18, -2.8, 7.6, { c: '#cfc8b8', noao: true }); bx(S, M, -9.6, 9.6, 0.18, 0.36, -2.8, 6.4, { c: '#d6cfbe', noao: true });
   for (let i = 0; i < 9; i++) bx(S, M, -4.7 + i * 0.3, 4.7 - i * 0.3, 0.36 + i * 0.3, 0.66 + i * 0.3, 0, 5.0 - i * 0.42, { c: i % 2 ? '#d9d2c0' : '#cdc5b2', noao: true });
   // wall: plinth, body, frieze, cornice
   bx(S, M, -7.9, 7.9, -drop, 1.5, -2.55, 0.45, { c: ST2 }); bx('mnAsh', M, -7.3, 7.3, 1.5, 7.8, -2.0, 0, { c: ST });
-  bx(S, M, -7.4, 7.4, 3.85, 4.25, -2.1, 0.28, { c: PALE }); bx(S, M, -7.45, 7.45, 7.8, 8.2, -2.25, 0.25, { c: ST2 });
+  bx(S, M, -7.4, 7.4, 3.85, 4.25, -2.1, 0.41, { c: PALE }); bx(S, M, -7.45, 7.45, 7.8, 8.2, -2.25, 0.25, { c: ST2 });
   for (const s of [-1, 1]) {
     dec('frieze', M, 4.6, 2.55, s * 3.15, 4.3, 0.06, 0, { uvk: [255 / AT, 127 / AT], uvo: [(s < 0 ? 0.5 : 256.5) / AT, 1 - 255.5 / AT] });
     dec('garland', M, 4.5, 0.75, s * 3.15, 6.98, 0.05, 0, { c: '#efd9ae' });
@@ -339,6 +340,7 @@ function buildGaribaldi() {
   const drum = (r, y0, h, c) => { SQ(M, S, r, y0, y0 + h, c, 0, -0.85, 1.4 + (r - 1.2)); cyl(S, r, r, h, 10, { M, p: [0, y0, 0.55 + (r - 1.2)], c, t0: -PI / 2, tl: PI, noao: true }); cyl(S, r, r, 0.01, 10, { M, p: [0, y0 + h, 0.55 + (r - 1.2)], c, t0: -PI / 2, tl: PI, noao: true }); };
   drum(1.38, 2.55, 0.3, W2); drum(1.2, 2.85, 2.9, W); drum(1.3, 5.75, 0.4, '#e4e2da'); drum(1.52, 6.15, 0.3, W2); drum(1.62, 6.45, 0.25, W); drum(1.2, 6.7, 0.22, W2);
   for (const s of [-1, 1]) { bx(S, M, s * 1.19, s * 1.27, 3.25, 5.15, -1.95, 0.35, { c: BD, noao: true }); dec('frieze', M, 2.1, 1.65, s * 1.285, 3.37, -0.8, s * PI / 2, { uvk: [150 / AT, 120 / AT], uvo: [(s < 0 ? 60 : 300) / AT, 1 - 252 / AT], c: '#d8d0b0' }); }
+  bx(S,M,-.69,.69,3.61,5.2,1.42,1.76,{c:'#393736'});
   dec('veText', M, 1.25, 1.4, 0, 3.7, 1.77);
   // the rocks, then the lion on them, in front
   const r = RNG(1301);
@@ -395,12 +397,13 @@ function buildImmacolata() {
 // ====================================================================================================
 const OBE = { O: [-893.4, 560.1], N: unit(0.917, 0.4) };
 function buildObelisco() {
-  const { M, drop } = open(OBE, 4.2), Y = '#cbb48a', Y2 = '#b29c73', P = '#cdc7b8', S = 'mnStone';
+  const { M, drop } = open(OBE, 4.2), Y = '#ddd0b7', Y2 = '#ac9671', P = '#cdc7b8', S = 'mnStone';
   for (let i = 0; i < 3; i++) SQ(M, S, 3.5 - i * 0.55, i ? i * 0.25 : -drop, 0.25 + i * 0.25, i % 2 ? '#bdb7a8' : P);
   for (let k = 0; k < 4; k++) { const K = mul(M, rotY(k * PI / 2)); rail(at(K, 0, 0, 3.95), 7.9, 1.0); bx(S, K, 3.88, 4.02, -drop, 1.2, 3.88, 4.02, { c: '#2a2a2c', noao: true }); }
   taper(M, 0, 0, 0.75, 1.35, 1.48, 1.48, 1.38, 1.38, Y); taper(M, 0, 0, 1.35, 1.6, 1.38, 1.38, 1.1, 1.1, Y2);
   SQ(M, 'mnAsh', 1.05, 1.6, 3.8, Y); SQ(M, S, 1.2, 3.8, 3.96, Y2); SQ(M, S, 1.34, 3.96, 4.15, Y);
   SQ(M, S, 0.92, 4.15, 4.95, Y); SQ(M, S, 1.1, 4.95, 5.15, Y2);
+  SQ(M,S,.91,5.15,5.37,'#e4d7bf');
   taper(M, 0, 0, 5.15, 16.45, 0.79, 0.79, 0.49, 0.49, Y, 'mnAsh'); taper(M, 0, 0, 16.45, 17.35, 0.49, 0.49, 0.02, 0.02, Y2);
   for (let k = 0; k < 4; k++) {
     const K = mul(M, rotY(k * PI / 2));
@@ -440,13 +443,13 @@ function buildCapaci() {
 // ====================================================================================================
 const ERC = { O: [-2286.4, -5857.6], N: unit(0.48, 0.877) };
 function buildErcole() {
-  const { M, drop } = open(ERC, 6), C = '#c9c1ac', C2 = '#aaa28e', D = '#a49f91', H = '#e6d6b6', S = 'mnStone';
+  const { M, drop } = open(ERC, 6), C = '#c9c1ac', C2 = '#918570', D = '#a49f91', H = '#e6d6b6', S = 'mnStone';
   const N = 32, R = 14.0;
   for (let i = 0; i < N; i++) {
     const a = (i + 0.5) * 2 * PI / N, p = wpt(ERC, Math.sin(a) * R, Math.cos(a) * R), q = wpt(ERC, 0, 0), dy = groundY(p[0], p[1]) - (groundY(q[0], q[1])), K = at(M, Math.sin(a) * R, 0, Math.cos(a) * R, a);
     bx(S, K, -R * PI / N - 0.06, R * PI / N + 0.06, Math.min(dy, 0) - drop, 0.6, -0.32, 0.32, { c: i % 2 ? '#aca695' : '#b6b0a0', noao: true });
   }
-  cyl('mnAsh', 5.15, 5.25, 1.75 + drop, 28, { M, p: [0, -drop, 0], c: D, noao: true }); cyl(S, 5.4, 5.4, 0.18, 28, { M, p: [0, 1.75, 0], c: C2, noao: true });
+  cyl('mnAsh', 5.15, 5.25, 1.75 + drop, 28, { M, p: [0, -drop, 0], c: D, noao: true }); cyl(S, 5.53, 5.23, 0.18, 28, { M, p: [0, 1.75, 0], c: C2, noao: true });
   const NR = 20; for (let i = 0; i < NR; i++) { const a = (i + 0.5) * 2 * PI / NR, RR = 6.0; rail(at(M, Math.sin(a) * RR, 0, Math.cos(a) * RR, a), 2 * RR * Math.sin(PI / NR) + 0.02, 1.15); }
   for (let k = 0; k < 4; k++) {   // the sphinx heads on the rim, on the diagonals
     const a = PI / 4 + k * PI / 2, K = at(M, Math.sin(a) * 4.4, 1.93, Math.cos(a) * 4.4, a);

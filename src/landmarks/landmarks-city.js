@@ -165,3 +165,31 @@ export const CITY_LANDMARKS = [
 ];
 // the schools go last: a school whose street front is a building another landmark replaces keeps its railing and gate but hangs no board or flags on that front
 { const taken = new Set(CITY_LANDMARKS.flatMap(l => l.skipIds || [])); for (const l of SCHOOL_LANDMARKS) { if (l.school && taken.has(l.school.wb)) l.school.wall = null; CITY_LANDMARKS.push(l); } }
+
+import { afterWeld } from './lmc-kit.js';
+import { hasMonumentReview, reviewMonument } from './monument-review.js';
+
+// The survey identifies free-standing monuments by their rounded anchor.
+// Two half-metre anchors round differently in the GIS export.
+function surveyId(site) {
+  if (site.skipIds?.length) return site.skipIds[0];
+  const id = 's' + Math.round(site.x) + '_' + Math.round(site.z);
+  if (id === 's-89_-1009') return 's-89_-1010';
+  if (id === 's-593_483') return 's-594_483';
+  return id;
+}
+
+for (const site of CITY_LANDMARKS) {
+  const id = surveyId(site);
+  if (!hasMonumentReview(id)) continue;
+  const finish = group => {
+    afterWeld(() => reviewMonument(id, group));
+    return group;
+  };
+  const { build, buildSteps } = site;
+  if (build) site.build = function (ctx) { return finish(build.call(this, ctx)); };
+  if (buildSteps) site.buildSteps = function* (ctx) { return finish(yield* buildSteps.call(this, ctx)); };
+}
+
+import { reviewChurches } from './church-review.js';
+reviewChurches(CITY_LANDMARKS);

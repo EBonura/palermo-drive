@@ -18,10 +18,11 @@ function tube(a, b, r, seg = 6, c = WHITE) {
   cyl('flat', r, r, len * 1.03, seg, { M, c, noao: true });
 }
 // a tied arch: springing points A and B on the deck (ground height there + 0.25), rise in the middle, N rib pieces, hangers every second joint
-function arch(A, B, rise, r, nHang, rh = 0.07) {
+function arch(A, B, rise, r, nHang, rh = 0.053) {
   const ya = groundY(A[0], A[1]) + 0.25, yb = groundY(B[0], B[1]) + 0.25, N = 14, P = [];
   for (let i = 0; i <= N; i++) { const t = i / N; P.push([A[0] + (B[0] - A[0]) * t, ya + (yb - ya) * t + rise * 4 * t * (1 - t), A[1] + (B[1] - A[1]) * t]); }
   for (let i = 0; i < N; i++) tube(P[i], P[i + 1], r, 6);
+  for (const h of [.39,.86]) tube([A[0],ya+h,A[1]],[B[0],yb+h,B[1]],.055,4,'#9ba3a8');
   for (let k = 1; k <= nHang; k++) {
     const t = k / (nHang + 1), i = Math.round(t * N), p = P[i], deck = ya + (yb - ya) * (i / N);
     tube([p[0], deck + 0.1, p[2]], p, rh, 4);

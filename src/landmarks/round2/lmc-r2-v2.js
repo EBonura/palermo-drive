@@ -711,7 +711,19 @@ export const R2_V2 = [
   { name: 'Villa Lampedusa', x: -2866, z: -5422, radius: 75, skipIds: LA.map(q => q[0]), build: buildLampedusa, walls: laWalls() },
   { name: 'Villa Pantelleria', x: -3502, z: -4741, radius: 40, skipIds: [PT.id], build: buildPantelleria },
   // (the strip before the end front lies in the next tile, and a model only hides footprints of its own)
-  { name: 'Villa Pantelleria forecourt', x: -3489, z: -4755, radius: 10, skipIds: ['w280098820'], dropWalls: ['w280098820'], build: () => { begin(0); return end('Villa Pantelleria forecourt'); } },
+  { name: 'Villa Pantelleria forecourt', x: -3489, z: -4755, radius: 10, skipIds: ['w280098820'], dropWalls: ['w280098820'], build: () => {
+    initShared(); begin(0);
+    const W = mapW(PT_O, PT_N);
+    for(const side of [-1,1]){
+      const [x,z]=W(3.15*side,7), M=frame(x,groundY(x,z),z,...PT_N);
+      for(const [width,a,b,c] of [[1.22,-.35,.55,'#968268'],[.88,.55,3.82,'#bca482'],[1.04,3.82,4.02,'#9a866c'],[1.32,4.02,4.23,'#d2bc93'],[.64,4.23,4.52,'#ab9475']]){
+        fb(M,-width/2,width/2,a,b,-width/2,width/2,c);
+      }
+      sphere('flat',.41,{M,p:[0,4.82,0],c:'#c3af90',seg:8});
+      cyl('flat',.18,.31,.17,8,{M,p:[0,5.1,0],c:'#ac9576'});
+    }
+    return end('Villa Pantelleria forecourt');
+  } },
   { name: 'Villa Resuttano', x: -2352, z: -3876, radius: 55, skipIds: [RS.id], build: buildResuttano, walls: rsWalls() },
   { name: 'Villa Bordonaro', x: -2114, z: -4546, radius: 55, skipIds: [BD.id], build: buildBordonaro, walls: bdWalls() },
   { name: 'Museo Pitre', x: -2662, z: -5655, radius: 50, skipIds: [MP.east, MP.west], build: buildPitre, walls: mpWalls() },
