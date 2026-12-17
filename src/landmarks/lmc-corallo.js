@@ -22,6 +22,19 @@ export function defMats() {
     const r = RNG(1402); g.strokeStyle = 'rgba(50,46,40,0.35)'; g.lineWidth = 1.5;
     for (let i = 0; i < 18; i++) { g.beginPath(); let x = r() * w, y = r() * h; g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (r() - 0.5) * 50; y += (r() - 0.5) * 50; g.lineTo(x, y); } g.stroke(); }
   }, { side: THREE.DoubleSide });
+  // Barcarello, Mapillary 1044816787086970. Both aggregate colours, stone
+  // dividers and slanted joints share one small tile, repeated every 6 m.
+  defMat('bcWalk', 256, 256, [1, 1], function* (g, w, h) {
+    g.fillStyle = '#716368'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#555458'; g.fillRect(115, 0, w-115, h);
+    g.fillStyle = '#663f2b'; g.fillRect(246, 0, 10, h);
+    g.fillStyle = '#ddd7cc';
+    g.fillRect(0, 0, 10, h); g.fillRect(108, 0, 10, h);
+    g.beginPath(); g.moveTo(0, 78); g.lineTo(246, 174);
+    g.lineWidth = 3; g.strokeStyle = '#cec9bc'; g.stroke();
+    yield* noiseSteps(g, w, h, 1250, 5, 417, ['#e3dfd014','#15162822']);
+    yield* noiseSteps(g, w, h, 8200, 1.6, 416, ['#fff8ef43','#fff8ef32','#10101a62']);
+  });
   defMat('bcCorten', 128, 64, [1, 1], (g, w, h) => {   // the corten railing: a thick top rail, five horizontal slats, a square post at the left edge (3 m to a tile)
     g.clearRect(0, 0, w, h); g.fillStyle = '#5d3b2b'; g.fillRect(0, 0, w, 7); g.fillStyle = '#6c4430'; for (let y = 14; y < h - 6; y += 10) g.fillRect(0, y, w, 6);
     g.fillStyle = '#4a2e22'; g.fillRect(0, 0, 7, h); g.fillRect(0, h - 4, w, 4);
@@ -161,7 +174,7 @@ export function makeShore(cfg) {
     { const q = 0.34 + 0.3 * vn(x / 17 - 3, z / 17), f = y / q + vn(x / 6.3, z / 6.3) * 1.6, fr = f - Math.floor(f); y += A * q * (sst(0.62, 1, fr) - fr + 0.5); }   // gradoni: the height gathered into steps, so the shelf is flat treads and sharp risers
     y = Math.max(g + 0.07, y - pot * (0.35 + A));
     if (m < 2.5 && prom < 0.5) y = Math.min(y, g - 0.4 + sst(0, 2.5, m) * 0.5);   // the inland edge tucks under the ground
-    if (rd < PROM_IN + PROM_W + 0.3) y = Math.min(y, g - 0.25);   // under the promenade's deck
+    if (rd < PROM_IN + PROM_W + (cfg.paved?.(x) ? 1.5 : 0.3)) y = Math.min(y, g - 0.25);   // under the promenade's deck
     _v[1] = y; return _v;
   }
   function* buildShore(ti, tj) {
@@ -206,6 +219,8 @@ export function makeShore(cfg) {
           }
           // 2. massi: thick along the battigia in clumps, a few loose on the shelf, some awash off the edge, and a rough line of them heaped against the promenade's wall
           const lo = Math.min(Y[p], Y[q], Y[r], Y[s]), k2 = h2(i + 77, j - 19), k3 = h2(i - 5, j + 131), sd = (i * 7919 + j * 104729) | 0, clump = vn(cx / 7 + 2, cz / 7 - 5);
+          // The chunk of rock can extend beyond its centre by a metre.
+          if (cfg.paved?.(cx) && Math.min(RD[p], RD[q], RD[r], RD[s]) < PROM_IN + PROM_W + .85) continue;
           if (dj > -2.5 && dj < 4 && IN[p] && k2 < 0.06 + 0.42 * sst(0.48, 0.75, clump)) masso(cx, Math.max(lo, SEA - 0.5), cz, 0.5 + k3 * k3 * 1.5, 0.45 + k3 * 1.1 + h2(i, j + 55) * 0.5, sd);
           else if (dj >= 4 && IN[p] && IN[r] && k2 < 0.035) masso(cx, lo, cz, 0.35 + k3 * 0.7, 0.3 + k3 * 0.6, sd);
           else if (dj < -3 && dj > -13 && k2 < 0.1 * sst(0.55, 0.8, clump) * sst(-13, -5, dj) + 0.004 && groundY(cx, cz) < -1) masso(cx, SEA - 0.3, cz, 0.7 + k3 * 1.4, 0.32 + k3 * 0.4, sd, 1);   // scogli affioranti: just breaking the surface
@@ -252,14 +267,33 @@ export function makeShore(cfg) {
       }
       const mine = rows.filter(([x, z]) => Math.floor(x / T) === ti && Math.floor(z / T) === tj);
       if (mine.length > 1 && cfg.style === 'corten') {   // Via Barcarello east (Mapillary 2023 views): the streamed paving stays; on its sea edge a corten steel railing of horizontal slats on square posts, slim black lamp posts and white round planters with dwarf palms
-        const E = mine.map(([x, z, nx, nz]) => { const ex = x + nx * (PROM_IN + PROM_W), ez = z + nz * (PROM_IN + PROM_W); return [ex, groundY(ex, ez) + 0.02, ez]; });
+        const E = mine.map(([x, z, nx, nz]) => { const ex = x + nx * (PROM_IN + PROM_W), ez = z + nz * (PROM_IN + PROM_W); return [ex, groundY(ex, ez) + (cfg.paved?.(x) ? .16 : .02), ez]; });
         let d = 0; const D = E.map((p, i) => i ? (d += Math.hypot(p[0] - E[i - 1][0], p[2] - E[i - 1][2])) : 0);
+        const walk = mine.filter(([x]) => cfg.paved?.(x));
+        if (walk.length > 1) {
+          const paving = walk.map(([x,z,nx,nz]) => [0, 0.45, 1].map(u => {
+            const d = PROM_IN + u * PROM_W, px = x + nx*d, pz = z + nz*d;
+            return [px, groundY(px,pz) + .16, pz];
+          }));
+          gridMesh('bcWalk', paving, (i,j) => [[0,.45,1][j],i/2], {flip:true});
+        }
         gridMesh('bcCorten', E.map(p => [[p[0], p[1], p[2]], [p[0], p[1] + 1.05, p[2]]]), (i, j) => [D[i] / 3, j], { skip: (i) => D[i + 1] - D[i] > 8 });
         let k = 0;
         for (const [x, z, nx, nz] of mine) {
           if ((k & 15) === 0) yield* pauseModel();
           if (k % 9 === 4) { const lx = x + nx * (PROM_IN + PROM_W - 1.2), lz = z + nz * (PROM_IN + PROM_W - 1.2), ly = groundY(lx, lz); box('flat', 0.11, 6.2, 0.11, { p: [lx, ly, lz], c: '#2b2d30' }); box('flat', 0.3, 0.16, 0.3, { p: [lx, ly + 6.2, lz], c: '#3a3d41' }); }
-          if (k % 8 === 3) { const px = x + nx * (PROM_IN + 2.9), pz = z + nz * (PROM_IN + 2.9), py = groundY(px, pz); cyl('flat', 0.6, 0.6, 0.7, 10, { p: [px, py, pz], c: '#d8d6cf' }); palm(px, py + 0.6, pz, 2.8 + (k % 3) * 0.4); }
+          // Flush tree pits along the two-tone walk, raised tubs on the other sections.
+          const flush = cfg.paved?.(x);
+          if (k % 8 === (flush ? 0 : 3)) {
+            const px = x + nx * (PROM_IN + 2.9), pz = z + nz * (PROM_IN + 2.9), py = groundY(px, pz);
+            if (flush) {
+              box('flat', .92, .14, 1.22, {p:[px,py+.05,pz], ry:Math.atan2(-nz,nx), c:'#473830'});
+              palm(px, py + .16, pz, 2.55 + k % 3 * .23);
+            } else {
+              cyl('flat', 0.6, 0.6, 0.7, 10, { p: [px, py, pz], c: '#d8d6cf' });
+              palm(px, py + 0.6, pz, 2.8 + (k % 3) * 0.4);
+            }
+          }
           k++;
         }
       } else if (mine.length > 1) {
