@@ -107,7 +107,7 @@ const workerName = `worker.${hash(Buffer.from(workerCode))}.js`; fs.writeFileSyn
 const carCode = esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/vehicles/car-worker.js')], bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], minify: flag('minify', 'true') !== 'false', charset: 'utf8', nodePaths: [path.join(HERE, 'node_modules')], alias: { three: path.join(HERE, 'node_modules/three/build/three.core.js') }, write: false, logLevel: 'warning' }).outputFiles[0].contents;
 const carName = `car-worker.${hash(Buffer.from(carCode))}.js`; fs.writeFileSync(path.join(OUT, 'js', carName), carCode);
 
-import { packUniforms } from './uniform-packing.mjs';
+import { packUniforms, bindBuiltinUniforms } from './uniform-packing.mjs';
 import { indexInstanceBindings } from './instance-bindings.mjs';
 import { worldSpaceCulling, cacheViewLights, projectDepth, staticWorldMatrices, cacheAttributeVersions } from './draw-cache.mjs';
 
@@ -118,7 +118,7 @@ const plugin = {
       contents: worldSpaceCulling(fs.readFileSync(a.path, 'utf8')), loader: 'js'
     }));
     b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.module\.js$/ }, a => ({
-      contents: [indexInstanceBindings, packUniforms, cacheViewLights, projectDepth, staticWorldMatrices, cacheAttributeVersions]
+      contents: [indexInstanceBindings, packUniforms, bindBuiltinUniforms, cacheViewLights, projectDepth, staticWorldMatrices, cacheAttributeVersions]
         .reduce((source, transform) => transform(source), fs.readFileSync(a.path, 'utf8')),
       loader: 'js'
     }));

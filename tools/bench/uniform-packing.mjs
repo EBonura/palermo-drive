@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Color, Matrix3, Matrix4, Vector2, Vector3, Vector4 } from '../build/node_modules/three/build/three.core.js';
-import { packUniforms } from '../build/uniform-packing.mjs';
+import { packUniforms, bindBuiltinUniforms } from '../build/uniform-packing.mjs';
 
 const src = readFileSync(new URL('../build/node_modules/three/build/three.module.js', import.meta.url), 'utf8');
 function compile(text) {
@@ -60,3 +60,27 @@ for (const names of [
   }
 }
 console.log('Shared sampler order and all 96 active uniform subsets passed.');
+
+// Exercise the generated upload path with live values and a reordered
+// sampler list, then replace a wrapper as a custom shader can do.
+const bound = bindBuiltinUniforms(packed);
+assert.ok(bound.includes('seq.pdRefs'));
+const upload = new Function('return class { ' + bound.slice(bound.indexOf('static upload('),
+  bound.indexOf('static seqWithValue(')) + ' }.upload')();
+const bind = new Function('materialProperties', 'progUniforms', 'WebGLUniforms',
+  bound.slice(bound.indexOf('materialProperties.uniformsList = WebGLUniforms.seqWithValue('),
+    bound.indexOf('return materialProperties.uniformsList;')).trim().replace(/}$/, ''));
+for (const pdBind of [false,true]) {
+  const seen = [];
+  const uniforms = {map:{value:1},envMap:{value:2},color:{value:3,needsUpdate:false}};
+  const seq = Object.keys(uniforms).map(id=>({id,setValue(_,value){seen.push(value)}}));
+  const props = {pdBind,uniforms};
+  bind(props,{seq},{seqWithValue:orderedList});
+  upload(null,props.uniformsList,uniforms);
+  if(!pdBind) uniforms.map = {value:4};
+  else uniforms.map.value = 4;
+  uniforms.color.needsUpdate = true;
+  upload(null,props.uniformsList,uniforms);
+  assert.deepEqual(seen,[2,1,2,4,3]);
+}
+console.log('Live uniform values, custom replacements and sampler order passed.');

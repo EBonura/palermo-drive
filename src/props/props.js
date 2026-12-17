@@ -2405,6 +2405,16 @@ const ZONE_SQ = { zen: 0.95, cep: 0.72, viaLib: 0.18, lido: 0.2, mondello: 0.25,
 const ZONE_DIST = { viaLib: 850, sacco: 900, resut: 1000, fiera: 1000, politeama: 800, stazione: 900, noce: 1000, zisa: 1000, borgoV: 900, villabate: 1000, monrealeOld: 900, monreale: 1000, isola: 1100, bellolampo: 1700, belmonte: 1000, capaci: 1100, borgata: 1300, oreto: 1000, brancaccio: 1100, corsoMille: 1000, sperone: 1000, zen: 1000, cep: 1200, mondello: 1000, lido: 900, sferra: 1100,
   valdesi: 1300, uditore: 1300, rigano: 1300, periph: 1400, vsr: 1400, medaglie: 1400, cepsga: 1400, rural: 3200, favorita: 2600, porto: 1800, brin: 1800, acquasanta: 1200, arenella: 1300, tn: 1300 };
 const ZONE_CARS = { rural: 0.3, favorita: 0.4, porto: 0.5, brin: 0.4, lido: 1.25, mondello: 1.25, viaLib: 1.3, sacco: 1.2, zen: 0.9, sferra: 1.1, villabate: 1.15, monrealeOld: 1.3, monreale: 1.2, isola: 1.0, bellolampo: 0.5, belmonte: 1.25, capaci: 1.1, borgata: 0.9 };
+// Cohesive fabrics per terrace. Keep the same random draws as independent
+// parasols so a colour change never shuffles the rest of a streamed tile.
+const SHORE_CLOTH = ['#21668e','#438b95','#f2eee0','#d1e2d9'];
+const AVENUE_CLOTH = ['#27483f','#614035','#dccdb4','#f0ebdd'];
+const OLD_CLOTH = ['#993622','#cb8431','#f2d895','#efe1c7'];
+const CAFE_CLOTH = {
+  lido:SHORE_CLOTH, mondello:SHORE_CLOTH, valdesi:SHORE_CLOTH, sferra:SHORE_CLOTH, porto:SHORE_CLOTH, isola:SHORE_CLOTH,
+  viaLib:AVENUE_CLOTH, politeama:AVENUE_CLOTH, roma:AVENUE_CLOTH, resut:AVENUE_CLOTH,
+  centro:OLD_CLOTH, borgoV:OLD_CLOTH, monrealeOld:OLD_CLOTH, zisa:OLD_CLOTH,
+};
 const CAFE_OUT = { viaLib: 0.85, lido: 0.9, mondello: 0.9, politeama: 0.8, valdesi: 0.7, sferra: 0.7, villabate: 0.6, monrealeOld: 0.5, monreale: 0.4, isola: 0.6, bellolampo: 0.2, belmonte: 0.4, capaci: 0.5, borgata: 0.3 };   // share of cafes with tables outside
 const LIDO_UMB = ['#ffcb23','#ffce32','#f6b928','#ffd734','#f5b92c','#f7c030'];
 const BEACH_UMB = ['#e8e4d8', '#2f6fb0', '#d9482a', '#e6c040', '#2a8a8a', '#f2f2ee', '#d9588a', '#1f4f8a'];
@@ -3969,7 +3979,10 @@ function* generate(S, BUD) {
     const walkable = (x, z) => !inB(x, z) && (raisedMask(x, z) || paving(x, z));
     for (const it of osm) {
       if (it.k !== 'cafe') continue;
-      if (rand() > (it.out === 'yes' ? 1 : (CAFE_OUT[zoneOf(it.x, it.z)] ?? 0.9))) continue;
+      const district = zoneOf(it.x, it.z);
+      if (rand() > (it.out === 'yes' ? 1 : (CAFE_OUT[district] ?? 0.9))) continue;
+      const palette = CAFE_CLOTH[district] || UMB;
+      const baseTint = Math.abs(Math.floor(it.x * 7 + it.z * 13)) % palette.length;
       const w = nearWall(it.x, it.z, 9); if (!w) continue;
       // A terrace as in the Piazza San Domenico photo: two rows of tables along the frontage (the second row only where the pavement allows it), an umbrella over most of them,
       // a planter closing each end and a bench against the wall beside it. Sets are skipped one by one where the ground is not walkable, so a narrow pavement gets a single row.
@@ -3981,7 +3994,11 @@ function* generate(S, BUD) {
           if (!walkable(x, z) || occHit(x, z, 0.7) || wallWithin(x, z, 1.0) || treeCleared(x, z)) continue;   // (no table on a landmark's clear ground, e.g. round the Fontana del Garraffello)
           const rot = Math.atan2(w.nx, w.nz) + R(-0.35, 0.35);
           put(rand() < 0.5 ? 'cafe_set' : 'cafe_set_b', x, gy(x, z), z, rot, 1); occAdd(x, z, 0.8); sets++; placed++;
-          if (rand() < 0.6) put('umbrella', x, gy(x, z), z, R(0, TAU), 0.85, C(pick(UMB)));
+          if (rand() < 0.6) {
+            const angle = Math.atan2(w.nx, w.nz) + R(-.065,.065);
+            const tint = rand() < .76 ? baseTint : (baseTint + (palette.length >> 1)) % palette.length;
+            put('umbrella', x, gy(x, z), z, angle, .85, C(palette[tint]));
+          }
           if (u < xmin) xmin = u; if (u > xmax) xmax = u;
         }
       });

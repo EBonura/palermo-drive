@@ -10,7 +10,7 @@
 // goods of the table, which the intact stall draws as one mesh); src/props/props.js flies them (throwPiece). A smashed stall stays smashed for the session.
 import * as THREE from 'three';
 import { createPeranni } from './peranni.js';
-import { marketModels, LOOT, LUMP } from './market-models.js';
+import { marketCloth, marketModels, LOOT, LUMP } from './market-models.js';
 import { furnitureMap } from '../props/furniture.js';
 import { MARKETS } from './markets-data.js';
 import { NIGHT } from '../environment/daynight.js';
@@ -64,7 +64,8 @@ export function createMarkets(env) {
     };
     const parts = [];
     byBody.forEach((l, k) => { const im = mk(bodyGeo[k], l, mat, false, false, 'body'); if (im) parts.push(im); });   // the tables cast no shadow (the canopies do): the shadow pass is the expensive one
-    byAw.forEach((l, k) => { const im = mk(geos.aw[k], l, matD, false, true, 'canopy'); if (im) parts.push(im); });
+    const cloth = marketCloth(M.id, geos.aw);
+    byAw.forEach((l, k) => { const im = mk(cloth[k], l, matD, false, true, 'canopy'); if (im) parts.push(im); });
     { const im = mk(geos.tarp, tarps, matD, true, true, 'canopy'); if (im) parts.push(im); }
     { const im = mk(geos.crates, cr, mat, false, false, 'crates'); if (im) parts.push(im); }
     const bulb = mk(geos.bulbs, S.map((_, i) => i), bulbMat, false, false, 'bulb');

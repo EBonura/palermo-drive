@@ -8,7 +8,7 @@ const HEIGHT=768;
 const PLASTIC=24, CARRIER=25, PACKING=26, PAPER=27, QUILT=28, FABRIC=29, CHAR=30, LABEL=31;
 const inserts={cast:PAINT,vent:PAINT,post:ROUTES,phone:ROUTES,packing:PACKING,paper:PAPER,crate:CRATE,leaf:LEAF,bloom:BLOOM,fruit:FRUIT,bus:11,meter:12,oranges:13,lemons:14,routes:ROUTES};
 const finishes = [
-  [WOOD, 'kiosk dump_chair bench cafe_set cafe_set_b stall_table'],
+  [WOOD, 'kiosk dump_chair bench cafe_set cafe_set_b stall_table cassaro_high cassaro_menu'],
   [PAINT, 'smk_totem dump_wreck bin_big bin_over bin_small cabinet shelter meter lamp_pole lamp_wall candelabra utility_pole bollard bollard_rw fontanella hydrant postbox phone busstop dump_fridge'],
   [STONE, 'rubble0 rubble1 rubble2 monument monument_s fountain planter0 planter1 planter2'],
   [CANVAS, 'hedge dump_sofa dump_mattress awning umbrella beach_umbrella sunbed'],
@@ -105,7 +105,14 @@ function unwrap(name,g,finish) {
         if(name==='hedge' && left>-.51 && left<-.49) s=1-s;
         row=.5+(high-v(k)-h*.5)*density;
       }
-      if(water){
+      if(tile===DOOR){
+        uv.setXY(k,(16+103*s)/1024,1-(272+224*t)/HEIGHT);
+      } else if(name==='umbrella' && !top && low>2 && high<2.44){
+        // Wrap the pattern continuously around each sloping valance.
+        const along=side?p.getZ(k):p.getX(k);
+        const down=p.getY(k)<2.32;
+        uv.setXY(k,(238-(down?20:0))/1024,1-(384+80*along)/HEIGHT);
+      } else if(water){
         // Both pools share concentric ripples in the horizontal plane.
         const radius=p.getY(i)>1 ? .46 : 1.25;
         uv.setXY(k,(953+48*p.getX(k)/radius)/1024,1-(322+48*p.getZ(k)/radius)/HEIGHT);
@@ -158,7 +165,7 @@ export function furnitureMap() {
   ctx.fillStyle='#b9b9b9';ctx.fillRect(0,0,1,1);
   const map=new THREE.Texture(canvas);
   map.needsUpdate=true;
-  new THREE.ImageLoader().load(assetUrl('textures/detail/furniture-v6.webp'),image=>{
+  new THREE.ImageLoader().load(assetUrl('textures/detail/furniture-v7.webp'),image=>{
     map.image=image;map.needsUpdate=true;
   });
   sharedMap=map;
@@ -201,10 +208,11 @@ export function finishFurniture(models) {
 
 // The markets draw intact tables and split them into separate wrecks.
 // Keep the same face UVs on both, using the existing linear furniture atlas.
-export const marketTiles = { WOOD, PAINT, CRATE, CANVAS, LEAF, FRUIT, BASKET, STONE,
+export const marketTiles = { HEM:32, WOOD, PAINT, CRATE, CANVAS, LEAF, FRUIT, BASKET, STONE,
   SILVER:16, RED:17, SWORDFISH:18, CUTS:19, SALAMI:20, CHEESE:21, RIND:22, BOARD:23 };
 export function marketUV(out,tile,s,t) {
-  if(tile>=16) out.push(((tile-16)*128+8+112*s)/1024,1-(648+48*t)/HEIGHT);
+  if(tile>=32) out.push((151+29*(tile-32)-20*t)/1024,1-(272+224*s)/HEIGHT);
+  else if(tile>=16) out.push(((tile-16)*128+8+112*s)/1024,1-(648+48*t)/HEIGHT);
   else if(tile>=LEAF) out.push(((tile-LEAF)*128+8+112*s)/1024,1-(520+112*t)/HEIGHT);
   else out.push(((tile%4)*256+16+224*s)/1024,1-((tile>>2)*256+16+224*t)/HEIGHT);
 }

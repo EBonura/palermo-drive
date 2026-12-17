@@ -17,6 +17,7 @@ import { distanceMesh, vehicleTier, vehicleSpan, budgets } from '../vehicles/det
 import * as THREE from 'three';
 import { activePools } from './active-pools.js';
 import { headingCache } from './heading-cache.js';
+import { yieldAtTie, busPassWindow, crossingGap } from './priority.js';
 import { driverGrid, GRID_MIN } from './driver-grid.js';
 import { shadowReach, trafficView } from './shadow-view.js';
 import { proj, freeCanvas, weldModel } from '../core/core.js';
@@ -648,7 +649,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (oe.rank > e.rank) { v.why2 = o; return true; }
       if (oe.rank === e.rank) { // first come first served, the right-hand rule breaks ties
         const d = (remO / Math.max(o.v, 2.5) - o.wait) - (rem / Math.max(v.v, 2.5) - v.wait);
-        if (d < -0.4 || (d < 0.4 && (rightDot < -0.35 ? (oe.dx * e.rx + oe.dz * e.rz > -0.35 || o.id < v.id) : o.id < v.id && rightDot < 0.35))) { v.why2 = o; return true; }
+        if (yieldAtTie(d, rightDot, v.id, o.id)) { v.why2 = o; return true; }
       }
     }
     return false;
@@ -724,6 +725,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (!add) break;
       set.push(add); take(add);
     }
+    if (!busPassWindow(set, front - tv, ty.L)) return otNo('departing');
     if (front + ty.L + 4 > lim) return otNo('junction');
     if (back - tv - L2 < 1.2 && !roomBehind(v)) return otNo('close');
     // which side: the oncoming lane on a two-way road, either on a one-way road; on the asphalt with a margin from the kerb
@@ -893,7 +895,17 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     v0 = Math.max(v0, 0.6);
     if (v.hold2) { v.acc = v.hold2 === 2 ? -Math.min(b * 2.2, sp * 4 + 1) : -clamp(sp * 1.1 + 0.6, 0, 4.5); return; } // double-parked (src/traffic/gags.js): 1 pulling up, 2 stopped
     if (v.stopT > 0) { v.acc = -Math.min(b * 2.2, sp * 4 + 1); return; }
-    if (v.dwell > 0) { v.dwell -= dt; if (v.dwell <= 0) v.si++; v.acc = -Math.min(b * 2.2, sp * 4 + 1); return; }
+    if (v.dwell > 0) {
+      v.dwell -= dt;
+      if (v.dwell <= 0) {
+        // A pass may still be underway if a driver slowed mid-manoeuvre.
+        // Let them merge first, with a bounded extension for stalled traffic.
+        const limit = v.departLimit;
+        if (time < limit && vs.some(o => o.ot?.com && o.ot.o.includes(v))) v.dwell = 0.25;
+        else v.si++;
+      }
+      v.acc = -Math.min(b * 2.2, sp * 4 + 1); return;
+    }
 
     leader.minI = 0; leader.minGap = 1e9; leader.blocker = null;
     let exitSpace = 1e9;
@@ -980,6 +992,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (psh !== 0 && !e0.ow) psh = Math.max(psh, ty.W / 2 + 0.1 - (laneOff(e0, v) + v.lat));   // a two-way road: keep to its own half, the oncoming traffic needs the other
     }
     if (v.pav && psh !== 0) { v.pavO = 0; v.pavNext = time + 6; v.pav = false; }   // a parked car in the way on the pavement: the road's way round it, and the pavement again later
+    if (v.amb && (v.pav || e0.ped)) v.walkHold = false;
     if (v.amb && !v.reckless && (v.pav || e0.ped) && time >= v.walkNo) {   // people on foot ahead, on the pavement or in a pedestrian street: the crowd does not step aside for a rider, so the rider goes round them where the pavement has room, else slows
       const half = ty.W / 2 + 0.3, len = 2 + sp * 1.2;
       const lc = (v.x - NX[e0.a]) * e0.rx + (v.z - NZ[e0.a]) * e0.rz, sh = v.pav ? (v.pavD || v.pavO) - lc : 0;   // (the strip is asked along the line it is following)
@@ -993,6 +1006,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
           if (v.stuck > 2) { v.walkNo = time + 4; v.pavO = 0; v.pavNext = time + 8; }   // held up too long: down to the road, or on through slowly where there is no road to go to
         }
       }
+    } else if (!(v.amb && e0.ped)) {
+      const gap = crossingGap(v, e0, peds, fx, fz, stepN);
+      if (gap < Infinity) interact(leader, ty, sp, sab, ot, gap, 0, null);
     }
     // junction: hold at the stop line when someone has priority, the light is red or the exit is blocked
     let hold = false;
@@ -1034,7 +1050,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
             // Brake comfortably from the approach, then let the normal
             // car-following controller position the door at the pole.
             v0 = Math.min(v0, Math.sqrt(3.2 * Math.max(0, gap-ty.s0)) + .65);
-            interact(leader, ty, sp, sab, ot, gap, 0, null); if (sp < 0.4 && gap < 4) { v.dwell = 6 + Math.random() * 6; dispatchEvent(new CustomEvent('pd-bus-stop', { detail: { x: v.x, z: v.z, h: v.h, t: v.dwell } })); } }   // the people at the stop get on (src/streetlife/pedestrians.js)
+            interact(leader, ty, sp, sab, ot, gap, 0, null); if (sp < 0.4 && gap < 4) { v.dwell = 6 + Math.random() * 6; v.departLimit = time + v.dwell + 3; dispatchEvent(new CustomEvent('pd-bus-stop', { detail: { x: v.x, z: v.z, h: v.h, t: v.dwell } })); } }   // the people at the stop get on (src/streetlife/pedestrians.js)
           break;
         }
         d0 = k === 0 ? rem : d0 + route[k].len; // distance to the start of route[k + 1]
@@ -1054,7 +1070,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const fo = v.filtO;
       if (fo) {
         if ((fo.x - v.x) * fx + (fo.z - v.z) * fz < -(fo.ty.L / 2 + 1.5) || fo.dead) { v.filtO = null; v.latT = 0; }
-      } else if (blocker && blocker !== 'player' && !blocker.ty.scooter && minGap < 12 && blocker.v < 0.65 * v0 && e0.w >= 6) {
+      } else if (!lit && !hold && !v.walkHold && blocker && blocker !== 'player' && !blocker.ty.scooter &&
+                 !(blocker.dwell > 0) && minGap < 12 && blocker.v < 0.65 * v0 && e0.w >= 6 &&
+                 rem > minGap + blocker.ty.L + ty.L + NBOX[e0.b] + 3) {
         const off = laneOff(e0, v), half = e0.w / 2 - 0.5;
         let want = 0;
         if (Math.abs(off + 1.75) < half && (e0.ow || e0.w >= 8)) want = 1.75;
@@ -1068,7 +1086,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (!stepOt(v, p)) v.ot = null;
       else if (p.ph === 0) v0 = 0.6;
       else { v.filtO = null; v.latT = p.ph === 1 ? clamp(p.lat - laneOff(e0, v), -5, 5) : 0; if (p.ph === 1) v0 = Math.min(v0, p.vmax); }
-    } else if (blocker && minGap < 9 && sp < 1 && !hold && !lit && !v.cop && !v.hold2 && !v.dp && !v.filtO && !e0.br && e0.oneLane === undefined && stopped(blocker)) {
+    } else if (!v.walkHold && blocker && minGap < 9 && sp < 1 && !hold && !lit && !v.cop && !v.hold2 && !v.dp && !v.filtO && !e0.br && e0.oneLane === undefined && stopped(blocker)) {
       v.otW = (v.otW || 0) + dt;   // the beat: 1.2 to 2.8 s, longer behind a double-parker (time for the quarrel of src/traffic/gags.js)
       if (v.otW > 1.2 + (v.id % 5) * 0.4 + (blocker.dp ? 3.5 : 0) && time >= (v.otNext || 0)) {
         v.otNext = time + 0.6;

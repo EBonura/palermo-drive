@@ -7,23 +7,32 @@ export function createFanGrid(cells, empty) {
   const heights = new Float32Array(width * width).fill(empty);
   const sources = new Array(9).fill(null);
   const clear = new Uint8Array(width * width), cache = new WeakMap();
-  const blank = clearRadii(null, cells, empty);
+  const blank = { highest: empty, clear: clearRadii(null, cells, empty) };
+  const tops = new Float32Array(9).fill(empty);
+  const grid = { heights, clear, width, update, highest: empty, version: 0 };
   function update(grids, key, left, top) {
     for (let z = 0; z < 3; z++) for (let x = 0; x < 3; x++) {
       const slot = 3 * z + x, src = grids.get(key(left + x, top + z));
       if (src === sources[slot]) continue;
       sources[slot] = src;
-      let radii = src ? cache.get(src) : blank;
-      if (!radii) cache.set(src, radii = clearRadii(src, cells, empty));
+      grid.version++;
+      let tile = src ? cache.get(src) : blank;
+      if (!tile) {
+        let highest = empty;
+        for (let i = 0; i < src.length; i++) if (src[i] > highest) highest = src[i];
+        cache.set(src, tile = { highest, clear: clearRadii(src, cells, empty) });
+      }
+      tops[slot] = tile.highest;
+      grid.highest = Math.max(...tops);
       let dest = cells * (z * width + x);
       for (let i = 0; i < cells * cells; i += cells, dest += width) {
         if (!src) heights.fill(empty, dest, dest + cells);
         else heights.set(src.subarray(i, i + cells), dest);
-        clear.set(radii.subarray(i, i + cells), dest);
+        clear.set(tile.clear.subarray(i, i + cells), dest);
       }
     }
   }
-  return { heights, clear, width, update };
+  return grid;
 }
 
 // Chessboard distance to the nearest occupied cell, counting the outside

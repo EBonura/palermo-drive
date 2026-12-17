@@ -59,6 +59,18 @@ export const TEX = {
         const patch = Math.random() < 0.04, v = rnd(-13, 13), c = patch ? [101, 100, 96] : [131 + rnd(-3, 5), 129, 121];
         g.fillStyle = `rgb(${c.map(q => Math.round(q + v))})`; g.fillRect(x0 + 1.5, j * h + 1.5, x1 - x0 - 3, h - 3);
         if (!patch && Math.random() < 0.3) { g.fillStyle = `rgba(60,58,52,${rnd(0.08, 0.2)})`; g.fillRect(x0 + 1.5, j * h + 1.5, x1 - x0 - 3, h - 3); }   // a slab weathered darker
+        // Worn bevel and chipped corners confined to paving stones.
+        if (!patch) {
+          const l = x0 + 2, t = j * h + 2, w = x1 - x0 - 4;
+          g.fillStyle = '#fff5d92e';
+          g.fillRect(l, t, w, 2); g.fillRect(l, t, 2, h - 4);
+          g.fillStyle = '#28282138';
+          g.fillRect(l, t + h - 6, w, 2); g.fillRect(l + w - 2, t, 2, h - 4);
+          if ((x1 | 0) % 3 === j % 3) {
+            g.fillStyle = '#55554f';
+            g.beginPath(); g.moveTo(l, t); g.lineTo(l + 9, t); g.lineTo(l, t + 6); g.fill();
+          }
+        }
         x0 = x1;
       }
     }

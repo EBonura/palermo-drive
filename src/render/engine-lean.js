@@ -496,7 +496,20 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   // Resolve its three offsets once per camera instead of branching per box.
   const side = new Float64Array(4 * 4), corner = new Uint8Array(4 * 4);
   const horizontal = new Float64Array(4);
+  // Reuse wall rays only when every camera input and all nine immutable
+  // height tiles still match. Objects are still tested anew on every frame.
+  const lastProjection = new THREE.Matrix4(), lastWorld = new THREE.Matrix4();
+  let lastGrid = -1, treeReady = false;
   function setupFan(cam) {
+    const left = Math.floor(cam.matrixWorld.elements[12] / T) - 1;
+    const north = Math.floor(cam.matrixWorld.elements[14] / T) - 1;
+    fanGrid.update(grids, key, left, north);
+    if (lastGrid === fanGrid.version && lastWorld.equals(cam.matrixWorld) &&
+        lastProjection.equals(cam.projectionMatrix)) return;
+    lastWorld.copy(cam.matrixWorld);
+    lastProjection.copy(cam.projectionMatrix);
+    lastGrid = fanGrid.version;
+    treeReady = false;
     viewPlanes.setFromProjectionMatrix(viewClip.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (let i = 0; i < 4; i++) {
       const p = viewPlanes.planes[i], n = p.normal, k = i * 4;
@@ -521,19 +534,18 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     X = mx * 1.02;
     _nT.crossVectors(topB, topA); _nB.crossVectors(botA, botB);   // the top and bottom planes of the view, through the eye. On a plane the slope along a horizontal direction is a straight sum, so it is known ray by ray
     const nearlyFlat = Math.abs(_nT.y) < 1e-4 * _nT.length() || Math.abs(_nB.y) < 1e-4 * _nB.length();
-    const left = Math.floor(camX / T) - 1, north = Math.floor(camZ / T) - 1;
-    fanGrid.update(grids, key, left, north);
-    castFan(fanGrid.heights, fanGrid.clear, fanGrid.width, left * T, north * T, camX, camY, camZ, X, fx, fz, nearlyFlat);
+    castFan(fanGrid.heights, fanGrid.clear, fanGrid.width, left * T, north * T, camX, camY, camZ, X, fx, fz, nearlyFlat, fanGrid.highest);
   }
   // Keep the camera numbers local to the inner loop. WebKit can optimise
   // this independently of the matrix and grid setup, even on a moving view.
-  function castFan(heights, clear, width, x0, z0, camX, camY, camZ, X, fx, fz, nearlyFlat) {
+  function castFan(heights, clear, width, x0, z0, camX, camY, camZ, X, fx, fz, nearlyFlat, highest = Infinity) {
     let steps = 0;
     for (let e = 0; e <= RAYS; e++) {
       const sx = -X + 2 * X * e / RAYS, q = 1 / Math.sqrt(1 + sx * sx), dx = (fx - fz * sx) * q, dz = (fz + fx * sx) * q, base = e * REC;
       const top = nearlyFlat ? Infinity : -(_nT.x * dx + _nT.z * dz) / _nT.y + 0.002; sTop[e] = top; sBot[e] = nearlyFlat ? -Infinity : -(_nB.x * dx + _nB.z * dz) / _nB.y - 0.002;
       let n = 0, cur = -Infinity, open = false, step = NEAR_STEP;
-      for (let d = 0; d < MAXR; d += step) {
+      let limit = highest === EMPTY ? 0 : MAXR;
+      for (let d = 0; d < limit; d += step) {
         if (d >= NEAR_R) step = FAR_STEP;
         const x = camX + dx * d, z = camZ + dz * d;
         steps++;
@@ -555,6 +567,9 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
           cur = sl;
           if (n < REC) { recD[base + n] = d + CD; recS[base + n] = sl; n++; } else break;
           if (cur >= top) break;
+          // Beyond this distance even the tallest loaded roof cannot
+          // exceed the recorded slope. Leave the cell diagonal as slack.
+          if (cur > 0) limit = Math.min(limit, (highest - camY) / cur);
         }
       }
       recN[e] = n;
@@ -758,7 +773,8 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       st.grids = grids.size;
       const t2 = performance.now();
       setupFan(cam);
-      useTree = draw.tree && fanOK; if (useTree) buildTree();
+      useTree = draw.tree && fanOK;
+      if (useTree && !treeReady) { buildTree(); treeReady = true; }
       const t3 = performance.now(); st.fanT += t3 - t2;
       flat.length = 0; hiddenNow.length = 0; frameNo++; st.runTris = 0; st.runWhole = 0;
       const trackHidden = api.trackHidden;

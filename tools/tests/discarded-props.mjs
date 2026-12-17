@@ -13,9 +13,9 @@ const bundle=req('esbuild').buildSync({
 const browser=await req('puppeteer-core').launch({executablePath:process.env.PD_CHROME,headless:true,args:['--mute-audio','--use-angle=metal','--enable-gpu']});
 try{
   const p=await browser.newPage();
-  const file=readFileSync('assets/textures/detail/furniture-v6.webp');
+  const file=readFileSync('assets/textures/detail/furniture-v7.webp');
   await p.setRequestInterception(true);
-  p.on('request',r=>r.respond(r.url().endsWith('furniture-v6.webp')?
+  p.on('request',r=>r.respond(r.url().endsWith('furniture-v7.webp')?
     {contentType:'image/webp',body:file}:{contentType:'text/html',body:'<html></html>'}));
   await p.goto('http://localhost/');
   await p.evaluate(()=>{window.PALERMO_DATA={bounds:[-1000,-1000,1000,1000],heights:{}};window.PALERMO_PROPS={}});

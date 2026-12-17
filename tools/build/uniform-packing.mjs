@@ -23,3 +23,29 @@ export function packUniforms(source) {
       else r.push( u );
     }`);
 }
+
+// Three builds a per-material list when a program gets linked or switches
+// variants. Keep parallel references to its uniform wrappers, never their
+// values. Clipping is rewired before the list is rebuilt. Custom materials
+// and compile hooks can replace wrappers directly and retain normal lookup.
+export function bindBuiltinUniforms(source) {
+  const compiled = 'materialProperties.uniforms = parameters.uniforms;';
+  const list = 'materialProperties.uniformsList = WebGLUniforms.seqWithValue( progUniforms.seq, materialProperties.uniforms );';
+  const upload = 'static upload( gl, seq, values, textures ) {';
+  const lookup = 'v = values[ u.id ];';
+  if ([compiled,list,upload,lookup].some(item => source.split(item).length !== 2) ||
+      !source.includes('MeshDepthMaterial,')) {
+    console.warn('Unknown Three upload layout, retaining normal lookup');
+    return source;
+  }
+  return source.replace(compiled, compiled + `
+    materialProperties.pdBind = !material.isShaderMaterial && !material.isNodeMaterial &&
+      !_nodesHandler && material.onBeforeCompile === MeshDepthMaterial.prototype.onBeforeCompile;`)
+    .replace(list, list + `
+      if (materialProperties.pdBind) {
+        const seq = materialProperties.uniformsList;
+        seq.pdRefs = seq.map(u => materialProperties.uniforms[u.id]);
+      }`)
+    .replace(upload, upload + ' const refs = seq.pdRefs;')
+    .replace(lookup, 'v = refs ? refs[i] : values[ u.id ];');
+}

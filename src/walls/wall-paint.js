@@ -286,6 +286,22 @@ const PAINT = {
       for (let k = 0; k < 9; k++) { x += (r() - 0.35) * 26; y += (r() - 0.5) * 34; g.lineTo(x, y); }
       g.stroke();
     }
+    // A small hand-sprayed prickly pear in two inks on the
+    // weathered plaster layer. No extra decal meshes or font dependency.
+    {
+      g.save();
+      g.translate(90 + r() * 320, 384); g.scale(.72,.72);
+      g.rotate(-.12);
+      g.strokeStyle = '#275554b0'; g.lineWidth = 4;
+      for (const [x,y,a] of [[0,0,0],[-16,-24,-.6],[9,-32,.3],[25,-48,.75]]) {
+        g.beginPath(); g.ellipse(x,y,10,18,a,0,Math.PI*2); g.stroke();
+      }
+      g.fillStyle = '#bd3c48be';
+      for (const [x,y] of [[-28,-42],[12,-53],[39,-62]]) {
+        g.beginPath(); g.ellipse(x,y,4,6,.2,0,Math.PI*2); g.fill();
+      }
+      g.restore();
+    }
     g.lineCap = 'butt';
   },
   p(g, r, sx, sy) {   // hoarding: corrugated sheets (2 m wide) on dark posts, bolts and rust runs, a grid of pasted bills, a tag, dirt at the foot; near neutral so the vertex colour is the paint

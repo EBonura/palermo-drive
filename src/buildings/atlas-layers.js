@@ -984,10 +984,24 @@ function pwLaundry(g, r, y, n = 5) {
     const colour = cloth[(r() * cloth.length) | 0], w = 16 + r() * 8, h = 23 + r() * 17;
     g.save(); g.translate(cx, cy); g.rotate((i % 3 - 1) * .09);
     g.fillStyle = 'rgba(48,32,23,.26)'; g.fillRect(5 - w / 2, 6, w, h);
-    g.fillStyle = colour; g.fillRect(-w / 2, 0, w, h);
+    // One rosanero shirt and a striped bath towel among the everyday wash.
+    // Reuse the same seeded draws and the same atlas slots in the worker.
+    const home = i === 1 && y === 112;
+    g.fillStyle = home ? '#e892ab' : colour;
+    g.fillRect(-w / 2, 0, w, h);
     if (i % 2) {
       g.fillRect(-w / 2 - 5, 1, w + 10, h * .3);
       g.fillStyle = 'rgba(34,23,17,.48)'; g.beginPath(); g.arc(0, 0, 4, 0, Math.PI); g.fill();
+    }
+    if (home) {
+      g.fillStyle = '#29232c';
+      g.fillRect(-w / 2 - 5, h * .3, 5, 2);
+      g.fillRect(w / 2, h * .3, 5, 2);
+      g.fillRect(-4, 9, 3, 10);
+      g.fillRect(2, 9, 3, 10);
+    } else if (i === 2) {
+      g.fillStyle = '#fff8e580';
+      for (let row = 3; row < h - 2; row += 6) g.fillRect(-w / 2, row, w, 2);
     }
     g.fillStyle = 'rgba(30,24,19,.25)'; g.fillRect(-w / 2 + 4, 0, 3, h);
     g.fillStyle = 'rgba(255,249,220,.4)'; g.fillRect(-w / 2, h - 5, w, 2);

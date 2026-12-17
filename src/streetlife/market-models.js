@@ -201,13 +201,19 @@ function misc() {
   return g;
 }
 const AW = [['#c4281f', '#f4f0e6'], ['#2b7a45', '#f4f0e6'], ['#2a5aa0', '#f4f0e6'], ['#e0a820', '#f4f0e6']];
-function awning(pair) {   // striped canopy, sloping from the back (high) to the front (low), a valance on the front edge
+function awning(pair, hem = null) {   // striped canopy, sloping from the back (high) to the front (low), a valance on the front edge
   const g = new G(), n = 10, W = 2.6, zb = -1.1, yb = 2.6, zf = 0.8, yf = 2.08, ca = C(AW[pair][0]), cb = C(AW[pair][1]);
   g.tile = T.CANVAS;
   for (let i = 0; i < n; i++) {
     const x0 = -W / 2 + W * i / n, x1 = -W / 2 + W * (i + 1) / n, c = i % 2 ? cb : ca;
     g.face(c, [[x0, yb, zb], [x1, yb, zb], [x1, yf, zf], [x0, yf, zf]], 1);
-    g.face(c, [[x0, yf, zf], [x1, yf, zf], [x1, yf - 0.22, zf + 0.02], [x0, yf - 0.22, zf + 0.02]], 0.82);
+    if (hem === null) g.face(c, [[x0, yf, zf], [x1, yf, zf], [x1, yf - 0.22, zf + 0.02], [x0, yf - 0.22, zf + 0.02]], 0.82);
+  }
+  if (hem !== null) {
+    // One continuous printed strip in place of ten slats. The lamps sit in front.
+    g.tile = T.HEM + hem;
+    g.face(WHITE, [[-1.3,yf,zf],[1.3,yf,zf],[1.3,yf-.24,zf-.02],[-1.3,yf-.24,zf-.02]]);
+    g.tile = T.CANVAS;
   }
   g.face(ca, [[-W / 2, yb, zb], [-W / 2, yf, zf], [-W / 2, yb - 0.3, zb]], 0.6); g.face(ca, [[W / 2, yb, zb], [W / 2, yb - 0.3, zb], [W / 2, yf, zf]], 0.6);
   return g.geo();
@@ -231,6 +237,16 @@ function crates() {   // a pile of empty and full crates on the ground beside th
   for (const [x, z, n] of [[0, 0, 3], [0.62, 0.05, 2]]) for (let k = 0; k < n; k++) { g.box(x - 0.28, k * 0.2, z - 0.2, x + 0.28, k * 0.2 + 0.19, z + 0.2, k % 2 ? c2 : c1); }
   g.heap(0.34, -0.15, 0.9, 0.25, 0.4, 0.5, C('#e8841a'), 0.85);
   return g.geo();
+}
+
+// A minority of awnings carry the market name. Use each market's existing
+// striped instance batch so the sign comes away with the stall on impact.
+export function marketCloth(id, aw) {
+  const hem = { ballaro:0, vucciria:1, capo:2 }[id];
+  if (hem == null) return aw;
+  const local = aw.slice();
+  local[1] = awning([0,2,1][hem], hem);
+  return local;
 }
 
 export function marketModels() {

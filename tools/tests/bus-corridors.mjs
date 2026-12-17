@@ -1,3 +1,4 @@
+import { blocksThroughRoad } from '../../src/props/parking-clearance.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -52,9 +53,9 @@ const context = {
   S: { signage: { busCorridors: records,
     cycleCorridors: [{ k: 'cycle', p: [25, 8, 90, 8, 90, 9.5, 25, 9.5] }],
     laneMarks: [{ k: 'cycle', x: 120, z: 8, dx: 1, dz: 0 }] } }, SIGNAGE_BAYS: false,
-  parkingLaneTest, reservedCorridors, carIntersectsReservedCorridors, SPECS: { van: { L: 4.45, W: 1.82 } },
+  parkingLaneTest, reservedCorridors, carIntersectsReservedCorridors, SPECS: { van: { L: 4.45, W: 1.82, c: [[0, 0, 0.91]] } },
   zebraFootprints: [], nearbyBays: [], reservedBayFootprints: [], mappedSignPosts: [],
-  road: () => true, nearWall: () => false, occHit: () => false, occAdd: () => {},
+  blocksThroughRoad, nearRoad: () => false, road: () => true, nearWall: () => false, wallWithin: () => false, occHit: () => false, occAdd: () => {},
   groundY: () => 0, put: () => {}, carCount: 0,
 };
 vm.createContext(context);

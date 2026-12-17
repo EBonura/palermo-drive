@@ -55,12 +55,30 @@ for(let tile=0;tile<8;tile++){
       svg+='<path d="M'+x+' '+y+'l'+(2+rand()*19)+' '+(rand()*6-3)+'" stroke="'+(rand()<.5?'#fff':'#37261a')+'" stroke-opacity=".4" stroke-width=".7"/>';
     }
   }
-  if(tile===4){ // utility cabinet
+  if(tile===4){ // utility cabinet, narrow in world space. Keep the other half for printed canvas.
+    svg='<g transform="scale(.46 1)">'+svg;
     rect(183,106,20,24,'#555654',4);rect(186,107,14,20,'#dddcd7',4);rect(191,112,4,11,'#161918',2);
     for(const y of [23,184]){rect(1,y,10,17,'#535557');rect(3,y,6,16,'#e9e7e1')}
     svg+='<g transform="translate(57 85) scale(1 .45)"><path d="M0 -32L37 30H-37Z" fill="#ffbe19" stroke="#151819" stroke-width="5"/><path d="M3 -19L-13 6H0L-5 24L13 -3H1Z" fill="#17191a"/></g>';
     rect(25,108,65,10,'#f6f5eb');
     for(let x=30;x<86;x+=3)rect(x,110,rand()*2,6,'#131516');
+    svg+='</g>';
+    rect(109,-6,122,236,'#b9b9b9');
+    // Four upright strips. Top to bottom on the atlas runs left to right on the cloth.
+    const hems=[['BALLARÒ','#680909'],['VUCCIRIA','#031b3a'],['CAPO','#073318'],['','#b8b3a4']];
+    hems.forEach(([name,ink],i)=>{
+      svg+='<g transform="translate('+(135+29*i)+' 0) rotate(90)">';
+      const light=name?'#fce69e':'#2a2724',gold=name?'#f99d0d':'#494742';
+      rect(-2,-2,228,24,ink);
+      for(const y of [1,18])rect(0,y,224,1,gold);
+      for(let u=12;u<224;u+=20){
+        if(name&&Math.abs(u-112)<60)continue;
+        svg+='<path d="M'+u+' 3l9 7-9 7-9-7Z" fill="'+gold+'"/>';
+        rect(u-3,7,6,6,light,3);rect(u-1.5,8.5,3,3,ink,1.5);
+      }
+      if(name)svg+='<text x="112" y="15.5" fill="'+light+'" font-family="sans-serif" font-weight="bold" font-size="14" letter-spacing="2" text-anchor="middle">'+name+'</text>';
+      svg+='</g>';
+    });
   }
   if(tile===5){
     // Two 1:2 bus boards use the left half. Preserve the 8px gutter
@@ -321,4 +339,4 @@ for (let tile=0;tile<8;tile++) {
   const input=await sharp(data,{raw:{width:128,height:64,channels:3}}).png().toBuffer();
   images.push({input,top:704,left:tile*128});
 }
-await sharp({create:{width:1024,height:768,channels:3,background:'#b9b9b9'}}).composite(images).webp({quality:87}).toFile('assets/textures/detail/furniture-v6.webp');
+await sharp({create:{width:1024,height:768,channels:3,background:'#b9b9b9'}}).composite(images).webp({quality:87}).toFile('assets/textures/detail/furniture-v7.webp');

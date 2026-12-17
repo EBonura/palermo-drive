@@ -32,7 +32,7 @@ for (const density of [0,.002,.03,.35,1]) {
     const x=i<4?500:500+500*random(),z=i<4?996:500+500*random();
     const args=[grid.width,0,0,x,random()*70,z,0.5+random()*2,Math.sin(angle),Math.cos(angle),true];
     unskipped+=reference.castFan(grid.heights,none,...args);
-    skipped+=fast.castFan(grid.heights,grid.clear,...args);
+    skipped+=fast.castFan(grid.heights,grid.clear,...args,grid.highest);
     assert.deepEqual(fast.recN,reference.recN);
     assert.deepEqual(fast.recD,reference.recD);
     assert.deepEqual(fast.recS,reference.recS);
