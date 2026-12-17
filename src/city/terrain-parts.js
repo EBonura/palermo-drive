@@ -8,6 +8,17 @@ function layout(n, pos, idx) {
   const ids = new Uint8Array(side * side), sizes = new Int32Array(side * side);
   const parts = new Uint8Array(idx.length / 3);
   let used = 0;
+  // Keep each eight-box rejection group local. Walk two rows at a
+  // time, reversing every second pair so a run can cross the seam.
+  // Edge skirts are still appended in source order.
+  if (n === 201) {
+    for (let z = 0; z < 10; z += 2) for (let i = 0; i < 10; i++) {
+      const x = z & 2 ? 9 - i : i;
+      const key = x * side + z;
+      ids[key + (i & 1)] = ++used;
+      ids[key + 1 - (i & 1)] = ++used;
+    }
+  }
   const x0 = pos[0], z0 = pos[2];
   for (let i = 0; i < idx.length; i += 3) {
     const a = idx[i]*3, b = idx[i+1]*3, c = idx[i+2]*3;

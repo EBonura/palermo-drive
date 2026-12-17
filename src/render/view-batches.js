@@ -14,9 +14,9 @@ function poolFor(o) {
   // Account for sway and leaf flutter before instance scaling (tree-detail.js).
   if (tree) half.addScalar(0.1);
   const vehicle = !!o.userData.viewVehicle;
-  // Distant citrus and scrub cells along Viale Regione can contain hundreds
-  // of 16–34 triangle plants. Keep only tiny cards contiguous.
-  const detailed = vehicle || (tree && (g.index || g.attributes.position).count >= 16 * 3);
+  // The 90–199 triangle models include most distant broadleaf crowns.
+  // Cull those individually but keep tiny plane cards and scrub contiguous.
+  const detailed = vehicle || (tree && (g.index || g.attributes.position).count >= 90 * 3);
   // The corners of a rotated box can project well beyond the crown.
   // Bound the same vertices by a vertical cylinder as well.
   let radius = 0;

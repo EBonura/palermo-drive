@@ -54,7 +54,14 @@ for (const n of [51, 101, 201]) {
     }
     assert.equal(r.start.length, parts.size);
     let offset = 0, part = 0;
-    for (const group of parts.values()) {
+    // Dense tiles traverse paired rows. Match each emitted part to its
+    // source cell independently, requiring every cell exactly once.
+    while (part < r.start.length) {
+      const [a,b,c] = r.idx.subarray(offset, offset+3);
+      const cell = k => Math.floor((pos[a*3+k]+pos[b*3+k]+pos[c*3+k])/(n === 201 ? 150 : 300));
+      const key = [cell(0),cell(2)].join(',');
+      const group = parts.get(key);
+      assert.ok(parts.delete(key));
       assert.equal(r.start[part], offset);
       assert.equal(r.count[part], group.length);
       const emitted = r.idx.subarray(offset, offset + group.length);
