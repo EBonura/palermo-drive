@@ -11,7 +11,7 @@ function fixture(kind) {
     setXYZ(i,x,y,z){this.array.set([x,y,z],3*i)},
     addUpdateRange(offset,count){assert.deepEqual([offset,count],[0,6])}
   };
-  const geometry={attributes:{position:attr}, index:{array:new Uint16Array([0,1,0,1,2])}};
+  const geometry={attributes:{position:attr}, partIndex:new Uint16Array([0,1,0,1,2]), index:{array:new Uint16Array([2,1,0,1,0])}};
   f.ranges.push({geometry,start:0,count:kind==='cabin'?4:2,indexed:kind==='cabin'});
   return {f,s,attr};
 }

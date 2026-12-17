@@ -146,7 +146,8 @@ function mesh(name, k, geos, cell = '') {
   // buffers to floats just to weld their unique, flat-shaded corners.
   const ready = geos.length === 1 && geos[0].packedGeometry;
   const merged = ready || mergeParts(geos);
-  if (geos[0].breakable) {
+  const dynamic = geos[0].breakable;
+  if (dynamic) {
     let start = 0;
     for (const part of geos) {
       part.breakable.ranges.push({geometry:merged, start, count:part.count, indexed:true});
@@ -156,6 +157,8 @@ function mesh(name, k, geos, cell = '') {
   const m = new THREE.Mesh(merged, getMat(k));
   m.castShadow = !DEFS[k].opts.noShadow; m.receiveShadow = true; m.name = name + ':' + k + cell;
   if (!ready) { if (LATER) JOBS.push(weldSteps(merged)); else weld(merged); }
+  // Visibility sorting changes triangle order. Keep the original ranges for impacts.
+  if (dynamic) afterWeld(() => { merged.partIndex = merged.index.array.slice(); });
   return m;
 }
 

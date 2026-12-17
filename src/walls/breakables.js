@@ -18,7 +18,7 @@ export function edge(f, x, z, X, Z, h) {
 
 function capture({geometry, start, count, indexed}) {
   const attr = geometry.attributes.position;
-  const ids = indexed ? [...new Set(geometry.index.array.subarray(start, start+count))] : null;
+  const ids = indexed ? [...new Set(geometry.partIndex.subarray(start, start+count))] : null;
   const n = ids ? ids.length : count;
   const original = new Float32Array(n*3);
   let lo = Infinity, hi = -1;
