@@ -186,7 +186,7 @@ export function viewBatches(test, outsideVehicle, outsideCrown) {
       const { sources } = pool, first = sources[0], g = first.geometry;
       // Keep cheap tree models contiguous. Cull detailed trees and parked
       // vehicles against the view planes and the building depth fan.
-      const wholeCell = pool.tree && (wholeTrees || !pool.detailed || !outsideVehicle);
+      const wholeCell = first.userData.wholeProp || (pool.tree && (wholeTrees || !pool.detailed || !outsideVehicle));
       const reject = pool.detailed && outsideVehicle ? outsideVehicle : test;
       const levels = camera && first.userData.streetLevels;
       let n = 0, total = 0;
@@ -272,7 +272,7 @@ export function viewBatches(test, outsideVehicle, outsideCrown) {
       pool.wholeCell = wholeCell;
     }
     let dirtyStart = n, dirtyEnd = 0, paintStart = n, paintEnd = 0, wheelStart = n, wheelEnd = 0;
-    // A tree cell is already culled and faded as a unit. Copy contiguous
+    // Small props and distant trees are culled and faded as a unit. Copy contiguous
     // cells only when a source changes or moves within the packed draw.
     if (wholeCell) {
       let offset = 0;

@@ -1,4 +1,4 @@
-// tools/release/withbrowser.sh node tools/tests/building-worker.mjs [site directory] [x,z,heading]
+// tools/release/withbrowser.sh node tools/tests/building-worker.mjs [site directory or staging URL] [x,z,heading]
 // The lean renderer normally reorders triangle runs after upload. Disable
 // just that engine here so the original index buffers can be compared verbatim.
 import assert from 'node:assert/strict';
@@ -13,32 +13,45 @@ const key = (Math.floor(x/500)+200)*1000+Math.floor(z/500)+200;
 const browser = await puppeteer.launch({
   executablePath: process.env.PD_CHROME, args: ['--mute-audio','--use-angle=metal','--enable-gpu'],
 });
-const {server,port} = await startServer(resolve(process.argv[2] || '.'),'');
+const staging = process.argv[2] === 'https://stg.palermo-drive.it';
+const localServer = staging ? null : await startServer(resolve(process.argv[2] || '.'),'');
+const root = staging ? process.argv[2] : 'http://127.0.0.1:'+localServer.port;
 async function run(mode) {
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.setViewport({width:844,height:390,deviceScaleFactor:2,isMobile:true,hasTouch:true});
   await page.evaluateOnNewDocument(failTransfer => {
-    const stats = window.planStats = {sent:0, received:0, failed:0};
+    const counters = () => ({sent:0, received:0, failed:0});
+    const jobs = window.buildingStats = {buildingPlan:counters(), buildingMesh:{...counters(), vertices:0, triangles:0}};
     const post = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function (msg, ...args) {
-      if (msg?.name === 'buildingPlan') {
+      if (msg?.name === 'buildingPlan' || msg?.name === 'buildingMesh') {
+        const stats = jobs[msg.name];
         stats.sent++;
-        if (failTransfer) throw new DOMException('Forced transfer failure', 'DataCloneError');
+        if (msg.name===failTransfer) throw new DOMException('Forced transfer failure', 'DataCloneError');
         const reply = event => {
           if (event.data.id !== msg.id) return;
-          this.removeEventListener('message', reply);
-          if (event.data.error) stats.failed++;
-          else stats.received++;
+          this.removeEventListener('message', reply, true);
+          if (event.data.error) { stats.failed++; return; }
+          stats.received++;
+          if (msg.name==='buildingMesh') {
+            const {P,N,C,U,L,I} = event.data.value;
+            if (!(L instanceof Uint8Array || L instanceof Float32Array) || ![P,N,C,U].every(a=>a instanceof Float32Array) ||
+                !(I instanceof Uint16Array || I instanceof Uint32Array) ||
+                P.length !== L.length*3 || C.length !== P.length || N.length !== P.length ||
+                U.length !== L.length*2 || I.length%3) throw Error('Malformed mesh worker reply');
+            stats.vertices += P.length/3;
+            stats.triangles += I.length/3;
+          }
         };
-        this.addEventListener('message', reply);
+        this.addEventListener('message', reply, true);
       }
       return post.call(this,msg,...args);
     };
-  }, mode==='failure');
-  const url = 'http://127.0.0.1:'+port+'/?debug&play&help=0&p2p=off&cloud=off&keepgeo&engine=off&time=13&at='+at;
-  await page.goto(url+(mode==='local'?'&localbuildings':''),{waitUntil:'domcontentloaded'});
+  }, mode);
+  const url = root+'/?debug&play&help=0&p2p=off&cloud=off&keepgeo&engine=off&time=13&at='+at;
+  await page.goto(url+(mode==='local'?'&localbuildings&localmesh':''),{waitUntil:'domcontentloaded'});
   await page.waitForFunction(k=>{
     const t = window.game?.world?.tiles?.get(k);
     return t?.parts.bldFull && t.parts.bldDet && !t.fade;
@@ -57,12 +70,12 @@ async function run(mode) {
         hashes.push(Promise.all(Object.keys(attrs).sort().map(async id=>{
           const a = attrs[id];
           const hash = await crypto.subtle.digest('SHA-256', a.array);
-          return [id,a.count,a.itemSize,Array.from(new Uint32Array(hash))];
+          return [id,a.count,a.itemSize,a.normalized,a.array.constructor.name,Array.from(new Uint32Array(hash))];
         })));
       });
       parts[name] = await Promise.all(hashes);
     }
-    return {id:tile.id,parts,stats:window.planStats};
+    return {id:tile.id,parts,stats:window.buildingStats};
   }, key);
   await page.close();
   assert.deepEqual(errors,[]);
@@ -71,13 +84,21 @@ async function run(mode) {
 }
 try {
   const local = await run('local');
-  assert.equal(local.stats.sent,0);
-  for (const mode of ['worker','failure']) {
+  for (const task of Object.values(local.stats)) assert.equal(task.sent,0);
+  // Fail each stage independently. A failed survey should not disable
+  // mesh workers, and a failed mesh transfer should retain the survey.
+  for (const mode of ['worker','buildingPlan','buildingMesh']) {
     const worker = await run(mode);
-    assert.ok(worker.stats.sent>0,'no buildingPlan attempts');
-    assert.equal(worker.stats.failed,0);
-    if (mode==='worker') assert.ok(worker.stats.received>0,'no completed buildingPlan worker messages');
-    else assert.equal(worker.stats.received,0);
+    for (const [name,stats] of Object.entries(worker.stats)) {
+      assert.ok(stats.sent>0,'no '+name+' attempts');
+      assert.equal(stats.failed,0);
+      if (mode===name) assert.equal(stats.received,0);
+      else assert.ok(stats.received>0,'no completed '+name+' worker messages');
+    }
+    if (mode!=='buildingMesh') {
+      assert.ok(worker.stats.buildingMesh.vertices>0 && worker.stats.buildingMesh.triangles>0,
+        'mesh worker returned no vertices or triangles');
+    }
     for (const key of ['bldFull','bldDet']) {
       const a=local.parts[key], b=worker.parts[key];
       assert.ok(a.length>0);
@@ -88,5 +109,5 @@ try {
   console.log('Building base and detail geometry match');
 } finally {
   await browser.close();
-  server.close();
+  localServer?.server.close();
 }

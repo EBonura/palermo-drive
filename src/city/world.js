@@ -344,6 +344,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   const stat = { frames: 0, work: 0, workMax: 0, workSum: 0, hitches: 0, fetched: 0, bytes: 0, built: 0, errors: 0, parseMax: 0 };
 
   // ---------- manifest and far terrain ----------
+  const FAR_TILES = 16;
   const far = { chunks: new Map(), hidden: new Set(), dirty: new Set() };
   let hills = null;
   const url = p => new URL(CFG.base + p, document.baseURI).href;
@@ -405,7 +406,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function buildFar() {
     const pack = !Q.has('terrainfloat');
     const F = M.far, h = Float32Array.from(F.h), s = F.s;
-    const CELLS = 40; // 8 tiles; tile edges land on cell edges because the grid origin and step are multiples of 100 m
+    const CELLS = FAR_TILES * T / s; // tile edges land on cell edges because the grid origin and step are multiples of 100 m
     const H = (i, j) => h[Math.min(F.nz - 1, Math.max(0, j)) * F.nx + Math.min(F.nx - 1, Math.max(0, i))];
     const cs = Math.floor(F.x0 / (CELLS * s)), ce = Math.floor((F.x0 + (F.nx - 1) * s) / (CELLS * s));
     const rs = Math.floor(F.z0 / (CELLS * s)), re = Math.floor((F.z0 + (F.nz - 1) * s) / (CELLS * s));
@@ -446,7 +447,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // Each coarse chunk covers 8 x 8 tiles and contains four complete
   // hill chunks. Coalesce tile and hill changes before uploading the index.
   function markFar(i, j) {
-    const c = far.chunks.get(Math.floor(i / 8) * 1000 + Math.floor(j / 8));
+    const c = far.chunks.get(Math.floor(i / FAR_TILES) * 1000 + Math.floor(j / FAR_TILES));
     if (c) far.dirty.add(c);
   }
   function farUpdate() {

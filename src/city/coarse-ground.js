@@ -1,6 +1,6 @@
 import { tileRuns } from '../render/tile-runs.js';
 
-// The fallback grid has 100 m cells in chunks of at most 40 by 40.
+// The fallback grid has 100 m cells in chunks of at most 80 by 80.
 // Keep the extrema of each kilometre square before upload frees positions.
 // The squares on the manifest boundary may be smaller than a kilometre.
 export function groundBlocks(pos, vx, vz) {

@@ -6,11 +6,12 @@ import { groundBlocks, indexGround } from '../../src/city/coarse-ground.js';
 const F = JSON.parse(readFileSync('world/manifest.json')).far;
 const key = (i,j) => (i+200)*1000+j+200;
 const ox = Math.round(F.x0/F.s), oz = Math.round(F.z0/F.s);
+for (const cells of [40, 80]) {
 let checked = 0;
-for (let x0 = 40*Math.floor(ox/40); x0 < ox+F.nx-1; x0 += 40) {
-  for (let z0 = 40*Math.floor(oz/40); z0 < oz+F.nz-1; z0 += 40) {
+for (let x0 = cells*Math.floor(ox/cells); x0 < ox+F.nx-1; x0 += cells) {
+  for (let z0 = cells*Math.floor(oz/cells); z0 < oz+F.nz-1; z0 += cells) {
     const ci0 = Math.max(x0-ox,0), cj0 = Math.max(z0-oz,0);
-    const vx = Math.min(x0+40-ox,F.nx-1)-ci0+1, vz = Math.min(z0+40-oz,F.nz-1)-cj0+1;
+    const vx = Math.min(x0+cells-ox,F.nx-1)-ci0+1, vz = Math.min(z0+cells-oz,F.nz-1)-cj0+1;
     const pos = new Float32Array(vx*vz*3), idx = new Uint16Array((vx-1)*(vz-1)*6);
     for (let j = 0; j < vz; j++) for (let i = 0; i < vx; i++) {
       pos.set([F.x0+(ci0+i)*F.s,Math.fround(F.h[(cj0+j)*F.nx+ci0+i])-0.6,F.z0+(cj0+j)*F.s],3*(j*vx+i));
@@ -49,3 +50,4 @@ for (let x0 = 40*Math.floor(ox/40); x0 < ox+F.nx-1; x0 += 40) {
   }
 }
 console.log(checked,'coarse cells match the manifest, visibility masks and bounds');
+}

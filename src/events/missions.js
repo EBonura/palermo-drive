@@ -21,6 +21,7 @@ import { setCrest } from '../walls/clearance.js';
 // Speech uses env.shout (src/streetlife/shouts.js). Lines live in assets/missions/lines.js (review copy: lines.md).
 import { lifeFor } from '../streetlife/shouts.js';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SHARE } from '../core/mat-share.js';
 import { DRIVER, VENDOR, VENDOR_SERVE, DESTS, VENDORS, STIGGHIOLA_FAR, POLLANCHE, GRANITA, FAVORITA } from '../../assets/missions/lines.js';
 import { WORLD, hooks } from '../core/core.js';
@@ -300,6 +301,29 @@ function build(env) {
     g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g), P = 0.6;
     g.userData.leanMover = { box: [b.min.x - P, b.min.z - P, b.max.x + P, b.max.z + P, b.max.y + P, b.min.y - P], parts: null };
   };
+  // Only private box/cylinder geometries that remain rigid in the same group.
+  // Leave moving shutters, emissive coals and shadow casters in separate draws.
+  const counterMat = std('#ffffff', 0.9, { vertexColors: true });
+  function joinRigid(g, materials, castShadow, material = materials[0]) {
+    const parts = g.children.filter(m => m.isMesh && !m.isInstancedMesh &&
+      m.castShadow === castShadow && !m.receiveShadow && materials.includes(m.material));
+    if (parts.length < 2) return;
+    const geo = mergeGeometries(parts.map(m => {
+      m.updateMatrix();
+      const geom = m.geometry.applyMatrix4(m.matrix);
+      if (material.vertexColors) {
+        const rgb = new Float32Array(geom.attributes.position.count * 3);
+        for (let i = 0; i < rgb.length; i += 3) m.material.color.toArray(rgb, i);
+        geom.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+      }
+      return geom;
+    }));
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.castShadow = castShadow;
+    g.remove(...parts);
+    for (const m of parts) m.geometry.dispose();
+    g.add(mesh);
+  }
   function buildVendor(o) {
     const pl = place(o);
     const sn = pl.road, side = sideSpot(sn, sn.w / 2 + 1.3);
@@ -346,6 +370,8 @@ function build(env) {
     v.ring = makeBeacon('#ff9d2e', 4.5, { beam: false }); v.ring.set(px + vx0 * 1.7, pz + vz0 * 1.7); v.ring.show(true);
     v.sx = px + vx0 * 1.7; v.sz = pz + vz0 * 1.7;
     v.marker = o.marker || addMarker(px, pz, '#ff7a1a', 4, undefined, 'grill');
+    joinRigid(g, [M.steel], false);
+    joinRigid(g, [M.wood, M.pale, M.green, M.pile], false, counterMat);
     leanBox(g);
     return v;
   }
@@ -416,6 +442,8 @@ function build(env) {
     const v = { o, pl: null, kind: 'granita', x: px, z: pz, gy, g, coal: null, glow: null, cid, cd: 0, ring: null, marker: o.marker || addMarker(px, pz, '#59c9e8', 5, 'triangle', 'granita'), shoutT: rand(2, 8), seed: Math.random() * 10, mkSeller, parts: { shutter, lamp: lampStrip }, vx0, vz0, wl };
     v.sx = px + vx0 * 6.0; v.sz = pz + vz0 * 6.0;   // the stop: the carriageway edge in front of the counter
     v.ring = makeBeacon(o.ring || '#59c9e8', 4.5, { beam: false }); v.ring.set(v.sx, v.sz); v.ring.show(true);
+    joinRigid(g, [MK.wall], true);
+    joinRigid(g, [MK.wall], false);
     leanBox(g);
     return v;
   }

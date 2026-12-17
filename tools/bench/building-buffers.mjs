@@ -1,3 +1,4 @@
+import { FaceWriter, FaceRecords, writeFaces, buildingMeshTask } from '../../src/buildings/building-mesh.js';
 // node tools/bench/building-buffers.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -6,8 +7,8 @@ import { compactIds } from '../../src/render/compact.js';
 
 // Exercise the production writer without starting the map and texture painters.
 const src = readFileSync(new URL('../../src/buildings/buildings.js', import.meta.url), 'utf8');
-const writer = src.slice(src.indexOf('const freeGeometry ='), src.indexOf('class NullGB'));
-const GB = new Function('THREE', 'compactIds', 'sliceOver', writer + '\nreturn GB;')(THREE, compactIds, () => true);
+const writer = src.slice(src.indexOf('class GB extends'), src.indexOf('class NullGB'));
+const GB = new Function('FaceWriter','FaceRecords','THREE', 'compactIds', 'sliceOver', writer + '\nreturn GB;')(FaceWriter, FaceRecords, THREE, compactIds, () => true);
 const col = new THREE.Color(.8, .7, .4);
 function wall(g, x) {
   g.panel(x, 0, x + 1, 0, 0, 3, 1, 1, .5, 1, 0, 1, 3, col);
@@ -58,3 +59,31 @@ for (let pass = 0; pass < 8; pass++) {
 }
 assert.equal(one.attributes.position.getX(65532), 16383);
 console.log('Building buffers passed mixed faces, interleaved growth, mesh isolation and index width checks.');
+
+// Compare both replay modes against the original local writer, including
+// recycled pages, an independent shade normal, and both index widths.
+for (const count of [0, 257, 8192]) {
+  const local = new GB(), recorded = new FaceRecords();
+  for (const g of [local, recorded]) {
+    for (let i=0;i<count;i++) {
+      wall(g,i);
+      g.t(p,q,r,0,-1,0,300,col,[.25,.5,.75]);
+      g.tUp(p,q,r,1,col);
+      g.tDown(p,r,q,2,col);
+      g.t(q,p,r,0,1,0,2,col);
+    }
+  }
+  const reference = finish(local.mesh());
+  const {value,transfer} = buildingMeshTask(structuredClone(recorded.payload()));
+  const fallback = writeFaces(recorded.payload(),()=>true);
+  let step;
+  do { step = fallback.next(); } while (!step.done);
+  for (const mesh of [structuredClone(value,{transfer}),step.value]) {
+    for (const [key, name] of Object.entries({P:'position',N:'normal',U:'uv',C:'color',L:'aLayer'})) {
+      assert.deepEqual(mesh[key],reference.attributes[name].array);
+    }
+    assert.deepEqual(mesh.I,reference.index.array);
+  }
+  recorded.release();
+}
+console.log('Building worker and sliced replay match all six original mesh buffers.');

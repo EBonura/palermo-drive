@@ -29,6 +29,7 @@ import { distanceMesh, vehicleLOD, budgets, vehicleSpan, streetCellTier } from '
 // bucketed into 250 m cells so frustum culling still works.
 import { placeWallsIter } from '../walls/wall-place.js';   // the walls as src/walls/fences.js places them, so the weeds and grime at a wall's foot follow the walls that stand
 import * as THREE from 'three';
+import { markFurniture, intersectsPropCell } from './prop-cell.js';
 import { footBox, FOOT_RADIUS, FOOT_MAX_PUSH } from '../player/foot-collisions.js';
 import { groundY, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas, weldModel } from '../core/core.js';
 import { paintAtlas, paintPoster, COLS as POSTER_COLS, ROWS as POSTER_ROWS, CELL_W, CELL_H, COUNT as POSTERS, DW as POSTER_DW, DH as POSTER_DH } from './adverts.js';   // the thirteen adverts on the billboards
@@ -5505,11 +5506,13 @@ const NEAR_PROPS = 150;  // m: a full tile this close to the focus holds the sta
 let lodT = 0;
 
 function markVehicle(mesh) {
+  if (mesh.count > 1) mesh.intersectsFrustum = intersectsPropCell;
   mesh.userData.viewVehicle = true;
   mesh.userData.viewMaterial = mesh.material;
 }
 
 function markTree(mesh) {
+  if (mesh.count > 1) mesh.intersectsFrustum = intersectsPropCell;
   mesh.material = mesh.geometry.userData.solidTree ? MATS.solidTree : MATS.tree;
   mesh.userData.viewTree = true;
   mesh.userData.viewMaterial = mesh.material;
@@ -5584,8 +5587,8 @@ function* instantiate(res, parent, BUD) {
           if (PLOD !== 'none' && PLOD !== 'nocars' && vehicleLOD) im.userData.streetLevels = M.streetLevels;
         }
       }
-      else if ((M.mat === 'std' || M.streetLevels) && per >= 30) {
-        im.userData.viewMaterial = im.material;
+      else {
+        markFurniture(im, !M.streetLevels && per < 30, M.mat === 'sig');
         if (M.streetLevels && vehicleLOD && PLOD !== 'none') {
           im.userData.streetNear = M.geo;
           im.userData.streetSpan = vehicleSpan(M.geo);
@@ -5600,6 +5603,7 @@ function* instantiate(res, parent, BUD) {
         im.userData.maxd = Math.min(im.userData.maxd, M.d1 || LOD_D); if (M.d1) im.userData.l1 = 'maxd'; if (M.mat !== 'tree') im.userData.dith = true; im.userData.far0 = false; im.userData.a = 1;
         if (M.mat === 'tree') markTree(lo);
         else if (M.mat === 'veh') markVehicle(lo);
+        else markFurniture(lo, true, M.mat === 'sig');
         meshes.push(lo); parent.add(lo);
         if (M.lo2) {   // the very far version: same instances again, from LOD_D2 out
           const lo2 = new THREE.InstancedMesh(M.lo2, im.material, n); lo2.name = im.name + '_lo2'; lo2.matrixAutoUpdate = false;
@@ -5608,6 +5612,7 @@ function* instantiate(res, parent, BUD) {
           if (lo.userData.maxd > (M.d2 || LOD_D2)) { lo.userData.maxd = M.d2 || LOD_D2; lo.userData.l2 = 'maxd'; }
           if (M.mat === 'tree') markTree(lo2);
           else if (M.mat === 'veh') markVehicle(lo2);
+          else markFurniture(lo2, true, M.mat === 'sig');
           meshes.push(lo2); parent.add(lo2);
         }
       }

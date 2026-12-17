@@ -1,3 +1,4 @@
+import { FaceWriter, FaceRecords, writeFaces } from './building-mesh.js';
 import { planBuildings, bindPlan } from './building-plan.js';
 import { civicRoofs, roofStripes } from './civic-roofs.js';
 import { CIVIC_FRONTS } from './civic-fronts.js';
@@ -204,101 +205,9 @@ export function* warmBuildings() { yield* sharedIter(); } // world.js: build the
 // Append whole faces to fixed-size pages. Growing a downtown block used
 // to recopy the entire mesh, including all earlier balconies and roofs.
 // Keep at most 30 spare pages (3.17 MiB) between chunks.
-const freeGeometry = [];
-const PAGE_VERTICES = 2048;
-function takeGeometry() {
-  const cap = PAGE_VERTICES;
-  // Triangles write three indices per three vertices, quads six per four.
-  return freeGeometry.pop() || {
-    first: 0, count: 0, ni: 0,
-    P: new Float32Array(cap * 3), N: new Float32Array(cap * 3), C: new Float32Array(cap * 3),
-    U: new Float32Array(cap * 2), L: new Float32Array(cap), I: new Uint32Array(cap * 3 / 2),
-  };
-}
-// These corners live only for a synchronous q() call. Keep the source
-// precision for the winding test, then round once in the vertex buffer.
-const corners = Array.from({ length: 4 }, () => [0, 0, 0, 0, 0, 0]);
-function corner(i, x, y, z, u, v, k) {
-  const p = corners[i];
-  p[0] = x; p[1] = y; p[2] = z; p[3] = u; p[4] = v; p[5] = k;
-  return p;
-}
-class GB {
-  constructor() {
-    this.n = 0; this.cap = 0; this.buf = null; this.pages = [];
-    this.closedIndices = 0;
-  }
-  get ni() { return this.closedIndices + (this.buf ? this.buf.ni : 0); }
-  grow() {
-    if (this.buf) this.closedIndices += this.buf.ni;
-    const page = takeGeometry();
-    page.first = this.n; page.count = 0; page.ni = 0;
-    this.pages.push(page);
-    this.buf = page; this.cap = this.n + PAGE_VERTICES;
-  }
-  v(p, nx, ny, nz, col, layerIdx) {
-    const { P, N, C, U, L } = this.buf;
-    const i = this.buf.count++, k = p[5];
-    P[i * 3] = p[0]; P[i * 3 + 1] = p[1]; P[i * 3 + 2] = p[2];
-    N[i * 3] = nx; N[i * 3 + 1] = ny; N[i * 3 + 2] = nz;
-    C[i * 3] = col.r * k; C[i * 3 + 1] = col.g * k; C[i * 3 + 2] = col.b * k;
-    U[i * 2] = p[3]; U[i * 2 + 1] = p[4]; L[i] = layerIdx;
-    return this.n++; // indices address the assembled mesh
-  }
-  // A wall strip can follow sloping ground and shade its corners independently.
-  strip(x0, z0, x1, z1, yb0, yb1, yt0, yt1, u0, u1, v0, v1, k0, k1, k2, k3, nx, nz, layer, col) {
-    this.q(corner(0, x0, yb0, z0, u0, v0, k0), corner(1, x1, yb1, z1, u1, v0, k1),
-      corner(2, x1, yt1, z1, u1, v1, k2), corner(3, x0, yt0, z0, u0, v1, k3), nx, 0, nz, layer, col);
-  }
-  panel(x0, z0, x1, z1, yb, yt, u, v, kb, kt, nx, nz, layer, col) {
-    this.strip(x0, z0, x1, z1, yb, yb, yt, yt, 0, u, 0, v, kb, kb, kt, kt, nx, nz, layer, col);
-  }
-  slab(px0, pz0, px1, pz1, qx1, qz1, qx0, qz0, y, k, ny, layer, col) {
-    this.q(corner(0, px0, y, pz0, 0, 0, k), corner(1, px1, y, pz1, 1, 0, k),
-      corner(2, qx1, y, qz1, 1, .3, k), corner(3, qx0, y, qz0, 0, .3, k), 0, ny, 0, layer, col);
-  }
-  // quad bl, br, tr, tl with outward normal n
-  q(p0, p1, p2, p3, nx, ny, nz, layerIdx, col) {
-    if (this.n + 4 > this.cap) this.grow();
-    const ux = p2[0] - p0[0], uy = p2[1] - p0[1], uz = p2[2] - p0[2], vx = p1[0] - p0[0], vy = p1[1] - p0[1], vz = p1[2] - p0[2];
-    const gx = uy * vz - uz * vy, gy = uz * vx - ux * vz, gz = ux * vy - uy * vx;
-    const a = this.v(p0, nx, ny, nz, col, layerIdx), b = this.v(p1, nx, ny, nz, col, layerIdx), c = this.v(p2, nx, ny, nz, col, layerIdx), d = this.v(p3, nx, ny, nz, col, layerIdx);
-    const I = this.buf.I; let j = this.buf.ni;
-    if (gx * nx + gy * ny + gz * nz >= 0) { I[j++] = a; I[j++] = c; I[j++] = b; I[j++] = a; I[j++] = d; I[j++] = c; }
-    else { I[j++] = a; I[j++] = b; I[j++] = c; I[j++] = a; I[j++] = c; I[j++] = d; }
-    this.buf.ni = j;
-  }
-  t(p0, p1, p2, nx, ny, nz, layerIdx, col, shade) {   // optional lighting normal independent of winding
-    if (this.n + 3 > this.cap) this.grow();
-    const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2], vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
-    const front = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz >= 0;
-    if (shade) { nx = shade[0]; ny = shade[1]; nz = shade[2]; }
-    const a = this.v(p0, nx, ny, nz, col, layerIdx), b = this.v(p1, nx, ny, nz, col, layerIdx), c = this.v(p2, nx, ny, nz, col, layerIdx), I = this.buf.I;
-    if (front) { I[this.buf.ni++] = a; I[this.buf.ni++] = b; I[this.buf.ni++] = c; } else { I[this.buf.ni++] = a; I[this.buf.ni++] = c; I[this.buf.ni++] = b; }
-  }
-  // triangle facing upwards
-  tDown(p0, p1, p2, layerIdx, col) {   // like tUp, facing down (the underside of an archway volume)
-    if (this.n + 3 > this.cap) this.grow();
-    let nx = (p1[1] - p0[1]) * (p2[2] - p0[2]) - (p1[2] - p0[2]) * (p2[1] - p0[1]);
-    let ny = (p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2]);
-    let nz = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0]);
-    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-    if (ny > 0) { [p1, p2] = [p2, p1]; nx = -nx; ny = -ny; nz = -nz; }
-    const a = this.v(p0, nx, ny, nz, col, layerIdx), b = this.v(p1, nx, ny, nz, col, layerIdx), c = this.v(p2, nx, ny, nz, col, layerIdx);
-    this.buf.I[this.buf.ni++] = a; this.buf.I[this.buf.ni++] = b; this.buf.I[this.buf.ni++] = c;
-  }
-  tUp(p0, p1, p2, layerIdx, col) {
-    if (this.n + 3 > this.cap) this.grow();
-    let nx = (p1[1] - p0[1]) * (p2[2] - p0[2]) - (p1[2] - p0[2]) * (p2[1] - p0[1]);
-    let ny = (p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2]);
-    let nz = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0]);
-    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-    if (ny < 0) { [p1, p2] = [p2, p1]; nx = -nx; ny = -ny; nz = -nz; }
-    const a = this.v(p0, nx, ny, nz, col, layerIdx), b = this.v(p1, nx, ny, nz, col, layerIdx), c = this.v(p2, nx, ny, nz, col, layerIdx);
-    this.buf.I[this.buf.ni++] = a; this.buf.I[this.buf.ni++] = b; this.buf.I[this.buf.ni++] = c;
-  }
+class GB extends FaceWriter {
   *mesh(mat) {
-    const g = new THREE.BufferGeometry(), n = this.n;
+    const n = this.n;
     const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3);
     const U = new Float32Array(n * 2), L = new Float32Array(n);
     const I = n <= 65536 ? new Uint16Array(this.ni) : new Uint32Array(this.ni);
@@ -313,18 +222,40 @@ class GB {
       L.set(count === page.L.length ? page.L : page.L.subarray(0, count), first);
       I.set(ni === page.I.length ? page.I : page.I.subarray(0, ni), j);
       j += ni;
-      if (freeGeometry.length < 30) freeGeometry.push(page);
+      this.recycle(page);
       // No mesh enters the scene until all its pages are assembled.
       if (j < I.length && sliceOver()) yield;
     }
     this.pages.length = 0;
+    return wrapMesh(mat, { P, N, C, U, I, L: compactIds(L) });
+  }
+}
+
+function wrapMesh(mat, { P, N, C, U, I, L }) {
+    const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(P, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
     g.setAttribute('color', new THREE.BufferAttribute(C, 3));
     g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
-    g.setAttribute('aLayer', new THREE.BufferAttribute(compactIds(L), 1));
+    g.setAttribute('aLayer', new THREE.BufferAttribute(L, 1));
     g.setIndex(new THREE.BufferAttribute(I, 1));
     return new THREE.Mesh(g, mat);
+}
+
+
+const localMesh = typeof location !== 'undefined' && new URLSearchParams(location.search).has('localmesh');
+class MeshJob extends FaceRecords {
+  start() {
+    if (this.n < 2048 || this.ready || !workPool.usesWorkers()) return;
+    // Retain records until success so a worker error can use the sliced path.
+    this.ready = workPool.run('buildingMesh', this.payload()).then(value => { this.value = value; }, () => {});
+  }
+  *mesh(mat) {
+    if (this.ready && !this.value) yield this.ready;
+    const arrays = this.value || (yield* writeFaces(this.payload(), sliceOver));
+    this.release();
+    this.value = null;
+    return wrapMesh(mat, arrays);
   }
 }
 
@@ -589,12 +520,13 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
   const { whoAt, inBuilding, roadNear, dupIds, fronts, edges } = yield* buildLookupsIter(data, ctx.skip, opts?.plan);
   const white = new THREE.Color(1, 1, 1);
 
+  const Writer = tile && !localMesh && workPool.usesWorkers() && data.buildings.length >= 20 ? MeshJob : GB;
   const DCH = (typeof location !== 'undefined' && +new URLSearchParams(location.search).get('dch')) || 125;
   let chunks = new Map(); const CH = 250; // [perf pass] was 400 for the centro: smaller chunks cull better (view and shadow pass): -16% triangles at Quattro Canti for +5% draw calls
-  const chunkOf = (x, z) => { const k = Math.floor(x / CH) + ',' + Math.floor(z / CH); let c = chunks.get(k); if (!c) chunks.set(k, c = { m: BASE ? new GB() : NULL, r: BASE ? new GB() : NULL }); return c; };
+  const chunkOf = (x, z) => { const k = Math.floor(x / CH) + ',' + Math.floor(z / CH); let c = chunks.get(k); if (!c) chunks.set(k, c = { m: BASE ? new Writer() : NULL, r: BASE ? new Writer() : NULL }); return c; };
   // the detail goes by smaller cells than the base (125 m: world.js draws a detail chunk only within about 100 to 150 m of the camera, and a 250 m chunk would bring the balconies of its whole 62,500 m2 along)
   let dchunks = new Map(); const CHD = DCH;
-  const dchunkOf = (x, z, ch) => { if (MODE === 'all') return ch; const k = Math.floor(x / CHD) + ',' + Math.floor(z / CHD); let c = dchunks.get(k); if (!c) dchunks.set(k, c = { m: DET ? new GB() : NULL, r: DET ? new GB() : NULL }); return c; };
+  const dchunkOf = (x, z, ch) => { if (MODE === 'all') return ch; const k = Math.floor(x / CHD) + ',' + Math.floor(z / CHD); let c = dchunks.get(k); if (!c) dchunks.set(k, c = { m: DET ? new Writer() : NULL, r: DET ? new Writer() : NULL }); return c; };
 
   const stats = { styles: {}, balconies: 0, tanks: 0, tiled: 0, flat: 0 };
 
@@ -1817,7 +1749,14 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
     let tris = 0, nm = 0;
     for (const m of meshesOut) { group.remove(m); m.geometry.dispose(); }
     meshesOut = [];
-    for (const c of MODE === 'all' ? chunks.values() : [...chunks.values(), ...dchunks.values()]) {   // (a detail chunk's meshes are marked, world.js fades them one by one)
+    const cells = MODE === 'all' ? [...chunks.values()] : [...chunks.values(), ...dchunks.values()];
+    // Pipeline two cells so generator resumes do not serialize one frame
+    // per mesh. Preserve the original publication and draw order.
+    const submit = c => { c.m.start?.(); c.r.start?.(); };
+    if (cells.length) submit(cells[0]);
+    for (let i = 0; i < cells.length; i++) {
+      const c = cells[i];
+      if (i+1 < cells.length) submit(cells[i+1]);
       for (const [gb, mat, shadow] of [[c.m, matMain, true], [c.r, matRail, false]]) {
         if (!gb.n) continue;
         const m = yield* gb.mesh(mat); m.castShadow = shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m); meshesOut.push(m);
