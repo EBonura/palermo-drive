@@ -508,6 +508,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (!g.boundingBox || !g.boundingSphere) tileBounds(g);
       for (const k in g.attributes) if (!g.attributes[k].userData?.keep) g.attributes[k].array = null;   // (keep: the far boxes' fade values, written again when a tile fades)
       if (g.index && !u.keepIndex && !u.leanSorting) g.index.array = null;   // (leanSorting: its sorted index is still to be uploaded, src/render/engine-lean.js frees it then)
+      // Only completely released world meshes qualify. Fade attributes
+      // and other mutable buffers still need Three's per-frame updates.
+      if (Object.values(g.attributes).every(a => a.array === null)) m._pdReleased = g;
       u.freed = true;
     }
   }

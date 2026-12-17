@@ -62,7 +62,7 @@ fs.mkdirSync(path.join(OUT, 'js'), { recursive: true });
 let dataBlobs = [], hasTiles = false, worldHash = '';   // blobs are decoded (runtime/loader.js) before the game modules run
 if (DATA_MODE === 'bin') {
   const simp = flag('simplify', '0.06');
-  ({ blobs: dataBlobs, tiles: hasTiles, worldHash } = await buildDataBlobs({ ROOT, OUT, hash, prune: !flag('no-prune', false), simplify: +simp, log: console.log }));
+  ({ blobs: dataBlobs, tiles: hasTiles, worldHash } = await buildDataBlobs({ ROOT, OUT, hash, compressedTiles: STG, prune: !flag('no-prune', false), simplify: +simp, log: console.log }));
 }
 
 // Surface maps and sprite sheets are also used by the unbundled game. Keep the PNGs
@@ -109,13 +109,13 @@ const carName = `car-worker.${hash(Buffer.from(carCode))}.js`; fs.writeFileSync(
 
 import { packUniforms } from './uniform-packing.mjs';
 import { indexInstanceBindings } from './instance-bindings.mjs';
-import { cacheViewLights, staticWorldMatrices, cacheAttributeVersions } from './draw-cache.mjs';
+import { cacheViewLights, projectDepth, staticWorldMatrices, cacheAttributeVersions } from './draw-cache.mjs';
 
 const plugin = {
   name: 'pd',
   setup(b) {
     b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.module\.js$/ }, a => ({
-      contents: [indexInstanceBindings, packUniforms, cacheViewLights, staticWorldMatrices, cacheAttributeVersions]
+      contents: [indexInstanceBindings, packUniforms, cacheViewLights, projectDepth, staticWorldMatrices, cacheAttributeVersions]
         .reduce((source, transform) => transform(source), fs.readFileSync(a.path, 'utf8')),
       loader: 'js'
     }));
@@ -128,7 +128,7 @@ const plugin = {
     b.onResolve({ filter: /^pd-boot-data$/ }, () => ({ path: 'pd-boot-data', namespace: 'pd' }));
     b.onLoad({ filter: /.*/, namespace: 'pd' }, () => ({
       contents: `import { loadBlobs } from ${JSON.stringify(path.join(HERE, 'runtime/loader.js'))};\n` +
-        `await loadBlobs(new URL('../', import.meta.url).href, ${JSON.stringify(dataBlobs)}, { tiles: ${hasTiles}, worldHash: ${JSON.stringify(worldHash)} });\n`,
+        `await loadBlobs(new URL('../', import.meta.url).href, ${JSON.stringify(dataBlobs)}, { tiles: ${hasTiles}, compressedTiles: ${STG}, worldHash: ${JSON.stringify(worldHash)} });\n`,
       resolveDir: ROOT, loader: 'js',
     }));
     // Baked data that modules import as ES modules (assets/traffic/bus-routes.js) comes out of the decoded blobs.

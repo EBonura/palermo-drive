@@ -6,6 +6,7 @@
 //   --clock real|fixed real: the game runs on the real clock (streaming is time bound). fixed: the game's clock advances 1/60 s a frame whatever the frame really took
 //   --phone            844x390 touch viewport (the one graphics setting, as on every device);   default 1280x720
 //   --cpu N            CDP CPU slowdown (4 = a phone)         --net 4g|slow4g|none     CDP network emulation of the tile downloads
+//   --staging          run against public staging with cloud saves disabled
 //   --pace             time main camera renders only, without the flight recorder and tile scans. Writes pace.json instead of timeline.json.
 //   --shots            overlay map + a screenshot every 250 ms into <out>/frames/ (perturbs the run: measure without it)
 //   --q STR            extra query string for the game url (e.g. notreefar)
@@ -47,7 +48,7 @@ if (pace && (shots || clock !== 'real' || arg('uturn', 0))) throw Error('--pace 
 const NETS = { '4g': { latency: 170, downloadThroughput: 9e6 / 8, uploadThroughput: 1.5e6 / 8 }, 'slow4g': { latency: 400, downloadThroughput: 1.6e6 / 8, uploadThroughput: 0.75e6 / 8 } };
 
 const srv = await startServer(path.resolve(arg('site', ROOT)));
-const base = `http://127.0.0.1:${srv.port}/`;
+const base = arg('staging',false) ? 'https://stg.palermo-drive.it/' : `http://127.0.0.1:${srv.port}/`;
 const b = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--autoplay-policy=no-user-gesture-required'] });
 const p = await b.newPage(), errs = [], warns = []; await p.setBypassCSP(true);
 await p.setViewport(phone ? { width: 844, height: 390, hasTouch: true, isMobile: true, deviceScaleFactor: 1 } : { width: 1280, height: 720 });
@@ -64,7 +65,7 @@ await p.evaluateOnNewDocument((fixed) => {
   };
   if (fixed) { let vt = 0, last = -1; const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => raf(ts => { if (ts !== last) { last = ts; vt += 1000 / 60; } cb(vt); }); }   // one virtual 1/60 s per real frame, shared by every callback of that frame
 }, clock === 'fixed');
-const url = base + `?help=0&debug&play&p2p=off${pace ? '' : '&rec'}${speed ? '&speed=' + speed : ''}${arg('q', '') ? '&' + arg('q', '') : ''}&at=${Math.round(pts[0][0])},${Math.round(pts[0][1])},${th0.toFixed(4)}`;
+const url = base + `?help=0&debug&play&p2p=off&cloud=off${pace ? '' : '&rec'}${speed ? '&speed=' + speed : ''}${arg('q', '') ? '&' + arg('q', '') : ''}&at=${Math.round(pts[0][0])},${Math.round(pts[0][1])},${th0.toFixed(4)}`;
 console.log('goto', url);
 await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
 await p.waitForFunction(() => !document.querySelector('#loading:not(.gone)') && window.game?.car && window.__missions && window.game.world.manifest, { timeout: 240000, polling: 250 });
@@ -82,6 +83,8 @@ await p.evaluate((route, nitro, overlay, pace) => {
   if (pace) {
     // Count completed main camera frames. RAF may fire even when the governor skips a render.
     const {renderer, scene, camera} = window.game, render = renderer.render;
+    performance.setResourceTimingBufferSize(2000);
+    performance.clearResourceTimings();
     window.__initialLean = window.game.lean?.stats();
     const ends = window.__frameEnds = [];
     renderer.render = function (s, c, ...args) {
@@ -118,6 +121,9 @@ if (pace) {
     initial: window.__initialLean, final: window.game.lean?.stats(),
     ends: window.__frameEnds, why: window.__sb.S.why, vmaxSeen: window.__sb.S.vmaxSeen,
   }));
+  const resources = await p.evaluate(() => performance.getEntriesByType('resource')
+    .filter(r => r.startTime >= window.__sb.S.t0 && r.responseEnd <= window.__frameEnds.at(-1))
+    .map(r => ({path:new URL(r.name).pathname, ms:r.duration, transfer:r.transferSize, bytes:r.encodedBodySize, decoded:r.decodedBodySize})));
   await b.close();
   srv.server.close();
   if (ends.length < 2) throw Error('No main camera intervals measured');
@@ -130,7 +136,12 @@ if (pace) {
     for (const key of ['fanT', 'leafT']) summary[key + 'Ms'] = (final[key] - initial[key]) / (final.fr - initial.fr);
     summary.rebuilds = final.rebuilds - initial.rebuilds;
   }
-  fs.writeFileSync(path.join(OUT, 'pace.json'), JSON.stringify({...summary, intervals}));
+  summary.resourceCount = resources.length;
+  summary.transferKB = Math.round(resources.reduce((n,r) => n + r.transfer,0)/1024);
+  summary.encodedKB = Math.round(resources.reduce((n,r) => n + r.bytes,0)/1024);
+  summary.decodedKB = Math.round(resources.reduce((n,r) => n + r.decoded,0)/1024);
+  summary.origin = new URL(base).hostname;
+  fs.writeFileSync(path.join(OUT, 'pace.json'), JSON.stringify({...summary, intervals, resources}));
   console.log(summary);
   process.exit(why === 'end of route' && !errs.length ? 0 : 1);
 }

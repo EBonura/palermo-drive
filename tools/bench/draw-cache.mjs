@@ -65,3 +65,17 @@ assert.equal(refresh(a,2,{isShaderMaterial:true},true),true);
 assert.equal(refresh(a,2,{},true),true);
 assert.equal(refresh(a,2,{},false),false);
 console.log('Lighting changed on new views and custom shader switches');
+
+import {projectDepth} from '../build/draw-cache.mjs';
+import {Matrix4,Vector4} from '../build/node_modules/three/build/three.module.js';
+const projected = projectDepth(src);
+assert.ok(projected.includes('object._pdReleased === geometry'));
+const transform = projected.match(/_vector4\.applyMatrix4\( object\.matrixWorld \);\s+const pdZ[^;]+;\s+_vector4.z = [^;]+;/)[0];
+const depth = new Function('_vector4','object','_projScreenMatrix',transform+'return _vector4.z;');
+for (let i=0; i<10000; i++) {
+  const v=new Vector4(i%307,3-i,i*0.05,1);
+  const matrixWorld = new Matrix4().makeRotationY(i/32).setPosition(70,-42,i);
+  const camera = new Matrix4().makePerspective(-1,1,1,-1,0.1,5000).multiply(new Matrix4().makeRotationX(i/17));
+  assert.equal(depth(v.clone(),{matrixWorld},camera),v.applyMatrix4(matrixWorld).applyMatrix4(camera).z);
+}
+console.log('10,000 depth projections matched the original sort key');

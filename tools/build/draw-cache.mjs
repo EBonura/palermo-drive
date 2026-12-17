@@ -81,3 +81,21 @@ export function staticWorldMatrices(source) {
       $&
     }`);
 }
+
+// The sort only consumes clip-space Z. Keep Three's full world transform
+// (including W) but avoid calculating unused projected X, Y and W.
+export function projectDepth(source) {
+  const project = /_vector4\s+\.applyMatrix4\( object.matrixWorld \)\s+\.applyMatrix4\( _projScreenMatrix \);/g;
+  const update = 'const buffergeometry = geometries.get( object, geometry );';
+  if (source.match(project)?.length !== 1 || source.split(update).length !== 2) {
+    console.warn('Unknown Three projection layout, retaining normal projection');
+    return source;
+  }
+  return source.replace(project, `_vector4.applyMatrix4( object.matrixWorld );
+    const pdZ = _projScreenMatrix.elements;
+    _vector4.z = pdZ[2]*_vector4.x + pdZ[6]*_vector4.y + pdZ[10]*_vector4.z + pdZ[14]*_vector4.w;`)
+    // A released tile has no more vertex data to upload. The mutable
+    // index still goes through WebGLBindingStates, as before.
+    .replace(update, update + `
+      if (object._pdReleased === geometry && !object.isInstancedMesh && !object.isSkinnedMesh) return buffergeometry;`);
+}

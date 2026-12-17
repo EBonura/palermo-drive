@@ -16,10 +16,11 @@ export async function loadBlobs(base, blobs, opts = {}) {
   // main.js builds the far city when window.__pdLate resolves.
   const late = blobs.filter(b => b.late);
   if (late.length) window.__pdLate = Promise.all(late.map(get));
-  if (opts.tiles) installTileShim(opts.worldHash);
+  if (opts.tiles) installTileShim(opts.worldHash, opts.compressedTiles);
 }
 
-function installTileShim(worldHash) {
+function installTileShim(worldHash, compressedTiles) {
+  let gzip = compressedTiles && typeof DecompressionStream === 'function';
   const orig = window.fetch.bind(window);
   const RE = /(^|\/)(world\/(?:manifest|tiles\/[^/?#]+))\.json(\?[^#]*)?(#.*)?$/;
   // Up to five requests can finish together on a fast road. Charge all
@@ -64,11 +65,32 @@ function installTileShim(worldHash) {
     // Keep unversioned URLs for older builds. Only the game's plain same-origin
     // requests can reuse cached data across releases that share the entire world.
     const reuse = worldHash && !init && typeof input === 'string' && new URL(bin, document.baseURI).origin === location.origin;
-    return orig(reuse ? bin + '?pd=' + worldHash : bin, reuse ? { cache: 'force-cache' } : init).then(async r => {
-      if (!r.ok) return r;
-      const obj = await readTile(new Uint8Array(await r.arrayBuffer()));
+    const options = reuse ? { cache: 'force-cache' } : init;
+    const suffix = reuse ? '?pd=' + worldHash : '';
+    return (async () => {
+      let r, bytes;
+      if (gzip && reuse) {
+        try {
+          r = await orig(bin + '.gz' + suffix, options);
+          if (!r.ok) throw Error('Missing tile');
+          const body = r.headers.get('content-encoding') === 'gzip'
+            ? r : new Response(r.body.pipeThrough(new DecompressionStream('gzip')));
+          bytes = new Uint8Array(await body.arrayBuffer());
+          if (bytes[0] !== 80 || bytes[1] !== 68 || bytes[2] !== 66 || bytes[3] !== 49) throw Error('Invalid tile');
+        } catch {
+          // Also covers rolling deployments and unsupported gzip streams.
+          gzip = false;
+          bytes = null;
+        }
+      }
+      if (!bytes) {
+        r = await orig(bin + suffix, options);
+        if (!r.ok) return r;
+        bytes = new Uint8Array(await r.arrayBuffer());
+      }
+      const obj = await readTile(bytes);
       return { ok: true, status: 200, statusText: 'OK', url: r.url, headers: r.headers, redirected: false, type: r.type,
         json: () => Promise.resolve(obj), text: () => Promise.resolve(JSON.stringify(obj)), clone() { return this; } };
-    });
+    })();
   };
 }

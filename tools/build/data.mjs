@@ -91,7 +91,7 @@ function pack(obj, what, log) {
   return buf;
 }
 
-export async function buildDataBlobs({ ROOT, OUT, hash, prune = true, simplify = 0.06, log = console.log }) {
+export async function buildDataBlobs({ ROOT, OUT, hash, compressedTiles = false, prune = true, simplify = 0.06, log = console.log }) {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const scripts = [...html.matchAll(/<script src="([^"]+-data\.js)"><\/script>/g)].map(m => m[1]);
   const globals = {};
@@ -154,6 +154,9 @@ export async function buildDataBlobs({ ROOT, OUT, hash, prune = true, simplify =
       const b = pack(obj, src, log);
       digest.update(path.relative(OUT, dst)).update('\0').update(String(b.length)).update('\0').update(b);
       fs.writeFileSync(dst, b);
+      // Some static hosts serve octet-stream without HTTP compression.
+      // Keep the binary twin for older browsers and already open sessions.
+      if (compressedTiles) fs.writeFileSync(dst + '.gz', zlib.gzipSync(b, { level: 6 }));
       nj += raw.length; njg += gz(raw); nb += b.length; nbg += gz(b); n++;
     };
     one(path.join(wdir, 'manifest.json'), path.join(OUT, 'world/manifest.bin'));
