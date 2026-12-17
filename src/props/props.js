@@ -22,7 +22,7 @@ import { basin, castFountain, hydrant, streetBin } from './civic-furniture.js';
 import { finishPoster } from '../signage/poster-finish.js';
 import { SURF } from '../vehicles/surface.js';
 import { streetFinish } from '../vehicles/street-finish.js';
-import { distanceMesh, vehicleLOD, budgets, vehicleSpan, instanceTier } from '../vehicles/detail.js';
+import { distanceMesh, vehicleLOD, budgets, vehicleSpan, streetCellTier } from '../vehicles/detail.js';
 // Street props and vegetation for the whole city: real OSM street furniture (tile.data.props, baked by tools/tiles.py) plus procedural fill
 // along the tile's roads, curbs, buildings and areas, per district (zoneAt). Built per tile when it reaches full detail, disposed when it drops.
 // Owned by the props work. Everything is vertex-coloured low-poly in shared InstancedMeshes,
@@ -5875,10 +5875,7 @@ export function buildProps(ctx) {
       if (data.streetLevels) {
         // Shadow, mirror and fade passes retain a single source mesh.
         // Never undersample its most prominent vehicle.
-        const mesh = row.mesh, a = mesh.instanceMatrix.array;
-        let tier = budgets.length-1;
-        for (let j = 0; j < mesh.count && tier; j++)
-          tier = Math.min(tier,instanceTier(data.cellTier,data.streetSpan,a,j*16,camera));
+        const mesh = row.mesh, tier = streetCellTier(mesh, camera);
         mesh.geometry = data.streetLevels[data.cellTier = tier];
       }
       if (d >= row.lo && d < row.hi) continue;

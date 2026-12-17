@@ -856,9 +856,19 @@ export function createPedestrians(env) {
 
   // free distance (metres) along a heading, 0.5 m steps; runPen counts carriageway cells crossed
   let runPen = 0;
-  const run = (x, z, a, maxd) => {
+  const run = (x, z, a, maxd, pk = 0, turn = 0, bonus = 0, best = -Infinity) => {
     const sx = Math.sin(a) * 0.5, sz = Math.cos(a) * 0.5; runPen = 0;
-    for (let d = 0.5; d <= maxd; d += 0.5) { x += sx; z += sz; const c = walkCell(x, z); if (!c) return d - 0.5; if (c === 2) runPen++; }
+    for (let d = 0.5; d <= maxd; d += 0.5) {
+      x += sx; z += sz;
+      const c = walkCell(x, z);
+      if (!c) return d - 0.5;
+      if (c === 2) {
+        runPen++;
+        // Even with a clear path from here, this direction has already
+        // lost. Use the final score's exact operation order for ties.
+        if (maxd - runPen * pk - turn + bonus <= best) return 0;
+      }
+    }
     return maxd;
   };
   const bestHeading = (x, z, base, offs, maxd, pk) => {
@@ -868,7 +878,7 @@ export function createPedestrians(env) {
       // ray cannot beat this bound (all street penalties are non-negative).
       const turn = Math.abs(o) * 0.25, bonus = Math.random() * 1.3;
       if (maxd - turn + bonus <= bs) continue;
-      const a = base + o, r = run(x, z, a, maxd), s = r - runPen * pk - turn + bonus;
+      const a = base + o, r = run(x, z, a, maxd, pk, turn, bonus, bs), s = r - runPen * pk - turn + bonus;
       if (r >= 1.5 && s > bs) { bs = s; best = a; }
     }
     return best;
@@ -1252,8 +1262,10 @@ export function createPedestrians(env) {
     if (ACT[i] === 1 && !RX[i] && goTo(i, x, z, dt10)) return;
     if (!ACT[i] && !RX[i] && (GT[i] -= dt10) <= 0) { GT[i] = rand(6, 16); if (plan(i, x, z)) return; }   // now and then: go somewhere on purpose (the street's day)
     if (!RX[i] && Math.random() < IDLE_RATE[ZN[i]] * dt10 * (1 - 0.7 * (WX.precip || 0)) && cl === 1 && VAR[i] !== HEALV) { ST[i] = IDLE; TMR[i] = ZN[i] === 5 ? rand(15, 60) : rand(3, 14); return; }
-    const t = THT[i], ah = run(x, z, t, 3.2), pen = runPen;
-    const ahead = walkCell(x + Math.sin(t) * 1.4, z + Math.cos(t) * 1.4);
+    // Only pavement walkers use the penalty at 3 m. Elsewhere we
+    // only ask if there is at least 2.2 m of space, in half-metre steps.
+    const t = THT[i], ah = run(x, z, t, cl === 1 ? 3.2 : 2.5), pen = runPen;
+    const ahead = cl === 1 && walkCell(x + Math.sin(t) * 1.4, z + Math.cos(t) * 1.4);
     // about to step off the pavement onto a carriageway: wait for the traffic
     if (!RX[i] && cl === 1 && (ahead === 3 || ahead === 2) && WAITT[i] >= 0 && trafficNear(x + Math.sin(t) * 3.5, z + Math.cos(t) * 3.5, 1.5)) { ST[i] = WAIT; WAITT[i] = 0; return; }
     if (WAITT[i] < 0) WAITT[i] = Math.min(0, WAITT[i] + dt10);
@@ -1262,7 +1274,7 @@ export function createPedestrians(env) {
     // random turn into a side street after a while
     if (!RX[i] && TRAV[i] > NEXTT[i]) {
       TRAV[i] = 0; NEXTT[i] = rand(10, 35);
-      if (Math.random() < 0.65) { const s = Math.random() < 0.5 ? 1 : -1; if (run(x, z, t + s * 1.57, 7) >= 6) THT[i] = t + s * 1.57; else if (run(x, z, t - s * 1.57, 7) >= 6) THT[i] = t - s * 1.57; }
+      if (Math.random() < 0.65) { const s = Math.random() < 0.5 ? 1 : -1; if (run(x, z, t + s * 1.57, 6) >= 6) THT[i] = t + s * 1.57; else if (run(x, z, t - s * 1.57, 6) >= 6) THT[i] = t - s * 1.57; }
     }
     // on foot, someone walking straight at you steps a little aside (Living streets phase 0)
     if (car.onFoot && RX[i] !== R_FLEE) {
@@ -1487,7 +1499,11 @@ export function createPedestrians(env) {
     lastCx = cx; lastCz = cz; jumpedNow = jumped;
 
     // despawn the far ones, and retarget the crowd size twice a second
-    for (let i = N.n - 1; i >= 0; i--) { if (hyp2(X[i] - cx, Z[i] - cz) > R + 14 || AGE[i] < -100) removeAt(i); }
+    const despawn2 = (R + 14) * (R + 14);
+    for (let i = N.n - 1; i >= 0; i--) {
+      const dx = X[i] - cx, dz = Z[i] - cz;
+      if (dx * dx + dz * dz > despawn2 || AGE[i] < -100) removeAt(i);
+    }
     // dusk or dawn: the crowd turns over. Whoever is not in the new mix leaves, and the others leave in proportion to how much the new mix
     // wants fewer of their kind (nonne at night, students by day), so the replacements spawn from the new weights. Unseen ones go at once,
     // visible ones dissolve after a while.

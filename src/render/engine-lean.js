@@ -8,6 +8,7 @@ import { groupBounds, staticDrawer } from './static-runs.js';
 // The default is occ, shadow and walk; ?lean=occ,sort picks parts by name for measuring. game.lean.stats() with ?debug.
 import * as THREE from 'three';
 import { transformedBox, instanceBounds } from './instance-bounds.js';
+import { viewLights } from './view-lights.js';
 import { boatView } from './boat-view.js';
 import { createScrubView } from './scrub-view.js';
 import { viewBatches } from './view-batches.js';
@@ -758,10 +759,12 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   const batches = viewBatches(test, outsideVehicle, outsideCrown);
   const trueChildren = { saved: null }, flat = [];
   const hiddenNow = [];   // what occ removed this frame (read by the validator in tools/build/enginebench.mjs)
+  const lightsByView = viewLights(renderer.info);
   const prevBR = scene.onBeforeRender, prevAR = scene.onAfterRender;
   scene.onBeforeRender = function (r, sc, cam, ...rest) {
     prevBR.call(this, r, sc, cam, ...rest);
     drawReset();
+    lightsByView.reset(cam === camera && !api.bypass && draw.uni && !api.repeatLights);
     if (cam !== camera || api.bypass) return;
     const t0 = performance.now();
     if (!groups.length || structureChanged()) rebuild();
@@ -834,7 +837,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     }
     st.cullMs = performance.now() - t0;
   };
-  scene.onAfterRender = function (...a) { restore(); drawReset(); prevAR.apply(this, a); };
+  scene.onAfterRender = function (...a) { lightsByView.reset(false); restore(); drawReset(); prevAR.apply(this, a); };
   const restore = () => {
     if (!trueChildren.saved) return;
     scene.children = trueChildren.saved;
@@ -994,6 +997,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       rbd.call(this, c, sc, g, mat, ob, grp);
       cur = null;
       if (known) {
+        if (sc === scene && c === camera && !mat.isShaderMaterial) lightsByView.install(props.get(mat).currentProgram);
         runMat = mat; runCam = c; runSc = sc; runVer = mat.version; runSig = s; runSide = mat.side; runRS = ob.receiveShadow; runTM = renderer.toneMapping; runU = false;
         if (dType >= 0) record(ob, g, mat.isMeshDepthMaterial === true || mat.isMeshDistanceMaterial === true);
       } else runMat = null;

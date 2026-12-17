@@ -571,6 +571,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       root.add(obj);
     }
     else { delete t.parts[name]; delete t.tris[name]; }
+    if (name.startsWith('lm:')) lmLod.replacePart(t, old, obj);
     if (name === 'terrain') farHole(t, !!obj);
     contextDirty = true;
   }
@@ -1793,8 +1794,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       let live = false;
       for (const m of t.detMs) {
         const b = m.geometry.boundingBox; if (!b) continue;   // (the box, not the sphere: a 250 m chunk's sphere reaches 177 m past its middle)
-        const d = Math.hypot(Math.max(b.min.x - x, 0, x - b.max.x), Math.max(b.min.z - z, 0, z - b.max.z)), want = on && d < detD + (m.userData.fs ? 15 : 0);
-        if (Q.has('nofade')) m.visible = want;
+        const dx = Math.max(b.min.x - x, 0, x - b.max.x), dz = Math.max(b.min.z - z, 0, z - b.max.z);
+        const radius = detD + (m.userData.fs ? 15 : 0), want = on && radius > 0 && dx * dx + dz * dz < radius * radius;
+        if (NOFADE) m.visible = want;
         else { m.visible = fadeStep(m, want, dt, FADE_S) !== 0; if (m.userData.fs) live = true; }
       }
       t.detLive = live;
@@ -1851,7 +1853,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const o = t.parts.fences; if (!o) continue;
       if (!t.fenceLive && t.fenceMs && (n++ & 3)) continue;
       if (!t.fenceMs) { t.fenceMs = []; o.traverse(m => { if (m.isMesh) t.fenceMs.push(m); }); }
-      const x0 = t.i * T, z0 = t.j * T, d = Math.hypot(Math.max(x0 - x, 0, x - x0 - T), Math.max(z0 - z, 0, z - z0 - T)), on = d < fenceD + (t.fenceOn ? 40 : 0);
+      const on = rectDist(x, z, t) < fenceD + (t.fenceOn ? 40 : 0);
       t.fenceOn = on;
       let live = false;
       for (const m of t.fenceMs) { m.visible = NOFADE ? on : fadeStep(m, on, dt, FADE_S) !== 0; if (m.userData.fs > 1) live = true; }
@@ -1952,7 +1954,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // ---------- which tile wants which lod ----------
   function rectDist(x, z, t) {
     const x0 = t.i * T, z0 = t.j * T, dx = Math.max(x0 - x, 0, x - (x0 + T)), dz = Math.max(z0 - z, 0, z - (z0 + T));
-    return Math.hypot(dx, dz);
+    return Math.sqrt(dx * dx + dz * dz);
   }
   // Budget allocation. Every tile in range is always covered: the baked far boxes cost a few hundred triangles and never go away, so
   // a tile that gets nothing better is not a hole. Order of grants: (1) tiles within `guard` of the camera get full detail whatever it

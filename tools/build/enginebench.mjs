@@ -400,7 +400,15 @@ else if (MODE === 'look') {
     const page = await open(browser, port, n, `${Q}&time=${h}&clean`); await sleep(SETTLE);
     if (arg('lose', '')) await page.evaluate(async () => { const e = window.game.renderer.getContext().getExtension('WEBGL_lose_context'); e.loseContext(); await new Promise(r => setTimeout(r, 1000)); e.restoreContext(); await new Promise(r => setTimeout(r, 6000)); });   // after a lost and restored GL context
     if (arg('drive', '')) await page.evaluate(driveRoute, +arg('drive'));   // caught while moving: the cached shadow map at its oldest
-    const [a, b] = await page.evaluate(() => new Promise(res => requestAnimationFrame(() => { const g = window.game, r = g.renderer, c = r.domElement; g.lean.bypass = true; r.render(g.scene, g.camera); const A = c.toDataURL('image/png'); g.lean.bypass = false; r.render(g.scene, g.camera); const B = c.toDataURL('image/png'); res([A, B]); })));
+    const [a, b] = await page.evaluate(key => new Promise(res => requestAnimationFrame(() => {
+      const g = window.game, r = g.renderer, c = r.domElement;
+      g.lean[key] = true;
+      r.render(g.scene, g.camera);
+      const A = c.toDataURL('image/png');
+      g.lean[key] = false;
+      r.render(g.scene, g.camera);
+      res([A, c.toDataURL('image/png')]);
+    })), arg('lights', false) ? 'repeatLights' : 'bypass');
     await page.close();
     const [ra, rb] = await Promise.all([decode(a), decode(b)]), N = ra.data.length / 4, D = Buffer.alloc(ra.data.length); let d8 = 0, d32 = 0, sum = 0;
     for (let i = 0; i < ra.data.length; i += 4) { const d = Math.max(Math.abs(ra.data[i] - rb.data[i]), Math.abs(ra.data[i + 1] - rb.data[i + 1]), Math.abs(ra.data[i + 2] - rb.data[i + 2])); sum += d; if (d > 8) d8++; if (d > 32) d32++; D[i] = D[i + 1] = D[i + 2] = Math.min(255, d * 4); D[i + 3] = 255; }

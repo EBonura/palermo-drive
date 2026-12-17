@@ -79,3 +79,29 @@ assert.deepEqual(draw(240),[5]);
 assert.deepEqual(draw(0),[0]);
 assert.deepEqual(car.instanceMatrix.array,original);
 console.log('Screen-space vehicle tiers and compacted transitions OK');
+
+const { streetCellTier, instanceTier } = await import('../../src/vehicles/detail.js');
+{
+  const cell = new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial(),16);
+  const u = cell.userData, a = cell.instanceMatrix.array;
+  for (const eye of [camera,new THREE.OrthographicCamera(-25,25,25,-25,.1,500)]) {
+    for (let n=0;n<5000;n++) {
+      if (!(n%50)) {
+        for (let j=0;j<16;j++) {
+          const scale = .2 + .08*j;
+          cell.setMatrixAt(j,new THREE.Matrix4().makeScale(scale,scale*.8,scale*1.3)
+            .setPosition(j*4,n%10,-(n%173)-j*12));
+        }
+        cell.instanceMatrix.needsUpdate = true;
+      }
+      eye.rotation.y = Math.sin(n*.03);
+      eye.updateMatrixWorld();
+      cell.count=n%17;
+      u.cellTier=n%7;
+      u.streetSpan=1+Math.floor(n/200)*.2;
+      let expected=budgets.length-1;
+      for (let j=0;j<cell.count;j++) expected=Math.min(expected,instanceTier(u.cellTier,u.streetSpan,a,j*16,eye));
+      assert.equal(streetCellTier(cell,eye),expected);
+    }
+  }
+}

@@ -128,6 +128,7 @@ for (const m of TWO_WHEEL) {
 const twW = (cat, k) => TWO_WHEEL.filter(m => m.category === cat).map(m => [m.id, m.traffic.spawnWeight * k]);   // the json's own weights, scaled per kind
 for (const t of Object.values(TYPES)) {
   Object.assign(t, { vf: 1, a: 2.6, b: 3.2, T: 0.95, s0: 1.6, rmin: 4.2, vcap: 99, minW: 0 }, { ...t });
+  t.halfDiagonal = Math.hypot(t.L, t.W) * .5 + 1e-6;
   t.drawRadius = Math.hypot(t.L * 0.5, t.W * 0.5, 2.4) + 1;
   t.contactRadius = Math.max(...t.circ.map(([z, r]) => Math.abs(z) + r));
   t.cls = t.bus ? 2 : t.ped ? (t.vcap < 15 || t.scooter ? 3 : 1) : 0; // 0 cars (no pedestrian streets), 1 walking-pace capable (vans), 2 buses, 3 slow ones (apes, scooters, carts: no motorways)
@@ -743,7 +744,12 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const nc = parked.near(ax + dx * mid + rx * lat, az + dz * mid + rz * lat, (s1 - s0) / 2 + 4, PK_NEAR, true);
       for (let ci = 0; ci < nc; ci++) {
         const c = PK_NEAR[ci], oa = (c.x - ax) * dx + (c.z - az) * dz, ol = (c.x - ax) * rx + (c.z - az) * rz;
-        const cj = Math.abs(Math.sin(c.rot) * dx + Math.cos(c.rot) * dz), sj = Math.abs(Math.sin(c.rot) * rx + Math.cos(c.rot) * rz);
+        // Either projection is at most the half diagonal. Reject cars
+        // outside the passing strip before evaluating their orientation.
+        const extent = (c.sp.L + c.sp.W) * .5 + 1e-6;
+        if (oa + extent < s0 || oa - extent > s1 || Math.abs(ol - lat) > extent + ty.W / 2 + .25) continue;
+        const sn = Math.sin(c.rot), cs = Math.cos(c.rot);
+        const cj = Math.abs(sn * dx + cs * dz), sj = Math.abs(sn * rx + cs * rz);
         if (oa + cj * c.sp.L / 2 + sj * c.sp.W / 2 < s0 || oa - cj * c.sp.L / 2 - sj * c.sp.W / 2 > s1) continue;
         if (Math.abs(ol - lat) < sj * c.sp.L / 2 + cj * c.sp.W / 2 + ty.W / 2 + 0.25) { otNo('parked'); continue next; }
       }
@@ -943,6 +949,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const o = vs[i]; if (o === v || (o.fly && o.fly.y > 2.6)) continue;
       const al = dx * fx + dz * fz; if (al <= 0 || al > reach + L2 + o.ty.L / 2) continue;
       const lt = dx * rx + dz * rz;
+      if (Math.abs(lt) > o.ty.halfDiagonal + ty.W / 2 + .15) continue;
       const ofx = forward.sin[i], ofz = forward.cos[i], cj = ofx * fx + ofz * fz, sj = Math.abs(ofx * rx + ofz * rz), acj = Math.abs(cj);
       const hl = acj * o.ty.L / 2 + sj * o.ty.W / 2, hw = sj * o.ty.L / 2 + acj * o.ty.W / 2;
       if (Math.abs(lt) >= hw + ty.W / 2 + 0.15) continue;
@@ -989,12 +996,16 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       for (let ci = 0; ci < nc; ci++) {
         const c = PK_NEAR[ci], pL = c.sp.L, pW = c.sp.W, oa = (c.x - ax) * e0.dx + (c.z - az) * e0.dz, al = oa - v.t;
         if (oa < -pL / 2 || oa > e0.len + pL / 2 || al > reach + L2 + pL / 2 || al < -(L2 + pL / 2)) continue;
-        const lt = (c.x - ax) * e0.rx + (c.z - az) * e0.rz - vl, ofx = Math.sin(c.rot), ofz = Math.cos(c.rot), cj = Math.abs(ofx * e0.dx + ofz * e0.dz), sj = Math.abs(ofx * e0.rx + ofz * e0.rz);
+        const lt = (c.x - ax) * e0.rx + (c.z - az) * e0.rz - vl;
+        // parked.near returns whole cells. The road axes are unit vectors,
+        // so both direction cosines in need are bounded by one.
+        if (Math.abs(lt) > (pL + pW + ty.W) * .5 + 2.500001) continue;
+        const ofx = Math.sin(c.rot), ofz = Math.cos(c.rot), cj = Math.abs(ofx * e0.dx + ofz * e0.dz), sj = Math.abs(ofx * e0.rx + ofz * e0.rz);
         const need = sj * pL / 2 + cj * pW / 2 + ty.W / 2;   // lateral distance that just clears it (plus MARGIN below)
         if (Math.abs(lt) >= need + 2.5) continue;
         obs[nObs++] = lt; obs[nObs++] = need; if (Math.abs(lt) < need && al > 0.5) cg = Math.min(cg, al - L2 - (cj * pL / 2 + sj * pW / 2));
       }
-      for (let mi = 0; mi < 3; mi++) {   // as much room as it can have (0.35 m), down to a scrape
+      for (let mi = 0; nObs && mi < 3; mi++) {   // as much room as it can have (0.35 m), down to a scrape
         const margin = 0.35 - mi * 0.225; ub = 1e9; lb = -1e9;
         for (let i = 0; i < nObs; i += 2) { const lt = obs[i], need = obs[i + 1] + margin; if (lt >= 0) ub = Math.min(ub, lt - need); else lb = Math.max(lb, lt + need); }
         if (lb <= ub && Math.abs(clamp(0, lb, ub)) <= 2.4) { psh = clamp(0, lb, ub); ok = true; break; }

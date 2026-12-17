@@ -28,27 +28,33 @@ export function splitBin(key, geos, alphaTest, model) {
   return { base, det: det.size ? det : null };
 }
 
-// the camera distance to a mesh's box, on the ground plane
-const dist = (b, x, z) => Math.hypot(Math.max(b.min.x - x, 0, x - b.max.x), Math.max(b.min.z - z, 0, z - b.max.z));
-
 // The stepper: world.js makes one and calls step() every frame with the streamed tiles. fadeStep (lodfade.js) and fadeS (its ramp, s) come from there.
 export function createLmLod({ fadeStep, settleFade, fadeS, nofade }) {
   const found = new WeakMap();   // a root group -> its detail meshes
   const meshesOf = root => { let a = found.get(root); if (!a) { a = []; root.traverse(m => { if (m.isMesh && m.userData.lmDet) a.push(m); }); found.set(root, a); } return a; };
   function run(root, on, dt, x, z, detD) {
     for (const m of meshesOf(root)) {
-      const b = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox), want = on && dist(b, x, z) < detD + (m.userData.fs ? 15 : 0);
+      const b = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox);
+      const dx = Math.max(b.min.x - x, 0, x - b.max.x), dz = Math.max(b.min.z - z, 0, z - b.max.z);
+      const radius = detD + (m.userData.fs ? 15 : 0);
+      const want = on && dx * dx + dz * dz < radius * radius;
       if (nofade) m.visible = want; else m.visible = fadeStep(m, want, dt, fadeS) !== 0;
     }
   }
   return {
+    // Only setPart mutates a tile's landmark roots. Keep the short list
+    // here so even tiles with no landmarks never enumerate their parts.
+    replacePart(tile, old, next) {
+      if (old) tile.lmRoots.delete(old);
+      if (next) (tile.lmRoots ||= new Set()).add(next);
+    },
     // a tile whose buildings are dithering in or out waits (its detail is hidden then, and goes with them)
     step(tiles, dt, x, z) {
       const detD = LOD.dist;
       for (const t of tiles.values()) {
         const P = t.parts;
         if (P.bldFull && !t.fade) run(P.bldFull, t.lod === 2, dt, x, z, detD);
-        for (const k in P) if (k.charCodeAt(0) === 108 && k.startsWith('lm:')) run(P[k], true, dt, x, z, detD);
+        if (t.lmRoots) for (const root of t.lmRoots) run(root, true, dt, x, z, detD);
       }
     },
     // the meshes of a group that is about to go in a crossfade are put back on their own material and made solid (or gone), as world.js settleDetail does for the buildings' detail

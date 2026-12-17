@@ -20,6 +20,10 @@ export function vehicleTier(previous, span, x, y, z, camera) {
   const projected = radius * Math.abs(camera.projectionMatrix.elements[5]);
   const size = camera.isOrthographicCamera ? projected :
     projected / Math.sqrt(Math.max(.0001, depth*depth - radius*radius));
+  return tierForSize(previous, size);
+}
+
+function tierForSize(previous, size) {
   // First sight and camera cuts can jump straight to any level. Only
   // use hysteresis across the boundary adjacent to the previous level.
   let i = 0;
@@ -31,12 +35,49 @@ export function vehicleTier(previous, span, x, y, z, camera) {
   return i;
 }
 
-export function instanceTier(previous, span, a, k, camera) {
-  const scale = Math.sqrt(Math.max(
+function instanceScale(a, k) {
+  return Math.sqrt(Math.max(
     a[k]**2+a[k+1]**2+a[k+2]**2,
     a[k+4]**2+a[k+5]**2+a[k+6]**2,
     a[k+8]**2+a[k+9]**2+a[k+10]**2));
-  return vehicleTier(previous,span*scale,a[k+12],a[k+13],a[k+14],camera);
+}
+
+export function instanceTier(previous, span, a, k, camera) {
+  return vehicleTier(previous,span*instanceScale(a,k),a[k+12],a[k+13],a[k+14],camera);
+}
+
+// A shadow cell has a common previous tier. The largest projected size
+// therefore selects exactly the same tier as taking the minimum over
+// individual slots. Keep the per-slot hysteresis in the main view.
+const cellScales = new WeakMap();
+export function streetCellTier(mesh, camera) {
+  if (!mesh.count) return budgets.length-1;
+  if (!vehicleLOD || !camera) return 0;
+  const data = mesh.userData, attr = mesh.instanceMatrix, a = attr.array;
+  let cache = cellScales.get(attr);
+  if (!cache || cache.source !== a) {
+    cache = { source:a, radii:new Float64Array(attr.count), version:-1 };
+    cellScales.set(attr, cache);
+  }
+  const radii = cache.radii;
+  if (cache.version !== attr.version || cache.span !== data.streetSpan) {
+    for (let i=0; i<attr.count; i++) radii[i] = data.streetSpan * instanceScale(a,i*16) * .5;
+    cache.version = attr.version;
+    cache.span = data.streetSpan;
+  }
+  const e = camera.matrixWorld.elements, focal = Math.abs(camera.projectionMatrix.elements[5]);
+  const ortho = camera.isOrthographicCamera;
+  let largest = 0;
+  for (let i=0,k=12; i<mesh.count; i++,k+=16) {
+    const depth = (e[12]-a[k])*e[8] + (e[13]-a[k+1])*e[9] + (e[14]-a[k+2])*e[10];
+    const r = radii[i], projected = r*focal;
+    const size = ortho ? projected : projected/Math.sqrt(Math.max(.0001, depth*depth-r*r));
+    if (size > largest) {
+      if (size >= boundaries[0]*1.12) return 0;
+      largest = size;
+    }
+  }
+  return tierForSize(data.cellTier, largest);
 }
 
 export const triangles = g => (g.index?.count ?? g.attributes.position.count) / 3;
