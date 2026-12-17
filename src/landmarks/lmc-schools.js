@@ -494,6 +494,12 @@ function calaMural() {
   panel('calaMural', Math.hypot(.8, 10.6), 21.55, { M, p: [0, -.2, .055] });
 }
 
+function railProfile(o) {
+  const seed = seedOf(o.osm), front = fronts[o.osm];
+  const GATE_W = o.k === 'uni' || o.k === 'hosp' ? 6 : 4.4, WH = front?.low ? .55 : 0.6 + ((seed >>> 9) % 8) * 0.1, BH = front?.bars || 1.1 + ((seed >>> 13) % 4) * 0.15;   // wall 0.6 to 1.3 m, bars 1.1 to 1.55 m
+  return { GATE_W, WH, BH };
+}
+
 function* buildSchool(o, idx) {
   mats();
   const seed = seedOf(o.osm), r = RNG(seed), front = fronts[o.osm];
@@ -502,7 +508,7 @@ function* buildSchool(o, idx) {
   begin(groundY(o.x, o.z));
   if (o.osm === 'w977504739') calaMural();
   // ---- the railing round the plot ----
-  const gate = o.gate, GATE_W = o.k === 'uni' || o.k === 'hosp' ? 6 : 4.4, WH = front?.low ? .55 : 0.6 + ((seed >>> 9) % 8) * 0.1, BH = front?.bars || 1.1 + ((seed >>> 13) % 4) * 0.15;   // wall 0.6 to 1.3 m, bars 1.1 to 1.55 m
+  const gate = o.gate, { GATE_W, WH, BH } = railProfile(o);
   const nearGate = (x, z) => gate && Math.hypot(x - gate[0], z - gate[1]) < GATE_W / 2 + 0.4;
   for (const run of o.rail || []) {
     for (let i = 0; i + 3 < run.length; i += 2) {
@@ -632,11 +638,13 @@ function emergency(o, r) {
 
 // the railing's collision: the same runs, less the gate opening, as wall segments for src/city/world.js
 function railWalls(o) {
-  const out = [], gate = o.gate, GATE_W = o.k === 'uni' || o.k === 'hosp' ? 6 : 4.4;
+  const out = [], gate = o.gate, { GATE_W, WH, BH } = railProfile(o);
   for (const run of o.rail || []) for (let i = 0; i + 3 < run.length; i += 2) {
     const ax = run[i], az = run[i + 1], cx = run[i + 2], cz = run[i + 3], L = Math.hypot(cx - ax, cz - az);
     if (L < 0.3 || L > 6 || (gate && Math.hypot((ax + cx) / 2 - gate[0], (az + cz) / 2 - gate[1]) < GATE_W / 2 + 0.4)) continue;
-    out.push([ax, az, cx, cz]);
+    const segment = [ax, az, cx, cz];
+    segment.railHeight = WH + .07 + BH;
+    out.push(segment);
   }
   return out;
 }

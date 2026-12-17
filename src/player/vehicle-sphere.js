@@ -1,3 +1,4 @@
+import { clearsVehicle } from '../walls/clearance.js';
 // Sphere driving model (?physics=sphere), the arcade-taxi alternative to the bicycle model in src/player/vehicle.js.
 // Owned by the driving work. vehicle.js keeps inputs, engine, gears, nitro, drift state and the visual pose; this file replaces the
 // yaw, grip, movement and collision part of physics(dt) and the ground-following of the body.
@@ -96,10 +97,10 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
         if (s.rampGate && !s.rampGate(car.x, car.z, S.ready ? S.y : undefined)) return;   // the steel of a ramp (src/roads/ramps.js): a wall from its tall end and sides, not from the foot or off the lip
         if (s.lv !== undefined && (Math.abs(S.y - s.lv) > 2.6 || S.air)) return;   // a parapet or tunnel wall on another level (the road under a deck, a car in the air)
         if (s.lv === undefined && !car.flying && S.ready && !S.air && (Math.abs(S.y - groundY(cx, cz)) > 2.5 || (hooks.inCut && hooks.inCut(cx, cz)))) return;   // a house or a fence stands on the ground: a car on a deck over it or in a tunnel under it is on another level, and so is one in a cutting (the house stands on the street over it, its walls came down to the trench floor). Tunnels under buildings and fences across a tunnel's line stopped cars in 14 structures (tools/traverse)
-        if (car.flying && s.lv === undefined && S.y > (s.top !== undefined ? s.top : groundY((s[0] + s[2]) * 0.5, (s[1] + s[3]) * 0.5) + 4) - 1.2) return;   // a flying lapa clears a wall above its top (a roof, a fence, src/city/world.js); a roof is walked on 0.9 m under it
         const [qx, qz] = closestOnSeg(cx + px, cz + pz, s);
         const dx = cx + px - qx, dz = cz + pz - qz, d = Math.hypot(dx, dz);
         if (d >= T.R) return;
+        if (s.lv === undefined && (car.flying || (s.crest !== undefined && S.air)) && clearsVehicle(s, qx, qz, car.flying ? car.fy : S.y, groundY)) return;
         if (s.fn && hooks.breakFence) { const nn = d > 1e-4 ? [dx / d, dz / d] : [0, 0], vs = -(car.vx * nn[0] + car.vz * nn[1]); if (vs > 0 && hooks.breakFence(s, vs, nn[0], nn[1], car)) return; }   // a fence panel: smashed above a speed (src/walls/fences.js)
         let nx, nz;
         if (d > 1e-4) { nx = dx / d; nz = dz / d; }

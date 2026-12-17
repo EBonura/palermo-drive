@@ -1,3 +1,4 @@
+import { clearsVehicle } from '../walls/clearance.js';
 import { drivenWheels } from '../vehicles/wheel-motion.js';
 // Player vehicle: seven vehicles (three lape, three two-wheelers, a tamarro hatchback), handling with drift/nitro/two-wheel lift
 // for the lape, leaning and wheelies for the bikes, tamarro tuning parts, synthesised engines, collision response and chase camera.
@@ -280,10 +281,10 @@ export function createVehicle(env) {
       walls2d.query(cx - T.R, cz - T.R, cx + T.R, cz + T.R, s => {
         if (s.rampGate && !s.rampGate(car.x, car.z, car.flying ? car.fy : undefined)) return;   // the steel of a ramp (src/roads/ramps.js); this model has no climb, so only the footprint counts
         if (s.lv !== undefined && (Math.abs(groundY(car.x, car.z) + (car.deck || 0) - s.lv) > 2.6 || car.vault > 0)) return;   // a parapet or tunnel wall on another level, or a car in the air
-        if (car.flying && s.lv === undefined && car.fy > (s.top !== undefined ? s.top : groundY((s[0] + s[2]) * 0.5, (s[1] + s[3]) * 0.5) + 4) - 1.2) return;   // flying: a wall stops the lapa only below its top (as in src/player/vehicle-sphere.js)
         const [qx, qz] = closestOnSeg(cx + px, cz + pz, s);
         const dx = cx + px - qx, dz = cz + pz - qz, d = Math.hypot(dx, dz);
         if (d >= T.R) return;
+        if (s.lv === undefined && (car.flying || (s.crest !== undefined && car.vault > 0)) && clearsVehicle(s, qx, qz, car.flying ? car.fy : groundY(car.x,car.z) + (car.deck || 0), groundY)) return;
         if (s.fn && hooks.breakFence) { const nn = d > 1e-4 ? [dx / d, dz / d] : [0, 0], vs = -(car.vx * nn[0] + car.vz * nn[1]); if (vs > 0 && hooks.breakFence(s, vs, nn[0], nn[1], car)) return; }   // a fence panel: smashed above a speed (src/walls/fences.js)
         // a jump bridge (LANDMARK_ZONES in src/roads/bridges.js): fast and fairly square on, the parapet is vaulted and the car flies off the deck
         if (s.jump && Math.hypot(car.vx, car.vz) > 11 && (car.vx * dx + car.vz * dz) / d < -4.5) { car.vault = 2.5; car.dfv = 2.5; return; }

@@ -110,7 +110,7 @@ function lookOf(near, a, b) {
 export function dressWalls(list, cut) {
   return list.flatMap(r => {
     if (r.k === 'g' || !r.p || r.p.length < 4) return [r];
-    if (r.k !== 'f') { const mx = (r.p[0] + r.p[r.p.length - 2]) / 2, mz = (r.p[1] + r.p[r.p.length - 1]) / 2, A = [...SUD2_AREAS, ...HILLS_AREAS, ...PORTO_AREAS].find(a => mx >= a.box[0] && mx <= a.box[2] && mz >= a.box[1] && mz <= a.box[3]); if (A && (!r.look || (A.force && r.k === 'w'))) return [{ ...r, look: A.look }]; }
+    if (r.k !== 'f' && !r.bed && !r.vh && (r.h >= 1.8 || r.k === 'r')) { const mx = (r.p[0] + r.p[r.p.length - 2]) / 2, mz = (r.p[1] + r.p[r.p.length - 1]) / 2, A = [...SUD2_AREAS, ...HILLS_AREAS, ...PORTO_AREAS].find(a => mx >= a.box[0] && mx <= a.box[2] && mz >= a.box[1] && mz <= a.box[3]); if (A && (!r.look || (A.force && r.k === 'w'))) return [{ ...r, look: A.look }]; }
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     for (let i = 0; i < r.p.length; i += 2) { x0 = Math.min(x0, r.p[i]); x1 = Math.max(x1, r.p[i]); z0 = Math.min(z0, r.p[i + 1]); z1 = Math.max(z1, r.p[i + 1]); }
     const near = STRETCHES.filter(s => x1 >= s.box[0] && x0 <= s.box[2] && z1 >= s.box[1] && z0 <= s.box[3]);

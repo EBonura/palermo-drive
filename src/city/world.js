@@ -1,3 +1,4 @@
+import { setRailCrest } from '../walls/clearance.js';
 import { lowRoofs } from '../buildings/low-roofs.js';
 import { wallShade } from './street-shade.js';
 // World streaming (?world=1): the whole of Palermo and Mondello, baked by tools/tiles.py into world/manifest.json and
@@ -1077,7 +1078,16 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (drop.has(b.id) || b.yb) { if (sliceOver()) yield; continue; }
       addRing(b.p, top); if (b.holes) b.holes.forEach(h => addRing(h, top)); if (sliceOver()) yield;
     }
-    for (const l of lms) { let top = -1e9; for (const id of l.dropWalls || []) top = Math.max(top, tops.get(id) ?? -1e9); for (const w of l.walls || []) { w.lm = 1; w.top = top > -1e9 ? top : groundY(w[0], w[1]) + 25; wallGrid.addSeg(t.k, w, w[0], w[1], w[2], w[3]); } }
+    for (const l of lms) {
+      let top = -1e9;
+      for (const id of l.dropWalls || []) top = Math.max(top, tops.get(id) ?? -1e9);
+      for (const w of l.walls || []) {
+        w.lm = 1;
+        if (w.railHeight !== undefined) setRailCrest(w, groundY);
+        else w.top = top > -1e9 ? top : groundY(w[0], w[1]) + 25;
+        wallGrid.addSeg(t.k, w, w[0], w[1], w[2], w[3]);
+      }
+    }
     for (const r of d.roads) {
       const p = pairs(r.p);
       for (let i = 0; i < p.length - 1; i++) {

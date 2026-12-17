@@ -119,12 +119,25 @@ function* fenceRun(line, out, o) {
   }
 }
 // collision along a polyline, moved d metres to the side of `out` (the street face of the wall)
-function fenceWalls(line, out, d = 0.2) {
+const whRail = { wh: 1.2, rh: 2.1, wc: '#a99877', cap: '#c2b496', pier: [4, 0.55, 3.2, '#b5a688'], step: 4.2 };
+const ziRail = { wh: 1.45, rh: 1.9, wc: '#bd9a5c', cap: '#cbab6e', rc: '#8a8f96', pier: [3, 0.62, 3.5, '#c2a46c'], step: 4.1, face: (M, x0, x1) => ZIA.quad(M, x0, x1, 0, 1.45, 0.21, 10.8, 0, { uw: Math.min(4.2, x1 - x0), vh: 1.45 }) };
+const pjRail = { wh: 0.72, rh: 1.45, wc: '#9d9684', cap: '#bdb5a2', rc: '#6d737a', step: 3.0, face: (M, x0, x1) => PJAT.quad(M, x0, x1, 0, 0.72, 0.21, 36.2, 1.4, { uw: Math.min(3, x1 - x0), vh: 0.8 }) };
+const fvRail = { wh: 0.7, rh: 1.75, wc: '#a39a86', cap: '#bdb5a0', pier: [3, 0.5, 2.8, '#b3aa94'], step: 5.5 };
+function fenceWalls(line, out, profile) {
+  const gate = typeof profile === 'number', d = gate ? .06 : .2;
   const w = [];
   for (let i = 0; i + 1 < line.length; i++) {
     const a = line[i], b = line[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
     let nx = -dz / len, nz = dx / len; if ((out[0] - a[0]) * nx + (out[1] - a[1]) * nz < 0) { nx = -nx; nz = -nz; }
-    w.push([a[0] + nx * d, a[1] + nz * d, b[0] + nx * d, b[1] + nz * d]);
+    // Match the horizontal bays of fenceRun, including on sloping streets.
+    const n = gate ? 1 : Math.max(1, Math.round(len / profile.step));
+    for (let k = 0; k < n; k++) {
+      const x = a[0] + dx * k / n, z = a[1] + dz * k / n;
+      const s = [x + nx*d, z + nz*d, x + dx/n + nx*d, z + dz/n + nz*d];
+      s.railHeight = gate ? profile + .08 : profile.wh + profile.rh + .08;
+      s.railFoot = [x, z, x + dx/n, z + dz/n];
+      w.push(s);
+    }
   }
   return w;
 }
@@ -250,7 +263,7 @@ function* buildWhitaker() {
     for (const x of [-2.4, -0.8, 0.8, 2.4]) bx('flat', E.M, x - 0.14, x + 0.14, 4.95, 5.6, 0, 0.7, { c: '#c4b9a2', noao: true });
   }
   // the street railing on Via Cavour and its gate
-  const fo = { wh: 1.2, rh: 2.1, wc: '#a99877', cap: '#c2b496', pier: [4, 0.55, 3.2, '#b5a688'], step: 4.2 };
+  const fo = whRail;
   yield* pauseModel();
   yield* fenceRun(WHF1, WHOUT, fo); yield* fenceRun(WHF2, WHOUT, fo); gate(WHG[0], WHG[1], WHOUT, 3.0);
   for (const q of [WHG[0]]) { const gy = groundY(q[0], q[1]), Mq = frame(q[0], gy, q[1], -0.19, -0.98); bx('flat', Mq, -0.35, 0.35, -0.5, 3.6, -0.35, 0.35, { c: '#b5a688' }); pyramid('flat', 0.6, 0.6, 0.55, { M: Mq, p: [0, 3.6, 0], c: '#b5a688', noao: true }); }
@@ -365,7 +378,7 @@ function* buildZito() {
   for (let i = 0; i < 3; i++) { const E = S.edge(lg[i], lg[i + 1], lg); bx('flat', E.M, -E.l / 2 - 0.2, E.l / 2 + 0.2, 12.3, 12.55, -0.25, 0.3, { c: '#e8c98e', noao: true }); bx('flat', E.M, -E.l / 2, E.l / 2, 12.55, 13.45, -0.22, 0.02, { c: ZITRIM, noao: true }); }
   yield* pauseModel();
   // the garden: tufa wall, railing and stone pillars on the street, the gate between two black lamp posts, the banner, the round basin
-  const fo = { wh: 1.45, rh: 1.9, wc: '#bd9a5c', cap: '#cbab6e', rc: '#8a8f96', pier: [3, 0.62, 3.5, '#c2a46c'], step: 4.1, face: (M, x0, x1) => A.quad(M, x0, x1, 0, 1.45, 0.21, 10.8, 0, { uw: Math.min(4.2, x1 - x0), vh: 1.45 }) };
+  const fo = ziRail;
   yield* fenceRun(ZIF1, ZIOUT, fo); yield* fenceRun(ZIF2, ZIOUT, fo); gate(ZIF1[2], ZIF2[0], ZIOUT, 3.3);
   for (const s of [-1.2, 3.2]) { const q = ziAt(s), M = frame(q[0], groundY(q[0], q[1]), q[1], 0.892, -0.453); cyl('flat', 0.3, 0.34, 0.7, 6, { M, p: [0, 0, 0.15], c: '#c2a46c' }); cyl('flat', 0.12, 0.2, 3.8, 5, { M, p: [0, 0.7, 0.15], c: '#25272c', noao: true }); cyl('flat', 0.34, 0.14, 0.4, 6, { M, p: [0, 4.5, 0.15], c: '#25272c', noao: true }); sphere('flat', 0.22, { M, p: [0, 5.1, 0.15], seg: 6, c: '#d9d5c4', noao: true }); }
   const bq = ziAt(-9), BM = frame(bq[0], groundY(bq[0], bq[1]), bq[1], 0.892, -0.453);
@@ -448,7 +461,7 @@ function* buildPajno() {
   for (const s of [-1, 1]) flagStaff(F, s * 0.25, 7.25, 0.85, s * 0.28);
   yield* pauseModel();
   // the boundary on the street: low wall, iron fence, the hedge behind it
-  const fo = { wh: 0.72, rh: 1.45, wc: '#9d9684', cap: '#bdb5a2', rc: '#6d737a', step: 3.0, face: (M, x0, x1) => A.quad(M, x0, x1, 0, 0.72, 0.21, 36.2, 1.4, { uw: Math.min(3, x1 - x0), vh: 0.8 }) };
+  const fo = pjRail;
   yield* fenceRun(PJF, PJOUT, fo);
   const dx = PJF[1][0] - PJF[0][0], dz = PJF[1][1] - PJF[0][1], len = Math.hypot(dx, dz), r = RNG(9);
   yield* pauseModel();
@@ -631,14 +644,14 @@ function* buildFavaloro() {
   O8(FVR + 0.22, 12.15, 0.28, '#cfc6b2'); O8(FVR - 0.05, 15.65, 0.8, '#bfae8c'); O8(FVR + 0.42, 16.45, 0.25, '#c7b393'); O8(FVR + 0.25, 16.7, 0.32, '#b59a7c');
   yield* pauseModel();
   // the street railing on stone pillars
-  const fo = { wh: 0.7, rh: 1.75, wc: '#a39a86', cap: '#bdb5a0', pier: [3, 0.5, 2.8, '#b3aa94'], step: 5.5 };
+  const fo = fvRail;
   yield* fenceRun(FVF1, FVOUT, fo); yield* fenceRun(FVF2, FVOUT2, fo); gate(FVG0[0], FVG0[1], FVOUT, 2.7);
   const o = yield* endSteps('Villino Favaloro');
   o.userData.solids = [[FV.p, null, y0 + FVH]];
   return o;
 }
 const FVWALLS = [
-  ...fenceWalls(FVF1, FVOUT), ...fenceWalls(FVG0, FVOUT, 0.06), ...fenceWalls(FVF2, FVOUT2),
+  ...fenceWalls(FVF1, FVOUT, fvRail), ...fenceWalls(FVG0, FVOUT, 2.7), ...fenceWalls(FVF2, FVOUT2, fvRail),
   ...chain(FVSTEP.map(FVE)), ...chain(FVGL.map(FVS)),
   ...chain(Array.from({ length: 9 }, (_, i) => { const a = i * PI / 4 + 0.17 + PI / 8; return [FVT[0] + Math.sin(a) * FVR, FVT[1] + Math.cos(a) * FVR]; })),
 ];
@@ -722,9 +735,9 @@ function* buildAiroldi() {
 }
 
 export const R2_V1 = [
-  { name: 'Villa Whitaker', x: 118, z: -705, radius: 60, skipIds: [WH.id], ...streamed(buildWhitaker), walls: [...fenceWalls(WHF1, WHOUT), ...fenceWalls(WHG, WHOUT, 0.06), ...fenceWalls(WHF2, WHOUT)] },
-  { name: 'Villa Zito', x: -1065, z: -2062, radius: 60, skipIds: [ZI.id], ...streamed(buildZito), walls: [...fenceWalls(ZIF1, ZIOUT), ...fenceWalls([ZIF1[2], ZIF2[0]], ZIOUT, 0.06), ...fenceWalls(ZIF2, ZIOUT), ...ziRing.slice(1).map((q, i) => [...ziRing[i], ...q])] },
-  { name: 'Villa Pajno', x: -1250, z: -2408, radius: 55, skipIds: [PJ.id], ...streamed(buildPajno), walls: fenceWalls(PJF, PJOUT), clearFences: pjFences },
+  { name: 'Villa Whitaker', x: 118, z: -705, radius: 60, skipIds: [WH.id], ...streamed(buildWhitaker), walls: [...fenceWalls(WHF1, WHOUT, whRail), ...fenceWalls(WHG, WHOUT, 3), ...fenceWalls(WHF2, WHOUT, whRail)] },
+  { name: 'Villa Zito', x: -1065, z: -2062, radius: 60, skipIds: [ZI.id], ...streamed(buildZito), walls: [...fenceWalls(ZIF1, ZIOUT, ziRail), ...fenceWalls([ZIF1[2], ZIF2[0]], ZIOUT, 3.3), ...fenceWalls(ZIF2, ZIOUT, ziRail), ...ziRing.slice(1).map((q, i) => [...ziRing[i], ...q])] },
+  { name: 'Villa Pajno', x: -1250, z: -2408, radius: 55, skipIds: [PJ.id], ...streamed(buildPajno), walls: fenceWalls(PJF, PJOUT, pjRail), clearFences: pjFences },
   { name: 'Casina di Villa Trabia', x: -1101, z: -1650, radius: 20, skipIds: [TR.id], ...streamed(buildCasina) },
   { name: 'Villino Favaloro', x: -1104, z: -861, radius: 50, skipIds: [FV.id, FV.tid], ...streamed(buildFavaloro), walls: FVWALLS },
   { name: 'Villa Airoldi', x: -1388, z: -3370, radius: 75, skipIds: [AI.id], ...streamed(buildAiroldi), walls: [...AIR.flatMap(r => chain([[r[0][0], 0], r[0], r[1], [r[1][0], 0]].map(AIF)))] },

@@ -1,3 +1,4 @@
+import { setCrest } from './clearance.js';
 // Walls and fences of the world tiles (tile.fences from tools/fences.py: OSM barrier ways and the Regione Siciliana CTR walls).
 //
 //   * walls (kinds w wall, d dry-stone, r retaining, c city wall, j concrete barrier, h hedge): one merged mesh per tile with one shared material (src/walls/wall-tex.js: a texture array,
@@ -325,7 +326,7 @@ class WBuf extends Buf {
   }
 }
 // Fontana Pretoria: OSM maps the fountain's precinct as two walls, and the bake gives a wall a plausible 2.5 m, which hid the whole fountain from a piazza eye. The real precinct is low, with the iron railing inside it
-// that src/landmarks/landmarks.js builds. So these two are drawn 0.45 m high (vh); they stay 2.5 m for how they break and collide, and for the pieces that fly off.
+// that src/landmarks/landmarks.js builds. So these two are drawn 0.45 m high (vh); the break threshold still uses the original record.
 const PRETORIA = [71.5, 25.8, 26];
 const lowPrecinct = r => r.k === 'w' && r.h > 2 && r.p.every((v, i) => i % 2 || Math.hypot(v - PRETORIA[0], r.p[i + 1] - PRETORIA[1]) < PRETORIA[2]) ? { ...r, vh: 0.45 } : r;
 // ---------- the stone and planting of a named stretch (src/walls/wall-looks.js), into the wall mesh ----------
@@ -401,7 +402,6 @@ function dressing(B, L, a, b, i, last, col) {
 }
 const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nofences');   // ?nofences: debug, the world as it was before walls and fences
 const NOROAD = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nostreetwalls');   // ?nostreetwalls: debug, the fences beside a street as mapped
-const FLY_MARGIN = 1.5;   // m, added to the real top of a piece for seg.top: the flying lapa clears a segment when its height is above top - 1.2 (src/player/vehicle.js, src/player/vehicle-sphere.js), so this is about 0.3 m clear of the highest thing on the wall
 const RETAIN_MAX = 6;   // m, the tallest face a retaining wall is drawn with (the city walls are 7 m; a road cutting wall higher than that is the hillside, not masonry)
 // walls baked from a mapping that is wrong, until the tiles are baked again (tools/fences.py NOT_THERE drops them from then on): a wall is known by its kind and first point.
 // OSM 288643769, a "city_wall" L 6.5 m high across Piazza Vittorio Emanuele Orlando in front of the tribunale (the owner, 9 Dec 2026: not there)
@@ -437,7 +437,13 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
   const wall = new WBuf(), panels = [], wallPieces = [];
   let nPanels = 0, nRail = 0, n = 0, nBreak = 0, nSolid = 0;
   const tk = 'f' + key;
-  const addSeg = (ax, az, bx, bz, fn, h, top) => { const s = [ax, az, bx, bz]; if (fn) s.fn = fn; if (h) s.h = h; if (top !== undefined && top === top) s.top = top + FLY_MARGIN; wallGrid.addSeg(tk, s, ax, az, bx, bz); };   // h: the top of a free-standing wall over the ground, so a walker's jump that clears it goes over (src/main.js)
+  const addSeg = (ax, az, bx, bz, fn, h, a, b, posts) => {
+    const s = [ax, az, bx, bz];
+    if (fn) s.fn = fn;
+    if (h) s.h = h;
+    if (Number.isFinite(a) && Number.isFinite(b)) setCrest(s, a, b, posts);
+    wallGrid.addSeg(tk, s, ax, az, bx, bz);
+  };
   for (let li = 0; li < list.length; li++) {
     const r = list[li], pts = resample(r.p, stepOf(r));
     if (sliceOver()) yield;
@@ -455,12 +461,12 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
         const f = { id, st, x: mx, z: mz, y: (ya + yb) / 2 - 0.04, rise: yb - ya, yaw, len, h: r.h, i: panels.length, tile: null, gone: false };
         if (rail) { f.thr = r.ex ? EX_BREAK : GUARD_BREAK; nRail++; } else nPanels++;
         panels.push(f);
-        addSeg(a[0], a[1], b[0], b[1], f, 0, Math.max(ya, yb) + (r.h || 1.2));   // seg.top: a flying vehicle above the panel goes over it
+        addSeg(a[0], a[1], b[0], b[1], f, 0, ya + r.h - .04, yb + r.h - .04);
       }
       continue;
     }
     // solid and breakable walls
-    const L0 = r.look;   // a named stretch: drawn as its look says, collided as the record says
+    const L0 = r.look;   // a named stretch: the drawn profile also sets collision height
     const conc = r.k === 'r' && !L0 && r.p[0] > -5500 && r.p[0] < -3400 && r.p[1] > -6100 && r.p[1] < -4000;   // the retaining walls along the cuttings and ramps of Via Ugo La Malfa are cast concrete, board marked and pale (Mapillary 295770655353830, 178732787452190, 303507557959107), not rubble
     const K = (conc ? KIND.j : KIND[r.k]) || KIND.w, hw = (L0?.th ?? K.th) / 2, base = new THREE.Color(L0?.col || K.col[(rnd01(r.p[0], r.p[1]) * K.col.length) | 0]);
     const hedgeTop = r.k === 'v' || r.k === 'u', top = hedgeTop ? new THREE.Color(['#5c8a3c', '#6a9444', '#548038'][(rnd01(r.p[1], r.p[0]) * 3) | 0]) : new THREE.Color().copy(base).multiplyScalar(1.1), foot = 0.76, LY = LAYER[L0?.ly] || LAYER_OF[r.k] || (conc ? LAYER.j : null) || LAYER[r.k] || LAYER.w, CAP = hedgeTop ? LAYER.h : LAYER.cap;   // a hedge wall's top is leaves, not coping
@@ -537,7 +543,7 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
       if (len > 0.3) {
         let fn = null, rails = null;
         const onTop = L0 ? L0.rail : r.rail;
-        if (onTop && nPanels < MAX_PANELS) {   // a rail on the wall: a panel on top of this piece, gone with it
+        if (onTop && (L0?.bare || nPanels < MAX_PANELS)) {   // a rail on the wall: a panel on top of this piece, gone with it
           const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, st = onTop.s, rp = { id: wid + 'r', st, x: mx, z: mz, rise: b.y1 - a.y1, y: (a.y1 + b.y1) / 2 - 0.04 + (L0?.coping ? 0.13 : 0), yaw: Math.atan2(-(b.z - a.z), b.x - a.x), len, h: onTop.h, i: panels.length, tile: null, gone: false };
           panels.push(rp); nPanels++; rails = [rp];
         }
@@ -547,8 +553,21 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
           previousBreak = fn;
           wallPieces.push(fn); nBreak += len;
         } else nSolid += len;
-        addSeg(a.x, a.z, b.x, b.z, fn, r.k === 'r' || L0 ? 0 : hgt + (onTop ? onTop.h : 0),
-          Math.max(a.y1, b.y1) + (onTop ? onTop.h : 0) + (L0 ? (L0.coping ? 0.13 : 0) + (L0.balus ? L0.balus.h : 0) : 0) + (L0?.pier ? Math.max(0, Math.max(groundY(a.x, a.z), groundY(b.x, b.z)) + L0.pier.h + 0.3 - Math.max(a.y1, b.y1)) : 0));   // the top of the piece with all that stands on it (coping, balusters, rail, piers), for a flying vehicle   // (a retaining wall holds ground up, and a named stretch's look may stand taller: never jumped)
+        // Only count panels that made the draw budget. A pier occupies
+        // its own footprint at the end, never the whole sloping span.
+        const cap = L0?.coping ? .13 : 0;
+        const extra = Math.max(cap, L0?.balus?.h || 0, rails ? cap + onTop.h - .04 : 0);
+        const pier = L0?.pier;
+        const start = pier && i % pier.every === 0, end = pier && i === V.length - 2;
+        const posts = start || end ? {
+          span: (pier.w / 2 + .07) / len,
+          a: start ? groundY(a.x, a.z) + pier.h + .28 : -Infinity,
+          b: end ? groundY(b.x, b.z) + pier.h + .28 : -Infinity
+        } : null;
+        if (!L0?.bare || rails || extra || posts) {
+          addSeg(a.x, a.z, b.x, b.z, fn, r.k === 'r' || L0 ? 0 : (r.vh ?? hgt) + extra,
+            a.y1 + extra, b.y1 + extra, posts);
+        }
       }
     }
   }
@@ -567,20 +586,26 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
     if (sliceOver()) yield;
     const m = panelMesh(panels.length); rec.panels = m;
     m.receiveShadow = true;
+    // Bound the sheared cards in this pass, avoiding a second matrix scan.
+    const bounds = new THREE.Box3();
     for (let i = 0; i < panels.length; i++) {
       if (i && !(i & 255) && sliceOver()) yield;
       const f = panels[i];
       // A collision can land while a busy tile is still being streamed.
       if (f.gone) { m.setMatrixAt(i, _m.makeScale(0, 0, 0)); continue; }
-      _e.set(0, f.yaw, 0, 'YXZ'); _q.setFromEuler(_e); _p.set(f.x, f.y, f.z); _s.set(f.len / PANEL, f.h, 1);
-      _m.compose(_p, _q, _s);
+      const c = Math.cos(f.yaw), s = Math.sin(f.yaw), scale = f.len / PANEL;
+      const dx = Math.abs(c) * f.len / 2 + .09, dz = Math.abs(s) * f.len / 2 + .09;
+      const dy = Math.abs(f.rise) / 2;
+      bounds.expandByPoint(_p.set(f.x - dx, f.y - dy, f.z - dz));
+      bounds.expandByPoint(_p.set(f.x + dx, f.y + dy + f.h * 1.04, f.z + dz));
+      _m.set(c*scale, 0, s, f.x, 0, f.h, 0, f.y, -s*scale, 0, c, f.z, 0, 0, 0, 1);
       // Shear along the span so both ends meet the next piece exactly
       // on inclines while the posts stay vertical (Monreale approaches).
       _m.elements[1] = f.rise / PANEL;
       m.setMatrixAt(i, _m); f.tile = rec;
       setFinish(m, i, f);
     }
-    m.computeBoundingSphere(); group.add(m);
+    m.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere()); group.add(m);
   }
   if (signs) { group.add(signs.group); for (const q of signs.segs) addSeg(q[0], q[1], q[2], q[3], null); }
   group.userData.tris = (wall.indices.length / 3) + panels.length * 6 + (signs ? signs.group.userData.tris : 0);

@@ -93,9 +93,6 @@ def tile_fences(tx0, tz0, T, items, tree, bld_geoms, bld_tree, cut_geoms, carr_g
         g = it["g"].intersection(tile)
         if it["src"] and osm_zone is not None:
             g = g.difference(osm_zone)
-        if it["src"] == 2 and bld_tree is not None:   # a field boundary far from every building is not drawn
-            if not len(bld_tree.query(it["g"].buffer(NEAR_BUILDING))):
-                continue
         for sub in (bl, carr):
             if sub is not None and not g.is_empty:
                 g = g.difference(sub)
@@ -108,6 +105,12 @@ def tile_fences(tx0, tz0, T, items, tree, bld_geoms, bld_tree, cut_geoms, carr_g
             p = p.simplify(0.25)
             if p.length < MIN_PIECE:
                 continue
+            # Test each surviving piece against actual footprints. One building
+            # near the far end of the original survey line cannot justify them all.
+            if it["src"] == 2 and bld_tree is not None:
+                if not any(p.distance(bld_geoms[j]) <= NEAR_BUILDING
+                           for j in bld_tree.query(p.buffer(NEAR_BUILDING))):
+                    continue
             out.append({"k": it["k"], "h": it["h"], "s": it["s"], "src": it["src"], "p": [round(c, 1) for pt in p.coords for c in pt[:2]]})
     out.sort(key=lambda r: r["src"])
     for r in out:

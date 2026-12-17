@@ -56,7 +56,7 @@ const made = new WeakMap();   // ctx > [{ list: the input records, out: the resu
 // mapped records is worked out once, one letter a record in the tile's order ('.' stands as mapped, 'x' left out, 'b' a bed's kerb). It is used when the list is the
 // tile's own (a landmark that clears walls, or a wall known not to be there, changes the stubs' neighbours: those tiles are placed live), the bake has this
 // WALL_PLACE_VERSION (bump it with any change to the rules) and the tile has the size it had then (world/manifest.json).
-export const WALL_PLACE_VERSION = 1;
+export const WALL_PLACE_VERSION = 2;
 const WB = { tiles: null, manifest: null, used: 0, live: 0 };
 export function setWallBake(json, manifest) { if (json && json.v === WALL_PLACE_VERSION && json.tiles) { WB.tiles = json.tiles; WB.manifest = manifest; } }
 export const wallBakeStats = () => ({ used: WB.used, live: WB.live });
@@ -77,7 +77,7 @@ export function wallVerdicts(list, ctx) {
   return w.join('');
 }
 const bedOf = r => { const p = r.p, u = hash(Math.round(p[0] / 40), Math.round(p[1] / 40));   // the beds of one square alike
-  return { ...r, k: 'k', bk: 'w', bed: 1, h: Math.round((0.4 + 0.25 * u) * 100) / 100 }; };   // tufa kerb of the bed, breaks as a low wall (src/walls/fences.js breakSpeed 'w' under 1.6 m)
+  return { ...r, k: 'k', bk: 'w', bed: 1, h: Math.min(r.h, Math.round((0.4 + 0.25 * u) * 100) / 100) }; };   // tufa kerb of the bed, breaks as a low wall (src/walls/fences.js breakSpeed 'w' under 1.6 m)
 export function placeWalls(list, ctx, stats) {
   const g = placeWallsIter(list, ctx, stats, null); let r;
   while (!(r = g.next()).done);
@@ -99,6 +99,11 @@ export function* placeWallsIter(list, ctx, stats, over, tk) {
   if (!stats) WB.live++;
   const st = ctx.streets || {};
   const open = polySet([...(ctx.areas || []).filter(a => OPEN.has(a.k)).map(a => a.p), ...(st.green || []), ...(st.paving || [])]);   // squares and pedestrian ground (paving), lawns and planting (green)
+  // Require both the asphalt polygon and a surface street centreline.
+  // Service yards, medians, decks and tunnels alone are insufficient.
+  const asphalt = polySet(st.asphalt || []);
+  const streets = (ctx.roads || []).filter(r => r.p && !r.br && !r.tn &&
+    ['residential','living_street','unclassified','tertiary','secondary','primary'].includes(r.k));
   const water = polySet([...(ctx.areas || []).filter(a => a.k === 'water').map(a => a.p), ...(st.water || [])]);
   const pave = polySet(st.raised || []);   // the pavements along the streets (a garden wall at the back of one stays a wall: the pavement is not open ground)
   const blds = polySet((ctx.buildings || []).map(b => b.p));
@@ -111,29 +116,39 @@ export function* placeWallsIter(list, ctx, stats, over, tk) {
     if ((r.k !== 'w' && r.k !== 'd') || r.fence || !r.p || r.p.length < 4) { out.push(r); continue; }
     const p = r.p, n = p.length, L = length(p);
     const pts = resample(p, STEP), m = pts.length - 1;
-    let pub = 0, pav = 0, wet = 0, seen = 0;
+    let pub = 0, pav = 0, wet = 0, road = 0, seen = 0;
     for (let i = 0; i < m; i++) {
-      const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = hh(dx, dz) || 1, nx = -dz / l * SIDE, nz = dx / l * SIDE, x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2;
-      seen++;
-      if (inSet(water, x, z)) { wet++; continue; }
+      const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = hh(dx, dz);
+      if (!l) continue;
+      const nx = -dz / l * SIDE, nz = dx / l * SIDE, x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2;
+      // Vote by length, independent of the density of survey vertices.
+      seen += l;
+      if (inSet(water, x, z)) { wet += l; continue; }
       const lx = x + nx, lz = z + nz, rx = x - nx, rz = z - nz;
       if (built(lx, lz) || built(rx, rz)) continue;
+      if (inSet(asphalt, x, z) && inSet(asphalt, lx, lz) && inSet(asphalt, rx, rz) &&
+          streets.some(s => nearLine(s.p, x, z, Math.min(1.5, (s.cw || s.w || 6) / 4)))) {
+        road += l;
+        continue;
+      }
       const oL = inSet(open, lx, lz), oR = inSet(open, rx, rz);
-      if (oL && oR) pub++;
-      else if (!oL && !oR && inSet(pave, lx, lz) && inSet(pave, rx, rz)) pav++;
+      if (oL && oR) pub += l;
+      else if (!oL && !oR && inSet(pave, lx, lz) && inSet(pave, rx, rz)) pav += l;
     }
     if (!seen) { out.push(r); continue; }
     // a closed ring round no building, its middle on open public ground: a bed's border
     const closed = n >= 8 && hh(p[0] - p[n - 2], p[1] - p[n - 1]) < RING;
     let bed = pub / seen >= (L <= BED_MAX ? 0.5 : 0.8);   // a long line counts only when nearly all of it stands in open ground
-    if (!bed && closed) {
+    if (closed) {
       let A = 0, cx = 0, cz = 0; for (let k = 0; k < n; k += 2) { const j = (k + 2) % n, c = p[k] * p[j + 1] - p[j] * p[k + 1]; A += c; cx += (p[k] + p[j]) * c; cz += (p[k + 1] + p[j + 1]) * c; }
       A /= 2; if (Math.abs(A) > 1) { cx /= 6 * A; cz /= 6 * A; }
       const hasB = (ctx.buildings || []).some(b => { for (let k = 0; k < b.p.length; k += 2) if (inRing(p, b.p[k], b.p[k + 1])) return true; return false; });
-      if (Math.abs(A) < RING_MAX && !hasB && inSet(open, cx, cz)) bed = true;
+      if (hasB) bed = false;
+      else if (Math.abs(A) > 1 && Math.abs(A) < RING_MAX && inRing(p, cx, cz) && inSet(open, cx, cz)) bed = true;
     }
     let why = null;
     if (wet / seen > 0.5) why = 'water';
+    else if (road / seen > .9) why = 'road';
     else if (bed) why = 'bed';
     else if (pav / seen > 0.6) why = 'pavement';
     else if (L < STUB && !touches(r, p[0], p[1]) && !touches(r, p[n - 2], p[n - 1])) why = 'stub';
