@@ -26,8 +26,8 @@ export function correctA19(tile) {
   }
 }
 
-// The normal deck paint samples asphalt at UV zero, where even white reads
-// as grey. Batch the motorways' edge and lane lines in the untextured buffer.
+// Use the deck's existing depth bias and batch. Compensate for asphalt
+// albedo in linear colour and keep a little road grain across the paint.
 export function paintMotorwayDeck(r, vertices, buffer, quad, colour) {
   if (r.hw !== 'motorway' || !r.ow || r.cw < 6) return false;
   const edge = Math.min(r.cw / 2 - 0.25, 3.65);
@@ -51,7 +51,8 @@ function paintRun(vertices, edge, buffer, quad, colour) {
     const a = vertices[i - 1], b = vertices[i];
     const point = (v, o) => [v.x + v.nx * o, v.y + 0.02, v.z + v.nz * o];
     const line = (o, end) => quad(buffer, point(a,o-0.08), point(a,o+0.08),
-      point(end,o+0.08), point(end,o-0.08), 0, 1, 0, colour);
+      point(end,o+0.08), point(end,o-0.08), 0, 1, 0, colour,
+      [0, 0, 0.02, 0, 0.02, 0.7, 0, 0.7], 4.6);
     line(-edge, b);
     line(edge, b);
     if (i % 2) {
