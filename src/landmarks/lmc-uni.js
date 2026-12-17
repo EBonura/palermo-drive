@@ -78,10 +78,15 @@ const BA = { id: 'w44335378', p: [-1275.7, 1415.4, -1268.9, 1422.0, -1263.1, 141
 function signMat(key, text) {
   defMat(key, 256, 64, [1, 1], (g, w, h) => { g.fillStyle = '#7a2230'; g.fillRect(0, 0, w, h); g.fillStyle = '#f6ead2'; g.font = '700 42px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 2); });
 }
+import { furniture } from './lmc-kit.js';
 function table(x, z, umbrella) {
+  const y = groundY(x,z);
+  furniture('table', x, y, z, .4, 0, umbrella ? 2.6 : .77, () => drawTable(x,z,umbrella));
+}
+function drawTable(x,z,umbrella) {
   const M = frame(x, groundY(x, z), z, 0, 1);
   cyl('flat', 0.05, 0.05, 0.72, 5, { M, c: '#8d949a' }); cyl('flat', 0.45, 0.45, 0.05, 10, { M, p: [0, 0.72, 0], c: '#d9dcdd' });
-  for (const [dx, dz] of [[0.75, 0], [-0.75, 0]]) { bx('flat', M, dx - 0.2, dx + 0.2, 0.42, 0.48, dz - 0.2, dz + 0.2, { c: '#b9483c' }); bx('flat', M, dx - 0.18, dx + 0.18, 0, 0.42, dz - 0.18, dz - 0.14, { c: '#7c8085' }); bx('flat', M, dx + Math.sign(dx) * 0.2 - 0.03, dx + Math.sign(dx) * 0.2 + 0.03, 0.48, 0.95, dz - 0.2, dz + 0.2, { c: '#b9483c' }); }
+  for (const [dx, dz] of [[0.75, 0], [-0.75, 0]]) furniture('chair', x+dx, groundY(x,z), z, .19, 0, .95, () => { bx('flat', M, dx - 0.2, dx + 0.2, 0.42, 0.48, dz - 0.2, dz + 0.2, { c: '#b9483c' }); bx('flat', M, dx - 0.18, dx + 0.18, 0, 0.42, dz - 0.18, dz - 0.14, { c: '#7c8085' }); bx('flat', M, dx + Math.sign(dx) * 0.2 - 0.03, dx + Math.sign(dx) * 0.2 + 0.03, 0.48, 0.95, dz - 0.2, dz + 0.2, { c: '#b9483c' }); });
   if (umbrella) { cyl('flat', 0.03, 0.03, 2.3, 5, { M, c: '#8d949a' }); cone('flat', 1.3, 0.5, 8, { M, p: [0, 2.1, 0], c: '#e8e0cc' }); }
 }
 function buildKiosk() {

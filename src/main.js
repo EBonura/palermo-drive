@@ -339,6 +339,16 @@ class Grid {
         const k = this.key(ix, iz); let a = this.m.get(k); if (!a) this.m.set(k, a = []); a.push(seg);
       }
   }
+  removeSeg(seg) {
+    // Broken pieces have moved. Their original endpoints identify the grid cells.
+    const [x0,z0,x1,z1] = seg.o || seg, c=this.cell;
+    for (let ix=Math.floor(Math.min(x0,x1)/c);ix<=Math.floor(Math.max(x0,x1)/c);ix++)
+      for (let iz=Math.floor(Math.min(z0,z1)/c);iz<=Math.floor(Math.max(z0,z1)/c);iz++) {
+        const k=this.key(ix,iz), list=this.m.get(k), i=list?.indexOf(seg);
+        if(i>=0)list.splice(i,1);
+        if(list && !list.length)this.m.delete(k);
+      }
+  }
   query(x0, z0, x1, z1, fn) {
     if (this.ext) this.ext.query(x0, z0, x1, z1, fn); // world: per-tile segments (src/city/world.js)
     const c = this.cell;

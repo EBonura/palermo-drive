@@ -24,7 +24,7 @@ const G = 15;
 
 function vertices(range, offset, count) {
   const { geometry: g, start } = range;
-  const ids = [...new Set(g.partIndex.subarray(start + offset, start + offset + count))];
+  const ids = range.linear ? Array.from({length:count},(_,i)=>start+i) : [...new Set(g.partIndex.subarray(start + offset, start + offset + count))];
   const { position: p, normal: n } = g.attributes;
   const data = new Float32Array(ids.length * 6);
   let lo = Infinity,
@@ -34,7 +34,7 @@ function vertices(range, offset, count) {
     lo = Math.min(lo, j);
     hi = Math.max(hi, j);
     data.set(p.array.subarray(j * 3, j * 3 + 3), 6 * i);
-    data.set(n.array.subarray(j * 3, j * 3 + 3), 6 * i + 3);
+    data[6*i+3]=n.getX(j); data[6*i+4]=n.getY(j); data[6*i+5]=n.getZ(j);
   }
   return { ids, p, n, data, lo, hi };
 }
@@ -44,17 +44,22 @@ export function launchBeachDebris(f, speed) {
   if (active.size >= LIMIT) land(active.values().next().value);
   const v = Math.min(speed, 24);
   if (f.kind !== 'cabin') {
+    if(f.localYaw !== undefined) {
+      const c=Math.cos(f.localYaw), s=Math.sin(f.localYaw), {dx,dz}=f;
+      f.dx=c*dx-s*dz;
+      f.dz=s*dx+c*dz;
+    }
     const umbrella = f.kind === 'parasol';
-    const start = umbrella ? 1.55 : .2, end = .025;
+    const start = f.height ? f.height / 2 : umbrella ? 1.55 : .2, end = .025;
     const seed = Math.sin(f.x * 31 + f.z * 17);
-    const up = (umbrella ? 6 : 3) + v * .23 + seed;
+    const up = f.kind === 'lamp' ? 1 : (umbrella ? 6 : 3) + v * .23 + seed;
     const duration = (up + Math.sqrt(up * up + 2 * G * (start - end))) / G;
     f.motion = [{
       runs: f.ranges.map(r => vertices(r, 0, r.count)),
       ax: f.dx, az: f.dz, x: f.x, z: f.z, start, end, up, duration,
       vx: f.dx * (3 + v * .4) - f.dz * seed * 3,
       vz: f.dz * (3 + v * .4) + f.dx * seed * 3,
-      spin: (umbrella ? 2.5 : 2) * Math.PI, yaw: seed * 5
+      spin: (f.kind === 'lamp' ? .5 : umbrella ? 2.5 : 2) * Math.PI, yaw: seed * 5
     }];
     active.add(f);
     return;

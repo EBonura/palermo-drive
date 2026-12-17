@@ -7,6 +7,7 @@
 //   buildFrontIter(kind) is the same as a generator that yields after each painted canvas, so that src/streetlife/pubs.js can build a front a few milliseconds a frame (docs/PERF.md, pub fronts)
 //   The canvases share one random stream (rnd): they are painted in the order of the code, and a front is built whole before the next one starts, so the picture does not depend on the slicing.
 // The photos these are drawn from are listed in docs/pubs.md (reference only, nothing is copied from them).
+import { breakable, edge, detach } from '../walls/breakables.js';
 import { SHARE } from '../core/mat-share.js';
 import * as THREE from 'three';
 
@@ -68,7 +69,11 @@ function joinSolids(parts) {
   const color = new Uint16Array(vertices*3);
   const index = vertices < 65535 ? new Uint16Array(indices) : new Uint32Array(indices);
   let offset = 0, cursor = 0;
-  for (const {g, color:c} of parts) {
+  for (const {g, color:c, fixture} of parts) {
+    if (fixture) {
+      if (!fixture.range) fixture.range = {start:offset,count:0,linear:true};
+      fixture.range.count += g.attributes.position.count;
+    }
     const p = g.attributes.position, n = g.attributes.normal;
     position.set(p.array,offset*3);
     for (let i=0; i<p.count; i++) {
@@ -95,6 +100,7 @@ function joinSolids(parts) {
 // Collects the pieces of one front
 class Front {
   constructor() {
+    this.furniture = [];
     this.group = new THREE.Group(); this.parts = []; this.owned = []; this.lights = []; this.signs = []; this.pools = []; this.hooks = [];
     this.solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }); this.owned.push(this.solidMat);
   }
@@ -130,6 +136,7 @@ class Front {
   // street furniture (rotated about y by ry)
   place(g, x, y, z, ry, color) { if (ry) g.rotateY(ry); return this.push(g.translate(x, y, z), color); }
   chair(x, z, ry, color = '#1c1c1e') {
+    const first = this.parts.length;
     const c = Math.cos(ry), s = Math.sin(ry), W = (a, b) => [x + a * c + b * s, z - a * s + b * c];   // local (a right, b forward) -> world
     const frame = color === '#1c1c1e' ? '#343436' : color;
     const folding = color === '#b82a2a' || color === '#2a52b8' || color === '#6a4a30';
@@ -153,17 +160,21 @@ class Front {
       const plank = new THREE.BoxGeometry(.425,folding ? .085 : .115,.025).rotateX(-.136);
       this.place(plank,bx,y,bz,ry,color);
     }
+    this.fixture(first,'chair',x,z,.2,.9);
     return this;
   }
   table(x, z, r = 0.38, h = 0.74, color = '#2a2420', top = '#cfc8b8') {
+    const first = this.parts.length;
     this.push(new THREE.CylinderGeometry(.026,.04,h,6,1,true).translate(x,h/2,z),color);
     this.cyl(x,h,z,r,.035,top,12);
     this.cyl(x,0,z,.22,.045,color,8,.145);
     // Thin rolled edge below the tabletop.
     this.push(new THREE.CylinderGeometry(r*.998,r*.97,.025,10,1,true).translate(x,h-.012,z),color);
+    this.fixture(first,'table',x,z,r,h+.04);
     return this;
   }
   parasol(x, z, color = '#e8dfc6', r = 1.5, y = 2.3) {
+    const first = this.parts.length;
     const side = r * 1.52, trim = '#b1a182';
     this.cyl(x,0,z,.032,y+.45,'#51483e',6);
     this.push(new THREE.ConeGeometry(side/Math.SQRT2,.45,4).rotateY(Math.PI/4).translate(x,y+.225,z),color);
@@ -175,11 +186,45 @@ class Front {
       this.push(hem.translate(x+Math.sin(angle)*side/2,y-.155,z+Math.cos(angle)*side/2),trim);
     }
     this.cyl(x,y+.42,z,.042,.095,'#72593d',5);
+    this.fixture(first,'parasol',x,z,.1,y+.52);
     return this;
   }
   sphere(x, y, z, r, color) { return this.push(new THREE.SphereGeometry(r, 14, 10).translate(x, y + r, z), color); }
+  fixture(first,kind,x,z,r,height) {
+    const f = breakable(kind,0,1.3);
+    Object.assign(f,{x,z,r,height});
+    this.furniture.push(f);
+    for(let i=first;i<this.parts.length;i++) this.parts[i].fixture=f;
+  }
+  // The mesh stays in facade-local space. Only collision edges are world-space.
+  showFurniture(grid,visible) {
+    this.hideFurniture();
+    if(!grid || !visible)return;
+    this.grid=grid;
+    const {position,rotation}=this.group, c=Math.cos(rotation.y), s=Math.sin(rotation.y);
+    for(const f of this.furniture){
+      if(f.gone)continue;
+      f.localYaw=rotation.y;
+      const x=position.x+c*f.x+s*f.z, z=position.z-s*f.x+c*f.z;
+      const line=edge(f,x-c*f.r,z+s*f.r,x+c*f.r,z-s*f.r,position.y+f.height);
+      grid.addSeg(line,...line);
+    }
+  }
+  hideFurniture() {
+    if(!this.grid)return;
+    for(const f of this.furniture){
+      for(const line of f.edges)this.grid.removeSeg(line);
+      f.edges.length=0;
+    }
+    this.grid=null;
+  }
   finish() {
-    if (this.parts.length) { const g = joinSolids(this.parts); this.parts.length = 0; const m = new THREE.Mesh(g, this.solidMat); m.castShadow = false; this.group.add(m); this.owned.push(g); }
+    if (this.parts.length) { const g = joinSolids(this.parts);
+      for(const f of this.furniture){
+        f.range.geometry=g;
+        f.ranges.push(f.range);
+      }
+      this.parts.length = 0; const m = new THREE.Mesh(g, this.solidMat); m.castShadow = false; this.group.add(m); this.owned.push(g); }
     return this;
   }
   update(night, open, t) {
@@ -195,6 +240,8 @@ class Front {
     for (const o of this.owned) if (o.isCanvasTexture) o.onUpdate = trimCanvas;
   }
   dispose() {
+    this.hideFurniture();
+    for(const f of this.furniture)detach(f);
     for (const o of this.owned) {
       if (o.isCanvasTexture && o.onUpdate === trimCanvas) {
         o.onUpdate = null;
@@ -1200,11 +1247,13 @@ function* buildBeta(){
     for(let j=0;j<3;j++)F.push(new THREE.IcosahedronGeometry(.39).translate(x+.15*Math.sin(j*3.8),1.22+.24*j,.54),['#293729','#3e5036','#586942'][j]);
   }
   for(const x of [-3.35,3.27]){
+    const first = F.parts.length;
     F.box(x,.74,1.04,.72,.04,.72,'#423848');
     F.box(x,0,1.04,.06,.74,.06,ink);
     F.box(x,0,1.04,.44,.035,.44,ink);
     F.cyl(x,.78,1.04,.05,.14,'#9db2a5',5);
     F.push(new THREE.IcosahedronGeometry(.067).translate(x,.95,1.04),'#6e853c');
+    F.fixture(first,'table',x,1.04,.36,1);
     for(const s of [-1,1])F.chair(x+s*.61,1.04,-s*1.45);
     yield;
   }
@@ -1247,6 +1296,7 @@ export function* buildFrontIter(kind, restoreSeed) {
   return {
     group: F.group, update: (n, o, t) => F.update(n, o, t), dispose: () => F.dispose(),
     trimAfterUpload: () => F.trimAfterUpload(),
+    showFurniture: (grid,visible) => F.showFurniture(grid,visible),
     rebuild: () => buildFrontIter(kind, seed)
   };
 }

@@ -2721,22 +2721,34 @@ const qcCandelabra = () => qcFountains().flatMap(([, , a]) => [-1, 1].map(sg => 
 const COLLISION = (() => {
   const out = {};
   // Quattro Canti: the four fountains are solid (the lowest step is 2.78 m in radius): the lapa, and the camera's line to it, used to go straight through the basins
-  { const f = qcFountains(); if (f.length) out['Quattro Canti'] = [...f.flatMap(c => ringSegs(circleRing(c[0], c[1], 2.65, 12))), ...qcCandelabra().flatMap(c => ringSegs(circleRing(c[0], c[1], 0.32, 6)))]; }
-  // Fontana Pretoria: the iron railing on the precinct (the mapped walls there leave gaps on two sides, and break), and the two older rings inside it (r 12.05 and 10.45): the fountain is not for driving in
-  { const c = pretoriaCentre(); out['Fontana Pretoria'] = [...ringSegs(PRET.fence), ...ringSegs(circleRing(c[0], c[1], 12.05, 32)), ...ringSegs(circleRing(c[0], c[1], 10.45, 24))]; }
+  const raised = (segs, h) => segs.map(s => Object.assign(s,{aboveGround:h}));
+  const f = qcFountains();
+  if (f.length) out['Quattro Canti'] = [
+    ...f.flatMap(c => raised(ringSegs(circleRing(c[0],c[1],2.65,12)),2.1)),
+    ...qcCandelabra().flatMap(c => raised(ringSegs(circleRing(c[0],c[1],.32,6)),4.04))
+  ];
+  const c = pretoriaCentre();
+  const tier = (r,n,h) => raised(ringSegs(circleRing(c[0],c[1],r,n)),h);
+  out['Fontana Pretoria'] = [
+    ...raised(ringSegs(PRET.fence),2.3),
+    ...tier(12.05,32,2.8), ...tier(10.45,24,4.65), ...tier(3,16,9.73)
+  ];
   // Teatro Massimo: the stair in front of the portico (24 risers of 16 cm over 10 m, a climb for people: the lapa's wheels are no bigger than the steps) with its cheek walls, and the two
   // pedestals of the lions beside its foot. The portico's podium and the rest of the building are inside the footprint, which has walls of its own.
   { const R = (x0, x1, z0, z1) => ringSegs(localRect(TEATRO.C, TEATRO.N[0], TEATRO.N[1], TEATRO.PX + x0, TEATRO.PX + x1, z0, z1));
-    out['Teatro Massimo'] = [...R(-11.3, 11.3, 76.4, 86.8), ...R(-14.7, -9.7, 80.7, 86.9), ...R(9.7, 14.7, 80.7, 86.9)];
+    out['Teatro Massimo'] = [...raised(R(-11.3, 11.3, 76.4, 86.8),4.1), ...raised(R(-14.7, -9.7, 80.7, 86.9),9.86), ...raised(R(9.7, 14.7, 80.7, 86.9),9.86)];
   }
   // Santa Caterina: the double stair on Piazza Bellini, one block along the front (the footprint has the front wall), and the pilasters and the portal that stand out from the flank on Piazza Pretoria
   { const O = [106.2, 23.6], n = [-0.969, 0.247];
-    out['Santa Caterina'] = [...ringSegs(localRect(SCA.O, SCA.N[0], SCA.N[1], -10.05, 10.05, -0.1, 3.35)), ...ringSegs(localRect(O, n[0], n[1], -35.2, 35.2, -0.3, 0.45)), ...ringSegs(localRect(O, n[0], n[1], -3.0, 3.0, -0.3, 0.75))];
+    out['Santa Caterina'] = [...raised(ringSegs(localRect(SCA.O, SCA.N[0], SCA.N[1], -10.05, 10.05, -0.1, 3.35)),4.15), ...ringSegs(localRect(O, n[0], n[1], -35.2, 35.2, -0.3, 0.45)), ...ringSegs(localRect(O, n[0], n[1], -3.0, 3.0, -0.3, 0.75))];
   }
   // Porta Nuova: the plinths and rusticated courses that stand out from the two faces of each pier (the piers themselves are in src/landmarks/lmc-gates.js)
   out['Porta Nuova'] = [-1, 1].flatMap(sx => [-1, 1].flatMap(sz => ringSegs(localRect([-750.8, 395.6], 0.907, -0.42, ...[sx * 2.95, sx * 9.0].sort((p, q) => p - q), ...[sz * 8.8, sz * 9.55].sort((p, q) => p - q)))));
   // Porta Felice: the fountain basins, pedestals and steps at the foot of the two marble fronts, on the sea side (the pylons have their footprints' walls)
-  out['Porta Felice'] = [[[870.4, -446.35], -1], [[881.2, -425.6], 1]].flatMap(([c, s]) => ringSegs(localRect(c, 0.88, -0.47, ...[-s * 1.1, s * 5.4].sort((p, q) => p - q), 5.4, 8.25)));
+  out['Porta Felice'] = [[[870.4, -446.35], -1], [[881.2, -425.6], 1]].flatMap(([c, s]) => [
+    ...raised(ringSegs(localRect(c, .88, -.47, ...[-s*1.1,s*5.4].sort((p,q)=>p-q), 5.4,8.25)),1.55),
+    ...raised(ringSegs(localRect(c, .88, -.47, ...[-s*1.1,s*5.4].sort((p,q)=>p-q), 5.4,6.95)),10.6)
+  ]);
   // Cattedrale, the south porch: the block behind the three arches (21 m wide, 4.2 m deep) with the screen in front and the two pylons, one rectangle
   { const E = [0.891, -0.454], S = [0.454, 0.891], O = [-458, 152], px = O[0] - 31.5 * E[0] + 27.4 * S[0], pz = O[1] - 31.5 * E[1] + 27.4 * S[1];
     out['Cattedrale'] = ringSegs(localRect([px, pz], S[0], S[1], -11.9, 11.9, -4.3, 1.4)); }

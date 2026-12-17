@@ -143,6 +143,7 @@ export function createPubs(X, { game }) {
     const f = v.front.group, gy = groundAt(v.door.x + v.n.x * 0.8, v.door.z + v.n.z * 0.8);
     f.position.set(v.door.x + v.n.x * 0.06, gy, v.door.z + v.n.z * 0.06);   // the tile walls stand 3 to 4 cm proud of the footprint edge
     f.rotation.y = Math.atan2(v.n.x, v.n.z); v.y = gy;
+    if(v.shown)v.front.showFurniture(X.walls2d,true);
   }
   function spawnCrowd(v) {
     const C = v.def.crowd, open = isOpen(v), count = open ? C.night : C.day, at = v.route.crowdAt;
@@ -176,7 +177,7 @@ export function createPubs(X, { game }) {
         if (!v.front && !v.build && d < BUILD_R) { v.build = buildFrontIter(v.def.front); queued.push(v); }
         else if (v.build && d > DROP_R) stopBuild(v);
         if (v.front) {
-          const sh = d < SHOW_R && !(v.up && v.up.length); if (sh !== v.shown) { v.shown = sh; v.front.group.visible = sh; }
+          const sh = d < SHOW_R && !(v.up && v.up.length); if (sh !== v.shown) { v.shown = sh; v.front.group.visible = sh; v.front.showFurniture(X.walls2d,sh); }
           if (d > DROP_R) dropFront(v);
           else if ((v.yT -= 0.5) <= 0) { v.yT = 3; const gy = groundAt(v.door.x + v.n.x * 0.8, v.door.z + v.n.z * 0.8); if (Math.abs(gy - v.y) > 0.2) place(v); }
         }

@@ -1,3 +1,4 @@
+import { setCrest } from '../walls/clearance.js';
 import { distanceMesh, vehicleTier, vehicleSpan, budgets } from '../vehicles/detail.js';
 // The carretto siciliano as a hero prop (c6): a painted Sicilian cart that stands, with its horse and its carrettiere on the bench, near the Cattedrale and the Quattro Canti.
 // Same model, same painted boards and same bay horse as the one that wanders the market quarter in the traffic (src/traffic/traffic.js, loop in src/traffic/carrozze.js), drawn here as a
@@ -31,16 +32,24 @@ export function createCarrettoProp(env) {
   scene.add(mesh, decal);
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), p3 = new THREE.Vector3();
   function place(s, i) {
-    s.y = groundY(s.x, s.z);
+    const y=groundY(s.x,s.z);
+    if(s.y!==y) {
+      s.y=y;
+      for(const seg of s.edges)setCrest(seg,y+cartHeight,y+cartHeight);
+    }
     mesh.setMatrixAt(i, m4.compose(p3.set(s.x, s.y, s.z), q4.setFromAxisAngle(up, s.th), one));
   }
   // the body as a rectangle the lapa bumps into: 1.9 m wide, from the back board to the horse's tail ... head, rotated by the heading
   const HL = 2.9, HW = 0.95, sn = Math.sin, cs = Math.cos;
+  mesh.geometry.computeBoundingBox();
+  const cartHeight=mesh.geometry.boundingBox.max.y;
   for (const s of spots) {
+    s.edges=[];
+    const top=groundY(s.x,s.z)+cartHeight;
     const f = [sn(s.th), cs(s.th)], r = [cs(s.th), -sn(s.th)];   // forward and to the left, on the ground
     const c = (a, b) => [s.x + f[0] * a + r[0] * b, s.z + f[1] * a + r[1] * b];
     const k = [c(-HL * 0.9, -HW), c(-HL * 0.9, HW), c(HL, HW * 0.6), c(HL, -HW * 0.6)];
-    for (let i = 0; i < 4; i++) { const a = k[i], b = k[(i + 1) % 4]; walls2d.addSeg([a[0], a[1], b[0], b[1]], a[0], a[1], b[0], b[1]); }
+    for (let i = 0; i < 4; i++) { const a = k[i], b = k[(i + 1) % 4]; const seg=[...a,...b]; setCrest(seg,top,top); s.edges.push(seg); walls2d.addSeg(seg,...seg); }
   }
   let peds = null, t = 0, tick = 0;
   function seatFn(s) {   // the plank: the model's frame (CARRETTO.SH centres it), the same numbers as the traffic cart's bench in src/traffic/carrozze.js

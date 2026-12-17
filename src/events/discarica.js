@@ -1,3 +1,4 @@
+import { setCrest } from '../walls/clearance.js';
 // The landfill of Bellolampo as the game builds it (docs/discarica.md; the ground, the pit and the pad are src/events/discarica-ground.js, the mission is src/events/event-dump.js): a fenced yard on the
 // open ground inside the OSM landfill polygon, with an open gate and a sign, a gravel track from the service road, a pad, and a stepped pit (a vasca) full of rubbish: black bags, white
 // ones, tyres, fridges, boxes, mattresses, drums, spread in heaps; a bulldozer and a compactor parked on the terraces, floodlight masts, a column of foul haze over the pit and, by day,
@@ -331,6 +332,7 @@ export function createDiscarica(env) {
     }
     g.add(masts);
     scene.add(g); wakeFence(true);
+    for(const line of fence)setCrest(line,gy(line[0],line[1])+2.3,gy(line[2],line[3])+2.3);
     wasNight = null;   // initialise the lighting even when re-entering during a night tick
     g.updateMatrixWorld(true);
     return { g, beams, beacons, over, bags, lit: [bags, boxes, tyres, drums, ...mach] };

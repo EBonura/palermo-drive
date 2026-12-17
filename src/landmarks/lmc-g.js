@@ -8,6 +8,7 @@ import {
   PI, bx, gridMesh, begin, end, endSteps, pauseModel, defMat, part, box, cyl, lathe, sphere, cone, panel, extrude, archBay, prism, shell,
   mul, tr, rotY, frame, pairsOf, groundRange, groundY, initShared, ensureTrunk, paintAshlar, paintFacade, noiseDots, streaks, RNG, palm, rail, balus, archShape,
 } from './lmc-kit.js';
+import { furniture } from './lmc-kit.js';
 import { lampPost, tubeGeo } from './lmc-mondello.js';
 
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -227,7 +228,7 @@ const GI_PLAN = (() => {
   for (const [px, pz, rr] of GI_PONDS) for (let i = 0; i < 6; i++) { const a = i * PI / 3 + 0.5; palmAt(px + Math.cos(a) * (rr + 5), pz + Math.sin(a) * (rr + 5), 8 + r() * 6); }
   for (const [x, z, sc] of [[-810, -1790, 0.62], [-870, -1735, 0.5], [-775, -1960, 0.6], [-835, -1900, 0.5], [-770, -1800, 0.55]]) if (GI_OK(x, z) && GI_OK(x + 12, z) && GI_OK(x - 12, z) && GI_OK(x, z + 12) && GI_OK(x, z - 12)) { figs.push({ x, z, s: sc, seed: Math.round(Math.abs(x + z)) }); walls.push(...figWalls(x, z, sc)); }
   for (let i = 8; i < main.length - 4; i += 11) { const [nx, nz] = nrm(i), sg = (i / 11 | 0) % 2 ? 1 : -1; benches.push([main[i][0] + nx * sg * 2.5, main[i][1] + nz * sg * 2.5, -nx * sg, -nz * sg]); }
-  for (const P of GI_WATER) for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; walls.push([a[0], a[1], b[0], b[1]]); }   // the stone rim of a pond (the pavilion keeps the walls of its footprint)
+  for (const P of GI_WATER) for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; walls.push(Object.assign([...a, ...b], { pond: P })); }   // the stone rim of a pond (the pavilion keeps the walls of its footprint)
   return { palms, figs, benches, walls };
 })();
 function paintGiPav(g, w, h) {   // one side of the pavilion, 8 x 7.4 m
@@ -309,7 +310,7 @@ function* buildGiardino() {
   yield* pauseModel();
   for (const q of GI_PLAN.palms) palm(q.x, groundY(q.x, q.z) - 0.1, q.z, q.h, { r: q.r });
   for (const f of GI_PLAN.figs) { yield* pauseModel(); yield* ficus(f.x, f.z, f.s, f.seed); }
-  for (const [x, z, fx, fz] of GI_PLAN.benches) { yield* pauseModel(); bench(x, z, fx, fz); }
+  for (const [x, z, fx, fz] of GI_PLAN.benches) { yield* pauseModel(); furniture('bench', x, groundY(x,z), z, .9*fz, -.9*fx, .9, () => bench(x,z,fx,fz)); }
   yield* pauseModel();
   return yield* endSteps('Giardino Inglese');
 }
@@ -559,9 +560,12 @@ function* buildStazione() {
           for(let k=0;k<4;k++)piece(mid,1.29,top-.38-.12*k,.028,side*.08,.012,'#677686');
         }
       } else {
+        const [bx,bz]=at(mid,z);
+        furniture('bench', bx, gy+y, bz, 1.09*nz, -1.09*nx, .83, () => {
         for(const dx of [-.78,.78])piece(mid+dx,.075,y-.12,.59,0,.38,metal);
         for(let k=-1;k<=1;k++)piece(mid,2.18,y+.45,.062,k*.155,.142,'#6b4934');
         piece(mid,2.15,y+.49,.34,-.21,.065,'#75533c');
+        });
       }
     }
     yield* pauseModel();
@@ -573,13 +577,13 @@ const ST_WALLS = (() => {   // along the feet of the piers, and back down the tw
   for (const [x0, x1, zf] of ST_SEC) pts.push([x0 === -39 ? -39.3 : x0, zf + 0.12], [x1 === 39 ? 39.3 : x1, zf + 0.12]);
   pts.push([39.3, -1.5]);
   for (let i = 0; i < pts.length - 1; i++) { const a = wpt(ST_MID, ST_NX, ST_NZ, ...pts[i]), b = wpt(ST_MID, ST_NX, ST_NZ, ...pts[i + 1]); if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.2) out.push([r1(a[0]), r1(a[1]), r1(b[0]), r1(b[1])]); }
-  for(const {z,span} of ST_CANOPIES)for(let i=-3;i<=3;i++){
+  for(const {z,span,island} of ST_CANOPIES)for(let i=-3;i<=3;i++){
     const step=(span-.75)/3, x=i*step;
-    if (hasStationBench(i)) {
-      const mid=x+step/2;
-      out.push([...wpt(ST_MID,ST_NX,ST_NZ,mid-1.09,z),...wpt(ST_MID,ST_NX,ST_NZ,mid+1.09,z)]);
-    }
-    out.push([...wpt(ST_MID,ST_NX,ST_NZ,x-.12,z),...wpt(ST_MID,ST_NX,ST_NZ,x+.12,z)]);
+    const foot=wpt(ST_MID,ST_NX,ST_NZ,0,z);
+    const s=[...wpt(ST_MID,ST_NX,ST_NZ,x-.12,z),...wpt(ST_MID,ST_NX,ST_NZ,x+.12,z)];
+    s.railHeight=(island ? 3.68 : 3.32)+.161;
+    s.railFoot=[...foot,...foot];
+    out.push(s);
   }
   return out;
 })();
@@ -706,7 +710,7 @@ function buildPiazzaMondello() {
   initShared(); gardenMats();
   const gy = groundY(-3037, -10150); begin(gy);
   sirena(MO_F[0], MO_F[1]);
-  MO_POTS.forEach(([x, z], k) => pot(x, z, k * 0.4));
+  MO_POTS.forEach(([x, z], k) => furniture('planter', x, groundY(x,z), z, .45, 0, 1.75, () => pot(x, z, k * 0.4)));
   for (const [x, z] of MO_LAMPS) lampPost(x, groundY(x, z), z, Math.atan2(x - MO_F[0], z - MO_F[1]));
   return end('Piazza Mondello');
 }
@@ -731,7 +735,7 @@ function mondelloWalls() {
   for (const side of [-1,1]) {
     add([[x+.22*side*.94,z-.22*side*.35,x+.88*side*.94,z-.88*side*.35]],4.64);
   }
-  for (const [px,pz] of MO_POTS) add(sqWalls(px,pz,.55),1.75,px,pz);
+
   return walls;
 }
 export const PIAZZA_MONDELLO = { name: 'Piazza Mondello', x: -3040, z: -10150, radius: 55, skipIds: [], build: buildPiazzaMondello, walls: mondelloWalls(), pave: [MO_ZONE] };

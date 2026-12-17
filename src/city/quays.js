@@ -1,3 +1,4 @@
+import { setCrest } from '../walls/clearance.js';
 // The quays, moles and piers of the harbour (board item n10). The bake (tools/quays.py, docs/TILES.md) puts a "quays" record in the tiles round the port:
 //   d  decks [h, top, blend, ring (flat x, z), wall flags per edge]: flat ground at height h inside the ring; `top` rings are drawn here (a 2 m band over the water and the piers),
 //      the others are the apron strip on the land side, paved by the street layers; `blend` rings fade into the terrain over BLEND m
@@ -46,7 +47,7 @@ export function registerQuays(d, key) {
       const k = ck(ix, iz); let a = grid.get(k); if (!a) { grid.set(k, a = []); a.h = hk(ix, iz); HIT[a.h]++; } a.push(r);
     }
   }
-  if (walls) for (const w of q.w) { const s = [w[0], w[1], w[2], w[3]]; walls.addSeg('q' + key, s, w[0], w[1], w[2], w[3]); segs.push(s); }   // (its own tile key: the physics of the tile coming and going leaves them alone)
+  if (walls) for (const w of q.w) { const s = [w[0], w[1], w[2], w[3]]; setCrest(s, w[4]+.26, w[4]+.26); walls.addSeg('q' + key, s, w[0], w[1], w[2], w[3]); segs.push(s); }   // (its own tile key: the physics of the tile coming and going leaves them alone)
   byTile.set(key, { rings, segs, data: d, group: null });
 }
 export function unregisterQuays(key) {

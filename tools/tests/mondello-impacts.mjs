@@ -34,7 +34,7 @@ try {
         walls2d.query(x - r, z - r, x + r, z + r, (s) => {
           if (Math.hypot((s[0] + s[2]) / 2 - x, (s[1] + s[3]) / 2 - z) > r) return;
           if (s.fn) all.add(s.fn);
-          segs.add(s);
+          if(!s.fn)segs.add(s);
         });
         const hist = {};
         for (const s of segs) {

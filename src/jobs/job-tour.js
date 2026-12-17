@@ -1,3 +1,4 @@
+import { setCrest } from '../walls/clearance.js';
 // The Tour della Morte (a job module of the director, docs/missions-director.md; an encounter at a place, so it never rings: no director.add). A player's idea: his uncle did it at the
 // player's age, and tells him so at the door of his tabaccheria. Words: assets/missions/lines.js TOUR (Palermitan DRAFTS for the owner to correct; the names are lightly changed on purpose).
 //   1. Tabaccheria Anzaloni stands in Piazza Olivella on the west side, facing the church of Sant'Ignazio all'Olivella, with zio Fabri at the door (an ordinary crowd person, 'tifoso2', a stout man in a pink shirt with a gold chain, standing
@@ -161,8 +162,11 @@ export default function setup(X) {
     const [vx, vz] = s.id === 'tab' ? s.wl(-0.55, 0.1) : s.wl(-0.55, 0);
     s.cid = pedestrians.spawnScripted(s.id === 'tab' ? 'tifoso2' : s.id === 'kiosk' ? 'vendor' : s.id === 'friggi' ? 'pescivendolo' : 'cameriere', vx, vz);
     if (s.cid >= 0) pedestrians.attachTo(s.cid, out => { out.x = vx; out.y = s.gy; out.z = vz; out.th = Math.atan2(s.rx, s.rz); });
+    const top = new THREE.Box3().setFromObject(s.g).max.y;
+    s.wallEdges = [];
+    s.wallHeight = top - s.gy;
     const W = s.W / 2 + 0.1, c = [s.wl(-1.2, -W), s.wl(1.2, -W), s.wl(1.2, W), s.wl(-1.2, W)];   // the stand is solid (the same 2D walls as the Manci ones)
-    for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; X.walls2d.addSeg([a[0], a[1], b[0], b[1]], a[0], a[1], b[0], b[1]); }
+    for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; const seg=[...a,...b]; setCrest(seg,top,top); s.wallEdges.push(seg); X.walls2d.addSeg(seg,...seg); }
   }
 
   // ---- the slot: the tabaccheria's ring, a pin on both maps
@@ -248,7 +252,7 @@ export default function setup(X) {
     tick(dt, idle) {
       clk += dt;
       for (let i = 0; i < PL.length; i++) { const s = PL[i]; if (!s.built && Math.hypot(car.x - s.x, car.z - s.z) < BUILD_R) { try { build(s); } catch (e) { console.warn('[tour] build', s.id, e); } } }
-      if (clk > 1) { clk = 0; for (let i = 0; i < PL.length; i++) { const s = PL[i]; if (s.built) { const gy = groundAt(s.x, s.z); if (Math.abs(gy - s.gy) > 0.25) { s.gy = gy; s.g.position.y = gy; } } } }   // the terrain refines as tiles stream in
+      if (clk > 1) { clk = 0; for (let i = 0; i < PL.length; i++) { const s = PL[i]; if (s.built) { const gy = groundAt(s.x, s.z); if (Math.abs(gy - s.gy) > 0.25) { s.gy = gy; s.g.position.y = gy; if(s.wallEdges)for(const seg of s.wallEdges)setCrest(seg,gy+s.wallHeight,gy+s.wallHeight); } } } }   // the terrain refines as tiles stream in
       if (!ringTab) { ringTab = X.makeBeacon(COL, JOIN_R, { beam: false }); ringTab.set(A.sx, A.sz); ringTab.show(false); }
       const ds = Math.hypot(car.x - A.sx, car.z - A.sz), ok = idle && !R && X.now() >= slot.coolUntil;
       ringTab.show(ok && ds < 200 && P.tab.built);

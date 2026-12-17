@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { noiseDots } from './texture-dots.js';
 export { noiseDots, noiseSteps } from './texture-dots.js';
 import { makePart, mergeParts } from './parts.js';
+import { breakable, edge } from '../walls/breakables.js';
 import { groundY, rng, freeCanvas, weld, weldSteps } from '../core/core.js';
 import { sliceOver } from '../core/slice.js';
 import { finishChurch } from './church-finishes.js';
@@ -109,6 +110,19 @@ function getMat(key) {
   if (!mat.transparent && !mat.alphaTest && mat.roughness >= .8) mat.userData.cassaro = 'monument';
   return CACHE[key] = mat;
 }
+// A synchronous collection scope keeps a fixture together even when the
+// renderer splits its parts by material and LOD. BINS travels with pauseModel.
+const fixtures = Symbol('fixtures');
+let collecting;
+export function furniture(kind, x, y, z, dx, dz, height, draw) {
+  const f = breakable(kind, y, kind === 'lamp' ? 6 : 1.6);
+  f.x = x; f.z = z; f.height = height;
+  edge(f, x-dx, z-dz, x+dx, z+dz, height);
+  const previous = collecting;
+  collecting = f;
+  try { draw(); } finally { collecting = previous; }
+  (BINS[fixtures] ||= []).push(f);
+}
 export function begin(baseY = 0) { BINS = {}; TRIS = 0; BASEY = baseY; PALMS = []; }
 // Save the collector in the suspended generator. A different tile may
 // build another model, or this one may be cancelled, before we resume.
@@ -134,6 +148,7 @@ export function* endSteps(name, sliced = true) {
     if (det) for (const [c, geos] of det) dets.push(mesh(name, k, geos, '~' + c));
   }
   for (const m of dets) { m.userData.lmDet = true; m.visible = false; g.add(m); }   // (after the base ones: src/player/camera-clear.js looks at the first child)
+  if (BINS[fixtures]) g.breakables = BINS[fixtures];
   g.userData.tris = Math.round(TRIS);
   if (PALMS.length) { g.userData.palms = PALMS; PALMS = []; }
   if (TREES.length) { g.userData.trees = TREES; TREES = []; }
@@ -146,11 +161,11 @@ function mesh(name, k, geos, cell = '') {
   // buffers to floats just to weld their unique, flat-shaded corners.
   const ready = geos.length === 1 && geos[0].packedGeometry;
   const merged = ready || mergeParts(geos);
-  const dynamic = geos[0].breakable;
+  const dynamic = geos[0].breakable || (BINS[fixtures] && geos.some(p => p.breakable));
   if (dynamic) {
     let start = 0;
     for (const part of geos) {
-      part.breakable.ranges.push({geometry:merged, start, count:part.count, indexed:true});
+      if (part.breakable) part.breakable.ranges.push({geometry:merged, start, count:part.count, indexed:true});
       start += part.count;
     }
   }
@@ -171,7 +186,7 @@ const _c = new THREE.Color();
 export function part(key, g0, o = {}) {
   if (!DEFS[key]) throw new Error('no material ' + key);
   const part = makePart(g0, o, DEFS[key].texM, BASEY, true);
-  if (o.breakable) part.breakable = o.breakable;
+  if (o.breakable || collecting) part.breakable = o.breakable || collecting;
   collectPart(key, part);
 }
 

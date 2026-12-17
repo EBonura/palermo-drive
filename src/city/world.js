@@ -1,5 +1,6 @@
 import { detach as detachBreakable } from '../walls/breakables.js';
-import { setRailCrest } from '../walls/clearance.js';
+import { landmarkHeights } from '../walls/landmark-heights.js';
+import { setCrest, setRailCrest } from '../walls/clearance.js';
 import { lowRoofs } from '../buildings/low-roofs.js';
 import { wallShade } from './street-shade.js';
 // World streaming (?world=1): the whole of Palermo and Mondello, baked by tools/tiles.py into world/manifest.json and
@@ -1090,10 +1091,29 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     for (const l of lms) {
       let top = -1e9;
       for (const id of l.dropWalls || []) top = Math.max(top, tops.get(id) ?? -1e9);
+      const height = landmarkHeights[l.name];
+      let pond, water, anchor, base;
       for (const w of l.walls || []) {
         w.lm = 1;
-        if (w.railHeight !== undefined) setRailCrest(w, groundY);
-        else w.top = top > -1e9 ? top : groundY(w[0], w[1]) + 25;
+        const foot=w.railFoot;
+        if (foot && foot[0]===foot[2] && foot[1]===foot[3] && !w.endRise) {
+          if (foot!==anchor) { anchor=foot; base=groundY(foot[0],foot[1]); }
+          setCrest(w,base+w.railHeight,base+w.railHeight);
+        } else if (w.railHeight !== undefined) setRailCrest(w, groundY);
+        else if (w.pond) {
+          if (pond !== w.pond) {
+            pond = w.pond;
+            water = Math.max(...pond.map(([x,z]) => groundY(x,z))) + .3;
+          }
+          setCrest(w,water+.6,water+.6);
+        } else if (w.aboveGround !== undefined) {
+          setCrest(w,groundY(w[0],w[1])+w.aboveGround,groundY(w[2],w[3])+w.aboveGround);
+        } else if (top > -1e9) w.top = top;
+        else if (height !== undefined) {
+          // Conservative upper bound measured offline for the whole model.
+          const y = Math.max(groundY(w[0],w[1]),groundY(w[2],w[3])) + height;
+          setCrest(w,y,y);
+        } else w.top = groundY(w[0],w[1]) + 25;
         wallGrid.addSeg(t.k, w, w[0], w[1], w[2], w[3]);
       }
     }

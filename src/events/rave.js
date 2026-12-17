@@ -1,3 +1,4 @@
+import { setCrest } from '../walls/clearance.js';
 // The rave in the woods of Monte Pellegrino (the clearing of src/events/rave-ground.js, the site in src/events/event-places.js RAVE): a round slab of a dance floor you drive onto along a gravel track
 // through the pines, a stage with two speaker stacks and a DJ booth on the far side of it, six coloured searchlight beams and two flashing floor discs that follow the beat, a ring
 // of lamps, a crowd of dancing people that scatters from the lapa, and a thumping house loop made with the Web Audio oscillators (a kick, a clap, an off-beat hat and a bass line:
@@ -236,6 +237,7 @@ export function createRave(env) {
     for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; lm.makeTranslation(Math.cos(a) * 14.4, top + 0.5, Math.sin(a) * 14.4); lamps.setMatrixAt(k, lm); lamps.setColorAt(k, lc.setHex(COLS[k % 6])); }
     g.add(lamps);
     scene.add(g);
+    for(const s of stageWalls)setCrest(s,top+6.15,top+6.15);
     wakeStage(true);
     return { g, st, screen, beams, discs, cones, top, lamps };
   }

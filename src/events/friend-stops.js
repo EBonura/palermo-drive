@@ -1,3 +1,4 @@
+import { setCrest } from '../walls/clearance.js';
 // Stops of three ideas of a Palermo friend of the owner (Nov 2026), built like the stigghiulari and the granita kiosk of src/events/missions.js (the shared helpers come in through `h`):
 //   "Pezzo nni Manci"            a small shopfront with a sign at each confirmed branch of the Manci rosticceria: stop and you get a pezzo, a nitro treat as the stigghiola's (cooldown 50 s)
 //   "A preghiera alla santuzza"  a wayside shrine at the foot of the stair of the Santuario di Santa Rosalia, and the Festino carro drawn as a landmark with its own prayer stop. Stay still in the ring
@@ -149,7 +150,11 @@ export function createFriendStops(h) {
   const glowMat = (c0, op) => new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: op, fog: false, color: c0 });
   const glows = [];   // [{ s: sprite, day, night }]: warm glows that grow with the dark
   function addGlow(parent, x, y, z, sx, sy, day, nightOp, col = 0xffffff) { const s = new THREE.Sprite(glowMat(col, nightOp)); s.scale.set(sx, sy, 1); s.position.set(x, y, z); parent.add(s); const gl = { s, day, night: nightOp }; glows.push(gl); return gl; }
-  const wallBox = (px, pz, wl, lx, lz) => { const c = [wl(lx[0], lz[0]), wl(lx[1], lz[0]), wl(lx[1], lz[1]), wl(lx[0], lz[1])]; for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; walls2d.addSeg([a[0], a[1], b[0], b[1]], a[0], a[1], b[0], b[1]); } };
+  const wallBox = (s, wl, lx, lz) => {
+    const top = new THREE.Box3().setFromObject(s.g).max.y;
+    s.wallEdges = [];
+    s.wallHeight = top - s.gy;
+    const c = [wl(lx[0], lz[0]), wl(lx[1], lz[0]), wl(lx[1], lz[1]), wl(lx[0], lz[1])]; for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; const seg=[...a,...b]; setCrest(seg,top,top); s.wallEdges.push(seg); walls2d.addSeg(seg,...seg); } };
 
   // ---------------------------------------------------------------------------------------------------- a stop: where, the group, the ring, the pin
   function frame(o, kind, extra) {
@@ -200,7 +205,7 @@ export function createFriendStops(h) {
     addGlow(g, 1.2, 1.5, 0, 4.2, 2.4, 0.18, 0.9, 0xffd9a0);
     const [vsx, vsz] = s.wl(-0.55, 0); s.cid = pedestrians.spawnScripted('vendor', vsx, vsz);
     if (s.cid >= 0) { pedestrians.attachTo(s.cid, out => { out.x = vsx; out.y = s.gy; out.z = vsz; out.th = Math.atan2(s.vx0, s.vz0); }); }
-    wallBox(s.x, s.z, s.wl, [-1.2, 1.2], [-1.9, 1.9]);
+    wallBox(s, s.wl, [-1.2, 1.2], [-1.9, 1.9]);
     stopRing(s, 4.2, '#ff7a3a');
   }
   KIND.manci = { build: buildManci, update: (s, dt) => vendorUpdate(s, dt, { pin: '#ff5a36', title: 'PEZZO NNI MANCI!', L: MANCI, hear: 40 }) };
@@ -232,7 +237,7 @@ export function createFriendStops(h) {
     B.build(g);
     for (let i = 0; i < 9; i++) addGlow(g, 0.4 + (i % 2) * 0.25, 1.05, -0.55 + i * 0.14, 0.5, 0.5, 0.5, 1, 0xffa840);   // the flames
     addGlow(g, 0.6, 1.3, 0, 3.2, 2.2, 0.0, 0.5, 0xffb870);
-    wallBox(s.x, s.z, s.wl, [-0.8, 1.7], [-1.1, 1.1]);
+    wallBox(s, s.wl, [-0.8, 1.7], [-1.1, 1.1]);
     stopRing(s, 3.6, '#f5d77a', 4);
   }
 
@@ -258,7 +263,7 @@ export function createFriendStops(h) {
     for (let i = 0; i < 18; i++) for (const sx of [-1, 1]) B.sph(M.lamp, 0.07, sx * 2.55, 5.5, -4.4 + i * 0.52, {}, 5);   // bulbs along the cornice (basic: they glow)
     B.build(g);
     for (let i = 0; i < 5; i++) addGlow(g, 0, 4 + i * 1.6, 0, 7, 3.2, 0.0, 0.35, 0xffc890);
-    wallBox(s.x, s.z, s.wl, [-3.0, 3.0], [-5.9, 5.9]);
+    wallBox(s, s.wl, [-3.0, 3.0], [-5.9, 5.9]);
     stopRing(s, 6.8, '#f5d77a', 4.5);
   }
 
@@ -335,7 +340,7 @@ export function createFriendStops(h) {
     for (const gl of glows) { const op = gl.day + (gl.night - gl.day) * nk; if (gl.s.material.opacity !== op) gl.s.material.opacity = op; }
     for (const k of Object.values(KIND)) if (k.tick) k.tick(dt);
     slowT -= dt;
-    if (slowT <= 0) { slowT = 1; for (const s of stops) if (s.built && s.g) { const gy = groundAt(s.x, s.z); if (Math.abs(gy - s.gy) > 0.25) { const m = s.g.userData.leanMover; if (m) { m.box[4] += gy - s.gy; m.box[5] += gy - s.gy; } s.gy = gy; s.g.position.y = gy; } } }   // the terrain refines as tiles stream in
+    if (slowT <= 0) { slowT = 1; for (const s of stops) if (s.built && s.g) { const gy = groundAt(s.x, s.z); if (Math.abs(gy - s.gy) > 0.25) { const m = s.g.userData.leanMover; if (m) { m.box[4] += gy - s.gy; m.box[5] += gy - s.gy; } s.gy = gy; s.g.position.y = gy; if(s.wallEdges)for(const seg of s.wallEdges)setCrest(seg,gy+s.wallHeight,gy+s.wallHeight); } } }   // the terrain refines as tiles stream in
     for (const s of stops) {
       const K = KIND[s.kind];
       if (!s.built && Math.hypot(car.x - s.x, car.z - s.z) < (K.radius || BUILD_R)) {

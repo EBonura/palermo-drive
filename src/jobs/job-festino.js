@@ -1,3 +1,4 @@
+import { setCrest } from '../walls/clearance.js';
 // The Festino di Santa Rosalia (a job module of the director, docs/missions-director.md): the night procession of the carro of the saint along the Cassaro, with the mayor on it, a dense crowd round it,
 // fireworks at the Foro Italico, and the people who feel sick in the crowd, whom the lapa takes to the hospital. The owner: "tantissime persone in un posto, la santina, il sindaco sul carro che urla
 // 'viva Palermo e santa Rosalia', e devo andare a prendere i cristiani ca si sientinu male"; it goes back and forth along its route.
@@ -145,6 +146,7 @@ export default function setup(X) {
 
   // ---- the crowd: the cast's own sprites (pedestrians.spriteCrowd: one draw call, the crowd's material and atlas), each placed in route coordinates (du along the travel from the
   // carro's centre, lv across). Those round the carro walk while it moves, those on the kerbs stand and watch; a cheer makes them hop.
+  let cartHeight;
   let cart = null, crowd = null, mayor = -1, built = false;
   const U = { uCheer: { value: 0 } };
   const people = { n: 0, du: null, lv: null, h: null, y: null, x: null, z: null, v: null, kind: null, jit: null };
@@ -204,7 +206,7 @@ export default function setup(X) {
     if (!onNow) { for (const s of wallSegs) s[0] = s[1] = s[2] = s[3] = FAR; return; }
     const tx = C.tx * C.dir, tz = C.tz * C.dir, nx = -tz, nz = tx, b = BOX[0], a = BOX[1], w = BOX[2];   // the box is fixed to the carro's heading (travel frame): behind, ahead, half width
     const q = (u, v) => [C.x + tx * u + nx * v, C.z + tz * u + nz * v], k = [q(b, -w), q(a, -w), q(a, w), q(b, w)];
-    for (let i = 0; i < 4; i++) { const p0 = k[i], p1 = k[(i + 1) % 4], s = wallSegs[i]; s[0] = p0[0]; s[1] = p0[1]; s[2] = p1[0]; s[3] = p1[1]; }
+    for (let i = 0; i < 4; i++) { const p0 = k[i], p1 = k[(i + 1) % 4], s = wallSegs[i]; s[0] = p0[0]; s[1] = p0[1]; s[2] = p1[0]; s[3] = p1[1]; if(cartHeight)setCrest(s,C.gy+cartHeight,C.gy+cartHeight); }
   }
   const nearBox = (m) => {   // the lapa within m of the box (in the travel frame)
     const tx = C.tx * C.dir, tz = C.tz * C.dir, dx = car.x - C.x, dz = car.z - C.z, u = dx * tx + dz * tz, v = -dx * tz + dz * tx;
@@ -290,7 +292,7 @@ export default function setup(X) {
   }
   function build() {
     if (built) return; built = true;
-    cart = buildCart(phone); scene.add(cart);
+    cart = buildCart(phone); cartHeight = new THREE.Box3().setFromObject(cart).max.y; scene.add(cart);
     buildCrowd(); if (!wallSegs) makeWalls();
     mayorOn(); groundCur = groundAt(C.x, C.z); for (let i = 0; i < people.n; i++) people.y[i] = groundCur;
     C.shoutT = 3;

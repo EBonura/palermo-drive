@@ -1,3 +1,4 @@
+import { setCrest } from '../walls/clearance.js';
 // The permanent zinc booths and second-hand furniture in Piazza Peranni.
 // https://carapalermo.com/2022/06/08/il-mercato-delle-pulci/
 // https://www.minube.com.ar/rincon/mercado-de-pulgas-a128841
@@ -219,7 +220,7 @@ export function createPeranni({scene,walls2d,groundY,world}, furniture) {
     for(const p of plots) {
       p.y=groundY(...p.site.at(0,2))+.085;
       if(!Number.isFinite(p.y))return;
-      for(const seg of p.edges)seg.top=p.y+p.site.h;
+      for(const seg of p.edges)setCrest(seg,p.y+p.site.h,p.y+p.site.h);
     }
     const mat=new THREE.MeshStandardMaterial({map:enamel(),vertexColors:true,side:THREE.DoubleSide,roughness:.89});
     sheds=new THREE.Mesh(shell(plots,false),mat);

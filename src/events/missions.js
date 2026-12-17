@@ -1,3 +1,4 @@
+import { setCrest } from '../walls/clearance.js';
 // Free roam: the objectives of the world, plus the stigghiulari (grill vendors with smoke plumes and nitro refills), the pollanche vendors on
 // Monte Pellegrino and the night gags of src/events/missions-night.js. Owned by the missions work.
 //
@@ -339,7 +340,7 @@ function build(env) {
       const lx = [-0.4, 1.0], lz = [-0.7, 0.7], cs = Math.cos(theta), sS = Math.sin(theta);
       const W = (a, b) => [px + a * cs + b * sS, pz - a * sS + b * cs];
       const c = [W(lx[0], lz[0]), W(lx[1], lz[0]), W(lx[1], lz[1]), W(lx[0], lz[1])];
-      for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; walls2d.addSeg([a[0], a[1], b[0], b[1]], a[0], a[1], b[0], b[1]); }
+      for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; const seg=[...a,...b]; setCrest(seg,gy+2.65,gy+2.65); walls2d.addSeg(seg,...seg); }
     }
     const v = { o, pl, kind: kind || 'stigghiola', x: px, z: pz, gy, g, coal, glow, cid, cd: 0, ring: null, marker: null, shoutT: rand(2, 8), seed: Math.random() * 10 };
     v.ring = makeBeacon('#ff9d2e', 4.5, { beam: false }); v.ring.set(px + vx0 * 1.7, pz + vz0 * 1.7); v.ring.show(true);
@@ -410,7 +411,7 @@ function build(env) {
     {
       const lx = [-1.5, 1.85], lz = [-1.8, 1.8];
       const c = [wl(lx[0], lz[0]), wl(lx[1], lz[0]), wl(lx[1], lz[1]), wl(lx[0], lz[1])];
-      for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; walls2d.addSeg([a[0], a[1], b[0], b[1]], a[0], a[1], b[0], b[1]); }
+      for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; const seg=[...a,...b]; setCrest(seg,gy+2.77,gy+2.77); walls2d.addSeg(seg,...seg); }
     }
     const v = { o, pl: null, kind: 'granita', x: px, z: pz, gy, g, coal: null, glow: null, cid, cd: 0, ring: null, marker: o.marker || addMarker(px, pz, '#59c9e8', 5, 'triangle', 'granita'), shoutT: rand(2, 8), seed: Math.random() * 10, mkSeller, parts: { shutter, lamp: lampStrip }, vx0, vz0, wl };
     v.sx = px + vx0 * 6.0; v.sz = pz + vz0 * 6.0;   // the stop: the carriageway edge in front of the counter

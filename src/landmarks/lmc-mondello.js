@@ -318,7 +318,11 @@ function lampGeos() {
   const dome = new THREE.ConeGeometry(0.32, 0.3, 6, 1, true); dome.translate(0, 6.62, 0);
   return LAMPG = { pole: open(0.065, 0.12, 6.5, 5, 0), poleHi: open(0.05, 0.065, 0.75, 4, 6.5), collar: open(0.12, 0.17, 1.35, 5, 0), s: curl(0, -1), a: curl(1, 0), b: curl(-1, 0), dome, glass: open(0.21, 0.1, 0.3, 6, 6.17), sea: open(0.06, 0.1, 6.4, 5, 0) };
 }
+import { furniture } from './lmc-kit.js';
 export function lampPost(x, y, z, ang, kind = 'double') {
+  furniture('lamp', x, y, z, .14, 0, kind === 'sea' ? 6.6 : 7.25, () => drawLamp(x,y,z,ang,kind));
+}
+function drawLamp(x,y,z,ang,kind) {
   const G = lampGeos(), M = frame(x, y, z, Math.sin(ang), Math.cos(ang));
   if (kind === 'sea') {
     part('flat', G.sea, { M, c: '#2c6652', noao: true });

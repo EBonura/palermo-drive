@@ -134,6 +134,12 @@ export function siteWalls(t) {
   for (const [x, z] of pillars) out.push(seg([x - 0.45, z - 0.6], [x + 0.45, z + 0.6]), seg([x - 0.45, z + 0.6], [x + 0.45, z - 0.6]));
   for (const [x, z] of pumps) out.push(seg([x - 0.3, z], [x + 0.3, z]));
   if (t.ki) { const [x, z, w, d] = t.ki, r = [x - w / 2, z - d / 2, x + w / 2, z + d / 2]; out.push(seg([r[0], r[1]], [r[2], r[1]]), seg([r[2], r[1]], [r[2], r[3]]), seg([r[2], r[3]], [r[0], r[3]]), seg([r[0], r[3]], [r[0], r[1]])); }
+  const foot = [t.x,t.z,t.x,t.z];
+  const posts = pillars.length * 2;
+  for (let i=0;i<out.length;i++) {
+    out[i].railFoot = foot;
+    out[i].railHeight = i < posts ? t.H + .27 : i < posts + pumps.length ? 1.75 : 3.4;
+  }
   return out;
 }
 // The fences of a tile with the pieces that run through a site's forecourt cut out (a landmark's clearFences hook): every segment is clipped against the site's rectangle and the parts outside are kept.

@@ -137,5 +137,5 @@ function build() {
 
 export const MARINA = { name:'Molo Trapezoidale', x:701,z:-873,radius:146,
   // Use the coping as the street collision boundary.
-  walls: Array.from({length:lake.length/2}, (_,i)=>[lake[2*i], lake[2*i+1], lake[(2*i+2)%lake.length], lake[(2*i+3)%lake.length]]),
+  walls: Array.from({length:lake.length/2}, (_,i)=>[lake[2*i], lake[2*i+1], lake[(2*i+2)%lake.length], lake[(2*i+3)%lake.length]]).map(s => Object.assign(s, {aboveGround: .26})),
   skipIds:Object.keys(pavilions),build };

@@ -4,7 +4,7 @@ import { launchBeachDebris, tickBeachDebris, detachBeachDebris } from './beach-d
 // vertex ranges in reusable, non-interleaved buffers.
 import { setCrest } from './clearance.js';
 
-const beach = f => ['cabin', 'parasol', 'lounger'].includes(f.kind);
+const loose = f => f.height !== undefined || f.kind === 'cabin' || f.kind === 'parasol' || f.kind === 'lounger';
 const falling = new Set();
 export function breakable(kind, y, thr) {
   return { kind, y, thr, ranges: [], edges: [], gone: false };
@@ -63,12 +63,12 @@ export function strike(f, car, nx, nz, speed) {
     f.dz=(x-X)*side/length;
   }
   f.elapsed=0;
-  if (beach(f)) launchBeachDebris(f,v);
+  if (loose(f)) launchBeachDebris(f,v);
   else {
     f.motion=f.ranges.map(capture);
     falling.add(f);
   }
-  const drag = speed*(f.kind==='cabin' ? .065 : f.kind==='cone' || beach(f) ? .005 : .045);
+  const drag = speed*(f.kind==='cabin' ? .065 : f.kind==='cone' || loose(f) ? .005 : .045);
   car.vx+=nx*drag; car.vz+=nz*drag;
   if (car.vf!==undefined) car.vf=car.vx*Math.sin(car.th)+car.vz*Math.cos(car.th);
 }
@@ -79,7 +79,7 @@ export function settle(f) {
   f.motion=null;
 }
 export function detach(f) {
-  if(beach(f))return detachBeachDebris(f);
+  if(loose(f))return detachBeachDebris(f);
   falling.delete(f);
   f.motion=null;
 }
