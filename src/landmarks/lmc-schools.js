@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { streamed } from './parts.js';
 import { PI, bx, cyl, part, extrude, defMat, panel, frame, groundY, initShared, RNG, begin, endSteps, pauseModel } from './lmc-kit.js';
 import { SCHOOLS } from './schools-data.js';
+import { ADDITIONS } from './school-additions.js';
 
 const RAIL_COL = ['#8e3a2c', '#7a2f26', '#2f5a3e', '#26473a', '#6f7478', '#5b6166', '#2c5a8a', '#9a4a2a'];
 const WALL_COL = ['#b9ae98', '#ada084', '#a19c92', '#989388', '#aba28e', '#908d86'];   // worn plaster and bare grey concrete
@@ -37,6 +38,17 @@ function mats() {
     g.fillRect(0, 8, w, 4); g.fillRect(0, h - 5, w, 5);
     for (let x = 3; x < w; x += 8) { g.fillRect(x, 3, 2.5, h - 3); g.beginPath(); g.moveTo(x - 1, 4); g.lineTo(x + 1.25, 0); g.lineTo(x + 3.5, 4); g.fill(); }
   }, { alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6 });
+  // Inset basement grilles on historic school fronts.
+  defMat('schGrille',128,96,[1,1],(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.beginPath(); g.moveTo(0,h); g.lineTo(0,51);
+    g.bezierCurveTo(0,-16,w,-16,w,51); g.lineTo(w,h); g.closePath();
+    g.fillStyle='#242121'; g.fill(); g.clip();
+    g.strokeStyle='#f0d5aa'; g.lineWidth=16; g.stroke();
+    g.fillStyle='#60584b';
+    for(let x=14;x<w-8;x+=10) g.fillRect(x,0,3,h);
+    g.fillRect(8,52,w-16,4);
+  },{alphaTest:.5});
   // a gate leaf: frame, bars, a solid band at the foot and a middle rail
   defMat('schGate', 64, 128, [1, 1], (g, w, h) => {
     g.clearRect(0, 0, w, h); g.fillStyle = '#ffffff';
@@ -178,7 +190,15 @@ function paintSign(o, [top, main]) {
     if (top) { fitText(g, top, cx, 50, tw, 26, '600'); fitText(g, main, cx, 92, tw, 34); } else fitText(g, main, cx, 76, tw, 40);
   };
   return (g, w, h) => {
-    g.fillStyle = '#f7f7f2'; g.fillRect(0, 0, w, h);
+    const style = fronts[o.osm];
+    if (style?.board && style.board !== '#ffffff') {
+      g.fillStyle = style.board; g.fillRect(0,0,w,h);
+      g.fillStyle = style.ink || '#ffffff'; g.textAlign = 'center';
+      if (top) fitText(g,top,w/2,42,w-36,25);
+      fitText(g,main,w/2,top?91:77,w-32,42);
+      return;
+    }
+    g.fillStyle = style?.board || '#f7f7f2'; g.fillRect(0, 0, w, h);
     g.strokeStyle = uni ? '#7a1e2a' : '#1d4f9c'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
     // the emblem of the Republic (or the university's seal): a star in a cog wreath, drawn small
     const ex = 52, ey = 50; g.strokeStyle = '#4f6a3a'; g.lineWidth = 4; g.beginPath(); g.arc(ex, ey, 26, 0.4, PI * 2 - 0.4); g.stroke();
@@ -203,7 +223,7 @@ const printedBoards = new Map();
 function schoolBoard(o, idx) {
   const lines = signLines(o);
   const layout = o.k === 'hosp' || o.k === 'uni' ? o.k : 'school';
-  const label = JSON.stringify([layout, ...lines]);
+  const label = JSON.stringify([layout, fronts[o.osm]?.board, fronts[o.osm]?.ink, ...lines]);
   let key = printedBoards.get(label);
   if (!key) {
     key = 'schSign' + idx;
@@ -213,13 +233,169 @@ function schoolBoard(o, idx) {
   return key;
 }
 
+// Photo observations only. Wall widths come from the site bake. Profiles
+// address individual entrances, not every branch of a school by that name.
+const fronts = {
+  w240490834: {wall:'#ece8de',course:'#fffaf0',plinth:'#d2cdc0'},
+  w686392941: {wall:'#ebb492',glass:true,rail:'#535b61',canopy:'#8ba6ab',porch:4.5},
+  w34350129: {broad:true,wall:'#d8c9ac',rail:'#3e4650'},
+  r1291641: {wall:'#c19b6b',course:'#dabc91',pointed:true},
+  w279167992: {wall:'#e1d4b0',rail:'#345341',canopy:'#345341',porch:4.3},
+  n5092316170: {broad:true,board:'#16457c'},
+  n5229069433: {drums:true},
+  w80762349: {low:true,rail:'#1c4d37'},
+  w278476410: {broad:true,wall:'#d8c6a8',plinth:'#b0a895'},
+  w278479784: {board:'#247965',ink:'#fef1b3'},
+  w546735211: {rail:'#923d29'},
+  w1490158146: {wall:'#d1ac73',rail:'#292731'},
+  w1319906509: {rail:'#276044'},
+  w279324071: {rail:'#a0362f'},
+  w279173336: {wall:'#bfbfbb',rail:'#264986'},
+  n8548776164: {rail:'#883524'},
+  n13283694835: {rail:'#922d29',wall:'#cfbe9e'},
+  n7326523530: {wall:'#dfccb0',plinth:'#c6ae8c'},
+  n8551507773: {wall:'#8ecad8',train:true},
+  w685265864: { rail:'#252422', wall:'#e7b08c', arches:1, course:'#f5e2c2' },
+  r1225160: { rail:'#382d27', wall:'#ba915f', arches:.72, course:'#dcc593' },
+  w680330255: { rail:'#1d543f', wall:'#e8c575', plinth:'#8b352d' },
+  w921275727: { rail:'#ac2b28', wall:'#eeeadd', porch:4.3, canopy:'#b73731' },
+  w917845175: { rail:'#313536', wall:'#e9a680', porch:4.8 },
+  w918002627: { rail:'#287049', wall:'#eee2bc', porch:4.4 },
+  w965254400: { rail:'#556570', canopy:'#87b9c6', glass:true, porch:5.2 },
+  w681858005: { rail:'#274d38', wall:'#e6d9bc', wood:true, porch:5.8 },
+  w681854190: { rail:'#315338', wall:'#d99a92', balcony:true },
+  w679563599: { wall:'#f2f0e8', porch:6.2 },
+  w404369020: { pots:true },
+  w684023235: { broad:true },
+  w605358788: { board:'#ffffff' },
+  w546735212: { wall:'#a5a29c', bars:1.62 },
+  w40666243: { wall:'#e1c7a1', pair:true, porch:4.1 },
+  w669372015: { bars:1.65, band:'#455760' },
+  w137844183: { rail:'#295a3c', bars:1.62, wall:'#e1c49c', porch:4.4 },
+  w356951929: { board:'#34312b', ink:'#edce85', broad:true },
+  w681857053: { broad:true, notice:true },
+  w42412740: { wall:'#eeeae3', board:'#24568a', porch:4.7 },
+  w1320330679: { canopy:'#37725c', porch:5.8 },
+  w687175908: { wall:'#e1c7a0', rail:'#882e26', canopy:'#882e26', porch:4.3 },
+  w1378396555: { wall:'#dfc09c', canopy:'#f1eeea', porch:4.7 },
+  w679566166: { wall:'#b6a082', plinth:'#b6a082', course:'#dbc6ad' },
+  w1242595641: { wall:'#ecd899', rail:'#555b5e', porch:4.3 },
+  w24818423: { arches:1.2, wall:'#cdb994' },
+  w33473313: { board:'#202020', wall:'#aa9986', ledge:true },
+  w34350146: { wall:'#edd997', ledge:true },
+  w34356852: { wall:'#eeebe0', band:'#415161' },
+  w42414065: { rail:'#34604a', wall:'#d5bd9e', porch:4.7, canopy:'#41654b' },
+  w44331834: { wall:'#e8e0d7', band:'#415760' },
+  w44331870: { rail:'#305540', wall:'#b9aa93', course:'#e7d9c5', plinth:'#b9aa93' },
+  w44333866: { wall:'#d19587', band:'#302d33' },
+  r324440: { board:'#676868' },
+  w45357540: { wall:'#d7bf9d', canopy:'#ab6147', porch:4.6 },
+  r403340: { board:'#315f42' },
+  w80725585: { wall:'#b8a891', rail:'#8d332e', low:true },
+  w81304062: { wall:'#ccb796', arches:1.15, course:'#e4d7c4' },
+  w81977362: { wall:'#f2efe4', canopy:'#214786', porch:5.1 },
+  w278475545: { wall:'#dec69e', porch:4.4 },
+  r3706708: { wall:'#d49b92', canopy:'#777675', porch:4.8 },
+  w279883512: { wall:'#bca889', porch:4.9 },
+  w279887735: { wall:'#ac9a7e', porch:4.5, plinth:'#baa787', course:'#d6bfa0' },
+  w926581674: { wall:'#deccab', arches:1.12, ledge:true },
+  n267371247: { wall:'#f6f6f3', canopy:'#858588', porch:4.3 },
+  n268654262: { wall:'#decfb2', porch:7, four:true }
+};
+function reviewedFront(o, f, M, width) {
+  if (!f) return;
+  const span = width / 2 - .14;
+  if (f.drums && span>2.6) {
+    panel('flat',1.15,1.82,{M,p:[2,.45,.14],c:'#293638'});
+    for(const x of [1.72,2.24]) {
+      cyl('flat',.22,.13,.8,7,{M,p:[x,.48,.29],c:'#925638'});
+      cyl('flat',.24,.23,.06,7,{M,p:[x,1.28,.29],c:'#ebd6a3'});
+    }
+  }
+  if (f.pointed && span>2.1) {
+    for (const s of [-1,1]) {
+      bx('flat',M,s*1.4,s*1.65,.06,2.72,.03,.2,{c:f.wall});
+      for(let i=0;i<9;i++){
+        const x=s*(1.56-.18*i),y=2.7+1.32*Math.sqrt(i/8);
+        bx('flat',M,x-.14,x+.14,y,y+.25,.11,.23,{c:i%2?f.wall:f.course});
+      }
+    }
+  }
+  if (f.train && span>2.6) {
+    for(const side of [-1,1]) {
+      const half=(span-1.4)/2, x=side*(1.4+half);
+      panel('flat',half*2,1.58,{M,p:[x,.08,.16],c:f.wall});
+      for(let i=0;i<Math.floor(half*2);i++) {
+        const a=x-half+.52+i;
+        panel('flat',.93,.48,{M,p:[a,.52,.17],c:['#c84833','#eeb84e','#39765b'][i%3]});
+        panel('flat',.48,.24,{M,p:[a,.7,.18],c:'#eaf0ed'});
+        for(const dx of [-.26,.26]) part('flat',hub,{M,p:[a+dx,.46,.185],s:[.62,.62,.62],c:'#333743'});
+      }
+    }
+  }
+  if (f.band || f.ledge) {
+    const hw = f.ledge ? Math.min(span,2.32) : Math.min(span,8);
+    bx('flat',M,-hw,hw,4.14,4.32,.01,f.ledge?1.14:.17,{c:f.wall});
+    if (f.ledge) panel('schBars',hw*2,.96,{M,p:[0,4.32,1.12],c:'#353330',uvk:[hw*2,1]});
+    else {
+      panel('flat',hw*2,1.08,{M,p:[0,4.32,.12],c:f.band});
+      for(let x=-hw;x<hw;x+=1.5) panel('flat',.07,1.08,{M,p:[x,4.32,.135],c:f.wall});
+    }
+  }
+  if (f.notice) panel('flat',1,.76,{M,p:[1.97,1.13,.16],c:'#d4c7a6'});
+  if (f.arches || f.plinth) {
+    const h = f.arches ? 1.66 : .62;
+    for (const side of [-1,1]) {
+      const left=side<0 ? -span : 1.48, right=side<0 ? -1.48 : span;
+      bx('schPlaster',M,left,right,-.15,h,0,.12,{c:f.plinth || f.wall});
+      bx('flat',M,left,right,h,h+.11,0,.18,{c:f.course || f.wall});
+      if (f.arches) {
+        for (let y=.37;y<h;y+=.41) panel('flat',right-left,.024,{M,p:[(left+right)/2,y,.135],c:'#92775b'});
+        const n=Math.floor((right-left)/2.5);
+        for(let j=0;j<n;j++) panel('schGrille',1.45*f.arches,1.18*f.arches,
+          { M,p:[left+(j+.5)*(right-left)/n,.23,.16] });
+      } else if (f.rail) {
+        panel('schBars',right-left,1.48,{M,p:[(left+right)/2,.75,.18],uvk:[right-left,1],c:f.rail});
+      }
+    }
+    if (f.course) bx('flat',M,-span,span,4.1,4.32,0,.24,{c:f.course});
+  }
+  if (f.porch) {
+    const hw = Math.min(span,f.porch/2), c=f.canopy || f.wall;
+    bx('flat',M,-hw,hw,2.75,3.01,.01,1.87,{c});
+    for (const s of [-1,1]) {
+      const x=s*(hw-.22), w=f.glass ? .055 : .17;
+      bx('flat',M,x-w,x+w,-.15,2.77,1.28,1.65,{c:f.glass ? f.rail : c});
+      if(f.four) bx('flat',M,s*1.25,s*1.55,-.1,2.77,1.28,1.65,{c});
+      if(f.glass) bx('flat',M,x*.47-.045,x*.47+.045,2.7,2.76,0,1.88,{c:f.rail});
+    }
+  }
+  if (f.wood) for(const x of [-1.24,0,1.24]) bx('flat',M,x-.07,x+.07,.31,2.74,.07,.15,{c:'#523229'});
+  if (f.balcony) {
+    bx('flat',M,-3,3,4.2,4.42,.01,1.05,{c:'#f2dfca'});
+    panel('schBars',6,1.02,{M,p:[0,4.42,1.04],uvk:[6,1],c:f.rail});
+    for(const s of [-1,1]) {
+      bx('schPlaster',M,s*1.75,s*2.75,.05,7.35,0,.15,{c:f.wall});
+      for(let j=0;j<10;j++) panel('flat',.68,.165,{M,p:[s*1.35,4.55+j*.18,.22],c:f.rail});
+    }
+  }
+  if (f.pots) {
+    panel('schBars',2.45,2.2,{M,p:[0,.37,.11],uvk:[2.5,1],c:'#292929'});
+    for(const x of [-1.96,1.96]) {
+      cyl('flat',.31,.21,.56,7,{M,p:[x,0,.65],c:'#a35032'});
+      cyl('flat',.15,.31,.55,7,{M,p:[x,.56,.65],c:'#447332'});
+    }
+  }
+}
+
 function* buildSchool(o, idx) {
   mats();
-  const seed = seedOf(o.osm), r = RNG(seed), rail = RAIL_COL[seed % RAIL_COL.length], wallC = WALL_COL[(seed >> 4) % WALL_COL.length];
+  const seed = seedOf(o.osm), r = RNG(seed), front = fronts[o.osm];
+  const rail = front?.rail || RAIL_COL[seed % RAIL_COL.length], wallC = front?.wall || WALL_COL[(seed >>> 4) % WALL_COL.length];
   const signKey = schoolBoard(o, idx);
   begin(groundY(o.x, o.z));
   // ---- the railing round the plot ----
-  const gate = o.gate, GATE_W = o.k === 'uni' || o.k === 'hosp' ? 6 : 4.4, WH = 0.6 + ((seed >> 9) % 8) * 0.1, BH = 1.1 + ((seed >> 13) % 4) * 0.15;   // wall 0.6 to 1.3 m, bars 1.1 to 1.55 m
+  const gate = o.gate, GATE_W = o.k === 'uni' || o.k === 'hosp' ? 6 : 4.4, WH = front?.low ? .55 : 0.6 + ((seed >>> 9) % 8) * 0.1, BH = front?.bars || 1.1 + ((seed >>> 13) % 4) * 0.15;   // wall 0.6 to 1.3 m, bars 1.1 to 1.55 m
   const nearGate = (x, z) => gate && Math.hypot(x - gate[0], z - gate[1]) < GATE_W / 2 + 0.4;
   for (const run of o.rail || []) {
     for (let i = 0; i + 3 < run.length; i += 2) {
@@ -266,16 +442,23 @@ function* buildSchool(o, idx) {
   if (o.wall) {
     const [wx, wz, nx, nz, wl] = o.wall, bh = o.bh || 10;
     const y = groundY(wx, wz), M = frame(wx, y, wz, nx, nz);
+    // Fit the entrance including its name board below short rooflines.
+    // This local matrix never affects the surveyed gate or collision wall.
+    const sy = Math.min(1, (bh-.08)/4.1);
+    const sx = Math.min(1,wl/4.1, .55 + sy*.55);
+    M.scale(new THREE.Vector3(sx, sy, sx));
+    reviewedFront(o,front,M,wl/sx);
+    const nameW = front?.broad ? 5.4 : 3.7;
     const doorY = 3.1, flagY = Math.max(3.9, Math.min(bh * 0.5, 5.6));   // the flags hang from the first floor, under the roofline of a low school
-    bx('schSignBack', M, -1.9, 1.9, doorY - 0.05, doorY + 1.0, 0.02, 0.08, { c: '#d6d6d0', noao: true });
-    panel(signKey, 3.7, 0.92, { M, p: [0, doorY, 0.085] });
+    bx('schSignBack', M, -nameW/2-.05, nameW/2+.05, doorY - 0.05, doorY + 1.0, 0.02, 0.08, { c: '#d6d6d0', noao: true });
+    panel(signKey, nameW, 0.92, { M, p: [0, doorY, 0.085] });
     // the door: an aluminium-framed glass double door on two steps, under a concrete canopy
     bx('flat', M, -1.6, 1.6, -0.3, 0.16, 0.0, 0.9, { c: '#bdb7aa' }); bx('flat', M, -1.6, 1.6, -0.3, 0.32, 0.0, 0.5, { c: '#c6c0b3' });
     bx('flat', M, -1.35, 1.35, 0.3, 2.75, 0.0, 0.06, { c: '#8f9396', noao: true });
     panel('schDoor', 2.5, 2.27, { M, p: [0, .38, .08] });
-    bx('flat', M, -1.8, 1.8, doorY - 0.35, doorY - 0.2, 0.02, 1.3, { c: '#8d8a84', noao: true });
+    if (!front?.porch) bx('flat', M, -1.8, 1.8, doorY - 0.35, doorY - 0.2, 0.02, 1.3, { c: '#8d8a84', noao: true });
     if (bh > 4.5 && o.k !== 'hosp') {
-      const flags = o.k === 'uni' || o.pv ? ['schFlagIT', 'schFlagEU'] : ['schFlagIT', 'schFlagEU', 'schFlagSIC'];
+      const flags = o.k === 'uni' || o.pv || front?.glass || front?.pair ? ['schFlagIT', 'schFlagEU'] : ['schFlagIT', 'schFlagEU', 'schFlagSIC'];
       const tilt = 0.62, PL = 2.4;   // poles slant 35 degrees out of the wall
       flags.forEach((fk, i) => {
         const px = (i - (flags.length - 1) / 2) * 0.9;
@@ -353,7 +536,7 @@ function railWalls(o) {
 
 const T = 500;   // the world tile (src/city/world.js): a landmark is handed the fences of the tile that holds its anchor only
 const dropper = pts => f => f.filter(e => !pts.some(d => Math.abs(e.p[0] - d[0]) < 0.05 && Math.abs(e.p[1] - d[1]) < 0.05));
-export const SCHOOL_LANDMARKS = SCHOOLS.flatMap((o, i) => {
+export const SCHOOL_LANDMARKS = SCHOOLS.concat(ADDITIONS).flatMap((o, i) => {
   const home = Math.floor(o.x / T) + '_' + Math.floor(o.z / T), drop = o.dropF || {};
   const lm = { name: 'school ' + ((o.n && o.n[0]) || o.osm), x: o.x, z: o.z, radius: 30, school: o, walls: railWalls(o), ...streamed(() => buildSchool(o, i)) };
   if (drop[home]) lm.clearFences = dropper(drop[home]);   // the OSM fences and walls along the outline that the railing replaces

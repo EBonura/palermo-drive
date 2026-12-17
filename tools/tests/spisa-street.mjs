@@ -127,6 +127,14 @@ try{
   await page.waitForSelector('#pd-drink.on',{visible:true});
   await pad(13);assert.equal(await mode(),'');
   assert.ok(await glasses()>initial);
+  // Inventory must also be reachable before spawn on a normal launch.
+  await page.goto('http://127.0.0.1:'+port+'/?ui=options&p2p=off');
+  await page.waitForFunction(()=>!document.querySelector('#loading:not(.gone)') &&
+    !!document.querySelector('.pd-hubbar.on [data-hub=sacchiatta]')?.offsetWidth,{timeout:90000});
+  await wait(600);
+  await page.tap('[data-hub=sacchiatta]');
+  await page.waitForFunction(()=>/sacchiatta/i.test(document.querySelector('#sp-title')?.textContent),{timeout:5000});
+  await shot('opening-bag');
   assert.deepEqual(errors,[]);
 } catch(e){
   await shot('failed');

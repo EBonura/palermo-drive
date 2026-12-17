@@ -493,6 +493,17 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   const theirHand = createSlap({ scene, camera });
   const waitMode = true;   // always "aspetta" (the owner, 6 Dec 2026: no Tempu switch): the clock stops while your bar is full and you choose
   // the Santuzza's miracle (src/jobs/job-festino.js fires pd-miracle): for BLESS_S seconds of play a Sfida starts blessed (more Pacienza, full Sciatu; src/sciarra/sfida-rules.js)
+  // Read the skill save only when it changes, never in the street HUD loop.
+  let lifeStats, baseHP;
+  game.baseLife = () => {
+    let key;
+    try { key = localStorage.getItem('pd.sfida.stats'); } catch {}
+    if (baseHP == null || key !== lifeStats) {
+      lifeStats = key;
+      baseHP = PLAYER.pac + perks().pac;
+    }
+    return baseHP;
+  };
   const BLESS_S = 60; let blessT = 0;
   addEventListener('pd-miracle', () => { blessT = BLESS_S; });
   const play = (name, k = 1) => { try { sfx(name, k); } catch (e) { /* a cue this build lacks */ } };
@@ -1046,6 +1057,10 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (pvp?.look || (!pvp && new URLSearchParams(location.search).has('sfidarival'))) { const f0 = S.foes[0];   // (?sfidarival: the test ring's opponent drawn as a player's Autista, the plain one, to look at the rival's picture and shadow alone)
   S.rival = createRivalSprite({ scene, camera, look: pvp?.look, sunAt: pedestrians.sunAt, onReady: () => { if (f0.c) f0.c.size = 0; } }); }   // their own Autista over the street person, who is drawn at size 0 from then on (src/sciarra/rival-sprite.js)
     const bag = game.spisa;
+    if (bag) {
+      const {current,max} = bag.life();
+      S.duel.you.pac -= max-current;
+    }
     if (bag && (!pvp || pvp.items)) initFood(S.duel,bag.startFight(),bag.glasses(),bag.abbu(),!!pvp);
     if (pvp) pvpSend([PVP.PAC, u8(S.duel.you.pac), u8(S.duel.you.max)]);   // what I can take, with my stats and the Santuzza's blessing
     car.x = S.you.x; car.z = S.you.z; car.vx = car.vz = car.vf = 0; car.th = Math.atan2(ux, uz);
@@ -1892,6 +1907,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     return true;
   }
   function ko(winner, ev) {
+    if (winner === 'them' && S.duel.you.pac <= 0) game.spisa?.knockout();
     if (S.coop) {
       if (winner === 'you') S.coop.ended = true;
       else if (S.coop.guest) coop.end();
@@ -1949,7 +1965,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     S.phase = 'end'; paintPanel();
     const el = document.createElement('div'); el.className = 'sf-end';
     el.innerHTML = `<h2>${esc(won ? T('Vincisti!', 'You won!') : fled ? T('Scappasti', 'You ran') : robbed ? T('Ti fìciru u Fiaimmu!', 'Ti fìciru u Fiaimmu!') :   /* the owner's words and spelling, 11 Dec 2026 */ T('Persi', 'You lost'))}</h2>
-      <p>${esc(won ? (n > 1 ? T(`${n} KO. A strata è tò.`, `${n} KOs. The street is yours.`) : T('KO. Arresta ḍḍà nterra.', 'KO. He stays down there.')) : fled ? T('A prossima vuata.', 'Next time.') : robbed ? (fermo.lost > 0 ? T('Ti futtieru i pìcciuli.', 'They took your money.') : T('Per fortuna eri al verde.', 'Lucky you were broke.')) : T('Ti finìu a panza. Un ti costa nianti.', 'You ran out of patience. It costs you nothing.'))}</p>
+      <p>${esc(won ? (n > 1 ? T(`${n} KO. A strata è tò.`, `${n} KOs. The street is yours.`) : T('KO. Arresta ḍḍà nterra.', 'KO. He stays down there.')) : fled ? T('A prossima vuata.', 'Next time.') : robbed ? (fermo.lost > 0 ? T('Ti futtieru i pìcciuli.', 'They took your money.') : T('Per fortuna eri al verde.', 'Lucky you were broke.')) : T('Ti finìu a panza.', 'You ran out of HP.'))}</p>
+      ${lost && d.you.pac <= 0 ? '<p>'+T('Mezza vita. Mancia quarchi cosa dâ Sacchiatta.', 'Half health. Eat something from your Sacchiatta.')+'</p>' : ''}
       ${won ? `<p class="sf-new">+€${pay}${bonus ? ' · ' + T('Bonus avversario', 'Opponent bonus') + ' €' + bonus + ' ' + T('incluso', 'included') : ''}<br>${T('Risposti', 'Counters')} ${S.counters || 0} · ${T('Vittori', 'Wins')} ${wins()} · Lv ${d.you.perks.lv.toFixed(1)}</p>` : (robbed || fled) && fermo.lost > 0 ? `<p class="sf-new sf-robbed">−€${fermo.lost}</p>` : ''}
       <div><button type="button" data-do="out">${esc(T('Cuntinua', 'Carry on'))}</button></div>`;
     root.appendChild(el); S.endEl = el; S.endFocus = 0; paintEnd();

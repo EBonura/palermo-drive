@@ -28,6 +28,8 @@ import { PUB_ROUTES } from '../streetlife/pub-routes.js';
 import { PLINTH_RAILS, T, LAYERS, LID, GROUP_SPAN, GMAP, UPGRP, paintLayer, releaseLayerCanvases } from './atlas-layers.js';   // the painters of the wall atlas (they run in the work pool's workers too)
 import { PHOTO_COL } from './photo-colours.js';
 import { SCHOOL_IDS } from './schools-ids.js';   // the buildings of the school plots: school ground floors (src/landmarks/lmc-schools.js)
+import { ADDITIONS } from '../landmarks/school-additions.js';
+const schoolIds = new Set([...SCHOOL_IDS, ...ADDITIONS.map(o => o.wb).filter(Boolean)]);
 import { atlasPlan } from './atlas-plan.js';
 import { MIPS, newMips, mipLayer, flipInto, applyAtlasChunk } from './atlas-task.js';
 import { workersDrawLikePage } from '../workers/probe.js';
@@ -1724,7 +1726,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       // than replace, and leave stone, brick, landmarks and schools alone.
       const neighbourhood = facadeBlocks[Math.floor(cx / 256) * 256 + Math.floor(cz / 256)];
       const block = !spec && !OV && !osm && !brick && !isStone && !b.yb &&
-        !b.am && !SCHOOL_IDS.has(b.id) && !S.church && !S.ind && !S.ruin && !S.silo &&
+        !b.am && !schoolIds.has(b.id) && !S.church && !S.ind && !S.ruin && !S.silo &&
         (!b.t || /^(house|residential|detached|villa|apartments|yes|terrace)$/.test(b.t)) &&
         area >= 36 && area <= 3500 && H0 >= 4 && H0 < 65 &&
         neighbourhood;
@@ -1741,7 +1743,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         const pigment = range[Math.floor(hh(cx*.31+23,cz*.48)*range.length)];
         col.lerp(pigment, old ? .50 : S.pwf ? .64 : .44);
       }
-      if (!spec && !osm && !OV && !brick && !b.yb && !SCHOOL_IDS.has(b.id) && !isStone && !S.church && !S.ruin && !S.silo) {
+      if (!spec && !osm && !OV && !brick && !b.yb && !schoolIds.has(b.id) && !isStone && !S.church && !S.ruin && !S.silo) {
         const range = S.ind ? WORKS : Z.town || S.pwf ? CONDO : null;
         if (range && !block?.[2]) {
           const tone = range[Math.floor(hh(cx*.54+11,cz*.82)*range.length)];
@@ -1772,7 +1774,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       }
       if (OV && OV.gl) B.gl = OV.gl;
       if (IND_ROOF[b.id]) B.ir = IND_ROOF[b.id]; else if (ROOF_RIB[b.id]) B.ir = ROOF_RIB[b.id];
-      if (SCHOOL_IDS.has(b.id) || b.t === 'school' || b.t === 'kindergarten' || b.am === 'school' || b.am === 'kindergarten') { B.gl = SCHOOL_GROUND; B.school = true; }   // a school: windows, doors and blank wall below, never shops; and no washing, pots or dishes (src/buildings/clutter.js)
+      if (schoolIds.has(b.id) || b.t === 'school' || b.t === 'kindergarten' || b.am === 'school' || b.am === 'kindergarten') { B.gl = SCHOOL_GROUND; B.school = true; }   // a school: windows, doors and blank wall below, never shops; and no washing, pots or dishes (src/buildings/clutter.js)
       if (isVillaZone(zone, cx, cz) && !spec && !OV && !old && !b.split && !B.school && !b.parts && !b.yb &&
           (key === 'fish' || key === 'lib' || key === 'res' || key === 'low') &&
           (!b.t || /^(house|residential|detached|villa|apartments|yes)$/.test(b.t))) B.villa = true;

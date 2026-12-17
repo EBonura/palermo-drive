@@ -14,7 +14,7 @@ export function setupSpisa({game,car,wallet,drunk,scene,groundY,traffic,pedestri
   const pubs = new Map(vendors.all.filter(v=>v.pub).map(v=>[v.id,v]));
   const notify = (text,sub) => dispatchEvent(new CustomEvent('pd-toast',{detail:{text,sub,ms:sub?5200:undefined}}));
   let borrower, nextAsk=0;
-  const spisa = createSpisa({wallet,car,drunk,english:()=>getLang()==='en',notify,
+  const spisa = createSpisa({wallet,car,drunk,maxLife:()=>game.baseLife?.() ?? 40,english:()=>getLang()==='en',notify,
     lend(){
       const p=borrower || pedestrians.personNear(car.x,car.z,0,12);
       if(!p) return false;
@@ -57,7 +57,7 @@ export function setupSpisa({game,car,wallet,drunk,scene,groundY,traffic,pedestri
     e.stopImmediatePropagation();e.preventDefault();
   },true);
   function updateSpisa(){
-    if(ui.isOpen() && game.state!=='pause'){resume=false;ui.close();}
+    if(ui.isOpen() && !ui.inTab() && game.state!=='pause'){resume=false;ui.close();}
     visible=game.state==='play'&&!game.inSfida()&&!game.garage;
     if(visible){
       spisa.update();

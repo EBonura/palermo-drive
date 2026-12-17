@@ -2,8 +2,19 @@ import { ITEMS } from './items.js';
 
 // Money and stock live in one garage save. Timers use wall time so reloading
 // neither preserves an ice lolly indefinitely nor skips its cooldown.
-export function createSpisa({wallet, drunk, car, now = Date.now, lend = () => true, english = () => false, notify = () => {}, blackout = () => {}}) {
+export function createSpisa({wallet, drunk, car, maxLife = () => 40, now = Date.now, lend = () => true, english = () => false, notify = () => {}, blackout = () => {}}) {
   const saved = wallet.spisa || {};
+  // Store only persistent damage. Stat upgrades add life and meal bonuses
+  // remain temporary. Repeated losses never reduce life below half.
+  let injury = Number.isSafeInteger(saved.injury) && saved.injury>0 ? Math.floor(Math.min(saved.injury,maxLife()/2)) : 0;
+  const life = () => {
+    const max = maxLife();
+    return { current: Math.max(Math.ceil(max/2), max-injury), max };
+  };
+  function knockout() { injury = Math.floor(maxLife()/2); save(); }
+  function restore(id) {
+    return Math.min(injury, id==='triplo' ? injury : 2*(ITEMS[id]?.panza || 0));
+  }
   const bag = Object.create(null), recent = [];
   const positive = n => Number.isSafeInteger(n) && n > 0;
   for (const id of Array.isArray(saved.recent) ? saved.recent : []) {
@@ -18,7 +29,7 @@ export function createSpisa({wallet, drunk, car, now = Date.now, lend = () => tr
   let ready = expiry(saved.ready), meal = ITEMS[saved.meal]?.panza ? saved.meal : '', until = expiry(saved.until);
   let slow = expiry(saved.slow), loan = expiry(saved.loan);
   const text = (it,en) => english() ? en : it;
-  const save = (cost=0) => wallet.saveSpisa({bag,recent,ice,ready,meal,until,slow,loan},cost);
+  const save = (cost=0) => wallet.saveSpisa({bag,recent,ice,ready,meal,until,slow,loan,injury},cost);
   function expire(t) {
     while (ice.length && ice[0].until <= t) bag.ascarettu -= ice.shift().qty;
     if (loan && loan <= t) {
@@ -94,8 +105,9 @@ export function createSpisa({wallet, drunk, car, now = Date.now, lend = () => tr
       car.nos=Math.min(cap,car.nos+charge);
       car.nosLock=false;
     } else if (item.panza) {
-      if (until>t && ITEMS[meal]?.panza>=item.panza) return text('Panza già china','Already full');
-      meal=id; until=t+180000;
+      if (injury) injury -= restore(id);
+      else if (until>t && ITEMS[meal]?.panza>=item.panza) return text('Panza già china','Already full');
+      else { meal=id; until=t+180000; }
       if (id==='triplo') slow=t+45000;
     } else if (remedy) slow=0;
     else if (id==='pietro') {
@@ -111,7 +123,7 @@ export function createSpisa({wallet, drunk, car, now = Date.now, lend = () => tr
     if (out) blackout();
     return true;
   }
-  return {count,stock:()=>recent.filter(id=>count(id)>0),buy,take,glasses,drink,use,status,startFight,
+  return {life,knockout,restore,count,stock:()=>recent.filter(id=>count(id)>0),buy,take,glasses,drink,use,status,startFight,
     abbu:()=>slow>now()?3:0,clearAbbu,
     update(){car.spisaSlow=slow>now();if(loan) expire(now());}};
 }

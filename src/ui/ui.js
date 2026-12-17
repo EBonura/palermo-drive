@@ -587,7 +587,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   const menuBtn = h('button', 'pd-menubtn', ICON_HUD, { type: 'button', 'aria-label': 'Menu', 'aria-expanded': 'false' });
   // The slim bar top left: the round menu button (while driving), play or pause for the radio, next track, and what is playing in one line. It is the radio's only face on the street and the menus
   // (the menu panel has the same controls on top); the words come from the radio's view (src/audio/radio.js, event 'pd-radio').
-  const bar = h('div', 'pd-bar', `<button class="pd-bbtn pd-bpow" data-do="radioPower" type="button"></button><button class="pd-bbtn pd-bnext" data-do="radioNext" type="button">${ICON_NEXT}</button><button class="pd-bbtn pd-bstation" data-do="radioStation" type="button">${ICON_STATION}</button><button class="pd-btitle" type="button" aria-expanded="false"><small class="pd-bt0"></small><span class="pd-bt1"></span><small class="pd-bt2"></small></button>${YT_A}<i class="pd-bspin" aria-hidden="true"></i><canvas class="pd-bbars" aria-hidden="true"></canvas><div class="pd-brow2"><button class="pd-btile" data-do="hudMenu" type="button">${ICON_GEAR}<span data-k="options"></span></button><button class="pd-btile" data-do="qCam" type="button">${ICON_CAM}<span data-k="qCam"></span></button></div><i class="pd-bring" aria-hidden="true"></i>`, { role: 'group' });
+  const bar = h('div', 'pd-bar', `<button class="pd-bbtn pd-bpow" data-do="radioPower" type="button"></button><button class="pd-bbtn pd-bnext" data-do="radioNext" type="button">${ICON_NEXT}</button><button class="pd-bbtn pd-bstation" data-do="radioStation" type="button">${ICON_STATION}</button><button class="pd-btitle" type="button" aria-expanded="false"><small class="pd-bt0"></small><span class="pd-bt1"></span><small class="pd-bt2"></small></button>${YT_A}<i class="pd-bspin" aria-hidden="true"></i><canvas class="pd-bbars" aria-hidden="true"></canvas><div class="pd-brow2"><button class="pd-btile" data-do="hudMenu" type="button">${ICON_GEAR}<span data-k="options"></span></button><button class="pd-btile" data-do="hudBag" type="button"><svg viewBox="0 0 24 24" aria-hidden="true">${HUB.find(t=>t[0]==='sacchiatta')[2]}</svg><span data-k="qSpisa"></span></button><button class="pd-btile" data-do="qCam" type="button">${ICON_CAM}<span data-k="qCam"></span></button></div><i class="pd-bring" aria-hidden="true"></i>`, { role: 'group' });
   // While driving the bar is closed to its round button (the owner, 7 Dec 2026): a tap opens it into a small card, the radio's row as it was and under it Opzioni and Camera; the button again, a tap anywhere
   // else or a few seconds without a tap close it. On the menus the bar is whole as before. The look and the moves are in ui.css (.hud-open).
   bar.prepend(menuBtn);
@@ -664,7 +664,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     hub.classList.toggle('on', on); ui.toggleAttribute('data-hub', on);
     if (!on) return;
     const paused = game.state === 'pause', tab = hubTab();
-    hub.querySelector('[data-hub=sacchiatta]').hidden = !paused || !!game.inSfida?.();
+    hub.querySelector('[data-hub=sacchiatta]').hidden = !!game.inSfida?.();
     hub.classList.toggle('paused', paused); hub.dataset.tab = tab;   // on Mappa the row holds the map's controls (ui.css)
     for (const b of hub.querySelectorAll('[data-hub]')) b.setAttribute('aria-selected', String(b.dataset.hub === tab));
     const hc = hub.querySelector('.pd-hubcash');   // the balance on every tab (Design A); the garage also flashes what was just bought in it (src/garage/garage-ui.js paintTop)
@@ -956,6 +956,10 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       case 'radioStation': { const r = getRadio?.(); if (!r) return; r.unlock(); r.setStation(); return; }   // the next station; a radio not started yet starts on it
       case 'radioPower': { const r = getRadio?.(); if (!r) return; const first = idleAtDown; idleAtDown = false; if (first || r.view.mode === 'idle') r.unlock(); else r.toggle(); return; }   // the very first tap only starts the radio, it does not also switch it off
       case 'qCam': vehicle.cycleCamera?.(); return;
+      case 'hudBag':
+        hudOpen(false);
+        if (game.state === 'play' && !busy && !game.inSfida?.()) game.spisaUI.action('all');
+        return;
       case 'hudMenu': hudOpen(false); if (game.state === 'play' && !busy) { openPause(); showTab('options'); } return;
       case 'qReset': return game.backOnRoad ? game.backOnRoad() : vehicle.placeAt(vehicle.car.x, vehicle.car.z);
       case 'qFull': return fullscreen();

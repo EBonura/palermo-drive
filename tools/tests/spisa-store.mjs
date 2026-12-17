@@ -69,3 +69,22 @@ test('street and combat share glasses but only street triggers the pass-out scen
   assert.equal(s.drink(3),3);assert.equal(s.drink(3),6);
   assert.equal(t.ko,1);
 });
+
+test('KO persists at half life, food heals before banking a meal',()=>{
+  const {s,t,buy,load}=setup();
+  buy({panelle:1,triplo:1,pasta:1});
+  assert.deepEqual(s.life(),{current:40,max:40});
+  s.knockout();
+  s.knockout();
+  assert.equal(load().life().current,20);
+  assert.equal(s.use('panelle'),true);
+  assert.equal(load().life().current,32);
+  assert.equal(s.startFight(),0);
+  t.now+=51000;
+  assert.equal(s.restore('triplo'),8);
+  assert.equal(s.use('triplo'),true);
+  assert.equal(load().life().current,40);
+  t.now+=51000;
+  assert.equal(s.use('pasta'),true);
+  assert.equal(load().startFight(),15);
+});

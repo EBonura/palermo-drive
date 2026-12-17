@@ -48,15 +48,16 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
   const total = () => list.reduce((sum,id)=> sum + (cart[id] || 0)*ITEMS[id].price,0);
   function refreshStatus() {
     const {wait,panza,seconds,slow,loan,melt} = spisa.status();
+    const {current,max}=spisa.life();
     const drinks = spisa.glasses();
     const time = wait>0 ? Math.ceil(wait)+'s' : '';
-    const key = [time,panza,Math.ceil(seconds),Math.ceil(slow),drinks,Math.ceil(loan),Math.ceil(melt)].join('/');
+    const key = [current,max,time,panza,Math.ceil(seconds),Math.ceil(slow),drinks,Math.ceil(loan),Math.ceil(melt)].join('/');
     if (key === lastStatus) return;
     lastStatus = key;
     trigger.querySelector('span').textContent = time;
     trigger.setAttribute('aria-label',title()+' '+time);
     trigger.title = title()+' (I)';
-    const chips = [];
+    const chips = ['<div class="sp-life" aria-label="'+T('Vita','Health')+' '+current+'/'+max+'"><strong>♥</strong> '+current+'/'+max+'<i style="--life:'+current/max+'"></i></div>'];
     if (panza>0 && seconds>0) chips.push(T('Panza china','Full belly')+' <b>+'+panza+'</b> '+clock(seconds));
     if (drinks>0) chips.push(T('Bicchieri','Drinks')+' <em aria-label="'+drinks+'/6">'+'<i></i>'.repeat(drinks)+'<u></u>'.repeat(Math.max(0,6-drinks))+'</em>');
     if (slow>0) chips.push(T('Abbuffatu','Stuffed')+' <b>−10%</b> '+clock(slow));
@@ -116,10 +117,14 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
     onClose?.(was);
     back?.();
   }
+  function streetEffect(id) {
+    const hp = spisa.restore(id);
+    return hp ? T('Vita +','HP +')+hp : effect(ITEMS[id],'street');
+  }
   function card(id) {
     const item = ITEMS[id], name = safe(item.name), qty = spisa.count(id);
     const art = '<span aria-hidden="true" class="spisa-art" data-item="'+id+'"></span>';
-    const street = effect(item,'street'), fight = effect(item,'fight');
+    const street = streetEffect(id), fight = effect(item,'fight');
     const count = '<strong>×'+qty+'</strong>';
     if (mode==='quick') return '<button data-row data-do="use">'+art+count+
       '<b>'+name+'</b><small>'+street+'</small></button>';
@@ -159,7 +164,9 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
     const all = '<button data-row data-do="all"><i class="pdk" data-k="Y"></i>'+full()+' →</button>';
     const door = '<button data-row data-do="shop">'+hint('X','X')+buy()+' · '+safe(vendor?.name)+'</button>';
     panel.dataset.mode = mode;
+    const {current,max}=spisa.life();
     panel.innerHTML = '<section><header><h2 id="sp-title">'+heading+'</h2>'+
+      '<span class="sp-hp">♥ '+current+'/'+max+'</span>'+
       (shop?'<strong>'+euro(money())+'</strong>':'')+
       '<button data-do="back" aria-label="'+closeLabel()+'">'+hint('Esc','B')+'×</button></header>'+
       '<p class="sp-note">'+note+'</p><div class="sp-list">'+(list.length?list.map(card).join(''):'<p class="sp-empty">'+empty+'</p>')+
@@ -241,9 +248,10 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
         say(T('Cu sei bicchieri svieni. Premi di nuovo per bere.','Six drinks knock you out. Press again to drink.'));
         warning = id; return;
       }
+      const useLabel = which==='pay' ? '' : streetEffect(id);
       const result = which==='pay' ? spisa.buy(vendor,cart) : spisa.use(id);
       if (result !== true) { say(result); return; }
-      const msg = which==='pay' ? title()+' · −'+euro(total()) : item.name+' · '+T(item.street,item.streetEn || item.street);
+      const msg = which==='pay' ? title()+' · −'+euro(total()) : item.name+' · '+useLabel;
       close();
       showToast?.(msg, which==='pay' ? firstPurchaseTip() : '');
 

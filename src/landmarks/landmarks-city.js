@@ -14,6 +14,7 @@ import { CENTRALE_YARD } from './centrale.js';
 import { GROUP_G } from './lmc-g.js';   // review-2 items 9, 13/14 and 15: Giardino Inglese, Villa Garibaldi, Stazione Centrale, Ponte dell'Ammiraglio, Piazza Mondello (src/landmarks/lmc-g.js)
 import { PONTE_AMM } from './lmc-g.js';
 import { ZISA, CINESE } from './lmc-f.js';   // review-2 items 6 and 7: the Zisa and the Palazzina Cinese rebuilt (src/landmarks/lmc-f.js)
+import { MARINA } from './marina.js';
 import { FLOATING_DOCK } from './lmc-port.js';   // board item n10
 import { CUBA, EREMITI, NORMANNI, STAZIONE_MARITTIMA } from './lmc-e.js';   // board item c4: rebuilt on the streamed ground, with collision
 
@@ -109,7 +110,7 @@ export const CITY_LANDMARKS = [
   POLITEAMA, STADIO, UTVEGGIO, SANTUARIO, ZISA, CUBA, EREMITI, PONTE_AMM, NORMANNI,
   STABILIMENTO, MONDELLO_GATE, MONDELLO_BEACH, CINESE, GYMNASIUM, VILLA_GIULIA_GATE, TEATRO_GARIBALDI, UCCIARDONE, FIERA_GATE, IGIEA, FLORIO, IDA, STAZIONE_MARITTIMA,
   POVERE, GIUSTIZIA, NISCEMI, CASTELNUOVO, VERDURA, VERDURA_TEATRO, MAREDOLCE, TONNARA, CAPPUCCINI,
-  FLOATING_DOCK,
+  MARINA, FLOATING_DOCK,
   ...GROUP_G, ...CENTRALE_YARD,
   ...railLandmarks(STATION_RAILS,{name:'Passante e costa',masts:true,mastMin:160}),
   ...surfaceStations(STATIONS), ...undergroundStations(STATIONS),
