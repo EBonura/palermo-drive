@@ -284,7 +284,7 @@ export function createVehicle(env) {
         const [qx, qz] = closestOnSeg(cx + px, cz + pz, s);
         const dx = cx + px - qx, dz = cz + pz - qz, d = Math.hypot(dx, dz);
         if (d >= T.R) return;
-        if (s.lv === undefined && (car.flying || (s.crest !== undefined && car.vault > 0)) && clearsVehicle(s, qx, qz, car.flying ? car.fy : groundY(car.x,car.z) + (car.deck || 0), groundY)) return;
+        if ((s.lv === undefined || s.crest !== undefined) && (car.flying || (s.crest !== undefined && car.vault > 0)) && clearsVehicle(s, qx, qz, car.flying ? car.fy : groundY(car.x,car.z) + (car.deck || 0), groundY)) return;
         if (s.fn && hooks.breakFence) { const nn = d > 1e-4 ? [dx / d, dz / d] : [0, 0], vs = -(car.vx * nn[0] + car.vz * nn[1]); if (vs > 0 && hooks.breakFence(s, vs, nn[0], nn[1], car)) return; }   // a fence panel: smashed above a speed (src/walls/fences.js)
         // a jump bridge (LANDMARK_ZONES in src/roads/bridges.js): fast and fairly square on, the parapet is vaulted and the car flies off the deck
         if (s.jump && Math.hypot(car.vx, car.vz) > 11 && (car.vx * dx + car.vz * dz) / d < -4.5) { car.vault = 2.5; car.dfv = 2.5; return; }

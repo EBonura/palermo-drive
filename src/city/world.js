@@ -1,3 +1,4 @@
+import { detach as detachBreakable } from '../walls/breakables.js';
 import { setRailCrest } from '../walls/clearance.js';
 import { lowRoofs } from '../buildings/low-roofs.js';
 import { wallShade } from './street-shade.js';
@@ -481,6 +482,10 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   const triCount = t => { let n = 0; for (const k in t.tris) n += t.tris[k]; return n; };
 
   function disposeObj(o) {
+    if (o.breakables) {
+      wallGrid.removeTile(o.uuid);
+      for (const f of o.breakables) detachBreakable(f);
+    }
     o.removeFromParent();
     o.traverse(c => { c.visible = false; if (c.geometry) c.geometry.dispose(); });   // (not visible: the static shadow job of src/render/engine-lean.js holds a list of meshes for a few frames, and drawing a disposed one uploads it again)
   }
@@ -554,6 +559,10 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (old) disposeObj(old);
     if (obj && FREE_PARTS.has(name)) freeAfterUpload(obj);
     if (obj) {
+      if (obj.breakables) {
+        for (const f of obj.breakables) for (const s of f.edges)
+          wallGrid.addSeg(obj.uuid, s, s[0],s[1],s[2],s[3]);
+      }
       t.parts[name] = obj; t.tris[name] = tris !== undefined ? tris : (obj.userData.tris || 0);
       // nothing under the world root moves after it is placed (checked at the centro, the port, Mondello, the stadium: no matrix changed in 10 s of driving), so the matrices are
       // computed once here and the per-frame updateMatrixWorld walk skips them (it was 279 of 534 updates a frame at Quattro Canti)
@@ -1709,6 +1718,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           ms = performance.now() - start;
         }
         (stat.lm = stat.lm || []).push([l.name, +ms.toFixed(1)]);
+        if (o?.breakables) (bg.breakables ||= []).push(...o.breakables);
         if (o) { bg.add(o); if (o.userData.palms) { const pl = o.userData.palms, n = pl.length / 5; let cx = 0, cz = 0; for (let i = 0; i < pl.length; i += 5) { cx += pl[i] / n; cz += pl[i + 2] / n; } let rr = 0; for (let i = 0; i < pl.length; i += 5) rr = Math.max(rr, Math.hypot(pl[i] - cx, pl[i + 2] - cz)); (stat.palms ||= []).push([l.name, n, Math.round(cx), Math.round(cz), Math.ceil(rr), Array.from(pl).filter((v, k) => k % 5 === 0 || k % 5 === 2)]); } if (o.userData.palms) t.woodTrees = t.woodTrees ? Float32Array.from([...t.woodTrees, ...offRoad(t, palmRows(o.userData.palms))]) : Float32Array.from(offRoad(t, palmRows(o.userData.palms))); if (o.userData.trees) t.woodTrees = Float32Array.from([...(t.woodTrees || []), ...offRoad(t, Array.from(o.userData.trees))]); if (occ) for (const s of o.userData.solids || []) occ.add(...s); yield; } } catch (e) { console.error('[world] landmark', l.name, e); }   // userData.solids: [flat, holes, roofY] the model stands solid up to, so it hides what is behind it as the generic building did (src/render/engine-lean.js)
     }
     t.stage = 'bldFull:finish'; while (finishNext()) if (sliceOver()) yield;   // the models' textures and welds, one at a time (src/landmarks/lmc-kit.js): all done before they go into the scene

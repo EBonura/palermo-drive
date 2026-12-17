@@ -58,8 +58,9 @@ import { ADDITIONS } from '../../src/landmarks/school-additions.js';
 import { setRailCrest } from '../../src/walls/clearance.js';
 const schoolSource = readFileSync(new URL('../../src/landmarks/lmc-schools.js', import.meta.url), 'utf8');
 const extract = (a,b) => schoolSource.slice(schoolSource.indexOf(a),schoolSource.indexOf(b,schoolSource.indexOf(a)));
-const railWalls = Function(extract('const seedOf =','\n') + '\n' + extract('const fronts =','\n};') + '\n};\n' +
-  extract('function railProfile','function* buildSchool') + extract('function railWalls','const T = 500') + 'return railWalls;')();
+import { gateWidth } from '../../src/walls/gate-openings.js';
+const railWalls = Function('gateWidth',extract('const seedOf =','\n') + '\n' + extract('const fronts =','\n};') + '\n};\n' +
+  extract('function railProfile','function* buildSchool') + extract('function railWalls','const T = 500') + 'return railWalls;')(gateWidth);
 let count = 0, sites = 0;
 for (const site of [...SCHOOLS,...ADDITIONS]) {
   const walls = railWalls(site);

@@ -1,3 +1,4 @@
+import { breakable, edge, detach, settle } from '../walls/breakables.js';
 // Roadworks: a street shut for works, red and white barriers across its whole width, cones, a "lavori in corso" sign, a trench and a heap of rubble, one or two workers about. It is not a call and not
 // a job: it is an encounter in the world (docs/missions-director.md, the tick hook of X.kinds). The point is surprise while driving: the street you wanted is closed and you find another way, also in
 // the middle of a taxi ride or a delivery. The owner's words: "Le strade bloccate per i lavori e non puoi passare".
@@ -14,9 +15,8 @@
 // finds a wall (long, not a breakable fence) within 15 m, and the barrier line is drawn and walled from wall to wall, so there is no pavement to slip along. Not within 45 m of a race track (src/
 // event-routes.js TRACKS: this does not need to know whether a race runs), nor within 70 m of a caller or a vendor, nor of where a running job is going.
 //
-// How it blocks the lapa: two collision segments across the street (one at each barrier line, 3 m either side of the middle, so a lapa coming from either end stops at a barrier and never inside the
-// works) are added to walls2d and taken out again by name when the site goes (the Grid in src/main.js has no remove, so this file splices the segment out of the cells it was put in: walls2d.m,
-// walls2d.cell and walls2d.key are plain members). Traffic: both edges of the street are closed in the graph from outside, with no edit to traffic.js: the edge is flagged `ped` (plan() and
+// Each board has its own collision. Traffic continues to detour while the site is active.
+// Traffic: both edges of the street are closed in the graph from outside, with no edit to traffic.js: the edge is flagged `ped` (plan() and
 // path() and edgeFor() skip those, so the route guide and A* go round) and its four entries in G.alive are zeroed (pickNext and trySpawn read G.alive; recomputeAlive builds new arrays, which this
 // notices by identity every frame and zeroes again). Cars on the street or with it in their next four edges are marked `hide` (they go when nobody sees them). G is traffic.debug.G.
 // Limits: a car already past the last junction before the street and committed to it ends at the end of its edge and waits (the sweep for the safety net takes it away); a street of vertices
@@ -235,27 +235,53 @@ export default function setup(X) {
   function release(s) { s.used = false; s.mesh.visible = s.lampMesh.visible = false; s.mesh.geometry.setDrawRange(0, 0); s.lampMesh.geometry.setDrawRange(0, 0); }
 
   // what is drawn at a site, from its frame and the two barrier lines (their reach across the street from the middle: lines[0] at -VOFF, lines[1] at +VOFF)
+  function piece(list, x,z,y, dx,dz,h, deck=false) {
+    const f = breakable('works', y, deck ? 2.5 : 1.5);
+    f.x=x; f.z=z;
+    const seg = edge(f, x-dx,z-dz,x+dx,z+dz,h);
+    if (deck) seg.lv=y;
+    list.push(seg);
+    addWall(seg);
+    return f;
+  }
+  function range(f, mesh, start, end) {
+    if (end>start) f.ranges.push({geometry:mesh.geometry, start, count:end-start});
+  }
   function write(site) {
+    // Once the detailed terrain arrives we redraw in the same slot.
+    const fallen = site.walls.map(w=>w.fn.gone ? [w.fn.dx,w.fn.dz] : null);
+    for (const w of site.walls) removeWall(w);
+    site.walls.length=0;
     const s = site.slot, b = s.buf, L = s.lamps; b.reset(); L.reset();
     let sd0 = site.seed; const rr = (lo, hi) => { sd0 = (sd0 + 0x6D2B79F5) | 0; let t = Math.imul(sd0 ^ (sd0 >>> 15), 1 | sd0); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return lo + (((t ^ (t >>> 14)) >>> 0) / 4294967296) * (hi - lo); };   // the same heaps every time the site is written
     F.cx = site.cx; F.cz = site.cz; F.ax = site.ax; F.az = site.az; F.vx = site.vx; F.vz = site.vz;
     const hw = site.hw, lampSpots = [];
     for (let li = 0; li < 2; li++) {
       const sd = li ? 1 : -1, ln = site.lines[li], span = ln.aMax - ln.aMin, n = Math.max(1, Math.round(span / 2.0)), w = span / n, v = sd * VOFF;
+      let middle;
       for (let i = 0; i < n; i++) {   // the barriers: a striped board on two feet, side to side without a gap
         const a = ln.aMin + w * (i + 0.5), x = wx(a, v), z = wz(a, v), y = gAt(a, v), bw = w - 0.05;
+        const start = b.nv, mid = i === (n >> 1), lamp = i===0 || i===n-1 || mid;
+        const board = piece(site.walls,x,z,y,F.ax*bw/2,F.az*bw/2,mid ? 1.82 : lamp ? 1.28 : 1.08);
+        if (mid) middle = board;
         b.box(x, z, y + 0.78, bw, 0.3, 0.05, 0, 0xffffff, UV_S, UV_S);
         for (const o of [-1, 1]) b.box(wx(a + o * (bw / 2 - 0.14), v), wz(a + o * (bw / 2 - 0.14), v), y, 0.05, 0.8, 0.46, 0, 0xcfcfcf);
-        if (i === 0 || i === n - 1 || i === (n >> 1)) lampSpots.push([a, v, y + 1.08 + 0.1]);
+        range(board,s.mesh,start,b.nv);
+        if (lamp) lampSpots.push([a,v,y+1.18,board]);
       }
       // the sign over the middle of the line ("strada chiusa"), on two thin posts, looking out
+      const midStart=b.nv;
       const am = (ln.aMin + ln.aMax) / 2, vs = v + sd * 0.12, ys = gAt(am, vs);
       for (const o of [-0.5, 0.5]) b.box(wx(am + o, vs), wz(am + o, vs), ys, 0.05, 1.2, 0.05, 0, 0x8a8a86);
       b.box(wx(am, vs), wz(am, vs), ys + 1.2, 1.3, 0.62, 0.04, 0, 0xffffff, sd > 0 ? UV_2 : UV_REAR, sd < 0 ? UV_2 : UV_REAR);
+      range(middle,s.mesh,midStart,b.nv);
+      const signStart=b.nv;
       // the warning sign on a pole at the right-hand kerb of the approach (the barrier line is its mirror at the other end)
       const as = sd < 0 ? ln.aMax - 0.9 : ln.aMin + 0.9, vp = v + sd * 0.8, yp = gAt(as, vp);
       b.box(wx(as, vp), wz(as, vp), yp, 0.07, 2.1, 0.07, 0, 0x8a8a86);
       b.box(wx(as, vp + sd * .06), wz(as, vp + sd * .06), yp + 1.65, 0.9, 0.62, 0.04, 0, 0xffffff, sd > 0 ? UV_1 : UV_REAR, sd < 0 ? UV_1 : UV_REAR);
+      const sign=piece(site.walls,wx(as,vp),wz(as,vp),yp,F.ax*.28,F.az*.28,2.27);
+      range(sign,s.mesh,signStart,b.nv);
       // cones in front of the line, and two out in the road to lead into it
       const cs = [ln.aMin + 1.0, ln.aMin + span * 0.36, ln.aMin + span * 0.64, ln.aMax - 1.0];
       for (const a of cs) { const x = wx(a, v + sd * 1.0), z = wz(a, v + sd * 1.0), y = gAt(a, v + sd * 1.0); b.box(x, z, y, 0.34, 0.03, 0.34, 0, 0x2a2826); b.cone(x, z, y + 0.03, 0.15, 0.04, 0.68, 0xffffff); }
@@ -273,13 +299,26 @@ export default function setup(X) {
       b.box(wx(aa, vv), wz(aa, vv), gAt(aa, vv), s2, h, s2 * rr(0.7, 1.3), rr(0, 3), [0x8a8782, 0x9b6a52, 0x6f6c68, 0xb7b0a2, 0x7e5a46][i % 5]); }
     for (let i = 0; i < 2; i++) { const aa = ac + tw / 2 + 0.3 + i * 0.35, vv = 1.4; b.box(wx(aa, vv), wz(aa, vv), gAt(aa, vv), 0.28, 0.28, 2.0, 0.08 * (i ? 1 : -1), 0xd5701c); }
     // the amber lamps on the barriers, written into their own buffer (night only)
-    for (const [a, v, y] of lampSpots) L.box(wx(a, v), wz(a, v), y - 0.1, 0.2, 0.2, 0.2, 0, 0xffffff);
+    for (const [a,v,y,board] of lampSpots) {
+      const start=L.nv;
+      L.box(wx(a, v), wz(a, v), y - 0.1, 0.2, 0.2, 0.2, 0, 0xffffff);
+      range(board,s.lampMesh,start,L.nv);
+    }
+    fallen.forEach((dir,i)=>{
+      if (!dir) return;
+      const w=site.walls[i], f=w.fn;
+      w.o=w.slice(); w.fill(1e7);
+      f.gone=true; [f.dx,f.dz]=dir;
+      settle(f);
+    });
     publish(s);
   }
 
   // ------------------------------------------------------------------------------------ the walls across the street
   const addWall = seg => walls2d.addSeg(seg, seg[0], seg[1], seg[2], seg[3]);
   function removeWall(seg) {   // splice the segment out of the cells addSeg put it in
+    detach(seg.fn);
+    if (seg.o) for (let i=0;i<4;i++) seg[i]=seg.o[i];
     const c = walls2d.cell, x0 = Math.min(seg[0], seg[2]), x1 = Math.max(seg[0], seg[2]), z0 = Math.min(seg[1], seg[3]), z1 = Math.max(seg[1], seg[3]);
     for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++) for (let iz = Math.floor(z0 / c); iz <= Math.floor(z1 / c); iz++) {
       const k = walls2d.key(ix, iz), a = walls2d.m.get(k); if (!a) continue;
@@ -342,10 +381,6 @@ export default function setup(X) {
     drawAtlas();
     const site = { ...o, slot, edges: [], saved: [], walls: [], ids: [], fine: false, seed: (Math.random() * 1e9) | 0, ac: 0, tw: 0, tl: 3, farT: 0, slowT: 0, t0: now(), until: o.seconds > 0 ? now() + o.seconds : 0, aliveAt: aliveChanged, gone: false };
     sites.push(site);
-    for (let li = 0; li < 2; li++) {   // the walls, from wall to wall and a little into them
-      const sd = li ? 1 : -1, ln = site.lines[li], v = sd * VOFF, seg = [wx2(site, ln.aMin - 0.5, v), wz2(site, ln.aMin - 0.5, v), wx2(site, ln.aMax + 0.5, v), wz2(site, ln.aMax + 0.5, v)];
-      addWall(seg); site.walls.push(seg);
-    }
     if (o.edge) closeEdges(site, o.edge);
     site.nav = navBlock(site.cx, site.cz, 5, site.vx, site.vz);   // before the guide is asked for a way round, just below
     write(site);
@@ -526,26 +561,32 @@ export default function setup(X) {
         frame(P.dx, P.dz); b.box(x, z, y, 0.34, 0.03, 0.34, 0, 0x2a2826); b.cone(x, z, y + 0.03, 0.15, 0.04, 0.68, 0xffffff);
       }
       // the barriers along the closure line, red and white by turns, a lamp on every fourth
-      let i = 0, last = null;
-      { clAt(d, 0.3, P); const o = clOff(d, 0.3), x = P.x + P.rx * o, z = P.z + P.rz * o; last = [x, z, yAt(x, z, true)]; }   // the wall begins where the row across meets the line
+      let i = 0;
       for (let s = 0.95; s < d.L - 0.4; s += 1.9, i++) {
         const o = clOff(d, s), o2 = clOff(d, s + 0.5); clAt(d, s, P); const x = P.x + P.rx * o, z = P.z + P.rz * o, y = yAt(x, z, true);
+        const start=b.nv, light=L.nv;
         frame(P.dx, P.dz); b.box(x, z, y, 1.82, 0.82, 0.42, Math.atan2(o2 - o, 0.5), i % 2 ? 0xf2efe8 : 0xd8281f, UV_J, UV_J);
         if (i % 4 === 0) L.box(x, z, y + 0.84, 0.18, 0.18, 0.18, 0, 0xffffff);
-        // the wall: a segment every three barriers, on the deck's level
-        if (i % 3 === 2) { if (last) { const seg = [last[0], last[1], x, z]; seg.lv = (last[2] + y) / 2; cl.segs.push(seg); addWall(seg); } last = [x, z, y]; }
+        const slope=2*(o2-o), half=.91/Math.hypot(1,slope);
+        const board=piece(cl.segs,x,z,y,half*(P.dx+P.rx*slope),half*(P.dz+P.rz*slope),i%4 ? .82 : 1.02,true);
+        range(board,cl.mesh,start,b.nv);
+        range(board,cl.lampMesh,light,L.nv);
       }
-      clAt(d, d.L, P); { const o = clOff(d, d.L), x = P.x + P.rx * o, z = P.z + P.rz * o; if (last) { const seg = [last[0], last[1], x, z]; seg.lv = last[2]; cl.segs.push(seg); addWall(seg); } }
       // a row across each end, from the left parapet to the line, so the closed lanes are shut all round (the pavement by the parapet too)
       for (const s of [0.3, d.L - 0.3]) {
         clAt(d, s, P); frame(P.dx, P.dz); const o = clOff(d, s), w = o + d.edge, nb = Math.max(1, Math.round(w / 1.9)), bw = w / nb;
-        for (let k = 0; k < nb; k++) { const v = -d.edge + bw * (k + 0.5), x = P.x + P.rx * v, z = P.z + P.rz * v; b.box(x, z, yAt(x, z, true), bw - 0.06, 0.82, 0.42, Math.PI / 2, k % 2 ? 0xd8281f : 0xf2efe8, UV_J, UV_J); }
-        const x0 = P.x - P.rx * d.edge, z0 = P.z - P.rz * d.edge, x1 = P.x + P.rx * o, z1 = P.z + P.rz * o, seg = [x0, z0, x1, z1]; seg.lv = yAt(x1, z1, true); cl.segs.push(seg); addWall(seg);
+        for (let k=0; k<nb; k++) {
+          const v=-d.edge+bw*(k+.5), x=P.x+P.rx*v, z=P.z+P.rz*v, y=yAt(x,z,true), start=b.nv;
+          b.box(x,z,y,bw-.06,.82,.42,Math.PI/2,k%2 ? 0xd8281f : 0xf2efe8,UV_J,UV_J);
+          range(piece(cl.segs,x,z,y,P.rx*bw/2,P.rz*bw/2,.82,true),cl.mesh,start,b.nv);
+        }
       }
       // the works signs at the right kerb, facing the traffic that comes: on the approach, and where the barriers begin
       for (const s of [-CL_CONES - 26, -6]) {
         clAt(d, s, P); const o = d.half - 0.4, x = P.x + P.rx * o, z = P.z + P.rz * o, y = yAt(x, z, s > 0); frame(P.dx, P.dz);
+        const signStart=b.nv;
         b.box(x, z, y, 0.07, 2.1, 0.07, 0, 0x8a8a86); b.box(x - P.dx * .06, z - P.dz * .06, y + 1.65, 0.9, 0.62, 0.04, Math.PI / 2, 0xffffff, UV_1, UV_REAR);   // turned a quarter: its +e2 face looks back down the road
+        range(piece(cl.segs,x,z,y,P.rx*.28,P.rz*.28,2.27),cl.mesh,signStart,b.nv);
       }
       // the closed lanes: heaps of rubble, lengths of pipe, a few cones, spaced along the middle of the bridge
       for (let s = CL_TAPER + 8; s < d.L - CL_TAPER; s += rr(16, 24)) {

@@ -1,3 +1,4 @@
+import { openGates } from '../walls/gate-openings.js';
 import { lotRows } from '../city/parking-rows.js';
 import { spaces as fazelloSpaces } from '../city/fazello.js';
 import { surveyVerge } from './verge-survey.js';
@@ -1671,13 +1672,13 @@ const SPECS = {
   palm_date_a: { kind: 'tree', c: [[0, 0, 0.55]], thr: 11, H: 5, crown: 2.5 },
   palm_date_b: { kind: 'tree', c: [[0, 0, 0.52]], thr: 11, H: 7.5, crown: 2.5 },
   lamp_pole: { kind: 'bend', c: [[0, 0, 0.2]], thr: 7, tilt: 1.05, H: 9 },
-  billboard: { kind: 'solid', c: [[-2.2, 0, 0.3], [2.2, 0, 0.3]] },
+  billboard: { kind: 'bend', thr: 5, tilt: 1.48, H: 4, drag: .12, c: [[-2.2, 0, 0.3], [2.2, 0, 0.3]] },
   candelabra: { kind: 'bend', c: [[0, 0, 0.25]], thr: 7.5, tilt: 0.9, H: 4 },
   utility_pole: { kind: 'bend', c: [[0, 0, 0.2]], thr: 10, tilt: 0.7, H: 9.4 },   // a pole of the power line: heavier than a lamp; the wires stay where they are
   signal: { kind: 'bend', c: [[0, 0, 0.2]], thr: 6.5, tilt: 1.1, H: 3.5 },
   signal_arm: { kind: 'bend', c: [[0, 0, 0.25]], thr: 8, tilt: 0.95, H: 5.5 },   // the mast arm: a taller, heavier pole
-  bollard: { kind: 'bend', c: [[0, 0, 0.13]], thr: 5.5, tilt: 1.5, H: 0.8 },
-  busstop: { kind: 'bend', c: [[0, 0, 0.12]], thr: 4.5, fly: 8, m: 0.4, he: [0.25, 1.35, 0.25], hc: 1.35, ghost: true, tilt: 1.0, H: 2.7 },   // a sign on a thin pole: light
+  bollard: { kind: 'bend', c: [[0, 0, 0.13]], thr: 3, tilt: 1.5, H: 0.8 },
+  busstop: { kind: 'bend', c: [[0, 0, 0.12]], thr: 1.5, drag: .06, fly: 5, m: 0.22, he: [0.25, 1.35, 0.25], hc: 1.35, ghost: true, tilt: 1.0, H: 2.7 },   // a sign on a thin pole: light
   bench: { kind: 'object', c: [[-0.7, 0, 0.32], [0.7, 0, 0.32]], thr: 3.5, m: 1.0, he: [0.9, 0.45, 0.25], hc: 0.45, ghost: true },
   stall_table: { kind: 'object', c: [[-0.65, 0, 0.5], [0.65, 0, 0.5]], thr: 2.5, m: 0.8, he: [0.9, 0.45, 0.5], hc: 0.45, ghost: true },
   cafe_set: { kind: 'object', c: [[0, 0, 0.55]], thr: 2.2, m: 0.6, he: [0.7, 0.45, 0.7], hc: 0.45, ghost: true },     // table and wooden chairs
@@ -1693,20 +1694,20 @@ const SPECS = {
   umbrella: { kind: 'object', c: [[0, 0, 0.15]], thr: 2.2, m: 0.4, he: [0.5, 1.0, 0.5], hc: 1.0, ghost: true },       // sits over a cafe set or a stall table: they go together
   sunbed: { kind: 'object', c: [[0, 0, 0.5]], thr: 1.5, m: 0.4, he: [0.35, 0.25, 0.9], hc: 0.25, ghost: true },
   beach_umbrella: { kind: 'object', c: [[0, 0, 0.2]], thr: 2.5, m: 0.4, he: [0.5, 1.1, 0.5], hc: 1.1, ghost: true },
-  shelter: { kind: 'solid', c: [[-1.0, 0, 0.6], [0, 0, 0.6], [1.0, 0, 0.6]] },   // glazed bus shelter: heavy
+  shelter: { kind: 'bend', thr: 3, tilt: 1.48, H: 2.5, drag: .12, c: [[-1.0, 0, 0.6], [0, 0, 0.6], [1.0, 0, 0.6]] },   // glazed bus shelter: heavy
   shrub: { kind: 'soft', c: [[0, 0, 0.6]], thr: 2.5, H: 1.2, crown: 0.9 },       // a bush: the lapa goes through it, slowed, in a puff of leaves
-  hydrant: { kind: 'solid', c: [[0, 0, 0.18]] },
-  meter: { kind: 'solid', c: [[0, 0, 0.28]] },
-  phone: { kind: 'solid', c: [[0, 0, 0.5]] },
-  cabinet: { kind: 'solid', c: [[-0.3, 0, 0.3], [0.3, 0, 0.3]] },
-  postbox: { kind: 'solid', c: [[0, 0, 0.28]] },
+  hydrant: { kind: 'bend', thr: 4, tilt: 1.48, H: 0.9, drag: .12, c: [[0, 0, 0.18]] },
+  meter: { kind: 'bend', thr: 2, tilt: 1.48, H: 1.4, drag: .12, c: [[0, 0, 0.28]] },
+  phone: { kind: 'bend', thr: 3, tilt: 1.48, H: 2.2, drag: .12, c: [[0, 0, 0.5]] },
+  cabinet: { kind: 'bend', thr: 3.5, tilt: 1.48, H: 1.4, drag: .12, c: [[-0.3, 0, 0.3], [0.3, 0, 0.3]] },
+  postbox: { kind: 'bend', thr: 2, tilt: 1.48, H: 1.3, drag: .12, c: [[0, 0, 0.28]] },
   monument: { kind: 'solid', c: [[0, 0, 0.85]] },
   monument_s: { kind: 'solid', c: [[0, 0, 0.85]] },
   kiosk: { kind: 'solid', c: [[-0.8, 0, 1.1], [0.8, 0, 1.1]] },
   macchia: { kind: 'soft', c: [[0, 0, 0.8]], thr: 2.5, H: 1.2, crown: 1.1 },   // wild scrub: driven through like a bush
   hedge: { kind: 'hedge', c: [[-1.0, 0, 0.5], [0, 0, 0.5], [1.0, 0, 0.5]], thr: 1.8, H: 1.1, crown: 1.5 },   // a clipped hedge block (the Libertà ones): bursts into leaves and clumps above 1.8 m/s (effective, see src/walls/fences.js) and leaves a gap for the session
   fountain: { kind: 'solid', c: [[0, 0, 1.6]] },
-  smk_totem: { kind: 'solid', c: [[-0.9, 0, 0.2], [0.9, 0, 0.2]] },
+  smk_totem: { kind: 'bend', thr: 3, tilt: 1.48, H: 3, drag: .12, c: [[-0.9, 0, 0.2], [0.9, 0, 0.2]] },
   // rubbish: soft things burst into debris, loose junk is launched like a light prop
   bags: { kind: 'bags', c: [[0, 0, 0.55]], thr: 0.9, n: 3, slow: 0.03 },
   bag_pile0: { kind: 'bags', c: [[0, 0, 0.75]], thr: 0.9, n: 3, slow: 0.03 },
@@ -2081,10 +2082,12 @@ function makePhysics(env) {
       case 'tree':
         if (c.st === 0 && vc >= sp.thr) { snd('rustle'); startFall(c, nx, nz, vc, 1.5); spawnLeaves(c, -nx, -nz); stats.trees++; slow(pc, nx, nz, 0.4); return; }
         break;
-      case 'bend':
+      case 'bend': {
+        const impact = vc > 0 ? Math.max(vc, .45*Math.hypot(pc.vx,pc.vz)) : 0;
         if (c.st === 0 && sp.fly && vc >= sp.fly) { clang(); yeet(c, nx, nz, vc, pc); stats.bent++; return; }   // the light ones (signs on thin poles, the small bin) are torn out
-        if (c.st === 0 && vc >= sp.thr) { clang(); startFall(c, nx, nz, vc, sp.tilt); stats.bent++; slow(pc, nx, nz, 0.18); return; }
+        if (c.st === 0 && impact >= sp.thr) { clang(); startFall(c, nx, nz, impact, sp.tilt); stats.bent++; slow(pc, nx, nz, sp.drag ?? .18); return; }
         break;
+      }
       default: break;
     }
     solid(pc, c, nx, nz, pen, arm);
@@ -2194,6 +2197,7 @@ function makePhysics(env) {
             const wx = c.x + (ox * cr + oz * sr) * (c.st === 'rest' ? 0 : 1), wz = c.z + (-ox * sr + oz * cr) * (c.st === 'rest' ? 0 : 1);
             let nx = px - wx, nz = pz - wz, d = hyp2(nx, nz); const rs = PR + r;
             if (d >= rs) continue;
+            if (pc.flying && c.sp.H && pc.fy > gy(c.x,c.z) + c.sp.H*ss + .03) continue;
             if (d < 1e-4) { nx = sn; nz = cs; d = 1e-4; } else { nx /= d; nz /= d; }
             const arm = a * (cs * nx - sn * nz);
             hit(pc, c, nx, nz, rs - d, arm);
@@ -2452,6 +2456,7 @@ function* generate(S, BUD) {
   const { raisedMask, CURB } = S.ctx;
   const P = S.P;
   S.fences = (yield* placeWallsIter(S.fenceIn, S.fenceCtx, undefined, BUD.over, S.tk)) || [];   // (placed here and not in tileSource: a tile's walls took 170 ms at a 4x CPU slowdown, and the fences of the tile may have made them already)
+  S.fences = openGates(S.fences, S.tk);
   const CW = carriageway(S.asphalt, S.asphaltN, S.aoi);
   const onCrossing = crossingGap(S.fenceCtx, CW, S.aoi);
   const inChannel = channelClearance(S.fenceCtx);

@@ -100,7 +100,7 @@ export function createSphere({ car, T, walls2d, closestOnSeg, raisedMask, CURB, 
         const [qx, qz] = closestOnSeg(cx + px, cz + pz, s);
         const dx = cx + px - qx, dz = cz + pz - qz, d = Math.hypot(dx, dz);
         if (d >= T.R) return;
-        if (s.lv === undefined && (car.flying || (s.crest !== undefined && S.air)) && clearsVehicle(s, qx, qz, car.flying ? car.fy : S.y, groundY)) return;
+        if ((s.lv === undefined || s.crest !== undefined) && (car.flying || (s.crest !== undefined && S.air)) && clearsVehicle(s, qx, qz, car.flying ? car.fy : S.y, groundY)) return;
         if (s.fn && hooks.breakFence) { const nn = d > 1e-4 ? [dx / d, dz / d] : [0, 0], vs = -(car.vx * nn[0] + car.vz * nn[1]); if (vs > 0 && hooks.breakFence(s, vs, nn[0], nn[1], car)) return; }   // a fence panel: smashed above a speed (src/walls/fences.js)
         let nx, nz;
         if (d > 1e-4) { nx = dx / d; nz = dz / d; }

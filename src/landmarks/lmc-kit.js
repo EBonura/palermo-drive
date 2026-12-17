@@ -146,6 +146,13 @@ function mesh(name, k, geos, cell = '') {
   // buffers to floats just to weld their unique, flat-shaded corners.
   const ready = geos.length === 1 && geos[0].packedGeometry;
   const merged = ready || mergeParts(geos);
+  if (geos[0].breakable) {
+    let start = 0;
+    for (const part of geos) {
+      part.breakable.ranges.push({geometry:merged, start, count:part.count, indexed:true});
+      start += part.count;
+    }
+  }
   const m = new THREE.Mesh(merged, getMat(k));
   m.castShadow = !DEFS[k].opts.noShadow; m.receiveShadow = true; m.name = name + ':' + k + cell;
   if (!ready) { if (LATER) JOBS.push(weldSteps(merged)); else weld(merged); }
@@ -160,7 +167,9 @@ const _c = new THREE.Color();
 // o: p [x,y,z], ry/rx/rz (YXZ), s [sx,sy,sz], M parent matrix, c tint, uv 'world' | 'keep' (uvk, uvo), noao
 export function part(key, g0, o = {}) {
   if (!DEFS[key]) throw new Error('no material ' + key);
-  collectPart(key, makePart(g0, o, DEFS[key].texM, BASEY, true));
+  const part = makePart(g0, o, DEFS[key].texM, BASEY, true);
+  if (o.breakable) part.breakable = o.breakable;
+  collectPart(key, part);
 }
 
 export function collectPart(key, g) {

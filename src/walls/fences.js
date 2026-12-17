@@ -1,3 +1,5 @@
+import { strike, tickBreakables } from './breakables.js';
+import { openGates } from '../walls/gate-openings.js';
 import { setCrest } from './clearance.js';
 // Walls and fences of the world tiles (tile.fences from tools/fences.py: OSM barrier ways and the Regione Siciliana CTR walls).
 //
@@ -166,6 +168,7 @@ function stepDebris(dt) {
   if (!leafEnd) leafs.length = leafN = 0;
 }
 export function tickFences(dt) {
+  tickBreakables(dt);
   stepDebris(dt);
   if (!flyers.length) return;
   for (let i = flyers.length - 1; i >= 0; i--) {
@@ -254,6 +257,11 @@ function breakFence(seg, vs, nx, nz, car) {
   // effective speed: the speed into the wall plus part of the speed along it (a scrape at speed breaks a piece; a head-on hit counts in full)
   const sp2 = car.vx * car.vx + car.vz * car.vz, vt = Math.sqrt(Math.max(0, sp2 - vs * vs)), eff = Math.hypot(vs, 0.55 * vt);
   if (eff < (f.thr || BREAK_SPEED)) return false;
+  if (f.edges) {
+    strike(f, car, nx, nz, vs);
+    sfx(f.kind === 'cabin' ? 'crunch' : 'metal-rail', Math.min(1, .35 + vs/14));
+    return true;
+  }
   const vsIn = vs; vs = Math.max(vs, eff * 0.8);   // the debris flies as if hit at about the effective speed
   if (f.wk) { seg[0] = seg[1] = seg[2] = seg[3] = 1e7; breakWall(f, vs, nx, nz, car, vsIn); return true; }   // a garden wall or a hedge piece (below)
   f.gone = true; broken.add(f.id);
@@ -412,6 +420,7 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
   if (list) list = list.filter(r => !notThere(r));
   if (ctx && ctx.streets && ctx.streets.aoi && ctx.roads && ctx.roads.some(r => isFastRoad(r) || r.k === 'primary_link')) yield* rasterMaskIter([ctx.streets.asphalt || []], ctx.streets.aoi, 2);   // (so that the rules below find it done)
   if (ctx) list = yield* placeWallsIter(list, ctx, undefined, sliceOver, key);   // the survey's walls where they really stand: bed borders in squares and parks low, walls mid-pavement and loose stubs out (src/walls/wall-place.js)
+  list = openGates(list, key);
   if (sliceOver()) yield;
   const rails = ctx ? expresswayRails(ctx, list) : [];   // the guard rails of the fast roads, by rule (src/roads/expressway.js); asked first, so a mapped wall beside a fast road knows whether a rail already stands there
   if (sliceOver()) yield;
@@ -497,10 +506,10 @@ export function* buildFences(list, key, ctx) {   // ctx: the tile's roads and bu
       v.nx=-(az+bz)*k; v.nz=(ax+bx)*k;
     }
     let previousEnd = -1, previousBreak = null;
-    const canBreak = r.fence || breakSpeed(r.bk || r.k, r.h, 0) > 0;
+    const canBreak = r.fence || breakSpeed(r.bk || r.k, L0?.h ?? r.vh ?? r.h, 0) > 0;
     for (let i = 0; i + 1 < V.length; i++) {
       if ((i & 31) === 31 && sliceOver()) yield;
-      const a = V[i], b = V[i + 1], wid = key + ':w' + li + ':' + i, hgt = r.k === 'r' ? Math.max(a.y1 - a.y0, b.y1 - b.y0) : r.h;
+      const a = V[i], b = V[i + 1], wid = key + ':w' + li + ':' + i, hgt = r.k === 'r' ? Math.max(a.y1 - a.y0, b.y1 - b.y0) : L0?.h ?? r.vh ?? r.h;
       const thr = r.fence ? BREAK_SPEED : breakSpeed(r.bk || r.k, hgt, Math.max(a.drop, b.drop)), breakable = thr > 0;   // see breakSpeed: a wall that holds up ground, a city wall stay solid
       if (breakable && broken.has(wid)) { previousEnd = -1; previousBreak = null; continue; }   // smashed earlier in the session: the gap stays
       const vStart = wall.p.length / 3, E = [a, b], firstIndex = wall.indices.length;

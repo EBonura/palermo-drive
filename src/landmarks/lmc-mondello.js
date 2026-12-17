@@ -1,3 +1,4 @@
+import { breakable, edge } from '../walls/breakables.js';
 // City landmarks, Mondello: the lido cabins on the sand, the blue seafront lamp posts, the Torre di Mondello (the old tonnara tower),
 // and the little fishing harbour (moored and beached gozzi, the pontile). Registered in src/landmarks/landmarks-city.js.
 // Every shape here was checked against photos (Wikimedia Commons Category:Mondello and its harbour, tower and Alle Terrazze categories) and satellite views:
@@ -234,7 +235,7 @@ function cabinGeos() {
 }
 const WALLT = ['#ffffff', '#f6fbff', '#e8f4ee', '#f4f8e4', '#ffffff', '#e2f0f6', '#fff6e0'];      // tints on the blue walls: most stay sky blue, a few go mint or sand
 const ROOFT = ['#ffffff', '#ffffff', '#f4cfc4', '#d9a69c', '#ffffff', '#e8e2dc', '#c9d6d8'];     // red, salmon, darker red, a few whitened or grey-blue
-function* cabinBlocks(za, zb, seed, gap) {
+function* cabinBlocks(za, zb, seed, gap, cabins) {
   const rn = RNG(seed), tn = RNG(seed + 7), G = cabinGeos();
   begin(0);
   for (let z = za; z <= zb; z += gap + Math.floor(rn() * 4)) {
@@ -253,8 +254,17 @@ function* cabinBlocks(za, zb, seed, gap) {
         const M = frame(wx, y, wz, f.nx, f.nz), Mc = r ? mul(M, rotY(PI)) : M;                        // the door faces the aisle: away from the other row
         const wc = tn() < 0.82 ? WALLT[kw] : WALLT[(tn() * WALLT.length) | 0], rc = ROOFT[(tn() * ROOFT.length) | 0];
         const pv = Math.abs(Math.imul(Math.round(wx * 10) ^ Math.imul(Math.round(wz * 10), 73856093), 2654435761)) >>> 8;   // plate by position, so it is the same every load
-        part('mnCabW', G.wall[pv % PLATES.length], { M: Mc, c: wc, uv: 'keep', noao: true });
-        part('mnCabR', G.roof, { M: Mc, c: rc, uv: 'keep', noao: true });
+        const hut = breakable('cabin', y, 1.6);
+        hut.x = wx; hut.z = wz;
+        // Four edges shared by a single roof and wall set. A hit clears all
+        // four together, even where two cabins stand back to back.
+        const corners = [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v]) => [
+          wx + (u*CW*f.nx - v*CD*f.nz)/2, wz + (u*CW*f.nz + v*CD*f.nx)/2
+        ]);
+        for (let j=0; j<4; j++) edge(hut, ...corners[j], ...corners[(j+1)%4], CH+CR);
+        cabins.push(hut);
+        part('mnCabW', G.wall[pv % PLATES.length], { breakable: hut, M: Mc, c: wc, uv: 'keep', noao: true });
+        part('mnCabR', G.roof, { breakable: hut, M: Mc, c: rc, uv: 'keep', noao: true });
       }
     }
   }
@@ -263,9 +273,12 @@ function cabinLandmark(name, za, zb, seed, gap = 8) {
   const zc = (za + zb) / 2, xc = landX(zc) + 12;
   return { name, x: xc, z: zc, radius: Math.abs(zb - za) / 2 + 40, skipIds: [], ...streamed(function* () {
     defMats();
-    yield* cabinBlocks(za, zb, seed, gap);
+    const cabins = [];
+    yield* cabinBlocks(za, zb, seed, gap, cabins);
     yield* pauseModel();
-    return end(name);
+    const group = end(name);
+    group.breakables = cabins;
+    return group;
   }) };
 }
 export const MN_CABINS = [

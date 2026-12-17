@@ -30,6 +30,19 @@ import { MONREALE_PARAPETS } from './wall-looks-monreale.js';
 const PARAPET = { h: 0.9, th: 0.35, ly: 'j', col: '#d2cfc5', coping: '#b9b5a8' };
 function segd(ax, az, bx, bz, x, z) { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)); return Math.hypot(x - ax - dx * t, z - az - dz * t); }
 function onLines(runs, x, z, tol) { for (const e of runs) for (let i = 0; i + 3 < e.line.length; i += 2) if (segd(e.line[i], e.line[i + 1], e.line[i + 2], e.line[i + 3], x, z) < tol) return true; return false; }
+// Padded overlap is for matching existing survey lines only. Draw each
+// segment in exactly one tile, splitting only where the tile owner changes.
+function ownedParts(line, i, j) {
+  const parts = [];
+  let run;
+  for (let k=0; k+3<line.length; k+=2) {
+    const x=(line[k]+line[k+2])/2, z=(line[k+1]+line[k+3])/2;
+    if (Math.floor(x/500)!==i || Math.floor(z/500)!==j) { run=null; continue; }
+    if (!run) { run=[line[k],line[k+1]]; parts.push(run); }
+    run.push(line[k+2],line[k+3]);
+  }
+  return parts;
+}
 export function addExtraWalls(list, key) {
   const [ti, tj] = typeof key === 'number' ? [Math.floor(key / 1000) - 200, (key % 1000) - 200] : String(key).split('_').map(Number);   // (world.js nk: (i + 200) * 1000 + (j + 200)) if (!(ti === ti && tj === tj)) return list;
   const x0 = ti * 500 - 10, z0 = tj * 500 - 10, mine = EXTRA.filter(e => { const l = e.line; let hit = false; for (let i = 0; i < l.length; i += 2) if (l[i] >= x0 && l[i] <= x0 + 520 && l[i + 1] >= z0 && l[i + 1] <= z0 + 520) { hit = true; break; } return hit; });
@@ -49,5 +62,5 @@ export function addExtraWalls(list, key) {
   }
   if (!mine.length) return rails.length ? (list || []).concat(rails) : list;
   const keep = (list || []).filter(r => { if (!r.p || r.k === 'g') return true; let on = 0, n = 0; for (let i = 0; i < r.p.length; i += 2) { n++; if (onLines(mine, r.p[i], r.p[i + 1], 6)) on++; } return on * 2 < n; });   // (a survey piece mostly on a traced line is the same wall)
-  return keep.concat(mine.map(e => ({ p: e.line.slice(), bk: 'w', k: 'w', h: e.look.h, look: e.look })), rails);
+  return keep.concat(mine.flatMap(e => ownedParts(e.line, ti, tj).map(p => ({ p, bk: 'w', k: 'w', h: e.look.h, look: e.look }))), rails);
 }

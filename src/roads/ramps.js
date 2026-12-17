@@ -1,3 +1,4 @@
+import { setCrest } from '../walls/clearance.js';
 // Ramps: wedges standing in the streets that the lapa can drive up and leave the ground from (the air physics of the sphere model, src/player/vehicle-sphere.js).
 // Two kinds, both one rigid piece with a height profile along its length: a plain "rampa" (a steel kicker) and a parked car transporter trailer, whose loading
 // ramp leads up on to the bed and on to the rise over the cab. The surface is absolute (a base height plus the profile), so a ramp on a sloping street stays one solid
@@ -86,7 +87,7 @@ export function createRamps(env) {
   const gAt = (x, z) => groundY(x, z) + (raisedMask && raisedMask(x, z) ? CURB : 0);
 
   // ----- the barrier boards: 2 m of striped board on its folding frame, each one its own instance, so the lapa can smash it; a lamp on the first and the last -----
-  const PL = 2.0, BOARD_THR = 3.2;   // metres of board per piece; the speed into it (m/s) above which a piece breaks instead of being a wall
+  const PL = 2.0, BOARD_THR = 1.8;   // metres of board per piece; the speed into it (m/s) above which a piece breaks instead of being a wall
   const panelGeo = barrierModel(PL), lampGeo = beaconModel();
 
   // ----- the pieces that can move: every cone and every board is a body. Standing it is static; a blow turns it into a flyer (gravity, spin, bounces), and after a few bounces it lies where it fell for the session -----
@@ -101,7 +102,7 @@ export function createRamps(env) {
     for (let j = 0; j < n; j++) {
       const ls = bx0 + j * PL, len = Math.min(PL, bx1 - ls), [x, z] = world(r, hw + 0.55, ls);
       const b = mkBody(1, zi, x, z, r.th, { idx: panelBodies.length, len, lamp: j === 0 ? 0 : j === n - 1 ? 1 : -1, lampLs: j === 0 ? bx0 + 0.15 : bx1 - 0.25, lx: hw + 0.55, thr: BOARD_THR, rp: true, segs: [] });
-      const [x1, z1] = world(r, hw + 0.55, ls + len), seg = [x, z, x1, z1]; seg.fn = b; seg.o = seg.slice(); b.segs.push(seg); if (walls2d) walls2d.addSeg(seg, x, z, x1, z1);
+      const [x1, z1] = world(r, hw + 0.55, ls + len), seg = [x, z, x1, z1]; setCrest(seg, gAt(x,z)+1.2, gAt(x1,z1)+1.2); seg.fn = b; seg.o = seg.slice(); b.segs.push(seg); if (walls2d) walls2d.addSeg(seg, x, z, x1, z1);
       panelBodies.push(b);
     }
   });
@@ -208,11 +209,11 @@ export function createRamps(env) {
   const chain = hooks.breakFence;
   hooks.breakFence = (seg, vs, nx, nz, c) => {
     const b = seg.fn; if (!b || !b.rp) return chain ? chain(seg, vs, nx, nz, c) : false;
-    if (b.gone || vs < b.thr) return false;
     const sp = Math.hypot(c.vx, c.vz);
+    if (b.gone || Math.max(vs, .45*sp) < b.thr) return false;
     launch(b, -nx * (2.5 + vs * 0.5) + c.vx * 0.35, 3 + Math.min(5, vs * 0.45), -nz * (2.5 + vs * 0.5) + c.vz * 0.35, 3 + sp * 0.25);
     b.y = Math.max(b.y, gAt(b.x, b.z) + 0.2);
-    c.vx += nx * vs * 0.22; c.vz += nz * vs * 0.22; if (c.vf !== undefined) c.vf = c.vx * Math.sin(c.th) + c.vz * Math.cos(c.th);   // the board takes a little speed with it
+    c.vx += nx * vs * 0.08; c.vz += nz * vs * 0.08; if (c.vf !== undefined) c.vf = c.vx * Math.sin(c.th) + c.vz * Math.cos(c.th);   // the board takes a little speed with it
     sfx('metal-rail', Math.min(1.2, Math.max(0.35, 0.35 + vs / 14)));
     try { dispatchEvent(new CustomEvent('pd-fence', { detail: { x: b.x, z: b.z, kind: 'fence' } })); } catch (e) { /* no events */ }
     return true;

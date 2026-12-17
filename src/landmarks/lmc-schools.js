@@ -1,3 +1,4 @@
+import { gateWidth } from '../walls/gate-openings.js';
 // Every school of the map (src/landmarks/schools-data.js, baked by tools/schools_bake.py): what makes a Palermo school read as one from the street, built in code on top of the
 // generic buildings, as city landmarks (src/landmarks/landmarks-city.js) built with the full-detail tile that holds the site's centre:
 //   - the railing round a school plot that OSM maps as grounds: a low plastered wall topped with iron bars, square pillars every few metres, painted the school's colour
@@ -330,7 +331,7 @@ const fronts = {
   w965254400: { rail:'#556570', canopy:'#87b9c6', glass:true, porch:5.2 },
   w681858005: { rail:'#274d38', wall:'#e6d9bc', wood:true, porch:5.8 },
   w681854190: { rail:'#315338', wall:'#d99a92', balcony:true },
-  w679563599: { wall:'#f2f0e8', porch:6.2 },
+  w679563599: { wall:'#f2f0e8', baseColor:'#a65d43', baseHeight:.72, bars:1.45, rail:'#29332f', porch:6.2 },
   w404369020: { pots:true },
   w684023235: { broad:true },
   w605358788: { board:'#ffffff' },
@@ -496,7 +497,7 @@ function calaMural() {
 
 function railProfile(o) {
   const seed = seedOf(o.osm), front = fronts[o.osm];
-  const GATE_W = o.k === 'uni' || o.k === 'hosp' ? 6 : 4.4, WH = front?.low ? .55 : 0.6 + ((seed >>> 9) % 8) * 0.1, BH = front?.bars || 1.1 + ((seed >>> 13) % 4) * 0.15;   // wall 0.6 to 1.3 m, bars 1.1 to 1.55 m
+  const GATE_W = gateWidth(o), WH = front?.baseHeight ?? (front?.low ? .55 : 0.6 + ((seed >>> 9) % 8) * 0.1), BH = front?.bars || 1.1 + ((seed >>> 13) % 4) * 0.15;   // wall 0.6 to 1.3 m, bars 1.1 to 1.55 m
   return { GATE_W, WH, BH };
 }
 
@@ -519,7 +520,7 @@ function* buildSchool(o, idx) {
       const ga = groundY(ax, az), gc = groundY(cx, cz), lo = Math.min(ga, gc), y = (ga + gc) / 2;
       const ux = (cx - ax) / L, uz = (cz - az) / L, M = frame(mx, y, mz, -uz, ux);
       const bottom = lo - y - .3;
-      part('schPlaster', wallSection, { M, p: [0, bottom, 0], s: [L + .02, WH - bottom, .26], c: wallC,
+      part('schPlaster', wallSection, { M, p: [0, bottom, 0], s: [L + .02, WH - bottom, .26], c: front?.baseColor || wallC,
         noao: true, uv: 'keep', uvk: [L / 3, 1], uvo: [i * .37, 0] });
       bx('flat', M, -L / 2 - 0.02, L / 2 + 0.02, WH, WH + 0.07, -0.16, 0.16, { c: '#bfb8aa', noao: true });   // the coping
       panel('schBars', L, BH, { M, p: [0, WH + 0.07, 0], c: rail, uvk: [L / 0.95, 1] });
@@ -654,7 +655,14 @@ const dropper = pts => f => f.filter(e => !pts.some(d => Math.abs(e.p[0] - d[0])
 export const SCHOOL_LANDMARKS = SCHOOLS.concat(ADDITIONS).flatMap((o, i) => {
   const home = Math.floor(o.x / T) + '_' + Math.floor(o.z / T), drop = o.dropF || {};
   const lm = { name: 'school ' + ((o.n && o.n[0]) || o.osm), x: o.x, z: o.z, radius: 30, school: o, walls: railWalls(o), ...streamed(() => buildSchool(o, i)) };
-  if (drop[home]) lm.clearFences = dropper(drop[home]);   // the OSM fences and walls along the outline that the railing replaces
+  // Via Marcellini, Mapillary 521777332191485. The street-facing run
+  // already has iron bars. Keep the returns, remove the second wall in front.
+  if (o.osm === 'w622407913') lm.clearFences = list => list.flatMap(r => {
+    const p = r.p;
+    if (p[0] !== -3308.3 || p[1] !== 1524.8 || p[2] !== -3368.4) return [r];
+    return [{...r, p:[p[0],p[1],-3335.5,1535.2]}, {...r,p:p.slice(2)}];
+  });
+  else if (drop[home]) lm.clearFences = dropper(drop[home]);   // the OSM fences and walls along the outline that the railing replaces
   // the same in the neighbouring tiles a big plot reaches: an empty landmark there that only takes those fences out
   const extra = Object.keys(drop).filter(k => k !== home).map(k => { const [ti, tj] = k.split('_').map(Number); return { name: lm.name + ' (fences ' + k + ')', x: ti * T + T / 2, z: tj * T + T / 2, radius: 0, clearFences: dropper(drop[k]), build: () => null }; });
   return [lm, ...extra];

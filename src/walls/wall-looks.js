@@ -1,6 +1,4 @@
-// Named stretches of the map's walls and fences whose real look is known from photos. The map gives a line and a guessed height (tools/fences.py), and src/walls/fence-walls.js finishes the
-// ones beside a street by chance, so some monument fronts stood behind a blank wall where there is an open railing, a low wall with a railing or a balustrade. This list changes only
-// what is drawn along those lines: every piece keeps the line, the height, the kind and the flag that decide how it collides and breaks. Nothing else in the city is touched.
+// Photo-based profiles follow mapped lines. Their visible crests also set clearance.
 // src/walls/fences.js draws a piece with a `look`:
 //   h     height of the masonry above the ground (m); bare: no masonry at all (an open fence or a gate)
 //   th    its thickness; ly the texture layer (src/walls/wall-paint.js); col its colour
@@ -44,7 +42,9 @@ const CEMETERY = { h: 3.0, th: 0.5, ly: 'd', col: '#e6dcc2', coping: '#b5a98b' }
 const IGIEA_WALL = { h: 3.0, th: 0.4, ly: 'u', col: '#ffffff' };   // cream plaster, clipped hedge on top
 
 // line: the mapped line (x, z, ...), as it stands in the tile. look: for the whole line; parts: [from, to, look] in metres along it, which take over there (a gate, a change of kind).
+import { PHOTO_FRONTAGES } from './photo-frontages.js';
 const STRETCHES = [
+  ...PHOTO_FRONTAGES,
   { name: 'Martorana terrace', line: [95.3, 110.8, 96, 97.4, 125.7, 99.3], look: GOLD, parts: [[35, 39, GOLD_GATE]] },
   { name: 'Martorana terrace, east', line: [140, 97.8, 148.5, 95.9], look: GOLD },
   { name: 'Cathedral garden, Via Bonello', line: [-486.3, 203.2, -474.1, 224.1, -460.7, 240.7], look: BAL_BONELLO, parts: [[37.5, 41, BAL_GATE]] },
@@ -110,7 +110,7 @@ function lookOf(near, a, b) {
 export function dressWalls(list, cut) {
   return list.flatMap(r => {
     if (r.k === 'g' || !r.p || r.p.length < 4) return [r];
-    if (r.k !== 'f' && !r.bed && !r.vh && (r.h >= 1.8 || r.k === 'r')) { const mx = (r.p[0] + r.p[r.p.length - 2]) / 2, mz = (r.p[1] + r.p[r.p.length - 1]) / 2, A = [...SUD2_AREAS, ...HILLS_AREAS, ...PORTO_AREAS].find(a => mx >= a.box[0] && mx <= a.box[2] && mz >= a.box[1] && mz <= a.box[3]); if (A && (!r.look || (A.force && r.k === 'w'))) return [{ ...r, look: A.look }]; }
+    if (r.k !== 'f' && !r.bed && !r.vh && (r.h >= 1.8 || r.k === 'r')) { const mx = (r.p[0] + r.p[r.p.length - 2]) / 2, mz = (r.p[1] + r.p[r.p.length - 1]) / 2, A = [...SUD2_AREAS, ...HILLS_AREAS, ...PORTO_AREAS].find(a => mx >= a.box[0] && mx <= a.box[2] && mz >= a.box[1] && mz <= a.box[3]); if (A && (!r.look || (A.force && r.k === 'w'))) r = { ...r, look: A.look }; }
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     for (let i = 0; i < r.p.length; i += 2) { x0 = Math.min(x0, r.p[i]); x1 = Math.max(x1, r.p[i]); z0 = Math.min(z0, r.p[i + 1]); z1 = Math.max(z1, r.p[i + 1]); }
     const near = STRETCHES.filter(s => x1 >= s.box[0] && x0 <= s.box[2] && z1 >= s.box[1] && z0 <= s.box[3]);
