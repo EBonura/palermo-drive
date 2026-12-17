@@ -605,6 +605,10 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
     // the centro is left to src/roads/roadwear.js, except its through roads (Via Roma, Via Maqueda's car stretch, Corso Tukory, Via Lincoln: a 2014-2026 photo of Via Roma shows dashed
     // white lane lines and edge lines, which roadwear never paints), so a main road at least 7.5 m wide keeps its lines there
     const centroMain = CENTRO_MAIN.has(r.k) && (r.cw || r.w || 0) >= 7.5;
+    // A19: the Giafar viaduct and its fills carry their own elevated deck.
+    // A motorway main line keeps its dividers through ramps, way splits and
+    // overpasses. Only the shoulder line must open for merging traffic.
+    const giafar = r.k === 'motorway' && r.o && (r.n === 'Diramazione per Via Giafar' || r.n === 'Autostrada Palermo-Catania');
     const blocked = S.map(s => (skip && !centroMain && skip(s.x, s.z)) || !clear(s.x, s.z, id, hwr + 2.2) || zebraAt(s.x, s.z) !== null);   // (a junction, the centro or a zebra)
     const near = new Array(m).fill(1e9);   // metres of arc to the nearest blocked sample
     for (let i = 0, d = 1e9; i < m; i++) { d = blocked[i] ? 0 : d + SAMPLE; near[i] = d; }
@@ -618,6 +622,15 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
       for (let i = 0; i < m; i++) { const l = sm(eL, i, -1), rr = sm(eR, i, -1); if (l > 0 && rr > 0 && l + rr > 2 * hwr * 0.9 && (!fastOpen || fastOpen[i])) { Lx[i] = l - SHOULDER_IN; Rx[i] = -(rr - SHOULDER_IN); } }
     }
     const lanes = Math.max(1, r.l || Math.round((Lx[0] - Rx[0]) / 3.2)), wide = (mask && fastRoad(r)) ? Math.min(4, Math.max(lanes, Math.round((Lx[Math.floor(m / 2)] - Rx[Math.floor(m / 2)]) / 3.6))) : lanes;
+    // Extra asphalt at a slip road isn't a new through lane. Keep spacing
+    // stable across tile boundaries, and centre paint on the surveyed axis.
+    if (giafar) {
+      const half = (r.l || lanes) * 1.8;
+      for (let i = 0; i < m; i++) {
+        Lx[i] = Math.min(half, Math.max(hwr - 0.15, Lx[i]));
+        Rx[i] = -Math.min(half, Math.max(hwr - 0.15, -Rx[i]));
+      }
+    }
     const offAt = (i, f) => Lx[i] + (Rx[i] - Lx[i]) * f;   // f: 0 the left edge line, 1 the right
     const pos = (a, f, lateral = 0) => { // the point at arc a, fraction f across the carriageway
       const i = Math.min(m - 2, Math.max(0, Math.floor((a - S[0].a) / SAMPLE))), s0 = S[i], s1 = S[i + 1], u = Math.min(1, Math.max(0, (a - s0.a) / SAMPLE));
@@ -670,7 +683,9 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
       for (let k = Math.floor(a0 / PERIOD); k * PERIOD < a1; k++) {   // a pattern laid on the arc length, so the dashes run on round bends
         const d0 = Math.max(a0, k * PERIOD), d1 = Math.min(a1, k * PERIOD + DASH); if (d1 - d0 < 0.6) continue;
         const dm = (d0 + d1) / 2, i = Math.min(m - 1, Math.max(0, Math.round((dm - a0) / SAMPLE)));
-        if (blocked[i] || !freeAt(d0) || !freeAt(d1)) continue;
+        if (giafar) {
+          if (S[i].x > 5453 && S[i].x < 5498) continue;
+        } else if (blocked[i] || !freeAt(d0) || !freeAt(d1)) continue;
         if (thin && f > 0 && f < 1 && thin[i]) continue;   // a lane too narrow for two
         if (bare && bare[i]) continue;
         if (mode === 'centre' && near[i] < APPROACH) continue;   // the approach line paints here instead
@@ -705,7 +720,7 @@ export function* roadMarksIter(roads, crossings, skip, tile) {
         line(f, 'solid', 0.13, false, -side * 0.28, 0.82, BUS_PAINT);
       }
     } else if (r.o) {
-      const count = markedRing ? r.l : wide;
+      const count = markedRing ? r.l : giafar ? lanes : wide;
       for (let i = 1; i < count; i++) line(i / count, 'dash', 0.075);
     } else if (w >= 11 && r.l >= 4 && r.l <= 8 && r.l % 2 === 0) {
       // Reconstruct a symmetric two-way carriageway only when the mapped lane count supports it.
