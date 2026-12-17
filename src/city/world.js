@@ -54,6 +54,7 @@ import { fastIndex } from '../roads/expressway.js';   // where the fast roads ar
 import { initFences, buildFences, dropFences } from '../walls/fences.js';   // walls and fences
 import { setWallBake } from '../walls/wall-place.js';   // the walls' places baked per tile, loaded with the manifest
 import { initTrams, buildTram, drawTrams } from '../roads/trams.js';   // tram tracks, poles, platforms and the trams
+import { correctA19 } from '../roads/a19.js';
 import { initStructs, registerStructs, unregisterStructs, carve, levelY, carTick, setStructRoot, prepareTileStructures, onTileFull, onTileDrop, tileCarved, cutTouches, cutPieces, inCut, inOpenCut, propBlocked } from '../roads/bridges.js'; // bridges, viaducts, tunnels
 import { pitchGround, pitchDepth, pitchCentre } from '../stadium/stadium-ground.js';
 const STADIUM_APRON = 175;   // metres from the centre of the pitch: the bowl and the asphalt apron round it (src/props/props.js keeps the lot scrub and weeds off the same circle)
@@ -716,7 +717,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       pos: new Float32Array(total * 3), nor: new Float32Array(total * 3), col: new Float32Array(total * 3),
       uv: new Float32Array(total * 2), pav: new Float32Array(total), yar: new Float32Array(total), rda: new Float32Array(total)
     };
-    if (grid?.idx) return terrainObject(t, [pos, nor, col, uv, pav, yar, rda], grid.idx, clip, grid);
+    if (grid?.idx) return terrainObject(t, [pos, nor, col, uv, pav, yar, rda], grid.idx, clip, n, grid);
     if (!pooled || TERRCHECK) {
       const ds = held || (TERRCHECK && pooledRes ? nbData : undefined), pv = yield* paveFieldIter(t, ds), rd = yield* roadFieldIter(t, ds);
       if (TERRCHECK && pooledRes) {   // ?terrcheck: the pool's fields against these
@@ -894,10 +895,29 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         chk.bad.push(t.id + ' stride ' + stride + ': completed grid or skirt differs');
       }
     }
-    return terrainObject(t, A, I, clip);
+    return terrainObject(t, A, I, clip, n);
   }
 
-  function terrainObject(t, A, I, clip, grid) {
+  function terrainObject(t, A, I, clip, n, grid) {
+    // Covered tunnels are absent from the open-cut grid. At a tile seam
+    // the terrain skirt otherwise hangs through the ceiling (Emily Balch
+    // at z=3000, Regione at x=-3000 and La Malfa at z=-5500). Both worker
+    // and local meshes interleave the same four skirts after the n*n grid.
+    // Collapse only their depth here so cached indices, part offsets and
+    // conservative bounds still work at either LOD.
+    if (t.data.structs?.some(r => r.k === 't' && !r.f)) {
+      const pos = A[0], nb = n * n;
+      for (let i = 0; i < n; i++) for (let side = 0; side < 4; side++) {
+        const a = side === 0 ? i : side === 1 ? nb - n + i : side === 2 ? i * n : i * n + n - 1;
+        // Probe below the surface to ignore the overpass. Include one
+        // extra vertex either side as the lane ends short of its walls.
+        if (!Number.isFinite(levelY(pos[3*a], pos[3*a+2], pos[3*a+1] - 3))) continue;
+        for (let j = Math.max(0, i - 1); j <= Math.min(n - 1, i + 1); j++) {
+          const b = a + (j - i) * (side < 2 ? 1 : n);
+          pos[3 * (nb + 4*j + side) + 1] = pos[3*b+1];
+        }
+      }
+    }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(A[0], 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(A[1], 3));
@@ -1553,6 +1573,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function prepareTile(t) {
     const d = t.data;
     if (d.near) { t.nearS = gridSampler(d.near); t.nearStep = d.near.s; t.benched = !!d.near.bench; }
+    correctA19(d);
     registerStructs(d, t.k); registerQuays(d, t.k);
     // roofs without walls (building=roof) are not buildings: src/buildings/canopies.js draws them, and nothing treats them as solid
     if (d.buildings && !d.canopies) { d.canopies = d.buildings.filter(b => b.t === 'roof'); if (d.canopies.length) d.buildings = d.buildings.filter(b => b.t !== 'roof'); }
