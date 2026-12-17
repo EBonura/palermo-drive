@@ -9,9 +9,14 @@ let css='.spisa-art{background-size:600% 500%;background-repeat:no-repeat}\n';
 for(const [i,{model,id}] of Object.values(ITEMS).entries()){
   const b=fs.readFileSync('assets/ui/loading/'+model+'.bin'),n=b.readUInt32LE(),p=[];
   const pixels=Buffer.alloc(size*size*4),depth=new Float32Array(size*size).fill(-Infinity);
+  // Show the cross sections and keep bottles upright at small HUD sizes.
+  const yaw=({abburru:-1.06,iris:-.05,pietro:-.21,cannualu:-.18,triplo:-.2})[id] ?? -.45;
+  const pitch=({pizzetta:.85,sfinciuni:.68,pasta:.68,cafe:.57,abburru:.29,
+    panelle:.24,mieusa:.24,triplo:.23,brioscia:.25,forst:.19,ceres:.19,
+    azzusa:.19,vinu:.23,zibibbu:.2,autista:.22,killer:.36,pietro:.17})[id] ?? .42;
   for(let j=0;j<n;j++){
     const x=b.readFloatLE(4+12*j),y=b.readFloatLE(8+12*j),z=b.readFloatLE(12+12*j);
-    const yaw=-.45, pitch=.42, u=x*Math.cos(yaw)+z*Math.sin(yaw),w=z*Math.cos(yaw)-x*Math.sin(yaw);
+    const u=x*Math.cos(yaw)+z*Math.sin(yaw),w=z*Math.cos(yaw)-x*Math.sin(yaw);
     p.push([u,w*Math.sin(pitch)-y*Math.cos(pitch),w*Math.cos(pitch)+y*Math.sin(pitch)]);
   }
   const scale=size*.46/Math.max(...p.map(([x,y])=>Math.max(Math.abs(x),Math.abs(y))));
@@ -32,6 +37,19 @@ for(const [i,{model,id}] of Object.values(ITEMS).entries()){
       }
       pixels[4*at+3]=255;
     }
+  }
+  // Bake contact shading into the sprite using nearby depth discontinuities.
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const at=y*size+x, z=depth[at];
+    if(!Number.isFinite(z))continue;
+    let shadow=0;
+    for(const r of [4,10,20,34])for(const [dx,dy] of [[0,-1],[-1,0],[1,0],[0,1]]){
+      const u=x+dx*r,v=y+dy*r;
+      if(u<0||u>=size||v<0||v>=size)continue;
+      const dz=(depth[v*size+u]-z)*scale;
+      if(dz>r && dz<size*.42)shadow+=dy===-1?.065:.032;
+    }
+    for(let c=0;c<3;c++)pixels[4*at+c]*=1-shadow;
   }
   const col=i%6,row=Math.floor(i/6);
   parts.push({input:await sharp(pixels,{raw:{width:size,height:size,channels:4}}).resize(cell).png().toBuffer(),left:col*cell,top:row*cell});

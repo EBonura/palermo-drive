@@ -12,10 +12,10 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const shot=async id=>{await wait(350);if(out)await page.screenshot({path:out+'/'+id+'.jpg',quality:92});};
 const mode=()=>page.evaluate(()=>window.game.spisaUI.mode());
 const key=k=>page.keyboard.press(k);
-const pad=async i=>{
+const pad=async (i,duration=180)=>{
   for(const pressed of [true,false]){
     await page.evaluate((i,pressed)=>{window.gp.buttons[i]={pressed,value:+pressed};},i,pressed);
-    await wait(180);
+    await wait(pressed?duration:180);
   }
 };
 page.on('pageerror',e=>{if(errors.length<5){console.error(e.stack?.slice(0,300));errors.push(e.message);}});
@@ -49,6 +49,8 @@ try{
   await key('ArrowRight');await wait(200);await key('x');
 
   assert.equal(await mode(),'');
+  await pad(13,950);assert.equal(await mode(),'quick');
+  await pad(1);
   await pad(13);assert.equal(await mode(),'shop');
   await pad(15);await pad(2);
   assert.equal(await mode(),'');
@@ -80,6 +82,25 @@ try{
   await key('i');
   assert.equal(await mode(),'quick');
   await shot('desktop');
+  await key('Escape');
+  await page.goto('http://127.0.0.1:'+port+'/?play&debug&time=23&at=-729.6,-944.3,0&cash=125&help=0&p2p=off',{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.game?.vendors && !document.querySelector('#loading:not(.gone)'),{timeout:60000});
+  // placeAt can snap to the next street. Stop directly at the Krust slot.
+  await page.evaluate(()=>{
+    const g=window.game, {x,z}=g.vendors.all.find(v=>v.id==='pub:krust');
+    Object.assign(g.car,{x,z,vx:0,vz:0});
+  });
+  await page.waitForSelector('#pd-drink.on',{visible:true,timeout:10000});
+  await page.waitForFunction(()=>window.game.drunk.spot?.id==='pub:krust' && !document.querySelector('#sp-vendor').hidden,{timeout:5000});
+  const glasses=()=>page.evaluate(()=>window.game.spisa.glasses());
+  const initial=await glasses();
+  await pad(13,1000);assert.equal(await mode(),'quick');
+  await pad(2);assert.equal(await mode(),'shop');
+  await pad(1);assert.equal(await mode(),'');
+  assert.equal(await glasses(),initial);
+  await page.waitForSelector('#pd-drink.on',{visible:true});
+  await pad(13);assert.equal(await mode(),'');
+  assert.ok(await glasses()>initial);
   assert.deepEqual(errors,[]);
 } catch(e){
   await shot('failed');

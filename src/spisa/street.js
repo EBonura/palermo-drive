@@ -10,6 +10,8 @@ const actions = {KeyI:'spisa',Enter:'ok',NumpadEnter:'ok',Space:'ok',KeyX:'pay',
 
 export function setupSpisa({game,car,wallet,drunk,scene,groundY,traffic,pedestrians,shout,sfx}) {
   const vendors = createVendors({scene,groundY,traffic,car});
+  // Vivi also covers the taxi slot, wider doors and pubs open before dusk.
+  const pubs = new Map(vendors.all.filter(v=>v.pub).map(v=>[v.id,v]));
   const notify = text => dispatchEvent(new CustomEvent('pd-toast',{detail:{text}}));
   let borrower, nextAsk=0;
   const spisa = createSpisa({wallet,car,drunk,english:()=>getLang()==='en',notify,
@@ -38,7 +40,7 @@ export function setupSpisa({game,car,wallet,drunk,scene,groundY,traffic,pedestri
   if(window.game) Object.assign(window.game,{spisa,spisaUI:ui,vendors});
   document.documentElement.style.setProperty('--spisa-sheet','url("'+new URL('assets/ui/spisa.webp',document.baseURI).href+'")');
   // Button hints and assignments follow the context at the start of a press.
-  game.spisaButton=()=>!visible ? null : drunk.visible ? ['KeyB',vendor?'Enter':'KeyI'] :
+  game.spisaButton=()=>!visible ? null : drunk.visible ? ['KeyB','KeyI'] :
     vendor ? ['Enter','KeyI'] : ['KeyI','KeyI'];
   addEventListener('keydown',e=>{
     if(e.metaKey||e.ctrlKey||e.altKey||e.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName))return;
@@ -75,12 +77,15 @@ export function setupSpisa({game,car,wallet,drunk,scene,groundY,traffic,pedestri
       if (borrower && (x-borrower.x)**2+(z-borrower.z)**2>100) borrower=null;
       if(car.flying || (car.wet||0)>.5 || Math.hypot(car.vx,car.vz)>1.6) {
         vendor=null;next=0;
+      } else if(drunk.visible && pubs.has(drunk.spot?.id)) {
+        vendor=pubs.get(drunk.spot.id);
+        next=0;
       } else if(performance.now()>=next || night!==lastNight){
         next=performance.now()+150; lastNight=night;
         vendor=vendors.near(x,z,night);
       }
     } else {vendor=null;next=0;}
-    ui.update(vendor,visible);
+    ui.update(vendor,visible,drunk.visible);
   }
   return updateSpisa;
 }

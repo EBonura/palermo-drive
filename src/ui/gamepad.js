@@ -183,7 +183,7 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
     const c = game.spisaUI?.isOpen() ? 'spisa' : game.state === 'play' && game.inSfida?.() ? 'fight' : context(t);
     cur.classList.toggle('on', c === 'map' && padMode);
     if (c !== 'drive') wasMode = '';
-    if (c !== lastCtx) { for (const k in held) delete held[k]; if (c !== 'drive') releaseAll(); if (c !== 'wheel') { wheelSel = -1; wheelMark(-1); } lastCtx = c; }
+    if (c !== lastCtx) { delete rep.bagdown; for (const k in held) delete held[k]; if (c !== 'drive') releaseAll(); if (c !== 'wheel') { wheelSel = -1; wheelMark(-1); } lastCtx = c; }
     const dir = { up: b(12) || ay < -0.6, down: b(13) || ay > 0.6, left: b(14) || ax < -0.6, right: b(15) || ax > 0.6 };
     const A = edge('a', b(0)), B = edge('b', b(1)), X = edge('x', b(2)), Y = edge('y', b(3)), LB = edge('lb', b(4)), RB = edge('rb', b(5)), SEL = edge('sel', b(8)), START = edge('start', b(9)), R3 = edge('r3', b(11)), LT = edge('lt', b(6)), RT = edge('rt', b(7));   // LT, RT: read every frame, so a trigger held from the road is not a fresh press in the menu
     const dUp = edge('du', b(12)), dDown = edge('dd', b(13)), dLeft = edge('dl', b(14)), dRight = edge('dr', b(15));

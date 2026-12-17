@@ -117,3 +117,7 @@ html.touch:not(.pd-gp) #spisa .sp-controls { display:none }
 @media(max-width:650px) {
   #spisa .sp-controls { display:none }
 }
+html.pd-gp #sp-bag[data-hold]:not([data-hold=""])::after {
+  content:attr(data-hold); position:absolute; right:24%; top:-5%; padding:0 .4em;
+  color:var(--pd-ink); background:var(--pd-hot); border-radius:1em; line-height:1.35;
+}

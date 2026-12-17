@@ -63,13 +63,19 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
     if (melt>0) chips.push('Ascarettu · '+clock(melt));
     timers.innerHTML = chips.map(c=>'<div>'+c+'</div>').join('');
   }
-  function update(v,visible) {
+  let drinking;
+  function update(v,visible,drink=false) {
     const show = visible && !mode;
     if (trigger.hidden === !!show) timers.hidden = trigger.hidden = !show;
     if (counter.hidden === !!(show && v)) counter.hidden = !(show && v);
-    if (v && nearby?.id !== v.id) {
-      counter.innerHTML = hint('Enter','DD') + (v.pub?'<small>'+T('Tieni','Hold')+'</small>':'') + bag +
-        '<span>'+buy()+' · '+safe(v.name)+'</span>';
+    if (nearby?.id !== v?.id || drinking !== drink) {
+      drinking = drink;
+      trigger.dataset.hold = v || drink ? T('Tieni','Hold') : '';
+      if (v) {
+        const shortcut = drink ? '<kbd class="pd-nokey">Enter</kbd><small>'+T('Tieni ↓, poi','Hold ↓, then')+
+          ' <i class="pdk" data-k="X"></i></small>' : hint('Enter','DD');
+        counter.innerHTML = shortcut + bag + '<span>'+buy()+' · '+safe(v.name)+'</span>';
+      }
     }
     nearby = v;
     if (!show) return;
@@ -125,7 +131,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
       'Your bag is empty. Look for shops on the map and stop by the door.');
     const pay = '<button data-row data-do="pay">'+hint('X','X')+'<span></span></button>';
     const all = '<button data-row data-do="all"><i class="pdk" data-k="Y"></i>'+full()+' →</button>';
-    const door = '<button data-row data-do="shop">'+buy()+' · '+safe(vendor?.name)+'</button>';
+    const door = '<button data-row data-do="shop">'+hint('X','X')+buy()+' · '+safe(vendor?.name)+'</button>';
     panel.dataset.mode = mode;
     panel.innerHTML = '<section><header><h2 id="sp-title">'+heading+'</h2>'+
       (shop?'<strong>'+euro(money())+'</strong>':'')+
@@ -221,7 +227,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
       else if (mode==='quick' && pos<list.length) select((pos+d+list.length)%list.length);
       else select(pos+d);
     } else if (key==='pay' && mode==='shop') apply('pay');
-    else if (key==='shop' && mode!=='shop' && vendor) open('shop');
+    else if ((key==='shop' || key==='pay') && mode!=='shop' && vendor) open('shop');
     else if (key==='all' && mode==='quick') open('inventory');
     return true;
   }
@@ -245,6 +251,6 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast}) {
     for (const type of ['touchstart','touchmove','touchend','touchcancel'])
       el.addEventListener(type,e=>e.stopPropagation(),{passive:true});
   }
-  addEventListener('pd-lang',()=>{ lastStatus=''; nearby=null; nextTick=0; });
+  addEventListener('pd-lang',()=>{ lastStatus=''; nearby=null; drinking=undefined; nextTick=0; });
   return { update, action, close, openInventory:()=>open('inventory'), isOpen:()=>!!mode, mode:()=>mode };
 }

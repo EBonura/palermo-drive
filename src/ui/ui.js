@@ -101,7 +101,7 @@ const S = {
   ctlTouchBag: ['Tocca a sporta e scegli chi usari','Tap the bag, then an item to use it'],
   ctlTouchShop: ['Fèrmati â porta, scegli cu + e paga','Stop by a shop, tap + and pay'],
   ctlSpisa: ['Spisa · usa cu Invìu o A, chiudi cu Esc o B','Groceries · use with Enter or A, close with Esc or B'],
-  ctlAccatta: ['Accatta â porta · ô pub teni ↓, paga cu X','Shop at a door · hold ↓ at a pub, pay with X'],
+  ctlAccatta: ['Accatta â porta · si vidi Vivi, teni ↓ e poi {X}','Shop at a door · if Drink is shown, hold ↓ then {X}'],
   ctlDrink: ['Vivi (â puaitta ri un pub o ô rave, ri sira)', 'Drink (at a pub door or the rave, after dark)'],
   ctlFly: ['Vola (cull’ali)', 'Fly with wings'],
   ctlSwap: ['Cancia mezzu', 'Swap vehicle'], ctlCam: ['Cancia visuali / centra a camera a piari', 'Change view / centre camera on foot'], ctlPadCall: ['A piari: chiama u tò mezzu', 'On foot: call your ride'],
@@ -1171,7 +1171,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     const group = (title, rows) => {
       const line = (action, kb, pad, header = false) => '<div class="pd-ctlpair' + (header ? ' head' : '') + '"><span>' + action + '</span><span>' + kb + '</span><span>' + pad + '</span></div>';
       return line(esc(title[i]), S.ctlKb[i], padName, true) + rows.map(([kb, pad, text]) =>
-        line(esc((S[text] || text)[i]), caps(kb, false), caps(pad, true))).join('');
+        line(esc((S[text] || text)[i].replace('{X}', labels.X || 'X')), caps(kb, false), caps(pad, true))).join('');
     };
     const foot = group(['A piari','On foot'], [
       ['F|H','LT','ctlPadPunch'],
@@ -1196,7 +1196,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       ['X','RS ↓','ctlHazard'], ['O','X','ctlDoors'], ['J','~X','ctlHood']
     ]);
     const other = group(['Strata e radio','Street and radio'], [
-      ['C','Y','ctlCam'], ['1–9','','ctlJump'], ['B','D-pad ↓','ctlDrink'], ['I','D-pad ↓','ctlSpisa'], ['Enter','D-pad ↓','ctlAccatta'],
+      ['C','Y','ctlCam'], ['1–9','','ctlJump'], ['B','D-pad ↓','ctlDrink'], ['I','~D-pad ↓','ctlSpisa'], ['Enter','D-pad ↓','ctlAccatta'],
       ['N','D-pad ←','ctlRadio'],
       ['M','D-pad →','ctlNext'], ['K','~D-pad →','ctlStation']
     ]) + group(['Online','Online'], [

@@ -15,8 +15,28 @@ const tor = (r, t, s = 14) => new THREE.TorusGeometry(r, t, 3, Math.min(s, 9)).r
 const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 const plate = (r = 0.62) => [C(at(cyl(r, r * 0.92, 0.05, 20), 0, 0.025, 0), '#efe6d2'), C(at(tor(r, 0.03, 20), 0, 0.05, 0), '#d8cdb4')];
 // baked light: top faces lighter, undersides darker (the game's items are unlit, so this is the only form they get)
-function bake(g) { const n = g.attributes.normal, c = g.attributes.color; for (let i = 0; i < c.count; i++) { const d = n.getX(i) * L.x + n.getY(i) * L.y + n.getZ(i) * L.z, k = 0.62 + 0.46 * (d * 0.5 + 0.5); c.setXYZ(i, Math.min(1, c.getX(i) * k), Math.min(1, c.getY(i) * k), Math.min(1, c.getZ(i) * k)); } return g; }
-function fin(P, lift = 0.62, k = 1.5) { const g = bake(mergeGeometries(P)); g.translate(0, lift, 0); g.scale(k, k, k); return g; }
+// Baked key, cool fill and reflected light. Use a coordinate hash so seams
+// share colour and adding a garnish never changes the scatter RNG.
+function bake(g, glass) {
+  const {normal:n, color:c, position:p} = g.attributes;
+  for (let i=0; i<c.count; i++) {
+    const x=n.getX(i), y=n.getY(i), z=n.getZ(i);
+    const key = Math.max(0, x*L.x + y*L.y + z*L.z);
+    const rim = Math.max(0, -.83*x + .32*y - .45*z);
+    const r=c.getX(i), green=c.getY(i), b=c.getZ(i);
+    const crust = !glass && r>green*1.36 && green>b*1.45;
+    const hash = Math.sin(p.getX(i)*127 + p.getY(i)*311 + p.getZ(i)*74)*43758;
+    const variation = crust ? .75+.46*(hash-Math.floor(hash)) : 1;
+    const light = (.39+.15*y+.62*key+.23*rim) * variation;
+    // Narrow studio reflection on cylindrical glass, soft sheen on pastry.
+    const stripe = Math.max(0,.59*x+.807*z);
+    const shine = glass ? .23*stripe**34 + .14*rim**8 : .055*key**9;
+    c.setXYZ(i, Math.min(1,r*light+shine), Math.min(1,green*light+shine),
+      Math.min(1,b*(light+.08*rim)+shine*(glass?1.1:.82)));
+  }
+  return g;
+}
+function fin(P, lift = 0.62, k = 1.5, glass = false) { const g = bake(mergeGeometries(P), glass); g.translate(0, lift, 0); g.scale(k, k, k); return g; }
 // height of the surface of a sph() dome (the low ring count makes it sit lower than a true sphere): centre height c, half height hh, radius R
 const dome = (c, hh, R) => d => c + hh * (d < 0.707 * R ? 1 - 0.586 * d / R : 0.707 * (1 - (d - 0.707 * R) / (0.293 * R))) + 0.004;
 const scatter = (n, r, y, mk, hex) => { const out = []; for (let i = 0; i < n; i++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * r; out.push(C(at(mk(), Math.cos(a) * d, typeof y === 'function' ? y(d) : y, Math.sin(a) * d), hex)); } return out; };
@@ -103,8 +123,8 @@ const bitten = (r, f0, skin, edge, rings, dots) => { const half = () => new THRE
 // the two halves of a sesame bun: the bottom with its crumb up, the top (a lid, crumb underneath) with n seeds
 const bunBottom = () => turn([[0, 0], [0.42, 0], [0.47, 0.06], [0.45, 0.13], [0, 0.13]], ['#c98a34', '#d99a3c', '#d99a3c', '#f4e2b0'], 9);
 const bunTop = (n = 8) => mergeGeometries([C(lathe([[0.46, 0], [0.48, 0.08], [0.4, 0.22], [0.2, 0.31], [0, 0.33]], 9), '#d99a3c'), C(new THREE.CircleGeometry(0.46, 9).rotateX(Math.PI / 2), '#f4e2b0'),
-  ...scatter(n, 0.36, d => (d < 0.2 ? 0.335 - 0.1 * d : 0.315 - 0.45 * (d - 0.2)), () => new THREE.TetrahedronGeometry(0.03), '#fbf3d8')]);
-const panelle = (y, n = 3) => Array.from({ length: n }, (_, i) => C(at(box(0.52, 0.035, 0.36).rotateY(0.5 - i * 0.55), 0.04 * (i - 1), y + i * 0.04, 0.12), i % 2 ? '#e2b92c' : '#ecc83e'));
+  ...scatter(n, 0.36, d => (d < 0.2 ? 0.335 - 0.1 * d : 0.315 - 0.45 * (d - 0.2)), () => new THREE.TetrahedronGeometry(0.03).scale(1.55,.75,.83).rotateY(rnd()*3), '#fbf3d8')]);
+const panelle = (y, n = 3) => Array.from({ length: n }, (_, i) => C(at(box(0.67, 0.046, 0.44).rotateY(0.5 - i * 0.55), 0.06 * (i - 1), y + i * 0.043, 0.105), i % 2 ? '#e2b92c' : '#ecc83e'));
 const crocche = (y) => [-1, 1].map(q => C(lathe([[0, -0.19], [0.08, -0.16], [0.105, -0.06], [0.105, 0.06], [0.08, 0.16], [0, 0.19]], 6).rotateZ(Math.PI / 2).rotateY(0.25 * q).translate(0.02, y, 0.1 + q * 0.11), q > 0 ? '#d08e30' : '#c07e28'));
 const lemon = (x, y, z, ry = 0) => mergeGeometries([C(bit(0.11, 1.6, 0.8, 0.9).rotateY(ry).translate(x, y, z), '#f6dc3a'), C(bit(0.05, 2.2, 1, 1).rotateY(ry).translate(x, y + 0.07, z), '#fbf3a8')]);
 const items = {
@@ -153,30 +173,30 @@ const items = {
   ascarettu() { const sh = new THREE.Shape(); sh.moveTo(-0.2, 0); sh.lineTo(0.2, 0); sh.lineTo(0.25, 0.05); sh.lineTo(0.25, 0.6); sh.absarc(0, 0.6, 0.25, 0, Math.PI); sh.lineTo(-0.25, 0.05); sh.closePath();
     const P = [C(new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.045, bevelSegments: 1, curveSegments: 5 }).translate(0, 0.42, -0.05), '#3fcfa2'), C(at(box(0.1, 0.48, 0.035), 0, 0.2, 0), '#dcbb80'), C(at(tube(0.05, 0.05, 0.035, 6).rotateX(Math.PI / 2), 0, -0.04, 0), '#dcbb80')];
     for (const x of [-0.12, 0.12]) for (const z of [-1, 1]) P.push(C(at(box(0.05, 0.52, 0.016), x, 0.76, z * 0.1), '#2aa882'));
-    P.push(C(at(box(0.05, 0.28, 0.016), -0.215, 0.92, 0.1), '#c4f6e2'), C(at(bit(0.05, 1, 1.6, 1), 0.2, 0.36, 0), '#3fcfa2'), C(at(bit(0.03, 1, 1.4, 1), 0.2, 0.22, 0), '#3fcfa2')); const g = mergeGeometries(P).rotateZ(-0.22); return fin([g], 0.45); },
+    P.push(C(at(box(0.05, 0.28, 0.016), -0.215, 0.92, 0.1), '#c4f6e2'), C(at(bit(0.05, 1, 1.6, 1), 0.2, 0.36, 0), '#3fcfa2'), C(at(bit(0.03, 1, 1.4, 1), 0.2, 0.22, 0), '#3fcfa2')); const g = mergeGeometries(P).rotateZ(-0.22); return fin([g], 0.45, 1.5, true); },
   // azzusa: a small glass bottle of gazzosa, a lemon on the label, a crown cap
   azzusa() { const pts = [[0, 0], [0.19, 0], [0.21, 0.03], [0.21, 0.14], [0.217, 0.14], [0.217, 0.2], [0.217, 0.38], [0.217, 0.44], [0.21, 0.44], [0.21, 0.52], [0.19, 0.6], [0.11, 0.8], [0.085, 0.88], [0.08, 1.02], [0.098, 1.03], [0.098, 1.07], [0, 1.07]], m = pts.length - 1;
     const col = ['#9fd3c6', '#9fd3c6', '#c4ebe0', '#c4ebe0', '#2f9a4a', '#fbfbf2', '#f2d21e', '#c4ebe0', '#c4ebe0', '#c4ebe0', '#c4ebe0', '#dcf4ee', '#dcf4ee', '#e8c21e', '#e8c21e', '#f2d64a'];
     const P = [paint(lathe(pts, 10), (x, y, z, t) => col[(t % (2 * m)) >> 1])];
     for (const s of [1, -1]) P.push(C(new THREE.CircleGeometry(0.07, 6).translate(0, 0.29, 0.219).rotateY(s > 0 ? 0 : Math.PI), '#f2d21e'), C(new THREE.CircleGeometry(0.035, 3).translate(0.07, 0.34, 0.2195).rotateY(s > 0 ? 0 : Math.PI), '#2f9a4a'));
-    P.push(C(at(bit(0.04), 0.2, 1.0, 0.1), '#ffffff'), C(at(bit(0.03), 0.27, 1.14, 0.02), '#ffffff'), C(at(bit(0.025), 0.2, 1.26, 0.08), '#ffffff')); return fin(P, 0.4); },
+    P.push(C(at(bit(0.04), 0.2, 1.0, 0.1), '#ffffff'), C(at(bit(0.03), 0.27, 1.14, 0.02), '#ffffff'), C(at(bit(0.025), 0.2, 1.26, 0.08), '#ffffff')); return fin(P, 0.4, 1.5, true); },
   // café: an espresso in its cup, on the saucer, with the spoon and the sugar
   cafe() { const pts = [[0, 0.05], [0.13, 0.05], [0.15, 0.07], [0.25, 0.25], [0.3, 0.42], [0.275, 0.42], [0.27, 0.39], [0, 0.39]], m = pts.length - 1;
     const P = [...plate(0.58), paint(lathe(pts, 12), (x, y, z, t) => ((t % (2 * m)) >> 1) === 6 ? '#b47a38' : '#fbf8f0'), C(at(disc(0.13, 8), 0.03, 0.393, 0.02), '#5a3216'), C(at(disc(0.05, 6), -0.12, 0.394, -0.08), '#dcae68'),
       C(new THREE.TorusGeometry(0.1, 0.028, 4, 8, Math.PI).rotateZ(-Math.PI / 2).translate(0.27, 0.25, 0), '#fbf8f0'), C(at(box(0.36, 0.02, 0.045).rotateY(0.5), -0.26, 0.085, 0.36), '#b9c0c6'), C(at(bit(0.055, 1.3, 0.4, 1), -0.42, 0.09, 0.27), '#b9c0c6'),
       C(at(box(0.2, 0.03, 0.11).rotateY(-0.5), 0.2, 0.085, -0.4), '#fbfbf6'), C(at(box(0.06, 0.032, 0.112).rotateY(-0.5), 0.2, 0.085, -0.4), '#d8202c')];
-    P.push(C(at(bit(0.04, 0.7, 2, 0.7), -0.04, 0.6, 0), '#f6f6f6'), C(at(bit(0.03, 0.7, 2, 0.7), 0.04, 0.77, 0.03), '#f6f6f6')); return fin(P, 0.5); },
+    P.push(C(at(bit(0.04, 0.7, 2, 0.7), -0.04, 0.6, 0), '#f6f6f6'), C(at(bit(0.03, 0.7, 2, 0.7), 0.04, 0.77, 0.03), '#f6f6f6')); return fin(P, 0.5, 1.5, true); },
   // cicchetto killer: a small cut-crystal glass, thick bottom, filled to the rim line with amber
   cicchetto() { const pts = [[0, 0], [0.2, 0], [0.23, 0.03], [0.24, 0.16], [0.3, 0.62], [0.315, 0.74], [0.29, 0.74], [0.285, 0.64], [0, 0.64]], m = pts.length - 1;
     const P = [paint(lathe(pts, 8), (x, y, z, t) => { const j = (t % (2 * m)) >> 1, o = ((t / (2 * m)) | 0) % 2; return j === 7 ? '#e88a1a' : j === 3 ? (o ? '#d9780f' : '#f3a22a') : (o ? '#ffffff' : '#cfe6ee'); }, true)];
     for (let i = 0; i < 8; i++) for (const [y, rr, k] of [[0.28, 0.238, 0], [0.45, 0.258, 0]]) { const f = (i + 0.5 + k) * 0.7854; P.push(C(new THREE.ConeGeometry(0.07, 0.04, 4, 1, true).rotateX(Math.PI / 2).rotateY(f).translate(Math.sin(f) * rr, y, Math.cos(f) * rr), '#ffd27a')); }
-    P.push(C(at(new THREE.OctahedronGeometry(0.05).scale(1, 2.2, 1), 0.3, 0.86, 0.12), '#ffffff'), C(at(new THREE.OctahedronGeometry(0.05).scale(2.2, 1, 1), 0.3, 0.86, 0.12), '#ffffff')); return fin(P, 0.5, 1.6); },
+    P.push(C(at(new THREE.OctahedronGeometry(0.05).scale(1, 2.2, 1), 0.3, 0.86, 0.12), '#ffffff'), C(at(new THREE.OctahedronGeometry(0.05).scale(2.2, 1, 1), 0.3, 0.86, 0.12), '#ffffff')); return fin(P, 0.5, 1.6, true); },
   // accendino si chiama Pietro: a throwaway lighter, pink, lit, the name written up both sides in marker
   accendino() { const txt = word('PIETRO', 0.1, 0.03).translate(-0.3275, -0.08, 0).rotateZ(Math.PI / 2).translate(0, 0.45, 0.104);
     const P = [C(at(box(0.42, 0.86, 0.2), 0, 0.43, 0), '#f0609c'), C(at(tube(0.1, 0.1, 0.86, 6), -0.21, 0.43, 0), '#f0609c'), C(at(tube(0.1, 0.1, 0.86, 6), 0.21, 0.43, 0), '#f0609c'), C(txt.clone(), '#1c1c20'), C(txt.rotateY(Math.PI), '#1c1c20'),
       C(at(box(0.36, 0.2, 0.19), -0.1, 0.96, 0), '#c6ccd2'), C(at(box(0.22, 0.1, 0.17), 0.19, 0.91, 0), '#1c1c20'), C(at(tube(0.07, 0.07, 0.16, 8).rotateX(Math.PI / 2), 0.05, 1.07, 0), '#5c6268'),
       C(at(lathe([[0, 0], [0.09, 0.08], [0.1, 0.18], [0.05, 0.36], [0, 0.5]], 7), -0.13, 1.06, 0), '#ffd83a'), C(at(bit(0.055, 1, 1.6, 1), -0.13, 1.2, 0), '#f07a1e')];
-    return fin(P, 0.4, 1.3); },
+    return fin(P, 0.4, 1.3, true); },
   // rollò cû wurstel: a rope of rosticceria dough coiled round a wurstel, sesame on top, the wurstel out at both ends
   rollo() { seed = 61; const pts = [[0, -0.43]]; for (let i = 0; i <= 10; i++) pts.push([(i % 2 ? 0.22 : 0.17) * (i === 0 || i === 10 ? 0.75 : 1), -0.4 + i * 0.08]); pts.push([0, 0.43]);
     const m = pts.length - 1, body = paint(lathe(pts, 9), (x, y, z, t) => { const j = (t % (2 * m)) >> 1; return j === 0 || j === m - 1 ? '#c98632' : j % 2 ? '#e4a548' : '#a8641e'; });
@@ -215,11 +235,11 @@ const items = {
     const P = [paint(lathe(pts, 10), (x, y, z, t) => { const j = (t % (2 * m)) >> 1; return j === 3 && ((t / (2 * m)) | 0) % 5 === 0 ? '#ffc95a' : col[j]; }), C(at(sph(0.27, 1, 0.55, 1), 0, 0.78, 0), '#ffffff')];
     for (const [x, y, z, r] of [[0.2, 0.84, 0.1, 0.1], [-0.16, 0.86, -0.12, 0.1], [0.02, 0.94, 0, 0.11], [0.27, 0.72, 0.1, 0.08], [0.275, 0.56, 0.11, 0.06], [0.27, 0.42, 0.12, 0.045], [-0.26, 0.74, -0.1, 0.06]]) P.push(C(at(bit(r), x, y, z), y > 0.8 ? '#fffdf4' : '#ffffff'));
     P.push(C(new THREE.CylinderGeometry(0.15, 0.15, 0.03, 8, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(0.4).translate(-0.2, 0.84, 0.14), '#f6dc3a'), C(box(0.03, 0.75, 0.012).rotateZ(0.25).translate(-0.02, 0.9, -0.08), '#b9c0c6'),
-      C(at(bit(0.03), 0.34, 1.0, 0), '#ffffff'), C(at(bit(0.022), 0.4, 1.12, 0.05), '#ffffff')); return fin(P, 0.45, 1.45); },
+      C(at(bit(0.03), 0.34, 1.0, 0), '#ffffff'), C(at(bit(0.022), 0.4, 1.12, 0.05), '#ffffff')); return fin(P, 0.45, 1.45, true); },
   // pizzetta ri Benny: small, thick and soft, tomato, a slice of cheese melted in the middle, oregano
   pizzetta() { seed = 71; const P = [...plate(0.64), napkin(), turn([[0, 0.06], [0.4, 0.06], [0.5, 0.1], [0.52, 0.17], [0.46, 0.22], [0.4, 0.19], [0, 0.19]], ['#c98a34', '#d99a3c', '#e0a548', '#e8b25a', '#d9963a', '#cf3b24']),
       C(at(disc(0.21, 7), 0.02, 0.195, -0.01), '#fbf6e4'), C(at(bit(0.13, 1.3, 0.22, 1), -0.05, 0.2, 0.05), '#fbf6e4'), C(at(bit(0.11, 1, 0.22, 1.4), 0.1, 0.2, -0.06), '#f4ecd0'), C(at(bit(0.08, 1.5, 0.15, 1), -0.24, 0.195, -0.16), '#b22a1a'), C(at(bit(0.07, 1, 0.15, 1.5), 0.26, 0.195, 0.14), '#b22a1a')];
-    P.push(...scatter(6, 0.32, 0.215, () => new THREE.TetrahedronGeometry(0.03), '#3f7a2e')); return fin(P, 0.5); },
+    P.push(...scatter(6, 0.31, 0.224, () => new THREE.TetrahedronGeometry(0.046).scale(1.6,.38,.85).rotateY(rnd()*3), '#3f7a2e')); return fin(P, 0.5); },
   // sfinciuni: the long soft loaf with round corners, pale puffy sides, the top orange with tomato and breadcrumbs, one slice of tomato in the middle, oregano, on straw paper
   sfinciuni() { seed = 73; const w = 0.6, h = 0.27, r = 0.17, sh = new THREE.Shape(); sh.moveTo(-w + r, -h); sh.lineTo(w - r, -h); sh.absarc(w - r, -h + r, r, -Math.PI / 2, 0); sh.lineTo(w, h - r); sh.absarc(w - r, h - r, r, 0, Math.PI / 2); sh.lineTo(-w + r, h); sh.absarc(-w + r, h - r, r, Math.PI / 2, Math.PI); sh.lineTo(-w, -h + r); sh.absarc(-w + r, -h + r, r, Math.PI, Math.PI * 1.5);
     const loaf = paint(new THREE.ExtrudeGeometry(sh, { depth: 0.2, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.06, bevelSegments: 1, curveSegments: 3 }).rotateX(-Math.PI / 2).translate(0, 0.14, 0), (x, y, z) => y > 0.4 ? '#dc5c2c' : y > 0.35 ? '#cf4f24' : y > 0.14 ? '#f0d49a' : '#d9a45a');
@@ -234,22 +254,22 @@ const items = {
       if (i < 6) { const a = rnd() * 6.283; Q.push(C(at(bit(0.075 + rnd() * 0.02), Math.cos(a) * 0.11, y + 0.08, Math.sin(a) * 0.11), i % 2 ? '#c98a4a' : '#a8682e')); } }
     return fin([C(at(cyl(0.64, 0.59, 0.05, 20), 0, 0.025, 0), '#efe6d2'), C(at(box(0.95, 0.02, 0.8).rotateY(0.5), 0, 0.06, 0), '#dcc79c'), lemon(0.3, 0.13, 0.36, 0.8), mergeGeometries(Q).rotateZ(Math.PI / 2 - 0.25).rotateY(0.3).translate(0, 0.32, 0)], 0.5); },
   // panino panelle e crocchè: the sesame bun open on its panelle and two crocchè
-  panino() { seed = 75; return fin([...plate(0.66), napkin(), at(bunBottom(), 0, 0.07, 0), ...panelle(0.22), ...crocche(0.39), bunTop().rotateX(-0.5).translate(0, 0.46, -0.2)], 0.5); },
+  panino() { seed = 75; return fin([...plate(0.66), napkin(), at(bunBottom(), 0, 0.07, 0), ...panelle(0.22), ...crocche(0.39), bunTop().rotateX(-0.33).translate(0, 0.43, -0.085)], 0.5); },
   // triplo panelle, crocchè e milinciani fritti: the same bun stacked three high, fried aubergine on top, a pick through it
   triplo() { seed = 77; const P = [...plate(0.66), napkin(), at(bunBottom(), 0, 0.07, 0), ...panelle(0.22), ...crocche(0.39)];
     for (let i = 0; i < 3; i++) { const x = -0.2 + i * 0.2, z = 0.1 + (i % 2) * 0.1, y = 0.5 + i * 0.012; P.push(C(at(tube(0.2, 0.2, 0.035, 8).rotateZ(0.12 * (i - 1)), x, y, z), '#4e2a3a'), C(at(disc(0.165, 8).rotateZ(0.12 * (i - 1)), x, y + 0.02, z), '#c9a654')); }
-    P.push(bunTop(4).rotateX(-0.3).translate(0, 0.6, -0.12), C(at(cyl(0.012, 0.012, 0.5, 4), 0, 1.0, -0.05), '#d9b77a')); return fin(P, 0.5); },
+    P.push(bunTop(4).rotateX(-0.23).translate(0, 0.545, -0.06), C(at(cyl(0.012, 0.012, 0.5, 4), 0, 1.0, -0.05), '#d9b77a')); return fin(P, 0.5); },
   // pani câ mieusa: the bun heaped with slices of spleen, shreds of caciocavallo on top, the lemon beside
   mieusa() { seed = 79; const P = [...plate(0.66), napkin(), at(bunBottom(), 0, 0.07, 0), lemon(0.42, 0.13, 0.36, 0.8)];
-    for (let i = 0; i < 6; i++) P.push(C(at(box(0.34, 0.03, 0.22).rotateY(rnd() * 3).rotateZ((rnd() - 0.5) * 0.3), (rnd() - 0.5) * 0.3, 0.22 + i * 0.03, 0.06 + (rnd() - 0.3) * 0.3), ['#5c3434', '#7a4a44', '#4a2a2c'][i % 3]));
-    P.push(...scatter(7, 0.26, 0.42, () => box(0.2, 0.014, 0.028).rotateY(rnd() * 3), '#f6e6a0').map(g => g.translate(0, 0, 0.1)), bunTop().rotateX(-0.5).translate(0, 0.5, -0.22)); return fin(P, 0.5); },
+    for (let i = 0; i < 6; i++) P.push(C(at(box(0.41, 0.044, 0.265).rotateY(rnd() * 3).rotateZ((rnd() - 0.5) * 0.3), (rnd() - 0.5) * 0.3, 0.22 + i * 0.034, 0.06 + (rnd() - 0.3) * 0.3), ['#5c3434', '#7a4a44', '#4a2a2c'][i % 3]));
+    P.push(...scatter(7, 0.26, 0.42, () => box(0.21, 0.021, 0.04).rotateY(rnd() * 3), '#f6e6a0').map(g => g.translate(0, 0, 0.1)), bunTop().rotateX(-0.31).translate(0, 0.405, -0.09)); return fin(P, 0.5); },
   // iris fritta: the fried bun, flatter and darker than an arancina, bitten open on ricotta and chocolate drops
   iris() { seed = 81; const Q = [...bitten(0.44, 4.5, '#b8742a', '#9c5c1c', [[0.4, '#fbf6ea']], '#3a1e10'), ...crumbs(5, 0.44, 0.44, 0.44, 0, '#d39544', 0.03, -1.25, 4.3)];
     return fin([...plate(0.64), napkin(), mergeGeometries(Q).scale(1, 0.8, 1).rotateY(2.75).translate(0, 0.43, 0)], 0.5); },
   // brioscia cû tuppu: the brioche split on three scoops of gelato, its top with the tuppu leaning back
-  brioscia() { const sc = (x, z, c) => C(at(new THREE.SphereGeometry(0.21, 8, 5), x, 0.36, z), c);
+  brioscia() { const sc = (x, z, c) => C(at(new THREE.SphereGeometry(0.235, 8, 5), x, 0.36, z), c);
     const top = mergeGeometries([C(lathe([[0.5, 0], [0.5, 0.1], [0.38, 0.26], [0.16, 0.34], [0, 0.35]], 9), '#c07a2c'), C(new THREE.CircleGeometry(0.5, 9).rotateX(Math.PI / 2), '#f4e2b0'), C(at(sph(0.18, 1, 0.9, 1), 0, 0.42, 0), '#c8842f')]);
-    return fin([...plate(0.66), at(turn([[0, 0], [0.38, 0], [0.5, 0.1], [0.5, 0.2], [0, 0.2]], ['#c98a34', '#d99a3c', '#d99a3c', '#f4e2b0'], 9), 0, 0.05, 0), sc(-0.22, 0.16, '#b7d48a'), sc(0.2, 0.2, '#f6a8ba'), sc(0, -0.12, '#fff0c4'), top.rotateX(-0.45).translate(0, 0.5, -0.2)], 0.5); },
+    return fin([...plate(0.66), at(turn([[0, 0], [0.38, 0], [0.5, 0.1], [0.5, 0.2], [0, 0.2]], ['#c98a34', '#d99a3c', '#d99a3c', '#f4e2b0'], 9), 0, 0.05, 0), sc(-0.22, 0.16, '#b7d48a'), sc(0.2, 0.2, '#f6a8ba'), sc(0, -0.12, '#fff0c4'), top.rotateX(-0.32).translate(0, 0.49, -0.12)], 0.5); },
   // cannualu câ ricutta: one big cannolo, the shell fried dark and blistered with its ends cut on the slant, ricotta bulging at both, candied orange on one, pistachio on the other, sugar along the top
   cannualu() { seed = 83; const slant = g => { const q = g.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + 0.45 * q.getX(i)); return g; };
     const Q = [slant(paint(lathe([[0.17, -0.5], [0.22, -0.46], [0.23, -0.2], [0.23, 0.2], [0.22, 0.46], [0.17, 0.5]], 10), (x, y, z, t) => x > 0.2 ? '#ecd8b8' : (t * 7) % 4 === 0 ? '#bb7c38' : '#a5642a'))];
@@ -263,21 +283,21 @@ const items = {
     const P = [turn([[0, 0], [0.17, 0], [0.19, 0.03], [0.19, 0.18], [0.197, 0.18], [0.197, 0.46], [0.19, 0.46], [0.19, 0.56], [0.16, 0.68], [0.08, 0.9], [0.07, 1.1], [0.086, 1.11], [0.086, 1.15], [0, 1.15]], [d, d, b, l, l, l, b, b, b, b, g, g, g])];
     for (const q of [0, Math.PI]) P.push(C(new THREE.CircleGeometry(0.085, 3).rotateZ(Math.PI / 2).translate(0, 0.31, 0.199).rotateY(q), '#2f8a3e'), C(new THREE.CircleGeometry(0.03, 5).translate(0, 0.23, 0.2).rotateY(q), '#c8202e'));
     for (let i = 0; i < 7; i++) { const a = rnd() * 6.283, y = 0.56 + rnd() * 0.3, r = 0.19 - (y - 0.56) * 0.33; P.push(C(at(new THREE.TetrahedronGeometry(0.035), Math.cos(a) * r, y, Math.sin(a) * r), '#eef8ff')); }
-    P.push(C(at(box(0.16, 0.16, 0.16).rotateY(0.5), 0.3, 0.08, 0.12), '#cfeaf6'), C(at(box(0.13, 0.13, 0.13).rotateY(-0.3).rotateZ(0.3), -0.28, 0.07, -0.1), '#e2f3fa')); return fin(P, 0.4, 1.45); },
+    P.push(C(at(box(0.16, 0.16, 0.16).rotateY(0.5), 0.3, 0.08, 0.12), '#cfeaf6'), C(at(box(0.13, 0.13, 0.13).rotateY(-0.3).rotateZ(0.3), -0.28, 0.07, -0.1), '#e2f3fa')); return fin(P, 0.4, 1.45, true); },
   // Ceres con dita: the tall dark bottle with the long sloping shoulders, white label with a red band, gold foil over the neck and cap
   ceres() { const b = '#4f2a10', d = '#3a1c08', w = '#fbfbf6', r = '#c8202e', g = '#d9b23a', g2 = '#c29a2a';
     const P = [turn([[0, 0], [0.17, 0], [0.19, 0.03], [0.19, 0.12], [0.197, 0.12], [0.197, 0.38], [0.197, 0.47], [0.19, 0.47], [0.19, 0.5], [0.16, 0.66], [0.1, 0.86], [0.075, 1.0], [0.068, 1.16], [0.085, 1.17], [0.085, 1.22], [0, 1.22]], [d, d, b, w, w, r, b, b, b, b, g, g2, g, g, g])];
-    for (const q of [0, Math.PI]) P.push(C(new THREE.CircleGeometry(0.06, 6).scale(1.3, 0.8, 1).translate(0, 0.23, 0.199).rotateY(q), g), C(new THREE.CircleGeometry(0.045, 6).translate(0, 0.94, 0.09).rotateY(q), w)); return fin(P, 0.4, 1.4); },
+    for (const q of [0, Math.PI]) P.push(C(new THREE.CircleGeometry(0.06, 6).scale(1.3, 0.8, 1).translate(0, 0.23, 0.199).rotateY(q), g), C(new THREE.CircleGeometry(0.045, 6).translate(0, 0.94, 0.09).rotateY(q), w)); return fin(P, 0.4, 1.4, true); },
   // vinu ri paisi: a bare litre of red from the cask, corked, and the glass it is drunk from
   vinu() { const v = '#7a1822', v2 = '#952a36', e = '#cfe6dc', c = '#c8a06a', m = 10;
     const P = [paint(lathe([[0, 0], [0.2, 0], [0.22, 0.03], [0.22, 0.62], [0.2, 0.7], [0.1, 0.92], [0.08, 1.0], [0.08, 1.12], [0.096, 1.13], [0.096, 1.18], [0, 1.18]], 10), (x, y, z, t) => { const j = (t % (2 * m)) >> 1, o = ((t / (2 * m)) | 0) % 5 === 1; return j > 6 ? c : j === 6 ? e : o ? v2 : v; }),
-      at(turn([[0, 0], [0.14, 0], [0.18, 0.32], [0.16, 0.32], [0.155, 0.2], [0, 0.2]], ['#dceef0', '#dceef0', '#dceef0', '#dceef0', v], 8), 0.44, 0, 0.1)]; return fin(P, 0.4, 1.4); },
+      at(turn([[0, 0], [0.14, 0], [0.18, 0.32], [0.16, 0.32], [0.155, 0.2], [0, 0.2]], ['#aac8d9', '#bbdae4', '#ffffff', '#9daec2', v], 8), 0.44, 0, 0.1)]; return fin(P, 0.4, 1.4, true); },
   // Zibibbu: a slim bottle of golden sweet wine, cream label, and a bunch of its grapes
   zibibbu() { const v = '#e0a82a', l = '#f6efd8', k = '#8a6a1e';
     const P = [turn([[0, 0], [0.15, 0], [0.165, 0.03], [0.165, 0.2], [0.172, 0.2], [0.172, 0.5], [0.165, 0.5], [0.165, 0.66], [0.14, 0.78], [0.07, 1.0], [0.06, 1.2], [0.076, 1.21], [0.076, 1.27], [0, 1.27]], ['#c08a1c', '#c08a1c', v, l, l, l, v, v, v, k, k, '#c8a06a', '#c8a06a'])];
     for (const q of [0, Math.PI]) for (const [x, y] of [[-0.04, 0.38], [0.04, 0.38], [0, 0.31]]) P.push(C(new THREE.CircleGeometry(0.04, 6).translate(x, y, 0.174).rotateY(q), '#b9c84a'));
     for (const [x, y, z] of [[0.3, 0.08, 0.1], [0.42, 0.08, 0.06], [0.36, 0.08, 0.2], [0.36, 0.2, 0.12], [0.48, 0.08, 0.18], [0.44, 0.19, 0.14]]) P.push(C(at(bit(0.08), x, y, z), y > 0.1 ? '#d6e06a' : '#c2d052'));
-    P.push(C(at(cyl(0.012, 0.012, 0.16, 4).rotateZ(0.5), 0.34, 0.32, 0.12), '#7a5a2a')); return fin(P, 0.4, 1.35); },
+    P.push(C(at(cyl(0.012, 0.012, 0.16, 4).rotateZ(0.5), 0.34, 0.32, 0.12), '#7a5a2a')); return fin(P, 0.4, 1.35, true); },
   // crocchè (the food hunt's own, not one of the 29): a heap of plump little ovals, golden, flecked with parsley, on paper with the lemon
   crocche() { seed = 95; const one = (c) => C(lathe([[0, -0.21], [0.085, -0.18], [0.12, -0.07], [0.12, 0.07], [0.085, 0.18], [0, 0.21]], 6).scale(1, 1, 0.88).rotateZ(Math.PI / 2), c), P = [...plate(0.66), napkin(), lemon(0.46, 0.13, 0.4, 0.8)];
     const put = [[-0.2, 0.19, -0.14, 0.3, 0], [0.2, 0.19, -0.16, -0.5, 0.05], [-0.22, 0.19, 0.16, -0.4, 0], [0.16, 0.19, 0.14, 0.7, -0.05], [-0.02, 0.37, -0.04, 1.2, 0.12], [0.04, 0.4, 0.14, -0.2, -0.2]];
