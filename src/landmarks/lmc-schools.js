@@ -92,17 +92,31 @@ function mats() {
   }, { roughness: .28 });
   defMat('schPole', 0, 0, [1, 1], null, { roughness: 0.45, metalness: 0.3 });
   // a flag hangs limp from its slanting pole: the hoist runs along the top of the cloth, so each is painted turned a quarter, the hoist edge up
-  const flag = (key, paint) => defMat(key, 64, 96, [1, 1], (g, w, h) => { g.save(); g.translate(w, 0); g.rotate(PI / 2); paint(g, h, w); g.restore(); }, { side: THREE.DoubleSide, roughness: 0.85, noShadow: true });
-  flag('schFlagIT', (g, w, h) => { g.fillStyle = '#119246'; g.fillRect(0, 0, w / 3, h); g.fillStyle = '#f4f5f0'; g.fillRect(w / 3, 0, w / 3, h); g.fillStyle = '#ce2b37'; g.fillRect(2 * w / 3, 0, w / 3 + 1, h); });
-  flag('schFlagEU', (g, w, h) => {
+  // Pack the three original 64×96 cloths into one double-sided draw.
+  // Extend edge texels into the gutters so mip filtering preserves their colours.
+  const flags = [];
+  flags.push((g, w, h) => { g.fillStyle = '#119246'; g.fillRect(0, 0, w / 3, h); g.fillStyle = '#f4f5f0'; g.fillRect(w / 3, 0, w / 3, h); g.fillStyle = '#ce2b37'; g.fillRect(2 * w / 3, 0, w / 3 + 1, h); });
+  flags.push((g, w, h) => {
     g.fillStyle = '#1f3f9a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f7d116';
     for (let i = 0; i < 12; i++) { const a = i * PI / 6, x = w / 2 + Math.cos(a) * h * 0.33, y = h / 2 + Math.sin(a) * h * 0.33; g.beginPath(); for (let k = 0; k < 10; k++) { const rr = k % 2 ? 1.4 : 3.4, b = -PI / 2 + k * PI / 5; g.lineTo(x + Math.cos(b) * rr, y + Math.sin(b) * rr); } g.fill(); }
   });
-  flag('schFlagSIC', (g, w, h) => {   // the Trinacria flag: red and yellow halves on the diagonal, the head with three legs in the middle
+  flags.push((g, w, h) => {   // the Trinacria flag: red and yellow halves on the diagonal, the head with three legs in the middle
     g.fillStyle = '#c8202f'; g.fillRect(0, 0, w, h); g.fillStyle = '#f4c21b'; g.beginPath(); g.moveTo(w, 0); g.lineTo(w, h); g.lineTo(0, h); g.fill();
     g.fillStyle = '#e9c48f'; g.beginPath(); g.arc(w / 2, h / 2, 6, 0, 7); g.fill(); g.strokeStyle = '#e9c48f'; g.lineWidth = 3;
     for (let i = 0; i < 3; i++) { const a = -PI / 2 + i * 2 * PI / 3; g.beginPath(); g.moveTo(w / 2, h / 2); g.lineTo(w / 2 + Math.cos(a) * 15, h / 2 + Math.sin(a) * 15); g.lineTo(w / 2 + Math.cos(a + 0.9) * 19, h / 2 + Math.sin(a + 0.9) * 19); g.stroke(); }
   });
+  defMat('schFlags', 240, 96, [1, 1], g => {
+    flags.forEach((paint,i) => {
+      const x = i * 80 + 8;
+      g.save();
+      g.translate(x + 64, 0);
+      g.rotate(PI / 2);
+      paint(g, 96, 64);
+      g.restore();
+      g.drawImage(g.canvas, x, 0, 1, 96, x - 8, 0, 8, 96);
+      g.drawImage(g.canvas, x + 63, 0, 1, 96, x + 64, 0, 8, 96);
+    });
+  }, { side: THREE.DoubleSide, roughness: 0.85, noShadow: true });
   // the warning triangle "bambini" (figura II.26 of the Codice della Strada): red border, white field, two children walking
   defMat('schKids', 64, 64, [1, 1], (g, w, h) => {
     g.clearRect(0, 0, w, h);
@@ -236,6 +250,31 @@ function schoolBoard(o, idx) {
 // Photo observations only. Wall widths come from the site bake. Profiles
 // address individual entrances, not every branch of a school by that name.
 const fronts = {
+  n9196124041: { wall:'#e6dfca', plinth:'#725144', course:'#f7eddb', porch:7, four:true },
+  'r1223247.0': { wall:'#ece4d0', plinth:'#e2bd70', band:'#665b50' },
+  r2090301: { wall:'#dacaad', plinth:'#92918b' },
+  r15682152: { wall:'#faf6ec', porch:8, canopy:'#43433f', four:true, broad:true },
+  'r3706655.0': { wall:'#ddad95', band:'#575c60', rail:'#393f43' },
+  w1113616187: { wall:'#efdfbe', plinth:'#cfbd9c', course:'#504c47', rail:'#3d4142' },
+  w220261570: { wall:'#c4c2bc', porch:10, four:true, canopy:'#b3b5b1' },
+  w278478320: { wall:'#efe3c9', plinth:'#cac1af', course:'#eedfc5', wood:true },
+  w278479527: { wall:'#ddd3bf', porch:7, four:true },
+  w278479816: { wall:'#ebe2ca', plinth:'#ede4d3', board:'#234d92', ink:'#ffffff', wood:true },
+  w278803955: { wall:'#e9ddc5', plinth:'#c2b59e', course:'#f6eedc' },
+  w279883432: { wall:'#d9c4a4', plinth:'#a19278', board:'#fffefa', course:'#f1e8d3' },
+  w34356856: { wall:'#aa4837', band:'#445568', glass:true, rail:'#dfd9cd', porch:6 },
+  w34356894: { wall:'#d9978e', band:'#454044' },
+  w44331824: { wall:'#e6dabf', plinth:'#b4a182', band:'#39434d', porch:5 },
+  w279169399: { wall:'#e7dfcb', band:'#5f6469', rail:'#363a37', plinth:'#c9c4b9' },
+  w279170275: { wall:'#f3ebce', rail:'#657874', ledge:true },
+  w828461668: { wall:'#fff9eb', rail:'#383938', low:true, board:'#f7edda', ink:'#212121' },
+  w977504739: { wall:'#f9f7ee', band:'#414449', porch:8, four:true },
+  w44335467: { wall:'#dc9b90', band:'#45414c', porch:7 },
+  w676385015: { wall:'#ded1b5', rail:'#274069', plinth:'#aaa18c' },
+  w622407913: { wall:'#f2dfbb', plinth:'#d28873', rail:'#333435' },
+  w681708217: { wall:'#cf9f57', rail:'#264683', plinth:'#c89b64' },
+  w81388756: { wall:'#e6d8bd', arches:1.02 },
+  w81131832: { wall:'#e7d7b8', rail:'#315c4d', plinth:'#c8bca4' },
   w240490834: {wall:'#ece8de',course:'#fffaf0',plinth:'#d2cdc0'},
   w686392941: {wall:'#ebb492',glass:true,rail:'#535b61',canopy:'#8ba6ab',porch:4.5},
   w34350129: {broad:true,wall:'#d8c9ac',rail:'#3e4650'},
@@ -458,18 +497,18 @@ function* buildSchool(o, idx) {
     panel('schDoor', 2.5, 2.27, { M, p: [0, .38, .08] });
     if (!front?.porch) bx('flat', M, -1.8, 1.8, doorY - 0.35, doorY - 0.2, 0.02, 1.3, { c: '#8d8a84', noao: true });
     if (bh > 4.5 && o.k !== 'hosp') {
-      const flags = o.k === 'uni' || o.pv || front?.glass || front?.pair ? ['schFlagIT', 'schFlagEU'] : ['schFlagIT', 'schFlagEU', 'schFlagSIC'];
+      const flagCount = o.k === 'uni' || o.pv || front?.glass || front?.pair ? 2 : 3;
       const tilt = 0.62, PL = 2.4;   // poles slant 35 degrees out of the wall
-      flags.forEach((fk, i) => {
-        const px = (i - (flags.length - 1) / 2) * 0.9;
+      for (let i = 0; i < flagCount; i++) {
+        const px = (i - (flagCount - 1) / 2) * 0.9;
         const base = [px, flagY, 0.06];
         cyl('schPole', 0.025, 0.025, PL, 5, { M, p: base, rx: tilt, c: '#d8d8d8', noao: true });
         bx('schPole', M, px - 0.08, px + 0.08, flagY - 0.1, flagY + 0.1, 0.02, 0.1, { c: '#bcbcbc', noao: true });
         // the cloth hangs from the upper half of the pole, a little fold to it
         const ty = flagY + Math.cos(tilt) * PL, tz = 0.06 + Math.sin(tilt) * PL, fl = 1.05, fh = 0.7;
         const sway = (r() - 0.5) * 0.5;
-        panel(fk, fh, fl, { M, p: [px, ty - fl - 0.05, tz - fh / 2 + 0.05], ry: PI / 2 + sway });
-      });
+        panel('schFlags', fh, fl, { M, uvk:[64/240,1], uvo:[(80*i+8)/240,0], p: [px, ty - fl - 0.05, tz - fh / 2 + 0.05], ry: PI / 2 + sway });
+      }
     }
   }
   yield* pauseModel();

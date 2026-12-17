@@ -2,6 +2,7 @@
 //   ~/.cache/palermo-drive/stg-wt/tools/release/withbrowser.sh node stream-bench.mjs --route regione_sud_est --out runs/x [options]
 //   --route NAME       a key of routes.json (python3 mkroutes.py makes it from world/tiles): regione_sud_est, liberta, regione_nord_ovest, a29
 //   --speed S          ?speed=S, the game's speed scale (1.5 is the default: the lapa tops out near 45 m/s). The fastest vehicle with nitro is about 61 m/s = --speed 2.05 on the lapa
+//   --seed N           start each local test with the same page random sequence (timing can still vary)
 //   --nitro            hold nitro
 //   --clock real|fixed real: the game runs on the real clock (streaming is time bound). fixed: the game's clock advances 1/60 s a frame whatever the frame really took
 //   --phone            844x390 touch viewport (the one graphics setting, as on every device);   default 1280x720
@@ -51,6 +52,13 @@ const srv = await startServer(path.resolve(arg('site', ROOT)));
 const base = arg('staging',false) ? 'https://stg.palermo-drive.it/' : `http://127.0.0.1:${srv.port}/`;
 const b = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--autoplay-policy=no-user-gesture-required'] });
 const p = await b.newPage(), errs = [], warns = []; await p.setBypassCSP(true);
+const seed = arg('seed', null);
+if (seed != null) {
+  if (arg('staging', false) || !Number.isInteger(+seed)) throw Error('Use a local site and an integer seed');
+  await p.evaluateOnNewDocument(value => {
+    Math.random = () => ((value = (Math.imul(value, 1664525) + 1013904223) >>> 0) / 4294967296);
+  }, +seed);
+}
 await p.setViewport(phone ? { width: 844, height: 390, hasTouch: true, isMobile: true, deviceScaleFactor: 1 } : { width: 1280, height: 720 });
 p.on('pageerror', e => errs.push(String(e.message).slice(0, 300)));
 p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 300)); else if (m.type() === 'warning') warns.push(m.text().slice(0, 200)); });
@@ -86,10 +94,16 @@ await p.evaluate((route, nitro, overlay, pace) => {
     performance.setResourceTimingBufferSize(2000);
     performance.clearResourceTimings();
     window.__initialLean = window.game.lean?.stats();
-    const ends = window.__frameEnds = [];
+    const ends = window.__frameEnds = [], samples = window.__samples = [];
     renderer.render = function (s, c, ...args) {
       const result = render.call(this, s, c, ...args);
-      if (s === scene && c === camera && window.__sb.S.on) ends.push(window.__RN());
+      if (s === scene && c === camera && window.__sb.S.on) {
+        ends.push(window.__RN());
+        if (ends.length % 10 === 1) {
+          const {x,z} = window.game.car, {calls,triangles} = renderer.info.render;
+          samples.push([Math.round(x),Math.round(z),calls,triangles,renderer.domElement.width]);
+        }
+      }
       return result;
     };
   }
@@ -117,9 +131,9 @@ for (;;) {
   if (shots) { await p.screenshot({ path: path.join(OUT, 'frames', String(n++).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 55 }); await wait(150); } else await wait(1000);
 }
 if (pace) {
-  const {ends, why, vmaxSeen, initial, final} = await p.evaluate(() => ({
+  const {ends, why, vmaxSeen, initial, final, samples} = await p.evaluate(() => ({
     initial: window.__initialLean, final: window.game.lean?.stats(),
-    ends: window.__frameEnds, why: window.__sb.S.why, vmaxSeen: window.__sb.S.vmaxSeen,
+    samples: window.__samples, ends: window.__frameEnds, why: window.__sb.S.why, vmaxSeen: window.__sb.S.vmaxSeen,
   }));
   const resources = await p.evaluate(() => performance.getEntriesByType('resource')
     .filter(r => r.startTime >= window.__sb.S.t0 && r.responseEnd <= window.__frameEnds.at(-1))
@@ -130,7 +144,7 @@ if (pace) {
   const intervals = ends.slice(1).map((t, i) => t - ends[i]);
   const sorted = intervals.slice().sort((a, b) => a - b);
   const summary = {route: arg('route', 'regione_sud_est'), phone, cpu, net, speed, nitro, why, vmaxSeen,
-    frames: ends.length, fps: intervals.length * 1000 / (ends.at(-1) - ends[0]),
+    seed, frames: ends.length, fps: intervals.length * 1000 / (ends.at(-1) - ends[0]),
     p95: sorted[Math.ceil(sorted.length * .95) - 1], errors: errs};
   if (initial && final && final.fr > initial.fr) {
     for (const key of ['fanT', 'leafT']) summary[key + 'Ms'] = (final[key] - initial[key]) / (final.fr - initial.fr);
@@ -141,7 +155,7 @@ if (pace) {
   summary.encodedKB = Math.round(resources.reduce((n,r) => n + r.bytes,0)/1024);
   summary.decodedKB = Math.round(resources.reduce((n,r) => n + r.decoded,0)/1024);
   summary.origin = new URL(base).hostname;
-  fs.writeFileSync(path.join(OUT, 'pace.json'), JSON.stringify({...summary, intervals, resources}));
+  fs.writeFileSync(path.join(OUT, 'pace.json'), JSON.stringify({...summary, intervals, resources, samples}));
   console.log(summary);
   process.exit(why === 'end of route' && !errs.length ? 0 : 1);
 }

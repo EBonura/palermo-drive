@@ -2,1712 +2,1874 @@
   "w679563599": {
     "name": "Istituto Gonzaga",
     "url": "https://tgs.gds.it/programmi/telegiornale/2021/02/02/coronavirus-ecco-come-si-e-organizzato-listituto-gonzaga-di-palermo-f4ae4289-a205-4906-b67e-b6c22ff0abbf/",
+    "notes": "Ampia pensilina sottile su montanti bianchi, vetrata a tutta larghezza e corte interna.",
+    "method": "Visual review",
     "status": "verified",
-    "notes": "Portico bianco largo, porte vetrate",
-    "method": "Image search reference"
+    "image": "https://assets.gds.it/2019/12/Gonzaga-Edifcio-centrale-oggi-bis-Copia-970x485.jpg"
   },
   "w404369020": {
     "name": "Istituto Comprensivo Statale Giovanni Falcone",
     "url": "https://palermo.gds.it/articoli/cronaca/2024/08/30/palermo-ennesima-irruzione-vandalica-nella-scuola-giovanni-falcone-dello-zen-ffd84386-9e9e-416e-ba24-02bb077553a4/",
+    "notes": "Vasi in terracotta e cancellata sotto ampia sporgenza bianca, gradinata.",
+    "method": "Direct photo",
     "status": "verified",
-    "notes": "Inferriata alle porte, vasi in terracotta e gradini",
-    "method": "Image search reference"
+    "image": "https://assets.gds.it/2023/04/Zenc-800x800.jpeg"
   },
   "w965254400": {
     "name": "Liceo Classico Internazionale \"G.Meli\"",
     "url": "https://www.qualitas1998.net/ultimissime/meli_energia_solare.htm",
+    "notes": "Fronte rosa pesca, pensilina traslucida su pilastri grigi, insegna scura, pini ai lati.",
+    "method": "Visual review",
     "status": "verified",
-    "notes": "Pensilina vetrata e cancellata, bandiere italiana ed europea",
-    "method": "Image search reference"
+    "image": "https://www.qualitas1998.net/ultimissime/Liceo%20Meli.jpg"
   },
   "w681858005": {
     "name": "Istituto tecnico settore tecnologico \"Vittorio Emanuele III\"",
     "url": "https://www.associazionepercorsi.org/palermo-un-corso-pep-presso-listituto-tecnico-industriale-vittorio-emanuele-iii/",
+    "notes": "Corpo centrale arretrato a loggia, due bandiere, piano terra grigio e serramenti bruni.",
+    "method": "Visual review",
     "status": "verified",
-    "notes": "Portico chiaro, due pilastri, legno scuro, recinzione verde",
-    "method": "Image search reference"
+    "image": "https://www.associazionepercorsi.org/wp-content/uploads/2023/02/2019-03-23-1.jpeg"
   },
   "w403139586": {
     "name": "Istituto Comprensivo Statale Cruillas",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://www.iccruillas.edu.it/",
+    "notes": "Foto ufficiale della sede di via Salerno. Corpo centrale rosso, ali chiare, coppie di pilastri bianchi sul percorso pavimentato, vasi ai lati. Il civico del modello resta da confermare.",
+    "method": "Web photo",
+    "status": "candidate"
   },
   "w681854190": {
     "name": "Istituto Salesiano Don Bosco Ranchibile",
     "url": "https://ilblogdellasci.wordpress.com/2023/02/27/scuola-salesiana/",
+    "notes": "Facciata rosa salmone con fasce ocra, basamento bugnato e stemma sul cornicione.",
+    "method": "Visual review",
     "status": "verified",
-    "notes": "Villa rosa con persiane verdi e balcone centrale",
-    "method": "Image search reference"
+    "image": "https://ilblogdellasci.files.wordpress.com/2023/02/image001-2.jpg"
   },
   "w683513244": {
     "name": "Istituto Comprensivo Statale \"Antonio Ugo\"",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=836464057221948",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w684023235": {
     "name": "IISS Pio La Torre - sede centrale",
     "url": "https://guidascuole.zai.net/istituto/PATD03801P/it-economico-e-turismo-pio-la-torre-palermo",
+    "notes": "Foto composita. In alto corpo basso chiaro, ballatoio con travi orizzontali e torre scala squadrata.",
+    "method": "Visual review",
     "status": "verified",
-    "notes": "Struttura a più piani, nome sopra l’ingresso",
-    "method": "Image search reference"
+    "image": "https://guidascuole.zai.net/immagini/thumbnails/static/1280/1024/files/scuole/PATD03801P.jpg"
   },
   "w605358788": {
     "name": "Istituto Superiore Statale \"Mario Rutelli\"",
-    "status": "verified",
     "url": "https://guidascuole.zai.net/istituto/PAPS02601L/liceo-scientifico-mario-rutelli-palermo",
-    "notes": "Cartello bianco sopra la porta",
-    "method": "Image search caption + source title",
-    "title": "LICEO SCIENTIFICO LICEO SCIENTIFICO MARIO RUTELLI di PALERMO - licei - Guidascuole"
+    "notes": "Gradini, portico angolare su pilastri chiari, sottobalcone rosso cupo, tre bandiere.",
+    "method": "Visual review",
+    "status": "verified",
+    "image": "https://guidascuole.zai.net/immagini/thumbnails/static/1280/1024/files/scuole/PAPS02601L.jpg"
   },
   "w546735211": {
     "name": "Istituto Comprensivo Statale Margherita Hack",
-    "status": "verified",
     "url": "https://www.mapillary.com/app/?pKey=209447090704731",
-    "notes": "Recinzione rossiccia e filare di alberi",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Recinzione rossiccia e filare di alberi",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w546735212": {
     "name": "Istituto Comprensivo Statale Margherita Hack",
-    "status": "verified",
     "url": "https://www.mapillary.com/app/?pKey=2820148438206122",
-    "notes": "Muretto in cemento, ringhiera alta e alberature",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Muretto in cemento, ringhiera alta e alberature",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w240490834": {
     "name": "Istituto tecnico \"Ettore Majorana\"",
-    "status": "verified",
     "url": "https://guidascuole.zai.net/istituto/PATF016014/iti-majorana-palermo",
-    "notes": "Edificio bianco di più piani, pannelli solari sul tetto piano",
-    "title": "ISTITUTO TECNICO INDUSTRIALE ITI ' MAJORANA' di PALERMO - tecnici - Guidascuole",
-    "method": "Image search caption + source title",
-    "match": "Codice ministeriale PATF016014 nella pagina della scuola"
+    "notes": "Edificio bianco multipiano, finestre a nastro, pannelli solari e pensilina gialla.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://guidascuole.zai.net/immagini/thumbnails/static/1280/1024/files/scuole/PATF016014.jpg"
   },
   "w1490158146": {
     "name": "Istituto Comprensivo Statale \"Antonino Caponnetto\"",
-    "status": "verified",
     "url": "https://www.mapillary.com/app/?pKey=2790097447921900",
-    "notes": "Muretto ocra e alta inferriata nera a punte",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Muretto ocra e alta inferriata nera a punte",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w40666243": {
     "name": "Istituto Tecnico statale per il Turismo \"Marco Polo\"",
-    "status": "verified",
     "url": "https://www.pasch-net.de/de/pasch-schulen/schulportraets/europa/ita/istituto-tecnico-economico-per.html",
-    "notes": "Intonaco beige, finestre regolari e due bandiere",
-    "method": "Image search caption + source title",
-    "title": "Istituto Tecnico Economico Per il Turismo Marco Polo - PASCH-Initiative"
+    "notes": "Fronte alto ocra, gruppi di finestre e portico. Plesso Marco Polo, lato cortile.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://www.pasch-net.de/resources/files/jpg927/foto2-formatkey-jpg-w1920.jpg"
   },
   "w889210325": {
     "name": "Scuola Elementare Palagonia|Scuola dell'infanzia Palagonia",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=509518750199920",
-    "notes": "Vista stradale da verificare",
     "author": "p8fy9y9fs",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w1243635705": {
     "name": "Scuola Media Statale Antonio Pecoraro",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=260205539194927",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w1247806571": {
     "name": "Istituto Superiore Majorana",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=274492784458030",
-    "notes": "Vista stradale da verificare",
     "author": "chrisbeddow",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w669372015": {
     "name": "Istituto comprensivo Leonardo Sciascia",
-    "status": "verified",
     "url": "https://palermo.gds.it/articoli/politica/2023/02/18/palermo-disagi-alla-scuola-sciascia-dello-zen-aule-chiuse-e-6-milioni-nei-cassetti-a488e915-08f8-4c2a-af4b-518bd6ed7421/",
-    "notes": "Due piani, grandi finestre e recinzione alta",
-    "method": "Image search caption + source title",
-    "title": "Palermo, disagi alla scuola Sciascia dello Zen: aule chiuse e 6 milioni nei cassetti - Giornale di Sicilia"
+    "notes": "Volumi chiari con cornici grigie, finestre alte in fascia, recinzione a barre verticali.",
+    "method": "Visual review",
+    "status": "verified",
+    "image": "https://assets.gds.it/2023/02/Scuola-1-800x800.jpg"
   },
   "w622407913": {
-    "status": "candidate",
+    "name": "",
     "url": "https://www.mapillary.com/app/?pKey=521777332191485",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Via Tommaso Marcellini indicata sulla cancellata scura. Corpo basso con facciata crema e fascia inferiore salmone, copertura piana.",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w137844183": {
     "name": "Scuola Media Statale Leonardo Da Vinci",
-    "status": "verified",
     "url": "https://palermo.gds.it/articoli/amministrative-2022/2022/06/12/voto-a-palermo-ce-anche-il-caso-della-scuola-chiusa-il-comune-avevamo-avvisato-90d5e4ab-8477-46b5-92d6-69d79ee0a65f/",
-    "notes": "Cancello verde alto, edificio beige",
-    "method": "Image search caption + source title",
-    "title": "Voto a Palermo, c'è anche il caso della scuola chiusa. Il Comune: avevamo avvisato - Giornale di Sicilia"
+    "notes": "Cancellata metallica verde, lamelle verticali beige davanti alle finestre.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://assets.gds.it/2022/06/Scuola-media-Leonardo-da-Vinci-Palermo-800x800.jpg"
   },
   "w676385015": {
     "name": "CLA - Centro Linguistico d'Ateneo",
-    "status": "candidate",
-    "url": "https://www.mapillary.com/app/?pKey=313728620344709",
-    "notes": "Vista stradale da verificare",
-    "author": "p8fy9y9fs",
-    "method": "Mapillary"
+    "url": "https://www.unipa.it/dipartimenti/scienzeumanistiche/luoghi.html",
+    "notes": "Complesso di Sant’Antonino, ingresso principale sul lato piazza con grande arco blu tra pilastri in pietra e cortile. Il lato via Perez non è visibile.",
+    "method": "Visual review",
+    "status": "verified",
+    "image": "https://www.unipa.it/dipartimenti/scienzeumanistiche/.content/immagini/20240315_155111.jpg"
   },
   "w685098171": {
     "name": "Istituto Comprensivo Statale \"Giotto Cipolla\"",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w356951929": {
     "name": "Istituto tecnico economico \"Vilfredo Pareto\"",
-    "status": "verified",
     "url": "https://www.orientasicilia.it/2024/index.php?articolo=140&sezione=104",
-    "notes": "Nome a lettere dorate e tre bandiere",
-    "method": "Image search caption + source title",
-    "title": "OrientaSicilia 2024 :: Chi Partecipa"
+    "notes": "Scritta V. Pareto a rilievo su facciata bianca, parapetto e bandiere.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://www.orientasicilia.it/2024/FCKFiles/allegati_aziende/140/IMG-20210828-WA0002.jpg"
   },
   "w681857053": {
     "name": "Liceo Scientifico Statale \"Stanislao Cannizzaro\"",
-    "status": "verified",
     "url": "https://palermo.repubblica.it/cronaca/2023/12/13/news/i_ragazzi_ispettori_a_scuola_per_segnalare_pericoli_e_stress-421642390/",
-    "notes": "Nome sopra il cancello e bacheca",
-    "method": "Image search caption + source title",
-    "title": "I ragazzi “ispettori” a scuola per segnalare pericoli e stress - la Repubblica"
+    "notes": "Nome a rilievo sul traverso sopra tre campate aperte, pilastri grigi e cancellata scura.",
+    "method": "Visual review",
+    "status": "verified",
+    "image": "https://www.repstatic.it/content/localirep/img/rep-palermo/2023/12/13/090536833-c98f2eca-71d1-4103-8c92-dd161a2fce74.jpg"
   },
   "w1427633603": {
     "name": "Scuola elementare Ghandi",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w42412740": {
     "name": "I.T.I.S. Alessandro Volta",
-    "status": "verified",
     "url": "https://palermo.gds.it/articoli/cronaca/2024/02/29/truffa-allue-condannati-a-palermo-quattro-imprenditori-69dfa42f-75ba-4d6f-8a40-75259f7d02d5/",
-    "notes": "Corpo bianco, grandi finestre e insegna blu",
-    "method": "Image search caption + source title",
-    "title": "Truffa all'Ue, condannati a Palermo quattro imprenditori - Giornale di Sicilia"
+    "notes": "Scritta I.T.I.S. A. VOLTA sui due lati dello spigolo, intonaco bianco e inferriate verdi.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://assets.gds.it/2024/02/Volta-scaled.jpg"
   },
   "w242247444": {
     "name": "Scuola elementare G.Fava",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://www.icsmontiiblei-veo.edu.it/luogo/sede-centrale/",
+    "notes": "Portico bianco con pilastri verde acqua, scala con corrimano rossi e aiuola.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://www.icsmontiiblei-veo.edu.it/wp-content/uploads/2023/12/FOTO_PLESSO_FAVA_primaria_-scaled.jpeg"
   },
   "w1320330679": {
     "name": "Liceo Scientifico Statale Galileo Galilei",
-    "status": "verified",
     "url": "https://palermo.gds.it/articoli/cronaca/2024/06/18/palermo-legionella-debellata-dal-liceo-galileo-galilei-decisivo-lintervento-della-ecolsea-ba091586-86b1-4770-8131-ec6b84470a39/",
-    "notes": "Pensilina verde, scala e rampa metallica",
-    "method": "Image search caption + source title",
-    "title": "Palermo, legionella debellata dal liceo Galileo Galilei: decisivo l'intervento della Ecolsea - Giornale di Sicilia"
+    "notes": "Pensilina verde salvia con scritta Galileo Galilei, scala e rampa laterale.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://assets.gds.it/2024/06/galileo-galilei-800x800.jpg"
   },
   "w687175908": {
     "name": "Direzione Didattica Statale \"Alcide De Gasperi\"",
-    "status": "verified",
     "url": "https://palermo.gds.it/articoli/cronaca/2018/02/26/palermo-nuovo-raid-alla-scuola-de-gasperi-rubati-15-computer-e-lavagne-elettroniche-639f628e-4dbb-4368-b799-ac6f53c0eb12/amp/",
-    "notes": "Pareti beige, serramenti e cancelli rossi",
-    "method": "Image search caption + source title",
-    "title": "Palermo, nuovo raid alla scuola De Gasperi: rubati 15 computer e lavagne elettroniche - Giornale di Sicilia"
+    "notes": "Ingresso arretrato tra grandi pini, cancellata rossa con muretto chiaro, finestra in fascia sopra il portico.",
+    "method": "Visual review",
+    "status": "verified",
+    "image": "https://assets.gds.it/2017/07/scuola-alcide-de-gasperi-palermo-970x485.jpg"
   },
   "w1319905724": {
     "name": "Scuola Elementare Giuseppe Cesare Abba",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w221625094": {
     "name": "Scuola Media Statale Vittorio Emanuele Orlando",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://www.icsmontiiblei-veo.edu.it/luogo/vittorio-emanuele-orlando/",
+    "notes": "Facciata rosa con fasce avorio, scritta V.E. Orlando su pensilina grigia e cancello rosso.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://www.icsmontiiblei-veo.edu.it/wp-content/uploads/2024/10/Facciata-scuola.jpg"
   },
   "w34015857": {
     "name": "Scuola Elementare \"Montegrappa\"",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=1354403680037986",
-    "notes": "Vista stradale da verificare",
     "author": "kk4269302",
-    "method": "Mapillary"
+    "notes": "Prospetto basso avorio e albero davanti al muro di cinta con scritta SCUOLA ELE…; sul fianco finestre orizzontali strette. Confrontate due viste Mapillary (1354403680037986 e 930600456406680).",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w685265864": {
     "name": "Istituto Comprensivo Statale \"Luigi Capuana\"",
-    "status": "verified",
     "url": "https://www.mapillary.com/app/?pKey=522063025485583",
-    "notes": "Intonaco pesca, fasce chiare, grate nere su aperture ad arco basse",
     "author": "p8fy9y9fs",
-    "method": "Mapillary"
+    "notes": "Intonaco pesca, fasce chiare, grate nere su aperture ad arco basse",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w1503266102": {
     "name": "Scuola elementare ed Asilo C. Collodi",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://www.icsdegasperipecoraro.edu.it/luogo/plesso-carlo-collodi/",
+    "notes": "Via Briuccia 89, immagine ufficiale del plesso Collodi. Corpo bianco su due piani, finestre verdi con sottili frangisole color sabbia e ampia pensilina piana sopra l’ingresso a vetri.",
+    "method": "Web photo",
+    "status": "verified",
+    "image": "https://www.icsdegasperipecoraro.edu.it/wp-content/uploads/2024/04/scuola-collodi-via-briuccia-2.jpg"
   },
   "w680197918": {
     "name": "Ragusa Moleti",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=1094060807771364",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w1378396555": {
     "name": "Umberto I",
-    "status": "verified",
     "url": "https://www.pasch-net.de/de/pasch-schulen/schulportraets/europa/ita/liceo-classico-statale-umberto.html",
-    "notes": "Tre piani beige e cornici bianche",
-    "method": "Image search caption + source title",
-    "title": "Liceo Classico Statale Umberto I Palermo - PASCH-Initiative"
+    "notes": "Fronte giallo con fasce mattone, scritta UMBERTO I, colonnato e bandiere.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://www.pasch-net.de/resources/files/jpg876/liceo-classico-statale-umberto-i-palermo_gebaeude1-formatkey-jpg-w1920.jpg"
   },
   "w31257341": {
     "name": "Scuola Peppino Impastato",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w868087725": {
     "name": "Scuola Media Statale Pietro Palumbo",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=483120306273485",
-    "notes": "Vista stradale da verificare",
     "author": "p8fy9y9fs",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w416871479": {
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "name": "",
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w717123114": {
     "name": "Istituto Comprensivo Statale \"Rita Atria\"",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w1242785918": {
     "name": "Istituto San Francesco d'Assisi",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w682718516": {
     "name": "Scuola Elementare F.P. Perez",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://www.icsperezcalcutta.edu.it/luogo/aule-immersive/",
+    "notes": "Piazza Perez, 1. Facciata ocra con marcapiani chiari, finestre ad arco e cancellata con pilastri.",
+    "method": "Official site",
+    "status": "verified",
+    "image": "https://www.icsperezcalcutta.edu.it/wp-content/uploads/2025/03/scuola-madre-teresa-calcutta_palermo-1280x7202-1-1.jpg"
   },
   "r12466591": {
     "name": "Direzione Didattica II Circolo G. Rodari|Scuola Primaria Statale G. Rodari",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=136547458507196",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w1160944540": {
     "name": "Istituto Comprensivo Statale “Giovanni XXIII – Piazzi”|Scuola elmentare Giovanni XXIII - Trieste",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "r6464816": {
     "name": "Università degli Studi di Palermo|Scienze Matematiche, Fisiche e Naturali",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://www.unipa.it/dipartimenti/matematicaeinformatica/luoghi.html",
+    "notes": "Plesso di matematica nel complesso di via Archirafi. Tre piani ocra, bugnato con aperture ad arco, timpani triangolari e alberi davanti al prospetto. Non verificati gli altri padiglioni.",
+    "method": "Visual review",
+    "status": "verified",
+    "image": "https://www.unipa.it/dipartimenti/matematicaeinformatica/.content/immagini/Foto_Dipartimento/Dove-siamo.png"
   },
   "w681708217": {
     "name": "Scuola Elementare Giovanni Bonanno",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=241475504395220",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "A destra, due piani ocra con grandi finestre in gruppi, cancellata azzurra e albero. Riscontro geografico sul fabbricato, insegna illeggibile.",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w917800463": {
     "name": "Scuola Secondaria di I Grado Pietro Palumbo",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=463790488041436",
-    "notes": "Ingresso da confermare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Ingresso da confermare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w1319906509": {
     "name": "Istituto Comprensivo Arenella Luigi Rizzo",
-    "status": "verified",
     "url": "https://www.mapillary.com/app/?pKey=934769357341936",
-    "notes": "Recinzione verde e palme presso ingresso",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Recinzione verde e palme presso ingresso",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w686392941": {
     "name": "Scuola Elementare Giovanni Pascoli",
-    "status": "verified",
     "url": "https://portalescuola.comune.palermo.it/?p=12774",
-    "notes": "Intonaco pesca, ingresso vetrato con pensilina e tre bandiere",
-    "method": "Image search caption + source title",
-    "secondary": "https://www.mapillary.com/app/?pKey=313590147024768",
-    "title": "Portale Scuola Palermo |   Scuola elementare Pascoli: conclusi i lavori di ristrutturazione. Dopo due anni i bambini tornano nelle loro classi",
-    "match": "Pascoli, via Nettuno, sede indicata nel registro ministeriale"
+    "notes": "Scritta Pascoli sopra porta bianca, corrimano rossi sulla scalinata, mensola ondulata e facciata crema.",
+    "method": "Visual review",
+    "status": "verified",
+    "image": "https://portalescuola.comune.palermo.it/wp-content/uploads/2022/10/Progetto-senza-titolo-11.png"
   },
   "w42412869": {
     "name": "Scuola Media Statale \"Don Lorenzo Milani\"",
-    "status": "candidate",
-    "url": "https://www.mapillary.com/app/?pKey=462661125032987",
-    "notes": "Vista stradale da verificare",
+    "url": "https://www.icmaneriingrassiadonmilani.it/luogo/sede-centrale/",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Passaggio dei Picciotti 3. Prospetto sabbia, finestre a nastro, ingresso arretrato e pilastri chiari.",
+    "method": "Official site",
+    "status": "verified",
+    "image": "https://www.icmaneriingrassiadonmilani.it/wp-content/uploads/2022/06/plesso-don-milani.jpg"
   },
   "w80743059": {
     "name": "Scuola Media Statale G A Cesareo",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w977504739": {
     "name": "Istituto Statale Nautico di Istruzione Superiore \"Gioeni-Trabia\"",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://censimentoarchitetturecontemporanee.cultura.gov.it/scheda-opera?id=3396",
+    "notes": "Corpo bianco allungato con tre fasce finestrate, ingresso su pilastri e loggia sul lato corto.",
+    "method": "Visual review",
+    "status": "verified",
+    "image": "https://censimentoarchitetturecontemporanee.cultura.gov.it/img/2/3/1/7/8/23178.jpg"
   },
   "r7550746": {
     "name": "Ettore Arculeo",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=140205988102788",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w680330255": {
     "name": "Vittorino da Feltre",
-    "status": "verified",
     "url": "https://www.mapillary.com/app/?pKey=518770139489639",
-    "notes": "Intonaco giallo, zoccolo rosso scuro, inferriate verdi",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Intonaco giallo, zoccolo rosso scuro, inferriate verdi",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w80743050": {
     "name": "Scuola Elementare E.Salgari",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w679566166": {
     "name": "Mario Rapisardi",
-    "status": "verified",
     "url": "https://www.mapillary.com/app/?pKey=305109751199178",
-    "notes": "Cantonale in pietra, finestre alte e fasce orizzontali alla base",
     "author": "aborruso",
-    "method": "Mapillary"
+    "notes": "Cantonale in pietra, finestre alte e fasce orizzontali alla base",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w262801280": {
     "name": "Scuola Elementare G. Di Bartolo",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=476068940320102",
-    "notes": "Vista stradale da verificare",
     "author": "chrisbeddow",
-    "method": "Mapillary"
+    "notes": "Corpo a due piani color crema alla destra del Lungomare, cancellata verde, ingresso tra pilastri, parete rocciosa sullo sfondo. Distanza dalla facciata 29 m, scarto angolare 13°.",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w679997030": {
     "name": "Scuola Media Statale Antonio Gramsci",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=852590028657541",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w1242595641": {
     "name": "Istituto Comprensivo \"Francesco Riso\"",
-    "status": "verified",
     "url": "https://palermo.gds.it/articoli/cronaca/2024/09/05/palermo-furto-alla-scuola-orestano-rubati-tablet-e-computer-5efc6f81-73d8-4c90-a275-063870500971/",
-    "notes": "Due piani giallo chiaro e recinzione in metallo",
-    "method": "Image search caption + source title",
-    "title": "Palermo, furto alla scuola Orestano: rubati tablet e computer - Giornale di Sicilia"
+    "notes": "Facciata color pesca, cancellata grigio chiaro su muretto, ingressi arretrati. Vista attribuita al complesso senza cartello leggibile.",
+    "method": "Web photo",
+    "status": "verified",
+    "image": "https://assets.gds.it/2024/09/Orestano-970x485.jpg"
   },
   "w921275727": {
     "name": "Direzione Didattica 1° Circolo Villabate - Mariele Ventre",
-    "status": "verified",
     "url": "https://www.mapillary.com/app/?pKey=543729453289792",
-    "notes": "Corpo bianco, tettoia e cancellata rosse",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Corpo bianco, tettoia e cancellata rosse",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w828461668": {
     "name": "Istituto Statale d'Arte per il Mosaico",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://www.monrealenews.it/scuola/scuole-di-monreale/20112-monreale%2C-scoperta-la-targa-in-mosaico-all%E2%80%99ingresso-del-liceo-artistico-%E2%80%9Cmario-d%E2%80%99aleo%E2%80%9D.html",
+    "notes": "Mosaico sul cancello con caratteri neri e tre motivi giallo rosso blu, muretto bianco e grata nera.",
+    "method": "Visual review",
+    "status": "verified",
+    "image": "https://www.monrealenews.it/images/gallerie/2018/01/scopertura_targa_daleo/0004.JPG"
   },
   "w34350129": {
     "name": "Complesso Aule Nuove - Facoltà di Medicina e Chirurgia",
-    "status": "verified",
     "url": "https://www.centrostudimalpighi.it/post/assegnazione-aule-test-medicina-2019-universit%C3%A0-di-palermo",
-    "notes": "Grande insegna sopra ingresso recintato e facciata beige",
-    "title": "ASSEGNAZIONE AULE TEST MEDICINA 2019 UNIVERSITÀ DI PALERMO",
-    "method": "Image search caption + source title",
-    "match": "Insegna del complesso didattico Medicina e Chirurgia"
+    "notes": "Ingresso con pilastri grigi, inferriata nera e insegna del plesso didattico.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://static.wixstatic.com/media/083a7e_5ff1634db45141e38a9416384089f028~mv2.png/v1/fill/w_742%2Ch_419%2Cal_c%2Clg_1%2Cq_85/083a7e_5ff1634db45141e38a9416384089f028~mv2.png"
   },
   "w919225553": {
     "name": "Raggio di Sole",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w1319906510": {
     "name": "Stella Marina - Scuola Dell' Infanzia Comunale",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w685190121": {
     "name": "Asilo Nido Aquilone",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=313202030198839",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w917845175": {
     "name": "Direzione Didattica 1° Circolo Villabate - Sede centrale",
-    "status": "verified",
     "url": "https://www.mapillary.com/app/?pKey=975330223320767",
-    "notes": "Lesene rosa, inferriate nere e pilastri chiari",
     "author": "p8fy9y9fs",
-    "method": "Mapillary"
+    "notes": "Lesene rosa, inferriate nere e pilastri chiari",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w279324071": {
-    "status": "verified",
+    "name": "",
     "url": "https://www.mapillary.com/app/?pKey=937777007009986",
-    "notes": "Cancello e recinzione rossi, cipressi al margine",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Cancello e recinzione rossi, cipressi al margine",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w918002627": {
     "name": "Direzione Didattica 1° Circolo Villabate - Plesso Andersen",
-    "status": "verified",
     "url": "https://www.mapillary.com/app/?pKey=477105870168473",
-    "notes": "Cancello e serramenti verdi, pareti color crema",
     "author": "p8fy9y9fs",
-    "method": "Mapillary"
+    "notes": "Cancello e serramenti verdi, pareti color crema",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w80920170": {
     "name": "Scuola Elementare E Materna Nino Bixio",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w44335415": {
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "name": "",
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w24818423": {
     "name": "Dipartimento di Informatica e Matematica",
-    "status": "verified",
     "url": "https://www.unipa.it/dipartimenti/matematicaeinformatica/luoghi.html",
-    "notes": "Archi al piano terra e timpani alle finestre superiori",
-    "method": "Image search caption + source title",
-    "title": "Luoghi | Matematica e Informatica | Università degli Studi di Palermo"
+    "notes": "Piano terra bugnato con archi. Finestre con timpani e pilastri chiari.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://www.unipa.it/dipartimenti/matematicaeinformatica/.content/immagini/Foto_Dipartimento/Dove-siamo.png"
   },
   "w31257368": {
     "name": "Istituto comprensivo Manzoni - Impastato scuola dell'infanzia",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=1178537062596229",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w33473313": {
     "name": "Rosolino Pilo",
-    "status": "verified",
     "url": "https://palermo.gds.it/articoli/politica/2023/11/29/scuola-3-mila-firme-contro-la-chiusura-di-17-istituti-nel-palermitano-2424238a-1004-4856-91f9-80e0f486c17d/amp/",
-    "notes": "Facciata in pietra, insegna nera e balcone con tre bandiere",
-    "method": "Image search caption + source title",
-    "title": "Scuola, 3 mila firme raccolte contro la chiusura di 17 istituti a Palermo e provincia - Giornale di Sicilia"
+    "notes": "Scritta ROSOLINO PILO, loggia sopra tre archi e bandiere.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://assets.gds.it/2023/11/scuola-rosolino-pilo_74081455.jpg"
   },
   "w34350126": {
     "name": "Dipartimento di Scienze Stomatologiche \"Pietro Messina\"",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w34350130": {
     "name": "Aula Maurizio Ascoli",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w34350146": {
     "name": "Istituto di Medicina Legale e delle Assicurazioni",
-    "status": "verified",
     "url": "https://palermo.gds.it/articoli/cronaca/2022/01/30/palermo-il-cadavere-scoperto-a-riva-a-romagnolo-verra-effettuata-lautopsia-430d0a14-f472-4b02-880d-c8e3d3c12d71/",
-    "notes": "Fronte giallo chiaro con balconcino sopra ingresso",
-    "method": "Image search caption + source title",
-    "title": "Palermo, il cadavere scoperto a riva a Romagnolo: verrà effettuata l'autopsia - Giornale di Sicilia"
+    "notes": "Scalinata centrale con parapetti, porta verde e prospetto beige a due piani.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://assets.gds.it/2022/01/istituto-di-medicina-legale_34695098-800x800.jpg"
   },
   "w34350152": {
     "name": "Istituto di Scienze Farmacologiche",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w34350153": {
     "name": "Aula Enzo Nesci",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=1649930712924890",
-    "notes": "Vista stradale da verificare",
     "author": "kk4269302",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w34356852": {
     "name": "Edificio 14 - Dipartimento di Architettura",
+    "url": "https://www.unipa.it/Luoghi-00005/",
+    "notes": "Foto aerea ufficiale del complesso, ali articolate con copertura piana chiara e corte parzialmente racchiusa.",
+    "method": "Visual review",
     "status": "verified",
-    "url": "https://www.mapillary.com/app/?pKey=535897340742433",
-    "notes": "Corpo chiaro con fasce vetrate orizzontali",
-    "author": "aborruso",
-    "method": "Mapillary"
+    "image": "https://www.unipa.it/archivio/2017/amministrazione/area5/set41/.content/immagini/S14-C.jpg"
   },
   "w34356856": {
     "name": "Edificio 19 - Polididattico",
-    "status": "candidate",
-    "url": "https://www.mapillary.com/app/?pKey=1727108920804662",
-    "notes": "Vista stradale da verificare",
-    "author": "aborruso",
-    "method": "Mapillary"
+    "url": "https://www.unipa.it/strutture/orientamento/welcome-week-2023/index.html",
+    "notes": "Vetrate a specchio, facciata rossa e due torri curve chiare alla sommità della scala.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://www.unipa.it/strutture/orientamento/.content/immagini/Edificio_19_Unipa.jpg"
   },
   "w34356894": {
     "name": "Edificio 15 - Dipartimenti Scienze Psicologiche, Pedagogiche, dell'Esercizio Fisico e della Formazione - Cultura e società",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://libertadifrequenza.it/notiziario/775-asilo-nido-aziendale-laboratorio-di-lettura-per-i-piccoli.html",
+    "notes": "Grande blocco rosa con griglia di finestre strette e taglio scuro verticale centrale.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://libertadifrequenza.it/images/images/universita/Unipa-viale-delle_Scienze/Edificio15-viale-delle-Scienze.jpg"
   },
   "w42414065": {
     "name": "Scuola Media Inferiore Franchetti",
-    "status": "verified",
     "url": "https://portalescuola.comune.palermo.it/?p=10574",
-    "notes": "Tre piani beige e verdi e cancellata verde",
-    "method": "Image search caption + source title",
-    "title": "Portale Scuola Palermo |   Ristrutturazione scuola Franchetti: terzo bando per trovare locali alternativi nella seconda Circoscrizione"
+    "notes": "Pilastrini rossi, basamento verde, finestre orizzontali e grande albero davanti.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://portalescuola.comune.palermo.it/wp-content/uploads/2021/07/scuola-Farchetti-via-Aosta-2.jpeg"
   },
   "w44331824": {
     "name": "Edificio 4 - Facoltà di Agraria",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://www.ispamed.org/2023/",
+    "notes": "Edificio chiaro a due piani con rivestimento in pietra e ingresso arretrato sotto finestratura continua.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://www.ispamed.org/2023/images/locations/unipa.jpg"
   },
   "w44331834": {
     "name": "Edificio 6 - Dipartimento di Ingegneria",
+    "url": "https://www.unipa.it/dipartimenti/ingegneria/spazi-del-dipartimento/",
+    "notes": "Corpo chiaro con file regolari di finestre tra montanti, murale circolare sulla testata e palme.",
+    "method": "Visual review",
     "status": "verified",
-    "url": "https://www.mapillary.com/app/?pKey=1573802362822172",
-    "notes": "Griglia chiara con finestre a nastro e palma al margine",
-    "author": "aborruso",
-    "method": "Mapillary"
+    "image": "https://www.unipa.it/dipartimenti/ingegneria/.content/immagini/edificio-6.jpg"
   },
   "w44331869": {
     "name": "Edificio 2",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w44331870": {
     "name": "Edificio 3 - Segreterie",
-    "status": "verified",
     "url": "https://www.mapillary.com/app/?pKey=1382581432123045",
-    "notes": "Recinzione verde e fascia chiara sopra il muro in pietra",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Recinzione verde e fascia chiara sopra il muro in pietra",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w44333866": {
     "name": "Edificio 7 - Dipartimento di Ingegneria - presidenza e aule|Aula Savagnone",
-    "status": "verified",
     "url": "https://www.mapillary.com/app/?pKey=321813769278530",
-    "notes": "Volume rosato curvo e nastro scuro vetrato",
     "author": "aborruso",
-    "method": "Mapillary"
+    "notes": "Volume rosato curvo e nastro scuro vetrato",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "r324440": {
     "name": "Edificio 13 - Dipartimento di Scienze Economiche, Aziendali e Statistiche",
-    "status": "verified",
     "url": "https://www.unipa.it/dipartimenti/seas/str/u.o.didattica",
-    "notes": "Lettere bianche su fondo grigio",
-    "method": "Image search caption + source title",
-    "title": "U.O. Didattica e Internazionalizzazione | U.O. Didattica e Internazionalizzazione | Università degli Studi di Palermo"
+    "notes": "Lettere chiare FACOLTÀ DI ECONOMIA sulla parete grigia cieca all’estremità del lungo edificio con numero 13.",
+    "method": "Web photo",
+    "status": "verified",
+    "image": "https://www.unipa.it/dipartimenti/seas/.content/immagini/Orientamento/DipSEAS.png"
   },
   "w44335376": {
     "name": "ESN - Erasmus Student Network",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w44335413": {
     "name": "Edificio 10 - Dipartimento di Ingegneria",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://www.unipa.it/dipartimenti/ingegneria/spazi-del-dipartimento/",
+    "notes": "Ingresso arretrato tra pareti grigie con porta a barre verticali, gradini in pietra e servoscala.",
+    "method": "Visual review",
+    "status": "verified",
+    "image": "https://www.unipa.it/dipartimenti/ingegneria/.content/immagini/edificio-10.jpg"
   },
   "w44335414": {
     "name": "Edificio 9 - Dipartimento di Ingegneria",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://www.unipa.it/dipartimenti/ingegneria/spazi-del-dipartimento/",
+    "notes": "Parete ocra a due ordini di finestre rettangolari, orologio e pensilina su pilastri.",
+    "method": "Visual review",
+    "status": "verified",
+    "image": "https://www.unipa.it/dipartimenti/ingegneria/.content/immagini/edificio-9.jpg"
   },
   "w44335467": {
     "name": "Edificio 12 - Facoltà di Lettere",
-    "status": "candidate",
-    "url": "https://www.mapillary.com/app/?pKey=475593443664942",
-    "notes": "Vista stradale da verificare",
-    "author": "aborruso",
-    "method": "Mapillary"
+    "url": "https://www.unipa.it/dipartimenti/scienzeumanistiche/luoghi.html",
+    "notes": "Edificio 12 nella pagina UniPa, torre rosata con lunghe fasce di finestre e avancorpo basso rosso.",
+    "method": "Visual review",
+    "status": "verified",
+    "image": "https://www.unipa.it/dipartimenti/scienzeumanistiche/.content/immagini/20240314_163816.jpg"
   },
   "r324777": {
     "name": "Edificio 17 - Dipartimenti Scienze e Tecnologie Biologiche, Chimiche e Farmaceutiche (STEBICEF) - Fischia e Chimica \"Emilio Segrè\"",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://www.unipa.it/dipartimenti/stebicef/.content/documenti/Presentazione-PNRR-PCTO-2023-2024-STEBICEF-.pdf#page=5",
+    "notes": "Volume grigio scuro monolitico, grandi tagli verticali vetrati e piazzale a gradoni con fioriere quadrate.",
+    "method": "Visual review",
+    "status": "verified",
+    "image": "https://www.unipa.it/dipartimenti/stebicef/.content/documenti/Presentazione-PNRR-PCTO-2023-2024-STEBICEF-.pdf#page=5"
   },
   "r324778": {
     "name": "Edificio 18 - Dipartimento di Fisica e Chimica \"Emilio Segrè\"",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://www.unipa.it/dipartimenti/difc/luoghi.html",
+    "notes": "Foto aerea del lungo complesso grigio, tre ali con lucernari bianchi, ampia scalinata e vasca a bordo edificio.",
+    "method": "Visual review",
+    "status": "verified",
+    "image": "https://www.unipa.it/dipartimenti/difc/.content/immagini/foto_dip-19.jpg.jpg"
   },
   "w44357925": {
     "name": "Asilo Nido Aziendale",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=276439570884276",
-    "notes": "Vista stradale da verificare",
     "author": "aborruso",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "r324780": {
     "name": "Edificio 16 - Dipartimenti Scienze e Tecnologie Biologiche, Chimiche e Farmaceutiche (STEBICEF) - Scienze della Terra e del Mare (DISTEM)|Consorzio ARCA",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://www.unipa.it/dipartimenti/stebicef/.content/documenti/Presentazione-PNRR-PCTO-2023-2024-STEBICEF-.pdf#page=4",
+    "notes": "Pannelli a coste verticali color grigio rosato, ingresso vetrato e file di piccole aperture quadrate.",
+    "method": "Visual review",
+    "status": "verified",
+    "image": "https://www.unipa.it/dipartimenti/stebicef/.content/documenti/Presentazione-PNRR-PCTO-2023-2024-STEBICEF-.pdf#page=4"
   },
   "w44361780": {
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "name": "",
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w44464142": {
     "name": "Edificio 5 - Scienze Agrarie, Alimentari e Forestali",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w45357540": {
     "name": "Scuola Media Statale Alberico Gentili",
+    "url": "https://www.icsalbericogentilipalermo.edu.it/novita/le-notizie/brochure-istituto-scolastico",
+    "notes": "Brochure ufficiale, plesso A. Gentili in alto a destra. Piano terra terracotta, due piani crema e scritta in facciata.",
+    "method": "Visual review",
     "status": "verified",
-    "url": "https://www.ilgiornale.it/news/palermo/rissa-scuola-organizzata-su-instagram-caos-allalberico-1756211.html",
-    "notes": "Tre piani beige e terracotta e alberature",
-    "method": "Image search caption + source title",
-    "title": "Rissa a scuola organizzata su Instagram: caos all'Alberico Gentili - il Giornale"
+    "image": "https://www.icsalbericogentilipalermo.edu.it/images/allegati/2025/brochure_scuola.jpg"
   },
   "w48849515": {
     "name": "Scuola Materna Maria Santissima Mediatrice",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=589987228645751",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista geolocalizzata alla fine della traversa, edificio chiaro di due piani, finestra a nastro, cancellata e campanile squadrato retrostante. Nessuna insegna leggibile.",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w49271444": {
     "name": "Istituto Trinacria - Scuola Paritaria",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=509193460208122",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "r403340": {
     "name": "Liceo Scientifico Statale \"Benedetto Croce\"",
-    "status": "verified",
     "url": "https://palermo.gds.it/articoli/cronaca/2017/11/21/occupato-il-liceo-benedetto-croce-di-palermo-c505e40b-8f85-44ce-8527-5c1da0430efd/",
-    "notes": "Insegna verde sopra il cancello",
-    "method": "Image search caption + source title",
-    "title": "Studenti in fibrillazione a Palermo: occupato il liceo Croce, protesta anche al Medi - Giornale di Sicilia"
+    "notes": "Insegna verde con nome in lettere gialle su muro ocra, due aste oblique, serranda marrone.",
+    "method": "Web photo",
+    "status": "verified",
+    "image": "https://assets.gds.it/2017/11/liceo-croce-800x800.jpg"
   },
   "w80719909": {
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "name": "",
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w80725585": {
     "name": "Scuola Elementare Guglielmo Oberdan",
-    "status": "verified",
     "url": "https://www.mapillary.com/app/?pKey=375451700471355",
-    "notes": "Persiane rosse e muro basso in pietra",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Persiane rosse e muro basso in pietra",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w81125431": {
     "name": "Raffaello Sanzio",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w81125439": {
     "name": "Raffello Sanzio",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w81131832": {
     "name": "Giovanni Falcone",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=844731636438151",
-    "notes": "Vista stradale da verificare",
     "author": "p8fy9y9fs",
-    "method": "Mapillary"
+    "notes": "A destra, facciata chiara a finestre verticali, palme, recinzione verde su zoccolo bianco. Solo vista parziale del fronte, nome non leggibile.",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w81301701": {
-    "status": "candidate",
+    "name": "",
     "url": "https://www.mapillary.com/app/?pKey=3053047694924218",
-    "notes": "Vista stradale da verificare",
     "author": "mrey",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w81301724": {
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "name": "",
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w81301791": {
     "name": "Dipartimento di Biologia Ambientale e Biodiversità",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=587093969391562",
-    "notes": "Vista stradale da verificare",
     "author": "mrey",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w81301820": {
     "name": "Istituto Maria Santissima del Rosario",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w81304062": {
     "name": "IPSSAR \"Pietro Piazza\"",
-    "status": "verified",
     "url": "https://palermo.repubblica.it/cronaca/2023/04/05/news/lorgoglio_dellistituto_piazza_la_cittascuola_di_2mila_persone_il_liceo_made_in_italy_e_il_nostro-394961552/",
-    "notes": "Rivestimento in pietra, archi simmetrici e ingresso centrale",
-    "method": "Image search caption + source title",
-    "title": "L'orgoglio dell'istituto Piazza, città-scuola di 2mila persone: “Il liceo made in Italy è il nostro\" - la Repubblica"
+    "notes": "Facciata in pietra con campata centrale arcuata, insegna scura sopra ingresso e tre bandiere.",
+    "method": "Visual review",
+    "status": "verified",
+    "image": "https://www.repstatic.it/content/localirep/img/rep-palermo/2023/04/04/202100152-6852864a-b13f-40df-9ddf-19295e6c11e7.jpg"
   },
   "w81370156": {
     "name": "Scuola Primaria Statale \"E. Arculeo\" plesso \"A. Cuscina\"",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=181615070499775",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "r1225160": {
     "name": "Istituto Maria Adelaide",
-    "status": "verified",
     "url": "https://www.mapillary.com/app/?pKey=153424603425389",
-    "notes": "Muratura in pietra ocra a vista e piccole aperture ad arco con grata",
     "author": "p8fy9y9fs",
-    "method": "Mapillary"
+    "notes": "Muratura in pietra ocra a vista e piccole aperture ad arco con grata",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w81388756": {
     "name": "Istituto Comprensivo Lombardo Radice",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=752281038782876",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "A destra, facciata chiara con finestre ad arco a tutto sesto e inferriata scura su muretto. Verificato il fronte sul corso, non il nome del plesso.",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w81943318": {
     "name": "Istituto Comprensivo Pestalozzi-Cavour",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=3271129389657249",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w81977362": {
     "name": "Istituto comprensivo statale Mantegna Bonanno - Plesso Borsellino",
-    "status": "verified",
     "url": "https://www.mapillary.com/app/?pKey=335179067945040",
-    "notes": "Facciata bianca e blu con ingresso sul fronte lungo",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Facciata bianca e blu con ingresso sul fronte lungo",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "r1291641": {
     "name": "Conservatorio della Musica \" Vincenzo Bellini\"",
-    "status": "verified",
     "url": "https://note.com/italiaryoko/n/n2f0f05019781",
-    "notes": "Arco gotico scolpito con modanature a zig zag e rilievo circolare",
-    "title": "パレルモの音楽学院内部を特別訪問｜旅する観光ガイド",
-    "method": "Image search caption + source title",
-    "match": "Portale del Conservatorio Vincenzo Bellini di Palermo"
+    "notes": "Portale a sesto acuto, strombatura lapidea con doppio decoro a zigzag.",
+    "method": "Web photo",
+    "status": "verified"
   },
   "w133636731": {
     "name": "Aula Turchetti",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w155784076": {
-    "status": "candidate",
+    "name": "",
     "url": "https://www.mapillary.com/app/?pKey=163583695855041",
-    "notes": "Vista stradale da verificare",
     "author": "mrey",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "r2776013": {
     "name": "Dipartimento di Giurisprudenza",
-    "status": "candidate",
-    "url": "https://www.mapillary.com/app/?pKey=864880914415302",
-    "notes": "Vista stradale da verificare",
-    "author": "mrey",
-    "method": "Mapillary"
+    "url": "https://palermo.repubblica.it/cronaca/2023/01/05/news/palermo_la_facolta_di_giurisprudenza_ai_primi_posti_in_italia_in_arrivo_fondi_extra_dal_ministero-382181475/",
+    "notes": "Vista dal portico del Dipartimento di Giurisprudenza verso il cortile. Grande arco chiaro su pilastri ocra con nicchie laterali. Il fronte esterno non è visibile.",
+    "method": "Web photo",
+    "status": "candidate"
   },
   "w220261570": {
     "name": "Liceo classico Emanuele Basile|Liceo scientifico Emanuele Basile",
-    "status": "candidate",
-    "url": "https://www.mapillary.com/app/?pKey=465240788116643",
-    "notes": "Vista stradale da verificare",
-    "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "url": "https://www.monrealenews.it/scuola/istruzione/39850-il-liceo-classico-basile-d-aleo-si-apre-a-nuovi-studi-giuridico-economici.html",
+    "notes": "Fronte grigio di tre piani, portico a tutta larghezza e pilastri sottili, piazzale aperto.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://www.monrealenews.it/images/articoli/liceo_basile_grande.jpg"
   },
   "w278475545": {
     "name": "Istituto Sacro Cuore del Verbo Incarnato",
-    "status": "verified",
     "url": "https://www.mapillary.com/app/?pKey=566732178047949",
-    "notes": "Muro di cinta, edificio beige e palma",
     "author": "chrisbeddow",
-    "method": "Mapillary"
+    "notes": "Muro di cinta, edificio beige e palma",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w278475723": {
-    "status": "candidate",
+    "name": "",
     "url": "https://www.mapillary.com/app/?pKey=1475611706396743",
-    "notes": "Vista stradale da verificare",
     "author": "ESTmapper1001",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w278478320": {
     "name": "Liceo linguistico \"Ninni Cassarà\"",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://www.pasch-net.de/de/pasch-schulen/schulportraets/europa/ita/liceo-linguisticio-statale.html",
+    "notes": "Lato lungo color avorio con lesene e avvolgibili marroni, arbusti sul perimetro.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://www.pasch-net.de/resources/files/jpg927/fassade-mit-montepellegrino-formatkey-jpg-w1920.jpg"
   },
   "w278478890": {
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "name": "",
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w278479378": {
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "name": "",
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w278479527": {
     "name": "Istituto Comprensivo Statale “Giovanni XXIII – Piazzi”",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://palermo.gds.it/articoli/cronaca/2022/03/12/palermo-in-omaggio-a-terranova-e-mancuso-un-murales-alla-scuola-piazzi-0878f8b1-1071-4cce-8b78-cf4a14625582/",
+    "notes": "Pensilina con pilastri, palma e grande murale monocromo sul fianco destro.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://assets.gds.it/2022/03/Palermo.Murale-di-Cesare-Terranova-e-Lenin-Mancuso-alla-scuola-De-Amicis._MuralesTerranova6_62110172-800x800.jpg"
   },
   "w278803388": {
-    "status": "candidate",
+    "name": "",
     "url": "https://www.mapillary.com/app/?pKey=1118175645346820",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w278804282": {
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "name": "",
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "r3706708": {
     "name": "Istituto Alberghiero \"Paolo Borsellino\"",
-    "status": "verified",
     "url": "https://guidascuole.zai.net/istituto/PARH01000Q/pborsellino-palermo",
-    "notes": "Facciata rosa e grigio con tre bandiere",
-    "method": "Image search caption + source title",
-    "title": "IST PROF PER I SERVIZI ALBERGHIERI E RISTORAZIONE P.BORSELLINO di PALERMO - professionali - Guidascuole"
+    "notes": "Insegna Paolo Borsellino sotto le bandiere, aggetto grigio del piano basso, fasce rosa e grigie con vetrate a nastro.",
+    "method": "Web photo",
+    "status": "verified",
+    "image": "https://guidascuole.zai.net/immagini/thumbnails/static/1280/1024/files/scuole/PARH01000Q.jpg"
   },
   "w279167992": {
     "name": "I.C.S. Principessa Elena di Napoli",
-    "status": "verified",
     "url": "https://palermo.gds.it/articoli/cronaca/2024/06/30/ladri-in-azione-in-una-scuola-a-palermo-rubato-un-tablet-74505e9c-f5b9-4c6d-91d0-11a9f62fe9f5/",
-    "notes": "Due piani beige, telai verdi e lampioni neri sul giardino",
-    "title": "Ladri in azione in una scuola di Palermo, rubato un tablet - Giornale di Sicilia",
-    "method": "Image search caption + source title",
-    "match": "Nome della scuola e via Giovanni Baviera"
+    "notes": "Due piani, intonaco ocra chiaro e file di finestre con telai verdi.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://assets.gds.it/2024/06/istituto-comprensivo-statale-Principessa-Elena-di-Napoli-in-via-Giovanni-Baviera-970x485.jpg"
   },
   "w279170275": {
     "name": "Liceo De Cosmi",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://unica.istruzione.gov.it/cercalatuascuola/istituti/PAPM02000N/",
+    "notes": "Balconi chiari sovrapposti, parapetti grigio-verdi e bandiere.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://guidascuole.zai.net/immagini/thumbnails/static/1280/1024/files/scuole/PAPM02000N.jpg"
   },
   "w279170289": {
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "name": "",
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w279173336": {
-    "status": "verified",
+    "name": "",
     "url": "https://www.mapillary.com/app/?pKey=780788216139571",
-    "notes": "Edificio grigio chiaro con recinzione blu",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Edificio grigio chiaro con recinzione blu",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w279177808": {
     "name": "Alessandro Manzoni",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=1370100376679821",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w279324067": {
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "name": "",
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w279327050": {
-    "status": "candidate",
+    "name": "",
     "url": "https://www.mapillary.com/app/?pKey=2546369635668793",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w279329114": {
-    "status": "candidate",
+    "name": "",
     "url": "https://www.mapillary.com/app/?pKey=1008945913293423",
-    "notes": "Vista stradale da verificare",
     "author": "aborruso",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w279882529": {
-    "status": "candidate",
+    "name": "",
     "url": "https://www.mapillary.com/app/?pKey=4264802426937203",
-    "notes": "Vista stradale da verificare",
     "author": "mrey",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w279883432": {
     "name": "Istituto Comprensivo Statale ad indirizzo musicale \"Rita Atria\"",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://palermo.gds.it/articoli/cronaca/2024/12/05/palermo-insetti-nella-pasta-a-scuola-scoppia-la-protesta-7eba1620-7021-4889-aeb1-02faf0961c56/",
+    "notes": "Portale su angolo smussato, insegna bianca, fasce orizzontali e parete beige.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://assets.gds.it/2024/12/scuola-Valverde-Palermo.jpeg"
   },
   "w279883512": {
     "name": "Collegio S. Rocco - Facoltà Di Scienze Politiche",
-    "status": "verified",
     "url": "https://libertadifrequenza.it/notizie-principali-homepage/26-notiziario-notizie-principali/447-riapre-l%E2%80%99ex-collegio-san-rocco-restituito-alla-comunit%C3%A0-accademica-lo-storico-edificio-di-via-maqueda-ristrutturati-anche-l%E2%80%99aula-f180-e-l%E2%80%99ex-teatro-gregotti.html",
-    "notes": "Portale con colonne in pietra e sopraluce decorato",
-    "method": "Image search caption + source title",
-    "title": "Riapre l’ex Collegio San Rocco. Restituito alla Comunità accademica lo storico edificio di Via Maqueda. Ristrutturati anche l’aula F180 e l’ex teatro Gregotti"
+    "notes": "Grande portale ad arco con cornice scolpita, oculo e intonaco rosa antico.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://libertadifrequenza.it/images/images/universita/Ingresso_Collegio_San_Rocco.jpg"
   },
   "w279883625": {
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "name": "",
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w279887735": {
     "name": "Accademia Di Belle Arti",
-    "status": "verified",
     "url": "https://palermo.gds.it/articoli/economia/2022/08/15/lavoro-allaccademia-di-belle-arti-di-palermo-tre-bandi-per-nuovi-incarichi-6189aefc-0fd8-458a-9725-79d54a6715f9/",
-    "notes": "Basamento bugnato e lesene in pietra",
-    "method": "Image search caption + source title",
-    "title": "Lavoro all’Accademia di belle arti di Palermo: tre bandi per nuovi incarichi - Giornale di Sicilia"
+    "notes": "Fronte simmetrico chiaro con basamento bugnato, portone ad arco e cornicione aggettante.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://assets.gds.it/2022/08/accademia_bella_arti-800x800.jpg"
   },
   "w280093717": {
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "name": "",
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w280100139": {
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "name": "",
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w280108974": {
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "name": "",
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w521941096": {
     "name": "Scuola dell'infanzia paritaria \"Sacri Cuori\"",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=3029938260628926",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w926581674": {
     "name": "Liceo Classico \"Vittorio Emanuele II\"",
-    "status": "verified",
     "url": "https://palermo.repubblica.it/cronaca/2026/04/15/news/palermo_insegnante_colta_da_malore_muore_in_classe_al_vittorio_emanuele_ii-425285567/",
-    "notes": "Pietra chiara, finestre ad arco e balcone centrale",
-    "method": "Image search caption + source title",
-    "title": "Palermo, insegnante colta da malore muore in classe al Vittorio Emanuele II - la Repubblica"
+    "notes": "Intonaco bianco a bugne, finestre ad arco al piano superiore, balconcino centrale e nome sul coronamento.",
+    "method": "Visual review",
+    "status": "verified",
+    "image": "https://www.repstatic.it/content/localirep/img/rep-palermo/2026/04/15/145056128-bd5e4ee0-f6a0-4104-b8eb-6037d2c28030.jpg"
   },
   "r2090301": {
     "name": "Pensionato San Saverio",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=593497064988701",
-    "notes": "Vista stradale da verificare",
     "author": "mrey",
-    "method": "Mapillary"
+    "notes": "Pensionato San Saverio, fianco sulla sinistra di fronte al murale. Basamento in lastre grigie, grande pensilina scura, finestre rettangolari incassate.",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w1113616187": {
     "name": "Scuola media Francesca Morvillo",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://monrealenews.it/scuola/scuole-di-monreale/10433-scuola-morvillo-martedi-il-via-ai-lavori-della-materna.html",
+    "notes": "Plesso Morvillo di Monreale. Corpo basso crema con finestre protette al piano inferiore, fascia scura in alto, rampa laterale con parapetto continuo.",
+    "method": "Web photo",
+    "status": "verified",
+    "image": "https://monrealenews.it/images/articoli/scuola_morvillo.jpg#"
   },
   "r15682152": {
     "name": "Edificio 8 - Dipartimento di Ingegneria",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://www.unipa.it/dipartimenti/ingegneria",
+    "notes": "Foto del Dipartimento di Ingegneria, corpo centrale bianco con scritta, pilastri verticali scuri sul fronte e ingresso arretrato.",
+    "method": "Web photo",
+    "status": "verified"
   },
   "w1250025258": {
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "name": "",
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w1289136769": {
     "name": "Biblioteca Policentrica Scuola di Medicina e Chirurgia",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "r17671934": {
     "name": "Accademia Delle Scienze Mediche",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w1290303142": {
     "name": "Scuola Media Statale Giuseppe Sileno",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "n267371247": {
     "name": "Liceo Scientifico Albert Einstein (ex III Liceo)",
-    "status": "verified",
     "url": "https://guidascuole.zai.net/istituto/PAPS05000C/albert-einstein-palermo",
-    "notes": "Fronte bianco e grigio a finestre fitte",
-    "method": "Image search caption + source title",
-    "title": "LICEO SCIENTIFICO ALBERT EINSTEIN di PALERMO - licei - Guidascuole"
+    "notes": "Molti piani, serie regolari di finestre chiare e pensilina sottile sul portone.",
+    "method": "Web photo",
+    "status": "verified",
+    "image": "https://guidascuole.zai.net/immagini/thumbnails/static/1280/1024/files/scuole/PAPS05000C.jpg"
   },
   "n268654262": {
     "name": "Liceo Classico Giuseppe Garibaldi",
-    "status": "verified",
     "url": "https://fondoambiente.it/luoghi/liceo-classico-statale-giuseppe-garibaldi?gfp",
-    "notes": "Scalinata e portico su quattro pilastri quadrati",
-    "method": "Image search caption + source title",
-    "title": "LICEO CLASSICO STATALE \"GIUSEPPE GARIBALDI\" | Giornate FAI"
+    "notes": "Fronte visto di lato nella foto ruotata. Pilastri alti, vetrate a maglia scura e recinzione metallica.",
+    "method": "Web photo",
+    "status": "verified",
+    "image": "https://fai-platform.imgix.net/media/sicilia/pa/liceo-classico-statale-giuseppe-garibaldi_241336.jpg"
   },
   "n268654320": {
     "name": "scuola media Giuseppe Garibaldi",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "n268884163": {
     "name": "Ancelle",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=1822481054592633",
-    "notes": "Vista stradale da verificare",
     "author": "aborruso",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n501565226": {
     "name": "Tomaselli",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=272591654595461",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n566661752": {
     "name": "Giuseppe Pitrè;Generale Di Maria",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=939446373470800",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n1798108210": {
     "name": "Scuola Elementare Alessandro Manzoni",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=150784080281543",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n2183854819": {
     "name": "Scuola Leader Baby",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "n3270067506": {
     "name": "Scuola elementare",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=155389406589309",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n3396011667": {
     "name": "Scuola media Dante Alighieri",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "n3928219247": {
     "name": "Scuola Materna Paritaria L'Ippopotamo",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=585630952828916",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n4083288575": {
     "name": "Rettorato Università degli studi di Palermo",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://www.musei.unipa.it/it/siti-di-interesse/complesso-monumentale-dello-steri",
+    "notes": "Foto UniPa del complesso dello Steri. Pareti massicce in pietra chiara, finestre ad arco acuto e cornicione sul corpo alto. Riscontro dell'edificio storico, non del singolo ufficio.",
+    "method": "Web photo",
+    "status": "verified"
   },
   "n5058175339": {
     "name": "Istituo Piccoli Passi - Scuola dell'Infanzia Paritaria",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=800994897490327",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n5092316170": {
     "name": "Centro Studi e Ricerche",
-    "status": "verified",
     "url": "https://www.centrostudiericerche.it/chi-siamo/",
-    "notes": "Striscione sulla formazione professionale sopra la porta",
-    "method": "Image search caption + source title",
-    "title": "Centro Studi E Ricerche"
+    "notes": "Insegna bianca e blu con nome leggibile e logo sopra il portone nero a vetri, manifesti laterali.",
+    "method": "Web photo",
+    "status": "verified",
+    "image": "https://www.centrostudiericerche.it/public/images/chisiamo-1_6319_800x0.jpg"
   },
   "n5109240871": {
     "name": "Titti School 2",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=246504463898818",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n5110761180": {
     "name": "Il Biricoccolo",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "n5229069433": {
     "name": "La bottega delle percussioni",
-    "status": "verified",
     "url": "https://palermo.italiani.it/bottega-delle-percussioni-la-musica-risuonante-in-citta/",
-    "notes": "Vetrina con percussioni in legno",
-    "method": "Image search caption + source title",
-    "title": "Bottega delle Percussioni: la musica risuonante in città - itPalermo"
+    "notes": "Scritta con percussioni in alto, vetrina illuminata con telaio scuro asimmetrico, strumenti esposti.",
+    "method": "Web photo",
+    "status": "verified",
+    "image": "https://cdn-media.italiani.it/site-palermo/sites/59/2022/02/62168033a64d5-62168033a64d8La-Bottega-delle-Percussioni-tra-musica-e-creativita-ph-Angela-Strano.jpg-585x600.jpg"
   },
   "n5285161168": {
     "name": "Il Bosco dei Cento Acri",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=512190183276445",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n6261256265": {
     "name": "Cappuccetto Rosso - Scuola materna paritaria",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=533075344351208",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n6269545634": {
     "name": "Euroform",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=838639017066090",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n7148056391": {
     "name": "Piccole Impronte",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "n7326523530": {
     "name": "Istituto superiore Duca Abruzzi - Libero Grassi",
-    "status": "verified",
     "url": "https://www.linkedin.com/pulse/limportanza-di-essere-libero-dario-cirrincione",
-    "notes": "Due piani beige, porta a vetri e tre bandiere",
-    "method": "Image search caption + source title",
-    "title": "L'importanza di essere Libero"
+    "notes": "Corpo basso e beige, cancellata nera, fila di finestre superiori, bandiere inclinate sopra il portone.",
+    "method": "Web photo",
+    "status": "verified"
   },
   "n8536391425": {
     "name": "Scuola dell'Infanzia Paritaria Marameo",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=481072659678965",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n8536391426": {
     "name": "Associazione Euroform",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=2856948824545927",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n8541086080": {
     "name": "Liceo Ginnasio Statale Francesco Scaduto",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=3936651249749332",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n8548776164": {
     "name": "Scuola Media Statale Antonio Gramsci",
-    "status": "verified",
     "url": "https://www.mapillary.com/app/?pKey=824047278496201",
-    "notes": "Muro alto con barre rosso ruggine",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Muro alto con barre rosso ruggine",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "n8548776165": {
     "name": "Scuola Media Statale Antonio Gramsci",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=930803881085818",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n8551507773": {
     "name": "1,2,3, Libera ... Mente|Piccolo Principe - Scuola dell'Infanzia",
-    "status": "verified",
     "url": "https://www.mapillary.com/app/?pKey=482255806423282",
-    "notes": "Murale con trenino e parete di fondo azzurra",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Murale con trenino e parete di fondo azzurra",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "n8572651513": {
     "name": "Euroform",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=1246874672421968",
-    "notes": "Vista stradale da verificare",
     "author": "p8fy9y9fs",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n8575961817": {
     "name": "a piccoli passi",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=1499279120404290",
-    "notes": "Vista stradale da verificare",
     "author": "p8fy9y9fs",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n8614854559": {
     "name": "Istituto Maria Immacolata - Boccone del Povero",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=2856304034642449",
-    "notes": "Vista stradale da verificare",
     "author": "aborruso",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n8689504097": {
     "name": "Ateneo Musicale",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=1445188302497799",
-    "notes": "Vista stradale da verificare",
     "author": "p8fy9y9fs",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n9177798702": {
     "name": "L'Ippopotamo 2",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=754310328596156",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n9196124041": {
     "name": "Direzione Didattica Statale \"Ragusa Moleti\" plesso \"Sunseri\"",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=384848922690399",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Plesso Sunseri, su via Giuseppe Sunseri. Piano terra con rivestimento bruno, colonne chiare, cornicione continuo e aperture protette sotto i balconi.",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "n9468588580": {
     "name": "Dimensione Bimbo",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=5484521888287393",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n9532175241": {
     "name": "Università eCampus",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "n9991099206": {
     "name": "Liceo Classico Giuseppe Garibali",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "n10076476067": {
     "name": "Praelodium",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "n10125876082": {
     "name": "Scuola Cuore Immacolato di Maria",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=1000871387112954",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n10680585707": {
     "name": "Centro Sperimentale di Cinematografia",
-    "status": "candidate",
-    "url": "https://www.mapillary.com/app/?pKey=164391672162927",
-    "notes": "Vista stradale da verificare",
-    "author": "aborruso",
-    "method": "Mapillary"
+    "url": "https://turismo.comune.palermo.it/palermo-welcome-cantieri-culturali-alla-zisa-dettaglio.php?det=198&id=405&tp=197",
+    "notes": "Foto comunale dei Cantieri Culturali alla Zisa per la sede Sicilia. Corpi bassi color ocra con coperture inclinate e piccole finestre. Si vede il complesso, il singolo ingresso resta da localizzare.",
+    "method": "Web photo",
+    "status": "candidate"
   },
   "n10682946525": {
     "name": "Direzione Didattica Karol Wojtyla",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "n10696691645": {
     "name": "Scuola Primaria \"E. Arculeo\"",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=510898396597590",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n11283974882": {
     "name": "Scuola Immacolata Concezione",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=546347606364343",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n11623185190": {
     "name": "La Primavera di Malala",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "n11624382967": {
     "name": "Scuola Paritaria SS. Crocifisso",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "n11626921606": {
     "name": "Istituto Cardinale G. Guarino",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=750360620543554",
-    "notes": "Vista stradale da verificare",
     "author": "moon4",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "n13272951303": {
     "name": "ICS Boccadifalco Tomasi di Lampedusa - Plesso Emanuela Loi",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "n13283694835": {
     "name": "ICS Michelangelo Buonarroti",
-    "status": "verified",
     "url": "https://palermo.gds.it/articoli/cronaca/2022/10/20/palermo-crolla-il-tetto-in-un-bagno-della-scuola-nessun-ferito-grazie-a-un-bidello-3f91f79e-b302-4c60-97a9-7568e689658e/",
-    "notes": "Cancello rosso tra pilastri in pietra, targa bianca con scritta blu",
-    "method": "Image search caption + source title",
-    "title": "Palermo, crolla il tetto nei bagni della scuola: nessun ferito grazie a un bidello - Giornale di Sicilia"
+    "notes": "Targa rettangolare con nome blu tra due pilastrini chiari, cancello rosso a barre verticali e muretto in pietra.",
+    "method": "Web photo",
+    "status": "verified",
+    "image": "https://assets.gds.it/2022/10/Michelangelo-800x800.jpg"
   },
   "n13473697769": {
     "name": "Convitto Nazionale di Stato \"Giovanni Falcone\"",
-    "status": "candidate",
-    "url": "https://www.mapillary.com/app/?pKey=926943067981582",
-    "notes": "Vista stradale da verificare",
-    "author": "thetornado76",
-    "method": "Mapillary"
+    "url": "https://palermo.gds.it/articoli/cronaca/2023/11/11/crolla-il-controsoffitto-al-convitto-falcone-di-palermo-chiuse-5-aule-7effba80-dbbf-4c4c-ab48-a3f9198317ee/",
+    "notes": "Cortile del Convitto Falcone. Loggiato su tre lati, arcate al piano terra, due ordini di finestre rettangolari su intonaco chiaro e orologio centrale. Non mostra l’ingresso dalla strada.",
+    "method": "Web photo",
+    "status": "verified",
+    "image": "https://assets.gds.it/2023/11/Convitto-970x485-1699716159.jpg"
   },
   "n13605551201": {
     "name": "La Scuola IBI",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "n14168906920": {
     "name": "Liceo Musicale Regina Margherita (plesso Guzzetta)",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "n14331965301": {
     "name": "Liceo Linguistico Statale Ninni Cassarà - Succursale",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w279170099": {
     "name": "CASTELLANA 40|SC.MATERNA VIA CASTELLANA",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "r3712748.0": {
     "name": "PLESSO CASTELLANA",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w81943453": {
     "name": "COMUNALE DI MATTEO",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w280104724": {
     "name": "MARIA SANTISSIMA DEL RIFUGIO",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w279173183": {
     "name": "CRISTO RE|IST.ANC.MISS.CRISTO RE",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w81943457": {
     "name": "CAPITANO BASILE",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=311147620529660",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w81943292": {
     "name": "DIMENSIONE BIMBO 1",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=492807372033719",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w279324425": {
     "name": "ABRACADABRA",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w279323225": {
     "name": "PIO LA TORRE",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=2951321921813234",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w279167125": {
     "name": "CENTRO DIAC. LA NOCE -ISTITUTO VALDESE",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=335947478123064",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w279169399": {
     "name": "FINOCCHIARO APRILE",
-    "status": "candidate",
-    "url": "https://www.mapillary.com/app/?pKey=933346080774780",
-    "notes": "Vista stradale da verificare",
-    "author": "robertoinze",
-    "method": "Mapillary"
+    "url": "https://unica.istruzione.gov.it/cercalatuascuola/istituti/PAPM010003/",
+    "notes": "Corpo rettangolare color crema, finestre in nastro e inferriata, cedro davanti.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://guidascuole.zai.net/immagini/thumbnails/static/1280/1024/files/scuole/PAPM010003.jpg"
   },
   "w279170263": {
     "name": "ALMEYDA - CRISPI|DAMIANI ALMEYDA",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=178996474094791",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w278479057": {
     "name": "STELLA DEL MARE",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w81388783": {
     "name": "TITTI SCHOOL",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=2828848640708095",
-    "notes": "Vista stradale da verificare",
     "author": "robertoinze",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "x43309": {
     "name": "IL GIARDINO DEI PICCOLI BIMBI",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w244848287": {
     "name": "L'INFANZIA DELLA BABY FARM",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=226840512539435",
-    "notes": "Vista stradale da verificare",
     "author": "aborruso",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "r3706655.0": {
     "name": "LICEO ARTISTICO STATALE \" E. CATALANO \"",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://palermo.repubblica.it/cronaca/2025/09/18/news/liceo_artistico_catalano_struttura_fatiscente_i_prof_date_a_noi_l_ex_scuola_occupata-424854369/",
+    "notes": "Volume a due livelli color pesca, finestre in due file orizzontali, fianco quasi cieco, recinzione sottile su cordolo.",
+    "method": "Web photo",
+    "status": "verified",
+    "image": "https://www.repstatic.it/content/localirep/img/rep-palermo/2025/09/18/094207257-be32d6aa-cbb7-488a-8068-ebb1ac987659.jpg#"
   },
   "w278475702": {
     "name": "GIACOMO CUSMANO",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=561833181464126",
-    "notes": "Vista stradale da verificare",
     "author": "aborruso",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w80764318": {
     "name": "PLESSO VIA VILLAGRAZIA110",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w278478995": {
     "name": "IS DUCA ABRUZZI - E. PARETO|ITC. DUCA ABRUZZI- GRASSI|ITCG E TURISMO DUCA ABRUZZI - GRASSI|L.S DUCA ABRUZZI",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w81131901": {
     "name": "PLESSO CESALPINO",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w278803955": {
     "name": "I.C. POLITEAMA -PA",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": "https://palermo.gds.it/articoli/cronaca/2018/06/01/quadro-elettrico-in-fiamme-niente-lezioni-oggi-allistituto-politeama-di-palermo-829c9fee-27e3-43ec-9eb9-e52d59d1eca4/",
+    "notes": "Palazzo chiaro di tre livelli con cornici orizzontali e alberi lungo il prospetto.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://assets.gds.it/2018/06/istituto-comprensivo-politeama-970x485.jpg"
   },
   "w278478849": {
     "name": "ARCADIA BIMBO CLUB",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=168578152201698",
-    "notes": "Vista stradale da verificare",
     "author": "thetornado76",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w278479816": {
     "name": "THOMAS MORE",
-    "status": "candidate",
-    "url": "https://www.mapillary.com/app/?pKey=500286717757180",
-    "notes": "Vista stradale da verificare",
-    "author": "aborruso",
-    "method": "Mapillary"
+    "url": "https://palermo.gds.it/articoli/economia/2025/02/14/la-scuola-thomas-more-accoglie-24-giovani-per-il-servizio-civile-5cc8ebdf-b45e-4b9f-8d92-c79622d2ca37/",
+    "notes": "Persiane marroni, scalinata chiara e cortile verde con striscione blu Thomas More.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://assets.gds.it/2025/02/La-scuola-Thomas-More-in-via-delle-croci-970x485.jpeg"
   },
   "r3706725.0": {
     "name": "MY SCHOOL",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=265000188673299",
-    "notes": "Vista stradale da verificare",
     "author": "aborruso",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w81202227": {
     "name": "SAN GIUSEPPE",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=778495603057766",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w278478814": {
     "name": "C.T. FEDERICO II|FEDERICO II - ARCHIMEDE",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w279881859": {
     "name": "COLLEGIO DI MARIA ALL'OLIVELLA",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w80762349": {
     "name": "I.C. L.PIRANDELLO/B. ULIVIA -PA|I.C. PIRANDELLO/B.UL.-V.ORTIGIA|VIA ORTIGIA 19",
-    "status": "verified",
     "url": "https://palermo.gds.it/articoli/politica/2024/01/24/scuola-a-palermo-riapre-il-plesso-pirandello-di-borgo-ulivia-1d56ec8a-114d-4938-b75a-8848e21a822a/",
-    "notes": "Cancello verde scuro sul muro basso",
-    "method": "Image search caption + source title",
-    "secondary": "https://www.mapillary.com/app/?pKey=3870368396416482",
-    "title": "Scuola, a Palermo riapre il plesso Pirandello di Borgo Ulivia - Giornale di Sicilia",
-    "match": "Pirandello di Borgo Ulivia"
+    "notes": "Cancello verde scuro su muretto in pietra, corpo basso chiaro e pensilina vetrata sopra ingresso rosso.",
+    "method": "Visual review",
+    "status": "verified",
+    "image": "https://assets.gds.it/2024/01/Pirandello-970x485.jpg"
   },
   "r4781753.0": {
     "name": "F. FERRARA|F. FERRARA - SERALE",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w278476410": {
     "name": "LA MASA = LA MASA|LA MASA G.",
-    "status": "verified",
     "url": "https://palermo.repubblica.it/cronaca/2019/06/11/news/palermo_bufera_sulla_maestra_che_ha_strigliato_i_bambini_per_il_regalo_non_fatto-228478586/",
-    "notes": "Edificio angolare beige di tre piani con intitolazione in facciata",
-    "title": "Palermo, bufera sulla maestra che ha strigliato i bambini per il regalo non fatto - la Repubblica",
-    "method": "Image search caption + source title",
-    "match": "Iscrizione Scuola Comunale G. La Masa"
+    "notes": "Scritta SCUOLA GIUSEPPE LA MASA in angolo, cortina beige a tre piani e finestre scure.",
+    "method": "Direct photo",
+    "status": "verified",
+    "image": "https://www.repstatic.it/content/localirep/img/rep-palermo/2019/06/11/012958703-76f8a349-6390-439e-815f-0f205e70689d.jpg"
   },
   "r1223067.0": {
     "name": "BOCCONE SILVIO|I.C. SILVIO BOCCONE -PA",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w80762333": {
     "name": "GLI AMICI DI MADDY",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=470859917527288",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w278479784": {
     "name": "PARRINO",
-    "status": "verified",
     "url": "https://scuolaparrino.it/",
-    "notes": "Cortile con prato artificiale e giochi colorati",
-    "title": "PARRINO",
+    "notes": "Foto di cortile, da verificare. Possibile immagine di repertorio.",
     "method": "Image search caption + source title",
-    "match": "Sito della scuola Parrino"
+    "status": "candidate"
   },
   "r1223247.0": {
     "name": "C.T. ORETO/STAZIONE|I.C. SILVIO BOCCONE - ORETO|ORETO",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=3091795204440242",
-    "notes": "Vista stradale da verificare",
     "author": "p8fy9y9fs",
-    "method": "Mapillary"
+    "notes": "Fronte di via Oreto. Volume chiaro, fascia bassa gialla, piccole finestre quadrate sopra i contenitori stradali e vetrata alta continua. Riscontro dell'edificio, non del portone.",
+    "method": "Mapillary",
+    "status": "verified"
   },
   "w278800247": {
     "name": "MARIA AUSILIATRICE",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w80743176": {
     "name": "L'ARCA DI NOE'",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "r1210960.0": {
     "name": "SANTA MACRINA",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=495606995022166",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w80711094": {
     "name": "CONTE FEDERICO 1 - PRIMARIA",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=195092895774631",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w49706747": {
     "name": "VIALE PICCIOTTI = INGRASSIA",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=2004024469746963",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w338034328": {
     "name": "IL BIRICHINO DUE",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w80688679": {
     "name": "DIAZ VECCHIO|MAREDOLCE TORRELUNGA",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=508478743655930",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w80721327": {
     "name": "G. CORRAO - INFANZIA",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w80920562": {
     "name": "N. BIXIO - INFANZIA",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   },
   "w80632980": {
     "name": "NATOLI",
-    "status": "candidate",
     "url": "https://www.mapillary.com/app/?pKey=319073009666457",
-    "notes": "Vista stradale da verificare",
     "author": "roberto_inzerillo",
-    "method": "Mapillary"
+    "notes": "Vista stradale da verificare",
+    "method": "Mapillary",
+    "status": "candidate"
   },
   "w80819941": {
     "name": "ILARIA ALPI - PRIMARIA",
-    "status": "missing",
-    "notes": "Nessuna vista utilizzabile"
+    "url": null,
+    "notes": "Nessuna vista utilizzabile",
+    "status": "missing"
   }
 }
