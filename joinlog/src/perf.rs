@@ -144,6 +144,7 @@ fn valid(v: &Value) -> bool {
                 && obj.iter().all(|(k, a)| {
                     COMMON.contains(&k.as_str())
                         || ["kind", "x", "z", "mode", "age"].contains(&k.as_str())
+                        || (k == "queueBusy" && v["kind"] == "random" && v.get("gpuMs").is_none() && range(a, 0, 1))
                         || (MEASURES.contains(&k.as_str())
                             && a.as_f64().is_some_and(|n| (0.0..=2e9).contains(&n)))
                 })
@@ -256,7 +257,7 @@ mod tests {
     fn inline_contract() {
         let mut probe = event("probe");
         for (k, a) in json!({"kind":"random","x":1,"z":-5,"mode":0,"age":0,"gap":32,
-            "geometry":1,"vegetation":0.2,"hud":0.1,"shadow":2,"cockpit":0.3,"fx":0})
+            "queueBusy":1,"geometry":1,"vegetation":0.2,"hud":0.1,"shadow":2,"cockpit":0.3,"fx":0})
         .as_object()
         .unwrap()
         {
@@ -330,6 +331,18 @@ mod tests {
         {
             v[k] = a.clone();
         }
+        assert!(valid(&v));
+        v["queueBusy"] = json!(1);
+        assert!(!valid(&v)); // stalls aren't the random baseline
+        v["kind"] = json!("random");
+        assert!(valid(&v));
+        v["queueBusy"] = json!(2);
+        assert!(!valid(&v));
+        v["queueBusy"] = json!(0);
+        assert!(valid(&v));
+        v["gpuMs"] = json!(5);
+        assert!(!valid(&v)); // a fence observation never replaces a timer result
+        v.as_object_mut().unwrap().remove("queueBusy");
         assert!(valid(&v));
         v["sample"] = json!(0);
         assert!(!valid(&v));
