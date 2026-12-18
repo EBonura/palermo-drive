@@ -418,7 +418,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
         const sub = s.markup
           ? (li() ? 'All items' : 'Tutti i prodotti') + ' · +'+s.markup+'% · 24h'
           : [hours,...s.items.map(id => GOODS[id].name)].filter(Boolean).join(' · ');
-        things.push({kind:'thing', icon:'spisa', x:s.x, z:s.z, name:s.name, sub});
+        things.push({kind:'thing', icon:'spisa', mall:s.id.startsWith('mall:') && s.id.endsWith(':0'), x:s.x, z:s.z, name:s.name, sub});
       }
     }
   }
@@ -429,6 +429,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
       const x = sx(t.x), y = sy(t.z); if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
       if (sel && sel.kind === 'thing' && sel.x === t.x && sel.z === t.z) continue;   // the chosen one hops on its own canvas (drawSel)
       drawIcon(g, t.icon, x, y, r, { found: t.found });
+      if (t.mall && k>.055) text(t.name,x,y+r+10,14);
     }
   }
   function pickThing(px, py, thr) {

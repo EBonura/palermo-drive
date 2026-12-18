@@ -1,3 +1,4 @@
+import { FOOD_DOORS } from './food-doors.js';
 // Stable sale points also used by the map. Use the hunts' snapped streets,
 // since many original OSM food pins lie inside a building or courtyard.
 import { pubServing } from '../core/night-hours.js';
@@ -66,7 +67,16 @@ export function salePoints(proj) {
   const pos = p => proj(p.lat,p.lon);
   for (const p of FOOD_PLACES) {
     const items = special[p.id] || stock[p.item];
-    add('food:'+p.id,p.name,items,SNAP['food:'+p.id]);
+    const front=FOOD_DOORS[p.id];
+    if (!front) add('food:'+p.id,p.name,items,SNAP['food:'+p.id]);
+    else {
+      const [x,z,nx,nz,w]=front;
+      const offset=p.id==='rocky'?1:1.8;
+      const side=p.id==='rocky'?1.42:w*.28;
+      add('food:'+p.id,p.name,items,[x+offset*nx,z+offset*nz],{
+        front:p.id, badgeOffset:[nz*side,1.76,-nx*side],
+      });
+    }
   }
   for (const p of PUBS) {
     const items = ['forst','ceres'];

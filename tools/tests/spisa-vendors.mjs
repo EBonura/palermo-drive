@@ -1,3 +1,5 @@
+import { FOOD_DOORS } from '../../src/spisa/food-doors.js';
+import { FOOD_PLACES } from '../../src/events/event-places.js';
 import assert from 'node:assert/strict';
 import { salePoints, nearbyShop, besideSeller } from '../../src/spisa/shops.js';
 import { ITEMS } from '../../src/spisa/items.js';
@@ -7,6 +9,11 @@ const kx=Math.cos(38.11572*Math.PI/180)*111320;
 const shops=salePoints((lat,lon)=>[(lon-13.36126)*kx,-(lat-38.11572)*110540]);
 for (const [key,count] of [['forum',2],['conca',4],['torre',3]])
   assert.equal(shops.filter(s=>s.id.startsWith('mall:'+key+':')).length,count);
+assert.deepEqual(Object.keys(FOOD_DOORS).sort(),FOOD_PLACES.filter(p=>p.real).map(p=>p.id).sort());
+for (const [id,[x,z,nx,nz]] of Object.entries(FOOD_DOORS)) {
+  assert.ok(Math.abs(Math.hypot(nx,nz)-1)<.001);
+  assert.equal(nearbyShop(shops,[],x+nx,z+nz,false)?.id,'food:'+id);
+}
 const stock=new Set();
 const night=inNightHours(19), day=inNightHours(4);
 assert.equal(new Set(shops.map(s=>s.id)).size,shops.length);

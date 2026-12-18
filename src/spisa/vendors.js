@@ -1,3 +1,4 @@
+import { foodFronts } from './food-fronts.js';
 import * as THREE from 'three';
 import { proj } from '../core/core.js';
 import { drawIcon } from '../ui/map-icons.js';
@@ -59,6 +60,7 @@ export function createVendors({scene,groundY,traffic,car}) {
   map.colorSpace=THREE.SRGBColorSpace;
   const badge=new THREE.SpriteMaterial({map,toneMapped:false,depthWrite:false});
   const material=new THREE.MeshLambertMaterial({vertexColors:true});
+  const frontFor=foodFronts();
   const shapes=new Map(), visible=new Map();
   const nearby=[]; // Open shops for the two driving maps, refreshed with the signs.
   // Fixed counters occupy the prefix. Reuse the moving markers and refresh
@@ -95,7 +97,7 @@ export function createVendors({scene,groundY,traffic,car}) {
       let group=visible.get(v);
       const closed=!shopOpen(v,night,hour);
       if(!closed && d<=100**2) nearby.push(v);
-      if(closed || d>(v.cart ? 180**2 : 42**2)) {
+      if(closed || d>(v.cart || v.front ? 180**2 : 42**2)) {
         if(group) {scene.remove(group);visible.delete(v);}
         continue;
       }
@@ -105,8 +107,9 @@ export function createVendors({scene,groundY,traffic,car}) {
         const sign=new THREE.Sprite(badge);
         if(v.badgeOffset) sign.position.set(...v.badgeOffset);
         else sign.position.y=v.cart?2.94:2.65;
-        sign.scale.setScalar(1.15);
+        sign.scale.setScalar(v.front ? .78 :1.15);
         group.add(sign);
+        if(v.front) group.add(frontFor(v.front,v.x,v.z));
         if(v.cart) {
           const wine=v.items.includes('vinu');
           if(!shapes.has(wine)) shapes.set(wine,buildCart(wine));
