@@ -45,6 +45,7 @@ function routeDirection(route, car) {
     prevX = dx; prevZ = dz;
     distance += length; x = nx; z = nz;
   }
+  if (route.tail) return { kind: 'straight', distance };
   return { kind: 'arrival', distance };
 }
 
@@ -266,6 +267,16 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     }
     ctx.strokeStyle = '#120a0e'; ctx.lineWidth = 7; ctx.stroke();
     ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.stroke();
+    if (route.tail) {
+      const dx = (route.tail.x - car.x) * k, dz = (route.tail.z - car.z) * k;
+      ctx.save();
+      ctx.beginPath(); ctx.moveTo(px, py);
+      ctx.lineTo(cx + dx * ca - dz * sa, cy + dx * sa + dz * ca);
+      ctx.setLineDash([6, 8]);
+      ctx.strokeStyle = '#120a0e'; ctx.lineWidth = 5; ctx.stroke();
+      ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function paintArrow(ctx, x, y) {
@@ -311,6 +322,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
   function sameAsDrawn(note) {
     n = 0; same = true; noting = note;
     put(car.x); put(car.z); put(viewTh()); put(zoom); put(paintStamp); put(stats.dead); put(landPath);
+    put(pinRoute.tail?.x); put(pinRoute.tail?.z);
     put(mapRoute.direct); put(followRoute.direct); put(pinRoute.direct);
     put(mapRoute.length); put(mapRoute.i0 || 0); put(mapRoute.px); put(mapRoute.pz); put(followRoute.length); put(followRoute.i0 || 0); put(followRoute.px); put(followRoute.pz); put(pinRoute.length); put(pinRoute.i0 || 0); put(pinRoute.px); put(pinRoute.pz);
     let rs = 0; for (let i = 0; i < mapRoute.length; i++) rs += (mapRoute[i][0] * 0.37 + mapRoute[i][1] * 0.11) * (i + 1);

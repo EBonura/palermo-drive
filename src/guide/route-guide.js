@@ -79,7 +79,7 @@ function at(o, s, out) {
   return out;
 }
 
-export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffic.graph (or nothing: then the route is never recalculated)
+export function createGuide({ car, mapRoute, graph, pin = false }) {   // graph: () => traffic.graph (or nothing: then the route is never recalculated)
   navGraph();   // the city-wide graph starts downloading now (about 430 KB), so the first route of the drive is already a whole one
   const R = mk(), B = mk();            // R: the route followed now; B: the baked route it came from (null for guide.to)
   let mode = 0, fixed = false, rIsB = false, dest = null, bS = 0, bMax = 0;
@@ -91,6 +91,9 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
   // across frames, including while the landing tile is still loading.
   const line = [0, 0, 0, 0], origin = [0, 0], target = [0, 0];
   const direct = () => R.pts === line;
+  // A pin beyond the last road has a separate straight-line approach.
+  // Keep it out of the road polyline so the driver never snaps to it.
+  let approach = null, waitingForCity = false;
   function directLine() {
     if (!direct()) {
       reset();
@@ -100,7 +103,7 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
       mapRoute.length = 0;
       mapRoute.push(origin, target);
       mapRoute.i0 = 1;
-      mapRoute.direct = true;
+      mapRoute.direct = true; mapRoute.tail = null;
     }
     line[0] = origin[0] = mapRoute.px = car.x;
     line[1] = origin[1] = mapRoute.pz = car.z;
@@ -110,12 +113,14 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
   }
   function fillMap() {
     mapRoute.direct = false;
+    mapRoute.tail = null;
     mapRoute.length = 0;
     const p = R.pts; for (let i = 0; i < p.length; i += 2) mapRoute.push([p[i], p[i + 1]]);
     mapRoute.i0 = 1; mapRoute.px = p[0]; mapRoute.pz = p[1];
   }
   function reset() { offT = awayN = awayT = wrongT = turnT = parT = 0; lastOff = 0; since = 0; }
   function off() {
+    approach = mapRoute.tail = null;
     R.pts = B.pts = null; mode = 0; fixed = false; rIsB = false; dest = null; bS = bMax = 0; nextTry = 0;
     mapRoute.length = 0; mapRoute.direct = false; mapRoute.i0 = 0; reset();
   }
@@ -136,6 +141,16 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
   // ---- the new route
   function install(pts, kind) {
     setPts(R, pts); rIsB = false; fillMap(); reset(); hold = clk + (kind === 'nav' ? GUIDE.NAV_HOLD : GUIDE.HOLD); st.kind = kind;
+    waitingForCity = kind === 'toward' && !navGraph();
+    approach = null;
+    if (pin) {
+      const x = pts[pts.length - 2], z = pts[pts.length - 1];
+      const gap = Math.hypot(x - dest.x, z - dest.z);
+      if (gap > 2) {
+        mapRoute.tail = dest;
+        if (kind === 'nav') approach = { x, z, gap };
+      }
+    }
     scanAround(R, car.x, car.z, -1); R.s0 = SC.s; R.d = SC.d;
   }
   function candidates(sFrom, g) {   // points of the rest of the baked route on loaded tiles: [x, z, time left from there] into tg, their arc lengths into ts
@@ -160,10 +175,14 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
     const t0 = performance.now(); let res = null, kind = '';
     st.reason = why;
     if (dest && navGraph()) {   // the whole city: straight to the place
-      const r = navRoute(car.x, car.z, hx, hz, dest.x, dest.z);
+      const r = navRoute(car.x, car.z, hx, hz, dest.x, dest.z, { pin });
       if (r && r.pts.length >= 4) {
         const p = r.pts, ex = dest.x - p[p.length - 2], ez = dest.z - p[p.length - 1], far = ex * ex + ez * ez;
-        if (far < GUIDE.NAV_FAR * GUIDE.NAV_FAR) { if (far > 4) p.push(dest.x, dest.z); res = { pts: p, cost: r.secs }; kind = 'nav'; opt.expanded = r.expanded; }
+        const close = far < GUIDE.NAV_FAR * GUIDE.NAV_FAR;
+        if (close || pin) {
+          if (close && far > 4) p.push(dest.x, dest.z);
+          res = { pts: p, cost: r.secs }; kind = 'nav'; opt.expanded = r.expanded;
+        }
       }
     }
     if (!res && (!g || !g.plan)) { nextTry = clk + GUIDE.RETRY; st.fails++; st.why = 'no graph'; return false; }
@@ -224,10 +243,18 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
   // ---- every frame
   function update(dt, movingTarget) {
     clk += dt; since += dt;
+    if (approach && car.flying) approach = null;
+    if (approach && !direct() && Math.hypot(car.x - approach.x, car.z - approach.z) < 25) directLine();
     if (dest && !fixed && (car.flying || direct())) {
       if (movingTarget) { dest.x = movingTarget.x; dest.z = movingTarget.z; }
       directLine();
       if (dest.offRoad) return;
+      if (approach) {
+        // Stay on the final bearing, but resume roads if we drive away.
+        if (R.len <= approach.gap + 45) return;
+        approach = null;
+        nextTry = clk;
+      }
       if (car.flying) { nextTry = clk; return; }
       if (clk < nextTry || !replan('resume')) return;
     }
@@ -240,7 +267,13 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
       else { scan(B, car.x, car.z, Math.max(0, B.cursor - 6), Math.min(B.cum.length - 1, B.cursor + 40), bMax - 80); if (SC.d < 30) { B.cursor = SC.i; bS = SC.s; if (bS > bMax) bMax = bS; } }
     }
     if (fixed || !graph) return;
-    if (mode === 2 && st.kind === 'toward' && since >= GUIDE.TOWARD) { replan('toward'); return; }   // only part of the way so far: the next part, now that the lapa has moved on
+    if (mode === 2 && st.kind === 'toward') {
+      const end = R.len - R.s0 < 40;
+      if (clk >= nextTry && (since >= GUIDE.TOWARD || (end && since >= GUIDE.RATE) || (waitingForCity && navGraph()))) {
+        if (!replan('toward') && end) directLine();
+        return;
+      }
+    }   // only part of the way so far: the next part, now that the lapa has moved on
     const sp = Math.hypot(car.vx, car.vz), arriving = R.len - R.s0 < 30 && Math.hypot(car.x - dest.x, car.z - dest.z) < 30;
     if (car.flying || (car.wet || 0) > 0.3 || arriving) { offT = awayN = wrongT = 0; return; }
     // 1. far from the route for a while
@@ -273,6 +306,7 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
   // metres still to drive to (x, z), for the mission cards: along the route when it ends there (so a card and the turn sign say the same), else in a straight line
   function left(x, z) {
     if (direct() || (car.flying && !fixed)) return Math.hypot(x - car.x, z - car.z);
+    if (approach) return Math.max(0, R.len - R.s0) + approach.gap;
     const p = R.pts, n = p ? p.length : 0;
     return n && Math.hypot(p[n - 2] - x, p[n - 1] - z) < GUIDE.NAV_FAR ? Math.max(0, R.len - R.s0) : Math.hypot(x - car.x, z - car.z);
   }

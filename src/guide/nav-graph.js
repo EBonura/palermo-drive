@@ -137,7 +137,11 @@ const S = {}, D = {}, d1 = [0, 0], d2 = [0, 0];
 export function navRoute(x, z, hx, hz, tx, tz, opts = {}) {
   const g = G; if (!g) return null;
   if (!snap(g, x, z, SNAP_CAR, S) && !snap(g, x, z, SNAP_CAR * 3, S)) return null;   // the car is placed on the nearest road of the game, which may be a square or a lane the routing graph leaves out
-  const DC = snapMany(g, tx, tz, SNAP_DEST, 6); if (!DC.length) return null;
+  let DC = snapMany(g, tx, tz, SNAP_DEST, 6);
+  // Free pins can be on the beach, a pier or a trail. Only expand the
+  // destination lookup on a miss, never the road under the driver.
+  if (!DC.length && opts.pin) DC = snapMany(g, tx, tz, 1000, 6);
+  if (!DC.length) return null;
   D.x = tx; D.z = tz;
   const d0 = DC[0].d, hSlack = DC[DC.length - 1].d;
   const st = ++g.stamp, dist = g.dist, prevE = g.prevE, prevD = g.prevD, seen = g.seen, heap = g.heap, hv = g.hv; heap.length = hv.length = 0;

@@ -10,7 +10,7 @@
 //   pin.set(x, z, name)   drop (or move) the pin; no way yet           pin.go(x, z, name)   drop it there and turn the way on
 //   pin.drive()           turn the way on to the pin there is          pin.clear()          remove the pin (and its way)
 //   pin.get()             { x, z, name, on } | null                    pin.update(dt)       every frame of play
-import { createGuide } from './route-guide.js';
+import { createGuide, GUIDE } from './route-guide.js';
 import { navGraph, navRoute } from './nav-graph.js';
 import { toast } from '../city/danger.js';
 
@@ -24,7 +24,7 @@ const li = () => (document.documentElement.lang === 'en' ? 1 : 0);
 const km = m => m >= 950 ? (m / 1000).toFixed(1).replace('.', li() ? '.' : ',') + ' km' : Math.max(10, Math.round(m / 10) * 10) + ' m';
 
 export function createMapPin({ car, traffic, missions, pinRoute, mapRoute, mapMarkers, host }) {
-  const guide = createGuide({ car, mapRoute: pinRoute, graph: () => traffic && traffic.graph });
+  const guide = createGuide({ car, mapRoute: pinRoute, pin: true, graph: () => traffic && traffic.graph });
   let pin = null, held = false, chipT = 0;
   const marker = { x: 0, z: 0, icon: 'waypoint', size: 6 };
 
@@ -65,8 +65,12 @@ export function createMapPin({ car, traffic, missions, pinRoute, mapRoute, mapMa
   function preview(x, z) {
     if (car.flying) return [car.x, car.z, x, z];
     if (!navGraph()) return null;
-    const r = navRoute(car.x, car.z, Math.sin(car.th), Math.cos(car.th), x, z);
-    return r && r.pts.length >= 4 ? r.pts : null;
+    const r = navRoute(car.x, car.z, Math.sin(car.th), Math.cos(car.th), x, z, { pin: true });
+    if (!r || r.pts.length < 4) return null;
+    const p = r.pts, gap = Math.hypot(p[p.length-2] - x, p[p.length-1] - z);
+    if (gap >= GUIDE.NAV_FAR) p.tail = { x, z };
+    else if (gap > 2) p.push(x,z);
+    return p;
   }
 
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Number.isFinite(s.x) && Number.isFinite(s.z)) { pin = { x: s.x, z: s.z, name: String(s.name || '').slice(0, 60), on: !!s.on }; if (pin.on) { held = true; } sync(); } } catch (e) { /* a broken value: no pin */ }

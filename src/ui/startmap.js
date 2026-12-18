@@ -277,6 +277,16 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     }
     g.lineWidth = 8 / k; g.strokeStyle = '#1a0e14'; g.stroke();
     g.lineWidth = 4.5 / k; g.strokeStyle = '#ffc93c'; g.stroke();
+    const tail = (preview || r).tail;
+    if (tail) {
+      const last = preview ? preview.slice(-2) : r[r.length - 1];
+      g.save();
+      g.beginPath(); g.moveTo(last[0], last[1]); g.lineTo(tail.x, tail.z);
+      g.setLineDash([6 / k, 8 / k]);
+      g.lineWidth = 5 / k; g.strokeStyle = '#1a0e14'; g.stroke();
+      g.lineWidth = 3 / k; g.strokeStyle = '#ffc93c'; g.stroke();
+      g.restore();
+    }
   }
   function drawRoads(tier, cas, fill, wM, minPx) {
     const m = roads[tier]; if (!m) return;
@@ -545,6 +555,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     // the player's own pin: the way there first and Lassa u puntu (no jump: the owner, 6 Dec 2026); on the start screen the jump alone
     preview = game ? pin.preview(sel.x, sel.z) : null;
     let len = 0; if (preview) for (let i = 2; i < preview.length; i += 2) len += Math.hypot(preview[i] - preview[i - 2], preview[i + 1] - preview[i - 1]);
+    if (preview?.tail) len += Math.hypot(preview.at(-2) - preview.tail.x, preview.at(-1) - preview.tail.z);
     const car = game && getCar(), far = preview ? len : car ? Math.hypot(sel.x - car.x, sel.z - car.z) : 0;
     popT.textContent = sel.name;
     popS.textContent = mine ? L.mine[li()] + (far ? ' · ' + fmtKm(far) : '') : sel.sub;
