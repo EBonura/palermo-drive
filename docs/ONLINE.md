@@ -276,6 +276,19 @@ A slap also lands on another player's car (within about 3.5 m of the car's middl
 | Release gate | Test physical phones together on different networks before production. |
 
 <details>
+<summary>Staging sender pacing, visibility and shared actors</summary>
+
+A settled v3 player repeats the stop after four seconds and can then wait ten seconds between poses, or 24 seconds alone. The relay refreshes quiet observers when other players arrive and forwards the final moving-to-parked transition immediately within the draw radius. Control changes and contact wake a sender. A parked player still checks for nearby repairs every four seconds. Actual sends depend on the street around the player.
+
+A predictable straight drive can use a 1.25 s refresh if position error stays within 10 cm after the first second and speed and heading remain close. The relay can lower cadence for slow ground pairs at 100–150 m or 200–350 m behind wide building cover. The fastest observer wins. The hints never remove a player or block an impact. Rebuild the relay mask with `node tools/online/bake-blocks.mjs` after building footprint changes.
+
+Trains and trams follow the shared clock. A blocked tram can lag by up to two seconds. Nearby players can repair missed braking and pedestrian landings. Loose props use a quantised edge match. Mission fences and market stalls stay local. Up to two nearby pursuing road vehicles can ride spare timing slots per pose. Replicas expire after 1.65 s without a sample and may disappear when the driver stops sending. They cannot issue fines, cause collisions or change wanted levels. Boats and helicopters stay local.
+
+The staging performance batch includes deltas for physical messages, combined frames, prediction checks, corrections, accumulated error in centimetres and sleeping milliseconds. Prediction error is measured by the sender against its prediction, separate from observed cross-client drift. Compare client-side totals with the relay's ingress, which also counts other traffic.
+
+</details>
+
+<details>
 <summary>Clock, drift and bandwidth limits</summary>
 
 The v3 street capability enables relay time on handshake and periodic echoes of player state. The monotonic clock rejects slow samples, eases small changes at up to 1% and resets after a major discontinuity. Sampling paths from time prevents accumulated integration error. Shared traffic signals and bounded braking delays limit queue divergence. Within 55 m the lowest nearby handle can send timing corrections for up to three cars every 750 ms when an update has room.
@@ -291,6 +304,8 @@ Run the street, vendor, roster, traffic and pedestrian Node tests and the relay 
 
 ```sh
 tools/release/withbrowser.sh node tools/online/shared-street.mjs --root dist-stg --stg 1
+tools/release/withbrowser.sh node tools/online/send-rate.mjs --root dist-stg
+cargo run --release --locked --manifest-path relay-worker/hubbench/Cargo.toml --bin streets
 ```
 
 The test compares a desktop and throttled phone profile, checks impacts and theft, changes one wall clock by five minutes and stalls its event loop. The p95 limits are 3 m for cars and 1.5 m for walkers. Clock simulation is separate from browser measurements.

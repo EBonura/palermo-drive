@@ -1,0 +1,30 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {pursuitFeed} from '../../src/online/pursuit.js';
+import {streetEvents} from '../../src/online/street-events.js';
+
+test('bounded pursuit samples use only ordinary updates and expire',()=>{
+  const car={x:-2050,z:4096}, p={...car,shown:true,lastRx:0,handle:2};
+  const pursuits=pursuitFeed({polizia:{colObjs:[[{}]]}});
+  const vehicles=[1,2,3].map(id=>({x:car.x+id,z:car.z+10,name:'polizia',v:15,h:0,cop:{id,pursue:true}}));
+  const traffic={vehicles,pursuits,chasing:()=>true};
+  const e=streetEvents({traffic,car,others:new Map([[2,p]]),active:()=>true,handle:()=>1});
+  e.enable(true);
+  assert.equal(e.pack(100,true).length,0);
+  const b=e.pack(100);
+  assert.equal(b.length,16);
+  e.sent(b,100,false);
+  assert.ok(e.receive(p,b,120));
+  assert.equal(pursuits.cars.length,2);
+  assert.equal(pursuits.cars[0].x,car.x+1);
+  assert.equal(pursuits.cars[0].z,car.z+10);
+  assert.equal(e.pack(160),null);
+  const fx={add(){}};
+  pursuits.step(200,.08,fx,()=>0);
+  assert.ok(pursuits.cars[0].z>car.z+10);
+  pursuits.step(2000,.1,fx,()=>0);
+  assert.equal(pursuits.cars.length,0);
+  assert.equal(pursuits.receive({...p,x:car.x+300},2001,new DataView(b.buffer,b.byteOffset),0,0),false);
+  b[7]=255;
+  assert.equal(pursuits.receive(p,2001,new DataView(b.buffer,b.byteOffset),0,0),false);
+});

@@ -35,6 +35,7 @@ All frames are binary, little endian, first byte is the type. A text frame close
 | 4 SAY | `[4][phrase u8]` | A phrase for the players near. |
 | 5 TO | `[5][handle u16][direct]` | A direct message for one player. |
 | 8 STREET_STATE | `[8][state][impact × 0..4]` | v3 after CAPS bit 2. Sending the same player state with an empty suffix opts into receiving nearby hits. |
+| 9 BUNDLE | `[9]([length u8][frame]) × 2..4` | v3 after CAPS bit 3. Up to 96 bytes total. Only types 2–8, validated before dispatch. Every inner frame still pays its ordinary rate and address budget. |
 
 ## Relay to client
 

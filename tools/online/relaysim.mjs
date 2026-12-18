@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const POS_UNITS = 20, POS_MID = 1 << 19, WORLD = 20000;
 const MAX_FRAME = 96, MAX_NAME_BYTES = 64;
-const C = { HELLO: 1, INFO: 2, STATE: 3, SAY: 4, TO: 5, STREET_STATE: 8 }, S = { WELCOME: 1, ENTER: 2, LEAVE: 3, STATE: 4, SAY: 5, TO: 6, ONLINE: 7 };
+const C = { HELLO: 1, INFO: 2, STATE: 3, SAY: 4, TO: 5, ROSTER: 6, STREET_STATE: 8 }, S = { WELCOME: 1, ENTER: 2, LEAVE: 3, STATE: 4, SAY: 5, TO: 6, ONLINE: 7 };
 const bucketOf = (rate, burst) => ({ rate, burst, tokens: burst, t: Date.now() });
 const take = (b, now = Date.now()) => { b.tokens = Math.min(b.burst, b.tokens + (now - b.t) * b.rate / 1000); b.t = now; if (b.tokens < 1) return false; b.tokens--; return true; };
 
@@ -130,6 +130,22 @@ export function startRelaySim({ port = 0, origins = [], maxConns = 300, perAddre
         const now = Date.now(); if (now - c.infoT < 2000) { counters.rateDropped++; return true; } c.infoT = now;
         c.info = b.slice(1);
         for (const r of conns.values()) if (r.set.has(c.handle)) send(r, enter(c));
+        return true;
+      }
+      case C.ROSTER: {
+        if (!c.v3 || b.length !== 1) return false;
+        const peers = [...conns.values()].filter(r => r !== c && r.hello && Number.isFinite(r.x));
+        const dist = r => (r.x-c.x)**2+(r.z-c.z)**2;
+        const nearest = peers.sort((a,b)=>dist(a)-dist(b)).slice(0,40);
+        const parts = [Buffer.from([11,conns.size&255,conns.size>>8,nearest.length])];
+        for (const r of nearest) {
+          const pos=Buffer.alloc(6);
+          pos.writeUInt16LE(r.handle);
+          pos.writeInt16LE(Math.round(r.x/50),2);
+          pos.writeInt16LE(Math.round(r.z/50),4);
+          parts.push(pos,r.info);
+        }
+        send(c,Buffer.concat(parts));
         return true;
       }
       case C.STREET_STATE:

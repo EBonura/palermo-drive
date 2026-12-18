@@ -48,7 +48,7 @@ fn run(n: usize, spacing: f64, period: usize, mode: Mode) -> ResultRow {
     let mut recipients = vec![0usize; 65536];
     let mut start = Instant::now();
     let mut forwarded = 0;
-    let warm = 8000 / period;
+    let warm = (8000 / period).max(1);
     let hz = 1000.0 / period as f64;
     for tick in 0..warm + 1000 * SECONDS / period {
         if tick == warm {
@@ -111,7 +111,9 @@ fn main() {
             // 4 s parked keepalive, 1 s moving keepalive or sustained
             // parked impacts, 100 ms upper driving cadence. Compare the
             // 4 s Base row to 1 s Impact for the parked request penalty.
-            for period in [4000, 1000, 100] {
+            // Also exercise the new quiet 10 s sleep and 1.25 s precise
+            // cruise envelopes. These are bounds, not an assumed player mix.
+            for period in [10000, 4000, 1250, 1000, 100] {
                 let base = run(n, spacing, period, Mode::Base);
                 for mode in [Mode::Clock, Mode::Impact] {
                     let test = run(n, spacing, period, mode);
