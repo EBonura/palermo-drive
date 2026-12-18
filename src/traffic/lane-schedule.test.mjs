@@ -44,3 +44,23 @@ test('continuous obstruction cannot desynchronise a late join by more than 1.7m'
     assert.ok(i-v.x<=1.701);
   }
 });
+test('distant paths stay shared and re-enter before visibility at the refresh boundary',()=>{
+  const s=schedule();
+  assert.equal(s.update(-255,0,departure,60),true);
+  assert.equal(s.active.size,0);
+  s.update(-240,0,departure,60);
+  assert.equal(s.active.size,0);
+  s.update(-221,0,departure,60);
+  s.update(-211,0,departure,60);
+  assert.equal(s.active.size,1);
+});
+test('unloaded wreck is not replaced by a moving twin before expiry',()=>{
+  const s=schedule();
+  s.update(0,0,departure,60);
+  const [id]=s.active.keys();
+  s.retire(id,departure+24000);
+  s.update(0,0,departure+22000,60);
+  assert.equal(s.active.size,0);
+  s.update(0,0,departure+24000,60);
+  assert.ok(s.active.has(id));
+});

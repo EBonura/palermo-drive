@@ -26,6 +26,7 @@ async function compare(A,B){
     console.log(type,keys.length,common.length,'model mismatches',mismatches.length,'median/p95/worst m',[.5,.95,.999].map(q=>pct(errors,q)?.toFixed(2)));
     assert.ok(common.length && common.length>=keys.length*.75);
     assert.equal(mismatches.length,0);
+    if(type==='v')assert.ok(Math.max(...errors)<8,'individual car divergence');
     assert.ok(pct(errors,.95)<(type==='v'?3:1.5),type+' position drift above tolerance');
   }
   return [a,b];
@@ -36,11 +37,13 @@ try {
   if(staged) assert.match((await A.page.evaluate(()=>__p2p.relay().url)),/^wss:\/\/relay-stg\.palermo-drive\.it\/r$/);
   const [a,b]=await compare(A,B);
   assert.ok(a.enabled && b.enabled && a.peers && b.peers);
+  let wreck;
   for(const type of ['p','v','taken']){
     const [one,two]=await Promise.all([snapshot(A),snapshot(B)]);
     const keys=Object.keys(one.actors).filter(k=>k[0]===(type==='p'?'p':'v')&&two.actors[k]).sort((a,b)=>dist(one.actors[a])-dist(one.actors[b]));
     console.log(type,'closest',keys[0],dist(one.actors[keys[0]]));
     const id=Number(keys[0].slice(1));
+    if(type==="v")wreck=keys[0];
     const sent=await A.page.evaluate(([type,id])=>{
       if(type==='p'){
         const d=__peds, i=d.streetIds.indexOf(id);
@@ -77,7 +80,8 @@ try {
     while(performance.now()<until){}
   });
   await sleep(5500);
-  await compare(A,B);
+  const after=await compare(A,B);
+  for(const client of after)assert.ok(client.actors[wreck]?.[8],"wreck should stay off its route");
   for(const P of [A,B]){
     const s=await snapshot(P);
     assert.ok(s.clock.samples>0);

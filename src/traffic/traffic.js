@@ -1465,7 +1465,15 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
           extendRoute(v);
           continue;
         }
-        if (!sharing || (v.stranded || v.down ? d2>120**2 || (!inView(v.x,baseY(v),v.z,6)&&d2>25**2) : !v.inLane&&!v.fly)) removeAt(i);
+        // Looking away must never put a wreck back on its route. A distant
+        // unload reserves its slot until the same deadline as a visible one.
+        if (!sharing) removeAt(i);
+        else if(v.stranded || v.down){
+          if(d2>215**2 || streetNow()>=v.wreckUntil){
+            lanes.retire(v.streetId,v.wreckUntil);
+            removeAt(i);
+          }
+        }else if(!v.inLane&&!v.fly) removeAt(i);
         continue;
       }
       if (v.vendorId !== undefined) {
@@ -1712,6 +1720,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   // ---------- yeet: a hit vehicle is launched, tumbles, bounces, slides, rights itself ----------
   const GRAV = 9.81;
   function launch(v, vx, vz, vy, chain, tame = 1, remote = false) {   // tame < 1: a heavy vehicle (bus) rocks over rather than tumbling
+    if(v.street)v.wreckUntil=streetNow()+24000;
     if(v.street&&!remote)api.onStreetEvent?.(v.streetId,'hit',vx,vz,vy,v.x,v.z);
     let seed=v.streetId;
     const random=v.street ? ()=>mix(++seed)/4294967296 : Math.random;
@@ -2085,6 +2094,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         v.x-=Math.sin(v.h)*v.v*elapsed;
         v.z-=Math.cos(v.h)*v.v*elapsed;
         launch(v,vx,vz,vy,0,v.ty.mass>=5?.35:1,true);
+        v.wreckUntil-=elapsed*1000;
         while(elapsed>0&&v.fly){
           const dt=Math.min(STEP,elapsed);
           stepFly(v,dt);elapsed-=dt;

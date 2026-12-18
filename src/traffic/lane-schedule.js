@@ -64,13 +64,27 @@ function pose(G,p,t,o){
 const compare=(a,b)=>a.priority-b.priority||a.id-b.id;
 export function laneSchedule(G,spawn,react,busStop) {
   const away=new Map(),active=new Map(),paths=[],pool=[],list=[],scratch={};
-  let stamp=-1, cx=NaN, cz=NaN, previous=0;
+  let loaded=false, stamp=-1, cx=NaN, cz=NaN, previous=0;
   function prepare(x,z){
-    paths.length=0;stamp=G.version;cx=x;cz=z;
+    loaded=false;paths.length=0;stamp=G.version;cx=x;cz=z;
     for(const tile of G.tiles.values()){
       if(!tile.done||tile.x0>x+260||tile.x0<x-760||tile.z0>z+260||tile.z0<z-760)continue;
       const routes=tile.lanes ||= lanesForTile(tile,tile.src?.data?.sharedLanes);
-      for(const p of routes)paths.push(p);
+      if(routes.length)loaded=true;
+      // Skip departures whose entire fragment is out of reach. Allow
+      // 215 m visibility, 30 m per axis before refresh and 3 m lane offset.
+      for(const p of routes){
+        if(p.minX===undefined){
+          let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
+          for(const {e} of p.legs){
+            const ax=G.NX[e.a],az=G.NZ[e.a],bx=ax+e.len*e.dx,bz=az+e.len*e.dz;
+            x0=Math.min(x0,ax,bx);x1=Math.max(x1,ax,bx);
+            z0=Math.min(z0,az,bz);z1=Math.max(z1,az,bz);
+          }
+          p.minX=x0-248;p.maxX=x1+248;p.minZ=z0-248;p.maxZ=z1+248;
+        }
+        if(x>=p.minX&&x<=p.maxX&&z>=p.minZ&&z<=p.maxZ)paths.push(p);
+      }
     }
   }
   function update(x,z,now,limit){
@@ -149,7 +163,7 @@ export function laneSchedule(G,spawn,react,busStop) {
     }
     if(react)react(active,now,dt);
     for(const [id,v] of active)if(v.dead||(!v.inLane&&!v.fly&&!v.stranded&&!v.grinder))active.delete(id);
-    return count>0;
+    return loaded;
   }
   function grinder(E,pace,dt){
     const id=0xf0000000+E.id;
@@ -167,5 +181,6 @@ export function laneSchedule(G,spawn,react,busStop) {
     }
     return v;
   }
-  return {update,active,grinder,taken(id,ms){away.set(id,ms+60000);active.delete(id);}};
+  function retire(id,until){away.set(id,until);active.delete(id);}
+  return {update,active,grinder,retire,taken(id,ms){retire(id,ms+60000);}};
 }
