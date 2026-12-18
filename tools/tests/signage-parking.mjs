@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { parkingBayFits, parkingBays, parkingLotBays, parkingPaint } from '../../src/signage/parking.js';
 
@@ -70,4 +71,38 @@ const flat = parkingPaint([bays[1]], () => { samples++; return 0; });
 assert.equal(samples, 2 * (12 + 4));
 const gap = parkingPaint([bays[1]], x => x === 2.5 ? NaN : 0);
 assert.equal(flat.batches.get('paid').length - gap.batches.get('paid').length, 4 * 18);
-console.log('Mapped parking bays: classification, poses, accessible symbol and surface projection passed.');
+
+// The Ungheria splitter has a paid row on each side, with clear service
+// lanes and breaks for the three pedestrian passages.
+const ungTile = JSON.parse(readFileSync(
+  new URL('../../world/tiles/-1_-2.json', import.meta.url), 'utf8'));
+const ungLot = ungTile.signage.lots.find(l => l.oid === 66422225);
+const inside = (ring,x,z) => {
+  let hit=false;
+  for (let i=0,j=ring.length-1;i<ring.length;j=i++) {
+    const [ax,az]=ring[i], [bx,bz]=ring[j];
+    if ((az>z)!==(bz>z) && x<ax+(bx-ax)*(z-az)/(bz-az)) hit=!hit;
+  }
+  return hit;
+};
+const ungBays=parkingLotBays([ungLot],[],inside);
+assert.equal(ungBays.length,32);
+const lane=ungTile.roads.find(r=>r.k==='service' && r.p[0]===-500 && r.p[1]===-651.5).p;
+for (const bay of ungBays) {
+  assert.ok(bay.parallel && bay.color==='paid');
+  for (const [x,z] of bay.points) {
+    for (let i=0;i<lane.length-2;i+=2) {
+      const dx=lane[i+2]-lane[i], dz=lane[i+3]-lane[i+1];
+      const t=Math.max(0,Math.min(1,((x-lane[i])*dx+(z-lane[i+1])*dz)/(dx*dx+dz*dz)));
+      assert.ok(Math.hypot(x-lane[i]-t*dx,z-lane[i+1]-t*dz)>1.25,'Ungheria lane blocked');
+    }
+  }
+}
+for (const bay of ungBays) for(const [x,z] of bay.points) {
+  const asphalt = ungTile.streets.asphalt.some(rings=>rings.reduce((hit,p)=>{
+    const ring=Array.from({length:p.length/2},(_,i)=>[p[i*2],p[i*2+1]]);
+    return hit!==inside(ring,x,z);
+  },false));
+  assert.ok(asphalt, 'Ungheria bay off asphalt at '+[x,z]);
+}
+console.log('Parking tests passed, including 32 Ungheria bays and both service lanes.');

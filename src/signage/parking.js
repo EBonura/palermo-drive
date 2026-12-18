@@ -120,6 +120,27 @@ export function* parkingLotBaysIter(lots, mappedBays, contains, fit, over = null
     if (!bounds || bounds.length < 10 || bounds.length * bounds.width > 8000) continue;
     const { points, hx, hz, x, z, width, length } = bounds;
     if ((mappedBays || []).some(bay => contains(points, bay.x, bay.z))) continue;
+    // Piazzale Ungheria. The enclosing OSM lot spans the portici and
+    // both service lanes. Its long central island splits the usable kerb.
+    // This is the only lot on this tile, so no subsequent baked fits shift.
+    if (lot.oid === 66422225) {
+      const outline=bounds.points;
+      const hx=2/Math.sqrt(5), hz=-hx/2;
+      const at=(u,v)=>[-530.6+hx*u-hz*v,-636.1+hz*u+hx*v];
+      // Leave openings at Maiorana, the pedestrian passages and the U-turn.
+      for (const [start,n,v] of [[54,5,-3.45],[99,6,-3.45],[148,2,-3.45],[44,8,-9.85],[94,7,-9.85],[140,4,-9.85]]) {
+        for (let i=0;i<n;i++) {
+          const u=start+i*5.25;
+          const [x,z]=at(u,v);
+          const points=[at(u-2.625,v-1.03),at(u+2.625,v-1.03),
+            at(u+2.625,v+1.03),at(u-2.625,v+1.03)];
+          if (points.every(([px,pz])=>contains(outline,px,pz)))
+            bays.push({points,x,z,hx,hz,length:5.25,width:2.06,kind:'general',
+              reserved:false,color:'paid',provenance:'inferred',parallel:true});
+        }
+      }
+      continue;
+    }
     const point = (along, side) => [x + along * hx - side * hz, z + along * hz + side * hx];
     const color = lot.fee === 'yes' ? 'paid' : 'free';
     const append = (target, along, side, corners, directionX, directionZ, length, width, parallel = false) => {
