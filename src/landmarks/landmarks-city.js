@@ -79,6 +79,7 @@ import { SCHOOL_LANDMARKS } from './lmc-schools.js';
 import { CULTURE_LANDMARKS } from './lmc-culture.js';   // the puppet theatres, the Fontana del Garraffello, the mosque's board, the stations of the passante (src/landmarks/lmc-culture.js)
 import { VENUE_LANDMARKS } from './lmc-venues.js';   // the Stadio delle Palme, the Palasport di Fondo Patti, the PalaOreto, the Ecomuseo in the ex Deposito Locomotive (src/landmarks/lmc-venues.js)
 import { AMELIO } from './lmc-amelio.js';   // the olive of Via D'Amelio (src/landmarks/lmc-amelio.js), a quiet memorial like the Albero Falcone
+import { PIAZZE } from './lmc-three-squares.js';
 import { BUST_LANDMARKS } from './lmc-busts.js';   // marble busts: the Risorgimento heroes of the Villa Garibaldi, Cairoli in the Giardino Inglese (src/landmarks/lmc-busts.js)
 import { PIAZZE_LANDMARKS } from './lmc-piazze.js';   // piazzali of the outskirts OSM maps only as a junction: Piazzale Castronovo in Borgo Nuovo (src/landmarks/lmc-piazze.js)
 import { BELLEVUE } from './lmc-bellevue.js';   // the hotel on the cliff above the Baia del Corallo, Sferracavallo, without name or sign (src/landmarks/lmc-bellevue.js)
@@ -150,7 +151,7 @@ export const CITY_LANDMARKS = [
   ...OUT_SPORT,
   ...OLDTOWN_LANDMARKS,
   ...PIAZZE_LANDMARKS,
-  ...BUST_LANDMARKS,
+  ...PIAZZE, ...BUST_LANDMARKS,
   AMELIO,
   BELLEVUE,
   ...CORALLO_SHORE,
