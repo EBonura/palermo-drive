@@ -116,6 +116,9 @@ export function finishFood(g, key) {
   g.setAttribute('position',new THREE.BufferAttribute(p.array.subarray(0,next*3),3));
   g.setAttribute('color',new THREE.BufferAttribute(colour.array.subarray(0,next*3),3,true));
   g.setAttribute('uv',new THREE.BufferAttribute(uv.array.subarray(0,next*2),2));
+  // Revolved shapes meet at 0 and 2π. Snap only floating-point dust
+  // on the axes so the exact weld can share the two sides of the seam.
+  for(let i=0;i<next*3;i++) if(Math.abs(p.array[i])<1e-12) p.array[i]=0;
   weldModel(g);
   const coords=g.attributes.uv, packed=new THREE.Uint16BufferAttribute(2*coords.count,2,true);
   for(let i=0;i<coords.count;i++)packed.setXY(i,coords.getX(i),coords.getY(i));
