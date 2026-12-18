@@ -81,7 +81,7 @@ export function createFrameProbe(renderer, world, field) {
     }
     serial++;
     switchAge = view === prevView ? switchAge + 1 : 0;
-    prevView = row.view = view;
+    prevView = view; row.view = view < 0 ? 3 : view;  // -1 selects Luntanu
     row.x = field.counts.x; row.z = field.counts.z;
     row.mode = field.counts.mode; row.age = field.counts.age;
     row.speed = Math.abs(car.vf || 0) * 3.6;

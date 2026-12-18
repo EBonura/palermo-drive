@@ -36,10 +36,10 @@ let now=0;
 for(let i=0;i<1400;i++){
   if(i===50)probe.reset();
   now+=i===100 || i===350 ? 500:17;
-  probe.begin(now,car,1);probe.physics();probe.world();probe.draw();probe.end();
+  probe.begin(now,car,-1);probe.physics();probe.world();probe.draw();probe.end();
 }
 probe.dispose();
 assert.equal(windows.filter(e=>e.kind==='random').length,1);
 assert.deepEqual(windows.filter(e=>e.kind==='stall').map(e=>e.gap),[500,500]);
-assert.ok(windows.every(e=>e.gpuMs===undefined && e.post>0));
+assert.ok(windows.every(e=>e.view===3 && e.gpuMs===undefined && e.post>0));
 console.log('Probe window, unavailable GPU, reset and stutter limits passed');

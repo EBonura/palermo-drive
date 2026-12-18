@@ -276,7 +276,7 @@ function copyTree(src, dst) {
     else if (!SKIP_FILE.test(e.name) || e.name === 'CREDITS.md') { fs.mkdirSync(dst, { recursive: true }); fs.copyFileSync(s, d); }
   }
 }
-if (STG) copyTree(path.join(ROOT, 'tools/stg/field'), OUT);
+if (STG) for (const name of ['field.html', 'field.js', 'field-data.js', 'perf-map.svg']) fs.copyFileSync(path.join(ROOT, 'tools/stg/field', name), path.join(OUT, name));
 copyTree(path.join(ROOT, 'assets'), path.join(OUT, 'assets'));
 await driverPages(path.join(OUT, 'assets/peds/lpc/driver'), hash);
 { // the walls' places, baked again from this tree every build (tools/bake/walls.mjs, about a second), so a stale bake never ships

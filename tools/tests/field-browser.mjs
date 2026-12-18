@@ -29,7 +29,7 @@ try {
   assert.ok(rows.every(r=>JSON.stringify(r).length<4096));
   assert.ok(rows.some(e=>e.kind==='stall'&&e.gap>=450));
   assert.ok(rows.some(e=>e.cells?.some(c=>c[10]>=450)));
-  assert.ok(rows.filter(r=>r.t==='probe').every(e=>Number.isInteger(e.x)&&Number.isInteger(e.mode)));
+  assert.ok(rows.filter(r=>r.t==='probe').every(e=>Number.isInteger(e.x)&&Number.isInteger(e.mode)&&e.view>=0));
   await p.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
   await p.waitForSelector('#map rect',{timeout:5000});
   console.log(await p.evaluate(()=>document.querySelector('#results').innerText.slice(0,350)));
