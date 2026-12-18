@@ -43,3 +43,26 @@ export function trackMotion(s, now, x, z, th, speed, free = true) {
   s.x=x; s.z=z; s.t=now; s.th=th; s.speed=speed;
   s.v=speed+s.bias;
 }
+
+// Sender and every deployed v3 renderer share a 1.5 s extrapolation cap.
+// Keep 250 ms in hand for jitter. Never lengthen the refresh interval in a
+// turn, under throttle changes, at high speed or while airborne.
+export function cruiseRefresh(s) {
+  return !s.fl && !s.h && !s.a && !s.k && Math.abs(s.steer) < .02 &&
+    Math.abs(s.v) > 0.2 && Math.abs(s.v) <= 20 ? 1250 : 1000;
+}
+
+export function preciseCruise(error, headingDelta, velocityDelta) {
+  return error <= .1 && Math.abs(headingDelta) <= .006 && Math.abs(velocityDelta) <= .1;
+}
+
+// Only an actual stationary wire pose can sleep. Quantised position is
+// accurate to 2.5 cm per axis. Do not lose an on-foot step, rotation or shove
+// because longitudinal speed is still zero.
+export function stillPose(s, car, v, steer, lean, flags, lift) {
+  return s.v === 0 && Math.abs(v) < .005 && !s.h && !lift && s.fl === flags &&
+    Math.abs(s.x - car.x) <= .05 && Math.abs(s.z - car.z) <= .05 &&
+    Math.abs(Math.sin((s.th - car.th) * .5)) < .002 &&
+    Math.abs(steer - s.steer) < .02 && Math.abs((car.roll || 0) - s.roll) < .02 &&
+    Math.abs(lean - s.lean) < .02;
+}

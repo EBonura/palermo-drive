@@ -11,7 +11,7 @@
 // Frames come from strangers by way of the relay: every one is validated by src/online/wire.js before it is used, every player has a rate limit, the relay as a whole has one, names are reduced
 // to plain text and drawn on a canvas (never as HTML), and nothing in a frame decides how much memory is used: the table of players is capped.
 import { createRemotes } from './remotes.js';
-import { predict, trackMotion } from './predict.js';
+import { predict, trackMotion, cruiseRefresh, stillPose, preciseCruise } from './predict.js';
 import { getLang as lang } from '../core/lang.js';   // the language shown, 'it' | 'en' (src/core/lang.js)
 import { PHRASES, CATEGORIES } from './phrases.js';
 import { createWheel } from './wheel.js';
@@ -44,20 +44,22 @@ const TRACK_SLACK = 8;         // players held at once: what the relay said it s
 const SHOWN_DESKTOP = 32, SHOWN_TOUCH = 12;   // cars drawn at once, the nearest; the others are held as a ring and a name on the maps. A phone with its CPU slowed 4 times drew 49 fps with 16 cars, 36 with 32 and 26 with 64 (docs/ONLINE-CROWD.md); a desktop 60 with 64
 const RATE_PER_S = 40, RATE_BURST = 60;       // incoming states per player
 const GLOBAL_PER_S = 640, GLOBAL_BURST = 1280; // incoming states from the relay altogether, each state in a batch counted: 64 players driving in a crowd send about 7 a second each, 450
-const STALE_MS = 6000, STALE_PARKED_MS = 16000, STALE_FAR_MS = 20000;   // a player we hear nothing from for this long is taken off the street (its record stays: the relay says when it has left). A parked player is sent every 4 s, one beyond the radius every 5 s
+const STALE_MS = 6000, STALE_PARKED_MS = 16000, STALE_FAR_MS = 20000;   // a player we hear nothing from for this long is taken off the street (its record stays: the relay says when it has left). A sleeping player is sent every 10 s, one beyond the radius every 5 s
 const FORGET_MS = 90000;       // and one we hear nothing from for this long is forgotten, whatever the relay says
 const HIDDEN_RETRY_MS = 600000;   // a page hidden for this long that becomes visible again asks the link to try once (src/online/link.js keeps those to one in ten minutes)
 const MENU_MS = 600000;   // a player in a menu or the Garage, with the page in sight, stays on the others' streets this long; then the idle rule below takes over
-const AWAY_KEEP = 4000, AWAY_KEEP_NOBODY = 14000;   // how often a player in a menu says they are still there
+// Keep total silence well below the 32.768 s half range of the sender clock.
+// A peer still sees a stationary pose refreshed before STALE_PARKED_MS.
+const SLEEP_KEEP = 10000, SLEEP_SOLO = 24000;
 const IDLE_MS = 30000;        // a game that has not been played for this long (paused, in the Garage, a page in the background) lets go of the relay, which closes a socket that is silent for 60 s anyway
 const CHECK_MS = 500;          // how often the players are ranked by distance
 const INFO_GAP_MS = 2200;      // least time between two INFO frames (the relay allows one every 2 s)
 const OFFER_R = 100, OFFER_TTL_MS = 15000, OFFER_GAP_MS = 10000, DRINK_PRICE = 1;   // metres to the receiver (25 until the owner found it too tight with a crowd online, 1 Dec 2026; too far is 1.6 times this, see FAR_R), how long an offer stands, least time between two, euro
 const SAY_GAP_MS = 1500;       // least time between two phrases from one player (checked on both ends)
 const SEND_NEAR = 100, SEND_MID = 200, SEND_FAR = 1000, SEND_AFAR = 2500; // state interval by distance to the receiver: < 150 m, < 350 m, < 1200 m, farther (the relay thins by the same bands)
-// ms: the longest without a state. Moving: 1 s with an audience (the draw carries on past a state for 1.5 s, src/online/remotes.js), 4 s with none: only the relay's idea of where we are needs keeping. Still: 4 s with an audience (a receiver
+// ms: the longest without a state. Moving: 1–1.25 s with an audience (the draw carries on past a state for 1.5 s, src/online/remotes.js), 4 s with none: only the relay's idea of where we are needs keeping. Still: 4 s with an audience (a receiver
 // drops a still car after STALE_PARKED_MS), 15 s with none (the relay closes a socket that is silent for 60 s, and a ghost, a player whose page vanished without closing, stays in the relay for that long either way).
-const KEEP_MOVING = 1000, KEEP_PARKED = 4000, KEEP_MOVING_NOBODY = 4000, KEEP_PARKED_NOBODY = 15000;
+const KEEP_PARKED = 4000, KEEP_MOVING_NOBODY = 4000, KEEP_PARKED_NOBODY = 15000;
 // how far the car may be from where the receiver draws it before a new state goes (close by; times the distance over DR_SCALE metres farther out): metres, radians, m/s. Measured in docs/ONLINE-CROWD.md: the position, heading and speed
 // ones add 0.07 m to the 95th percentile of the drawn error. The roll one was 0.05: on the real game's own recorded roll, 0.075 is worth 4 % of the states and 0.1 another 2 %, and the roll drawn is off by 1.8 degrees at the 95th percentile either way (tools/online/netcompare.mjs).
 const DR_POS = 0.3, DR_TH = 0.05, DR_V = 0.75, DR_STEER = 0.1, DR_ROLL = 0.075, DR_LEAN = 0.1, DR_H = 0.2, DR_SCALE = 25;
@@ -103,7 +105,7 @@ export function createOnline(env) {
 
   const rm = createRemotes(env);
   const others = new Map();   // handle -> { handle, name, vehicle, livery, lastRx, x, z, tokens, tokT, shown, held, far, near, fts, infoKey, infoAt, lastSay, lastOffer, mutedUntil, lastHello }
-  const stats = { combined: 0, tx: 0, txBytes: 0, rx: 0, rxBytes: 0, rxBad: 0, rxDropped: 0, rxDup: 0, enters: 0, leaves: 0, threw: 0, connects: 0, drops: 0, batches: 0, states: 0, audience: 0, rxMs: 0, updMs: 0, updN: 0 };
+  const stats = { predictions: 0, corrections: 0, errorCm: 0, sleeping: false, sleepMs: 0, combined: 0, tx: 0, txBytes: 0, rx: 0, rxBytes: 0, rxBad: 0, rxDropped: 0, rxDup: 0, enters: 0, leaves: 0, threw: 0, connects: 0, drops: 0, batches: 0, states: 0, audience: 0, rxMs: 0, updMs: 0, updN: 0 };
   let ready = false, selfHandle = 0, onlineCount = 0;   // ready: the relay has answered our HELLO
   let maxTracked = 16, relayVer = 0, rosterLong = false;                   // set by WELCOME: the players the relay will send and the protocol it speaks
   let audience = null;                                  // the band the relay last told us (AUDIENCE): 0 nobody holds us, 1 to 8 how far the nearest holder is; null until told, and always on a relay of protocol 2
@@ -205,7 +207,7 @@ export function createOnline(env) {
     panel.clear(); wheel.close();
     for (const p of others.values()) { clearProp(p); if (p.shown) rm.remove(p.handle); }
     others.clear(); myOffer = null; incoming = null; closeCard(); note(null);
-    ready = false; selfHandle = 0; last = null; forceState = false; audience = null; relayVer = 0; rosterLong = false; roster = null; partsAllowed = false; sentParts = null;
+    stats.sleeping = false; ready = false; selfHandle = 0; last = null; forceState = false; audience = null; relayVer = 0; rosterLong = false; roster = null; partsAllowed = false; sentParts = null;
   }
 
   // ---------- outgoing ----------
@@ -303,12 +305,29 @@ export function createOnline(env) {
   // which our own set is only a guess at (a player we hold may not hold us, and one that holds us may be one we do not hold). Without it, the old guess.
   const audienceD = () => audience === null ? nearest() : AUDIENCE_LOW[audience];
   let last = null, forceState = false;   // the last state sent, as the receiver reads it back (its t is our clock); a newcomer is owed one at once
+  function sleepInterval() {
+    if (audience === null || !streets.enabled || sciarra?.fighting() || fightPub()) return 0;
+    return audience === 0 ? SLEEP_SOLO : SLEEP_KEEP;
+  }
+
   // does the receiver need a state now: the car is no longer where predict() puts it from the last one sent, or it is time for the keepalive
   function stateDue(now, d) {
     if (!last) return true;
     const age = now - last.t, band = d < 150 ? SEND_NEAR : d < 350 ? SEND_MID : d < 1200 ? SEND_FAR : SEND_AFAR;
     if (age < SEND_NEAR - 5) return false;
+    const asleep = stats.sleeping;
+    stats.sleeping = false;
     if (forceState) return true;
+    const v = motionSpeed(now), interval = last.v === 0 ? sleepInterval() : 0;
+    if (interval && stillPose(last, car, v, bodySteer(now), bodyLean(), flagsNow(0), liftNow())) {
+      stats.sleeping = true;
+      // Repeat the final stop once at the old cadence: it may have been
+      // thinned for a more distant watcher. Then drop to heartbeat only.
+      return age >= (last.rested || audience === 0 ? interval : KEEP_PARKED);
+    }
+    // A shove, steering input, first step or return to combat wakes the player
+    // even if the last audience was distant. Keep the hard 10 Hz ceiling.
+    if (asleep || (last.v !== 0 && Math.abs(v) < .005 && d < 150)) return true;
     // Only an explicit v3 audience can establish that everyone is distant.
     // The relay forwards map dots every 5 s. Leave jitter room, update twice
     // as often in the approach band and restore the normal pace after 60 m.
@@ -318,28 +337,44 @@ export function createOnline(env) {
       if (audience !== 0 && moved2 < 60 ** 2 && age < (d >= 1200 ? 5150 : 2550)) return false;
     }
     if (age < band - 5) return false;
-    const v = motionSpeed(now), moving = Math.abs(v) > 0.2 || Math.abs(last.v) > 0.2;
-    const nobody = audience === 0, keep = moving ? (nobody ? KEEP_MOVING_NOBODY : KEEP_MOVING) : (nobody ? KEEP_PARKED_NOBODY : audience === null ? 2000 : KEEP_PARKED);   // 2 s on a relay that does not tell us: the old rule
+    const moving = Math.abs(v) > 0.2 || Math.abs(last.v) > 0.2;
+    const nobody = audience === 0, keep = moving ? (nobody ? KEEP_MOVING_NOBODY : cruiseRefresh(last)) : (nobody ? KEEP_PARKED_NOBODY : audience === null ? 2000 : KEEP_PARKED);   // 2 s on a relay that does not tell us: the old rule
     if (age >= Math.max(band, keep)) return true;
     const f = Math.max(1, d / DR_SCALE), pr = predict(last, Math.min(age, 1500) / 1000), lift = liftNow(), w = fightPub();
     if (w && (Math.abs(w.roll - last.roll) > 0.001 || w.left !== (last.fl & 7))) return true;   // a blow of my Sciarra: told at once, whatever the distance
     // the body (steer, roll, lean) is judged by the same distance as the path: it is a few pixels at 150 m. The lights (nitro, brake, drift) and a height are not, but nobody holding us asks for none of it.
-    return Math.hypot(car.x - pr.x, car.z - pr.z) > DR_POS * f || Math.abs(wrapPI(car.th - pr.th)) > DR_TH * f || Math.abs(v - pr.v) > DR_V * f
+    const error = Math.hypot(car.x - pr.x, car.z - pr.z);
+    stats.predictions++;
+    stats.errorCm += error * 100;
+    // Beyond the former refresh boundary only continue a very accurate
+    // prediction, even for watchers who normally tolerate metres of error.
+    if (!nobody && age >= 1000 && !preciseCruise(error, wrapPI(car.th - pr.th), v - pr.v)) { stats.corrections++; return true; }
+    if (error > DR_POS * f) { stats.corrections++; return true; }
+    return Math.abs(wrapPI(car.th - pr.th)) > DR_TH * f || Math.abs(v - pr.v) > DR_V * f
       || Math.abs(bodySteer(now) - last.steer) > DR_STEER * f || Math.abs((w ? w.roll : car.roll || 0) - last.roll) > DR_ROLL * f || Math.abs(bodyLean() - last.lean) > DR_LEAN * f
       || (!nobody && (((w ? w.left : flagsNow(0)) | (lift ? 8 : 0)) !== (last.fl | (last.h ? 8 : 0)) || Math.abs(lift - last.h) > DR_H));
   }
+  let checkRepairAt = 0;
   function sendState(now) {
     if (!ready || inMenu()) return;
     if (last && last.away) forceState = true;   // back from the menu: say so at once, moved or not
     const early = !stateDue(now, audienceD());
-    if (early && (now - last.t < SEND_NEAR || !streets.due(now))) return;
+    // Check nearby shared-traffic corrections at the original parked cadence.
+    // A check without a correction consumes no WebSocket message.
+    if (early) {
+      if (now - last.t < SEND_NEAR) return;
+      if (!streets.due(now)) {
+        if (!stats.sleeping || audienceD() >= 100 || now - last.t < KEEP_PARKED || now < checkRepairAt) return;
+        checkRepairAt = now + KEEP_PARKED;
+      }
+    }
     const impacts = streets.pack(now);
     if (early && !impacts?.length) return;
     const f = stateFrame(carState(now), impacts);
     if (tx(f)) {
       stateTimes[stateCursor++ & 3] = now;
       streets.sent(impacts, now, early);
-      last = { ...readOwnState(f), t: now }; forceState = false;
+      last = { ...readOwnState(f), t: now, rested: stats.sleeping }; forceState = false;
     }
   }
 
@@ -347,9 +382,12 @@ export function createOnline(env) {
   const inMenu = () => game.state !== 'play' || !!game.garage;
   function sendAway(now) {
     if (!ready || !started || !inMenu()) return;
-    if (last && (now - last.t < SEND_NEAR || last.away && !forceState && now - last.t < (audience === 0 ? AWAY_KEEP_NOBODY : AWAY_KEEP))) return;
+    const interval = sleepInterval();
+    stats.sleeping = !!interval;
+    const keep = last?.rested || audience === 0 ? interval || KEEP_PARKED : KEEP_PARKED;
+    if (last && (now - last.t < SEND_NEAR || last.away && !forceState && now - last.t < keep)) return;
     const f = stateFrame({ ...carState(now), v: 0, steer: 0, roll: 0, lean: 0, fl: 0, k: 0, a: 0, away: true });
-    if (tx(f)) { stateTimes[stateCursor++ & 3] = now; last = { ...readState(f, 1), t: now }; forceState = false; }
+    if (tx(f)) { stateTimes[stateCursor++ & 3] = now; last = { ...readState(f, 1), t: now, rested: !!last?.away }; forceState = false; }
   }
 
   // ---------- incoming (untrusted) ----------
@@ -557,7 +595,7 @@ export function createOnline(env) {
     }
     for (const e of roster) {
       if (e.handle === selfHandle) continue;
-      const p = others.get(e.handle), exact = p && p.x !== undefined && performance.now() - p.lastRx < 10000;
+      const p = others.get(e.handle), exact = p && p.x !== undefined && performance.now() - p.lastRx < (p.parked ? STALE_PARKED_MS : 10000);
       const x = exact ? p.x : e.x, z = exact ? p.z : e.z;
       out.push({ e, x, z, d: Math.hypot(x - car.x, z - car.z) });
     }
@@ -647,7 +685,7 @@ export function createOnline(env) {
     if (ready) askRoster(performance.now());
     panel.setList(listView(performance.now()));
   }
-  function followTarget(h) { const p = others.get(h); return p && p.x !== undefined && performance.now() - p.lastRx < 8000 ? p : null; }
+  function followTarget(h) { const p = others.get(h); return p && p.x !== undefined && performance.now() - p.lastRx < (p.parked ? STALE_PARKED_MS : 8000) ? p : null; }
   function startFollow(h) {
     const p = followTarget(h); if (!p) { toast(tr('Non lo vedo ancora', 'Not in sight yet'), tr('Riprova tra un attimo', 'Try again in a moment'), true); return false; }   // in the list but not yet among the players the relay sends us (a tap that did nothing said nothing)
     following = h; followAt.x = p.x; followAt.z = p.z; followClock = 0; fguide.to(p.x, p.z);
@@ -1103,6 +1141,7 @@ export function createOnline(env) {
     link.want(on && now - activeAt < IDLE);
     if (!on) { rm.update(dt, now); return; }
     if (now - lastChecked > CHECK_MS) { lastChecked = now; rank(now); }
+    if (stats.sleeping && ready) stats.sleepMs += dt * 1000;
     if (playing) trackKin(now);
     // Use the same tick for parking, appearance and collision messages as
     // for the pose. All other sends, including out-of-loop replies, stay immediate.
