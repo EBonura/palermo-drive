@@ -1,3 +1,5 @@
+import { railTime, railObservers } from '../online/street-clock.js';
+import { tramSchedule, tramAt } from './tram-schedule.js';
 // Palermo's tram: tracks, platforms, catenary poles and wire, and the trams themselves.
 //
 //   * per tile (tile.tram, tools/tram.py; the black iron railing along the median is in tile.fences): buildTram(tr, key) returns one Group: the rails
@@ -134,16 +136,55 @@ function startTrams() {
     m.intersectsFrustum = intersects;
   }
   const other = pi => pats.findIndex((q, j) => j !== pi && q.line === pats[pi].line);
-  const tick = dt => { stepTrams(dt, pats, other); };
+  pats.forEach((pt,i)=>{pt.schedule=tramSchedule(pt);pt.index=i;});
+  for(const T of trams){
+    T.origin=T.pt;T.reverse=pats[other(T.pi)];
+    T.phase=(T.s-30)/T.pt.L*T.pt.schedule.period;
+    T.delay=0;
+  }
+  const tick = dt => {
+    const now=railTime();
+    if(now===null)stepTrams(dt,pats,other);
+    else sharedTrams(dt,now);
+  };
   const prevTick = hooks.tick; hooks.tick = dtt => { if (prevTick) prevTick(dtt); tick(dtt); };
   const prevFall = hooks.fall; hooks.fall = (car, ball) => { if (prevFall) prevFall(car, ball); collideTrams(car); };
   writeInstances();
 }
 
 let car0 = null;
+// Blocking is a short-lived exception to the schedule. Both drivers see a
+// stopped tram, then it recovers the delay gradually. No packets per tram.
+function sharedTrams(dt,now) {
+  const peers=railObservers(), t=performance.now();
+  for(const T of trams){
+    let stop=T.hold>0;
+    T.hold=Math.max(0,T.hold-dt);
+    if(!stop && !T.dwell && car0 && !(car0.agl>3))stop=blocked(T,car0);
+    if(!stop && !T.dwell && peers.size)for(const p of peers.values()){
+      if(p.shown && !p.away && !(p.h>3) && t-p.lastRx<(p.parked?16000:6000) &&
+         Math.abs(p.x-T.px[0])<32 && Math.abs(p.z-T.pz[0])<32 && blocked(T,p)){stop=true;break;}
+    }
+    const elapsed=now-T.sampleAt;
+    if(!(elapsed>=0 && elapsed<1))T.delay=0;
+    else if(stop)T.delay=Math.min(2,T.delay+elapsed);
+    else T.delay=Math.max(0,T.delay-.35*elapsed);
+    T.sampleAt=now;
+    const prev=T.dwell;
+    tramAt(T,T.origin,T.reverse,now+T.phase-T.delay);
+    if(stop && T.delay<2)T.v=0;
+    T.pi=T.pt.index;
+    if(prev>0 && !T.dwell && elapsed<1)T.bell=true;
+
+  }
+  moved=true;
+}
 function stepTrams(dt, pats, other) {
   for (const T of trams) {
     const pt = T.pt;
+    if(T.sampleAt!==undefined){
+      T.sampleAt=undefined;T.next=pt.stops.findIndex(st=>st.s>T.s);
+    }
     if (T.dwell > 0) { T.dwell -= dt; T.v = 0; if (T.dwell <= 0) { T.next = pt.stops.findIndex(st => st.s > T.s + 5); T.bell = true; } continue; }   // (bell: it rings as it leaves, src/audio/ambience.js)
     if (T.hold > 0) { T.hold -= dt; T.v = Math.max(0, T.v - 6 * dt); }
     else {

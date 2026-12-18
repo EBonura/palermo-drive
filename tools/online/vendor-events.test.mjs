@@ -14,7 +14,7 @@ const p=peers.get(2), launch=vendorFrame(65534,'launch',-14.25,11,8.5);
 const frame=toFrame(2,launch);frame[0]=IN.TO;
 assert.deepEqual(parseFrame(frame).direct,launch);
 for(const b of [[TAKEN],[TAKEN,255,255],[LAUNCH,0,0,0,0,0],[LAUNCH,0,0,128,128,129],[TAKEN,0,0,0],[44,1,0]])assert.equal(receive(p,Uint8Array.from(b),now),false);
-for(const bad of [{shown:false},{lastRx:now-5100},{x:121},{z:NaN}])assert.equal(receive({...p,...bad},launch,now),false);
+for(const bad of [{shown:false},{lastRx:now-5100},{parked:true,lastRx:now-16100},{x:121},{z:NaN}])assert.equal(receive({...p,...bad},launch,now),false);
 assert.equal(receive(p,launch,now),true);
 assert.equal(receive(p,launch,now+449),false);
 assert.equal(receive(p,vendorFrame(0,'taken'),now+500),true);

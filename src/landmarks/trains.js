@@ -1,3 +1,4 @@
+import {railTime} from '../online/street-clock.js';
 import {centraleParked} from './centrale-parked.js';
 import {TRAIN_PATHS} from './train-paths.js';
 import {createTrainCar} from './train-model.js';
@@ -8,7 +9,8 @@ import {timetable,positionAt,forwardAt,railPoint,CAR_LENGTH} from './train-motio
 export function createTrains(scene,player,groundY){
   const routes=TRAIN_PATHS.map((path,index)=>{
     const line=timetable(path);
-    return {line,name:path.name,time:line.legs[0].duration*(.32+.14*(index%4)),
+    const phase=line.legs[0].duration*(.32+.14*(index%4));
+    return {line,name:path.name,time:phase,phase,
       centre:{},cars:[],near:null,visible:false};
   });
   const fore={},aft={};
@@ -22,8 +24,9 @@ export function createTrains(scene,player,groundY){
   const updateParked=centraleParked(scene,player,align);
   function update(dt){
     updateParked();
+    const now=railTime();
     for(const r of routes){
-      r.time=(r.time+dt)%r.line.period;
+      r.time=(now===null?r.time+dt:now+r.phase)%r.line.period;
       const d=positionAt(r.line,r.time);
       const moved=d!==r.distance;
       if(moved)railPoint(r.line,d,r.centre);

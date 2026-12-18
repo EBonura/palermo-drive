@@ -87,3 +87,10 @@ export function sampleStreetTime(server,elapsed,now){
 export const clockState=()=>({...timeline.state(),provisional:!timeline.ready && Number.isFinite(provisional),time:streetNow()});
 
 export const oneWayMs=()=>timeline.delay;
+
+// Rail schedules share the active session clock. A disconnected game keeps
+// advancing locally from its current point instead of seeking back to spawn.
+let railPeers=null;
+export function shareRail(peers){railPeers=peers;}
+export function railTime(){return railPeers ? streetNow()/1000 : null;}
+export function railObservers(){return railPeers;}

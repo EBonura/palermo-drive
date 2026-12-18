@@ -1592,7 +1592,12 @@ export function createPedestrians(env) {
       HOP[i] = 0;
       if (SLAPPED[i] && VY[i] < -2) boing(-VY[i] / 8);
       if (VY[i] < -2) { VY[i] = -VY[i] * 0.3; VX[i] *= 0.5; VZ[i] *= 0.5; } // a bounce or two
-      else { ST[i] = LIE; TMR[i] = streetIds[i] ? 1.4+roll(streetIds[i],17) : rand(1.4, 2.4); ROLL[i] = RD[i] * Math.PI / 2; }
+      else { ST[i] = LIE; TMR[i] = streetIds[i] ? 1.4+roll(streetIds[i],17) : rand(1.4, 2.4); ROLL[i] = RD[i] * Math.PI / 2;
+        if(sharing && streetIds[i] && streetPaths[i]?.localLaunch){
+          streetPaths[i].localLaunch=false;
+          api.onStreetLanding?.(streetIds[i],X[i],Z[i],TMR[i]);
+        }
+      }
     }
   }
   function shoreStep(b,dt) {
@@ -1634,10 +1639,22 @@ export function createPedestrians(env) {
     stimulus('crash',X[i],Z[i],18,i);
     ACC[i]=0;
     streetPaths[i].airRemainder=0; streetPaths[i].airAt=performance.now();
+    streetPaths[i].localLaunch=false;
     for(let j=launchTicks(streetPaths[i],age);j>0 && ST[i]===FLY;j--) airStep(i,1/60);
     return true;
   }
 
+  // Recover a missed landing without triggering rewards or replaying a hit.
+  function restoreStreetLanding(id,x,z,ttl,px,pz){
+    const i=streetSlots.get(id);
+    if(!sharing || i===undefined || ST[i]>=FLY || ACT[i] || MIR[i] || LEAVE[i]>=0 ||
+       !(ttl>0 && ttl<=2.4) || (x-px)**2+(z-pz)**2>50**2 ||
+       (X[i]-x)**2+(Z[i]-z)**2>15**2 || !cell(x,z))return false;
+    X[i]=x;Z[i]=z;ST[i]=LIE;TMR[i]=ttl;RD[i]=id&1?1:-1;
+    ROLL[i]=RD[i]*Math.PI/2;
+    HOP[i]=V[i]=VX[i]=VZ[i]=VY[i]=ACC[i]=POSEF[i]=SLAPPED[i]=0;
+    return true;
+  }
   const knockCbs = [];
   function knock(i, nx, nz, punch = false) {
     for (const f of knockCbs) { try { f(X[i], Z[i], VAR[i]); } catch (e) { /* listener failed: keep playing */ } }
@@ -1659,6 +1676,7 @@ export function createPedestrians(env) {
     if (sharing && streetIds[i]) {
       streetPaths[i].airRemainder=0; streetPaths[i].airAt=performance.now();
       ACT[i]=POSEF[i]=ACC[i]=0;
+      streetPaths[i].localLaunch=true;
       // Use the wire impulse here too so rounding cannot change a bounce.
       VX[i] = clamp(Math.round(VX[i]*2),-127,127)/2;
       VZ[i] = clamp(Math.round(VZ[i]*2),-127,127)/2;
@@ -2762,7 +2780,7 @@ export function createPedestrians(env) {
       show(count) { g.instanceCount = count; mesh.visible = count > 0; uploadPeople(p, a, b, count); },
       dispose() { scene.remove(mesh); g.dispose(); } };
   }
-  const api = { applyStreetEvent, raceFans, personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, stats, spawnScripted, spawnWriter, spawnRider, occupantsBegin, occupant, occupantsEnd, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, stimulus, mind: () => { const rx = [0, 0, 0, 0, 0, 0, 0, 0], act = [0, 0, 0], at = {}; let bus = 0, board = 0, stop = null; for (let i = 0; i < N.n; i++) { rx[RX[i]]++; act[ACT[i]]++; if (ACT[i] === 2) at[GKND[i]] = (at[GKND[i]] || 0) + 1; if (BUS[i]) { bus++; stop = stop || { x: X[i], z: Z[i] }; } if (ACT[i] === 1 && GKND[i] === K_BOARD) board++; } return { n: N.n, rx, act, at, bus, board, stop, sit: POSEF.reduce((a, p, i) => a + (i < N.n && p ? 1 : 0), 0) }; }, recruit, nearestPerson, fling, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, sunAt: (x, z) => ({ hx: sunH[0], hz: sunH[1], len: Math.min(2.6, 1 / sunTan), sun: inSun(x, z) }), miracle, onKnock: f => { knockCbs.push(f); } };
+  const api = { restoreStreetLanding, applyStreetEvent, raceFans, personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, stats, spawnScripted, spawnWriter, spawnRider, occupantsBegin, occupant, occupantsEnd, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, stimulus, mind: () => { const rx = [0, 0, 0, 0, 0, 0, 0, 0], act = [0, 0, 0], at = {}; let bus = 0, board = 0, stop = null; for (let i = 0; i < N.n; i++) { rx[RX[i]]++; act[ACT[i]]++; if (ACT[i] === 2) at[GKND[i]] = (at[GKND[i]] || 0) + 1; if (BUS[i]) { bus++; stop = stop || { x: X[i], z: Z[i] }; } if (ACT[i] === 1 && GKND[i] === K_BOARD) board++; } return { n: N.n, rx, act, at, bus, board, stop, sit: POSEF.reduce((a, p, i) => a + (i < N.n && p ? 1 : 0), 0) }; }, recruit, nearestPerson, fling, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, sunAt: (x, z) => ({ hx: sunH[0], hz: sunH[1], len: Math.min(2.6, 1 / sunTan), sun: inSun(x, z) }), miracle, onKnock: f => { knockCbs.push(f); } };
   if (params.has('debug')) { window.__peds.beach = { bathers, splashes, beachAll, waterAt, nearBeach, sandDist, knockBather, k: () => beachK }; window.__peds.api = api; window.__peds.dbg = { sSprites, sPos, sA, sB, atlas, spriteMat, sprites, shadowMat, shadows, sShadows }; }
   env.traffic?.bindPedestrians?.(api);   // police, lookouts, the team bus and the double-parking quarrels (src/police/police.js, src/traffic/gags.js) use this API
   return api;

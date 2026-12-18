@@ -14,7 +14,7 @@ export function vendorFrame(id, kind, vx, vz, vy) {
 }
 
 function near(p, center, max, now) {
-  return p.shown && now >= p.lastRx && now - p.lastRx <= 5000 &&
+  return p.shown && now >= p.lastRx && now - p.lastRx <= (p.parked ? 16000 : 5000) &&
     Math.hypot(p.x - center.x, p.z - center.z) <= max;
 }
 

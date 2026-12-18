@@ -144,3 +144,56 @@ test('a non-leader repairs a missed wreck across negative map coordinates withou
   v.repaired=true;
   assert.equal(e.pack(4000),null);
 });
+
+test('a parked peer can repair a missed landing on a scheduled state only',()=>{
+  const {e,peer,pedestrians,traffic}=setup();
+  peer.parked=true;peer.handle=2;
+  traffic.streetVehicles=new Map();
+  const other=streetEvents({traffic,pedestrians,car:{x:0,z:0},others:new Map([[2,peer]]),handle:()=>4,active:()=>true,now:()=>9000});
+  other.enable(true);other.sent(other.pack(0),0,false);
+  const calls=[];pedestrians.restoreStreetLanding=(...a)=>calls.push(a);
+  pedestrians.onStreetLanding(42,-2.6,5,2);
+  assert.equal(other.due(9000),false);
+  const b=other.pack(9000);
+  assert.equal(b[0],0x26);
+  e.receive(peer,b,9100);
+  assert.deepEqual(calls[0].slice(0,4),[42,-2.5,5,2]);
+  assert.equal(other.pack(10500),null);
+  assert.equal(e.receive(peer,b,17000),false);
+});
+test('a locally delayed follower requests a targeted reset from an on-time leader',()=>{
+  const peer={handle:2,shown:true,lastRx:0,x:0,z:0};
+  const v={streetId:7,x:2,z:8,inLane:true,lag:150,pace:.9};
+  const traffic={streetVehicles:new Map([[7,v]])};
+  let h=3;
+  const e=streetEvents({traffic,car:peer,others:new Map([[2,peer]]),handle:()=>h,active:()=>true});
+  e.enable(true);e.sent(e.pack(0),0,false);
+  const check=e.pack(1000);
+  assert.equal(check[0],0x36);
+  h=1;v.lag=0;v.pace=1;v.advertisedLag=false;
+  e.receive(peer,check,1100);
+  assert.equal(e.stats.lagMismatch,1);
+  assert.deepEqual([...e.pack(2600)],[6,7,0,0,0,0,0,255]);
+});
+import {installImpacts,startSweep} from '../../src/walls/street-impact.js';
+test('loose props match by edge and shape, reject forged range and never retransmit',()=>{
+  const {e,peer}=setup();
+  let queries=0,hits=0,body;
+  const s=[-1,-.5,-1,.5];
+  s.fn={kind:'chair',edges:[s]};
+  const hooks={breakFence(s){
+    s.fn.gone=true;hits++;body={};startSweep(body,0,0);return true;
+  }};
+  installImpacts(hooks,{query(a,b,c,d,f){queries++;f(s);}});
+  hooks.breakFence(s,12,-1,0,{vx:12,vz:0});
+  s.fn.gone=false;
+  assert.equal(e.due(150),false);
+  const b=e.pack(150).slice();
+  assert.equal(b[0],0x46);e.sent(b,150,false);
+  peer.x=25;e.receive(peer,b,175);assert.equal(queries,0);
+  peer.x=4;s.fn.kind='cone';e.receive(peer,b,180);assert.equal(hits,1);
+  s.fn.kind='chair';e.receive(peer,b,200);assert.equal(hits,2);
+  assert.ok(body.spent);
+  assert.equal(e.pack(225),null);
+  e.receive(peer,b,250);assert.equal(hits,2);
+});

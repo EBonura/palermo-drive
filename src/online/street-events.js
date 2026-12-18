@@ -1,4 +1,5 @@
-import { oneWayMs, streetNow } from './street-clock.js';
+import {shareBreaks,replayBreak} from '../walls/street-impact.js';
+import { oneWayMs, streetNow, shareRail } from './street-clock.js';
 
 // Scheduled movement has no wire representation. Only exceptions ride a state.
 // [age in 25ms units:4 kind:4][id u32 LE][vx i8][vz i8][vy u8], 0.5/0.5/0.25 m/s.
@@ -12,11 +13,11 @@ const actor = (kind,id) => id+(kind===WALKER?1:kind>=VAN?2:0)*4294967296;
 export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0,now=()=>performance.now()}) {
   let enabled=false, announce=false, applying=false, last=0, tokens=5, advanced=-Infinity;
   const queue=[], packet=new Uint8Array(32), view=new DataView(packet.buffer);
-  const stats={queued:0, sent:0, batches:0, advanced:0, expired:0, limited:0, applied:0, ignored:0, timingTx:0, timingRx:0};
+  const stats={queued:0, sent:0, batches:0, advanced:0, expired:0, limited:0, applied:0, ignored:0, timingTx:0, timingRx:0, lagChecks:0, lagMismatch:0, walkerRepairs:0, propTx:0, propRx:0};
   function distance(t) {
     let best=Infinity;
     for(const p of others.values()) {
-      if(!p.shown || t-p.lastRx>6000) continue;
+      if(!p.shown || t-p.lastRx>(p.parked?16000:6000)) continue;
       const d=range2(p,car);
       if(d<best) best=d;
       if(d<=55**2) break;
@@ -62,10 +63,23 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
     if(enabled && others.size)repairDue=true;
   };
   const candidates=[];
+  const fallen=[],breaks=[];
+  function reportBreak(x,z,vx,vz,key){
+    if(!enabled || applying || !active() || !others.size || !((x-car.x)**2+(z-car.z)**2<=8**2))return;
+    const t=now();
+    if(distance(t)>55**2)return;
+    if(breaks.length>=8)breaks.shift();
+    breaks.push({x,z,vx,vz,key,t});
+  }
+  if(pedestrians)pedestrians.onStreetLanding=(id,x,z,seconds)=>{
+    if(!enabled||applying||!others.size)return;
+    if(fallen.length===8)fallen.shift();
+    fallen.push({id,x,z,until:now()+seconds*1000});
+  };
   function leader(t) {
     let lowest=handle(), near=false;
     for(const p of others.values()){
-      if(!p.shown || p.away || t-p.lastRx>6000 || !(range2(p,car)<=55**2)) continue;
+      if(!p.shown || p.away || t-p.lastRx>(p.parked?16000:6000) || !(range2(p,car)<=55**2)) continue;
       near=true;
       if(p.handle<lowest)lowest=p.handle;
     }
@@ -90,15 +104,19 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
         candidates.push(v);
         continue;
       }
-      if(authority!==handle())continue;
+
       if(!v.inLane || v.dead || v.fly || v.stranded || v.grinder || range2(v,car)>60**2)continue;
       // Prefer cars under braking, and notify once more on recovery.
       const lag=Math.max(0,Math.round(v.lag||0)), pace=v.pace??1;
-      if(lag<15 && pace>.97 && !v.advertisedLag)continue;
+      // A follower may have braked for a local obstacle unseen by the
+      // leader. Report only significant debt, never a stream of poses.
+      if(authority!==handle()){
+        if(lag<90 || v.syncUntil>clock || t-(v.checkAt??-Infinity)<3000)continue;
+      }else if(!v.forceRepair && lag<15 && pace>.97 && !v.advertisedLag)continue;
       if(t-(v.correctedAt??-Infinity)<1450)continue;
       candidates.push(v);
     }
-    if(!candidates.length)return null;
+    if(!candidates.length && !fallen.length)return null;
     candidates.sort((a,b)=>Number(!!b.stranded)-Number(!!a.stranded) || (a.wreckSent??a.correctedAt??0)-(b.wreckSent??b.correctedAt??0) || range2(a,car)-range2(b,car));
     const count=Math.min(3,candidates.length);
     for(let j=0;j<count;j++){
@@ -112,15 +130,48 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
         v.wreckSent=t;
         continue;
       }
-      packet[i]=TIMING;
+      if(authority!==handle())v.checkAt=t;
+      else v.forceRepair=false;
+      packet[i]=authority===handle()?TIMING:0x36;
       view.setUint32(i+1,v.streetId,true);
       view.setUint16(i+5,Math.max(0,Math.min(2000,lag)),true);
       packet[i+7]=Math.round(Math.min(1,Math.max(0,pace))*255);
       v.correctedAt=t;v.advertisedLag=lag>=15 || pace<=.97;
     }
-    return packet.subarray(0,8*count);
+    // A second chance for a missed pedestrian impact, after they settle.
+    // Reserve one spare slot only on a movement update already being sent.
+    while(fallen.length){
+      const f=fallen.shift(),ttl=Math.floor((f.until-t)/25);
+      if(ttl<8 || range2(f,car)>48**2)continue;
+      const i=count*8;
+      packet[i]=0x26;view.setUint32(i+1,f.id,true);
+      packet[i+5]=Math.round(f.x*2);packet[i+6]=Math.round(f.z*2);packet[i+7]=ttl;
+      return packet.subarray(0,i+8);
+    }
+    return count?packet.subarray(0,8*count):null;
   }
+  // A quantised edge centre and a kind/shape check fit in one timing slot.
+  // Only append to routine states. Impacts and wrecks have first priority.
   function pack(t) {
+    const b=packActors(t);
+    if(!enabled || !breaks.length)return b;
+    prune(t);
+    if(t-breaks[breaks.length-1].t>350 || distance(t)>55**2){breaks.length=0;return b;}
+    if(tokens<1)return b;
+    let i=b?.length||0;
+    if(i && (b[0]&15)!==TIMING)return b;
+    while(breaks.length && i<32){
+      const f=breaks.shift();
+      if(t-f.t>350 || range2(car,f)>15**2)continue;
+      packet[i]=0x46;
+      view.setUint16(i+1,Math.round(f.x*16),true);
+      view.setUint16(i+3,Math.round(f.z*16),true);
+      packet[i+5]=signed(f.vx);packet[i+6]=signed(f.vz);packet[i+7]=f.key;
+      i+=8;
+    }
+    return i>(b?.length||0)?packet.subarray(0,i):b;
+  }
+  function packActors(t) {
     if(!queue.length) return announce?EMPTY:correction(t);
     prune(t);
     const d=distance(t);
@@ -141,7 +192,7 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
     return packet.subarray(0,count*8);
   }
   function receive(p,b,t) {
-    if(!enabled || applying || !active() || !p.shown || t-p.lastRx>6000 ||
+    if(!enabled || applying || !active() || !p.shown || t-p.lastRx>(p.parked?16000:6000) ||
        !(range2(p,car)<=205**2) || !b?.length || b.length%8 || b.length>32) return false;
     const data=new DataView(b.buffer,b.byteOffset,b.length);
     // WebSocket preserves order. A small per-sender cache also covers a
@@ -152,6 +203,27 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
       for(let i=0;i<b.length;i+=8) {
         const k=b[i]&15, id=data.getUint32(i+1,true), key=actor(k,id);
         if(k===TIMING) {
+          if(b[i]===0x46 && range2(p,car)<=55**2){
+            const x=data.getUint16(i+1,true)/16,z=data.getUint16(i+3,true)/16;
+            if(replayBreak(x+4096*Math.round((p.x-x)/4096),z+4096*Math.round((p.z-z)/4096),
+               data.getInt8(i+5)/2,data.getInt8(i+6)/2,b[i+7],p.x,p.z))stats.propRx++;
+            continue;
+          }
+          if(b[i]===0x36 && range2(p,car)<=55**2 && handle()===leader(t)){
+            const v=traffic?.streetVehicles?.get(id), lag=data.getUint16(i+5,true);
+            if(v?.inLane && lag<=2000 && range2(v,p)<=65**2 && range2(v,car)<=60**2){
+              stats.lagChecks++;
+              if(Math.abs((v.lag||0)-lag)>60){v.forceRepair=true;stats.lagMismatch++;}
+            }
+            continue;
+          }
+          if(b[i]===0x26 && range2(p,car)<=55**2){
+            const x=b[i+5]/2,z=b[i+6]/2,ttl=b[i+7];
+            if(ttl>=8 && ttl<=96 && pedestrians?.restoreStreetLanding?.(id,
+               x+128*Math.round((p.x-x)/128),z+128*Math.round((p.z-z)/128),
+               (ttl*25-oneWayMs())/1000,p.x,p.z))stats.walkerRepairs++;
+            continue;
+          }
           if(b[i]===0x16 && range2(p,car)<=55**2){
             const x=b[i+5]/2,z=b[i+6]/2,ttl=b[i+7];
             if(ttl && ttl<=240 && traffic?.restoreWreck?.(id,x+128*Math.round((p.x-x)/128),
@@ -181,7 +253,7 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
   }
   return {
     get enabled(){return enabled;}, stats, pack, receive,
-    enable(value){ enabled=announce=!!value; queue.length=0; tokens=5; advanced=-Infinity; nextCorrection=0;repairDue=false; },
+    enable(value){ enabled=announce=!!value; shareRail(enabled?others:null); shareBreaks(enabled?reportBreak:null); breaks.length=0; queue.length=0; fallen.length=0; tokens=5; advanced=-Infinity; nextCorrection=0;repairDue=false; },
     // Stationary players can otherwise wait four seconds to show a slap.
     // Advance at most one regular state per second, inside the normal 10 Hz cap.
     due(t) {
@@ -196,7 +268,7 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
       if(!b.length)return;
       const count=b.length/8;
       tokens--;
-      if((b[0]&15)===TIMING) {stats.timingTx+=count;if(early){advanced=t;stats.advanced++;}return;}
+      if((b[0]&15)===TIMING) {stats.timingTx+=count;for(let i=0;i<b.length;i+=8)if(b[i]===0x46)stats.propTx++;if(early){advanced=t;stats.advanced++;}return;}
       queue.splice(0,count);
       stats.sent+=count; stats.batches++;
       if(early){ advanced=t; stats.advanced++; }
