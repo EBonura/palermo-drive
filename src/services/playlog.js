@@ -1,5 +1,5 @@
 // The play log: a few anonymous counts about how the game ran and how it was played, sent to our own service (joinlog/, on Cloud Run, into a BigQuery table).
-// One small report about every 3 minutes of driving (a batch of what happened since the last), one when the player has been in the game for a few seconds and has actually moved ('join') and one when the page
+// One small report every minute under normal load, every 3–5 minutes under pressure (a batch of what happened since the last), one when the player has been in the game for a few seconds and has actually moved ('join') and one when the page
 // goes away ('leave', through sendBeacon). Nothing is sent before the player is actually driving, and nothing is sent for the title, the menus or the Garage.
 // Who: everybody, solo or online. A report carries the name only when the player chose one on the name card and went online; solo players and players who have not answered the card send none.
 // There is no lasting id: the visit id is random for this page load, lives in this closure and is never stored. Nothing about it is saved in localStorage; the only saved thing is the player's off switch
@@ -12,6 +12,7 @@
 //   const log = createPlayLog({ game, car, renderer, perf, getName, getPlayers, getMissionId, getShadow, getGfx });   // getName(): the chosen name when playing online, else ''; getPlayers(): other players drawn; getShadow(): the shadow map size in use (0 off); getGfx(): 'auto', 'low', 'medium' or 'high'
 // Two more reports, 'ctxlost' and 'ctxrestored', say that the browser took the GL context away and gave it back (at most 3 of each a visit, only after the player has been driving). They carry what the other reports carry: the maker of the GPU, the graphics level, shadow size, resolution, memory and a yes or no for "inside another app's browser" (worked out here, from the user agent, which is read on this page and never sent).
 //   log.update(dt);                                                      // every frame
+import { field } from './field.js';
 import { PLAYLOG_URL } from './playlog-url.js';
 import { getLang } from '../core/lang.js';
 
@@ -20,7 +21,7 @@ const TEST = typeof __PD_PLAYLOG_TEST__ !== 'undefined' && __PD_PLAYLOG_TEST__;
 export const PLAYLOG_ON = !!URL_;   // the privacy wording (src/online/online.js) follows this
 
 const tune = TEST ? +new URLSearchParams(location.search).get('plms') || 0 : 0;   // test builds only: ?plms=<ms> shortens the 3 minutes
-const JOIN_AFTER_S = tune ? 1 : 5, ALIVE_MS = tune || 180000, MIN_BATCH_S = tune ? 1 : 20, MAX_MISSIONS = 8, JOIN_MIN_M = 5;
+const JOIN_AFTER_S = tune ? 1 : 5, MIN_BATCH_S = tune ? 1 : 20, MAX_MISSIONS = 8, JOIN_MIN_M = 5;
 const rnd = () => { const a = new Uint8Array(8); crypto.getRandomValues(a); return Array.from(a, b => b.toString(16).padStart(2, '0')).join(''); };
 
 import { gpuFamily } from './gpu-family.js';
@@ -71,6 +72,7 @@ export function createPlayLog({ game, car, renderer, perf, getName = () => '', g
   const gpu = gpuFamily(renderer), iab = inAppBrowser(), facts = deviceFacts(renderer);
   const on = () => true;
 
+  let interval = tune || 180000;
   let joined = false, t0 = 0, lastSend = 0, playTotal = 0, lastX = NaN, lastZ = NaN, playersAt = 0;
   let b;   // the batch since the last report
   const fresh = () => ({ playS: 0, frames: 0, sumDt: 0, hist: new Uint32Array(121), dist: 0, cash: 0, bust: 0, players: 0, m: {} });
@@ -85,7 +87,22 @@ export function createPlayLog({ game, car, renderer, perf, getName = () => '', g
     if (beacon && navigator.sendBeacon) { try { if (navigator.sendBeacon(URL_, body)) return; } catch (e) { /* fall through to fetch */ } }
     let tries = 0;
     // referrerPolicy 'origin', never 'no-referrer': Safari and every iPhone browser then send Origin: null on this POST, and the service refuses it. Chrome hides the problem.
-    const go = () => { try { fetch(URL_, { method: 'POST', body, mode: 'no-cors', keepalive: true, credentials: 'omit', referrerPolicy: 'origin', cache: 'no-store' }).catch(() => { if (++tries < 2) setTimeout(go, 5000); }); } catch (e) { /* silent */ } };
+    // A simple text/plain POST keeps the one-way beacon compatible. Only the
+    // ordinary report reads the pacing hint, without credentials or preflight.
+    const go = () => {
+      try {
+        fetch(URL_, {method:'POST', body, mode:field?'cors':'no-cors', keepalive:true, credentials:'omit', referrerPolicy:'origin', cache:'no-store'})
+          .then(r=>{
+            if (!field || tune) return;
+            const seconds = Number(r.headers.get('X-Report-Seconds'));
+            interval = r.ok && [60,180,300].includes(seconds) ? seconds*1000 : 300000;
+          }).catch(()=>{
+            // A CORS error can occur after a successful write. Never replay it.
+            if (field) { if (!tune) interval=300000; }
+            else if (++tries < 2) setTimeout(go,5000);
+          });
+      } catch { /* logging must not interrupt play */ }
+    };
     go();
   }
 
@@ -123,10 +140,17 @@ export function createPlayLog({ game, car, renderer, perf, getName = () => '', g
     if (Object.keys(b.m).length) o.m = b.m;
     return o;
   }
+  function encode(o, final) {
+    try {
+      const perf = field?.take(final);
+      if (perf?.length) o.perf = perf;
+    } catch { /* preserve legacy report */ }
+    return JSON.stringify(o);
+  }
   function send(t, beacon) {
     if (!on()) return;
     const withBatch = t !== 'join';
-    const body = JSON.stringify(build(t, withBatch));
+    const body = encode(build(t, withBatch), t==='leave');
     if (withBatch) b = fresh();
     lastSend = performance.now();
     post(body, beacon);
@@ -141,7 +165,7 @@ export function createPlayLog({ game, car, renderer, perf, getName = () => '', g
       if (!on() || !joined || ctxN[t] >= 3) return;
       ctxN[t]++;
       const o = build(t, false); state(o); o.hid = document.hidden ? 1 : 0;   // in the background when it happened: the usual, harmless kind
-      post(JSON.stringify(o), document.hidden);
+      post(encode(o,false), document.hidden);
     });
   }
 
@@ -157,7 +181,7 @@ export function createPlayLog({ game, car, renderer, perf, getName = () => '', g
       const now = performance.now();
       if (getName() && now - playersAt > 1000) { playersAt = now; try { b.players = Math.max(b.players, getPlayers()); } catch (e) { /* none */ } }
       if (!joined) { if (playTotal >= JOIN_AFTER_S && b.dist >= JOIN_MIN_M) { joined = true; t0 = now - playTotal * 1000; send('join'); } return; }
-      if (now - lastSend >= ALIVE_MS && b.playS >= MIN_BATCH_S) send('alive');
+      if (now - lastSend >= interval && b.playS >= MIN_BATCH_S) send('alive');
     },
   };
 }

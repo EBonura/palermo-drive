@@ -4,10 +4,12 @@ mod batch;
 mod bq;
 mod report;
 mod perf;
+mod storage;
 
 use axum::{
     extract::{ConnectInfo, Request, State},
     http::{header, HeaderMap, Method, StatusCode},
+    response::{IntoResponse, Response},
     Router,
 };
 use std::{
@@ -112,6 +114,7 @@ impl Limits {
 }
 
 struct Day {
+    perf_bytes: u64,
     day: u64,
     rows: u64,
     seeded: bool,
@@ -119,6 +122,19 @@ struct Day {
 }
 
 impl Day {
+    // Project UTC usage, with five minutes of slack for midnight bursts.
+    fn cadence(&self, seconds: u64, cap: u64) -> &'static str {
+        let elapsed = seconds.clamp(300, 86_400);
+        let exceeds = |usage: u64, threshold: u64| usage.saturating_mul(86_400) >= threshold * elapsed;
+        if exceeds(self.rows, 24_000) || exceeds(self.perf_bytes, 14 << 20) || self.rows >= cap * 95 / 100 {
+            "300"
+        } else if exceeds(self.rows, 18_000) || exceeds(self.perf_bytes, 12 << 20) {
+            "180"
+        } else {
+            "60"
+        }
+    }
+
     // one row of today's allowance, counted before the row is written: batches only ever hold rows that were taken here, so the table cannot pass `cap`
     fn take(&mut self, cap: u64) -> bool {
         if self.rows >= cap {
@@ -157,7 +173,27 @@ fn client_ip(h: &HeaderMap, peer: SocketAddr) -> IpAddr {
     }
 }
 
-async fn handle(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<SocketAddr>, req: Request) -> StatusCode {
+async fn handle(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<SocketAddr>, req: Request) -> Response {
+    let origin = req.headers().get(header::ORIGIN).cloned();
+    let status = receive(&app, peer, req).await;
+    let mut response = status.into_response();
+    if let Some(origin) = origin.filter(|o| app.cfg.origins.iter().any(|a| o == a.as_str())) {
+        let seconds = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() % 86_400;
+        let interval = if status == StatusCode::NO_CONTENT {
+            app.day.lock().await.cadence(seconds, app.cfg.daily_rows)
+        } else {
+            "300"
+        };
+        let headers = response.headers_mut();
+        headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+        headers.insert(header::VARY, header::HeaderValue::from_static("Origin"));
+        headers.insert(header::ACCESS_CONTROL_EXPOSE_HEADERS, header::HeaderValue::from_static("X-Report-Seconds"));
+        headers.insert("x-report-seconds", header::HeaderValue::from_static(interval));
+    }
+    response
+}
+
+async fn receive(app: &App, peer: SocketAddr, req: Request) -> StatusCode {
     if req.uri().path() != "/e" || req.method() != Method::POST {
         return StatusCode::NOT_FOUND;
     }
@@ -181,7 +217,7 @@ async fn handle(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<Sock
         Err(_) => return StatusCode::PAYLOAD_TOO_LARGE,
     };
     let parse = if app.cfg.perf { perf::parse } else { report::parse };
-    let Some(row) = parse(&body) else { return StatusCode::BAD_REQUEST };
+    let Some(mut row) = parse(&body) else { return StatusCode::BAD_REQUEST };
     if !app.lim.lock().unwrap().write_slot(app.cfg.perf) {
         return StatusCode::TOO_MANY_REQUESTS;
     }
@@ -190,15 +226,16 @@ async fn handle(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<Sock
         // the day's row allowance: counted from the table itself when an instance starts, so a restart cannot reset it
         let mut d = app.day.lock().await;
         if d.day != t {
-            *d = Day { day: t, rows: 0, seeded: false, retry: None };
+            *d = Day { perf_bytes: 0, day: t, rows: 0, seeded: false, retry: None };
         }
         if !d.seeded {
             if d.retry.is_some_and(|r| Instant::now() < r) {
                 return StatusCode::SERVICE_UNAVAILABLE;
             }
             match app.bq.count_today().await {
-                Some(n) => {
+                Some((n, bytes)) => {
                     d.rows = n;
+                    d.perf_bytes = bytes;
                     d.seeded = true;
                 }
                 None => {
@@ -210,6 +247,8 @@ async fn handle(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<Sock
         if !d.take(app.cfg.daily_rows) {
             return StatusCode::TOO_MANY_REQUESTS;
         }
+        let remaining = app.cfg.daily_rows - d.rows;
+        perf::budget(&mut row, &mut d.perf_bytes, remaining);
     }
     if app.batcher.store(row).await {
         StatusCode::NO_CONTENT
@@ -249,7 +288,7 @@ async fn main() {
     let app = Arc::new(App { cfg, bq, batcher, lim: Mutex::new(Limits::new(match (env("ADDR_BURST").and_then(|v| v.parse::<f64>().ok()), env("ADDR_PER_MIN").and_then(|v| v.parse::<f64>().ok())) {
         (Some(c), Some(r)) => Gate { cap: c, rate: r / 60.0 },
         _ => ADDR,
-    })), day: tokio::sync::Mutex::new(Day { day: 0, rows: 0, seeded: false, retry: None }) });
+    })), day: tokio::sync::Mutex::new(Day { perf_bytes: 0, day: 0, rows: 0, seeded: false, retry: None }) });
     let router = Router::new().fallback(handle).with_state(app);
     let port: u16 = env("PORT").and_then(|v| v.parse().ok()).unwrap_or(8080);
     let listener = tokio::net::TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], port))).await.expect("bind");
@@ -261,15 +300,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn upload_intervals_follow_rows_and_bytes() {
+        let mut d = Day { perf_bytes: 0, day: 1, rows: 10, seeded: true, retry: None };
+        assert_eq!(d.cadence(0, 30000), "60");
+        d.rows = 9200;
+        assert_eq!(d.cadence(43200, 30000), "180");
+        d.rows = 12500;
+        assert_eq!(d.cadence(43200, 30000), "300");
+        d.rows = 1500;
+        d.perf_bytes = 6 << 20;
+        assert_eq!(d.cadence(43200, 30000), "180");
+        d.perf_bytes = 7 << 20;
+        assert_eq!(d.cadence(43200, 30000), "300");
+        assert_eq!(d.cadence(85000, 30000), "60");
+    }
+
+    #[test]
     fn the_daily_row_allowance_is_never_passed_and_a_failed_row_gives_its_place_back() {
-        let mut d = Day { day: 7, rows: 0, seeded: true, retry: None };
+        let mut d = Day { perf_bytes: 0, day: 7, rows: 0, seeded: true, retry: None };
         assert_eq!((0..10).filter(|_| d.take(5)).count(), 5);
         d.give_back(7);
         assert!(d.take(5));
         assert!(!d.take(5));
         d.give_back(6); // another day: not counted
         assert!(!d.take(5));
-        let mut full = Day { day: 7, rows: 20_000, seeded: true, retry: None };
+        let mut full = Day { perf_bytes: 0, day: 7, rows: 20_000, seeded: true, retry: None };
         assert!(!full.take(20_000)); // a restart that finds the table at the cap starts at the cap
     }
 

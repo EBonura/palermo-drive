@@ -42,7 +42,9 @@ export function createFrameProbe(renderer, world, field) {
       const { frame, total, count, ...payload } = w;
       payload.post = total / count;
       field.probe(payload);
-      if (w === baseline) target = 60000;
+      // Jitter the interval so periodic streaming jobs are not permanently
+      // sampled at the same offset. Sampling never depends on frame cost.
+      if (w === baseline) target = 57000 + Math.random() * 2000;
       else cooldown = 60000;
       w.frame = 0;
     }
@@ -87,6 +89,8 @@ export function createFrameProbe(renderer, world, field) {
     row.mode = field.counts.mode; row.age = field.counts.age;
     row.speed = Math.abs(car.vf || 0) * 3.6;
     row.traffic = row.crowd = 0;
+    row.hud = row.geometry = row.vegetation = row.cockpit = row.fx = row.shadow = 0;
+    mainCalls = mainTris = 0;
     t0 = mark = performance.now();
   }
   function phase(key) {
@@ -94,7 +98,21 @@ export function createFrameProbe(renderer, world, field) {
     row[key] += t - mark;
     mark = t;
   }
+  let mainCalls = 0, mainTris = 0, shadowMap, originalShadow, inScene = false;
+  // The existing cached shadow renderer can issue multiple passes. Time
+  // their CPU submission as one group. Keep mirror draws inside cockpit.
+  function timedShadow(lights, scene, camera) {
+    if (!inScene) return originalShadow.call(this, lights, scene, camera);
+    const start = performance.now();
+    try { return originalShadow.call(this, lights, scene, camera); }
+    finally { row.shadow += performance.now() - start; }
+  }
   function draw() {
+    if (renderer.shadowMap?.render && renderer.shadowMap.render !== timedShadow) {
+      shadowMap = renderer.shadowMap;
+      originalShadow = shadowMap.render;
+      shadowMap.render = timedShadow;
+    }
     if (query && !pending && ((target <= 0 && !baseline.frame) || serial % 120 === 0 || switchAge === 0)) {
       try {
         gl.beginQuery(ext.TIME_ELAPSED_EXT, query);
@@ -113,11 +131,13 @@ export function createFrameProbe(renderer, world, field) {
       } catch { release(); }
       measuring = false;
     }
-    row.draw = t - mark;
+    inScene = false;
+    row.draw = Math.max(0, t - mark - row.shadow - row.fx);
     row.cpu = t - t0;
-    row.other = Math.max(0, row.cpu - row.draw - row.world - row.traffic - row.crowd - row.physics);
-    row.tri = info.render.triangles;
-    row.calls = info.render.calls;
+    row.other = Math.max(0, row.cpu - row.draw - row.world - row.traffic - row.crowd - row.physics
+      - row.geometry - row.vegetation - row.hud - row.shadow - row.cockpit - row.fx);
+    row.tri = mainTris + info.render.triangles;
+    row.calls = mainCalls + info.render.calls;
     row.pixels = renderer.domElement.width * renderer.domElement.height;
     const p = info.programs?.length || 0, tx = info.memory.textures;
     row.programs = programs ? Math.max(0, p - programs) : 0;
@@ -134,8 +154,26 @@ export function createFrameProbe(renderer, world, field) {
     begin, reset, draw, end, phase,
     mark() { mark = performance.now(); },
     physics() { row.physics = 0; phase('physics'); },
-    world() { row.world = 0; phase('world'); },
+    // Attribute each generator slice to its stage at yield. Worker time is
+    // asynchronous and is excluded from these main-thread measurements.
+    tile(stage, ms) {
+      if (stage === 'trees' || stage === 'treeFar') row.vegetation += ms;
+      else if (stage && stage !== 'physics' && stage !== 'release' && !stage.startsWith('downgrade')) row.geometry += ms;
+    },
+    world() {
+      row.world = 0;
+      phase('world');
+      row.world = Math.max(0, row.world - row.geometry - row.vegetation);
+    },
+    scene() { phase('cockpit'); inScene = true; },
+    post(start) { row.fx += performance.now() - start; },
+    saveMain() {
+      inScene = false;
+      // Three resets render counters at the start of the full-screen pass.
+      if (info.autoReset) { mainCalls = info.render.calls; mainTris = info.render.triangles; }
+    },
     dispose() {
+      if (shadowMap?.render === timedShadow) shadowMap.render = originalShadow;
       release();
       document.removeEventListener('visibilitychange', reset);
       renderer.domElement.removeEventListener('webglcontextlost', release);

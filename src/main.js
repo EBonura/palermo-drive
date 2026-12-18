@@ -1523,18 +1523,21 @@ function frame(now) {
   if (probing) probe.phase('crowd');
   traffic.draw?.(camera, SUN_DIR, (!game.noRender && vehicle.needsMirrorFrame(now)) || drunk.level > 0.001 || drunk.post); // keep rear traffic on frames that refresh the mirrors
   if (probing) probe.phase('traffic');
-  world?.update(dt, camera); // stream tiles around the camera
+  world?.update(dt, camera, probing ? probe : null); // stream tiles around the camera
   if (probing) probe.world();
   clouds.update(dt); // after dayNight.update (it reads the lights and may thicken the fog inside a cloud) and once the camera is placed (the puffs face it and are sorted from it)
+  if (probing) probe.mark();
   updateHud(dt);
   minimap.draw(dt);
+  if (probing) probe.phase('hud');
   if (groundGuide) { groundGuide.mesh.visible = !sfida?.active(); groundGuide.update(dt); }   // no marks on the road during a Sciarra (the owner, 11 Dec 2026)
   if (loadingUp && LOAD_DRAW_MS > 0) { const tn = performance.now(); if (tn - loadDrawn < LOAD_DRAW_MS) { propsApi.pump?.(camera); return; } loadDrawn = tn; }
   if (!game.noRender) {
     if (probing) probe.draw();
     vehicle.drawCockpitDisplays(renderer, radio?.view, now, pedestrians.draw, minimap, hudStreet || hudLand, game.settings.units);
     const body = vehicle.beginBodyLens();
-    try { drunk.render(renderer, scene, camera, !!freeCam); }
+    if (probing) probe.scene();
+    try { drunk.render(renderer, scene, camera, !!freeCam, probing ? probe : null); }
     finally { vehicle.endBodyLens(body); if (probing) probe.end(); }
     if (firstWorldDraw) { firstWorldDraw = false; field?.stage('draw'); }
   }

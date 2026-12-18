@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS \`$PROJECT.$DATASET.$TABLE\` (
 # the device, sent once a visit in the join report (24 Nov 2026): added to a table that already exists, before the service that writes them is deployed
 "${Q[@]}" query --use_legacy_sql=false --nouse_cache "
 ALTER TABLE \`$PROJECT.$DATASET.$TABLE\`
+  ADD COLUMN IF NOT EXISTS perf STRING,
   ADD COLUMN IF NOT EXISTS gpu_model STRING OPTIONS (description = 'the GPU as WebGL names it, join reports only'),
   ADD COLUMN IF NOT EXISTS model STRING OPTIONS (description = 'the phone model where the browser gives it (Android), join reports only'),
   ADD COLUMN IF NOT EXISTS os STRING, ADD COLUMN IF NOT EXISTS os_ver STRING,
@@ -120,7 +121,7 @@ done
 # Concurrency 80: requests that arrive together wait for one shared write (src/batch.rs), so they must be inside the instance at the same time.
 "${G[@]}" run deploy "$SERVICE" --source="$HERE" --region="$REGION" --service-account="$SA" --allow-unauthenticated \
   --execution-environment=gen1 --cpu=1 --memory=128Mi --concurrency=80 --min-instances=0 --max-instances=1 --timeout=15 --cpu-throttling \
-  --set-env-vars="^@^PROJECT=$PROJECT@DATASET=$DATASET@TABLE=$TABLE@LOCATION=$REGION@ORIGINS=$ORIGINS@DAILY_ROWS=${DAILY_ROWS:-20000}@DAILY_REQS=${DAILY_REQS:-60000}"   # (@ between the variables: ORIGINS holds commas)
+  --set-env-vars="^@^PROJECT=$PROJECT@DATASET=$DATASET@TABLE=$TABLE@LOCATION=$REGION@ORIGINS=$ORIGINS@DAILY_ROWS=${DAILY_ROWS:-20000}@DAILY_REQS=${DAILY_REQS:-60000}@STORAGE_WRITE=${STORAGE_WRITE:-1}"   # (@ between the variables: ORIGINS holds commas)
 # Request logs hold the caller's address, so this service's logs are not kept at all.
 FILTER="resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"$SERVICE\""
 "${G[@]}" logging sinks describe _Default --format='value(exclusions.name)' | grep -q "$SERVICE" || "${G[@]}" logging sinks update _Default --add-exclusion="name=$SERVICE,filter=$FILTER,description=play log service: no request logs (they carry addresses)"
