@@ -29,8 +29,16 @@ export function walkPath(id,x,z,cell,block,speed,pause) {
   const travel=best/speed, period=2*travel+pause;
   return {x,z,dx,dz,h:best?Math.atan2(dx,dz):h,travel,period,speed,phase:roll(id,5)*period};
 }
+// The 0xc... prefix is outside both the city and beach lattice ranges.
+// Walking away from a bus is a single journey, even for a late observer.
+export function passengerId(bus,x,z,k) {
+  const seed=bus ^ Math.imul(Math.round(x/5),331) ^ Math.imul(Math.round(z/5),92821);
+  return (0xc0000000 | ((roll(seed,31)*0x08000000|0)<<1) | k) >>> 0;
+}
 export function sampleWalk(route,t,out){
-  const time=(t+route.phase)%route.period, back=time>route.travel, idle=time>=2*route.travel;
+  const time=route.exitAt===undefined ? (t+route.phase)%route.period :
+    Math.max(0,Math.min(route.travel,t-route.exitAt));
+  const back=time>route.travel, idle=time>=2*route.travel;
   const d=idle?0:(back?2*route.travel-time:time)*route.speed;
   out.x=route.x+route.dx*d; out.z=route.z+route.dz*d;
   out.h=route.h+(back?Math.PI:0); out.v=idle?0:route.speed;

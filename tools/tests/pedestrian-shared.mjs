@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { streetId, walkPath, sampleWalk, roll } from '../../src/streetlife/street-walks.js';
+import { passengerId, streetId, walkPath, sampleWalk, roll } from '../../src/streetlife/street-walks.js';
 import { sharedDye } from '../../src/streetlife/crowd-wardrobe.js';
 
 const ids=new Set();
@@ -28,3 +28,13 @@ assert.equal(sharedDye('kid',1),1);
 assert.equal(sharedDye('beach_w',3),15);
 assert.equal(sharedDye('dogwalker',2),0);
 console.log(ids.size,'paths with negative coordinates, masks, stable IDs, cycle boundaries and clothing passed');
+
+const p0=passengerId(303,100,-100,0), p1=passengerId(303,100,-100,1);
+assert.notEqual(p0,p1);
+assert.equal(p0,passengerId(303,100.1,-99.9,0));
+assert(!ids.has(p0));
+const exit=path(-45,-8);
+exit.exitAt=1730000000;
+assert.equal(sampleWalk(exit,exit.exitAt-.2,pose).distance,0);
+assert.equal(sampleWalk(exit,exit.exitAt+.5,pose).distance,exit.speed*.5);
+assert.equal(sampleWalk(exit,exit.exitAt+100,pose).distance,exit.speed*exit.travel);

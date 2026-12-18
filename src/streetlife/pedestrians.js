@@ -1,5 +1,5 @@
 import { streetNow } from '../online/street-clock.js';
-import { streetId, roll, PITCH, streetScanner, sampleWalk, walkPath } from './street-walks.js';
+import { streetId, passengerId, roll, PITCH, streetScanner, sampleWalk, walkPath } from './street-walks.js';
 import { walkerGrid } from './walker-grid.js';
 import { fitRaceFan } from './race-verge.js';
 // Pedestrians: 4-direction billboard sprites walking sidewalks, pedestrian streets and piazze. Owned by the pedestrian work.
@@ -943,22 +943,22 @@ export function createPedestrians(env) {
   // The world grid is shared. Only its local slots, including temporary
   // reactions to people/cars, live in this camera's compacted walker pool.
   const scanWalks = streetScanner(), walkPose = {}, lidoZone = 6+PNAMES.indexOf('lido');
-  const farSlots = new Int16Array(CAP);
+  const farSlots = new Int16Array(CAP), boardedUntil = new Map();
   let farCount = 0;
   let sharing = false, streetTime = 0, streetNight = false, streetDensity = 1;
-  function sharedSpawn(gx, gz) {
-    const full = N.n >= Math.min(quality.cap,CAP);
-    if (full && !farCount) return;
-    const id = streetId(gx, gz);
-    if (!id || streetSlots.has(id)) return;
-    const x = (gx + .1 + .8*roll(id,1))*PITCH, z = (gz + .1 + .8*roll(id,2))*PITCH;
+  function sharedSpawn(gx, gz, passenger) {
+    const full = N.n >= Math.min(quality.cap+(passenger?2:0),CAP);
+    if (full && (!farCount || passenger)) return;
+    const id = passenger ? passenger.id : streetId(gx, gz);
+    if (!id || streetSlots.has(id) || (boardedUntil.size && boardedUntil.has(id))) return;
+    const x = passenger ? gx : (gx + .1 + .8*roll(id,1))*PITCH, z = passenger ? gz : (gz + .1 + .8*roll(id,2))*PITCH;
     if ((cx-x)**2+(cz-z)**2 > (full ? 70**2 : quality.R**2)) return;
     const cl = cell(x,z);
     if (!cl) return;
     const zn = zoneCode(x,z,streetNight);
     const factor = zn===6+SHOREP || zn===lidoZone ? 1.18 : zn<6 ? 1.35 : 1.95;
     const prob = densAt(x,z,streetNight,streetDensity) * (cl===2 ? GK[zn] : cl===3 ? .5 : 1) * factor*PITCH*PITCH;
-    if (roll(id,6) >= prob) return;
+    if (!passenger && roll(id,6) >= prob) return;
     const weights = streetNight ? VWN[zn] : VW[zn];
     let choice = roll(id,7)*(streetNight ? VWNsum[zn] : VWsum[zn]), vi = 0;
     while (vi < weights.length && (choice -= weights[vi]) >= 0) vi++;
@@ -966,7 +966,7 @@ export function createPedestrians(env) {
     // Avoid synchronous texture builds on a phone still loading the cast.
     if (!atlas.farDone[vi]) { atlas.prioritise(vi); return; }
     let bus = false;
-    const places = idleAt(x,z);
+    const places = passenger ? null : idleAt(x,z);
     let stop;
     if (places) for (const it of places) {
       const d=(it.x-x)**2+(it.z-z)**2;
@@ -976,6 +976,10 @@ export function createPedestrians(env) {
     const pause = stop || (streetNight && zn===5) ? 30+roll(id,8)*40 : 1+roll(id,8)*7;
     const path = walkPath(id,x,z,cell,BM,(VARIANTS[vi].speed||1.1)*(.85+roll(id,9)*.3),pause);
     if (path.travel < .9) return;
+    if (passenger) {
+      path.exitAt=passenger.start;
+      if (streetTime>path.exitAt+path.travel) return;
+    }
     sampleWalk(path, streetTime, walkPose);
     if (!walkCell(walkPose.x,walkPose.z)) return;
     if (full) removeAt(farSlots[--farCount]);
@@ -993,6 +997,7 @@ export function createPedestrians(env) {
   }
 
   function followWalk(i, path, dt) {
+    if (path.exitAt!==undefined && streetTime>path.exitAt+path.travel && LEAVE[i]<0) LEAVE[i]=1;
     sampleWalk(path,streetTime,walkPose);
     const dx = walkPose.x-X[i], dz = walkPose.z-Z[i], dd = dx*dx+dz*dz;
     // A big shove or a long pause may put the walker across a wall. Let
@@ -1244,7 +1249,10 @@ export function createPedestrians(env) {
   }
   function arrive(i) {
     const k = GKND[i], v = VAR[i];
-    if (k === K_BOARD) { ACT[i] = 0; AGE[i] = -999; return; }   // on the bus: gone (the despawn pass takes them)
+    if (k === K_BOARD) {
+      if (sharing && streetIds[i]) boardedUntil.set(streetIds[i],streetTime+14);
+      ACT[i] = 0; AGE[i] = -999; return;
+    }   // on the bus: gone (the despawn pass takes them)
     ACT[i] = 2; ST[i] = IDLE; STEER[i] = 0;
     TMR[i] = k === 1 ? rand(8, 25) : k === 2 ? rand(12, 45) : k === 3 ? rand(15, 60) : k === 7 ? rand(4, 12) : k === K_CHAT ? rand(10, 28) : rand(6, 20);
     THT[i] = Math.atan2(FX[i] - X[i], FZ[i] - Z[i]);
@@ -1273,20 +1281,33 @@ export function createPedestrians(env) {
   const K_BOARD = 8;
   addEventListener('pd-bus-stop', e => { const d = e.detail; if (d && Number.isFinite(d.x) && hyp2(d.x - car.x, d.z - car.z) < 160) busStop(d); });
   function busStop(d) {
+    const shared = sharing && Number.isFinite(d.arrivalMs) && d.streetId!==undefined;
+    if (sharing && !shared) return;
     const fx = Math.sin(d.h), fz = Math.cos(d.h);
     let sx = Math.cos(d.h), sz = -Math.sin(d.h);
     const ca = walkCell(d.x + fx * 2.5 + sx * 2.4, d.z + fz * 2.5 + sz * 2.4), cb = walkCell(d.x + fx * 2.5 - sx * 2.4, d.z + fz * 2.5 - sz * 2.4);
     if (cb === 1 && ca !== 1 || !ca && cb) { sx = -sx; sz = -sz; }
     const gx = d.x + fx * 2.5 + sx * 1.6, gz = d.z + fz * 2.5 + sz * 1.6;
     let n = 0;
-    for (let i = 0; i < N.n && n < 6; i++) {
+    const queue=[];
+    for (let i = 0; i < N.n; i++) {
       if (!BUS[i] || ST[i] >= DODGE || RX[i] || (X[i] - gx) ** 2 + (Z[i] - gz) ** 2 > 196) continue;
+      queue.push(i);
+    }
+    if (shared) queue.sort((a,b)=>streetIds[a]-streetIds[b]);
+    for (const i of queue) {
+      if (n===6) break;
       ACT[i] = 1; GKND[i] = K_BOARD; GX[i] = gx; GZ[i] = gz; FX[i] = d.x; FZ[i] = d.z; GT[i] = Math.min(d.t, 9); ST[i] = WALK; V0[i] = Math.max(V0[i], 1.4); POSEF[i] = 0; BUS[i] = 0; n++;
     }
-    const off = sharing ? 0 : Math.random() < 0.75 ? 1 + (Math.random() < 0.4 ? 1 : 0) : 0;
+    const chance=shared ? roll(passengerId(d.streetId,d.x,d.z,0),32) : 0;
+    const off = shared ? (chance<.3 ? 2 : chance<.75 ? 1 : 0) : Math.random() < 0.75 ? 1 + (Math.random() < 0.4 ? 1 : 0) : 0;
     for (let k = 0; k < off && N.n < CAP; k++) {
       const ox = gx + sx * (1 + k * 0.6) - fx * k * 0.7, oz = gz + sz * (1 + k * 0.6) - fz * k * 0.7, cl = walkCell(ox, oz);
       if (cl !== 1 && cl !== 2) continue;
+      if (shared) {
+        sharedSpawn(ox,oz,{id:passengerId(d.streetId,d.x,d.z,k),start:d.arrivalMs/1000+k*.55});
+        continue;
+      }
       const i = addAgent(ox, oz, cl, zoneCode(ox, oz), false, Math.atan2(sx, sz), 0);
       if (i >= 0) { THT[i] = TH[i] = Math.atan2(sx, sz) + rand(-0.6, 0.6); AGE[i] = 5; }
     }
@@ -1698,12 +1719,13 @@ export function createPedestrians(env) {
     // visible ones dissolve after a while.
     const online = !!env.sharedStreets?.(), switched = sharing !== online;
     if (switched) {
-      sharing = online; bathers.length=0; shoreAt=0;
+      sharing = online; boardedUntil.clear(); bathers.length=0; shoreAt=0;
       for (let i=N.n-1; i>=0; i--) if (ST[i]<DODGE) removeAt(i);
       targetT=0;
     }
     if (sharing) {
       streetTime = streetNow()/1000;
+      if (boardedUntil.size) for (const [id,until] of boardedUntil) if (streetTime>=until) boardedUntil.delete(id);
       const hour = ((streetTime/3600)+1)%24;
       streetNight = hour < 6 || hour >= 19;
       streetDensity = todCurve(hour);
