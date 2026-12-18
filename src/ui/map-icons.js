@@ -24,7 +24,7 @@
 
 const INK = '#0b0709';
 export const ICON_COLOR = {
-  spisa: '#68e4bc', newbookclub: '#eecc55', fare: '#ffc83d', urgent: '#ff4a3a', food: '#ff8a3d', pub: '#ffb02e', race: '#fdfdfd', rave: '#b16bff', leaf: '#7ad65a', horns: '#ffb02e', dump: '#8a6a3a', penna: '#3a8dde', carro: '#f5d77a',
+  spisa: '#68e4bc', lapino: '#a1ffe1', newbookclub: '#eecc55', fare: '#ffc83d', urgent: '#ff4a3a', food: '#ff8a3d', pub: '#ffb02e', race: '#fdfdfd', rave: '#b16bff', leaf: '#7ad65a', horns: '#ffb02e', dump: '#8a6a3a', penna: '#3a8dde', carro: '#f5d77a',
   granita: '#59c9e8', grill: '#ff7a1a', manci: '#ff5a36', shrine: '#f5d77a', friend: '#ff9ec4', arrotino: '#c9d3da', tour: '#e2573d', sciarpi: '#f29ac0', memorial: '#8fbf8a', stele: '#c8c2b4', school: '#6aaee8', club: '#ff3d9a',
   pickup: '#ffd24a', target: '#e8559a', waypoint: '#ffc93c', suca: '#ff4fd8', tagS: '#ff4fd8', tag8: '#c8ff3d', player: '#00e1ff', tape: '#ffb347',
 };
@@ -38,6 +38,11 @@ function glyph(g, kind) {
   switch (kind) {   // every picture keeps clear of the chip's edge: inside 8 units of the centre on a circle, 7.5 on a square
     case 'fare': g.font = "700 14px 'Barlow Condensed', system-ui, sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('€', 0, 0.5); break;
     case 'urgent': g.fillRect(-1.5, -4.5, 3, 7); g.fillRect(-1.5, 4.2, 3, 3); break;
+    case 'lapino': // high food stall, sloping cab and two wheels in profile
+      g.fillRect(-8,-5,9,8);
+      g.beginPath(); g.moveTo(2,-3); g.lineTo(5,-3); g.lineTo(8,1); g.lineTo(8,3); g.lineTo(2,3); g.fill();
+      for (const x of [-5,5]) { g.beginPath(); g.arc(x,4,2,0,7); g.fill(); }
+      g.fillStyle=ICON_COLOR.lapino; g.fillRect(-6,-3,5,3); break;
     case 'spisa':   // shopping bag
       g.lineWidth = 1.8; g.beginPath(); g.arc(0,-2,3.3,Math.PI,2*Math.PI); g.stroke();
       g.fillRect(-5.5,-2.5,11,8); g.fillStyle=ICON_COLOR.spisa; g.fillRect(-3,.5,6,1.5); break;

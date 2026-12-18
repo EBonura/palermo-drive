@@ -15,7 +15,7 @@ try {
   await page.goto('http://127.0.0.1:'+port+'/src/spisa/ui.js');
   await page.setContent(`<meta name=viewport content="width=device-width">
     <link rel=stylesheet href="/src/mobile.css"><link rel=stylesheet href="/src/ui.css">
-    <div id="hud"><div class="hz hz-social"></div><div class="hz hz-bottom"><div class="hz-act"></div></div></div>`);
+    <div id="hud"><div id="pd-card"></div><div class="hz hz-social"></div><div class="hz hz-bottom"><div class="hz-act"></div></div></div>`);
   await page.evaluate(async()=>{
     document.documentElement.className='touch';
     document.documentElement.style.setProperty('--spisa-sheet','url(/assets/ui/spisa.webp)');

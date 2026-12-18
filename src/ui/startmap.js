@@ -13,6 +13,7 @@
 //   map.applyLang()              the language changed
 // spots: [{ name, x, z, q }], quarters: [{ name, x, z }], getEvents(): [{ id, kind, name, x, z, night? }], getCar(): { x, z, th } | null.
 
+import { NIGHT_HOURS } from '../core/night-hours.js';
 import { SHOPS } from '../spisa/shops.js';
 import { ITEMS as GOODS } from '../spisa/items.js';
 import { footprint } from './map-footprints.js';
@@ -25,6 +26,7 @@ const CELL = 1000;                     // metres per road/area cell
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const OPEN_SPAN = 6000;               // metres across the shorter side of the map when it opens
 const K_MAX = 1.4;                     // px per metre at full zoom (a street is wide)
+const hhmm = h => [Math.floor(h), Math.round(h % 1 * 60)].map(n => String(n).padStart(2,'0')).join(':');
 const SHOP_KEY = 'palermoDrive.mapShops';
 const EV_KEY = 'palermoDrive.mapEvents';
 const TAG_KEY = 'palermoDrive.mapTags';   // which of the wall tags the map shows: [SUCA, 800A] (the owner, 8 Dec 2026: an option, the SUCA ones hidden on their own)
@@ -33,6 +35,7 @@ const VIEW_KEY = 'palermoDrive.mapView';   // where the map was looking and how 
 
 const L = {
   spot: ['Puastu ri paittenza', 'Start place'], granita: ['Granita', 'Granita kiosk'], grill: ['Stigghiola e pollanche', 'Stigghiola and corn stalls'], manci: ['Manci', 'Manci'], tour: ['Tour râ Morti', 'Tour of Death'], sciarpi: ['Sciaippi rosanero', 'Rosanero scarves'], shrine: ['Santuzza', 'Santuzza shrine'], memorial: ['Àrbuli râ mimoria', 'Memorial trees'], stele: ['Lapidi', 'Memorial stones'], school: ['Scola', 'School'], club: ['Zsa Zsa Mon Amour', 'Zsa Zsa Mon Amour (club)'], friend: ['Amicu', 'Friend'],
+  lapino: ['Lapini · Panelle e sfinciuni', 'Food vans · Panelle and sfincione'],
   arrotino: ['Arrotino: Garage a mità prezzu', 'Arrotino: Garage at half price'],
   tape: ['Cassetta', 'Tape'], tapeGot: ['Cassetta pigghiata', 'Tape collected'], player: ['N’avutru ca ghiuoca', 'Another player'], legend: ['Legenda', 'Legend'],
   here: ['Pàitti ri ccà', 'Start here'], events: ['Eventi', 'Events'], you: ['Sì ccà', 'You are here'],
@@ -46,7 +49,7 @@ const L = {
 const KIND = ICON_COLOR;
 const SCHOOL_K = 0.12;                 // px per metre from which the schools show (the zoom at which the places get their names)
 const THING = new Set(['granita', 'grill', 'manci', 'shrine', 'friend', 'carro', 'arrotino', 'memorial', 'stele', 'school', 'club']);   // the minimap's markers that stay where they are: they are on this map too
-const LEGEND = ['spot', 'fare', 'urgent', 'food', 'pub', 'race', 'rave', 'leaf', 'horns', 'dump', 'penna', 'carro', 'granita', 'grill', 'manci', 'tour', 'sciarpi', 'shrine', 'memorial', 'stele', 'club', 'friend', 'arrotino', 'tape', 'tapeGot', 'player'];   // (the rows with a switch, events and the wall tags, come first: LAYERS)
+const LEGEND = ['spot', 'lapino', 'fare', 'urgent', 'food', 'pub', 'race', 'rave', 'leaf', 'horns', 'dump', 'penna', 'carro', 'granita', 'grill', 'manci', 'tour', 'sciarpi', 'shrine', 'memorial', 'stele', 'club', 'friend', 'arrotino', 'tape', 'tapeGot', 'player'];   // (the rows with a switch, events and the wall tags, come first: LAYERS)
 
 // palette: warm paper land, pale sea, rosanero only for the pins and the major roads
 const C = {
@@ -407,7 +410,11 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     // Draw shops last so the bag wins exact ties in pickThing, too.
     if (showShops) {
       for (const s of SHOPS) {
-        const hours = s.night ? (li() ? 'Night' : 'Notte') : s.day ? (li() ? 'Day' : 'Giorno') : '';
+        let hours = s.night ? (li() ? 'Night' : 'Notte') : s.day ? (li() ? 'Day' : 'Giorno') : '';
+        if (s.pub && s.open && s.open[0] < NIGHT_HOURS[0]) {
+          const h = s.open[0];
+          hours = h === 0 ? '24h' : hhmm(h) + '–' + hhmm(NIGHT_HOURS[1]);
+        }
         const sub = [hours,...s.items.map(id => GOODS[id].name)].filter(Boolean).join(' · ');
         things.push({kind:'thing', icon:'spisa', x:s.x, z:s.z, name:s.name, sub});
       }

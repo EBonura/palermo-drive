@@ -1,5 +1,6 @@
 // Stable sale points also used by the map. Use the hunts' snapped streets,
 // since many original OSM food pins lie inside a building or courtyard.
+import { pubServing } from '../core/night-hours.js';
 import { FOOD_PLACES } from '../events/event-places.js';
 import { SNAP } from '../events/event-routes.js';
 import { CORNETTI, MANCI_SITES } from '../events/friend-places.js';
@@ -55,7 +56,7 @@ export function salePoints(proj) {
     if (p.id === 'taverna') items.push('vinu','zibibbu');
     if (p.id === 'whisky' || p.id === 'drunks') items.push('killer');
     const {door,road} = PUB_ROUTES[p.id];
-    add('pub:'+p.id,p.name,items,road,{pub:true,night:true,door});
+    add('pub:'+p.id,p.name,items,road,{pub:true,night:true,open:p.open,door});
   }
   for (const [i,p] of MANCI_SITES.entries())
     add('manci:'+p.id,'Manci · '+p.addr,['pasta','accarne','abburru',buns[i%2]],pos(p));
@@ -78,6 +79,9 @@ const mobile = {
   apeSfincione:{id:'apeSfincione',name:'Lapa · Sfinciuni',line:'Sfinciuni càvudu!',items:['sfinciuni']},
   apeFood:{id:'apeFood',name:'Lapa · Panelle',line:lines.panelle,items:['panelle']},
 };
+export function mobileSeller(v) {
+  return (v.name==='apeSfincione' || v.name==='apeFood') && !v.dead && !v.fly && !v.hide && !v.cop;
+}
 // Let passing traffic flow normally. Offer a brief stop only alongside
 // a stationary customer, never in line or already braking at lights.
 export function besideSeller(v,x,z) {
@@ -85,16 +89,19 @@ export function besideSeller(v,x,z) {
   return dx*dx+dz*dz<4.5**2 && side>1.35 && v.v>1.5 && v.acc>=0 && v.stopT<=0;
 }
 
-export function nearbyShop(all,vehicles,x,z,night,stopApe,level) {
+export function shopOpen(v,night,hour) {
+  return v.pub ? pubServing(night,hour,v.open) : !(night ? v.day : v.night);
+}
+export function nearbyShop(all,vehicles,x,z,night,stopApe,level,hour) {
   let best=null, ape=null, limit=100;
   for (const v of all) {
-    if ((night && v.day) || (!night && v.night)) continue;
+    if (!shopOpen(v,night,hour)) continue;
     let d=(v.x-x)**2+(v.z-z)**2;
     if (v.door) d=Math.min(d,(v.door[0]-x)**2+(v.door[1]-z)**2);
     if (d<limit) { best=v; limit=d; }
   }
   if (vehicles) for (const v of vehicles) {
-    if ((v.name!=='apeSfincione' && v.name!=='apeFood') || v.dead || v.fly || v.hide || v.cop) continue;
+    if (!mobileSeller(v)) continue;
     const d=(v.x-x)**2+(v.z-z)**2;
     if (d<49 && d<limit && (!level || level(v))) { ape=v; limit=d; }
   }

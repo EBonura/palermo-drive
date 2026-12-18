@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { garage } from '../garage/garage.js';
 import { zone } from '../ui/hud.js';
-import { nightEventsNow } from '../core/night-hours.js';
+import { nightEventsNow, pubServing } from '../core/night-hours.js';
 
 const PRICE = 2;            // euro per drink at a pub (garage.debit takes whole euro)
 const COOL = 1.4;           // seconds before the next drink can be asked for
@@ -136,9 +136,8 @@ export function createDrunk({ game, car, camera, missions }) {
     const r = missions?.rave;
     if (r && r.live() && Math.hypot(car.x - r.site.x, car.z - r.site.z) < RAVE_R) return { id: 'rave', free: r.powered(), name: '', rave: true };
     let best = null, bd = Infinity;   // the nearest pub in reach: Monkey and Drunks share Piazza Sant'Anna, so the first one in the list is not always the one you stand at
-    const h = game.time && Number.isFinite(game.time.hour) ? game.time.hour : null, open = o => h !== null && o && (o[0] <= o[1] ? h >= o[0] && h < o[1] : h >= o[0] || h < o[1]);
     if (missions?.pubs) for (const v of missions.pubs.venues) {
-      if (!night && !open(v.def.open)) continue;   // after dark at every pub, and by day at one that is open by then (the Taverna from 10, the Monkey...): walking up for a pint at 18 did nothing
+      if (!pubServing(night,game.time?.hour,v.def.open)) continue;   // after dark at every pub, and by day at one that is open by then (the Taverna from 10, the Monkey...): walking up for a pint at 18 did nothing
       const id = v.def.id, dd = Math.hypot(car.x - v.door.x, car.z - v.door.z), ds = Math.hypot(car.x - v.slot.x, car.z - v.slot.z);
       if (dd >= (REACH[id] || DOOR_R) && ds >= ROAD_R) continue;
       if (Math.min(dd, ds) < bd) { bd = Math.min(dd, ds); best = v; }

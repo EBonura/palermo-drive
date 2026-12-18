@@ -19,6 +19,13 @@ for(const s of shops) {
   assert.ok(s.items.length>=2 && s.items.length<=4);
   for(const id of s.items) {assert.ok(Object.hasOwn(ITEMS,id),id);stock.add(id);}
 }
+for (const [id,hour] of [['beta',18.5],['taverna',10],['monkey',10],['magione',4]]) {
+  const pub=shops.find(v=>v.id==='pub:'+id);
+  const at=h=>nearbyShop([pub],[],pub.x,pub.z,inNightHours(h),null,null,h);
+  if(hour>4) assert.equal(at(hour-.01),null);
+  assert.equal(at(hour),pub);
+  assert.equal(at(3.99),pub);
+}
 assert.deepEqual(stock,new Set(Object.keys(ITEMS)));
 assert.deepEqual(shops.filter(s=>s.items.includes('pizzetta')).map(s=>s.id),['food:benny']);
 assert.deepEqual(shops.filter(s=>s.items.includes('killer')).map(s=>s.id),['pub:whisky','pub:drunks']);

@@ -5,5 +5,7 @@
 export const NIGHT_HOURS = [19, 4];
 export const DAY_HOURS = [NIGHT_HOURS[1], NIGHT_HOURS[0]];
 export const inNightHours = (h, [a, b] = NIGHT_HOURS) => { if (!Number.isFinite(h)) return false; h = ((h % 24) + 24) % 24; return a <= b ? h >= a && h < b : h >= a || h < b; };
+// All pubs serve through the game's night. Some start serving earlier.
+export const pubServing = (night, hour, open) => night || (!!open && inNightHours(hour, open));
 export const inDayHours = h => Number.isFinite(h) && !inNightHours(h);
 export const nightEventsNow = game => !!(game && game.time && inNightHours(game.time.hour));

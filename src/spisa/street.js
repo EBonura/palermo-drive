@@ -63,7 +63,7 @@ export function setupSpisa({game,car,wallet,drunk,scene,groundY,traffic,pedestri
     if(visible){
       spisa.update();
       const {x,z}=car, night=nightEventsNow(game);
-      vendors.update(x,z,night);
+      vendors.update(x,z,night,game.time?.hour);
       if (performance.now()>=nextAsk) {
         nextAsk=performance.now()+8000;
         borrower=null;
@@ -84,7 +84,7 @@ export function setupSpisa({game,car,wallet,drunk,scene,groundY,traffic,pedestri
         preview=null;next=0;
       } else if(performance.now()>=next || night!==lastNight || moving!==lastMoving){
         next=performance.now()+150; lastNight=night; lastMoving=moving;
-        const offer=vendors.near(x,z,night,moving);
+        const offer=vendors.near(x,z,night,moving,game.time?.hour);
         preview=moving ? offer : null;
         vendor=moving ? null : offer;
       }

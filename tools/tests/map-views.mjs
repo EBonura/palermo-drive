@@ -78,7 +78,8 @@ try {
     const canvas=document.createElement('canvas');canvas.width=canvas.height=200;
     const route=Array.from({length:1200},(_,i)=>[car.x+3*i,car.z+Math.sin(i*.1)*30]);
     route.push([-800,100],[-800,-250],[18,-12]);
-    const mini=createMinimap({canvas,car,world,DRIVABLE:new Set(['tertiary','secondary','residential','primary']),mapMarkers:[],mapRoute:route});
+    const shops=[];
+    const mini=createMinimap({canvas,car,world,getShops:()=>shops,DRIVABLE:new Set(['tertiary','secondary','residential','primary']),mapMarkers:[],mapRoute:route});
     for(let i=0;i<50;i++)mini.draw(1/30);
     const c=canvas.getContext('2d'), lines=count(c,'lineTo');
     const startTime=performance.now();
@@ -101,6 +102,21 @@ try {
     const revision=mini.revision;
     for(let i=0;i<120;i++)mini.draw(1/60);
     const idle=mini.revision-revision;
+    // Moving vendors must invalidate both views even with the player parked.
+    const lapa={mobile:true,x:car.x+48,z:car.z};
+    const marked=(ctx,x,y)=>{
+      const a=ctx.getImageData(x-10,y-10,20,20).data;
+      for(let i=0;i<a.length;i+=4) if(a[i]===161 && a[i+1]===255 && a[i+2]===225)return true;
+      return false;
+    };
+    shops.push(lapa);mini.draw(.1);
+    const dash=phone.getContext('2d');
+    mini.drawPortrait(dash,206,296);
+    if(!marked(c,136,100)||!marked(dash,162,178)) throw Error('Missing lapino');
+    lapa.x-=96;mini.draw(.1);mini.drawPortrait(dash,206,296);
+    if(marked(c,136,100)||!marked(c,64,100)||marked(dash,162,178)||!marked(dash,44,178)) throw Error('Stale lapino');
+    shops.length=0;mini.draw(.1);
+    if(marked(c,64,100)) throw Error('Lapino not cleared');
     car.x=3740;car.z=3880;
     for(let i=0;i<20;i++)mini.draw(1/30);
     save(canvas,'brancaccio');

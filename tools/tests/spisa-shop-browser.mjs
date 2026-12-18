@@ -73,6 +73,12 @@ try {
     assert.ok(ok,'Missing traffic vehicle '+name);
     const expected=name==='apeFood'?'panelle':'sfinciuni';
     await p.waitForFunction(match=>document.querySelector('#sp-vendor:not([hidden])')?.innerText.toLowerCase().includes(match),{timeout:4000},expected);
+    await p.waitForFunction(()=>{
+      const c=document.querySelector('#mini');
+      const rgba=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      for(let i=0;i<rgba.length;i+=4) if(rgba[i]===161 && rgba[i+1]===255 && rgba[i+2]===225) return true;
+      return false;
+    },{timeout:3000});
     await p.tap('#sp-vendor');
     await p.waitForFunction(()=>game.spisaUI.mode()==='shop',{timeout:4000});
     assert.ok(await p.evaluate(match=>document.body.innerText.toLowerCase().includes(match),expected));

@@ -301,7 +301,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
       if (height ? Math.abs(x) > cx - 10 || y < 10 - cy || y > height - cy - 10 : r > cx - 10) continue;
       if (r < 1) { x = 20; y = 0; }
       else if (r < 20) { x *= 20 / r; y *= 20 / r; }
-      drawIcon(ctx, 'spisa', cx + x, cy + y, 9);
+      drawIcon(ctx, shop.mobile ? 'lapino' : 'spisa', cx + x, cy + y, shop.mobile ? 10 : 9);
     }
   }
   function drawPortrait(ctx, w, h) {
@@ -350,7 +350,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     let ps = 0; for (let i = 0; i < pinRoute.length; i++) ps += (pinRoute[i][0] * 0.37 + pinRoute[i][1] * 0.11) * (i + 1);
     const shops = getShops?.();
     put(shops?.length || 0);
-    if (shops) for (const shop of shops) put(shop);
+    if (shops) for (const shop of shops) { put(shop); if (shop.mobile) { put(shop.x); put(shop.z); } }
     put(rs); put(fs); put(ps); put(mapMarkers.length);
     for (const m of mapMarkers) { put(m.x); put(m.z); put(m.size); put(m.shape); put(m.icon); put(m.color); put(m.player); put(m.name); }
     if (note) drawn.length = n; else if (drawn.length !== n) same = false;
@@ -376,6 +376,8 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     sinceDraw += dt || 0.016;
     if (sinceDraw < .03) return;   // no marker scan on frames between display updates
     let sig = Math.round(car.x * 4) * 1.7 + Math.round(car.z * 4) * 2.3 + Math.round(viewTh() * 200) * 31 + Math.round(zoom * 500) * 97 + mapRoute.length + (mapRoute.i0 || 0) + followRoute.length * 7 + (followRoute.i0 || 0) * 13 + pinRoute.length * 3 + (pinRoute.i0 || 0) * 5;
+    const shops = getShops?.();
+    if (shops) for (const shop of shops) if (shop.mobile) sig += shop.x * .7 + shop.z * 1.3;
     for (const m of mapMarkers) sig += m.x * 0.7 + m.z * 1.3 + (m.size || 0);
     if (sinceDraw < (sig !== lastSig ? 0.03 : 0.5)) return;
     if (sig === lastSig && sameAsDrawn(false)) { stats.skipped++; sinceDraw = 0; return; }   // (and looks again in half a second, not on every frame)
