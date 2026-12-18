@@ -67,6 +67,18 @@ test('one stationary state reaches opted-in watchers by distance and uses only o
       assert.equal(replies.length,p===older || p===v2 ? 0 : 1);
       if(replies.length)assert.equal(replies[0].t16,1);
     }
+    const mixed=hits.slice(); mixed[0]=0xf6; mixed[16]=0x16;
+    a.ws.send(stateFrame(state(),mixed));
+    await until(()=>b.events().length===2 && c.events().length===2 && d.events().length===2);
+    assert.deepEqual(b.events()[1].street,mixed);
+    assert.deepEqual(c.events()[1].street,Uint8Array.of(...mixed.slice(8,16),...mixed.slice(24)));
+    assert.deepEqual(d.events()[1].street,mixed.slice(8,16));
+    a.ws.send(stateFrame(state(),mixed.slice(0,8)));
+    await until(()=>b.events().length===3);
+    await sleep(40);
+    assert.equal(c.events().length,2);
+    assert.equal(d.events().length,2);
+    assert.equal(sim.stats().frames-before,3);
     assert.equal(sim.stats().malformed,0);
     assert.ok(v2.frames.some(f=>f?.type===IN.STATE));
   } finally {await Promise.all(clients.map(c=>c.close()));await sim.close();}

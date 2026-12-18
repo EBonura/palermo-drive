@@ -139,7 +139,7 @@ export function startRelaySim({ port = 0, origins = [], maxConns = 300, perAddre
           const end = (b[15] & 8) ? 21 : 19;
           if (!c.v3 || b.length < end || b.length > end + 32 || (b.length - end) % 8) return false;
           hits = b.subarray(end); b = b.subarray(0, end);
-          for (let j=0; j<hits.length; j+=8) if (!(hits[j]&15) || (hits[j]&15)>5) return false;
+          for (let j=0; j<hits.length; j+=8) if (!(hits[j]&15) || (hits[j]&15)>6) return false;
         }
         if (b.length !== 19 && b.length !== 21) return false;
         if (b.length === 21 !== !!(b[15] & 8)) return false;   // [3] then the 18 byte body: flags are at 15; the height flag (8) says the two extra bytes follow
@@ -165,11 +165,14 @@ export function startRelaySim({ port = 0, origins = [], maxConns = 300, perAddre
             send(r, Buffer.concat([Buffer.from([S.STATE, c.handle & 255, c.handle >> 8]), b.subarray(1)]));
           }
           if (hits && r.street && d <= 180) {
-            let j = 0;
-            if (d > 120) while (j < hits.length && (hits[j]&15) === 2) j += 8;
-            if (j < hits.length && take(r.streetRx, now)) send(r, Buffer.concat([
-              Buffer.from([16, c.handle & 255, c.handle >> 8]), hits.subarray(j, j + (d <= 55 ? 32 : d <= 120 ? 16 : 8)),
-            ]));
+            const limit = d <= 55 ? 4 : d <= 120 ? 2 : 1;
+            const parts = [Buffer.from([16, c.handle & 255, c.handle >> 8])];
+            for (let j=0; j<hits.length && parts.length<=limit; j+=8) {
+              const kind = hits[j]&15;
+              if ((kind === 6 && d > 55) || (kind === 2 && d > 120)) continue;
+              parts.push(hits.subarray(j, j+8));
+            }
+            if (parts.length > 1 && take(r.streetRx, now)) send(r, Buffer.concat(parts));
           }
         }
         return true;

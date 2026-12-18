@@ -231,7 +231,7 @@ pub fn parse(b: &[u8]) -> Result<Frame<'_>, ParseError> {
             let extra = &b[end..];
             if (ty == 3 && !extra.is_empty()) || extra.len() > 4 * HIT_LEN ||
                 extra.len() % HIT_LEN != 0 ||
-                extra.chunks_exact(HIT_LEN).any(|e| !(1..=5).contains(&(e[0] & 15))) {
+                extra.chunks_exact(HIT_LEN).any(|e| !(1..=6).contains(&(e[0] & 15))) {
                 return Err(Malformed);
             }
             Ok(Frame::State { body, x, z, hits: (ty == 8).then_some(extra) })
@@ -324,17 +324,23 @@ pub fn street_sync_frame(now: u64, state: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Events are ordered by sender priority. Beyond 120m send one vehicle
-/// event at most (low nibble 2 is a pedestrian, high nibble is sequence).
+/// Filter before truncating so timing corrections (6) cannot crowd out
+/// impacts beyond 55m. Beyond 120m skip pedestrian hits (2) as well.
 pub fn street_frame(from: u16, hits: &[u8], distance: f32) -> Option<Vec<u8>> {
     if hits.is_empty() || distance > 180.0 { return None; }
-    let payload = if distance <= 55.0 { hits }
-        else if distance <= 120.0 { &hits[..hits.len().min(2 * HIT_LEN)] }
-        else { hits.chunks_exact(HIT_LEN).find(|e| e[0] & 15 != 2)? };
-    let mut out = Vec::with_capacity(payload.len() + 3);
+    let limit = if distance <= 55.0 { 4 } else if distance <= 120.0 { 2 } else { 1 };
+    let mut events = hits.chunks_exact(HIT_LEN).filter(|e| match e[0] & 15 {
+        6 => distance <= 55.0,
+        2 => distance <= 120.0,
+        _ => true,
+    });
+    // No allocation when all events were outside the recipient's range.
+    let first = events.next()?;
+    let mut out = Vec::with_capacity(3 + hits.len().min(limit * HIT_LEN));
     out.push(T_STREET);
     out.extend_from_slice(&from.to_le_bytes());
-    out.extend_from_slice(payload);
+    out.extend_from_slice(first);
+    for e in events.take(limit - 1) { out.extend_from_slice(e); }
     Some(out)
 }
 
@@ -595,6 +601,20 @@ pub mod tests {
     }
 
     #[test]
+    fn timing_corrections_reach_only_the_closest_tier() {
+        let hits = [0xf6, 0xb2, 0x06, 0x51].map(|k| [k; HIT_LEN]).concat();
+        let mut msg = vec![8];
+        msg.extend(state_body(0.0, 0.0, None));
+        msg.extend(&hits);
+        assert!(matches!(parse(&msg), Ok(Frame::State { hits: Some(_), .. })));
+        assert_eq!(&street_frame(1, &hits, 55.0).unwrap()[3..], &hits);
+        assert_eq!(&street_frame(1, &hits, 55.1).unwrap()[3..], &[&hits[8..16], &hits[24..]].concat());
+        assert_eq!(&street_frame(1, &hits, 120.1).unwrap()[3..], &hits[24..]);
+        assert!(street_frame(1, &hits[..8], 55.1).is_none());
+        assert!(street_frame(1, &hits[..24], 180.0).is_none());
+    }
+
+    #[test]
     fn street_envelope_keeps_strict_state_validation() {
         for h in [None, Some(500)] {
             let body = state_body(1.0, 2.0, h);
@@ -605,7 +625,7 @@ pub mod tests {
                 if n % 8 == 0 && n <= 32 {
                     assert_eq!(parse(&msg), Ok(Frame::State { body: &body, x: 1.0, z: 2.0, hits: Some(&msg[1 + body.len()..]) }));
                     if n != 0 {
-                        msg[1 + body.len()] = 6;
+                        msg[1 + body.len()] = 7;
                         assert_eq!(parse(&msg), Err(ParseError::Malformed));
                     }
                 } else {
