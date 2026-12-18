@@ -1,20 +1,53 @@
 // All active visits. The gap at this callback belongs to the work submitted
 // during the previous draw. Keep only counters, never a trace or coordinates.
 export function createFrameProbe(renderer, world, field) {
-  const info = renderer.info, gl = renderer.getContext();
+  let info = renderer.info, gl = renderer.getContext(), fence = null, queueSupported = false;
   const peek = new Float64Array(5), history = new Float64Array(128);
   let ext, query, pending = false, measuring = false, queryFrame = -1;
   // One reusable asynchronous timer. Measure the random baseline and sparse
   // other draws. Never wait, extrapolate a stale reading or infer GPU from CPU.
-  try {
-    ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
-    if (ext) query = gl.createQuery();
-  } catch { query = null; }
+  function init() {
+    info = renderer.info;
+    gl = renderer.getContext();
+    queueSupported = field.queueProbe && typeof gl.fenceSync === 'function' && typeof gl.clientWaitSync === 'function';
+    try {
+      ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+      if (ext) query = gl.createQuery();
+    } catch { query = null; }
+  }
+  function clearFence() {
+    if (fence) { try { gl.deleteSync(fence); } catch {} }
+    fence = null;
+  }
   function release() {
+    clearFence();
     if (query) { try { gl.deleteQuery(query); } catch {} }
     query = null;
+    measuring = pending = false;
   }
-  renderer.domElement.addEventListener('webglcontextlost', release, { once: true });
+  function lost() { release(); reset(); queueSupported = false; }
+  function restored() {
+    release();
+    reset();
+    programs = textures = 0;
+    init();
+  }
+  init();
+  renderer.domElement.addEventListener('webglcontextlost', lost);
+  renderer.domElement.addEventListener('webglcontextrestored', restored);
+
+  // Once per random baseline on devices without GPU timers. A pending
+  // fence at the next drawn frame signals queue pressure, not GPU duration:
+  // it includes earlier work, driver scheduling and browser delays too.
+  function queueBusy() {
+    if (!fence) return undefined;
+    try {
+      const status = gl.clientWaitSync(fence, 0, 0); // no flush, no wait
+      if (status === gl.TIMEOUT_EXPIRED) return 1;
+      if (status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED) return 0;
+    } catch { queueSupported = false; }
+    finally { clearFence(); }
+  }
 
   const row = {};
   const baseline = { kind: 'random' }, stall = { kind: 'stall' };
@@ -24,11 +57,13 @@ export function createFrameProbe(renderer, world, field) {
     last = NaN; n = start = preSum = 0; built = -1;
     // Don't count a tab suspension as the tail of a hitch.
     baseline.frame = stall.frame = 0;
+    if (fence) clearFence();
   }
   document.addEventListener('visibilitychange', reset);
   function save(w, gap) {
     Object.assign(w, row);
     w.gpuMs = undefined;
+    if (w === baseline) w.queueBusy = queueBusy();
     w.frame = serial;
     w.gap = gap;
     w.pre = n ? preSum / n : undefined;
@@ -82,6 +117,7 @@ export function createFrameProbe(renderer, world, field) {
         }
       } catch { release(); }
     }
+    if (pending && serial - queryFrame >= 120) release(); // broken timer: use the fallback next time
     serial++;
     switchAge = view === prevView ? switchAge + 1 : 0;
     prevView = view; row.view = view < 0 ? 3 : view;  // -1 selects Luntanu
@@ -131,6 +167,10 @@ export function createFrameProbe(renderer, world, field) {
       } catch { release(); }
       measuring = false;
     }
+    if (!query && queueSupported && target <= 0 && !baseline.frame && !fence) {
+      try { fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); }
+      catch { queueSupported = false; }
+    }
     inScene = false;
     row.draw = Math.max(0, t - mark - row.shadow - row.fx);
     row.cpu = t - t0;
@@ -176,7 +216,8 @@ export function createFrameProbe(renderer, world, field) {
       if (shadowMap?.render === timedShadow) shadowMap.render = originalShadow;
       release();
       document.removeEventListener('visibilitychange', reset);
-      renderer.domElement.removeEventListener('webglcontextlost', release);
+      renderer.domElement.removeEventListener('webglcontextlost', lost);
+      renderer.domElement.removeEventListener('webglcontextrestored', restored);
     },
   };
 }
