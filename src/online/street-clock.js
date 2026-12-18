@@ -55,15 +55,19 @@ export function sharedClock() {
     if(!Number.isSafeInteger(server) || server<1700000000000 || server>4102444800000 ||
        !(elapsed>=0 && elapsed<=250) || !Number.isFinite(now)) return false;
     const estimate=server+elapsed*.5-now;
-    if(!Number.isFinite(base) || Math.abs(estimate-base)>500) {
+    const reset=!Number.isFinite(base) || Math.abs(estimate-base)>500;
+    const expired=now-sampled>=75000;
+    if(reset) {
       target=base=estimate; checked=now;
     } else {
       read(now);
-      // Reject queueing spikes while a better recent sample exists.
-      if(now-sampled<75000 && elapsed>best*1.5+12) return false;
+      // Retain the low-water mark. Replacing it with every accepted RTT
+      // lets a series of slightly slower frames ratchet up to 250 ms.
+      if(!expired && elapsed>best+Math.max(10,best*.25))return false;
       target=estimate;
     }
-    sampled=now; best=elapsed; samples++;
+    if(reset || expired || elapsed<=best){ sampled=now; best=elapsed; }
+    samples++;
     return true;
   }
   return { read, sample, get delay(){return Number.isFinite(best)?best/2:0;}, get ready(){return samples>0;},

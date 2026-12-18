@@ -52,3 +52,15 @@ test('no accepted echoes during startup, then a phone wall-clock jump',async()=>
     assert.equal(clockState().provisional,false);
   } finally {Date.now=wall;}
 });
+test('progressive receive stalls cannot raise the latency floor, a changed network can recover',()=>{
+  const c=sharedClock();
+  c.sample(epoch-10,20,0);
+  for(const dt of [27,35,50,80,130,200]){
+    // Request took 10 ms. Extra time was spent in the receiver's event loop.
+    c.sample(epoch+dt*100+10-dt,dt,dt*100);
+    assert.equal(c.delay,10);
+    assert.ok(Math.abs(c.read(dt*100)-epoch-dt*100)<5);
+  }
+  assert.ok(c.sample(epoch+80000-55,110,80000));
+  assert.equal(c.delay,55);
+});
