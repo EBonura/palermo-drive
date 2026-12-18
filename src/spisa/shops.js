@@ -32,6 +32,21 @@ const lines = {
 // Two metres outside the door, measured on prop_supermarkets.userData.fronts
 // in the packaged world. Keep these available on the map even before streaming.
 const catalogue = Object.freeze(Object.keys(ITEMS));
+// Projected from lmc-malls.js vestibules onto the apron outside the glass.
+// Keep the door positions available even while the building is unloaded.
+const malls = [
+  ['forum','Forum Palermo',[
+    [4393.80,2941.25,-.9884,-.1521], [4421.03,2917.89,-.8841,-.4673],
+  ]],
+  ['conca',"Conca d’Oro",[
+    [-4775.11,-7537.32,-.9971,-.0767], [-4708.26,-7459.13,-.8283,.5603],
+    [-4654.70,-7366.79,-.4775,.8786], [-4668.87,-7688.52,.1493,-.9888],
+  ]],
+  ['torre','La Torre',[
+    [-5178.45,-1988.70,.4494,.8934], [-5262.90,-1991.53,.8452,-.5344],
+    [-5402.54,-2176.52,.9424,-.3344],
+  ]],
+];
 const doors = [
   [6,-2180,-3816],[10,-1591.7,-3596.2],[1,-70.5,-462.4],[2,374.7,287.3],
   [0,-2199.4,-1151.9],[2,-2340.3,1222.5],[0,-2358.6,926.9],[4,-2660.4,1216.8],
@@ -66,6 +81,13 @@ export function salePoints(proj) {
   for (const p of POLLANCHE.sites) add('corn:'+p.id,'Pollanche · '+p.name,['pollanca','azzusa'],pos(p));
   for (const p of GRANITA.sites) add('ice:'+p.id,p.name,['ascarettu','brioscia','autista','azzusa'],pos(p));
   for (const p of CORNETTI) add('kiosk:'+p.id,p.name,['ascarettu','autista','cafe','pietro'],pos(p),{night:true});
+  for (const [key,name,entries] of malls) {
+    for (const [i,[x,z,nx,nz]] of entries.entries()) {
+      add('mall:'+key+':'+i,name,catalogue,[x+3*nx,z+3*nz],{
+        markup:50, line:'Tuttu chiddu chi vuoi!', lineEn:'Everything in one place!',
+      });
+    }
+  }
   for (const [k,x,z] of doors) {
     const chain=BRANDS[k];
     add('store:'+x+':'+z,chain.name,catalogue,[x,z],{markup:50,line:chain.slogan});

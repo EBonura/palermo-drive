@@ -5,6 +5,8 @@ import { inNightHours } from '../../src/core/night-hours.js';
 
 const kx=Math.cos(38.11572*Math.PI/180)*111320;
 const shops=salePoints((lat,lon)=>[(lon-13.36126)*kx,-(lat-38.11572)*110540]);
+for (const [key,count] of [['forum',2],['conca',4],['torre',3]])
+  assert.equal(shops.filter(s=>s.id.startsWith('mall:'+key+':')).length,count);
 const stock=new Set();
 const night=inNightHours(19), day=inNightHours(4);
 assert.equal(new Set(shops.map(s=>s.id)).size,shops.length);
@@ -16,7 +18,7 @@ for(const s of shops) {
     assert.equal(nearbyShop(shops,[],...s.door.slice(0,2),night)?.id,s.id);
     assert.ok(s.items.includes('forst') && s.items.includes('ceres'));
   }
-  if (s.id.startsWith('store:')) {
+  if (s.id.startsWith('store:') || s.id.startsWith('mall:')) {
     assert.equal(s.markup,50);
     assert.deepEqual(s.items,Object.keys(ITEMS));
     assert.equal(nearbyShop(shops,[],s.x,s.z,night)?.id,s.id);
