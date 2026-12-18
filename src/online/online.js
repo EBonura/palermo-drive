@@ -207,7 +207,7 @@ export function createOnline(env) {
     panel.clear(); wheel.close();
     for (const p of others.values()) { clearProp(p); if (p.shown) rm.remove(p.handle); }
     others.clear(); myOffer = null; incoming = null; closeCard(); note(null);
-    stats.sleeping = false; ready = false; selfHandle = 0; last = null; forceState = false; audience = null; relayVer = 0; rosterLong = false; roster = null; partsAllowed = false; sentParts = null;
+    stats.sleeping = false; ready = false; selfHandle = 0; last = null; forceState = false; audience = null; relayVer = 0; rosterLong = false; roster = null; rosterAsked = mapReadAt = -1e9; partsAllowed = false; sentParts = null;
   }
 
   // ---------- outgoing ----------
@@ -577,7 +577,7 @@ export function createOnline(env) {
   // The relay answers a ROSTER with everybody's position in 50 m squares (relay-worker/src/proto.rs): asked when the list opens and every ROSTER_EVERY_MS while it is open.
   // A player we hold has its exact position, the others the square's. Raggiungi: not near (DRAW_R), not during a mission, and once per JUMP_GAP_MS.
   const ROSTER_EVERY_MS = 5000, JUMP_GAP_MS = 30000;
-  let listOpen = false, listPaused = false, roster = null, rosterAsked = -1e9, rosterGot = 0, lastJump = -1e9, listAt = 0;
+  let mapReadAt = -1e9, listOpen = false, listPaused = false, roster = null, rosterAsked = -1e9, rosterGot = 0, lastJump = -1e9, listAt = 0;
   // Segui: a blue way on the minimap to a player we hold (within DRAW_R), kept up to date as they move (src/guide/route-guide.js on the traffic graph, as a mission's leg without a baked route).
   // The same button stops it; it stops by itself, with a line on screen, when the player goes past DRAW_OUT or leaves. Raggiungi follows the player once we are there.
   const followRoute = env.followRoute || [];
@@ -607,7 +607,7 @@ export function createOnline(env) {
   const ROSTER_FRESH_MS = 15000;
   function mapPlayers() {
     if (!online()) return [];   // solo, or not answered yet: nobody is asked and nobody shown
-    const now = performance.now(); if (now - rosterAsked > ROSTER_EVERY_MS) askRoster(now);
+    const now = mapReadAt = performance.now(); if (now - rosterAsked > ROSTER_EVERY_MS) askRoster(now);
     const held = rm.list(); if (!roster || now - rosterGot > ROSTER_FRESH_MS) return held;
     const out = rosterEntries().map(({ e, x, z }) => ({ id: e.handle, name: e.info.name, x, z })), seen = new Set(out.map(p => p.id));
     for (const p of held) if (!seen.has(p.id)) out.push(p);
@@ -1133,7 +1133,7 @@ export function createOnline(env) {
     if (listOpen && listPaused && playing) { listPaused = false; game.hold = false; closeList(false); }   // something else resumed the game (Escape in the page's own menu handling): the list goes with the pause
     if (listOpen && !(on && (playing || listPaused && game.state === 'pause'))) closeList();
     if (on && ready && playing) followTick(dt, now); else if (following && !on) stopFollow('');
-    if (listOpen) { if (ready && now - rosterAsked > ROSTER_EVERY_MS) askRoster(now); if (now - listAt > 250) { listAt = now; panel.setList(listView(now)); } }
+    if (listOpen) { if (now - listAt > 250) { listAt = now; panel.setList(listView(now)); } }
     offerClocks(now, playing); if (playing) arrivals(now);
     if (sciarra) sciarra.update(now);
     if (listOpen && listOutT && (env.sfida?.active() || env.sfida?.watchNear?.())) closeList();
@@ -1150,8 +1150,13 @@ export function createOnline(env) {
       if (on && ready && playing && audience !== 0 && !(sciarra && sciarra.fighting())) appearance.update(now);   // (not during my own Sciarra with a player: its messages have the allowance)
       sendInfo(now); sendParts(now); sendState(now); sendAway(now); shareParking(now);
       bump.flush(now);
+      // Keep the first map request and its 700 ms polling fallback immediate.
+      // Between reads only use spare room in a packet already leaving this tick.
+      if (ready && now - rosterAsked > ROSTER_EVERY_MS &&
+          (listOpen || (mapOpen && now - mapReadAt < 700 && uplink.canAppend(rosterLong ? 2 : 1)))) askRoster(now);
     } finally {
       if(bundleAllowed && !uplink.end()){
+        if (rosterAsked===now) rosterAsked=-1e9;
         forceState=true;sentInfoKey='';sentParts=null;partsDirty=true;
       }
     }

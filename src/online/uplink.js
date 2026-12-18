@@ -35,5 +35,5 @@ export function createUplink(link,stats) {
     count++;
     return true;
   }
-  return {send,begin(){collecting=true;},end(){collecting=false;return flush();}};
+  return {send,canAppend(n){return collecting && count>0 && count<4 && end+1+n<=MAX_FRAME;},begin(){collecting=true;},end(){collecting=false;return flush();}};
 }

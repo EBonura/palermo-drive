@@ -54,3 +54,21 @@ test('backpressure and a failed socket cannot leak a queue into another session'
   link.send=()=>false;assert.equal(u.end(),false);
   link.send=send;u.send(ack);assert.deepEqual(out,[ack]);
 });
+test('optional roster refresh never opens or splits a packet',()=>{
+  const {u,out,link}=setup();
+  const roster=new Uint8Array([OUT.ROSTER,1]);
+  u.begin();
+  assert.equal(u.canAppend(2),false);
+  u.send(pose);
+  assert.equal(u.canAppend(2),true);
+  u.send(roster); u.end();
+  assert.deepEqual(unpack(out[0]),[pose,roster]);
+  u.begin(); for(let i=0;i<4;i++)u.send(ack);
+  assert.equal(u.canAppend(1),false);
+  u.end();
+  u.begin();u.send(new Uint8Array(MAX_FRAME-3));
+  assert.equal(u.canAppend(1),false);
+  link.send=()=>false;
+  assert.equal(u.end(),false);
+  assert.equal(u.canAppend(1),false);
+});
