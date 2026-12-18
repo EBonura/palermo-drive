@@ -146,7 +146,7 @@ try {
     if ('oncontextlost' in HTMLCanvasElement.prototype && c.isContextLost) {
       if(mini.stats().reads!==0)throw Error('Synchronous minimap pixel read');
       const piece=mini.pieces.values().next().value;
-      piece.c.dispatchEvent(new Event('contextlost',{cancelable:true}));
+      if(!piece.c.dispatchEvent(new Event('contextlost',{cancelable:true})))throw Error('2D restoration cancelled');
       if(!piece.blank || mini.stats().dead!==1)throw Error('Missing land fallback');
       piece.c.dispatchEvent(new Event('contextrestored'));
       if(piece.blank || mini.stats().dead!==0)throw Error('Tile was not restored');

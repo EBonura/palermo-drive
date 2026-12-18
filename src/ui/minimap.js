@@ -60,11 +60,11 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
   const pieces = new Map(); // key -> { c, g, i, j, detail } (insertion order = LRU order)
   const pool = []; // the free canvases of the fixed set
   const onLost = e => {
-    e.preventDefault(); stats.lost++;
+    stats.lost++;  // Allow the browser to restore this 2D surface.
     if (TOLD) for (const p of pieces.values()) if (p.c === e.target && !p.blank) {
       p.blank = true; stats.dead++; paintStamp++;
     }
-  };   // preventDefault: the browser may give the context back (contextrestored below)
+  };
   const onBack = e => {
     for (const p of pieces.values()) if (p.c === e.target) {
       p.detail = false; p.tries = 0;
