@@ -72,16 +72,24 @@ export function cacheAttributeVersions(source) {
 export function staticWorldMatrices(source) {
   const fn = 'function renderObject( object, scene, camera, geometry, material, group ) {';
   const pair = /object\.modelViewMatrix\.multiplyMatrices\( camera\.matrixWorldInverse, object\.matrixWorld \);\s+object\.normalMatrix\.getNormalMatrix\( object\.modelViewMatrix \);/;
-  if (!source.includes(fn) || !pair.test(source)) {
+  const draw = '_this.renderBufferDirect( camera, scene, geometry, material, object, group );';
+  if (!source.includes(fn) || !pair.test(source) || source.split(draw).length !== 4) {
     console.warn('Unknown Three matrix layout, retaining original transforms');
     return source;
   }
-  return source.replace(fn, `const pdIdentity = new Matrix4(), pdEye = new Matrix4(), pdNormal = new Matrix3();
-    ${fn}`).replace(pair, `if (!object.matrixAutoUpdate && object.matrixWorld.equals(pdIdentity)) {
+  // Pass a renderer-local stamp only through these direct calls. Raw,
+  // nested custom and shadow draws that lack a stamp use normal uniforms.
+  return source.replaceAll(draw, '_this.renderBufferDirect( camera, scene, geometry, material, object, group, pdStamp );')
+    .replace(fn, `const pdIdentity = new Matrix4(), pdEye = new Matrix4(), pdNormal = new Matrix3();
+    let pdView = 1;
+    ${fn}
+    let pdStamp = 0;`).replace(pair, `if (!object.matrixAutoUpdate && object.matrixWorld.equals(pdIdentity)) {
       if (!pdEye.equals(camera.matrixWorldInverse)) {
         pdEye.copy(camera.matrixWorldInverse);
         pdNormal.getNormalMatrix(pdEye);
+        ++pdView;
       }
+      pdStamp = pdView;
       object.modelViewMatrix.copy(pdEye);
       object.normalMatrix.copy(pdNormal);
     } else {

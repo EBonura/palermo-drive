@@ -935,6 +935,9 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     const stale = d => { d.life = retired; return false; };
     const fresh = (d, g, ob) => {
       const ix = g.index; if (d.idx !== ix || (ix !== null && ix.version !== d.idxVer) || d.im !== ob.instanceMatrix || d.ic !== ob.instanceColor) return stale(d);
+      // freeStep in city/world releases every vertex buffer of these meshes
+      // after upload. Their index can still change and was checked above.
+      if (ob._pdReleased === g) return true;
       const A = g.attributes, ao = d.ao; let i = 0;
       for (const k in A) if (A[k] !== ao[i++]) return stale(d);
       return i === ao.length || stale(d);
@@ -946,13 +949,21 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       d.geo = g; d.prog = prog; d.vao = threeVao; d.life = lifetime(threeVao); d.idx = ix; d.idxVer = ix !== null ? ix.version : 0; d.type = dType; d.bytes = dType === gl0.UNSIGNED_INT ? 4 : dType === gl0.UNSIGNED_SHORT ? 2 : 1; d.im = ob.instanceMatrix; d.ic = ob.instanceColor;
       const A = g.attributes, ao = d.ao; let i = 0; for (const k in A) ao[i++] = A[k]; ao.length = i;
     };
-    function quick(g, mat, ob, grp, R) {
+    let runView = 0;
+    function quick(g, mat, ob, grp, R, view) {
       const d = mat.isMeshDepthMaterial === true || mat.isMeshDistanceMaterial === true ? ob._leanDepth : ob._leanDraw;   // a mesh is drawn into the shadow map with another program, so another vertex array
       if (d === undefined || d.geo !== g || d.prog !== prog || d.life.epoch !== epoch || !fresh(d, g, ob)) return false;
+      // Consecutive world-space objects use exactly the same three matrices.
+      // Only trust the stamp after a quick draw has set them in this program.
+      if (runU && view && view === runView && mat.onBeforeRender === noMBR) {
+        tail(g, ob, grp, R, d);
+        return true;
+      }
       if (!runU) {
         const cp = props.get(mat).currentProgram; if (!cp || cp.program !== prog) { runMat = null; return false; }
         const U = cp.getUniforms().map; uMV = U.modelViewMatrix; uN = U.normalMatrix; uM = U.modelMatrix; runU = true;
       }
+      runView = mat.onBeforeRender === noMBR ? view : 0;
       if (uMV !== undefined) uMV.setValue(gl0, ob.modelViewMatrix);
       if (uN !== undefined) uN.setValue(gl0, ob.normalMatrix);
       if (uM !== undefined) uM.setValue(gl0, ob.matrixWorld);
@@ -991,9 +1002,9 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       tail(g, ob, grp, R, d);
       return true;
     }
-    renderer.renderBufferDirect = function (c, sc, g, mat, ob, grp) {
+    renderer.renderBufferDirect = function (c, sc, g, mat, ob, grp, view) {
       const R = on.parts ? runsOf(c, mat, ob) : null, s = (draw.quick || draw.first) && plain && !api.bypass ? sig(ob, g, mat) : -1;
-      if (draw.quick && mat === runMat && s === runSig && c === runCam && sc === runSc && mat.version === runVer && mat.side === runSide && mat.wireframe !== true && ob.receiveShadow === runRS && ob.onBeforeRender === noBR && ob.onBeforeShadow === noBS && renderer.toneMapping === runTM && quick(g, mat, ob, grp, R)) {
+      if (draw.quick && mat === runMat && s === runSig && c === runCam && sc === runSc && mat.version === runVer && mat.side === runSide && mat.wireframe !== true && ob.receiveShadow === runRS && ob.onBeforeRender === noBR && ob.onBeforeShadow === noBS && renderer.toneMapping === runTM && quick(g, mat, ob, grp, R, view)) {
         if (ob.onAfterRender !== noAR || ob.onAfterShadow !== noAS) runMat = null;
         return;
       }

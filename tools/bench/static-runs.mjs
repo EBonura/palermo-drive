@@ -8,7 +8,7 @@ const src = readFileSync(new URL('../build/node_modules/three/build/three.module
 const patch = staticWorldMatrices(src);
 const update = new Function('Matrix3','Matrix4',
   patch.slice(patch.indexOf('const pdIdentity'), patch.indexOf('function renderObject(',patch.indexOf('const pdIdentity'))) +
-  'return (object,camera)=>{' + patch.slice(patch.indexOf('if (!object.matrixAutoUpdate && object.matrixWorld.equals(pdIdentity))'),
+  'return (object,camera)=>{let pdStamp = 0;' + patch.slice(patch.indexOf('if (!object.matrixAutoUpdate && object.matrixWorld.equals(pdIdentity))'),
   patch.indexOf('object.normalMatrix.getNormalMatrix( object.modelViewMatrix );') + 'object.normalMatrix.getNormalMatrix( object.modelViewMatrix );'.length) + '}}')(Matrix3,Matrix4);
 const obj={modelViewMatrix:new Matrix4(), normalMatrix:new Matrix3()};
 for(let i=0;i<512;i++){
@@ -48,3 +48,46 @@ for(let n=24;n<512;n++){
   assert.deepEqual(r.firsts.flatMap((a,i)=>Array.from({length:r.counts[i]/3},(_,j)=>a/3+j)),visible);
 }
 console.log('Static transforms, ordered draws, extension fallback and 488 partial-group layouts passed.');
+
+// Run the generated Three call site and the lean path together. Every
+// draw must see its own values, even after camera motion or an unstamped draw.
+const uniforms = {}, uploaded = {};
+let writes = 0, draws = 0;
+for (const name of ['modelViewMatrix','normalMatrix','modelMatrix']) {
+  uniforms[name] = { setValue(_, matrix) { uploaded[name] = matrix.clone(); writes++; } };
+}
+const quick = new Function('map','tail',`
+  const gl0={}, prog={}, epoch=1, fresh=()=>true, noMBR=undefined;
+  const props={get:()=>({currentProgram:{program:prog,getUniforms:()=>({map})}})};
+  let runU=false, uMV,uN,uM,runMat;
+  ${code.slice(code.indexOf('let runView ='),code.indexOf('// The draw itself,'))}
+  return (ob,view)=>{
+    ob._leanDraw={geo:null,prog,life:{epoch}};
+    return quick(null,{},ob,null,null,view);
+  }`)(uniforms, (_, ob)=>{
+    draws++;
+    assert.ok(uploaded.modelViewMatrix.equals(ob.modelViewMatrix));
+    assert.ok(uploaded.normalMatrix.equals(ob.normalMatrix));
+    assert.ok(uploaded.modelMatrix.equals(ob.matrixWorld));
+  });
+const render = new Function('Matrix3','Matrix4','_this',`
+  const _nodesHandler=null, DoubleSide=2;
+  ${patch.slice(patch.indexOf('const pdIdentity'),patch.indexOf('function countLightProbeGrids('))}
+  return renderObject;`)(Matrix3, Matrix4, {renderBufferDirect(c,s,g,m,o,grp,view){assert.ok(quick(o,view));}});
+const cam={matrixWorldInverse:new Matrix4()};
+const draw=()=>render(obj,null,cam,null,{onBeforeRender(){}},null);
+obj.matrixWorld.identity(); obj.matrixAutoUpdate=false;
+obj.onAfterRender=obj.onBeforeRender=()=>{};
+for(let i=0;i<100;i++)draw();
+assert.equal(writes,3);
+cam.matrixWorldInverse.makeRotationY(0.4);
+draw();draw();
+obj.matrixWorld.makeTranslation(3,2,1);
+draw();
+obj.matrixWorld.identity();
+draw();draw();
+quick(obj,undefined);
+draw();
+assert.equal(draws,107);
+assert.equal(writes,18);
+console.log('107 draws matched with 18 matrix calls instead of 321');

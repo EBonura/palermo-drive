@@ -36,7 +36,7 @@ import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, H
 import { surfaceSupport } from '../workers/probe.js';
 import { surfaceBits, paintLookups } from './surface-task.js';
 import * as workPool from '../workers/work-pool.js';
-import { beginFade, endFade, fadeStep, settleFade } from '../render/lodfade.js';
+import { prepareBuildingFade, beginFade, endFade, fadeStep, settleFade } from '../render/lodfade.js';
 import { PALETTE, fitGroundMesh } from './terrain-task.js';
 import { slice, sliceOver } from '../core/slice.js';
 import { extrudeWalls } from '../buildings/low-walls.js';
@@ -543,7 +543,15 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           if (sliceOver()) yield;
         }
       }
-      if (hooks.prep && hooks.prepOne) { for (let i = 0; i < nodes.length; i++) { hooks.prepOne(nodes[i]); if (sliceOver()) yield; } sliced = true; }
+      if (hooks.prep && hooks.prepOne) {
+        const building = (name === 'bldLow' || name === 'bldFull') && !Q.has('nofade');
+        for (const node of nodes) {
+          hooks.prepOne(node);
+          if (building) prepareBuildingFade(node, hooks.prepOne);
+          if (sliceOver()) yield;
+        }
+        sliced = true;
+      }
       if ((name === 'bldLow' || name === 'bldFull') && !tele && !world.hurry && hooks.occ?.stageBuilding)
         yield* hooks.occ.stageBuilding(t, obj, nodes, name === 'bldLow');
     }

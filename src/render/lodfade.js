@@ -1,8 +1,8 @@
 // Time-based dither crossfade between two draws of the same place (a low and a full building, and so on), for materials that were not written for it.
 //   Every standard, lambert, phong and basic fragment shader (and the depth ones) gets two uniforms from the alphatest chunks: uFadeM (0 off, 1 in: a pixel stays when uFadeA reaches its Bayer threshold, 2 out: the
 //   pixels the other one leaves) and uFadeA. Every material has both at 0, "off" (the ShaderLib patch below), unless it is a clone in play.
-//   beginFade(obj, mode) puts a clone of each material of obj in play with the uniforms wired to one shared pair of values (h.a.value, h.m.value) and endFade(h) puts the originals back. The clones carry the same
-//   program key as their originals, so no program is compiled for a fade. A fade in (mode 1) and a fade out (mode 2) driven with the same a are exact complements: no pixel is drawn by both, none by neither,
+//   beginFade(obj, mode) puts a clone of each material of obj in play with the uniforms wired to one shared pair of values (h.a.value, h.m.value) and endFade(h) puts the originals back. Only fading clones compile a discard instruction. Building variants are
+//   prepared alongside the solids so disposing a temporary clone does not evict the program. A fade in (mode 1) and a fade out (mode 2) driven with the same a are exact complements: no pixel is drawn by both, none by neither,
 //   so there is no z fighting between the two and no transparency sorting. Three frames of a 0.4 s ramp are enough to read as a dissolve; a parked camera never sees one (the ramp ends and the originals return).
 import * as THREE from 'three';
 
@@ -11,7 +11,9 @@ uniform float uFadeA; uniform float uFadeM;
 float fadeBayer(vec2 p) { vec2 q = mod(floor(p), 4.0); float x0 = mod(q.x, 2.0), y0 = mod(q.y, 2.0), x1 = floor(q.x * 0.5), y1 = floor(q.y * 0.5); return (8.0 * y0 + 4.0 * abs(x0 - y0) + 2.0 * y1 + abs(x1 - y1) + 0.5) / 16.0; }
 `;
 const TEST = `
+#ifdef PD_DITHER_LOD
 if (uFadeM > 0.5) { float fb = fadeBayer(gl_FragCoord.xy); if (uFadeM < 1.5 ? uFadeA < fb : uFadeA >= fb) discard; }
+#endif
 `;
 if (!THREE.ShaderChunk.alphatest_pars_fragment.includes('uFadeA')) {
   THREE.ShaderChunk.alphatest_pars_fragment += BAYER;
@@ -31,9 +33,9 @@ export function beginFade(obj, mode, a = { value: 0.001 }) {   // a: the ramp, s
       if (!c) {
         c = base.clone();
         const prev = base.onBeforeCompile, key = base.customProgramCacheKey.bind(base);
-        c.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); sh.uniforms.uFadeA = h.a; sh.uniforms.uFadeM = h.m; };
+        c.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); sh.fragmentShader = "#define PD_DITHER_LOD\n" + sh.fragmentShader; sh.uniforms.uFadeA = h.a; sh.uniforms.uFadeM = h.m; };
         if (prev.dnwash) c.onBeforeCompile.dnwash = true;   // already washed (src/environment/daynight.js): not again at its first draw
-        c.customProgramCacheKey = key;
+        c.customProgramCacheKey = () => key() + '|pdDither';
         h.clones.set(base, c);
       }
       return c;
@@ -60,13 +62,31 @@ function pairOf(base) {
   const prev = base.onBeforeCompile, key = base.customProgramCacheKey.bind(base);
   for (let k = 0; k < 2; k++) {
     const c = base.clone(), a = p.a[k], mode = { value: k + 1 };
-    c.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); sh.uniforms.uFadeA = a; sh.uniforms.uFadeM = mode; };
+    c.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); sh.fragmentShader = "#define PD_DITHER_LOD\n" + sh.fragmentShader; sh.uniforms.uFadeA = a; sh.uniforms.uFadeM = mode; };
     if (prev.dnwash) c.onBeforeCompile.dnwash = true;
-    c.customProgramCacheKey = key;
+    c.customProgramCacheKey = () => key() + '|pdDither';
     p.m[k] = c;
   }
   pairs.set(base, p);
   return p;
+}
+// Keep a linked program alive for building fades between tile swaps.
+// Use the same material hook and key as beginFade, without changing the scene.
+const prepared = new WeakMap();
+export function prepareBuildingFade(o, prepare) {
+  if (!o.isMesh || o.userData.noFade) return;
+  const was = o.material;
+  const one = base => {
+    let m = prepared.get(base);
+    if (!m) {
+      m = pairOf(base).m[0];
+      prepared.set(base, m);
+      base.addEventListener('dispose', () => m.dispose());
+    }
+    return m;
+  };
+  o.material = Array.isArray(was) ? was.map(one) : one(was);
+  try { prepare(o); } finally { o.material = was; }
 }
 // Only a draw using a shared fade material needs a uniform update.
 // Leaving this callback installed on a solid mesh prevents the renderer
