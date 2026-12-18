@@ -48,6 +48,11 @@ async function open(A, B, label) {
   await ev(B, () => window.__p2p.answerSciarra(true));
   const both = await until(async () => { const a = await dbg(A), b = await dbg(B); return a && b && a.phase === 'fight' && b.phase === 'fight'; }, 25000, 200);
   ok(label + ': the ring opens on both sides', !!both, JSON.stringify([await dbg(A), await dbg(B), await sc(A), await sc(B)]).slice(0, 300));
+  if (shots && both) {
+    await sleep(500);
+    await shot(A, 'facing-A');
+    await shot(B, 'facing-B');
+  }
   return !!both;
 }
 // both pick moves until the fight is over on both sides. pick(P) -> index 0..3 or -1 for none

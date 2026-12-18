@@ -284,7 +284,7 @@ export function createTraffic(env) {
   // the moving cars of the traffic's own (panda, punto, smart, taxi, van and the patrol cars) are built with their cabin, as the families are (src/vehicles/cabin.js)
   const MODELS = withCabins(buildModels), MAT = makeMaterial();
 Object.assign(MODELS, withCabins(buildPoliceModels));
-  // a car of those once it is taken (by the player or by another one, src/online/remotes.js): built again without the cabin, the first time, so nobody empty shows through its glass
+  // a car of those once it is taken by the local player: built again without the cabin, the first time, so nobody empty shows through its glass
   for (const { id } of FAMILIES) MODELS[id] = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true });
   for (const { id } of TWO_WHEEL) MODELS[id] = buildTwoWheelTrafficGeometry(id);
   // Keep the inexpensive original for distant batches. Share the same
@@ -1936,7 +1936,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (model === 'apePol') extras.push({ geometry: DECAL.geometry, material: DECAL.material });
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
       const ty = TYPES[model === 'carrozzaTour' ? 'carrozza' : model];
-      return { model, length: ty?.L, width: ty?.W, line: (model === 'bus' || model === 'busOld') ? ROWS[0] : undefined, geometry: plain(model), material: MAT, extras };
+      return { model, length: ty?.L, width: ty?.W, line: (model === 'bus' || model === 'busOld') ? ROWS[0] : undefined, geometry: MODELS[model], material: MAT, extras };
     },
     takeVehicle(v) {
       const i = vs.indexOf(v); if (i < 0 || v.dead || v.fly || !MODELS[v.ty.model]) return null;

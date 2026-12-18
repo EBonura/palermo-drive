@@ -4,7 +4,7 @@
 // (idle front, side, back, then four walking steps of each), as src/online/remotes.js draws a player on foot.
 //   createRivalSprite({ scene, camera, look (7 bytes, src/sciarra/look-wire.js), onReady }) -> { update(c, walking), dispose() }
 import * as THREE from 'three';
-import { putDriverWalk } from '../garage/driver-sheet.js';
+import { driverFacing, putDriverWalk } from '../garage/driver-sheet.js';
 import { unpackLook } from './look-wire.js';
 
 const FRAME = 64, CELLS = 15, SIZE = 1.65, PIVOT = 0.3;   // PIVOT: metres above the feet that a roll turns about (a KO lies at that height)
@@ -32,9 +32,9 @@ export function createRivalSprite({ scene, camera, look, onReady, sunAt = null }
   function update(c, step) {
     if (!ready || !c) { root.visible = sil.visible = false; return; }
     root.visible = true; root.position.set(c.x, c.y + (c.lift || 0), c.z);
-    const a = Math.atan2(camera.position.x - c.x, camera.position.z - c.z), rel = Math.atan2(Math.sin(a - c.th), Math.cos(a - c.th));
+    const a = Math.atan2(camera.position.x - c.x, camera.position.z - c.z);
     root.rotation.y = a; mesh.rotation.z = c.roll || 0;   // the picture faces the camera; which side of the person it shows follows the way they face
-    let dir = 1, fl = false; if (Math.abs(rel) < Math.PI / 4) dir = 0; else if (Math.abs(rel) > Math.PI * 3 / 4) dir = 2; else fl = rel < 0;   // the side cell looks to the left of the picture: seen from their right (rel < 0) it is mirrored
+    const facing = driverFacing(a, c.th), dir = Math.abs(facing), fl = facing < 0;
     const S = silOn && !c.roll ? sunAt(c.x, c.z) : null; sil.visible = !!S && S.sun > 0;
     if (sil.visible) {
       let ax = S.hz, az = -S.hx; if ((camera.position.z - c.z) * ax - (camera.position.x - c.x) * az < 0) { ax = -ax; az = -az; }   // across the sun's way, the same hand as the picture on screen

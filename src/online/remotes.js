@@ -8,7 +8,7 @@ import { drivenWheels } from '../vehicles/wheel-motion.js';
 // its latest snapshot, carried on by predict(), and its buffer follows the network's jitter, not the time between snapshots.
 import { VehicleRoot } from '../vehicles/detail.js';
 import * as THREE from 'three';
-import { putDriverWalk, putDriverPose } from '../garage/driver-sheet.js';
+import { driverFacing, putDriverWalk, putDriverPose } from '../garage/driver-sheet.js';
 import { LIVERIES as ALL_LIVERIES } from '../garage/garage.js';
 import { predict } from './predict.js';
 import { createSlap } from '../sciarra/slap.js';
@@ -142,16 +142,21 @@ export function createRemotes(env) {
       if (part.row !== undefined) { g = g.clone(); g.setAttribute('row', new THREE.InstancedBufferAttribute(new Float32Array([part.row]), 1)); owned.push(g); }
       const x = new THREE.InstancedMesh(g, part.material, 1); x.setMatrixAt(0, m4); x.frustumCulled = false; root.add(x); parts.push(x);
     }
-    // a street two-wheeler has no rider of its own: borrow the one off the matching Garage vehicle's rig, as the player's own screen does (src/player/vehicle.js)
     const type = vehicleTypeForStreetModel(model);
     root.userData.ownedGeometries = owned;
     vehicle.fitStreetKit?.(root, { ...look, color: new THREE.Color(hex) }, type, travel || {});
-    const two = ['vespa','motorino','scooterone'].includes(type) ? type : '';
-    const donor = two ? vehicle.buildVehicleModel({ type: two, livery: ALL_LIVERIES[two][0].id, parts: {} }) : null;
-    if (donor) root.add(donor.driver);
     const wheels=drivenWheels(body);
-    const fm = fakeModel(root, [body], p => wheels?.pose.set(p.metres,p.steer), () => { wheels?.dispose(); for (const x of parts) x.dispose(); for (const g of owned) g.dispose(); donor?.dispose(); });
-    fm.driverMesh = donor?.driverMesh || null; return fm;
+    const fm = fakeModel(root, [body], p => wheels?.pose.set(p.metres,p.steer), () => { wheels?.dispose(); for (const x of parts) x.dispose(); for (const g of owned) g.dispose(); });
+    // Use the actual shell's recessed panes and front seat. Two-wheelers
+    // use their Garage saddle spot without constructing a spare vehicle.
+    const hip = look.geometry.userData.seats?.[0];
+    if (hip || type === 'vespa' || type === 'motorino' || type === 'scooterone') {
+      fm.driver = root;
+      fm.type = type;
+      driver.dress(fm, false, hip);
+      fm.driverMesh.frustumCulled = true;
+    }
+    return fm;
   }
   // a person: the on-foot sprite sheet of src/garage/driver.js (idle front, side, back, then four walking steps of each), a look made up from the player's name so it stays the same
   let composer = null;
@@ -189,9 +194,9 @@ export function createRemotes(env) {
     const pose = ({ speed, t }) => {
       const dt = lastT ? Math.min(0.1, Math.max(0, t - lastT)) : 0; lastT = t;
       const moving = speed > 0.12; walk += dt * (moving ? Math.min(1.5, speed / 1.45) : 0);
-      const th = root.rotation.y, a = Math.atan2(camera.position.x - root.position.x, camera.position.z - root.position.z), rel = Math.atan2(Math.sin(a - th), Math.cos(a - th));
+      const th = root.rotation.y, a = Math.atan2(camera.position.x - root.position.x, camera.position.z - root.position.z);
       mesh.rotation.y = a - th;   // the picture faces the camera; which side of the person it shows follows the way they face
-      let dir = 1, fl = false; if (Math.abs(rel) < Math.PI / 4) dir = 0; else if (Math.abs(rel) > Math.PI * 3 / 4) dir = 2; else fl = rel > 0;
+      const facing = driverFacing(a, th), dir = Math.abs(facing), fl = facing < 0;
       let c = moving ? 3 + (Math.floor(walk * 4) % 4) * 3 + dir : dir;
       if (swingAt === 0) swingAt = t;
       if (swingAt > 0) { const u = t - swingAt; if (u >= 0.34) swingAt = -1; else if (swingMap) c = 15 + (u < 0.08 ? 0 : u < 0.255 ? 1 : 2) * 3 + dir; }

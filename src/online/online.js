@@ -224,6 +224,13 @@ export function createOnline(env) {
     const s = slapWire.readSlap(b), rem = rm.remotes.get(p.handle), q = rem?.pose;
     if (!s || !q || rem.type !== 'foot' || game.state !== 'play' || env.sfida?.active() || now - slapGot < slapWire.RX_GAP_MS || Math.hypot(q.x - car.x, q.z - car.z) > (car.onFoot ? slapWire.RX_MAX_DIST : slapWire.RX_MAX_DIST_CAR)) { stats.rxDropped++; return; }
     slapGot = now; env.slapped?.(s.nx, s.nz);
+    // Reuse the contact prompt and its per-player cooldown. Only a deliberate
+    // press on that player's highlighted button sends a challenge.
+    if (autoList(p.handle, true)) {
+      const name = nameOf(p.handle);
+      toast(tr(`${name} ti pusò na timpulata`, `${name} slapped you`),
+        tr('Ti vo sciarriari?', 'Want to fight back?'));
+    }
   }
   // The relay thins what it forwards by the distance between each receiver and us, so the pace we need is the nearest receiver's. We know only our own set, the players the relay sends us,
   // not who has us in theirs, but those are almost the same: anybody not in our set is farther than everybody in it, so the nearest one of ours has the highest need of anybody who gets us. A player whose

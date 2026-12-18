@@ -14,3 +14,13 @@ export function putDriverWalk(g, idle, walk) {
   putDriverPose(g, idle, 0);
   for (let phase = 0; phase < 4; phase++) putDriverPose(g, walk?.[phase], phase + 1);
 }
+
+// Shared by duel rivals and street observers. A negative side cell means
+// mirror the sheet's left-facing pose. No per-frame allocation.
+export function driverFacing(bearing, heading) {
+  const delta = bearing - heading;
+  const rel = Math.atan2(Math.sin(delta), Math.cos(delta));
+  if (Math.abs(rel) < Math.PI / 4) return 0;
+  if (Math.abs(rel) > Math.PI * 3 / 4) return 2;
+  return rel < 0 ? -1 : 1;
+}
