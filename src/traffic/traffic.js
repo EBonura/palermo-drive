@@ -1218,6 +1218,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   function integrate(v, dt, slot, damp) {
     if (v.fly) { stepFly(v, dt); return; }
     if (v.street && !(v.pinT>0)) {
+      if(v.stranded && v.settle){
+        const {x,z}=v.settle, f=Math.min(1,dt*6);
+        v.x+=(x-v.x)*f;v.z+=(z-v.z)*f;
+        if((x-v.x)**2+(z-v.z)**2<.001){v.x=x;v.z=z;v.settle=null;}
+      }
       if(v.honkAt>0 && time>=v.honkAt){v.honkAt=-1;honk(v);}
       v.stopT=Math.max(0,v.stopT-dt);
       return;
@@ -1720,7 +1725,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   // ---------- yeet: a hit vehicle is launched, tumbles, bounces, slides, rights itself ----------
   const GRAV = 9.81;
   function launch(v, vx, vz, vy, chain, tame = 1, remote = false) {   // tame < 1: a heavy vehicle (bus) rocks over rather than tumbling
-    if(v.street){v.wreckUntil=streetNow()+24000;v.repaired=false;v.wreckSent=-Infinity;}
+    if(v.street){v.wreckUntil=streetNow()+24000;v.repaired=remote;v.remoteWreck=remote;v.settle=null;v.wreckSent=-Infinity;}
     if(v.street&&!remote)api.onStreetEvent?.(v.streetId,'hit',vx,vz,vy,v.x,v.z);
     let seed=v.streetId;
     const random=v.street ? ()=>mix(++seed)/4294967296 : Math.random;
@@ -1859,7 +1864,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (u >= 1) {
         v.fly = null; v.roll = 0; v.pitch = 0; v.v = 0; v.stopT = 0.4; v.stuck = 0; v.honkAt = time + 0.3;
         // Never snap a wreck back across buildings to a slot already far away.
-        if(v.street){v.stranded=true;api.onWreckSettled?.();return;}
+        if(v.street){v.stranded=true;if(!v.repaired)api.onWreckSettled?.();return;}
         if (v.vendorId !== undefined) return;
         const e0 = v.route[0], lat = Math.abs((v.x - NX[e0.a]) * e0.rx + (v.z - NZ[e0.a]) * e0.rz);
         if (lat > 6) v.hide = true; // too far off the road: goes away once nobody is looking
@@ -2077,8 +2082,15 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     streetVehicles: lanes.active,
     restoreWreck(id,x,z,ttl,sx,sz){
       const v=lanes.active.get(id);
-      if(!sharing||!v||v.dead||v.fly||v.stranded||v.down||v.grinder||
+      if(!sharing||!v||v.dead||v.down||v.grinder||
          !((x-sx)**2+(z-sz)**2<=50**2) || !((x-v.x)**2+(z-v.z)**2<=215**2))return false;
+      if(v.fly||v.stranded){
+        // Keep the local bounce, then ease out the replay error. Only the
+        // original crash sends a resting position, never its replicas.
+        if(!v.remoteWreck || (x-v.x)**2+(z-v.z)**2>25**2)return false;
+        v.settle={x,z};v.remoteWreck=false;v.wreckUntil=streetNow()+ttl;
+        return true;
+      }
       v.x=x;v.z=z;v.v=0;v.stranded=true;v.repaired=true;v.wreckUntil=streetNow()+ttl;
       return true;
     },
