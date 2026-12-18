@@ -11,7 +11,7 @@ function block(from,to) {
 const car={x:0,z:0,vx:0,vz:20};
 const hooks={streetImpact:{seq:1,x:0,z:0,speed:12}};
 const create = Function('hooks','car', `
-const N={n:2}, X=[2.4,-2.4], Z=[4,4], Y=[0,0], VAR=[0,1], VARIANTS=[{},{}], ST=[0,0], BOLD=[.2,.8], TEMPER=[.3,.9], CALM=[], NOSY=[], PHONE=[], NONNA=[];
+const streetIds=[0,0], N={n:2}, X=[2.4,-2.4], Z=[4,4], Y=[0,0], VAR=[0,1], VARIANTS=[{},{}], ST=[0,0], BOLD=[.2,.8], TEMPER=[.3,.9], CALM=[], NOSY=[], PHONE=[], NONNA=[];
 const WALK=0,IDLE=1,DODGE=3,WCV=5,HEALV=6,R_FLEE=1,R_LOOK=5,R_GAWK=2,R_FILM=3,R_COWER=4,R_FOLLOW=7;
 const V=[],V0=[],VX=[],VZ=[],RX=[],RXX=[],RXZ=[],RXT=[],RXW=[],RXH=[],THT=[0,0],TH=[0,0],WAITT=[],TMR=[],STEER=[],ACT=[],POSEF=[],BUS=[],ROLL=[],REACT=[-1,-1];
 let carSpd=20, chaos;

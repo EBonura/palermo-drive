@@ -1,0 +1,60 @@
+// A 2.5m lattice gives each possible walker a permanent identity, irrespective
+// of tile load order and compacted agent slots. The offset leaves zero local.
+export const PITCH = 2.5;
+export const streetId = (x,z) => (((x+32768)<<16) | ((z+32768)&65535)) >>> 0;
+export function roll(id,salt) {
+  let x = id ^ Math.imul(salt,0x9e3779b9);
+  x = Math.imul(x ^ x>>>16,0x7feb352d);
+  x = Math.imul(x ^ x>>>15,0x846ca68b);
+  return ((x ^ x>>>16) >>> 0) / 4294967296;
+}
+
+// Probe static pavement only on creation. Stay inside this mask block:
+// neighbouring mask availability must never influence the chosen path.
+export function walkPath(id,x,z,cell,block,speed,pause) {
+  const ox=Math.floor(x/block)*block, oz=Math.floor(z/block)*block;
+  let h=roll(id,3)*Math.PI*2, dx=0, dz=0, best=0;
+  const length=6+roll(id,4)*11;
+  for(let j=0;j<8;j++){
+    const a=h+j*Math.PI/4, sx=Math.sin(a), sz=Math.cos(a);
+    let d=0;
+    for(let r=.33;r<=length;r+=.33){
+      const px=x+sx*r, pz=z+sz*r;
+      if(px<ox||px>=ox+block||pz<oz||pz>=oz+block||!cell(px,pz)) break;
+      d=r;
+    }
+    if(d>best){dx=sx;dz=sz;best=d;}
+    if(best>=length-.34)break;
+  }
+  const travel=best/speed, period=2*travel+pause;
+  return {x,z,dx,dz,h:best?Math.atan2(dx,dz):h,travel,period,speed,phase:roll(id,5)*period};
+}
+export function sampleWalk(route,t,out){
+  const time=(t+route.phase)%route.period, back=time>route.travel, idle=time>=2*route.travel;
+  const d=idle?0:(back?2*route.travel-time:time)*route.speed;
+  out.x=route.x+route.dx*d; out.z=route.z+route.dz*d;
+  out.h=route.h+(back?Math.PI:0); out.v=idle?0:route.speed;
+  out.distance=d;
+  return out;
+}
+
+// Scan nearest blocks first, refresh after 1.25s or entering a new block.
+// Incremental work even when teleporting. No frame-time citywide enumeration.
+const offsets=[];
+for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++)offsets.push([i,j]);
+offsets.sort(([x,z],[a,b])=>x*x+z*z-a*a-b*b);
+export function streetScanner(){
+  let cursor=0,remaining=0, ix=0,iz=0;
+  return (x,z,dt,jump,visit)=>{
+    remaining-=dt;
+    if(jump || cursor===offsets.length && (remaining<=0 || Math.floor(x/25)!==ix || Math.floor(z/25)!==iz)) cursor=0;
+    if(cursor===offsets.length)return;
+    if(!cursor){ix=Math.floor(x/25);iz=Math.floor(z/25);remaining=1.25;}
+    const end=performance.now()+(jump?4:.3);
+    while(cursor<offsets.length){
+      const p=offsets[cursor++], a=(ix+p[0])*10,b=(iz+p[1])*10;
+      for(let i=a;i<a+10;i++)for(let j=b;j<b+10;j++)visit(i,j);
+      if(performance.now()>end)break;
+    }
+  };
+}

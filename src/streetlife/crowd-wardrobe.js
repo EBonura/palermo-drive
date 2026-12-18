@@ -3,6 +3,10 @@
 // alpha, outlines and skin ramps. Mask the garment in sprite coordinates
 // and sRGB rather than testing exact texels, since mipmaps blend them.
 const garments = { kid: 0, kid2: 1, scuola: 2, beach_w: 3, summer_w: 3, beach_m: 4 };
+export function sharedDye(type,shade) {
+  const group=garments[type];
+  return shade && group!==undefined ? group*4+shade : 0;
+}
 export const CLOTH_GLSL = `
   if (vClip < 0.0) {
     float dye = floor(-vClip * 32.0 + 0.5);
