@@ -96,7 +96,14 @@ fn valid(v: &Value) -> bool {
             let (Some(hist), Some(cells)) = (v["hist"].as_array(), v["cells"].as_array()) else {
                 return false;
             };
-            if !keys(&["hist", "cells", "skips"])
+            // Optional per-batch deltas: sends, combined frames, predictions,
+            // corrections, cumulative residual (cm), stationary sleep (ms).
+            if !keys(&["hist", "cells", "skips", "net"])
+                || v.get("net").is_some_and(|n| {
+                    !n.as_array().is_some_and(|a| {
+                        a.len() == 6 && a.iter().all(|x| range(x, 0, 2_000_000_000))
+                    })
+                })
                 || hist.len() != 15
                 || cells.is_empty()
                 || cells.len() > 24
@@ -301,6 +308,13 @@ mod tests {
         v["hist"] = json!(vec![1; 15]);
         v["skips"] = json!(1);
         assert!(valid(&v));
+        v["net"] = json!([12, 2, 15, 1, 350, 4000]);
+        assert!(valid(&v));
+        for bad in [json!(vec![0; 7]), json!([1, 1, 1, 1, 1, -2]), json!("location"), json!(null)] {
+            v["net"] = bad;
+            assert!(!valid(&v));
+        }
+        v.as_object_mut().unwrap().remove("net");
         v["cells"][0][4] = json!(16);
         assert!(!valid(&v));
         v["cells"][0][4] = json!(15);

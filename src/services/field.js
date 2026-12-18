@@ -77,6 +77,22 @@ export function fieldQueue() {
     }
   };
 }
+// One read per existing batch, never per frame. Only counters leave the client.
+export function netDeltas(read) {
+  const keys=['tx','combined','predictions','corrections','errorCm','sleepMs'];
+  let previous=keys.map(()=>0);
+  return () => {
+    try {
+      const stats=read();
+      const next=keys.map(k=>Math.round(stats[k]));
+      if (!next.every(v=>Number.isSafeInteger(v)&&v>=0)) return;
+      const delta=next.map((v,i)=>Math.min(2e9,v>=previous[i]?v-previous[i]:v));
+      previous=next;
+      return delta.some(Boolean)?delta:undefined;
+    } catch { return undefined; }
+  };
+}
+
 function start() {
   if (navigator.globalPrivacyControl || navigator.doNotTrack === '1') return null;
   const inline = !endpoint.includes('joinlog-stg-');
@@ -106,9 +122,14 @@ function start() {
         interval = r.ok && [60,180,300].includes(seconds) ? seconds*1000 : 300000;
       }).catch(()=>{interval=300000;});
   }
+  let network;
   function send(t, data) {
     try {
       const event = {...meta,seq:seq++,ms:Math.round(performance.now()),hid:+document.hidden,t,...data};
+      if (network && t==='batch') {
+        const delta=network();
+        if (delta) event.net=delta;
+      }
       queue.push(event);
       if (!inline && (t==='play' || t==='error' || t==='lost' || event.ms-sentAt>=interval)) upload(false);
     } catch { /* Unavailable storage, quota and network errors never stop gameplay. */ }
@@ -122,6 +143,8 @@ function start() {
   send('boot');
   return {
     counts, skip:counts.skip, stage:send,
+    // Production's inline receiver has not opted into this extension.
+    multiplayer(read) { if (!inline) network=netDeltas(read); },
     take(final) {
       if (final) counts.flush();
       return queue.take();

@@ -53,3 +53,16 @@ assert.equal(batch.at(-1).seq,101);
 assert(batch.length<=16 && JSON.stringify(batch).length<=12288);
 assert.deepEqual(queue.take(),[]);
 console.log('Backlogged reports stay bounded and retain summaries');
+
+import {netDeltas} from '../../src/services/field.js';
+{
+  const s={tx:5,combined:1,predictions:80,corrections:6,errorCm:123.4,sleepMs:420.2,x:12345};
+  const next=netDeltas(()=>s);
+  assert.deepEqual(next(),[5,1,80,6,123,420]);
+  assert.equal(next(),undefined);
+  s.tx=7; s.errorCm+=0.3;
+  assert.deepEqual(next(),[2,0,0,0,1,0]);
+  s.tx=1;
+  assert.deepEqual(next(),[1,0,0,0,0,0]);
+  assert.equal(netDeltas(()=>null)(),undefined);
+}
