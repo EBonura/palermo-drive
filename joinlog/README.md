@@ -1,20 +1,24 @@
 # joinlog: the play log
 
-A small Rust service on Cloud Run that appends anonymous play and performance reports from the game to a BigQuery table. The game side is `src/services/playlog.js`; it sends nothing while `src/services/playlog-url.js` is empty.
+A small Rust service on Cloud Run that appends play and performance reports from the game to a BigQuery table. The game side is `src/services/playlog.js`; it sends nothing while `src/services/playlog-url.js` is empty.
 
 ## What is saved
 
-One row per report. A player sends one report after a few seconds of driving (`join`), one about every 3 minutes of driving (`alive`, a batch of what happened since the last), and one when the page goes away (`leave`, through `sendBeacon`). When the browser takes the GL context away or gives it back, a `ctxlost` or `ctxrestored` report goes too (at most 3 of each a visit, only after the player has been driving), with the same settings fields as an `alive` row and nothing else. Solo players send them too, without a name. Players online by their own yes on the name card send the name they chose. The switch is Options > Game stats; it stops all sending at once.
+One row per report. A player sends one report after a few seconds of driving (`join`), one every 1–5 minutes of driving (`alive`, a batch of what happened since the last), and one when the page goes away (`leave`, through `sendBeacon`). When the browser takes the GL context away or gives it back, a `ctxlost` or `ctxrestored` report goes too (at most 3 of each a visit, only after the player has been driving), with the same settings fields as an `alive` row and nothing else. Solo players send them too, without a name. Players online by their own yes on the name card send the name they chose. The switch is Options > Game stats; it stops all sending at once.
 
 Columns (`ts` is server time): `event`, `visit` (random per page load, never stored on the device), `name`, `device` (phone or desktop), `lang`, `version`, `secs` (since the visit began), `players` (most other players drawn at once, online only), `play_s` (driving seconds in the batch), `fps`, `fps_slow_ms` (the slowest 1 percent of frames took at least this long), `auto_lvl`, `fps_mode`, `shadow`, `res_pct`, `mem_mb`, `gpu` (maker only), `gfx` (graphics level: auto, low, medium or high), `iab` (1 when the game runs inside another app's web view, worked out on the page from the user agent, which is never sent), `hidden` (`ctxlost` and `ctxrestored` only: 1 when the page was in the background), `vehicle`, `dist_m`, `cash`, `busts`, `missions` (`id=started.done.failed;...`).
 
 Since 24 Nov 2026 a `join` row also says what the game runs on: `gpu_model`, `model` (the phone, where the browser gives it), `os`, `os_ver`, `browser`, `browser_ver`, `screen_w`, `screen_h`, `dpr_pct`, `canvas_w`, `canvas_h`, `cores`, `ram_mb`, `webgl`, `max_tex`. The view `devices` joins them to how the visit ran.
 
-Never saved: address, the user agent text, location, position, route, chat phrases, neighbourhood, any id that lasts. Partitions older than 12 months are deleted by BigQuery itself (`partition_expiration_days = 365`).
+The optional `perf` STRING contains a JSON array of up to 16 validated v2 measurements (12 KiB per array). These include 500 m in-game cells, activity, frame histograms and sparse CPU and GPU timings. They share a row with the play report, including the chosen name for players who enabled online play. Keep this table private. Never saved: IP address, user agent text, real location, exact game position, chat phrases, persistent identifiers. Partitions older than 12 months are deleted by BigQuery itself (`partition_expiration_days = 365`).
 
 ## Volume
 
-A visit makes 2 rows plus one per 3 minutes of driving: a 15 minute visit is 7 rows, a 60 minute one 22. The request is about 300 to 600 bytes, a stored row about 150 to 250 bytes (an estimate from the schema, not measured at scale). The daily cap of 20 000 rows (3 000 until 1 Dec 2026) is therefore about 2 850 visits of 15 minutes a day, and at the cap the table grows by under 5 MB a day (a year of full days is under 2 GB, and the free 10 GiB is nowhere near). Past the cap the service refuses until the next UTC day and the data for the rest of that day is lost; raise `DAILY_ROWS` (a redeploy of the same revision with a new variable) if the game gets there.
+Production attaches performance data to regular reports. The server returns `X-Report-Seconds` with an interval of 60, 180 or 300 seconds based on the projected UTC day’s rows and attached bytes. A simple POST with a text body needs no preflight. Only accepted origins can read this header.
+
+The collector budgets 16 MiB of performance JSON per UTC day, roughly 5.7 GiB per year if full every day, in addition to the base rows. It prioritises batch summaries when space runs low and can drop optional details. At the byte limit it continues storing the original play report. At the row limit all reports are refused. Each cold start seeds both counters in one query. As with the original row budget, this assumes one active revision with one instance. Overlapping instances and reporting delays can overshoot, so monitor the account.
+
+For existing deployments, add `perf STRING` as a nullable column on `joinlog.events` **before** updating the server. The startup query references that column even for old clients. Enable the BigQuery Storage API and use `STORAGE_WRITE=1` for Storage Write API ingestion on `events`. Preserve the deployed row, request and origin settings. The standalone staging protocol remains separate.
 
 ## Reading it
 
@@ -42,22 +46,22 @@ Every query costs at least 10 MB of the 1 TiB a month that BigQuery gives for fr
 
 ## The service
 
-`POST /e` is the only route; everything else, every other method, `OPTIONS` included, is a bare 404 (a no-cors `fetch` and `sendBeacon` with a text body need no preflight). Nothing ever returns rows. Refusals are empty bodies: 403 wrong or missing `Origin`, 413 body over 2048 bytes, 400 not a valid report, 429 limits, 503 the table could not be reached.
+`POST /e` is the only route; everything else, every other method, `OPTIONS` included, is a bare 404 (a simple `fetch` and `sendBeacon` with a text body need no preflight). Nothing ever returns rows. Refusals are empty bodies: 403 wrong or missing `Origin`, 413 body over 16 KiB, 400 not a valid report, 429 limits, 503 the table could not be reached.
 
 In order:
 
 1. `Origin` must equal one of `ORIGINS` exactly (default `https://ebonura.github.io`). A script outside a browser can send any `Origin`, so this stops other websites using the endpoint from a visitor's browser, not a determined person.
-2. Body at most 2048 bytes (`Content-Length` first, then a hard limit while reading).
+2. Base report at most 2048 bytes. Body including optional telemetry at most 16 KiB (`Content-Length` first, then a hard limit while reading).
 3. Rate limits per network (/24, or /48 for IPv6: 30 burst, 1 every 2 s) and per address (6 burst, 1 every 10 s), then a daily request cap (`DAILY_REQS`, 60 000). The address comes from the last `X-Forwarded-For` entry, which Cloud Run's front end appends, so a client cannot forge it; it is hashed with a random salt that exists only in memory, kept only in memory, and never written or logged.
 4. Strict parse (`src/report.rs`): exact fields (unknown field = refused), exact types, known values for event, device, language, GPU maker, mode and shadow size, ranges for every number, ids matched against a tight pattern, name cleaned (invisible characters removed, spaces collapsed) and refused above 16 characters.
 5. A global write limit (burst 10, 2 a second) and a daily row cap (`DAILY_ROWS`, 20 000). The row count is read from the table when an instance starts, so a restart cannot start a fresh allowance. After the cap the service answers 429 and writes nothing. Each row takes its place in the day's allowance before it is written, so a batch only ever holds rows that fit under the cap, and a row that could not be stored gives its place back.
-6. The row waits for the writer (below), which inserts it together with the other waiting rows in one statement whose values are query parameters. No value is ever part of the SQL text. Each query is capped at 20 MB billed. The answer is 204 only after the statement stored the row, 503 if it did not.
+6. The writer submits pending rows in a batch and returns 204 on success or 503 on failure. The daily quota query has a 32 MiB billing limit.
 
 The service prints nothing, and its Cloud Run logs are excluded (below).
 
 ### Batches (group commit)
 
-One writer task (`src/batch.rs`) takes every row that is waiting, at most 100, and writes them with one streaming insert (`tabledata.insertAll`) with `skipInvalidRows` false, so a batch is stored whole or not at all. A row that arrives while a write is running waits for it and goes in the next batch; a row that arrives at an idle service is written at once, there is no timer and no waiting for company. Every request is answered only after its batch is stored (204), or 503 if it was not, so a row is never acknowledged before it is in the table. Each row carries an `insertId`, so BigQuery drops a duplicate if a request is ever sent twice.
+One writer batches up to 100 waiting reports into a single BigQuery Storage Write API append on the default stream. The service requires an explicit successful response and does not retry ambiguous writes. The legacy REST writer is only used for other tables or when STORAGE_WRITE=0.
 
 This needs Cloud Run concurrency above 1 (80 now): requests have to be inside the instance together to share a write. The instance is billed for the time at least one request is inside it, and a write takes about as long for 1 row as for 100, so the cost of a row falls as rows arrive closer together: alone, a row still costs a whole write; with k rows in a batch, 1/k of it.
 
@@ -67,7 +71,7 @@ Streamed rows are visible to queries within seconds, so the views and the stats 
 
 Until 2 Dec 2026 the rows went in with a DML `INSERT ... VALUES (@param, ...)`, chosen because it counted against the free 1 TiB of query processing while streaming inserts are billed. That compared BigQuery's bill only. The cost that mattered was Cloud Run's: the instance is billed while a request is open, and a DML statement kept it open for most of a second. Measured on 2 Dec 2026, two test services on the test table with the same traffic (144 reports over 4 minutes, one about every 2 s, as the game sends them): DML 0.76 s of billable instance time a row and 1.10 s median response, streaming 0.10 s a row and 0.15 s median. On the live service that day DML cost about 18,500 s for 20,000 rows, and grouping rows into one statement saved only about 8% of the statements, because reports rarely arrive close enough together to share one.
 
-Streaming is billed at USD 0.01 per 200 MB with each row counted as at least 1 KB: 20,000 rows a day is about 600 MB a month, a few cents. At 0.10 s a row, 60,000 rows a day is about 180,000 s a month, about Cloud Run's free allowance of vCPU time.
+Legacy insertAll streaming is billed at USD 0.01 per 200 MB with each row counted as at least 1 KB: 20,000 rows a day is about 600 MB a month, a few cents. At 0.10 s a row, 60,000 rows a day is about 180,000 s a month, about Cloud Run's free allowance of vCPU time.
 
 ## Cloud setup (what `deploy.sh` makes)
 
@@ -96,6 +100,6 @@ Abuse cannot fill the table, but a public endpoint cannot refuse requests before
 
 `./deploy-perf-stg.sh` uses the project's dedicated gcloud configuration. It deploys the independent `joinlog-stg` service, whose writer role is scoped to `joinlog.perf_stg`. The table expires partitions after 30 days. Do not use `deploy.sh` for this receiver, even with the test table, because that script targets the production service.
 
-The staging origin sends text/plain JSON to POST /e. Setting TABLE=perf_stg selects the v2 validator instead of the play log protocol. This endpoint accepts only the performance schema, with a 4096-byte body limit and 3000 rows per UTC day. It accepts coarse 500-unit game map cells aggregated within a batch. It rejects player names, exact positions, raw device labels, URLs and unknown fields. The anonymized visit token only links reports from one page load. The table has server `ts` and canonical JSON `payload`. Consumers should deduplicate by `vid` and `seq`.
+The staging origin sends text/plain JSON to POST /e. Setting TABLE=perf_stg selects the v2 validator instead of the play log protocol. This endpoint accepts only the performance schema, with a 12 KiB array limit (4096 bytes for legacy single events) and 3000 rows per UTC day. It accepts coarse 500-unit game map cells aggregated within a batch. It rejects player names, exact positions, raw device labels, URLs and unknown fields. The anonymized visit token only links reports from one page load. The table has server `ts` and canonical JSON `payload` (array for batched clients, object for older clients). Consumers should deduplicate by `vid` and `seq`.
 
-For a local sink, use `TABLE=perf_stg ORIGINS=http://localhost:8081 JOINLOG_DEV_SINK=/tmp/perf-stg.ndjson cargo run --locked`. Run `cargo test --locked` for both protocols. Existing deployments with TABLE=events or TABLE=events_test still accept only v1 play logs.
+For a local sink, use `TABLE=perf_stg ORIGINS=http://localhost:8081 JOINLOG_DEV_SINK=/tmp/perf-stg.ndjson cargo run --locked`. Run `cargo test --locked` for both protocols. Existing deployments with TABLE=events or TABLE=events_test accept v1 play logs with optional v2 measurements.

@@ -24,4 +24,4 @@ FILTER="resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"
   "${G[@]}" logging sinks update _Default --add-exclusion="name=$SERVICE,filter=$FILTER,description=No request address logs for the staging performance service"
 "${G[@]}" run deploy "$SERVICE" --source=. --region="$REGION" --service-account="$SA" --allow-unauthenticated \
   --execution-environment=gen1 --cpu=1 --memory=128Mi --concurrency=80 --min-instances=0 --max-instances=1 --timeout=15 --cpu-throttling \
-  --set-env-vars="PROJECT=$PROJECT,DATASET=joinlog,TABLE=$TABLE,LOCATION=$REGION,ORIGINS=https://stg.palermo-drive.it,DAILY_ROWS=3000,DAILY_REQS=9000,ADDR_BURST=16,ADDR_PER_MIN=15"
+  --set-env-vars="PROJECT=$PROJECT,DATASET=joinlog,TABLE=$TABLE,STORAGE_WRITE=1,LOCATION=$REGION,ORIGINS=https://stg.palermo-drive.it,DAILY_ROWS=3000,DAILY_REQS=9000,ADDR_BURST=16,ADDR_PER_MIN=15"

@@ -12,8 +12,14 @@ try {
   p.on('pageerror',e=>errors.push(e.message));
   await p.setViewport({width:844,height:390,deviceScaleFactor:2,isMobile:true,hasTouch:true});
   // Only the harness sees the events. Never mix automation with real players.
-  await p.exposeFunction('captureEvent',e=>rows.push(e));
+  await p.exposeFunction('captureEvent',e=>rows.push(...e));
   await p.evaluateOnNewDocument(()=>{
+    const request=window.fetch.bind(window);
+    window.fetch=(url,options)=>{
+      if(typeof url!=='string'||!url.includes('joinlog-stg-'))return request(url,options);
+      window.captureEvent(JSON.parse(options.body));
+      return Promise.resolve(new Response(null,{status:204,headers:{'X-Report-Seconds':'60'}}));
+    };
     const beacon=navigator.sendBeacon.bind(navigator);
     navigator.sendBeacon=(url,data)=>{
       if(!url.includes('joinlog-stg-'))return beacon(url,data);
@@ -38,6 +44,8 @@ try {
     await waitFor(e=>e.t==='play');
     await new Promise(r=>setTimeout(r,1200));
     await p.evaluate(()=>{const end=performance.now()+500;while(performance.now()<end){}});
+    await new Promise(r=>setTimeout(r,20000));
+    await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
     await waitFor(e=>e.kind==='random');
     await waitFor(e=>e.kind==='stall');
     await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));

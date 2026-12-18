@@ -2,14 +2,14 @@
 // Rows go in with a streaming insert (tabledata.insertAll): one request writes a whole batch of rows (batch.rs), and the request answers in a fraction of the time a DML statement takes.
 // That matters more than BigQuery's own price: the service is billed for the time a request is open, and a DML INSERT kept it open for about 0.85 s a row (measured on 2 Dec 2026, about
 // 18,500 s of instance time for 20,000 rows), while streaming costs USD 0.01 per 200 MB with each row counted as at least 1 KB, a few cents a month at the play log's caps. skipInvalidRows is false,
-// so a batch with one bad row stores nothing: a row is never acknowledged unless it is in the table. The row count for the daily allowance is still a query, capped at 20 MB billed (maximumBytesBilled).
+// so a batch with one bad row stores nothing: a row is never acknowledged unless it is in the table. The row count for the daily allowance is still a query, capped at 32 MiB billed (maximumBytesBilled).
 use crate::report::{Row, Val};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 
 const API: &str = "https://bigquery.googleapis.com/bigquery/v2/projects";
 const TOKEN_URL: &str = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token";
-const MAX_BILLED: &str = "20971520";
+const MAX_BILLED: &str = "33554432";
 
 pub struct Bq {
     http: reqwest::Client,
@@ -63,6 +63,10 @@ impl Bq {
         }
         let Some(tok) = self.token().await else { return false };
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+        if matches!(self.table.as_str(),"events"|"perf_stg") && std::env::var("STORAGE_WRITE").as_deref() == Ok("1") {
+            let table = format!("projects/{}/datasets/{}/tables/{}",self.project,self.dataset,self.table);
+            return crate::storage::append(&self.http,&tok,&table,&rows,now.as_micros() as i64).await;
+        }
         let body = insert_body(&rows, now.as_secs_f64(), now.as_nanos());
         let url = format!("{API}/{}/datasets/{}/tables/{}/insertAll", self.project, self.dataset, self.table);
         let Ok(res) = self.http.post(url).bearer_auth(tok).json(&body).send().await else { return false };
@@ -76,13 +80,15 @@ impl Bq {
     }
 
     // rows already written today (UTC), so that a restarted instance cannot start a fresh daily allowance
-    pub async fn count_today(&self) -> Option<u64> {
+    pub async fn count_today(&self) -> Option<(u64,u64)> {
         if let Some(path) = &self.dev_sink {
-            return Some(std::fs::read_to_string(path).map(|s| s.lines().count() as u64).unwrap_or(0));
+            return Some((std::fs::read_to_string(path).map(|s| s.lines().count() as u64).unwrap_or(0),0));
         }
-        let sql = format!("SELECT COUNT(*) FROM `{}.{}.{}` WHERE ts >= TIMESTAMP_TRUNC(CURRENT_TIMESTAMP(), DAY)", self.project, self.dataset, self.table);   // (rows still in the streaming buffer are counted too)
+        let bytes = if self.table == "events" {"COALESCE(SUM(BYTE_LENGTH(perf)),0)"} else {"0"};
+        let sql = format!("SELECT COUNT(*), {bytes} FROM `{}.{}.{}` WHERE ts >= TIMESTAMP_TRUNC(CURRENT_TIMESTAMP(), DAY)", self.project, self.dataset, self.table);   // (rows still in the streaming buffer are counted too)
         let v = self.query(&sql, vec![]).await?;
-        v["rows"][0]["f"][0]["v"].as_str()?.parse().ok()
+        let fields = &v["rows"][0]["f"];
+        Some((fields[0]["v"].as_str()?.parse().ok()?, fields[1]["v"].as_str()?.parse().ok()?))
     }
 }
 

@@ -261,7 +261,7 @@ export function createDrunk({ game, car, camera, missions }) {
   const smooth = (e0, e1, x) => { const u = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return u * u * (3 - 2 * u); };
 
   // Draws the frame: the plain way when sober (nothing extra at all), through the target and the shader pass while drunk. Returns nothing.
-  function render(renderer, scene, cam, skip) {
+  function render(renderer, scene, cam, skip, probe) {
     if (skip || game.state !== 'play' || shown <= 0.002) {
       if (post && shown <= 0.002) { const now = performance.now(); if (!idleAt) idleAt = now; else if (now - idleAt > IDLE * 1000) dropPost(); }
       renderer.render(scene, cam);
@@ -285,9 +285,13 @@ export function createDrunk({ game, car, camera, missions }) {
       u.uGhost.value = smooth(0.4, 0.75, k) * (0.45 + 0.55 * smooth(-0.2, 0.7, Math.sin(t * 0.37 + 2))) * (0.004 + 0.018 * k);   // double vision from about three drinks, coming and going
       u.uVig.value = 0.5 * k * k * (0.5 + 0.5 * pulse);
     }
-    renderer.render(scene, cam); restore();
+    renderer.render(scene, cam);
+    const start = probe && performance.now();
+    restore();
     renderer.copyFramebufferToTexture(post.copy);
+    probe?.saveMain();
     renderer.render(post.scn, post.cam);
+    probe?.post(start);
   }
 
   return { update, render, warm, reset, drink, gift, setUnits(n) { units = Math.max(0, Math.min(MAX, n)); }, price: PRICE, max: MAX, get full() { return units > MAX - 1 + 0.001; }, get units() { return units; }, get post() { return !!post; }, get level() { return shown; }, get spot() { return spot; }, get visible() { return visible; }, get cool() { return cool; } };

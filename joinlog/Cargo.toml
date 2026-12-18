@@ -10,9 +10,12 @@ license = "MIT"
 tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "net", "time", "sync", "macros"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["raw_value"] }
 # TLS roots are compiled in (webpki-roots), so the final image can be empty: no CA bundle, no shell, no libc
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-webpki-roots"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-webpki-roots", "http2"] }
+
+prost = "0.13"
+prost-types = "0.13"
 
 [profile.release]
 opt-level = "s"

@@ -1,9 +1,10 @@
 // One report from the game, checked field by field. Anything unexpected (an unknown field, a wrong type, a value out of range, a name that is too long) refuses the whole report:
-// nothing is repaired except the name, which is cleaned. The result is a fixed list of columns and typed values; the SQL text never contains a value (see bq.rs).
+// Invalid optional telemetry is discarded independently. The name is cleaned. The result is a fixed list of columns and typed values; the SQL text never contains a value (see bq.rs).
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
-pub const MAX_BODY: usize = 2048;
+pub const MAX_BODY: usize = 16 * 1024;
+const LOG_BYTES: usize = 2048;
 
 pub enum Val {
     S(Option<String>),
@@ -12,7 +13,9 @@ pub enum Val {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Raw {
+struct Raw<'a> {
+    #[serde(borrow)]
+    perf: Option<&'a serde_json::value::RawValue>,
     v: u8,
     t: String,
     vid: String,
@@ -130,7 +133,9 @@ fn clean_name(raw: &str) -> Option<Option<String>> {
 pub type Row = Vec<(&'static str, Val)>;
 
 pub fn parse(body: &[u8]) -> Option<Row> {
+    if body.len() > MAX_BODY { return None; }
     let r: Raw = serde_json::from_slice(body).ok()?;
+    if body.len() - r.perf.map_or(0, |p| p.get().len() + 8) > LOG_BYTES { return None; }
     if r.v != 1 {
         return None;
     }
@@ -195,7 +200,7 @@ pub fn parse(body: &[u8]) -> Option<Row> {
         }
         _ => return None,
     };
-    Some(vec![
+    let mut row = vec![
         ("event", Val::S(Some(event.to_string()))),
         ("visit", Val::S(Some(r.vid.clone()))),
         ("name", Val::S(name)),
@@ -236,7 +241,11 @@ pub fn parse(body: &[u8]) -> Option<Row> {
         ("ram_mb", Val::I(within(r.ram, 128, 65_536)?)),
         ("webgl", Val::I(within(r.gl, 1, 2)?)),
         ("max_tex", Val::I(within(r.mts, 256, 65_536)?)),
-    ])
+    ];
+    if let Some(payload) = r.perf.and_then(|p| crate::perf::inline(p.get())) {
+        row.push(("perf", Val::S(Some(payload))));
+    }
+    Some(row)
 }
 
 #[cfg(test)]
@@ -250,6 +259,20 @@ mod tests {
             (_, Val::S(s)) => s.clone(),
             _ => None,
         }
+    }
+
+    #[test]
+    fn malformed_attachment_does_not_break_legacy_rows() {
+        for extra in ["null", "true", "{}", "[]", "[{\"secret\":true}]", &format!("[\"{}\"]", "a".repeat(13*1024))] {
+            let raw = format!("{},\"perf\":{extra}}}", &OK[..OK.len()-1]);
+            let row = parse(raw.as_bytes()).expect("base event valid");
+            assert_eq!(row.len(), 40);
+        }
+        let raw = format!("{},\"perf\":[{}]}}", &OK[..OK.len()-1],
+            r#"{"v":2,"vid":"abcde123456789ab","g":"0.5.19","seq":42,"d":"phone","gpu":"other","browser":"safari","sample":1,"ms":100,"t":"boot","hid":0}"#);
+        let rows = parse(raw.as_bytes()).unwrap();
+        assert!(matches!(rows.last(), Some(("perf",Val::S(Some(_))))));
+        assert!(parse(format!("{OK}{}", " ".repeat(LOG_BYTES)).as_bytes()).is_none());
     }
 
     #[test]

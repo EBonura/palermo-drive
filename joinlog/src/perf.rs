@@ -1,4 +1,4 @@
-// Separate, bounded, anonymous staging protocol. Save only canonical, validated JSON.
+// Bounded v2 events for the staging endpoint and the production play log. Save only canonical, validated JSON.
 use crate::report::{Row, Val};
 use serde_json::Value;
 
@@ -7,8 +7,32 @@ const COMMON: &[&str] = &[
     "v", "vid", "g", "seq", "d", "gpu", "browser", "sample", "ms", "t", "hid", "chip",
 ];
 const MEASURES: &[&str] = &[
-    "gap", "cpu", "gpuMs", "world", "traffic", "crowd", "draw", "calls", "tri", "tiles", "speed",
-    "view", "physics", "other", "jobs", "programs", "textures", "pixels", "pre", "post",
+    "gap",
+    "cpu",
+    "gpuMs",
+    "world",
+    "traffic",
+    "crowd",
+    "draw",
+    "calls",
+    "tri",
+    "tiles",
+    "speed",
+    "view",
+    "physics",
+    "other",
+    "jobs",
+    "programs",
+    "textures",
+    "pixels",
+    "pre",
+    "post",
+    "geometry",
+    "vegetation",
+    "hud",
+    "shadow",
+    "cockpit",
+    "fx",
 ];
 
 fn chip_ok(chip: &str) -> bool {
@@ -121,7 +145,72 @@ fn valid(v: &Value) -> bool {
     }
 }
 
+pub const MAX_INLINE: usize = 12 * 1024;
+
+// A bad attachment must not invalidate the play log. Only keep canonical, validated events.
+pub fn inline(raw: &str) -> Option<String> {
+    if raw.len() > MAX_INLINE {
+        return None;
+    }
+    let events: Vec<Value> = serde_json::from_str(raw).ok()?;
+    if !(1..=16).contains(&events.len()) {
+        return None;
+    }
+    let checked: Vec<_> = events.into_iter().filter(valid).collect();
+    let encoded = serde_json::to_string(&checked).ok()?;
+    (!checked.is_empty() && encoded.len() <= MAX_INLINE).then_some(encoded)
+}
+
+// Retain summary batches first, then diagnostics that fit the remaining allowance.
+fn compact(raw: &str, limit: usize) -> Option<String> {
+    let mut events: Vec<Value> = serde_json::from_str(raw).ok()?;
+    events.sort_by_key(|e| e["t"] != "batch");
+    let mut out = String::from("[");
+    for e in events {
+        let s = e.to_string();
+        if out.len() + s.len() + 1 + usize::from(out.len() > 1) <= limit {
+            if out.len() > 1 {
+                out.push(',');
+            }
+            out.push_str(&s);
+        }
+    }
+    out.push(']');
+    (out.len() > 2).then_some(out)
+}
+
+// The server seeds both counters from today's partition. Keep a small tail
+// for late arrivals, capped at 25% so typical days retain all timing detail.
+pub const DAILY: u64 = 16 * 1024 * 1024;
+fn reserve(rows: u64) -> u64 {
+    rows.saturating_mul(384).min(DAILY / 4)
+}
+
+pub fn budget(row: &mut Row, used: &mut u64, remaining_rows: u64) {
+    let Some(("perf", Val::S(Some(payload)))) = row.last_mut() else {
+        return;
+    };
+    let available = DAILY.saturating_sub(*used);
+    // As the reserve shrinks, allow at least one compact event until the cap is reached.
+    let limit = available
+        .saturating_sub(reserve(remaining_rows))
+        .max(384)
+        .min(available) as usize;
+    if payload.len() > limit {
+        let Some(smaller) = compact(payload, limit) else {
+            row.pop();
+            return;
+        };
+        *payload = smaller;
+    }
+    *used += payload.len() as u64;
+}
+
 pub fn parse(body: &[u8]) -> Option<Row> {
+    if body.first()==Some(&b'[') {
+        let checked = inline(std::str::from_utf8(body).ok()?)?;
+        return Some(vec![("payload",Val::S(Some(checked)))]);
+    }
     if body.len() > MAX_BODY {
         return None;
     }
@@ -153,6 +242,46 @@ mod tests {
         for chip in ["ANGLE (Vendor)", "adreno2foo", "maliG123456", "maliGG3"] {
             v["chip"] = json!(chip);
             assert!(!valid(&v));
+        }
+    }
+
+    #[test]
+    fn inline_contract() {
+        let mut probe = event("probe");
+        for (k, a) in json!({"kind":"random","x":1,"z":-5,"mode":0,"age":0,"gap":32,
+            "geometry":1,"vegetation":0.2,"hud":0.1,"shadow":2,"cockpit":0.3,"fx":0})
+        .as_object()
+        .unwrap()
+        {
+            probe[k] = a.clone();
+        }
+        let mut bad = probe.clone();
+        bad["name"] = json!("Private");
+        let raw = json!([probe, bad]);
+        let got: Value = serde_json::from_str(&inline(&raw.to_string()).unwrap()).unwrap();
+        assert_eq!(got, json!([probe]));
+        assert!(inline(&json!(vec![probe; 17]).to_string()).is_none());
+        assert!(inline(&" ".repeat(MAX_INLINE + 1)).is_none());
+    }
+
+    #[test]
+    fn compact_keeps_summary_and_budget_after_cold_start() {
+        let mut batch = event("batch");
+        batch["cells"] = json!([[-5, 2, 1, 0, 15, 500, 250, 0, 0, 0, 33, 800000]]);
+        batch["hist"] = json!(vec![1; 15]);
+        batch["skips"] = json!(1);
+        let mut events = vec![event("boot"); 15];
+        events.push(batch.clone());
+        let payload = inline(&json!(events).to_string()).unwrap();
+        let mut used = DAILY - reserve(2);
+        for remain in [1, 0] {
+            let mut row = vec![("perf", Val::S(Some(payload.clone())))];
+            budget(&mut row, &mut used, remain);
+            let Val::S(Some(ref stored)) = row[0].1 else {
+                panic!()
+            };
+            assert_eq!(serde_json::from_str::<Value>(stored).unwrap()[0], batch);
+            assert!(used <= DAILY - reserve(remain));
         }
     }
 

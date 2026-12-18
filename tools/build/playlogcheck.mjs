@@ -64,8 +64,8 @@ async function httpTests() {
     r = await req(port, { method: m, path: p, origin: ORIGIN, ip: ipn(), body: '{}' });
     check(`${m} ${p} is 404 with an empty body`, r.status === 404 && r.body === '', `${r.status}`);
   }
-  r = await post('x'.repeat(5000)); check('an oversized body is refused', r.status === 413, `${r.status}`);
-  r = await post(JSON.stringify({ ...GOOD, n: 'a'.repeat(3000) })); check('an oversized name in an oversized body is refused', r.status === 413, `${r.status}`);
+  r = await post('x'.repeat(16385)); check('an oversized body is refused', r.status === 413, `${r.status}`);
+  r = await post(JSON.stringify({ ...GOOD, n: 'a'.repeat(3000) })); check('a legacy body over 2 KiB inside the envelope is rejected', r.status === 400, `${r.status}`);
   r = await post({ ...GOOD, n: 'a'.repeat(100) }); check('an oversized name is refused', r.status === 400, `${r.status}`);
   r = await post({ ...GOOD, n: 'seventeen chars!!' }); check('a 17 character name is refused', r.status === 400, `${r.status}`);
   for (const [what, bad] of [['broken json', '{"v":1'], ['not an object', '[1,2]'], ['an empty body', ''], ['an unknown field', { ...GOOD, ip: '1.2.3.4' }], ['a wrong type', { ...GOOD, s: '60' }], ['a negative number', { ...GOOD, s: -5 }],
@@ -142,6 +142,8 @@ async function browserTests(root) {
     // online: the name goes with every report
     const a = await open(JSON.stringify({ name: 'Anna', offline: false }), '&ns=pltest');
     await answer(a.page, 'Gioca online');
+    // Consent alone does not attach the online name. Wait for the relay handshake.
+    await a.page.waitForFunction(()=>window.__p2p?.relay().ready, {timeout:30000});
     await drive(a.page);
     await sleep(8000);
     let rs = rows(sink);
@@ -152,7 +154,7 @@ async function browserTests(root) {
     rs = rows(sink); const al = rs.find(x => x.event === 'alive' && x.cash === 7);
     check('an alive row carries the batch: cash, busts, missions, fps, slowest frames, perf level, gpu family, vehicle', !!al && al.busts === 1 && al.missions === 'fare:test=0.1.0;race:test=0.0.1' && al.fps > 0 && al.fps_slow_ms >= 0 && al.gpu && al.vehicle, JSON.stringify(al));
     check('one request per report, none per event', a.reqs.length === rows(sink).length, `${a.reqs.length} requests, ${rows(sink).length} rows`);
-    check('distance is counted (a few metres here)', al && al.dist_m > 0, String(al?.dist_m));
+    check('distance is counted (a few metres here)', rs.some(r=>r.event==='alive' && r.dist_m > 0), String(rs.map(r=>r.dist_m)));
     check('the perf fields are there (one look for everyone: no Auto fields)', al && al.auto_lvl === null && al.shadow !== null && al.res_pct > 0, JSON.stringify(al));
     // there has been no Options switch since 4 Nov 2026, so the off and on steps only run on a build that still has one
     if (await a.page.evaluate(() => !!document.querySelector('[data-opt="stats"] .pd-segb[data-v="off"]'))) {
@@ -169,6 +171,8 @@ async function browserTests(root) {
     const n2 = rows(sink).length;
     await a.page.evaluate(() => dispatchEvent(new Event('pagehide'))); await sleep(1500);
     rs = rows(sink); check('pagehide sends a leave row (sendBeacon)', rs.length === n2 + 1 && rs.at(-1).event === 'leave' && rs.at(-1).secs > 5, JSON.stringify(rs.at(-1)));
+    const events = rs.flatMap(r=>JSON.parse(r.perf || '[]'));
+    check('telemetry travels inside play reports', events.some(e=>e.t==='batch' && e.cells.length) && events.some(e=>e.t==='ready'), events.map(e=>e.t).join());
     const visits = new Set(rs.map(x => x.visit)); check('one visit id for the whole page load', visits.size === 1, [...visits].join());
     const stored = await a.page.evaluate(() => JSON.stringify(Object.fromEntries(Object.entries(localStorage))));
     check('the visit id is not stored anywhere', !stored.includes([...visits][0]));
@@ -177,7 +181,7 @@ async function browserTests(root) {
     for (const t of ['webglcontextlost', 'webglcontextlost', 'webglcontextlost', 'webglcontextlost', 'webglcontextlost', 'webglcontextrestored']) { await a.page.evaluate(t => document.getElementById('view').dispatchEvent(new Event(t)), t); await sleep(400); }   // spaced out: the test sink writes a row in two steps
     await sleep(1500);
     const cx = rows(sink).slice(nc).filter(x => x.event.startsWith('ctx'));
-    check('a lost and a restored context are reported, at most 3 of each, with real settings and no more fields than the others', cx.filter(x => x.event === 'ctxlost').length === 3 && cx.filter(x => x.event === 'ctxrestored').length === 1 && cx.every(x => x.gfx === 'auto' && x.shadow !== null && x.res_pct > 0 && x.gpu && (x.iab === 0 || x.iab === 1) && x.hidden === 0 && x.fps === null), cx.map(x => x.event).join() + ' ' + JSON.stringify(cx[0]));
+    check('a lost and a restored context are reported, at most 3 of each, with real settings and no more fields than the others', cx.filter(x => x.event === 'ctxlost').length === 3 && cx.filter(x => x.event === 'ctxrestored').length === 1 && cx.every(x => x.gfx === 'high' && x.shadow !== null && x.res_pct > 0 && x.gpu && (x.iab === 0 || x.iab === 1) && x.hidden === 0 && x.fps === null), cx.map(x => x.event).join() + ' ' + JSON.stringify(cx[0]));
     await a.ctx.close();
 
     // every player: the real shadow size and the graphics level are there

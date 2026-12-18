@@ -1,4 +1,4 @@
-// Staging field measurements. No player name, stable identifier or physical location.
+// Gameplay field measurements. No player name, stable identifier or physical location.
 // Gaps are measured on drawn frames, independently of the simulation's 100 ms clamp.
 import { gpuFamily } from './gpu-family.js';
 
@@ -54,26 +54,67 @@ export function accumulator(send) {
     }
   };
 }
+// Attach compact one-minute windows to the existing play log. Keep the queue
+// bounded even when somebody stands still for an hour before their first join.
+export function fieldQueue() {
+  const rows = [];
+  let bytes = 2;
+  return {
+    push(event) {
+      // Field metadata and keys are all ASCII. Budget the JSON separators too.
+      const size = JSON.stringify(event).length + 1;
+      if (size > 4096) return;
+      while (rows.length >= 16 || bytes + size > 12288) {
+        const probe = rows.findIndex(r=>r.event.t==='probe');
+        bytes -= rows.splice(probe < 0 ? 0 : probe,1)[0].size;
+      }
+      rows.push({event,size});
+      bytes += size;
+    },
+    take() {
+      bytes = 2;
+      return rows.splice(0).map(r=>r.event);
+    }
+  };
+}
 function start() {
   if (navigator.globalPrivacyControl || navigator.doNotTrack === '1') return null;
-  const local = location.hostname !== 'stg.palermo-drive.it';
+  const inline = !endpoint.includes('joinlog-stg-');
+  const queue = fieldQueue();
+  const local = !inline
+    ? location.hostname !== 'stg.palermo-drive.it'
+    : !['palermo-drive.it','www.palermo-drive.it'].includes(location.hostname) || navigator.webdriver;
   const vid = Array.from(crypto.getRandomValues(new Uint8Array(8)), b=>b.toString(16).padStart(2,'0')).join('');
   const ua = navigator.userAgent;
   const browser = /Firefox|FxiOS/i.test(ua) ? 'firefox' : /Chrome|CriOS/i.test(ua) ? 'chrome' : /Safari/i.test(ua) ? 'safari' : 'other';
   const meta = {v:2,vid,g:document.querySelector('meta[name=pd-version]')?.dataset.name || '0.5.dev',
     d:matchMedia('(pointer: coarse)').matches ? 'phone':'desktop', gpu:'other',browser,sample:1};
   let seq = 0, canvas, played = false, lost = false, recovering = false, losses = 0;
+  // Staging has no play log. Send only the anonymous diagnostics envelope
+  // to its own receiver and follow the same pacing header as live reports.
+  let interval = 60000, sentAt = 0;
+  function upload(beacon) {
+    if (inline || local) return;
+    const rows = queue.take();
+    if (!rows.length) return;
+    sentAt = performance.now();
+    const body = JSON.stringify(rows);
+    if (beacon && navigator.sendBeacon?.(endpoint,body)) return;
+    fetch(endpoint,{method:'POST',body,keepalive:true,credentials:'omit',mode:'cors',referrerPolicy:'origin'})
+      .then(r=>{
+        const seconds = Number(r.headers.get('X-Report-Seconds'));
+        interval = r.ok && [60,180,300].includes(seconds) ? seconds*1000 : 300000;
+      }).catch(()=>{interval=300000;});
+  }
   function send(t, data) {
     try {
       const event = {...meta,seq:seq++,ms:Math.round(performance.now()),hid:+document.hidden,t,...data};
-      if (!local) {
-        const body = JSON.stringify(event);
-        if (!navigator.sendBeacon?.(endpoint,body)) fetch(endpoint,{method:'POST',body,keepalive:true,credentials:'omit',mode:'no-cors'}).catch(()=>{});
-      }
+      queue.push(event);
+      if (!inline && (t==='play' || t==='error' || t==='lost' || event.ms-sentAt>=interval)) upload(false);
     } catch { /* Unavailable storage, quota and network errors never stop gameplay. */ }
   }
   const counts = accumulator(send);
-  function suspend() { counts.reset(); counts.flush(); }
+  function suspend() { counts.reset(); counts.flush(); try { upload(true); } catch {} }
   document.addEventListener('visibilitychange',()=>document.hidden ? suspend() : counts.reset());
   addEventListener('pagehide',suspend);
   addEventListener('pageshow',counts.reset);
@@ -81,6 +122,10 @@ function start() {
   send('boot');
   return {
     counts, skip:counts.skip, stage:send,
+    take(final) {
+      if (final) counts.flush();
+      return queue.take();
+    },
     ready(renderer) {
       canvas = renderer.domElement;
       meta.gpu = gpuFamily(renderer, meta);

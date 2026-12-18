@@ -2146,7 +2146,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
 
   // ---------- scheduler ----------
-  function runTasks(budget) {
+  function runTasks(budget, probe) {
     const t0 = performance.now();
     tasks.sort((a, b) => a.t.pd - b.t.pd);
     for (const k of tasks) {
@@ -2159,6 +2159,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         slice.t0 = s0; slice.ms = world.hurry ? budget : Math.min(CFG.sliceMs, remaining);
         try { r = k.gen.next(); } catch (e) { console.error('[world] task', k.name, e); r = { done: true }; if (k.t.id) { k.t.failed = true; k.t.want = 0; } }
         const dtm = performance.now() - s0;
+        probe?.tile(k.t.stage, dtm);
         { stat.bms = (stat.bms || 0) + dtm; if (k.t.id) k.t.bms = (k.t.bms || 0) + dtm; if (k.t.stage === 'bldDet') stat.bmsDet = (stat.bmsDet || 0) + dtm; if (k.t.stage === 'bldLow') k.t.bmsLow = (k.t.bmsLow || 0) + dtm; }   // (bench: the main-thread ms of building, in all and per tile)
         { if (dtm > 6 && (k.t.id || k.name)) { (stat.slow = stat.slow || []).push([+dtm.toFixed(1), k.t.id || k.name, k.t.stage || '']); if (stat.slow.length > 40) stat.slow.shift(); const top = stat.slowTop || (stat.slowTop = []); if (dtm > 30 && (top.length < 12 || dtm > top[top.length - 1][0])) { top.push([+dtm.toFixed(1), k.t.id || k.name, k.t.stage || '']); top.sort((a, b) => b[0] - a[0]); if (top.length > 12) top.pop(); } } }
         if (r.done) { k.done = true; if (k.t.id) k.t.task = null; break; }
@@ -2315,7 +2316,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       for (const f of fades) partial.push([f.t.k, f.far ? 'far' : f.kill ? 'down' : f.low ? 'up' : '?', +f.a.value.toFixed(3)]);
       return { bare, fades: partial, tiles: tiles.size };
     },
-    update(dt, cam) {
+    update(dt, cam, probe) {
       stepFades(dt);
       stepTick++;
       if (!NOMID && cam) stepDetail(Math.min(dt, 0.1), (tele || cam.position).x, (tele || cam.position).z);
@@ -2323,7 +2324,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (railD < 5000 && cam) stepRails(Math.min(dt, 0.1), (tele || cam.position).x, (tele || cam.position).z);
       if (fenceD < 5000 && cam) stepFences(Math.min(dt, 0.1), (tele || cam.position).x, (tele || cam.position).z);
       drawTrams();   // first, on the ground as the physics steps of this frame saw it
-      if (!M) { if (tasks.length) runTasks(world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs); return; }
+      if (!M) { if (tasks.length) runTasks(world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs, probe); return; }
       const t0 = performance.now();
       const f = tele || cam.position;
       if (dt > 0 && dt < 0.25 && !tele) { const k = Math.min(1, dt * 2), jx = f.x - focus.x, jz = f.z - focus.z; if (Math.hypot(jx, jz) < 150) { vel.x += (jx / dt - vel.x) * k; vel.z += (jz / dt - vel.z) * k; } else vel.x = vel.z = 0; }   // the car's velocity, smoothed over half a second: which way and how fast the road is coming (updateWanted)
@@ -2335,7 +2336,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       } else markView();
       farTreesStep(dt);
       pump();
-      runTasks(world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs);
+      runTasks(world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs, probe);
       freeStep();
       for (const t of tiles.values()) if (!t.task && !t.dead) ensureTask(t);
       if (tele) {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {accumulator} from '../../src/services/field.js';
+import {accumulator,fieldQueue} from '../../src/services/field.js';
 import {gpuFamily} from '../../src/services/gpu-family.js';
 const logs=[];
 const a=accumulator((t,b)=>logs.push(b));
@@ -43,3 +43,13 @@ assert.equal(windows.filter(e=>e.kind==='random').length,4);
 assert.deepEqual(windows.filter(e=>e.kind==='stall').map(e=>e.gap),[500,500,500]);
 assert.ok(windows.every(e=>e.view===3 && e.gpuMs===undefined && e.post>0));
 console.log('Probe window, unavailable GPU, reset and stutter limits passed');
+
+const queue=fieldQueue();
+queue.push({t:'batch',seq:1});
+for(let i=0;i<100;i++)queue.push({t:'probe',seq:i+2,body:'x'.repeat(1300)});
+const batch=queue.take();
+assert.equal(batch[0].seq,1);
+assert.equal(batch.at(-1).seq,101);
+assert(batch.length<=16 && JSON.stringify(batch).length<=12288);
+assert.deepEqual(queue.take(),[]);
+console.log('Backlogged reports stay bounded and retain summaries');

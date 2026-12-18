@@ -107,7 +107,7 @@ export function createOnline(env) {
   const shownCap = () => SHOWN_TEST || (document.documentElement.classList.contains('touch') ? SHOWN_TOUCH : SHOWN_DESKTOP);
   let started = false, lastChecked = -1e9, activeAt = -1e9, playedAt = -1e9;
   // The start map is open (src/ui/ui.js says so with 'pd-start-map'): a player who said yes joins the relay to see who is playing, before there is a car in the world. Only HELLO (name, vehicle, livery), ROSTER asks and INFO go out:
-  // sendState needs the game in play, so the relay holds no position for us and lists us nowhere until we drive.
+  // sendState needs the game in play, so the relay holds no real-world position for us and lists us nowhere until we drive.
   let mapOpen = false;
   addEventListener('pd-start-map', e => { mapOpen = !!e.detail; });
 
@@ -840,11 +840,11 @@ export function createOnline(env) {
     it: 'Se giochi online, i giocatori più vicini a te, ovunque siano in città, vedono il tuo nome e la tua posizione, e tutti i giocatori online vedono il tuo nome e il quartiere in cui sei (nella lista Online, a meno di 50 m). Il nostro server, ospitato su Cloudflare, vede il tuo indirizzo IP mentre ti collega a loro: lo tiene solo finché sei collegato, e gli altri giocatori non lo vedono.',
     en: 'If you play online, the players closest to you, wherever they are in the city, can see your name and your position, and everybody online can see your name and the neighbourhood you are in (in the Online list, to within 50 m). Our server, hosted on Cloudflare, sees your IP address while it connects you to them. It keeps it only while you are connected, and the other players do not see it.' };
   const KEPT = {
-    it: 'Non raccogliamo informazioni personali. Non teniamo il tuo indirizzo, la tua posizione né un identificativo che dura nel tempo.',
-    en: 'We do not collect personal information. We keep no address, no position and no ID that lasts.' };
+    it: 'Non raccogliamo informazioni personali. Non teniamo il tuo indirizzo, la tua posizione geografica né un identificativo che dura nel tempo.',
+    en: 'We do not collect personal information. We keep no address, no real-world position and no ID that lasts.' };
   const STATS = {
-    it: 'Ogni giocatore, anche da solo, invia conteggi anonimi su come gioca e su come gira il gioco: missioni, soldi, chilometri, fotogrammi, e su che tipo di telefono o computer gira. Se giochi online, salviamo con loro anche il nome che scegli, quindi meglio un soprannome. Teniamo tutto fino a 12 mesi.',
-    en: 'Every player, even playing alone, sends anonymous counts about how they play and how the game runs: missions, money, distance, frame rate, and what kind of phone or computer it runs on. If you play online, we save the name you chose with them, so pick a nickname. We keep it all for up to 12 months.' };
+    it: 'Ogni giocatore, anche da solo, invia conteggi anonimi su come gioca e su come gira il gioco: missioni, soldi, chilometri, fotogrammi, e su che tipo di telefono o computer gira. Se giochi online, salviamo con loro anche il nome che scegli, quindi meglio un soprannome. Conserviamo questi dati fino a 12 mesi. Gli stessi dati includono fluidità e blocchi per zona di 500 m della città virtuale. Per queste misure rispettiamo Do Not Track e Global Privacy Control.',
+    en: 'Every player, even playing alone, sends anonymous counts about how they play and how the game runs: missions, money, distance, frame rate, and what kind of phone or computer it runs on. If you play online, we save the name you chose with them, so pick a nickname. We keep these records for up to 12 months. These records include frame timing and stalls by 500 m in-game area. This measurement respects Do Not Track and Global Privacy Control.' };
   const NONE = typeof __PD_FIELD__ !== 'undefined' && __PD_FIELD__ ? {
     it: 'In prova misuriamo avvio, fluidità e blocchi per tipo di dispositivo e zona virtuale di 500 m, senza nome. Conserviamo i dati fino a 30 giorni. Rispettiamo Do Not Track e Global Privacy Control.',
     en: 'Staging measures startup, frame timing and stalls by device type and 500 m game area without your name. Records expire within 30 days. We respect Do Not Track and Global Privacy Control.'
@@ -955,7 +955,7 @@ export function createOnline(env) {
   function rank(now) {
     const known = [], cap = shownCap();
     for (const p of others.values()) {
-      if (!Number.isFinite(p.x)) { p.held = true; continue; } // no position yet, takes no slot
+      if (!Number.isFinite(p.x)) { p.held = true; continue; } // no real-world position yet, takes no slot
       p.rankDistance = Math.hypot(p.x - car.x, p.z - car.z);
       known.push(p);
     }
