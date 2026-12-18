@@ -394,7 +394,7 @@ export default function setup(X) {
     site.nav = navBlock(site.cx, site.cz, 5, site.vx, site.vz);   // before the guide is asked for a way round, just below
     write(site);
     // a running job whose route passes the works asks for a way round
-    if (guide.has()) { const p = guide.route(); let hit = false; for (let i = 0; i + 3 < p.length && !hit; i += 2) hit = segDist(site.cx, site.cz, p[i], p[i + 1], p[i + 2], p[i + 3]) < 14; if (hit) guide.replan('works'); }
+    if (guide.has() && !guide.direct()) { const p = guide.route(); let hit = false; for (let i = 0; i + 3 < p.length && !hit; i += 2) hit = segDist(site.cx, site.cz, p[i], p[i + 1], p[i + 2], p[i + 3]) < 14; if (hit) guide.replan('works'); }
     return site;
   }
   const wx2 = (s, a, v) => s.cx + s.ax * a + s.vx * v, wz2 = (s, a, v) => s.cz + s.az * a + s.vz * v;
@@ -473,7 +473,7 @@ export default function setup(X) {
     cand.length = candSc.length = 0;
     let tx, tz;
     const f = Math.hypot(car.vx, car.vz) > 2 ? [car.vx / Math.hypot(car.vx, car.vz), car.vz / Math.hypot(car.vx, car.vz)] : [Math.sin(car.th), Math.cos(car.th)], dist = (lo + hi) / 2;
-    const rp = guide.has() && Math.random() < 0.3 ? guide.ahead(dist) : null;   // now and then on the way of a running job: the better surprise, but a detour on a timed ride can cost the pay, so not often
+    const rp = guide.has() && !guide.direct() && Math.random() < 0.3 ? guide.ahead(dist) : null;   // now and then on the way of a running job: the better surprise, but a detour on a timed ride can cost the pay, so not often
     if (rp) { tx = rp.x; tz = rp.z; } else { const sd = rand(-0.35, 0.35); tx = car.x + (f[0] * Math.cos(sd) - f[1] * Math.sin(sd)) * dist; tz = car.z + (f[0] * Math.sin(sd) + f[1] * Math.cos(sd)) * dist; }
     tgx = tx; tgz = tz;
     G.eachEdgeNear(tx, tz, 120, gather);

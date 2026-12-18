@@ -10,7 +10,7 @@
 // and the steps above are only the fallback (while it downloads, or for a place off its roads such as the dump on Bellolampo). A turn off the route is noticed sooner
 // then (TURN_*: off the line and heading away from it), and so is a parallel street (PAR_*), since a new plan is cheap and right.
 // Straying is: far from the route for a while, or moving away from it fast, or driving along it the wrong way. A race passes { fixed: true }:
-// its racing line is the route, always. With no road near the car (off road, flying, afloat) the old route stays and the arrow points at it.
+// its racing line is the route, always. In flight other routes point directly to the destination until a road plan is available after landing.
 //
 // The minimap reads mapRoute (array of [x, z]) plus mapRoute.i0 (first vertex ahead of the car), .px/.pz (the car's projection on the route),
 // so only the part ahead is drawn, from the car. Nothing here allocates per frame (a reroute allocates its arrays, at most about once a second).
@@ -87,7 +87,29 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
   const st = { plans: 0, fails: 0, why: '', reason: '', ms: 0, worstMs: 0, expanded: 0, worstExp: 0, cost: 0, kind: '', lastAt: -1 };
   const opt = { max: 5000 }, DE = { e: null, t: 0, d: 0 }, P = { x: 0, z: 0 }, tg = [], ts = [];   // opt.max: node expansions per search at most (about 1 ms per thousand; the resident graph has about 1400 nodes)
 
+  // Never mutate a baked route or a road plan. Reuse the two flight points
+  // across frames, including while the landing tile is still loading.
+  const line = [0, 0, 0, 0], origin = [0, 0], target = [0, 0];
+  const direct = () => R.pts === line;
+  function directLine() {
+    if (!direct()) {
+      reset();
+      rIsB = false;
+      R.pts = line;
+      R.cursor = R.s0 = R.d = 0;
+      mapRoute.length = 0;
+      mapRoute.push(origin, target);
+      mapRoute.i0 = 1;
+      mapRoute.direct = true;
+    }
+    line[0] = origin[0] = mapRoute.px = car.x;
+    line[1] = origin[1] = mapRoute.pz = car.z;
+    line[2] = target[0] = dest.x;
+    line[3] = target[1] = dest.z;
+    R.len = Math.hypot(dest.x - car.x, dest.z - car.z);
+  }
   function fillMap() {
+    mapRoute.direct = false;
     mapRoute.length = 0;
     const p = R.pts; for (let i = 0; i < p.length; i += 2) mapRoute.push([p[i], p[i + 1]]);
     mapRoute.i0 = 1; mapRoute.px = p[0]; mapRoute.pz = p[1];
@@ -95,17 +117,20 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
   function reset() { offT = awayN = awayT = wrongT = turnT = parT = 0; lastOff = 0; since = 0; }
   function off() {
     R.pts = B.pts = null; mode = 0; fixed = false; rIsB = false; dest = null; bS = bMax = 0; nextTry = 0;
-    mapRoute.length = 0; mapRoute.i0 = 0; reset();
+    mapRoute.length = 0; mapRoute.direct = false; mapRoute.i0 = 0; reset();
   }
   function path(pts, o) {
     off(); navGraph();
     if (!pts || pts.length < 4) return;
     setPts(B, pts); R.pts = B.pts; R.cum = B.cum; R.len = B.len; R.cursor = R.s0 = R.d = 0; rIsB = true;
     mode = 1; fixed = !!(o && o.fixed); dest = { x: pts[pts.length - 2], z: pts[pts.length - 1] };
-    fillMap(); reset(); hold = clk + 2;
+    if (car.flying && !fixed) directLine();
+    else { fillMap(); reset(); hold = clk + 2; }
   }
-  function to(x, z) {   // no baked route: the way from the car to (x, z), found on the graph (or none yet: the arrow points straight)
-    off(); navGraph(); mode = 2; dest = { x, z }; replan('start');
+  function to(x, z, options) {   // no baked route: the way from the car to (x, z), found on the graph (or none yet: the arrow points straight)
+    off(); navGraph(); mode = 2; dest = { x, z };
+    if (options?.direct) dest.offRoad = true;
+    if (dest.offRoad || car.flying || !replan('start')) directLine();
   }
 
   // ---- the new route
@@ -128,6 +153,7 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
     add(pts[(n - 1) * 2], pts[(n - 1) * 2 + 1], B.len);
   }
   function replan(why) {
+    if (fixed || !dest || dest.offRoad) return false;
     const g = graph && graph(); since = 0;
     if (car.flying || (car.wet || 0) > 0.3) { nextTry = clk + GUIDE.RETRY; return false; }
     const sp = Math.hypot(car.vx, car.vz), hx = sp > 2.5 ? car.vx / sp : Math.sin(car.th), hz = sp > 2.5 ? car.vz / sp : Math.cos(car.th);
@@ -176,7 +202,7 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
     if (!res) { st.fails++; st.why = opt.why || 'none'; nextTry = clk + GUIDE.RETRY; return false; }
     // the same way as the one shown (the car is off the graph's roads, on a square or a pavement, so it looks off the line while it is on the way): keep the line that is
     // there, so the marks do not jump, and look again a little later
-    if (kind === 'nav' && R.pts && st.kind === 'nav' && same(res.pts)) { st.same = (st.same || 0) + 1; hold = clk + GUIDE.HOLD; reset(); return true; }
+    if (kind === 'nav' && R.pts && !direct() && st.kind === 'nav' && same(res.pts)) { st.same = (st.same || 0) + 1; hold = clk + GUIDE.HOLD; reset(); return true; }
     st.plans++; st.cost = res.cost; st.lastAt = clk; st.why = '';
     install(res.pts, kind);
     return true;
@@ -196,9 +222,16 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
   }
 
   // ---- every frame
-  function update(dt) {
+  function update(dt, movingTarget) {
     clk += dt; since += dt;
-    if (!R.pts) { if (mode === 2 && clk >= nextTry) replan('retry'); return; }
+    if (dest && !fixed && (car.flying || direct())) {
+      if (movingTarget) { dest.x = movingTarget.x; dest.z = movingTarget.z; }
+      directLine();
+      if (dest.offRoad) return;
+      if (car.flying) { nextTry = clk; return; }
+      if (clk < nextTry || !replan('resume')) return;
+    }
+    if (!R.pts) return;
     scanAround(R, car.x, car.z, -1);
     R.cursor = SC.i; R.s0 = SC.s; R.d = SC.d; R.px = SC.px; R.pz = SC.pz; R.dx = SC.dx; R.dz = SC.dz;
     mapRoute.i0 = SC.i + 1; mapRoute.px = SC.px; mapRoute.pz = SC.pz;
@@ -208,7 +241,7 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
     }
     if (fixed || !graph) return;
     if (mode === 2 && st.kind === 'toward' && since >= GUIDE.TOWARD) { replan('toward'); return; }   // only part of the way so far: the next part, now that the lapa has moved on
-    const sp = Math.hypot(car.vx, car.vz), arriving = R.len - R.s0 < 30;
+    const sp = Math.hypot(car.vx, car.vz), arriving = R.len - R.s0 < 30 && Math.hypot(car.x - dest.x, car.z - dest.z) < 30;
     if (car.flying || (car.wet || 0) > 0.3 || arriving) { offT = awayN = wrongT = 0; return; }
     // 1. far from the route for a while
     if (R.d > GUIDE.OFF_D) offT += dt; else offT = Math.max(0, offT - 2 * dt);
@@ -233,14 +266,23 @@ export function createGuide({ car, mapRoute, graph }) {   // graph: () => traffi
 
   // where the arrow points: AHEAD m on from the car's place on the route, less of it the farther off the route the car is (far off: at the route)
   function ahead(dist) {
+    if (direct()) { P.x = dest.x; P.z = dest.z; return P; }
     if (!R.pts || R.len <= 0) return null;
     return at(R, Math.min(R.len, R.s0 + dist * clamp(1 - (R.d - 25) / 40, 0, 1)), P);
   }
   // metres still to drive to (x, z), for the mission cards: along the route when it ends there (so a card and the turn sign say the same), else in a straight line
   function left(x, z) {
+    if (direct() || (car.flying && !fixed)) return Math.hypot(x - car.x, z - car.z);
     const p = R.pts, n = p ? p.length : 0;
     return n && Math.hypot(p[n - 2] - x, p[n - 1] - z) < GUIDE.NAV_FAR ? Math.max(0, R.len - R.s0) : Math.hypot(x - car.x, z - car.z);
   }
-  const state = () => ({ mode, fixed, dest, rIsB, bS, bMax, s0: R.s0, d: R.d, len: R.len, pts: R.pts ? R.pts.length / 2 : 0, mapN: mapRoute.length, i0: mapRoute.i0, offT, awayN, wrongT, turnT, parT, hold, clk, nav: !!navGraph(), ...st });
-  return { path, to, off, update, ahead, left, state, has: () => !!R.pts, replan, route: () => R.pts, base: () => B.pts };
+  // Missions check progress before the guide's frame update. Use the
+  // live position, including on the very first frame after takeoff.
+  function progressLeft() {
+    if (!dest) return null;
+    if (!fixed && (car.flying || direct())) return Math.hypot(dest.x - car.x, dest.z - car.z);
+    return R.pts && R.d < 30 ? R.len - R.s0 : null;
+  }
+  const state = () => ({ direct: direct(), mode, fixed, dest, rIsB, bS, bMax, s0: R.s0, d: R.d, len: R.len, pts: R.pts ? R.pts.length / 2 : 0, mapN: mapRoute.length, i0: mapRoute.i0, offT, awayN, wrongT, turnT, parT, hold, clk, nav: !!navGraph(), ...st });
+  return { path, to, off, update, ahead, left, progressLeft, direct, state, has: () => !!R.pts, replan, route: () => R.pts, base: () => B.pts };
 }

@@ -63,7 +63,14 @@ export function createDumpEvents(X, dump) {
       e.left -= dt;
       const r = rim();
       if (dump.inPit()) { win(); return; }
-      if (!e.atYard && inYard()) { e.atYard = true; hud.toast(T('Bbajeccati!', 'Throw yourself in!'), T('Aḍḍabbanna', 'Over there')); say(pick(DL.rim), X.driverPos, 0.6); }
+      if (!e.atYard && inYard()) {
+        e.atYard = true;
+        // The final jump is off the road. Retire the route to the gate.
+        X.guide.to(PIT.x, PIT.z, { direct: true });
+        X.destBeacon.set(PIT.x, PIT.z);
+        if (X.destMarker) { X.destMarker.x = PIT.x; X.destMarker.z = PIT.z; }
+        hud.toast(T('Bbajeccati!', 'Throw yourself in!'), T('Aḍḍabbanna', 'Over there')); say(pick(DL.rim), X.driverPos, 0.6);
+      }
       if (e.left <= 0) { finish(false, 'late'); return; }
       if (e.atYard) X.aim(PIT.x, PIT.z, true); else X.aim(r.x, r.z, true);
       hud.set({ label: label(), title: e.atYard ? T('A vasca', 'The cell') : T('Discarica ri Bellolampo', 'Bellolampo landfill'), sub: dist(e.atYard ? PIT.x : r.x, e.atYard ? PIT.z : r.z), time: mmss(Math.max(0, e.left)), low: e.left < 40, frac: e.left / e.limit, target: e.atYard ? { x: PIT.x, z: PIT.z } : r });

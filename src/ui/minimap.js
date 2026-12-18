@@ -28,6 +28,10 @@ const EXTRA_ROADS = new Set(['motorway', 'motorway_link', 'trunk', 'trunk_link',
 
 function routeDirection(route, car) {
   if (route.length < 2) return null;
+  if (route.direct) {
+    const [x,z] = route[route.length - 1];
+    return { kind: 'direct', distance: Math.hypot(x - car.x, z - car.z) };
+  }
   const first = route.i0 || 0;
   let x = route.i0 ? route.px : car.x, z = route.i0 ? route.pz : car.z;
   let distance = Math.hypot(car.x - x, car.z - z), prevX = 0, prevZ = 0;
@@ -307,6 +311,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
   function sameAsDrawn(note) {
     n = 0; same = true; noting = note;
     put(car.x); put(car.z); put(viewTh()); put(zoom); put(paintStamp); put(stats.dead); put(landPath);
+    put(mapRoute.direct); put(followRoute.direct); put(pinRoute.direct);
     put(mapRoute.length); put(mapRoute.i0 || 0); put(mapRoute.px); put(mapRoute.pz); put(followRoute.length); put(followRoute.i0 || 0); put(followRoute.px); put(followRoute.pz); put(pinRoute.length); put(pinRoute.i0 || 0); put(pinRoute.px); put(pinRoute.pz);
     let rs = 0; for (let i = 0; i < mapRoute.length; i++) rs += (mapRoute[i][0] * 0.37 + mapRoute[i][1] * 0.11) * (i + 1);
     let fs = 0; for (let i = 0; i < followRoute.length; i++) fs += (followRoute[i][0] * 0.37 + followRoute[i][1] * 0.11) * (i + 1);

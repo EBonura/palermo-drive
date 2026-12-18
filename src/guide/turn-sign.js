@@ -82,7 +82,7 @@ export function createTurnSign({ car, guide, T }) {
     if ((wait -= dt) > 0) return;
     wait = 0.2;
     const r = guide.route();
-    if (!r) {
+    if (!r || guide.direct()) {
       const rel = Math.atan2(x - car.x, z - car.z) - viewTh();
       set('straight', dist(Math.hypot(x - car.x, z - car.z)), '', Math.round(-rel * 180 / Math.PI) + 'deg');
       show(true, false); return;

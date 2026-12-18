@@ -836,7 +836,8 @@ function build(env) {
     else if (leash.out && !foot && d < A.r - LEASH_BACK) { leash.out = false; leash.t = LEASH_T; hud.leash(false); }
     // following the arrow back never runs the count out: a missed turn on a divided road (Via Crispi below the Cala) can send the way round a U-turn far outside the
     // corridor; while the lapa is on the guide's line and the way left to the place keeps getting shorter, the count waits
-    const gs = guide.has() ? guide.state() : null, rem = gs && gs.len ? gs.len - gs.s0 : null, coming = !foot && rem !== null && leash.rem != null && gs.d < 30 && leash.rem - rem > 1.5 * dt;
+    const rem = guide.progressLeft();
+    const coming = !foot && rem !== null && leash.rem != null && leash.rem - rem > 1.5 * dt;
     leash.rem = rem;
     if (!leash.out) return;
     if (coming) { leash.t = LEASH_T; hud.leash(false); return; }

@@ -92,7 +92,7 @@ export function createGroundGuide({ scene, car, groundY, heightAt = groundY, rou
     t += dt; mat.uniforms.uT.value = t;
     let pick;
     for (let i = 0; i < routes.length; i++) if (routes[i][0].length > 1) { pick = routes[i]; break; }
-    if (!pick) { mesh.count = 0; return; }
+    if (!pick || pick[0].direct) { mesh.count = 0; return; }
     const route = pick[0], color = pick[1];
     // Three parses CSS strings with regular expressions. Only parse on
     // a change of guide colour. Mutable Color objects still update live.

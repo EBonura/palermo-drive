@@ -580,8 +580,9 @@ export function createOnline(env) {
     if (!others.has(following)) return stopFollow('gone');
     if (!p || Math.hypot(p.x - car.x, p.z - car.z) > DRAW_OUT) return stopFollow('far');
     followClock += dt;
-    if (followClock > 1 && Math.hypot(p.x - followAt.x, p.z - followAt.z) > 20) { followClock = 0; followAt.x = p.x; followAt.z = p.z; fguide.to(p.x, p.z); }   // the way again when they have moved on
-    fguide.update(dt);
+    if (car.flying || fguide.direct()) { followAt.x = p.x; followAt.z = p.z; followClock = 0; }
+    else if (followClock > 1 && Math.hypot(p.x - followAt.x, p.z - followAt.z) > 20) { followClock = 0; followAt.x = p.x; followAt.z = p.z; fguide.to(p.x, p.z); }   // the way again when they have moved on
+    fguide.update(dt, p);
   }
   function followToggle(h) { if (following === h) stopFollow(''); else { stopFollow(''); startFollow(h); } panel.setList(listView(performance.now())); }
   function joinPlayer(h) {

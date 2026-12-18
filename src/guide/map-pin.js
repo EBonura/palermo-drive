@@ -63,6 +63,7 @@ export function createMapPin({ car, traffic, missions, pinRoute, mapRoute, mapMa
 
   // a way from the car to (x, z) for the big map to show before it is chosen (the city-wide graph only: null while it downloads)
   function preview(x, z) {
+    if (car.flying) return [car.x, car.z, x, z];
     if (!navGraph()) return null;
     const r = navRoute(car.x, car.z, Math.sin(car.th), Math.cos(car.th), x, z);
     return r && r.pts.length >= 4 ? r.pts : null;

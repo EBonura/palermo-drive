@@ -207,9 +207,9 @@ export function createNavigationPhone(parent) {
       ctx.restore();
       ctx.fillStyle = style.accent; ctx.font = 'bold 22px system-ui';
       ctx.fillText(en ? 'NAVIGATION' : 'NAVIGAZIONE', 16, 34, baseW - 32);
-      const actions = en ? { left: 'Turn left', right: 'Turn right', straight: 'Keep straight', arrival: 'Destination' }
-        : { left: 'Svolta a sinistra', right: 'Svolta a destra', straight: 'Prosegui dritto', arrival: 'Destinazione' };
-      const glyphs = { left: '↰', right: '↱', straight: '↑', arrival: '◆' };
+      const actions = en ? { left: 'Turn left', right: 'Turn right', straight: 'Keep straight', direct: 'Direct to target', arrival: 'Destination' }
+        : { left: 'Svolta a sinistra', right: 'Svolta a destra', straight: 'Prosegui dritto', direct: 'In linea d’aria', arrival: 'Destinazione' };
+      const glyphs = { left: '↰', right: '↱', straight: '↑', direct: '◎', arrival: '◆' };
       ctx.fillStyle = style.primary; ctx.font = 'bold 22px system-ui';
       const label = guide ? `${glyphs[guide.kind]}  ${actions[guide.kind]}` : en ? 'Free drive' : 'Guida libera';
       ctx.fillText(label, 15, 375, baseW - 30);
