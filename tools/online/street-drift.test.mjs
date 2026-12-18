@@ -38,3 +38,17 @@ test('resume after monotonic timer paused in system sleep',()=>{
   c.sample(epoch+3600000,20,600);
   assert.equal(c.read(600),epoch+3600010);
 });
+test('no accepted echoes during startup, then a phone wall-clock jump',async()=>{
+  const {startStreetClock,streetNow,sampleStreetTime,clockState}=await import('../../src/online/street-clock.js');
+  const now=performance.now(), wall=Date.now;
+  startStreetClock(now);
+  try {
+    const original=streetNow();
+    Date.now=()=>wall()+300000;
+    assert.equal(sampleStreetTime(Math.round(original)-60,440,now),false);
+    assert.ok(clockState().provisional);
+    assert.ok(Math.abs(streetNow()-original)<50);
+    assert.ok(sampleStreetTime(Math.round(original)-25,50,now));
+    assert.equal(clockState().provisional,false);
+  } finally {Date.now=wall;}
+});

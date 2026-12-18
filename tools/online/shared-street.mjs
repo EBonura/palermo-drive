@@ -17,6 +17,7 @@ const pct=(a,q)=>a.sort((x,y)=>x-y)[Math.floor(q*a.length)];
 async function compare(A,B){
   const [a,b]=await Promise.all([snapshot(A),snapshot(B)]);
   console.log('counts',Object.keys(a.actors).length,Object.keys(b.actors).length,a.enabled,b.enabled);console.log('Clocks',a.clock,b.clock,'time between reads',Math.round(a.tm-b.tm),'peers',a.peers,b.peers);
+  assert.ok(Math.abs(a.clock.time-b.clock.time-(a.tm-b.tm))<180,'clock drift');
   for (const type of ['v','p']) {
     const keys=Object.keys(a.actors).filter(k=>k[0]===type && dist(a.actors[k])<(type==='p'?60:115));
     const common=keys.filter(k=>b.actors[k]);
@@ -84,7 +85,7 @@ try {
   for(const client of after)assert.ok(client.actors[wreck]?.[8],"wreck should stay off its route");
   for(const P of [A,B]){
     const s=await snapshot(P);
-    assert.ok(s.clock.samples>0);
+    assert.ok(s.clock.samples>0 || s.clock.provisional);
     assert.equal(s.threw,0);assert.deepEqual(P.errs.filter(e=>!/ERR_|Failed to load/.test(e)),[]);
   }
 }finally{await h.close();}

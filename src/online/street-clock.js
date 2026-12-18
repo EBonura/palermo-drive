@@ -3,9 +3,15 @@
 // Scheduled street motion and traffic lights use this estimate; local play and timers stay untouched.
 let offset = 0;
 const timeline = sharedClock();
+// Pin even the provisional estimate to a monotonic clock. A slow connection
+// may receive no low-latency echoes until the next 30-second interval.
+let provisional=NaN;
+export function startStreetClock(now){
+  if(!timeline.ready && !Number.isFinite(provisional))provisional=Date.now()+offset-now;
+}
 
 export function streetNow() {
-  return timeline.ready ? timeline.read(performance.now()) : Date.now() + offset;
+  return timeline.ready ? timeline.read(performance.now()) : Number.isFinite(provisional) ? provisional+performance.now() : Date.now() + offset;
 }
 
 export function syncStreetClock(headers, elapsed, received = Date.now()) {
@@ -63,7 +69,17 @@ export function sharedClock() {
   return { read, sample, get delay(){return Number.isFinite(best)?best/2:0;}, get ready(){return samples>0;},
     state:()=>({samples,rtt:best,correction:target-base}) };
 }
-export const sampleStreetTime=timeline.sample;
-export const clockState=()=>({...timeline.state(),time:streetNow()});
+export function sampleStreetTime(server,elapsed,now){
+  if(!timeline.ready && elapsed>250 && elapsed<=2000 && Number.isFinite(provisional)
+      && Number.isSafeInteger(server) && server>=1700000000000 && server<=4102444800000){
+    // A coarse handshake bounds arrival time. Preserve a plausible estimate
+    // instead of adding half a browser stall to an already accurate clock.
+    const t=provisional+now;
+    if(t<server-10 || t>server+elapsed+10)provisional=server+elapsed/2-now;
+    return false;
+  }
+  return timeline.sample(server,elapsed,now);
+}
+export const clockState=()=>({...timeline.state(),provisional:!timeline.ready && Number.isFinite(provisional),time:streetNow()});
 
 export const oneWayMs=()=>timeline.delay;

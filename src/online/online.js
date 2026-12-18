@@ -19,7 +19,7 @@ import { createPanel } from './panel.js';
 import { zone } from '../ui/hud.js';
 import { createLink } from './link.js';
 import { streetEvents } from './street-events.js';
-import { syncRelayTime, clockState, sampleStreetTime } from './street-clock.js';
+import { syncRelayTime, startStreetClock, clockState, sampleStreetTime } from './street-clock.js';
 import { RELAY_URL } from './relay-url.js';
 import { createReach, describe, TEXT } from './status.js';   // why there is nobody: the relay is full, over for today, or cannot be reached
 import { IN, AUDIENCE_LOW, packInfo, helloFrame, infoFrame, partsFrame, sayFrame, toFrame, rosterFrame, stateFrame, readState, readOwnState, parseFrame, toBytes, cleanName as clean } from './wire.js';
@@ -394,7 +394,7 @@ export function createOnline(env) {
       return;
     }
     if (f.type === IN.ONLINE) { onlineCount = f.online; return; }
-    if (f.type === IN.CAPS) { streets.enable(f.street && relayVer >= 3); if (streets.enabled) forceState = true; rosterLong = f.rosterLong; partsAllowed = f.parts && relayVer >= 3; return; }   // sent after WELCOME by a relay that has the long roster; an older one sends nothing, and then we ask the old way
+    if (f.type === IN.CAPS) { streets.enable(f.street && relayVer >= 3); if (streets.enabled) { startStreetClock(now); forceState = true; } rosterLong = f.rosterLong; partsAllowed = f.parts && relayVer >= 3; return; }   // sent after WELCOME by a relay that has the long roster; an older one sends nothing, and then we ask the old way
     if (f.type === IN.ROSTER) { roster = f.list; onlineCount = f.online; rosterGot = performance.now(); return; }
     if (f.type === IN.AUDIENCE) {   // how far the nearest holder is: a nearer one than before, or the first, is owed a state at once (it holds our latest, possibly old, from its ENTER)
       if (relayVer < 3) { stats.rxBad++; return; }
