@@ -126,6 +126,8 @@ A station of its own for tracks the game's author receives from Palermo bands (2
 | Bella come Palermo (`robson-de-almeida-bella-come-palermo`) | Robson De Almeida | MP3 sent for Palermo Drive by Valerio Frosini of the About Music hip hop collective, by email on 9 December 2026; he chose this one of the two ("Puoi mettere bella come Palermo") |
 | Mi siddia (`mated-mi-siddia`) | Mated | WAV sent for Palermo Drive by Danilo Bagnasco, asking for it to be added to the game, by email on 9 December 2026 |
 | Costa Occidentale (`manuel-wolf-costa-occidentale`) | Manuel Wolf | WAV master supplied by Manuel Wolf via email on 15 December 2026 |
+| 19#91 (`juju-riot-1991`) | Juju Riot | WAV master supplied by Juju Riot via email on 16 December 2026 |
+| BATMAN (`doublecheck-purosangue-batman`) | Doublecheck & Purosangue | WAV master supplied by Purosangue via email on 18 December 2026 |
 
 ## Cassette (The Sicilian Wanderer)
 

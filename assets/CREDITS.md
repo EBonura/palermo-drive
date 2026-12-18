@@ -219,6 +219,8 @@ Music from Palermo. Re-encoded for the web and loudness normalised.
 | Bella come Palermo | Robson De Almeida |  | MP3 sent by Valerio Frosini (About Music) |
 | Mi siddia | Mated |  | WAV file sent by Danilo Bagnasco |
 | Costa Occidentale | Manuel Wolf |  | WAV master sent by Manuel Wolf |
+| 19#91 | Juju Riot |  | WAV master sent by Juju Riot |
+| BATMAN | Doublecheck & Purosangue |  | WAV master sent by Doublecheck & Purosangue |
 | Reggaeby | Shakalab feat. Sud Sound System (prod. Haz) |  | Chosen by the crew for the game |
 
 ## The Sicilian Wanderer
