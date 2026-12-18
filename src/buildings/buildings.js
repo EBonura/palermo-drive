@@ -26,6 +26,7 @@ import './viale-specs.js';
 import { STYLE_FIX, ovestLook } from '../city/height-fix-ovest.js';
 import { NIGHT } from '../environment/daynight.js'; // [day/night] shared uniform: share of lit windows (0 by day)
 import { ZONES, zoneAt, floorsAt, applyDistrictHeights } from '../city/districts.js';
+import { MANCI_SITES } from '../events/friend-places.js';
 import { PUB_ROUTES } from '../streetlife/pub-routes.js';
 import { PLINTH_RAILS, T, LAYERS, LID, GROUP_SPAN, GMAP, UPGRP, paintLayer, releaseLayerCanvases } from './atlas-layers.js';   // the painters of the wall atlas (they run in the work pool's workers too)
 import { PHOTO_COL } from './photo-colours.js';
@@ -44,6 +45,10 @@ import { roofWant, OLDZ } from '../city/roof-want.js';   // the roof decision, s
 import { indPitch, indAt } from '../city/ind-zones.js';   // which sheds get a pitched metal roof (red on the aerial, or mapped as gabled)
 import { ROOFS, fitRing, ringSlopes, hipSlopes, coppiTint, simplifyRing, makeTerrace, chimneys } from './roofs.js';   // old-town coppi roofs round blocks and courtyards, terrace life (src/buildings/roofs.js)   // AC units, dishes, pots and washing on the balconies and walls
 import * as workPool from '../workers/work-pool.js';
+const MANCI_FRONTS = new Map(MANCI_SITES.map(s => {
+  const [x,z] = proj(s.lat,s.lon);
+  return [s.wall, [x+1.38*s.rz,z-1.38*s.rx]];
+}));
 const PUB_DOORS = Object.values(PUB_ROUTES).map(r => r.door);   // the pubs' hand-built fronts (src/streetlife/pub-fronts.js) doors: see pubSign below
 
 const CL = makeClutter({ KIT: LID.kit, BLANK: LID.blank, col: c => new THREE.Color(c) });
@@ -1113,6 +1118,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
               }
             }
           }
+          const manci = MANCI_FRONTS.get(B.raw.id);
           // Fabric shades with a contrasting lower hem and a dark underside.
           let bay = 0;
           for (const run of runs) {
@@ -1124,6 +1130,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
             const y = yg-.17;
             if (y-Math.max(foot0,foot1)<2.98 || pubSign((a+b)/2,y,(b-a)*len*.5)) continue;
             const x = ax+dx*a, z = az+dz*a, X = ax+dx*b, Z = az+dz*b;
+            if (manci && Math.hypot(manci[0]-(x+X)/2,manci[1]-(z+Z)/2)<6+(b-a)*len*.5) continue;
             const d = 1.15+seed*.4, rx = nx*d, rz = nz*d;
             const cloth = fabric ? C(fabric) : maqueda && mz > 225 && mz < 241 && nx > 0 ? CENTRO_PLASTER[0] : SHADES[(Math.floor(seed*SHADES.length)+start)%SHADES.length];
             const sign = SHOP_SIGNS[run.lay];

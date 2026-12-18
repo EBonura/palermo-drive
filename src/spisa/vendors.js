@@ -103,7 +103,8 @@ export function createVendors({scene,groundY,traffic,car}) {
         group=new THREE.Group();
         group.name='spisa:'+v.id;
         const sign=new THREE.Sprite(badge);
-        sign.position.y=v.cart?2.94:2.65;
+        if(v.badgeOffset) sign.position.set(...v.badgeOffset);
+        else sign.position.y=v.cart?2.94:2.65;
         sign.scale.setScalar(1.15);
         group.add(sign);
         if(v.cart) {

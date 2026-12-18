@@ -7,6 +7,7 @@ import { CORNETTI, MANCI_SITES } from '../events/friend-places.js';
 import { PUBS } from '../streetlife/pub-places.js';
 import { PUB_ROUTES } from '../streetlife/pub-routes.js';
 import { GRANITA, POLLANCHE, STIGGHIOLA_FAR, VENDORS } from '../../assets/missions/lines.js';
+import { ITEMS } from './items.js';
 import { BRANDS } from '../props/supermarkets.js';
 
 const fried = ['panelle','triplo','azzusa'];
@@ -30,6 +31,7 @@ const lines = {
 
 // Two metres outside the door, measured on prop_supermarkets.userData.fronts
 // in the packaged world. Keep these available on the map even before streaming.
+const catalogue = Object.freeze(Object.keys(ITEMS));
 const doors = [
   [6,-2180,-3816],[10,-1591.7,-3596.2],[1,-70.5,-462.4],[2,374.7,287.3],
   [0,-2199.4,-1151.9],[2,-2340.3,1222.5],[0,-2358.6,926.9],[4,-2660.4,1216.8],
@@ -59,14 +61,14 @@ export function salePoints(proj) {
     add('pub:'+p.id,p.name,items,road,{pub:true,night:true,open:p.open,door});
   }
   for (const [i,p] of MANCI_SITES.entries())
-    add('manci:'+p.id,'Manci · '+p.addr,['pasta','accarne','abburru',buns[i%2]],pos(p));
+    add('manci:'+p.id,'Manci · '+p.addr,['pasta','accarne','abburru',buns[i%2]],pos(p),{badgeOffset:[p.rx*.4+p.rz*1.45,2.12,p.rz*.4-p.rx*1.45]});
   for (const p of [...VENDORS,...STIGGHIOLA_FAR.sites]) add('grill:'+p.id,'Stigghiularu · '+p.name,grill,pos(p));
   for (const p of POLLANCHE.sites) add('corn:'+p.id,'Pollanche · '+p.name,['pollanca','azzusa'],pos(p));
   for (const p of GRANITA.sites) add('ice:'+p.id,p.name,['ascarettu','brioscia','autista','azzusa'],pos(p));
   for (const p of CORNETTI) add('kiosk:'+p.id,p.name,['ascarettu','autista','cafe','pietro'],pos(p),{night:true});
   for (const [k,x,z] of doors) {
     const chain=BRANDS[k];
-    add('store:'+x+':'+z,chain.name,['forst','ceres','azzusa',k%2?'calia':'pietro'],[x,z],{day:true,line:chain.slogan});
+    add('store:'+x+':'+z,chain.name,catalogue,[x,z],{markup:50,line:chain.slogan});
   }
   for (const [name,x,z,angle] of [['Ballarò',28,482,-.4],['Vucciria',325,-245,1.3],['Capo',-636,-306,3.14]])
     add('market:'+name,'Putìa · '+name,['calia','babbaluci','vinu',name==='Ballarò'?'arancia':'zibibbu'],[x,z],{cart:true,angle});

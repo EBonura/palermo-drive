@@ -35,7 +35,7 @@ export function createFriendStops(h) {
     const add = (mat, g, x, y, z, o = {}) => {   // g is always a geometry made for this one piece (box, cyl, sph below), so it is moved in place: copying it first was most of what building a stop cost (a frame of 130 to 146 ms on four phones when the carro came into range)
       _e.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ'); _q.setFromEuler(_e);
       _m.compose(_p.set(x, y, z), _q, _s.set(o.sx ?? 1, o.sy ?? 1, o.sz ?? 1)); g.applyMatrix4(_m);
-      if (!o.sign && mat !== M.gold && mat !== M.glass && mat !== M.lamp) {
+      if (!o.sign && mat !== M.gold && mat !== M.lamp) {
         const uv = g.attributes.uv, rgb = new Uint8Array(uv.count * 3), c = mat.color;
         const slot = o.tile ?? (mat === M.wood ? 1 : mat === M.stone ? 2 : 0);
         mapTile(g, slot);
@@ -51,12 +51,7 @@ export function createFriendStops(h) {
     return {
       box: (mat, w, hh, d, x, y, z, o) => add(mat, new THREE.BoxGeometry(w, hh, d), x, y, z, o),   // y: the centre
       cyl: (mat, rt, rb, hh, x, y, z, o, seg = 10) => add(mat, new THREE.CylinderGeometry(rt, rb, hh, seg), x, y, z, o),
-      shelves: () => add(M.white, new THREE.PlaneGeometry(3.39, 1.58), -.98, 1.72, 0, { ry: Math.PI / 2, tile: 4 }),
-      roll: (x, z) => add(M.fry, new THREE.SphereGeometry(.14, 5, 2, 0, Math.PI * 2, 0, Math.PI / 2), x, 1.06, z, { sx: 1.15 }),
-      sign: (mat,w,h,x,y,z,ry) => add(mat,new THREE.PlaneGeometry(w,h),x,y,z,{ry,sign:true}),
-      stripe: (mat, z) => {
-        for (const side of [-1, 1]) add(mat, new THREE.PlaneGeometry(.4, .34), 1.84 + side * .03, 2.42, z, { ry: side * Math.PI / 2 });
-      },
+      sheet: (mat,geom,x,y,z) => add(mat,geom,x,y,z,{ry:Math.PI/2,sign:true}),
       sph: (mat, r, x, y, z, o, seg = 8) => add(mat, new THREE.SphereGeometry(r, seg, Math.max(3, seg >> 1)), x, y, z, o),
       build(parent, shadow = true) {
         for (const [mat, l] of by) { const m = new THREE.Mesh(mergeGeometries(l, false), mat); m.castShadow = shadow && !mat.transparent; m.receiveShadow = true; parent.add(m); for (const g of l) g.dispose(); }
@@ -65,8 +60,8 @@ export function createFriendStops(h) {
     };
   }
   const canvasTex = (w, hh, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = hh; draw(cv.getContext('2d'), w, hh); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
-  // Seven counters and two prayer stops share a single 128 px sheet. The
-  // existing metallic, glass and lit pieces retain their separate response.
+  // Shop trim and two prayer stops share a single 128 px sheet. The
+  // existing metallic and lit pieces retain their separate response.
   // References for the counter, sanctuary and carro ornament:
   // https://restaurantguru.it/Ganci-and-Figli-Cornetteria-Panineria-Rosticceria-Palermo
   // https://www.atlasobscura.com/places/santuario-di-santa-rosalia
@@ -74,9 +69,9 @@ export function createFriendStops(h) {
   const tint = c => ({ color: new THREE.Color(c) });
   const M = {
     cream: tint('#efe2c4'), ivory: tint('#f1e8d2'), marble: tint('#f4f0e6'), red: tint('#9e2a26'),
-    wood: tint('#6e4a2a'), dark: tint('#2a2420'), stone: tint('#c3b8a0'), white: tint('#ffffff'),
-    rose: tint('#e0668f'), rose2: tint('#f3b6c9'), leaf: tint('#4f7a3a'), fry: tint('#d9a54a'), candle: tint('#f6efe0'),
-    gold: std('#d4a73c', .45, { metalness: .5 }), glass: new THREE.MeshStandardMaterial({ color: '#dbeef2', roughness: .1, transparent: true, opacity: .4 }),
+    wood: tint('#6e4a2a'), dark: tint('#2a2420'), white: tint('#ffffff'), stone: tint('#c3b8a0'),
+    rose: tint('#e0668f'), rose2: tint('#f3b6c9'), leaf: tint('#4f7a3a'), candle: tint('#f6efe0'),
+    gold: std('#d4a73c', .45, { metalness: .5 }),
     lamp: new THREE.MeshBasicMaterial({ color: 0xffe2a8 }), iron: tint('#26282b'),
     rosePink: tint('#c9507a'), pot: tint('#a8603a'),
   };
@@ -174,62 +169,94 @@ export function createFriendStops(h) {
   }
 
   // ---------------------------------------------------------------------------------------------------- Manci: a shopfront on the kerb with a sign
-  const signTex = (a, b) => canvasTex(384, 120, g => {
-    const w=512, hh=160;
-    g.scale(.75,.75);
-    if (a === 'Manci & Figli') {
-      const silver=g.createLinearGradient(0,0,0,108);
-      silver.addColorStop(0,'#777e88'); silver.addColorStop(.7,'#f6f4ef'); silver.addColorStop(1,'#939aa1');
-      g.fillStyle=silver; g.fillRect(0,0,w,hh);
-      g.font='bold italic 64px Georgia, serif'; g.textAlign='center';
-      g.shadowColor='#fff'; g.shadowOffsetY=3;
-      for (const [word,x] of [['Manci',114],['&',256],['Figli',388]]) {
-        g.fillStyle=word==='&'?'#af1120':'#1548af';g.fillText(word,x,77);
+  // Shared across all doors. Fascia based on the Via Malaspina reference.
+  const manciTex = () => canvasTex(512,156,g=>{
+    const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+    const silver=g.createLinearGradient(0,0,0,34);
+    silver.addColorStop(0,'#82848b');silver.addColorStop(.65,'#faf9f4');silver.addColorStop(1,'#b3b5bc');
+    rect(0,0,512,156,'#171e26');rect(0,0,512,33,silver);
+    g.textAlign='center';g.font='bold italic 32px Georgia, serif';
+    g.shadowColor='#fff';g.shadowOffsetY=1;
+    for(const [word,x] of [['Manci',187],['&',252],['Figli',314]]){
+      g.fillStyle=word==='&'?'#b51929':'#1644a4';g.fillText(word,x,26);
+    }
+    g.shadowOffsetY=0;g.font='bold 9px sans-serif';g.fillStyle='#253657';
+    g.fillText('ROSTICCERIA',63,20);g.fillText('CORNETTERIA',445,20);
+    const room=g.createLinearGradient(0,40,0,156);
+    room.addColorStop(0,'#4c352a');room.addColorStop(.28,'#dfbc84');room.addColorStop(.62,'#745038');room.addColorStop(1,'#241f24');
+    rect(0,36,512,120,room);
+    for(let x=8;x<500;x+=55){
+      rect(x,45,34,2,'#ffebb3');rect(x,46,34,1,'#fffceb');
+      rect(x,60,48,21,'#382b28');
+      for(let j=0;j<4;j++)rect(x+4,63+j*4,20+(x+j*9)%21,1,'#e2bf8a');
+    }
+    // Warm display cases on either side of the double doors.
+    for(const [left,right] of [[0,143],[238,512]]){
+      rect(left,85,right-left,71,'#352e29');
+      for(const y of [91,106,121]){
+        rect(left,y-5,right-left,2,'#ffe7a4');
+        for(let x=left+7;x<right-4;x+=12){
+          const kind=(Math.floor((x-left)/36)+y)%4;
+          g.fillStyle=['#a95321','#ecb34a','#b87029','#d68b2c'][kind];
+          g.beginPath();g.ellipse(x,y+3,kind===2?3.2:5,kind===1?2:3.6,0,0,7);g.fill();
+          if(!kind)rect(x-3,y+2,6,3,'#a32818');
+          rect(x-3,y+1,5,1,'#ffce69');
+        }
+        rect(left,y+7,right-left,2,'#c9b797');
       }
-      g.shadowOffsetY=0;
-      g.fillStyle='#162f79'; g.fillRect(0,108,w,52);
-      g.font='bold 40px Georgia, serif';g.fillStyle='#fff';g.fillText(b,256,149);
-      return;
+      rect(left,131,right-left,25,'#505352');
+      for(let x=left;x<right;x+=22)rect(x,131,1,25,'#292c30');
     }
-    g.fillStyle = '#f3ead2'; g.fillRect(0, 0, w, hh); g.strokeStyle = '#8c1f22'; g.lineWidth = 10; g.strokeRect(8, 8, w - 16, hh - 16);
-    g.fillStyle = '#8c1f22'; g.textAlign = 'center'; g.textBaseline = 'middle'; let fs = 104; g.font = `700 ${fs}px "Arial Narrow", Impact, sans-serif`; while (g.measureText(a).width > w - 60 && fs > 40) { fs -= 4; g.font = `700 ${fs}px "Arial Narrow", Impact, sans-serif`; }
-    g.fillText(a, w / 2, b ? 66 : 82); if (b) { g.fillStyle = '#2f6b49'; g.font = '700 34px "Arial Narrow", Impact, sans-serif'; g.fillText(b, w / 2, 124); }
+    rect(144,91,94,42,'#79523b');rect(144,131,94,25,'#c5aa88');
+    for(let x=0;x<512;x+=49){
+      g.fillStyle='#cee3fa15';g.beginPath();g.moveTo(x,36);g.lineTo(x+21,36);
+      g.lineTo(x-14,156);g.lineTo(x-35,156);g.fill();
+    }
+    rect(0,36,512,120,'#14345128');
+    rect(153,77,16,23,'#f6f0de');rect(155,79,12,4,'#963728');
+    for(let i=0;i<4;i++)rect(155,86+3*i,11,1,'#685947');
   });
-  const signs = new Map();
+  let manciMaterial;
   function buildManci(s) {
-    const o = s.o, g = place(s), B = Bin(), key = o.sign + '/' + o.sub;
-    if (!signs.has(key)) signs.set(key, new THREE.MeshBasicMaterial({ map: signTex(o.sign, o.sub), toneMapped: false, side: THREE.DoubleSide }));
-    const sign = signs.get(key);
-    B.shelves();
-    B.box(M.cream, 0.14, 3.0, 3.6, -1.1, 1.5, 0); B.box(M.red, 0.16, 0.9, 3.6, -1.09, 0.45, 0);                    // the shop front behind the counter, with a dark red plinth
-    B.box(M.white, 0.9, 1.0, 3.2, 0.25, 0.5, 0, { tile: 3 }); B.box(M.marble, 1.0, 0.06, 3.3, 0.28, 1.03, 0);                       // counter
-    B.box(M.glass, 0.7, 0.42, 2.9, 0.1, 1.3, 0);                                                                       // the glass case on it, and the pezzi in it
-    for (let i = 0; i < 9; i++) {
-      const z = -1.25 + i * .31;
-      if (i % 3) B.roll(.11, z);
-      else B.box(M.fry, .28, .12, .26, .1, 1.15, z, { ry: .3 });
+    const g = place(s), B = Bin();
+    const sign = manciMaterial ??= new THREE.MeshBasicMaterial({
+      map: manciTex(), toneMapped: false, side: THREE.DoubleSide,
+    });
+    const blue=tint('#173574'), metal=tint('#5c6061');
+    const edge=4.36, width=11.48, mid=edge-width/2;
+    const pane=(left,right,x)=>{
+      const geom=new THREE.PlaneGeometry(right-left,2.72);
+      const uv=geom.attributes.uv;
+      for(let i=0;i<uv.count;i++)uv.setXY(i,(edge-right+uv.getX(i)*(right-left))/width,uv.getY(i)*120/156);
+      B.sheet(sign,geom,x,1.4,(left+right)/2);
+    };
+    B.box(M.iron,1.24,3.66,width,-1.84,1.6,mid);
+    pane(-7.08,-.98,-1.03);pane(-.98,1.08,-1.18);pane(1.08,4.32,-1.03);
+    for(const z of [-7.08,-5.04,-3,-.98,1.08,2.7,4.32])
+      B.box(metal,.41,2.94,.095,-1.02,1.31,z);
+    for(const z of [-.98,1.08])B.box(M.cream,.56,2.95,.26,-1.02,1.31,z);
+    B.box(metal,.06,2.72,.055,-1.12,1.4,.05);
+    for(const z of [-.06,.16])B.box(M.marble,.08,.62,.034,-1.06,1.16,z);
+    B.box(M.marble,.65,.13,2.1,-.88,.025,.05);
+    for(const [z,w] of [[-4.03,6.07],[2.7,3.22]]){
+      B.box(metal,.26,.42,w,-.95,.13,z);
+      B.box(M.marble,.33,.06,w,-.92,.35,z);
+      B.box(metal,.09,.045,w,-.96,2.19,z);
     }
-    for (const z of [-1.45, 0, 1.45]) B.box(M.iron, .035, .44, .035, .46, 1.3, z);
-    B.box(M.marble, .72, .035, 2.97, .1, 1.52, 0);
-    const malaspina = o.id === 'malaspina';
-    if (!malaspina) B.box(M.cream, 2.9, 0.1, 3.6, 0.4, 2.62, 0);                                                                       // flat awning over the counter, red and cream valance in front
-    if (malaspina) {
-      const blue=tint('#183478');
-      B.box(blue,2.94,.12,3.65,.4,2.65,0);
-      for(const z of [-1.73,1.73]) B.box(blue,.16,2.62,.12,-.94,1.31,z);
-    } else for (let i = 0; i < 9; i++) B.stripe(i % 2 ? M.cream : M.red, -1.6 + i * .4);
-    B.box(M.lamp, 0.08, 0.05, 3.2, 1.7, 2.3, 0);                                                                       // a strip lamp under the awning (a basic material: it glows)
-    B.cyl(M.iron, 0.04, 0.04, 3.6, 1.9, 1.8, 1.85, {}, 6);                                                                // the pole of the blade sign
-    // Merge the fascia and both sides of the projecting blade into one draw.
-    B.sign(sign,malaspina ? 3.66 : 3,malaspina ? 1.12 : .66,1.88,2.9,0,Math.PI/2);
-    B.sign(sign,1.25,.65,1.9,3.35,1.86,0);
-    B.sign(sign,1.25,.65,1.9,3.35,1.84,Math.PI);
+    B.box(M.iron,.65,.83,width,-1,3.13,mid);
+    const fascia=new THREE.PlaneGeometry(width,.76);
+    const uv=fascia.attributes.uv;
+    for(let i=0;i<uv.count;i++)uv.setY(i,1-(1-uv.getY(i))*33/156);
+    B.sheet(sign,fascia,-.66,3.13,mid);
+    for(const [z,w] of [[-4.03,6.05],[.05,2],[2.7,3.2]]){
+      B.box(blue,.94,.075,w,-.43,2.62,z,{rz:-.18});
+      B.box(blue,.07,.19,w,.03,2.45,z);
+      B.box(M.lamp,.04,.045,w-.13,-.32,2.53,z);
+    }
     B.build(g);
-    addGlow(g, 1.2, 1.5, 0, 4.2, 2.4, 0.18, 0.9, 0xffd9a0);
-    const [vsx, vsz] = s.wl(-0.55, 0); s.cid = pedestrians.spawnScripted('vendor', vsx, vsz);
-    if (s.cid >= 0) { pedestrians.attachTo(s.cid, out => { out.x = vsx; out.y = s.gy; out.z = vsz; out.th = Math.atan2(s.vx0, s.vz0); }); }
-    wallBox(s, s.wl, [-1.2, 1.2], [-1.9, 1.9]);
-    stopRing(s, 4.2, '#ff7a3a');
+    addGlow(g,-.7,1.6,mid,9,2,.04,.45,0xffc889);
+    wallBox(s,s.wl,[-1.86,-.83],[edge-width,edge]);
+    stopRing(s,s.o.approach ?? 4.2,'#ff7a3a');
   }
   KIND.manci = { build: buildManci, update: (s, dt) => vendorUpdate(s, dt, { pin: '#ff5a36', title: 'PEZZO NNI MANCI!', L: MANCI, hear: 40 }) };
   for (const o of MANCI_SITES) stops.push(frame(o, 'manci', { marker: addMarker(...env.proj(o.lat, o.lon), '#ff5a36', 5, 'triangle', 'manci'), label: 'manci:' + o.id }));

@@ -88,3 +88,12 @@ test('KO persists at half life, food heals before banking a meal',()=>{
   assert.equal(s.use('pasta'),true);
   assert.equal(load().startFight(),15);
 });
+
+test('supermarket charges 50% extra per unit, including half-euro prices',()=>{
+  const {s,wallet}=setup(6);
+  const supermarket={...vendor,markup:50};
+  assert.notEqual(s.buy(supermarket,{rollo:3}),true);
+  assert.equal(wallet.cash,6);
+  assert.equal(s.buy(supermarket,{rollo:2,calia:1}),true);
+  assert.equal(wallet.cash,0);
+});

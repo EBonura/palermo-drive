@@ -6,18 +6,18 @@ the shops' own pages and listings; nothing was copied from a page.
 
 ## "Pezzo nni Manci" (Manci rosticceria)
 
-A stop at each branch that a source confirms: a small shopfront on the kerb with a MANCI sign (drawn in code, no logo), a seller, a pin on the minimap. Stop in the ring and you get a pezzo: the same nitro
+A stop at each branch that a source confirms: a shared glazed shopfront based on Via Malaspina, fitted to a mapped wall at each location, with a pin on the minimap. Stop in the ring and you get a pezzo: the same nitro
 treat as the stigghiola (0.8 on top of what you have, even past full, then 50 s). They are not food-hunt places: the lost-food mission would stand on the same spot as the stop and the two would start together.
 
 | Branch | Source | How sure |
 |---|---|---|
-| Via Cala 120 | the shop's own page; position from the TripAdvisor listing (schema.org 38.12001, 13.3664, read 2 Dec 2026) and a local friend ("nella curva") | the stand is on the west kerb of Via della Cala, 0.4 m from the listing point, shop front against the building line |
-| Via Francesco Crispi 104 | the shop's own site | same |
+| Via Cala 120 | the shop's own page; position from the TripAdvisor listing (schema.org 38.12001, 13.3664, read 2 Dec 2026) and a local friend ("nella curva") | on the west side, aligned with the wall near the listing point |
+| Via Francesco Crispi 104 | the shop's own site | approximate position along the street |
 | Largo Salvatore Caronia Roberti, Addaura | the shop's own site | the square is not in OSM; the bus stop named after it is (Nominatim 38.19089, 13.34428, Lungomare Cristoforo Colombo): fair |
 | Via Brunelleschi 66 | the shop's own site | the street is "Via Filippo Brunelleschi", Inserra (the only one in Palermo itself); the place along it is a guess |
 | Via Rocco Jemma 8 (Policlinico) | an Apple Maps place (I6A96A8024CF75068) and oraridiapertura24.it | street yes, the end towards the Policlinico |
 | Via Malaspina 24 | [Minube address, coordinates and sign](https://www.minube.it/posto-preferito/rosticceria-ganci-a3610492) | approximate kerb position beside Via Malaspina, distinct from the unconfirmed 121 |
-| the caffè, Via Aurelio Drago | OpenStreetMap node 5057886471 | the node is 6 m from the stand; not known whether it is the same family as the others, so its sign says "MANCI & FIGLI, CAFFÈ" |
+| the caffè, Via Aurelio Drago | OpenStreetMap node 5057886471 | approximate placement near the node. Whether it is the same family is unknown |
 
 Not built: Via Thaon di Revel 56 (on the shop's page, but the street is neither in OpenStreetMap nor in the world tiles, so there is no road to put it on), Via Torre di Mondello 10, Via Malaspina 121
 (no page that could be read confirms them; the Just Eat and PalermoToday pages gave 403) and Via Corselli 12 ("Al Cornettone", doubtful as the brief said). Each can be added to `MANCI_SITES` when a source is found.

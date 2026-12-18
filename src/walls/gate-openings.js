@@ -1,4 +1,4 @@
-// Only open gates that buildSchool actually draws. Trim survey lines at
+// Open the mapped school gates and the two fenced Manci approaches at
 // the jambs rather than dropping the entire perimeter of a property.
 import { SCHOOLS } from '../landmarks/schools-data.js';
 import { ADDITIONS } from '../landmarks/school-additions.js';
@@ -8,6 +8,14 @@ const gates = new Map();
 for (const site of [...SCHOOLS, ...ADDITIONS]) {
   if (!site.gr || !site.gate || !site.road) continue;
   const [x,z] = site.gate, radius = gateWidth(site) / 2;
+  register(x,z,radius);
+}
+// Pavement walls between the street and the entrance at Crispi and Drago.
+// Both the rendered fence and its collision use these same cuts.
+register(434.83,-602.40,3.2);
+register(-2584.92,1170.53,3.2);
+
+function register(x,z,radius) {
   for (let i = Math.floor((x-radius)/500); i <= Math.floor((x+radius)/500); i++)
     for (let j = Math.floor((z-radius)/500); j <= Math.floor((z+radius)/500); j++) {
       const key = i + '_' + j;

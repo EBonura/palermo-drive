@@ -1,4 +1,4 @@
-import { ITEMS } from './items.js';
+import { ITEMS, unitPrice } from './items.js';
 
 // Money and stock live in one garage save. Timers use wall time so reloading
 // neither preserves an ice lolly indefinitely nor skips its cooldown.
@@ -49,7 +49,7 @@ export function createSpisa({wallet, drunk, car, maxLife = () => 40, now = Date.
     for (const [id,qty] of lines) {
       if (!positive(qty) || !vendor?.items.includes(id) || !Object.hasOwn(ITEMS,id) ||
           !positive((bag[id]||0)+qty)) return invalid;
-      cost += ITEMS[id].price * qty;
+      cost += unitPrice(id,vendor) * qty;
     }
     if (!cost) return invalid;
     if (cost > wallet.cash) return text('Un bastanu i picciuli','Not enough cash');

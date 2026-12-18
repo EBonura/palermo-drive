@@ -35,9 +35,13 @@ try{
   await pad(7);assert.equal(await mode(),'find');
   await pad(1);assert.equal(await mode(),'quick');
   await page.tap('#spisa [data-do=find]');
+  // SISAPI is closer than Ballarò here. Quote the price at that door.
+  assert.match(await page.$eval('#spisa [data-item=arancia]',el=>el.closest('[data-row]').textContent),/1[,.]50/);
   await page.tap('#spisa [data-item=arancia]');
   await page.waitForFunction(()=>game.mapPin.get()?.shop);
-  assert.match(await page.evaluate(()=>game.mapPin.get().name),/Ballar/);
+  assert.match(await page.evaluate(()=>game.mapPin.get().name),/SISAPI/i);
+  await page.evaluate(()=>game.placeAt(-919.2,-455.1));
+  await wait(600);
   await page.tap('#mini');await wait(700);await page.tap('[data-hub=sacchiatta]');await wait(400);
   await page.tap('#spisa [data-do=find]');await shot('tab');
   await page.evaluate(()=>document.querySelector('#spisa [data-item=pizzetta]').scrollIntoView({block:'center'}));

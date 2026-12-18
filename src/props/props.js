@@ -1,4 +1,5 @@
 import { streetImpact, startSweep, sweepDebris } from '../walls/street-impact.js';
+import { MANCI_SITES } from '../events/friend-places.js';
 import { openGates } from '../walls/gate-openings.js';
 import { lotRows } from '../city/parking-rows.js';
 import { spaces as fazelloSpaces } from '../city/fazello.js';
@@ -2561,6 +2562,12 @@ function* generate(S, BUD) {
   const buckets = {};
   const stats = {};
   const res = { buckets, colls, stats, decals: [], rails: null, wires: null };
+  // Keep the pavement outside the display windows clear. Check only the
+  // affected tiles, before registering either a prop or its collision.
+  const manci = MANCI_SITES.flatMap(({lat,lon,rx,rz,approach}) => {
+    const [x,z] = proj(lat,lon);
+    return x>S.x0-12 && x<S.x1+12 && z>S.z0-12 && z<S.z1+12 ? [{x,z,rx,rz,approach}] : [];
+  });
   function put(model, x, y, z, rot = 0, s = 1, col = null) {
     const m = MODELS[model]; if (!m) return;
     if (TREE_LIKE.has(model) && (inChannel?.(x,z) || onCrossing?.(x,z))) return;
@@ -2569,6 +2576,14 @@ function* generate(S, BUD) {
     if (noPlants && (TREE_LIKE.has(model) || model === 'shrub' || model === 'macchia' || model === 'spr') && noPlants(x,z)) return;
     if (propBlocked(x, z, 1.6, TREE_LIKE.has(model) || model === 'macchia' || model === 'shrub')) return;   // (decided as anywhere else, only not put)
     const sp = SPECS[model], park = sp && sp.kind === 'park', slot = park ? S.tk + ':' + Math.round(x) + ',' + Math.round(z) : null;
+    if (manci.length && (park || model==='shrub' || sp?.kind==='bin' || sp?.kind==='bags' ||
+        /^(cafe_set|umbrella|bench|planter|mega|cardboard|awning|bin_)/.test(model))) {
+      for (const door of manci) {
+        const dx=x-door.x, dz=z-door.z;
+        const along=dz*door.rx-dx*door.rz, depth=dx*door.rx+dz*door.rz;
+        if (depth>-2.6 && depth<(door.approach ?? (park?4.5:3.6)) && along>-7.8 && along<5) return;
+      }
+    }
     // Beta has its own tables on Via Malta and a doorway on Piazza Borsa.
     // Project onto the wall and its normal so the neighbouring cafe keeps
     // its seating. Filter after random choices, before adding collisions.

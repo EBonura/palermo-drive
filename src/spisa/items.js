@@ -46,3 +46,8 @@ export const ITEMS = Object.fromEntries(rows.map(([id,name,price,panza,fight,fig
     : ['Panza china +'+panza,'Next fight +'+panza+' HP']);
   return [id,{id,name,price,panza,fight,fightEn,glasses,model,family,street,streetEn}];
 }));
+
+// Base prices are multiples of €0.50, so the supermarket premium is exact.
+export function unitPrice(id, shop) {
+  return ITEMS[id].price * (1 + (shop?.markup || 0) / 100);
+}

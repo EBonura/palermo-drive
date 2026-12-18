@@ -87,6 +87,17 @@ try {
   await page.evaluate(()=>ui.action('left'));
   assert.doesNotMatch(await note(),/5 minutes/);
   await page.evaluate(()=>ui.close());
+  assert.deepEqual(await page.evaluate(async()=>{
+    const {salePoints}=await import('/src/spisa/shops.js');
+    const shop=salePoints(()=>[0,0]).find(s=>s.id.startsWith('store:'));
+    const before=wallet.cash;
+    ui.update(shop,true);
+    ui.action('shop');
+    const count=document.querySelectorAll('#spisa .sp-list [data-row]').length;
+    const premium=document.querySelector('#sp-title').textContent.includes('+50%');
+    for (const key of ['right','down','right','pay']) ui.action(key);
+    return [count,premium,before-wallet.cash];
+  }),[30,true,3.75]);
   assert.deepEqual(errors,[]);
   console.log('PASS Spisa touch, scroll, expiration, 30 items, checkout, selection, use and modal cleanup');
 } finally {

@@ -2,7 +2,7 @@ import { pvpEffect } from './pvp-effect.js';
 import { T } from '../core/lang.js';
 import { zone } from '../ui/hud.js';
 import { chips } from '../ui/hud-ask.js';
-import { ITEMS } from './items.js';
+import { ITEMS, unitPrice } from './items.js';
 
 const bag = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l1 13H3zM8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 const safe = s => String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -51,7 +51,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
   let heartbeat, nextTick = 0, lastStatus = '', warning = '', previous = null;
   const find = sel => panel.querySelector(sel);
   const lines = () => panel.querySelectorAll('[data-row]');
-  const total = () => list.reduce((sum,id)=> sum + (cart[id] || 0)*ITEMS[id].price,0);
+  const total = () => list.reduce((sum,id)=> sum + (cart[id] || 0)*unitPrice(id,vendor),0);
   function refreshStatus() {
     const {wait,panza,seconds,slow,loan,melt} = spisa.status();
     const {current,max}=spisa.life();
@@ -139,7 +139,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
     const place=offer ? safe(offer.shop.name)+' · '+distance : T('Putìi chiusi','Shops closed');
     return '<button data-row data-do="route" aria-disabled="'+!offer+'">'+art+
       '<span class="sp-info"><b>'+name+'</b><small>'+street+'</small><small class="sp-place">'+place+'</small></span>'+
-      '<span class="sp-price">'+euro(ITEMS[id].price)+'</span>'+(offer?'<span class="sp-use">↗</span>':'')+'</button>';
+      '<span class="sp-price">'+euro(unitPrice(id,offer?.shop))+'</span>'+(offer?'<span class="sp-use">↗</span>':'')+'</button>';
   }
   function card(id) {
     const item = ITEMS[id], name = safe(item.name), qty = spisa.count(id);
@@ -154,7 +154,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
       (duel && duel!==fight ? '<small><span>PvP</span> '+duel+'</small>' : '');
     const info = art+'<span class="sp-info"><b>'+name+'</b>'+uses+'</span>';
     if (mode==='shop') return '<div data-row role="group" aria-label="'+name+'">'+info+
-      '<b class="sp-price">'+euro(item.price)+'</b><button data-do="less" aria-label="'+T('Togli','Remove')+' '+name+'">−</button>'+
+      '<b class="sp-price">'+euro(unitPrice(id,vendor))+'</b><button data-do="less" aria-label="'+T('Togli','Remove')+' '+name+'">−</button>'+
       '<output>0</output><button data-do="more" aria-label="'+T('Aggiungi','Add')+' '+name+'">+</button></div>';
     return '<button data-row data-do="use">'+info+count+'<span class="sp-use">'+T('Usa','Use')+'</span></button>';
   }
@@ -181,7 +181,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
       Number(offers.has(b))-Number(offers.has(a)) || ITEMS[a].name.localeCompare(ITEMS[b].name,'it')) : spisa.stock();
     if (quick) list = list.slice(0,4);
     counter.hidden = trigger.hidden = life.hidden = timers.hidden = true;
-    const heading = searching ? T('Trova na putìa','Find a shop') : shop ? safe(vendor.name) : quick ? title() : full();
+    const heading = searching ? T('Trova na putìa','Find a shop') : shop ? safe(vendor.name)+(vendor.markup ? " · +"+vendor.markup+"%" : "") : quick ? title() : full();
     const note = searching ? T('Scegli chi accattari. Ti portu â putìa aperta cchiù vicina.','Choose an item to navigate to the nearest open shop.') : shop ? safe(shopNote()) : list.length ? inventoryNote(quick) : '';
     const controls = searching ? '↑↓ '+T('Scegli','Select')+' '+hint('Enter','A')+' '+T('Pòrtami ḍḍà','Navigate') : !list.length ? '' : shop ? '↑↓ '+T('Scegli','Select')+'　←→ '+T('Quantità','Quantity') :
       (quick?'←→ ':'↑↓ ')+T('Scegli','Select')+'　'+hint(quick?'I':'Enter','A')+' '+T('Usa','Use');

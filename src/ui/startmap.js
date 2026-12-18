@@ -415,7 +415,9 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
           const h = s.open[0];
           hours = h === 0 ? '24h' : hhmm(h) + '–' + hhmm(NIGHT_HOURS[1]);
         }
-        const sub = [hours,...s.items.map(id => GOODS[id].name)].filter(Boolean).join(' · ');
+        const sub = s.markup
+          ? (li() ? 'All items' : 'Tutti i prodotti') + ' · +'+s.markup+'% · 24h'
+          : [hours,...s.items.map(id => GOODS[id].name)].filter(Boolean).join(' · ');
         things.push({kind:'thing', icon:'spisa', x:s.x, z:s.z, name:s.name, sub});
       }
     }

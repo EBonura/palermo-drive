@@ -16,7 +16,11 @@ for(const s of shops) {
     assert.equal(nearbyShop(shops,[],...s.door.slice(0,2),night)?.id,s.id);
     assert.ok(s.items.includes('forst') && s.items.includes('ceres'));
   }
-  assert.ok(s.items.length>=2 && s.items.length<=4);
+  if (s.id.startsWith('store:')) {
+    assert.equal(s.markup,50);
+    assert.deepEqual(s.items,Object.keys(ITEMS));
+    assert.equal(nearbyShop(shops,[],s.x,s.z,night)?.id,s.id);
+  } else assert.ok(s.items.length>=2 && s.items.length<=4);
   for(const id of s.items) {assert.ok(Object.hasOwn(ITEMS,id),id);stock.add(id);}
 }
 for (const [id,hour] of [['beta',18.5],['taverna',10],['monkey',10],['magione',4]]) {
@@ -27,8 +31,8 @@ for (const [id,hour] of [['beta',18.5],['taverna',10],['monkey',10],['magione',4
   assert.equal(at(3.99),pub);
 }
 assert.deepEqual(stock,new Set(Object.keys(ITEMS)));
-assert.deepEqual(shops.filter(s=>s.items.includes('pizzetta')).map(s=>s.id),['food:benny']);
-assert.deepEqual(shops.filter(s=>s.items.includes('killer')).map(s=>s.id),['pub:whisky','pub:drunks']);
+assert.deepEqual(shops.filter(s=>!s.markup && s.items.includes('pizzetta')).map(s=>s.id),['food:benny']);
+assert.deepEqual(shops.filter(s=>!s.markup && s.items.includes('killer')).map(s=>s.id),['pub:whisky','pub:drunks']);
 for(const [name,id] of [['apeFrutta','arancia'],['apeFood','panelle'],['apeSfincione','sfinciuni']]){
   const v={x:0,z:0,name};
   assert.deepEqual(nearbyShop([], [v],1,0,day).items,[id]);
