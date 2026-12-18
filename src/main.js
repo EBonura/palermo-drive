@@ -1017,7 +1017,8 @@ const mapRoute = []; // [x, z] points of the current route, drawn as a line on t
 // ---------- minimap (src/ui/minimap.js) ----------
 const followRoute = []; // the way to the player we follow (src/online/online.js), blue on the minimap
 const pinRoute = []; // the way to the player's own pin (src/guide/map-pin.js), gold on the minimap and the big map
-const minimap = createMinimap({ canvas: document.getElementById('mini'), car, world, DRIVABLE, mapMarkers, mapRoute, followRoute, pinRoute });
+const minimap = createMinimap({ canvas: document.getElementById('mini'), car, world, DRIVABLE, mapMarkers, mapRoute, followRoute, pinRoute,
+  getShops: () => game.showShops?.() ? game.nearbyShops?.() : null });
 let groundGuide = null;   // marks on the road along the route to the next objective (src/guide/ground-guide.js): a mission's way (pink) or a player we follow (blue)
 { const q = new URLSearchParams(location.search), gg = q.get('gg'), to = (q.get('ggto') || '').split(',').map(Number);   // ?gg=0: no marks; ?ggto=x,z: a test route from the car to there
   if (gg !== '0') Promise.all([import('./guide/ground-guide.js'), import('./guide/route-guide.js')]).then(([m, rg]) => {

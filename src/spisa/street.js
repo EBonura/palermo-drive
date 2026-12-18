@@ -35,6 +35,7 @@ export function setupSpisa({game,car,wallet,drunk,scene,groundY,traffic,pedestri
       if(restore){game.resume();updateSpisa();}
     },
   });
+  game.nearbyShops=()=>visible ? vendors.nearby : null;
   game.spisa=spisa;
   game.spisaUI=ui;
   if(window.game) Object.assign(window.game,{spisa,spisaUI:ui,vendors});

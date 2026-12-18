@@ -49,7 +49,7 @@ function routeDirection(route, car) {
   return { kind: 'arrival', distance };
 }
 
-export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRoute, followRoute = [], pinRoute = [] }) {   // followRoute: the way to a player we follow (src/online/online.js), drawn in blue; pinRoute: the way to the player's own pin (src/guide/map-pin.js), gold
+export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRoute, followRoute = [], pinRoute = [], getShops }) {   // followRoute: the way to a player we follow (src/online/online.js), drawn in blue; pinRoute: the way to the player's own pin (src/guide/map-pin.js), gold
   const viewTh = () => (car.onFoot && car.footViewHeading != null ? car.footViewHeading : car.th);   // heading up means the way the camera looks: on foot that is the view, not the way the walker faces
   const mini = canvas.getContext('2d');
   const RES = 256, S = RES / T, CAP = 18; // px per tile side, px per metre, pieces kept
@@ -77,6 +77,11 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
   const NO_RIM = new Set(['granita', 'grill', 'manci', 'tour', 'sciarpi', 'shrine', 'friend', 'arrotino', 'dump', 'memorial', 'stele', 'school', 'club', 'newbookclub']);   // places that stay put: on the map when they are near, not pinned to the rim from far away (a dozen stalls round the rim said nothing)
   const SHAPE_ICON = { diamond: 'pickup', target: 'target', cross: 'suca', ring: 'player', tape: 'tape' };
   function drawMarker(x, y, m, off, rs, ctx = mini) {
+    // A stall at the same point already has a bag. Keep mission markers above it.
+    if (!off && (m.icon === 'grill' || m.icon === 'granita' || m.icon === 'manci')) {
+      const shops = getShops?.();
+      if (shops) for (const shop of shops) if (shop.x === m.x && shop.z === m.z) return;
+    }
     const kind = m.icon || SHAPE_ICON[m.shape], color = m.color || '#e8559a';
     if (!kind) { ctx.fillStyle = color; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, off ? 4 : rs, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); return; }
     const r = off ? 5 : kind === 'player' ? (rs + 1) * 12 / 9 : kind === 'target' ? rs + 1 : kind === 'suca' ? 5.5 : kind === 'pickup' ? 7 : 7.5;
@@ -285,6 +290,20 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     ctx.lineTo(x - 6, y + 7); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
 
+  // No rim markers. Keep the bag clear of the arrow at the counter.
+  function drawShops(ctx, cx, cy, ca, sa, k, height) {
+    const shops = getShops?.();
+    if (!shops?.length) return;
+    for (const shop of shops) {
+      const dx = (shop.x - car.x) * k, dz = (shop.z - car.z) * k;
+      let x = dx * ca - dz * sa, y = dx * sa + dz * ca;
+      const r = Math.hypot(x, y);
+      if (height ? Math.abs(x) > cx - 10 || y < 10 - cy || y > height - cy - 10 : r > cx - 10) continue;
+      if (r < 1) { x = 20; y = 0; }
+      else if (r < 20) { x *= 20 / r; y *= 20 / r; }
+      drawIcon(ctx, 'spisa', cx + x, cy + y, 9);
+    }
+  }
   function drawPortrait(ctx, w, h) {
     const cx = w / 2, cy = h * 0.6;
     const k = zoom * 1.65, angle = viewTh() - Math.PI, ca = Math.cos(angle), sa = Math.sin(angle);
@@ -298,6 +317,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     }
     drawTiles(Math.hypot(cx, cy) / k, ctx);
     ctx.restore();
+    drawShops(ctx, cx, cy, ca, sa, k, h);
     paintRoute(ctx, pinRoute, '#ffc93c', cx, cy, ca, sa, k);
     paintRoute(ctx, followRoute, '#00c8f0', cx, cy, ca, sa, k);
     paintRoute(ctx, mapRoute, '#e8559a', cx, cy, ca, sa, k);
@@ -328,6 +348,9 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     let rs = 0; for (let i = 0; i < mapRoute.length; i++) rs += (mapRoute[i][0] * 0.37 + mapRoute[i][1] * 0.11) * (i + 1);
     let fs = 0; for (let i = 0; i < followRoute.length; i++) fs += (followRoute[i][0] * 0.37 + followRoute[i][1] * 0.11) * (i + 1);
     let ps = 0; for (let i = 0; i < pinRoute.length; i++) ps += (pinRoute[i][0] * 0.37 + pinRoute[i][1] * 0.11) * (i + 1);
+    const shops = getShops?.();
+    put(shops?.length || 0);
+    if (shops) for (const shop of shops) put(shop);
     put(rs); put(fs); put(ps); put(mapMarkers.length);
     for (const m of mapMarkers) { put(m.x); put(m.z); put(m.size); put(m.shape); put(m.icon); put(m.color); put(m.player); put(m.name); }
     if (note) drawn.length = n; else if (drawn.length !== n) same = false;
@@ -371,6 +394,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     // screen space: rotate each offset by the same angle as the map (heading up), scale like the map.
     // Off-map markers are pinned to the rim so the direction still reads.
     const a = viewTh() - Math.PI, ca = Math.cos(a), sa = Math.sin(a), k = zoom;
+    drawShops(mini, W / 2, W / 2, ca, sa, k);
     if (mapRoute.length > 1 || followRoute.length > 1 || pinRoute.length > 1) {
       mini.save(); mini.beginPath(); mini.arc(W / 2, W / 2, W / 2, 0, Math.PI * 2); mini.clip();
       paintRoute(mini, pinRoute, '#ffc93c', W / 2, W / 2, ca, sa, k);   // the player's own pin: gold, under everything (a mission's way hides it anyway, src/guide/map-pin.js)

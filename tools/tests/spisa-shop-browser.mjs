@@ -81,5 +81,23 @@ try {
     await p.waitForFunction(()=>!game.spisaUI.isOpen());
     await new Promise(r=>setTimeout(r,400));
   }
+  await p.evaluate(({x,z})=>game.placeAt(x+60,z,0),dest);
+  await p.waitForFunction(()=>game.vendors.nearby.some(v=>v.id==='food:benny'));
+  const hasBag=()=>{
+    const c=document.querySelector('#mini');
+    const rgba=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    for(let i=0;i<rgba.length;i+=4) if(rgba[i]===104 && rgba[i+1]===228 && rgba[i+2]===188) return true;
+    return false;
+  };
+  await p.waitForFunction(hasBag,{timeout:5000});
+  await p.tap('#mini');
+  await p.tap('[data-map=legend]');
+  await p.waitForSelector('[data-layer=spisa]',{visible:true});
+  await p.tap('[data-layer=spisa]');
+  await p.tap('[data-map=legend]');
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('#mini',{visible:true,timeout:5000});
+  await new Promise(r=>setTimeout(r,800));
+  assert.equal(await p.evaluate(hasBag),false);
   assert.deepEqual(errors,[]);
 }finally{await browser?.close();server.close()}

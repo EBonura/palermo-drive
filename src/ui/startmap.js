@@ -774,6 +774,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     startSelected() { if (sel && sel.kind !== 'thing' && sel.kind !== 'mine' && onStart) onStart(sel.x, sel.z, sel); },
     driveSelected() { if (!sel || !inGame()) return; const it = sel; closePop(); pin.go(it.x, it.z, it.kind === 'mine' ? (pin.get()?.name || '') : it.name); onDrive && onDrive(it.x, it.z, it); },   // Pòrtami ddà
     unpinSelected() { if (sel && sel.kind === 'mine') { closePop(); pin.clear(); mark(); } },
+    get shopsVisible() { return showShops; },
     // test hook (?mapdebug): view state and the screen position of every pin
     debug: () => ({ W, H, k, vx, vz, terrain: !terrainJob && !!terrain, data: !!data, pins: pins.map(p => ({ n: p.ref.name || p.ref.kind, kind: p.kind, x: Math.round(sx(p.x)), y: Math.round(sy(p.z)) })), setView(x, z, kk) { vx = x; vz = z; k = kk; clampView(); mark(); } }),
   };

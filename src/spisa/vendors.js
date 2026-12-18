@@ -60,6 +60,7 @@ export function createVendors({scene,groundY,traffic,car}) {
   const badge=new THREE.SpriteMaterial({map,toneMapped:false,depthWrite:false});
   const material=new THREE.MeshLambertMaterial({vertexColors:true});
   const shapes=new Map(), visible=new Map();
+  const nearby=[]; // Open shops for the two driving maps, refreshed with the signs.
   let px=Infinity,pz=Infinity,dark,last=0;
 
   // Check doors after each short move, also while stationary when a
@@ -68,10 +69,13 @@ export function createVendors({scene,groundY,traffic,car}) {
     const now=performance.now();
     if(night===dark && now-last<500 && (x-px)**2+(z-pz)**2<9) return;
     px=x;pz=z;dark=night;last=now;
+    nearby.length=0;
     for(const v of SHOPS) {
       const d=(v.x-x)**2+(v.z-z)**2;
       let group=visible.get(v);
-      if((v.night && !night) || (v.day && night) || d>(v.cart ? 180**2 : 42**2)) {
+      const closed=(v.night && !night) || (v.day && night);
+      if(!closed && d<=100**2) nearby.push(v);
+      if(closed || d>(v.cart ? 180**2 : 42**2)) {
         if(group) {scene.remove(group);visible.delete(v);}
         continue;
       }
@@ -106,5 +110,5 @@ export function createVendors({scene,groundY,traffic,car}) {
     stopped.set(v,t+25000);
   }
   const level=car && traffic.vehicleY ? v=>Math.abs(traffic.vehicleY(v)-groundY(car.x,car.z)-(car.deck||0))<2.5 : null;
-  return {all:SHOPS,update,near:(x,z,night,preview=false)=>nearbyShop(SHOPS,traffic.vehicles,x,z,night,preview?null:stopApe,level)};
+  return {all:SHOPS,nearby,update,near:(x,z,night,preview=false)=>nearbyShop(SHOPS,traffic.vehicles,x,z,night,preview?null:stopApe,level)};
 }
