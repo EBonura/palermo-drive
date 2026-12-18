@@ -91,7 +91,7 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
     for (const e of tiles) ni += e.tris * 3;
     const nv = ni / 6 * 4;
     const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), col = new Float32Array(nv * 3), faces = new Uint8Array(nv / 4), ranges = [];
-    let v = 0, nbx = 0, lowestRoof = Infinity, minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    let v = 0, nbx = 0;
     const quad = (ax, ay, az, bx2, by, bz2, y1, y0, nx, ny, nz, c) => { // wall: bottom edge a->b, normal given; or roof when y0 === null
       const o = v * 3;
       pos[o] = ax; pos[o + 1] = y0; pos[o + 2] = az; pos[o + 3] = bx2; pos[o + 4] = y0; pos[o + 5] = bz2;
@@ -101,7 +101,8 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
     };
     for (const e of tiles) {
       const v0 = v, x0 = e.i * T, z0 = e.j * T;
-      let minY = Infinity, maxY = -Infinity;
+      let minY = Infinity, maxY = -Infinity, lowestRoof = Infinity;
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
       for (let b = e.off; b < e.off + e.n; b++) {
         if (b === e.dock) {
           for (const { points, normal, colour } of dockFaces()) {
@@ -137,7 +138,7 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
         if (m & 8) quad(xa, 0, za, xa, 0, zb, top, bot, -1, 0, 0, p.wall);
         if ((++nbx & 255) === 0) yield;
       }
-      ranges.push({ k: e.k, x0, z0, minY, maxY, v0, v1: v });
+      ranges.push({ k: e.k, minX, maxX, minZ, maxZ, minY, maxY, lowestRoof, v0, v1: v, mask: 0 });
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -147,40 +148,45 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
     const live = new (nv < 65536 ? Uint16Array : Uint32Array)(ni); geo.setIndex(new THREE.BufferAttribute(live, 1));
     geo.computeBoundingSphere();
     const mesh = new THREE.Mesh(geo, fadeMat()); mesh.name = 'farcity_' + key; mesh.matrixAutoUpdate = false; free?.(mesh);
-    const ch = { key, mesh, geo, faces, live, ranges, minX, maxX, minZ, maxZ, lowestRoof, tris: 0, ni, nv };
+    const ch = { key, mesh, geo, faces, live, ranges, tris: 0, ni, nv };
     chunks.set(key, ch); root.add(mesh); built++; buildMs += performance.now() - t0;
     applyHidden(ch);
   }
 
   // Walls are axis aligned, roofs horizontal, and the material is front
-  // sided. A whole chunk can omit an orientation when every eye in this
+  // sided. Test each tile separately while keeping one draw per chunk.
+  // Omit an orientation only when every eye in this
   // neighbourhood is behind it. A turn alone never changes the indices.
   let eye = false, x = 0, y = 0, z = 0;
-  function faceMask(ch) {
+  function faceMask(r) {
     if (!eye) return 31;
-    return (z < ch.maxZ + 66 ? 1 : 0) | (x > ch.minX - 66 ? 2 : 0) |
-      (z > ch.minZ - 66 ? 4 : 0) | (x < ch.maxX + 66 ? 8 : 0) |
-      (y > ch.lowestRoof - 8 ? 16 : 0);
+    return (z < r.maxZ + 66 ? 1 : 0) | (x > r.minX - 66 ? 2 : 0) |
+      (z > r.minZ - 66 ? 4 : 0) | (x < r.maxX + 66 ? 8 : 0) |
+      (y > r.lowestRoof - 8 ? 16 : 0);
   }
   function prepare(camera, enabled) {
     const view = !!(enabled && camera.isPerspectiveCamera && !camera.isArrayCamera && FM?.side === THREE.FrontSide);
     const e = camera.matrixWorld.elements;
     if (view === eye && (!view || (Math.abs(x - e[12]) <= 64 && Math.abs(z - e[14]) <= 64 && Math.abs(y - e[13]) <= 6))) return;
     eye = view; x = e[12]; y = e[13]; z = e[14];
-    for (const ch of chunks.values()) if (ch.mask !== faceMask(ch)) applyHidden(ch);
+    for (const ch of chunks.values()) {
+      for (const r of ch.ranges) {
+        if (r.mask !== faceMask(r) && !hidden.has(r.k)) { applyHidden(ch); break; }
+      }
+    }
   }
   function applyHidden(ch) {
     let n = 0;
-    const mask = ch.mask = faceMask(ch), { faces, live } = ch;
+    const { faces, live } = ch;
     const runs = tileRuns(ch.mesh, ch.ranges.length);
     for (const r of ch.ranges) if (!hidden.has(r.k)) {
-      const start = n;
+      const start = n, mask = r.mask = faceMask(r);
       for (let v = r.v0; v < r.v1; v += 4) {
         if (!(mask & faces[v / 4])) continue;
         live[n++] = v; live[n++] = v + 1; live[n++] = v + 2;
         live[n++] = v; live[n++] = v + 2; live[n++] = v + 3;
       }
-      runs.add(start, n - start, r.x0, r.z0, T, r.maxY, r.minY);
+      runs.add(start, n - start, r.minX, r.minZ, r.maxX - r.minX, r.maxY, r.minY, r.maxZ - r.minZ);
     }
     runs.finish();
     ch.geo.setDrawRange(0, n);

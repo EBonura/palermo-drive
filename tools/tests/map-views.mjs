@@ -143,6 +143,14 @@ try {
       for(let i=0;i<150;i++)mini.draw(1/30);
       if(Math.abs(mini.stats().zoom-expected)>.001)throw Error('Speed zoom '+v);
     }
+    if ('oncontextlost' in HTMLCanvasElement.prototype && c.isContextLost) {
+      if(mini.stats().reads!==0)throw Error('Synchronous minimap pixel read');
+      const piece=mini.pieces.values().next().value;
+      piece.c.dispatchEvent(new Event('contextlost',{cancelable:true}));
+      if(!piece.blank || mini.stats().dead!==1)throw Error('Missing land fallback');
+      piece.c.dispatchEvent(new Event('contextrestored'));
+      if(piece.blank || mini.stats().dead!==0)throw Error('Tile was not restored');
+    }
     return {shots,reentry,pitch,courtyard,miniCourt,northWall,outerCommands,stationary,hidden,movement,left,selected,zoomed,segments,ms,guide,idle};
   });
   const {shots,...stats}=result;

@@ -276,6 +276,10 @@ const camera = new THREE.PerspectiveCamera(60, 1, 0.5, 40000);
 const SUN_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 26), -1.18);
 const sky = new Sky();
 sky.scale.setScalar(30000);
+// Sky writes no depth and sits at the far plane. Populate depth with the
+// streets and buildings first so covered pixels skip atmospheric scattering.
+// Keep it ahead of road paint and the transparent pass (sea, glass, effects).
+sky.renderOrder = .5;
 sky.material.uniforms.turbidity.value = 1.4;
 sky.material.uniforms.rayleigh.value = 3.2;
 sky.material.uniforms.mieCoefficient.value = 0.003;

@@ -59,8 +59,20 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
   // ---------- per tile pieces ----------
   const pieces = new Map(); // key -> { c, g, i, j, detail } (insertion order = LRU order)
   const pool = []; // the free canvases of the fixed set
-  const onLost = e => { e.preventDefault(); stats.lost++; };   // preventDefault: the browser may give the context back (contextrestored below)
-  const onBack = e => { for (const p of pieces.values()) if (p.c === e.target) { p.detail = false; p.g = p.c.getContext('2d'); paintBase(p); } };
+  const onLost = e => {
+    e.preventDefault(); stats.lost++;
+    if (TOLD) for (const p of pieces.values()) if (p.c === e.target && !p.blank) {
+      p.blank = true; stats.dead++; paintStamp++;
+    }
+  };   // preventDefault: the browser may give the context back (contextrestored below)
+  const onBack = e => {
+    for (const p of pieces.values()) if (p.c === e.target) {
+      p.detail = false; p.tries = 0;
+      if (p.blank) { p.blank = false; stats.dead--; }
+      p.g = p.c.getContext('2d') || p.g;
+      paintBase(p); paintStamp++;
+    }
+  };
   for (let n = 0; n < CAP; n++) {
     const c = document.createElement('canvas'); c.width = c.height = RES; const g = c.getContext('2d');
     c.addEventListener('contextlost', onLost); c.addEventListener('contextrestored', onBack);
@@ -193,13 +205,14 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     return p;
   }
   // A blank canvas reads back transparent: paintBase covers every pixel with something opaque. The canvas gets a new backing and the piece is painted again (the detail follows in upgradeOne).
-  // The pixel read back waits for the GPU where the canvas lives on it: 60 ms on a Pixel 2 XL and 109 on a Samsung A51 (25 Nov 2026, 14 of them in a 25 s drive, one every 2 s). A browser that reads slowly
-  // (three reads over 8 ms) and says itself when a 2D canvas is lost (contextlost, isContextLost) is asked only that from then on; one that reads slowly and does not say is read every 30 s instead of every 2.
+  // Reading a pixel can block the entire GPU queue (60–109 ms on tested
+  // phones). Use context loss notifications from the first frame on browsers
+  // that support both APIs. Keep the blank-pixel fallback for older canvases.
   const TOLD = typeof CanvasRenderingContext2D !== 'undefined' && typeof CanvasRenderingContext2D.prototype.isContextLost === 'function' && typeof HTMLCanvasElement !== 'undefined' && 'oncontextlost' in HTMLCanvasElement.prototype;
   let slowReads = 0;
   const dear = () => slowReads >= 3;
   function isBlank(p) {
-    if (dear() && TOLD) return !!p.g.isContextLost();
+    if (TOLD) return !!p.g.isContextLost();
     const t0 = performance.now(), b = isBlank0(p), ms = performance.now() - t0; stats.reads++; stats.readMs += ms; if (ms > stats.readMax) stats.readMax = ms; if (ms > 8) slowReads++;
     return b;
   }
@@ -207,6 +220,12 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
   function verify(p) {
     if (!isBlank(p)) { if (p.blank) { p.blank = false; stats.dead--; } return; }
     stats.blanks++;
+    if (TOLD) {
+      // A lost context cannot paint until onBack. Resizing it here would
+      // throw away its surface and can prevent the restore notification.
+      if (!p.blank) { p.blank = true; stats.dead++; paintStamp++; }
+      return;
+    }
     p.c.width = p.c.height = RES; p.g = p.c.getContext('2d') || p.g; p.detail = false; p.tries = 0; paintBase(p);
     const b = isBlank(p); if (b !== p.blank) { p.blank = b; stats.dead += b ? 1 : -1; }
   }
@@ -223,7 +242,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
       const p = getPiece(i, j, seen || !fresh); if (p) { active.push(p); if (!had) fresh = true; } else if (!seen && fresh) scanT = 0;   // the next one on the next frame
     }
     stats.pieces = pieces.size;
-    if ((checkT -= 0.2) <= 0 && active.length) { checkT = dear() ? 30 : 2; verify(active[checkI++ % active.length]); }   // one piece every 2 s: a canvas can also lose its pixels later
+    if (!TOLD && (checkT -= 0.2) <= 0 && active.length) { checkT = dear() ? 30 : 2; verify(active[checkI++ % active.length]); }   // one piece every 2 s: a canvas can also lose its pixels later
   }
   function upgradeOne() { // at most one detail paint per frame
     for (const p of active) {

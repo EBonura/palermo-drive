@@ -219,32 +219,57 @@ export function createGraph() {
   // classes: 0 cars (no pedestrian streets), 1 anything with walking-pace capability, 2 buses, 3 slow ones (no fast roads)
   const MINCOMP = 40;
   G.baseAllowed = (c, k) => k === 0 ? !c.ped : k === 1 ? true : k === 2 ? c.bus : !c.fast;
+  // Read the resident edge objects once for all four classes. Reuse this
+  // scratch space across tile changes, including holes and recycled ids.
+  let scratch;
   G.recomputeAlive = function () {
-    const N = EDGES.length, out = [];
-    const par = new Int32Array(NX.length), cnt = new Int32Array(N), dead = new Uint8Array(N), q = new Int32Array(N), csize = new Int32Array(NX.length);
-    const find = a => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
-    for (let k = 0; k < 4; k++) {
-      let qh = 0, qt = 0;
-      dead.fill(0);
-      for (let i = 0; i < N; i++) {
-        const e = EDGES[i]; if (!e || !G.baseAllowed(e, k)) { dead[i] = 1; continue; }
-        let c = 0; const outs = NOUT[e.b];
-        for (let n = 0; n < outs.length; n++) if (outs[n].id !== e.rev && G.baseAllowed(outs[n], k)) c++;
-        cnt[i] = c; if (!c) { dead[i] = 1; q[qt++] = i; }
+    const N = EDGES.length, M = NX.length, out = [];
+    if (!scratch || scratch.from.length < N || scratch.parent.length < M) {
+      const edges = Math.ceil(N * 1.25), nodes = Math.ceil(M * 1.25);
+      scratch = {
+        from: new Int32Array(edges), to: new Int32Array(edges), reverse: new Int32Array(edges),
+        mask: new Uint8Array(edges), queue: new Int32Array(edges), exits: new Int32Array(edges),
+        degree: new Int32Array(nodes), parent: new Int32Array(nodes), size: new Int32Array(nodes),
+      };
+    }
+    const { from, to, reverse, mask, queue, exits, degree, parent, size } = scratch;
+    for (let i = 0; i < N; i++) {
+      const e = EDGES[i];
+      if (!e) { mask[i] = 0; continue; }
+      from[i] = e.a; to[i] = e.b; reverse[i] = e.rev;
+      mask[i] = (e.ped ? 0 : 1) | 2 | (e.bus ? 4 : 0) | (e.fast ? 0 : 8);
+    }
+    const find = a => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
+    for (let bit = 1; bit <= 8; bit *= 2) {
+      const good = new Uint8Array(N);
+      out.push(good);
+      degree.fill(0, 0, M);
+      for (let i = 0; i < N; i++) if (mask[i] & bit) degree[from[i]]++;
+      let tail = 0;
+      for (let i = 0; i < N; i++) if (mask[i] & bit) {
+        // Both directions of a road share vehicle permissions. Its reverse
+        // is therefore always counted in the destination's outgoing degree.
+        exits[i] = degree[to[i]] - (reverse[i] >= 0 ? 1 : 0);
+        if (exits[i]) good[i] = 1;
+        else queue[tail++] = i;
       }
-      while (qh < qt) {
-        const c = EDGES[q[qh++]], ins = NIN[c.a];
+      for (let head = 0; head < tail; head++) {
+        const id = queue[head], ins = NIN[from[id]];
         for (let n = 0; n < ins.length; n++) {
-          const p = ins[n]; if (dead[p.id] || c.id === p.rev) continue;
-          if (--cnt[p.id] === 0) { dead[p.id] = 1; q[qt++] = p.id; }
+          const p = ins[n].id;
+          if (good[p] && id !== reverse[p] && --exits[p] === 0) {
+            good[p] = 0; queue[tail++] = p;
+          }
         }
       }
-      for (let i = 0; i < par.length; i++) { par[i] = i; csize[i] = 0; }
-      for (let i = 0; i < N; i++) if (!dead[i]) { const e = EDGES[i], a = find(e.a), b = find(e.b); if (a !== b) par[a] = b; }
-      for (let i = 0; i < N; i++) if (!dead[i]) csize[find(EDGES[i].a)]++;
-      const good = new Uint8Array(N);
-      for (let i = 0; i < N; i++) if (!dead[i] && csize[find(EDGES[i].a)] >= MINCOMP) good[i] = 1;
-      out.push(good);
+      // Count directed edges as we join components, including cycle edges.
+      for (let i = 0; i < M; i++) { parent[i] = i; size[i] = 0; }
+      for (let i = 0; i < N; i++) if (good[i]) {
+        const a = find(from[i]), b = find(to[i]);
+        if (a !== b) { parent[a] = b; size[b] += size[a]; }
+        size[b]++;
+      }
+      for (let i = 0; i < N; i++) if (good[i] && size[find(from[i])] < MINCOMP) good[i] = 0;
     }
     for (let i = 0; i < N; i++) { const e = EDGES[i]; if (e) e.alive = !!(out[0][i] || out[1][i] || out[2][i] || out[3][i]); }
     G.alive = out;

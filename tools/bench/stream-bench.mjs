@@ -6,6 +6,7 @@
 //   --nitro            hold nitro
 //   --clock real|fixed real: the game runs on the real clock (streaming is time bound). fixed: the game's clock advances 1/60 s a frame whatever the frame really took
 //   --phone            844x390 touch viewport (the one graphics setting, as on every device);   default 1280x720
+//   --dpr N            phone device pixel ratio, default 1. Use 2 for a 1.32 MP phone viewport.
 //   --cpu N            CDP CPU slowdown (4 = a phone)         --net 4g|slow4g|none     CDP network emulation of the tile downloads
 //   --staging          run against public staging with cloud saves disabled
 //   --pace             time main camera renders only, without the flight recorder and tile scans. Writes pace.json instead of timeline.json.
@@ -44,6 +45,8 @@ if (pts.length < 3) pts = R.pts;
 const th0 = Math.atan2(pts[3][0] - pts[0][0], pts[3][1] - pts[0][1]);
 
 const phone = !!arg('phone', false), cpu = +arg('cpu', 1), net = arg('net', 'none'), clock = arg('clock', 'real'), shots = !!arg('shots', false), speed = arg('speed', ''), nitro = !!arg('nitro', false);
+const dpr = +arg('dpr', 1);
+if (!(dpr > 0 && dpr <= 4)) throw Error('Invalid device pixel ratio');
 const pace = !!arg('pace', false);
 if (pace && (shots || clock !== 'real' || arg('uturn', 0))) throw Error('--pace requires a real clock drive without shots or U-turn');
 const NETS = { '4g': { latency: 170, downloadThroughput: 9e6 / 8, uploadThroughput: 1.5e6 / 8 }, 'slow4g': { latency: 400, downloadThroughput: 1.6e6 / 8, uploadThroughput: 0.75e6 / 8 } };
@@ -87,7 +90,7 @@ if (seed != null) {
     Math.random = () => ((value = (Math.imul(value, 1664525) + 1013904223) >>> 0) / 4294967296);
   }, +seed);
 }
-await p.setViewport(phone ? { width: 844, height: 390, hasTouch: true, isMobile: true, deviceScaleFactor: 1 } : { width: 1280, height: 720 });
+await p.setViewport(phone ? { width: 844, height: 390, hasTouch: true, isMobile: true, deviceScaleFactor: dpr } : { width: 1280, height: 720 });
 p.on('pageerror', e => errs.push(String(e.message).slice(0, 300)));
 p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 300)); else if (m.type() === 'warning') warns.push(m.text().slice(0, 200)); });
 await p.evaluateOnNewDocument((fixed) => {
@@ -178,6 +181,10 @@ if (pace) {
     initial: window.__initialLean, final: window.game.lean?.stats(),
     submitted: window.__gpuSamples, buildings: window.__buildingSamples, samples: window.__samples, ends: window.__frameEnds, why: window.__sb.S.why, vmaxSeen: window.__sb.S.vmaxSeen,
   }));
+  const pixels = await p.evaluate(() => {
+    const canvas = window.game.renderer.domElement;
+    return canvas.width * canvas.height;
+  });
   const resources = await p.evaluate(() => performance.getEntriesByType('resource')
     .filter(r => r.startTime >= window.__sb.S.t0 && r.responseEnd <= window.__frameEnds.at(-1))
     .map(r => ({path:new URL(r.name).pathname, ms:r.duration, transfer:r.transferSize, bytes:r.encodedBodySize, decoded:r.decodedBodySize})));
@@ -186,13 +193,14 @@ if (pace) {
   if (ends.length < 2) throw Error('No main camera intervals measured');
   const intervals = ends.slice(1).map((t, i) => t - ends[i]);
   const sorted = intervals.slice().sort((a, b) => a - b);
-  const summary = {route: arg('route', 'regione_sud_est'), phone, cpu, net, speed, nitro, why, vmaxSeen,
+  const summary = {route: arg('route', 'regione_sud_est'), phone, dpr:phone?dpr:1, cpu, net, speed, nitro, why, vmaxSeen,
     seed, frames: ends.length, fps: intervals.length * 1000 / (ends.at(-1) - ends[0]),
     p95: sorted[Math.ceil(sorted.length * .95) - 1], errors: errs};
   if (initial && final && final.fr > initial.fr) {
     for (const key of ['fanT', 'leafT']) summary[key + 'Ms'] = (final[key] - initial[key]) / (final.fr - initial.fr);
     summary.rebuilds = final.rebuilds - initial.rebuilds;
   }
+  summary.pixels = pixels;
   summary.buildings = buildings;
   if (submitted) summary.submitted = submitted;
   summary.resourceCount = resources.length;

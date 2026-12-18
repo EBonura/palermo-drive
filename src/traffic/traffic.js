@@ -22,6 +22,7 @@ import { driverGrid, GRID_MIN } from './driver-grid.js';
 import { shadowReach, trafficView } from './shadow-view.js';
 import { hooks, proj, freeCanvas, weldModel } from '../core/core.js';
 import { topY } from '../roads/bridges.js';   // the highest deck at a point: traffic on a bridge road drives on it
+import { parkingQuery } from './parking-query.js';
 import { parked } from '../props/props.js';   // the cars parked along the kerbs: obstacles to steer round, and to run into
 import { footBlocksVehicleStep, FOOT_RADIUS } from '../player/foot-collisions.js';
 import { resolveParkedContact } from '../player/vehicle-contact.js';
@@ -411,7 +412,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   const counts = {};
   let nextId = 0;
   const agentsOut = [];
-  const PK_OBS = [], PK_NEAR = [], PK_NEAR2 = [];   // scratch: the parked cars beside a vehicle's lane
+  const PK_OBS = [], PK_NEAR = [];   // scratch: the parked cars beside a vehicle's lane
   let police = null, gags = null, arrotini = null, peds = null;   // created at the end of createTraffic (peds: src/streetlife/pedestrians.js, bound later)
 
   const allowed = (c, ty) => baseAllowed(c, ty.cls) && G.alive[ty.cls][c.id] === 1 && (c.ped || c.w >= ty.minW);
@@ -992,9 +993,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       let ub = 1e9, lb = -1e9, cg = 1e9, ok = false;
       const obs = PK_OBS; let nObs = 0;
       const ax = NX[e0.a], az = NZ[e0.a], vl = (v.x - ax) * e0.rx + (v.z - az) * e0.rz, rr = reach + L2 + 5;
-      const nc = parked.near(v.x + fx * rr * 0.5, v.z + fz * rr * 0.5, rr * 0.5 + 6, PK_NEAR, true);
+      const ahead = v.parkingAhead || (v.parkingAhead = parkingQuery());
+      const nc = parked.near(v.x + fx * rr * 0.5, v.z + fz * rr * 0.5, rr * 0.5 + 6, ahead.cars, ahead);
       for (let ci = 0; ci < nc; ci++) {
-        const c = PK_NEAR[ci], pL = c.sp.L, pW = c.sp.W, oa = (c.x - ax) * e0.dx + (c.z - az) * e0.dz, al = oa - v.t;
+        const c = ahead.cars[ci], pL = c.sp.L, pW = c.sp.W, oa = (c.x - ax) * e0.dx + (c.z - az) * e0.dz, al = oa - v.t;
         if (oa < -pL / 2 || oa > e0.len + pL / 2 || al > reach + L2 + pL / 2 || al < -(L2 + pL / 2)) continue;
         const lt = (c.x - ax) * e0.rx + (c.z - az) * e0.rz - vl;
         // parked.near returns whole cells. The road axes are unit vectors,
@@ -1335,10 +1337,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (v.route[0].br) return;
     forward.set(slot, v.h);
     const ty = v.ty, s = forward.sin[slot], c = forward.cos[slot], circ = ty.circ;
-    const nc = parked.near(v.x, v.z, ty.L / 2 + 3.5, PK_NEAR2, true);
+    const contact = v.parkingContact || (v.parkingContact = parkingQuery());
+    const nc = parked.near(v.x, v.z, ty.L / 2 + 3.5, contact.cars, contact);
     for (let ci = 0; ci < nc; ci++) {
       // Grid cells extend well beyond contact. Recheck from the current position after each bump.
-      const pc = PK_NEAR2[ci], dx = v.x - pc.x, dz = v.z - pc.z;
+      const pc = contact.cars[ci], dx = v.x - pc.x, dz = v.z - pc.z;
       const reach = ty.contactRadius + pc.sp.contactRadius + 0.001;
       if (dx * dx + dz * dz > reach * reach) continue;
       const ps = Math.sin(pc.rot), pcs = Math.cos(pc.rot), pcirc = pc.sp.c;

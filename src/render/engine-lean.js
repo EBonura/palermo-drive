@@ -1,3 +1,4 @@
+import { shadowRuns } from './shadow-runs.js';
 import { shadowPropCell } from '../props/prop-cell.js';
 import { groupBounds, staticDrawer } from './static-runs.js';
 // The same picture from less work, on top of three.js (docs/PERF-ENGINE.md has the measurements and the reasoning). On by default; ?engine=off leaves three.js to itself, for comparing.
@@ -857,10 +858,24 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   };
 
   // ---------- drawing only the runs in view ----------
-  // Between three's own call and GL: its render of a mesh with runs picked this frame becomes a few plain draws with no state change in between, for the main view only.
+  // Between three's own call and GL: its render of a mesh with runs picked this frame becomes a few plain draws with no state change in between, with separate selections for camera and sun.
   const gl0 = renderer.getContext(), de = gl0.drawElements.bind(gl0), rbd = renderer.renderBufferDirect;
   const staticDraw = staticDrawer(gl0, de, on.parts && !new URLSearchParams(location.search).has('plainRuns'));
-  const runsOf = (c, mat, ob) => { const R = ob.userData.leanRuns; return R && R.frame === frameNo && c === camera && !api.bypass && !api.wholeParts && !mat.isMeshDepthMaterial && !mat.isMeshDistanceMaterial ? R : null; };
+  const runsOf = (c, mat, ob) => {
+    const R = ob.userData.leanRuns;
+    if (!R || api.bypass || api.wholeParts) return null;
+    if (c === camera) return R.frame === frameNo && !mat.isMeshDepthMaterial && !mat.isMeshDistanceMaterial ? R : null;
+    if (c !== pendLight.shadow.camera || api.wholeShadowParts || !mat.isMeshDepthMaterial ||
+        mat.wireframe || mat.displacementMap || ob.customDepthMaterial || ob.isInstancedMesh ||
+        R.boxes || !ob.userData.leanSub || ob.geometry.groups.length) return null;
+    const g = ob.geometry, last = R.count.length - 1;
+    if (!g.index || g.drawRange.start !== 0 || g.drawRange.count < g.index.count ||
+        R.start[last] + R.count[last] !== g.index.count) return null;
+    const selected = shadowRuns(ob.userData.leanSub, R, pendLight.shadow.getFrustum().planes);
+    st.shadowWhole += g.index.count / 3;
+    for (let i = 0; i < selected.n; i++) st.shadowTris += selected.counts[i] / 3;
+    return selected;
+  };
   let cur = null, drawReset = () => {};
   if (on.parts && !hook.quick) {
     renderer.renderBufferDirect = function (c, sc, g, mat, ob, grp) {
@@ -1174,6 +1189,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       job = { n: 0, pose: {}, first: true, turn: !poseReady || turned };
       if (job.turn) snapped(job.pose, tx.x, tx.y, tx.z, sx, sy, sz); else snapped(job.pose, tx.x, tx.y, tx.z, pose.dx, pose.dy, pose.dz);
       setLight(pendLight, job.pose);
+      st.shadowTris = st.shadowWhole = 0;
       collectStatics(); job.count = scheduleStatics(); staticsDirty = false; st.statics = statics.length; lastRefresh = now;
     }
     const clear = renderer.clear;
@@ -1238,6 +1254,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
 
   const api = {
     bypass: false,   // set by the bench: one render exactly as without this module (the whole scene, three's own shadow pass)
+    wholeShadowParts: false,   // draw complete indexed casters in the static shadow pass
     linearShadows: false,   // compare with the original equal-object slices
     wholeVehicles: false,
     wholeTrees: false,   // compare against complete tree cells at the same camera

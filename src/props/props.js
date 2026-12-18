@@ -14,6 +14,7 @@ import { makeIndex } from './building-index.js';
 import { beachEdge } from './surf-setback.js';
 import { parasol, lounger, lidoKiosk } from './beach-furniture.js';
 import { blocksThroughRoad } from './parking-clearance.js';
+import { sameParkingCells } from '../traffic/parking-query.js';
 import { compactParked } from './parked-buffers.js';
 import { DETAIL_ON } from '../render/detail-tex.js';
 import { compactFurniture, finishFurniture, sackTile } from './furniture.js';
@@ -1771,7 +1772,11 @@ function makePhysics(env) {
   // Dirty only the pedestrian blocks touched by this 8 m grid cell,
   // including both positions when a car moves across a cell boundary.
   let parkingChanged = null;
-  const notifyParking = k => parkingChanged?.(((k >> 13) - 4096) * 8 + 4, ((k & 8191) - 4096) * 8 + 4);
+  let parkingRevision = 0;
+  const notifyParking = k => {
+    parkingRevision++;
+    parkingChanged?.(((k >> 13) - 4096) * 8 + 4, ((k & 8191) - 4096) * 8 + 4);
+  };
   const watchParking = fn => { parkingChanged = fn; return parked.near; };
   const gAdd = c => { const k = cellK(c.x, c.z); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(c); c.gk = k; if (isPark(c)) { let b = pgrid.get(k); if (!b) pgrid.set(k, b = []); b.push(c); pocc[pslot(k)]++; notifyParking(k); } };
   const gDel = c => {
@@ -1968,11 +1973,16 @@ function makePhysics(env) {
   parked.near = (x, z, r, out, reuse = false) => {
     let count = 0;
     const i0 = Math.floor((x - r) / 8), i1 = Math.floor((x + r) / 8), j0 = Math.floor((z - r) / 8), j1 = Math.floor((z + r) / 8);
+    // A driver may pass its private scratch list as the reuse option.
+    // gAdd/gDel invalidate it on tile changes, theft, flight and landing.
+    const query = reuse && reuse.cars === out ? reuse : null;
+    if (query && sameParkingCells(query, parkingRevision, i0, i1, j0, j1)) return query.count;
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const k = cellIJ(i, j); if (pocc[pslot(k)] === 0) continue;
       const lst = pgrid.get(k); if (lst === undefined) continue;
       for (let q = 0; q < lst.length; q++) { const c = lst[q]; if (c.st === 0 && c.sp.kind === 'park' && !c.dead) out[count++] = c; }
     }
+    if (query) query.count = count;
     // Traffic reads only the returned count. Keep its scratch capacity, releasing references to unloaded tiles.
     if (reuse) {
       for (let i = count; i < out.length && out[i]; i++) out[i] = null;
