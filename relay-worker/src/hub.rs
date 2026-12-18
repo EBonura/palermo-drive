@@ -2,6 +2,8 @@
 //! (send, close, save an attachment) the Worker glue must carry out. That keeps every rule testable natively.
 //! Nothing here sets a timer: every rule that involves time is checked when the next event arrives. That includes batching (`flush_due`).
 
+#[path = "visibility.rs"]
+mod visibility;
 use crate::interest::select_set;
 use crate::proto::*;
 use std::collections::{BTreeMap, HashMap};
@@ -295,7 +297,7 @@ impl Hub {
         // A saved set may name a player that is gone: drop it, then rebuild the reverse lists.
         let live: Vec<u16> = self.conns.values().filter(|c| c.helloed).map(|c| c.handle).collect();
         self.online_count = live.len() as u16;
-        self.slow_senders = self.conns.values().filter(|c| matches!(c.aud_sent, 6..=8)).count();
+        self.slow_senders = self.conns.values().filter(|c| matches!(c.aud_sent, 4 | 6..=8)).count();
         let mut pairs = vec![];
         for c in self.conns.values_mut() {
             c.set.retain(|m| live.contains(m));
@@ -620,15 +622,30 @@ impl Hub {
                 acts.push(Action::Send(handle, street_sync_frame(now, body)));
                 c.sync_due = now.saturating_add(if first { 3_000 } else { 30_000 });
             }
-            c.sync_last_state = now;
         }
+        c.sync_last_state = now;
         c.pos_dirty |= c.pos != Some((x, z));
         c.pos = Some((x, z));
+        // A stop may be the last packet before all peers go quiet. Never
+        // leave it in a batch waiting for the next inbound event.
+        let parked = |b: &[u8]| i16::from_le_bytes([b[9], b[10]]).unsigned_abs() < 20;
+        let stopping = c.street_ok && parked(body) && c.last_state.as_deref().is_some_and(|b| !parked(b));
         let latest = c.last_state.get_or_insert_with(|| Vec::with_capacity(20));
         latest.clear();
         latest.extend_from_slice(body);
         if c.last_recompute.is_none_or(|t| now >= t + RECOMPUTE_MS) {
             self.recompute(handle, now, acts);
+            // A sleeping phone no longer drives its own interest refresh.
+            // Refresh nearby quiet receivers from arrivals, at most once per
+            // second per receiver. Never cascade through recompute().
+            let mut sleepers = Vec::new();
+            for (&id,other) in &self.conns {
+                if id != handle && other.ver == VERSION_3 && now.saturating_sub(other.sync_last_state) >= RECOMPUTE_MS
+                    && other.last_recompute.is_none_or(|t| now >= t + RECOMPUTE_MS)
+                    && other.pos.is_some_and(|(u,v)| (u-x).abs() <= self.tune.radius && (v-z).abs() <= self.tune.radius)
+                { sleepers.push(id); }
+            }
+            for id in sleepers { self.recompute(id, now, acts); }
             // apply_set saves membership changes independently, even when parked.
             if std::mem::take(&mut self.conns.get_mut(&handle).unwrap().pos_dirty) {
                 acts.push(Action::Persist(handle));
@@ -646,16 +663,22 @@ impl Hub {
                 .and_then(|payload| street_frame(handle, payload, d))
                 .filter(|_| r.street_rx.take(now));
             let wait = Self::forward_gap(r, handle, d, radius, self.tune.far_gap_ms);
-            let pace = Self::pace_distance(d, wait);
+            let pace = Self::view_pace((x,z), body, r, d, wait);
             nearest = Some(nearest.map_or(pace, |n| n.min(pace)));
+            let stopping = stopping && d <= radius;
             let forward = match r.last_fwd.iter_mut().find(|e| e.0 == handle) {
-                Some(e) if now < e.1 + wait => false,
+                Some(e) if !stopping && now < e.1 + wait => false,
                 Some(e) => { e.1 = now; true }
                 None => { r.last_fwd.push((handle, now)); true }
             };
             if forward {
                 self.stats.forwarded += 1;
-                self.deliver(w, handle, body, now, acts);
+                if stopping {
+                    if !r.box_t.is_empty() { self.flush(w, now, acts); }
+                    acts.push(Action::Send(w, state_frame(handle, body)));
+                } else {
+                    self.deliver(w, handle, body, now, acts);
+                }
             } else {
                 self.stats.thinned += 1;
             }
@@ -669,18 +692,34 @@ impl Hub {
         let me = &self.conns[&handle];
         for &m in &me.set {
             let Some(peer) = self.conns.get(&m) else { continue };
-            if !matches!(peer.aud_sent, 6..=8) { continue; }
+            if !matches!(peer.aud_sent, 4 | 6..=8) { continue; }
             let Some((px, pz)) = peer.pos else { continue };
             let d = (px-x).hypot(pz-z);
             if d >= AUDIENCE_EDGES[peer.aud_sent as usize-2] { continue; }
             let gap = Self::forward_gap(me, m, d, radius, self.tune.far_gap_ms);
-            if audience_band(Self::pace_distance(d, gap)) < peer.aud_sent {
+            if audience_band(Self::view_pace((px,pz), peer.last_state.as_deref().unwrap_or_default(), me, d, gap)) < peer.aud_sent {
                 wake.push(m);
             }
         }
         for m in wake {
             self.tell_audience(m, self.audience_of(m), acts);
         }
+    }
+
+    // Preserve full pacing for close encounters, fast approaches, flight
+    // and unknown poses. Never filter events, change sets or cull a player.
+    fn view_pace(pos: (f32,f32), body: &[u8], r: &Conn, d: f32, wait: u64) -> f32 {
+        let base = Self::pace_distance(d, wait);
+        if !r.street_ok || base != d || !((100.0..150.0).contains(&d) || (200.0..350.0).contains(&d)) {
+            return base;
+        }
+        let quiet = |b: &[u8]| b.len() == STATE_LEN && b[14] == 0
+            && i16::from_le_bytes([b[9],b[10]]).unsigned_abs() <= 1400;
+        if quiet(body) && r.last_state.as_deref().is_some_and(quiet)
+            && r.pos.is_some_and(|q| visibility::screened(pos,q,d)) {
+            return if d < 150.0 { 151.0 } else { 351.0 * AUDIENCE_STAY };
+        }
+        base
     }
 
     fn forward_gap(receiver: &Conn, sender: u16, d: f32, radius: f32, far_ms: u64) -> u64 {
@@ -812,8 +851,8 @@ impl Hub {
         if band == sent || keep {
             return;
         }
-        self.slow_senders += usize::from(matches!(band, 6..=8));
-        self.slow_senders -= usize::from(matches!(sent, 6..=8));
+        self.slow_senders += usize::from(matches!(band, 4 | 6..=8));
+        self.slow_senders -= usize::from(matches!(sent, 4 | 6..=8));
         c.aud_sent = band;
         self.stats.audience_sent += 1;
         acts.push(Action::Send(handle, audience_frame(band)));
@@ -828,7 +867,7 @@ impl Hub {
             let (rx, rz) = receiver.pos?;
             let d = (rx-x).hypot(rz-z);
             let wait = Self::forward_gap(receiver, handle, d, self.tune.radius, self.tune.far_gap_ms);
-            Some(Self::pace_distance(d, wait))
+            Some(Self::view_pace((x,z), c.last_state.as_deref().unwrap_or_default(), receiver, d, wait))
         }).reduce(f32::min)
     }
 
@@ -975,7 +1014,7 @@ impl Hub {
         if !gone.helloed {
             return;
         }
-        self.slow_senders -= usize::from(matches!(gone.aud_sent, 6..=8));
+        self.slow_senders -= usize::from(matches!(gone.aud_sent, 4 | 6..=8));
         self.online_count -= 1;
         for m in &gone.set {
             if let Some(o) = self.conns.get_mut(m) {
@@ -1849,6 +1888,55 @@ mod tests {
         who.push((asked, 0.0, 3.0));
         settle(&mut hub, &who, 5000);
         assert_eq!(hub.conn(asked).unwrap().set.len(), 46, "and a player that asked for 64 holds all 46 here");
+    }
+
+    #[test]
+    fn final_stop_is_not_lost_behind_a_pose_gap() {
+        let mut hub = Hub::new(1);
+        let a = join3(&mut hub,"driver",0,0);
+        let b = join3(&mut hub,"viewer",0,0);
+        hub.on_binary(a,&impact(0.,&[]),0);
+        hub.on_binary(b,&impact(360.,&[]),0);
+        let mut moving=impact(1.,&[]);
+        moving[10..12].copy_from_slice(&1200i16.to_le_bytes());
+        hub.on_binary(a,&moving,1100);
+        let acts=hub.on_binary(a,&impact(2.,&[]),1200);
+        assert_eq!(of_type(&acts,b,4).len(),1);
+        assert_eq!(of_type(&hub.on_binary(a,&impact(2.,&[]),1300),b,4).len(),0);
+    }
+
+    #[test]
+    fn quiet_phone_sees_arrival_without_a_heartbeat() {
+        let mut hub = Hub::new(1);
+        let a = join3(&mut hub, "sleep", 0, 0);
+        hub.on_binary(a,&impact(0.0,&[]),0);
+        let b = join3(&mut hub,"arrive",0,3000);
+        let acts=hub.on_binary(b,&impact(10.0,&[]),3000);
+        assert!(hub.conn(a).unwrap().set.contains(&b));
+        assert_eq!(of_type(&acts,a,2).len(),1);
+    }
+
+    #[test]
+    fn building_cover_relaxes_only_slow_ground_pairs_and_wakes_on_lift() {
+        let mut hub = Hub::new(1);
+        let a = join3(&mut hub,"driver",0,0);
+        let b = join3(&mut hub,"viewer",0,0);
+        let street=|x| {let mut f=state(x,-1884.0);f[0]=8;f};
+        hub.on_binary(a,&street(-1024.),0);
+        hub.on_binary(b,&street(-816.),0);
+        assert_eq!(hub.conn(a).unwrap().aud_sent,6);
+        let mut fast=street(-816.);
+        fast[10..12].copy_from_slice(&2000i16.to_le_bytes());
+        hub.on_binary(b,&fast,200);
+        assert_eq!(hub.conn(a).unwrap().aud_sent,4);
+        hub.on_binary(a,&street(-1024.),400);
+        hub.on_binary(b,&street(-816.),600);
+        hub.on_binary(a,&street(-1024.),800);
+        assert_eq!(hub.conn(a).unwrap().aud_sent,6);
+        let fly=[&[8u8][..],&crate::proto::tests::state_body(-816.,-1884.,Some(200))].concat();
+        hub.on_binary(b,&fly,1000);
+        assert_eq!(hub.conn(a).unwrap().aud_sent,4);
+        assert!(!visibility::screened((3000.,3000.),(3208.,3000.),208.));
     }
 
     #[test]
