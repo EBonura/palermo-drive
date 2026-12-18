@@ -80,7 +80,7 @@ const GUG_FLANK = { stone: false, wall: '#c2b398', frame: '#d8ccb4', lun: '#d4b4
 const PALAZZI = [
   { id: 'r3233025.0', n: 'Palazzo Aiutamicristo', f: [504.9, 255.2, -0.912, 0.41, 48.3], H: 19, fl: 3, wall: '#c9a46a', stone: true, gf: 'pointed', win: 'rect', bal: [1], balWide:true, quoins:'#af996f', merlons: true, sh: '#4b5b48' },
   { id: 'w279888664', n: 'Palazzo Sambuca', f: [744.5, -7.5, 0.838, -0.545, 51.2], H: 15, fl: 3, wall: '#ebd5b8', frame:'#f6e7d8', gf: 'portal', win: 'tall', bal: [1], balWide:true, sh: '#3f5a3c', also: ['r4781649.0'], at: [728.6, 14.9] },   // at: a point of the footprint inside the tile that holds the building (z 0 and up, tile 1_0): the model is built by the tile of x, z, and its front point z -7.5 is in tile 1_-1, so tile 1_0 never left out its own generic copy of the palazzo (the same wall twice, z-fighting, Via Francesco Riso side, Manny 8 Dec 2026)
-  { id: 'w249119795', n: 'Palazzo Asmundo', f: [-435.4, 256.0, 0.88, -0.474, 26.6], H: 22, fl: 4, wall: '#d2ae90', frame: '#efe2c6', gf: 'shops', win: 'ped', bal: [1, 2], sh: '#5a4030' },
+  { id: 'w249119795', n: 'Palazzo Asmundo', f: [-435.4, 256.0, 0.88, -0.474, 26.6], H: 22, fl: 4, wall: '#d2ae90', frame: '#efe2c6', gf: 'shops', win: 'ped', bal: [1, 2], sides: [{ e: [0, 2], balWide: true, hood: true, quoins: '#dbbd99' }], sh: '#5a4030' },
   { id: 'w86870880', n: 'Palazzo Guggino', f: [50.9, 14.4, 0.544, 0.839, 25.0], H: 24, fl: 4, wall: '#ddd4c3', stone: true, frame: '#f1ece0', gf: 'shops', win: 'ped', bal: [1, 2, 3], balWide:true, hood:true, quoins:'#b7ab95', statues: true, sides: [{ e: [0, 1], ...GUG_FLANK }, { e: [5, 6], ...GUG_FLANK }], sh: '#4a5560' },
   { id: 'w279888616', n: 'Palazzo del Duca di Castrofilippo', f: [600.8, 26.2, -0.498, -0.867, 28.1], H: 19.5, fl: 3, roof:'#b46345', wall: '#dcb55e', frame: '#efe3c4', gf: 'portal', win: 'ped', bal: [1, 2], sh: '#4a4a3c' },
   { id: 'w409279594', n: 'Palazzo Cirrincione', f: [-582.5, -812.5, -0.289, 0.957, 19.7], H: 25, fl: 5, roof:'#d6c7ae', wall: '#e6dccb', frame: '#f6f1e6', gf: 'shops', win: 'ped', bal: [1, 2, 3, 4], sh: '#5b6a5a' },
@@ -130,7 +130,8 @@ function paintPalazzo(P) {
         if (P.ruin) { R(x - ww / 2, y0, x + ww / 2, y0 + wh, (b * 7) % 3 ? '#9fb0bf' : '#2a2724'); continue; }   // a gutted palace: the sky through most of its window holes
         R(x - ww / 2, y0, x + ww / 2, y0 + wh, '#1d1c1b'); R(x - ww / 2, y0, x - ww / 2 + 0.36, y0 + wh, P.sh); R(x + ww / 2 - 0.36, y0, x + ww / 2, y0 + wh, P.sh);
         if (P.win === 'ped' && f < P.fl - 1) { g.fillStyle = fr; g.beginPath(); g.moveTo(X(x - ww / 2 - 0.35), Y(y0 + wh + 0.2)); g.lineTo(X(x), Y(y0 + wh + 0.85)); g.lineTo(X(x + ww / 2 + 0.35), Y(y0 + wh + 0.2)); g.fill(); }
-        const hasBal = P.bal.includes(f + 1) || (P.bal.includes('run1') && f === 0);
+        const shared = P.id === 'w249119795' && f === 0 && Math.abs(x) < 1.5 * bw;
+        const hasBal = !shared && (P.bal.includes(f + 1) || (P.bal.includes('run1') && f === 0));
         if (P.hood && f < P.fl - 1) { R(x - ww / 2 - 0.4, y0 + wh + 0.3, x + ww / 2 + 0.4, y0 + wh + 0.5, fr); R(x - ww / 2 - 0.4, y0 + wh + 0.25, x + ww / 2 + 0.4, y0 + wh + 0.3, 'rgba(60,48,32,0.35)'); }   // a plain stone hood over the window
         if (hasBal && P.balWide) {   // a wide balcony on two stone brackets, its iron rail with a curl in each panel
           const bx0 = x - bw * 0.43, bx1 = x + bw * 0.43; R(bx0, y0 - 0.32, bx1, y0 - 0.1, '#b8aa90'); R(bx0, y0 - 0.36, bx1, y0 - 0.32, 'rgba(50,40,30,0.4)');

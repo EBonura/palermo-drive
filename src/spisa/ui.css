@@ -161,3 +161,9 @@ html.pd-map-low #sp-life { left:var(--mini); right:calc(var(--mini)*.35) }
 #spisa .sp-hp { flex:none; font:700 clamp(13px,2.1vw,19px)/1 var(--pd-cond); white-space:nowrap }
 .pd-brow2 .pd-btile { flex-direction:column; gap:3px; font-size:13px; letter-spacing:.045em }
 #pd-ui #spisa header [data-do=back] { position:static; flex:none; width:auto; min-width:38px; min-height:38px; font-size:1.65em; padding:0 8px }
+
+#spisa [data-do=find] { flex:none; color:var(--pd-ink); background:#68e4bc; padding:0 .75em; font-weight:700; gap:5px }
+#spisa [data-do=find] kbd { background:#100c0f22 }
+#spisa .sp-place { color:#8ef4d6; font-weight:700 }
+#spisa [data-do=route][aria-disabled=true] { opacity:.68 }
+#spisa [data-do=route] .sp-use { font-size:1.25em; padding:.3em .55em }

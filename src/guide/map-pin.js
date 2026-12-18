@@ -45,8 +45,8 @@ export function createMapPin({ car, traffic, missions, pinRoute, mapRoute, mapMa
     save();
   }
   function set(x, z, name) { pin = { x, z, name: name || '', on: false }; sync(); }
-  function go(x, z, name) { pin = { x, z, name: name || '', on: true }; held = false; guide.to(x, z); sync(); chipT = 0; }
-  function drive() { if (pin) go(pin.x, pin.z, pin.name); }
+  function go(x, z, name, shop = false) { pin = { x, z, name: name || '', on: true, shop }; held = false; guide.to(x, z); sync(); chipT = 0; }
+  function drive() { if (pin) go(pin.x, pin.z, pin.name, pin.shop); }
   function clear() { pin = null; sync(); }
 
   function update(dt) {
@@ -57,7 +57,7 @@ export function createMapPin({ car, traffic, missions, pinRoute, mapRoute, mapMa
     if (held) { held = false; guide.to(pin.x, pin.z); chip.hidden = false; }
     guide.update(dt);
     const straight = Math.hypot(pin.x - car.x, pin.z - car.z);
-    if (straight < ARRIVE && !car.flying) { toast(L.arrived[li()], pin.name || ''); clear(); return; }
+    if (straight < (pin.shop ? 10 : ARRIVE) && !car.flying) { toast(L.arrived[li()], pin.name || ''); clear(); return; }
     if ((chipT -= dt) <= 0) { chipT = 0.25; chipB.textContent = km(guide.left(pin.x, pin.z)); }
   }
 
@@ -73,7 +73,7 @@ export function createMapPin({ car, traffic, missions, pinRoute, mapRoute, mapMa
     return p;
   }
 
-  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Number.isFinite(s.x) && Number.isFinite(s.z)) { pin = { x: s.x, z: s.z, name: String(s.name || '').slice(0, 60), on: !!s.on }; if (pin.on) { held = true; } sync(); } } catch (e) { /* a broken value: no pin */ }
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Number.isFinite(s.x) && Number.isFinite(s.z)) { pin = { x: s.x, z: s.z, name: String(s.name || '').slice(0, 60), on: !!s.on, shop: s.shop === true }; if (pin.on) { held = true; } sync(); } } catch (e) { /* a broken value: no pin */ }
 
   addEventListener('pd-lang', () => { if (pin) chipS.textContent = pin.name || L.pin[li()]; chipT = 0; });
   return { set, go, drive, clear, update, preview, get: () => pin && { ...pin }, route: pinRoute, guide };

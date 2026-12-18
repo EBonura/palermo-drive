@@ -47,7 +47,7 @@ export function createAmbience({ camera, car, game, traffic, groundY, getWorld }
     L.cicada = quiet * dry * ss(8.5, 10, hour) * (1 - ss(18, 19.5, hour)) * (0.14 + 0.4 * out) * (1 - 0.6 * clamp(sp / 22, 0, 1));
     L.cricket = quiet * dry * ss(0.6, 0.9, night) * out * 0.3 * (1 - 0.6 * clamp(sp / 22, 0, 1));
     const aloft = car.flying && car.agl > 1;
-    L.air = quiet * (aloft ? 0.35 + 0.3 * clamp(sp / 35, 0, 1) : 0);
+    L.air = quiet * 0.5 * (aloft ? 0.35 + 0.3 * clamp(sp / 35, 0, 1) : 0);
     tramNear(car.x, car.z, tram);
     L.rails = quiet * (tram.d < 80 ? (1 - tram.d / 80) * clamp(tram.v / 6, 0, 1) * 0.6 : 0);
     bed('rain', L.rain); bed('wind', L.wind); bed('sea', L.sea, seaPan); bed('cicada', L.cicada); bed('cricket', L.cricket);

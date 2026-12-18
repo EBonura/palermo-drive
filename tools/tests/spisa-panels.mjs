@@ -50,7 +50,7 @@ try {
   await page.tap('#sp-bag');
   assert.equal(await page.$$eval('.sp-list [data-row]',rows=>rows.length),4);
   await page.tap('[data-do=all]');
-  assert.equal(await page.$$eval('.sp-list [data-row]',rows=>rows.length),29);
+  assert.equal(await page.$$eval('.sp-list [data-row]',rows=>rows.length),30);
   const c=await page.createCDPSession();
   for(let y=275;y>120;y-=10){
     await c.send('Input.dispatchTouchEvent',{type:y===275?'touchStart':'touchMove',touchPoints:[{x:420,y}]});
@@ -88,7 +88,7 @@ try {
   assert.doesNotMatch(await note(),/5 minutes/);
   await page.evaluate(()=>ui.close());
   assert.deepEqual(errors,[]);
-  console.log('PASS Spisa touch, scroll, expiration, 29 items, checkout, selection, use and modal cleanup');
+  console.log('PASS Spisa touch, scroll, expiration, 30 items, checkout, selection, use and modal cleanup');
 } finally {
   await browser?.close();
   server.close();

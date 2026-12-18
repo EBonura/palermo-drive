@@ -128,6 +128,18 @@ const panelle = (y, n = 3) => Array.from({ length: n }, (_, i) => C(at(box(0.67,
 const crocche = (y) => [-1, 1].map(q => C(lathe([[0, -0.19], [0.08, -0.16], [0.105, -0.06], [0.105, 0.06], [0.08, 0.16], [0, 0.19]], 6).rotateZ(Math.PI / 2).rotateY(0.25 * q).translate(0.02, y, 0.1 + q * 0.11), q > 0 ? '#d08e30' : '#c07e28'));
 const lemon = (x, y, z, ry = 0) => mergeGeometries([C(bit(0.11, 1.6, 0.8, 0.9).rotateY(ry).translate(x, y, z), '#f6dc3a'), C(bit(0.05, 2.2, 1, 1).rotateY(ry).translate(x, y + 0.07, z), '#fbf3a8')]);
 const items = {
+  arancia() {
+    // Two Tarocco oranges, stems and leaves. The skin catches the baked rim light.
+    const P = [];
+    for (const [side,colour] of [[-1,'#ff9e16'],[1,'#f8710c']]) {
+      const x=.31*side, z=-.13*side;
+      P.push(C(at(new THREE.SphereGeometry(.34,11,7).scale(1,.95,1),x,.33,z),colour),
+        C(at(cyl(.014,.03,.12,5).rotateZ(-side*.32),x,.67,z),'#80512c'),
+        C(at(bit(.15,1.3,.19,.6).rotateZ(side*.43),x+side*.145,.742,z),'#7da42c'),
+        C(at(bit(.105,1.1,.2,.7).rotateZ(-side*.37),x-side*.088,.693,z+.04),'#46882b'));
+    }
+    return fin(P,.44);
+  },
   // calia e simienza: a coppu of straw paper, point down, heaped with toasted chickpeas and pumpkin seeds
   calia() { seed = 21; const P = [C(new THREE.ConeGeometry(0.42, 1.0, 9, 1, true).rotateX(Math.PI).translate(0, 0.5, 0), '#dcc79c'), C(at(tor(0.42, 0.022, 9), 0, 1.0, 0), '#f1e4c4'),
       C(new THREE.ConeGeometry(0.3, 0.5, 3, 1, true).scale(1, 1, 0.25).translate(0, 1.2, -0.36), '#e8d9b4'), C(at(sph(0.4, 1, 0.55, 1), 0, 0.98, 0), '#c2913e')];
@@ -311,7 +323,7 @@ const items = {
     P.push(C(at(sph(0.14, 1, 0.75, 1), -0.03, 0.74, 0), '#d2142c'), C(at(bit(0.04), -0.08, 0.82, 0.06), '#f59aa4'), C(at(box(0.4, 0.045, 0.09).rotateZ(-0.12).rotateY(0.5), 0.16, 0.675, 0.14), '#f2a02a'));
     return fin(P, 0.5); },
 };
-// One shape for each of the 30 things of the item system, by key: calia (Calia e simienza), pollanca, pizzetta (Pizzetta ri Benny), sfinciuni, stigghiuala (Sticca ri stigghiuala), mangiaebevi, panino (Panino panelle e crocchè),
+// One shape for each of the things of the item system, by key: calia (Calia e simienza), pollanca, pizzetta (Pizzetta ri Benny), sfinciuni, stigghiuala (Sticca ri stigghiuala), mangiaebevi, panino (Panino panelle e crocchè),
 // accarne and abburru (the two arancine), rollo (Rollò cû wurstel), barchetta (Barchetta con salame), babbaluci, mieusa (Pani câ mieusa), pastafuinnu (Pasta cû fuinnu), triplo, ascarettu, iris (Iris fritta), brioscia (Brioscia cû tuppu),
 // cannualu (Cannualu câ ricutta), setteveli, azzusa, autista, cafe, forst (Forst atturrunata), vinu (Vinu ri paisi), zibibbu, ceres (Ceres con dita), cicchetto (Cicchetto killer), accendino (Accendino si chiama Pietro).
 export const ITEM_ART = items;

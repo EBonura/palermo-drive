@@ -1,3 +1,4 @@
+import { LPC_PX } from '../../assets/peds/lpc/cast.js';
 import { pantry, foodCss } from './spisa-ui.js';
 import { ITEMS } from '../spisa/items.js';
 import { remoteMeal, replayItem, replayTurn } from './pvp-food.js';
@@ -521,7 +522,18 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       const f = fx[i]; f.t += dt; const k = f.t / f.life;
       if (k >= 1) { scene.remove(f.sp); f.sp.material.dispose(); fx.splice(i, 1); continue; }
       if (f.follow) { const w = f.follow, c = chest(w.side); _r.setFromMatrixColumn(camera.matrixWorld, 0); f.sp.position.set(c.x + _r.x * w.dx - S.nx * (w.far || 0), c.y + w.dy, c.z + _r.z * w.dx - S.nz * (w.far || 0)); if (w.flap) { const b = 0.55 + 0.45 * Math.abs(Math.sin(f.t * w.flap)); f.sp.scale.set(f.s0 * b * (w.dx < 0 ? -1 : 1), f.s0, 1); f.sp.material.rotation = (w.dx < 0 ? 1 : -1) * (0.5 - b) * 0.9; f.sp.material.opacity = k > 0.85 ? (1 - k) / 0.15 : 1; continue; } }
-      else if (f.orbit) { const o = f.orbit, a = o.a + f.t * o.w; f.sp.position.set(o.x + Math.cos(a) * o.r, o.y + Math.sin(f.t * 5 + o.a) * 0.05, o.z + Math.sin(a) * o.r); }
+      else if (f.orbit) {
+        const o = f.orbit, a = o.a + f.t * o.w;
+        let x = o.x, z = o.z;
+        if (o.head) {
+          // Same horizontal billboard basis as pedestrians.js. The head rotates
+          // around the feet as the camera circles a fallen fighter.
+          const dx = camera.position.x - x, dz = camera.position.z - z, d = Math.hypot(dx, dz);
+          x += d > 1e-4 ? o.head * dz / d : o.head;
+          z -= d > 1e-4 ? o.head * dx / d : 0;
+        }
+        f.sp.position.set(x + Math.cos(a) * o.r, o.y + Math.sin(f.t * 5 + o.a) * 0.05, z + Math.sin(a) * o.r);
+      }
       else { f.vy -= f.g * dt; f.sp.position.x += f.vx * dt; f.sp.position.y += f.vy * dt; f.sp.position.z += f.vz * dt; }
       f.sp.scale.setScalar(f.s0 + (f.s1 - f.s0) * (f.lin ? k : Math.sqrt(k)));
       f.sp.material.rotation += f.spin * dt;
@@ -1171,10 +1183,21 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
   // the beaten stay where they fell, flat with stars going round their heads, until the player is far away or a few minutes pass (the owner: "like toons, no rematch")
   const downed = [];   // [{ id, c, x, z, roll, stars: [fx], t }]
+  function koStars(p, head, life) {
+    const stars = [], y = floorY(p.x, p.z) + 0.53;
+    for (let i = 0; i < 3; i++) {
+      spawn(art().star, { x: p.x, y, z: p.z, s0: 0.28, s1: 0.28, life, add: false,
+        orbit: { x: p.x, y, z: p.z, head, r: 0.31, a: i * Math.PI * 2 / 3, w: 3.2 } });
+      stars.push(fx[fx.length - 1]);
+    }
+    return stars;
+  }
   function layDown(foe, p, roll) {
     const c = foe.c; if (!c) return;
-    const stars = [];
-    for (let i = 0; i < 3; i++) { spawn(art().star, { x: 0, y: 0, z: 0, s0: 0.28, s1: 0.28, life: DOWN_S + 5, add: false, orbit: { x: p.x, y: floorY(p.x, p.z) + 0.45, z: p.z, r: 0.38, a: i * 2.1, w: 3.2 } }); stars.push(fx[fx.length - 1]); }
+    // LPC head centre is ~37 pixels from the soles. The custom rival sheet
+    // turns about a higher pivot (rival-sprite.js).
+    const head = c.size === 0 ? 0.82 : 37 * LPC_PX * c.size;
+    const stars = koStars(p, -Math.sin(roll) * head, DOWN_S + 5);
     downed.push({ id: foe.id, c, x: p.x, z: p.z, roll, stars, t: 0 });
     foe.done = true;
   }
@@ -1931,7 +1954,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       tw(lo, 'f', -2.1, 0.7, k => k * (2 - k)); hop(lo, 1.0, 0.7); tw(lo, 'roll', Math.PI * 2 + Math.PI / 2, 0.7, k => k);
       later(0.72, () => {
         if (!S) return; lo.roll = Math.PI / 2; dust(land.x, land.z, 8); play('sf-land', 1); hop(lo, 0.15, 0.25);
-        for (let i = 0; i < 3; i++) spawn(art().star, { x: 0, y: 0, z: 0, s0: 0.28, s1: 0.28, life: 4, add: false, orbit: { x: land.x, y: floorY(land.x, land.z) + 0.5, z: land.z, r: 0.38, a: i * 2.1, w: 3.2 } });
+        koStars(land, -37 * LPC_PX, 2.28);  // falls left, gets back up at finish()
       });
       for (const f of liveFoes()) later(1.0 + Math.random() * 0.4, () => S && hop(f.a, 0.5, 0.45));
       later(1.6, () => { if (!S) return; const t = TYPES[S.type], f = liveFoes()[0]; if (f) { const c = chest(f); shout(c.x, c.y + 0.9, c.z, T(t.won[0], t.won[1])); } });

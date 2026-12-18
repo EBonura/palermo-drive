@@ -66,7 +66,7 @@ function duel(i,item,both,bonus=0,heavy=0,drank=0) {
 // exercised on top of the two attack decks. Timings approximate animation.
 const scenarios=[null,...CODES].map(id=>[id||'baseline',id]);
 scenarios.push(['arancina-before',null,8],['pasta-before',null,15],['triplo-before',null,20,3],
-  ['triplo-expired-slow',null,20],['triplo+iris','iris',20],['triplo+cannualu','cannualu',20],
+  ['triplo-expired-slow',null,20],['triplo+iris','iris',20],['triplo+cannualu','cannualu',20],['triplo+calia','calia',20],['triplo+setteveli','setteveli',20],
   ['five-drinks',null,0,0,5],['five-drinks+triplo+iris','iris',20,0,5]);
 for(const [name,item,...pre] of scenarios){
   const row=[];

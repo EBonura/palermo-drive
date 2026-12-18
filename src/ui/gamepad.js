@@ -195,7 +195,9 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
       ctxAt=-1;
       // Do not scroll past the first row while the opening D-pad press is held.
       for(const k in dir) repeat('bag'+k,dir[k] && (k!=='down'||!b(13)||dDown||rep.bagdown?.on),t,()=>ui.action(k));
-      if (B || START) ui.close();
+      if (B) ui.action('back');
+      else if (START) ui.close();
+      else if (RT) ui.action('find');
       else if (A) ui.action('ok');
       else if (X) ui.action('pay');
       else if (Y) ui.action('all');

@@ -9,7 +9,7 @@ let browser;
 try {
   browser=await puppeteer.launch({executablePath:process.env.PD_CHROME,headless:true,args:['--mute-audio','--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});
   const p=await browser.newPage(), errors=[];
-  p.on('pageerror',e=>errors.push(e.message));
+  p.on('pageerror',e=>errors.push(e.stack || e.message));
   try{
     await p.setViewport({width:740,height:360,hasTouch:true,isMobile:true});
     await p.goto('http://127.0.0.1:'+port+'/?debug&cash=200&time=13&weather=clear&help=0&play&sfida=picciottu&fixres&p2p=off&cloud=off');

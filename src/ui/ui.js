@@ -1281,6 +1281,10 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     pin: mapPin, onDrive: () => { if (game.state === 'pause') closePause(); },   // the player's own pin and Pòrtami ddà (src/guide/map-pin.js): only in a game
     onStart: (x, z, it) => it?.kind === 'event' && !it.ref.plain ? startAt(x, z, { ask: it.ref }) : it?.ref?.go ? startAt(it.ref.go[0], it.ref.go[1]) : startAt(x, z),
   });
+  game.routeToShop = shop => {
+    mapPin.go(shop.x, shop.z, shop.name, true);
+    closePause();
+  };
   game.showShops = () => startMap.shopsVisible;
   if (params.has('mapdebug')) window.__pdMap = startMap;
   hub.querySelector('.pd-hubend').insertBefore(startMap.bar, hub.querySelector('.pd-hubview'));   // Eventi | Legenda | zoom in the menu's top row, shown on the Mappa tab (ui.css)

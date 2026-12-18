@@ -1,12 +1,12 @@
 // Ordered ids are also the item codes on the co-op wire. Only append.
-export const CODES = 'calia pollanca rollo pizzetta sfinciuni barchetta sticca mangia panelle accarne abburru babbaluci mieusa pasta triplo ascarettu iris brioscia cannualu setteveli azzusa autista cafe forst vinu zibibbu ceres killer pietro'.split(' ');
-const heal = { calia:4, pollanca:6, rollo:8, pizzetta:8, sfinciuni:10, barchetta:10, sticca:8, mangia:6, panelle:12, accarne:16, abburru:10, babbaluci:4, mieusa:20, pasta:30, triplo:Infinity, iris:8, brioscia:6 };
+export const CODES = 'calia pollanca rollo pizzetta sfinciuni barchetta sticca mangia panelle accarne abburru babbaluci mieusa pasta triplo ascarettu iris brioscia cannualu setteveli azzusa autista cafe forst vinu zibibbu ceres killer pietro arancia'.split(' ');
+const heal = { calia:4, pollanca:6, arancia:6, rollo:8, pizzetta:8, sfinciuni:10, barchetta:10, sticca:8, mangia:6, panelle:12, accarne:16, abburru:10, babbaluci:4, mieusa:20, pasta:30, triplo:Infinity, iris:8, brioscia:6 };
 const breath = { mangia:3, abburru:2, ascarettu:2, iris:2, brioscia:2, cannualu:3, setteveli:1, azzusa:2, forst:2, zibibbu:2 };
 export const alcohol = {forst:1, vinu:2, zibibbu:1, ceres:2, killer:3};
 const free = id => id==='calia' || id==='pietro' || id==='autista';
-// A single pocket item per player. Limit HP by the starting character's
-// base Panza, so a second helping never becomes another full health bar.
-export const PVP_MEAL_MAX=4;
+// Pre-fight meals stack with a pocket item. Keep the largest heals for
+// actions that cost time and do not also replenish breath.
+export const PVP_MEAL_MAX=2;
 export function initFood(d, bonus=0, glasses=0, heavy=0, pvpItems=false) {
   if ((!d.district && !pvpItems) || d.you.food) return;
   if (pvpItems) bonus=Math.min(PVP_MEAL_MAX,bonus);
@@ -41,9 +41,11 @@ export function eat(d,id,target=0) {
   const y=d.you, f=y.food;
   f.uses++;
   if (!free(id)) foodTurn(y,false);
-  const hp=f.pvp ? (id==='babbaluci'?1:Math.min(PVP_MEAL_MAX,heal[id]||0)) : heal[id]||0;
+  const hpCap=id==='babbaluci'||id==='calia' ? 1 : breath[id] ? 2 : 4;
+  const hp=f.pvp ? Math.min(hpCap,heal[id]||0) : heal[id]||0;
   y.pac=Math.min(y.max,y.pac+hp);
-  y.sciatu=Math.min(10,y.sciatu+Math.min(f.pvp?1:10,breath[id]||0));
+  // Setteveli in PvP pays out on the second turn only.
+  if (!f.pvp || id!=='setteveli') y.sciatu=Math.min(10,y.sciatu+Math.min(f.pvp?1:10,breath[id]||0));
   f.glasses=Math.min(6,f.glasses+(alcohol[id]||0));
   if (f.glasses>=6) { y.pac=0; d.over='them'; }
   switch (id) {
@@ -66,7 +68,7 @@ export function eat(d,id,target=0) {
   }
   // Eating takes a fraction of a breath cycle. Only NPC fights grant a free refill.
   if (free(id)) return 0;
-  if (f.pvp) return id==='setteveli' ? .5 : .25;
+  if (f.pvp) return .25;
   return id==='pizzetta' ? .5 : 1;
 }
 

@@ -69,18 +69,19 @@ export function salePoints(proj) {
     add('store:'+x+':'+z,chain.name,['forst','ceres','azzusa',k%2?'calia':'pietro'],[x,z],{day:true,line:chain.slogan});
   }
   for (const [name,x,z,angle] of [['Ballarò',28,482,-.4],['Vucciria',325,-245,1.3],['Capo',-636,-306,3.14]])
-    add('market:'+name,'Putìa · '+name,['calia','babbaluci','vinu','zibibbu'],[x,z],{cart:true,angle});
+    add('market:'+name,'Putìa · '+name,['calia','babbaluci','vinu',name==='Ballarò'?'arancia':'zibibbu'],[x,z],{cart:true,angle});
   add('stadium','Siminzaru · Barbera',['calia','babbaluci'],[-1564,-4108],{cart:true,angle:2});
   add('carro','Siminzaru · Fistinu',['calia','babbaluci'],[1048,-236],{cart:true,angle:-1.7});
   return all;
 }
 
 const mobile = {
+  apeFrutta:{id:'apeFrutta',name:'Lapa · Frutta',line:'Aranci duci! Frutta frisca!',items:['arancia']},
   apeSfincione:{id:'apeSfincione',name:'Lapa · Sfinciuni',line:'Sfinciuni càvudu!',items:['sfinciuni']},
   apeFood:{id:'apeFood',name:'Lapa · Panelle',line:lines.panelle,items:['panelle']},
 };
 export function mobileSeller(v) {
-  return (v.name==='apeSfincione' || v.name==='apeFood') && !v.dead && !v.fly && !v.hide && !v.cop;
+  return Object.hasOwn(mobile,v.name) && !v.dead && !v.fly && !v.hide && !v.cop;
 }
 // Let passing traffic flow normally. Offer a brief stop only alongside
 // a stationary customer, never in line or already braking at lights.

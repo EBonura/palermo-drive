@@ -58,7 +58,7 @@ try {
   assert.equal(pin.name,dest.name);
   assert.ok(pin.on && pin.x===dest.x && pin.z===dest.z);
   await p.waitForSelector('#mini',{visible:true});
-  for(const name of ['apeFood','apeSfincione']){
+  for(const name of ['apeFood','apeSfincione','apeFrutta']){
     // Use an actual vehicle from traffic and move the player next to it.
     const ok=await p.evaluate(name=>{
       const t=game.traffic;
@@ -71,7 +71,7 @@ try {
       return true;
     },name);
     assert.ok(ok,'Missing traffic vehicle '+name);
-    const expected=name==='apeFood'?'panelle':'sfinciuni';
+    const expected=name==='apeFood'?'panelle':name==='apeFrutta'?'frutta':'sfinciuni';
     await p.waitForFunction(match=>document.querySelector('#sp-vendor:not([hidden])')?.innerText.toLowerCase().includes(match),{timeout:4000},expected);
     await p.waitForFunction(()=>{
       const c=document.querySelector('#mini');
@@ -81,7 +81,7 @@ try {
     },{timeout:3000});
     await p.tap('#sp-vendor');
     await p.waitForFunction(()=>game.spisaUI.mode()==='shop',{timeout:4000});
-    assert.ok(await p.evaluate(match=>document.body.innerText.toLowerCase().includes(match),expected));
+    assert.ok(await p.evaluate(match=>document.body.innerText.toLowerCase().includes(match),name==='apeFrutta'?'aranci':expected));
     console.log(name,'counter open');
     await p.keyboard.press('Escape');
     await p.waitForFunction(()=>!game.spisaUI.isOpen());

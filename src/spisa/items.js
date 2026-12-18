@@ -29,6 +29,7 @@ const rows = [
   ['ceres','Ceres con dita',3,0,'3 mossi +30%','3 moves +30%',2],
   ['killer','Cicchetto killer',5,0,'Cuippu duppiu','Next hit ×2',3,'cicchetto'],
   ['pietro','Accendino si chiama Pietro',1,0,'Cuippu nimicu −3 · turnu liberu','Next enemy hit −3 · free turn',0,'accendino'],
+  ['arancia','Aranci di Sicilia',1,3,'Panza +6','+6 HP'],
 ];
 const road = {
   pollanca:['Nitro +50%'], sticca:['Nitro supra u chinu','Nitro +80% past full'],
@@ -39,7 +40,7 @@ const road = {
   cafe:['Un bicchieri menu','One less drink'], pietro:['Mprèstalu pi 2 minuti','Lend for 2 minutes'],
 };
 export const ITEMS = Object.fromEntries(rows.map(([id,name,price,panza,fight,fightEn,glasses=0,model=id],i)=>{
-  const family = i<15?'Manciari':i<20?'Cosi duci':i<28?'Vìviri':'Sfizi';
+  const family = i<15 || id==='arancia'?'Manciari':i<20?'Cosi duci':i<28?'Vìviri':'Sfizi';
   const [street,streetEn=street] = road[id] || (glasses
     ? ['Bicchieri +'+glasses,'Drinks +'+glasses]
     : ['Panza china +'+panza,'Next fight +'+panza+' HP']);

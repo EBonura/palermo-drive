@@ -29,7 +29,7 @@ for (const [id,hour] of [['beta',18.5],['taverna',10],['monkey',10],['magione',4
 assert.deepEqual(stock,new Set(Object.keys(ITEMS)));
 assert.deepEqual(shops.filter(s=>s.items.includes('pizzetta')).map(s=>s.id),['food:benny']);
 assert.deepEqual(shops.filter(s=>s.items.includes('killer')).map(s=>s.id),['pub:whisky','pub:drunks']);
-for(const [name,id] of [['apeFood','panelle'],['apeSfincione','sfinciuni']]){
+for(const [name,id] of [['apeFrutta','arancia'],['apeFood','panelle'],['apeSfincione','sfinciuni']]){
   const v={x:0,z:0,name};
   assert.deepEqual(nearbyShop([], [v],1,0,day).items,[id]);
   assert.equal(nearbyShop([], [v],14,0,day),null);
@@ -43,4 +43,4 @@ assert.ok(!besideSeller({...moving,acc:-2},3,0));
 assert.ok(!besideSeller({...moving,v:0},3,0));
 assert.ok(!besideSeller({...moving,stopT:1},3,0));
 assert.equal(nearbyShop([], [moving],3,0,day,null,()=>false),null);
-console.log('All',stock.size,'items stocked across',shops.length,'fixed counters and two mobile seller types.');
+console.log('All',stock.size,'items stocked across',shops.length,'fixed counters and three mobile seller types.');

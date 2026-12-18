@@ -1,4 +1,4 @@
-// Bakes the models of the loading screen: assets/ui/loading/<key>.bin for each of the 29 items of ITEM_ART (src/events/item-art.js), for the small WebGL draw in src/loading-tips.js (three.js is not
+// Bakes the models of the loading screen: assets/ui/loading/<key>.bin for each of the items of ITEM_ART (src/events/item-art.js), for the small WebGL draw in src/loading-tips.js (three.js is not
 // there yet while the game loads). Layout: uint32 n (vertices), n x 3 float32 positions (centred, scaled to a bounding sphere of radius 1), n x 4 uint8 colours (sRGB, the fourth byte unused).
 // The items are unlit and vertex coloured (MeshBasicMaterial in the game), so the colour is all there is to draw. Run: node tools/loading/bake-items.mjs [key...]  (PD_NM, PD_CHROME as render-items.mjs)
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';

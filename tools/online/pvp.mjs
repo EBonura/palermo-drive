@@ -125,14 +125,14 @@ try {
     await stand(); for (const P of [A,B]) await reset(P);
     if (want('base')) await sleep(11000);
   }
-  // Suppress only the capability offer, matching a challenger from the
+  // Strip only the version from the capability offer, matching a challenger from the
   // previous release. Neither side should spend items in a mixed fight.
   if (only==='legacy') {
     await ev(A,()=>{
       const send=WebSocket.prototype.send;
       WebSocket.prototype.send=function(bytes){
         const b=new Uint8Array(bytes);
-        if (b.length===5 && b[0]===5 && b[3]===29) return;
+        if (b.length===6 && b[0]===5 && b[3]===29) return send.call(this,b.slice(0,5));
         return send.call(this,bytes);
       };
     });

@@ -3,7 +3,7 @@
 // Old clients drop these first bytes as bad frames. The challenge and its answer live here; the fight's own messages (HIT, OUCH, PAC, KO) are src/sciarra/sfida.js's (pvpIn).
 //   CHAL  [16, id, pacienza, wins, losses, velocitudini]   challenger -> other: the card top left, with the record. Velocitudini: the stat's level (1 to 10), for the time bar the other game shows
 //   ACC   [17, id, pacienza, wins, losses, velocitudini]   the yes
-//   FOOD  [29, id] immediately after CHAL advertises item support. Old peers
+//   FOOD  [29, id, version] immediately after CHAL advertises item support. Old peers
 //   ignore it and reply with the usual six bytes. A trailing version on ACC
 //   and START confirms both peers support items before anyone spends stock.
 //   LOOK  [24, 7 bytes]                       the sender's Autista (src/sciarra/look-wire.js), right after a CHAL and after an ACC: the fight draws them as themselves (src/sciarra/rival-sprite.js)
@@ -20,6 +20,7 @@ import { pvpRecord } from '../sciarra/mossi.js';
 import { createAsk } from '../ui/hud-ask.js';
 import { createJoinBanner } from '../sciarra/join-banner.js';
 
+const ITEM_VERSION = 2; // reduced meal and combo heals, delayed Setteveli, fruit
 const R = 25, FAR = 40, TTL_MS = 15000, GAP_MS = 10000, WAIT_MS = 6000, LOST_MS = 10000, AWAY_MS = 6000, MUTE_MS = 60000;   // LOST_MS, AWAY_MS: nothing heard from the one I fight, or their game in a menu, for this long: they left (both under the 15 s after which a hit with no answer makes the fight not valid, src/sciarra/sfida.js PVP_OUCH_S)
 const NO_NO = 0, NO_BUSY = 1, NO_FAR = 2, NO_RING = 3, NO_FOOT = 4;
 const FIST = '<path d="M6.5 12V8.5a1.5 1.5 0 0 1 3 0V11M9.5 10.5V7a1.5 1.5 0 0 1 3 0v3.5M12.5 10.5V7.5a1.5 1.5 0 0 1 3 0v3.5M15.5 11V9.5a1.5 1.5 0 0 1 3 0V14c0 3.5-2.6 6-6 6s-6-2-6-5.2V12.5a1.5 1.5 0 0 0-2.5-1"/>';
@@ -58,7 +59,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
     if (!best) { toast(tr('Nuḍḍu vicinu', 'Nobody close by'), tr(`Entro ${R} m`, `Within ${R} m`), true); return false; }
     const id = (seq = (seq + 1) & 255), [w, l] = rec();
     if (!to(best, [PVP.CHAL, id, myPac(), w, l, mySpeed()])) return false;
-    if (game.spisa) to(best, [PVP.FOOD, id]);
+    if (game.spisa) to(best, [PVP.FOOD, id, ITEM_VERSION]);
     myLook(best);
     lastAt = now; mine = { to: best, id, name: nameOf(best), until: now + TTL_MS };
     note(tr(`Sfida mandata a ${mine.name}`, `Challenge sent to ${mine.name}`));
@@ -86,7 +87,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
     const [w, l] = rec();
     myLook(o.from);   // before the yes, so it is there when their ring opens
     const accept = [PVP.ACC, o.id, myPac(), w, l, mySpeed()];
-    if (o.items) accept.push(1);
+    if (o.items) accept.push(ITEM_VERSION);
     if (!to(o.from, accept)) { incoming = null; toast(tr(`${o.name} un c’è cchiù`, `${o.name} is gone`), '', true); return; }
     o.accepted = true; o.waitUntil = performance.now() + WAIT_MS;
   }
@@ -116,7 +117,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
       if (b.length !== 2 || !(Math.hypot((p.x ?? 1e9) - car.x, (p.z ?? 1e9) - car.z) < 14)) return false;
       return sfida.helpIn(nameOf(h), b[1] & 7);
     }
-    if (b[0] === PVP.FOOD && b.length === 2) {
+    if (b[0] === PVP.FOOD && b.length === 3 && b[2] === ITEM_VERSION) {
       if (!incoming || incoming.accepted || incoming.from !== h || incoming.id !== b[1]) return false;
       incoming.items = !!game.spisa;
       return true;
@@ -132,7 +133,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
       incoming = { from: h, id: b[1], name: p.name || 'Player', pac: Math.max(1, b[2]), w: b[3], l: b[4], speed: b[5], until: now + TTL_MS, accepted: false, waitUntil: 0 };
       showCard(incoming); chirp('offer'); return true;
     }
-    if (b[0] === PVP.ACC && (b.length === 6 || (b.length === 7 && b[6] === 1))) {
+    if (b[0] === PVP.ACC && (b.length === 6 || (b.length === 7 && b[6] === ITEM_VERSION))) {
       if (!mine || mine.to !== h || mine.id !== b[1]) return false;
       const o = mine; mine = null; note(null);
       if (b[2] > PAC_MAX) { to(h, [PVP.NO, o.id, NO_BUSY]); return true; }
@@ -143,18 +144,18 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
       const ring = sfida.findRing((car.x + p.x) / 2, (car.z + p.z) / 2) || sfida.findRing(car.x, car.z);
       if (!ring) { to(h, [PVP.NO, o.id, NO_RING]); toast(why(NO_RING), '', true); return true; }
       const ax = qa(ring.a), [x0, x1] = i16(ring.x), [z0, z1] = i16(ring.z);
-      const items = !!game.spisa && b[6] === 1;
+      const items = !!game.spisa && b[6] === ITEM_VERSION;
       const start = [PVP.START, o.id, x0, x1, z0, z1, ax];
-      if (items) start.push(1);
+      if (items) start.push(ITEM_VERSION);
       if (!to(h, start)) return false;
       begin(h, o.name, Math.max(1, b[2]), r16(x0, x1), r16(z0, z1), ua(ax), !!ring.tight, b[5], items);
       return true;
     }
-    if (b[0] === PVP.START && (b.length === 7 || (b.length === 8 && b[7] === 1))) {
+    if (b[0] === PVP.START && (b.length === 7 || (b.length === 8 && b[7] === ITEM_VERSION))) {
       const o = incoming; if (!o || o.from !== h || o.id !== b[1] || !o.accepted) return false;
       incoming = null;
       if (!free()) { to(h, [PVP.KO, 2]); return true; }   // (it never started here: their side ends at once)
-      begin(h, o.name, o.pac, r16(b[2], b[3]), r16(b[4], b[5]), ua(b[6]) + Math.PI, true, o.speed, !!o.items && b[7] === 1);
+      begin(h, o.name, o.pac, r16(b[2], b[3]), r16(b[4], b[5]), ua(b[6]) + Math.PI, true, o.speed, !!o.items && b[7] === ITEM_VERSION);
       return true;
     }
     if (b[0] === PVP.NO && b.length === 3) {

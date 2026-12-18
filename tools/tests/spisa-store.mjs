@@ -32,7 +32,7 @@ test('atomic basket, exact half euros, rejections and reload',()=>{
   assert.equal(load().startFight(),0);
 });
 test('each street use has an effect, keeps the most recent four in purchase order',()=>{
-  assert.equal(vendor.items.length,29);
+  assert.equal(vendor.items.length,30);
   for(const id of vendor.items){
     const {s,car,drunk,buy}=setup();
     if(['azzusa','autista'].includes(id)){buy({triplo:1});s.use('triplo');}

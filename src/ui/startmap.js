@@ -35,7 +35,7 @@ const VIEW_KEY = 'palermoDrive.mapView';   // where the map was looking and how 
 
 const L = {
   spot: ['Puastu ri paittenza', 'Start place'], granita: ['Granita', 'Granita kiosk'], grill: ['Stigghiola e pollanche', 'Stigghiola and corn stalls'], manci: ['Manci', 'Manci'], tour: ['Tour râ Morti', 'Tour of Death'], sciarpi: ['Sciaippi rosanero', 'Rosanero scarves'], shrine: ['Santuzza', 'Santuzza shrine'], memorial: ['Àrbuli râ mimoria', 'Memorial trees'], stele: ['Lapidi', 'Memorial stones'], school: ['Scola', 'School'], club: ['Zsa Zsa Mon Amour', 'Zsa Zsa Mon Amour (club)'], friend: ['Amicu', 'Friend'],
-  lapino: ['Lapini · Panelle e sfinciuni', 'Food vans · Panelle and sfincione'],
+  lapino: ['Lapini · Panelle, sfinciuni e aranci', 'Food vans · Panelle, sfincione and oranges'],
   arrotino: ['Arrotino: Garage a mità prezzu', 'Arrotino: Garage at half price'],
   tape: ['Cassetta', 'Tape'], tapeGot: ['Cassetta pigghiata', 'Tape collected'], player: ['N’avutru ca ghiuoca', 'Another player'], legend: ['Legenda', 'Legend'],
   here: ['Pàitti ri ccà', 'Start here'], events: ['Eventi', 'Events'], you: ['Sì ccà', 'You are here'],
@@ -779,7 +779,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     },
     whenReady,
     startSelected() { if (sel && sel.kind !== 'thing' && sel.kind !== 'mine' && onStart) onStart(sel.x, sel.z, sel); },
-    driveSelected() { if (!sel || !inGame()) return; const it = sel; closePop(); pin.go(it.x, it.z, it.kind === 'mine' ? (pin.get()?.name || '') : it.name); onDrive && onDrive(it.x, it.z, it); },   // Pòrtami ddà
+    driveSelected() { if (!sel || !inGame()) return; const it = sel; closePop(); if (it.kind === 'mine') pin.drive(); else pin.go(it.x, it.z, it.name, it.icon === 'spisa'); onDrive && onDrive(it.x, it.z, it); },   // Pòrtami ddà
     unpinSelected() { if (sel && sel.kind === 'mine') { closePop(); pin.clear(); mark(); } },
     get shopsVisible() { return showShops; },
     // test hook (?mapdebug): view state and the screen position of every pin

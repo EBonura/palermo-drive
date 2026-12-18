@@ -1,10 +1,11 @@
+import {nearestCounters} from './finder.js';
 import {createSpisa} from './store.js';
 import {createSpisaUI} from './ui.js';
 import {createVendors} from './vendors.js';
 import {nightEventsNow} from '../core/night-hours.js';
 import {getLang} from '../core/lang.js';
 
-const actions = {KeyI:'spisa',Enter:'ok',NumpadEnter:'ok',Space:'ok',KeyX:'pay',
+const actions = {KeyF:'find',KeyI:'spisa',Enter:'ok',NumpadEnter:'ok',Space:'ok',KeyX:'pay',
   Escape:'back',KeyP:'back',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',
   KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down'};
 
@@ -25,6 +26,8 @@ export function setupSpisa({game,car,wallet,drunk,scene,groundY,traffic,pedestri
     blackout:()=>dispatchEvent(new Event('pd-pass-out'))});
   let resume=false, vendor=null, visible=false, next=0, lastNight, preview=null, lastMoving;
   const ui=createSpisaUI({
+    findCounters:()=>game.state==='title' ? null : nearestCounters(vendors.all,car,nightEventsNow(game),game.time?.hour),
+    routeTo:shop=>game.routeToShop(shop),
     spisa,money:()=>wallet.cash,showToast(msg,sub){sfx('treat');notify(msg,sub);},
     onOpen(){resume=game.state==='play';if(resume) game.pause();},
     onClose(){

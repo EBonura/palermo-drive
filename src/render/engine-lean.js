@@ -404,6 +404,9 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     };
     const P = pos.array, st = pos.itemSize, idx = geo.index ? geo.index.array : null;
     if (l.isInstancedMesh) {
+      // The geometry can change between queued slices. Keep the full draw
+      // until its new bounds are ready rather than transforming a null box.
+      if (!geo.boundingBox) { u.leanJob = null; u.leanSub = null; return budget; }
       const A = l.instanceMatrix.array, gb = geo.boundingBox, n = l.count;
       for (; J.i < n && budget > 0; J.i++, budget--) {   // (a step's share of instances, as the triangles below: a market's thousand stalls were one step)
         transformedBox(_box, gb, A, J.i * 16);
