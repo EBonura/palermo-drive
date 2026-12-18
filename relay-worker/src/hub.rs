@@ -37,6 +37,7 @@ pub struct Conn {
     /// The Garage parts it wears (codes, see T_PARTS) and whether it said it understands T_PARTS (by sending one). Saved in the attachment.
     pub parts: Vec<u8>,
     pub parts_ok: bool,
+    street_ok: bool,
     pub pos: Option<(f32, f32)>,
     /// Who this player receives.
     pub set: Vec<u16>,
@@ -56,6 +57,8 @@ pub struct Conn {
     box_t: Vec<u64>,
     last_flush: u64,
     aud_sent: u8,
+    street_tx: Bucket,
+    street_rx: Bucket,
     all: Bucket,
     say: Bucket,
     to: Bucket,
@@ -83,6 +86,9 @@ impl Conn {
             info: vec![],
             parts: vec![],
             parts_ok: false,
+            street_ok: false,
+            street_tx: Bucket::full((4.0, 6.0), now),
+            street_rx: Bucket::full((15.0, 30.0), now),
             pos: None,
             set: vec![],
             watchers: vec![],
@@ -116,7 +122,7 @@ impl Conn {
     pub fn encode(&self) -> Vec<u8> {
         let mut o = vec![3u8];
         o.extend_from_slice(&self.handle.to_le_bytes());
-        o.push(self.helloed as u8 | (self.pos.is_some() as u8) << 1);
+        o.push(self.helloed as u8 | (self.pos.is_some() as u8) << 1 | (self.street_ok as u8) << 2);
         o.extend_from_slice(&self.connected_ms.to_le_bytes());
         o.push(self.ip.len() as u8);
         o.extend_from_slice(self.ip.as_bytes());
@@ -180,6 +186,7 @@ impl Conn {
         }
         let mut c = Conn::new(handle, &ip, now);
         c.helloed = flags & 1 != 0;
+        c.street_ok = flags & 4 != 0;
         c.connected_ms = connected_ms;
         c.info = info;
         c.pos = (flags & 2 != 0).then_some((x, z));
@@ -510,7 +517,7 @@ impl Hub {
             (false, _) => self.kick(handle, CLOSE_POLICY, "hello first", now, &mut acts),
             (true, Frame::Hello { .. }) => self.kick(handle, CLOSE_POLICY, "second hello", now, &mut acts),
             (true, Frame::Info { info }) => self.on_info(handle, info, now, &mut acts),
-            (true, Frame::State { body, x, z }) => self.on_state(handle, body, x, z, now, &mut acts),
+            (true, Frame::State { body, x, z, hits }) => self.on_state(handle, body, (x, z), hits, now, &mut acts),
             (true, Frame::Say { phrase }) => self.on_say(handle, phrase, now, &mut acts),
             (true, Frame::To { handle: target, direct }) => self.on_to(handle, target, direct, now, &mut acts),
             (true, Frame::Roster { long }) => self.on_roster(handle, long, now, &mut acts),
@@ -582,8 +589,15 @@ impl Hub {
         }
     }
 
-    fn on_state(&mut self, handle: u16, body: &[u8], x: f32, z: f32, now: u64, acts: &mut Vec<Action>) {
+    fn on_state(&mut self, handle: u16, body: &[u8], (x, z): (f32, f32), hits: Option<&[u8]>, now: u64, acts: &mut Vec<Action>) {
         let c = self.conns.get_mut(&handle).unwrap();
+        // Persist the capability once, including for a player standing still.
+        // Cache only the ordinary pose. New watchers must never replay hits.
+        let hits = hits.filter(|_| c.ver == VERSION_3).filter(|h| {
+            c.pos_dirty |= !c.street_ok;
+            c.street_ok = true;
+            !h.is_empty() && c.street_tx.take(now)
+        });
         c.pos_dirty |= c.pos != Some((x, z));
         c.pos = Some((x, z));
         let latest = c.last_state.get_or_insert_with(|| Vec::with_capacity(20));
@@ -603,6 +617,11 @@ impl Hub {
             let Some(r) = self.conns.get_mut(&w) else { continue };
             let Some((rx, rz)) = r.pos else { continue };
             let d = (rx - x).hypot(rz - z);
+            // Thinning applies only to poses. Forward transient hits even
+            // if this watcher's ordinary movement update is being skipped.
+            let impact = hits.filter(|_| r.street_ok && d <= 180.0)
+                .and_then(|payload| street_frame(handle, payload, d))
+                .filter(|_| r.street_rx.take(now));
             // A map dot can become a nearby car without either membership
             // changing. Wake the other sender even if its next state is seconds away.
             if d < 600.0 && matches!(r.aud_sent, 7 | 8) && r.watchers.contains(&handle) {
@@ -619,16 +638,18 @@ impl Hub {
                     wait = wait.max(self.tune.far_gap_ms);
                 }
             }
-            match r.last_fwd.iter_mut().find(|e| e.0 == handle) {
-                Some(e) if now < e.1 + wait => {
-                    self.stats.thinned += 1;
-                    continue;
-                }
-                Some(e) => e.1 = now,
-                None => r.last_fwd.push((handle, now)),
+            let forward = match r.last_fwd.iter_mut().find(|e| e.0 == handle) {
+                Some(e) if now < e.1 + wait => false,
+                Some(e) => { e.1 = now; true }
+                None => { r.last_fwd.push((handle, now)); true }
+            };
+            if forward {
+                self.stats.forwarded += 1;
+                self.deliver(w, handle, body, now, acts);
+            } else {
+                self.stats.thinned += 1;
             }
-            self.stats.forwarded += 1;
-            self.deliver(w, handle, body, now, acts);
+            if let Some(frame) = impact { acts.push(Action::Send(w, frame)); }
         }
         self.tell_audience(handle, nearest, acts);
         for w in wake {
@@ -1479,6 +1500,61 @@ mod tests {
         hub.on_binary(h, &state(x, z), now);
         h
     }
+    fn impact(x: f64, kinds: &[u8]) -> Vec<u8> {
+        let mut body = state(x, 0.0);
+        body[0] = 8;
+        for k in kinds { body.extend_from_slice(&[*k, 0, 1, 2, 3, 4, 5, 6]); }
+        body
+    }
+
+    #[test]
+    fn street_hits_go_only_to_opted_in_neighbours_and_never_replay() {
+        let mut hub = Hub::new(1);
+        let a = spawn3(&mut hub, "sender", 0.0, 0.0, 0);
+        let old = spawn3(&mut hub, "old", 1.0, 0.0, 0);
+        let v2 = spawn(&mut hub, "v2", 2.0, 0);
+        let mut peers = vec![];
+        for x in [55, 120, 180, 181] {
+            let h = join3(&mut hub, &format!("p{x}"), 0, 0);
+            hub.on_binary(h, &impact(x as f64, &[]), 0);
+            peers.push(h);
+            assert!(Conn::decode(&hub.conn(h).unwrap().encode(), 5).unwrap().street_ok);
+        }
+        let acts = hub.on_binary(a, &impact(0.0, &[0x42, 0xa1, 3, 4]), 1000);
+        for (i, count) in [4, 2, 1].into_iter().enumerate() {
+            let got = of_type(&acts, peers[i], T_STREET);
+            assert_eq!(got.len(), 1);
+            assert_eq!(got[0].len(), 3 + count * HIT_LEN);
+            assert_eq!(got[0][3], if i == 2 { 0xa1 } else { 0x42 });
+        }
+        for h in [old, v2, peers[3]] { assert!(of_type(&acts, h, T_STREET).is_empty()); }
+        assert_eq!(hub.conn(a).unwrap().last_state.as_deref(), Some(&state(0.0,0.0)[1..]));
+        // A stationary player's next impact is independent from state thinning.
+        let second = hub.on_binary(a, &impact(0.0, &[1]), 1001);
+        assert_eq!(of_type(&second, peers[2], T_STREET).len(), 1);
+        let peds = hub.on_binary(a, &impact(0.0, &[2]), 1002);
+        assert!(of_type(&peds, peers[2], T_STREET).is_empty());
+        let late = join3(&mut hub, "late", 0, 1003);
+        let join = hub.on_binary(late, &impact(8.0, &[]), 1003);
+        assert!(of_type(&join, late, T_STREET).is_empty());
+    }
+
+    #[test]
+    fn street_floods_cannot_starve_normal_states() {
+        let mut hub = Hub::new(1);
+        let a = spawn3(&mut hub, "a", 0.0, 0.0, 0);
+        let b = join3(&mut hub, "b", 0, 0);
+        hub.on_binary(b, &impact(1.0, &[]), 0);
+        let mut n = 0;
+        for i in 0..10 {
+            let acts = hub.on_binary(a, &impact(i as f64, &[1]), 1000+i);
+            n += of_type(&acts, b, T_STREET).len();
+        }
+        assert_eq!(n, 6);
+        assert_eq!(hub.conn(a).unwrap().pos, Some((9.0, 0.0)));
+        assert_eq!(of_type(&hub.on_binary(a, &impact(2.0, &[2]), 1251), b, T_STREET).len(), 1);
+    }
+
     #[test]
     fn roster_lists_everybody_with_a_position_nearest_first_on_a_grid() {
         let mut hub = Hub::new(1);

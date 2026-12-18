@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const POS_UNITS = 20, POS_MID = 1 << 19, WORLD = 20000;
 const MAX_FRAME = 96, MAX_NAME_BYTES = 64;
-const C = { HELLO: 1, INFO: 2, STATE: 3, SAY: 4, TO: 5 }, S = { WELCOME: 1, ENTER: 2, LEAVE: 3, STATE: 4, SAY: 5, TO: 6, ONLINE: 7 };
+const C = { HELLO: 1, INFO: 2, STATE: 3, SAY: 4, TO: 5, STREET_STATE: 8 }, S = { WELCOME: 1, ENTER: 2, LEAVE: 3, STATE: 4, SAY: 5, TO: 6, ONLINE: 7 };
 const bucketOf = (rate, burst) => ({ rate, burst, tokens: burst, t: Date.now() });
 const take = (b, now = Date.now()) => { b.tokens = Math.min(b.burst, b.tokens + (now - b.t) * b.rate / 1000); b.t = now; if (b.tokens < 1) return false; b.tokens--; return true; };
 
@@ -114,8 +114,13 @@ export function startRelaySim({ port = 0, origins = [], maxConns = 300, perAddre
       if (b[0] !== C.HELLO) return false;
       const v3 = b.length >= 3 && b[1] === 3, o = v3 ? 3 : 2;   // protocol 3 has the wanted set size after the version; this simulator keeps the old rules of who gets whom (the nearest k anywhere) and sends no batches and no audience, so a page tested against it falls back to what it knows without them
       if (b.length < 2 || (b[1] !== 2 && !v3) || !infoOk(b, o)) { kill(c, 1008); return true; }
-      c.hello = true; c.info = b.slice(o); clearTimeout(c.helloTimer); c.k = v3 && b[2] ? Math.min(64, b[2]) : k;
+      c.v3 = v3; c.hello = true; c.info = b.slice(o); clearTimeout(c.helloTimer); c.k = v3 && b[2] ? Math.min(64, b[2]) : k;
       raw(c, v3 ? [S.WELCOME, 3, c.handle & 255, c.handle >> 8, conns.size & 255, conns.size >> 8, c.k] : [S.WELCOME, 2, c.handle & 255, c.handle >> 8, conns.size & 255, conns.size >> 8]); c.told = conns.size; c.toldAt = Date.now();
+      if (v3) {
+        raw(c, [12, 4]); // only street impacts in this simulator
+        const clock = Buffer.alloc(7); clock[0] = 15; clock.writeUIntLE(Date.now(), 1, 6); send(c, clock);
+        c.streetTx = bucketOf(4, 6); c.streetRx = bucketOf(15, 30);
+      }
       return true;
     }
     switch (b[0]) {
@@ -127,19 +132,36 @@ export function startRelaySim({ port = 0, origins = [], maxConns = 300, perAddre
         for (const r of conns.values()) if (r.set.has(c.handle)) send(r, enter(c));
         return true;
       }
+      case C.STREET_STATE:
       case C.STATE: {
+        let hits;
+        if (b[0] === C.STREET_STATE) {
+          const end = (b[15] & 8) ? 21 : 19;
+          if (!c.v3 || b.length < end || b.length > end + 32 || (b.length - end) % 8) return false;
+          hits = b.subarray(end); b = b.subarray(0, end);
+          for (let j=0; j<hits.length; j+=8) if (!(hits[j]&15) || (hits[j]&15)>5) return false;
+        }
         if (b.length !== 19 && b.length !== 21) return false;
         if (b.length === 21 !== !!(b[15] & 8)) return false;   // [3] then the 18 byte body: flags are at 15; the height flag (8) says the two extra bytes follow
         if (b[15] & 0xf0) return false;
         const [x, z] = readPos(b, 3); if (!(Math.abs(x) < WORLD && Math.abs(z) < WORLD)) return false;
         const now = Date.now(); c.x = x; c.z = z; c.posT = now; c.lastState = Buffer.from(b.subarray(1));
+        if (hits) { c.street = true; if (!hits.length || !take(c.streetTx, now)) hits = null; }
         if (now - c.recomputed >= 1000) recompute(c);
         for (const r of conns.values()) {
           if (!r.set.has(c.handle)) continue;
           const d = Math.hypot(r.x - x, r.z - z), gap = d < 150 ? 0 : d < 350 ? 195 : d < 1200 ? 995 : 2495;
-          if (gap && now - (c.fwd.get(r.handle) || 0) < gap) continue;
-          c.fwd.set(r.handle, now); counters.forwarded++;
-          send(r, Buffer.concat([Buffer.from([S.STATE, c.handle & 255, c.handle >> 8]), b.subarray(1)]));
+          if (!gap || now - (c.fwd.get(r.handle) || 0) >= gap) {
+            c.fwd.set(r.handle, now); counters.forwarded++;
+            send(r, Buffer.concat([Buffer.from([S.STATE, c.handle & 255, c.handle >> 8]), b.subarray(1)]));
+          }
+          if (hits && r.street && d <= 180) {
+            let j = 0;
+            if (d > 120) while (j < hits.length && (hits[j]&15) === 2) j += 8;
+            if (j < hits.length && take(r.streetRx, now)) send(r, Buffer.concat([
+              Buffer.from([16, c.handle & 255, c.handle >> 8]), hits.subarray(j, j + (d <= 55 ? 32 : d <= 120 ? 16 : 8)),
+            ]));
+          }
         }
         return true;
       }

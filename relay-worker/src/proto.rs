@@ -87,6 +87,10 @@ pub const T_CAPS: u8 = 12;
 pub const CAP_ROSTER_LONG: u8 = 1;
 /// Bit 1 (CAP_PARTS): the relay takes [7][codes] from the client (see `parts_frame`).
 pub const CAP_PARTS: u8 = 2;
+/// v3 client sends [8][state][0..4 impacts] to opt in to [16][sender][1..4 impacts].
+pub const CAP_STREET: u8 = 4;
+pub const T_STREET: u8 = 16;
+pub const HIT_LEN: usize = 8;
 /// The Garage parts a vehicle wears (owner, 3 Dec 2026), kept out of the info so that names stay whole and an old game, which rejects an ENTER with anything after the name, is never sent them.
 /// A game that was told CAP_PARTS sends [7][code] x n, 0 to MAX_PARTS codes, each code below PART_CODE_LIMIT (the game's part index in 4 bits then the option index in 3: src/garage/garage.js partCodes), and sending it,
 /// even empty, is also its way of saying it understands [14][handle u16][code] x n, which the relay then sends it for every player it holds that wears parts, and again whenever one of them changes (empty: it took them all off).
@@ -126,7 +130,7 @@ pub enum Frame<'a> {
     /// `ver` 2 or 3; `want_k` is what a v3 client asks for (0 for the default), always 0 for v2.
     Hello { ver: u8, want_k: u8, info: &'a [u8] },
     Info { info: &'a [u8] },
-    State { body: &'a [u8], x: f32, z: f32 },
+    State { body: &'a [u8], x: f32, z: f32, hits: Option<&'a [u8]> },
     Say { phrase: u8 },
     To { handle: u16, direct: &'a [u8] },
     /// `long`: the request was [6][1], the long form (everybody); the bare [6] is the old form (the nearest ROSTER_MAX).
@@ -220,7 +224,18 @@ pub fn parse(b: &[u8]) -> Result<Frame<'_>, ParseError> {
             }
         }
         2 if valid_info(&b[1..]) => Ok(Frame::Info { info: &b[1..] }),
-        3 => check_state(&b[1..]).map(|(x, z)| Frame::State { body: &b[1..], x, z }).ok_or(Malformed),
+        3 | 8 if b.len() > FLAGS_AT + 1 => {
+            let end = 1 + if b[1 + FLAGS_AT] & 8 == 0 { STATE_LEN } else { STATE_LEN_H };
+            let body = b.get(1..end).ok_or(Malformed)?;
+            let (x, z) = check_state(body).ok_or(Malformed)?;
+            let extra = &b[end..];
+            if (ty == 3 && !extra.is_empty()) || extra.len() > 4 * HIT_LEN ||
+                extra.len() % HIT_LEN != 0 ||
+                extra.chunks_exact(HIT_LEN).any(|e| !(1..=5).contains(&(e[0] & 15))) {
+                return Err(Malformed);
+            }
+            Ok(Frame::State { body, x, z, hits: (ty == 8).then_some(extra) })
+        }
         4 if b.len() == 2 => Ok(Frame::Say { phrase: b[1] }),
         5 if (4..=3 + MAX_DIRECT).contains(&b.len()) => Ok(Frame::To { handle: u16::from_le_bytes([b[1], b[2]]), direct: &b[3..] }),
         6 if b.len() == 1 => Ok(Frame::Roster { long: false }),
@@ -299,8 +314,22 @@ pub fn street_time_frame(now: u64) -> Vec<u8> {
     out
 }
 
+/// Events are ordered by sender priority. Beyond 120m send one vehicle
+/// event at most (low nibble 2 is a pedestrian, high nibble is sequence).
+pub fn street_frame(from: u16, hits: &[u8], distance: f32) -> Option<Vec<u8>> {
+    if hits.is_empty() || distance > 180.0 { return None; }
+    let payload = if distance <= 55.0 { hits }
+        else if distance <= 120.0 { &hits[..hits.len().min(2 * HIT_LEN)] }
+        else { hits.chunks_exact(HIT_LEN).find(|e| e[0] & 15 != 2)? };
+    let mut out = Vec::with_capacity(payload.len() + 3);
+    out.push(T_STREET);
+    out.extend_from_slice(&from.to_le_bytes());
+    out.extend_from_slice(payload);
+    Some(out)
+}
+
 pub fn caps_frame() -> Vec<u8> {
-    vec![T_CAPS, CAP_ROSTER_LONG | CAP_PARTS]
+    vec![T_CAPS, CAP_ROSTER_LONG | CAP_PARTS | CAP_STREET]
 }
 
 /// `[14][handle u16][code] x n`: what the player wears, to a player that said it understands.
@@ -495,7 +524,7 @@ pub mod tests {
         for bad in [&[6u8, 0][..], &[6, 2], &[6, 1, 0], &[6, 0, 1], &[6, 1, 1, 1]] {
             assert_eq!(parse(bad), Err(ParseError::Malformed), "{bad:?}");
         }
-        assert_eq!(caps_frame(), vec![12, 3]);
+        assert_eq!(caps_frame(), vec![12, 7]);
         let e: &[(u16, f32, f32, &[u8])] = &[(7, 120.0, -60.0, &[1, 2, 1, b'a'])];
         assert_eq!(roster_frame(5, e), vec![11, 5, 0, 1, 7, 0, 2, 0, 255, 255, 1, 2, 1, b'a']);
         assert_eq!(roster_long_frame(5, e), vec![13, 5, 0, 1, 0, 7, 0, 2, 0, 255, 255, 1, 2, 1, b'a'], "the same entry behind a u16 count");
@@ -556,10 +585,33 @@ pub mod tests {
     }
 
     #[test]
+    fn street_envelope_keeps_strict_state_validation() {
+        for h in [None, Some(500)] {
+            let body = state_body(1.0, 2.0, h);
+            for n in 0..=40 {
+                let mut msg = vec![8];
+                msg.extend_from_slice(&body);
+                msg.extend(vec![0xe1; n]);
+                if n % 8 == 0 && n <= 32 {
+                    assert_eq!(parse(&msg), Ok(Frame::State { body: &body, x: 1.0, z: 2.0, hits: Some(&msg[1 + body.len()..]) }));
+                    if n != 0 {
+                        msg[1 + body.len()] = 6;
+                        assert_eq!(parse(&msg), Err(ParseError::Malformed));
+                    }
+                } else {
+                    assert_eq!(parse(&msg), Err(ParseError::Malformed));
+                }
+                msg[0] = 3;
+                assert_eq!(parse(&msg).is_ok(), n == 0);
+            }
+        }
+    }
+
+    #[test]
     fn state_rules() {
         let ok = state(100.0, -250.5);
         match parse(&ok) {
-            Ok(Frame::State { body, x, z }) => {
+            Ok(Frame::State { body, x, z, hits: None }) => {
                 assert_eq!(body.len(), 18);
                 assert!((x - 100.0).abs() < 0.03 && (z + 250.5).abs() < 0.03);
             }

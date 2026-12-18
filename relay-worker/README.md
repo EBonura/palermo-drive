@@ -34,6 +34,7 @@ All frames are binary, little endian, first byte is the type. A text frame close
 | 3 STATE | `[3][state]` | The player's car. Also the keepalive: the game sends one at least every 1 s while it moves and somebody holds it, every 4 s while it is still, and every 4 s or 15 s with nobody holding it (the AUDIENCE frame says). The relay closes a socket that is silent for 60 s. |
 | 4 SAY | `[4][phrase u8]` | A phrase for the players near. |
 | 5 TO | `[5][handle u16][direct]` | A direct message for one player. |
+| 8 STREET_STATE | `[8][state][impact × 0..4]` | v3 after CAPS bit 2. Sending the same player state with an empty suffix opts into receiving nearby hits. |
 
 ## Relay to client
 
@@ -48,6 +49,11 @@ All frames are binary, little endian, first byte is the type. A text frame close
 | 7 ONLINE | `[7][online u16]` | The number of connected players changed. At most once every 10 s per connection, and only on the back of a frame that connection sent, never from a timer. |
 | 8 BATCH | `[8][n u8][handle u16][state] x n` | v3 only. 2 to 16 states for one receiver in one frame, each exactly what a STATE frame of that handle would have carried (18 bytes, 20 with the height flag), so at most 354 bytes. The receiver treats each entry as a STATE. |
 | 9 AUDIENCE | `[9][band u8]` | v3 only. How far the nearest player that holds this one is: 0 nobody, then 1 to 8 for under 50, 100, 150, 250, 350, 600, 1200 m and beyond. See "Audience". |
+| 12 CAPS | `[12][flags]` | v3. Bits 0, 1 and 2 advertise the long roster, vehicle parts and street impacts. |
+| 15 STREET_TIME | `[15][Unix ms u48]` | Sent once after CAPS to align local route clocks. |
+| 16 STREET | `[16][sender u16][impact × 1..4]` | Only to players who sent STREET_STATE and hold the sender. |
+
+An impact takes 8 bytes. The first byte holds a 4-bit sequence and a 4-bit kind (1 vehicle, 2 walker, 3 theft, 4 vendor, 5 vendor theft). A u32 actor ID and three velocity bytes follow. The sender puts the highest priority hit first. Within 55 m all four can arrive, up to 120 m only two and up to 180 m only the first non-walker. The relay processes at most four hit groups per second per sender (burst six) and forwards at most fifteen per second per recipient (burst thirty). Overflow drops effects while the player state continues through ordinary batching and distance checks. Hits are never replayed or saved.
 
 ## Who gets whom
 
