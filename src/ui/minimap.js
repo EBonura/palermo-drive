@@ -14,7 +14,7 @@
 //
 
 import { footprint } from './map-footprints.js';
-import { drawIcon, ICON_COLOR } from './map-icons.js';
+import { drawIcon, ICON_COLOR, drawPlacePin } from './map-icons.js';
 const W = 200; // canvas size in px (the CSS size varies, see ui/mobile css)
 const T = 500; // tile size in metres (docs/TILES.md)
 const SEA = '#3a8bb5', LAND = '#e4dccb', BLD = '#b98f62', TRACK = '#d6c7a2';
@@ -49,7 +49,7 @@ function routeDirection(route, car) {
   return { kind: 'arrival', distance };
 }
 
-export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRoute, followRoute = [], pinRoute = [], getShops }) {   // followRoute: the way to a player we follow (src/online/online.js), drawn in blue; pinRoute: the way to the player's own pin (src/guide/map-pin.js), gold
+export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRoute, followRoute = [], pinRoute = [], getPlaces }) {   // followRoute: the way to a player we follow (src/online/online.js), drawn in blue; pinRoute: the way to the player's own pin (src/guide/map-pin.js), gold
   const viewTh = () => (car.onFoot && car.footViewHeading != null ? car.footViewHeading : car.th);   // heading up means the way the camera looks: on foot that is the view, not the way the walker faces
   const mini = canvas.getContext('2d');
   const RES = 256, S = RES / T, CAP = 18; // px per tile side, px per metre, pieces kept
@@ -76,11 +76,12 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
   // shape are read as: diamond a pickup, target where to go now, cross a SUCA tag, ring another player. One with neither is a plain dot.
   const NO_RIM = new Set(['granita', 'grill', 'manci', 'tour', 'sciarpi', 'shrine', 'friend', 'arrotino', 'dump', 'memorial', 'stele', 'school', 'club', 'newbookclub']);   // places that stay put: on the map when they are near, not pinned to the rim from far away (a dozen stalls round the rim said nothing)
   const SHAPE_ICON = { diamond: 'pickup', target: 'target', cross: 'suca', ring: 'player', tape: 'tape' };
+  const fromMap = m => getPlaces && (m.eventPin || m.icon === 'dump' || m.icon === 'arrotino' || m.icon === 'tape' || m.shape === 'cross');
   function drawMarker(x, y, m, off, rs, ctx = mini) {
     // A stall at the same point already has a bag. Keep mission markers above it.
     if (!off && (m.icon === 'grill' || m.icon === 'granita' || m.icon === 'manci')) {
-      const shops = getShops?.();
-      if (shops) for (const shop of shops) if (shop.x === m.x && shop.z === m.z) return;
+      const places = getPlaces?.();
+      if (places) for (const place of places) if (place.icon === "spisa" && place.x === m.x && place.z === m.z) return;
     }
     const kind = m.icon || SHAPE_ICON[m.shape], color = m.color || '#e8559a';
     if (!kind) { ctx.fillStyle = color; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, off ? 4 : rs, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); return; }
@@ -291,17 +292,21 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
   }
 
   // No rim markers. Keep the bag clear of the arrow at the counter.
-  function drawShops(ctx, cx, cy, ca, sa, k, height) {
-    const shops = getShops?.();
-    if (!shops?.length) return;
-    for (const shop of shops) {
-      const dx = (shop.x - car.x) * k, dz = (shop.z - car.z) * k;
+  function drawPlaces(ctx, cx, cy, ca, sa, k, height) {
+    const places = getPlaces?.();
+    if (!places?.length) return;
+    for (const place of places) {
+      const p = place.ref || place;
+      const dx = (p.x - car.x) * k, dz = (p.z - car.z) * k;
       let x = dx * ca - dz * sa, y = dx * sa + dz * ca;
       const r = Math.hypot(x, y);
       if (height ? Math.abs(x) > cx - 10 || y < 10 - cy || y > height - cy - 10 : r > cx - 10) continue;
       if (r < 1) { x = 20; y = 0; }
       else if (r < 20) { x *= 20 / r; y *= 20 / r; }
-      drawIcon(ctx, shop.mobile ? 'lapino' : 'spisa', cx + x, cy + y, shop.mobile ? 10 : 9);
+      if (place.icon === 'spot') {
+        ctx.save(); ctx.translate(cx+x,cy+y+6); ctx.scale(.62,.62);
+        drawPlacePin(ctx); ctx.restore();
+      } else drawIcon(ctx, place.icon, cx+x, cy+y, place.icon==='lapino'?10:place.icon==='spisa'?9:7.5, place);
     }
   }
   function drawPortrait(ctx, w, h) {
@@ -317,11 +322,12 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     }
     drawTiles(Math.hypot(cx, cy) / k, ctx);
     ctx.restore();
-    drawShops(ctx, cx, cy, ca, sa, k, h);
+    drawPlaces(ctx, cx, cy, ca, sa, k, h);
     paintRoute(ctx, pinRoute, '#ffc93c', cx, cy, ca, sa, k);
     paintRoute(ctx, followRoute, '#00c8f0', cx, cy, ca, sa, k);
     paintRoute(ctx, mapRoute, '#e8559a', cx, cy, ca, sa, k);
     for (const m of mapMarkers) {
+      if (fromMap(m)) continue;
       const dx = (m.x - car.x) * k, dz = (m.z - car.z) * k;
       const x = dx * ca - dz * sa, y = dx * sa + dz * ca;
       const edge = Math.max(Math.abs(x) / (cx - 9), y / (h - cy - 9), -y / (cy - 9));
@@ -348,9 +354,9 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     let rs = 0; for (let i = 0; i < mapRoute.length; i++) rs += (mapRoute[i][0] * 0.37 + mapRoute[i][1] * 0.11) * (i + 1);
     let fs = 0; for (let i = 0; i < followRoute.length; i++) fs += (followRoute[i][0] * 0.37 + followRoute[i][1] * 0.11) * (i + 1);
     let ps = 0; for (let i = 0; i < pinRoute.length; i++) ps += (pinRoute[i][0] * 0.37 + pinRoute[i][1] * 0.11) * (i + 1);
-    const shops = getShops?.();
-    put(shops?.length || 0);
-    if (shops) for (const shop of shops) { put(shop); if (shop.mobile) { put(shop.x); put(shop.z); } }
+    const places = getPlaces?.();
+    put(places?.length || 0);
+    if (places) for (const place of places) { put(place.icon); put(place.found); put(place.night); put((place.ref || place).x); put((place.ref || place).z); }
     put(rs); put(fs); put(ps); put(mapMarkers.length);
     for (const m of mapMarkers) { put(m.x); put(m.z); put(m.size); put(m.shape); put(m.icon); put(m.color); put(m.player); put(m.name); }
     if (note) drawn.length = n; else if (drawn.length !== n) same = false;
@@ -359,9 +365,13 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
   function draw(dt) {
     const t0 = performance.now();
     const v = Math.abs(car.vf || 0);
-    // a bit wider above ~20 m/s (72 km/h), eased so the map never jumps
-    const u = Math.min(1, Math.max(0, (v - 20) / 18)), target = 0.75 - 0.2 * u * u * (3 - 2 * u);
-    zoom += (target - zoom) * Math.min(1, (dt || 0.016) * 1.5);
+    // Preserve the HUD footprint. Reach city scale by 65 km/h, then
+    // keep easing out to motorway scale. Slow recovery avoids brake pumping.
+    const city = Math.min(1, Math.max(0, (v - 3) / 15));
+    const fast = Math.min(1, Math.max(0, (v - 18) / 20));
+    const target = car.onFoot ? .95 : .75 - .17*city*city*(3-2*city) - .15*fast*fast*(3-2*fast);
+    zoom += (target-zoom) * (1-Math.exp(-(dt || .016)*(target<zoom ? 3 : 1.9)));
+    if (Math.abs(target-zoom)<.001) zoom=target;
     const R = W / 2 / zoom;
     {
       const ci = Math.floor(car.x / T), cj = Math.floor(car.z / T);
@@ -376,8 +386,9 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     sinceDraw += dt || 0.016;
     if (sinceDraw < .03) return;   // no marker scan on frames between display updates
     let sig = Math.round(car.x * 4) * 1.7 + Math.round(car.z * 4) * 2.3 + Math.round(viewTh() * 200) * 31 + Math.round(zoom * 500) * 97 + mapRoute.length + (mapRoute.i0 || 0) + followRoute.length * 7 + (followRoute.i0 || 0) * 13 + pinRoute.length * 3 + (pinRoute.i0 || 0) * 5;
-    const shops = getShops?.();
-    if (shops) for (const shop of shops) if (shop.mobile) sig += shop.x * .7 + shop.z * 1.3;
+    const places = getPlaces?.();
+    sig += places?.length || 0;
+    if (places) for (const place of places) if (place.ref) sig += place.ref.x * .7 + place.ref.z * 1.3;
     for (const m of mapMarkers) sig += m.x * 0.7 + m.z * 1.3 + (m.size || 0);
     if (sinceDraw < (sig !== lastSig ? 0.03 : 0.5)) return;
     if (sig === lastSig && sameAsDrawn(false)) { stats.skipped++; sinceDraw = 0; return; }   // (and looks again in half a second, not on every frame)
@@ -396,7 +407,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     // screen space: rotate each offset by the same angle as the map (heading up), scale like the map.
     // Off-map markers are pinned to the rim so the direction still reads.
     const a = viewTh() - Math.PI, ca = Math.cos(a), sa = Math.sin(a), k = zoom;
-    drawShops(mini, W / 2, W / 2, ca, sa, k);
+    drawPlaces(mini, W / 2, W / 2, ca, sa, k);
     if (mapRoute.length > 1 || followRoute.length > 1 || pinRoute.length > 1) {
       mini.save(); mini.beginPath(); mini.arc(W / 2, W / 2, W / 2, 0, Math.PI * 2); mini.clip();
       paintRoute(mini, pinRoute, '#ffc93c', W / 2, W / 2, ca, sa, k);   // the player's own pin: gold, under everything (a mission's way hides it anyway, src/guide/map-pin.js)
@@ -406,6 +417,7 @@ export function createMinimap({ canvas, car, world, DRIVABLE, mapMarkers, mapRou
     }
     let near = null, nearD = 1e9, nx, ny;   // the nearest other player on the map: its name is written beside it when the map is big enough to read it
     for (const m of mapMarkers) {
+      if (fromMap(m)) continue;
       const dx = (m.x - car.x) * k, dz = (m.z - car.z) * k;
       let px = dx * ca - dz * sa, pz = dx * sa + dz * ca;
       const rim = W / 2 - 8, r2 = dx * dx + dz * dz, off = r2 > rim * rim;

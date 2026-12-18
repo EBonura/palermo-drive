@@ -37,6 +37,21 @@ try {
       wk.clear();
       for(let i=0;i<120;i++)wk.step(dt,car);
       const atRest=mesh.visible;
+      const ripple=scene.children[1];
+      if(ripple.visible===swimmer)throw Error('Idle ripple visibility');
+      if(!swimmer){
+        const view=new T.OrthographicCamera(-6,6,3.75,-3.75,.01,30);
+        view.position.set(car.x,10,car.z);view.up.set(-1,0,0);view.lookAt(car.x,0,car.z);
+        renderer.render(scene,view);
+        const first=renderer.domElement.toDataURL();
+        uniforms.uTime.value+=.52;renderer.render(scene,view);
+        if(renderer.info.render.calls!==1 || renderer.info.render.triangles!==2 ||
+           first===renderer.domElement.toDataURL())throw Error('Missing or expensive ripples');
+        wk.step(1/60,car,{width:2.5,length:12});
+        if(ripple.scale.z<18)throw Error('Bus hull length');
+        wk.step(1/60,null);
+        if(ripple.visible)throw Error('Ripple left on dry land');
+      }
       car.vf=speed*(swimmer?2.6:1);
       for(let i=0;i<360;i++){
         car.z+=dt*speed; uniforms.uTime.value=i*dt;

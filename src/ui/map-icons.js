@@ -22,6 +22,18 @@
 //
 //   drawIcon(g, kind, x, y, r, { color, found, night, on })   centred on (x, y); r is half the icon's height in the canvas's own units
 
+let pin;
+export function drawPlacePin(c,on=false) {
+  if (!pin) {
+    pin=new Path2D();
+    pin.moveTo(0,0); pin.bezierCurveTo(-5,-8,-9,-12,-9,-17);
+    pin.arc(0,-17,9,Math.PI,0); pin.bezierCurveTo(9,-12,5,-8,0,0); pin.closePath();
+  }
+  c.fillStyle=on?'#ff7ab8':'#e8559a'; c.fill(pin); c.shadowColor='transparent';
+  c.lineWidth=2; c.strokeStyle='#fff'; c.stroke(pin);
+  c.fillStyle='#0b0709'; c.beginPath(); c.arc(0,-17,3.6,0,7); c.fill();
+}
+
 const INK = '#0b0709';
 export const ICON_COLOR = {
   spisa: '#68e4bc', lapino: '#a1ffe1', newbookclub: '#eecc55', fare: '#ffc83d', urgent: '#ff4a3a', food: '#ff8a3d', pub: '#ffb02e', race: '#fdfdfd', rave: '#b16bff', leaf: '#7ad65a', horns: '#ffb02e', dump: '#8a6a3a', penna: '#3a8dde', carro: '#f5d77a',

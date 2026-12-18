@@ -83,6 +83,8 @@ import { treeWind } from './props/tree-detail.js'; // the wind clock of the tree
 import { createWindLitter } from './environment/wind-litter.js';   // cartaccia, newspapers and dry leaves blown about round the player
 import { createDayNight } from './environment/daynight.js'; // day/night cycle: sun, sky, fog, lamps, windows, headlights (src/environment/daynight.js)
 import { createWeather } from './environment/weather.js';   // the day's weather: clear, cumulus, overcast, scirocco, rain (src/environment/weather.js), stepped by the day/night cycle
+import { arrival } from './guide/arrival.js';
+import { mobileSeller } from './spisa/shops.js';
 import { createMinimap } from './ui/minimap.js';
 import { createMapPin } from './guide/map-pin.js';   // the player's own pin and Pòrtami ddà (src/guide/map-pin.js) // round minimap, per-tile pieces (src/ui/minimap.js)
 import { zone } from './ui/hud.js'; // the HUD's zones: one place for each kind of message (src/ui/hud.js)
@@ -211,7 +213,7 @@ SPOTS.push(
   ['Malaspina (Via Malaspina)', 38.1262311, 13.3449665, 'Malaspina'],
   ['Santa Maria di Gesù', 38.0832869, 13.3796983, 'Santa Maria di Gesù'],
   ['Sferracavallo (Piazza Sferracavallo)', 38.1982151, 13.276741, 'Sferracavallo'],
-  ['Vergine Maria (Via Vergine Maria)', 38.1645887, 13.3693414, 'Vergine Maria'],
+  ['Vergine Maria (Via Bordonaro)', 38.16538618, 13.36892133, 'Vergine Maria'],
   ['Acquasanta', 38.1453985, 13.3674078, 'Acquasanta'],
   ['San Lorenzo (Stazione San Lorenzo Colli)', 38.1627654, 13.3167936, 'San Lorenzo'],
   ['Pallavicino', 38.1725334, 13.3276181, 'Pallavicino'],
@@ -415,7 +417,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR' && !e.repeat) { if (car.onFoot) { if (game.state === 'play') callVehicle(); } else placeAt(car.x, car.z); }
   if (!e.repeat && (e.key === '?' || e.code === 'Slash' || e.code === 'F1')) { dispatchEvent(new Event('pd-controls')); e.preventDefault(); }   // the Controls screen of the menu (src/ui/ui.js)
   const n = parseInt(e.key, 10);
-  if (!e.repeat && n >= 1 && n <= SPOTS.length) { dispatchEvent(new Event('pd-drunk-reset')); callVehicle({ own: true, here: false }); const [x, z] = proj(SPOTS[n - 1][1], SPOTS[n - 1][2]); placeAt(x, z); world?.teleport(x, z, () => placeAt(x, z)); }
+  if (!e.repeat && n >= 1 && n <= SPOTS.length) { dispatchEvent(new Event('pd-drunk-reset')); callVehicle({ own: true, here: false }); const [x, z] = proj(SPOTS[n - 1][1], SPOTS[n - 1][2]); placeAt(x, z); world?.teleport(x, z, () => landAt(x, z, SPOTS[n-1][0])); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -431,6 +433,7 @@ const ramps = createRamps({ scene, camera, groundY, walls2d, raisedMask, CURB })
   parked.bump = (c, ...a) => c.ramp ? 1 : bump(c, ...a); }
 const vehicle = createVehicle({ rampAt: ramps.surfaceAt, scene, camera, keys, walls2d, closestOnSeg, raisedMask, CURB, roadVerts, viewBlock: propsApi.occlude, sea, world });   // sea, world: floats and wings (src/player/vehicle-water.js, src/player/vehicle-air.js)
 const { car, camState, placeAt, physics, updateCamera } = vehicle;
+const hullSize = {};
 let onFoot = false;
 let footDebug = null, footCollision = false;
 const footPerf = /[?&]footperf(?:&|$)/.test(location.search)
@@ -1022,7 +1025,7 @@ const mapRoute = []; // [x, z] points of the current route, drawn as a line on t
 const followRoute = []; // the way to the player we follow (src/online/online.js), blue on the minimap
 const pinRoute = []; // the way to the player's own pin (src/guide/map-pin.js), gold on the minimap and the big map
 const minimap = createMinimap({ canvas: document.getElementById('mini'), car, world, DRIVABLE, mapMarkers, mapRoute, followRoute, pinRoute,
-  getShops: () => game.showShops?.() ? game.nearbyShops?.() : null });
+  getPlaces: () => game.mapPlaces?.(car.x, car.z) });
 let groundGuide = null;   // marks on the road along the route to the next objective (src/guide/ground-guide.js): a mission's way (pink) or a player we follow (blue)
 { const q = new URLSearchParams(location.search), gg = q.get('gg'), to = (q.get('ggto') || '').split(',').map(Number);   // ?gg=0: no marks; ?ggto=x,z: a test route from the car to there
   if (gg !== '0') Promise.all([import('./guide/ground-guide.js'), import('./guide/route-guide.js')]).then(([m, rg]) => {
@@ -1079,7 +1082,7 @@ placeAt(0, 0);
   const q = new URLSearchParams(location.search), spot = +q.get('spot'), turn = +q.get('turn');
   if (spot >= 1 && spot <= SPOTS.length) { // far spots wait for their tiles before the lapa looks for a road
     const [x, z] = proj(SPOTS[spot - 1][1], SPOTS[spot - 1][2]);
-    placeAt(x, z); world?.teleport(x, z, () => { placeAt(x, z); if (turn) car.th += turn * Math.PI / 180; });
+    placeAt(x, z); world?.teleport(x, z, () => { landAt(x, z, SPOTS[spot-1][0]); if (turn) car.th += turn * Math.PI / 180; });
   }
   if (turn) car.th += turn * Math.PI / 180;
   if (q.has('cam')) camState.mode = +q.get('cam');
@@ -1224,14 +1227,18 @@ if (window.game) window.game.traffic = traffic;
 traffic.bindClock(game.time);   // the knife-grinders work from 07:30 to 20:00 (src/traffic/arrotini.js)
 // With the streamed world, a far start spot has to load before the lapa can find a road there. Returns a Promise that resolves once the start
 // tile is at full detail and the lapa stands on its road (or after 12 s, so a shell transition never stays covered for ever).
-const placeStart = (x, z) => new Promise(done => {
+function landAt(x,z,name) {
+  const view = name && arrival(name,x,z,roadVerts,vehicle.sightClear);
+  if (view) placeAt(...view); else placeAt(x,z);
+}
+const placeStart = (x, z, name) => new Promise(done => {
   try { placeAt(x, z); } catch (e) { /* no road yet */ }
   if (!world) return done();
   const t = setTimeout(done, 12000);
-  world.teleport(x, z, () => { placeAt(x, z); clearTimeout(t); done(); });
+  world.teleport(x, z, () => { landAt(x, z, name); clearTimeout(t); done(); });
 });
 const cloud = createCloudSave(); cloud.start();
-setupUI({ getArrotini: () => traffic.arrotini, cloud, game, goals, applySettings, missions, suca, tapes, mapMarkers, mapPin, getRadio: () => radio, world, net, camera, renderer, scene, vehicle, placeAt: placeStart, SPOTS, QUARTIERI, proj, groundY, D });
+setupUI({ getMobile: () => traffic.vehicles.filter(mobileSeller), getArrotini: () => traffic.arrotini, cloud, game, goals, applySettings, missions, suca, tapes, mapMarkers, mapPin, getRadio: () => radio, world, net, camera, renderer, scene, vehicle, placeAt: placeStart, SPOTS, QUARTIERI, proj, groundY, D });
 const updateSpisa = setupSpisa({makeBeacon:missions.makeBeacon,game,car,wallet,drunk,scene,groundY,traffic,pedestrians,shout:shouts.shout,sfx});
 setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFootView: vehicle.turnFootView });
 let footLookDrag = null;
@@ -1440,7 +1447,7 @@ function frame(now) {
   horn.update(dt, game.state === 'play');
   // sea.update animates the water; checkPlayer ends the run when the lapa drives into the sea.
   sea.update?.(dt, camera);
-  if (!onFoot && car.wet > 0.05 && game.state === 'play') sea.wake?.(car, dt);   // a lapa on floats: foam and spray (src/environment/sea.js)
+  if (!onFoot && car.wet > 0.05 && game.state === 'play') sea.wake?.(car, dt, vehicle.getDimensions(hullSize));   // a lapa on floats: foam and spray (src/environment/sea.js)
   // world: the baked coastline only covers the centro, so outside it the manifest's land polygon decides what is dry
   if (!onFoot && game.state === 'play' && !(world && world.isLand(car.x, car.z))) sea.checkPlayer?.({ car, game, vehicle, placeAt, shout: shouts.shout });
 

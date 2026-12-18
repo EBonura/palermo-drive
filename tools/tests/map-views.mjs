@@ -42,8 +42,11 @@ try {
     const native=window.setInterval;
     window.setInterval=(f,ms,...a)=>ms===700?(poll=f,0):native(f,ms,...a);
     const spots=[{name:'Magione',x:670,z:360,q:'Kalsa'}];
+    const {SHOPS}=await import('/src/spisa/shops.js');
+    SHOPS.push({id:'sample',name:'Test',items:[],x:720,z:360});
     const start=createStartMap({host,world,D:PALERMO_DATA,spots,quarters:[],getLang:()=>'it',getPlayers:()=>peers,
-      getEvents:()=>[],onStart:(x,z)=>{selected=[x,z];}});
+      getEvents:()=>[{kind:'pub',x:780,z:360,night:true,name:'Bar'}],
+      getTapes:()=>[{x:630,z:330,found:true,title:'Test'}],onStart:(x,z)=>{selected=[x,z];}});
     if(!await start.whenReady())throw Error('Map unavailable');
     start.show();
     const cv=host.querySelector('.pd-mp-cv'),ctx=cv.getContext('2d');
@@ -73,13 +76,25 @@ try {
     start.key('Minus');await tick();
     const zoomed=start.debug().k<k;
     start.key('Tab');await tick();start.startSelected();
+    start.bar.querySelector('[data-map=legend]').click();
+    const flip=k=>host.querySelector('[data-layer='+k+']').click();
+    const icons=()=>start.nearby(670,360).map(p=>p.icon);
+    for(const icon of ['spot','pub','spisa','tape'])if(!icons().includes(icon))throw Error('Missing '+icon);
+    if(icons().some(i=>i.startsWith('tag')))throw Error('Tags on by default');
+    flip('spisa');flip('events');
+    if(icons().some(i=>i==='pub'||i==='spisa'))throw Error('Hidden places still visible');
+    flip('tags');
+    const {SUCA_TAGS}=await import('/src/progress/suca-tags.js');
+    const [,tx,tz]=Object.values(SUCA_TAGS).flat()[0];
+    if(!start.nearby(tx,tz).some(p=>p.icon.startsWith('tag')))throw Error('Missing tags');
+    flip('tags');flip('events');flip('spisa');
     start.hide();window.setInterval=native;
     const car={x:100,z:0,vf:0,th:Math.PI};
     const canvas=document.createElement('canvas');canvas.width=canvas.height=200;
     const route=Array.from({length:1200},(_,i)=>[car.x+3*i,car.z+Math.sin(i*.1)*30]);
     route.push([-800,100],[-800,-250],[18,-12]);
     const shops=[];
-    const mini=createMinimap({canvas,car,world,getShops:()=>shops,DRIVABLE:new Set(['tertiary','secondary','residential','primary']),mapMarkers:[],mapRoute:route});
+    const mini=createMinimap({canvas,car,world,getPlaces:()=>shops,DRIVABLE:new Set(['tertiary','secondary','residential','primary']),mapMarkers:[],mapRoute:route});
     for(let i=0;i<50;i++)mini.draw(1/30);
     const c=canvas.getContext('2d'), lines=count(c,'lineTo');
     const startTime=performance.now();
@@ -109,7 +124,7 @@ try {
       for(let i=0;i<a.length;i+=4) if(a[i]===161 && a[i+1]===255 && a[i+2]===225)return true;
       return false;
     };
-    shops.push(lapa);mini.draw(.1);
+    shops.push({ref:lapa,icon:'lapino'});mini.draw(.1);
     const dash=phone.getContext('2d');
     mini.drawPortrait(dash,206,296);
     if(!marked(c,136,100)||!marked(dash,162,178)) throw Error('Missing lapino');
@@ -121,6 +136,13 @@ try {
     for(let i=0;i<20;i++)mini.draw(1/30);
     save(canvas,'brancaccio');
     const pitch=pixel(c,120,39);
+    car.vf=14;mini.draw(.033);
+    if(mini.stats().zoom>=.75 || mini.stats().zoom<.72)throw Error('Abrupt zoom');
+    for(const [v,foot,expected] of [[18,false,.58],[42,false,.43],[0,false,.75],[0,true,.95]]){
+      car.vf=v;car.onFoot=foot;
+      for(let i=0;i<150;i++)mini.draw(1/30);
+      if(Math.abs(mini.stats().zoom-expected)>.001)throw Error('Speed zoom '+v);
+    }
     return {shots,reentry,pitch,courtyard,miniCourt,northWall,outerCommands,stationary,hidden,movement,left,selected,zoomed,segments,ms,guide,idle};
   });
   const {shots,...stats}=result;

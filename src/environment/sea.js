@@ -963,8 +963,8 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
   // wakeFed says wake() ran this frame, so update() does not fade the rows a second time.
   const wk = createWake({ scene, seaY: SEA_Y, uniforms });
   let wakeAcc = 0, wakeFed = false;
-  function wake(car, dt) {
-    wakeFed = true; wk.step(dt, car);
+  function wake(car, dt, size) {
+    wakeFed = true; wk.step(dt, car, size);
     const sp = Math.abs(car.vf || 0);
     if (car.swimmer || sp < 12 || (car.wet || 0) < 0.5) { wakeAcc = 0; return; }
     const sn = Math.sin(car.th), cs = Math.cos(car.th);

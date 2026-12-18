@@ -345,7 +345,7 @@ function creditsMarkdown(md, base) {
 // ---------------------------------------------------------------------------------------------
 // The shell
 // ---------------------------------------------------------------------------------------------
-export function setupUI({ getArrotini, cloud, game, goals, applySettings, missions, suca, tapes, mapMarkers, mapPin, getRadio, world, net, camera, renderer, scene, vehicle, placeAt, SPOTS, QUARTIERI = [], proj, groundY, D }) {
+export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySettings, missions, suca, tapes, mapMarkers, mapPin, getRadio, world, net, camera, renderer, scene, vehicle, placeAt, SPOTS, QUARTIERI = [], proj, groundY, D }) {
   const params = new URLSearchParams(location.search);
   const root = document.documentElement;
   if (params.get('layers') === '0') root.classList.add('pd-flat');   // test switch: the HUD's zones and the pads are not layers of their own (src/ui.css, .hz)
@@ -852,7 +852,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
       if (!fromTitle) missions?.stop?.();
       game.ownVehicleBack?.();   // a teleport puts you back in your own vehicle (src/main.js callVehicle)
       const at = how.id ? missions?.ready?.(how.id) : how.ask ? missions?.stand?.(how.ask.id) : (missions?.arrive?.(), null);   // the mission's own spot beside its caller
-      await placeAt(x, z); // main.js: places the lapa and resolves once the start tile is at full detail
+      await placeAt(x, z, how.place); // main.js: places the lapa and resolves once the start tile is at full detail
       if (at) vehicle.placeAt(...at);   // the nearest road vertex can be 30 m off on a long street: stand at the caller, facing along the road
       leaveTitleCam(); game.titleCam = null;
       if (fromTitle) game.start(); else game.resume();
@@ -1271,7 +1271,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     { id: 'f3', kind: 'race', name: 'Corsa su Viale Regione Siciliana', x: 1800, z: 700, night: true }, { id: 'f4', kind: 'urgent', name: 'Aeroporto, di corsa!', x: -9000, z: 300 },
     { id: 'f5', kind: 'food', name: 'Arancine a Mondello', x: -2700, z: -10000 }, { id: 'f6', kind: 'fare', name: 'Turisti al Foro Italico', x: 700, z: -250, night: true }] : null;
   const startMap = createStartMap({
-    host: screens.start.querySelector('.pd-mp'), world, D, spots: SP, quarters: QX, getLang: () => lang,
+    getMobile, getArrotini, host: screens.start.querySelector('.pd-mp'), world, D, spots: SP, quarters: QX, getLang: () => lang,
     getCar: () => game.state === 'pause' && vehicle && vehicle.car ? vehicle.car : null,
     getPlayers: () => (net && net.mapPlayers ? net.mapPlayers() : []),   // (empty unless the player is online by their own yes)
     getTapes: () => tapes?.map?.() || [],
@@ -1279,13 +1279,13 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
     getMarkers: () => [...(mapMarkers || []).filter(m => m.icon !== 'arrotino'), ...(getArrotini?.() || []).filter(e => e.on).map(e => ({ icon: 'arrotino', x: e.x, z: e.z }))],   // every knife-grinder on his round, wherever he is   // the minimap's markers: the stalls, the shrine and the friends' stops are on the big map too   // other players (src/online/online.js)
     getEvents: () => fakeEvents || (missions?.events?.() || []).filter(e => !e.call),   // the jobs come as calls (src/jobs/mission-director.js): they have no pin
     pin: mapPin, onDrive: () => { if (game.state === 'pause') closePause(); },   // the player's own pin and Pòrtami ddà (src/guide/map-pin.js): only in a game
-    onStart: (x, z, it) => it?.kind === 'event' && !it.ref.plain ? startAt(x, z, { ask: it.ref }) : it?.ref?.go ? startAt(it.ref.go[0], it.ref.go[1]) : startAt(x, z),
+    onStart: (x, z, it) => it?.kind === 'event' && !it.ref.plain ? startAt(x, z, { ask: it.ref }) : it?.ref?.go ? startAt(it.ref.go[0], it.ref.go[1]) : startAt(x, z, {place:it?.kind==='spot' ? it.ref.name : undefined}),
   });
   game.routeToShop = shop => {
     mapPin.go(shop.x, shop.z, shop.name, true);
     closePause();
   };
-  game.showShops = () => startMap.shopsVisible;
+  game.mapPlaces = startMap.nearby;
   if (params.has('mapdebug')) window.__pdMap = startMap;
   hub.querySelector('.pd-hubend').insertBefore(startMap.bar, hub.querySelector('.pd-hubview'));   // Eventi | Legenda | zoom in the menu's top row, shown on the Mappa tab (ui.css)
   function setView(v) {
@@ -1312,7 +1312,7 @@ export function setupUI({ getArrotini, cloud, game, goals, applySettings, missio
   }
   function startFromList(pt) {
     const [k, i] = pt.split(':'), it = (k === 'q' ? QX : SP)[+i];
-    if (it) startAt(it.x, it.z);
+    if (it) startAt(it.x, it.z, {place:k==='s' ? it.name : undefined});
   }
   if (startView === 'list') screens.start.dataset.view = 'list'; else screens.start.dataset.view = 'map';
 

@@ -106,7 +106,10 @@ export function createCalls(X) {
       markT = 1;
       for (const s of slots) {
         const want = allowed && (JOBS.has(s.kind) ? X.offer === s : Math.hypot(car.x - s.x, car.z - s.z) < 750) && t >= s.coolUntil && (!s.night || night) && (!s.day || !night);
-        if (want && !s.marker) s.marker = X.addMarker(s.x, s.z, COLORS[s.kind], 6, undefined, s.kind === 'festino' ? 'carro' : s.kind);
+        if (want && !s.marker) {
+          s.marker = X.addMarker(s.x, s.z, COLORS[s.kind], 6, undefined, s.kind === 'festino' ? 'carro' : s.kind);
+          s.marker.eventPin = !JOBS.has(s.kind) && !s.street;
+        }
         else if (!want && s.marker) { X.dropMarker(s.marker); s.marker = null; }
       }
     }

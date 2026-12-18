@@ -17,7 +17,7 @@ import { NIGHT_HOURS } from '../core/night-hours.js';
 import { SHOPS } from '../spisa/shops.js';
 import { ITEMS as GOODS } from '../spisa/items.js';
 import { footprint } from './map-footprints.js';
-import { drawIcon, ICON_COLOR } from './map-icons.js';   // the same icons as the minimap
+import { drawIcon, ICON_COLOR, drawPlacePin } from './map-icons.js';   // the same icons as the minimap
 import { vp } from '../core/viewport.js';
 import { SUCA_TAGS } from '../progress/suca-tags.js';   // the 800 wall tags (src/progress/suca.js), shown on demand   // the quarter that has its eyes on you, filled (the same as on the minimap)
 import { assetUrl } from '../core/asset-url.js';
@@ -58,7 +58,7 @@ const C = {
   roadA: ['#e8559a', '#ffe2ef'], roadB: ['#cdb98f', '#fffdf6'], roadC: ['#ddd0b2', '#ffffff'],
 };
 
-export function createStartMap({ host, world, D, spots, quarters, getLang, getCar, getEvents, getPlayers, getTapes, getMarkers, getTagFound, onStart, onDrive, pin }) {   // getTagFound(id): whether a wall tag is collected (src/progress/suca.js has)   // pin: the player's own pin (src/guide/map-pin.js), onDrive(x, z, name): Pòrtami ddà; both only in a game (getCar() set), never on the title's start picker
+export function createStartMap({ host, world, D, spots, quarters, getLang, getCar, getEvents, getPlayers, getTapes, getMarkers, getTagFound, getArrotini, getMobile, onStart, onDrive, pin }) {   // getTagFound(id): whether a wall tag is collected (src/progress/suca.js has)   // pin: the player's own pin (src/guide/map-pin.js), onDrive(x, z, name): Pòrtami ddà; both only in a game (getCar() set), never on the title's start picker
   host.innerHTML = `<canvas class="pd-mp-cv" aria-hidden="true"></canvas><canvas class="pd-mp-sel" aria-hidden="true" style="display:none"></canvas>
     <div class="pd-mp-bar"><button class="pd-mp-ev pd-mp-lg" type="button" data-nav data-map="legend" aria-pressed="false"><span data-t="legend"></span></button><span class="pd-mp-tools"><button class="pd-mp-btn" type="button" data-nav data-map="zout" data-t="zout" data-a="1"><i class="pdk" data-k="LT"></i><b>&minus;</b></button><button class="pd-mp-btn" type="button" data-nav data-map="zin" data-t="zin" data-a="1"><i class="pdk" data-k="RT"></i><b>+</b></button></span></div>
     <div class="pd-mp-leg" hidden></div>
@@ -263,7 +263,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     const pad = g.lineWidth / 2 + 1 / k;
     for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) { const c = map.get(ckey(cx, cz)); if (c && visible(c, pad)) fn(c); }
   }
-  const PIN = (() => { const p = new Path2D(); p.moveTo(0, 0); p.bezierCurveTo(-5, -8, -9, -12, -9, -17); p.arc(0, -17, 9, Math.PI, 0); p.bezierCurveTo(9, -12, 5, -8, 0, 0); p.closePath(); return p; })();
+
 
   // the way to the player's own pin (gold, src/guide/map-pin.js), or the way to the chosen place before it is taken; in world space, the width in screen pixels
   function drawPinRoute() {
@@ -373,9 +373,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     if (p.kind === 'mine') { c.shadowColor = 'rgba(20,8,16,.35)'; c.shadowBlur = 4; c.shadowOffsetY = 2; drawIcon(c, 'waypoint', 0, -14, 13); c.shadowColor = 'transparent'; return; }   // the player's own: gold, a flag on it
     if (p.kind === 'spot') {
       c.shadowColor = 'rgba(20,8,16,.35)'; c.shadowBlur = 4; c.shadowOffsetY = 2;
-      c.fillStyle = on ? '#ff7ab8' : '#e8559a'; c.fill(PIN); c.shadowColor = 'transparent';
-      c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(PIN);
-      c.fillStyle = '#0b0709'; c.beginPath(); c.arc(0, -17, 3.6, 0, 7); c.fill();
+      drawPlacePin(c,on);
     } else drawIcon(c, p.ref.kind, 0, -14, 12, { night: !!p.ref.night, on });
   }
   // The chosen pin: no ring round it, it hops instead (the owner, 5 Dec 2026: "remove the circle and do a nice loop animation for the pin"). Up and down, a little
@@ -684,7 +682,7 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     for (const kd of LEGEND) {
       const row = document.createElement('div'), c = document.createElement('canvas'), q = c.getContext('2d'), d = Math.min(3, window.devicePixelRatio || 1);
       c.width = c.height = 26 * d; q.scale(d, d);
-      if (kd === 'spot') { q.translate(13, 24); q.scale(0.78, 0.78); q.fillStyle = '#e8559a'; q.fill(PIN); q.lineWidth = 2; q.strokeStyle = '#fff'; q.stroke(PIN); q.fillStyle = '#0b0709'; q.beginPath(); q.arc(0, -17, 3.6, 0, 7); q.fill(); }
+      if (kd === 'spot') { q.translate(13, 24); q.scale(0.78, 0.78); drawPlacePin(q); }
       else drawIcon(q, kd === 'tapeGot' ? 'tape' : kd, 13, 13, kd === 'tape' || kd === 'tapeGot' ? 10 : 9.5, { found: kd === 'tapeGot' });
       const t = document.createElement('span'); t.textContent = L[kd][li()]; row.append(c, t); legEl.append(row);
     }
@@ -746,7 +744,32 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     mark();
   }
 
+  // Keep the full map's sources and switches here. Only visit the city lists
+  // when crossing a block or refreshing moving events and collection state.
+  const local = [];
+  let next = 0, bx, bz, layers;
+  function nearby(x,z) {
+    const mask = +showEvents | (+showTags << 1) | (+showShops << 2);
+    const now = performance.now();
+    if (mask === layers && now < next && Math.abs(x-bx)<64 && Math.abs(z-bz)<64) return local;
+    next = now + 500; bx=x; bz=z; layers=mask;
+    local.length=0;
+    const close = p => Math.abs(p.x-x)<512 && Math.abs(p.z-z)<512;
+    if (showTags) for (const t of tagList()) if (close(t))
+      local.push({x:t.x,z:t.z,icon:t.w?'tag8':'tagS',found:tagFound(t)});
+    for (const p of spots) if (close(p)) local.push({x:p.x,z:p.z,icon:'spot'});
+    if (showEvents) for (const e of getEvents?.() || []) if (close(e))
+      local.push({x:e.x,z:e.z,icon:e.kind,night:!!e.night});
+    for (const t of getTapes?.() || []) if (close(t)) local.push({x:t.x,z:t.z,icon:'tape',found:t.found});
+    for (const p of getArrotini?.() || []) if (p.on && close(p)) local.push({ref:p,icon:'arrotino'});
+    if (showShops) {
+      for (const p of SHOPS) if (close(p)) local.push({x:p.x,z:p.z,icon:'spisa'});
+      for (const p of getMobile?.() || []) if (close(p)) local.push({ref:p,icon:'lapino'});
+    }
+    return local;
+  }
   return {
+    nearby,
     show() {
       shown = true; closePop(); cv.style.opacity = '0';   // (again: the canvas was emptied by hide(); the next whole frame shows it)
       clearInterval(playersT);

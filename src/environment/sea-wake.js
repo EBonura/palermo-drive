@@ -87,6 +87,52 @@ export function createWake({ scene, seaY, uniforms }) {
   mat.uniforms.uNrm = uniforms.uNrm;
   const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.visible = false; scene.add(mesh);
 
+  // A small patch around the hull, independent of the travelling wake.
+  // Distance from a capsule keeps the ripples parallel to long bus floats.
+  const idle = new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),new THREE.ShaderMaterial({
+    uniforms:{uAmb:uniforms.uAmb,uTime:uniforms.uTime,uNrm:uniforms.uNrm,
+      hull:{value:new THREE.Vector2()},strength:{value:0}},
+    vertexShader:`
+      varying vec2 localXZ, waterXZ;
+      void main(){
+        vec4 p=modelMatrix*vec4(position,1.);
+        localXZ=position.xz*vec2(length(modelMatrix[0].xyz),length(modelMatrix[2].xyz));
+        waterXZ=p.xz;
+        gl_Position=projectionMatrix*viewMatrix*p;
+      }`,
+    fragmentShader:`
+      varying vec2 localXZ, waterXZ;
+      uniform vec2 hull;
+      uniform vec3 uAmb;
+      uniform float strength, uTime;
+      uniform sampler2D uNrm;
+      void main(){
+        vec2 p=abs(localXZ);
+        p.y=max(0.,p.y-hull.y);
+        float d=length(p)-hull.x;
+        float noise=texture2D(uNrm,waterXZ*.18+vec2(.028,-.043)*uTime).r;
+        float a=d*5.4-uTime*3.2+noise*1.6+sin(waterXZ.x*1.9+uTime)*.23;
+        float crest=smoothstep(.53,1.,cos(a));
+        float light=crest*.32-smoothstep(.38,1.,cos(a+.95))*.15;
+        float fade=smoothstep(-.35,.18,d)*(1.-smoothstep(.35,3.35,d));
+        gl_FragColor=vec4(mix(vec3(.025,.17,.22),vec3(.76,.95,1.),step(0.,light))*uAmb,
+          abs(light)*fade*strength*(.46+.7*noise));
+      }`,
+    transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8
+  }));
+  idle.visible=false; idle.renderOrder=2; scene.add(idle);
+  function ripple(car,size,sp) {
+    const strength = car && !car.swimmer && !car.flying ? sstep(.35,.95,car.wet||0)*(1-sstep(1,5,sp)) : 0;
+    idle.visible=strength>.01;
+    if (!idle.visible) return;
+    const radius=(size?.width||1.6)*.5+.25, half=Math.max(radius,(size?.length||3.2)*.5);
+    idle.material.uniforms.hull.value.set(radius,half-radius);
+    idle.material.uniforms.strength.value=strength;
+    idle.position.set(car.x,seaY+.036,car.z);
+    idle.rotation.y=car.th;
+    idle.scale.set(2*radius+7,1,2*half+7);
+  }
+
   // the rows: position, heading, strength, spread rate (m/s of arm per second of age), age
   const X = new Float32Array(R), Z = new Float32Array(R), SN = new Float32Array(R), CS = new Float32Array(R), S = new Float32Array(R), RT = new Float32Array(R), AG = new Float32Array(R);
   let count = 0, acc = 0, live = false, swimmer = false;
@@ -131,10 +177,11 @@ export function createWake({ scene, seaY, uniforms }) {
   }
 
   return {
-    clear,
+    clear() { clear(); idle.visible=false; },
     count: () => count,
     // once per frame; car: the lapa while it is wet (x, z, th, vf, wet), null to let the rows left behind fade
-    step(dt, car) {
+    step(dt, car, size) {
+      ripple(car,size,car ? Math.max(Math.hypot(car.vx||0,car.vz||0),Math.abs(car.vf||0)) : 0);
       // With no visible foam, age the existing trail but never manufacture
       // new zero-strength rows (or draw a full invisible mesh at rest).
       if (!car && !count) { mesh.visible = false; return; }
