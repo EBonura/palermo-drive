@@ -18,7 +18,19 @@ try {
   await p.waitForFunction(()=>window.__pdMap?.debug().W);
   await p.tap('[data-map=legend]');
   await p.waitForSelector('[data-layer=spisa]',{visible:true});
+  const layers=()=>p.evaluate(()=>Object.fromEntries([...document.querySelectorAll('[data-layer]')].map(el=>[el.dataset.layer,el.getAttribute('aria-pressed')])));
+  assert.deepEqual(await layers(),{spisa:'true',events:'true',tags:'false'});
+  const pins=()=>p.evaluate(()=>__pdMap.debug().pins.map(p=>p.kind));
+  const initial=await pins();
+  assert.ok(initial.includes('event') && initial.includes('spot'));
   await p.tap('[data-layer=spisa]');
+  assert.equal(await p.evaluate(()=>localStorage.getItem('palermoDrive.mapShops')),'0');
+  assert.deepEqual(await pins(),initial);
+  await p.tap('[data-layer=spisa]');
+  await p.tap('[data-layer=events]');
+  assert.deepEqual(await layers(),{spisa:'true',events:'false',tags:'false'});
+  assert.ok(!(await pins()).includes('event'));
+  await p.tap('[data-layer=events]');
   await p.tap('[data-map=legend]');
   const dest=await p.evaluate(()=>{
     const place=game.vendors.all.find(v=>v.id==='food:benny');

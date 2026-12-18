@@ -25,6 +25,7 @@ const CELL = 1000;                     // metres per road/area cell
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const OPEN_SPAN = 6000;               // metres across the shorter side of the map when it opens
 const K_MAX = 1.4;                     // px per metre at full zoom (a street is wide)
+const SHOP_KEY = 'palermoDrive.mapShops';
 const EV_KEY = 'palermoDrive.mapEvents';
 const TAG_KEY = 'palermoDrive.mapTags';   // which of the wall tags the map shows: [SUCA, 800A] (the owner, 8 Dec 2026: an option, the SUCA ones hidden on their own)
 const TAG_K = 0.3;   // map scale (px per metre) from which a tag can be tapped (further out the dots would take the taps meant for the places)
@@ -83,7 +84,8 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   let playersT = 0, W = 0, H = 0, dpr = 1, k = 0.03, vx = 0, vz = 0, kMin = 0.01, shown = false, dirty = false, raf = 0;
   let sel = null, events = [], showEvents = true, evTick = 0, popW = 0, popH = 0, ptrKind = 'mouse';
   try { showEvents = localStorage.getItem(EV_KEY) !== '0'; } catch (e) { /* private mode */ }
-  let showShops = false;
+  let showShops = true;
+  try { showShops = localStorage.getItem(SHOP_KEY) !== '0'; } catch (e) { /* private mode */ }
   let showTags = false;   // off until asked for: 800 of them; SUCA and 800A are one layer (the owner, 9 Dec 2026). The saved value was [SUCA, 800A]: either one on turns the layer on
   try { const v = JSON.parse(localStorage.getItem(TAG_KEY) || '[]'); showTags = v[0] === 1 || v[1] === 1; } catch (e) { /* private mode */ }
   const pins = []; // reused: { x, z, kind: 'spot'|'event', ref }
@@ -345,7 +347,6 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   }
   function buildPins() { // spots first, events over them
     pins.length = 0;
-    if (showShops && inGame()) return;
     for (const s of spots) pins.push({ x: s.x, z: s.z, kind: 'spot', ref: s });
     if (showEvents) for (const e of events) pins.push({ x: e.x, z: e.z, kind: 'event', ref: e });
   }
@@ -401,17 +402,16 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   const things = [];
   function buildThings() {
     things.length = 0;
-    if (showShops && inGame()) {
+    for (const m of (getMarkers && getMarkers()) || []) if (THING.has(m.icon)) things.push({ kind: 'thing', icon: m.icon, x: m.x, z: m.z, name: L[m.icon][li()], sub: '' });
+    for (const t of (getTapes && getTapes()) || []) things.push({ kind: 'thing', icon: 'tape', found: t.found, x: t.x, z: t.z, name: t.found ? t.title : '???', sub: L[t.found ? 'tapeGot' : 'tape'][li()] + ' · ' + (t.found ? t.place : t.quartiere) });
+    // Draw shops last so the bag wins exact ties in pickThing, too.
+    if (showShops) {
       for (const s of SHOPS) {
         const hours = s.night ? (li() ? 'Night' : 'Notte') : s.day ? (li() ? 'Day' : 'Giorno') : '';
         const sub = [hours,...s.items.map(id => GOODS[id].name)].filter(Boolean).join(' · ');
         things.push({kind:'thing', icon:'spisa', x:s.x, z:s.z, name:s.name, sub});
       }
-      // A food hunt, stall or pub often has the very same point.
-      return;
     }
-    for (const m of (getMarkers && getMarkers()) || []) if (THING.has(m.icon)) things.push({ kind: 'thing', icon: m.icon, x: m.x, z: m.z, name: L[m.icon][li()], sub: '' });
-    for (const t of (getTapes && getTapes()) || []) things.push({ kind: 'thing', icon: 'tape', found: t.found, x: t.x, z: t.z, name: t.found ? t.title : '???', sub: L[t.found ? 'tapeGot' : 'tape'][li()] + ' · ' + (t.found ? t.place : t.quartiere) });
   }
   function drawThings() {
     const r = clamp(6.5 + k * 9, 6.5, 10);
@@ -639,12 +639,14 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
   // the legend is the one place to show or hide a layer of the map: a row with a switch for the events and one for the wall tags (SUCA and 800A together)
   function toggleShops(on) {
     showShops = on;
-    closePop(); buildThings(); buildPins(); paintLayers(); mark();
+    try { localStorage.setItem(SHOP_KEY, on ? '1' : '0'); } catch (e) { /* private mode */ }
+    if (!on && sel?.icon === 'spisa') closePop();
+    buildThings(); paintLayers(); mark();
   }
   const LAYERS = [
-    { id:'spisa', get on() { return showShops; }, set: toggleShops, has: () => inGame() && SHOPS.length>0,
-      label: () => li() ? 'Shops only' : 'Sulu putìi', sub: () => String(SHOPS.length) },
-    { id: 'events', get on() { return showEvents && !(showShops && inGame()); }, set: v => toggleEvents(v), has: () => !!events.length, label: () => L.events[li()], sub: () => '' },
+    { id:'spisa', get on() { return showShops; }, set: toggleShops, has: () => SHOPS.length>0,
+      label: () => li() ? 'Shops' : 'Putìi', sub: () => String(SHOPS.length) },
+    { id: 'events', get on() { return showEvents; }, set: v => toggleEvents(v), has: () => !!events.length, label: () => L.events[li()], sub: () => '' },
     { id: 'tags', get on() { return showTags; }, set: v => setTags(v), has: () => true, label: () => L.tags[li()], sub: () => tagCounts().join('/') },
   ];
   function layerIcon(c, id) {   // the same dots as on the map
@@ -686,7 +688,6 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     legEl.hidden = !on; lgBtn.setAttribute('aria-pressed', String(on));
   }
   function toggleEvents(v) {
-    if (showShops) { toggleShops(false); v ??= true; }
     showEvents = v === undefined ? !showEvents : v;
     try { localStorage.setItem(EV_KEY, showEvents ? '1' : '0'); } catch (e) { /* private mode */ }
     if (!showEvents && sel && sel.kind === 'event') closePop();
@@ -697,19 +698,18 @@ export function createStartMap({ host, world, D, spots, quarters, getLang, getCa
     try { const v = JSON.parse(localStorage.getItem(VIEW_KEY) || 'null'); if (!v || ![v.vx, v.vz, v.k].every(Number.isFinite) || v.k <= 0) return false; vx = v.vx; vz = v.vz; k = v.k; return true; } catch (e) { return false; }
   }
   addEventListener('pagehide', () => { if (shown && W) saveView(); });   // a reload with the map open keeps its view too
-  function cycle(dir) { // Tab: next / previous pin in the order spots, events
-    if (showShops && inGame() && things.length) {
-      const i=sel ? things.findIndex(t=>t.x===sel.x && t.z===sel.z) : (dir>0 ? -1 : 0);
-      const next=things[(i+dir+things.length)%things.length];
-      vx=next.x; vz=next.z; k=Math.max(k,.36); clampView(); openPop(next,true);
-      return;
-    }
-    if (!pins.length) return;
+  function cycle(dir) { // Tab through start points, visible events and shops.
+    const shops = things.filter(t => t.icon === 'spisa');
+    const count = pins.length + shops.length;
+    if (!count) return;
     let i = sel ? pins.findIndex(p => p.ref === sel.ref) : -1;
-    i = (i + dir + pins.length) % pins.length;
-    const p = pins[i];
-    vx = p.x; vz = p.z; if (k < 0.08) k = 0.08; clampView();
-    openPop(itemOf(p), true);
+    if (sel?.icon === 'spisa') i = pins.length + shops.findIndex(t => t.x === sel.x && t.z === sel.z);
+    if (i < 0) i = dir > 0 ? -1 : 0;
+    i = (i + dir + count) % count;
+    const shop = i >= pins.length;
+    const next = shop ? shops[i - pins.length] : itemOf(pins[i]);
+    vx = next.x; vz = next.z; k = Math.max(k, shop ? .36 : .08); clampView();
+    openPop(next, true);
   }
   function pan(dx, dz) { vx += dx / k; vz += dz / k; clampView(); mark(); }
 
