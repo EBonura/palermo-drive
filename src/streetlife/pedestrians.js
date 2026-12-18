@@ -1,5 +1,5 @@
 import { streetNow } from '../online/street-clock.js';
-import { streetId, passengerId, roll, PITCH, streetScanner, sampleWalk, walkPath } from './street-walks.js';
+import { streetId, passengerId, roll, PITCH, streetScanner, launchTicks, sampleWalk, walkPath } from './street-walks.js';
 import { walkerGrid } from './walker-grid.js';
 import { fitRaceFan } from './race-verge.js';
 // Pedestrians: 4-direction billboard sprites walking sidewalks, pedestrian streets and piazze. Owned by the pedestrian work.
@@ -946,10 +946,17 @@ export function createPedestrians(env) {
   const farSlots = new Int16Array(CAP), boardedUntil = new Map();
   let farCount = 0;
   let sharing = false, streetTime = 0, streetNight = false, streetDensity = 1;
+  // Upper bound on spawn probability outside the stamped centre. Reject a
+  // losing roll before querying pavement, parked cars, zones and active IDs.
+  const maxFactor=Math.max(1,...GK)*1.95*PITCH*PITCH;
+  const maxDay=Math.max(...profDay)*maxFactor, maxNight=Math.max(...profNight)*maxFactor;
   function sharedSpawn(gx, gz, passenger) {
     const full = N.n >= Math.min(quality.cap+(passenger?2:0),CAP);
     if (full && (!farCount || passenger)) return;
     const id = passenger ? passenger.id : streetId(gx, gz);
+    const chance=roll(id,6);
+    if(!passenger && chance>(streetNight?maxNight:maxDay)*streetDensity &&
+       (gx*PITCH>=AX0+DNX*DC || (gx+1)*PITCH<=AX0 || gz*PITCH>=AZ0+DNZ*DC || (gz+1)*PITCH<=AZ0))return;
     if (!id || streetSlots.has(id) || (boardedUntil.size && boardedUntil.has(id))) return;
     const x = passenger ? gx : (gx + .1 + .8*roll(id,1))*PITCH, z = passenger ? gz : (gz + .1 + .8*roll(id,2))*PITCH;
     if ((cx-x)**2+(cz-z)**2 > (full ? 70**2 : quality.R**2)) return;
@@ -958,7 +965,7 @@ export function createPedestrians(env) {
     const zn = zoneCode(x,z,streetNight);
     const factor = zn===6+SHOREP || zn===lidoZone ? 1.18 : zn<6 ? 1.35 : 1.95;
     const prob = densAt(x,z,streetNight,streetDensity) * (cl===2 ? GK[zn] : cl===3 ? .5 : 1) * factor*PITCH*PITCH;
-    if (!passenger && roll(id,6) >= prob) return;
+    if (!passenger && chance >= prob) return;
     const weights = streetNight ? VWN[zn] : VW[zn];
     let choice = roll(id,7)*(streetNight ? VWNsum[zn] : VWsum[zn]), vi = 0;
     while (vi < weights.length && (choice -= weights[vi]) >= 0) vi++;
@@ -986,6 +993,8 @@ export function createPedestrians(env) {
     const i = addAgent(walkPose.x,walkPose.z,cl,zn,true,walkPose.h,0,vi);
     streetIds[i] = id; streetPaths[i] = path; streetSlots.set(id,i);
     path.night = streetNight;
+    path.strideOffset=roll(id,14);
+    path.airRemainder=0;
     if (stop) {
       path.look = Math.atan2(stop.x-x,stop.z-z);
       path.seat = (stop.k==='bench'||stop.k==='fountain'||stop.k==='monument') && VARIANTS[vi].sit && roll(id,18)<.5;
@@ -1018,7 +1027,7 @@ export function createPedestrians(env) {
     const h = k<1 ? Math.atan2(dx,dz) : stopped && path.look!==undefined ? path.look+(path.seat?Math.PI:0) : walkPose.h;
     THT[i]=h; TH[i]+=clamp(angDiff(h,TH[i]),-6*dt,6*dt);
     V[i]=k<1 ? 3.5 : walkPose.v; ST[i]=V[i]?WALK:IDLE;
-    PH[i]+=V[i]*dt/STRIDE[VAR[i]];
+    PH[i]=k<1 ? PH[i]+V[i]*dt/STRIDE[VAR[i]] : path.strideOffset+walkPose.stride/STRIDE[VAR[i]];
     if ((STEER[i]-=dt)<=0) {
       STEER[i]=.55;
       SHT[i]=inSun(x,z);
@@ -1565,6 +1574,13 @@ export function createPedestrians(env) {
   function seatAgain(i) {
     if (VAR[i] === HEALV) { VAR[i] = WCV; ST[i] = IDLE; TMR[i] = rand(2, 5); V[i] = 0; HOP[i] = 0; }
   }
+  function flightTicks(state) {
+    // Simulation dt is capped at 50 ms. Recover missed flight steps on
+    // slower devices without also advancing by the pre-impact frame time.
+    const now=performance.now(), elapsed=(now-state.airAt)*.001;
+    state.airAt=now;
+    return launchTicks(state,elapsed);
+  }
   function airStep(i,dti) {
     TMR[i] += dti;
     const nx = X[i] + VX[i] * dti, nz = Z[i] + VZ[i] * dti;
@@ -1596,14 +1612,13 @@ export function createPedestrians(env) {
     if (!sharing || kind!=='hit' || !Number.isFinite(vx+vz+vy+x+z+age) ||
         Math.abs(vx)>63.5 || Math.abs(vz)>63.5 || vy<0 || vy>12.5) return false;
     // Catch up only the airborne phase, using short steps even at high latency.
-    const steps=Math.ceil(clamp(age,0,.45)*60);
     const i=streetSlots.get(id);
     if (i===undefined && vy>=4) {
       const b=bathers.find(w=>w.id===id);
       if (!b || b.st>=2 || (b.x-x)**2+(b.z-z)**2>900) return false;
       replayBather(b,vx,vz,vy);
       if (b.water) splash(b.x,b.z,1.6);
-      for(let j=0;j<steps;j++) shoreStep(b,Math.min(age,.45)/steps);
+      for(let j=launchTicks(b,age);j>0 && b.st===2;j--) shoreStep(b,1/60);
       return true;
     }
     if (i===undefined || ST[i]>=FLY || (X[i]-x)**2+(Z[i]-z)**2>900) return false;
@@ -1618,7 +1633,8 @@ export function createPedestrians(env) {
     RD[i]=id&1 ? 1 : -1; ROLL[i]=0; HOP[i]=.05; V[i]=0;
     stimulus('crash',X[i],Z[i],18,i);
     ACC[i]=0;
-    for(let j=0;j<steps;j++) airStep(i,Math.min(age,.45)/steps);
+    streetPaths[i].airRemainder=0; streetPaths[i].airAt=performance.now();
+    for(let j=launchTicks(streetPaths[i],age);j>0 && ST[i]===FLY;j--) airStep(i,1/60);
     return true;
   }
 
@@ -1641,6 +1657,8 @@ export function createPedestrians(env) {
     RD[i] = punch ? (Math.random() < 0.5 ? 1 : -1) : (car.vx * nz - car.vz * nx) >= 0 ? 1 : -1; ROLL[i] = 0; HOP[i] = 0.05; V[i] = 0;
     SLAPPED[i] = punch ? 1 : 0;
     if (sharing && streetIds[i]) {
+      streetPaths[i].airRemainder=0; streetPaths[i].airAt=performance.now();
+      ACT[i]=POSEF[i]=ACC[i]=0;
       // Use the wire impulse here too so rounding cannot change a bounce.
       VX[i] = clamp(Math.round(VX[i]*2),-127,127)/2;
       VZ[i] = clamp(Math.round(VZ[i]*2),-127,127)/2;
@@ -1734,7 +1752,7 @@ export function createPedestrians(env) {
       farCount=0;
       if (N.n>=Math.min(quality.cap,CAP)-32) for(let i=0;i<N.n;i++)
         if (ST[i]<DODGE && (X[i]-cx)**2+(Z[i]-cz)**2>94**2) farSlots[farCount++]=i;
-      scanWalks(cx,cz,dt,jumped||switched||!started,sharedSpawn);
+      scanWalks(cx,cz,dt,jumped||switched||!started,sharedSpawn,R);
       stats.target = N.n;
     } else {
     if (purgeT > 0) {
@@ -1783,11 +1801,11 @@ export function createPedestrians(env) {
     for (let i = 0; i < N.n; i++) {
       AGE[i] += dt;
       if (LEAVE[i] >= 0) { LEAVE[i] -= dt / 1.4; if (LEAVE[i] <= 0) AGE[i] = -999; }
-      let st = ST[i], every = 0;
+      let st = ST[i], every = 0, visible = true;
       // how often this one is stepped: see "what the camera can see". What it walks in the frames left out it walks in the next one
       if (st < DODGE && !seeAll) {
         const qx = X[i] - cx, qz = Z[i] - cz, q2 = qx * qx + qz * qz;
-        if (q2 > RATE_NEAR2) every = inWedge(X[i], Y[i], Z[i]) ? (q2 < RATE_MID2 ? 0 : q2 < RATE_FAR2 ? 0.03 : 0.06) : (q2 < RATE_MID2 ? 0.05 : 0.12);
+        if (q2 > RATE_NEAR2) every = (visible=inWedge(X[i], Y[i], Z[i])) ? (q2 < RATE_MID2 ? 0 : q2 < RATE_FAR2 ? 0.03 : 0.06) : (q2 < RATE_MID2 ? 0.05 : 0.12);
       }
       if ((ACC[i] += dt) < every) continue;
       const dti = Math.min(ACC[i], 0.25); ACC[i] = 0;
@@ -1873,7 +1891,9 @@ export function createPedestrians(env) {
           }
         }
       } else if (st === FLY) {
-        airStep(i,dti);
+        if(sharing && streetPaths[i]){
+          for(let j=flightTicks(streetPaths[i]);j>0 && ST[i]===FLY;j--) airStep(i,1/60);
+        } else airStep(i,dti);
       } else if (st === LIE) {
         TMR[i] -= dti; const k = Math.exp(-5 * dti); VX[i] *= k; VZ[i] *= k;
         const nx = x + VX[i] * dti, nz = z + VZ[i] * dti; if (cell(nx, nz)) { X[i] = nx; Z[i] = nz; }
@@ -1886,8 +1906,14 @@ export function createPedestrians(env) {
 
       // ground height, eased so stepping onto a curb isn't a pop. Every other frame is plenty for the height (tile-aware groundY is the dearest call here), and someone standing still only looks now and then, for a tile that comes in under them
       if (V[i] > 0.02 || st >= DODGE ? every > 0 || ((i + frameNo) & 1) === 0 : ((i + frameNo) & 15) === 0) {
-        const ty = groundY(X[i], Z[i]) + (raisedMask(X[i], Z[i]) ? CURB : 0);
-        Y[i] += (ty - Y[i]) * Math.min(1, 28 * dti);
+        // Keep walking and collisions active behind the camera, but only
+        // query the ground for a distant walker when visible again.
+        if(path && !visible) path.heightDirty=true;
+        else {
+          const ty = groundY(X[i], Z[i]) + (raisedMask(X[i], Z[i]) ? CURB : 0);
+          if(path?.heightDirty){Y[i]=ty;path.heightDirty=false;}
+          else Y[i] += (ty - Y[i]) * Math.min(1, 28 * dti);
+        }
       }
       // sun shading eases to its target
       SHC[i] += (SHT[i] - SHC[i]) * Math.min(1, 4 * dti);
@@ -1914,6 +1940,10 @@ export function createPedestrians(env) {
       if (!inWedge(x, Y[i] + HOP[i], z)) continue;
       const dxc = cpx - x, dzc = cpz - z, dist = hyp2(dxc, dzc) || 1;
       if (dist > fadeStart) continue;   // (faded out)
+      if (streetPaths[i]?.heightDirty) {
+        Y[i]=groundY(x,z)+(raisedMask(x,z)?CURB:0);
+        streetPaths[i].heightDirty=false;
+      }
       pos[w * 3] = x; pos[w * 3 + 1] = Y[i] + HOP[i]; pos[w * 3 + 2] = z;
       let dir, pose;
       if (st >= FLY) { dir = 0; pose = st === FLY ? 1 : 0; }
@@ -2561,6 +2591,7 @@ export function createPedestrians(env) {
     }
   }
   function replayBather(b,vx,vz,vy) {
+    b.airRemainder=0; b.airAt=performance.now();
     b.st=2; b.tmr=0; b.chat=false;
     b.vx=vx; b.vz=vz; b.vy=vy; b.tf=vy/6; b.rd=b.id&1?1:-1; b.roll=0; b.hop=.05;
   }
@@ -2639,7 +2670,9 @@ export function createPedestrians(env) {
         b.tmr += dt; const u = b.tmr / 0.5; b.x += b.vx * dt; b.z += b.vz * dt; b.hop = 4 * 0.42 * Math.min(1, u) * (1 - Math.min(1, u));
         if (u >= 1) { b.hop = 0; b.st = 0; b.vx = b.vz = 0; b.react = -1; b.chk = 0; if (b.water) splash(b.x, b.z, 1.2); }
       } else if (b.st === 2) {          // knocked flying
-        shoreStep(b,dt);
+        if(b.id){
+          for(let j=flightTicks(b);j>0 && b.st===2;j--) shoreStep(b,1/60);
+        } else shoreStep(b,dt);
       } else if (b.st === 3) {          // floating (or lying) on its side
         b.tmr -= dt; const kk = Math.exp(-5 * dt); b.vx *= kk; b.vz *= kk; const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt; if (flyOk(nx, nz)) { b.x = nx; b.z = nz; }
         if (b.tmr <= 0) { b.st = 4; b.tmr = 0; }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { passengerId, streetId, walkPath, sampleWalk, roll } from '../../src/streetlife/street-walks.js';
+import { launchTicks, streetScanner, passengerId, streetId, walkPath, sampleWalk, roll } from '../../src/streetlife/street-walks.js';
 import { sharedDye } from '../../src/streetlife/crowd-wardrobe.js';
 
 const ids=new Set();
@@ -38,3 +38,27 @@ exit.exitAt=1730000000;
 assert.equal(sampleWalk(exit,exit.exitAt-.2,pose).distance,0);
 assert.equal(sampleWalk(exit,exit.exitAt+.5,pose).distance,exit.speed*.5);
 assert.equal(sampleWalk(exit,exit.exitAt+100,pose).distance,exit.speed*exit.travel);
+
+for(const rate of [5,12,30,60,90,120]){
+  const state={};
+  let ticks=launchTicks(state,.125);
+  for(let i=0;i<2*rate;i++)ticks+=launchTicks(state,1/rate);
+  assert.equal(ticks,127);
+  assert.equal(launchTicks(state,1/120),1);
+  assert.equal(launchTicks(state,3600),27);
+}
+for(const [x,z] of [[-1661,-3267],[2024,2878],[-.01,.01]]){
+  const visits=radius=>{
+    const scan=streetScanner(), inside=new Set();
+    for(let i=0;i<121;i++)scan(x,z,0,i===0,(a,b)=>{
+      const id=streetId(a,b);
+      const px=(a+.1+.8*roll(id,1))*2.5,pz=(b+.1+.8*roll(id,2))*2.5;
+      if((x-px)**2+(z-pz)**2<=120**2)inside.add(id);
+    },radius);
+    return inside;
+  };
+  const all=visits(Infinity);
+  assert(all.size>7000);
+  assert.deepEqual(visits(120),all);
+}
+console.log('Shared flight steps at 5–120 FPS, replay offsets and full street scan coverage passed');

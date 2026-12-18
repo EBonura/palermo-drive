@@ -43,6 +43,8 @@ export function sampleWalk(route,t,out){
   out.x=route.x+route.dx*d; out.z=route.z+route.dz*d;
   out.h=route.h+(back?Math.PI:0); out.v=idle?0:route.speed;
   out.distance=d;
+  // Animation phase follows distance along the same trip on both phones.
+  out.stride=(idle?2*route.travel:time)*route.speed;
   return out;
 }
 
@@ -53,7 +55,7 @@ for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++)offsets.push([i,j]);
 offsets.sort(([x,z],[a,b])=>x*x+z*z-a*a-b*b);
 export function streetScanner(){
   let cursor=0,remaining=0, ix=0,iz=0;
-  return (x,z,dt,jump,visit)=>{
+  return (x,z,dt,jump,visit,radius=Infinity)=>{
     remaining-=dt;
     if(jump || cursor===offsets.length && (remaining<=0 || Math.floor(x/25)!==ix || Math.floor(z/25)!==iz)) cursor=0;
     if(cursor===offsets.length)return;
@@ -61,8 +63,23 @@ export function streetScanner(){
     const end=performance.now()+(jump?4:.3);
     while(cursor<offsets.length){
       const p=offsets[cursor++], a=(ix+p[0])*10,b=(iz+p[1])*10;
+      // The ten lattice samples on each axis are inside this 25 m block.
+      // Use the current camera, not the stale centre of an incremental scan.
+      const dx=Math.max(0,Math.abs(x-a*PITCH-12.5)-12.5);
+      const dz=Math.max(0,Math.abs(z-b*PITCH-12.5)-12.5);
+      if(dx*dx+dz*dz>radius*radius)continue;
       for(let i=a;i<a+10;i++)for(let j=b;j<b+10;j++)visit(i,j);
       if(performance.now()>end)break;
     }
   };
+}
+
+
+// Advance a shared launch in identical 60 Hz steps, including the initial
+// network catch-up. Retain sub-tick time and cap the work after a long stall.
+export function launchTicks(state,dt){
+  const ticks=(state.airRemainder||0)+Math.max(0,Math.min(.45,dt))*60;
+  const whole=Math.floor(ticks+1e-8);
+  state.airRemainder=ticks-whole;
+  return whole;
 }
