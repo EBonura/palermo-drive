@@ -141,8 +141,10 @@ export function nearbyShop(all,vehicles,x,z,night,stopApe,level,hour) {
     if (d<49 && d<limit && (!level || level(v))) { ape=v; limit=d; }
   }
   if (ape) {
-    if (besideSeller(ape,x,z)) stopApe?.(ape);
-    return {...mobile[ape.name],x:ape.x,z:ape.z,mobile:true};
+    // A shared route stops on its own timetable. Opening a local cart
+    // snapshots the offer, so checkout still works after departure.
+    if (ape.vendorId === undefined && besideSeller(ape,x,z)) stopApe?.(ape);
+    return {...mobile[ape.name],x:ape.x,z:ape.z,mobile:true,vendorId:ape.vendorId};
   }
   return best;
 }

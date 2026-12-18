@@ -27,6 +27,7 @@ import { townAt } from '../city/districts.js';
 import { createGuide } from '../guide/route-guide.js';
 import { areaAt } from '../city/danger.js';
 import { createAppearance, APP } from './appearance.js';
+import { TAKEN, LAUNCH, vendorEvents } from './vendor-events.js';
 import * as slapWire from './slap-wire.js';   // the CAFUḌḌA between players
 import { createBump, HIT as HIT_TYPE } from './bump.js';   // other players' cars bump ours (docs/ONLINE.md)
 import { sfx } from '../audio/sfx.js';
@@ -137,13 +138,15 @@ export function createOnline(env) {
   // while the allowance is nearly whole and leaves the rest for what cannot. With six players in a street the looks alone went over it, 18 dropped in a minute, and some never arrived.
   const TO_PER_S = 2, TO_BURST = 6, TO_KEEP = 4;
   const toLeft = { n: TO_BURST, t: performance.now() };
-  function direct(id, bytes, spare = false) {
+  function direct(id, bytes, reserve = 0) {
     if (!others.has(id)) return false;
     const now = performance.now(); toLeft.n = Math.min(TO_BURST, toLeft.n + (now - toLeft.t) * TO_PER_S / 1000); toLeft.t = now;
-    if (spare && toLeft.n < TO_KEEP + 1) return false;
+    if (reserve && toLeft.n < reserve + 1) return false;
     if (!tx(toFrame(id, bytes))) return false;
     toLeft.n = Math.max(0, toLeft.n - 1); return true;
   }
+  const vendorReceive = env.traffic && vendorEvents(env.traffic, others, car,
+    (h, bytes) => direct(h, bytes, 2), () => ready && game.state === 'play');
   const bumpOn = params.get('bump') !== 'off';   // ?bump=off: cars of other players are only drawn (tests)
   const bump = createBump({ send: (id, bytes) => direct(id, bytes), crunch: k => sfx('crunch', k), feel: k => vehicle.camFx({ trauma: 0.3 + 0.6 * k, kick: 0.3 + 0.7 * k, hop: 0.4 + 1.4 * k }), hit: id => autoList(id, true) });
   // everything about the others goes when the link does: a car on the street whose player the relay can no longer vouch for is a ghost
@@ -291,7 +294,7 @@ export function createOnline(env) {
   // ---------- incoming (untrusted) ----------
   // a player drawn with everything we know of them: the paint of a custom finish and the Autista that came by direct message (src/online/appearance.js)
   const redraw = p => { const r = rm.remotes.get(p.handle) || (p.shown ? rm.ensure(p.handle) : null); if (r) rm.setInfo(r, p.name || 'Player', p.paint && VEHICLES.some(v => v.id === p.vehicle) ? p.paint : p.livery, p.vehicle, p.parts, p.look || null); };
-  const appearance = createAppearance({ others, car, send: (h, b) => direct(h, b, true), show: redraw });
+  const appearance = createAppearance({ others, car, send: (h, b) => direct(h, b, TO_KEEP), show: redraw });
   const newPlayer = handle => ({ handle, name: '', vehicle: 'calessino', livery: 0, lastRx: performance.now(), x: NaN, z: NaN, tokens: RATE_BURST, tokT: performance.now(), shown: false, held: undefined, far: false, near: false, fts: -1, infoKey: '', infoAt: -1e9 });
   function admit(p, now) {   // token bucket per player
     p.tokens = Math.min(RATE_BURST, p.tokens + (now - p.tokT) * RATE_PER_S / 1000); p.tokT = now;
@@ -352,6 +355,7 @@ export function createOnline(env) {
     if (!admit(p, now)) { stats.rxDropped++; return; }
     if (f.type === IN.STATE) { stats.states++; onState(p, f.s, now); }
     else if (f.type === IN.SAY) onSay(p, f.phrase, now);
+    else if (f.direct[0] === TAKEN || f.direct[0] === LAUNCH) { if (!vendorReceive?.(p, f.direct, now)) stats.rxDropped++; }
     else if (f.direct[0] === slapWire.SLAP) onSlap(p, f.direct, now);
     else if (f.direct[0] === HIT_TYPE) bump.receive(car, rm.remotes.get(p.handle), f.direct, now);
     else if (f.direct[0] === APP.LOOK || f.direct[0] === APP.PAINT) { if (!appearance.receive(p, f.direct)) stats.rxDropped++; }   // a player's own Autista and paint

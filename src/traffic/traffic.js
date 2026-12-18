@@ -42,6 +42,8 @@ import { createPolice, createBeacons } from '../police/police.js';   // wanted s
 import { FOOT } from '../player/player-footprint.js';                    // the player's collision circles (car.foot: the lorry has four)
 import { createGags } from './gags.js';                         // lookouts, the team bus, double-parking quarrels
 import { createCarrozze } from './carrozze.js';                 // the tourist carrozze: their loop, coachman and passengers
+import { vendorNow } from '../online/vendor-clock.js';
+import { vendorSchedule } from './vendor-schedule.js';
 import { createVendors } from './vendors.js';                   // the Apes and carrozze that call out now and then
 import { SURF } from '../vehicles/surface.js';
 import { rearLenses, drawStops } from './brake-lights.js';
@@ -510,17 +512,29 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   }
   // the eleven two-wheelers in the lottery: on the roads all of them (the vespa gave up 6 of its 21, the monopattino 8 of its 28), in the pedestrian streets the bicycles and the electric scooters
   const TW_ROAD = [...twW('scooter', 1), ...twW('motorcycle', 1), ...twW('bicycle', 1), ...twW('e-scooter', 2)], TW_PED = [...twW('bicycle', 0.5), ...twW('e-scooter', 0.7)];
+  // Vendors have a global timetable. Only nearby ones occupy traffic slots.
+  // A stable id also fixes passenger selection, independently of spawn order.
+  const sellers = vendorSchedule((vendorId,name) => {
+    const ty = TYPES[name];
+    const v = { vendorId, name, ty, id: 1000000 + vendorId,
+      col: ty.colObjs[(vendorId * 7 + Math.floor(vendorId / 3)) % ty.colObjs.length][0],
+      route: [], t: 0, ex: 0, ez: 0, rv: 0, yaw: 0, roll: 0, age: 0,
+      honkAt: -1, jamT: 0, stuck: 0, wait: 0 };
+    counts[name] = (counts[name] || 0) + 1;
+    vs.push(v);
+    return v;
+  });
   function chooseType(e) {
     const c = counts;
     const room = k => (c[k] || 0) < CAPS[k];
     if (e.ped) {
       if (e.transit) return pickW([['apePick', 2], ['van', 1], ['vespa', 2]]);
-      return pickW([['apeCrate', 2], ['apeFrutta', 2], ['apePick', 2], ['van', 3], ['apeFood', 1.3], ['apeSfincione', 1.3], ['vespa', 2], ['monopattino', MONOPATTINO_PED_STREET], ['bummularu', 0.6], ['apeBummuli', 0.8], ...TW_PED]);
+      return pickW([['apeCrate', 2], ['apePick', 2], ['van', 3], ['vespa', 2], ['monopattino', MONOPATTINO_PED_STREET], ['bummularu', 0.6], ['apeBummuli', 0.8], ...TW_PED]);
     }
     if (e.fast) return pickW([['panda', 12], ['punto', 11], ['smart', 3], ['taxi', 4], ['van', 4], ['city-micro', 4], ['modern-hatch', 9], ['compact-suv', 6], ['station-wagon', 5], ['urban-coupe', 4], ['delivery-minivan', 4]]);
     const near = nearSite(NX[e.a], NZ[e.a]);
     const opts = [['panda', 12], ['punto', 11], ['smart', 6], ['taxi', 5], ['van', e.w >= 3.5 ? 4 : 0], ['city-micro', 6], ['modern-hatch', 9], ['compact-suv', 5], ['station-wagon', 4], ['urban-coupe', 3], ['delivery-minivan', e.w >= 3.5 ? 3 : 0], ['vespa', 10], ['vespaB', 5], ['monopattino', MONOPATTINO_ROAD], ...TW_ROAD,
-      ['apePick', 2.2], ['apeCrate', 1.4], ['apeFrutta', 1.6], ['apeFood', 1.1], ['apeSfincione', 1.1], ['bummularu', 1.4], ['bummularuB', 0.9], ['apeBummuli', 1.2]];   // the carrozze are not here: they run their own loop (tourPlan below)
+      ['apePick', 2.2], ['apeCrate', 1.4], ['bummularu', 1.4], ['bummularuB', 0.9], ['apeBummuli', 1.2]];   // the carrozze are not here: they run their own loop (tourPlan below)
     return pickW(opts);
   }
   function inView(x, y, z, r) { fs.center.set(x, y, z); fs.radius = r; return frustum.intersectsSphere(fs); }
@@ -1129,6 +1143,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
 
   function integrate(v, dt, slot, damp) {
     if (v.fly) { stepFly(v, dt); return; }
+    if (v.vendorId !== undefined && !(v.pinT > 0)) return;
     if (v.pinT > 0) { v.pinT -= dt; v.v = 0; v.acc = 0; v.stuck = 0; return; }   // ringed by the crowd of A Boccia (src/boccia.js)
     if (v.cop && v.cop.mode === 'direct') {
       const x=v.x, z=v.z;
@@ -1207,7 +1222,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const v = vs[i];
       PX[i] = v.x; PZ[i] = v.z;
       forward.set(i, v.h);
-      if (v.fly || v.pav || (v.cop && v.cop.mode === 'direct')) continue;   // (a rider on the pavement is in nobody's way on the road)
+      if (v.vendorId !== undefined || v.fly || v.pav || (v.cop && v.cop.mode === 'direct')) continue;   // (a rider on the pavement is in nobody's way on the road)
       const e = v.route[0];
       if (!e.veh.length) touchedEdges.push(e);
       e.veh.push(v);
@@ -1295,11 +1310,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     indexed = vs.length >= GRID_MIN;
     if (indexed) drivers.update(vs);
     // the driver of a vehicle far away or out of view thinks at half the rate (it goes on moving on its last decision): nobody can see the difference, and this is most of the cost of the traffic
-    for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (!v.fly && !(v.cop && v.cop.mode === 'direct')) { if (!v.lazy) control(v, dt, i); else if ((v.id + stepN) & 1) control(v, dt * 2, i); } }
+    for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (v.vendorId === undefined && !v.fly && !(v.cop && v.cop.mode === 'direct')) { if (!v.lazy) control(v, dt, i); else if ((v.id + stepN) & 1) control(v, dt * 2, i); } }
     const damp = Math.exp(-4 * dt);
     for (let i = 0; i < vs.length; i++) integrate(vs[i], dt, i, damp);
     if (peds) for (let i = 0; i < vs.length; i++) if (vs[i].ty.scooter && !vs[i].noRider && !(vs[i].rid > 0)) giveRider(vs[i]);   // (retried while the riders' places are full)
-    for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (!v.fly && (!v.lazy || ((v.id + stepN) & 1))) bumpParked(v, i); }
+    for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (v.vendorId === undefined && !v.fly && (!v.lazy || ((v.id + stepN) & 1))) bumpParked(v, i); }
     if (stepN % 15 === 0) unjam();
   }
   // Deadlock: follow who each standing vehicle waits for (the leader it brakes for, else the one it gives way to at the junction). When that comes back round to
@@ -1363,6 +1378,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   function cull(cx, cz) {
     for (let i = vs.length - 1; i >= 0; i--) {
       const v = vs[i], dx = v.x - cx, dz = v.z - cz, d2 = dx * dx + dz * dz;
+      if (v.vendorId !== undefined) {
+        if (!v.vendorInRange) removeAt(i);
+        continue;
+      }
       const keep = (v.cop && v.cop.keep) || (v.lifeEnd && d2 < 360 * 360) || (v.roam && d2 < 330 * 330);   // police in a chase stay however far they are; the team bus tours the city, the knife-grinder is heard from a few streets away
       let kill = (!keep && d2 > R_DESPAWN * R_DESPAWN) || v.route[0].dead;
       const lat = Math.abs((v.x - NX[v.route[0].a]) * v.route[0].rx + (v.z - NZ[v.route[0].a]) * v.route[0].rz);
@@ -1428,7 +1447,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const c = forward.cos[i], s = forward.sin[i];
       let seen = true;   // false: only its shadow can show
       const speed = v.fly || v.pinT > 0 ? 0 : v.v - (v.rv || 0);
-      const ahead = speed * acc, px = v.x + s * ahead, pz = v.z + c * ahead;
+      const ahead = v.vendorId === undefined ? speed * acc : 0, px = v.x + s * ahead, pz = v.z + c * ahead;
       const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN, py = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0);
       if (cull) {
         const view = trafficView(dFr.planes, reach, px, py + 2, pz, v.ty.drawRadius,
@@ -1555,6 +1574,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     inv.copy(cam.matrixWorld).invert();
     fm.multiplyMatrices(cam.projectionMatrix, inv); frustum.setFromProjectionMatrix(fm);
     const cx = cam.position.x, cz = cam.position.z;
+    sellers.update(cx, cz, vendorNow());
     acc += Math.min(dt, 0.1);
     if (acc >= STEP) markLazy(cx, cz, cam.position.y);
     while (acc >= STEP) { acc -= STEP; stepAll(STEP); }
@@ -1593,8 +1613,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
 
   // ---------- yeet: a hit vehicle is launched, tumbles, bounces, slides, rights itself ----------
   const GRAV = 9.81;
-  function launch(v, vx, vz, vy, chain, tame = 1) {   // tame < 1: a heavy vehicle (bus) rocks over rather than tumbling
+  function launch(v, vx, vz, vy, chain, tame = 1, remote = false) {   // tame < 1: a heavy vehicle (bus) rocks over rather than tumbling
     const sg = () => Math.random() < 0.5 ? -1 : 1;
+    if (v.vendorId !== undefined && !remote) api.onVendorEvent?.(v,'launch',vx,vz,vy);
     v.fly = { vx, vz, vy, y: 0.15, yaw: sg() * (2 + Math.random() * 4) * tame, sp: (Math.random() - 0.5) * 7 * tame, sr: sg() * (3 + Math.random() * 6) * tame,
       bounces: 0, phase: 0, t: 0, chain, hit: new Set() };
     v.v = 0; v.dwell = 0; v.filtO = null; v.stopT = 0; v.latT = 0; v.ot = null; v.rv = 0;
@@ -1725,6 +1746,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       f.y = 0.45 * Math.sin(u * Math.PI);
       if (u >= 1) {
         v.fly = null; v.roll = 0; v.pitch = 0; v.v = 0; v.stopT = 0.4; v.stuck = 0; v.honkAt = time + 0.3;
+        if (v.vendorId !== undefined) return;
         const e0 = v.route[0], lat = Math.abs((v.x - NX[e0.a]) * e0.rx + (v.z - NZ[e0.a]) * e0.rz);
         if (lat > 6) v.hide = true; // too far off the road: goes away once nobody is looking
       }
@@ -1938,6 +1960,18 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const ty = TYPES[model === 'carrozzaTour' ? 'carrozza' : model];
       return { model, length: ty?.L, width: ty?.W, line: (model === 'bus' || model === 'busOld') ? ROWS[0] : undefined, geometry: MODELS[model], material: MAT, extras };
     },
+    receiveVendorEvent(id,kind,x,z,vx,vz,vy) {
+      const v = sellers.get(id);
+      if (!v || v.dead || v.fly || !Number.isFinite(x+z) || (x-v.x)**2+(z-v.z)**2 > 20**2) return false;
+      if (kind === 'taken') {
+        const i = vs.indexOf(v);
+        if (i < 0) return false;
+        sellers.taken(id,vendorNow());
+        removeAt(i);
+      } else if (kind === 'launch' && Number.isFinite(vx+vz+vy)) launch(v,vx,vz,vy,0,1,true);
+      else return false;
+      return true;
+    },
     takeVehicle(v) {
       const i = vs.indexOf(v); if (i < 0 || v.dead || v.fly || !MODELS[v.ty.model]) return null;
       const model = v.ty.model, extras = [];
@@ -1951,6 +1985,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       // taking a patrol's car brings the police (at least three sirens); taking a picciotto's scooter counts with his quarter, not with them
       if (v.cop && v.cop.mob) dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind: 'steal', amt: 8 } }));
       else if (v.cop || model === 'polizia' || model === 'carab' || model === 'apePol') police.chaos('steal');
+      if (v.vendorId !== undefined) {
+        api.onVendorEvent?.(v,'taken');
+        sellers.taken(v.vendorId,vendorNow());
+      }
       removeAt(i);
       return stolen;
     },

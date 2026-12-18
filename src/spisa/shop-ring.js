@@ -16,6 +16,8 @@ export function createShopRing(makeBeacon) {
     } else for(const v of nearby) {
       if(offer && !v.mobile) continue;
       const pos=v.vehicle || v;
+      // Keep the marker on the seller named by the prompt when vans cross.
+      if (offer?.vendorId !== undefined && pos.vendorId !== offer.vendorId) continue;
       consider(pos.x,pos.z);
       if(v.door) consider(...v.door);
     }

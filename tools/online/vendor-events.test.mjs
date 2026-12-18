@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { TAKEN, LAUNCH, vendorFrame, vendorEvents } from '../../src/online/vendor-events.js';
+import { parseFrame, toFrame, IN } from '../../src/online/wire.js';
+
+const player = { x:0, z:0 }, v = { vendorId:592, x:2, z:0 };
+const sent = [], got = [], now = performance.now();
+const peers = new Map([9,2,7,4,1,200].map(h=>[h,{handle:h, x:h, z:0, shown:true, lastRx:now}]));
+const traffic = {receiveVendorEvent(...args){ got.push(args); traffic.onVendorEvent(v,'taken'); return true; }};
+let active=true;
+const receive=vendorEvents(traffic,peers,player,(id,b)=>sent.push([id,b]),()=>active);
+for(const id of [-1,.1,65535,NaN])assert.equal(vendorFrame(id,'taken'),null);
+for(const xyz of [[30,30,1],[0,0,16.1],[0,NaN,0],[Infinity,1,4]])assert.equal(vendorFrame(0,'launch',...xyz),null);
+const p=peers.get(2), launch=vendorFrame(65534,'launch',-14.25,11,8.5);
+const frame=toFrame(2,launch);frame[0]=IN.TO;
+assert.deepEqual(parseFrame(frame).direct,launch);
+for(const b of [[TAKEN],[TAKEN,255,255],[LAUNCH,0,0,0,0,0],[LAUNCH,0,0,128,128,129],[TAKEN,0,0,0],[44,1,0]])assert.equal(receive(p,Uint8Array.from(b),now),false);
+for(const bad of [{shown:false},{lastRx:now-5100},{x:121},{z:NaN}])assert.equal(receive({...p,...bad},launch,now),false);
+assert.equal(receive(p,launch,now),true);
+assert.equal(receive(p,launch,now+449),false);
+assert.equal(receive(p,vendorFrame(0,'taken'),now+500),true);
+assert.deepEqual(got,[[65534,'launch',2,0,-14.25,11,8.5],[0,'taken',2,0,0,0,0]]);
+active=false;traffic.onVendorEvent(v,'taken');active=true;
+traffic.onVendorEvent({...v,x:25},'taken');
+assert.equal(sent.length,0);
+traffic.onVendorEvent(v,'taken'); traffic.onVendorEvent(v,'taken');
+assert.deepEqual(sent.map(([id])=>id),[2,1,4,7]);
+assert.deepEqual(sent[0][1],Uint8Array.of(TAKEN,80,2));
+console.log('Direct vendor events: protocol, range, rate, proximity, nearest peers and no echo passed.');

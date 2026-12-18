@@ -8,6 +8,7 @@
 //   import { watchVersion } from './version.js';
 //   watchVersion(game, { busy: () => missions.busy(), keys });   // game.state: 'title' | 'play' | 'pause'
 
+import { syncVendorClock } from '../online/vendor-clock.js';
 import { T } from '../core/lang.js';   // one language at a time (src/core/lang.js)
 
 // While the wall is up nothing else hears a key, a tap or a click. These listeners go on the window when this module loads, before the game's own (src/ui/ui.js, src/ui/mobile.js and
@@ -65,8 +66,14 @@ export function watchVersion(game, { busy: missionBusy = () => false, keys = nul
     if (busy || document.visibilityState !== 'visible') return;
     busy = true;
     try {
+      const sent = performance.now();
       const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
-      if (r.ok) { const j = await r.json(); if (j.v && j.v !== cur) { latest = j.v; latestName = j.name || ''; } }
+      if (r.ok) {
+        const elapsed = performance.now() - sent, received = Date.now();
+        const j = await r.json();
+        if (j.v && j.v !== cur) { latest = j.v; latestName = j.name || ''; }
+        if (j.v && !r.redirected) syncVendorClock(r.headers, elapsed, received);
+      }
     } catch { /* offline: try again next time */ }
     busy = false;
   }
