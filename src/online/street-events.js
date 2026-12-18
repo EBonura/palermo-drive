@@ -74,7 +74,7 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
     if(leader(t)!==handle())return null;
     prune(t);
     if(tokens<2)return null;
-    const lanes=traffic?.debug?.lanes?.active;
+    const lanes=traffic?.streetVehicles;
     if(!lanes)return null;
     candidates.length=0;
     for(const v of lanes.values()){

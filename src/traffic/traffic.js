@@ -2063,6 +2063,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const ty = TYPES[model === 'carrozzaTour' ? 'carrozza' : model];
       return { model, length: ty?.L, width: ty?.W, line: (model === 'bus' || model === 'busOld') ? ROWS[0] : undefined, geometry: MODELS[model], material: MAT, extras };
     },
+    streetVehicles: lanes.active,
     applyStreetTiming(id,lagMs,pace) {
       const v=lanes.active.get(id);
       if(!sharing||!v||v.dead||v.fly||v.stranded||v.grinder||!Number.isFinite(lagMs+pace))return false;

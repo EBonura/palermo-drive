@@ -104,7 +104,7 @@ test('timing only rides an existing update to a close peer, never pre-empts hits
   const peer={x:50,z:0,handle:8,shown:true,lastRx:1000};
   const car={x:0,z:0}, calls=[];
   const v={x:4,z:8,streetId:404,inLane:true,lag:125,pace:.6};
-  const traffic={debug:{lanes:{active:new Map([[404,v]])}},applyStreetTiming(...a){calls.push(a);return true;}};
+  const traffic={streetVehicles:new Map([[404,v]]),applyStreetTiming(...a){calls.push(a);return true;}};
   let self=5;
   const e=streetEvents({car,traffic,others:new Map([[1,peer]]),handle:()=>self,active:()=>true,now:()=>1100});
   e.enable(true);e.sent(e.pack(0),0,false);
