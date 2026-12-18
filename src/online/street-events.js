@@ -152,7 +152,18 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
   }
   // A quantised edge centre and a kind/shape check fit in one timing slot.
   // Only append to routine states. Impacts and wrecks have first priority.
-  function pack(t) {
+  function pack(t,early=false) {
+    const b=packPriority(t);
+    // Pursuit samples may fill unused slots only on an already due pose.
+    if(early || !enabled || !others.size || !traffic?.chasing?.() ||
+        (b?.length && (b[0]&15)!==TIMING) || distance(t)>55**2)return b;
+    prune(t);
+    if(tokens<2)return b;
+    const start=b?.length||0;
+    const end=traffic.pursuits.write(traffic.vehicles,car,t,view,start);
+    return end>start?packet.subarray(0,end):b;
+  }
+  function packPriority(t) {
     const b=packActors(t);
     if(!enabled || !breaks.length)return b;
     prune(t);
@@ -203,6 +214,10 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
       for(let i=0;i<b.length;i+=8) {
         const k=b[i]&15, id=data.getUint32(i+1,true), key=actor(k,id);
         if(k===TIMING) {
+          if(b[i]===0x56 && range2(p,car)<=55**2) {
+            traffic?.pursuits?.receive(p,t,data,i,Math.min(.18,2*oneWayMs()/1000));
+            continue;
+          }
           if(b[i]===0x46 && range2(p,car)<=55**2){
             const x=data.getUint16(i+1,true)/16,z=data.getUint16(i+3,true)/16;
             if(replayBreak(x+4096*Math.round((p.x-x)/4096),z+4096*Math.round((p.z-z)/4096),
@@ -253,7 +268,7 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
   }
   return {
     get enabled(){return enabled;}, stats, pack, receive,
-    enable(value){ enabled=announce=!!value; shareRail(enabled?others:null); shareBreaks(enabled?reportBreak:null); breaks.length=0; queue.length=0; fallen.length=0; tokens=5; advanced=-Infinity; nextCorrection=0;repairDue=false; },
+    enable(value){ enabled=announce=!!value; shareRail(enabled?others:null); traffic?.pursuits?.clear(); shareBreaks(enabled?reportBreak:null); breaks.length=0; queue.length=0; fallen.length=0; tokens=5; advanced=-Infinity; nextCorrection=0;repairDue=false; },
     // Stationary players can otherwise wait four seconds to show a slap.
     // Advance at most one regular state per second, inside the normal 10 Hz cap.
     due(t) {

@@ -368,7 +368,7 @@ export function createOnline(env) {
         checkRepairAt = now + KEEP_PARKED;
       }
     }
-    const impacts = streets.pack(now);
+    const impacts = streets.pack(now,early);
     if (early && !impacts?.length) return;
     const f = stateFrame(carState(now), impacts);
     if (tx(f)) {

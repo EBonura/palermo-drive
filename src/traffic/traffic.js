@@ -1,3 +1,4 @@
+import { pursuitFeed } from '../online/pursuit.js';
 import { bindWheelPool, wheelMaterials, wheelbase, steeringAngle } from '../vehicles/wheel-motion.js';
 import { bindCoachPool, coachMaterials } from '../vehicles/horse-motion.js';
 import { streetFinish } from '../vehicles/street-finish.js';
@@ -408,6 +409,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
 
   // ---------- state ----------
   const vs = [];
+  const pursuits = pursuitFeed(TYPES);
   let time = 0, nextCand = 0, candCum = [], candEdges = [], candX = 1e9, candZ = 1e9, frames = 0;
   const frustum = new THREE.Frustum(), fm = new THREE.Matrix4(), fs = new THREE.Sphere(new THREE.Vector3(), 5), inv = new THREE.Matrix4();
   const counts = {};
@@ -1545,15 +1547,16 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     // just written, for the cars the camera sees within OCC_R. Nothing is kept for them: who is aboard is a hash of the vehicle's id. Not on the low tier.
     const occ = OCCUPANTS && cam && peds && peds.occupant ? peds : null, ocx = cam ? cam.position.x : 0, ocz = cam ? cam.position.z : 0;
     if (occ) occ.occupantsBegin(cam);
-    forward.reserve(vs.length);
+    const drawCount = vs.length + pursuits.cars.length;
+    forward.reserve(drawCount);
     let roadSweep = 80;
     if (cull) {
       cam.updateMatrixWorld(); dInv.copy(cam.matrixWorld).invert(); dFm.multiplyMatrices(cam.projectionMatrix, dInv); dFr.setFromProjectionMatrix(dFm);
       shadowReach(dFr.planes, sunDir, reach);
       if (sunDir.y > 0.0625) roadSweep = Math.min(80, 4.5 / sunDir.y);
     }
-    for (let i = 0; i < vs.length; i++) {
-      const v = vs[i];
+    for (let i = 0; i < drawCount; i++) {
+      const v = i < vs.length ? vs[i] : pursuits.cars[i - vs.length];
       forward.set(i, v.h);
       const c = forward.cos[i], s = forward.sin[i];
       let seen = true;   // false: only its shadow can show
@@ -1725,7 +1728,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       while (tries-- > 0 && made > 0) if (trySpawn()) made--;
     }
     if(!sharing) arrotini.update(Math.min(dt, 0.1));   // the knife-grinders: where each one is on his loop, and one that comes within range takes shape on the road (src/traffic/arrotini.js)
-    fx.begin(); police.update(Math.min(dt, 0.1), fx); gags.update(Math.min(dt, 0.1), fx); fx.mark();
+    fx.begin();
+    if (pursuits.cars.length) pursuits.step(performance.now(), dt, fx, groundY);
+    police.update(Math.min(dt, 0.1), fx); gags.update(Math.min(dt, 0.1), fx); fx.mark();
     carrozze.update(Math.min(dt, 0.1)); vendors.update(Math.min(dt, 0.1));
     writeAgents();
   }
@@ -2075,6 +2080,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     drop(v) { const i = vs.indexOf(v); if (i < 0 || v.cop || v.civ || v.fly) return false; removeAt(i); return true; },   // taken off the street at once (src/sciarra/sfida.js: a car standing in a Sciarra ring when it opens); not a police car or a civic offence, they have their own endings
     agents: () => agentsOut,
     spawnNamed: (name, dmin = 25, dmax = 120) => spawnOffscreen(name, dmin, dmax),   // one of a type out of view near the lapa: for the capture and test tools (through the debug handle)
+    pursuits, chasing: () => police.heat() > 0,
     vehicles: vs, vehicleY: baseY, arrotini: arrotini.list, bindClock: arrotini.bindClock,   // src/audio/city-audio.js: the vehicles to hear, and the knife-grinders (each on duty has x, z, h and v, his vehicle once he is near enough to have one); bindClock(game.time): they work the DAY hours, 04:00 to 19:00
     prepareNear(x, z) {   // the player is on foot at (x, z): have the whole model ready for the families close by
       for (const v of vs) { const id = v.ty.model; if (VEHICLE_FAMILIES[id] && !whole[id] && Math.abs(v.x - x) < 25 && Math.abs(v.z - z) < 25) prebake(id, g => { whole[id] ||= finish(id, g); }); }
