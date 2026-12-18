@@ -189,5 +189,9 @@ export function setupMobile({ keys, camState, renderer, camera }) {
   else addEventListener('pointerdown', e => { if (e.pointerType === 'touch') enable(); }, { once: false, capture: true, passive: true });
   // true while the "turn your phone" prompt covers the screen (touch UI on, portrait): src/main.js holds the game while it shows
   const portraitMQ = matchMedia('(orientation: portrait)');
-  return { adopt: buttons => { own = buttons; takeIn(); }, rotatePrompt: () => enabled && !rotate.hidden && portraitMQ.matches };
+  const brakeLabel = drive.querySelector('.p-brake b');
+  let flying = false;
+  const relabel = () => { brakeLabel.textContent = flying ? T('SCINNI', 'DESCEND') : 'FRENO'; };
+  onLang(relabel);
+  return { setFlying(value) { if (flying !== !!value) { flying = !!value; relabel(); } }, adopt: buttons => { own = buttons; takeIn(); }, rotatePrompt: () => enabled && !rotate.hidden && portraitMQ.matches };
 }

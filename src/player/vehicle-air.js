@@ -2,7 +2,7 @@
 //
 // With the upgrade fitted (car.wings) holding Fly (the F key, the VOLA pad on a phone: keys.KeyF) lifts the lapa off whatever it is on and keeps lifting
 // it; the throttle and the steering are the ones of the road (the ground model still moves the ball, grip and walls included), so the lapa banks into its
-// turns and the engine sets the forward speed. Let go and it glides down, faster the faster it flies, so the brake (which slows it) is also the way to come down gently. A lapa that touches down does it softly (a bounce, a
+// turns and the engine sets the forward speed. Let go and it glides down, faster the faster it flies, and brake gives a powered descent. A lapa that touches down does it softly (a bounce, a
 // cloud of dust and a line from the driver, never a crash), on the road, on a bridge deck, on the water (it floats with floats and sinks without: the
 // sea game over is unchanged) or on a roof, where it can drive about until the edge.
 //
@@ -43,10 +43,10 @@ export function createAir({ car, keys, groundY, floorAt, roofAt, detailAt, isWat
     state: A,
     reset() { off(); A.vy = 0; },
     // once per physics step, before the ball moves; base: the height of the wheels now (the ball's surface)
-    step(dt, base) {
+    step(dt, base, descend = false) {
       const fly = !!(keys.KeyF && car.wings);
       if (!car.flying) {
-        if (!fly) return;
+        if (!fly || descend) return;
         car.flying = true; A.y = base; A.vy = 3; A.rest = false;
         onEvent('up'); say('up');
       }
@@ -60,8 +60,8 @@ export function createAir({ car, keys, groundY, floorAt, roofAt, detailAt, isWat
       const roof = rf === rf && A.y > rf - 2.5 && rf > fl;      // over a roof (and not inside the building)
       const floor = roof ? rf : fl;
       // vertical speed: climb while Fly is held (easing off towards the ceiling), else glide
-      const tgt = fly ? CLIMB * (1 - sstep(CEIL - 80, CEIL, A.y)) : -(SINK + 0.1 * Math.sqrt(car.vx * car.vx + car.vz * car.vz));
-      const a = tgt > A.vy ? 22 : 9;
+      const tgt = descend ? (fly ? 0 : -CLIMB) : fly ? CLIMB * (1 - sstep(CEIL - 80, CEIL, A.y)) : -(SINK + 0.1 * Math.sqrt(car.vx * car.vx + car.vz * car.vz));
+      const a = descend || tgt > A.vy ? 22 : 9;
       A.vy += clamp(tgt - A.vy, -a * dt, a * dt);
       A.y += A.vy * dt;
       if (A.y > CEIL) { A.y = CEIL; A.vy = Math.min(A.vy, 0); }

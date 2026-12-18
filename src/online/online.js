@@ -145,6 +145,46 @@ export function createOnline(env) {
     if (!tx(toFrame(id, bytes))) return false;
     toLeft.n = Math.max(0, toLeft.n - 1); return true;
   }
+  // One eight-byte snapshot per nearby watcher per dismount. New watchers
+  // receive it too. The normal vehicle info clears it on re-entry.
+  const PARK = 32;
+  let parkingAt = 0;
+  function shareParking(now) {
+    if (now < parkingAt) return;
+    parkingAt = now + 250;
+    const pos = car.onFoot && env.parkedPose?.();
+    let bytes;
+    for (const p of others.values()) {
+      if (p.parking && p.shown && Math.hypot(p.parking.x-car.x, p.parking.z-car.z) < 180) {
+        if (!p.prop) p.prop = rm.park(p.parking);
+      } else clearProp(p);
+      if (!pos || !p.shown || Math.hypot(p.x-pos.x, p.z-pos.z) > 220) { p.sentParking = null; continue; }
+      // A rolling exit gets one correction when the vehicle comes to rest.
+      if ((p.sentParking === pos && (!p.sentRolling || pos.coast)) || sentInfoKey !== infoKey()) continue;
+      if (!bytes) {
+        const st = vehicle.streetInfo?.(), code = st ? streetCode(st.model) : -1;
+        const x = Math.round(pos.x*2), z = Math.round(pos.z*2);
+        const liv = LIVERIES[VEHICLES[garageId()].id].findIndex(l => l.id === car.livery);
+        bytes = Uint8Array.of(PARK, code >= 0 ? code : garageId(), code >= 0 ? packColor(st.color ?? 0xffffff) : Math.max(0,liv),
+          x,x>>8,z,z>>8,Math.round(pos.th*128/Math.PI));
+      }
+      if (direct(p.handle,bytes,TO_KEEP)) { p.sentParking = pos; p.sentRolling = pos.coast; }
+    }
+  }
+  function clearProp(p) { if (p.prop) { p.prop.dispose(); p.prop = null; } }
+  function parkedIn(p,b) {
+    if (b.length !== 8 || p.vehicle !== 'foot') return;
+    const view = new DataView(b.buffer,b.byteOffset,8);
+    const x = view.getInt16(3,true)/2, z = view.getInt16(5,true)/2;
+    if (Math.hypot(x-car.x,z-car.z)>260) return;
+    const sm = streetModel(b[1]), type = sm ? 'street:'+sm : VEHICLES[b[1]]?.id;
+    if (!type) return;
+    const liv = sm ? unpackColor(b[2]) : p.paint || (LIVERIES[type][b[2]] || LIVERIES[type][0]).id;
+    const parts = sm ? streetParts(sm,p.codes) : partsFromCodes(type,p.codes);
+    clearProp(p);
+    p.parking = { x,z,th:b[7]*Math.PI/128,type,liv,parts };
+    if (p.shown && Math.hypot(x-car.x,z-car.z)<180) p.prop = rm.park(p.parking);
+  }
   const vendorReceive = env.traffic && vendorEvents(env.traffic, others, car,
     (h, bytes) => direct(h, bytes, 2), () => ready && game.state === 'play');
   const bumpOn = params.get('bump') !== 'off';   // ?bump=off: cars of other players are only drawn (tests)
@@ -153,7 +193,7 @@ export function createOnline(env) {
   function forgetAll() {
     sciarra?.dropped();   // my own connection went in the middle of a Sciarra with a player: they see me gone and have the win, so it is a loss here (it counted as their leaving: a win on both sides)
     panel.clear(); wheel.close();
-    for (const p of others.values()) if (p.shown) rm.remove(p.handle);
+    for (const p of others.values()) { clearProp(p); if (p.shown) rm.remove(p.handle); }
     others.clear(); myOffer = null; incoming = null; closeCard(); note(null);
     ready = false; selfHandle = 0; last = null; forceState = false; audience = null; relayVer = 0; rosterLong = false; roster = null; partsAllowed = false; sentParts = null;
   }
@@ -216,7 +256,10 @@ export function createOnline(env) {
     if (!best) return null;
     if (now - slapSent >= slapWire.TX_GAP_MS) {
       const a = Math.atan2(best.pose.x - car.x, best.pose.z - car.z) + (best.type === 'foot' ? 0.8 : 0);   // off the way the hand goes, as the street's people fly; a car just takes the push
-      if (direct(id, slapWire.packSlap(Math.sin(a), Math.cos(a)))) slapSent = now;
+      if (direct(id, slapWire.packSlap(Math.sin(a), Math.cos(a)))) {
+        slapSent = now;
+        if (best.type === 'foot' && sciarra?.can(id)) sciarra.challenge(id);
+      }
     }
     const hy = best.type === 'foot' ? 1.25 : 0.9, to = best.model.root.position, k = best.type === 'foot' ? 0 : slapWire.CAR_HALF / (Math.hypot(to.x - car.x, to.z - car.z) || 1);
     return { x: to.x + (car.x - to.x) * k, y: to.y + hy, z: to.z + (car.z - to.z) * k };
@@ -234,7 +277,8 @@ export function createOnline(env) {
       const name = nameOf(p.handle);
       toast(tr(`${name} ti pusò na timpulata`, `${name} slapped you`),
         tr('Ti vo sciarriari?', 'Want to fight back?'), false, 3500);
-      autoList(p.handle, true);
+      p.slapAt = now;
+      if (car.onFoot) closeList();
     }
   }
   // The relay thins what it forwards by the distance between each receiver and us, so the pace we need is the nearest receiver's. We know only our own set, the players the relay sends us,
@@ -355,6 +399,7 @@ export function createOnline(env) {
     if (!admit(p, now)) { stats.rxDropped++; return; }
     if (f.type === IN.STATE) { stats.states++; onState(p, f.s, now); }
     else if (f.type === IN.SAY) onSay(p, f.phrase, now);
+    else if (f.direct[0] === PARK) parkedIn(p,f.direct);
     else if (f.direct[0] === TAKEN || f.direct[0] === LAUNCH) { if (!vendorReceive?.(p, f.direct, now)) stats.rxDropped++; }
     else if (f.direct[0] === slapWire.SLAP) onSlap(p, f.direct, now);
     else if (f.direct[0] === HIT_TYPE) bump.receive(car, rm.remotes.get(p.handle), f.direct, now);
@@ -375,6 +420,7 @@ export function createOnline(env) {
     if (p.infoKey && now - p.infoAt < INFO_GAP_MS * 0.4) { stats.rxDropped++; return; }   // faster than a real client changes its name
     p.infoKey = key; p.infoAt = now;
     const sm = streetModel(f.info.vehicle), v = VEHICLES[f.info.vehicle] || VEHICLES[0];   // untrusted: an unknown vehicle is the lapa, an unknown livery its first
+    if (f.info.vehicle !== FOOT) { clearProp(p); p.parking = null; }
     p.fight = f.info.vehicle === FOOT ? f.info.livery : 0;   // on foot the livery byte says whether a Sciarra is open, and against whom (src/sciarra/watch.js)
     if (f.info.vehicle === FOOT) { p.vehicle = 'foot'; p.livery = 0; p.parts = {}; }   // on foot: a person (src/online/remotes.js)
     else if (sm) { p.vehicle = 'street:' + sm; p.livery = unpackColor(f.info.livery); p.parts = streetParts(sm, p.codes); }   // a stolen street vehicle, its colour in the livery byte
@@ -385,7 +431,7 @@ export function createOnline(env) {
   function onLeave(handle) {
     const p = others.get(handle); if (!p) return;
     if (p.shown) rm.remove(handle);
-    others.delete(handle); stats.leaves++; ev('leave', { handle });
+    clearProp(p); others.delete(handle); stats.leaves++; ev('leave', { handle });
   }
   function onState(p, s, now) {
     if (p.fts >= 0) { const d = (s.t16 - p.fts) & 0xffff; if (d === 0 || d > 32768) { stats.rxDup++; return; } p.fts += d; } else p.fts = s.t16;   // older than the last one (or the same): dropped
@@ -1028,13 +1074,13 @@ export function createOnline(env) {
     if (!on) { rm.update(dt, now); return; }
     if (now - lastChecked > CHECK_MS) { lastChecked = now; rank(now); }
     if (playing) trackKin(now);
-    sendInfo(now); sendParts(now); sendState(now); sendAway(now);
+    sendInfo(now); sendParts(now); sendState(now); sendAway(now); shareParking(now);
     for (const p of others.values()) {
-      if (now - p.lastRx > FORGET_MS) { if (p.shown) rm.remove(p.handle); others.delete(p.handle); ev('drop', { handle: p.handle, why: 'forgotten' }); }
+      if (now - p.lastRx > FORGET_MS) { if (p.shown) rm.remove(p.handle); clearProp(p); others.delete(p.handle); ev('drop', { handle: p.handle, why: 'forgotten' }); }
       else if (p.shown && now - p.lastRx > staleMs(p)) {
         // quiet for a while (the other page was locked, or in the background): take the car off the street but keep the record, the relay will say when the player is gone
         // and its next state shows it again with the name and livery we already have
-        rm.remove(p.handle); p.shown = false; p.fts = -1;
+        clearProp(p); rm.remove(p.handle); p.shown = false; p.fts = -1;
         ev('drop', { handle: p.handle, why: 'stale' });
       }
     }

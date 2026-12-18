@@ -55,7 +55,15 @@ try {
   const t1 = await bytes(A); console.log(`  Anna, the 1.7 s round one slap: ${t1.tx - t0.tx} frames, ${t1.txBytes - t0.txBytes} bytes up`);
   await sleep(2000);
   const idle0 = await bytes(A); await sleep(1700); const idle1 = await bytes(A); console.log(`  Anna, 1.7 s standing still:        ${idle1.tx - idle0.tx} frames, ${idle1.txBytes - idle0.txBytes} bytes up`);
-  await B.page.keyboard.press('KeyF'); await sleep(2000);   // Bob answers, from where he landed (in the air: only the swing)
+  const accepted = await B.page.evaluate(() => {
+    const card = document.querySelector('.pd-askcard.on .pa-yes')?.closest('.pd-askcard');
+    if (!card || card.querySelector('.pa-no')) return false;
+    return card.classList.contains('open');
+  });
+  ok('One accept action',accepted);
+  if (accepted) await B.page.click('.pd-askcard.on.open .pa-yes');
+  const fighting = P => P.page.evaluate(() => !!window.__p2p.sciarra()?.fight);
+  ok('One tap starts both sides', !!await until(async()=>await fighting(A) && await fighting(B),5000,100));
   for (const s of stops) await s();
   for (const P of [A, B, C]) ok(P.name + ': no page errors', !P.errs.filter(e => !/ERR_|Failed to load/.test(e)).length, P.errs.join(' | ').slice(0, 300));
 } finally { await h.close(); }

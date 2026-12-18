@@ -1212,7 +1212,7 @@ const missions = createMissions({ ...worldEnv, game, vehicle, pedestrians, traff
 const mapPin = createMapPin({ car, traffic, missions, pinRoute, mapRoute, mapMarkers, host: document.getElementById('where') });   // the player's own pin and the way there (Pòrtami ddà on the big map)
 if (window.game) window.game.mapPin = mapPin;
 // Multiplayer goes through one relay (src/online/online.js, docs/ONLINE.md), and nothing connects until the player says yes on its name card. ?p2p=off leaves it out: the game then has no multiplayer UI at all.
-const net = (typeof __PD_ONLINE__ === 'undefined' || __PD_ONLINE__) && params.get('p2p') !== 'off' ? (await import('./online/online.js')).createOnline({ ...worldEnv, getOut: () => { if (!onFoot) { car.vx = car.vz = car.vf = 0; setOnFoot(true); } return onFoot; }, footState: () => ({ jump: footJump, lean: shoved()?.lean || brawl.stunned()?.lean || 0 }), slapped: slappedBy, game, vehicle, mapMarkers, getDrunk: () => drunk, missions, traffic, followRoute, sfida }) : {};
+const net = (typeof __PD_ONLINE__ === 'undefined' || __PD_ONLINE__) && params.get('p2p') !== 'off' ? (await import('./online/online.js')).createOnline({ ...worldEnv, parkedPose: () => lastVehiclePose, getOut: () => { if (!onFoot) { car.vx = car.vz = car.vf = 0; setOnFoot(true); } return onFoot; }, footState: () => ({ jump: footJump, lean: shoved()?.lean || brawl.stunned()?.lean || 0 }), slapped: slappedBy, game, vehicle, mapMarkers, getDrunk: () => drunk, missions, traffic, followRoute, sfida }) : {};
 const playlog = createPlayLog({ game, car, renderer, perf, getName: () => net.statsName?.() || '', getPlayers: () => net.players?.().length || 0, getMissionId: () => missions.state?.ev?.slot?.id, getShadow: () => renderer.shadowMap.enabled ? sun.shadow.mapSize.x : 0, getGfx: () => 'high' });
 const suca = createSuca({ scene, D, skip: ctx.skip, drivable: DRIVABLE, mapMarkers, world, getVolume: () => game.settings.volume ?? 0.8 });
 if (window.game) window.game.suca = suca;
@@ -1538,6 +1538,7 @@ function frame(now) {
   if (probing) probe.world();
   clouds.update(dt); // after dayNight.update (it reads the lights and may thicken the fog inside a cloud) and once the camera is placed (the puffs face it and are sorted from it)
   if (probing) probe.mark();
+  mobile.setFlying(!car.onFoot && car.flying && !vehicle.air.state.rest);
   updateHud(dt);
   minimap.draw(dt);
   if (probing) probe.phase('hud');

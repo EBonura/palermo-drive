@@ -489,5 +489,17 @@ export function createRemotes(env) {
 
   // the players on the street right now, for the big map: [{ id, name, x, z }] (only those we are connected to and have seen)
   const list = () => [...remotes.values()].filter(r => r.shown).map(r => ({ id: r.id, name: r.name, x: r.marker.x, z: r.marker.z }));
-  return { remotes, ensure, remove, setInfo, setFar, addSnap, retire, dropAll, update, say, swing, list };
+  function park({x,z,th,type,liv,parts}) {
+    const m = type.startsWith('street:') ? streetModel(type.slice(7),liv,parts)
+      : vehicle.buildVehicleModel({type,livery:liv,parts});
+    if (!m) return null;
+    m.pose({pitch:0,roll:0,lean:0,steer:0,spin:0,metres:0,t:0,speed:0});
+    if (m.driverMesh) m.driverMesh.visible = false;
+    if (m.driver && m.driver !== m.root) m.driver.visible = false;
+    m.root.position.set(x,groundY(x,z)+(raisedMask(x,z)?CURB:0),z);
+    m.root.rotation.y = th;
+    scene.add(m.root);
+    return { root:m.root, dispose() { scene.remove(m.root); m.dispose(); } };
+  }
+  return { park, remotes, ensure, remove, setInfo, setFar, addSnap, retire, dropAll, update, say, swing, list };
 }

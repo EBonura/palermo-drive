@@ -76,7 +76,12 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
       bt.dataset.act = yes ? 'yes' : 'no'; bt.addEventListener('click', () => { bt.blur(); answer(yes); }); return bt; };
     const bar = document.createElement('div'); bar.className = 'pd-online-bar'; bar.style.cssText = 'position:absolute;left:0;bottom:0;height:3px;background:#e8559a';
     const pa = document.createElement('div'); pa.className = 'pa'; pa.append(mk(tr('Accetta', 'Accept'), true), mk(tr('Un mi va', 'No thanks'), false));
-    card.append(q, z, pa, bar); ask.show(card, q.textContent, TTL_MS);
+    if (o.slap) {
+      q.textContent = tr(o.name + ' · Ti vo sciarriari?', o.name + ' · Fight back?');
+      pa.lastChild.remove();
+      card.append(q, pa, bar);
+    } else card.append(q, z, pa, bar);
+    ask.show(card, q.textContent, TTL_MS, o.slap);
   }
   function answer(yes) {
     const o = incoming; closeCard(); if (!o || o.accepted) return;
@@ -131,6 +136,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
       if (b[2] > PAC_MAX) { to(h, [PVP.NO, b[1], NO_BUSY]); return true; }
       prepLook();   // packed by the time the card is answered, so the LOOK goes before the yes
       incoming = { from: h, id: b[1], name: p.name || 'Player', pac: Math.max(1, b[2]), w: b[3], l: b[4], speed: b[5], until: now + TTL_MS, accepted: false, waitUntil: 0 };
+      incoming.slap = now - (p.slapAt ?? -Infinity) < 1500;
       showCard(incoming); chirp('offer'); return true;
     }
     if (b[0] === PVP.ACC && (b.length === 6 || (b.length === 7 && b[6] === ITEM_VERSION))) {

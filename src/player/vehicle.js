@@ -337,7 +337,7 @@ export function createVehicle(env) {
   const trails = createTrails({ scene });
   const air = createAir({ car, keys, groundY, floorAt: sphere.floorAt, roofAt: (x, z) => world ? world.roofAt(x, z) : NaN, detailAt: (x, z) => world ? world.detailAt(x, z) : 2, isWater: water.isWater, onEvent: (kind, a, b, x, z) => airEvent(kind, a, b, x, z) });
   if (qs.get('drive')) for (const k of qs.get('drive').split(',')) keys[k.length === 1 ? 'Key' + k.toUpperCase() : k] = true;
-  let prevFlying = false;
+  let prevFlying = false, descentHeld = false;
   function physics(dt) {
     ticks++;
     if (frozen || holdSimFlag) return;
@@ -345,7 +345,11 @@ export function createVehicle(env) {
     // One brake for every controller (the owner, 8 Dec 2026: the phone only has FRENO, and that is how the game is played): S, the down arrow, Space, the pad's LT and the phone's
     // FRENO are the same button. Straight or nearly so it brakes (and reverses from a stop); held while turning hard at speed it is the handbrake instead, a drift that keeps the
     // speed (the pad's LT has worked like this since the start, src/ui/gamepad.js). hb and down are decided below, once the speed and the smoothed steering are known.
-    const up = keys.KeyW || keys.ArrowUp, brakeKey = !!(keys.KeyS || keys.ArrowDown || keys.Space);
+    const up = keys.KeyW || keys.ArrowUp, brakeHeld = !!(keys.KeyS || keys.ArrowDown || keys.Space);
+    // A held descent can brake after landing. Reverse needs a fresh press.
+    const airborne = car.flying && !air.state.rest;
+    descentHeld = brakeHeld && (airborne || descentHeld);
+    const brakeKey = brakeHeld && !airborne;
     const left = keys.KeyA || keys.ArrowLeft, right = keys.KeyD || keys.ArrowRight;
     const nosKey = keys.ShiftLeft || keys.ShiftRight;
     const sIn = (left ? 1 : 0) - (right ? 1 : 0);
@@ -390,7 +394,7 @@ export function createVehicle(env) {
 
     // ----- floats and wings (src/player/vehicle-water.js, src/player/vehicle-air.js): how wet we are, and the height while we fly -----
     water.step(dt);
-    if (car.wings || car.flying) air.step(dt, SPHERE ? sphere.state.y : groundY(car.x, car.z) + car.lift);
+    if (car.wings || car.flying) air.step(dt, SPHERE ? sphere.state.y : groundY(car.x, car.z) + car.lift, brakeHeld);
     const wet = car.wet || 0, flying = !!car.flying;
 
     // ----- longitudinal -----
@@ -416,7 +420,7 @@ export function createVehicle(env) {
       }
     } else if (down) {
       if (vf > 0.6) { brakeA = T.brake; car.braking = true; }
-      else if (vf > -T.reverseV) { aDrive = -T.reverseA; car.gear = g = 1; }
+      else if (!descentHeld && vf > -T.reverseV) { aDrive = -T.reverseA; car.gear = g = 1; }
     }
     if (hb) brakeA += T.hbrake * (SPHERE ? 0.45 : 1);   // sphere: the handbrake is mostly a yaw flick and a grip cut, not a brake
     if (car.gripLoss > 0) { aDrive *= 1 - 0.4 * car.gripLoss * T.glk; brakeA *= 1 - 0.5 * car.gripLoss * T.glk; }   // e6: gravel, sand and grass (src/city/world.js drivePlayer) and potholes: the tyres spin and lock before they bite

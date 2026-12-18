@@ -87,7 +87,7 @@ export function createAsk({ id, icon }) {
   for (const ev of ['pd-hud-card', 'pd-online-card']) addEventListener(ev, () => { if (on && opened) open(false); });
   addEventListener('pd-ask-card', e => { if (on && opened && e.detail !== card) open(false); });
   addEventListener('pd-ask-free', () => { if (on && !opened) soon(320); });
-  function show(el, label, ms) {
+  function show(el, label, ms, immediate = false) {
     const c = chips(); if (!c) return;
     if (chip.parentNode !== c) c.appendChild(chip);
     card = el; el.classList.add('pd-askcard'); el.classList.remove('open'); if (el.parentNode !== c.parentNode) c.parentNode.prepend(el);
@@ -98,7 +98,8 @@ export function createAsk({ id, icon }) {
     on = true; opened = false; ready.add(chip); el.classList.add('on'); chip.classList.remove('open'); chip.classList.add('on'); chip.setAttribute('aria-label', label || '');
     if (ms) tm.classList.add('run');
     dispatchEvent(new Event('pd-ask-ring'));   // the menu's card and the Online list, if an outside tap has them counting down, close now to make room (src/ui/ui.js, src/online/online.js)
-    soon(380);   // it rings for a moment, then the card comes out of it
+    if (immediate) { clearTimeout(openT); open(true); }
+    else soon(380);   // it rings for a moment, then the card comes out of it
   }
   function hide() {
     if (!on) return; on = false; opened = false; clearTimeout(openT); ready.delete(chip); chip.classList.remove('on', 'open');
