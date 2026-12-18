@@ -314,6 +314,16 @@ pub fn street_time_frame(now: u64) -> Vec<u8> {
     out
 }
 
+/// Echo the original state tick so only the sender can estimate the RTT.
+pub const T_STREET_SYNC: u8 = 17;
+pub fn street_sync_frame(now: u64, state: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(9);
+    out.push(T_STREET_SYNC);
+    out.extend_from_slice(&now.to_le_bytes()[..6]);
+    out.extend_from_slice(&state[..2]);
+    out
+}
+
 /// Events are ordered by sender priority. Beyond 120m send one vehicle
 /// event at most (low nibble 2 is a pedestrian, high nibble is sequence).
 pub fn street_frame(from: u16, hits: &[u8], distance: f32) -> Option<Vec<u8>> {

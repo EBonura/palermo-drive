@@ -14,7 +14,7 @@ import { PHRASES } from './phrases.js';
 export const PROTOCOL = 3, MAX_FRAME = 96, MAX_BATCH = 16, MAX_BATCH_FRAME = 2 + MAX_BATCH * 22, MAX_SET = 64;   // MAX_FRAME is what the relay may send in one frame, a BATCH aside: it is what a client may send
 export const AUDIENCE_LOW = [Infinity, 0, 50, 100, 150, 250, 350, 600, 1200];   // by band: the distance the nearest holder is at least
 export const OUT = { HELLO: 1, INFO: 2, STATE: 3, SAY: 4, TO: 5, ROSTER: 6, PARTS: 7, STREET_STATE: 8 };   // PARTS [7][code] x n: the Garage parts worn (src/garage/garage.js partCodes) and that we understand [14]; only to a relay that said CAP_PARTS   // ROSTER [6]: who is online (protocol 3, at most every 3 s): the nearest 40, or with [6][1] everybody once the relay has said it takes that (CAPS)
-export const IN = { WELCOME: 1, ENTER: 2, LEAVE: 3, STATE: 4, SAY: 5, TO: 6, ONLINE: 7, BATCH: 8, AUDIENCE: 9, SAY_FAR: 10, ROSTER: 11, CAPS: 12, ROSTER_LONG: 13, PARTS: 14, STREET_TIME: 15, STREET: 16 };   // PARTS [14][handle][code] x n (relay-worker/src/proto.rs T_PARTS): what a player we hold wears, after its ENTER and whenever it changes, only to a game that sent [7]   // SAY_FAR [10][handle][phrase][info]: a phrase from a player within 1 km that we do not hold (relay-worker/src/proto.rs)
+export const IN = { WELCOME: 1, ENTER: 2, LEAVE: 3, STATE: 4, SAY: 5, TO: 6, ONLINE: 7, BATCH: 8, AUDIENCE: 9, SAY_FAR: 10, ROSTER: 11, CAPS: 12, ROSTER_LONG: 13, PARTS: 14, STREET_TIME: 15, STREET: 16, STREET_SYNC: 17 };   // PARTS [14][handle][code] x n (relay-worker/src/proto.rs T_PARTS): what a player we hold wears, after its ENTER and whenever it changes, only to a game that sent [7]   // SAY_FAR [10][handle][phrase][info]: a phrase from a player within 1 km that we do not hold (relay-worker/src/proto.rs)
 export const MAX_NAME_BYTES = 64, MAX_NAME_RUNES = 16;
 export const ROSTER_MAX = 40, ROSTER_GRID = 50, MAX_ROSTER_FRAME = 4 + ROSTER_MAX * (6 + 3 + 64);   // the list of everybody online: positions in 50 m squares (relay-worker/src/proto.rs T_ROSTER)
 // The long form (owner, 1 Dec 2026): everybody, up to the relay's capacity of 300, behind a two byte count: [13][online u16][n u16] then the same entries. Never asked of a relay that did not send CAPS with CAP_ROSTER_LONG
@@ -97,6 +97,7 @@ export function readInfo(b, o) {
   return { vehicle: b[o], livery: b[o + 1], name: cleanName(new TextDecoder().decode(b.subarray(o + 3))) };
 }
 const u16 = (b, o) => b[o] | (b[o + 1] << 8);
+const epochMs = b => u16(b,1) + 65536*u16(b,3) + 4294967296*u16(b,5);
 
 // One frame from the relay as { type, ... }, or null if it is not one a real relay sends: wrong type, wrong length, handle 0, a phrase index we do not have, a state out of range.
 export function parseFrame(data) {
@@ -146,7 +147,8 @@ export function parseFrame(data) {
     case IN.STREET:
       if (b.length < 11 || b.length > 35 || (b.length - 3) % 8 || !u16(b, 1)) return null;
       return { type: IN.STREET, handle: u16(b, 1), street: b.subarray(3) };
-    case IN.STREET_TIME: return b.length === 7 ? { type: IN.STREET_TIME, ms: u16(b,1) + 65536*u16(b,3) + 4294967296*u16(b,5) } : null;
+    case IN.STREET_TIME: return b.length === 7 ? { type: IN.STREET_TIME, ms: epochMs(b) } : null;
+    case IN.STREET_SYNC: return b.length === 9 ? { type: IN.STREET_SYNC, ms: epochMs(b), t16: u16(b,7) } : null;
     case IN.CAPS: return b.length === 2 ? { type: IN.CAPS, rosterLong: (b[1] & CAP_ROSTER_LONG) !== 0, parts: (b[1] & CAP_PARTS) !== 0, street: !!(b[1] & CAP_STREET) } : null;   // [12][flags]: what the relay answers; bits we do not know are ignored
     case IN.ONLINE: return b.length === 3 ? { type: IN.ONLINE, online: u16(b, 1) } : null;
     default: return null;

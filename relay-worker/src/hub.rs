@@ -57,6 +57,8 @@ pub struct Conn {
     box_t: Vec<u64>,
     last_flush: u64,
     aud_sent: u8,
+    sync_due: u64,
+    sync_last_state: u64,
     street_tx: Bucket,
     street_rx: Bucket,
     all: Bucket,
@@ -87,6 +89,8 @@ impl Conn {
             parts: vec![],
             parts_ok: false,
             street_ok: false,
+            sync_due: 0,
+            sync_last_state: 0,
             street_tx: Bucket::full((4.0, 6.0), now),
             street_rx: Bucket::full((15.0, 30.0), now),
             pos: None,
@@ -598,6 +602,16 @@ impl Hub {
             c.street_ok = true;
             !h.is_empty() && c.street_tx.take(now)
         });
+        // Replies ride the state cadence. Do not wake the room on a timer
+        // or make a sleeping phone send heartbeats. A cold room resamples.
+        if c.street_ok {
+            let first = c.sync_due == 0 || now.saturating_sub(c.sync_last_state) > 15_000;
+            if first || now >= c.sync_due {
+                acts.push(Action::Send(handle, street_sync_frame(now, body)));
+                c.sync_due = now.saturating_add(if first { 3_000 } else { 30_000 });
+            }
+            c.sync_last_state = now;
+        }
         c.pos_dirty |= c.pos != Some((x, z));
         c.pos = Some((x, z));
         let latest = c.last_state.get_or_insert_with(|| Vec::with_capacity(20));
@@ -1537,6 +1551,28 @@ mod tests {
         let late = join3(&mut hub, "late", 0, 1003);
         let join = hub.on_binary(late, &impact(8.0, &[]), 1003);
         assert!(of_type(&join, late, T_STREET).is_empty());
+    }
+
+    #[test]
+    fn sync_echo_is_opt_in_self_only_and_uses_existing_states() {
+        let mut hub = Hub::new(1);
+        let epoch = 1_800_000_000_000;
+        let a = spawn3(&mut hub, "a", 0.0, 0.0, epoch);
+        let b = spawn3(&mut hub, "b", 1.0, 0.0, epoch);
+        assert!(of_type(&hub.on_binary(a, &state(0.0, 0.0), epoch), a, T_STREET_SYNC).is_empty());
+        for (dt, expected) in [(1, true), (3000, false), (3001, true), (15000, false), (30000, false),
+            (33000, false), (33001, true), (48002, true), (51001, false), (51002, true)] {
+            let mut msg = if dt == 1 { impact(0.0, &[]) } else { state(0.0, 0.0) };
+            msg[1..3].copy_from_slice(&[255, 250]);
+            let acts = hub.on_binary(a, &msg, epoch + dt);
+            assert!(of_type(&acts, b, T_STREET_SYNC).is_empty());
+            let frames = of_type(&acts, a, T_STREET_SYNC);
+            assert_eq!(frames.len(), usize::from(expected), "at {dt}");
+            if expected {
+                assert_eq!(&frames[0][1..7], &(epoch + dt).to_le_bytes()[..6]);
+                assert_eq!(&frames[0][7..], &[255, 250]);
+            }
+        }
     }
 
     #[test]

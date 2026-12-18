@@ -52,6 +52,7 @@ All frames are binary, little endian, first byte is the type. A text frame close
 | 12 CAPS | `[12][flags]` | v3. Bits 0, 1 and 2 advertise the long roster, vehicle parts and street impacts. |
 | 15 STREET_TIME | `[15][Unix ms u48]` | Sent once after CAPS to align local route clocks. |
 | 16 STREET | `[16][sender u16][impact × 1..4]` | Only to players who sent STREET_STATE and hold the sender. |
+| 17 STREET_SYNC | `[17][Unix ms u48][echoed state tick u16]` | Only to the sender on opt-in, after a state gap over 15 s or on room wake. The next estimate follows on a state after 3 s, then every 30 s while updates continue. No additional uploads or timers. |
 
 An impact takes 8 bytes. The first byte holds a 4-bit sequence and a 4-bit kind (1 vehicle, 2 walker, 3 theft, 4 vendor, 5 vendor theft). A u32 actor ID and three velocity bytes follow. The sender puts the highest priority hit first. Within 55 m all four can arrive, up to 120 m only two and up to 180 m only the first non-walker. The relay processes at most four hit groups per second per sender (burst six) and forwards at most fifteen per second per recipient (burst thirty). Overflow drops effects while the player state continues through ordinary batching and distance checks. Hits are never replayed or saved.
 

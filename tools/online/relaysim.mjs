@@ -147,6 +147,15 @@ export function startRelaySim({ port = 0, origins = [], maxConns = 300, perAddre
         const [x, z] = readPos(b, 3); if (!(Math.abs(x) < WORLD && Math.abs(z) < WORLD)) return false;
         const now = Date.now(); c.x = x; c.z = z; c.posT = now; c.lastState = Buffer.from(b.subarray(1));
         if (hits) { c.street = true; if (!hits.length || !take(c.streetTx, now)) hits = null; }
+        if (c.street) {
+          const first = !c.syncDue || now - c.syncLast > 15000;
+          if (first || now >= c.syncDue) {
+            const reply = Buffer.alloc(9); reply[0] = 17; reply.writeUIntLE(now,1,6);
+            reply[7] = b[1]; reply[8] = b[2]; send(c, reply);
+            c.syncDue = now + (first ? 3000 : 30000);
+          }
+          c.syncLast = now;
+        }
         if (now - c.recomputed >= 1000) recompute(c);
         for (const r of conns.values()) {
           if (!r.set.has(c.handle)) continue;

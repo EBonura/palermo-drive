@@ -28,6 +28,15 @@ test('new wire leaves legacy state and receive parser strict, with or without al
   assert.throws(()=>stateFrame(state(),new Uint8Array(40)));
 });
 
+test('street clock enforces exact size and unsigned echoed tick',()=>{
+  const reply=Buffer.alloc(9,255);
+  reply[0]=17;
+  reply.writeUIntLE(1800000000000,1,6);
+  assert.deepEqual(parseFrame(reply), {type:IN.STREET_SYNC, ms:1800000000000, t16:65535});
+  assert.equal(parseFrame(reply.subarray(0,8)),null);
+  assert.equal(parseFrame(Buffer.concat([reply,Buffer.of(0)])),null);
+});
+
 test('one stationary state reaches opted-in watchers by distance and uses only one upload', async()=>{
   const sim=await startRelaySim();
   const clients=[];
@@ -53,6 +62,11 @@ test('one stationary state reaches opted-in watchers by distance and uses only o
     assert.deepEqual(c.events()[0].street,hits.slice(0,16));
     assert.deepEqual(d.events()[0].street,hits.slice(8,16));
     for(const p of [e,older,v2]) assert.equal(p.events().length,0);
+    for(const p of [a,b,c,d,e,older,v2]){
+      const replies=p.frames.filter(f=>f?.type===IN.STREET_SYNC);
+      assert.equal(replies.length,p===older || p===v2 ? 0 : 1);
+      if(replies.length)assert.equal(replies[0].t16,1);
+    }
     assert.equal(sim.stats().malformed,0);
     assert.ok(v2.frames.some(f=>f?.type===IN.STATE));
   } finally {await Promise.all(clients.map(c=>c.close()));await sim.close();}
