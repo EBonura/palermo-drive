@@ -1,5 +1,5 @@
 // Cloud save: your progress follows you. The browser makes a random secret code the first time and, from then on, uploads what the game keeps in localStorage (the Garage, the missions and
-// events, the secrets, the SUCA tags, the stadium best, the cassette tapes, the name, the options and the driver) by itself: at the next check after something changes, never more than once a minute while playing (owner, 1 Dec 2026), and at once when the page goes away. Nothing to
+// events, the secrets, the SUCA tags, the stadium best, the cassette tapes, the name, the options and the driver) by itself: at milestones, periodically during play, and at once when the page goes away. Nothing to
 // sign up for. The same code typed in Options on another device (or after the browser's data was cleared) brings the save back. The server (relay-worker/src/save.rs and sglue.rs) keeps
 // one small object per code, in the EU, hashed so the code itself is not stored, and deletes it after a year without a write; Options has a button that deletes it at once.
 //
@@ -19,10 +19,10 @@ const KEYS = ['palermoDrive.garage.v1', 'palermoDrive.events.v1', 'palermoDrive.
 const GOALS = 'palermoDrive.goals.v1';
 const NET = 'palermoDrive.net.v1', DRIVER = 'pd.driver';
 const ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-// PERIOD: how often the page looks for a change (nothing is sent unless one is found). MIN_GAP: the least time between two uploads while the page is open and visible; 60 s since the owner's
-// ruling of 1 Dec 2026 ("once a minute is fine"), because cloud saves were 59% of the relay's billed requests that day. Leaving the page (hidden or closed) uploads at once whatever the gap, so
-// nothing is lost by closing the tab. FIRST_AFTER: the first upload of a new code waits this long. RETRY: after a failed upload.
-const PERIOD = 3000, MIN_GAP = 60000, FIRST_AFTER = 20000, RETRY = 40000;
+// Routine fare, settings and goal counters share one checkpoint. Purchases
+// and completed goals get a shorter window, above the server's 4 s minimum.
+// Hidden pages always try to flush, including an outstanding critical change.
+const PERIOD = 3000, ROUTINE = 180000, CRITICAL = 12000, FIRST_AFTER = 20000, RETRY = 40000;
 
 export function createCloudSave() {
   const q = new URLSearchParams(location.search);
@@ -47,6 +47,17 @@ export function createCloudSave() {
 
   // ---------- what is saved ----------
   const progress = () => KEYS.slice(0, -2).some(k => rd(k) !== null);   // anything worth keeping (the options alone are not)
+  // Poll only the small progress entries during the checkpoint window. No
+  // driver image parsing, full serialization or hashing on these checks.
+  let checkpoint, rejected, flushPending = false;
+  function milestones(read) {
+    const g = parse(read(KEYS[0])), p = parse(read(KEYS[1]));
+    return JSON.stringify([
+      g?.owned, g?.spisa?.bag, p?.done, p?.food, p?.races, p?.pubs,
+      parse(read(GOALS))?.done, read(KEYS[2]), read(KEYS[3]), read(KEYS[4]),
+      read(KEYS[5]), read(KEYS[7]), read(KEYS[9])
+    ]);
+  }
   function snapshot() {
     const e = {};
     for (const k of KEYS) { const v = rd(k); if (v !== null) e[k] = v; }
@@ -54,8 +65,8 @@ export function createCloudSave() {
     let png = null;
     const d = parse(rd(DRIVER));
     if (d && typeof d === 'object') { png = typeof d.png === 'string' ? d.png : null; e[DRIVER] = JSON.stringify({ ...d, png: undefined }); }
-    const g = parse(rd(KEYS[0])), cash = g && Number.isFinite(g.cash) ? Math.max(0, Math.round(g.cash)) : 0;
-    return { blob: JSON.stringify({ v: 1, e }), cash, png };
+    const g = parse(e[KEYS[0]]), cash = g && Number.isFinite(g.cash) ? Math.max(0, Math.round(g.cash)) : 0;
+    return { blob: JSON.stringify({ v: 1, e }), cash, png, milestone: milestones(k => e[k] ?? null) };
   }
   const scoreOf = e => {   // roughly how far a save has got: what is owned, the events done, the secrets, the tags and the cassette tapes, and the money
     const n = (k, f) => { const o = parse(e[k]); return o && typeof o === 'object' ? f(o) : 0; };
@@ -65,28 +76,51 @@ export function createCloudSave() {
 
   // ---------- the server ----------
   async function post(path, body, keepalive = false) {
-    const r = await fetch(BASE + path, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body, keepalive: keepalive && body.length < 60000, cache: 'no-store' });
+    const r = await fetch(BASE + path, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body, keepalive: keepalive && (body.length < 20000 || (body.length < 60000 && new TextEncoder().encode(body).length < 60000)), cache: 'no-store' });
     return { code: r.status, text: await r.text() };
   }
   async function upload(urgent) {
-    if (st.off || restoring || !BASE || busy || q.get('cloud') === 'off' || !progress()) return;
-    const t = now(); if (!urgent && t - lastTry < MIN_GAP) return;
+    if (st.off || restoring || !BASE || q.get('cloud') === 'off' || !progress()) return;
+    if (busy) { if (urgent) flushPending = true; return; }
+    const t = now();
+    if (!urgent && !failedAt && lastTry && t >= lastTry && t - lastTry < ROUTINE) {
+      if (t - lastTry < CRITICAL || milestones(rd) === checkpoint) return;
+    }
     if (failedAt && t - failedAt < RETRY && !urgent) return;
     const s = snapshot(), hb = hash(s.blob + '|' + s.cash), hd = s.png ? hash(s.png) : '';
-    if (hb === st.h && hd === (st.hd || '')) { if (state === 'busy') state = 'saved'; return; }
+    if (rejected === hb + '|' + hd) return;
+    if (hb === st.h && checkpoint === undefined) checkpoint = s.milestone;
+    if (hb === st.h && hd === (st.hd || '')) { failedAt = 0; state = 'saved'; return; }
     if (!told && !st.t) { told = true; const it = getLang() === 'it'; dispatchEvent(new CustomEvent('pd-toast', { detail: { text: it ? 'Salvataggio cloud attivo' : 'Cloud save is on', sub: it ? 'Il tuo codice è in Opzioni, in Altro' : 'Your code is in Options, under More' } })); }
     busy = true; lastTry = t; state = 'busy';
+    const key = st.k;
     try {
       if (hb !== st.h) {
-        const r = await post('/save', `${st.k}\n${s.cash}\n${s.blob}`, urgent);
-        if (r.code === 200) { st.h = hb; st.t = now(); }
-        else if (r.code === 429) { state = 'saved'; busy = false; return; }   // too soon: the next tick again
-        else { state = 'refused'; st.h = hb; busy = false; persist(); return; }   // the server will not take this one (the wallet, the size): not tried again until something changes
+        // A routine write can still be in flight when iOS hides the tab.
+        const r = await post('/save', `${key}\n${s.cash}\n${s.blob}`, true);
+        if (st.k !== key || restoring) return;
+        if (r.code === 200) { st.h = hb; st.t = now(); failedAt = 0; rejected = undefined; checkpoint = s.milestone; if (s.png && hd !== st.hd) persist(); }
+        else if (r.code === 429 || r.code >= 500) { failedAt = now(); state = 'error'; return; }
+        else { state = 'refused'; rejected = hb + '|' + hd; failedAt = 0; checkpoint = s.milestone; return; }   // the server will not take this one (the wallet, the size): not tried again until something changes
       }
-      if (s.png && hd !== st.hd) { const r = await post('/save/driver', `${st.k}\n${s.png}`, false); if (r.code === 200) st.hd = hd; else if (r.code !== 429) st.hd = hd; }
+      if (s.png && hd !== st.hd) {
+        const r = await post('/save/driver', `${key}\n${s.png}`, urgent);
+        if (st.k !== key || restoring) return;
+        if (r.code === 429 || r.code >= 500) { failedAt = now(); state = 'error'; return; }
+        if (r.code !== 200) { failedAt = 0; state = 'refused'; rejected = hb + '|' + hd; return; }
+        st.hd = hd;
+      }
       failedAt = 0; state = 'saved'; persist();
     } catch (e) { failedAt = now(); state = 'error'; }
-    busy = false;
+    finally {
+      busy = false;
+      // Serialise the final snapshot behind an active write. The ordinary
+      // hash check collapses visibilitychange and pagehide for the same data.
+      if (flushPending) {
+        flushPending = false;
+        if (st.k === key && !restoring) await upload(true);
+      }
+    }
   }
 
   function start() {
@@ -123,7 +157,7 @@ export function createCloudSave() {
     try { const r = await post('/save/delete', st.k); if (r.code !== 200) return false; } catch (e) { return false; }
     st.off = true; delete st.t; delete st.h; delete st.hd; st.k = newKey(); persist(); state = 'off'; return true;
   }
-  function enable() { st.off = false; persist(); state = 'new'; lastTry = 0; failedAt = 0; }
+  function enable() { st.off = false; persist(); state = 'new'; rejected = checkpoint = undefined; lastTry = 0; failedAt = 0; }
 
   return { start, code: () => fmt(st.k), status: () => ({ state: st.off ? 'off' : state, t: st.t || 0 }), restore, remove, enable, upload: () => upload(true), _state: st };
 }
