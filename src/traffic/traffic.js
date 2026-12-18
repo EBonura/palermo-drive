@@ -42,7 +42,7 @@ import { createPolice, createBeacons } from '../police/police.js';   // wanted s
 import { FOOT } from '../player/player-footprint.js';                    // the player's collision circles (car.foot: the lorry has four)
 import { createGags } from './gags.js';                         // lookouts, the team bus, double-parking quarrels
 import { createCarrozze } from './carrozze.js';                 // the tourist carrozze: their loop, coachman and passengers
-import { vendorNow } from '../online/vendor-clock.js';
+import { streetNow } from '../online/street-clock.js';
 import { vendorSchedule } from './vendor-schedule.js';
 import { createVendors } from './vendors.js';                   // the Apes and carrozze that call out now and then
 import { SURF } from '../vehicles/surface.js';
@@ -1574,7 +1574,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     inv.copy(cam.matrixWorld).invert();
     fm.multiplyMatrices(cam.projectionMatrix, inv); frustum.setFromProjectionMatrix(fm);
     const cx = cam.position.x, cz = cam.position.z;
-    sellers.update(cx, cz, vendorNow());
+    sellers.update(cx, cz, streetNow());
     acc += Math.min(dt, 0.1);
     if (acc >= STEP) markLazy(cx, cz, cam.position.y);
     while (acc >= STEP) { acc -= STEP; stepAll(STEP); }
@@ -1966,7 +1966,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (kind === 'taken') {
         const i = vs.indexOf(v);
         if (i < 0) return false;
-        sellers.taken(id,vendorNow());
+        sellers.taken(id,streetNow());
         removeAt(i);
       } else if (kind === 'launch' && Number.isFinite(vx+vz+vy)) launch(v,vx,vz,vy,0,1,true);
       else return false;
@@ -1987,7 +1987,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       else if (v.cop || model === 'polizia' || model === 'carab' || model === 'apePol') police.chaos('steal');
       if (v.vendorId !== undefined) {
         api.onVendorEvent?.(v,'taken');
-        sellers.taken(v.vendorId,vendorNow());
+        sellers.taken(v.vendorId,streetNow());
       }
       removeAt(i);
       return stolen;

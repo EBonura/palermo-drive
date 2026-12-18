@@ -1,10 +1,11 @@
 // Traffic signals: which road legs each mapped signal (OpenStreetMap highway=traffic_signals, props k 'signal') governs and what light each leg sees at any moment.
 // Owned by the traffic work. Everything is a pure function of the tile's roads, the signal's own position and a wall clock, so the heads (src/props/props.js) and the
-// cars (src/traffic/traffic.js) agree without talking to each other, and so do two players: the clock is Date.now(), nothing is sent between them.
+// cars (src/traffic/traffic.js) agree without talking to each other, and so do two players: the clock is shared with moving shops, nothing is sent between them.
 //
 // The plan is a design value, not data (the tiles only say where a signal stands): a junction runs two phases, one for the legs along its main road and one for the
 // rest, each with a green, an amber and an all-red gap, and every signal starts at an offset of its own so the whole city does not change at once. A signal that has
 // no cross road to stop (a pedestrian crossing in the middle of a road) is green for the cars most of the time and red for the walkers' turn.
+import { streetNow } from '../online/street-clock.js';
 import * as THREE from 'three';
 
 // seconds. Two-phase junction: [0, G) green for group 0, then A amber, then R all red, and the same again for group 1 (cycle 2 * (G + A + R)).
@@ -14,7 +15,7 @@ const CLUSTER = 35;             // m: signals this close belong to one junction
 const SNAP = 3;                 // m: a signal further than this from every road vertex does not stand at a junction, so it governs nothing
 const RANK = { trunk: 5, primary: 5, secondary: 4, tertiary: 3, unclassified: 2, residential: 2, trunk_link: 4, primary_link: 4, secondary_link: 3, tertiary_link: 3 };   // the roads cars queue on (no service roads, alleys or pedestrian streets)
 
-export const clock = { now: () => Date.now() / 1000 };   // seconds; ?debug lets a test replace it
+export const clock = { now: () => streetNow() / 1000 };   // seconds; ?debug lets a test replace it
 
 const hash01 = (x, z) => ((Math.imul(Math.round(x * 10), 73856093) ^ Math.imul(Math.round(z * 10), 19349663)) >>> 0) % 10007 / 10007;
 

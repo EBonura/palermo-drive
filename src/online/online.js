@@ -18,6 +18,7 @@ import { createWheel } from './wheel.js';
 import { createPanel } from './panel.js';
 import { zone } from '../ui/hud.js';
 import { createLink } from './link.js';
+import { syncRelayTime } from './street-clock.js';
 import { RELAY_URL } from './relay-url.js';
 import { createReach, describe, TEXT } from './status.js';   // why there is nobody: the relay is full, over for today, or cannot be reached
 import { IN, AUDIENCE_LOW, packInfo, helloFrame, infoFrame, partsFrame, sayFrame, toFrame, rosterFrame, stateFrame, readState, parseFrame, toBytes, cleanName as clean } from './wire.js';
@@ -125,10 +126,11 @@ export function createOnline(env) {
   // After a socket fails the relay may be asked why, at most once per attempt (src/online/status.js): never while connected, never while the link is stopped, never for a daily reason already known. A daily reason
   // (the day's allowance, or this address's share) is passed on to the link, which then waits for 00:00 UTC (src/online/link.js); any other answer, or none, leaves it on its own timer.
   const whyNot = createReach({ url: relayUrl, onChange: s => { if (s) link.daily(s === 'quota' || s === 'budget'); } });
+  let helloAt = NaN;
   const link = createLink({
     url: relayUrl,
     onFail: info => { ev('fail', { code: info.code }); whyNot.failed(info); },
-    onOpen() { whyNot.opened(); stats.connects++; ev('open'); tx(helloFrame(packInfo(vehId(), livId(), myName), WANT_K)); sentInfoKey = infoKey(); infoAt = performance.now(); },
+    onOpen() { whyNot.opened(); stats.connects++; ev('open'); helloAt = performance.now(); tx(helloFrame(packInfo(vehId(), livId(), myName), WANT_K)); sentInfoKey = infoKey(); infoAt = performance.now(); },
     onFrame: testing ? d => { const t = performance.now(); onFrame(d); stats.rxMs += performance.now() - t; } : onFrame,   // with ?p2p on a local page: the time spent in handling frames, for tools/online/pagecrowd.mjs
     onClose() { stats.drops++; ev('close'); forgetAll(); },
   });
@@ -366,6 +368,11 @@ export function createOnline(env) {
       return;
     }
     if (!ready) { stats.rxBad++; return; }   // nothing else means anything before that
+    if (f.type === IN.STREET_TIME) {
+      syncRelayTime(f.ms, now - helloAt);
+      helloAt = NaN;
+      return;
+    }
     if (f.type === IN.ONLINE) { onlineCount = f.online; return; }
     if (f.type === IN.CAPS) { rosterLong = f.rosterLong; partsAllowed = f.parts && relayVer >= 3; return; }   // sent after WELCOME by a relay that has the long roster; an older one sends nothing, and then we ask the old way
     if (f.type === IN.ROSTER) { roster = f.list; onlineCount = f.online; rosterGot = performance.now(); return; }

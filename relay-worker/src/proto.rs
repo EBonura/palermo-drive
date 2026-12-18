@@ -291,6 +291,14 @@ pub fn say_frame(from: u16, phrase: u8) -> Vec<u8> {
     vec![5, h[0], h[1], phrase]
 }
 
+// v3 sends once at handshake. Wall time in ms, low 48 bits, little endian.
+// No new inbound frame, timer, room storage, or per-tick work.
+pub fn street_time_frame(now: u64) -> Vec<u8> {
+    let mut out = vec![15];
+    out.extend_from_slice(&now.to_le_bytes()[..6]);
+    out
+}
+
 pub fn caps_frame() -> Vec<u8> {
     vec![T_CAPS, CAP_ROSTER_LONG | CAP_PARTS]
 }

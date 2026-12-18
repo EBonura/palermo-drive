@@ -503,6 +503,7 @@ impl Hub {
                 acts.push(Action::Send(handle, if ver == VERSION_3 { welcome3(handle, online, c.k) } else { welcome(handle, online) }));
                 if ver == VERSION_3 {
                     acts.push(Action::Send(handle, caps_frame()));   // after WELCOME: it says the long roster is understood (see T_CAPS)
+                    acts.push(Action::Send(handle, street_time_frame(now)));
                 }
                 acts.push(Action::Persist(handle));
             }
@@ -1624,11 +1625,11 @@ mod tests {
     fn v3_welcome_gives_the_set_size_and_v2_gets_the_old_welcome() {
         let mut hub = Hub::new(1);
         let a = hub.accept("1", 0).unwrap().0;
-        assert_eq!(sent(&hub.on_binary(a, &hello3("a", 0), 0), a), vec![&welcome3(a, 1, 32), &caps_frame()], "WELCOME, then what the relay takes");
+        assert_eq!(sent(&hub.on_binary(a, &hello3("a", 0), 0), a), vec![&welcome3(a, 1, 32), &caps_frame(), &street_time_frame(0)], "WELCOME, then what the relay takes");
         let b = hub.accept("2", 0).unwrap().0;
-        assert_eq!(sent(&hub.on_binary(b, &hello3("b", 200), 0), b), vec![&welcome3(b, 2, 64), &caps_frame()], "a request over K_MAX is cut to it");
+        assert_eq!(sent(&hub.on_binary(b, &hello3("b", 200), 0), b), vec![&welcome3(b, 2, 64), &caps_frame(), &street_time_frame(0)], "a request over K_MAX is cut to it");
         let c = hub.accept("3", 0).unwrap().0;
-        assert_eq!(sent(&hub.on_binary(c, &hello3("c", 12), 0), c), vec![&welcome3(c, 3, 12), &caps_frame()]);
+        assert_eq!(sent(&hub.on_binary(c, &hello3("c", 12), 0), c), vec![&welcome3(c, 3, 12), &caps_frame(), &street_time_frame(0)]);
         let d = hub.accept("4", 0).unwrap().0;
         assert_eq!(sent(&hub.on_binary(d, &hello("d"), 0), d), vec![&welcome(d, 4)], "a v2 hello gets the 6 byte welcome and nothing else");
         assert_eq!((hub.conn(a).unwrap().ver, hub.conn(a).unwrap().k, hub.conn(d).unwrap().ver, hub.conn(d).unwrap().k), (3, 32, 2, 8));

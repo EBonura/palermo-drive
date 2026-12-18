@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { timeline, sampleStreet } from './street-timeline.js';
+const path=timeline([0,0,0,10,0,10],[1000,2000,1000]);
+const pose={}, sample=t=>sampleStreet(path,0,t,pose);
+assert.equal(sample(500),pose);
+assert.deepEqual(pose,{x:0,z:5,h:0,v:10});
+assert.deepEqual(sample(1000),{x:0,z:10,h:0,v:0});
+assert.deepEqual(sample(2999),{x:0,z:10,h:0,v:0});
+assert.equal(sample(3000).v,10);
+assert.equal(sample(-500).z,5);
+assert.equal(sample(4000).z,0);
+assert.equal(sampleStreet(path,500,4000000000000,pose).z,5);
+assert.throws(()=>timeline([0,0,1,1],[0,1]));
+assert.throws(()=>timeline([0,0,0,0],[1,1]));
