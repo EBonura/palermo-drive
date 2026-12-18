@@ -1,0 +1,171 @@
+// Loaded road tiles contain fragments of the same global lane schedule.
+// Route and departure number identify an actor, never the local slot. The
+// camera only chooses which actors to materialise within the traffic budget.
+export function mix(x) {
+  x=Math.imul(x^(x>>>16),0x7feb352d);
+  x=Math.imul(x^(x>>>15),0x846ca68b);
+  return (x^(x>>>16))>>>0;
+}
+export function lanesForTile(tile, data) {
+  const paths=[];
+  if (!data) return paths;
+  let p;
+  for(let i=0;i<data.length;){
+    const n=data[i++];
+    // Each fragment includes prior signal phases so late arrivals can
+    // recover exactly the same red-light waits from departure time.
+    if(n===-100000000){
+      const size=data[i++];
+      p.lights=data.slice(i,i+size);
+      i+=size;
+    }else if(n<0){
+      const kind=data[i++],gap=data[i++],slots=data[i++],start=data[i++]*10;
+      p={id:-n,kind,gap,slots,start,end:start,phase:mix(-n)%gap,legs:[]};
+      paths.push(p);
+    } else {
+      const e=tile.edges[n],ms=data[i++]*10,stop=p.kind>=4?data[i++]*10:0;
+      if(!e)return [];
+      p.legs.push({e,start:p.end,ms,stop});
+      p.end+=ms+(stop?7000:0);
+    }
+  }
+  return paths;
+}
+function at(p,t){
+  let lo=0,hi=p.legs.length-1;
+  while(lo<hi){const m=(lo+hi+1)>>>1;if(t<p.legs[m].start)hi=m-1;else lo=m;}
+  return lo;
+}
+function pose(G,p,t,o){
+  const i=at(p,t),l=p.legs[i],e=l.e;
+  let u=t-l.start;
+  const stopped=l.stop>0&&u>=l.stop&&u<l.stop+7000;
+  o.dwell=stopped?l.stop+7000-u:0;
+  if(l.stop&&u>=l.stop)u-=Math.min(u-l.stop,7000);
+  const d=e.len*u/l.ms;
+  // Centre the lane on narrow one-way streets and use a continuous offset
+  // through bends. Ease the heading between adjacent legs at a junction.
+  let dx=e.dx,dz=e.dz;
+  const half=Math.min(e.len*.5,4),prev=d<half,next=e.len-d<half;
+  if(prev||next){
+    const other=p.legs[i+(prev?-1:1)]?.e;
+    if(other){
+      const w=.5*(1-(prev?d:e.len-d)/half);
+      dx+=(other.dx-dx)*w;dz+=(other.dz-dz)*w;
+      const f=1/Math.sqrt(dx*dx+dz*dz);
+      dx*=f;dz*=f;
+    }
+  }
+  const off=e.ow&&e.w<7?.45:Math.min(e.w*.23,2.6);
+  o.x=G.NX[e.a]+e.dx*d-dz*off;
+  o.z=G.NZ[e.a]+e.dz*d+dx*off;
+  o.h=Math.atan2(dx,dz);o.t=d;o.e=e;o.v=stopped?0:e.len*1000/l.ms;
+}
+const compare=(a,b)=>a.priority-b.priority||a.id-b.id;
+export function laneSchedule(G,spawn,react,busStop) {
+  const away=new Map(),active=new Map(),paths=[],pool=[],list=[],scratch={};
+  let stamp=-1, cx=NaN, cz=NaN, previous=0;
+  function prepare(x,z){
+    paths.length=0;stamp=G.version;cx=x;cz=z;
+    for(const tile of G.tiles.values()){
+      if(!tile.done||tile.x0>x+260||tile.x0<x-760||tile.z0>z+260||tile.z0<z-760)continue;
+      const routes=tile.lanes ||= lanesForTile(tile,tile.src?.data?.sharedLanes);
+      for(const p of routes)paths.push(p);
+    }
+  }
+  function update(x,z,now,limit){
+    if(stamp!==G.version||Math.abs(x-cx)>30||Math.abs(z-cz)>30)prepare(x,z);
+    for(const v of active.values())v.inLane=false;
+    const dt=Math.min(.1,Math.max(0,now-previous)/1000);previous=now;
+    for(const [id,until] of away)if(until<=now)away.delete(id);
+    const count=paths.length;
+    list.length=0;
+    for(let i=0;i<count;i++){
+      const p=paths[i],clock=now+p.phase;
+      let k=Math.floor((clock-p.start)/p.gap);
+      const lights=p.lights;
+      const end=p.end+(lights?lights.length*7500:0);
+      for(let elapsed=clock-k*p.gap;elapsed<end;elapsed+=p.gap,k--){
+        let t=elapsed,held=false;
+        if(lights){
+          for(let j=0;j<lights.length;j+=4){
+            const line=lights[j]*10,cycle=lights[j+2]*10,green=lights[j+3]*10;
+            const phase=(now-t+line+lights[j+1]*10)%cycle;
+            if(phase<green)continue;
+            // Later departures queue behind the first while red.
+            const stop=Math.max(line>=p.start?p.start:0,line-Math.floor((phase-green)/p.gap)*850);
+            if(t<stop)break;
+            t-=cycle-phase;
+            if(t<=stop){t=stop;held=true;break;}
+          }
+          if(t<p.start||t>=p.end)continue;
+        }
+        pose(G,p,t,scratch);
+        const d2=(scratch.x-x)**2+(scratch.z-z)**2;
+        if(d2>215*215)continue;
+        const id=mix(Math.imul(p.id,0x9e3779b1)+(p.slots?k%p.slots:k));
+        if(away.has(id))continue;
+        const c=pool[list.length] ||= {};
+        c.id=id;c.held=held;c.p=p;c.t=t;c.priority=p.kind<0?0:d2;
+        list.push(c);
+      }
+    }
+    if(list.length>limit)list.sort(compare);
+    let used=0;
+    for(const c of list){
+      let v=active.get(c.id);
+      if(v&&!v.dead&&(v.fly||v.down||v.pinT>0||v.stranded)){v.inLane=true;continue;}
+      if(used>=limit)break;
+      if(v?.inLane && !v.dead)continue;
+      if(v&&!v.dead&&v.path===c.p&&c.p.kind<4){
+        // Local reactions have finite travel debt even if a client joins
+        // late. Taper at fragment ends to avoid jumps across tile seams.
+        const leg=c.p.legs[at(c.p,c.t)];
+        const cap=Math.min(1700/Math.max(2,leg.e.len*1000/leg.ms), (c.p.end-c.t)*.35, (c.t-c.p.start)*.9);
+        const left=v.lag||0;
+        let next=left+dt*1000*(1-(v.pace??1));
+        if(v.syncUntil>now){
+          const target=Math.min(cap,v.syncLag+(now-v.syncAt)*(1-v.syncPace));
+          next+=(target-next)*Math.min(1,dt*4);
+        }else if(v.pace===1)next-=dt*220;
+        v.lag=Math.min(cap,Math.max(0,next));
+      }else if(v)v.lag=0;
+      pose(G,c.p,Math.max(c.p.start,c.t-(v?.lag||0)),scratch);
+      if(!v||v.dead){
+        v=spawn(c.id,c.p.kind,scratch.e);
+        active.set(c.id,v);
+      }
+      used++;
+      const e=scratch.e;
+      const speed=c.held?0:scratch.v;
+      v.path=c.p;v.finishing=!c.p.slots&&c.p.end-c.t<250;
+      v.inLane=true;v.age+=dt;
+      v.metres=(v.metres||0)+speed*dt;
+      v.x=scratch.x-e.dz*(v.swerve||0);v.z=scratch.z+e.dx*(v.swerve||0);v.h=scratch.h;v.v=speed*(v.pace??1);
+      v.t=scratch.t;v.route[0]=e;
+      const arrived=!v.dwell&&scratch.dwell>0;
+      v.dwell=scratch.dwell/1000;
+      if(arrived&&busStop)busStop(v,now+scratch.dwell-7000);
+    }
+    if(react)react(active,now,dt);
+    for(const [id,v] of active)if(v.dead||(!v.inLane&&!v.fly&&!v.stranded&&!v.grinder))active.delete(id);
+    return count>0;
+  }
+  function grinder(E,pace,dt){
+    const id=0xf0000000+E.id;
+    if(away.has(id))return null;
+    let v=active.get(id);
+    if(!v||v.dead){
+      v=spawn(id,-3);
+      v.grinder=true;
+      active.set(id,v);
+    }
+    v.inLane=true;
+    if(!v.fly&&!v.stranded&&!(v.pinT>0)){
+      v.x=E.x-Math.cos(E.h)*.85;v.z=E.z+Math.sin(E.h)*.85;
+      v.h=E.h;v.v=pace;v.metres=(v.metres||0)+pace*dt;
+    }
+    return v;
+  }
+  return {update,active,grinder,taken(id,ms){away.set(id,ms+60000);active.delete(id);}};
+}

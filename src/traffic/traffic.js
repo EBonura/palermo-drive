@@ -43,6 +43,7 @@ import { FOOT } from '../player/player-footprint.js';                    // the 
 import { createGags } from './gags.js';                         // lookouts, the team bus, double-parking quarrels
 import { createCarrozze } from './carrozze.js';                 // the tourist carrozze: their loop, coachman and passengers
 import { streetNow } from '../online/street-clock.js';
+import { laneSchedule, mix } from './lane-schedule.js';
 import { vendorSchedule } from './vendor-schedule.js';
 import { createVendors } from './vendors.js';                   // the Apes and carrozze that call out now and then
 import { SURF } from '../vehicles/surface.js';
@@ -141,9 +142,9 @@ for (const t of Object.values(TYPES)) {
 // that ride on the pavement where there is one, the speed they keep up there, and the slower one at which they go round a person (m/s).
 const MONOPATTINO_ROAD = 20, MONOPATTINO_PED_STREET = 7, PAVEMENT_SHARE = 1 / 3, PAVEMENT_SPEED = 3, PAVEMENT_PASS_SPEED = 1.5, RECKLESS_SPEED = 7;
 
-const pickW = list => {
+const pickW = (list, u=Math.random()) => {
   let t = 0; for (const e of list) t += e[1];
-  let r = Math.random() * t;
+  let r = u * t;
   for (const e of list) if ((r -= e[1]) <= 0) return e[0];
   return list[0][0];
 };
@@ -524,18 +525,91 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     vs.push(v);
     return v;
   });
-  function chooseType(e) {
+  // Nearby reactions use the same player positions on both clients, with
+  // temporary lane offsets and time debt rather than a networked AI tick.
+  const obstacles=[];
+  let obstacleCount=0;
+  function playerObstacle(x,z,foot){
+    const o=obstacles[obstacleCount] ||= {};
+    o.x=x;o.z=z;o.foot=foot;obstacleCount++;
+  }
+  let nextReaction=0;
+  function react(active,now,dt){
+    if(now>=nextReaction || now<nextReaction-200){
+      nextReaction=now+100;
+      obstacleCount=0;
+      if(!(car.agl>3))playerObstacle(car.x,car.z,car.onFoot);
+      if(env.streetPeers)for(const p of env.streetPeers())if(p.shown&&!p.away&&!(p.h>3))playerObstacle(p.x,p.z,p.vehicle==='foot');
+      for(const v of active.values()){
+        if(!v.inLane||v.fly||v.grinder||v.stranded)continue;
+        const e=v.route[0], half=v.ty.L*.5;
+        let gap=Infinity,sw=0;
+        if(e.sg && signalLight(e.sg.site,e.sg.g,now/1000)!==0)
+          gap=Math.max(0,e.len-v.t-STOP_BACK-half);
+        for(let k=0;k<obstacleCount;k++){
+          const p=obstacles[k],dx=p.x-v.x,dz=p.z-v.z;
+          if(Math.abs(dx)>22||Math.abs(dz)>22)continue;
+          const d=dx*e.dx+dz*e.dz, lat=dx*e.rx+dz*e.rz+(v.swerve||0);
+          if(d<-half||Math.abs(lat)>(p.foot?1.25:2.15))continue;
+          const room=e.w/2-Math.min(2.6,e.w*.23);
+          if(e.w>6.7||v.ty.scooter){
+            sw=lat>0?-2.3:Math.min(room-.65,2.3);
+            if(Math.abs(sw-lat)>=(p.foot?1.35:2.25))continue;
+          }
+          if(d>0)gap=Math.min(gap,d-half-(p.foot?1.1:3));
+          if(d>0&&d<9&&v.honkAt<0&&time>(v.nextHonk||0)){v.honkAt=time+.15;v.nextHonk=time+4;}
+        }
+        // Queue behind traffic on the same lane, including stopped buses.
+        for(const o of vs){
+          if(o===v||o.fly||o.v>v.v+1)continue;
+          const dx=o.x-v.x,dz=o.z-v.z;
+          if(Math.abs(dx)>18||Math.abs(dz)>18)continue;
+          const ahead=dx*e.dx+dz*e.dz;
+          if(ahead<=0||Math.abs(dx*e.rx+dz*e.rz)>1.55||Math.abs(wrapPi(o.h-v.h))>1)continue;
+          const stop=ahead-half-o.ty.L*.5-1;
+          if(v.ty.scooter&&e.w>=6&&o.v<2)sw=-1.8;
+          else gap=Math.min(gap,stop+o.v*.85);
+        }
+        v.desired=clamp(gap/Math.max(3,e.v*.7),0,1);
+        v.desiredOffset=sw;
+      }
+    }
+    for(const v of active.values())if(v.inLane&&!v.fly&&!v.grinder&&!v.stranded){
+      const old=v.pace??1;
+      v.pace=old+clamp((v.desired??1)-old,-dt*3,dt*.85);
+      v.acc=(v.pace-old)*v.route[0].v/Math.max(dt,.001);
+      v.swerve=(v.swerve||0)+clamp((v.desiredOffset||0)-(v.swerve||0),-3*dt,3*dt);
+    }
+  }
+  let sharing = false;
+  const lanes = laneSchedule(G,(streetId,kind,e)=>{
+    const row=kind-4, roll=mix(streetId)/4294967296;
+    const name = kind===-1?'carrozza':kind===-2?'carretto':kind===-3?'arrotino':row>=0 ? ROWS[row]?.ref==='806'||roll<.2?'busOld':'bus'
+      : (kind===2||kind===3) && roll<.052 ? 'tourCoach' : chooseType(e,roll);
+    const ty=TYPES[name];
+    const v={streetId,id:streetId+2000000,name,ty,row,route:e?[e]:[],tour:kind===-1||kind===-2,t:0,
+      col:pickW(ty.colObjs,mix(streetId^0x94a3)/4294967296), pref:1, lat:0,latT:0,drv:1,
+      ex:0,ez:0,rv:0,yaw:0,roll:0,age:0,honkAt:-1,blockT:0,jamT:0,stuck:0,wait:0,
+      sigW:0,otW:0,otNext:0,gap:1e9,stopT:0,acc:0,street:true};
+    counts[name]=(counts[name]||0)+1;
+    vs.push(v);
+    return v;
+  },react,(v,arrivalMs)=>dispatchEvent(new CustomEvent('pd-bus-stop',{
+    detail:{x:v.x,z:v.z,h:v.h,t:v.dwell,streetId:v.streetId,arrivalMs}
+  })));
+  function chooseType(e, u) {
+    const choose = list=>pickW(list,u);
     const c = counts;
     const room = k => (c[k] || 0) < CAPS[k];
     if (e.ped) {
-      if (e.transit) return pickW([['apePick', 2], ['van', 1], ['vespa', 2]]);
-      return pickW([['apeCrate', 2], ['apePick', 2], ['van', 3], ['vespa', 2], ['monopattino', MONOPATTINO_PED_STREET], ['bummularu', 0.6], ['apeBummuli', 0.8], ...TW_PED]);
+      if (e.transit) return choose([['apePick', 2], ['van', 1], ['vespa', 2]]);
+      return choose([['apeCrate', 2], ['apePick', 2], ['van', 3], ['vespa', 2], ['monopattino', MONOPATTINO_PED_STREET], ['bummularu', 0.6], ['apeBummuli', 0.8], ...TW_PED]);
     }
-    if (e.fast) return pickW([['panda', 12], ['punto', 11], ['smart', 3], ['taxi', 4], ['van', 4], ['city-micro', 4], ['modern-hatch', 9], ['compact-suv', 6], ['station-wagon', 5], ['urban-coupe', 4], ['delivery-minivan', 4]]);
+    if (e.fast) return choose([['panda', 12], ['punto', 11], ['smart', 3], ['taxi', 4], ['van', 4], ['city-micro', 4], ['modern-hatch', 9], ['compact-suv', 6], ['station-wagon', 5], ['urban-coupe', 4], ['delivery-minivan', 4]]);
     const near = nearSite(NX[e.a], NZ[e.a]);
     const opts = [['panda', 12], ['punto', 11], ['smart', 6], ['taxi', 5], ['van', e.w >= 3.5 ? 4 : 0], ['city-micro', 6], ['modern-hatch', 9], ['compact-suv', 5], ['station-wagon', 4], ['urban-coupe', 3], ['delivery-minivan', e.w >= 3.5 ? 3 : 0], ['vespa', 10], ['vespaB', 5], ['monopattino', MONOPATTINO_ROAD], ...TW_ROAD,
       ['apePick', 2.2], ['apeCrate', 1.4], ['bummularu', 1.4], ['bummularuB', 0.9], ['apeBummuli', 1.2]];   // the carrozze are not here: they run their own loop (tourPlan below)
-    return pickW(opts);
+    return choose(opts);
   }
   function inView(x, y, z, r) { fs.center.set(x, y, z); fs.radius = r; return frustum.intersectsSphere(fs); }
   function trySpawn() {
@@ -557,7 +631,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (hyp2(x - car.x, z - car.z) < 18) return false;
     for (const o of vs) if (Math.abs(o.x - x) < 14 && Math.abs(o.z - z) < 14 && hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 4) return false;
     const v = {
-      id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
+      ambient:true, id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
       lat: 0, latT: 0, drv: 0.88 + Math.random() * 0.26, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9,
       yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null,
     };
@@ -590,7 +664,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     for (const o of vs) if (hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 5) return false;
     let si = 0; while (si < pl.stops.length && (pl.stops[si].i < i || (pl.stops[si].i === i && pl.stops[si].t < t + 8))) si++;
     const v = {
-      id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref: 1,
+      ambient:true, id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref: 1,
       lat: 0, latT: 0, drv: 0.92 + Math.random() * 0.16, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0,
       col: pickW(ty.colObjs), age: 0, blocker: null, plan: pl, cur: i, pidx: i, si: name === 'bus' ? si : pl.stops.length, dwell: 0,
     };
@@ -604,11 +678,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   // The driver of a vespa is a sprite of the crowd too, in the same pose, standing on the floorboard (its top is 0.40 above the ground) with the fists at the handlebar (1.0 up, 0.48 ahead of the middle).
   const RIDER_DECK = 0.19, RIDER_BACK = -0.04, VESPA_DECK = 0.40, VESPA_BACK = -0.06;
   function placeRider(v, o) {
-    const ty = v.ty, mono = ty.model === 'monopattino', c = Math.cos(v.h), s = Math.sin(v.h), ahead = (v.fly ? 0 : v.v * acc) + (ty.rdZ !== undefined ? ty.rdZ : -(mono ? RIDER_BACK : VESPA_BACK)), px = v.x + s * ahead, pz = v.z + c * ahead;
+    const ty = v.ty, mono = ty.model === 'monopattino', c = Math.cos(v.h), s = Math.sin(v.h), ahead = (v.fly || v.street ? 0 : v.v * acc) + (ty.rdZ !== undefined ? ty.rdZ : -(mono ? RIDER_BACK : VESPA_BACK)), px = v.x + s * ahead, pz = v.z + c * ahead;
     const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN;
     o.x = px; o.z = pz; o.y = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0) + (ty.rdY !== undefined ? ty.rdY : mono ? RIDER_DECK : VESPA_DECK); o.th = v.h;
   }
-  function giveRider(v) { if (v.rid === undefined) v.rid = -1; if (v.rid < 0) { v.rid = peds.spawnRider(v.x, v.z, v.rf || (v.rf = o => placeRider(v, o)), v.ty.riderV); } }
+  function giveRider(v) { if (v.rid === undefined) v.rid = -1; if (v.rid < 0) { v.rid = peds.spawnRider(v.x, v.z, v.rf || (v.rf = o => placeRider(v, o)), v.ty.riderV, v.streetId); } }
   function removeAt(i) { const v = vs[i]; if (v.rid > 0) peds.remove(v.rid); v.dead = true; counts[v.name]--; vs[i] = vs[vs.length - 1]; vs.pop(); }
 
   // ---------- driving ----------
@@ -1143,6 +1217,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
 
   function integrate(v, dt, slot, damp) {
     if (v.fly) { stepFly(v, dt); return; }
+    if (v.street && !(v.pinT>0)) {
+      if(v.honkAt>0 && time>=v.honkAt){v.honkAt=-1;honk(v);}
+      v.stopT=Math.max(0,v.stopT-dt);
+      return;
+    }
     if (v.vendorId !== undefined && !(v.pinT > 0)) return;
     if (v.pinT > 0) { v.pinT -= dt; v.v = 0; v.acc = 0; v.stuck = 0; return; }   // ringed by the crowd of A Boccia (src/boccia.js)
     if (v.cop && v.cop.mode === 'direct') {
@@ -1222,7 +1301,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const v = vs[i];
       PX[i] = v.x; PZ[i] = v.z;
       forward.set(i, v.h);
-      if (v.vendorId !== undefined || v.fly || v.pav || (v.cop && v.cop.mode === 'direct')) continue;   // (a rider on the pavement is in nobody's way on the road)
+      if (v.grinder || v.vendorId !== undefined || v.fly || v.pav || (v.cop && v.cop.mode === 'direct')) continue;   // (a rider on the pavement is in nobody's way on the road)
       const e = v.route[0];
       if (!e.veh.length) touchedEdges.push(e);
       e.veh.push(v);
@@ -1310,11 +1389,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     indexed = vs.length >= GRID_MIN;
     if (indexed) drivers.update(vs);
     // the driver of a vehicle far away or out of view thinks at half the rate (it goes on moving on its last decision): nobody can see the difference, and this is most of the cost of the traffic
-    for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (v.vendorId === undefined && !v.fly && !(v.cop && v.cop.mode === 'direct')) { if (!v.lazy) control(v, dt, i); else if ((v.id + stepN) & 1) control(v, dt * 2, i); } }
+    for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (!v.street && v.vendorId === undefined && !v.fly && !(v.cop && v.cop.mode === 'direct')) { if (!v.lazy) control(v, dt, i); else if ((v.id + stepN) & 1) control(v, dt * 2, i); } }
     const damp = Math.exp(-4 * dt);
     for (let i = 0; i < vs.length; i++) integrate(vs[i], dt, i, damp);
     if (peds) for (let i = 0; i < vs.length; i++) if (vs[i].ty.scooter && !vs[i].noRider && !(vs[i].rid > 0)) giveRider(vs[i]);   // (retried while the riders' places are full)
-    for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (v.vendorId === undefined && !v.fly && (!v.lazy || ((v.id + stepN) & 1))) bumpParked(v, i); }
+    for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (!v.street && v.vendorId === undefined && !v.fly && (!v.lazy || ((v.id + stepN) & 1))) bumpParked(v, i); }
     if (stepN % 15 === 0) unjam();
   }
   // Deadlock: follow who each standing vehicle waits for (the leader it brakes for, else the one it gives way to at the junction). When that comes back round to
@@ -1378,6 +1457,17 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   function cull(cx, cz) {
     for (let i = vs.length - 1; i >= 0; i--) {
       const v = vs[i], dx = v.x - cx, dz = v.z - cz, d2 = dx * dx + dz * dz;
+      if(v.street) {
+        // Continue an open route through its terminal intersection if it
+        // ends in view. Retire the car once it turns out of sight.
+        if(sharing&&v.finishing&&!v.inLane&&!v.fly&&!v.grinder&&!v.stranded&&!v.down&&d2<90*90&&inView(v.x,baseY(v),v.z,5)){
+          v.street=false;v.hide=true;v.streetId=undefined;
+          extendRoute(v);
+          continue;
+        }
+        if (!sharing || (v.stranded || v.down ? d2>120**2 || (!inView(v.x,baseY(v),v.z,6)&&d2>25**2) : !v.inLane&&!v.fly)) removeAt(i);
+        continue;
+      }
       if (v.vendorId !== undefined) {
         if (!v.vendorInRange) removeAt(i);
         continue;
@@ -1447,7 +1537,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const c = forward.cos[i], s = forward.sin[i];
       let seen = true;   // false: only its shadow can show
       const speed = v.fly || v.pinT > 0 ? 0 : v.v - (v.rv || 0);
-      const ahead = v.vendorId === undefined ? speed * acc : 0, px = v.x + s * ahead, pz = v.z + c * ahead;
+      const ahead = !v.street && v.vendorId === undefined ? speed * acc : 0, px = v.x + s * ahead, pz = v.z + c * ahead;
       const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN, py = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0);
       if (cull) {
         const view = trafficView(dFr.planes, reach, px, py + 2, pz, v.ty.drawRadius,
@@ -1574,21 +1664,29 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     inv.copy(cam.matrixWorld).invert();
     fm.multiplyMatrices(cam.projectionMatrix, inv); frustum.setFromProjectionMatrix(fm);
     const cx = cam.position.x, cz = cam.position.z;
-    sellers.update(cx, cz, streetNow());
+    const now=streetNow();
+    sellers.update(cx,cz,now);
+    const synced=!!env.sharedStreets?.();
+    let reserved=0;
+    if(synced) for(const v of vs)if(!v.ambient && (!v.street||v.fly||v.stranded||v.down)) reserved++;
+    const enabled=synced && lanes.update(cx,cz,now,Math.max(0,target-reserved));
+    if(enabled&&!sharing)for(let i=vs.length-1;i>=0;i--)if((vs[i].ambient||vs[i].rt)&&!vs[i].fly&&!vs[i].lifeEnd)removeAt(i);
+    sharing=enabled;
     acc += Math.min(dt, 0.1);
     if (acc >= STEP) markLazy(cx, cz, cam.position.y);
     while (acc >= STEP) { acc -= STEP; stepAll(STEP); }
     tiles(cx, cz);
+    if(sharing) arrotini.update(Math.min(dt,0.1));
     cull(cx, cz);
     if (time >= nextCand || hyp2(cx - candX, cz - candZ) > 40) { rebuildCandidates(cx, cz); nextCand = time + 0.7; }
-    if (PLANS.length && (counts.bus || 0) < CAPS.bus && time >= nextBus) {
+    if (!sharing && PLANS.length && (counts.bus || 0) < CAPS.bus && time >= nextBus) {
       nextBus = time + 1.2;
       rebuildBusCandidates(cx, cz);
       for (let k = 0; k < 8; k++) if (trySpawnBus()) break;
     }
     // Allow a second coach in busy areas, within the existing traffic budget.
     // Unlike an AMAT service it follows the bus road graph without a stop plan.
-    if (time >= nextCoach && (counts.tourCoach || 0) < (target >= 30 ? 2 : 1) && vs.length < target && candEdges.length) {
+    if (!sharing && time >= nextCoach && (counts.tourCoach || 0) < (target >= 30 ? 2 : 1) && vs.length < target && candEdges.length) {
       let coach = spawnOffscreen('tourCoach', R_SPAWN_MIN, R_KEEP_UNSEEN - 10, (_x,_z,e)=>e.len>21 && e.w>=7);
       if (!coach && PLANS.length) {
         rebuildBusCandidates(cx,cz);
@@ -1597,11 +1695,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       nextCoach = time + (coach ? 4 + 3*Math.random() : 1.8);
     }
     const deficit = target - vs.length;
-    if (deficit > 0) {
+    if (!sharing && deficit > 0) {
       let tries = deficit > 12 ? 40 : 6, made = deficit > 12 ? 10 : 2;
       while (tries-- > 0 && made > 0) if (trySpawn()) made--;
     }
-    arrotini.update(Math.min(dt, 0.1));   // the knife-grinders: where each one is on his loop, and one that comes within range takes shape on the road (src/traffic/arrotini.js)
+    if(!sharing) arrotini.update(Math.min(dt, 0.1));   // the knife-grinders: where each one is on his loop, and one that comes within range takes shape on the road (src/traffic/arrotini.js)
     fx.begin(); police.update(Math.min(dt, 0.1), fx); gags.update(Math.min(dt, 0.1), fx); fx.mark();
     carrozze.update(Math.min(dt, 0.1)); vendors.update(Math.min(dt, 0.1));
     writeAgents();
@@ -1614,9 +1712,12 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   // ---------- yeet: a hit vehicle is launched, tumbles, bounces, slides, rights itself ----------
   const GRAV = 9.81;
   function launch(v, vx, vz, vy, chain, tame = 1, remote = false) {   // tame < 1: a heavy vehicle (bus) rocks over rather than tumbling
-    const sg = () => Math.random() < 0.5 ? -1 : 1;
+    if(v.street&&!remote)api.onStreetEvent?.(v.streetId,'hit',vx,vz,vy,v.x,v.z);
+    let seed=v.streetId;
+    const random=v.street ? ()=>mix(++seed)/4294967296 : Math.random;
+    const sg = () => random() < 0.5 ? -1 : 1;
     if (v.vendorId !== undefined && !remote) api.onVendorEvent?.(v,'launch',vx,vz,vy);
-    v.fly = { vx, vz, vy, y: 0.15, yaw: sg() * (2 + Math.random() * 4) * tame, sp: (Math.random() - 0.5) * 7 * tame, sr: sg() * (3 + Math.random() * 6) * tame,
+    v.fly = { vx, vz, vy, remote, y: 0.15, yaw: sg() * (2 + random() * 4) * tame, sp: (random() - 0.5) * 7 * tame, sr: sg() * (3 + random() * 6) * tame,
       bounces: 0, phase: 0, t: 0, chain, hit: new Set() };
     v.v = 0; v.dwell = 0; v.filtO = null; v.stopT = 0; v.latT = 0; v.ot = null; v.rv = 0;
   }
@@ -1729,9 +1830,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
           if (dx * dx + dz * dz > rr * rr) continue;
           f.hit.add(o.id);
           const k = (o.ty.mass <= 1.3 ? 0.8 : 0.5) * (ty.mass >= 1.5 ? 1.1 : 1), d = hyp2(dx, dz) || 1;
-          launch(o, (f.vx * 0.7 + dx / d * speed * 0.3) * k, (f.vz * 0.7 + dz / d * speed * 0.3) * k, (3.2 + speed * 0.25) * k, f.chain + 1);
+          launch(o, (f.vx * 0.7 + dx / d * speed * 0.3) * k, (f.vz * 0.7 + dz / d * speed * 0.3) * k, (3.2 + speed * 0.25) * k, f.chain + 1,1,f.remote);
           f.vx *= 0.55; f.vz *= 0.55;
-          shoutAt(o); police.chaos(o.cop ? 'hitcop' : 'chain');
+          shoutAt(o); if(!f.remote) police.chaos(o.cop ? 'hitcop' : 'chain');
           break;
         }
       }
@@ -1746,6 +1847,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       f.y = 0.45 * Math.sin(u * Math.PI);
       if (u >= 1) {
         v.fly = null; v.roll = 0; v.pitch = 0; v.v = 0; v.stopT = 0.4; v.stuck = 0; v.honkAt = time + 0.3;
+        // Never snap a wreck back across buildings to a slot already far away.
+        if(v.street){v.stranded=true;return;}
         if (v.vendorId !== undefined) return;
         const e0 = v.route[0], lat = Math.abs((v.x - NX[e0.a]) * e0.rx + (v.z - NZ[e0.a]) * e0.rz);
         if (lat > 6) v.hide = true; // too far off the road: goes away once nobody is looking
@@ -1926,7 +2029,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const r = EDGES[e.rev]; v.route = [r]; v.t = clamp(r.len - v.t, 0, r.len); v.pref = -v.pref; v.blocker = null; extendRoute(v); return true;
     },
     spawnTeamBus() { rebuildBusCandidates(camera.position.x, camera.position.z); for (let k = 0; k < 12; k++) { const v = trySpawnBus('teamBus'); if (v) return v; } return null; },
-    spawnTour, baseY,
+    spawnTour, baseY, sharing:()=>sharing, grinder:lanes.grinder,
     removeVehicle(v) { const i = vs.indexOf(v); if (i >= 0) removeAt(i); },
     // a picciotto gets off his scooter (src/police/police.js): the rider's sprite goes, and who it was comes back so the same person walks on; ride() puts one back on
     unride(v) { const r = peds && v.rid > 0 ? peds.puppet(v.rid) : null; if (!r) return null; peds.remove(v.rid); v.rid = -1; v.noRider = true; return r.v; },
@@ -1960,6 +2063,34 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const ty = TYPES[model === 'carrozzaTour' ? 'carrozza' : model];
       return { model, length: ty?.L, width: ty?.W, line: (model === 'bus' || model === 'busOld') ? ROWS[0] : undefined, geometry: MODELS[model], material: MAT, extras };
     },
+    applyStreetTiming(id,lagMs,pace) {
+      const v=lanes.active.get(id);
+      if(!sharing||!v||v.dead||v.fly||v.stranded||v.grinder||!Number.isFinite(lagMs+pace))return false;
+      v.syncAt=streetNow();v.syncUntil=v.syncAt+1100;
+      v.syncLag=clamp(lagMs,0,850);v.syncPace=clamp(pace,0,1);
+      return true;
+    },
+    applyStreetEvent(id,kind,vx,vz,vy,x,z,age=0) {
+      const v=lanes.active.get(id);
+      if(!sharing||!v||v.dead||v.fly||!Number.isFinite(x+z)||(x-v.x)**2+(z-v.z)**2>35**2)return false;
+      if(kind==='taken'){
+        const i=vs.indexOf(v);
+        if(i<0)return false;
+        lanes.taken(id,streetNow());removeAt(i);
+      }else if(kind==='hit'&&Number.isFinite(vx+vz+vy)&&Math.hypot(vx,vz)<=35&&vy>=0&&vy<=18){
+        // Undo the ordinary motion since the reported contact, then replay
+        // the same bounded fixed steps used by the local launch.
+        let elapsed=Number.isFinite(age)?clamp(age,0,.45):0;
+        v.x-=Math.sin(v.h)*v.v*elapsed;
+        v.z-=Math.cos(v.h)*v.v*elapsed;
+        launch(v,vx,vz,vy,0,v.ty.mass>=5?.35:1,true);
+        while(elapsed>0&&v.fly){
+          const dt=Math.min(STEP,elapsed);
+          stepFly(v,dt);elapsed-=dt;
+        }
+      }else return false;
+      return true;
+    },
     receiveVendorEvent(id,kind,x,z,vx,vz,vy) {
       const v = sellers.get(id);
       if (!v || v.dead || v.fly || !Number.isFinite(x+z) || (x-v.x)**2+(z-v.z)**2 > 20**2) return false;
@@ -1989,6 +2120,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         api.onVendorEvent?.(v,'taken');
         sellers.taken(v.vendorId,streetNow());
       }
+      if(v.street){
+        api.onStreetEvent?.(v.streetId,'taken',0,0,0,v.x,v.z);
+        lanes.taken(v.streetId,streetNow());
+      }
       removeAt(i);
       return stolen;
     },
@@ -2003,7 +2138,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     //   plan(x, z, hx, hz, targets, opts), edgeFor(x, z, hx, hz, maxd, out), tileLoaded(x, z): the guidance queries of src/guide/route-guide.js (see traffic-graph.js)
     //   ready(x, z, r = 120) -> true when drivable roads are resident within r metres
     //   version: bumps whenever tiles are added or dropped; stats() -> { nodes, edges, tiles, vehicles, tileMs }
-    debug: { vs, police, gags, carrozze, vendors, arrotini, tourPlan, TYPES, G, TOURS, shortest, OT },   // ?debug probes
+    debug: { lanes, vs, police, gags, carrozze, vendors, arrotini, tourPlan, TYPES, G, TOURS, shortest, OT },   // ?debug probes
     graph: {
       nearestNode: G.nearestNode, path: G.path, nodePos: n => [NX[n], NZ[n]],
       plan: G.plan, edgeFor: G.edgeFor, tileLoaded: G.tileLoaded,   // route guidance (src/guide/route-guide.js): the way on from the car to several targets, with a head start each

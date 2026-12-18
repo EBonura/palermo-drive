@@ -28,8 +28,9 @@ export function createCarrozze(env, T) {
     const ids = [];
     const add = (variant, seat, look) => { const id = peds.spawnScripted(variant, v.x, v.z); if (id >= 0) { peds.setSize?.(id, 0.84); peds.attachTo(id, seatFn(v, seat, look), { seated: true }); ids.push(id); } };
     add('cocchiere', BOX, 0);
-    const n = 1 + (Math.random() < 0.75 ? 1 : 0);
-    for (let i = 0; i < n; i++) add(TOURISTS[(Math.random() * TOURISTS.length) | 0], BENCH[i], rand(1, 6));
+    const random = v.street ? ()=> (v.streetId%997)/997 : Math.random;
+    const n = 1 + (random() < 0.75 ? 1 : 0);
+    for (let i = 0; i < n; i++) add(TOURISTS[(random() * TOURISTS.length) | 0], BENCH[i], rand(1, 6));
     crews.set(v, ids);
   }
   function crewCart(v) {
@@ -43,6 +44,10 @@ export function createCarrozze(env, T) {
     time += dt; tickT += dt; if (tickT < 0.5) return; tickT = 0;
     if (!peds) return;
     for (const v of [...crews.keys()]) if (v.dead || vs.indexOf(v) < 0) drop(v);
+    if(T.sharing()){
+      for(const v of vs) if(v.tour && !crews.has(v)) (v.name==='carretto'?crewCart:crew)(v);
+      return;
+    }
     let n = 0, nc = 0; for (const v of vs) if (v.tour && !v.dead) { if (v.name === 'carretto') nc++; else n++; }
     if (n < MAX_CARRIAGES && time >= next) {
       const v = T.spawnTour();

@@ -7,6 +7,7 @@
 // when he is out of sight (the loudspeaker is off); at 04:00 each one sets out from the start of his loop, a few minutes apart.
 // createArrotini(T, graph) -> { update(dt), guide(v, outs, ws), list, bindClock(time) }   T: the traffic's interface (src/traffic/traffic.js); graph: { NX, NZ, NOUT, nearestNode }
 //   list: one entry per knife-grinder { id, name, on (on duty), x, z, h (the loudspeaker's place and heading), v (his vehicle, or null) }, the same objects every frame (src/audio/city-audio.js, src/minimap pins).
+import { streetNow } from '../online/street-clock.js';
 import { ARROTINO_ROUTES } from './arrotino-routes.js';
 import { DAY_HOURS } from '../core/night-hours.js';   // on duty in the DAY hours, 04:00 to 19:00
 
@@ -73,6 +74,14 @@ export function createArrotini(T, graph) {
         if (duty) { E.s = started ? -Math.random() * STAGGER * PACE : Math.random() * E.r.L; E.sKnown = E.s; E.v = null; E.cd = 0; place(E, E.s); } else leave(E);
       }
       if (!E.on) continue;
+      if(T.sharing()){
+        E.s=(streetNow()*.001*PACE + E.id*STAGGER)%E.r.L;
+        place(E,E.s);
+        E.v=(E.x-cx)**2+(E.z-cz)**2<=TAKE_SHAPE_MAX**2 ? T.grinder(E,PACE,dt) : null;
+        if(E.v){E.x=E.v.x;E.z=E.v.z;E.h=E.v.h;}
+        continue;
+      }
+      if(E.v?.street) E.v=null;
       if (E.v) {
         if (!E.v.dead) { follow(E, dt); continue; }
         E.v = null; E.s = E.sKnown;   // gone (culled, a tile dropped): the point goes on from where he was
