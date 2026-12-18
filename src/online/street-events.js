@@ -57,7 +57,10 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
   }
   // Only the lowest nearby handle contributes corrections. Send them on
   // already-due movement updates, never ahead of an impact or when alone.
-  let nextCorrection=0;
+  let nextCorrection=0, repairDue=false;
+  if(traffic)traffic.onWreckSettled=()=>{
+    if(enabled && others.size)repairDue=true;
+  };
   const candidates=[];
   function leader(t) {
     let lowest=handle(), near=false;
@@ -70,7 +73,7 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
   }
   function correction(t){
     if(!enabled || t<nextCorrection || !others.size || !handle())return null;
-    nextCorrection=t+750;
+    nextCorrection=t+750;repairDue=false;
     const authority=leader(t);
     if(!authority)return null;
     prune(t);
@@ -96,7 +99,7 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
       candidates.push(v);
     }
     if(!candidates.length)return null;
-    candidates.sort((a,b)=>(a.correctedAt??0)-(b.correctedAt??0) || range2(a,car)-range2(b,car));
+    candidates.sort((a,b)=>Number(!!b.stranded)-Number(!!a.stranded) || (a.wreckSent??a.correctedAt??0)-(b.wreckSent??b.correctedAt??0) || range2(a,car)-range2(b,car));
     const count=Math.min(3,candidates.length);
     for(let j=0;j<count;j++){
       const v=candidates[j], i=8*j, lag=Math.round(v.lag||0), pace=v.pace??1;
@@ -178,11 +181,12 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
   }
   return {
     get enabled(){return enabled;}, stats, pack, receive,
-    enable(value){ enabled=announce=!!value; queue.length=0; tokens=5; advanced=-Infinity; nextCorrection=0; },
+    enable(value){ enabled=announce=!!value; queue.length=0; tokens=5; advanced=-Infinity; nextCorrection=0;repairDue=false; },
     // Stationary players can otherwise wait four seconds to show a slap.
     // Advance at most one regular state per second, inside the normal 10 Hz cap.
     due(t) {
-      if(!queue.length || t-advanced<1000) return false;
+      if(t-advanced<1000)return false;
+      if(!queue.length)return repairDue && t>=nextCorrection && distance(t)<=55**2;
       prune(t);
       return !!queue.length && tokens>=1 && t-queue[0].time>=85 && distance(t)<=180**2;
     },
@@ -192,7 +196,7 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
       if(!b.length)return;
       const count=b.length/8;
       tokens--;
-      if((b[0]&15)===TIMING) {stats.timingTx+=count;return;}
+      if((b[0]&15)===TIMING) {stats.timingTx+=count;if(early){advanced=t;stats.advanced++;}return;}
       queue.splice(0,count);
       stats.sent+=count; stats.batches++;
       if(early){ advanced=t; stats.advanced++; }

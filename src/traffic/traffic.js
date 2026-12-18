@@ -1839,7 +1839,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
           if (dx * dx + dz * dz > rr * rr) continue;
           f.hit.add(o.id);
           const k = (o.ty.mass <= 1.3 ? 0.8 : 0.5) * (ty.mass >= 1.5 ? 1.1 : 1), d = hyp2(dx, dz) || 1;
-          launch(o, (f.vx * 0.7 + dx / d * speed * 0.3) * k, (f.vz * 0.7 + dz / d * speed * 0.3) * k, (3.2 + speed * 0.25) * k, f.chain + 1,1,f.remote);
+          // Let the originating simulation choose which shared cars were hit.
+          // A remote replay can still slow this car but must not invent victims.
+          if(!(f.remote && o.street)) launch(o, (f.vx * 0.7 + dx / d * speed * 0.3) * k, (f.vz * 0.7 + dz / d * speed * 0.3) * k, (3.2 + speed * 0.25) * k, f.chain + 1,1,f.remote);
           f.vx *= 0.55; f.vz *= 0.55;
           shoutAt(o); if(!f.remote) police.chaos(o.cop ? 'hitcop' : 'chain');
           break;
@@ -1857,7 +1859,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (u >= 1) {
         v.fly = null; v.roll = 0; v.pitch = 0; v.v = 0; v.stopT = 0.4; v.stuck = 0; v.honkAt = time + 0.3;
         // Never snap a wreck back across buildings to a slot already far away.
-        if(v.street){v.stranded=true;return;}
+        if(v.street){v.stranded=true;api.onWreckSettled?.();return;}
         if (v.vendorId !== undefined) return;
         const e0 = v.route[0], lat = Math.abs((v.x - NX[e0.a]) * e0.rx + (v.z - NZ[e0.a]) * e0.rz);
         if (lat > 6) v.hide = true; // too far off the road: goes away once nobody is looking
