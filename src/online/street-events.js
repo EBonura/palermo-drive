@@ -1,0 +1,175 @@
+import { oneWayMs } from './street-clock.js';
+
+// Scheduled movement has no wire representation. Only exceptions ride a state.
+// [age in 25ms units:4 kind:4][id u32 LE][vx i8][vz i8][vy u8], 0.5/0.5/0.25 m/s.
+// Same distance tiers as relay-worker/src/hub.rs. Bound work even in a pile-up.
+const CAR=1, WALKER=2, STOLEN=3, VAN=4, SOLD=5, TIMING=6;
+const EMPTY=new Uint8Array(0), MAX_AGE=350, MAX_PENDING=16;
+const stolen = k => k===STOLEN || k===SOLD;
+const range2 = (a,b) => (a.x-b.x)**2+(a.z-b.z)**2;
+const signed = v => Math.max(-127, Math.min(127, Math.round(v*2)));
+const actor = (kind,id) => id+(kind===WALKER?1:kind>=VAN?2:0)*4294967296;
+export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0,now=()=>performance.now()}) {
+  let enabled=false, announce=false, applying=false, last=0, tokens=5, advanced=-Infinity;
+  const queue=[], packet=new Uint8Array(32), view=new DataView(packet.buffer);
+  const stats={queued:0, sent:0, batches:0, advanced:0, expired:0, limited:0, applied:0, ignored:0, timingTx:0, timingRx:0};
+  function distance(t) {
+    let best=Infinity;
+    for(const p of others.values()) {
+      if(!p.shown || t-p.lastRx>6000) continue;
+      const d=range2(p,car);
+      if(d<best) best=d;
+      if(d<=55**2) break;
+    }
+    return best;
+  }
+  function record(kind,id,vx=0,vz=0,vy=0,x,z) {
+    if (!enabled || applying || !others.size || !active() || !Number.isInteger(id) || id<0 || id>0xffffffff ||
+        !Number.isFinite(vx+vz+vy) || !((x-car.x)**2+(z-car.z)**2<=25**2)) return;
+    const t=now(), d=distance(t);
+    if (d>180**2 || (kind===WALKER && d>120**2)) return;
+    const key=actor(kind,id);
+    const score=stolen(kind)?1e6:Math.min(5000,vx*vx+vz*vz+vy*vy);
+    for(let i=0;i<queue.length;i++) {
+      if(queue[i].key===key) {
+        if(queue[i].score>=score && t-queue[i].time<=MAX_AGE) return;
+        queue.splice(i,1);break;
+      }
+    }
+    // Most consequential impacts first. The relay can truncate per observer.
+    let i=queue.length;
+    while(i && queue[i-1].score<score) i--;
+    if(i===MAX_PENDING){ stats.limited++; return; }
+    queue.splice(i,0,{key,kind,id,vx,vz,vy,score,time:t});
+    if(queue.length>MAX_PENDING){queue.pop();stats.limited++;}
+    stats.queued++;
+  }
+  if (traffic) {
+    traffic.onStreetEvent=(id,k,...v)=>record(k==='taken'?STOLEN:CAR,id,...v);
+    const legacy=traffic.onVendorEvent;
+    traffic.onVendorEvent=(v,k,vx,vz,vy)=>enabled
+      ?record(k==='taken'?SOLD:VAN,v.vendorId,vx,vz,vy,v.x,v.z):legacy?.(v,k,vx,vz,vy);
+  }
+  if(pedestrians) pedestrians.onStreetEvent=(id,k,...v)=>record(WALKER,id,...v);
+  function prune(t) {
+    for(let i=queue.length-1;i>=0;i--) if(t-queue[i].time>MAX_AGE){ queue.splice(i,1); stats.expired++; }
+    tokens=Math.min(5,tokens+Math.max(0,t-last)*.004); last=t;
+  }
+  // Only the lowest nearby handle contributes corrections. Send them on
+  // already-due movement updates, never ahead of an impact or when alone.
+  let nextCorrection=0;
+  const candidates=[];
+  function leader(t) {
+    let lowest=handle(), near=false;
+    for(const p of others.values()){
+      if(!p.shown || p.away || t-p.lastRx>6000 || !(range2(p,car)<=55**2)) continue;
+      near=true;
+      if(p.handle<lowest)lowest=p.handle;
+    }
+    return near?lowest:0;
+  }
+  function correction(t){
+    if(!enabled || t<nextCorrection || !others.size || !handle())return null;
+    nextCorrection=t+750;
+    if(leader(t)!==handle())return null;
+    prune(t);
+    if(tokens<2)return null;
+    const lanes=traffic?.debug?.lanes?.active;
+    if(!lanes)return null;
+    candidates.length=0;
+    for(const v of lanes.values()){
+      if(!v.inLane || v.dead || v.fly || v.stranded || v.grinder || range2(v,car)>60**2)continue;
+      // Prefer cars under braking, and notify once more on recovery.
+      const lag=Math.max(0,Math.round(v.lag||0)), pace=v.pace??1;
+      if(lag<15 && pace>.97 && !v.advertisedLag)continue;
+      if(t-(v.correctedAt??-Infinity)<1450)continue;
+      candidates.push(v);
+    }
+    if(!candidates.length)return null;
+    candidates.sort((a,b)=>(a.correctedAt??0)-(b.correctedAt??0) || range2(a,car)-range2(b,car));
+    const count=Math.min(3,candidates.length);
+    for(let j=0;j<count;j++){
+      const v=candidates[j], i=8*j, lag=Math.round(v.lag||0), pace=v.pace??1;
+      packet[i]=TIMING;
+      view.setUint32(i+1,v.streetId,true);
+      view.setUint16(i+5,Math.max(0,Math.min(2000,lag)),true);
+      packet[i+7]=Math.round(Math.min(1,Math.max(0,pace))*255);
+      v.correctedAt=t;v.advertisedLag=lag>=15 || pace<=.97;
+    }
+    return packet.subarray(0,8*count);
+  }
+  function pack(t) {
+    if(!queue.length) return announce?EMPTY:correction(t);
+    prune(t);
+    const d=distance(t);
+    if(d>180**2) queue.length=0;
+    if(d>120**2) for(let i=queue.length-1;i>=0;i--) if(queue[i].kind===WALKER)queue.splice(i,1);
+    const count=Math.min(queue.length,d<=55**2?4:d<=120**2?2:1);
+    if(!count || tokens<1) return announce?EMPTY:null;
+    for(let i=0;i<count;i++){
+      const e=queue[i], off=i*8;
+      // Queueing time + sender's estimated one-way delay. The receiver
+      // adds its own delay; neither phone needs the other's local time.
+      const age=Math.min(15,Math.max(0,Math.round((t-e.time+oneWayMs())/25)));
+      packet[off]=(age<<4)|e.kind;
+      view.setUint32(off+1,e.id,true);
+      packet[off+5]=signed(e.vx); packet[off+6]=signed(e.vz);
+      packet[off+7]=Math.max(0,Math.min(255,Math.round(e.vy*4)));
+    }
+    return packet.subarray(0,count*8);
+  }
+  function receive(p,b,t) {
+    if(!enabled || applying || !active() || !p.shown || t-p.lastRx>6000 ||
+       !(range2(p,car)<=205**2) || !b?.length || b.length%8 || b.length>32) return false;
+    const data=new DataView(b.buffer,b.byteOffset,b.length);
+    // WebSocket preserves order. A small per-sender cache also covers a
+    // retransmitted contact and never grows with the number of actors seen.
+    const recent=p.streetRecent??=(new Map());
+    applying=true;
+    try {
+      for(let i=0;i<b.length;i+=8) {
+        const k=b[i]&15, id=data.getUint32(i+1,true), key=actor(k,id);
+        if(k===TIMING) {
+          const lag=data.getUint16(i+5,true);
+          if(p.handle && p.handle===leader(t) && lag<=2000 &&
+             traffic?.applyStreetTiming?.(id,lag,b[i+7]/255)) stats.timingRx++;
+          continue;
+        }
+        const vx=data.getInt8(i+5)/2,vz=data.getInt8(i+6)/2,vy=b[i+7]/4;
+        if(!k || k>SOLD || (stolen(k) && (vx||vz||vy)) ||
+            (k===WALKER && range2(p,car)>140**2) || (k>=VAN && id>=65535) ||
+            Math.abs(vx)>63.5 || Math.abs(vz)>63.5 || t-(recent.get(key+k*2**34)??-Infinity)<350) {stats.ignored++;continue;}
+        const dedup=key+k*2**34;
+        if(recent.size>=32) recent.delete(recent.keys().next().value);
+        recent.set(dedup,t);
+        const age=Math.min(.45,((b[i]>>>4)*25+oneWayMs())/1000);
+        const ok=k>=VAN?traffic?.receiveVendorEvent?.(id,k===SOLD?'taken':'launch',p.x,p.z,vx,vz,vy):
+          (k===WALKER?pedestrians:traffic)?.applyStreetEvent?.(id,k===STOLEN?'taken':'hit',vx,vz,vy,p.x,p.z,age);
+        if(ok) stats.applied++; else stats.ignored++;
+      }
+    } finally { applying=false; }
+    return true;
+  }
+  return {
+    get enabled(){return enabled;}, stats, pack, receive,
+    enable(value){ enabled=announce=!!value; queue.length=0; tokens=5; advanced=-Infinity; nextCorrection=0; },
+    // Stationary players can otherwise wait four seconds to show a slap.
+    // Advance at most one regular state per second, inside the normal 10 Hz cap.
+    due(t) {
+      if(!queue.length || t-advanced<1000) return false;
+      prune(t);
+      return !!queue.length && tokens>=1 && t-queue[0].time>=85 && distance(t)<=180**2;
+    },
+    sent(b,t,early) {
+      if(!b) return;
+      announce=false;
+      if(!b.length)return;
+      const count=b.length/8;
+      tokens--;
+      if((b[0]&15)===TIMING) {stats.timingTx+=count;return;}
+      queue.splice(0,count);
+      stats.sent+=count; stats.batches++;
+      if(early){ advanced=t; stats.advanced++; }
+    },
+  };
+}

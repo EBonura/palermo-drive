@@ -18,10 +18,11 @@ import { createWheel } from './wheel.js';
 import { createPanel } from './panel.js';
 import { zone } from '../ui/hud.js';
 import { createLink } from './link.js';
-import { syncRelayTime } from './street-clock.js';
+import { streetEvents } from './street-events.js';
+import { syncRelayTime, clockState, sampleStreetTime } from './street-clock.js';
 import { RELAY_URL } from './relay-url.js';
 import { createReach, describe, TEXT } from './status.js';   // why there is nobody: the relay is full, over for today, or cannot be reached
-import { IN, AUDIENCE_LOW, packInfo, helloFrame, infoFrame, partsFrame, sayFrame, toFrame, rosterFrame, stateFrame, readState, parseFrame, toBytes, cleanName as clean } from './wire.js';
+import { IN, AUDIENCE_LOW, packInfo, helloFrame, infoFrame, partsFrame, sayFrame, toFrame, rosterFrame, stateFrame, readState, readOwnState, parseFrame, toBytes, cleanName as clean } from './wire.js';
 import { garage, VEHICLES, LIVERIES, partCodes, partsFromCodes } from '../garage/garage.js';
 import { FOOT, vehicleTypeForStreetModel, streetCode, streetModel, packColor, unpackColor } from './street-codes.js';   // on foot, or a street vehicle, in the info's vehicle byte
 import { townAt } from '../city/districts.js';
@@ -126,11 +127,12 @@ export function createOnline(env) {
   // After a socket fails the relay may be asked why, at most once per attempt (src/online/status.js): never while connected, never while the link is stopped, never for a daily reason already known. A daily reason
   // (the day's allowance, or this address's share) is passed on to the link, which then waits for 00:00 UTC (src/online/link.js); any other answer, or none, leaves it on its own timer.
   const whyNot = createReach({ url: relayUrl, onChange: s => { if (s) link.daily(s === 'quota' || s === 'budget'); } });
-  let helloAt = NaN;
+  let helloAt = NaN, stateCursor = 0;
+  const stateTimes = new Float64Array(4).fill(-Infinity);
   const link = createLink({
     url: relayUrl,
     onFail: info => { ev('fail', { code: info.code }); whyNot.failed(info); },
-    onOpen() { whyNot.opened(); stats.connects++; ev('open'); helloAt = performance.now(); tx(helloFrame(packInfo(vehId(), livId(), myName), WANT_K)); sentInfoKey = infoKey(); infoAt = performance.now(); },
+    onOpen() { whyNot.opened(); stats.connects++; ev('open'); helloAt = performance.now(); stateTimes.fill(-Infinity); tx(helloFrame(packInfo(vehId(), livId(), myName), WANT_K)); sentInfoKey = infoKey(); infoAt = performance.now(); },
     onFrame: testing ? d => { const t = performance.now(); onFrame(d); stats.rxMs += performance.now() - t; } : onFrame,   // with ?p2p on a local page: the time spent in handling frames, for tools/online/pagecrowd.mjs
     onClose() { stats.drops++; ev('close'); forgetAll(); },
   });
@@ -189,10 +191,13 @@ export function createOnline(env) {
   }
   const vendorReceive = env.traffic && vendorEvents(env.traffic, others, car,
     (h, bytes) => direct(h, bytes, 2), () => ready && game.state === 'play');
+  const streets = streetEvents({ traffic: env.traffic, pedestrians: env.pedestrians, others, car, handle: () => selfHandle,
+    active: () => ready && game.state === 'play' && !game.garage });
   const bumpOn = params.get('bump') !== 'off';   // ?bump=off: cars of other players are only drawn (tests)
   const bump = createBump({ send: (id, bytes) => direct(id, bytes), crunch: k => sfx('crunch', k), feel: k => vehicle.camFx({ trauma: 0.3 + 0.6 * k, kick: 0.3 + 0.7 * k, hop: 0.4 + 1.4 * k }), hit: id => autoList(id, true) });
   // everything about the others goes when the link does: a car on the street whose player the relay can no longer vouch for is a ghost
   function forgetAll() {
+    streets.enable(false);
     sciarra?.dropped();   // my own connection went in the middle of a Sciarra with a player: they see me gone and have the win, so it is a loss here (it counted as their leaving: a win on both sides)
     panel.clear(); wheel.close();
     for (const p of others.values()) { clearProp(p); if (p.shown) rm.remove(p.handle); }
@@ -323,9 +328,16 @@ export function createOnline(env) {
   function sendState(now) {
     if (!ready || inMenu()) return;
     if (last && last.away) forceState = true;   // back from the menu: say so at once, moved or not
-    if (!stateDue(now, audienceD())) return;
-    const f = stateFrame(carState(now));
-    if (tx(f)) { last = { ...readState(f, 1), t: now }; forceState = false; }
+    const early = !stateDue(now, audienceD());
+    if (early && (now - last.t < SEND_NEAR || !streets.due(now))) return;
+    const impacts = streets.pack(now);
+    if (early && !impacts?.length) return;
+    const f = stateFrame(carState(now), impacts);
+    if (tx(f)) {
+      stateTimes[stateCursor++ & 3] = now;
+      streets.sent(impacts, now, early);
+      last = { ...readOwnState(f), t: now }; forceState = false;
+    }
   }
 
   // in a menu, the Garage or behind the turn-your-phone card: our car stays where it was on the others' streets and maps, marked as away (src/online/wire.js AWAY_K)
@@ -334,7 +346,7 @@ export function createOnline(env) {
     if (!ready || !started || !inMenu()) return;
     if (last && (now - last.t < SEND_NEAR || last.away && !forceState && now - last.t < (audience === 0 ? AWAY_KEEP_NOBODY : AWAY_KEEP))) return;
     const f = stateFrame({ ...carState(now), v: 0, steer: 0, roll: 0, lean: 0, fl: 0, k: 0, a: 0, away: true });
-    if (tx(f)) { last = { ...readState(f, 1), t: now }; forceState = false; }
+    if (tx(f)) { stateTimes[stateCursor++ & 3] = now; last = { ...readState(f, 1), t: now }; forceState = false; }
   }
 
   // ---------- incoming (untrusted) ----------
@@ -368,13 +380,21 @@ export function createOnline(env) {
       return;
     }
     if (!ready) { stats.rxBad++; return; }   // nothing else means anything before that
+    if (f.type === IN.STREET_SYNC) {
+      // Match only a recently sent state. A wrapped 16-bit timer by itself
+      // cannot distinguish stale replies from low latency.
+      const sent = stateTimes.find(t => (Math.round(t) & 65535) === f.t16 && now - t <= 250);
+      if (streets.enabled && sent !== undefined) sampleStreetTime(f.ms, now - sent, now);
+      return;
+    }
     if (f.type === IN.STREET_TIME) {
-      syncRelayTime(f.ms, now - helloAt);
+      if (streets.enabled) sampleStreetTime(f.ms, now - helloAt, now);
+      else syncRelayTime(f.ms, now - helloAt);
       helloAt = NaN;
       return;
     }
     if (f.type === IN.ONLINE) { onlineCount = f.online; return; }
-    if (f.type === IN.CAPS) { rosterLong = f.rosterLong; partsAllowed = f.parts && relayVer >= 3; return; }   // sent after WELCOME by a relay that has the long roster; an older one sends nothing, and then we ask the old way
+    if (f.type === IN.CAPS) { streets.enable(f.street && relayVer >= 3); if (streets.enabled) forceState = true; rosterLong = f.rosterLong; partsAllowed = f.parts && relayVer >= 3; return; }   // sent after WELCOME by a relay that has the long roster; an older one sends nothing, and then we ask the old way
     if (f.type === IN.ROSTER) { roster = f.list; onlineCount = f.online; rosterGot = performance.now(); return; }
     if (f.type === IN.AUDIENCE) {   // how far the nearest holder is: a nearer one than before, or the first, is owed a state at once (it holds our latest, possibly old, from its ENTER)
       if (relayVer < 3) { stats.rxBad++; return; }
@@ -405,6 +425,7 @@ export function createOnline(env) {
     if (!p) { stats.rxDropped++; return; }   // a handle the relay has not introduced (or one it let go of a moment ago)
     if (!admit(p, now)) { stats.rxDropped++; return; }
     if (f.type === IN.STATE) { stats.states++; onState(p, f.s, now); }
+    else if (f.type === IN.STREET) { if (!streets.receive(p, f.street, now)) stats.rxDropped++; }
     else if (f.type === IN.SAY) onSay(p, f.phrase, now);
     else if (f.direct[0] === PARK) parkedIn(p,f.direct);
     else if (f.direct[0] === TAKEN || f.direct[0] === LAUNCH) { if (!vendorReceive?.(p, f.direct, now)) stats.rxDropped++; }
@@ -446,7 +467,7 @@ export function createOnline(env) {
     place(p, now, s);
   }
   function place(p, now, s) {   // a valid state from player p: kept for the ranking, a car if p is one of the nearest, a ring and a name on the maps if not
-    p.x = s.x; p.z = s.z; p.lastRx = now; p.h = s.h; p.parked = Math.abs(s.v) < 0.2; p.th = s.th; p.fightRoll = s.roll; p.fightFl = s.fl;
+    p.away = !!s.away; p.x = s.x; p.z = s.z; p.lastRx = now; p.h = s.h; p.parked = Math.abs(s.v) < 0.2; p.th = s.th; p.fightRoll = s.roll; p.fightFl = s.fl;
     if (!p.shown) {
       rank(now);   // a newcomer is ranked before anything is built for it: thirty players arriving together must not all become cars for an instant
       p.shown = true; p.far = p.held === false || Math.hypot(s.x - car.x, s.z - car.z) > DRAW_R;
@@ -1104,10 +1125,10 @@ export function createOnline(env) {
     collidePlayer: c => { if (bumpOn && ready && game.state === 'play') bump.collide(c, rm.remotes, performance.now()); },
     pushWalker: c => { if (bumpOn && ready && game.state === 'play') bump.pushWalker(c, rm.remotes); },   // on foot: other players' cars push the walker aside (src/main.js)   // called by the physics step (src/main.js)
     players: () => rm.list(), mapPlayers, get online() { return others.size > 0; },   // the maps and the play log ask for these
-    isOnline: online,
+    isOnline: online, streetPeers: () => others.values(), streetRemotes: () => rm.remotes, sharedStreets: () => streets.enabled && ready && online(),
     statsName: () => named && agreed && ready ? myName : '',   // the play log (src/services/playlog.js) sends the name only while the player is online by their own yes; solo and unanswered send none
     // test hooks, under the name the tools have always used (window.__p2p)
-    debug: { mapPlayers, log, stats, bump: bump.stats, peers: others, remotes: rm.remotes, DRAW_R, shownCap, maxTracked: () => maxTracked, audience: () => audience, relayVer: () => relayVer, cars: () => [...rm.remotes.values()].filter(r => !r.far).length,
+    debug: { streetClock: clockState, streetStats: streets.stats, sharedStreets: () => streets.enabled, mapPlayers, log, stats, bump: bump.stats, peers: others, remotes: rm.remotes, DRAW_R, shownCap, maxTracked: () => maxTracked, audience: () => audience, relayVer: () => relayVer, cars: () => [...rm.remotes.values()].filter(r => !r.far).length,
       relay: () => ({ url: relayUrl, state: link.state, fails: link.fails, waitMs: Math.round(link.waitMs), ready, handle: selfHandle, online: onlineCount, why: whyNot.state, asks: whyNot.asks }),
       peerInfo: () => [...others.values()].map(p => ({ handle: p.handle, name: p.name, shown: p.shown, held: p.held, far: p.far, age: Math.round(performance.now() - p.lastRx), x: Math.round(p.x) })),
       garage, peerParts: handle => { const p = others.get(handle); return p && p.parts; },   // test hooks (tools/online/parts.mjs)

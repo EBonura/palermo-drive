@@ -1,0 +1,131 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {streetEvents} from '../../src/online/street-events.js';
+import {stateFrame,readOwnState,parseFrame,IN} from '../../src/online/wire.js';
+
+function setup(distance=4) {
+  const car={x:0,z:0}, log=[], others=new Map();
+  const peer={x:distance,z:0,shown:true,lastRx:0};
+  let t=0;
+  const target=name=>({applyStreetEvent(...args){log.push([name,...args]);return true;}});
+  const traffic=target('car'), pedestrians=target('walker');
+  traffic.receiveVendorEvent=(...args)=>log.push(['vendor',...args]);
+  others.set(1,peer);
+  const e=streetEvents({traffic,pedestrians,others,car,active:()=>true,now:()=>t});
+  e.enable(true);
+  const handshake=e.pack(t);
+  assert.equal(handshake.length,0);e.sent(handshake,t,false);
+  assert.equal(e.pack(t),null);
+  const hit=(id,ped=false,v=10)=> (ped?pedestrians:traffic).onStreetEvent(id,'hit',v,-v,7.75,0,0);
+  return {e,hit,peer,others,traffic,pedestrians,log,advance(time){peer.lastRx=t=time;}};
+}
+for(const [d,size] of [[0,32],[55,32],[55.01,16],[120,16],[120.01,8],[180,8],[180.01,0],[5000,0]]) {
+  test('distance '+d,()=>{
+    const {e,hit}=setup(d);
+    for(let i=1;i<=5;i++)hit(i,i%2===1,i);
+    const bytes=e.pack(0);
+    assert.equal(bytes?.length??0,size);
+    if(size) assert.equal(bytes[1],d>120?4:5);
+  });
+}
+test('solo, stale, crossing the range boundary and non-local impacts',()=>{
+  const {e,hit,others,peer,traffic}=setup(500);
+  others.clear();hit(1);assert.equal(e.stats.queued,0);
+  others.set(2,peer);hit(2);assert.equal(e.stats.queued,0);
+  peer.x=5;peer.lastRx=-6200; hit(3);assert.equal(e.stats.queued,0);
+  peer.lastRx=0;traffic.onStreetEvent(1,'hit',1,1,1,100,0); assert.equal(e.stats.queued,0);
+  hit(4);peer.x=200;assert.equal(e.pack(20),null);
+  peer.x=1;hit(5,true);peer.x=130;assert.equal(e.pack(25),null);
+  hit(6);assert.equal(e.pack(370),null);assert.equal(e.stats.expired,1);
+  hit(7);e.enable(false);assert.equal(e.pack(375),null);
+});
+test('high unsigned IDs, collisions in different actor pools, retry and no echo',()=>{
+  const {e,traffic,hit,log,peer}=setup();
+  hit(0xf1234567);hit(0xf1234567);hit(0xf1234567,true);
+  traffic.onVendorEvent({vendorId:511,x:1,z:2},'launch',-8,20,11);
+  traffic.onStreetEvent(42,'taken',0,0,0,0,0);
+  const b=e.pack(0).slice();
+  assert.deepEqual(e.pack(1),b);
+  assert.equal(b[0]&15,3);
+  e.sent(b,1,false);
+  traffic.applyStreetEvent=(...args)=>{hit(33);log.push(['car',...args]);return true;};
+  e.receive(peer,b,2);e.receive(peer,b,3);
+  assert.equal(e.pack(3),null);
+  assert.equal(log.length,4);
+  assert.deepEqual(log[3],['walker',0xf1234567,'hit',10,-10,7.75,4,0,0]);
+  assert.equal(e.stats.ignored,4);
+  assert.equal(e.stats.applied,4);
+});
+test('player state intact with and without flight even at maximum payload',()=>{
+  for (const h of [0,85]) {
+    const s={t:300,x:34,z:-20,th:1.2,v:8,steer:.4,roll:.1,lean:.05,h,fl:2,k:.1,a:1};
+    const ordinary=stateFrame(s);
+    for(let len=0;len<=32;len+=8){
+      const f=stateFrame(s,new Uint8Array(len).fill(1));
+      assert.equal(f.length,ordinary.length+len);
+      assert.deepEqual(readOwnState(f),readOwnState(ordinary));
+    }
+  }
+});
+test('malformed lengths, unknown types and invalid handles',()=>{
+  for(let n=0;n<100;n++){
+    const bytes=Uint8Array.of(IN.STREET,1,0,...new Uint8Array(n));
+    assert.equal(!!parseFrame(bytes),[8,16,24,32].includes(n));
+    bytes[1]=0;assert.equal(parseFrame(bytes),null);
+  }
+  const {e,log,peer}=setup();
+  for(let i=0;i<256;i++){
+    const b=Uint8Array.of(i,0,0,0,0,2,3,4);
+    if(![1,2,4].includes(i&15))e.receive(peer,b,0);
+  }
+  assert.equal(log.length,0);
+});
+test('continuous pile-up stays bounded under 600 hits/s for a minute',()=>{
+  const {e,hit,advance}=setup();
+  for(let t=0;t<60000;t+=100){
+    advance(t);
+    for(let i=0;i<60;i++)hit(t+i,i%2);
+    const b=e.pack(t);
+    if(b){assert.ok(b.length<=32);e.sent(b,t,false);}
+  }
+  assert.ok(e.stats.batches<=245 && e.stats.batches>=240);
+  assert.ok(e.stats.sent<=980);
+  assert.ok(e.stats.limited>0);
+});
+test('stationary updates cannot bypass the one per second limit',()=>{
+  const {e,hit,advance}=setup();
+  hit(1);assert.equal(e.due(84),false);assert.ok(e.due(85));
+  e.sent(e.pack(85),85,true);
+  advance(910);hit(2);
+  assert.equal(e.due(1084),false);assert.ok(e.due(1085));
+});
+
+test('timing only rides an existing update to a close peer, never pre-empts hits',()=>{
+  const peer={x:50,z:0,handle:8,shown:true,lastRx:1000};
+  const car={x:0,z:0}, calls=[];
+  const v={x:4,z:8,streetId:404,inLane:true,lag:125,pace:.6};
+  const traffic={debug:{lanes:{active:new Map([[404,v]])}},applyStreetTiming(...a){calls.push(a);return true;}};
+  let self=5;
+  const e=streetEvents({car,traffic,others:new Map([[1,peer]]),handle:()=>self,active:()=>true,now:()=>1100});
+  e.enable(true);e.sent(e.pack(0),0,false);
+  assert.equal(e.due(1000),false);
+  const correction=e.pack(1000).slice();
+  assert.equal(correction[0],6);
+  e.sent(correction,1000,false);
+  assert.equal(e.stats.timingTx,1);assert.equal(e.stats.advanced,0);
+  e.receive(peer,correction,1050);assert.equal(calls.length,0);
+  self=20;e.receive(peer,correction,1100);assert.deepEqual(calls,[[404,125,.6]]);
+  peer.x=56;e.receive(peer,correction,1200);assert.equal(calls.length,1);
+  self=5;assert.equal(e.pack(2700),null);
+  peer.x=25;
+  traffic.onStreetEvent(77,'hit',4,4,4,1,1);
+  assert.equal(e.pack(1100)[0]&15,1);
+});
+test('age is quantised, bounded and included in physics replay',()=>{
+  const {hit,e,log,peer}=setup();
+  hit(31);
+  const b=e.pack(260);
+  assert.equal(b[0]>>>4,10);
+  assert.ok(e.receive(peer,b,260));
+  assert.equal(log[0].at(-1),.25);
+});

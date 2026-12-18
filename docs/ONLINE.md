@@ -266,26 +266,33 @@ A player in the pause menu, the Garage or behind the turn-your-phone card sends 
 
 A slap also lands on another player's car (within about 3.5 m of the car's middle, 6 m believed on the receiving side): same 3 byte frame, the driver's car is shoved 2.2 m/s along the way of the slap and rocks. No change to the bytes.
 
-### Shared street movement experiment
+### Shared street movement
 
-| Component | Status | Dependency |
-|---|---|---|
-| Vendor schedules | Staging | Existing HTTP clock fallback |
-| Traffic signals and vendor time | Local | The optional relay timestamp improves precision |
-| Scheduled vehicle and pedestrian paths | Local timing probe | Needs lane and pavement routes with junction reservations |
-| Normal driving AI, walking, impacts and theft | Local to each player | Needs shared identities and recovery after interactions |
+| Scope | Behaviour |
+|---|---|
+| Ambient traffic, moving vendors, walkers and beach crowds | Clients sample local paths on a common timeline. No per-actor position stream. |
+| Nearby interactions | Impacts and theft ride player updates. The relay filters each observer independently. |
+| Private events | Pursuits, scripted scenes and mission actors remain local. |
+| Release gate | Test physical phones together on different networks before production. |
 
-A v3 hub sends WELCOME, CAPS and then one optional STREET_TIME frame ([15][Unix milliseconds u48 little endian]). A v2 handshake is unchanged. Old v3 pages discard the unknown frame and increment rxBad once. New pages still work with an older relay. The client adds half the elapsed HELLO round trip, rejecting samples above 250 ms. This estimate assumes roughly symmetric latency. It cannot guarantee precise agreement. No NPC updates, timer or persistent data go through the hub.
+<details>
+<summary>Clock, drift and bandwidth limits</summary>
 
-<details><summary>Reproduce the timing probe and understand its limits</summary>
+The v3 street capability enables relay time on handshake and periodic echoes of player state. The monotonic clock rejects slow samples, eases small changes at up to 1% and resets after a major discontinuity. Sampling paths from time prevents accumulated integration error. Shared traffic signals and bounded braking delays limit queue divergence. Within 55 m the lowest nearby handle can send timing corrections for up to three cars every 750 ms when an update has room.
 
-Run `tools/release/withbrowser.sh node tools/build/street-sync-probe.mjs dist-stg` with a packaged city. It extracts short walks from the pedestrian walk mask near (160,-190) and uses existing vendor routes for road geometry. It deliberately repeats paths to stress 1,000 walkers and 60 cars. Independent pages query the same times after different histories and in opposite actor order. A batch contains 20 simulated frames. This measures only sampling, without rendering, streaming, steering, collision handling or independent device clocks.
+Each interaction uses eight bytes. At most four fit within 55 m, two within 120 m and one vehicle event within 180 m. Farther players receive none. Senders queue at most 16 for 350 ms, prioritising theft and stronger hits. An impact can advance a stationary update once per second. Traffic is best effort. Bursts may lose events, late joins do not recover earlier hits, and cars leaving open routes can diverge until culled. This is not authoritative lockstep.
 
 </details>
 
-Proposed rollout
+<details>
+<summary>Repeatable checks</summary>
 
-1. Bake legal lane paths and walkable links per tile. Give each actor a stable route ID and departure slot, including across tile boundaries. A route version must match before accepting an interaction. Test queues against the existing traffic signals, crossings, bridges, bus stops and lane widths.
-2. Replace ambient position updates only where the new schedule has equivalent coverage. Keep existing instancing, draw distances and density. Use the same route sample for rendering, minimap, collision and theft. Keep mission actors separate.
-3. Nearby crashes, avoidance and theft temporarily override the scheduled motion. Test a bounded extension to existing player packets with a negotiated protocol version. Validate distance, age and identity, deduplicate repeated events, and expire overrides. Rejoin without snapping through occupied space. Late arrivals need a bounded list of active exceptions.
-4. Before enabling, compare two real phones at different frame rates and network latency, driving in from opposite directions. Measure position error, duplicate actors, missed interactions, CPU time, memory, packet bytes and message count alongside the usual city benchmarks.
+Run the street, vendor, roster, traffic and pedestrian Node tests and the relay Rust suite. Run the two-client test on a packaged staging build with the staging relay:
+
+```sh
+tools/release/withbrowser.sh node tools/online/shared-street.mjs --root dist-stg --stg 1
+```
+
+The test compares a desktop and throttled phone profile, checks impacts and theft, changes one wall clock by five minutes and stalls its event loop. The p95 limits are 3 m for cars and 1.5 m for walkers. Clock simulation is separate from browser measurements.
+
+</details>
