@@ -1720,7 +1720,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   // ---------- yeet: a hit vehicle is launched, tumbles, bounces, slides, rights itself ----------
   const GRAV = 9.81;
   function launch(v, vx, vz, vy, chain, tame = 1, remote = false) {   // tame < 1: a heavy vehicle (bus) rocks over rather than tumbling
-    if(v.street)v.wreckUntil=streetNow()+24000;
+    if(v.street){v.wreckUntil=streetNow()+24000;v.repaired=false;v.wreckSent=-Infinity;}
     if(v.street&&!remote)api.onStreetEvent?.(v.streetId,'hit',vx,vz,vy,v.x,v.z);
     let seed=v.streetId;
     const random=v.street ? ()=>mix(++seed)/4294967296 : Math.random;
@@ -2073,6 +2073,13 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       return { model, length: ty?.L, width: ty?.W, line: (model === 'bus' || model === 'busOld') ? ROWS[0] : undefined, geometry: MODELS[model], material: MAT, extras };
     },
     streetVehicles: lanes.active,
+    restoreWreck(id,x,z,ttl,sx,sz){
+      const v=lanes.active.get(id);
+      if(!sharing||!v||v.dead||v.fly||v.stranded||v.down||v.grinder||
+         !((x-sx)**2+(z-sz)**2<=50**2) || !((x-v.x)**2+(z-v.z)**2<=215**2))return false;
+      v.x=x;v.z=z;v.v=0;v.stranded=true;v.repaired=true;v.wreckUntil=streetNow()+ttl;
+      return true;
+    },
     applyStreetTiming(id,lagMs,pace) {
       const v=lanes.active.get(id);
       if(!sharing||!v||v.dead||v.fly||v.stranded||v.grinder||!Number.isFinite(lagMs+pace))return false;

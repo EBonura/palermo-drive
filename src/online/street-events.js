@@ -1,4 +1,4 @@
-import { oneWayMs } from './street-clock.js';
+import { oneWayMs, streetNow } from './street-clock.js';
 
 // Scheduled movement has no wire representation. Only exceptions ride a state.
 // [age in 25ms units:4 kind:4][id u32 LE][vx i8][vz i8][vy u8], 0.5/0.5/0.25 m/s.
@@ -71,13 +71,23 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
   function correction(t){
     if(!enabled || t<nextCorrection || !others.size || !handle())return null;
     nextCorrection=t+750;
-    if(leader(t)!==handle())return null;
+    const authority=leader(t);
+    if(!authority)return null;
     prune(t);
     if(tokens<2)return null;
     const lanes=traffic?.streetVehicles;
     if(!lanes)return null;
     candidates.length=0;
+    const clock=streetNow();
     for(const v of lanes.values()){
+      // A crash can predate the other player joining the area. Both peers
+      // may report a settled wreck. Never relay a received repair back.
+      if(v.stranded && !v.dead && !v.fly && !v.repaired && v.wreckUntil>clock &&
+         range2(v,car)<=48**2 && t-(v.wreckSent??-Infinity)>=2500){
+        candidates.push(v);
+        continue;
+      }
+      if(authority!==handle())continue;
       if(!v.inLane || v.dead || v.fly || v.stranded || v.grinder || range2(v,car)>60**2)continue;
       // Prefer cars under braking, and notify once more on recovery.
       const lag=Math.max(0,Math.round(v.lag||0)), pace=v.pace??1;
@@ -90,6 +100,15 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
     const count=Math.min(3,candidates.length);
     for(let j=0;j<count;j++){
       const v=candidates[j], i=8*j, lag=Math.round(v.lag||0), pace=v.pace??1;
+      if(v.stranded){
+        // Half-metre coordinates modulo 128 m, unwrapped near the sender.
+        packet[i]=0x10|TIMING;
+        view.setUint32(i+1,v.streetId,true);
+        packet[i+5]=Math.round(v.x*2);packet[i+6]=Math.round(v.z*2);
+        packet[i+7]=Math.min(240,Math.ceil((v.wreckUntil-clock)/100));
+        v.wreckSent=t;
+        continue;
+      }
       packet[i]=TIMING;
       view.setUint32(i+1,v.streetId,true);
       view.setUint16(i+5,Math.max(0,Math.min(2000,lag)),true);
@@ -130,6 +149,13 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
       for(let i=0;i<b.length;i+=8) {
         const k=b[i]&15, id=data.getUint32(i+1,true), key=actor(k,id);
         if(k===TIMING) {
+          if(b[i]===0x16 && range2(p,car)<=55**2){
+            const x=b[i+5]/2,z=b[i+6]/2,ttl=b[i+7];
+            if(ttl && ttl<=240 && traffic?.restoreWreck?.(id,x+128*Math.round((p.x-x)/128),
+                z+128*Math.round((p.z-z)/128),ttl*100,p.x,p.z))stats.timingRx++;
+            continue;
+          }
+          if(b[i]!==TIMING)continue;
           const lag=data.getUint16(i+5,true);
           if(p.handle && p.handle===leader(t) && lag<=2000 &&
              traffic?.applyStreetTiming?.(id,lag,b[i+7]/255)) stats.timingRx++;

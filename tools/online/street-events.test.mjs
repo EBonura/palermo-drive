@@ -129,3 +129,17 @@ test('age is quantised, bounded and included in physics replay',()=>{
   assert.ok(e.receive(peer,b,260));
   assert.equal(log[0].at(-1),.25);
 });
+test('a non-leader repairs a missed wreck across negative map coordinates without advancing a state',()=>{
+  const peer={x:-1661,z:-3267,handle:2,shown:true,lastRx:1000};
+  const v={streetId:404,stranded:true,x:-1663.1,z:-3266.8,wreckUntil:Date.now()+15000};
+  const calls=[], traffic={streetVehicles:new Map([[404,v]]),restoreWreck(...a){calls.push(a);return true;}};
+  const e=streetEvents({car:peer,traffic,others:new Map([[2,peer]]),handle:()=>5,active:()=>true});
+  e.enable(true);e.sent(e.pack(0),0,false);
+  assert.equal(e.due(1000),false);
+  const b=e.pack(1000).slice();assert.equal(b[0],0x16);
+  e.receive(peer,b,1050);
+  assert.deepEqual(calls[0].slice(0,3),[404,-1663,-3267]);
+  assert.equal(e.pack(1800),null);
+  v.repaired=true;
+  assert.equal(e.pack(4000),null);
+});
