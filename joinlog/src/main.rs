@@ -3,6 +3,7 @@
 mod batch;
 mod bq;
 mod report;
+mod perf;
 
 use axum::{
     extract::{ConnectInfo, Request, State},
@@ -18,6 +19,7 @@ use std::{
 };
 
 struct Cfg {
+    perf: bool,
     origins: Vec<String>,
     daily_rows: u64,
     daily_reqs: u64,
@@ -163,8 +165,9 @@ async fn handle(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<Sock
         Some(o) if app.cfg.origins.iter().any(|a| a == o) => {}
         _ => return StatusCode::FORBIDDEN,
     }
+    let limit = if app.cfg.perf { perf::MAX_BODY } else { report::MAX_BODY };
     if let Some(n) = h.get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<usize>().ok()) {
-        if n > report::MAX_BODY {
+        if n > limit {
             return StatusCode::PAYLOAD_TOO_LARGE;
         }
     }
@@ -172,11 +175,12 @@ async fn handle(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<Sock
     if !app.lim.lock().unwrap().admit(ip, today(), app.cfg.daily_reqs) {
         return StatusCode::TOO_MANY_REQUESTS;
     }
-    let body = match axum::body::to_bytes(req.into_body(), report::MAX_BODY).await {
+    let body = match axum::body::to_bytes(req.into_body(), limit).await {
         Ok(b) => b,
         Err(_) => return StatusCode::PAYLOAD_TOO_LARGE,
     };
-    let Some(row) = report::parse(&body) else { return StatusCode::BAD_REQUEST };
+    let parse = if app.cfg.perf { perf::parse } else { report::parse };
+    let Some(row) = parse(&body) else { return StatusCode::BAD_REQUEST };
     if !app.lim.lock().unwrap().write_slot() {
         return StatusCode::TOO_MANY_REQUESTS;
     }
@@ -230,6 +234,7 @@ async fn main() {
     let table = env("TABLE").unwrap_or_else(|| "events".into());
     assert!(safe_name(&project) && safe_name(&dataset) && safe_name(&table));
     let cfg = Cfg {
+        perf: table == "perf_stg",
         origins: env("ORIGINS").unwrap_or_else(|| "https://ebonura.github.io".into()).split(',').map(|s| s.trim().to_string()).collect(),
         daily_rows: env("DAILY_ROWS").and_then(|v| v.parse().ok()).unwrap_or(20_000),
         daily_reqs: env("DAILY_REQS").and_then(|v| v.parse().ok()).unwrap_or(60_000),

@@ -4,7 +4,8 @@ import {createRequire} from 'node:module';
 import fs from 'node:fs';
 import {ITEMS} from '../../src/spisa/items.js';
 const sharp = createRequire(new URL('../build/package.json',import.meta.url))('sharp');
-const size=384, cell=96, parts=[];
+const {data:sheet,info:{width}}=await sharp('assets/ui/loading/surfaces.webp').removeAlpha().raw().toBuffer({resolveWithObject:true});
+const size=576, cell=192, parts=[];
 let css='.spisa-art{background-size:600% 500%;background-repeat:no-repeat}\n';
 for(const [i,{model,id}] of Object.values(ITEMS).entries()){
   const b=fs.readFileSync('assets/ui/loading/'+model+'.bin'),n=b.readUInt32LE(),p=[];
@@ -15,9 +16,11 @@ for(const [i,{model,id}] of Object.values(ITEMS).entries()){
     panelle:.24,mieusa:.24,triplo:.23,brioscia:.25,forst:.19,ceres:.19,
     azzusa:.19,vinu:.23,zibibbu:.2,autista:.22,killer:.36,pietro:.17})[id] ?? .42;
   for(let j=0;j<n;j++){
-    const x=b.readFloatLE(4+12*j),y=b.readFloatLE(8+12*j),z=b.readFloatLE(12+12*j);
+    const x=b.readInt16LE(4+6*j)/32767,y=b.readInt16LE(6+6*j)/32767,z=b.readInt16LE(8+6*j)/32767;
     const u=x*Math.cos(yaw)+z*Math.sin(yaw),w=z*Math.cos(yaw)-x*Math.sin(yaw);
-    p.push([u,w*Math.sin(pitch)-y*Math.cos(pitch),w*Math.cos(pitch)+y*Math.sin(pitch)]);
+    const code=b[4+n*6+j*4+3],tile=Math.floor(code/3),axis=code%3;
+    p.push([u,w*Math.sin(pitch)-y*Math.cos(pitch),w*Math.cos(pitch)+y*Math.sin(pitch),
+      width*(tile%4*64+32+(axis===2?z:x)*29)/256,width*(Math.floor(tile/4)*64+32+(axis===1?z:y)*29)/256]);
   }
   const scale=size*.46/Math.max(...p.map(([x,y])=>Math.max(Math.abs(x),Math.abs(y))));
   for(const v of p)for(let k=0;k<2;k++)v[k]=size/2+v[k]*scale;
@@ -31,9 +34,11 @@ for(const [i,{model,id}] of Object.values(ITEMS).entries()){
       const d=a*z+h*Z+k*w,at=t*size+s;
       if(d<=depth[at])continue;
       depth[at]=d;
+      const tx=Math.floor(a*p[j][3]+h*p[j+1][3]+k*p[j+2][3]);
+      const ty=Math.floor(a*p[j][4]+h*p[j+1][4]+k*p[j+2][4]);
       for(let c=0;c<3;c++){
-        const q=4+n*12+j*4+c;
-        pixels[4*at+c]=Math.round(a*b[q]+h*b[q+4]+k*b[q+8]);
+        const q=4+n*6+j*4+c;
+        pixels[4*at+c]=Math.min(255,Math.round((a*b[q]+h*b[q+4]+k*b[q+8])*sheet[(ty*width+tx)*3+c]/160));
       }
       pixels[4*at+3]=255;
     }
@@ -52,7 +57,7 @@ for(const [i,{model,id}] of Object.values(ITEMS).entries()){
     for(let c=0;c<3;c++)pixels[4*at+c]*=1-shadow;
   }
   const col=i%6,row=Math.floor(i/6);
-  parts.push({input:await sharp(pixels,{raw:{width:size,height:size,channels:4}}).resize(cell).png().toBuffer(),left:col*cell,top:row*cell});
+  parts.push({input:await sharp(pixels,{raw:{width:size,height:size,channels:4}}).resize(cell).sharpen({sigma:.55}).png().toBuffer(),left:col*cell,top:row*cell});
   css+='.spisa-art[data-item="'+id+'"]{background-position:'+col*20+'% '+row*25+'%}\n';
 }
 await sharp({create:{width:cell*6,height:cell*5,channels:4,background:'#0000'}}).composite(parts).webp({quality:92}).toFile('assets/ui/spisa.webp');

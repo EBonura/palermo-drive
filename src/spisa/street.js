@@ -1,3 +1,4 @@
+import { createShopRing } from './shop-ring.js';
 import {nearestCounters} from './finder.js';
 import {createSpisa} from './store.js';
 import {createSpisaUI} from './ui.js';
@@ -9,7 +10,8 @@ const actions = {KeyF:'find',KeyI:'spisa',Enter:'ok',NumpadEnter:'ok',Space:'ok'
   Escape:'back',KeyP:'back',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',
   KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down'};
 
-export function setupSpisa({game,car,wallet,drunk,scene,groundY,traffic,pedestrians,shout,sfx}) {
+export function setupSpisa({makeBeacon,game,car,wallet,drunk,scene,groundY,traffic,pedestrians,shout,sfx}) {
+  const showShop = createShopRing(makeBeacon);
   const vendors = createVendors({scene,groundY,traffic,car});
   // Vivi also covers the taxi slot, wider doors and pubs open before dusk.
   const pubs = new Map(vendors.all.filter(v=>v.pub).map(v=>[v.id,v]));
@@ -92,6 +94,7 @@ export function setupSpisa({game,car,wallet,drunk,scene,groundY,traffic,pedestri
         vendor=moving ? null : offer;
       }
     } else {vendor=preview=null;next=0;}
+    showShop(car,vendors.nearby,vendor || preview,visible && !car.flying && !(car.wet>.5),!!vendor);
     ui.update(vendor,visible,drunk.visible,preview);
   }
   return updateSpisa;

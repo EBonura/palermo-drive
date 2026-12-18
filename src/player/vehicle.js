@@ -616,7 +616,7 @@ export function createVehicle(env) {
   let nosShown = -1, overShown = -1, nosHidden = true;
 
   // ---------- camera ----------
-  const camState = { mode: -1, init: false, pos: new THREE.Vector3(), lookY: 0, lookLag: false };
+  const camState = { mode: -1, init: false, pos: new THREE.Vector3(), lookY: 0, lookLag: false, airPull: 0 };
   let cockpit = null, carCabin = null, busCabin = null, tablet = null, phone = null, mirrors = null, lastCameraMode = null, interiorActive = false;
   const carCameraNames = ['Ri fora', 'Ri rintra', 'Cofanu', 'Luntanu', 'Tablet', 'Specchi', 'Ri supra'];   // the same names as the camera row in Opzioni (src/ui/ui.js cam0-cam6)
   const otherCameraNames = ['Ri fora', 'Luntanu', 'In prima', 'Ri supra'];
@@ -826,14 +826,14 @@ export function createVehicle(env) {
     const ca = (!walking && m === 2) || interior ? car.th : cam.ang;
     const f = _c.set(Math.sin(ca), 0, Math.cos(ca));
 
-    const gy0 = groundY(car.x, car.z), gy = gy0 + (car.flying || car.jump || car.wet > 0.02 ? car.lift : car.deck || 0);   // car.deck: a bridge deck or tunnel floor under the car (src/roads/bridges.js); in the air or on the water the body's own height
+    const gy0 = groundY(car.x, car.z), gy = car.flying ? car.fy : gy0 + (car.jump || car.wet > 0.02 ? car.lift : car.deck || 0);   // car.deck: a bridge deck or tunnel floor under the car (src/roads/bridges.js); in the air or on the water the body's own height
     // field of view: speed, nitro punch
     const fovT = baseFov + sp01 * 11 + cam.nosEnv * 10 + cam.kick * 6 + cam.mom * 9;
     cam.fov += (fovT - cam.fov) * Math.min(1, 7 * dt);
     if (Math.abs(camera.fov - cam.fov) > 0.02) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
 
-    // shake: constant faint buzz at speed, bursts on impacts and nitro
-    const tr = cam.trauma, amp = tr * tr * 0.45 + (0.006 + 0.028 * sp01 * sp01) * (1 + cam.nosEnv * 1.6);
+    // Road vibration stops at takeoff. Keep the short impact impulse.
+    const tr = cam.trauma, amp = tr * tr * 0.45 + (car.flying ? 0 : (0.006 + 0.028 * sp01 * sp01) * (1 + cam.nosEnv * 1.6));
     const tt = cam.t;
     const sx = (Math.sin(tt * 41) + Math.sin(tt * 67 + 1.3)) * 0.5 * amp, sy = (Math.sin(tt * 53 + 2.1) + Math.sin(tt * 79)) * 0.5 * amp * 0.7;
     const sz = (Math.sin(tt * 47 + 0.7) + Math.sin(tt * 71 + 4)) * 0.5 * amp;
@@ -933,7 +933,7 @@ export function createVehicle(env) {
       camState.pos.set(car.x + f.x*front, rig.root.position.y + eyeH, car.z + f.z*front);
       camera.position.copy(camState.pos);
       const tx=car.x+f.x*20,tz=car.z+f.z*20;
-      const roadAhead=hooks.level?.(tx,tz,gy+1.2);
+      const roadAhead=car.flying ? gy : hooks.level?.(tx,tz,gy+1.2);
       const rise=Number.isFinite(roadAhead) ? roadAhead-gy : car.deck ? 0 : groundY(tx,tz)-gy0;
       camera.lookAt(tx,gy+1.2+clamp(rise,-4,4),tz);
       camera.rotateZ(cam.roll + car.roll * 0.5);
@@ -950,7 +950,10 @@ export function createVehicle(env) {
     else if (!carViews && m === 1) { dist0 = 13 * T.camK; h = 7 * T.camK; }
     if (T.camNear && !walking && !overhead) { const far = carViews ? m === 3 : m === 1, v = far ? T.camFar : T.camNear; dist0 = v[0]; h = v[1]; }   // a long vehicle: framed from just above and behind, like a bus in a city game
     if (busLength && T.camK < 1.5 && !walking && !overhead) { dist0 += busLength * 0.29; h += 0.65; }   // a bus is long: the chase camera sits further back and higher (the bus's own preset, autobus, already says so: camK)
-    const hi = car.flying ? sstep(0, 25, car.agl) : 0;   // up in the air the camera backs off a little, to show the city under the wings
+    // Smooth the zoom independently of changes in the terrain below the flight path.
+    const targetPull = car.flying ? sstep(0, 25, car.agl) : 0;
+    camState.airPull += (targetPull - camState.airPull) * (camState.init ? 1 - Math.exp(-4 * dt) : 1);
+    const hi = camState.airPull;   // up in the air the camera backs off a little, to show the city under the wings
     const chaseEffects = !walking && m < 2;
     const dist = dist0 + (chaseEffects ? sp01 * 1.8 + cam.nosEnv * 0.7 + hi * 3.5 + cam.mom * 7 : 0);   // cam.mom: a scripted moment (api.camMoment) backs the camera off
     const dx = car.x - f.x * dist, dz = car.z - f.z * dist, dy = gy + h + (chaseEffects ? sp01 * 0.5 + hi * 1.6 + cam.mom * 4 : 0);
@@ -1433,7 +1436,7 @@ export function createVehicle(env) {
     audio.bassUpdate(!!curLook.parts.sub && !stripped && (active || showcase), dt, car.x, car.z);
     const bp = curLook.parts.sub && !stripped ? audio.bass.pulse : 0;
     car.bass = bp;
-    if (rig.cone) { rig.cone.scale.set(1 + 0.12 * bp, 1 + 0.12 * bp, 1 + 0.9 * bp); rig.sub.scale.setScalar(1 + 0.025 * bp); if (bp > 0.3) cam.trauma = Math.max(cam.trauma, 0.05 * bp); }
+    if (rig.cone) { rig.cone.scale.set(1 + 0.12 * bp, 1 + 0.12 * bp, 1 + 0.9 * bp); rig.sub.scale.setScalar(1 + 0.025 * bp); if (!car.flying && bp > 0.3) cam.trauma = Math.max(cam.trauma, 0.05 * bp); }
 
     if (events) events.update(dt, active || footIdle < 4);
     trails.update(dt, car, streetKit || rig, camera, air.state.rest);   // (resting on a roof is driving, not flying)

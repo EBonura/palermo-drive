@@ -35,7 +35,7 @@ const VIEW_KEY = 'palermoDrive.mapView';   // where the map was looking and how 
 
 const L = {
   spot: ['Puastu ri paittenza', 'Start place'], granita: ['Granita', 'Granita kiosk'], grill: ['Stigghiola e pollanche', 'Stigghiola and corn stalls'], manci: ['Manci', 'Manci'], tour: ['Tour râ Morti', 'Tour of Death'], sciarpi: ['Sciaippi rosanero', 'Rosanero scarves'], shrine: ['Santuzza', 'Santuzza shrine'], memorial: ['Àrbuli râ mimoria', 'Memorial trees'], stele: ['Lapidi', 'Memorial stones'], school: ['Scola', 'School'], club: ['Zsa Zsa Mon Amour', 'Zsa Zsa Mon Amour (club)'], friend: ['Amicu', 'Friend'],
-  lapino: ['Lapini · Panelle, sfinciuni e aranci', 'Food vans · Panelle, sfincione and oranges'],
+  lapino: ['Lapini · Panelle, spinciuni e aranci', 'Food vans · Panelle, spinciuni and oranges'],
   arrotino: ['Arrotino: Garage a mità prezzu', 'Arrotino: Garage at half price'],
   tape: ['Cassetta', 'Tape'], tapeGot: ['Cassetta pigghiata', 'Tape collected'], player: ['N’avutru ca ghiuoca', 'Another player'], legend: ['Legenda', 'Legend'],
   here: ['Pàitti ri ccà', 'Start here'], events: ['Eventi', 'Events'], you: ['Sì ccà', 'You are here'],

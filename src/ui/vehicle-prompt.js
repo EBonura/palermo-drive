@@ -7,7 +7,7 @@ const NAMES = {
   bus: 'Autobus', busOld: 'Autobus', tourCoach: 'Pullman granturismo', teamBus: 'Bus della squadra', van: 'Furgone',
   calessino: 'Calessino', lapa50: 'Lapa 50', tascia: 'Tascia', apetaxi: 'Ape Taxi',
   ape: 'Ape', monopattino: 'Monopattino', apePick: 'Ape Pick-up', apeCrate: 'Ape', apeFrutta: 'Ape Frutta',
-  apeSfincione: 'Ape Sfincione', apeFood: 'Ape', apePol: 'Ape della polizia',
+  apeSfincione: 'Ape Spinciuni', apeFood: 'Ape', apePol: 'Ape della polizia',
   bummularu: 'Bummularu', bummularuB: 'Bummularu', apeBummuli: 'Ape dû gassu',
   carrozzaTour: 'Carrozza', carretto: 'Carretto', polizia: 'Polizia', carab: 'Carabinieri',
   'urban-scooter': 'Scooter', 'sport-scooter': 'Scooter', 'delivery-scooter': 'Scooter', 'naked-moto': 'Moto', 'sport-moto': 'Moto', 'classic-moto': 'Moto',

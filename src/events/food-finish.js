@@ -6,8 +6,9 @@ import { weldModel } from '../core/core.js';
 
 export function foodMaterial() {
   const c = document.createElement('canvas');
-  c.width = c.height = 128;
+  c.width = c.height = 512;
   const g = c.getContext('2d');
+  g.scale(4,4);
   let seed = 119;
   const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const spot = (x,y,r,colour) => {
@@ -43,42 +44,21 @@ export function foodMaterial() {
       g.strokeStyle='#4621196f';g.lineWidth=1.4;g.beginPath();
       g.moveTo(j*13-12,18);g.lineTo(j*13+5,51);g.stroke();
     }
+    for(let j=0;j<1350;j++)spot(rand()*64,rand()*64,.13+rand()*.27,j%2?'#79402570':'#fffde2b0');
     g.restore();
   }
   const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
   return new THREE.MeshBasicMaterial({vertexColors:true,map});
 }
 
-// The illustrated open rolls separate the upper crust from the filling.
-// The lid is the last component. Hinge it down in its own coordinate frame
-// so seeds and the tuppo stay attached. Parameters match item-art.js.
-const lids = {
-  panelle: [.46, -.20, .50, 1.435, -.080, .20],
-  meusa:   [.50, -.22, .50, 1.366, -.165, .27],
-  brioche: [.50, -.20, .45, 1.524, -.150, .20],
-};
-
-function seatBun(p, [y0,z0,angle,y1,z1,tilt]) {
-  const c=Math.cos(angle),s=Math.sin(angle),co=Math.cos(tilt),si=Math.sin(tilt);
-  y0=.75+y0*1.5; z0*=1.5;
-  for(let i=p.count-3;i>=0;i-=3){
-    for(let k=i;k<i+3;k++)if((p.getY(k)-y0)*c-(p.getZ(k)-z0)*s<-.0001)return;
-    for(let k=i;k<i+3;k++){
-      const y=p.getY(k)-y0,z=p.getZ(k)-z0, a=y*c-z*s,b=y*s+z*c;
-      p.setY(k,y1+a*co+b*si);
-      p.setZ(k,z1+b*co-a*si);
-    }
-  }
-}
-
 export function finishFood(g, key) {
   const {position:p,color:c}=g.attributes;
-  if(lids[key])seatBun(p,lids[key]);
+
   const a=new THREE.Vector3(),b=a.clone(),n=a.clone();
   const uv=new THREE.BufferAttribute(new Float32Array(2*p.count),2);
   const colour=new THREE.Uint8BufferAttribute(p.count*3,3,true);
 
-  const bottom=key==='sfincioni' ? .825:.75;
+  const bottom=.75;
   let radius=0;
   for(let i=0;i<p.count;i++){
     if(p.getY(i)<bottom+.12)radius=Math.max(radius,p.getX(i)**2+p.getZ(i)**2);
@@ -107,7 +87,7 @@ export function finishFood(g, key) {
         1-((tile>>1)*64+THREE.MathUtils.clamp(v,2,62))/128);
       const kLight=plate?1:Math.min(1.09,.77+(y-bottom)*.44);
       colour.setXYZ(next,Math.min(1,c.getX(k)*kLight*(skewer ? .76 : 1)),
-        Math.min(1,c.getY(k)*kLight*(skewer ? .51 : 1)),Math.min(1,c.getZ(k)*kLight*(skewer ? .34 : 1)));
+        Math.min(1,c.getY(k)*kLight*(skewer ? .82 : 1)),Math.min(1,c.getZ(k)*kLight*(skewer ? .7 : 1)));
       p.setXYZ(next,x,y,z);next++;
     }
   }

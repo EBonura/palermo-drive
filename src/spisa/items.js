@@ -4,7 +4,7 @@ const rows = [
   ['pollanca','Pollanca',1.5,0,'Panza +6','+6 HP'],
   ['rollo','Rollò cû wurstel',1.5,4,'Panza +8','+8 HP'],
   ['pizzetta','Pizzetta ri Benny',2,4,'Panza +8 · mezza barra','+8 HP · half bar'],
-  ['sfinciuni','Sfinciuni',2,5,'Panza +10','+10 HP'],
+  ['sfinciuni','Spinciuni',2,5,'Panza +10','+10 HP'],
   ['barchetta','Barchetta con salame',2,5,'Panza +10','+10 HP'],
   ['sticca','Sticca ri stigghiuala',2,0,'Panza +8 · −2 ô prossimu cuippu di ognunu','+8 HP · each foe hits for 2 less once',0,'stigghiuala'],
   ['mangia','Mangia e bevi',2.5,3,'Panza +6 · Ciatu +3','+6 HP · +3 breath',0,'mangiaebevi'],

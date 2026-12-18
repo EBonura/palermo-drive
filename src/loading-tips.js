@@ -29,10 +29,10 @@
     ['Nni truavi nni Istagramm: @bonnie_studios_.', 'Find us on Instagram: @bonnie_studios_.'],
   ];
   // The thing turning on the left (the owner, 11 Dec 2026, in the way of Skyrim's loading screens): one of the items of the item system, drawn from src/events/item-art.js and baked by tools/loading/bake-items.mjs
-  // into assets/ui/loading/<key>.bin (centred, 300 to 550 triangles, vertex colours, 13 to 25 KB). three.js is not there while the game loads, so the item is drawn by a few lines of plain WebGL: one buffer, one
+  // into assets/ui/loading/<key>.bin (centred, packed positions, vertex colours and surface type). three.js is not there while the game loads, so the item is drawn by a few lines of plain WebGL: one buffer, one
   // draw call, no lighting (the items are unlit in the game too), a small canvas at the screen's pixel ratio, turned by the clock so a slow frame does not slow the turn. Without WebGL there is no model, only the
   // name and the tip. The names are the item system's own, as the owner wrote them (standard spelling).
-  var ITEMS = [['calia', 'Calia e simienza'], ['pollanca', 'Pollanca'], ['rollo', 'Rollò cû wurstel'], ['pizzetta', 'Pizzetta ri Benny'], ['sfinciuni', 'Sfinciuni'], ['barchetta', 'Barchetta con salame'],
+  var ITEMS = [['calia', 'Calia e simienza'], ['pollanca', 'Pollanca'], ['rollo', 'Rollò cû wurstel'], ['pizzetta', 'Pizzetta ri Benny'], ['sfinciuni', 'Spinciuni'], ['barchetta', 'Barchetta con salame'],
     ['stigghiuala', 'Sticca ri stigghiuala'], ['mangiaebevi', 'Mangia e bevi'], ['panino', 'Panino panelle e crocchè'], ['accarne', 'Arancina accarne'], ['abburru', 'Arancina abburru'], ['babbaluci', 'Babbaluci'],
     ['mieusa', 'Pani câ mieusa'], ['pastafuinnu', 'Pasta cû fuinnu'], ['triplo', 'Triplo panelle, crocchè e milinciani fritti'], ['ascarettu', 'Ascarettu'], ['iris', 'Iris fritta'], ['brioscia', 'Brioscia cû tuppu'],
     ['cannualu', 'Cannualu câ ricutta'], ['cassatina', 'Cassatina'], ['setteveli', 'Setteveli'], ['azzusa', 'Azzusa'], ['autista', 'Autista'], ['cafe', 'Café'], ['forst', 'Forst atturrunata'], ['vinu', 'Vinu ri paisi'], ['zibibbu', 'Zibibbu'],
@@ -49,7 +49,7 @@
       : ['Mèttiti Palermo Drive nta schermata Home: menu rû browser (⋮), «Aggiungi a schermata Home», e s’apri a schermu sanu comu n’app.', 'Pin Palermo Drive to your home screen: browser menu (⋮), “Add to Home screen”, and it opens full screen like an app.']);
   } catch (e) { /* no media queries: no tip */ }
   // ---- the model: plain WebGL, see above
-  var modelCanvas = document.createElement('canvas'), M = null, mkey = '', mrun = false, mt0 = 0, mdim = 0;
+  var modelCanvas = document.createElement('canvas'), M = null, sheetReady = false, mkey = '', mrun = false, mt0 = 0, mdim = 0;
   var mmul = function (a, b, o) { var i, j, k, t; for (i = 0; i < 4; i++) for (j = 0; j < 4; j++) { t = 0; for (k = 0; k < 4; k++) t += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = t; } return o; };
   // Only yaw changes while the preview spins. Keep the projection and
   // scratch matrices for the lifetime of this small loading renderer.
@@ -62,10 +62,45 @@
   var mini = function () {
     var gl = modelCanvas.getContext('webgl', { antialias: true, alpha: true, depth: true, powerPreference: 'low-power' }); if (!gl) return null;
     var sh = function (t, src) { var o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); return o; }, pr = gl.createProgram();
-    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec3 p;attribute vec3 c;uniform mat4 m;varying vec3 v;void main(){v=c;gl_Position=m*vec4(p,1.);}'));
-    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec3 v;void main(){gl_FragColor=vec4(v,1.);}'));
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, `
+      attribute vec3 p;
+      attribute vec4 c;
+      uniform mat4 m;
+      varying vec3 v;
+      varying vec2 uv;
+      void main(){
+        v=c.rgb;
+        float code=floor(c.a*255.+.5);
+        if(code>47.) code=0.; // cached untextured model
+        float tile=floor(code/3.), axis=code-3.*tile;
+        vec2 q=axis<.5?p.xy:axis<1.5?p.xz:p.zy;
+        uv=(vec2(mod(tile,4.),floor(tile/4.))*64.+32.+q*29.)/256.;
+        gl_Position=m*vec4(p,1.);
+      }`));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `
+      precision mediump float;
+      varying vec3 v;
+      varying vec2 uv;
+      uniform sampler2D sheet;
+      void main(){gl_FragColor=vec4(v*texture2D(sheet,uv).rgb*(255./160.),1.);}`));
     gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
     gl.useProgram(pr); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.clearColor(0, 0, 0, 0);
+    // Start with a neutral texel. The first model never waits on a texture.
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([160,160,160,255]));
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    var sheet=new Image();
+    // With reduced motion, draw just once even when the binary arrives first.
+    function finishSheet(){ if(!sheetReady){sheetReady=true;wakeModel();} }
+    sheet.onerror=finishSheet;
+    if(still) setTimeout(finishSheet,350);
+    sheet.onload=function(){
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sheet);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      finishSheet();
+    };
+    sheet.src='assets/ui/loading/surfaces.webp';
     return { gl: gl, pr: pr, p: gl.getAttribLocation(pr, 'p'), c: gl.getAttribLocation(pr, 'c'), m: gl.getUniformLocation(pr, 'm'), pb: gl.createBuffer(), cb: gl.createBuffer(), n: 0 };
   };
   var mframe = function (now) {
@@ -82,7 +117,7 @@
     if (!still) { mrun = true; requestAnimationFrame(mframe); }
   };
   var wakeModel = function () {
-    if (M && M.n && !mrun) { mrun = true; mt0 = performance.now(); requestAnimationFrame(mframe); }
+    if (M && M.n && !mrun && (!still || sheetReady)) { mrun = true; mt0 = performance.now(); requestAnimationFrame(mframe); }
   };
   var showModel = function (key) {
     if (!M && M !== false) M = mini() || false;
@@ -91,10 +126,14 @@
     fetch('assets/ui/loading/' + key + '.bin').then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
       if (mkey !== key) return;
       var n = new Uint32Array(buf, 0, 1)[0], gl = M.gl;
-      gl.bindBuffer(gl.ARRAY_BUFFER, M.pb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(buf, 4, n * 3), gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(M.p); gl.vertexAttribPointer(M.p, 3, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, M.cb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buf, 4 + n * 12, n * 4), gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(M.c); gl.vertexAttribPointer(M.c, 3, gl.UNSIGNED_BYTE, true, 4, 0);
+      // Existing caches can still return the original float32 assets.
+      var packed = buf.byteLength === 4 + 10*n;
+      if (!packed && buf.byteLength !== 4 + 16*n) return;
+      gl.bindBuffer(gl.ARRAY_BUFFER, M.pb);
+      gl.bufferData(gl.ARRAY_BUFFER, packed ? new Int16Array(buf,4,n*3) : new Float32Array(buf,4,n*3), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(M.p); gl.vertexAttribPointer(M.p, 3, packed ? gl.SHORT : gl.FLOAT, packed, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, M.cb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buf, 4 + n * (packed ? 6 : 12), n * 4), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(M.c); gl.vertexAttribPointer(M.c, 4, gl.UNSIGNED_BYTE, true, 4, 0);
       M.n = n; modelCanvas.className = 'on';
       wakeModel();
     }).catch(function () { /* no model */ });

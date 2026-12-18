@@ -111,7 +111,7 @@ export function salePoints(proj) {
 
 const mobile = {
   apeFrutta:{id:'apeFrutta',name:'Lapa · Frutta',line:'Aranci duci! Frutta frisca!',items:['arancia']},
-  apeSfincione:{id:'apeSfincione',name:'Lapa · Sfinciuni',line:'Sfinciuni càvudu!',items:['sfinciuni']},
+  apeSfincione:{id:'apeSfincione',name:'Lapa · Spinciuni',line:'Spinciuni càvudu!',items:['sfinciuni']},
   apeFood:{id:'apeFood',name:'Lapa · Panelle',line:lines.panelle,items:['panelle']},
 };
 export function mobileSeller(v) {

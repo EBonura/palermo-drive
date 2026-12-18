@@ -85,7 +85,7 @@ export function createVendors({scene,groundY,traffic,car}) {
       const d=(v.x-x)**2+(v.z-z)**2;
       if(d>100**2 || (d<49 && level && !level(v))) continue;
       const m=moving[count++] ??= {mobile:true};
-      m.x=v.x; m.z=v.z;
+      m.x=v.x; m.z=v.z; m.vehicle=v;
       nearby.push(m);
     }
   }
