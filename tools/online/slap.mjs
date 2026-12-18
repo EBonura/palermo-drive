@@ -40,8 +40,8 @@ try {
   await B.page.evaluate(()=>{
     window.slapToasts=new Set();
     new MutationObserver(()=>{
-      const text=document.querySelector('.ev-toast')?.textContent;
-      if(text && /Anna.*(timpulata|slapped you)/i.test(text))window.slapToasts.add(text);
+      for(const el of document.querySelectorAll('.ev-toast')){const text=el.textContent;
+      if(text && /Anna.*(timpulata|slapped you)/i.test(text))window.slapToasts.add(text); }
     }).observe(document.body,{subtree:true,childList:true,characterData:true});
   });
   await sleep(500); await A.page.keyboard.press('KeyF');
@@ -49,6 +49,7 @@ try {
   const b1 = await B.page.evaluate(() => [window.game.car.x, window.game.car.z]), moved = Math.hypot(b1[0] - b0[0], b1[1] - b0[1]);
   ok('Bob is knocked back by Anna\'s slap', moved > 1 && high > 2, `${moved.toFixed(1)} m, ${high.toFixed(1)} m/s`);
   const messages=await B.page.evaluate(()=>[...window.slapToasts]);
+  if(shots)await B.page.screenshot({path:shots+'/prompt.png'});
   ok('Bob sees Anna’s challenge prompt',messages.some(t=>/sciarriari|fight back/i.test(t)),JSON.stringify(messages));
   ok('Carla sees the swing', await sawHand);
   const t1 = await bytes(A); console.log(`  Anna, the 1.7 s round one slap: ${t1.tx - t0.tx} frames, ${t1.txBytes - t0.txBytes} bytes up`);

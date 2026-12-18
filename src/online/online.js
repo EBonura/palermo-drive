@@ -224,12 +224,14 @@ export function createOnline(env) {
     const s = slapWire.readSlap(b), rem = rm.remotes.get(p.handle), q = rem?.pose;
     if (!s || !q || rem.type !== 'foot' || game.state !== 'play' || env.sfida?.active() || now - slapGot < slapWire.RX_GAP_MS || Math.hypot(q.x - car.x, q.z - car.z) > (car.onFoot ? slapWire.RX_MAX_DIST : slapWire.RX_MAX_DIST_CAR)) { stats.rxDropped++; return; }
     slapGot = now; env.slapped?.(s.nx, s.nz);
-    // Reuse the contact prompt and its per-player cooldown. Only a deliberate
-    // press on that player's highlighted button sends a challenge.
-    if (autoList(p.handle, true)) {
+    // A ringing phone may own the list corner. The hit notification has
+    // its own cooldown and must not dismiss the call or send a challenge.
+    if (now - (p.lastSlapNotice ?? -Infinity) >= AUTO_BUMP_GAP_MS) {
+      p.lastSlapNotice = now;
       const name = nameOf(p.handle);
       toast(tr(`${name} ti pusò na timpulata`, `${name} slapped you`),
-        tr('Ti vo sciarriari?', 'Want to fight back?'));
+        tr('Ti vo sciarriari?', 'Want to fight back?'), false, 3500);
+      autoList(p.handle, true);
     }
   }
   // The relay thins what it forwards by the distance between each receiver and us, so the pace we need is the nearest receiver's. We know only our own set, the players the relay sends us,
