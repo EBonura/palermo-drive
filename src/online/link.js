@@ -95,9 +95,10 @@ export function createLink({ url, onOpen, onFrame, onClose, onFail = () => {}, S
     dailyDay = on ? dayOf(wall()) : -1;
     if (wanted && !ws && state === 'wait' && (on || mode === 'day')) schedule();
   }
+  const canSend = () => state === 'open' && !!ws && ws.readyState === 1 && !(ws.bufferedAmount > MAX_BUFFERED);
   function send(bytes) {
-    if (state !== 'open' || !ws || ws.readyState !== 1 || ws.bufferedAmount > MAX_BUFFERED) return false;
+    if (!canSend()) return false;
     try { ws.send(bytes); return true; } catch (e) { return false; }
   }
-  return { want, send, ask, retryNow, daily, get state() { return state; }, get fails() { return fails; }, get stopped() { return state === 'wait' && mode !== 'backoff'; }, get waitMs() { return state === 'wait' ? Math.max(0, nextAt - now()) : 0; }, get mode() { return mode; }, get lastAt() { return lastWall; }, tries: TRIES };
+  return { want, send, canSend, ask, retryNow, daily, get state() { return state; }, get fails() { return fails; }, get stopped() { return state === 'wait' && mode !== 'backoff'; }, get waitMs() { return state === 'wait' ? Math.max(0, nextAt - now()) : 0; }, get mode() { return mode; }, get lastAt() { return lastWall; }, tries: TRIES };
 }

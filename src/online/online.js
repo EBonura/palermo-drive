@@ -11,13 +11,15 @@
 // Frames come from strangers by way of the relay: every one is validated by src/online/wire.js before it is used, every player has a rate limit, the relay as a whole has one, names are reduced
 // to plain text and drawn on a canvas (never as HTML), and nothing in a frame decides how much memory is used: the table of players is capped.
 import { createRemotes } from './remotes.js';
-import { predict } from './predict.js';
+import { predict, trackMotion } from './predict.js';
 import { getLang as lang } from '../core/lang.js';   // the language shown, 'it' | 'en' (src/core/lang.js)
 import { PHRASES, CATEGORIES } from './phrases.js';
 import { createWheel } from './wheel.js';
 import { createPanel } from './panel.js';
 import { zone } from '../ui/hud.js';
 import { createLink } from './link.js';
+import { createUplink } from './uplink.js';
+import { CAP_BUNDLE } from './wire.js';
 import { streetEvents } from './street-events.js';
 import { syncRelayTime, startStreetClock, clockState, sampleStreetTime } from './street-clock.js';
 import { RELAY_URL } from './relay-url.js';
@@ -101,7 +103,7 @@ export function createOnline(env) {
 
   const rm = createRemotes(env);
   const others = new Map();   // handle -> { handle, name, vehicle, livery, lastRx, x, z, tokens, tokT, shown, held, far, near, fts, infoKey, infoAt, lastSay, lastOffer, mutedUntil, lastHello }
-  const stats = { tx: 0, txBytes: 0, rx: 0, rxBytes: 0, rxBad: 0, rxDropped: 0, rxDup: 0, enters: 0, leaves: 0, threw: 0, connects: 0, drops: 0, batches: 0, states: 0, audience: 0, rxMs: 0, updMs: 0, updN: 0 };
+  const stats = { combined: 0, tx: 0, txBytes: 0, rx: 0, rxBytes: 0, rxBad: 0, rxDropped: 0, rxDup: 0, enters: 0, leaves: 0, threw: 0, connects: 0, drops: 0, batches: 0, states: 0, audience: 0, rxMs: 0, updMs: 0, updN: 0 };
   let ready = false, selfHandle = 0, onlineCount = 0;   // ready: the relay has answered our HELLO
   let maxTracked = 16, relayVer = 0, rosterLong = false;                   // set by WELCOME: the players the relay will send and the protocol it speaks
   let audience = null;                                  // the band the relay last told us (AUDIENCE): 0 nobody holds us, 1 to 8 how far the nearest holder is; null until told, and always on a relay of protocol 2
@@ -136,7 +138,8 @@ export function createOnline(env) {
     onFrame: testing ? d => { const t = performance.now(); onFrame(d); stats.rxMs += performance.now() - t; } : onFrame,   // with ?p2p on a local page: the time spent in handling frames, for tools/online/pagecrowd.mjs
     onClose() { stats.drops++; ev('close'); forgetAll(); },
   });
-  function tx(frame) { if (!link.send(frame)) return false; stats.tx++; stats.txBytes += frame.length; return true; }
+  const uplink=createUplink(link,stats), tx=uplink.send;
+  let bundleAllowed=false;
   // A direct message to one player (a TO frame). The relay passes on 2 a second from each sender, 6 at once, and drops the rest without a word (relay-worker/src/hub.rs on_to): a drink, a slap,
   // a bump, every message of a Sciarra and the looks (src/online/appearance.js) all draw on that one allowance. This keeps the same count, so that what can wait (spare: the looks) goes only
   // while the allowance is nearly whole and leaves the rest for what cannot. With six players in a street the looks alone went over it, 18 dropped in a minute, and some never arrived.
@@ -197,7 +200,7 @@ export function createOnline(env) {
   const bump = createBump({ send: (id, bytes) => direct(id, bytes), crunch: k => sfx('crunch', k), feel: k => vehicle.camFx({ trauma: 0.3 + 0.6 * k, kick: 0.3 + 0.7 * k, hop: 0.4 + 1.4 * k }), hit: id => autoList(id, true) });
   // everything about the others goes when the link does: a car on the street whose player the relay can no longer vouch for is a ghost
   function forgetAll() {
-    streets.enable(false);
+    bundleAllowed=false; streets.enable(false);
     sciarra?.dropped();   // my own connection went in the middle of a Sciarra with a player: they see me gone and have the win, so it is a loss here (it counted as their leaving: a win on both sides)
     panel.clear(); wheel.close();
     for (const p of others.values()) { clearProp(p); if (p.shown) rm.remove(p.handle); }
@@ -233,12 +236,12 @@ export function createOnline(env) {
     if (tx(infoFrame(packInfo(vehId(), livId(), myName)))) { sentInfoKey = key; infoAt = now; partsDirty = true; }
   }
   // what the car is doing, for the prediction the receiver makes: how fast the heading turns and the speed changes, smoothed over about 80 ms of frames
-  const kin = { t: 0, th: 0, v: 0, w: 0, a: 0 };
+  const kin = {};
   function trackKin(now) {
-    const dt = (now - kin.t) / 1000, v = car.vf || 0;
-    if (kin.t && dt > 0 && dt < 0.5) { const f = Math.min(1, dt / 0.08); kin.w += (wrapPI(car.th - kin.th) / dt - kin.w) * f; kin.a += ((v - kin.v) / dt - kin.a) * f; } else { kin.w = 0; kin.a = 0; }
-    kin.t = now; kin.th = car.th; kin.v = v;
+    trackMotion(kin, now, car.x, car.z, car.th, car.vf || 0,
+      !car.onFoot && !car.flying && !car.braking && !(car.drift > .3));
   }
+  const motionSpeed = now => kin.t === now ? kin.v : car.vf || 0;
   const flagsNow = lift => (car.nosAmt > 0.15 ? 1 : 0) | (car.braking ? 2 : 0) | (car.drift > 0.3 ? 4 : 0) | (lift ? 8 : 0);
   const liftNow = () => { const h = car.onFoot ? (car.lift || 0) + (env.footState?.().jump || 0) : car.lift; return h > 0.6 ? Math.min(1000, h) : 0; };
   // On foot the steer byte carries the swing and the lean and height are the walker's own, hop and stagger included (src/online/slap-wire.js)
@@ -246,7 +249,7 @@ export function createOnline(env) {
   const bodySteer = now => !car.onFoot ? car.steer || 0 : now < swingUntil ? swingSide * slapWire.SWING_STEER : 0;
   const bodyLean = () => car.onFoot ? env.footState?.().lean || 0 : car.lean || 0;
   function carState(now) {
-    const v = car.vf || 0, w = fightPub();
+    const v = motionSpeed(now), w = fightPub();
     return { t: now, x: car.x, z: car.z, th: car.th, v, steer: bodySteer(now), roll: w ? w.roll : car.roll || 0, lean: bodyLean(), fl: w ? w.left : flagsNow(0), k: Math.abs(v) > 1 ? kin.w / v : 0, a: kin.a, h: liftNow() };
   }
   // my own swing: the others see it
@@ -315,7 +318,7 @@ export function createOnline(env) {
       if (audience !== 0 && moved2 < 60 ** 2 && age < (d >= 1200 ? 5150 : 2550)) return false;
     }
     if (age < band - 5) return false;
-    const v = car.vf || 0, moving = Math.abs(v) > 0.2 || Math.abs(last.v) > 0.2;
+    const v = motionSpeed(now), moving = Math.abs(v) > 0.2 || Math.abs(last.v) > 0.2;
     const nobody = audience === 0, keep = moving ? (nobody ? KEEP_MOVING_NOBODY : KEEP_MOVING) : (nobody ? KEEP_PARKED_NOBODY : audience === null ? 2000 : KEEP_PARKED);   // 2 s on a relay that does not tell us: the old rule
     if (age >= Math.max(band, keep)) return true;
     const f = Math.max(1, d / DR_SCALE), pr = predict(last, Math.min(age, 1500) / 1000), lift = liftNow(), w = fightPub();
@@ -394,7 +397,7 @@ export function createOnline(env) {
       return;
     }
     if (f.type === IN.ONLINE) { onlineCount = f.online; return; }
-    if (f.type === IN.CAPS) { streets.enable(f.street && relayVer >= 3); if (streets.enabled) { startStreetClock(now); forceState = true; } rosterLong = f.rosterLong; partsAllowed = f.parts && relayVer >= 3; return; }   // sent after WELCOME by a relay that has the long roster; an older one sends nothing, and then we ask the old way
+    if (f.type === IN.CAPS) { bundleAllowed=relayVer>=3 && !!(b[1]&CAP_BUNDLE); streets.enable(f.street && relayVer >= 3); if (streets.enabled) { startStreetClock(now); forceState = true; } rosterLong = f.rosterLong; partsAllowed = f.parts && relayVer >= 3; return; }   // sent after WELCOME by a relay that has the long roster; an older one sends nothing, and then we ask the old way
     if (f.type === IN.ROSTER) { roster = f.list; onlineCount = f.online; rosterGot = performance.now(); return; }
     if (f.type === IN.AUDIENCE) {   // how far the nearest holder is: a nearer one than before, or the first, is owed a state at once (it holds our latest, possibly old, from its ENTER)
       if (relayVer < 3) { stats.rxBad++; return; }
@@ -1096,13 +1099,23 @@ export function createOnline(env) {
     offerClocks(now, playing); if (playing) arrivals(now);
     if (sciarra) sciarra.update(now);
     if (listOpen && listOutT && (env.sfida?.active() || env.sfida?.watchNear?.())) closeList();
-    if (on && ready && playing && audience !== 0 && !(sciarra && sciarra.fighting())) appearance.update(now);   // (not during my own Sciarra with a player: its messages have the allowance)
     if (!started) { if (game.state !== 'play') { if (on && mapOpen) link.want(true); return; } started = true; ev('start', { x: Math.round(car.x), z: Math.round(car.z) }); if (!(named && agreed) && !answered && !screenshots) setTimeout(openName, 800); }
     link.want(on && now - activeAt < IDLE);
     if (!on) { rm.update(dt, now); return; }
     if (now - lastChecked > CHECK_MS) { lastChecked = now; rank(now); }
     if (playing) trackKin(now);
-    sendInfo(now); sendParts(now); sendState(now); sendAway(now); shareParking(now);
+    // Use the same tick for parking, appearance and collision messages as
+    // for the pose. All other sends, including out-of-loop replies, stay immediate.
+    if(bundleAllowed)uplink.begin();
+    try {
+      if (on && ready && playing && audience !== 0 && !(sciarra && sciarra.fighting())) appearance.update(now);   // (not during my own Sciarra with a player: its messages have the allowance)
+      sendInfo(now); sendParts(now); sendState(now); sendAway(now); shareParking(now);
+      bump.flush(now);
+    } finally {
+      if(bundleAllowed && !uplink.end()){
+        forceState=true;sentInfoKey='';sentParts=null;partsDirty=true;
+      }
+    }
     for (const p of others.values()) {
       if (now - p.lastRx > FORGET_MS) { if (p.shown) rm.remove(p.handle); clearProp(p); others.delete(p.handle); ev('drop', { handle: p.handle, why: 'forgotten' }); }
       else if (p.shown && now - p.lastRx > staleMs(p)) {
@@ -1112,7 +1125,7 @@ export function createOnline(env) {
         ev('drop', { handle: p.handle, why: 'stale' });
       }
     }
-    rm.update(dt, now); bump.flush(now); env.sfida?.watchPlayers?.(others.values());
+    rm.update(dt, now); env.sfida?.watchPlayers?.(others.values());
     if (testing && now - hudT > 500) {
       hudT = now;
       hud.textContent = `online ${link.state}${link.fails ? ' (failed ' + link.fails + ')' : ''}  ${myName}  handle ${selfHandle || '-'}  connected ${onlineCount || '-'}\nplayers ${others.size} drawn ${rm.remotes.size}  tx ${stats.tx} rx ${stats.rx} bad ${stats.rxBad} dropped ${stats.rxDropped}\nrelay ${relayUrl || 'none'}`;

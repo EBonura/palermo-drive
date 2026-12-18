@@ -234,7 +234,7 @@ impl DurableObject for Relay {
         let acts = self.with_hub(|hub| {
             let mut acts = hub.sweep(now);
             match message {
-                WebSocketIncomingMessage::Binary(b) => acts.extend(hub.on_binary(h, &b, now)),
+                WebSocketIncomingMessage::Binary(b) => acts.extend(hub.on_uplink(h, &b, now)),
                 WebSocketIncomingMessage::String(_) => acts.extend(hub.on_text(h, now)),
             }
             acts

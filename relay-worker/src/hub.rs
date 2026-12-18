@@ -446,14 +446,21 @@ impl Hub {
     }
 
     pub fn on_binary(&mut self, handle: u16, b: &[u8], now: u64) -> Vec<Action> {
+        self.on_binary_part(handle, b, now, Some(b.len()))
+    }
+
+    // Count physical arrivals for traffic metrics and the busy heuristic,
+    // while charging every logical command to the existing abuse limits.
+    pub(crate) fn on_binary_part(&mut self, handle: u16, b: &[u8], now: u64, arrival: Option<usize>) -> Vec<Action> {
         let mut acts = vec![];
-        // Batching holds states only while the relay is busy: another event came less than batch_ms ago, so the next one is likely soon (see flush_due).
-        self.short_run = if now.saturating_sub(self.last_event) < self.tune.batch_ms { self.short_run + 1 } else { 0 };
-        self.busy = self.short_run >= self.tune.busy_gaps;
-        self.last_event = now;
         let Some(c) = self.conns.get_mut(&handle) else { return acts };
-        self.stats.frames_in += 1;
-        self.stats.bytes_in += b.len() as u64;
+        if let Some(len) = arrival {
+            self.short_run = if now.saturating_sub(self.last_event) < self.tune.batch_ms { self.short_run + 1 } else { 0 };
+            self.busy = self.short_run >= self.tune.busy_gaps;
+            self.last_event = now;
+            self.stats.frames_in += 1;
+            self.stats.bytes_in += len as u64;
+        }
         c.last_seen = now;
         if b.len() > MAX_FRAME {
             self.kick(handle, CLOSE_TOO_BIG, "frame too big", now, &mut acts);

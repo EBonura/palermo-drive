@@ -16,3 +16,4 @@ mod glue;
 mod sglue;
 #[cfg(target_arch = "wasm32")]
 mod tglue;
+mod uplink;
