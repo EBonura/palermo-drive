@@ -1,4 +1,4 @@
-// The big map shows everybody online, not only the players the relay sends: with a staged roster (the simulator speaks protocol 2 and sends none), a player we hold is at its exact place,
+// The big map shows everybody online, not only the players the relay sends: with a staged roster followed by the simulator’s real v3 roster, a player we hold is at its exact place,
 // the others at their 50 m square, and the map's own call (mapPlayers) is what draws them. Screenshot of the big map to --out.
 //   tools/release/withbrowser.sh node tools/online/maproster.mjs --root <dist built with --test-relay> [--out dir]
 import { start, player, sleep, arg, rosterBytes } from './lib.mjs';
@@ -33,7 +33,10 @@ try {
   // the big map, from the minimap
   await A.page.evaluate(() => document.getElementById('mini').click()); await sleep(6000);
   console.log('   game state', await A.page.evaluate(() => window.__p2p.gameState()));
-  ok('the map answers with the roster while open', (await A.page.evaluate(() => window.__p2p.mapPlayers())).length === 4);
+  // Only Bob is actually connected. The next v3 reply must evict all
+  // three synthetic entries before the 15 s stale-roster timeout.
+  const refreshed = await A.page.evaluate(() => window.__p2p.mapPlayers());
+  ok('open map replaces synthetic entries with the current relay roster', refreshed.length === 1 && refreshed[0].name === 'Bob', JSON.stringify(refreshed));
   await A.page.screenshot({ path: `${out}/maproster-bigmap.png` });
   await A.page.mouse.move(450, 250); for (let i = 0; i < 10; i++) { await A.page.mouse.wheel({ deltaY: 300 }); await sleep(150); } await sleep(1500);   // zoomed out, to see the far ones
   await A.page.screenshot({ path: `${out}/maproster-bigmap-out.png` });
