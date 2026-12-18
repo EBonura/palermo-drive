@@ -43,7 +43,7 @@ import { FOOT } from '../player/player-footprint.js';                    // the 
 import { createGags } from './gags.js';                         // lookouts, the team bus, double-parking quarrels
 import { createCarrozze } from './carrozze.js';                 // the tourist carrozze: their loop, coachman and passengers
 import { streetNow } from '../online/street-clock.js';
-import { laneSchedule, mix } from './lane-schedule.js';
+import { laneSchedule, mix, streetFocus } from './lane-schedule.js';
 import { vendorSchedule } from './vendor-schedule.js';
 import { createVendors } from './vendors.js';                   // the Apes and carrozze that call out now and then
 import { SURF } from '../vehicles/surface.js';
@@ -410,8 +410,6 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   const vs = [];
   let time = 0, nextCand = 0, candCum = [], candEdges = [], candX = 1e9, candZ = 1e9, frames = 0;
   const frustum = new THREE.Frustum(), fm = new THREE.Matrix4(), fs = new THREE.Sphere(new THREE.Vector3(), 5), inv = new THREE.Matrix4();
-  const SITES = [proj(38.1146, 13.3558), proj(38.1199, 13.3573), proj(38.115684, 13.361460)];
-  const nearSite = (x, z) => SITES.some(s => hyp2(s[0] - x, s[1] - z) < 280);
   const counts = {};
   let nextId = 0;
   const agentsOut = [];
@@ -543,7 +541,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       for(const v of active.values()){
         if(!v.inLane||v.fly||v.grinder||v.stranded)continue;
         const e=v.route[0], half=v.ty.L*.5;
-        let gap=Infinity,sw=0;
+        let gap=Infinity,sw=0,nearest=Infinity;
         if(e.sg && signalLight(e.sg.site,e.sg.g,now/1000)!==0)
           gap=Math.max(0,e.len-v.t-STOP_BACK-half);
         for(let k=0;k<obstacleCount;k++){
@@ -553,8 +551,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
           if(d<-half||Math.abs(lat)>(p.foot?1.25:2.15))continue;
           const room=e.w/2-Math.min(2.6,e.w*.23);
           if(e.w>6.7||v.ty.scooter){
-            sw=lat>0?-2.3:Math.min(room-.65,2.3);
-            if(Math.abs(sw-lat)>=(p.foot?1.35:2.25))continue;
+            const offset=lat>0?-2.3:Math.min(room-.65,2.3);
+            // Player ordering is local-first on every device. Prefer the
+            // nearest obstruction, with a deterministic side for ties.
+            if(d<nearest || (d===nearest&&offset<sw)){sw=offset;nearest=d;}
+            if(Math.abs(offset-lat)>=(p.foot?1.35:2.25))continue;
           }
           if(d>0)gap=Math.min(gap,d-half-(p.foot?1.1:3));
           if(d>0&&d<9&&v.honkAt<0&&time>(v.nextHonk||0)){v.honkAt=time+.15;v.nextHonk=time+4;}
@@ -582,10 +583,13 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     }
   }
   let sharing = false;
+  // The edge in view at materialisation differs between clients. Use the
+  // baked route class for a stable model even across width/transit changes.
+  const sharedClass=[{w:3.5},{ped:true},{fast:true},{w:6.5}];
   const lanes = laneSchedule(G,(streetId,kind,e)=>{
     const row=kind-4, roll=mix(streetId)/4294967296;
     const name = kind===-1?'carrozza':kind===-2?'carretto':kind===-3?'arrotino':row>=0 ? ROWS[row]?.ref==='806'||roll<.2?'busOld':'bus'
-      : (kind===2||kind===3) && roll<.052 ? 'tourCoach' : chooseType(e,roll);
+      : (kind===2||kind===3) && roll<.052 ? 'tourCoach' : chooseType(sharedClass[kind],roll);
     const ty=TYPES[name];
     const v={streetId,id:streetId+2000000,name,ty,row,route:e?[e]:[],tour:kind===-1||kind===-2,t:0,
       col:pickW(ty.colObjs,mix(streetId^0x94a3)/4294967296), pref:1, lat:0,latT:0,drv:1,
@@ -599,14 +603,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   })));
   function chooseType(e, u) {
     const choose = list=>pickW(list,u);
-    const c = counts;
-    const room = k => (c[k] || 0) < CAPS[k];
     if (e.ped) {
       if (e.transit) return choose([['apePick', 2], ['van', 1], ['vespa', 2]]);
       return choose([['apeCrate', 2], ['apePick', 2], ['van', 3], ['vespa', 2], ['monopattino', MONOPATTINO_PED_STREET], ['bummularu', 0.6], ['apeBummuli', 0.8], ...TW_PED]);
     }
     if (e.fast) return choose([['panda', 12], ['punto', 11], ['smart', 3], ['taxi', 4], ['van', 4], ['city-micro', 4], ['modern-hatch', 9], ['compact-suv', 6], ['station-wagon', 5], ['urban-coupe', 4], ['delivery-minivan', 4]]);
-    const near = nearSite(NX[e.a], NZ[e.a]);
     const opts = [['panda', 12], ['punto', 11], ['smart', 6], ['taxi', 5], ['van', e.w >= 3.5 ? 4 : 0], ['city-micro', 6], ['modern-hatch', 9], ['compact-suv', 5], ['station-wagon', 4], ['urban-coupe', 3], ['delivery-minivan', e.w >= 3.5 ? 3 : 0], ['vespa', 10], ['vespaB', 5], ['monopattino', MONOPATTINO_ROAD], ...TW_ROAD,
       ['apePick', 2.2], ['apeCrate', 1.4], ['bummularu', 1.4], ['bummularuB', 0.9], ['apeBummuli', 1.2]];   // the carrozze are not here: they run their own loop (tourPlan below)
     return choose(opts);
@@ -1294,11 +1295,12 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (v.honkAt > 0 && time >= v.honkAt) { v.honkAt = -1; honk(v); }
   }
 
-  function buildOcc() {
+  function buildOcc(needed) {
     for (const n of touchedNodes) NOCC[n].length = 0;
     touchedNodes.length = 0;
     for (const e of touchedEdges) e.veh.length = 0;
     touchedEdges.length = 0;
+    if(!needed)return;
     // Capture positions and directions on the same pass through the fleet.
     forward.reserve(vs.length);
     if (PX.length < vs.length) { PX = new Float64Array(vs.length * 2); PZ = new Float64Array(vs.length * 2); }
@@ -1376,6 +1378,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       groundY(car.x, car.z) + (car.onFoot ? car.deck || 0 : car.lift || car.deck || 0);
     return Math.abs(baseY(v) - playerY) <= (v.ty.bus ? 3.4 : 2.6);
   }
+  const localDriver=v=>!v.street && v.vendorId===undefined;
   function stepAll(dt) {
     time += dt; sigT = signalClock.now();
     pStill = hyp2(car.vx, car.vz) < 0.5 ? pStill + dt : 0;
@@ -1389,17 +1392,21 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       debrisSeq = impact.seq;
       debrisUntil = time + Math.min(1.3, .45 + impact.speed * .035);
     }
-    buildOcc(); stepN++;
+    // The scheduled drivers use react(), not control(). Retain the full
+    // traffic index whenever a police chase or other local driver needs it.
+    const driversNeeded=!sharing || vs.some(localDriver);
+    buildOcc(driversNeeded);
+    stepN++;
     // Nobody moves, joins or leaves while the drivers decide.
-    indexed = vs.length >= GRID_MIN;
+    indexed = driversNeeded && vs.length >= GRID_MIN;
     if (indexed) drivers.update(vs);
     // the driver of a vehicle far away or out of view thinks at half the rate (it goes on moving on its last decision): nobody can see the difference, and this is most of the cost of the traffic
-    for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (!v.street && v.vendorId === undefined && !v.fly && !(v.cop && v.cop.mode === 'direct')) { if (!v.lazy) control(v, dt, i); else if ((v.id + stepN) & 1) control(v, dt * 2, i); } }
+    if (driversNeeded) for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (localDriver(v) && !v.fly && !(v.cop && v.cop.mode === 'direct')) { if (!v.lazy) control(v, dt, i); else if ((v.id + stepN) & 1) control(v, dt * 2, i); } }
     const damp = Math.exp(-4 * dt);
     for (let i = 0; i < vs.length; i++) integrate(vs[i], dt, i, damp);
     if (peds) for (let i = 0; i < vs.length; i++) if (vs[i].ty.scooter && !vs[i].noRider && !(vs[i].rid > 0)) giveRider(vs[i]);   // (retried while the riders' places are full)
     for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (!v.street && v.vendorId === undefined && !v.fly && (!v.lazy || ((v.id + stepN) & 1))) bumpParked(v, i); }
-    if (stepN % 15 === 0) unjam();
+    if (driversNeeded && stepN % 15 === 0) unjam();
   }
   // Deadlock: follow who each standing vehicle waits for (the leader it brakes for, else the one it gives way to at the junction). When that comes back round to
   // itself, every vehicle in the ring has stood for seconds and none is at a red light or behind the lapa, nobody in the ring will ever move: they stop seeing
@@ -1427,6 +1434,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   function markLazy(cx, cz, camY) {
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i], dx = v.x - cx, dz = v.z - cz, d2 = dx * dx + dz * dz;
+      if(v.street || v.vendorId!==undefined)continue;
       v.lazy = !v.cop && d2 > 70 * 70 && (d2 > 150 * 150 || !inView(v.x, camY, v.z, v.ty.L * 0.6 + 8));
     }
   }
@@ -1669,7 +1677,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (planGen && !stepping && planGen.next().done) planGen = null;
   }
 
-  let acc = 0, stepN = 0;
+  const focus={};
+  let grouped=false, acc = 0, stepN = 0;
   function update(dt, cam) {
     frames++;
     cam = cam || camera;
@@ -1680,9 +1689,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const now=streetNow();
     sellers.update(cx,cz,now);
     const synced=!!env.sharedStreets?.();
+    streetFocus(focus,car,synced && env.streetPeers?.(),cx,cz);
     let reserved=0;
     if(synced) for(const v of vs)if(!v.ambient && (!v.street||v.fly||v.stranded||v.down)) reserved++;
-    const enabled=synced && lanes.update(cx,cz,now,Math.max(0,target-reserved));
+    const enabled=synced && lanes.update(cx,cz,now,Math.max(0,target-reserved),focus.x,focus.z);
     if(enabled&&!sharing)for(let i=vs.length-1;i>=0;i--)if((vs[i].ambient||vs[i].rt)&&!vs[i].fly&&!vs[i].lifeEnd)removeAt(i);
     sharing=enabled;
     acc += Math.min(dt, 0.1);
@@ -1691,7 +1701,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     tiles(cx, cz);
     if(sharing) arrotini.update(Math.min(dt,0.1));
     cull(cx, cz);
-    if (time >= nextCand || hyp2(cx - candX, cz - candZ) > 40) { rebuildCandidates(cx, cz); nextCand = time + 0.7; }
+    if (time>=nextCand || focus.shared!==grouped || hyp2(focus.x-candX,focus.z-candZ)>(focus.shared?8:40)) {
+      rebuildCandidates(focus.x,focus.z);grouped=focus.shared;nextCand=time+.7;
+    }
     if (!sharing && PLANS.length && (counts.bus || 0) < CAPS.bus && time >= nextBus) {
       nextBus = time + 1.2;
       rebuildBusCandidates(cx, cz);

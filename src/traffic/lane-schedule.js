@@ -59,7 +59,24 @@ function pose(G,p,t,o){
   const off=e.ow&&e.w<7?.45:Math.min(e.w*.23,2.6);
   o.x=G.NX[e.a]+e.dx*d-dz*off;
   o.z=G.NZ[e.a]+e.dz*d+dx*off;
-  o.h=Math.atan2(dx,dz);o.t=d;o.e=e;o.v=stopped?0:e.len*1000/l.ms;
+  o.dx=dx;o.dz=dz;o.t=d;o.e=e;o.v=stopped?0:e.len*1000/l.ms;
+}
+// People driving together should see the same nearest cars regardless of
+// camera orbit. Only priority and density use this shared point. Keep culling
+// centred on the local camera so the full visible range is unchanged.
+export function streetFocus(out,car,peers,x,z){
+  out.x=x;out.z=z;out.shared=false;
+  if(!peers || (car.x-x)**2+(car.z-z)**2>24**2)return;
+  let sx=car.x,sz=car.z,n=1;
+  for(const p of peers){
+    if(!p.shown || p.away || !((p.x-car.x)**2+(p.z-car.z)**2<=24**2))continue;
+    sx+=p.x;sz+=p.z;n++;
+  }
+  if(n>1){
+    out.x=Math.round(sx/n/4)*4;
+    out.z=Math.round(sz/n/4)*4;
+    out.shared=true;
+  }
 }
 const compare=(a,b)=>a.priority-b.priority||a.id-b.id;
 export function laneSchedule(G,spawn,react,busStop) {
@@ -87,7 +104,7 @@ export function laneSchedule(G,spawn,react,busStop) {
       }
     }
   }
-  function update(x,z,now,limit){
+  function update(x,z,now,limit,focusX=x,focusZ=z){
     if(stamp!==G.version||Math.abs(x-cx)>30||Math.abs(z-cz)>30)prepare(x,z);
     for(const v of active.values())v.inLane=false;
     const dt=Math.min(.1,Math.max(0,now-previous)/1000);previous=now;
@@ -114,13 +131,13 @@ export function laneSchedule(G,spawn,react,busStop) {
           }
           if(t<p.start||t>=p.end)continue;
         }
-        pose(G,p,t,scratch);
-        const d2=(scratch.x-x)**2+(scratch.z-z)**2;
-        if(d2>215*215)continue;
+        const c=pool[list.length] ||= {pose:{}};
+        const pos=c.pose;
+        pose(G,p,t,pos);
+        if((pos.x-x)**2+(pos.z-z)**2>215*215)continue;
         const id=mix(Math.imul(p.id,0x9e3779b1)+(p.slots?k%p.slots:k));
-        if(away.has(id))continue;
-        const c=pool[list.length] ||= {};
-        c.id=id;c.held=held;c.p=p;c.t=t;c.priority=p.kind<0?0:d2;
+        if(away.size && away.has(id))continue;
+        c.id=id;c.held=held;c.p=p;c.t=t;c.priority=p.kind<0?0:(pos.x-focusX)**2+(pos.z-focusZ)**2;
         list.push(c);
       }
     }
@@ -131,11 +148,10 @@ export function laneSchedule(G,spawn,react,busStop) {
       if(v&&!v.dead&&(v.fly||v.down||v.pinT>0||v.stranded)){v.inLane=true;continue;}
       if(used>=limit)break;
       if(v?.inLane && !v.dead)continue;
-      if(v&&!v.dead&&v.path===c.p&&c.p.kind<4){
+      if(v&&!v.dead&&v.path===c.p&&c.p.kind<4&&(v.lag||v.pace<1||v.syncUntil>now)){
         // Local reactions have finite travel debt even if a client joins
         // late. Taper at fragment ends to avoid jumps across tile seams.
-        const leg=c.p.legs[at(c.p,c.t)];
-        const cap=Math.min(1700/Math.max(2,leg.e.len*1000/leg.ms), (c.p.end-c.t)*.35, (c.t-c.p.start)*.9);
+        const cap=Math.min(1250/Math.max(2,c.pose.v), (c.p.end-c.t)*.35, (c.t-c.p.start)*.9);
         const left=v.lag||0;
         let next=left+dt*1000*(1-(v.pace??1));
         if(v.syncUntil>now){
@@ -144,22 +160,24 @@ export function laneSchedule(G,spawn,react,busStop) {
         }else if(v.pace===1)next-=dt*220;
         v.lag=Math.min(cap,Math.max(0,next));
       }else if(v)v.lag=0;
-      pose(G,c.p,Math.max(c.p.start,c.t-(v?.lag||0)),scratch);
+      // Only vehicles carrying a braking delay need a second path lookup.
+      let pos=c.pose;
+      if(v?.lag){pose(G,c.p,Math.max(c.p.start,c.t-v.lag),scratch);pos=scratch;}
       if(!v||v.dead){
-        v=spawn(c.id,c.p.kind,scratch.e);
+        v=spawn(c.id,c.p.kind,pos.e);
         active.set(c.id,v);
       }
       used++;
-      const e=scratch.e;
-      const speed=c.held?0:scratch.v;
+      const e=pos.e;
+      const speed=c.held?0:pos.v;
       v.path=c.p;v.finishing=!c.p.slots&&c.p.end-c.t<250;
       v.inLane=true;v.age+=dt;
       v.metres=(v.metres||0)+speed*dt;
-      v.x=scratch.x-e.dz*(v.swerve||0);v.z=scratch.z+e.dx*(v.swerve||0);v.h=scratch.h;v.v=speed*(v.pace??1);
-      v.t=scratch.t;v.route[0]=e;
-      const arrived=!v.dwell&&scratch.dwell>0;
-      v.dwell=scratch.dwell/1000;
-      if(arrived&&busStop)busStop(v,now+scratch.dwell-7000);
+      v.x=pos.x-e.dz*(v.swerve||0);v.z=pos.z+e.dx*(v.swerve||0);v.h=Math.atan2(pos.dx,pos.dz);v.v=speed*(v.pace??1);
+      v.t=pos.t;v.route[0]=e;
+      const arrived=!v.dwell&&pos.dwell>0;
+      v.dwell=pos.dwell/1000;
+      if(arrived&&busStop)busStop(v,now+pos.dwell-7000);
     }
     if(react)react(active,now,dt);
     for(const [id,v] of active)if(v.dead||(!v.inLane&&!v.fly&&!v.stranded&&!v.grinder))active.delete(id);

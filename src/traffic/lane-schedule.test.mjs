@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { laneSchedule,mix } from './lane-schedule.js';
+import { laneSchedule,mix,streetFocus } from './lane-schedule.js';
 
 const departure=40000-mix(7)%20000;
 function schedule(reverse=false,kind=0,stop=[],arrive){
@@ -35,13 +35,13 @@ test('bus dwell starts once at the shared arrival time even on late join',()=>{
   assert.deepEqual(times,[departure+5000]);
   assert.equal([...s.active.values()][0].dwell,4.9);
 });
-test('continuous obstruction cannot desynchronise a late join by more than 1.7m',()=>{
+test('continuous obstruction cannot desynchronise a late join by more than 1.25m',()=>{
   const s=schedule();
   for(let i=0;i<100;i++){
     s.update(50,0,departure+i*100,60);
     const [v]=s.active.values();
     v.pace=0;
-    assert.ok(i-v.x<=1.701);
+    assert.ok(i-v.x<=1.251);
   }
 });
 test('distant paths stay shared and re-enter before visibility at the refresh boundary',()=>{
@@ -63,4 +63,30 @@ test('unloaded wreck is not replaced by a moving twin before expiry',()=>{
   assert.equal(s.active.size,0);
   s.update(0,0,departure+24000,60);
   assert.ok(s.active.has(id));
+});
+test('nearby drivers in opposite camera views prioritise the same vehicles under a tight cap',()=>{
+  const a={x:-4,z:0,shown:true}, b={x:4,z:0,shown:true};
+  const far={x:120,z:0,shown:true}, away={x:15,z:0,shown:true,away:true};
+  const left={},right={};
+  streetFocus(left,a,[far,b,away],-13,0);
+  streetFocus(right,b,[a],13,0);
+  assert.deepEqual(left,right);
+  assert.equal(left.shared,true);
+  const tile={done:true,x0:0,z0:0,edges:[],src:{data:{sharedLanes:[]}}};
+  const G={NX:[],NZ:[],version:1,tiles:new Map([[0,tile]])};
+  for(let i=0;i<96;i++){
+    G.NX.push(i-48);G.NZ.push(0);
+    tile.edges.push({a:i,len:1,dx:0,dz:1,w:5});
+    tile.src.data.sharedLanes.push(-(i+1),0,20000,1,0,i,2000);
+  }
+  const make=()=>laneSchedule(G,(id,kind,e)=>({id,age:0,route:[e]}));
+  const A=make(),B=make();
+  A.update(-13,0,departure,24,left.x,left.z);
+  B.update(13,0,departure,24,right.x,right.z);
+  assert.equal(A.active.size,24);
+  assert.deepEqual([...A.active.keys()],[...B.active.keys()]);
+  streetFocus(left,a,[far,away],-13,0);
+  assert.deepEqual(left,{x:-13,z:0,shared:false});
+  streetFocus(left,a,[b],123,0);
+  assert.deepEqual(left,{x:123,z:0,shared:false});
 });
