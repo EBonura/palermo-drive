@@ -1358,7 +1358,7 @@ canvas.addEventListener('webglcontextrestored', () => {
 });
 watchGlContext(canvas);   // a context that stays lost: say so and offer a reload (src/render/glcontext.js)
 const checkFrames = params.has('framecheck') ? frameCheck(params.get('framecheck') === 'trip') : null;
-let probe, probing = false, sampledDone = false, firstWorldDraw = true;
+let probe, probing = false, firstWorldDraw = true;
 renderer.setAnimationLoop(now => {
   if (rec) rec.begin(now);
   const skip = perf.frame(now);
@@ -1367,10 +1367,7 @@ renderer.setAnimationLoop(now => {
     if (field) {
       const active = !loadingUp && !game.garage && game.state === 'play' && !game.noRender && !document.hidden;
       field.frame(now, car, active, onFoot);
-      if (probe && (probe.done() || !field.sample)) {
-        probe.dispose(); probe = null; sampledDone = true;
-      }
-      probing = active && field.sample && !sampledDone;
+      probing = active;
       if (probing) {
         probe ||= createFrameProbe(renderer, world, field);
         probe.begin(now, car, camState.mode);

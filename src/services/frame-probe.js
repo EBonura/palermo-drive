@@ -1,4 +1,4 @@
-// Sampled visits only. The gap at this callback belongs to the work submitted
+// All active visits. The gap at this callback belongs to the work submitted
 // during the previous draw. Keep only counters, never a trace or coordinates.
 export function createFrameProbe(renderer, world, field) {
   const info = renderer.info, gl = renderer.getContext();
@@ -19,7 +19,7 @@ export function createFrameProbe(renderer, world, field) {
   const row = {};
   const baseline = { kind: 'random' }, stall = { kind: 'stall' };
   let last = NaN, t0, mark, serial = 0, preSum = 0, n = 0, start = 0, target = 3000 + crypto.getRandomValues(new Uint16Array(1))[0] * (13000/65536);
-  let stalls = 0, built = -1, programs = 0, textures = 0, switchAge = 0, prevView;
+  let cooldown = 0, built = -1, programs = 0, textures = 0, switchAge = 0, prevView;
   function reset() {
     last = NaN; n = start = preSum = 0; built = -1;
     // Don't count a tab suspension as the tail of a hitch.
@@ -42,8 +42,8 @@ export function createFrameProbe(renderer, world, field) {
       const { frame, total, count, ...payload } = w;
       payload.post = total / count;
       field.probe(payload);
-      if (w === baseline) target = Infinity;
-      else stalls++;
+      if (w === baseline) target = 60000;
+      else cooldown = 60000;
       w.frame = 0;
     }
   }
@@ -54,8 +54,8 @@ export function createFrameProbe(renderer, world, field) {
       advance(baseline, gap);
       advance(stall, gap);
       if (!baseline.frame && target <= 0) save(baseline, gap);
-      // Capture the largest hitch within each of two separate episodes.
-      if (stalls < 2 && gap >= 100 && (!stall.frame || gap > stall.gap)) save(stall, gap);
+      // Capture the largest hitch in a rolling episode. All other gaps still enter the histogram.
+      if (cooldown <= 0 && gap >= 100 && (!stall.frame || gap > stall.gap)) save(stall, gap);
       // Most recent two seconds, capped at 128 draws.
       while (n && (n === history.length || preSum + gap - history[start] >= 2000)) {
         preSum -= history[start];
@@ -66,6 +66,7 @@ export function createFrameProbe(renderer, world, field) {
       history[(start + n) % history.length] = gap;
       n++;
       target -= gap;
+      cooldown -= gap;
     }
     if (query && pending && serial - queryFrame >= 3 && (serial - queryFrame) % 3 === 0) {
       try {
@@ -94,7 +95,7 @@ export function createFrameProbe(renderer, world, field) {
     mark = t;
   }
   function draw() {
-    if (query && !pending && ((target <= 0 && !baseline.frame) || serial % 45 === 0 || switchAge === 0)) {
+    if (query && !pending && ((target <= 0 && !baseline.frame) || serial % 120 === 0 || switchAge === 0)) {
       try {
         gl.beginQuery(ext.TIME_ELAPSED_EXT, query);
         measuring = true;
@@ -134,7 +135,6 @@ export function createFrameProbe(renderer, world, field) {
     mark() { mark = performance.now(); },
     physics() { row.physics = 0; phase('physics'); },
     world() { row.world = 0; phase('world'); },
-    done() { return target === Infinity && stalls >= 2; },
     dispose() {
       release();
       document.removeEventListener('visibilitychange', reset);

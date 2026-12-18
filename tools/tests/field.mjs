@@ -33,13 +33,13 @@ globalThis.document=new EventTarget();
 const windows=[];
 const probe=createFrameProbe({info:{render:{calls:30,triangles:500},memory:{textures:3}},domElement:Object.assign(new EventTarget(),{width:300,height:300}),getContext:()=>({})},null,{counts:a,probe:e=>windows.push(e)});
 let now=0;
-for(let i=0;i<1400;i++){
+for(let i=0;i<12000;i++){
   if(i===50)probe.reset();
-  now+=i===100 || i===350 ? 500:17;
+  now+=i===100 || i===350 || i===4500 || i===9300 ? 500:17;
   probe.begin(now,car,-1);probe.physics();probe.world();probe.draw();probe.end();
 }
 probe.dispose();
-assert.equal(windows.filter(e=>e.kind==='random').length,1);
-assert.deepEqual(windows.filter(e=>e.kind==='stall').map(e=>e.gap),[500,500]);
+assert.equal(windows.filter(e=>e.kind==='random').length,4);
+assert.deepEqual(windows.filter(e=>e.kind==='stall').map(e=>e.gap),[500,500,500]);
 assert.ok(windows.every(e=>e.view===3 && e.gpuMs===undefined && e.post>0));
 console.log('Probe window, unavailable GPU, reset and stutter limits passed');

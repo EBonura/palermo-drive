@@ -55,28 +55,17 @@ export function accumulator(send) {
   };
 }
 function start() {
-  const params = new URLSearchParams(location.search), mode = params.get('field');
-  if (mode === 'off' || navigator.globalPrivacyControl || navigator.doNotTrack === '1') return null;
-  const preview = mode === 'sample' || mode === 'normal';
-  const local = navigator.webdriver || location.hostname !== 'stg.palermo-drive.it' ||
-    ['debug','bench','rec','fixres','clean','ns','p2p'].some(k=>params.has(k));
-  if (local && !preview) return null;
+  if (navigator.globalPrivacyControl || navigator.doNotTrack === '1') return null;
+  const local = location.hostname !== 'stg.palermo-drive.it';
   const vid = Array.from(crypto.getRandomValues(new Uint8Array(8)), b=>b.toString(16).padStart(2,'0')).join('');
-  const sample = preview ? mode === 'sample' : parseInt(vid.slice(0,4),16)<655;
   const ua = navigator.userAgent;
   const browser = /Firefox|FxiOS/i.test(ua) ? 'firefox' : /Chrome|CriOS/i.test(ua) ? 'chrome' : /Safari/i.test(ua) ? 'safari' : 'other';
   const meta = {v:2,vid,g:document.querySelector('meta[name=pd-version]')?.dataset.name || '0.5.dev',
-    d:matchMedia('(pointer: coarse)').matches ? 'phone':'desktop', gpu:'other',browser,sample:+sample};
+    d:matchMedia('(pointer: coarse)').matches ? 'phone':'desktop', gpu:'other',browser,sample:1};
   let seq = 0, canvas, played = false, lost = false, recovering = false, losses = 0;
-  const saved = [];
   function send(t, data) {
     try {
       const event = {...meta,seq:seq++,ms:Math.round(performance.now()),hid:+document.hidden,t,...data};
-      if (preview) {
-        saved.push(event);
-        if (saved.length>48) saved.splice(4,1);
-        try { localStorage.setItem('pd-field-preview', JSON.stringify(saved)); } catch { /* private browsing */ }
-      }
       if (!local) {
         const body = JSON.stringify(event);
         if (!navigator.sendBeacon?.(endpoint,body)) fetch(endpoint,{method:'POST',body,keepalive:true,credentials:'omit',mode:'no-cors'}).catch(()=>{});
@@ -91,7 +80,7 @@ function start() {
   screen.orientation?.addEventListener?.('change',counts.reset);
   send('boot');
   return {
-    sample, counts, skip:counts.skip, stage:send,
+    counts, skip:counts.skip, stage:send,
     ready(renderer) {
       canvas = renderer.domElement;
       meta.gpu = gpuFamily(renderer, meta);
