@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import {accumulator} from '../../src/services/field.js';
+import {gpuFamily} from '../../src/services/gpu-family.js';
+const logs=[];
+const a=accumulator((t,b)=>logs.push(b));
+const car={x:-1,z:999};
+const step=(n,active=true,walk=false)=>a.frame(n,car,active,walk,1280000);
+step(0);a.skip();step(16);step(516);step(517,false);step(50000);step(50017);
+a.reset(); step(100000); step(100025,true,true);
+car.flying=true;step(100075);a.flush();a.flush();
+assert.equal(logs.length,1);
+const b=logs[0];
+assert.equal(b.hist[10],1);
+assert.equal(b.skips,1);
+assert.equal(b.cells.length,3);
+assert.deepEqual(b.cells[1].slice(0,6),[-1,1,1,0,3,533]);
+assert.deepEqual(b.cells[1].slice(8),[1,1,500,1280000]);
+assert.deepEqual(b.cells.map(c=>c[2]),[0,1,2]);
+for(let i=1;i<=1250;i++) {car.x=(i%30)*500; step(100075+i*1000);}
+a.flush();
+for(const batch of logs){
+  assert.ok(batch.cells.length<=24);
+  assert.equal(batch.hist.reduce((s,c)=>s+c,0),batch.cells.reduce((s,c)=>s+c[4],0));
+  assert.ok(JSON.stringify(batch).length<3800);
+}
+assert.deepEqual([...new Set(logs.flatMap(b=>b.cells.map(c=>c[3])))],[0,1,2,3,4]);
+for(const [name,chip] of [['Adreno (TM) 610','adreno610'],['Mali-G76 MP10','maliG76'],['SwiftShader','software']]){
+ const v={};gpuFamily({getContext:()=>({getExtension:()=>({}),getParameter:()=>name})},v);assert.equal(v.chip,chip);
+}
+console.log('Frame accounting, lifecycle boundaries, cell budgets, age bands and GPU labels passed');
+import {createFrameProbe} from '../../src/services/frame-probe.js';
+globalThis.document=new EventTarget();
+const windows=[];
+const probe=createFrameProbe({info:{render:{calls:30,triangles:500},memory:{textures:3}},domElement:Object.assign(new EventTarget(),{width:300,height:300}),getContext:()=>({})},null,{counts:a,probe:e=>windows.push(e)});
+let now=0;
+for(let i=0;i<12000;i++){
+  if(i===50)probe.reset();
+  now+=i===100 || i===350 || i===4500 || i===9300 ? 500:17;
+  probe.begin(now,car,-1);probe.physics();probe.world();probe.draw();probe.end();
+}
+probe.dispose();
+assert.equal(windows.filter(e=>e.kind==='random').length,4);
+assert.deepEqual(windows.filter(e=>e.kind==='stall').map(e=>e.gap),[500,500,500]);
+assert.ok(windows.every(e=>e.view===3 && e.gpuMs===undefined && e.post>0));
+console.log('Probe window, unavailable GPU, reset and stutter limits passed');

@@ -87,6 +87,8 @@ import { createMinimap } from './ui/minimap.js';
 import { createMapPin } from './guide/map-pin.js';   // the player's own pin and Pòrtami ddà (src/guide/map-pin.js) // round minimap, per-tile pieces (src/ui/minimap.js)
 import { zone } from './ui/hud.js'; // the HUD's zones: one place for each kind of message (src/ui/hud.js)
 import { watchGlContext } from './render/glcontext.js';
+import { field } from './services/field.js';
+import { createFrameProbe } from './services/frame-probe.js';
 import { createPlayLog } from './services/playlog.js'; // anonymous play and performance counts to our own service, off until src/services/playlog-url.js has an address (src/services/playlog.js)
 import { townAt } from './city/districts.js';   // (?rec names the district a stutter happened in)
 import { areaAt } from './city/danger.js';
@@ -238,6 +240,7 @@ const context = ctxQ.includes('old') ? null : canvas.getContext('webgl2', { alph
 // No 3D at all: the browser has blocked WebGL for the site (after the graphics chip crashed or reset once, Chrome says "Web page caused context loss and was blocked"
 // until it is restarted) or the device has none. The loading screen says what to do instead of hanging.
 function noWebGL(e) {
+  field?.stage('error');
   const el = document.getElementById('loading'), it = !/^en/i.test(navigator.language || '');
   if (el) el.innerHTML = `<div style="max-width:min(88vw,560px);text-align:center;line-height:1.35;text-transform:none;letter-spacing:0;color:#fff">${it
     ? '<b style="font-size:1.2em">Il browser ha bloccato la grafica 3D</b><br><br>Chiudi del tutto il browser (tutte le finestre, o chiudi l\'app) e riaprilo, poi torna su palermo-drive.it.'
@@ -247,6 +250,7 @@ function noWebGL(e) {
 let renderer;
 try { renderer = new THREE.WebGLRenderer(context ? { canvas, context, antialias } : { canvas, antialias }); }   // no WebGL 2: three says so itself
 catch (e) { noWebGL(e); }
+field?.ready(renderer);
 renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio));
 // [perf pass] The production build defines __PD_PROD__: skipping the per-program compile/link status query lets the browser compile shaders in parallel.
 if (typeof __PD_PROD__ !== 'undefined') renderer.debug.checkShaderErrors = false;
@@ -1354,14 +1358,24 @@ canvas.addEventListener('webglcontextrestored', () => {
 });
 watchGlContext(canvas);   // a context that stays lost: say so and offer a reload (src/render/glcontext.js)
 const checkFrames = params.has('framecheck') ? frameCheck(params.get('framecheck') === 'trip') : null;
+let probe, probing = false, firstWorldDraw = true;
 renderer.setAnimationLoop(now => {
   if (rec) rec.begin(now);
   const skip = perf.frame(now);
   if (!skip) {
     const began = checkFrames && performance.now();
+    if (field) {
+      const active = !loadingUp && !game.garage && game.state === 'play' && !game.noRender && !document.hidden;
+      field.frame(now, car, active, onFoot);
+      probing = active;
+      if (probing) {
+        probe ||= createFrameProbe(renderer, world, field);
+        probe.begin(now, car, camState.mode);
+      } else if (probe) probe.reset();
+    }
     frame(now);
     if (checkFrames) checkFrames(!loadingUp && !game.garage && game.state === 'play' && !game.noRender, began, car);
-  }
+  } else field?.skip();
   if (rec) rec.end(skip);
 });
 function frame(now) {
@@ -1399,7 +1413,13 @@ function frame(now) {
       }
     }
   } else acc = 0;
-  if (game.state !== 'pause') { traffic.update?.(dt, camera); pedestrians.update?.(dt, camera); }
+  if (probing) probe.physics();
+  if (game.state !== 'pause') {
+    traffic.update?.(dt, camera);
+    if (probing) probe.phase('traffic');
+    pedestrians.update?.(dt, camera);
+    if (probing) probe.phase('crowd');
+  }
   brawl.update(game.state === 'play' ? dt : 0, onFoot);
   sfida?.update(dt);
   if (game.state === 'play') trains?.update(dt);
@@ -1498,18 +1518,24 @@ function frame(now) {
   if (world) world.overview = game.state === 'title';
   if (game.state === 'title') car.boostT = 0;   // the push after a good mission is lost when play is left (back to the title)
   boostChip.update();
+  if (probing) probe.mark();
   pedestrians.draw(camera); // the crowd's instances, for where the camera is now
+  if (probing) probe.phase('crowd');
   traffic.draw?.(camera, SUN_DIR, (!game.noRender && vehicle.needsMirrorFrame(now)) || drunk.level > 0.001 || drunk.post); // keep rear traffic on frames that refresh the mirrors
+  if (probing) probe.phase('traffic');
   world?.update(dt, camera); // stream tiles around the camera
+  if (probing) probe.world();
   clouds.update(dt); // after dayNight.update (it reads the lights and may thicken the fog inside a cloud) and once the camera is placed (the puffs face it and are sorted from it)
   updateHud(dt);
   minimap.draw(dt);
   if (groundGuide) { groundGuide.mesh.visible = !sfida?.active(); groundGuide.update(dt); }   // no marks on the road during a Sciarra (the owner, 11 Dec 2026)
   if (loadingUp && LOAD_DRAW_MS > 0) { const tn = performance.now(); if (tn - loadDrawn < LOAD_DRAW_MS) { propsApi.pump?.(camera); return; } loadDrawn = tn; }
   if (!game.noRender) {
+    if (probing) probe.draw();
     vehicle.drawCockpitDisplays(renderer, radio?.view, now, pedestrians.draw, minimap, hudStreet || hudLand, game.settings.units);
     const body = vehicle.beginBodyLens();
     try { drunk.render(renderer, scene, camera, !!freeCam); }
-    finally { vehicle.endBodyLens(body); }
+    finally { vehicle.endBodyLens(body); if (probing) probe.end(); }
+    if (firstWorldDraw) { firstWorldDraw = false; field?.stage('draw'); }
   }
 }

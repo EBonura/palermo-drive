@@ -23,13 +23,7 @@ const tune = TEST ? +new URLSearchParams(location.search).get('plms') || 0 : 0; 
 const JOIN_AFTER_S = tune ? 1 : 5, ALIVE_MS = tune || 180000, MIN_BATCH_S = tune ? 1 : 20, MAX_MISSIONS = 8, JOIN_MIN_M = 5;
 const rnd = () => { const a = new Uint8Array(8); crypto.getRandomValues(a); return Array.from(a, b => b.toString(16).padStart(2, '0')).join(''); };
 
-function gpuFamily(renderer) {   // the maker only (the name WebGL gives the GPU is in the join report: deviceFacts below)
-  try {
-    const g = renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'), s = x ? String(g.getParameter(x.UNMASKED_RENDERER_WEBGL)).toLowerCase() : '';
-    return /apple/.test(s) ? 'apple' : /nvidia|geforce/.test(s) ? 'nvidia' : /amd|radeon/.test(s) ? 'amd' : /intel/.test(s) ? 'intel' : /adreno|qualcomm/.test(s) ? 'adreno' : /mali/.test(s) ? 'mali' : 'other';
-  } catch (e) { return 'other'; }
-}
-
+import { gpuFamily } from './gpu-family.js';
 // What the game runs on, sent once a visit with the join report (the owner, 24 Nov 2026: to know which phones are slow and test on those). The GPU as WebGL names it, the
 // operating system and browser with their versions, the phone's model where the browser gives it (Android), the screen, cores and memory. All of it is worked out here:
 // the user agent text itself is never sent, and nothing here is an id (thousands of players share each answer).

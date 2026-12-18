@@ -34,6 +34,7 @@ const SPLIT = flag('split', false) === true || flag('split', false) === 'true';
 const STG = flag('env', '') === 'stg';
 const STG_RELAY = 'wss://relay-stg.palermo-drive.it/r';
 const RELAY = STG ? STG_RELAY : RELAY_URL;
+const FIELD = STG ? 'https://joinlog-stg-502854225296.europe-west8.run.app/e' : PLAYLOG_URL && !flag('playlog', '') ? 'https://joinlog-perf-502854225296.europe-west8.run.app/e' : '';
 const PLAYLOG = STG ? '' : flag('playlog', '') || PLAYLOG_URL;
 // The build is written next to the target and swapped in at the end, so a server on the target folder never
 // serves a half-built site (requests made while it was being rebuilt used to 404, and pages kept the broken images).
@@ -86,7 +87,7 @@ const [atlasFile, scrubFile, detailFile, grainFile, basoleFile, garageFile, tifo
 // The entry imports the data loader first (top-level await), then main.js, so window.PALERMO_DATA & co exist
 // before core.js reads them. In raw mode the classic <script> data files are kept instead.
 const entrySrc = DATA_MODE === 'bin'
-  ? `import ${JSON.stringify('pd-boot-data')};\nimport ${JSON.stringify(path.join(ROOT, 'src/main.js'))};\n`
+  ? `import ${JSON.stringify(path.join(ROOT, 'src/services/field.js'))};\nimport ${JSON.stringify('pd-boot-data')};\nimport ${JSON.stringify(path.join(ROOT, 'src/main.js'))};\n`
   : `import ${JSON.stringify(path.join(ROOT, 'src/main.js'))};\n`;
 
 // Optional diagnostics are emitted as separate files next to the app bundle. The
@@ -151,7 +152,7 @@ const res = await esbuild.build({
   define: {
     __PD_DETAIL__: detailFile, __PD_GRAIN__: grainFile, __PD_BASOLE__: basoleFile,
     __PD_GARAGE_SHEET__: garageFile, __PD_TIFOSI__: tifosiFile,
-    __PD_ATLAS__: atlasFile, __PD_SCRUB__: scrubFile, __PD_PROD__: 'true', __PD_WORKER__: JSON.stringify('./' + workerName), __PD_CAR_WORKER__: JSON.stringify('./' + carName), __PD_ONLINE__: flag('online', true) !== 'false' ? 'true' : 'false', __PD_PLAYLOG_URL__: JSON.stringify(PLAYLOG), __PD_PLAYLOG_TEST__: flag('playlog', '') ? 'true' : 'false' }, entryNames: SPLIT ? 'app.[hash]' : 'app', outdir: path.join(OUT, 'js'), metafile: true, write: false, logLevel: 'warning',
+    __PD_FIELD__: JSON.stringify(FIELD), __PD_ATLAS__: atlasFile, __PD_SCRUB__: scrubFile, __PD_PROD__: 'true', __PD_WORKER__: JSON.stringify('./' + workerName), __PD_CAR_WORKER__: JSON.stringify('./' + carName), __PD_ONLINE__: flag('online', true) !== 'false' ? 'true' : 'false', __PD_PLAYLOG_URL__: JSON.stringify(PLAYLOG), __PD_PLAYLOG_TEST__: flag('playlog', '') ? 'true' : 'false' }, entryNames: SPLIT ? 'app.[hash]' : 'app', outdir: path.join(OUT, 'js'), metafile: true, write: false, logLevel: 'warning',
   plugins: [plugin],
 });
 const jsOut = path.join(OUT, 'js');
@@ -257,7 +258,7 @@ mustReplace(/<head>/, `<head>\n<meta name="pd-version" content="${version}" data
 // Checked on the built site: title, play, Garage, a race event and the credits raise no violation. The dev tree has no policy. If a new feature loads something from elsewhere, widen it here.
 // The multiplayer client (docs/ONLINE.md) talks to one host, the relay in src/online/relay-url.js: the socket (wss) and the one GET /status it asks after a failed connect (https, named too so that it never depends on a browser matching wss to https). Its origin is added only when that constant is set, so with it empty the policy allows no relay at all. --test-relay also allows a relay on this machine (tools/online), for a build that is only run in tests.
 // The play log (src/services/playlog.js) needs its one service host, the origin of PLAYLOG_URL (src/services/playlog-url.js): added only when that constant is set, so with it empty the policy allows no extra host.
-const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:" + (MUSIC_BASE ? ' ' + new URL(MUSIC_BASE).origin : '') + "; font-src 'self'; connect-src 'self'" + (flag('online', true) !== 'false' && RELAY ? ' ' + new URL(RELAY).origin + ' https://' + new URL(RELAY).host : '') + (flag('test-relay', false) ? ' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*' : '') + (PLAYLOG ? ' ' + new URL(PLAYLOG).origin : '') + "; object-src 'none'; base-uri 'self'; form-action 'none'; worker-src 'self'";
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:" + (MUSIC_BASE ? ' ' + new URL(MUSIC_BASE).origin : '') + "; font-src 'self'; connect-src 'self'" + (flag('online', true) !== 'false' && RELAY ? ' ' + new URL(RELAY).origin + ' https://' + new URL(RELAY).host : '') + (flag('test-relay', false) ? ' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*' : '') + (FIELD ? ' ' + new URL(FIELD).origin : '') + (PLAYLOG ? ' ' + new URL(PLAYLOG).origin : '') + "; object-src 'none'; base-uri 'self'; form-action 'none'; worker-src 'self'";
 mustReplace(/<head>/, `<head>\n<meta http-equiv="Content-Security-Policy" content="${CSP}">\n<meta name="referrer" content="strict-origin-when-cross-origin">`, 'the <head> tag (policy)');
 if (STG) mustReplace(/<title>/, '<title>STG · ', 'the <title> tag');
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
