@@ -277,12 +277,14 @@ pub struct Hub {
     last_event: u64,
     short_run: usize,
     busy: bool,
+    // Avoid another pass over a crowded set when all senders run at close range.
+    slow_senders: usize,
 }
 
 impl Hub {
     /// `seed` picks where handle numbering starts, so a handle is not reused soon after a restart.
     pub fn new(seed: u16) -> Self {
-        Hub { conns: BTreeMap::new(), online_count: 0, next: seed.max(1), last_sweep: 0, day: 0, per_address: HashMap::new(), day_limit: FRAMES_PER_IP_PER_DAY, stats: Stats::default(), k: K, k3: K_V3, tune: Tuning::default(), pending: vec![], flush_at: u64::MAX, last_event: 0, short_run: 0, busy: false }
+        Hub { conns: BTreeMap::new(), online_count: 0, next: seed.max(1), last_sweep: 0, day: 0, per_address: HashMap::new(), day_limit: FRAMES_PER_IP_PER_DAY, stats: Stats::default(), k: K, k3: K_V3, tune: Tuning::default(), pending: vec![], flush_at: u64::MAX, last_event: 0, short_run: 0, busy: false, slow_senders: 0 }
     }
 
     pub fn restore(&mut self, conns: Vec<Conn>) {
@@ -293,6 +295,7 @@ impl Hub {
         // A saved set may name a player that is gone: drop it, then rebuild the reverse lists.
         let live: Vec<u16> = self.conns.values().filter(|c| c.helloed).map(|c| c.handle).collect();
         self.online_count = live.len() as u16;
+        self.slow_senders = self.conns.values().filter(|c| matches!(c.aud_sent, 6..=8)).count();
         let mut pairs = vec![];
         for c in self.conns.values_mut() {
             c.set.retain(|m| live.contains(m));
@@ -625,7 +628,6 @@ impl Hub {
             }
         }
         let radius = self.tune.radius;
-        let mut wake = Vec::new();
         let mut nearest: Option<f32> = None;
         for w in self.conns[&handle].watchers.clone() {
             let Some(r) = self.conns.get_mut(&w) else { continue };
@@ -636,22 +638,9 @@ impl Hub {
             let impact = hits.filter(|_| r.street_ok && d <= 180.0)
                 .and_then(|payload| street_frame(handle, payload, d))
                 .filter(|_| r.street_rx.take(now));
-            // A map dot can become a nearby car without either membership
-            // changing. Wake the other sender even if its next state is seconds away.
-            if d < 600.0 && matches!(r.aud_sent, 7 | 8) && r.watchers.contains(&handle) {
-                wake.push(w);
-            }
-            nearest = Some(nearest.map_or(d, |n| n.min(d)));
-            let mut wait = forward_interval_ms(d);
-            let v3 = r.ver == VERSION_3;
-            if v3 {
-                if let Some(e) = r.bgap.iter().find(|e| e.0 == handle) {
-                    wait = wait.max(e.1);
-                }
-                if d > radius {
-                    wait = wait.max(self.tune.far_gap_ms);
-                }
-            }
+            let wait = Self::forward_gap(r, handle, d, radius, self.tune.far_gap_ms);
+            let pace = Self::pace_distance(d, wait);
+            nearest = Some(nearest.map_or(pace, |n| n.min(pace)));
             let forward = match r.last_fwd.iter_mut().find(|e| e.0 == handle) {
                 Some(e) if now < e.1 + wait => false,
                 Some(e) => { e.1 = now; true }
@@ -666,8 +655,50 @@ impl Hub {
             if let Some(frame) = impact { acts.push(Action::Send(w, frame)); }
         }
         self.tell_audience(handle, nearest, acts);
-        for w in wake {
-            self.tell_audience(w, self.audience_of(w), acts);
+        if self.slow_senders == 0 { return; }
+        // A retained map dot may become visible without a set change. Check
+        // the people WE hold, even if their own K nearest excludes us.
+        let mut wake = Vec::new();
+        let me = &self.conns[&handle];
+        for &m in &me.set {
+            let Some(peer) = self.conns.get(&m) else { continue };
+            if !matches!(peer.aud_sent, 6..=8) { continue; }
+            let Some((px, pz)) = peer.pos else { continue };
+            let d = (px-x).hypot(pz-z);
+            if d >= AUDIENCE_EDGES[peer.aud_sent as usize-2] { continue; }
+            let gap = Self::forward_gap(me, m, d, radius, self.tune.far_gap_ms);
+            if audience_band(Self::pace_distance(d, gap)) < peer.aud_sent {
+                wake.push(m);
+            }
+        }
+        for m in wake {
+            self.tell_audience(m, self.audience_of(m), acts);
+        }
+    }
+
+    fn forward_gap(receiver: &Conn, sender: u16, d: f32, radius: f32, far_ms: u64) -> u64 {
+        let mut wait = forward_interval_ms(d);
+        if receiver.ver == VERSION_3 {
+            if let Some(e) = receiver.bgap.iter().find(|e| e.0 == sender) {
+                wait = wait.max(e.1);
+            }
+            if d > radius { wait = wait.max(far_ms); }
+        }
+        wait
+    }
+
+    // An audience frame paces the sender, never changes physical positions,
+    // membership, hit ranges or the receiver's actual forwarding interval.
+    // Quantise down to an existing client cadence. Preserve the entire 480 m
+    // camera exit range and advertise an intermediate approach band before
+    // waking full movement. Apply the same rule on membership and state.
+    fn pace_distance(d: f32, wait: u64) -> f32 {
+        if d > 480.0 && wait >= FAR_GAP_MS {
+            if d >= 600.0 { 1201.0 * AUDIENCE_STAY } else { 601.0 * AUDIENCE_STAY }
+        } else if d >= 150.0 && d < 350.0 && wait >= 1000 {
+            351.0 * AUDIENCE_STAY
+        } else {
+            d
         }
     }
 
@@ -760,7 +791,7 @@ impl Hub {
         self.pending = list;
     }
 
-    /// Tells a v3 player how far the nearest player that holds it is, as a band, when the band changed. Sent on the back of events that happen anyway; never from a timer.
+    /// Tells a v3 player the fastest useful audience band when the band changed. Sent on the back of events that happen anyway; never from a timer.
     /// `nearest` is the distance to the nearest holder, None when nobody holds it. A move to a nearer band is told at once, a move to a farther one only when the
     /// holder is AUDIENCE_STAY times past the edge, so a holder at the edge does not make the player's pace flip.
     fn tell_audience(&mut self, handle: u16, nearest: Option<f32>, acts: &mut Vec<Action>) {
@@ -774,16 +805,24 @@ impl Hub {
         if band == sent || keep {
             return;
         }
+        self.slow_senders += usize::from(matches!(band, 6..=8));
+        self.slow_senders -= usize::from(matches!(sent, 6..=8));
         c.aud_sent = band;
         self.stats.audience_sent += 1;
         acts.push(Action::Send(handle, audience_frame(band)));
     }
 
-    /// The nearest holder of `handle` by the positions known now.
+    /// Fastest audience cadence required by any current holder.
     fn audience_of(&self, handle: u16) -> Option<f32> {
         let c = self.conns.get(&handle)?;
         let (x, z) = c.pos?;
-        c.watchers.iter().filter_map(|w| self.conns.get(w).and_then(|r| r.pos)).map(|(rx, rz)| (rx - x).hypot(rz - z)).fold(None, |a: Option<f32>, d| Some(a.map_or(d, |a| a.min(d))))
+        c.watchers.iter().filter_map(|w| {
+            let receiver = self.conns.get(w)?;
+            let (rx, rz) = receiver.pos?;
+            let d = (rx-x).hypot(rz-z);
+            let wait = Self::forward_gap(receiver, handle, d, self.tune.radius, self.tune.far_gap_ms);
+            Some(Self::pace_distance(d, wait))
+        }).reduce(f32::min)
     }
 
     fn on_say(&mut self, handle: u16, phrase: u8, now: u64, acts: &mut Vec<Action>) {
@@ -929,6 +968,7 @@ impl Hub {
         if !gone.helloed {
             return;
         }
+        self.slow_senders -= usize::from(matches!(gone.aud_sent, 6..=8));
         self.online_count -= 1;
         for m in &gone.set {
             if let Some(o) = self.conns.get_mut(m) {
@@ -1802,6 +1842,50 @@ mod tests {
         who.push((asked, 0.0, 3.0));
         settle(&mut hub, &who, 5000);
         assert_eq!(hub.conn(asked).unwrap().set.len(), 46, "and a player that asked for 64 holds all 46 here");
+    }
+
+    #[test]
+    fn retained_v3_map_slots_slow_only_outside_the_draw_range_and_wake_on_approach() {
+        let mut hub = Hub::new(1);
+        let a = spawn3(&mut hub, "sender", 0.0, 0.0, 0);
+        let b = spawn3(&mut hub, "viewer", 720.0, 0.0, 0);
+        let t = settle(&mut hub, &[(a, 0.0, 0.0), (b, 720.0, 0.0)], 0);
+        assert_eq!(hub.conn(a).unwrap().aud_sent, 8);
+        for (i, (d, band)) in [(550.0, 7), (480.0, 6), (120.0, 3)].into_iter().enumerate() {
+            let acts = hub.on_binary(b, &state(d, 0.0), t + (1+i as u64)*200);
+            assert_eq!(of_type(&acts, a, T_AUDIENCE), vec![&audience_frame(band)]);
+        }
+    }
+
+    #[test]
+    fn fastest_receiver_wins_including_v2_and_unequal_crowd_budgets() {
+        let mut hub = Hub::new(1);
+        let a = spawn3(&mut hub, "sender", 0.0, 0.0, 0);
+        let b = spawn3(&mut hub, "slow", 210.0, 0.0, 0);
+        let c = spawn(&mut hub, "old", 520.0, 0);
+        let t = settle(&mut hub, &[(a, 0.0, 0.0), (b, 210.0, 0.0), (c, 520.0, 0.0)], 0);
+        assert_eq!(hub.conn(a).unwrap().aud_sent, 4);
+        hub.conns.get_mut(&b).unwrap().bgap = vec![(a, 1100)];
+        hub.on_binary(a, &state(0.0, 0.0), t+100);
+        assert_eq!(hub.conn(a).unwrap().aud_sent, 6);
+        // Even a 5 s budget must not change the close-range band.
+        hub.conns.get_mut(&b).unwrap().bgap = vec![(a, 5000)];
+        let acts = hub.on_binary(b, &state(10.0, 0.0), t+200);
+        assert_eq!(of_type(&acts, a, T_AUDIENCE), vec![&audience_frame(1)]);
+        hub.on_close(b,t+300);
+        assert_eq!(hub.conn(a).unwrap().aud_sent, 6, "v2 map receiver has no v3 gap");
+    }
+
+    #[test]
+    fn one_way_subscription_wakes_held_driver_without_a_reverse_subscription() {
+        let mut hub = Hub::new(1);
+        let a = spawn3(&mut hub, "sender", 0.0, 0.0, 0);
+        let b = spawn3(&mut hub, "viewer", 800.0, 0.0, 0);
+        let t = settle(&mut hub, &[(a, 0.0, 0.0), (b, 800.0, 0.0)], 0);
+        hub.apply_set(a, vec![], t, &mut vec![]);
+        assert_eq!(hub.conn(a).unwrap().aud_sent, 8);
+        let acts = hub.on_binary(b, &state(5.0, 0.0), t+100);
+        assert_eq!(of_type(&acts, a, T_AUDIENCE), vec![&audience_frame(1)]);
     }
 
     #[test]
