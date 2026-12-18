@@ -35,8 +35,7 @@ try {
        if(a[i]!==c[i]||a[i+1]!==c[i+1]||a[i+2]!==c[i+2])unstable++;
        else if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2])diff++;
      }
-     const stats=game.lean?.stats();
-     return {pixels:w*h,diff,unstable,shadow:[stats?.shadowWhole,stats?.shadowTris]};
+     return {pixels:w*h,diff,unstable};
    });
    console.log(name,r);
    assert.equal(r.diff,0);
