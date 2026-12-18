@@ -90,7 +90,8 @@ try {
     for (const s of stops.stops) { car.x = s.x; car.z = s.z; stops.update(.05); }
     const byKind = kind => stops.stops.filter(s => s.kind === kind);
     const sites = measure(stops.stops.filter(s => s.kind !== 'cornetto').map(s => s.g));
-    const m = byKind('manci')[0];
+    const m = byKind('manci').find(s => s.label === 'manci:malaspina');
+    if (!m?.built || !m.marker) throw Error('Missing Malaspina counter or marker');
     speed = 0; car.x = m.sx; car.z = m.sz;
     stops.update(.05); stops.update(.05);
     if (treats !== 1) throw Error('Manci cooldown');

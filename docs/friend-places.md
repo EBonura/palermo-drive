@@ -16,6 +16,7 @@ treat as the stigghiola (0.8 on top of what you have, even past full, then 50 s)
 | Largo Salvatore Caronia Roberti, Addaura | the shop's own site | the square is not in OSM; the bus stop named after it is (Nominatim 38.19089, 13.34428, Lungomare Cristoforo Colombo): fair |
 | Via Brunelleschi 66 | the shop's own site | the street is "Via Filippo Brunelleschi", Inserra (the only one in Palermo itself); the place along it is a guess |
 | Via Rocco Jemma 8 (Policlinico) | an Apple Maps place (I6A96A8024CF75068) and oraridiapertura24.it | street yes, the end towards the Policlinico |
+| Via Malaspina 24 | [Minube address, coordinates and sign](https://www.minube.it/posto-preferito/rosticceria-ganci-a3610492) | approximate kerb position beside Via Malaspina, distinct from the unconfirmed 121 |
 | the caffè, Via Aurelio Drago | OpenStreetMap node 5057886471 | the node is 6 m from the stand; not known whether it is the same family as the others, so its sign says "MANCI & FIGLI, CAFFÈ" |
 
 Not built: Via Thaon di Revel 56 (on the shop's page, but the street is neither in OpenStreetMap nor in the world tiles, so there is no road to put it on), Via Torre di Mondello 10, Via Malaspina 121

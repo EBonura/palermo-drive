@@ -35,7 +35,7 @@ export function createFriendStops(h) {
     const add = (mat, g, x, y, z, o = {}) => {   // g is always a geometry made for this one piece (box, cyl, sph below), so it is moved in place: copying it first was most of what building a stop cost (a frame of 130 to 146 ms on four phones when the carro came into range)
       _e.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ'); _q.setFromEuler(_e);
       _m.compose(_p.set(x, y, z), _q, _s.set(o.sx ?? 1, o.sy ?? 1, o.sz ?? 1)); g.applyMatrix4(_m);
-      if (mat !== M.gold && mat !== M.glass && mat !== M.lamp) {
+      if (!o.sign && mat !== M.gold && mat !== M.glass && mat !== M.lamp) {
         const uv = g.attributes.uv, rgb = new Uint8Array(uv.count * 3), c = mat.color;
         const slot = o.tile ?? (mat === M.wood ? 1 : mat === M.stone ? 2 : 0);
         mapTile(g, slot);
@@ -53,6 +53,7 @@ export function createFriendStops(h) {
       cyl: (mat, rt, rb, hh, x, y, z, o, seg = 10) => add(mat, new THREE.CylinderGeometry(rt, rb, hh, seg), x, y, z, o),
       shelves: () => add(M.white, new THREE.PlaneGeometry(3.39, 1.58), -.98, 1.72, 0, { ry: Math.PI / 2, tile: 4 }),
       roll: (x, z) => add(M.fry, new THREE.SphereGeometry(.14, 5, 2, 0, Math.PI * 2, 0, Math.PI / 2), x, 1.06, z, { sx: 1.15 }),
+      sign: (mat,w,h,x,y,z,ry) => add(mat,new THREE.PlaneGeometry(w,h),x,y,z,{ry,sign:true}),
       stripe: (mat, z) => {
         for (const side of [-1, 1]) add(mat, new THREE.PlaneGeometry(.4, .34), 1.84 + side * .03, 2.42, z, { ry: side * Math.PI / 2 });
       },
@@ -63,9 +64,8 @@ export function createFriendStops(h) {
       },
     };
   }
-  const plane = (w, hh, mat, x, y, z, ry, parent) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), mat); m.position.set(x, y, z); m.rotation.y = ry; parent.add(m); return m; };
   const canvasTex = (w, hh, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = hh; draw(cv.getContext('2d'), w, hh); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
-  // Six counters and two prayer stops share a single 128 px sheet. The
+  // Seven counters and two prayer stops share a single 128 px sheet. The
   // existing metallic, glass and lit pieces retain their separate response.
   // References for the counter, sanctuary and carro ornament:
   // https://restaurantguru.it/Ganci-and-Figli-Cornetteria-Panineria-Rosticceria-Palermo
@@ -174,7 +174,23 @@ export function createFriendStops(h) {
   }
 
   // ---------------------------------------------------------------------------------------------------- Manci: a shopfront on the kerb with a sign
-  const signTex = (a, b) => canvasTex(512, 160, (g, w, hh) => {
+  const signTex = (a, b) => canvasTex(384, 120, g => {
+    const w=512, hh=160;
+    g.scale(.75,.75);
+    if (a === 'Manci & Figli') {
+      const silver=g.createLinearGradient(0,0,0,108);
+      silver.addColorStop(0,'#777e88'); silver.addColorStop(.7,'#f6f4ef'); silver.addColorStop(1,'#939aa1');
+      g.fillStyle=silver; g.fillRect(0,0,w,hh);
+      g.font='bold italic 64px Georgia, serif'; g.textAlign='center';
+      g.shadowColor='#fff'; g.shadowOffsetY=3;
+      for (const [word,x] of [['Manci',114],['&',256],['Figli',388]]) {
+        g.fillStyle=word==='&'?'#af1120':'#1548af';g.fillText(word,x,77);
+      }
+      g.shadowOffsetY=0;
+      g.fillStyle='#162f79'; g.fillRect(0,108,w,52);
+      g.font='bold 40px Georgia, serif';g.fillStyle='#fff';g.fillText(b,256,149);
+      return;
+    }
     g.fillStyle = '#f3ead2'; g.fillRect(0, 0, w, hh); g.strokeStyle = '#8c1f22'; g.lineWidth = 10; g.strokeRect(8, 8, w - 16, hh - 16);
     g.fillStyle = '#8c1f22'; g.textAlign = 'center'; g.textBaseline = 'middle'; let fs = 104; g.font = `700 ${fs}px "Arial Narrow", Impact, sans-serif`; while (g.measureText(a).width > w - 60 && fs > 40) { fs -= 4; g.font = `700 ${fs}px "Arial Narrow", Impact, sans-serif`; }
     g.fillText(a, w / 2, b ? 66 : 82); if (b) { g.fillStyle = '#2f6b49'; g.font = '700 34px "Arial Narrow", Impact, sans-serif'; g.fillText(b, w / 2, 124); }
@@ -195,13 +211,20 @@ export function createFriendStops(h) {
     }
     for (const z of [-1.45, 0, 1.45]) B.box(M.iron, .035, .44, .035, .46, 1.3, z);
     B.box(M.marble, .72, .035, 2.97, .1, 1.52, 0);
-    B.box(M.cream, 2.9, 0.1, 3.6, 0.4, 2.62, 0);                                                                       // flat awning over the counter, red and cream valance in front
-    for (let i = 0; i < 9; i++) B.stripe(i % 2 ? M.cream : M.red, -1.6 + i * .4);
+    const malaspina = o.id === 'malaspina';
+    if (!malaspina) B.box(M.cream, 2.9, 0.1, 3.6, 0.4, 2.62, 0);                                                                       // flat awning over the counter, red and cream valance in front
+    if (malaspina) {
+      const blue=tint('#183478');
+      B.box(blue,2.94,.12,3.65,.4,2.65,0);
+      for(const z of [-1.73,1.73]) B.box(blue,.16,2.62,.12,-.94,1.31,z);
+    } else for (let i = 0; i < 9; i++) B.stripe(i % 2 ? M.cream : M.red, -1.6 + i * .4);
     B.box(M.lamp, 0.08, 0.05, 3.2, 1.7, 2.3, 0);                                                                       // a strip lamp under the awning (a basic material: it glows)
     B.cyl(M.iron, 0.04, 0.04, 3.6, 1.9, 1.8, 1.85, {}, 6);                                                                // the pole of the blade sign
+    // Merge the fascia and both sides of the projecting blade into one draw.
+    B.sign(sign,malaspina ? 3.66 : 3,malaspina ? 1.12 : .66,1.88,2.9,0,Math.PI/2);
+    B.sign(sign,1.25,.65,1.9,3.35,1.86,0);
+    B.sign(sign,1.25,.65,1.9,3.35,1.84,Math.PI);
     B.build(g);
-    plane(3.0, 0.66, sign, 1.88, 2.9, 0, Math.PI / 2, g);                                                              // the sign over the awning, facing the road
-    plane(1.25, .65, sign, 1.9, 3.35, 1.86, 0, g); plane(1.25, .65, sign, 1.9, 3.35, 1.84, Math.PI, g);          // a blade sign on the corner, seen from along the street (one board each way, so the letters never read backwards)
     addGlow(g, 1.2, 1.5, 0, 4.2, 2.4, 0.18, 0.9, 0xffd9a0);
     const [vsx, vsz] = s.wl(-0.55, 0); s.cid = pedestrians.spawnScripted('vendor', vsx, vsz);
     if (s.cid >= 0) { pedestrians.attachTo(s.cid, out => { out.x = vsx; out.y = s.gy; out.z = vsz; out.th = Math.atan2(s.vx0, s.vz0); }); }

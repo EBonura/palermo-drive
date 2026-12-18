@@ -67,7 +67,7 @@ export const GOALS = [
 
   g('food', 'lost', 'Manciari truvatu', 'Lost food', 'Truova u manciari ri 21 puasti.', 'Find the food of 21 places.', 150, 21, c => Object.keys(c.ev.food || {}).length, kind('food')),
   g('food', 'pubs', 'Giru ri pub', 'Pub round', 'Fai a commissioni ri ogni pub.', 'Run every pub’s errand.', 120, c => c.pubs, c => Object.keys(c.ev.pubs || {}).length, { missions: id => PUBS.some(p => id === 'pub:' + p.id) }),
-  g('food', 'stops', 'Tutti i pezzi', 'Every counter', 'Fèrmati nta tutti i 6 Manci.', 'Stop at the 6 Manci shops.', 30, MANCI_SITES.length, setSize('manci'), { at: MANCI_SITES.map(p => [p.lat, p.lon]) }),
+  g('food', 'stops', 'Tutti i pezzi', 'Every counter', 'Fèrmati nta tutti i Manci.', 'Stop at every Manci shop.', 30, MANCI_SITES.length, setSize('manci'), { at: MANCI_SITES.map(p => [p.lat, p.lon]) }),
   g('food', 'street', 'Manciate ppì strata', 'Street food', 'Stigghiola, pollanche, granita, cornetto.', 'Stigghiola, corn, granita, cornetto.', 25, 4, c => STREET_FOOD.filter(k => c.s.street?.[k]).length, { at: CORNETTI.map(p => [p.lat, p.lon]), night: true }),
   g('food', 'drink', 'A prima bevuta', 'First drink', 'Â puaitta ri un pub, ri sira.', 'At a pub door, after dark.', 5, 1, count('drinks'), { at: PUBS.map(p => [p.lat, p.lon]), night: true }),
   g('food', 'pubfoot', 'Giru ri pub a piari', 'Pub crawl on foot', 'Na birra a piari nta ogni pub.', 'A pint on foot at every pub.', 60, PUBS.length, setSize('pubfoot'), { at: PUBS.map(p => [p.lat, p.lon]), night: true }),
