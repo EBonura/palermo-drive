@@ -13,7 +13,7 @@ const actor = (kind,id) => id+(kind===WALKER?1:kind>=VAN?2:0)*4294967296;
 export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0,now=()=>performance.now()}) {
   let enabled=false, announce=false, applying=false, last=0, tokens=5, advanced=-Infinity;
   const queue=[], packet=new Uint8Array(32), view=new DataView(packet.buffer);
-  const stats={queued:0, sent:0, batches:0, advanced:0, expired:0, limited:0, applied:0, ignored:0, timingTx:0, timingRx:0, lagChecks:0, lagMismatch:0, walkerRepairs:0, propTx:0, propRx:0};
+  const stats={queued:0, sent:0, batches:0, advanced:0, expired:0, limited:0, applied:0, ignored:0, timingTx:0, timingRx:0, lagChecks:0, lagMismatch:0, lagErrorMs:0, lagSevere:0, wreckRepairs:0, walkerRepairs:0, propTx:0, propRx:0};
   function distance(t) {
     let best=Infinity;
     for(const p of others.values()) {
@@ -228,7 +228,10 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
             const v=traffic?.streetVehicles?.get(id), lag=data.getUint16(i+5,true);
             if(v?.inLane && lag<=2000 && range2(v,p)<=65**2 && range2(v,car)<=60**2){
               stats.lagChecks++;
-              if(Math.abs((v.lag||0)-lag)>60){v.forceRepair=true;stats.lagMismatch++;}
+              const delta=Math.abs((v.lag||0)-lag);
+              stats.lagErrorMs+=delta;
+              if(delta>=250)stats.lagSevere++;
+              if(delta>60){v.forceRepair=true;stats.lagMismatch++;}
             }
             continue;
           }
@@ -242,7 +245,7 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
           if(b[i]===0x16 && range2(p,car)<=55**2){
             const x=b[i+5]/2,z=b[i+6]/2,ttl=b[i+7];
             if(ttl && ttl<=240 && traffic?.restoreWreck?.(id,x+128*Math.round((p.x-x)/128),
-                z+128*Math.round((p.z-z)/128),ttl*100,p.x,p.z))stats.timingRx++;
+                z+128*Math.round((p.z-z)/128),ttl*100,p.x,p.z)){stats.timingRx++;stats.wreckRepairs++;}
             continue;
           }
           if(b[i]!==TIMING)continue;

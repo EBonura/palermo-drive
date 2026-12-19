@@ -39,14 +39,19 @@ export function createFrameProbe(renderer, world, field) {
   // Once per random baseline on devices without GPU timers. A pending
   // fence at the next drawn frame signals queue pressure, not GPU duration:
   // it includes earlier work, driver scheduling and browser delays too.
+  let skips = 0, ended = 0, pendingFrames = 0;
   function queueBusy() {
     if (!fence) return undefined;
     try {
       const status = gl.clientWaitSync(fence, 0, 0); // no flush, no wait
-      if (status === gl.TIMEOUT_EXPIRED) return 1;
+      if (status === gl.TIMEOUT_EXPIRED) {
+        if (!field.timing || ++pendingFrames >= 3) clearFence();
+        return 1;
+      }
+      clearFence();
       if (status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED) return 0;
     } catch { queueSupported = false; }
-    finally { clearFence(); }
+    clearFence();
   }
 
   const row = {};
@@ -54,6 +59,7 @@ export function createFrameProbe(renderer, world, field) {
   let last = NaN, t0, mark, serial = 0, preSum = 0, n = 0, start = 0, target = 3000 + crypto.getRandomValues(new Uint16Array(1))[0] * (13000/65536);
   let cooldown = 0, built = -1, programs = 0, textures = 0, switchAge = 0, prevView;
   function reset() {
+    skips = ended = pendingFrames = 0;
     last = NaN; n = start = preSum = 0; built = -1;
     // Don't count a tab suspension as the tail of a hitch.
     baseline.frame = stall.frame = 0;
@@ -63,7 +69,11 @@ export function createFrameProbe(renderer, world, field) {
   function save(w, gap) {
     Object.assign(w, row);
     w.gpuMs = undefined;
-    if (w === baseline) w.queueBusy = queueBusy();
+    if (w === baseline) {
+      pendingFrames = 0;
+      w.queueBusy = queueBusy();
+      if (field.timing) w.queueFrames = w.queueBusy === undefined ? undefined : pendingFrames;
+    }
     w.frame = serial;
     w.gap = gap;
     w.pre = n ? preSum / n : undefined;
@@ -88,6 +98,19 @@ export function createFrameProbe(renderer, world, field) {
     const gap = now - last;
     last = now;
     if (gap > 0) {
+      if (field.timing) {
+        const entry = performance.now();
+        row.nextEntryMs = Math.max(0, entry - now);
+        row.outsideMs = Math.max(0, entry - ended);
+        row.skips = skips;
+        if (baseline.frame && fence) {
+          baseline.queueFrames = queueBusy() === undefined ? undefined : pendingFrames;
+          if (baseline.total + gap >= 2000 && fence) {
+            clearFence();
+            baseline.queueFrames = undefined;
+          }
+        }
+      }
       advance(baseline, gap);
       advance(stall, gap);
       if (!baseline.frame && target <= 0) save(baseline, gap);
@@ -128,6 +151,10 @@ export function createFrameProbe(renderer, world, field) {
     row.hud = row.geometry = row.vegetation = row.cockpit = row.fx = row.shadow = 0;
     mainCalls = mainTris = 0;
     t0 = mark = performance.now();
+    if (field.timing) {
+      row.entryMs = Math.max(0, t0 - now);
+      skips = 0;
+    }
   }
   function phase(key) {
     const t = performance.now();
@@ -173,6 +200,7 @@ export function createFrameProbe(renderer, world, field) {
     }
     inScene = false;
     row.draw = Math.max(0, t - mark - row.shadow - row.fx);
+    ended = t;
     row.cpu = t - t0;
     row.other = Math.max(0, row.cpu - row.draw - row.world - row.traffic - row.crowd - row.physics
       - row.geometry - row.vegetation - row.hud - row.shadow - row.cockpit - row.fx);
@@ -191,6 +219,7 @@ export function createFrameProbe(renderer, world, field) {
     }
   }
   return {
+    skip() { if (skips < 65535) skips++; },
     begin, reset, draw, end, phase,
     mark() { mark = performance.now(); },
     physics() { row.physics = 0; phase('physics'); },

@@ -173,6 +173,9 @@ test('a locally delayed follower requests a targeted reset from an on-time leade
   h=1;v.lag=0;v.pace=1;v.advertisedLag=false;
   e.receive(peer,check,1100);
   assert.equal(e.stats.lagMismatch,1);
+  assert.equal(e.stats.lagChecks,1);
+  assert.equal(e.stats.lagErrorMs,150);
+  assert.equal(e.stats.lagSevere,0);
   assert.deepEqual([...e.pack(2600)],[6,7,0,0,0,0,0,255]);
 });
 import {installImpacts,startSweep} from '../../src/walls/street-impact.js';

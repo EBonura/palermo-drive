@@ -79,13 +79,19 @@ export function fieldQueue() {
   };
 }
 // One read per existing batch, never per frame. Only counters leave the client.
-export function netDeltas(read) {
+export function netDeltas(read, readStreet) {
   const keys=['tx','combined','predictions','corrections','errorCm','sleepMs'];
-  let previous=keys.map(()=>0);
+  // Observe existing peer checks only. No new probes, packets or actor identifiers.
+  const sync=readStreet ? ['lagChecks','lagMismatch','lagErrorMs','lagSevere','walkerRepairs','wreckRepairs','applied','ignored','expired','limited'] : [];
+  let previous=keys.concat(sync).map(()=>0);
   return () => {
     try {
       const stats=read();
       const next=keys.map(k=>Math.round(stats[k]));
+      if (readStreet) {
+        const street=readStreet();
+        for (const key of sync) next.push(Math.round(street[key]));
+      }
       if (!next.every(v=>Number.isSafeInteger(v)&&v>=0)) return;
       const delta=next.map((v,i)=>Math.min(2e9,v>=previous[i]?v-previous[i]:v));
       previous=next;
@@ -144,9 +150,9 @@ function start() {
   send('boot');
   return {
     counts, skip:counts.skip, stage:send,
+    timing: true,
     queueProbe: true, // one non-blocking observation per random baseline if GPU timing is unavailable
-    // Production's inline receiver has not opted into this extension.
-    multiplayer(read) { if (!inline) network=netDeltas(read); },
+    multiplayer(read, readStreet) { network=netDeltas(read, readStreet); },
     take(final) {
       if (final) counts.flush();
       return queue.take();

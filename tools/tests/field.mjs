@@ -65,4 +65,10 @@ import {netDeltas} from '../../src/services/field.js';
   s.tx=1;
   assert.deepEqual(next(),[1,0,0,0,0,0]);
   assert.equal(netDeltas(()=>null)(),undefined);
+  const street={lagChecks:4,lagMismatch:2,lagErrorMs:480,lagSevere:1,walkerRepairs:2,wreckRepairs:1,applied:3,ignored:1,expired:0,limited:0,id:123};
+  const report=netDeltas(()=>s,()=>street);
+  assert.deepEqual(report().slice(6),[4,2,480,1,2,1,3,1,0,0]);
+  assert.equal(report(),undefined);
+  street.lagChecks++;street.lagErrorMs+=10;
+  assert.deepEqual(report(),[0,0,0,0,0,0,1,0,10,0,0,0,0,0,0,0]);
 }

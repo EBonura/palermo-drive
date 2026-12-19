@@ -51,11 +51,11 @@ for(status of [1,2,3,4]){
   assert.equal(row.queueBusy,[null,1,0,0,undefined][status]);
   assert.ok(!('gpuMs' in row));
 }
-assert.deepEqual([fences,reads,deletes],[4,4,4]);
+assert.deepEqual([fences,reads,deletes],[4,6,4]);
 // A pending sample can't cross a tab suspension.
 for(let i=0;i<3500 && fences===4;i++)tick();
 p.reset();
-assert.deepEqual([fences,reads,deletes],[5,4,5]);
+assert.deepEqual([fences,reads,deletes],[5,6,5]);
 for(timer of [true,true,false]){
   canvas.dispatchEvent(new Event('webglcontextlost'));
   canvas.dispatchEvent(new Event('webglcontextrestored'));
@@ -69,3 +69,24 @@ timer=true;
 canvas.dispatchEvent(new Event('webglcontextrestored'));
 assert.deepEqual([timers,queryDeletes],[2,2]);
 console.log('Sparse GPU queue proxy, missing/failed fence, timer restoration, production and staging gating and field transport passed');
+assert.equal(field.timing,true);
+assert.equal(stage.timing,true);
+timer=false;
+const extended=createFrameProbe(renderer,null,{...field,timing:true});
+for (const duration of [0,1,2,3,4]) {
+  const before=reads;
+  let row;
+  for(let i=0;i<3500 && !row;i++){
+    field.frame(time,car,true,false);
+    status=duration===4?4:reads-before<duration?1:2;
+    extended.skip();
+    extended.begin(time,car,0);extended.physics();extended.world();extended.draw();extended.scene();extended.end();
+    time+=20;
+    if(i%25===0)row=field.take(false).find(x=>x.t==='probe');
+  }
+  assert.equal(row.queueFrames,duration===4?undefined:duration);
+  assert.equal(row.skips,1);
+  assert.ok(row.outsideMs>=0 && row.entryMs>=0 && row.nextEntryMs>=0);
+}
+extended.dispose();
+assert.equal(fences,deletes);

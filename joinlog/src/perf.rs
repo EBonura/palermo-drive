@@ -10,6 +10,9 @@ const MEASURES: &[&str] = &[
     "gap",
     "cpu",
     "gpuMs",
+    "entryMs",
+    "nextEntryMs",
+    "outsideMs",
     "world",
     "traffic",
     "crowd",
@@ -98,10 +101,12 @@ fn valid(v: &Value) -> bool {
             };
             // Optional per-batch deltas: sends, combined frames, predictions,
             // corrections, cumulative residual (cm), stationary sleep (ms).
+            // Optional suffix includes checks, mismatches, summed lag error, severe mismatches and repairs.
             if !keys(&["hist", "cells", "skips", "net"])
                 || v.get("net").is_some_and(|n| {
                     !n.as_array().is_some_and(|a| {
-                        a.len() == 6 && a.iter().all(|x| range(x, 0, 2_000_000_000))
+                        matches!(a.len(), 6 | 16) && a.iter().all(|x| range(x, 0, 2_000_000_000))
+                            && (a.len() == 6 || (a[9].as_u64() <= a[7].as_u64() && a[7].as_u64() <= a[6].as_u64()))
                     })
                 })
                 || hist.len() != 15
@@ -145,6 +150,9 @@ fn valid(v: &Value) -> bool {
                     COMMON.contains(&k.as_str())
                         || ["kind", "x", "z", "mode", "age"].contains(&k.as_str())
                         || (k == "queueBusy" && v["kind"] == "random" && v.get("gpuMs").is_none() && range(a, 0, 1))
+                        || (k == "skips" && range(a, 0, 65535))
+                        || (k == "queueFrames" && range(a, 0, 3)
+                            && v["queueBusy"].as_i64() == Some(if a == 0 { 0 } else { 1 }))
                         || (MEASURES.contains(&k.as_str())
                             && a.as_f64().is_some_and(|n| (0.0..=2e9).contains(&n)))
                 })
@@ -311,7 +319,11 @@ mod tests {
         assert!(valid(&v));
         v["net"] = json!([12, 2, 15, 1, 350, 4000]);
         assert!(valid(&v));
-        for bad in [json!(vec![0; 7]), json!([1, 1, 1, 1, 1, -2]), json!("location"), json!(null)] {
+        v["net"] = json!(vec![1; 16]);
+        assert!(valid(&v));
+        v["net"][7] = json!(2);
+        assert!(!valid(&v));
+        for bad in [json!(vec![0; 17]), json!(vec![0; 7]), json!([1, 1, 1, 1, 1, -2]), json!("location"), json!(null)] {
             v["net"] = bad;
             assert!(!valid(&v));
         }
@@ -340,6 +352,13 @@ mod tests {
         assert!(!valid(&v));
         v["queueBusy"] = json!(0);
         assert!(valid(&v));
+        v["queueFrames"] = json!(3);
+        assert!(!valid(&v));
+        v["queueBusy"] = json!(1);
+        assert!(valid(&v));
+        v["queueFrames"] = json!(4);
+        assert!(!valid(&v));
+        v.as_object_mut().unwrap().remove("queueFrames");
         v["gpuMs"] = json!(5);
         assert!(!valid(&v)); // a fence observation never replaces a timer result
         v.as_object_mut().unwrap().remove("queueBusy");
