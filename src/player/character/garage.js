@@ -36,6 +36,19 @@ export function clean(input){
  s.leather&&=jackets(s)
  return s
 }
+// Pick from the same catalogue as the wardrobe, including the 3D-only options.
+export function randomDriverLook(rnd=Math.random){
+ const pick=list=>list[Math.floor(rnd()*list.length)].id
+ const s={body:pick(opts.body),old:rnd()<0.2}
+ const chance={beard:s.body==='male'?0.4:0,glasses:0.3,hat:0.3}
+ for(const key of Object.keys(labels)){
+  if(key in s)continue
+  if(key in extras){s[key]=rnd()<0.16;continue}
+  const rate=chance[key]??(tattoos.includes(key)?0.12:1)
+  s[key]=rnd()<rate?pick(opts[key].filter(o=>!o.bodies||o.bodies.includes(s.body))):'none'
+ }
+ return clean(s)
+}
 export function params(s){
  const sw=k=>opts[k].find(o=>o.id===s[k]).sw
  const female=s.body==='female'

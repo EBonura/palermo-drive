@@ -33,24 +33,40 @@ try {
   await click('turn:1');
   assert.ok(Math.abs(await rotation()-yaw)>.5);
   await click('turn:-1');
-  await click('rail:looks');
-  for(const name of ['riff','doom','sludge','lino','notte','biker']){
-    await click('dsp:looks:'+name);
-    await shot('look-'+name);
-  }
-  assert.equal((await saved()).tags,true);
+  assert.equal(await page.$('[data-gx="rail:looks"]'),null);
+  const checkRandom=async()=>assert.ok(await page.$eval('[data-gx="drrnd"]',el=>{
+    const r=el.getBoundingClientRect();
+    return r.width>0 && r.left>=0 && r.right<=innerWidth && el.contains(document.elementFromPoint(r.right-3,r.top+r.height/2));
+  }),'Random button must be visible and tappable before scrolling');
+  await checkRandom();
+  const initial=await saved();
+  await click('drrnd');
+  const rolled=await saved();
+  assert.notDeepEqual(rolled,initial);
+  // Exercise Y through the regular gamepad polling loop, including its 100 ms idle probe.
+  await page.evaluate(()=>{
+    const pad={buttons:Array.from({length:17},(_,i)=>({pressed:i===3,value:i===3?1:0})),axes:[0,0,0,0],mapping:'standard',index:0,id:'Xbox',connected:true};
+    navigator.getGamepads=()=>[pad];
+  });
+  await page.waitForFunction(previous=>JSON.stringify(JSON.parse(localStorage.getItem('pd.driver')).spec)!==previous,{timeout:5000},JSON.stringify(rolled));
+  await page.evaluate(()=>{delete navigator.getGamepads;});
+  await checkRandom();
+  await shot('random');
+  await click('dtab:head');
+  await click('dsp:glasses:ruby');
   assert.equal((await saved()).glasses,'ruby');
-  assert.equal((await saved()).leather,true);
   await click('dtab:hair');
   await click('dsp:hair:knot');
   assert.equal((await saved()).hair,'knot');
   assert.equal((await saved()).glasses,'ruby');
   await shot('hair');
   await click('dtab:clothes');
+  await checkRandom();
   await click('dsp:top:metal');
   assert.equal((await saved()).top,'metal');
   await shot('metal');
   await click('dtab:ink');
+  await checkRandom();
   await click('dsp:suit:Marina');
   await shot('ink');
   const spec=await saved();
