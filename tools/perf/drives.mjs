@@ -36,6 +36,7 @@ export const SCENES = {
   portaFelice: { name: 'Porta Felice to the port', v: 14, line: [1081.7, -167.7, 1043.5, -216.7, 1000, -284.6, 973.2, -332.3, 909.4, -444.5] },
   liberta: { name: 'Via della Libertà past Giardino Inglese towards Politeama', v: 17, line: [-1267.1, -2500, -1217, -2402, -1166.8, -2304.1, -1113.2, -2199.6, -1046.7, -2070, -1011.1, -2000, -1000, -1978.1, -938.2, -1857.8, -879.9, -1744.3, -846.6, -1680.3, -805.6, -1602, -753.4, -1500, -699.8, -1395.2, -636.7, -1271.9, -589.6, -1179.7, -511.7, -1027.4] },
   politeama: { name: 'Piazza Politeama facing the theatre', at: [-458, -1014, 2.04] },
+  fanteDrive: { name: 'Viale del Fante past the stadium car park', v: 17, line: [-1853.4,-4174.1,-1820.1,-4108.2,-1813.8,-4095.6,-1790.8,-4053.9,-1789.5,-4051.4,-1781.9,-4037.4,-1780.4,-4034.7,-1772,-4019.4,-1761.5,-4000,-1737.2,-3954.9,-1716.8,-3921.1] },
   barbera: { name: 'Stadio Renzo Barbera, on the pitch', at: [-1666, -4097, Math.PI] },
   giardino: { name: 'Giardino Inglese, standing', at: [-830, -1830, 0] },
   magione: { name: 'Magione, outside the crowd spawn radius', at: [590, 156, 1] },

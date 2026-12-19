@@ -1769,6 +1769,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           ms = performance.now() - start;
         }
         (stat.lm = stat.lm || []).push([l.name, +ms.toFixed(1)]);
+        if (occ && o?.occluders) for (const [flat, roof] of o.occluders) occ.add(flat, null, roof);
         if (o?.breakables) (bg.breakables ||= []).push(...o.breakables);
         if (o) { bg.add(o); if (o.userData.palms) { const pl = o.userData.palms, n = pl.length / 5; let cx = 0, cz = 0; for (let i = 0; i < pl.length; i += 5) { cx += pl[i] / n; cz += pl[i + 2] / n; } let rr = 0; for (let i = 0; i < pl.length; i += 5) rr = Math.max(rr, Math.hypot(pl[i] - cx, pl[i + 2] - cz)); (stat.palms ||= []).push([l.name, n, Math.round(cx), Math.round(cz), Math.ceil(rr), Array.from(pl).filter((v, k) => k % 5 === 0 || k % 5 === 2)]); } if (o.userData.palms) t.woodTrees = t.woodTrees ? Float32Array.from([...t.woodTrees, ...offRoad(t, palmRows(o.userData.palms))]) : Float32Array.from(offRoad(t, palmRows(o.userData.palms))); if (o.userData.trees) t.woodTrees = Float32Array.from([...(t.woodTrees || []), ...offRoad(t, Array.from(o.userData.trees))]); if (occ) for (const s of o.userData.solids || []) occ.add(...s); yield; } } catch (e) { console.error('[world] landmark', l.name, e); }   // userData.solids: [flat, holes, roofY] the model stands solid up to, so it hides what is behind it as the generic building did (src/render/engine-lean.js)
     }

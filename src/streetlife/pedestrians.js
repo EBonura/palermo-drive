@@ -1990,7 +1990,7 @@ export function createPedestrians(env) {
     return crowd.add(x, y, z, th, size, v.id, motion, phase, fade, tilt, id, sun, light, elapsed, duration);
   }
 
-  function draw(cam) {
+  function draw(cam, wobble = false) {
     cam = cam || camera; cam.updateMatrixWorld(); viewWedge(cam);
     const solid = is3D();
     if (solid) {
@@ -2000,7 +2000,7 @@ export function createPedestrians(env) {
       crowd.begin(nightK, cam);
       accessories.begin(nightK);
       drawCast();
-      crowdState.near?.(crowd,cam.position,inWedge);
+      crowdState.near?.(crowd,cam.position,inWedge,wobble ? null : cam);
       for (const extra of extras) extra();
     }
     if (quality.cap <= 0) {

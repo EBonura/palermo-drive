@@ -66,7 +66,7 @@ function terraceGeometry(){
 
 // ST[i][k]: the seat surface rows (x, y, z) of the bowl at sample k; tiers: [first row, second row, from, to]: the slopes the fans stand on; I, O: the inner and outer rings per sample;
 // skip(x, y, z): true where there must be nobody (the vehicle gate); dense(x, z): true in the Curva Nord (src/stadium/curva-nord.js), where nearly every seat is taken
-export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense, gate }) {
+export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense, gate, entrance }) {
   // Keep rows flat while counting occupied seats. The final matrix array is
   // sized once, without a pair of intermediate JS arrays for every fan.
   const N = I.length, R = mulberry(20260502), P = [], stride = 9, starts=[];
@@ -127,14 +127,21 @@ export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense, gate }) {
   geo.boundingBox.max.y = 1.26;
   geo.boundingBox.min.x = -.518; geo.boundingBox.max.x = .518; // seat width and sway
   geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere());
-  const cells=new Map();
+  const BLOCK=48, cells=new Map(), sectionBlocks=starts.map(()=>[]);
+  let sector=0;
   const bounds = new THREE.Box3(), point = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
     if ((i & 255) === 0 && sliceOver()) yield;
     const o = i * stride, x = P[o], y = P[o + 1], z = P[o + 2], sz = P[o + 4];
     q.setFromAxisAngle(e, P[o + 3]); s.set(W * sz, H * sz, W * sz); v.set(x, y, z);
-    bounds.expandByPoint(point.set(x - s.x * .518, v.y, z - s.x * .518));
-    bounds.expandByPoint(point.set(x + s.x * .518, v.y + s.y * 1.26, z + s.x * .518));
+    // Fans are contiguous around each arc. Keep bounds for short runs
+    // including raised scarves, jumps and sway, as for the whole bowl.
+    while (sector+1<starts.length && i>=starts[sector+1]) sector++;
+    const blocks=sectionBlocks[sector];
+    if ((i-starts[sector])%BLOCK===0) blocks.push(new THREE.Box3());
+    const box=blocks[blocks.length-1], r=s.x*.518+.002;
+    box.expandByPoint(point.set(x-r,y-.002,z-r));
+    box.expandByPoint(point.set(x+r,y+s.y*1.26+.002,z+r));
     M.compose(v,q,s).toArray(matrices,i*16);
     const key=bucket(Math.floor(Math.fround(x)/RADIUS),Math.floor(Math.fround(z)/RADIUS));
     if (!cells.has(key)) cells.set(key,[]);
@@ -145,12 +152,34 @@ export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense, gate }) {
     for (let j = 1; j < 4; j++) fan[i * 4 + j] = Math.round(P[o + 5 + j] * 255);
     colors.fill(k,i*3,i*3+3);
   }
+  for (const blocks of sectionBlocks) for (const box of blocks) bounds.union(box);
   // Below the rim the facade hides the entire bowl, except through
   // the vehicle entrance. Compute the crossing test just once per eye.
   const last=new THREE.Vector3(Infinity,Infinity,Infinity);
-  let hidden=false;
+  // From the car park the only low sightline into the bowl passes
+  // between the tunnel piers. Bound it by two vertical planes through
+  // the eye, widening the mouth by one metre on either side. Never
+  // apply the portal in the tunnel, inside the bowl or above the wall.
+  const sides=[new THREE.Plane(),new THREE.Plane()];
+  let hidden=false, portal=false;
   function outside({x,y,z}) {
-    if(y>bounds.min.y+8 || gate?.(x,z)) return false;
+    portal=false;
+    if(y>bounds.min.y+8) return false;
+    if(gate?.(x,z)) {
+      if (!entrance) return false;
+      const {dx,dz,halfW}=entrance;
+      const ex=entrance.x-x, ez=entrance.z-z, depth=ex*dx+ez*dz;
+      if(depth>2) {
+        portal=true;
+        for (let i=0;i<2;i++) {
+          const sign=i===0 ? -1 : 1;
+          const edgeX=ex-sign*dz*(halfW+1), edgeZ=ez+sign*dx*(halfW+1);
+          const n=sides[i].normal.set(sign*edgeZ,0,-sign*edgeX);
+          sides[i].constant=-(x*n.x+z*n.z);
+        }
+      }
+      return false;
+    }
     let inside=false;
     for(let k=0,j=N-1;k<N;j=k++) {
       const a=O[k], b=O[j];
@@ -158,7 +187,21 @@ export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense, gate }) {
     }
     return !inside;
   }
-  function detail(renderer,scene,camera) {
+  // A long curved section can intersect the camera's bounding test while
+  // most of its seats are off screen. Trim only complete trailing blocks,
+  // preserving seat order, LOD and one instanced draw per section.
+  const frustum=new THREE.Frustum(), projection=new THREE.Matrix4(), view=new THREE.Matrix4();
+  function updateFrustum(camera) {
+    if (projection.equals(camera.projectionMatrix) && view.equals(camera.matrixWorldInverse)) return;
+    projection.copy(camera.projectionMatrix);
+    view.copy(camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(M.multiplyMatrices(projection,view));
+  }
+  function inFront(box,plane) {
+    const {x,z}=plane.normal;
+    return x*(x>=0?box.max.x:box.min.x)+z*(z>=0?box.max.z:box.min.z)+plane.constant>=0;
+  }
+  function detail(camera,blocks) {
     const eye=camera.position;
     if (!eye.equals(last)) { last.copy(eye); hidden=outside(eye); }
     U.uTime.value=performance.now()*.001;
@@ -168,6 +211,16 @@ export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense, gate }) {
     else if(d>95) this.geometry.setDrawRange(114,27);
     else if(d>36) this.geometry.setDrawRange(75,39);
     else this.geometry.setDrawRange(0,75);
+    if (!hidden && camera.projectionMatrix) {
+      updateFrustum(camera);
+      let end=blocks.length;
+      while (end) {
+        const box=blocks[end-1];
+        if (frustum.intersectsBox(box) && (!portal || (inFront(box,sides[0]) && inFront(box,sides[1])))) break;
+        end--;
+      }
+      this.count=Math.min(this.instanceMatrix.count,end*BLOCK);
+    }
   }
   starts.push(n);
   for(let i=0;i+1<starts.length;i++) {
@@ -183,12 +236,18 @@ export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense, gate }) {
     section.computeBoundingBox();
     section.boundingSphere=section.boundingBox.expandByScalar(.002).getBoundingSphere(new THREE.Sphere());
     section.userData.tris=section.count*25;
-    section.onBeforeRender=detail;
+    const blocks=sectionBlocks[i];
+    section.onBeforeRender=function(renderer,scene,camera){ detail.call(this,camera,blocks); };
+    section.onAfterRender=function(){ this.count=this.instanceMatrix.count; };
     mesh.add(section);
     if(sliceOver()) yield;
   }
   // Let the streaming system release the geometry when the stand is evicted.
-  const near=(crowd,eye,visible)=>{
+  // Unlike street walkers, seated fans cast no separate ground shadows.
+  // Test their full idle/dance envelope at the final camera pose. During
+  // camera wobble retain the wider wedge, as the view will shift again.
+  const rigBox=new THREE.Box3();
+  const near=(crowd,eye,visible,camera)=>{
     U.uNear2.value=0;
     // Skip traversal and draw setup too, on the normal street camera.
     // The draw-range guard above also covers independent film/test cameras.
@@ -198,6 +257,7 @@ export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense, gate }) {
     let obj=mesh.parent;
     while (obj.visible && obj.parent) obj=obj.parent;
     if (!obj.isScene || !obj.visible) return 0;
+    if (camera) updateFrustum(camera);
     const bx=Math.floor(eye.x/RADIUS), bz=Math.floor(eye.z/RADIUS);
     const time=performance.now()*.001, m=matrices;
     let drawn=0;
@@ -207,6 +267,11 @@ export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense, gate }) {
       for (const i of seats) {
         const j=i*16, x=m[j+12], y=m[j+13], z=m[j+14];
         if ((x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2>=RADIUS**2 || !visible(x,y,z)) continue;
+        if (camera) {
+          rigBox.min.set(x-1,y-.2,z-1);
+          rigBox.max.set(x+1,y+2.6,z+1);
+          if (!frustum.intersectsBox(rigBox)) continue;
+        }
         const size=m[j+5]/H, phase=fan[i*4+1]/255, speed=fan[i*4+3]/255;
         const wave=(time/16-fan[i*4+2]/255+1)%1<.06;
         const jump=Math.max(0,Math.sin(time*(5+speed*2.5)+phase*6.2831));

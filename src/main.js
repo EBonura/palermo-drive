@@ -1273,6 +1273,8 @@ const goals = createGoals({ game, car, proj, quartieri: QUARTIERI });
 if (window.game) window.game.goals = goals;
 const drunk = createDrunk({ game, car, camera, missions });
 if (window.game) window.game.drunk = drunk;
+// The mirror pass also rebuilds the forward crowd before the camera wobbles.
+const drawPedestrians = cam => pedestrians.draw(cam, drunk.level > 0.001);
 if (window.game) window.game.traffic = traffic;
 traffic.bindClock(game.time);   // the knife-grinders work from 07:30 to 20:00 (src/traffic/arrotini.js)
 // With the streamed world, a far start spot has to load before the lapa can find a road there. Returns a Promise that resolves once the start
@@ -1585,7 +1587,7 @@ function frame(now) {
   traffic.draw?.(camera, SUN_DIR, (!game.noRender && vehicle.needsMirrorFrame(now)) || drunk.level > 0.001 || drunk.post); // keep rear traffic on frames that refresh the mirrors
   if (probing) probe.phase('traffic');
   // Traffic fills the passenger slots before the shared crowd batch is submitted.
-  pedestrians.draw(camera); // the crowd's instances, for where the camera is now
+  drawPedestrians(camera); // the crowd's instances, for where the camera is now
   if (probing) probe.phase('crowd');
   world?.update(dt, camera, probing ? probe : null); // stream tiles around the camera
   if (probing) probe.world();
@@ -1599,7 +1601,7 @@ function frame(now) {
   if (loadingUp && LOAD_DRAW_MS > 0) { const tn = performance.now(); if (tn - loadDrawn < LOAD_DRAW_MS) { propsApi.pump?.(camera); return; } loadDrawn = tn; }
   if (!game.noRender) {
     if (probing) probe.draw();
-    vehicle.drawCockpitDisplays(renderer, radio?.view, now, pedestrians.draw, minimap, hudStreet || hudLand, game.settings.units);
+    vehicle.drawCockpitDisplays(renderer, radio?.view, now, drawPedestrians, minimap, hudStreet || hudLand, game.settings.units);
     const body = vehicle.beginBodyLens();
     if (probing) probe.scene();
     try {

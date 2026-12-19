@@ -676,9 +676,28 @@ function* buildStadio() {
   }
   // the crowd: rosanero fans on the seats of both tiers (src/stadium/stadium-crowd.js), none in the gate's tunnel or on the cut round it
   const grp = yield* endSteps('Stadio Renzo Barbera');
+  // The bespoke bowl replaces the ordinary building (and its occluder).
+  // Approximate the solid UNDER the tiers with stepped strips. A flat
+  // roof over this footprint would hide the pitch, even from the air.
+  // Use the same sampled edges and gate cut as the concrete mesh.
+  const solids = [];
+  for (let k = 0; k < N; k++) {
+    const j = (k + 1) % N, a = ST[2][k], b = ST[2][j], c = ST[7][j], d = ST[7][k];
+    if (overGate(false, a, b, c, d)) continue;
+    const add = (p, q) => solids.push([
+      [p[0], p[2], q[0], q[2], c[0], c[2], d[0], d[2]],
+      Math.min(p[1], q[1]) - 0.5,
+    ]);
+    add(a, b);
+    // Halfway up the upper tier. Underestimate the surface by half
+    // a metre and use the lower end of the bay on sloping ground.
+    const mid = i => ST[5][i].map((v, axis) => (v + ST[6][i][axis]) / 2);
+    add(mid(k), mid(j));
+  }
+  grp.occluders = solids;
   // the Curva Nord (src/stadium/curva-nord.js): the ultras' end, its banner, flags, smoke and the coreografia; it seats more fans there
   const plan = yield* planCurva({ ST, D, N, U });
-  grp.add(yield* buildCrowdSteps({ ST, I, O, gate: (x,z) => atGate(x,z,BLOCK+10), tiers: [[1, 2, 0.1, 0.95], [5, 6, 0.04, 0.96]], dense: plan?.dense, skip: (x, y, z) => lat(x, z) > ext.lo - 0.5 && lat(x, z) < ext.hi + 0.5 && dep(x, z) > 30 && y - gc < 12 }));
+  grp.add(yield* buildCrowdSteps({ ST, I, O, entrance: STADIO.gate, gate: (x,z) => atGate(x,z,BLOCK+10), tiers: [[1, 2, 0.1, 0.95], [5, 6, 0.04, 0.96]], dense: plan?.dense, skip: (x, y, z) => lat(x, z) > ext.lo - 0.5 && lat(x, z) < ext.hi + 0.5 && dep(x, z) > 30 && y - gc < 12 }));
   if (plan) grp.add(buildCurva({ ST, D, N, U }, plan));
   return grp;
 }

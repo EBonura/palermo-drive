@@ -69,6 +69,43 @@ try {
       select(-1666,220,-4097);
       if(s.geometry.drawRange.count!==27) throw Error('Aerial LOD');
     }
+    // Keep fan colours, LOD and motion fixed. Render the very same
+    // view with and without clipping the seat runs by the gate.
+    const gate=STADIO.gate;
+    const gc=renderer.getContext();
+    const snapshot=()=>{
+      renderer.render(scene,cam);
+      const pixels=new Uint8Array(gc.drawingBufferWidth*gc.drawingBufferHeight*4);
+      gc.readPixels(0,0,gc.drawingBufferWidth,gc.drawingBufferHeight,gc.RGBA,gc.UNSIGNED_BYTE,pixels);
+      return pixels;
+    };
+    let saved=0;
+    for (const [depth,lateral] of [[32,0],[14,8],[23,-10],[3,1],[-3,0],[-20,0]]) {
+      cam.position.set(gate.x-depth*gate.dx-lateral*gate.dz,41,gate.z-depth*gate.dz+lateral*gate.dx);
+      cam.lookAt(gate.x1,42,gate.z1);
+      const trimmed=snapshot(), tris=renderer.info.render.triangles;
+      const original=sections.map(s=>s.onBeforeRender);
+      sections.forEach((s,i)=>{s.onBeforeRender=function(...args){
+        original[i].apply(this,args);
+        this.count=this.instanceMatrix.count;
+      };});
+      const all=snapshot();
+      sections.forEach((s,i)=>{s.onBeforeRender=original[i];});
+      saved+=renderer.info.render.triangles-tris;
+      if(!trimmed.every((v,i)=>v===all[i])) throw Error('Gate lost visible fans at '+depth+','+lateral);
+    }
+    if (saved<=0) throw Error('Gate never clipped a seat run');
+    if (!bar.occluders?.length) throw Error('Missing stepped stadium occluders');
+    for(const [flat,roof] of bar.occluders) {
+      const across=[],along=[];
+      for(let i=0;i<flat.length;i+=2) {
+        const dx=flat[i]-gate.x,dz=flat[i+1]-gate.z;
+        across.push(dx*gate.dz-dz*gate.dx);
+        along.push(dx*gate.dx+dz*gate.dz);
+      }
+      if(roof>=59 || (Math.min(...along)<45 && Math.min(...across)<gate.halfW && Math.max(...across)>-gate.halfW))
+        throw Error('Occluder covers a gate or exceeds the rim');
+    }
     document.body.innerHTML='<div id="hud"><div class="hz-obj"></div></div>';
     const ball=createBall({scene,car:{x:0,z:0,onFoot:true},shout(){},seat(){},boost(){}});
     const [mesh,shadow]=scene.children.slice(-2);
@@ -90,7 +127,53 @@ try {
     ball.update(1/60,false);
     if(mesh.visible || shadow.visible)throw Error('Ball not hidden on exit');
     if(!mesh.children.some(m=>m.geometry===mesh.geometry&&m.material.depthFunc===T.GreaterDepth))throw Error('Missing occlusion silhouette');
-    return {frames,fans:total,trianglesPerFan:[25,13,9],bytes,triangles:mesh.geometry.index.count/3,seats:crowdState.seats.slice(0,1),state:ball.state};
+    // Compare against the original street wedge and Three.js section
+    // spheres. Count work per view and check every seat we skipped.
+    const frustum=new T.Frustum(), clip=new T.Matrix4(), box=new T.Box3();
+    const stats={before:0,after:0,near:0,nearAfter:0};
+    function check(origin,goal,aspect) {
+      cam.aspect=aspect;cam.updateProjectionMatrix();
+      cam.position.copy(origin);cam.lookAt(goal);cam.updateMatrixWorld();
+      frustum.setFromProjectionMatrix(clip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+      const e=cam.matrixWorld.elements,tan=1.15/cam.projectionMatrix.elements[0]+.05;
+      function wedge(x,y,z) {
+        const dx=x-origin.x,dy=y+1-origin.y,dz=z-origin.z;
+        return Math.abs(dx*e[0]+dy*e[1]+dz*e[2]) <= (6-dx*e[8]-dy*e[9]-dz*e[10])*tan;
+      }
+      const shown=new Set();
+      stats.nearAfter+=crowdState.near({add(...args){shown.add(args[10]);}},origin,wedge,cam);
+      stats.near+=crowdState.near({add(x,y,z,th,size,shirt,motion,phase,fade,tilt,id){
+        if(shown.has(id))return;
+        box.min.set(x-.95,y-.12,z-.95);
+        box.max.set(x+.95,y+2.3,z+.95);
+        if(frustum.intersectsBox(box))throw Error('Missing animated fan');
+      }},origin,wedge);
+      for (const section of sections) {
+        if(!section.intersectsFrustum(frustum))continue;
+        const count=section.count;
+        section.onBeforeRender(null,scene,cam);
+        const triangles=section.geometry.drawRange.count/3;
+        stats.before+=count*triangles;
+        stats.after+=section.count*triangles;
+        for(let i=section.count;i<count;i++){
+          section.getMatrixAt(i,M);
+          const m=M.elements,x=m[12],y=m[13],z=m[14],r=m[5]*.29;
+          box.min.set(x-r,y,z-r);
+          box.max.set(x+r,y+m[5]*1.26,z+r);
+          if(frustum.intersectsBox(box))throw Error('Missing waved scarf');
+        }
+        section.onAfterRender();
+        if(section.count!==count)throw Error('Next camera inherited a clipped stand');
+      }
+    }
+    for (const aspect of [2.15,.56,1]) {
+      check(eye,target,aspect);
+      check(eye,eye.clone().multiplyScalar(2).sub(target),aspect);
+      check(new T.Vector3(-1666,42,-4097),target,aspect);
+      check(new T.Vector3(-1666,130,-4097),target,aspect);
+    }
+    if (!(stats.after<stats.before && stats.nearAfter<stats.near))throw Error('No savings in the stands');
+    return {frames,gateSavings:saved,culling:stats,fans:total,trianglesPerFan:[25,13,9],bytes,triangles:mesh.geometry.index.count/3,seats:crowdState.seats.slice(0,1),state:ball.state};
   });
   assert.deepEqual(errors,[]);
   assert.equal(data.fans,9531);
