@@ -47,8 +47,9 @@ export function createWatch({ scene, pedestrians, floorY, shout, play, makeArena
   const markOf = (W, k) => { const row = Math.ceil(k / 2), side = k ? (k % 2 ? 1 : -1) : 0, du = MARK + row * 0.9, dn = side * (0.9 + row * 0.35); return { x: W.cx + W.ux * du + W.nx * dn, z: W.cz + W.uz * du + W.nz * dn }; };
   function foeOf(W, k) {
     let f = W.foes.get(k); if (f) return f;
-    const t = TYPES[W.type], m = markOf(W, k), v = k ? STREET[(Math.random() * STREET.length) | 0] : t.variants[W.variant % t.variants.length];
+    const t = TYPES[W.type], m = markOf(W, k), v = k ? STREET[(Math.random() * STREET.length) | 0] : W.driverWho!=null ? pedestrians.driverVariant(W.driverWho) : t.variants[W.variant % t.variants.length];
     const id = pedestrians.spawnScripted(v, m.x + W.ux * (RING_R + 1.5), m.z + W.uz * (RING_R + 1.5)); if (id < 0) return null;
+    if(!k && W.driverWho!=null)pedestrians.puppet(id).appearanceId=W.driverWho;
     f = { k, id, mark: m, in: false, f: 0, ft: 0, fd: 0, f0: 0, to: 0, left: 7, down: false, bar: bar() };
     pedestrians.walkTo(id, m.x, m.z, 3.2, () => { f.in = true; });
     W.foes.set(k, f); return f;
@@ -56,7 +57,7 @@ export function createWatch({ scene, pedestrians, floorY, shout, play, makeArena
   function start(p, info) {
     const ux = Math.sin(p.th), uz = Math.cos(p.th), cx = p.x + ux * MARK, cz = p.z + uz * MARK;
     let nx = uz, nz = -ux; if ((car.x - cx) * nx + (car.z - cz) * nz < 0) { nx = -nx; nz = -nz; }   // the dressing stays off the side I look from
-    const W = { h: p.handle, cx, cz, ux, uz, nx, nz, type: info.type, variant: info.variant, foes: new Map(), crowd: [], youLeft: 7, youBar: bar(), seen: 0, t: 0, leave: -1, cheer: 0, px: p.x, pz: p.z };
+    const W = { driverWho:info.type==='picciottu' && p.driverUntil>performance.now()?p.driverWho:null, h: p.handle, cx, cz, ux, uz, nx, nz, type: info.type, variant: info.variant, foes: new Map(), crowd: [], youLeft: 7, youBar: bar(), seen: 0, t: 0, leave: -1, cheer: 0, px: p.x, pz: p.z };
     W.arena = makeArena(cx, cz, Math.atan2(ux, uz), nx, nz);
     for (let i = 0; i < CROWD; i++) {
       const [tx, tz] = W.arena.at(Math.PI * 0.85 + (i + rnd(-0.3, 0.3)) * (Math.PI * 1.3 / (CROWD - 1)), RING_R + rnd(1.9, 2.6)), [sx, sz] = W.arena.at(Math.PI * 0.85 + i * (Math.PI * 1.3 / (CROWD - 1)), RING_R + 8);

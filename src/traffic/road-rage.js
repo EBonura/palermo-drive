@@ -7,22 +7,33 @@ const warnings = [
   ['Ci àiu a fari u giru di Sicilia?', 'Do I have to go round Sicily?']
 ];
 
+const phases=['clear','approach','warning','angry','returning','challenge','swing'];
+const angry=honked=>honked ? ['E chi suoni, a banda?', 'What’s that, a brass band?'] :
+  ['Ma chi fa, ti vo’ sciarriari?', 'Are you looking for a fight?'];
+const identity=v=>Math.imul(v.id+1,0x9E3779B1)>>>3;
+
 export function createRoadRage({traffic, car, peds, solid, say, available, challenge}) {
   let scene = null, wait = 0;
   function clear(delay = 12) {
     const s = scene;
+    if(s.door && s.v.id===s.vehicleId) traffic.onDriverPhase?.(s.v,0);
     if (s.id != null) peds.remove(s.id);
     if (s.v.id === s.vehicleId && s.door) s.v.driverOut = false;
     scene = null;
     wait = delay;
   }
-  function enter(phase) { scene.phase = phase; scene.t = 0; }
-  function door(v) {
+  function publish(phase) {
+    if(scene?.door) traffic.onDriverPhase?.(scene.v,phases.indexOf(phase) |
+      (scene.door.side>0?8:0) | (scene.honked?16:0));
+  }
+  function enter(phase) { scene.phase = phase; scene.t = 0; publish(phase); }
+  function door(v,forced) {
     const fx = Math.sin(v.h), fz = Math.cos(v.h);
     for (const side of [-1,1]) {
       const off = side * (v.ty.W / 2 + .46);
       const x = v.x + off * fz, z = v.z - off * fx;
       const ax = x + fx * (v.ty.L / 2 + .28), az = z + fz * (v.ty.L / 2 + .28);
+      if (forced) { if(side===forced)return {x,z,ax,az,side}; continue; }
       if (!peds.walkAt(x,z) || !peds.walkAt(ax,az)) continue;
       if (solid?.(x,z,.24) || solid?.(ax,az,.24) || solid?.((ax+x)/2,(az+z)/2,.24)) continue;
       // Check the entire way to the bonnet against neighbouring vehicles.
@@ -32,11 +43,11 @@ export function createRoadRage({traffic, car, peds, solid, say, available, chall
             const dx=x+(ax-x)*k-o.x, dz=z+(az-z)*k-o.z, sn=Math.sin(o.h), cs=Math.cos(o.h);
             return Math.abs(dx*sn+dz*cs)<o.ty.L/2+.28 && Math.abs(dx*cs-dz*sn)<o.ty.W/2+.28;
           }))) continue;
-      return {x,z,ax,az};
+      return {x,z,ax,az,side};
     }
   }
   function start(v) {
-    const who = Math.imul(v.id + 1, 0x9E3779B1) >>> 3; // seat zero in seatPeople
+    const who = identity(v); // seat zero in seatPeople
     scene = {v,vehicleId:v.id,who,phase:'waiting',t:0,patience:3.2 + (who % 22)*.1,grace:0};
   }
   function confront(hit) {
@@ -50,7 +61,92 @@ export function createRoadRage({traffic, car, peds, solid, say, available, chall
     enter('challenge');
     return a;
   }
+  // Spectators reproduce the same actor locally. Only the instigator can
+  // issue a challenge, score a hit or start a fight. No puppet poses on wire.
+  const watching=new Map();
+  function drop(r) {
+    if(r.actor && peds.puppet(r.id)===r.actor)peds.remove(r.id);
+    if(r.v.id===r.vehicleId) r.v.driverOut=false;
+    watching.delete(r.key);
+  }
+  function receive(peer,key,anchor,bits,me) {
+    const phase=phases[bits&7], age=(bits>>5)*.25;
+    let r=watching.get(key);
+    if(!phase || peer.away)return false;
+    if(phase==='clear') {
+      if(r?.peer===peer)drop(r);
+      return true;
+    }
+    const v=traffic.streetVehicles.get(key);
+    if(!v?.inLane || v.dead || v.fly || v.down || v.stranded || v.cop || v.pinT>0 ||
+        !cars.has(v.ty.model) || !Number.isFinite(peer.x+peer.z))return false;
+    if(r && r.v!==v) {drop(r);r=null;}
+    // Simultaneous blocks resolve to the lowest handle on every device.
+    if(r && r.peer!==peer && r.peer.handle<peer.handle)return false;
+    if(scene?.v===v && scene.door && (me<peer.handle || scene.phase==='challenge'))return false;
+    if(!r || r.peer!==peer) {
+      if(!r && watching.size>=6)return false;
+      const who=identity(v), variant=peds.driverVariant(who);
+      if(variant==null || !traffic.alignDriver(v,anchor,peer))return false;
+      if(scene?.v===v)clear();
+      if(r)drop(r);
+      for(const other of watching.values())if(other.peer===peer)drop(other);
+      const d=door(v,bits&8?1:-1);
+      r={peer,key,v,who,vehicleId:v.id,d};
+      if(!peer.fight) {
+        const f=phase==='approach'?Math.min(1,age*1.9/(v.ty.L/2+.28)):1;
+        r.id=peds.spawnScripted(variant,d.x+(d.ax-d.x)*f,d.z+(d.az-d.z)*f);
+        if(r.id<0)return false;
+        r.actor=peds.puppet(r.id);
+        r.actor.appearanceId=who;
+      }
+      v.driverOut=true;
+      watching.set(key,r);
+    }
+    r.expires=performance.now()+6500;
+    if(phase==='challenge'||phase==='swing') {
+      peer.driverWho=r.who;
+      peer.driverUntil=performance.now()+5000;
+    }
+    if(r.phase===phase || !r.actor)return true;
+    const a=r.actor, d=r.d;
+    r.phase=phase;
+    r.time=age;
+    a.cursing=phase==='warning'||phase==='angry';
+    if(phase==='approach')peds.walkTo(r.id,d.ax,d.az,1.9);
+    else if(phase==='returning')peds.walkTo(r.id,d.x,d.z,1.65);
+    else if(a.cursing) {
+      peds.face(r.id,peer.x,peer.z);
+      say(a,...(phase==='warning'?warnings[r.who%warnings.length]:angry(bits&16)));
+    }
+    return true;
+  }
+  function observe(dt) {
+    const now=performance.now();
+    for(const r of watching.values()) {
+      const {peer:p,v,actor:a}=r;
+      if(now>r.expires || p.away || !p.shown || v.dead || v.fly || v.down || v.id!==r.vehicleId ||
+          traffic.streetVehicles.get(r.key)!==v || Math.hypot(car.x-v.x,car.z-v.z)>82 ||
+          (a && peds.puppet(r.id)!==a)) {drop(r);continue;}
+      // The existing spectator ring takes over once the fight appears.
+      if(!a)continue;
+      if(p.fight) {peds.remove(r.id);r.actor=null;continue;}
+      r.time+=dt;
+      if(r.phase==='swing')a.fight=r.time<.45?{pose:'slap',phase:r.time/.45}:null;
+      if(r.phase==='challenge'||r.phase==='swing') {
+        const dx=a.x-p.x,dz=a.z-p.z,d=Math.hypot(dx,dz);
+        if(d>1.4 && r.phase==='challenge')peds.walkTo(r.id,p.x+dx/d*1.15,p.z+dz/d*1.15,6.5);
+        else peds.face(r.id,p.x,p.z);
+      } else if(a.cursing)peds.face(r.id,p.x,p.z);
+    }
+  }
+  if(traffic)traffic.driverScenes={
+    receive,watching,
+    leave(peer){for(const r of watching.values())if(r.peer===peer)drop(r);},
+    reset(){for(const r of watching.values())drop(r);}
+  };
   function update(dt) {
+    if(watching.size)observe(dt);
     if (!scene) {
       if ((wait -= dt) > 0) return;
       wait = .25;
@@ -110,8 +206,7 @@ export function createRoadRage({traffic, car, peds, solid, say, available, chall
     } else {
       peds.face(s.id,car.x,car.z);
       if (s.phase === 'warning' && s.t > (s.honked ? .85 : 2.4)) {
-        say(s.actor,...(s.honked ? ['E chi suoni, a banda?', 'What’s that, a brass band?'] :
-          ['Ma chi fa, ti vo’ sciarriari?', 'Are you looking for a fight?']));
+        say(s.actor,...angry(s.honked));
         enter('angry');
       } else if (s.phase === 'angry' && s.t > 1.4 && close) confront(false);
     }
@@ -121,5 +216,5 @@ export function createRoadRage({traffic, car, peds, solid, say, available, chall
     scene.honked = true;
     scene.patience = Math.max(2.3,scene.patience - 2.9);
   }
-  return { update, horn, strike:()=>confront(true), inspect:()=>scene };
+  return { update, horn, swing(){if(scene?.phase==='challenge')publish('swing');}, strike:()=>confront(true), inspect:()=>scene };
 }

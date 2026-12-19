@@ -343,5 +343,22 @@ export function laneSchedule(G,spawn,react,busStop,visible) {
     return v;
   }
   function retire(id,until){away.set(id,until);active.delete(id);}
-  return {update,active,grinder,retire,taken(id,ms){retire(id,ms+60000);}};
+  // A stopped driver's anchor is a fragment clock and lateral offset.
+  // Reject stale/wrapped clocks and anchors outside the sender's reach.
+  function alignDriver(v,packed,peer) {
+    const p=v.path;
+    if(!p || !v.inLane || !Number.isFinite(v.sampleTime) || p.kind>=4) return false;
+    const low=(packed&4095)*20;
+    const t=Math.max(p.start,Math.min(p.end-1,low+81920*Math.round((v.sampleTime-low)/81920)));
+    if(Math.abs(t-v.sampleTime)>26000) return false;
+    const offset=((packed>>12)-8)*.5;
+    pose(G,p,t,scratch);
+    const x=scratch.x-scratch.dz*offset,z=scratch.z+scratch.dx*offset;
+    if(!((x-peer.x)**2+(z-peer.z)**2<=26**2) || (x-v.x)**2+(z-v.z)**2>65**2)return false;
+    v.swerve=offset;
+    v.steerSlope=0;
+    place(v,p,scratch,t,0,0,0);
+    return true;
+  }
+  return {update,active,grinder,retire,alignDriver,taken(id,ms){retire(id,ms+60000);}};
 }

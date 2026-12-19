@@ -500,6 +500,7 @@ export function createOnline(env) {
   function onLeave(handle) {
     const p = others.get(handle); if (!p) return;
     if (p.shown) rm.remove(handle);
+    env.traffic?.driverScenes?.leave(p);
     clearProp(p); others.delete(handle); stats.leaves++; ev('leave', { handle });
   }
   function onState(p, s, now) {

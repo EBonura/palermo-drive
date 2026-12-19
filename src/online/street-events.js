@@ -13,7 +13,7 @@ const actor = (kind,id) => id+(kind===WALKER?1:kind>=VAN?2:0)*4294967296;
 export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0,now=()=>performance.now()}) {
   let enabled=false, announce=false, applying=false, last=0, tokens=5, advanced=-Infinity;
   const queue=[], packet=new Uint8Array(32), view=new DataView(packet.buffer);
-  const stats={queued:0, sent:0, batches:0, advanced:0, expired:0, limited:0, applied:0, ignored:0, timingTx:0, timingRx:0, lagChecks:0, lagMismatch:0, lagErrorMs:0, lagSevere:0, wreckRepairs:0, walkerRepairs:0, propTx:0, propRx:0};
+  const stats={driverTx:0,driverRx:0,queued:0, sent:0, batches:0, advanced:0, expired:0, limited:0, applied:0, ignored:0, timingTx:0, timingRx:0, lagChecks:0, lagMismatch:0, lagErrorMs:0, lagSevere:0, wreckRepairs:0, walkerRepairs:0, propTx:0, propRx:0};
   function distance(t) {
     let best=Infinity;
     for(const p of others.values()) {
@@ -152,8 +152,33 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
   }
   // A quantised edge centre and a kind/shape check fit in one timing slot.
   // Only append to routine states. Impacts and wrecks have first priority.
+  // One latest state, never an animation stream. Keep this slot in the
+  // existing 55 m timing lane, behind impacts, inside the same token cap.
+  let driver=null;
+  if(traffic) traffic.onDriverPhase=(v,bits)=>{
+    if(!enabled || !v.street || !Number.isInteger(v.streetId) || !Number.isFinite(v.sampleTime))return;
+    const side=Math.max(0,Math.min(15,8+Math.round((v.swerve||0)*2)));
+    driver={id:v.streetId,anchor:(Math.round(v.sampleTime/20)&4095)|(side<<12),
+      bits,since:now(),last:-Infinity};
+  };
+  function driverDue(t) {
+    if(!driver)return false;
+    if(t-driver.since>(driver.bits?21000:1800)){driver=null;return false;}
+    return t-driver.last>=2600 && others.size && active() && distance(t)<=55**2;
+  }
+  function appendDriver(b,t) {
+    const i=b?.length||0;
+    if(!driver || i>=32 || (i && (b[0]&15)!==TIMING) || !driverDue(t)) return b;
+    prune(t);
+    if(tokens<1)return b;
+    packet[i]=0x66;
+    view.setUint32(i+1,driver.id,true);
+    view.setUint16(i+5,driver.anchor,true);
+    packet[i+7]=driver.bits | (Math.min(7,Math.floor((t-driver.since)/250))<<5);
+    return packet.subarray(0,i+8);
+  }
   function pack(t,early=false) {
-    const b=packPriority(t);
+    const b=appendDriver(packPriority(t),t);
     // Pursuit samples may fill unused slots only on an already due pose.
     if(early || !enabled || !others.size || !traffic?.chasing?.() ||
         (b?.length && (b[0]&15)!==TIMING) || distance(t)>55**2)return b;
@@ -214,6 +239,11 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
       for(let i=0;i<b.length;i+=8) {
         const k=b[i]&15, id=data.getUint32(i+1,true), key=actor(k,id);
         if(k===TIMING) {
+          if(b[i]===0x66) {
+            if(range2(p,car)<=55**2 && others.get(p.handle)===p &&
+              traffic?.driverScenes?.receive(p,id,data.getUint16(i+5,true),b[i+7],handle()))stats.driverRx++;
+            continue;
+          }
           if(b[i]===0x56 && range2(p,car)<=55**2) {
             traffic?.pursuits?.receive(p,t,data,i,Math.min(.18,2*oneWayMs()/1000));
             continue;
@@ -271,11 +301,12 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
   }
   return {
     get enabled(){return enabled;}, stats, pack, receive,
-    enable(value){ enabled=announce=!!value; shareRail(enabled?others:null); traffic?.pursuits?.clear(); shareBreaks(enabled?reportBreak:null); breaks.length=0; queue.length=0; fallen.length=0; tokens=5; advanced=-Infinity; nextCorrection=0;repairDue=false; },
+    enable(value){ driver=null; traffic?.driverScenes?.reset(); enabled=announce=!!value; shareRail(enabled?others:null); traffic?.pursuits?.clear(); shareBreaks(enabled?reportBreak:null); breaks.length=0; queue.length=0; fallen.length=0; tokens=5; advanced=-Infinity; nextCorrection=0;repairDue=false; },
     // Stationary players can otherwise wait four seconds to show a slap.
     // Advance at most one regular state per second, inside the normal 10 Hz cap.
     due(t) {
       if(t-advanced<1000)return false;
+      if(driver && driver.last===-Infinity && driverDue(t)) {prune(t);if(tokens>=1)return true;}
       if(!queue.length)return repairDue && t>=nextCorrection && distance(t)<=55**2;
       prune(t);
       return !!queue.length && tokens>=1 && t-queue[0].time>=85 && distance(t)<=180**2;
@@ -286,7 +317,19 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
       if(!b.length)return;
       const count=b.length/8;
       tokens--;
-      if((b[0]&15)===TIMING) {stats.timingTx+=count;for(let i=0;i<b.length;i+=8)if(b[i]===0x46)stats.propTx++;if(early){advanced=t;stats.advanced++;}return;}
+      if((b[0]&15)===TIMING) {
+        stats.timingTx+=count;
+        for(let i=0;i<b.length;i+=8) {
+          if(b[i]===0x46)stats.propTx++;
+          if(b[i]===0x66 && driver) {
+            stats.driverTx++;
+            driver.last=t;
+            if(!driver.bits)driver=null;
+          }
+        }
+        if(early){advanced=t;stats.advanced++;}
+        return;
+      }
       queue.splice(0,count);
       stats.sent+=count; stats.batches++;
       if(early){ advanced=t; stats.advanced++; }

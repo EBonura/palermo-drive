@@ -1070,7 +1070,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       else if (S.held.has(v)) { traffic.pin(v, 0); S.held.delete(v); }
     }
   }
-  function begin(type, { x, z, a = 0, variant = null, variants = null, foes = 1, street = false, tight = false, pvp = null, fermo = false, coop: ally = null, types: roster = null, opponent = null } = {}) {
+  function begin(type, { driverWho, x, z, a = 0, variant = null, variants = null, foes = 1, street = false, tight = false, pvp = null, fermo = false, coop: ally = null, types: roster = null, opponent = null } = {}) {
     if (S) return false;
     pubE = pubLeft = 0;
     if (pvp) { type = 'rivale'; variants = null; foes = 1; }
@@ -1090,6 +1090,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       fleeHeld: { pointer: false, key: false, pad: false }, lastSide: '', fleeT: 0, fleeReq: false, pad: {}, crowd: [], slow: 0, slowK: 1, joinT: rnd(4, 8), joins: 0, odds,
       shot: { name: 'intro', t: 0, side: 'you' }, clock: 0, cam: null, camK, camT: 0, camFit: 1, camFitT: 1, trauma: 0, punch: 0, endEl: null };
     for (let k = 0; k < n; k++) if (!spawnFoe(k, variants ? variants[k] : k === 0 ? variant : null, false)) { if (!k) { S = null; return false; } S.duel.foes.length = S.foes.length; break; }
+    if(driverWho!=null) S.foes[0].c.appearanceId=driverWho;
     if (ally) {
       // Stagger the two players along the camera's horizontal axis as well as in depth.
       for (const dn of [1.1, -1.1, 0]) {
@@ -2297,6 +2298,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // in reach: they swing. It lands unless the player has stepped out of reach by then; a slap that lands knocks the player a step back, and the last one they had in mind starts the Sciarra
   function slapBack() {
     const g = G; g.phase = 'swing'; pedestrians.face(g.id, car.x, car.z); pedestrians.walkTo(g.id, g.c.x, g.c.z, CHASE_V);
+    if(g.driverWho!=null)rage.swing();
     g.swingTime = 0; g.c.fight = {pose:'slap',phase:0};
     theirHand.start(() => {
       if (G !== g) return null;
@@ -2329,7 +2331,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       transition(() => {   // the people round are taken out of the crowd as the slashes cover the screen, and come back as the foes in the ring
         const got = want > 1 ? pedestrians.recruit?.(gx, gz, g.fermo ? 30 : 14, want - 1, null, !!g.fermo) || [] : [];
         const vs = [g.v].concat(got.map(p => p.v)); while (g.fermo && vs.length < want) vs.push(null);   // the fermo comes in its numbers: whoever the street did not give comes from round the corner
-        begin('picciottu', { x: ring.x, z: ring.z, a: ring.a, variants: vs, opponent: g.tier, street: true, tight: !!ring.tight, fermo: !!g.fermo });
+        begin('picciottu', { x: ring.x, z: ring.z, a: ring.a, variants: vs, driverWho:g.driverWho, opponent: g.tier, street: true, tight: !!ring.tight, fermo: !!g.fermo });
       });
     }, 350);
   }
@@ -2347,7 +2349,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     say:(a,it,en) => shout(a.x, floorY(a.x,a.z)+1.9, a.z, T(it,en)),
     challenge(id,variant,hit) {
       if (!canRun() || evBusy) return false;
-      G = chaser(id, variant, {self:true, mates:0, retaliation:true});
+      G = chaser(id, variant, {self:true, mates:0, retaliation:true,driverWho:pedestrians.puppet(id).appearanceId});
       if (hit) fight(); else comeUp();
       return true;
     }

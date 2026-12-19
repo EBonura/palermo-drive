@@ -77,3 +77,28 @@ test('police, vendors and public transport never abandon their jobs',()=>{
   t.advance(20);
   assert.equal(t.rage.inspect(),null);
 });
+
+test('two blockers share one driver, a spectator cannot trigger combat and a leave releases the car',()=>{
+  const t=setup({foot:true}), {v,traffic}=t;
+  Object.assign(v,{street:true,streetId:8,inLane:true});
+  traffic.streetVehicles=new Map([[8,v]]);
+  traffic.alignDriver=()=>true;
+  const {receive,watching,leave}=traffic.driverScenes;
+  const p={handle:2,x:0,z:3,shown:true},q={...p,handle:3};
+  assert.ok(receive(q,8,0,1,5));
+  assert.ok(receive(p,8,0,2,5));
+  assert.equal(receive(q,8,0,3,5),false);
+  assert.ok(receive(p,8,0,2,5));
+  assert.equal(t.shouts.length,1);
+  assert.equal(watching.size,1);
+  assert.equal(t.rage.strike(),undefined);
+  t.advance(3);
+  assert.equal(t.calls.length,0);
+  assert.ok(v.driverOut);
+  leave(q);
+  assert.ok(v.driverOut);
+  leave(p);
+  assert.equal(v.driverOut,false);
+  assert.equal(t.actor(),null);
+  assert.equal(watching.size,0);
+});

@@ -200,3 +200,34 @@ test('loose props match by edge and shape, reject forged range and never retrans
   assert.equal(e.pack(225),null);
   e.receive(peer,b,250);assert.equal(hits,2);
 });
+
+test('driver scene fits a single 55m slot regardless of spectator count, respects impact priority and expires',()=>{
+  for(const n of [0,1,20,200]){
+    const {traffic,peer,others,e,advance,hit}=setup(56);
+    others.clear();
+    for(let i=0;i<n;i++)others.set(i,peer);
+    const v={street:true,streetId:4200000000,sampleTime:121230,swerve:-1.25};
+    traffic.onDriverPhase(v,1);
+    assert.equal(e.due(100),false);
+    peer.x=12;
+    if(!n){assert.equal(e.pack(150),null);continue;}
+    hit(17);
+    assert.equal(e.pack(150)[0]&15,1);
+    e.sent(e.pack(150),150,false);
+    assert.equal(e.due(200),true);
+    const b=e.pack(200);
+    assert.equal(b.length,8);
+    assert.equal(b[0],0x66);
+    e.sent(b,200,true);
+    assert.equal(e.due(1500),false);
+    assert.equal(e.pack(1700),null);
+    advance(3000);
+    assert.equal(e.pack(3000).length,8);
+    traffic.onDriverPhase(v,0);
+    const end=e.pack(3200);
+    assert.equal(end[7]&7,0);
+    e.sent(end,3200,false);
+    assert.equal(e.pack(3400),null);
+    assert.equal(e.stats.driverTx,2);
+  }
+});
