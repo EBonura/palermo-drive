@@ -1,7 +1,7 @@
 import { previewItem } from './item-pose.js';
 import { attachStrip } from './strip.js';
 import { menuStep } from '../ui/menu-feedback.js';
-import { pvpEffect } from './pvp-effect.js';
+import { FIGHT_ITEM_LIMIT } from '../sciarra/spisa-rules.js';
 import { T } from '../core/lang.js';
 import { zone } from '../ui/hud.js';
 import { chips } from '../ui/hud-ask.js';
@@ -186,15 +186,14 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
       '<output>0</output><button data-do="more" aria-label="'+T('Aggiungi','Add')+' '+name+'">+</button></div>';
   }
   function uses(id) {
-    const street=streetEffect(id), fight=effect(ITEMS[id],'fight'), duel = safe(pvpEffect(id));
-    return '<small><span>'+T('Strata','Street')+'</span> '+street+'</small><small><span>Sciarra</span> '+fight+'</small>'+
-      (duel && duel!==fight ? '<small><span>PvP</span> '+duel+'</small>' : '');
+    const street=streetEffect(id), fight=effect(ITEMS[id],'fight');
+    return '<small><span>'+T('Strata','Street')+'</span> '+street+'</small><small><span>Sciarra / PvP</span> '+fight+'</small>';
   }
   function inventoryNote() {
     const {wait,slow} = spisa.status();
     if (wait>0) return T('Aspetta ','Wait ')+clock(wait) +
       (slow ? T(' · Azzusa e Autista dispunìbili',' · Azzusa and Autista ready') : '');
-    return T('Sciarra · 3 usi　 PvP · 1 usu, pastu +2 max','Fight · 3 uses　 PvP · 1 use, pre-fight meal +2 max');
+    return T('Sciarra, co-op e PvP · '+FIGHT_ITEM_LIMIT+' oggetti a testa','Solo, co-op and PvP · '+FIGHT_ITEM_LIMIT+' items per fighter');
   }
   function open(next,direct=false) {
     if (!mode) {

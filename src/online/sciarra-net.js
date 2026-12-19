@@ -20,7 +20,7 @@ import { pvpRecord } from '../sciarra/mossi.js';
 import { createAsk } from '../ui/hud-ask.js';
 import { createJoinBanner } from '../sciarra/join-banner.js';
 
-const ITEM_VERSION = 2; // reduced meal and combo heals, delayed Setteveli, fruit
+const ITEM_VERSION = 3; // shared Sciarra effects and two items per fighter
 const R = 25, FAR = 40, TTL_MS = 15000, GAP_MS = 10000, WAIT_MS = 6000, LOST_MS = 10000, AWAY_MS = 6000, MUTE_MS = 60000;   // LOST_MS, AWAY_MS: nothing heard from the one I fight, or their game in a menu, for this long: they left (both under the 15 s after which a hit with no answer makes the fight not valid, src/sciarra/sfida.js PVP_OUCH_S)
 const NO_NO = 0, NO_BUSY = 1, NO_FAR = 2, NO_RING = 3, NO_FOOT = 4;
 const FIST = '<path d="M6.5 12V8.5a1.5 1.5 0 0 1 3 0V11M9.5 10.5V7a1.5 1.5 0 0 1 3 0v3.5M12.5 10.5V7.5a1.5 1.5 0 0 1 3 0v3.5M15.5 11V9.5a1.5 1.5 0 0 1 3 0V14c0 3.5-2.6 6-6 6s-6-2-6-5.2V12.5a1.5 1.5 0 0 0-2.5-1"/>';

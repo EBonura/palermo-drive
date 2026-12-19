@@ -1,9 +1,8 @@
 import { previewItem } from '../spisa/item-pose.js';
 import { attachStrip } from '../spisa/strip.js';
 import { menuStep } from '../ui/menu-feedback.js';
-import { pvpEffect } from '../spisa/pvp-effect.js';
 import { ITEMS } from '../spisa/items.js';
-import { allowed, alcohol } from './spisa-rules.js';
+import { allowed, alcohol, FIGHT_ITEM_LIMIT } from './spisa-rules.js';
 import { T } from '../core/lang.js';
 
 export const foodCss = `
@@ -33,7 +32,7 @@ html.touch .sf-bag .pd-nokey{display:none}
 @media(prefers-reduced-motion:reduce){.sf-pantry article button{transition:none}}
 `;
 export function pantry(root,s,bag,ready,use,closeInfo) {
-  const d=s.duel, f=d.you.food, limit=f.pvp?1:3;
+  const d=s.duel, f=d.you.food, limit=FIGHT_ITEM_LIMIT;
   const btn=document.createElement('button'), modal=document.createElement('div');
   btn.className='sf-bag'; modal.className='sf-pantry'; modal.hidden=true;
   modal.innerHTML='<section role="dialog" aria-label="Sacchiatta"><header><b></b><button aria-label="Close">×</button></header><article></article><div class="sf-choice"><span aria-live="polite"></span><button>'+T('Usa','Use')+'</button></div><footer></footer></section>';
@@ -84,17 +83,16 @@ export function pantry(root,s,bag,ready,use,closeInfo) {
     closeInfo(); modal.hidden=false;
     modal.querySelector('b').textContent='Sacchiatta · '+f.uses+'/'+limit;
     const ids=bag.stock().filter(id=>ITEMS[id] && bag.count(id)>0);
-    const timing=s.pvp || s.coop
+    clock=s.pvp || s.coop
       ? T('A sciarra cuntinua mentri scegli','The fight continues while you choose')
       : T('Un turnu, si un è scrittu autru','Costs a turn unless marked free');
-    clock=f.pvp ? T('¼ barra salvu eccezzioni · ','¼ bar unless marked · ')+timing : timing;
     modal.querySelector('footer').textContent=ids.length ? clock : T('Sacchiatta vacanti · Accatta prima','Empty bag · Shop first');
     choice.style.display=list.style.display=ids.length?'':'none';
     buttons=[]; cursor=0; list.replaceChildren(); list.scrollTop=0;
     for(const id of ids){
       const b=document.createElement('button'), item=ITEMS[id];
       const danger=f.glasses+(alcohol[id]||0)>=6;
-      const base=(f.pvp && pvpEffect(id)) || T(item.fight,item.fightEn);
+      const base=T(item.fight,item.fightEn);
       const effect=danger ? T('6 bicchieri · KO sicuru!','6 glasses · instant KO!') : base + (item.glasses ? ' · +'+item.glasses+T(' bicch.',' drinks') : '');
       b.innerHTML='<i class="spisa-art" data-item="'+id+'"></i><em>×'+bag.count(id)+'</em>';
       b.disabled=!allowed(d,id);

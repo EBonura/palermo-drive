@@ -19,7 +19,7 @@ try {
       return game.spisa.buy({items:Object.keys(c)},c);
     });
     assert.equal(result,true);
-    assert.match(await p.$eval('.sf-bag',e=>e.textContent),/Sacchiatta 0\/3/);
+    assert.match(await p.$eval('.sf-bag',e=>e.textContent),/Sacchiatta 0\/2/);
     await p.tap('.sf-bag');
     const list='.sf-pantry:not([hidden]) article';
     await p.waitForSelector(list,{visible:true,timeout:2500});
@@ -51,6 +51,9 @@ try {
     assert.equal(await p.evaluate(()=>game.spisa.count('pietro')),2);
     await p.tap('.sf-pantry .sf-choice button');
     await p.waitForFunction(()=>game.spisa.count('pietro')===1,{timeout:3000});
+    await p.waitForFunction(()=>document.querySelector('.sf-bag:disabled')?.textContent.includes('2/2'),{timeout:3000});
+    await p.keyboard.press('5');
+    assert.ok(await p.$('.sf-pantry[hidden]'));
     console.log('fight controls and inventory passed',await p.$eval('.sf-bag',el=>el.textContent));
     assert.deepEqual(errors,[]);
   } catch(e){console.log(errors);await p.screenshot({path:'/tmp/pd-spisa-error.jpg'});throw e;}

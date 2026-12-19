@@ -26,10 +26,11 @@ for (const id of CODES) {
   const d=R.createDuel('spertu');
   initFood(d);
   assert.equal(eat(d,'pietro'),0); assert.equal(eat(d,'pietro'),null);
-  eat(d,'babbaluci'); eat(d,'setteveli');
+  assert.equal(eat(d,'babbaluci'),1);
+  assert.equal(eat(d,'setteveli'),null);
   assert.equal(eat(d,'ceres'),null); d.you.pac=5;
   R.act(d,'you','buaffa',0);
-  assert.equal(d.you.pac,9); assert.equal(d.you.sciatu,2);
+  assert.equal(d.you.pac,9); assert.equal(d.you.sciatu,1);
 }
 {
   const d=R.createDuel('spertu');initFood(d);
@@ -72,7 +73,7 @@ function run(tier,i,item,cap) {
 }
 for(const id of [null,...CODES]){
   const a=[];
-  for(const cap of [1,3]){
+  for(const cap of [1,2]){
     let won=0,used=0;
     for(let t=1;t<=5;t++)for(let i=0;i<trials;i++){
       const [w,u]=run(t,i,id,cap);won+=w;used+=u;assert.ok(u<=cap);

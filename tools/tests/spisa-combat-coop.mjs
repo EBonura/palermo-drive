@@ -9,6 +9,8 @@ const peer=(h,q)=>({h,name:'friend',send:b=>{assert.ok(b.length<=8);q.push(Uint8
 const host=peer(1,incoming), guest=peer(2,outgoing);
 const duel=createDuel('picciottu',{foes:3});
 const s={type:duel.type,phase:'fight',cx:0,cz:0,duel,foes:duel.foes.map(f=>({variant:TYPES[f.type].variants[1]}))};
+initFood(duel);
+assert.equal(eat(duel,'cafe'),1);
 duel.foes[0].down=true;
 const env={root:{append(){}},radius:5,refresh(){},available:()=>true};
 const a=createCoop({...env,state:()=>s});
@@ -31,8 +33,11 @@ for(const id of ['pietro','ceres','killer','cafe']){
   assert.equal(t.coop.wait,null);
   assert.deepEqual(s.coop.helper.you.food,t.duel.you.food);
 }
-assert.equal(debits,3);
-assert.equal(s.coop.helper.over,'them');
-assert.equal(t.duel.over,'them');
+assert.equal(debits,2);
+assert.equal(s.coop.helper.you.food.uses,2);
+assert.equal(eat(duel,'cafe'),1,'host keeps their own allowance');
+assert.equal(eat(duel,'cafe'),null);
+assert.equal(s.coop.helper.over,null);
+assert.equal(t.duel.over,null);
 assert.equal(duel.foes[2].weak,3);
-console.log('Guest bonus, glasses, target remapping, safe spend and sixth drink OK');
+console.log('Guest bonus, glasses, target remapping, independent limits and rejected third spend OK');

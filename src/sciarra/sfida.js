@@ -2,7 +2,7 @@ import { LPC_PX } from '../../assets/peds/lpc/cast.js';
 import { pantry, foodCss } from './spisa-ui.js';
 import { ITEMS } from '../spisa/items.js';
 import { remoteMeal, replayItem, replayTurn } from './pvp-food.js';
-import { allowed, eat, initFood, rate, alcohol, CODES, PVP_MEAL_MAX, drinkPower, shieldHits } from './spisa-rules.js';
+import { allowed, eat, initFood, rate, alcohol, CODES, MEAL_MAX, FIGHT_ITEM_LIMIT, COFFEE_RATE, drinkPower, shieldHits } from './spisa-rules.js';
 // A Sciarra, the street fight (the owner's name for it, 6 Dec 2026; design: https://claude.ai/artifact/Bwr7ftL14HpgNgP6Q4WL1r; the code still says sfida): the rules (src/sciarra/sfida-rules.js)
 // on an ATB clock, in a ring that opens in the nearest open area when slapped people fight back (the more slaps, the more foes; cousins join in), dressed like a corner of the
 // street, with a cheering crowd, old-Final-Fantasy step-in attacks, timed taps, sprite effects and KOs; the beaten stay down with stars. Test link: ?sfida=picciottu (src/main.js); ?nosciarra turns the street trigger off.
@@ -2040,7 +2040,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       if (used.weak) S.duel.you.weak=Math.max(S.duel.you.weak,used.weak);
       if (used.cost) foe.bar=1-used.cost;
       const c=chest(foe);
-      pop(c.x,c.y+.75,c.z,ITEMS[used.id].name, 'Sacchiatta 1/1','meal');
+      pop(c.x,c.y+.75,c.z,ITEMS[used.id].name, 'Sacchiatta '+b[2]+'/'+FIGHT_ITEM_LIMIT,'meal');
       paintPanel(); paintBars(); paintAtb();
       return true; // the sixth glass also sends the normal KO packet
     }
@@ -2052,7 +2052,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       // (the simple fight, 11 Dec 2026), so it is a budget and not a wait between moves: it starts full (a blessed player does), every bar of theirs adds what the best Ciatu
       // gets, a move takes its cost (at least 1, less what it gives back), and going under by more than the slack ends the fight as not valid
       if (mv.target === 'self' || hits.some((h, i) => h > maxBlow(move, PVP_TOP_DMG * drinkPower(remote?.you.food), i === n - 1)) || b[6] > (mv.push || 0)) return pvpVoid('hit');
-      S.pvpBud = S.pvpAt == null ? SCIATU_MAX : Math.min(SCIATU_MAX, S.pvpBud + (now - S.pvpAt) / r.atb * PVP_TOP_FILL * (remote?.you.food.coffee ? 1.15 : 1)); S.pvpAt = now;
+      S.pvpBud = S.pvpAt == null ? SCIATU_MAX : Math.min(SCIATU_MAX, S.pvpBud + (now - S.pvpAt) / r.atb * PVP_TOP_FILL * (remote?.you.food.coffee ? COFFEE_RATE : 1)); S.pvpAt = now;
       S.pvpBud -= Math.max(1, mv.cost) - (mv.refill || 0);
       if (S.pvpBud < -(PVP_SLACK_S / r.atb * PVP_TOP_FILL + 0.5)) return pvpVoid('fast');
       if (remote) {
@@ -2082,7 +2082,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       // At the start allow the meal bonus only if negotiated. Later allow a single Reddibull and confirmed timed regeneration.
       const before=remote ? replayTurn(remote,S.pvpPac,false) : S.pvpPac;
       if (remote) creditBreath(remote.you.sciatu);
-      if (b[2] > PVP_PAC_MAX + (S.pvp.items ? PVP_MEAL_MAX : 0) || b[1] > b[2] || (S.pvpPacSeen && (b[2] !== r.max || b[1] > before + PVP_HEAL_MAX))) return pvpVoid('pac');
+      if (b[2] > PVP_PAC_MAX + (S.pvp.items ? MEAL_MAX : 0) || b[1] > b[2] || (S.pvpPacSeen && (b[2] !== r.max || b[1] > before + PVP_HEAL_MAX))) return pvpVoid('pac');
       if (S.pvpPacSeen && b[1] > before) {
         if (r.healUsed) return pvpVoid('pac');
         r.healUsed = true;
@@ -2426,9 +2426,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       // THE SIMPLE FIGHT (src/sciarra/sfida-rules.js): every bar fills by itself, gives one breath when full and starts again; the clock never stops
       {
         if (S.eating || S.duel.you.sciatu < SCIATU_MAX) { S.youBar += sdt * rate(S.duel.you) / S.duel.you.atb; if (S.youBar >= 1) { S.youBar = 0;
-          const spent=S.eating && S.pvp;
           if (S.eating) { S.eating=false; paintPanel(); }
-          const n = spent ? 0 : fill(S.duel, 'you'); if (n) { play('sf-ready', 0.6); unNag(); paintPanel(); breathIn(n); } } }
+          const n = fill(S.duel, 'you'); if (n) { play('sf-ready', 0.6); unNag(); paintPanel(); breathIn(n); } } }
         else S.youBar = 1;
         if (S.pvp) { const foe = S.foes[0], r = S.duel.foes[0]; if (foe && !r.down && foe.inPlace && !(S.cur && S.cur.side === foe)) foe.bar = Math.min(1, foe.bar + sdt * (S.pvpFood ? rate(S.pvpFood.you) : 1) / r.atb); }   // their bar as this game reckons it (their Velocitudini came with the challenge): full, it waits for their HIT
         if (!S.pvp && !S.coop?.guest) for (const foe of S.foes) {   // (PvP: the other player moves when their HIT comes)

@@ -25,8 +25,7 @@ function duel(i,item,both,bonus=0,heavy=0,drank=0) {
     for(const p of players){
       const y=p.d.you;
       if((p.locked||y.sciatu<10) && (p.bar+=.1*rate(y)/y.atb)>=1){
-        // A paid PvP action completes its lock without granting free breath.
-        if(!p.locked) R.fill(p.d,'you');
+        R.fill(p.d,'you');
         p.bar=0;
         p.locked=false;
       }
@@ -42,7 +41,7 @@ function duel(i,item,both,bonus=0,heavy=0,drank=0) {
         const cost=eat(d,id);
         const result=replayItem(mirror,[R.PVP.FOOD,CODES.indexOf(id),f.uses,y.pac,f.glasses],hp);
         assert.equal(result?.cost,cost,id);
-        assert.ok(f.uses<=1);
+        assert.ok(f.uses<=2);
         dst.you.weak=Math.max(dst.you.weak,result.weak);
         dst.foes[0].pac=y.pac;
         if(cost){p.locked=true;p.bar=1-cost;continue;}

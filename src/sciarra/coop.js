@@ -142,7 +142,7 @@ export function createCoop({ state, watch, car, radius, available, begin, close,
         if (c.events.length >= 16) drop(); else c.events.push(b);
       }
     } else if (op===FOOD_INIT && !c.helper && b.length===6) {
-      c.food=[Math.min(20,b[3]),Math.min(5,b[4]),Math.min(3,b[5])];
+      c.food=[b[3],Math.min(5,b[4]),Math.min(3,b[5])];
     } else if (op===FOOD && c.helper?.you.food && !c.pick && b.length===6 && CODES[b[3]] && b[4]<c.slots.length) {
       c.pick=b;
     } else if (op === READY && !c.helper && b.length === 8) {
