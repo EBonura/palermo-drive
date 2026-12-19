@@ -67,6 +67,8 @@ for (const count of [0, 257, 8192]) {
   for (const g of [local, recorded]) {
     for (let i=0;i<count;i++) {
       wall(g,i);
+      if (i < 1024) g.box(i, -i, .32, .22, i / 7, 6.67, 7.67, col, .78, i % 2 === 0, 17);
+      g.strip(i+.3, -3, i+.8, 2, -.1, .25, 3.4, 3.6, .2, .8, .4, .9, .1, .3, .7, .6, -.8, .6, 18, col);
       g.t(p,q,r,0,-1,0,300,col,[.25,.5,.75]);
       g.tUp(p,q,r,1,col);
       g.tDown(p,r,q,2,col);

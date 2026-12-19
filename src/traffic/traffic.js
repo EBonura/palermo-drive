@@ -540,6 +540,14 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       obstacleCount=0;
       if(!(car.agl>3))playerObstacle(car.x,car.z,car.onFoot);
       if(env.streetPeers)for(const p of env.streetPeers())if(p.shown&&!p.away&&!(p.h>3))playerObstacle(p.x,p.z,p.vehicle==='foot');
+      // Positions stay fixed during reactions. The 32 m grid covers the
+      // 18 m queue test and keeps stopped buses in fleet order.
+      let useGrid=false;
+      if(vs.length>=GRID_MIN){
+        drivers.update(vs);
+        // In a tightly packed junction a scan can still be cheaper.
+        useGrid=drivers.near(vs[0].x,vs[0].z)<vs.length;
+      }
       for(const v of active.values()){
         if(!v.inLane||v.fly||v.grinder||v.stranded)continue;
         const e=v.route[0], half=v.ty.L*.5;
@@ -563,7 +571,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
           if(d>0&&d<9&&v.honkAt<0&&time>(v.nextHonk||0)){v.honkAt=time+.15;v.nextHonk=time+4;}
         }
         // Queue behind traffic on the same lane, including stopped buses.
-        for(const o of vs){
+        const nearby=useGrid?drivers.near(v.x,v.z):vs.length;
+        for(let j=0;j<nearby;j++){
+          const o=vs[useGrid?drivers.ids[j]:j];
           if(o===v||o.fly||o.v>v.v+1)continue;
           const dx=o.x-v.x,dz=o.z-v.z;
           if(Math.abs(dx)>18||Math.abs(dz)>18)continue;
@@ -1577,7 +1587,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const n = pools.reserve(m);
       let rl = v.roll, pi = v.pitch || 0;
       if (v.rk) { const t = (performance.now() - v.rk.t0) / 1000; if (t > 1.6) v.rk = null; else { const w = Math.exp(-3 * t) * Math.sin(t * 14); rl += v.rk.a * w; pi += v.rk.p * w; } }   // rocking on its springs after a slap (nudge)
-      const cr = Math.cos(rl), sr = Math.sin(rl), cp = Math.cos(pi), sp = Math.sin(pi), o = n * 16, A = m.instanceMatrix.array;
+      const o = n * 16, A = m.instanceMatrix.array;
+      // Most vehicles only yaw. Keep signed zeros in the matrix when level.
+      const cr = rl === 0 ? 1 : Math.cos(rl), sr = rl === 0 ? rl : Math.sin(rl);
+      const cp = pi === 0 ? 1 : Math.cos(pi), sp = pi === 0 ? pi : Math.sin(pi);
       A[o] = c * cr + s * sr * sp; A[o + 1] = sr * cp; A[o + 2] = -s * cr + c * sr * sp; A[o + 3] = 0;
       A[o + 4] = -c * sr + s * cr * sp; A[o + 5] = cr * cp; A[o + 6] = s * sr + c * cr * sp; A[o + 7] = 0;
       A[o + 8] = s * cp; A[o + 9] = -sp; A[o + 10] = c * cp; A[o + 11] = 0;

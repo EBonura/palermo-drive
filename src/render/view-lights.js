@@ -2,7 +2,8 @@
 // program switch. Keep the first upload per program and view. Never cache
 // samplers: texture units are assigned anew for each material.
 const shared = ['ambientLightColor', 'lightProbe', 'directionalLights',
-  'directionalLightShadows', 'directionalShadowMatrix', 'hemisphereLights'];
+  'directionalLightShadows', 'directionalShadowMatrix', 'hemisphereLights',
+  'pointLights', 'spotLights'];
 
 export function viewLights(info) {
   const installed = new WeakSet();

@@ -18,6 +18,7 @@ function corner(i, x, y, z, u, v, k) {
   p[0] = x; p[1] = y; p[2] = z; p[3] = u; p[4] = v; p[5] = k;
   return p;
 }
+const boxX = new Float64Array(4), boxZ = new Float64Array(4);
 export class FaceWriter {
   recycle(page) { if (freeGeometry.length < 30) freeGeometry.push(page); }
   constructor() {
@@ -52,6 +53,23 @@ export class FaceWriter {
   slab(px0, pz0, px1, pz1, qx1, qz1, qx0, qz0, y, k, ny, layer, col) {
     this.q(corner(0, px0, y, pz0, 0, 0, k), corner(1, px1, y, pz1, 1, 0, k),
       corner(2, qx1, y, qz1, 1, .3, k), corner(3, qx0, y, qz0, 0, .3, k), 0, ny, 0, layer, col);
+  }
+  // Four side panels and an optional roof. Both local and worker writers
+  // consume corners synchronously before the next box can reuse them.
+  box(cx, cz, w, d, ang, y0, y1, col, k, top, layer) {
+    const c = Math.cos(ang), s = Math.sin(ang), hw = w / 2, hd = d / 2;
+    for (let i = 0; i < 4; i++) {
+      const a = i === 1 || i === 2 ? hw : -hw, b = i < 2 ? -hd : hd;
+      boxX[i] = cx + a * c - b * s;
+      boxZ[i] = cz + a * s + b * c;
+    }
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) & 3, dx = boxX[j] - boxX[i], dz = boxZ[j] - boxZ[i], l = Math.hypot(dx, dz);
+      this.panel(boxX[i], boxZ[i], boxX[j], boxZ[j], y0, y1, l / 2, (y1 - y0) / 2,
+        k * .85, k, dz / l, -dx / l, layer, col);
+    }
+    if (top) this.q(corner(0, boxX[0], y1, boxZ[0], 0, 0, k), corner(1, boxX[1], y1, boxZ[1], 1, 0, k),
+      corner(2, boxX[2], y1, boxZ[2], 1, 1, k), corner(3, boxX[3], y1, boxZ[3], 0, 1, k), 0, 1, 0, layer, col);
   }
   // quad bl, br, tr, tl with outward normal n
   q(p0, p1, p2, p3, nx, ny, nz, layerIdx, col) {
@@ -100,7 +118,7 @@ export class FaceWriter {
 const spare = [], STRIDE = 32;
 export class FaceRecords extends FaceWriter {
   constructor() { super(); this.faces = 0; this.page = null; }
-  record(op,p,q,r,s,x,y,z,l,c) {
+  beginFace(op,x,y,z,l,c) {
     let a = this.page;
     if (!a || this.at === a.length) {
       a = this.page = spare.pop() || new Float64Array(256*STRIDE);
@@ -110,14 +128,27 @@ export class FaceRecords extends FaceWriter {
     const i = this.at;
     a[i]=op; a[i+1]=x; a[i+2]=y; a[i+3]=z; a[i+4]=l;
     a[i+5]=c.r; a[i+6]=c.g; a[i+7]=c.b;
-    for (let j=0;j<6;j++) {
-      a[i+8+j]=p[j]; a[i+14+j]=q[j]; a[i+20+j]=r[j];
-      if (s) a[i+26+j]=s[j];
-    }
     this.at += STRIDE;
     this.faces++;
     this.n += op===0 ? 4 : 3;
     this.closedIndices += op===0 ? 6 : 3;
+    return i;
+  }
+  // Walls already supply scalar coordinates. Write the four corners in
+  // winding order directly, skipping the temporary corner arrays.
+  strip(x0, z0, x1, z1, yb0, yb1, yt0, yt1, u0, u1, v0, v1, k0, k1, k2, k3, nx, nz, layer, col) {
+    const i=this.beginFace(0,nx,0,nz,layer,col), a=this.page;
+    a[i+8]=x0;  a[i+9]=yb0;  a[i+10]=z0; a[i+11]=u0; a[i+12]=v0; a[i+13]=k0;
+    a[i+14]=x1; a[i+15]=yb1; a[i+16]=z1; a[i+17]=u1; a[i+18]=v0; a[i+19]=k1;
+    a[i+20]=x1; a[i+21]=yt1; a[i+22]=z1; a[i+23]=u1; a[i+24]=v1; a[i+25]=k2;
+    a[i+26]=x0; a[i+27]=yt0; a[i+28]=z0; a[i+29]=u0; a[i+30]=v1; a[i+31]=k3;
+  }
+  record(op,p,q,r,s,x,y,z,l,c) {
+    const i=this.beginFace(op,x,y,z,l,c), a=this.page;
+    for (let j=0;j<6;j++) {
+      a[i+8+j]=p[j]; a[i+14+j]=q[j]; a[i+20+j]=r[j];
+      if (s) a[i+26+j]=s[j];
+    }
   }
   q(p,q,r,s,x,y,z,l,c) { this.record(0,p,q,r,s,x,y,z,l,c); }
   t(p,q,r,x,y,z,l,c,shade) { this.record(shade ? 2 : 1,p,q,r,shade,x,y,z,l,c); }

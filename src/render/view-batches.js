@@ -278,13 +278,24 @@ export function viewBatches(test, outsideVehicle, outsideCrown) {
       let offset = 0;
       for (const o of sources) {
         const k = 4 * offset, a = o.instanceMatrix, c = o.instanceColor;
-        if (keys[k] !== o.id || keys[k+1] !== o.count || keys[k+2] !== a.version || keys[k+3] !== (c ? c.version : 0)) {
+        // A signal can change colour without moving. Only a new occupant
+        // or a changed span invalidates both streams and interior offsets.
+        const moved = keys[k] !== o.id || keys[k+1] !== o.count;
+        if (moved) {
           keys.fill(-1, k, k + 4 * o.count);
-          keys[k] = o.id; keys[k+1] = o.count; keys[k+2] = a.version; keys[k+3] = c ? c.version : 0;
+          keys[k] = o.id; keys[k+1] = o.count;
+        }
+        if (moved || keys[k+2] !== a.version) {
+          keys[k+2] = a.version;
           m.instanceMatrix.array.set(a.count === o.count ? a.array : a.array.subarray(0, 16 * o.count), offset * 16);
-          if (c) m.instanceColor.array.set(c.count === o.count ? c.array : c.array.subarray(0, 3 * o.count), offset * 3);
           if (offset < dirtyStart) dirtyStart = offset;
           dirtyEnd = offset + o.count;
+        }
+        if (c && (moved || keys[k+3] !== c.version)) {
+          keys[k+3] = c.version;
+          m.instanceColor.array.set(c.count === o.count ? c.array : c.array.subarray(0, 3 * o.count), offset * 3);
+          if (offset < paintStart) paintStart = offset;
+          paintEnd = offset + o.count;
         }
         offset += o.count;
       }
@@ -330,7 +341,6 @@ export function viewBatches(test, outsideVehicle, outsideCrown) {
     m.count = n;
     if (dirtyEnd) {
       upload(m.instanceMatrix, dirtyStart, dirtyEnd);
-      if (wholeCell && m.instanceColor) upload(m.instanceColor, dirtyStart, dirtyEnd);
     }
     if (paintEnd) upload(m.instanceColor,paintStart,paintEnd);
     if (wheelEnd) upload(wheels,wheelStart,wheelEnd);

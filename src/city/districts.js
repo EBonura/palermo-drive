@@ -402,10 +402,22 @@ export function floorsAt(Z, cx, cz, area, dens = 0) {
 const DONE = new WeakSet();
 const SUNK_OFF = typeof location !== 'undefined' && /[?&]sunk=off\b/.test(location.search);   // ?sunk=off: the baked heights as they are
 const SUNK_T = new Set(['apartments', 'house', 'residential', 'detached', 'semidetached_house', 'school', 'university', 'college', 'commercial', 'retail', 'office', 'public', 'hotel', 'dormitory', 'hospital', 'civic']);
+// Lidar-covered streets (including Via Roma) need no estimated heights.
+// Keep the few geometry overrides together so an ordinary measured roof only
+// looks up its roof colour. Split rules can add colours dynamically.
+const reshaped = new Set([...SLIVERS, ...Object.keys(REPLACE), ...Object.keys(SPLIT_RULES)]);
 export function applyDistrictHeights(data, zoneFor) {
   if (!data || !data.buildings || DONE.has(data)) return;
   DONE.add(data);
-  for (let i = data.buildings.length - 1; i >= 0; i--) { const b = data.buildings[i], f = HEIGHT_FIX[b.id] || townHeight(b, STYLE_FIX[b.id] || PHOTO_COL[b.id] || SPECS[b.id]); if (SLIVERS.has(b.id)) { data.buildings.splice(i, 1); continue; } if (REPLACE[b.id]) { const { parts, split, dh, holes, ...rest } = b; data.buildings.splice(i, 1, ...REPLACE[b.id].map((q, k) => { const o = { ...rest, id: b.id + '.' + k, c: ((b.c || 0) + k * 5 + 1) % 4096, h: q[1], p: q[4], rc: ROOF_RC[b.id + '.' + k] }; if (q[2] == null) { delete o.g; delete o.r; delete o.e; } else { o.g = q[2]; o.r = Math.round((q[2] + q[1]) * 10) / 10; } return o; })); continue; } if (SPLIT_RULES[b.id]) { const R = SPLIT_RULES[b.id], ps = splitPieces(b.p, R), tk = decodePieces(R[3]); if (ps.length === tk.length) { const { parts, split, dh, holes, g, r, e, ...rest } = b; data.buildings.splice(i, 1, ...ps.map((q, k) => { const pid = b.id + '.' + k; ROOF_RC[pid] = tk[k].rc; if (tk[k].flat) ROOF_FLAT.add(pid); else ROOF_FLAT.delete(pid); return { ...rest, id: pid, c: ((b.c || 0) + k * 5 + 1) % 4096, h: f >= 1 ? f : tk[k].h, p: q.poly, rc: tk[k].rc }; })); continue; } } if (ROOF_RC[b.id]) b.rc = ROOF_RC[b.id]; if (f && b.r === undefined) { if (f < 1) data.buildings.splice(i, 1); else { b.h = f; delete b.dh; } } }   // heights read off photos (src/city/height-fix-ovest.js); under 1 m means open ground mapped as a building, which is left out
+  for (let i = data.buildings.length - 1; i >= 0; i--) {
+    const b = data.buildings[i];
+    if (b.r !== undefined && !reshaped.has(b.id)) {
+      const rc = ROOF_RC[b.id];
+      if (rc) b.rc = rc;
+      continue;
+    }
+    const f = HEIGHT_FIX[b.id] || townHeight(b, STYLE_FIX[b.id] || PHOTO_COL[b.id] || SPECS[b.id]);
+    if (SLIVERS.has(b.id)) { data.buildings.splice(i, 1); continue; } if (REPLACE[b.id]) { const { parts, split, dh, holes, ...rest } = b; data.buildings.splice(i, 1, ...REPLACE[b.id].map((q, k) => { const o = { ...rest, id: b.id + '.' + k, c: ((b.c || 0) + k * 5 + 1) % 4096, h: q[1], p: q[4], rc: ROOF_RC[b.id + '.' + k] }; if (q[2] == null) { delete o.g; delete o.r; delete o.e; } else { o.g = q[2]; o.r = Math.round((q[2] + q[1]) * 10) / 10; } return o; })); continue; } if (SPLIT_RULES[b.id]) { const R = SPLIT_RULES[b.id], ps = splitPieces(b.p, R), tk = decodePieces(R[3]); if (ps.length === tk.length) { const { parts, split, dh, holes, g, r, e, ...rest } = b; data.buildings.splice(i, 1, ...ps.map((q, k) => { const pid = b.id + '.' + k; ROOF_RC[pid] = tk[k].rc; if (tk[k].flat) ROOF_FLAT.add(pid); else ROOF_FLAT.delete(pid); return { ...rest, id: pid, c: ((b.c || 0) + k * 5 + 1) % 4096, h: f >= 1 ? f : tk[k].h, p: q.poly, rc: tk[k].rc }; })); continue; } } if (ROOF_RC[b.id]) b.rc = ROOF_RC[b.id]; if (f && b.r === undefined) { if (f < 1) data.buildings.splice(i, 1); else { b.h = f; delete b.dh; } } }   // heights read off photos (src/city/height-fix-ovest.js); under 1 m means open ground mapped as a building, which is left out
   for (const b of data.buildings) { const f = HEIGHT_FORCE[b.id]; if (f) { b.h = f; if (b.r !== undefined && b.g !== undefined) b.r = Math.round((b.g + f) * 10) / 10; delete b.dh; delete b.parts; delete b.split; } }
   let dens = null; // lazily: centroid grid of the tile, for the density of calibrated zones
   const density = (cx, cz) => {
@@ -448,10 +460,11 @@ export function applyDistrictHeights(data, zoneFor) {
     const p = b.p; let cx = 0, cz = 0, a = 0, n = p.length / 2;
     for (let i = 0; i < p.length; i += 2) { cx += p[i]; cz += p[i + 1]; const j = (i + 2) % p.length; a += p[i] * p[j + 1] - p[j] * p[i + 1]; }
     cx /= n; cz /= n; a = Math.abs(a) / 2;
-    const Z = ZONES[zoneFor ? zoneFor(cx, cz) : zoneAt(cx, cz, '', 1e9)];
+    const zone = zoneFor ? zoneFor(cx, cz) : zoneAt(cx, cz, '', 1e9);
+    const Z = ZONES[zone];
     if (!Z || !Z.fl || (b.n && !Z.town) || (b.t && !Z.rows)) continue;   // a row house (building=terrace) takes the district's storeys only where `rows` says its generic 11 to 21 m is not measured (Isola delle Femmine)
     if (a < 40 && !Z.flA) continue; // tiny buildings keep the baked height except where lidar says what they are (sheds and garages: 1 storey)
     const f = floorsAt(Z, cx, cz, a, Z.flA ? density(cx, cz) : 0), fh = Z.fh || 3.2;
-    b.h = Math.round((fh + 0.8 + (f - 1) * fh + 0.9) * 10) / 10; b.dh = f; b.dz = zoneFor ? zoneFor(cx, cz) : zoneAt(cx, cz, '', 1e9); // ground floor taller, plus parapet; dz: the zone that chose it
+    b.h = Math.round((fh + 0.8 + (f - 1) * fh + 0.9) * 10) / 10; b.dh = f; b.dz = zone; // ground floor taller, plus parapet; dz: the zone that chose it
   }
 }

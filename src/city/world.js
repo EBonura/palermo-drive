@@ -526,12 +526,21 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // setPart from inside a tile job: the bounding spheres of the new meshes are worked out first, a slice at a time. Left to three they were computed
   // in the first frame that draws the tile, all at once (Box3.setFromBufferAttribute was a fifth of the worst frames while driving).
   function* place(t, name, obj, tris) {
-    if (obj) { const ms = []; obj.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.boundingSphere && o.geometry.attributes.position?.array) ms.push(o.geometry); });
-      for (const g of ms) { tileBounds(g); if (sliceOver()) yield; } }   // (the box too: the street-canyon culling asks for it, and made them in the middle of a draw, 25 to 34 ms of one on the throttled phone test, src/render/engine-lean.js)
     let sliced = false;
-    if (obj) {   // the matrices frozen and the programs linked a slice at a time too (a part of a tile has thousands of nodes; both were one step of 10 to 20 ms of the throttled frame)
-      const nodes = []; obj.traverse(o => { nodes.push(o); });
-      for (let i = 0; i < nodes.length; i++) { const o = nodes[i]; o.updateMatrix(); o.matrixAutoUpdate = false; if ((i & 15) === 15 && sliceOver()) yield; }
+    if (obj) {
+      // Detached parts can have thousands of children. Walk once in Three's
+      // preorder, keeping even the collection of nodes inside the slice.
+      const nodes = [], stack = [obj];
+      while (stack.length) {
+        const o = stack.pop(), g = o.geometry;
+        nodes.push(o);
+        for (let i = o.children.length - 1; i >= 0; i--) stack.push(o.children[i]);
+        const bounds = o.isMesh && g && !g.boundingSphere && g.attributes.position?.array;
+        if (bounds) tileBounds(g);
+        o.updateMatrix();
+        o.matrixAutoUpdate = false;
+        if ((bounds || (nodes.length & 15) === 0) && sliceOver()) yield;
+      }
       // Register before the detached upload so the release counter
       // includes the attributes already resident at scene attachment.
       if (name === 'bldLow') freeAfterUpload(obj);

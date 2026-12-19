@@ -4,7 +4,7 @@
 // stands on them, and so are the tiles that stream in as real terrain (`hidden`). Heights only: the manifest and the tiles are not touched, and ground() stays the coarse grid.
 import * as THREE from 'three';
 import { compactUnit16 } from '../render/compact.js';
-import { tileRuns } from '../render/tile-runs.js';
+import { tileRuns, publishTerrain } from '../render/tile-runs.js';
 
 const T = 500, STEP = 25, N = 21, CT = 4;   // tile side, node spacing, nodes per tile side, tiles per chunk side
 const HI_R = 4500, SKIRT = 60, HYST = 400;
@@ -167,7 +167,7 @@ export function createHills({ root, url, mat, farM, colour, free, coverageChange
       runs.add(start, n - start, (a * CT + u) * T, (b * CT + v) * T, T, ch.bounds[q + 1], ch.bounds[q]);
     }
     runs.finish();
-    ch.mesh.geometry.setDrawRange(0, n); ch.mesh.geometry.index.needsUpdate = true; ch.mesh.visible = n > 0; ch.tris = n / 3;
+    publishTerrain(ch.mesh, n); ch.tris = n / 3;
   }
 
   // generator for the world's far task: builds, rebuilds (another level) and drops chunks around (fx, fz) within R; visible chunks first

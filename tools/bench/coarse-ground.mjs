@@ -1,13 +1,15 @@
 // node tools/bench/coarse-ground.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { BufferAttribute, BufferGeometry } from '../build/node_modules/three/build/three.module.js';
+import { WebGLAttributes } from '../build/node_modules/three/src/renderers/webgl/WebGLAttributes.js';
 import { groundBlocks, indexGround } from '../../src/city/coarse-ground.js';
 
 const F = JSON.parse(readFileSync('world/manifest.json')).far;
 const key = (i,j) => (i+200)*1000+j+200;
 const ox = Math.round(F.x0/F.s), oz = Math.round(F.z0/F.s);
 for (const cells of [40, 80]) {
-let checked = 0;
+let checked = 0, oldBytes = 0, newBytes = 0;
 for (let x0 = cells*Math.floor(ox/cells); x0 < ox+F.nx-1; x0 += cells) {
   for (let z0 = cells*Math.floor(oz/cells); z0 < oz+F.nz-1; z0 += cells) {
     const ci0 = Math.max(x0-ox,0), cj0 = Math.max(z0-oz,0);
@@ -16,7 +18,17 @@ for (let x0 = cells*Math.floor(ox/cells); x0 < ox+F.nx-1; x0 += cells) {
     for (let j = 0; j < vz; j++) for (let i = 0; i < vx; i++) {
       pos.set([F.x0+(ci0+i)*F.s,Math.fround(F.h[(cj0+j)*F.nx+ci0+i])-0.6,F.z0+(cj0+j)*F.s],3*(j*vx+i));
     }
-    const mesh = { userData: {}, geometry: { index: {}, setDrawRange(s,n) { this.count = n; } } };
+    const gpu = new Uint16Array(idx.length);
+    const mesh = { userData: {}, geometry: new BufferGeometry().setIndex(new BufferAttribute(idx,1)) };
+    const attributes = WebGLAttributes({
+      createBuffer() { return {}; }, bindBuffer() {},
+      bufferData(type,array) { gpu.set(array); newBytes += array.byteLength; },
+      bufferSubData(type,offset,array,start=0,count=array.length) {
+        assert.equal(offset,0); assert.equal(start,0);
+        gpu.set(array.subarray(start,start + count));
+        newBytes += count * array.BYTES_PER_ELEMENT;
+      }
+    });
     const c = { vx, ci0, cj0, mesh, idx, blocks: groundBlocks(pos,vx,vz) };
     for (let pass = 0; pass < 6; pass++) {
       const hidden = new Set(), fine = new Set(), expected = new Set();
@@ -28,10 +40,17 @@ for (let x0 = cells*Math.floor(ox/cells); x0 < ox+F.nx-1; x0 += cells) {
       }
       let lookups = 0;
       indexGround(c,F,hidden,pass===5 ? undefined : fine,(i,j)=>{ lookups++; return key(i,j); });
+      // Initial allocation is full size. From then on mimic the GL
+      // subrange upload, including growth after an invisible chunk.
+      if (mesh.visible) {
+        attributes.update(mesh.geometry.index,0x8893);
+        oldBytes += idx.byteLength;
+        assert.deepEqual(gpu.subarray(0,mesh.geometry.drawRange.count),idx.subarray(0,mesh.geometry.drawRange.count));
+      }
       // A 10x10 block may start mid-tile, spanning at most 3x3 tiles.
       assert.ok(lookups <= 9*c.blocks.length);
       assert.equal(mesh.visible,!!expected.size);
-      assert.equal(mesh.geometry.count,6*expected.size);
+      assert.equal(mesh.geometry.drawRange.count,6*expected.size);
       const { leanRuns: runs, leanSub: box } = mesh.userData;
       for (let p = 0; p < box.length/6; p++) {
         for (let i = runs.start[p]; i < runs.start[p]+runs.count[p]; i+=6) {
@@ -49,5 +68,6 @@ for (let x0 = cells*Math.floor(ox/cells); x0 < ox+F.nx-1; x0 += cells) {
     }
   }
 }
-console.log(checked,'coarse cells match the manifest, visibility masks and bounds');
+assert.ok(newBytes < oldBytes);
+console.log(oldBytes, "->", newBytes, "index bytes", checked,'coarse cells match the manifest, visibility masks and bounds');
 }

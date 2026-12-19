@@ -52,14 +52,28 @@ function frame() {
   return draws[0];
 }
 const first = frame();
+first.instanceMatrix.clearUpdateRanges();
+first.instanceColor.clearUpdateRanges();
+const matrixVersion = first.instanceMatrix.version;
 cells[1].setColorAt(0,new THREE.Color(.5,0,0));
 cells[1].instanceColor.needsUpdate = true;
+frame();
+assert.equal(first.instanceMatrix.version, matrixVersion);
+assert.deepEqual(first.instanceColor.updateRanges,[{start:6,count:6}]);
+const colorVersion = first.instanceColor.version;
 cells[2].setMatrixAt(1,new THREE.Matrix4().makeTranslation(1,2,-4));
 cells[2].instanceMatrix.needsUpdate = true;
 assert.equal(frame(),first);
+assert.equal(first.instanceColor.version, colorVersion);
+assert.deepEqual(first.instanceMatrix.updateRanges,[{start:64,count:32}]);
 assert.equal(first.instanceColor.getX(2),.5);
 assert.equal(first.instanceMatrix.array[16*5+12],1);
 assert.equal(cells[0].instanceColor.getX(0),1);
+cells.reverse();
+frame();
+assert.equal(first.instanceMatrix.array[16+12],1);
+assert.deepEqual(first.instanceColor.updateRanges,[{start:0,count:18}]);
+cells.reverse();
 cells[0].material = m.clone();
 assert.equal(batch.add(cells[0]),false);
 const trees = cell(false);

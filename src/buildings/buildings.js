@@ -539,14 +539,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
 
   // ---------- rooftop furniture ----------
   function boxAt(gb, cx, cz, w, d, ang, y0, y1, col, k, top = true) {
-    const c = Math.cos(ang), s = Math.sin(ang), hw = w / 2, hd = d / 2, L = LID.blank;
-    const cn = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([a, b]) => [cx + a * c - b * s, cz + a * s + b * c]);
-    for (let i = 0; i < 4; i++) {
-      const a = cn[i], b = cn[(i + 1) % 4], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), nx = dz / l, nz = -dx / l;
-      // ring is counter-clockwise in x/z so this normal points outward
-      gb.q([a[0], y0, a[1], 0, 0, k * .85], [b[0], y0, b[1], l / 2, 0, k * .85], [b[0], y1, b[1], l / 2, (y1 - y0) / 2, k], [a[0], y1, a[1], 0, (y1 - y0) / 2, k], nx, 0, nz, L, col);
-    }
-    if (top) gb.q([cn[0][0], y1, cn[0][1], 0, 0, k], [cn[1][0], y1, cn[1][1], 1, 0, k], [cn[2][0], y1, cn[2][1], 1, 1, k], [cn[3][0], y1, cn[3][1], 0, 1, k], 0, 1, 0, L, col);
+    if (gb !== NULL) gb.box(cx, cz, w, d, ang, y0, y1, col, k, top, LID.blank);
   }
   const tankCols = [C('#e8e8e0'), C('#e2e2da'), C('#58687a'), C('#2c2e30'), C('#7a8f7c'), C('#d9d4c4')];
   function roofProps(gb, outer, holes, y, area, r) {
@@ -1749,7 +1742,10 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       }
       let stackY;
       const ni0 = BDBG ? B.ch.m.ni + B.ch.r.ni : 0;
+      // A split block can contain dozens of independently emitted roofs.
+      // Keep its RNG and stack height local across frame boundaries.
       for (const [flat, holes, roofY, stacked] of solids) {
+        if (solids.length > 1 && sliceOver()) yield;
         if (b.yb) { let g = -1e9; for (const p of pts0) g = Math.max(g, groundY(p[0], p[1])); emitSolid(B, flat, holes, roofY, g + b.yb); }   // e6: a bridge over a passage: starts yb metres above the ground, nothing below it
         else if (stacked) { if (stackY === undefined || roofY <= stackY + 0.4) continue; emitSolid(B, flat, holes, roofY, stackY); } else { const y = emitSolid(B, flat, holes, roofY); if (stackY === undefined && !b.split) stackY = y; }
       }

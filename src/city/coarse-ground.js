@@ -1,4 +1,4 @@
-import { tileRuns } from '../render/tile-runs.js';
+import { tileRuns, publishTerrain } from '../render/tile-runs.js';
 
 // The fallback grid has 100 m cells in chunks of at most 80 by 80.
 // Keep the extrema of each kilometre square before upload frees positions.
@@ -85,7 +85,5 @@ export function indexGround(c, F, hidden, fine, key) {
   }
   runs.finish();
   mesh.userData.leanRuns.singleSpan = true;
-  mesh.geometry.setDrawRange(0, n);
-  mesh.geometry.index.needsUpdate = true;
-  mesh.visible = n > 0;
+  publishTerrain(mesh, n);
 }
