@@ -47,6 +47,8 @@ export function foodMaterial() {
     for(let j=0;j<1350;j++)spot(rand()*64,rand()*64,.13+rand()*.27,j%2?'#79402570':'#fffde2b0');
     g.restore();
   }
+  // Neutral tap for the painted rosticceria pickups, within the existing atlas.
+  g.fillStyle='#fff';g.fillRect(126,0,2,2);
   const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
   return new THREE.MeshBasicMaterial({vertexColors:true,map});
 }
@@ -58,7 +60,7 @@ export function finishFood(g, key) {
   const uv=new THREE.BufferAttribute(new Float32Array(2*p.count),2);
   const colour=new THREE.Uint8BufferAttribute(p.count*3,3,true);
 
-  const bottom=.75;
+  const bottom=.75, painted=key==='pizzette'||key==='stigghiole';
   let radius=0;
   for(let i=0;i<p.count;i++){
     if(p.getY(i)<bottom+.12)radius=Math.max(radius,p.getX(i)**2+p.getZ(i)**2);
@@ -76,18 +78,18 @@ export function finishFood(g, key) {
     const plate=Math.max(a.y,p.getY(i+1),p.getY(i+2))<bottom+.122 && c.getZ(i)>.2;
     const top=plate||ny>=Math.max(nx,nz),side=!top&&nx>nz;
     const toast=c.getX(i)>c.getY(i)*1.55 && c.getX(i)>c.getZ(i)*2;
-    const skewer=key==='stigghiole' && !plate && c.getY(i)<c.getX(i)*.85 && c.getZ(i)>.03;
-    const grill=skewer || key==='meusa'&&c.getX(i)<.28;
+    const grill=key==='meusa'&&c.getX(i)<.28;
     const tile=plate?0:grill?3:toast?1:2;
     for(let k=i;k<i+3;k++){
       const x=p.getX(k),y=p.getY(k),z=p.getZ(k);
       const u=plate?32+x*30/radius:32+(side?z:x)*25;
       const v=plate?32+z*30/radius:32+(top?z:y-1.52)*25;
-      uv.setXY(next,((tile&1)*64+THREE.MathUtils.clamp(u,2,62))/128,
+      if(painted)uv.setXY(next,127/128,127/128);
+      else uv.setXY(next,((tile&1)*64+THREE.MathUtils.clamp(u,2,62))/128,
         1-((tile>>1)*64+THREE.MathUtils.clamp(v,2,62))/128);
-      const kLight=plate?1:Math.min(1.09,.77+(y-bottom)*.44);
-      colour.setXYZ(next,Math.min(1,c.getX(k)*kLight*(skewer ? .76 : 1)),
-        Math.min(1,c.getY(k)*kLight*(skewer ? .82 : 1)),Math.min(1,c.getZ(k)*kLight*(skewer ? .7 : 1)));
+      const kLight=plate||painted?1:Math.min(1.09,.77+(y-bottom)*.44);
+      colour.setXYZ(next,Math.min(1,c.getX(k)*kLight),
+        Math.min(1,c.getY(k)*kLight),Math.min(1,c.getZ(k)*kLight));
       p.setXYZ(next,x,y,z);next++;
     }
   }

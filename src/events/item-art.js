@@ -156,25 +156,115 @@ function split(key,low) {
   if(!low)P.push(oval('#bf601a',-.21,.313,-.224,.354,.26,.271,12));
   return P;
 }
+// The three rosticceria models use painted geometry. Broad colour bands and
+// silhouettes survive the transition from the spinning model to a 40px icon.
+function dish(low, oval=false) {
+  const plate=turn([[0,0],[.5,0],[.622,.08],[.588,.082],[.495,.052],[0,.052]],
+    ['#beb8c8','#e0e4ff',oval?'#fffdf5':'#2967ae','#fff9f5','#fff8e7'],low?9:20);
+  return oval?plate.scale(1,1,.7):plate;
+}
+function pizzetta(low){
+  const P=[dish(low)];
+  // Puffy rim curling into a shallow tomato pool. Leave sauce visible
+  // between the islands of melted mozzarella, even at a low angle.
+  const crust=form([[0,.05],[.43,.05],[.53,.122],[.545,.19],[.50,.247],
+    [.449,.248],[.407,.222],[.396,.22],[0,.224]],
+    ['#9f4327','#e88738','#ffbf54','#f89527','#ffbe3e','#e67614','#b51a19','#ee2413'],
+    low?10:21,1,.021);
+  const p=crust.attributes.position;
+  for(let i=0;i<p.count;i++)if(p.getY(i)>.24){
+    const a=Math.atan2(p.getZ(i),p.getX(i));
+    p.setY(i,.262+.016*Math.sin(5*a)+.01*Math.sin(7*a));
+  }
+  P.push(crust);
+  for(const [x,z,w,d,a] of [[-.153,-.154,.167,.118,.56],[.131,-.11,.218,.122,.52],
+    [.11,.166,.182,.128,.47],[-.169,.096,.183,.133,.9]]){
+    P.push(form([[1,.218],[.89,.246],[0,.26]],['#ffb633','#fff1a7'],
+      low?5:12,1,.147).scale(w,1,d).rotateY(a).translate(x,0,z));
+  }
+  // A single pitted black olive and a folded sprig of basil.
+  if(low) P.push(oval('#341926',0,.309,0,.095,.077,.095,5));
+  else P.push(turn([[0,0],[.075,.016],[.092,.068],[.077,.109],[.047,.131],[.029,.13],[.016,.094],[0,.094]],
+    ['#1e1423','#2e1929','#432736','#704053','#372033','#120a18','#110814'],9)
+    .rotateZ(.25).rotateX(.48).translate(.012,.237,.008));
+  if(!low) P.push(C(bit(.015,1.38,.61,.78).rotateZ(.52).translate(-.052,.344,.049),'#fff8d7'));
+  for(const [a,s] of [[1.38,.94],[.18,.81]]){
+    const leaf=paint(bit(.098,.83,.242,1.28),(x)=>x>0?'#a6cd31':'#529724');
+    P.push(leaf.translate(0,0,.126).rotateX(-.32).scale(s,s,s).rotateY(a).translate(.073,.27,.019));
+  }
+  if(!low)for(let j=0;j<13;j++){
+    const a=j*2.4,r=.178+rnd()*.066;
+    P.push(flake(j%4?'#647b26':'#df8624',Math.cos(a)*r,.256,Math.sin(a)*r,.018+rnd()*.009));
+  }
+  return P;
+}
+function rollo(low){
+  const P=[tray(low),C(disc(.48,14).scale(1,1,.42).rotateY(.08).translate(0,.052,0),'#d8b782')],Q=[];
+  // Slanted, plump folds around a single sausage, with rounded ends
+  // showing beyond the dough. Work along Y before laying it on the tray.
+  Q.push(turn([[0,-.615],[.039,-.606],[.092,-.595],[.115,-.561],[.125,-.502],[.124,.502],
+    [.115,.561],[.092,.595],[.039,.606],[0,.615]],['#85251a','#de431d','#ff653a','#ec451e','#db3211','#ec451e','#ff653a','#de431d','#85251a'],low?7:10));
+  for(let i=0;i<4;i++){
+    const dy=(i-1.5)*.208,k=[.94,1,1.035,.95][i];
+    const fold=form([[.104,-.131],[.164,-.119],[.217,-.083],[.249,-.031],[.244,.043],[.209,.09],[.155,.118],[.11,.126]],
+      ['#ad4619','#f39c3d','#ffbd53','#ef8421','#dc6217','#f6a33b','#963112'],low?8:13,1,.014);
+    const p=fold.attributes.position;
+    for(let j=0;j<p.count;j++)p.setY(j,p.getY(j)+.53*p.getZ(j)+.08*p.getX(j));
+    fold.computeVertexNormals();
+    Q.push(fold.scale(k,1,k).translate(0,dy,0));
+    if(!low)for(let j=0;j<5;j++){
+      const a=(j-2)*.41+rnd()*.21, r=.242*k;
+      const x=Math.cos(a)*r,z=Math.sin(a)*r,y=dy+.53*z+.08*x-.035+rnd()*.054;
+      Q.push(C(new THREE.OctahedronGeometry(.029).scale(.37,1,.48).rotateX(j*2.4+i)
+        .rotateY(-a).translate(x,y,z),'#fff7be'));
+    }
+  }
+  P.push(mergeGeometries(Q).rotateZ(Math.PI/2).rotateY(.08).translate(0,.299,0));
+  return P;
+}
+function stigghiuala(low){
+  const P=[dish(low,true),C(disc(.492,low?8:12).scale(1,1,.365).translate(0,.054,-.055),'#dac8af')],Q=[];
+  // A straight steel skewer with a bent loop. The folded, knotted lobes
+  // in each bundle sit around a narrower, darker core.
+  Q.push(C(tube(.01,.015,1.34,5).rotateZ(-Math.PI/2).translate(.03,0,0),'#b0cadc'));
+  Q.push(cord('#b9d3e5',[[-.63,0,0],[-.693,0,-.073],[-.772,0,-.044],[-.78,0,.037],
+    [-.709,0,.077],[-.623,0,.009]],.012,low?6:10,low?3:4));
+  for(let i=0;i<3;i++){
+    const x=(i-1)*.347+.027;
+    Q.push(low?C(bit(.145,1.1,.95,1).translate(x,0,0),'#ad5124'):oval('#ad5124',x,0,0,.166,.126,.138,6));
+    const count=low?5:9;
+    for(let j=0;j<count;j++){
+      const theta=i*1.43+j*2.4, r=.084+rnd()*.036, sign=j%2?1:-1;
+      const color=['#ffa151','#ffc47e','#e47931','#ffd28f','#d77d43'][(j+i)%5];
+      const lump=new THREE.SphereGeometry(r,low?4:6,3).scale(.94,1.12,1).rotateX(theta);
+      Q.push(paint(lump,(x,y,z)=>y>r*.44 && x+z>.045?'#8a3917':y<-r*.38?'#af5422':color)
+        .translate(x+sign*(.066+rnd()*.015),.091*Math.cos(theta),.088*Math.sin(theta)));
+    }
+    if(!low){
+      const bind=new THREE.TorusGeometry(.162,.01,3,8);
+      Q.push(C(bind.rotateY(Math.PI/2).rotateZ(.24*Math.cos(i)).translate(x,0,0),'#81391b'));
+    }
+  }
+  P.push(mergeGeometries(Q).rotateY(.055).translate(0,.235,-.064));
+  // Lemon with a visible rind and separate segments of pulp.
+  const wedge=[C(tube(.167,.167,.129,low?6:8).scale(1,1,.52),'#ebad04')];
+  wedge.push(C(disc(.16,low?6:10).scale(1,1,.53).translate(0,.066,0),'#fff6af'));
+  for(let j=0;j<6;j++) wedge.push(C(new THREE.CircleGeometry(.141,low?1:3,j*tau/6,.93)
+    .rotateX(-Math.PI/2).scale(1,1,.52).translate(0,.068,0),'#ffdb16'));
+  P.push(mergeGeometries(wedge).rotateX(.70).rotateY(.26).translate(.185,.155,.242));
+  return P;
+}
 function bakery(key,low){
   if(['panino','mieusa','triplo'].includes(key))return sandwich(key,low);
   if(['iris','accarne','abburru'].includes(key))return split(key,low);
-  const P=[tray(low,key==='pizzetta')],n=low?10:22;
-  if(key==='pizzetta'){
-    P.push(form([[0,.05],[.39,.05],[.51,.13],[.49,.205],[.435,.24],[.385,.175],[0,.183]],
-      [toast,'#dfa461','#c86b22',gold,'#af3315','#c62911'],n,1,.048));
-    for(let i=0;i<4;i++)P.push(oval('#fff0bc',.14*Math.sin(1.57*i),.186,.139*Math.cos(i*1.57),.167,.035,.13,low?5:10));
-    P.push(oval('#392017',.03,.245,.03,.068,.055,.07,low?5:9));
-    for(let i=0;i<(low?8:32);i++)P.push(flake(i%3?mint:toast,.32*(rnd()-.5),.221,.4*(rnd()-.5),.022));
-  }else if(key==='sfinciuni'){
+  if(key==='rollo')return rollo(low);
+  if(key==='pizzetta')return pizzetta(low);
+  const P=[tray(low)];
+  if(key==='sfinciuni'){
     P.push(form([[0,.05],[.48,.05],[.54,.11],[.52,.265],[.49,.327],[0,.335]],
       [toast,'#b8601c','#fac678','#c34413','#b73b14'],low?12:28,.33,.039).scale(1,1,.67));
     for(let i=0;i<(low?32:96);i++)P.push(flake(['#edb260',toast,'#fada96',mint][i%4],.9*rnd()-.45,.344,.53*rnd()-.265,.02+rnd()*.036));
     for(let i=0;i<4;i++)P.push(C(new THREE.TorusGeometry(.08,.014,3,low?4:8,3.6).rotateX(1.57).rotateY(i*2).translate(i*.21-.31,.336,.135*Math.sin(i*2)),'#e5853e'));
-  }else if(key==='rollo'){
-    const Q=[oval('#be472b',0,0,0,.118,.59,.118,14),cord('#be5e19',coil(60,4.3,.149,-.36,.72),.123,54,8)];
-    for(let i=0;i<40;i++)Q.push(flake(cream,.258,.72*rnd()-.36,.13*rnd()-.065,.024));
-    P.push(mergeGeometries(Q).rotateZ(1.57).rotateY(.14).translate(0,.314,0));
   }else{
     P.push(form([[0,.04],[.52,.06],[.55,.2],[.45,.26],[0,.23]],[toast,gold,'#ca671b',cream],22,.66,.04).scale(1,1,.64));
     for(const q of [-1,1]){
@@ -204,22 +294,17 @@ function streetFood(key,low){
     }
     for(let i=0;i<5;i++)P.push(C(new THREE.ConeGeometry(.12,.56,5).scale(1,1,.25).rotateX(2.15+i*.12).translate(0,-.56,.21).rotateY(1.257*i),i%2?'#7a9d2c':'#c2ce56'));
     return [mergeGeometries(P).rotateZ(-.76)];
-  }else if(key==='stigghiuala'||key==='mangiaebevi'){
+  }else if(key==='stigghiuala'){
+    return stigghiuala(low);
+  }else if(key==='mangiaebevi'){
     P.push(tray(low));
-    if(key==='stigghiuala')P.push(lemon(.29,.117,.273));
-    const onion=key==='mangiaebevi';
-    for(const side of (onion ? [-1,1] : [0])){
-      const Q=[C(tube(.044,.048,1.33,6),onion?'#b0b851':'#81603a')];
-      if(!onion){
-        for(let j=0;j<7;j++) Q.push(oval(j%2?'#702d12':'#ad5724',0,j*.147-.441,0,.143,.128,.145,low?5:9));
-        Q.push(cord('#d28a4a',coil(55,8,.138,-.49,.98),.046,low?24:54,low?3:5));
-      }else{
-        Q.push(cord('#be572d',coil(48,6.3,.073,-.406,.804),.079,36,6));
-        Q.push(cord('#efa66e',coil(44,6.3,.142,-.406,.804),.02,32,4));
-      }
-      if(onion)for(let j=-1;j<=1;j++)Q.push(C(new THREE.ConeGeometry(.078,.445,4).rotateZ(j*.34).translate(j*.044,.58,0),'#56822f'));
+    for(const side of [-1,1]){
+      const Q=[C(tube(.044,.048,1.33,6),'#b0b851'),
+        cord('#be572d',coil(48,6.3,.073,-.406,.804),.079,36,6),
+        cord('#efa66e',coil(44,6.3,.142,-.406,.804),.02,32,4)];
+      for(let j=-1;j<=1;j++)Q.push(C(new THREE.ConeGeometry(.078,.445,4).rotateZ(j*.34).translate(j*.044,.58,0),'#56822f'));
       for(let j=0;j<(low?5:18);j++)Q.push(flake('#411904',.138,j*.78/(low?5:18)-.4,rnd()*.11-.055,.046));
-      P.push(mergeGeometries(Q).rotateZ(1.57).rotateY(side*.08).translate(onion?.065:0,.221,side*.175));
+      P.push(mergeGeometries(Q).rotateZ(1.57).rotateY(side*.08).translate(.065,.221,side*.175));
     }
   }else if(key==='babbaluci'){
     P.push(form([[0,0],[.31,0],[.514,.275],[.49,.309],[.45,.232],[0,.24]],['#647f91','#2a6591',cream,'#d6d2a2','#68852e'],22));
