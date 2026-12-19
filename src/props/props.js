@@ -17,7 +17,7 @@ import { beachEdge } from './surf-setback.js';
 import { parasol, lounger, lidoKiosk } from './beach-furniture.js';
 import { blocksThroughRoad } from './parking-clearance.js';
 import { sameParkingCells } from '../traffic/parking-query.js';
-import { compactParked } from './parked-buffers.js';
+import { compactParked, shareParkedCorners } from './parked-buffers.js';
 import { DETAIL_ON } from '../render/detail-tex.js';
 import { compactFurniture, finishFurniture, sackTile } from './furniture.js';
 import { squareLight, streetLight } from './lighting-hardware.js';
@@ -5584,8 +5584,11 @@ export function prepareProp(name) {
     }
     if (M.parked) compactParked(M.geo);
   }
-  if (M.parked) M.streetLevels ||= budgets.map((target,tier) => name==='scooter' && tier>=3
-    ? compactParked(weldModel(parkedScooter(scooterLevel(tier).clone()))) : distanceMesh(M.geo,target));
+  if (M.parked && !M.streetLevels) {
+    M.streetLevels = budgets.map((target,tier) => name==='scooter' && tier>=3
+      ? compactParked(weldModel(parkedScooter(scooterLevel(tier).clone()))) : distanceMesh(M.geo,target));
+    shareParkedCorners(M.streetLevels);
+  }
   return M;
 }
 

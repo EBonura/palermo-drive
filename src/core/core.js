@@ -115,7 +115,8 @@ export function* weldSteps(g, model = false) {
   let bits = 5; while ((1 << bits) < n * 2) bits++;
   const size = 1 << bits, mask = size - 1, table = new Int32Array(size).fill(-1), map = new Uint32Array(n), keep = new Uint32Array(n);
   const standard = m === 4 && S[0] === 3 && S[1] === 3 && S[2] === 2 && S[3] === 3;
-  const weldBatch = standard ? weldLandmarkRange : weldRange;
+  const parked = model && (m === 5 || (m === 6 && S[5] === 4)) && S[0] === 3 && S[1] === 3 && S[2] === 1 && S[3] === 3 && S[4] === 2;
+  const weldBatch = standard ? weldLandmarkRange : parked ? weldVehicleRange : weldRange;
   let u = 0;
   for (let i = 0; i < n; i += 2048) {
     u = weldBatch(i, Math.min(i + 2048, n), u, W, S, table, mask, keep, map);
@@ -221,6 +222,33 @@ function weldLandmarkRange(start, end, u, W, sizes, table, mask, keep, map) {
         map[i] = j; break;
       }
       t = (t + 1) & mask;
+    }
+  }
+  return u;
+}
+
+// The vehicle builder emits position, colour, tint, normal, surface and
+// optional wheel pivot. Use a few words for the hash, compare every word
+// before sharing a corner, including shades and wheel pivots.
+function weldVehicleRange(start, end, u, W, sizes, table, mask, keep, map) {
+  const pos=W[0], col=W[1], tint=W[2], norm=W[3], surf=W[4], pivot=W[5];
+  for (let i=start; i<end; i++) {
+    const p=i*3;
+    const h=Math.imul(pos[p],0x9e3779b1)^Math.imul(pos[p+1],0x85ebca6b)^Math.imul(pos[p+2],0xc2b2ae35)^Math.imul(norm[p],0x27d4eb2d);
+    let t=(h^(h>>>16))&mask;
+    for (;;) {
+      const j=table[t];
+      if (j<0) { table[t]=u; keep[u]=i; map[i]=u++; break; }
+      const k=keep[j], q=k*3;
+      if (pos[p]===pos[q] && pos[p+1]===pos[q+1] && pos[p+2]===pos[q+2] &&
+          norm[p]===norm[q] && norm[p+1]===norm[q+1] && norm[p+2]===norm[q+2] &&
+          tint[i]===tint[k] && surf[i*2]===surf[k*2] && surf[i*2+1]===surf[k*2+1] &&
+          col[p]===col[q] && col[p+1]===col[q+1] && col[p+2]===col[q+2] &&
+          (!pivot || (pivot[i*4]===pivot[k*4] && pivot[i*4+1]===pivot[k*4+1] &&
+           pivot[i*4+2]===pivot[k*4+2] && pivot[i*4+3]===pivot[k*4+3]))) {
+        map[i]=j; break;
+      }
+      t=(t+1)&mask;
     }
   }
   return u;
