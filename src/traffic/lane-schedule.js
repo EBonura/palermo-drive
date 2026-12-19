@@ -126,6 +126,25 @@ export function streetFocus(out,car,peers,x,z){
   }
 }
 const compare=(a,b)=>a.priority-b.priority||a.id-b.id;
+// A lane change is a short curve measured along the road. Turning the
+// wheels while stationary cannot move the body. Heading follows the same
+// tangent as the lateral displacement, including on the return to centre.
+export function steerOffset(v, distance, dt) {
+  const shift=v.swerve || 0, error=(v.desiredOffset || 0)-shift;
+  if (!distance || !dt) return v.steerSlope || 0;
+  const limit=Math.min(.36,3*dt/distance);
+  const aim=Math.max(-limit,Math.min(limit,error/Math.max(1.25,distance)));
+  const slope=v.steerSlope || 0, turn=Math.min(1.35*dt,.18*distance);
+  const next=slope+Math.max(-turn,Math.min(turn,aim-slope));
+  v.swerve=shift+distance*(slope+next)*.5;
+  v.steerSlope=next;
+  if(Math.abs(error)<.002 && Math.abs(next)<.002) {
+    v.swerve=v.desiredOffset || 0;
+    v.steerSlope=0;
+  }
+  return v.steerSlope;
+}
+
 export function laneSchedule(G,spawn,react,busStop,visible) {
   const heads=new Map(),away=new Map(),active=new Map(),paths=[],pool=[],list=[],scratch={};
   let loaded=false, stamp=-1, cx=NaN, cz=NaN, previous=0;
@@ -159,8 +178,13 @@ export function laneSchedule(G,spawn,react,busStop,visible) {
     v.freeSpeed=pos.v;v.sampleTime=t;
     v.inLane=true;v.age+=dt;
     v.metres=(v.metres||0)+speed*dt;
-    v.laneX=pos.x;v.laneZ=pos.z;
-    v.x=pos.x-pos.dz*(v.swerve||0);v.z=pos.z+pos.dx*(v.swerve||0);v.h=Math.atan2(pos.dx,pos.dz);v.v=speed*(v.parkingHold ? 1 : v.pace??1);
+    let slope=0;
+    if (v.desiredOffset!==undefined && (v.desiredOffset || v.swerve || v.steerSlope)) {
+      const distance=Math.min(speed*dt*1.3,Math.hypot(pos.x-v.laneX,pos.z-v.laneZ));
+      slope=steerOffset(v,distance,dt);
+    }
+    v.laneX=pos.x;v.laneZ=pos.z;v.laneDx=pos.dx;v.laneDz=pos.dz;
+    v.x=pos.x-pos.dz*(v.swerve||0);v.z=pos.z+pos.dx*(v.swerve||0);v.h=Math.atan2(pos.dx-pos.dz*slope,pos.dz+pos.dx*slope);v.v=speed*(v.parkingHold ? 1 : v.pace??1);
     v.t=pos.t;v.route[0]=e;
     const arrived=!v.dwell&&pos.dwell>0;
     v.dwell=pos.dwell/1000;
@@ -179,20 +203,29 @@ export function laneSchedule(G,spawn,react,busStop,visible) {
     }
     // Remain on the absolute clock until the braking envelope is reached.
     const speed=v.freeSpeed, gap=v.parkingGap;
-    if (!v.parkingHold && (!speed || gap>speed*speed/12+.1*speed)) return false;
+    if (!v.driverOut && !v.parkingHold && (!speed || gap>speed*speed/12+.1*speed)) return false;
     const state=v.parkingHold ??= {since:now,speed:v.v};
     const dist=(v.x-x)**2+(v.z-z)**2;
     if (v.route[0].dead || dist>215**2 ||
-        (dist>45**2 && now-state.since>3000 && visible && !visible(v))) {
+        (!v.driverOut && dist>45**2 && now-state.since>3000 && visible && !visible(v))) {
       retire(id,now+Math.min(24000,p.end-v.sampleTime));
       v.finishing=false;
       return false;
+    }
+    // Hold the exact pose, including partial turns, while a driver is out.
+    if (v.driverOut) {
+      state.speed=v.v=v.parkingGap=0;
+      v.inLane=true;
+      return true;
     }
     // Integrate the stopping envelope in metres. A frame crossing the
     // bumper snaps to zero clearance, never to the far side of the car.
     let pace=1;
     if (speed>0) {
-      const advance=dt*Math.min(speed,state.speed+4*dt);
+      // Repay a short yielding delay gradually. A parked obstruction,
+      // red light or a dwell always takes priority over catching up.
+      const extra=gap===Infinity ? Math.min(speed*.22,Math.max(0,state.debt||0)*speed*.003) : 0;
+      const advance=dt*Math.min(speed+extra,state.speed+4*dt);
       const step=gap<1e-7 ? 0 : Math.min(gap,advance,dt*Math.sqrt(12*gap));
       pace=dt>0 ? step/(dt*speed) : 0;
       v.parkingGap=gap-step;
@@ -217,7 +250,7 @@ export function laneSchedule(G,spawn,react,busStop,visible) {
     let used=0;
     for(const v of active.values()) {
       v.inLane=false;
-      if ((v.parkingHold || v.parkingGap<Infinity) && blocked(v,v.streetId,x,z,now,dt)) used++;
+      if ((v.driverOut || v.parkingHold || v.parkingGap<Infinity) && blocked(v,v.streetId,x,z,now,dt)) used++;
     }
     const count=paths.length;
     list.length=0;
@@ -255,8 +288,17 @@ export function laneSchedule(G,spawn,react,busStop,visible) {
     for(const c of list){
       let v=active.get(c.id);
       if(v&&!v.dead&&(v.fly||v.down||v.pinT>0||v.stranded)){v.inLane=true;continue;}
+      if(v?.inLane && !v.dead){
+        const h=v.parkingHold;
+        if(h && v.path===c.p){
+          h.debt=c.t-v.sampleTime;
+          if(!c.held && v.parkingGap===Infinity && h.debt>=0 && h.debt<12 && v.v>=c.pose.v*.97) {
+            v.parkingHold=null;v.lag=h.debt;v.pace=1;
+          }
+        }
+        continue;
+      }
       if(used>=limit)break;
-      if(v?.inLane && !v.dead)continue;
       if(v&&!v.dead&&v.path===c.p&&c.p.kind<4&&(v.lag||v.pace<1||v.syncUntil>now)){
         // Local reactions have finite travel debt even if a client joins
         // late. Taper at fragment ends to avoid jumps across tile seams.

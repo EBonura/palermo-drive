@@ -2,8 +2,8 @@
 // the car's one shell (src/vehicles/parametric-vehicles.js; a family asks with "occupants": true in its `surface` block). The traffic's glass is opaque and stays so.
 // What makes it read as see-through is in the vertex shader (src/vehicles/surface.js surfTraffic): a pane (class SURF.pane) is drawn PANE_DEPTH deeper than it is,
 // so what sits in the cabin wins the depth test in front of it and the rest of the pane is the dark behind; the far side of the car is culled as ever and nothing blends.
-// NOBODY IS MODELLED HERE, and nobody ever is: the people of this game are 2D sprites. Who sits in these seats is the crowd's own sprites (src/streetlife/pedestrians.js
-// occupant), written by the traffic where it writes the car's matrix (src/traffic/traffic.js writeInstances) at the `seats` this file hands back.
+// The crowd renderer supplies the occupants. Traffic uses the vehicle's instance matrix
+// to turn these local seat coordinates into world positions.
 import * as THREE from 'three';
 import { SURF } from './surface.js';
 
@@ -54,13 +54,12 @@ export function addCabin(root, o) {
   return { seats: t.seats, dispose() { for (const m of mats.values()) m.dispose(); } };
 }
 
-// Who is aboard car `id`, written as sprites: the driver always, somebody beside them in two cars of five, one person behind in one of five (where there is a back seat).
-// peds: src/streetlife/pedestrians.js (occupant); seats: as addCabin returned them; A, o: the car's matrix in an instance buffer; th: its heading; fade: 1, less where the sprites
-// thin out with distance; crew: CREW below, who rides in that model.
+// A passenger rides beside the driver in two cars in five and behind them
+// in one in five. Keep those passengers in place while the driver steps out.
 export const CREW = { anyone: 0, driver: 1, law: 2 };   // anyone: as above; driver: the driver alone (the taxi, between fares); law: two officers in front, always
-export function seatPeople(peds, seats, id, A, o, th, fade, crew = 0) {
+export function seatPeople(peds, seats, id, A, o, th, fade, crew = 0, driverOut = false) {
   const h = Math.imul(id + 1, 0x9E3779B1) >>> 0, px = A[o + 12], py = A[o + 13], pz = A[o + 14], law = crew === CREW.law;
-  for (let q = 0; q < 3; q++) {
+  for (let q = driverOut ? 1 : 0; q < 3; q++) {
     if (q === 1 ? (crew === CREW.driver || (!law && (h & 255) >= 102)) : q === 2 && (crew !== CREW.anyone || seats.length < 4 || ((h >>> 8) & 255) >= 51)) continue;
     const P = seats[q === 2 ? 2 + ((h >>> 16) & 1) : q], x = P[0], y = P[1], z = P[2];
     peds.occupant((h >>> (q * 5 + 3)) + q * 7, A[o] * x + A[o + 4] * y + A[o + 8] * z + px, A[o + 1] * x + A[o + 5] * y + A[o + 9] * z + py, A[o + 2] * x + A[o + 6] * y + A[o + 10] * z + pz, th, fade, law);

@@ -46,7 +46,17 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
   counter.id = 'sp-vendor';
   counter.hidden = true;
   counter.addEventListener('click', () => action('shop'));
-  zone('act').appendChild(counter);
+  // Keep the original controls and input bindings, even when both services
+  // are offered at the same door. Raves and single-service shops stay separate.
+  const stop = document.createElement('div');
+  stop.id = 'sp-stop';
+  const venue = document.createElement('span');
+  venue.className = 'sp-venue';
+  const drinkBox = document.getElementById('pd-drink');
+  stop.append(venue);
+  if (drinkBox) stop.append(drinkBox);
+  stop.append(counter);
+  zone('act').appendChild(stop);
 
   let mode = '', nearby = null, vendor = null, cart = {}, list = [], pos = 0;
   let heartbeat, nextTick = 0, lastStatus = '', warning = '', previous = null;
@@ -75,13 +85,16 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
     if (melt>0) chips.push('Ascarettu · '+clock(melt));
     timers.innerHTML = chips.map(c=>'<div>'+c+'</div>').join('');
   }
-  let drinking, previewId;
-  function update(v,visible,drink=false,preview=null) {
+  let drinking, previewId, paired = false;
+  function update(v,visible,drink=false,preview=null,drinkId=null) {
     const offer=v || preview;
     const show = visible && !mode;
     if (trigger.hidden === !!show) life.hidden = timers.hidden = trigger.hidden = !show;
     if (counter.hidden === !!(show && offer)) counter.hidden = !(show && offer);
-    if (nearby?.id !== v?.id || drinking !== drink || previewId !== preview?.id) {
+    const pair = !!(show && drink && drinkBox && v && v.id === drinkId);
+    if (nearby?.id !== v?.id || drinking !== drink || previewId !== preview?.id || pair !== paired) {
+      paired = pair;
+      stop.classList.toggle('paired', pair);
       previewId=preview?.id;
       counter.disabled=!!preview;
       drinking = drink;
@@ -90,8 +103,11 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
         const shortcut = preview ? '' : drink ? '<kbd class="pd-nokey">Enter</kbd><small>'+T('Tieni ↓, poi','Hold ↓, then')+
           ' <i class="pdk" data-k="X"></i></small>' : hint('Enter','DD');
         const label = preview ? T('Fermati per comprare','Stop to shop') : buy();
-        counter.innerHTML = '<span class="spisa-art" aria-hidden="true" data-item="'+safe(offer.items[0])+'"></span>'+
-          '<span class="sp-store">'+safe(offer.name)+'</span><b>'+label+'</b>'+shortcut;
+        const store = '<span class="spisa-art" aria-hidden="true" data-item="'+safe(offer.items[0])+'"></span>'+
+          '<span class="sp-store">'+safe(offer.name)+'</span>';
+        venue.innerHTML = pair ? store : '';
+        counter.setAttribute('aria-label',label+' · '+offer.name);
+        counter.innerHTML = (pair ? '' : store)+'<b>'+label+'</b>'+shortcut;
       }
     }
     nearby = v;

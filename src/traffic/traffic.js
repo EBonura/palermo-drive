@@ -1,3 +1,4 @@
+import { CAR_LAUNCH, liftCar, throwCar, spinCar } from '../core/impact.js';
 import { pursuitFeed } from '../online/pursuit.js';
 import { bindWheelPool, wheelMaterials, wheelbase, steeringAngle } from '../vehicles/wheel-motion.js';
 import { bindCoachPool, coachMaterials } from '../vehicles/horse-motion.js';
@@ -18,7 +19,7 @@ import { distanceMesh, vehicleTier, vehicleSpan, budgets } from '../vehicles/det
 import * as THREE from 'three';
 import { activePools } from './active-pools.js';
 import { headingCache } from './heading-cache.js';
-import { yieldAtTie, busPassWindow, crossingGap, crossingBrake, debrisBrake } from './priority.js';
+import { junctionGap, yieldAtTie, busPassWindow, crossingGap, crossingBrake, debrisBrake } from './priority.js';
 import { driverGrid, GRID_MIN } from './driver-grid.js';
 import { shadowReach, trafficView } from './shadow-view.js';
 import { hooks, proj, freeCanvas, weldModel } from '../core/core.js';
@@ -40,6 +41,7 @@ import { BUS_ROUTES, BUS_STOPS } from '../../assets/traffic/bus-routes.js';
 import { buildPoliceModels, makePoliceDecal } from '../../assets/traffic/police-models.js';
 import { makeCarrettoDecal } from '../../assets/traffic/carretto-art.js';   // the painted boards of the Sicilian cart
 import { createPolice, createBeacons } from '../police/police.js';   // wanted system, police chase, siren, HUD
+import { playerClearance, stoppedDriver, yieldContact } from './driver-response.js';
 import { FOOT } from '../player/player-footprint.js';                    // the player's collision circles (car.foot: the lorry has four)
 import { createGags } from './gags.js';                         // lookouts, the team bus, double-parking quarrels
 import { createCarrozze } from './carrozze.js';                 // the tourist carrozze: their loop, coachman and passengers
@@ -521,17 +523,24 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   // temporary lane offsets and time debt rather than a networked AI tick.
   const obstacles=[];
   let obstacleCount=0;
-  function playerObstacle(x,z,foot){
+  function playerObstacle(x,z,th,type){
     const o=obstacles[obstacleCount] ||= {};
-    o.x=x;o.z=z;o.foot=foot;obstacleCount++;
+    // One shape per player per reaction, rather than per approaching car.
+    // Use the exact same envelope for the local and remote view.
+    const borrowed=type?.startsWith('street:') && TYPES[type.slice(7)];
+    o.x=x;o.z=z;
+    o.dx=type==='foot'?0:Math.sin(th);o.dz=type==='foot'?1:Math.cos(th);
+    o.l=type==='foot' ? .48 : type==='autobus'?5.9:type==='camion'?4.3:borrowed?borrowed.L*.5:2.35;
+    o.w=type==='foot' ? .48 : type==='autobus'?1.25:type==='camion'?1.2:borrowed?borrowed.W*.5:1.05;
+    obstacleCount++;
   }
   let nextReaction=0;
   function react(active,now,dt){
     if(now>=nextReaction || now<nextReaction-200){
       nextReaction=now+100;
       obstacleCount=0;
-      if(!(car.agl>3))playerObstacle(car.x,car.z,car.onFoot);
-      if(env.streetPeers)for(const p of env.streetPeers())if(p.shown&&!p.away&&!(p.h>3))playerObstacle(p.x,p.z,p.vehicle==='foot');
+      if(!(car.agl>3))playerObstacle(car.x,car.z,car.th,car.onFoot?'foot':car.type);
+      if(env.streetPeers)for(const p of env.streetPeers())if(p.shown&&!p.away&&!(p.h>3))playerObstacle(p.x,p.z,p.th,p.vehicle);
       // Positions stay fixed during reactions. The 32 m grid covers the
       // 18 m queue test and keeps stopped buses in fleet order.
       let useGrid=false;
@@ -541,43 +550,34 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         useGrid=drivers.near(vs[0].x,vs[0].z)<vs.length;
       }
       for(const v of active.values()){
-        if(!v.inLane||v.fly||v.grinder||v.stranded)continue;
+        if(!v.inLane||v.fly||v.driverOut||v.grinder||v.stranded)continue;
         const e=v.route[0], half=v.ty.L*.5;
-        let gap=Infinity,sw=0,nearest=Infinity,queue=Infinity;
+        let gap=Infinity,sw=0,queue=Infinity;
         if(e.sg && signalLight(e.sg.site,e.sg.g,now/1000)!==0)
           gap=Math.max(0,e.len-v.t-STOP_BACK-half);
-        for(let k=0;k<obstacleCount;k++){
-          const p=obstacles[k],dx=p.x-v.x,dz=p.z-v.z;
-          if(Math.abs(dx)>22||Math.abs(dz)>22)continue;
-          const d=dx*e.dx+dz*e.dz, lat=dx*e.rx+dz*e.rz+(v.swerve||0);
-          if(d<-half||Math.abs(lat)>(p.foot?1.25:2.15))continue;
-          const room=e.w/2-Math.min(2.6,e.w*.23);
-          if(e.w>6.7||v.ty.scooter){
-            const offset=lat>0?-2.3:Math.min(room-.65,2.3);
-            // Player ordering is local-first on every device. Prefer the
-            // nearest obstruction, with a deterministic side for ties.
-            if(d<nearest || (d===nearest&&offset<sw)){sw=offset;nearest=d;}
-            if(Math.abs(offset-lat)>=(p.foot?1.35:2.25))continue;
-          }
-          if(d>0)gap=Math.min(gap,d-half-(p.foot?1.1:3));
-          if(d>0&&d<9&&v.honkAt<0&&time>(v.nextHonk||0)){v.honkAt=time+.15;v.nextHonk=time+4;}
-        }
+        // A delayed car advances on its own clock, so its regular timetable
+        // can no longer enforce the red light until it has caught up.
+        if(v.parkingHold) queue=gap;
         // Queue behind traffic on the same lane, including stopped buses.
         const nearby=useGrid?drivers.near(v.x,v.z):vs.length;
         for(let j=0;j<nearby;j++){
           const o=vs[useGrid?drivers.ids[j]:j];
-          if(o===v||o.fly||o.v>v.v+1)continue;
+          if(o===v||o.fly||o.dead)continue;
           const dx=o.x-v.x,dz=o.z-v.z;
           if(Math.abs(dx)>18||Math.abs(dz)>18)continue;
-          const ahead=dx*e.dx+dz*e.dz;
-          if(ahead<=0||Math.abs(dx*e.rx+dz*e.rz)>1.55||Math.abs(wrapPi(o.h-v.h))>1)continue;
+          if(o.inLane && !o.grinder && o.route[0]!==e) {
+            queue=Math.min(queue,junctionGap(v,o,dx,dz));
+          }
+          if(o.v>v.v+1)continue;
+          const ahead=dx*v.laneDx+dz*v.laneDz;
+          if(ahead<=0||Math.abs(dz*v.laneDx-dx*v.laneDz)>1.55||Math.abs(wrapPi(o.h-v.h))>1)continue;
           const stop=ahead-half-o.ty.L*.5-1;
-          if(o.parkingHold && o.v<v.v+1) queue=Math.min(queue,Math.max(0,stop));
+          if((o.parkingHold || o.dwell>0) && o.v<v.v+1) queue=Math.min(queue,Math.max(0,stop));
           else if(v.ty.scooter&&e.w>=6&&o.v<2)sw=-1.8;
           else gap=Math.min(gap,stop+o.v*.85);
         }
+        v.desiredOffset=avoidance.offset(v,e,sw,obstacles,obstacleCount);
         v.desired=clamp(gap/Math.max(3,e.v*.7),0,1);
-        v.desiredOffset=avoidance.offset(v,e,sw);
         v.parkingGap=Math.min(queue,v.parkingGap);
       }
     }
@@ -585,7 +585,6 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const old=v.pace??1;
       v.pace=old+clamp((v.desired??1)-old,-dt*3,dt*.85);
       v.acc=(v.pace-old)*v.route[0].v/Math.max(dt,.001);
-      v.swerve=(v.swerve||0)+clamp((v.desiredOffset||0)-(v.swerve||0),-3*dt,3*dt);
     }
   }
   let sharing = false;
@@ -1229,7 +1228,21 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   }
 
   function integrate(v, dt, slot, damp) {
-    if (v.fly) { stepFly(v, dt); return; }
+    if (v.fly) { v.playerBlocked=false; stepFly(v, dt); return; }
+    if (v.vendorId===undefined && !v.grinder && !v.stranded && !v.down && !(v.pinT>0) && !v.cop?.pursue && !v.cop?.mob) {
+      const gap=playerClearance(v,car,playerSin,playerCos,car.foot||FOOT,playerRadius,playerLevel);
+      // Regular traffic uses IDM and can reverse to pull out. The final
+      // metre of clearance is a hard stop if it cannot turn out in time.
+      if (!v.street && gap<5 && !(v.rv>0)) {
+        const room=Math.max(0,gap-(v.ot?.ph===1 ? .1 : .65));
+        v.parkingGap=Math.min(v.parkingGap??Infinity,room);
+      }
+      stoppedDriver(v,gap,pStill>0,dt,honk);
+    } else if(v.playerBlocked) v.playerBlocked=false;
+    if (v.driverOut) {
+      v.v=v.rv=v.ex=v.ez=v.acc=v.yaw=0;
+      return;
+    }
     if (v.street && !(v.pinT>0)) {
       if(v.stranded && v.settle){
         const {x,z}=v.settle, f=Math.min(1,dt*6);
@@ -1304,7 +1317,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (ty.scooter) v.roll += (clamp(-v.yaw * v.v * 0.05, -0.38, 0.38) - v.roll) * Math.min(1, 6 * dt);
     v.age += dt;
     // honks: the player is in the way, or a delayed one after a bump
-    if (v.v < 0.5 && !v.hold2 && (v.blocker === 'player' || (v.blocker && v.blocker.dp))) { // stuck behind the lapa or behind a double-parker
+    if (v.v < 0.5 && !v.hold2 && v.blocker?.dp) { // stuck behind a double-parker
       v.blockT += dt;
       if (v.blockT > 2.2) { v.blockT = -1.2; honk(v); if (Math.random() < 0.5) shoutAt(v); }
     } else if (v.blockT > 0) v.blockT = 0; else if (v.blockT < 0) v.blockT = Math.min(0, v.blockT + dt);
@@ -1417,11 +1430,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     indexed = driversNeeded && vs.length >= GRID_MIN;
     if (indexed) drivers.update(vs);
     // the driver of a vehicle far away or out of view thinks at half the rate (it goes on moving on its last decision): nobody can see the difference, and this is most of the cost of the traffic
-    if (driversNeeded) for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (localDriver(v) && !v.fly && !(v.cop && v.cop.mode === 'direct')) { if (!v.lazy) control(v, dt, i); else if ((v.id + stepN) & 1) control(v, dt * 2, i); } }
+    if (driversNeeded) for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (localDriver(v) && !v.driverOut && !v.fly && !(v.cop && v.cop.mode === 'direct')) { if (!v.lazy) control(v, dt, i); else if ((v.id + stepN) & 1) control(v, dt * 2, i); } }
     const damp = Math.exp(-4 * dt);
     for (let i = 0; i < vs.length; i++) integrate(vs[i], dt, i, damp);
     if (peds) for (let i = 0; i < vs.length; i++) if (vs[i].ty.scooter && !vs[i].noRider && !(vs[i].rid > 0)) giveRider(vs[i]);   // (retried while the riders' places are full)
-    for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (!v.street && v.vendorId === undefined && !v.fly && (!v.lazy || ((v.id + stepN) & 1))) bumpParked(v, i); }
+    for (let i = 0; i < vs.length; i++) { const v = vs[i]; if (!v.street && v.vendorId === undefined && !v.driverOut && !v.fly && (!v.lazy || ((v.id + stepN) & 1))) bumpParked(v, i); }
     if (driversNeeded && stepN % 15 === 0) unjam();
   }
   // Deadlock: follow who each standing vehicle waits for (the leader it brakes for, else the one it gives way to at the junction). When that comes back round to
@@ -1454,7 +1467,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       v.lazy = !v.cop && d2 > 70 * 70 && (d2 > 150 * 150 || !inView(v.x, camY, v.z, v.ty.L * 0.6 + 8));
     }
   }
-  // a vehicle that does run into a parked car (it came out of a turn, was boxed in, the police ram): the car is pushed, or launched at 4 m/s and more, and the
+  // a vehicle that does run into a parked car (it came out of a turn, was boxed in, the police ram): the car is pushed, or launched at 7 m/s and more, and the
   // vehicle loses speed. Quiet: no police chaos, the lapa did not do it.
   function bumpParked(v, slot) {
     if (v.route[0].br) return;
@@ -1557,8 +1570,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     fx.resume();
     pools.begin();
     const cull = !!cam && !loose;
-    // The people in the cars whose cabin shows (src/vehicles/cabin.js): sprites of the crowd (src/streetlife/pedestrians.js occupant), ALWAYS sprites, written here from the matrix
-    // just written, for the cars the camera sees within OCC_R. Nothing is kept for them: who is aboard is a hash of the vehicle's id. Not on the low tier.
+    // Render nearby cabin occupants from the same matrix as their vehicle.
+    // Each vehicle ID fixes its passengers, even while the driver is out.
     const occ = OCCUPANTS && cam && peds && peds.occupant ? peds : null, ocx = cam ? cam.position.x : 0, ocz = cam ? cam.position.z : 0;
     if (occ) occ.occupantsBegin(cam);
     const drawCount = vs.length + pursuits.cars.length;
@@ -1619,7 +1632,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (S && occ && seen) {
         const dx = px - ocx, dz = pz - ocz, d2 = dx * dx + dz * dz;
         if (d2 < OCC_R * OCC_R) {
-          seatPeople(occ, S, v.id, A, o, v.h, Math.min(1, (OCC_R * OCC_R - d2) * OCC_FADE), m.userData.crew);
+          seatPeople(occ, S, v.id, A, o, v.h, Math.min(1, (OCC_R * OCC_R - d2) * OCC_FADE), m.userData.crew, v.driverOut);
         }
       }
       if (v.name === 'bus' && m === levels[0]) {
@@ -1760,6 +1773,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   // ---------- yeet: a hit vehicle is launched, tumbles, bounces, slides, rights itself ----------
   const GRAV = 9.81;
   function launch(v, vx, vz, vy, chain, tame = 1, remote = false) {   // tame < 1: a heavy vehicle (bus) rocks over rather than tumbling
+    if (v.street && !remote) {
+      // Simulate the same quantized impulse the other clients receive.
+      vx = Math.round(vx * 2) / 2; vz = Math.round(vz * 2) / 2; vy = Math.round(vy * 4) / 4;
+    }
+    tame *= spinCar(vy);
     if(v.street){v.wreckUntil=streetNow()+24000;v.repaired=remote;v.remoteWreck=remote;v.settle=null;v.wreckSent=-Infinity;}
     if(v.street&&!remote)api.onStreetEvent?.(v.streetId,'hit',vx,vz,vy,v.x,v.z);
     let seed=v.streetId;
@@ -1936,16 +1954,17 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
           let nx = px - (v.x + vsn * zo), nz = pz - (v.z + vcs * zo), d = hyp2(nx, nz);
           const rs = PR + r;
           if (d >= rs) continue;
-          touched = true;
           if (d < 1e-4) { nx = sn; nz = cs; d = 1e-4; } else { nx /= d; nz /= d; }
           const mob = v.cop && (v.cop.mob || v.cop.pursue), pen = rs - d, mp = 1, mv = mob ? (v.cop.mob ? 1.6 : 2.4) : ty.mass, lx = cs, lz = -sn;   // a hunting picciotto or a chasing police car rides like a wall: heavier than the lapa, never sent flying (the owner, 22 Nov 2026)
+          if (!mob && yieldContact(v,pc,nx,nz,vsn,vcs,pen)) continue;
+          touched = true;
           const vn = (pc.vx + pc.w * a * lx - (vsn * v.v + v.ex)) * nx + (pc.vz + pc.w * a * lz - (vcs * v.v + v.ez)) * nz;
           const heavy = mv >= 5;   // a bus: knocked over only by a real hit (ty.yeetV), a short hop, tipping rather than tumbling
-          if (!mob && vn < -(heavy ? ty.yeetV || 1e9 : 4)) { // YEET: the vehicle is launched, the lapa only gets a light knock
+          if (!mob && vn < -(heavy ? ty.yeetV || 1e9 : CAR_LAUNCH)) { // YEET: the vehicle is launched, the lapa only gets a light knock
             const rel = -vn, sc = heavy ? ty.yeetK : mv <= 1.3 ? 1 : 0.65, pv = hyp2(pc.vx, pc.vz) || 1;
             let ux = -nx * 0.45 + pc.vx / pv * 0.55, uz = -nz * 0.45 + pc.vz / pv * 0.55; const um = hyp2(ux, uz) || 1; ux /= um; uz /= um;
-            const hs = clamp(rel * 1.3 + 3, 6, 28) * sc;
-            launch(v, ux * hs, uz * hs, clamp(4.5 + rel * 0.55, 5.5, 12.5) * sc, 0, heavy ? 0.35 : 1);
+            const hs = throwCar(rel) * sc;
+            launch(v, ux * hs, uz * hs, liftCar(rel) * sc, 0, heavy ? 0.35 : 1);
             v.x -= nx * pen; v.z -= nz * pen;
             const j = (ty.yeetJ || 0.1) * rel; pc.vx += nx * j; pc.vz += nz * j; pc.vf = pc.vx * sn + pc.vz * cs;
             shoutAt(v); v.honkAt = time + 0.5; if (!(v.cop && v.cop.mob)) police.chaos(v.cop ? 'hitcop' : 'yeet');   // a picciotto sent flying is self-defence: no chaos sfx('crunch', clamp(0.6 + rel / 16, 0.6, 1.4));

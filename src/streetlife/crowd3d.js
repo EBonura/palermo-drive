@@ -6,7 +6,7 @@ import {
   FloatType, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter,
   Mesh, NearestFilter, RGBAFormat, ShaderMaterial, SRGBColorSpace, UniformsLib, UniformsUtils
 } from 'three';
-import { looks, lookIndex, wardrobeCode, cloth } from './crowd3d-looks.js';
+import { looks, lookIndex, wardrobeCode, wardrobeSeed, variedBuild, stature, breadth, cloth } from './crowd3d-looks.js';
 import { bakeLook, frames, COLS, ROWS, TILE, CORNERS, POINTS, STRIDE, ROW_WIDTH, farIndices } from './crowd3d-bake.js';
 import { createTumble } from './tumble.js';
 import { waterline } from '../player/character/locomotion.js';
@@ -152,7 +152,14 @@ export function createCrowd3D(scene, capacity) {
       if (pose==='walk'||pose==='run') pose='push';
       if (pose==='idle') pose='hold';
     }
-    const row=lookIndex(id,identity);
+    const row=lookIndex(id,identity), seed=wardrobeSeed(row,identity);
+    // The horizontal heading axes double as a width scale, including
+    // during falls. Keep riders and seated characters on their anchors.
+    let width=1;
+    if (pose!=='rider' && pose!=='seated' && variedBuild(row,id)) {
+      scale*=stature(seed);
+      width=breadth(seed);
+    }
     const clip=frames[pose] || frames.idle;
     const c=Math.cos(roll), s=Math.sin(roll);
     const progress=pose==='rise' ? Math.abs(c) : phase-Math.floor(phase);
@@ -174,8 +181,8 @@ export function createCrowd3D(scene, capacity) {
     }
     const {origin, rotation, frame}=group, count=group.count++;
     origin.setXYZW(count,x,y+scale*height,z,scale);
-    rotation.setXYZW(count,Math.cos(heading),Math.sin(heading),c,s);
-    frame.setXYZW(count,wardrobeCode(row,identity),rowY,sun*brightness,fade);
+    rotation.setXYZW(count,width*Math.cos(heading),width*Math.sin(heading),c,s);
+    frame.setXYZW(count,wardrobeCode(row,identity,seed),rowY,sun*brightness,fade);
     return true;
   }
   function submit(attr,count) {

@@ -50,7 +50,7 @@ try {
     const bar=STADIO.build();scene.add(bar);
     const fans=bar.getObjectByName('stadium-crowd'),M=new T.Matrix4();
     const shape=fans.geometry;
-    if(shape.boundingBox.max.z-shape.boundingBox.min.z<.2 || shape.index.count/3>52 || fans.material.map)
+    if(shape.boundingBox.max.z-shape.boundingBox.min.z<.2 || shape.index.count/3>25 || fans.material.map)
       throw Error('Expected volumetric fans within the stand budget');
     fans.getMatrixAt(Math.floor(fans.count*.54), M);
     const eye=new T.Vector3(0,.45,6).applyMatrix4(M);
@@ -79,7 +79,7 @@ try {
     ball.update(1/60,false);
     if(mesh.visible || shadow.visible)throw Error('Ball not hidden on exit');
     if(!mesh.children.some(m=>m.geometry===mesh.geometry&&m.material.depthFunc===T.GreaterDepth))throw Error('Missing occlusion silhouette');
-    return {frames,fans:fans.count,bytes,triangles:mesh.geometry.index.count/3,seats:crowdState.seats.slice(0,1),state:ball.state};
+    return {frames,fans:fans.count,trianglesPerFan:shape.index.count/3,bytes,triangles:mesh.geometry.index.count/3,seats:crowdState.seats.slice(0,1),state:ball.state};
   });
   assert.deepEqual(errors,[]);
   assert.equal(data.fans,9531);

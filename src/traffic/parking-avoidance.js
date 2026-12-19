@@ -40,28 +40,48 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
     return n;
   }
 
-  function offset(v,e,want) {
+  function offset(v,e,want,players,playerCount=0) {
     v.parkingGap=Infinity;
-    if (e.br) return want;
+    if (e.br && !playerCount) return want;
     const shift = v.swerve || 0;
     const x = v.laneX ?? v.x-e.rx*shift, z = v.laneZ ?? v.z-e.rz*shift;
-    const lead = Math.min(25,Math.max(8,(v.freeSpeed || v.v)*1.2));
+    const speed=v.freeSpeed || v.v;
+    const lead=Math.min(38,Math.max(10,speed*1.45));
+    // Follow the smoothed path round a bend, not the tile's abrupt edge.
+    const fx=v.laneDx ?? e.dx, fz=v.laneDz ?? e.dz;
+    const rx=-fz, rz=fx;
     const half = v.ty.L*.5, side = v.ty.W*.5;
     const q = v.parkingAhead ??= parkingQuery();
-    const n = near(x+e.dx*lead*.5,z+e.dz*lead*.5,lead*.5+half+4,q.cars,q);
-    if (!n) return want;
+    const n = e.br ? 0 : near(x+fx*lead*.5,z+fz*lead*.5,lead*.5+half+4,q.cars,q);
+    if (!n && !playerCount) return want;
     let end=0, gap=Infinity;
     for (let i=0;i<n;i++) {
       const c=q.cars[i], dx=c.x-x, dz=c.z-z;
-      const fore=dx*e.dx+dz*e.dz, lat=dx*e.rx+dz*e.rz;
+      const fore=dx*fx+dz*fz, lat=dx*rx+dz*rz;
       const l=c.sp.L*.5, w=c.sp.W*.5;
       if (fore < -half-l-w || fore > lead+half+l+w || Math.abs(lat)>side+l+w+3) continue;
       const sx=Math.sin(c.rot), sz=Math.cos(c.rot);
-      const along=Math.abs(sx*e.dx+sz*e.dz), across=Math.abs(sx*e.rx+sz*e.rz);
+      const along=Math.abs(sx*fx+sz*fz), across=Math.abs(sx*rx+sz*rz);
       const span=half+l*along+w*across;
       if (fore < -span || fore > lead+span) continue;
       const clear=l*across+w*along+side;
       if (fore>=0 && Math.abs(lat-shift)<clear+.09) gap=Math.min(gap,Math.max(0,fore-span-.6));
+      bounds[end++]=lat-clear;
+      bounds[end++]=lat+clear;
+    }
+    // Solve a single corridor for all players and parked vehicles. Player
+    // order is local-first, so never select an escape side from the first hit.
+    for (let i=0;i<playerCount;i++) {
+      const p=players[i], dx=p.x-x, dz=p.z-z;
+      if (Math.abs(dx)>lead+half+6 || Math.abs(dz)>lead+half+6) continue;
+      const fore=dx*fx+dz*fz, lat=dx*rx+dz*rz;
+      const along=Math.abs(p.dx*fx+p.dz*fz), across=Math.abs(p.dx*rx+p.dz*rz);
+      const span=half+p.l*along+p.w*across;
+      const clear=side+p.l*across+p.w*along;
+      if (fore < -span || fore > lead+span || Math.abs(lat)>clear+3) continue;
+      if (fore>=0 && Math.abs(lat-shift)<clear+.09) {
+        gap=Math.min(gap,Math.max(0,fore-span-.65));
+      }
       bounds[end++]=lat-clear;
       bounds[end++]=lat+clear;
     }
@@ -70,6 +90,7 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
     const lane=e.ow && e.w<7 ? .45 : Math.min(e.w*.23,2.6);
     const room=Math.max(0,e.w*.5-side-.08);
     const left=Math.max(-2.75,-room-lane), right=Math.min(2.75,room-lane);
+    want=Math.max(left,Math.min(right,want));
     // Grow the blocked interval around the requested track. This also
     // checks the OTHER side of a parked car, independent of grid order.
     for (let margin=.26; margin>0; margin-=.21) {
@@ -88,7 +109,8 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
         const goal=lo>=left && (hi>right || want-lo<=hi-want) ? lo : hi;
         // If the obstruction first appeared too close for a full lane
         // change, do not spend the last metre driving into it sideways.
-        if (gap < (v.freeSpeed || v.v)*(Math.abs(goal-shift)/3+.1)) v.parkingGap=gap;
+        const steer=Math.abs(goal-shift);
+        if (gap < steer*Math.max(3,speed/3)+speed*.12) v.parkingGap=gap;
         return goal;
       }
     }

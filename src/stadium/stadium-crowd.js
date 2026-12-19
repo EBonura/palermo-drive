@@ -17,33 +17,32 @@ const lerp3 = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, 
 // sections give legs and sleeves depth without a separate rig per seat.
 function terraceGeometry(){
   const xyz=[], index=[], parts=[];
-  function ring(x,y,z,w,d,part,lift=0,n=4) {
-    const base=parts.length/2;
-    for(let i=0;i<n;i++){
-      const a=(i+.5)*Math.PI*2/n;
-      xyz.push(x+w*Math.sin(a),y,z+d*Math.cos(a));
-      parts.push(part,lift);
-    }
-    return base;
+  function point(x,y,z,part,lift=0) {
+    parts.push(part,lift);
+    return xyz.push(x,y,z)/3-1;
   }
-  function band(a,b,n=4){
-    for(let i=0;i<n;i++){
-      const j=(i+1)%n;
-      index.push(a+i,a+j,b+j,a+i,b+j,b+i);
-    }
+  // The pitch-facing side stays broad. The two rear facets give the
+  // head and shirt volume when looking along or down the terraces.
+  function prism(y0,y1,w0,w1,d,part) {
+    const a=point(-w0,y0,d,part), b=point(w0,y0,d,part), c=point(0,y0,-d,part);
+    const u=point(-w1,y1,d,part), v=point(w1,y1,d,part), w=point(0,y1,-d,part);
+    index.push(a,b,v,a,v,u,b,c,w,b,w,v,c,a,u,c,u,w);
   }
   for(const side of [-1,1]){
-    band(ring(side*.105,0,0,.095,.12,0,0,3),ring(side*.085,.48,0,.107,.13,0,0,3),3);
-    band(ring(side*.226,.72,0,.083,.108,1,0,3),ring(side*.33,.47,.10,.066,.08,2,1,3),3);
+    // Fold each leg and sleeve along an oblique diagonal. Keep two
+    // separate feet and independently raised hands at the scarf ends.
+    const a=point(side*.041,0,.066,0), b=point(side*.188,0,-.082,0);
+    const c=point(side*.02,.47,-.083,0), d=point(side*.185,.47,.082,0);
+    const e=point(side*.145,.733,.11,1), f=point(side*.302,.735,-.056,1);
+    const g=point(side*.284,.485,.16,2,1), h=point(side*.404,.485,.127,2,1);
+    if(side>0) index.push(a,b,d,a,d,c,e,g,h,e,h,f);
+    else index.push(a,d,b,a,c,d,e,h,g,e,f,h);
   }
-  band(ring(0,.415,0,.28,.205,1),ring(0,.774,0,.35,.188,1));
-  const chin=ring(0,.746,.01,.19,.185,2);
-  const brow=ring(0,.941,.025,.236,.23,2);
-  band(chin,brow);
-  const hair=ring(0,.941,.025,.24,.23,0);
-  const crown=ring(0,1,0,.16,.17,0);
-  band(hair,crown);
-  index.push(crown,crown+1,crown+2,crown,crown+2,crown+3);
+  prism(.416,.775,.195,.253,.137,1);
+  prism(.744,.94,.137,.17,.151,2);
+  const l=point(-.178,.94,.157,0), r=point(.178,.94,.157,0);
+  const back=point(0,.94,-.157,0), crown=point(0,1,.034,0);
+  index.push(l,r,crown,r,back,crown,back,l,crown);
   // A folded scarf stretches between both hands as they go up.
   const k=parts.length/2;
   for(const y of [.45,.52])for(const x of [-.4,.4]){xyz.push(x,y,.18);parts.push(3,1);}

@@ -997,9 +997,12 @@ export function createVehicle(env) {
     const p = _p.copy(camState.pos);
     // Frame the door on the open side, before applying wall and tunnel clearance.
     const doorView = !overhead && camState.doorView || 0;
+    const doorForward = camState.doorForward || 0;
     if (doorView) {
-      p.x += f.z*doorView*2.4 + f.x*Math.abs(doorView)*2.5;
-      p.z += -f.x*doorView*2.4 + f.z*Math.abs(doorView)*2.5;
+      const side = doorView*(doorForward ? 3.9 : 2.4);
+      const forward = Math.abs(doorView)*(doorForward ? dist+doorForward-4.3 : 2.5);
+      p.x += f.z*side + f.x*forward;
+      p.z += -f.x*side + f.z*forward;
       p.y += (gy+2.1-p.y)*Math.abs(doorView);
     }
     if (!overhead && !(car.flying && car.agl > 8)) {   // (up in the air the walls and trunks below do not matter)
@@ -1031,7 +1034,7 @@ export function createVehicle(env) {
     p.y = Math.max(p.y, (lvC === lvC ? lvC : groundY(p.x, p.z) + (car.flying ? 0 : car.deck || 0)) + 1.2);   // (on a deck the camera stays above the deck, in a tunnel under the roof)
     camera.position.set(p.x + sx, p.y + sy + (overhead ? 0 : car.hop * 0.6), p.z + sz);
     const look = f.clone().multiplyScalar(walking ? 1.8 * cam.pull * cam.pull : overhead ? 0 : T.camAhead || 3.5).add(_p.set(car.x, walking ? gy + 1.0 : camState.lookY, car.z));
-    if (doorView) look.lerp(_p.set(car.x,gy+1,car.z),Math.abs(doorView));
+    if (doorView) look.lerp(_p.set(car.x+f.x*doorForward,gy+1,car.z+f.z*doorForward),Math.abs(doorView));
     camera.lookAt(look);
     if (cam.roll) camera.rotateZ(cam.roll);
     // Near plane: depth precision far away grows with it, so it sits as far out as the view allows (0.5 m let distant walls fight on phones with a coarse

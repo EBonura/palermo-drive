@@ -96,7 +96,7 @@ export function setupSpisa({makeBeacon,game,car,wallet,drunk,scene,groundY,grill
       }
     } else {vendor=preview=null;next=0;}
     showShop(car,vendors.nearby,vendor || preview,visible && !car.flying && !(car.wet>.5),!!vendor);
-    ui.update(vendor,visible,drunk.visible,preview);
+    ui.update(vendor,visible,drunk.visible,preview,drunk.spot?.id);
   }
   return updateSpisa;
 }

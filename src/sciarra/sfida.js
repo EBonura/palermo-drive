@@ -1,3 +1,4 @@
+import { createRoadRage } from '../traffic/road-rage.js';
 import { LPC_PX } from '../../assets/peds/lpc/cast.js';
 import { pantry, foodCss } from './spisa-ui.js';
 import { ITEMS } from '../spisa/items.js';
@@ -489,7 +490,7 @@ function art() {
   return ART;
 }
 
-export function createSfida({ scene, camera, car, pedestrians, groundY, floorY = groundY, shout, sfx, shake, swing, parked = null, sweep = null, clearVehicles = null, fixed = null, traffic = null, game }) {
+export function createSfida({ scene, camera, car, pedestrians, groundY, floorY = groundY, shout, sfx, shake, swing, parked = null, sweep = null, clearVehicles = null, fixed = null, solid = null, traffic = null, game }) {
   const style = document.createElement('style'); style.textContent = CSS + foodCss; document.head.appendChild(style);
   const root = document.createElement('div'); root.className = 'sf-root'; root.hidden = true; document.body.appendChild(root);
   const theirHand = createSlap({ scene, camera, solid: true });
@@ -2262,6 +2263,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }, true);
   // the player's slap finds the one daring them before anybody of the crowd (src/jobs/civic-hook.js, read by src/main.js slapContact)
   strikeHooks.push((x, z, fx, fz) => {
+    const driver = rage.strike();
+    if (driver) return {x:driver.x, y:floorY(driver.x,driver.z)+1.2, z:driver.z};
     if (!G || G.phase === 'go' || !G.c) return null;
     if (Math.hypot(G.c.x - x, G.c.z - z) > 2.4) return null;   // right by you: any slap while they are on you is for them, and it starts there and then
     const at = { x: G.c.x, y: floorY(G.c.x, G.c.z) + 1.2, z: G.c.z }; fight(); return at;
@@ -2337,6 +2340,20 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   const FERMO_GRACE = 20, FERMO_COOL = 60, FERMO_SAY = [['Chi talìi?!', 'What are you looking at?!'], ['Oh! Cu sì tu?', 'Oi! Who are you?'], ['Unni vai, bieḍḍu?', 'Where are you off to, pretty boy?']];   // DRAFTS for the owner
   let footT = 0, evBusy = false;
   addEventListener('pd-event-busy', e => { evBusy = !!e.detail; });
+  const rage = createRoadRage({
+    traffic, car, peds:pedestrians, solid,
+    available:() => !STREET_OFF && !S && !pending && !G && !evBusy && !car.flightLocked &&
+      game.state === 'play' && performance.now()/1000-lastEnd >= COOL_S && !nearAlbero(car.x,car.z,40),
+    say:(a,it,en) => shout(a.x, floorY(a.x,a.z)+1.9, a.z, T(it,en)),
+    challenge(id,variant,hit) {
+      if (!canRun() || evBusy) return false;
+      G = chaser(id, variant, {self:true, mates:0, retaliation:true});
+      if (hit) fight(); else comeUp();
+      return true;
+    }
+  });
+  addEventListener('pd-horn',rage.horn);
+  if (DEBUG) window.pdDriverEncounter = rage.inspect;
   function updateFermo(dt) {
     if (!car.onFoot) { footT = 0; return; }
     footT += dt;
@@ -2494,7 +2511,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function update(dt) {
     if (leaving) leaving.t += dt;
     if (blessT > 0 && game.state === 'play') blessT = Math.max(0, blessT - dt);
-    if (game.state === 'play') { updateDowned(dt); updateRunway(dt); watch.update(dt, watching); if (!S) { updateFx(dt); updateFermo(dt); } }
+    if (game.state === 'play') { updateDowned(dt); updateRunway(dt); rage.update(dt); watch.update(dt, watching); if (!S) { updateFx(dt); if (!rage.inspect()) updateFermo(dt); } }
     if (grab) { const g = grab; queueMicrotask(() => { if (grab === g) g(snapshot()); }); }   // the frame drawn right after this update, for the shatter
     if (!S) return;
     // tall screens (4:5, 9:16): the lens widens so it sees as much across as a 1.4:1 screen, rather than the camera backing out of the ring's cleared space

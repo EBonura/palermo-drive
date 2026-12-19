@@ -86,7 +86,7 @@ function alley(hz, hide=false) {
   const react=(active,now)=>{
     if (now<next) return;
     next=now+100;
-    for(const m of active.values()) m.swerve=planner.offset(m,edge,0);
+    for(const m of active.values()) m.desiredOffset=planner.offset(m,edge,0);
   };
   const s=laneSchedule(G,(id,kind,e)=>({id,age:0,ty:v.ty,route:[e]}),react,null,()=>visible);
   const departure=60000-mix(7)%30000;

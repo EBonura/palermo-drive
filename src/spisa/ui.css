@@ -23,8 +23,8 @@
 #sp-timers em i { background:#ffd36a; border-color:#ffd36a }
 #sp-vendor { gap:8px; min-height:46px; padding:4px 9px 4px 6px; border:1px solid #ffd66899;
   background:#241c25f5; font-size:clamp(15px,3.8vh,21px) }
-#sp-vendor .spisa-art { flex:none; width:2.25em; aspect-ratio:1; background-image:var(--spisa-sheet) }
-#sp-vendor .sp-store { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:18vw }
+#sp-stop .spisa-art { flex:none; width:2.25em; aspect-ratio:1; background-image:var(--spisa-sheet) }
+#sp-stop .sp-store { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:18vw }
 #sp-vendor b { background:var(--pd-amber); color:#251922; padding:.48em .8em; border-radius:2em; white-space:nowrap }
 #sp-vendor:disabled { pointer-events:none; opacity:1 }
 #sp-vendor:disabled b { color:var(--pd-amber); background:none; padding-inline:.2em }
@@ -248,3 +248,32 @@ html.pd-map-low #sp-life { left:var(--mini); right:calc(var(--mini)*.35) }
 }
 #spisa[data-mode=quick] .sp-hp { font-size:1.1em }
 #spisa[data-mode=quick] header button { min-height:clamp(38px,calc(42 * var(--hu,1px)),56px) }
+
+/* One shared pub counter. Only the two actions accept taps. */
+#sp-stop { display:contents }
+#sp-stop .sp-venue { display:none }
+#sp-stop.paired {
+  display:flex; align-items:center; gap:5px; padding:4px; border-radius:30px;
+  background:#211720f5; border:1px solid #ffcd7e99; box-shadow:0 3px 10px #14051055;
+  font:700 clamp(15px,3.8vh,20px)/1 var(--pd-cond); color:#fff;
+}
+#sp-stop.paired .sp-venue { display:flex; align-items:center; gap:3px; padding-right:4px }
+#sp-stop.paired .sp-store { max-width:min(12vw,9em) }
+#sp-stop.paired :is(#pd-drink button,#sp-vendor) {
+  display:flex; align-items:center; justify-content:center; gap:5px; min-width:0;
+  box-sizing:border-box; height:3em; min-height:52px; border:0; padding:0 .85em;
+  border-radius:2em; box-shadow:none; font:inherit; color:#fff; text-transform:none;
+}
+#sp-stop.paired #pd-drink button { background:#553047; text-align:center }
+#sp-stop.paired #pd-drink b { font:inherit; letter-spacing:normal; text-shadow:none }
+#sp-stop.paired #pd-drink small { font-size:.8em; letter-spacing:.02em; color:#ffc3dc }
+#sp-stop.paired #sp-vendor { color:var(--pd-ink); background:var(--pd-hot) }
+#sp-stop.paired #sp-vendor b { padding:0; background:none }
+#sp-stop.paired #sp-vendor kbd { background:#0002 }
+#sp-stop.paired button:active { filter:brightness(1.25) }
+@media (max-width:740px) {
+  #sp-stop.paired { gap:3px }
+  #sp-stop.paired :is(#pd-drink button,#sp-vendor) { padding-inline:.65em }
+  #sp-stop.paired .spisa-art { display:none }
+  #sp-stop.paired .sp-venue { padding-left:.6em }
+}

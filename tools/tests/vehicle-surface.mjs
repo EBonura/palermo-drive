@@ -8,11 +8,25 @@ registerHooks({ resolve(specifier, context, next) { return specifier === 'three'
 const { buildParametricTrafficGeometry, VEHICLE_FAMILIES } = await import('../../src/vehicles/parametric-vehicles.js');
 const { bakeOcclusion, bakeShade, SURF, setVehEnv, VEH_ENV, surfTraffic } = await import('../../src/vehicles/surface.js');
 
+const { seatPeople, CREW } = await import('../../src/vehicles/cabin.js');
+const seats=[[-.4,.5,.5],[.4,.5,.5],[-.4,.5,-.6],[.4,.5,-.6]];
+const matrix=[1,0,0,0,0,1,0,0,0,0,1,0,12,0,30,1];
+for(const crew of Object.values(CREW)) for(let id=0; id<128; id++) {
+  const occupants=driverOut=>{
+    const out=[];
+    seatPeople({occupant(...args){out.push(args);}},seats,id,matrix,0,0,1,crew,driverOut);
+    return out;
+  };
+  const aboard=occupants(false);
+  assert.ok(aboard.length);
+  assert.deepEqual(occupants(true),aboard.slice(1),'only the driver leaves the vehicle');
+}
+
 const TRIS = { 'city-micro': [652, 5692], 'modern-hatch': [840, 6296] };   // traffic shell, whole model: includes the current wheel and body revisions
 for (const id of Object.keys(TRIS)) {
   const shell = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true, occupants: false }), whole = buildParametricTrafficGeometry(id, { lodLevel: 0 });
   // the cabin behind the glass (src/vehicles/cabin.js): only in the shell of a family that asks; its glass becomes the pane class, the whole car's does not.
-  // Seat backs and a floor and NOBODY: the people are sprites (src/streetlife/pedestrians.js occupant) at geometry.userData.seats, never triangles.
+  // Seat backs and floor only. Occupants are supplied separately by the crowd renderer.
   const full = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true }), asks = !!VEHICLE_FAMILIES[id].surface?.occupants, n = (full.attributes.position.count - shell.attributes.position.count) / 3;
   assert.equal(n, asks ? 28 : 0, id + ': ' + n + ' triangles of cabin');
   assert.equal(!!full.userData.seats, asks, id + ': seats only with a cabin'); assert.ok(!shell.userData.seats && !whole.userData.seats);

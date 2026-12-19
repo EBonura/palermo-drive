@@ -28,6 +28,7 @@ export function localDriver({ scene, vehicle, driver, car, sun, shadow }) {
     motion = null;
     car.boarding = false;
     vehicle.camState.doorView = 0;
+    vehicle.camState.doorForward = 0;
     if (current) {
       controls.door = controls.otherDoor = 0;
       current.update(controls);
@@ -61,7 +62,11 @@ export function localDriver({ scene, vehicle, driver, car, sun, shadow }) {
     if (!cab && !mount) return false;
     const ex=mount ? mount.edge : cab.anchors.exit[0], ez=mount ? mount.z : cab.anchors.exit[2];
     const approach = Math.hypot(dx*c-dz*s-side*ex, dx*s+dz*c-ez);
+    // Allow a longer run-up when boarding a bus from mid-wheelbase.
     const lead = action==='enter' && approach>.42 ? Math.min(.8,Math.max(approach/8,Math.min(.55,approach/4))) : 0;
+    // The walking camera already follows the exit. The vehicle camera is
+    // centre-based, so frame the cab while boarding long vehicles.
+    vehicle.camState.doorForward = action==='enter' && ez>2 ? ez : 0;
     motion = {action, mount, side, x, y, z, heading, lead, t:-lead, phase:0,
       approach, th:car.th, cx:car.x, cz:car.z, speed:Math.hypot(car.vx,car.vz)};
     car.boarding = action==='enter';

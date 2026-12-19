@@ -13,7 +13,7 @@ const elder={old:true,hairCol:'gray',shoeCol:'brown'};
 const boots={shoes:'boots',shoeCol:'black'};
 
 // Street, work and school
-outfit('ragazzo2 teen nightboy2 ragazzo teen amico1_tuta tuta dogwalker nightboy motorino',M,'polo','teal','navy','quiff',{skin:'bronze'});
+outfit('ragazzo2 teen nightboy2 ragazzo amico1_tuta tuta dogwalker nightboy motorino',M,'polo','teal','navy','quiff',{skin:'bronze'});
 outfit('nightgirl nightgirl2 teen2 signora signora2 borsa shopper vendor2',F,'polo','red','black','bob',{bottom:'skirt',hairCol:'chestnut',earring:true});
 outfit('ragazzo2 teen nightboy2 dj hooded amico1_giacca',M,'bomber','black','gray','buzz',{hat:'cap',hatCol:'black',eye:'green',chain:true});
 outfit('nightgirl nightgirl3 signora signora2 teen2 motorina nightgirl2 borsa shopper mamma',F,'tshirt','sky','navy','bun',{hairCol:'dark_brown',skin:'brown'});
@@ -66,20 +66,56 @@ outfit('shaka_lorre',M,'long','green','blue','buzz',{...boots,skin:'light',hat:'
 outfit('shaka_marcolizzo',M,'bomber','black','black','buzz',{skin:'light',beard:'full',hat:'cap',hatCol:'black',shoeCol:'black'},'leather');
 outfit('mr_prince',M,'longpolo','navy','black','sidepart',{...elder,skin:'light',hairCol:'white',beard:'full',shoeCol:'black'},'host');
 
+// Give common street roles a wider choice of the already baked faces,
+// haircuts and silhouettes. Copy the original options before extending any
+// pool so work uniforms and named characters cannot leak into another role.
+function shareOutfits(ids, sources) {
+  const rows = [...new Set(sources.split(' ').flatMap(id => cast[id]))];
+  for (const id of ids.split(' ')) cast[id] = [...new Set([...cast[id], ...rows])];
+}
+shareOutfits('ragazzo ragazzo2 teen nightboy nightboy2 tuta skinny dogwalker dogwalker3', 'ragazzo ragazzo2');
+shareOutfits('signora signora2 borsa shopper nightgirl nightgirl2 nightgirl3 teen2', 'signora teen2');
+shareOutfits('nonna nonna2 nonna3 dogwalker2', 'nonna2');
+shareOutfits('nonno coppola coppola2 nonno_gilet', 'coppola2');
+shareOutfits('swim_w swim_w2 summer_w jogger2', 'jogger2');
+shareOutfits('beach_w', 'summer_w');
+shareOutfits('jogger', 'summer_m');
+// A pub can spawn several customers of the same type at a single table.
+shareOutfits('metal_f metal_f2', 'glam1 motorina');
+shareOutfits('metal_bald metal_vest metal_long metal_leather', 'metal_bald metal_long hooded');
+
 export const cloth=[0x263552,0x422f46,0x262431,0x674739,0xc99d76,0x4774ac,0x425943,0x878da0,
   0xf5e7d5,0xf2ac31,0xf16034,0xbd274a,0x2da19a,0x9266bb,0xe778a1,0x8ac8e6];
 // Keep uniforms, team colours and band prints intact.
 export const dyed=looks.map((look,i)=>!costumes[i] || costumes[i]==='camera' || costumes[i]==='school');
-export function wardrobeCode(row,identity) {
+// Mix the outfit into the shared identity so a couple sharing one entity
+// doesn't also have identical clothes, height and build. Never use slot,
+// distance, pose, frame number or a local random seed.
+export function wardrobeSeed(row,identity) {
+  const n=(identity|0)^Math.imul(row+1,0x315acbbd);
+  const h=Math.imul(n^(n>>>16),0x7feb352d);
+  return (h^(h>>>15))>>>0;
+}
+export function wardrobeCode(row,identity,seed=wardrobeSeed(row,identity)) {
   if(!dyed[row]) return row;
-  const h=Math.imul((identity|0)^0x315acbbd,0x7feb352d)>>>0;
-  const top=h>>>28;
-  let bottom=(h>>>16)&7;
+  const top=seed>>>28;
+  // Mostly denim and neutrals, with a handful of brighter trousers.
+  let bottom=(seed>>>16)&((seed&3) ? 7 : 15);
   if(top===bottom)bottom^=4;
   // Low six bits select geometry. Two four-bit colours ride in the
   // existing instance float, with no new buffers or network fields.
   return row+64*(1+top+16*bottom);
 }
+
+// The actor's existing size already includes the street's +/-4% jitter.
+// Height and girth use separate bits to produce both short, stocky people
+// and tall, slim ones. Fixed props need their original hand/seat anchors.
+export function variedBuild(row,id) {
+  return dyed[row] && id!=='wheelchair' && id!=='mamma' && id!=='dogwalker'
+    && id!=='dogwalker2' && id!=='dogwalker3';
+}
+export const stature=seed=>.955+((seed>>>4)&15)*.006;
+export const breadth=seed=>.88+((seed>>>8)&15)*.022;
 
 export function lookIndex(variant,identity){
   const options=cast[typeof variant==='string'?variant:variant?.id];

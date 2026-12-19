@@ -52,3 +52,21 @@ export function debrisBrake(v, fx, fz, impact, remaining) {
   if (ahead < 0 || ahead > 4 + v.v * 1.4 || Math.abs(z * fx - x * fz) > v.ty.W * .5 + 1.8) return 0;
   return Math.min(4, impact.speed * .22, (v.v - 2) * 2) * Math.min(1, remaining * 2);
 }
+
+// Distance to the edge of the crossing, or Infinity when our windows do
+// not overlap. Both peers use street ids to resolve an equal-time arrival.
+export function junctionGap(v,o,dx,dz) {
+  const vx=v.laneDx, vz=v.laneDz, ox=o.laneDx, oz=o.laneDz;
+  const cross=vx*oz-vz*ox;
+  if (Math.abs(cross)<.65 || !o.v || !!v.route[0].br!==!!o.route[0].br) return Infinity;
+  const a=(dx*oz-dz*ox)/cross, b=(dx*vz-dz*vx)/cross;
+  const space=v.ty.L*.5 + (o.ty.W*.5+.35)/Math.abs(cross);
+  const other=o.ty.L*.5 + (v.ty.W*.5+.35)/Math.abs(cross);
+  if (a<space-.15 || b < -other || b>other+1.5*o.v) return Infinity;
+  const speed=Math.max(v.v,1);
+  if ((b+other)/o.v < (a-space)/speed || (b-other)/o.v > (a+space)/speed) return Infinity;
+  // Use the same commitment line on both sides. Otherwise two cars
+  // arriving at the stop line together can both brake, then both creep.
+  if (b>=other-.15 && !yieldAtTie(b/o.v-a/speed,cross,v.streetId,o.streetId)) return Infinity;
+  return Math.max(0,a-space);
+}

@@ -1103,7 +1103,7 @@ function updateHud(dt) {
   }
   const v = Math.abs(car.vf || 0) * 3.6, mph = game.settings.units === 'mph', n = Math.round(mph ? v * 0.6214 : v), u = mph ? 'mph' : 'km/h';
   // [perf pass] text only when it changes: a DOM write every frame, even of the same string, restyles the page (about 0.4 ms a frame at 4x CPU)
-  if (n !== hudSpd) { hudSpd = n; elSpeed.firstChild.nodeValue = n; }
+  if (!onFoot && n !== hudSpd) { hudSpd = n; elSpeed.firstChild.nodeValue = n; }
   if (u !== hudUnit) { hudUnit = u; elSpeed.lastChild.textContent = u; }
   if ((hudTimer -= dt) > 0) return;
   hudTimer = 0.25;
@@ -1232,7 +1232,7 @@ addEventListener('pd-gesture', () => { vehicle.unlockAudio?.(); horn.unlock(); }
 for (const ev of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(ev, () => horn.unlock(), { passive: true });
 // Screenshot/debug links skip the title screen.
 if (['spot', 'campos', 'debug', 'play', 'bench', 'sfida'].some(k => params.has(k))) game.state = 'play';
-sfida = createSfida({ scene, camera, car, pedestrians, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), shout: shouts.shout, sfx, shake: k => vehicle.camFx?.({ trauma: k }), swing: (contact, how) => slap.start(contact, how), parked: () => onFoot ? lastVehiclePose : null, sweep: (x, z, r) => propsApi.sweep?.(x, z, r) || 0, clearVehicles: (x, z, r, loose) => propsApi.clearVehicles?.(x, z, r, loose) || null, fixed: (x, z, r) => !!propsApi.fixedWithin?.(x, z, r), traffic, game });
+sfida = createSfida({ scene, camera, car, pedestrians, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), shout: shouts.shout, sfx, shake: k => vehicle.camFx?.({ trauma: k }), swing: (contact, how) => slap.start(contact, how), parked: () => onFoot ? lastVehiclePose : null, sweep: (x, z, r) => propsApi.sweep?.(x, z, r) || 0, clearVehicles: (x, z, r, loose) => propsApi.clearVehicles?.(x, z, r, loose) || null, fixed: (x, z, r) => !!propsApi.fixedWithin?.(x, z, r), solid: (x,z,r) => !!propsApi.solidWithin?.(x,z,r), traffic, game });
 if (window.game) window.game.sfida = sfida;
 game.inSfida = () => !!sfida?.active();   // the call cards wait while a Sciarra is open (src/jobs/mission-director.js)
 if (params.has('sfida')) {   // ?sfida=picciottu[&sfidaat=x,z,deg]: a Sfida in a fixed test ring, on the lawn of Piazza Magione unless sfidaat says where (x, z from proj) and which way the fighters face (degrees)

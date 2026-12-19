@@ -529,6 +529,8 @@ html.touch .hz-gauges #speed small, html.touch .hz-gauges #pd-wallet small { fon
 html.touch #hud .hz-gauges .nosbar-l { font-size: 9px; }
 html.touch #speed { font-size: 22px; }
 html.touch #speed small { font-size: 9px; }
+html.pd-foot #hud .hz-gauges :is(#speed,.nosbar) { display:none }
+html.pd-foot #hud .hz-gauges { padding:6px 18px }
 html.touch #hud .nosbar { width: 84px; }
 /* the HUD is not in the scaled layer: on a touch screen each zone is drawn at --tk (src/core/viewport.js TOUCH_K), from the corner or edge it is pinned to */
 html.touch #hud .hz { scale: var(--tk, 1); }

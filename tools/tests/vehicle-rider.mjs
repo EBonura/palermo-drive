@@ -68,6 +68,7 @@ try{
         car.x=car.z=0; car.vx=action==='bail'?35:0;
         car.onFoot=action==='enter';
         if(!driver.start(action,side*1.63,0,z,0))throw Error('missing '+action+' '+(id||rig.type));
+        if(env.vehicle.camState.doorForward!==(action==='enter' && z>2 ? z : 0))throw Error('cab view '+action);
         car.onFoot=!car.onFoot;
         if(car.onFoot){car.x=side*1.63;car.z=z;sprite.position.set(car.x,0,z);}
         for(let j=0;j<55 && driver.busy();j++){
@@ -100,7 +101,8 @@ try{
           if(!rider.skeleton.bones.every(b=>b.matrixWorld.elements.every(Number.isFinite)))
             throw Error('invalid '+action+' '+(id||rig.type));
         }
-        if(driver.busy()||car.boarding)throw Error('stuck '+action);
+        if(driver.busy()||car.boarding||env.vehicle.camState.doorForward||env.vehicle.camState.doorView)
+          throw Error('stuck '+action);
       }
       if((body||rig.root).getObjectByName('Boarding door'))throw Error('Door leaked');
       if(body)env.scene.remove(body);

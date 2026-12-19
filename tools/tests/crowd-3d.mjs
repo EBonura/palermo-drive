@@ -48,7 +48,9 @@ try {
     await page.evaluate(punch=>{
       const p=__peds,i=slot();
       if(i<0 || i>=p.N.n) throw Error('Lost walker');
-      p.knock(i,.5,.866,punch);
+      const vx=game.car.vx;
+      if (!punch) game.car.vx=10; // Reproduce a real collision rather than an impact with a stationary car.
+      try { p.knock(i,.5,.866,punch); } finally { game.car.vx=vx; }
     },slap);
     for (const [state,tag] of [[4,'flight'],[5,'landed'],[6,'rise'],[0,'comeback']]) {
       await page.waitForFunction(st=>{
