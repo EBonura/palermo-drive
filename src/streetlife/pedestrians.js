@@ -27,7 +27,9 @@ import { fitRaceFan } from './race-verge.js';
 // - Clothing by place: WEAR below says how an area kind dresses (swimwear on the sand, summer clothes in the streets, jackets at the Teatro Massimo, rosanero shirts round the Barbera);
 //   PROFILES name their kind, and a district, a PLACES circle or the sand next to the sea (beaches, found from the tiles' sand polygons) picks the profile.
 // - Beaches: bathers wade, swim and chat in the shallows, sunbathers sit on towels on the sand (section "the beaches"). They share the crowd's sprite draw, and by day only.
-import { FLEW, placeLine } from './shouts.js';
+import { createCrowd3D } from './crowd3d.js';
+import { createCrowdProps } from './crowd3d-props.js';
+import { COMEBACK, FLEW, placeLine } from './shouts.js';
 import { talkLine, talkKind } from './street-talk.js';   // what people say when you stop next to them (placeholder lines, the owner reviews them)
 import * as THREE from 'three';
 import { peranni } from './peranni-layout.js';
@@ -82,6 +84,12 @@ export function createPedestrians(env) {
   let quality = QUALITY;
   if (params.has('peds')) quality = { cap: Math.max(0, +params.get('peds') | 0), R: quality.R };
   const CAP = 1000;
+  // One shared actor batch, also used by passengers, scripted events and
+  // swimmers. Keep the billboard path during loading and for comparisons.
+  const crowd = !world || params.get('crowd') === '2d' || quality.cap <= 0 ? null : createCrowd3D(scene, 3072);
+  const accessories = crowd && createCrowdProps(scene);
+  const is3D = () => !!crowd?.ready;
+  const extras = new Set();
   const stats = { ms: 0, avgMs: 0, maxMs: 0, count: 0, target: 0, tileMs: 0, tiles: 0, workerBlocks: 0 };
   if (!world) return { update() {}, draw() {}, collidePlayer() {}, stats, strikeNearest: () => null, strikeAround: () => 0, recruit: () => [], nearestPerson: () => null, fling: () => false, puppet: () => null, spawnScripted: () => -1, spawnCrowd: () => [], removeCrowd() {}, crowdFamilies: () => [], walkTo() {}, face() {}, attachTo() {}, detach() {}, remove() {}, spawnRider: () => -1, spawnDancer: () => -1, dance() {}, setSolids() {}, walkAt: () => 0, info: () => null, setBounce() {}, near: () => 0, onKnock() {}, night: () => ({ night: false, k: 0, hour: null }) };
 
@@ -790,11 +798,14 @@ export function createPedestrians(env) {
   }
   const UID = F(CAP), DIR = U(CAP); let uidN = 0;   // UID: who is in this slot (slots are swapped as people leave); DIR: the side drawn last, plus one (0: none yet)
   // where this person is, wherever their slot has moved to: for a speech bubble that follows them
-  const follow = i => { const who = UID[i], at = { x: X[i], y: Y[i] + 1.9, z: Z[i] }; let k = i; return () => { if (k >= N.n || UID[k] !== who) for (k = 0; k < N.n && UID[k] !== who; k++); if (k < N.n) { at.x = X[k]; at.y = Y[k] + 1.9; at.z = Z[k]; } return at; }; };
+  const follow = i => { const who = UID[i], at = { x: X[i], y: Y[i] + 1.9, z: Z[i] }; let k = i; return () => { if (k >= N.n || UID[k] !== who) for (k = 0; k < N.n && UID[k] !== who; k++); if (k < N.n) { at.x = X[k]; at.y = Y[k] + HOP[k] + 1.9; at.z = Z[k]; } return at; }; };
   const ACT = U(CAP), GKND = U(CAP), POSEF = U(CAP), GX = F(CAP), GZ = F(CAP), FX = F(CAP), FZ = F(CAP), GT = F(CAP);   // the street's day: going to a spot (1) or at it (2), which kind, a pose held there, where to stand, what to face, seconds to get there   // the street's mind (below): a reaction, its seconds left, what it is to, whether they were walking and where; bump and look cooldowns
   const DYE = U(CAP), outfit = makeWardrobe(VARIANTS, atlas.farDone, VAR, DYE, X, Z, LPC);
   const streetIds = new Uint32Array(CAP), streetPaths = new Array(CAP), streetSlots = new Map();
-  const copyArrs = [streetIds, UID, DYE, DIR, X, Z, Y, TH, THT, NUDGE, V, V0, PH, AGE, VX, VZ, VY, HOP, ROLL, RD, TMR, STEER, TRAV, NEXTT, SHT, SHC, BRI, SIZE, REACT, WAITT, TFLY, SLAPPED, ST, VAR, ZN, CLS, TICK, NEARF, MIR, LEAVE, BUS, ACC, RX, RXT, RXX, RXZ, RXW, RXH, BMP, EYC, ACT, GKND, POSEF, GX, GZ, FX, FZ, GT];
+  // Negative from local launch to landing, positive during the retort. A
+  // witnessed or restored hit must never blame the player watching it.
+  const comeback = F(CAP);
+  const copyArrs = [comeback, streetIds, UID, DYE, DIR, X, Z, Y, TH, THT, NUDGE, V, V0, PH, AGE, VX, VZ, VY, HOP, ROLL, RD, TMR, STEER, TRAV, NEXTT, SHT, SHC, BRI, SIZE, REACT, WAITT, TFLY, SLAPPED, ST, VAR, ZN, CLS, TICK, NEARF, MIR, LEAVE, BUS, ACC, RX, RXT, RXX, RXZ, RXW, RXH, BMP, EYC, ACT, GKND, POSEF, GX, GZ, FX, FZ, GT];
   // ======================================================================== level of detail
   // The near atlas has three texels per design unit; it only helps when a near texel covers about a screen pixel or more, so the people close enough for that
   // (this depends on the screen: a phone at 1.25 pixel ratio gets about 8 m, a desktop at 1.5 about 17 m) ask for a near slot of their cast entry, and use it once built.
@@ -808,7 +819,7 @@ export function createPedestrians(env) {
     const m = dir === 3 ? 4096 : 0, c6 = dir === 3 ? 2 : dir; let cid = c6 * POSES + pose;
     if (!atlas.farDone[v]) { atlas.prioritise(v); if (rendererRef) atlas.buildNow(rendererRef, v); }
     lodNear = false;
-    if (hasNear) {
+    if (hasNear && !is3D()) {
       const tp = lodK * size / dist;
       if (tp >= (prevNear ? NEAR_OUT : NEAR_IN)) {
         if (lodSee && tp >= NEAR_IN * 0.95 && atlas.farDone[v]) atlas.want(v, dist);
@@ -1042,7 +1053,7 @@ export function createPedestrians(env) {
     X[i] = x; Z[i] = z; Y[i] = groundY(x, z) + (raisedMask(x, z) ? CURB : 0); VAR[i] = look; ZN[i] = zn; CLS[i] = cl; LEAVE[i] = -1; MIR[i] = 0;
     TH[i] = atIdle ? face : bestHeading(x, z, Math.random() * TAU, [0, 0.4, -0.4, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, 3.1], 8, GP[zn]);
     THT[i] = TH[i]; NUDGE[i] = 0; V[i] = 0; V0[i] = (v.speed || 1.1) * rand(0.85, 1.15); PH[i] = Math.random(); AGE[i] = !started || jumpedNow ? 5 : 0;
-    VX[i] = VZ[i] = VY[i] = HOP[i] = ROLL[i] = 0; RD[i] = 1; SLAPPED[i] = 0; RX[i] = 0; RXT[i] = 0; BMP[i] = 0; ACT[i] = 0; POSEF[i] = 0; GT[i] = rand(2, 16); EYC[i] = rand(0, 4); TMR[i] = atIdle ? tmr : 0; STEER[i] = Math.random() * 0.1; TRAV[i] = 0; NEXTT[i] = rand(10, 35);
+    VX[i] = VZ[i] = VY[i] = HOP[i] = ROLL[i] = 0; RD[i] = 1; comeback[i] = SLAPPED[i] = 0; RX[i] = 0; RXT[i] = 0; BMP[i] = 0; ACT[i] = 0; POSEF[i] = 0; GT[i] = rand(2, 16); EYC[i] = rand(0, 4); TMR[i] = atIdle ? tmr : 0; STEER[i] = Math.random() * 0.1; TRAV[i] = 0; NEXTT[i] = rand(10, 35);
     SHC[i] = SHT[i] = inSun(x, z); BRI[i] = rand(0.92, 1.08); SIZE[i] = rand(0.96, 1.04); REACT[i] = -1; WAITT[i] = 0; TFLY[i] = 0;
     ST[i] = atIdle ? IDLE : WALK; TICK[i] = (Math.random() * 5) | 0; ACC[i] = Math.random() * 0.1;
     if (!atIdle) V[i] = V0[i];
@@ -1144,7 +1155,6 @@ export function createPedestrians(env) {
   }
   // back on their feet after your slap: by the quarter's temper (src/city/danger.js streetOdds) they come back at you (the runway to a Sciarra), run off shouting, and the
   // faint-hearted near them with them, or give you a look and an insult. The elderly and the children never come back; in a quiet quarter almost everybody runs.
-  const HELP = [['Ajutu! Un pazzu!', 'Help! A madman!'], ['Lassàtimi stari!', 'Leave me alone!'], ['Chiamati a pulizzìa!', 'Call the police!']];   // DRAFTS for the owner
   function afterSlap(i) {
     SLAPPED[i] = 0; const v = VAR[i], u = Math.random();
     if (!car.onFoot || CALM[v]) return;
@@ -1152,14 +1162,13 @@ export function createPedestrians(env) {
     if (!meek && u < o.back && hyp2(car.x - X[i], car.z - Z[i]) < 16 && grudge(i, 'slap')) return;
     if (meek || u < o.back + o.run) {
       react(i, R_FLEE, car.x, car.z, rand(6, 9)); V0[i] = rand(4.2, 5);
-      const l = HELP[(Math.random() * HELP.length) | 0]; yell(i, l[document.documentElement.lang === 'en' ? 1 : 0]);
       for (let j = 0, n = 0; j < N.n && n < 3; j++) {   // and a few of the faint-hearted round them go with them
         if (j === i || ST[j] >= DODGE || RX[j] === R_FLEE || CALM[VAR[j]] || BOLD[VAR[j]] > 0.5 || hyp2(X[j] - X[i], Z[j] - Z[i]) > 7 || Math.random() > o.run) continue;
         react(j, R_FLEE, car.x, car.z, rand(4, 7)); n++;
       }
       return;
     }
-    react(i, R_EYE, car.x, car.z, rand(1.5, 2.5)); yell(i);
+    react(i, R_EYE, car.x, car.z, rand(1.5, 2.5));
   }
   // every quarter second on foot: someone within 6 m who has you in front of them may look at you for a moment; a kid may tag along behind you (phase 3);
   // stand still next to someone and they turn to you, and in a market a vendor calls out their wares
@@ -1550,7 +1559,11 @@ export function createPedestrians(env) {
       const u = clamp((c.t - 0.3) / 0.6, 0, 1), tip = c.keep ? 0 : u * u * (3 - 2 * u) * 1.15 * c.rd;     // tips over after the rider bolts
       pos[i * 3] = c.x; pos[i * 3 + 1] = c.y; pos[i * 3 + 2] = c.z;
       lodPick(CHAIRV, dir, hyp2(c.vx, c.vz) > 0.15 ? (Math.floor((c.ph % 1) * 4) & 3) + 1 : 0, dist, 1, false); A[i * 4] = lodX; A[i * 4 + 1] = lodY; A[i * 4 + 2] = 1; A[i * 4 + 3] = tip;
-      B[i * 4] = clamp((fadeStart - dist) / 16, 0, 1); B[i * 4 + 1] = c.sh; B[i * 4 + 2] = 1; B[i * 4 + 3] = 0;
+      B[i * 4] = clamp((fadeStart - dist) / 16, 0, 1);
+      if (is3D()) {
+        accessories.add(c.x, c.y, c.z, c.th, 1, 'chair_empty', c.ph, B[i * 4], tip);
+      }
+      B[i * 4 + 1] = c.sh; B[i * 4 + 2] = 1; B[i * 4 + 3] = 0;
     }
     return k;
   }
@@ -1622,6 +1635,7 @@ export function createPedestrians(env) {
       const b=bathers.find(w=>w.id===id);
       if (!b || b.st>=2 || (b.x-x)**2+(b.z-z)**2>900) return false;
       replayBather(b,vx,vz,vy);
+      b.comeback = 0;
       if (b.water) splash(b.x,b.z,1.6);
       for(let j=launchTicks(b,age);j>0 && b.st===2;j--) shoreStep(b,1/60);
       return true;
@@ -1633,7 +1647,7 @@ export function createPedestrians(env) {
       return true;
     }
     if (vy<4) return false;
-    ST[i]=FLY; TMR[i]=0; SLAPPED[i]=0; ACT[i]=0; POSEF[i]=0;
+    ST[i]=FLY; TMR[i]=0; comeback[i]=SLAPPED[i]=0; ACT[i]=0; POSEF[i]=0;
     VX[i]=vx; VZ[i]=vz; VY[i]=vy; TFLY[i]=vy/6;
     RD[i]=id&1 ? 1 : -1; ROLL[i]=0; HOP[i]=.05; V[i]=0;
     stimulus('crash',X[i],Z[i],18,i);
@@ -1652,7 +1666,7 @@ export function createPedestrians(env) {
        (X[i]-x)**2+(Z[i]-z)**2>15**2 || !cell(x,z))return false;
     X[i]=x;Z[i]=z;ST[i]=LIE;TMR[i]=ttl;RD[i]=id&1?1:-1;
     ROLL[i]=RD[i]*Math.PI/2;
-    HOP[i]=V[i]=VX[i]=VZ[i]=VY[i]=ACC[i]=POSEF[i]=SLAPPED[i]=0;
+    HOP[i]=V[i]=VX[i]=VZ[i]=VY[i]=ACC[i]=POSEF[i]=comeback[i]=SLAPPED[i]=0;
     return true;
   }
   const knockCbs = [];
@@ -1673,6 +1687,9 @@ export function createPedestrians(env) {
     VX[i] = punch ? nx * reach : car.vx * 0.9 + nx * 3; VZ[i] = punch ? nz * reach : car.vz * 0.9 + nz * 3; VY[i] = vy; TFLY[i] = 2 * vy / 12;
     RD[i] = punch ? (Math.random() < 0.5 ? 1 : -1) : (car.vx * nz - car.vz * nx) >= 0 ? 1 : -1; ROLL[i] = 0; HOP[i] = 0.05; V[i] = 0;
     SLAPPED[i] = punch ? 1 : 0;
+    comeback[i] = -1;
+    LEAVE[i] = -1;
+    RX[i] = ACT[i] = POSEF[i] = 0;
     if (sharing && streetIds[i]) {
       streetPaths[i].airRemainder=0; streetPaths[i].airAt=performance.now();
       ACT[i]=POSEF[i]=ACC[i]=0;
@@ -1778,7 +1795,7 @@ export function createPedestrians(env) {
       const nw = nightCrowd ? VWN : VW, nsum = nightCrowd ? VWNsum : VWsum, ow = nightCrowd ? VW : VWN, osum = nightCrowd ? VWsum : VWNsum;
       for (let k = 0, left = 6; k < 10 && left > 0 && N.n > 0; k++) {
         const i = purgeAt = (purgeAt + 1) % N.n, vi = VAR[i];
-        if (LEAVE[i] >= 0 || vi === HEALV || vi === CHAIRV || MIR[i] > 0) continue;
+        if (ST[i] >= FLY || LEAVE[i] >= 0 || vi === HEALV || vi === CHAIRV || MIR[i] > 0) continue;
         const zn = ZN[i], oldShare = ow[zn][vi] / osum[zn], newShare = nw[zn][vi] / nsum[zn];
         if (oldShare > 0 && newShare >= oldShare) continue;
         if (oldShare > 0 && Math.random() < newShare / oldShare) continue;
@@ -1796,7 +1813,7 @@ export function createPedestrians(env) {
       if ((tries & 7) === 0 && performance.now() - ts > budget) break;
     }
     // slowly thin out when there are far too many (e.g. after the crowd density dropped)
-    if (N.n > targetN * 1.25 + 6) { let far = -1, fd = 0; for (let i = 0; i < N.n; i++) { const d = hyp2(X[i] - cx, Z[i] - cz); if (d > fd) { fd = d; far = i; } } if (far >= 0 && fd > R * 0.7) AGE[far] = -999; }
+    if (N.n > targetN * 1.25 + 6) { let far = -1, fd = 0; for (let i = 0; i < N.n; i++) { const d = hyp2(X[i] - cx, Z[i] - cz); if (ST[i] < FLY && d > fd) { fd = d; far = i; } } if (far >= 0 && fd > R * 0.7) AGE[far] = -999; }
     }
     started = true;
 
@@ -1829,6 +1846,7 @@ export function createPedestrians(env) {
       const dti = Math.min(ACC[i], 0.25); ACC[i] = 0;
       const hx = X[i], hz = Z[i];   // where the spatial hash has this one
       if (RX[i] && (RXT[i] -= dti) <= 0) { calmDown(i); st = ST[i]; }
+      if (comeback[i] > 0) comeback[i] = Math.max(0, comeback[i] - dti);
       if (BMP[i] > 0) BMP[i] -= dti; if (EYC[i] > 0) EYC[i] -= dti;
       if (MIR[i] > 0) { MIR[i] -= dti; HOP[i] = MIR[i] > 0 ? 0.1 * Math.abs(Math.sin(MIR[i] * 9)) : 0; if (MIR[i] <= 0) seatAgain(i); }
       // Glances, panic and dodges are local to the encounter. Do not let
@@ -1919,7 +1937,18 @@ export function createPedestrians(env) {
       } else if (st === GETUP) {
         TMR[i] += dti; const u = Math.min(1, TMR[i] / 0.45);
         ROLL[i] = RD[i] * Math.PI / 2 * (1 - u * u); HOP[i] = 0.25 * Math.sin(u * Math.PI);
-        if (u >= 1) { ST[i] = WALK; ROLL[i] = 0; HOP[i] = 0; REACT[i] = -1; THT[i] = TH[i] = rand(0, TAU); V0[i] = (VARIANTS[VAR[i]].speed || 1.1) * 1.15; V[i] = 0; STEER[i] = 0; } if (u >= 1 && SLAPPED[i]) afterSlap(i);
+        if (u >= 1) {
+          ST[i] = WALK; ROLL[i] = HOP[i] = V[i] = STEER[i] = 0; REACT[i] = -1;
+          THT[i] = TH[i] = rand(0, TAU); V0[i] = (VARIANTS[VAR[i]].speed || 1.1) * 1.15;
+          if (comeback[i] < 0) {
+            comeback[i] = 1.15;
+            env.shout?.(X[i], Y[i] + 1.9, Z[i], COMEBACK(), follow(i), { comeback: true });
+            // Shared walkers resume their authoritative route immediately.
+            // The raised fist and glance are visual, no new relay event.
+            if (!streetIds[i]) react(i, R_EYE, car.x, car.z, comeback[i]);
+          }
+          if (SLAPPED[i]) afterSlap(i);
+        }
       }
 
       // ground height, eased so stepping onto a curb isn't a pop. Every other frame is plenty for the height (tile-aware groundY is the dearest call here), and someone standing still only looks now and then, for a tile that comes in under them
@@ -1945,9 +1974,36 @@ export function createPedestrians(env) {
   }
 
   // The instance buffers, written after the camera has moved for this frame (main.js), also while the game is paused (the camera can go on moving then: the menu's turntable). Only who is in the wedge gets an instance.
+  function actor(x, y, z, th, size, v, motion, phase, fade, tilt, id, sun, light) {
+    if (v.pair) {
+      const dx = Math.cos(th) * .33 * size, dz = Math.sin(th) * .33 * size;
+      crowd.add(x - dx, y, z + dz, th, size, 'nightboy', motion, phase, fade, tilt, id, sun, light);
+      return crowd.add(x + dx, y, z - dz, th, size, 'nightgirl', motion, phase + .17, fade, -tilt, id, sun, light);
+    }
+    if (v.chair || v.stroller || v.dog) {
+      if (v.chair) motion = 'seated';
+      // Only the walker goes flying, never the dog or the pram.
+      if (!tilt) accessories.add(x, y, z, th, size, v.id, phase, fade);
+    }
+    return crowd.add(x, y, z, th, size, v.id, motion, phase, fade, tilt, id, sun, light);
+  }
+
   function draw(cam) {
-    if (quality.cap <= 0) return;
     cam = cam || camera; cam.updateMatrixWorld(); viewWedge(cam);
+    const solid = is3D();
+    if (solid) {
+      // Keep the existing projected shadows & water ripples. The meshes
+      // carrying the billboard colours no longer need a render pass.
+      sprites.visible = sSprites.visible = false;
+      crowd.begin(nightK, cam);
+      accessories.begin(nightK);
+      drawCast();
+      for (const extra of extras) extra();
+    }
+    if (quality.cap <= 0) {
+      if (solid) { crowd.end(); accessories.end(); }
+      return;
+    }
     const R = quality.R;
     // write the instance buffers
     const pos = aPos.array, A = aA.array, B = aB.array, n = N.n;
@@ -1979,11 +2035,24 @@ export function createPedestrians(env) {
       lodPick(VAR[i], dir, pose, dist, SIZE[i], NEARF[i]); NEARF[i] = lodNear;
       A[w * 4] = lodX; A[w * 4 + 1] = lodY; A[w * 4 + 2] = SLAPPED[i] && st === FLY ? SIZE[i] * (1.35 + 0.35 * Math.max(0, 1 - TMR[i] * 3)) : SIZE[i]; A[w * 4 + 3] = ROLL[i];
       const fade = clamp((fadeStart - dist) / 16, 0, 1) * clamp(AGE[i] / 0.8, 0, 1) * (LEAVE[i] >= 0 ? Math.max(0, LEAVE[i]) : 1);
+      if (solid) {
+        const retort = comeback[i] > 0;
+        const motion = st === FLY ? (TMR[i] >= TFLY[i] ? 'down' : 'air') : st === LIE ? 'down' : st === GETUP ? 'rise'
+          : retort ? 'curse' : RX[i] === R_COWER ? 'cower'
+          : pose === POSE_SIT || pose === POSE_SIT_SIP ? (GKND[i] === SPOTK.bench ? 'seated' : 'floor')
+          : st === DODGE || V[i] > 2.25 ? 'run' : V[i] >= .12 ? 'walk' : pose === 5 ? 'curse' : 'idle';
+        const phase = retort ? 1 - comeback[i] / 1.15 : st === GETUP ? TMR[i] / .45
+          : V[i] >= .12 ? PH[i] : lodClock * .48 + (UID[i] % 31) / 31;
+        const th = retort ? Math.atan2(car.x - x, car.z - z) : TH[i];
+        actor(x, Y[i] + HOP[i], z, th, A[w * 4 + 2], VARIANTS[VAR[i]], motion, phase,
+          fade, ROLL[i], streetIds[i] || UID[i], SHC[i], BRI[i]);
+      }
       B[w * 4] = fade; B[w * 4 + 1] = SHC[i] * (1 - nightK); B[w * 4 + 2] = BRI[i]; B[w * 4 + 3] = -DYE[i] / 32;   // iB.w every frame: the slots shift as people come and go, and one a bather had last frame would sink this one to the neck (and clip it)
       w++;
     }
     const nc = writeChairs(w, cpx, cpz, fadeStart), nb = writeBeach(w + nc, cpx, cpz, fadeStart), all = w + nc + nb;
     // only the part in use goes to the GPU
+    if (solid) { crowd.end(); accessories.end(); }
     uploadPeople(aPos, aA, aB, all);
     sprites.geometry.instanceCount = shadows.geometry.instanceCount = all;
   }
@@ -2131,13 +2200,14 @@ export function createPedestrians(env) {
     const id = spawnScripted(who, x, z, true); if (id < 0) return id;
     const c = scripted.get(id); c.size = 0.97 + (fixed ? roll(stableId,16) : Math.random()) * 0.06; c.att = fn; c.state = 'ride'; return id;
   }
-  // The people in the traffic's cars (src/traffic/traffic.js writeInstances): the crowd's own sprites, never a model. They are no puppets: nothing is kept for them and nothing
-  // steps them. Each frame the traffic, where it writes a car's matrix, calls occupant() for each person aboard a car near the camera, and that writes one more
+  // The people in traffic's cars share the crowd renderer. No independent simulation
+  // steps them. Each frame the traffic calls occupant() once per nearby passenger and writes one more
   // instance after the scripted ones into the same buffers: the same mesh, material, atlas and draw call (no shadow: they sit inside). The legs are hidden like any
-  // seated passenger's (iB.w) and the car's own body covers the rest up to the windows; the glass lets them through (src/vehicles/cabin.js).
+  // seated passenger's (iB.w) in the fallback; the 3D batch uses the hip anchor directly.
   //   occupantsBegin(cam); occupant(who, x, hipY, z, th, fade, law) ...; occupantsEnd()      who: any whole number, the same every frame for the same person; law: an officer
   const OCC_SIZE = 0.62, OCC_BRIGHT = 0.62, OCC_SUN = 0.35;   // three fifths of the crowd's size, whose heads are big, to fit under a car's roof (the carriages' passengers are 0.84), and in the shade of the roof behind tinted glass
   let sK = 0, occN = 0, occCast = null, occX = 0, occY = 0, occZ = 0;
+  const occupants = Array.from({ length: OC }, () => ({}));
   function occupantsBegin(cam) {
     occN = 0; occX = cam.position.x; occY = cam.position.y; occZ = cam.position.z;
     if (!occCast) { occCast = []; for (let i = 0; i < VARIANTS.length; i++) { const v = VARIANTS[i]; if (v.w[1] > 0 && !v.pair && !v.dog && !v.chair && !v.stroller && !v.run && !v.bare && !(v.h < 1.5) && !(v.hat && (v.hat.type === 'straw' || v.hat.type === 'helmet')) && i !== WCV && i !== HEALV && i !== CHAIRV) occCast.push(i); } if (!occCast.length) occCast.push(0); }   // ordinary people of the streets by day, one to a sprite
@@ -2147,11 +2217,18 @@ export function createPedestrians(env) {
   function occupant(who, x, hipY, z, th, fade, law) {
     if (occN >= OC) return;
     let vi = law && LAWV >= 0 ? LAWV : occCast[who % occCast.length];
-    if (!atlas.farDone[vi]) { atlas.prioritise(vi); if (vi === LAWV) return; vi = occCast[(who >>> 4) % occCast.length]; if (!atlas.farDone[vi]) return; }   // not drawn into the atlas yet (the first seconds): somebody else, or the seat is empty for now
+    if (!is3D() && !atlas.farDone[vi]) { atlas.prioritise(vi); if (vi === LAWV) return; vi = occCast[(who >>> 4) % occCast.length]; if (!atlas.farDone[vi]) return; }   // not drawn into the atlas yet (the first seconds): somebody else, or the seat is empty for now
     const dx = occX - x, dz = occZ - z, up = occY - hipY;
     if (up > 0 && up * up > 6 * (dx * dx + dz * dz)) return;   // seen from almost straight above (steeper than 68 degrees) nobody shows under the roof, and a sprite on edge is a line of stray texels through it
     const i = sK + occN++, dist = hyp2(dx, dz) || 1, wx = Math.sin(th), wz = Math.cos(th), s = (wx * dx + wz * dz) / dist, cc = (wx * dz - wz * dx) / dist;
     const leg = LPC ? LPC_HIP + 1 : (VARIANTS[vi].leg || 19) * LK, sp = sPos.array, sa = sA.array, sb = sB.array;
+    if (is3D()) {
+      const o = occupants[occN - 1];
+      o.v = vi; o.th = th; o.y = hipY; o.id = who;
+      sp[i * 3] = x; sp[i * 3 + 1] = hipY; sp[i * 3 + 2] = z;
+      sb[i * 4] = fade;
+      return;
+    }
     lodSee = false; lodPick(vi, Math.abs(s) >= Math.abs(cc) ? (s > 0 ? 0 : 1) : (cc > 0 ? 3 : 2), 0, dist, OCC_SIZE, false);
     sp[i * 3] = x; sp[i * 3 + 1] = hipY - (leg - 1) * PX * OCC_SIZE; sp[i * 3 + 2] = z;
     sa[i * 4] = lodX; sa[i * 4 + 1] = lodY; sa[i * 4 + 2] = OCC_SIZE; sa[i * 4 + 3] = 0;
@@ -2159,7 +2236,7 @@ export function createPedestrians(env) {
   }
   function occupantsEnd() {
     const n = sK + occN, g = sSprites.geometry;
-    if (occN) uploadScripted(sK, n);
+    if (occN && !is3D()) uploadScripted(sK, n);
     if (g.instanceCount !== n) g.instanceCount = n;
     sShow(n > 0, sOnB);
   }
@@ -2368,6 +2445,30 @@ export function createPedestrians(env) {
     }
     roadsideFans=people;
   }
+  // Read the same snapshots for the main camera and the rear-view mirrors.
+  function drawCast() {
+    const pos = sPos.array, a = sA.array, b = sB.array;
+    const n = sSprites.geometry.instanceCount;
+    for (let i = 0; i < n; i++) {
+      const seat = i >= sK, c = seat ? occupants[i - sK] : scriptOrder[i];
+      const x = pos[i*3], y = pos[i*3+1], z = pos[i*3+2], j = i*4;
+      if (!inWedge(x,y,z)) continue;
+      if (seat) {
+        crowd.add(x,c.y,z,c.th,OCC_SIZE,VARIANTS[c.v].id,'rider',0,b[j],0,c.id,OCC_SUN,OCC_BRIGHT);
+        continue;
+      }
+      const tilt = a[j+3], seated = c.att && c.seated;
+      const walk = c.state === 'walk', running = walk ? c.speed > 2.25 : c.pose >= 1 && c.pose <= 4;
+      const motion = seated || (c.rider && !c.standingRide) ? 'rider' : c.rider ? 'hold' : c.recovery != null ? 'rise' : c.cursing ? 'curse'
+        : Math.abs(tilt) > 1.4 && c.lift < .05 ? 'down' : Math.abs(tilt) > .35 ? 'air'
+        : c.sit ? 'seated' : c.dancer && c.pose >= 0 ? 'dance' : running ? 'run' : walk ? 'walk'
+        : c.pose === 5 || c.writer ? 'curse' : 'idle';
+      const phase = c.recovery ?? (walk ? c.ph : scriptClock * (running ? 2 : c.dancer ? 1.4 : .55) + (c.id || i) * .271);
+      const anchor = seated ? c.hipY + c.lift : motion === 'rider' ? y + .5 * c.size : y;
+      actor(x,anchor,z,c.th,c.size,VARIANTS[c.v],motion,phase,1,tilt,c.id || i,.8,1);
+    }
+  }
+
   function updateScripted(dt, cam) {
     dt = clamp(dt, 0, 0.05); scriptClock += dt;
     const cpx = cam.position.x, cpz = cam.position.z;
@@ -2383,6 +2484,7 @@ export function createPedestrians(env) {
       }
       if (c.att) {
         c.att(attOut);
+        if (c.rider) c.standingRide = attOut.standingRide;
         let ax = attOut.x, az = attOut.z, ay = attOut.y;
         if (c.from && c.blend > 0) { // hop from where it stood into the seat
           c.bt += dt; const u = Math.min(1, c.bt / c.blend), e = u * u * (3 - 2 * u);
@@ -2454,7 +2556,7 @@ export function createPedestrians(env) {
       c.nr = lodNear; sa[i * 4] = lodX; sa[i * 4 + 1] = lodY; sa[i * 4 + 2] = c.size; sa[i * 4 + 3] = c.roll;
       sb[i * 4] = 1; sb[i * 4 + 1] = 0.8 * (1 - nightK); sb[i * 4 + 2] = 1; sb[i * 4 + 3] = seatedNow ? (GROUND + leg - 1.3) / CELL_H : 0;
     }
-    if (k) uploadScripted(0, k);
+    if (k) uploadScripted(0, is3D() ? standing : k);
     sK = k; sSprites.geometry.instanceCount = k; sShadows.geometry.instanceCount = standing; sShow(k > 0, standing > 0);
   }
 
@@ -2545,7 +2647,7 @@ export function createPedestrians(env) {
   }
   function knockBather(b, nx, nz) {
     for (const f of knockCbs) { try { f(b.x, b.z, b.v); } catch (e) { /* listener failed: keep playing */ } }
-    sfx('bonk', 1); b.st = 2; b.tmr = 0; b.chat = false; if (b.water) splash(b.x, b.z, 1.6);
+    sfx('bonk', 1); b.leave = -1; b.comeback = -1; b.st = 2; b.tmr = 0; b.chat = false; if (b.water) splash(b.x, b.z, 1.6);
     env.shout?.(b.x, (b.water ? SEA_Y : b.y) + 1.9, b.z, Math.random() < 0.4 ? FLEW : undefined, () => ({ x: b.x, y: (b.water ? SEA_Y : b.y) + 1.9, z: b.z }));
     const sp = Math.min(hyp2(car.vx, car.vz), 22), vy = Math.min(12.5, Math.max(5.5, 4.5 + sp * 0.55));   // like the crowd: high, far and spinning, by the lapa's speed
     b.vx = car.vx * 0.9 + nx * 3; b.vz = car.vz * 0.9 + nz * 3; b.vy = vy; b.tf = 2 * vy / 12; b.rd = (car.vx * nz - car.vz * nx) >= 0 ? 1 : -1; b.roll = 0; b.hop = 0.05;
@@ -2643,8 +2745,14 @@ export function createPedestrians(env) {
     scatterCheck(dt);
     for (let i = bathers.length - 1; i >= 0; i--) {
       const b = bathers[i]; b.age += dt; b.bob += dt;
+      if (b.st >= 2 || b.comeback > 0) b.leave = -1;
+      if (b.comeback > 0) {
+        b.comeback -= dt;
+        if (b.comeback <= 0) { b.comeback = 0; if (!b.water) b.leave = 1; }
+      }
       if (b.leave >= 0 && (b.leave -= dt / 1.2) <= 0) { bathers.splice(i, 1); continue; }
       if (hyp2(b.x - cpx, b.z - cpz) > R + 14) { bathers.splice(i, 1); continue; }
+      if (b.st === 0 && b.comeback > 0) continue;
       if (b.st === 0) {
         if (b.id && !b.path && (b.x!==b.homeX || b.z!==b.homeZ)) {
           const dx=b.homeX-b.x, dz=b.homeZ-b.z, dist=Math.hypot(dx,dz), k=Math.min(1,dt*1.5/dist);
@@ -2696,7 +2804,13 @@ export function createPedestrians(env) {
         if (b.tmr <= 0) { b.st = 4; b.tmr = 0; }
       } else {                          // getting up: back to wading if it is in the water, otherwise it walks off the sand (fades)
         b.tmr += dt; const u = Math.min(1, b.tmr / 0.45); b.roll = b.rd * Math.PI / 2 * (1 - u * u); b.hop = 0.25 * Math.sin(u * Math.PI);
-        if (u >= 1) { b.st = 0; b.roll = 0; b.hop = 0; b.react = -1; b.kind = b.water ? 1 : 0; b.tt = b.th = Math.random() * TAU; b.depth = b.water ? 0.5 : 0; b.chk = 0; if (!b.water) b.leave = 1; }
+        if (u >= 1) { b.st = 0; b.roll = 0; b.hop = 0; b.react = -1; b.kind = b.water ? 1 : 0; b.tt = b.th = Math.random() * TAU; b.depth = b.water ? 0.5 : 0; b.chk = 0;
+          if (b.comeback < 0) {
+            b.comeback = 1.15;
+            b.th = b.tt = Math.atan2(car.x - b.x, car.z - b.z);
+            env.shout?.(b.x, (b.water ? SEA_Y - b.depth : b.y) + 1.9, b.z, COMEBACK(), null, { comeback: true });
+          } else if (!b.water) b.leave = 1;
+        }
       }
       if (b.kind === 3 && b.st === 0) b.hop = 0;
     }
@@ -2722,6 +2836,14 @@ export function createPedestrians(env) {
       lodPick(b.v, dir, pose, dist, b.size, b.nr); b.nr = lodNear;
       A[i * 4] = lodX; A[i * 4 + 1] = lodY; A[i * 4 + 2] = b.size; A[i * 4 + 3] = b.roll;
       const fade = clamp((fadeStart - dist) / 16, 0, 1) * clamp(b.age / 1, 0, 1) * (b.leave >= 0 ? Math.max(0, b.leave) : 1);
+      if (is3D()) {
+        const swimming = wet && b.kind === 2 && b.st === 0;
+        const motion = b.st === 2 ? (b.tmr >= b.tf ? 'down' : 'air') : b.st === 3 ? 'down' : b.st === 4 ? 'rise'
+          : b.comeback > 0 ? 'curse' : swimming ? 'swim' : b.kind === 3 ? 'floor' : b.kind ? 'walk' : 'idle';
+        const y = wet ? SEA_Y + (swimming ? lift - bob : -de) : b.y + lift;
+        crowd.add(b.x, y, b.z, b.th, b.size, VARIANTS[b.v].id, motion, swimming ? b.bob : b.ph,
+          fade, b.roll, b.id || b.v, wet ? .8 : .6);
+      }
       B[i * 4] = fade; B[i * 4 + 1] = (wet ? 0.8 : 0.6) * (1 - nightK); B[i * 4 + 2] = 1; B[i * 4 + 3] = wet ? -(10 + de) : 0;
     }
     for (const s of splashes) {
@@ -2750,7 +2872,7 @@ export function createPedestrians(env) {
   }
 
 
-  if (params.has('debug')) window.__peds = { streetIds, streetPaths, RX, ACT, LEAVE, streetTime:()=>streetTime, sharedDodges, stepDodgeChecks, setTime, stats, N, X, Z, ST, VAR, TH, TMR, ROLL, RD, HOP, V, cell, walkCell, wts, quality: () => quality, knock, zoneCode, densAt, distAt, PNAMES, VW, VWN, VARIANTS };
+  if (params.has('debug')) window.__peds = { crowd, UID, comeback, streetIds, streetPaths, RX, ACT, LEAVE, streetTime:()=>streetTime, sharedDodges, stepDodgeChecks, setTime, stats, N, X, Z, ST, VAR, TH, TMR, ROLL, RD, HOP, V, cell, walkCell, wts, quality: () => quality, knock, zoneCode, densAt, distAt, PNAMES, VW, VWN, VARIANTS };
   // someone on foot between rMin and rMax of (x, z), for a line from the street: { x, y, z } above the head, or null. Starts at a random person so it is not always the same one.
   function personNear(x, z, rMin, rMax) {
     if (!N.n) return null;
@@ -2770,17 +2892,29 @@ export function createPedestrians(env) {
     const mesh = new THREE.Mesh(g, spriteMat); mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.name = 'crowd_extra'; mesh.visible = false; scene.add(mesh);
     const cast = []; for (const id of ids) for (const vi of variantsOf(id)) cast.push(vi);
     const P = p.array, A = a.array, B = b.array;
+    const headings = F(n), variants = new Uint16Array(n), walking = U(n);
+    function drawExtra() {
+      mesh.visible = false;
+      if (!g.instanceCount) return;
+      for (let i = 0; i < g.instanceCount; i++) {
+        const j = i * 3;
+        if (inWedge(P[j], P[j+1], P[j+2])) crowd.add(P[j], P[j+1], P[j+2], headings[i], A[i*4+2],
+          VARIANTS[variants[i]].id, walking[i] ? 'walk' : 'idle', lodClock * .8 + i * .23, 1, 0, i, .6);
+      }
+    }
+    extras.add(drawExtra);
     return { n, cast,
       put(i, x, y, z, v, th, pose, size) {
         const dxc = camera.position.x - x, dzc = camera.position.z - z, dist = hyp2(dxc, dzc) || 1, wx = Math.sin(th), wz = Math.cos(th), tx = dxc / dist, tz = dzc / dist, s = wx * tx + wz * tz, c = wx * tz - wz * tx;
         lodSee = false; lodPick(v, Math.abs(s) >= Math.abs(c) ? (s > 0 ? 0 : 1) : (c > 0 ? 3 : 2), pose, dist, size, false);
         P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; A[i * 4] = lodX; A[i * 4 + 1] = lodY; A[i * 4 + 2] = size; A[i * 4 + 3] = 0;
+        headings[i] = th; variants[i] = v; walking[i] = pose > 0;
         B[i * 4] = 1; B[i * 4 + 1] = 0.6 * (1 - nightK); B[i * 4 + 2] = 1; B[i * 4 + 3] = 0;
       },
-      show(count) { g.instanceCount = count; mesh.visible = count > 0; uploadPeople(p, a, b, count); },
-      dispose() { scene.remove(mesh); g.dispose(); } };
+      show(count) { g.instanceCount = count; mesh.visible = count > 0 && !is3D(); if (mesh.visible) uploadPeople(p, a, b, count); },
+      dispose() { extras.delete(drawExtra); scene.remove(mesh); g.dispose(); } };
   }
-  const api = { restoreStreetLanding, applyStreetEvent, raceFans, personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, stats, spawnScripted, spawnWriter, spawnRider, occupantsBegin, occupant, occupantsEnd, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, stimulus, mind: () => { const rx = [0, 0, 0, 0, 0, 0, 0, 0], act = [0, 0, 0], at = {}; let bus = 0, board = 0, stop = null; for (let i = 0; i < N.n; i++) { rx[RX[i]]++; act[ACT[i]]++; if (ACT[i] === 2) at[GKND[i]] = (at[GKND[i]] || 0) + 1; if (BUS[i]) { bus++; stop = stop || { x: X[i], z: Z[i] }; } if (ACT[i] === 1 && GKND[i] === K_BOARD) board++; } return { n: N.n, rx, act, at, bus, board, stop, sit: POSEF.reduce((a, p, i) => a + (i < N.n && p ? 1 : 0), 0) }; }, recruit, nearestPerson, fling, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, sunAt: (x, z) => ({ hx: sunH[0], hz: sunH[1], len: Math.min(2.6, 1 / sunTan), sun: inSun(x, z) }), miracle, onKnock: f => { knockCbs.push(f); } };
+  const api = { is3D, restoreStreetLanding, applyStreetEvent, raceFans, personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, stats, spawnScripted, spawnWriter, spawnRider, occupantsBegin, occupant, occupantsEnd, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, stimulus, mind: () => { const rx = [0, 0, 0, 0, 0, 0, 0, 0], act = [0, 0, 0], at = {}; let bus = 0, board = 0, stop = null; for (let i = 0; i < N.n; i++) { rx[RX[i]]++; act[ACT[i]]++; if (ACT[i] === 2) at[GKND[i]] = (at[GKND[i]] || 0) + 1; if (BUS[i]) { bus++; stop = stop || { x: X[i], z: Z[i] }; } if (ACT[i] === 1 && GKND[i] === K_BOARD) board++; } return { n: N.n, rx, act, at, bus, board, stop, sit: POSEF.reduce((a, p, i) => a + (i < N.n && p ? 1 : 0), 0) }; }, recruit, nearestPerson, fling, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, sunAt: (x, z) => ({ hx: sunH[0], hz: sunH[1], len: Math.min(2.6, 1 / sunTan), sun: inSun(x, z) }), miracle, onKnock: f => { knockCbs.push(f); } };
   if (params.has('debug')) { window.__peds.beach = { bathers, splashes, beachAll, waterAt, nearBeach, sandDist, knockBather, k: () => beachK }; window.__peds.api = api; window.__peds.dbg = { sSprites, sPos, sA, sB, atlas, spriteMat, sprites, shadowMat, shadows, sShadows }; }
   env.traffic?.bindPedestrians?.(api);   // police, lookouts, the team bus and the double-parking quarrels (src/police/police.js, src/traffic/gags.js) use this API
   return api;

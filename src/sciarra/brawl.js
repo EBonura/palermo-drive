@@ -4,8 +4,27 @@
 // the quarter's hunt out, src/city/danger.js.)
 import { createSlap } from './slap.js';
 import { sfx } from '../audio/sfx.js';
+import { COMEBACK } from '../streetlife/shouts.js';
 
 const MAX = 4, RUN = 3.4, REACH = 1.35, WINDUP = 0.4, BETWEEN = 1.5, STUN = 0.9;
+
+// Both street grudges and defeated ring fighters get up, face the player,
+// say their piece once and only then turn to walk away.
+export function recoverFighter(c, roll, elapsed, car, shout) {
+  const rise = 0.45, u = Math.min(1, elapsed / rise);
+  c.recovery = u < 1 ? u : null;
+  c.roll = roll * (1 - u * u * (3 - 2 * u));
+  c.pose = -1;
+  if (u < 1) return false;
+  c.th = Math.atan2(car.x - c.x, car.z - c.z);
+  if (!c.cursing) {
+    c.cursing = true;
+    shout(c.x, c.y + 1.9, c.z, COMEBACK(), () => ({ x: c.x, y: c.y + 1.9, z: c.z }), { comeback: true });
+  }
+  if (elapsed < rise + 1.2) return false;
+  c.cursing = false;
+  return true;
+}
 
 export function createBrawl({ scene, camera, car, pedestrians, groundY, shout, cam }) {
   const list = [], hand = createSlap({ scene, camera });
@@ -56,18 +75,9 @@ export function createBrawl({ scene, camera, car, pedestrians, groundY, shout, c
     } else {
       if (f.air - dt < AIR) sfx('boing', 0.9);
       c.lift = 0; c.size = 1; c.roll = f.spin * Math.PI / 2;
-      if (f.air > AIR + LIE) { f.air = 0; c.roll = 0; if (f.out) knockedOut(f); }
+      if (f.air > AIR + LIE && recoverFighter(c, c.roll, f.air - AIR - LIE, car, shout)) leave(f);
     }
   }
-  // slapped: off they limp
-  function knockedOut(f) {
-    const i = list.indexOf(f); if (i >= 0) list.splice(i, 1);
-    if (swinger === f) { swinger = null; hand.cancel(); }
-    shout(f.c.x, groundY(f.c.x, f.c.z) + 1.9, f.c.z, document.documentElement.lang === 'en' ? 'Fine, fine, I am going!' : 'Bbonu, bbonu, mi nni vaju!');   // DRAFT for the owner
-    const id = f.id, a = Math.atan2(f.c.x - car.x, f.c.z - car.z); pedestrians.walkTo(id, f.c.x + Math.sin(a) * 25, f.c.z + Math.cos(a) * 25, 1.2, () => pedestrians.remove(id));
-    setTimeout(() => pedestrians.remove(id), 20000);
-  }
-
   function playerHit(f) {
     const dx = car.x - f.c.x, dz = car.z - f.c.z, d = Math.hypot(dx, dz) || 1;
     if (d > REACH + 0.7) return null;   // you got out of the way
@@ -87,7 +97,17 @@ export function createBrawl({ scene, camera, car, pedestrians, groundY, shout, c
     update(dt, onFoot) {
       if (stun > 0) stun -= dt;
       if (!list.length) return;
-      if (!onFoot) { clear(); return; }
+      if (!onFoot) {
+        // Getting back in the Lapa cancels pursuit, not an existing fall.
+        for (let i = list.length - 1; i >= 0; i--) {
+          const f = list[i];
+          if (f.out) fall(f, dt);
+          else { drop(f); list.splice(i, 1); }
+        }
+        if (swinger) { swinger = null; hand.cancel(); }
+        stun = 0;
+        return;
+      }
       next -= dt;
       for (const f of list) {
         const c = f.c;

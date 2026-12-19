@@ -5,7 +5,7 @@ import { remoteMeal, replayItem, replayTurn } from './pvp-food.js';
 import { allowed, eat, initFood, rate, alcohol, CODES, MEAL_MAX, FIGHT_ITEM_LIMIT, COFFEE_RATE, drinkPower, shieldHits } from './spisa-rules.js';
 // A Sciarra, the street fight (the owner's name for it, 6 Dec 2026; design: https://claude.ai/artifact/Bwr7ftL14HpgNgP6Q4WL1r; the code still says sfida): the rules (src/sciarra/sfida-rules.js)
 // on an ATB clock, in a ring that opens in the nearest open area when slapped people fight back (the more slaps, the more foes; cousins join in), dressed like a corner of the
-// street, with a cheering crowd, old-Final-Fantasy step-in attacks, timed taps, sprite effects and KOs; the beaten stay down with stars. Test link: ?sfida=picciottu (src/main.js); ?nosciarra turns the street trigger off.
+// street, with a cheering crowd, old-Final-Fantasy step-in attacks, timed taps, sprite effects and KOs; the beaten recover once the ring closes. Test link: ?sfida=picciottu (src/main.js); ?nosciarra turns the street trigger off.
 //   createSfida(env) -> { start(type, { x, z, a }), close(), active(), camOn(), camera(cam, dt, chase), lean(), lift(), debug(), update(dt) }
 //   env: { scene, camera, car, pedestrians, groundY, floorY (the walking surface: kerbs and raised beds included), shout, sfx, shake(k), swing(contact) -> bool (the player's own slap, src/sciarra/slap.js via main.js), game }
 // While one is open the player stands on their mark (main.js skips walkPhysics), the camera is ours, the street HUD steps aside (html.pd-sfida), and the opponent and the crowd are
@@ -15,6 +15,7 @@ import { makeTubo } from './tubo.js';
 import * as THREE from 'three';
 import { createSlap, handArt } from './slap.js';
 import { createCoop } from './coop.js';
+import { recoverFighter } from './brawl.js';
 import { T } from '../core/lang.js';
 import { nearAlbero } from '../landmarks/albero-falcone.js';
 import { rollOpponent, opponentGuide } from './opponent.js';
@@ -520,19 +521,25 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function updateFx(dt) {
     for (let i = fx.length - 1; i >= 0; i--) {
       const f = fx[i]; f.t += dt; const k = f.t / f.life;
-      if (k >= 1) { scene.remove(f.sp); f.sp.material.dispose(); fx.splice(i, 1); continue; }
+      if (k >= 1 || f.retired) { scene.remove(f.sp); f.sp.material.dispose(); fx.splice(i, 1); continue; }
       if (f.follow) { const w = f.follow, c = chest(w.side); _r.setFromMatrixColumn(camera.matrixWorld, 0); f.sp.position.set(c.x + _r.x * w.dx - S.nx * (w.far || 0), c.y + w.dy, c.z + _r.z * w.dx - S.nz * (w.far || 0)); if (w.flap) { const b = 0.55 + 0.45 * Math.abs(Math.sin(f.t * w.flap)); f.sp.scale.set(f.s0 * b * (w.dx < 0 ? -1 : 1), f.s0, 1); f.sp.material.rotation = (w.dx < 0 ? 1 : -1) * (0.5 - b) * 0.9; f.sp.material.opacity = k > 0.85 ? (1 - k) / 0.15 : 1; continue; } }
       else if (f.orbit) {
         const o = f.orbit, a = o.a + f.t * o.w;
-        let x = o.x, z = o.z;
-        if (o.head) {
+        let x = o.x, y = o.y, z = o.z;
+        if (o.body?.size && pedestrians.is3D?.()) {
+          // The 3D puppet falls along its heading, rotating about its hips.
+          const c = o.body, d = Math.sin(c.roll) * 0.70 * c.size;
+          x = c.x + Math.sin(c.th) * d;
+          z = c.z + Math.cos(c.th) * d;
+          y = c.y + 0.24 * c.size + 0.40;
+        } else if (o.head) {
           // Same horizontal billboard basis as pedestrians.js. The head rotates
           // around the feet as the camera circles a fallen fighter.
           const dx = camera.position.x - x, dz = camera.position.z - z, d = Math.hypot(dx, dz);
           x += d > 1e-4 ? o.head * dz / d : o.head;
           z -= d > 1e-4 ? o.head * dx / d : 0;
         }
-        f.sp.position.set(x + Math.cos(a) * o.r, o.y + Math.sin(f.t * 5 + o.a) * 0.05, z + Math.sin(a) * o.r);
+        f.sp.position.set(x + Math.cos(a) * o.r, y + Math.sin(f.t * 5 + o.a) * 0.05, z + Math.sin(a) * o.r);
       }
       else { f.vy -= f.g * dt; f.sp.position.x += f.vx * dt; f.sp.position.y += f.vy * dt; f.sp.position.z += f.vz * dt; }
       f.sp.scale.setScalar(f.s0 + (f.s1 - f.s0) * (f.lin ? k : Math.sqrt(k)));
@@ -1181,35 +1188,52 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       if (c) shout(c.x, c.y + 1.9, c.z, T(l[0], l[1]));
     }
   }
-  // the beaten stay where they fell, flat with stars going round their heads, until the player is far away or a few minutes pass (the owner: "like toons, no rematch")
+  // A knockout lasts until the ring closes. Recovery happens in the street, outside combat.
   const downed = [];   // [{ id, c, x, z, roll, stars: [fx], t }]
-  function koStars(p, head, life) {
+  function koStars(p, head, life, body = null) {
     const stars = [], y = floorY(p.x, p.z) + 0.53;
     for (let i = 0; i < 3; i++) {
       spawn(art().star, { x: p.x, y, z: p.z, s0: 0.28, s1: 0.28, life, add: false,
-        orbit: { x: p.x, y, z: p.z, head, r: 0.31, a: i * Math.PI * 2 / 3, w: 3.2 } });
+        orbit: { x: p.x, y, z: p.z, body, head, r: 0.31, a: i * Math.PI * 2 / 3, w: 3.2 } });
       stars.push(fx[fx.length - 1]);
     }
     return stars;
   }
   function layDown(foe, p, roll) {
-    const c = foe.c; if (!c) return;
-    // LPC head centre is ~37 pixels from the soles. The custom rival sheet
-    // turns about a higher pivot (rival-sprite.js).
+    const c = foe.c; if (!c || foe.done) return;
+    c.state = 'stand'; c.x = p.x; c.z = p.z; c.roll = roll; c.lift = 0; c.pose = 0;
+    // Preserve the billboard fallback if the crowd is still loading.
     const head = c.size === 0 ? 0.82 : 37 * LPC_PX * c.size;
-    const stars = koStars(p, -Math.sin(roll) * head, DOWN_S + 5);
-    downed.push({ id: foe.id, c, x: p.x, z: p.z, roll, stars, t: 0 });
+    const stars = koStars(p, -Math.sin(roll) * head, Infinity, c);
+    foe.ko = { id: foe.id, c, x: p.x, z: p.z, roll, stars, t: null };
+    downed.push(foe.ko);
     foe.done = true;
+  }
+  function sendAway(id, x, z, speed, fromX, fromZ) {
+    const ax = x - fromX, az = z - fromZ, d = Math.hypot(ax, az) || 1;
+    pedestrians.walkTo(id, x + ax / d * 25, z + az / d * 25, speed, () => pedestrians.remove(id));
+    setTimeout(() => pedestrians.remove(id), 20000);
   }
   function updateDowned(dt) {
     for (let i = downed.length - 1; i >= 0; i--) {
-      const o = downed[i]; o.t += dt;
-      if (o.c) { o.c.state = 'stand'; o.c.x = o.x; o.c.z = o.z; o.c.roll = o.roll; o.c.lift = 0; o.c.pose = 0; }
-      if (o.t > DOWN_S || Math.hypot(car.x - o.x, car.z - o.z) > 90) {
-        for (const f of o.stars) f.t = f.life;   // the stars fade with the next frame
-        pedestrians.remove(o.id); downed.splice(i, 1);
+      const o = downed[i];
+      if (o.t === null) continue;
+      if (Math.hypot(car.x - o.x, car.z - o.z) > 90) {
+        pedestrians.remove(o.id);
+      } else {
+        o.t += dt;
+        if (o.t < 0) continue;
+        if (o.stars.length) retireStars(o);
+        if (!recoverFighter(o.c, o.roll, o.t, car, shout)) continue;
+        sendAway(o.id, o.c.x, o.c.z, 1.3, car.x, car.z);
       }
+      retireStars(o);
+      downed.splice(i, 1);
     }
+  }
+  function retireStars(o) {
+    for (const f of o.stars) f.retired = true;
+    o.stars.length = 0;
   }
   function close() {
     coop.end();
@@ -1218,7 +1242,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (S.pvp && !S.duel.over) pvpSend([PVP.KO, 2]);   // I left in the middle: they win
     stopTube(); closeInfo(); const s = S; S = null; timers.length = 0; tweens.length = 0;
     s.pvp?.onEnd?.();
-    if (s.rival) { s.rival.dispose(); for (const f of s.foes) { if (f.c) f.c.size = 1; const o = downed.find(e => e.id === f.id); if (o) o.t = 1e9; } }   // their picture goes with the ring (they are a player again, drawn by src/online/remotes.js): nobody stays lying there
+    s.rival?.dispose();
     for (const v of s.held || []) traffic?.pin(v, 0);   // the road opens again
     for (const put of s.unclear || []) put();   // and the parked cars are back
     for (const p of pops) p.el.remove(); pops.length = 0;
@@ -1228,9 +1252,26 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     dispatchEvent(new CustomEvent('pd-sfida-end', { detail: { won: s.duel?.over === 'you', fled: s.duel?.over === 'fled' } }));   // src/jobs/job-civic.js: a civic job's Sciarra decides the job
     dropArena();
     leaving = { t: 0, p: camera.position.clone(), q: camera.quaternion.clone() };
-    const away = (id, x, z, sp) => { const ax = x - s.cx, az = z - s.cz, d = Math.hypot(ax, az) || 1; pedestrians.walkTo(id, x + ax / d * 25, z + az / d * 25, sp, () => pedestrians.remove(id)); setTimeout(() => pedestrians.remove(id), 20000); };
-    for (const foe of s.foes) { if (foe.done) continue; const c = foe.c; if (c) { c.lift = 0; c.roll = 0; c.pose = -1; away(foe.id, c.x, c.z, 1.3); } }
-    for (const m of s.crowd) { const p = pedestrians.puppet(m.id); pedestrians.setBounce(m.id, false); if (p) away(m.id, p.x, p.z, rnd(1, 1.5)); else pedestrians.remove(m.id); }
+    let delay = 2.5;
+    for (const foe of s.foes) {
+      // A network opponent is drawn by remotes again, even without a
+      // custom portrait. Never leave an extra local person in the street.
+      if (s.pvp || (s.rival && !foe.k)) {
+        if (foe.ko) {
+          retireStars(foe.ko);
+          downed.splice(downed.indexOf(foe.ko), 1);
+        }
+        pedestrians.remove(foe.id);
+      } else if (foe.ko) {
+        foe.ko.t = -delay;
+        delay += 0.55;
+      } else if (foe.c) {
+        const c = foe.c;
+        c.lift = 0; c.roll = 0; c.pose = -1;
+        sendAway(foe.id, c.x, c.z, 1.3, s.cx, s.cz);
+      }
+    }
+    for (const m of s.crowd) { const p = pedestrians.puppet(m.id); pedestrians.setBounce(m.id, false); if (p) sendAway(m.id, p.x, p.z, rnd(1, 1.5), s.cx, s.cz); else pedestrians.remove(m.id); }
     car.vf = 0; lastEnd = performance.now() / 1000;
   }
   let leaving = null;   // the camera's glide back to the chase view after a Sciarra
@@ -2140,7 +2181,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // The street's heat and nearby mates determine numbers. Outrun them, step out of the
   // way of every swing for CHASE_S seconds or get in the vehicle and they give up. Never in the Albero Falcone's quiet circle, never within COOL_S of the last fight (the
   // time the camera takes to come back: it was 25 seconds, and with the street round the ring emptied a second Sciarra was very hard to start, the owner, 11 Dec 2026).
-  const HEAT_S = 120, COOL_S = 5, SEARCH_R = 110, DOWN_S = 150, BACK_D = 1.15, CHASE_V = 6.5, CHASE_S = 14, CHASE_FAR = 24, SWING_GAP = 0.9, STUN_S = 0.55;
+  const HEAT_S = 120, COOL_S = 5, SEARCH_R = 110, BACK_D = 1.15, CHASE_V = 6.5, CHASE_S = 14, CHASE_FAR = 24, SWING_GAP = 0.9, STUN_S = 0.55;
   const slaps = []; let lastEnd = -1e9, pending = false, G = null, stun = 0, kx = 0, kz = 0;   // G: the one after you { id, c, v, phase: 'chase'|'swing'|'go', t, need, hits, wait }
   const heat = () => { const now = performance.now() / 1000; while (slaps.length && now - slaps[0] > HEAT_S) slaps.shift(); return slaps.length; };
   const STREET_OFF = /[?&]nosciarra\b/.test(location.search);

@@ -77,6 +77,13 @@ export function placeLine(x, z, sand) {   // sand: the spot is on a beach (the c
   return null;
 }
 // Said now and then by someone the lapa sends flying, or who leaps out of its way (src/streetlife/pedestrians.js). Owner's line, as written.
+// On their feet again. Always a retort here, never a random neighbourhood greeting.
+const BACK_UP = ['Cuinnutu!', 'Chi ffa un ci viri?', 'A patente nni patatini attruvasti?', 'Pizz’i fagnu!', 'Ti rumpu i cuainna!'];
+const BACK_UP_EN = ['You muppet!', 'Are you blind?!', 'Did you win your licence in a raffle?!', 'You absolute clown!'];
+export function COMEBACK() {
+  const lines = document.documentElement.lang === 'en' ? BACK_UP_EN : BACK_UP;
+  return lines[Math.floor(Math.random() * lines.length)];
+}
 export const FLEW = 'Minchia vulavu';
 
 const LIFE = 2.4, MAX = 3, COOLDOWN = 0.7;
@@ -135,10 +142,16 @@ export function createShouts(camera, blocked = () => false) {   // blocked(): a 
       let n = 0, fi = -1, fd = -1;
       for (let i = 0; i < live.length; i++) {
         const s = live[i]; if (s.crowd || s.pax) continue;
-        if (Math.hypot(s.p.x - x, s.p.z - z) < SAME) return;   // this speaker is already talking
+        if (Math.hypot(s.p.x - x, s.p.z - z) < SAME) {
+          if (!opts?.comeback) return;
+          // Replace the earlier impact line in place, including its anchor.
+          s.el.textContent = text; s.p.set(x,y,z); s.follow = follow;
+          s.t = 0; s.life = lifeFor(text); s.h = s.w = undefined;
+          return;
+        }
         n++; const sd = far(s.p.x, s.p.z); if (sd > fd) { fd = sd; fi = i; }
       }
-      if (n >= 2 && clock - anyAt < GAP) return;
+      if (!opts?.comeback && n >= 2 && clock - anyAt < GAP) return;
       if (n >= MAX) { if (fd <= d) return; drop(fi); }   // full: the nearest speakers win
       anyAt = clock;
     } else {

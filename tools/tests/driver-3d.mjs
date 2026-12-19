@@ -33,6 +33,22 @@ try {
       assert.ok(start.visible && start.triangles>0 && start.triangles<=512);
       assert.equal(await page.evaluate(()=>game.vehicle.look().type),type);
       await shot('drive');
+      // RB travels through the real gamepad polling loop. Hold beyond
+      // the 100 ms empty-pad poll before testing a second edge.
+      if(type==='calessino'){
+        await page.evaluate(()=>{
+          window.gp={buttons:Array.from({length:17},()=>({pressed:false,value:0})),axes:[0,0,0,0],mapping:'standard',index:0,id:'Xbox',connected:true};
+          navigator.getGamepads=()=>[gp];
+          gp.buttons[5].pressed=true;
+        });
+        await gait('exit');
+        await page.evaluate(()=>{gp.buttons[5].pressed=false;});
+        await gait('Idle');
+        await page.evaluate(()=>{gp.buttons[5].pressed=true;});
+        await gait('enter');
+        await page.evaluate(()=>{navigator.getGamepads=()=>[];});
+        await gait('drive');
+      }
       // Exit by touch, board with the keyboard, then test the opposite door.
       const exit='.pd-act[aria-label^="Scinni"],.pd-act[aria-label^="Get out"]';
       await page.waitForSelector(exit,{visible:true,timeout:4000});

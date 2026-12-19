@@ -44,7 +44,7 @@ export function createAir({ car, keys, groundY, floorAt, roofAt, detailAt, isWat
     reset() { off(); A.vy = 0; },
     // once per physics step, before the ball moves; base: the height of the wheels now (the ball's surface)
     step(dt, base, descend = false) {
-      const fly = !!(keys.KeyF && car.wings);
+      const fly = !!(!car.boarding && keys.KeyF && car.wings);
       if (!car.flying) {
         if (!fly || descend) return;
         car.flying = true; A.y = base; A.vy = 3; A.rest = false;

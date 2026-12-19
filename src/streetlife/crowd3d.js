@@ -1,0 +1,179 @@
+// One draw per visible crowd LOD. Each instance carries only a transform,
+// a wardrobe row and an animation time. Simulation and visibility stay with
+// the original crowd systems, which can keep drawing while this atlas bakes.
+import {
+  CanvasTexture, DataTexture, DoubleSide, DynamicDrawUsage, Float32BufferAttribute,
+  HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter,
+  Mesh, NearestFilter, RGBAFormat, ShaderMaterial, SRGBColorSpace, UniformsLib, UniformsUtils
+} from 'three';
+import { looks, lookIndex } from './crowd3d-looks.js';
+import { bakeLook, frames, COLS, ROWS, TILE, CORNERS, POINTS, STRIDE, ROW_WIDTH, farIndices } from './crowd3d-bake.js';
+import { waterline } from '../player/character/locomotion.js';
+
+function createMaterial(atlas, corners, positions) {
+  return new ShaderMaterial({
+    side:DoubleSide, fog:true,
+    uniforms:{
+      ...UniformsUtils.clone(UniformsLib.fog), uNight:{value:0},
+      uAtlas:{value:atlas}, uCorners:{value:corners}, uFrames:{value:positions}
+    },
+    vertexShader:`
+      uniform highp sampler2D uCorners;
+      uniform highp sampler2D uFrames;
+      attribute vec4 iOrigin;
+      attribute vec4 iRotation;
+      attribute vec4 iFrame;
+      varying vec2 vUv;
+      varying vec3 vLight;
+      varying float vFade;
+      uniform float uNight;
+      #include <fog_pars_vertex>
+      void main() {
+        vec4 corner = texelFetch(uCorners, ivec2(gl_VertexID, int(iFrame.x)), 0);
+        vUv = corner.xy;
+        vec3 p = textureLod(uFrames, vec2((corner.w + .5) / ${POINTS}.0, iFrame.y), 0.0).xyz;
+        // Somersault around the hips, then rotate into the street heading.
+        p.y -= .82;
+        p.yz = iRotation.z * p.yz + iRotation.w * vec2(-p.z,p.y);
+        p.xz = iRotation.x * p.xz + iRotation.y * vec2(p.z,-p.x);
+        vec4 mvPosition = viewMatrix * vec4(iOrigin.xyz+p*iOrigin.w,1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        vLight = corner.z * (mix(vec3(.66,.68,.72), vec3(.4,.43,.56),uNight) +
+          vec3(.62,.5,.36)*iFrame.z*(1.0-uNight));
+        vFade = iFrame.w;
+        #include <fog_vertex>
+      }`,
+    fragmentShader:`
+      uniform sampler2D uAtlas;
+      varying vec2 vUv;
+      varying vec3 vLight;
+      varying float vFade;
+      #include <fog_pars_fragment>
+      void main() {
+        if (vFade < 1.0 && vFade < fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;
+        gl_FragColor = vec4(texture2D(uAtlas,vUv).rgb * vLight,1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`
+  });
+}
+
+function bufferTexture(w,h,filter) {
+  const texture = new DataTexture(new Uint16Array(w*h*4),w,h,RGBAFormat,HalfFloatType);
+  texture.minFilter = texture.magFilter = filter;
+  return texture;
+}
+
+export function createCrowd3D(scene, capacity) {
+  function batch(material, name) {
+    const geo = new InstancedBufferGeometry();
+    geo.setAttribute('position',new Float32BufferAttribute(new Float32Array(ROW_WIDTH*3),3));
+    geo.instanceCount = 0;
+    function stream(key) {
+      const attr = new InstancedBufferAttribute(new Float32Array(capacity*4),4).setUsage(DynamicDrawUsage);
+      geo.setAttribute(key,attr);
+      return attr;
+    }
+    const mesh=new Mesh(geo,material);
+    mesh.name=name;
+    mesh.visible=false;
+    mesh.frustumCulled=false;
+    scene.add(mesh);
+    return {geo,mesh,origin:stream('iOrigin'),rotation:stream('iRotation'),frame:stream('iFrame'),count:0};
+  }
+  const canvas=document.createElement('canvas');
+  canvas.width=COLS*TILE; canvas.height=ROWS*TILE;
+  const context=canvas.getContext('2d');
+  const atlas=new CanvasTexture(canvas);
+  atlas.colorSpace=SRGBColorSpace;
+  atlas.magFilter=NearestFilter;
+  const corners=bufferTexture(ROW_WIDTH,looks.length,NearestFilter);
+  const poses=bufferTexture(POINTS,STRIDE*looks.length,LinearFilter);
+  const material=createMaterial(atlas,corners,poses);
+  const near=batch(material,'Original street crowd'), far=batch(material,'Distant street crowd');
+  near.geo.setDrawRange(0,CORNERS);
+
+  let eye=null, built=0, ready=false, disposed=false, timer, failed=false;
+  let longest=0, total=0;
+  // Yield between appearances. Keep the previous renderer until the atlas
+  // is complete, so textures are uploaded once rather than after every look.
+  function prepare() {
+    if (disposed) return;
+    const start=performance.now();
+    try {
+      bakeLook(built,context,corners.image.data,poses.image.data);
+    } catch (e) {
+      failed=true;
+      console.warn('[crowd] keeping previous artwork',e);
+      return;
+    }
+    const ms=performance.now()-start;
+    total+=ms;
+    longest=Math.max(longest,ms);
+    if (++built<looks.length) timer=setTimeout(prepare,0);
+    else {
+      atlas.needsUpdate=corners.needsUpdate=poses.needsUpdate=true;
+      far.geo.setIndex(farIndices);
+      ready=true;
+    }
+  }
+  timer=setTimeout(prepare,0);
+
+  function begin(nightK=0,cam=null) {
+    near.count=far.count=0;
+    eye=cam?.position;
+    material.uniforms.uNight.value=nightK;
+  }
+  function add(x,y,z,heading,scale,variant,pose,phase=0,fade=1,roll=0,identity=0,sun=1,brightness=1) {
+    if (!ready || near.count+far.count>=capacity) return false;
+    if (fade<=0) return true;
+    const id=typeof variant==='string'?variant:variant?.id;
+    if (id==='kid'||id==='kid2'||id==='scuola'||id==='tifoso_kid') scale*=.75;
+    if (id==='mamma') {
+      if (pose==='walk'||pose==='run') pose='push';
+      if (pose==='idle') pose='hold';
+    }
+    const row=lookIndex(id,identity);
+    const clip=frames[pose] || frames.idle;
+    const c=Math.cos(roll), s=Math.sin(roll);
+    const progress=pose==='rise' ? Math.abs(c) : phase-Math.floor(phase);
+    const time=row*STRIDE+clip.base+clip.steps*progress+.5;
+    let height=.82;
+    if (pose==='rider') height-=.5;
+    if (pose==='swim') height-=waterline;
+    if (pose==='down'||pose==='rise') height=.82*Math.abs(c)+.24*Math.abs(s);
+    const group = eye && (x-eye.x)**2+(z-eye.z)**2+(y-eye.y)**2 > 35*35 ? far : near;
+    const {origin, rotation, frame}=group, count=group.count++;
+    origin.setXYZW(count,x,y+scale*height,z,scale);
+    rotation.setXYZW(count,Math.cos(heading),Math.sin(heading),c,s);
+    frame.setXYZW(count,row,time/poses.image.height,sun*brightness,fade);
+    return true;
+  }
+  function submit(attr,count) {
+    attr.clearUpdateRanges();
+    attr.addUpdateRange(0,count*4);
+    attr.needsUpdate=true;
+  }
+  function finish({geo,mesh,count,origin,rotation,frame}) {
+    geo.instanceCount=count;
+    mesh.visible=count>0;
+    if (count) { submit(origin,count); submit(rotation,count); submit(frame,count); }
+  }
+  function end() {
+    finish(near); finish(far);
+  }
+  function dispose() {
+    disposed=true; ready=false;
+    clearTimeout(timer);
+    for (const {mesh,geo} of [near,far]) { mesh.removeFromParent(); geo.dispose(); }
+    material.dispose();
+    atlas.dispose(); corners.dispose(); poses.dispose();
+    canvas.width=canvas.height=1;
+  }
+  function debug() {
+    return {ready,built,failed,count:near.count+far.count,near:near.count,far:far.count,capacity,looks:looks.length,draws:Number(near.count>0)+Number(far.count>0),
+      triangles:(near.count*CORNERS+far.count*farIndices.length)/3, bakeMs:Math.round(total),maxSliceMs:+longest.toFixed(2)};
+  }
+  return { get ready(){return ready;}, begin, add, end, debug, dispose };
+}

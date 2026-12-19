@@ -1568,10 +1568,11 @@ function frame(now) {
   if (game.state === 'title') car.boostT = 0;   // the push after a good mission is lost when play is left (back to the title)
   boostChip.update();
   if (probing) probe.mark();
-  pedestrians.draw(camera); // the crowd's instances, for where the camera is now
-  if (probing) probe.phase('crowd');
   traffic.draw?.(camera, SUN_DIR, (!game.noRender && vehicle.needsMirrorFrame(now)) || drunk.level > 0.001 || drunk.post); // keep rear traffic on frames that refresh the mirrors
   if (probing) probe.phase('traffic');
+  // Traffic fills the passenger slots before the shared crowd batch is submitted.
+  pedestrians.draw(camera); // the crowd's instances, for where the camera is now
+  if (probing) probe.phase('crowd');
   world?.update(dt, camera, probing ? probe : null); // stream tiles around the camera
   if (probing) probe.world();
   clouds.update(dt); // after dayNight.update (it reads the lights and may thicken the fog inside a cloud) and once the camera is placed (the puffs face it and are sorted from it)
