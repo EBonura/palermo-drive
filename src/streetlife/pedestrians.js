@@ -2461,7 +2461,7 @@ export function createPedestrians(env) {
       const walk = c.state === 'walk', running = walk ? c.speed > 2.25 : c.pose >= 1 && c.pose <= 4;
       const motion = seated || (c.rider && !c.standingRide) ? 'rider' : c.rider ? 'hold' : c.recovery != null ? 'rise' : c.cursing ? 'curse'
         : Math.abs(tilt) > 1.4 && c.lift < .05 ? 'down' : Math.abs(tilt) > .35 ? 'air'
-        : c.sit ? 'seated' : c.dancer && c.pose >= 0 ? 'dance' : running ? 'run' : walk ? 'walk'
+        : c.sit ? (c.crowd ? 'floor' : 'seated') : c.dancer && c.pose >= 0 ? 'dance' : running ? 'run' : walk ? 'walk'
         : c.pose === 5 || c.writer ? 'curse' : 'idle';
       const phase = c.recovery ?? (walk ? c.ph : scriptClock * (running ? 2 : c.dancer ? 1.4 : .55) + (c.id || i) * .271);
       const anchor = seated ? c.hipY + c.lift : motion === 'rider' ? y + .5 * c.size : y;
