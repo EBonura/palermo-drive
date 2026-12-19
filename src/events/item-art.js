@@ -165,36 +165,43 @@ function dish(low, oval=false) {
 }
 function pizzetta(low){
   const P=[dish(low)];
-  // Puffy rim curling into a shallow tomato pool. Leave sauce visible
-  // between the islands of melted mozzarella, even at a low angle.
-  const crust=form([[0,.05],[.43,.05],[.53,.122],[.545,.19],[.50,.247],
-    [.449,.248],[.407,.222],[.396,.22],[0,.224]],
-    ['#9f4327','#e88738','#ffbf54','#f89527','#ffbe3e','#e67614','#b51a19','#ee2413'],
-    low?10:21,1,.021);
+  // Benny's thick, toasted bun. The tomato follows the dome all the way
+  // to its shoulders, with a few uneven runs of sauce over the edge.
+  const crust=form([[0,.05],[.431,.05],[.484,.076],[.528,.129],[.54,.18],
+    [.519,.225],[.465,.253],[.391,.272],[.275,.281],[0,.284]],
+    ['#71311a','#78280f','#bf5717','#f68a21','#e57a18','#d35a11','#b4240b','#be200c','#c32408'],
+    low?10:25,.91,.027);
   const p=crust.attributes.position;
-  for(let i=0;i<p.count;i++)if(p.getY(i)>.24){
-    const a=Math.atan2(p.getZ(i),p.getX(i));
-    p.setY(i,.262+.016*Math.sin(5*a)+.01*Math.sin(7*a));
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),z=p.getZ(i),a=Math.atan2(z,x),y=p.getY(i);
+    if(y>.24 && y<.26){
+      const drip=.42+.32*Math.sin(4*a)+.23*Math.sin(7*a);
+      p.setXYZ(i,x*(1+.081*drip),y-.039*drip,z*(1+.081*drip));
+    }
   }
   P.push(crust);
-  for(const [x,z,w,d,a] of [[-.153,-.154,.167,.118,.56],[.131,-.11,.218,.122,.52],
-    [.11,.166,.182,.128,.47],[-.169,.096,.183,.133,.9]]){
-    P.push(form([[1,.218],[.89,.246],[0,.26]],['#ffb633','#fff1a7'],
-      low?5:12,1,.147).scale(w,1,d).rotateY(a).translate(x,0,z));
+  // Two adjacent slices of mozzarella, soft at the edges. Slightly
+  // offset their seams and the oregano so they don't look stamped out.
+  for(const s of [-1,1]){
+    const x=.175*s-.017,z=.048-.023*s;
+    const slice=form([[1,.254],[.965,.298],[.84,.311],[0,.32]],
+      ['#ffcb78','#ffe9a1','#fff7cc'],low?6:15,.65,.074)
+      .scale(.169,1,s===1?.255:.227).rotateY(s*.08).translate(x,0,z);
+    const q=slice.attributes.position;
+    for(let i=0;i<q.count;i++){
+      const u=q.getX(i),v=q.getZ(i);
+      q.setY(i,q.getY(i)-.17*(u*u+v*v));
+    }
+    P.push(slice);
+    for(let j=0;j<(low?2:10);j++){
+      const a=2.4*j+s,r=.83*Math.sqrt((j+.5)/10);
+      const u=x+.16*r*Math.cos(a),v=z+.218*r*Math.sin(a);
+      P.push(flake(j%3?'#73732a':'#99612b',u,.32-.009*r-.17*(u*u+v*v),v,.009+rnd()*.01));
+    }
   }
-  // A single pitted black olive and a folded sprig of basil.
-  if(low) P.push(oval('#341926',0,.309,0,.095,.077,.095,5));
-  else P.push(turn([[0,0],[.075,.016],[.092,.068],[.077,.109],[.047,.131],[.029,.13],[.016,.094],[0,.094]],
-    ['#1e1423','#2e1929','#432736','#704053','#372033','#120a18','#110814'],9)
-    .rotateZ(.25).rotateX(.48).translate(.012,.237,.008));
-  if(!low) P.push(C(bit(.015,1.38,.61,.78).rotateZ(.52).translate(-.052,.344,.049),'#fff8d7'));
-  for(const [a,s] of [[1.38,.94],[.18,.81]]){
-    const leaf=paint(bit(.098,.83,.242,1.28),(x)=>x>0?'#a6cd31':'#529724');
-    P.push(leaf.translate(0,0,.126).rotateX(-.32).scale(s,s,s).rotateY(a).translate(.073,.27,.019));
-  }
-  if(!low)for(let j=0;j<13;j++){
-    const a=j*2.4,r=.178+rnd()*.066;
-    P.push(flake(j%4?'#647b26':'#df8624',Math.cos(a)*r,.256,Math.sin(a)*r,.018+rnd()*.009));
+  if(!low)for(let i=0;i<11;i++){
+    const a=i*2.4,r=.354+rnd()*.029;
+    P.push(flake(i%3?'#723014':'#ac7621',Math.cos(a)*r,.276,Math.sin(a)*r,.014));
   }
   return P;
 }
