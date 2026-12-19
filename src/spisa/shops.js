@@ -1,3 +1,4 @@
+import { pubPour } from './pub-pour.js';
 import { FOOD_DOORS } from './food-doors.js';
 // Stable sale points shared by the map and shop menu, at the customer side
 // of each counter. The delivery and hunt road targets stay independent.
@@ -85,11 +86,11 @@ export function salePoints(proj,grillSites) {
     }
   }
   for (const p of PUBS) {
-    const items = ['forst','ceres'];
-    if (p.id === 'taverna') items.push('vinu','zibibbu');
+    const pour=pubPour(p.id);
+    const items = p.id==='taverna' ? [pour.item,'forst','ceres','vinu'] : [pour.item,'ceres'];
     if (p.id === 'whisky' || p.id === 'drunks') items.push('killer');
     const {door,road} = PUB_ROUTES[p.id];
-    add('pub:'+p.id,p.name,items,road,{pub:true,night:true,open:p.open,door});
+    add('pub:'+p.id,p.name,items,road,{pub:true,pour,night:true,open:p.open,door});
   }
   for (const [i,p] of MANCI_SITES.entries())
     add('manci:'+p.id,'Manci · '+p.addr,['pasta','accarne','abburru',buns[i%2]],pos(p),{badgeOffset:[p.rx*.4+p.rz*1.45,2.12,p.rz*.4-p.rx*1.45]});

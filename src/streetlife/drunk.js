@@ -17,7 +17,8 @@ import { garage } from '../garage/garage.js';
 import { zone } from '../ui/hud.js';
 import { nightEventsNow, pubServing } from '../core/night-hours.js';
 
-const PRICE = 2;            // euro per drink at a pub (garage.debit takes whole euro)
+import { pubPour } from '../spisa/pub-pour.js';
+const RAVE_PRICE = 2;
 const COOL = 1.4;           // seconds before the next drink can be asked for
 const MAX = 6;              // drinks that can be stacked; the sixth and you pass out (src/player/vehicle-events.js)
 const WEAR = 75;            // seconds of play for one drink to wear off (a stack of three takes a bit under four minutes)
@@ -30,7 +31,6 @@ const ROLL = 0.16, YAW = 0.06, PITCH = 0.025, ZOOM = 0.04, SIDE = 0.45;   // the
 const IDLE = 2;             // seconds sober before the render target is freed
 
 // What a pub pours (the drink of its own errand where there is one) and what the rave has; [palermitan, english] pairs are for the owner to correct.
-const DRINK = { krust: 'Moretti', whisky: 'Whisky', taverna: 'Zibibbu', punkfunk: 'Birra', magione: 'Birra', lizard: 'Birra', monkey: 'Paulaner', sanlorenzo: 'Birra artigianali', polacco: 'Birra polacca', drunks: 'Shot', mindhouse: 'Birra', castigamatti: 'Cocktail', beta: 'Cocktail' };
 const RAVE_DRINKS = ['Vodka e Red Bull', 'Spritz', 'Amaro', 'Birra a canna'];
 // after the nth drink of the stack
 const LINES = [
@@ -134,7 +134,7 @@ export function createDrunk({ game, car, camera, missions }) {
     const night = nightEventsNow(game);   // src/core/night-hours.js
     if (missions?.state?.ev) { const k = missions.state.ev.slot && missions.state.ev.slot.kind; if (k !== 'pub' && k !== 'leaf') return null; }   // a fare, a race, a delivery: no button in a timed run (the pub errand and the leaves keep it)
     const r = missions?.rave;
-    if (r && r.live() && Math.hypot(car.x - r.site.x, car.z - r.site.z) < RAVE_R) return { id: 'rave', free: r.powered(), name: '', rave: true };
+    if (r && r.live() && Math.hypot(car.x - r.site.x, car.z - r.site.z) < RAVE_R) return { id: 'rave', price: RAVE_PRICE, free: r.powered(), name: '', rave: true };
     let best = null, bd = Infinity;   // the nearest pub in reach: Monkey and Drunks share Piazza Sant'Anna, so the first one in the list is not always the one you stand at
     if (missions?.pubs) for (const v of missions.pubs.venues) {
       if (!pubServing(night,game.time?.hour,v.def.open)) continue;   // after dark at every pub, and by day at one that is open by then (the Taverna from 10, the Monkey...): walking up for a pint at 18 did nothing
@@ -144,7 +144,7 @@ export function createDrunk({ game, car, camera, missions }) {
     }
     if (!best) return null;
     const id = best.def.id, pk = perks[id];
-    return { id: 'pub:' + id, free: !!(pk && pk.night === nightNo && pk.left > 0), perk: pk, name: DRINK[id] || 'Birra' };
+    return { id: 'pub:' + id, free: !!(pk && pk.night === nightNo && pk.left > 0), perk: pk, ...pubPour(id) };
   }
 
   // ------------------------------------------------------------------ drinking
@@ -153,7 +153,7 @@ export function createDrunk({ game, car, camera, missions }) {
     cool = COOL;
     if (units > MAX - 1 + 0.001) { toast(pick(CUT), pick(['Un tinni rugnu cchiù.', 'No more for you.']), true); return; }
     if (!spot.free) {
-      if (!(garage.cash >= PRICE && garage.debit(PRICE) >= PRICE)) {
+      if (!(garage.cash >= spot.price && garage.debit(spot.price) >= spot.price)) {
         let i = Math.floor(Math.random() * BROKE.length); if (i === lastBroke) i = (i + 1) % BROKE.length; lastBroke = i;
         toast(pick(['Sienza pìcciuli!', 'No money!']), pick(BROKE[i]), true); return;
       }
@@ -206,7 +206,7 @@ export function createDrunk({ game, car, camera, missions }) {
     if (want !== visible) { visible = want; box.classList.toggle('on', want); box.setAttribute('aria-hidden', want ? 'false' : 'true'); if (!want && !spot) noted = ''; }
     if (!visible) return;
     box.classList.toggle('wait', cool > 0);
-    const price = spot.free ? pick(['Gratis', 'Free']) : '€ ' + PRICE, k = [lang(), spot.id, spot.free].join('~');
+    const price = spot.free ? pick(['Gratis', 'Free']) : '€ ' + spot.price, k = [lang(), spot.id, spot.free].join('~');
     if (k !== key) {
       key = k;
       elB.textContent = pick(['Vivi', 'Drink']);
@@ -294,5 +294,5 @@ export function createDrunk({ game, car, camera, missions }) {
     probe?.post(start);
   }
 
-  return { update, render, warm, reset, drink, gift, setUnits(n) { units = Math.max(0, Math.min(MAX, n)); }, price: PRICE, max: MAX, get full() { return units > MAX - 1 + 0.001; }, get units() { return units; }, get post() { return !!post; }, get level() { return shown; }, get spot() { return spot; }, get visible() { return visible; }, get cool() { return cool; } };
+  return { update, render, warm, reset, drink, gift, setUnits(n) { units = Math.max(0, Math.min(MAX, n)); }, get price() { return spot?.free ? 0 : spot?.price ?? RAVE_PRICE; }, max: MAX, get full() { return units > MAX - 1 + 0.001; }, get units() { return units; }, get post() { return !!post; }, get level() { return shown; }, get spot() { return spot; }, get visible() { return visible; }, get cool() { return cool; } };
 }

@@ -44,12 +44,31 @@ try {
     if(out)await p.screenshot({path:resolve(out,'pub-'+width+'.jpg'),quality:92});
   }
   const drinks=()=>p.evaluate(()=>game.spisa.glasses());
+  const cash=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('palermoDrive.garage.v1'))?.cash ?? 125);
+  const krust=await cash();
   const n=await drinks();
   await p.tap('#pd-drink button');
   assert.ok(await drinks()>n);
+  assert.equal(krust-await cash(),2);
   const after=await drinks();
   await p.tap('#sp-vendor');
   await p.waitForFunction(()=>game.spisaUI.mode()==='shop',{timeout:3000});
   assert.equal(await drinks(),after);
+  const signature=()=>p.evaluate(()=>document.querySelector('[data-row] .sp-info')?.parentElement.innerText);
+  assert.match(await signature(),/Moretti[\s\S]*€ 2[,.]00/);
+  await p.keyboard.press('Escape');
+  await p.evaluate(()=>{
+    const v=game.vendors.all.find(v=>v.id==='pub:taverna');
+    game.placeAt(v.x,v.z,0);
+  });
+  await p.waitForFunction(()=>document.querySelector('#sp-stop.paired')?.innerText.includes('Zibibbu'));
+  assert.match(await p.$eval('#sp-stop',el=>el.innerText),/Zibibbu.*€ 3/);
+  await p.waitForFunction(()=>!game.drunk.cool);
+  const taverna=await cash();
+  await p.tap('#pd-drink button');
+  assert.equal(taverna-await cash(),3);
+  await p.tap('#sp-vendor');
+  await p.waitForFunction(()=>game.spisaUI.mode()==='shop',{timeout:3000});
+  assert.match(await signature(),/Zibibbu[\s\S]*€ 3[,.]00/);
   assert.deepEqual(errors,[]);
 } finally { await browser.close(); server?.server.close(); }

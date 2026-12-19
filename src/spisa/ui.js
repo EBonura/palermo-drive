@@ -188,7 +188,8 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
       '<span class="sp-price">'+euro(unitPrice(id,offer?.shop))+'</span>'+(offer?'<span class="sp-use">↗</span>':'')+'</button>';
   }
   function card(id) {
-    const item = ITEMS[id], name = safe(item.name), qty = spisa.count(id);
+    const item = ITEMS[id], qty = spisa.count(id);
+    const name = safe(mode==='shop' && vendor?.pour?.item===id ? vendor.pour.name : item.name);
     const art = '<span aria-hidden="true" class="spisa-art" data-item="'+id+'"></span>';
     if (mode==='find') return destination(id,art,name,streetEffect(id));
     const count = '<strong>×'+qty+'</strong>';
