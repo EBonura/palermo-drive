@@ -36,6 +36,27 @@ function at(p,t){
   while(lo<hi){const m=(lo+hi+1)>>>1;if(t<p.legs[m].start)hi=m-1;else lo=m;}
   return lo;
 }
+const laneOffset=e=>e.ow&&e.w<7?.45:Math.min(e.w*.23,2.6);
+
+// A route can revisit a tile. Match by timetable and node, never load order.
+// Links live only for the current set of nearby fragments.
+function joinFragments(paths,heads){
+  heads.clear();
+  for(const p of paths){
+    p.sibling=heads.get(p.id);
+    heads.set(p.id,p);
+  }
+  for(const p of paths){
+    const end=p.legs[p.legs.length-1].e.b;
+    if(end===undefined)continue;
+    for(let q=heads.get(p.id);q;q=q.sibling){
+      if(q.start!==p.end && !(q.start===0 && p.slots && Math.abs(p.end-p.slots*p.gap)<=p.slots*.5))continue;
+      if(q.legs[0].e.a!==end)continue;
+      p.next=q;q.prev=p;
+      break;
+    }
+  }
+}
 function pose(G,p,t,o){
   const i=at(p,t),l=p.legs[i],e=l.e;
   let u=t-l.start;
@@ -43,22 +64,48 @@ function pose(G,p,t,o){
   o.dwell=stopped?l.stop+7000-u:0;
   if(l.stop&&u>=l.stop)u-=Math.min(u-l.stop,7000);
   const d=e.len*u/l.ms;
-  // Centre the lane on narrow one-way streets and use a continuous offset
-  // through bends. Ease the heading between adjacent legs at a junction.
-  let dx=e.dx,dz=e.dz;
-  const half=Math.min(e.len*.5,4),prev=d<half,next=e.len-d<half;
-  if(prev||next){
-    const other=p.legs[i+(prev?-1:1)]?.e;
-    if(other){
-      const w=.5*(1-(prev?d:e.len-d)/half);
-      dx+=(other.dx-dx)*w;dz+=(other.dz-dz)*w;
-      const f=1/Math.sqrt(dx*dx+dz*dz);
-      dx*=f;dz*=f;
+  // Average the road over a fixed distance on BOTH sides, including
+  // intervening short edges. Integrate the change of tangent at each
+  // corner analytically. No frame history, so a late join sees the same arc.
+  const radius=p.kind===2?11:8;
+  let x=G.NX[e.a]+e.dx*d,z=G.NZ[e.a]+e.dz*d;
+  let off=laneOffset(e),dx=e.dx,dz=e.dz,angle=0;
+  if(d<radius || e.len-d<radius){
+    for(let step=-1;step<=1;step+=2){
+      let dist=step<0?d:e.len-d,route=p,j=i,edge=e;
+      while(dist<radius){
+        j+=step;
+        if(j<0 || j>=route.legs.length){
+          route=step<0?route.prev:route.next;
+          if(!route)break;
+          j=step<0?route.legs.length-1:0;
+        }
+        const other=route.legs[j].e;
+        // In a narrow street keep the centre closer to the junction
+        // while still giving the driver time to turn the wheel.
+        const span=Math.min(radius,edge.w,other.w);
+        const remaining=Math.max(0,span-dist);
+        const shift=step*remaining*remaining/(4*span);
+        x+=(other.dx-edge.dx)*shift;
+        z+=(other.dz-edge.dz)*shift;
+        // Smoothstep across the corner. Interpolate the shortest angle
+        // rather than normalising opposing headings on a hairpin.
+        const r=1-dist/radius,w=r*r*(.75-.25*r);
+        const cross=other.dx*edge.dz-other.dz*edge.dx;
+        const dot=other.dx*edge.dx+other.dz*edge.dz;
+        angle+=w*(cross===0 && dot<0?step*Math.PI:Math.atan2(cross,dot));
+        off+=w*(laneOffset(other)-laneOffset(edge));
+        edge=other;
+        dist+=edge.len;
+      }
+    }
+    if(angle){
+      const sn=Math.sin(angle),cs=Math.cos(angle);
+      dx=e.dx*cs+e.dz*sn;dz=e.dz*cs-e.dx*sn;
     }
   }
-  const off=e.ow&&e.w<7?.45:Math.min(e.w*.23,2.6);
-  o.x=G.NX[e.a]+e.dx*d-dz*off;
-  o.z=G.NZ[e.a]+e.dz*d+dx*off;
+  o.x=x-dz*off;
+  o.z=z+dx*off;
   o.dx=dx;o.dz=dz;o.t=d;o.e=e;o.v=stopped?0:e.len*1000/l.ms;
 }
 // People driving together should see the same nearest cars regardless of
@@ -80,9 +127,10 @@ export function streetFocus(out,car,peers,x,z){
 }
 const compare=(a,b)=>a.priority-b.priority||a.id-b.id;
 export function laneSchedule(G,spawn,react,busStop,visible) {
-  const away=new Map(),active=new Map(),paths=[],pool=[],list=[],scratch={};
+  const heads=new Map(),away=new Map(),active=new Map(),paths=[],pool=[],list=[],scratch={};
   let loaded=false, stamp=-1, cx=NaN, cz=NaN, previous=0;
   function prepare(x,z){
+    for(const p of paths)p.next=p.prev=p.sibling=null;
     loaded=false;paths.length=0;stamp=G.version;cx=x;cz=z;
     for(const tile of G.tiles.values()){
       if(!tile.done||tile.x0>x+260||tile.x0<x-760||tile.z0>z+260||tile.z0<z-760)continue;
@@ -103,6 +151,7 @@ export function laneSchedule(G,spawn,react,busStop,visible) {
         if(x>=p.minX&&x<=p.maxX&&z>=p.minZ&&z<=p.maxZ)paths.push(p);
       }
     }
+    joinFragments(paths,heads);
   }
   function place(v,p,pos,t,speed,dt,now) {
     const e=pos.e;
@@ -110,7 +159,8 @@ export function laneSchedule(G,spawn,react,busStop,visible) {
     v.freeSpeed=pos.v;v.sampleTime=t;
     v.inLane=true;v.age+=dt;
     v.metres=(v.metres||0)+speed*dt;
-    v.x=pos.x-e.dz*(v.swerve||0);v.z=pos.z+e.dx*(v.swerve||0);v.h=Math.atan2(pos.dx,pos.dz);v.v=speed*(v.parkingHold ? 1 : v.pace??1);
+    v.laneX=pos.x;v.laneZ=pos.z;
+    v.x=pos.x-pos.dz*(v.swerve||0);v.z=pos.z+pos.dx*(v.swerve||0);v.h=Math.atan2(pos.dx,pos.dz);v.v=speed*(v.parkingHold ? 1 : v.pace??1);
     v.t=pos.t;v.route[0]=e;
     const arrived=!v.dwell&&pos.dwell>0;
     v.dwell=pos.dwell/1000;

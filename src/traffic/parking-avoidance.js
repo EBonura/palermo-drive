@@ -44,7 +44,7 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
     v.parkingGap=Infinity;
     if (e.br) return want;
     const shift = v.swerve || 0;
-    const x = v.x-e.rx*shift, z = v.z-e.rz*shift;
+    const x = v.laneX ?? v.x-e.rx*shift, z = v.laneZ ?? v.z-e.rz*shift;
     const lead = Math.min(25,Math.max(8,(v.freeSpeed || v.v)*1.2));
     const half = v.ty.L*.5, side = v.ty.W*.5;
     const q = v.parkingAhead ??= parkingQuery();

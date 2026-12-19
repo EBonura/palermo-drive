@@ -90,3 +90,39 @@ test('nearby drivers in opposite camera views prioritise the same vehicles under
   streetFocus(left,a,[b],123,0);
   assert.deepEqual(left,{x:123,z:0,shared:false});
 });
+
+// A 90 degree turn split into tiny links across a streaming boundary.
+// The incoming one-way road becomes a much wider two-way street.
+function corner(reverse=false,hairpin=false){
+  const NX=[0,20,20,20],NZ=[0,0,.2,.5],tiles=new Map();
+  const edges=[20,.2,.3,20].map((len,a)=>({
+    a,b:a+1,len,dx:a===0?1:hairpin?-1:0,dz:a===0||hairpin?0:1,
+    ow:a===0,w:a===0?5:10
+  }));
+  if(hairpin){NX[2]=19.8;NX[3]=19.5;NZ.fill(0);}
+  let start=0;
+  for(const e of edges){
+    tiles.set(e.a,{done:true,x0:0,z0:0,edges:[e],
+      src:{data:{sharedLanes:[-7,0,20000,0,start,0,e.len*10]}}});
+    start+=e.len*10;
+  }
+  const s=laneSchedule({NX,NZ,tiles:reverse?new Map([...tiles].reverse()):tiles,version:1},
+    (id,kind,e)=>({id,age:0,route:[e],swerve:.35}));
+  return t=>{
+    s.update(20,0,departure+t,10);
+    const [{x,z,h}]=s.active.values();
+    return {x,z,h};
+  };
+}
+for(const hairpin of [false,true])test(hairpin?'no flip at an opposing heading':'continuous lane and steering across tiny edges and tile seams',()=>{
+  const view=corner(false,hairpin);
+  let prev=view(1100);
+  for(let t=1110;t<=2900;t+=10){
+    const p=view(t);
+    const a=p.h-prev.h;
+    assert.ok(Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))<.031,'heading jumped at '+t);
+    assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z)<.18,'position jumped at '+t);
+    if(t%100===0)assert.deepEqual(corner(true,hairpin)(t),p);
+    prev=p;
+  }
+});
