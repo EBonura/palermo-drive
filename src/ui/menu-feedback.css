@@ -1,0 +1,17 @@
+.pd-hubbar .pd-hubtabs button { touch-action:none; position:relative; }
+.pd-hubtabs [aria-selected=true], .pd-hubtabs button.pd-aim {
+  color:#ffadd2; background:linear-gradient(transparent,rgba(232,85,154,.18));
+}
+.pd-hubbar .pd-hubtabs button.pd-aim {opacity:1; border-bottom-color:#ffdb67; color:#ffdb67}
+html:is(.pd-gp,.pd-kb) #pd-ui :is(.pd-hubtabs,.pd-hubview,.pd-tabp,.pd-otabs) button:focus {
+  outline: 2px solid #ffdb67; outline-offset:-3px;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .pd-hubtabs button svg {transition:transform 145ms cubic-bezier(.18,.86,.26,1.35)}
+  .pd-hubtabs button:is([aria-selected=true],.pd-aim) svg {transform:translateY(-5%) scale(1.13)}
+  .pd-hubtabs button[aria-selected=true] {animation:pd-tab-arrive 170ms ease-out}
+  @keyframes pd-tab-arrive {from {box-shadow:inset 0 -6px #ffdb67} to {box-shadow:inset 0 0 transparent}}
+}
+@media (hover:hover) {
+  .pd-hubtabs button:hover {opacity:1;color:#ffdb67}
+}

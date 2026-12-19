@@ -472,6 +472,23 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 .gx-tg .gx-off { right: auto; left: calc(var(--u) * 3); }
 .gx-tg .gx-was { position: absolute; left: calc(var(--u) * 3); bottom: calc(var(--u) * 3); z-index: 3; padding: 0 calc(var(--u) * 4); border-radius: calc(var(--u) * 4); background: rgba(20,12,17,.88); color: #fff9f6; font: 700 calc(var(--u) * 9.5)/calc(var(--u) * 13) var(--pd-cond); font-style: normal; text-decoration: line-through; pointer-events: none; }
 .gx-card .gx-tag s { opacity: .65; margin-right: .25em; }
+/* Keep the full upgrade tree on screen. Only independent options form a strip. */
+.gx-root.side .gx-body.gx-strip { scroll-snap-type:x proximity; overscroll-behavior-x:contain; scrollbar-width:thin; scrollbar-color:var(--p) transparent; }
+.gx-root.side .gx-strip .gx-grid { gap:calc(var(--u) * 7); padding:calc(var(--u) * 6); }
+.gx-root.side .gx-strip .gx-card { scroll-snap-align:center; border-radius:calc(var(--u)*10); background:#31212d; }
+.gx-root.side .gx-strip .gx-card[aria-pressed=true] { background:#5b2842; box-shadow:inset 0 0 0 2px var(--p); }
+.gx-root.side .gx-strip .gx-card.pic .l { background:#1c0f1ad9; padding:.17em .4em; border-radius:.3em; }
+.gx-root.side .gx-strip .gx-card:is(:focus-visible,.gx-trying),
+.gx-root.side .gx-chip.gx-trying { outline:2px solid #ffda71; outline-offset:1px; }
+#pd-ui .gx-root.side .gx-tg[aria-pressed=true]:not(.armed)::after { box-shadow:inset 0 0 0 2px var(--p); }
+#pd-ui .gx-root.side .gx-tg:not(.armed):focus-visible::after { box-shadow:inset 0 0 0 2px #ffda71; }
+#pd-ui .gx-root.side .gx-tg:not(.armed):focus-visible .gx-tx b { color:#ffda71; }
+@media (prefers-reduced-motion:no-preference) {
+  .gx-root.side .gx-strip .gx-card, .gx-root.side .gx-tg img { transition:transform .14s ease-out; }
+  .gx-root.side .gx-strip .gx-card:is(:focus-visible,.gx-trying) { transform:translateY(calc(var(--u)*-3)); }
+  .gx-root.side .gx-tg:not(.armed):focus-visible img { transform:scale(1.07); }
+}
+
 `;
 
 // camera focus for the category being browsed: where to look from
@@ -590,9 +607,9 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   // ---- small renderers ----
   function keep(fn) {   // run a repaint and put the focus back on the same control
     const a = document.activeElement, fk = a && root.contains(a) ? a.dataset.gx : null;
-    const sc = q => elBand.querySelector(q)?.scrollTop || 0, y = sc('.gx-body'), r = sc('.gx-rail'), key = elBand.dataset.key;
+    const sc = q => elBand.querySelector(q)?.scrollTop || 0, y = sc('.gx-body'), x = elBand.querySelector('.gx-strip')?.scrollLeft || 0, r = sc('.gx-rail'), key = elBand.dataset.key;
     fn();
-    if (elBand.dataset.key === key) { const b = elBand.querySelector('.gx-body'); if (b) b.scrollTop = y; }
+    if (elBand.dataset.key === key) { const b = elBand.querySelector('.gx-body'); if (b) { b.scrollTop = y; if (b.classList.contains('gx-strip')) b.scrollLeft = x; } }
     const rl = elBand.querySelector('.gx-rail'); if (rl) rl.scrollTop = r;
     if (fk) { const el = [...root.querySelectorAll('[data-gx]')].find(e => e.dataset.gx === fk); if (el && el !== document.activeElement) { quiet = true; el.focus({ preventScroll: true }); quiet = false; } }
   }
@@ -1079,10 +1096,45 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       if (b.isConnected) put(b.firstChild, f);
     }
   }
+  // Try on a look without touching the networked driver or the saved outfit.
+  // Only compose the standing frames once focus settles, never during a fling.
+  let trialIdle = null, trying = null, trialTimer;
+  function tryOn(button) {
+    if (button === trying) return;
+    clearTimeout(trialTimer);
+    const title = elWhat.querySelector('h2');
+    if (title?.hasAttribute('data-equipped')) {
+      title.textContent = title.dataset.equipped;
+      delete title.dataset.equipped;
+    }
+    trying?.classList.remove('gx-trying');
+    trying = null;
+    if (trialIdle) { trialIdle = null; drawPortrait(); }
+    if (!button || step !== 3 || ob || !D.spec) return;
+    const [kind, field, id] = button.dataset.gx.split(':');
+    if (kind !== 'dsp' && kind !== 'dtg') return;
+    if (kind === 'dsp' && button.getAttribute('aria-pressed') === 'true') return;
+    trying = button;
+    button.classList.add('gx-trying');
+    trialTimer = setTimeout(async () => {
+      const spec = { ...D.spec, [field]: kind === 'dtg' ? !D.spec[field] : field === 'old' ? id === 'old' : id };
+      try {
+        const {idle} = await D.dc.compose(spec, {includeSeat:false});
+        if (trying !== button || !button.isConnected || !entered) return;
+        if (title && button.classList.contains('pic')) {
+          title.dataset.equipped = title.textContent;
+          title.textContent = button.textContent.trim();
+        }
+        trialIdle = idle;
+        drawPortrait();
+      } catch { if (trying === button) tryOn(null); }
+    }, 85);
+  }
   function drawPortrait() {   // the standing person big in the middle, the sides before and after it faint beside
-    if (!D.idle) return;
+    const idle = trialIdle || D.idle;
+    if (!idle) return;
     const cv = elTurn.querySelectorAll('canvas');
-    [-1, 0, 1].forEach((d, k) => { const face = FACES[(D.face + d + 4) % 4]; put(cv[k], D.idle[face === 'right' ? 'left' : face], face === 'right'); });
+    [-1, 0, 1].forEach((d, k) => { const face = FACES[(D.face + d + 4) % 4]; put(cv[k], idle[face === 'right' ? 'left' : face], face === 'right'); });
   }
   const turn = d => { D.face = (D.face + d + 4) % 4; drawPortrait(); };
   let drag = null;
@@ -1116,11 +1168,19 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   // band's transform does not undo it), never scrolled; its box takes no scrolling or dragging (.gx-still). The finishes' row of a part tree may still scroll along its own line.
   function fitTrees() {
     if (armed && !byKey(armed)) armed = null;   // another tab: nothing is armed any more
-    // a strip of cards wider than the band is laid out on two rows, so nothing runs off the right (the owner, 11 December 2026)
-    for (const g of elBand.querySelectorAll('.gx-grid')) {
-      g.classList.remove('gx-wrap');
-      const body = g.closest('.gx-body'), n = g.querySelectorAll('.gx-card').length;
-      if (root.classList.contains('side') && body && n > 3 && g.scrollWidth > body.clientWidth + 1) { g.style.setProperty('--n', Math.ceil(n / 2)); g.classList.add('gx-wrap'); }
+    const strip = !ob && elBand.querySelector('.gx-body > .gx-grid')?.parentElement;
+    if (strip) {
+      strip.classList.add('gx-strip');
+      if (!strip.dataset.bound) {
+        strip.dataset.bound = '1';
+        const active = strip.querySelector('.gx-card[aria-pressed=true]');
+        if (active) strip.scrollLeft = active.offsetLeft + (active.offsetWidth-strip.clientWidth)/2;
+        strip.addEventListener('wheel', e => {
+          if (e.ctrlKey || e.deltaX || !e.deltaY || strip.scrollWidth <= strip.clientWidth) return;
+          e.preventDefault();
+          strip.scrollLeft += Math.sign(e.deltaY) * (strip.querySelector('.gx-card')?.offsetWidth || 100);
+        }, {passive:false});
+      }
     }
     // a card's name that does not fit its two lines (a long word on a narrow card) is set smaller
     for (const n of elBand.querySelectorAll('.gx-tg .gx-tx b')) {
@@ -1148,6 +1208,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   }
   function randomDrv() { if (!D.dc || !D.M) return; obChose('driver'); D.spec = D.dc.randomSpec(); paintAll(); composeDriver(); }
   function paintAll() {
+    tryOn(null);
     keep(() => {
       root.classList.toggle('drv', step === 3); root.classList.toggle('side', !ob && (step === 1 || step === 2 || step === 3)); root.dataset.step = step; elTurn.hidden = step !== 3;
       paintTop(); paintBand(); fitTrees(); paintInfo(); if (step === 3) drawPortrait();
@@ -1360,6 +1421,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   root.addEventListener('focusin', e => {
     const b = e.target.closest && e.target.closest('[data-gx]'); if (!b) return;
     if (quiet) return;   // keep() putting the focus back after a repaint chooses nothing (a tap on Capiddi jumped back to Aspettu)
+    tryOn(b);
     if (armed && b.dataset.gx !== armed) unarm();
     const [k, a] = b.dataset.gx.split(':');
     if (k === 'base') { if (sel !== a) { sel = a; pending = null; keep(() => { paintInfo(); for (const n of elBand.querySelectorAll('.gx-node')) n.setAttribute('aria-pressed', String(n === b)); }); showPreview(); } }
@@ -1381,14 +1443,16 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     }
     else { browse(hvOf(b)); caption(b); if (k === 'fin') keep(paintInfo); }
   });
+  elBand.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') tryOn(null); });
   root.addEventListener('pointerover', e => {
     if (e.pointerType !== 'mouse') return;
+    tryOn(e.target.closest('[data-gx]'));
     const b = e.target.closest && e.target.closest('[data-gx]'); if (!b) return;
     const [k] = b.dataset.gx.split(':');
     if (k === 'opt' || k === 'liv' || k === 'bd' || k === 'tr' || k === 'fin') { browse(hvOf(b)); caption(b); if (k === 'fin') keep(paintInfo); }
     else if (k === 'node') { browse(hvOf(b)); keep(paintInfo); }   // the stats show what the node would give
   });
-  root.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { if (hv) browse(null); caption(null); } });
+  root.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { tryOn(null); if (hv) browse(null); caption(null); } });
   garage.onChange(() => { if (entered) { paintAll(); } });   // a fare paid while the garage is open updates the wallet
 
   // ---- keys and pad in the column layout (Design A): four groups, the column, the band's tabs, the band, the right column ----
@@ -1413,7 +1477,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     return best;
   }
   const pressedIn = list => list.find(e => e.getAttribute('aria-pressed') === 'true') || list[0];
-  const goTo = el => { if (el) { el.focus({ preventScroll: true }); if (el.closest('.gx-finrow')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } return true; };   // (the finishes' row scrolls sideways to the one in focus)
+  const goTo = el => { if (el) { el.focus({ preventScroll: true }); if (el.closest('.gx-finrow,.gx-strip,.gx-rail')) el.scrollIntoView({ block:'nearest', inline:el.closest('.gx-strip')?'center':'nearest' }); } return true; };   // (the finishes' row scrolls sideways to the one in focus)
   const colRow = () => pressedIn(groupEls.col());
   const intoBand = () => { const b = groupEls.band(); return goTo(b.length ? pressedIn(b) : pressedIn(groupEls.rail())); };
   // returns true when the arrow was taken here (src/ui/ui.js move asks first)
@@ -1476,7 +1540,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     view: () => (step === 3 ? 'driver' : 'garage'),
     onboarding: () => !!ob,
     show(which) { if (!entered || ob) return; if (which === 'driver') { fromMenu = true; toDriver(); } else { fromMenu = false; toStep(1); } },
-    leave() { entered = false; ob = null; if (document.activeElement === elNameIn) elNameIn.blur(); pending = null; hv = null; scene.leave(); document.documentElement.classList.remove('pd-in-garage', 'pd-in-garage-ui'); },
+    leave() { tryOn(null); entered = false; ob = null; if (document.activeElement === elNameIn) elNameIn.blur(); pending = null; hv = null; scene.leave(); document.documentElement.classList.remove('pd-in-garage', 'pd-in-garage-ui'); },
     render() { if (entered) paintAll(); },
     applyLang() { if (entered) paintAll(); },
     // Esc / B: one step back; returns false at step 1 so the shell leaves the garage

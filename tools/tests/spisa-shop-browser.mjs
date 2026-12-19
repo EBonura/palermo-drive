@@ -71,7 +71,7 @@ try {
       return true;
     },name);
     assert.ok(ok,'Missing traffic vehicle '+name);
-    const expected=name==='apeFood'?'panelle':name==='apeFrutta'?'frutta':'sfinciuni';
+    const expected=name==='apeFood'?'panelle':name==='apeFrutta'?'frutta':'spinciuni';
     await p.waitForFunction(match=>document.querySelector('#sp-vendor:not([hidden])')?.innerText.toLowerCase().includes(match),{timeout:4000},expected);
     await p.waitForFunction(()=>{
       const c=document.querySelector('#mini');

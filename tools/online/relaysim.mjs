@@ -15,7 +15,7 @@ const C = { HELLO: 1, INFO: 2, STATE: 3, SAY: 4, TO: 5, ROSTER: 6, STREET_STATE:
 const bucketOf = (rate, burst) => ({ rate, burst, tokens: burst, t: Date.now() });
 const take = (b, now = Date.now()) => { b.tokens = Math.min(b.burst, b.tokens + (now - b.t) * b.rate / 1000); b.t = now; if (b.tokens < 1) return false; b.tokens--; return true; };
 
-export function startRelaySim({ port = 0, origins = [], maxConns = 300, perAddress = 24, k = 8, sayR = 400, sayFarR = 1000, frameDay = 800000, onlineGapMs = 10000, helloMs = 10000, idleMs = 60000 } = {}) {
+export function startRelaySim({ rosterFixture = null, port = 0, origins = [], maxConns = 300, perAddress = 24, k = 8, sayR = 400, sayFarR = 1000, frameDay = 800000, onlineGapMs = 10000, helloMs = 10000, idleMs = 60000 } = {}) {
   const conns = new Map();   // handle -> connection
   const perIp = new Map(), frames = new Map();   // address -> live connections; address -> frames today
   const counters = { status: 0, upgrades: 0, refused: 0, frames: 0, malformed: 0, dropped: 0, rateDropped: 0, forwarded: 0, closed: 0 };
@@ -134,6 +134,7 @@ export function startRelaySim({ port = 0, origins = [], maxConns = 300, perAddre
       }
       case C.ROSTER: {
         if (!c.v3 || b.length !== 1) return false;
+        if (rosterFixture) { send(c, rosterFixture); return true; }
         const peers = [...conns.values()].filter(r => r !== c && r.hello && Number.isFinite(r.x));
         const dist = r => (r.x-c.x)**2+(r.z-c.z)**2;
         const nearest = peers.sort((a,b)=>dist(a)-dist(b)).slice(0,40);

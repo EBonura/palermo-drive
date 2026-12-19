@@ -6,7 +6,7 @@ import {createVendors} from './vendors.js';
 import {nightEventsNow} from '../core/night-hours.js';
 import {getLang} from '../core/lang.js';
 
-const actions = {KeyF:'find',KeyI:'spisa',Enter:'ok',NumpadEnter:'ok',Space:'ok',KeyX:'pay',
+const actions = {KeyR:'sort',KeyF:'find',KeyI:'spisa',Enter:'ok',NumpadEnter:'ok',Space:'ok',KeyX:'pay',
   Escape:'back',KeyP:'back',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',
   KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down'};
 

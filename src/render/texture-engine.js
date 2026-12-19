@@ -10,6 +10,8 @@ function watchCanvas() {
   if (view) return;
   view = globalThis.document?.getElementById?.('view');
   view?.addEventListener('webglcontextrestored', () => {
+    // Every preloaded map will be queued again for this context.
+    queue.length = pending.length = 0;
     for (const restore of repaint) restore();
   });
 }

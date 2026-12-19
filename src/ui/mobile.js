@@ -89,7 +89,7 @@ export function setupMobile({ keys, camState, renderer, camera }) {
     pad('p-gas', 'KeyW', ICON.up, 'GAS'),
     pad('p-nos', 'ShiftLeft', ICON.nos, 'NOS'),
     pad('p-horn', 'KeyH', HORN_ICON, 'CLACSON'),
-    pad('p-fly', 'KeyF', ICON.wing, 'VOLA'));   // only shown with wings fitted (html.pd-wings, src/player/vehicle.js)
+    pad('p-fly', 'KeyF', ICON.wing, 'ACCHIANA'));   // only shown with wings fitted (html.pd-wings, src/player/vehicle.js)
   ui.append(steer, drive);
   onLang(() => { drive.querySelector('.p-jump b').textContent = T('SAUTA', 'JUMP'); drive.querySelector('.p-run b').textContent = T('CURRI', 'RUN'); });
 

@@ -90,6 +90,7 @@ import { mobileSeller } from './spisa/shops.js';
 import { createMinimap } from './ui/minimap.js';
 import { createMapPin } from './guide/map-pin.js';   // the player's own pin and Pòrtami ddà (src/guide/map-pin.js) // round minimap, per-tile pieces (src/ui/minimap.js)
 import { zone } from './ui/hud.js'; // the HUD's zones: one place for each kind of message (src/ui/hud.js)
+import { watchWorldRecovery } from './render/world-recovery.js';
 import { watchGlContext } from './render/glcontext.js';
 import { field } from './services/field.js';
 import { createFrameProbe } from './services/frame-probe.js';
@@ -1366,21 +1367,12 @@ function drawBlend(on) {
     for (const k of BLEND) car[k] = curPose[k] + (car[k] - mixed[k]);   // (what the drawing changed in the pose, a knock on the pitch, stays)
   }
 }
-// A lost GL context (phones can do this in the background): the tiles under the car are built again, and the car waits for its ground and walls (under 15 s).
-canvas.addEventListener('webglcontextrestored', () => {
-  if (!world) return;
-  const held = game.state === 'play'; if (held) game.pause();
-  world.hurry = true; world.contextRestored();
-  (function wait(t0 = performance.now(), calm = 0, n = 0) {
-    calm = ++n > 20 && world.visiblePending() === 0 ? calm + 1 : 0;   // (the first frames still see the old tiles)
-    if (calm < 3 && performance.now() - t0 < 15000) return requestAnimationFrame(() => wait(t0, calm, n));
-    world.hurry = false; if (held && game.state === 'pause') game.resume();
-  })();
-});
+const recovery = watchWorldRecovery(canvas, game, world);
 watchGlContext(canvas);   // a context that stays lost: say so and offer a reload (src/render/glcontext.js)
 const checkFrames = params.has('framecheck') ? frameCheck(params.get('framecheck') === 'trip') : null;
 let probe, probing = false, firstWorldDraw = true;
 renderer.setAnimationLoop(now => {
+  if (recovery.lost) return;
   if (rec) rec.begin(now);
   const skip = perf.frame(now);
   if (!skip) {
@@ -1564,6 +1556,7 @@ function frame(now) {
       discardDepth?.();
     }
     finally { vehicle.endBodyLens(body); if (probing) probe.end(); }
+    if (recovery.rebuilding) recovery.drawn(now);
     if (firstWorldDraw) { firstWorldDraw = false; field?.stage('draw'); }
   }
 }

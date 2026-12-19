@@ -13,6 +13,7 @@ import { fullscreen, canFull, isFull } from './swipe-full.js';
 
 import { driver } from '../garage/driver.js';
 const picciuattu = () => (driver.spec()?.body === 'female' ? ['Picciuatta', 'Picciuatta'] : ['Picciuattu', 'Picciuattu']);
+import { browseOnSwipe } from './journey.js';
 import { CATS } from '../progress/goals.js';
 import { menuAnim, menuExit, readyCrew, slideIn } from './menu-anim.js';
 import { setupGarageUI, cleanName, readName, writeName, onboardDone } from '../garage/garage-ui.js';
@@ -24,6 +25,7 @@ import { createStartMap } from './startmap.js';   // the illustrated city map of
 import { esc } from '../core/esc.js';
 import { KIND_COLOR } from '../events/event-calls.js';   // the colour of each kind of mission, for the Missioni list
 import { getLang, setLang } from '../core/lang.js';   // the one language at a time (src/core/lang.js)
+import { setupHubScrub, setupMenuFeedback } from './menu-feedback.js';
 import { sfx } from '../audio/sfx.js';
 import { STATIONS } from '../audio/radio.js';   // the radio's stations, for the Options row
 import { eur } from '../core/money.js';
@@ -82,11 +84,12 @@ const S = {
   radio: ['Radio', 'Radio'],
   get hubDriver() { return picciuattu(); },   // was Autista: the game is not only driving now (the owner, 7 Dec 2026); follows the body picked
   hubMap: ['Mappa', 'Map'], hubResume: ['Cuntinua', 'Resume'],
+  menuVibration: ['Vibrazioni menù', 'Menu vibration'],
   radioOn: ['Addumata', 'On'], radioOff: ['Stutata', 'Off'], station: ['Stazioni', 'Station'], stationRights: ['Tutti i brani e gli audio restano di proprietà dei rispettivi artisti, autori e titolari dei diritti, e sono trasmessi senza scopo di lucro per far conoscere la musica e la lingua palermitana. Per un credito diverso o la rimozione di un brano o di un audio manda un’email a bonniestudiosdev@gmail.com. I dettagli sono nei Crediti.', 'All songs and recordings remain the property of their artists, authors and rights holders, played without profit to support the music and the language of Palermo. To have a song or recording credited differently or removed, send an email to bonniestudiosdev@gmail.com. Details are in the Credits.'], onAir: ['Sta sunannu', 'On air'],
   tabAudio: ['Audio e radio', 'Audio & radio'], tabDrive: ['Guida e camera', 'Driving & camera'], tabTime: ['Tiempu', 'Time'], tabMore: ['Avutru', 'More'], radioStation: ['Cancia stazioni', 'Change station'], radioVideo: ['Talìa u video', 'Watch the video'], radioChannel: ['Talìa u canali', 'Watch the channel'],
   units: ['Unità', 'Units'],
   camera: ['Camera', 'Camera'],
-  fov: ['Campu visivu', 'Field of view'], mapPos: ['Minimappa', 'Minimap'], mapTop: ['In avutu', 'Top'], mapBottom: ['In vasciu', 'Bottom'],
+  fov: ['Campu visivu', 'Field of view'], mapPos: ['Minimappa', 'Minimap'], mapTop: ['Avuta', 'Top'], mapBottom: ['Vascia', 'Bottom'],
   cam0: ['Ri fora', 'Chase'], cam1: ['Ri rintra', 'Cockpit'], cam2: ['Cofanu', 'Hood'], camRider: ['In prima', 'First person'], camBus: ['Parabrezza', 'Windscreen'], cam3: ['Luntanu', 'Far chase'], cam4: ['Tablet', 'Tablet'], cam5: ['Specchi', 'Mirrors'], cam6: ['Ri supra', 'Top-down'],
   language: ['Lingua', 'Language'],
   cloudH: ['Saibbari ntô cloud', 'Cloud save'],
@@ -103,7 +106,7 @@ const S = {
   ctlSpisa: ['Sacchiatta · usa cu Invìu o A, chiudi cu Esc o B','Sacchiatta · use with Enter or A, close with Esc or B'],
   ctlAccatta: ['Accatta â porta · si vidi Vivi, teni ↓ e poi {X}','Shop at a door · if Drink is shown, hold ↓ then {X}'],
   ctlDrink: ['Vivi (â puaitta ri un pub o ô rave, ri sira)', 'Drink (at a pub door or the rave, after dark)'],
-  ctlFly: ['Vola (cull’ali)', 'Fly with wings'],
+  ctlFly: ['Acchiana (cull’ali)', 'Fly with wings'],
   ctlSwap: ['Cancia mezzu', 'Swap vehicle'], ctlCam: ['Cancia visuali / centra a camera a piari', 'Change view / centre camera on foot'], ctlPadCall: ['A piari: chiama u tò mezzu', 'On foot: call your ride'],
   ctlTouchJump: ['Sauta a piari', 'Jump on foot'], ctlTouchNitro: ['Nitro', 'Nitro'],
   ctlExitCar: ['Scinni râ màchina e camina', 'Get out and walk'], ctlEnterCar: ['Acchiana nta tò màchina', 'Get into your car'], ctlStealCar: ['Futti a màchina vicina', 'Steal a nearby car'], ctlWalk: ['Scinni / acchiana (buttuni ntô schermu)', 'Get out / get in (on-screen button)'],
@@ -360,6 +363,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
   if (Number.isInteger(saved.camera) && saved.camera >= 0 && saved.camera <= 6) st.camera = saved.camera;
   // Direct play bypasses game.start(). Keep explicit camera links authoritative.
   if (game.state === 'play' && !params.has('cam') && vehicle?.camState) vehicle.camState.mode = st.camera;
+  st.menuVibration = saved.menuVibration === 'on' ? 'on' : 'off';
   st.coords = saved.coords === 'on' ? 'on' : 'off';
   st.fov = Number.isFinite(saved.fov) ? clamp(Math.round(saved.fov / 5) * 5, 50, 90) : 60; vehicle?.setFov?.(st.fov);   // the chase camera's field of view, degrees (src/player/vehicle.js)
   st.mapPos = saved.mapPos === 'bottom' ? 'bottom' : 'top'; document.documentElement.classList.toggle('pd-map-low', st.mapPos === 'bottom');   // where the map capsule stands (src/ui.css, .pd-map-low)
@@ -440,6 +444,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     { key: 'timeSpeed', tab: 'time', label: 'timeSpeed', type: 'seg', vals: [['off', 'tOff'], ['slow', 'tSlow'], ['normal', 'tNormal'], ['fast', 'tFast']] },
     { key: 'balloons', tab: 'more', label: 'balloons', type: 'seg', vals: [['s', 'bS'], ['m', 'bM'], ['l', 'bL']] }, // how big the speech balloons are (src/streetlife/shouts.js)
     { key: 'balloonAlpha', tab: 'more', label: 'balloonAlpha', type: 'slider', min: 0, max: 0.8, step: 0.1, fmt: v => Math.round(v * 100) + '%' }, // how see-through they are (src/streetlife/shouts.js)
+    { key: 'menuVibration', tab: 'more', label: 'menuVibration', type: 'seg', vals: [['off', 'cOff'], ['on', 'cOn']] },
     { key: 'coords', tab: 'more', label: 'coords', type: 'seg', vals: [['off', 'cOff'], ['on', 'cOn']] }, // position on screen, for reporting a spot (src/diag/coords.js)
   ];
   const OPT_TABS = [['audio', 'tabAudio'], ['drive', 'tabDrive'], ['time', 'tabTime'], ['more', 'tabMore'], ['controls', 'controls']];   // Options in tabs on the left; Comandi is one of them, a list that scrolls
@@ -525,9 +530,11 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     ['sacchiatta', 'qSpisa', '<path d="M4 8h16l1 13H3zM8 10V7a4 4 0 0 1 8 0v3"/>'],
     ['map', 'hubMap', '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>'], ['options', 'options', '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/>']];
   const hub = h('div', 'pd-hubbar', `<div class="pd-hubtabs">${HUB.map(([t, k, icon]) => `<button data-nav data-hub="${t}" type="button"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span data-k="${k}"></span></button>`).join('')}</div>
-    <div class="pd-hubend"><div class="pd-hubview" role="group"><button data-nav data-do="viewMap" aria-pressed="true" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg></button><button data-nav data-do="viewList" aria-pressed="false" type="button"><i class="pdk" data-k="Y"></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button></div><button class="pd-bbtn pd-bpow" data-nav data-do="radioPower" type="button"></button><button class="pd-bbtn pd-bnext" data-nav data-do="radioNext" type="button">${ICON_NEXT}</button><span class="pd-hubcash"></span>
+    <div class="pd-hubend"><div class="pd-hubview" role="group"><button data-nav data-do="viewMap" aria-pressed="true" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg><span data-k="tabMap"></span></button><button data-nav data-do="viewList" aria-pressed="false" type="button"><i class="pdk" data-k="Y"></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span data-k="tabList"></span></button></div><button class="pd-bbtn pd-bpow" data-nav data-do="radioPower" type="button"></button><button class="pd-bbtn pd-bnext" data-nav data-do="radioNext" type="button">${ICON_NEXT}</button><span class="pd-hubcash"></span>
       <button class="pd-hubgo" data-nav data-do="resume" type="button"><span data-k="hubResume"></span> →</button><button class="pd-hubgo pd-hubback" data-nav data-do="back" type="button"><span data-k="back"></span></button></div>`);
   ui.append(hub);
+  setupMenuFeedback(ui,sfx,()=>st.menuVibration==='on');
+  setupHubScrub(hub.querySelector('.pd-hubtabs'));
   // collections: what the player has found or won so far
   mk('collections', '', `<div class="pd-card narrow pd-coll">
       <h2 class="pd-h" data-k="collections" data-two></h2>
@@ -537,7 +544,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
 
   // missions: the journal of everything there is to do (src/progress/goals.js): ten category tiles, then a category's goals with their prizes
   mk('missions', '', `<div class="pd-j">
-      <div class="pd-jtop"><button class="pd-jback" data-nav data-do="back" type="button" aria-label="Indietro">\u2039</button><h2></h2><span class="pd-jcash"></span></div>
+      <div class="pd-jtop"><button class="pd-jback" data-nav data-do="back" type="button" aria-label="Indietro">\u2039</button><button type="button" class="pd-browse" data-jstep="-1">‹</button><h2 aria-live="polite"></h2><button type="button" class="pd-browse" data-jstep="1">›</button><span class="pd-jcash"></span></div>
       <div class="pd-jsum"><b></b><span></span><i><i></i></i></div>
       <div class="pd-jgrid"></div>
       <div class="pd-jlist"></div>
@@ -689,7 +696,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     closeAsk(true);
     const order = HUB.map(x => x[0]), dir = Math.sign(order.indexOf(tab) - order.indexOf(hubTab()));
     showTab(tab);
-    if (dir && screens[cur]) screens[cur].animate([{ opacity: 0, translate: `${24 * dir}px 0` }, { opacity: 1, translate: '0 0' }], { duration: 180, easing: 'ease-out' });
+    if (dir && screens[cur] && !matchMedia('(prefers-reduced-motion: reduce)').matches) screens[cur].animate([{ opacity: 0, translate: `${24 * dir}px 0` }, { opacity: 1, translate: '0 0' }], { duration: 180, easing: 'ease-out' });
   }
   function go(name, { push = false, back = false } = {}) {
     const titleLogo = cur === 'title' && name === 'menu' ? screens.title.querySelector('.pd-logo').getBoundingClientRect() : null;
@@ -1197,7 +1204,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     const drive = group(['Ô vulanti','Driving'], [
       ['E','RB','ctlExitCar'], ['W|↑','RT','ctlPadGas'], ['S|↓|Space','LT','ctlPadRev'],
       ['A|D|←→','LS','ctlPadSteer'], ['Shift','A','ctlTouchNitro'], ['H','B','ctlHorn'],
-      ['~F','~LB',['Vola cull’ali. Lassa pi planari','Fly with wings. Release to glide']], ['R','L3',['Tuinna nta strata','Reset on the road']],
+      ['~F','~LB',['Acchiana cull’ali. Lassa pi planari','Fly with wings. Release to glide']], ['R','L3',['Tuinna nta strata','Reset on the road']],
       ['V','~L3','ctlSwap'], ['L','RS ↑','ctlLights'], ['[|]','RS ← →','ctlBlink'],
       ['X','RS ↓','ctlHazard'], ['O','X','ctlDoors'], ['J','~X','ctlHood']
     ]);
@@ -1219,7 +1226,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
       ['Esc|P','Start','ctlMenu'], ['?|F1','','ctlThis'], ['WASD|↑↓←→','D-pad|LS','ctlMove'],
       ['Enter|Space','A','ctlOk'], ['Esc','B','ctlBack'], ['','LT|RT','ctlPadTabs'], ['','LB|RB','ctlPadHub']
     ]);
-    const tc = [[['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [['FRENO'], 'ctlRev'], [[i ? 'JUMP' : 'SAUTA'], 'ctlTouchJump'], [[i ? 'RUN' : 'CURRI'], 'ctlPadRun'], [['CAFUḌḌA'], 'ctlPadPunch'], [['NOS'], 'ctlTouchNitro'], [['CLACSON'], 'ctlHorn'], [['VOLA'], 'ctlFly'],
+    const tc = [[['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [['FRENO'], 'ctlRev'], [[i ? 'JUMP' : 'SAUTA'], 'ctlTouchJump'], [[i ? 'RUN' : 'CURRI'], 'ctlPadRun'], [['CAFUḌḌA'], 'ctlPadPunch'], [['NOS'], 'ctlTouchNitro'], [['CLACSON'], 'ctlHorn'], [['ACCHIANA'], 'ctlFly'],
       [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink'], [['Sacchiatta'],'ctlTouchBag'], [['Accatta'],'ctlTouchShop']];
     const hasPad = root.classList.contains('pd-gp-seen') || !!root.dataset.pad || !touchUI;   // a pad has been used on this page (a phone with a pad), or a computer
     const touch = touchUI ? sect('ctlTouch') + tc.map(r => row(...r)).join('') + row([''], 'ctlWalk') : '';
@@ -1287,7 +1294,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
   };
   game.mapPlaces = startMap.nearby;
   if (params.has('mapdebug')) window.__pdMap = startMap;
-  hub.querySelector('.pd-hubend').insertBefore(startMap.bar, hub.querySelector('.pd-hubview'));   // Eventi | Legenda | zoom in the menu's top row, shown on the Mappa tab (ui.css)
+  hub.querySelector('.pd-hubview').prepend(startMap.legend);
   function setView(v) {
     startView = v;
     screens.start.dataset.view = v;
@@ -1298,7 +1305,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
   }
   function openStart() {
     const note = screens.start.querySelector('.pd-startnote'); note.hidden = game.state === 'title' || !missions?.busy?.(); applyLangTo(note);   // leaving now drops the event under way: said in a line over the map
-    setView(startView); if (startView === 'map') lastFocus.start = hub.querySelector('.pd-hubview [aria-pressed=true]');
+    setView(startView); if (startView === 'map') lastFocus.start = hub.querySelector('.pd-hubview [data-do=viewList]');
   }
   function renderList() {
     if (!listDone) {
@@ -1333,7 +1340,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
       if (key === 'mapPos') document.documentElement.classList.toggle('pd-map-low', value === 'bottom');
       if (key === 'balloons') dispatchEvent(new CustomEvent('pd-balloon', { detail: value }));
       if (key === 'balloonAlpha') dispatchEvent(new CustomEvent('pd-balloon-alpha', { detail: value }));
-      if (key === 'units' || key === 'fov' || key === 'mapPos' || key === 'balloons' || key === 'balloonAlpha' || key === 'timeStart' || key === 'timeSpeed' || key === 'timeNow' || key === 'handling') { /* main.js / src/environment/daynight.js read it every frame */ } else if (immediate) applySettings(); else scheduleApply();
+      if (key === 'menuVibration' || key === 'units' || key === 'fov' || key === 'mapPos' || key === 'balloons' || key === 'balloonAlpha' || key === 'timeStart' || key === 'timeSpeed' || key === 'timeNow' || key === 'handling') { /* main.js / src/environment/daynight.js read it every frame */ } else if (immediate) applySettings(); else scheduleApply();
     }
     save(); syncOptions();
   }
@@ -1507,6 +1514,11 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     const cat = CATS.find(c => c.id === jCat), rows = cat ? ofCat(cat.id) : jGoals;
     const n = rows.filter(x => x.done).length, pct = rows.length ? Math.round(n / rows.length * 100) : 0;
     jScreen.querySelector('.pd-jtop h2').textContent = cat ? cat.name[i] : S.missions[i];
+    for (const b of jScreen.querySelectorAll('[data-jstep]')) {
+      const next = adjacentCat(+b.dataset.jstep);
+      b.setAttribute('aria-label',next.name[i]);
+      b.title = next.name[i];
+    }
     jScreen.querySelector('.pd-jcash').textContent = welEur(garage.cash);
     jScreen.querySelector('.pd-jsum b').textContent = cat ? `${n} / ${rows.length}` : ['Tuttu chiḍḍu ca poi fari', 'Everything you can do'][i];
     jScreen.querySelector('.pd-jsum span').textContent = cat ? pct + ' %' : `${n} / ${rows.length} · ${pct} %`;
@@ -1532,7 +1544,14 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     }
     closeAsk(true);
   }
-  function openCat(id) { jCat = id; renderMissions(); jList.scrollTop = 0; slideIn(jList.children, 36, 0, 30); (jList.querySelector('.pd-jrow') || jScreen.querySelector('.pd-jback'))?.focus({ preventScroll: true }); }
+  const adjacentCat = dir => CATS[(CATS.findIndex(c => c.id === jCat) + dir + CATS.length) % CATS.length];
+  function stepCategory(dir) {
+    if (jCat && !askFor && !busy) openCat(adjacentCat(dir).id, dir);
+  }
+  for (const b of jScreen.querySelectorAll('[data-jstep]')) b.addEventListener('click', () => stepCategory(+b.dataset.jstep));
+  browseOnSwipe(jList, stepCategory);
+  browseOnSwipe(jScreen.querySelector('.pd-jtop h2'), stepCategory);
+  function openCat(id, dir = 1) { jCat = id; renderMissions(); jList.scrollTop = 0; slideIn(jList.children, dir * 36, 0, 30); (jList.querySelector('.pd-jrow') || jScreen.querySelector('.pd-jback'))?.focus({ preventScroll: true }); }
   function closeCat() {   // true when a category was open: back goes to the tiles before it leaves the screen
     if (!jCat) return false;
     const id = jCat; jCat = null; renderMissions(); slideIn(jGrid.children, -36, 0, 15); jGrid.querySelector(`[data-jcat="${id}"]`)?.focus({ preventScroll: true });
@@ -1641,6 +1660,10 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     if (!items.length) return;
     if (cur === 'garage' && !(a && hub.contains(a)) && garageUI.nav?.(dir)) return;   // the Garage's column layout walks its own groups (src/garage/garage-ui.js nav)
     if (!items.includes(a)) { items[0].focus({ preventScroll: true }); return; }
+    if (cur === 'missions' && jList.contains(a) && (dir === 'left' || dir === 'right')) {
+      stepCategory(dir === 'left' ? -1 : 1);
+      return;
+    }
     if (cur === 'options' && optNav(a, dir)) return;
     if (a.classList.contains('pd-slider') && (dir === 'left' || dir === 'right')) { stepSlider(a, dir === 'left' ? -1 : 1); return; }
     const r = a.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -1758,7 +1781,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
   // so a press that changes the screen never lands on the next one, which is why this was a click before. Left on the click: a button in a list that can scroll at that moment
   // (a swipe may be starting), the title, fullscreen and the radio's play (a phone grants fullscreen and sound only on the lift), and the Garage (its own presses, src/garage/garage-ui.js).
   const ACTS = 'button[data-do], button[data-v], button[data-pt], button[data-tape], button[data-hub], button[data-jcat], button[data-goal], button[data-ask], .pd-menubtn';
-  onPress(ui, (e, t) => { if (e.type === 'pointerdown' && !busy && !(now() < lockUntil)) t.click(); }, ACTS, t => inScroller(t, ui) || !!t.closest('.gx-root') || /^(radioPower|qFull)$/.test(t.dataset.do || ''));
+  onPress(ui, (e, t) => { if (e.type === 'pointerdown' && !busy && !(now() < lockUntil)) t.click(); }, ACTS, (t,e) => (e.pointerType==='touch' && t.hasAttribute('data-hub')) || t.classList.contains('pd-jrow') || inScroller(t, ui) || !!t.closest('.gx-root') || /^(radioPower|qFull)$/.test(t.dataset.do || ''));
 
   // the gamepad presses these same keys (src/ui/gamepad.js)
 

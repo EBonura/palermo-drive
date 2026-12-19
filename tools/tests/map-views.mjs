@@ -75,7 +75,17 @@ try {
     const k=start.debug().k;
     start.key('Minus');await tick();
     const zoomed=start.debug().k<k;
-    start.key('Tab');await tick();start.startSelected();
+    start.key('Tab');await tick();
+    const title=()=>host.querySelector('.pd-mp-pt').textContent, initial=title();
+    const nav=host.querySelector('.pd-mp-nav');
+    nav.querySelector('[data-step="1"]').click();
+    if(title()===initial)throw Error('Next place did not advance');
+    const swipe=(type,x)=>nav.dispatchEvent(new PointerEvent(type,{pointerId:2,isPrimary:true,clientX:x}));
+    swipe('pointerdown',10);swipe('pointercancel',90);swipe('pointerup',90);
+    if(title()===initial)throw Error('Cancelled swipe changed place');
+    swipe('pointerdown',10);swipe('pointerup',90);
+    if(title()!==initial)throw Error('Swipe did not return to the first place');
+    start.startSelected();
     start.bar.querySelector('[data-map=legend]').click();
     const flip=k=>host.querySelector('[data-layer='+k+']').click();
     const icons=()=>start.nearby(670,360).map(p=>p.icon);

@@ -23,6 +23,8 @@ const FAST = new Set(['motorway', 'trunk', 'motorway_link', 'trunk_link', 'prima
 const t0 = Date.now();
 const TRANSIT = /^(Via Maqueda|Via Vittorio Emanuele|Corso Vittorio Emanuele)$/;   // pedestrian in the tiles, but buses and taxis drive them in the game (src/traffic/traffic-graph.js TRANSIT): in, but slow
 const net = loadNet({ extraFn: r => FAST.has(r.k) || TRANSIT.test(r.n || '') });
+import { clearanceFor } from './clearance.mjs';
+const clearance = clearanceFor(net.blds);
 const N = net.nodes.length;
 const oneOf = e => !!(e.r.o || e.r.j === 'roundabout');
 // incident edges of each node (main piece only)
@@ -47,12 +49,14 @@ for (let s = 0; s < N; s++) {
   for (const e0 of inc[s]) {
     if (used.has(e0)) continue;
     // follow from s through e0 until a kept node
+    let width = 10;
     const chain = [s]; let cur = s, e = e0, len = 0, oneFwd = 0;   // oneFwd: 1 the chain can only be driven from s onwards, -1 only towards s, 0 both ways
     const one = oneOf(e0);
     for (;;) {
       used.add(e);
       const nxt = e.a === cur ? e.b : e.a;
       if (one) { const f = e.a === cur ? 1 : -1; oneFwd = oneFwd || f; }
+      width = Math.min(width, clearance(net.nodes[cur], net.nodes[nxt], e.r));
       len += e.l; chain.push(nxt); cur = nxt;
       if (keep[cur]) break;
       const L = inc[cur]; e = L[0] === e ? L[1] : L[0];
@@ -62,7 +66,7 @@ for (let s = 0; s < N; s++) {
     if (oneFwd < 0) { pts = pts.reverse(); [a, b] = [b, a]; }
     if (a === b && pts.length <= 2) continue;
     const r = e0.r, cls = CLASSES.indexOf(r.k), fl = (one ? 1 : 0) | (r.tn ? 2 : 0) | (r.br ? 4 : 0) | ((r.w || 8) < 5 ? 8 : 0) | (r.j === 'roundabout' ? 16 : 0) | (r.k === 'pedestrian' ? 32 : 0);
-    edges.push({ a: idOf(a), b: idOf(b), len, cls: cls < 0 ? 6 : cls, fl, nm: nameOf(r.n), p0: shape.length, pn: pts.length - 2 });
+    edges.push({ width, a: idOf(a), b: idOf(b), len, cls: cls < 0 ? 6 : cls, fl, nm: nameOf(r.n), p0: shape.length, pn: pts.length - 2 });
     for (let k = 1; k < pts.length - 1; k++) shape.push(pts[k]);
   }
 }
@@ -95,6 +99,9 @@ o = 16 + nN * 8 + nE * 22 + nP * 4;
 buf.writeUInt32LE(nameBuf.length, o); o += 4; nameBuf.copy(buf, o);
 if (tooLong) throw new Error(tooLong + ' shape steps longer than 3.2 km');
 const out = path.join(ROOT, 'assets/nav/nav.bin');
-fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, buf);
+fs.mkdirSync(path.dirname(out), { recursive: true }); // Optional PDN1 extension after the names. Older clients ignore the trailer.
+const widths = Buffer.from(edges.map(e => Math.floor(e.width * 10)));
+fs.writeFileSync(out, Buffer.concat([buf, widths]));
+console.log('Clearance dm histogram', widths.reduce((h,w) => { h[w] = (h[w] || 0)+1; return h; }, {}));
 const one = edges.filter(e => e.fl & 1).length;
 console.log(`nav graph: ${nN} nodes, ${nE} edges (${one} one-way), ${nP} shape points, ${names.length} names, ${(size / 1024).toFixed(0)} KB, ${Date.now() - t0} ms -> ${path.relative(ROOT, out)}`);

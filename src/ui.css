@@ -1,3 +1,5 @@
+@import './ui/journey.css';
+@import './ui/menu-feedback.css';
 @import './spisa/ui.css';
 @import './spisa/art.css';
 .spisa-art { background-image: var(--spisa-sheet); }
@@ -610,18 +612,13 @@ html.touch #pd-ui:is([data-screen=start], [data-screen=garage], [data-screen=opt
 .pd-mp-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .pd-mp-cv:active { cursor: grabbing; }
 .pd-mp-sel { position: absolute; left: 0; top: 0; width: 80px; height: 92px; pointer-events: none; will-change: transform; }   /* the chosen pin, hopping (src/ui/startmap.js drawSel) */
-/* the map's controls (the owner, 5 Dec 2026): one bar at the top right, legend | zoom, split by hairlines; the legend opens under it and never covers a button */
-.pd-mp-bar { display: flex; align-items: stretch; height: calc(var(--hu) * 34); }   /* in the menu's top row (src/ui/ui.js), only on the Mappa tab */
-.pd-mp-bar > * + * { border-left: 1px solid rgba(255,255,255,.16); }
-.pd-mp-ev, .pd-mp-btn { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; height: 100%; margin: 0; border: 0; border-radius: 0; cursor: pointer; color: #fff; touch-action: manipulation;
+.pd-mp { --map-tools-h: clamp(52px, calc(var(--hu) * 44), 64px); }
+.pd-mp-bar { position: absolute; z-index: 6; right: var(--pad-r); top: 10px; display: flex; align-items: stretch; height: var(--map-tools-h);
+  border-radius: 8px; overflow: hidden; background: rgba(20,10,15,.94); box-shadow: inset 0 0 0 1px rgba(255,249,246,.2), 0 3px 10px rgba(0,0,0,.25); }
+.pd-mp-btn { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; height: 100%; margin: 0; border: 0; border-radius: 0; cursor: pointer; color: #fff; touch-action: manipulation;
   background: transparent; -webkit-appearance: none; appearance: none; }
-.pd-mp-ev { padding: 0 calc(var(--hu) * 9); font: 700 calc(var(--hu) * 15)/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; }
 
-.pd-mp-ev[hidden] { display: none; }
-.pd-mp-ev[hidden] + * { border-left: 0; }
-.pd-mp-ev.pd-mp-lg[aria-pressed=false] { color: #fff; }
-.pd-mp-ev.pd-mp-lg[aria-pressed=true] { color: #f48fbc; background: rgba(245,169,201,.14); }
-.pd-mp-leg { position: absolute; z-index: 4; right: var(--pad-r); top: 8px; bottom: calc(var(--pad-b) + 70px); max-height: max-content; width: min(420px, calc(var(--vw, 1vw) * 80));
+.pd-mp-leg { position: absolute; z-index: 5; right: var(--pad-r); top: calc(18px + var(--map-tools-h)); bottom: calc(var(--pad-b) + 32px); max-height: max-content; width: min(420px, 100% - var(--pad-l) - var(--pad-r));
   display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 2px 10px; padding: 10px 12px; border-radius: 6px; background: rgba(14,8,11,.94); box-shadow: inset 0 0 0 1px rgba(245,169,201,.3), 0 6px 20px rgba(0,0,0,.4); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 .pd-mp-leg[hidden] { display: none; }
 .pd-mp-leg div { display: flex; align-items: center; gap: 8px; min-height: 34px; color: #fff; font: 600 clamp(14px, calc(var(--vh, 1vh) * 3.7), 18px)/1.1 var(--pd-cond); letter-spacing: .04em; }
@@ -635,15 +632,15 @@ html.touch #pd-ui:is([data-screen=start], [data-screen=garage], [data-screen=opt
 .pd-mp-lr[aria-pressed=false] { color: rgba(255,255,255,.55); } .pd-mp-lr[aria-pressed=false] canvas { opacity: .45; }
 .pd-mp-lr:focus { outline: none; } .pd-kb .pd-mp-lr:focus { outline: 3px solid #fff; outline-offset: -2px; }
 @media (hover: hover) { .pd-mp-lr:hover { background: rgba(232,85,154,.25); } }
-.pd-mp-ev:focus, .pd-mp-btn:focus { outline: none; }
-.pd-kb .pd-mp-ev:focus, .pd-kb .pd-mp-btn:focus { outline: 3px solid #fff; outline-offset: 2px; }
+.pd-mp-btn:focus { outline: none; }
+.pd-kb .pd-mp-btn:focus { outline: 3px solid #fff; outline-offset: -3px; }
 .pd-mp-tools { display: flex; }
-.pd-mp-btn { width: calc(var(--hu) * 36); padding: 0; font: 500 calc(var(--hu) * 22)/1 system-ui, sans-serif; }
+.pd-mp-btn { width: var(--map-tools-h); padding: 0; font: 500 calc(var(--hu) * 22)/1 system-ui, sans-serif; }
 .pd-mp-btn b { font-weight: inherit; }
 html.pd-gp .pd-mp-btn b { display: none; }   /* a pad zooms with LT and RT: the buttons show those */
 html.pd-gp .pd-mp-btn { width: auto; padding: 0 calc(var(--hu) * 4); }
 .pd-mp-btn + .pd-mp-btn { border-left: 1px solid rgba(255,255,255,.16); }
-@media (hover: hover) { .pd-mp-btn:hover, .pd-mp-ev:hover { background: rgba(232,85,154,.22); } }
+@media (hover: hover) { .pd-mp-btn:hover, .pd-hubview button:hover { background: rgba(232,85,154,.22); } }
 .pd-mp-pop { position: absolute; left: 0; top: 0; z-index: 4; width: max-content; min-width: min(236px, calc(var(--vw, 1vw) * 70)); max-width: min(340px, calc(var(--vw, 1vw) * 86)); padding: 10px 12px 12px;   /* as wide as its words need, so a castle's name and the button's line do not wrap in a narrow box */
   border-radius: 6px; --tx: 50%;
   background: linear-gradient(180deg, #1c1218, #0e080b); box-shadow: inset 0 0 0 2px rgba(245,169,201,.55), 0 8px 26px rgba(0,0,0,.5); }
@@ -1158,24 +1155,24 @@ html.touch .pd-s-options .pd-tabp .pd-row.pd-pin:not([hidden]) { display: grid; 
 .pd-hubbar.on { display: flex; }
 .pd-hubbar button { border: 0; margin: 0; background: none; color: inherit; font-family: inherit; cursor: pointer; touch-action: manipulation; }
 .pd-hubtabs { display: flex; }
-.pd-hubtabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--hu) * 2); padding: 0 calc(var(--hu) * 13); font-weight: 700; font-size: calc(var(--hu) * 13); line-height: 1; border-bottom: 2px solid transparent; opacity: .65; }
-.pd-hubtabs svg { width: calc(var(--hu) * 19); height: calc(var(--hu) * 19); fill: none; stroke: currentColor; stroke-width: 1.8; }
-.pd-hubtabs button[aria-selected=true] { opacity: 1; border-bottom-color: #f48fbc; }
+.pd-hubtabs button, .pd-hubview button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--hu) * 2); padding: 0 calc(var(--hu) * 13); font-weight: 700; font-size: calc(var(--hu) * 13); line-height: 1; border-bottom: 2px solid transparent; opacity: .65; }
+.pd-hubtabs svg, .pd-hubview svg { width: calc(var(--hu) * 19); height: calc(var(--hu) * 19); fill: none; stroke: currentColor; stroke-width: 1.8; }
+.pd-hubtabs button[aria-selected=true], .pd-hubview .pd-mp-lg[aria-pressed=true] { opacity: 1; border-bottom-color: #f48fbc; }
 .pd-hubbar:not(.paused) [data-do=resume], .pd-hubbar.paused .pd-hubback { display: none; }
 .pd-hubend { margin-left: auto; display: flex; align-items: center; gap: calc(var(--hu) * 10); }
-/* the Mappa tab: its controls join the row on the right (Eventi | Legenda | zoom, then map or list), the radio's two buttons step aside to make room */
-.pd-hubbar .pd-mp-bar, .pd-hubview { display: none; }
-.pd-hubbar[data-tab=map] .pd-hubview, .pd-hubbar[data-tab=map]:not([data-view=list]) .pd-mp-bar { display: flex; }
+.pd-hubview { display: none; }
+.pd-hubbar[data-tab=map] .pd-hubview { display: flex; }
 .pd-hubbar[data-tab=map] :is(.pd-bpow, .pd-bnext) { display: none; }
-.pd-hubview { height: calc(var(--hu) * 34); border-radius: calc(var(--hu) * 17); overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255,249,246,.2); }
-.pd-hubbar .pd-hubview button { display: flex; align-items: center; gap: 4px; padding: 0 calc(var(--hu) * 10); }
-.pd-hubview svg { width: calc(var(--hu) * 17); height: calc(var(--hu) * 17); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.pd-hubbar:not([data-view=list]) .pd-hubview [data-do=viewMap], .pd-hubbar[data-view=list] .pd-hubview [data-do=viewList] { display: none; }   /* one round button that goes to the other view (Y on a pad) */
+.pd-hubview { align-self: stretch; }
+.pd-hubbar .pd-hubview button { position: relative; opacity: 1; padding: 0 calc(var(--hu) * 10); }
+.pd-hubview svg { stroke-linecap: round; stroke-linejoin: round; }
+.pd-hubview .pdk { position: absolute; top: 0; right: 0; }
+.pd-hubbar[data-view=list] .pd-mp-lg { display: none; }
+.pd-hubbar:not([data-view=list]) .pd-hubview [data-do=viewMap], .pd-hubbar[data-view=list] .pd-hubview [data-do=viewList] { display: none; }
 #pd-ui .pd-hubbar .pd-hubgo { white-space: nowrap; }
 html.pd-gp .pd-mp-btn .pdk, html.pd-gp .pd-hubview .pdk { font-size: calc(var(--hu) * 14); }
-html.pd-gp .pd-mp-tools { display: none; }   /* a pad zooms with LT and RT (said in the hint line): the row keeps the tabs and Arrieri exactly as on every other tab (the owner, 5 Dec 2026) */
-html.pd-gp .pd-mp-ev { padding: 0 calc(var(--hu) * 8); }
-.pd-startnote { position: absolute; z-index: 3; left: var(--pad-l); top: 8px; padding: 5px 10px; border-radius: 4px; background: rgba(11,7,9,.8); color: #ffe94a; font: 700 13px/1.2 var(--pd-cond); letter-spacing: .06em; text-transform: uppercase; pointer-events: none; }
+html.pd-gp .pd-mp-bar { display: none; }   /* a pad zooms with LT and RT (said in the hint line): the row keeps the tabs and Arrieri exactly as on every other tab (the owner, 5 Dec 2026) */
+.pd-startnote { position: absolute; z-index: 3; left: var(--pad-l); max-width: 45%; top: 10px; padding: 5px 10px; border-radius: 4px; background: rgba(11,7,9,.8); color: #ffe94a; font: 700 13px/1.2 var(--pd-cond); letter-spacing: .06em; text-transform: uppercase; pointer-events: none; }
 .pd-startnote[hidden] { display: none; }
 .pd-hubcash { font: 400 calc(var(--hu) * 16)/1 var(--pd-race); white-space: nowrap; }   /* the balance on every tab of the menu (Design A) */
 #pd-ui .pd-hubbar .pd-hubgo { height: calc(var(--hu) * 38); padding: 0 calc(var(--hu) * 16); border-radius: calc(var(--hu) * 4); background: #f48fbc; color: #140c11; font: 400 calc(var(--hu) * 16)/1 var(--pd-race); text-transform: uppercase; }
@@ -1227,7 +1224,7 @@ html.pd-gp .pd-mp-ev { padding: 0 calc(var(--hu) * 8); }
 .pd-kb .pd-bbtn:focus, .pd-kb .pd-menubtn:focus { outline: none; background: rgba(255,255,255,.26); }
 .pd-kb .pd-otab:focus, .pd-kb .pd-s-options .pd-otab:focus { outline: none; color: #fff; }
 .pd-kb .pd-hcard:focus { outline: none; box-shadow: inset 0 0 0 2px #f48fbc; }
-.pd-kb .pd-mp-ev:focus, .pd-kb .pd-mp-btn:focus { outline: none; background: rgba(232,85,154,.3); }
+.pd-kb .pd-mp-btn:focus { outline: none; background: rgba(232,85,154,.3); }
 /* Live preview (src/ui/ui.js livePeek): in the pause, holding the field of view or the hour fades the menu to the street; the touched row stays where it was on a dark backing */
 #pd-ui[data-st=pause] :is(.pd-hubbar, .pd-dim, .pd-scrim), #pd-ui[data-st=pause] .pd-s-options :is(.pd-card, .pd-otabs, .pd-quick, .pd-rail, .pd-more, .pd-tabp > *) { transition: opacity .15s ease, background-color .15s ease; }
 #pd-ui.pd-live :is(.pd-hubbar, .pd-dim, .pd-scrim), #pd-ui.pd-live .pd-s-options :is(.pd-otabs, .pd-quick, .pd-rail, .pd-more, .pd-tabp > :not(.pd-liverow)) { opacity: 0 !important; }

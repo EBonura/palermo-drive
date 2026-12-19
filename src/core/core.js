@@ -270,7 +270,12 @@ export function fillPoly(buf, flat, holes, y, col) {
 // The upload does not wait for the first draw (a texture of something behind the camera would hold its canvas until then): one texture a frame goes up from a queue, so a landmark's dozen textures do not all land in one frame.
 const repaint = [], queue = [];
 let glr = null, toUpload = [], pumping = false;
-document.getElementById('view')?.addEventListener('webglcontextrestored', () => { for (const f of repaint) f(); });   // (this listener runs before three's own: the uploads wait for the next frame, by the queue)
+document.getElementById('view')?.addEventListener('webglcontextrestored', () => {
+  // Repainting re-enqueues every texture. Discard any unfinished uploads
+  // from the previous context so a second loss cannot stack whole queues.
+  queue.length = toUpload.length = 0;
+  for (const f of repaint) f(); // upload after Three restores its renderer
+});
 export function setCanvasRenderer(r) { glr = r; for (const t of toUpload) r.initTexture(t); toUpload = []; }   // main.js, once there is a renderer: what the modules painted before it goes up now
 const pump = () => {
   const t = queue.shift();

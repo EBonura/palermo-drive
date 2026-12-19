@@ -46,7 +46,10 @@ try {
     await p.screenshot({path:'/tmp/pd-spisa-used.jpg'});
     await p.waitForSelector('.sf-fight .sf-bag:enabled',{visible:true,timeout:14000});
     await p.keyboard.press('5'); await p.waitForSelector(list,{visible:true,timeout:2500});
-    await p.tap('.sf-pantry [data-item=pietro]');
+    await p.keyboard.press('ArrowLeft');
+    await p.waitForSelector('.sf-pantry .focus [data-item=pietro]');
+    assert.equal(await p.evaluate(()=>game.spisa.count('pietro')),2);
+    await p.tap('.sf-pantry .sf-choice button');
     await p.waitForFunction(()=>game.spisa.count('pietro')===1,{timeout:3000});
     console.log('fight controls and inventory passed',await p.$eval('.sf-bag',el=>el.textContent));
     assert.deepEqual(errors,[]);

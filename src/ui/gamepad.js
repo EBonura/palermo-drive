@@ -1,3 +1,4 @@
+import { menuPad } from './menu-feedback.js';
 // A game controller, everywhere: driving, the menus, the map picker, the Garage, the list of players and the talk wheel (Gamepad API, standard mapping).
 //   setupGamepad({ game })   called once, after setupUI (src/main.js)
 // The pad does not have a second set of controls: it presses the keys of the keyboard (a KeyboardEvent on the window), so that every screen that
@@ -176,6 +177,7 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
     if (gp.buttons.some(x => x && (x.pressed || x.value > 0.4)) || gp.axes.some(v => Math.abs(v) > 0.5)) {
       if (!seen) { seen = true; root.classList.add('pd-gp-seen'); }
       if (activeId !== gp.id) { activeId = gp.id; root.dataset.pad = padFamily(gp.id); dispatchEvent(new Event('pd-padfamily')); }
+      menuPad(gp.index);
       setPadMode(true);
     }
     // Sciarra polls the pad directly. Consume edges while it owns input so
@@ -198,6 +200,7 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
       if (B) ui.action('back');
       else if (START) ui.close();
       else if (RT) ui.action('find');
+      else if (LT) ui.action('sort');
       else if (A) ui.action('ok');
       else if (X) ui.action('pay');
       else if (Y) ui.action('all');

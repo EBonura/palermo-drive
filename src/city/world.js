@@ -1912,7 +1912,10 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (t.fade) endTileFade(t.fade, false);
     hooks.occ?.drop(t);
     onTileDrop(t.k); emit('drop', t);
-    const keepFull = detachFull(t); setPart(t, 'fences', null); setPart(t, 'tram', null); dropFences(t.k); setPart(t, 'streetsHi', null); setPart(t, 'paint', null); setPart(t, 'tracks', null); t.woodTrees = null;
+    // The downgrade can yield for several frames before startFade owns
+    // this group. Keep it reachable by context recovery across those yields.
+    t.outgoingFull = detachFull(t);
+    setPart(t, 'fences', null); setPart(t, 'tram', null); dropFences(t.k); setPart(t, 'streetsHi', null); setPart(t, 'paint', null); setPart(t, 'tracks', null); t.woodTrees = null;
     unregisterPhysics(t); t.paintMasks = null; t.raised = null; t.hard = undefined; t.sandb = undefined; t.gsegs = null; t.hasFull = false; t.masked = false; t.treesReal = false;   // (the props of the tile go with the drop event: its blobs come back)
     if (t.lod === 2 || t.parts.quays || !t.parts.bldLow || t.parts.terrain?.userData.cut) {
       if (yield* ensureData(t)) {
@@ -1924,13 +1927,17 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     setPart(t, 'quays', null); disposeQuayMeshes(t.k);
     t.stage = 'downgrade:finish';
-    if (keepFull) settleFull(t, keepFull);
+    if (t.outgoingFull) {
+      settleFull(t, t.outgoingFull);
+      t.outgoingFull = null;
+    }
     t.lod = 1;
     stash(t);
   }
   function release(t) {
     t.stage = 'release';
     if (t.fade) endTileFade(t.fade, false);
+    if (t.outgoingFull) { disposeObj(t.outgoingFull); t.outgoingFull = null; }
     for (const l of CENTRO_LANDMARKS) if (t.parts['lm:' + l.name]) lmPending.add(l);   // built again when the tile comes back
     onTileDrop(t.k); unregisterStructs(t.k); unregisterQuays(t.k); dropFences(t.k); emit('drop', t);
     for (const n of Object.keys(t.parts)) setPart(t, n, null);
@@ -2264,9 +2271,26 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     teleport(x, z, done) { tele = { x, z, done }; wantedTimer = 99; },
     // A lost GL context took the buffers, and the meshes that gave up their arrays cannot upload again: they leave the frame now (before the next render), and their tiles are released and streamed in again, nearest first.
     contextRestored() {
+      // Outgoing full buildings can still be in the scene after being
+      // removed from t.parts. End those crossfades before the next draw.
+      for (const f of fades.slice()) if (f.kill) endTileFade(f, false);
       for (const t of tiles.values()) {
         let lost = false;
-        for (const n in t.parts) t.parts[n].traverse(m => { if (m.userData.freed) { m.visible = false; lost = true; } });
+        if (t.outgoingFull) {
+          disposeObj(t.outgoingFull);
+          t.outgoingFull = null;
+          lost = true;
+        }
+        for (const part of Object.values(t.parts)) {
+          let stale = false;
+          part.traverse(m => { if (m.userData.freed) { m.visible = false; stale = true; } });
+          if (!stale) continue;
+          // Visibility is rewritten by detail and rail fades before the
+          // release task runs. Detach the entire part until normal disposal
+          // so Three cannot try to re-upload a released index or attribute.
+          part.removeFromParent();
+          lost = true;
+        }
         if (lost || t.task) { t.lost = true; ensureTask(t); }
       }
       onGPU.length = 0; wantedTimer = 99;

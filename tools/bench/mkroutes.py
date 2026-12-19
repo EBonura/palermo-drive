@@ -7,7 +7,7 @@ def ways(pred):
         d=json.load(open(f))
         for r in d['roads']:
             n=r.get('n') or ''
-            if pred(n,r): 
+            if pred(n,r):
                 p=r['p']; out.append([(p[i],p[i+1]) for i in range(0,len(p),2)])
     # dedupe (ways clipped at tile edges repeat)
     return out
@@ -35,22 +35,23 @@ def chain(ws, start_pt=None, heading=None, maxlen=1e9):
                     if best is None or score>best[0]: best=(score,i,t)
         if best is None or (ph is not None and best[0]<0.5): break
         _,i,t=best; used[i]=True
-        for p in t[1:]: 
+        for p in t[1:]:
             total+=math.hypot(p[0]-path[-1][0],p[1]-path[-1][1]); path.append(p)
         pos=t[-1]; ph=(t[-1][0]-t[-2][0],t[-1][1]-t[-2][1])
     return path,total
-routes={}
-for name,pred,hd in [
-  ('regione_sud_est',lambda n,r:n=='Viale Regione Siciliana Sud Est' and r['k']=='primary',(1,0)),
-  ('liberta',lambda n,r:n=='Via della Libertà',(1,0)),
-  ('regione_nord_ovest',lambda n,r:n=='Viale Regione Siciliana Nord Ovest',(0,-1)),
-  ('a29',lambda n,r:n=='Autostrada Palermo-Mazara del Vallo',(1,0)),
-]:
-    ws=ways(pred,); 
-    best=None
-    for hh in (hd,(-hd[0],-hd[1])):
-        p,L=chain(ws,heading=hh)
-        if best is None or L>best[1]: best=(p,L)
-    routes[name]={'len':best[1],'pts':[[round(a,1),round(b,1)] for a,b in best[0]]}
-    print(name,len(ws),'ways -> chain',round(best[1]),'m',best[0][0],best[0][-1])
-json.dump(routes,open(os.path.dirname(os.path.abspath(__file__))+'/routes.json','w'))
+if __name__ == '__main__':
+    routes={}
+    for name,pred,hd in [
+      ('regione_sud_est',lambda n,r:n=='Viale Regione Siciliana Sud Est' and r['k']=='primary',(1,0)),
+      ('liberta',lambda n,r:n=='Via della Libertà',(1,0)),
+      ('regione_nord_ovest',lambda n,r:n=='Viale Regione Siciliana Nord Ovest',(0,-1)),
+      ('a29',lambda n,r:n=='Autostrada Palermo-Mazara del Vallo',(1,0)),
+    ]:
+        ws=ways(pred,);
+        best=None
+        for hh in (hd,(-hd[0],-hd[1])):
+            p,L=chain(ws,heading=hh)
+            if best is None or L>best[1]: best=(p,L)
+        routes[name]={'len':best[1],'pts':[[round(a,1),round(b,1)] for a,b in best[0]]}
+        print(name,len(ws),'ways -> chain',round(best[1]),'m',best[0][0],best[0][-1])
+    json.dump(routes,open(os.path.dirname(os.path.abspath(__file__))+'/routes.json','w'))

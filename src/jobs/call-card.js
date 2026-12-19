@@ -106,7 +106,7 @@ export function createCallCard({ T, eur }) {
   function place() { const to = zone('social') || hudEl; if (el.parentNode !== to || to.firstChild !== el) to.prepend(el); const row = chips() || to; if (phone.parentNode !== row) row.prepend(phone); }   // (the telephone first on the row's box, src/ui/hud-ask.js)
   place();
   // open: the card is out; else only the telephone rings. Something else open (the menu's card, a tape's offer, the Online list) keeps it to the telephone until a tap on it.
-  let opened = false, openT = 0, total = 9, spent = 0, boxH = -1;
+  let opened = false, openT = 0, total = 9, spent = 0;
   const busyElse = () => otherOpen(el);
   function open(v) {
     opened = v; el.classList.toggle('open', v); phone.classList.toggle('open', v); phone.setAttribute('aria-expanded', String(v));
@@ -153,7 +153,6 @@ export function createCallCard({ T, eur }) {
     if (!on) return null;
     const r = ans.update(dt);
     spent += dt; ringLeft.style.strokeDashoffset = String(Math.min(100, 100 * spent / total));
-    { const b = document.querySelector('.mpx.list .mpx-box'), h = b ? b.offsetHeight : 0; if (h !== boxH) { boxH = h; el.parentNode?.style?.setProperty('--mpx-h', h + 'px'); } }   // (where the telephone goes under an open list on a narrow screen)
     if (r === 'yes') { on = false; el.classList.add('yes'); el.classList.remove('on'); phoneOff(); return 'yes'; }
     if (r) { hide(); return 'gone'; }
     return null;

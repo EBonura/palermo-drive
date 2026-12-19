@@ -1,3 +1,5 @@
+import { attachStrip } from './strip.js';
+import { menuStep } from '../ui/menu-feedback.js';
 import { pvpEffect } from './pvp-effect.js';
 import { T } from '../core/lang.js';
 import { zone } from '../ui/hud.js';
@@ -132,7 +134,37 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
     const hp = spisa.restore(id);
     return hp ? T('Vita +','HP +')+hp : effect(ITEMS[id],'street');
   }
-  let offers, fromMode;
+  let offers, fromMode, family='', sort=0, anchor=0;
+  const categoryLabels=()=>({'':T('Tutti','All'),Manciari:T('Manciari','Food'),'Cosi duci':T('Cosi duci','Sweets'),'Vìviri':T('Vìviri','Drinks'),Sfizi:T('Sfizi','Extras')});
+  function shopShortcuts() {
+    const labels=categoryLabels();
+    const families=[...new Set(list.map(id=>ITEMS[id].family))];
+    if (list.length<8 || families.length<2) return '';
+    return '<nav>'+hint('R','LT')+families.map(f=>'<button data-do="jump" data-family="'+f+'">'+labels[f]+'</button>').join('')+'</nav>';
+  }
+  function jump(f) {
+    const idx=list.findIndex(id=>ITEMS[id].family===f);
+    if(idx>=0) select(idx);
+  }
+  function quickList() {
+    const stock=spisa.stock();
+    if (!stock.some(id=>ITEMS[id].family===family)) family='';
+    list=family ? stock.filter(id=>ITEMS[id].family===family) : stock;
+    if (sort===1) list.sort((a,b)=>spisa.count(b)-spisa.count(a));
+    if (sort===2) list.sort((a,b)=>ITEMS[a].name.localeCompare(ITEMS[b].name,'it'));
+    const labels=categoryLabels();
+    const families=Object.keys(labels).filter(f=>!f || stock.some(id=>ITEMS[id].family===f));
+    return '<nav>'+families.map(f=>'<button data-do="filter" data-family="'+f+'" aria-pressed="'+(family===f)+'">'+labels[f]+'</button>').join('')+
+      '<button data-do="sort">'+hint('R','LT')+'⇅ '+[T('Recenti','Recent'),T('Quantità','Count'),T('Nomu','Name')][sort]+'</button></nav>';
+  }
+  function filterQuick(f,cycle=false) {
+    const id=list[anchor];
+    family=f;
+    if (cycle) sort=(sort+1)%3;
+    open('quick');
+    const at=list.indexOf(id);
+    if (at>0) select(at);
+  }
   function destination(id, art, name, street) {
     const offer=offers.get(id);
     const distance=offer && (offer.distance<1000 ? Math.round(offer.distance)+' m' : (offer.distance/1000).toFixed(1)+' km');
@@ -147,8 +179,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
     const street = streetEffect(id), fight = effect(item,'fight');
     if (mode==='find') return destination(id,art,name,street);
     const count = '<strong>×'+qty+'</strong>';
-    if (mode==='quick') return '<button data-row data-do="use">'+art+count+
-      '<b>'+name+'</b><small>'+street+'</small></button>';
+    if (mode==='quick') return '<button data-row data-do="pick" aria-label="'+name+' ×'+qty+'">'+art+count+'</button>';
     const duel = safe(pvpEffect(id));
     const uses = '<small><span>'+T('Strata','Street')+'</span> '+street+'</small><small><span>Sciarra</span> '+fight+'</small>'+
       (duel && duel!==fight ? '<small><span>PvP</span> '+duel+'</small>' : '');
@@ -162,7 +193,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
     const {wait,slow} = spisa.status();
     if (wait>0) return T('Aspetta ','Wait ')+clock(wait) +
       (slow ? T(' · Azzusa e Autista dispunìbili',' · Azzusa and Autista ready') : '');
-    return quick ? T('Scegli e usa','Pick one to use') :
+    return quick ? T('↑ Categoria · ← → Scegli','↑ Category · ← → Select') :
       T('Sciarra · 3 usi　 PvP · 1 usu, pastu +2 max','Fight · 3 uses　 PvP · 1 use, pre-fight meal +2 max');
   }
   function open(next) {
@@ -179,7 +210,9 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
     mode = next; pos = 0; warning = ''; cart = {};
     list = shop ? vendor.items : searching ? Object.keys(ITEMS).sort((a,b)=>
       Number(offers.has(b))-Number(offers.has(a)) || ITEMS[a].name.localeCompare(ITEMS[b].name,'it')) : spisa.stock();
-    if (quick) list = list.slice(0,4);
+    if (first) family='';
+    anchor=0;
+    const strip=quick && list.length, tabs=strip ? quickList() : shop ? shopShortcuts() : '';
     counter.hidden = trigger.hidden = life.hidden = timers.hidden = true;
     const heading = searching ? T('Trova na putìa','Find a shop') : shop ? safe(vendor.name)+(vendor.markup ? " · +"+vendor.markup+"%" : "") : quick ? title() : full();
     const note = searching ? T('Scegli chi accattari. Ti portu â putìa aperta cchiù vicina.','Choose an item to navigate to the nearest open shop.') : shop ? safe(shopNote()) : list.length ? inventoryNote(quick) : '';
@@ -197,10 +230,12 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
       '<span class="sp-hp">♥ '+current+'/'+max+'</span>'+
       (shop?'<strong>'+euro(money())+'</strong>':'')+
       '<button data-do="back" aria-label="'+closeLabel()+'">'+hint('Esc','B')+'×</button></header>'+
-      '<p class="sp-note">'+note+'</p><div class="sp-list">'+(list.length?list.map(card).join(''):'<p class="sp-empty">'+empty+'</p>')+
-      '</div><footer><div role="status"></div><span class="sp-controls">'+controls+'</span>'+(searching?'':shop?pay:(vendor?door:'')+(quick && list.length?all:''))+'</footer></section>';
+      '<p class="sp-note">'+note+'</p>'+tabs+(strip?'<div class="sp-window">':'')+'<div class="sp-list">'+(list.length?list.map(card).join(''):'<p class="sp-empty">'+empty+'</p>')+
+      '</div>'+(strip?'</div><div class="sp-choice"><span aria-live="polite"></span><button data-do="confirm">'+T('Usa','Use')+'</button></div>':'')+
+      '<footer><div role="status"></div><span class="sp-controls">'+controls+'</span>'+(searching?'':shop?pay:(vendor?door:'')+(quick && list.length?all:''))+'</footer></section>';
     if (!returnToTab) panel.setAttribute('aria-modal','true');
     panel.hidden = false;
+    if (strip) attachStrip(find('.sp-list'),()=>anchor,select);
     if (shop) recalc();
     select(0);
     panel.focus({preventScroll:true});
@@ -229,7 +264,16 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
     pos = (n+rows.length)%rows.length;
     rows[pos].classList.add('sp-current');
     rows[pos].setAttribute('aria-current','true');
-    rows[pos].scrollIntoView({block:'nearest',inline:'nearest'});
+    if(mode==='shop'){
+      for(const b of panel.querySelectorAll('[data-family]')) b.setAttribute('aria-pressed',String(b.dataset.family===ITEMS[list[pos]]?.family));
+    }
+    if (mode==='quick' && pos<list.length) {
+      if (anchor!==pos) menuStep();
+      anchor=pos;
+      find('.sp-list').style.setProperty('--idx',pos);
+      const id=list[pos];
+      find('.sp-choice span').innerHTML='<b>'+safe(ITEMS[id].name)+'</b><small>'+streetEffect(id)+' · '+(pos+1)+' / '+list.length+'</small>';
+    } else rows[pos].scrollIntoView({block:'nearest',inline:'nearest'});
     warning = '';
     say(mode==='shop' && total()>money() ? T('Ti mancanu ','Short by ')+euro(total()-money()) : '');
   }
@@ -241,7 +285,8 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
   function recalc() {
     find('.sp-note').textContent=shopNote();
     const cost = total(), pay = find('[data-do=pay]');
-    pay.querySelector('span').textContent = buy()+' · '+euro(cost);
+    const qty=Object.values(cart).reduce((n,x)=>n+x,0);
+    pay.querySelector('span').textContent = buy()+(qty?' ×'+qty:'')+' · '+euro(cost);
     pay.setAttribute('aria-disabled',String(!cost || cost>money()));
     if (cost > money()) say(T('Ti mancanu ','Short by ')+euro(cost-money()));
   }
@@ -250,7 +295,10 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
     if (!id) return;
     const qty = Math.max(0,(cart[id]||0)+n);
     cart[id] = qty;
-    lines()[index].querySelector('output').textContent = qty;
+    const row=lines()[index];
+    row.classList.toggle('sp-filled',qty>0);
+    row.querySelector('output').textContent = qty;
+    row.querySelector('.sp-price').textContent = euro(unitPrice(id,vendor)*Math.max(1,qty));
     recalc();
   }
   let shownTip = false;
@@ -269,6 +317,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
   }
   function apply(which,index) {
     const id = list[index], item = ITEMS[id];
+    if (which==='pick') which='use';
     if (which==='pay' || which==='use') {
       if (which==='pay' && !total()) { say(T('Scegli cu +','Add an item with +')); return; }
       if (which==='use' && !item) return;
@@ -300,6 +349,21 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
       else if (key==='spisa') open('quick');
       else if (key==='all') open('inventory');
       else return false;
+      return true;
+    }
+    if (mode==='quick' && list.length && key==='up' && pos<list.length) {
+      const filters=[...panel.querySelectorAll('[data-family]')];
+      const index=filters.findIndex(b=>b.dataset.family===family);
+      filterQuick(filters[(index+1)%filters.length].dataset.family);
+      return true;
+    }
+    if (key==='sort') {
+      if(mode==='quick' && list.length) filterQuick(family,true);
+      if(mode==='shop') {
+        const tabs=[...panel.querySelectorAll('[data-family]')];
+        const i=tabs.findIndex(b=>b.dataset.family===ITEMS[list[pos]]?.family);
+        if(tabs.length)jump(tabs[(i+1)%tabs.length].dataset.family);
+      }
       return true;
     }
     if (key==='back' && mode==='find') open(fromMode);
@@ -334,6 +398,11 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
     if (e.target===panel) { close(); return; }
     const el = e.target.closest('[data-do]');
     if (!el) return;
+    if (el.dataset.do==='pick') return select(Array.prototype.indexOf.call(lines(),el));
+    if (el.dataset.do==='jump') return jump(el.dataset.family);
+    if (el.dataset.do==='filter') return filterQuick(el.dataset.family);
+    if (el.dataset.do==='sort') return filterQuick(family,true);
+    if (el.dataset.do==='confirm') return apply('use',anchor);
     const idx = Array.prototype.indexOf.call(lines(),el.closest('[data-row]'));
     if (idx>=0 && idx!==pos) select(idx);
     apply(el.dataset.do,idx);

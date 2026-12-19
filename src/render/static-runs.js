@@ -19,7 +19,8 @@ export function groupBounds(boxes) {
 }
 
 // One submission for disjoint ranges of the same static index buffer.
-// Do not use WEBGL_multi_draw for 16-bit indices (older iOS loses terrain).
+// Retain plain 16-bit draws. Multi-draw lost terrain on older iOS and
+// cost more frame time on the Guardione replay despite fewer submissions.
 export function staticDrawer(gl, draw, enabled) {
   let ext;
   function reset() { ext = enabled ? gl.getExtension('WEBGL_multi_draw') : null; }
@@ -29,8 +30,10 @@ export function staticDrawer(gl, draw, enabled) {
       const offsets = r.byteOffsets || (r.byteOffsets = new Int32Array(r.firsts.length));
       for (let i=0; i<r.n; i++) offsets[i]=r.firsts[i]*4;
       ext.multiDrawElementsWEBGL(mode,r.counts,0,type,offsets,0,r.n);
+      return 1;
     } else {
       for (let i=0; i<r.n; i++) draw(mode,r.counts[i],type,r.firsts[i]*bytes);
+      return r.n;
     }
   }
   return {reset,submit};

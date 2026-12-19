@@ -52,6 +52,7 @@ function hiss(out, t, dur, g, type, f, q = 0.8, f1 = 0, at = 0.005) {
 const chord = (out, t, fs, dur, g, type) => fs.forEach(f => tone(out, t, f, dur, g, type));
 const CUES = {
   // menus
+  cursor: ['ui', 0.07, (o,t) => tone(o,t,780,0.039,0.095,'sine',1040)],
   tick:   ['ui', 0.03, (o, t) => tone(o, t, 420, 0.07, 0.25, 'sine', 640)],   // a soft rising pop
   back:   ['ui', 0.03, (o, t) => tone(o, t, 300, 0.09, 0.3, 'sine', 170)],   // a low thud
   open:   ['ui', 0.1, (o, t) => chord(o, t, [660, 990], 0.2, 0.12, 'sine')],   // the pause menu: one soft chord

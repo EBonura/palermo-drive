@@ -1,0 +1,20 @@
+/* Browse a category in place without jumping back to the grid. */
+#pd-ui .pd-browse {
+  display:none; flex:none; align-items:center; justify-content:center;
+  border:0; border-radius:50%; background:#ff93bd18; color:var(--pd-pink);
+  padding:0 0 4px; width:40px; height:40px;
+  font:700 34px/1 var(--pd-cond); touch-action:manipulation; cursor:pointer;
+}
+#pd-ui .pd-j.cat:not(.asking) .pd-browse,
+#pd-ui .pd-mp-nav.browse .pd-browse { display:flex }
+#pd-ui .pd-browse:is(:active,:focus-visible) { color:#21151c; background:var(--pd-amber) }
+#pd-ui .pd-j.cat:not(.asking) .pd-jtop h2 { text-align:center; touch-action:pan-y }
+#pd-ui .pd-jtop .pd-browse { width:calc(var(--u) * 38); height:calc(var(--u) * 38); font-size:calc(var(--u) * 32) }
+#pd-ui .pd-jrow:focus-visible { box-shadow:inset 4px 0 var(--pd-amber); background:#3f2434 }
+#pd-ui .pd-mp-nav.browse { display:flex; align-items:center; gap:6px; text-align:center; touch-action:pan-y }
+.pd-mp-nav.browse > div { flex:1; min-width:0; overflow-wrap:anywhere }
+#pd-ui .pd-mp-nav .pd-mp-ps { letter-spacing:.04em; text-wrap:balance }
+#pd-ui .pd-mp-pop { max-height:calc(100% - 8px) }
+#pd-ui .pd-mp-pop.tall { overflow-y:auto; scrollbar-width:thin; overscroll-behavior:contain }
+#pd-ui .pd-mp-pop.tall::before, #pd-ui .pd-mp-pop.tall::after { display:none }
+#pd-ui .pd-hubbed .pd-jcash { flex:0 0 calc(var(--u) * 40); width:0; overflow:hidden }

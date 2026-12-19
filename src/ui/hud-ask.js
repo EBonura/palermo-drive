@@ -15,14 +15,15 @@ const CSS = `
 #pd-chips { position: absolute; top: 0; left: calc(var(--S) * 1.12 * var(--n, 1)); display: flex; align-items: flex-start; gap: calc(var(--S) * .12); pointer-events: none; transition: left .3s ease, top .3s ease, transform .46s cubic-bezier(.3, 1.45, .45, 1); }
 .hz-social:has(.mpx.on) #pd-chips { --n: 2; }
 .hz-social:has(.mpx.on:not(.t-wait, .t-full, .t-done, .t-off, .t-drop) .mpx-talk:not(.idle)) #pd-chips { --n: 3; }
-.hz-social:has(.mpx.list) #pd-chips { left: calc(var(--S) * 2.36 + (var(--bar-w) - 56px * var(--ui-z, 1)) / var(--tk, 1)); }
 ${BAR} #pd-chips { transform: translateX(calc((var(--bar-w) - 50px * var(--ui-z, 1)) / var(--tk, 1))); }
 :root:has(#pd-ui[data-st=play] .pd-bar.hud-open.open) #pd-chips { transform: translateX(calc((max(var(--bar-w), min(340px, calc(var(--vw, 1vw) * 50) - 14px) * var(--ui-z, 1) * var(--bk, 1)) - 50px * var(--ui-z, 1)) / var(--tk, 1))); }   /* the card opened wide: as the Online row (src/online/panel.js) */
-@media (max-width: 600px) {   /* a phone held upright: no room beside an open card, the buttons ring under it. Wider, a phone on its side included, they stay on the row beside the Online button, which steps right of the card too (the owner, 10 Dec 2026) */
-  ${BAR} #pd-chips { transform: none; left: 0; top: calc(118px * var(--ui-z, 1) / var(--tk, 1)); }
+.hz-social:has(.mpx.list) #pd-chips {
+  --after-list: 2.36;
+  left: calc(var(--S) * var(--after-list) + var(--mpx-w, (var(--bar-w) - 56px * var(--ui-z, 1)) / var(--tk, 1)));
+  transition-property: transform;
 }
 @media (max-width: 960px) {
-  .hz-social:has(.mpx.list) #pd-chips { left: calc(var(--S) * 1.12); top: calc(var(--mpx-h, 200px) + 6px); }
+  .hz-social:has(.mpx.list .mpx-talk.idle) #pd-chips { --after-list: 1.24; }
 }
 .pd-chip { position: relative; flex: none; width: var(--S); height: var(--S); margin: 0; padding: 0; border: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center;
   background: var(--capsule, rgba(13,7,10,.8)); box-shadow: 0 2px 10px rgba(0,0,0,.3); color: #fff; cursor: pointer; pointer-events: auto; touch-action: manipulation; -webkit-appearance: none; appearance: none; -webkit-tap-highlight-color: transparent;
@@ -53,7 +54,7 @@ export function chips() {
   if (!styled) { styled = true; const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); }
   if (!box) { box = document.createElement('div'); box.id = 'pd-chips'; }
   if (box.parentNode !== z) z.appendChild(box);
-  if (!watch) { const m = document.querySelector('.mpx-box'); if (m && typeof ResizeObserver === 'function') { watch = new ResizeObserver(() => z.style.setProperty('--mpx-h', m.offsetHeight + 'px')); watch.observe(m); } }   // (where the buttons go under an open list on a narrow screen)
+  if (!watch) { const m = document.querySelector('.mpx-box'); if (m && typeof ResizeObserver === 'function') { watch = new ResizeObserver(([entry]) => z.style.setProperty('--mpx-w', (entry.borderBoxSize?.[0]?.inlineSize ?? m.offsetWidth) + 'px')); watch.observe(m); } }   // (follow the actual card width, including translated headings)
   return box;
 }
 export function busyElse(me) {

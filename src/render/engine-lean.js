@@ -731,7 +731,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     const end = F.length / BOX - 1;
     R.n = 1; R.frame = frameNo;
     R.firsts[0] = R.start[a];
-    R.counts[0] = R.start[b] + R.count[b] - R.start[a];
+    R.indices = R.counts[0] = R.start[b] + R.count[b] - R.start[a];
     st.runTris += R.counts[0] / 3;
     st.runWhole += (R.start[end] + R.count[end]) / 3;
     return 0;
@@ -757,7 +757,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       else { firsts[n] = start[p]; counts[n] = count[p]; n++; }
     }
     if (!n) return 1;
-    R.n = n; R.frame = frameNo; st.runTris += tot / 3; st.runWhole += (start[F.length / BOX - 1] + count[F.length / BOX - 1]) / 3;
+    R.indices = tot; R.n = n; R.frame = frameNo; st.runTris += tot / 3; st.runWhole += (start[F.length / BOX - 1] + count[F.length / BOX - 1]) / 3;
     return 0;
   }
 
@@ -769,7 +769,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   const batches = viewBatches(test, outsideVehicle, outsideCrown);
   const trueChildren = { saved: null }, flat = [];
   const hiddenNow = [];   // what occ removed this frame (read by the validator in tools/build/enginebench.mjs)
-  const lightsByView = viewLights(renderer.info);
+  let lightsByView = viewLights(renderer.info);
   const prevBR = scene.onBeforeRender, prevAR = scene.onAfterRender;
   scene.onBeforeRender = function (r, sc, cam, ...rest) {
     prevBR.call(this, r, sc, cam, ...rest);
@@ -872,7 +872,10 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     gl0.drawElements = function (mode, cnt, type, off) {
       if (!cur) return de(mode, cnt, type, off);
       const R = cur, b = type === gl0.UNSIGNED_INT ? 4 : type === gl0.UNSIGNED_SHORT ? 2 : 1; cur = null;
-      staticDraw.submit(mode, type, b, R);
+      // Three subsequently counts one full-buffer draw. Account for the difference.
+      const counters = renderer.info.render;
+      counters.calls += staticDraw.submit(mode, type, b, R) - 1;
+      if (mode === gl0.TRIANGLES) counters.triangles += (R.indices - cnt) / 3;
     };
   }
 
@@ -884,7 +887,8 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   let contextLost = () => {};
   if (hook.quick) {
     const TRI = gl0.TRIANGLES, bva = gl0.bindVertexArray.bind(gl0), usp = gl0.useProgram.bind(gl0), dva = gl0.deleteVertexArray.bind(gl0), da = gl0.drawArrays.bind(gl0), dei = gl0.drawElementsInstanced.bind(gl0), dai = gl0.drawArraysInstanced.bind(gl0);
-    const info = renderer.info, props = renderer.properties, noBR = THREE.Object3D.prototype.onBeforeRender, noAR = THREE.Object3D.prototype.onAfterRender, noMBR = THREE.Material.prototype.onBeforeRender, noBS = THREE.Object3D.prototype.onBeforeShadow, noAS = THREE.Object3D.prototype.onAfterShadow;
+    let info = renderer.info, props = renderer.properties;
+    const noBR = THREE.Object3D.prototype.onBeforeRender, noAR = THREE.Object3D.prototype.onAfterRender, noMBR = THREE.Material.prototype.onBeforeRender, noBS = THREE.Object3D.prototype.onBeforeShadow, noAS = THREE.Object3D.prototype.onAfterShadow;
     let threeVao = gl0.getParameter(gl0.VERTEX_ARRAY_BINDING), glVao = threeVao, prog = gl0.getParameter(gl0.CURRENT_PROGRAM), epoch = 1, dType = -1, plain = true;
     let runMat = null, runCam = null, runSc = null, runVer = 0, runSig = 0, runSide = 0, runRS = false, runTM = 0, runU = false, uMV, uN, uM;   // the draw three made last: its material, and what of its mesh three's choice of program and state hung on
     gl0.bindVertexArray = v => { threeVao = glVao = v; bva(v); };
@@ -915,13 +919,20 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       dType = type; backToThree();
       if (!cur) return de(mode, cnt, type, off);
       const R = cur, b = type === gl0.UNSIGNED_INT ? 4 : type === gl0.UNSIGNED_SHORT ? 2 : 1; cur = null;
-      staticDraw.submit(mode, type, b, R);
+      // Three subsequently counts one full-buffer draw. Account for the difference.
+      const counters = renderer.info.render;
+      counters.calls += staticDraw.submit(mode, type, b, R) - 1;
+      if (mode === gl0.TRIANGLES) counters.triangles += (R.indices - cnt) / 3;
     };
     gl0.drawArrays = (m, s, n) => { dType = 0; backToThree(); da(m, s, n); };
     gl0.drawElementsInstanced = (m, n, t, o, k) => { dType = t; backToThree(); dei(m, n, t, o, k); };
     gl0.drawArraysInstanced = (m, s, n, k) => { dType = 0; backToThree(); dai(m, s, n, k); };
     drawReset = () => { backToThree(); runMat = null; plain = renderer.clippingPlanes.length === 0 && !renderer.localClippingEnabled; };
-    contextLost = () => { epoch++; threeVao = glVao = null; prog = null; runMat = null; };
+    contextLost = () => {
+      // Three creates fresh per-context counters and program caches on restore.
+      info = renderer.info;
+      props = renderer.properties;
+      epoch++; threeVao = glVao = null; prog = null; runMat = null; };
     // What three's choice of program and of face winding takes from the mesh and its geometry; -1 for what is left to three.
     const sig = (ob, g, mat) => {
       if (ob.isMesh !== true || ob.isSkinnedMesh === true || ob.isBatchedMesh === true || g.isInstancedBufferGeometry === true) return -1;
@@ -993,7 +1004,11 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
         info.update(n, TRI, k);
       } else {
         if (ix === null) da(TRI, s, n);
-        else if (R) staticDraw.submit(TRI, d.type, d.bytes, R);
+        else if (R) {
+          info.render.calls += staticDraw.submit(TRI, d.type, d.bytes, R);
+          info.render.triangles += R.indices / 3;
+          return;
+        }
         else de(TRI, n, d.type, s * d.bytes);
         info.update(n, TRI, 1);
       }
@@ -1254,7 +1269,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   const hookShadows = () => { origRender = renderer.shadowMap.render; renderer.shadowMap.render = shadowRender; };
   hookShadows();
   // A lost GL context takes the render targets with it (phones can do this when the app goes to the background) and three comes back with a new shadow map object: hook it again, the maps start over.
-  renderer.domElement.addEventListener('webglcontextrestored', () => { contextLost(); staticDraw.reset(); hookShadows(); liveRT = staticRT = pendRT = oldStaticRT = oldLiveRT = null; sun.shadow.map = null; pendLight.shadow.map = null; if (ghost) { ghost.shadow.map = null; ghost.shadow.intensity = 0; } size = 0; poseReady = false; job = null; fadeT0 = -1e9; staticsDirty = true; });
+  renderer.domElement.addEventListener('webglcontextrestored', () => { contextLost(); lightsByView = viewLights(renderer.info); staticDraw.reset(); hookShadows(); liveRT = staticRT = pendRT = oldStaticRT = oldLiveRT = null; sun.shadow.map = null; pendLight.shadow.map = null; if (ghost) { ghost.shadow.map = null; ghost.shadow.intensity = 0; } size = 0; poseReady = false; job = null; fadeT0 = -1e9; staticsDirty = true; });
 
   const api = {
     bypass: false,   // set by the bench: one render exactly as without this module (the whole scene, three's own shadow pass)

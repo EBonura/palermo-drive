@@ -42,7 +42,7 @@ export const GUIDE = {
   NAV_FAR: 60,      // m: a plan that ends farther than this from the place is not used (the place is off the graph's roads): the steps of the traffic graph then
 };
 
-import { navGraph, navRoute } from './nav-graph.js';
+import { navGraph, navRoute, vehicleWidthDm } from './nav-graph.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const mk = () => ({ pts: null, cum: null, len: 0, cursor: 0, s0: 0, d: 0, px: 0, pz: 0, dx: 0, dz: 1 });
@@ -93,7 +93,7 @@ export function createGuide({ car, mapRoute, graph, pin = false }) {   // graph:
   const direct = () => R.pts === line;
   // A pin beyond the last road has a separate straight-line approach.
   // Keep it out of the road polyline so the driver never snaps to it.
-  let approach = null, waitingForCity = false;
+  let approach = null, waitingForCity = false, plannedWidth = 0;
   function directLine() {
     if (!direct()) {
       reset();
@@ -125,7 +125,7 @@ export function createGuide({ car, mapRoute, graph, pin = false }) {   // graph:
     mapRoute.length = 0; mapRoute.direct = false; mapRoute.i0 = 0; reset();
   }
   function path(pts, o) {
-    off(); navGraph();
+    off(); navGraph(); plannedWidth = vehicleWidthDm(car);
     if (!pts || pts.length < 4) return;
     setPts(B, pts); R.pts = B.pts; R.cum = B.cum; R.len = B.len; R.cursor = R.s0 = R.d = 0; rIsB = true;
     mode = 1; fixed = !!(o && o.fixed); dest = { x: pts[pts.length - 2], z: pts[pts.length - 1] };
@@ -133,7 +133,7 @@ export function createGuide({ car, mapRoute, graph, pin = false }) {   // graph:
     else { fillMap(); reset(); hold = clk + 2; }
   }
   function to(x, z, options) {   // no baked route: the way from the car to (x, z), found on the graph (or none yet: the arrow points straight)
-    off(); navGraph(); mode = 2; dest = { x, z };
+    off(); navGraph(); plannedWidth = vehicleWidthDm(car); mode = 2; dest = { x, z };
     if (options?.direct) dest.offRoad = true;
     if (dest.offRoad || car.flying || !replan('start')) directLine();
   }
@@ -175,16 +175,18 @@ export function createGuide({ car, mapRoute, graph, pin = false }) {   // graph:
     const t0 = performance.now(); let res = null, kind = '';
     st.reason = why;
     if (dest && navGraph()) {   // the whole city: straight to the place
-      const r = navRoute(car.x, car.z, hx, hz, dest.x, dest.z, { pin });
+      const r = navRoute(car.x, car.z, hx, hz, dest.x, dest.z, { pin, widthDm: vehicleWidthDm(car) });
       if (r && r.pts.length >= 4) {
         const p = r.pts, ex = dest.x - p[p.length - 2], ez = dest.z - p[p.length - 1], far = ex * ex + ez * ez;
         const close = far < GUIDE.NAV_FAR * GUIDE.NAV_FAR;
         if (close || pin) {
-          if (close && far > 4) p.push(dest.x, dest.z);
+          if (!pin && close && far > 4) p.push(dest.x, dest.z);
           res = { pts: p, cost: r.secs }; kind = 'nav'; opt.expanded = r.expanded;
         }
       }
     }
+    // A second search in the tile graph cannot enforce street clearance.
+    if (pin && !res && navGraph()) { nextTry = clk + GUIDE.RETRY; return false; }
     if (!res && (!g || !g.plan)) { nextTry = clk + GUIDE.RETRY; st.fails++; st.why = 'no graph'; return false; }
     if (!res && dest && g.tileLoaded(dest.x, dest.z)) {   // the destination is here: straight to it
       // The destination is a point on a road, not a node of the graph. Aim for the ends of the road segment it is on and finish along that segment (a one-way segment only from
@@ -221,7 +223,7 @@ export function createGuide({ car, mapRoute, graph, pin = false }) {   // graph:
     if (!res) { st.fails++; st.why = opt.why || 'none'; nextTry = clk + GUIDE.RETRY; return false; }
     // the same way as the one shown (the car is off the graph's roads, on a square or a pavement, so it looks off the line while it is on the way): keep the line that is
     // there, so the marks do not jump, and look again a little later
-    if (kind === 'nav' && R.pts && !direct() && st.kind === 'nav' && same(res.pts)) { st.same = (st.same || 0) + 1; hold = clk + GUIDE.HOLD; reset(); return true; }
+    if (why !== 'vehicle' && kind === 'nav' && R.pts && !direct() && st.kind === 'nav' && same(res.pts)) { st.same = (st.same || 0) + 1; hold = clk + GUIDE.HOLD; reset(); return true; }
     st.plans++; st.cost = res.cost; st.lastAt = clk; st.why = '';
     install(res.pts, kind);
     return true;
@@ -243,6 +245,11 @@ export function createGuide({ car, mapRoute, graph, pin = false }) {   // graph:
   // ---- every frame
   function update(dt, movingTarget) {
     clk += dt; since += dt;
+    if (dest && !fixed && !dest.offRoad && plannedWidth !== vehicleWidthDm(car)) {
+      plannedWidth = vehicleWidthDm(car);
+      approach = mapRoute.tail = null;
+      if (car.flying || !replan('vehicle')) directLine();
+    }
     if (approach && car.flying) approach = null;
     if (approach && !direct() && Math.hypot(car.x - approach.x, car.z - approach.z) < 25) directLine();
     if (dest && !fixed && (car.flying || direct())) {

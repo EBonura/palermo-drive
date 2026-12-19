@@ -27,6 +27,12 @@ try {
       return true;
     };
   });
+  if(process.argv.includes('--no-timer')) await p.evaluateOnNewDocument(()=>{
+    const proto=WebGL2RenderingContext.prototype, get=proto.getExtension;
+    proto.getExtension=function(name) {
+      return name==='EXT_disjoint_timer_query_webgl2' ? null : get.call(this,name);
+    };
+  });
   const waitFor=async f=>{
     for(let i=0;i<240;i++){
       if(rows.some(f))return;
@@ -48,6 +54,11 @@ try {
     await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
     await waitFor(e=>e.kind==='random');
     await waitFor(e=>e.kind==='stall');
+    if(process.argv.includes('--no-timer')) {
+      const sample=rows.find(e=>e.kind==='random');
+      assert.ok([0,1].includes(sample.queueBusy) && sample.gpuMs==null);
+      console.log('No timer, queue pending:',sample.queueBusy);
+    }
     await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
     await waitFor(e=>e.t==='batch');
     console.log(rows.map(e=>[e.t,e.kind||'',e.gap||e.ms]));

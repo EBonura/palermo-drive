@@ -1,6 +1,6 @@
 // Wings: flying. Owned by the driving work. Bought in the Garage (part "fly", src/garage/garage.js), drawn by addWings in src/player/vehicle-models.js.
 //
-// With the upgrade fitted (car.wings) holding Fly (the F key, the VOLA pad on a phone: keys.KeyF) lifts the lapa off whatever it is on and keeps lifting
+// With the upgrade fitted (car.wings) holding Fly (the F key, the ACCHIANA pad on a phone: keys.KeyF) lifts the lapa off whatever it is on and keeps lifting
 // it; the throttle and the steering are the ones of the road (the ground model still moves the ball, grip and walls included), so the lapa banks into its
 // turns and the engine sets the forward speed. Let go and it glides down, faster the faster it flies, and brake gives a powered descent. A lapa that touches down does it softly (a bounce, a
 // cloud of dust and a line from the driver, never a crash), on the road, on a bridge deck, on the water (it floats with floats and sinks without: the

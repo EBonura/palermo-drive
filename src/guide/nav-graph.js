@@ -49,13 +49,16 @@ function decode(buf) {
   }
   o = pBase + nP * 4; const nl = dv.getUint32(o, true); const names = JSON.parse(td.decode(new Uint8Array(buf, o + 4, nl)));
   // outgoing moves: [edge, +1 a to b | -1 b to a], as CSR
+  // PDN1 files baked before clearance measurements only flag roads narrower than 5 m.
+  const start = o + 4 + nl;
+  const width = buf.byteLength >= start + nE ? new Uint8Array(buf, start, nE) : EF.map(f => f & 8 ? 40 : 80);
   const cnt = new Uint32Array(nN + 1);
   for (let e = 0; e < nE; e++) { cnt[EA[e]]++; cnt[EB[e]]++; }   // a one-way also gets its wrong way (OD -2), dear: for the data's one-way pockets with no legal way out
   const OFF = new Uint32Array(nN + 1); for (let i = 0; i < nN; i++) OFF[i + 1] = OFF[i] + cnt[i];
   const OE = new Uint32Array(OFF[nN]), OD = new Int8Array(OFF[nN]), fill = OFF.slice(0, nN);
   for (let e = 0; e < nE; e++) { OE[fill[EA[e]]] = e; OD[fill[EA[e]]++] = 1; OE[fill[EB[e]]] = e; OD[fill[EB[e]]++] = EF[e] & 1 ? -2 : -1; }
   // the shape of an edge as point indices: -1 node a, then shape points, then -2 node b; helpers below read x, z of the k-th point of edge e
-  const g = { nN, nE, NX, NZ, EA, EB, EL, EC, EF, EN, EP, EK, PX, PZ, OFF, OE, OD, names, blocked: new Uint8Array(nE), grid: new Map() };
+  const g = { width, nN, nE, NX, NZ, EA, EB, EL, EC, EF, EN, EP, EK, PX, PZ, OFF, OE, OD, names, blocked: new Uint8Array(nE), grid: new Map() };
   // how many times its length an edge counts while the markets are open: 1, or more by the share of it that runs between the stalls
   const MW = g.MW = new Float32Array(nE).fill(1);
   for (let e = 0; e < nE; e++) { let m = 0; for (let k = 0, n = EK[e] + 1; k < n; k++) m += stallLen(px(g, e, k), pz(g, e, k), px(g, e, k + 1), pz(g, e, k + 1)); if (m > 0 && EL[e] > 0) MW[e] = 1 + (MARKET_K - 1) * Math.min(1, m / EL[e]); }
@@ -83,13 +86,13 @@ const pz = (g, e, k) => k === 0 ? g.NZ[g.EA[e]] : k === g.EK[e] + 1 ? g.NZ[g.EB[
 const speed = (g, e) => (g.EF[e] & 32 ? 0.25 : 1) / (stalls ? g.MW[e] : 1);
 
 // nearest segment of a usable edge to (x, z) within r: { e, k, t (metres from a along the edge), d, dx, dz (the segment's direction a to b) }
-function snap(g, x, z, r, out) {
+function snap(g, x, z, r, out, need) {
   let bd = r * r, found = false;
   for (let cx = Math.floor((x - r) / CELL); cx <= Math.floor((x + r) / CELL); cx++)
     for (let cz = Math.floor((z - r) / CELL); cz <= Math.floor((z + r) / CELL); cz++) {
       const a = g.grid.get(cx * 100003 + cz); if (!a) continue;
       for (let i = 0; i < a.length; i += 2) {
-        const e = a[i], k = a[i + 1]; if (g.blocked[e]) continue;
+        const e = a[i], k = a[i + 1]; if (g.blocked[e] || g.width[e] < need) continue;
         const ax = px(g, e, k), az = pz(g, e, k), dx = px(g, e, k + 1) - ax, dz = pz(g, e, k + 1) - az, l2 = dx * dx + dz * dz;
         const u = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0, qx = ax + dx * u, qz = az + dz * u, d2 = (x - qx) ** 2 + (z - qz) ** 2;
         if (d2 < bd) { bd = d2; found = true; const l = Math.sqrt(l2) || 1; out.e = e; out.k = k; out.u = u; out.x = qx; out.z = qz; out.dx = dx / l; out.dz = dz / l; out.d = Math.sqrt(d2); }
@@ -102,13 +105,13 @@ function snap(g, x, z, r, out) {
 }
 // every usable edge with a segment within r of (x, z), its nearest point on each, sorted by distance; only those within SLACK m of the nearest, at most `max`
 const SLACK = 35;
-function snapMany(g, x, z, r, max) {
+function snapMany(g, x, z, r, max, need) {
   const byE = new Map();
   for (let cx = Math.floor((x - r) / CELL); cx <= Math.floor((x + r) / CELL); cx++)
     for (let cz = Math.floor((z - r) / CELL); cz <= Math.floor((z + r) / CELL); cz++) {
       const a = g.grid.get(cx * 100003 + cz); if (!a) continue;
       for (let i = 0; i < a.length; i += 2) {
-        const e = a[i], k = a[i + 1]; if (g.blocked[e]) continue;
+        const e = a[i], k = a[i + 1]; if (g.blocked[e] || g.width[e] < need) continue;
         const ax = px(g, e, k), az = pz(g, e, k), dx = px(g, e, k + 1) - ax, dz = pz(g, e, k + 1) - az, l2 = dx * dx + dz * dz;
         const u = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0, qx = ax + dx * u, qz = az + dz * u, d = Math.hypot(x - qx, z - qz);
         if (d > r) continue; const o = byE.get(e); if (!o || d < o.d) byE.set(e, { e, k, u, x: qx, z: qz, d });
@@ -134,13 +137,17 @@ const FAR_K = 2;
 const S = {}, D = {}, d1 = [0, 0], d2 = [0, 0];
 // A route from the car at (x, z), heading (hx, hz), to the place (tx, tz): { pts (flat x, z), len, secs, names: [[arc length, name index]...] } or null.
 // opts.max: node expansions at most.
+export const vehicleWidthDm = car => car.onFoot ? 0 : car.navWidthDm ?? 22;
 export function navRoute(x, z, hx, hz, tx, tz, opts = {}) {
   const g = G; if (!g) return null;
-  if (!snap(g, x, z, SNAP_CAR, S) && !snap(g, x, z, SNAP_CAR * 3, S)) return null;   // the car is placed on the nearest road of the game, which may be a square or a lane the routing graph leaves out
-  let DC = snapMany(g, tx, tz, SNAP_DEST, 6);
+  const need = opts.widthDm ?? 22;
+  // Prefer room to turn, but keep tight, passable access roads for local destinations.
+  const pace = e => speed(g, e) * (need && g.width[e] < need + 20 ? 0.45 + 0.0275 * (g.width[e] - need) : 1);
+  if (!snap(g, x, z, SNAP_CAR, S, need) && !snap(g, x, z, SNAP_CAR * 3, S, need)) return null;   // the car is placed on the nearest road of the game, which may be a square or a lane the routing graph leaves out
+  let DC = snapMany(g, tx, tz, SNAP_DEST, 6, need);
   // Free pins can be on the beach, a pier or a trail. Only expand the
   // destination lookup on a miss, never the road under the driver.
-  if (!DC.length && opts.pin) DC = snapMany(g, tx, tz, 1000, 6);
+  if (!DC.length && opts.pin) DC = snapMany(g, tx, tz, 1000, 6, need);
   if (!DC.length) return null;
   D.x = tx; D.z = tz;
   const d0 = DC[0].d, hSlack = DC[DC.length - 1].d;
@@ -150,14 +157,14 @@ export function navRoute(x, z, hx, hz, tx, tz, opts = {}) {
   const hOf = n => Math.max(0, Math.hypot(g.NX[n] - D.x, g.NZ[n] - D.z) - hSlack) / V_MAX;
   const relax = (n, c, pe, pd) => { if (seen[n] !== st || c < dist[n]) { seen[n] = st; dist[n] = c; prevE[n] = pe; prevD[n] = pd; push(c + hOf(n), n); } };
   // the start: along the car's edge to either end, the way the car heads (the other way on a two-way road, after a U-turn)
-  const se = S.e, sl = g.EL[se], sv = speed(g, se), fwd = hx * S.dx + hz * S.dz >= 0, oneWay = g.EF[se] & 1;
+  const se = S.e, sl = g.EL[se], sv = pace(se), fwd = hx * S.dx + hz * S.dz >= 0, oneWay = g.EF[se] & 1;
   const aheadB = (sl - S.t) / sv, aheadA = S.t / sv;
   if (fwd) { relax(g.EB[se], aheadB, -1, 1); relax(g.EA[se], oneWay ? S.t / (sv * WRONG_K) + WRONG_S + UTURN : aheadA + UTURN, -1, -1); }
   else { relax(g.EA[se], oneWay ? S.t / (sv * WRONG_K) + WRONG_S : aheadA, -1, -1); relax(g.EB[se], aheadB + UTURN, -1, 1); }   // on a one-way the wrong way round: turn and go with it (or, dearly, carry on)
   // the end: each candidate road of the place, from either end it can be entered from; a farther road from the place costs a little (half a metre a metre)
   const ends = new Map();   // node -> [[cost from the node to the place, candidate, 1 entered at a | -1 at b]]
   const addEnd = (n, c, ci, d) => { let l = ends.get(n); if (!l) ends.set(n, l = []); l.push([c, ci, d]); };
-  DC.forEach((c, ci) => { const v = speed(g, c.e), pen = (c.d - d0) * FAR_K; addEnd(g.EA[c.e], c.t / v + pen, ci, 1); addEnd(g.EB[c.e], g.EF[c.e] & 1 ? (g.EL[c.e] - c.t) / (v * WRONG_K) + WRONG_S + pen : (g.EL[c.e] - c.t) / v + pen, ci, -1); });
+  DC.forEach((c, ci) => { const v = pace(c.e), pen = (c.d - d0) * FAR_K; addEnd(g.EA[c.e], c.t / v + pen, ci, 1); addEnd(g.EB[c.e], g.EF[c.e] & 1 ? (g.EL[c.e] - c.t) / (v * WRONG_K) + WRONG_S + pen : (g.EL[c.e] - c.t) / v + pen, ci, -1); });
   let best = Infinity, bestEnd = -1, bestC = 0, bestD = 1;
   // a candidate on the car's own edge, ahead of it the right way: no search needed
   DC.forEach((c, ci) => { if (c.e !== se) return; const pen = (c.d - d0) * FAR_K;
@@ -173,11 +180,11 @@ export function navRoute(x, z, hx, hz, tx, tz, opts = {}) {
     const pe = prevE[u], pd = prevD[u];
     if (pe >= 0) endDir(g, pe, pd, d1); else { d1[0] = pd > 0 ? S.dx : -S.dx; d1[1] = pd > 0 ? S.dz : -S.dz; }   // a start node: the way the car goes along its edge (after the U-turn, if any)
     for (let i = g.OFF[u]; i < g.OFF[u + 1]; i++) {
-      const e = g.OE[i], dd = g.OD[i]; if (g.blocked[e]) continue;
+      const e = g.OE[i], dd = g.OD[i]; if (g.blocked[e] || g.width[e] < need) continue;
       const d = dd > 0 ? 1 : -1, wrong = dd === -2;
       startDir(g, e, d, d2);
       const v = d > 0 ? g.EB[e] : g.EA[e];
-      relax(v, dist[u] + (wrong ? g.EL[e] / (speed(g, e) * WRONG_K) + WRONG_S : g.EL[e] / speed(g, e)) + turnCost(d1[0], d1[1], d2[0], d2[1]), e, d);
+      relax(v, dist[u] + (wrong ? g.EL[e] / (pace(e) * WRONG_K) + WRONG_S : g.EL[e] / pace(e)) + turnCost(d1[0], d1[1], d2[0], d2[1]), e, d);
     }
   }
   if (bestEnd === -1) return null;

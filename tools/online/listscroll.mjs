@@ -4,13 +4,19 @@ import { start, player, sleep, arg, rosterBytes } from './lib.mjs';
 const out = arg('out', '/private/tmp/claude-501/online'), ROWS = Math.min(300, Math.max(1, +arg('rows', '30') | 0)), h = await start();
 let bad = 0; const ok = (label, v, extra = '') => { console.log(label.padEnd(66), v ? 'OK  ' : 'FAIL', extra); if (!v) bad++; };
 try {
-  const A = await player(h, { name: 'Anna', x: -300, z: 250, phone: true, relay: await h.newRelay() });
-  await sleep(1500);
-  // the answer a protocol 3 relay would give (the simulator speaks 2): ROWS players, each in its own square
+  // Keep the staged roster on subsequent v3 refreshes as well.
   const bytes = Array.from(rosterBytes(ROWS + 1, Array.from({ length: ROWS }, (_, i) => ({ handle: 100 + i, x: -9000 + (i % 40) * 450, z: -9000 + Math.floor(i / 40) * 900, name: 'Giocatore' + i })), ROWS > 40));
+  const A = await player(h, { name: 'Anna', x: -300, z: 250, phone: true, relay: await h.newRelay({rosterFixture:Buffer.from(bytes)}) });
+  await sleep(1500);
   await A.page.evaluate(b => window.__p2p.inject([Uint8Array.from(b)]), bytes);
   await A.page.evaluate(() => document.querySelector('.mpx-cap').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }))); await sleep(900);
   const m = await A.page.evaluate(() => { const l = document.querySelector('.mpx-list'), b = l.getBoundingClientRect(); return { rows: l.children.length, ch: l.clientHeight, sh: l.scrollHeight, x: b.x + b.width * 0.22, y: b.y + b.height / 2, top: l.scrollTop, touch: document.documentElement.classList.contains('touch') }; });
+  const aligned = await A.page.evaluate(() => {
+    const card = document.querySelector('.mpx-box').getBoundingClientRect();
+    const bag = document.querySelector('#sp-bag').getBoundingClientRect();
+    return bag.left > card.right && Math.abs(card.top - bag.top) < 3 && bag.right <= innerWidth;
+  });
+  ok('Sacchiatta stays beside the expanded list', aligned);
   console.log('   list', JSON.stringify(m));
   ok('the list overflows (rows > what fits)', m.sh > m.ch + 20 && m.rows > 10);
   ok('the touch UI is on', m.touch);

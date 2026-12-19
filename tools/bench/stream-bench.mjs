@@ -2,12 +2,15 @@
 //   ~/.cache/palermo-drive/stg-wt/tools/release/withbrowser.sh node stream-bench.mjs --route regione_sud_est --out runs/x [options]
 //   --route NAME       a key of routes.json (python3 mkroutes.py makes it from world/tiles): regione_sud_est, liberta, regione_nord_ovest, a29
 //   --speed S          ?speed=S, the game's speed scale (1.5 is the default: the lapa tops out near 45 m/s). The fastest vehicle with nitro is about 61 m/s = --speed 2.05 on the lapa
+//   --restore          force one local WebGL reset before timing the route
 //   --seed N           start each local test with the same page random sequence (timing can still vary)
 //   --nitro            hold nitro
 //   --clock real|fixed real: the game runs on the real clock (streaming is time bound). fixed: the game's clock advances 1/60 s a frame whatever the frame really took
 //   --phone            844x390 touch viewport (the one graphics setting, as on every device);   default 1280x720
 //   --dpr N            phone device pixel ratio, default 1. Use 2 for a 1.32 MP phone viewport.
 //   --cpu N            CDP CPU slowdown (4 = a phone)         --net 4g|slow4g|none     CDP network emulation of the tile downloads
+//   --routes FILE     use a frozen hotspot route set
+//   --production      public prod, no playlog, cloud or multiplayer
 //   --staging          run against public staging with cloud saves disabled
 //   --pace             time main camera renders only, without the flight recorder and tile scans. Writes pace.json instead of timeline.json.
 //   --shots            overlay map + a screenshot every 250 ms into <out>/frames/ (perturbs the run: measure without it)
@@ -29,7 +32,7 @@ const { startServer } = await import(path.join(ROOT, 'tools/build/serve.mjs'));
 const puppeteer = createRequire(path.join(ROOT, 'tools/build/package.json'))('puppeteer-core');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-const routes = JSON.parse(fs.readFileSync(path.join(HERE, 'routes.json'), 'utf8'));
+const routes = JSON.parse(fs.readFileSync(arg('routes',path.join(HERE, 'routes.json')), 'utf8'));
 const R = routes[arg('route', 'regione_sud_est')]; if (!R) throw new Error('no such route');
 // cut the route
 // The western A29 tile extends beyond the playable coastline. Starting on
@@ -41,8 +44,9 @@ for (let i = 0; i < R.pts.length; i++) {
   if (i) acc += Math.hypot(R.pts[i][0] - R.pts[i - 1][0], R.pts[i][1] - R.pts[i - 1][1]);
   if (acc >= startS && acc <= startS + lenS) pts.push(R.pts[i]);
 }
-if (pts.length < 3) pts = R.pts;
-const th0 = Math.atan2(pts[3][0] - pts[0][0], pts[3][1] - pts[0][1]);
+if (pts.length < 4) pts = R.pts;
+const aim = pts[Math.min(3,pts.length-1)];
+const th0 = Math.atan2(aim[0] - pts[0][0], aim[1] - pts[0][1]);
 
 const phone = !!arg('phone', false), cpu = +arg('cpu', 1), net = arg('net', 'none'), clock = arg('clock', 'real'), shots = !!arg('shots', false), speed = arg('speed', ''), nitro = !!arg('nitro', false);
 const dpr = +arg('dpr', 1);
@@ -52,14 +56,16 @@ if (pace && (shots || clock !== 'real' || arg('uturn', 0))) throw Error('--pace 
 const NETS = { '4g': { latency: 170, downloadThroughput: 9e6 / 8, uploadThroughput: 1.5e6 / 8 }, 'slow4g': { latency: 400, downloadThroughput: 1.6e6 / 8, uploadThroughput: 0.75e6 / 8 } };
 
 const srv = await startServer(path.resolve(arg('site', ROOT)));
-const base = arg('staging',false) ? 'https://stg.palermo-drive.it/' : `http://127.0.0.1:${srv.port}/`;
+const prod = arg('production',false);
+if (prod && (arg('staging') || !pace || arg('q'))) throw Error('Use --production with --pace and no custom query');
+const base = prod ? 'https://palermo-drive.it/' : arg('staging',false) ? 'https://stg.palermo-drive.it/' : `http://127.0.0.1:${srv.port}/`;
 const b = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--autoplay-policy=no-user-gesture-required'] });
 const p = await b.newPage(), errs = [], warns = []; await p.setBypassCSP(true);
 // Renderer.info counts full buffers even for partial draws. Hook before
 // the engine captures GL methods, including the optional multi-draw path.
 if (arg('gpu-stats', false)) await p.evaluateOnNewDocument(() => {
   const proto = WebGL2RenderingContext.prototype;
-  const stats = window.__submitted = { calls: 0, triangles: 0 };
+  const stats = window.__submitted = { calls: 0, triangles: 0, shortSaved: 0 };
   for (const name of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced']) {
     const original = proto[name], arrays = name.startsWith('drawArrays'), instanced = name.endsWith('Instanced');
     proto[name] = function(mode, ...args) {
@@ -76,6 +82,7 @@ if (arg('gpu-stats', false)) await p.evaluateOnNewDocument(() => {
       const draw = ext.multiDrawElementsWEBGL;
       ext.multiDrawElementsWEBGL = function(mode, counts, start, type, offsets, base, n) {
         stats.calls++;
+        if (type === 5123) stats.shortSaved += n - 1;
         if (mode === 4) for (let i=0;i<n;i++) stats.triangles += counts[start+i]/3;
         return draw.call(this, mode, counts, start, type, offsets, base, n);
       };
@@ -85,7 +92,7 @@ if (arg('gpu-stats', false)) await p.evaluateOnNewDocument(() => {
 });
 const seed = arg('seed', null);
 if (seed != null) {
-  if (arg('staging', false) || !Number.isInteger(+seed)) throw Error('Use a local site and an integer seed');
+  if (prod || arg('staging', false) || !Number.isInteger(+seed)) throw Error('Use a local site and an integer seed');
   await p.evaluateOnNewDocument(value => {
     Math.random = () => ((value = (Math.imul(value, 1664525) + 1013904223) >>> 0) / 4294967296);
   }, +seed);
@@ -95,9 +102,14 @@ p.on('pageerror', e => errs.push(String(e.message).slice(0, 300)));
 p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 300)); else if (m.type() === 'warning') warns.push(m.text().slice(0, 200)); });
 await p.evaluateOnNewDocument((fixed) => {
   window.__RN = performance.now.bind(performance); window.__sbFetch = [];
+  // Keep normal in-game counters active, but never send benchmark sessions
+  // to the staging dashboard. Production already suppresses webdriver.
+  const beacon = navigator.sendBeacon.bind(navigator);
+  navigator.sendBeacon = (url, data) => String(url).includes('joinlog-stg-') || beacon(url, data);
   const f0 = window.fetch.bind(window);
   window.fetch = function (u, o) {
     const url = String(u && u.url || u), isT = /\/tiles\/[-0-9]+_[-0-9]+\.json/.test(url);
+    if (url.includes('joinlog-stg-')) return Promise.resolve(new Response(null, {status:204,headers:{'X-Report-Seconds':'60'}}));
     if (!isT) return f0(u, o);
     const id = url.match(/tiles\/([-0-9_]+)\.json/)[1], rec = { id, t0: window.__RN(), t1: 0, t2: 0, bytes: 0 }; window.__sbFetch.push(rec);
     return f0(u, o).then(r => { rec.t1 = window.__RN(); rec.bytes = +r.headers.get('content-length') || 0; const j = r.json.bind(r); r.json = () => j().then(x => { rec.t2 = window.__RN(); return x; }); return r; });
@@ -108,6 +120,20 @@ const url = base + `?help=0&debug&play&p2p=off&cloud=off${pace ? '' : '&rec'}${s
 console.log('goto', url);
 await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
 await p.waitForFunction(() => !document.querySelector('#loading:not(.gone)') && window.game?.car && window.__missions && window.game.world.manifest, { timeout: 240000, polling: 250 });
+if (arg('restore', false)) {
+  if (prod || arg('staging', false)) throw Error('Use a local build for --restore');
+  await p.evaluate(() => new Promise((resolve,reject)=>{
+    const canvas = game.renderer.domElement;
+    const ext = game.renderer.getContext().getExtension('WEBGL_lose_context');
+    if (!ext) return reject(Error('Missing WEBGL_lose_context'));
+    canvas.addEventListener('webglcontextlost',()=>setTimeout(()=>ext.restoreContext(),250),{once:true});
+    canvas.addEventListener('webglcontextrestored',()=>resolve(),{once:true});
+    ext.loseContext();
+  }));
+  await wait(5000);
+  await p.waitForFunction(()=>!document.documentElement.classList.contains('pd-paused') &&
+    !game.world.hurry && game.renderer.info.render.frame>20,{timeout:30000});
+}
 // settled at the start: the tile under the car at full detail with its buildings and props, nothing pending
 await p.waitForFunction(() => { const G = window.game, W = G.world, t = W.tiles.get((Math.floor(G.car.x / 500) + 200) * 1000 + Math.floor(G.car.z / 500) + 200); return t && t.lod === 2 && t.parts.bldFull && W.visiblePending() === 0; }, { timeout: 120000, polling: 300 }).catch(() => console.log('start not settled, going anyway'));
 await wait(4000);
@@ -129,7 +155,7 @@ await p.evaluate((route, nitro, overlay, pace) => {
     const ends = window.__frameEnds = [], samples = window.__samples = [];
     renderer.render = function (s, c, ...args) {
       const gl = window.__submitted;
-      if (gl && s === scene && c === camera) gl.calls = gl.triangles = 0;
+      if (gl && s === scene && c === camera) gl.calls = gl.triangles = gl.shortSaved = 0;
       const result = render.call(this, s, c, ...args);
       if (s === scene && c === camera && window.__sb.S.on) {
         ends.push(window.__RN());
@@ -143,7 +169,8 @@ await p.evaluate((route, nitro, overlay, pace) => {
           if (!tile?.parts.bldFull) check.missingBase++;
           if (!tile?.parts.bldDet) check.missingDetail++;
           if (gl) {
-            const totals = window.__gpuSamples ||= {calls:0, triangles:0};
+            const totals = window.__gpuSamples ||= {calls:0, triangles:0, shortSaved:0};
+            totals.shortSaved += gl.shortSaved;
             totals.calls += gl.calls;
             totals.triangles += gl.triangles;
           }
@@ -193,7 +220,7 @@ if (pace) {
   if (ends.length < 2) throw Error('No main camera intervals measured');
   const intervals = ends.slice(1).map((t, i) => t - ends[i]);
   const sorted = intervals.slice().sort((a, b) => a - b);
-  const summary = {route: arg('route', 'regione_sud_est'), phone, dpr:phone?dpr:1, cpu, net, speed, nitro, why, vmaxSeen,
+  const summary = {restored:!!arg('restore', false),route: arg('route', 'regione_sud_est'), phone, dpr:phone?dpr:1, cpu, net, speed, nitro, why, vmaxSeen,
     seed, frames: ends.length, fps: intervals.length * 1000 / (ends.at(-1) - ends[0]),
     p95: sorted[Math.ceil(sorted.length * .95) - 1], errors: errs};
   if (initial && final && final.fr > initial.fr) {

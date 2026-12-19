@@ -10,8 +10,8 @@
 //   pin.set(x, z, name)   drop (or move) the pin; no way yet           pin.go(x, z, name)   drop it there and turn the way on
 //   pin.drive()           turn the way on to the pin there is          pin.clear()          remove the pin (and its way)
 //   pin.get()             { x, z, name, on } | null                    pin.update(dt)       every frame of play
-import { createGuide, GUIDE } from './route-guide.js';
-import { navGraph, navRoute } from './nav-graph.js';
+import { createGuide } from './route-guide.js';
+import { navGraph, navRoute, vehicleWidthDm } from './nav-graph.js';
 import { toast } from '../city/danger.js';
 
 const KEY = 'palermoDrive.pin.v1';
@@ -65,11 +65,10 @@ export function createMapPin({ car, traffic, missions, pinRoute, mapRoute, mapMa
   function preview(x, z) {
     if (car.flying) return [car.x, car.z, x, z];
     if (!navGraph()) return null;
-    const r = navRoute(car.x, car.z, Math.sin(car.th), Math.cos(car.th), x, z, { pin: true });
+    const r = navRoute(car.x, car.z, Math.sin(car.th), Math.cos(car.th), x, z, { pin: true, widthDm: vehicleWidthDm(car) });
     if (!r || r.pts.length < 4) return null;
     const p = r.pts, gap = Math.hypot(p[p.length-2] - x, p[p.length-1] - z);
-    if (gap >= GUIDE.NAV_FAR) p.tail = { x, z };
-    else if (gap > 2) p.push(x,z);
+    if (gap > 2) p.tail = { x, z };
     return p;
   }
 

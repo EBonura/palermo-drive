@@ -1698,12 +1698,15 @@ function* buildTeatro(ctx) {
   const body = pts.filter(p => { const q = loc(p); return q[1] < 66 && !bulge(q); });
   const round = [1, -1].map(sg => pts.filter(p => { const [x, z] = loc(p); return z > 5 && z < 34.5 && sg * x > (sg > 0 ? 20 : 29); }));
   // one outside wall: the painted bays, the giant pilasters between them, frieze, cornice and attic. k squeezes the order (the pavilions are lower)
-  const wall = (e, k, ends) => {
+  const wall = (e, k, ends, abovePavilion = false) => {
     const n = e.len < 3.2 ? 0 : Math.max(1, Math.round(e.len / 4.8)), top = 19.1 * k;
     const u = n ? [0, n] : [-e.len / 9.6, e.len / 9.6];
-    wallQuad('teWing', e.L, e.R, gy - 0.8, gy + top, [u[0], -0.8 / (20 * k), u[1], top / (20 * k)], '#ffffff');
+    // The round roofs meet the body below its cornice. Close the exposed
+    // upper wall without adding window bays or pilasters inside the pavilion.
+    if (abovePavilion) wallQuad('ashlar', e.L, e.R, gy + 15.2, gy + top, [0, 0, e.len / 4, 1], GOLD2);
+    else wallQuad('teWing', e.L, e.R, gy - 0.8, gy + top, [u[0], -0.8 / (20 * k), u[1], top / (20 * k)], '#ffffff');
     const M = frame((e.L[0] + e.R[0]) / 2, gy, (e.L[1] + e.R[1]) / 2, e.nx, e.nz), h = e.len / 2;
-    for (let i = 0; n && i <= n; i++) {
+    for (let i = 0; !abovePavilion && n && i <= n; i++) {
       if (!ends && i === n) break;
       const x = Math.max(-h + 0.42, Math.min(h - 0.42, -h + i * e.len / n));
       slab('ashlar', M, x - 0.62, x + 0.62, -0.5, 3.8 * k, 0, 0.34, GOLD2);
@@ -1717,8 +1720,9 @@ function* buildTeatro(ctx) {
   for (let i = 0; i < body.length; i++) {
     const e = edgeLR(body, i), m = loc([(e.L[0] + e.R[0]) / 2, (e.L[1] + e.R[1]) / 2]);
     if (m[1] > 62 && Math.abs(m[0] - PX) < 6) continue;                                   // the portico's back wall, built below
-    if (m[1] > 4 && m[1] < 35 && ((m[0] > 18 && m[0] < 25) || (m[0] < -28 && m[0] > -31))) continue;   // the chords inside the pavilions
-    wall(e, 1, true);
+    const abovePavilion = round.some(r => (e.L === r[0] && e.R === r[r.length - 1]) ||
+      (e.R === r[0] && e.L === r[r.length - 1]));
+    wall(e, 1, true, abovePavilion);
   }
   roofPoly('flat', body, gy + 19.15, '#8e5a4c', { noao: true });
   if (sliceOver()) yield;

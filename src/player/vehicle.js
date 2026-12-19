@@ -964,7 +964,7 @@ export function createVehicle(env) {
     if (!camState.init) { camState.pos.set(dx, dy, dz); camState.lookY = gy + T.camH; camState.lookLag = false; camState.init = true; }
     const kh = 1 - Math.exp(-(overhead ? 3 : 22) * dt), kv = 1 - Math.exp(-(overhead ? 3 : 6) * dt);
     camState.pos.x += (dx - camState.pos.x) * kh; camState.pos.z += (dz - camState.pos.z) * kh; camState.pos.y += (dy - camState.pos.y) * kv;
-    // the height looked at: in the air it trails the climb as the camera's own height does, so a tap of VOLA moves the view up or down as a whole and does not tip it (the camera
+    // the height looked at: in the air it trails the climb as the camera's own height does, so a tap of ACCHIANA moves the view up or down as a whole and does not tip it (the camera
     // lagging while the point it looks at jumped swung the view about 1 m and 4 degrees at each press or release, 2 Dec 2026); after landing it catches up the same way, then
     // follows the car at once on the ground as before
     const lyT = gy + T.camH;
@@ -1017,6 +1017,8 @@ export function createVehicle(env) {
   let blessed = false, boosted = false;   // the Santuzza's stat ticks are in T (see applyPreset)
   function applyPreset(type) {
     Object.assign(T, BASE, PRESET[type] || {});
+    // Use the actual wall probes, including single-track vehicles (traffic uses a shared footprint).
+    car.navWidthDm = Math.ceil(10 * (2 * T.R + (T.probes?.length > 2 ? 1.1 : 0.7)));
     car.foot = footprintOf(PRESET[type]);   // what the traffic collides with (src/player/player-footprint.js)
     if (SS !== 1) {   // speeds and accelerations x SS; braking, resistance, tyre force and tip thresholds (all accelerations) x SS too, drag per speed squared / SS, steering lock speed x SS
       T.gearV = T.gearV.map(v => v * SS); T.gearA = T.gearA.map(a => a * SS);
@@ -1276,7 +1278,7 @@ export function createVehicle(env) {
     if (!previewing) mount(savedLook);
     if (streetVisual) { applyVehicleVisibility(); return; }
     car.wings = !!savedLook.parts.fly; car.floats = !!savedLook.parts.swim;   // what the lapa on the road wears (not the look the Garage previews)
-    document.documentElement.classList.toggle('pd-wings', car.wings);          // the touch pad VOLA shows only with wings (src/mobile.css)
+    document.documentElement.classList.toggle('pd-wings', car.wings);          // the touch pad ACCHIANA shows only with wings (src/mobile.css)
     if (!car.wings) air.reset();
   }
   garage.onChange(syncSaved);
