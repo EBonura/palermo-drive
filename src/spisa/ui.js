@@ -31,7 +31,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
   const trigger = document.createElement('button');
   trigger.id = 'sp-bag';
   trigger.hidden = true;
-  trigger.innerHTML = bag + hint('I','DD') + '<span></span>';
+  trigger.innerHTML = bag + hint('I','DD');
   trigger.addEventListener('click', () => action('spisa'));
   chips().appendChild(trigger);
   const timers = document.createElement('div');
@@ -55,15 +55,13 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
   const lines = () => panel.querySelectorAll('[data-row]');
   const total = () => list.reduce((sum,id)=> sum + (cart[id] || 0)*unitPrice(id,vendor),0);
   function refreshStatus() {
-    const {wait,panza,seconds,slow,loan,melt} = spisa.status();
+    const {panza,seconds,slow,loan,melt} = spisa.status();
     const {current,max}=spisa.life();
     const drinks = spisa.glasses();
-    const time = wait>0 ? Math.ceil(wait)+'s' : '';
-    const key = [current,max,time,panza,Math.ceil(seconds),Math.ceil(slow),drinks,Math.ceil(loan),Math.ceil(melt)].join('/');
+    const key = [current,max,panza,Math.ceil(seconds),Math.ceil(slow),drinks,Math.ceil(loan),Math.ceil(melt)].join('/');
     if (key === lastStatus) return;
     lastStatus = key;
-    trigger.querySelector('span').textContent = time;
-    trigger.setAttribute('aria-label',title()+' '+time);
+    trigger.setAttribute('aria-label',title());
     trigger.title = title()+' (I)';
     life.setAttribute('aria-label', T('Vita','Health'));
     life.setAttribute('aria-valuemax', max);
@@ -190,9 +188,6 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
     return '<small><span>'+T('Strata','Street')+'</span> '+street+'</small><small><span>Sciarra / PvP</span> '+fight+'</small>';
   }
   function inventoryNote() {
-    const {wait,slow} = spisa.status();
-    if (wait>0) return T('Aspetta ','Wait ')+clock(wait) +
-      (slow ? T(' · Azzusa e Autista dispunìbili',' · Azzusa and Autista ready') : '');
     return T('Sciarra, co-op e PvP · '+FIGHT_ITEM_LIMIT+' oggetti a testa','Solo, co-op and PvP · '+FIGHT_ITEM_LIMIT+' items per fighter');
   }
   function open(next,direct=false) {
@@ -237,18 +232,16 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
     if (shop) recalc();
     select(0);
     panel.focus({preventScroll:true});
-    // The street cooldown and ice-lolly expiration use wall time, even while paused.
+    // Ice-lolly expiration uses wall time, even while paused.
     clearInterval(heartbeat);
-    if (!shop && !searching && list.length) {
-      const info = find('.sp-note'), cold = spisa.count('ascarettu');
+    if (!shop && !searching && list.includes('ascarettu')) {
+      const cold = spisa.count('ascarettu');
       heartbeat = setInterval(()=>{
         if (spisa.count('ascarettu')!==cold) {
           open(mode);
           say(T('Si squagghiò l’Ascarettu!','Your ice lolly melted!'));
           return;
         }
-        const note = inventoryNote();
-        if (info.textContent!==note) info.textContent = note;
       },500);
     }
     if (first) onOpen?.(mode);

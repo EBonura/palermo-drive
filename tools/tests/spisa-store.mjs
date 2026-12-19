@@ -22,14 +22,22 @@ test('atomic basket, exact half euros, rejections and reload',()=>{
   const r=load();
   assert.deepEqual(r.stock(),['accarne','rollo']);
   assert.equal(r.use('accarne'),true);
-  assert.equal(load().status().wait,50);
   assert.notEqual(load().use('rollo'),true);
   assert.equal(load().startFight(),8);
   assert.equal(load().startFight(),0);
-  t.now+=50000;
   assert.equal(load().use('rollo'),true);
   t.now+=180000;
   assert.equal(load().startFight(),0);
+});
+test('free roam allows immediate consecutive uses, including after loading an old cooldown',()=>{
+  const {buy,wallet,load,car}=setup();
+  buy({iris:4});
+  wallet.spisa.ready=50100;
+  const bag=load();
+  for(let i=0;i<4;i++)assert.equal(bag.use('iris'),true);
+  assert.equal(car.nos,1);
+  assert.equal(bag.count('iris'),0);
+  assert.ok(!('ready' in wallet.spisa));
 });
 test('each street use has an effect, keeps the most recent four in purchase order',()=>{
   assert.equal(vendor.items.length,30);
@@ -64,7 +72,6 @@ test('street and combat share glasses but only street triggers the pass-out scen
   const {s,buy,t,drunk}=setup();
   buy({killer:2});
   s.use('killer');assert.equal(drunk.units,3);
-  t.now+=50000;
   s.use('killer');assert.equal(t.ko,1);
   assert.equal(s.drink(3),3);assert.equal(s.drink(3),6);
   assert.equal(t.ko,1);
@@ -80,11 +87,9 @@ test('KO persists at half life, food heals before banking a meal',()=>{
   assert.equal(s.use('panelle'),true);
   assert.equal(load().life().current,32);
   assert.equal(s.startFight(),0);
-  t.now+=51000;
   assert.equal(s.restore('triplo'),8);
   assert.equal(s.use('triplo'),true);
   assert.equal(load().life().current,40);
-  t.now+=51000;
   assert.equal(s.use('pasta'),true);
   assert.equal(load().startFight(),15);
 });

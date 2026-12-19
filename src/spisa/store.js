@@ -1,7 +1,6 @@
 import { ITEMS, unitPrice } from './items.js';
 
-// Money and stock live in one garage save. Timers use wall time so reloading
-// neither preserves an ice lolly indefinitely nor skips its cooldown.
+// Money and stock live in one garage save. Wall time keeps ice melting across reloads.
 export function createSpisa({wallet, drunk, car, maxLife = () => 40, now = Date.now, lend = () => true, english = () => false, notify = () => {}, blackout = () => {}}) {
   const saved = wallet.spisa || {};
   // Store only persistent damage. Stat upgrades add life and meal bonuses
@@ -26,10 +25,10 @@ export function createSpisa({wallet, drunk, car, maxLife = () => 40, now = Date.
   const expiry = n => positive(n) ? n : 0;
   const ice = Array.isArray(saved.ice) ? saved.ice.filter(b => positive(b?.until) && positive(b.qty)) : [];
   bag.ascarettu = ice.reduce((s,b)=>s+b.qty,0);
-  let ready = expiry(saved.ready), meal = ITEMS[saved.meal]?.panza ? saved.meal : '', until = expiry(saved.until);
+  let meal = ITEMS[saved.meal]?.panza ? saved.meal : '', until = expiry(saved.until);
   let slow = expiry(saved.slow), loan = expiry(saved.loan);
   const text = (it,en) => english() ? en : it;
-  const save = (cost=0) => wallet.saveSpisa({bag,recent,ice,ready,meal,until,slow,loan,injury},cost);
+  const save = (cost=0) => wallet.saveSpisa({bag,recent,ice,meal,until,slow,loan,injury},cost);
   function expire(t) {
     while (ice.length && ice[0].until <= t) bag.ascarettu -= ice.shift().qty;
     if (loan && loan <= t) {
@@ -82,7 +81,7 @@ export function createSpisa({wallet, drunk, car, maxLife = () => 40, now = Date.
   function status() {
     const t=now(), remaining=end=>Math.max(0,Math.ceil((end-t)/1000));
     expire(t);
-    return {wait:remaining(ready),panza:t<until ? ITEMS[meal]?.panza || 0 : 0,
+    return {panza:t<until ? ITEMS[meal]?.panza || 0 : 0,
       seconds:remaining(until),slow:remaining(slow),loan:remaining(loan),melt:remaining(ice[0]?.until||0)};
   }
   function startFight() {
@@ -94,7 +93,6 @@ export function createSpisa({wallet, drunk, car, maxLife = () => 40, now = Date.
   function use(id) {
     if (count(id)<=0) return text('Finìu','None left');
     const t=now(), item=ITEMS[id], remedy=(id==='autista'||id==='azzusa');
-    if (t<ready && !(remedy && slow>t)) return text('Aspetta ','Wait ')+Math.ceil((ready-t)/1000)+' s';
     if (remedy && slow<=t) return text('Un sì abbuffatu','You’re not stuffed');
     if (id==='cafe' && !glasses()) return text('Sì già sùbriu','Already sober');
     if (id==='pietro' && loan) return text('Pietro è fora','Already on loan');
@@ -117,7 +115,6 @@ export function createSpisa({wallet, drunk, car, maxLife = () => 40, now = Date.
     else if (id==='cafe') drink(-1);
     const out = item.glasses && drink(item.glasses)===6;
     if (id!=='pietro') remove(id);
-    ready=t+50000;
     car.spisaSlow=slow>t;
     save();
     if (out) blackout();
