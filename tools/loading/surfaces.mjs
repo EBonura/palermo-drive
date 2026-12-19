@@ -1,7 +1,7 @@
 // Material ID and dominant projection share the previously unused colour byte.
 // Coordinates are in the unit sphere, so all 30 models reuse the same sheet.
 const finishes = {
-  calia:2, pollanca:3, rollo:0, pizzetta:0, sfinciuni:4, barchetta:1,
+  calia:2, pollanca:3, rollo:0, pizzetta:0, sfinciuni:4, barchetta:0,
   stigghiuala:0,mangiaebevi:5,panino:1,accarne:2,abburru:2,babbaluci:6,
   mieusa:1,pastafuinnu:4,triplo:1,ascarettu:7,iris:2,brioscia:1,
   cannualu:8,setteveli:9,azzusa:10,autista:11,cafe:12,forst:10,

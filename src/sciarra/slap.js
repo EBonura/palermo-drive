@@ -39,7 +39,7 @@ const starArt = () => paint(128,g=>{
   }
 });
 
-export function createSlap({ scene, camera }) {
+export function createSlap({ scene, camera, solid = false }) {
   const plane = (map, size) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.05, depthWrite: false, depthTest: false, side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false }));
     m.visible = false; m.frustumCulled = false; m.renderOrder = 6; scene.add(m); return m;
@@ -49,6 +49,7 @@ export function createSlap({ scene, camera }) {
   const q = new THREE.Quaternion(), roll = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1);
   const face = (m, a) => { m.quaternion.copy(q).multiply(roll.setFromAxisAngle(Z, a)); };
   return {
+    progress: () => t < 0 || t >= SWING ? -1 : t / SWING,
     busy: () => t >= 0 && t < COOL,
     // contact() runs once, CONTACT seconds in; it returns the point hit ({ x, y, z }) or null
     // how (the Sciarra's moves, src/sciarra/sfida.js): back: a backhand, the hand comes from the other side with its back leading; big: that many times the size, a slower, wider sweep;
@@ -64,7 +65,7 @@ export function createSlap({ scene, camera }) {
         const u = Math.min(1, t / (CONTACT * 1.8)), e = u * u * (3 - 2 * u);
         const dir = how.back ? -1 : 1, size = how.big || (how.flick ? 0.55 : 1), wide = how.big ? 1.25 : how.flick ? 0.6 : 1;
         const a = th + dir * (-1.7 + 2.7 * e) * wide;   // from the right hand's side, across the front (a backhand: from the left)
-        hand.visible = t < SWING;
+        hand.visible = !solid && t < SWING;
         hand.position.set(x + Math.sin(a) * 1.05, y + (how.flick ? 1.5 : 1.05) + 0.2 * Math.sin(e * Math.PI), z + Math.cos(a) * 1.05);
         face(hand, dir * (-0.9 + 1.8 * e));
         hand.scale.setScalar((0.65 + 0.55 * Math.sin(Math.min(1, t / SWING) * Math.PI)) * size); hand.scale.x *= dir;   // (mirrored: the back of the hand)

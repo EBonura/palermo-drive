@@ -22,6 +22,7 @@ import { garage, cleanLook, lookKey, LIVERIES as ALL_LIVERIES, VEHICLES, STATS }
 import { fitStreetKit, buildVehicleModel, buildLocalRig, repaint, tickShared, geoKey } from './vehicle-models.js';
 import { createVehicleAudio } from './vehicle-audio.js';
 import { createRiderDial, createRadioTablet, createNavigationPhone, createCockpitMirrors, createCarCabin, createBusCabin, layoutCockpitDisplays } from './cockpit-display.js';
+import { SURF, VSURF } from '../vehicles/surface.js';
 import { VEHICLE_FAMILIES } from '../vehicles/parametric-vehicles.js';
 import { defineChassisReference } from '../vehicles/vehicle-construction.js';
 import { MOVING_PART_PROFILES, computeAckermannAngles, createMovingPartsController, createVehicleLightingController } from '../vehicles/moving-parts.js';
@@ -155,13 +156,28 @@ export function createVehicle(env) {
   function setStreetVisual(data) {
     clearStreetVisual(); if (!data?.geometry || !data.material) return;
     streetData = data;
-    const root = new VehicleRoot(), mesh = new THREE.InstancedMesh(data.geometry, data.material, 1), m = new THREE.Matrix4();
+    // A few parked models (e.g. the passenger Ape) have no occupied
+    // equivalent. Recess their glazing on this instance only, never in the
+    // shared parked pool. Returning the car releases its temporary geometry.
+    const root = new VehicleRoot(), m = new THREE.Matrix4();
+    root.userData.ownedGeometries = [];
+    let geometry = data.geometry;
+    if (VSURF && !geometry.userData.seats && geometry.attributes.surf && rig?.kind !== 'bike') {
+      const surf = geometry.attributes.surf;
+      for (let i = 0; i < surf.count; i++) if (surf.getX(i) === SURF.glass) {
+        if (geometry === data.geometry) {
+          geometry = geometry.clone();
+          root.userData.ownedGeometries.push(geometry);
+        }
+        geometry.attributes.surf.setX(i,SURF.pane);
+      }
+    }
+    const mesh = new THREE.InstancedMesh(geometry, data.material, 1);
     m.compose(new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(...(data.scale || [1, 1, 1])));
     mesh.setMatrixAt(0, m); mesh.setColorAt(0, data.color || new THREE.Color(0xffffff)); mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     streetWheels=drivenWheels(mesh);
     mesh.frustumCulled = false; root.add(mesh); root.track(mesh);
-    root.userData.ownedGeometries = [];
     for (const part of data.extras || []) {
       let geometry = part.geometry;
       if (!geometry || !part.material) continue;
@@ -743,7 +759,7 @@ export function createVehicle(env) {
   // Keep the real bonnet and cab at the selected lens while the world
   // widens. Scale camera-space X/Y only for the main draw, preserving depth,
   // mirror passes and simulation transforms. No second scene or render target.
-  let fixedBody = null, riderDial = null;
+  let fixedBody = null, riderDial = null, riderCockpit = false;
   const lensSpace = new THREE.Matrix4(), lensScale = new THREE.Matrix4();
   function beginBodyLens() {
     if (!fixedBody?.visible || Math.abs(camera.fov - baseFov) < .02) return;
@@ -766,6 +782,7 @@ export function createVehicle(env) {
     // Film, free and scripted cameras bypass updateCamera0. Do not inherit
     // a stale seated sprite when the player gets out or leaves cockpit view.
     if (rig) rig.driver.visible = !rig.cab?.enabled && !car.onFoot && !car.hopIn;
+    riderCockpit=false;
     if (rig?.cab) rig.cab.cockpit=false;
     if (cockpit) cockpit.visible = false;
     if (interiorActive) { interiorActive = false; applyVehicleVisibility(); }
@@ -802,7 +819,8 @@ export function createVehicle(env) {
     const interior = !walking && carViews && (m === 1 || showDisplays || forwardBus);
     const overhead = !walking && m === (carViews ? 6 : 3);
     if (!camState.init || lastCameraMode !== m || car.flying || walking) cameraSlide = 0;
-    if (rig?.cab) rig.cab.cockpit=interior || (!walking && m===2);
+    riderCockpit=interior || (!walking && m===2);
+    if (rig?.cab) rig.cab.cockpit=riderCockpit;
     if (interior !== interiorActive) { interiorActive = interior; applyVehicleVisibility(); }
     if (rig) rig.root.inspect = interior || (!walking && m === 2) || previewing || showcase;
     if (streetVisual) streetVisual.inspect = interior || (!walking && m === 2);
@@ -1222,6 +1240,7 @@ export function createVehicle(env) {
         addMeshAt(pivot, doorSeam, panelTrimMat, side * 0.014, 0, -doorLen * 0.96);
         mergeStill(pivot);
         rig.tilt.add(pivot);
+        (rig.doorPanels ||= {})[side]=pivot;
         movingParts.bind(id, pivot);
       }
 
@@ -1492,6 +1511,9 @@ export function createVehicle(env) {
     testHorn: () => { hornTest = 1.6; },
     unlockAudio: audio.gesture,
     lapaCab: () => streetData || previewing ? null : rig?.cab || null,
+    get riderCockpit() { return riderCockpit; },
+    get riderBody() { return previewing ? null : streetVisual; },
+    get riderId() { return previewing ? null : streetData?.model; },
     get rig() { return rig; }, get seats() { return rig.A.seats; }, audio,
   };
   api.setVehicleVisible = visible => { vehicleVisible = !!visible; applyVehicleVisibility(); };

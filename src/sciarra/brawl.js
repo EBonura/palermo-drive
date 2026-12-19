@@ -27,7 +27,7 @@ export function recoverFighter(c, roll, elapsed, car, shout) {
 }
 
 export function createBrawl({ scene, camera, car, pedestrians, groundY, shout, cam }) {
-  const list = [], hand = createSlap({ scene, camera });
+  const list = [], hand = createSlap({ scene, camera, solid: true });
   let next = 0, stun = 0, kx = 0, kz = 0, swinger = null;
   const drop = f => pedestrians.remove(f.id);
   function clear() { for (const f of list) drop(f); list.length = 0; stun = 0; swinger = null; hand.cancel(); }
@@ -46,6 +46,7 @@ export function createBrawl({ scene, camera, car, pedestrians, groundY, shout, c
   function leave(f) {
     const i = list.indexOf(f); if (i >= 0) list.splice(i, 1);
     if (swinger === f) { swinger = null; hand.cancel(); }
+    f.c.fight = null;
     const id = f.id, a = Math.atan2(f.c.x - car.x, f.c.z - car.z); f.c.state = 'stand';
     pedestrians.walkTo(id, f.c.x + Math.sin(a) * 25, f.c.z + Math.cos(a) * 25, 1.3, () => pedestrians.remove(id));
     setTimeout(() => pedestrians.remove(id), 20000);
@@ -62,6 +63,7 @@ export function createBrawl({ scene, camera, car, pedestrians, groundY, shout, c
     if (!best) return null;
     const at = { x: best.c.x, y: best.c.y + 1.25, z: best.c.z }, a = Math.atan2(best.c.x - x, best.c.z - z) + 0.8;
     best.out = true;
+    best.c.fight = {pose:'air', phase:0, airTime:0, duration:AIR};
     best.air = 0.001; best.vx = Math.sin(a) * 5.5; best.vz = Math.cos(a) * 5.5; best.spin = Math.random() < 0.5 ? 1 : -1; best.c.state = 'stand';
     if (swinger === best) { swinger = null; hand.cancel(); }
     return at;
@@ -71,10 +73,11 @@ export function createBrawl({ scene, camera, car, pedestrians, groundY, shout, c
   function fall(f, dt) {
     const c = f.c; f.air += dt;
     if (f.air < AIR) {
-      const u = f.air / AIR; c.x += f.vx * dt; c.z += f.vz * dt; c.lift = 10.4 * u * (1 - u); c.roll = f.spin * u * Math.PI * 4.5; c.size = 1.35;
+      c.fight.airTime = f.air;
+      const u = c.fight.phase = f.air / AIR; c.x += f.vx * dt; c.z += f.vz * dt; c.lift = 10.4 * u * (1 - u); c.roll = f.spin * u * Math.PI * 4.5; c.size = 1.35;
     } else {
       if (f.air - dt < AIR) sfx('boing', 0.9);
-      c.lift = 0; c.size = 1; c.roll = f.spin * Math.PI / 2;
+      c.fight = null; c.lift = 0; c.size = 1; c.roll = f.spin * Math.PI / 2;
       if (f.air > AIR + LIE && recoverFighter(c, c.roll, f.air - AIR - LIE, car, shout)) leave(f);
     }
   }
@@ -129,10 +132,16 @@ export function createBrawl({ scene, camera, car, pedestrians, groundY, shout, c
         if (f.wind > 0) {   // he leans back first: time to hit him or step away
           f.wind -= dt; f.c.lift = 0.12 * Math.sin((1 - f.wind / WINDUP) * Math.PI);
           if (f.wind <= 0) { f.c.lift = 0; if (hand.start(() => playerHit(f))) sfx('swish', 0.8); }
-        } else if (!hand.busy()) swinger = null;
+        } else if (!hand.busy()) { f.c.fight = null; swinger = null; }
       }
       const s = swinger || list[0];
       if (s) hand.update(dt, s.c.x, s.c.y, s.c.z, s.c.th);
+      if (swinger) {
+        const c = swinger.c, phase = hand.progress();
+        c.fight ??= {pose:'guard', phase:0};
+        c.fight.pose = phase < 0 ? 'guard' : 'slap';
+        c.fight.phase = Math.max(0,phase);
+      }
     },
   };
 }

@@ -384,10 +384,11 @@ export function buildOfficina({ vehicle, day = true } = {}) {
   const extras = new THREE.Group(); let corner = null;
   if (vehicle && vehicle.buildVehicleModel) {
     corner = vehicle.buildVehicleModel({ type: 'vespa', livery: 'crema', parts: {} });
+    if (corner.driverMesh) corner.driverMesh.visible=false;
     corner.root.position.set(2.75, 0, -3.35); corner.root.rotation.y = -0.85; corner.pose({}); extras.add(corner.root);
   }
 
-  // the two friends: the mechanic at the bench and the other one in the light of the door (pixel-art billboards, see src/garage/garage-friends.js)
+  // the two friends: the mechanic at the bench and the other one in the light of the door (see src/garage/garage-friends.js)
   const friends = createFriends({ tint: (x, z, o) => light({ x, y: 1.0, z }, { x: 0, y: 0.2, z: 0.98 }, o), day }); extras.add(friends.group);
 
   let texKB = 0;

@@ -1,8 +1,5 @@
-// The two friends of the officina, as billboard sprites in the pixel art of the street crowd (assets/peds/lpc/garage.png, made by tools/lpc/garage.mjs: they have an atlas of
-// their own, loaded only when the Garage is built, so the crowd's atlas is untouched). The mechanic works at the vice on the bench, the other one leans in the light of the
-// door with an espresso. Each sprite always faces the camera, but shows the cell that matches how the person stands to it (front, side, back) as the view turns round the vehicle.
-// createFriends({ tint(x, z, out), day }) returns { group, update(sec), dispose() }; tint is the room's baked light at a spot, so the sprites sit in the room's lighting.
 import * as THREE from 'three';
+import { createCharacter3D } from '../player/character3d.js';
 import { canvasTex, soft } from './garage-kit.js';
 import { assetUrl } from '../core/asset-url.js';
 
@@ -14,7 +11,80 @@ const PEOPLE = [
 ];
 const _c = new THREE.Vector3(), _l = { r: 1, g: 1, b: 1 };
 
-export function createFriends({ tint, day = true } = {}) {
+// The mechanic leans over the vice and turns his wrist. His friend takes
+// a sip every few seconds. Their props follow the actual palm joints.
+export function createFriends({ tint, day=true }={}) {
+  if (new URLSearchParams(location.search).get('driver')==='2d') return flatFriends(tint);
+  const group=new THREE.Group();
+  const worker=createCharacter3D({top:'longpolo',topCol:'navy',botCol:'navy',
+    hat:'cap',hatCol:'red',beard:'stubble',shoes:'boots'});
+  const guest=createCharacter3D({top:'sleeveless',topCol:'white',botCol:'blue',
+    hat:'coppola',hatCol:'brown',old:true,hairCol:'gray',beard:'moustache',tattoo:true});
+  const shadow=canvasTex(64,64,g=>soft(g,32,32,30,'rgba(0,0,0,.75)','rgba(0,0,0,0)'));
+  const disc=new THREE.PlaneGeometry(.84,.57).rotateX(-Math.PI/2);
+  const shade=new THREE.MeshBasicMaterial({map:shadow,transparent:true,depthWrite:false,fog:false});
+  function stand(model,x,z,angle) {
+    model.root.position.set(x,0,z);
+    model.root.rotation.y=angle;
+    if (tint) {
+      tint(x,z,_l);
+      model.material.color.setRGB(Math.min(1.15,_l.r),Math.min(1.15,_l.g),Math.min(1.15,_l.b));
+    } else model.material.color.setScalar(day?1:.63);
+    const spot=new THREE.Mesh(disc,shade);
+    spot.position.set(x,.015,z);
+    group.add(model.root,spot);
+    return model.beginPose().children[0].skeleton.bones;
+  }
+  const mechanic=stand(worker,-3.4,-1.23,-Math.PI/2);
+  const friend=stand(guest,1.25,-3.5,-.35);
+  const mug=new THREE.Mesh(new THREE.CylinderGeometry(.052,.033,.087,9),
+    new THREE.MeshBasicMaterial({color:'#fff7de'}));
+  const coffee=new THREE.Mesh(new THREE.CircleGeometry(.043,9).rotateX(-Math.PI/2),
+    new THREE.MeshBasicMaterial({color:'#4d2819'}));
+  coffee.position.y=.044;
+  mug.add(coffee);
+  friend[4].add(mug);
+  // Shoulder and elbow keyframes solved for two palm targets in chest
+  // space. The coffee follows the hand but keeps its rim level until a sip.
+  const palm=new THREE.Vector3(-.081,-.251,.065);
+  const restA=new THREE.Quaternion(-.14466,.08375,-.13955,.97600).normalize();
+  const restB=new THREE.Quaternion(-.44754,.20637,.23920,.83660).normalize();
+  const sipA=new THREE.Quaternion(-.51418,.30798,-.23081,.76648).normalize();
+  const sipB=new THREE.Quaternion(-.66575,.27748,.24188,.64906).normalize();
+  const wrench=new THREE.Mesh(new THREE.BoxGeometry(.026,.024,.197),
+    new THREE.MeshBasicMaterial({color:'#b6c6cc'}));
+  wrench.position.set(-.054,-.27,.083);
+  mechanic[4].add(wrench);
+  function update(t) {
+    const work=Math.sin(t*4);
+    mechanic[1].rotation.x=.43+.044*work;
+    mechanic[2].rotation.x=.14;
+    mechanic[3].rotation.set(-.42+.14*work,0,.39);
+    mechanic[4].rotation.x=-.83-.23*work;
+    mechanic[8].rotation.set(-.43,0,-.58);
+    mechanic[9].rotation.x=-.51;
+    const k=Math.max(0,Math.min(1,(1.07-Math.abs(t%6.5-4.3))*2.45));
+    const sip=k*k*(3-2*k);
+    friend[1].rotation.set(.02*Math.sin(t*2),.06*Math.sin(t),-.06);
+    friend[2].rotation.set(.13*sip,-.21+.19*Math.sin(t*.74),0);
+    friend[3].quaternion.slerpQuaternions(restA,sipA,sip);
+    friend[4].quaternion.slerpQuaternions(restB,sipB,sip);
+    friend[8].rotation.set(.08,0,-.14);
+    friend[9].rotation.x=-.28;
+    mug.quaternion.multiplyQuaternions(friend[3].quaternion,friend[4].quaternion).invert();
+    mug.position.set(.067,.005,0).applyQuaternion(mug.quaternion).add(palm);
+    mug.rotateX(-.43*sip);
+  }
+  update(0);
+  return {group,update,dispose(){
+    worker.dispose(); guest.dispose();
+    for(const part of [mug,coffee,wrench]) {part.geometry.dispose();part.material.dispose();}
+    shadow.dispose(); disc.dispose(); shade.dispose();
+  }};
+}
+
+// Explicit 2D comparison mode retains the original workshop sprite sheet.
+function flatFriends(tint) {
   const group = new THREE.Group(), sprites = []; let alive = true, tex = null, shadows = null;
   const shadow = canvasTex(64, 64, g => soft(g, 32, 32, 30, 'rgba(0,0,0,0.75)', 'rgba(0,0,0,0)'));
   (async () => {

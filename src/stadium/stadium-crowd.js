@@ -8,6 +8,11 @@ import { sliceOver } from '../core/slice.js';
 import { assetUrl } from '../core/asset-url.js';
 
 export const crowdState = { hype: 0, seats: [] };   // seats: a few positions in the stands for the chant balloons (src/stadium/stadium.js)
+// Keep the far tiers in one cheap draw. The closest rows join the
+// existing instanced street crowd through a map of occupied seat cells.
+const RADIUS=8;
+const SHIRTS=['tifoso','tifosa','tifoso','tifoso_nonno','tifoso','tifosa','tifoso_kid','nightgirl','tifoso','tifosa','tifoso_nonno','tifoso','metal_long','tifoso','tifosa'];
+const bucket=(x,z)=>x*65536+z;
 const CROWD_URL = assetUrl('peds/lpc/' + (typeof __PD_TIFOSI__ === 'undefined' ? 'tifosi.png' : __PD_TIFOSI__));
 const SCALE = 0.85, ROW = 1.0, SPACE = 1.05, FILL = 0.6, FILL_CURVA = 0.92;   // the fan is the crowd's person at this scale; rows 1 m up the slope, a fan every 1.05 m along them; the share of seats taken (the Curva Nord is packed)
 const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -44,7 +49,7 @@ export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense }) {
   const img = new Image();   // transparent until the picture is in; then a texture of its own size replaces the 1 pixel one
   img.onload = () => { const t2 = new THREE.Texture(img); t2.colorSpace = THREE.SRGBColorSpace; t2.magFilter = THREE.NearestFilter; t2.minFilter = THREE.LinearMipmapLinearFilter; t2.needsUpdate = true; mat.map = t2; tex.dispose(); };
   const trim = TIFOSI.trim.map(([x, y, w, h]) => new THREE.Vector4(x / cw, y / ch, w / cw, h / ch));
-  const U = { uTrim: { value: trim }, uTime: { value: 0 }, uHype: { value: 0 }, uGrid: { value: new THREE.Vector2(TIFOSI.cols, TIFOSI.rows) } };
+  const U = { uNear2: { value: 0 }, uTrim: { value: trim }, uTime: { value: 0 }, uHype: { value: 0 }, uGrid: { value: new THREE.Vector2(TIFOSI.cols, TIFOSI.rows) } };
   // Filter the distant terraces instead of flashing between black, pink and
   // transparent at every pixel. Keep LPC edges sharp near the front rows.
   const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.43, side: THREE.DoubleSide });
@@ -52,7 +57,7 @@ export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense }) {
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aFan; uniform float uTime; uniform float uHype; uniform vec2 uGrid; uniform vec4 uTrim[' + trim.length + '];\nfloat gWave, gJump; vec2 fanUV;')
+      .replace('#include <common>', '#include <common>\nattribute vec4 aFan; uniform float uNear2; uniform float uTime; uniform float uHype; uniform vec2 uGrid; uniform vec4 uTrim[' + trim.length + '];\nfloat gWave, gJump; vec2 fanUV;')
       .replace('#include <uv_vertex>', `#include <uv_vertex>
         vec3 timing = aFan.yzw * (1.0 / 255.0);
         float wv = fract(uTime / 16.0 - timing.y);
@@ -64,7 +69,10 @@ export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense }) {
         vec4 rect = uTrim[int(cellIdx)];
         fanUV = rect.xy + uv * rect.zw;
         vMapUv = vec2((cr.x + fanUV.x) / uGrid.x, 1.0 - (cr.y + 1.0 - fanUV.y) / uGrid.y);`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n        transformed.xy = vec2(fanUV.x - 0.5, fanUV.y);\n        transformed.x += 0.018 * fanUV.y * armsUp * gJump;\n        transformed.y += gWave * 0.05 + uHype * max(gJump, 0.0) * 0.1;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n        transformed.xy = vec2(fanUV.x - 0.5, fanUV.y);\n        transformed.x += 0.018 * fanUV.y * armsUp * gJump;\n        transformed.y += gWave * 0.05 + uHype * max(gJump, 0.0) * 0.1;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+      vec3 delta = instanceMatrix[3].xyz-cameraPosition;
+      if (dot(delta,delta)<uNear2) gl_Position=vec4(2.,2.,2.,1.);`);
   };
   mat.customProgramCacheKey = () => 'stadium-crowd';
   const mesh = new THREE.InstancedMesh(geo, mat, n), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3(), v = new THREE.Vector3();
@@ -75,6 +83,7 @@ export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense }) {
   geo.boundingBox.max.y += 0.15;
   geo.boundingBox.min.x -= 0.018; geo.boundingBox.max.x += 0.018;   // sway with raised scarf
   geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere());
+  const cells=new Map();
   const bounds = new THREE.Box3(), point = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
     if ((i & 255) === 0 && sliceOver()) yield;
@@ -83,6 +92,9 @@ export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense }) {
     bounds.expandByPoint(point.set(x - s.x * .518, v.y, z - s.x * .518));
     bounds.expandByPoint(point.set(x + s.x * .518, v.y + s.y * 1.15, z + s.x * .518));
     mesh.setMatrixAt(i, M.compose(v, q, s));
+    const key=bucket(Math.floor(Math.fround(x)/RADIUS),Math.floor(Math.fround(z)/RADIUS));
+    if (!cells.has(key)) cells.set(key,[]);
+    cells.get(key).push(i);
     // ID is exact. Timing and the per-seat light tint take one byte each.
     const k = (0.82 + R() * 0.22) / 1.04;
     fan[i * 4] = P[o + 5];
@@ -94,6 +106,36 @@ export function* buildCrowdSteps({ ST, I, O, tiers, skip, dense }) {
   mesh.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
   mesh.instanceMatrix.needsUpdate = true; mesh.frustumCulled = true; mesh.name = 'stadium-crowd'; mesh.castShadow = false; mesh.receiveShadow = false;
   mesh.onBeforeRender = () => { U.uTime.value = performance.now() / 1000; U.uHype.value = crowdState.hype; };
+  // Let the streaming system release the geometry when the stand is evicted.
+  const near=(crowd,eye,visible)=>{
+    U.uNear2.value=0;
+    if (!mesh.visible || !mesh.parent || mesh.boundingBox.distanceToPoint(eye)>RADIUS) return 0;
+    let obj=mesh.parent;
+    while (obj.visible && obj.parent) obj=obj.parent;
+    if (!obj.isScene || !obj.visible) return 0;
+    const bx=Math.floor(eye.x/RADIUS), bz=Math.floor(eye.z/RADIUS);
+    const time=performance.now()*.001, m=mesh.instanceMatrix.array;
+    let drawn=0;
+    for (let dx=-1;dx<=1;dx++) for (let dz=-1;dz<=1;dz++) {
+      const seats=cells.get(bucket(bx+dx,bz+dz));
+      if (!seats) continue;
+      for (const i of seats) {
+        const j=i*16, x=m[j+12], y=m[j+13], z=m[j+14];
+        if ((x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2>=RADIUS**2 || !visible(x,y,z)) continue;
+        const size=m[j+5]/H, phase=fan[i*4+1]/255, speed=fan[i*4+3]/255;
+        const wave=(time/16-fan[i*4+2]/255+1)%1<.06;
+        const jump=Math.max(0,Math.sin(time*(5+speed*2.5)+phase*6.2831));
+        const lift=m[j+5]*((wave ? .05 : 0)+crowdState.hype*jump*.1);
+        crowd.add(x,y+foot*size+lift,z,Math.atan2(m[j+8],m[j+10]),SCALE*size,
+          SHIRTS[fan[i*4]],wave||crowdState.hype>.5?'dance':'idle',phase+time*.67,1,0,i,.72);
+        drawn++;
+      }
+    }
+    U.uNear2.value=RADIUS**2;
+    return drawn;
+  };
+  crowdState.near=near;
+  geo.addEventListener('dispose',()=>{ if (crowdState.near===near) crowdState.near=null; });
   img.src = CROWD_URL;
   crowdState.seats = [];
   const gap = stride * Math.max(1, Math.floor(n / 240));

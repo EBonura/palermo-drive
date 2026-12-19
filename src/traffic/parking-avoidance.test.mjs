@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import { parkingAvoidance } from './parking-avoidance.js';
+
+const cars=[], abandoned=[];
+let current=null;
+const grid={near(x,z,r,out) {
+  for(let i=0;i<cars.length;i++) out[i]=cars[i];
+  return cars.length;
+}};
+const planner=parkingAvoidance(grid,()=>current,abandoned,{bus:{L:11,W:2.4}},()=>10);
+const lane={dx:1,dz:0,rx:0,rz:1,w:8};
+const v={x:0,z:0,v:10,ty:{L:4,W:1.8}};
+const auto=(x,z,rot=Math.PI/2)=>({x,z,rot,sp:{L:4,W:1.8}});
+const steer=(want=0)=>planner.offset(v,lane,want);
+assert.equal(steer(.4),.4);
+cars.push(auto(10,1));
+const left=steer();
+assert.ok(left<-.8 && left>-1.2);
+// Occupied track must not be chosen even if a scooter wants to filter there.
+assert.equal(steer(1),left);
+v.swerve=left; v.z=left;
+assert.equal(steer(),left,'do not oscillate once shifted');
+v.swerve=v.z=0;
+assert.equal(planner.offset(v,{...lane,br:true},.2),.2);
+cars[0]=auto(-4.1,0);
+assert.equal(steer(),0,'rear bumper cleared');
+cars[0]=auto(3,1.7,0);
+assert.ok(steer() < -1.2,'account for parked vehicle at right angles');
+cars[0]=auto(10,0);
+assert.ok(steer() < -1.8,'prefer the road centre when both sides are available');
+const wide={...lane,w:13,ow:true};
+cars.push(auto(9,-2.7));
+const right=planner.offset(v,wide,0);
+assert.ok(right>1.8);
+cars.reverse();
+assert.equal(planner.offset(v,wide,0),right);
+cars.length=0;
+
+// Local parking and the matching network snapshot on another client.
+current={x:5.1,z:.8,y:10,th:1.56,length:4,width:1.8};
+planner.refresh(true,[]);
+assert.equal(steer(),left);
+current=null;
+const peer={shown:true,parking:{x:5,z:1,th:Math.PI/2,type:'panda'},prop:{length:4,width:1.8}};
+planner.refresh(true,[peer]);
+assert.equal(steer(),left);
+peer.parking.type='street:bus';
+planner.refresh(true,[peer]);
+assert.ok(steer()<left,'use traffic dimensions for borrowed buses');
+peer.prop=null;
+planner.refresh(true,[peer]);
+assert.equal(steer(),0,'no lingering obstacle after collection or despawn');
+abandoned.push({pose:{x:4,z:1,th:Math.PI/2,y:17},length:4,width:1.8});
+planner.refresh(false);
+assert.equal(steer(),0,'ignore cars parked on another deck');
+abandoned[0].pose.y=10;
+planner.refresh(false);
+assert.equal(steer(),left);
+
+// Match the scheduled 100 ms reaction cadence at two different frame rates.
+function drive(hz) {
+  let min=Infinity, goal=0;
+  for(let tick=0; tick<=hz*6; ++tick) {
+    v.x=-22+tick*10/hz;
+    v.z=v.swerve;
+    if(tick%(hz/10)===0) goal=steer();
+    if(Math.abs(v.x-4)<4) min=Math.min(min,Math.abs(v.z-1));
+    v.swerve+=Math.max(-3/hz,Math.min(3/hz,goal-v.swerve));
+  }
+  assert.equal(v.swerve,0);
+  assert.ok(min>1.8,'no geometric contact');
+  return min;
+}
+assert.equal(drive(30),drive(60));
+console.log('PASS parked vehicle avoidance, both directions, network snapshots, decks and frame cadence');
+
+import { laneSchedule,mix } from './lane-schedule.js';
+// A narrow alley in which neither kerb leaves enough room to pass.
+// Keep the car present and stationary after its own scheduled path expires.
+function alley(hz, hide=false) {
+  let visible=true;
+  const edge={...lane,a:0,b:1,len:100,w:3.5,ow:true};
+  const data={sharedLanes:[-7,0,30000,1,0,0,1000]};
+  const G={NX:[0,100],NZ:[0,0],version:1,tiles:new Map([[1,{done:true,x0:0,z0:0,edges:[edge],src:{data}}]])};
+  let next=0;
+  const react=(active,now)=>{
+    if (now<next) return;
+    next=now+100;
+    for(const m of active.values()) m.swerve=planner.offset(m,edge,0);
+  };
+  const s=laneSchedule(G,(id,kind,e)=>({id,age:0,ty:v.ty,route:[e]}),react,null,()=>visible);
+  const departure=60000-mix(7)%30000;
+  abandoned.length=0; planner.refresh(true,[]);
+  cars[0]=auto(50,.45);
+  let braking=false;
+  for(let i=0;i<=hz*13;i++) {
+    s.update(50,0,departure+i*1000/hz,60);
+    assert.equal(s.active.size,1);
+    const [m]=s.active.values();
+    assert.ok(m.x<=45.401,'never clip into a parked obstacle');
+    if (m.v>0 && m.v<9.9) braking=true;
+    if (i>6*hz) assert.equal(m.v,0);
+  }
+  assert.ok(braking);
+  const [m]=s.active.values(), stopped=m.x;
+  if (hide) {
+    // While visible, even a distant stopped vehicle stays. Retire it
+    // out of sight, then allow the next departure in the same slot.
+    s.update(120,0,departure+13100,60);
+    assert.equal(s.active.size,1);
+    visible=false;
+    s.update(120,0,departure+13200,60);
+    assert.equal(s.active.size,0);
+    s.update(50,0,departure+30100,60);
+    assert.equal(s.active.size,1);
+  } else {
+    cars.length=0;
+    s.update(50,0,departure+13100,60);
+    s.update(50,0,departure+13200,60);
+    assert.ok(m.x>stopped && m.x<=stopped+1.01,'smooth release without teleport');
+  }
+  return stopped;
+}
+assert.ok(Math.abs(alley(60)-alley(20,true))<.001);
+console.log('PASS hard stop, no clipping, resume when cleared, retire out of sight and rejoin next departure');

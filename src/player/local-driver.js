@@ -1,5 +1,8 @@
 // Visual transitions for the local player. Collision, ownership and the
 // network pose stay with the existing walker, car and coasting vehicle.
+import { createTransferDoor } from './vehicle-door.js';
+import { rideVehicle, boardingPoint } from './vehicle-rider.js';
+import { drawFighter } from '../sciarra/fight-pose.js';
 import { Vector3, Quaternion } from 'three';
 import { createCharacter3D, doorAt } from './character3d.js';
 
@@ -21,6 +24,7 @@ export function localDriver({ scene, vehicle, driver, car, sun, shadow }) {
   });
 
   function reset() {
+    motion?.door?.release();
     motion = null;
     car.boarding = false;
     vehicle.camState.doorView = 0;
@@ -42,13 +46,15 @@ export function localDriver({ scene, vehicle, driver, car, sun, shadow }) {
   function start(action, x, y, z, heading) {
     const cab = syncCab();
     reset();
-    if (!cab) return false;
+    if (!vehicle.rig) return false;
     const dx = x-car.x, dz = z-car.z, c = Math.cos(car.th), s = Math.sin(car.th);
     const side = dx*c-dz*s < 0 ? -1 : 1;
-    const [ex,,ez] = cab.anchors.exit;
+    const mount=cab ? null : boardingPoint(vehicle.rig,vehicle.riderBody,vehicle.riderId,side);
+    if (!cab && !mount) return false;
+    const ex=mount ? mount.edge : cab.anchors.exit[0], ez=mount ? mount.z : cab.anchors.exit[2];
     const approach = Math.hypot(dx*c-dz*s-side*ex, dx*s+dz*c-ez);
     const lead = action==='enter' && approach>.42 ? Math.min(.55,approach/4) : 0;
-    motion = {action, side, x, y, z, heading, lead, t:-lead, phase:0,
+    motion = {action, mount, side, x, y, z, heading, lead, t:-lead, phase:0,
       approach, th:car.th, cx:car.x, cz:car.z, speed:Math.hypot(car.vx,car.vz)};
     car.boarding = action==='enter';
     return true;
@@ -57,7 +63,8 @@ export function localDriver({ scene, vehicle, driver, car, sun, shadow }) {
     const m = motion;
     if (!m) return;
     const entering = m.action==='enter';
-    if (interrupted || !current || entering===car.onFoot ||
+    const changed=m.mount ? m.mount.rig!==vehicle.rig || m.mount.body!==vehicle.riderBody : !current;
+    if (interrupted || changed || entering===car.onFoot ||
         Math.hypot(car.x-m.cx, car.z-m.cz)>8 && (!entering || car.boarding)) {
       reset();
       return;
@@ -72,7 +79,62 @@ export function localDriver({ scene, vehicle, driver, car, sun, shadow }) {
     if (m.phase>=1) { reset(); return; }
     if (entering && m.phase>=.70) car.boarding = false;
     const k = entering ? m.phase : 1-m.phase;
+    if(m.mount && !m.mount.saddle && !m.mount.rig.stripped) {
+      const opening=ease((k-.07)/.235)*ease((.95-k)/.17);
+      if(opening>0) {
+        m.door ||= createTransferDoor(m.mount,vehicle.riderId);
+        m.door.update(opening);
+      } else if(m.door) {
+        m.door.release();
+        m.door=null;
+      }
+    }
     vehicle.camState.doorView = m.action==='bail' ? 0 : m.side*ease(k/.34)*ease((1-k)/.32);
+  }
+  function board(dt) {
+    const m=motion, b=m.mount, entering=m.action==='enter', bail=m.action==='bail';
+    const pose=b.body || b.rig.root;
+    b.rig.driver.visible=false;
+    root.visible=pose.visible && !vehicle.riderCockpit;
+    if (!root.visible) return;
+    if (m.t<0) {
+      const k=1+m.t/m.lead;
+      pose.localToWorld(offset.set(b.side*b.edge,0,b.z));
+      const facing=Math.atan2(offset.x-m.x,offset.z-m.z);
+      root.position.set(m.x,m.y,m.z).lerp(offset,k);
+      const yaw=m.heading+yawDelta(facing-m.heading)*ease(k/.33);
+      root.rotation.set(0,yaw+yawDelta(m.th-.81*b.side-yaw)*ease((k-.5)*2),0);
+      root.scale.setScalar(1);
+      model.foot(dt,Math.min(7,m.approach/m.lead));
+      return;
+    }
+    b.progress=entering ? m.phase : 1-m.phase;
+    rideVehicle(model,b.rig,car.steer,time,b.body,vehicle.riderId,car.spin,b);
+    // At speed leave the rolling vehicle after the first push. Finish on
+    // the safe patch chosen by gameplay, even at a kerb or on a slope.
+    if (bail) {
+      if (m.released) {
+        root.position.copy(releasePosition);
+        root.quaternion.copy(releaseRotation);
+      } else {
+        releasePosition.copy(root.position);
+        releaseRotation.copy(root.quaternion);
+        m.released=m.phase>=releaseFraction;
+      }
+    }
+    const k=entering && m.lead ? 0 : ease(1-b.progress/(bail?.73:.36));
+    if (k>0) {
+      const yaw=entering?m.heading:car.th;
+      upright.setFromAxisAngle(up,m.th+yawDelta(yaw-m.th+.81*b.side)*ease((k-.42)/.58));
+      root.quaternion.slerp(upright,k);
+      offset.set(b.side*b.edge,0,b.z).applyQuaternion(root.quaternion);
+      offset.set((entering?m.x:car.x)-offset.x,m.y-offset.y,(entering?m.z:car.z)-offset.z);
+      root.position.lerp(offset,k);
+    }
+    if (!entering) {
+      shadow.visible=k>.35;
+      shadow.position.set(car.x,m.y+.025,car.z);
+    }
   }
   function ride(cab, dt) {
     const m = motion, side = m?.side || 1, phase = m?.phase || 0, action = m?.action || 'drive';
@@ -136,8 +198,16 @@ export function localDriver({ scene, vehicle, driver, car, sun, shadow }) {
     model.material.color.setScalar(.45 + .55 * Math.min(1,sun.intensity/2.9));
     const cab = syncCab();
     root.visible = false;
-    if (fight) return;
-    if (cab && (motion || !car.onFoot)) {
+    if (fight) {
+      root.visible = true;
+      root.position.copy(sprite.position);
+      root.scale.setScalar(fight.size);
+      drawFighter(model,dt,car.th,fight.roll,fight);
+      return;
+    }
+    if (motion?.mount) {
+      board(dt);
+    } else if (cab && (motion || !car.onFoot)) {
       ride(cab,dt);
     } else if (car.onFoot || hop) {
       root.visible = true;
@@ -145,6 +215,13 @@ export function localDriver({ scene, vehicle, driver, car, sun, shadow }) {
       root.rotation.set(0,car.th,sprite.rotation.z,'YXZ');
       root.scale.copy(sprite.scale);
       model.foot(dt,car.vf,jump,turn,water,swing);
+    } else {
+      const rig = vehicle.rig;
+      // The camera code already suppresses its seated driver in cockpit views.
+      if (rig?.driver.visible && (vehicle.riderBody || rig.root).visible) {
+        root.visible = true;
+        rideVehicle(model,rig,car.steer,time,vehicle.riderBody,vehicle.riderId,car.spin);
+      }
     }
   }
   return { start, reset, advance, draw, busy:()=>!!motion,

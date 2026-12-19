@@ -1,14 +1,38 @@
-// The other player in a Sciarra between players, drawn as their own Autista (the owner, 11 Dec 2026: "draw their own Autista"; it was a street person at random).
-// The crowd's sprites are a prebuilt atlas with no room for a made-up person, so the rival stays a scripted person of the street for everything the fight does with one
-// (src/streetlife/pedestrians.js puppet: place, facing, lift, roll, steps), drawn at size 0, and this one picture follows it: the on-foot sheet of src/garage/driver-compose.js
-// (idle front, side, back, then four walking steps of each), as src/online/remotes.js draws a player on foot.
-//   createRivalSprite({ scene, camera, look (7 bytes, src/sciarra/look-wire.js), onReady }) -> { update(c, walking), dispose() }
 import * as THREE from 'three';
 import { driverFacing, putDriverWalk } from '../garage/driver-sheet.js';
 import { unpackLook } from './look-wire.js';
+import { drawFighter } from './fight-pose.js';
+import { createCharacter3D } from '../player/character3d.js';
+import wardrobe from '../player/character/wardrobe.json' with {type:'json'};
+
+// The street puppet still supplies movement, facing, blows and KO physics.
+// Its visible replacement wears the opposing player's actual network look.
+function rival3D(scene,look,sunAt) {
+  const model=createCharacter3D(unpackLook(look,wardrobe));
+  const {root}=model;
+  root.name='sfida_rival';
+  root.visible=false;
+  scene.add(root);
+  const guard={pose:'guard',phase:0};
+  function update(c,step,dt=0) {
+    root.visible=!!c;
+    if (!c) return;
+    root.scale.setScalar(c.fight?.size || 1);
+    root.position.set(c.x,c.y+(c.lift || 0),c.z);
+    const shade=sunAt?.(c.x,c.z);
+    model.material.color.setScalar(shade ? .62+.38*shade.sun : 1);
+    drawFighter(model,dt,c.th,c.roll || 0,c.fight || guard);
+  }
+  return { update, ready:()=>true, dispose:()=>model.dispose() };
+}
 
 const FRAME = 64, CELLS = 15, SIZE = 1.65, PIVOT = 0.3;   // PIVOT: metres above the feet that a roll turns about (a KO lies at that height)
 export function createRivalSprite({ scene, camera, look, onReady, sunAt = null }) {
+  if (new URLSearchParams(location.search).get('driver')!=='2d') {
+    const rival=rival3D(scene,look,sunAt);
+    onReady?.();
+    return rival;
+  }
   const canvas = Object.assign(document.createElement('canvas'), { width: FRAME * CELLS, height: FRAME });
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
   const geo = new THREE.PlaneGeometry(SIZE, SIZE).translate(0, SIZE / 2 - PIVOT, 0), uv = geo.attributes.uv;

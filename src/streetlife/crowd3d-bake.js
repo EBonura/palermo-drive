@@ -10,6 +10,8 @@ import {
 import { clean, params } from '../player/character/garage.js';
 import { build } from '../player/character/parts-original.js';
 import { motions } from '../player/character/rig.js';
+import { poseFight } from '../sciarra/fight-pose.js';
+import { tumble } from './tumble.js';
 import { looks, paintRole } from './crowd3d-looks.js';
 
 const T = {
@@ -217,6 +219,38 @@ function bakeMesh(mesh, corners, positions, index, spec) {
       }
     }
   }
+  // Retain only the unique rest points and their joint weights. Each look
+  // shares one scratch skeleton across all active fighters and impacts.
+  const compact=new BufferGeometry();
+  for (const name of ['position','skinIndex','skinWeight']) {
+    const attr=mesh.geometry.attributes[name], n=attr.itemSize;
+    const Type=name==='skinIndex'?Uint16BufferAttribute:Float32BufferAttribute;
+    const dst=new Type(indices.length*n,n);
+    for (let i=0;i<indices.length;i++) dst.copyAt(i,attr,indices[i]);
+    compact.setAttribute(name,dst);
+  }
+  const rig=new SkinnedMesh(compact,mesh.material);
+  rig.bind(mesh.skeleton,mesh.bindMatrix);
+  rig.add(mesh.skeleton.bones[0]);
+  rig.material=null;
+  return sampleRig(rig,indices.length);
+}
+
+function sampleRig(mesh,n) {
+  const point=new Vector3(), bones=mesh.skeleton.bones;
+  return (data,start,pose,phase,state,elapsed,duration,roll,id)=>{
+    bones[1].position.y=.18;
+    if (duration>0) tumble(state,bones,elapsed,duration,roll,id);
+    else poseFight(bones,pose,phase);
+    mesh.updateMatrixWorld(true);
+    for (let i=0;i<n;i++) {
+      mesh.getVertexPosition(i,point);
+      const p=start+i*4;
+      data[p]=point.x;
+      data[p+1]=point.y;
+      data[p+2]=point.z;
+    }
+  };
 }
 
 export function bakeLook(index, context, corners, positions) {
@@ -226,7 +260,7 @@ export function bakeLook(index, context, corners, positions) {
   try {
     paintRole(index,canvas);
     context.drawImage(canvas,index%COLS*TILE,Math.floor(index/COLS)*TILE,TILE,TILE);
-    bakeMesh(mesh,corners,positions,index,spec);
+    return bakeMesh(mesh,corners,positions,index,spec);
   } finally {
     mesh.geometry.dispose();
     mesh.skeleton.dispose();

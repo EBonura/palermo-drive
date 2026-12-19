@@ -155,6 +155,12 @@ export function createCharacter3D(look) {
   setLook(look);
   return {
     root, setLook, foot, ride,
+    // Vehicle-specific seats and combat poses drive the same skeleton.
+    beginPose() {
+      gait = lastCab = null;
+      slapTime = -1;
+      return actor;
+    },
     get material() { return actor.children[0].material; },
     dispose() { release(); root.removeFromParent(); }
   };

@@ -492,7 +492,7 @@ function art() {
 export function createSfida({ scene, camera, car, pedestrians, groundY, floorY = groundY, shout, sfx, shake, swing, parked = null, sweep = null, clearVehicles = null, fixed = null, traffic = null, game }) {
   const style = document.createElement('style'); style.textContent = CSS + foodCss; document.head.appendChild(style);
   const root = document.createElement('div'); root.className = 'sf-root'; root.hidden = true; document.body.appendChild(root);
-  const theirHand = createSlap({ scene, camera });
+  const theirHand = createSlap({ scene, camera, solid: true });
   const waitMode = true;   // always "aspetta" (the owner, 6 Dec 2026: no Tempu switch): the clock stops while your bar is full and you choose
   // the Santuzza's miracle (src/jobs/job-festino.js fires pd-miracle): for BLESS_S seconds of play a Sfida starts blessed (more Pacienza, full Sciatu; src/sciarra/sfida-rules.js)
   // Read the skill save only when it changes, never in the street HUD loop.
@@ -526,12 +526,13 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       else if (f.orbit) {
         const o = f.orbit, a = o.a + f.t * o.w;
         let x = o.x, y = o.y, z = o.z;
-        if (o.body?.size && pedestrians.is3D?.()) {
+        if (o.driver?.solid || o.body?.fight?.solid || (o.body?.size && pedestrians.is3D?.())) {
           // The 3D puppet falls along its heading, rotating about its hips.
-          const c = o.body, d = Math.sin(c.roll) * 0.70 * c.size;
-          x = c.x + Math.sin(c.th) * d;
-          z = c.z + Math.cos(c.th) * d;
-          y = c.y + 0.24 * c.size + 0.40;
+          const c = o.body, body = o.driver || c.fight;
+          const size = c.size || body.size, d = Math.sin(body?.roll ?? c.roll) * 0.70 * size;
+          x = (o.driver ? o.x : c.x) + Math.sin(c.th) * d;
+          z = (o.driver ? o.z : c.z) + Math.cos(c.th) * d;
+          y = (o.driver ? o.y - .53 : c.y) + 0.24 * size + 0.40;
         } else if (o.head) {
           // Same horizontal billboard basis as pedestrians.js. The head rotates
           // around the feet as the camera circles a fallen fighter.
@@ -627,7 +628,30 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   const rulesOf = side => (isYou(side) ? S.duel.you : S.duel.foes[side.k]);
   const animOf = side => (isYou(side) ? S.youA : side.a);
   const liveFoes = () => S.foes.filter(f => !S.duel.foes[f.k].down);
-  const fresh = () => ({ f: 0, s: 0, lift: 0, roll: 0, run: 0, hopH: 0, hopT: 0, hopD: 0, spin: 0, hold: false, sink: 0, size: 1 });   // spin: turned that far from where it faces (a twirl); hold: keeps facing where it faced (somebody steps behind it)
+  // One phase clock for the live skins and the crowd atlas. Hit-stop,
+  // help and pause freeze the same pose on both sides of the ring.
+  function gesture(o, name, seconds) {
+    o.action = name; o.since = S.clock; o.length = seconds;
+  }
+  function pose(o, player = false) {
+    const body = o.body, age = S.clock - o.since;
+    body.size = o.size;
+    // Billboard rolls were signed by screen side. Both rigs face +Z in
+    // their own space, so a backwards fall has the same sign for both.
+    body.roll = player ? -o.roll : o.roll;
+    body.duration = body.airTime = 0;
+    if (o.action === 'down') {
+      body.pose = 'down'; body.phase = 0;
+    } else if (age < o.length) {
+      body.pose = o.action; body.phase = age / o.length;
+      if (body.pose === 'air') { body.duration = o.length; body.airTime = age; }
+    } else {
+      body.pose = o.run ? 'run' : 'guard';
+      body.phase = (S.clock * (o.run ? 2.1 : .91)) % 1;
+    }
+    return body;
+  }
+  const fresh = () => ({ body: {pose:'guard', phase:0, size:1, roll:0}, since:0, length:0, f: 0, s: 0, lift: 0, roll: 0, run: 0, hopH: 0, hopT: 0, hopD: 0, spin: 0, hold: false, sink: 0, size: 1 });   // spin: turned that far from where it faces (a twirl); hold: keeps facing where it faced (somebody steps behind it)
   const back = side => (isYou(side) ? 1 : -1);   // the sign of roll that tips a fighter backwards
   function twirl(side, turns = 1, d = 0.55) { const o = animOf(side); o.spin = 0; tw(o, 'spin', Math.PI * 2 * turns, d, k => k * (2 - k)); later(d + 0.02, () => { o.spin = 0; }); }   // spun round by a hit
   // where a side stands now: its mark, plus f toward whoever it faces (the player: the target; a foe: the player) and s toward the camera
@@ -906,7 +930,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   const up = side => !!S && !S.duel.over && !(side !== 'you' && S.duel.foes[side.k].down);   // still in the fight after the hit
   // ACME: sent up through the sky. Off the top of the screen spinning, a star twinkles where he went, a whistle on the way down, and he lands in a cloud of dust
   function launch(side, d = 1.6) {
-    const o = animOf(side); hop(o, 12, d); twirl(side, 5, d); play('sf-rocket', 1);
+    const o = animOf(side); gesture(o, 'air', d); hop(o, 12, d); twirl(side, 5, d); play('sf-rocket', 1);
     later(d * 0.42, () => { if (!S) return; const c = chest(side), q = toScreen(c.x, c.y, c.z), el = dom('sf-twk', '✦', 0.7); el.style.left = Math.round(Math.max(30, Math.min(innerWidth - 30, q.x))) + 'px'; el.style.top = '9%'; play('sf-glint', 1); });
     later(d * 0.55, () => S && play('sf-whistle', 1));
     later(d, () => { if (!S) return; const p = posOf(side); dust(p.x, p.z, 12); play('sf-boom', 1); S.trauma = Math.min(1, S.trauma + 0.55); shake?.(0.3); hop(o, 0.35, 0.28); cheer(0.9); for (let i = 0; i < 4; i++) later(i * 0.07, () => { if (S) o.roll = (i % 2 ? 1 : -1) * 0.2; }); later(0.3, () => { if (S) o.roll = 0; }); });
@@ -1073,7 +1097,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       }
     }
     S.target = S.foes[0];
-    if (pvp?.look || (!pvp && new URLSearchParams(location.search).has('sfidarival'))) { const f0 = S.foes[0];   // (?sfidarival: the test ring's opponent drawn as a player's Autista, the plain one, to look at the rival's picture and shadow alone)
+    if (pvp || (!pvp && new URLSearchParams(location.search).has('sfidarival'))) { const f0 = S.foes[0];   // (?sfidarival: the test ring's opponent drawn as a player's Autista, the plain one, to look at the rival's picture and shadow alone)
   S.rival = createRivalSprite({ scene, camera, look: pvp?.look, sunAt: pedestrians.sunAt, onReady: () => { if (f0.c) f0.c.size = 0; } }); }   // their own Autista over the street person, who is drawn at size 0 from then on (src/sciarra/rival-sprite.js)
     const bag = game.spisa;
     if (bag) {
@@ -1190,11 +1214,11 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
   // A knockout lasts until the ring closes. Recovery happens in the street, outside combat.
   const downed = [];   // [{ id, c, x, z, roll, stars: [fx], t }]
-  function koStars(p, head, life, body = null) {
+  function koStars(p, head, life, body = null, driver = null) {
     const stars = [], y = floorY(p.x, p.z) + 0.53;
     for (let i = 0; i < 3; i++) {
       spawn(art().star, { x: p.x, y, z: p.z, s0: 0.28, s1: 0.28, life, add: false,
-        orbit: { x: p.x, y, z: p.z, body, head, r: 0.31, a: i * Math.PI * 2 / 3, w: 3.2 } });
+        orbit: { x: p.x, y, z: p.z, body, driver, head, r: 0.31, a: i * Math.PI * 2 / 3, w: 3.2 } });
       stars.push(fx[fx.length - 1]);
     }
     return stars;
@@ -1204,6 +1228,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     c.state = 'stand'; c.x = p.x; c.z = p.z; c.roll = roll; c.lift = 0; c.pose = 0;
     // Preserve the billboard fallback if the crowd is still loading.
     const head = c.size === 0 ? 0.82 : 37 * LPC_PX * c.size;
+    gesture(foe.a, 'down', 0);
+    c.fight = pose(foe.a);
     const stars = koStars(p, -Math.sin(roll) * head, Infinity, c);
     foe.ko = { id: foe.id, c, x: p.x, z: p.z, roll, stars, t: null };
     downed.push(foe.ko);
@@ -1224,6 +1250,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         o.t += dt;
         if (o.t < 0) continue;
         if (o.stars.length) retireStars(o);
+        o.c.fight = null;
         if (!recoverFighter(o.c, o.roll, o.t, car, shout)) continue;
         sendAway(o.id, o.c.x, o.c.z, 1.3, car.x, car.z);
       }
@@ -1267,7 +1294,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         delay += 0.55;
       } else if (foe.c) {
         const c = foe.c;
-        c.lift = 0; c.roll = 0; c.pose = -1;
+        c.fight = null; c.lift = 0; c.roll = 0; c.pose = -1;
         sendAway(foe.id, c.x, c.z, 1.3, s.cx, s.cz);
       }
     }
@@ -1472,6 +1499,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     burst(p, big);
     if (big && ['slap', 'bonk', 'kick'].includes(MOVES[ev.move].kind)) { for (let i = 0; i < 3; i++) spawn(art().tooth, { x: p.x, y: p.y + 0.35, z: p.z, s0: 0.2, s1: 0.2, life: 0.9, vx: rnd(-2.5, 2.5), vy: rnd(3, 5.5), vz: rnd(-2.5, 2.5), g: 12, add: false, solid: true, spin: rnd(-12, 12) }); later(0.8, () => S && play('sf-tink', 0.5)); }   // teeth
     const o = animOf(def), way = x.fwd ? -1 : 1; o.f = x.fwd ? o.f + (big ? 0.55 : 0.3) : Math.max(-0.9, o.f - (big ? 0.55 : 0.3)); if (!x.stay) tw(o, 'f', 0, 0.45, k => 1 - (1 - k) * (1 - k));   // stay: he stays where it threw him (the feint)
+    gesture(o, 'flinch', .38);
     o.roll = way * back(def) * (big ? 0.42 : 0.26); tw(o, 'roll', 0, 0.4);
     slowmo(big ? 0.11 : 0.06, 0.04);
     S.trauma = Math.min(1, S.trauma + (big ? 0.5 : 0.28)); S.punch = big ? 0.45 : 0.25;
@@ -1487,6 +1515,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // a foe goes down: flies back, spins and lands flat with stars (the last one gets the big KO in ko())
   function knockDown(foe, final) {
     const o = foe.a, land = (() => { const keep = o.f; o.f = -2.1; const p = posOf(foe); o.f = keep; return p; })();
+    gesture(o, 'air', .72);
     tw(o, 'f', -2.1, 0.7, k => k * (2 - k)); hop(o, 1.0, 0.7); tw(o, 'roll', -(Math.PI * 2 + Math.PI / 2), 0.7, k => k);
     if (!final) { const c = chest(foe); pop(c.x, c.y + 0.6, c.z, 'KO!', '', 'strong'); play('sf-ko', 0.6); cheer(0.9); }
     later(0.72, () => { if (!S) return; o.roll = -Math.PI / 2; dust(land.x, land.z, 8); play('sf-land', 1); hop(o, 0.15, 0.25); layDown(foe, land, -Math.PI / 2); });
@@ -1522,6 +1551,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         for (let i = 0; i < 9; i++) spawn(A.hand, { x: 0, y: 0, z: 0, s0: 0.5, s1: 0.8, life: PER * 0.85, add: false, solid: true, rot: i * 0.7, spin: (i % 2 ? 1 : -1) * 10, orbit: { x: c.x, y: c.y - 0.45 + i * 0.15, z: c.z, r: 0.7 + (i % 3) * 0.14, a: i * 0.7, w: (i % 2 ? 1 : -1) * (15 + i * 1.3) } });   // the cloud of hands
         for (let i = 0; i < 10; i++) later(i * PER * 0.08, () => {   // and every one of them lands
           if (!S) return; const q = chest(to);
+          if (i % 3 === 0) gesture(o, i % 2 ? 'backhand' : 'slap', PER*.24);
           play('sf-pat', 0.6 + 0.4 * Math.random()); if (i % 3 === 0) play('swish', 0.5);
           spawn(A.spark, { x: q.x + rnd(-0.55, 0.55), y: q.y + rnd(-0.5, 0.65), z: q.z + rnd(-0.3, 0.3), s0: 0.35, s1: 0.9, life: 0.13, rot: rnd(0, 3) });
           spawn(A.dust, { x: q.x + rnd(-0.6, 0.6), y: q.y + rnd(-0.7, 0.3), z: q.z, s0: 0.3, s1: 0.9, life: 0.4, vx: rnd(-1, 1), vy: rnd(0.2, 1), add: false, op: 0.6 });
@@ -1576,6 +1606,8 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
             return chest(to);
           };
           if (wind) { tw(o, 'f', dist, 0.08); o.roll = -back(atk) * 0.3; tw(o, 'roll', 0, 0.35); }   // and the whole body comes through with it
+          gesture(o, how?.back ? 'backhand' : h.power || h.alt ? 'punch' : 'slap', .33);
+          for (const g of pile) gesture(g.a, 'punch', .33);
           if (mine) { if (!swing(contact, how)) contact(); else play('swish', wind ? 1 : 0.7); }
           else { S.hander = atk; if (theirHand.start(contact, how)) play('swish', wind ? 1 : 0.7); else contact(); }
           o.lift = 0; hop(o, 0.12, 0.2); for (const g of pile) { g.a.run = 0; hop(g.a, 0.12, 0.2); }
@@ -1594,7 +1626,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   function playTrick(ev) {
     const you = S.youA, foe = ev.foe, fa = foe.a;
     shout(car.x, floorY(car.x, car.z) + 1.9, car.z, T('Ccà sugnu!', 'Over here!'));
-    tw(you, 'f', 0.35, 0.12); play('sf-fake', 1);   // the hand shown
+    gesture(you, 'slap', .33); tw(you, 'f', 0.35, 0.12); play('sf-fake', 1);   // the hand shown
     later(0.16, () => { if (!S) return; tw(you, 'f', 0, 0.2); tw(you, 's', -1.1, 0.25); hop(you, 0.4, 0.3); twirl('you', 1, 0.3); play('sf-dash', 0.6); });
     later(0.3, () => { if (!S) return; fa.run = 1; tw(fa, 'f', gap('you', foe) + 0.1, 0.42, k => k * k); play('sf-trip', 1); over('sf-lines', 0.45); });   // past the player, out of the ring and into the crates
     later(0.72, () => {
@@ -1730,7 +1762,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         later(0.8, () => { if (!S) return; play('tock', 1); cheer(0.5, false); }); });   // and somebody in the crowd gets it
       later(0.55, () => { if (!S) return; const q = chest(atk); for (let i = 0; i < 5; i++) later(i * 0.04, () => S && spawn(A.stink, { x: q.x + fx1 * 0.25 + rnd(-0.2, 0.2), y: gy + 0.4, z: q.z + fz1 * 0.25, s0: 0.3, s1: 0.9, life: 0.9, vy: 1.1, add: false, op: 0.8 })); }); }   // what was in the shoe
     later(T0 + 0.3, () => { if (!S) return; tw(o, 'roll', back(atk) * 0.35, 0.1); });   // the arm back
-    later(T0 + 0.42, () => { if (!S) return; o.roll = -back(atk) * 0.25; tw(o, 'roll', 0, 0.3); tw(o, 'f', 0.45, 0.12); hop(o, 0.2, 0.25); play('swish', 1); });
+    later(T0 + 0.42, () => { if (!S) return; o.roll = -back(atk) * 0.25; tw(o, 'roll', 0, 0.3); gesture(o, 'punch', .33); tw(o, 'f', 0.45, 0.12); hop(o, 0.2, 0.25); play('swish', 1); });
     const FLY = 0.48;
     later(T0 + 0.42, () => {   // the sock: from the thrower's hand to the face, up and over
       if (!S) return; const p = chest(atk), G = 14, y0 = p.y + 0.35;
@@ -1761,7 +1793,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     for (let i = 0; i < 2; i++) later(i * 0.14, () => { if (!S) return; hop(o, 0.14, 0.12); o.roll = (i % 2 ? 1 : -1) * 0.15; });   // the shoe kicked off, on one foot
     later(0.3, () => { if (!S) return; o.roll = 0; play('sf-dash', 0.8); o.run = 1; tw(o, 'f', dist, 0.24, k => k * (2 - k)); dust(p0.x, p0.z, 3); });
     later(0.54, () => {   // the jump, leaning back, and the foot comes round
-      if (!S) return; o.run = 0; hop(o, 1.1, 0.5); o.roll = tilt * 0.7; tw(o, 'roll', 0, 0.5); twirl(atk, 2, 0.45); slowmo(0.1, 0.35); over('sf-dark', 1.5); over('sf-lines', 0.5);   // up, leaning far back, the whole body turning with the leg
+      if (!S) return; o.run = 0; gesture(o, 'kick', .5); hop(o, 1.1, 0.5); o.roll = tilt * 0.7; tw(o, 'roll', 0, 0.5); twirl(atk, 2, 0.45); slowmo(0.1, 0.35); over('sf-dark', 1.5); over('sf-lines', 0.5);   // up, leaning far back, the whole body turning with the leg
       const p = chest(atk), q = chest(def), dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1, sx = -dz / l, sz = dx / l, d = 0.22, y = q.y + 0.35;
       spawn(A.foot, { x: q.x - sx * 0.7 - dx / l * 0.15, y: y - 0.15, z: q.z - sz * 0.7 - dz / l * 0.15, s0: 0.6, s1: 0.6, life: d, vx: sx * 1.4 / d, vy: 0.5, vz: sz * 1.4 / d, add: false, solid: true, rot: tilt * 0.3, spin: -tilt * 3 });
       play('swish', 1);
@@ -1844,7 +1876,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       const q = front(def, atk); spawn(A.fist, { x: q.x, y: q.y + 1.6, z: q.z, s0: 0.78, s1: 1.9, life: 0.3, lin: true, vy: 2.2,   /* the fist goes up and grows, big as an anvil */ add: false, solid: true }); fx0 = fx[fx.length - 1];
     });
     later(0.56, () => {   // and comes straight down on the head
-      if (!S) return; if (fx0) fx0.t = fx0.life; o.roll = -back(atk) * 0.3; tw(o, 'roll', 0, 0.3); play('swish', 0.9);
+      if (!S) return; gesture(o, 'punch', .33); if (fx0) fx0.t = fx0.life; o.roll = -back(atk) * 0.3; tw(o, 'roll', 0, 0.3); play('swish', 0.9);
       const q = front(def, atk), d = 0.1; spawn(A.fist, { x: q.x, y: q.y + 2.4, z: q.z, s0: 1.9, s1: 1.9, life: d, vy: -1.7 / d, add: false, solid: true });
     });
     later(0.66, () => {
@@ -1992,10 +2024,11 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     } else {
       const lo = S.youA, land = (() => { const keep = lo.f; lo.f = -2.1; const p = posOf('you'); lo.f = keep; return p; })();
       S.koAt = land; setShot('ko', 'you');
+      gesture(lo, 'air', .72);
       tw(lo, 'f', -2.1, 0.7, k => k * (2 - k)); hop(lo, 1.0, 0.7); tw(lo, 'roll', Math.PI * 2 + Math.PI / 2, 0.7, k => k);
       later(0.72, () => {
-        if (!S) return; lo.roll = Math.PI / 2; dust(land.x, land.z, 8); play('sf-land', 1); hop(lo, 0.15, 0.25);
-        koStars(land, -37 * LPC_PX, 2.28);  // falls left, gets back up at finish()
+        if (!S) return; gesture(lo, 'down', 0); lo.roll = Math.PI / 2; dust(land.x, land.z, 8); play('sf-land', 1); hop(lo, 0.15, 0.25);
+        koStars(land, -37 * LPC_PX, 2.28, car, lo.body);  // falls left, gets back up at finish()
       });
       for (const f of liveFoes()) later(1.0 + Math.random() * 0.4, () => S && hop(f.a, 0.5, 0.45));
       later(1.6, () => { if (!S) return; const t = TYPES[S.type], f = liveFoes()[0]; if (f) { const c = chest(f); shout(c.x, c.y + 0.9, c.z, T(t.won[0], t.won[1])); } });
@@ -2242,7 +2275,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   // in reach: they swing. It lands unless the player has stepped out of reach by then; a slap that lands knocks the player a step back, and the last one they had in mind starts the Sciarra
   function slapBack() {
     const g = G; g.phase = 'swing'; pedestrians.face(g.id, car.x, car.z); pedestrians.walkTo(g.id, g.c.x, g.c.z, CHASE_V);
-    g.swingTime = 0;
+    g.swingTime = 0; g.c.fight = {pose:'slap',phase:0};
     theirHand.start(() => {
       if (G !== g) return null;
       const dx = car.x - g.c.x, dz = car.z - g.c.z, d = Math.hypot(dx, dz) || 1;
@@ -2256,14 +2289,14 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
   }
   function letGo() {
     const g = G; G = null; car.sciarraThreat = 0; if (!g) return;
-    theirHand.cancel();
+    theirHand.cancel(); g.c.fight = null;
     const ax = g.c.x - car.x, az = g.c.z - car.z, d = Math.hypot(ax, az) || 1;
     pedestrians.walkTo(g.id, g.c.x + ax / d * 25, g.c.z + az / d * 25, 1.4, () => pedestrians.remove(g.id)); setTimeout(() => pedestrians.remove(g.id), 20000);
   }
   // their last slap landed, or the player's on them: the Sciarra starts, with the one who came after you and, the hotter the street, more of the people round
   function fight() {
     const g = G; G = null; car.sciarraThreat = 0; if (!g) return;
-    theirHand.cancel();
+    theirHand.cancel(); g.c.fight = null;
     const ring = findRing(car.x, car.z); if (!ring) { shout(g.c.x, floorY(g.c.x, g.c.z) + 1.9, g.c.z, T('Ahi!', 'Ow!')); G = g; g.phase = 'go'; letGo(); return; }
     const h = heat(), want = Math.max(1, Math.min(MAX_FOES, Math.max(1 + Math.floor(h / 3), 1 + (g.mates || 0), g.fermo || 0))), gx = g.c.x, gz = g.c.z;
     pending = true;
@@ -2312,6 +2345,9 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     if (g.phase === 'swing') {
       pedestrians.face(g.id, car.x, car.z);
       g.swingTime += dt;
+      const phase = theirHand.progress();
+      if (phase >= 0) g.c.fight.phase = phase;
+      else g.c.fight = null;
       // Contact is decided by the hand, never a wall-clock timer. Let the
       // hand and impact star finish, even on a slow or paused device.
       if (theirHand.busy()) return;
@@ -2501,7 +2537,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
         const pt = posOf(foe); c.state = 'stand'; c.x = pt.x; c.z = pt.z;
         c.pose = foe.a.run ? 1 + (Math.floor(S.t * 12) & 3) : -1;
         const bob = idle ? 0.03 * (1 + Math.sin(S.t * 5.2 + foe.k)) + (foe.bar > 0.85 ? 0.06 * Math.abs(Math.sin(S.t * 9)) : 0) : 0;
-        c.lift = foe.a.lift - foe.a.sink + bob; c.roll = foe.a.roll;
+        c.lift = foe.a.lift - foe.a.sink + bob; c.roll = foe.a.roll; c.fight = pose(foe.a);
         if (!S.rival) { if (foe.size0 == null) foe.size0 = c.size || 1; c.size = foe.size0 * foe.a.size; }   // (PvP: the street person under their picture is hidden by its size)
       }
       if (!foe.a.hold || foe.th0 == null) foe.th0 = Math.atan2(car.x - c.x, car.z - c.z);
@@ -2509,12 +2545,13 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
       { const s = toScreen(c.x, c.y + c.lift + 2.05, c.z); foe.sx = s.x; foe.sy = s.y; foe.sok = s.ok; foe.el.p.style.visibility = s.ok ? '' : 'hidden'; }   // the foe's name and health over its head (placed by placePlates below)
       if (!foe.el.int.hidden) { const s = toScreen(c.x, c.y + c.lift + 2.05, c.z);   /* same point as the name chip; the CSS lifts it above */ foe.el.int.style.left = Math.round(s.x) + 'px'; foe.el.int.style.top = Math.round(s.y - (foe.lift || 0)) + 'px'; foe.el.int.style.visibility = s.ok ? '' : 'hidden'; }
     }
-    if (S.rival) { const f0 = S.foes[0], c = f0?.c; S.rival.update(c, c && (c.pose >= 1 ? c.pose - 1 : c.state === 'walk' ? Math.floor(S.t * 8) & 3 : -1)); }
+    if (S.rival) { const f0 = S.foes[0], c = f0?.c; S.rival.update(c, c && (c.pose >= 1 ? c.pose - 1 : c.state === 'walk' ? Math.floor(S.t * 8) & 3 : -1), sdt); }
     placePlates(); fanPlace();
     const tc = S.target?.c, hc = (S.hander || S.target)?.c;
     if (hc) theirHand.update(sdt, hc.x, hc.y, hc.z, hc.th);
     if (!S.youA.hold || S.th0 == null) S.th0 = S.phase === 'ko' && S.duel.over === 'fled' ? Math.atan2(-S.ux, -S.uz) : tc ? Math.atan2(tc.x - car.x, tc.z - car.z) : (S.th0 ?? car.th);
     car.th = S.th0 + S.youA.spin;
+    pose(S.youA, true);
     // the target's marker, over its head while you choose (only with more than one foe standing)
     const showMark = S.phase === 'fight' && !S.cur && tc && liveFoes().length > 1;
     S.el.mark.hidden = !showMark;
@@ -2587,6 +2624,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     coop, pub, watchPlayers: list => { watching = list; }, watchDebug: () => watch.debug(), helpSlap, helpIn, helpOut: fn => { helpSend = fn; }, watchNear: () => (!S ? watch.near(car.x, car.z) : null), watchBeside: () => (car.onFoot && !S ? watch.beside(car.x, car.z) : null),
     start, close,
     active: () => !!S,
+    body: () => S?.youA.body,
     findRing, pvpIn, pvpGone, pvpLost, pvpWith: () => S?.pvp?.handle ?? null, busy: () => !!(S || pending || G), heat, maybeFight, runway: () => G && { phase: G.phase, t: +G.t.toFixed(2), x: G.c?.x, z: G.c?.z, need: G.need, hits: G.hits, fermo: G.fermo || 0 }, join: () => S && join(),
     debug: () => S && { fan: S.fanDbg, blessed: S.duel.blessed, phase: S.phase, t: +S.t.toFixed(2), bars: { you: S.youBar, them: S.foes.map(f => f.bar) }, queue: S.queue.length, cur: S.cur && (S.cur.side === 'you' ? 'you' : 'them'), shot: S.shot.name, wait: waitMode, foes: S.foes.map(f => [f.k, f.inPlace, S.duel.foes[f.k].pac, S.duel.foes[f.k].down]), duel: S.duel, crowd: S.crowd.length, downed: downed.length, swept: S.swept, wind: S.wind && { v: +S.wind.v.toFixed(3), held: S.wind.held, taps: S.wind.taps, top: +S.wind.top.toFixed(3) }, home: !!S.home },
     downed: () => downed.length, downedInfo: () => downed.map(o => ({ id: o.id, x: o.x, z: o.z, roll: o.c?.roll, st: o.c?.state, cx: o.c?.x, stars: o.stars.map(f => [f.t.toFixed(1), f.life, fx.includes(f)]) })),

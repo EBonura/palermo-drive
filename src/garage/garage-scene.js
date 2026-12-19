@@ -9,6 +9,8 @@
 import { vp } from '../core/viewport.js';
 import * as THREE from 'three';
 import { garage } from './garage.js';
+import { seatDisplayDriver } from '../player/display-driver.js';
+import { driver } from './driver.js';
 import { tickShared } from '../player/vehicle-models.js';
 import { buildOfficina } from './garage-officina.js';
 import { canvasTex, soft } from './garage-kit.js';
@@ -31,7 +33,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 60);
   scene.background = new THREE.Color('#14100c');
   let room = null, roomKey = '', current = Q.get('garage') || GARAGES[0].id, envRT = null, panelPx = () => 0, open = false;
-  let rig = null, shownKey = '', shownLook = null, size = { len: 3.4, wid: 1.6, hgt: 1.5 }, kind = 'lapa';
+  let rig = null, shownKey = '', shownLook = null, shownDriver = null, size = { len: 3.4, wid: 1.6, hgt: 1.5 }, kind = 'lapa';
   let focus = { mode: 'orbit', d: 8.4, h: 3.0, ly: 0.75 }, hornT = 0, savedExposure = 1;
   const S = { yaw: { x: 0.6, v: 0 }, az: { x: 0, v: 0 }, d: { x: 8, v: 0 }, ly: { x: 1, v: 0 }, el: { x: 0.25, v: 0 }, fresh: 3, plat: { x: 1, v: 0 } };
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, opacity: 0.7 }));
@@ -111,11 +113,16 @@ export function createGarageScene({ renderer, vehicle, game }) {
   function setLook(look) {
     if (!room || !look) return;
     const key = look.type + '|' + look.livery + '|' + JSON.stringify(look.parts || {});
-    if (key === shownKey) return;
+    const appearance=driver.spec();
+    if (key === shownKey && appearance===shownDriver) return;
+    shownDriver=appearance;
     shownKey = key; shownLook = look;
     const keepYaw = room.turntable.rotation.y;
     dropRig();
-    rig = vehicle.buildVehicleModel(look, true); rig.root.inspect = true;   // true: the player's own driver sits in it (src/garage/driver.js)
+    const solid=Q.get('driver')!=='2d';
+    rig = vehicle.buildVehicleModel(look,!solid,solid);
+    if (solid) seatDisplayDriver(rig,appearance);
+    rig.root.inspect = true;
     rig.root.position.y = room.top; room.turntable.add(rig.root); room.turntable.rotation.y = keepYaw;
     kind = rig.kind;
     rig.pose({ t: 0 }); measure();
@@ -145,6 +152,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
     }
     tScene.environment = envRT ? envRT.texture : null;
     const r = vehicle.buildVehicleModel(j.look, false), V = TVIEW[j.view] || TVIEW.top; r.root.inspect = true;
+    if (r.driverMesh) r.driverMesh.visible=false;
     tScene.add(r.root); r.pose({ t: 0 }); r.root.updateMatrixWorld(true);
     const bx = new THREE.Box3(); for (const m of r.meshes) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); _b.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); bx.union(_b); }
     bx.getSize(_s);

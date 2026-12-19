@@ -16,7 +16,7 @@ const plate = (r = 0.62) => [C(at(cyl(r, r * 0.92, 0.05, 20), 0, 0.025, 0), '#ef
 // baked light: top faces lighter, undersides darker (the game's items are unlit, so this is the only form they get)
 // Baked key, cool fill and reflected light. Use a coordinate hash so seams
 // share colour and adding a garnish never changes the scatter RNG.
-function bake(g, glass) {
+function bake(g, glass, glazed) {
   const {normal:n, color:c, position:p} = g.attributes;
   for (let i=0; i<c.count; i++) {
     const x=n.getX(i), y=n.getY(i), z=n.getZ(i);
@@ -25,8 +25,8 @@ function bake(g, glass) {
     const r=c.getX(i), green=c.getY(i), b=c.getZ(i);
     const crust = !glass && r>green*1.36 && green>b*1.45;
     const hash = Math.sin(p.getX(i)*127 + p.getY(i)*311 + p.getZ(i)*74)*43758;
-    const variation = crust ? .80+.38*(hash-Math.floor(hash)) : 1;
-    const light = (.39+.15*y+.62*key+.23*rim) * variation;
+    const variation = crust && !glazed ? .80+.38*(hash-Math.floor(hash)) : 1;
+    const light = glazed ? .59+.10*y+.41*key+.14*rim : (.39+.15*y+.62*key+.23*rim) * variation;
     // Narrow studio reflection on cylindrical glass, soft sheen on pastry.
     const stripe = Math.max(0,.59*x+.807*z);
     const shine = glass ? .36*stripe**58 + .16*rim**14 + .09*Math.max(0,z*.94-x*.34)**62
@@ -36,7 +36,7 @@ function bake(g, glass) {
   }
   return g;
 }
-function fin(P, lift = 0.62, k = 1.5, glass = false) { const g = bake(mergeGeometries(P), glass); g.translate(0, lift, 0); g.scale(k, k, k); return g; }
+function fin(P, lift = 0.62, k = 1.5, glass = false, glazed = false) { const g = bake(mergeGeometries(P), glass, glazed); g.translate(0, lift, 0); g.scale(k, k, k); return g; }
 
 
 const extras = {
@@ -205,28 +205,72 @@ function pizzetta(low){
   }
   return P;
 }
+// Give each ring a painted colour and share normals before expanding the
+// triangles. The glaze follows the dough through the whole turn.
+function glazed(profile,n) {
+  const g=lathe(profile,n), colors=new Float32Array(g.attributes.position.count*3);
+  const rings=profile.map(p=>new THREE.Color(p[2]));
+  for(let i=0;i<colors.length/3;i++) rings[i%rings.length].toArray(colors,3*i);
+  g.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  g.deleteAttribute('uv');
+  return g;
+}
+
 function rollo(low){
-  const P=[tray(low),C(disc(.48,14).scale(1,1,.42).rotateY(.08).translate(0,.052,0),'#d8b782')],Q=[];
-  // Slanted, plump folds around a single sausage, with rounded ends
-  // showing beyond the dough. Work along Y before laying it on the tray.
-  Q.push(turn([[0,-.615],[.039,-.606],[.092,-.595],[.115,-.561],[.125,-.502],[.124,.502],
-    [.115,.561],[.092,.595],[.039,.606],[0,.615]],['#85251a','#de431d','#ff653a','#ec451e','#db3211','#ec451e','#ff653a','#de431d','#85251a'],low?7:10));
-  for(let i=0;i<4;i++){
-    const dy=(i-1.5)*.208,k=[.94,1,1.035,.95][i];
-    const fold=form([[.104,-.131],[.164,-.119],[.217,-.083],[.249,-.031],[.244,.043],[.209,.09],[.155,.118],[.11,.126]],
-      ['#ad4619','#f39c3d','#ffbd53','#ef8421','#dc6217','#f6a33b','#963112'],low?8:13,1,.014);
-    const p=fold.attributes.position;
-    for(let j=0;j<p.count;j++)p.setY(j,p.getY(j)+.53*p.getZ(j)+.08*p.getX(j));
-    fold.computeVertexNormals();
-    Q.push(fold.scale(k,1,k).translate(0,dy,0));
-    if(!low)for(let j=0;j<5;j++){
-      const a=(j-2)*.41+rnd()*.21, r=.242*k;
-      const x=Math.cos(a)*r,z=Math.sin(a)*r,y=dy+.53*z+.08*x-.035+rnd()*.054;
-      Q.push(C(new THREE.OctahedronGeometry(.029).scale(.37,1,.48).rotateX(j*2.4+i)
-        .rotateY(-a).translate(x,y,z),'#fff7be'));
+  const P=[tray(low),C(disc(.491,14).scale(1,1,.47).rotateY(.08).translate(0,.052,0),'#dfbf83')];
+  // A continuous brioche ribbon wraps around the würstel. Both tips tuck
+  // underneath, leaving the two rounded ends of the sausage exposed.
+  const sausage=glazed([[0,-.61,'#a52620'],[.073,-.605,'#ee492e'],[.117,-.565,'#fa5637'],
+    [.132,-.5,'#d9321b'],[.132,-.4,'#991f14'],[.132,.4,'#991f14'],[.132,.5,'#d9321b'],
+    [.117,.565,'#fa5637'],[.073,.605,'#ee492e'],[0,.61,'#a52620']],low?8:12).toNonIndexed();
+  const Q=[sausage],steps=low?32:60;
+  const profile=[[.106,-.111,'#b34211'],[.195,-.122,'#ffd776'],[.241,-.086,'#ffb139'],
+    [.263,-.028,'#e86512'],[.262,.037,'#ed7416'],[.237,.09,'#ffb332'],
+    [.19,.121,'#ffe890'],[.106,.105,'#bc5918']];
+  const dough=glazed(profile,steps),p=dough.attributes.position;
+  for(let j=0;j<=steps;j++){
+    const u=j/steps, a=u*tau*4+Math.PI, y=.865*(u-.5);
+    const k=Math.min(1,.21+Math.min(u,1-u)*13);
+    for(let i=0;i<profile.length;i++){
+      const [radius,dy]=profile[i],r=.112+(radius-.112)*k*(1+.022*Math.sin(a*1.25));
+      p.setXYZ(j*profile.length+i, Math.cos(a)*r,y+dy*k,Math.sin(a)*r);
     }
   }
-  P.push(mergeGeometries(Q).rotateZ(Math.PI/2).rotateY(.08).translate(0,.299,0));
+  // The standard lathe rotates in the opposite direction to this helix.
+  const idx=dough.index.array;
+  for(let i=0;i<idx.length;i+=3){const v=idx[i];idx[i]=idx[i+1];idx[i+1]=v;}
+  dough.computeVertexNormals();
+  Q.push(dough.toNonIndexed());
+  if(!low)for(let i=0;i<4;i++)for(let j=0;j<6;j++){
+    const a=(j-2.5)*.39+rnd()*.24, r=.266+.005*Math.sin((a+(i+1)*tau)*1.25);
+    const x=Math.cos(a)*r,z=Math.sin(a)*r,y=.216*(i-1.5+a/tau)+.084*(rnd()-.5);
+    Q.push(C(new THREE.OctahedronGeometry(.033).scale(.37,1,.5).rotateX(j*2.4+i)
+      .rotateY(-a).translate(x,y,z),'#fff3b0'));
+  }
+  P.push(mergeGeometries(Q).rotateZ(Math.PI/2).rotateY(.08).translate(0,.31,0));
+  return P;
+}
+
+function barchetta(low){
+  const P=[tray(low)];
+  // Two thick salami slices in a golden bread boat with a curved handle.
+  const hull=glazed([[0,.048,toast],[.46,.048,toast],[.55,.119,'#ef8424'],
+    [.572,.195,'#ffbf4c'],[.544,.257,'#e66b17'],[.493,.29,'#be410f'],
+    [.451,.26,'#ffca53'],[.415,.222,cream],[0,.214,cream]],low?12:22);
+  P.push(hull.scale(1,1,.64).toNonIndexed());
+  for(const q of [-1,1]){
+    const x=.265*q;
+    P.push(oval('#ffe59a',x,.265,0,.233,.078,.212,low?6:10));
+    const meat=glazed([[0,.313,'#9d1b1d'],[.197,.312,'#a31614'],[.218,.331,'#ce1e16'],
+      [.217,.371,'#aa171a'],[.197,.381,'#f74838'],[0,.382,'#e92b28']],low?9:14);
+    P.push(meat.scale(1,1,1.05).translate(x,0,0).toNonIndexed());
+    for(let i=0;i<(low?6:12);i++){
+      const a=2.4*i,r=.164*Math.sqrt((i+.6)/12);
+      P.push(flake('#ffe3b9',x+r*Math.cos(a),.385,r*Math.sin(a),.012+rnd()*.013));
+    }
+  }
+  P.push(cord('#ffac2f',[[0,.166,-.295],[0,.41,-.21],[0,.524,0],[0,.41,.21],[0,.166,.295]],.067,low?7:12,7));
+  P.push(oval('#e63618',0,.603,0,.091,.065,.085));
   return P;
 }
 function stigghiuala(low){
@@ -265,6 +309,7 @@ function bakery(key,low){
   if(['panino','mieusa','triplo'].includes(key))return sandwich(key,low);
   if(['iris','accarne','abburru'].includes(key))return split(key,low);
   if(key==='rollo')return rollo(low);
+  if(key==='barchetta')return barchetta(low);
   if(key==='pizzetta')return pizzetta(low);
   const P=[tray(low)];
   if(key==='sfinciuni'){
@@ -272,14 +317,6 @@ function bakery(key,low){
       [toast,'#b8601c','#fac678','#c34413','#b73b14'],low?12:28,.33,.039).scale(1,1,.67));
     for(let i=0;i<(low?32:96);i++)P.push(flake(['#edb260',toast,'#fada96',mint][i%4],.9*rnd()-.45,.344,.53*rnd()-.265,.02+rnd()*.036));
     for(let i=0;i<4;i++)P.push(C(new THREE.TorusGeometry(.08,.014,3,low?4:8,3.6).rotateX(1.57).rotateY(i*2).translate(i*.21-.31,.336,.135*Math.sin(i*2)),'#e5853e'));
-  }else{
-    P.push(form([[0,.04],[.52,.06],[.55,.2],[.45,.26],[0,.23]],[toast,gold,'#ca671b',cream],22,.66,.04).scale(1,1,.64));
-    for(const q of [-1,1]){
-      P.push(oval('#bd4a26',.28*q,.269,.01,.27,.067,.24,12));
-      for(let i=0;i<11;i++)P.push(flake('#ffcab0',.28*q+rnd()*.28-.14,.335,rnd()*.24-.12,.025));
-      P.push(oval('#ffe7ab',.2*q,.342,.02,.15,.052,.21));
-    }
-    P.push(cord(gold,[[-.06,.15,-.32],[-.09,.476,0],[.055,.151,.31]],.087,12,9),oval('#aa2817',0,.558,0,.092,.048,.099));
   }
   return P;
 }
@@ -461,7 +498,7 @@ function register(keys,recipe,glass=false){
   for(const key of keys.split(' ')){
     ITEM_ART[key]=(low=false)=>{
       seed=97;
-      return fin(recipe(key,low),.5,1.5,glass);
+      return fin(recipe(key,low),.5,1.5,glass,key==='rollo'||key==='barchetta');
     };
   }
 }

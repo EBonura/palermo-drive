@@ -20,17 +20,19 @@ try {
     if(r.url().endsWith('garage.png'))return r.respond({contentType:'image/png',body:readFileSync('assets/peds/lpc/garage.png')});
     r.respond({contentType:'text/html',body:'<html></html>'});
   });
-  await p.goto('http://localhost/');
+  for (const solid of [false,true]) {
+  await p.goto('http://localhost/?driver='+(solid?'3d':'2d'));
   await p.addScriptTag({path:'palermo-data.js'});
   await p.addScriptTag({content:outputFiles[0].text});
   assert.deepEqual(errors,[]);
-  const result=await p.evaluate(async()=>{
+  const result=await p.evaluate(async(solid)=>{
     const {T,createFriends}=garage, friends=createFriends();
     const scene=new T.Scene(), cam=new T.OrthographicCamera(-3.7,3.7,1.45,-1.45,.1,60);
     scene.add(friends.group);scene.background=new T.Color(0xae975f);
     const renderer=new T.WebGLRenderer();renderer.setSize(740,290);
     for(let i=0;i<100&&!friends.group.children.length;i++)await new Promise(r=>setTimeout(r,20));
-    const people=friends.group.children.filter(m=>m.material.alphaTest);
+    const people=[];
+    friends.group.traverse(m=>{ if (solid?m.isSkinnedMesh:m.material?.alphaTest) people.push(m); });
     if(people.length!==2)throw Error('Missing friends');
     const cells=[new Set(),new Set()], captures=[];
     let changes=0;
@@ -46,7 +48,7 @@ try {
         if(!angle)captures.push(first,next);
         people.forEach((m,i)=>{
           const {offset,repeat}=m.material.map;
-          cells[i].add([offset.x,offset.y,repeat.x].join(','));
+          cells[i].add(solid ? m.skeleton.bones[4].rotation.x : [offset.x,offset.y,repeat.x].join(','));
         });
       }
     }
@@ -54,10 +56,16 @@ try {
       textures:renderer.info.memory.textures,uv:people.map(m=>m.geometry.attributes.uv.version),sides:cells.map(s=>s.size)};
     friends.dispose();
     return {captures,stats,remaining:renderer.info.memory.textures};
-  });
+  },solid);
   console.log(result.stats,result.remaining);
-  if(process.argv[2])result.captures.forEach((s,i)=>writeFileSync(process.argv[2]+'-'+i+'.png',Buffer.from(s.split(',')[1],'base64')));
+  if(process.argv[2])result.captures.forEach((s,i)=>writeFileSync(process.argv[2]+(solid?'-3d':'')+'-'+i+'.png',Buffer.from(s.split(',')[1],'base64')));
   assert.deepEqual(errors,[]);
   assert.equal(result.remaining,0);
-  assert.deepEqual(result.stats,{calls:3,triangles:8,changes:0,textures:2,uv:[0,0],sides:[8,8]});
+  if (solid) {
+    const {calls,triangles,sides,changes}=result.stats;
+    assert.ok(calls<=7 && triangles>800 && triangles<=1150);
+    assert.deepEqual(sides,[2,2]);
+    assert.equal(changes,0);
+  } else assert.deepEqual(result.stats,{calls:3,triangles:8,changes:0,textures:2,uv:[0,0],sides:[8,8]});
+  }
 } finally {await browser.close();}

@@ -3,11 +3,12 @@
 // the original crowd systems, which can keep drawing while this atlas bakes.
 import {
   CanvasTexture, DataTexture, DoubleSide, DynamicDrawUsage, Float32BufferAttribute,
-  HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter,
+  FloatType, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter,
   Mesh, NearestFilter, RGBAFormat, ShaderMaterial, SRGBColorSpace, UniformsLib, UniformsUtils
 } from 'three';
 import { looks, lookIndex } from './crowd3d-looks.js';
 import { bakeLook, frames, COLS, ROWS, TILE, CORNERS, POINTS, STRIDE, ROW_WIDTH, farIndices } from './crowd3d-bake.js';
+import { createTumble } from './tumble.js';
 import { waterline } from '../player/character/locomotion.js';
 
 function createMaterial(atlas, corners, positions) {
@@ -66,12 +67,12 @@ function bufferTexture(w,h,filter) {
 }
 
 export function createCrowd3D(scene, capacity) {
-  function batch(material, name) {
+  function batch(material, name, limit=capacity) {
     const geo = new InstancedBufferGeometry();
     geo.setAttribute('position',new Float32BufferAttribute(new Float32Array(ROW_WIDTH*3),3));
     geo.instanceCount = 0;
     function stream(key) {
-      const attr = new InstancedBufferAttribute(new Float32Array(capacity*4),4).setUsage(DynamicDrawUsage);
+      const attr = new InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(DynamicDrawUsage);
       geo.setAttribute(key,attr);
       return attr;
     }
@@ -94,6 +95,14 @@ export function createCrowd3D(scene, capacity) {
   const near=batch(material,'Original street crowd'), far=batch(material,'Distant street crowd');
   near.geo.setDrawRange(0,CORNERS);
 
+  // One extra batch only for close-up one-off poses. Bound the worst case
+  // (a car hitting a crowd) and keep distant falls on the baked animation.
+  const slots=16, rigs=[], falls=Array.from({length:slots},createTumble);
+  const live=new DataTexture(new Float32Array(POINTS*slots*4),POINTS,slots,RGBAFormat,FloatType);
+  const active=batch(createMaterial(atlas,corners,live),'Fighters and tumbling pedestrians',slots);
+  active.geo.setDrawRange(0,CORNERS);
+  let impacts=0;
+
   let eye=null, built=0, ready=false, disposed=false, timer, failed=false;
   let longest=0, total=0;
   // Yield between appearances. Keep the previous renderer until the atlas
@@ -102,7 +111,7 @@ export function createCrowd3D(scene, capacity) {
     if (disposed) return;
     const start=performance.now();
     try {
-      bakeLook(built,context,corners.image.data,poses.image.data);
+      rigs[built]=bakeLook(built,context,corners.image.data,poses.image.data);
     } catch (e) {
       failed=true;
       console.warn('[crowd] keeping previous artwork',e);
@@ -121,13 +130,13 @@ export function createCrowd3D(scene, capacity) {
   timer=setTimeout(prepare,0);
 
   function begin(nightK=0,cam=null) {
-    near.count=far.count=0;
+    near.count=far.count=active.count=impacts=0;
     eye=cam?.position;
-    material.uniforms.uNight.value=nightK;
+    active.mesh.material.uniforms.uNight.value=material.uniforms.uNight.value=nightK;
   }
-  function add(x,y,z,heading,scale,variant,pose,phase=0,fade=1,roll=0,identity=0,sun=1,brightness=1) {
-    if (!ready || near.count+far.count>=capacity) return false;
-    if (fade<=0) return true;
+  function add(x,y,z,heading,scale,variant,pose,phase=0,fade=1,roll=0,identity=0,sun=1,brightness=1,elapsed=0,duration=0) {
+    if (!ready || near.count+far.count+active.count>=capacity) return false;
+    if (fade<=0 || scale<=0) return true;
     const id=typeof variant==='string'?variant:variant?.id;
     if (id==='kid'||id==='kid2'||id==='scuola'||id==='tifoso_kid') scale*=.75;
     if (id==='mamma') {
@@ -143,11 +152,21 @@ export function createCrowd3D(scene, capacity) {
     if (pose==='rider') height-=.5;
     if (pose==='swim') height-=waterline;
     if (pose==='down'||pose==='rise') height=.82*Math.abs(c)+.24*Math.abs(s);
-    const group = eye && (x-eye.x)**2+(z-eye.z)**2+(y-eye.y)**2 > 35*35 ? far : near;
+    // Ease the pivot to the prone height before the first bounce.
+    if (duration>0) height-=.58*Math.max(0,Math.min(1,1-(duration-elapsed)*9));
+    let group = eye && (x-eye.x)**2+(z-eye.z)**2+(y-eye.y)**2 > 35*35 ? far : near;
+    let rowY=time/poses.image.height;
+    if (group===near && active.count<slots && (duration>0 || !frames[pose])) {
+      const i=active.count;
+      group=active;
+      if (duration>0) impacts++;
+      rigs[row](live.image.data,i*POINTS*4,pose,phase,falls[i],elapsed,duration,roll,identity);
+      rowY=(i+.5)/slots;
+    }
     const {origin, rotation, frame}=group, count=group.count++;
     origin.setXYZW(count,x,y+scale*height,z,scale);
     rotation.setXYZW(count,Math.cos(heading),Math.sin(heading),c,s);
-    frame.setXYZW(count,row,time/poses.image.height,sun*brightness,fade);
+    frame.setXYZW(count,row,rowY,sun*brightness,fade);
     return true;
   }
   function submit(attr,count) {
@@ -161,19 +180,25 @@ export function createCrowd3D(scene, capacity) {
     if (count) { submit(origin,count); submit(rotation,count); submit(frame,count); }
   }
   function end() {
-    finish(near); finish(far);
+    finish(near); finish(far); finish(active);
+    if (active.count) {
+      live.clearUpdateRanges();
+      for (let i=0;i<active.count;i++) live.addUpdateRange(i*POINTS*4,POINTS*4);
+      live.needsUpdate=true;
+    }
   }
   function dispose() {
     disposed=true; ready=false;
     clearTimeout(timer);
-    for (const {mesh,geo} of [near,far]) { mesh.removeFromParent(); geo.dispose(); }
+    for (const {mesh,geo} of [near,far,active]) { mesh.removeFromParent(); geo.dispose(); }
+    live.dispose(); active.mesh.material.dispose(); rigs.length=0;
     material.dispose();
     atlas.dispose(); corners.dispose(); poses.dispose();
     canvas.width=canvas.height=1;
   }
   function debug() {
-    return {ready,built,failed,count:near.count+far.count,near:near.count,far:far.count,capacity,looks:looks.length,draws:Number(near.count>0)+Number(far.count>0),
-      triangles:(near.count*CORNERS+far.count*farIndices.length)/3, bakeMs:Math.round(total),maxSliceMs:+longest.toFixed(2)};
+    return {ready,built,failed,active:active.count,impacts,count:near.count+far.count+active.count,near:near.count+active.count,far:far.count,capacity,looks:looks.length,draws:Number(active.count>0)+Number(near.count>0)+Number(far.count>0),
+      triangles:((near.count+active.count)*CORNERS+far.count*farIndices.length)/3, bakeMs:Math.round(total),maxSliceMs:+longest.toFixed(2)};
   }
   return { get ready(){return ready;}, begin, add, end, debug, dispose };
 }

@@ -1,3 +1,4 @@
+import { avatarsEnabled, remoteDriver } from './remote-driver.js';
 import { vehicleTypeForStreetModel } from './street-codes.js';
 import { drivenWheels } from '../vehicles/wheel-motion.js';
 // Other players drawn in the world: their own vehicle (a lapa unless the feed names another) with a name tag and a minimap dot, positions interpolated from a few snapshots.
@@ -149,6 +150,8 @@ export function createRemotes(env) {
     const fm = fakeModel(root, [body], p => wheels?.pose.set(p.metres,p.steer), () => { wheels?.dispose(); for (const x of parts) x.dispose(); for (const g of owned) g.dispose(); });
     // Use the actual shell's recessed panes and front seat. Two-wheelers
     // use their Garage saddle spot without constructing a spare vehicle.
+    fm.streetId = model; fm.type = type;
+    if (avatarsEnabled) return fm;
     const hip = look.geometry.userData.seats?.[0];
     if (hip || type === 'vespa' || type === 'motorino' || type === 'scooterone') {
       fm.driver = root;
@@ -218,7 +221,7 @@ export function createRemotes(env) {
   let hand = null, swinger = null;
   function swing(r) {
     const m = r?.model; if (!m?.swing || (swinger && hand.busy())) return;
-    hand = hand || createSlap({ scene, camera });
+    hand = hand || createSlap({ scene, camera, solid: avatarsEnabled });
     const k = clamp(1 - Math.hypot(m.root.position.x - camera.position.x, m.root.position.z - camera.position.z) / 40, 0, 1);
     const at = () => { const p = m.root.position, th = m.root.rotation.y; if (k > 0) sfx('slap', k); return { x: p.x + Math.sin(th) * 1.1, y: p.y + 1.25, z: p.z + Math.cos(th) * 1.1 }; };
     if (hand.start(at)) { swinger = r; m.swing(); if (k > 0) sfx('swish', k); }
@@ -235,20 +238,31 @@ export function createRemotes(env) {
       const tex = driver.seatTexture(out.idle); r.seatTex?.dispose(); r.seatTex = tex; m.driverMesh.material.map = tex; m.driverMesh.material.needsUpdate = true;
     })().catch(e => console.warn('[online] seated driver', e));
   }
+  function walker(r,name,look) {
+    if (!avatarsEnabled) return personModel(name,look);
+    // The empty root carries tags, bubbles and the gameplay transform.
+    const model=fakeModel(new THREE.Group(),[],()=>{},()=>{});
+    model.swing=()=>r.avatar?.swing();
+    return model;
+  }
+  function clearAvatar(r) {
+    r.avatar?.dispose();
+    r.avatar=null;
+  }
   function setInfo(r, name, liv, type, parts, look) {
     r.info = [name, liv, type, parts, look];
     if (r.far) { r.name = name; r.marker.name = name; return; }   // a player far away is a dot with a name on the maps, not a car: nothing is built until setFar(r, false)
     const special = type === 'foot' || (typeof type === 'string' && type.startsWith('street:'));
     const vt = special ? type : type && ALL_LIVERIES[type] && type !== 'sulky' ? type : 'calessino', list = special ? null : type ? ALL_LIVERIES[vt] : vehicle.LIVERIES;
     const lid = special ? '' : typeof liv === 'string' ? liv : (list && list[liv] && list[liv].id) || ALL_LIVERIES[vt][0].id;   // a string is a custom paint (src/online/appearance.js), cleaned by cleanLook
-    const pk = (parts ? Object.keys(parts).sort().map(k => k + parts[k]).join() : '') + (vt === 'foot' && look ? '|' + Array.from(look).join() : '');   // parts from the network were cleaned for this vehicle by the caller (garage.partsFromCodes)
+    const pk = (parts ? Object.keys(parts).sort().map(k => k + parts[k]).join() : '') + (!avatarsEnabled && vt === 'foot' && look ? '|' + Array.from(look).join() : '');   // parts from the network were cleaned for this vehicle by the caller (garage.partsFromCodes)
     if (r.livery !== liv || r.type !== vt || r.pk !== pk || !r.model) {
       const old = r.model;
       // (the old one comes off the street too: a person's and a street vehicle's dispose() only frees them, and the person was left standing where they had got in, for good)
       if (old) { old.root.remove(...old.root.children.filter(c => c === r.tag || (r.bubble && c === r.bubble.sprite) || c === r.badge)); scene.remove(old.root); clearFade(r); old.dispose(); r.seatTex?.dispose(); r.seatTex = null; r.seatFor = null; }
       r.livery = liv; r.type = vt; r.pk = pk;
-      const own = () => vehicle.buildVehicleModel ? vehicle.buildVehicleModel({ type: special ? 'calessino' : vt, livery: special ? ALL_LIVERIES.calessino[0].id : lid, parts: special ? {} : parts || {} }) : vehicle.buildLapa(lid);
-      r.model = vt === 'foot' ? personModel(name, look) : special ? streetModel(vt.slice(7), liv, parts) || own() : own();   // a street model this game does not have: the lapa, as for any unknown vehicle
+      const own = () => vehicle.buildVehicleModel ? vehicle.buildVehicleModel({ type: special ? 'calessino' : vt, livery: special ? ALL_LIVERIES.calessino[0].id : lid, parts: special ? {} : parts || {} },false,avatarsEnabled) : vehicle.buildLapa(lid);
+      r.model = vt === 'foot' ? walker(r,name,look) : special ? streetModel(vt.slice(7), liv, parts) || own() : own();   // a street model this game does not have: the lapa, as for any unknown vehicle
       if (r.model) {
         r.model.root.visible = r.shown; scene.add(r.model.root);   // a rebuilt model of a car that is already on the street stays on it
         const A = r.model.A, tp = r.model.tpl.spec.tiltPivot, ex = A.exh ? (A.kind === 'bike' ? A.exh.slice(0, 1) : A.exh) : [];
@@ -258,7 +272,14 @@ export function createRemotes(env) {
         r.shadow = true; for (const me of r.model.meshes) me.userData.sh = me.castShadow;
       }
     }
-    if (r.model && vt !== 'foot') seat(r, look);
+    if (!avatarsEnabled && r.model && vt !== 'foot') seat(r, look);
+    if (avatarsEnabled) {
+      const key=look ? Array.from(look).join() : name;
+      if (key!==r.avatarKey) {
+        r.avatarKey=key;
+        r.avatarDirty=true;
+      }
+    }
     if (name !== r.name || !r.tag) {
       r.name = name; r.marker.name = name;
       if (r.tag) { r.tag.material.map.dispose(); r.tag.material.dispose(); r.model && r.model.root.remove(r.tag); }
@@ -276,7 +297,7 @@ export function createRemotes(env) {
     if (!r || r.far === far) return;
     r.far = far;
     if (far) {
-      clearBubble(r); clearBadge(r); clearMark(r);
+      clearAvatar(r); clearBubble(r); clearBadge(r); clearMark(r);
       if (r.model) { scene.remove(r.model.root); clearFade(r); if (r.model.dispose) r.model.dispose(); r.model = null; r.flames = null; r.seatTex?.dispose(); r.seatTex = null; r.seatFor = null; }
       if (r.tag) { r.tag.material.map.dispose(); r.tag.material.dispose(); r.tag = null; }
       r.livery = -1; r.type = '';
@@ -296,6 +317,7 @@ export function createRemotes(env) {
 
   function applyAlpha(r) {
     const a = r.alpha;
+    r.avatar?.fade(a);
     if (a >= 0.999) {
       clearFade(r);
     } else if (r.model) {
@@ -314,7 +336,7 @@ export function createRemotes(env) {
     dying.push(r);
   }
   function dispose(r) {
-    clearFade(r);
+    clearAvatar(r); clearFade(r);
     if (r.model) { scene.remove(r.model.root); if (r.model.dispose) r.model.dispose(); }   // dispose: the shared template is free to go when nobody uses it
     r.seatTex?.dispose();
     if (r.tag) { r.tag.material.map.dispose(); r.tag.material.dispose(); }
@@ -359,7 +381,8 @@ export function createRemotes(env) {
     if (off > 20) r.delay += Math.min(off, 150 * dt); else if (off < (r.sync ? -10 : -40)) r.delay -= Math.min(-off, 60 * dt);   // with the sender's clock the buffer is small, and comes down closer to what it needs
   }
 
-    function poseRemote(r, dt, now) {
+  let builtThisFrame=false;
+  function poseRemote(r, dt, now) {
     const m = r.model; if (!m || !r.snaps.length) return;
     follow(r, dt);
     const p = sample(r, now);
@@ -379,6 +402,22 @@ export function createRemotes(env) {
     r.tagA = clamp((330 - d) / 100, 0, 1);
     const sh = d < 90; if (sh !== r.shadow) { r.shadow = sh; for (const me of m.meshes) me.castShadow = sh && me.userData.sh; }
     if (!r.shown) { r.shown = true; m.root.visible = true; mapMarkers.push(r.marker); }
+    if (avatarsEnabled) {
+      // Build at most one new skin per frame during a burst of arrivals.
+      // Distant closed cabs need no skinned mesh until the seat is visible.
+      if (d>130 && m.A.kind!=='bike' && !m.streetId && r.type!=='foot' && r.type!=='tascia') {
+        if (r.avatar) r.avatar.root.visible=false;
+        if (m.driverMesh) m.driverMesh.visible=false;
+      } else {
+        if (!builtThisFrame && (!r.avatar || r.avatarDirty)) {
+          if (r.avatar) r.avatar.change();
+          else r.avatar=remoteDriver(env,r);
+          builtThisFrame=true;
+          r.avatarDirty=false;
+        }
+        r.avatar?.pose(dt,now,p,d);
+      }
+    }
   }
 
   function markDeco(r, x, y, z, now) {
@@ -468,6 +507,7 @@ export function createRemotes(env) {
   }
 
   function update(dt, now) {
+    builtThisFrame=false;
     if (swinger) { const m = swinger.model; if (!m) { hand.cancel(); swinger = null; } else { const p = m.root.position; hand.update(dt, p.x, p.y, p.z, m.root.rotation.y); if (!hand.busy()) swinger = null; } }
     if (remotes.size || dying.length) {
       for (const r of remotes.values()) {
@@ -499,7 +539,7 @@ export function createRemotes(env) {
     m.root.position.set(x,groundY(x,z)+(raisedMask(x,z)?CURB:0),z);
     m.root.rotation.y = th;
     scene.add(m.root);
-    return { root:m.root, dispose() { scene.remove(m.root); m.dispose(); } };
+    return { root:m.root, length:m.A?.len || 3.2, width:Math.max(1,(m.A?.track || .7)*2.2), dispose() { scene.remove(m.root); m.dispose(); } };
   }
   return { park, remotes, ensure, remove, setInfo, setFar, addSnap, retire, dropAll, update, say, swing, list };
 }

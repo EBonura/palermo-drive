@@ -24,20 +24,20 @@ import { shadowReach, trafficView } from './shadow-view.js';
 import { hooks, proj, freeCanvas, weldModel } from '../core/core.js';
 import { topY } from '../roads/bridges.js';   // the highest deck at a point: traffic on a bridge road drives on it
 import { parkingQuery } from './parking-query.js';
+import { parkingAvoidance } from './parking-avoidance.js';
 import { parked } from '../props/props.js';   // the cars parked along the kerbs: obstacles to steer round, and to run into
 import { footBlocksVehicleStep, FOOT_RADIUS } from '../player/foot-collisions.js';
 import { resolveParkedContact } from '../player/vehicle-contact.js';
 import { createGraph, CLASS } from './traffic-graph.js';
 import { signalSites, light as signalLight, clock as signalClock, STOP_BACK } from './signals.js';   // the signals: which approach each one governs, and its light on the shared wall clock
-import { buildModels, buildModel, scooterLevel, withCabins, makeMaterial, busSignGeometry } from '../../assets/traffic/models.js';
-import { prebake } from '../vehicles/car-prebake.js';
+import { buildModels, scooterLevel, withCabins, makeMaterial, busSignGeometry } from '../../assets/traffic/models.js';
 import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from '../vehicles/parametric-vehicles.js';
 import { buildTwoWheelTrafficGeometry } from '../vehicles/traffic-geometry.js';
 import { TWO_WHEEL_MODELS } from '../vehicles/two-wheel-builder.js';
 import { OCCUPANTS } from '../vehicles/surface.js';
 import { seatPeople } from '../vehicles/cabin.js';   // Marco's car families: traffic draws only their outside (shell)
 import { BUS_ROUTES, BUS_STOPS } from '../../assets/traffic/bus-routes.js';
-import { buildPoliceModels, buildPoliceModel, makePoliceDecal } from '../../assets/traffic/police-models.js';
+import { buildPoliceModels, makePoliceDecal } from '../../assets/traffic/police-models.js';
 import { makeCarrettoDecal } from '../../assets/traffic/carretto-art.js';   // the painted boards of the Sicilian cart
 import { createPolice, createBeacons } from '../police/police.js';   // wanted system, police chase, siren, HUD
 import { FOOT } from '../player/player-footprint.js';                    // the player's collision circles (car.foot: the lorry has four)
@@ -155,6 +155,7 @@ const wrapPi = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI)
 export function createTraffic(env) {
   const { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D } = env;
   const { abandonedVehicles = [], getLastVehiclePose } = env;
+  const avoidance = parkingAvoidance(parked,getLastVehiclePose,abandonedVehicles,TYPES,groundY);
   const parkedContact = { x: 0, z: 0, th: 0, vx: 0, vz: 0 };
   const lastParked = { pose: null, length: 0, width: 0 };
   function nearParkedPose(v, p, length, width) {
@@ -288,22 +289,13 @@ export function createTraffic(env) {
   // the moving cars of the traffic's own (panda, punto, smart, taxi, van and the patrol cars) are built with their cabin, as the families are (src/vehicles/cabin.js)
   const MODELS = withCabins(buildModels), MAT = makeMaterial();
 Object.assign(MODELS, withCabins(buildPoliceModels));
-  // a car of those once it is taken by the local player: built again without the cabin, the first time, so nobody empty shows through its glass
   for (const { id } of FAMILIES) MODELS[id] = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true });
   for (const { id } of TWO_WHEEL) MODELS[id] = buildTwoWheelTrafficGeometry(id);
   // Keep the inexpensive original for distant batches. Share the same
   // foreground exterior between the street, a theft and a remote driver.
-  const roadBase = { ...MODELS }, whole = {};
+  const roadBase = { ...MODELS };
   const finish = (id, geo) => distanceMesh(streetFinish(id, geo, VEHICLE_FAMILIES[id]), budgets[0]);
   for (const id of Object.keys(MODELS)) MODELS[id] = finish(id, roadBase[id]);
-  function plain(id) {
-    if (whole[id]) return whole[id];
-    if (VEHICLE_FAMILIES[id]) {
-      return whole[id] = finish(id, buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true, occupants: false }));
-    }
-    if (!MODELS[id].userData.seats) return MODELS[id];
-    return whole[id] = finish(id, buildModel(id) || buildPoliceModel(id) || roadBase[id]);
-  }
   // The driving camera also keeps cars whose shadows might cross its view.
   // Test each model against the actual light (including the fading shadow
   // map) or mirror camera, using the current poses without reordering slots.
@@ -551,7 +543,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       for(const v of active.values()){
         if(!v.inLane||v.fly||v.grinder||v.stranded)continue;
         const e=v.route[0], half=v.ty.L*.5;
-        let gap=Infinity,sw=0,nearest=Infinity;
+        let gap=Infinity,sw=0,nearest=Infinity,queue=Infinity;
         if(e.sg && signalLight(e.sg.site,e.sg.g,now/1000)!==0)
           gap=Math.max(0,e.len-v.t-STOP_BACK-half);
         for(let k=0;k<obstacleCount;k++){
@@ -580,11 +572,13 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
           const ahead=dx*e.dx+dz*e.dz;
           if(ahead<=0||Math.abs(dx*e.rx+dz*e.rz)>1.55||Math.abs(wrapPi(o.h-v.h))>1)continue;
           const stop=ahead-half-o.ty.L*.5-1;
-          if(v.ty.scooter&&e.w>=6&&o.v<2)sw=-1.8;
+          if(o.parkingHold && o.v<v.v+1) queue=Math.min(queue,Math.max(0,stop));
+          else if(v.ty.scooter&&e.w>=6&&o.v<2)sw=-1.8;
           else gap=Math.min(gap,stop+o.v*.85);
         }
         v.desired=clamp(gap/Math.max(3,e.v*.7),0,1);
-        v.desiredOffset=sw;
+        v.desiredOffset=avoidance.offset(v,e,sw);
+        v.parkingGap=Math.min(queue,v.parkingGap);
       }
     }
     for(const v of active.values())if(v.inLane&&!v.fly&&!v.grinder&&!v.stranded){
@@ -612,7 +606,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     return v;
   },react,(v,arrivalMs)=>dispatchEvent(new CustomEvent('pd-bus-stop',{
     detail:{x:v.x,z:v.z,h:v.h,t:v.dwell,streetId:v.streetId,arrivalMs}
-  })));
+  })),v=>inView(v.x,baseY(v),v.z,v.ty.L*.6+2));
   function chooseType(e, u) {
     const choose = list=>pickW(list,u);
     if (e.ped) {
@@ -844,7 +838,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const s0 = tv - L2, s1 = front + ty.L + 3, mid = (s0 + s1) / 2;
     next: for (const lat of sides) {
       // parked cars along the strip
-      const nc = parked.near(ax + dx * mid + rx * lat, az + dz * mid + rz * lat, (s1 - s0) / 2 + 4, PK_NEAR, true);
+      const nc = avoidance.near(ax + dx * mid + rx * lat, az + dz * mid + rz * lat, (s1 - s0) / 2 + 4, PK_NEAR, true);
       for (let ci = 0; ci < nc; ci++) {
         const c = PK_NEAR[ci], oa = (c.x - ax) * dx + (c.z - az) * dz, ol = (c.x - ax) * rx + (c.z - az) * rz;
         // Either projection is at most the half diagonal. Reject cars
@@ -1090,13 +1084,13 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     // parked cars (src/props/props.js) beside the lane: steer round them (psh: the sideways shift that clears all of them, towards the edge's right when positive),
     // stop short of them when there is not room for it. All in the frame of the edge the vehicle is on (a vehicle that is turning at a junction would see the
     // cars of the cross street straight ahead); the cars of the next edge count once it is on it.
-    let psh = 0;
+    let psh = 0; v.parkingGap=Infinity;
     if (!e0.br) {   // (a bridge deck is above them)
       let ub = 1e9, lb = -1e9, cg = 1e9, ok = false;
       const obs = PK_OBS; let nObs = 0;
       const ax = NX[e0.a], az = NZ[e0.a], vl = (v.x - ax) * e0.rx + (v.z - az) * e0.rz, rr = reach + L2 + 5;
       const ahead = v.parkingAhead || (v.parkingAhead = parkingQuery());
-      const nc = parked.near(v.x + fx * rr * 0.5, v.z + fz * rr * 0.5, rr * 0.5 + 6, ahead.cars, ahead);
+      const nc = avoidance.near(v.x + fx * rr * 0.5, v.z + fz * rr * 0.5, rr * 0.5 + 6, ahead.cars, ahead);
       for (let ci = 0; ci < nc; ci++) {
         const c = ahead.cars[ci], pL = c.sp.L, pW = c.sp.W, oa = (c.x - ax) * e0.dx + (c.z - az) * e0.dz, al = oa - v.t;
         if (oa < -pL / 2 || oa > e0.len + pL / 2 || al > reach + L2 + pL / 2 || al < -(L2 + pL / 2)) continue;
@@ -1114,11 +1108,16 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         for (let i = 0; i < nObs; i += 2) { const lt = obs[i], need = obs[i + 1] + margin; if (lt >= 0) ub = Math.min(ub, lt - need); else lb = Math.max(lb, lt + need); }
         if (lb <= ub && Math.abs(clamp(0, lb, ub)) <= 2.4) { psh = clamp(0, lb, ub); ok = true; break; }
       }
-      if (nObs && !ok) {   // no room for it: crawl past on the best line, and what it touches gets pushed aside (bumpParked), never launched at this speed
-        psh = clamp(lb > ub ? (lb + ub) / 2 : clamp(0, lb, ub), -2.4, 2.4);
-        if (cg < 6) v0 = Math.min(v0, 4.5);
+      if (psh !== 0) {
+        const off=laneOff(e0,v)+v.lat, radius=ty.W/2+.08;
+        const safe=Math.min(e0.w/2-radius-off,Math.max((e0.ow ? -e0.w/2 : 0)+radius-off,psh));
+        if (safe<lb || safe>ub) ok=false;
+        psh=safe;
       }
-      if (psh !== 0 && !e0.ow) psh = Math.max(psh, ty.W / 2 + 0.1 - (laneOff(e0, v) + v.lat));   // a two-way road: keep to its own half, the oncoming traffic needs the other
+      if (nObs && !ok && cg < 1e9) {
+        v.parkingGap=Math.max(0,cg-.6);
+        interact(leader,ty,sp,sab,ot,v.parkingGap,0,null);
+      }
     }
     if (v.pav && psh !== 0) { v.pavO = 0; v.pavNext = time + 6; v.pav = false; }   // a parked car in the way on the pavement: the road's way round it, and the pavement again later
     if (v.amb && (v.pav || e0.ped)) v.walkHold = false;
@@ -1252,6 +1251,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const ty = v.ty, route = v.route;
     v.stopT = Math.max(0, v.stopT - dt);
     v.v = Math.max(0, v.v + (v.acc || 0) * dt);
+    if (v.parkingGap<Infinity) {
+      v.v=Math.min(v.v,Math.sqrt(10*v.parkingGap),v.parkingGap/dt);
+      v.parkingGap=Math.max(0,v.parkingGap-v.v*dt);
+    }
     if (v.v < 0.25) v.stuck += dt; else if (v.v > 1) v.stuck = 0;
     if (v.hold2 || v.sigHold) v.stuck = 0;   // (held at a red light is not stuck)
     // steer: pure pursuit on the lane line
@@ -1487,7 +1490,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         // Continue an open route through its terminal intersection if it
         // ends in view. Retire the car once it turns out of sight.
         if(sharing&&v.finishing&&!v.inLane&&!v.fly&&!v.grinder&&!v.stranded&&!v.down&&d2<90*90&&inView(v.x,baseY(v),v.z,5)){
-          v.street=false;v.hide=true;v.streetId=undefined;
+          v.street=false;v.hide=true;v.streetId=undefined;v.parkingHold=null;
           extendRoute(v);
           continue;
         }
@@ -1706,6 +1709,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const now=streetNow();
     sellers.update(cx,cz,now);
     const synced=!!env.sharedStreets?.();
+    avoidance.refresh(synced, synced && env.streetPeers?.());
     streetFocus(focus,car,synced && env.streetPeers?.(),cx,cz);
     let reserved=0;
     if(synced) for(const v of vs)if(!v.ambient && (!v.street||v.fly||v.stranded||v.down)) reserved++;
@@ -2096,9 +2100,6 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     spawnNamed: (name, dmin = 25, dmax = 120) => spawnOffscreen(name, dmin, dmax),   // one of a type out of view near the lapa: for the capture and test tools (through the debug handle)
     pursuits, chasing: () => police.heat() > 0,
     vehicles: vs, vehicleY: baseY, arrotini: arrotini.list, bindClock: arrotini.bindClock,   // src/audio/city-audio.js: the vehicles to hear, and the knife-grinders (each on duty has x, z, h and v, his vehicle once he is near enough to have one); bindClock(game.time): they work the DAY hours, 04:00 to 19:00
-    prepareNear(x, z) {   // the player is on foot at (x, z): have the whole model ready for the families close by
-      for (const v of vs) { const id = v.ty.model; if (VEHICLE_FAMILIES[id] && !whole[id] && Math.abs(v.x - x) < 25 && Math.abs(v.z - z) < 25) prebake(id, g => { whole[id] ||= finish(id, g); }); }
-    },
     // what another player's stolen street vehicle looks like (src/online/remotes.js): the same geometry and material as the one taken, nothing removed from the street
     streetLook(model) {
       if (!MODELS[model]) return null;
@@ -2176,7 +2177,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
       const deckY = v.route[0]?.br ? topY(v.x, v.z) : NaN;
       const y = Number.isFinite(deckY) ? deckY : groundY(v.x, v.z);
-      const stolen = { model, line: (model === 'bus' || model === 'busOld') ? ROWS[v.plan?.row ?? v.row ?? 0] : undefined, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: plain(model), material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
+      const stolen = { model, line: (model === 'bus' || model === 'busOld') ? ROWS[v.plan?.row ?? v.row ?? 0] : undefined, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: MODELS[model], material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
       // taking a patrol's car brings the police (at least three sirens); taking a picciotto's scooter counts with his quarter, not with them
       if (v.cop && v.cop.mob) dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind: 'steal', amt: 8 } }));
       else if (v.cop || model === 'polizia' || model === 'carab' || model === 'apePol') police.chaos('steal');

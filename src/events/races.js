@@ -9,6 +9,7 @@ import { VehicleRoot } from '../vehicles/detail.js';
 // carrozza (horse carriage) is the traffic model of assets/traffic/models.js.
 // createRaces(X) -> { slots, update(dt, allowed) -> slot to start | null, start(slot), stop(), active(), stageOf() }
 import * as THREE from 'three';
+import { seatDisplayDriver } from '../player/display-driver.js';
 import { PAY_X } from '../progress/economy.js';
 import { hooks } from '../core/core.js';
 import { raceCoachModel, makeMaterial } from '../../assets/traffic/models.js';
@@ -115,6 +116,23 @@ export function createRaces(X) {
   }
 
   // ---- opponents
+  const solidDrivers=X.params.get('driver')!=='2d';
+  const raceLooks=[
+    {top:'bomber',topCol:'red',hat:'cap',hatCol:'black',hair:'buzz'},
+    {body:'female',top:'tshirt',topCol:'pink',hair:'pony',eye:'green'},
+    {top:'polo',topCol:'teal',hair:'quiff',beard:'stubble',skin:'bronze'},
+    {top:'sleeveless',topCol:'yellow',hair:'balding',beard:'full',tattoo:true}
+  ];
+  function raceRig(look,index,warm=false) {
+    const rig=vehicle.buildVehicleModel(look,false,solidDrivers);
+    if (solidDrivers && !warm) {
+      seatDisplayDriver(rig,raceLooks[index%raceLooks.length],X.isNight() ? .57 : 1,!noShadow);
+    }
+    rig.root.visible=true;
+    for (const m of rig.meshes) m.castShadow=!noShadow && m.castShadow;
+    return rig;
+  }
+
   function carrozzaMesh(travel) {
     if (!coach) {
       // The standard traffic coach has no cabin variant. Only the gait
@@ -127,12 +145,12 @@ export function createRaces(X) {
     const m = new THREE.Mesh(coach, paint); m.customDepthMaterial=depth; m.castShadow = !noShadow;
     const root = new VehicleRoot(); root.add(m); root.track(m); return root;
   }
-  function rigFor(spec, i, detached = false, tuning = null) {
+  function rigFor(spec, i, detached = false, tuning = null, warm = false) {
     const [kind, liv] = spec.split(':');
     if (kind === 'carrozza') {
       const travel=new THREE.Vector2();
       const m = carrozzaMesh(travel); scene.add(m);
-      // its coachman: a sprite of the crowd seated on the box where the tourist carrozze have theirs (src/traffic/carrozze.js BOX), never a model
+      // The coachman uses the shared crowd and the same seat as the tourist carrozze.
       const P = X.pedestrians, cid = P && P.spawnScripted && P.attachTo ? P.spawnScripted('cocchiere', m.position.x, m.position.z) : -1;
       if (cid >= 0) { P.setSize?.(cid, 0.84); P.attachTo(cid, o => { const h = m.rotation.y; o.x = m.position.x - Math.sin(h) * 1.05; o.z = m.position.z - Math.cos(h) * 1.05; o.y = m.position.y + 1.5; o.th = h; }, { seated: true }); }
       return { kind, root: m, mesh: m,
@@ -147,7 +165,7 @@ export function createRaces(X) {
     else if (kind === 'lapa') look = { type: 'calessino', livery: liv, parts: { exhaust: 'tromba', rims: 'cromati' } };
     else if (kind === 'sulky') look = { type: 'sulky', livery: liv, parts: {} };
     else look = { type: SCOOTER_TYPES[i % SCOOTER_TYPES.length], livery: liv, parts: {} };
-    const r = vehicle.buildVehicleModel(look); r.root.visible = true; for (const m of r.meshes) m.castShadow = !noShadow && m.castShadow;
+    const r = raceRig(look,i,warm);
     if (!detached) scene.add(r.root);
     r.kind = kind; return r;
   }
@@ -168,7 +186,7 @@ export function createRaces(X) {
     if (preview >= previews.length) return;
     const [spec, i, tuning] = previews[preview++];
     try {
-      const rig = rigFor(spec, i, true, tuning);
+      const rig = rigFor(spec, i, true, tuning, true);
       try {
         for (const mesh of rig.meshes) {
           if (!mesh.geometry.hasAttribute('aPal')) continue;
@@ -262,7 +280,7 @@ export function createRaces(X) {
   function makeEscorts(trk) {
     const out = [], n = noShadow ? 4 : 6;
     for (let i = 0; i < n; i++) {
-      const [type, liv] = SC[i], rig = vehicle.buildVehicleModel({ type, livery: liv }); rig.root.visible = true; for (const m of rig.meshes) m.castShadow = !noShadow && m.castShadow; scene.add(rig.root);
+      const [type, liv] = SC[i], rig = raceRig({type,livery:liv},i); scene.add(rig.root);
       const s = -6 + i * 7 + Math.random() * 4, side = i % 2 ? 1 : -1, off = 3.4 + Math.random() * 1.6, a = trk.at(s);
       out.push({ rig, x: a.x - a.tz * side * off, z: a.z + a.tx * side * off, th: Math.atan2(a.tx, a.tz) + (Math.random() - 0.5) * 1.1 + (i % 2 ? 0.6 : -0.6), s, lat: side * (1.4 + Math.random() * 1.6), target: -1, so: -10 + Math.random() * 24, v: 0, spin: 0, honkT: 0.5 + Math.random() * 2, hop: 0, wob: Math.random() * 6 });
     }

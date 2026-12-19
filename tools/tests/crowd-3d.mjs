@@ -56,6 +56,7 @@ try {
         return st===0 ? p.ST[i]<4 && p.comeback[i]>0 && !p.ROLL[i] && !p.HOP[i] :
           p.ST[i]===st && (st!==4 || p.HOP[i]>.7) && (st!==6 || p.TMR[i]>.15);
       },{timeout:6000},state);
+      if(tag==='flight') assert.ok(await page.evaluate(()=>__peds.crowd.debug().impacts>0),'missing articulated impact');
       if(!slap) await shot(tag);
     }
     const lines=await page.evaluate(()=>[...document.querySelectorAll('.shout')].map(el=>el.textContent));
@@ -63,6 +64,28 @@ try {
     assert.ok(lines.length>0);
     await page.waitForFunction(()=>__peds.comeback[slot()]===0,{timeout:3500});
   }
+  // Stress simultaneous hits with a mirror-like redraw between frames.
+  // Only the first 16 bodies should need live skinning at close range.
+  const pile=await page.evaluate(()=>{
+    const c=__peds.crowd;
+    c.begin();
+    const start=performance.now();
+    for (let i=0;i<24;i++) c.add(i,0,0,0,1,'tifoso','air',0,1,3,i,1,1,.37,1.6);
+    c.end();
+    const stats=c.debug();
+    const ms=performance.now()-start;
+    const live=game.scene.getObjectByName('Fighters and tumbling pedestrians');
+    const tex=live.material.uniforms.uFrames.value;
+    const frame=tex.image.data.slice();
+    c.begin();
+    for (let i=0;i<24;i++) c.add(i,0,0,0,1,'tifoso','air',0,1,3,i,1,1,.37,1.6);
+    c.end();
+    return {stats,ms,stable:frame.every((x,i)=>x===tex.image.data[i]&&Number.isFinite(x))};
+  });
+  console.log('Pile-up',pile);
+  assert.equal(pile.stats.impacts,16);
+  assert.equal(pile.stats.count,24);
+  assert.ok(pile.stable && pile.stats.draws<=2);
   assert.deepEqual(errors,[]);
 } finally {
   await browser.close();

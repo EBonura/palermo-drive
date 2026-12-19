@@ -1462,7 +1462,7 @@ function instantiate(tpl, livery, local) {
 }
 
 // Public: a model of any vehicle for any look: { type, livery, parts: { spoiler: 'gt', neon: 'rosa', ... } }. The caller poses it with rig.pose().
-export function buildVehicleModel(look, own = false) { const l = cleanLook(look); const rig = instantiate(template(l), l.livery, false); driver.dress(rig, own); return rig; }   // every rig has a driver sprite (src/garage/driver.js): own = the player's (a saved one, or the default), otherwise always the default
+export function buildVehicleModel(look, own = false, operable = false) { const l = cleanLook(look); const rig = instantiate(template(l,operable), l.livery, false); driver.dress(rig, own); return rig; }   // every rig has a driver sprite (src/garage/driver.js): own = the player's (a saved one, or the default), otherwise always the default
 // The local car's rig: painted with the shared materials (recolour them with repaint()), so a livery change does not rebuild anything.
 export function buildLocalRig(look) { const l = cleanLook(look); paintSet(l.type, paintedSet(l.type), l.livery); const rig = instantiate(template(l,true), l.livery, true); driver.dress(rig, true); return rig; }
 export function repaint(type, livery) { return paintSet(type, paintedSet(type), livery); }

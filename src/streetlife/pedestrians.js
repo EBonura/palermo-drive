@@ -27,6 +27,7 @@ import { fitRaceFan } from './race-verge.js';
 // - Clothing by place: WEAR below says how an area kind dresses (swimwear on the sand, summer clothes in the streets, jackets at the Teatro Massimo, rosanero shirts round the Barbera);
 //   PROFILES name their kind, and a district, a PLACES circle or the sand next to the sea (beaches, found from the tiles' sand polygons) picks the profile.
 // - Beaches: bathers wade, swim and chat in the shallows, sunbathers sit on towels on the sand (section "the beaches"). They share the crowd's sprite draw, and by day only.
+import { crowdState } from '../stadium/stadium-crowd.js';
 import { createCrowd3D } from './crowd3d.js';
 import { createCrowdProps } from './crowd3d-props.js';
 import { COMEBACK, FLEW, placeLine } from './shouts.js';
@@ -1974,18 +1975,18 @@ export function createPedestrians(env) {
   }
 
   // The instance buffers, written after the camera has moved for this frame (main.js), also while the game is paused (the camera can go on moving then: the menu's turntable). Only who is in the wedge gets an instance.
-  function actor(x, y, z, th, size, v, motion, phase, fade, tilt, id, sun, light) {
+  function actor(x, y, z, th, size, v, motion, phase, fade, tilt, id, sun, light, elapsed, duration) {
     if (v.pair) {
       const dx = Math.cos(th) * .33 * size, dz = Math.sin(th) * .33 * size;
-      crowd.add(x - dx, y, z + dz, th, size, 'nightboy', motion, phase, fade, tilt, id, sun, light);
-      return crowd.add(x + dx, y, z - dz, th, size, 'nightgirl', motion, phase + .17, fade, -tilt, id, sun, light);
+      crowd.add(x - dx, y, z + dz, th, size, 'nightboy', motion, phase, fade, tilt, id, sun, light, elapsed, duration);
+      return crowd.add(x + dx, y, z - dz, th, size, 'nightgirl', motion, phase + .17, fade, -tilt, id, sun, light, elapsed, duration);
     }
     if (v.chair || v.stroller || v.dog) {
       if (v.chair) motion = 'seated';
       // Only the walker goes flying, never the dog or the pram.
       if (!tilt) accessories.add(x, y, z, th, size, v.id, phase, fade);
     }
-    return crowd.add(x, y, z, th, size, v.id, motion, phase, fade, tilt, id, sun, light);
+    return crowd.add(x, y, z, th, size, v.id, motion, phase, fade, tilt, id, sun, light, elapsed, duration);
   }
 
   function draw(cam) {
@@ -1998,6 +1999,7 @@ export function createPedestrians(env) {
       crowd.begin(nightK, cam);
       accessories.begin(nightK);
       drawCast();
+      crowdState.near?.(crowd,cam.position,inWedge);
       for (const extra of extras) extra();
     }
     if (quality.cap <= 0) {
@@ -2044,8 +2046,8 @@ export function createPedestrians(env) {
         const phase = retort ? 1 - comeback[i] / 1.15 : st === GETUP ? TMR[i] / .45
           : V[i] >= .12 ? PH[i] : lodClock * .48 + (UID[i] % 31) / 31;
         const th = retort ? Math.atan2(car.x - x, car.z - z) : TH[i];
-        actor(x, Y[i] + HOP[i], z, th, A[w * 4 + 2], VARIANTS[VAR[i]], motion, phase,
-          fade, ROLL[i], streetIds[i] || UID[i], SHC[i], BRI[i]);
+        actor(x, Y[i] + HOP[i], z, th, SIZE[i], VARIANTS[VAR[i]], motion, phase,
+          fade, ROLL[i], streetIds[i] || UID[i], SHC[i], BRI[i], TMR[i], motion === 'air' ? TFLY[i] : 0);
       }
       B[w * 4] = fade; B[w * 4 + 1] = SHC[i] * (1 - nightK); B[w * 4 + 2] = BRI[i]; B[w * 4 + 3] = -DYE[i] / 32;   // iB.w every frame: the slots shift as people come and go, and one a bather had last frame would sink this one to the neck (and clip it)
       w++;
@@ -2454,18 +2456,21 @@ export function createPedestrians(env) {
       const x = pos[i*3], y = pos[i*3+1], z = pos[i*3+2], j = i*4;
       if (!inWedge(x,y,z)) continue;
       if (seat) {
-        crowd.add(x,c.y,z,c.th,OCC_SIZE,VARIANTS[c.v].id,'rider',0,b[j],0,c.id,OCC_SUN,OCC_BRIGHT);
+        // The traffic anchor is .52 m below eye level on the flat artwork.
+        // At 90% scale the 3D eyes sit about .65 m above the hips.
+        crowd.add(x,c.y-.13,z,c.th,.9,VARIANTS[c.v].id,'rider',0,b[j],0,c.id,OCC_SUN,OCC_BRIGHT);
         continue;
       }
       const tilt = a[j+3], seated = c.att && c.seated;
       const walk = c.state === 'walk', running = walk ? c.speed > 2.25 : c.pose >= 1 && c.pose <= 4;
-      const motion = seated || (c.rider && !c.standingRide) ? 'rider' : c.rider ? 'hold' : c.recovery != null ? 'rise' : c.cursing ? 'curse'
+      const motion = c.fight?.pose || (seated || (c.rider && !c.standingRide) ? 'rider' : c.rider ? 'hold' : c.recovery != null ? 'rise' : c.cursing ? 'curse'
         : Math.abs(tilt) > 1.4 && c.lift < .05 ? 'down' : Math.abs(tilt) > .35 ? 'air'
         : c.sit ? (c.crowd ? 'floor' : 'seated') : c.dancer && c.pose >= 0 ? 'dance' : running ? 'run' : walk ? 'walk'
-        : c.pose === 5 || c.writer ? 'curse' : 'idle';
-      const phase = c.recovery ?? (walk ? c.ph : scriptClock * (running ? 2 : c.dancer ? 1.4 : .55) + (c.id || i) * .271);
+        : c.pose === 5 || c.writer ? 'curse' : 'idle');
+      const phase = c.fight?.phase ?? c.recovery ?? (walk ? c.ph : scriptClock * (running ? 2 : c.dancer ? 1.4 : .55) + (c.id || i) * .271);
       const anchor = seated ? c.hipY + c.lift : motion === 'rider' ? y + .5 * c.size : y;
-      actor(x,anchor,z,c.th,c.size,VARIANTS[c.v],motion,phase,1,tilt,c.id || i,.8,1);
+      actor(x,anchor,z,c.th,c.fight ? Math.min(c.size,1.06) : c.size,VARIANTS[c.v],motion,phase,1,tilt,
+        c.id || i,.8,1,c.fight?.airTime,c.fight?.duration);
     }
   }
 
@@ -2842,7 +2847,7 @@ export function createPedestrians(env) {
           : b.comeback > 0 ? 'curse' : swimming ? 'swim' : b.kind === 3 ? 'floor' : b.kind ? 'walk' : 'idle';
         const y = wet ? SEA_Y + (swimming ? lift - bob : -de) : b.y + lift;
         crowd.add(b.x, y, b.z, b.th, b.size, VARIANTS[b.v].id, motion, swimming ? b.bob : b.ph,
-          fade, b.roll, b.id || b.v, wet ? .8 : .6);
+          fade, b.roll, b.id || b.v, wet ? .8 : .6, 1, b.tmr, motion === 'air' ? b.tf : 0);
       }
       B[i * 4] = fade; B[i * 4 + 1] = (wet ? 0.8 : 0.6) * (1 - nightK); B[i * 4 + 2] = 1; B[i * 4 + 3] = wet ? -(10 + de) : 0;
     }

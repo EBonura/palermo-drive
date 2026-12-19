@@ -16,14 +16,27 @@ try {
     await p.setViewport({width:740,height:360,hasTouch:true,isMobile:true});
     await p.goto('http://127.0.0.1:'+port+'/?debug&cash=200&time=13&weather=clear&help=0&play&sfida=picciottu&fixres&p2p=off&cloud=off');
     await p.waitForSelector('.sf-fight .sf-bag:enabled',{visible:true,timeout:60000});
+    await p.waitForFunction(()=>game.pedestrians.is3D() && __peds.crowd.debug().active>0,{timeout:8000});
+    if(process.argv[3]) await p.screenshot({path:path.join(process.argv[3],'battle.png')});
     await p.evaluate(()=>{
       const f=game.sfida;
+      window.fightPoses = new Set();
+      const sample = () => {
+        if (!f.active()) return;
+        const driver = game.driver3d?.();
+        if (driver?.visible && f.body()?.solid) window.fightPoses.add(driver.action);
+        requestAnimationFrame(sample);
+      };
+      sample();
       const hit=setInterval(()=>{const d=f.debug(); if(!d||f.downed()){clearInterval(hit);return;}
         for(const foe of d.duel.foes) foe.pac=1;
         f.choose(0);
       },180);
     });
     await p.waitForFunction(()=>game.sfida.downed()>0,{timeout:50000});
+    const poses=await p.evaluate(()=>[...window.fightPoses]);
+    assert.ok(poses.includes('guard') && poses.includes('Sprint') &&
+      poses.some(a=>['slap','punch','backhand'].includes(a)), '3D approach and strike: '+poses);
     const id=await p.evaluate(()=>{
       const id=game.sfida.downedInfo()[0].id;
       game.sfida.close();

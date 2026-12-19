@@ -730,7 +730,6 @@ function updateStealPrompt() {
     stealCheckAt = now + 120;
     const previous = stealTarget;
     stealTarget = closestStealableVehicle(stealTarget);
-    traffic.prepareNear(car.x, car.z);
     if (previous?.vehicle !== stealTarget?.vehicle || previous?.kind !== stealTarget?.kind) stealPromptInfo = describeStealTarget(stealTarget);
     if (footPerf) { footPerf.interactionMs += performance.now() - now; footPerf.interactionRefreshes++; }
   }
@@ -763,6 +762,9 @@ function cleanupAbandonedVehicles() {
 cleanupAbandonedVehicles.viewProjection = new THREE.Matrix4();
 cleanupAbandonedVehicles.frustum = new THREE.Frustum();
 cleanupAbandonedVehicles.sphere = new THREE.Sphere(new THREE.Vector3(), 1);
+function walkerOrigin() {
+  return {x:car.x, y:groundY(car.x, car.z)+(car.deck||0)+(raisedMask(car.x,car.z) ? CURB : 0), z:car.z};
+}
 function stealNearbyCar() {
   if (avatar?.busy()) return false;
   const expected = stealTarget;
@@ -774,19 +776,26 @@ function stealNearbyCar() {
   vehicle.coast.stop();   // a vehicle still rolling stands where it is when you take another
   const old = lastVehiclePose && vehicle.detachParked(lastVehiclePose);
   if (old) { old.abandonedAt = performance.now(); abandonedVehicles.push(old); }
-  const walkerHeading = car.th;
+  const walkerHeading = car.th, from = walkerOrigin();
   const pose = target.kind === 'abandoned' ? v.pose : { x: street.x, z: street.z, y: street.y, deck: street.deck, th: street.rot };
   if (target.kind === 'abandoned') { vehicle.attachParked(v); abandonedVehicles.splice(abandonedVehicles.indexOf(v), 1); }
-  else vehicle.takeStreetVehicle(vehicleTypeForStreetModel(street.model), street);
+  else {
+    // Parked shells have opaque glass. Use the occupied variant of the same
+    // model while driving, retaining this particular car's paint and size.
+    const occupied = target.kind === 'parked' && traffic.streetLook(street.model);
+    const visual = occupied?.geometry?.userData.seats
+      ? { ...street, geometry: occupied.geometry, material: occupied.material } : street;
+    vehicle.takeStreetVehicle(vehicleTypeForStreetModel(street.model), visual);
+  }
   car.x = pose.x; car.z = pose.z; car.th = Number.isFinite(pose.th) ? pose.th : car.th;
   car.deck = Number.isFinite(pose.deck) ? pose.deck : 0;
   car.lift = Number.isFinite(pose.y) ? pose.y - groundY(car.x, car.z) : 0;
   lastVehiclePose = null;
   stealTarget = stealPromptInfo = null; vehiclePrompt.show(null);
-  setOnFoot(false, walkerHeading);
+  setOnFoot(false, walkerHeading, from);
   return true;
 }
-const slap = createSlap({ scene, camera });
+const slap = createSlap({ scene, camera, solid: !!avatar });
 function punchOnFoot() {
   if (avatar?.busy()) return;
   if (nearAlbero(car.x, car.z, SLAP_OFF)) return;   // no slapping at the Albero Falcone (src/landmarks/albero-falcone.js)
@@ -839,7 +848,7 @@ function callVehicle({ own = car.type !== 'sulky', here = true } = {}) {
 }
 function enterOwnCar() {
   if (avatar?.busy() || !canEnterOwnVehicle()) return false;
-  const from = {x:car.x, y:groundY(car.x, car.z)+(car.deck||0)+(raisedMask(car.x,car.z) ? CURB : 0), z:car.z};
+  const from = walkerOrigin();
   const rolled = vehicle.coast.active ? { ...vehicle.coast.ghost } : null;   // got in while it was still rolling (slowly): it goes on with its speed
   const walkerHeading = car.th;
   car.x = lastVehiclePose.x; car.z = lastVehiclePose.z; car.th = lastVehiclePose.th;
@@ -1242,7 +1251,7 @@ const missions = createMissions({ ...worldEnv, game, vehicle, pedestrians, traff
 const mapPin = createMapPin({ car, traffic, missions, pinRoute, mapRoute, mapMarkers, host: document.getElementById('where') });   // the player's own pin and the way there (Pòrtami ddà on the big map)
 if (window.game) window.game.mapPin = mapPin;
 // Multiplayer goes through one relay (src/online/online.js, docs/ONLINE.md), and nothing connects until the player says yes on its name card. ?p2p=off leaves it out: the game then has no multiplayer UI at all.
-const net = (typeof __PD_ONLINE__ === 'undefined' || __PD_ONLINE__) && params.get('p2p') !== 'off' ? (await import('./online/online.js')).createOnline({ ...worldEnv, pedestrians, parkedPose: () => lastVehiclePose, getOut: () => { if (!onFoot) { car.vx = car.vz = car.vf = 0; setOnFoot(true); } return onFoot; }, footState: () => ({ jump: footJump, lean: shoved()?.lean || brawl.stunned()?.lean || 0 }), slapped: slappedBy, game, vehicle, mapMarkers, getDrunk: () => drunk, missions, traffic, followRoute, sfida }) : {};
+const net = (typeof __PD_ONLINE__ === 'undefined' || __PD_ONLINE__) && params.get('p2p') !== 'off' ? (await import('./online/online.js')).createOnline({ ...worldEnv, sun, pedestrians, parkedPose: () => lastVehiclePose, getOut: () => { if (!onFoot) { car.vx = car.vz = car.vf = 0; setOnFoot(true); } return onFoot; }, footState: () => ({ jump: footJump, lean: shoved()?.lean || brawl.stunned()?.lean || 0 }), slapped: slappedBy, game, vehicle, mapMarkers, getDrunk: () => drunk, missions, traffic, followRoute, sfida }) : {};
 if (net.sharedStreets) streetSession = net;
 if (net.debug) field?.multiplayer?.(() => net.debug.stats, () => net.debug.streetStats);
 const playlog = createPlayLog({ game, car, renderer, perf, getName: () => net.statsName?.() || '', getPlayers: () => net.players?.().length || 0, getMissionId: () => missions.state?.ev?.slot?.id, getShadow: () => renderer.shadowMap.enabled ? sun.shadow.mapSize.x : 0, getGfx: () => 'high' });
@@ -1485,7 +1494,7 @@ function frame(now) {
   drawBlend(true);
   const carPos = vehicle.updateVisual(dt);
   cassaroContact(car, vehicle, onFoot);
-  const spriteMode = !avatar || sfida?.active();
+  const spriteMode = !avatar;
   pedestrian.sprite.visible = spriteMode && pedestrian.ready && (onFoot || !!hop);
   let water = 0, swing = -1;
   if (onFoot) {
@@ -1561,7 +1570,7 @@ function frame(now) {
   else updateCamera(game.state === 'pause' ? 0 : dt);   // paused, the lapa stands still but keeps its speed: with time going on the camera's buzz (it grows with speed) shook the whole picture
   if (avatar) {
     const jump = footJump > 0 ? (5.2-footJumpV)/10.4 : null;
-    avatar.draw(game.state === 'pause' ? 0 : dt, pedestrian.sprite, jump, footTurn, water, swing, spriteMode, hop);
+    avatar.draw(game.state === 'pause' ? 0 : dt, pedestrian.sprite, jump, footTurn, water, swing, sfida?.body?.(), hop);
   }
   drawBlend(false);
   if (world) world.overview = game.state === 'title';

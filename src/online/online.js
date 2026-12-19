@@ -515,7 +515,7 @@ export function createOnline(env) {
       const r = rm.ensure(p.handle); rm.setFar(r, p.far); redraw(p);
       ev('firstState', { handle: p.handle });
     }
-    const rem = rm.remotes.get(p.handle); if (rem) { rm.addSnap(rem, s); rem.away = !!s.away; }
+    const rem = rm.remotes.get(p.handle); if (rem) { rm.addSnap(rem, s); rem.away = !!s.away; rem.fight = p.fight; rem.fightRoll = s.roll; }
     if (p.vehicle === 'foot') { if (rem && rem.shown && !rem.far && slapWire.isSwing(s.steer, p.steer)) rm.swing(rem); p.steer = s.steer; } else p.steer = undefined;
   }
 

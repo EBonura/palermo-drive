@@ -79,7 +79,7 @@ export function streetFocus(out,car,peers,x,z){
   }
 }
 const compare=(a,b)=>a.priority-b.priority||a.id-b.id;
-export function laneSchedule(G,spawn,react,busStop) {
+export function laneSchedule(G,spawn,react,busStop,visible) {
   const away=new Map(),active=new Map(),paths=[],pool=[],list=[],scratch={};
   let loaded=false, stamp=-1, cx=NaN, cz=NaN, previous=0;
   function prepare(x,z){
@@ -104,11 +104,71 @@ export function laneSchedule(G,spawn,react,busStop) {
       }
     }
   }
+  function place(v,p,pos,t,speed,dt,now) {
+    const e=pos.e;
+    v.path=p;v.finishing=!p.slots&&p.end-t<250;
+    v.freeSpeed=pos.v;v.sampleTime=t;
+    v.inLane=true;v.age+=dt;
+    v.metres=(v.metres||0)+speed*dt;
+    v.x=pos.x-e.dz*(v.swerve||0);v.z=pos.z+e.dx*(v.swerve||0);v.h=Math.atan2(pos.dx,pos.dz);v.v=speed*(v.parkingHold ? 1 : v.pace??1);
+    v.t=pos.t;v.route[0]=e;
+    const arrived=!v.dwell&&pos.dwell>0;
+    v.dwell=pos.dwell/1000;
+    if(arrived&&busStop)busStop(v,now+pos.dwell-7000);
+  }
+
+  // A physically blocked lane cannot repay the normal 1.25 m of time
+  // debt while the obstruction remains. Keep that departure on its own
+  // fragment clock. Its place in the fleet and its id remain reserved.
+  function blocked(v,id,x,z,now,dt) {
+    const p=v.path;
+    if (!p || v.dead || v.fly || v.stranded || v.down || v.pinT>0) {
+      v.parkingHold=null;
+      v.parkingGap=Infinity;
+      return false;
+    }
+    // Remain on the absolute clock until the braking envelope is reached.
+    const speed=v.freeSpeed, gap=v.parkingGap;
+    if (!v.parkingHold && (!speed || gap>speed*speed/12+.1*speed)) return false;
+    const state=v.parkingHold ??= {since:now,speed:v.v};
+    const dist=(v.x-x)**2+(v.z-z)**2;
+    if (v.route[0].dead || dist>215**2 ||
+        (dist>45**2 && now-state.since>3000 && visible && !visible(v))) {
+      retire(id,now+Math.min(24000,p.end-v.sampleTime));
+      v.finishing=false;
+      return false;
+    }
+    // Integrate the stopping envelope in metres. A frame crossing the
+    // bumper snaps to zero clearance, never to the far side of the car.
+    let pace=1;
+    if (speed>0) {
+      const advance=dt*Math.min(speed,state.speed+4*dt);
+      const step=gap<1e-7 ? 0 : Math.min(gap,advance,dt*Math.sqrt(12*gap));
+      pace=dt>0 ? step/(dt*speed) : 0;
+      v.parkingGap=gap-step;
+      if (dt>0) state.speed=step/dt;
+    }
+    const t=v.sampleTime+dt*1000*pace;
+    if (t>=p.end) {
+      // The visible end-of-fragment handover in traffic.cull takes over.
+      v.finishing=true;
+      retire(id,now+24000);
+      return false;
+    }
+    pose(G,p,t,scratch);
+    place(v,p,scratch,t,scratch.v*pace,dt,now);
+    return true;
+  }
+
   function update(x,z,now,limit,focusX=x,focusZ=z){
     if(stamp!==G.version||Math.abs(x-cx)>30||Math.abs(z-cz)>30)prepare(x,z);
-    for(const v of active.values())v.inLane=false;
     const dt=Math.min(.1,Math.max(0,now-previous)/1000);previous=now;
     for(const [id,until] of away)if(until<=now)away.delete(id);
+    let used=0;
+    for(const v of active.values()) {
+      v.inLane=false;
+      if ((v.parkingHold || v.parkingGap<Infinity) && blocked(v,v.streetId,x,z,now,dt)) used++;
+    }
     const count=paths.length;
     list.length=0;
     for(let i=0;i<count;i++){
@@ -141,8 +201,7 @@ export function laneSchedule(G,spawn,react,busStop) {
         list.push(c);
       }
     }
-    if(list.length>limit)list.sort(compare);
-    let used=0;
+    if(list.length+used>limit)list.sort(compare);
     for(const c of list){
       let v=active.get(c.id);
       if(v&&!v.dead&&(v.fly||v.down||v.pinT>0||v.stranded)){v.inLane=true;continue;}
@@ -165,19 +224,11 @@ export function laneSchedule(G,spawn,react,busStop) {
       if(v?.lag){pose(G,c.p,Math.max(c.p.start,c.t-v.lag),scratch);pos=scratch;}
       if(!v||v.dead){
         v=spawn(c.id,c.p.kind,pos.e);
+        v.streetId=c.id;
         active.set(c.id,v);
       }
       used++;
-      const e=pos.e;
-      const speed=c.held?0:pos.v;
-      v.path=c.p;v.finishing=!c.p.slots&&c.p.end-c.t<250;
-      v.inLane=true;v.age+=dt;
-      v.metres=(v.metres||0)+speed*dt;
-      v.x=pos.x-e.dz*(v.swerve||0);v.z=pos.z+e.dx*(v.swerve||0);v.h=Math.atan2(pos.dx,pos.dz);v.v=speed*(v.pace??1);
-      v.t=pos.t;v.route[0]=e;
-      const arrived=!v.dwell&&pos.dwell>0;
-      v.dwell=pos.dwell/1000;
-      if(arrived&&busStop)busStop(v,now+pos.dwell-7000);
+      place(v,c.p,pos,c.t-(v.lag||0),c.held?0:pos.v,dt,now);
     }
     if(react)react(active,now,dt);
     for(const [id,v] of active)if(v.dead||(!v.inLane&&!v.fly&&!v.stranded&&!v.grinder))active.delete(id);
