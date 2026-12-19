@@ -93,7 +93,7 @@ export function createSpisa({wallet, drunk, car, maxLife = () => 40, now = Date.
   function use(id) {
     if (count(id)<=0) return text('Finìu','None left');
     const t=now(), item=ITEMS[id], remedy=(id==='autista'||id==='azzusa');
-    if (remedy && slow<=t) return text('Un sì abbuffatu','You’re not stuffed');
+    if (remedy && slow<=t) return text('Vilocità già nurmali','Already at normal speed');
     if (id==='cafe' && !glasses()) return text('Sì già sùbriu','Already sober');
     if (id==='pietro' && loan) return text('Pietro è fora','Already on loan');
     const charge = {pollanca:.5,sticca:.8,ascarettu:.25,iris:.25,brioscia:.5,cannualu:1,setteveli:1}[id];

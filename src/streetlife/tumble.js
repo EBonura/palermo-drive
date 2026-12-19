@@ -1,3 +1,4 @@
+import { tumbleAngle } from '../core/impact.js';
 // The simulation owns the ballistic root. Integrate the loose joints in
 // root space, at fixed ticks, even if a late packet skips half the flight.
 // State is per active impact slot, never per pedestrian in the city.
@@ -22,7 +23,7 @@ export function tumble(state,bones,airTime,duration,roll,identity) {
     }
   }
   // Shoulder pitch, spread, elbow, thigh and knee for each side.
-  const speed=spin*Math.PI*(.5+2*Math.round(1+1.5*duration))/Math.max(.2,duration);
+  const speed=spin*tumbleAngle(duration)/Math.max(.2,duration);
   while (state.tick<tick) {
     const gravity=Math.sin(++state.tick*speed/60);
     for (let j=0;j<10;j++) {

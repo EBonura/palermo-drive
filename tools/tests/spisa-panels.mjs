@@ -57,6 +57,13 @@ try {
   assert.equal(await page.$$eval('.sp-list [data-row]',rows=>rows.length),30);
   const picked=()=>page.$eval('.sp-list .sp-current [data-item]',el=>el.dataset.item);
   const initial=await picked();
+  await page.waitForSelector('.sp-current canvas');
+  assert.ok(await page.evaluate(()=>{
+    const box=s=>document.querySelector(s).getBoundingClientRect();
+    return box('#spisa section').width===innerWidth && !box('#sp-title').width &&
+      !document.querySelector('#spisa .sp-note') &&
+      box('.sp-current .spisa-art').width>1.4*box('.sp-list button:not(.sp-current) .spisa-art').width;
+  }));
   const lane=await page.$eval('.sp-window',el=>el.getBoundingClientRect().toJSON());
   await page.touchscreen.touchStart(420,lane.y+lane.height/2);
   await page.touchscreen.touchMove(266,lane.y+lane.height/2);
@@ -140,10 +147,12 @@ try {
     host.className='sf-root sf-fight';
     host.style='--pk:pink;--am:gold;--u:1px';
     document.body.append(style,host);
-    const duel={you:{food:{uses:0,glasses:0},pac:12,max:40,sciatu:2}};
-    window.testPantry=pantry(host,{duel},stock,()=>true,id=>window.spent=id,()=>{});
+    const duel={foes:[],you:{food:{uses:0,glasses:0,heavy:2},pac:12,max:40,sciatu:2}};
+    window.testPantry=pantry(host,{duel,el:{pYou:host}},stock,()=>true,id=>window.spent=id,()=>{});
+    testPantry.paint();
     testPantry.toggle();
   });
+  assert.match(await page.$eval('.sf-effects',e=>e.textContent),/Breath refill −30% · 2 turns/);
   await page.tap('.sf-pantry article button:nth-child(2)');
   assert.equal(await page.evaluate(()=>window.spent),undefined);
   const target=await page.$eval('.sf-pantry .focus [data-item]',el=>el.dataset.item);

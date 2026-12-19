@@ -4,10 +4,11 @@
 //   Step 1  BASE: pick one of the bases (lape, scooters, the hatchback) with its description and handling bars, a live 3D view, the price when locked.
 //   Step 2  CUSTOMISE: one tab per category (colour, wheels, stance, trim, exhaust, spoiler, neon, stickers, horn, extras), only what fits that base.
 //           Hovering or focusing an option previews it on the model; clicking an owned option fits it, clicking a new one asks to buy it.
-//   Driver  "Il tuo autista" (from step 1): make the person who drives the lapa, from the Universal LPC layers (src/garage/driver-compose.js, loaded when the screen opens); src/garage/driver.js keeps and shows it.
+//   Picciuattu: live 3D wardrobe, tattoos, moves and stats. The sprite composer still supplies legacy seats.
 // Every base keeps its own setup (src/garage/garage.js). Money comes from fares ("Turisti affamati" credits src/garage/garage.js).
 // Test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon&gfix (still camera) &gnight / &gday (the workshop's light); &gstep=driver&gtab=clothes opens the driver screen (&gdrv=rnd: a random driver)
 import { vp } from '../core/viewport.js';
+import { clean as cleanLook, opts as wardrobe, tattoos, suits } from '../player/character/garage.js';
 import { driver } from './driver.js';
 const picciuattu = () => (driver.spec()?.body === 'female' ? ['Picciuatta', 'Picciuatta'] : ['Picciuattu', 'Picciuattu']);   // was Autista (the owner, 7 Dec 2026)
 import { slideIn, goingOut } from '../ui/menu-anim.js';
@@ -44,6 +45,9 @@ const S = {
   tMastria: ['Paliaistra', 'Paliaistra'], kAgain: ['Tocca arrè ppì accattari', 'Tap again to buy'], kMax: ['Ô màssimu', 'Maxed'], kLevel: ['Liveḍḍu', 'Level'], kLevels: ['Liveḍḍi', 'Levels'], kMore: ['Ogni liveḍḍu costa cchiossai', 'Each level costs more'],
   gLook: ['Fiura', 'Look'], gPlay: ['Jocu', 'Play'],   // the two groups of the column (the owner, 7 Dec 2026: appearance vs gameplay; DRAFTS)
   tMossi: ['Mossi', 'Moves'], mSlot: ['Mossa', 'Move'], mFree: ['gratis', 'free'], mUnlock: ['Ppì sbluccalla', 'To unlock'], mBreath: ['Ciatu', 'Breath'], mPick: ['Scegghi na mossa ppì sta casella', 'Pick a move for this slot'],
+  tInk: ['Tatuaggi', 'Ink'], braces: ['Bretelle', 'Braces'], leftArm: ['Braccio sx', 'Left arm'], rightArm: ['Braccio dx', 'Right arm'],
+  leftLeg: ['Gamba sx', 'Left leg'], rightLeg: ['Gamba dx', 'Right leg'], faceInk: ['Viso', 'Face'], neckInk: ['Collo', 'Neck'],
+  suit: ['Corpo intero', 'Full body'], bare: ['Anteprima a pelle scoperta', 'Preview with limbs exposed'],
   tBody: ['Aspettu', 'Look'], tHair: ['Capiḍḍi', 'Hair'], tHead: ['Testa', 'Head'], tClothes: ['Vistiti', 'Clothes'],
   sBody: ['Corporatura', 'Build'], sAge: ['Età', 'Age'], sSkin: ['Peḍḍi', 'Skin'], sEye: ['Occhi', 'Eyes'], sHair: ['Tagghi', 'Style'], sHairCol: ['Culuri', 'Colour'], sBeard: ['Vaibba', 'Beard'],
   sGlasses: ['Occhiali', 'Glasses'], sHat: ['Cappeḍḍu', 'Hat'], sHatCol: ['Culuri rû cappeḍḍu', 'Hat colour'], sTop: ['Magghia', 'Top'], sTopCol: ['Culuri râ magghia', 'Top colour'],
@@ -158,18 +162,18 @@ const CSS = `
 .gx-wait { padding: 18px 4px; text-align: center; font-weight: 700; font-size: calc(var(--u) * 15); }
 
 /* the driver: the person on a turntable over the blurred workshop, the two other sides faint beside */
-.gx-root.drv .gx-view::before { content: ''; position: absolute; left: calc(var(--pad-l) * -1); right: calc(var(--pad-r) * -1); top: 0; bottom: 0; background: rgba(32,22,28,.62); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
-.gx-root.drv .gx-info { justify-content: flex-end; bottom: calc(var(--u) * 10); }
-.gx-turn { position: absolute; left: 50%; bottom: 0; width: calc(var(--u) * 420); height: 100%; transform: translateX(-50%); touch-action: none; }
-.gx-turn canvas { position: absolute; image-rendering: pixelated; aspect-ratio: 1; }
-.gx-turn canvas.main { left: 50%; bottom: 0; height: 98%; transform: translateX(-50%); }
-.gx-turn canvas.side { bottom: 0; height: 66%; opacity: .6; }
-.gx-turn canvas.l { left: calc(var(--u) * 8); } .gx-turn canvas.r { right: calc(var(--u) * 8); }
-/* portrait (4:5, 9:16): the view is tall, so the person would grow past the panel; cap it at a landscape-like size (the main menu got the same fix) */
-@media (max-aspect-ratio: 1/1) { .gx-turn canvas.main { height: min(98%, calc(var(--u) * 250)); } .gx-turn canvas.side { height: min(66%, calc(var(--u) * 165)); } }
-.gx-turn::before { content: ''; position: absolute; left: 50%; bottom: calc(var(--u) * 1); width: calc(var(--u) * 158); height: calc(var(--u) * 24); transform: translateX(-50%); box-sizing: border-box; border: 2px solid #e8c64a; border-radius: 50%; background: #3b2c35; }
-.gx-turn button { position: absolute; bottom: calc(var(--u) * 14); width: calc(var(--u) * 36); height: calc(var(--u) * 36); border: 0; background: none; font-size: calc(var(--u) * 26); font-weight: 700; }
-.gx-turn button.l { left: calc(var(--u) * 99); } .gx-turn button.r { right: calc(var(--u) * 99); }
+/* The real rig stands on the shared WebGL canvas under this transparent viewport. */
+.gx-root.drv .gx-view::before { content:''; position:absolute; inset:0; background:radial-gradient(ellipse 45% 110% at 55% 58%, transparent 20%, #130c168c 95%),linear-gradient(115deg,#180e1988 35%,transparent 35%,transparent 68%,#180e1955 68%); pointer-events:none; }
+.gx-root.drv .gx-info { justify-content:flex-end; bottom:calc(var(--u)*10); }
+.gx-turn { position:absolute; inset:0 0 0 10%; touch-action:none; cursor:grab; }
+.gx-turn.grounded::before { content:''; position:absolute; bottom:3%; left:50%; transform:translateX(-50%); width:calc(var(--u)*116); height:8%; background:radial-gradient(ellipse,#0e09159c,transparent 69%); }
+.gx-turn:active { cursor:grabbing; }
+.gx-turn button { position:absolute; top:50%; transform:translateY(-50%); width:calc(var(--u)*40); height:calc(var(--u)*40); border-radius:50%; background:#ffffff12; border:1px solid #ffffff30; font-size:calc(var(--u)*26); line-height:1; }
+.gx-turn button.l { right:calc(50% + var(--u)*94); } .gx-turn button.r { left:calc(50% + var(--u)*94); }
+#pd-ui .gx-root.drv .gx-card.pic canvas { top:0; left:auto; right:0; transform:none; width:auto; height:100%; image-rendering:auto; border-radius:50%; }
+#pd-ui .gx-root.drv .gx-card.pic .l { max-width:59%; text-align:left; }
+#pd-ui .pd-screen .gx-root.drv .gx-band { background:#180f16; }
+.gx-root.drv .gx-what small { color:#ffd778; font-size:calc(var(--u)*13); }
 .gx-name { display: flex; flex-direction: column; gap: calc(var(--u) * 3); font-weight: 600; font-size: calc(var(--u) * 12); }
 .gx-name input { width: calc(var(--u) * 150); box-sizing: border-box; min-height: calc(var(--u) * 28); padding: 0 8px; border: 0; border-radius: calc(var(--u) * 4); outline: none; color: #fff; background: rgba(20,12,17,.75); box-shadow: inset 0 0 0 1px var(--ln); font: 700 calc(var(--u) * 14)/1 var(--pd-cond); }
 .gx-name input:focus { box-shadow: inset 0 0 0 1.5px var(--p); }
@@ -334,7 +338,7 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 #pd-ui .pd-screen .gx-root.side .gx-info { left: calc(var(--u) * 18); top: calc(var(--u) * 6); bottom: auto; width: calc(var(--u) * 252); justify-content: flex-start; gap: calc(var(--u) * 3); }
 #pd-ui .pd-screen .gx-root.side.drv .gx-info { top: auto; bottom: calc(var(--u) * 10); }
 #pd-ui .pd-screen .gx-root.side.drv.play .gx-info { top: calc(var(--u) * 6); bottom: auto; }   /* the fight's tabs: the stats where the Garage has them, no side views (the owner, 7 Dec 2026) */
-.gx-root.play .gx-turn canvas.side, .gx-root.play .gx-turn button { display: none; }
+.gx-root.play .gx-turn button { display: none; }
 .gx-root.side.drv .gx-view::before { left: 0; }   /* the column is beside the view, not under it */
 #pd-ui .pd-screen .gx-root.side .gx-info h2 { font: 400 calc(var(--u) * 20)/1.05 var(--pd-race); }
 #pd-ui .pd-screen .gx-root.side .gx-info > .gx-what > p { font-weight: 600; font-size: calc(var(--u) * 12); line-height: 1.15; }
@@ -533,14 +537,13 @@ const lockedBy = id => { const from = (TREE[id] || [])[2];   // (a vehicle with 
 // the driver's sections, by tab: [id, name, kind, field]
 const DRAIL = {
   body: [['build', 'sBody', 'build'], ['skin', 'sSkin', 'col', 'skin'], ['eye', 'sEye', 'col', 'eye']],
+  ink: [['suit', 'suit', 'suit'], ...tattoos.map(k => [k, k, 'pic', k])],
   hair: [['hair', 'sHair', 'pic', 'hair'], ['hairCol', 'sHairCol', 'col', 'hairCol'], ['beard', 'sBeard', 'pic', 'beard']],
   head: [['glasses', 'sGlasses', 'pic', 'glasses'], ['hat', 'sHat', 'pic', 'hat'], ['hatCol', 'sHatCol', 'col', 'hatCol'], ['extra', 'sExtra', 'extra']],
   mossi: [['m0', 'tMossi', 'moves']],
   mastria: [['kmanu', 'tMastria', 'tree']],   // the skill tree (src/sciarra/skills.js): the sections are its four branches   // the Sciarra moves (src/sciarra/mossi.js): the sections are the four slots, m0 to m3 (paintBand)
   clothes: [['top', 'sTop', 'pic', 'top'], ['topCol', 'sTopCol', 'col', 'topCol'], ['bottom', 'sBottom', 'pic', 'bottom'], ['botCol', 'sBotCol', 'col', 'botCol'], ['shoes', 'sShoes', 'pic', 'shoes'], ['shoeCol', 'sShoeCol', 'col', 'shoeCol'], ['extra', 'sExtra', 'extra']],
 };
-const FACES = ['front', 'left', 'back', 'right'];   // 'right' is 'left' mirrored
-
 // ---- the first-run screens: five choices, one screen each (name, driver, vehicle, radio, online), a choice needed on every one ----
 const OB_KEY = 'palermoDrive.onboard.v1';
 export const onboardDone = () => { try { return localStorage.getItem(OB_KEY) === '1'; } catch (e) { return true; } };
@@ -565,15 +568,17 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   let wantDriver = false, fromMenu = false, wantOb = null, ob = null;   // ob: the first-run screens, while they run
   const Q = new URLSearchParams(location.search);   // test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon
   let step = 1, sel = garage.type, group = 'stile', cat = 'paint', pending = null, hv = null, popT = 0, entered = false, statFocus = null, lastAuto = null;
-  const D = { klook: null, mlook: null, mlookAt: '', dc: null, M: null, spec: null, tab: 'body', rail: 'build', face: 0, ver: 0, idle: null, thumbs: new Map() };   // the driver screen: the composer (loaded on first use), its manifest, the options being edited
+  const D = { klook: null, mlook: null, mlookAt: '', dc: null, M: null, spec: null, tab: 'body', rail: 'build', face: 0, ver: 0 };   // the driver screen: the composer (loaded on first use), its manifest, the options being edited
   const li = () => getLang() === 'it' ? 0 : 1;
   const tr = k => S[k][li()];
+  const inkLabels = {none:'Nessuno', anchor:'Ancora', heart:'Cuore', bolt:'Fulmine', star:'Stella', skull:'Teschio', tribal:'Tribale'};
+  const driverLabel = o => D.tab === 'ink' && !li() && inkLabels[o.id] || o.name[li()];
   const nm = o => li() === 0 ? o.name_it : o.name_en;
   const baseName = v => nm(v);
   const shortName = v => (SHORT[v.id] ? SHORT[v.id][li()] : nm(v));
 
   root.innerHTML = '<div class="gx-top"><button data-nav data-gx="back" type="button"><i class="pdk" data-k="B"></i><span>‹</span></button><h2 class="gx-title"></h2><div class="gx-tabs"></div><div class="gx-cash"></div></div>'
-    + '<div class="gx-view"><div class="gx-turn" hidden><canvas class="side l" width="64" height="64"></canvas><canvas class="main" width="64" height="64"></canvas><canvas class="side r" width="64" height="64"></canvas><button class="l" data-nav data-gx="turn:-1" type="button">‹</button><button class="r" data-nav data-gx="turn:1" type="button">›</button></div>'
+    + '<div class="gx-view"><div class="gx-turn" hidden><button class="l" data-nav data-gx="turn:-1" type="button">‹</button><button class="r" data-nav data-gx="turn:1" type="button">›</button></div>'
     + '<div class="gx-info"><div class="gx-what"></div><div class="gx-name" hidden><label for="gx-name-in"></label><input id="gx-name-in" type="text" maxlength="16" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done"></div></div><div class="gx-side"><div class="gx-sx"></div><div class="gx-pay"></div><span class="gx-hint gx-drag"></span></div></div>'
     + '<div class="gx-band"></div><div class="gx-ob" hidden></div><i class="gx-uprobe" aria-hidden="true"></i><i class="gx-rprobe" aria-hidden="true"></i>';
   const $ = q => root.querySelector(q);
@@ -739,7 +744,11 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   // what is on: the fitted part
   const fitted = pid => garage.partsOf(sel)[pid];
   const catName = c => (c === 'paint' ? tr('livery') : nm(partById(c)));
-  const drvRail = () => DRAIL[D.tab].filter(r => r[0] !== 'hatCol' || (D.spec && (D.spec.hat === 'coppola' || D.spec.hat === 'cap')));
+  const drvRail = () => DRAIL[D.tab].filter(([field]) => {
+    if (field === 'hatCol') return ['coppola','cap'].includes(D.spec?.hat);
+    if (field === 'topCol') return !['sugo','metal','bomber'].includes(D.spec?.top);
+    return true;
+  });
   function paintInfo() {   // what is being looked at, and the one thing to do with it
     let what = '', pay = '';
     if (ob) what = step === 3 ? `<h2>${esc(tr('obWho'))}</h2>` : `<h2>${esc(tr('obRide'))}</h2>${ob.gift ? `<p>${esc(tr('obGiftNote'))}</p>` : ''}<p>${esc(tr('obMore'))}</p>`;
@@ -770,9 +779,10 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
         what = `<h2>${esc(mossi.moveName(id, li()))}</h2><div class="gx-sbox">${mine ? pb : pb.replace(/<button class="gx-sline"[\s\S]*$/, '') + `<button class="gx-sline" data-nav data-gx="statnext" type="button"><span><b>${esc(mossi.moveName(id, li()))}:</b> ${esc(mossi.DESC[id][li()])} <em>${cost}.</em></span></button>`}</div>`;
       }
     } else {
-      const r = drvRail().find(x => x[0] === D.rail), o = r && r[2] === 'pic' && D.M && D.spec && D.M.options[r[3]].find(x => x.id === D.spec[r[3]]);
-      what = `<h2>${esc(o ? o.name[li()] : r ? tr(r[1]) : '')}</h2>`;
+      const r = drvRail().find(x => x[0] === D.rail), o = r && r[2] === 'pic' && D.M && D.spec && wardrobe[r[3]].find(x => x.id === D.spec[r[3]]);
+      what = `<h2>${esc(o ? driverLabel(o) : r ? tr(r[1]) : '')}</h2>`;
     }
+    if (step === 3 && D.tab === 'ink' && /Arm|Leg|suit/.test(D.rail)) what += '<small>' + tr('bare') + '</small>';
     const left = Math.ceil(garage.saleLeft());
     if (left && !ob && step !== 3) what = `<p class="gx-sale">${esc(tr('sale'))} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</p>` + what;
     elWhat.innerHTML = what; elPay.innerHTML = pay;
@@ -835,8 +845,8 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     } else pending = { k: 'part', part, id };
     hv = null; paintAll(); showPreview();
   }
-  const DTABS = [['body', 'tBody'], ['hair', 'tHair'], ['head', 'tHead'], ['clothes', 'tClothes'], ['mossi', 'tMossi'], ['mastria', 'tMastria']];   // Mossi: the owner's pick, 6 Dec 2026 (not in the first-run screens)
-  const OB_DTABS = DTABS.filter(t => t[0] !== 'mossi' && t[0] !== 'mastria');
+  const DTABS = [['body', 'tBody'], ['hair', 'tHair'], ['head', 'tHead'], ['clothes', 'tClothes'], ['ink', 'tInk'], ['mossi', 'tMossi'], ['mastria', 'tMastria']];   // Mossi: the owner's pick, 6 Dec 2026 (not in the first-run screens)
+  const OB_DTABS = DTABS.filter(t => t[0] !== 'ink' && t[0] !== 'mossi' && t[0] !== 'mastria');
   const railBtns = (list, extra = '') => { const pk = k => (root.classList.contains('side') && !ob ? `<i class="pdk gx-pk" data-k="${k}"></i>` : ''); return `<div class="gx-rail">${pk('LT')}${list.map(([id, label, on]) => `<button data-nav data-gx="rail:${id}" aria-pressed="${on}" type="button">${esc(label)}</button>`).join('')}${pk('RT')}${extra}</div>`; };
   // all the driver's sections in one rail (the top bar is taken by the steps)
   function paintRide() {   // the vehicle step: its colour, and one part as a present
@@ -885,7 +895,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   const moveIn = (dx, dy = 0) => { slideIn(elBand.children, dx, dy, 40); slideIn(elInfo.children, dx, dy); slideIn(elOb.children, dx, dy, 40); if (step === 3) slideIn([elTurn], 0, 14); };
   function obShow(i) {
     const dir = Math.sign(i - ob.i), old = !elOb.hidden && elOb.childElementCount ? goingOut(elOb) : null;
-    ob.i = i; privacy = false; pending = null; hv = null; D.ver++;
+    ob.i = i; privacy = false; pending = null; hv = null;
     const id = OB_STEPS[i];
     if (id === 'online') ob.chosen.online = true;   // the switch always shows a choice, so reaching the step is enough to go on
     sel = garage.type; cat = 'paint';
@@ -1067,38 +1077,48 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   // ---- the driver screen: one section at a time; every click edits the spec, then the pictures are composed again (src/garage/driver-compose.js)
   function paintDriver() {
     if (!D.M || !D.spec) return `<div class="gx-wait">${esc(tr('loading'))}</div>`;
-    const sp = D.spec, O = D.M.options, r = drvRail().find(x => x[0] === D.rail) || drvRail()[0], [, , kind, field] = r;
+    const sp = D.spec, O = wardrobe, r = drvRail().find(x => x[0] === D.rail) || drvRail()[0], [, , kind, field] = r;
     const card = (key, label, on) => `<button class="gx-card" data-nav data-gx="${key}" aria-pressed="${on}" type="button"><span>${esc(label)}</span></button>`;
     // Aspettu: each tile shows the person with that body or age, like the other picture cards
-    const bcard = (f, id, label, on) => `<button class="gx-card pic" data-nav data-gx="dsp:${f}:${id}" data-thumb="${f}:${id}" aria-pressed="${on}" type="button"><canvas width="64" height="64"></canvas><span class="l">${esc(label)}</span></button>`;
+    const bcard = (f, id, label, on) => `<button class="gx-card pic" data-nav data-gx="dsp:${f}:${id}" data-thumb="${f}:${id}" aria-pressed="${on}" type="button"><canvas width="112" height="112"></canvas><span class="l">${esc(label)}</span></button>`;
     if (kind === 'build') return `<div class="gx-grid">${bcard('body', 'male', tr('man'), sp.body === 'male')}${bcard('body', 'female', tr('woman'), sp.body === 'female')}${bcard('old', 'young', tr('young'), !sp.old)}${bcard('old', 'old', tr('older'), sp.old)}</div>`;
-    if (kind === 'extra') { const fx = D.tab === 'head' ? ['earring'] : ['scarf', 'chain', 'tattoo', ...(/^(long|longpolo)$/.test(sp.top) ? ['leather'] : [])]; return `<div class="gx-grid">${fx.map(f => card('dtg:' + f, tr(f), !!sp[f])).join('')}</div>`; }
+    if (kind === 'suit') return '<div class="gx-grid">' + Object.entries(suits).map(([id, patch]) =>
+      bcard('suit', id, id === 'Clear' && !li() ? 'Nessuno' : id, Object.keys(patch).every(f => patch[f] === sp[f]))).join('') + '</div>';
+    if (kind === 'extra') { const fx = D.tab === 'head' ? ['earring'] : ['braces', 'scarf', 'chain', 'tattoo', ...(/^(long|longpolo)$/.test(sp.top) ? ['leather'] : [])]; return `<div class="gx-grid">${fx.map(f => card('dtg:' + f, tr(f), !!sp[f])).join('')}</div>`; }
     if (kind === 'col') {
       const list = field === 'skin' ? O.skin : field === 'eye' ? O.eye : field === 'hairCol' ? O.hairCol : O.cloth, cur = list.find(o => o.id === sp[field]);
       return `<div class="gx-sec"><span class="gx-sn">${esc(tr(r[1]))}<small data-def="${esc(cur ? cur.name[li()] : '')}">${esc(cur ? cur.name[li()] : '')}</small></span><div class="gx-chips">${list.map(o => `<button class="gx-chip" data-nav data-gx="dsp:${field}:${o.id}" data-name="${esc(o.name[li()])}" aria-pressed="${sp[field] === o.id}" aria-label="${esc(o.name[li()])}" style="--sw:${esc(o.sw)}" type="button"></button>`).join('')}</div></div>`;
     }
     const list = O[field].filter(o => !o.bodies || o.bodies.includes(sp.body));
-    return `<div class="gx-grid">${list.map(o => `<button class="gx-card pic${field === 'top' || field === 'bottom' || field === 'shoes' ? '' : ' face'}" data-nav data-gx="dsp:${field}:${o.id}" data-thumb="${field}:${o.id}" aria-pressed="${sp[field] === o.id}" type="button"><canvas width="64" height="64"></canvas><span class="l">${esc(o.name[li()])}</span></button>`).join('')}</div>`;
+    return `<div class="gx-grid">${list.map(o => `<button class="gx-card pic${field === 'top' || field === 'bottom' || field === 'shoes' ? '' : ' face'}" data-nav data-gx="dsp:${field}:${o.id}" data-thumb="${field}:${o.id}" aria-pressed="${sp[field] === o.id}" type="button"><canvas width="112" height="112"></canvas><span class="l">${esc(driverLabel(o))}</span></button>`).join('')}</div>`;
   }
-  function put(cv, f, mirror) {   // one 64 pixel frame onto a canvas
-    const g = cv.getContext('2d'), im = g.createImageData(64, 64);
-    if (!mirror) im.data.set(f); else for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const i = (y * 64 + x) * 4, o = (y * 64 + 63 - x) * 4; im.data.set(f.subarray(o, o + 4), i); }
-    g.putImageData(im, 0, 0);
+  function withChoice(field, id) {
+    if (field === 'suit') return cleanLook({ ...D.spec, ...suits[id] });
+    return cleanLook({ ...D.spec, [field]: field === 'old' ? id === 'old' : id });
   }
-  // each choice with a picture: the person as they would look with it (composed one after the other, kept for the next visit)
-  async function paintThumbs() {
-    const key = elBand.dataset.key;
-    for (const b of [...elBand.querySelectorAll('[data-thumb]')]) {
-      const [field, id] = b.dataset.thumb.split(':'), sp = D.dc.cleanSpec({ ...D.spec, [field]: field === 'old' ? id === 'old' : id }), k = JSON.stringify(sp);
-      let f = D.thumbs.get(k);
-      if (!f) { try { f = await D.dc.portrait(sp); } catch (e) { continue; } if (D.thumbs.size > 120) D.thumbs.clear(); D.thumbs.set(k, f); }
-      if (step !== 3 || elBand.dataset.key !== key) return;
-      if (b.isConnected) put(b.firstChild, f);
+  // Tattoos stay under clothes in the game. Only expose the limb in the fitting room.
+  function fittingLook(sp, field) {
+    if (D.tab !== 'ink') return sp;
+    const strip = field === 'suit' || field.endsWith('Arm'), shorts = field === 'suit' || field.endsWith('Leg');
+    return cleanLook({ ...sp, ...(strip ? {top:'sleeveless', leather:false} : {}), ...(shorts ? {bottom:'shorts'} : {}) });
+  }
+  // Reuse finished tiles across repaints. At most one new rig is rendered per frame.
+  function paintThumbs() {
+    const queue = scene.fitting.queue;
+    queue.length = 0;
+    for (const button of elBand.querySelectorAll('[data-thumb]')) {
+      const [field, id] = button.dataset.thumb.split(':');
+      const spec = fittingLook(withChoice(field, id), field), key = field + JSON.stringify(spec);
+      const canvas = button.firstChild, cached = scene.fitting.cache.get(key);
+      if (cached) canvas.getContext('2d').drawImage(cached, 0, 0);
+      else {
+        const job = { spec, field, canvas, key };
+        if (button.matches('[aria-pressed=true]')) queue.unshift(job);
+        else queue.push(job);
+      }
     }
   }
-  // Try on a look without touching the networked driver or the saved outfit.
-  // Only compose the standing frames once focus settles, never during a fling.
-  let trialIdle = null, trying = null, trialTimer;
+  let trialLook = null, trying = null, trialTimer;
   function tryOn(button) {
     if (button === trying) return;
     clearTimeout(trialTimer);
@@ -1109,43 +1129,53 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     }
     trying?.classList.remove('gx-trying');
     trying = null;
-    if (trialIdle) { trialIdle = null; drawPortrait(); }
+    if (trialLook) { trialLook = null; drawPortrait(); }
     if (!button || step !== 3 || ob || !D.spec) return;
     const [kind, field, id] = button.dataset.gx.split(':');
     if (kind !== 'dsp' && kind !== 'dtg') return;
     if (kind === 'dsp' && button.getAttribute('aria-pressed') === 'true') return;
     trying = button;
     button.classList.add('gx-trying');
-    trialTimer = setTimeout(async () => {
-      const spec = { ...D.spec, [field]: kind === 'dtg' ? !D.spec[field] : field === 'old' ? id === 'old' : id };
+    trialTimer = setTimeout(() => {
+      const spec = kind === 'dtg' ? cleanLook({ ...D.spec, [field]: !D.spec[field] }) : withChoice(field, id);
       try {
-        const {idle} = await D.dc.compose(spec, {includeSeat:false});
         if (trying !== button || !button.isConnected || !entered) return;
         if (title && button.classList.contains('pic')) {
           title.dataset.equipped = title.textContent;
           title.textContent = button.textContent.trim();
         }
-        trialIdle = idle;
+        trialLook = spec;
         drawPortrait();
       } catch { if (trying === button) tryOn(null); }
     }, 85);
   }
-  function drawPortrait() {   // the standing person big in the middle, the sides before and after it faint beside
-    const idle = trialIdle || D.idle;
-    if (!idle) return;
-    const cv = elTurn.querySelectorAll('canvas');
-    [-1, 0, 1].forEach((d, k) => { const face = FACES[(D.face + d + 4) % 4]; put(cv[k], idle[face === 'right' ? 'left' : face], face === 'right'); });
+  function drawPortrait() {
+    if (step !== 3 || !D.spec) return;
+    const id = (D.mlookAt === D.rail && D.mlook) || mossi.loadout()[mslot()];
+    const move = D.tab === 'mossi' ? (id === 'arriviessa' ? 'backhand' : MOVES[id]?.kind) : null;
+    elTurn.classList.toggle('grounded', ['build','skin','top','topCol','extra','suit'].includes(D.rail) || D.tab === 'mossi' || D.tab === 'mastria');
+    scene.fitting.show(fittingLook(trialLook || D.spec, D.rail), elTurn, D.rail, D.face, D.tab === 'mossi' || D.tab === 'mastria', move);
   }
-  const turn = d => { D.face = (D.face + d + 4) % 4; drawPortrait(); };
+  const turn = d => { D.face += d * Math.PI / 4; drawPortrait(); };
   let drag = null;
-  elTurn.addEventListener('pointerdown', e => { if (e.target.tagName !== 'BUTTON') drag = e.clientX; });
-  elTurn.addEventListener('pointermove', e => { if (drag === null) return; const dx = e.clientX - drag; if (Math.abs(dx) > 40) { turn(dx > 0 ? -1 : 1); drag = e.clientX; } });
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) elTurn.addEventListener(ev, () => { drag = null; });
+  elTurn.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    drag = e.clientX;
+    elTurn.setPointerCapture(e.pointerId);
+  });
+  elTurn.addEventListener('pointermove', e => {
+    if (drag === null) return;
+    D.face += (e.clientX - drag) * .018;
+    drag = e.clientX;
+    scene.fitting.rotate(D.face);
+  });
+  elTurn.addEventListener('lostpointercapture', () => { drag = null; });
   async function composeDriver() {
+    // Changing tabs must not cancel a pending save. Only a newer look supersedes it.
     const my = ++D.ver;
     try {
       const out = await D.dc.compose(D.spec); if (my !== D.ver) return;
-      D.idle = out.idle; D.spec = out.spec; driver.set(out.sit, out.spec, out.idle); drawPortrait();
+      driver.set(out.sit, D.spec, out.idle); if (entered && step === 3) drawPortrait();
     } catch (e) { console.warn('driver compose failed', e); }
   }
   async function toDriver() {
@@ -1153,17 +1183,15 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     try {
       if (!D.M) { D.dc = await import('./driver-compose.js'); D.M = await D.dc.loadManifest(); }
       if (step !== 3) return;
-      if (!D.spec) D.spec = D.dc.cleanSpec(driver.spec() || (Q.get('gdrv') === 'rnd' ? D.dc.randomSpec() : D.dc.defaultSpec()));
+      if (!D.spec) D.spec = cleanLook(driver.spec() || (Q.get('gdrv') === 'rnd' ? D.dc.randomSpec() : D.dc.defaultSpec()));
       paintAll(); if (!D.shown) moveIn(0, 12); D.shown = true; await composeDriver();
     } catch (e) { console.warn('driver screen failed', e); }
   }
   function setDrv(field, id) {
     if (!D.spec) return;
-    const sp = { ...D.spec };
-    if (field === 'old') sp.old = id === 'old'; else sp[field] = id;
-    D.spec = D.dc.cleanSpec(sp); obChose('driver'); paintAll(); composeDriver();
+    D.spec = withChoice(field, id); obChose('driver'); paintAll(); composeDriver();
   }
-  function toggleDrv(fx) { if (!D.spec) return; obChose('driver'); D.spec = D.dc.cleanSpec({ ...D.spec, [fx]: !D.spec[fx] }); paintAll(); composeDriver(); }
+  function toggleDrv(fx) { if (!D.spec) return; obChose('driver'); D.spec = cleanLook({ ...D.spec, [fx]: !D.spec[fx] }); paintAll(); composeDriver(); }
   // The trees do not move (the owner, 9 Dec 2026): a tree that is wider or taller than the room it has is drawn smaller to fit (CSS scale, so a keyframe animation of the
   // band's transform does not undo it), never scrolled; its box takes no scrolling or dragging (.gx-still). The finishes' row of a part tree may still scroll along its own line.
   function fitTrees() {
@@ -1206,12 +1234,12 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
       if (k < 0.995) { t.style.transformOrigin = '0 0'; t.style.scale = String(k); }
     }
   }
-  function randomDrv() { if (!D.dc || !D.M) return; obChose('driver'); D.spec = D.dc.randomSpec(); paintAll(); composeDriver(); }
+  function randomDrv() { if (!D.dc || !D.M) return; obChose('driver'); D.spec = cleanLook(D.dc.randomSpec()); paintAll(); composeDriver(); }
   function paintAll() {
     tryOn(null);
     keep(() => {
       root.classList.toggle('drv', step === 3); root.classList.toggle('side', !ob && (step === 1 || step === 2 || step === 3)); root.dataset.step = step; elTurn.hidden = step !== 3;
-      paintTop(); paintBand(); fitTrees(); paintInfo(); if (step === 3) drawPortrait();
+      paintTop(); paintBand(); fitTrees(); paintInfo(); if (step === 3) drawPortrait(); else scene.fitting.close();
       if (ob) paintOb(); else { elOb.hidden = true; elOb.dataset.step = ''; }
     });
   }
@@ -1230,7 +1258,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   const firstEl = () => (ob ? elOb.querySelector('input, [data-gx]') || elBand.querySelector('[aria-pressed=true], [data-gx]') : step === 1 ? (root.classList.contains('side') ? byKey('tab:mezzi') : byKey('base:' + sel)) : step === 2 ? byKey('tab:' + group) : byKey('dtab:' + D.tab));
   function focusFirst() { firstEl()?.focus({ preventScroll: true }); }
   function toStep(n) {
-    step = n; pending = null; hv = null; armed = null; D.ver++;
+    step = n; pending = null; hv = null; armed = null;
     if (n === 1) sel = garage.type;
     if (n === 2) { if (garage.ownsVehicle(sel)) garage.setVehicle(sel); else sel = garage.type; if (!groupsOf(sel).some(g => g[0] === group)) group = 'stile'; if (!catsOf(group, sel).includes(cat)) cat = catsOf(group, sel)[0]; }
     // the band crossfades (the old cards leave on the same clock as the new ones arrive), so it is never empty between two sections
@@ -1428,7 +1456,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     else if (k === 'tab') { if (b.matches(':focus-visible') || document.querySelector('.pd-kb')) setGroup(a); }
     else if (k === 'rail') { if (!ob && document.querySelector('.pd-kb')) { if (step === 2) setCat(a); else setRail(a); } }
     else if (k === 'dtab') setDtab(a);
-    else if (k === 'mv') { if (document.querySelector('.pd-kb')) { D.mlook = a; D.mlookAt = D.rail; keep(paintInfo); } }
+    else if (k === 'mv') { if (document.querySelector('.pd-kb')) { D.mlook = a; D.mlookAt = D.rail; keep(paintInfo); drawPortrait(); } }
     else if (k === 'sk') { if (document.querySelector('.pd-kb')) { D.klook = a; keep(paintInfo); } }
     else if (k === 'stat' || k === 'statnext') { /* the stat names only explain */ }
     else if (k === 'pow') {   // keys and pad: as a node, the power under the focus is looked at, and one not owned is up for sale

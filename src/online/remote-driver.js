@@ -1,4 +1,4 @@
-// Remote avatars reuse the local rig, with their existing seven-byte look.
+// Remote avatars reuse the local rig, including optional per-limb ink.
 // The packet indices are the original wardrobe options, *before* lab extras.
 import { Sphere,Vector3 } from 'three';
 import { createCharacter3D } from '../player/character3d.js';

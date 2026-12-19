@@ -544,7 +544,12 @@ function canEnterOwnVehicle() {
 function safeExitPoint(rolling = false) {   // rolling: the vehicle goes on at speed, so not out of its nose (it would run the walker down); the sides, then behind
   const dims = vehicle.getDimensions(), s = Math.sin(car.th), c = Math.cos(car.th), w = dims.width * 0.5 + FOOT_RADIUS + 0.3, l = dims.length * 0.5 + FOOT_RADIUS + 0.3;
   const fwd = car.vx * s + car.vz * c;
-  for (const [side, forward] of rolling ? [[w, 0], [-w, 0], [0, fwd > 0 ? -l : l]] : [[w, 0], [-w, 0], [0, -l], [0, l]]) {
+  const door = avatar?.doorZ() || 0;
+  const candidates = [[w,door],[-w,door]];
+  if (Math.abs(door) > .4) candidates.push([w,0],[-w,0]);
+  if (rolling) candidates.push([0,fwd > 0 ? -l : l]);
+  else candidates.push([0,-l],[0,l]);
+  for (const [side, forward] of candidates) {
     const x = car.x + c * side + s * forward, z = car.z - s * side + c * forward;
     const bounds = hooks.bounds || D.bounds;
     if (x < bounds[0] || x > bounds[2] || z < bounds[1] || z > bounds[3]) continue;
@@ -1086,7 +1091,7 @@ let hudTimer = 0, hudSpd = -1, hudUnit = '', hudStreet = '', hudLand = '', hudGo
 function updateHud(dt) {
   cleanupAbandonedVehicles();
   updateFootButton();
-  if (car.wings && !onFoot && !flightHintShown && game.state === 'play' && document.documentElement.classList.contains('pd-gp')) {
+  if (car.wings && !car.flightLocked && !onFoot && !flightHintShown && game.state === 'play' && document.documentElement.classList.contains('pd-gp')) {
     flightHintShown = true;
     document.getElementById('keyhint')?.remove();
     const el = document.createElement('div');

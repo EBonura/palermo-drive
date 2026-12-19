@@ -1,3 +1,4 @@
+import { WALKER_KNOCK, liftWalker, carryWalker } from '../core/impact.js';
 import { setCrest } from '../walls/clearance.js';
 // The rave in the woods of Monte Pellegrino (the clearing of src/events/rave-ground.js, the site in src/events/event-places.js RAVE): a round slab of a dance floor you drive onto along a gravel track
 // through the pines, a stage with two speaker stacks and a DJ booth on the far side of it, six coloured searchlight beams and two flashing floor discs that follow the beat, a ring
@@ -262,9 +263,9 @@ export function createRave(env) {
       out.x = c.x; out.z = c.z; out.y = c.y; out.th = c.spin; return;
     }
     if (c.daze > 0) { c.daze -= dt; out.x = c.x; out.z = c.z; out.y = groundY(c.x, c.z) + LIFT; out.th = c.spin; return; }
-    if (sp > 2.2 && d < 4) for (const o of [-1, 0, 1]) {   // hit by the nose, the middle or the tail of a moving lapa (the street crowd's three circles, src/streetlife/pedestrians.js)
+    if (sp > WALKER_KNOCK && d < 4) for (const o of [-1, 0, 1]) {   // hit by the nose, the middle or the tail of a moving lapa (the street crowd's three circles, src/streetlife/pedestrians.js)
       const px = c.x - (car.x + Math.sin(car.th) * o), pz = c.z - (car.z + Math.cos(car.th) * o), pd = Math.hypot(px, pz);
-      if (pd < KNOCK_R) { c.fly = 1; c.vy = clamp(4.5 + sp * 0.55, 5.5, 11); c.vx = (car.vx || 0) * 0.9 + px / (pd || 1) * 3; c.vz = (car.vz || 0) * 0.9 + pz / (pd || 1) * 3; c.y = groundY(c.x, c.z) + LIFT; c.spin = out.th || 0; return dance(c, out, bt); }
+      if (pd < KNOCK_R) { c.fly = 1; c.vy = liftWalker(sp); c.vx = (car.vx || 0) * carryWalker(sp) + px / (pd || 1) * 2; c.vz = (car.vz || 0) * carryWalker(sp) + pz / (pd || 1) * 2; c.y = groundY(c.x, c.z) + LIFT; c.spin = out.th || 0; return dance(c, out, bt); }
     }
     // where the dancer wants to be: home, or pushed away from a lapa that is near and moving (not further than ROOM from home)
     let tx = c.hx, tz = c.hz;

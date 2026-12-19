@@ -54,6 +54,7 @@ export const MOVES = {
   boccia: { it: 'Boccia', en: 'Pile-on', style: 'manu', cost: 2, dmg: 3, hits: 3, target: 'one', kind: 'slap', pile: true },
   vuciata: { it: 'Vuciata', en: 'Shout', style: 'vuci', cost: 1, dmg: 4, drain: 1, target: 'one', kind: 'shout' },
   timpuluni: { it: 'Timpuluni', en: 'Big slap', style: 'manu', cost: 2, dmg: 8, target: 'one', kind: 'slap', big: true },
+  tistata: { it: 'Tistata', en: 'Headbutt', style: 'testa', cost: 2, dmg: 11, push: 3, target: 'one', kind: 'headbutt', big: true },
   tappina: { it: 'Cuipp’i tappina', en: 'Cuipp’i tappina', style: 'testa', cost: 2, dmg: 5.5, hits: 2, target: 'one', kind: 'slipper' },
 };
 
@@ -82,7 +83,7 @@ TYPES.rivale = {
 };
 export const PLAYER = { style: 'cori', pac: 40, atb: 5, moves: ['buaffa', 'timpulata', 'taliata', 'sfuttuta'] };
 // every move the player can equip (four at a time)
-export const POOL = ['buaffa', 'arriviessa', 'scuppuluni', 'timpulata', 'timpesta', 'finta', 'taliata', 'abbanniata', 'sfuttuta', 'rifiatu', 'quasiatta', 'unghiu', 'pignatello', 'tubbiciantu', 'tappina'];   // (new moves go at the end: an online fight sends a move as its place in this list)   // (no Clacsonata: the owner took it out, 7 Dec 2026)
+export const POOL = ['buaffa', 'arriviessa', 'scuppuluni', 'timpulata', 'timpesta', 'finta', 'taliata', 'abbanniata', 'sfuttuta', 'rifiatu', 'quasiatta', 'unghiu', 'pignatello', 'tubbiciantu', 'tappina', 'tistata'];   // (new moves go at the end: an online fight sends a move as its place in this list)   // (no Clacsonata: the owner took it out, 7 Dec 2026)
 
 // blessed: the Santuzza's miracle is on (src/jobs/job-festino.js, the owner's pick 6 Dec 2026): BLESS_PAC more Pacienza and the Sciatu full from the start
 export const BLESS_PAC = 10;
@@ -138,7 +139,7 @@ export const HIT = 2;
 const DUEL_HIT = {
   buaffa: 8, arriviessa: 17, timpulata: 15, scuppuluni: 5, timpesta: 10,
   taliata: 4, abbanniata: 13, sfuttuta: 15, quasiatta: 12, finta: 14,
-  unghiu: 26, pignatello: 20, tubbiciantu: 31, tappina: 8,
+  unghiu: 26, pignatello: 20, tubbiciantu: 31, tappina: 8, tistata: 15,
 };
 export function damage(moveId, atk, def) {
   const mv = MOVES[moveId], pvp = !!def.remote;

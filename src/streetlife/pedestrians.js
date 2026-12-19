@@ -1,3 +1,4 @@
+import { WALKER_KNOCK, liftWalker, carryWalker, tumbleAngle } from '../core/impact.js';
 import { streetNow } from '../online/street-clock.js';
 import { streetId, passengerId, roll, PITCH, streetScanner, launchTicks, sampleWalk, walkPath } from './street-walks.js';
 import { walkerGrid } from './walker-grid.js';
@@ -1601,7 +1602,7 @@ export function createPedestrians(env) {
     if (cell(nx, nz)) { X[i] = nx; Z[i] = nz; } else { VX[i] *= -0.2; VZ[i] *= -0.2; }
     VY[i] -= 12 * dti; HOP[i] += VY[i] * dti;
     const k = Math.exp(-0.8 * dti); VX[i] *= k; VZ[i] *= k;
-    ROLL[i] = RD[i] * Math.PI * (0.5 + 2 * Math.max(1, Math.round(1 + 1.5 * TFLY[i]))) * Math.min(1, TMR[i] / Math.max(0.2, TFLY[i]));   // whole turns, ending on the side (LIE)
+    ROLL[i] = RD[i] * tumbleAngle(TFLY[i]) * Math.min(1, TMR[i] / Math.max(0.2, TFLY[i]));   // whole turns, ending on the side (LIE)
     if (HOP[i] <= 0) {
       HOP[i] = 0;
       if (SLAPPED[i] && VY[i] < -2) boing(-VY[i] / 8);
@@ -1618,7 +1619,7 @@ export function createPedestrians(env) {
     b.tmr += dt; const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt;
     if (flyOk(nx, nz)) { b.x = nx; b.z = nz; } else { b.vx *= -0.2; b.vz *= -0.2; }
     b.vy -= 12 * dt; b.hop += b.vy * dt; const kk = Math.exp(-0.8 * dt); b.vx *= kk; b.vz *= kk;
-    b.roll = b.rd * Math.PI * (0.5 + 2 * Math.max(1, Math.round(1 + 1.5 * b.tf))) * Math.min(1, b.tmr / Math.max(0.2, b.tf));
+    b.roll = b.rd * tumbleAngle(b.tf) * Math.min(1, b.tmr / Math.max(0.2, b.tf));
     if (b.hop <= 0) {
       b.hop = 0; b.water = waterAt(b.x, b.z); if (!b.water) b.y = groundY(b.x, b.z) + (raisedMask(b.x, b.z) ? CURB : 0);
       if (b.water) splash(b.x, b.z, b.vy < -2 ? 1.6 : 1.2);
@@ -1681,11 +1682,11 @@ export function createPedestrians(env) {
     if (!punch) sfx('bonk', 1);   // the slap has its own sounds (src/main.js)
     ST[i] = FLY; TMR[i] = 0; env.shout?.(X[i], Y[i] + 1.9, Z[i], Math.random() < 0.4 ? FLEW : undefined, follow(i));
     // launched like a yeeted car (src/traffic/traffic.js): high, far and spinning, scaled by the lapa's speed
-    const sp = Math.min(hyp2(car.vx, car.vz), 22);
-    const vy = punch ? rand(7.8, 8.8) : Math.min(12.5, Math.max(5.5, 4.5 + sp * 0.55));
+    const sp = hyp2(car.vx, car.vz), carry = carryWalker(sp);
+    const vy = punch ? rand(7.8, 8.8) : liftWalker(sp);
     const reach = punch ? rand(5.5, 7) : 3;   // a slap sends them off in a big silly arc
     if (punch) { const a = Math.atan2(nx, nz) + rand(0.55, 1.05); nx = Math.sin(a); nz = Math.cos(a); }   // the way the hand is going: off to the left of straight ahead, where the camera sees them turn
-    VX[i] = punch ? nx * reach : car.vx * 0.9 + nx * 3; VZ[i] = punch ? nz * reach : car.vz * 0.9 + nz * 3; VY[i] = vy; TFLY[i] = 2 * vy / 12;
+    VX[i] = punch ? nx * reach : car.vx * carry + nx * 2; VZ[i] = punch ? nz * reach : car.vz * carry + nz * 2; VY[i] = vy; TFLY[i] = 2 * vy / 12;
     RD[i] = punch ? (Math.random() < 0.5 ? 1 : -1) : (car.vx * nz - car.vz * nx) >= 0 ? 1 : -1; ROLL[i] = 0; HOP[i] = 0.05; V[i] = 0;
     SLAPPED[i] = punch ? 1 : 0;
     comeback[i] = -1;
@@ -2079,7 +2080,7 @@ export function createPedestrians(env) {
         const dx = X[i] - (c.x + sfx2 * COFF[k]), dz = Z[i] - (c.z + sfz2 * COFF[k]), d2 = dx * dx + dz * dz, rr = CR + PR;
         if (d2 >= rr * rr) continue;
         const d = Math.sqrt(d2) || 0.01, nx = dx / d, nz = dz / d;
-        if (spd > 2.2) {
+        if (spd > WALKER_KNOCK) {
           knock(i, nx, nz);
           const f = 0.025; c.vx -= c.vx * f; c.vz -= c.vz * f;     // a pedestrian is a speed bump, not a wall
         } else pushOut(i, nx, nz, rr - d);
@@ -2163,9 +2164,9 @@ export function createPedestrians(env) {
   let nRiders = 0, nDancers = 0;
   function spawnScripted(variant, x, z, rider, dancer) {
     if (dancer ? nDancers >= DNC : rider ? nRiders >= RC : scripted.size - nRiders - nDancers >= SC) return -1;
-    const id = nextScriptId++, v = vIndex(variant);
+    const id = nextScriptId++, v = vIndex(variant==='mr_prince' ? 'suit' : variant);
     if (rider) nRiders++; if (dancer) nDancers++;
-    scripted.set(id, { rider: !!rider, dancer: !!dancer, pose: -1, lift: 0, roll: 0, id, v, x, z, y: groundAt(x, z), th: Math.random() * TAU, size: 1, state: 'stand', tx: x, tz: z, speed: 1.2, ph: Math.random(), cb: null,
+    scripted.set(id, { customLook:variant==='mr_prince' ? {id:variant} : null, rider: !!rider, dancer: !!dancer, pose: -1, lift: 0, roll: 0, id, v, x, z, y: groundAt(x, z), th: Math.random() * TAU, size: 1, state: 'stand', tx: x, tz: z, speed: 1.2, ph: Math.random(), cb: null,
       att: null, seated: false, blend: 0, bt: 0, from: null, hip: 0, bounce: false });
     return id;
   }
@@ -2469,7 +2470,7 @@ export function createPedestrians(env) {
         : c.pose === 5 || c.writer ? 'curse' : 'idle');
       const phase = c.fight?.phase ?? c.recovery ?? (walk ? c.ph : scriptClock * (running ? 2 : c.dancer ? 1.4 : .55) + (c.id || i) * .271);
       const anchor = seated ? c.hipY + c.lift : motion === 'rider' ? y + .5 * c.size : y;
-      actor(x,anchor,z,c.th,c.fight ? Math.min(c.size,1.06) : c.size,VARIANTS[c.v],motion,phase,1,tilt,
+      actor(x,anchor,z,c.th,c.fight ? Math.min(c.size,1.06) : c.size,c.customLook || VARIANTS[c.v],motion,phase,1,tilt,
         c.id || i,.8,1,c.fight?.airTime,c.fight?.duration);
     }
   }
@@ -2654,8 +2655,8 @@ export function createPedestrians(env) {
     for (const f of knockCbs) { try { f(b.x, b.z, b.v); } catch (e) { /* listener failed: keep playing */ } }
     sfx('bonk', 1); b.leave = -1; b.comeback = -1; b.st = 2; b.tmr = 0; b.chat = false; if (b.water) splash(b.x, b.z, 1.6);
     env.shout?.(b.x, (b.water ? SEA_Y : b.y) + 1.9, b.z, Math.random() < 0.4 ? FLEW : undefined, () => ({ x: b.x, y: (b.water ? SEA_Y : b.y) + 1.9, z: b.z }));
-    const sp = Math.min(hyp2(car.vx, car.vz), 22), vy = Math.min(12.5, Math.max(5.5, 4.5 + sp * 0.55));   // like the crowd: high, far and spinning, by the lapa's speed
-    b.vx = car.vx * 0.9 + nx * 3; b.vz = car.vz * 0.9 + nz * 3; b.vy = vy; b.tf = 2 * vy / 12; b.rd = (car.vx * nz - car.vz * nx) >= 0 ? 1 : -1; b.roll = 0; b.hop = 0.05;
+    const sp = hyp2(car.vx, car.vz), carry = carryWalker(sp), vy = liftWalker(sp);   // like the crowd: high, far and spinning, by the lapa's speed
+    b.vx = car.vx * carry + nx * 2; b.vz = car.vz * carry + nz * 2; b.vy = vy; b.tf = 2 * vy / 12; b.rd = (car.vx * nz - car.vz * nx) >= 0 ? 1 : -1; b.roll = 0; b.hop = 0.05;
     if (b.id) {
       replayBather(b,clamp(Math.round(b.vx*2),-127,127)/2,clamp(Math.round(b.vz*2),-127,127)/2,Math.round(vy*4)/4);
       api.onStreetEvent?.(b.id,'hit',b.vx,b.vz,b.vy,b.x,b.z);
@@ -2870,7 +2871,7 @@ export function createPedestrians(env) {
       for (let k = 0; k < 3; k++) {
         const dx = b.x - (c.x + sfx2 * COFF[k]), dz = b.z - (c.z + sfz2 * COFF[k]), d2 = dx * dx + dz * dz, rr = CR + PR;
         if (d2 >= rr * rr) continue;
-        if (spd > 2.2) { const d = Math.sqrt(d2) || 0.01; knockBather(b, dx / d, dz / d); c.vx -= c.vx * 0.025; c.vz -= c.vz * 0.025; }
+        if (spd > WALKER_KNOCK) { const d = Math.sqrt(d2) || 0.01; knockBather(b, dx / d, dz / d); c.vx -= c.vx * 0.025; c.vz -= c.vz * 0.025; }
         break;
       }
     }

@@ -243,7 +243,7 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
       // LT is the brake, reverse from a stop, and the handbrake: held while turning hard at speed it slides the corner. That rule now lives in src/player/vehicle.js for every
       // controller (the one brake, brakeKey there), so here LT only holds S, and Space is A's jump on foot
       hold('Space', !!car?.onFoot && a0);
-      hold('ShiftLeft', car?.onFoot ? b(7) : a0); hold('KeyH', b1 && !car?.onFoot); hold('KeyF', !!car?.wings && !car.onFoot && b(4) && !eatLB);   // RT runs on foot; A jumps
+      hold('ShiftLeft', car?.onFoot ? b(7) : a0); hold('KeyH', b1 && !car?.onFoot); hold('KeyF', !!car?.wings && !car.flightLocked && !car.onFoot && b(4) && !eatLB);   // RT runs on foot; A jumps
       if (car?.onFoot && LT && !ring) tap('KeyF');
       if (car?.onFoot || answering) delete held.x;
       else if (X || held.x) shortLong('x', b(2), t, 'KeyO', 'KeyJ');

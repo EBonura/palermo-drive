@@ -25,6 +25,7 @@ const HOVER = 22;               // m above the ground that a lapa stays at while
 
 // LINES: said by the driver (balloons over the lapa, see 'pd-shout' in src/main.js). [text, when]
 export const LINES = {
+  locked: ['In missioni si va pi strata!'],
   up: ['Minchia staju vulannu', 'Chi ccià farì a riedbull?', 'Volareeeeee! Oooouuuu!'],
   land: ['Pusai com’a na pinna!', 'Chi atterraggiu!'],
   hard: ['Ahia, u culu!'],
@@ -44,7 +45,14 @@ export function createAir({ car, keys, groundY, floorAt, roofAt, detailAt, isWat
     reset() { off(); A.vy = 0; },
     // once per physics step, before the ball moves; base: the height of the wheels now (the ball's surface)
     step(dt, base, descend = false) {
-      const fly = !!(!car.boarding && keys.KeyF && car.wings);
+      // A phone job can start while airborne. Settle onto the next safe
+      // surface through normal landing physics, including water and rooftops.
+      if (car.flightLocked) {
+        if (keys.KeyF && !A.warned) say('locked');
+        A.warned = !!keys.KeyF;
+        descend = true;
+      } else A.warned = false;
+      const fly = !!(!car.flightLocked && !car.boarding && keys.KeyF && car.wings);
       if (!car.flying) {
         if (!fly || descend) return;
         car.flying = true; A.y = base; A.vy = 3; A.rest = false;

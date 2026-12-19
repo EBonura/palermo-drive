@@ -132,6 +132,9 @@ export function createVehicle(env) {
   // ---------- the rig: the vehicle model currently driven (rebuilt when the vehicle or a geometry part changes) ----------
   // rig.root (world position and yaw) > lean (tips or banks) > tilt (pitch, roll) > [driver, bar, wheels, parts]. See vehicle-models.js.
   let borrowed = false, borrowedLook = null;   // driving a vehicle taken from the street (or one left on the street and taken back): the Garage's own choice stays in the save, untouched
+  // Roll condition once per theft, in stock stat ticks. Keep it through
+  // dismounts, garage previews and temporary boost recalculations.
+  let streetCondition = null;
   let streetWheels = null;
   let streetKit = null;
   let rig = null, curLook = null, savedLook = null, previewing = false, vehicleVisible = true, streetVisual = null, streetData = null, parkedPose = null;
@@ -1056,14 +1059,15 @@ export function createVehicle(env) {
     }
     // the Garage upgrades (src/garage/garage.js TREES): each tick of a stat the fitted parts add changes these by STATS' per percent of this vehicle's own values
     // the Santuzza's miracle (src/jobs/job-festino.js) blesses the ride: BLESS ticks more on every stat while its free nitro lasts (the owner's pick, 6 December 2026)
-    const bless = car.nosFreeT > 0 ? BLESS : 0, b0 = garage.bonusOf(type), b = Object.fromEntries(Object.keys(b0).map(k => [k, b0[k] + bless])), pc = Object.fromEntries(STATS.map(s => [s.id, s.per / 100]));
+    const street = borrowed && !previewing;
+    const bless = car.nosFreeT > 0 ? BLESS : 0, b0 = street ? streetCondition : garage.bonusOf(type), b = Object.fromEntries(Object.keys(b0).map(k => [k, b0[k] + bless])), pc = Object.fromEntries(STATS.map(s => [s.id, s.per / 100]));
     const f = k => Math.max(0.5, 1 + pc[k] * (b[k] || 0));
     const bk = car.boostT > 0 ? BOOST_K : 1;
     T.gearV = T.gearV.map(v => v * f('V') * bk); T.gearA = T.gearA.map(a => a * f('R') * bk);
     T.aGrip *= f('T'); T.aDrift *= f('T');
     T.tipA0 *= 1 + 0.06 * (b.T || 0); T.glk = Math.max(0.3, 1 - 1.3 * 0.06 * (b.T || 0));   // Tinuta holds the old Stabilità too (7 Dec 2026): +6% a tick before a lapa lifts, about 8% less grip lost on rough ground
     T.nosTime *= f('N'); T.nosThrust *= 1 + 0.03 * (b.N || 0);
-    T.styleK = 1 + 0.06 * (garage.styleTicks(type) + bless);   // Style: the nitro bar refills 6% faster a tick (the owner's pick, 5 December 2026)
+    T.styleK = 1 + 0.06 * ((street ? 0 : garage.styleTicks(type)) + bless);   // Style: the nitro bar refills 6% faster a tick (the owner's pick, 5 December 2026)
     sphere.tune(type, { grip: f('T'), bump: T.glk }); lastTune = [type, { grip: f('T'), bump: T.glk }];
     car.gear = Math.min(car.gear, T.nG);
   }
@@ -1308,7 +1312,7 @@ export function createVehicle(env) {
     if (!previewing) mount(savedLook);
     if (streetVisual) { applyVehicleVisibility(); return; }
     car.wings = !!savedLook.parts.fly; car.floats = !!savedLook.parts.swim;   // what the lapa on the road wears (not the look the Garage previews)
-    document.documentElement.classList.toggle('pd-wings', car.wings);          // the touch pad ACCHIANA shows only with wings (src/mobile.css)
+    syncFlightPad();          // the touch pad ACCHIANA shows only with wings (src/mobile.css)
     if (!car.wings) air.reset();
   }
   garage.onChange(syncSaved);
@@ -1500,7 +1504,12 @@ export function createVehicle(env) {
 
   if (qs.has('strip')) stripped = true;   // test link: start stripped like after the ZEN
   syncSaved();
+  function syncFlightPad() {
+    document.documentElement.classList.toggle('pd-wings', car.wings && !car.flightLocked);
+  }
   const api = {
+    // Keep the fitted kit intact, even if the player swaps vehicles mid-job.
+    setMissionActive(active) { car.flightLocked = active; syncFlightPad(); },
     footStep: () => { footTicks++; },
     car, camState, placeAt, physics, updateVisual, updateCamera, camBlend, cycleCamera, cameraCar: isCameraCar, cameraBusLength, resetFootView, turnFootView, warmCabin, drawCockpitDisplays, hideCockpit, beginBodyLens, endBodyLens,
     needsMirrorFrame(now) { return !!(cockpit?.visible && mirrors?.root.visible && mirrors.needsFrame(now)); },
@@ -1555,7 +1564,7 @@ export function createVehicle(env) {
     root.position.set(pose.x, pose.y ?? groundY(pose.x, pose.z), pose.z); root.rotation.y = pose.th;
     root.visible = true; scene.add(root);
     const dimensions = api.getDimensions();
-    return { id: activeVehicleId, root, rig: parkedRig, ownedGeometries, look, streetData: data, stripped, pose: { ...pose }, ...dimensions };
+    return { id: activeVehicleId, root, rig: parkedRig, ownedGeometries, look, streetData: data, condition: borrowed ? streetCondition : null, stripped, pose: { ...pose }, ...dimensions };
   };
   api.disposeParked = record => {
     if (!record?.root) return;
@@ -1568,12 +1577,12 @@ export function createVehicle(env) {
   api.attachParked = record => {
     if (!record?.root) return false;
     const look = record.look, data = record.streetData;
-    previewing = false; stripped = record.stripped; borrowed = !!data;
+    previewing = false; stripped = record.stripped; streetCondition = record.condition; borrowed = !!streetCondition;
     clearStreetVisual();
-    mount(data ? look : savedLook); if (data) borrowedLook = curLook;   // your own vehicle comes back as the Garage has it now (it may have changed while you were on foot)
+    mount(borrowed ? look : savedLook); if (borrowed) borrowedLook = curLook;   // your own vehicle comes back as the Garage has it now (it may have changed while you were on foot)
     setStreetVisual(data); parkedPose = null;
     car.wings = !!curLook.parts.fly; car.floats = !!curLook.parts.swim;
-    document.documentElement.classList.toggle('pd-wings', car.wings);
+    syncFlightPad();
     if (!car.wings) air.reset();
     activeVehicleId = record.id;
     api.disposeParked(record); applyVehicleVisibility();
@@ -1587,17 +1596,17 @@ export function createVehicle(env) {
     previewing = false;
     stripped = false;
     borrowed = true;
-    // Carry the equipped travel tier, never the previous vehicle's paint
-    // or tuning. No purchase or persistent Garage change on takeover.
+    // Stock parts, with up to ±4% speed/grip and ±5% acceleration.
+    const tick = () => 2 * Math.random() - 1;
+    streetCondition = { V:tick(), R:tick(), T:tick(), N:0, St:0 };
     const parts = {};
-    for (const key of ['swim','fly']) if (savedLook.parts[key]) parts[key] = savedLook.parts[key];
     clearStreetVisual();
     mount(cleanLook({type, livery: ALL_LIVERIES[type]?.[0]?.id, parts}));
     borrowedLook = curLook;
     applyStrip();
-    car.wings = !!parts.fly; car.floats = !!parts.swim;
+    car.wings = car.floats = false;
     air.reset(); water.reset();
-    document.documentElement.classList.toggle('pd-wings', car.wings);
+    syncFlightPad();
     setStreetVisual(street);
     applyVehicleVisibility();
     return true;

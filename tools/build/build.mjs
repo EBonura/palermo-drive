@@ -77,10 +77,10 @@ async function losslessImage(dir, name) {
   fs.writeFileSync(path.join(OUT, 'assets', dir, file), bytes);
   return JSON.stringify(file);
 }
-const [atlasFile, scrubFile, detailFile, grainFile, basoleFile, garageFile, tifosiFile] = await Promise.all([
+const [atlasFile, scrubFile, detailFile, grainFile, basoleFile, garageFile] = await Promise.all([
   losslessImage('peds/lpc', 'atlas'), losslessImage('textures/sprites', 'scrub'),
   losslessImage('textures/detail', 'palermo'), losslessImage('textures/detail', 'cassaro-grain'),
-  losslessImage('textures/detail', 'cassaro-basole'), losslessImage('peds/lpc', 'garage'), losslessImage('peds/lpc', 'tifosi'),
+  losslessImage('textures/detail', 'cassaro-basole'), losslessImage('peds/lpc', 'garage'),
 ]);
 
 // ---------- 2. JS bundle ----------
@@ -151,7 +151,7 @@ const res = await esbuild.build({
   nodePaths: [...(flag('nodes', '') ? [path.resolve(flag('nodes', ''))] : []), path.join(HERE, 'node_modules')],   // --nodes=<dir>: try another three.js version
   define: {
     __PD_DETAIL__: detailFile, __PD_GRAIN__: grainFile, __PD_BASOLE__: basoleFile,
-    __PD_GARAGE_SHEET__: garageFile, __PD_TIFOSI__: tifosiFile,
+    __PD_GARAGE_SHEET__: garageFile,
     __PD_FIELD__: JSON.stringify(FIELD), __PD_ATLAS__: atlasFile, __PD_SCRUB__: scrubFile, __PD_PROD__: 'true', __PD_WORKER__: JSON.stringify('./' + workerName), __PD_CAR_WORKER__: JSON.stringify('./' + carName), __PD_ONLINE__: flag('online', true) !== 'false' ? 'true' : 'false', __PD_PLAYLOG_URL__: JSON.stringify(PLAYLOG), __PD_PLAYLOG_TEST__: flag('playlog', '') ? 'true' : 'false' }, entryNames: SPLIT ? 'app.[hash]' : 'app', outdir: path.join(OUT, 'js'), metafile: true, write: false, logLevel: 'warning',
   plugins: [plugin],
 });

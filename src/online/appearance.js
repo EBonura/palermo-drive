@@ -1,27 +1,25 @@
 // What other players see of a player beyond the vehicle's name, kind, finish and parts (the owner, 11 Dec 2026: the characters of other players still looked a little different from the real ones).
-// Two direct messages (a TO frame, 8 bytes at most, only to a player near enough to be held), nothing changes on the relay; a game from before drops them as unknown.
+// Direct messages (a TO frame, 8 bytes at most, only to a player near enough to be held), nothing changes on the relay; a game from before drops them as unknown.
 //   LOOK  [26, 7 bytes]   the sender's Autista (src/sciarra/look-wire.js packLook): drawn on foot as that person and in a vehicle as the driver in the seat. Until it comes the walker is made up from the name and the driver is the stock man.
 //   PAINT [27, flags, body r g b, trim r g b]   a custom paint of the sender's vehicle (the finish list holds only the stock ones, so it went out as the first stock finish). flags: bit 0 custom, bit 1 a trim colour follows
+//   INK   [33, 4 bytes]   custom tattoos only. A zero payload clears previously sent ink.
 // The look goes to each player we draw when they first show up, whenever ours changes, once more ten seconds later (the relay drops a direct message to a player that does not hold us yet)
 // and then every two minutes. The paint goes the same way, but only when there is one to tell: a custom one, or that the custom one they were told is gone.
 // send() refuses while the allowance of direct messages is not nearly whole (src/online/online.js direct): the looks wait, they never take a slap's or a Sciarra's place.
 import { driver } from '../garage/driver.js';
-import { packLook, LOOK_BYTES } from '../sciarra/look-wire.js';
+import { packLook, LOOK_BYTES, INK_BYTES } from '../sciarra/look-wire.js';
 import { customLivery, isCustomLivery, parseLivery, VEHICLES } from '../garage/garage.js';
 
-export const APP = { LOOK: 26, PAINT: 27 };
+export const APP = { LOOK: 26, PAINT: 27, INK: 33 };
 const SOON_MS = 10000, REPEAT_MS = 120000;
 const rgb = hex => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const hex = (r, g, b) => '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
 
 export function createAppearance({ others, car, send, show }) {   // show(p): draw p again with what it now has
-  let ver = 0, bytes = null, bytesFor = undefined, packing = false;
-  driver.onChange(() => { ver++; });
-  const pack = () => {   // my Autista once the creator's lists have loaded (the default man for a player who never made one)
-    const spec = driver.spec(); if (bytes && bytesFor === spec) return true;
-    if (!packing) { packing = true; import('../garage/driver-compose.js').then(async c => { const m = await c.loadManifest(); bytes = packLook(c.cleanSpec(spec || c.defaultSpec()), m); bytesFor = spec; }).catch(() => {}).finally(() => { packing = false; }); }
-    return false;
-  };
+  // The 3D wardrobe is already in the game. No request for the 2D sheet
+  // manifest and no asynchronous race with accepting a challenge.
+  const clearInk = new Uint8Array(1 + INK_BYTES);
+  clearInk[0] = APP.INK;
   const paint = () => {
     if (car.onFoot || !VEHICLES.some(v => v.id === car.type) || !isCustomLivery(car.livery)) return [APP.PAINT, 0, 0, 0, 0, 0, 0, 0];
     const p = parseLivery(car.livery), t = p.trim ? rgb(p.trim) : [0, 0, 0];
@@ -29,9 +27,32 @@ export function createAppearance({ others, car, send, show }) {   // show(p): dr
   };
   let cached;
   function payload() {
-    if (cached && cached.ver === ver && cached.onFoot === car.onFoot && cached.type === car.type && cached.livery === car.livery && cached.bytes === bytes) return cached;
-    const key = ver + '|' + car.onFoot + '|' + car.type + '|' + car.livery, look = Uint8Array.from([APP.LOOK, ...bytes]), pb = paint(), custom = !!(pb[1] & 1);
-    return cached = { ver, onFoot: car.onFoot, type: car.type, livery: car.livery, bytes, key, look, pb: Uint8Array.from(pb), custom };
+    const spec = driver.spec();
+    if (cached && cached.spec === spec && cached.onFoot === car.onFoot && cached.type === car.type && cached.livery === car.livery) return cached;
+    const bytes = packLook(spec);
+    const look = Uint8Array.from([APP.LOOK, ...bytes.subarray(0, LOOK_BYTES)]);
+    const ink = bytes.length > LOOK_BYTES ? Uint8Array.from([APP.INK, ...bytes.subarray(LOOK_BYTES)]) : clearInk;
+    const pb = Uint8Array.from(paint());
+    return cached = { spec, onFoot: car.onFoot, type: car.type, livery: car.livery,
+      look, ink, pb, baseKey: look.join(), inkKey: ink === clearInk ? '' : ink.join(), paintKey: (pb[1]&1) ? pb.join() : '' };
+  }
+  // Each channel repeats independently. Getting out, changing a paint colour
+  // or switching vehicles must not rebroadcast a player's clothes or ink.
+  function share(p, channel, key, msg, now) {
+    const last = p[channel];
+    if (!last && !key) return true;
+    const changed = !last || key !== last.key;
+    if (!changed && (now < last.next || (!key && last.retried))) return true;
+    if (!send(p.handle, msg)) return false;
+    p[channel] = {key, next: now + (changed ? SOON_MS : REPEAT_MS), retried: !changed};
+    return true;
+  }
+  function battleLook(handle) {
+    const packet = payload(), p = others.get(handle);
+    // A challenge can precede the first street update. Any missing ink still
+    // uses the low priority cosmetics budget, leaving the handshake its slots.
+    if (p) share(p, 'sentInk', packet.inkKey, packet.ink, performance.now());
+    return packet.look.subarray(1);
   }
   function update(now) {
     let packet;
@@ -40,26 +61,33 @@ export function createAppearance({ others, car, send, show }) {   // show(p): dr
       // Map dots need no driver or paint. Start 200 m before the car appears,
       // including for asymmetric sets where the other phone draws us first.
       if (p.far && (p.x - car.x) ** 2 + (p.z - car.z) ** 2 > 600 ** 2) continue;
-      if (!packet) {
-        if (!pack()) return;
-        packet = payload();
-      }
-      const { key, look, pb, custom } = packet;
-      if (p.appKey !== key) { p.appKey = key; p.appAt = 0; p.appN = 0; p.appPaintAt = 0; p.appClear = 0; }
-      const wait = p.appN < 2 ? SOON_MS : REPEAT_MS;
-      if (!p.appAt || now - p.appAt >= wait) { if (!send(p.handle, look)) return; p.appAt = now; p.appN++; }
-      if ((custom || p.appCustom) && (!p.appPaintAt || now - p.appPaintAt >= wait)) {
-        if (!send(p.handle, pb)) return;
-        p.appPaintAt = now; if (custom) p.appCustom = true; else if (++p.appClear >= 2) p.appCustom = false;   // "no custom paint any more" is said twice, then no more
-      }
+      packet ||= payload();
+      if (!share(p, 'sentInk', packet.inkKey, packet.ink, now) ||
+          !share(p, 'sentLook', packet.baseKey, packet.look, now) ||
+          !share(p, 'sentPaint', packet.paintKey, packet.pb, now)) return;
     }
   }
-  // b: the direct bytes from player p (first byte 26 or 27). False when it is not one a real game sends. Nothing here may throw.
+  function applyLook(p, base) {
+    const ink = p.ink;
+    const next = ink ? Uint8Array.from([...base, ...ink]) : base.slice();
+    if (p.look && p.look.length === next.length && p.look.every((v,i) => v === next[i])) return;
+    p.look = next;
+    if (p.shown) show(p);
+  }
+  // Both PVP.LOOK and APP.LOOK carry the same base bytes. Ink may arrive
+  // before either or remain unchanged across a wardrobe update.
+  function receiveLook(p, b) {
+    if (b.length !== 1 + LOOK_BYTES) return false;
+    applyLook(p, b.subarray(1));
+    return true;
+  }
   function receive(p, b) {
-    if (b[0] === APP.LOOK) {
-      if (b.length !== 1 + LOOK_BYTES) return false;
-      const look = b.slice(1);
-      if (!p.look || p.look.some((v, i) => v !== look[i])) { p.look = look; if (p.shown) show(p); }
+    if (b[0] === APP.LOOK) return receiveLook(p, b);
+    if (b[0] === APP.INK) {
+      if (b.length !== 1 + INK_BYTES || (b[4] & 0xc0)) return false;
+      const ink = b.slice(1);
+      p.ink = ink.some(Boolean) ? ink : null;
+      if (p.look) applyLook(p, p.look.subarray(0, LOOK_BYTES));
       return true;
     }
     if (b[0] === APP.PAINT) {
@@ -70,5 +98,5 @@ export function createAppearance({ others, car, send, show }) {   // show(p): dr
     }
     return false;
   }
-  return { update, receive };
+  return { update, receive, receiveLook, battleLook };
 }

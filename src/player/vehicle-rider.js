@@ -1,6 +1,7 @@
 // Player and network riders share the same contacts. All points are measured
 // in the vehicle frame (+Z forward), before leaning, suspension or wheelies.
 import { Vector3, Quaternion } from 'three';
+import { doorway } from './vehicle-door.js';
 import { TWO_WHEEL_MODELS } from '../vehicles/two-wheel-builder.js';
 
 const garage = {
@@ -77,7 +78,13 @@ export function boardingPoint(rig,body,id,side) {
   const saddle=body ? street.has(id) : rig.kind==='bike'||rig.kind==='horse';
   const truck=seat.hip[1]>1.25;
   const edge=seat.standing?.37:saddle?.59:truck?1.56:id?.startsWith('ape')?.91:1.22;
-  return {body,rig,saddle,truck,edge,side,z:seat.hip[2]-.13};
+  const mount={body,rig,saddle,truck,edge,side,z:seat.hip[2]-.13};
+  if (!saddle) {
+    mount.opening=doorway(mount,id);
+    // Start outside the door even on wider street shells.
+    mount.edge=Math.max(edge,mount.opening[0]+.46);
+  }
+  return mount;
 }
 
 export function rideVehicle(model,rig,steer=0,time=0,streetVisual=null,streetId=null,spin=0,boarding=null) {
@@ -109,8 +116,16 @@ export function rideVehicle(model,rig,steer=0,time=0,streetVisual=null,streetId=
   const scale=mix(1,seatedScale,transfer);
   const tx=boarding ? side*boarding.edge : 0, tz=boarding?.z || 0;
   const saddle=boarding?.saddle;
-  const lift=saddle ? (seat.standing?.07:.16) : boarding?.truck?.25:-.12;
+  const lift=saddle ? (seat.standing?.07:.16) : boarding?.truck?.1:-.12;
   origin.set(mix(tx,hip[0],transfer),mix(.82,hip[1],transfer)+lift*bend,mix(tz,hip[2],transfer));
+  if (boarding?.opening) {
+    // Tuck the hips before the head reaches the lintel, then rise into
+    // the seat. The same contacts are followed in reverse when getting out.
+    const ceiling=boarding.opening[2];
+    const duck=ease((p-.075)/.20)*(1-settle);
+    const hipLimit=ceiling-.92*scale+.10*bend;
+    origin.y-=Math.max(0,origin.y-hipLimit)*duck;
+  }
   if (hand && rig.kind==='bike') origin.z+=.135*Math.abs(rig.bar.rotation.y)*settle;
   const yaw=-side*(1-settle)*(.81+(saddle?-.32:.26)*bend);
   actor.rotation.set(0,yaw,0);

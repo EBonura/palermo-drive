@@ -7,7 +7,7 @@
   'use strict';
   var TIPS = [   // [Palermitan, English]: what there is to do in the game, not which key does it (the owner, 6 December 2026)
     ['Ô Garage ti poi accattari i galleggianti: cu chiḍḍi guidi supra u mari.', 'You can buy floats in the Garage: with them you drive on the sea.'],
-    ['Ô Garage c’è macari i ali: cu chiḍḍi vuli supra a città.', 'The Garage also sells wings: with them you fly over the city.'],
+    ['Ô Garage c’è macari i ali: vuli supra a città fora ri missioni.', 'The Garage also sells wings: fly over the city in free roam.'],
     ['Puaitta i turisti e guadagni euru: ô Garage ti accatti mezzi nuavi e pezzi.', 'Drive tourists and earn euros: spend them on new vehicles and parts in the Garage.'],
     ['Ô Garage poi cangiari culuri, cerchi, alettuni, neon e macari u clacson.', 'In the Garage you can change colours, rims, spoilers, neon and even the horn.'],
     ['U telèfunu sona mentri guidi: rispunni e parti na missioni.', 'The phone rings while you drive: answer it and a mission starts.'],
@@ -182,7 +182,7 @@
           var gl=M.gl, start=performance.now(), next=start;
           mkey = '';
           tile.appendChild(modelCanvas);
-          mdim = Math.min(240, Math.max(128, Math.ceil(tile.clientWidth * 2.3)));
+          mdim = Math.min(tile.closest(".sp-window") ? 384 : 240, Math.max(128, Math.ceil(tile.clientWidth * 2.3)));
           modelCanvas.width = modelCanvas.height = mdim;
           gl.viewport(0,0,mdim,mdim);
           function tick(now) {

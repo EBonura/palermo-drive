@@ -2,11 +2,11 @@
 // a wardrobe row and an animation time. Simulation and visibility stay with
 // the original crowd systems, which can keep drawing while this atlas bakes.
 import {
-  CanvasTexture, DataTexture, DoubleSide, DynamicDrawUsage, Float32BufferAttribute,
+  Color, CanvasTexture, DataTexture, DoubleSide, DynamicDrawUsage, Float32BufferAttribute,
   FloatType, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter,
   Mesh, NearestFilter, RGBAFormat, ShaderMaterial, SRGBColorSpace, UniformsLib, UniformsUtils
 } from 'three';
-import { looks, lookIndex } from './crowd3d-looks.js';
+import { looks, lookIndex, wardrobeCode, cloth } from './crowd3d-looks.js';
 import { bakeLook, frames, COLS, ROWS, TILE, CORNERS, POINTS, STRIDE, ROW_WIDTH, farIndices } from './crowd3d-bake.js';
 import { createTumble } from './tumble.js';
 import { waterline } from '../player/character/locomotion.js';
@@ -16,7 +16,7 @@ function createMaterial(atlas, corners, positions) {
     side:DoubleSide, fog:true,
     uniforms:{
       ...UniformsUtils.clone(UniformsLib.fog), uNight:{value:0},
-      uAtlas:{value:atlas}, uCorners:{value:corners}, uFrames:{value:positions}
+      uCloth:{value:cloth.map(c=>new Color(c))}, uAtlas:{value:atlas}, uCorners:{value:corners}, uFrames:{value:positions}
     },
     vertexShader:`
       uniform highp sampler2D uCorners;
@@ -26,11 +26,17 @@ function createMaterial(atlas, corners, positions) {
       attribute vec4 iFrame;
       varying vec2 vUv;
       varying vec3 vLight;
+      varying vec3 vDye;
       varying float vFade;
+      uniform vec3 uCloth[16];
       uniform float uNight;
       #include <fog_pars_vertex>
       void main() {
-        vec4 corner = texelFetch(uCorners, ivec2(gl_VertexID, int(iFrame.x)), 0);
+        vec4 corner = texelFetch(uCorners, ivec2(gl_VertexID, int(iFrame.x) & 63), 0);
+        int pair = (int(iFrame.x) >> 6) - 1;
+        bool pants = corner.w >= 512.;
+        if (pants) corner.w -= 512.;
+        vDye = pair < 0 ? vec3(0.) : uCloth[(pants ? pair >> 4 : pair) & 15] - vec3(0.,1.,0.);
         vUv = corner.xy;
         vec3 p = textureLod(uFrames, vec2((corner.w + .5) / ${POINTS}.0, iFrame.y), 0.0).xyz;
         // Somersault around the hips, then rotate into the street heading.
@@ -48,11 +54,14 @@ function createMaterial(atlas, corners, positions) {
       uniform sampler2D uAtlas;
       varying vec2 vUv;
       varying vec3 vLight;
+      varying vec3 vDye;
       varying float vFade;
       #include <fog_pars_fragment>
       void main() {
         if (vFade < 1.0 && vFade < fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;
-        gl_FragColor = vec4(texture2D(uAtlas,vUv).rgb * vLight,1.0);
+        vec3 base=texture2D(uAtlas,vUv).rgb;
+        float fabric=max(0.,base.g-max(base.r,base.b));
+        gl_FragColor = vec4((base + fabric*vDye) * vLight,1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
@@ -166,7 +175,7 @@ export function createCrowd3D(scene, capacity) {
     const {origin, rotation, frame}=group, count=group.count++;
     origin.setXYZW(count,x,y+scale*height,z,scale);
     rotation.setXYZW(count,Math.cos(heading),Math.sin(heading),c,s);
-    frame.setXYZW(count,row,rowY,sun*brightness,fade);
+    frame.setXYZW(count,wardrobeCode(row,identity),rowY,sun*brightness,fade);
     return true;
   }
   function submit(attr,count) {

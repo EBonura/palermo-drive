@@ -1,3 +1,4 @@
+import { CAR_LAUNCH, liftCar, throwCar, spinCar } from '../core/impact.js';
 import { FOOD_VANS } from '../spisa/food-vans.js';
 import { FOOD_DOORS } from '../spisa/food-doors.js';
 import { streetImpact, startSweep, sweepDebris } from '../walls/street-impact.js';
@@ -1643,14 +1644,14 @@ const METAL = {
 // thr: closing speed in m/s above which the thing breaks, flies or falls. he/hc: body half extents and centre height for flights.
 const CAR_HE = (W, L) => [W / 2, 0.75, L / 2];
 const SPECS = {
-  // parked cars: yeeted like the traffic (src/traffic/traffic.js launch / stepFly), at 4 m/s of closing speed; below that they are pushed. L, W as the traffic type.
+  // parked cars: yeeted like the traffic (src/traffic/traffic.js launch / stepFly), at 7 m/s of closing speed; below that they are pushed. L, W as the traffic type.
   tourCoach: {kind:'park',c:[-4.5,-2.25,0,2.25,4.5].map(z=>[0,z,1.25]),m:8,thr:9,L:11.8,W:2.5},
-  panda: { kind: 'park', c: [[0, 1.0, 0.85], [0, -1.0, 0.85]], m: 0.95, thr: 4, L: 3.65, W: 1.64 },
-  punto: { kind: 'park', c: [[0, 1.2, 0.9], [0, -1.2, 0.9]], m: 1.1, thr: 4, L: 4.06, W: 1.69 },
-  smart: { kind: 'park', c: [[0, 0.55, 0.8], [0, -0.55, 0.8]], m: 0.8, thr: 4, L: 2.69, W: 1.56 },
-  van: { kind: 'park', c: [[0, 1.3, 0.95], [0, 0, 0.95], [0, -1.3, 0.95]], m: 2.0, thr: 4, L: 4.45, W: 1.82 },
-  ape: { kind: 'park', c: [[0, 0.8, 0.78], [0, -0.7, 0.78]], m: 0.8, thr: 4, L: 3.2, W: 1.4 },       // the Ape and the Apetaxi are parked-car yeets too
-  apetaxi: { kind: 'park', c: [[0, 0.8, 0.78], [0, -0.7, 0.78]], m: 0.8, thr: 4, L: 3.2, W: 1.4 },
+  panda: { kind: 'park', c: [[0, 1.0, 0.85], [0, -1.0, 0.85]], m: 0.95, thr: CAR_LAUNCH, L: 3.65, W: 1.64 },
+  punto: { kind: 'park', c: [[0, 1.2, 0.9], [0, -1.2, 0.9]], m: 1.1, thr: CAR_LAUNCH, L: 4.06, W: 1.69 },
+  smart: { kind: 'park', c: [[0, 0.55, 0.8], [0, -0.55, 0.8]], m: 0.8, thr: CAR_LAUNCH, L: 2.69, W: 1.56 },
+  van: { kind: 'park', c: [[0, 1.3, 0.95], [0, 0, 0.95], [0, -1.3, 0.95]], m: 2.0, thr: CAR_LAUNCH, L: 4.45, W: 1.82 },
+  ape: { kind: 'park', c: [[0, 0.8, 0.78], [0, -0.7, 0.78]], m: 0.8, thr: CAR_LAUNCH, L: 3.2, W: 1.4 },       // the Ape and the Apetaxi are parked-car yeets too
+  apetaxi: { kind: 'park', c: [[0, 0.8, 0.78], [0, -0.7, 0.78]], m: 0.8, thr: CAR_LAUNCH, L: 3.2, W: 1.4 },
   scooter: { kind: 'scooter', c: [[0, 0.35, 0.4], [0, -0.35, 0.4]], m: 0.28, thr: 1.2, fly: 7.5, he: [0.35, 0.55, 0.9], hc: 0.55 },
   // light things: tip or bend below `fly`, knocked flying above it (yeet: same balloon rule as the other flying props); they lie where they land and the tile puts them back after a while
   bin_big: { kind: 'bin', c: [[0, 0, 0.78]], m: 0.9, thr: 2.6, fly: 6, bags: 4, he: [0.45, 0.55, 0.45], hc: 0.55, ghost: true },
@@ -1954,7 +1955,8 @@ function makePhysics(env) {
   function startParkFly(c, vx, vz, vy, chain, quiet) {
     const sg = () => rnd() < 0.5 ? -1 : 1;
     c.st = 'pfly'; gDel(c); if (!dyn.includes(c)) dyn.push(c);
-    c.fl = { vx, vz, vy, y: 0.15, yaw: sg() * (2 + rnd() * 4), sp: (rnd() - 0.5) * 7, sr: sg() * (3 + rnd() * 6), bounces: 0, phase: 0, t: 0, chain, hit: new Set(), quiet };
+    const spin = spinCar(vy);
+    c.fl = { vx, vz, vy, y: 0.15, yaw: sg() * (2 + rnd() * 4) * spin, sp: (rnd() - 0.5) * 7 * spin, sr: sg() * (3 + rnd() * 6) * spin, bounces: 0, phase: 0, t: 0, chain, hit: new Set(), quiet };
     c.h = c.rot; c.pitch = 0; c.roll = 0; grow(c); stats.yeeted++;
     if (!quiet) { try { dispatchEvent(new CustomEvent('pd-yeet', { detail: { kind: chain ? 'chain' : 'yeet' } })); } catch (err) { /* no events */ } }
   }
@@ -1962,8 +1964,8 @@ function makePhysics(env) {
   function launchParkV(c, nx, nz, rel, vx, vz, pen, quiet) {
     const sc = c.sp.m <= 1.3 ? 1 : 0.65, pv = hyp2(vx, vz) || 1;
     let ux = -nx * 0.45 + vx / pv * 0.55, uz = -nz * 0.45 + vz / pv * 0.55; const um = hyp2(ux, uz) || 1; ux /= um; uz /= um;
-    const hs = clamp(rel * 1.3 + 3, 6, 28) * sc;
-    startParkFly(c, ux * hs, uz * hs, clamp(4.5 + rel * 0.55, 5.5, 12.5) * sc, 0, quiet);
+    const hs = throwCar(rel) * sc;
+    startParkFly(c, ux * hs, uz * hs, liftCar(rel) * sc, 0, quiet);
     c.x -= nx * pen; c.z -= nz * pen;
     shoutAt(c);
   }

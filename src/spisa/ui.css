@@ -159,42 +159,68 @@ html.pd-map-low #sp-life { left:var(--mini); right:calc(var(--mini)*.35) }
 #spisa [data-do=route][aria-disabled=true] { opacity:.68 }
 #spisa [data-do=route] .sp-use { font-size:1.25em; padding:.3em .55em }
 
-/* Quick access keeps one tile at the optical centre, including at either
-   end of the bag. */
-#spisa[data-mode=quick] { background:#150b189c; --tile:clamp(56px,min(19vw,20vh),122px) }
-#spisa[data-mode=quick] section { width:min(100%,960px); background:linear-gradient(152deg,#311929fc,#140c15ed 65%); overflow:auto }
-#spisa[data-mode=quick] h2 { color:var(--pd-hot) }
-#spisa[data-mode=quick] .sp-note { margin:0; text-align:center }
+/* Sacchiatta fills the hub below its tabs. Shops and the finder keep their dialogs. */
+#spisa[data-mode=quick] {
+  background:radial-gradient(ellipse at 50% 47%,#542539eb,#251320f5 58%,#130c13fa);
+  padding-inline:env(safe-area-inset-left) env(safe-area-inset-right);
+  font-size:clamp(15px,calc(16 * var(--hu,1px)),22px);
+}
+#spisa[data-mode=quick] section {
+  width:100%; height:100%; padding:0; border:0; border-radius:0; background:none; box-shadow:none;
+  overflow:auto; --gutter:clamp(10px,3vw,64px);
+}
+#spisa[data-mode=quick] :is(header,footer,.sp-choice) { padding-inline:var(--gutter) }
+#spisa[data-mode=quick] header { flex-wrap:wrap; justify-content:flex-end; row-gap:0 }
+#spisa[data-mode=quick] nav { margin-right:auto; font-size:1.06em }
+#spisa[data-mode=quick] section > .sp-list { display:grid; place-items:center }
 #spisa nav { display:flex; justify-content:center; flex-wrap:wrap; gap:0 1vw }
 #spisa nav button { font-size:1em; background:none; border-radius:0; min-width:0; padding:0 .25em; color:#ffebf4 }
 #spisa nav [aria-pressed=true] { box-shadow:inset 0 -3px var(--pd-hot); color:var(--pd-hot) }
 #spisa nav [data-do=sort] { color:var(--gold) }
-#spisa .sp-window { overflow:clip; flex:none; margin:0 calc(-1 * var(--space)) }
+/* Size to the space left after controls, including the nearby shop shortcut.
+   Keep a constant pitch while the active item grows, including mid-swipe. */
+#spisa .sp-window { flex:1; min-height:96px; overflow:clip; container-type:size }
 #spisa .sp-window .sp-list {
-  display:flex; overflow:visible; align-items:center; gap:10px; height:calc(var(--tile) * 1.5);
+  --tile:clamp(72px,min(25vw,27vh),220px);
+  --gap:calc(var(--tile) * .25);
+  display:flex; overflow:visible; align-items:center; gap:var(--gap); height:100%;
   touch-action:none; cursor:grab; padding:0 0 0 calc(50% - var(--tile) / 2);
   width:100%; transition:transform .2s cubic-bezier(.17,.84,.23,1);
-  transform:translateX(calc(-1 * var(--idx,0) * (var(--tile) + 10px)));
+  transform:translateX(calc(-1 * var(--idx,0) * (var(--tile) + var(--gap))));
+}
+@supports (width:1cqh) {
+  #spisa .sp-window .sp-list { --tile:min(27cqw,59cqh,calc(220 * var(--hu,1px))) }
 }
 #spisa .sp-window .sp-list.sp-drag { transition:none }
 #spisa .sp-window .sp-list [data-row] {
   touch-action:none; position:relative; flex:none; aspect-ratio:1; width:var(--tile); margin:0;
-  background:#2f1d29; border:2px solid #ffe8ef50; border-radius:18%;
+  background:radial-gradient(closest-side,#ffe6ea15,transparent); border:0;
   transition:transform .15s; padding:0; justify-content:center;
 }
-#spisa .sp-window .sp-list [data-row].sp-current { transform:scale(1.15) rotate(-3deg); z-index:1; background:#fff0bd; border-color:white; box-shadow:0 0 0 3px var(--gold),0 5px 0 4px #64302b }
-#spisa .sp-window .spisa-art { width:87% }
-#spisa .sp-window strong { position:absolute; right:0; bottom:-6%; border-radius:16px; background:#221620; color:white; padding:2px 6px; font-size:1em }
-#spisa .sp-choice { display:flex; gap:12px; align-items:center; justify-content:center; text-align:center; min-height:49px; flex:none }
-#spisa .sp-choice b { font:clamp(18px,4.5vh,30px)/1.05 var(--pd-race) }
-#spisa .sp-choice small { color:var(--gold); font-size:1.08em }
-#spisa [data-do=confirm] { color:var(--pd-ink); background:var(--pd-hot); font:21px var(--pd-race); padding:0 25px; box-shadow:0 3px #ac416c }
+#spisa .sp-window .sp-list [data-row].sp-current {
+  transform:scale(1.46); z-index:1; background:radial-gradient(closest-side,#ffbc6f40,transparent);
+  box-shadow:none;
+}
+#spisa .sp-window .spisa-art { width:100% }
+#spisa .sp-window strong {
+  position:absolute; right:3%; bottom:3%; border-radius:2em; background:#160c15;
+  color:white; padding:.12em .52em; font-size:1em;
+}
+#spisa .sp-window .sp-current strong { background:var(--gold); color:#241320 }
+#spisa .sp-choice {
+  display:flex; gap:clamp(10px,3vw,42px); align-items:center; justify-content:center; text-align:center;
+  min-height:49px; flex:none; padding-bottom:var(--space);
+}
+#spisa .sp-choice b { font:clamp(20px,calc(22 * var(--hu,1px)),42px)/1.1 var(--pd-race) }
+#spisa [data-do=confirm] {
+  color:var(--pd-ink); background:var(--pd-hot); font:clamp(21px,calc(22 * var(--hu,1px)),32px) var(--pd-race);
+  padding:.38em 1.35em; box-shadow:0 3px #ac416c;
+}
 #spisa .sp-filled output { color:var(--gold) }
 #spisa .sp-filled .sp-price { color:var(--gold) }
 #spisa .sp-filled { background-color:#543049 }
 #spisa [data-do=pay]:not([aria-disabled=true]) { box-shadow:0 3px #ac416c }
 @media(max-height:400px) {
-  #spisa[data-mode=quick] .sp-note { font-size:14px }
   #spisa nav button { min-height:36px }
 }
 @media(prefers-reduced-motion:reduce) {
@@ -211,14 +237,14 @@ html.pd-map-low #sp-life { left:var(--mini); right:calc(var(--mini)*.35) }
 #spisa [data-do=confirm] { flex:none }
 #spisa .sp-window .sp-live { filter:drop-shadow(0 3px 2px #160f1566) }
 @media(max-height:450px) {
-  #spisa[data-mode=quick] { --tile:clamp(50px,min(17vw,19vh),95px); --space:6px }
-
-  #spisa[data-mode=quick] section { position:relative }
+  #spisa[data-mode=quick] { --space:6px }
   #spisa[data-mode=quick] nav button { min-height:36px }
   #spisa[data-mode=quick] footer { padding-top:3px }
-  #spisa .sp-choice { gap:8px }
   #spisa .sp-choice > [aria-live] > div { gap:0 .7em }
 }
-@media(max-height:450px) and (min-width:731px) {
-  #spisa[data-mode=quick] .sp-note { position:absolute; top:20px; left:20%; right:34%; pointer-events:none }
+@media(max-width:600px) {
+  #spisa[data-mode=quick] nav { order:1; width:100% }
+  #spisa .sp-choice { flex-direction:column }
 }
+#spisa[data-mode=quick] .sp-hp { font-size:1.1em }
+#spisa[data-mode=quick] header button { min-height:clamp(38px,calc(42 * var(--hu,1px)),56px) }

@@ -472,7 +472,7 @@ export function createOnline(env) {
     else if (f.direct[0] === TAKEN || f.direct[0] === LAUNCH) { if (!vendorReceive?.(p, f.direct, now)) stats.rxDropped++; }
     else if (f.direct[0] === slapWire.SLAP) onSlap(p, f.direct, now);
     else if (f.direct[0] === HIT_TYPE) bump.receive(car, rm.remotes.get(p.handle), f.direct, now);
-    else if (f.direct[0] === APP.LOOK || f.direct[0] === APP.PAINT) { if (!appearance.receive(p, f.direct)) stats.rxDropped++; }   // a player's own Autista and paint
+    else if (f.direct[0] === APP.LOOK || f.direct[0] === APP.PAINT || f.direct[0] === APP.INK) { if (!appearance.receive(p, f.direct)) stats.rxDropped++; }   // a player's own Autista and paint
     else if ((f.direct[0] >= 16 && f.direct[0] <= 25) || f.direct[0] === 28 || f.direct[0] === 29) { if (!sciarra || !sciarra.receive(p, f.direct, now)) stats.rxDropped++; }   // a Sciarra between players (src/online/sciarra-net.js)
     else onOffer(p, f.direct, now);
   }
@@ -857,7 +857,7 @@ export function createOnline(env) {
     o.accepted = true; o.waitUntil = performance.now() + CONFIRM_WAIT_MS;
   }
   function decline(o) { incoming = null; const p = others.get(o.from); if (p) p.mutedUntil = performance.now() + MUTE_MS; }
-  const sciarra = env.sfida ? createSciarraNet({ others, rm, car, game, sfida: env.sfida, send: (h, b) => sendOffer(h, b), nameOf, toast, tr, note, chirp, inMission, getOut: env.getOut }) : null;   // first bytes 16 to 24
+  const sciarra = env.sfida ? createSciarraNet({ others, rm, appearance, car, game, sfida: env.sfida, send: (h, b) => sendOffer(h, b), nameOf, toast, tr, note, chirp, inMission, getOut: env.getOut }) : null;   // first bytes 16 to 24
   function onOffer(p, b, now) {   // b: the direct bytes of a TO frame, from a stranger
     const id = p.handle;
     if (b.length !== 3 || b[0] < 4 || b[0] > 7 || (b[0] === 4 && b[1] > 1) || (b[0] === 7 && b[1] > R_HELD)) { stats.rxBad++; return; }

@@ -43,6 +43,14 @@ export function localDriver({ scene, vehicle, driver, car, sun, shadow }) {
     }
     return cab;
   }
+  // The bus driver sits several metres ahead of the vehicle centre.
+  // The collision-safe exit should start by that door, not at mid-wheelbase.
+  function doorZ() {
+    const cab=vehicle.lapaCab();
+    if (cab) return cab.anchors.exit[2];
+    const rig=vehicle.rig;
+    return rig ? boardingPoint(rig,vehicle.riderBody,vehicle.riderId,1)?.z || 0 : 0;
+  }
   function start(action, x, y, z, heading) {
     const cab = syncCab();
     reset();
@@ -53,7 +61,7 @@ export function localDriver({ scene, vehicle, driver, car, sun, shadow }) {
     if (!cab && !mount) return false;
     const ex=mount ? mount.edge : cab.anchors.exit[0], ez=mount ? mount.z : cab.anchors.exit[2];
     const approach = Math.hypot(dx*c-dz*s-side*ex, dx*s+dz*c-ez);
-    const lead = action==='enter' && approach>.42 ? Math.min(.55,approach/4) : 0;
+    const lead = action==='enter' && approach>.42 ? Math.min(.8,Math.max(approach/8,Math.min(.55,approach/4))) : 0;
     motion = {action, mount, side, x, y, z, heading, lead, t:-lead, phase:0,
       approach, th:car.th, cx:car.x, cz:car.z, speed:Math.hypot(car.vx,car.vz)};
     car.boarding = action==='enter';
@@ -105,7 +113,7 @@ export function localDriver({ scene, vehicle, driver, car, sun, shadow }) {
       const yaw=m.heading+yawDelta(facing-m.heading)*ease(k/.33);
       root.rotation.set(0,yaw+yawDelta(m.th-.81*b.side-yaw)*ease((k-.5)*2),0);
       root.scale.setScalar(1);
-      model.foot(dt,Math.min(7,m.approach/m.lead));
+      model.foot(dt,Math.min(8,m.approach/m.lead));
       return;
     }
     b.progress=entering ? m.phase : 1-m.phase;
@@ -168,7 +176,7 @@ export function localDriver({ scene, vehicle, driver, car, sun, shadow }) {
       root.position.set(m.x,m.y,m.z).lerp(offset,k);
       const yaw = m.heading+yawDelta(facing-m.heading)*ease(k/.33);
       root.rotation.set(0,yaw+yawDelta(m.th-.86*side-yaw)*ease((k-.5)*2),0);
-      model.foot(dt,Math.min(7,m.approach/m.lead));
+      model.foot(dt,Math.min(8,m.approach/m.lead));
       return;
     }
     model.ride(cab.anchors,action,phase,side,controls.steer,time);
@@ -224,7 +232,7 @@ export function localDriver({ scene, vehicle, driver, car, sun, shadow }) {
       }
     }
   }
-  return { start, reset, advance, draw, busy:()=>!!motion,
+  return { start, reset, advance, draw, doorZ, busy:()=>!!motion,
     walkingLocked:()=>motion?.action==='exit' && motion.phase<.85,
     state:()=>({action:motion?.action || (car.onFoot ? root.userData.gait : current ? 'drive' : 'seated'),
       phase:motion?.phase,side:motion?.side,door:controls.door,otherDoor:controls.otherDoor,

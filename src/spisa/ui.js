@@ -1,7 +1,6 @@
 import { previewItem } from './item-pose.js';
 import { attachStrip } from './strip.js';
 import { menuStep } from '../ui/menu-feedback.js';
-import { FIGHT_ITEM_LIMIT } from '../sciarra/spisa-rules.js';
 import { T } from '../core/lang.js';
 import { zone } from '../ui/hud.js';
 import { chips } from '../ui/hud-ask.js';
@@ -71,7 +70,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
     const chips = [];
     if (panza>0 && seconds>0) chips.push(T('Panza china','Full belly')+' <b>+'+panza+'</b> '+clock(seconds));
     if (drinks>0) chips.push(T('Bicchieri','Drinks')+' <em aria-label="'+drinks+'/6">'+'<i></i>'.repeat(drinks)+'<u></u>'.repeat(Math.max(0,6-drinks))+'</em>');
-    if (slow>0) chips.push(T('Abbuffatu','Stuffed')+' <b>−10%</b> '+clock(slow));
+    if (slow>0) chips.push(T('Vilocità','Speed')+' <b>−10%</b> '+clock(slow));
     if (loan>0) chips.push('Pietro · '+clock(loan));
     if (melt>0) chips.push('Ascarettu · '+clock(melt));
     timers.innerHTML = chips.map(c=>'<div>'+c+'</div>').join('');
@@ -187,9 +186,6 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
     const street=streetEffect(id), fight=effect(ITEMS[id],'fight');
     return '<small><span>'+T('Strata','Street')+'</span> '+street+'</small><small><span>Sciarra / PvP</span> '+fight+'</small>';
   }
-  function inventoryNote() {
-    return T('Sciarra, co-op e PvP · '+FIGHT_ITEM_LIMIT+' oggetti a testa','Solo, co-op and PvP · '+FIGHT_ITEM_LIMIT+' items per fighter');
-  }
   function open(next,direct=false) {
     if (!mode) {
       previous = document.activeElement;
@@ -209,7 +205,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
     const strip=quick && list.length, tabs=strip ? quickList() : shop ? shopShortcuts() : '';
     counter.hidden = trigger.hidden = life.hidden = timers.hidden = true;
     const heading = searching ? T('Trova na putìa','Find a shop') : shop ? safe(vendor.name)+(vendor.markup ? " · +"+vendor.markup+"%" : "") : title();
-    const note = searching ? T('Scegli chi accattari. Ti portu â putìa aperta cchiù vicina.','Choose an item to navigate to the nearest open shop.') : shop ? safe(shopNote()) : list.length ? inventoryNote() : '';
+    const note = searching ? T('Scegli chi accattari. Ti portu â putìa aperta cchiù vicina.','Choose an item to navigate to the nearest open shop.') : shop ? safe(shopNote()) : '';
     const controls = searching ? '↑↓ '+T('Scegli','Select')+' '+hint('Enter','A')+' '+T('Pòrtami ḍḍà','Navigate') : !list.length ? '' : shop ? '↑↓ '+T('Scegli','Select')+'　←→ '+T('Quantità','Quantity') :
       '↑ '+T('Categoria','Category')+'　←→ '+T('Scegli','Select')+'　'+hint('I','A')+' '+T('Usa','Use');
     const empty = T('A sacchiatta è vacanti. Cerca i putìi supra a mappa e fermati â porta.',
@@ -219,11 +215,11 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
     const locate=offers && !shop && !searching ? '<button data-do="find">'+hint('F','RT')+T('Trova','Find')+' ↗</button>' : '';
     panel.dataset.mode = mode;
     const {current,max}=spisa.life();
-    panel.innerHTML = '<section><header><h2 id="sp-title">'+heading+'</h2>'+locate+
+    panel.innerHTML = '<section><header><h2 id="sp-title"'+(quick?' hidden':'')+'>'+heading+'</h2>'+(quick?tabs:'')+locate+
       '<span class="sp-hp">♥ '+current+'/'+max+'</span>'+
       (shop?'<strong>'+euro(money())+'</strong>':'')+
       '<button data-do="back" aria-label="'+closeLabel()+'">'+hint('Esc','B')+'×</button></header>'+
-      '<p class="sp-note">'+note+'</p>'+tabs+(strip?'<div class="sp-window">':'')+'<div class="sp-list">'+(list.length?list.map(card).join(''):'<p class="sp-empty">'+empty+'</p>')+
+      (quick?'':'<p class="sp-note">'+note+'</p>'+tabs)+(strip?'<div class="sp-window">':'')+'<div class="sp-list">'+(list.length?list.map(card).join(''):'<p class="sp-empty">'+empty+'</p>')+
       '</div>'+(strip?'</div><div class="sp-choice"><div aria-live="polite"></div><button data-do="confirm">'+T('Usa','Use')+'</button></div>':'')+
       '<footer><div role="status"></div><span class="sp-controls">'+controls+'</span>'+(searching?'':shop?pay:(vendor?door:''))+'</footer></section>';
     if (!returnToTab) panel.setAttribute('aria-modal','true');

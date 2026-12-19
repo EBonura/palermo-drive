@@ -1463,7 +1463,7 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     { const t = (ev.self ? '' : svg(mv.style) + ' ') + esc(nm(mv)); dom('sf-call ' + (mine ? 'you' : 'them'), `<i>${t}</i><i>${t}</i><i>${t}</i><b>${t}</b>`, 1.1); }
     paintPanel();
     setShot(mv.kind === 'shout' ? 'shout' : 'attack', mine ? 'you' : ev.foe);
-    const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); if (ev.move === 'timpesta') return playStorm(ev); ({ slap: playSlap, trick: playTrick, stare: playStare, horn: playHorn, breath: playBreath, throw: playThrow, kick: playKick, slipper: playTappina, tube: playTube, bonk: playBonk }[mv.kind] || playShout)(ev); };
+    const go = () => { if (!S) return; if (!mine) tw(ev.foe.a, 'roll', 0, 0.2); if (ev.move === 'timpesta') return playStorm(ev); ({ slap: playSlap, trick: playTrick, stare: playStare, horn: playHorn, breath: playBreath, throw: playThrow, kick: playKick, slipper: playTappina, tube: playTube, headbutt: playHeadbutt, bonk: playBonk }[mv.kind] || playShout)(ev); };
     if (ev.self) return later(0.3, go);   // a breather: nothing to time
     if (mine) return later(0.2, () => { if (!S) return; if (S.pvp) pvpHit(ev); go(); });   // no charge to tap: the hit goes as it is
     // their hit: the warning over their head, then it lands. Nobody blocks by hand (the owner, 11 Dec 2026: "remove the tap to para, it's also very confusing"): the Parata stat takes its share off (guard)
@@ -1487,14 +1487,14 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     setShot('idle'); paintPanel();
   }
   // one hit lands on def ('you' or a foe)
-  const LAND = { slap: 'sf-hit', trick: 'sf-tumble', shout: 'sf-vhit', horn: 'sf-vhit', stare: 'sf-shiver', throw: 'sf-sock', kick: 'sf-slice', slipper: 'sf-tappina', tube: 'sf-tube', bonk: 'sf-bonk' };   // what a hit of each kind sounds like where it lands
-  const WORD = { slap: 'PAF!', tube: 'PÒNK!', bonk: 'BONK!', kick: 'ZAC!', throw: 'PUH!', trick: 'SBAM!', stare: 'BRRR...', shout: '', arriviessa: 'SCIAF!', scuppuluni: 'TÀ!', timpulata: 'SBAM!', timpuluni: 'SBAM!', sfuttuta: 'AH! AH! AH!', abbanniata: 'AAAAH!' };
+  const LAND = { slap: 'sf-hit', trick: 'sf-tumble', shout: 'sf-vhit', horn: 'sf-vhit', stare: 'sf-shiver', throw: 'sf-sock', kick: 'sf-slice', slipper: 'sf-tappina', tube: 'sf-tube', headbutt: 'sf-bonk', bonk: 'sf-bonk' };   // what a hit of each kind sounds like where it lands
+  const WORD = { slap: 'PAF!', tube: 'PÒNK!', headbutt: 'TÒC!', bonk: 'BONK!', kick: 'ZAC!', throw: 'PUH!', trick: 'SBAM!', stare: 'BRRR...', shout: '', arriviessa: 'SCIAF!', scuppuluni: 'TÀ!', timpulata: 'SBAM!', timpuluni: 'SBAM!', sfuttuta: 'AH! AH! AH!', abbanniata: 'AAAAH!' };
   function impact(def, k, ev, last, x = {}) {
     if (!S) return;
     if (isYou(def) && S.tele) { S.tele.el.int.hidden = true; S.tele = null; }   // the balloon goes when the hit lands
     const n = ev.hits[k], p = chest(def), mk = ev.ms ? ev.ms[k] : ev.m, strong = mk > 1, weak = mk < 1, big = !x.soft && (strong || MOVES[ev.move].big), r = rulesOf(def);
     if (isYou(def)) S.shownYou = Math.max(r.pac, S.shownYou - n); else def.shown = Math.max(r.pac, def.shown - n);
-    const sub = !last ? '' : ev.repeat ? T('Ti liggìu!', 'Too predictable!') : strong ? T('Risposta +25%', 'Counter +25%') : weak ? T('Picca effettu', 'Not much') : ev.drained ? T('−1 ciatu', '−1 breath') : '';
+    const sub = !last ? '' : ev.repeat ? T('Ripetuta −30%', 'Repeat −30%') : strong ? T('Risposta +25%', 'Counter +25%') : weak ? T(S.pvp ? 'Danni −15%' : 'Danni −35%', S.pvp ? 'Damage −15%' : 'Damage −35%') : ev.drained ? T('−1 ciatu', '−1 breath') : '';
     pop(p.x, p.y + 0.55, p.z, `−${n}`, sub, (strong && last ? 'strong ' : weak ? 'weak ' : '') + (isYou(def) ? 'theirs' : 'mine'));
     burst(p, big);
     if (big && ['slap', 'bonk', 'kick'].includes(MOVES[ev.move].kind)) { for (let i = 0; i < 3; i++) spawn(art().tooth, { x: p.x, y: p.y + 0.35, z: p.z, s0: 0.2, s1: 0.2, life: 0.9, vx: rnd(-2.5, 2.5), vy: rnd(3, 5.5), vz: rnd(-2.5, 2.5), g: 12, add: false, solid: true, spin: rnd(-12, 12) }); later(0.8, () => S && play('sf-tink', 0.5)); }   // teeth
@@ -1808,6 +1808,25 @@ export function createSfida({ scene, camera, car, pedestrians, groundY, floorY =
     });
     later(1.7, () => { if (!S) return; tw(o, 'f', 0, 0.42); hop(o, 0.45, 0.42); later(0.42, () => { if (!S) return; const p = posOf(atk); dust(p.x, p.z, 4); play('sf-land', 0.8); }); });
     later(2.45, () => done(ev));
+  }
+  function playHeadbutt(ev) {
+    const mine = ev.side === 'you', atk = mine ? 'you' : ev.foe, def = mine ? ev.foe : 'you', o = animOf(atk);
+    play('sf-dash', .7);
+    o.run = 1;
+    tw(o, 'f', gap(atk, def) - .80, .21);
+    later(.21, () => {
+      if (!S) return;
+      o.run = 0;
+      gesture(o, 'headbutt', .42);
+      play('swish', .65);
+    });
+    later(.35, () => {
+      if (!S) return;
+      impact(def, 0, ev, true);
+      tw(o, 'f', 0, .4);
+      hop(o, .16, .32);
+    });
+    later(.93, () => done(ev));
   }
   // the Pignatello (the owner's move, 9 Dec 2026): the puncher steps in, raises a closed fist high and brings it straight down on the top of the head; the target ducks under it,
   // sees stars and, like the stare, his next hit is softer (push)

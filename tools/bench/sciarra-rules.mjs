@@ -11,6 +11,17 @@ assert.deepEqual(KIT, ['buaffa', 'timpulata', 'taliata', 'sfuttuta']);
 assert.deepEqual(loadout(), KIT);
 assert.deepEqual(createDuel('picciottu').you.moves, KIT);
 assert.ok(KIT.every(owns));
+assert.equal(POOL.indexOf('tistata'), 15); // Last index in the co-op move field.
+assert.ok(owns('tistata'));
+for (const rival of [null, {}]) {
+  const d = createDuel(rival ? 'rivale' : 'picciottu', {rival, moves:['tistata', ...KIT.slice(1)]});
+  d.you.sciatu=2;
+  const hit=act(d,'you','tistata',0);
+  assert.equal(hit.move,'tistata');
+  assert.ok(hit.total>0);
+  assert.equal(d.you.sciatu,0);
+  assert.equal(d.foes[0].weak,3);
+}
 for (const style of ['manu', 'testa', 'vuci']) {
   const d = createDuel('picciottu');
   assert.ok(KIT.some(id => damage(id, d.you, {style}).m > 1));

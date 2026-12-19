@@ -14,8 +14,6 @@
 // All the Sicilian lines are DRAFTS (Cademia Siciliana check).
 import { PVP, PLAYER, BLESS_PAC } from '../sciarra/sfida-rules.js';
 import { perks, level, EFFECT, MAX_LEVEL } from '../sciarra/skills.js';
-import { driver } from '../garage/driver.js';
-import { packLook, LOOK_BYTES } from '../sciarra/look-wire.js';
 import { pvpRecord } from '../sciarra/mossi.js';
 import { createAsk } from '../ui/hud-ask.js';
 import { createJoinBanner } from '../sciarra/join-banner.js';
@@ -25,22 +23,14 @@ const R = 25, FAR = 40, TTL_MS = 15000, GAP_MS = 10000, WAIT_MS = 6000, LOST_MS 
 const NO_NO = 0, NO_BUSY = 1, NO_FAR = 2, NO_RING = 3, NO_FOOT = 4;
 const FIST = '<path d="M6.5 12V8.5a1.5 1.5 0 0 1 3 0V11M9.5 10.5V7a1.5 1.5 0 0 1 3 0v3.5M12.5 10.5V7.5a1.5 1.5 0 0 1 3 0v3.5M15.5 11V9.5a1.5 1.5 0 0 1 3 0V14c0 3.5-2.6 6-6 6s-6-2-6-5.2V12.5a1.5 1.5 0 0 0-2.5-1"/>';
 
-export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, toast, tr, note, chirp, inMission, getOut }) {   // getOut(): out of the vehicle, on foot where it stands (a Sciarra asked or accepted at the wheel)
+export function createSciarraNet({ others, rm, appearance, car, game, sfida, send, nameOf, toast, tr, note, chirp, inMission, getOut }) {   // getOut(): out of the vehicle, on foot where it stands (a Sciarra asked or accepted at the wheel)
   let mine = null, incoming = null, fight = null, lastAt = -1e9, seq = 0, card = null;
   const ask = createAsk({ id: 'sciarra', icon: FIST });
   const joinBanner = createJoinBanner({ tr, car, onJoin: w => { if (free() && !incoming && !mine && !fight) sfida.coop.ask(peer(w.h)); }, touch: () => document.documentElement.classList.contains('touch') });
   const myPac = () => Math.min(255, PLAYER.pac + (perks().pac || 0));
   const PAC_MAX = PLAYER.pac + EFFECT.pacienza[MAX_LEVEL - 1] + BLESS_PAC;   // no Panza above what the top stat gives (the owner, 11 Dec 2026): a challenge or a yes that claims more is not answered
   const mySpeed = () => level('lestizza');
-  // my Autista, packed once the creator's lists have loaded (the default man until then, and for a player who never made one)
-  let lookBytes = null, lookFor = null;
-  const prepLook = () => import('../garage/driver-compose.js').then(async c => { const spec = driver.spec(), m = await c.loadManifest(); lookBytes = packLook(c.cleanSpec(spec || c.defaultSpec()), m); lookFor = spec; }).catch(() => {});
-  function myLook(h) {
-    const spec = driver.spec();
-    if (lookBytes && lookFor === spec) return to(h, [PVP.LOOK, ...lookBytes]);
-    import('../garage/driver-compose.js').then(async c => { const m = await c.loadManifest(); lookBytes = packLook(c.cleanSpec(spec || c.defaultSpec()), m); lookFor = spec; to(h, [PVP.LOOK, ...lookBytes]); }).catch(() => {});
-    return true;
-  }
+  const myLook = h => to(h, [PVP.LOOK, ...appearance.battleLook(h)]);
   const rec = () => { const r = pvpRecord(); return [Math.min(255, r.w), Math.min(255, r.l)]; };
   const dist = h => { const p = others.get(h); return p && Number.isFinite(p.x) ? Math.hypot(p.x - car.x, p.z - car.z) : Infinity; };
   const here = h => { const p = others.get(h); return !!(p && p.shown && rm.remotes.get(h)); };
@@ -101,7 +91,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
     if (!car.onFoot) getOut?.();   // the vehicle stays where it stopped
     if (!car.onFoot) return false;
     fight = { h, at: performance.now() };
-    const ok = sfida.start('rivale', { x, z, a, tight, trans: true, pvp: { handle: h, name, pac, max: pac, speed, items, look: p?.sciarraLook || null, send: bytes => send(h, bytes), onEnd: () => { show(h, true); fight = null; } } });
+    const ok = sfida.start('rivale', { x, z, a, tight, trans: true, pvp: { handle: h, name, pac, max: pac, speed, items, look: p?.look || null, send: bytes => send(h, bytes), onEnd: () => { show(h, true); fight = null; } } });
     if (!ok) { fight = null; return false; }
     if (p) p.lastRx = Math.max(p.lastRx || 0, performance.now());
     return true;
@@ -117,7 +107,7 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
   function receive(p, b, now) {
     const h = p.handle;
     if (b[0] === 28) return sfida.coop.receive(peer(h), b, p, !inMission());
-    if (b[0] === PVP.LOOK) { if (b.length !== 1 + LOOK_BYTES) return false; p.sciarraLook = b.slice(1); return true; }
+    if (b[0] === PVP.LOOK) return appearance.receiveLook(p, b);
     if (b[0] === PVP.HELP) {   // a passer-by's slap on one of my foes: only from somebody drawn beside my ring
       if (b.length !== 2 || !(Math.hypot((p.x ?? 1e9) - car.x, (p.z ?? 1e9) - car.z) < 14)) return false;
       return sfida.helpIn(nameOf(h), b[1] & 7);
@@ -134,7 +124,6 @@ export function createSciarraNet({ others, rm, car, game, sfida, send, nameOf, t
       if (incoming || mine || fight || !free() || !p.shown) { to(h, [PVP.NO, b[1], NO_BUSY]); return true; }
       if (dist(h) > FAR) { to(h, [PVP.NO, b[1], NO_FAR]); return true; }
       if (b[2] > PAC_MAX) { to(h, [PVP.NO, b[1], NO_BUSY]); return true; }
-      prepLook();   // packed by the time the card is answered, so the LOOK goes before the yes
       incoming = { from: h, id: b[1], name: p.name || 'Player', pac: Math.max(1, b[2]), w: b[3], l: b[4], speed: b[5], until: now + TTL_MS, accepted: false, waitUntil: 0 };
       incoming.slap = now - (p.slapAt ?? -Infinity) < 1500;
       showCard(incoming); chirp('offer'); return true;

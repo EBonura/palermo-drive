@@ -19,7 +19,7 @@ try {
   const shot=async name=>{if(out)await page.screenshot({path:resolve(out,type+'-'+name+'.jpg'),quality:92});};
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(/WebGL: INVALID|shader error|using sprites/i.test(m.text()))errors.push(m.text().slice(0,220));});
-  const query='?play&debug&help=0&weather=clear&time=13&cloud=off&p2p=off&at=-1267.1,-2500,0.47258&veh='+type;
+  const query='?play&debug&help=0&weather=clear&time=13&cloud=off&p2p=off&at=-1267.1,-2500,0.47258&parts=swim:galleggianti,fly:ali&veh='+type;
   await page.goto(base+'/'+query,{waitUntil:'domcontentloaded'});
   const state=()=>page.evaluate(()=>game.driver3d?.());
   const gait=(name,min=0)=>page.waitForFunction((name,min)=>{
@@ -32,6 +32,7 @@ try {
     const start=await state();
     assert.ok(start.visible && start.triangles>0 && start.triangles<=512);
     assert.equal(await page.evaluate(()=>game.vehicle.look().type),type);
+    assert.ok(await page.evaluate(()=>game.car.wings && game.car.floats));
     await shot('drive');
     await page.keyboard.press('e');
     await gait('Idle');
@@ -82,6 +83,7 @@ try {
     await shot('transfer');
     await gait('seated');
     const info=await page.evaluate(()=>game.vehicle.streetInfo());
+    assert.ok(await page.evaluate(()=>!game.car.wings && !game.car.floats && !document.documentElement.classList.contains('pd-wings')));
     assert.equal(info.model,found.model);
     assert.equal(info.color,found.color);
     assert.ok((await state()).visible);

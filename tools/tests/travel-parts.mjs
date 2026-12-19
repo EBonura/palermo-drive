@@ -2,12 +2,23 @@ import assert from 'node:assert/strict';
 import { garage, VEHICLES, partCodes, partsFromCodes } from '../../src/garage/garage.js';
 import { STREET_MODELS, vehicleTypeForStreetModel } from '../../src/online/street-codes.js';
 
-garage.credit(1000);
+garage.credit(1800);
+assert.equal(garage.partPrice('swim','galleggianti'),300);
+assert.ok(garage.saleCandidates().has('p:swim:galleggianti'));
 assert.equal(garage.buyPart('fly','ali'),false);
 assert.ok(garage.buyPart('swim','galleggianti'));
 for (const {id} of VEHICLES) assert.equal(garage.partsOf(id).swim,'galleggianti');
 garage.setPart('swim','','vespa');
+assert.equal(garage.partPrice('fly','ali'),1500);
+assert.equal(garage.saleCandidates().has('p:fly:ali'),false);
+garage.startSale();
+assert.equal(garage.partPrice('fly','ali'),1500);
+garage.charge(1);
+assert.equal(garage.buyPart('fly','ali'),false);
+garage.credit(1);
 assert.ok(garage.buyPart('fly','ali'));
+assert.equal(garage.cash,0);
+assert.ok(garage.buyPart('fly','ali')); // Already owned, no second charge.
 const kit = {swim:'galleggianti',fly:'ali'};
 for (const {id} of VEHICLES) assert.deepEqual(garage.partsOf(id),id==='vespa'?{}:kit);
 for (const model of STREET_MODELS) {

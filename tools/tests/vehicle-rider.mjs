@@ -8,7 +8,7 @@ const {outputFiles}=require('esbuild').buildSync({
   stdin:{contents:`export * as T from 'three';
     export {buildLocalRig,buildVehicleModel} from './src/player/vehicle-models.js';
     export {createCharacter3D} from "./src/player/character3d.js";
-    export {rideVehicle} from "./src/player/vehicle-rider.js";
+    export {rideVehicle,boardingPoint} from "./src/player/vehicle-rider.js";
     export {buildModels,withCabins,makeMaterial} from './assets/traffic/models.js';
     export {VEHICLE_FAMILIES,buildParametricTrafficGeometry} from './src/vehicles/parametric-vehicles.js';
     export {localDriver} from './src/player/local-driver.js';
@@ -44,12 +44,12 @@ try{
       for(const b of bones) if(!b.matrixWorld.elements.every(Number.isFinite)) throw Error(b.name);
     }
     const car={steer:0,vx:0,vz:0,th:0,x:0,z:0,spin:0,movingParts:{close(){},setTarget(){}}};
-    const env={scene:new T.Scene(),driver:{spec:()=>defaults,onChange(){}},car,sun,shadow:new T.Group(),
+    const env={scene:new T.Scene(),driver:{spec:()=>({...defaults,hat:"coppola",body:"female",hair:"bun"}),onChange(){}},car,sun,shadow:new T.Group(),
       vehicle:{camState:{},lapaCab(){return this.riderBody ? null : this.rig.cab||null;}}};
     const driver=test.localDriver(env),local=env.scene.children[0];
     const sprite=new T.Group();
     const models=test.withCabins(test.buildModels), mat=test.makeMaterial();
-    for(const id of Object.keys(test.VEHICLE_FAMILIES)) models[id]=test.buildParametricTrafficGeometry(id);
+    for(const id of Object.keys(test.VEHICLE_FAMILIES)) models[id]=test.buildParametricTrafficGeometry(id,{lodLevel:1,shell:true});
     function exercise(rig,id=null) {
       const body=id?new T.Group():null;
       const host=rig.root.parent;
@@ -60,12 +60,16 @@ try{
         body.add(mesh);
       }
       Object.assign(env.vehicle,{rig,riderBody:body,riderId:id});
+      const z=driver.doorZ();
+      const mount=env.vehicle.lapaCab() ? null : test.boardingPoint(rig,body,id,1);
+      const opening=mount?.opening;
+      if(!Number.isFinite(z) || opening && (z<opening[3] || z>opening[4]))throw Error('door centre '+(id||rig.type)+' '+z);
       for(const side of [1,-1]) for(const action of ['enter','exit','bail']){
         car.x=car.z=0; car.vx=action==='bail'?35:0;
         car.onFoot=action==='enter';
-        if(!driver.start(action,side*1.63,0,-.1,0))throw Error('missing '+action+' '+(id||rig.type));
+        if(!driver.start(action,side*1.63,0,z,0))throw Error('missing '+action+' '+(id||rig.type));
         car.onFoot=!car.onFoot;
-        if(car.onFoot)car.x=side*1.63;
+        if(car.onFoot){car.x=side*1.63;car.z=z;sprite.position.set(car.x,0,z);}
         for(let j=0;j<55 && driver.busy();j++){
           driver.advance(.05,false);
           rig.driver.visible=!car.onFoot && !rig.cab?.enabled;
@@ -85,7 +89,15 @@ try{
             scene.add(sun,env.scene.children.find(o=>o.isHemisphereLight));
           }
           local.updateMatrixWorld(true);
-          if(!local.children[0].children[0].skeleton.bones.every(b=>b.matrixWorld.elements.every(Number.isFinite)))
+          // Check the deformed mesh (including the cap) while crossing the
+          // opening. The vehicle sits at the world origin throughout.
+          const rider=local.children[0].children[0];
+          if(opening && action!=='bail')for(let k=0;k<rider.geometry.attributes.position.count;k++){
+            rider.getVertexPosition(k,pos).applyMatrix4(rider.matrixWorld);
+            if(Math.abs(pos.x)<opening[0]*.98 && pos.y>opening[2]+.087)
+              throw Error('roof clip '+(id||rig.type)+' '+action+' '+driver.state().phase+' y='+pos.y);
+          }
+          if(!rider.skeleton.bones.every(b=>b.matrixWorld.elements.every(Number.isFinite)))
             throw Error('invalid '+action+' '+(id||rig.type));
         }
         if(driver.busy()||car.boarding)throw Error('stuck '+action);

@@ -13,16 +13,16 @@ const elder={old:true,hairCol:'gray',shoeCol:'brown'};
 const boots={shoes:'boots',shoeCol:'black'};
 
 // Street, work and school
-outfit('ragazzo teen amico1_tuta tuta dogwalker nightboy motorino',M,'polo','teal','navy','quiff',{skin:'bronze'});
-outfit('signora signora2 borsa shopper vendor2',F,'polo','red','black','bob',{bottom:'skirt',hairCol:'chestnut',earring:true});
-outfit('ragazzo2 teen nightboy2 dj hooded amico1_giacca shaka_marcolizzo',M,'bomber','black','gray','buzz',{hat:'cap',hatCol:'black',eye:'green',chain:true});
-outfit('teen2 motorina nightgirl2 borsa shopper mamma',F,'tshirt','sky','navy','bun',{hairCol:'dark_brown',skin:'brown'});
-outfit('ragazzo2 teen skinny nightboy2 amico2_giacca shaka_jahmento glam3',M,'tshirt','yellow','charcoal','curlys',{skin:'brown',beard:'stubble',earring:true});
-outfit('signora signora2 shopper borsa',F,'long','forest','tan','wavy',{skin:'light',hairCol:'ginger',glasses:'tortoise',shoeCol:'brown'});
+outfit('ragazzo2 teen nightboy2 ragazzo teen amico1_tuta tuta dogwalker nightboy motorino',M,'polo','teal','navy','quiff',{skin:'bronze'});
+outfit('nightgirl nightgirl2 teen2 signora signora2 borsa shopper vendor2',F,'polo','red','black','bob',{bottom:'skirt',hairCol:'chestnut',earring:true});
+outfit('ragazzo2 teen nightboy2 dj hooded amico1_giacca',M,'bomber','black','gray','buzz',{hat:'cap',hatCol:'black',eye:'green',chain:true});
+outfit('nightgirl nightgirl3 signora signora2 teen2 motorina nightgirl2 borsa shopper mamma',F,'tshirt','sky','navy','bun',{hairCol:'dark_brown',skin:'brown'});
+outfit('ragazzo2 teen skinny nightboy2 amico2_giacca glam3',M,'tshirt','yellow','charcoal','curlys',{skin:'brown',beard:'stubble',earring:true});
+outfit('nightgirl nightgirl2 teen2 signora signora2 shopper borsa',F,'long','forest','tan','wavy',{skin:'light',hairCol:'ginger',glasses:'tortoise',shoeCol:'brown'});
 
 outfit('nonna nonna2',F,'long','black','black','bob',{...elder,hat:'fazzoletto',glasses:'round',bottom:'skirt'});
 outfit('nonna2 nonna3 dogwalker2',F,'long','maroon','navy','bun',{...elder,hairCol:'white',bottom:'skirt',skin:'amber',earring:true});
-outfit('coppola coppola2 nonno_gilet wanderer_tweed',M,'longpolo','sky','brown','sidepart',{...elder,hat:'coppola',braces:true,beard:'moustache'});
+outfit('coppola coppola2 nonno_gilet',M,'longpolo','sky','brown','sidepart',{...elder,hat:'coppola',braces:true,beard:'moustache'});
 outfit('nonno coppola2 suit2',M,'longpolo','gray','charcoal','balding',{...elder,glasses:'rect',skin:'light'});
 outfit('kid scuola',M,'tshirt','yellow','blue','cowlick',{bottom:'shorts',hat:'cap',hatCol:'blue'},'school');
 outfit('kid2',F,'tshirt','pink','blue','pony',{bottom:'shorts',hairCol:'chestnut',shoeCol:'red'},'school');
@@ -37,28 +37,55 @@ outfit('vigile',M,'polo','sky','navy','short',{...boots,hat:'vigile',beard:'mous
 outfit('vendor macellaio amico1_mercato',M,'tshirt','white','charcoal','balding',{...boots,skin:'bronze',beard:'full'},'butcher');
 outfit('fruttivendolo pescivendolo amico2_mercato carrettiere',M,'polo','blue','navy','curlys',{...boots,hat:'coppola',beard:'stubble'},'market');
 outfit('mamma vendor2 shopper',F,'long','white','navy','wavy',{earring:true,hairCol:'dark_brown',skin:'amber'},'market');
-outfit('wheelchair healed dogwalker3 skinny shaka_br1',M,'tshirt','red','navy','buzz',{skin:'taupe',chain:true,beard:'goatee'});
-outfit('wanderer dogwalker amico2_tuta tuta shaka_lorre ragazzo',M,'polo','green','tan','none',{skin:'olive',beard:'full',glasses:'rect'});
+outfit('ragazzo ragazzo2 teen nightboy tuta wheelchair healed dogwalker3 skinny',M,'tshirt','red','navy','buzz',{skin:'taupe',chain:true,beard:'goatee'});
+outfit('dogwalker amico2_tuta tuta ragazzo',M,'polo','green','tan','none',{skin:'olive',beard:'full',glasses:'rect'});
 outfit('tourist tourist2 client',M,'polo','sky','tan','short',{bottom:'shorts',hat:'straw',glasses:'tortoise',skin:'light',hairCol:'blonde'},'camera');
 
 // Beach, sports, stadium and nightlife
 outfit('swim_m jogger summer_m motorino beach_m',M,'sleeveless','teal','orange','buzz',{bottom:'shorts',skin:'brown',leftArm:'Marina'});
-outfit('summer_m swim_m amico1_mondello amico2_mondello beach_m founder',M,'sugo','white','blue','none',{bottom:'shorts',beard:'stubble',skin:'bronze',rightArm:'anchor'});
+outfit('summer_m swim_m amico1_mondello amico2_mondello beach_m',M,'sugo','white','blue','none',{bottom:'shorts',beard:'stubble',skin:'bronze',rightArm:'anchor'});
 outfit('swim_w jogger2 summer_w',F,'sleeveless','red','black','pony',{bottom:'shorts',skin:'bronze',hairCol:'light_brown',rightLeg:'heart'});
 outfit('swim_w2 jogger2 teen2',F,'sleeveless','blue','sky','curlyl',{bottom:'shorts',skin:'black',earring:true});
 outfit('beach_w summer_w',F,'vneck','white','pink','long',{bottom:'skirt',hat:'straw',hairCol:'blonde',eye:'blue',glasses:'round'});
 outfit('tifoso tifoso2 tifoso_kid amico1_rosanero amico2_rosanero',M,'tshirt','rosanero','black','quiff',{scarf:true,leftArm:'Rosanero'},'fan');
 outfit('tifosa',F,'tshirt','rosanero','black','bun',{hat:'cap',hatCol:'pink',scarf:true},'fan');
 outfit('tifoso_nonno',M,'polo','rosanero','charcoal','short',{...elder,hat:'coppola',scarf:true},'fan');
-outfit('nightgirl nightgirl2 nightgirl3 glam1 glam2',F,'vneck','pink','black','long',{bottom:'skirt',hairCol:'platinum',chain:true,skin:'amber'});
+outfit('signora shopper teen2 nightgirl nightgirl2 nightgirl3 glam1 glam2',F,'vneck','pink','black','long',{bottom:'skirt',hairCol:'platinum',chain:true,skin:'amber'});
 outfit('metal_long metal_leather',M,'metal','black','black','wavy',{...boots,beard:'goatee',rightArm:'Blackwork'});
 outfit('metal_bald metal_vest',M,'sleeveless','black','charcoal','none',{...boots,beard:'full',leftArm:'Blackwork',rightArm:'Marina',chain:true});
 outfit('metal_f metal_f2 nightgirl3',F,'metal','black','black','lob',{...boots,bottom:'skirt',hairCol:'purple',leftArm:'Giardino',skin:'light'});
 
+// The authored cast in assets/peds/sprites.js has fixed costumes. Keep
+// these rows out of the random street pool, including during a fight.
+outfit('wanderer',M,'polo','sky','tan','none',{skin:'taupe',beard:'full',hairCol:'gray',earring:true,rightArm:'Marina'},'linen');
+outfit('wanderer_tweed',M,'longpolo','gray','charcoal','none',{skin:'olive',beard:'full',hairCol:'gray',earring:true,hat:'coppola',hatCol:'gray'},'tweed');
+outfit('founder',M,'tshirt','white','navy','none',{skin:'light',beard:'full',hairCol:'dark_brown',bottom:'shorts',shoeCol:'black'},'folk');
+outfit('shaka_jahmento',M,'long','yellow','charcoal','curlyl',{skin:'light',hairCol:'light_brown',beard:'full',shoeCol:'blue'},'hoodie');
+outfit('shaka_br1',M,'long','red','tan','buzz',{skin:'light',hat:'straw',hatCol:'tan',beard:'full'},'track');
+outfit('shaka_lorre',M,'long','green','blue','buzz',{...boots,skin:'light',hat:'cap',hatCol:'black',beard:'full'},'varsity');
+outfit('shaka_marcolizzo',M,'bomber','black','black','buzz',{skin:'light',beard:'full',hat:'cap',hatCol:'black',shoeCol:'black'},'leather');
+outfit('mr_prince',M,'longpolo','navy','black','sidepart',{...elder,skin:'light',hairCol:'white',beard:'full',shoeCol:'black'},'host');
+
+export const cloth=[0x263552,0x422f46,0x262431,0x674739,0xc99d76,0x4774ac,0x425943,0x878da0,
+  0xf5e7d5,0xf2ac31,0xf16034,0xbd274a,0x2da19a,0x9266bb,0xe778a1,0x8ac8e6];
+// Keep uniforms, team colours and band prints intact.
+export const dyed=looks.map((look,i)=>!costumes[i] || costumes[i]==='camera' || costumes[i]==='school');
+export function wardrobeCode(row,identity) {
+  if(!dyed[row]) return row;
+  const h=Math.imul((identity|0)^0x315acbbd,0x7feb352d)>>>0;
+  const top=h>>>28;
+  let bottom=(h>>>16)&7;
+  if(top===bottom)bottom^=4;
+  // Low six bits select geometry. Two four-bit colours ride in the
+  // existing instance float, with no new buffers or network fields.
+  return row+64*(1+top+16*bottom);
+}
+
 export function lookIndex(variant,identity){
   const options=cast[typeof variant==='string'?variant:variant?.id];
   // Mix the full shared ID. Nearby slots and network IDs often repeat low bits.
-  const hash=Math.imul((identity|0)^(identity>>>16),0x9e3779b1)>>>0;
+  const mixed=Math.imul((identity|0)^(identity>>>16),0x9e3779b1);
+  const hash=(mixed^(mixed>>>16))>>>0;
   return options ? options[hash%options.length] : hash%6;
 }
 
@@ -75,7 +102,38 @@ export function paintRole(index,canvas){
     for(let i=0;i<pts.length;i+=2)g.lineTo(pts[i],pts[i+1]);
     g.closePath();g.fill();
   };
+  // Face details on the original head tile.
+  if(['track','varsity','leather'].includes(role)){
+    rect(ink,75,-78,106,7);
+    for(const x of [81,135]){rect(ink,x,-79,40,20);rect('#777686',x+5,-76,24,3)}
+  }
+  if(role==='linen'||role==='tweed'){
+    rect('#40332e',105,-42,46,6);
+    for(const x of [71,180])rect(ivory,x,-55,5,12);
+  }
   switch(role){
+    case 'tweed':
+      for(let x=0;x<256;x+=12)rect('#17172940',x,0,2,128);
+      for(let y=0;y<128;y+=9)rect('#f2dcc436',0,y,256,2);
+      shape('#353341',88,0,126,32,166,0,128,111); break;
+    case 'linen':
+      shape('#ac794f',111,10,145,10,128,41);
+      rect(ink,124,28,8,4); break;
+    case 'hoodie':
+      for(const x of [111,143])rect(ivory,x,17,3,39);
+      rect('#ad671966',94,82,68,24);
+      rect('#ccbdab',104,-42,48,9); break;
+    case 'varsity':
+      for(const x of [0,64])rect('#191b26',x,x?321:129,62,x?45:92);
+      rect('#268657',0,337,64,10);
+      rect(ivory,127,17,3,111);rect(ivory,0,116,256,6);rect(ivory,142,39,12,18);break;
+    case 'track':
+      for(const x of [86,92,161,167])rect(ivory,x,5,3,110);
+      rect(ivory,127,17,3,111);break;
+    case 'leather':
+      shape(ivory,101,15,155,15,142,107,114,107);break;
+    case 'host':
+      rect(ink,125,17,6,35);rect('#454158',0,115,256,6);break;
     case 'carabinieri': case 'vigile': {
       const police=role==='carabinieri';
       rect(ink,0,99,256,12);rect(gold,120,99,16,12);

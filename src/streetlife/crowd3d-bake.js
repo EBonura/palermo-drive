@@ -12,7 +12,7 @@ import { build } from '../player/character/parts-original.js';
 import { motions } from '../player/character/rig.js';
 import { poseFight } from '../sciarra/fight-pose.js';
 import { tumble } from './tumble.js';
-import { looks, paintRole } from './crowd3d-looks.js';
+import { looks, paintRole, dyed } from './crowd3d-looks.js';
 
 const T = {
   AnimationClip, Bone, BufferGeometry, CanvasTexture, DoubleSide, Euler, Float32BufferAttribute,
@@ -195,7 +195,11 @@ function bakeMesh(mesh, corners, positions, index, spec) {
     corners[p] = half((x + uv.getX(i))/COLS);
     corners[p+1] = half((y + uv.getY(i))/ROWS);
     corners[p+2] = half(color.getX(i));
-    corners[p+3] = half(id);
+    // Encode the lower garment in the spare exact integer range of
+    // the half-float point index. The far mesh copies these same corners.
+    const tri=Math.floor(i/3);
+    const pants=(tri>=139 && tri<169)||(tri>=264 && tri<294)||(spec.bottom===3 && tri>=326 && tri<342);
+    corners[p+3] = half(id+(pants?512:0));
   }
   if (indices.length>POINTS || position.count>CORNERS) throw Error('Crowd geometry budget exceeded');
   bakeFar(corners,index*ROW_WIDTH*4,spec,position.count);
@@ -255,6 +259,12 @@ function sampleRig(mesh,n) {
 
 export function bakeLook(index, context, corners, positions) {
   const spec=params(clean(looks[index]));
+  // Key just the fabric. Skin, prints, folds and accessory pixels are
+  // already painted on top by the character builder.
+  if(dyed[index]){
+    if(!['sugo','bomber','metal'].includes(spec.game.top))spec.shirt='#00ff00';
+    spec.pants='#00ff00';
+  }
   const actor = build(T,spec), mesh = actor.children[0];
   const canvas = mesh.material.map.image;
   try {

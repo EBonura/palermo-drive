@@ -304,14 +304,18 @@ export default function setup(X) {
     const sp = at(DOOR_U, 2.6); quad(P, I, Uv, [sp[0], y0 + 0.07, sp[1]], sc([U[0], 0, U[1]], 2.6), sc([N[0], 0, N[1]], 2.6), [640, 384, 1024, 768]);   // the spill on the pavement: 5.2 m square
     const [px,pz] = at(DOOR_U+1.02,RAIL_N+.38);
     const py = groundAt(px,pz);
-    quad(P,I,Uv,[px,py+1.15,pz],sc(R,1.14),sc(Y,1.15),[712,772,952,1014]);
+    const host=pedestrians.spawnScripted('mr_prince',px,pz);
+    if(host>=0){
+      pedestrians.face(host,px+N[0],pz+N[1]);
+      quad(P,I,Uv,[px,py+2.1,pz],sc(R,1.14),sc(Y,.22),[712,774,952,820]);
+    } else quad(P,I,Uv,[px,py+1.15,pz],sc(R,1.14),sc(Y,1.15),[712,772,952,1014]);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(Uv, 2)); g.setIndex(I); g.computeBoundingSphere();
     const tex = venueMap(1024, 1024, atlas, 4);
     const m = new THREE.MeshBasicMaterial({ map: tex, ...basic() });
     const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 5; mesh.matrixAutoUpdate = false; mesh.userData.leanMover = B.lean;
     scene.add(mesh); B.g.setDrawRange(6, 6);   // the lit sign takes the dark one's place (the first quad of the permanent mesh; its second quad is the number plate, which stays)
     // Mr Prince takes the old doorman's place, just outside the rail.
-    const ids = [], add = (look, u, n) => { const p = at(u, n), id = pedestrians.spawnScripted(look, p[0], p[1]); if (id >= 0) { pedestrians.face(id, DOOR[0], DOOR[1]); ids.push(id); } };
+    const ids = host>=0 ? [host] : [], add = (look, u, n) => { const p = at(u, n), id = pedestrians.spawnScripted(look, p[0], p[1]); if (id >= 0) { pedestrians.face(id, DOOR[0], DOOR[1]); ids.push(id); } };
     // Queue along the wall, facing the entrance.
     for (let i = 0; i < QUEUE_N; i++) add(pick(CROWD), DOOR_U - 1.3 - i * QUEUE_GAP, QUEUE_OFF + (i % 2) * 0.55);
     D = { mesh, g, m, tex, ids, prince: {x:px,y:py+2.4,z:pz}, snd: null, guitarist: -1, sT: 0 };

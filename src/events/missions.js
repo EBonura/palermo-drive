@@ -719,6 +719,7 @@ function build(env) {
     director.taken(slot);
     calls.release(slot);
     S.ev = { slot, s0: session };
+    vehicle.setMissionActive(true);
     sfx('start');
     dispatchEvent(new CustomEvent('pd-event-busy', { detail: true }));   // src/player/vehicle-events.js: the ZEN gag waits
     talkQ.length = 0;
@@ -742,6 +743,7 @@ function build(env) {
     if (ok && ev.slot.kind !== 'race') { const d = prog.done[ev.slot.id] || (prog.done[ev.slot.id] = { n: 0, best: 0 }); d.n++; d.best = Math.max(d.best, Math.round((session - ev.s0) * 100) / 100); saveProg(); }   // a race is told by prog.races (won or tried)
     ev.slot.coolUntil = now() + (ev.slot.cool || (ok ? (ev.slot.kind === 'race' ? 12 : 150) : 40));
     dispatchEvent(new CustomEvent('pd-event-end', { detail: { id: ev.slot.id, ok: !!ok } }));   // src/services/playlog.js counts how events end (the id and the result, nothing else)
+    vehicle.setMissionActive(false);
     dispatchEvent(new CustomEvent('pd-event-busy', { detail: false }));
     calls.disarm(); S.ev = null; S.phase = 'off'; aim.on = false; guide.off(); hud.clear(); hud.leash(false); leash.out = false; leash.t = LEASH_T; destBeacon.show(false);
   }

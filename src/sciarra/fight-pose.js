@@ -11,7 +11,8 @@ export function poseFight(b, pose, t) {
   const kick = pose === 'kick' ? smooth(t*4)*smooth((1-t)*2.5) : 0;
   const cross = pose === 'backhand', punch = pose === 'punch';
   const swing = pose === 'slap' || cross || punch;
-  const load = swing ? smooth(6*t)*smooth(2-6*t) : 0;
+  const butt = pose === 'headbutt';
+  const load = swing || butt ? smooth(6*t)*smooth(2-6*t) : 0;
   const reach = swing ? smooth(6*t-1)*smooth((1-t)*1.65) : 0;
   const follow = swing && !punch ? smooth(6*t-2)*smooth((1-t)*2) : 0;
   const twist = .57*reach+(cross ? 1 : -1)*(.48*load-.18*follow);
@@ -32,6 +33,16 @@ export function poseFight(b, pose, t) {
   elbow.rotation.set(-1.69+1.61*reach+.34*load+.86*hit,0,0);
   off.rotation.set(-.95-.07*idle+.44*reach-.2*hit,-.08,-.52+.77*hit);
   offElbow.rotation.set(-1.51+.65*hit,0,0);
+  if (butt) {
+    // Wind up with the chin high, then drive forward behind the forehead.
+    const drive = smooth(6*t-1)*smooth((1-t)*1.65);
+    hips.position.z += .16*drive;
+    chest.rotation.x += .55*drive;
+    head.rotation.x += .45*drive-.26*load;
+    head.rotation.y *= 1-drive;
+    arm.rotation.x += .45*drive;
+    off.rotation.x += .5*drive;
+  }
 }
 
 // Called after positioning the feet in world space. Apply the same hip

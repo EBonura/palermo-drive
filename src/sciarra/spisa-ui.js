@@ -2,11 +2,14 @@ import { previewItem } from '../spisa/item-pose.js';
 import { attachStrip } from '../spisa/strip.js';
 import { menuStep } from '../ui/menu-feedback.js';
 import { ITEMS } from '../spisa/items.js';
-import { allowed, alcohol, FIGHT_ITEM_LIMIT } from './spisa-rules.js';
+import { allowed, alcohol, FIGHT_ITEM_LIMIT, drinkPower, rate } from './spisa-rules.js';
 import { T } from '../core/lang.js';
 
 export const foodCss = `
 .sf-root .sf-bag{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));pointer-events:auto;background:var(--ink);border:2px solid var(--am);box-shadow:3px 3px var(--pk);padding:6px 11px;transform:skew(-8deg);font:bold italic calc(17 * var(--u)) var(--pd-cond);min-height:43px;max-width:162px;line-height:1.1}
+.sf-effects{position:absolute;bottom:calc(100% + 6px);left:0;right:0;display:flex;flex-wrap:wrap-reverse;gap:3px;pointer-events:none}
+.sf-effects span{color:#8ff4ce;background:#140c14f2;padding:3px 7px;border-left:3px solid;font:700 clamp(12px,calc(14 * var(--u)),20px)/1.15 var(--pd-cond)}
+.sf-effects .bad{color:#ff9cb4}
 .sf-root .sf-bag small{display:block;color:var(--am);font-size:12px}
 html.touch .sf-bag .pd-nokey{display:none}
 .sf-root .sf-bag:disabled{opacity:.72}
@@ -31,12 +34,44 @@ html.touch .sf-bag .pd-nokey{display:none}
 .sf-pantry .sf-choice.danger small{color:#ffae62}
 @media(prefers-reduced-motion:reduce){.sf-pantry article button{transition:none}}
 `;
+// Show effects separately from the item button, including after the last use.
+export function fightEffects(you,foe) {
+  const f=you.food;
+  let html='';
+  const add=(text,bad=false)=>{html+='<span'+(bad?' class="bad"':'')+'>'+text+'</span>';};
+  const turns=n=>n+T(n===1?' turnu':' turni',n===1?' turn':' turns');
+  const hits=n=>n+T(n===1?' cuippu':' cuippi',n===1?' hit':' hits');
+  if(f.heavy || f.coffee){
+    const pct=Math.round(100*(rate(you)-1));
+    const source=f.heavy ? T('Abbuffatu','Stuffed') : T('Café','Coffee');
+    const left=f.heavy && f.coffee ? Math.min(f.heavy,f.coffee) : f.heavy || f.coffee;
+    add(source+(f.heavy && f.coffee?T(' + Café',' + coffee'):'')+' · '+T('Ricarica Ciatu ','Breath refill ')+(pct<0?'−':'+')+Math.abs(pct)+'% · '+turns(left),pct<0);
+  }
+  if(you.weak)add(T('Tò prossimu cuippu','Your next hit')+' −'+you.weak,true);
+  if(foe?.weak && !foe.down)add(T('Prossimu cuippu nimicu','Next enemy hit')+' −'+foe.weak);
+  if(f.boost || f.glasses) {
+    const duration=f.boost?' · '+f.boost+T(f.boost===1?' mossa':' mossi',f.boost===1?' move':' moves'):'';
+    add(T('Attaccu','Attack')+' +'+Math.round((drinkPower(f)-1)*100)+'%'+duration);
+  }
+  if(f.shield)add(T('Danni subiti','Incoming damage')+' −30% · '+hits(f.shield));
+  if(f.snails)add(T('Panza +4 a turnu','HP +4 per turn')+' · '+turns(f.snails));
+  if(f.layers)add(T('Ciatu +1 ogni 2 turni','Breath +1 every 2 turns')+' · '+turns(f.layers));
+  if(f.glasses){
+    add(T('Parata','Parry')+' −'+6*f.glasses+'% · '+f.glasses+'/6 '+T('bicchieri','glasses')+' → KO',true);
+  }
+  return html;
+}
 export function pantry(root,s,bag,ready,use,closeInfo) {
   const d=s.duel, f=d.you.food, limit=FIGHT_ITEM_LIMIT;
   const btn=document.createElement('button'), modal=document.createElement('div');
   btn.className='sf-bag'; modal.className='sf-pantry'; modal.hidden=true;
   modal.innerHTML='<section role="dialog" aria-label="Sacchiatta"><header><b></b><button aria-label="Close">×</button></header><article></article><div class="sf-choice"><span aria-live="polite"></span><button>'+T('Usa','Use')+'</button></div><footer></footer></section>';
   root.append(btn,modal);
+  const effects=document.createElement('div');
+  effects.className='sf-effects';
+  effects.setAttribute('role','status');
+  s.el.pYou.append(effects);
+  let lastEffects='';
   const list=modal.querySelector('article');
   const choice=modal.querySelector('.sf-choice'), confirm=choice.querySelector('button');
   let buttons=[], cursor=0, clock;
@@ -59,10 +94,9 @@ export function pantry(root,s,bag,ready,use,closeInfo) {
   const close=()=>{ if(!modal.hidden) previewItem(); modal.hidden=true; };
   const open=()=>!modal.hidden;
   function paint(){
-    const status=[f.glasses && T('Bicchieri ','Glasses ')+f.glasses, f.heavy && 'Abbuffatu '+f.heavy,
-      f.coffee && 'Café '+f.coffee, f.boost && '×'+f.mult+' · '+f.boost, f.shield && 'Vinu '+f.shield,
-      f.snails && '♥ '+f.snails, f.layers && '◆ '+f.layers].filter(Boolean).join(' · ');
-    const label='<i class="pdk" data-k="X"></i><span class="pd-nokey">5 · </span>Sacchiatta '+f.uses+'/'+limit+'<small>'+(s.eating ? T('Manciannu…','Eating…') : status)+'</small>';
+    const current=fightEffects(d.you,d.foes[s.target?.k ?? 0]);
+    if (lastEffects!==current) effects.innerHTML=lastEffects=current;
+    const label='<i class="pdk" data-k="X"></i><span class="pd-nokey">5 · </span>Sacchiatta '+f.uses+'/'+limit+(s.eating?'<small>'+T('Manciannu…','Eating…')+'</small>':'');
     if(btn.innerHTML!==label)btn.innerHTML=label;
     btn.disabled=!ready() || !!s.cur || f.uses>=limit;
     if(btn.disabled || s.infoEl) close();
@@ -93,7 +127,7 @@ export function pantry(root,s,bag,ready,use,closeInfo) {
       const b=document.createElement('button'), item=ITEMS[id];
       const danger=f.glasses+(alcohol[id]||0)>=6;
       const base=T(item.fight,item.fightEn);
-      const effect=danger ? T('6 bicchieri · KO sicuru!','6 glasses · instant KO!') : base + (item.glasses ? ' · +'+item.glasses+T(' bicch.',' drinks') : '');
+      const effect=danger ? T('6 bicchieri · KO sicuru!','6 glasses · instant KO!') : base + (item.glasses ? ' · +'+item.glasses+T(' bicch.',' drinks')+T(' · Attaccu +',' · Attack +')+item.glasses*6+T('% · Parata −','% · Parry −')+item.glasses*6+'%' : '');
       b.innerHTML='<i class="spisa-art" data-item="'+id+'"></i><em>×'+bag.count(id)+'</em>';
       b.disabled=!allowed(d,id);
       if(danger)b.className='danger';

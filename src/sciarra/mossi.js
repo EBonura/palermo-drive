@@ -24,6 +24,7 @@ export const DESC = {
   clacsonata: ['U clacson rû tò mezzu pigghia a tutti. Sulu cu mezzu pusteggiatu vicinu.', 'Your ride’s horn hits everyone. Only with it parked nearby.'],
   quasiatta: ['Mi liavu a scaippa e ti tiru a quasiatta: u fetu arriva a tutti, e a so prossima botta è cchiù moḍḍa.', 'Shoe off, sock thrown: the stink reaches every foe and makes their next hit softer.'],
   unghiu: ['Taggha faccia cu l’unghiu rû piari: un caucio ri piari nudu, fuaitti.', 'A barefoot high kick across the face: one big hit.'],
+  tistata: ['Na tistata. U prossimu cuippu dû nimicu fa 3 danni in menu.', 'A headbutt. Their next hit deals 3 less damage.'],
   tappina: ['A tappina ri mè matri. Ti pigghia quannu va e quannu torna.', 'Mum’s slipper. Hits once on the way out and again on the way back.'],
   tubbiciantu: ['Di unni u nisciu? Un giru e PÒNK! Tutti si pìgghianu a botta e a prossima so è cchiù moḍḍa.', 'Where was he keeping that?! One spin hits everyone and weakens their next hit.'],
   pignatello: ['U pugnu chiusu ri ncapu â testa: viri i stiḍḍi e a so prossima botta è cchiù moḍḍa.', 'A closed fist down on the head: he sees stars and his next hit is softer.'],

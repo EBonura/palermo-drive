@@ -6,6 +6,7 @@
 //
 // GARAGES is the list of places. A new garage is one entry: an id, names, an unlock rule and a builder (see src/garage/garage-officina.js for what the
 // builder returns). Only the officina exists so far. available() / select(id) are the stubs the unlock screen will use.
+import { driverPreview } from './driver-preview.js';
 import { vp } from '../core/viewport.js';
 import * as THREE from 'three';
 import { garage } from './garage.js';
@@ -40,11 +41,12 @@ export function createGarageScene({ renderer, vehicle, game }) {
   blob.renderOrder = 3; blob.material.map = canvasTex(64, 64, g => soft(g, 32, 32, 32, 'rgba(0,0,0,0.9)', 'rgba(0,0,0,0)'));
   const _box = new THREE.Box3(), _b = new THREE.Box3();
   // ---- the player's hands: drag to turn round the vehicle (and tilt a little), pinch or wheel to move in and out. The menu panel is not part of it. ----
+  const fitting = driverPreview(renderer);
   const U = { el: 0, zoom: 1, last: -1e9 }, ptrs = new Map();
   let inputEl = null, inputIgnore = null;
   const nowS = () => performance.now() / 1000;
   const onDown = e => {
-    if (!open || (inputIgnore && inputIgnore.contains(e.target)) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (!open || fitting.active || (inputIgnore && inputIgnore.contains(e.target)) || (e.pointerType === 'mouse' && e.button !== 0)) return;
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); U.last = nowS();
     try { inputEl.setPointerCapture(e.pointerId); } catch (x) { /* not capturable: window listeners still see it */ }
     e.preventDefault();
@@ -60,7 +62,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
   };
   const onUp = e => { if (ptrs.delete(e.pointerId)) U.last = nowS(); };
   const onWheel = e => {
-    if (!open || (inputIgnore && inputIgnore.contains(e.target))) return;
+    if (!open || fitting.active || (inputIgnore && inputIgnore.contains(e.target))) return;
     U.zoom = clamp(U.zoom * Math.exp(e.deltaY * 0.0012), 0.65, 1.5); U.last = nowS(); e.preventDefault();
   };
   function setInput(el, ignore) {   // el: the full-screen element over the canvas; ignore: the panel inside it
@@ -179,6 +181,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
   // ---- the camera: the turntable does the turning, the camera only stands, breathes and moves in on what is being looked at ----
   function frame(dt, sec) {
     if (!open || !room) return;
+    if (fitting.active) return fitting.frame(dt);
     if (thumbQ.length) { try { drawThumb(thumbQ.shift()); } catch (e) { console.warn('garage thumb', e); } }
     const W = vp.w, H = vp.h, land = W > H * 1.1, panel = panelPx();
     // a panel on the right (a width), or a bar above and a band below ({ top, bottom }): the vehicle is framed in what is left
@@ -240,7 +243,9 @@ export function createGarageScene({ renderer, vehicle, game }) {
   }
 
   const api = {
-    scene, camera, frame,
+    get scene() { return fitting.active ? fitting.scene : scene; },
+    get camera() { return fitting.active ? fitting.camera : camera; },
+    frame, fitting,
     get room() { return room; },
     stats() { return room ? { tris: room.tris, draws: room.draws, texKB: room.texKB } : null; },
     // the menu panel's width in pixels (the vehicle is framed in the space left of it)
@@ -264,6 +269,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
     },
     leave() {
       if (!open) return;
+      fitting.close();
       open = false; game.garage = null; thumbQ.length = 0; renderer.toneMappingExposure = savedExposure;
       dropRig(); shownKey = '';
       if (vehicle.audio) { vehicle.audio.bassUpdate(false, 0, FAR, FAR); vehicle.audio.hornUpdate('', false, 0, FAR, FAR); }

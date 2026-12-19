@@ -143,8 +143,8 @@ export const PARTS = [
   { id: 'sub', name_it: 'Subwoofer', name_en: 'Subwoofer', opts: [O('sub', 'Subwoofer', 'Subwoofer', 35)] },
   // The two endgame upgrades (floats: drive on the sea, src/player/vehicle-water.js; wings: fly, src/player/vehicle-air.js). Far dearer than anything else (the next dearest part is 55, the dearest vehicle 120),
   // so they take real play to earn. Fitted like any part (per base), so "None" switches them off. hint_*: the line under the section name in the Garage.
-  { id: 'swim', name_it: 'Mare', name_en: 'Sea', hint_it: 'Guida puru supra u mari', hint_en: 'Drive on the sea', opts: [O('galleggianti', 'Galleggianti e fuoribordo', 'Floats and outboard', 250, { desc_it: 'Galleggianti e un fuoribordu: guida puru supra u mari, comu na varca.', desc_en: 'Floats and an outboard: your ride drives on the sea like a boat.' })] },
-  { id: 'fly', name_it: 'Cielo', name_en: 'Sky', hint_it: 'Vola comu n’aciaḍḍu', hint_en: 'Fly like a bird', opts: [O('ali', 'Ali', 'Wings', 600, { desc_it: 'Vola comu n’aciaḍḍu supra a città. Veni doppu i galleggianti.', desc_en: 'Fly over the city. Comes after the floats.' })] },
+  { id: 'swim', name_it: 'Mare', name_en: 'Sea', hint_it: 'Guida puru supra u mari', hint_en: 'Drive on the sea', opts: [O('galleggianti', 'Galleggianti e fuoribordo', 'Floats and outboard', 300, { desc_it: 'Galleggianti e un fuoribordu: guida puru supra u mari, comu na varca.', desc_en: 'Floats and an outboard: your ride drives on the sea like a boat.' })] },
+  { id: 'fly', name_it: 'Cielo', name_en: 'Sky', hint_it: 'Vola comu n’aciaḍḍu', hint_en: 'Fly like a bird', opts: [O('ali', 'Ali', 'Wings', 1500, { desc_it: 'Doppu i galleggianti. Si vola sulu fora ri missioni.', desc_en: 'Requires floats. Fly in free roam only.' })] },
   // (the on-foot slap's levels, Timpulata/Tempiesta/A Boccia, were here until 8 Dec 2026: the owner wants a single buaffa on the street; the moves live in the Sciarra)
   // The line on the city bus's LED destination board (src/vehicles/led-board.js; the owner, 5 December 2026: "you should be able to decide the number"). Eight lines,
   // which is all a part can hold (3 bits on the wire). ref and to are what the board shows; the lines and their ends are those of AMAT's own timetable feed
@@ -456,7 +456,7 @@ export const garage = {
     const out = new Map(), mine = VEHICLES.filter(v => this.ownsVehicle(v.id)), add = (key, price) => { if (price > 0 && !out.has(key)) out.set(key, price); };
     for (const v of VEHICLES) if (!this.ownsVehicle(v.id) && !(VEHICLE_FROM[v.id] && !this.ownsVehicle(VEHICLE_FROM[v.id]))) add('v:' + v.id, v.price);
     for (const p of PARTS) {
-      if (p.id === 'fly' && !this.ownsPart('swim', 'galleggianti')) continue;
+      if (p.id === 'fly') continue;   // Keep the flight unlock at full price even during a sale.
       for (const v of mine) {
         if (TREES[p.id]) { for (const n of treeNodes(p.id, v.id)) if (!ownsNodeKey(p.id, n.id) && !this.nodeLockedBy(p.id, n.id, v.id)) add(`n:${p.id}:${n.id}`, n.price); }
         else for (const o of partOpts(p.id, v.id)) if (!this.ownsPart(p.id, o.id)) add(`p:${p.id}:${o.id}`, o.price);

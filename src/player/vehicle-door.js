@@ -88,18 +88,23 @@ function shellPart(source,geometry) {
   return mesh;
 }
 
-export function createTransferDoor({rig,body,side,z},id) {
+// Use one opening for both the swinging panel and the rider's headroom.
+export function doorway({rig,body,z},id) {
   const bus=body ? /bus|coach/i.test(id) : rig.type==='autobus';
   const truck=!body && rig.type==='camion';
   const ape=body && id.startsWith('ape');
   const [w,height]=VEHICLE_FAMILIES[id]?.dimensions || streetDimensions[id] || [1.78,1.46];
   // Outside skin, sill, lintel, trailing seam, leading seam.
-  const outline=bus ? [1.25,.415,2.46,4.15,5.45]
+  return bus ? [1.25,.415,2.46,4.15,5.45]
     : truck ? [1.16,1.225,2.525,2.6,3.991]
     : ape ? [.574,.401,1.584,-.056,.782]
     : body ? [w/2,.325,height-.087,z-.287,z+.676]
     : [.862,.294,1.229,-.382,.546];
-  const [width,lo,hi,rear,front]=outline;
+}
+
+export function createTransferDoor({rig,body,side,z,opening},id) {
+  const bus=body ? /bus|coach/i.test(id) : rig.type==='autobus';
+  const [width,lo,hi,rear,front]=opening || doorway({rig,body,z},id);
   const h=body ? 0 : rig.tpl.spec.tiltPivot[1];
   const bounds=[width*.762,lo-h,hi-h,rear,front];
   const shell=body || rig.root;
