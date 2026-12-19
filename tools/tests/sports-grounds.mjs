@@ -47,8 +47,8 @@ try {
     await new Promise(resolve=>setTimeout(resolve,160));
     shoot('barbera',[-1610,132,-4130],[-1666,39,-4097]);
     shoot('grass',[-1664,43,-4102],[-1684,39,-4130]);
-    const crowd=bar.getObjectByName('stadium-crowd'),matrix=new T.Matrix4(),corner=new T.Vector3();
-    for(let i=0;i<crowd.count;i++){
+    const sections=bar.getObjectByName('stadium-crowd').children,matrix=new T.Matrix4(),corner=new T.Vector3();
+    for(const crowd of sections) for(let i=0;i<crowd.count;i++){
       crowd.getMatrixAt(i,matrix);
       for(const x of [-.5,.5])for(const y of [0,1.15]){
         corner.set(x,y,0).applyMatrix4(matrix);
@@ -82,7 +82,7 @@ try {
         scene.remove(g);
       }
     }
-    return {frames,tris,bytes,fans:crowd.count,tiles:OUT_SPORT.length};
+    return {frames,tris,bytes,fans:sections.reduce((n,s)=>n+s.count,0),tiles:OUT_SPORT.length};
   });
   assert.deepEqual(errors,[]);assert.equal(Object.keys(data.frames).length,8);
   assert.ok(data.bytes<3000000 && data.tris<91000);

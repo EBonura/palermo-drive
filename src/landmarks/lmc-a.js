@@ -678,7 +678,7 @@ function* buildStadio() {
   const grp = yield* endSteps('Stadio Renzo Barbera');
   // the Curva Nord (src/stadium/curva-nord.js): the ultras' end, its banner, flags, smoke and the coreografia; it seats more fans there
   const plan = yield* planCurva({ ST, D, N, U });
-  grp.add(yield* buildCrowdSteps({ ST, I, O, tiers: [[1, 2, 0.1, 0.95], [5, 6, 0.04, 0.96]], dense: plan?.dense, skip: (x, y, z) => lat(x, z) > ext.lo - 0.5 && lat(x, z) < ext.hi + 0.5 && dep(x, z) > 30 && y - gc < 12 }));
+  grp.add(yield* buildCrowdSteps({ ST, I, O, gate: (x,z) => atGate(x,z,BLOCK+10), tiers: [[1, 2, 0.1, 0.95], [5, 6, 0.04, 0.96]], dense: plan?.dense, skip: (x, y, z) => lat(x, z) > ext.lo - 0.5 && lat(x, z) < ext.hi + 0.5 && dep(x, z) > 30 && y - gc < 12 }));
   if (plan) grp.add(buildCurva({ ST, D, N, U }, plan));
   return grp;
 }

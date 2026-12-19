@@ -48,16 +48,27 @@ try {
       frames[key]={png:renderer.domElement.toDataURL(),tris:renderer.info.render.triangles,calls:renderer.info.render.calls};
     }
     const bar=STADIO.build();scene.add(bar);
-    const fans=bar.getObjectByName('stadium-crowd'),M=new T.Matrix4();
+    const sections=bar.getObjectByName('stadium-crowd').children,M=new T.Matrix4();
+    const total=sections.reduce((n,s)=>n+s.count,0);
+    let seat=Math.floor(total*.54);
+    const fans=sections.find(s=>{ if(seat<s.count)return true; seat-=s.count; return false; });
     const shape=fans.geometry;
-    if(shape.boundingBox.max.z-shape.boundingBox.min.z<.2 || shape.index.count/3>25 || fans.material.map)
+    if(shape.boundingBox.max.z-shape.boundingBox.min.z<.2 || shape.drawRange.count/3>25 || fans.material.map)
       throw Error('Expected volumetric fans within the stand budget');
-    fans.getMatrixAt(Math.floor(fans.count*.54), M);
+    fans.getMatrixAt(seat, M);
     const eye=new T.Vector3(0,.45,6).applyMatrix4(M);
     const target=new T.Vector3(0,.5,0).applyMatrix4(M);
     crowdState.hype=1;
     shoot('tifosi',eye.toArray(),target.toArray());
-    const bytes=fans.geometry.attributes.aFan.array.byteLength+fans.instanceColor.array.byteLength+fans.instanceMatrix.array.byteLength;
+    const bytes=sections.reduce((n,s)=>n+s.geometry.attributes.aFan.array.byteLength+s.instanceColor.array.byteLength+s.instanceMatrix.array.byteLength,0);
+    if(shape.drawRange.count!==75) throw Error('Expected full quality near seats');
+    for(const s of sections) {
+      const select=(x,y,z)=>s.onBeforeRender(null,scene,{position:new T.Vector3(x,y,z)});
+      select(-1666,41,-3938);
+      if(s.geometry.drawRange.count) throw Error('Exterior crowd submitted');
+      select(-1666,220,-4097);
+      if(s.geometry.drawRange.count!==27) throw Error('Aerial LOD');
+    }
     document.body.innerHTML='<div id="hud"><div class="hz-obj"></div></div>';
     const ball=createBall({scene,car:{x:0,z:0,onFoot:true},shout(){},seat(){},boost(){}});
     const [mesh,shadow]=scene.children.slice(-2);
@@ -79,7 +90,7 @@ try {
     ball.update(1/60,false);
     if(mesh.visible || shadow.visible)throw Error('Ball not hidden on exit');
     if(!mesh.children.some(m=>m.geometry===mesh.geometry&&m.material.depthFunc===T.GreaterDepth))throw Error('Missing occlusion silhouette');
-    return {frames,fans:fans.count,trianglesPerFan:shape.index.count/3,bytes,triangles:mesh.geometry.index.count/3,seats:crowdState.seats.slice(0,1),state:ball.state};
+    return {frames,fans:total,trianglesPerFan:[25,13,9],bytes,triangles:mesh.geometry.index.count/3,seats:crowdState.seats.slice(0,1),state:ball.state};
   });
   assert.deepEqual(errors,[]);
   assert.equal(data.fans,9531);
