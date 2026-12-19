@@ -1,0 +1,807 @@
+{
+  "bodies": [
+    "male",
+    "female"
+  ],
+  "options": {
+    "skin": [
+      {
+        "id": "light",
+        "sw": "#e4a47c",
+        "name": [
+          "Chiara",
+          "Fair"
+        ]
+      },
+      {
+        "id": "amber",
+        "sw": "#ea9f54",
+        "name": [
+          "Ambra",
+          "Amber"
+        ]
+      },
+      {
+        "id": "olive",
+        "sw": "#ae6b3f",
+        "name": [
+          "Olivastra",
+          "Olive"
+        ]
+      },
+      {
+        "id": "taupe",
+        "sw": "#936849",
+        "name": [
+          "Nocciola",
+          "Taupe"
+        ]
+      },
+      {
+        "id": "bronze",
+        "sw": "#7f4c31",
+        "name": [
+          "Bronzo",
+          "Bronze"
+        ]
+      },
+      {
+        "id": "brown",
+        "sw": "#76513a",
+        "name": [
+          "Scura",
+          "Brown"
+        ]
+      },
+      {
+        "id": "black",
+        "sw": "#442725",
+        "name": [
+          "Nera",
+          "Dark"
+        ]
+      }
+    ],
+    "eye": [
+      {
+        "id": "blue",
+        "sw": "#57cee4",
+        "name": [
+          "Blu",
+          "Blue"
+        ]
+      },
+      {
+        "id": "green",
+        "sw": "#84ec50",
+        "name": [
+          "Verdi",
+          "Green"
+        ]
+      },
+      {
+        "id": "brown",
+        "sw": "#7e4e20",
+        "name": [
+          "Scura",
+          "Brown"
+        ]
+      },
+      {
+        "id": "gray",
+        "sw": "#ada18f",
+        "name": [
+          "Grigio",
+          "Grey"
+        ]
+      }
+    ],
+    "hairCol": [
+      {
+        "id": "black",
+        "sw": "#1c2222",
+        "name": [
+          "Nera",
+          "Dark"
+        ]
+      },
+      {
+        "id": "dark_brown",
+        "sw": "#421603",
+        "name": [
+          "Castano scuro",
+          "Dark brown"
+        ]
+      },
+      {
+        "id": "chestnut",
+        "sw": "#81310a",
+        "name": [
+          "Castano",
+          "Chestnut"
+        ]
+      },
+      {
+        "id": "light_brown",
+        "sw": "#7d4513",
+        "name": [
+          "Castano chiaro",
+          "Light brown"
+        ]
+      },
+      {
+        "id": "ginger",
+        "sw": "#cc6901",
+        "name": [
+          "Rame",
+          "Copper"
+        ]
+      },
+      {
+        "id": "red",
+        "sw": "#cb0000",
+        "name": [
+          "Rosso",
+          "Red"
+        ]
+      },
+      {
+        "id": "blonde",
+        "sw": "#e09e2b",
+        "name": [
+          "Biondo",
+          "Blonde"
+        ]
+      },
+      {
+        "id": "platinum",
+        "sw": "#c0ab81",
+        "name": [
+          "Platino",
+          "Platinum"
+        ]
+      },
+      {
+        "id": "gray",
+        "sw": "#777777",
+        "name": [
+          "Grigio",
+          "Grey"
+        ]
+      },
+      {
+        "id": "white",
+        "sw": "#b8bbbc",
+        "name": [
+          "Bianco",
+          "White"
+        ]
+      },
+      {
+        "id": "rose",
+        "sw": "#cc789d",
+        "name": [
+          "Rosa",
+          "Pink"
+        ]
+      },
+      {
+        "id": "purple",
+        "sw": "#7141b2",
+        "name": [
+          "Viola",
+          "Purple"
+        ]
+      },
+      {
+        "id": "blue",
+        "sw": "#0041b4",
+        "name": [
+          "Blu",
+          "Blue"
+        ]
+      },
+      {
+        "id": "green",
+        "sw": "#005000",
+        "name": [
+          "Verdi",
+          "Green"
+        ]
+      }
+    ],
+    "cloth": [
+      {
+        "id": "white",
+        "sw": "#c4b59f",
+        "name": [
+          "Bianco",
+          "White"
+        ]
+      },
+      {
+        "id": "black",
+        "sw": "#22282a",
+        "name": [
+          "Nera",
+          "Dark"
+        ]
+      },
+      {
+        "id": "charcoal",
+        "sw": "#2a3034",
+        "name": [
+          "Antracite",
+          "Charcoal"
+        ]
+      },
+      {
+        "id": "gray",
+        "sw": "#585561",
+        "name": [
+          "Grigio",
+          "Grey"
+        ]
+      },
+      {
+        "id": "navy",
+        "sw": "#322d6a",
+        "name": [
+          "Blu notte",
+          "Navy"
+        ]
+      },
+      {
+        "id": "blue",
+        "sw": "#3c49ad",
+        "name": [
+          "Blu",
+          "Blue"
+        ]
+      },
+      {
+        "id": "sky",
+        "sw": "#9fbbcb",
+        "name": [
+          "Azzurro",
+          "Sky"
+        ]
+      },
+      {
+        "id": "teal",
+        "sw": "#156c99",
+        "name": [
+          "Petrolio",
+          "Teal"
+        ]
+      },
+      {
+        "id": "green",
+        "sw": "#214437",
+        "name": [
+          "Verdi",
+          "Green"
+        ]
+      },
+      {
+        "id": "forest",
+        "sw": "#0b2b28",
+        "name": [
+          "Verde scuro",
+          "Forest"
+        ]
+      },
+      {
+        "id": "yellow",
+        "sw": "#d99431",
+        "name": [
+          "Giallo",
+          "Yellow"
+        ]
+      },
+      {
+        "id": "orange",
+        "sw": "#d75b1a",
+        "name": [
+          "Arancio",
+          "Orange"
+        ]
+      },
+      {
+        "id": "red",
+        "sw": "#82171c",
+        "name": [
+          "Rosso",
+          "Red"
+        ]
+      },
+      {
+        "id": "maroon",
+        "sw": "#682121",
+        "name": [
+          "Bordeaux",
+          "Maroon"
+        ]
+      },
+      {
+        "id": "pink",
+        "sw": "#ae424a",
+        "name": [
+          "Rosa",
+          "Pink"
+        ]
+      },
+      {
+        "id": "rosanero",
+        "sw": "#f08cb4",
+        "name": [
+          "Rosanero",
+          "Rosanero"
+        ]
+      },
+      {
+        "id": "brown",
+        "sw": "#62351c",
+        "name": [
+          "Scura",
+          "Brown"
+        ]
+      },
+      {
+        "id": "tan",
+        "sw": "#b78c41",
+        "name": [
+          "Sabbia",
+          "Sand"
+        ]
+      }
+    ],
+    "hair": [
+      {
+        "id": "none",
+        "name": [
+          "Calvo",
+          "Bald"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "short",
+        "name": [
+          "Corti",
+          "Short"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "cowlick",
+        "name": [
+          "Ciuffo",
+          "Tuft"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "idol",
+        "name": [
+          "Frangetta",
+          "Fringe"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "buzz",
+        "name": [
+          "Rasati",
+          "Buzzcut"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "quiff",
+        "name": [
+          "Ciuffo alto",
+          "Flat top"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "sidepart",
+        "name": [
+          "Riga di lato",
+          "Side part"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "balding",
+        "name": [
+          "Stempiato",
+          "Balding"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "bun",
+        "name": [
+          "Chignon",
+          "Bun"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "pony",
+        "name": [
+          "Coda",
+          "Ponytail"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "bob",
+        "name": [
+          "Caschetto",
+          "Bob"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "lob",
+        "name": [
+          "Bob lungo",
+          "Long bob"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "long",
+        "name": [
+          "Lunghi",
+          "Long"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "centre",
+        "name": [
+          "Lunghi con riga",
+          "Centre part"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "wavy",
+        "name": [
+          "Mossi",
+          "Wavy"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "curlyl",
+        "name": [
+          "Ricci lunghi",
+          "Long curls"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "curlys",
+        "name": [
+          "Ricci corti",
+          "Short curls"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      }
+    ],
+    "beard": [
+      {
+        "id": "none",
+        "name": [
+          "Nessuna",
+          "None"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "stubble",
+        "name": [
+          "Barbetta",
+          "Stubble"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "moustache",
+        "name": [
+          "Baffi",
+          "Moustache"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "goatee",
+        "name": [
+          "Pizzetto",
+          "Goatee"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "full",
+        "name": [
+          "Barba",
+          "Beard"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      }
+    ],
+    "top": [
+      {
+        "id": "tshirt",
+        "name": [
+          "Maglietta",
+          "T-shirt"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "polo",
+        "name": [
+          "Polo",
+          "Polo"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "long",
+        "name": [
+          "Maniche lunghe",
+          "Long sleeves"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "longpolo",
+        "name": [
+          "Polo lunga",
+          "Long polo"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "sleeveless",
+        "name": [
+          "Canotta",
+          "Vest top"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "vneck",
+        "name": [
+          "Canotta a V",
+          "V-neck vest"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      }
+    ],
+    "bottom": [
+      {
+        "id": "pants",
+        "name": [
+          "Pantaloni",
+          "Trousers"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "shorts",
+        "name": [
+          "Pantaloncini",
+          "Shorts"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "skirt",
+        "name": [
+          "Gonna",
+          "Skirt"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      }
+    ],
+    "shoes": [
+      {
+        "id": "shoes",
+        "name": [
+          "Scarpe",
+          "Shoes"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      },
+      {
+        "id": "boots",
+        "name": [
+          "Stivali",
+          "Boots"
+        ],
+        "bodies": [
+          "male",
+          "female"
+        ]
+      }
+    ],
+    "glasses": [
+      {
+        "id": "none",
+        "name": [
+          "Nessuno",
+          "None"
+        ]
+      },
+      {
+        "id": "round",
+        "name": [
+          "Tondi",
+          "Round"
+        ]
+      },
+      {
+        "id": "tortoise",
+        "name": [
+          "Tartaruga",
+          "Tortoise"
+        ]
+      },
+      {
+        "id": "rect",
+        "name": [
+          "Squadrati",
+          "Square"
+        ]
+      }
+    ],
+    "hat": [
+      {
+        "id": "none",
+        "name": [
+          "Nessuno",
+          "None"
+        ]
+      },
+      {
+        "id": "coppola",
+        "name": [
+          "Coppola",
+          "Flat cap"
+        ]
+      },
+      {
+        "id": "straw",
+        "name": [
+          "Paglietta",
+          "Straw hat"
+        ]
+      },
+      {
+        "id": "cap",
+        "name": [
+          "Berretto",
+          "Cap"
+        ]
+      },
+      {
+        "id": "vigile",
+        "name": [
+          "Cappello da vigile",
+          "Traffic warden cap"
+        ]
+      },
+      {
+        "id": "fazzoletto",
+        "name": [
+          "Fazzoletto",
+          "Headscarf"
+        ]
+      }
+    ]
+  }
+}

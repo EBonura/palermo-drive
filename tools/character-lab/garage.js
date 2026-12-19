@@ -1,0 +1,37 @@
+import catalog from './wardrobe.json'
+export const defaults={v:1,body:'male',old:false,skin:'olive',eye:'brown',hair:'short',hairCol:'black',beard:'none',glasses:'none',hat:'none',hatCol:'brown',top:'tshirt',topCol:'tan',bottom:'pants',botCol:'navy',shoes:'shoes',shoeCol:'white',scarf:false,chain:false,earring:false,tattoo:false,leather:false}
+export const extras={braces:'Bretelle',scarf:'Rosanero scarf',chain:'Gold chain',earring:'Earring',tattoo:'Arm tattoos',leather:'Leather jacket'}
+export const labels={body:'Body',old:'Age',skin:'Skin',eye:'Eyes',hair:'Hair',hairCol:'Hair colour',beard:'Facial hair',glasses:'Glasses',hat:'Headwear',hatCol:'Hat colour',top:'Top',topCol:'Top colour',bottom:'Bottoms',botCol:'Bottom colour',shoes:'Footwear',shoeCol:'Shoe colour',...extras,faceInk:'Cheek',neckInk:'Neck',leftArm:'Left arm',rightArm:'Right arm',leftLeg:'Left leg',rightLeg:'Right leg'}
+const simple=(id,label)=>({id,name:[label,label]})
+export const opts={...catalog.options,body:catalog.bodies.map(x=>simple(x,x==='male'?'Male':'Female')),old:[simple(false,'Young'),simple(true,'Older')]}
+opts.top=[...opts.top,simple('sugo','Canottiera al sugo'),simple('bomber','Bomber'),simple('metal','Metal tee')]
+export const tattoos=['leftArm','rightArm','leftLeg','rightLeg','neckInk','faceInk']
+for(const k of tattoos){
+ defaults[k]='none'
+ opts[k]=['none','Cala','Ficodindia','Rosalia','Rosanero','Maiolica','Santuzza','anchor','heart','bolt','star','skull','tribal'].map(id=>simple(id,id[0].toUpperCase()+id.slice(1)))
+}
+defaults.braces=false
+for(const k of ['hatCol','topCol','botCol','shoeCol']) opts[k]=opts.cloth
+export const jackets=s=>['long','longpolo'].includes(s.top)
+export function clean(input){
+ const s={...defaults}
+ for(const key of Object.keys(labels)){
+  const val=input?.[key]
+  if(key in extras)s[key]=val===true
+  else if(opts[key].some(o=>o.id===val&&(!o.bodies||o.bodies.includes(input.body))))s[key]=val
+ }
+ s.leather&&=jackets(s)
+ return s
+}
+export function params(s){
+ const sw=k=>opts[k].find(o=>o.id===s[k]).sw
+ const female=s.body==='female'
+ return {game:s,body:female?3:1,face:female?0:2,skin:sw('skin'),eye:sw('eye'),
+ hair:['none','balding'].includes(s.hair)||s.hat==='fazzoletto'?0:1,hairColor:sw('hairCol'),
+ beard:({none:0,stubble:0,moustache:1,goatee:2,full:3})[s.beard],glasses:0,
+ hat:({none:0,coppola:1,straw:4,cap:2,vigile:2,fazzoletto:3})[s.hat],
+ top:s.leather?3:['sleeveless','vneck','sugo'].includes(s.top)?5:0,
+ bottom:({pants:0,shorts:1,skirt:3})[s.bottom],shoes:s.shoes==='boots'?2:0,
+ shirt:({sugo:'#fff9e8',metal:'#1c1921',bomber:'#14161f'})[s.top]||sw('topCol'),pants:sw('botCol'),shoeColor:sw('shoeCol'),
+ accent:({vigile:'#f9f3e0',straw:'#eabe71',fazzoletto:'#211d27'})[s.hat]||sw('hatCol')}
+}
