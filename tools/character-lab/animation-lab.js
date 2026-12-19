@@ -3,7 +3,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {speeds,turnRate,waterline} from './locomotion.js'
 import {makeLapa} from './lapa.js'
 import {poseLapa,doorAt,stageAt} from './lapa-motion.js'
-import {sequence,sample,start,advance,interact} from './ride.js'
+import {sequences,sample,start,advance,interact,durations,gameTiming} from './ride.js'
 import {createStage} from './stage.js'
 
 const $=id=>document.getElementById(id)
@@ -38,6 +38,7 @@ export function createLab(canvas,clips){
  let actor,mixer,anim,wire=false,close=false,cut=false,loop=true,auto=true
  let mode='van',seq='ride',clip='Walk',playing=false,t=0,side=1,live=start(side),jump=false
  let chase=false,dirty=true,resetView=true,last=0,cycles=0
+ let timing=gameTiming,sequence=sequences(timing)
  const wet=()=>mode==='move'&&(clip==='Swim'||clip==='Tread water')
  const duration=()=>mode==='move'?byName[clip]?.duration||1:sequence[seq]
  function resize(){
@@ -112,7 +113,7 @@ export function createLab(canvas,clips){
    else u.scroll.value.set(0,clip==='Backpedal'?-d:d)
    move(clip,t,0,wet()?-waterline:0,0,a)
   }else{
-   const state=free?live:sample(seq,t)
+   const state=free?live:sample(seq,t,timing)
    const {action,phase,speed,travel}=state
    const steer=free||auto?state.steer:Number($('steer').value)*(action==='drive'?1:0)
    if(free){
@@ -163,7 +164,7 @@ export function createLab(canvas,clips){
  function tick(now){
   const dt=Math.min(.08,(now-last)*.001);last=now
   if(mode==='live'){
-   advance(live,dt,keys,jump);jump=false;t+=dt;if(side!==live.side){
+   advance(live,dt,keys,jump,timing);jump=false;t+=dt;if(side!==live.side){
     side=live.side;resetView=true
     $('doorSide').textContent=(side===1?'Left':'Right')+' door'
    }
@@ -244,6 +245,23 @@ export function createLab(canvas,clips){
   view(close)
  }
  $('follow').onclick=()=>{if(close)view();follow(!chase)}
+ pressed($('pace'),true)
+ $('pace').onclick=()=>{
+  const previous=timing,oldSequence=sequence
+  timing=timing===gameTiming?durations:gameTiming
+  sequence=sequences(timing)
+  pressed($('pace'),timing===gameTiming)
+  if(mode!=='van')return
+  // Remap just the moving segments. Preserve the frame through a speed swap.
+  const {action,phase}=sample(seq,t,previous)
+  if(action==='drive'&&seq==='ride')t+=timing.enter-previous.enter
+  else if(action==='enter'||action==='exit'||action==='bail'){
+   if(phase<1)t+=(timing[action]-previous[action])*phase+(seq==='ride'&&action==='exit'?timing.enter-previous.enter:0)
+   else t+=sequence[seq]-oldSequence[seq]
+  }
+  $('seek').max=duration()
+  dirty=true
+ }
  $('recall').onclick=()=>select('live')
  pressed($('center'),auto)
  $('center').onclick=()=>{pressed($('center'),auto=true);dirty=true}

@@ -32,7 +32,7 @@ button{display:inline-flex;align-items:center;justify-content:center;gap:6px;tra
 button:disabled{opacity:.38;cursor:default}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @media(hover:hover){button:enabled:hover{border-color:var(--pink);background-color:#524255}}
-button[aria-pressed=true],button.primary,button.primary:enabled:hover{background:var(--pink);color:#211525}
+button[aria-pressed=true],button[aria-pressed=true]:enabled:hover,button.primary,button.primary:enabled:hover{background:var(--pink);color:#211525}
 button.primary:enabled:hover{background:#ffb4d2}
 button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #modes,#tabs{background:#100e14;border-radius:11px;padding:4px;gap:3px}
@@ -166,3 +166,11 @@ body.wide #under{display:none}
  body.wide #motions button,body.wide #sequences button{min-height:28px}
  body.wide #views,body.wide #readout{top:6px}
 }
+#inkSets{margin:10px 0 14px}
+#inkSets span{color:var(--dim);display:block;font-size:14px}
+#inkSets nav{flex-wrap:wrap;margin-top:8px;gap:4px}
+#inkSets button{flex:auto;font-size:14px;padding:6px}
+#inkSets button:last-child{background:none;color:var(--dim);border:1px solid var(--line)}
+#inkSets button:last-child:hover{color:var(--pink)}
+
+#inkSets button:last-child[aria-pressed=true]{color:var(--pink);border-color:var(--pink)}

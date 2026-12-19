@@ -4,7 +4,7 @@ import * as T from 'three'
 import {createLab} from './animation-lab.js'
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
 import {build as classic} from './parts-original.js'
-import {params,labels,defaults,clean,opts,extras,jackets,tattoos} from './garage.js'
+import {params,labels,defaults,clean,opts,extras,jackets,tattoos,suits} from './garage.js'
 const build=(T,q)=>classic(T,params(q))
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas')
 const presetList={
@@ -60,7 +60,7 @@ function selectField(key,parent){
   buttons.forEach(b=>b.disabled=disabled)
   if(disabled)detail.textContent=fixed?' · Signature colour':key==='leather'?' · Choose long sleeves first':' · For caps and flat caps'
   else if(key==='leather')detail.textContent=''
-  if(key.endsWith('Arm')||key==='tattoo')detail.textContent=jackets(p)||p.top==='bomber'?' · Covered by sleeves':''
+  if(key.endsWith('Arm')||key==='tattoo')detail.textContent=jackets(p)||p.top==='bomber'?' · Long sleeves':''
   if(key.endsWith('Leg'))detail.textContent=p.bottom==='pants'?' · Covered by trousers':''
   if(key==='hair')detail.textContent=p.hat==='fazzoletto'?' · Hidden by headscarf':''
  })
@@ -70,6 +70,21 @@ for(const [name,fields] of Object.entries(tabs)){
  tab.textContent=name;panel.id=name;panel.hidden=true
  $('tabs').append(tab);$('options').append(panel)
  if(name==='Ink'){
+  const group=document.createElement('div')
+  group.innerHTML='<strong>Full sets</strong><span>Both arms, hands, legs, neck and cheek</span>'
+  group.id='inkSets'
+  const choices=document.createElement('nav')
+  for(const [name,setInk] of Object.entries(suits)){
+   const b=document.createElement('button')
+   b.textContent=name
+   b.onclick=()=>set({...p,...setInk})
+   controls.push(()=>pressedIfMatch(b,setInk))
+   choices.append(b)
+  }
+  function pressedIfMatch(b,values){
+   b.setAttribute('aria-pressed',Object.entries(values).every(([k,v])=>p[k]===v))
+  }
+  group.append(choices);panel.append(group)
   const picker=document.createElement('nav');picker.id='zones';panel.append(picker)
   for(const k of fields){
    const b=document.createElement('button');b.textContent=k==='tattoo'?'Bands':labels[k];picker.append(b)

@@ -1,5 +1,5 @@
 import {bindDriver} from './rig.js'
-import {ink as stamp,shine,shirt} from './prints.js'
+import {ink as stamp,shine,shirt,wrapInk} from './prints.js'
 // Small continuous UV bands. Every garment shares the same texture and draw.
 export function build(T,p){
  const c=typeof document==='undefined'?null:document.createElement('canvas');
@@ -32,7 +32,12 @@ export function build(T,p){
      if(j<105&&Math.abs(i-128)<20)continue
      r(i+(j%2),j,1.8,2.6,h+'99')
    }
-   stamp(g,sp.faceInk,158,78,12);stamp(g,sp.neckInk,185,100,22)
+   stamp(g,sp.faceInk,158,78,12)
+   g.save();g.translate(0,85);g.scale(1,.384)
+   g.beginPath();g.rect(0,0,77,105);g.rect(179,0,77,105);g.clip()
+   const collar=wrapInk(g,sp.neckInk,1,0,100,false,s)
+   g.restore()
+   if(!collar)stamp(g,sp.neckInk,185,100,22)
    if(D===3)f(h,76,65,95,87,114,93,128,90,144,93,163,86,180,65,185,128,71,128);
    if(D===2)f(h,117,99,139,99,135,127,121,127);
    f('#542521',116,97,128,99,141,96,134,102,123,102);
@@ -98,13 +103,15 @@ export function build(T,p){
    const sleeve=bomber||sp.top.startsWith('long')?94:S===5?0:41
    if(sleeve){r(0,0,256,sleeve,sp.leather?'#28252a':t);r(0,sleeve-5,256,5,'#170c2344')}
    if(bomber){g.save();g.scale(1,.74);shine(r,f);g.restore()}
+   const mark=side===1?sp.leftArm:sp.rightArm
+   const wrapped=wrapInk(g,mark,side,sleeve,94,true,s)
    if(sp.tattoo&&sleeve<90){
     r(0,81,256,4,'#23303c');r(0,86,256,2,'#23303c')
     for(let i=0;i<256;i+=64)f('#23303c',i,47,i+28,65,i+8,61,i+20,75,i-9,56,i+9,59)
    }
-   if(sleeve<90){
+   if(!wrapped&&sleeve<90){
     g.save();g.translate(128+side*11,61);g.scale(1,.49)
-    stamp(g,side===1?sp.leftArm:sp.rightArm,0,0,58);g.restore()
+    stamp(g,mark,0,0,58);g.restore()
    }
    r(0,96,256,2,'#8e422540')
    for(let x of [32,64,96,160,192,224]){
@@ -114,9 +121,10 @@ export function build(T,p){
  });
  for(const side of [-1,1])tile(side===1?'leg':'leg2',side===1?128:256,side===1?256:448,128,side===1?128:64,b,(r,f)=>{
    if(L===1||L===3)r(0,L===3?33:60,256,91,s);
-   if(L===1||L===3){
+   const mark=side===1?sp.leftLeg:sp.rightLeg
+   if((L===1||L===3)&&!wrapInk(g,mark,side,L===3?33:60,121,false,s)){
     g.save();g.translate(128+side*8,82);g.scale(1,.43)
-    stamp(g,side===1?sp.leftLeg:sp.rightLeg,0,0,60);g.restore()
+    stamp(g,mark,0,0,60);g.restore()
    }
    if(L===2)for(let x of [36,173]){r(x,30,46,34,'#17182544');r(x,30,46,6,'#fff6ca42')}
    if(L===0||L===2)f('#24132854',76,61,160,67,114,71)
@@ -209,7 +217,8 @@ export function build(T,p){
     [.101,radius*.70,.078,x*1.18,0,1],
     [.34,radius*.87,.092,x*1.12,-.01,.69],
     [.5,radius,.106,x*1.08,.006,.46],
-    [.853,radius*.97,.124,x*.91,0,0]
+    // Tuck the top of the thigh inside the narrower back of the blouse.
+    B===3?[.853,radius*.86,.096,x*.88,.012,0]:[.853,radius*.97,.124,x*.91,0,0]
    ]);
    // Broad toe, narrower heel and a raised instep. Keep the sole flat.
    const w=[.112,.1,.109][K],toe=[.233,.21,.222][K]

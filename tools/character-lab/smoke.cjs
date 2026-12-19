@@ -28,6 +28,9 @@ async function test(){
    await page.$eval('#seek',e=>{e.value=5;e.dispatchEvent(new Event('input'))})
    await state('Drive')
    await click('#toolbar button:nth-child(4)')
+   await click('#pace')
+   await state('Drive')
+   await click('#pace')
    await click('#next')
    await page.waitForFunction(()=>Math.abs(document.getElementById('seek').valueAsNumber-5.033)<.002,{timeout:1500})
    await click('#prev')
@@ -37,6 +40,15 @@ async function test(){
    for(const name of await page.$$eval('#motions button',b=>b.map(el=>el.value))){
     await click('#motions [value="'+name+'"]');await state(name)
    }
+   await click('#tabs button:last-child')
+   for(const i of [1,2,3,4]){
+    await click('#inkSets button:nth-child('+i+')')
+    assert.equal(await page.$eval('#inkSets button[aria-pressed=true]',b=>b.textContent),['Marina','Blackwork','Mosaico','Giardino'][i-1])
+   }
+   await click('#save')
+   await click('#inkSets button:last-child')
+   await click('#load')
+   assert.equal(await page.$eval('#inkSets button[aria-pressed=true]',b=>b.textContent),'Giardino')
    await click('#faceView');await click('#pose');await click('#wire');await click('#wire')
    if(mobile)await click('[data-mode=van]')
    if(mobile)await click('#doorSide')

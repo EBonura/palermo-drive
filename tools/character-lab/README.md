@@ -4,9 +4,10 @@ This is a standalone prototype. The shipped driver still uses 2D sprite sheets. 
 
 ## Controls
 
-- Lapa opens paused. Press Play for a full ride or pick Enter, Drive, Exit or Bail out. Switch sides, remove the roof and doors with Cutaway or steer in Drive. Auto restores the handlebar animation. Use the slider, speed menu and frame buttons for contact checks.
+- Lapa opens paused. Press Play for a full ride or pick Enter, Drive, Exit or Bail out. Switch sides, remove the roof and doors with Cutaway or steer in Drive. Auto restores the handlebar animation. Game pace shortens entry to 1.55 seconds, exit to 1.35 and the roll to 1.15. Toggle it off for the original inspection timing. Walking and driving speeds stay the same. Use the slider, speed menu and frame buttons for contact checks.
 - Movement previews 14 clips plus the rest pose. Drag to orbit and pinch or scroll to zoom. The face button follows the head. Escape closes the expanded preview.
 - Free play starts beside the last selected door. WASD or arrows walk and turn. Hold Shift to run, use Space to jump. E near a door boards the Lapa. Accelerate, reverse and steer with the same keys. Space brakes. E while stopped gets out, above 1.6 m/s it triggers a rolling exit. Touch buttons support simultaneous steering and acceleration. Chase camera follows your heading until you drag the view.
+- Ink offers four full sets with matching wraps for both arms, knuckles, legs and neck. Choose individual limbs to mix sets. Clothing masks the underlying tattoos.
 - Change outfits at any time. Save look writes to this browser. Export look saves a portable JSON. GLB contains the character and movement clips only. The vehicle interactions solve arm and leg positions against live anchors, so they stay in the lab.
 
 The practice area has a bounded walking floor, simulated driving motion and no city physics. The hand is a single piece. Some close contact poses can intersect the handle slightly.

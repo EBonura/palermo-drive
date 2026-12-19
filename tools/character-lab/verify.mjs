@@ -41,16 +41,16 @@ for(const {id:body} of opts.body){
 
 import {makeLapa} from './lapa.js'
 import {poseLapa,doorAt} from './lapa-motion.js'
-import {sequence,sample,start,advance,interact} from './ride.js'
+import {sequences,sample,start,advance,interact,durations,gameTiming} from './ride.js'
 assert(max<=512)
 const van=makeLapa(T)
-for(const side of [-1,1]){
+for(const timing of [gameTiming,durations])for(const side of [-1,1]){
  for(const {id:body} of opts.body){
   const actor=build(T,params(clean({...defaults,body,hat:'cap',top:'bomber'})))
-  for(const [seq,duration] of Object.entries(sequence)){
+  for(const [seq,duration] of Object.entries(sequences(timing))){
    let travel=0
    for(let i=0;i<=100;i++){
-    const state=sample(seq,duration*i/100)
+    const state=sample(seq,duration*i/100,timing)
     const {action,phase,steer}=state,open=doorAt(action,phase)
     assert(open>=0&&open<=1&&state.travel>=travel-1e-8)
     travel=state.travel
@@ -70,7 +70,7 @@ for(const side of [-1,1]){
   const s=start(side)
   const go=(seconds,...names)=>{
    const keys=new Set(names)
-   for(let i=0;i<seconds*hz;i++)advance(s,1/hz,keys,false)
+   for(let i=0;i<seconds*hz;i++)advance(s,1/hz,keys,false,timing)
   }
   interact(s);go(4);assert.equal(s.action,'drive')
   go(2,'up','left');assert(s.travel>10&&s.angle>0)
@@ -81,4 +81,4 @@ for(const side of [-1,1]){
   go(3,'up','run');interact(s);assert.equal(s.action,'foot')
  }
 }
-console.log('Both doors and bodies passed 2,020 pose checks. Free play passed at 20, 60 and 120 Hz.')
+console.log('Both doors and bodies passed 4,040 pose checks. Free play passed at 20, 60 and 120 Hz.')

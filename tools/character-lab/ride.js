@@ -1,17 +1,21 @@
 import {speeds,turnRate} from './locomotion.js'
 export const durations={enter:3.1,drive:5,exit:2.7,bail:2.3}
-export const sequence={ride:11.8,enter:3.7,drive:5,exit:3.3,bail:3.25}
+export const gameTiming={enter:durations.enter/2,drive:durations.drive,exit:durations.exit/2,bail:durations.bail/2}
+export function sequences({enter,drive,exit,bail}){
+ return {ride:1+enter+drive+exit,enter:enter+.6,drive,exit:exit+.6,bail:bail+.95}
+}
 const unit=x=>Math.max(0,Math.min(1,x))
 const move=(a,b,delta)=>a+Math.sign(b-a)*Math.min(delta,Math.abs(b-a))
 
 // Integrate the speed analytically so wheel angle and road markings stay
 // identical when playing backwards, seeking, or stepping frame by frame.
-export function sample(seq,t){
+export function sample(seq,t,timing){
  let action=seq,local=t,travel=0,speed=0,steer=0
  if(seq==='ride'){
-  action=t<.5?'stand':t<3.6?'enter':t<8.6?'drive':'exit'
-  local=t-({stand:0,enter:.5,drive:3.6,exit:8.6})[action]
-  const p=unit((t-3.6)/5)
+  const rolling=.5+timing.enter,stop=rolling+timing.drive
+  action=t<.5?'stand':t<rolling?'enter':t<stop?'drive':'exit'
+  local=t-({stand:0,enter:.5,drive:rolling,exit:stop})[action]
+  const p=unit((t-rolling)/timing.drive)
   speed=12*Math.sin(Math.PI*p)**2
   travel=30*(p-Math.sin(2*Math.PI*p)/(2*Math.PI))
   steer=Math.sin(2*Math.PI*p)*Math.sin(Math.PI*p)
@@ -24,7 +28,7 @@ export function sample(seq,t){
   travel=7*(Math.min(t,.45)+.5*(b-b*b/2))
   speed=7*(1-b)
  }
- return {action,phase:unit(local/(durations[action]||1)),travel,speed,steer}
+ return {action,phase:unit(local/(timing[action]||1)),travel,speed,steer}
 }
 
 export function start(side){
@@ -46,7 +50,7 @@ export function interact(s){
  s.from={x:s.x,z:s.z,yaw:s.yaw}
  transition(s,'approach')
 }
-export function advance(s,dt,keys,jump){
+export function advance(s,dt,keys,jump,timing){
  const a=s.action
  const turn=+keys.has('left')-keys.has('right'), gas=+keys.has('up')-keys.has('down')
  s.t+=dt
@@ -65,7 +69,8 @@ export function advance(s,dt,keys,jump){
   if(Math.abs(s.x)>.96||Math.abs(z)>1.89)s.z=Math.max(-8,Math.min(8,z))
  }else if(a==='approach'){
   s.speed=0
-  const p=unit(s.t/.48),k=p*p*(3-2*p)
+  const distance=Math.hypot(s.from.x-s.side*1.02,s.from.z+.28)
+  const p=unit(s.t/Math.max(.12,distance/3)),k=p*p*(3-2*p)
   s.x=s.from.x+(s.side*1.02-s.from.x)*k
   s.z=s.from.z+(-.28-s.from.z)*k
   const d=-s.side*.86-s.from.yaw
@@ -77,7 +82,7 @@ export function advance(s,dt,keys,jump){
   s.speed=move(s.speed,keys.has('jump')?0:gas>0?17:gas<0?-5:0,dt*(keys.has('jump')?18:gas?7:2.6))
   s.angle+=s.steer*Math.max(-1,Math.min(1,s.speed/4))*dt*1.5
  }else{
-  s.phase=unit(s.t/durations[a])
+  s.phase=unit(s.phase+dt/timing[a])
   s.speed=move(s.speed,0,dt*34)
   s.steer=move(s.steer,0,dt*5)
   if(s.phase===1&&a==='enter')transition(s,'drive')

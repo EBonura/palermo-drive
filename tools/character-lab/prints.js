@@ -1,6 +1,12 @@
 // Draw directly into the shared atlas. Coordinates here use a 256 by 128 band.
 export function ink(g,style,x,y,size){
  if(!style||style==='none')return
+ if(themes[style]){
+  g.save();g.translate(x-size*.54,y-size*.54)
+  g.scale(size*1.08/91,size*1.08/91);g.beginPath();g.rect(0,0,91,91);g.clip()
+  g.translate(-83,0);wrapInk(g,style,1,0,94,true);g.restore()
+  return
+ }
  g.save();g.translate(x,y);g.scale(size/20,size/20)
  g.fillStyle=g.strokeStyle='#192332';g.lineWidth=2.4;g.lineCap='round';g.lineJoin='round'
  const path=(d,fill=false)=>g[fill?'fill':'stroke'](new Path2D(d))
@@ -114,4 +120,64 @@ export function shirt(g,sp,s,r,f,o){
   }
   f(strap,19,0,32,0,5,70,5,128,0,128,0,48);f(strap,237,0,224,0,251,70,251,128,256,128,256,48)
  }
+}
+
+// Full wraps share the per-limb UV strips. Clip at the hem after drawing the
+// sleeve design in skin coordinates so changing shirts reveals the same ink.
+const themes={
+ Marina:['#152839','#467f91','Cala','anchor','star','heart'],
+ Blackwork:['#171927','#323246','skull','tribal','bolt','star'],
+ Mosaico:['#1a2c51','#168592','Maiolica','Maiolica','star','Maiolica'],
+ Giardino:['#211c30','#316d56','Rosalia','Ficodindia','Santuzza','heart']
+}
+export function wrapInk(g,style,side,hem,end,arm,skin='#e1b178'){
+ const theme=themes[style]
+ if(!theme)return false
+ const [dark,mid,a,b,c,d]=theme
+ const motifs=side>0?[a,b,c,d]:[b,a,d,c]
+ const base=arm?2:35
+ const glyph=(name,x,y,w)=>{
+  g.save();g.translate(x,y);g.scale(1,.49);ink(g,name,0,0,w);g.restore()
+ }
+ g.save()
+ g.beginPath();g.rect(0,hem,256,end-hem);g.clip()
+ const band=(y,h,col=dark)=>{g.fillStyle=col;g.fillRect(0,y,256,h)}
+ const path=(d,col)=>{g.fillStyle=col;g.fill(new Path2D(d))}
+ band(base,4);band(base+6,2,mid);band(end-6,4);band(end-10,2)
+ for(let row=0;row<3;row++){
+  const y=base+10+row*24
+  for(let i=-1;i<9;i++){
+   const x=32*i+(row%2)*16
+   g.save();g.translate(x,y)
+   if(style==='Marina'){
+    path('M0 20 Q-3 1 21 2 L12 7 Q21 3 34 10 Q6 7 9 23Z',dark)
+    path('M12 22 Q13 9 32 13 L23 16 L29 22Z',mid)
+   }else if(style==='Blackwork'){
+    path('M-2 0 L16 7 L34 0 L34 8 L16 18 L-2 8 Z M12 20 L16 17 L20 20 L16 23Z',dark)
+    path('M-2 13 L10 19 L-2 24Z M34 13 L22 19 L34 24Z',mid)
+   }else if(style==='Mosaico'){
+    path('M-1 0 L14 10 L0 21 L-14 10Z',dark)
+    path('M0 3 L8 10 L0 17 L-8 10Z',mid)
+    path('M16 13 L22 19 L16 26 L10 19Z','#dc8a29')
+   }else{
+    path('M-4 22 Q21 10 33 1 Q27 11 20 13 Q33 11 35 21 Q24 23 14 16 L-4 25Z',dark)
+    path('M14 11 Q-3 13 1 1 Q15 1 14 11Z M19 15 Q26 13 31 19Z',mid)
+   }
+   g.restore()
+  }
+ }
+ for(const [i,x,y,w] of [[0,128+side*12,base+26,68],[1,124-side*8,end-27,56],[2,128+side*83,base+45,44],[3,128-side*77,end-26,43]]){
+  g.save();g.fillStyle=skin
+  g.beginPath();g.ellipse(x,y,w*.56,w*.273,0,0,Math.PI*2);g.fill()
+  g.strokeStyle=dark;g.lineWidth=3;g.stroke()
+  glyph(motifs[i],x,y,w*.81);g.restore()
+ }
+ g.restore()
+ if(arm){
+  band(96,3,dark)
+  glyph(motifs[3],128+side*38,105,36)
+  glyph(motifs[2],128-side*16,104,24)
+  for(let j=0;j<4;j++)glyph(j%2?'bolt':'star',82+j*32,116,15)
+ }
+ return true
 }

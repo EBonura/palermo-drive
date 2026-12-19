@@ -6,9 +6,16 @@ const simple=(id,label)=>({id,name:[label,label]})
 export const opts={...catalog.options,body:catalog.bodies.map(x=>simple(x,x==='male'?'Male':'Female')),old:[simple(false,'Young'),simple(true,'Older')]}
 opts.top=[...opts.top,simple('sugo','Canottiera al sugo'),simple('bomber','Bomber'),simple('metal','Metal tee')]
 export const tattoos=['leftArm','rightArm','leftLeg','rightLeg','neckInk','faceInk']
+export const sleeves=['Marina','Blackwork','Mosaico','Giardino']
+export const suits=Object.fromEntries([...sleeves,'Clear'].map((name,i)=>{
+ const limb=i===4?'none':name
+ return [name,{tattoo:false,leftArm:limb,rightArm:limb,leftLeg:limb,rightLeg:limb,
+  neckInk:limb,
+  faceInk:['star','bolt','star','heart','none'][i]}]
+}))
 for(const k of tattoos){
  defaults[k]='none'
- opts[k]=['none','Cala','Ficodindia','Rosalia','Rosanero','Maiolica','Santuzza','anchor','heart','bolt','star','skull','tribal'].map(id=>simple(id,id[0].toUpperCase()+id.slice(1)))
+ opts[k]=['none',...(k==='faceInk'?[]:sleeves),'Cala','Ficodindia','Rosalia','Rosanero','Maiolica','Santuzza','anchor','heart','bolt','star','skull','tribal'].map(id=>simple(id,id[0].toUpperCase()+id.slice(1)))
 }
 defaults.braces=false
 for(const k of ['hatCol','topCol','botCol','shoeCol']) opts[k]=opts.cloth
