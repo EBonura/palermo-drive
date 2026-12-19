@@ -1,7 +1,7 @@
 import {motions} from './rig.js'
 import {ink as flash} from './prints.js'
 import * as T from 'three'
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {createLab} from './animation-lab.js'
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
 import {build as classic} from './parts-original.js'
 import {params,labels,defaults,clean,opts,extras,jackets,tattoos} from './garage.js'
@@ -17,46 +17,17 @@ const presetList={
  'Tifosa':{body:'female',hair:'curlyl',hairCol:'chestnut',eye:'green',top:'sleeveless',topCol:'rosanero',bottom:'shorts',tattoo:true,earring:true},
  'Vigile':{old:true,hair:'short',hairCol:'gray',hat:'vigile',glasses:'tortoise',top:'longpolo',topCol:'sky',beard:'moustache',shoeCol:'black'}
 }
-const s=new T.Scene(),r=new T.WebGLRenderer({canvas,alpha:true,antialias:true}),c=new T.OrthographicCamera(-1,1,1,-1,.01,80),ctrl=new OrbitControls(c,canvas)
-const draw=()=>r.render(s,c)
-function pose(face=false){const y=face?.66:0;ctrl.target.set(0,y,0);c.position.set(1.9,y+.1,5);c.zoom=face?3:1;c.updateProjectionMatrix();ctrl.update();draw()}
-function resize(){const a=canvas.clientWidth/canvas.clientHeight;r.setPixelRatio(Math.min(2,devicePixelRatio));r.setSize(canvas.clientWidth,canvas.clientHeight,false);c.left=-a;c.right=a;c.updateProjectionMatrix();draw()}
-ctrl.addEventListener('change',draw);ctrl.maxZoom=6;ctrl.minZoom=.5;window.onresize=resize;$('pose').onclick=()=>pose();$('faceView').onclick=()=>pose(true)
-
-let model,p,wire=false
+let p
 const clips=motions(T)
-let mixer,motion='Rest',raf,last
-function tick(t){
- const dt=Math.min(.05,(t-last)/1000);last=t
- mixer.update(dt);draw()
- raf=requestAnimationFrame(tick)
-}
-function animate(name){
- cancelAnimationFrame(raf)
- mixer?.stopAllAction()
- motion=name
- for(const b of $('motions').children)b.setAttribute('aria-pressed',b.textContent===motion)
- if(name!=='Rest'){
-  mixer.clipAction(clips.find(c=>c.name===name)).play()
-  mixer.update(0);last=performance.now();raf=requestAnimationFrame(tick)
- }
- draw()
-}
-for(const name of ['Rest',...clips.map(c=>c.name)]){
- const b=document.createElement('button');b.textContent=name;b.onclick=()=>animate(name);$('motions').append(b)
-}
+const lab=createLab(canvas,clips)
 const stack=[]
 function set(input,push=true){
  const q=clean(input)
  const g=build(T,q),count=g.userData.triangles
  if(p&&push){stack.push(p);if(stack.length>50)stack.shift()}
  p=q;sync()
- if(model){mixer.stopAllAction();mixer.uncacheRoot(model);s.remove(model);model.traverse(o=>{o.skeleton?.dispose();o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()})}
- model=g;const b=new T.Box3().setFromObject(g),k=1.79/b.getSize(new T.Vector3()).y
- const view=new T.Group();view.add(g);view.scale.setScalar(k);view.position.sub(b.getCenter(new T.Vector3()).multiplyScalar(k));s.add(view);model=view
- model.traverse(o=>{if(!o.isMesh)return;o.material.wireframe=wire})
- mixer=new T.AnimationMixer(model);animate(motion)
- document.querySelector('output').textContent=count+' / 512 triangles';draw()
+ lab.setCharacter(g)
+ document.querySelector('output').textContent=count+' / 512 triangles'
 }
 
 const tabs={Character:['body','old','skin','eye'],Hair:['hair','hairCol','beard'],Headwear:['glasses','hat','hatCol','earring'],Clothes:['top','topCol','bottom','botCol','shoes','shoeCol'],Extras:['braces','chain','scarf','leather'],Ink:['tattoo',...tattoos]}
@@ -123,7 +94,6 @@ function sync(){
 for(const [name,look] of Object.entries(presetList)){
  const b=document.createElement('button');b.textContent=name;b.onclick=()=>set({...defaults,...look});$('toolbar').append(b)
 }
-$('wire').onclick=()=>{wire=!wire;$('wire').setAttribute('aria-pressed',wire);model.traverse(m=>{if(m.isMesh)m.material.wireframe=wire});draw()}
 $('undo').onclick=()=>{if(stack.length)set(stack.pop(),false)}
 function random(all){
  const q={...p}
@@ -148,4 +118,4 @@ $('import').onchange=async e=>{
 $('reset').onclick=()=>set(defaults)
 $('glb').onclick=async()=>{try{const data=await new GLTFExporter().parseAsync(build(T,p),{binary:true,animations:clips});const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'model/gltf-binary'}));a.download='palermo-character.glb';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}catch(e){$('msg').textContent=e.message}}
 
-resize();pose();set({...defaults,...presetList.Sugo})
+set({...defaults,...presetList.Sugo})

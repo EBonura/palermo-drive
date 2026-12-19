@@ -38,3 +38,47 @@ for(const {id:body} of opts.body){
   action.stop()
  }
 }
+
+import {makeLapa} from './lapa.js'
+import {poseLapa,doorAt} from './lapa-motion.js'
+import {sequence,sample,start,advance,interact} from './ride.js'
+assert(max<=512)
+const van=makeLapa(T)
+for(const side of [-1,1]){
+ for(const {id:body} of opts.body){
+  const actor=build(T,params(clean({...defaults,body,hat:'cap',top:'bomber'})))
+  for(const [seq,duration] of Object.entries(sequence)){
+   let travel=0
+   for(let i=0;i<=100;i++){
+    const state=sample(seq,duration*i/100)
+    const {action,phase,steer}=state,open=doorAt(action,phase)
+    assert(open>=0&&open<=1&&state.travel>=travel-1e-8)
+    travel=state.travel
+    van.update({door:side>0?open:0,otherDoor:side<0?open:0,steer,travel})
+    poseLapa(T,actor,van.anchors,{...state,side})
+    actor.updateMatrixWorld(true)
+    const mesh=actor.children[0],v=new T.Vector3()
+    for(let j=0;j<mesh.geometry.attributes.position.count;j++){
+     mesh.getVertexPosition(j,v).applyMatrix4(mesh.matrixWorld)
+     assert(Number.isFinite(v.lengthSq())&&v.y>-.025,[body,side,seq,i,v.y].join(' '))
+     if(action==='drive')assert(v.y<1.846)
+    }
+   }
+  }
+ }
+ for(const hz of [20,60,120]){
+  const s=start(side)
+  const go=(seconds,...names)=>{
+   const keys=new Set(names)
+   for(let i=0;i<seconds*hz;i++)advance(s,1/hz,keys,false)
+  }
+  interact(s);go(4);assert.equal(s.action,'drive')
+  go(2,'up','left');assert(s.travel>10&&s.angle>0)
+  go(1,'jump');interact(s);assert.equal(s.action,'exit')
+  go(3);assert.equal(s.action,'foot')
+  interact(s);go(4);go(1,'up');interact(s);assert.equal(s.action,'bail')
+  go(3);assert.equal(s.action,'foot');assert.equal(s.side,side)
+  go(3,'up','run');interact(s);assert.equal(s.action,'foot')
+ }
+}
+console.log('Both doors and bodies passed 2,020 pose checks. Free play passed at 20, 60 and 120 Hz.')

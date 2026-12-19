@@ -2,9 +2,20 @@
 
 This is a standalone prototype. The shipped driver still uses 2D sprite sheets. No game runtime imports these files. Open the built creator.html locally, switch between looks during a clip, rotate to profile, and export a GLB. The JSON save uses Garage appearance IDs plus lab-only clothes, braces and tattoos.
 
+## Controls
+
+- Lapa opens paused. Press Play for a full ride or pick Enter, Drive, Exit or Bail out. Switch sides, remove the roof and doors with Cutaway or steer in Drive. Auto restores the handlebar animation. Use the slider, speed menu and frame buttons for contact checks.
+- Movement previews 14 clips plus the rest pose. Drag to orbit and pinch or scroll to zoom. The face button follows the head. Escape closes the expanded preview.
+- Free play starts beside the last selected door. WASD or arrows walk and turn. Hold Shift to run, use Space to jump. E near a door boards the Lapa. Accelerate, reverse and steer with the same keys. Space brakes. E while stopped gets out, above 1.6 m/s it triggers a rolling exit. Touch buttons support simultaneous steering and acceleration. Chase camera follows your heading until you drag the view.
+- Change outfits at any time. Save look writes to this browser. Export look saves a portable JSON. GLB contains the character and movement clips only. The vehicle interactions solve arm and leg positions against live anchors, so they stay in the lab.
+
+The practice area has a bounded walking floor, simulated driving motion and no city physics. The hand is a single piece. Some close contact poses can intersect the handle slightly.
+
 ## Build and verify
 
 From the repository root with tools/build dependencies installed, run `node tools/character-lab/build.cjs`. An optional argument specifies an alternate node_modules directory. The browser bundle is generated locally. verify.mjs checks mesh attributes and the 512-triangle ceiling. The compatibility reference is assets/peds/lpc/driver/driver.json.
+
+Run `CHROME_PATH=/path/to/chrome node tools/character-lab/smoke.cjs` after building for the keyboard and touch checks. The same optional node_modules argument works here.
 
 ## What to test next
 

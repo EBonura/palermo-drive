@@ -40,8 +40,9 @@ export function bindDriver(T, mesh, parts, arm, hip) {
   mesh.frustumCulled=false
 }
 
+import {locomotion} from './locomotion.js'
 export function motions(T){
-  const clips=[]
+  const clips=locomotion(T)
   function clip(name,times,pose){
     const frames=times.map(pose),tracks=[]
     for(const key of Object.keys(frames[0])){
@@ -50,25 +51,6 @@ export function motions(T){
     }
     clips.push(new T.AnimationClip(name,-1,tracks))
   }
-  const cycle=[0,.125,.25,.375,.5,.625,.75,.875,1]
-  clip('Idle',cycle.map(x=>x*3),t=>{
-    const u=Math.sin(t*Math.PI*2/3)
-    return {Chest:[.026*u,0,0],Head:[-.018*u,.115*u,0],ArmL:[0,0,-.17],ArmR:[0,0,.17]}
-  })
-  clip('Walk',cycle,t=>{
-    const f=t*2*Math.PI,a=Math.cos(f)
-    const frame={Chest:[.04,.07*a,0],Head:[-.04,-.07*a,0]}
-    for(const d of [-1,1]){
-      const side=d<0?'R':'L',k=.08+.59*Math.max(0,d*Math.sin(f))
-      const thigh=.41*d*a-.29*k
-      frame['Thigh'+side]=[thigh,0,0]
-      frame['Knee'+side]=[k,0,0]
-      frame['Ankle'+side]=[-thigh-k,0,0]
-      frame['Arm'+side]=[-.35*d*a,0,-.13*d]
-      frame['Elbow'+side]=[-.24+.12*d*a,0,0]
-    }
-    return frame
-  })
   clip('Seat',[0,1],()=>({
     ThighR:[-1.42,0,-.1],ThighL:[-1.42,0,.1],KneeR:[1.15,0,0],KneeL:[1.15,0,0],
     ArmR:[-.69,0,.38],ArmL:[-.69,0,-.38],ElbowR:[-.97,0,0],ElbowL:[-.97,0,0]
