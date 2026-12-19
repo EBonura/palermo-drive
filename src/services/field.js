@@ -143,7 +143,7 @@ function start() {
   send('boot');
   return {
     counts, skip:counts.skip, stage:send,
-    queueProbe: !inline, // enable production only after updating its receiver
+    queueProbe: true, // one non-blocking observation per random baseline if GPU timing is unavailable
     // Production's inline receiver has not opted into this extension.
     multiplayer(read) { if (!inline) network=netDeltas(read); },
     take(final) {

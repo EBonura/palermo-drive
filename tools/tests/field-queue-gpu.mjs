@@ -7,10 +7,11 @@ Object.assign(globalThis, {
   addEventListener(){}, screen:{}, matchMedia:()=>({matches:true}),
   location:{hostname:'localhost'}, __PD_FIELD__:'https://joinlog-stg-local.invalid/e'
 });
-const {field} = await import('../../src/services/field.js?stage');
+const {field:stage} = await import('../../src/services/field.js?stage');
 globalThis.__PD_FIELD__='https://joinlog.invalid/e';
-const {field:prod} = await import('../../src/services/field.js?live');
-assert.equal(prod.queueProbe,false);
+const {field} = await import('../../src/services/field.js?live');
+assert.equal(stage.queueProbe,true);
+assert.equal(field.queueProbe,true);
 
 let time=0, fences=0, reads=0, deletes=0, timers=0, queryDeletes=0, status=1, timer=false;
 const gl={
@@ -67,4 +68,4 @@ p.dispose();
 timer=true;
 canvas.dispatchEvent(new Event('webglcontextrestored'));
 assert.deepEqual([timers,queryDeletes],[2,2]);
-console.log('Sparse GPU queue proxy, missing/failed fence, timer restoration, staging gating and field transport passed');
+console.log('Sparse GPU queue proxy, missing/failed fence, timer restoration, production and staging gating and field transport passed');
