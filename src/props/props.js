@@ -11,7 +11,7 @@ import { surveyCanopy, fitSurveyTree } from './survey-canopy.js';
 import { facesForoMedian, isForoRow, foroPalm, furnishForoRow } from './foro-street.js';
 import { scaleaGardens } from './scalea.js';
 import { hasGarden, gardenPlant } from './garden-plants.js';
-import { makeIndex } from './building-index.js';
+import { makeIndex, supportsAwning } from './building-index.js';
 import { beachEdge } from './surf-setback.js';
 import { parasol, lounger, lidoKiosk } from './beach-furniture.js';
 import { blocksThroughRoad } from './parking-clearance.js';
@@ -3181,7 +3181,8 @@ function* generate(S, BUD) {
       if (inB(ox, oz) || (asphalt(ox, oz) && !raisedMask(ox, oz) && !paving(ox, oz))) continue;   // no awnings over the carriageway
       const ey = groundY(w.px, w.pz) + (raisedMask(ox, oz) ? CURB : 0);
       const col = C(pick(AW));
-      if (!(it.shop === 'supermarket' && brandOf(it.n) >= 0)) put('awning', w.px + w.nx * 0.05, ey, w.pz + w.nz * 0.05, Math.atan2(w.nx, w.nz), 1, col);   // a chain's store has its own front (2b); its draws and its spacing stay, so the rest of the tile is as it was
+      if (!(it.shop === 'supermarket' && brandOf(it.n) >= 0) && supportsAwning(S.idx, S.bdata, S.ctx.skip, w))
+        put('awning', w.px - w.nx * .04, ey, w.pz - w.nz * .04, Math.atan2(w.nx, w.nz), 1, col);   // a chain's store has its own front (2b); its draws and its spacing stay, so the rest of the tile is as it was
       placed.push([w.px, w.pz]);
     }
   }

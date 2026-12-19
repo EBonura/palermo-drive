@@ -57,3 +57,20 @@ export function makeIndex(buildings, pairs, inPoly) {
   const nearHome = (x,z,d) => search(x,z,d,true,true) === true;
   return { bl, inB, bAt, nearWall, wallWithin, nearHome };
 }
+
+// A three metre valance needs backing across all six stripes. Check only
+// at tile construction, after selecting the colour to preserve the tile RNG.
+export function supportsAwning(index, buildings, skip, wall) {
+  const {px,pz,nx,nz}=wall;
+  let back;
+  for(let i=-3;i<=3;i++){
+    const x=px+i*.49*nz, z=pz-i*.49*nx;
+    const owner=index.bAt(x-.08*nx,z-.08*nz);
+    if(!owner || (back && back!==owner) || index.inB(x+.12*nx,z+.12*nz))return false;
+    back=owner;
+  }
+  const b=buildings[index.bl.indexOf(back)];
+  if(!b || b.yb || skip?.has(b.id))return false;
+  const height=b.r!==undefined && b.g!==undefined ? b.r-b.g : b.h;
+  return height>=3.2;
+}

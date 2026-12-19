@@ -1,7 +1,7 @@
 // node tools/tests/building-index.mjs [--all]
 // A clearance query must agree with the exact wall test, even across cell
 // boundaries or when a polygon occurs in multiple grid buckets.
-import { makeIndex } from '../../src/props/building-index.js';
+import { makeIndex, supportsAwning } from '../../src/props/building-index.js';
 import { hasGarden, gardenPlant } from '../../src/props/garden-plants.js';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -15,6 +15,15 @@ function inside(poly,x,z){
   return hit;
 }
 const sample=makeIndex([{p:[-2,-2,68,-2,68,66,-2,66],holes:[[10,10,10,20,20,20,20,10]]}],pairs,inside);
+const backing=[{id:'shop',h:5}],skip=new Set();
+const canMount=z=>supportsAwning(sample,backing,skip,sample.nearWall(70,z,3));
+assert.ok(canMount(32));
+assert.ok(!canMount(65));
+skip.add('shop');
+assert.ok(!canMount(32));
+skip.clear();
+backing[0].r=10;backing[0].g=8;
+assert.ok(!canMount(32));
 assert.ok(sample.inB(33,32) && !sample.inB(15,15));
 assert.equal(sample.wallWithin(70,32,2),false);
 assert.equal(sample.nearHome(70,32,3),false);

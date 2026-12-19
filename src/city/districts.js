@@ -417,6 +417,16 @@ export function applyDistrictHeights(data, zoneFor) {
       continue;
     }
     const f = HEIGHT_FIX[b.id] || townHeight(b, STYLE_FIX[b.id] || PHOTO_COL[b.id] || SPECS[b.id]);
+    // Both the outline mask and the roof triangles index the original
+    // polygon. A replacement must calculate its own outline. A single
+    // out-of-range vertex invalidates the bounds of the entire mesh.
+    if (REPLACE[b.id] || SPLIT_RULES[b.id]) {
+      delete b.outlineBake;
+      if (b.shopFronts) {
+        delete b.shopFronts;
+        data.shopsBaked = false;
+      }
+    }
     if (SLIVERS.has(b.id)) { data.buildings.splice(i, 1); continue; } if (REPLACE[b.id]) { const { parts, split, dh, holes, ...rest } = b; data.buildings.splice(i, 1, ...REPLACE[b.id].map((q, k) => { const o = { ...rest, id: b.id + '.' + k, c: ((b.c || 0) + k * 5 + 1) % 4096, h: q[1], p: q[4], rc: ROOF_RC[b.id + '.' + k] }; if (q[2] == null) { delete o.g; delete o.r; delete o.e; } else { o.g = q[2]; o.r = Math.round((q[2] + q[1]) * 10) / 10; } return o; })); continue; } if (SPLIT_RULES[b.id]) { const R = SPLIT_RULES[b.id], ps = splitPieces(b.p, R), tk = decodePieces(R[3]); if (ps.length === tk.length) { const { parts, split, dh, holes, g, r, e, ...rest } = b; data.buildings.splice(i, 1, ...ps.map((q, k) => { const pid = b.id + '.' + k; ROOF_RC[pid] = tk[k].rc; if (tk[k].flat) ROOF_FLAT.add(pid); else ROOF_FLAT.delete(pid); return { ...rest, id: pid, c: ((b.c || 0) + k * 5 + 1) % 4096, h: f >= 1 ? f : tk[k].h, p: q.poly, rc: tk[k].rc }; })); continue; } } if (ROOF_RC[b.id]) b.rc = ROOF_RC[b.id]; if (f && b.r === undefined) { if (f < 1) data.buildings.splice(i, 1); else { b.h = f; delete b.dh; } } }   // heights read off photos (src/city/height-fix-ovest.js); under 1 m means open ground mapped as a building, which is left out
   for (const b of data.buildings) { const f = HEIGHT_FORCE[b.id]; if (f) { b.h = f; if (b.r !== undefined && b.g !== undefined) b.r = Math.round((b.g + f) * 10) / 10; delete b.dh; delete b.parts; delete b.split; } }
   let dens = null; // lazily: centroid grid of the tile, for the density of calibrated zones
