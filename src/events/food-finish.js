@@ -60,7 +60,7 @@ export function finishFood(g, key) {
   const uv=new THREE.BufferAttribute(new Float32Array(2*p.count),2);
   const colour=new THREE.Uint8BufferAttribute(p.count*3,3,true);
 
-  const bottom=.75, painted=key==='pizzette'||key==='stigghiole';
+  const bottom=.75, painted=key!=='crocche'&&key!=='cassatine';
   let radius=0;
   for(let i=0;i<p.count;i++){
     if(p.getY(i)<bottom+.12)radius=Math.max(radius,p.getX(i)**2+p.getZ(i)**2);

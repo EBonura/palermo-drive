@@ -1,11 +1,8 @@
 // Material ID and dominant projection share the previously unused colour byte.
 // Coordinates are in the unit sphere, so all 30 models reuse the same sheet.
 const finishes = {
-  calia:2, pollanca:3, rollo:0, pizzetta:0, sfinciuni:4, barchetta:0,
-  stigghiuala:0,mangiaebevi:5,panino:1,accarne:2,abburru:2,babbaluci:6,
-  mieusa:1,pastafuinnu:4,triplo:1,ascarettu:7,iris:2,brioscia:1,
-  cannualu:8,setteveli:9,azzusa:10,autista:11,cafe:12,forst:10,
-  vinu:10,zibibbu:10,ceres:10,cicchetto:10,accendino:13,arancia:14,
+  pollanca:3,babbaluci:6,azzusa:10,cafe:12,forst:10,
+  vinu:10,zibibbu:10,ceres:10,accendino:13,
 };
 export function surface(key,p,c,i) {
   const x=p[i+3]-p[i],y=p[i+4]-p[i+1],z=p[i+5]-p[i+2];
@@ -14,15 +11,9 @@ export function surface(key,p,c,i) {
   const axis=ny>=nx && ny>=nz ? 1 : nx>nz ? 2 : 0;
   let t=finishes[key]??0;
   const r=c[i],g=c[i+1],b=c[i+2];
-  if(key==='calia' && p[i+1]<0) t=0;
-  if(key==='brioscia' && (b>r*.22 || g>r)) t=7;
-  if(t===1 && r>g*4) t=4;
-  if(key==='mieusa' && r<.25) t=5;
-  if(key==='sfinciuni' && g>r*.33) t=1;
   if(t===12 && b>r*.35) t=0;
-  if(t===11 && b>r*.62) t=7;
   if(t===10 && r>0.35 && g>r*.6 && b>r*.55) t=0;
-  if(t!==7 && t!==10 && t!==13 && b>r*.60 && g>r*.72) t=0;
+  if(t!==10 && t!==13 && b>r*.60 && g>r*.72) t=0;
   return t*3+axis;
 }
 
