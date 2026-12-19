@@ -1254,7 +1254,7 @@ const placeStart = (x, z, name) => new Promise(done => {
 });
 const cloud = createCloudSave(); cloud.start();
 setupUI({ getMobile: () => traffic.vehicles.filter(mobileSeller), getArrotini: () => traffic.arrotini, cloud, game, goals, applySettings, missions, suca, tapes, mapMarkers, mapPin, getRadio: () => radio, world, net, camera, renderer, scene, vehicle, placeAt: placeStart, SPOTS, QUARTIERI, proj, groundY, D });
-const updateSpisa = setupSpisa({makeBeacon:missions.makeBeacon,game,car,wallet,drunk,scene,groundY,traffic,pedestrians,shout:shouts.shout,sfx});
+const updateSpisa = setupSpisa({makeBeacon:missions.makeBeacon,grillSites:missions.grillSites,game,car,wallet,drunk,scene,groundY,walls2d,raisedMask,CURB,traffic,pedestrians,shout:shouts.shout,sfx});
 setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFootView: vehicle.turnFootView });
 let footLookDrag = null;
 const canLookOnFoot = () => game.state === 'play' && !game.garage && car.onFoot && !freeCam && !filmCam;

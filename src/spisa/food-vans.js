@@ -1,0 +1,30 @@
+// Fictional counters without a real storefront. Each bay is beside the
+// mission road point, clear of the local buildings, fences and carriageway.
+// [x, z, heading in radians]. The serving hatch is on the Ape's local -X.
+export const FOOD_VANS = {
+  toto:[-2439.03,-689.80,2.8990],
+  gaspare:[-5834.99,-1553.36,-1.5208],
+  concetta:[-4176.46,-1164.18,-0.5216],
+  calo:[1949.52,2259.68,1.1698],
+  zunino:[653.30,1913.18,0.1504],
+  trinacria:[-3593.16,-3044.50,1.1567],
+  cannolodoro:[-2442.99,-4241.48,-2.2143],
+  gattopardo:[-374.70,2879.77,-2.6200],
+  calogero:[-3163.04,576.83,0.1816],
+  peppe:[540.62,-3278.49,2.3703],
+  mimmo:[-5596.23,216.56,1.0218],
+  nene:[1905.63,1670.53,2.4417],
+  totuccio:[-2649.90,2829.27,-0.8491],
+  arenella:[1188.80,-4092.52,0.2742],
+  ninetta:[-2255.56,4106.23,1.7623],
+  natale:[-6502.03,-8224.83,-1.7721],
+  valdesi:[-2654.97,-8857.95,1.6108],
+  pina:[561.18,-5498.85,-1.5408],
+  matteotti:[-1620.27,-2919.20,2.0389],
+  gino:[-3638.06,-6114.27,2.0837],
+  ciaculli:[3529.20,4096.47,0.8992],
+  roccella:[4321.77,2587.04,1.1791],
+  zen:[-4140.50,-7006.85,1.5708],
+  borgo:[-191.83,-1304.79,0.4681],
+  uditore:[-3102.91,-1869.18,0.8350],
+};

@@ -1,10 +1,9 @@
+import { parkedVendor } from './parked-vendor.js';
 import { foodFronts } from './food-fronts.js';
 import * as THREE from 'three';
 import { proj } from '../core/core.js';
 import { drawIcon } from '../ui/map-icons.js';
 import { SHOPS, salePoints, nearbyShop, mobileSeller, shopOpen } from './shops.js';
-
-if (!SHOPS.length) SHOPS.push(...salePoints(proj));
 
 // One baked mesh for the siminzaru or the market wine cart. Reuse the
 // geometry across locations. No live lamps or shadow maps.
@@ -52,7 +51,9 @@ function buildCart(wine) {
   return g;
 }
 
-export function createVendors({scene,groundY,traffic,car}) {
+export function createVendors({scene,groundY,grillSites,walls2d,raisedMask,CURB,traffic,car}) {
+  if (!SHOPS.length) SHOPS.push(...salePoints(proj,grillSites));
+  const floor=(x,z)=>groundY(x,z)+(raisedMask(x,z)?CURB:0);
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=96;
   drawIcon(canvas.getContext('2d'),'spisa',48,48,40);
@@ -94,15 +95,20 @@ export function createVendors({scene,groundY,traffic,car}) {
     nearby.length=0;
     for(const v of SHOPS) {
       const d=(v.x-x)**2+(v.z-z)**2;
-      let group=visible.get(v);
+      let entry=visible.get(v);
       const closed=!shopOpen(v,night,hour);
       if(!closed && d<=100**2) nearby.push(v);
-      if(closed || d>(v.cart || v.front ? 180**2 : 42**2)) {
-        if(group) {scene.remove(group);visible.delete(v);}
+      if(closed || d>(v.cart || v.front || v.van ? 180**2 : 42**2)) {
+        if(entry) {
+          entry.van?.release();
+          scene.remove(entry.group);
+          visible.delete(v);
+        }
         continue;
       }
-      if(!group) {
-        group=new THREE.Group();
+      if(!entry) {
+        const group=new THREE.Group();
+        entry={group};
         group.name='spisa:'+v.id;
         const sign=new THREE.Sprite(badge);
         if(v.badgeOffset) sign.position.set(...v.badgeOffset);
@@ -110,6 +116,10 @@ export function createVendors({scene,groundY,traffic,car}) {
         sign.scale.setScalar(v.front ? .78 :1.15);
         group.add(sign);
         if(v.front) group.add(frontFor(v.front,v.x,v.z));
+        if(v.van) {
+          entry.van=parkedVendor(v,traffic,walls2d,floor);
+          group.add(entry.van.body);
+        }
         if(v.cart) {
           const wine=v.items.includes('vinu');
           if(!shapes.has(wine)) shapes.set(wine,buildCart(wine));
@@ -117,9 +127,11 @@ export function createVendors({scene,groundY,traffic,car}) {
           cart.rotation.y=v.angle;
           group.add(cart);
         }
-        scene.add(group);visible.set(v,group);
+        scene.add(group);visible.set(v,entry);
       }
+      const {group,van}=entry;
       group.position.set(v.x,groundY(v.x,v.z),v.z);
+      van?.fit(group.position.y);
       group.children[0].visible=d<42**2;
     }
   }

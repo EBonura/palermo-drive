@@ -1,9 +1,9 @@
 import { FOOD_DOORS } from './food-doors.js';
-// Stable sale points also used by the map. Use the hunts' snapped streets,
-// since many original OSM food pins lie inside a building or courtyard.
+// Stable sale points shared by the map and shop menu, at the customer side
+// of each counter. The delivery and hunt road targets stay independent.
 import { pubServing } from '../core/night-hours.js';
 import { FOOD_PLACES } from '../events/event-places.js';
-import { SNAP } from '../events/event-routes.js';
+import { FOOD_VANS } from './food-vans.js';
 import { CORNETTI, MANCI_SITES } from '../events/friend-places.js';
 import { PUBS } from '../streetlife/pub-places.js';
 import { PUB_ROUTES } from '../streetlife/pub-routes.js';
@@ -59,7 +59,7 @@ const doors = [
 // The map can be used without a renderer. Only the live game registers
 // its fixed shops, never moving traffic or the player's inventory.
 export const SHOPS = [];
-export function salePoints(proj) {
+export function salePoints(proj,grillSites) {
   const all = [];
   function add(id,name,items,[x,z],options) {
     all.push({id,name,items,x,z,line:lines[items[0]] || 'Chi ti dugnu?', ...options});
@@ -68,8 +68,14 @@ export function salePoints(proj) {
   for (const p of FOOD_PLACES) {
     const items = special[p.id] || stock[p.item];
     const front=FOOD_DOORS[p.id];
-    if (!front) add('food:'+p.id,p.name,items,SNAP['food:'+p.id]);
-    else {
+    if (!front) {
+      // Pin the hatch, not the road centre used by the delivery driver.
+      const [x,z,angle]=FOOD_VANS[p.id], c=Math.cos(angle), s=Math.sin(angle);
+      const model=items.includes('sfinciuni') ? 'apeSfincione' : 'apeFood';
+      add('food:'+p.id,p.name,items,[x-1.85*c-.82*s,z+1.85*s-.82*c],{
+        van:{x,z,angle,model}, badgeOffset:[1.85*c+.82*s,3.23,-1.85*s+.82*c],
+      });
+    } else {
       const [x,z,nx,nz,w]=front;
       const offset=p.id==='rocky'?1:1.8;
       const side=p.id==='rocky'?1.42:w*.28;
@@ -87,7 +93,7 @@ export function salePoints(proj) {
   }
   for (const [i,p] of MANCI_SITES.entries())
     add('manci:'+p.id,'Manci · '+p.addr,['pasta','accarne','abburru',buns[i%2]],pos(p),{badgeOffset:[p.rx*.4+p.rz*1.45,2.12,p.rz*.4-p.rx*1.45]});
-  for (const p of [...VENDORS,...STIGGHIOLA_FAR.sites]) add('grill:'+p.id,'Stigghiularu · '+p.name,grill,pos(p));
+  for (const p of [...VENDORS,...STIGGHIOLA_FAR.sites]) add('grill:'+p.id,'Stigghiularu · '+p.name,grill,grillSites?.get(p.id) || pos(p));
   for (const p of POLLANCHE.sites) add('corn:'+p.id,'Pollanche · '+p.name,['pollanca','azzusa'],pos(p));
   for (const p of GRANITA.sites) add('ice:'+p.id,p.name,['ascarettu','brioscia','autista','azzusa'],pos(p));
   for (const p of CORNETTI) add('kiosk:'+p.id,p.name,['ascarettu','autista','cafe','pietro'],pos(p),{night:true});

@@ -10,9 +10,9 @@ const actions = {KeyR:'sort',KeyF:'find',KeyI:'spisa',Enter:'ok',NumpadEnter:'ok
   Escape:'back',KeyP:'back',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',
   KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down'};
 
-export function setupSpisa({makeBeacon,game,car,wallet,drunk,scene,groundY,traffic,pedestrians,shout,sfx}) {
+export function setupSpisa({makeBeacon,game,car,wallet,drunk,scene,groundY,grillSites,walls2d,raisedMask,CURB,traffic,pedestrians,shout,sfx}) {
   const showShop = createShopRing(makeBeacon);
-  const vendors = createVendors({scene,groundY,traffic,car});
+  const vendors = createVendors({scene,groundY,grillSites,walls2d,raisedMask,CURB,traffic,car});
   // Vivi also covers the taxi slot, wider doors and pubs open before dusk.
   const pubs = new Map(vendors.all.filter(v=>v.pub).map(v=>[v.id,v]));
   const notify = (text,sub) => dispatchEvent(new CustomEvent('pd-toast',{detail:{text,sub,ms:sub?5200:undefined}}));

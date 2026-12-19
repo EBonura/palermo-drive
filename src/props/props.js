@@ -1,3 +1,4 @@
+import { FOOD_VANS } from '../spisa/food-vans.js';
 import { FOOD_DOORS } from '../spisa/food-doors.js';
 import { streetImpact, startSweep, sweepDebris } from '../walls/street-impact.js';
 import { MANCI_SITES } from '../events/friend-places.js';
@@ -2579,6 +2580,9 @@ function* generate(S, BUD) {
     const [x,z] = proj(lat,lon);
     return x>S.x0-12 && x<S.x1+12 && z>S.z0-12 && z<S.z1+12 ? [{x,z,rx,rz,approach}] : [];
   });
+  // Keep space for the fixed food Apes and the customer at each hatch.
+  const foodVans=Object.values(FOOD_VANS).filter(([x,z])=>
+    x>S.x0-8 && x<S.x1+8 && z>S.z0-8 && z<S.z1+8);
   const foodDoors=Object.values(FOOD_DOORS).filter(([x,z])=>
     x>S.x0-10 && x<S.x1+10 && z>S.z0-10 && z<S.z1+10);
   function put(model, x, y, z, rot = 0, s = 1, col = null) {
@@ -2589,6 +2593,16 @@ function* generate(S, BUD) {
     if (noPlants && (TREE_LIKE.has(model) || model === 'shrub' || model === 'macchia' || model === 'spr') && noPlants(x,z)) return;
     if (propBlocked(x, z, 1.6, TREE_LIKE.has(model) || model === 'macchia' || model === 'shrub')) return;   // (decided as anywhere else, only not put)
     const sp = SPECS[model], park = sp && sp.kind === 'park', slot = park ? S.tk + ':' + Math.round(x) + ',' + Math.round(z) : null;
+    if (foodVans.length) {
+      for (const [cx,cz,yaw] of foodVans) {
+        const dx=x-cx, dz=z-cz;
+        if (dx*dx+dz*dz>64) continue;
+        if (sp?.kind==='bags' || sp?.kind==='bin' || model.startsWith('dump_')) return;
+        const a=dx*Math.sin(yaw)+dz*Math.cos(yaw), d=dx*Math.cos(yaw)-dz*Math.sin(yaw);
+        const pad=park?2.45:.52;
+        if (Math.abs(a)<1.7+pad && d> -2.1-pad && d<.82+pad) return;
+      }
+    }
     if (foodDoors.length && (park || sp?.kind==='bags' || sp?.kind==='bin' ||
         /^(cafe_set|umbrella|bench|planter|mega|cardboard|awning|bin_|shrub)/.test(model))) {
       for (const [cx,cz,nx,nz,w] of foodDoors) {
