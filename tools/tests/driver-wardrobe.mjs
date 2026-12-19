@@ -33,7 +33,18 @@ try {
   await click('turn:1');
   assert.ok(Math.abs(await rotation()-yaw)>.5);
   await click('turn:-1');
+  await click('rail:looks');
+  for(const name of ['riff','doom','sludge','lino','notte','biker']){
+    await click('dsp:looks:'+name);
+    await shot('look-'+name);
+  }
+  assert.equal((await saved()).tags,true);
+  assert.equal((await saved()).glasses,'ruby');
+  assert.equal((await saved()).leather,true);
   await click('dtab:hair');
+  await click('dsp:hair:knot');
+  assert.equal((await saved()).hair,'knot');
+  assert.equal((await saved()).glasses,'ruby');
   await shot('hair');
   await click('dtab:clothes');
   await click('dsp:top:metal');

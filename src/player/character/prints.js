@@ -10,6 +10,10 @@ export function ink(g,style,x,y,size){
  g.save();g.translate(x,y);g.scale(size/20,size/20)
  g.fillStyle=g.strokeStyle='#192332';g.lineWidth=2.4;g.lineCap='round';g.lineJoin='round'
  const path=(d,fill=false)=>g[fill?'fill':'stroke'](new Path2D(d))
+ if(style==='sun'){
+  path('M0 -6 A6 6 0 1 0 .01 -6')
+  for(let i=0;i<10;i++){g.rotate(Math.PI/5);path('M0 -7 L1 -11')}
+ }
  if(style==='anchor')path('M0 -5 A3 3 0 1 0 -.01 -5 M0 -5 V10 M-5 -3 H5 M-10 2 Q0 17 10 2 M-10 6 V2 H-6 M6 2 H10 V6')
  if(style==='heart'){
   path('M0 9 Q-16 -2 -8 -7 Q-4 -10 0 -5 Q5 -11 9 -6 Q13 -1 0 9Z',true)
@@ -80,6 +84,47 @@ export function shine(r,f){
  for(let x=0;x<256;x+=4)r(x,112,1,16,'#41434a')
 }
 export function shirt(g,sp,s,r,f,o){
+ if(sp.top==='linen'||sp.top==='waistcoat'){
+  r(126,0,5,128,'#44374533')
+  for(let y=30;y<123;y+=17)o(128,y,1.7,2,'#655154')
+  f(s,107,0,149,0,127,27)
+  for(const d of [-1,1]){
+   g.save();g.translate(128,0);g.scale(d,1)
+   f('#63575865',1,25,18,0,38,25,27,22,15,33)
+   f('#fffefa',1,21,14,0,25,0,37,22,22,17,14,28)
+   if(sp.top==='waistcoat'){
+    f('#181621',26,0,128,0,128,125,30,115,-3,128,-3,75)
+    f('#3d3841',26,0,40,29,30,30,35,38,2,76)
+    r(18,87,22,4,'#514953')
+   }
+   g.restore()
+  }
+  if(sp.top==='waistcoat')for(let y=78;y<120;y+=16)o(128,y,2,2,'#bda776')
+ }
+ if(['sigil','wings','eclipse'].includes(sp.top)){
+  const bone='#f1e8d1',rust='#be5843'
+  g.save();g.translate(128,0);g.strokeStyle=bone;g.lineWidth=2.5
+  const path=d=>g.stroke(new Path2D(d))
+  const label=(text,y,colour,size)=>{g.fillStyle=colour;g.textAlign='center';g.font='900 '+size+'px serif';g.fillText(text,0,y,71)}
+  if(sp.top==='sigil'){
+    path('M-36 73 L-22 29 L-15 69 Z M-8 32 L7 73 L-5 83 L-11 68 Z M-10 68 L8 68 M11 29 L27 78 M9 64 L36 61')
+    r(-36,87,72,13,bone);label('RUE OBERKAMPF',97,'#231b20',11)
+  }else if(sp.top==='wings'){
+   label('VESPRO',39,bone,18)
+   for(const d of [-1,1]){
+    g.save();g.scale(d,1)
+    path('M1 89 Q-9 73 2 57 L12 47 L10 71 L32 43 L25 76 L10 92 Z M14 78 L26 62 M18 56 L26 47')
+    g.restore()
+   }
+   label('PALERMO',107,bone,11)
+  }else{
+   label('ECLISSI',39,rust,16)
+   o(0,67,24,25,rust);o(6,61,22,22,'#211d26')
+   for(let i=-3;i<=3;i++)f(bone,i*7,105,i*6+4,78,0,51,i*7+2,77)
+   path('M-32 89 L-32 44 L32 44 L32 89')
+  }
+  g.restore()
+ }
  if(sp.top==='sugo'){
   r(0,0,256,128,'#fff9e8')
   for(let i=0;i<256;i+=4)r(i,0,1,128,'#785c3e16')

@@ -1,5 +1,5 @@
-// The first seven bytes are the original driver's LOOK. Older clients ignore
-// bit 55 (braces) and fall back to a plain shirt for the new top IDs.
+// The first seven bytes carry the driver's LOOK. Older clients fall back
+// to their own default choices for unknown wardrobe indices.
 // The optional four bytes travel separately. A direct relay payload, including
 // its opcode, cannot exceed eight bytes.
 import { clean, opts, tattoos } from '../player/character/garage.js';
@@ -10,15 +10,31 @@ const FIELDS = [['skin', 'skin', 3], ['eye', 'eye', 2], ['hairCol', 'hairCol', 4
 const FLAGS = ['old', 'scarf', 'chain', 'earring', 'tattoo', 'leather'];
 export const LOOK_BYTES = 7, INK_BYTES = 4;
 
-// Top indices 0..5 retain their original meaning. 6 and 7 together
-// with the following five colour bits leave 64 spare combinations.
-const TOPS = ['sugo', 'bomber', 'metal'], COLOURS = 18;
+// The legacy pairs use only 18 of 32 colours. Reuse spare combinations
+// instead of sending an optional tattoo packet for clothing or glasses.
+// The first 64 top extensions keep their original alternating 6/7 codes.
+const TOPS = ['sugo','bomber','metal','sigil','wings','eclipse','linen','waistcoat'], COLOURS = 18;
+function escapePair(n,base=6){
+  if(base===6 && n<64)return [6+(n&1),n>>1];
+  if(base===6)n-=64;
+  return [Math.floor(n/14),COLOURS+n%14];
+}
+function readPair(id,colour,base=6){
+  if(base===6 && id>=6)return 2*colour+(id-6);
+  if(colour<COLOURS)return -1;
+  return (base===6?64:0)+id*14+colour-COLOURS;
+}
 export function packLook(spec, manifest = wardrobe) {
   const s = clean(spec);
   const extra = TOPS.indexOf(s.top);
-  const code = extra * COLOURS + manifest.options.cloth.findIndex(o => o.id === s.topCol);
+  const index=key=>opts[key].findIndex(o=>o.id===s[key]);
+  const overrides={hair:index('hair'),beard:index('beard')};
+  if(extra>=0)[overrides.top,overrides.topCol]=escapePair(extra*COLOURS+index('topCol'));
+  if(s.broad)[overrides.hat,overrides.hatCol]=escapePair(index('hat')*COLOURS+index('hatCol'));
+  if(index('glasses')>=4)[overrides.glasses,overrides.shoeCol]=escapePair((index('glasses')-4)*COLOURS+index('shoeCol'),4);
+  if(s.tags)[overrides.bottom,overrides.botCol]=escapePair(index('bottom')*COLOURS+index('botCol'),4);
   // Five bits per limb, neck and face. These lists are append-only on the wire.
-  let ink = 0;
+  let ink=0;
   for (let i = 0; i < tattoos.length; i++) {
     const key = tattoos[i];
     ink |= opts[key].findIndex(o => o.id === s[key]) << (5*i);
@@ -29,9 +45,7 @@ export function packLook(spec, manifest = wardrobe) {
   put(Math.max(0, manifest.bodies.indexOf(s.body)), 1);
   for (const f of FLAGS) put(s[f] ? 1 : 0, 1);
   for (const [key, list, bits] of FIELDS) {
-    if (extra >= 0 && key === 'top') put(6 + (code & 1), bits);
-    else if (extra >= 0 && key === 'topCol') put(code >> 1, bits);
-    else put(Math.max(0, manifest.options[list].findIndex(o => o.id === s[key])), bits);
+    put(overrides[key] ?? Math.max(0,manifest.options[list].findIndex(o=>o.id===s[key])),bits);
   }
   put(s.braces ? 1 : 0, 1);
   if (ink) put(ink, 32);
@@ -43,18 +57,23 @@ export function unpackLook(b, manifest = wardrobe) {
   let at = 0; const get = bits => { let v = 0; for (let i = 0; i < bits; i++, at++) if ((b[at >> 3] >> (at & 7)) & 1) v |= 1 << i; return v; };
   const spec = { v: 1, body: manifest.bodies[get(1)] };
   for (const f of FLAGS) spec[f] = !!get(1);
-  let extra = -1;
-  for (const [key, list, bits] of FIELDS) {
-    const i = get(bits);
-    if (key === 'top' && i >= 6) extra = i - 6;
-    else if (key === 'topCol' && extra >= 0) {
-      const code = 2*i + extra;
-      spec.top = TOPS[Math.floor(code / COLOURS)];
-      spec.topCol = manifest.options.cloth[code % COLOURS]?.id;
-    } else spec[key] = manifest.options[list][i]?.id;
+  const raw={};
+  for(const [key,list,bits] of FIELDS){
+    const i=raw[key]=get(bits);
+    spec[key]=(key==='hair'||key==='beard'?opts[key]:manifest.options[list])[i]?.id;
+  }
+  for(const [key,col,base] of [['hat','hatCol',6],['top','topCol',6],['glasses','shoeCol',4],['bottom','botCol',4]]){
+    const code=readPair(raw[key],raw[col],base);
+    if(code<0)continue;
+    const id=Math.floor(code/COLOURS);
+    spec[key]=key==='top'?TOPS[id]:opts[key][id+(key==='glasses'?4:0)]?.id;
+    spec[col]=opts.cloth[code%COLOURS]?.id;
+    if(key==='hat')spec.broad=true;
+    if(key==='bottom')spec.tags=true;
   }
   spec.braces = !!get(1);
-  if (b.length === LOOK_BYTES + INK_BYTES)
+  if (b.length === LOOK_BYTES + INK_BYTES) {
     for (const key of tattoos) spec[key] = opts[key][get(5)]?.id;
+  }
   return clean(spec);
 }

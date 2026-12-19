@@ -8,6 +8,7 @@
 // Every base keeps its own setup (src/garage/garage.js). Money comes from fares ("Turisti affamati" credits src/garage/garage.js).
 // Test links: ?ui=garage&gveh=vespa&gstep=2&gcat=neon&gfix (still camera) &gnight / &gday (the workshop's light); &gstep=driver&gtab=clothes opens the driver screen (&gdrv=rnd: a random driver)
 import { vp } from '../core/viewport.js';
+import { looks } from '../player/character/looks.js';
 import { clean as cleanLook, opts as wardrobe, tattoos, suits } from '../player/character/garage.js';
 import { driver } from './driver.js';
 const picciuattu = () => (driver.spec()?.body === 'female' ? ['Picciuatta', 'Picciuatta'] : ['Picciuattu', 'Picciuattu']);   // was Autista (the owner, 7 Dec 2026)
@@ -47,6 +48,7 @@ const S = {
   tMossi: ['Mossi', 'Moves'], mSlot: ['Mossa', 'Move'], mFree: ['gratis', 'free'], mUnlock: ['Ppì sbluccalla', 'To unlock'], mBreath: ['Ciatu', 'Breath'], mPick: ['Scegghi na mossa ppì sta casella', 'Pick a move for this slot'],
   tInk: ['Tatuaggi', 'Ink'], braces: ['Bretelle', 'Braces'], leftArm: ['Braccio sx', 'Left arm'], rightArm: ['Braccio dx', 'Right arm'],
   leftLeg: ['Gamba sx', 'Left leg'], rightLeg: ['Gamba dx', 'Right leg'], faceInk: ['Viso', 'Face'], neckInk: ['Collo', 'Neck'],
+  looks: ['Stili', 'Looks'], broad: ['Robusto', 'Broad build'], tags: ['Piastrine', 'Dog tags'],
   suit: ['Corpo intero', 'Full body'], bare: ['Anteprima a pelle scoperta', 'Preview with limbs exposed'],
   tBody: ['Aspettu', 'Look'], tHair: ['Capiḍḍi', 'Hair'], tHead: ['Testa', 'Head'], tClothes: ['Vistiti', 'Clothes'],
   sBody: ['Corporatura', 'Build'], sAge: ['Età', 'Age'], sSkin: ['Peḍḍi', 'Skin'], sEye: ['Occhi', 'Eyes'], sHair: ['Tagghi', 'Style'], sHairCol: ['Culuri', 'Colour'], sBeard: ['Vaibba', 'Beard'],
@@ -536,7 +538,7 @@ const lockedBy = id => { const from = (TREE[id] || [])[2];   // (a vehicle with 
   return from && !garage.ownsVehicle(id) && !garage.ownsVehicle(from) ? from : null; };
 // the driver's sections, by tab: [id, name, kind, field]
 const DRAIL = {
-  body: [['build', 'sBody', 'build'], ['skin', 'sSkin', 'col', 'skin'], ['eye', 'sEye', 'col', 'eye']],
+  body: [['build', 'sBody', 'build'], ['looks','looks','looks'], ['skin', 'sSkin', 'col', 'skin'], ['eye', 'sEye', 'col', 'eye']],
   ink: [['suit', 'suit', 'suit'], ...tattoos.map(k => [k, k, 'pic', k])],
   hair: [['hair', 'sHair', 'pic', 'hair'], ['hairCol', 'sHairCol', 'col', 'hairCol'], ['beard', 'sBeard', 'pic', 'beard']],
   head: [['glasses', 'sGlasses', 'pic', 'glasses'], ['hat', 'sHat', 'pic', 'hat'], ['hatCol', 'sHatCol', 'col', 'hatCol'], ['extra', 'sExtra', 'extra']],
@@ -1081,10 +1083,14 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     const card = (key, label, on) => `<button class="gx-card" data-nav data-gx="${key}" aria-pressed="${on}" type="button"><span>${esc(label)}</span></button>`;
     // Aspettu: each tile shows the person with that body or age, like the other picture cards
     const bcard = (f, id, label, on) => `<button class="gx-card pic" data-nav data-gx="dsp:${f}:${id}" data-thumb="${f}:${id}" aria-pressed="${on}" type="button"><canvas width="112" height="112"></canvas><span class="l">${esc(label)}</span></button>`;
-    if (kind === 'build') return `<div class="gx-grid">${bcard('body', 'male', tr('man'), sp.body === 'male')}${bcard('body', 'female', tr('woman'), sp.body === 'female')}${bcard('old', 'young', tr('young'), !sp.old)}${bcard('old', 'old', tr('older'), sp.old)}</div>`;
+    if (kind === 'build') return `<div class="gx-grid">${bcard('body', 'male', tr('man'), sp.body === 'male')}${bcard('body', 'female', tr('woman'), sp.body === 'female')}${bcard('old', 'young', tr('young'), !sp.old)}${bcard('old', 'old', tr('older'), sp.old)}${card('dtg:broad',tr('broad'),sp.broad)}</div>`;
+    if (kind === 'looks') return '<div class="gx-grid">' + Object.entries(looks).map(([id,patch])=>{
+      const preset=cleanLook(patch);
+      return bcard('looks',id,id[0].toUpperCase()+id.slice(1),Object.keys(preset).every(k=>preset[k]===sp[k]));
+    }).join('')+'</div>';
     if (kind === 'suit') return '<div class="gx-grid">' + Object.entries(suits).map(([id, patch]) =>
       bcard('suit', id, id === 'Clear' && !li() ? 'Nessuno' : id, Object.keys(patch).every(f => patch[f] === sp[f]))).join('') + '</div>';
-    if (kind === 'extra') { const fx = D.tab === 'head' ? ['earring'] : ['braces', 'scarf', 'chain', 'tattoo', ...(/^(long|longpolo)$/.test(sp.top) ? ['leather'] : [])]; return `<div class="gx-grid">${fx.map(f => card('dtg:' + f, tr(f), !!sp[f])).join('')}</div>`; }
+    if (kind === 'extra') { const fx = D.tab === 'head' ? ['earring'] : ['braces', 'scarf', 'chain', 'tags', 'tattoo', ...(/^(long|longpolo)$/.test(sp.top) ? ['leather'] : [])]; return `<div class="gx-grid">${fx.map(f => card('dtg:' + f, tr(f), !!sp[f])).join('')}</div>`; }
     if (kind === 'col') {
       const list = field === 'skin' ? O.skin : field === 'eye' ? O.eye : field === 'hairCol' ? O.hairCol : O.cloth, cur = list.find(o => o.id === sp[field]);
       return `<div class="gx-sec"><span class="gx-sn">${esc(tr(r[1]))}<small data-def="${esc(cur ? cur.name[li()] : '')}">${esc(cur ? cur.name[li()] : '')}</small></span><div class="gx-chips">${list.map(o => `<button class="gx-chip" data-nav data-gx="dsp:${field}:${o.id}" data-name="${esc(o.name[li()])}" aria-pressed="${sp[field] === o.id}" aria-label="${esc(o.name[li()])}" style="--sw:${esc(o.sw)}" type="button"></button>`).join('')}</div></div>`;
@@ -1093,6 +1099,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     return `<div class="gx-grid">${list.map(o => `<button class="gx-card pic${field === 'top' || field === 'bottom' || field === 'shoes' ? '' : ' face'}" data-nav data-gx="dsp:${field}:${o.id}" data-thumb="${field}:${o.id}" aria-pressed="${sp[field] === o.id}" type="button"><canvas width="112" height="112"></canvas><span class="l">${esc(driverLabel(o))}</span></button>`).join('')}</div>`;
   }
   function withChoice(field, id) {
+    if (field === 'looks') return cleanLook(looks[id]);
     if (field === 'suit') return cleanLook({ ...D.spec, ...suits[id] });
     return cleanLook({ ...D.spec, [field]: field === 'old' ? id === 'old' : id });
   }
@@ -1153,7 +1160,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     if (step !== 3 || !D.spec) return;
     const id = (D.mlookAt === D.rail && D.mlook) || mossi.loadout()[mslot()];
     const move = D.tab === 'mossi' ? (id === 'arriviessa' ? 'backhand' : MOVES[id]?.kind) : null;
-    elTurn.classList.toggle('grounded', ['build','skin','top','topCol','extra','suit'].includes(D.rail) || D.tab === 'mossi' || D.tab === 'mastria');
+    elTurn.classList.toggle('grounded', ['build','looks','skin','top','topCol','extra','suit'].includes(D.rail) || D.tab === 'mossi' || D.tab === 'mastria');
     scene.fitting.show(fittingLook(trialLook || D.spec, D.rail), elTurn, D.rail, D.face, D.tab === 'mossi' || D.tab === 'mastria', move);
   }
   const turn = d => { D.face += d * Math.PI / 4; drawPortrait(); };

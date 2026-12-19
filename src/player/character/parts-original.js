@@ -22,7 +22,10 @@ export function build(T,p){
  }
  tile('head',0,0,512,128,s,(r,f,o)=>{
    if(cut==='balding'){r(0,27,79,55,h);r(177,27,79,55,h)}
-   if(H){
+   if(cut==='knot'||cut==='fade'||cut==='sweep'){
+    r(0,15,256,66,h+'77');r(79,28,98,57,s)
+    f(h,69,0,183,0,177,32,151,23,127,27,97,22,77,31)
+   }else if(H){
     const border=H===1?78:82;
     r(0,0,border,86,h);r(256-border,0,border,86,h);
     r(0,0,256,H===3?36:25,h);
@@ -38,11 +41,16 @@ export function build(T,p){
    const collar=wrapInk(g,sp.neckInk,1,0,100,false,s)
    g.restore()
    if(!collar)stamp(g,sp.neckInk,185,100,22)
-   if(D===3)f(h,76,65,95,87,114,93,128,90,144,93,163,86,180,65,185,128,71,128);
-   if(D===2)f(h,117,99,139,99,135,127,121,127);
+   if(sp.beard==='trim')f(h+'db',74,61,92,89,107,98,115,109,141,109,149,98,165,89,182,61,171,114,132,125,87,114)
+   else if(D===3)f(h,76,65,95,87,114,93,128,90,144,93,163,86,180,65,185,128,71,128);
+   if(sp.beard==='point'){
+    f(h,112,110,142,110,138,124,128,128,116,124)
+    r(125,103,7,5,h)
+   }else if(D===2)f(h,117,99,139,99,135,127,121,127);
    f('#542521',116,97,128,99,141,96,134,102,123,102);
    f(cream,119,98,128,99,137,98,133,100,124,100);
-   if(D)f(h,128,85,135,84,145,90,151,85,151,94,141,96,128,91,114,96,104,94,104,85,111,90,121,84);
+   if(sp.beard==='point')f(h,105,94,112,88,129,85,146,88,151,94,129,91)
+   else if(D)f(h,128,85,135,84,145,90,151,85,151,94,141,96,128,91,114,96,104,94,104,85,111,90,121,84);
    for(const sign of [-1,1]){
     g.save();g.translate(128,0);g.scale(sign,1);
     o(17,62,16,10,'#5b211d48');
@@ -59,7 +67,19 @@ export function build(T,p){
     }
     if(sp.glasses!=='none'){
      const tort=sp.glasses==='tortoise',frame=tort?'#753c22':ink
-     if(sp.glasses==='rect'){
+     if(sp.glasses==='ruby'){
+       f('#e7b788',1,51,12,46,31,48,34,58,28,74,18,78,6,73,2,62)
+       f('#a72d22c9',3,52,14,48,29,50,32,58,27,72,17,76,8,71)
+       f('#ffb48499',7,52,21,50,8,60)
+       r(0,49,6,2,'#ffc883')
+     }else if(sp.glasses==='optical'){
+       r(2,48,30,3,ink);r(2,49,3,21,ink);r(29,50,3,20,ink);r(4,69,26,3,ink)
+       f('#c6eafa77',6,52,17,52,7,64)
+     }else if(sp.glasses==='wrap'){
+       f('#18141f',0,46,40,51,32,73,14,74,3,65)
+       f('#483846',4,50,34,54,30,69,14,70,7,63)
+       f('#a8a1ad',7,52,25,54,9,60)
+     }else if(sp.glasses==='rect'){
        r(2,49,30,24,ink);r(5,52,24,18,'#324956');f('#87c4d2',7,54,19,54,8,65)
      }else{
        o(17,61,15,16,frame);o(17,61,12,13,tort?'#a06434':'#46697a')
@@ -91,6 +111,21 @@ export function build(T,p){
    for(let i=-22;i<=22;i++)o(128+i,46-i*i*.067,1.55,2.1,i%2?'#ffd75a':'#c68129')
    o(128,51,5,7,'#be7824');o(128,50,4,5,'#ffe287')
   }
+  if(sp.leather && sp.tags){
+   // Folded lapels, metal snaps and enamel pins.
+   f('#4a4651',93,20,107,9,119,76,91,36,101,33)
+   f('#605a69',159,11,168,29,151,35,163,37,137,92)
+   for(const [x,y] of [[99,23],[98,39],[160,24],[155,41]])o(x,y,2.2,2.6,'#ddd9d6')
+   o(97,53,4,5,'#201d25');o(97,53,3,3.5,'#c25243')
+   f('#e7d7b2',99,60,107,62,105,69,98,66)
+  }
+  if(sp.tags){
+   for(const k of [-1,1])for(let i=0;i<25;i++)o(128+k*(23-i*.9),i*2.35,1.25,1.55,'#ccc6bd')
+   for(const k of [-1,1]){
+    g.save();g.translate(128+k*4,56+k*5);g.rotate(-k*.19)
+    r(-5,0,10,17,'#928e91');r(-4,1,8,13,'#dad4c9');r(-3,4,5,2,'#706978');g.restore()
+   }
+  }
   if(sp.scarf){
    r(0,0,256,21,ink);r(0,4,256,11,'#f599b2');r(144,10,15,74,ink)
    for(let y=16;y<81;y+=16)r(144,y,15,9,'#ffa0bb')
@@ -100,8 +135,10 @@ export function build(T,p){
   f('#14132b32',82,106,113,115,156,111,112,119)
  });
  for(const side of [-1,1])tile(side===1?'arm':'arm2',side===1?0:128,side===1?256:448,128,side===1?128:64,s,(r,f)=>{
-   const sleeve=bomber||sp.top.startsWith('long')?94:S===5?0:41
+   const rolled=sp.top==='linen'||sp.top==='waistcoat'
+   const sleeve=rolled?55:bomber||sp.top.startsWith('long')?94:S===5?0:41
    if(sleeve){r(0,0,256,sleeve,sp.leather?'#28252a':t);r(0,sleeve-5,256,5,'#170c2344')}
+   if(rolled){r(0,44,256,10,'#faf5ed');r(0,54,256,2,'#847670')}
    if(bomber){g.save();g.scale(1,.74);shine(r,f);g.restore()}
    const mark=side===1?sp.leftArm:sp.rightArm
    const wrapped=wrapInk(g,mark,side,sleeve,94,true,s)
@@ -110,7 +147,7 @@ export function build(T,p){
     for(let i=0;i<256;i+=64)f('#23303c',i,47,i+28,65,i+8,61,i+20,75,i-9,56,i+9,59)
    }
    if(!wrapped&&sleeve<90){
-    g.save();g.translate(128+side*11,61);g.scale(1,.49)
+    g.save();g.translate(128+side*11,rolled?74:61);g.scale(1,.49)
     stamp(g,mark,0,0,58);g.restore()
    }
    r(0,96,256,2,'#8e422540')
@@ -241,8 +278,8 @@ export function build(T,p){
  if(L===3)loft('cloth',8,[[.536,hip+.059,.208],[.777,hip+.022,.187]],null,false);
  const rx=[.158,.179,.185,.158][F],jaw=[.114,.158,.132,.086][F];
  loft('head',8,[
-   [1.263,.075,.077,0,.018,1],
-   [1.325,jaw,.135,0,.034,.9],
+   sp.beard==='longbeard'?[1.233,.074,.065,0,.115,1]:[1.263,.075,.077,0,.018,1],
+   sp.beard==='longbeard'?[1.311,.158,.153,0,.044,.9]:[1.325,jaw,.135,0,.034,.9],
    [1.405,rx*.97,.155,0,.021,.68],
    [sp.old?1.472:1.487,rx,.168,0,.006,.45],
    [1.59,rx*.96,.148,0,-.008,.17],
@@ -263,10 +300,10 @@ export function build(T,p){
  }
  const crown=rx+.015;
  // Short styles fit under headwear. A tied style spends its upper ring on the knot.
- const tie=cut==='bun'||cut==='pony'
+ const tie=cut==='bun'||cut==='pony'||cut==='knot'
  if(H){
-   const drop=({bob:.11,lob:.185,long:.33,centre:.27,curlyl:.28,wavy:.18})[cut]||0
-   const volume=({buzz:.002,quiff:.072,cowlick:.093,curlys:.065,curlyl:.06,wavy:.047,idol:.032,sidepart:.024})[cut]??.015
+   const drop=({waves:.264,bob:.11,lob:.185,long:.33,centre:.27,curlyl:.28,wavy:.18})[cut]||0
+   const volume=({waves:.059,fade:.047,sweep:.061,buzz:.002,quiff:.072,cowlick:.093,curlys:.065,curlyl:.06,wavy:.047,idol:.032,sidepart:.024})[cut]??.015
    const rings=[[1.455,crown+.009,.184,0,-.013],
      [A?1.56:1.58,crown+volume*.47,.181+volume*.3,0,-.014],
      [A?1.608:1.648+volume,.116,.118,0,-.013]]
@@ -276,18 +313,47 @@ export function build(T,p){
      const front=cs>.1
      pt[1]=front?(A?1.547:cut==='idol'?1.514:cut==='buzz'?1.596:1.56):1.456-drop
      if(!front&&drop){pt[0]*=1.18;pt[2]-=.048}
+     if(cut==='knot'||cut==='fade'||cut==='sweep'){
+      pt[1]=cut==='knot'?1.574:1.541+sn*.036
+      if(cut==='fade'&&front&&!A){pt[1]+=.056*cs-.034;pt[2]+=.024}
+      if(cut==='sweep'&&front&&!A){pt[0]-=.027;pt[2]+=.016}
+     }
+     if(cut==='waves'){
+      pt[1]+=.064*sn*cs;pt[0]*=1.08
+      if(front)pt[1]+=cs*.065-.027
+     }
+     if(cut==='knot'){pt[0]*=.89;pt[2]*=.87;pt[1]+=.034*cs}
+     if(!A && cut==='sweep')pt[1]-=.041*Math.max(0,cs)*Math.abs(sn)
      if(!A&&front&&cut==='sidepart')pt[1]+=sn*.059
      if(!A&&front&&cut==='centre')pt[1]+=cs*.08-.046
      if(cut.startsWith('curly')||cut==='wavy')pt[1]+=sn*cs*.064
     }
+    if(k===1 && cut==='knot'){pt[0]*=.87;pt[2]*=.87;pt[1]+=.031}
     if(!A&&k===2){
      if(cut==='cowlick'){pt[0]-=.058;pt[1]+=sn*.058}
+     if(cut==='sweep'){pt[0]+=.038;pt[1]-=sn*.047;pt[2]+=.035}
+     if(cut==='fade'){pt[2]+=.04;pt[1]+=sn*.023}
      if(cut==='quiff'){pt[2]+=.072;pt[1]+=cs*.032}
      if(cut==='sidepart'){pt[0]+=.044;pt[1]-=sn*.034}
     }
    },!A)
+   if(cut==='waves'&&!A){
+    // Two tapered locks framing the face. Leave room for the eyebrows.
+    for(const d of [-1,1])loft('hair',3,[
+      [1.24,.012,.022,d*.215,.027],
+      [1.435,.053,.043,d*.207,.067],
+      [1.582,.064,.057,d*.15,.081]
+    ],null,false)
+   }
+   if(!A && (cut==='fade'||cut==='sweep')){
+    for(const d of [-1,1])loft('hair',3,[
+      [1.518+(d===1?.024:0),.006,.01,d*.098,.161],
+      [1.58,.067,.053,d*.074,.139],
+      [1.648,.052,.035,d*.061,.108]
+    ],null,false)
+   }
    if(tie){
-    const bun=cut==='bun'
+    const bun=cut!=='pony'
     loft('hair',4,bun?[[1.52,.067,.073,0,-.165],[1.67,.094,.093,0,-.155]]:
      [[1.15,.065,.068,0,-.231],[1.54,.079,.081,0,-.16]],null,true)
    }

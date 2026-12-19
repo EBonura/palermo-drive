@@ -1,3 +1,4 @@
+import { looks } from '../player/character/looks.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { clean, defaults, opts, tattoos, suits } from '../player/character/garage.js';
@@ -37,4 +38,18 @@ test('independent tattoo slots and full outfits round-trip with optional ink', (
   }
   for (const suit of Object.values(suits))
     assert.deepEqual(unpackLook(packLook(suit)),clean(suit));
+});
+
+test('reference looks are ordinary editable fields and keep every legacy byte limit',()=>{
+  for(const spec of Object.values(looks)){
+    assert.deepEqual({...clean(spec),...spec},clean(spec));
+    for(const key of ['hat','hatCol','beard','hair','glasses','top','rightArm','bottom','botCol','shoeCol']){
+      for(const value of opts[key]){
+        const expected=clean({...spec,[key]:value.id});
+        const b=packLook(expected);
+        assert.ok(b.length===7||b.length===11);
+        assert.deepEqual(unpackLook(b),expected);
+      }
+    }
+  }
 });
