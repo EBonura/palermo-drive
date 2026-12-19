@@ -54,13 +54,13 @@ const plate = (T,id,w,h,y,z,rx=0) => T.add(...mapped(new THREE.PlaneGeometry(w,h
 const grille = (T,w,h,x,y,z,ry) => T.add(...mapped(new THREE.PlaneGeometry(w,h),256,256,256,128),x,y,z,0,ry);
 const lamp = (T,w,h,x,y,z) => T.add(...mapped(new THREE.PlaneGeometry(w,h),z<0?384:256,384,128,128),x,y,z,0,z<0?PI:0);
 
-export function commercialCab(T,B) {
+export function commercialCab(T,B,operable) {
   // Defroster vents, throttle and brake cables inside the delivery cab.
   for(const s of [-1,1]) {
     grille(T,.19,.066,s*.292,1.001,1.081,PI);
     T.add(MAT.dark,box(.024,.035,.69),s*.579,.373,.25,0,-s*.082);
     T.add(MAT.alu,box(.033,.025,.68),s*.58,.396,.25,0,-s*.082);
-    T.add(MAT.chrome,box(.025,.022,.185),s*.596,.802,.127,0,-s*.082);
+    if(!operable) T.add(MAT.chrome,box(.025,.022,.185),s*.596,.802,.127,0,-s*.082);
     T.add(MAT.dark,box(.07,.026,.26),s*.49,.324,.35);
     B.tube(MAT.chrome,[s*.253,.012,0],[s*.296,.023,.064],.007);
     B.tube(MAT.chrome,[s*.296,.023,.064],[s*.397,.018,.044],.007);

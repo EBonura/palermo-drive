@@ -14,7 +14,7 @@ const sides=[-1,1]
 const suffix=d=>d>0?'L':'R'
 const phase=(t,d)=>(t+(d<0 ? .5 : 0))%1
 
-export function locomotion(T){
+export function locomotion(T,street=false){
   const clips=[]
   const q=(x=0,y=0,z=0,order='YXZ')=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z,order))
   function bake(name,seconds,steps,sample){
@@ -86,8 +86,8 @@ export function locomotion(T){
     return -.5+smooth(u)-(1-duty)/duty*u*(1-u)*(1-2*u)
   }
 
-  function gait(name,period,duty,effort,direction=1){
-    const range=period*duty*speeds[name], run=effort>0
+  function gait(name,period,duty,effort,direction=1,speed=speeds[name]){
+    const range=period*duty*speed, run=effort>0
     bake(name,period,48,t=>{
       const f=tau*t, contact=cos(f), beat=cos(2*(f-PI*duty))
       const yaw=-direction*(.095+.024*effort)*contact
@@ -113,14 +113,23 @@ export function locomotion(T){
       return p
     })
   }
-  gait('Walk',.88,.55,0)
-  gait('Jog',.70,.34,.62)
-  gait('Sprint',.56,.24,1)
-  gait('Backpedal',.86,.54,0,-1)
+  if(street){
+    // The game moves at 4/6/10 m/s. Shorten stance as well as the cycle so
+    // a planted shoe travels at street speed without stretching the leg.
+    gait('Walk',.52,.34,0,1,4)
+    gait('Jog',.43,.27,.62,1,6)
+    gait('Sprint',.35,.20,1,1,10)
+    gait('Backpedal',.56,.54,0,-1,2)
+  }else{
+    gait('Walk',.88,.55,0)
+    gait('Jog',.70,.34,.62)
+    gait('Sprint',.56,.24,1)
+    gait('Backpedal',.86,.54,0,-1)
+  }
 
   for(const side of sides){
     const name=side>0?'left':'right'
-    bake('Strafe '+name,.76,40,t=>{
+    if(!street)bake('Strafe '+name,.76,40,t=>{
       const sway=sin(t*tau)
       const p={height:.682-.017*cos(t*tau*2),Hips:q(0,.09*side),
         Chest:q(.14,-.13*side,-.11*side+.045*sway),Head:q(-.09,.30*side,.045*side)}

@@ -41,8 +41,8 @@ export function bindDriver(T, mesh, parts, arm, hip) {
 }
 
 import {locomotion} from './locomotion.js'
-export function motions(T){
-  const clips=locomotion(T)
+export function motions(T,street=false){
+  const clips=locomotion(T,street)
   function clip(name,times,pose){
     const frames=times.map(pose),tracks=[]
     for(const key of Object.keys(frames[0])){

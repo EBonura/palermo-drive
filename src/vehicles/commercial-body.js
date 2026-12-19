@@ -129,7 +129,7 @@ export function transitPanels(emit, old=false, coach=false) {
   }
 }
 
-export function apePanels(emit,rig) {
+export function apePanels(emit,rig,operable=false) {
   if(rig) {
     // Form the shoulders of the pressed nose around the single central
     // lamp. All four longitudinal rows share their vertices at the seam.
@@ -166,6 +166,7 @@ export function apePanels(emit,rig) {
     const screen=(t,u)=>[s*((rig ? .482:.5)-.05*t)*u,low+(y-low)*t,z0+(z1-z0)*t+.013];
     const strip=[screen(0,.892),screen(0,1),screen(1,1),screen(1,.892)];
     emit('black',...(s>0?strip:strip.reverse()));
+    if (operable) continue; // Door trim rides on the hinge.
     const side=(z,h,o)=>[s*((rig ? .62:.6)-(z+.14)*(rig ? .083:.096)+o),h,z];
     for(const [z,Z,h,H,m] of [[.035,.743,.406,.449,'black'],[.035,.743,.46,.477,'silver'],
       [.05,.228,.764,.816,'black'],[.06,.215,.797,.821,'silver'],[.018,.756,low-.046,low-.017,'black']]){

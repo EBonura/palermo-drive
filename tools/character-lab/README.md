@@ -1,6 +1,6 @@
 # Original character lab
 
-This is a standalone prototype. The shipped driver still uses 2D sprite sheets. No game runtime imports these files. Open the built creator.html locally, switch between looks during a clip, rotate to profile, and export a GLB. The JSON save uses Garage appearance IDs plus lab-only clothes, braces and tattoos.
+The standalone creator and the local player share the Original model, clothing, rig and choreography in `src/player/character/`. The lab has its own controls, stage and vehicle. Open the built creator.html locally, switch between looks during a clip, rotate to profile, and export a GLB. The JSON save uses Garage appearance IDs plus lab-only clothes, braces and tattoos.
 
 ## Controls
 
@@ -8,7 +8,7 @@ This is a standalone prototype. The shipped driver still uses 2D sprite sheets. 
 - Movement previews 14 clips plus the rest pose. Drag to orbit and pinch or scroll to zoom. The face button follows the head. Escape closes the expanded preview.
 - Free play starts beside the last selected door. WASD or arrows walk and turn. Hold Shift to run, use Space to jump. E near a door boards the Lapa. Accelerate, reverse and steer with the same keys. Space brakes. E while stopped gets out, above 1.6 m/s it triggers a rolling exit. Touch buttons support simultaneous steering and acceleration. Chase camera follows your heading until you drag the view.
 - Ink offers four full sets with matching wraps for both arms, knuckles, legs and neck. Choose individual limbs to mix sets. Clothing masks the underlying tattoos.
-- Change outfits at any time. Save look writes to this browser. Export look saves a portable JSON. GLB contains the character and movement clips only. The vehicle interactions solve arm and leg positions against live anchors, so they stay in the lab.
+- Change outfits at any time. Save look writes to this browser. Export look saves a portable JSON. GLB contains the character and movement clips only. The vehicle interactions solve arm and leg positions against live anchors, so they run in the lab and game and are omitted from the export.
 
 The practice area has a bounded walking floor, simulated driving motion and no city physics. The hand is a single piece. Some close contact poses can intersect the handle slightly.
 

@@ -71,6 +71,11 @@ function reach(T,a,b,tip,target,pole,sole){
 function place(character,hips,at){
   character.position.copy(hips.position).applyQuaternion(character.quaternion).negate().add(at)
 }
+// As the outer grip swings away the driver reaches with the shoulder
+// before the elbow locks. This also runs on straight stretches for breath.
+export function drivePitch(turn,time) {
+  return .29*turn*turn+.009*Math.sin(3*time)
+}
 export function poseLapa(T,character,anchors,{action,phase=0,side=1,steer=0,time=0}){
   const mesh=character.children[0], bones=mesh.skeleton.bones
   const [hips,chest,head]=bones
@@ -82,6 +87,9 @@ export function poseLapa(T,character,anchors,{action,phase=0,side=1,steer=0,time
   const [stepX,stepY,stepZ]=anchors.step
   const drive=ease(p,.9,1)
   const turn=steer*drive
+  // The smaller Lapa 50 has a lower roof and seat. Crouch while
+  // crossing its threshold, keeping both shoe targets on the step.
+  const duck=Math.max(0,.90-sy)
   const [x,y,z,yaw,lean,twist,bank,look]=curve(p,[
     // hip XYZ, yaw, chest pitch, chest yaw, lean towards door, gaze
     [0,ex,ground+.819,ez,-.86,.035,0,0,0],
@@ -89,9 +97,9 @@ export function poseLapa(T,character,anchors,{action,phase=0,side=1,steer=0,time
     [.29,ex+.035,.783,ez+.029,-.21,.165,.13,.08,.20],
     [.40,.971,.711,-.02,-.18,.31,-.12,.02,-.13],
     [.53,.903,.80,.203,-.56,.41,-.23,.03,-.44],
-    [.65,.645,.945,.280,-.27,.79,.27,.145,.08],
-    [.74,.402,.922,.275,.11,.72,.24,.24,.27],
-    [.83,.124,.919,.187,.12,.39,.23,.15,.29],
+    [.65,.645,.945-.55*duck,.280,-.27,.79,.27,.145,.08],
+    [.74,.402,.922-1.12*duck,.275,.11,.72,.24,.24,.27],
+    [.83,.124,.919-1.16*duck,.187,.12,.39,.23,.15,.29],
     [.89,.037,sy,sz,.05,.32,.15,.13,.21],
     [1,sx,sy,sz,0,.144,0,0,0]
   ])
@@ -99,9 +107,9 @@ export function poseLapa(T,character,anchors,{action,phase=0,side=1,steer=0,time
   character.rotation.set(0,side*yaw,0)
   const center=mirrored([x,y,z])
   place(character,hips,center)
-  const breath=drive*.009*Math.sin(3*time)
-  chest.rotation.set(lean+breath,side*twist+.11*turn,-side*bank-.10*turn,'YXZ')
-  head.rotation.set(-.66*lean+.09*Math.sin(Math.PI*p),side*look+.21*turn,side*.4*bank+.06*turn,'YXZ')
+  const reachPitch=drive*drivePitch(turn,time)
+  chest.rotation.set(lean+reachPitch,side*twist+.42*turn,-side*bank-.10*turn,'YXZ')
+  head.rotation.set(-.66*(lean+reachPitch)+.09*Math.sin(Math.PI*p),side*look-.04*turn,side*.4*bank+.06*turn,'YXZ')
   const unturn=character.quaternion.clone().invert()
   const toHips=point=>point.sub(center).applyQuaternion(unturn)
   const toChest=point=>toHips(point).sub(chest.position).applyQuaternion(chest.quaternion.clone().invert())
@@ -192,7 +200,8 @@ function tumble(T,character,mesh,center,t,side){
     mesh.updateMatrixWorld(true)
     const v=new T.Vector3(), attr=mesh.geometry.attributes.position
     let low=Infinity
-    for(let i=0;i<attr.count;i++){
+    for(let index=0;index<mesh.rollPoints.length;index++){
+      const i=mesh.rollPoints[index]
       mesh.applyBoneTransform(i,v.fromBufferAttribute(attr,i))
       low=Math.min(low,v.applyQuaternion(character.quaternion).y+character.position.y)
     }

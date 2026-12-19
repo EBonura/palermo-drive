@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
-import {speeds,turnRate,waterline} from './locomotion.js'
+import {speeds,turnRate,waterline} from '../../src/player/character/locomotion.js'
 import {makeLapa} from './lapa.js'
-import {poseLapa,doorAt,stageAt} from './lapa-motion.js'
+import {poseLapa,doorAt,stageAt} from '../../src/player/character/lapa-motion.js'
 import {sequences,sample,start,advance,interact,durations,gameTiming} from './ride.js'
 import {createStage} from './stage.js'
 

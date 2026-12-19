@@ -1,4 +1,4 @@
-import {speeds,turnRate} from './locomotion.js'
+import {speeds,turnRate} from '../../src/player/character/locomotion.js'
 export const durations={enter:3.1,drive:5,exit:2.7,bail:2.3}
 export const gameTiming={enter:durations.enter/2,drive:durations.drive,exit:durations.exit/2,bail:durations.bail/2}
 export function sequences({enter,drive,exit,bail}){

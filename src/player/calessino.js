@@ -90,7 +90,7 @@ function skin(rows,segments,point) {
   geo.computeVertexNormals();
   return geo;
 }
-function shell(T,M) {
+function shell(T,M,operable) {
   const rows=[[1.07,.526,1.365],[1.048,.553,1.415],[1.008,.57,1.48],[.948,.576,1.54],
     [.87,.578,1.578],[.76,.575,1.6],[.63,.561,1.582],[.584,.55,1.55],[.552,.52,1.506]];
   // A more elliptical section at the waist, broad shoulders at lamp height.
@@ -112,13 +112,14 @@ function shell(T,M) {
   T.add(M.body,soft(1.15,.115,1.01,.052),0,.385,.315);
   T.add(MAT.floor,box(1.06,.027,.94),0,.452,.31);
 
-  T.add(M.body,soft(.99,.345,.53,.062),0,.63,.12);
+  if(operable) T.add(M.body,soft(.505,.245,.413,.062),0,.586,.12);
+  else T.add(M.body,soft(.99,.345,.53,.062),0,.63,.12);
   for(const s of [-1,1]) {
     T.add(MAT.dark,box(.09,.033,.85),s*.57,.36,.31);
     T.add(MAT.chrome,box(.02,.024,.86),s*.614,.37,.31);
     T.add(M.body,soft(.065,.41,.32,.031),s*.558,.632,-.004);
     T.add(MAT.chrome,box(.042,.025,.29),s*.584,.84,0);
-    T.add(MAT.dark,box(.04,.038,.15),s*.588,.714,.01);
+    if(!operable) T.add(MAT.dark,box(.04,.038,.15),s*.588,.714,.01);
 
     T.tube(MAT.chrome,[s*.557,.82,.13],[s*.557,.48,.26],.014);
     T.tube(M.body,[s*.537,.42,.81],[s*.552,1.018,.8],.035);
@@ -226,9 +227,9 @@ export function passengerCab(K,M,P,addWheel) {
   const T=K.on('tilt');
   T.add(MAT.tyre,soft(.865,.118,2.32,.05),0,.283,-.35);
   K.stage=1;
-  T.add(...cushion(.596,.225,.508),0,.928,.173);
-  T.add(...cushion(.577,.414,.122),0,1.197,-.067,-.11);
-  shell(T,M); screen(T,M); dash(K,T,M);
+  T.add(...cushion(.596,K.operable ? .139 : .225,.508),0,K.operable ? .759 : .928,.173);
+  T.add(...cushion(.577,.414,.122),0,K.operable?1.065:1.197,-.067,-.11);
+  shell(T,M,K.operable); screen(T,M); dash(K,T,M);
   K.stage=null;
   const wheel=K.wheel(0,.23,1.15,.23,.15,true);
   for(const s of [-1,1]) wheel.p.add(MAT.chrome,cylZ(.021,.021,.37,5,true),s*.095,.17,-.04,1.35);

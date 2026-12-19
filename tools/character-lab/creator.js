@@ -1,10 +1,10 @@
-import {motions} from './rig.js'
-import {ink as flash} from './prints.js'
+import {motions} from '../../src/player/character/rig.js'
+import {ink as flash} from '../../src/player/character/prints.js'
 import * as T from 'three'
 import {createLab} from './animation-lab.js'
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
-import {build as classic} from './parts-original.js'
-import {params,labels,defaults,clean,opts,extras,jackets,tattoos,suits} from './garage.js'
+import {build as classic} from '../../src/player/character/parts-original.js'
+import {params,labels,defaults,clean,opts,extras,jackets,tattoos,suits} from '../../src/player/character/garage.js'
 const build=(T,q)=>classic(T,params(q))
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas')
 const presetList={

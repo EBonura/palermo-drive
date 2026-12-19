@@ -8,6 +8,7 @@ import { apePanels, transitPanels } from '../vehicles/commercial-body.js';
 // Everything is built from boxes, cylinders and spheres in car-frame coordinates (origin on the ground under the middle of the
 // vehicle, +z forward, +x left, y up) by src/player/vehicle-kit.js, one merged mesh per material per group. A few thousand triangles each.
 import { commercialCab, freight, cycleTrim, hatchTrim, lorryTrim, transitTrim, padded, rounded } from './coachwork.js';
+import { cabDoors, batchCab, mountCab } from './lapa-cab.js';
 import { passengerCab, cushion } from './calessino.js';
 import { attachShell } from '../vehicles/shell.js';
 import { vehicleLOD, VehicleRoot } from '../vehicles/detail.js';
@@ -119,21 +120,27 @@ function apeCab(K, M, P, o = {}) {
   const solid = (mat, lo, hi) => T.add(mat, hexa([...lo, ...hi]));
   // chassis and seat stay on a stripped vehicle; everything else is bodywork (stage 1)
   T.add(MAT.dark, box(0.96, 0.1, 2.3), 0, 0.27, -0.35);
-  T.add(...padded(0.55, 0.28, 0.45), 0, 0.92, 0.18); T.add(...padded(0.55, 0.42, 0.09), 0, 1.2, -0.07);
+  const seat=K.operable ? (K.s<1 ? .651 : .726) : .92;
+  T.add(...padded(.55, K.operable ? .15 : .28, .45),0,seat,.18);
+  T.add(...padded(.55,.42,.09),0,seat+.28,-.07);
   K.stage = 1;
-  commercialCab(T,B);
+  commercialCab(T,B,K.operable);
+  if(K.operable)cabDoors(K,M);
   // --- tub, raised nose over the front wheel, formed prow, thin flanks up to the waist ---
-  solid(M.body, ring(0.34, Z0, Z1), ring(0.8, Z0, Z1));
+  solid(M.body, ring(0.34, Z0, Z1), ring(K.operable ? .422 : .8, Z0, Z1));
   if (o.flank) { const sides = [flankM, flankM, M.body, M.body, M.body, M.body], g = new THREE.BoxGeometry(0.012, 0.46, Z1 - Z0 - 0.01);   // the painted flanks: a skin with a box's own faces and uvs
     for (const sx of [-1, 1]) T.add(sides, g, sx * (hw((Z0 + Z1) / 2) + 0.001), 0.57, (Z0 + Z1) / 2, 0, -sx * yaw, 0); }
   solid(M.body, ring(0.52, Z1, ZW), ring(0.8, Z1, ZW));
   for (const sx of [-1, 1]) {
     const ox = z => sx * hw(z), ix = z => sx * (hw(z) - 0.04);
-    T.add(M.body, hexa([[ox(Z0), 0.8, Z0], [ox(ZW), 0.8, ZW], [ix(ZW), 0.8, ZW], [ix(Z0), 0.8, Z0], [ox(Z0), 1.02, Z0], [ox(ZW), 1.02, ZW], [ix(ZW), 1.02, ZW], [ix(Z0), 1.02, Z0]]));
+    if(K.operable) T.add(M.body,box(.044,.226,.413),sx*.493,.91,1.092,0,-sx*yaw);
+    else T.add(M.body, hexa([[ox(Z0), 0.8, Z0], [ox(ZW), 0.8, ZW], [ix(ZW), 0.8, ZW], [ix(Z0), 0.8, Z0], [ox(Z0), 1.02, Z0], [ox(ZW), 1.02, ZW], [ix(ZW), 1.02, ZW], [ix(Z0), 1.02, Z0]]));
     // the screen post; on a closed cab the rear post, the side glass with its quarter-light bar, door seams and handle
     T.limb(postM, [sx * 0.475, 1.0, ZW - 0.01], [sx * 0.455, 1.86, 0.87], 0.06);
     if (o.closed) {
       T.limb(M.body, [sx * 0.595, 1.0, Z0 + 0.03], [sx * 0.575, 1.86, Z0 + 0.01], 0.06);
+    }
+    if(o.closed && !K.operable) {
       const gx = (z, top) => sx * ((top ? 0.6 - (z - Z0) * 0.11 : hw(z)) - 0.02);
       T.add(GLASS, hexa([[gx(Z0), 1.02, Z0 + 0.04], [gx(ZW), 1.02, ZW - 0.04], [gx(ZW) - sx * 0.012, 1.02, ZW - 0.04], [gx(Z0) - sx * 0.012, 1.02, Z0 + 0.04],
         [gx(Z0, 1), 1.85, Z0 + 0.03], [gx(0.86, 1), 1.85, 0.86], [gx(0.86, 1) - sx * 0.012, 1.85, 0.86], [gx(Z0, 1) - sx * 0.012, 1.85, Z0 + 0.03]]));
@@ -147,7 +154,7 @@ function apeCab(K, M, P, o = {}) {
     T.add(MAT.orange, box(0.09, 0.06, 0.03), sx * 0.354, 0.8, 1.546, 0, sx * 0.74, 0);
   }
   if (o.closed) {   // roof (a crowned lid with a brow over the screen) and back wall
-    commercialPanels(T,M,emit=>apePanels(emit,true));
+    commercialPanels(T,M,emit=>apePanels(emit,true,K.operable));
     T.add(MAT.black,plane(1.08,.45),0,1.504,Z0-.034,0,PI);
     T.add(MAT.glaze,plane(1,.37),0,1.504,Z0-.038,0,PI);
     T.add(M.body, box(1.2, 0.86, 0.05), 0, 1.43, Z0 - 0.005);
@@ -243,6 +250,7 @@ function buildCalessino(K, M, P, A) {
   passengerCab(K,M,P,addWheel);
   apeRearWheels(K, M, P, { arch: M.arch, wheel: 'lapa' });
   K.stage = 1;
+  if(K.operable)cabDoors(K,M,true);
   // the passengers' tub: wood (or painted) sides and back, the floor, the bench
   T.add([M.rear, M.rear, MAT.floor, M.body, M.body, M.rear], new THREE.BoxGeometry(2 * BW, 0.5, Z0 - ZB), 0, 0.59, (Z0 + ZB) / 2);
   T.add(...cushion(1.12, 0.28, 0.5), 0, 0.94, -1.2); T.add(...cushion(1.12, 0.5, 0.11), 0, 1.09, -1.48);
@@ -351,7 +359,7 @@ function buildLapa50(K, M, P, A) {
   K.stage = 1;
   for (const sx of [-1, 1]) {
     // the waist stripe along the box and the door, the box's rain gutter, tail lamp, door handle and hinges
-    T.add(M.trim, box(0.016, 0.1, Z0 - 0.14 - ZB), sx * (BW + 0.002), 0.93, (Z0 - 0.04 + ZB) / 2); T.add(M.trim, box(0.012, 0.1, 0.82), sx * (hw(0.43) + 0.002), 0.93, 0.43, 0, -sx * yaw, 0);
+    T.add(M.trim, box(0.016, 0.1, Z0 - 0.14 - ZB), sx * (BW + 0.002), 0.93, (Z0 - 0.04 + ZB) / 2); if(!K.operable) T.add(M.trim, box(0.012, 0.1, 0.82), sx * (hw(0.43) + 0.002), 0.93, 0.43, 0, -sx * yaw, 0);
     T.add(M.body, box(0.02, 0.03, Z0 - 0.04 - ZB), sx * (BW + 0.004), BH - 0.14, (Z0 - 0.04 + ZB) / 2);
     T.add(MAT.tail, box(0.14, 0.07, 0.03), sx * 0.52, 0.7, ZB - 0.004); T.add(BRIGHT, box(0.05, 0.04, 0.03), sx * 0.2, 1.0, ZB - 0.006);
     for (const y of [0.62, 1.5]) T.add(MAT.dark, box(0.03, 0.07, 0.03), sx * (BW - 0.03), y, ZB - 0.004);
@@ -1345,18 +1353,20 @@ function surfacePlain(groups, K, plain, o, set) {
     }
   }
 }
-function template(look) {
-  const key = tplKey(look); let t = tplCache.get(key);
+function template(look,local=false) {
+  const operable=local && ['calessino','cassone','lapa50'].includes(look.type);
+  const key = tplKey(look)+(operable?'|cab':''); let t = tplCache.get(key);
   if (t) { tplCache.delete(key); tplCache.set(key, t); return t; }   // most recently used last
   const K = new Kit(), A = {}, M = paintedSet(look.type);
+  K.operable=operable;
   BUILD[look.type](K, M, look.parts, A);
   A.type = look.type;
   addParts(K, M, look.parts, A);
   const groups = K.finish(), pal = packPlain(groups, K, look.type);
-  t = { key, type: look.type, A, groups, pal, bodyMat: M.body, wheels: K.wheels, anims: K.anims, spec: { wheelsIn: 'lean', leanMode: 'tip', len: A.len, ...K.spec }, users: 0, tris: 0 };
+  t = { key, type: look.type, A, groups, openCab: operable && batchCab(groups), pal, bodyMat: M.body, wheels: K.wheels, anims: K.anims, spec: { wheelsIn: 'lean', leanMode: 'tip', len: A.len, ...K.spec }, users: 0, tris: 0 };
   for (const name in t.groups) for (const b of t.groups[name]) t.tris += b.geom.attributes.position.count / 3;
   tplCache.set(key, t);
-  if (tplCache.size > 14) for (const [k, o] of tplCache) { if (tplCache.size <= 12) break; if (o.users <= 0 && o !== t) { for (const n in o.groups) for (const b of o.groups[n]) b.geom.dispose(); tplCache.delete(k); } }
+  if (tplCache.size > 14) for (const [k, o] of tplCache) { if (tplCache.size <= 12) break; if (o.users <= 0 && o !== t) { for (const n in o.groups) for (const b of o.groups[n]) b.geom.dispose(); if(o.openCab) for(const b of o.openCab.spare)b.geom.dispose(); tplCache.delete(k); } }
   return t;
 }
 export const geoKey = l => tplKey(cleanLook(l));
@@ -1375,6 +1385,7 @@ function instantiate(tpl, livery, local) {
   const P = tpl.pal.length ? makePalette(tpl.pal.map(mat)) : null, paint = P && paintMaterial(P);   // one material for the plain surfaces
   const fill = (parent, list) => { if (!list) return; for (const b of list) { const m = new THREE.Mesh(b.geom, b.pal ? paint : mat(b.mat)); m.castShadow = b.shadow; if (b.pal && !b.shadow) m.renderOrder = -1; parent.add(m); meshes.push(m); root.track(m); } };
   const Pm = { tilt }, stripObjs = [];
+  let closed;
   const driver = Pm.driver = new THREE.Group(); tilt.add(driver);
   const bar = Pm.bar = new THREE.Group(); bar.position.set(sp.barPos[0] - tp[0], sp.barPos[1] - tp[1], sp.barPos[2] - tp[2]); tilt.add(bar);
   let needle;
@@ -1400,7 +1411,15 @@ function instantiate(tpl, livery, local) {
   for (const name in tpl.groups) {
     const i = name.indexOf('#'), base = i < 0 ? name : name.slice(0, i), parent = Pm[base]; if (!parent) continue;
     if (i < 0) fill(parent, tpl.groups[name]);
-    else { const sg = new THREE.Group(); parent.add(sg); fill(sg, tpl.groups[name]); stripObjs.push(sg); }   // meshes the ZEN strips off
+    else { // meshes the ZEN strips off
+      const sg = new THREE.Group(); parent.add(sg); stripObjs.push(sg);
+      const list=tpl.groups[name];
+      if(tpl.openCab && name==='tilt#1'){
+        closed=new THREE.Group(); sg.add(closed);
+        fill(sg,list.slice(0,-tpl.openCab.count));
+        fill(closed,list.slice(-tpl.openCab.count));
+      }else fill(sg,list);
+    }
   }
   if (vehicleLOD) attachShell(root, tpl, mat(tpl.bodyMat));
   // underglow decal on the road: a soft additive quad that does not lean with the body (one extra draw call, no lights)
@@ -1438,12 +1457,13 @@ function instantiate(tpl, livery, local) {
     setStripped(b) { root.stripped = rig.stripped = !!b; for (const o of stripObjs) o.visible = !b; },
     dispose() { root.shell?.material.dispose(); tpl.users--; if (P) { dropPalette(P); paint.dispose(); } if (root.parent) root.parent.remove(root); },
   };
+  if(closed)rig.cab=mountCab(rig,closed,paint);
   return rig;
 }
 
 // Public: a model of any vehicle for any look: { type, livery, parts: { spoiler: 'gt', neon: 'rosa', ... } }. The caller poses it with rig.pose().
 export function buildVehicleModel(look, own = false) { const l = cleanLook(look); const rig = instantiate(template(l), l.livery, false); driver.dress(rig, own); return rig; }   // every rig has a driver sprite (src/garage/driver.js): own = the player's (a saved one, or the default), otherwise always the default
 // The local car's rig: painted with the shared materials (recolour them with repaint()), so a livery change does not rebuild anything.
-export function buildLocalRig(look) { const l = cleanLook(look); paintSet(l.type, paintedSet(l.type), l.livery); const rig = instantiate(template(l), l.livery, true); driver.dress(rig, true); return rig; }
+export function buildLocalRig(look) { const l = cleanLook(look); paintSet(l.type, paintedSet(l.type), l.livery); const rig = instantiate(template(l,true), l.livery, true); driver.dress(rig, true); return rig; }
 export function repaint(type, livery) { return paintSet(type, paintedSet(type), livery); }
 export { tickShared } from './vehicle-art.js';

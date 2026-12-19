@@ -150,7 +150,11 @@ export function build(T,p){
   else if(A===2){o(128,54,19,21,cream);f(t,119,39,138,39,137,55,125,56,125,70,119,70)}
  });
  tile('skin',128,384,128,64,s);tile('cloth',256,384,128,64,b);tile('navy',384,384,64,128,'#14203a');tile('gold',448,384,64,128,'#ffc842');
+ // Flat shading duplicates shared corners per face. During a roll, skin
+ // each original point only once to find contact with the ground.
+ const points=new Map(),support=[];
  function vertex(P,key,u,w){
+   if(points.get(P)!==key){points.set(P,key);support.push(parts.length)}
    parts.push(key);v.push(...P);
    const [x,y,tw,th]=zones[key];uv.push((x+tw*u)/512,1-(y+th*w)/512)
  }
@@ -308,6 +312,7 @@ export function build(T,p){
  let map=null;
  if(c){map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.magFilter=T.NearestFilter}
  const mesh=new T.SkinnedMesh(geo,new T.MeshBasicMaterial({map,vertexColors:true,side:T.DoubleSide}));
+ mesh.rollPoints=new Uint16Array(support);
  bindDriver(T,mesh,parts,armX,hip*.49+.009)
  mesh.name='Palermitano';group.add(mesh);group.userData.triangles=v.length/9;
  if(v.length/9>512)throw Error('Character exceeds 512 tris: '+v.length/9);

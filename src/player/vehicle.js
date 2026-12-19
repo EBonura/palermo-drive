@@ -345,14 +345,15 @@ export function createVehicle(env) {
     // One brake for every controller (the owner, 8 Dec 2026: the phone only has FRENO, and that is how the game is played): S, the down arrow, Space, the pad's LT and the phone's
     // FRENO are the same button. Straight or nearly so it brakes (and reverses from a stop); held while turning hard at speed it is the handbrake instead, a drift that keeps the
     // speed (the pad's LT has worked like this since the start, src/ui/gamepad.js). hb and down are decided below, once the speed and the smoothed steering are known.
-    const up = keys.KeyW || keys.ArrowUp, brakeHeld = !!(keys.KeyS || keys.ArrowDown || keys.Space);
+    // Keep the suspension and collisions live while the driver climbs in.
+    const up = !car.boarding && (keys.KeyW || keys.ArrowUp), brakeHeld = !car.boarding && !!(keys.KeyS || keys.ArrowDown || keys.Space);
     // A held descent can brake after landing. Reverse needs a fresh press.
     const airborne = car.flying && !air.state.rest;
     descentHeld = brakeHeld && (airborne || descentHeld);
     const brakeKey = brakeHeld && !airborne;
     const left = keys.KeyA || keys.ArrowLeft, right = keys.KeyD || keys.ArrowRight;
-    const nosKey = keys.ShiftLeft || keys.ShiftRight;
-    const sIn = (left ? 1 : 0) - (right ? 1 : 0);
+    const nosKey = !car.boarding && (keys.ShiftLeft || keys.ShiftRight);
+    const sIn = car.boarding ? 0 : (left ? 1 : 0) - (right ? 1 : 0);
 
     // smoothed inputs (digital pads ramp in, opposite input flips quickly)
     const rate = sIn === 0 ? 10 : (car.sIn === 0 || Math.sign(sIn) === Math.sign(car.sIn) ? 6.5 : 13);
@@ -764,7 +765,8 @@ export function createVehicle(env) {
     if (riderDial) riderDial.root.visible = false;
     // Film, free and scripted cameras bypass updateCamera0. Do not inherit
     // a stale seated sprite when the player gets out or leaves cockpit view.
-    if (rig) rig.driver.visible = !car.onFoot && !car.hopIn;
+    if (rig) rig.driver.visible = !rig.cab?.enabled && !car.onFoot && !car.hopIn;
+    if (rig?.cab) rig.cab.cockpit=false;
     if (cockpit) cockpit.visible = false;
     if (interiorActive) { interiorActive = false; applyVehicleVisibility(); }
   }
@@ -800,6 +802,7 @@ export function createVehicle(env) {
     const interior = !walking && carViews && (m === 1 || showDisplays || forwardBus);
     const overhead = !walking && m === (carViews ? 6 : 3);
     if (!camState.init || lastCameraMode !== m || car.flying || walking) cameraSlide = 0;
+    if (rig?.cab) rig.cab.cockpit=interior || (!walking && m===2);
     if (interior !== interiorActive) { interiorActive = interior; applyVehicleVisibility(); }
     if (rig) rig.root.inspect = interior || (!walking && m === 2) || previewing || showcase;
     if (streetVisual) streetVisual.inspect = interior || (!walking && m === 2);
@@ -946,7 +949,7 @@ export function createVehicle(env) {
       if (rig) rig.driver.visible = false;
       return;
     }
-    if (rig) rig.driver.visible = !walking && !car.hopIn;   // hopping in (src/main.js hop): the seated driver shows only once the walker has landed in the seat, never two figures
+    if (rig) rig.driver.visible = !rig.cab?.enabled && !walking && !car.hopIn;   // hopping in (src/main.js hop): the seated driver shows only once the walker has landed in the seat, never two figures
     let dist0 = 5.8 * T.camK, h = 2.7 * T.camK;
     if (walking) { dist0 = 6.4; h = 3.3 + (car.footViewPitch || 0) * 3; }
     else if (overhead) { dist0 = 3; h = 130; }
@@ -971,6 +974,13 @@ export function createVehicle(env) {
     if (car.flying && !overhead && !walking) camState.lookLag = true; else if (Math.abs(lyT - camState.lookY) < 0.02 || overhead || walking) camState.lookLag = false;
     camState.lookY = camState.lookLag ? camState.lookY + (lyT - camState.lookY) * kv : lyT;
     const p = _p.copy(camState.pos);
+    // Frame the door on the open side, before applying wall and tunnel clearance.
+    const doorView = !overhead && camState.doorView || 0;
+    if (doorView) {
+      p.x += f.z*doorView*2.4 + f.x*Math.abs(doorView)*2.5;
+      p.z += -f.x*doorView*2.4 + f.z*Math.abs(doorView)*2.5;
+      p.y += (gy+2.1-p.y)*Math.abs(doorView);
+    }
     if (!overhead && !(car.flying && car.agl > 8)) {   // (up in the air the walls and trunks below do not matter)
       // A wide high chase view needs space for the near plane plus the
       // overhang. Never feed this temporary offset back into the chase spring.
@@ -1000,6 +1010,7 @@ export function createVehicle(env) {
     p.y = Math.max(p.y, (lvC === lvC ? lvC : groundY(p.x, p.z) + (car.flying ? 0 : car.deck || 0)) + 1.2);   // (on a deck the camera stays above the deck, in a tunnel under the roof)
     camera.position.set(p.x + sx, p.y + sy + (overhead ? 0 : car.hop * 0.6), p.z + sz);
     const look = f.clone().multiplyScalar(walking ? 1.8 * cam.pull * cam.pull : overhead ? 0 : T.camAhead || 3.5).add(_p.set(car.x, walking ? gy + 1.0 : camState.lookY, car.z));
+    if (doorView) look.lerp(_p.set(car.x,gy+1,car.z),Math.abs(doorView));
     camera.lookAt(look);
     if (cam.roll) camera.rotateZ(cam.roll);
     // Near plane: depth precision far away grows with it, so it sits as far out as the view allows (0.5 m let distant walls fight on phones with a coarse
@@ -1480,6 +1491,7 @@ export function createVehicle(env) {
     setShowcase: v => { showcase = !!v; },
     testHorn: () => { hornTest = 1.6; },
     unlockAudio: audio.gesture,
+    lapaCab: () => streetData || previewing ? null : rig?.cab || null,
     get rig() { return rig; }, get seats() { return rig.A.seats; }, audio,
   };
   api.setVehicleVisible = visible => { vehicleVisible = !!visible; applyVehicleVisibility(); };

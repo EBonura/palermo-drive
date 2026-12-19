@@ -33,6 +33,7 @@ import { QUALITY, setupMobile } from './ui/mobile.js';
 import { createVehicle } from './player/vehicle.js';
 import { COAST_V } from './player/vehicle-coast.js';
 import { driver } from './garage/driver.js';
+import { localDriver } from './player/local-driver.js';
 import { setupUI } from './ui/ui.js';
 import { onPress } from './ui/press.js';   // in-game buttons act on the press
 import { setupGamepad } from './ui/gamepad.js';   // a controller drives and navigates everything (src/ui/gamepad.js)
@@ -581,20 +582,30 @@ const pedestrian = (() => {
   sil.matrixAutoUpdate = false; sil.frustumCulled = false; sil.visible = false; sil.renderOrder = 1; sil.name = 'player-on-foot-shadow'; scene.add(sil);
   return { sprite, shadow, sil, silOn: new URLSearchParams(location.search).get('pedshadow') !== 'blob', uv, t: 0, cell: -1, flip: null, ready: false };
 })();
-// getting in and out is a little hop (the owner, 7 Dec 2026: "the going inside or outside of the vehicle is jarring, we should have the sprite hop in or out"): out, the sprite
+// Keep the sprite path for fights, comparisons and devices unable to build the skin.
+let avatar = null;
+if (new URLSearchParams(location.search).get('driver') !== '2d') {
+  try { avatar = localDriver({scene, vehicle, driver, car, sun, shadow:pedestrian.shadow}); }
+  catch (e) { console.warn('[player] using sprites', e); }
+}
+// For other vehicles getting in and out is a little hop (the owner, 7 Dec 2026: "the going inside or outside of the vehicle is jarring, we should have the sprite hop in or out"): out, the sprite
 // springs from the vehicle's side to where you land; in, it springs from where you stood into the vehicle and is gone the moment it is inside (the vehicle's own seated sprite takes over)
 const HOP_T = 0.34, HOP_H = 0.55;
 let hop = null;   // { mode: 'in'|'out', t, x, y, z } — x,y,z: the other end of the hop
 const hopArc = k => 4 * HOP_H * k * (1 - k);
 // Remember the look offset relative to the walker, not a compass bearing.
 let footYaw = 0, footPitch = 0;
-function setOnFoot(on, walkerHeading = car.th) {
+function setOnFoot(on, walkerHeading = car.th, from = null) {
   if (on === onFoot) return;
   if (on && (car.flying || car.wet > 0.05 || car.agl > 2)) return;
   const bailV = on ? [car.vx, car.vz] : null;   // getting out while moving is allowed (the owner, 5 Dec 2026): you land with a little of its speed
   const rolling = on && Math.hypot(car.vx, car.vz) > COAST_V;   // and since 10 Dec 2026 the vehicle goes on with the speed it had until it stops (src/player/vehicle-coast.js); slower than that it stops where you jump
   const exit = on ? safeExitPoint(rolling) : null;
   if (on && !exit) { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: car.x, z: car.z, text: T('Un c\u2019è spaziu ppì scìnniri!', 'No room to get out!') } })); return; }
+  const transfer = on
+    ? avatar?.start(rolling ? 'bail' : 'exit', exit.x, exit.floor + (raisedMask(exit.x,exit.z) ? CURB : 0), exit.z, car.th)
+    : from && avatar?.start('enter', from.x, from.y, from.z, walkerHeading);
+  if (!transfer) avatar?.reset();
   if (rolling) vehicle.coast.snapshot();   // the vehicle as it is now, before the car is given to the walker
   onFoot = on;
   car.onFoot = on;
@@ -619,14 +630,14 @@ function setOnFoot(on, walkerHeading = car.th) {
     ownInteractionAt = 0;
     car.vx = bailV[0] * 0.35; car.vz = bailV[1] * 0.35;
     car.hopIn = false;
-    hop = { mode: 'out', t: 0, x: lastVehiclePose.x + (exit.x - lastVehiclePose.x) * 0.45, y: lastVehiclePose.y + 0.35, z: lastVehiclePose.z + (exit.z - lastVehiclePose.z) * 0.45 };
+    hop = transfer ? null : { mode: 'out', t: 0, x: lastVehiclePose.x + (exit.x - lastVehiclePose.x) * 0.45, y: lastVehiclePose.y + 0.35, z: lastVehiclePose.z + (exit.z - lastVehiclePose.z) * 0.45 };
   } else {
     footYaw = car.footViewHeading - walkerHeading;
     footPitch = car.footViewPitch;
     vehicle.coast.stop();
     vehicle.parkAt(null);
     const p = pedestrian.sprite.position;
-    hop = pedestrian.sprite.visible && Math.hypot(p.x - car.x, p.z - car.z) < 8 ? { mode: 'in', t: 0, x: p.x, y: p.y, z: p.z } : null;
+    hop = !transfer && (avatar || pedestrian.sprite.visible) && Math.hypot(p.x - car.x, p.z - car.z) < 8 ? { mode: 'in', t: 0, x: p.x, y: p.y, z: p.z } : null;
     car.hopIn = !!hop;
   }
   vehicle.setVehicleVisible(true);
@@ -666,7 +677,7 @@ function updateFootButton() {
       if (footPerf) { footPerf.interactionMs += performance.now() - now; footPerf.interactionRefreshes++; }
     }
   }
-  const actionHidden = game.state !== 'play' || (onFoot && !ownInteractionVisible);
+  const actionHidden = avatar?.busy() || game.state !== 'play' || (onFoot && !ownInteractionVisible);
   if (actionButton.hidden !== actionHidden) actionButton.hidden = actionHidden;
   const footHidden = !onFoot || game.state !== 'play';   // written only when it changes: this runs every frame
   if (jumpButton.hidden !== footHidden) jumpButton.hidden = footHidden;
@@ -753,6 +764,7 @@ cleanupAbandonedVehicles.viewProjection = new THREE.Matrix4();
 cleanupAbandonedVehicles.frustum = new THREE.Frustum();
 cleanupAbandonedVehicles.sphere = new THREE.Sphere(new THREE.Vector3(), 1);
 function stealNearbyCar() {
+  if (avatar?.busy()) return false;
   const expected = stealTarget;
   if (!expected) return false;
   const target = closestStealableVehicle(expected);
@@ -776,6 +788,7 @@ function stealNearbyCar() {
 }
 const slap = createSlap({ scene, camera });
 function punchOnFoot() {
+  if (avatar?.busy()) return;
   if (nearAlbero(car.x, car.z, SLAP_OFF)) return;   // no slapping at the Albero Falcone (src/landmarks/albero-falcone.js)
   if (slap.start(slapContact)) { sfx('swish', 1); net.swung?.(); }
 }
@@ -815,6 +828,7 @@ function slapContact() {
 // button on the touch screen), not a stolen car you last got out of (the owner, 5 Dec 2026); in the night race the sulky stays. callVehicle({ own: true, here: false }): a teleport (the start map, the Missioni list, Raggiungi, the spots) puts you in
 // your own Garage vehicle, as the Garage has it now: off your feet, out of a stolen car, and your lapa left on the street goes away.
 function callVehicle({ own = car.type !== 'sulky', here = true } = {}) {
+  avatar?.reset();
   if (onFoot) { lastVehiclePose = null; setOnFoot(false); stealTarget = stealPromptInfo = null; vehiclePrompt.show(null); }
   if (own) {
     if (vehicle.borrowed()) vehicle.restoreOwn();
@@ -824,18 +838,20 @@ function callVehicle({ own = car.type !== 'sulky', here = true } = {}) {
   updateFootButton();
 }
 function enterOwnCar() {
-  if (!canEnterOwnVehicle()) return false;
+  if (avatar?.busy() || !canEnterOwnVehicle()) return false;
+  const from = {x:car.x, y:groundY(car.x, car.z)+(car.deck||0)+(raisedMask(car.x,car.z) ? CURB : 0), z:car.z};
   const rolled = vehicle.coast.active ? { ...vehicle.coast.ghost } : null;   // got in while it was still rolling (slowly): it goes on with its speed
   const walkerHeading = car.th;
   car.x = lastVehiclePose.x; car.z = lastVehiclePose.z; car.th = lastVehiclePose.th;
   car.deck = lastVehiclePose.deck || 0; car.lift = lastVehiclePose.y - groundY(car.x, car.z);
-  setOnFoot(false, walkerHeading);
+  setOnFoot(false, walkerHeading, from);
   if (rolled) { car.vx = rolled.vx; car.vz = rolled.vz; car.vf = car.vx * Math.sin(car.th) + car.vz * Math.cos(car.th); }
   lastVehiclePose = null;
   return true;
 }
 addEventListener('keydown', e => {
   if (e.repeat || game.state !== 'play' || ((e.code === 'KeyE' || e.code === 'KeyQ') && answerUp()) || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '') || e.target?.isContentEditable) return;
+  if (avatar?.busy()) return;
   if (!onFoot && e.code === 'KeyE' && !actionButton.disabled) { setOnFoot(true); e.preventDefault(); }
   else if (onFoot && e.code === 'KeyE') { if (stealNearbyCar()) e.preventDefault(); }
   else if (onFoot && e.code === 'KeyQ') { if (enterOwnCar()) e.preventDefault(); }
@@ -846,7 +862,7 @@ const actionButton = document.createElement('button');
 actionButton.type = 'button'; actionButton.className = 'pd-act'; actionButton.textContent = 'E · SCINNI'; actionButton.hidden = true;
 actionButton.setAttribute('aria-label', 'Scinni râ màchina');
 function useOwnVehicle() {
-  if (game.state !== 'play' || sfida?.active()) return;
+  if (avatar?.busy() || game.state !== 'play' || sfida?.active()) return;
   if (onFoot) enterOwnCar();
   else if (!actionButton.disabled) setOnFoot(true);
 }
@@ -889,6 +905,11 @@ let swimFx = { swimmer: true, x: 0, z: 0, th: 0, vf: 0, vx: 0, vz: 0, wet: 1 }, 
 const FOOT_WALK = 4, FOOT_JOG = 6, FOOT_RUN = 10;   // m/s, see above (the owner, 6 Dec 2026: "the walk is way too slow, make both walk and run faster")
 let footTurn = 0;
 function walkPhysics(dt) {
+  if (avatar?.walkingLocked()) {
+    car.vx = car.vz = car.vf = 0;
+    footJumpRequested = false;
+    return;
+  }
   if (sfida?.active()) { car.vx = car.vz = car.vf = 0; return; }   // in a Sfida the walker stands on their mark (src/sciarra/sfida.js)
   const look = Number(!!keys.KeyZ) - Number(!!keys.KeyX);
   if (look) vehicle.turnFootView(look * FOOT_TURN * dt);
@@ -1120,7 +1141,7 @@ const signage = createSignageEngine({ registerSigns: propsApi.registerSigns, sce
 if (location.search.includes('debug')) window.game = { sea, ramps, perf, world, car, keys, physics, renderer, scene, camera, placeAt, proj, updateCamera, groundY, walls2d, markets, shout: shouts.shout, props: propsApi, signage, hooks, pedestrians, vehicle, get pedestrianState() { const target = stealTarget?.vehicle; let color = target?.col?.getHex?.() ?? null; if (stealTarget?.kind === 'parked' && target.im?.instanceColor) { const c = new THREE.Color(); target.im.getColorAt(target.i, c); color = c.getHex(); } return { onFoot, jumpHeight: footJump, current: lastVehiclePose && { ...lastVehiclePose }, target: stealTarget?.kind || null, targetInfo: target ? { id: target.id ?? null, model: target.ty?.model || target.model || target.streetData?.model || target.look?.type, color } : null, abandoned: abandonedVehicles.map(v => ({ id: v.id, pose: { ...v.pose }, length: v.length, width: v.width, model: v.streetData?.model || v.look?.type })) }; }, set filmCam(f) { filmCam = typeof f === 'function' ? f : null; } };   // props, hooks: tools/route-check reads the solid props and the bridge levels
 // ---------- game state and settings (title screen, menus and options live in src/ui/ui.js) ----------
 if (window.game) window.game.mapRoute = mapRoute;
-if (window.game) Object.assign(window.game, { walkPhysics, setOnFoot, footStep: () => vehicle.footStep() });   // the bridge traversal test (tools/traverse) walks and drives without the frame loop
+if (window.game) Object.assign(window.game, { walkPhysics, setOnFoot, driver3d: avatar?.state, footStep: () => vehicle.footStep() });   // the bridge traversal test (tools/traverse) walks and drives without the frame loop
 // state: 'title' (menus over a flyover, no driving), 'play', 'pause'. ui.js may set game.titleCam
 // to a function (camera, seconds) that moves the camera while not playing.
 const game = {
@@ -1403,6 +1424,7 @@ function frame(now) {
   }
   // the "turn your phone" prompt covers the screen in portrait: the game waits behind it (paused, with no menu opened) and goes on when the phone is turned
   if (mobile.rotatePrompt()) { if (game.state === 'play') { game.pause(); rotHeld = true; } } else if (rotHeld) { rotHeld = false; game.resume(); }
+  avatar?.advance(game.state === 'play' ? dt : 0, sfida?.active() || game.state === 'title');
   if (game.state === 'play') {
     beginImpactFrame();
     for (acc += dt; acc >= STEP; acc -= STEP) {
@@ -1463,6 +1485,9 @@ function frame(now) {
   drawBlend(true);
   const carPos = vehicle.updateVisual(dt);
   cassaroContact(car, vehicle, onFoot);
+  const spriteMode = !avatar || sfida?.active();
+  pedestrian.sprite.visible = spriteMode && pedestrian.ready && (onFoot || !!hop);
+  let water = 0, swing = -1;
   if (onFoot) {
     const floorY = groundY(car.x, car.z) + (car.deck || 0) + (raisedMask(car.x, car.z) ? CURB : 0), moving = Math.abs(car.vf) > 0.12;
     pedestrian.t += dt * (moving ? Math.min(3.6, 1.15 * Math.sqrt(Math.abs(car.vf))) : 0);   // walk cycles a second: a faster gait is a longer stride as well as a quicker one (the same 1.9 at the walk, 2.4 at the jog, 3 at the run; was capped at 2.3, so the run slid)
@@ -1474,34 +1499,41 @@ function frame(now) {
       sea.wake?.(swimFx, dt);
       if (sp > 0.5 && (swimSplashT -= dt) <= 0) { swimSplashT = 1.4 - sp * 0.2; sea.dip?.(car.x + Math.sin(car.th) * 0.4, car.z + Math.cos(car.th) * 0.4, 0.6, car.vx, car.vz, true); }
     }
-    const a = Math.atan2(camera.position.x - car.x, camera.position.z - car.z), rel = Math.atan2(Math.sin(a - car.th), Math.cos(a - car.th));
-    let dir = 1, flip = false;
-    if (Math.abs(rel) < Math.PI / 4) dir = 0;
-    else if (Math.abs(rel) > Math.PI * 3 / 4) dir = 2;
-    else { dir = 1; flip = rel < 0; }   // the side cell faces left: flip it when the camera sees the person's right side (was rel > 0, so side views faced backwards)
-    const phase = Math.floor(pedestrian.t * 4) % 4; let cell = moving ? 3 + phase * 3 + dir : dir;
     slap.update(game.state === 'pause' ? 0 : dt, car.x, floorY + footJump, car.z, car.th);
-    // during a swing the sprite shows the swing sheet (when this person has one)
-    const swing = slap.pose(), swingTex = swing >= 0 ? driver.slapTexture() : null, map = swingTex || driver.streetTexture(), cells = swingTex ? 9 : 15;
-    if (swingTex) cell = swing * 3 + dir;
-    if (pedestrian.sprite.material.map !== map) { pedestrian.sprite.material.map = map; pedestrian.cell = -1; }
-    if (cell !== pedestrian.cell || flip !== pedestrian.flip) {
-      const u0 = cell / cells, u1 = (cell + 1) / cells, l = flip ? u1 : u0, r = flip ? u0 : u1;
-      pedestrian.uv.setXY(0, l, 1); pedestrian.uv.setXY(1, r, 1); pedestrian.uv.setXY(2, l, 0); pedestrian.uv.setXY(3, r, 0); pedestrian.uv.needsUpdate = true;
-      pedestrian.cell = cell; pedestrian.flip = flip;
-    }
-    pedestrian.sprite.rotation.y = a;
-    pedestrian.sprite.rotation.z = brawl.stunned()?.lean || shoved()?.lean || sfida?.lean() || 0;   // knocked sideways by a slap
-    {   // in the sun the outline, in the shade the blob (asked of the crowd, which knows the walls and the sun)
-      const S = pedestrian.silOn && pedestrian.sprite.visible && sk < 0.5 ? pedestrians.sunAt?.(car.x, car.z) : null, on = !!S && S.sun > 0, sl = pedestrian.sil;
-      sl.visible = on; if (on) pedestrian.shadow.visible = false;
-      if (on) {
-        let ax = S.hz, az = -S.hx; if ((camera.position.z - car.z) * ax - (camera.position.x - car.x) * az < 0) { ax = -ax; az = -az; }   // across the sun's way, the same hand as the picture on screen
-        sl.material.map = map; sl.matrix.set(ax, -S.hx * S.len, 0, car.x, 0, 0, 1, floorY + 0.03, az, -S.hz * S.len, 0, car.z, 0, 0, 0, 1); sl.matrixWorldNeedsUpdate = true;
+    swing = slap.pose();
+    pedestrian.sprite.rotation.z = brawl.stunned()?.lean || shoved()?.lean || sfida?.lean() || 0;
+    if (!spriteMode) {
+      water = sk;
+      pedestrian.sprite.position.y += sk * SWIM_SINK; // skin animation handles submersion
+      pedestrian.sil.visible = false;
+    } else {
+      const a = Math.atan2(camera.position.x - car.x, camera.position.z - car.z), rel = Math.atan2(Math.sin(a - car.th), Math.cos(a - car.th));
+      let dir = 1, flip = false;
+      if (Math.abs(rel) < Math.PI / 4) dir = 0;
+      else if (Math.abs(rel) > Math.PI * 3 / 4) dir = 2;
+      else { dir = 1; flip = rel < 0; }   // the side cell faces left: flip it when the camera sees the person's right side (was rel > 0, so side views faced backwards)
+      const phase = Math.floor(pedestrian.t * 4) % 4; let cell = moving ? 3 + phase * 3 + dir : dir;
+      // during a swing the sprite shows the swing sheet (when this person has one)
+      const swingTex = swing >= 0 ? driver.slapTexture() : null, map = swingTex || driver.streetTexture(), cells = swingTex ? 9 : 15;
+      if (swingTex) cell = swing * 3 + dir;
+      if (pedestrian.sprite.material.map !== map) { pedestrian.sprite.material.map = map; pedestrian.cell = -1; }
+      if (cell !== pedestrian.cell || flip !== pedestrian.flip) {
+        const u0 = cell / cells, u1 = (cell + 1) / cells, l = flip ? u1 : u0, r = flip ? u0 : u1;
+        pedestrian.uv.setXY(0, l, 1); pedestrian.uv.setXY(1, r, 1); pedestrian.uv.setXY(2, l, 0); pedestrian.uv.setXY(3, r, 0); pedestrian.uv.needsUpdate = true;
+        pedestrian.cell = cell; pedestrian.flip = flip;
+      }
+      pedestrian.sprite.rotation.y = a;
+      {   // in the sun the outline, in the shade the blob (asked of the crowd, which knows the walls and the sun)
+        const S = pedestrian.silOn && pedestrian.sprite.visible && sk < 0.5 ? pedestrians.sunAt?.(car.x, car.z) : null, on = !!S && S.sun > 0, sl = pedestrian.sil;
+        sl.visible = on; if (on) pedestrian.shadow.visible = false;
+        if (on) {
+          let ax = S.hz, az = -S.hx; if ((camera.position.z - car.z) * ax - (camera.position.x - car.x) * az < 0) { ax = -ax; az = -az; }   // across the sun's way, the same hand as the picture on screen
+          sl.material.map = map; sl.matrix.set(ax, -S.hx * S.len, 0, car.x, 0, 0, 1, floorY + 0.03, az, -S.hz * S.len, 0, car.z, 0, 0, 0, 1); sl.matrixWorldNeedsUpdate = true;
+        }
       }
     }
     if (hop && hop.mode === 'out') {   // from the vehicle's side to the feet: the offset shrinks to nothing along a little arc
-      if (pedestrian.sprite.visible) hop.t += game.state === 'pause' ? 0 : dt;   // the first time out the sprite is still being put together: the hop waits for it
+      if (avatar || pedestrian.sprite.visible) hop.t += game.state === 'pause' ? 0 : dt;   // the first time out the sprite is still being put together: the hop waits for it
       const k = Math.min(1, hop.t / HOP_T), e = 1 - (1 - k) * (1 - k), p = pedestrian.sprite.position;
       p.set(hop.x + (p.x - hop.x) * e, hop.y + (p.y - hop.y) * e + hopArc(k), hop.z + (p.z - hop.z) * e);
       pedestrian.sprite.scale.setScalar(0.8 + 0.2 * e);
@@ -1527,6 +1559,10 @@ function frame(now) {
   else if (filmCam && game.state === 'play') { vehicle.hideCockpit(); filmCam(camera, car, dt); }
   else if ((game.state === 'title' || game.state === 'pause') && game.titleCam && !game.spisaUI?.isOpen()) { vehicle.hideCockpit(); if (camera.near !== 1.5) { camera.near = 1.5; camera.updateProjectionMatrix(); } game.titleCam(camera, titleT0 < 0 ? 0 : (now - titleT0) / 1000); }   // flyover on the title, the garage turntable from the side menu; high above the roofs, so a far near plane and a sharp depth buffer
   else updateCamera(game.state === 'pause' ? 0 : dt);   // paused, the lapa stands still but keeps its speed: with time going on the camera's buzz (it grows with speed) shook the whole picture
+  if (avatar) {
+    const jump = footJump > 0 ? (5.2-footJumpV)/10.4 : null;
+    avatar.draw(game.state === 'pause' ? 0 : dt, pedestrian.sprite, jump, footTurn, water, swing, spriteMode, hop);
+  }
   drawBlend(false);
   if (world) world.overview = game.state === 'title';
   if (game.state === 'title') car.boostT = 0;   // the push after a good mission is lost when play is left (back to the title)
