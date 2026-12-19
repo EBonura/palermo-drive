@@ -27,6 +27,8 @@ import { checkParking, parkingBakeStats, recordParking, setParkingBake } from '.
 import { wallBakeStats } from './walls/wall-place.js';   // (the walls' bake is loaded with the world's manifest, src/city/world.js)
 import { prepareLandmarks } from './landmarks/landmarks.js';   // the centro landmarks themselves are built by the streamer (world.js, CENTRO_LANDMARKS)
 import { buildContext } from './city/context.js';
+import { renderTrial } from './services/render-trial.js';
+import { transientDepth } from './render/frame-depth.js';
 import { QUALITY, setupMobile } from './ui/mobile.js';
 import { createVehicle } from './player/vehicle.js';
 import { COAST_V } from './player/vehicle-coast.js';
@@ -253,6 +255,7 @@ let renderer;
 try { renderer = new THREE.WebGLRenderer(context ? { canvas, context, antialias } : { canvas, antialias }); }   // no WebGL 2: three says so itself
 catch (e) { noWebGL(e); }
 field?.ready(renderer);
+const discardDepth = transientDepth(renderer, QUALITY.mobile && renderTrial.depth);
 renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio));
 // [perf pass] The production build defines __PD_PROD__: skipping the per-program compile/link status query lets the browser compile shaders in parallel.
 if (typeof __PD_PROD__ !== 'undefined') renderer.debug.checkShaderErrors = false;
@@ -1556,7 +1559,10 @@ function frame(now) {
     vehicle.drawCockpitDisplays(renderer, radio?.view, now, pedestrians.draw, minimap, hudStreet || hudLand, game.settings.units);
     const body = vehicle.beginBodyLens();
     if (probing) probe.scene();
-    try { drunk.render(renderer, scene, camera, !!freeCam, probing ? probe : null); }
+    try {
+      drunk.render(renderer, scene, camera, !!freeCam, probing ? probe : null);
+      discardDepth?.();
+    }
     finally { vehicle.endBodyLens(body); if (probing) probe.end(); }
     if (firstWorldDraw) { firstWorldDraw = false; field?.stage('draw'); }
   }

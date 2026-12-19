@@ -9,6 +9,7 @@ import { groupBounds, staticDrawer } from './static-runs.js';
 // The default is occ, shadow and walk; ?lean=occ,sort picks parts by name for measuring. game.lean.stats() with ?debug.
 import * as THREE from 'three';
 import { transformedBox, instanceBounds } from './instance-bounds.js';
+import { renderTrial } from '../services/render-trial.js';
 import { viewLights } from './view-lights.js';
 import { boatView } from './boat-view.js';
 import { createScrubView } from './scrub-view.js';
@@ -949,13 +950,21 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       d.geo = g; d.prog = prog; d.vao = threeVao; d.life = lifetime(threeVao); d.idx = ix; d.idxVer = ix !== null ? ix.version : 0; d.type = dType; d.bytes = dType === gl0.UNSIGNED_INT ? 4 : dType === gl0.UNSIGNED_SHORT ? 2 : 1; d.im = ob.instanceMatrix; d.ic = ob.instanceColor;
       const A = g.attributes, ao = d.ao; let i = 0; for (const k in A) ao[i++] = A[k]; ao.length = i;
     };
+    const reuseFirst = renderTrial.uniforms;
     let runView = 0;
+    // Both Three paths call setProgram (including all model matrices) before
+    // checking drawRange. A static neighbour in the same verified material
+    // run can therefore skip even the first program lookup and matrix setters.
+    // Keep runU separate: a moving neighbour still needs its own uniforms.
+    function startMatrices(ob, view) {
+      runU = false;
+      runView = reuseFirst && ob.onBeforeRender === noBR ? view : 0;
+    }
     function quick(g, mat, ob, grp, R, view) {
       const d = mat.isMeshDepthMaterial === true || mat.isMeshDistanceMaterial === true ? ob._leanDepth : ob._leanDraw;   // a mesh is drawn into the shadow map with another program, so another vertex array
       if (d === undefined || d.geo !== g || d.prog !== prog || d.life.epoch !== epoch || !fresh(d, g, ob)) return false;
       // Consecutive world-space objects use exactly the same three matrices.
-      // Only trust the stamp after a quick draw has set them in this program.
-      if (runU && view && view === runView && mat.onBeforeRender === noMBR) {
+      if (view && view === runView && mat.onBeforeRender === noMBR) {
         tail(g, ob, grp, R, d);
         return true;
       }
@@ -1011,7 +1020,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       const ug = mat.uniformsGroups;
       const known = s >= 0 && ob.onAfterRender === noAR && ob.onAfterShadow === noAS && mat.onBeforeRender === noMBR && mat.wireframe !== true && mat.isNodeMaterial !== true && mat.uniformsNeedUpdate !== true && (ug === undefined || ug.length === 0);
       if (draw.first && known && first(this, c, sc, g, mat, ob, grp, R)) {
-        runMat = mat; runCam = c; runSc = sc; runVer = mat.version; runSig = s; runSide = mat.side; runRS = ob.receiveShadow; runTM = renderer.toneMapping; runU = false;
+        runMat = mat; runCam = c; runSc = sc; runVer = mat.version; runSig = s; runSide = mat.side; runRS = ob.receiveShadow; runTM = renderer.toneMapping; startMatrices(ob, view);
         return;
       }
       cur = R; dType = -1;
@@ -1019,7 +1028,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       cur = null;
       if (known) {
         if (sc === scene && c === camera && !mat.isShaderMaterial) lightsByView.install(props.get(mat).currentProgram);
-        runMat = mat; runCam = c; runSc = sc; runVer = mat.version; runSig = s; runSide = mat.side; runRS = ob.receiveShadow; runTM = renderer.toneMapping; runU = false;
+        runMat = mat; runCam = c; runSc = sc; runVer = mat.version; runSig = s; runSide = mat.side; runRS = ob.receiveShadow; runTM = renderer.toneMapping; startMatrices(ob, view);
         if (dType >= 0) record(ob, g, mat.isMeshDepthMaterial === true || mat.isMeshDistanceMaterial === true);
       } else runMat = null;
     };

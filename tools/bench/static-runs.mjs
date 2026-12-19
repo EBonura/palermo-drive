@@ -56,20 +56,23 @@ let writes = 0, draws = 0;
 for (const name of ['modelViewMatrix','normalMatrix','modelMatrix']) {
   uniforms[name] = { setValue(_, matrix) { uploaded[name] = matrix.clone(); writes++; } };
 }
-const quick = new Function('map','tail',`
+const makeQuick = new Function('map','tail','reuseFirst','noBR',`
   const gl0={}, prog={}, epoch=1, fresh=()=>true, noMBR=undefined;
   const props={get:()=>({currentProgram:{program:prog,getUniforms:()=>({map})}})};
   let runU=false, uMV,uN,uM,runMat;
   ${code.slice(code.indexOf('let runView ='),code.indexOf('// The draw itself,'))}
-  return (ob,view)=>{
+  return (ob,view,first)=>{
+    if(first){startMatrices(ob,view);return true;}
     ob._leanDraw={geo:null,prog,life:{epoch}};
     return quick(null,{},ob,null,null,view);
-  }`)(uniforms, (_, ob)=>{
+  }`);
+const checkedDraw = (_, ob)=>{
     draws++;
     assert.ok(uploaded.modelViewMatrix.equals(ob.modelViewMatrix));
     assert.ok(uploaded.normalMatrix.equals(ob.normalMatrix));
     assert.ok(uploaded.modelMatrix.equals(ob.matrixWorld));
-  });
+  };
+const quick=makeQuick(uniforms,checkedDraw,false);
 const render = new Function('Matrix3','Matrix4','_this',`
   const _nodesHandler=null, DoubleSide=2;
   ${patch.slice(patch.indexOf('const pdIdentity'),patch.indexOf('function countLightProbeGrids('))}
@@ -91,3 +94,29 @@ draw();
 assert.equal(draws,107);
 assert.equal(writes,18);
 console.log('107 draws matched with 18 matrix calls instead of 321');
+
+// Emulate the normal and stand-in Three paths, then draw their neighbours.
+// Repeated material switches must not accidentally reuse an old view.
+for (const enabled of [false,true]) {
+  const direct=makeQuick(uniforms,checkedDraw,enabled,obj.onBeforeRender);
+  writes=draws=0;
+  for(let i=0;i<100;i++){
+    obj.modelViewMatrix.makeTranslation(i,1,0);
+    for(const k in uniforms) uploaded[k]=(k==='modelMatrix'?obj.matrixWorld:obj[k]).clone();
+    direct(obj,i+1,true);
+    direct(obj,i+1);
+  }
+  assert.equal(draws,100);
+  assert.equal(writes,enabled?0:300);
+  // A camera change, a dynamic object, and a draw without a view stamp.
+  obj.modelViewMatrix.makeTranslation(3,4,5);
+  direct(obj,101);direct(obj,0);direct(obj,undefined);
+  assert.equal(writes,enabled?9:309);
+  const original=obj.onBeforeRender;
+  obj.onBeforeRender=()=>{};
+  direct(obj,102,true);
+  obj.onBeforeRender=original;
+  direct(obj,102);
+  assert.equal(writes,enabled?12:312);
+}
+console.log('100 static material pairs matched, saving 300 redundant matrix setter calls');

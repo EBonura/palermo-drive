@@ -1,3 +1,4 @@
+import { assignRenderTrial } from './render-trial.js';
 // Gameplay field measurements. No player name, stable identifier or physical location.
 // Gaps are measured on drawn frames, independently of the simulation's 100 ms clamp.
 import { gpuFamily } from './gpu-family.js';
@@ -154,6 +155,7 @@ function start() {
       canvas = renderer.domElement;
       meta.gpu = gpuFamily(renderer, meta);
       meta.chip ||= meta.gpu;
+      assignRenderTrial(meta);
       send('ready');
       canvas.addEventListener('webglcontextlost',()=>{
         lost = true; recovering = false; suspend();
