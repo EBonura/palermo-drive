@@ -698,7 +698,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     showTab(tab);
     if (dir && screens[cur] && !matchMedia('(prefers-reduced-motion: reduce)').matches) screens[cur].animate([{ opacity: 0, translate: `${24 * dir}px 0` }, { opacity: 1, translate: '0 0' }], { duration: 180, easing: 'ease-out' });
   }
-  function go(name, { push = false, back = false } = {}) {
+  function go(name, { push = false, back = false, directBag = false } = {}) {
     const titleLogo = cur === 'title' && name === 'menu' ? screens.title.querySelector('.pd-logo').getBoundingClientRect() : null;
     if (cur && push) stack.push(cur);
     if (!push && !back) stack = [];
@@ -738,7 +738,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
       if (name === 'garage') want = garageUI.focusEl() || want;
       if (name === 'options') want = screens.options.querySelector('.pd-otab[aria-selected=true]') || want;   // the column row of the open tab (Design A)   // the garage focuses the current base (step 1) or tab (step 2)
       if (want && name !== 'title') want.focus({ preventScroll: true });
-      if (name === 'sacchiatta') game.spisaUI.openTab(screens[name], () => showTab(lastHub));
+      if (name === 'sacchiatta') game.spisaUI.openTab(screens[name], directBag ? closePause : () => showTab(lastHub), directBag);
       if (name === 'credits') startRoll();
     } else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   }
@@ -870,6 +870,14 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     })).catch(() => {}).then(() => { busy = false; });
   }
   game.goTo = (x, z) => startAt(x, z);   // the Online list's Raggiungi (src/online/online.js): the same cover, placing and streaming as the start map
+  // The bag shortcut uses the actual tab. Back returns straight to play
+  // when opened from the street, including while standing by a vendor.
+  game.openSacchiatta = () => {
+    if (game.state !== 'play' || busy || game.inSfida?.()) return;
+    for (const k in screens) delete lastFocus[k];
+    game.pause();
+    go('sacchiatta', {directBag:true});
+  };
   function openPause() {
     if (game.state !== 'play' || busy) return;
     for (const k in screens) delete lastFocus[k];
@@ -965,7 +973,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
       case 'qCam': vehicle.cycleCamera?.(); return;
       case 'hudBag':
         hudOpen(false);
-        if (game.state === 'play' && !busy && !game.inSfida?.()) game.spisaUI.action('all');
+        if (game.state === 'play' && !busy && !game.inSfida?.()) game.spisaUI.action('spisa');
         return;
       case 'hudMenu': hudOpen(false); if (game.state === 'play' && !busy) { openPause(); showTab('options'); } return;
       case 'qReset': return game.backOnRoad ? game.backOnRoad() : vehicle.placeAt(vehicle.car.x, vehicle.car.z);

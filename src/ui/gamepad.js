@@ -203,7 +203,6 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
       else if (LT) ui.action('sort');
       else if (A) ui.action('ok');
       else if (X) ui.action('pay');
-      else if (Y) ui.action('all');
       return;
     }
     if (c === 'fight') { if (START) tap('KeyP'); return; }

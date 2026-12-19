@@ -82,7 +82,10 @@ try{
   assert.equal(save.spisa.bag[ids[0]],2);
   console.log('paid',125-save.cash,'item',ids[0],save.spisa.meal);
   await page.evaluate(()=>{const g=window.game;const items=[...new Set(g.vendors.all.flatMap(v=>v.items))];g.spisa.buy({items},Object.fromEntries(items.map(k=>[k,1])));});
-  await key('i');await shot('four');await page.tap('#spisa [data-do=all]');await shot('inventory');
+  await key('i');await shot('four');
+  assert.ok(await page.$('.pd-s-sacchiatta.on #spisa .sp-window'));
+  assert.equal(await page.$('#spisa [data-do=all]'),null);
+  await pad(15);await pad(15);await pad(15);await shot('inventory');
   await pad(1);assert.equal(await mode(),'');
   await key('p');await shot('pause');
   assert.ok(await page.evaluate(()=>localStorage.getItem('palermoDrive.sacchiatta.tip')));
@@ -94,7 +97,7 @@ try{
   assert.equal(await page.$eval('[data-hub=map]',e=>e.getAttribute('aria-selected')),'true');
   await pad(4);
   assert.match(await page.$eval('#sp-title',e=>e.textContent),/sacchiatta/i);
-  assert.equal(await mode(),'inventory');
+  assert.equal(await mode(),'quick');
   await key('Escape');
   assert.equal(await mode(),'');
   assert.ok(await page.evaluate(()=>document.documentElement.classList.contains('pd-paused')));

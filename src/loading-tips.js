@@ -103,6 +103,24 @@
     sheet.src='assets/ui/loading/surfaces.webp';
     return { gl: gl, pr: pr, p: gl.getAttribLocation(pr, 'p'), c: gl.getAttribLocation(pr, 'c'), m: gl.getUniformLocation(pr, 'm'), pb: gl.createBuffer(), cb: gl.createBuffer(), n: 0 };
   };
+  function bindModel(buf) {
+    var n = new Uint32Array(buf, 0, 1)[0], gl = M.gl;
+    // Existing caches can still return the original float32 assets.
+    var packed = buf.byteLength === 4 + 10*n;
+    if (!packed && buf.byteLength !== 4 + 16*n) return false;
+    gl.bindBuffer(gl.ARRAY_BUFFER, M.pb);
+    gl.bufferData(gl.ARRAY_BUFFER, packed ? new Int16Array(buf,4,n*3) : new Float32Array(buf,4,n*3), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(M.p); gl.vertexAttribPointer(M.p, 3, packed ? gl.SHORT : gl.FLOAT, packed, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, M.cb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buf, 4 + n * (packed ? 6 : 12), n * 4), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(M.c); gl.vertexAttribPointer(M.c, 4, gl.UNSIGNED_BYTE, true, 4, 0);
+    M.n = n; return n > 0;
+  }
+  function drawModel(gl, a, projection, tilt) {
+    var cy = Math.cos(a), sy = Math.sin(a);
+    yaw[0] = yaw[10] = cy; yaw[2] = -sy; yaw[8] = sy;
+    gl.uniformMatrix4fv(M.m, false, mmul(projection, mmul(tilt, yaw, rotation), transform));
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, M.n);
+  }
   var mframe = function (now) {
     if (!mrun) return;
     mrun = false;
@@ -110,10 +128,7 @@
     if (!M || !M.n || lboxEl.classList.contains('out')) return;   // nothing loaded yet, or the screen is faded out: no drawing
     var gl = M.gl, dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(modelCanvas.clientWidth * dpr);
     if (w !== mdim && w > 0) { mdim = w; modelCanvas.width = modelCanvas.height = w; gl.viewport(0, 0, w, w); }
-    var a = still ? 0.5 : 0.5 + (now - mt0) / 1000 * (Math.PI * 2 / 14), cy = Math.cos(a), sy = Math.sin(a);
-    yaw[0] = yaw[10] = cy; yaw[2] = -sy; yaw[8] = sy;
-    gl.uniformMatrix4fv(M.m, false, mmul(view, mmul(pitch, yaw, rotation), transform));
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, M.n);
+    drawModel(gl, still ? 0.5 : 0.5 + (now - mt0) / 1000 * (Math.PI * 2 / 14), view, pitch);
     if (!still) { mrun = true; requestAnimationFrame(mframe); }
   };
   var wakeModel = function () {
@@ -125,19 +140,74 @@
     mkey = key; modelCanvas.className = '';
     fetch('assets/ui/loading/' + key + '.bin').then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
       if (mkey !== key) return;
-      var n = new Uint32Array(buf, 0, 1)[0], gl = M.gl;
-      // Existing caches can still return the original float32 assets.
-      var packed = buf.byteLength === 4 + 10*n;
-      if (!packed && buf.byteLength !== 4 + 16*n) return;
-      gl.bindBuffer(gl.ARRAY_BUFFER, M.pb);
-      gl.bufferData(gl.ARRAY_BUFFER, packed ? new Int16Array(buf,4,n*3) : new Float32Array(buf,4,n*3), gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(M.p); gl.vertexAttribPointer(M.p, 3, packed ? gl.SHORT : gl.FLOAT, packed, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, M.cb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buf, 4 + n * (packed ? 6 : 12), n * 4), gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(M.c); gl.vertexAttribPointer(M.c, 4, gl.UNSIGNED_BYTE, true, 4, 0);
-      M.n = n; modelCanvas.className = 'on';
+      if (!bindModel(buf)) return;
+      modelCanvas.className = 'on';
       wakeModel();
     }).catch(function () { /* no model */ });
   };
+  // The loading screen and Sacchiatta never need to spin an item at the
+  // same time. Lend the existing canvas, depth buffer and shader to one tile.
+  var releasePreview, ortho = new Float32Array([.97,0,0,0, 0,.97,0,0, 0,0,-.97,0, 0,0,0,1]);
+  function previewItem(tile, key, pose) {
+    if (releasePreview) releasePreview();
+    if (!tile || !M || still || !spin || M.gl.isContextLost()) return;
+    var timer, frame, observer, request = new AbortController();
+    function stop() {
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      if (observer) observer.disconnect();
+      request.abort();
+      tile.classList.remove('sp-live');
+      if (modelCanvas.parentNode === tile) {
+        modelCanvas.className = '';
+        spin.appendChild(modelCanvas);
+        M.n = 0;
+      }
+      releasePreview = null;
+    }
+    releasePreview = stop;
+    // Skip intermediate selections during a swipe. The baked mesh render
+    // remains visible until the first live frame, also on slow connections.
+    pd.idle.then(function () {
+      if (request.signal.aborted) return;
+      timer = setTimeout(async function () {
+        if (!tile.isConnected || !lboxEl.classList.contains('gone')) return stop();
+        try {
+          var response = await fetch('assets/ui/loading/' + key + '.bin', {signal:request.signal});
+          var buf = await response.arrayBuffer();
+          if (request.signal.aborted) return;
+          if (!response.ok || !tile.isConnected || !bindModel(buf)) return stop();
+          var c=Math.cos(pose.pitch), s=Math.sin(pose.pitch);
+          var tilt=new Float32Array([1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1]);
+          var gl=M.gl, start=performance.now(), next=start;
+          mkey = '';
+          tile.appendChild(modelCanvas);
+          mdim = Math.min(240, Math.max(128, Math.ceil(tile.clientWidth * 2.3)));
+          modelCanvas.width = modelCanvas.height = mdim;
+          gl.viewport(0,0,mdim,mdim);
+          function tick(now) {
+            if (!tile.isConnected || gl.isContextLost()) return stop();
+            if (now >= next) {
+              drawModel(gl, pose.yaw + (now-start)*.00145, ortho, tilt);
+              next = Math.max(next+1000/24, now);
+            }
+            frame = requestAnimationFrame(tick);
+          }
+          // A shop or finder row may be scrolled completely out of view.
+          if (window.IntersectionObserver) {
+            observer = new IntersectionObserver(function (entries) {
+              if (request.signal.aborted) return;
+              cancelAnimationFrame(frame);
+              if (entries[entries.length-1].isIntersecting) frame=requestAnimationFrame(tick);
+            });
+            observer.observe(tile);
+          }
+          tick(start);
+          if (!request.signal.aborted) tile.classList.add('sp-live');
+        } catch (e) { if (!request.signal.aborted) stop(); }
+      }, 85);
+    });
+  }
   var lboxEl = document.getElementById('loading');
   try {
     var box = document.getElementById('loading'), el = document.getElementById('tip');
@@ -243,12 +313,14 @@
   };
   var settle = function (ms) { return new Promise(function (res) { setTimeout(res, ms); }); };
   var pd = window.pdLoading = {
+    previewItem: previewItem,
     covered: Promise.resolve(),   // the squares are all up (or no cover was asked for)
     idle: Promise.resolve(),      // nothing is flipping away
     // over: a screen transition, the squares go over the running game (and the screen waits unseen until content(true)); false: the first load, over the black sheet
     cover: function (ms, over) {
       if (!sq || !lbox) return Promise.resolve();
       return pd.idle.then(function () {
+        if (releasePreview) releasePreview();
         if (over) { lbox.classList.remove('gone'); lbox.classList.add('again', 'out'); sq.className = 'on over'; }
         build();
         return (pd.covered = flip(1, ms));
@@ -256,6 +328,7 @@
     },
     content: function (on) {   // the shade, the title, the item with its name and the tip fade in or out (the CSS transition of #loading)
       if (!lbox) return Promise.resolve();
+      if (on && releasePreview) releasePreview();
       if (on) { if (shownOnce) refresh(); shownOnce = true; lbox.classList.remove('out'); wakeModel(); }
       else lbox.classList.add('out');
       return settle(on ? 0 : 420);

@@ -8,15 +8,21 @@ const puppeteer = createRequire(new URL('../build/package.json',import.meta.url)
 const {server,port} = await startServer(process.cwd());
 let browser;
 try {
-  browser = await puppeteer.launch({executablePath:process.env.PD_CHROME});
+  browser = await puppeteer.launch({executablePath:process.env.PD_CHROME,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   const page = await browser.newPage(), errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.setViewport({width:844,height:390,hasTouch:true,isMobile:true});
   await page.goto('http://127.0.0.1:'+port+'/src/spisa/ui.js');
-  await page.setContent(`<meta name=viewport content="width=device-width">
+  await page.setContent(`<base href="/"><meta name=viewport content="width=device-width">
     <link rel=stylesheet href="/src/mobile.css"><link rel=stylesheet href="/src/ui.css">
+    <div id="loading" class="gone"><div id="tip"></div></div>
     <div id="hud"><div id="pd-card"></div><div class="hz hz-social"></div><div class="hz hz-bottom"><div class="hz-act"></div></div></div>`);
+  await page.addScriptTag({url:'/src/loading-tips.js'});
   await page.evaluate(async()=>{
+    window.sharedCanvas=document.querySelector('#lspin canvas');
+    const gl=sharedCanvas.getContext('webgl'),draw=gl.drawArrays;
+    window.drawCount=0;
+    gl.drawArrays=function(...args){window.drawCount++;return draw.apply(this,args)};
     document.documentElement.className='touch';
     document.documentElement.style.setProperty('--spisa-sheet','url(/assets/ui/spisa.webp)');
     const {createSpisaUI}=await import('/src/spisa/ui.js');
@@ -64,14 +70,22 @@ try {
   await page.evaluate(()=>ui.action('up'));
   assert.equal(await page.$$eval('.sp-list [data-row]',rows=>rows.length),5);
   await page.evaluate(()=>{ui.action('sort');ui.action('sort')});
-  await page.tap('[data-do=all]');
+  assert.equal(await page.$('[data-do=all]'),null);
+  await page.tap('[data-family=""]');
   assert.equal(await page.$$eval('.sp-list [data-row]',rows=>rows.length),30);
-  const c=await page.createCDPSession();
-  for(let y=275;y>120;y-=10){
-    await c.send('Input.dispatchTouchEvent',{type:y===275?'touchStart':'touchMove',touchPoints:[{x:420,y}]});
+  // Each live selection must reuse the loader's canvas, including items
+  // whose model file uses a different name. Only the selected tile spins.
+  const visited=new Set();
+  for(let i=0;i<30;i++){
+    await page.waitForSelector('.sp-current .sp-live canvas',{timeout:2500});
+    assert.ok(await page.evaluate(()=>document.querySelector('.sp-current canvas')===sharedCanvas));
+    visited.add(await picked());
+    await page.evaluate(()=>ui.action('right'));
   }
-  await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-  await page.waitForFunction(()=>document.querySelector('.sp-list').scrollTop>0);
+  assert.equal(visited.size,30);
+  assert.ok(await page.$('.sp-choice small'));
+  const draws=await page.evaluate(()=>window.drawCount);
+  await page.waitForFunction(n=>window.drawCount>n+2,{timeout:2500},draws);
   await page.evaluate(()=>{ now+=301000; });
   await page.waitForFunction(()=>!document.querySelector('.sp-list [data-item=ascarettu]'));
   await page.setViewport({width:1300,height:720,hasTouch:true,isMobile:true});
@@ -133,7 +147,12 @@ try {
   await page.tap('.sf-pantry article button:nth-child(2)');
   assert.equal(await page.evaluate(()=>window.spent),undefined);
   const target=await page.$eval('.sf-pantry .focus [data-item]',el=>el.dataset.item);
+  await page.waitForSelector('.sf-pantry .focus .sp-live canvas',{timeout:2500});
   await page.tap('.sf-pantry .sf-choice button');
+  assert.ok(await page.evaluate(()=>document.querySelector('#lspin canvas')===sharedCanvas));
+  const stopped=await page.evaluate(()=>window.drawCount);
+  await new Promise(r=>setTimeout(r,220));
+  assert.equal(await page.evaluate(()=>window.drawCount),stopped);
   assert.equal(await page.evaluate(()=>window.spent),target);
   assert.deepEqual(errors,[]);
   console.log('PASS Spisa touch, scroll, expiration, 30 items, checkout, selection, use and modal cleanup');

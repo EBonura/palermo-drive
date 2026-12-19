@@ -1,3 +1,4 @@
+import { previewItem } from './item-pose.js';
 import { attachStrip } from './strip.js';
 import { menuStep } from '../ui/menu-feedback.js';
 import { pvpEffect } from './pvp-effect.js';
@@ -13,13 +14,12 @@ const clock = t => Math.floor(Math.ceil(t)/60) + ':' + String(Math.ceil(t)%60).p
 const hint = (key,pad) => '<i class="pdk" data-k="'+pad+'"></i><kbd class="pd-nokey">'+key+'</kbd>';
 const title = () => T('Sacchiatta','Sacchiatta');
 const buy = () => T('Accatta','Buy');
-const full = () => T('Tutta a sacchiatta','Full Sacchiatta');
 const closeLabel = () => T('Chiudi','Close');
 const effect = (item,key) => safe(T(item[key],item[key+'En'] || item[key]));
 
 // The panels share one cursor. Touch acts on a row directly. Navigation moves
 // through the same rows and on to the fixed footer, even with a very long bag.
-export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters,routeTo}) {
+export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,findCounters,routeTo}) {
   const panel = document.createElement('div');
   panel.id = 'spisa';
   panel.hidden = true;
@@ -104,11 +104,11 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
   }
   // Reuse the street inventory in the pause hub. The other tabs remain live.
   let returnToTab;
-  function openTab(host,back) {
+  function openTab(host,back,direct=false) {
     returnToTab = back;
     host.appendChild(panel);
     panel.setAttribute('role','region');
-    open('inventory');
+    open('quick',direct);
   }
   function leaveTab() {
     returnToTab = null;
@@ -116,6 +116,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
   }
   function close() {
     if (!mode) return;
+    previewItem();
     const was = mode, back = returnToTab;
     returnToTab = null;
     if (panel.parentNode !== document.body) {
@@ -134,7 +135,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
     const hp = spisa.restore(id);
     return hp ? T('Vita +','HP +')+hp : effect(ITEMS[id],'street');
   }
-  let offers, fromMode, family='', sort=0, anchor=0;
+  let offers, family='', sort=0, anchor=0;
   const categoryLabels=()=>({'':T('Tutti','All'),Manciari:T('Manciari','Food'),'Cosi duci':T('Cosi duci','Sweets'),'Vìviri':T('Vìviri','Drinks'),Sfizi:T('Sfizi','Extras')});
   function shopShortcuts() {
     const labels=categoryLabels();
@@ -176,36 +177,35 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
   function card(id) {
     const item = ITEMS[id], name = safe(item.name), qty = spisa.count(id);
     const art = '<span aria-hidden="true" class="spisa-art" data-item="'+id+'"></span>';
-    const street = streetEffect(id), fight = effect(item,'fight');
-    if (mode==='find') return destination(id,art,name,street);
+    if (mode==='find') return destination(id,art,name,streetEffect(id));
     const count = '<strong>×'+qty+'</strong>';
     if (mode==='quick') return '<button data-row data-do="pick" aria-label="'+name+' ×'+qty+'">'+art+count+'</button>';
-    const duel = safe(pvpEffect(id));
-    const uses = '<small><span>'+T('Strata','Street')+'</span> '+street+'</small><small><span>Sciarra</span> '+fight+'</small>'+
-      (duel && duel!==fight ? '<small><span>PvP</span> '+duel+'</small>' : '');
-    const info = art+'<span class="sp-info"><b>'+name+'</b>'+uses+'</span>';
-    if (mode==='shop') return '<div data-row role="group" aria-label="'+name+'">'+info+
+    const info = art+'<span class="sp-info"><b>'+name+'</b>'+uses(id)+'</span>';
+    return '<div data-row role="group" aria-label="'+name+'">'+info+
       '<b class="sp-price">'+euro(unitPrice(id,vendor))+'</b><button data-do="less" aria-label="'+T('Togli','Remove')+' '+name+'">−</button>'+
       '<output>0</output><button data-do="more" aria-label="'+T('Aggiungi','Add')+' '+name+'">+</button></div>';
-    return '<button data-row data-do="use">'+info+count+'<span class="sp-use">'+T('Usa','Use')+'</span></button>';
   }
-  function inventoryNote(quick) {
+  function uses(id) {
+    const street=streetEffect(id), fight=effect(ITEMS[id],'fight'), duel = safe(pvpEffect(id));
+    return '<small><span>'+T('Strata','Street')+'</span> '+street+'</small><small><span>Sciarra</span> '+fight+'</small>'+
+      (duel && duel!==fight ? '<small><span>PvP</span> '+duel+'</small>' : '');
+  }
+  function inventoryNote() {
     const {wait,slow} = spisa.status();
     if (wait>0) return T('Aspetta ','Wait ')+clock(wait) +
       (slow ? T(' · Azzusa e Autista dispunìbili',' · Azzusa and Autista ready') : '');
-    return quick ? T('↑ Categoria · ← → Scegli','↑ Category · ← → Select') :
-      T('Sciarra · 3 usi　 PvP · 1 usu, pastu +2 max','Fight · 3 uses　 PvP · 1 use, pre-fight meal +2 max');
+    return T('Sciarra · 3 usi　 PvP · 1 usu, pastu +2 max','Fight · 3 uses　 PvP · 1 use, pre-fight meal +2 max');
   }
-  function open(next) {
+  function open(next,direct=false) {
     if (!mode) {
       previous = document.activeElement;
-      vendor = returnToTab ? null : nearby;
+      vendor = returnToTab && !direct ? null : nearby;
     }
     const searching=next==='find';
     if (searching) {
-      if (!offers || (mode!=='inventory' && mode!=='quick')) return;
-      fromMode=mode;
+      if (!offers || mode!=='quick') return;
     } else if (next!=='shop') offers=findCounters?.();
+    previewItem();
     const first = !mode, quick = next==='quick', shop = next==='shop';
     mode = next; pos = 0; warning = ''; cart = {};
     list = shop ? vendor.items : searching ? Object.keys(ITEMS).sort((a,b)=>
@@ -214,14 +214,13 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
     anchor=0;
     const strip=quick && list.length, tabs=strip ? quickList() : shop ? shopShortcuts() : '';
     counter.hidden = trigger.hidden = life.hidden = timers.hidden = true;
-    const heading = searching ? T('Trova na putìa','Find a shop') : shop ? safe(vendor.name)+(vendor.markup ? " · +"+vendor.markup+"%" : "") : quick ? title() : full();
-    const note = searching ? T('Scegli chi accattari. Ti portu â putìa aperta cchiù vicina.','Choose an item to navigate to the nearest open shop.') : shop ? safe(shopNote()) : list.length ? inventoryNote(quick) : '';
+    const heading = searching ? T('Trova na putìa','Find a shop') : shop ? safe(vendor.name)+(vendor.markup ? " · +"+vendor.markup+"%" : "") : title();
+    const note = searching ? T('Scegli chi accattari. Ti portu â putìa aperta cchiù vicina.','Choose an item to navigate to the nearest open shop.') : shop ? safe(shopNote()) : list.length ? inventoryNote() : '';
     const controls = searching ? '↑↓ '+T('Scegli','Select')+' '+hint('Enter','A')+' '+T('Pòrtami ḍḍà','Navigate') : !list.length ? '' : shop ? '↑↓ '+T('Scegli','Select')+'　←→ '+T('Quantità','Quantity') :
-      (quick?'←→ ':'↑↓ ')+T('Scegli','Select')+'　'+hint(quick?'I':'Enter','A')+' '+T('Usa','Use');
+      '↑ '+T('Categoria','Category')+'　←→ '+T('Scegli','Select')+'　'+hint('I','A')+' '+T('Usa','Use');
     const empty = T('A sacchiatta è vacanti. Cerca i putìi supra a mappa e fermati â porta.',
       'Your bag is empty. Look for shops on the map and stop by the door.');
     const pay = '<button data-row data-do="pay">'+hint('X','X')+'<span></span></button>';
-    const all = '<button data-row data-do="all"><i class="pdk" data-k="Y"></i>'+full()+' →</button>';
     const door = '<button data-row data-do="shop">'+hint('X','X')+buy()+' · '+safe(vendor?.name)+'</button>';
     const locate=offers && !shop && !searching ? '<button data-do="find">'+hint('F','RT')+T('Trova','Find')+' ↗</button>' : '';
     panel.dataset.mode = mode;
@@ -231,8 +230,8 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
       (shop?'<strong>'+euro(money())+'</strong>':'')+
       '<button data-do="back" aria-label="'+closeLabel()+'">'+hint('Esc','B')+'×</button></header>'+
       '<p class="sp-note">'+note+'</p>'+tabs+(strip?'<div class="sp-window">':'')+'<div class="sp-list">'+(list.length?list.map(card).join(''):'<p class="sp-empty">'+empty+'</p>')+
-      '</div>'+(strip?'</div><div class="sp-choice"><span aria-live="polite"></span><button data-do="confirm">'+T('Usa','Use')+'</button></div>':'')+
-      '<footer><div role="status"></div><span class="sp-controls">'+controls+'</span>'+(searching?'':shop?pay:(vendor?door:'')+(quick && list.length?all:''))+'</footer></section>';
+      '</div>'+(strip?'</div><div class="sp-choice"><div aria-live="polite"></div><button data-do="confirm">'+T('Usa','Use')+'</button></div>':'')+
+      '<footer><div role="status"></div><span class="sp-controls">'+controls+'</span>'+(searching?'':shop?pay:(vendor?door:''))+'</footer></section>';
     if (!returnToTab) panel.setAttribute('aria-modal','true');
     panel.hidden = false;
     if (strip) attachStrip(find('.sp-list'),()=>anchor,select);
@@ -249,7 +248,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
           say(T('Si squagghiò l’Ascarettu!','Your ice lolly melted!'));
           return;
         }
-        const note = inventoryNote(quick);
+        const note = inventoryNote();
         if (info.textContent!==note) info.textContent = note;
       },500);
     }
@@ -263,6 +262,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
     rows[pos]?.removeAttribute('aria-current');
     pos = (n+rows.length)%rows.length;
     rows[pos].classList.add('sp-current');
+    previewItem(rows[pos],ITEMS[list[pos]]);
     rows[pos].setAttribute('aria-current','true');
     if(mode==='shop'){
       for(const b of panel.querySelectorAll('[data-family]')) b.setAttribute('aria-pressed',String(b.dataset.family===ITEMS[list[pos]]?.family));
@@ -272,7 +272,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
       anchor=pos;
       find('.sp-list').style.setProperty('--idx',pos);
       const id=list[pos];
-      find('.sp-choice span').innerHTML='<b>'+safe(ITEMS[id].name)+'</b><small>'+streetEffect(id)+' · '+(pos+1)+' / '+list.length+'</small>';
+      find('.sp-choice [aria-live]').innerHTML='<b>'+safe(ITEMS[id].name)+'</b><em>'+(pos+1)+' / '+list.length+'</em><div>'+uses(id)+'</div>';
     } else rows[pos].scrollIntoView({block:'nearest',inline:'nearest'});
     warning = '';
     say(mode==='shop' && total()>money() ? T('Ti mancanu ','Short by ')+euro(total()-money()) : '');
@@ -339,15 +339,13 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
       if (returnToTab) leaveTab(); else close();
       routeTo(offer.shop);
     } else if (which==='less' || which==='more') change(index,which==='less'?-1:1);
-    else if (which==='all') open('inventory');
     else if (which==='shop' && vendor) open('shop');
     else if (which==='back') action('back');
   }
   function action(key) {
     if (!mode) {
       if (key==='shop' && nearby) open('shop');
-      else if (key==='spisa') open('quick');
-      else if (key==='all') open('inventory');
+      else if (key==='spisa') { if (openBag) openBag(); else open('quick'); }
       else return false;
       return true;
     }
@@ -366,7 +364,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
       }
       return true;
     }
-    if (key==='back' && mode==='find') open(fromMode);
+    if (key==='back' && mode==='find') open('quick');
     else if (key==='back') close();
     else if (key==='find') open('find');
     else if (key==='ok' || (key==='spisa' && mode!=='shop')) {
@@ -375,7 +373,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
       else close();
     } else if (key==='up' || key==='down') {
       const down = key==='down';
-      if (mode==='quick' && list.length && pos<list.length) select(down?list.length:-1);
+      if (mode==='quick' && list.length) { if (vendor) select(pos<list.length?list.length:anchor); }
       else select(pos+(down?1:-1));
     } else if (key==='left' || key==='right') {
       const d = key==='right'?1:-1;
@@ -384,7 +382,6 @@ export function createSpisaUI({spisa,money,onOpen,onClose,showToast,findCounters
       else select(pos+d);
     } else if (key==='pay' && mode==='shop') apply('pay');
     else if ((key==='shop' || key==='pay') && mode!=='shop' && mode!=='find' && vendor) open('shop');
-    else if (key==='all' && mode==='quick') open('inventory');
     return true;
   }
   panel.addEventListener('keydown',e=>{

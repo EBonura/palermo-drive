@@ -28,6 +28,7 @@ export function setupSpisa({makeBeacon,game,car,wallet,drunk,scene,groundY,grill
     blackout:()=>dispatchEvent(new Event('pd-pass-out'))});
   let resume=false, vendor=null, visible=false, next=0, lastNight, preview=null, lastMoving;
   const ui=createSpisaUI({
+    openBag:()=>game.openSacchiatta(),
     findCounters:()=>game.state==='title' ? null : nearestCounters(vendors.all,car,nightEventsNow(game),game.time?.hour),
     routeTo:shop=>game.routeToShop(shop),
     spisa,money:()=>wallet.cash,showToast(msg,sub){sfx('treat');notify(msg,sub);},

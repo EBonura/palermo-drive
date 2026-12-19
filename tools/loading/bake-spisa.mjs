@@ -2,6 +2,7 @@
 // atlas. Supersample with an orthographic depth buffer, no live 3D contexts.
 import {createRequire} from 'node:module';
 import fs from 'node:fs';
+import {itemPose} from '../../src/spisa/item-pose.js';
 import {ITEMS} from '../../src/spisa/items.js';
 const sharp = createRequire(new URL('../build/package.json',import.meta.url))('sharp');
 const {data:sheet,info:{width}}=await sharp('assets/ui/loading/surfaces.webp').removeAlpha().raw().toBuffer({resolveWithObject:true});
@@ -10,11 +11,7 @@ let css='.spisa-art{background-size:600% 500%;background-repeat:no-repeat}\n';
 for(const [i,{model,id}] of Object.values(ITEMS).entries()){
   const b=fs.readFileSync('assets/ui/loading/'+model+'.bin'),n=b.readUInt32LE(),p=[];
   const pixels=Buffer.alloc(size*size*4),depth=new Float32Array(size*size).fill(-Infinity);
-  // Show the cross sections and keep bottles upright at small HUD sizes.
-  const yaw=({abburru:-1.06,iris:-.05,pietro:-.21,cannualu:-.18,triplo:-.2})[id] ?? -.45;
-  const pitch=({pizzetta:.85,sfinciuni:.68,pasta:.68,cafe:.57,abburru:.29,
-    panelle:.24,mieusa:.24,triplo:.23,brioscia:.25,forst:.19,ceres:.19,
-    azzusa:.19,vinu:.23,zibibbu:.2,autista:.22,killer:.36,pietro:.17})[id] ?? .42;
+  const {yaw,pitch}=itemPose(id);
   for(let j=0;j<n;j++){
     const x=b.readInt16LE(4+6*j)/32767,y=b.readInt16LE(6+6*j)/32767,z=b.readInt16LE(8+6*j)/32767;
     const u=x*Math.cos(yaw)+z*Math.sin(yaw),w=z*Math.cos(yaw)-x*Math.sin(yaw);

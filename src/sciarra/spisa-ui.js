@@ -1,3 +1,4 @@
+import { previewItem } from '../spisa/item-pose.js';
 import { attachStrip } from '../spisa/strip.js';
 import { menuStep } from '../ui/menu-feedback.js';
 import { pvpEffect } from '../spisa/pvp-effect.js';
@@ -47,6 +48,7 @@ export function pantry(root,s,bag,ready,use,closeInfo) {
     if(prev){prev.classList.remove('focus');delete prev.dataset.warned;}
     cursor=i;
     const b=buttons[i]; b.classList.add('focus');
+    previewItem(b,ITEMS[b.dataset.item]);
     list.style.setProperty('--idx',i);
     choice.querySelector('span').innerHTML='<b>'+b.dataset.name+'</b><small>'+b.dataset.effect+'</small>';
     choice.classList.toggle('danger',b.classList.contains('danger'));
@@ -55,7 +57,7 @@ export function pantry(root,s,bag,ready,use,closeInfo) {
   }
   attachStrip(list,()=>cursor,select);
   confirm.onclick=()=>buttons[cursor]?.consume();
-  const close=()=>{ modal.hidden=true; };
+  const close=()=>{ if(!modal.hidden) previewItem(); modal.hidden=true; };
   const open=()=>!modal.hidden;
   function paint(){
     const status=[f.glasses && T('Bicchieri ','Glasses ')+f.glasses, f.heavy && 'Abbuffatu '+f.heavy,
@@ -97,7 +99,7 @@ export function pantry(root,s,bag,ready,use,closeInfo) {
       b.innerHTML='<i class="spisa-art" data-item="'+id+'"></i><em>×'+bag.count(id)+'</em>';
       b.disabled=!allowed(d,id);
       if(danger)b.className='danger';
-      b.dataset.name=item.name; b.dataset.effect=effect;
+      b.dataset.item=id; b.dataset.name=item.name; b.dataset.effect=effect;
       b.setAttribute('aria-label',item.name+' · '+effect);
       const index=buttons.push(b)-1;
       b.onclick=()=>select(index);
