@@ -41,7 +41,7 @@ try {
       return w.id()===id && a?.state==='stand' && Math.hypot(a.x-w.x,a.z-w.z)<1.1 &&
         game.scene.getObjectByName('crowd-phone')?.count===1;
     },{timeout:9000},id);
-    console.log(variant || 'polo',result);
+    console.log(variant || 'linen',result);
     assert.ok(result.fountain>2 && result.fountain<7.5, 'Keep the Wanderer in the open area around the fountain');
     assert.ok(result.visible && result.phone<1 && result.height>0.8 && result.height<2.2, 'Phone at filming height');
     assert.ok(result.spacing>=10, 'Keep the two shop rings separate');

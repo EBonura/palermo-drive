@@ -1,3 +1,4 @@
+import { paintWanderer } from './wanderer-look.js';
 // One wardrobe atlas for the city. Keys are the existing cast IDs in
 // assets/peds/sprites.js, so the area's dress code still controls the crowd.
 export const looks=[];
@@ -8,8 +9,11 @@ function outfit(ids,body,top,topCol,botCol,hair,extra={},costume=''){
   looks.push({body,top,topCol,botCol,hair,...extra});
   costumes.push(costume);
   if (ids.startsWith('shaka_')) handProps[i]='mic';
-  if (ids==='wanderer'||ids==='wanderer_tweed') handProps[i]='phone';
+  if (isWanderer(i)) handProps[i]='phone';
   for(const id of ids.split(' ')) (cast[id]??=[]).push(i);
+}
+export function isWanderer(index) {
+  return costumes[index]==='linen' || costumes[index]==='tweed';
 }
 const M='male', F='female';
 const elder={old:true,hairCol:'gray',shoeCol:'brown'};
@@ -60,8 +64,9 @@ outfit('metal_f metal_f2 nightgirl3',F,'metal','black','black','lob',{...boots,b
 
 // The authored cast in assets/peds/sprites.js has fixed costumes. Keep
 // these rows out of the random street pool, including during a fight.
-outfit('wanderer',M,'polo','sky','tan','none',{skin:'taupe',beard:'full',hairCol:'gray',earring:true,rightArm:'Marina'},'linen');
-outfit('wanderer_tweed',M,'longpolo','gray','charcoal','none',{skin:'olive',beard:'full',hairCol:'gray',earring:true,hat:'coppola',hatCol:'gray'},'tweed');
+const wanderer={skin:'olive',beard:'full',hairCol:'gray',earring:true,shoeCol:'brown'};
+outfit('wanderer',M,'linen','white','brown','none',wanderer,'linen');
+outfit('wanderer_tweed',M,'longpolo','gray','charcoal','none',{...wanderer,hat:'coppola',hatCol:'gray'},'tweed');
 outfit('founder',M,'tshirt','white','navy','none',{skin:'light',beard:'full',hairCol:'dark_brown',bottom:'shorts',shoeCol:'black'},'folk');
 outfit('shaka_jahmento',M,'long','yellow','charcoal','curlyl',{skin:'light',hairCol:'light_brown',beard:'full',shoeCol:'blue'},'hoodie');
 outfit('shaka_br1',M,'long','red','tan','buzz',{skin:'light',hat:'straw',hatCol:'tan',beard:'full'},'track');
@@ -146,18 +151,14 @@ export function paintRole(index,canvas){
     rect(ink,75,-78,106,7);
     for(const x of [81,135]){rect(ink,x,-79,40,20);rect('#777686',x+5,-76,24,3)}
   }
-  if(role==='linen'||role==='tweed'){
-    rect('#40332e',105,-42,46,6);
-    for(const x of [71,180])rect(ivory,x,-55,5,12);
+  if(isWanderer(index)){
+    paintWanderer(g,rect,shape,role==='linen');
   }
   switch(role){
     case 'tweed':
       for(let x=0;x<256;x+=12)rect('#17172940',x,0,2,128);
       for(let y=0;y<128;y+=9)rect('#f2dcc436',0,y,256,2);
       shape('#353341',88,0,126,32,166,0,128,111); break;
-    case 'linen':
-      shape('#ac794f',111,10,145,10,128,41);
-      rect(ink,124,28,8,4); break;
     case 'hoodie':
       for(const x of [111,143])rect(ivory,x,17,3,39);
       rect('#ad671966',94,82,68,24);

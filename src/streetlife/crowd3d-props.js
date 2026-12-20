@@ -146,8 +146,9 @@ export function createCrowdProps(scene) {
       const pos=pose.position.lerpVectors(keys[i],keys[(i+1)%keys.length],frame-i);
       const cos=Math.cos(heading),sin=Math.sin(heading);
       pos.set(x+scale*(cos*pos.x+sin*pos.z),y+scale*pos.y,z+scale*(cos*pos.z-sin*pos.x));
-      pose.rotation.set(isMic?-.66:0,heading,isMic?-.58:0,'YXZ');
-      pose.scale.setScalar(scale);
+      // Turn the phone screen back toward his face as he films.
+      pose.rotation.set(isMic?-.66:.18,isMic?heading:heading-.47,isMic?-.58:0,'YXZ');
+      pose.scale.setScalar(isMic?scale:.87*scale);
       pose.updateMatrix();
       m.setMatrixAt(m.count,pose.matrix);
       m.geometry.attributes.frame.setXYZ(m.count++,0,1,0);

@@ -9,6 +9,7 @@ const out=resolve(process.argv[2] || '/tmp/pd-pass');
 const {outputFiles}=require('esbuild').buildSync({
   stdin:{contents:`export * as T from 'three';
     export {createCrowd3D} from './src/streetlife/crowd3d.js';
+    export {frames,STRIDE,CORNERS} from './src/streetlife/crowd3d-bake.js';
     export {lookIndex,wardrobeCode} from './src/streetlife/crowd3d-looks.js';`,resolveDir:process.cwd()},
   nodePaths:[resolve('tools/build/node_modules')],bundle:true,globalName:'cast',write:false,
   define:{'import.meta.url':'"http://localhost/src/core/asset-url.js"'}
@@ -39,6 +40,28 @@ try{
     while(!crowd.ready) {
       if(crowd.debug().failed) throw Error('Crowd bake failed');
       await new Promise(resolve=>setTimeout(resolve,10));
+    }
+    // Dario's book uses the last twelve populated triangles in his near mesh.
+    // It follows the hand while filming and must vanish on the passenger trip.
+    const {uCorners,uFrames}=scene.getObjectByName('Original street crowd').material.uniforms;
+    const corners=uCorners.value.image, poses=uFrames.value.image;
+    const float=T.DataUtils.fromHalfFloat;
+    for(const id of ['wanderer','wanderer_tweed']){
+      const row=lookIndex(id,0);
+      let end=cast.CORNERS;
+      const pointAt=i=>float(corners.data[4*(row*corners.width+i)+3]);
+      while(end && !pointAt(end-1))end--;
+      const points=new Set(Array.from({length:36},(_,i)=>pointAt(end-1-i)));
+      if(points.size!==8)throw Error('Missing book corners '+id);
+      for(const [name,{base,steps}] of Object.entries(cast.frames)){
+        for(let step=0;step<=steps;step++){
+          const offset=(row*cast.STRIDE+base+step)*poses.width;
+          const heights=[...points].map(p=>float(poses.data[4*(offset+p)+1]));
+          const low=Math.min(...heights),high=Math.max(...heights);
+          if(name==='idle' ? !(low>.82 && high<1.35 && high-low>.26) : low!==0 || high!==0)
+            throw Error('Book outside hand or visible while moving '+[id,name,step,low,high]);
+        }
+      }
     }
     function draw(list,cols,named) {
       const w=16/cols,h=9*cols/list.length,size=named?1.86:1.33;

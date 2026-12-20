@@ -12,7 +12,8 @@ import { build } from '../player/character/parts-original.js';
 import { motions } from '../player/character/rig.js';
 import { poseFight } from '../sciarra/fight-pose.js';
 import { tumble } from './tumble.js';
-import { looks, paintRole, dyed, handProps } from './crowd3d-looks.js';
+import { guideCorners, guidePose, fitWanderer, dressWanderer } from './wanderer-look.js';
+import { looks, paintRole, dyed, handProps, isWanderer } from './crowd3d-looks.js';
 
 const T = {
   AnimationClip, Bone, BufferGeometry, CanvasTexture, DoubleSide, Euler, Float32BufferAttribute,
@@ -62,9 +63,12 @@ function setPose(mesh, tracks, pose, t, prop, index) {
   play('Idle',t);
   const beat = Math.sin(2*Math.PI*t), sway = Math.cos(2*Math.PI*t);
   if (prop==='phone' && pose==='idle') {
-    arm.rotation.set(-1.21+.045*sway,0,.42);
-    elbow.rotation.set(-.72,0,.26);
-    head.rotation.set(.1,-.16+.04*beat,0);
+    // Keep the phone outside his face and the free hand under the book.
+    arm.rotation.set(-1.09+.045*sway,0,.098);
+    elbow.rotation.set(-.7,0,.045);
+    other.rotation.set(-.075,0,-.34);
+    otherElbow.rotation.set(-1.13,0,-.84);
+    head.rotation.set(.105,-.435+.055*beat,-.025);
   } else if (prop==='mic' && pose==='dance') {
     // Hold the right hand below the mouth. The free arm alternates
     // between a call to the front row and punching the air on the beat.
@@ -220,7 +224,9 @@ function bakeMesh(mesh, corners, positions, index, spec) {
     const pants=(tri>=139 && tri<169)||(tri>=264 && tri<294)||(spec.bottom===3 && tri>=326 && tri<342);
     corners[p+3] = half(id+(pants?512:0));
   }
-  if (indices.length>POINTS || position.count>CORNERS) throw Error('Crowd geometry budget exceeded');
+  const guide=isWanderer(index);
+  if (indices.length+(guide?8:0)>POINTS || position.count+(guide?36:0)>CORNERS) throw Error('Crowd geometry budget exceeded');
+  if (guide) guideCorners(corners,(index*ROW_WIDTH+position.count)*4,indices.length,x,y,COLS,ROWS,half);
   bakeFar(corners,index*ROW_WIDTH*4,spec,position.count);
   const point = new Vector3();
   let row = index*STRIDE;
@@ -236,6 +242,7 @@ function bakeMesh(mesh, corners, positions, index, spec) {
       }
       setPose(mesh,tracks,name,n ? frame/n : 0,prop,index);
       mesh.updateMatrixWorld(true);
+      if (guide && grip) guidePose(positions,start+indices.length*4,point,mesh.skeleton.bones,half);
       if (grip) grip[frame].set(-.081,-.251,.065).applyMatrix4(mesh.skeleton.bones[4].matrixWorld);
       for (let i=0;i<indices.length;i++) {
         mesh.getVertexPosition(indices[i],point);
@@ -260,12 +267,14 @@ function bakeMesh(mesh, corners, positions, index, spec) {
   rig.bind(mesh.skeleton,mesh.bindMatrix);
   rig.add(mesh.skeleton.bones[0]);
   rig.material=null;
-  return sampleRig(rig,indices.length);
+  return sampleRig(rig,indices.length,guide);
 }
 
-function sampleRig(mesh,n) {
+function sampleRig(mesh,n,guide) {
   const point=new Vector3(), bones=mesh.skeleton.bones;
   return (data,start,pose,phase,state,elapsed,duration,roll,id)=>{
+    // Live slots may have just been used by a larger character.
+    if (guide) data.fill(0,start+n*4,start+(n+8)*4);
     bones[1].position.y=.18;
     if (duration>0) tumble(state,bones,elapsed,duration,roll,id);
     else poseFight(bones,pose,phase);
@@ -288,10 +297,12 @@ export function bakeLook(index, context, corners, positions) {
     if(!['sugo','bomber','metal'].includes(spec.game.top))spec.shirt='#00ff00';
     spec.pants='#00ff00';
   }
+  if (isWanderer(index)) dressWanderer(spec);
   const actor = build(T,spec), mesh = actor.children[0];
   const canvas = mesh.material.map.image;
   try {
     paintRole(index,canvas);
+    if (isWanderer(index)) fitWanderer(mesh,spec.hat);
     context.drawImage(canvas,index%COLS*TILE,Math.floor(index/COLS)*TILE,TILE,TILE);
     return bakeMesh(mesh,corners,positions,index,spec);
   } finally {
