@@ -12,6 +12,7 @@ const walls = schools.filter(o=>o.wall);
 const tiles = new URL('../../world/tiles/',import.meta.url);
 const blocked = [];
 const campus = new Set(['w44335413','w44335414','w34356894']);
+const approaches = new Set(['w80743059','w1242785918','w1427633603','w80920170']);
 function contains(p,x,z) {
   let inside=false;
   for (let i=0,j=p.length-2;i<p.length;j=i,i+=2) {
@@ -34,8 +35,17 @@ for (const file of readdirSync(tiles)) {
   const nearby=walls.filter(({wall:[x,z]})=>Math.abs(i-Math.floor(x/500))<=1 && Math.abs(j-Math.floor(z/500))<=1);
   if (!nearby.length) continue;
   const buildings=JSON.parse(readFileSync(new URL(file,tiles))).buildings || [];
-  for (const {wall:[x,z,n,m,width],osm} of nearby) {
+  for (const {wall:[x,z,n,m,width],osm,wb} of nearby) {
     for (const {id,p} of buildings) {
+      if (id===wb && approaches.has(osm)) {
+        // Catch boards that float in front of a gate or face the annex.
+        for (const offset of [-.45,0,.45]) {
+          const px=x+m*width*offset, pz=z-n*width*offset;
+          assert.ok(contains(p,px-.09*n,pz-.09*m),osm+' missing host wall');
+          assert.ok(!contains(p,px+.09*n,pz+.09*m),osm+' inward front');
+        }
+        approaches.delete(osm);
+      }
       if (id===osm && campus.has(osm)) {
         assert.equal(evidence[osm].status,'verified',osm);
         for (const offset of [-.48,0,.48]) {
@@ -50,5 +60,6 @@ for (const file of readdirSync(tiles)) {
   }
 }
 assert.deepEqual([...campus],[]);
+assert.deepEqual([...approaches],[]);
 assert.deepEqual(blocked,[]);
 console.log(schools.length,'school records checked,',walls.length,'clear entrance centres');

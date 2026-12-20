@@ -1,3 +1,4 @@
+import {withCampusFront} from '../../src/landmarks/school-front-anchors.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setLandmarkCrest, setCrest, crestAt, clearsOnFoot, clearsVehicle } from '../../src/walls/clearance.js';
@@ -69,7 +70,7 @@ import { gateWidth } from '../../src/walls/gate-openings.js';
 const railWalls = Function('gateWidth',extract('const seedOf =','\n') + '\n' + extract('const fronts =','\n};') + '\n};\n' +
   extract('function railProfile','function* buildSchool') + extract('function railWalls','const T = 500') + 'return railWalls;')(gateWidth);
 let count = 0, sites = 0;
-for (const site of [...SCHOOLS,...ADDITIONS]) {
+for (const site of [...SCHOOLS,...ADDITIONS].map(withCampusFront)) {
   const walls = railWalls(site);
   if (walls.length) sites++;
   for (const w of walls) {

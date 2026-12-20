@@ -1,5 +1,27 @@
 # Palermo Drive · Street playtest
 
+## Four school approaches · 20 December · 20:01 GMT
+
+**Local only** · Fourteen walking checks passed across four campuses. The city review has 15 matched views. Staging remains on Krust and the 12-minute clock. Production stays on the 0.5.516 Mali trial.
+
+| Site | Playtest | Evidence and remaining work |
+| --- | --- | --- |
+| San Francesco d’Assisi | Cross the court to the deep canopy and potted plants. | The [school photograph](https://www.scuolasanfrancescodassisi.it/wp-content/uploads/2025/10/IMG_1075-scaled.jpg) confirms the sheltered entrance. The outer gate position is estimated. |
+| G. A. Cesareo | Read the lettering on the end wall and walk from Largo Beppe Alfano to the classroom wing. | See the top right photo on the [school plan cover](https://www.icscesareosalgari.edu.it/images/allegati/2024-25/varie/PTOF_PAIC8BJ00V-202528-202425-20241229.pdf#page=1). The gate location is approximate. |
+| M. Gandhi | Approach from Via Sardegna and walk between the trees. | The [school address](https://www.icsmontiiblei-veo.edu.it/luogo/plesso-gandhi/) fixes the street and spelling. [Playground photos](https://www.icsmontiiblei-veo.edu.it/wp-content/uploads/2026/01/PTOF-2025-26-PAIC8BS00P.pdf#page=21) give context. A front photo is still needed. |
+| Nino Bixio | Walk through both fence openings to the main building on Via Cassaro. | The [primary school pin](https://www.icspuglisi.edu.it/luogo/plesso-primaria-n-bixio/) confirms the site. The precise entrance needs a street photo. |
+
+**Remaining** · Of 254 school records, 123 have verified photos, 70 have candidates and 61 still lack a usable photo. The doors remain closed. Next, review public spaces beyond the centre.
+
+<details><summary>Geometry, walking and performance</summary>
+
+- The [packaged walking test](../tools/tests/school-approaches.mjs) starts five metres outside each gate, checks the route back out, and approaches each door from 1.7 m. The player steps up 32–33 cm and stops at the closed entrance. Two extra paths checked the side lane by San Francesco in both directions. The link from the mouth of the lane to Viale Regione still needs a separate check.
+- [School fronts](../tools/tests/school-fronts.mjs) checked 250 clear centres and three points on each new host wall. The barrier audit checked 83 gates. Wall clearance checked 9,614 rail segments across 82 sites. The landmark scan processed 1,288 records with zero errors.
+- Together the four sites grew from 6,696 to 7,726 triangles across the same 38 meshes. All 250 other school geometry hashes matched. The change uses existing material batches and local placement rules. No new relay events.
+- Four six-second runs facing San Francesco held 60 FPS in desktop Chrome with a touch viewport of 844 × 390, DPR 2 and 4× CPU slowdown. The 95th percentile frame gap was 20.0 and 20.5 ms before, 20.2 and 20.6 ms after. No gap exceeded 50 ms. These runs do not measure phone hardware.
+
+</details>
+
 ## Station entrances · 20 December · 19:40 GMT
 
 **Local only** · Four sites changed, 15 walking checks passed, ten camera angles compared. Staging stays on the Krust build. Production stays on the 0.5.516 Mali experiment.

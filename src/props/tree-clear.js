@@ -3,7 +3,17 @@ import { dumpClears } from '../events/discarica-ground.js';
 import { cemCleared } from './cemetery-props.js';   // the grave fields and cypress strips of the big cemeteries
 // Ground the generic trees of src/props/props.js keep clear of: [x, z, radius] in metres. A landmark that is a tree itself (the strangler figs of the Villa Garibaldi, src/landmarks/lmc-g.js)
 // is the one tree there; the generic lumps under its crown only hide its aerial roots. The bollards that src/props/props.js sets along the edges of pavements keep clear of them too.
+// Preserve planted edges but leave a continuous path between each
+// school gate and its porch. Both tree and weed lookups are spatially indexed.
+const schoolWalks = [];
+for (const [x,z,n,m,length] of [
+  [1068.5,2450.176,-.464,-.886,13], [-2670.9,-3230.31,.543,.84,22],
+  [-2822.45,-3187.4,-.43,-.903,26], [3520.8,3937.35,.756,.655,9],
+]) {
+  for(let t=1;t<length+1;t+=3) schoolWalks.push([x+t*n,z+t*m,2.45]);
+}
 export const TREE_CLEAR = [
+  ...schoolWalks,
   [507,645,21], // covered ticket hall, Palermo Centrale
   [648, -224, 24],   // the giant fig, crown about 40 m wide
   [704, -168, 16],   // and the second one
@@ -46,7 +56,7 @@ export const treeClearedBase = (x, z) => { if (inAny(TREE_CLEAR, x, z)) return t
 export const treeCleared = (x, z) => treeClearedBase(x, z) || cemCleared(x, z);   // (the cemeteries plant their own cypresses: src/props/cemetery-props.js)   // + the dance floor of the rave and its track (src/events/rave-ground.js), and the yard of the landfill mission (src/events/discarica-ground.js)
 // Ground the 2D weeds of src/props/props.js keep off as well (the canes at the foot of a wall, the tufts of the lots): [x, z, radius]. A landmark that draws tended ground adds its circles
 // (the stage, the pit and the stand of the Teatro di Verdura, src/landmarks/lmc-verdura.js). The weeds take no random numbers, so nothing else moves.
-export const WEED_CLEAR = mole.slice();
+export const WEED_CLEAR = [...mole, ...schoolWalks];
 // Regularly swept pedestrian pavements. Leave the planted troughs.
 for (let z=211;z<=273;z+=9) WEED_CLEAR.push([15.7+.51*z,z,8]);
 for (let z=-336;z<=-270;z+=9) WEED_CLEAR.push([15.7+.51*z,z,8]);

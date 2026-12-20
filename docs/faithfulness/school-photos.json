@@ -230,15 +230,18 @@
     "image": "https://www.repstatic.it/content/localirep/img/rep-palermo/2023/12/13/090536833-c98f2eca-71d1-4103-8c92-dd161a2fce74.jpg"
   },
   "w1427633603": {
-    "name": "Scuola elementare Ghandi",
-    "status": "missing",
-    "notes": "Le nuove viste mostrano un’attività commerciale sul lato opposto.",
+    "name": "Scuola elementare Gandhi",
+    "status": "candidate",
+    "notes": "La scuola indica via Sardegna 55. A pagina 21 il cortile della scuola dell’infanzia ha intonaco chiaro. Manca la vista del portone. Ingresso stimato sulla strada indicata.",
     "aerial": {
       "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.33028187,38.1450008,13.33112222,38.14566663&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
       "year": 2013,
       "aligned": false,
       "note": "Due blocchi distinti separati da un passaggio, perimetro incompleto."
-    }
+    },
+    "scope": "context",
+    "method": "School address and courtyard photographs",
+    "url": "https://www.icsmontiiblei-veo.edu.it/wp-content/uploads/2026/01/PTOF-2025-26-PAIC8BS00P.pdf#page=21"
   },
   "w42412740": {
     "name": "I.T.I.S. Alessandro Volta",
@@ -392,14 +395,18 @@
   },
   "w1242785918": {
     "name": "Istituto San Francesco d'Assisi",
-    "status": "missing",
-    "notes": "Nessuna ripresa frontale utile nel raggio di 100 m. Da verificare su altre fonti.",
+    "status": "verified",
+    "notes": "Cortile con pensilina chiara a sbalzo, fasce color crema, mattoni e vasi. Posizione della porta ricostruita sulla facciata interna. Da verificare il cancello esterno.",
     "aerial": {
       "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.32824323,38.14401066,13.32962478,38.14510529&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
       "year": 2013,
       "aligned": true,
       "note": "Grande U con copertura grigia uniforme e albero al centro della corte."
-    }
+    },
+    "scope": "courtyard",
+    "method": "Visual review",
+    "url": "https://www.scuolasanfrancescodassisi.it/",
+    "image": "https://www.scuolasanfrancescodassisi.it/wp-content/uploads/2025/10/IMG_1075-scaled.jpg"
   },
   "w682718516": {
     "name": "Scuola Elementare F.P. Perez",
@@ -492,16 +499,17 @@
   },
   "w80743059": {
     "name": "Scuola Media Statale G A Cesareo",
-    "scope": "unresolved",
-    "method": "Visual search",
-    "status": "missing",
-    "notes": "Esaminate 0 viste Mapillary e cercate immagini per nome e strada. Nessuna identificazione certa.",
+    "scope": "exterior",
+    "method": "Visual review",
+    "status": "verified",
+    "notes": "Foto «Plesso Cesareo» in alto a destra nella copertina. Scritta scura sulla testata chiara e ingresso laterale coperto. In gioco il cancello su Largo Beppe Alfano è indicativo.",
     "aerial": {
       "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.37250879,38.09325573,13.37351812,38.09405544&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
       "year": 2013,
       "aligned": true,
       "note": "Corpo lineare chiaro con porzione centrale scura e verde davanti."
-    }
+    },
+    "url": "https://www.icscesareosalgari.edu.it/images/allegati/2024-25/varie/PTOF_PAIC8BJ00V-202528-202425-20241229.pdf#page=1"
   },
   "w977504739": {
     "name": "Istituto Statale Nautico di Istruzione Superiore \"Gioeni-Trabia\"",
@@ -676,13 +684,14 @@
   "w80920170": {
     "name": "Scuola Elementare E Materna Nino Bixio",
     "status": "missing",
-    "notes": "La ricerca non distingue il plesso di via Cassaro dagli omonimi.",
+    "notes": "Il sito del plesso indica via Cassaro Bonanno 20 e localizza la primaria. Ingresso spostato dalla pertinenza al corpo principale. Manca una foto verificata del portone.",
     "aerial": {
       "source": "https://map.sitr.regione.sicilia.it/gis/rest/services/ortofoto/ortofoto_2013_25cm_sicilia/MapServer/export?bbox=13.40121592,38.07997185,13.40201517,38.08060511&bboxSR=4326&imageSR=3857&size=460,460&format=jpg&f=image",
       "year": 2013,
       "aligned": false,
       "note": "Sagoma sul verde al margine del tetto rosso, ingresso non individuabile."
-    }
+    },
+    "url": "https://www.icspuglisi.edu.it/luogo/plesso-primaria-n-bixio/"
   },
   "w44335415": {
     "name": "",

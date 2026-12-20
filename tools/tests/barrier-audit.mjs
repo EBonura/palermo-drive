@@ -1,3 +1,4 @@
+import {withCampusFront} from '../../src/landmarks/school-front-anchors.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {openGates, gateWidth} from '../../src/walls/gate-openings.js';
@@ -7,7 +8,7 @@ import {addExtraWalls, EXTRA} from '../../src/walls/wall-looks-sud.js';
 import {dressWalls} from '../../src/walls/wall-looks.js';
 import {PHOTO_FRONTAGES} from '../../src/walls/photo-frontages.js';
 
-const sites=[...SCHOOLS,...ADDITIONS], byTile=new Map();
+const sites=[...SCHOOLS,...ADDITIONS].map(withCampusFront), byTile=new Map();
 const drop=new Set(sites.flatMap(o=>Object.entries(o.dropF||{}).flatMap(([k,a])=>a.map(p=>k+':'+p))));
 function distance(p,x,z) {
   let d=Infinity;

@@ -263,6 +263,18 @@ function schoolBoard(o, idx) {
 // Photo observations only. Wall widths come from the site bake. Profiles
 // address individual entrances, not every branch of a school by that name.
 const fronts = {
+  // The Cesareo photo on the school's plan shows the tall cream end
+  // wall, dark lettering and a covered approach at the side.
+  w80743059: {wall:'#eee1c9',trim:'#fffaeb',bays:[3.3,2.46,1.01,1.57],rail:'#687276',
+    porch:8.2,stepWidth:5.3,canopy:'#fffaef',column:'#e6d3ae',board:'#eee1c9',ink:'#46332e',
+    label:['','CESAREO'],broad:true,low:true,returnSign:true},
+  w1427633603: {wall:'#f0d6a8',trim:'#ffefc1',bays:[2.55,1.98,.98,1.58],rail:'#296659',
+    stripe:true,low:true,board:'#275f56',label:['SCUOLA PRIMARIA','M. GANDHI'],porch:5,canopy:'#fdebbf',column:'#d37b49'},
+  w80920170: {wall:'#d6ad83',rail:'#2c5147',low:true,wood:true,notice:true,
+    gateLabelOnly:true,board:'#325345',label:['SCUOLA PRIMARIA','NINO BIXIO'],stepWidth:3.54},
+  // School's own courtyard photographs IMG_1075 and IMG_3453.
+  w1242785918: {wall:'#9d6a59',trim:'#f4dbad',rail:'#444f47',porch:8.9,canopy:'#ffedc9',
+    stepWidth:6,column:'#eee3cf',board:'#764938',label:['ISTITUTO','SAN FRANCESCO D’ASSISI'],broad:true,cloister:true},
   w81370156: { wall:'#a45c41', band:'#749581', rail:'#47493d', low:true, plinth:'#a45c41' },
   n9468588580: { wall:'#f4de9d', rail:'#642637', board:'#388bc1', ink:'#ffe470', ledge:true },
   w80632980: { wall:'#d39153', rail:'#302f31', porch:7, canopy:'#f4e2c8', plinth:'#a49c8d', pair:true, broad:true },
@@ -436,6 +448,30 @@ function reviewedFront(o, f, M, width) {
   if (!f) return;
   const span = width / 2 - .14;
   if (f.bays) entranceBays(f, M, span);
+  if (f.cloister) {
+    const strip=(x,y,w,h,c,z)=>panel('flat',w,h,{M,p:[x,y,z],c});
+    strip(0,-.2,span*2,11.94,f.wall,.026);
+    for(let i=-4;i<=4;i++) strip(3.12*i+1.47,0,.22,11.74,'#c69472',.051);
+    for(const y of [.68,4.52,8.12]) {
+      strip(0,y+2.25,span*2,.28,f.trim,.055);
+      for(let i=-4;i<=4;i++){
+        const x=i*3.12;
+        if(!i && y<1) continue;
+        strip(x,y,2.28,2.25,f.trim,.061);
+        panel('schDoor',2.06,2.09,{M,p:[x,y+.08,.082],uvk:[.485,.441],uvo:[.515,.559]});
+        strip(x,y,.08,2.25,'#e5d5bf',.09);
+      }
+    }
+    for(const side of [-1,1]) {
+      bx('flat',M,side*4.43,side*4.53,2.73,3.04,0,3.4,{c:f.trim});
+      for(const x of [3.52,5.13]){
+        cyl('flat',.45,.33,.58,7,{M,p:[x*side,0,1.48],c:'#b56745'});
+        cyl('flat',.32,.62,1.18,7,{M,p:[x*side,.55,1.48],c:x>4?'#466139':'#5c783d'});
+      }
+    }
+    bx('flat',M,-4.45,4.45,2.75,3.01,1.85,3.4,{c:f.canopy});
+    bx('flat',M,-4.51,4.51,2.76,3.21,3.38,3.53,{c:'#e4c69d'});
+  }
   if (f.twin) {
     for (const side of [-1,1]) for (let x=2.8;x<span-1.4;x+=4) {
       for (const dx of [-.72,.72]) panel('schGrille',1.32,2.18,{M,p:[side*(x+dx),1.86,.19]});
@@ -570,6 +606,9 @@ function* buildSchool(o, idx) {
   const seed = seedOf(o.osm), r = RNG(seed), front = fronts[o.osm];
   const rail = front?.rail || RAIL_COL[seed % RAIL_COL.length], wallC = front?.wall || WALL_COL[(seed >>> 4) % WALL_COL.length];
   const signKey = schoolBoard(o, idx);
+  // Painted signs use the same blank backing as the porch. Both pieces
+  // then share one material at the four revised entrances.
+  const backing = o.reviewedApproach ? 'flat' : 'schSignBack';
   begin(groundY(o.x, o.z));
   if (o.osm === 'w977504739') calaMural();
   // ---- the railing round the plot ----
@@ -596,6 +635,8 @@ function* buildSchool(o, idx) {
   if (o.gr && gate && o.road && !front?.gateOnWall) {
     let nx = o.road[0] - gate[0], nz = o.road[1] - gate[1]; const d = Math.hypot(nx, nz) || 1; nx /= d; nz /= d;
     if (o.rdir) { const t = nx * o.rdir[0] + nz * o.rdir[1]; nx -= t * o.rdir[0]; nz -= t * o.rdir[1]; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; }
+    // An inner court may run across the road instead of along it.
+    if (o.gateNormal) [nx,nz] = o.gateNormal;
     // At Orlando the nearest road runs perpendicular to the fenced edge.
     // Align the gate to the fence and keep its swinging leaves off the wall.
     const [gx,gz,gn,gm,clearWidth] = front?.gateFrame || [gate[0],gate[1],nx,nz,GATE_W];
@@ -610,7 +651,7 @@ function* buildSchool(o, idx) {
     // the board over the gate, on a bar between the pillars
     if (!front?.gateFrame) {
       bx('schPole', M, -hw - 0.6, hw + 0.6, 2.72, 2.82, -0.1, 0.1, { c: rail, noao: true });   // a beam from pillar top to pillar top, the board standing on it
-      bx('schSignBack', M, -1.7, 1.7, 2.82, 3.67, -0.06, -0.02, { c: '#d6d6d0', noao: true });
+      bx(backing, M, -1.7, 1.7, 2.82, 3.67, -0.06, -0.02, { c: '#d6d6d0', noao: true });
       panel(signKey, 3.3, 0.82, { M, p: [0, 2.84, -0.015] });
     }
     if (o.k === 'hosp') {   // the car park barrier, its arm up, and the porter's booth inside the gate
@@ -631,10 +672,25 @@ function* buildSchool(o, idx) {
     const sx = Math.min(1,wl/4.1, .55 + sy*.55);
     M.scale(new THREE.Vector3(sx, sy, sx));
     reviewedFront(o,front,M,wl/sx);
-    const nameW = front?.broad ? 5.4 : 3.7;
+    if (front?.returnSign) {
+      // End of the classroom wing facing Via Paratore.
+      const end = frame(1085.6,groundY(1085.6,2447.4),2447.4,.884,-.468);
+      panel('flat',7.61,8.33,{M:end,p:[0,-.2,.038],c:front.wall});
+      panel(signKey,5.9,1.45,{M:end,p:[0,5.65,.062]});
+      for(const x of [-1.66,1.66]){
+        panel('schDoor',1.68,1.54,{M:end,p:[x,3.35,.085],uvk:[.485,.441],uvo:[.515,.559]});
+        panel('schBars',1.68,1.54,{M:end,p:[x,3.35,.096],c:front.rail,uvk:[1.62,1]});
+        panel('schBars',2.04,1.13,{M:end,p:[x,.3,.085],c:front.rail});
+      }
+    }
     const doorY = 3.1, flagY = Math.max(3.9, Math.min(bh * 0.5, 5.6));   // the flags hang from the first floor, under the roofline of a low school
-    bx('schSignBack', M, -nameW/2-.05, nameW/2+.05, doorY - 0.05, doorY + 1.0, 0.02, 0.08, { c: '#d6d6d0', noao: true });
-    panel(signKey, nameW, 0.92, { M, p: [0, doorY, 0.085] });
+    // The Cassaro gate sits just two metres in front of the door.
+    if (!front?.gateLabelOnly) {
+      const nameW = front?.broad ? 5.4 : 3.7;
+      const signDepth = front?.cloister ? 3.49 : 0;
+      bx(backing, M, -nameW/2-.05, nameW/2+.05, doorY - 0.05, doorY + 1.0, signDepth + .02, signDepth + .08, { c: '#d6d6d0', noao: true });
+      panel(signKey, nameW, 0.92, { M, p: [0, doorY, signDepth + .085] });
+    }
     // the door: an aluminium-framed glass double door on two steps, under a concrete canopy
     const step = front?.stepWidth ? front.stepWidth / 2 : 1.6;
     bx('flat', M, -step, step, -0.3, 0.16, 0.0, 0.9, { c: '#bdb7aa' });

@@ -1,3 +1,4 @@
+import {withCampusFront} from '../landmarks/school-front-anchors.js';
 // Open the mapped school gates and the two fenced Manci approaches at
 // the jambs rather than dropping the entire perimeter of a property.
 import { SCHOOLS } from '../landmarks/schools-data.js';
@@ -5,11 +6,15 @@ import { ADDITIONS } from '../landmarks/school-additions.js';
 
 export const gateWidth = o => o.k === 'uni' || o.k === 'hosp' ? 6 : 4.4;
 const gates = new Map();
-for (const site of [...SCHOOLS, ...ADDITIONS]) {
+for (const site of [...SCHOOLS, ...ADDITIONS].map(withCampusFront)) {
   if (!site.gr || !site.gate || !site.road) continue;
   const [x,z] = site.gate, radius = gateWidth(site) / 2;
   register(x,z,radius);
 }
+// Bixio has a second fence along the footway. San Francesco has a
+// retaining wall just inside its courtyard. Keep both walks open.
+register(3526.5,3942.3,2.5);
+register(-2823.31,-3189.21,4.7);
 // Pavement walls between the street and the entrance at Crispi and Drago.
 // Both the rendered fence and its collision use these same cuts.
 register(434.83,-602.40,3.2);
