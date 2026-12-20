@@ -1,3 +1,4 @@
+import { stepAside } from './walker-space.js';
 import { yieldGuest } from './guest-space.js';
 import { footBox } from '../player/foot-collisions.js';
 import { WALKER_KNOCK, liftWalker, carryWalker, tumbleAngle } from '../core/impact.js';
@@ -1039,6 +1040,12 @@ export function createPedestrians(env) {
   function followWalk(i, path, dt) {
     if (path.exitAt!==undefined && streetTime>path.exitAt+path.travel && LEAVE[i]<0 && recoveringUntil[i]<=AGE[i]) LEAVE[i]=1;
     sampleWalk(path,streetTime,walkPose);
+    if (!path.escape && !path.returnTo &&
+        (path.sideStep || ((car.onFoot || peerBodies.length) &&
+         Math.abs(walkPose.x-car.x)<30 && Math.abs(walkPose.z-car.z)<30))) {
+      const local = car.onFoot && Math.abs(car.footY-Y[i])<1.6 ? car : null;
+      stepAside(walkPose,path,streetIds[i],local,peerBodies,dt,walkCell);
+    }
     const dx = walkPose.x-X[i], dz = walkPose.z-Z[i], dd = dx*dx+dz*dz;
     if(path.escape){
       const a=path.escape, rx=a.x-X[i], rz=a.z-Z[i], distance=Math.hypot(rx,rz);

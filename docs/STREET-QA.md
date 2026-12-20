@@ -102,3 +102,22 @@ Check offline and online play separately. Keep an eye on frame time in a queue, 
 - On Via Libertà the slowest recorded change to a lower detail level took 11.2 ms in throttled Chrome. Of that, 7.5 ms went to notifying systems that the old block was leaving. Another block took 7.9 ms in those listeners alone. Next measure which listener took that time. The phone result is still unknown.
 
 </details>
+
+<details><summary>02:36 UK · Measuring street cleanup and queue behaviour</summary>
+
+- Staging remained on 789f9d1b. Nine local gameplay checks passed at 128d6b26. I could provoke a driver, recognise a walker after the hit, travel in the right mode, test food and walk the arcade. The separate two-browser traffic test failed. Of 23 street vehicles, 13 appeared on both screens. The matching vehicles had the same models.
+- Vehicle owners now supply the width and length from the garage to local and remote traffic. The old 4.7 m fallback treated a scooter like a car.
+- The 85-second drives in the centre with 13410e38 recorded six, two and five sustained overlaps at different start times. The first had 20 before separating the vending lane. Twelve of the remaining 13 involved a vendor. I ruled out wider turns that clipped parked cars.
+- A replay near Krust found a taxi and a station wagon waiting on one another for more than a minute. A trial that gave the straight road priority moved the queue to a parked obstruction. Check where the tail of the queue ends before adopting any priority change.
+- The collision grid now releases empty cells. Unloading 220 blocks in a stress test left zero empty cells, down from 22,389. Contact queries still matched. This is a memory result. Mobile frame pacing requires a separate drive.
+- Multiplayer still uses the existing packet budget. Replaying a perfectly known 12.5 seconds of previous traffic on the second device matched the first device in the simulator. A real late join lacks that history. Replay from an arbitrary starting point still left cars out of place.
+
+</details>
+
+<details><summary>02:48 UK · Pavement and frame pacing</summary>
+
+- Four shared walkers on Maqueda passed a stationary player at centre distances of 75–79 cm. Player displacement was zero. The routine checks the shoulder before it starts moving. An initial test placed the player in front of a van, which moved the player 1.15 m. The pavement test now rejects a starting point next to traffic.
+- All 94 targeted tests and nine single-client gameplay checks passed. On two browsers, 19 vehicles matched out of 23, with no change of model. The median position error was 32 cm. One car differed by 145.46 m, which failed the test.
+- In 18 throttled Chrome drives, the ten blocks present across all three versions took 3.16 ms, 2.46 ms and 2.02 ms on average to unload their props. The middle version had only the visibility change. The last version also released the collision grid in reverse order. Other rendering and loading costs remain separate.
+
+</details>
