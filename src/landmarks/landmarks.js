@@ -2212,6 +2212,30 @@ function* buildPortaNuova(ctx) {
   ctx.skip.add(b.id);
 }
 
+// Painted recesses share the flat mesh. At street level these read as
+// panelled doors, rusticated jambs and recessed marble pedestal faces.
+function felicePanel(M, x, y, z, w, h, colour) {
+  const face = geo('plane', () => new THREE.PlaneGeometry(1, 1).translate(0, .5, 0));
+  part('flat', face, { M, p:[x,y,z], s:[w,h,1], c:colour, noao:true });
+}
+function feliceDoor(M, x, rusticated) {
+  slab('ashlar', M, x-1, x+1, .16, 3.59, .1, .39, '#d9cbb4');
+  slab('flat', M, x-.7, x+.7, .15, 3.28, .36, .41, '#192a28', {noao:true});
+  for (const side of [-1,1]) {
+    for (let i=0;i<3;i++) {
+      const cx=x+side*.33, y=.31+i*.97;
+      felicePanel(M,cx,y,.426,.57,.86,'#46524b');
+      felicePanel(M,cx,y+.06,.438,.46,.74,'#293a37');
+    }
+    if (rusticated) {
+      for (let i=0;i<7;i++) felicePanel(M,x+side*.88,.31+i*.44,.41,.31,.34,'#aa9378');
+    }
+  }
+  felicePanel(M,x+.12,1.51,.455,.08,.19,'#b78c50');
+  slab('marble', M, x-1.05,x+1.05,-.28,.18,.24,.91,'#cfc5b4');
+  slab('ashlar', M, x-1.15,x+1.15, 3.45,3.62,.3,.51,'#efe0c6');
+}
+
 // One pylon of Porta Felice. M: the frame at its centre, local +z towards the sea; s: the side of local x (+1 or -1) that faces the street between the two.
 function pylon(M, s) {
   const W = 11.6, D = 11.0, hw = W / 2, hd = D / 2;
@@ -2242,8 +2266,7 @@ function pylon(M, s) {
       pil('ashlar', G, X(v), 4.95, 10.6, 0.95, 0.3, TRIM);
     }
     for (const v of [2.5, -2.55]) {
-      slab('ashlar', G, X(v) - 0.95, X(v) + 0.95, 0.8, 3.55, 0, 0.14, TRIM);
-      slab('flat', G, X(v) - 0.68, X(v) + 0.68, -0.2, 3.25, 0.1, 0.18, '#2f3a30', { noao: true });
+      feliceDoor(G, X(v), v<0);
       winP(G, X(v), 6.25, 1.3, 2.5, 0, v > 0 ? 2 : 1, TRIM);
       slab('ashlar', G, X(v) - 1.0, X(v) + 1.0, 4.35, 5.5, 0, 0.12, TRIM);
     }
@@ -2279,15 +2302,38 @@ function pylon(M, s) {
     archRing('marble', H, X(C), 5.2, 2.0, 3.8, 0.3, 0.35, 0.22, WHITE);
     arched('flat', H, X(C), 5.2, 2.0, 3.8, 0.35, 0.04, '#5a564f');
     slab('marble', H, X(C) - 1.1, X(C) + 1.1, 4.5, 5.2, 0.35, 0.95, WHITE);
-    statue('marble', mul(H, tr(X(C), 5.2, 0.62)), 2.7, { c: '#f4f1e8', cloak: '#ddd8cc' });
+    // The niche figures carry a shell above their heads.
+    figureP(mul(H,tr(X(C),5.2,.73)), 2.93, { key:'marble', al:'raise', ar:'raise', skirt:true, i:s+1, far:true });
+    flushStamps();
+    lathe('marble', [[.22,0],[.68,.19],[.72,.32],[0,.32]], 10, { M, p:[X(C),8.06,hd+.73], c:WHITE });
     slab('marble', H, X(C) - 1.4, X(C) + 1.4, 9.3, 10.4, 0.35, 0.55, WHITE);
     slab('flat', H, X(C) - 1.15, X(C) + 1.15, 9.45, 10.25, 0.55, 0.57, '#aaa494', { noao: true });
-    slab('marble', H, X(C) - 1.35, X(C) + 1.35, 2.35, 3.8, 0.35, 0.55, WHITE);
-    sphere('marble', 0.35, { M: H, p: [X(C), 2.0, 0.65], c: GREY2, seg: 6 });
-    lathe('marble', [[0, 0], [0.45, 0.05], [0.4, 0.35], [1.3, 0.7], [1.3, 0.9], [1.1, 0.9], [0, 0.72]], 10, { M: mul(H, tr(X(C), 0.65, 1.15)), c: '#d4d0c4' });
-    for (let i = 0; i < 3; i++) slab('marble', H, X(C) - 2.5 + i * 0.3, X(C) + 2.5 - i * 0.3, -0.4, 0.25 + i * 0.2, 0.3, 2.7 - i * 0.35, GREY2);
+    for (const v of [4.35,-.05]) {
+      felicePanel(H,X(v),1.13,1.21,1.24,2.49,'#98948c');
+      felicePanel(H,X(v),1.24,1.225,1.08,2.31,'#bfbcb4');
+      slab('marble',H,X(v)-.85,X(v)+.85,.63,.96,.4,1.31,WHITE);
+    }
+    slab('marble', H, X(C)-1.35, X(C)+1.35, 2.35,3.8,.35,.55,WHITE);
+    felicePanel(H,X(C),2.46,.564,2.48,1.25,'#b5afa3');
+    slab('marble',H,X(C)-.5,X(C)+.5,2.22,2.39,.36,.88,WHITE);
+    sphere('marble',.32,{M:H,p:[X(C),1.98,.63],c:GREY2,seg:6});
+    disc('flat',H,X(C),1.91,.098,.92,.05,'#453b32',8);
+    // A clear landing between the last tread and the bowl.
+    lathe('marble', [[0,0],[.47,0],[.37,.29],[1.05,.58],[1.15,.75],[1.15,.88],[1,.88],[0,.71]], 10,
+      { M:mul(H,tr(X(C),.65,.98)), c:'#d4d2ca' });
+    for (let i=0;i<4;i++) {
+      const half=2.52-i*.23;
+      slab('marble',H,X(C)-half,X(C)+half,-.4,.17+i*.16,.3,3.27-i*.39,i%2?GREY:GREY2);
+    }
     slab('plaster', H, X(-5.8), X(-1.45), 0.8, 10.6, 0, 0.1, '#e8caad');
     slab('marble', H, X(-4.9), X(-2.5), 1.7, 2.9, 0.1, 0.22, WHITE);
+    // Low wall fountain on the outside wing, beside the main basin.
+    const lip=X(-3.67);
+    slab('marble',H,lip-1.68,lip+1.68,-.35,.74,0,1.07,GREY2);
+    slab('marble',H,lip-1.77,lip+1.77,.74,.94,0,1.16,WHITE);
+    slab('flat',H,lip-1.57,lip+1.57,.94,.95,.17,1,'#696e66');
+    disc('marble',H,lip,1.29,.29,.11,.22,GREY2);
+    disc('flat',H,lip,1.29,.075,.32,.08,'#413938');
     balus(mul(H, tr(X(-3.8), 11.8, 0.25)), 4.0, 1.1);
     slab('marble', H, X(-5.8), X(-4.7), 11.8, 13.4, -0.4, 0.55, GREY);
     statue('marble', mul(H, tr(X(-5.25), 13.4, 0.1)), 2.5, { c: WHITE });
@@ -2304,10 +2350,19 @@ function pylon(M, s) {
   // ---- the two flanks
   for (const sg of [-1, 1]) {
     const S = mul(M, mul(rotY(sg * PI / 2), tr(0, 0, hw)));
-    for (const x of [-hd + 0.75, hd - 0.75]) pil('ashlar', S, x, 4.95, 10.6, 0.95, 0.22, TRIM);
-    winP(S, 0, 6.25, 1.3, 2.5, 0, 2, TRIM);
-    slab('ashlar', S, -1.2, 1.2, 5.75, 6.0, 0, 0.7, TRIM); balus(mul(S, tr(0, 6.0, 0.65)), 2.3, 1.0, { c: IRON });
-    if (sg === s) { balus(mul(S, tr(0, 11.8, 0.4)), D, 1.0, { c: IRON }); winP(mul(S, tr(0, 0, -0.15)), 0, 12.3, 1.3, 2.6, 0, 1, TRIM); }
+    // The Corso runs between two blank panels below the upper balconies.
+    // The outer faces have a small oculus and two slit windows instead.
+    if (sg === s) {
+      slab('marble',S,-1.24,1.24,5.24,8.1,0,.06,'#ab9d89');
+      slab('marble',S,-1.17,1.17,5.31,8.03,.06,.09,'#c9bda6');
+      balus(mul(S,tr(0,11.8,.4)),D,1,{ c:IRON });
+      winP(mul(S,tr(0,0,-.15)),0,12.3,1.3,2.6,0,1,TRIM);
+    } else {
+      disc('ashlar',S,0,7.45,.78,.01,.15,TRIM,12);
+      disc('flat',S,0,7.45,.56,.17,.04,'#342d27',12);
+      for (const y of [4.72,9.66]) felicePanel(S,0,y,.04,.43,.8,'#332d29');
+    }
+    for (const x of [-hd+.75,hd-.75]) pil('ashlar',S,x,4.2,10.6,.95,.22,TRIM);
   }
 }
 function buildPortaFelice(ctx) {
@@ -2749,10 +2804,13 @@ const COLLISION = (() => {
   // Porta Nuova: the plinths and rusticated courses that stand out from the two faces of each pier (the piers themselves are in src/landmarks/lmc-gates.js)
   out['Porta Nuova'] = [-1, 1].flatMap(sx => [-1, 1].flatMap(sz => ringSegs(localRect([-750.8, 395.6], 0.907, -0.42, ...[sx * 2.95, sx * 9.0].sort((p, q) => p - q), ...[sz * 8.8, sz * 9.55].sort((p, q) => p - q)))));
   // Porta Felice: the fountain basins, pedestals and steps at the foot of the two marble fronts, on the sea side (the pylons have their footprints' walls)
-  out['Porta Felice'] = [[[870.4, -446.35], -1], [[881.2, -425.6], 1]].flatMap(([c, s]) => [
-    ...raised(ringSegs(localRect(c, .88, -.47, ...[-s*1.1,s*5.4].sort((p,q)=>p-q), 5.4,8.25)),1.55),
-    ...raised(ringSegs(localRect(c, .88, -.47, ...[-s*1.1,s*5.4].sort((p,q)=>p-q), 5.4,6.95)),10.6)
-  ]);
+  out['Porta Felice'] = [[[870.45,-445.825],-1], [[881.2,-425.6],1]].flatMap(([c,s]) => {
+    const ledge = (x0,x1,depth,h) => raised(ringSegs(localRect(c,.882,-.471,s*x0,s*x1,5.5,5.5+depth)),h);
+    return [
+      ...ledge(-.37,4.67,3.27,.65), ...ledge(1,3.3,2.13,1.53),
+      ...ledge(-.9,5.2,1.35,10.6), ...ledge(-5.44,-1.90,1.16,.95)
+    ];
+  });
   // Cattedrale, the south porch: the block behind the three arches (21 m wide, 4.2 m deep) with the screen in front and the two pylons, one rectangle
   { const E = [0.891, -0.454], S = [0.454, 0.891], O = [-458, 152], px = O[0] - 31.5 * E[0] + 27.4 * S[0], pz = O[1] - 31.5 * E[1] + 27.4 * S[1];
     out['Cattedrale'] = ringSegs(localRect([px, pz], S[0], S[1], -11.9, 11.9, -4.3, 1.4)); }

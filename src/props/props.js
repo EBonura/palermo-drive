@@ -2584,6 +2584,14 @@ function* generate(S, BUD) {
   const onCrossing = crossingGap(S.fenceCtx, CW, S.aoi);
   const inChannel = channelClearance(S.fenceCtx);
   const onRails = tramClearance(S);
+  // Swept stone aprons at Porta Felice. Only reject final placements,
+  // keeping all street random draws and reservations in their usual order.
+  const nearFelice = S.x0<895 && S.x1>858 && S.z0< -411 && S.z1> -460;
+  function feliceApron(x,z) {
+    const dx=x-875.8, dz=z+435.98;
+    const side=Math.abs(.471*dx+.882*dz), depth=.882*dx-.471*dz;
+    return side>3.25 && side<19.7 && depth> -7.9 && depth<12.5;
+  }
   const noPlants = plantingMask(S.fenceCtx, S.x0, S.z0);
   const rand = rng(S.seed);
   const R = (a, b) => a + rand() * (b - a);
@@ -2616,6 +2624,7 @@ function* generate(S, BUD) {
     if (noPlants && (TREE_LIKE.has(model) || model === 'shrub' || model === 'macchia' || model === 'spr') && noPlants(x,z)) return;
     if (propBlocked(x, z, 1.6, TREE_LIKE.has(model) || model === 'macchia' || model === 'shrub')) return;   // (decided as anywhere else, only not put)
     const sp = SPECS[model], park = sp && sp.kind === 'park', slot = park ? S.tk + ':' + Math.round(x) + ',' + Math.round(z) : null;
+    if (nearFelice && (sp?.kind==='bags' || sp?.kind==='bin') && feliceApron(x,z)) return;
     if (foodVans.length) {
       for (const [cx,cz,yaw] of foodVans) {
         const dx=x-cx, dz=z-cz;
@@ -2715,7 +2724,7 @@ function* generate(S, BUD) {
   // sprite index rather than a rotation, since these face the camera.
   const plantColour=new THREE.Color();
   const spr = (kind,x,z,k,t1,t2,t3,tan) => {
-    if (shore(x,z) || weedCleared(x,z)) return;
+    if (shore(x,z) || weedCleared(x,z) || (nearFelice && feliceApron(x,z))) return;
     // Scatter can drift across a kerb from the source plot. Keep planted
     // verges, but leave driveways and paved shop thresholds clear.
     if (asphalt(x,z) || paving(x,z)) return;

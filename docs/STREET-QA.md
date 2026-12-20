@@ -1,5 +1,22 @@
 # Palermo Drive · Street playtest
 
+## Porta Felice · 20 December · 18:24 GMT
+
+| Scope | Result | Next check |
+| --- | --- | --- |
+| Local only | Both fountains have clear approaches and four walkable steps. The figures hold shells overhead. The Corso doors now reach their thresholds. | Check the climb on a phone. Production remains on the 0.5.516 Mali experiment. |
+| Historic gates | Six checked and changed. Felice joins Greci, Reale, Leoni, Carini and Sant’Agata. | Nuova, Vicari and Mazzara still need matched views. |
+
+<details><summary>Porta Felice references and validation</summary>
+
+Four before and after pairs are in <code>Local-review/index.html#felice20</code>. Compare the [statues and fountains](https://commons.wikimedia.org/wiki/File:Porta_Felice_(Palermo)_21_06_2026_06.jpg), [city approach](https://commons.wikimedia.org/wiki/File:Porta_Felice_(Palermo)_21_06_2026_02.jpg) and [side window](https://commons.wikimedia.org/wiki/File:Harvey_Porta_Felice.jpg). The door panels and stair dimensions are approximate. Temporary awnings are omitted.
+
+- All 28 packaged walking routes passed. At Felice the player crossed both ways, climbed each staircase to the basin and stopped at each outer trough. The north curb accounts for 15 cm of the 65 cm climb.
+- All 10 prop tests and 26,756 clearance samples passed. The walk scan processed 1,288 registrations without errors. The review loaded eight images at 390 and 1,280 px without horizontal overflow.
+- Both pylons together went from 7,340 to 7,990 triangles in nine meshes. The finer collision shapes add 16 wall segments. Street generation filters bins, bags and weeds after drawing their positions. No new textures or relay messages. Phone frame times and live multiplayer remain unmeasured.
+
+</details>
+
 ## Porta dei Greci · 20 December · 18:08 GMT
 
 | Scope | Result | Next check |

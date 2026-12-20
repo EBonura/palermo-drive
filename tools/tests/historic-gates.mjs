@@ -13,6 +13,7 @@ try {
     {site:"Porta Carini, west pylon",x:-659.9,z:-386.1,nx:-.246,nz:-.969,side:6.1},
     {site:"Porta Reale",x:1130.15,z:140.6,nx:.465,nz:.885,side:8.2},
     {site:"Porta dei Greci",x:1114.85,z:-47.85,nx:.7478,nz:-.66395,side:4,approach:10.5,pier:7.15,edge:2},
+    {site:"Porta Felice",x:875.8,z:-435.975,nx:.8821,nz:-.4711,approach:9.7,side:14,pier:6.5,basin:9.5},
   ];
   for (const gate of gates) {
     const p=await browser.newPage(),errors=[];
@@ -22,7 +23,7 @@ try {
     await p.waitForFunction(()=>window.game?.lean&&!document.querySelector('#loading:not(.gone)'),{timeout:65000});
     await p.evaluate(()=>game.setOnFoot(true));
     await p.waitForFunction(site=>game.driver3d()?.action==='Idle' && game.vehicle.walk.active.some(r=>r.site===site),{},gate.site);
-    const result=await p.evaluate(({x,z,nx,nz,side,edge,approach=5})=>{
+    const result=await p.evaluate(({x,z,nx,nz,side,edge,basin,approach=5})=>{
       const {car,keys,walkPhysics}=game;
       const yaw=Math.atan2(-nx,-nz);
       function pass(side,dir){
@@ -42,12 +43,16 @@ try {
         for(const dir of [-1,1]) through.push(pass(-edge,dir),pass(edge,dir));
         blocked.push(pass(-side,-1),pass(side,-1));
       }
-      return {through,blocked};
+      // Climb the seafront steps on both pylons. The curb accounts for
+      // 15 cm of the height on the north side. The rim should stop the player after the climb.
+      const steps=basin ? [pass(-basin,1),pass(basin,1)] : [];
+      return {through,blocked,steps};
     },gate);
     console.log(gate.site,result);
     const approach=gate.approach??5;
     for (const r of result.through) assert.ok(r.distance<2-approach && r.rise<.25);
     for (const r of result.blocked) assert.ok(r.distance>(gate.pier??.3) && r.distance<approach-.2 && r.rise<.25);
+    for (const r of result.steps) assert.ok(r.distance>6.9 && r.distance<7.6 && r.rise>.46 && r.rise<.69);
     assert.deepEqual(errors,[]);
     await p.close();
   }
