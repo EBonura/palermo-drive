@@ -1,5 +1,21 @@
 # Palermo Drive · Street playtest
 
+## Via Dante · 20 December · 17:21 GMT
+
+| Where | What to try | Next check |
+| --- | --- | --- |
+| [Staging cadf0d52](https://stg.palermo-drive.it/?play&time=23&help=0&p2p=off&at=-730,-945,-2.858) | Walk into Krust, drink at the bar, slap a guest and return. | Check the doorway and camera on a phone. |
+| Local 3448df34 | Swipe through all 30 items in Sacchiatta. The selected model turns and each category remembers its selection. | Review Ventaglio before staging. |
+
+<details><summary>Playtest evidence</summary>
+
+- Krust passed the staging walkthrough with touch, keyboard and simulated gamepad input, including a sixth drink. The room is private. Remote players still see you at the entrance.
+- The local full-length test measured 4.75 seconds to a steady camera and 29.76 seconds to an empty glass from the first reading. Run with `PD_FULL_GLASS=1 node tools/tests/krust.mjs dist /tmp/krust` using a packaged build and PD_CHROME.
+- All 13 pub fronts fit the existing geometry budget. The terrace test measured 12,890 triangles and 496,794 bytes in the coloured meshes.
+- Local inventory checks covered wraparound, drag cancellation, item expiry, category changes, purchases and the separate combat menu.
+
+</details>
+
 ## City review · 20 December · 14:20 GMT
 
 **Live** · Production 0.5.516 splits Mali phone visits between the current renderer, depth discard alone and matrix reuse alone. No Mali visits reported by 14:20. Staging remains at 0d88a355.
