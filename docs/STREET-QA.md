@@ -139,3 +139,12 @@ Check offline and online play separately. Keep an eye on frame time in a queue, 
 - No simulator packets were dropped, malformed or rate limited out of 485 frames. The additional observations are read inside the browser by the local test. No new game packets or production diagnostics were added.
 
 </details>
+
+<details><summary>03:50 UK · Rejected queue retention experiment</summary>
+
+- I kept stopped cars behind the camera for 150 metres when two players were together. A simulation with opposite views improved, so I ran the same nine two-browser launches against this version.
+- The local replay got worse. Traffic passed 9 of 144 checks, down from 11. Among cars seen on the first screen, 2,187 of 4,605 were within three metres on the second screen (47%). The staging build scored 2,224 of 3,894 (57%). Walkers held at 143 of 144. No rate drops in 473 local relay frames.
+- I removed the experiment. Queue history still differs between clients. Keeping stale cars longer increases the time it takes to recover. There was no staging release for this experiment.
+- The CPU profiler could fail when inspecting minified game files and still exit successfully. I corrected its module lookup and error status. The minified Fante and Maqueda probes then both produced profiles. This only affects local tools.
+
+</details>
