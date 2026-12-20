@@ -1,5 +1,24 @@
 # Palermo Drive · Street playtest
 
+## Kalsa · 20 December · 17:31 GMT
+
+| Scope | Result | Next check |
+| --- | --- | --- |
+| Local only | Porta Reale now has two unobstructed stone fronts. Walk through in either direction and try each base. | Compare both sides of Porta dei Greci. |
+| Historic gates | Four of nine checked and changed. Leoni, Carini, Sant’Agata and Reale have photo comparisons. | Greci, Felice, Nuova, Vicari and Mazzara remain. |
+
+<details><summary>Porta Reale evidence and checks</summary>
+
+The local city review at <code>Local-review/index.html#reale20</code> compares three matched views. See the [piazza](https://commons.wikimedia.org/wiki/File:Porta_Reale_(Palermo)_24_05_2026_01.jpg) and [east plaque](https://commons.wikimedia.org/wiki/File:Porta_Reale.jpg). Side elevations remain approximate.
+
+The two building faces behind the gate no longer generate shops or balconies. The bases and their collision edges moved out 31 cm to clear the roof. The model reuses the plaster material. No relay changes. Mobile frame time remains unmeasured.
+
+- The packaged local build passed all 12 walks in <code>tools/tests/historic-gates.mjs</code>, including both passages and both stops at Reale.
+- The clearance suite passed 26,639 samples after regenerating only Reale’s wall profile. The walkability scan processed 1,288 registrations without errors.
+- All six images opened at 390 and 1,280 px with no horizontal overflow.
+
+</details>
+
 ## Via Dante · 20 December · 17:21 GMT
 
 | Where | What to try | Next check |

@@ -717,8 +717,15 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         bm = bpEdge(ax, az, bx, bz);
         if (bm) { const w = B.spec.walls[bm.i]; if (w) W = { ...sp, ...w }; }
       }
-      if (W.mural) {
-        // Solid backing even before the mural streams in.
+      // Porta Reale (round2/lmc-r2-g1.js) occupies just the two short
+      // returns facing the piazza. Keep the original walls and roof, but
+      // no bar awning, projecting balcony or roof trim through its stone.
+      const gateFace = nz > .7 && len < 6 && (
+        (B.source.id === 'w279882187' && ax >= 1135 && ax <= 1141 && bx >= 1135 && bx <= 1141) ||
+        (B.source.id === 'w279887294' && ax >= 1120 && bx >= 1120)
+      );
+      if (W.mural || gateFace) {
+        // Solid backing even before the landmark streams in.
         strip(0, 1, foot0, foot1, yTop, yTop, 0, 1, L.blank, .8, 1, 0, 1);
         return;
       }

@@ -386,20 +386,38 @@ const leoWalls = () => LP.flatMap(p => wallsOf(frame(p[0], 0, p[1], LN[0], LN[1]
 // =====================================================================================================
 // Porta Reale: the two fronts
 // =====================================================================================================
-const RW = 4.7, RP = 0.35;                                       // width; how far a front stands before the building's wall
+// Even the recessed attic must clear the 38 cm coppi roof overhang.
+const RW = 4.7, RP = 0.66;                                       // width; how far a front stands before the building's wall
 const REALE = [{ a: [1135.4, 138.0], b: [1139.46, 135.62], east: true }, { a: [1120.76, 145.43], b: [1125.0, 143.4], east: false }];
 const realeFrame = (q, y) => { const dx = q.b[0] - q.a[0], dz = q.b[1] - q.a[1], l = Math.hypot(dx, dz), n = [-dz / l, dx / l]; return frame((q.a[0] + q.b[0]) / 2, y, (q.a[1] + q.b[1]) / 2, n[0], n[1]); };
 function realePylon(M, east, seed) {
   const W = RW / 2, r = RNG(seed), P = (x0, x1, y0, y1, z0, z1, c, o) => bx('plaster', M, x0, x1, y0, y1, z0, z1, { c, noao: true, ...o });
-  P(-W, W, -0.8, 13.2, -1.5, RP - 0.12, '#c49b70', { noao: false });
-  P(-W - 0.1, W + 0.1, -0.8, 1.05, -1.5, RP + 0.18, '#a99a80', { noao: false }); P(-W - 0.04, W + 0.04, 1.05, 1.3, -1.5, RP + 0.08, '#bba98a');
+  P(-W, W, -0.8, 13.2, -1.5, RP - .12, '#b59670', { noao: false });
+  P(-W-.1, W+.1, -.8, 1.05, -1.5, RP+.18, '#968772', { noao: false });
+  P(-W-.04, W+.04, 1.05, 1.3, -1.5, RP+.08, '#b4a289');
+  const flake = new THREE.ShapeGeometry(shapeOf([[-.5,0],[.4,.12],[.5,.8],[.17,1],[-.42,.66]]));
+  // The two shaft bases and capitals stand proud of a recessed central bay.
+  // Stains sit on each face. Thin boxes spanning the recess used to float.
   for (const s of [-1, 1]) {
     const x = s * 1.12;
-    P(x - 0.8, x + 0.8, 1.3, 10.65, RP - 0.2, RP + 0.04, s < 0 ? '#caa578' : '#c29a6e', { noao: false });
-    P(x - 0.88, x + 0.88, 10.65, 10.95, RP - 0.2, RP + 0.14, '#b49c7a'); P(x - 0.95, x + 0.95, 10.95, 11.2, RP - 0.2, RP + 0.22, '#a89272');
+    const course = (w, y, top, z, color) => P(x-w, x+w, y, top, RP-.2, RP+z, color);
+    course(.88, 1.3, 2.45, .11, '#b6a185');
+    course(.92, 2.45, 2.61, .16, '#d4bd99');
+    course(.8, 2.61, 10.65, .08, s < 0 ? '#c7a77b' : '#c3a276');
+    course(.84, 10.65, 10.77, .14, '#9a8369');
+    course(.88, 10.77, 11.08, .18, '#cbb798');
+    course(.95, 11.08, 11.24, .26, '#ad997d');
+    // Chipped lower render and rain trails below the capital, using
+    // the same plaster batch. Keep the name plaque unobstructed.
+    for (let i=0; i<12; i++) {
+      const w=.08+r()*.43, h=.12+r()*.77;
+      const u=x-.78+w/2+r()*(1.56-w), y=i<6 ? 2.63+r()*.27 : 10.62-h-r()*.32;
+      const stain = tr(u, y, RP + .086 + i*.001).scale(new THREE.Vector3(w, h, 1));
+      part('plaster', flake, {
+        M: mul(M, stain), c: i%3 ? '#b69874' : '#d8bd99', noao: true,
+      });
+    }
   }
-  // peeled and stained patches
-  for (let i = 0; i < 16; i++) { const x = -W + 0.3 + r() * (RW - 0.9), y = 1.3 + r() * r() * 8.5, ww = 0.2 + r() * 0.75, hh = 0.2 + r() * 0.9, z = Math.abs(Math.abs(x + ww / 2) - 1.12) < 0.8 ? RP + 0.045 : RP - 0.115; P(x, x + ww, y, y + hh, z, z + 0.006 + i * 0.0004, ['#bd9d74', '#b6946c', '#cba97f', '#ae9272'][(r() * 4) | 0]); }
   // frieze, cornice, attic with its two end blocks, finials
   P(-W - 0.02, W + 0.02, 11.9, 12.1, -1.5, RP - 0.02, '#bd9a72');
   P(-W - 0.2, W + 0.2, 13.2, 13.5, -1.6, RP + 0.25, '#b39b7a'); P(-W - 0.45, W + 0.45, 13.5, 13.8, -1.75, RP + 0.55, '#a8957a'); P(-W - 0.6, W + 0.6, 13.8, 14.05, -1.85, RP + 0.72, '#8e8170');
