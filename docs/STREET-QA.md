@@ -18,6 +18,16 @@
 
 </details>
 
+<details><summary>La Favorita · 20 December · local</summary>
+
+**Checked** · Eleven registrations cover nine gates. Ten returned walkable geometry. Porta Nuova has a separate collision record. Eight gates still need photo checks in this pass.
+
+**Changed** · Both lions at Porta dei Leoni now face the square. The inscriptions and their garlands follow the [frontal view](https://www.torreata.it/images/articoli/torreata-residence-box-favorita.jpg) and [view across Piazza Leoni](https://panormus.es/Palermo/Piana-dei-Colli-lugares/Imagenes/Piazza-Leoni.jpg). The back of the lodge remains unverified.
+
+**Validation** · Run `node tools/tests/leoni-walk.mjs dist-stg` against a local build. Three passes cleared the road in both directions and stopped at both piers. The model retains 1,406 triangles, four meshes and its original texture dimensions. Hardware frame times remain untested.
+
+</details>
+
 ## Magione and Vucciria · 20 December · staging 0d88a355
 
 [Play staging](https://stg.palermo-drive.it/) · [Interaction inventory](STREET-INTERACTIONS.md) · app.4e393a1e94.js · Production unchanged

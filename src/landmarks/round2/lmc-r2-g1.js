@@ -270,33 +270,64 @@ function leoPaint(g, w, h) {   // three faces of 2.6 x 3.1 m side by side: a pla
     const p = painter(g, w / 3, h, LW, 3.1), { R } = p;
     g.save(); g.translate(f * w / 3, 0);
     R(-1.05, 0.2, 1.05, 2.85, '#ddcfae'); R(-0.98, 0.27, 0.98, 2.78, '#8f7f60'); R(-0.92, 0.27, 0.98, 2.72, '#c3b390');
-    if (f) {
-      R(-0.88, 1.65, 0.88, 2.5, '#e2d6b6'); R(-0.8, 1.72, 0.8, 2.43, '#a2906c'); R(-0.74, 1.76, 0.74, 2.37, '#d8caa6'); p.blob(0, 2.55, 0.2, 0.16, '#d8caa6'); p.blob(0, 2.55, 0.1, 0.08, '#8f7f60'); p.blob(0, 1.1, 0.16, 0.34, '#a8967a');
-      g.fillStyle = '#3c3224'; g.font = `bold ${Math.round(0.24 * p.sy)}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(f === 1 ? 'REAL TENUTA' : 'LA FAVORITA', p.X(0), p.Y(2.06), 1.42 * p.sx);
+    // Piazza Leoni, seen from the square (Torreata, torreata-residence-box-favorita.jpg).
+    // Rain marks sit under the carving. Keep the letters legible in the existing 96 px panel.
+    for (let i = 0; i < 13; i++) {
+      const x = -1.3 + r() * 2.6, ww = 0.03 + r() * 0.2;
+      const gr = g.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, `rgba(48,42,34,${0.17 + r() * 0.24})`);
+      gr.addColorStop(0.16 + r() * 0.54, 'rgba(48,42,34,0)');
+      g.fillStyle = gr; g.fillRect(p.X(x), 0, ww * p.sx, h);
     }
-    for (let i = 0; i < 9; i++) { const x = -1.3 + r() * 2.6, ww = 0.05 + r() * 0.28; const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, `rgba(48,42,34,${0.25 + r() * 0.3})`); gr.addColorStop(0.3 + r() * 0.6, 'rgba(48,42,34,0)'); g.fillStyle = gr; g.fillRect(p.X(x), 0, ww * p.sx, h); }
+    if (f) {
+      const light = '#f0e2c5', stone = '#ddceac', shadow = '#887559';
+      R(-.9, 1.54, .9, 2.58, shadow); R(-.86, 1.59, .87, 2.63, light);
+      R(-.8, 1.64, .8, 2.57, stone);
+      for (const side of [-1, 1]) {
+        for (const y of [1.72, 2.48]) {
+          const x = side * .73;
+          p.blob(x, y, .11, .1, shadow); p.blob(x, y+.025, .074, .073, light);
+          p.blob(x, y+.025, .034, .037, shadow);
+        }
+        for (let i=0; i<6; i++) {
+          const x = side*(.11+i*.107), y = 1.68 + .36*(i/5)**2;
+          p.blob(x, y, .075, .085, shadow); p.blob(x-side*.02, y+.055, .065, .075, light);
+        }
+      }
+      p.blob(0, 2.59, .24, .23, shadow); p.blob(0, 2.64, .19, .18, light);
+      p.blob(0, 2.57, .115, .15, shadow); p.blob(-.015, 2.55, .075, .105, stone);
+      p.line(-.12, 1.58, .12, 1.58, .10, shadow);
+      p.blob(0, 1.45, .09, .1, shadow);
+      p.poly([[-.19,1.25],[0,1.35],[.19,1.25],[.16,.88],[0,.75],[-.16,.88]], '#9d9075');
+      p.poly([[-.16,1.24],[0,1.32],[.15,1.24],[.12,.9],[0,.79],[-.13,.9]], '#d1c8af');
+      g.fillStyle = '#463726'; g.font = `bold ${Math.round(0.21 * p.sy)}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(f === 1 ? 'REAL TENUTA' : 'LA FAVORITA', p.X(0), p.Y(2.15), 1.36 * p.sx);
+    }
     g.restore();
   }
 }
 // a lioness lying on the slab, head up: +z of M is the way it looks
 function lion(M) {
   const c = '#97917f', d = '#726d60', o = { M, c, noao: true };
-  sphere('flat', 0.44, { M, p: [0, 0.42, -0.72], seg: 8, kz: 1.15, c: '#878172', noao: true });
-  cyl('flat', 0.36, 0.36, 1.15, 8, { M, p: [0, 0.41, -0.72], rx: PI / 2, c, noao: true });
-  sphere('flat', 0.44, { M, p: [0, 0.57, 0.36], seg: 8, ky: 1.15, c, noao: true });
-  const H = mul(M, mul(tr(0, 0, 0.42), mul(rotY(-0.75), tr(0, 0, -0.42))));   // the head turns towards whoever arrives
+  sphere('flat', 0.44, { M, p: [0, 0.42, -0.72], seg: 6, kz: 1.15, c: '#878172', noao: true });
+  cyl('flat', 0.36, 0.36, 1.15, 6, { M, open:true, p: [0, 0.41, -0.72], rx: PI / 2, c, noao: true });
+  sphere('flat', 0.44, { M, p: [0, 0.57, 0.36], seg: 6, ky: 1.15, c, noao: true });
+  // Both statues look straight down the approach. The paws rest at the lip
+  // of the plinth. The cheeks, folded headcloth and muzzle read in silhouette.
+  cyl('flat', .32, .47, .7, 6, { ...o, open:true, p:[0,.51,.42], rx:.15 });
+  sphere('flat', .4, { ...o, p:[0,1.27,.53], seg:7, ky:1.13, c:'#827d70' });
+  sphere('flat', .31, { ...o, p:[0,1.26,.72], seg:7, ky:1.21, c:'#b5ad9a' });
   for (const s of [-1, 1]) {
-    box('flat', 0.22, 0.2, 0.85, { ...o, p: [s * 0.25, 0, 0.75] }); box('flat', 0.26, 0.13, 0.2, { ...o, p: [s * 0.25, 0, 1.18], c: d });
-    box('flat', 0.26, 0.32, 0.75, { ...o, p: [s * 0.42, 0, -0.42], c: d });
-    box('flat', 0.22, 0.78, 0.3, { M: H, p: [s * 0.36, 0.6, 0.52], rz: s * 0.22, c: '#78736a', noao: true });   // the lappets of the headdress
-    cone('flat', 0.11, 0.24, 4, { M: H, p: [s * 0.27, 1.64, 0.5], rz: -s * 0.35, c: d, noao: true });
+    box('flat', .27,.26,.89, { ...o, p:[s*.29,0,.74] });
+    sphere('flat', .19, { ...o, p:[s*.29,.13,1.16], seg:4, ky:.82, c:'#b5ae9c' });
+    box('flat', .26,.32,.75, { ...o, p:[s*.42,0,-.42], c:d });
+    box('flat', .21,.81,.26, { ...o, p:[s*.405,.61,.61], rz:s*.16, c:'#766e61' });
+    cyl('flat', .095,.13,.18,4,{ ...o, p:[s*.31,1.46,.61], rz:-s*.48, c:'#99917e' });
+    box('flat', .115,.06,.06, { ...o, p:[s*.132,1.307,.991], c:'#514c43' });
+    box('flat', .185,.068,.105, { ...o, p:[s*.14,1.361,.94], rz:s*.16, c:'#a19a8a' });
   }
-  cyl('flat', 0.38, 0.52, 0.65, 8, { M: H, p: [0, 0.66, 0.4], rx: 0.12, c: '#86806f', noao: true });
-  sphere('flat', 0.44, { M: H, p: [0, 1.34, 0.43], seg: 8, kz: 0.8, c: '#797468', noao: true });
-  sphere('flat', 0.3, { M: H, p: [0, 1.32, 0.64], seg: 8, c: '#9a9483', noao: true });
-  box('flat', 0.3, 0.2, 0.22, { M: H, p: [0, 1.08, 0.83], c: '#8d8777', noao: true }); box('flat', 0.46, 0.1, 0.2, { M: H, p: [0, 1.52, 0.74], c: d, noao: true });
-  for (const s of [-1, 1]) box('flat', 0.09, 0.05, 0.04, { M: H, p: [s * 0.12, 1.39, 0.91], c: '#3a362f', noao: true });
+  box('flat', .22,.14,.175, { ...o, p:[0,1.097,.965], c:'#b3a998' });
+  box('flat', .13,.075,.12, { ...o, p:[0,1.222,1.035], c:'#625849' });
   box('flat', 0.1, 0.09, 0.75, { ...o, p: [0.47, 0.02, -0.85], ry: 0.25, c: d });
 }
 function leoPylon(M, which) {
@@ -304,8 +335,9 @@ function leoPylon(M, which) {
   bx('plaster', M, -LW / 2, LW / 2, 0.5, 3.6, -LW / 2, LW / 2, { c: LSTONE });
   for (let k = 0; k < 4; k++) face('g1LeoF', mul(M, mul(rotY(k * PI / 2), tr(0, 0.5, 0))), shapeOf([[-1.29, 0], [1.29, 0], [1.29, 3.1], [-1.29, 3.1]]), LW / 2 + 0.012, LW * 3, 3.1, ((k === 0 ? which : 0) + 0.5) / 3);
   for (const [y0, y1, hw, c] of [[3.6, 3.74, 1.37, LSTONE], [3.74, 4.08, 1.52, '#cfc4a8'], [4.08, 4.36, 1.62, '#b4aa92'], [4.36, 4.45, 1.35, '#a29a86']]) bx('plaster', M, -hw, hw, y0, y1, -hw, hw, { c, noao: true });
-  const L = mul(M, mul(tr(0, 4.45, 0), rotY(1.05)));
-  bx('plaster', L, -0.72, 0.72, 0, 0.3, -1.3, 1.35, { c: '#bdb39a', noao: true });
+  const L = mul(M, tr(0, 4.45, 0));
+  bx('plaster', L, -1.07, 1.07, 0, .16, -1.38, 1.38, { c:'#978c77', noao:true });
+  bx('plaster', L, -.74, .74, .16, .3, -1.3, 1.35, { c: '#bdb39a', noao: true });
   lion(mul(L, tr(0, 0.3, 0)));
 }
 // the hip roof of the lodge: eaves on the footprint, ridges over the three arms
