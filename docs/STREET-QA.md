@@ -1,6 +1,14 @@
 # Palermo Drive · Street playtest
 
-## Player feedback · 20 December · staging 395a99b4
+## Flight and street interactions · 20 December · staging ef75431d
+
+[Play staging](https://stg.palermo-drive.it/) · [Open the interaction inventory](STREET-INTERACTIONS.md) · app.cc52814475.js · Production unchanged.
+
+The saved joystick, independent flight brake, horn reactions, movable café furniture and the driver catching a thief passed browser checks on staging. A version prompt interrupted the first controls check during rollout. The published page and version file then agreed and the complete retest passed.
+
+114 automated checks passed locally. The bummularu crossing had zero overlaps in 18 sampled frames in each clock mode. Two local browsers matched 20 café anchors, with up to 2.8 cm difference on moved pieces. Traffic queues still diverge for late arrivals. Physical phones and controllers remain to be checked.
+
+## Earlier player feedback · 20 December · 395a99b4
 
 [Open staging](https://stg.palermo-drive.it/) · app.22a8d65c3d.js · Production unchanged. Four fixes are ready for phone testing. The next checks are a two-phone theft and the exact square from the report.
 
@@ -10,9 +18,9 @@
 | High | Garage | All 62 purchases produced 10 under the old rules. Count paid upgrades once across compatible vehicles, including wings and floats. | Existing saves should show 62/62 without buying anything again. |
 | High | Vehicle controls | A call or tape blocked Scinni. E exits or steals and Q re-enters. Comma accepts and period declines. Pad and touch keep independent controls. | Check simultaneous steering and tapping on a phone. |
 | High | Drivers | The same driver gets out, shouts and pursues for up to seven seconds. Nearby clients use the existing theft event. | Compare two devices and crowded kerbs. |
-| Proposed | Flight | The brake descends while airborne. Reuse the horn position to slow horizontal motion. | Keep descent independent and test landing with both held. |
-| Proposed | Touch steering | Add a saved choice between buttons and an analogue stick. | Check dead zone, thumb cancellation, simultaneous throttle and steering. |
-| Proposed | Aviation | Boccadifalco is in bounds. Prototype an airport-only helicopter rental before pricing a hangar or upgrades. | Preserve earned wings and mission flight restrictions. |
+| Staging | Flight | Freno slows horizontal motion in the horn position. Scinni descends. | Keep descent independent and test landing with both held. |
+| Staging | Touch steering | Choose buttons or a saved analogue stick. | Check dead zone, thumb cancellation, simultaneous throttle and steering. |
+| Parked | Aviation | Helicopter, airport and hangar changes are on hold. | Preserve earned wings and mission flight restrictions. |
 
 <details><summary>Validation and remaining uncertainty</summary>
 
