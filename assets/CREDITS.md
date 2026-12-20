@@ -117,12 +117,12 @@ Tutti i brani della radio restano di proprietà dei rispettivi artisti e titolar
 
 ## Car radio: Radio Abbanniata
 
-Three free-licence tracks and the songs of Alamia e Sperandeo. Every track was re-encoded for the web and loudness normalised; nothing else changed. Full details in [the music credits](music/CREDITS.md).
+Two free-licence tracks and the songs of Alamia e Sperandeo. Every track was re-encoded for the web and loudness normalised; nothing else changed. Full details in [the music credits](music/CREDITS.md).
 
 | Title | Author | Licence | Source |
 | --- | --- | --- | --- |
 | Bushwick Tarantella | Kevin MacLeod (incompetech.com) | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300002 |
-| Tarantella (trad., arr. William Popp) | Air Force Strings, US Air Force Band | Public domain | https://commons.wikimedia.org/wiki/File:Tarantella.ogg |
+| Tarantella (trad., arr. William Popp) | Air Force Strings, US Air Force Band [@usafband](https://www.instagram.com/usafband/) | Public domain | https://commons.wikimedia.org/wiki/File:Tarantella.ogg |
 
 ## Alamia e Sperandeo
 
@@ -167,28 +167,29 @@ Rock and metal from Palermo bands. Re-encoded for the web and loudness normalise
 
 | Title | Author | Licence | Source |
 | --- | --- | --- | --- |
-| Fury of Hatred | Ego Divided | Independent release | Single Fury of Hatred (Sorry Mom!, 2026); album The Abyss (2026) |
-| DIY Violence | Terrorage | Independent release | Album Close to Collapse (2026) |
-| Rain from the Universe | Crimson Wind | ℗ 2011 Ice Warriors Records | Album The Wings of Salvation (2011). Music: Emanuele Bonura; lyrics: Alessio Taormina, Claudio Di Girolamo, Emanuele Bonura |
-| Hold Your Dreams | Crimson Wind | ℗ 2011 Ice Warriors Records | Album The Wings of Salvation (2011). Music: Claudio Di Girolamo; lyrics: Alessio Taormina, Claudio Di Girolamo |
+| Fury of Hatred | Ego Divided [@egodivided](https://www.instagram.com/egodivided/) | Independent release | Single Fury of Hatred (Sorry Mom!, 2026); album The Abyss (2026) |
+| DIY Violence | Terrorage [@terrorage_official](https://www.instagram.com/terrorage_official/) | Independent release | Album Close to Collapse (2026) |
+| Rain from the Universe | Crimson Wind [@crimsonwind_official](https://www.instagram.com/crimsonwind_official/) | ℗ 2011 Ice Warriors Records | Album The Wings of Salvation (2011). Music: Emanuele Bonura; lyrics: Alessio Taormina, Claudio Di Girolamo, Emanuele Bonura |
+| Hold Your Dreams | Crimson Wind [@crimsonwind_official](https://www.instagram.com/crimsonwind_official/) | ℗ 2011 Ice Warriors Records | Album The Wings of Salvation (2011). Music: Claudio Di Girolamo; lyrics: Alessio Taormina, Claudio Di Girolamo |
 | The Court of Guilty Ones | Der Geist | ℗ Der Geist; publisher Tmina Records | Album The Pain We Don't Feel (2012) |
-| Zombie Horde | The Ace Drops | Independent release | Single Zombie Hoard (2022). Riccardo Castiglione (vocals, bass, composer), Emanuele "Izzy" Bonura (guitars, arrangement) |
+| Zombie Horde | The Ace Drops [@theacedrops](https://www.instagram.com/theacedrops/) | Independent release | Single Zombie Hoard (2022). Riccardo Castiglione (vocals, bass, composer), Emanuele "Izzy" Bonura (guitars, arrangement) |
 | Killerotomia | Trinakrius | Independent release (demo); Hellion Records (album) | Demo Psycho (2007); album The Black Hole Mind (2008) |
 | Silver Thread | AnthiryA | Independent release | Promo Demo 2012 |
-| U Viteddazzu | Cadaver Mutilator |  | Video Cadaver Mutilator & U malu chiffari (2007) |
+| U Viteddazzu | Cadaver Mutilator [@cadavermutilator](https://www.instagram.com/cadavermutilator/) |  | Video Cadaver Mutilator & U malu chiffari (2007) |
 | Scappeddami | Maddaus |  | Home recording (video, 2011) |
-| Piombo | Diskonnekt | Music and lyrics by Diskonnekt | EP La Morte del Sole (2026) |
+| Piombo | Diskonnekt [@diskonnektofficial](https://www.instagram.com/diskonnektofficial/) | Music and lyrics by Diskonnekt | EP La Morte del Sole (2026) |
 | Amore Ittico | Necrass | Qanat Records | EP Octopussy (2011) |
 | The Chosen | Thy Majestie | Scarlet Records | Album Jeanne d'Arc (2005) |
-| Seed of Revenge | Throne of Molok | Helvete & Hate Records | Album Chtonian A.E.O.N. 1010011010 (2007) |
+| Seed of Revenge | Throne of Molok [@throneofmolok_official](https://www.instagram.com/throneofmolok_official/) | Helvete & Hate Records | Album Chtonian A.E.O.N. 1010011010 (2007) |
 | To The Truth | Lamiera | Independent release | EP To the Truth (promo, 2010) |
-| The Fall | Meet My Maker | Music by Meet My Maker; lyrics by Marco Cappugi and Davide Nicosia | Single The Fall (2022) |
-| Curriculum Mortis | Eraser |  | A new song, not on a release: audio file sent by the band by WhatsApp |
-| No Work | Stesso Sporco Sangue |  | Audio file sent by WhatsApp |
-| Beer! Sex!... And Fuckin' Roll!!! | Inside The Hole | ℗ 2011 Rosalino Zappia | Album Impressions (2011) |
-| Playboy | Lemmerde |  | Album Catarsiaddosso |
-| Mind Eulogy | Cerberus Heads |  | WAV sent by email |
-| 24 Luglio | Not Another Prayer | Independent release | Single 24 Luglio (2023) |
+| The Fall | Meet My Maker [@meetmymakerband](https://www.instagram.com/meetmymakerband/) | Music by Meet My Maker; lyrics by Marco Cappugi and Davide Nicosia | Single The Fall (2022) |
+| Curriculum Mortis | Eraser [@eraser_grindcore](https://www.instagram.com/eraser_grindcore/) |  | A new song, not on a release: audio file sent by the band by WhatsApp |
+| No Work | Stesso Sporco Sangue [@stesso_sporco_sangue](https://www.instagram.com/stesso_sporco_sangue/) |  | Audio file sent by WhatsApp |
+| Beer! Sex!... And Fuckin' Roll!!! | Inside The Hole [@inside_the_hole](https://www.instagram.com/inside_the_hole/) | ℗ 2011 Rosalino Zappia | Album Impressions (2011) |
+| Playboy | Lemmerde [@lemmerde7](https://www.instagram.com/lemmerde7/) |  | Album Catarsiaddosso |
+| Mind Eulogy | Cerberus Heads [@cerberusheadsband](https://www.instagram.com/cerberusheadsband/) |  | WAV sent by email |
+| 24 Luglio | Not Another Prayer [@notanotherprayer](https://www.instagram.com/notanotherprayer/) | Independent release | Single 24 Luglio (2023) |
+| won't make a sound | adamel333 [@adamel333](https://www.instagram.com/adamel333/) |  | WAV file sent by the artist |
 
 ## Car radio: Radio Palifornia
 
@@ -197,39 +198,41 @@ Music from Palermo. Re-encoded for the web and loudness normalised.
 | Title | Author | Licence | Source |
 | --- | --- | --- | --- |
 | Al Gelido Già Perso | Diastema |  | Studio recording |
-| Spirito Funky | Enneo 2 feat. Dalila Galati e Izzy Bonura | ℗ & © 2014 Street Label Records | Video release (2014) |
+| Spirito Funky | Enneo 2 feat. Dalila Galati e Izzy Bonura [@enneo2_funkyboy](https://www.instagram.com/enneo2_funkyboy/) [@dalila_galati_](https://www.instagram.com/dalila_galati_/) [@izzy88izzy](https://www.instagram.com/izzy88izzy/) | ℗ & © 2014 Street Label Records | Video release (2014) |
 | Dissociazione | Collateral Effect |  | First single (video, 2013) |
-| Moto Continuo | Azzardo ft. SieroBrownie |  | MP3 sent by email |
-| Aria Fresca | SieroBrownie |  | MP3 sent by email |
-| 2 Am | magikAAAAArp |  | WAV file |
-| Aura | Mario Bajardi |  | MP3 sent by email |
+| Moto Continuo | Azzardo ft. SieroBrownie (prod. YouArt Beats) [@azzardo.m](https://www.instagram.com/azzardo.m/) [@sierobrownie](https://www.instagram.com/sierobrownie/) [@youartbeats](https://www.instagram.com/youartbeats/) |  | MP3 sent by email |
+| Aria Fresca | SieroBrownie [@sierobrownie](https://www.instagram.com/sierobrownie/) |  | MP3 sent by email |
+| 2 Am | magikAAAAArp [@magikaaaaarp](https://www.instagram.com/magikaaaaarp/) |  | WAV file |
+| Aura | Mario Bajardi [@bjm.mariobajardi](https://www.instagram.com/bjm.mariobajardi/) |  | MP3 sent by email |
 | My girlfriend is a nazi zombie | Loro |  | M4A sent by email |
-| Nucleus | Bunnyblack |  | Album 00:00 (2026) |
-| La Vampa | Francesco Less | ViceVersa Records | Album Vuci di Diu (2026) |
-| Manicomio | Roofsize |  | MP3 sent by email |
-| Svegliami (se puoi) | DHARMA | Sangue Acido Dischi | WAV file sent by the label |
-| Cara Ninfa | Sidéra | Sangue Acido Dischi | WAV file sent by the label |
-| won't make a sound | adamel333 |  | WAV file sent by the artist |
-| Lacrima | Nudi a Palermo |  | MP3 sent by email |
-| Prima che il cielo si chiuda | Kid Gamma |  | WAV file sent by the artist |
-| Nemmeno Un Secondo | Tina Scarlet |  | WAV file sent by email |
-| Path | RyoX |  | MP3 sent by the artist |
-| Portrait | Alex Vecchietti |  | MP3 sent by the artist |
-| Amunì | Gavriel Silencio |  | WAV file sent by the artist |
-| Bella come Palermo | Robson De Almeida |  | MP3 sent by Valerio Frosini (About Music) |
-| Mi siddia | Mated |  | WAV file sent by Danilo Bagnasco |
-| Costa Occidentale | Manuel Wolf |  | WAV master sent by Manuel Wolf |
-| 19#91 | Juju Riot |  | WAV master sent by Juju Riot |
-| BATMAN | Doublecheck & Purosangue |  | WAV master sent by Doublecheck & Purosangue |
-| Reggaeby | Shakalab feat. Sud Sound System (prod. Haz) |  | Chosen by the crew for the game |
+| Nucleus | Bunnyblack [@bunnyblack____](https://www.instagram.com/bunnyblack____/) |  | Album 00:00 (2026) |
+| La Vampa | Francesco Less [@francescoless](https://www.instagram.com/francescoless/) | ViceVersa Records | Album Vuci di Diu (2026) |
+| Manicomio | Roofsize [@roofsize](https://www.instagram.com/roofsize/) |  | MP3 sent by email |
+| Svegliami (se puoi) | DHARMA [@dharma.the.band](https://www.instagram.com/dharma.the.band/) | Sangue Acido Dischi | WAV file sent by the label |
+| Cara Ninfa | Sidéra [@sidera.band](https://www.instagram.com/sidera.band/) | Sangue Acido Dischi | WAV file sent by the label |
+| Nudi a Palermo | Lacrima [@cadeunalacrima](https://www.instagram.com/cadeunalacrima/) |  | MP3 sent by email |
+| Prima che il cielo si chiuda | Kid Gamma [@gamma.mop](https://www.instagram.com/gamma.mop/) |  | WAV file sent by the artist |
+| Nemmeno Un Secondo | Tina Scarlet [@tina_scarlet_music](https://www.instagram.com/tina_scarlet_music/) |  | WAV file sent by email |
+| Path | RyoX [@riccardofavara](https://www.instagram.com/riccardofavara/) |  | MP3 sent by the artist |
+| Portrait | Alex Vecchietti [@alex_vecchietti](https://www.instagram.com/alex_vecchietti/) |  | MP3 sent by the artist |
+| Amunì | Gavriel Silencio [@gavrielsilencio](https://www.instagram.com/gavrielsilencio/) |  | WAV file sent by the artist |
+| Bella come Palermo | Robson De Almeida [@dealmeidacompa](https://www.instagram.com/dealmeidacompa/) |  | MP3 sent by Valerio Frosini (About Music) |
+| Mi siddia | Mated [@mated135](https://www.instagram.com/mated135/) |  | WAV file sent by Danilo Bagnasco |
+| Costa Occidentale | Manuel Wolf [@manuelwolf__](https://www.instagram.com/manuelwolf__/) |  | WAV master sent by Manuel Wolf |
+| 19#91 | Juju Riot [@jujuriot_](https://www.instagram.com/jujuriot_/) |  | WAV master sent by Juju Riot |
+| BATMAN | Doublecheck & Purosangue [@2blecheck_baby](https://www.instagram.com/2blecheck_baby/) [@pur0s4ngue_](https://www.instagram.com/pur0s4ngue_/) |  | WAV master sent by Doublecheck & Purosangue |
+| LAMBORGHINI ROSSO | Lil Nexus [@lilnexus_](https://www.instagram.com/lilnexus_/) |  | WAV master sent by Lil Nexus |
+| non sei lei | invena [@invenanow](https://www.instagram.com/invenanow/) |  | WAV master sent by invena |
+| wacky tier | ALEX DAQ [@alecsdaq](https://www.instagram.com/alecsdaq/) |  | WAV master sent by ALEX DAQ |
+| Reggaeby | Shakalab feat. Sud Sound System (prod. Haz) [@shakalab_official](https://www.instagram.com/shakalab_official/) [@sudsoundsystemofficial](https://www.instagram.com/sudsoundsystemofficial/) |  | Chosen by the crew for the game |
 
 ## The Sicilian Wanderer
 
-Dario Cascio, [The Sicilian Wanderer](https://www.youtube.com/@TheSicilianWanderer), Sicilian creator of the "Sessanta SeCunti" Shorts. In the game: the likeness cameo of him filming with his phone in Piazza Garraffello (the character, his look and the mission "The Sicilian Wanderer", all drawn and written for the game) and the radio station Sessanta SeCunti, made of his Shorts.
+Dario Cascio [@thesicilianwanderer](https://www.instagram.com/thesicilianwanderer/), [The Sicilian Wanderer](https://www.youtube.com/@TheSicilianWanderer), Sicilian creator of the "Sessanta SeCunti" Shorts. In the game: the likeness cameo of him filming with his phone in Piazza Garraffello (the character, his look and the mission "The Sicilian Wanderer", all drawn and written for the game) and the radio station Sessanta SeCunti, made of his Shorts.
 
 ## Car radio: Radio Sessanta SeCunti
 
-"Sessanta SeCunti" is a series of 60 second YouTube Shorts in Palermitan by Dario Cascio, [The Sicilian Wanderer](https://www.youtube.com/@TheSicilianWanderer). The station plays the audio of his 40 most viewed ones; the radio's bar has a button for the Short that is playing, and for his channel. Re-encoded for the web and loudness normalised.
+"Sessanta SeCunti" is a series of 60 second YouTube Shorts in Palermitan by Dario Cascio [@thesicilianwanderer](https://www.instagram.com/thesicilianwanderer/), [The Sicilian Wanderer](https://www.youtube.com/@TheSicilianWanderer). The station plays the audio of his 40 most viewed ones; the radio's bar has a button for the Short that is playing, and for his channel. Re-encoded for the web and loudness normalised.
 
 | Title | Author | Source |
 | --- | --- | --- |

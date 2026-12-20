@@ -14,7 +14,7 @@ Attribution text required by the CC BY 4.0 licence (Kevin MacLeod, incompetech.c
 | Title (file) | Author | Source | Licence | Changes |
 | --- | --- | --- | --- | --- |
 | Bushwick Tarantella (`bushwick-tarantella.m4a`) | Kevin MacLeod (incompetech.com) | https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300002 , licence terms at https://incompetech.com/music/royalty-free/licenses/ | CC BY 4.0 | web re-encode, loudness normalised |
-| Tarantella, traditional, arr. William Popp (`tarantella-air-force-strings.m4a`) | Air Force Strings, United States Air Force Band (from "International Mosaic", 2009) | https://commons.wikimedia.org/wiki/File:Tarantella.ogg | Public domain (work of the US Government) | web re-encode, loudness normalised |
+| Tarantella, traditional, arr. William Popp (`tarantella-air-force-strings.m4a`) | Air Force Strings, US Air Force Band (from "International Mosaic", 2009) [@usafband](https://www.instagram.com/usafband/) | https://commons.wikimedia.org/wiki/File:Tarantella.ogg | Public domain (work of the US Government) | web re-encode, loudness normalised |
 
 ## Alamia e Sperandeo (32 tracks)
 
@@ -63,7 +63,7 @@ The house song of the Krust pub, also on Radio Lamiera (below). At the pub it pl
 
 | Title (file) | Artist | Changes |
 | --- | --- | --- |
-| DIY Violence (`terrorage.m4a`) | Terrorage | re-encoded (HE-AAC in M4A, about 40 kbps), loudness normalised to about -17 LUFS, metadata reduced to title (DIY Violence) and artist (Terrorage); no edits, no cuts |
+| DIY Violence (`terrorage.m4a`) | Terrorage [@terrorage_official](https://www.instagram.com/terrorage_official/) | re-encoded (HE-AAC in M4A, about 40 kbps), loudness normalised to about -17 LUFS, metadata reduced to title (DIY Violence) and artist (Terrorage); no edits, no cuts |
 
 ## Radio Lamiera
 
@@ -73,29 +73,29 @@ Changes made to every track: leading silence trimmed, loudness normalised to abo
 
 | Title (file id) | Artist | Source |
 | --- | --- | --- |
-| Fury of Hatred (`ego-divided-fury-of-hatred`) | Ego Divided (from The Abyss, 2026) | WAV given by the band |
-| DIY Violence (`terrorage`) | Terrorage | as above |
-| Rain from the Universe (`crimson-wind-rain-from-the-universe`) | Crimson Wind (from The Wings of Salvation, 2011) | https://www.youtube.com/watch?v=JDzwd6ApwX4 |
-| Hold Your Dreams (`crimson-wind-hold-your-dreams`) | Crimson Wind (from The Wings of Salvation, 2011) | https://www.youtube.com/watch?v=YS6GSbLmHPA |
+| Fury of Hatred (`ego-divided-fury-of-hatred`) | Ego Divided (from The Abyss, 2026) [@egodivided](https://www.instagram.com/egodivided/) | WAV given by the band |
+| DIY Violence (`terrorage`) | Terrorage [@terrorage_official](https://www.instagram.com/terrorage_official/) | as above |
+| Rain from the Universe (`crimson-wind-rain-from-the-universe`) | Crimson Wind (from The Wings of Salvation, 2011) [@crimsonwind_official](https://www.instagram.com/crimsonwind_official/) | https://www.youtube.com/watch?v=JDzwd6ApwX4 |
+| Hold Your Dreams (`crimson-wind-hold-your-dreams`) | Crimson Wind (from The Wings of Salvation, 2011) [@crimsonwind_official](https://www.instagram.com/crimsonwind_official/) | https://www.youtube.com/watch?v=YS6GSbLmHPA |
 | The Court of Guilty Ones (`der-geist-the-court-of-guilty-ones-cut`, spoken intro removed) | Der Geist (from The Pain We Don't Feel, 2012) | https://www.youtube.com/watch?v=kTNyJoXI6_w |
-| Zombie Horde (`the-ace-drops-zombie-horde-cut`, video intro removed) | The Ace Drops | https://www.youtube.com/watch?v=RralNWRWQmw |
+| Zombie Horde (`the-ace-drops-zombie-horde-cut`, video intro removed) | The Ace Drops [@theacedrops](https://www.instagram.com/theacedrops/) | https://www.youtube.com/watch?v=RralNWRWQmw |
 | Killerotomia (`trinakrius-killerotomia`) | Trinakrius | https://www.youtube.com/watch?v=wEMravxdZTw |
 | Silver Thread (`anthirya-silver-thread`) | AnthiryA | https://www.youtube.com/watch?v=dIP1DTRnqvQ |
-| U Viteddazzu (`cadaver-mutilator-u-viteddazzu`) | Cadaver Mutilator | https://www.youtube.com/watch?v=nWoK-npXA9s |
+| U Viteddazzu (`cadaver-mutilator-u-viteddazzu`) | Cadaver Mutilator [@cadavermutilator](https://www.instagram.com/cadavermutilator/) | https://www.youtube.com/watch?v=nWoK-npXA9s |
 | Scappeddami (`maddaus-scappeddami`) | Maddaus | https://www.youtube.com/watch?v=OtqlwuRofR0 |
-| Piombo (`diskonnekt-piombo`) | Diskonnekt (from La morte del sole, 2026, the single with the official video) | https://www.youtube.com/watch?v=ZQx-8z4UsEw (Diskonnekt Official) |
+| Piombo (`diskonnekt-piombo`) | Diskonnekt (from La morte del sole, 2026, the single with the official video) [@diskonnektofficial](https://www.instagram.com/diskonnektofficial/) | https://www.youtube.com/watch?v=ZQx-8z4UsEw (Diskonnekt Official) |
 | Amore Ittico (`necrass-amore-ittico`, video intro removed: the song from 36.4 s) | Necrass (official videoclip, 2011) | https://www.youtube.com/watch?v=oouceWmPjfc (qanatvideo) |
 | The Chosen (`thy-majestie-the-chosen-cut`, horn intro removed: the song from 12.5 s) | Thy Majestie | https://www.youtube.com/watch?v=ImhWwMp1Z10 |
-| Seed of Revenge (`throne-of-molok-seed-of-revenge`) | Throne of Molok | https://www.youtube.com/watch?v=w9pvc7a17Vs |
+| Seed of Revenge (`throne-of-molok-seed-of-revenge`) | Throne of Molok [@throneofmolok_official](https://www.instagram.com/throneofmolok_official/) | https://www.youtube.com/watch?v=w9pvc7a17Vs |
 | To The Truth (`lamiera-to-the-truth`) | Lamiera (from the EP To the Truth, promo 2011) | https://www.youtube.com/watch?v=IlTmMmuC2vo (LamieraOfficial) |
-| The Fall (`meet-my-maker-the-fall`) | Meet My Maker (the band's most viewed video) | https://www.youtube.com/watch?v=1tXDad5Sa2k |
-| Curriculum Mortis (`eraser-curriculum-mortis`) | Eraser (a new song, not on a release) | Audio file sent by the band by WhatsApp on 1 December 2026 |
-| No Work (`stesso-sporco-sangue-no-work`) | Stesso Sporco Sangue | Audio file sent by WhatsApp |
-| Beer! Sex!... And Fuckin' Roll!!! (`inside-the-hole-beer-sex-and-fuckin-roll`) | Inside The Hole (from Impressions, 2011) | https://www.youtube.com/watch?v=5CaJfw7rFS0 (Inside the Hole - Topic) |
-| Playboy (`lemmerde-playboy`) | Lemmerde (from Catarsiaddosso) | File shared by Francesco Less on Google Drive |
-| Mind Eulogy (`cerberus-heads-mind-eulogy`) | Cerberus Heads | WAV sent by email |
-| 24 Luglio (`not-another-prayer-24-luglio`) | Not Another Prayer | WAV sent by email |
-| won't make a sound (`adamel333-wont-make-a-sound`, silence at the end removed) | adamel333 | WAV file sent by the artist for Palermo Drive through WeTransfer on 1 December 2026 |
+| The Fall (`meet-my-maker-the-fall`) | Meet My Maker (the band's most viewed video) [@meetmymakerband](https://www.instagram.com/meetmymakerband/) | https://www.youtube.com/watch?v=1tXDad5Sa2k |
+| Curriculum Mortis (`eraser-curriculum-mortis`) | Eraser (a new song, not on a release) [@eraser_grindcore](https://www.instagram.com/eraser_grindcore/) | Audio file sent by the band by WhatsApp on 1 December 2026 |
+| No Work (`stesso-sporco-sangue-no-work`) | Stesso Sporco Sangue [@stesso_sporco_sangue](https://www.instagram.com/stesso_sporco_sangue/) | Audio file sent by WhatsApp |
+| Beer! Sex!... And Fuckin' Roll!!! (`inside-the-hole-beer-sex-and-fuckin-roll`) | Inside The Hole (from Impressions, 2011) [@inside_the_hole](https://www.instagram.com/inside_the_hole/) | https://www.youtube.com/watch?v=5CaJfw7rFS0 (Inside the Hole - Topic) |
+| Playboy (`lemmerde-playboy`) | Lemmerde (from Catarsiaddosso) [@lemmerde7](https://www.instagram.com/lemmerde7/) | File shared by Francesco Less on Google Drive |
+| Mind Eulogy (`cerberus-heads-mind-eulogy`) | Cerberus Heads [@cerberusheadsband](https://www.instagram.com/cerberusheadsband/) | WAV sent by email |
+| 24 Luglio (`not-another-prayer-24-luglio`) | Not Another Prayer [@notanotherprayer](https://www.instagram.com/notanotherprayer/) | WAV sent by email |
+| won't make a sound (`adamel333-wont-make-a-sound`, silence at the end removed) | adamel333 [@adamel333](https://www.instagram.com/adamel333/) | WAV file sent by the artist for Palermo Drive through WeTransfer on 1 December 2026 |
 
 ## Radio Palifornia
 
@@ -104,30 +104,33 @@ A station of its own for tracks the game's author receives from Palermo bands (2
 | Title (file id) | Artist | Source |
 | --- | --- | --- |
 | Al Gelido Già Perso (`diastema-al-gelido-gia-perso`) | Diastema | WAV sent by email |
-| Spirito Funky (`enneo2-spirito-funky-45`, video intro removed: the song from 0:45) | Enneo 2 feat. Dalila Galati e Izzy Bonura (Street Label Records, 2014) | https://www.youtube.com/watch?v=2dU1ytNn7JI |
+| Spirito Funky (`enneo2-spirito-funky-45`, video intro removed: the song from 0:45) | Enneo 2 feat. Dalila Galati e Izzy Bonura (Street Label Records, 2014) [@enneo2_funkyboy](https://www.instagram.com/enneo2_funkyboy/) [@dalila_galati_](https://www.instagram.com/dalila_galati_/) [@izzy88izzy](https://www.instagram.com/izzy88izzy/) | https://www.youtube.com/watch?v=2dU1ytNn7JI |
 | Dissociazione (`collateral-effect-dissociazione`) | Collateral Effect (their first single) | https://www.youtube.com/watch?v=R6WX0IAMjG4 |
-| Moto Continuo (`azzardo-moto-continuo`) | Azzardo ft. SieroBrownie (prod. YouArt Beats) | MP3 sent by email |
-| Aria Fresca (`sierobrownie-aria-fresca`) | SieroBrownie | MP3 sent by email |
-| 2 Am (`magikaarp-2-am`) | magikAAAAArp | WAV file |
-| Aura (`mario-bajardi-aura`) | Mario Bajardi (album AURA, 2025) | MP3 sent by email |
+| Moto Continuo (`azzardo-moto-continuo`) | Azzardo ft. SieroBrownie (prod. YouArt Beats) [@azzardo.m](https://www.instagram.com/azzardo.m/) [@sierobrownie](https://www.instagram.com/sierobrownie/) [@youartbeats](https://www.instagram.com/youartbeats/) | MP3 sent by email |
+| Aria Fresca (`sierobrownie-aria-fresca`) | SieroBrownie [@sierobrownie](https://www.instagram.com/sierobrownie/) | MP3 sent by email |
+| 2 Am (`magikaarp-2-am`) | magikAAAAArp [@magikaaaaarp](https://www.instagram.com/magikaaaaarp/) | WAV file |
+| Aura (`mario-bajardi-aura`) | Mario Bajardi (album AURA, 2025) [@bjm.mariobajardi](https://www.instagram.com/bjm.mariobajardi/) | MP3 sent by email |
 | My girlfriend is a nazi zombie (`loro-my-girlfriend-is-a-nazi-zombie`) | Loro (2022) | M4A sent by email |
-| Nucleus (`bunnyblack-nucleus`) | Bunnyblack (from 00:00, 2026) | File shared by Francesco Less on Google Drive |
-| La Vampa (`francesco-less-la-vampa`) | Francesco Less (from Vuci di Diu, ViceVersa Records, 2026) | File shared by Francesco Less on Google Drive |
-| Manicomio (`roofsize-manicomio`, silence at the end removed) | Roofsize | MP3 sent by email |
-| Svegliami (se puoi) (`dharma-svegliami-se-puoi`) | DHARMA (Sangue Acido Dischi) | WAV file shared by the label on Google Drive, offered for the game by email on 1 December 2026 |
-| Cara Ninfa (`sidera-cara-ninfa`) | Sidéra (Sangue Acido Dischi) | WAV file shared by the label on Google Drive, offered for the game by email on 1 December 2026 |
-| Lacrima (`nudi-a-palermo-lacrima`) | Nudi a Palermo | MP3 sent by the band by email for Palermo Drive on 4 December 2026 |
-| Prima che il cielo si chiuda (`kid-gamma-prima-che-il-cielo-si-chiuda`) | Kid Gamma | WAV file sent by the artist for Palermo Drive on 6 December 2026 |
-| Reggaeby (`shakalab-reggaeby`) | Shakalab feat. Sud Sound System (prod. Haz) | https://www.youtube.com/watch?v=S1SzKoyg1PQ, chosen by the crew for the game and its dancehall on 6 December 2026 (also plays at the Shakalab dancehall, src/streetlife/dancehall.js) |
-| Nemmeno Un Secondo (`tina-scarlet-nemmeno-un-secondo`) | Tina Scarlet | WAV file sent by email for Palermo Drive, forwarded to the game's author on 7 December 2026 |
-| Path (`ryox-path`) | RyoX | MP3 from the album "If you can't put your feelings into words, then we'll say goodbye", sent by the artist for Palermo Drive on 7 December 2026 (also the music of the Aggiornamento #2 teaser) |
-| Portrait (`alex-vecchietti-portrait`) | Alex Vecchietti (written by Alex Vecchietti, from the album OBLIO, Retro Reverb Records, 2025) | MP3 sent by the artist for Palermo Drive, with his permission by email, on 8 December 2026 |
-| Amunì (`gavriel-silencio-amuni`) | Gavriel Silencio | WAV file offered and sent by the artist for Palermo Drive on Instagram, on 8 December 2026 (he chose it out of the two he sent) |
-| Bella come Palermo (`robson-de-almeida-bella-come-palermo`) | Robson De Almeida | MP3 sent for Palermo Drive by Valerio Frosini of the About Music hip hop collective, by email on 9 December 2026; he chose this one of the two ("Puoi mettere bella come Palermo") |
-| Mi siddia (`mated-mi-siddia`) | Mated | WAV sent for Palermo Drive by Danilo Bagnasco, asking for it to be added to the game, by email on 9 December 2026 |
-| Costa Occidentale (`manuel-wolf-costa-occidentale`) | Manuel Wolf | WAV master supplied by Manuel Wolf via email on 15 December 2026 |
-| 19#91 (`juju-riot-1991`) | Juju Riot | WAV master supplied by Juju Riot via email on 16 December 2026 |
-| BATMAN (`doublecheck-purosangue-batman`) | Doublecheck & Purosangue | WAV master supplied by Purosangue via email on 18 December 2026 |
+| Nucleus (`bunnyblack-nucleus`) | Bunnyblack (from 00:00, 2026) [@bunnyblack____](https://www.instagram.com/bunnyblack____/) | File shared by Francesco Less on Google Drive |
+| La Vampa (`francesco-less-la-vampa`) | Francesco Less (from Vuci di Diu, ViceVersa Records, 2026) [@francescoless](https://www.instagram.com/francescoless/) | File shared by Francesco Less on Google Drive |
+| Manicomio (`roofsize-manicomio`, silence at the end removed) | Roofsize [@roofsize](https://www.instagram.com/roofsize/) | MP3 sent by email |
+| Svegliami (se puoi) (`dharma-svegliami-se-puoi`) | DHARMA (Sangue Acido Dischi) [@dharma.the.band](https://www.instagram.com/dharma.the.band/) | WAV file shared by the label on Google Drive, offered for the game by email on 1 December 2026 |
+| Cara Ninfa (`sidera-cara-ninfa`) | Sidéra (Sangue Acido Dischi) [@sidera.band](https://www.instagram.com/sidera.band/) | WAV file shared by the label on Google Drive, offered for the game by email on 1 December 2026 |
+| Nudi a Palermo (`nudi-a-palermo-lacrima`) | Lacrima [@cadeunalacrima](https://www.instagram.com/cadeunalacrima/) | MP3 sent by the band by email for Palermo Drive on 4 December 2026 |
+| Prima che il cielo si chiuda (`kid-gamma-prima-che-il-cielo-si-chiuda`) | Kid Gamma [@gamma.mop](https://www.instagram.com/gamma.mop/) | WAV file sent by the artist for Palermo Drive on 6 December 2026 |
+| Reggaeby (`shakalab-reggaeby`) | Shakalab feat. Sud Sound System (prod. Haz) [@shakalab_official](https://www.instagram.com/shakalab_official/) [@sudsoundsystemofficial](https://www.instagram.com/sudsoundsystemofficial/) | https://www.youtube.com/watch?v=S1SzKoyg1PQ, chosen by the crew for the game and its dancehall on 6 December 2026 (also plays at the Shakalab dancehall, src/streetlife/dancehall.js) |
+| Nemmeno Un Secondo (`tina-scarlet-nemmeno-un-secondo`) | Tina Scarlet [@tina_scarlet_music](https://www.instagram.com/tina_scarlet_music/) | WAV file sent by email for Palermo Drive, forwarded to the game's author on 7 December 2026 |
+| Path (`ryox-path`) | RyoX [@riccardofavara](https://www.instagram.com/riccardofavara/) | MP3 from the album "If you can't put your feelings into words, then we'll say goodbye", sent by the artist for Palermo Drive on 7 December 2026 (also the music of the Aggiornamento #2 teaser) |
+| Portrait (`alex-vecchietti-portrait`) | Alex Vecchietti (written by Alex Vecchietti, from the album OBLIO, Retro Reverb Records, 2025) [@alex_vecchietti](https://www.instagram.com/alex_vecchietti/) | MP3 sent by the artist for Palermo Drive, with his permission by email, on 8 December 2026 |
+| Amunì (`gavriel-silencio-amuni`) | Gavriel Silencio [@gavrielsilencio](https://www.instagram.com/gavrielsilencio/) | WAV file offered and sent by the artist for Palermo Drive on Instagram, on 8 December 2026 (he chose it out of the two he sent) |
+| Bella come Palermo (`robson-de-almeida-bella-come-palermo`) | Robson De Almeida [@dealmeidacompa](https://www.instagram.com/dealmeidacompa/) | MP3 sent for Palermo Drive by Valerio Frosini of the About Music hip hop collective, by email on 9 December 2026; he chose this one of the two ("Puoi mettere bella come Palermo") |
+| Mi siddia (`mated-mi-siddia`) | Mated [@mated135](https://www.instagram.com/mated135/) | WAV sent for Palermo Drive by Danilo Bagnasco, asking for it to be added to the game, by email on 9 December 2026 |
+| Costa Occidentale (`manuel-wolf-costa-occidentale`) | Manuel Wolf [@manuelwolf__](https://www.instagram.com/manuelwolf__/) | WAV master supplied by Manuel Wolf via email on 15 December 2026 |
+| 19#91 (`juju-riot-1991`) | Juju Riot [@jujuriot_](https://www.instagram.com/jujuriot_/) | WAV master supplied by Juju Riot via email on 16 December 2026 |
+| BATMAN (`doublecheck-purosangue-batman`) | Doublecheck & Purosangue [@2blecheck_baby](https://www.instagram.com/2blecheck_baby/) [@pur0s4ngue_](https://www.instagram.com/pur0s4ngue_/) | WAV master supplied by Purosangue via email on 18 December 2026 |
+| LAMBORGHINI ROSSO (`lil-nexus-lamborghini-rosso`) | Lil Nexus [@lilnexus_](https://www.instagram.com/lilnexus_/) | WAV master supplied by Lil Nexus via email on 20 December 2026 |
+| non sei lei (`invena-non-sei-lei`) | invena [@invenanow](https://www.instagram.com/invenanow/) | WAV master supplied by invena via email on 20 December 2026 |
+| wacky tier (`alex-daq-wacky-tier`) | ALEX DAQ [@alecsdaq](https://www.instagram.com/alecsdaq/) | WAV master supplied by ALEX DAQ via email on 20 December 2026 |
 
 ## Cassette (The Sicilian Wanderer)
 

@@ -104,7 +104,7 @@ const PALIFORNIA = [   // [id, title, artist]
   ['roofsize-manicomio', 'Manicomio', 'Roofsize'],
   ['dharma-svegliami-se-puoi', 'Svegliami (se puoi)', 'DHARMA'],
   ['sidera-cara-ninfa', 'Cara Ninfa', 'Sidéra'],
-  ['nudi-a-palermo-lacrima', 'Lacrima', 'Nudi a Palermo'],
+  ['nudi-a-palermo-lacrima', 'Nudi a Palermo', 'Lacrima'],
   ['kid-gamma-prima-che-il-cielo-si-chiuda', 'Prima che il cielo si chiuda', 'Kid Gamma'],
   ['shakalab-reggaeby', 'Reggaeby', 'Shakalab feat. Sud Sound System'],
   ['tina-scarlet-nemmeno-un-secondo', 'Nemmeno Un Secondo', 'Tina Scarlet'],
@@ -116,6 +116,9 @@ const PALIFORNIA = [   // [id, title, artist]
   ['manuel-wolf-costa-occidentale', 'Costa Occidentale', 'Manuel Wolf'],
   ['juju-riot-1991', '19#91', 'Juju Riot'],
   ['doublecheck-purosangue-batman', 'BATMAN', 'Doublecheck & Purosangue'],
+  ['lil-nexus-lamborghini-rosso', 'LAMBORGHINI ROSSO', 'Lil Nexus'],
+  ['invena-non-sei-lei', 'non sei lei', 'invena'],
+  ['alex-daq-wacky-tier', 'wacky tier', 'ALEX DAQ'],
 ].map(([id, title, by]) => ({ id, title, by }));
 // The credit line of the tapes (src/progress/tapes-data.js): the Sessanta SeCunti YouTube Shorts of Dario Cascio (The Sicilian Wanderer), used with his authorization (23 Nov 2026). Credits: assets/music/CREDITS.md.
 export const SESSANTA_BY = 'Dario Cascio - Sicilian Wanderer';
