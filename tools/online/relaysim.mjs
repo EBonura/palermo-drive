@@ -15,7 +15,7 @@ const C = { HELLO: 1, INFO: 2, STATE: 3, SAY: 4, TO: 5, ROSTER: 6, STREET_STATE:
 const bucketOf = (rate, burst) => ({ rate, burst, tokens: burst, t: Date.now() });
 const take = (b, now = Date.now()) => { b.tokens = Math.min(b.burst, b.tokens + (now - b.t) * b.rate / 1000); b.t = now; if (b.tokens < 1) return false; b.tokens--; return true; };
 
-export function startRelaySim({ rosterFixture = null, port = 0, origins = [], maxConns = 300, perAddress = 24, k = 8, sayR = 400, sayFarR = 1000, frameDay = 800000, onlineGapMs = 10000, helloMs = 10000, idleMs = 60000 } = {}) {
+export function startRelaySim({ streetOffsetMs = 0, rosterFixture = null, port = 0, origins = [], maxConns = 300, perAddress = 24, k = 8, sayR = 400, sayFarR = 1000, frameDay = 800000, onlineGapMs = 10000, helloMs = 10000, idleMs = 60000 } = {}) {
   const conns = new Map();   // handle -> connection
   const perIp = new Map(), frames = new Map();   // address -> live connections; address -> frames today
   const counters = { status: 0, upgrades: 0, refused: 0, frames: 0, malformed: 0, dropped: 0, rateDropped: 0, forwarded: 0, closed: 0 };
@@ -118,7 +118,7 @@ export function startRelaySim({ rosterFixture = null, port = 0, origins = [], ma
       raw(c, v3 ? [S.WELCOME, 3, c.handle & 255, c.handle >> 8, conns.size & 255, conns.size >> 8, c.k] : [S.WELCOME, 2, c.handle & 255, c.handle >> 8, conns.size & 255, conns.size >> 8]); c.told = conns.size; c.toldAt = Date.now();
       if (v3) {
         raw(c, [12, 4]); // only street impacts in this simulator
-        const clock = Buffer.alloc(7); clock[0] = 15; clock.writeUIntLE(Date.now(), 1, 6); send(c, clock);
+        const clock = Buffer.alloc(7); clock[0] = 15; clock.writeUIntLE(Date.now()+streetOffsetMs, 1, 6); send(c, clock);
         c.streetTx = bucketOf(4, 6); c.streetRx = bucketOf(15, 30);
       }
       return true;
@@ -167,7 +167,7 @@ export function startRelaySim({ rosterFixture = null, port = 0, origins = [], ma
         if (c.street) {
           const first = !c.syncDue || now - c.syncLast > 15000;
           if (first || now >= c.syncDue) {
-            const reply = Buffer.alloc(9); reply[0] = 17; reply.writeUIntLE(now,1,6);
+            const reply = Buffer.alloc(9); reply[0] = 17; reply.writeUIntLE(now+streetOffsetMs,1,6);
             reply[7] = b[1]; reply[8] = b[2]; send(c, reply);
             c.syncDue = now + (first ? 3000 : 30000);
           }
