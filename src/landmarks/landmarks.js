@@ -2087,11 +2087,34 @@ function* buildPortaNuova(ctx) {
   const ax = [0.907, -0.42];
   const M0 = frame(-750.8, gy, 395.6, ax[0], ax[1]);
   const W = 18.0, Dp = 18.0, H1 = 12.2, PW = 5.8, PH = 8.6;   // width across, depth along the passage, rusticated storey height
-  // lower stage with the arched passage cut right through (extruded shape with a hole)
-  const base = new THREE.Shape(); base.moveTo(-W / 2, 0); base.lineTo(W / 2, 0); base.lineTo(W / 2, H1); base.lineTo(-W / 2, H1); base.lineTo(-W / 2, 0);
-  const hole = archPath(PW, PH);
-  part('rustic', shapeGeo(base, Dp, hole), { M: mul(M0, tr(0, -0.6, -Dp / 2)), c: '#d6cab2' });
+  // Keep every triangle that spans the street above the spring line.
+  // The walking index projects vertical triangles over their full height,
+  // so a single pierced facade can block part of the open passage below.
+  function portal(key, M, width, height, opening, crown, z, depth, c) {
+    const r = opening / 2, half = width / 2, spring = crown - r;
+    for (const sign of [-1, 1]) {
+      slab(key, M, sign*r, sign*half, -.6, spring-.6, z, z+depth, c);
+    }
+    const top = new THREE.Shape();
+    top.moveTo(-half, spring);
+    top.lineTo(-r, spring);
+    top.absarc(0, spring, r, PI, 0, true);
+    top.lineTo(half, spring);
+    top.lineTo(half, height);
+    top.lineTo(-half, height);
+    top.closePath();
+    part(key, shapeGeo(top, depth), { M: mul(M, tr(0, -.6, z)), c });
+  }
+  portal('rustic', M0, W, H1, PW, PH, -Dp/2, Dp, '#d6cab2');
   const faceOf = (sg) => mul(M0, mul(rotY(sg > 0 ? 0 : PI), tr(0, 0, Dp / 2)));
+  // Limestone ribs follow the opening and leave the street width intact.
+  for (const z of [-6,0,6]) {
+    archRing('ashlar', M0, 0,-.6,PW-.13,PH-.06,.22,z-.22,.44,'#e0cba1');
+  }
+  for(const x of [-1,1]) slab('ashlar',M0,x*2.81,x*2.97,5.01,5.23,-9,9,'#efd9b5');
+  cyl('flat', .019,.019,1.25,4,{M:M0,p:[0,6.99,0],c:'#332521'});
+  cyl('flat', .29,.18,.57,6,{M:M0,p:[0,6.44,0],c:'#ffcc79',noao:true});
+  cyl('flat', .06,.4,.19,6,{M:M0,p:[0,7,0],c:'#403429'});
   const yN = H1 + 0.6;
   if (sliceOver()) yield;
   // ---- towards Monreale
@@ -2104,23 +2127,51 @@ function* buildPortaNuova(ctx) {
     for (let y = 0.2; y < 4.2; y += 0.8) for (const sg of [-1, 1]) slab('rustic', F, sg * (PW / 2 + 0.05), sg * (W / 2 - 0.1), y, y + 0.5, 0, 0.42, y % 1.6 < 0.8 ? ST : SD);
     for (let y = 4.3; y < 5.4; y += 0.8) for (const sg of [-1, 1]) slab('rustic', F, sg * (PW / 2 + 0.05), sg * (PW / 2 + 0.75), y, y + 0.5, 0, 0.42, ST);
     const cy = PH - PW / 2;
-    for (let k = -4; k <= 4; k++) { const a = k * 0.29, r0 = PW / 2 + 0.35; box('rustic', 0.55, 1.45 + (k ? 0 : 0.35), 0.45, { M: F, p: [Math.sin(a) * r0, cy + Math.cos(a) * r0, 0.3], rz: -a, c: k & 1 ? ST : SD }); }
+    for (let k = -4; k <= 4; k++) { const a = k * 0.29, r0 = PW / 2 + 0.16; box('rustic', 0.59, 1.45 + (k ? 0 : 0.35), 0.75, { M: F, p: [Math.sin(a) * r0, cy + Math.cos(a) * r0, 0.3], rz: -a, c: k & 1 ? ST : SD }); }
     sphere('ashlar', 0.55, { M: F, p: [0, PH + 1.55, 0.55], c: ST, seg: 6, ky: 1.2 });
-    for (const x of [-PW / 2 - 1.5, -PW / 2 - 3.55, PW / 2 + 1.5, PW / 2 + 3.55]) {
-      const Ms = mul(F, tr(x, 0, 0.5));
-      slab('rustic', F, x - 0.92, x + 0.92, 5.2, 9.4, 0, 0.06, '#8a8070');
-      cyl('ashlar', 0.88, 0.55, 2.0, 4, { M: mul(Ms, tr(0, 3.2, -0.1)), ry: PI / 4, c: '#989690' });                     // the herm pedestal, widening upwards
-      sphere('ashlar', 0.56, { M: Ms, p: [0, 5.35, 0.15], c: MO, seg: 6 });                                       // the mask under the half figure
-      cyl('ashlar', 0.82, 0.48, 2.25, 8, { M: mul(Ms, tr(0, 5.65, 0)), c: MO });                                   // torso
-      slab('ashlar', Ms, -0.88, 0.88, 7.45, 8.0, -0.35, 0.45, MO);                                                // shoulders
-      for (const a of [-1, 1]) box('ashlar', 1.3, 0.34, 0.34, { M: Ms, p: [a * 0.12, 6.7 + a * 0.12, 0.62], rz: a * 0.3, c: '#d2d0cc' });   // folded arms
-      sphere('ashlar', 0.45, { M: Ms, p: [0, 8.45, 0.2], c: '#d2d0cc', seg: 8, ky: 1.1 });                         // head
-      slab('ashlar', Ms, -0.28, 0.28, 7.9, 8.3, 0.35, 0.68, SD);                                                  // beard
-      cyl('ashlar', 0.38, 0.58, 0.4, 8, { M: mul(Ms, tr(0, 8.75, 0.15)), c: SD });                                 // turban
+    // Two figures fold their arms, the other two have truncated sleeves.
+    // Read the silhouettes from Piazza Indipendenza, even at phone scale.
+    for (const side of [-1, 1]) for (const outer of [false, true]) {
+      const x = side * (outer ? 7.04 : 4.96);
+      const A = mul(F, tr(x, 0, .46));
+      const pale = '#e2cfb4', shade = '#735946';
+      slab('rustic', F, x-.94, x+.94, 4.6, 9.52, 0, .09, '#806c58');
+      cyl('ashlar', .88, .55, 1.88, 4, { M: A, p:[0,3.24,-.06], ry:PI/4, c:ST });
+      slab('ashlar', A, -.84,.84, 4.94,5.32, -.29,.64, '#ad9473');
+      // Carved mask and curls at the waist.
+      cyl('ashlar', .31,.18,.55,6,{M:A,p:[0,4.95,.68],c:MO});
+      for(const s of [-1,1]) disc('ashlar',A,s*.49,5.31,.27,.48,.25,ST,7);
+      cyl('ashlar', .78,.5,2.3,7,{M:A,p:[0,5.28,.12],c:pale,open:true});
+      slab('ashlar', A,-.8,.8,7.25,7.76,-.26,.55,MO);
+      if (outer) {
+        for (const s of [-1,1]) {
+          box('ashlar',.35,1.14,.41,{M:A,p:[s*.66,6.52,.46],rz:s*.1,c:MO});
+          box('ashlar',1.46,.32,.35,{M:A,p:[s*.04,6.83+s*.16,.86+s*.07],rz:-s*.37,c:pale});
+        }
+      } else {
+        for(const s of [-1,1]) cyl('ashlar',.225,.18,.61,6,{M:A,p:[s*.72,6.99,.33],rz:s*.07,c:pale});
+      }
+      const head = mul(A,tr(0,7.73,.21));
+      cyl('ashlar',.46,.29,.94,8,{M:head,c:pale,open:true});
+      cyl('ashlar',.35,.16,.41,6,{M:head,p:[0,-.09,.21],c:SD});
+      slab('ashlar',head,-.34,.34,.47,.59,.25,.43,shade);
+      slab('ashlar',head,-.077,.077,.32,.58,.38,.56,pale);
+      cyl('ashlar',.39,.55,.33,8,{M:head,p:[0,.81,0],c:ST});
+      cyl('ashlar',.52,.47,.16,8,{M:head,p:[0,.71,0],rz:side*.16,c:pale});
+      slab('ashlar',A,-.96,.96,9.28,9.5,-.46,.82,pale);
     }
-    for (const sg of [-1, 1]) { slab('ashlar', F, sg * (PW / 2 + 0.6), sg * (W / 2 - 0.5), 9.45, 10.75, 0, 0.55, SD); for (let x = PW / 2 + 1.2; x < W / 2 - 0.8; x += 1.25) sphere('ashlar', 0.38, { M: F, p: [sg * x, 10.1, 0.55], c: ST, seg: 6 }); }
+    for(const sg of [-1,1]) {
+      slab('ashlar',F,sg*4,sg*8.12,9.5,10.7,0,.66,SD);
+      ledge('ashlar',F,sg<0?-8.1:4,sg<0?-4:8.1,10.7,.27,.82,ST);
+      for (let i=0;i<5;i++) disc('ashlar',F,sg*(4.4+i*.82),10.08,.31,.63,.12,ST,6);
+    }
     const G = mul(F, tr(0, 0, -0.2));
     for (let y = yN + 0.1, i = 0; y < yN + 5.1; y += 0.72, i++) for (const sg of [-1, 1]) slab('rustic', G, sg * (W / 2 - (i & 1 ? 1.7 : 1.15)), sg * (W / 2 - 0.05), y, y + 0.5, 0, 0.34, ST);
+    for(const x of [-2.9,2.9]) {
+      slab('ashlar',G,x-.86,x+.86,yN+.74,yN+.9,0,.66,SD);
+      for(let k=-3;k<=3;k++) slab('flat',G,x+k*.23-.024,x+k*.23+.024,yN+.9,yN+1.89,.53,.59,'#403729');
+      slab('flat',G,x-.8,x+.8,yN+1.85,yN+1.91,.49,.62,'#3b3029');
+    }
     for (const x of [-2.9, 2.9]) { winP(G, x, yN + 0.9, 1.25, 2.5, 0.0, 0, '#d8ceb6', 'marble'); lathe('marble', [[0.55, 0], [0.4, 0.35], [0.02, 0.45]], 8, { M: mul(G, tr(x, yN + 3.65, 0.1)), c: '#d8ceb6' }); }
     slab('marble', G, -0.3, 0.3, yN + 1.3, yN + 2.7, 0, 0.3, '#ece7da'); sphere('marble', 0.28, { M: G, p: [0, yN + 2.95, 0.2], c: '#ece7da', seg: 6 });
     for (const a of [-1, 1]) plate('marble', G, [[a * 0.25, yN + 2.0], [a * 1.1, yN + 2.9], [a * 1.0, yN + 1.8], [a * 0.25, yN + 1.55]], 0, 0.18, '#ece7da');
@@ -2130,7 +2181,7 @@ function* buildPortaNuova(ctx) {
   // ---- towards the city
   {
     const F = faceOf(1), ST = '#cfc2ac', SD = '#b4a490';
-    part('ashlar', shapeGeo(rectShape(W - 0.1, H1 - 0.8), 0.07, archPath(PW + 1.4, PH + 0.7)), { M: mul(F, tr(0, -0.6, 0)), c: '#bdaa94' });
+    portal('ashlar', F, W-.1, H1-.8, PW+1.4, PH+.7, 0, .07, '#bdaa94');
     archRing('ashlar', F, 0, -0.6, PW, PH + 0.6, 0.75, 0, 0.35, SD);
     for (const sg of [-1, 1]) for (const x of [PW / 2 + 1.45, PW / 2 + 4.7]) {
       slab('ashlar', F, sg * x - 0.75, sg * x + 0.75, -0.5, 2.6, 0, 0.55, SD);
@@ -2140,12 +2191,21 @@ function* buildPortaNuova(ctx) {
     slab('ashlar', F, -W / 2 + 0.2, W / 2 - 0.2, 9.3, 10.9, 0, 0.3, ST);
     for (let x = -8.2; x <= 8.21; x += 0.82) slab('ashlar', F, x - 0.25, x + 0.25, 9.85, 10.4, 0.3, 0.45, SD);
     slab('marble', F, -1.0, 1.0, 9.35, 10.25, 0.3, 0.5, '#d6cfba');
-    const G = mul(F, tr(0, 0, -0.2));
+    ledge('ashlar',F,-9.22,9.22,10.76,.34,.68,'#ddc8a1');
+    for(const sg of [-1,1]) {
+      for(const x of [4.35,7.6]) {
+        const X = sg*x;
+        slab('ashlar',F,X-.61,X+.61,8.39,8.86,.35,.56,'#78604b');
+        ledge('ashlar',F,X-.69,X+.69,8.81,.32,.64,'#efd9b6');
+      }
+    }
+    const G = mul(F, tr(0, 0, -.12));
     slab('ashlar', G, -W / 2 + 0.2, W / 2 - 0.2, yN + 0.1, yN + 5.0, 0, 0.1, ST);
     for (const x of [-8.35, -4.85, -1.2, 1.2, 4.85, 8.35]) pil('ashlar', G, x, yN + 0.4, yN + 5.0, 0.6, 0.32, ST);
+    ledge('ashlar',G,-8.9,8.9,yN+.15,.27,.56,ST);
     for (const x of [-6.6, -3.05, 3.05, 6.6]) {
       disc('ashlar', G, x, yN + 2.7, 1.28, 0.1, 0.2, SD, 14); disc('ashlar', G, x, yN + 2.7, 1.05, 0.3, 0.06, '#d8ccb4', 14); disc('flat', G, x, yN + 2.7, 0.76, 0.34, 0.05, '#4a3a2c', 12);
-      slab('marble', G, x - 0.45, x + 0.45, yN + 2.15, yN + 2.65, 0.35, 0.65, '#e6e0d0'); sphere('marble', 0.3, { M: G, p: [x, yN + 2.95, 0.55], c: '#e6e0d0', seg: 6, ky: 1.15 });
+      cyl('marble',.19,.53,.44,7,{M:G,p:[x,yN+2.13,.49],c:'#efdfc8'}); sphere('marble', 0.3, { M: G, p: [x, yN + 2.95, 0.55], c: '#e6e0d0', seg: 6, ky: 1.15 });
     }
   }
   for (const sg of [-1, 1]) box('ashlar', W + 0.8, 0.9, 1.0, { M: mul(M0, tr(0, H1 - 1.2, sg * (Dp / 2 - 0.1))), c: '#c2b09a' });

@@ -9,6 +9,7 @@ const pp=createRequire(resolve('tools/build/package.json'))('puppeteer-core');
 const browser=await pp.launch({executablePath:CHROME,headless:true,args:['--mute-audio','--use-angle=metal','--enable-gpu']});
 try {
   const gates=[
+    {site:"Porta Nuova",x:-750.8,z:395.6,nx:.907,nz:-.42,side:5.65,approach:12,pier:8.9,edge:2.2},
     {site:"Porta Sant'Agata",x:39.8,z:674.4,nx:.24,nz:.9708,side:3},
     {site:"Porta Carini, west pylon",x:-659.9,z:-386.1,nx:-.246,nz:-.969,side:6.1},
     {site:"Porta Reale",x:1130.15,z:140.6,nx:.465,nz:.885,side:8.2},

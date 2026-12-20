@@ -1,6 +1,6 @@
 # Street interactions · 20 December 2026
 
-[Play staging](https://stg.palermo-drive.it/) · 75a54dec · Production unchanged
+[Play staging](https://stg.palermo-drive.it/) · 83ef93e1 · Production unchanged
 
 **Phone test** · Choose Joystick in Guida e camera, nudge the stick, jump into a low wall and use Cafudda in a café. Staging players share a 12-minute day online. New offline games start at Palermo time.
 
@@ -37,6 +37,8 @@ Staging means exercised in a browser on the published build. Local means exercis
 | Traffic | Player → traffic impact | Prior | Check knockback on narrow streets and compare remote recovery. This is separate from avoiding a pedestrian. |
 | Controls | Sauta → muretto | Staging | Walk into a low wall and jump. An approach up to 1.60 m gets a boost. Tall walls and posts still block. |
 | Controls | Start → Palermo clock | Staging | Offline, a New York browser opened at Palermo time. Ura allows manual changes. |
+| Krust | Approach the door → leave Via Dante | Staging | Radio Lamiera takes over and advances through the playlist. Your previous track resumes as you walk away. |
+| Krust | Walk straight to WC → Va caca u scuru | Staging | Tap, press Enter or use A to restore full health for free. Step away to reset the prompt. |
 | Krust | Walk through door → turn around | Staging | Lit street set and passing car. Street peers see you at the door. Service ends at 03:00 and you can still leave. |
 | Krust | Slap a guest → wake up outside | Staging | Three patrons and Vicé retaliate. The fourth hit leads to a blackout. Escape cannot interrupt it. |
 | Controls | Online → Tiempu | Staging | Time and speed stay locked even during a reconnect. Avutru opens the mode selector. Timed missions show a countdown. |

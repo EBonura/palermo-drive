@@ -1,5 +1,20 @@
 # Palermo Drive · Street playtest
 
+## Krust and Porta Nuova · 20 December 2026
+
+| Build | What works | Next check |
+| --- | --- | --- |
+| [Krust on staging · 83ef93e1](https://stg.palermo-drive.it/?play&time=23&help=0&p2p=off&at=-730,-945,-2.858) | Radio Lamiera temporarily takes over on Via Dante. The WC straight ahead restores full health for free. | Check the music transition and the prompt on a physical phone. |
+| Porta Nuova · local | The figures, mouldings, lantern and vault are in place. The passage is clear from both directions. | Review phone frame pacing before a staging release. Vicari and Mazzara remain in the gate review. |
+
+<details><summary>Staging and local evidence</summary>
+
+- On staging Chrome recovered from 20/40 to 40/40 with unchanged cash. The walkthrough exercised touch, keyboard and simulated controller input. The playlist test switched from Aura to 24 Luglio and The Court of Guilty Ones, then back to Aura with the saved station unchanged. See [interior tests](../tools/tests/krust.mjs) and [radio tests](../tools/tests/krust-radio.mjs).
+- The [local walk test](../tools/tests/historic-gates.mjs) passed all 38 checks across six gates. The ten at Porta Nuova cover three paths each way and four pier stops. Splitting the span above the supports fixed a false collision near one edge. The gate grew from 8,972 to 10,260 triangles and kept ten draw calls. The landmark clearance test passed and the geometry scan completed 1,288 registrations without errors. These checks do not measure phone FPS.
+- The [Piazza Indipendenza view](https://burlaki.com/pics/Italy2021/Palermo-27.jpg) and [Corso reliefs](https://panormus.es/Palermo/Via-Vittorio-Emanuele/Porta-Nuova-imagenes/alegorias.jpg) guided the two façades. The lantern and rib spacing are artistic choices.
+
+</details>
+
 ## Krust and the shared day · 20 December · 18:46 GMT
 
 | Scope | Ready to try | Next check |
