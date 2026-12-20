@@ -159,6 +159,7 @@ export function createVehicle(env) {
   function setStreetVisual(data) {
     clearStreetVisual(); if (!data?.geometry || !data.material) return;
     streetData = data;
+    car.foot = footprintOf(PRESET[car.type],data);
     // A few parked models (e.g. the passenger Ape) have no occupied
     // equivalent. Recess their glazing on this instance only, never in the
     // shared parked pool. Returning the car releases its temporary geometry.
@@ -1052,9 +1053,9 @@ export function createVehicle(env) {
   let blessed = false, boosted = false;   // the Santuzza's stat ticks are in T (see applyPreset)
   function applyPreset(type) {
     Object.assign(T, BASE, PRESET[type] || {});
-    // Use the actual wall probes, including single-track vehicles (traffic uses a shared footprint).
+    // Use the actual wall probes, including single-track vehicles.
     car.navWidthDm = Math.ceil(10 * (2 * T.R + (T.probes?.length > 2 ? 1.1 : 0.7)));
-    car.foot = footprintOf(PRESET[type]);   // what the traffic collides with (src/player/player-footprint.js)
+    car.foot = footprintOf(PRESET[type],streetData);   // what the traffic collides with (src/player/player-footprint.js)
     if (SS !== 1) {   // speeds and accelerations x SS; braking, resistance, tyre force and tip thresholds (all accelerations) x SS too, drag per speed squared / SS, steering lock speed x SS
       T.gearV = T.gearV.map(v => v * SS); T.gearA = T.gearA.map(a => a * SS);
       for (const k of ['nosThrust', 'brake', 'hbrake', 'reverseV', 'reverseA', 'roll', 'aGrip', 'aDrift', 'scrubSlip', 'scrubDrift', 'tipA0', 'tipA1', 'lockV', 'wheelV']) T[k] *= SS;

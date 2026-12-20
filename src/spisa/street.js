@@ -17,7 +17,10 @@ export function setupSpisa({makeBeacon,game,car,wallet,drunk,scene,groundY,grill
   const pubs = new Map(vendors.all.filter(v=>v.pub).map(v=>[v.id,v]));
   const notify = (text,sub) => dispatchEvent(new CustomEvent('pd-toast',{detail:{text,sub,ms:sub?5200:undefined}}));
   let borrower, nextAsk=0;
-  const spisa = createSpisa({wallet,car,drunk,maxLife:()=>game.baseLife?.() ?? 40,english:()=>getLang()==='en',notify,
+  const spisa = createSpisa({wallet,car,drunk,
+    consumed(id) {
+      if(id==='sticca') dispatchEvent(new CustomEvent('pd-food',{detail:{kind:'stigghiola'}}));
+    },maxLife:()=>game.baseLife?.() ?? 40,english:()=>getLang()==='en',notify,
     lend(){
       const p=borrower || pedestrians.personNear(car.x,car.z,0,12);
       if(!p) return false;

@@ -426,7 +426,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR' && !e.repeat) { if (car.onFoot) { if (game.state === 'play') callVehicle(); } else placeAt(car.x, car.z); }
   if (!e.repeat && (e.key === '?' || e.code === 'Slash' || e.code === 'F1')) { dispatchEvent(new Event('pd-controls')); e.preventDefault(); }   // the Controls screen of the menu (src/ui/ui.js)
   const n = parseInt(e.key, 10);
-  if (!e.repeat && n >= 1 && n <= SPOTS.length) { dispatchEvent(new Event('pd-drunk-reset')); callVehicle({ own: true, here: false }); const [x, z] = proj(SPOTS[n - 1][1], SPOTS[n - 1][2]); placeAt(x, z); world?.teleport(x, z, () => landAt(x, z, SPOTS[n-1][0])); }
+  if (!e.repeat && n >= 1 && n <= SPOTS.length) { dispatchEvent(new Event('pd-drunk-reset')); prepareTravel(); const [x, z] = proj(SPOTS[n - 1][1], SPOTS[n - 1][2]); placeAt(x, z); world?.teleport(x, z, () => { landAt(x, z, SPOTS[n-1][0]); finishTravel(); }); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -839,8 +839,7 @@ function slapContact() {
   return { x: car.x + fx * 1.2, y: groundY(car.x, car.z) + (car.deck || 0) + 1, z: car.z + fz * 1.2 };
 }
 // Your vehicle back. callVehicle(): on foot, your own Garage vehicle, as the Garage has it now, comes to the road beside you and you are in it (R, the pad's B, the
-// button on the touch screen), not a stolen car you last got out of (the owner, 5 Dec 2026); in the night race the sulky stays. callVehicle({ own: true, here: false }): a teleport (the start map, the Missioni list, Raggiungi, the spots) puts you in
-// your own Garage vehicle, as the Garage has it now: off your feet, out of a stolen car, and your lapa left on the street goes away.
+// button on the touch screen), not a stolen car you last got out of (the owner, 5 Dec 2026); in the night race the sulky stays.
 function callVehicle({ own = car.type !== 'sulky', here = true } = {}) {
   avatar?.reset();
   if (onFoot) { lastVehiclePose = null; setOnFoot(false); stealTarget = stealPromptInfo = null; vehiclePrompt.show(null); }
@@ -967,9 +966,15 @@ function walkPhysics(dt) {
   const oldFloor = groundY(ox, oz) + (car.deck || 0);
   // the move is taken in steps of at most 0.16 m, under the walker's 0.28 m radius, so a sprint on a slow frame cannot step clean through a thin wall (Marco's substeps)
   const stepDx = car.vx * dt, stepDz = car.vz * dt, substeps = Math.max(1, Math.min(24, Math.ceil(Math.hypot(stepDx, stepDz) / 0.16)));
-  let px = ox, pz = oz;
+  let px = ox, pz = oz, inCrowd=false;
+  car.footY = oldFloor;
   for (let sub = 0; sub < substeps; sub++) {
-    px += stepDx / substeps; pz += stepDz / substeps;
+    // Use the same substeps for people as walls. Resolve hard geometry
+    // last so a yielding crowd cannot squeeze the player through a facade.
+    car.x=px+car.vx*dt/substeps;
+    car.z=pz+car.vz*dt/substeps;
+    if (pedestrians.collideFoot(car,footJump)) inCrowd=true;
+    px=car.x; pz=car.z;
     walls2d.query(px - 0.28, pz - 0.28, px + 0.28, pz + 0.28, s => {
       if (s.lv !== undefined && Math.abs(oldFloor - s.lv) > 2.6) return;
       if (s.lv === undefined && (Math.abs(car.deck || 0) > 2.5 || hooks.inCut?.(px, pz))) return;   // a house or a fence on the ground, under a deck or over a tunnel
@@ -987,8 +992,8 @@ function walkPhysics(dt) {
   // Resolve swimming, floor height and deck transitions after collision.
   const bounds = hooks.bounds || D.bounds;
   if (px >= bounds[0] && px <= bounds[2] && pz >= bounds[1] && pz <= bounds[3]) { car.x = px; car.z = pz; }
-  car.footY = oldFloor;
-  footCollision = !!propsApi.collideFoot?.(car);
+  else { car.x=ox; car.z=oz; }
+  footCollision = !!propsApi.collideFoot?.(car) || !!inCrowd;
   if (lastVehiclePose && Math.abs(lastVehiclePose.y - car.footY) <= 2.6) footCollision = footBox(car, lastVehiclePose.x, lastVehiclePose.z, lastVehiclePose.th, lastVehiclePose.length, lastVehiclePose.width) || footCollision;
   for (const v of abandonedVehicles) if (!Number.isFinite(v.pose.y) || Math.abs(v.pose.y - car.footY) <= 2.6) footCollision = footBox(car, v.pose.x, v.pose.z, v.pose.th, v.length, v.width) || footCollision;
   footCollision = collideFootTraffic(car, traffic.vehicles, FOOT_RADIUS, false, traffic.vehicleY) || footCollision;
@@ -1166,7 +1171,23 @@ const game = {
   pause() { if (this.state === 'play') { this.state = 'pause'; document.documentElement.classList.add('pd-paused'); } },   // pd-paused: the call card and the tape offer stand aside while a menu is open (src/ui.css)
   resume() { if (this.state === 'pause') { this.state = 'play'; last = performance.now(); document.documentElement.classList.remove('pd-paused'); } },
 };
-game.ownVehicleBack = () => callVehicle({ own: true, here: false });
+// Fast travel moves the controlled actor. A parked vehicle stays behind
+// until explicitly recalled. Reset transients, never ownership or upgrades.
+function prepareTravel() {
+  if (!onFoot) return;
+  avatar?.reset(); slap.cancel(); hop=null; shove=null;
+  footJump=footJumpV=footFallVelocity=footBuffer=footCoyote=footTurn=0;
+  footJumpRequested=false;
+  stealTarget=stealPromptInfo=null; vehiclePrompt.show(null);
+}
+function finishTravel() {
+  if (!onFoot) return;
+  car.deck=0; car.lift=raisedMask(car.x,car.z)?CURB:0;
+  car.footY=groundY(car.x,car.z)+car.lift;
+  vehicle.resetFootView();
+}
+game.prepareTravel=prepareTravel;
+game.finishTravel=finishTravel;
 addEventListener('pd-own-vehicle-back', () => { if (onFoot) callVehicle({ own: true, here: false }); });   // the gang block or the black-out caught you on foot (src/player/vehicle-events.js)
 game.backOnRoad = () => { if (onFoot) callVehicle(); else placeAt(car.x, car.z); };   // In strada in the pause: on foot it is the call for your vehicle, not the person snapped onto the road
 // One place where options touch the renderer; ui.js calls it after changing game.settings.
@@ -1232,7 +1253,20 @@ addEventListener('pd-gesture', () => { vehicle.unlockAudio?.(); horn.unlock(); }
 for (const ev of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(ev, () => horn.unlock(), { passive: true });
 // Screenshot/debug links skip the title screen.
 if (['spot', 'campos', 'debug', 'play', 'bench', 'sfida'].some(k => params.has(k))) game.state = 'play';
-sfida = createSfida({ scene, camera, car, pedestrians, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), shout: shouts.shout, sfx, shake: k => vehicle.camFx?.({ trauma: k }), swing: (contact, how) => slap.start(contact, how), parked: () => onFoot ? lastVehiclePose : null, sweep: (x, z, r) => propsApi.sweep?.(x, z, r) || 0, clearVehicles: (x, z, r, loose) => propsApi.clearVehicles?.(x, z, r, loose) || null, fixed: (x, z, r) => !!propsApi.fixedWithin?.(x, z, r), solid: (x,z,r) => !!propsApi.solidWithin?.(x,z,r), traffic, game });
+// An ordinary pavement mask excludes main roads. Test the actual path
+// to the door and round the bonnet only when someone is about to exit.
+function driverClear(x,z,r) {
+  if (inSea(x,z) || propsApi.solidWithin?.(x,z,r)) return false;
+  const floor=groundY(x,z)+(car.deck||0);
+  let ok=true;
+  walls2d.query(x-r,z-r,x+r,z+r,w=>{
+    if (!ok || (w.lv!=null ? Math.abs(floor-w.lv)>2.6 : Math.abs(car.deck||0)>2.5 || hooks.inCut?.(x,z))) return;
+    const [qx,qz]=closestOnSeg(x,z,w);
+    if ((x-qx)**2+(z-qz)**2<r*r && !clearsOnFoot(w,qx,qz,floor,0)) ok=false;
+  });
+  return ok;
+}
+sfida = createSfida({ driverClear, scene, camera, car, pedestrians, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), shout: shouts.shout, sfx, shake: k => vehicle.camFx?.({ trauma: k }), swing: (contact, how) => slap.start(contact, how), parked: () => onFoot ? lastVehiclePose : null, sweep: (x, z, r) => propsApi.sweep?.(x, z, r) || 0, clearVehicles: (x, z, r, loose) => propsApi.clearVehicles?.(x, z, r, loose) || null, fixed: (x, z, r) => !!propsApi.fixedWithin?.(x, z, r), solid: (x,z,r) => !!propsApi.solidWithin?.(x,z,r), traffic, game });
 if (window.game) window.game.sfida = sfida;
 game.inSfida = () => !!sfida?.active();   // the call cards wait while a Sciarra is open (src/jobs/mission-director.js)
 if (params.has('sfida')) {   // ?sfida=picciottu[&sfidaat=x,z,deg]: a Sfida in a fixed test ring, on the lawn of Piazza Magione unless sfidaat says where (x, z from proj) and which way the fighters face (degrees)
@@ -1291,6 +1325,7 @@ const placeStart = (x, z, name) => new Promise(done => {
 });
 const cloud = createCloudSave(); cloud.start();
 setupUI({ getMobile: () => traffic.vehicles.filter(mobileSeller), getArrotini: () => traffic.arrotini, cloud, game, goals, applySettings, missions, suca, tapes, mapMarkers, mapPin, getRadio: () => radio, world, net, camera, renderer, scene, vehicle, placeAt: placeStart, SPOTS, QUARTIERI, proj, groundY, D });
+if (params.has('mapdebug') && window.game) window.game.goTo=game.goTo;
 const updateSpisa = setupSpisa({makeBeacon:missions.makeBeacon,grillSites:missions.grillSites,game,car,wallet,drunk,scene,groundY,walls2d,raisedMask,CURB,traffic,pedestrians,shout:shouts.shout,sfx});
 setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFootView: vehicle.turnFootView });
 let footLookDrag = null;

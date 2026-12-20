@@ -1,7 +1,7 @@
 import { ITEMS, unitPrice } from './items.js';
 
 // Money and stock live in one garage save. Wall time keeps ice melting across reloads.
-export function createSpisa({wallet, drunk, car, maxLife = () => 40, now = Date.now, lend = () => true, english = () => false, notify = () => {}, blackout = () => {}}) {
+export function createSpisa({wallet, consumed, drunk, car, maxLife = () => 40, now = Date.now, lend = () => true, english = () => false, notify = () => {}, blackout = () => {}}) {
   const saved = wallet.spisa || {};
   // Store only persistent damage. Stat upgrades add life and meal bonuses
   // remain temporary. Repeated losses never reduce life below half.
@@ -70,6 +70,7 @@ export function createSpisa({wallet, drunk, car, maxLife = () => 40, now = Date.
     if (count(id)<=0) return false;
     remove(id);
     save();
+    consumed?.(id);
     return true;
   }
   function glasses() { return Math.ceil(drunk.units); }
@@ -117,6 +118,7 @@ export function createSpisa({wallet, drunk, car, maxLife = () => 40, now = Date.
     if (id!=='pietro') remove(id);
     car.spisaSlow=slow>t;
     save();
+    consumed?.(id);
     if (out) blackout();
     return true;
   }

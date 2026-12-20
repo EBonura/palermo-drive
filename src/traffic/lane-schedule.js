@@ -195,7 +195,7 @@ export function laneSchedule(G,spawn,react,busStop,visible) {
   // debt while the obstruction remains. Keep that departure on its own
   // fragment clock. Its place in the fleet and its id remain reserved.
   function blocked(v,id,x,z,now,dt) {
-    const p=v.path;
+    let p=v.path;
     if (!p || v.dead || v.fly || v.stranded || v.down || v.pinT>0) {
       v.parkingHold=null;
       v.parkingGap=Infinity;
@@ -231,7 +231,13 @@ export function laneSchedule(G,spawn,react,busStop,visible) {
       v.parkingGap=gap-step;
       if (dt>0) state.speed=step/dt;
     }
-    const t=v.sampleTime+dt*1000*pace;
+    let t=v.sampleTime+dt*1000*pace;
+    // A queue that straddles two loaded tiles keeps its departure and
+    // accumulated delay when the leader finally moves on.
+    if (t>=p.end && p.next && !p.next.legs[0].e.dead) {
+      t=p.next.start+t-p.end;
+      p=p.next;
+    }
     if (t>=p.end) {
       // The visible end-of-fragment handover in traffic.cull takes over.
       v.finishing=true;
@@ -360,5 +366,27 @@ export function laneSchedule(G,spawn,react,busStop,visible) {
     place(v,p,scratch,t,0,0,0);
     return true;
   }
-  return {update,active,grinder,retire,alignDriver,taken(id,ms){retire(id,ms+60000);}};
+  // Move the fragment clock too, or the next shared pose immediately
+  // puts the car back inside the bus. Resume via the existing hold logic.
+  function rewind(v,metres) {
+    let p=v.path;
+    if(!v.inLane||!p||!(v.freeSpeed>0))return false;
+    let t=v.sampleTime-1000*metres/v.freeSpeed;
+    if(t<p.start && p.prev && !p.prev.legs.at(-1).e.dead) {
+      t=p.prev.end+t-p.start;
+      p=p.prev;
+    }
+    if (t<p.start) return false;
+    pose(G,p,t,scratch);
+    if(scratch.dwell || (v.x-scratch.x)**2+(v.z-scratch.z)**2>(metres+1)**2)return false;
+    v.parkingHold??={since:previous,speed:0};
+    v.parkingHold.speed=v.parkingGap=v.v=0;
+    v.path=p;v.freeSpeed=scratch.v;v.sampleTime=t;v.t=scratch.t;v.route[0]=scratch.e;
+    v.laneX=scratch.x;v.laneZ=scratch.z;v.laneDx=scratch.dx;v.laneDz=scratch.dz;
+    v.x=scratch.x-scratch.dz*(v.swerve||0);v.z=scratch.z+scratch.dx*(v.swerve||0);
+    const slope=v.steerSlope||0;
+    v.h=Math.atan2(scratch.dx-scratch.dz*slope,scratch.dz+scratch.dx*slope);
+    return true;
+  }
+  return {update,active,grinder,retire,alignDriver,rewind,taken(id,ms){retire(id,ms+60000);}};
 }

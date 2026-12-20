@@ -12,7 +12,7 @@ const angry=honked=>honked ? ['E chi suoni, a banda?', 'What’s that, a brass b
   ['Ma chi fa, ti vo’ sciarriari?', 'Are you looking for a fight?'];
 const identity=v=>Math.imul(v.id+1,0x9E3779B1)>>>3;
 
-export function createRoadRage({traffic, car, peds, solid, say, available, challenge}) {
+export function createRoadRage({traffic, car, peds, solid, driverClear, say, available, challenge, inChallenge}) {
   let scene = null, wait = 0;
   function clear(delay = 12) {
     const s = scene;
@@ -27,6 +27,11 @@ export function createRoadRage({traffic, car, peds, solid, say, available, chall
       (scene.door.side>0?8:0) | (scene.honked?16:0));
   }
   function enter(phase) { scene.phase = phase; scene.t = 0; publish(phase); }
+  function clearPath(x,z,ax,az) {
+    const n=Math.ceil(Math.hypot(ax-x,az-z)/.28);
+    for(let i=1;i<=n;i++) if(!driverClear(x+(ax-x)*i/n,z+(az-z)*i/n,.28))return false;
+    return true;
+  }
   function door(v,forced) {
     const fx = Math.sin(v.h), fz = Math.cos(v.h);
     for (const side of [-1,1]) {
@@ -34,7 +39,8 @@ export function createRoadRage({traffic, car, peds, solid, say, available, chall
       const x = v.x + off * fz, z = v.z - off * fx;
       const ax = x + fx * (v.ty.L / 2 + .28), az = z + fz * (v.ty.L / 2 + .28);
       if (forced) { if(side===forced)return {x,z,ax,az,side}; continue; }
-      if (!peds.walkAt(x,z) || !peds.walkAt(ax,az)) continue;
+      if (driverClear ? !clearPath(v.x,v.z,x,z) || !clearPath(x,z,ax,az)
+                      : !peds.walkAt(x,z) || !peds.walkAt(ax,az)) continue;
       if (solid?.(x,z,.24) || solid?.(ax,az,.24) || solid?.((ax+x)/2,(az+z)/2,.24)) continue;
       // Check the entire way to the bonnet against neighbouring vehicles.
       if (traffic.vehicles.some(o => o !== v && !o.dead && !o.fly &&
@@ -45,6 +51,21 @@ export function createRoadRage({traffic, car, peds, solid, say, available, chall
           }))) continue;
       return {x,z,ax,az,side};
     }
+  }
+  function eligible(v) {
+    return !v.dead && !v.hide && !v.fly && !v.down && !v.stranded && !(v.pinT>0) &&
+      !v.driverOut && !v.cop && !v.civ && !v.tour && v.vendorId===undefined && cars.has(v.ty.model);
+  }
+  // A real contact can interrupt waiting, never a fight, a mission or
+  // another driver's exit. No new network event is needed.
+  function provoke(v) {
+    if (!car.onFoot || !available() || !peds.driverVariant || Math.abs(v.v||0)>2 ||
+        Math.hypot(car.x-v.x,car.z-v.z)>6) return;
+    if (!scene || scene.phase==='waiting') {
+      if (!eligible(v) || (!scene && wait>.4)) return;
+      if (scene?.v!==v) start(v);
+    }
+    if (scene.v===v && scene.phase!=='returning') scene.provoked=true;
   }
   function start(v) {
     const who = identity(v); // seat zero in seatPeople
@@ -125,6 +146,7 @@ export function createRoadRage({traffic, car, peds, solid, say, available, chall
     const now=performance.now();
     for(const r of watching.values()) {
       const {peer:p,v,actor:a}=r;
+      if (p.fight && (r.phase==='challenge'||r.phase==='swing')) r.expires=now+1000;
       if(now>r.expires || p.away || !p.shown || v.dead || v.fly || v.down || v.id!==r.vehicleId ||
           traffic.streetVehicles.get(r.key)!==v || Math.hypot(car.x-v.x,car.z-v.z)>82 ||
           (a && peds.puppet(r.id)!==a)) {drop(r);continue;}
@@ -141,7 +163,7 @@ export function createRoadRage({traffic, car, peds, solid, say, available, chall
     }
   }
   if(traffic)traffic.driverScenes={
-    receive,watching,
+    receive,watching,provoke,
     leave(peer){for(const r of watching.values())if(r.peer===peer)drop(r);},
     reset(){for(const r of watching.values())drop(r);}
   };
@@ -153,8 +175,7 @@ export function createRoadRage({traffic, car, peds, solid, say, available, chall
       if (!available() || !traffic?.vehicles || !peds.driverVariant) return;
       let pick, best = 10;
       for (const v of traffic.vehicles) {
-        if (!v.playerBlocked || v.dead || v.fly || v.driverOut || v.cop || v.civ ||
-            v.tour || v.vendorId !== undefined || !cars.has(v.ty.model)) continue;
+        if (!v.playerBlocked || !eligible(v)) continue;
         const d = Math.hypot(car.x-v.x,car.z-v.z);
         if (d < best) { best = d; pick = v; }
       }
@@ -165,13 +186,17 @@ export function createRoadRage({traffic, car, peds, solid, say, available, chall
     s.t += dt;
     if (v.dead || v.fly || v.hide || v.id !== s.vehicleId || !traffic.vehicles.includes(v)) return clear();
     if (s.phase === 'challenge') {
-      if (available() || s.t > 20) clear(30);
+      if (inChallenge ? !inChallenge() : available() || s.t > 20) clear(30);
       return;
     }
     if (!available() || Math.hypot(car.x-v.x,car.z-v.z) > 24) return clear();
     if (s.phase === 'waiting') {
-      if (!v.playerBlocked) return clear(.4);
-      if (s.t < s.patience) return;
+      if (!eligible(v) || (s.provoked && Math.abs(v.v||0)>2)) return clear(.4);
+      if (!s.provoked) {
+        s.grace=v.playerBlocked ? 0 : s.grace+dt;
+        if (s.grace>.22) return clear(.4);
+        if (!v.playerBlocked || s.t < s.patience) return;
+      }
       const d = door(v), variant = peds.driverVariant(s.who);
       if (!d || variant == null) return clear(4);
       const id = peds.spawnScripted(variant,d.x,d.z);
@@ -199,16 +224,16 @@ export function createRoadRage({traffic, car, peds, solid, say, available, chall
       enter('returning');
     } else if (s.phase === 'approach') {
       if (s.actor.state === 'walk') return;
-      enter('warning');
+      enter(s.provoked?'angry':'warning');
       s.actor.cursing = true;
       peds.face(s.id,car.x,car.z);
-      say(s.actor,...warnings[s.who % warnings.length]);
+      say(s.actor,...(s.provoked?angry(false):warnings[s.who % warnings.length]));
     } else {
       peds.face(s.id,car.x,car.z);
-      if (s.phase === 'warning' && s.t > (s.honked ? .85 : 2.4)) {
+      if (s.phase === 'warning' && (s.provoked || s.t > (s.honked ? .85 : 2.4))) {
         say(s.actor,...angry(s.honked));
         enter('angry');
-      } else if (s.phase === 'angry' && s.t > 1.4 && close) confront(false);
+      } else if (s.phase === 'angry' && s.t > (s.provoked?.45:1.4) && close) confront(false);
     }
   }
   function horn() {

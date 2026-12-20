@@ -208,3 +208,30 @@ export function treeDetail(mat, strength = 0.85) {
   mat.customProgramCacheKey = () => 'treedetail3-bark';
   return mat;
 }
+
+// Only the cloth uses this material. Keep the table, its goods and the
+// shadow pass opaque. Reuse the tree focus without a raycast or extra pass.
+export function canopyFade(material) {
+  material.customProgramCacheKey=()=> 'street-canopy-v1';
+  material.onBeforeCompile=sh=>{
+    sh.uniforms.uFocus=FOCUS;
+    sh.vertexShader='varying vec3 vCloth;\n'+sh.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+      vec4 cloth=vec4(transformed,1.);
+      #ifdef USE_INSTANCING
+        cloth=instanceMatrix*cloth;
+      #endif
+      vCloth=(modelMatrix*cloth).xyz;`);
+    sh.fragmentShader='varying vec3 vCloth; uniform vec3 uFocus;\n'+sh.fragmentShader.replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+      if(uFocus.y > -1e4) {
+        vec3 ray=uFocus-cameraPosition, v=vCloth-cameraPosition;
+        float t=clamp(dot(v,ray)/max(dot(ray,ray),.001),0.,1.);
+        float keep=min(smoothstep(1.,3.6,length(v)),smoothstep(1.15,2.7,length(v-t*ray)));
+        if(keep<.999) {
+          vec2 q=floor(gl_FragCoord.xy), p=floor(q*.5);
+          float b=fract(dot(p,vec2(.5,p.y*.75)))*.25+fract(dot(q,vec2(.5,q.y*.75)))+.03125;
+          if(keep<b)discard;
+        }
+      }`);
+  };
+  return material;
+}

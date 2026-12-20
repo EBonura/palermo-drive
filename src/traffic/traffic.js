@@ -1,3 +1,4 @@
+import { bodySolver } from './body-clearance.js';
 import { CAR_LAUNCH, liftCar, throwCar, spinCar } from '../core/impact.js';
 import { pursuitFeed } from '../online/pursuit.js';
 import { bindWheelPool, wheelMaterials, wheelbase, steeringAngle } from '../vehicles/wheel-motion.js';
@@ -568,6 +569,18 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
           if(o.inLane && !o.grinder && o.route[0]!==e) {
             queue=Math.min(queue,junctionGap(v,o,dx,dz));
           }
+          // Finite time debt cannot hold a queue. Reserve the actual
+          // projected body and brake on the fragment clock at all speeds.
+          const aheadBody=dx*v.laneDx+dz*v.laneDz;
+          if(aheadBody>0 && Math.abs(dx*v.laneDz-dz*v.laneDx)<v.ty.W*.5+o.ty.halfDiagonal+.2) {
+            const c=Math.cos(o.h-v.h),s=Math.abs(Math.sin(o.h-v.h));
+            if(c>.5 && Math.abs(dx*v.laneDz-dz*v.laneDx)<(v.ty.W+c*o.ty.W+s*o.ty.L)*.5+.12 &&
+              (!!e.br===!!o.route[0]?.br || Math.abs(baseY(v)-baseY(o))<2.5)) {
+              const room=aheadBody-half-(c*o.ty.L+s*o.ty.W)*.5-.55;
+              if(room<Math.max(1.5,(v.v*v.v-o.v*o.v)/12+v.v*.16))
+                queue=Math.min(queue,Math.max(0,room));
+            }
+          }
           if(o.v>v.v+1)continue;
           const ahead=dx*v.laneDx+dz*v.laneDz;
           if(ahead<=0||Math.abs(dz*v.laneDx-dx*v.laneDz)>1.55||Math.abs(wrapPi(o.h-v.h))>1)continue;
@@ -977,6 +990,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (gap < state.minGap) { state.minGap = gap; state.blocker = o; }
   }
   function control(v, dt, slot) {
+    v.bodyGap=Infinity;
     const ty = v.ty, route = v.route, e0 = route[0], rem = e0.len - v.t, L2 = ty.L / 2;
     const sp = v.v, a = ty.a, b = ty.b, sab = 2 * Math.sqrt(a * b);
     v.rv = 0;
@@ -1049,6 +1063,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const ofx = forward.sin[i], ofz = forward.cos[i], cj = ofx * fx + ofz * fz, sj = Math.abs(ofx * rx + ofz * rz), acj = Math.abs(cj);
       const hl = acj * o.ty.L / 2 + sj * o.ty.W / 2, hw = sj * o.ty.L / 2 + acj * o.ty.W / 2;
       if (Math.abs(lt) >= hw + ty.W / 2 + 0.15) continue;
+      if (cj>.55 && al-L2-hl<1.5 && Math.abs(lt)<hw+ty.W/2+.05 &&
+          Math.abs(baseY(v)-baseY(o))<2.5) {
+        v.bodyGap=Math.min(v.bodyGap,Math.max(0,al-L2-hl-.36));
+      }
       if (gh && gh.has(o)) continue;
       if (ot && ot.includes(o)) { interact(leader, ty, sp, sab, ot, swingGap(v, o) + ty.s0 - 0.2, 0, o); continue; }   // the nose is not out yet: on as long as its line takes it clear
       if ((filt && o === v.filtO) || (o.hold && o.why2 === v) || (v.stuck > 20 && o.stuck > 10 && !o.qP)) continue;
@@ -1083,7 +1101,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     // parked cars (src/props/props.js) beside the lane: steer round them (psh: the sideways shift that clears all of them, towards the edge's right when positive),
     // stop short of them when there is not room for it. All in the frame of the edge the vehicle is on (a vehicle that is turning at a junction would see the
     // cars of the cross street straight ahead); the cars of the next edge count once it is on it.
-    let psh = 0; v.parkingGap=Infinity;
+    let psh = 0; v.parkingGap=v.bodyGap;
     if (!e0.br) {   // (a bridge deck is above them)
       let ub = 1e9, lb = -1e9, cg = 1e9, ok = false;
       const obs = PK_OBS; let nObs = 0;
@@ -1114,7 +1132,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         psh=safe;
       }
       if (nObs && !ok && cg < 1e9) {
-        v.parkingGap=Math.max(0,cg-.6);
+        v.parkingGap=Math.min(v.parkingGap,Math.max(0,cg-.6));
         interact(leader,ty,sp,sab,ot,v.parkingGap,0,null);
       }
     }
@@ -1439,7 +1457,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   }
   // Deadlock: follow who each standing vehicle waits for (the leader it brakes for, else the one it gives way to at the junction). When that comes back round to
   // itself, every vehicle in the ring has stood for seconds and none is at a red light or behind the lapa, nobody in the ring will ever move: they stop seeing
-  // one another for a few seconds and drive on (they pass through each other, which is less odd than a knot that never clears).
+  // one another for a few seconds and drive on (only right of way is relaxed, physical bodies still block).
   const CHAIN = [];
   let ujStamp = 0;
   function unjam() {
@@ -1763,6 +1781,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (pursuits.cars.length) pursuits.step(performance.now(), dt, fx, groundY);
     police.update(Math.min(dt, 0.1), fx); gags.update(Math.min(dt, 0.1), fx); fx.mark();
     carrozze.update(Math.min(dt, 0.1)); vendors.update(Math.min(dt, 0.1));
+    separateBodies(vs,focus.x,focus.z,dt);
     writeAgents();
   }
 
@@ -1819,6 +1838,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (o.fly || o.dead) continue;
       const dx = o.x - x, dz = o.z - z, d = hyp2(dx, dz) - o.ty.L * 0.4;
       if (d >= reach || d >= bd || dx * fx + dz * fz < 0) continue;
+      if (Math.abs(baseY(o)-groundY(x,z)-(car.deck||0))>2.6) continue;
       v = o; bd = d;
     }
     if (!v) return null;
@@ -1827,6 +1847,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const side = -nx * Math.cos(v.h) + nz * Math.sin(v.h), fwd = nx * Math.sin(v.h) + nz * Math.cos(v.h);   // along its right and its nose
     v.rk = { t0: performance.now(), a: side * 0.13 * k, p: -fwd * 0.07 * k };
     v.honkAt = time + 0.35; if (Math.random() < 0.6) shoutAt(v);
+    api.driverScenes?.provoke(v);
     const r = Math.min(d, (v.ty.W || 1.6) * 0.5);
     return { x: v.x - nx * r, y: baseY(v) + 1.0, z: v.z - nz * r };
   }
@@ -2037,6 +2058,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     return null;
   }
   const baseY = v => { const dk = v.route[0] && v.route[0].br ? topY(v.x, v.z) : NaN; return (dk === dk ? dk : groundY(v.x, v.z)) + (v.fly ? v.fly.y : 0); };   // where the vehicle's wheels are (bridge decks too)
+
+  const separateBodies=bodySolver(baseY,lanes.rewind,(v,x,z)=>
+    car.onFoot && Math.abs(car.x-x)<v.ty.halfDiagonal+1 && Math.abs(car.z-z)<v.ty.halfDiagonal+1 &&
+    Math.abs(baseY(v)-car.footY)<2.6 && footBlocksVehicleStep(car,v,x,z,v.h));
 
   // ---------- police, lookouts, team bus, double parking: they steer ordinary vehicles through this small interface ----------
   function spawnOffscreen(name, dmin, dmax, edgeOk, hidden) { // a new vehicle out of view, dmin..dmax metres from the lapa, on an edge edgeOk(midX, midZ, edge) accepts; hidden(x, z), if given, replaces 'out of view' (a roadblock round a corner ahead)

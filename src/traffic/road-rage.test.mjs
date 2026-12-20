@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRoadRage } from './road-rage.js';
 
-function setup({foot=false,solid,dt=.05}={}) {
+function setup({foot=false,solid,driverClear,inChallenge,dt=.05}={}) {
   const v={id:42,x:0,z:0,h:0,ty:{model:'panda',L:4,W:1.7},playerBlocked:true};
   const car={x:0,z:3,onFoot:foot};
   const traffic={vehicles:[v]};
@@ -14,7 +14,7 @@ function setup({foot=false,solid,dt=.05}={}) {
     puppet:()=>actor, face(){}, remove(){actor=null;},
     walkTo(id,x,z) { Object.assign(actor,{x,z,state:'stand'}); }
   };
-  const rage=createRoadRage({traffic,car,peds,solid,available:()=>available,
+  const rage=createRoadRage({traffic,car,peds,solid,driverClear,inChallenge,available:()=>available,
     say:(c,msg)=>shouts.push(msg),
     challenge(id,variant,hit) { available=false; calls.push({id,variant,hit}); return true; }});
   const advance=seconds=>{for(let t=0;t<seconds;t+=dt)rage.update(dt);};
@@ -101,4 +101,31 @@ test('two blockers share one driver, a spectator cannot trigger combat and a lea
   assert.equal(v.driverOut,false);
   assert.equal(t.actor(),null);
   assert.equal(watching.size,0);
+});
+
+test('a slap on a stopped car gets a response even off the pavement and the seat stays empty during battle',()=>{
+  let fighting=true;
+  const t=setup({foot:true,driverClear:()=>true,inChallenge:()=>fighting});
+  t.v.playerBlocked=false;
+  t.traffic.driverScenes.provoke(t.v);
+  t.advance(.1);
+  assert.equal(t.v.driverOut,true);
+  t.advance(35);
+  assert.equal(t.calls.length,1);
+  assert.equal(t.v.driverOut,true);
+  fighting=false;
+  t.advance(.2);
+  assert.equal(t.v.driverOut,false);
+});
+
+test('a slap cannot send a driver through a wall, or out of a moving car',()=>{
+  for (const v of [0,12]) {
+    const t=setup({foot:true,driverClear:()=>v!==0});
+    t.v.playerBlocked=false;
+    t.v.v=v;
+    t.traffic.driverScenes.provoke(t.v);
+    t.advance(3);
+    assert.ok(!t.v.driverOut);
+    assert.equal(t.actor(),undefined);
+  }
 });

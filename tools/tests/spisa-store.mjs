@@ -4,10 +4,10 @@ import {ITEMS} from '../../src/spisa/items.js';
 import {createSpisa} from '../../src/spisa/store.js';
 
 const vendor={items:Object.keys(ITEMS)};
-function setup(cash=500) {
+function setup(cash=500,consumed) {
   const t={now:100,ko:0},car={nos:0,nosMax:1.8},drunk={units:0,setUnits(n){this.units=n;}};
   const wallet={cash,saveSpisa(data,cost){this.cash-=cost;this.spisa=structuredClone(data);}};
-  const load=()=>createSpisa({wallet,car,drunk,now:()=>t.now,blackout:()=>t.ko++});
+  const load=()=>createSpisa({wallet,car,drunk,consumed,now:()=>t.now,blackout:()=>t.ko++});
   const s=load();
   return {s,t,car,wallet,drunk,load,buy:cart=>assert.equal(s.buy(vendor,cart),true)};
 }
@@ -101,4 +101,21 @@ test('supermarket charges 50% extra per unit, including half-euro prices',()=>{
   assert.equal(wallet.cash,6);
   assert.equal(s.buy(supermarket,{rollo:2,calia:1}),true);
   assert.equal(wallet.cash,0);
+});
+test('buying a skewer and rejected uses grant nothing, each successful use counts once',()=>{
+  const eaten=[];
+  const {buy,car,s}=setup(50,id=>eaten.push(id));
+  buy({sticca:2});
+  assert.equal(car.nos,0);
+  car.nos=car.nosMax;
+  assert.notEqual(s.use('sticca'),true);
+  assert.equal(s.count('sticca'),2);
+  assert.deepEqual(eaten,[]);
+  car.nos=.4;
+  assert.equal(s.use('sticca'),true);
+  assert.ok(Math.abs(car.nos-1.2)<1e-7);
+  assert.deepEqual(eaten,['sticca']);
+  assert.equal(s.take('sticca'),true);
+  assert.equal(s.take('sticca'),false);
+  assert.deepEqual(eaten,['sticca','sticca']);
 });

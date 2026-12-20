@@ -223,7 +223,7 @@ export function createFares(X) {
     f = null;
   }
   // the stigghiola vendor (src/events/missions.js) fed the tourists
-  function stigghiola() { if (f && f.phase === 'ride' && f.wantsStig && !f.stigDone) { f.stigDone = true; tip(6, T('Stigghiola pê turisti', 'Stigghiola for the tourists')); tline('eat'); } }
+  function stigghiola() { if (f && f.phase === 'ride' && f.wantsStig && !f.stigDone) { f.stigDone = true; tip(6, T('Stigghiola pê turisti', 'Stigghiola for the tourists')); tline('eat'); return true; } }
   // sea: ends the ride like running out of time
   function drowned() { if (f && f.phase === 'ride') finish(false); }
   return { start, quote, update, stop, active: () => !!f, stigghiola, drowned, get state() { return f; } };

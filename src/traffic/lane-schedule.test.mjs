@@ -126,3 +126,22 @@ for(const hairpin of [false,true])test(hairpin?'no flip at an opposing heading':
     prev=p;
   }
 });
+
+test('contact backs up the lane clock and holds the same body across the edge',()=>{
+  const s=schedule();
+  s.update(100,0,departure+10100,60);
+  const [v]=s.active.values();
+  assert.equal(v.x,101);
+  assert.ok(s.rewind(v,2));
+  assert.equal(v.x,99);
+  assert.equal(v.route[0].a,0);
+  assert.equal(v.v,0);
+  for(let i=1;i<=12;i++){
+    v.parkingGap=0;
+    s.update(100,0,departure+10100+i*50,60);
+    assert.equal(v.x,99);
+  }
+  v.parkingGap=Infinity;
+  s.update(100,0,departure+10750,60);
+  assert.ok(v.x>99 && v.x<99.2);
+});

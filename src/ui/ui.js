@@ -857,10 +857,11 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     dispatchEvent(new Event('pd-drunk-reset'));
     transition(() => hurried(async () => {
       if (!fromTitle) missions?.stop?.();
-      game.ownVehicleBack?.();   // a teleport puts you back in your own vehicle (src/main.js callVehicle)
+      game.prepareTravel?.();
       const at = how.id ? missions?.ready?.(how.id) : how.ask ? missions?.stand?.(how.ask.id) : (missions?.arrive?.(), null);   // the mission's own spot beside its caller
       await placeAt(x, z, how.place); // main.js: places the lapa and resolves once the start tile is at full detail
       if (at) vehicle.placeAt(...at);   // the nearest road vertex can be 30 m off on a long street: stand at the caller, facing along the road
+      game.finishTravel?.();
       leaveTitleCam(); game.titleCam = null;
       if (fromTitle) game.start(); else game.resume();
       if (how.hour != null) { if (fromTitle) await garageFrames(2); dispatchEvent(new CustomEvent('pd-time-hour', { detail: how.hour })); }   // from the title the clock first goes to the start time (src/environment/daynight.js), so the skip comes after it
@@ -1073,10 +1074,22 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     gradM = bg.createLinearGradient(0, 0, 0, CH); gradM.addColorStop(0, '#ffb199'); gradM.addColorStop(.35, '#ff2a1a'); gradM.addColorStop(1, '#2b0204');
   }
   sizeBars();
+  // Reading offsetParent on every game frame forces the browser to
+  // resolve pending HUD layout. Observe the canvas itself so the radio
+  // also sleeps when the expanded title or video button covers the bars.
+  const observeBars = typeof IntersectionObserver === 'function';
+  let barsVisible = !observeBars;
+  if (observeBars) {
+    const observer = new IntersectionObserver(entries => {
+      barsVisible = entries[entries.length - 1].isIntersecting;
+      if (barsVisible) kickBars();
+    });
+    observer.observe(barCv);
+  }
   function drawBars(t) {
     barRaf = 0;
     const r = getRadio?.();
-    if (!r || document.hidden || !bar.offsetParent) return;   // hidden bar or hidden page: no loop
+    if (!r || document.hidden || !barsVisible || (!observeBars && !barCv.offsetParent)) return;   // hidden bar or hidden page: no loop
     if (t - barLast < 30) { barRaf = requestAnimationFrame(drawBars); return; }
     barLast = t;
     const live = r.spectrum(lvl);

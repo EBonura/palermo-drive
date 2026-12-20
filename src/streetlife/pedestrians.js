@@ -1,6 +1,7 @@
+import { footBox } from '../player/foot-collisions.js';
 import { WALKER_KNOCK, liftWalker, carryWalker, tumbleAngle } from '../core/impact.js';
 import { streetNow } from '../online/street-clock.js';
-import { streetId, passengerId, roll, PITCH, streetScanner, launchTicks, sampleWalk, walkPath } from './street-walks.js';
+import { walkSpeed, runSpeed, streetId, passengerId, roll, PITCH, streetScanner, launchTicks, sampleWalk, walkPath } from './street-walks.js';
 import { walkerGrid } from './walker-grid.js';
 import { fitRaceFan } from './race-verge.js';
 // Pedestrians: 4-direction billboard sprites walking sidewalks, pedestrian streets and piazze. Owned by the pedestrian work.
@@ -34,6 +35,7 @@ import { createCrowdProps } from './crowd3d-props.js';
 import { COMEBACK, FLEW, placeLine } from './shouts.js';
 import { talkLine, talkKind } from './street-talk.js';   // what people say when you stop next to them (placeholder lines, the owner reviews them)
 import * as THREE from 'three';
+import { vittorieId, wings as vittorieWings } from '../landmarks/vittorie-plan.js';
 import { peranni } from './peranni-layout.js';
 import { CLOUD_SHADOWS, CLOUD_U, CLOUD_GLSL } from '../environment/clouds.js';   // the clouds' shadows on the crowd
 import { sharedDye, makeWardrobe, CLOTH_GLSL } from './crowd-wardrobe.js';
@@ -93,7 +95,7 @@ export function createPedestrians(env) {
   const is3D = () => !!crowd?.ready;
   const extras = new Set();
   const stats = { ms: 0, avgMs: 0, maxMs: 0, count: 0, target: 0, tileMs: 0, tiles: 0, workerBlocks: 0 };
-  if (!world) return { update() {}, draw() {}, collidePlayer() {}, stats, strikeNearest: () => null, strikeAround: () => 0, recruit: () => [], nearestPerson: () => null, fling: () => false, puppet: () => null, spawnScripted: () => -1, spawnCrowd: () => [], removeCrowd() {}, crowdFamilies: () => [], walkTo() {}, face() {}, attachTo() {}, detach() {}, remove() {}, spawnRider: () => -1, spawnDancer: () => -1, dance() {}, setSolids() {}, walkAt: () => 0, info: () => null, setBounce() {}, near: () => 0, onKnock() {}, night: () => ({ night: false, k: 0, hour: null }) };
+  if (!world) return { update() {}, draw() {}, collidePlayer() {}, collideFoot: () => false, stats, strikeNearest: () => null, strikeAround: () => 0, recruit: () => [], nearestPerson: () => null, fling: () => false, puppet: () => null, spawnScripted: () => -1, spawnCrowd: () => [], removeCrowd() {}, crowdFamilies: () => [], walkTo() {}, face() {}, attachTo() {}, detach() {}, remove() {}, spawnRider: () => -1, spawnDancer: () => -1, dance() {}, setSolids() {}, walkAt: () => 0, info: () => null, setBounce() {}, near: () => 0, onKnock() {}, night: () => ({ night: false, k: 0, hour: null }) };
 
   // ======================================================================== walkability mask (per world tile)
   // One mask per full-detail world tile (500 m), made from that tile's own street polygons (paving, raised sidewalks, green, sand, water to
@@ -169,7 +171,16 @@ export function createPedestrians(env) {
     }
     for (const p of st.water || []) poly(3, p, false);
     if (t.i === -2 && t.j === 0) for (const booth of peranni) poly(3, [booth.ring], false);
-    for (const b of d.buildings || []) if (!b.yb) poly(3, b.holes && b.holes.length ? [b.p, ...b.holes] : [b.p], true);
+    for (const b of d.buildings || []) if (!b.yb) {
+      if (b.id === vittorieId) {
+        // The street network marks the covered footways as tunnels.
+        poly(1, [b.p], false);
+        // The Via Napoli footway ends at the facade, short of the street mask.
+        line(1, [-19.9,-226.4,-16.9,-216.2,-14.65,-208.5], 3);
+        line(1, [-17.3,-231.6,-1.6,-231.6], 3);
+        for (const wing of vittorieWings) poly(3, [wing], true);
+      } else poly(3, b.holes && b.holes.length ? [b.p, ...b.holes] : [b.p], true);
+    }
     const roadSegs = new Map();                           // 32 m grid of carriageway segments for the zebra builder
     for (const r of d.roads || []) {
       if (r.tn) continue;                                 // tunnels
@@ -807,7 +818,9 @@ export function createPedestrians(env) {
   // Negative from local launch to landing, positive during the retort. A
   // witnessed or restored hit must never blame the player watching it.
   const comeback = F(CAP);
-  const copyArrs = [comeback, streetIds, UID, DYE, DIR, X, Z, Y, TH, THT, NUDGE, V, V0, PH, AGE, VX, VZ, VY, HOP, ROLL, RD, TMR, STEER, TRAV, NEXTT, SHT, SHC, BRI, SIZE, REACT, WAITT, TFLY, SLAPPED, ST, VAR, ZN, CLS, TICK, NEARF, MIR, LEAVE, BUS, ACC, RX, RXT, RXX, RXZ, RXW, RXH, BMP, EYC, ACT, GKND, POSEF, GX, GZ, FX, FZ, GT];
+  const looks = new Uint32Array(CAP);
+  const who = i => streetIds[i] || looks[i] || UID[i];
+  const copyArrs = [looks, comeback, streetIds, UID, DYE, DIR, X, Z, Y, TH, THT, NUDGE, V, V0, PH, AGE, VX, VZ, VY, HOP, ROLL, RD, TMR, STEER, TRAV, NEXTT, SHT, SHC, BRI, SIZE, REACT, WAITT, TFLY, SLAPPED, ST, VAR, ZN, CLS, TICK, NEARF, MIR, LEAVE, BUS, ACC, RX, RXT, RXX, RXZ, RXW, RXH, BMP, EYC, ACT, GKND, POSEF, GX, GZ, FX, FZ, GT];
   // ======================================================================== level of detail
   // The near atlas has three texels per design unit; it only helps when a near texel covers about a screen pixel or more, so the people close enough for that
   // (this depends on the screen: a phone at 1.25 pixel ratio gets about 8 m, a desktop at 1.5 about 17 m) ask for a near slot of their cast entry, and use it once built.
@@ -994,7 +1007,7 @@ export function createPedestrians(env) {
       if (d<6) stop=it;
     }
     const pause = stop || (streetNight && zn===5) ? 30+roll(id,8)*40 : 1+roll(id,8)*7;
-    const path = walkPath(id,x,z,cell,BM,(VARIANTS[vi].speed||1.1)*(.85+roll(id,9)*.3),pause);
+    const path = walkPath(id,x,z,cell,BM,walkSpeed(id,VARIANTS[vi].speed||1.1),pause);
     if (path.travel < .9) return;
     if (passenger) {
       path.exitAt=passenger.start;
@@ -1022,15 +1035,30 @@ export function createPedestrians(env) {
     if (path.exitAt!==undefined && streetTime>path.exitAt+path.travel && LEAVE[i]<0) LEAVE[i]=1;
     sampleWalk(path,streetTime,walkPose);
     const dx = walkPose.x-X[i], dz = walkPose.z-Z[i], dd = dx*dx+dz*dz;
-    // A big shove or a long pause may put the walker across a wall. Let
-    // them fade and reacquire the same identity instead of warping through.
-    if (dd>36) { if (LEAVE[i]<0) LEAVE[i]=1; return; }
-    const k = dd<.12 ? 1 : Math.min(1,dt*3.5/Math.sqrt(dd));
+    // The clock keeps going while a walker tumbles. Catch up on foot.
+    // Around a corner retrace the impact to the route first.
+    if (path.returnTo && (dd<.25 || (path.returnTo.x-X[i])**2+(path.returnTo.z-Z[i])**2<.16)) path.returnTo=null;
+    if (path.returnTo) {
+      const a=path.returnTo;
+      const rx=a.x-X[i], rz=a.z-Z[i], d=Math.hypot(rx,rz);
+      if (d>.3 && dd>1) {
+        const step=Math.min(d,dt*runSpeed(who(i),3.4));
+        const nx=X[i]+rx*step/d, nz=Z[i]+rz*step/d;
+        if (walkCell(nx,nz)) {
+          X[i]=nx;Z[i]=nz;V[i]=step/dt;ST[i]=WALK;POSEF[i]=0;
+          TH[i]+=clamp(angDiff(Math.atan2(rx,rz),TH[i]),-6*dt,6*dt);
+          PH[i]+=step/STRIDE[VAR[i]]; return;
+        }
+      }
+      path.returnTo=null;
+    }
+    const pace = dd<.12 ? 0 : runSpeed(who(i),3.6);
+    const k = dd<.12 ? 1 : Math.min(1,dt*pace/Math.sqrt(dd));
     const x = X[i]+dx*k, z = Z[i]+dz*k;
     if (!walkCell(x,z)) {
       V[i]=0; ST[i]=WAIT;
       path.blocked=(path.blocked||0)+dt;
-      if (path.blocked>.65 && LEAVE[i]<0) LEAVE[i]=1;
+      if (path.blocked>.65 && LEAVE[i]<0 && (X[i]-car.x)**2+(Z[i]-car.z)**2>35**2) LEAVE[i]=1;
       return;
     }
     path.blocked=0;
@@ -1039,7 +1067,7 @@ export function createPedestrians(env) {
     POSEF[i]=stopped && path.seat ? POSE_SIT : 0;
     const h = k<1 ? Math.atan2(dx,dz) : stopped && path.look!==undefined ? path.look+(path.seat?Math.PI:0) : walkPose.h;
     THT[i]=h; TH[i]+=clamp(angDiff(h,TH[i]),-6*dt,6*dt);
-    V[i]=k<1 ? 3.5 : walkPose.v; ST[i]=V[i]?WALK:IDLE;
+    V[i]=k<1 ? pace : walkPose.v; ST[i]=V[i]?WALK:IDLE;
     PH[i]=k<1 ? PH[i]+V[i]*dt/STRIDE[VAR[i]] : path.strideOffset+walkPose.stride/STRIDE[VAR[i]];
     if ((STEER[i]-=dt)<=0) {
       STEER[i]=.55;
@@ -1050,11 +1078,11 @@ export function createPedestrians(env) {
 
   function addAgent(x, z, cl, zn, atIdle, face, tmr, exact = -1) {
     const vi = exact >= 0 ? exact : pickVariant(zn); if (vi < 0) return -1;
-    const i = N.n++, look = exact >= 0 ? exact : outfit(i, vi, x, z), v = VARIANTS[look]; UID[i] = ++uidN; DIR[i] = 0;
+    const i = N.n++, look = exact >= 0 ? exact : outfit(i, vi, x, z), v = VARIANTS[look]; UID[i] = ++uidN; looks[i]=0; DIR[i] = 0;
     BUS[i] = 0; if (exact >= 0) DYE[i] = 0;
     X[i] = x; Z[i] = z; Y[i] = groundY(x, z) + (raisedMask(x, z) ? CURB : 0); VAR[i] = look; ZN[i] = zn; CLS[i] = cl; LEAVE[i] = -1; MIR[i] = 0;
     TH[i] = atIdle ? face : bestHeading(x, z, Math.random() * TAU, [0, 0.4, -0.4, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, 3.1], 8, GP[zn]);
-    THT[i] = TH[i]; NUDGE[i] = 0; V[i] = 0; V0[i] = (v.speed || 1.1) * rand(0.85, 1.15); PH[i] = Math.random(); AGE[i] = !started || jumpedNow ? 5 : 0;
+    THT[i] = TH[i]; NUDGE[i] = 0; V[i] = 0; V0[i] = baseSpeed(i); PH[i] = Math.random(); AGE[i] = !started || jumpedNow ? 5 : 0;
     VX[i] = VZ[i] = VY[i] = HOP[i] = ROLL[i] = 0; RD[i] = 1; comeback[i] = SLAPPED[i] = 0; RX[i] = 0; RXT[i] = 0; BMP[i] = 0; ACT[i] = 0; POSEF[i] = 0; GT[i] = rand(2, 16); EYC[i] = rand(0, 4); TMR[i] = atIdle ? tmr : 0; STEER[i] = Math.random() * 0.1; TRAV[i] = 0; NEXTT[i] = rand(10, 35);
     SHC[i] = SHT[i] = inSun(x, z); BRI[i] = rand(0.92, 1.08); SIZE[i] = rand(0.96, 1.04); REACT[i] = -1; WAITT[i] = 0; TFLY[i] = 0;
     ST[i] = atIdle ? IDLE : WALK; TICK[i] = (Math.random() * 5) | 0; ACC[i] = Math.random() * 0.1;
@@ -1091,13 +1119,13 @@ export function createPedestrians(env) {
     CALM[v] = s.chair || s.pair || /^(wheelchair|healed|chair_empty|dj|founder|motorin|carabiniere|vigile|swim|beach|shaka)/.test(id) ? 1 : 0;   // only ever look: riders, chairs, the law, the bathers, the guests
     PHONE[v] = s.phone || /^(teen|nightgirl|nightboy|ragazzo|tourist|glam|scuola)/.test(id) ? 1 : 0; NONNA[v] = /^(nonna|nonno)/.test(id) ? 1 : 0; KIDF[v] = /^(kid|tifoso_kid|scuola)/.test(id) ? 1 : 0;
   }
-  const baseSpeed = i => (VARIANTS[VAR[i]].speed || 1.1) * rand(0.85, 1.15);
+  const baseSpeed = i => walkSpeed(who(i),VARIANTS[VAR[i]].speed || 1.1);
   const yell = (i, text) => env.shout?.(X[i], Y[i] + 1.9, Z[i], text, follow(i));   // no text: a line of the place, or an insult (src/streetlife/shouts.js)
   function react(i, kind, x, z, t) {
     if (ST[i] >= DODGE || VAR[i] === WCV || VAR[i] === HEALV) return false;
     if (!RX[i]) { RXW[i] = ST[i] === WALK ? 1 : 0; RXH[i] = THT[i]; }
     RX[i] = kind; RXT[i] = t; RXX[i] = x; RXZ[i] = z; STEER[i] = 0; ACT[i] = 0; POSEF[i] = 0;
-    if (kind === R_FLEE) { ST[i] = WALK; V0[i] = rand(3, 3.8); THT[i] = Math.atan2(X[i] - x, Z[i] - z); WAITT[i] = -6; }
+    if (kind === R_FLEE) { ST[i] = WALK; V0[i] = runSpeed(who(i),3.4); THT[i] = Math.atan2(X[i] - x, Z[i] - z); WAITT[i] = -6; }
     else { ST[i] = IDLE; TMR[i] = t + 1; THT[i] = Math.atan2(x - X[i], z - Z[i]); }
     return true;
   }
@@ -1113,8 +1141,9 @@ export function createPedestrians(env) {
   // sure: the quarter's odds were rolled here already (afterSlap), so the Sciarra's runway takes it up without a roll of its own (src/sciarra/sfida.js)
   function grudge(i, cause) {
     if (grudgeT > 0 || CALM[VAR[i]] || !car.onFoot) return false;
-    const e = new CustomEvent('pd-grudge', { detail: { v: VAR[i], x: X[i], z: Z[i], ok: false, sure: true, retaliation: cause === 'slap' } }); dispatchEvent(e);
+    const e = new CustomEvent('pd-grudge', { detail: { v: VAR[i], x: X[i], z: Z[i], appearanceId:who(i), size:SIZE[i], streetId:streetIds[i], ok: false, sure: true, retaliation: cause === 'slap' } }); dispatchEvent(e);
     if (!e.detail.ok) return false;
+    if (streetIds[i]) boardedUntil.set(streetIds[i],streetTime+20);
     grudgeT = 6; AGE[i] = -999; LEAVE[i] = -1; RX[i] = 0; return true;
   }
   // something happened at (x, z): who is within r and can see it answers by their traits. kind: 'slap' | 'crash' | 'horn'. skip: the one it happened to
@@ -1163,7 +1192,7 @@ export function createPedestrians(env) {
     const o = streetOdds(X[i], Z[i]), meek = NONNA[v] || KIDF[v];
     if (!meek && u < o.back && hyp2(car.x - X[i], car.z - Z[i]) < 16 && grudge(i, 'slap')) return;
     if (meek || u < o.back + o.run) {
-      react(i, R_FLEE, car.x, car.z, rand(6, 9)); V0[i] = rand(4.2, 5);
+      react(i, R_FLEE, car.x, car.z, rand(6, 9)); V0[i] = runSpeed(who(i),4.6);
       for (let j = 0, n = 0; j < N.n && n < 3; j++) {   // and a few of the faint-hearted round them go with them
         if (j === i || ST[j] >= DODGE || RX[j] === R_FLEE || CALM[VAR[j]] || BOLD[VAR[j]] > 0.5 || hyp2(X[j] - X[i], Z[j] - Z[i]) > 7 || Math.random() > o.run) continue;
         react(j, R_FLEE, car.x, car.z, rand(4, 7)); n++;
@@ -1363,7 +1392,9 @@ export function createPedestrians(env) {
     let cl = walkCell(x, z); CLS[i] = cl;
     if (!cl) { // squeezed into a wall: find the nearest free cell
       for (let d = 0.5; d <= 3; d += 0.5) for (let k = 0; k < 8; k++) { const a = k * TAU / 8, nx = x + Math.sin(a) * d, nz = z + Math.cos(a) * d; if (walkCell(nx, nz)) { X[i] = nx; Z[i] = nz; return; } }
-      AGE[i] = -999; return;      // nowhere to go: despawn
+      if ((x-car.x)**2+(z-car.z)**2>35**2) AGE[i]=-999;
+      else { V[i]=0; STEER[i]=.5; } // wait for the mask or the obstacle to clear
+      return;
     }
     if (++TICK[i] % 5 === 0) SHT[i] = inSun(x, z);
     const st = ST[i];
@@ -1381,7 +1412,7 @@ export function createPedestrians(env) {
     }
     if (st === IDLE) {
       TMR[i] -= dt10;
-      if (TMR[i] <= 0) { ST[i] = WALK; THT[i] = TH[i] + (Math.random() < 0.5 ? rand(-0.5, 0.5) : Math.PI + rand(-0.6, 0.6)); V0[i] = (VARIANTS[VAR[i]].speed || 1.1) * rand(0.85, 1.15); if (ACT[i]) { ACT[i] = 0; POSEF[i] = 0; BUS[i] = 0; GT[i] = rand(8, 20); } }
+      if (TMR[i] <= 0) { ST[i] = WALK; THT[i] = TH[i] + (Math.random() < 0.5 ? rand(-0.5, 0.5) : Math.PI + rand(-0.6, 0.6)); V0[i] = baseSpeed(i); if (ACT[i]) { ACT[i] = 0; POSEF[i] = 0; BUS[i] = 0; GT[i] = rand(8, 20); } }
       else if (ACT[i] === 2) { if (!POSEF[i]) THT[i] = Math.atan2(FX[i] - x, FZ[i] - z); }   // at a spot: facing it (a sitter keeps looking out)
       else if (Math.random() < 0.02) THT[i] = TH[i] + rand(-1.2, 1.2);
       return;
@@ -1427,6 +1458,65 @@ export function createPedestrians(env) {
     return false;
   };
 
+  // Build the close contact list once per frame. The fixed-rate walking
+  // controller only checks people within one stride, never the entire cast.
+  const bodies=new Int16Array(CAP), guests=[], trafficBodies=[], peerBodies=[];
+  const point={x:0,z:0};
+  let bodyN=0;
+  function contactLists() {
+    bodyN=0;
+    guests.length=trafficBodies.length=peerBodies.length=0;
+    if (car.onFoot) {
+      for(const c of scripted.values()) if((c.crowd||c.dancer) && !c.att && !c.fight &&
+          (c.x-car.x)**2+(c.z-car.z)**2<9) guests.push(c);
+    }
+    if(sharing && env.streetPeers) for(const peer of env.streetPeers()) {
+      if(peer.shown && !peer.away && peer.vehicle==='foot' && !(peer.h>2) &&
+         (peer.x-car.x)**2+(peer.z-car.z)**2<35**2)peerBodies.push(peer);
+    }
+    if(env.traffic?.vehicles)for(const v of env.traffic.vehicles) {
+      if(!v.dead&&!v.fly&&!v.down && (v.x-car.x)**2+(v.z-car.z)**2<32**2)trafficBodies.push(v);
+    }
+  }
+  function separateFoot(c,x,z,r) {
+    const dx=c.x-x,dz=c.z-z,dd=dx*dx+dz*dz;
+    if(dd>=r*r)return false;
+    const d=Math.sqrt(dd),nx=d>1e-5?dx/d:Math.cos(c.th),nz=d>1e-5?dz/d:-Math.sin(c.th);
+    const push=Math.min(.09,r-d);
+    c.x+=nx*push; c.z+=nz*push;
+    const inward=Math.min(0,c.vx*nx+c.vz*nz);
+    c.vx-=nx*inward;c.vz-=nz*inward;
+    return true;
+  }
+  function collideFoot(c,jump) {
+    if(jump>1.2)return false;
+    let hit=false;
+    for(let q=0;q<bodyN;q++) {
+      const i=bodies[q];
+      if(i>=N.n || ST[i]>=FLY || Math.abs(c.footY-Y[i])>1.6)continue;
+      hit=separateFoot(c,X[i],Z[i],.49)||hit;
+    }
+    for(const a of guests) if(Math.abs(c.footY-a.y)<1.6 && scripted.has(a.id))
+      hit=separateFoot(c,a.x,a.z,a.sit ? .63 : .59)||hit;
+    return hit;
+  }
+  function giveWay(i,x,z,dt) {
+    const dx=X[i]-x,dz=Z[i]-z,dd=dx*dx+dz*dz;
+    if(dd>=.75*.75)return;
+    const d=Math.sqrt(dd);
+    pushOut(i,d?dx/d:1,d?dz/d:0,Math.min(.75-d,dt*2.6));
+  }
+  function avoidTraffic(i) {
+    for(const v of trafficBodies) {
+      const r=v.ty.halfDiagonal+.34;
+      if(Math.abs(v.x-X[i])>r || Math.abs(v.z-Z[i])>r)continue;
+      point.x=X[i];point.z=Z[i];
+      if(footBox(point,v.x,v.z,v.h,v.ty.L,v.ty.W,.31) &&
+        Math.abs(Y[i]-env.traffic.vehicleY(v))<2 && walkCell(point.x,point.z)) {
+        X[i]=point.x;Z[i]=point.z;
+      }
+    }
+  }
   // spatial hash for pedestrian-pedestrian spacing
   const neighbours = walkerGrid();
   const HS = 1024, hHead = new Int16Array(HS).fill(-1), hNext = new Int16Array(CAP);   // (-1 is an empty bucket: walkerAhead can be asked before the first update has built the lists)
@@ -1654,6 +1744,7 @@ export function createPedestrians(env) {
     RD[i]=id&1 ? 1 : -1; ROLL[i]=0; HOP[i]=.05; V[i]=0;
     stimulus('crash',X[i],Z[i],18,i);
     ACC[i]=0;
+    streetPaths[i].returnTo={x:X[i],z:Z[i]};
     streetPaths[i].airRemainder=0; streetPaths[i].airAt=performance.now();
     streetPaths[i].localLaunch=false;
     for(let j=launchTicks(streetPaths[i],age);j>0 && ST[i]===FLY;j--) airStep(i,1/60);
@@ -1666,6 +1757,7 @@ export function createPedestrians(env) {
     if(!sharing || i===undefined || ST[i]>=FLY || ACT[i] || MIR[i] || LEAVE[i]>=0 ||
        !(ttl>0 && ttl<=2.4) || (x-px)**2+(z-pz)**2>50**2 ||
        (X[i]-x)**2+(Z[i]-z)**2>15**2 || !cell(x,z))return false;
+    streetPaths[i].returnTo={x:X[i],z:Z[i]};
     X[i]=x;Z[i]=z;ST[i]=LIE;TMR[i]=ttl;RD[i]=id&1?1:-1;
     ROLL[i]=RD[i]*Math.PI/2;
     HOP[i]=V[i]=VX[i]=VZ[i]=VY[i]=ACC[i]=POSEF[i]=comeback[i]=SLAPPED[i]=0;
@@ -1693,6 +1785,7 @@ export function createPedestrians(env) {
     LEAVE[i] = -1;
     RX[i] = ACT[i] = POSEF[i] = 0;
     if (sharing && streetIds[i]) {
+      streetPaths[i].returnTo={x:X[i],z:Z[i]};
       streetPaths[i].airRemainder=0; streetPaths[i].airAt=performance.now();
       ACT[i]=POSEF[i]=ACC[i]=0;
       streetPaths[i].localLaunch=true;
@@ -1780,7 +1873,14 @@ export function createPedestrians(env) {
     }
     if (sharing) {
       streetTime = streetNow()/1000;
-      if (boardedUntil.size) for (const [id,until] of boardedUntil) if (streetTime>=until) boardedUntil.delete(id);
+      if (boardedUntil.size) for (const [id,until] of boardedUntil) if (streetTime>=until) {
+        // A long fight can outlive the normal absence window. Never let
+        // the same scheduled walker reappear beside their scripted self.
+        let held=false;
+        for (const actor of scripted.values()) if (actor.appearanceId===id) { held=true; break; }
+        if (held) boardedUntil.set(id,streetTime+2);
+        else boardedUntil.delete(id);
+      }
       const hour = ((streetTime/3600)+1)%24;
       streetNight = hour < 6 || hour >= 19;
       streetDensity = todCurve(hour);
@@ -1821,6 +1921,7 @@ export function createPedestrians(env) {
 
     agents = env.traffic && env.traffic.agents ? env.traffic.agents() || [] : [];
     carSpd = hyp2(car.vx, car.vz);
+    contactLists();
     stepDodgeChecks(dt);
     if (sharing) sharedDodges(dt);
     if (stimT.slap > 0) stimT.slap -= dt; if (stimT.crash > 0) stimT.crash -= dt; if (stimT.horn > 0) stimT.horn -= dt; if (grudgeT > 0) grudgeT -= dt;
@@ -1834,6 +1935,8 @@ export function createPedestrians(env) {
     for (let i = 0; i < N.n; i++) { const ix = Math.floor(X[i] / 1.5), iz = Math.floor(Z[i] / 1.5), k = hkey(ix, iz); neighbours.add(ix, iz); hNext[i] = hHead[k]; hHead[k] = i; }
 
     const sfx = Math.sin(car.th), sfz = Math.cos(car.th), seeAll = jumped || !started0;
+    const body=car.foot, margin=(body?.hw??.75)+.95, reachSq=((body?.hl??2)+2)**2;
+    const nose=body?.a[0]??1.2, tail=body?.a[body.a.length-1]??-1.2;
     viewWedge(cam); started0 = true;
     for (let i = 0; i < N.n; i++) {
       AGE[i] += dt;
@@ -1902,13 +2005,22 @@ export function createPedestrians(env) {
           }
         }
         const cdx = X[i] - car.x, cdz = Z[i] - car.z;
-        if (car.onFoot) {   // on foot: a person's own space, 0.55 m, and a bump when you come at them at a jog or a run (the street's mind)
+        if (cdx*cdx+cdz*cdz < 25**2) {
+          if(trafficBodies.length)avoidTraffic(i);
+          for(const peer of peerBodies)giveWay(i,peer.x,peer.z,dti);
+        }
+        if (car.onFoot) {
           const cd2 = cdx * cdx + cdz * cdz;
-          if (cd2 < 0.3025 && cd2 > 1e-4) { const cd = Math.sqrt(cd2); if (carSpd > 6.5 && BMP[i] <= 0 && st <= WAIT) bump(i, cdx / cd, cdz / cd); else pushOut(i, cdx / cd, cdz / cd, (0.55 - cd) * 3 * dti); }
-        } else if (cdx * cdx + cdz * cdz < 16) {
-          // distance to the lapa's centre line (3.2 m long)
-          const al = clamp(cdx * sfx + cdz * sfz, -1.2, 1.2), qx = cdx - sfx * al, qz = cdz - sfz * al, qd = hyp2(qx, qz);
-          if (qd < 1.7 && qd > 1e-4) pushOut(i, qx / qd, qz / qd, (1.7 - qd) * (1.5 + carSpd * 0.25) * dti * (carSpd > 0.3 ? 1 : 0.3));
+          if(cd2<9 && Math.abs(Y[i]-car.footY)<1.6) {
+            bodies[bodyN++]=i;
+            if (cd2<.6*.6 && carSpd>6.5 && BMP[i]<=0 && st<=WAIT && cd2>1e-5)
+              bump(i,cdx/Math.sqrt(cd2),cdz/Math.sqrt(cd2));
+            else giveWay(i,car.x,car.z,dti);
+          }
+        } else if (cdx * cdx + cdz * cdz < reachSq) {
+          // Use the active vehicle span for the soft approach as well as the impact.
+          const al = clamp(cdx * sfx + cdz * sfz, tail, nose), qx = cdx - sfx * al, qz = cdz - sfz * al, qd = hyp2(qx, qz);
+          if (qd < margin && qd > 1e-4) pushOut(i, qx / qd, qz / qd, (margin - qd) * (1.5 + carSpd * 0.25) * dti * (carSpd > 0.3 ? 1 : 0.3));
         }
         if (st === IDLE || st === WAIT) { V[i] = Math.max(0, V[i] - 4 * dti); }
       } else if (st === DODGE) {
@@ -1941,7 +2053,7 @@ export function createPedestrians(env) {
         ROLL[i] = RD[i] * Math.PI / 2 * (1 - u * u); HOP[i] = 0.25 * Math.sin(u * Math.PI);
         if (u >= 1) {
           ST[i] = WALK; ROLL[i] = HOP[i] = V[i] = STEER[i] = 0; REACT[i] = -1;
-          THT[i] = TH[i] = rand(0, TAU); V0[i] = (VARIANTS[VAR[i]].speed || 1.1) * 1.15;
+          THT[i] = TH[i] = rand(0, TAU); V0[i] = baseSpeed(i);
           if (comeback[i] < 0) {
             comeback[i] = 1.15;
             env.shout?.(X[i], Y[i] + 1.9, Z[i], COMEBACK(), follow(i), { comeback: true });
@@ -2048,7 +2160,7 @@ export function createPedestrians(env) {
           : V[i] >= .12 ? PH[i] : lodClock * .48 + (UID[i] % 31) / 31;
         const th = retort ? Math.atan2(car.x - x, car.z - z) : TH[i];
         actor(x, Y[i] + HOP[i], z, th, SIZE[i], VARIANTS[VAR[i]], motion, phase,
-          fade, ROLL[i], streetIds[i] || UID[i], SHC[i], BRI[i], TMR[i], motion === 'air' ? TFLY[i] : 0);
+          fade, ROLL[i], who(i), SHC[i], BRI[i], TMR[i], motion === 'air' ? TFLY[i] : 0);
       }
       B[w * 4] = fade; B[w * 4 + 1] = SHC[i] * (1 - nightK); B[w * 4 + 2] = BRI[i]; B[w * 4 + 3] = -DYE[i] / 32;   // iB.w every frame: the slots shift as people come and go, and one a bather had last frame would sink this one to the neck (and clip it)
       w++;
@@ -2067,17 +2179,18 @@ export function createPedestrians(env) {
   let nearN = 0, nearX = 0, nearZ = 0, nearStale = true;
   function collidePlayer(c) {
     collideBeach(c); collideDancers(c);
+    const probes=c.foot?.a||COFF, radius=c.foot?.r||CR, reach=(c.foot?.hl||2)+1;
     const n = N.n; if (!n) return;
     if (nearStale || Math.abs(c.x - nearX) > NEAR_M || Math.abs(c.z - nearZ) > NEAR_M) {
       nearStale = false; nearX = c.x; nearZ = c.z; nearN = 0;
-      for (let i = 0, r = 3 + NEAR_M; i < n; i++) { const dx = X[i] - c.x, dz = Z[i] - c.z; if (dx <= r && dx >= -r && dz <= r && dz >= -r) nearList[nearN++] = i; }
+      for (let i = 0, r = reach + NEAR_M; i < n; i++) { const dx = X[i] - c.x, dz = Z[i] - c.z; if (dx <= r && dx >= -r && dz <= r && dz >= -r) nearList[nearN++] = i; }
     }
     const spd = hyp2(c.vx, c.vz), sfx2 = Math.sin(c.th), sfz2 = Math.cos(c.th);
     for (let q = 0; q < nearN; q++) {
       const i = nearList[q], dx0 = X[i] - c.x, dz0 = Z[i] - c.z;
-      if (dx0 > 3 || dx0 < -3 || dz0 > 3 || dz0 < -3 || ST[i] >= FLY) continue;
-      for (let k = 0; k < 3; k++) {
-        const dx = X[i] - (c.x + sfx2 * COFF[k]), dz = Z[i] - (c.z + sfz2 * COFF[k]), d2 = dx * dx + dz * dz, rr = CR + PR;
+      if (Math.abs(dx0)>reach || Math.abs(dz0)>reach || ST[i] >= FLY) continue;
+      for (let k = 0; k < probes.length; k++) {
+        const dx = X[i] - (c.x + sfx2 * probes[k]), dz = Z[i] - (c.z + sfz2 * probes[k]), d2 = dx * dx + dz * dz, rr = radius + PR;
         if (d2 >= rr * rr) continue;
         const d = Math.sqrt(d2) || 0.01, nx = dx / d, nz = dz / d;
         if (spd > WALKER_KNOCK) {
@@ -2252,12 +2365,14 @@ export function createPedestrians(env) {
   function dance(id, x, z, th, pose, lift) { const c = scripted.get(id); if (!c) return; c.x = x; c.z = z; c.th = th; c.pose = pose; c.lift = lift; }
   let solids = []; const solidsBy = {};
   const setSolids = (list, key = 'dance') => { solidsBy[key] = list; solids = [].concat(...Object.values(solidsBy)); };   // key: whose they are (the dance of Piazza Bellini, the dancehall of Piazza Magione), so one does not take away the other's
-  // the lapa against the dancers, the onlookers and the other solids (runs at 120 Hz with the crowd's): its three circles against a circle of 0.3 m, the same push as a solid prop's (src/props/props.js solid)
+  // the lapa against the dancers, the onlookers and the other solids (runs at 120 Hz with the crowd's): its body probes against a circle of 0.3 m, the same push as a solid prop's (src/props/props.js solid)
   function bumpSolid(c, x, z, r, sfx2, sfz2) {
     const dx0 = x - c.x, dz0 = z - c.z;
-    if (dx0 > 3 + r || dx0 < -3 - r || dz0 > 3 + r || dz0 < -3 - r) return;
-    for (let k = 0; k < 3; k++) {
-      const dx = c.x + sfx2 * COFF[k] - x, dz = c.z + sfz2 * COFF[k] - z, d2 = dx * dx + dz * dz, rr = CR + r;
+    const reach=(c.foot?.hl??3)+r;
+    if (Math.abs(dx0)>reach || Math.abs(dz0)>reach) return;
+    const probes=c.foot?.a||COFF, radius=c.foot?.r||CR;
+    for (let k = 0; k < probes.length; k++) {
+      const dx = c.x + sfx2 * probes[k] - x, dz = c.z + sfz2 * probes[k] - z, d2 = dx * dx + dz * dz, rr = radius + r;
       if (d2 >= rr * rr) continue;
       const d = Math.sqrt(d2) || 0.01, nx = dx / d, nz = dz / d, pen = rr - d;
       c.x += nx * pen; c.z += nz * pen;
@@ -2282,6 +2397,9 @@ export function createPedestrians(env) {
     young: GROUPS.young, elders: GROUPS.elders, fans: GROUPS.fans, tourists: GROUPS.tour, swim: GROUPS.swim, summer: GROUPS.summer, locals: ['coppola', 'coppola2', 'nonno', 'ragazzo', 'ragazzo2', 'borsa', 'signora', 'suit'], beach: GROUPS.beach, market: GROUPS.market,
   };
   function spawnCrowd(o) {
+    const key=streetId(Math.round(o.x*8),Math.round(o.z*8));
+    let draw=0;
+    const random=()=>roll(key,++draw);
     const out = [], R = Math.max(1, o.radius || 4), want = Math.max(1, o.count | 0 || 6), beer = o.props === 'beer', sit = o.pose === 'sit';
     const mix = o.mix && Object.keys(o.mix).length ? o.mix : { locals: 1 }, pool = [], wts = [];
     for (const k of Object.keys(mix)) for (const id of FAMILIES[k] || [k]) for (const vi of variantsOf(id)) { if (beer && !VARIANTS[vi].drink && Object.keys(mix).some(q => FAMILIES[q] && FAMILIES[q].some(i => variantsOf(i).some(j => VARIANTS[j].drink)))) continue; pool.push(vi); wts.push(mix[k] / (FAMILIES[k] ? FAMILIES[k].length : 1)); }
@@ -2289,21 +2407,21 @@ export function createPedestrians(env) {
     if (!pool.length) return out;
     const sum = wts.reduce((a, b) => a + b, 0), spots = [];
     const knots = Math.max(1, Math.round(want / 4));
-    for (let k = 0; k < knots; k++) { const a = Math.random() * TAU, d = R * Math.sqrt(Math.random()); spots.push([o.x + Math.cos(a) * d, o.z + Math.sin(a) * d]); }
+    for (let k = 0; k < knots; k++) { const a = random() * TAU, d = R * Math.sqrt(random()); spots.push([o.x + Math.cos(a) * d, o.z + Math.sin(a) * d]); }
     for (let n = 0; n < want; n++) {
-      let r = Math.random() * sum, j = 0; for (; j < wts.length - 1; j++) if ((r -= wts[j]) <= 0) break;
+      let r = random() * sum, j = 0; for (; j < wts.length - 1; j++) if ((r -= wts[j]) <= 0) break;
       const vi = pool[j];
       let px = 0, pz = 0, ok = false;
       const kn = spots[n % knots];
       for (let t = 0; t < 14 && !ok; t++) {
-        const a = Math.random() * TAU, d = 0.9 + Math.random() * 0.7 + t * 0.12; px = kn[0] + Math.cos(a) * d; pz = kn[1] + Math.sin(a) * d;
+        const a = random() * TAU, d = 0.9 + random() * 0.7 + t * 0.12; px = kn[0] + Math.cos(a) * d; pz = kn[1] + Math.sin(a) * d;
         if (hyp2(px - o.x, pz - o.z) > R + 1.5) continue;
         if (wtAt(px, pz) !== null && !cell(px, pz) && !o.anywhere) continue;
         ok = true; for (const id2 of out) { const c2 = scripted.get(id2); if (c2 && (c2.x - px) ** 2 + (c2.z - pz) ** 2 < 0.55) { ok = false; break; } }
       }
       if (!ok) continue;
       const id = spawnScripted(vi, px, pz); if (id < 0) break;
-      const c = scripted.get(id); c.th = Math.atan2(kn[0] - px, kn[1] - pz) + (Math.random() - 0.5) * 0.9; c.size = 0.97 + Math.random() * 0.06; c.drinking = beer && !!VARIANTS[vi].drink; c.crowd = true; c.sit = sit && !!VARIANTS[vi].sit;
+      const c = scripted.get(id); c.appearanceId=Math.floor(roll(key,5000+n)*4294967296); c.th = Math.atan2(kn[0] - px, kn[1] - pz) + (random() - 0.5) * 0.9; c.size = 0.97 + random() * 0.06; c.drinking = beer && !!VARIANTS[vi].drink; c.crowd = true; c.sit = sit && !!VARIANTS[vi].sit;
       out.push(id);
     }
     return out;
@@ -2351,9 +2469,9 @@ export function createPedestrians(env) {
       const dx = sc.x - x, dz = sc.z - z, d = Math.hypot(dx, dz) || 1, at = { x: sc.x, y: sc.y + 1.25, z: sc.z };
       let mates = 0; for (const c of scripted.values()) if (c !== sc && slappable(c) && !CALM[c.v] && !NONNA[c.v] && !KIDF[c.v] && hyp2(c.x - sc.x, c.z - sc.z) < 7) mates++;
       remove(sc.id);
-      const e = new CustomEvent('pd-grudge', { detail: { v: sc.v, x: sc.x, z: sc.z, ok: false, mates: Math.min(2, mates), crowd: true, retaliation: true } });
+      const e = new CustomEvent('pd-grudge', { detail: { v: sc.v, x: sc.x, z: sc.z, appearanceId:sc.appearanceId??sc.id, size:sc.size, ok: false, mates: Math.min(2, mates), crowd: true, retaliation: true } });
       if (!CALM[sc.v] && car.onFoot) dispatchEvent(e);
-      if (!e.detail.ok) fling(sc.v, sc.x, sc.z, dx / d, dz / d);
+      if (!e.detail.ok) fling(sc.v, sc.x, sc.z, dx / d, dz / d, sc);
       return at;
     }
     if (best < 0) return null;
@@ -2393,8 +2511,9 @@ export function createPedestrians(env) {
     const out = [], take = [];
     for (const k of idx.slice(0, max)) {
       const i = recruitTmp[k];
-      if (i < 0) { const c = scripted.get(-1 - i); out.push({ v: c.v, x: c.x, z: c.z, th: c.th, d: recruitTmp[k + 1] }); remove(c.id); continue; }
-      out.push({ v: VAR[i], x: X[i], z: Z[i], th: TH[i], d: recruitTmp[k + 1] }); take.push(i);
+      if (i < 0) { const c = scripted.get(-1 - i); out.push({ v: c.v, x: c.x, z: c.z, appearanceId:c.appearanceId??c.id, size:c.size, th: c.th, d: recruitTmp[k + 1] }); remove(c.id); continue; }
+      if(streetIds[i]) boardedUntil.set(streetIds[i],streetTime+20);
+      out.push({ v: VAR[i], x: X[i], z: Z[i], appearanceId:who(i), size:SIZE[i], th: TH[i], d: recruitTmp[k + 1] }); take.push(i);
     }
     take.sort((a, b) => b - a); for (const i of take) removeAt(i);   // from the end, so the swaps of removeAt move nobody still to take
     return out;
@@ -2411,9 +2530,10 @@ export function createPedestrians(env) {
     const i = ai >= 0 ? ai : ni; return i < 0 ? null : { x: X[i], z: Z[i], d: ai >= 0 ? ad : nd, ahead: ai >= 0 };
   }
   // someone of look v put back into the crowd at (x, z) and slapped away along (nx, nz), as strikeNearest does (the end of A Boccia). False when the crowd is full.
-  function fling(v, x, z, nx, nz) {
+  function fling(v, x, z, nx, nz, from) {
     if (N.n >= CAP) return false;
     const i = addAgent(x, z, cell(x, z) || 1, zoneCode(x, z), true, 0, 1); if (i < 0) return false;
+    if(from){looks[i]=from.appearanceId??from.id;SIZE[i]=from.size;}
     VAR[i] = v; DYE[i] = 0; AGE[i] = 5; knock(i, nx, nz, true); return true;
   }
   const attOut = { x: 0, y: 0, z: 0, th: 0 }, scriptOrder = [], scriptSeats = [];
@@ -2861,15 +2981,17 @@ export function createPedestrians(env) {
     }
     return k;
   }
-  // the lapa against the bathers and sunbathers (runs at 120 Hz with the crowd's): the same three circles, the same speed threshold
+  // the lapa against the bathers and sunbathers (runs at 120 Hz with the crowd's): the same body probes, the same speed threshold
   function collideBeach(c) {
     if (!bathers.length) return;
     const spd = hyp2(c.vx, c.vz), sfx2 = Math.sin(c.th), sfz2 = Math.cos(c.th);
     for (const b of bathers) {
       const dx0 = b.x - c.x, dz0 = b.z - c.z;
-      if (dx0 > 3 || dx0 < -3 || dz0 > 3 || dz0 < -3 || b.st >= 2) continue;
-      for (let k = 0; k < 3; k++) {
-        const dx = b.x - (c.x + sfx2 * COFF[k]), dz = b.z - (c.z + sfz2 * COFF[k]), d2 = dx * dx + dz * dz, rr = CR + PR;
+      const reach=(c.foot?.hl??3)+PR;
+      if (Math.abs(dx0)>reach || Math.abs(dz0)>reach || b.st >= 2) continue;
+      const probes=c.foot?.a||COFF, radius=c.foot?.r||CR;
+      for (let k = 0; k < probes.length; k++) {
+        const dx = b.x - (c.x + sfx2 * probes[k]), dz = b.z - (c.z + sfz2 * probes[k]), d2 = dx * dx + dz * dz, rr = radius + PR;
         if (d2 >= rr * rr) continue;
         if (spd > WALKER_KNOCK) { const d = Math.sqrt(d2) || 0.01; knockBather(b, dx / d, dz / d); c.vx -= c.vx * 0.025; c.vz -= c.vz * 0.025; }
         break;
@@ -2878,7 +3000,7 @@ export function createPedestrians(env) {
   }
 
 
-  if (params.has('debug')) window.__peds = { crowd, UID, comeback, streetIds, streetPaths, RX, ACT, LEAVE, streetTime:()=>streetTime, sharedDodges, stepDodgeChecks, setTime, stats, N, X, Z, ST, VAR, TH, TMR, ROLL, RD, HOP, V, cell, walkCell, wts, quality: () => quality, knock, zoneCode, densAt, distAt, PNAMES, VW, VWN, VARIANTS };
+  if (params.has('debug')) window.__peds = { scripted, who, V0, SIZE, crowd, UID, comeback, streetIds, streetPaths, RX, ACT, LEAVE, streetTime:()=>streetTime, sharedDodges, stepDodgeChecks, setTime, stats, N, X, Z, ST, VAR, TH, TMR, ROLL, RD, HOP, V, cell, walkCell, wts, quality: () => quality, knock, zoneCode, densAt, distAt, PNAMES, VW, VWN, VARIANTS };
   // someone on foot between rMin and rMax of (x, z), for a line from the street: { x, y, z } above the head, or null. Starts at a random person so it is not always the same one.
   function personNear(x, z, rMin, rMax) {
     if (!N.n) return null;
@@ -2920,7 +3042,7 @@ export function createPedestrians(env) {
       show(count) { g.instanceCount = count; mesh.visible = count > 0 && !is3D(); if (mesh.visible) uploadPeople(p, a, b, count); },
       dispose() { extras.delete(drawExtra); scene.remove(mesh); g.dispose(); } };
   }
-  const api = { driverVariant: who => occCast?.[who % occCast.length], is3D, restoreStreetLanding, applyStreetEvent, raceFans, personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, stats, spawnScripted, spawnWriter, spawnRider, occupantsBegin, occupant, occupantsEnd, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, stimulus, mind: () => { const rx = [0, 0, 0, 0, 0, 0, 0, 0], act = [0, 0, 0], at = {}; let bus = 0, board = 0, stop = null; for (let i = 0; i < N.n; i++) { rx[RX[i]]++; act[ACT[i]]++; if (ACT[i] === 2) at[GKND[i]] = (at[GKND[i]] || 0) + 1; if (BUS[i]) { bus++; stop = stop || { x: X[i], z: Z[i] }; } if (ACT[i] === 1 && GKND[i] === K_BOARD) board++; } return { n: N.n, rx, act, at, bus, board, stop, sit: POSEF.reduce((a, p, i) => a + (i < N.n && p ? 1 : 0), 0) }; }, recruit, nearestPerson, fling, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, sunAt: (x, z) => ({ hx: sunH[0], hz: sunH[1], len: Math.min(2.6, 1 / sunTan), sun: inSun(x, z) }), miracle, onKnock: f => { knockCbs.push(f); } };
+  const api = { collideFoot, driverVariant: who => occCast?.[who % occCast.length], is3D, restoreStreetLanding, applyStreetEvent, raceFans, personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, stats, spawnScripted, spawnWriter, spawnRider, occupantsBegin, occupant, occupantsEnd, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, stimulus, mind: () => { const rx = [0, 0, 0, 0, 0, 0, 0, 0], act = [0, 0, 0], at = {}; let bus = 0, board = 0, stop = null; for (let i = 0; i < N.n; i++) { rx[RX[i]]++; act[ACT[i]]++; if (ACT[i] === 2) at[GKND[i]] = (at[GKND[i]] || 0) + 1; if (BUS[i]) { bus++; stop = stop || { x: X[i], z: Z[i] }; } if (ACT[i] === 1 && GKND[i] === K_BOARD) board++; } return { n: N.n, rx, act, at, bus, board, stop, sit: POSEF.reduce((a, p, i) => a + (i < N.n && p ? 1 : 0), 0) }; }, recruit, nearestPerson, fling, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, sunAt: (x, z) => ({ hx: sunH[0], hz: sunH[1], len: Math.min(2.6, 1 / sunTan), sun: inSun(x, z) }), miracle, onKnock: f => { knockCbs.push(f); } };
   if (params.has('debug')) { window.__peds.beach = { bathers, splashes, beachAll, waterAt, nearBeach, sandDist, knockBather, k: () => beachK }; window.__peds.api = api; window.__peds.dbg = { sSprites, sPos, sA, sB, atlas, spriteMat, sprites, shadowMat, shadows, sShadows }; }
   env.traffic?.bindPedestrians?.(api);   // police, lookouts, the team bus and the double-parking quarrels (src/police/police.js, src/traffic/gags.js) use this API
   return api;

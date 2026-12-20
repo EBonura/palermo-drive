@@ -38,6 +38,7 @@ export function createBrawl({ scene, camera, car, pedestrians, groundY, shout, c
   setTimeout(() => addEventListener('pd-grudge', e => {
     const d = e.detail; if (d.ok || list.length >= MAX) return;
     const id = pedestrians.spawnScripted(d.v, d.x, d.z); if (id < 0) return;
+    if(d.appearanceId!=null) Object.assign(pedestrians.puppet(id),{appearanceId:d.appearanceId,size:d.size||1});
     list.push({ id, c: pedestrians.puppet(id), air: 0, vx: 0, vz: 0, spin: 1, out: false, ttl: 10 });
     d.ok = true; if (next < 0.6) next = 0.6;
     shout(d.x, groundY(d.x, d.z) + 1.9, d.z);   // no text: an insult of the place (src/streetlife/shouts.js)

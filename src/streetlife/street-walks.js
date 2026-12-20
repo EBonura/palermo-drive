@@ -83,3 +83,7 @@ export function launchTicks(state,dt){
   state.airRemainder=ticks-whole;
   return whole;
 }
+
+// Use the person, never a frame or a compacted array slot, for cadence.
+export const walkSpeed=(id,base)=>base*(.72+.56*roll(id,9));
+export const runSpeed=(id,base)=>base*(.81+.38*roll(id,23));

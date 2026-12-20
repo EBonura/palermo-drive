@@ -48,7 +48,7 @@ import { treeGeo } from './treegeo.js';
 import { pavementScan, PAVEMENT_STEP } from './pavement-noise.js';
 import { cellLevel, updateLevel, transitioning } from './cell-level.js';
 import { FREEZE } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
-import { treeDetail } from './tree-detail.js';
+import { treeDetail, canopyFade } from './tree-detail.js';
 import { onPellegrino } from '../landmarks/lmc-out-pins-centro.js';
 import { treeCleared, TREE_CLEAR, weedCleared, WEED_CLEAR, inAny } from './tree-clear.js';
 import { FIB as PALETTI } from './foro-paletti.js';   // the painted bollards of the Foro Italico cycle path
@@ -1632,6 +1632,8 @@ const MATS = {
 }
 
 if (DETAIL_ON) finishFurniture(MODELS);
+const shade=MODELS.umbrella;
+shade.finish=canopyFade((shade.finish||MATS[shade.mat]).clone());
 
 // which recording a metal thing makes when the lapa hits it (src/audio/sfx.js: one for each kind of metal). A metal thing not listed here sounds like a sign, the lightest and most general of the four.
 const METAL = {
@@ -2662,6 +2664,7 @@ function* generate(S, BUD) {
     if (m.tint) e.c.push(col ? col.r : 1, col ? col.g : 1, col ? col.b : 1);
     stats[model] = (stats[model] || 0) + 1;
     if (sp) colls.push({ model, key, i: e.m.length / 5 - 1, x, y, z, rot, s, sp, st: 0, im: null, circ: sp.c, x0: x, z0: z, y0: y, rot0: rot, slot });
+    return true;
   }
 
   // The woods of the forest tiles (src/city/world.js buildTrees decides where they stand): the same species models, the same three levels as every other tree. Not collidable, no random numbers taken.
@@ -5516,6 +5519,120 @@ function* generate(S, BUD) {
     }
     if (nw) { res.wires = wm.geometry(); if (wireLamps.length) res.wireLamps = new Float32Array(wireLamps); }
     stats.poles_rural = np; stats.wire_spans = nw; stats.lamps_rural = nl; stats.catenary = nc;
+  }
+
+  // A rubbish bag reserves pavement, but doesn't light a street. After the
+  // furniture pass, fill dark stretches using only actual light sources.
+  // No new ground obstacles or changes to the seeded street furniture.
+  if (DEN > 0 && own.length) {
+    const bins = new Map(), spacing = 19;
+    const remember = (x,z) => {
+      const key = Math.floor(x/spacing)*65536 + Math.floor(z/spacing);
+      let cell = bins.get(key);
+      if (!cell) bins.set(key,cell=[]);
+      cell.push(x,z);
+    };
+    const lit = (x,z) => {
+      const k = Math.floor(x/spacing)*65536 + Math.floor(z/spacing);
+      for (let a=-1;a<=1;a++) for (let b=-1;b<=1;b++) {
+        const cell = bins.get(k+a*65536+b);
+        if (!cell) continue;
+        for (let i=0;i<cell.length;i+=2)
+          if ((cell[i]-x)**2+(cell[i+1]-z)**2<spacing**2) return true;
+      }
+      return false;
+    };
+    for (const q of lampsReal) remember(q.x,q.z);
+    for (const kind of ['lamp_wall','lamp_pole','candelabra']) {
+      const rows = buckets[kind];
+      if (rows) for (const {m} of rows.values())
+        for (let i=0;i<m.length;i+=5) remember(m[i],m[i+2]);
+    }
+    const wire = res.wireLamps;
+    if (wire) for (let i=0;i<wire.length;i+=4) remember(wire[i],wire[i+2]);
+
+    // Broad avenues have no facade within reach. Follow the actual paved
+    // edge across short map segments, carrying residual spacing over bends.
+    // Reserve only existing, walkable kerbs. All candidates are settled
+    // here at tile build time. The renderer reuses the double-arm batch.
+    let poles=0;
+    const maxPoles=Math.min(36,Math.round(DEN*32));
+    for (const r of S.roads) {
+      if (poles>=maxPoles) break;
+      if (r.br || r.tn || r.j==='roundabout' || isFastRoad(r) ||
+          !(r.k==='primary'||r.k==='secondary'||r.k==='tertiary')) continue;
+      if (BUD.over()) yield;
+      const p=r.p;
+      let carry=hash3(p[0],p[1],73)*28;
+      for (let i=2;i<p.length && poles<maxPoles;i+=2) {
+        const dx=p[i]-p[i-2], dz=p[i+1]-p[i-1], L=hyp2(dx,dz);
+        if (L<.01) continue;
+        const tx=dx/L,tz=dz/L;
+        for (;carry<L && poles<maxPoles;carry+=30) {
+          // Where a tree or parking bay occupies the first point, try
+          // the same kerb a few metres along. Keep the original spacing
+          // for subsequent candidates and stay on this road segment.
+          let found=false;
+          for (let trial=0;trial<5 && !found;trial++) {
+            const offsetAlong=carry+(trial%2?1:-1)*Math.ceil(trial/2)*3;
+            if (offsetAlong<0 || offsetAlong>=L) continue;
+            const cx=p[i-2]+tx*offsetAlong,cz=p[i-1]+tz*offsetAlong;
+            if (!inBounds(cx,cz) || !road(cx,cz) || lit(cx,cz) || nearJunction(cx,cz,6)) continue;
+            const first=r.o===-1?-1:1;
+            for (let j=0;j<2 && !found;j++) {
+              const side=j?-first:first;
+              const nx=-tz*side,nz=tx*side;
+              const edge=march(cx,cz,nx,nz,14,road);
+              if (edge<1.5 || edge>13) continue;
+              for (let offset=.6;offset<=1.9;offset+=.4) {
+                const x=cx+nx*(edge+offset),z=cz+nz*(edge+offset);
+                if (!inBounds(x,z) || lit(x,z) || road(x,z) || !raisedMask(x,z)) continue;
+                if (inB(x,z) || occHit(x,z,.55) || wallWithin(x,z,.85) || onRails?.(x,z,1.7) ||
+                    onCrossing?.(x,z) || nearFence(x,z,.7) || nearBridge(x,z) || fall(x,z)>.35 ||
+                    propBlocked(x,z,1.6) || Math.abs(groundY(x,z)-groundY(cx,cz))>1.5) continue;
+                if (!put('lamp_pole',x,gy(x,z),z,Math.atan2(nx,nz)+Math.PI/2)) continue;
+                occAdd(x,z,.5);
+                remember(x,z);
+                poles++; found=true;
+                break;
+              }
+            }
+          }
+        }
+        carry-=L;
+      }
+    }
+    stats.lamp_poles_fill=poles;
+
+    const cap = Math.min(52, Math.round(48*DEN));
+    let added=0;
+    for (let i=0;i<own.length && added<cap;i++) {
+      if (BUD.over()) yield;
+      const b = S.bdata[i], ring = own[i].outer;
+      if (b.yb || b.am==='place_of_worship' || b.k==='church' ||
+          (b.r!=null && b.g!=null ? b.r-b.g : b.h||6)<5.5) continue;
+      for (let q=0;q<ring.length && added<cap;q++) {
+        const a=ring[q], end=ring[(q+1)%ring.length], dx=end[0]-a[0], dz=end[1]-a[1];
+        const L=hyp2(dx,dz);
+        if (L<6) continue;
+        const count=Math.ceil(L/30);
+        for (let j=0;j<count && added<cap;j++) {
+          const t=(j+.5)/count, x=a[0]+dx*t, z=a[1]+dz*t;
+          if (!inBounds(x,z) || lit(x,z)) continue;
+          let nx=dz/L, nz=-dx/L;
+          if (inB(x+nx*.45,z+nz*.45)) { nx=-nx; nz=-nz; }
+          const ox=x+nx*1.9, oz=z+nz*1.9;
+          if (inB(x+nx*.45,z+nz*.45) || inB(ox,oz)) continue;
+          if (!asphalt(ox,oz) && !raisedMask(ox,oz) && !paving(ox,oz)) continue;
+          const road=nearRoad(ox,oz,10);
+          if (!road || road.road.br || road.road.tn || propBlocked(x,z,1.6,false)) continue;
+          if (!put('lamp_wall',x,groundY(ox,oz)+(raisedMask(ox,oz)?CURB:0),z,Math.atan2(nx,nz))) continue;
+          remember(x,z);
+          added++;
+        }
+      }
+    }
+    stats.wall_lanterns_fill=added;
   }
 
   // ---------- industrial yards and marina berths (src/props/yard-props.js): last, so they keep clear of everything placed above

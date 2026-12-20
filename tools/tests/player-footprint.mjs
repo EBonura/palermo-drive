@@ -3,16 +3,28 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FOOT, footprintOf } from '../../src/player/player-footprint.js';
 
-// every vehicle with two circles keeps the values the traffic always used, as one shared object
+// Calessino and missing dimensions use the standard footprint.
 assert.deepEqual([FOOT.r, [...FOOT.a], FOOT.reach, FOOT.hl, FOOT.hw, FOOT.iy], [0.74, [0.72, -0.72], 2.6, 1.5, 0.75, 1.7]);
-for (const p of [undefined, {}, { R: 0.8, AXLE: 0.95 }, { R: 0.64, AXLE: 0.58, probes: [1, -1] }]) assert.equal(footprintOf(p), FOOT);
+for (const p of [undefined, {}, {R:0}, {AXLE:.7}]) assert.equal(footprintOf(p), FOOT);
 
-// the presets of src/player/vehicle.js itself: only the lorry and the city bus have their own
+// Check all presets in the game, including narrow two-wheelers.
 const src = readFileSync(new URL('../../src/player/vehicle.js', import.meta.url), 'utf8');
 const a = src.indexOf('const PRESET = {'), b = src.indexOf('\n};', a) + 3;
 assert.ok(a >= 0 && b > a, 'PRESET found');
 const PRESET = new Function(src.slice(a, b).replace(/^const PRESET = /, 'return ').replace(/;\s*$/, ''))();
-for (const [id, p] of Object.entries(PRESET)) assert.equal(footprintOf(p) === FOOT, id !== 'camion' && id !== 'autobus', id);
+for (const [id,p] of Object.entries(PRESET)) {
+  const f=footprintOf(p);
+  if (!p.R || !p.AXLE) { assert.equal(f,FOOT,id); continue; }
+  assert.equal(f.hw,p.R,id);
+  assert.ok(Math.abs(f.hl-p.R-p.AXLE)<1e-8,id);
+  for(let i=1;i<f.a.length;i++)assert.ok(f.a[i-1]-f.a[i]<=p.R*.9+1e-8,id);
+}
+for(const [length,width] of [[5.6,2.2],[3.25,1.56],[1.7,.62],[11.8,2.5]]) {
+  const f=footprintOf(PRESET.tascia,{length,width});
+  assert.equal(f.hw,width/2);
+  assert.ok(Math.abs(f.hl-length/2)<1e-8);
+  assert.ok(f.a.every(Number.isFinite));
+}
 const L = footprintOf(PRESET.camion);
 assert.equal(L.r, 1.2); assert.equal(L.a.length, 7); assert.ok(Math.abs(L.a[0] - 3.1) < 1e-9 && Math.abs(L.a[6] + 3.1) < 1e-9);
 assert.ok(Math.abs(L.hl - 4.3) < 1e-9 && L.hw === 1.2 && Math.abs(L.reach - 5.44) < 1e-9);

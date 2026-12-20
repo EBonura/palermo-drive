@@ -1,5 +1,5 @@
 import { setCrest } from '../walls/clearance.js';
-// Free roam: the objectives of the world, plus the stigghiulari (grill vendors with smoke plumes and nitro refills), the pollanche vendors on
+// Free roam: the objectives of the world, plus the stigghiulari (grill vendors with smoke plumes), the pollanche vendors on
 // Monte Pellegrino and the night gags of src/events/missions-night.js. Owned by the missions work.
 //
 // There are no modes any more. Events start when people call the lapa: a character waves and shouts from the kerb (src/events/event-calls.js); stop next
@@ -751,7 +751,7 @@ function build(env) {
   addEventListener('pd-drowned', () => fares.drowned());
 
   // ------------------------------------------------------------------------------------ stigghiola
-  // the nitro treat of the stigghiola and the granita is the same: 0.8 on top of what you have, past a full bar (an overcharge, src/player/vehicle.js), then 50 s before the next one
+  // the nitro treat of the granita: 0.8 on top of what you have, past a full bar (an overcharge, src/player/vehicle.js), then 50 s before the next one
   function nitroTreat(v, title, sub, serve) {
     v.cd = 50;
     car.nos = Math.min(car.nosMax, car.nos + 0.8); car.nosLock = false;   // a pollanche is 0.5 up to full
@@ -759,11 +759,14 @@ function build(env) {
     say(pick(serve), () => ({ x: v.x, y: v.gy + 0.2, z: v.z }), 0);
   }
   const ate = kind => dispatchEvent(new CustomEvent('pd-food', { detail: { kind } }));   // src/progress/goals.js counts them
-  function eatStigghiola(v) {
-    ate('stigghiola');
-    nitroTreat(v, 'STIGGHIOLA!', T('Nitro in più, anche oltre il pieno', 'Extra nitro, even past full'), VENDOR_SERVE);
-    dline('stig', 2.0);
-    fares.stigghiola();
+  // The passenger can still request a stop. The player's own serving
+  // comes from the Sacchiatta, exactly like a purchase at any other shop.
+  function stopAtGrill(v) {
+    if (fares.stigghiola()) {
+      v.cd=50;
+      say(pick(VENDOR_SERVE), () => ({x:v.x,y:v.gy+.2,z:v.z}),0);
+      dline('stig',2);
+    }
   }
   function eatGranita(v) {
     ate('granita');
@@ -777,7 +780,7 @@ function build(env) {
     say(pick(POLLANCHE.serve), () => ({ x: v.x, y: v.gy + 0.2, z: v.z }), 0);
   }
   const KINDS = {   // what each kind of vendor does: the pin colour, how far its cries carry, and what you get
-    stigghiola: { pin: '#ff7a1a', hear: 38, cry: VENDOR, eat: eatStigghiola },
+    stigghiola: { pin: '#ff7a1a', hear: 38, cry: VENDOR, eat: stopAtGrill },
     pollanche: { pin: '#e8b92e', hear: 80, cry: POLLANCHE.cry, eat: eatPollanche },
     granita: { pin: '#59c9e8', hear: 45, cry: GRANITA.cry, eat: eatGranita },
   };

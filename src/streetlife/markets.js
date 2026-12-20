@@ -1,3 +1,4 @@
+import { canopyFade } from '../props/tree-detail.js';
 import { setCrest } from '../walls/clearance.js';
 // The three street markets (Ballaro, the Vucciria around Piazza Caracciolo and Garraffello, the Capo along Via Sant'Agostino) as living markets: lines of stalls
 // along the real streets (src/streetlife/markets-data.js, laid out by tools/make_markets.py from the baked tiles), each with a striped awning or a tarp on poles, crates of
@@ -40,6 +41,7 @@ export function createMarkets(env) {
   const { scene, camera, groundY, walls2d, props } = env;
   const mat = new THREE.MeshStandardMaterial({ map: furnitureMap(), vertexColors: true, roughness: 0.92, metalness: 0 });
   const matD = new THREE.MeshStandardMaterial({ map: furnitureMap(), vertexColors: true, roughness: 0.92, metalness: 0, side: THREE.DoubleSide });
+  canopyFade(matD);
   const bulbMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: C('#ffcf70'), emissiveIntensity: 0.15 });
   const { bodies:bodyG, parts:geos } = marketModels();
   const bodyGeo = bodyG.map(g=>g.geo());

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { launchTicks, streetScanner, passengerId, streetId, walkPath, sampleWalk, roll } from '../../src/streetlife/street-walks.js';
+import { walkSpeed, runSpeed, launchTicks, streetScanner, passengerId, streetId, walkPath, sampleWalk, roll } from '../../src/streetlife/street-walks.js';
 import { sharedDye } from '../../src/streetlife/crowd-wardrobe.js';
 
 const ids=new Set();
@@ -62,3 +62,20 @@ for(const [x,z] of [[-1661,-3267],[2024,2878],[-.01,.01]]){
   assert.deepEqual(visits(120),all);
 }
 console.log('Shared flight steps at 5–120 FPS, replay offsets and full street scan coverage passed');
+
+// Pace belongs to the walker, independent of their current crowd slot,
+// direction or whether they rejoined after a hit. Sprint has its own seed.
+const walk=[],run=[];
+for (const id of ids) {
+  const w=walkSpeed(id,1), r=runSpeed(id,1);
+  assert(w>=.72 && w<1.28 && r>=.81 && r<1.19);
+  assert.equal(w*2,walkSpeed(id,2));
+  assert.equal(r*2,runSpeed(id,2));
+  walk.push(w);
+  run.push(r);
+}
+assert(Math.max(...walk)-Math.min(...walk)>.53);
+assert(Math.max(...run)-Math.min(...run)>.36);
+assert.equal(new Set(walk).size,ids.size);
+assert.equal(new Set(run).size,ids.size);
+console.log('Individual walk/run pace',ids.size,'stable identities');

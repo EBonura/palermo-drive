@@ -511,8 +511,8 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   // flat quads. No real lights for them. Local bulb offsets mirror the models in props.js.
   const LAMP_KINDS = {
     lamp_pole: { bulbs: [[-1.45, 8.74, 0], [1.45, 8.74, 0]], pools: [[-1.45, 0, 0], [1.45, 0, 0]], size: 3.6, r: 10, col: '#ff9628', k: 0.95 },
-    lamp_wall: { bulbs: [[0, 4.15, 0.74]], pools: [[0, 0, 1.9]], size: 2.1, r: 6.4, col: '#ffa23e', k: 0.85 },
-    candelabra: { bulbs: [[0, 4.35, 0], ...[0, 1, 2, 3].map(i => [Math.cos(i * Math.PI / 2 + 0.78) * 0.4, 4.15, Math.sin(i * Math.PI / 2 + 0.78) * 0.4])], pools: [[0, 0, 0]], size: 1.5, r: 6.8, col: '#ffb050', k: 0.75 },
+    lamp_wall: { bulbs: [[0, 4.15, 0.74]], pools: [[0, 0, 1.9]], size: 2.25, r: 7.35, col: '#ffa23e', k: 0.85 },
+    candelabra: { bulbs: [[0, 4.35, 0], ...[0, 1, 2, 3].map(i => [Math.cos(i * Math.PI / 2 + 0.78) * 0.4, 4.15, Math.sin(i * Math.PI / 2 + 0.78) * 0.4])], pools: [[0, 0, 0]], size: 1.5, r: 7.45, col: '#ffb050', k: 0.75 },
     lamp_wire: { size: 2.8, r: 8.5, col: '#ffa23e', k: 0.9 },   // a lamp hung on a wire over the middle of the street (src/props/props.js: the wire mesh's userData.lampPts, x, ground y, z, lens height)
   };
   const DRIVE = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'pedestrian']);   // the streets the light field glows along

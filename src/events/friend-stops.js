@@ -1,6 +1,6 @@
 import { setCrest } from '../walls/clearance.js';
 // Stops of three ideas of a Palermo friend of the owner (Nov 2026), built like the stigghiulari and the granita kiosk of src/events/missions.js (the shared helpers come in through `h`):
-//   "Pezzo nni Manci"            a small shopfront with a sign at each confirmed branch of the Manci rosticceria: stop and you get a pezzo, a nitro treat as the stigghiola's (cooldown 50 s)
+//   "Pezzo nni Manci"            a small shopfront with a sign at each confirmed branch of the Manci rosticceria: visits count towards the branch goal. The food itself comes from the shop.
 //   "A preghiera alla santuzza"  a wayside shrine at the foot of the stair of the Santuario di Santa Rosalia, and the Festino carro drawn as a landmark with its own prayer stop. Stay still in the ring
 //                                for PRAY_S seconds: the wanted level is wiped ('pd-blessed', src/police/police.js), then a shared cooldown of COOL_S seconds
 //   "Cornetto i menzannuatti"    two cornetto kiosks (the kiosk of U Barettu in src/events/missions.js, buildKiosk), shuttered by day, open from CORNETTO_HOURS[0] to [1]: seller, a small queue of night people,
@@ -160,11 +160,26 @@ export function createFriendStops(h) {
   const place = s => { const g = new THREE.Group(); g.position.set(s.x, s.gy, s.z); g.rotation.y = s.th; scene.add(g); s.g = g; return g; };
   function stopRing(s, front, col, R = 4.5) { s.sx = s.x + s.vx0 * front; s.sz = s.z + s.vz0 * front; s.ring = makeBeacon(col, R, { beam: false }); s.ring.set(s.sx, s.sz); s.ring.show(true); }
   const dist = s => Math.hypot(s.sx - car.x, s.sz - car.z);
-  // the nitro treat of a vendor-like stop: stop within 4.5 m of the ring at under 2.2 m/s, then 50 s before the next one; its cries are heard from `hear` m (the same rules as the stigghiola)
+  // A visit to a Manci branch counts once per approach. Its shop remains
+  // available and the marker stays bright. Only the cornetto has a cooldown.
   function vendorUpdate(s, dt, d_) {
-    s.cd = Math.max(0, s.cd - dt); const d = dist(s);
-    s.ring.u.uAlpha.value = s.cd > 0 ? 0.25 : 1; if (s.marker) s.marker.color = s.cd > 0 ? '#8a6a44' : d_.pin;
-    if (s.cd <= 0 && d < 4.5 && speed() < 2.2) { dispatchEvent(new CustomEvent('pd-food', { detail: { kind: String(s.label).split(':')[0], id: s.label } })); nitroTreat(s, d_.title, T(d_.L.toast[0], d_.L.toast[1]), d_.L.serve); say(pick(d_.L.driver), driverPos, 2.0); }
+    const d = dist(s);
+    if (s.kind==='manci') {
+      if (d > 6) s.visiting=false;
+      if (!s.visiting && d < 4.5 && speed() < 2.2) {
+        s.visiting=true;
+        dispatchEvent(new CustomEvent('pd-food', { detail: { kind:'manci', id:s.label } }));
+      }
+    } else {
+      s.cd = Math.max(0, s.cd - dt);
+      s.ring.u.uAlpha.value = s.cd > 0 ? 0.25 : 1;
+      if (s.marker) s.marker.color = s.cd > 0 ? '#8a6a44' : d_.pin;
+      if (s.cd <= 0 && d < 4.5 && speed() < 2.2) {
+        dispatchEvent(new CustomEvent('pd-food', { detail: { kind:s.label.split(':')[0], id:s.label } }));
+        nitroTreat(s, d_.title, T(d_.L.toast[0], d_.L.toast[1]), d_.L.serve);
+        say(pick(d_.L.driver), driverPos, 2.0);
+      }
+    }
     s.shoutT -= dt; if (s.shoutT <= 0 && d < d_.hear) { s.shoutT = rand(7, 13); say(pick(d_.L.cry), headAt(s), 0); }
   }
 
