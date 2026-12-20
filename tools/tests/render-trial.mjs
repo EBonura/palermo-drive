@@ -1,14 +1,26 @@
 import assert from 'node:assert/strict';
 import { renderTrial, assignRenderTrial } from '../../src/services/render-trial.js';
-const check = enabled => assert.deepEqual(renderTrial,{depth:enabled,uniforms:enabled});
-check(false);
-for (const d of ['phone','desktop']) for (const gpu of ['mali','adreno','apple','other']) {
-  let n=0;
-  for(let i=0;i<256;i++){
-    const vid=i.toString(16).padStart(2,'0').padEnd(16,'0');
-    assignRenderTrial({gpu,d,vid});
-    check(i>=128 && d==='phone' && gpu==='mali');
-    n+=Number(renderTrial.depth);
+
+const control = {depth:false, uniforms:false};
+const phone = {gpu:'mali',d:'phone'};
+assert.deepEqual(renderTrial,control);
+const counts = [0,0,0];
+for (let n=0; n<65536; n++) {
+  const prefix = n.toString(16).padStart(4,'0');
+  for (const suffix of ['000000000000','abcdef123456']) {
+    assignRenderTrial({...phone, vid:prefix+suffix});
+    assert.equal(renderTrial.depth,n%3===1);
+    assert.equal(renderTrial.uniforms,n%3===2);
   }
-  assert.equal(n,d==='phone' && gpu==='mali'?128:0);
+  counts[renderTrial.depth ? 1 : renderTrial.uniforms ? 2 : 0]++;
 }
+assert.deepEqual(counts,[21846,21845,21845]);
+for (const vid of ['0001000000000000','0002000000000000']) {
+  for (const other of [{d:'desktop'},{gpu:'adreno'},{gpu:'apple'},{gpu:'other'},
+    ...[undefined,null,1234567890123456,'','0001','000200000000000G','00010000000000000'].map(vid=>({vid}))]) {
+    assignRenderTrial({...phone,vid});
+    assignRenderTrial({...phone,vid,...other});
+    assert.deepEqual(renderTrial,control);
+  }
+}
+console.log('Mali phone assignment across all 65,536 prefixes, repeatability and exclusions passed');
