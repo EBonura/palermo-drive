@@ -1,3 +1,4 @@
+import { RAMP_R, RAMP_W, RAMP_L } from './stage-floor.js';
 // Piazza Magione. One opaque, locally lit mesh. No new scene lights, shadow
 // passes or texture uploads. Local +z faces the crowd, origin under the DJ.
 import * as THREE from 'three';
@@ -46,6 +47,19 @@ export function stageRig(width, depth, height, top, span, strings) {
     quad([l, 0, z], [r, 0, z], [r, height - .05, z], [l, height - .05, z], a < .25 ? 0x323d34 : a > .75 ? 0x492635 : 0x302e32, .14, k);
   }
   box(0, height - .06, front + .018, width, .05, .05, 0xada08a);
+  // Ramp and tread strips share the deck's vertex colours and draw.
+  const l=-RAMP_R-RAMP_W/2, r=l+RAMP_W, toe=front+RAMP_L;
+  const slope=(x,t,dy=0)=>[x,height*(1-t)+dy,front+RAMP_L*t];
+  for (let i=0;i<9;i++) {
+    const a=i/9,b=(i+1)/9;
+    quad(slope(l,a),slope(r,a),slope(r,b),slope(l,b),i%2 ? 0x674e43 : 0x73584d);
+    quad(slope(l,a,.008),slope(r,a,.008),slope(r,a+.009,.008),slope(l,a+.009,.008),0x302e32);
+  }
+  for (const x of [l,r]) {
+    quad([x,0,front],slope(x,0),slope(x,1),[x,0,toe],0x433440);
+    const inner=x===l?l+.075:r-.075;
+    quad(slope(x,0,.012),slope(inner,0,.012),slope(inner,1,.012),slope(x,1,.012),0xffca60);
+  }
   // Aluminium lattice. Cross braces are flat ribbons between the rails.
   for (const sign of [-1, 1]) {
     const x = span * sign;

@@ -109,7 +109,7 @@ export function salePoints(proj,grillSites) {
     const chain=BRANDS[k];
     add('store:'+x+':'+z,chain.name,catalogue,[x,z],{markup:50,line:chain.slogan});
   }
-  for (const [name,x,z,angle] of [['Ballarò',28,482,-.4],['Vucciria',325,-245,1.3],['Capo',-636,-306,3.14]])
+  for (const [name,x,z,angle] of [['Ballarò',28,482,-.4],['Vucciria',328.3,-252.8,1.25],['Capo',-636,-306,3.14]])
     add('market:'+name,'Putìa · '+name,['calia','babbaluci','vinu',name==='Ballarò'?'arancia':'zibibbu'],[x,z],{cart:true,angle});
   add('stadium','Siminzaru · Barbera',['calia','babbaluci'],[-1564,-4108],{cart:true,angle:2});
   add('carro','Siminzaru · Fistinu',['calia','babbaluci'],[1048,-236],{cart:true,angle:-1.7});

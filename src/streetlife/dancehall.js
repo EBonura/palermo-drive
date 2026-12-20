@@ -1,3 +1,5 @@
+import { HOUR_MS } from '../core/world-hour.js';
+import { stageFloor, STAGE_D, STAGE_W, STAGE_DEEP, STAGE_H, RAMP_R, RAMP_W, RAMP_L } from './stage-floor.js';
 // The Shakalab dancehall of Piazza Magione: every night (NIGHT_HOURS of src/core/night-hours.js, 19:00 to 04:00, window event 'pd-time' {hour}) the Palermo reggae and dancehall crew Shakalab play on a stage on the big lawn of the
 // piazza, east of the church of the Magione, between the garden's paths: a sound system of stacked speaker boxes, a truss with their banner and a string of bulbs, a DJ at the decks, the four
 // singers on the stage (Jahmento, Br1, Davide Lorrè and Marcolizzo, left to right as on their real stage, as the crew asked: the cast entries shaka_* of assets/peds/sprites.js) and a crowd in front of it dancing to the beat.
@@ -26,7 +28,6 @@ const CREW = ['shaka_marcolizzo', 'shaka_lorre', 'shaka_br1', 'shaka_jahmento'];
 const CROWD_EXTRA = ['nightboy', 'nightgirl', 'nightboy2', 'nightgirl2', 'nightgirl3', 'ragazzo', 'ragazzo2', 'teen', 'teen2', 'skinny', 'tuta', 'glam1', 'glam2', 'glam3', 'hooded', 'metal_vest', 'metal_f',
   'shopper', 'borsa', 'signora', 'signora2', 'nonno', 'coppola2', 'suit', 'tifoso', 'tifosa', 'amico1_giacca', 'amico2_giacca', 'amico1_tuta', 'amico2_tuta', 'cameriere'];   // the young of the night and everybody else of Palermo, besides the dancers of the cast
 const CROWD_MAX = 320, GAP = 0.74, HALF_MAX = 12.8;   // the crowd: at most CROWD_MAX people, never nearer each other than GAP metres, never wider than HALF_MAX either side (the walls of the lawn's bed)
-const STAGE_D = 9.5, STAGE_W = 7.5, STAGE_DEEP = 3.6, STAGE_H = 1.1;   // the stage: its middle's distance from the middle of the crowd, width, depth, height
 const CALLS = ['Shakalab!', 'Rewind!', 'Big up Palermo!', 'Forward!', 'Bomba!', 'Unn’è a lapa?'], CREW_CALLS = ['Palermu, manu all’aria!', 'Magione, chi siti stanchi?', 'Shakalab sound!', 'Cu balla, campa!'];
 // The night starts unplugged: DJ Yanez forgot the sound system (the mission of src/jobs/job-sound.js brings it). Until it comes the stage has no speakers, the crowd stands about chanting for it
 // and thins out as the mission's clock runs; if nobody brings it by BACKUP_H a borrowed rig plugs in (weaker). Knocks on the way cost QUALITY: muffled, crackling, cutting out, fewer jumping.
@@ -104,6 +105,7 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY, hoo
   const M = (o) => { const m = new THREE.MeshLambertMaterial(o); mats.push(m); return m; };
   function build() {
     const G = new THREE.Group(); G.name = 'dancehall'; const y0 = stageY();
+    G.userData.floor = stageFloor(CX,CZ,FX,FZ,y0);
     const black = M({ color: 0x1b1a1f });
     // the sound system: a stack of three boxes either side of the stage, on the grass, and a wall of boxes at the back of the stage
     const tex = [speakerTex(0), speakerTex(1), speakerTex(2)]; texs.push(...tex);
@@ -206,7 +208,7 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY, hoo
   function place() {
     const y0 = stageY(), vOf = id => (pedestrians.variantsOf(id) || [])[0];
     crew = []; crowd = [];
-    for (let i = 0; i < CREW.length; i++) { const v = vOf(CREW[i]); if (v === undefined) continue; const id = pedestrians.spawnDancer(v); if (id < 0) break; crew.push({ id, home: (i - 1.5) * 1.75, ph: Math.random() * TAU, x: 0, z: 0 }); }
+    for (let i = 0; i < CREW.length; i++) { const v = vOf(CREW[i]); if (v === undefined) continue; const id = pedestrians.spawnDancer(v); if (id < 0) break; crew.push({ id, home: (i - 1.5) * 1.75, ph: i*TAU/CREW.length, x: 0, z: 0 }); }
     const vdj = vOf('dj'); dj = vdj !== undefined && plug === 'on' ? pedestrians.spawnDancer(vdj) : -1;   // (DJ Yanez is out fetching the sound system until it comes)
     const pool = [...DANCE_CAST, ...DANCE_CAST, ...CROWD_EXTRA.flatMap(t => pedestrians.variantsOf(t) || [])];
     let seed = 7;
@@ -216,7 +218,7 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY, hoo
     const pts = [], frontF = STAGE_D - STAGE_DEEP / 2, wob = [rnd() * 6, rnd() * 6, rnd() * 6];
     const half = d => Math.min(HALF_MAX, 3.2 + d * 0.62) * (0.82 + 0.18 * Math.sin(d * 0.55 + wob[0]) + 0.08 * Math.sin(d * 1.7 + wob[1]));
     const free = (d, r) => { for (const p of pts) { const dd = p.d - d, dr = p.r - r; if (dd * dd + dr * dr < GAP * GAP) return false; } return true; };
-    const add = (d, r, face, mode) => { if (pts.length >= CROWD_MAX || d < 1.9 || Math.abs(r) > HALF_MAX || !free(d, r)) return false; pts.push({ d, r, face, mode }); return true; };
+    const add = (d, r, face, mode) => { if (pts.length >= CROWD_MAX || d < 1.9 || (d < RAMP_L+.65 && Math.abs(r-RAMP_R)<RAMP_W/2+.55) || Math.abs(r) > HALF_MAX || !free(d, r)) return false; pts.push({ d, r, face, mode }); return true; };
     const stage = (d, r) => Math.atan2(-r * 0.6, d);   // (relative turn: facing the stage, a little towards its middle)
     for (let k = 0; k < 2600 && pts.length < 150; k++) { const d = 1.9 + Math.pow(rnd(), 1.35) * 9, r = (rnd() * 2 - 1) * half(d); if (rnd() < 1 - d / 13) add(d, r, stage(d, r) + (rnd() - 0.5) * 0.5, 'front'); }   // the packed front
     for (let g = 0; g < 46 && pts.length < CROWD_MAX - 24; g++) {   // knots of three to seven friends, dancing among themselves, turned towards each other and the stage
@@ -233,7 +235,8 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY, hoo
     }
     const solids = [];
     for (let k = -3; k <= 3; k++) { const [x, z] = at(STAGE_D, k * 1.1); solids.push(x, z, 1.4); }
-    for (const sd of [-1, 1]) { const [x, z] = at(STAGE_D - 0.6, sd * (STAGE_W / 2 + 0.9)); solids.push(x, z, 0.9); }
+    for (let d=.5;d<RAMP_L;d+=1) { const [x,z]=at(frontF-d,RAMP_R); solids.push(x,z,RAMP_W/2); }
+    if (plug==='on') for (const sd of [-1, 1]) { const [x, z] = at(STAGE_D - 0.6, sd * (STAGE_W / 2 + 0.9)); solids.push(x, z, 0.9); }
     pedestrians.setSolids(solids, 'dancehall');
     return crew.length > 0;
   }
@@ -293,6 +296,13 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY, hoo
           if (d < want) { const s = want - d; tx = qx / d * s; tz = qz / d * s; }
         }
       }
+      // Keep pushed dancers clear of both the deck and its approach.
+      if (c.d<6.8) {
+        const d=Math.max(.48,c.d-tx*FX-tz*FZ);
+        let r=c.r+tx*RX+tz*RZ;
+        if (d<RAMP_L+.48 && Math.abs(r-RAMP_R)<RAMP_W/2+.42) r=RAMP_R+(c.r<RAMP_R?-1:1)*(RAMP_W/2+.42);
+        tx=(r-c.r)*RX+(c.d-d)*FX; tz=(r-c.r)*RZ+(c.d-d)*FZ;
+      }
       c.ox += (tx - c.ox) * k; c.oz += (tz - c.oz) * k;
     }
   }
@@ -346,7 +356,7 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY, hoo
     say(dt);
     clock = el && !el.paused && el.readyState >= 2 ? el.currentTime : clock + dt;
     const beat = Math.max(0, clock - BEAT0) * BPM / 60, bi = Math.floor(beat), bf = beat - bi, bar = Math.floor(bi / 4), hit = Math.max(0, 1 - bf * 2.2);   // hit: 1 on the beat, falling to 0 by half way to the next
-    const drop = (bar % 8) === 7, y0 = stageY(), toward = Math.atan2(-FX, -FZ), facing = Math.atan2(FX, FZ), wait = plug === 'wait';
+    const drop = (bar % 8) === 7, toward = Math.atan2(-FX, -FZ), facing = Math.atan2(FX, FZ), wait = plug === 'wait';
     if (!wait && quality < 0.95 && cut <= 0 && Math.random() < (1 - quality) * dt * 0.35) cut = rand(0.5, 1.4); cut -= dt;   // the battered speakers cut out now and then
     const still = wait || cut > 0, jump = 0.35 + 0.65 * quality;
     lane(dt);
@@ -365,18 +375,27 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY, hoo
       }
       pedestrians.dance(c.id, c.x + c.ox + sway, c.z + c.oz, th, pose, still ? 0 : lift * jump);
     }
-    // the singers: each walks about a spot of the stage front, now and then to the edge and back; arms raised on the drop, a leap on its first beat
+    // Keep physical positions the same for late arrivals even if local
+    // audio starts at another point in the song. Hands follow the music.
+    const step = game.time?.shared ? ((game.time.hour + 5) % 24) * (HOUR_MS / 1000) : clock;
+    // The front line leaves the ramp entrance open and jumps on the drop.
     crew.forEach((c, i) => {
-      if (wait) { const [x, z] = at(STAGE_D - STAGE_DEEP / 2 + 0.9, c.home * 0.8); c.x = x; c.z = z; pedestrians.dance(c.id, x, z, toward + Math.sin(clock * 0.3 + c.ph) * 0.5, 0, STAGE_H); return; }
-      const sway = Math.sin(clock * 0.6 + c.ph) * 0.45, r = c.home + sway, f = STAGE_D - STAGE_DEEP / 2 + 0.9 + Math.sin(clock * 0.37 + c.ph * 2) * 0.35, [x, z] = at(f, r); c.x = x; c.z = z;
-      const moving = Math.abs(Math.cos(clock * 0.6 + c.ph)) > 0.35; let pose = moving ? 1 + (bi & 3) : 0, lift = 0.04 * hit;
+      if (wait) { const [x, z] = at(STAGE_D - STAGE_DEEP / 2 + 0.9, c.home * 0.8); c.x = x; c.z = z; pedestrians.dance(c.id, x, z, toward + Math.sin(clock * 0.3 + c.ph) * 0.5, -1, STAGE_H); return; }
+      const sway = Math.sin(step * 0.6 + c.ph) * 0.29, r = c.home + sway, f = STAGE_D - STAGE_DEEP / 2 + 1.05 + Math.sin(step * 0.37 + c.ph * 2) * 0.24, [x, z] = at(f, r); c.x = x; c.z = z;
+      const moving = Math.abs(Math.cos(step * 0.6 + c.ph)) > 0.35; let pose = moving ? 1 + (bi & 3) : 0, lift = 0.04 * hit;
       if (drop) { pose = (bi & 3) === 0 ? 5 : 7; lift = (bi & 3) === 0 ? 0.25 * Math.sin(Math.PI * bf) : 0.05 * hit; }
       else if ((bar + i) % 4 === 0 && (bi & 3) === 2) pose = 6;
-      const th = moving && !drop ? toward + (Math.cos(clock * 0.6 + c.ph) > 0 ? -1 : 1) * Math.PI / 2 : toward;
-      pedestrians.dance(c.id, x, z, th, pose, STAGE_H + lift);
+      const th = toward + .29*Math.sin(step*.82+c.ph) + c.home*.055;
+      pedestrians.dance(c.id, x, z, th, pose, STAGE_H + lift, beat*.5 + i*.24);
     });
     if (dj >= 0) { const [x, z] = at(STAGE_D + 1.35, 0); pedestrians.dance(dj, x, z, toward, (bi & 1) ? 0 : 1, STAGE_H + 0.03 * hit); }
   }
   if (params.has('debug')) window.__dancehall = { state: () => ({ active, night, camD, crew: crew.length, crowd: crowd.length, dj, spot, plug, quality, keep }), api: DANCEHALL.api, at, setNight: b => { night = b; } };
-  return { update };
+  return { update,
+    surface(x,z) {
+      if (!set?.parent || Math.abs(x-CX)>14 || Math.abs(z-CZ)>14) return null;
+      return set.userData.floor;
+    },
+    get stacks() { return plug === 'on'; }
+  };
 }

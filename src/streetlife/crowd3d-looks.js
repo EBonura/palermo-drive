@@ -1,11 +1,14 @@
 // One wardrobe atlas for the city. Keys are the existing cast IDs in
 // assets/peds/sprites.js, so the area's dress code still controls the crowd.
 export const looks=[];
+export const handProps=[];
 const costumes=[], cast=Object.create(null);
 function outfit(ids,body,top,topCol,botCol,hair,extra={},costume=''){
   const i=looks.length;
   looks.push({body,top,topCol,botCol,hair,...extra});
   costumes.push(costume);
+  if (ids.startsWith('shaka_')) handProps[i]='mic';
+  if (ids==='wanderer'||ids==='wanderer_tweed') handProps[i]='phone';
   for(const id of ids.split(' ')) (cast[id]??=[]).push(i);
 }
 const M='male', F='female';

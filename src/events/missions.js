@@ -326,6 +326,9 @@ function build(env) {
   }
   function buildVendor(o) {
     const pl = place(o);
+    // Keep the Garraffello fountain and the opposite putìa clear. The
+    // beacon, seller, hot coals, solid counter and shop pin all follow it.
+    if (o.id === 'garraffello') return buildVendorAt(o, pl, 317.9, -247.6, -.5);
     const sn = pl.road, side = sideSpot(sn, sn.w / 2 + 1.3);
     return buildVendorAt(o, pl, side.x, side.z, Math.atan2(sn.dx, sn.dz) + (side.s < 0 ? Math.PI : 0));
   }

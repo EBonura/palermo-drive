@@ -6,6 +6,8 @@ import {
   InstancedMesh, MeshBasicMaterial, Object3D, Vector3
 } from 'three';
 
+import { grips } from './crowd3d-bake.js';
+import { lookIndex, handProps } from './crowd3d-looks.js';
 const LIMIT=128, steel=0x9facbf, rubber=0x242034, fabric=0x235684;
 function model(kind) {
   const box=new BoxGeometry().toNonIndexed(), ball=new IcosahedronGeometry(.5),
@@ -29,7 +31,18 @@ function model(kind) {
     part(disc,steel,x,d/2,z,.06,d*.76,d*.76);
     if(d>.4) part(disc,0x475276,x,d/2,z,.07,.15,.15);
   }
-  if(kind==='wheelchair') {
+  if(kind==='mic') {
+    part(disc,0x282631,0,0,0,.31,.053,.053,0,0,Math.PI/2);
+    part(disc,0xffbd32,0,.083,0,.028,.057,.057,0,0,Math.PI/2);
+    part(ball,0xd9e2f6,0,.161,0,.117,.131,.117);
+    part(disc,0x34303b,0,.159,0,.019,.114,.114,0,0,Math.PI/2);
+  } else if (kind==='phone') {
+    part(box,0x22232b,0,.065,.053,.116,.211,.028);
+    part(box,0x6295cc,0,.065,.037,.099,.185,.004);
+    part(box,0x737790,.025,.128,.071,.051,.055,.011);
+    part(ball,0x10111c,.028,.132,.079,.034,.034,.015);
+    part(ball,0xff5536,-.031,.132,.069,.014,.014,.009);
+  } else if(kind==='wheelchair') {
     part(box,fabric,0,.406,0,.5,.055,.43);
     part(box,fabric,0,.635,-.197,.5,.47,.05,-.08);
     part(box,steel,0,.071,.409,.42,.035,.23);
@@ -99,8 +112,8 @@ export function createCrowdProps(scene) {
       .replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
         if (coverage<1. && coverage<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;`);
   };
-  function batch(kind) {
-    const m=new InstancedMesh(model(kind),mat,LIMIT);
+  function batch(kind,capacity=LIMIT) {
+    const m=new InstancedMesh(model(kind),mat,capacity);
     m.name='crowd-'+kind;
     m.instanceMatrix.setUsage(DynamicDrawUsage);
     m.frustumCulled=false;
@@ -111,6 +124,7 @@ export function createCrowdProps(scene) {
   }
   const chair=batch('wheelchair'),pram=batch('mamma'),dog=batch('dogwalker');
   const all=[chair,pram,dog],pose=new Object3D();
+  let mic, phone;
   function upload(attr,count) {
     attr.clearUpdateRanges();
     attr.addUpdateRange(0,count*attr.itemSize);
@@ -120,6 +134,23 @@ export function createCrowdProps(scene) {
     begin(nightK=0) {
       mat.color.setScalar(1-nightK*.58);
       for(const m of all) m.count=0;
+    },
+    hold(x,y,z,heading,scale,id,motion,phase) {
+      const row=lookIndex(id,0), keys=grips[row], isMic=handProps[row]==='mic';
+      if (!keys || motion!==(isMic?'dance':'idle')) return;
+      if (isMic && !mic) all.push(mic=batch('mic',4));
+      if (!isMic && !phone) all.push(phone=batch('phone',1));
+      const m=isMic?mic:phone;
+      if (m.count>=m.instanceMatrix.count) return;
+      const frame=(phase-Math.floor(phase))*keys.length, i=Math.floor(frame);
+      const pos=pose.position.lerpVectors(keys[i],keys[(i+1)%keys.length],frame-i);
+      const cos=Math.cos(heading),sin=Math.sin(heading);
+      pos.set(x+scale*(cos*pos.x+sin*pos.z),y+scale*pos.y,z+scale*(cos*pos.z-sin*pos.x));
+      pose.rotation.set(isMic?-.66:0,heading,isMic?-.58:0,'YXZ');
+      pose.scale.setScalar(scale);
+      pose.updateMatrix();
+      m.setMatrixAt(m.count,pose.matrix);
+      m.geometry.attributes.frame.setXYZ(m.count++,0,1,0);
     },
     add(x,y,z,heading,scale,id,phase=0,fade=1,tip=0) {
       const m=id==='wheelchair'||id==='chair_empty'?chair:id==='mamma'?pram:id?.startsWith('dogwalker')?dog:null;

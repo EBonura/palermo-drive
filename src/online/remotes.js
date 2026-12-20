@@ -391,6 +391,9 @@ export function createRemotes(env) {
     // height over the ground: a curb, or what the sender says (a bridge deck, a roof, the air), brought along with the same interpolation as x and z, then eased a little
     const gy = groundY(p.x, p.z), lt = Math.max(p.h || 0, raisedMask(p.x, p.z) ? CURB : 0);
     r.lift += (lt - r.lift) * Math.min(1, (p.h > 0.3 || r.lift > 0.6 ? 30 : 12) * dt);
+    // The lower ramp falls below the wire threshold for a jump. Both
+    // clients already have its slope, so keep feet above it locally.
+    if (r.type==='foot' && env.footSurface) r.lift=Math.max(r.lift, env.footSurface(p.x,p.z)-gy);
     m.root.position.set(p.x, gy + r.lift, p.z); m.root.rotation.y = p.th;
     r.metres=(r.metres||0)+p.v*dt;
     r.spin += p.v * dt / ((m.wheels[0] && m.wheels[0].r) || 0.23);

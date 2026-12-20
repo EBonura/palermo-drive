@@ -968,6 +968,7 @@ function walkPhysics(dt) {
   }
   const blend = 1 - Math.exp(-(moveLen ? 12 : 18) * dt);
   car.vx += (targetX - car.vx) * blend; car.vz += (targetZ - car.vz) * blend;
+  const stage = dancehall.surface?.(car.x, car.z);
   const jumpDown = !!keys.Space;
   const grounded = footJump <= 0.02 && footJumpV <= 0 && footFallVelocity === 0;
   footCoyote = grounded ? COYOTE_TIME : Math.max(0, footCoyote - dt);
@@ -977,6 +978,12 @@ function walkPhysics(dt) {
     const deck = car.deck || 0;
     jumpLaunch = footJumpV = Math.abs(deck) > 2.5 || hooks.inCut?.(car.x,car.z) ? NORMAL_JUMP
       : footTakeoff(walls2d, car.x, car.z, groundY(car.x, car.z) + deck, car.th, forward * speed);
+    if (stage && forward) {
+      const reach = Math.sign(forward)*1.3;
+      const rise = stage.floor(car.x+reach*Math.sin(car.th), car.z+reach*Math.cos(car.th))
+        - groundY(car.x,car.z) - deck - (raisedMask(car.x,car.z) ? CURB : 0);
+      if (rise > .8 && rise < 1.5) jumpLaunch = footJumpV = Math.max(footJumpV, Math.sqrt(2*FOOT_GRAVITY*(rise+.2)));
+    }
     footFallVelocity = 0; footCoyote = footBuffer = 0;
   }
   footJumpRequested = false;
@@ -1000,6 +1007,7 @@ function walkPhysics(dt) {
     car.x=px+car.vx*dt/substeps;
     car.z=pz+car.vz*dt/substeps;
     if (pedestrians.collideFoot(car,footJump)) inCrowd=true;
+    if (stage) stage.resolve(car,oldFloor+footJump+(raisedMask(ox,oz)?CURB:0),dancehall.stacks);
     px=car.x; pz=car.z;
     walls2d.query(px - 0.28, pz - 0.28, px + 0.28, pz + 0.28, s => {
       if (s.lv !== undefined && Math.abs(oldFloor - s.lv) > 2.6) return;
@@ -1023,6 +1031,7 @@ function walkPhysics(dt) {
   if (lastVehiclePose && Math.abs(lastVehiclePose.y - car.footY) <= 2.6) footCollision = footBox(car, lastVehiclePose.x, lastVehiclePose.z, lastVehiclePose.th, lastVehiclePose.length, lastVehiclePose.width) || footCollision;
   for (const v of abandonedVehicles) if (!Number.isFinite(v.pose.y) || Math.abs(v.pose.y - car.footY) <= 2.6) footCollision = footBox(car, v.pose.x, v.pose.z, v.pose.th, v.length, v.width) || footCollision;
   footCollision = collideFootTraffic(car, traffic.vehicles, FOOT_RADIUS, false, traffic.vehicleY) || footCollision;
+  if (stage) footCollision = stage.resolve(car,oldFloor+footJump+(raisedMask(ox,oz)?CURB:0),dancehall.stacks) || footCollision;
   if (footPerf) { footPerf.collisionMs += performance.now() - collisionStart; footPerf.collisionSteps++; }
   // Follow streamed bridge and tunnel levels; when leaving a deck, integrate
   // the drop instead of carrying the old deck offset across the whole city.
@@ -1048,9 +1057,20 @@ function walkPhysics(dt) {
   } else {
     const terrain = groundY(car.x, car.z), level = hooks.level ? hooks.level(car.x, car.z, oldFloor + 0.3) : NaN, destinationFloor = Number.isFinite(level) ? level : terrain;
     let floor = destinationFloor;
-    if (destinationFloor < oldFloor - 0.04) {
+    if (stage) {
+      const top=stage.floor(car.x,car.z)-(raisedMask(car.x,car.z)?CURB:0);
+      if (top>floor) {
+        floor=top;
+        // Transfer only the part of the jump below the new floor.
+        if (footJump>0 && floor>oldFloor) {
+          footJump=Math.max(0,footJump-(floor-oldFloor));
+          if (!footJump) footJumpV=0;
+        }
+      }
+    }
+    if (floor < oldFloor - 0.04 && !(stage && floor>destinationFloor && oldFloor-floor<.12)) {
       footFallVelocity = Math.min(20, footFallVelocity + 18 * dt);
-      floor = Math.max(destinationFloor, oldFloor - footFallVelocity * dt);
+      floor = Math.max(floor, oldFloor - footFallVelocity * dt);
     } else footFallVelocity = 0;
     car.deck = floor - terrain;
     car.lift = car.deck + (raisedMask(car.x, car.z) ? CURB : 0);
@@ -1322,7 +1342,7 @@ const missions = createMissions({ ...worldEnv, game, vehicle, pedestrians, traff
 const mapPin = createMapPin({ car, traffic, missions, pinRoute, mapRoute, mapMarkers, host: document.getElementById('where') });   // the player's own pin and the way there (Pòrtami ddà on the big map)
 if (window.game) window.game.mapPin = mapPin;
 // Multiplayer goes through one relay (src/online/online.js, docs/ONLINE.md), and nothing connects until the player says yes on its name card. ?p2p=off leaves it out: the game then has no multiplayer UI at all.
-const net = (typeof __PD_ONLINE__ === 'undefined' || __PD_ONLINE__) && params.get('p2p') !== 'off' ? (await import('./online/online.js')).createOnline({ ...worldEnv, props: propsApi, sun, pedestrians, parkedPose: () => lastVehiclePose, getOut: () => { if (!onFoot) { car.vx = car.vz = car.vf = 0; setOnFoot(true); } return onFoot; }, footState: () => ({ jump: footJump, lean: shoved()?.lean || brawl.stunned()?.lean || 0 }), slapped: slappedBy, game, vehicle, mapMarkers, getDrunk: () => drunk, missions, traffic, followRoute, sfida }) : {};
+const net = (typeof __PD_ONLINE__ === 'undefined' || __PD_ONLINE__) && params.get('p2p') !== 'off' ? (await import('./online/online.js')).createOnline({ ...worldEnv, footSurface: (x,z) => dancehall.surface?.(x,z)?.floor(x,z) ?? -Infinity, props: propsApi, sun, pedestrians, parkedPose: () => lastVehiclePose, getOut: () => { if (!onFoot) { car.vx = car.vz = car.vf = 0; setOnFoot(true); } return onFoot; }, footState: () => ({ jump: footJump, lean: shoved()?.lean || brawl.stunned()?.lean || 0 }), slapped: slappedBy, game, vehicle, mapMarkers, getDrunk: () => drunk, missions, traffic, followRoute, sfida }) : {};
 if (net.sharedStreets) streetSession = net;
 game.onlineClock = net.isOnline; // follows the selected mode through reconnects
 if (net.debug) field?.multiplayer?.(() => net.debug.stats, () => net.debug.streetStats);
@@ -1333,7 +1353,7 @@ let radio = null;   // (made below, after the UI)
 const trains = params.get('trains') === 'off' ? null : createTrains(scene,car,groundY);
 if (params.has('debug') && window.game) window.game.trains = trains;
 const dancers = createDancers({ pedestrians, props: propsApi, game, camera, scene, groundY, anchor: proj(SPOTS.find(s => s[0] === 'Piazza Bellini')[1], SPOTS.find(s => s[0] === 'Piazza Bellini')[2]) });   // the folk dancers of Piazza Bellini on summer evenings (src/streetlife/dancers.js)
-const dancehall = createDancehall({ pedestrians, game, camera, scene, groundY, hooks });   // the Shakalab dancehall on the lawn of Piazza Magione, nights (src/streetlife/dancehall.js)
+const dancehall = createDancehall({ pedestrians, game, camera, scene, groundY: (x,z) => groundY(x,z)+(raisedMask(x,z)?CURB:0), hooks });   // the Shakalab dancehall on the lawn of Piazza Magione, nights (src/streetlife/dancehall.js)
 const tapes = createTapes({ scene, car, groundY, proj, mapMarkers, getRadio: () => radio, getVolume: () => game.settings.volume ?? 0.8, QUARTIERI });
 if (window.game) window.game.tapes = tapes;
 const goals = createGoals({ game, car, proj, quartieri: QUARTIERI });

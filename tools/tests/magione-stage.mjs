@@ -71,7 +71,8 @@ try {
   assert.deepEqual(errors, []);
   assert.equal(stats.wait.people, 324);
   assert.equal(stats.live.people, 325);
-  assert.equal(stats.live.solids, 27);
+  assert.equal(stats.wait.solids, (7+4)*3); // platform and access ramp
+  assert.equal(stats.live.solids, (7+4+2)*3); // stacks arrive with the sound system
   assert.equal(stats.live.calls - stats.wait.calls, 4);
   assert.equal(cost.textures, 0);
   assert.equal(cost.uploads, 5);

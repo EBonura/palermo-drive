@@ -12,7 +12,7 @@ import { build } from '../player/character/parts-original.js';
 import { motions } from '../player/character/rig.js';
 import { poseFight } from '../sciarra/fight-pose.js';
 import { tumble } from './tumble.js';
-import { looks, paintRole, dyed } from './crowd3d-looks.js';
+import { looks, paintRole, dyed, handProps } from './crowd3d-looks.js';
 
 const T = {
   AnimationClip, Bone, BufferGeometry, CanvasTexture, DoubleSide, Euler, Float32BufferAttribute,
@@ -34,7 +34,10 @@ for (const [name, steps] of Object.entries(cycles)) {
 }
 
 
-function setPose(mesh, tracks, pose, t) {
+// A few hand positions per clip. Accessories interpolate the very same
+// samples as the mesh, including the closing pose across the loop seam.
+export const grips = [];
+function setPose(mesh, tracks, pose, t, prop, index) {
   const bones = mesh.skeleton.bones;
   const play = (name,time) => {
     const clip = tracks[name];
@@ -58,7 +61,23 @@ function setPose(mesh, tracks, pose, t) {
   if (pose === 'swim') return play('Swim',t);
   play('Idle',t);
   const beat = Math.sin(2*Math.PI*t), sway = Math.cos(2*Math.PI*t);
-  if (pose === 'seated' || pose === 'rider') {
+  if (prop==='phone' && pose==='idle') {
+    arm.rotation.set(-1.21+.045*sway,0,.42);
+    elbow.rotation.set(-.72,0,.26);
+    head.rotation.set(.1,-.16+.04*beat,0);
+  } else if (prop==='mic' && pose==='dance') {
+    // Hold the right hand below the mouth. The free arm alternates
+    // between a call to the front row and punching the air on the beat.
+    const call = .5-.5*sway, lift = Math.cos(t*4*Math.PI);
+    chest.rotation.set(.08+.08*lift,.19*beat,-.07*beat);
+    head.rotation.set(-.12+.12*lift,-.09*beat,.04*beat);
+    arm.rotation.set(-1.035+.052*lift,0,.55);
+    elbow.rotation.set(-1.05,-.1,.88);
+    const high=index%2;
+    other.rotation.set(-.54-call*(high?1.86:1.12),-.15,-.79+.5*beat);
+    otherElbow.rotation.set(-.34-.52*(1-call),0,-.22);
+    hips.rotation.y=.08*beat;
+  } else if (pose === 'seated' || pose === 'rider') {
     play('Seat',0);
     hips.position.y = .5;
     chest.rotation.x = .09;
@@ -206,14 +225,18 @@ function bakeMesh(mesh, corners, positions, index, spec) {
   const point = new Vector3();
   let row = index*STRIDE;
   for (const [name,n] of Object.entries(cycles)) {
+    const prop=handProps[index];
+    const grip=(prop==='mic' && name==='dance') || (prop==='phone' && name==='idle')
+      ? grips[index]=Array.from({length:n},()=>new Vector3()) : null;
     for (let frame=0;frame<=n;frame++) {
       const start = row++*POINTS*4;
       if (frame && frame===n && name!=='rise') {
         positions.copyWithin(start,start-n*POINTS*4,start-(n-1)*POINTS*4);
         continue;
       }
-      setPose(mesh,tracks,name,n ? frame/n : 0);
+      setPose(mesh,tracks,name,n ? frame/n : 0,prop,index);
       mesh.updateMatrixWorld(true);
+      if (grip) grip[frame].set(-.081,-.251,.065).applyMatrix4(mesh.skeleton.bones[4].matrixWorld);
       for (let i=0;i<indices.length;i++) {
         mesh.getVertexPosition(indices[i],point);
         const p = start+i*4;

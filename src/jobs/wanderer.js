@@ -7,8 +7,8 @@
 import { cameraLabel } from './street-icons.js';
 import * as THREE from 'three';
 export const WANDERER = {
-  lat: 38.1180, lon: 13.3647,   // Piazza Garraffello, in the Vucciria: the market square (to be checked on the ground)
-  look: { lat: 38.1182, lon: 13.3643 },   // what he is filming: the way he faces
+  lat: 38.117914, lon: 13.36499,   // Open side of Piazza Garraffello, between the market and the fountain
+  look: { lat: 38.11798, lon: 13.36487 },   // what he is filming: the way he faces
 };
 export const WANDERER_NAME = 'The Sicilian Wanderer';
 const SHOW_R = 260, HIDE_R = 340, LABEL_R = 70;
