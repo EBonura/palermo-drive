@@ -201,7 +201,15 @@ export function createWindLitter({ scene, car, camera, world, groundY, floorY, w
     // exclusion surface. Keep testing individual pieces near the edge.
     if (noPlacement === undefined) noPlacement = onPitch(car.x, car.z, 17.01) || landNearby?.(car.x, car.z, 17.01) === false;
     if (noPlacement) {
-      for(let j=0;j<18;j++) rnd();
+      // No one reads these draws. Keep the state in a local integer so
+      // advancing it doesn't write a boxed number to the closure each time.
+      let bits=seed|0;
+      for(let j=0;j<18;j++){
+        bits ^= bits << 13;
+        bits ^= bits >>> 17;
+        bits ^= bits << 5;
+      }
+      seed=bits>>>0;
       p.live=false; p.y=-999;
       return false;
     }

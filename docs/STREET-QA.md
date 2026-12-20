@@ -62,3 +62,12 @@ Check offline and online play separately. Keep an eye on frame time in a queue, 
 - All 65 traffic and relay tests passed with the stable network code. The more invasive clock experiment remains separate.
 
 </details>
+
+<details><summary>20 December · 00:42 GMT · 789f9d1b on staging</summary>
+
+- Verified app.4b7c5335b0.js on the staging domain. Production remains unchanged.
+- Live playthroughs passed for a Panda driver entering Sciarra, stepping through a pub crowd at Krust, both drink and shopping controls on two phone widths and travelling in a borrowed car.
+- Direct purchases charged exactly €2 for Moretti and €3 for Zibibbu. A separate visit reward could previously confuse the test.
+- The next release decision depends on late-join vehicle drift and mobile frame pacing.
+
+</details>
