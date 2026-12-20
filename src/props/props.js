@@ -47,6 +47,7 @@ import { crossingGap, carriageway, TRUNK_CLEAR } from './tree-road.js';   // the
 import { treeGeo } from './treegeo.js';
 import { pavementScan, PAVEMENT_STEP } from './pavement-noise.js';
 import { cellLevel, updateLevel } from './cell-level.js';
+import { releaseCell } from './collider-grid.js';
 import { dropCells } from './cell-ranges.js';
 import { FREEZE } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
 import { treeDetail, canopyFade } from './tree-detail.js';
@@ -1785,8 +1786,11 @@ function makePhysics(env) {
   const watchParking = fn => { parkingChanged = fn; return parked.near; };
   const gAdd = c => { const k = cellK(c.x, c.z); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(c); c.gk = k; if (isPark(c)) { let b = pgrid.get(k); if (!b) pgrid.set(k, b = []); b.push(c); pocc[pslot(k)]++; notifyParking(k); } };
   const gDel = c => {
-    const a = grid.get(c.gk); if (a) { const i = a.indexOf(c); if (i >= 0) a.splice(i, 1); }
-    const b = pgrid.get(c.gk); if (b) { const i = b.indexOf(c); if (i >= 0) { b.splice(i, 1); pocc[pslot(c.gk)]--; notifyParking(c.gk); } }
+    const k = c.gk;
+    releaseCell(grid, k, c);
+    if (pocc[pslot(k)] && releaseCell(pgrid, k, c)) {
+      pocc[pslot(k)]--; notifyParking(k);
+    }
   };
   let simT = 0, tick = 0, lastShout = -9, camPos = null;
   const dirty = new Set(), dyn = [], broken = new Set(), goneHedge = new Set();   // goneHedge: hedge blocks burst this session, by position (they survive the tile unloading)
@@ -2351,11 +2355,17 @@ function makePhysics(env) {
     }
   }
   function remove(list) {
-    for (const c of list) {
-      if (c.st === 'pfly') keepSlot(c);   // a car in the air when its tile goes: it comes back where it was
-      c.dead = true; if (c.gk !== undefined) gDel(c);
-      const i = dyn.indexOf(c); if (i >= 0) dyn.splice(i, 1);
-      broken.delete(c); dirty.delete(c); if (c.im) { dirty.delete(c.im); moved.delete(c.im); } nColl--;
+    for (let n = list.length - 1; n >= 0; n--) {
+      const c = list[n];
+      if (!c.im) continue;   // add skipped this collider
+      if (c.st === 'pfly') keepSlot(c);
+      c.dead = true;
+      if (c.gk !== undefined) gDel(c);
+      if (dyn.length) { const i = dyn.indexOf(c); if (i >= 0) dyn.splice(i, 1); }
+      if (broken.size) broken.delete(c);
+      if (dirty.size) { dirty.delete(c); dirty.delete(c.im); }
+      if (moved.size) moved.delete(c.im);
+      nColl--;
     }
     for (const k in DEB) { const D2 = DEB[k]; for (const b of D2.items) if (b.owner && b.owner.dead && !b.hidden) { b.owner = null; b.rest = true; b.hidden = true; b.dirty = true; D2.dirty = true; } }
   }
@@ -2664,7 +2674,7 @@ function* generate(S, BUD) {
     e.m.push(x, y, z, rot, s);
     if (m.tint) e.c.push(col ? col.r : 1, col ? col.g : 1, col ? col.b : 1);
     stats[model] = (stats[model] || 0) + 1;
-    if (sp) colls.push({ model, key, i: e.m.length / 5 - 1, x, y, z, rot, s, sp, st: 0, im: null, circ: sp.c, x0: x, z0: z, y0: y, rot0: rot, slot });
+    if (sp) colls.push({ model, key, i: e.m.length / 5 - 1, x, y, z, rot, s, sp, st: 0, im: null, dead: false, gk: undefined, circ: sp.c, x0: x, z0: z, y0: y, rot0: rot, slot });
     return true;
   }
 
