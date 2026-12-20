@@ -46,7 +46,8 @@ import { speciesFor, SP } from './species.js';
 import { crossingGap, carriageway, TRUNK_CLEAR } from './tree-road.js';   // the one rule: a trunk keeps its radius + 0.6 m off the drawn carriageway, neighbours' asphalt included
 import { treeGeo } from './treegeo.js';
 import { pavementScan, PAVEMENT_STEP } from './pavement-noise.js';
-import { cellLevel, updateLevel, transitioning } from './cell-level.js';
+import { cellLevel, updateLevel } from './cell-level.js';
+import { dropCells } from './cell-ranges.js';
 import { FREEZE } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
 import { treeDetail, canopyFade } from './tree-detail.js';
 import { onPellegrino } from '../landmarks/lmc-out-pins-centro.js';
@@ -5854,7 +5855,8 @@ export function warmStreetProps(prepareOne, renderer) {
 export function buildProps(ctx) {
   const { scene, raisedMask, CURB } = ctx;
   const T = 500;
-  let W = null, cull = [], reindex = false;
+  let W = null;
+  const cull = [];
   let extra = [], nextExtra = [];
   const jobs = new Map();       // tile key -> job
   const tileIdx = new Map();    // tile (i * 4096 + j) -> building index of a built tile
@@ -5929,8 +5931,15 @@ export function buildProps(ctx) {
       job.inst = inst; job.colls = res.colls; job.gen = null;
       tileIdx.set(tkey(job.t.i, job.t.j), { inB: job.S.idx.inB });
       phys.add(res.colls, inst.meshOf);
-      for (const g of res.sigs) { if (!g.coll) continue; const im = inst.meshOf[g.coll.model + '|' + g.coll.key]; if (im) lamps.add(im, g.coll.i, g.site, g.g, g.coll); }
+      for (const g of res.sigs) {
+        if (!g.coll) continue;
+        const im = inst.meshOf[g.coll.model + '|' + g.coll.key];
+        if (!im) continue;
+        lamps.add(im, g.coll.i, g.site, g.g, g.coll);
+        (job.signalMeshes ??= new Set()).add(im);
+      }
       lamps.update();
+      job.cellStart = cull.length;
       for (const im of inst.meshes) {
         im.visible = false;
         const row = cellLevel(im), u = im.userData;
@@ -5940,6 +5949,7 @@ export function buildProps(ctx) {
         extra.push(cull.length);
         cull.push(row);
       }
+      job.cellCount = cull.length - job.cellStart;
       scene.add(job.group);
       job.lamps = inst.meshes.some(im => im.userData.kind === 'lamp_pole' || im.userData.kind === 'lamp_wall' || im.userData.kind === 'candelabra' || im.userData.lampPts);
       tstats.built++; tstats.instances += inst.total; tstats.tris += inst.tris; tstats.lamps += job.lamps ? 1 : 0;
@@ -5995,8 +6005,8 @@ export function buildProps(ctx) {
     if (job.gen && job.gen.return) job.gen.return();
     if (job.phase === 3) {
       phys.remove(job.colls); tileIdx.delete(tkey(t.i, t.j));
-      const gone = new Set(job.inst.meshes); cull = cull.filter(row => !gone.has(row.mesh)); reindex = true;
-      lamps.drop(gone);
+      dropCells(job, jobs, cull, extra);
+      if (job.signalMeshes) lamps.drop(job.signalMeshes);
     }
     scene.remove(job.group);
     job.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
@@ -6028,14 +6038,6 @@ export function buildProps(ctx) {
     const turn = lodFrame++ & 3;
     // Merge this quarter with newly added and fading cells in original
     // order. Tree levels inspect each other's state, so order matters.
-    if (reindex) {
-      extra.length = 0;
-      for (let i = 0; i < cull.length; i++) {
-        const im = cull[i].mesh, u = im.userData;
-        if (!u.seen || transitioning(im, u)) extra.push(i);
-      }
-      reindex = false;
-    }
     let regular = turn, at = 0;
     nextExtra.length = 0;
     while (regular < cull.length || at < extra.length) {
