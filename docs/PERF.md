@@ -1267,3 +1267,31 @@ Re-bake after changing `world/` or the fitting in `parking.js` (bump `PARK_FIT_V
 ## Wall places baked (10 December 2026)
 
 Where the mapped walls stand (`src/walls/wall-place.js`: bed kerbs in squares, walls in mid-pavement and loose stubs left out) reads only the tile's own data, so `tools/bake/walls.mjs` works it out in Node for the whole city in about a second, one letter a wall record per tile, and checks that the game's replay gives the same walls as the rules on every tile. `tools/build/build.mjs` bakes it again into every build, so a stale one never ships; the copy in `assets/world/walls.json` is for the development tree (it is used only while `WALL_PLACE_VERSION` and the tile's size match). A tile whose list is not its own (a landmark clears walls there, or a wall is known not to be there) is placed live. 864 tiles, 62509 walls, 450 tiles with a change; 86 KB, 10 KB gzipped. Placing the worst tile live took 24 ms on the desktop in Node (-8_-19), the median 0.3 ms.
+
+## 20 December 2026 · Mali phones and hidden geometry
+
+Mixed results. The renderer experiment stays on codex/mali-visibility-20. Staging and production remain unchanged.
+
+**Production 0.5.515** · The experiment still assigns half of eligible Mali phone visits to depth discard plus matrix reuse. The new [matching report](../tools/perf/render-matched.sql) needs no extra telemetry. Use it alongside [all visits](../tools/perf/render-trial.sql) to retain short visits, errors and context losses.
+
+**Local only** · The renderer skips groups of eight moored boats when their entire motion envelope is hidden. It trims the ends of road paint buffers in the existing draw order. The first prototype split these buffers and tested individual boats. Extra calls and uneven frame times led us to drop that version.
+
+**Next decision** · Test on physical Mali hardware before attributing any FPS gain. Avoid expanding the existing pair.
+
+<details><summary>Matched driving visits and validation</summary>
+
+On 20 December around 13:16 UTC the G57 comparison covered 20 control drivers (51.1 minutes) and 23 candidate drivers (67.9 minutes). Weighted FPS was 18.95 → 15.42 and gaps of at least 100 ms per minute were 120.09 → 124.56. G52 covered 8 and 9 drivers with 9.04 → 7.70 FPS. A driver here means a visit with driving data.
+
+Both arms must have at least five seconds per contributing visit in the same chip, browser, 500 m area, play-age and 250,000-pixel bucket. Each group is weighted by its smaller arm. This is a descriptive subset. Routes, exact models and thermal state can still differ.
+
+**Production flags tested locally** · Testing depth discard, matrix reuse and the pair separately on the Mac gave different results depending on run order. With the order reversed, Via Libertà measured 53.69 FPS for control, 54.94 for depth discard, 52.63 for matrix reuse and 52.44 for both. These figures cannot establish which change affects Mali phones.
+
+**Final local pass** · Staging 0d88a355 → local build. Resuttana 57.0 → 53.0 FPS · Via Libertà 48.7 → 49.9 FPS. One seven-second sample per scene and version. Chromium on a Mac, 844 × 390 CSS pixels, DPR 2, 4× CPU slowdown. Variable background load limits timing comparisons.
+
+<p>Resuttana · p95 19.7 → 21.9 ms · 604 → 608 calls · 596,499 → 576,922 triangles per frame</p><p>Via Libertà · p95 26.4 → 24.9 ms · 385 → 382 calls · 348,831 → 341,873 triangles per frame</p>
+
+With the scene frozen, median main-scene render time barely moved. Via Libertà went from 2.047 to 2.072 ms and Resuttana from 2.200 to 2.194 ms. Each comparison used ten pairs of 16 draws of the whole scene in alternating order, waiting for GPU completion after each batch. These timings exclude the simulation and HUD.
+
+[Paint and boat checks](../tools/bench/paint-views.mjs) compared 36 camera angles with and without clipping. The main path skipped 94,769 triangles across all views, including 48,891 from boats. There were no additional draws or pixel changes. [Waterfront checks](../tools/bench/boat-views.mjs) covered another 32 angles against full fleets. Rerun the paint test with the additional argument `'&draw=off'` to exercise the ordinary Three.js path.
+
+</details>
