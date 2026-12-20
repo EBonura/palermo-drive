@@ -92,3 +92,13 @@ Check offline and online play separately. Keep an eye on frame time in a queue, 
 - Next check the junctions where two turning cars can block one another and replay the same late arrival at fixed times. Staging remains on 789f9d1b.
 
 </details>
+
+<details><summary>01:54 UK · Street occupancy and late arrivals</summary>
+
+- Staging remains at 789f9d1b. The next local changes check space around parked vehicles when a car first appears and spread out overlapping return journeys. Nine routes use the same lane near Krust.
+- The first trial saw no sustained overlaps across 61 vehicles at Krust or 75 at Resuttana in separate 85-second runs. In the centre, two moving vendors crossed through stopped traffic. Keep the vendor collision case open.
+- I checked the generated data for all 809 tiles containing traffic. The first schedule lengthened gaps past 30 seconds along another 21 km of quiet streets. The revision in 137f87cd protects those streets. It adjusts spacing on 2,564 of 9,006 routes and leaves all buses and trams alone. All 80 targeted checks passed.
+- The two-player replay now has an interactive map in the morning review. Across 96 matched-time snapshots on the first trial, the vehicle positions never passed the full tolerance check. Walkers passed in 92 snapshots. The local simulator also failed on an individual car with 91.88 m of disagreement. No new relay messages were introduced.
+- On Via Libertà the slowest recorded change to a lower detail level took 11.2 ms in throttled Chrome. Of that, 7.9 ms went to notifying systems that the old block was leaving. Next measure which listener took that time. The phone result is still unknown.
+
+</details>
