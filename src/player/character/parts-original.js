@@ -1,7 +1,7 @@
 import {bindDriver} from './rig.js'
 import {ink as stamp,shine,shirt,wrapInk} from './prints.js'
 // Small continuous UV bands. Every garment shares the same texture and draw.
-export function build(T,p){
+export function build(T,p,portrait){
  const c=typeof document==='undefined'?null:document.createElement('canvas');
  if(c)c.width=c.height=512;
  const g=c?.getContext('2d'),group=new T.Group();
@@ -20,7 +20,7 @@ export function build(T,p){
   const soft=g.createLinearGradient(0,0,0,128);
   soft.addColorStop(0,'#ffefd512');soft.addColorStop(.4,'#ffffff00');soft.addColorStop(1,'#24102a30');box(0,0,256,128,soft);g.restore()
  }
- tile('head',0,0,512,128,s,(r,f,o)=>{
+ function paintHead(expression){tile('head',0,0,512,128,s,(r,f,o)=>{
    if(cut==='balding'){r(0,27,79,55,h);r(177,27,79,55,h)}
    if(cut==='knot'||cut==='fade'||cut==='sweep'){
     r(0,15,256,66,h+'77');r(79,28,98,57,s)
@@ -47,17 +47,23 @@ export function build(T,p){
     f(h,112,110,142,110,138,124,128,128,116,124)
     r(125,103,7,5,h)
    }else if(D===2)f(h,117,99,139,99,135,127,121,127);
-   f('#542521',116,97,128,99,141,96,134,102,123,102);
-   f(cream,119,98,128,99,137,98,133,100,124,100);
+   if(expression)expression.mouth(f,o);
+   else {
+    f('#542521',116,97,128,99,141,96,134,102,123,102);
+    f(cream,119,98,128,99,137,98,133,100,124,100);
+   }
    if(sp.beard==='point')f(h,105,94,112,88,129,85,146,88,151,94,129,91)
    else if(D)f(h,128,85,135,84,145,90,151,85,151,94,141,96,128,91,114,96,104,94,104,85,111,90,121,84);
    for(const sign of [-1,1]){
     g.save();g.translate(128,0);g.scale(sign,1);
-    o(17,62,16,10,'#5b211d48');
-    f(cream,5,62,10,55,22,54,29,61,23,69,10,68);
-    o(15,61,6,8,ink);o(15,61,5,7,p.eye);o(15,61,2.6,6,ink);r(12,56,3,4,cream);
-    f(ink,4,58,11,52,24,52,32,48,26,57,14,55);
-    f(h,3,F===1?49:44,19,36,31,39,20,42,5,F===1?54:49);
+    if(expression)expression.eye(g,r,f,o,sign);
+    else {
+     o(17,62,16,10,'#5b211d48');
+     f(cream,5,62,10,55,22,54,29,61,23,69,10,68);
+     o(15,61,6,8,ink);o(15,61,5,7,p.eye);o(15,61,2.6,6,ink);r(12,56,3,4,cream);
+     f(ink,4,58,11,52,24,52,32,48,26,57,14,55);
+     f(h,3,F===1?49:44,19,36,31,39,20,42,5,F===1?54:49);
+    }
     f('#962e2755',20,73,32,65,29,74,23,78);
     if(sp.old){
       f('#652c286e',7,70,25,72,29,69,23,75)
@@ -90,7 +96,8 @@ export function build(T,p){
     }
     g.restore()
    }
- });
+ })}
+ paintHead();
  tile('torso',0,128,512,128,S===3?'#322e33':t,(r,f,o)=>{
   o(128,0,21,19,'#24152d55');o(128,0,17,15,s)
   if(sp.top==='vneck'){f(ink,103,0,153,0,128,37);f(s,107,0,149,0,128,31)}
@@ -277,6 +284,7 @@ export function build(T,p){
  }
  if(L===3)loft('cloth',8,[[.536,hip+.059,.208],[.777,hip+.022,.187]],null,false);
  const rx=[.158,.179,.185,.158][F],jaw=[.114,.158,.132,.086][F];
+ const headStart=parts.length;
  loft('head',8,[
    sp.beard==='longbeard'?[1.233,.074,.065,0,.115,1]:[1.263,.075,.077,0,.018,1],
    sp.beard==='longbeard'?[1.311,.158,.153,0,.044,.9]:[1.325,jaw,.135,0,.034,.9],
@@ -378,6 +386,8 @@ export function build(T,p){
  let map=null;
  if(c){map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.magFilter=T.NearestFilter}
  const mesh=new T.SkinnedMesh(geo,new T.MeshBasicMaterial({map,vertexColors:true,side:T.DoubleSide}));
+ // Only opt-in portraits get extra UV frames. Crowd and wardrobe tiles use the original atlas.
+ if(portrait&&c)portrait(mesh,p,paintHead,headStart);
  mesh.rollPoints=new Uint16Array(support);
  bindDriver(T,mesh,parts,armX,hip*.49+.009)
  mesh.name='Palermitano';group.add(mesh);group.userData.triangles=v.length/9;

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Facci di Palermo • Palermo Drive</title>
+<style>
+@font-face{font-family:Race;src:url(racing-sans-one.woff2)}
+@font-face{font-family:Bar;src:url(barlow-600.woff2)}
+*{box-sizing:border-box}body{margin:0;background:#160f19;color:#ffeed9;font:16px Bar,sans-serif;min-height:100vh}
+main{width:min(1120px,94%);margin:auto;padding:3vh 0}header,nav,.row,.play{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{margin:0 0 24px}h1{font:clamp(32px,5vw,60px)/1 Race;margin:6px 0 0;letter-spacing:-.035em}small,label,#pose,#number{font-size:12px;letter-spacing:.13em;text-transform:uppercase}
+small{color:#fe96bd}article{display:grid;grid-template-columns:1.55fr 1fr;gap:30px}
+#view{height:clamp(380px,56vh,660px);position:relative;overflow:hidden;border-radius:24px;background:radial-gradient(closest-side,#ffdd82 0 81%,#ffc150 81.4% 85%,transparent 85.3%),linear-gradient(155deg,#ffb456,#ff7652);color:#2a1421}
+#view:before{content:'';position:absolute;inset:0;background:radial-gradient(#ae391b33 1px,transparent 1.4px) 0 0 / 6px 6px;mask-image:linear-gradient(0deg,#000,transparent 52%)}
+#model{position:absolute;inset:0;cursor:grab;touch-action:pan-y}
+#pose,#quote,#reset{position:absolute}#pose{left:18px;top:20px;font-weight:bold}#reset{top:8px;right:8px;background:#35172612;color:inherit;font-size:13px;padding:10px}
+#quote{left:5%;bottom:6%;transform:rotate(-4deg);font:clamp(23px,3vw,36px)/1.1 Race;background:#ffefd6;border:3px solid #261421;padding:.28em .45em;border-radius:14px;box-shadow:4px 5px #261421;pointer-events:none}
+button,summary,input{cursor:pointer;accent-color:#ff93c2}button,summary{font:inherit}
+button{color:#ffefdf;border:0;border-radius:11px;background:#312332;padding:12px 16px;transition:background .12s}
+button:hover{background:#4c3547}button[aria-pressed=true],#play{background:#ff93be;color:#27101f}
+#compare[aria-pressed=false]{background:#79edbd;color:#132520}#compare{min-width:102px}
+.play{margin:14px 0}#progress{width:100%;min-width:50px}#play{min-width:76px}
+#shots,#people,#expressions{display:grid;gap:7px;margin:12px 0 22px}
+#shots{counter-reset:cue}#shots button{text-align:left;font:22px Race;counter-increment:cue;padding:10px 16px}
+#shots button:before{content:'0' counter(cue);font:14px Bar;margin-right:18px;opacity:.7}
+#people,#expressions{grid-template-columns:repeat(4,1fr)}#people button,#expressions button{padding:11px 4px}
+#expressions button{text-transform:capitalize;font-size:14px}
+details{border-top:1px solid #43313d;padding:14px 0}summary{color:#ffe9cf}
+label{display:flex;align-items:center;gap:6px;letter-spacing:.03em}p,footer{color:#c3aebc;font-size:14px;line-height:1.4}footer{display:flex;justify-content:space-between;gap:8px}
+@media(max-width:760px){article{display:block}header{margin-bottom:14px}main{padding:14px 0;width:93%}#view{height:clamp(270px,43svh,440px)}#shots{grid-template-columns:repeat(3,1fr)}#shots button{font-size:17px;padding:10px 4px;text-align:center}#shots button:before{display:none}#people,#shots{margin:8px 0 14px}footer{font-size:12px;margin-bottom:20px}small,label,#pose,#number{font-size:10px}#compare{padding:11px 10px;min-width:84px}#quote{font-size:22px}h1{font-size:clamp(24px,7.5vw,38px)}}
+</style>
+<main><header><div><small>Palermo Drive &nbsp; / &nbsp; Character lab</small><h1>Facci di Palermo</h1></div><button id="compare" title="Toggle the original face">Animated</button></header>
+<article><section>
+<div id="view"><canvas id="model" aria-label="3D character preview. Drag to rotate."></canvas><span id="pose"></span><button id="reset">Reset view</button><div id="quote" lang="scn"></div></div>
+<div class="play"><button id="play">Pause</button><input id="progress" type="range" aria-label="Seek reaction" min="0" max="3.9" step=".01" value="0"><button id="replay">Replay</button></div>
+<footer><span>Drag to turn · Tap Animated to compare</span><span id="cost"></span></footer>
+</section><aside>
+<div class="row"><small>Reaction</small><div id="number"></div></div>
+<div id="shots"></div>
+<nav><small>Cast</small><label><input type="checkbox" checked id="loop">Cycle reactions</label></nav>
+<div id="people"></div>
+<details><summary>Inspect all 16 expressions</summary><div id="expressions"></div></details>
+<details><summary>How it works</summary><p>Each character uses the game’s original mesh and wardrobe. The eyes lead the turn. The head tilts and the chest follows. Each reaction switches painted frames on the same head.</p><p>Local prototype. Only the preview actor has an enlarged texture. No changes to street crowds or online play.</p></details>
+</aside></article></main><script>/*BUNDLE*/</script></html>

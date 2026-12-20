@@ -26,3 +26,9 @@ Run `CHROME_PATH=/path/to/chrome node tools/character-lab/smoke.cjs` after build
 4. Measure a single skinned player, then a small group on mobile. Preserve the current multiplayer wire format and avoid sending joint transforms. The new lab-only outfits would need separate versioning before online use.
 
 The Palermo designs are original drawings informed by the public style descriptions of Golden Boys Tattoo (https://www.goldenboystattoo.it/) and Giuko (https://giukotattoostudio.it/). Neither studio provided artwork or endorsements.
+
+## Facci di Palermo
+
+Build an offline preview with `node tools/character-lab/build-faces.cjs`. Open `/tmp/Facci-di-Palermo.html` or pass an output path. Run `tools/release/withbrowser.sh node tools/character-lab/face-smoke.cjs` for the default path.
+
+The portrait painter is opt-in. One 512 × 1024 texture includes 16 frames beneath the regular 512 × 512 sheet. A frame change redirects 60 UV pairs on the two front panels. If the head loft changes, check the segment indices in expressions.js. Gameplay and crowds still use the regular atlas. This lab measures mesh cost for a single actor and does not measure mobile crowd performance.
