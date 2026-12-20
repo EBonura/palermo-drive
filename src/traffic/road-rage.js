@@ -1,3 +1,4 @@
+import { cabinSeed, occupantId } from '../vehicles/cabin-people.js';
 import { displacedDrivers } from './displaced-driver.js';
 // One nearby driver can challenge the player. The traffic solver owns braking
 // and horns. The fight system takes ownership of the puppet at the challenge.
@@ -11,7 +12,7 @@ const warnings = [
 const phases=['clear','approach','warning','angry','returning','challenge','swing'];
 const angry=honked=>honked ? ['E chi suoni, a banda?', 'What’s that, a brass band?'] :
   ['Ma chi fa, ti vo’ sciarriari?', 'Are you looking for a fight?'];
-const identity=v=>Math.imul(v.id+1,0x9E3779B1)>>>3;
+const identity=v=>occupantId(cabinSeed(v.id),0);
 
 export function createRoadRage({traffic, car, peds, solid, driverClear, say, available, challenge, inChallenge, stolenId, pullOver}) {
   let scene = null, wait = 0;
@@ -172,7 +173,7 @@ export function createRoadRage({traffic, car, peds, solid, driverClear, say, ava
       return true;
     }
   });
-  function taken(v,target,law) {
+  function taken(v,target,cabin) {
     let existing;
     if (scene?.v===v && scene.vehicleId===v.id) {
       if (scene.id!=null) existing=scene;
@@ -182,7 +183,7 @@ export function createRoadRage({traffic, car, peds, solid, driverClear, say, ava
       if (r.actor) existing=r;
       watching.delete(r.key);
     }
-    stolen.start(v,identity(v),existing,target,law);
+    stolen.start(v,existing,target,cabin);
   }
   if(traffic)traffic.driverScenes={
     taken,displaced:stolen.active,
