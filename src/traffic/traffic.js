@@ -1,3 +1,4 @@
+import { playerSpace } from './player-space.js';
 import { bodySolver, entryClearance } from './body-clearance.js';
 import { CAR_LAUNCH, liftCar, throwCar, spinCar } from '../core/impact.js';
 import { pursuitFeed } from '../online/pursuit.js';
@@ -524,24 +525,20 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   // temporary lane offsets and time debt rather than a networked AI tick.
   const obstacles=[];
   let obstacleCount=0;
-  function playerObstacle(x,z,th,type){
-    const o=obstacles[obstacleCount] ||= {};
-    // One shape per player per reaction, rather than per approaching car.
-    // Use the exact same envelope for the local and remote view.
-    const borrowed=type?.startsWith('street:') && TYPES[type.slice(7)];
-    o.x=x;o.z=z;
-    o.dx=type==='foot'?0:Math.sin(th);o.dz=type==='foot'?1:Math.cos(th);
-    o.l=type==='foot' ? .48 : type==='autobus'?5.9:type==='camion'?4.3:borrowed?borrowed.L*.5:2.35;
-    o.w=type==='foot' ? .48 : type==='autobus'?1.25:type==='camion'?1.2:borrowed?borrowed.W*.5:1.05;
-    obstacleCount++;
+  let nextReaction=0, samplePlayers=true, lastPlayerX, lastPlayerZ;
+  function observePlayers(){
+    obstacleCount=0;
+    lastPlayerX=car.x;lastPlayerZ=car.z;
+    if(!(car.agl>3)){
+      playerSpace(obstacles[obstacleCount++] ||= {}, car.x,car.z,car.th,car.onFoot?'foot':car.type,car.foot,env.garageFootprints,TYPES);
+    }
+    if(env.streetPeers)for(const p of env.streetPeers())if(p.shown&&!p.away&&!(p.h>3)){
+      playerSpace(obstacles[obstacleCount++] ||= {}, p.x,p.z,p.th,p.vehicle,null,env.garageFootprints,TYPES);
+    }
   }
-  let nextReaction=0;
   function react(active,now,dt){
-    if(now>=nextReaction || now<nextReaction-200){
+    if(samplePlayers){
       nextReaction=now+100;
-      obstacleCount=0;
-      if(!(car.agl>3))playerObstacle(car.x,car.z,car.th,car.onFoot?'foot':car.type);
-      if(env.streetPeers)for(const p of env.streetPeers())if(p.shown&&!p.away&&!(p.h>3))playerObstacle(p.x,p.z,p.th,p.vehicle);
       // Positions stay fixed during reactions. The 32 m grid covers the
       // 18 m queue test and keeps stopped buses in fleet order.
       let useGrid=false;
@@ -1753,6 +1750,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     streetFocus(focus,car,synced && env.streetPeers?.(),cx,cz);
     let reserved=0;
     if(synced) for(const v of vs)if(!v.ambient && (!v.street||v.fly||v.stranded||v.down)) reserved++;
+    // Admission happens before reactions. A player already standing on
+    // the street must be in the very first collision test after a jump.
+    samplePlayers = !sharing || now>=nextReaction || now<nextReaction-200 ||
+      Math.abs(car.x-lastPlayerX)>12 || Math.abs(car.z-lastPlayerZ)>12;
+    if (synced && samplePlayers) observePlayers();
     const enabled=synced && lanes.update(cx,cz,now,Math.max(0,target-reserved),focus.x,focus.z);
     if(enabled&&!sharing)for(let i=vs.length-1;i>=0;i--)if((vs[i].ambient||vs[i].rt)&&!vs[i].fly&&!vs[i].lifeEnd)removeAt(i);
     sharing=enabled;

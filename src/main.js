@@ -30,7 +30,7 @@ import { buildContext } from './city/context.js';
 import { renderTrial } from './services/render-trial.js';
 import { transientDepth } from './render/frame-depth.js';
 import { QUALITY, setupMobile } from './ui/mobile.js';
-import { createVehicle } from './player/vehicle.js';
+import { createVehicle, GARAGE_FOOTPRINTS } from './player/vehicle.js';
 import { COAST_V } from './player/vehicle-coast.js';
 import { driver } from './garage/driver.js';
 import { localDriver } from './player/local-driver.js';
@@ -1061,7 +1061,7 @@ let streetSession;
 const sharedStreets = () => probeStreets || !!streetSession?.sharedStreets();
 const worldEnv = { sharedStreets, streetPeers: () => streetSession?.streetPeers() ?? [], streetRemotes: () => streetSession?.streetRemotes() ?? null, scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D, shout: shouts.shout, world, sea }; // world: the tile streamer, see docs/TILES.md for onTile; sea: isWater and shoreAt (the police stay off the water, src/police/police.js)
 const stadium = createStadium({ ...worldEnv, vehicle });
-const traffic = createTraffic({ ...worldEnv, abandonedVehicles, getLastVehiclePose: () => lastVehiclePose });
+const traffic = createTraffic({ ...worldEnv, garageFootprints: GARAGE_FOOTPRINTS, abandonedVehicles, getLastVehiclePose: () => lastVehiclePose });
 const pedestrians = createPedestrians({ ...worldEnv, traffic, props: propsApi });   // props: the sunbeds and umbrellas, which the sunbathers keep off
 // someone of the street who comes back for one slap of their own (src/sciarra/brawl.js)
 let sfida = null;   // made below, once the game's state exists (src/sciarra/sfida.js)

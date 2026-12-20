@@ -113,6 +113,11 @@ const PRESET = {
   autobus: { L: 6.02, pivot: 2.82, lock: 0.72, lockV: 8, aGrip: 14.75, aDrift: 10.29, kGrip: 10, kDrift: 2, sigMax: 0.35, gearV: [0, 7.71, 13.5, 20.56, 27.62, 33.4], gearA: [0, 10.4, 8.2, 6.2, 4.8, 3.8], brake: 15, hbrake: 2.4, reverseV: 3, reverseA: 2.4,
     driftV: 9, tipA0: 99, tipMax: 0, tipGrip: 0, rollGain: 0.013, rollMax: 0.11, pitchK: 0.02, pitchMax: 0.035, R: 1.25, AXLE: 4.65, probes: [1, 0.667, 0.333, 0, -0.333, -0.667, -1], camK: 2.4, camH: 2.3, camNear: [10.4, 4.1], camFar: [13, 5.4], camAhead: 6.4, eye: 2.4, nose: 5.95, nosThrust: 6.2, nosTime: 4.22 },
 };
+// Shared traffic must leave exactly the same space for a local vehicle
+// and a remote driver. Build the immutable garage shapes only once.
+export const GARAGE_FOOTPRINTS = Object.freeze(Object.fromEntries(
+  Object.entries(PRESET).map(([type, preset]) => [type, footprintOf(preset)])
+));
 export const BOOST_K = 1.15, BOOST_S = 60;   // the push after a good mission (src/events/missions.js X.boostRow): +15% top speed and acceleration while car.boostT (seconds, counts down in update) is above 0; 60 s, a design choice to tune by playing
 const BLESS = 2;   // stat ticks the Santuzza's miracle adds to the ride for its minute
 // Owner request: everything faster. SPEED_SCALE multiplies top speeds, engine and nitro acceleration; braking, coasting drag, grip and the speed-sensitive
@@ -1055,7 +1060,7 @@ export function createVehicle(env) {
     Object.assign(T, BASE, PRESET[type] || {});
     // Use the actual wall probes, including single-track vehicles.
     car.navWidthDm = Math.ceil(10 * (2 * T.R + (T.probes?.length > 2 ? 1.1 : 0.7)));
-    car.foot = footprintOf(PRESET[type],streetData);   // what the traffic collides with (src/player/player-footprint.js)
+    car.foot = streetData ? footprintOf(PRESET[type],streetData) : GARAGE_FOOTPRINTS[type] || GARAGE_FOOTPRINTS.calessino;   // what the traffic collides with (src/player/player-footprint.js)
     if (SS !== 1) {   // speeds and accelerations x SS; braking, resistance, tyre force and tip thresholds (all accelerations) x SS too, drag per speed squared / SS, steering lock speed x SS
       T.gearV = T.gearV.map(v => v * SS); T.gearA = T.gearA.map(a => a * SS);
       for (const k of ['nosThrust', 'brake', 'hbrake', 'reverseV', 'reverseA', 'roll', 'aGrip', 'aDrift', 'scrubSlip', 'scrubDrift', 'tipA0', 'tipA1', 'lockV', 'wheelV']) T[k] *= SS;
