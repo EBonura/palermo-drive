@@ -207,6 +207,15 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
     const A = edge('a', b(0)), B = edge('b', b(1)), X = edge('x', b(2)), Y = edge('y', b(3)), LB = edge('lb', b(4)), RB = edge('rb', b(5)), SEL = edge('sel', b(8)), START = edge('start', b(9)), R3 = edge('r3', b(11)), LT = edge('lt', b(6)), RT = edge('rt', b(7));   // LT, RT: read every frame, so a trigger held from the road is not a fresh press in the menu
     const dUp = edge('du', b(12)), dDown = edge('dd', b(13)), dLeft = edge('dl', b(14)), dRight = edge('dr', b(15));
 
+    if (game.interior?.active) {
+      releaseAll();
+      car.footStick = curve(ax) || Number(b(15)) - Number(b(14));
+      car.footFwd = -curve(ay) || Number(b(12)) - Number(b(13));
+      if (B) game.interior.outside();
+      else if (A) game.interior.buy();
+      return;
+    }
+    if (c === 'drive' && game.interior?.near && X) return game.interior.inside();
     if (c === 'spisa') {
       const ui=game.spisaUI;
       if (ui.inTab() && (LB || RB)) return hubStep(LB ? -1 : 1);

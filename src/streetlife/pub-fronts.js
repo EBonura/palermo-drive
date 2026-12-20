@@ -262,19 +262,23 @@ function krustSign() {
   g.fillStyle = '#ededed'; g.fillRect(0, 0, 256, 256);
   g.strokeStyle = '#3a3a3a'; g.lineWidth = 10; g.strokeRect(5, 5, 246, 246);
   g.strokeStyle = '#a9a9a9'; g.lineWidth = 2; g.strokeRect(14, 14, 228, 228);
-  // the red sun and gear: a ring of teeth, a disc, a white spiral cut out of it
-  g.save(); g.translate(128, 92);
-  g.fillStyle = '#b01e23';
-  for (let i = 0; i < 16; i++) { g.save(); g.rotate(i / 16 * TAU); g.beginPath(); g.moveTo(-7, -50); g.lineTo(7, -50); g.lineTo(10, -66); g.lineTo(-10, -66); g.closePath(); g.fill(); g.restore(); }
-  g.beginPath(); g.arc(0, 0, 52, 0, TAU); g.fill();
-  g.strokeStyle = '#ededed'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath();
-  for (let a = 0; a < 3.2 * TAU; a += 0.15) { const r = 4 + a * 3.4, x = Math.cos(a) * r, y = Math.sin(a) * r; if (a === 0) g.moveTo(x, y); else g.lineTo(x, y); }
-  g.stroke(); g.restore();
-  // KRUST in rough brush capitals
-  g.fillStyle = '#141414'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const L = 'KRUST', xs = [42, 85, 128, 173, 215];
-  for (let i = 0; i < 5; i++) { g.save(); g.translate(xs[i], 198 + (i % 2 ? 3 : -3)); g.rotate((i - 2) * 0.05); g.font = '900 ' + (i === 2 ? 82 : 78) + 'px Impact, "Arial Black", sans-serif'; g.scale(0.88, 1); g.fillText(L[i], 0, 0); g.restore(); }
-  g.strokeStyle = '#141414'; g.lineWidth = 3; g.beginPath(); g.moveTo(40, 232); g.lineTo(216, 229); g.stroke();
+  // The spiral sun has a long painted tail running over the lettering.
+  g.save();g.translate(104,89);g.fillStyle='#781e21';
+  for(let i=0;i<10;i++){
+    g.rotate(TAU/10);g.beginPath();g.moveTo(-10,-44);g.lineTo(10,-44);g.lineTo(5,-65);g.lineTo(-8,-65);g.fill();
+  }
+  g.beginPath();g.arc(0,0,49,0,TAU);g.fill();
+  g.lineCap='round';g.lineJoin='round';g.strokeStyle='#ededed';g.lineWidth=8;
+  g.beginPath();g.moveTo(3,7);g.bezierCurveTo(-19,18,-32,-14,-8,-23);g.bezierCurveTo(22,-36,37,3,23,28);g.stroke();
+  g.strokeStyle='#781e21';g.lineWidth=12;g.beginPath();g.moveTo(34,8);g.lineTo(120,18);g.stroke();
+  g.restore();
+  g.strokeStyle='#281619';g.lineWidth=10;g.lineCap='round';g.lineJoin='round';
+  function stroke(...points){g.beginPath();for(let i=0;i<points.length;i+=2)g.lineTo(points[i],points[i+1]);g.stroke()}
+  stroke(40,115,31,208);stroke(78,128,38,172,65,211);
+  stroke(79,212,88,155);stroke(79,156,110,151,116,161,88,183,111,206);
+  stroke(130,159,125,198,136,204,152,190,157,157);
+  stroke(199,153,171,158,166,175,189,185,182,203,159,206);
+  stroke(141,136,232,129);stroke(213,132,208,207);
   speck(g, 256, 256, 500, 0.35, '#555', '#fff');
   return texOf(c, 8);
 }
@@ -308,8 +312,22 @@ function krustDoorway() {   // the shutter up: a dark doorway, an amber floor, a
   const [c, g] = canvas(220, 280), gr = g.createLinearGradient(0, 0, 0, 280);
   gr.addColorStop(0, '#120808'); gr.addColorStop(0.55, '#2a0e0c'); gr.addColorStop(0.85, '#7a3a14'); gr.addColorStop(1, '#d28a3a');
   g.fillStyle = gr; g.fillRect(0, 0, 220, 280);
-  g.fillStyle = 'rgba(200,30,30,.35)'; g.fillRect(70, 70, 80, 120);                       // red light of the bar
-  for (let i = 0; i < 7; i++) { g.fillStyle = ['#c8a050', '#7a2a1a', '#3a6a3a'][i % 3]; g.globalAlpha = 0.55; g.fillRect(78 + i * 11, 96 + (i % 2) * 14, 7, 20); } g.globalAlpha = 1;   // bottles
+  // The view down the aisle, through the sticker-covered glass door.
+  shelves(g,10,75,66,82,3,10);shelves(g,145,71,64,75,3,10);
+  g.fillStyle='#221514';g.fillRect(87,92,41,87);g.fillRect(7,154,69,40);
+  g.fillStyle='#a97447';g.beginPath();g.moveTo(134,148);g.lineTo(212,138);g.lineTo(212,228);g.lineTo(134,180);g.fill();
+  g.fillStyle='#340e0c77';g.fillRect(0,0,220,280);
+  for(const x of [8,164,207]){g.fillStyle='#1b1413';g.fillRect(x,0,8,280)}
+  g.fillRect(164,146,50,9);g.fillRect(0,0,220,28);
+  for(let i=0;i<23;i++){
+    g.fillStyle=['#dfc697','#932725','#a7a692'][i%3];
+    g.fillRect(173+(i*13)%27,37+(i*27)%93,6+i%4,6);
+  }
+  for(const x of [57,97,140]){
+    g.fillStyle='#fff2a3';g.shadowColor='#ffab25';g.shadowBlur=19;
+    g.beginPath();g.arc(x,66+Math.abs(x-97)*.29,6,0,TAU);g.fill();
+  }
+  g.shadowBlur=0;
   return texOf(c);
 }
 
@@ -318,25 +336,42 @@ function* buildKrust() {
   const wall = yield* krustWall();
   F.quad(wall, 0, 0, 0.03, 6.6, 5.7, { offset: 2, glow: 0.22 });
   // the dusty pink frame (3D, 8 cm proud) round the doorway and the little lip under the sign
-  const PK = '#c99aa0', fw = 0.3;
+  const PK = '#bc9374', fw = 0.3;
   F.box(-1.45, 0, 0.07, fw, 5.1, 0.1, PK); F.box(1.45, 0, 0.07, fw, 5.1, 0.1, PK); F.box(0, 4.85, 0.07, 3.2, fw, 0.1, PK);   // the frame is tall: the sign is 1.9 m, readable from across the street
   F.box(0, 2.82, 0.06, 2.35, 0.1, 0.08, '#b98a90');                              // lintel of the shutter box
   // shutter and, at night, the doorway behind it
   const door = F.quad(yield* P(krustDoorway), 0, 0, 0.1, 2.2, 2.8, { basic: true, name: 'doorway' }), shut = F.quad(yield* P(krustShutter), 0, 0, 0.13, 2.2, 2.8, { offset: 1, name: 'shutter' });
   F.box(-1.12, 0, 0.14, 0.06, 2.8, 0.1, '#243a2c'); F.box(1.12, 0, 0.14, 0.06, 2.8, 0.1, '#243a2c');
-  // the sign: a 80 cm square plate
-  F.box(0, 2.95, 0.1, 2.0, 1.9, 0.05, '#c9c9c9');
-  F.quad(yield* P(krustSign), 0, 3.0, 0.14, 1.8, 1.8, { glow: 0.28, offset: 1 });
+  // Keep the frame visible on all sides of the plate.
+  F.box(0, 3.18, 0.1, 1.48, 1.48, 0.05, '#c9c9c9');
+  F.quad(yield* P(krustSign), 0, 3.27, 0.14, 1.3, 1.3, { glow: 0.28, offset: 1 });
   // lanterns
   for (const sx of [-1, 1]) {
     const lx = sx * 2.05;
-    F.box(lx, 2.2, 0.12, 0.08, 0.5, 0.08, '#171717'); F.box(lx, 2.28, 0.22, 0.2, 0.34, 0.2, '#101010'); F.box(lx, 2.62, 0.22, 0.26, 0.05, 0.26, '#101010'); F.box(lx, 2.3, 0.33, 0.14, 0.26, 0.02, '#ffcf7a');
+    F.box(lx,2.22,.16,.1,.54,.16,'#171717');
+    F.box(lx,2.28,.29,.3,.38,.27,'#ffedb1');
+    for(const dx of [-.15,.15])F.box(lx+dx,2.28,.42,.042,.4,.042,'#171116');
+    for(const [y,w] of [[2.18,.13],[2.24,.31],[2.6,.35],[2.66,.46],[2.72,.3],[2.78,.12]])
+      F.box(lx,y,.29,w,.065,w,'#181216');
     F.light(lx, 2.45, 0.42, 1.9, '#ffb15a', 0.9);
   }
   // two air conditioners on the wall
   for (const sx of [-1, 1]) { const ax = sx * 2.55; F.box(ax, 3.55, 0.2, 0.95, 0.55, 0.3, '#e8e8e4'); F.cyl(ax - sx * 0.1, 3.6, 0.37, 0.2, 0.04, '#34363a', 14); F.box(ax, 3.92, 0.25, 0.9, 0.04, 0.34, '#cfcfca'); }
-  // two green wheelie bins at the door (street side)
-  for (const bx of [1.05, 1.7]) { F.box(bx, 0, 0.5, 0.55, 0.95, 0.62, '#2f6a45'); F.box(bx, 0.95, 0.5, 0.6, 0.07, 0.68, '#27583a'); }
+  // Slatted pub benches. Keep the middle clear for the entrance.
+  for (const x of [-2.32, 2.32]) {
+    const first = F.parts.length;
+    for (const dx of [-.64, .64]) {
+      for (const z of [.35, .76]) F.box(x+dx,0,z,.072,.45,.072,'#241c20');
+      F.box(x+dx,.38,.55,.08,.06,.56,'#332425');
+      F.box(x+dx,.42,.31,.064,.5,.065,'#241c20');
+    }
+    for (let i=0; i<3; i++) {
+      F.box(x,.44,.39+i*.176,1.75,.066,.16,['#a55529','#bb6732','#cf7b40'][i]);
+      F.box(x,.55+i*.134,.36,1.75,.118,.055,['#a45829','#bd6732','#db8541'][i]);
+      for (const dx of [-.64,.64]) F.box(x+dx,.6+i*.134,.39,.026,.026,.009,'#382421');
+    }
+    F.fixture(first,'chair',x,.55,.83,.94);
+  }
   F.pool(0, 1.5, 3.4, '#ff9a42', 0.55);
   F.hooks.push((night, open) => { door.visible = open; shut.visible = !open; });
   yield;

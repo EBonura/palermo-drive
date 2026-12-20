@@ -56,6 +56,7 @@ import { createDancehall } from './streetlife/dancehall.js';
 import { createMissions } from './events/missions.js';
 import { createWarm } from './render/warm.js';   // shader programs linked before the first draw that needs them (src/render/warm.js)
 import { setupSpisa } from './spisa/street.js';
+import { createInteriors } from './streetlife/interiors.js';
 import { createDrunk } from './streetlife/drunk.js';   // a drink at a pub's door or at the rave: the screen wobbles (src/streetlife/drunk.js)
 import { createShouts } from './streetlife/shouts.js';
 import { createAmbience } from './audio/ambience.js';   // rain, the scirocco, the sea, gulls, cicadas, crickets, bells, trams and hooves
@@ -1375,7 +1376,8 @@ if (window.game) window.game.tapes = tapes;
 const goals = createGoals({ game, car, proj, quartieri: QUARTIERI });
 if (window.game) window.game.goals = goals;
 const drunk = createDrunk({ game, car, camera, missions });
-if (window.game) window.game.drunk = drunk;
+const interiors = game.interior = createInteriors({ game, car, keys, mobile, renderer, missions, drunk, wallet });
+if (window.game) Object.assign(window.game, {drunk,interiors});
 // The mirror pass also rebuilds the forward crowd before the camera wobbles.
 const drawPedestrians = cam => pedestrians.draw(cam, drunk.level > 0.001);
 if (window.game) window.game.traffic = traffic;
@@ -1519,7 +1521,7 @@ renderer.setAnimationLoop(now => {
   if (!skip) {
     const began = checkFrames && performance.now();
     if (field) {
-      const active = !loadingUp && !game.garage && game.state === 'play' && !game.noRender && !document.hidden;
+      const active = !loadingUp && !interiors.active && !game.garage && game.state === 'play' && !game.noRender && !document.hidden;
       field.frame(now, car, active, onFoot);
       probing = active;
       if (probing) {
@@ -1535,6 +1537,7 @@ renderer.setAnimationLoop(now => {
 function frame(now) {
   propsApi.beginFrame?.();
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); const away = now - last; last = now; // never negative (headless virtual time)
+  if (game.garage && (interiors.active || interiors.near)) interiors.outside();
   if (game.garage) { // the Garage: draw its scene and nothing else, so the street is exactly as it was when we come back (the flyover clock is held too)
     if (titleT0 >= 0) titleT0 += Math.max(0, away);
     acc = 0; shouts.update(0); game.garage.frame(dt, now / 1000);   // (shouts: clears the street's balloons, which would stand over the Garage)
@@ -1544,6 +1547,7 @@ function frame(now) {
   }
   // the "turn your phone" prompt covers the screen in portrait: the game waits behind it (paused, with no menu opened) and goes on when the phone is turned
   if (mobile.rotatePrompt()) { if (game.state === 'play') { game.pause(); rotHeld = true; } } else if (rotHeld) { rotHeld = false; game.resume(); }
+  if (interiors.update(dt)) { acc = 0; shouts.update(0); net.update?.(dt); return; }
   avatar?.advance(game.state === 'play' ? dt : 0, sfida?.active() || game.state === 'title');
   if (game.state === 'play') {
     beginImpactFrame();

@@ -1,0 +1,167 @@
+// node tools/tests/krust.mjs <packaged build or staging URL> <screenshots>
+import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import assert from 'node:assert/strict';
+const { startServer } = await import(resolve('tools/build/serve.mjs')),
+  pp = createRequire(resolve('tools/build/package.json'))('puppeteer-core');
+const out = resolve(process.argv[3] || '/tmp/krust');
+mkdirSync(out, { recursive: true });
+const browser = await pp.launch({
+  executablePath: process.env.PD_CHROME,
+  args: ['--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'],
+});
+const file = process.argv[2],
+  live = file.startsWith('https:'),
+  server = live ? null : await startServer(resolve(file), '');
+try {
+  const p = await browser.newPage(),
+    errors = [];
+  p.on('pageerror', (e) => {
+    errors.push(e.message);
+    console.error(e.message);
+  });
+  await p.setViewport({ width: 896, height: 414, isMobile: true, hasTouch: true, deviceScaleFactor: 1.5 });
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  const shot = (name) => p.screenshot({ path: resolve(out, name + '.jpg'), quality: 90 });
+  p.on('console', (m) => {
+    if (m.type() === 'error') console.log(m.text().slice(0, 180));
+  });
+  await p.evaluateOnNewDocument(() =>
+    localStorage.setItem(
+      'palermoDrive.garage.v1',
+      JSON.stringify({ ver: 3, cash: 28, owned: {}, cfg: {}, type: 'calessino' }),
+    ),
+  );
+  await p.goto(
+    (live ? file : 'http://127.0.0.1:' + server.port) +
+      '/?play&debug&help=0&cloud=off&p2p=off&weather=clear&time=23&at=-730,-945,-2.858',
+    { waitUntil: 'domcontentloaded' },
+  );
+  await p.waitForFunction(() => window.game?.interiors && !document.querySelector('#loading:not(.gone)'), {
+    timeout: 60000,
+  });
+  await pause(1300);
+  await p.evaluate(() => game.setOnFoot(true));
+  await pause(1300);
+  const place = (d) =>
+    p.evaluate(
+      (d) =>
+        Object.assign(game.car, {
+          x: -732.7 + 0.28 * d,
+          z: -954.7 + 0.96 * d,
+          th: -2.858,
+          footViewHeading: -2.858,
+          vx: 0,
+          vz: 0,
+          vf: 0,
+        }) && true,
+      d,
+    );
+  await place(5);
+  await pause(800);
+  await shot('street');
+  await place(2.45);
+  await pause(750);
+  assert.ok(await p.evaluate(() => game.interiors.near && document.querySelector('.room-ui .exit').hidden));
+  await shot('door');
+  await p.waitForSelector('.room-ui .enter', { visible: true, timeout: 5000 });
+  const pose = () => p.evaluate(() => [game.car.x, game.car.z]);
+  const before = await pose();
+  await p.tap('.room-ui .enter');
+  await p.waitForFunction(() => game.interiors.active, { timeout: 5000 });
+  await pause(650);
+  await shot('inside');
+  await p.keyboard.down('w');
+  await p.waitForFunction(() => game.interiors.atBar, { timeout: 6000 });
+  await pause(500);
+  await p.keyboard.up('w');
+  await p.waitForSelector('.room-ui .order', { visible: true, timeout: 4000 });
+  await p.keyboard.down('d');
+  await pause(590);
+  await p.keyboard.up('d');
+  await shot('bar');
+  const cash = () => p.evaluate(() => JSON.parse(localStorage.getItem('palermoDrive.garage.v1')).cash);
+  const balance = await cash();
+  // Observe the debit before the first-pint achievement awards its bonus.
+  await p.evaluate(() =>
+    addEventListener(
+      'pd-drink',
+      () => {
+        window.debited = JSON.parse(localStorage.getItem('palermoDrive.garage.v1')).cash;
+      },
+      { capture: true, once: true },
+    ),
+  );
+  await p.tap('.room-ui .order');
+  await pause(200);
+  console.log(
+    'At counter',
+    await p.evaluate(() => [game.drunk.units, game.renderer.info.render, game.renderer.getContext().getError()]),
+  );
+  assert.ok(await p.evaluate(() => game.drunk.units > 0.9));
+  assert.equal(await p.evaluate(() => window.debited), balance - 2);
+  assert.deepEqual(await pose(), before);
+  await p.keyboard.press('Escape');
+  await pause(350);
+  assert.ok(await p.evaluate(() => !game.interiors.active && game.car.onFoot));
+  await p.keyboard.press('Enter');
+  await pause(500);
+  assert.ok(await p.evaluate(() => game.interiors.active));
+  const point = await p.$eval('.tc .p-gas', (el) => {
+    const r = el.getBoundingClientRect();
+    return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)];
+  });
+  await p.touchscreen.touchStart(...point);
+  await p.waitForFunction(() => game.interiors.atBar, { timeout: 5500 });
+  await p.touchscreen.touchEnd();
+  await pause(620);
+  await p.keyboard.down('a');
+  await pause(590);
+  await p.keyboard.up('a');
+  await shot('shelves');
+  await p.tap('.room-ui .exit');
+  await pause(400);
+  assert.ok(await p.evaluate(() => !game.interiors.active && game.car.onFoot));
+  await p.evaluate(() => {
+    window.gp = {
+      connected: true,
+      index: 0,
+      id: 'Xbox 360 Controller',
+      mapping: 'standard',
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false, touched: false })),
+    };
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [gp, null, null, null] });
+  });
+  const press = async (i) => {
+    await p.evaluate((i) => (gp.buttons[i] = { pressed: true, value: 1 }), i);
+    await pause(240);
+    await p.evaluate((i) => (gp.buttons[i] = { pressed: false, value: 0 }), i);
+    await pause(240);
+  };
+  await press(2);
+  assert.ok(await p.evaluate(() => game.interiors.active));
+  await p.evaluate(() => (gp.axes[1] = -1));
+  await p.waitForFunction(() => game.interiors.atBar, { timeout: 6000 });
+  await p.evaluate(() => (gp.axes[1] = 0));
+  await pause(600);
+  const second = await cash();
+  await press(0);
+  assert.equal(await cash(), second - 2);
+  await p.evaluate(() => (gp.axes[1] = -1));
+  await pause(2100);
+  await p.evaluate(() => (gp.axes[1] = 0));
+  await shot('rear');
+  assert.ok(await p.evaluate(() => !game.interiors.atBar));
+  await press(1);
+  assert.ok(await p.evaluate(() => !game.interiors.active));
+  await place(7);
+  await pause(400);
+  assert.ok(await p.evaluate(() => !game.interiors.near && document.querySelector('.room-ui').hidden));
+  assert.deepEqual(errors, []);
+  console.log('Krust entry, walking, drink, return and re-entry passed');
+} finally {
+  await browser.close();
+  server?.server.close();
+}

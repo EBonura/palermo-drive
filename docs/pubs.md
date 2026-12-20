@@ -57,7 +57,18 @@ Closed or moved: none of the twelve is closed. Santa Monica (Via Enrico Parisi 7
 - Sign: one square plate about 0.8 x 0.8 m, centred above the shutter on the pink surround. White field (#EDEDED) with a thin dark bevel. Red (#B01E23) hand-drawn sun or spiral-gear logo in the top half and "KRUST" below it in black, rough brush-cut capitals. The poster version shows the same logo in red on black camouflage with "KRUST" in white grunge lettering and "MUSIC AND DRINK" in small red serif capitals underneath. The sign is not backlit.
 - Fixtures: two black wrought-iron wall lanterns on either side of the door at about 2.4 m, and two split air-conditioning units on the wall beside the sign. Two dark green wheelie bins stand against the wall at the door. A grey cast-iron street lamp post stands on the pavement right in front (it is in the foreground of the facade photo).
 - Next door: a pharmacy with a green cross, a shop with a red-lettered sign (Schillaci multi-brand outlet) and a vertical "OUTLET" board. A black cloth hangs from a first-floor balcony above.
-- Outdoor tables: none visible in daytime photos. The Aug 2024 brawl report says "chairs and tables flew", so there is some outside seating or crowd space on the pavement at night, but I could not confirm layout. Suggest 3 to 4 high tables and a cluster of standing people on the pavement.
+- The outdoor benches come from the owner's firsthand description. Their exact placement is inferred. Two slatted benches flank the door, with a gap in the generic café placement so that generated parasols and chairs cannot block them.
+- [Krust on Facebook](https://www.facebook.com/Krustpub/photos) shows three round tap badges, closely packed bottles, wooden shelves and dark walls. [Krust on Instagram](https://www.instagram.com/krustpub666/) shows the red back bar and worn counter. The owner confirmed the counter is on the right, the bottle wall is on the left and the bathroom is straight ahead. Eight supplied photos distinguish the black labels, skulls and hanging pictures on the left from the red shelves, tour scarf and cups behind the bar. Patrons, lighting and room dimensions are an interpretation for play. The WC door is closed.
+
+**Walkthrough** · [Start on Via Dante after dark](https://stg.palermo-drive.it/?play&time=23&at=-730,-945,-2.858). Get out, walk to the door from 19:00 to 03:00 outside an active mission, choose Ntrasi, approach the counter for Vivi and choose Nesci to return. Keyboard uses Enter and Escape. Controller uses X to enter, A to order and B to leave.
+
+<details><summary>How the separate scene works and how to test it</summary>
+
+The street stays in memory. The room takes over the renderer while the player's street coordinates remain at the door. The same wallet, drink counter, perks and pub audio work across the transition. Indoor movement is local. Online peers still see the player at the door. The room is assembled on entry and disposed on exit. The 5.6 × 9.6 m dimensions give the camera room behind the player. Static furniture shares a single vertex-colour mesh. The pub's custom benches use the existing street furniture physics.
+
+Run `node tools/tests/krust.mjs dist /tmp/krust` with PD_CHROME set and a packaged build. The test uses a temporary browser profile. The first drink on foot can earn an achievement, so the check observes the debit before that payout.
+
+</details>
 - Interior glimpse for the "easter egg" moment: dark red and black walls, bar with hundreds of bottles, AC/DC and rock band stickers and flags, a Moretti and Ceres tap, a guitar on the wall, red light.
 
 **Character**

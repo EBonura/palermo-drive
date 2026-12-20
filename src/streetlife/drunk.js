@@ -130,6 +130,7 @@ export function createDrunk({ game, car, camera, missions }) {
 
   // ------------------------------------------------------------------ where a drink can be had
   function findSpot() {
+    if (game.interior?.active && !game.interior.atBar) return null;
     if (car.agl > 3) return null;   // up on the wings (src/player/vehicle-air.js) nothing is poured
     const night = nightEventsNow(game);   // src/core/night-hours.js
     if (missions?.state?.ev) { const k = missions.state.ev.slot && missions.state.ev.slot.kind; if (k !== 'pub' && k !== 'leaf') return null; }   // a fare, a race, a delivery: no button in a timed run (the pub errand and the leaves keep it)

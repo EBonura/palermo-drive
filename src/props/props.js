@@ -48,6 +48,7 @@ import { crossingGap, carriageway, TRUNK_CLEAR } from './tree-road.js';   // the
 import { treeGeo } from './treegeo.js';
 import { pavementScan, PAVEMENT_STEP } from './pavement-noise.js';
 import { cellLevel, updateLevel } from './cell-level.js';
+import { PUB_ROUTES } from '../streetlife/pub-routes.js';
 import { cafeMotion, placeSeats } from './cafe-motion.js';
 import { releaseCell } from './collider-grid.js';
 import { dropCells } from './cell-ranges.js';
@@ -4149,7 +4150,14 @@ function* generate(S, BUD) {
   {
     let sets = 0, planters = 0, benches = 0;
     const UMB = ['#ece4ca', '#e8dfc0', '#2f6b49', '#2f5f93', '#b73a2c', '#d9d4c2'];
-    const walkable = (x, z) => !inB(x, z) && (raisedMask(x, z) || paving(x, z));
+    // Krust has its own benches. Keep the pavement clear of procedural
+    // cafe sets, including the end of a row spilling in from a neighbour.
+    const {door:[kx,kz],n:[nx,nz]}=PUB_ROUTES.krust;
+    const walkable = (x, z) => {
+      const dx=x-kx,dz=z-kz;
+      if(Math.abs(dx*nz-dz*nx)<4.45 && Math.abs(dx*nx+dz*nz-3.25)<3.9)return false;
+      return !inB(x, z) && (raisedMask(x, z) || paving(x, z));
+    };
     for (const it of osm) {
       if (it.k !== 'cafe') continue;
       // Stream order and the density of earlier decoration can vary by
