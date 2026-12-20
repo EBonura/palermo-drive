@@ -1,12 +1,14 @@
 // Loaded road tiles contain fragments of the same global lane schedule.
 // Route and departure number identify an actor, never the local slot. The
 // camera only chooses which actors to materialise within the traffic budget.
+import { sharedLaneOffset } from './vendor-lanes.js';
+
 export function mix(x) {
   x=Math.imul(x^(x>>>16),0x7feb352d);
   x=Math.imul(x^(x>>>15),0x846ca68b);
   return (x^(x>>>16))>>>0;
 }
-export function lanesForTile(tile, data) {
+export function lanesForTile(tile, data, G) {
   const paths=[];
   if (!data) return paths;
   let p;
@@ -25,6 +27,7 @@ export function lanesForTile(tile, data) {
     } else {
       const e=tile.edges[n],ms=data[i++]*10,stop=p.kind>=4?data[i++]*10:0;
       if(!e)return [];
+      if(e.sharedOffset===undefined)e.sharedOffset=sharedLaneOffset(e,G);
       p.legs.push({e,start:p.end,ms,stop});
       p.end+=ms+(stop?7000:0);
     }
@@ -36,7 +39,7 @@ function at(p,t){
   while(lo<hi){const m=(lo+hi+1)>>>1;if(t<p.legs[m].start)hi=m-1;else lo=m;}
   return lo;
 }
-const laneOffset=e=>e.ow&&e.w<7?.45:Math.min(e.w*.23,2.6);
+const laneOffset=e=>e.sharedOffset??sharedLaneOffset(e);
 
 // A route can revisit a tile. Match by timetable and node, never load order.
 // Links live only for the current set of nearby fragments.
@@ -195,7 +198,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     loaded=false;paths.length=0;stamp=G.version;cx=x;cz=z;
     for(const tile of G.tiles.values()){
       if(!tile.done||tile.x0>x+260||tile.x0<x-760||tile.z0>z+260||tile.z0<z-760)continue;
-      const routes=tile.lanes ||= lanesForTile(tile,tile.src?.data?.sharedLanes);
+      const routes=tile.lanes ||= lanesForTile(tile,tile.src?.data?.sharedLanes,G);
       if(routes.length)loaded=true;
       // Skip departures whose entire fragment is out of reach. Allow
       // 215 m visibility, 30 m per axis before refresh and 3 m lane offset.

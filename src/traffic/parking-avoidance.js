@@ -1,6 +1,7 @@
 // A scheduled car always starts from the same position on the timetable.
 // Move it laterally around parked cars without changing its departure,
 // its time debt or its route. The normal steering rate still applies.
+import { sharedLaneOffset } from './vendor-lanes.js';
 import { parkingQuery } from './parking-query.js';
 
 export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
@@ -87,7 +88,7 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
     }
     if (!end) return want;
 
-    const lane=e.ow && e.w<7 ? .45 : Math.min(e.w*.23,2.6);
+    const lane=e.sharedOffset??sharedLaneOffset(e);
     const room=Math.max(0,e.w*.5-side-.08);
     const left=Math.max(-2.75,-room-lane), right=Math.min(2.75,room-lane);
     want=Math.max(left,Math.min(right,want));
