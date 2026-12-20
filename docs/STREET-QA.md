@@ -1,5 +1,20 @@
 # Palermo Drive · Street playtest
 
+## Krust doors and shared time · 20 December · 17:54 GMT
+
+| Where | Result | Next check |
+| --- | --- | --- |
+| [Staging 5e5fe1af](https://stg.palermo-drive.it/?play&time=23&help=0&p2p=off&at=-730,-945,-2.858) | The entrance opens both ways. The street beyond the exit is a static set. | Check on a phone. Production is unchanged. |
+| Local clock study | The shared cycle remains 48 minutes. Try [12 minutes](https://stg.palermo-drive.it/?play&p2p=off&cloud=off&time=18&timespeed=12&at=-730,-945,-2.858) or [24 minutes](https://stg.palermo-drive.it/?play&p2p=off&cloud=off&time=18&timespeed=24&at=-730,-945,-2.858) offline. | Keep the DJ delivery playable across daybreak before shortening the cycle. |
+
+<details><summary>Walkthrough and timing evidence</summary>
+
+Staging passed the touch, keyboard and simulated controller walkthrough at 896 × 414. The 03:00 closing test simulated the hour while inside. Service stopped, exit worked, re-entry was blocked and walking in worked again at 19:00. Street draw counts are unchanged across 13 pub fronts.
+
+The local Krust/cycle.html comparison uses 3,281 online phone visits from 13–20 December with recorded play time. The median was 6:08. Treating active time as continuous from estimated entry, 35% would cross 04:00 or 19:00 at 48 minutes, 56% at 24 and 76% at 12. This models event hours. It cannot measure whether somebody saw the sunset.
+
+</details>
+
 ## Kalsa · 20 December · 17:31 GMT
 
 | Scope | Result | Next check |
