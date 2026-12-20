@@ -1,5 +1,23 @@
 # Palermo Drive · Street playtest
 
+## City review · 20 December · 14:20 GMT
+
+**Live** · Production 0.5.516 splits Mali phone visits between the current renderer, depth discard alone and matrix reuse alone. No Mali visits reported by 14:20. Staging remains at 0d88a355.
+
+**Local** · The next build restores the offline Magione show, moves the ramp to audience right, and follows steps on foot. It also updates Dario, theft passengers, the drink timer, 15 school and university sites, and seven surface stations.
+
+**Next** · Check more entrances on foot and gather real Mali measurements. The Resuttana visibility experiment stays parked. Two runs per build averaged 50.91 FPS for staging and 48.86 for the candidate on a throttled desktop. The observed variation is too large to call a win.
+
+<details><summary>City scan and playtest evidence</summary>
+
+- Run `node tools/bench/city-inventory.mjs /tmp/city.json` to list 1,568 records, including overlapping pins and 33 fence removals.
+- Run `node tools/bench/landmark-walk.mjs /tmp/geometry.json` to check 1,288 registrations. The automated scan found usable faces in 924 models. It cannot establish whether every entrance works or looks accurate.
+- Walk up and back down Teatro Massimo. The local test climbed 3.59 m and the pedestal stayed solid. Change the offline clock from noon to 23:30 at Magione and look for four singers, the DJ and the audience.
+- School tests checked 250 entrance centres across 254 records. At Roccella, follow both rails through the repaired 55.6 m gap.
+- Steal a vehicle with passengers. Up to six people pursue and one starts the fight. Clients replay the existing event and local paths can differ. The current glass counts down over 30 seconds.
+
+</details>
+
 ## Magione and Vucciria · 20 December · staging 0d88a355
 
 [Play staging](https://stg.palermo-drive.it/) · [Interaction inventory](STREET-INTERACTIONS.md) · app.4e393a1e94.js · Production unchanged
