@@ -1,5 +1,44 @@
 # Palermo Drive · Street playtest
 
+## Magione and Vucciria · 20 December · staging 0d88a355
+
+[Play staging](https://stg.palermo-drive.it/) · [Interaction inventory](STREET-INTERACTIONS.md) · app.4e393a1e94.js · Production unchanged
+
+**What to try** · Walk up the striped ramp at Piazza Magione after 19:00. The borrowed sound system arrives at 23:00 if nobody is making the delivery. At Piazza Garraffello look for the Wanderer filming beside the fountain. The two shop centres are now 11.6 m apart.
+
+**Shared time** · Open Opzioni → Tiempu online. One day lasts 48 minutes, with night from 19:00 to 04:00. The clock keeps running through pause and reconnection. Timed missions show the wait. Choose Offline in Avutru for Ura and time speed. New offline games start on Palermo time.
+
+**Next checks** · Test a late arrival during a DJ delivery. The schedule is shared, while the rig, crowd response to the mission and music playback still depend on the player. Congested traffic and phone frame times remain open.
+
+<details><summary>Evidence and implementation</summary>
+
+- The [clock](../src/core/world-hour.js) reads the street time estimate. The [two-client test](../tools/online/shared-day.mjs) used private sessions and a local relay with conflicting time overrides. Each client saw four performers and 256 dancers at 23:08, and zero at midday. The remote walker was within 4 mm vertically on the lower ramp and level on the deck. This pair of samples does not establish a maximum error.
+- The [stage](../src/streetlife/stage-floor.js) is walkable while the scene is present. The [published build test](../tools/tests/magione-walk.mjs) covered the front edge, jumping on and off, both ramp directions and removal. Its [rig test](../tools/tests/magione-stage.mjs) measured 2,348 triangles and ten draws for the lit set without performers. The four microphones share one additional instanced draw.
+- 142 automated checks passed locally. Separate browser checks covered the English staging clock through a simulated disconnect, the offline Palermo clock, the Italian online panel on the local relay and returning to manual controls.
+- **Local comparison · ef75431d → 0d88a355 · FPS** · Magione crowd 60.0 → 60.0 · Vucciria 59.9 → 54.6 · Via Libertà 49.9 → 47.0 · Resuttana 55.0 → 51.4. Chrome at 844 × 390 with 2× pixel density and 4× CPU slowdown. One seven-second sample per scene on each build. Background CPU load varied during compilation, so these results cannot isolate the cost of the changes.
+- The automatic camera showed more buildings after the carts moved. Draw calls rose from 136 to 244 per frame. With the camera fixed across the fountain, the earlier build averaged 60.0 FPS and staging averaged 58.2 FPS (205 → 209 draws). This second test controls the view and still includes all other build differences.
+- The [Garraffello check](../tools/tests/garraffello.mjs) passed on staging with both outfits. His phone was visible at 1.32 m and the shops were 11.63 m apart.
+- The Wanderer previously stood behind a wall about 24 m from the fountain. The new location and both counters share their physical and interaction coordinates. No extra relay messages were added for these changes.
+
+</details>
+
+## Street controls and queues · 20 December · staging d27f269c
+
+[Play staging](https://stg.palermo-drive.it/) · [Interaction inventory](STREET-INTERACTIONS.md) · app.02a65b6a52.js
+
+**Earlier build** · A more precise touch stick, low-wall jumps, street prop slaps and Palermo time at entry. Queue corrections are available to test. The remaining risk is vehicle positions after a late join.
+
+**Local only** · Two browsers six metres apart saw zero and 256 dancers at Magione. On a shared 48-minute clock, both saw 256 at night and zero at midday. The shared clock shipped to staging in the next build.
+
+<details><summary>Validation and limits</summary>
+
+- 136 automated checks passed. Live staging checks covered steering, flight brake, descent, gamepad inputs, time override, a 1.36 m wall, its 2.36 m control, a chair, a table, both bins and a cone.
+- Traffic tests covered three join times on eleven saved street graphs. Within 25 m the same vehicle was within 3 m on both sides in 48.1% of observations, up from 40.5%. The fixed-step replay omits walkers and terrain. Two-browser checks include them.
+- A 32-player mixed local relay replay added 0.53% outbound bytes at the same message count. Extreme simultaneous timing faults hit receiver limits in both versions.
+- Mobile emulation, mean FPS in both orders. Via Libertà 49.5 → 47.5, Resuttana 54.3 → 49.4, Vucciria 60.0 → 60.1. Background CPU varied. Phone validation is still open.
+
+</details>
+
 ## Flight and street interactions · 20 December · staging ef75431d
 
 [Play staging](https://stg.palermo-drive.it/) · [Open the interaction inventory](STREET-INTERACTIONS.md) · app.cc52814475.js · Production unchanged.

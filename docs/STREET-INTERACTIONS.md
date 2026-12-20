@@ -1,10 +1,10 @@
 # Street interactions · 20 December 2026
 
-[Play staging](https://stg.palermo-drive.it/) · ef75431d · Production unchanged
+[Play staging](https://stg.palermo-drive.it/) · 0d88a355 · Production unchanged
 
-**Ready for phone testing.** There are two independent flight controls for slowing down and descending. Walk through a terrace, sound the horn in a crowd, then let a driver catch up with a stolen car.
+**Phone test** · Choose Joystick in Guida e camera, nudge the stick, jump into a low wall and use Cafudda in a café. Online players share a 48-minute day. New offline games start at Palermo time.
 
-**Multiplayer still has gaps.** Two local clients agreed on all 20 café starting positions. The largest measured difference on three displaced objects was 2.8 cm. Late arrivals still see different traffic queues. Traffic and multiplayer need a shared history of vehicle delays before we can claim the same world for everyone.
+**Multiplayer** · Nearby furniture landed within 3 cm on two local clients. Congested traffic still diverges after late joins. The shared day is on staging. Two clients agreed on the show schedule in a local relay test. Sound system delivery remains personal.
 
 ## What interacts with what
 
@@ -14,7 +14,7 @@ Staging means exercised in a browser on the published build. Local means exercis
 | --- | --- | --- | --- |
 | Controls | Touch → joystick | Staging | Select Opzioni → Guida e camera → Comandi touch → Joystick. Arrows remain the default. The choice survives reload. |
 | Controls | Stick → player | Staging | Steer, walk forward or back and hold Curri to run. Pausing releases the stick. |
-| Controls | Stick → vehicle | Staging | A small deflection turns gently. Touch can steer, accelerate and climb together. |
+| Controls | Stick → vehicle | Staging | NippleJS handles the grip and pointer tracking. A centred grab starts neutral. Steer while accelerating or braking and try moving the thumb vertically. |
 | Controls | Flight → brake | Staging | Freno takes the horn slot. H or B on Xbox and Circle on PlayStation slows forward motion even under throttle. |
 | Controls | Flight → altitude | Staging | Scinni or LT descends. Acchiana or LB climbs. Hold the brake through landing without sounding the horn. |
 | Controls | Landing → ground | Local | Road and rooftop landings keep descent from engaging reverse until release. Test the transitions on physical hardware. |
@@ -33,8 +33,19 @@ Staging means exercised in a browser on the published build. Local means exercis
 | Street life | Driver → remote thief | Open | Nearby clients receive the theft event. Compare the door, pursuit and fight transition on two phones. |
 | Traffic | Moving car → parked car | Prior | Local clearance exists. Retest corners, vans, buses and long queues on both clients. |
 | Traffic | Scheduled vendor → queue | Open | A moving shop can cross stopped traffic on Viale del Fante. Its timetable and the queue delay need to agree across clients. |
-| Traffic | Late player → queue | Open | In one test 24 of 179 observations differed by more than 3 m. Outliers exceeded 50 m. The experimental correction stays out of staging. |
+| Traffic | Late player → queue | Open | The nearest group shares corrections on spare state slots. Two local browsers passed 8 of 10 strict traffic samples in Resuttana and none of 20 late samples in the centre and at Krust. Check different arrival times on phones. |
 | Traffic | Player → traffic impact | Prior | Check knockback on narrow streets and compare remote recovery. This is separate from avoiding a pedestrian. |
+| Controls | Sauta → muretto | Staging | Walk into a low wall and jump. An approach up to 1.60 m gets a boost. Tall walls and posts still block. |
+| Controls | Start → Palermo clock | Staging | Offline, a New York browser opened at Palermo time. Ura allows manual changes. |
+| Controls | Online → Tiempu | Staging | Time and speed stay locked even during a reconnect. Avutru opens the mode selector. Timed missions show a countdown. |
+| Street life | Magione → shared night | Local | A two-client test of the staging changes aligned stage and crowd counts. Mission outcomes and song position remain personal. |
+| Street life | Magione → stage | Staging | Walk up the ramp on the right or jump onto the deck. Walk down, jump off or wait for the set to disappear at dawn. |
+| Street life | Singers → microphones | Staging | Four singers use hand anchors from their baked poses. Check grip, head nods and alternating gestures. |
+| Street life | Wanderer → square | Staging | Look beside the Garraffello fountain for the labelled character filming on his phone. In a simulated drop-off he walked back to his spot and resumed filming in both outfits. |
+| Street life | Garraffello → shops | Staging | The grill and market cart are on separate sides of the square. Walk up to each and check the selected counter. |
+| Props | Cafudda → furniture | Staging | F moved a chair in Piazza Bologni. A separate contact slid a table. Players, pedestrians and vehicles still have priority. |
+| Props | Cafudda → bins and cones | Staging | A large bin tipped, a litter bin flew and a roadwork cone launched. Solid architecture blocks props. |
+| Props | Cafudda → structures | Open | Breakable edge handlers support contact. Market assemblies, roadwork boards and wall panels still have local effects. Audit decorative scenery without a collision shape. |
 | Props | Walker → chair or table | Staging | Walking into the furniture moved a chair 83 cm and a table 82 cm. They can settle separately. |
 | Props | Car → furniture | Local | A vehicle imparts a stronger shove. Verify a high speed impact beside a wall. |
 | Props | Jump → furniture | Local | Clearing the top skips contact. Test landing in a dense group of chairs. |

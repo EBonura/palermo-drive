@@ -32,6 +32,27 @@ async function magione(hour) {
     assert.ok(Math.abs(states[0].clock - states[1].clock) < 0.03);
     await shot(a.page, 'show' + hour + '-day');
     await shot(page, 'show' + hour + '-night');
+    if (night) {
+      // Inspect the actual receiver mesh. The lower slope is below the
+      // height threshold of the wire format, the deck is above it.
+      await a.page.evaluate(() => game.setOnFoot(true));
+      await a.page.waitForFunction(() => game.car.onFoot && game.driver3d()?.action === 'Idle');
+      await page.waitForFunction(() => [...__p2p.remotes.values()][0]?.type === 'foot', {timeout: 8000});
+      for (const f of [4.45, 7.94]) {
+        await a.page.evaluate(f => {
+          const [x,z] = __dancehall.at(f,-2.85);
+          Object.assign(game.car, {x,z,deck:(Math.min(f,7.7)-3.5)/4.2*1.1,vx:0,vz:0});
+        }, f);
+        await sleep(1700);
+        const own = await a.page.evaluate(() => {
+          const {x,z,lift} = game.car;
+          return [x,game.groundY(x,z)+lift,z];
+        });
+        const seen = await page.evaluate(() => [...__p2p.remotes.values()][0].model.root.position.toArray());
+        console.log('Stage', f, own, seen);
+        assert.ok(Math.abs(own[1]-seen[1])<.1 && Math.hypot(own[0]-seen[0],own[2]-seen[2])<.35);
+      }
+    }
     await page.evaluate(night => {
       dispatchEvent(new CustomEvent('pd-time-hour', { detail: 6 }));
       __pdAsk.show({ id: 'sound:dj', name: 'U sound system', x: 780, z: 156, night: !night, day: night });
