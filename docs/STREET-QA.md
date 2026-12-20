@@ -1,5 +1,25 @@
 # Palermo Drive · Street playtest
 
+## City and Sacchiatta on staging · 20 December · 20:58 GMT
+
+**[Play build bdc24a2c](https://stg.palermo-drive.it/)** · All nine historic gates, the station and school approaches, the harbour, both towers, the Sacchiatta fan and Krust are together on staging. Production remains on 0.5.516. Earlier entries below describe each change at the time of its review.
+
+| Start on staging | What to try | Result |
+| --- | --- | --- |
+| [Sferracavallo](https://stg.palermo-drive.it/?play&help=0&p2p=off&cloud=off&time=13&at=-7463,-9405,-1.571) | Walk west on the breakwater, then head back | 10,528 samples dry. Both walks stayed above water. Six Tonnara approaches passed. |
+| [Isola](https://stg.palermo-drive.it/?play&help=0&p2p=off&cloud=off&time=13&at=-10169,-9528,-1.03) | Climb to the lookout door | Five stair round trips and four island approaches passed. |
+| [Porta Nuova](https://stg.palermo-drive.it/?play&help=0&p2p=off&cloud=off&time=13&at=-740.82,390.98,-1.14) and [Fiera](https://stg.palermo-drive.it/?play&help=0&p2p=off&cloud=off&time=13&at=-634.49,-2805.24,-2.749) | Cross the arch and descend the station steps | 57 gate checks and 15 station checks passed. |
+| [San Francesco](https://stg.palermo-drive.it/?play&help=0&p2p=off&cloud=off&time=13&at=-2827.18,-3197.33,.444) | Return along the side lane | One return stopped short. All 14 school checks passed on retry and 20 additional lane round trips passed across four browser loads. The cause remains open. |
+| [Krust](https://stg.palermo-drive.it/?play&help=0&p2p=off&cloud=off&time=23&at=-730,-945,-2.858) | Walk in, order, recover at the WC and leave | Staging passed the pub walkthrough, including keyboard, touch and simulated controller. Radio Lamiera played two tracks before the previous track resumed. |
+
+<details><summary>Release evidence and test limits</summary>
+
+Cloudflare deployed the static staging site under version 3e03c363-b24a-4e58-8e1d-8a359eba3867. The public staging page, version manifest, app.913f71718a.js and worker.9646494e06.js matched the packaged files byte for byte. The game reports 0.5.stg-bdc24a2c. The relay and production were left unchanged.
+
+A fresh staging session with test inventory wrapped from the first item to the last and back. Swiping left all 30 items intact. Eight store tests, the panel suite and the two-item battle cap passed locally. These browser tests do not measure physical phone performance. The next station pass should check the obstruction directly across the Francia entrance and the grass at De Gasperi.
+
+</details>
+
 ## School railings · 20 December · 20:50 GMT
 
 **Local only** · Four gate comparisons in the school review show the result of removing 9,820 triangles hidden by pillars. The 14 school walks and the city clearance test passed again.

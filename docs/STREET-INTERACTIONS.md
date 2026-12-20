@@ -1,6 +1,8 @@
 # Street interactions · 20 December 2026
 
-[Play staging](https://stg.palermo-drive.it/) · 83ef93e1 · Production unchanged
+[Play staging](https://stg.palermo-drive.it/) · bdc24a2c · Production unchanged
+
+[City and inventory release checks](STREET-QA.md) · One return along the San Francesco side lane stopped short. Twenty more round trips passed.
 
 **Phone test** · Choose Joystick in Guida e camera, nudge the stick, jump into a low wall and use Cafudda in a café. Staging players share a 12-minute day online. New offline games start at Palermo time.
 
