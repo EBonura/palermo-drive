@@ -11,6 +11,7 @@ import { hooks } from '../core/core.js';
 import { nightEventsNow } from '../core/night-hours.js';
 import { PUBS } from './pub-places.js';
 import { PUB_ROUTES } from './pub-routes.js';
+import { inNightHours as inHours } from '../core/night-hours.js';
 import { buildFrontIter } from './pub-fronts.js';
 import { createErrand } from '../events/event-pubs.js';
 import { createRadio } from '../audio/radio.js';
@@ -23,7 +24,6 @@ const CROWD_R = 140, CROWD_DROP = 210;                            // people in f
 const OFFER_R = 150, ACCEPT_R = 11;                               // the caller appears, the lapa stops next to them
 const MUSIC_URL = id => musicUrl(id + '.m4a');   // src/audio/music-url.js: next to the game, or a bucket
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const inHours = (h, [a, b]) => (a <= b ? h >= a && h < b : h >= a || h < b);
 
 // ------------------------------------------------------------------------------------------------ the house song
 // One <audio> element routed through a gain and a stereo pan, created when the lapa gets within LOAD m and released again beyond DROP m. The level follows the

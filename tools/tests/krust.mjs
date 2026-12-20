@@ -88,6 +88,36 @@ try {
     const r=el.getBoundingClientRect();
     return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)];
   });
+  // Walk up to the counter just before last orders. Closing time must
+  // stop service without trapping a guest or admitting a second visitor.
+  await enter();
+  await p.keyboard.down('w');
+  await p.waitForFunction(() => game.interiors.atBar, {timeout:5500});
+  await pause(310);
+  await p.keyboard.up('w');
+  await p.evaluate(() => { game.dayNight.time.hour = 2.999; });
+  await p.waitForSelector('.room-ui .order', {visible:true, timeout:3000});
+  await p.keyboard.down('d');
+  await pause(1190);
+  await p.keyboard.up('d');
+  await shot('looking-out');
+  await p.evaluate(() => { game.dayNight.time.hour = 3; game.dayNight.jumpTo(3); });
+  await p.waitForFunction(() => !game.drunk.visible && document.querySelector('.room-ui .service').hidden, {timeout:2500});
+  await p.keyboard.press('Enter');
+  assert.ok(await p.evaluate(() => game.interiors.active && !game.drunk.units));
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => !game.interiors.active && game.dayNight.time.hour === 3);
+  await place(3.4);
+  await pause(450);
+  await shot('closed');
+  await place(.8);
+  await p.keyboard.down('w');
+  await pause(600);
+  await p.keyboard.up('w');
+  assert.ok(await p.evaluate(() => !game.interiors.near && !game.interiors.active));
+  await place(2.45);
+  await p.evaluate(() => game.dayNight.jumpTo(19));
+  await p.waitForFunction(() => game.dayNight.time.hour === 19);
   await enter();
   const pose = () => p.evaluate(() => [game.car.x, game.car.z]);
   const before = await pose();

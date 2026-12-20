@@ -1,4 +1,7 @@
 import { T } from '../core/lang.js';
+import { inNightHours } from '../core/night-hours.js';
+import { worldHour } from '../core/world-hour.js';
+import { streetNow } from '../online/street-clock.js';
 import { driver } from '../garage/driver.js';
 import { glassSeconds, SECONDS_PER_GLASS } from './drink-clock.js';
 
@@ -64,13 +67,19 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
     write(timer, '0:' + String(seconds).padStart(2, '0'));
     timer.style.setProperty('--left', 100 * left / SECONDS_PER_GLASS + '%');
   }
+  // The street renderer pauses indoors, but the shared city clock keeps
+  // running. Stop serving at closing time and keep the exit usable.
+  function open() {
+    const h = game.onlineClock?.() ? worldHour(streetNow()) : game.time?.hour;
+    return inNightHours(h, venue.def.open);
+  }
   function atDoor() {
     if (!car.onFoot || game.state !== 'play' || game.garage || game.inSfida?.() ||
         game.spisaUI?.isOpen() || missions.busy?.()) return false;
     venue ||= missions.pubs?.venues.find((v) => v.def.id === 'krust');
     if (!venue?.shown) return false;
-    const { door, n, def } = venue, h = game.time?.hour;
-    if (!(h >= def.open[0] || h < def.open[1])) return false;
+    if (!open()) return false;
+    const { door, n } = venue;
     const x = car.x - door.x, z = car.z - door.z, f = x * n.x + z * n.z;
     return f >= -.25 && f <= 1.05 && Math.abs(x * n.z - z * n.x) < .91;
   }
@@ -140,7 +149,7 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
     if (room && !transition) room.slap();
   }
   function buy() {
-    if (transition || !room?.atBar || room.ejected || !drunk.visible || drunk.cool > 0 || drunk.spot?.id !== 'pub:krust') return;
+    if (transition || !room?.atBar || !open() || room.ejected || !drunk.visible || drunk.cool > 0 || drunk.spot?.id !== 'pub:krust') return;
     const before = drunk.units;
     drunk.drink();
     if (!room) return;
@@ -198,6 +207,6 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
   return { update, outside, leave, buy, slap,
     get near() { return near; },
     get active() { return !!room; },
-    get atBar() { return !!room?.atBar; },
+    get atBar() { return !!room?.atBar && open(); },
   };
 }

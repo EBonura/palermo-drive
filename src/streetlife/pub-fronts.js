@@ -308,27 +308,72 @@ function krustShutter() {
   speck(g, 220, 280, 600, 0.25, '#000', '#9ab8a0');
   return texOf(c);
 }
-function krustDoorway() {   // the shutter up: a dark doorway, an amber floor, a red glow at the back (the bar)
-  const [c, g] = canvas(220, 280), gr = g.createLinearGradient(0, 0, 0, 280);
-  gr.addColorStop(0, '#120808'); gr.addColorStop(0.55, '#2a0e0c'); gr.addColorStop(0.85, '#7a3a14'); gr.addColorStop(1, '#d28a3a');
+// Paint the view into the separate room and both swung leaves on one map.
+// The aisle, the folded doors and the sill share the original doorway draw.
+function krustDoorway() {
+  const [c, g] = canvas(320, 280), gr = g.createLinearGradient(0, 0, 0, 280);
+  gr.addColorStop(0, '#120808'); gr.addColorStop(.6, '#4a1411'); gr.addColorStop(1, '#df903c');
   g.fillStyle = gr; g.fillRect(0, 0, 220, 280);
-  // The view down the aisle, through the sticker-covered glass door.
-  shelves(g,10,75,66,82,3,10);shelves(g,145,71,64,75,3,10);
-  g.fillStyle='#221514';g.fillRect(87,92,41,87);g.fillRect(7,154,69,40);
-  g.fillStyle='#a97447';g.beginPath();g.moveTo(134,148);g.lineTo(212,138);g.lineTo(212,228);g.lineTo(134,180);g.fill();
-  g.fillStyle='#340e0c77';g.fillRect(0,0,220,280);
-  for(const x of [8,164,207]){g.fillStyle='#1b1413';g.fillRect(x,0,8,280)}
-  g.fillRect(164,146,50,9);g.fillRect(0,0,220,28);
-  for(let i=0;i<23;i++){
-    g.fillStyle=['#dfc697','#932725','#a7a692'][i%3];
-    g.fillRect(173+(i*13)%27,37+(i*27)%93,6+i%4,6);
+  for (const s of [-1, 1]) {
+    g.save();
+    g.translate(110, 0);
+    g.scale(s, 1);
+    for (let i = 0; i < 4; i++) {
+      g.fillStyle = '#491d11';
+      g.fillRect(0, 6 + i * 18, 110, 9 - i);
+      shelves(g, 22 + i * 22, 93 - i * 11, 23, 67 + i * 24, 3, 5);
+    }
+    g.restore();
   }
-  for(const x of [57,97,140]){
-    g.fillStyle='#fff2a3';g.shadowColor='#ffab25';g.shadowBlur=19;
-    g.beginPath();g.arc(x,66+Math.abs(x-97)*.29,6,0,TAU);g.fill();
+  g.fillStyle = '#23131a'; g.fillRect(91, 99, 38, 78);
+  g.fillStyle = '#ffce7b'; g.fillRect(99, 111, 22, 10);
+  g.fillStyle = '#38201a';
+  g.beginPath(); g.moveTo(134, 145); g.lineTo(220, 127); g.lineTo(220, 237); g.lineTo(134, 179); g.fill();
+  g.strokeStyle = '#f5a94c'; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(134, 145); g.lineTo(220, 127); g.stroke();
+  for (let i = -3; i <= 3; i++) {
+    g.strokeStyle = '#63341e'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(110 + 7*i, 180); g.lineTo(110 + 37*i, 280); g.stroke();
   }
-  g.shadowBlur=0;
+  for (const x of [40, 75, 145, 180]) {
+    const y = 93 - Math.abs(x-110)*.56;
+    g.fillStyle = '#22110f'; g.fillRect(x-1, 0, 3, y);
+    g.fillStyle = '#fff2a3'; g.shadowColor = '#ffab25'; g.shadowBlur = 16;
+    g.beginPath(); g.arc(x, y, x===40 || x===180 ? 8 : 5, 0, TAU); g.fill();
+    g.shadowBlur = 0;
+  }
+  // The last 100 pixels hold the dark frames, reflections and gig stickers.
+  g.fillStyle = '#211819'; g.fillRect(220, 0, 100, 280);
+  for (const y of [9, 152]) {
+    g.fillStyle = '#35424a'; g.fillRect(228, y, 83, 116);
+    g.fillStyle = '#202633'; g.fillRect(228, y + 8, 72, 108);
+    g.fillStyle = '#dd985b'; g.fillRect(231, y, 3, 114);
+  }
+  for (let i=0; i<20; i++) {
+    g.fillStyle = ['#dfc697','#932725','#a7a692'][i%3];
+    g.fillRect(233 + (i*13)%62, 14 + (i*27)%98, 8+i%6, 7);
+  }
+  g.fillStyle = '#ffc56f'; g.fillRect(298, 126, 6, 45);
   return texOf(c);
+}
+
+function swingKrustDoors(door) {
+  const positions = [], uv = [], indices = [];
+  function face(x, z, endX, endZ, u, endU) {
+    const i = positions.length / 3;
+    positions.push(x,-1.4,z, endX,-1.4,endZ, endX,1.4,endZ, x,1.4,z);
+    uv.push(u,0, endU,0, endU,1, u,1);
+    indices.push(i,i+1,i+2, i,i+2,i+3);
+  }
+  face(-1.1,0,1.1,0,0,219/320);
+  face(-1.1,0,-1.39,1.02,222/320,1);
+  face(1.39,1.02,1.1,0,1,222/320);
+  const g = door.geometry;
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  door.material.side = THREE.DoubleSide;
 }
 
 function* buildKrust() {
@@ -341,6 +386,7 @@ function* buildKrust() {
   F.box(0, 2.82, 0.06, 2.35, 0.1, 0.08, '#b98a90');                              // lintel of the shutter box
   // shutter and, at night, the doorway behind it
   const door = F.quad(yield* P(krustDoorway), 0, 0, 0.1, 2.2, 2.8, { basic: true, name: 'doorway' }), shut = F.quad(yield* P(krustShutter), 0, 0, 0.13, 2.2, 2.8, { offset: 1, name: 'shutter' });
+  swingKrustDoors(door);
   F.box(-1.12, 0, 0.14, 0.06, 2.8, 0.1, '#243a2c'); F.box(1.12, 0, 0.14, 0.06, 2.8, 0.1, '#243a2c');
   // Keep the frame visible on all sides of the plate.
   F.box(0, 3.18, 0.1, 1.48, 1.48, 0.05, '#c9c9c9');

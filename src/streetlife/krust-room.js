@@ -106,7 +106,7 @@ export function createKrustRoom(spec, drunk, sfx) {
   mesh(new PlaneGeometry(5.6, 9.6), { map: spill, transparent: true, depthWrite: false }, 0, 0.003, 0).rotation.x = -PI / 2;
   for (const s of [-1, 1]) {
     box(s * 2.88, 1.8, 0, 0.16, 3.6, 9.8, '#791821');
-    box(0, 1.8, s * 4.88, 7.3, 3.6, 0.16, s > 0 ? '#6b7764' : '#541b20');
+    if (s < 0) box(0, 1.8, -4.88, 7.3, 3.6, .16, '#541b20');
     for (let i = 0; i < 48; i++) box(s * 2.76, 0.56, (i - 23.5) * 0.2, 0.08, 1.12, 0.194, i % 3 ? '#482421' : '#562924');
     for (const y of [0.09, 1.15, 3.28]) box(s * 2.7, y, 0, 0.14, 0.1, 9.6, ink);
     box(s * 2.68, 3.2, 0, 0.06, 0.025, 9.6, '#ff5931');
@@ -117,18 +117,76 @@ export function createKrustRoom(spec, drunk, sfx) {
       box(s * 1.42, 2.65, z, 0.34, 0.05, 0.34, '#ffb756');
       box(s * 1.42, 2.58, z, 0.12, 0.12, 0.12, '#fff0b2');
     }
-    if (s < 0) continue;
   }
   box(0, 3.68, 0, 7.3, 0.16, 9.8, '#806b58');
   for (const z of [-3.65, -0.7, 2.72]) box(0, 3.47, z, 7.2, 0.25, 0.22, ink);
-  // Entrance, lit exit sign and jambs.
-  box(0, 1.26, 4.73, 2.12, 2.52, 0.12, ink);
+  // Leave the street end of the room open. The folded glass doors and the
+  // short stretch of Via Dante share the fittings batch, with no city render.
+  box(0, 3.16, 4.88, 7.3, .88, .16, '#6b7764');
+  box(0, 2.66, 4.8, 2.3, .16, .32, ink);
+  box(0, .01, 4.89, 2.2, .04, .36, '#b48763');
   for (const s of [-1, 1]) {
-    box(0.5 * s, 1.28, 4.65, 0.94, 2.42, 0.06, '#582d25');
-    box(0.5 * s, 1.66, 4.61, 0.72, 1.18, 0.04, '#202332');
-    box(0.15 * s, 1.1, 4.56, 0.045, 0.45, 0.07, brass);
+    box(s*2.37, 1.36, 4.88, 2.56, 2.72, .16, '#6b7764');
+    box(s*1.08, 1.31, 4.81, .12, 2.62, .44, ink);
+    const x = s*1.08;
+    box(x, 1.3, 5.47, .055, 2.56, 1.06, ink);
+    for (const y of [.61, 1.94]) box(x*.96, y, 5.47, .03, 1.04, .9, '#344351');
+    box(x*.91, 1.13, 5.88, .06, .43, .05, brass);
+    for (let i=0; i<12; i++)
+      box(x*.93, 1.56 + (i*7%11)*.07, 5.12 + (i*3%10)*.074, .018, .08, .11,
+        ['#b84235','#efe4ba','#7294aa'][i%3]);
   }
-  panel(0, 2.8, 4.7, 1, 0.34, PI, (g, w, h) => {
+  // A kerb, lane markings and lit shopfronts give parallax through the exit.
+  box(0, -.13, 6.36, 16, .24, 3, '#a18170');
+  box(0, -.23, 12, 27, .15, 8.4, '#393440');
+  box(0, -.1, 15.78, 26, .2, 2.35, '#857266');
+  for (let i=-2; i<=2; i++) {
+    box(i*4, -.146, 11.1, 2.15, .01, .11, '#c6ad87');
+    const x = i*4.6+.18;
+    box(x, 5, 16.95, 4.6, 10, .5, i%2 ? '#694538' : '#90634a');
+    box(x, 1.68, 16.62, 3.82, 3.36, .19, '#251c28');
+    box(x, 1.39, 16.5, 3.38, 2.58, .06, i%2 ? '#35252d' : '#a96332');
+    if (!i) {
+      for (const y of [.55, 1.1, 1.65]) {
+        box(x, y, 16.42, 3.36, .07, .09, ink);
+        for (let j=-4; j<=4; j++) {
+          const h = .18 + ((j+4)%3)*.07;
+          box(x+j*.33, y+h/2, 16.4, .16, h, .08, j%2 ? '#582421' : '#e3ae58');
+        }
+      }
+      box(x, 2.54, 16.45, 3.28, .09, .08, '#ffe598');
+    }
+    box(x, 3.44, 16.32, 4, .2, .72, '#ad5131');
+    box(x, 3.32, 16.23, 3.43, .055, .09, '#ffcd80');
+    for (const s of [-1,1]) {
+      box(x+s*.97, 1.4, 16.4, .1, 2.8, .1, ink);
+      box(x+s*1.16, 5.61, 16.61, 1.26, 2.27, .2, i*s===1 ? '#ffc779' : '#27212b');
+    }
+    box(x, 4.46, 16.18, 4.18, .18, 1.18, '#bc9071');
+  }
+  // A parked red city car across the road, away from the exit path.
+  box(1.48, .43, 13.28, 3.53, .61, 1.62, '#aa2724');
+  box(1.54, .98, 13.28, 2.24, .57, 1.45, '#29354a');
+  box(1.56, 1.3, 13.28, 2.29, .09, 1.5, '#de4732');
+  box(1.66, .98, 12.54, .09, .58, .08, ink);
+  box(-.21, .51, 12.45, .18, .14, .05, '#ffd692');
+  // Only the near side is visible through the doorway.
+  for (const x of [.42, 2.63]) {
+    for (const [r, z, color] of [[.34, 12.44, ink], [.17, 12.43, '#958780']]) {
+      tint.set(color);
+      for (let i=0; i<10; i++) {
+        const a = i*PI/5, b = a + PI/5;
+        positions.push(x,.18,z, x+r*Math.cos(b),.18+r*Math.sin(b),z, x+r*Math.cos(a),.18+r*Math.sin(a),z);
+        for (let k=0; k<3; k++) colors.push(tint.r,tint.g,tint.b);
+      }
+    }
+  }
+  for (const x of [-1.67, 3.7]) {
+    box(x, 1.87, 7.45, .09, 3.74, .09, ink);
+    box(x, 3.85, 7.45, .32, .43, .32, '#fff0ad');
+    box(x, 4.1, 7.45, .45, .09, .45, ink);
+  }
+  panel(0, 2.96, 4.61, 1, 0.34, PI, (g, w, h) => {
     g.fillStyle = '#17684a';
     g.fillRect(0, 0, w, h);
     print(g, 'USCITA', 106, 128, '#ecffdd');
