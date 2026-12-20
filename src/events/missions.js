@@ -624,7 +624,7 @@ function build(env) {
   let pubs = null;   // the pubs and their night errands (src/streetlife/pubs.js), made below once X exists
   const pins = [];   // live map pins that jobs add and remove (X.pins)
   const events = () => [...slots.filter(s => !s.street).map(s => ({ id: s.id, kind: s.kind, name: s.kind === 'race' ? T(s.def.name, s.def.en) : s.name, ...(s.title ? { title: s.title } : {}), x: s.x, z: s.z, ...(s.night ? { night: true } : {}), ...(s.day ? { day: true } : {}), ...(JOBS.has(s.kind) ? { call: true } : {}) })),   // call: a job that comes as a call (no pin on the map, no Vai)
-    ...(pubs ? pubs.slots.filter(s => s.hours).map(s => ({ id: s.id, kind: 'pub', name: s.name, x: s.x, z: s.z, night: true })) : []),
+    ...(pubs ? pubs.slots.filter(s => s.hours).map(s => ({ id: s.id, kind: 'pub', name: s.name, x: s.x, z: s.z, night: true, hours: s.hours })) : []),
     ...pins.map(p => ({ ...p }))];   // pins: places that move and are only on the map (the Festino carro, src/jobs/job-festino.js), plain: no mission behind them
   // the Missioni screen (src/ui/ui.js): done / tried / best pay of one event by id, and ready(id) so the caller is there at once (an event just left or finished waits out a cooldown)
   const status = id => {

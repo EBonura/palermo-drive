@@ -1,3 +1,5 @@
+import { inNightHours, NIGHT_HOURS } from '../core/night-hours.js';
+import { untilHour, DAY_MS } from '../core/world-hour.js';
 import { fullscreen, canFull, isFull } from './swipe-full.js';
 // Title screen, main menu, options, credits, the big map (start picker: map and list; in the game the minimap opens it) and the in-game side menu. Owned by the game-shell work.
 // game.state: 'title' | 'play' | 'pause'; call game.start(), game.pause(), game.resume(). 'pause' is the side menu: the simulation is stopped, the
@@ -871,7 +873,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
       game.finishTravel?.();
       leaveTitleCam(); game.titleCam = null;
       if (fromTitle) game.start(); else game.resume();
-      if (how.hour != null) { if (fromTitle) await garageFrames(2); dispatchEvent(new CustomEvent('pd-time-hour', { detail: how.hour })); }   // from the title the clock first goes to the start time (src/environment/daynight.js), so the skip comes after it
+      if (how.hour != null && !clockLocked()) { if (fromTitle) await garageFrames(2); dispatchEvent(new CustomEvent('pd-time-hour', { detail: how.hour })); }   // from the title the clock first goes to the start time (src/environment/daynight.js), so the skip comes after it
       stack = []; go(null);
       if (how.ask) showArrival(how.ask);
       await settle();
@@ -1354,7 +1356,9 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
   // ---- options ----
   let applyTimer = 0;
   const scheduleApply = () => { clearTimeout(applyTimer); applyTimer = setTimeout(() => applySettings(), 220); };
+  function clockLocked() { return !!net?.isOnline?.(); }
   function setOpt(key, value, immediate = true) {
+    if ((key === 'timeNow' || key === 'timeSpeed' || key === 'timeStart') && clockLocked()) return;
     if (key === 'lang') { lang = value; setLang(value); applyLang(); garageUI.applyLang(); }   // setLang: <html lang> and the 'pd-lang' event, for everything outside this file
     else if (key === 'musicVolume' || key === 'radio' || key === 'radioStation') { st[key] = value; dispatchEvent(new Event('pd-music-setting')); if (key === 'radioStation') syncRadio(); } // src/audio/radio.js listens; the line under the station switch follows the choice at once
     else {
@@ -1374,10 +1378,45 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     save(); syncOptions();
   }
   // the Options tabs: one panel shown at a time, the last one chosen kept for the session
+  const timePane = screens.options.querySelector('.pd-tabp[data-tab=time]');
+  const clockCard = h('div', 'pd-world-clock');
+  clockCard.innerHTML = `<div><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><strong></strong><time></time></div>
+    <p></p><button type="button" data-nav></button>`;
+  timePane.prepend(clockCard);
+  const clockLabel = clockCard.querySelector('time');
+  const modeLink = clockCard.querySelector('button');
+  modeLink.addEventListener('click', () => {
+    setOptTab('more');
+    const off = netBtns.find(b => b.dataset.net === 'off');
+    off.focus({ preventScroll: true });
+    off.scrollIntoView({ block: 'center' });
+  });
+  function updateClockLabel() {
+    const m = Math.floor((game.time?.hour ?? 0) * 60) % 1440;
+    const label = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    if (clockLabel.textContent !== label) clockLabel.textContent = label;
+  }
+  function syncClockPanel() {
+    const locked = clockLocked(), it = lang === 'it';
+    timePane.classList.toggle('clock-locked', locked);
+    if (!locked) return;
+    const mins = DAY_MS / 60000;
+    clockCard.querySelector('strong').textContent = it ? 'Online · Ora condivisa' : 'Online · Shared time';
+    clockCard.querySelector('p').textContent = it
+      ? `Online non puoi cambiare l’ora o la velocità del tempo. Un giorno dura ${mins} minuti per tutti.`
+      : `You can’t change the time or its speed online. A day lasts ${mins} minutes for everyone.`;
+    modeLink.textContent = it ? 'Avutru → Online / Offline' : 'More → Online / Offline';
+    updateClockLabel();
+  }
+  addEventListener('pd-net-changed', () => {
+    if (game.time) st.timeNow = Math.round(game.time.hour * 2) / 2 % 24;
+    syncOptions();
+  });
   let optTab = 'audio';
   function setOptTab(t) {
     const at = k => OPT_TABS.findIndex(x => x[0] === k), dir = Math.sign(at(t) - at(optTab));
     optTab = t;
+    if (t === 'time') syncClockPanel();
     for (const b of screens.options.querySelectorAll('.pd-otab')) b.setAttribute('aria-selected', String(b.dataset.tab === t));
     for (const p of screens.options.querySelectorAll('.pd-tabp')) p.classList.toggle('on', p.dataset.tab === t);
     if (dir) slideIn(screens.options.querySelectorAll('.pd-tabp.on'), 36 * dir);
@@ -1386,6 +1425,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
   setOptTab(optTab);
   const optValue = o => o.key === 'lang' ? lang : st[o.key];
   function syncOptions() {
+    syncClockPanel();
     for (const o of OPTS) {
       const row = screens.options.querySelector(`[data-opt="${o.key}"]`), v = optValue(o);
       if (o.type === 'seg') for (const b of ui.querySelectorAll(`[data-opt="${o.key}"] .pd-segb`)) b.setAttribute('aria-pressed', String(String(b.dataset.v) === String(v)));   // ui, not just the options screen: the language is in the menu too
@@ -1460,6 +1500,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     // (the slider is touch-action: pan-y), so it scrolls the options list instead of moving the slider. A tap still sets the value.
     let drag = false, id = -1, x0 = 0, y0 = 0, moved = false;
     sl.addEventListener('pointerdown', e => {
+      if (o.key === 'timeNow' && clockLocked()) return;
       sl.focus({ preventScroll: true });
       if (e.pointerType !== 'touch') { drag = true; sl.setPointerCapture(e.pointerId); if (live) livePeek(row, true); fromEvent(e); e.preventDefault(); return; }
       id = e.pointerId; x0 = e.clientX; y0 = e.clientY; moved = false;
@@ -1480,6 +1521,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
   }
   function stepSlider(el, dir) {
     const row = el.closest('[data-opt]'), o = OPTS.find(x => x.key === row.dataset.opt);
+    if (o.key === 'timeNow' && clockLocked()) return;
     const p = clamp(Math.round(((o.pos ? o.pos(st[o.key]) : st[o.key]) + dir * o.step) / o.step) * o.step, o.min, o.max);
     setOpt(o.key, +(o.val ? o.val(p) : p).toFixed(4), false);
     if (LIVE.includes(o.key)) { livePeek(row, true); liveT = setTimeout(() => livePeek(row, false), 800); }
@@ -1527,7 +1569,14 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
   const NIGHT_HOUR = 22.5, DAY_HOUR = 12;   // where "skip to night / day" puts the clock (src/environment/daynight.js START_HOURS.night is 22.5)
   const jScreen = screens.missions, jCard = jScreen.querySelector('.pd-j'), jGrid = jScreen.querySelector('.pd-jgrid'), jList = jScreen.querySelector('.pd-jlist'), msAsk = jScreen.querySelector('.pd-msask');
   let jCat = null, jGoals = [], askFor = null, jDealt = false;
-  const nightNow = () => !!game.time?.isNight;
+  const wrongTime = e => e.night ? !inNightHours(game.time?.hour, e.hours) : !!e.day && inNightHours(game.time?.hour);
+  function timeNotice(e) {
+    const target = e.hours?.[0] ?? NIGHT_HOURS[e.night ? 0 : 1];
+    const start = String(target).padStart(2, '0') + ':00';
+    const left = untilHour(game.time.hour, target);
+    return lang === 'it' ? `Online non puoi cambiare l’ora. Inizia alle ${start} (tra ${left}).`
+      : `You can’t change time online. Starts at ${start} (in ${left}).`;
+  }
   function nearestQ(x, z) { let q = '', bd = Infinity; for (const c of QX) { const d = (c.x - x) * (c.x - x) + (c.z - z) * (c.z - z); if (d < bd) { bd = d; q = c.name; } } return q; }
   // the mission an "Amunì" starts: one not yet done if there is one, the nearest to the lapa
   function missionFor(goal) {
@@ -1593,15 +1642,15 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     const p = goals.places(x)[0]; if (p) askGo({ goal: id, name: x.name[lang === 'it' ? 0 : 1], x: p[0], z: p[1], night: x.go.night, day: x.go.day });
   }
   // Vai: straight there, unless a mission is running (the same warning as "Back to menu") or the mission only exists at the other time of day, which is offered as a clock skip.
-  function askGo(e) {
-    const want = e.night ? true : e.day ? false : null, skip = want !== null && want !== nightNow(), drop = game.state === 'pause' && !!missions?.busy?.();
-    if (!skip && !drop) return goMission(e);
+  function askGo(e, refresh = false) {
+    const want = e.night, skip = wrongTime(e), locked = clockLocked(), drop = game.state === 'pause' && !!missions?.busy?.();
+    if (!skip && !drop && !refresh) return goMission(e);
     const i = lang === 'it' ? 0 : 1, msg = k => `<div class="pd-msq"><span class="pd-l1">${esc(S[k][i])}</span></div>`;
     const btn = (a, k, cls = '') => `<button class="pd-btn sm ${cls}" data-nav data-ask="${a}" type="button"><span class="pd-in"><span class="pd-l1">${esc(S[k][i])}</span></span></button>`;
-    askFor = { e, hour: skip ? (want ? NIGHT_HOUR : DAY_HOUR) : undefined };
+    askFor = { e, locked, skip, hour: skip && !locked ? (want ? NIGHT_HOUR : DAY_HOUR) : undefined };
     msAsk.innerHTML = `<div class="pd-msinfo"><div class="pd-msmain"><div class="pd-jname">${esc(e.title || e.name)}</div><div class="pd-msm"><span>${esc(nearestQ(e.x, e.z))}</span></div></div></div>`
-      + (skip ? msg(want ? 'mOnlyNight' : 'mOnlyDay') : '') + (drop ? msg('quitBusy') : '')
-      + (skip ? btn('skip', want ? 'mSkipNight' : 'mSkipDay', 'drive') + btn('asis', 'mGoAnyway') : btn('asis', 'mGo', 'drive')) + btn('cancel', 'back');
+      + (skip && locked ? `<div class="pd-msq pd-wait">${esc(timeNotice(e))}</div>` : skip ? msg(want ? 'mOnlyNight' : 'mOnlyDay') : '') + (drop ? msg('quitBusy') : '')
+      + (skip && locked ? btn('asis', 'mGoAnyway', 'drive') : skip ? btn('skip', want ? 'mSkipNight' : 'mSkipDay', 'drive') + btn('asis', 'mGoAnyway') : btn('asis', 'mGo', 'drive')) + btn('cancel', 'back');
     jCard.classList.add('asking'); slideIn(msAsk.children, 0, 24, 40);
     msAsk.querySelector('[data-ask]')?.focus({ preventScroll: true });
   }
@@ -1616,9 +1665,13 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     if (a === 'cancel') return void closeAsk();
     goMission(f.e, a === 'skip' ? f.hour : undefined);
   }
-  function goMission(e, hour) { startAt(e.x, e.z, { id: e.id, hour }); }
+  function goMission(e, hour) {
+    // Travelling to a closed event is fine. Arming it early is not.
+    if (clockLocked() && wrongTime(e)) return startAt(e.x, e.z);
+    startAt(e.x, e.z, { id: e.id, hour });
+  }
   // Arriving at a mission from the big map: the lapa stands beside its caller and a big card in the look of the game over card asks: kicker (MISSIONE · the quartiere), the mission's name, what
-  // to do in one sentence, COMINCIA MISSIONE or NO MI SIDDIA. Start moves the clock first when the mission only exists at the other time of day (the pink button then says so). Not now, or Escape / B,
+  // to do in one sentence, COMINCIA MISSIONE or NO MI SIDDIA. Offline, start moves the clock first when the mission only exists at the other time of day (the pink button then says so). Not now, or Escape / B,
   // or the lapa put more than 25 m away (the R key, a swap) leaves it. Enter and A start. The lapa is held still while the card is up (vehicle.holdSim): the card covers the road, so there is no driving
   // away to answer. The card's look is the .sea-* classes of src/environment/sea.js (the game over card) plus .pd-mc-* in ui.css. It is hidden under the side menu and comes back when the game does.
   const askEl = h('div', 'pd-mcard', null, { role: 'dialog' });
@@ -1626,12 +1679,16 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
   for (const ev of ['touchstart', 'touchend']) askEl.addEventListener(ev, e => e.stopPropagation(), { passive: true });
   let arrived = null;   // { e, hour, x, z } while the card asks
   function showArrival(e) {
-    const i = lang === 'it' ? 0 : 1, wrong = (e.night ? true : e.day ? false : null) === !nightNow(), car = vehicle.car;
+    const i = lang === 'it' ? 0 : 1, wrong = wrongTime(e), locked = clockLocked(), car = vehicle.car;
     const desc = missions?.describe?.(e.id), go = wrong ? S[e.night ? 'mSkipNight' : 'mSkipDay'] : S.mStart;
     askEl.innerHTML = `<div class="sea-card pd-mc"><p class="sea-sub pd-mc-k">${esc(S.mKick[i])} \u00b7 ${esc(nearestQ(e.x, e.z))}</p>
       <h2 class="pd-mc-h${(e.title || e.name).length > 24 ? ' long' : ''}">${esc(e.title || e.name)}</h2>${desc ? `<p class="sea-it pd-mc-d">${esc(desc[i])}</p>` : ''}${wrong ? `<p class="pd-mc-w">${esc(S[e.night ? 'mOnlyNight' : 'mOnlyDay'][i])}</p>` : ''}
       <div class="sea-btns"><button type="button" class="sea-btn main" data-a="go"><span><i class="pdk" data-k="A"></i> ${esc(go[i])}</span></button><button type="button" class="sea-btn" data-a="stay"><span><i class="pdk" data-k="B"></i> ${esc(S.mNotNow[i])}</span></button></div></div>`;
-    arrived = { e, hour: wrong ? (e.night ? NIGHT_HOUR : DAY_HOUR) : undefined, x: car.x, z: car.z };
+    if (locked && wrong) {
+      askEl.querySelector('.pd-mc-w').textContent = timeNotice(e);
+      askEl.querySelector('[data-a=go]').remove();
+    }
+    arrived = { e, locked, wrong, hour: wrong && !locked ? (e.night ? NIGHT_HOUR : DAY_HOUR) : undefined, x: car.x, z: car.z };
     vehicle.holdSim?.(true);
     syncAsk();
   }
@@ -1640,7 +1697,8 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     const a = arrived; if (!a) return;
     arrived = null; askEl.classList.remove('on'); vehicle.holdSim?.(false);
     if (!yes) return;
-    if (a.hour != null) dispatchEvent(new CustomEvent('pd-time-hour', { detail: a.hour }));
+    if (clockLocked() && wrongTime(a.e)) return;
+    if (a.hour != null && !clockLocked()) dispatchEvent(new CustomEvent('pd-time-hour', { detail: a.hour }));
     missions?.ready?.(a.e.id);
   }
   askEl.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { b.blur(); answerArrival(b.dataset.a === 'go'); } });
@@ -1816,7 +1874,23 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
 
   // ---- loop: state sync, gamepad, credits scroll ----
   let lastT = now(), lastState = '', nextLivCheck = 0;
+  let nextClockTick = 0;
   function tick(t) {
+    if (t >= nextClockTick && (arrived || askFor || (cur === 'options' && optTab === 'time'))) {
+      nextClockTick = t + 400;
+      const locked = clockLocked();
+      if (locked && cur === 'options' && optTab === 'time') updateClockLabel();
+      if (arrived) {
+        if (arrived.locked !== locked || wrongTime(arrived.e) !== arrived.wrong) showArrival(arrived.e);
+        else if (locked && arrived.wrong) askEl.querySelector('.pd-mc-w').textContent = timeNotice(arrived.e);
+      }
+      if (askFor) {
+        // Never start travelling just because the clock ticked past the opening.
+        if (askFor.locked !== locked || askFor.skip !== wrongTime(askFor.e)) {
+          askGo(askFor.e, true);
+        } else if (locked && askFor.skip) msAsk.querySelector('.pd-wait').textContent = timeNotice(askFor.e);
+      }
+    }
     const dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
     if (game.state !== lastState) { lastState = game.state; syncState(); kickBars(); }
     if (arrived && game.state === 'play' && Math.hypot(vehicle.car.x - arrived.x, vehicle.car.z - arrived.z) > 25) answerArrival(false);   // put elsewhere (R, a swap): that is an answer too

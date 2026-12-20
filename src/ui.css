@@ -1298,3 +1298,14 @@ html:has(.sf-root:not([hidden])) #foot-hint, html:not(.pd-foot) #foot-hint { dis
   #pd-ui[data-st=pause] .pd-s-options .pd-quick .pd-qbtn {padding-inline:6px;min-width:0;flex-shrink:1}
 }
 html:not(.touch) .pd-row[data-opt="touchControls"] { display: none; }
+
+/* Shared time occupies the offline clock controls' space. */
+.pd-world-clock, .pd-s-options .pd-tabp.clock-locked .pd-row:is([data-opt=timeNow],[data-opt=timeSpeed]) { display:none; }
+.clock-locked .pd-world-clock { display:block; max-width:640px; margin:6px 0; padding:clamp(12px,3vh,24px); border-radius:16px; border:1px solid #ffffff32; background:#311d2aab; font:600 clamp(17px,4.5vh,25px)/1.18 var(--pd-cond); }
+.pd-world-clock > div { display:flex; align-items:center; gap:8px; color:#ff9cc6; }
+.pd-world-clock time { margin-left:auto; font-size:1.4em; color:#76ebc5; font-variant-numeric:tabular-nums; }
+.pd-world-clock p { margin:10px 0 16px; }
+#pd-ui .pd-world-clock button { border:0; cursor:pointer; font:700 clamp(16px,4.2vh,22px)/1 var(--pd-cond); padding:8px 16px; min-height:42px; width:auto; background:#fa91ba; color:#28111e; border-radius:28px; }
+
+#pd-ui .pd-world-clock button:is(:focus-visible,:hover) { outline:2px solid white; outline-offset:2px; }
+#pd-ui .pd-mcard .pd-mc-w { font-size:clamp(15px,3.6vh,20px); letter-spacing:.04em; }

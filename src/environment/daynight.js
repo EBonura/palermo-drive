@@ -1,3 +1,6 @@
+import { inNightHours, NIGHT_HOURS } from '../core/night-hours.js';
+import { streetNow } from '../online/street-clock.js';
+import { worldHour, HOUR_MS, DAY_MS } from '../core/world-hour.js';
 // Day/night cycle. Owned by the day/night work.
 //
 //   const dn = createDayNight({ scene, renderer, sun, sky, hemi, camera, game, SUN_DIR, car, vehicle, world });
@@ -12,7 +15,7 @@
 // map (re-baked only while its colours move), the sea shader, street lamps (halo points + ground pools, no real lights), lit
 // windows (a uniform read by the facade shader in buildings.js), the player's headlights and tail lamps, a clock above the street in the map capsule.
 // Settings (game.settings.timeStart 'palermo'|'morning'|'afternoon'|'sunset'|'night', timeSpeed 'off'|'slow'|'normal'|'fast') come from the
-// Options screen; ?time=HH (also 19.5) freezes the clock for screenshots, ?timespeed=MINUTES_PER_DAY lets it run again.
+// Options screen while offline. Online uses the shared street clock. Offline ?time=HH (also 19.5) freezes the clock for screenshots, ?timespeed=MINUTES_PER_DAY lets it run again.
 // The weather (src/environment/weather.js, stepped from here with the hour shown) bends the palette after it is blended: weatherPalette below.
 import { palermoHour } from './palermo-time.js';
 import * as THREE from 'three';
@@ -410,13 +413,14 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   const time = game.time = Object.assign(game.time || {}, { hour, isNight: false, night: 0, dusk: 0, day: 1, sunUp: true, speed: 0 }); // keep the object main.js created: modules may hold it already
 
   function jumpTo(h) {
+    if (game.onlineClock?.()) return;
     hour = ((h % 24) + 24) % 24;
     let d = hour - vis; d = ((d + 36) % 24) - 12; // shortest way round
     jump = { from: vis, delta: d, t: 0 };
     lastEvent = -1;
   }
 
-  addEventListener('pd-time-hour', e => { if (!forced && Number.isFinite(+e.detail)) { awaitingEntry = false; jumpTo(+e.detail); } }); // the Options time slider (src/ui/ui.js)
+  addEventListener('pd-time-hour', e => { if (!forced && !game.onlineClock?.() && Number.isFinite(+e.detail)) { awaitingEntry = false; jumpTo(+e.detail); } }); // the Options time slider (src/ui/ui.js)
   addEventListener('pd-time-set', () => { if (!forced && START_HOURS[st.timeStart] !== undefined) { seenStart = st.timeStart; jumpTo(START_HOURS[st.timeStart]); } });
 
   // ---- the weather (src/environment/weather.js): WX is this frame's mix of states. Its colours are daylight colours: each is scaled to the brightness the hour gives
@@ -966,18 +970,38 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
 
   function update(dt) {
     realNow += dt;
-    // -- settings and state changes
-    if (!forced && st.timeStart !== seenStart) { seenStart = st.timeStart; if (START_HOURS[seenStart] !== undefined) jumpTo(START_HOURS[seenStart]); }
-    if (game.state === 'play' && awaitingEntry && !forced) {
-      awaitingEntry = false;
-      hour = vis = START_HOURS[st.timeStart] ?? palermoHour();
-      jump = null;
+    const shared = !!game.onlineClock?.();
+    if (shared !== time.shared) {
       lastEvent = -1;
+      time.shared = shared;
     }
-    // -- advance (the game clock only runs while playing: pause and the title screen freeze it)
-    const mpd = minutesPerDay();
-    time.speed = mpd > 0 ? 24 / (mpd * 60) : 0;
-    if (game.state === 'play' && time.speed > 0) { hour = (hour + dt * time.speed) % 24; if (!jump) vis = hour; }
+    if (shared) {
+      // Never integrate a peer's local dt or honour a private time override.
+      // A menu can pause this player without pausing the city.
+      time.speed = 1000 / HOUR_MS;
+      const now = streetNow();
+      // Count from evening so midnight never resets an ongoing dancehall.
+      const evening = Math.floor((now - NIGHT_HOURS[0] * HOUR_MS) / DAY_MS);
+      if (evening !== time.evening) lastEvent = -1;
+      time.evening = evening;
+      hour = vis = worldHour(now);
+      jump = null;
+      if (game.state === 'play') awaitingEntry = false;
+    } else {
+      time.evening = null;
+      // -- settings and state changes
+      if (!forced && st.timeStart !== seenStart) { seenStart = st.timeStart; if (START_HOURS[seenStart] !== undefined) jumpTo(START_HOURS[seenStart]); }
+      if (game.state === 'play' && awaitingEntry && !forced) {
+        awaitingEntry = false;
+        hour = vis = START_HOURS[st.timeStart] ?? palermoHour();
+        jump = null;
+        lastEvent = -1;
+      }
+      // -- advance (the game clock only runs while playing: pause and the title screen freeze it)
+      const mpd = minutesPerDay();
+      time.speed = mpd > 0 ? 24 / (mpd * 60) : 0;
+      if (game.state === 'play' && time.speed > 0) { hour = (hour + dt * time.speed) % 24; if (!jump) vis = hour; }
+    }
     if (jump) {
       jump.t = Math.min(1, jump.t + dt / 1.3); const e = jump.t * jump.t * (3 - 2 * jump.t);
       vis = (jump.from + jump.delta * e + 48) % 24;
@@ -1075,7 +1099,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     updateRealLights(dt, lampOn, headOn);
 
     showClock();
-    if (lastEvent < 0 || ((hour - lastEvent + 24) % 24) >= 2 / 60) dispatch();   // every two game minutes
+    if (lastEvent < 0 || ((hour - lastEvent + 24) % 24) >= 2 / 60 || inNightHours(lastEvent) !== inNightHours(hour)) dispatch();   // every two game minutes
     firstFrame = false;
   }
 

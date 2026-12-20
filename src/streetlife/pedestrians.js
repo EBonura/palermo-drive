@@ -1963,7 +1963,7 @@ export function createPedestrians(env) {
         if (held) boardedUntil.set(id,streetTime+2);
         else boardedUntil.delete(id);
       }
-      const hour = ((streetTime/3600)+1)%24;
+      const hour = env.sharedHour?.() ?? ((streetTime/3600)+1)%24;
       streetNight = hour < 6 || hour >= 19;
       streetDensity = todCurve(hour);
       // Keep capacity for walkers in arm's reach when entering a dense
@@ -2984,7 +2984,7 @@ export function createPedestrians(env) {
     if (beachProbe-- <= 0) { beachProbe = 1; const b = beachQ.shift(); if (b && b.alive) seaProbe(b); }
     shadowMat.uniforms.uT.value = lodClock;
     // how many by the sun: nobody before 8 or after 21, the peak from 11 to 17, nobody at night. Without a clock (no day/night work) it is always day
-    const h = sharing ? (streetTime/3600+1)%24 : hourNow, k = (sharing ? streetNight : nightCrowd) ? 0 : (h === null ? 1 : clamp((h - 8.2) / 2.8, 0, 1) * clamp((20.8 - h) / 3.4, 0, 1)) * (sharing ? 1 : 1 - nightK);
+    const h = sharing ? (env.sharedHour?.() ?? (streetTime/3600+1)%24) : hourNow, k = (sharing ? streetNight : nightCrowd) ? 0 : (h === null ? 1 : clamp((h - 8.2) / 2.8, 0, 1) * clamp((20.8 - h) / 3.4, 0, 1)) * (sharing ? 1 : 1 - nightK);
     beachK += (k - beachK) * Math.min(1, 0.7 * dt);
     const R = quality.R, wantW = Math.round(BMAXW * beachK), wantS = Math.round(BMAXS * beachK);
     if (sharing) {

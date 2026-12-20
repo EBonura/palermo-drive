@@ -85,12 +85,16 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY, hoo
   const at = (f, r) => [CX + FX * f + RX * r, CZ + FZ * f + RZ * r];
   const gy = (x, z) => groundY ? groundY(x, z) : 0;
   const stageY = () => gy(...at(STAGE_D, 0));
-  let night = false, hour = 12;
+  let night = false, hour = 12, evening = null;
   let plug = q === 'wait' ? 'wait' : always ? 'on' : 'wait', quality = 1, keep = 1, coming = false, dirty = false, cut = 0, busy = false;   // plug: 'wait' (no sound system yet) or 'on'
   const inNight = h => inNightHours(h);   // src/core/night-hours.js (was 21:00 to 03:00)
   const setHour = h => {
     if (!Number.isFinite(h)) return; hour = ((h % 24) + 24) % 24; const was = night; night = inNight(hour);
-    if (night && !was && !always) { plug = 'wait'; quality = 1; keep = 1; coming = false; dirty = true; }   // a new night: unplugged again
+    // A suspended tab can miss the entire daylight interval.
+    const next = game.time?.evening;
+    const newNight = !was || (next != null && evening !== next);
+    evening = next;
+    if (night && newNight && !always) { plug = 'wait'; quality = 1; keep = 1; coming = false; dirty = true; }   // a new night: unplugged again
   };
   if (game.time) setHour(game.time.hour);
   addEventListener('pd-time', e => setHour(e.detail && e.detail.hour));

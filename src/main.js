@@ -1088,7 +1088,7 @@ const sharedStreets = () => probeStreets || !!streetSession?.sharedStreets();
 const worldEnv = { sharedStreets, streetPeers: () => streetSession?.streetPeers() ?? [], streetRemotes: () => streetSession?.streetRemotes() ?? null, scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D, shout: shouts.shout, world, sea }; // world: the tile streamer, see docs/TILES.md for onTile; sea: isWater and shoreAt (the police stay off the water, src/police/police.js)
 const stadium = createStadium({ ...worldEnv, vehicle });
 const traffic = createTraffic({ ...worldEnv, garageFootprints: GARAGE_FOOTPRINTS, abandonedVehicles, getLastVehiclePose: () => lastVehiclePose });
-const pedestrians = createPedestrians({ ...worldEnv, traffic, props: propsApi });   // props: the sunbeds and umbrellas, which the sunbathers keep off
+const pedestrians = createPedestrians({ ...worldEnv, sharedHour: () => game.time.shared ? game.time.hour : null, traffic, props: propsApi });   // props: the sunbeds and umbrellas, which the sunbathers keep off
 // someone of the street who comes back for one slap of their own (src/sciarra/brawl.js)
 let sfida = null;   // made below, once the game's state exists (src/sciarra/sfida.js)
 const brawl = createBrawl({ scene, camera, car, pedestrians, groundY, shout: shouts.shout, cam: o => vehicle.camFx?.(o) });
@@ -1324,6 +1324,7 @@ if (window.game) window.game.mapPin = mapPin;
 // Multiplayer goes through one relay (src/online/online.js, docs/ONLINE.md), and nothing connects until the player says yes on its name card. ?p2p=off leaves it out: the game then has no multiplayer UI at all.
 const net = (typeof __PD_ONLINE__ === 'undefined' || __PD_ONLINE__) && params.get('p2p') !== 'off' ? (await import('./online/online.js')).createOnline({ ...worldEnv, props: propsApi, sun, pedestrians, parkedPose: () => lastVehiclePose, getOut: () => { if (!onFoot) { car.vx = car.vz = car.vf = 0; setOnFoot(true); } return onFoot; }, footState: () => ({ jump: footJump, lean: shoved()?.lean || brawl.stunned()?.lean || 0 }), slapped: slappedBy, game, vehicle, mapMarkers, getDrunk: () => drunk, missions, traffic, followRoute, sfida }) : {};
 if (net.sharedStreets) streetSession = net;
+game.onlineClock = net.isOnline; // follows the selected mode through reconnects
 if (net.debug) field?.multiplayer?.(() => net.debug.stats, () => net.debug.streetStats);
 const playlog = createPlayLog({ game, car, renderer, perf, getName: () => net.statsName?.() || '', getPlayers: () => net.players?.().length || 0, getMissionId: () => missions.state?.ev?.slot?.id, getShadow: () => renderer.shadowMap.enabled ? sun.shadow.mapSize.x : 0, getGfx: () => 'high' });
 const suca = createSuca({ scene, D, skip: ctx.skip, drivable: DRIVABLE, mapMarkers, world, getVolume: () => game.settings.volume ?? 0.8 });
@@ -1564,7 +1565,7 @@ function frame(now) {
 
   treeWind.value = (treeWind.value + Math.min(dt, 0.1)) % 600;   // the trees sway (src/props/tree-detail.js)
   windLitter.update(game.state === 'pause' ? 0 : dt);   // the litter in the wind (src/environment/wind-litter.js)
-  dayNight.update(dt); // advances the clock (play only) and relights everything; rewrites SUN_DIR
+  dayNight.update(dt); // advances the clock (offline pauses with play) and relights everything; rewrites SUN_DIR
   drawBlend(true);
   const carPos = vehicle.updateVisual(dt);
   cassaroContact(car, vehicle, onFoot);
