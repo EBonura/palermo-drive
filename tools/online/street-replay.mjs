@@ -20,7 +20,8 @@ const spawn=(name,dx,phone)=>player(h,{name,x:x+dx,z,isolated:true,phone,cpu:pho
 const snapshot=p=>p.page.evaluate(()=>{
   const cars={},walkers={}, d=window.__peds,n=window.__p2p;
   for(const v of window.game.traffic.vehicles){
-    if(v.street && !v.dead && !v.fly)cars[v.streetId]=[v.x,v.z,v.name,v.path?.id,v.sampleTime,v.parkingHold?.debt];
+    if(v.street && !v.dead && !v.fly)cars[v.streetId]=[v.x,v.z,v.name,v.path?.id,v.sampleTime,v.parkingHold?.debt,
+      v.parkingHold?.since,v.path?.slots,v.path?.gap,v.v,v.swerve,v.driverOut===true,v.parkingGap];
   }
   for(let i=0;i<d.N.n;i++)if(d.streetIds[i] && d.ST[i]<4)walkers[d.streetIds[i]]=[d.X[i],d.Z[i],d.VAR[i]];
   return {cars,walkers,at:performance.timeOrigin+performance.now(),street:n.streetClock().time,
@@ -46,13 +47,22 @@ function compare(a,b,radius,p95Limit,maxLimit){
     matches:radius===115?matches:undefined};
 }
 try{
-  const A=await spawn('Lina',0,false);
-  await sleep(Math.max(0,startAt+delay-Date.now()));
-  const joined=Date.now()-startAt, B=await spawn('Paolo',6,true);
+  // The first browser can take several seconds to boot. Start the second
+  // independently so --join 0 measures two concurrent loads.
+  const launch=Date.now();
+  let joined;
+  const [A,B]=await Promise.all([
+    spawn('Lina',0,false),
+    (async()=>{
+      if(delay>0)await sleep(Math.max(0,launch+delay-Date.now()));
+      joined=Date.now()-launch;
+      return spawn('Paolo',6,true);
+    })()
+  ]);
   const frames=[];
   // Give the second device time to materialise its first traffic and keep
   // sampling after a failure. One early match can hide a later queue split.
-  const first=Math.max(startAt+delay+11000,Date.now()+4500);
+  const first=Math.max(launch+delay+11000,Date.now()+4500);
   for(let i=0;i<count;i++){
     await sleep(Math.max(0,first+1300*i-Date.now()));
     const [a,b]=await Promise.all([snapshot(A),snapshot(B)]);
@@ -61,7 +71,7 @@ try{
     frames.push({valid,skew,clockError,elapsed:a.street-epoch,cars:compare(a.cars,b.cars,115,3,8),
       walkers:compare(a.walkers,b.walkers,60,1.5,Infinity)});
   }
-  const summary={scene,epoch,joined,count,valid:frames.filter(f=>f.valid).length,relay:h.relay.stats()};
+  const summary={scene,epoch,requestedDelay:delay,joined,count,valid:frames.filter(f=>f.valid).length,relay:h.relay.stats()};
   for(const kind of ['cars','walkers']){
     let seen=0,common=0,over3=0,passed=0;
     for(const f of frames){

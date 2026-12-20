@@ -121,3 +121,21 @@ Check offline and online play separately. Keep an eye on frame time in a queue, 
 - In 18 throttled Chrome drives, the ten blocks present across all three versions took 3.16 ms, 2.46 ms and 2.02 ms on average to unload their props. The middle version had only the visibility change. The last version also released the collision grid in reverse order. Other rendering and loading costs remain separate.
 
 </details>
+
+<details><summary>02:55 UK · Tested on staging</summary>
+
+- Published 924856fa to https://stg.palermo-drive.it/ only. The served version and app.19105e1614.js matched. The live Panda driver, pub crowd, pub controls, stolen vehicle and passing walker checks all passed. The walker gave 79 cm of space.
+- Each of the five links in the morning review opened its expected place in mobile Chrome. The first Maqueda link initially snapped to Discesa dei Giovenchi. The replacement places the player outside the arcade.
+- The traffic experiments with changed priority, crossing prediction or a small reverse sometimes let one pair move but started another queue elsewhere. They remain outside the game. The next traffic check compares a simultaneous start, a 12.5-second delay and a 36-second delay on two clients.
+- Phone testing is still needed. The local benchmark runner pauses between drives under heavy background load.
+
+</details>
+
+<details><summary>03:15 UK · Does the second player have to join late?</summary>
+
+- The local replay now launches both browsers concurrently for a zero-delay test. Previously it waited for the desktop to finish starting. The other trials delay the second launch by 12.5 or 36 seconds. All nine pairs used the same street clock as each other and 924856fa game code.
+- The walkers passed 143 of 144 snapshots. The remaining Krust sample matched all 29 pedestrians and their models but its 95th-percentile distance was 2.30 m. The limit is 1.5 m.
+- Vehicle checks passed in only 11 of 144 snapshots, all at Resuttana with simultaneous launches. The worst gap was 202.2 m. All 584 matched observations over 8 m apart involved a car that had departed from the shared timetable on at least one screen. The route ID always matched. That directs the investigation to queue history.
+- No simulator packets were dropped, malformed or rate limited out of 485 frames. The additional observations are read inside the browser by the local test. No new game packets or production diagnostics were added.
+
+</details>
