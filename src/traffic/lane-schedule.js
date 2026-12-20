@@ -410,6 +410,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
         if(entryGap)pos=entry.pos;
         v=spawn(c.id,c.p.kind,pos.e);
         v.streetId=c.id;
+        if(entryGap && pos.berth)v.swerve=pos.berth;
         active.set(c.id,v);
         if(entryGap && entry.delayed){
           // Start from rest and let normal braking govern the departure.

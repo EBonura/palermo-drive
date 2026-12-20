@@ -118,5 +118,18 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
     v.parkingGap=gap;
     return shift;
   }
-  return {refresh,near,offset};
+  // A streamed departure can first come into view alongside a parked car.
+  // Find the same passing line the driver would have taken on approach.
+  // Keep it on the pose only until lane admission accepts or rewinds it.
+  function approach(probe,pos,players,playerCount) {
+    probe.laneX=pos.x;probe.laneZ=pos.z;
+    probe.laneDx=pos.dx;probe.laneDz=pos.dz;
+    probe.v=pos.v;probe.swerve=0;
+    const shift=offset(probe,pos.e,0,players,playerCount);
+    pos.berth=shift;
+    probe.x=pos.x-pos.dz*shift;
+    probe.z=pos.z+pos.dx*shift;
+    return shift!==0 || probe.parkingGap>.02;
+  }
+  return {refresh,near,offset,approach};
 }

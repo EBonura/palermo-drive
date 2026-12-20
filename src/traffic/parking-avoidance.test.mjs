@@ -123,3 +123,20 @@ function alley(hz, hide=false) {
 }
 assert.ok(Math.abs(alley(60)-alley(20,true))<.001);
 console.log('PASS hard stop, no clipping, resume when cleared, retire out of sight and rejoin next departure');
+
+// A joining client streams a car halfway past a parked delivery van.
+// It must begin on the clear line and restore the centre on a later probe.
+abandoned.length=0;cars.length=0;current=null;planner.refresh(true,[]);
+const probe={ty:{L:4,W:1.8}};
+const pose={x:10,z:0,dx:1,dz:0,e:lane,v:10};
+cars.push(auto(10,1));
+assert.equal(planner.approach(probe,pose,[],0),true);
+assert.equal(probe.x,10);
+assert.equal(probe.z,pose.berth);
+assert.ok(probe.z<-.8);
+pose.e={...lane,w:2.5,ow:true};cars[0]=auto(10,0);
+assert.equal(planner.approach(probe,pose,[],0),false);
+cars.length=0;
+assert.equal(planner.approach(probe,pose,[],0),true);
+assert.equal(probe.z,0);
+assert.equal(pose.berth,0);

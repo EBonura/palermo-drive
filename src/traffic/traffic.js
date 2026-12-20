@@ -623,8 +623,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     detail:{x:v.x,z:v.z,h:v.h,t:v.dwell,streetId:v.streetId,arrivalMs}
   })),v=>inView(v.x,baseY(v),v.z,v.ty.L*.6+2),(id,kind,pos)=>{
     const p=entryProbe;
-    p.x=pos.x;p.z=pos.z;p.h=Math.atan2(pos.dx,pos.dz);
+    p.h=Math.atan2(pos.dx,pos.dz);
     p.route[0]=pos.e;p.ty=TYPES[sharedModel(id,kind)];
+    if(!avoidance.approach(p,pos,obstacles,obstacleCount))return 1;
     return entryClearance(p,vs,baseY);
   });
   function chooseType(e, u) {
