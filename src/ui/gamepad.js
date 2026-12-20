@@ -2,7 +2,7 @@ import { menuPad } from './menu-feedback.js';
 // A game controller, everywhere: driving, the menus, the map picker, the Garage, the list of players and the talk wheel (Gamepad API, standard mapping).
 //   setupGamepad({ game })   called once, after setupUI (src/main.js)
 // The pad does not have a second set of controls: it presses the keys of the keyboard (a KeyboardEvent on the window), so that every screen that
-// answers a key answers the pad too, and a new key later reaches the pad for free. Held keys (gas, steering, handbrake, horn, nitro, fly) are held as
+// answers a key answers the pad too, and a new key later reaches the pad for free. The left stick feeds physics directly so a small correction stays small. Held keys (gas, handbrake, horn, nitro, fly) are held as
 // long as the button is. The few screens that are not driven by keys (the list of players, the talk wheel, the name card) get a small mover here.
 //
 // Driving                          Menus and screens                    Talk wheel / list / cards
@@ -10,6 +10,7 @@ import { menuPad } from './menu-feedback.js';
 //   RT gas        LT brake, reverse A  confirm      B  back              A confirm, B back
 //   A nitro       and handbrake     Start  close the menu                offer card: A accept, B refuse
 //   B horn        Y camera          Y  map or list (the picker)          X / D-pad down accept / refuse a call or a tape          arrival card: A yes, B no
+//   In flight: LB climb, LT descend, B air brake (takes priority over a drink invitation).
 //   On foot: LS walk, RS look, RT run, A jump, LB steal, RB get in, B call ride.
 //   X answers or joins. LT is the only slap button, including inside the join ring.
 //   LB fly, RB exit   Select big map    X  events on the map
@@ -79,20 +80,21 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
   function currentPad() {
     const slots = navigator.getGamepads?.();
     if (!slots) return null;
-    let first = null;
+    let first = null, steering = null;
     for (const gp of slots) {
       if (!gp?.connected) continue;
       first ||= gp;
+      if (Math.abs(gp.axes[0]) > .12) steering ||= gp;
       if (gp.buttons.some(b => b.pressed) || gp.axes.some(a => Math.abs(a) > 0.5)) return gp;
     }
-    return first;
+    return steering || first;
   }
   let nextProbe = 0, activeId;
   let seen = false;
   addEventListener('gamepadconnected', e => { nextProbe = 0; seen = true; root.classList.add('pd-gp-seen'); say('on', e.gamepad); });
   addEventListener('gamepaddisconnected', e => {
     say('off', e.gamepad);
-    const was = padMode; releaseAll(); if (!currentPad()) setPadMode(false);
+    const was = padMode; releaseInput(); if (!currentPad()) setPadMode(false);
     if (was && context() === 'drive') tap('KeyP');   // the car does not drive on by itself: the menu opens, as a console does
   });
 
@@ -101,14 +103,23 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
   function setPadMode(on) { if (on === padMode) return; padMode = on; root.classList.toggle('pd-gp', on); dispatchEvent(new Event('pd-padmode')); }
   addEventListener('pointerdown', () => setPadMode(false), true);
   addEventListener('keydown', e => { if (e.isTrusted) setPadMode(false); }, true);   // a real key, not one the pad presses: back to the keyboard's own signs
-  addEventListener('blur', releaseAll);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+  let blurred = false;
+  function releaseInput() {
+    if (car) car.padSteer = car.footStick = car.footFwd = 0;
+    releaseAll();
+    airBraking = false;
+    wasMode = '';
+  }
+  addEventListener('blur', () => { blurred = true; releaseInput(); });
+  addEventListener('focus', () => { blurred = false; });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseInput(); });
 
   // ---- what the pad is talking to right now ----
   const wheelEl = () => { for (const s of document.querySelectorAll('svg[role=menu]')) { const w = s.closest('.pd-p2p'); if (w && w.style.display === 'block') return s; } return null; };
-  let ctxAt = -1, ctxVal = 'menu';
+  let ctxAt = -Infinity, ctxVal = 'menu', ctxState;
   function context(t = performance.now()) {
-    if (t - ctxAt < 90) return ctxVal;
+    if (game.state === ctxState && t - ctxAt < 90) return ctxVal;
+    ctxState = game.state;
     ctxAt = t;
     ctxVal = document.querySelector('[aria-modal="true"]') ? 'dialog'
       : game.state !== 'play' && document.querySelector('.pd-online-bar') ? 'offer'
@@ -155,6 +166,7 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
     if (!r.on) { r.on = true; r.t0 = r.t1 = t; fn(); } else if (t - r.t0 > 380 && t - r.t1 > 120) { r.t1 = t; fn(); }
   }
   let lastCtx = '', lastT = 0, eatA = false, eatB = false, eatLB = false, wasMode = '';
+  let airBraking = false, menuSteer = false;
   const held = {};   // a button with two uses: let go soon and it is the first, kept down it is the second
   function shortLong(k, on, t, short, long) {
     const h = held[k];
@@ -165,7 +177,8 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
   function frame(t) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, Math.max(0, (t - lastT) / 1000)); lastT = t;
-    if (car) car.footStick = car.footFwd = 0;   // on foot the left stick turns in proportion and pushes forward in proportion (walk or jog, src/main.js); set again below only while walking
+    if (car) car.padSteer = car.footStick = car.footFwd = 0;
+    if (blurred || document.hidden) return;
     // The connection event wakes the very next frame. Also probe at
     // 10 Hz while empty for controllers exposed without an event.
     if (t < nextProbe) return;
@@ -174,7 +187,7 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
     nextProbe = 0;
     const b = i => !!gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.4);
     const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
-    if (gp.buttons.some(x => x && (x.pressed || x.value > 0.4)) || gp.axes.some(v => Math.abs(v) > 0.5)) {
+    if (Math.abs(ax) > .18 || gp.buttons.some(x => x && (x.pressed || x.value > 0.4)) || gp.axes.some(v => Math.abs(v) > 0.5)) {
       if (!seen) { seen = true; root.classList.add('pd-gp-seen'); }
       if (activeId !== gp.id) { activeId = gp.id; root.dataset.pad = padFamily(gp.id); dispatchEvent(new Event('pd-padfamily')); }
       menuPad(gp.index);
@@ -184,7 +197,11 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
     // closing the result with A cannot also jump back on the street.
     const c = game.spisaUI?.isOpen() ? 'spisa' : game.state === 'play' && game.inSfida?.() ? 'fight' : context(t);
     cur.classList.toggle('on', c === 'map' && padMode);
-    if (c !== 'drive') wasMode = '';
+    if (c !== 'drive') {
+      airBraking = false;
+      wasMode = '';
+      menuSteer = Math.abs(ax) > .12;
+    } else if (Math.abs(ax) <= .12) menuSteer = false;
     if (c !== lastCtx) { delete rep.bagdown; for (const k in held) delete held[k]; if (c !== 'drive') releaseAll(); if (c !== 'wheel') { wheelSel = -1; wheelMark(-1); } lastCtx = c; }
     const dir = { up: b(12) || ay < -0.6, down: b(13) || ay > 0.6, left: b(14) || ax < -0.6, right: b(15) || ax > 0.6 };
     const A = edge('a', b(0)), B = edge('b', b(1)), X = edge('x', b(2)), Y = edge('y', b(3)), LB = edge('lb', b(4)), RB = edge('rb', b(5)), SEL = edge('sel', b(8)), START = edge('start', b(9)), R3 = edge('r3', b(11)), LT = edge('lt', b(6)), RT = edge('rt', b(7));   // LT, RT: read every frame, so a trigger held from the road is not a fresh press in the menu
@@ -216,9 +233,11 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
       else if (dDown) pickAnswer('no');
     }
     if (c === 'drive') {
-      // a drink offered by another player: A takes it and B refuses it while the driving goes on
-      const offer = (b(0) || b(1)) && !!document.querySelector('.pd-online-bar');
-      if (offer && A) tap('KeyY'); else if (offer && B) tap('KeyN');
+      // A accepts a drink, B refuses on the ground. A brake started in flight
+      // stays held through landing until release, even if a drink arrives.
+      const brakePriority = !car?.onFoot && (car?.flying || airBraking);
+      const offer = (b(0) || (!brakePriority && b(1))) && !!document.querySelector('.pd-online-bar');
+      if (offer && A) tap('KeyY'); else if (!brakePriority && offer && B) tap('KeyN');
       // a button still down from the screen before (B that closed the menu, LB that took a vehicle) does nothing until let go: no horn, nitro or take-off by itself
       const bustOk = A && !offer && document.querySelector('#pd-busted.on button');   // the police card: A sends it away
       if (bustOk) bustOk.click();
@@ -229,16 +248,19 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
         eatA = b(0) && !A; eatB = b(1) && !B; eatLB = b(4) && !LB;
         delete held.x; delete held.l3;
       }
-      if (offer || bustOk) { if (b(0)) eatA = true; if (b(1)) eatB = true; }
+      if (offer || bustOk) { if (b(0)) eatA = true; if (!brakePriority && b(1)) eatB = true; }
       if (!b(0)) eatA = false; if (!b(1)) eatB = false; if (!b(4)) eatLB = false;
-      const a0 = b(0) && !offer && !eatA, b1 = b(1) && !offer && !eatB;
+      const a0 = b(0) && !offer && !eatA, b1 = b(1) && (brakePriority || !offer) && !eatB;
+      airBraking = brakePriority && b1;
       if (car?.onFoot) {
         const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0;
         const lookX = Math.abs(rx) > 0.18 ? rx : 0, lookY = Math.abs(ry) > 0.18 ? ry : 0;
         if (lookX || lookY) turnFootView?.(-lookX * dt * 2.7, lookY * dt * 1.5);   // a positive view turn is to the left
         car.footStick = curve(ax); car.footFwd = Math.max(0, -ay);
+      } else if (car && !menuSteer) {
+        // Negative to the left. Suppress a menu deflection until the stick centres.
+        car.padSteer = curve(ax);
       }
-      hold('KeyA', !car?.onFoot && ax < -0.3); hold('KeyD', !car?.onFoot && ax > 0.3);
       hold('KeyW', car?.onFoot ? ay < -0.3 : b(7)); hold('KeyS', car?.onFoot ? ay > 0.3 : b(6));
       // LT is the brake, reverse from a stop, and the handbrake: held while turning hard at speed it slides the corner. That rule now lives in src/player/vehicle.js for every
       // controller (the one brake, brakeKey there), so here LT only holds S, and Space is A's jump on foot

@@ -1,11 +1,11 @@
 // Mobile support: quality tier, touch controls, landscape prompt. Owned by the mobile work.
 // QUALITY is read by main.js while it sets up the renderer; setupMobile runs once input is ready.
 //
-// Controls (landscape): left thumb has two big adjacent steering pads (A / D), the right thumb has
+// Controls (landscape): left thumb has two big adjacent steering pads (A / D) or the analogue stick, the right thumb has
 // a tall accelerate pad (W), one brake pad that also reverses (S), and nitro (ShiftLeft) and horn above them; the space above the brake is for getting out. On foot the same spots
 // hold walk forward and back, jump (Space), CAFUḌḌA and one button for the vehicle (get in, steal, call it): those are main.js's own buttons, taken in by adopt(). Every pad tracks
 // its pointer by position, so a thumb can slide from one pad to its neighbour without lifting.
-// The pads write into the same `keys` map as the keyboard. Camera, back on the road, swap vehicle and fullscreen are in the in-game
+// The stick writes two independent axes on car. The pads write into the same `keys` map as the keyboard. Camera, back on the road, swap vehicle and fullscreen are in the in-game
 // side menu (src/ui/ui.js), not on the screen. ?touch forces the touch UI on a desktop browser (for testing).
 import { T, onLang } from '../core/lang.js';   // one language at a time (src/core/lang.js)
 import { setupSwipeFull } from './swipe-full.js';   // an iPhone tab: one swipe up and the browser's bar goes
@@ -19,6 +19,7 @@ export const QUALITY = { mobile: touch, pixelRatio: 2 };
 
 // Bulb-horn shape for the CLACSON pad.
 const HORN_ICON = '<svg viewBox="0 0 24 24"><path d="M3 10v4h3l7 5V5L6 10H3z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+const AIR_BRAKE_ICON = '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="14" /><path d="M20 19v10m8-10v10M8 11a21 21 0 0 0 0 26M40 11a21 21 0 0 1 0 26"/></svg>';
 const KEYS = ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'ShiftLeft', 'KeyH', 'KeyF'];
 const RUN = 'FootRun';   // the CURRI pad on foot: forward and Shift at once, so one thumb slides from walking (the forward pad) up to running
 
@@ -41,7 +42,14 @@ function el(tag, cls, html, attrs) {
   return e;
 }
 
-export function setupMobile({ keys, camState, renderer, camera }) {
+// Flatten the first few millimetres for straight driving. Reserve the outer
+// edge for full lock so that the finger needn't hit the exact end of travel.
+function stickAxis(value) {
+  const d = Math.min(1, (Math.abs(value) - .13) / .82);
+  return d <= 0 ? 0 : Math.sign(value) * d * (.66 + .34 * d);
+}
+
+export function setupMobile({ keys, car }) {
   const root = document.documentElement;
   let enabled = false;
 
@@ -81,6 +89,13 @@ export function setupMobile({ keys, camState, renderer, camera }) {
   const pad = (cls, key, icon, label) => el('div', 'pad ' + cls, `<i>${icon}</i>${label ? `<b>${label}</b>` : ''}`, { 'data-key': key });
   const steer = el('div', 'tc-steer');
   steer.append(pad('p-left', 'KeyA', ICON.left), pad('p-right', 'KeyD', ICON.right));
+  const stick = el('div', 'p-stick', `
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <path d="M17 43l-7 7 7 7M83 43l7 7-7 7" />
+      <path class="stick-vertical" d="M43 17l7-7 7 7M43 83l7 7 7-7" />
+    </svg><div class="stick-thumb"></div>`);
+  const thumb = stick.querySelector('.stick-thumb');
+  steer.appendChild(stick);
   const drive = el('div', 'tc-drive');
   drive.append(
     pad('p-jump', 'Space', ICON.jump, T('SAUTA', 'JUMP')),   // on foot only
@@ -101,10 +116,40 @@ export function setupMobile({ keys, camState, renderer, camera }) {
   // pointerId -> key currently under that finger (null while it is over nothing)
   const fingers = new Map();
   const applied = {};
+  let joystick = false, stickId = null, cx = 0, cy = 0, travel = 0;
+  car.touchSteer = car.touchForward = 0;
+  function moveStick(e) {
+    const x = (e.clientX - cx) / travel;
+    const y = car.onFoot ? (cy - e.clientY) / travel : 0;
+    const scale = 1 / Math.max(1, Math.hypot(x, y));
+    const wasMoving = !!car.touchForward;
+    car.touchSteer = stickAxis(x * scale);
+    car.touchForward = stickAxis(y * scale);
+    thumb.style.transform = `translate3d(${x * scale * travel}px,${-y * scale * travel}px,0)`;
+    if (wasMoving !== !!car.touchForward && fingers.size) sync();
+  }
+  function releaseStick() {
+    if (stickId === null) return;
+    const id = stickId;
+    stickId = null;
+    car.touchSteer = car.touchForward = 0;
+    stick.classList.remove('on');
+    thumb.style.transform = '';
+    if (stick.hasPointerCapture(id)) stick.releasePointerCapture(id);
+    if (fingers.size) sync();
+  }
+  function setJoystick(value) {
+    if (joystick === !!value) return;
+    releaseAll();
+    joystick = !!value;
+    ui.classList.toggle('joystick', joystick);
+  }
   function sync() {
     const down = new Set(fingers.values()), run = down.has(RUN);
     for (const k of KEYS) {
-      const want = down.has(k) || (run && (k === 'KeyW' || k === 'ShiftLeft'));
+      // CURRI runs forward on its own. While steering on foot the stick
+      // controls the walking pace and direction, even with CURRI held.
+      const want = down.has(k) || (run && ((k === 'KeyW' && !car.touchForward) || k === 'ShiftLeft'));
       if (!!applied[k] !== want) { applied[k] = want; keys[k] = want; }
     }
     for (const p of ui.querySelectorAll('.pad')) p.classList.toggle('on', down.has(p.dataset.key));
@@ -114,11 +159,27 @@ export function setupMobile({ keys, camState, renderer, camera }) {
     const p = e && e.closest && e.closest('.pad');
     return p ? p.dataset.key : null;
   }
-  function releaseAll() { fingers.clear(); sync(); }
+  function releaseAll() { fingers.clear(); releaseStick(); sync(); }
 
   function onDown(e) {
     if (!enabled) return;
     if (e.pointerType === 'mouse' && !params.has('touch')) return;
+    if (joystick && e.target === stick) {
+      e.preventDefault();
+      if (stickId !== null || e.button > 0) return;
+      // Read the hit area once. A drag past the edge keeps steering, and
+      // never activates another pad, even if it crosses the whole screen.
+      const r = stick.getBoundingClientRect();
+      if (!r.width) return;
+      cx = r.left + r.width * .5;
+      cy = r.top + r.height * .5;
+      travel = r.width * .30;
+      stickId = e.pointerId;
+      if (e.isTrusted) stick.setPointerCapture(stickId);
+      stick.classList.add('on');
+      moveStick(e);
+      return;
+    }
     const t = e.target.closest && e.target.closest('.pad');
     if (!t || !ui.contains(t)) return;
     e.preventDefault();
@@ -126,12 +187,16 @@ export function setupMobile({ keys, camState, renderer, camera }) {
     sync();
   }
   function onMove(e) {
+    if (e.pointerId === stickId) { e.preventDefault(); moveStick(e); return; }
     if (!fingers.has(e.pointerId)) return;
     e.preventDefault();
     const k = padAt(e.clientX, e.clientY);
     if (fingers.get(e.pointerId) !== k) { fingers.set(e.pointerId, k); sync(); }
   }
-  function onUp(e) { if (fingers.delete(e.pointerId)) sync(); }
+  function onUp(e) {
+    if (e.pointerId === stickId) releaseStick();
+    else if (fingers.delete(e.pointerId)) sync();
+  }
 
   // ---- no page zoom, on any device, from the first frame (players zoomed by accident mid-game) ----
   // Safari ignores user-scalable=no, so: pinch gestures cancelled, two-finger moves cancelled on the way down
@@ -176,9 +241,13 @@ export function setupMobile({ keys, camState, renderer, camera }) {
     setupSwipeFull(rotate);
     secondFingerClicks();
     addEventListener('pointerdown', onDown, { capture: true, passive: false });
-    addEventListener('pointermove', onMove, { passive: false });
-    addEventListener('pointerup', onUp);
-    addEventListener('pointercancel', onUp);
+    addEventListener('pointermove', onMove, { capture: true, passive: false });
+    addEventListener('pointerup', onUp, true);
+    addEventListener('pointercancel', onUp, true);
+    stick.addEventListener('lostpointercapture', onUp);
+    addEventListener('pd-padmode', releaseAll);
+    addEventListener('pd-viewport', releaseAll);
+    addEventListener('pagehide', releaseAll);
     addEventListener('blur', releaseAll);
     addEventListener('orientationchange', releaseAll);
     document.addEventListener('visibilitychange', releaseAll);
@@ -190,8 +259,16 @@ export function setupMobile({ keys, camState, renderer, camera }) {
   // true while the "turn your phone" prompt covers the screen (touch UI on, portrait): src/main.js holds the game while it shows
   const portraitMQ = matchMedia('(orientation: portrait)');
   const brakeLabel = drive.querySelector('.p-brake b');
+  const horn = drive.querySelector('.p-horn');
   let flying = false;
-  const relabel = () => { brakeLabel.textContent = flying ? T('SCINNI', 'DESCEND') : 'FRENO'; };
-  onLang(relabel);
-  return { setFlying(value) { if (flying !== !!value) { flying = !!value; relabel(); } }, adopt: buttons => { own = buttons; takeIn(); }, rotatePrompt: () => enabled && !rotate.hidden && portraitMQ.matches };
+  const relabel = () => {
+    const brake = T('FRENO', 'BRAKE');
+    brakeLabel.textContent = flying ? T('SCINNI', 'DESCEND') : brake;
+    horn.classList.toggle('air-brake', flying);
+    brakeLabel.parentElement.classList.toggle('descend', flying);
+    horn.querySelector('i').innerHTML = flying ? AIR_BRAKE_ICON : HORN_ICON;
+    horn.querySelector('b').textContent = flying ? brake : T('CLACSON', 'HORN');
+  };
+  relabel(); onLang(relabel);
+  return { setJoystick, releaseAll, setFlying(value) { if (flying !== !!value) { flying = !!value; relabel(); } }, adopt: buttons => { own = buttons; takeIn(); }, rotatePrompt: () => enabled && !rotate.hidden && portraitMQ.matches };
 }

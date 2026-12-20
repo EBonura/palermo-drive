@@ -100,7 +100,12 @@ const S = {
   cloudAsk: ['Stu dispositivu avi cchiù progressi rû cloud. I canciamu?', 'This device has more progress than the cloud save. Replace it?'],
   nameLabel: ['U tò nomu', 'Your name'], namePh: ['Nomu', 'Name'], netOn: ['Online', 'Online'], netOff: ['Offline', 'Offline'],
   controls: ['Comandi', 'Controls'], ctlKb: ['Tastiera', 'Keyboard'], ctlTouch: ['Schermu a tocco', 'Touch screen'],
-  ctlHorn: ['Clacson', 'Horn'],
+  ctlHorn: ['Clacson a terra, frenu nta l’aria', 'Horn on the ground, brake in flight'],
+  ctlTouchHorn: ['Clacson a terra', 'Horn on the ground'],
+  ctlAirBrake: ['Nta l’aria frena senza scinniri', 'In flight, slow down without diving'],
+  ctlJoystick: ['Sterza. A pedi, spingi avanti o arrieri', 'Steer. Push forward or back on foot'],
+  touchControls: ['Comandi touch', 'Touch controls'],
+  touchArrows: ['Frecce', 'Arrows'],
   ctlTouchBag: ['Tocca a sacchiatta e scegli chi usari','Tap the bag, then an item to use it'],
   ctlTouchShop: ['Fèrmati â porta, scegli cu + e paga','Stop by a shop, tap + and pay'],
   ctlSpisa: ['Sacchiatta · usa cu Invìu o A, chiudi cu Esc o B','Sacchiatta · use with Enter or A, close with Esc or B'],
@@ -366,6 +371,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
   st.menuVibration = saved.menuVibration === 'on' ? 'on' : 'off';
   st.coords = saved.coords === 'on' ? 'on' : 'off';
   st.fov = Number.isFinite(saved.fov) ? clamp(Math.round(saved.fov / 5) * 5, 50, 90) : 60; vehicle?.setFov?.(st.fov);   // the chase camera's field of view, degrees (src/player/vehicle.js)
+  st.touchControls = saved.touchControls === 'stick' ? 'stick' : 'buttons';
   st.mapPos = saved.mapPos === 'bottom' ? 'bottom' : 'top'; document.documentElement.classList.toggle('pd-map-low', st.mapPos === 'bottom');   // where the map capsule stands (src/ui.css, .pd-map-low)
   st.balloons = ['s', 'm', 'l'].includes(saved.balloons) ? saved.balloons : 'm'; dispatchEvent(new CustomEvent('pd-balloon', { detail: st.balloons }));   // the size of the speech balloons (src/streetlife/shouts.js)
   st.balloonAlpha = Number.isFinite(saved.balloonAlpha) ? clamp(saved.balloonAlpha, 0, 0.8) : 0; dispatchEvent(new CustomEvent('pd-balloon-alpha', { detail: st.balloonAlpha }));
@@ -432,6 +438,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
   const OPTS = [
     // the effects volume on a curve (the owner, 9 Dec 2026: turned down, the car hits stayed loud): the slider's place p gives the gain p², so 30% is a tenth of the sound
     // (-21 dB) instead of -10 dB. The saved number is still the gain, so nobody's level changes: 0.8 shows as 89%
+    { key: 'touchControls', tab: 'drive', label: 'touchControls', type: 'seg', vals: [['buttons', 'touchArrows'], ['stick', null, 'Joystick']] },
     { key: 'volume', tab: 'audio', label: 'volume', type: 'slider', min: 0, max: 1, step: 0.05, pos: v => Math.sqrt(v), val: p => p * p, fmt: v => Math.round(Math.sqrt(v) * 100) + '%' },
     { key: 'musicVolume', tab: 'audio', label: 'musicVolume', type: 'slider', min: 0, max: 1, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
     { key: 'radio', tab: 'audio', label: 'radio', type: 'seg', vals: [['on', 'radioOn'], ['off', 'radioOff']] },
@@ -1247,7 +1254,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
       ['Esc|P','Start','ctlMenu'], ['?|F1','','ctlThis'], ['WASD|↑↓←→','D-pad|LS','ctlMove'],
       ['Enter|Space','A','ctlOk'], ['Esc','B','ctlBack'], ['','LT|RT','ctlPadTabs'], ['','LB|RB','ctlPadHub']
     ]);
-    const tc = [[['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [['FRENO'], 'ctlRev'], [[i ? 'JUMP' : 'SAUTA'], 'ctlTouchJump'], [[i ? 'RUN' : 'CURRI'], 'ctlPadRun'], [['CAFUḌḌA'], 'ctlPadPunch'], [['NOS'], 'ctlTouchNitro'], [['CLACSON'], 'ctlHorn'], [['ACCHIANA'], 'ctlFly'],
+    const tc = [st.touchControls === 'stick' ? [['Joystick'], 'ctlJoystick'] : [['‹', '›'], 'ctlSteer'], [['GAS'], 'ctlGas'], [['FRENO', i ? 'DESCEND' : 'SCINNI'], 'ctlRev'], [[i ? 'JUMP' : 'SAUTA'], 'ctlTouchJump'], [[i ? 'RUN' : 'CURRI'], 'ctlPadRun'], [['CAFUḌḌA'], 'ctlPadPunch'], [['NOS'], 'ctlTouchNitro'], [['CLACSON'], 'ctlTouchHorn'], [[i ? 'BRAKE' : 'FRENO'], 'ctlAirBrake'], [['ACCHIANA'], 'ctlFly'],
       [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink'], [['Sacchiatta'],'ctlTouchBag'], [['Accatta'],'ctlTouchShop']];
     const hasPad = root.classList.contains('pd-gp-seen') || !!root.dataset.pad || !touchUI;   // a pad has been used on this page (a phone with a pad), or a computer
     const touch = touchUI ? sect('ctlTouch') + tc.map(r => row(...r)).join('') + row([''], 'ctlWalk') : '';
@@ -1352,6 +1359,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     else if (key === 'musicVolume' || key === 'radio' || key === 'radioStation') { st[key] = value; dispatchEvent(new Event('pd-music-setting')); if (key === 'radioStation') syncRadio(); } // src/audio/radio.js listens; the line under the station switch follows the choice at once
     else {
       st[key] = value;
+      if (key === 'touchControls') renderControls();
       if (key === 'volume') vehicle?.setVolume?.(value);
       if (key === 'camera' && game.state !== 'title') vehicle.camState.mode = value;
       if (key === 'timeStart') dispatchEvent(new Event('pd-time-set')); // src/environment/daynight.js: jump the clock to the chosen start, even when it is the same choice again

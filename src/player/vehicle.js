@@ -371,14 +371,25 @@ export function createVehicle(env) {
     // FRENO are the same button. Straight or nearly so it brakes (and reverses from a stop); held while turning hard at speed it is the handbrake instead, a drift that keeps the
     // speed (the pad's LT has worked like this since the start, src/ui/gamepad.js). hb and down are decided below, once the speed and the smoothed steering are known.
     // Keep the suspension and collisions live while the driver climbs in.
-    const up = !car.boarding && (keys.KeyW || keys.ArrowUp), brakeHeld = !car.boarding && !!(keys.KeyS || keys.ArrowDown || keys.Space);
+    const brakeHeld = !car.boarding && !!(keys.KeyS || keys.ArrowDown || keys.Space);
+    const wasAirborne = car.flying && !air.state.rest;
+    // ----- floats and wings (src/player/vehicle-water.js, src/player/vehicle-air.js): how wet we are, and the height while we fly -----
+    water.step(dt);
+    if (car.wings || car.flying) air.step(dt, SPHERE ? sphere.state.y : groundY(car.x, car.z) + car.lift, brakeHeld);
+    const wet = car.wet || 0, flying = !!car.flying;
+
+    // The horn becomes a horizontal brake from liftoff. A held press stays
+    // a brake on touchdown (including roofs) until the driver releases it.
+    const airborne = wasAirborne || (flying && !air.state.rest);
+    if (airborne && rawH) airBrake = true;
+    const up = !car.boarding && !airBrake && (keys.KeyW || keys.ArrowUp);
     // A held descent can brake after landing. Reverse needs a fresh press.
-    const airborne = car.flying && !air.state.rest;
     descentHeld = brakeHeld && (airborne || descentHeld);
-    const brakeKey = brakeHeld && !airborne;
+    const brakeKey = brakeHeld && !airborne && !airBrake;
     const left = keys.KeyA || keys.ArrowLeft, right = keys.KeyD || keys.ArrowRight;
-    const nosKey = !car.boarding && (keys.ShiftLeft || keys.ShiftRight);
-    const sIn = car.boarding ? 0 : (left ? 1 : 0) - (right ? 1 : 0);
+    const nosKey = !car.boarding && !airBrake && (keys.ShiftLeft || keys.ShiftRight);
+    // Sticks are positive right. Vehicle yaw is positive left.
+    const sIn = car.boarding ? 0 : left || right ? Number(!!left) - Number(!!right) : -(car.touchSteer || car.padSteer || 0);
 
     // smoothed inputs (digital pads ramp in, opposite input flips quickly)
     const rate = sIn === 0 ? 10 : (car.sIn === 0 || Math.sign(sIn) === Math.sign(car.sIn) ? 6.5 : 13);
@@ -418,11 +429,6 @@ export function createVehicle(env) {
     car.drift += (dT - car.drift) * Math.min(1, (dT > car.drift ? 10 : 5) * dt);
     const d = car.drift;
 
-    // ----- floats and wings (src/player/vehicle-water.js, src/player/vehicle-air.js): how wet we are, and the height while we fly -----
-    water.step(dt);
-    if (car.wings || car.flying) air.step(dt, SPHERE ? sphere.state.y : groundY(car.x, car.z) + car.lift, brakeHeld);
-    const wet = car.wet || 0, flying = !!car.flying;
-
     // ----- longitudinal -----
     const thrOn = up || nosWant;
     let g = car.gear;
@@ -436,7 +442,7 @@ export function createVehicle(env) {
       car.gear = g;
     }
     let rr = Math.abs(vf) / (T.gearV[g] * vMul);
-    car.braking = false;
+    car.braking = airBrake;
     if (thrOn) {
       if (vf < -0.6) { brakeA = T.brake; car.braking = true; }
       else {
@@ -464,6 +470,13 @@ export function createVehicle(env) {
     if (flying && car.agl > 3 && vf > AIR_CAP) vf -= (vf - AIR_CAP) * Math.min(1, 4 * dt);   // the tile streamer cannot build the city faster than this (measured, see CAP in src/player/vehicle-air.js)
     const resist = (brakeA + coast) * dt;
     vf = Math.abs(vf) <= resist ? 0 : vf - Math.sign(vf) * resist;
+    if (airBrake) {
+      // Slow along the actual velocity, even when banking or flying backwards.
+      // From the 45 m/s flight cap this takes about 1.8 s. Never overshoot zero.
+      const speed = Math.hypot(vf, vl);
+      const keep = speed > 0 ? Math.max(0, 1 - 25 * dt / speed) : 0;
+      vf *= keep; vl *= keep;
+    }
     // rpm for the gauge and the engine sound
     rr = Math.abs(vf) / (T.gearV[g] * vMul);
     const rpmT = T.cvt ? clamp(0.3 + 0.45 * Math.max(car.thr, car.nosAmt) + 0.25 * rr, 0.14, 1.02) : clamp(Math.max(0.16 + 0.12 * car.thr, rr), 0.14, 1.02) * (car.shiftT > 0 ? 0.88 : 1);
@@ -1330,8 +1343,15 @@ export function createVehicle(env) {
 
   // The default horn lives in src/player/horn.js and polls keys.KeyH. When a bought horn is fitted this module plays it instead, so KeyH
   // reads false for the default horn while the real key state is kept here (the touch CLACSON pad and the keyboard both write keys.KeyH).
-  let rawH = !!keys.KeyH, hornTest = 0, showcase = false;
-  Object.defineProperty(keys, 'KeyH', { configurable: true, enumerable: true, get: () => (hornCustom ? false : rawH), set: v => { rawH = !!v; } });
+  let rawH = !!keys.KeyH, airBrake = false, hornTest = 0, showcase = false;
+  Object.defineProperty(keys, 'KeyH', {
+    configurable: true, enumerable: true,
+    get: () => rawH && !hornCustom && !airBrake,
+    set: v => {
+      rawH = !!v;
+      airBrake = rawH && (airBrake || !!(car.flying && !air.state.rest));
+    },
+  });
 
   let lastHitId = 0, lastHitT = 0, lastHitMag = 0;
   function pollHit() {
@@ -1481,7 +1501,7 @@ export function createVehicle(env) {
     audio.update(A);
     pollHit();
     hornTest = Math.max(0, hornTest - dt);
-    audio.hornUpdate(stripped ? '' : (curLook.parts.horn || ''), (rawH && active && !car.onFoot) || hornTest > 0, dt, car.x, car.z);
+    audio.hornUpdate(stripped ? '' : (curLook.parts.horn || ''), (rawH && !airBrake && active && !car.onFoot) || hornTest > 0, dt, car.x, car.z);
     audio.bassUpdate(!!curLook.parts.sub && !stripped && (active || showcase), dt, car.x, car.z);
     const bp = curLook.parts.sub && !stripped ? audio.bass.pulse : 0;
     car.bass = bp;

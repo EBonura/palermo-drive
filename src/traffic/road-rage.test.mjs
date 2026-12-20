@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRoadRage } from './road-rage.js';
 
-function setup({foot=false,solid,driverClear,inChallenge,dt=.05}={}) {
+function setup({foot=false,solid,driverClear,inChallenge,stolenId,pullOver,dt=.05}={}) {
   const v={id:42,x:0,z:0,h:0,ty:{model:'panda',L:4,W:1.7},playerBlocked:true};
   const car={x:0,z:3,onFoot:foot};
   const traffic={vehicles:[v]};
@@ -14,7 +14,7 @@ function setup({foot=false,solid,driverClear,inChallenge,dt=.05}={}) {
     puppet:()=>actor, face(){}, remove(){actor=null;},
     walkTo(id,x,z) { Object.assign(actor,{x,z,state:'stand'}); }
   };
-  const rage=createRoadRage({traffic,car,peds,solid,driverClear,inChallenge,available:()=>available,
+  const rage=createRoadRage({traffic,car,peds,solid,driverClear,inChallenge,stolenId,pullOver,available:()=>available,
     say:(c,msg)=>shouts.push(msg),
     challenge(id,variant,hit) { available=false; calls.push({id,variant,hit}); return true; }});
   const advance=seconds=>{for(let t=0;t<seconds;t+=dt)rage.update(dt);};
@@ -174,4 +174,37 @@ test('empty seats and remote departure do not leave ghost drivers',()=>{
   scenes.leave(peer);
   assert.equal(scenes.displaced.size,0);
   assert.equal(t.actor(),null);
+});
+
+for (const hz of [12,30,60]) test('owner knocks before one same-person handoff at '+hz+' Hz',()=>{
+  let pulls=0;
+  const t=setup({dt:1/hz,stolenId:()=>77,pullOver(){pulls++; return t.car.onFoot=true;}});
+  const scenes=t.traffic.driverScenes;
+  t.car.z=0;
+  scenes.taken(t.v); t.v.dead=true;
+  const [s]=scenes.displaced;
+  t.advance(2.2);
+  assert.ok(s.contact>0 && !t.car.onFoot);
+  assert.match(t.shouts.at(-1),/Scinni/);
+  t.advance(3);
+  assert.equal(pulls,1);
+  assert.deepEqual(t.calls,[{id:s.id,variant:s.actor.v,hit:false}]);
+  assert.equal(scenes.displaced.size,0);
+  assert.equal(t.actor(),s.actor);
+});
+
+for(const escape of ['drive','swap','mission','blocked','remote']) test('theft contact guard for '+escape,()=>{
+  let id=1,pulls=0;
+  const t=setup({stolenId:()=>id,pullOver(){pulls++;return false;}});
+  t.car.z=0;
+  const target=escape==='remote'?{x:0,z:0,h:0,shown:true}:t.car;
+  t.traffic.driverScenes.taken(t.v,target); t.v.dead=true;
+  t.advance(2.1);
+  if(escape==='drive')t.car.vx=8;
+  if(escape==='swap')id++;
+  if(escape==='mission')t.interrupt();
+  t.advance(7);
+  assert.equal(pulls,escape==='blocked'?1:0);
+  assert.equal(t.calls.length,0);
+  assert.equal(t.car.onFoot,false);
 });

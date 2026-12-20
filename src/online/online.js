@@ -196,8 +196,10 @@ export function createOnline(env) {
   }
   const vendorReceive = env.traffic && vendorEvents(env.traffic, others, car,
     (h, bytes) => direct(h, bytes, 2), () => ready && game.state === 'play');
-  const streets = streetEvents({ traffic: env.traffic, pedestrians: env.pedestrians, others, car, handle: () => selfHandle,
+  const streets = streetEvents({ traffic: env.traffic, pedestrians: env.pedestrians, props: env.props, others, car, handle: () => selfHandle,
+    onHorn: detail => dispatchEvent(new CustomEvent('pd-remote-horn', { detail })),
     active: () => ready && game.state === 'play' && !game.garage });
+  addEventListener('pd-horn', streets.horn);
   const bumpOn = params.get('bump') !== 'off';   // ?bump=off: cars of other players are only drawn (tests)
   const bump = createBump({ send: (id, bytes) => direct(id, bytes), crunch: k => sfx('crunch', k), feel: k => vehicle.camFx({ trauma: 0.3 + 0.6 * k, kick: 0.3 + 0.7 * k, hop: 0.4 + 1.4 * k }), hit: id => autoList(id, true) });
   // everything about the others goes when the link does: a car on the street whose player the relay can no longer vouch for is a ghost
@@ -516,6 +518,7 @@ export function createOnline(env) {
       const r = rm.ensure(p.handle); rm.setFar(r, p.far); redraw(p);
       ev('firstState', { handle: p.handle });
     }
+    streets.observe(p,now);
     const rem = rm.remotes.get(p.handle); if (rem) { rm.addSnap(rem, s); rem.away = !!s.away; rem.fight = p.fight; rem.fightRoll = s.roll; }
     if (p.vehicle === 'foot') { if (rem && rem.shown && !rem.far && slapWire.isSwing(s.steer, p.steer)) rm.swing(rem); p.steer = s.steer; } else p.steer = undefined;
   }

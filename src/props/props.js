@@ -47,6 +47,7 @@ import { crossingGap, carriageway, TRUNK_CLEAR } from './tree-road.js';   // the
 import { treeGeo } from './treegeo.js';
 import { pavementScan, PAVEMENT_STEP } from './pavement-noise.js';
 import { cellLevel, updateLevel } from './cell-level.js';
+import { cafeMotion, placeSeats } from './cafe-motion.js';
 import { releaseCell } from './collider-grid.js';
 import { dropCells } from './cell-ranges.js';
 import { FREEZE } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
@@ -683,11 +684,6 @@ for (const n of ['palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_
 
 // Cafe set (front +z): a small square wooden table and wooden bentwood chairs, the way the bars of the centro put them on the pavement.
 // Photos: Piazza San Domenico from above (Wikimedia Commons "Vista Piazza San Domenico" family), Piazza Marina, Via Maqueda.
-// A chair is built in its own frame (seat faces +z, back at -z) and copied into the set with a turn: MB has no transforms, so the copy is done on the raw arrays.
-function addXf(dst, src, x, z, ry) {
-  const c = Math.cos(ry), s = Math.sin(ry), n = src.p.length;
-  for (let i = 0; i < n; i += 3) { const px = src.p[i], pz = src.p[i + 2]; dst.p.push(x + c * px + s * pz, src.p[i + 1], z - s * px + c * pz); dst.c.push(src.c[i], src.c[i + 1], src.c[i + 2]); }
-}
 const WOOD = C('#7a5434'), WOOD_D = C('#5a3d24'), WOOD_L = C('#95693f'), IRON = C('#2a2a2d');
 // Open ends for joined frame members.
 function slab(m, x0, y0, z0, x1, y1, z1, col, k0 = 0.8, k1 = 1) {
@@ -715,16 +711,10 @@ function tableModel(top = WOOD_L, base = WOOD_D, r = 0.34) {
   return m;
 }
 {
-  const mb = new MB(), ch = chairModel(), tb = tableModel();
-  addXf(mb, tb, 0, 0, 0);
-  addXf(mb, ch, -0.56, 0, Math.PI / 2 + 0.06);   // chairs face the table: the one on the left looks +x
-  addXf(mb, ch, 0.56, 0, -Math.PI / 2 - 0.05);
-  addXf(mb, ch, 0.04, 0.56, Math.PI + 0.08);     // the third on the street side, back to the road
-  def('cafe_set', mb);
-  // the second look of the same set (darker table, black frames, rattan-pale seats): half the terraces get it, so a street is not one set repeated
-  const m2 = new MB(), c2 = chairModel(C('#b99a62'), C('#2c2a28')), t2 = tableModel(C('#d6cfbf'), C('#2c2a28'), 0.36);
-  addXf(m2, t2, 0, 0, 0); addXf(m2, c2, -0.58, 0.02, Math.PI / 2); addXf(m2, c2, 0.58, -0.02, -Math.PI / 2);
-  def('cafe_set_b', m2);
+  def('cafe_table', tableModel());
+  def('cafe_chair', chairModel());
+  def('cafe_table_b', tableModel(C('#d6cfbf'), C('#2c2a28'), .36));
+  def('cafe_chair_b', chairModel(C('#b99a62'), C('#2c2a28')));
   // Cassaro, Mapillary 1022715601812472. Black box-section frames,
   // high wooden seats, and the foot rail between each pair of legs.
   const counter = new MB(), steel=C('#303236'), beech=C('#c19368');
@@ -1694,9 +1684,11 @@ const SPECS = {
   busstop: { kind: 'bend', c: [[0, 0, 0.12]], thr: 1.5, drag: .06, fly: 5, m: 0.22, he: [0.25, 1.35, 0.25], hc: 1.35, ghost: true, tilt: 1.0, H: 2.7 },   // a sign on a thin pole: light
   bench: { kind: 'object', c: [[-0.7, 0, 0.32], [0.7, 0, 0.32]], thr: 2.3, m: 1.0, he: [0.9, 0.45, 0.25], hc: 0.45, ghost: true },
   stall_table: { kind: 'object', c: [[-0.65, 0, 0.5], [0.65, 0, 0.5]], thr: 2.5, m: 0.8, he: [0.9, 0.45, 0.5], hc: 0.45, ghost: true },
-  cafe_set: { kind: 'object', c: [[0, 0, 0.55]], thr: 2.2, m: 0.6, he: [0.7, 0.45, 0.7], hc: 0.45, ghost: true },     // table and wooden chairs
+  cafe_table: { kind: 'object', cafe: true, table: true, c: [[0,0,.34]], m: 14, H: .74 },
+  cafe_table_b: { kind: 'object', cafe: true, table: true, c: [[0,0,.36]], m: 14, H: .74 },
+  cafe_chair: { kind: 'object', cafe: true, c: [[0,0,.21]], m: 5, H: .87 },
+  cafe_chair_b: { kind: 'object', cafe: true, c: [[0,0,.21]], m: 5, H: .87 },
   cassaro_high: { kind: 'object', c: [[0,0,.55]], thr:2.2, m:.6, he:[.78,.55,.32], hc:.55, ghost:true },
-  cafe_set_b: { kind: 'object', c: [[0, 0, 0.55]], thr: 2.2, m: 0.6, he: [0.7, 0.45, 0.7], hc: 0.45, ghost: true },
   planter0: { kind: 'object', c: [[-0.4, 0, 0.25], [0.4, 0, 0.25]], thr: 3.0, m: 1.0, he: [0.57, 0.3, 0.24], hc: 0.3, ghost: true },   // a trough of concrete and earth: heavy
   planter1: { kind: 'object', c: [[-0.4, 0, 0.25], [0.4, 0, 0.25]], thr: 3.0, m: 1.0, he: [0.57, 0.3, 0.24], hc: 0.3, ghost: true },
   planter2: { kind: 'object', c: [[-0.4, 0, 0.25], [0.4, 0, 0.25]], thr: 3.0, m: 1.0, he: [0.57, 0.3, 0.24], hc: 0.3, ghost: true },
@@ -1754,7 +1746,7 @@ const MESH_R = { ficus: 9.5, plane: 6.5, plane_bare: 4.5, pine: 6.5, holm: 5.2, 
 const BASE_R = { ficus: 2.0, plane: 0.6, plane_bare: 0.6, pine: 0.5, holm: 0.7, jacaranda: 0.4, tree: 0.35, aleppo: 0.35, cypress: 0.35, orange: 0.3, palm_date_a: 0.55, palm_date_b: 0.6, palm_fan_a: 0.35, palm_fan_b: 0.35, palm_fan_c: 0.35 };
 const TREE_VARIANT = new Set(['plane', 'plane_bare', 'pine', 'holm']);   // models with a second individual (name + '_b')
 const TREE_LIKE = new Set(['cypress', 'cypress_b', 'jacaranda', 'holm_b', 'plane_b', 'plane_bare_b', 'pine_b', 'ficus', 'tree', 'holm', 'orange', 'pine', 'plane', 'plane_bare', 'aleppo', 'palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_date_b']);
-const SCALE_R = new Set(['rubble0','rubble1','rubble2','cypress', 'cypress_b', 'macchia', 'jacaranda', 'holm_b', 'plane_b', 'plane_bare_b', 'pine_b', 'shrub', 'ficus', 'tree', 'holm', 'orange', 'pine', 'plane', 'plane_bare', 'aleppo', 'palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_date_b']);
+const SCALE_R = new Set(['cafe_table','cafe_table_b','cafe_chair','cafe_chair_b','rubble0','rubble1','rubble2','cypress', 'cypress_b', 'macchia', 'jacaranda', 'holm_b', 'plane_b', 'plane_bare_b', 'pine_b', 'shrub', 'ficus', 'tree', 'holm', 'orange', 'pine', 'plane', 'plane_bare', 'aleppo', 'palm_fan_a', 'palm_fan_b', 'palm_fan_c', 'palm_date_a', 'palm_date_b']);
 
 
 for (const sp of Object.values(SPECS)) {
@@ -1911,12 +1903,15 @@ function makePhysics(env) {
   }
   const panelOffset = new THREE.Matrix4();
   function poseInstance(c) {
-    if (c.st === 0) baseMatrix(c, mA); else if (c.st === 'gone') goneMatrix(c, mA); else if (c.st === 'fall' || c.st === 'down') tiltMatrix(c, mA); else if (c.st === 'pfly') parkMatrix(c, mA); else flyMatrix(c, mA);
+    if (c.st === 0 && c.sp.cafe) mA.compose(vA.set(c.x,c.y,c.z),qA.setFromAxisAngle(up,c.rot),sA.setScalar(c.s));
+    else if (c.st === 0) baseMatrix(c, mA); else if (c.st === 'gone') goneMatrix(c, mA); else if (c.st === 'fall' || c.st === 'down') tiltMatrix(c, mA); else if (c.st === 'pfly') parkMatrix(c, mA); else flyMatrix(c, mA);
     writeInstance(c);
   }
   const moved = new Set();
   const grow = c => { if (!moved.has(c.im)) { moved.add(c.im); c.im.boundingSphere.radius += 60; } dirty.add(c); };   // the mesh's culling sphere has to cover where the car may go
   const touch = c => { if (!moved.has(c.im)) { moved.add(c.im); c.im.boundingSphere.radius += 45; } broken.add(c); c.tb = simT; dirty.add(c); };
+
+  const cafe = cafeMotion({grid, cellIJ, cellK, gAdd, gDel, gy, inB, touch, sound: sfx});
 
   // ---- state changes
   function startFall(c, nx, nz, vc, target, o = {}) {   // n points from obstacle to car; thing falls away from the car
@@ -2102,6 +2097,11 @@ function makePhysics(env) {
   }
   function hit(pc, c, nx, nz, pen, arm) {
     const sp = c.sp, vc = -(pc.vx * nx + pc.vz * nz);
+    if (sp.cafe) {
+      cafe.push(c,-nx,-nz,vc,true);
+      if (vc>0) slow(pc,nx,nz,sp.table ? .018 : .008);
+      return;
+    }
     const impact = vc > 0 ? Math.max(vc, .45*Math.hypot(pc.vx,pc.vz)) : 0;
     const snd = name => sfx(name, clamp(0.35 + vc / 14, 0.35, 1.2));   // louder with the speed of the blow
     const clang = () => snd(METAL[c.model] || 'metal-sign');
@@ -2245,6 +2245,7 @@ function makePhysics(env) {
   function reset(c) {
     broken.delete(c); const i = dyn.indexOf(c); if (i >= 0) dyn.splice(i, 1);
     if (c.st === 'rest' || c.st === 0 || c.gk !== undefined) gDel(c);
+    if (c.sp.cafe) { c.y = c.y0; c.rot = c.rot0; c.sentX = c.sentZ = 0; }
     c.st = 0; c.x = c.x0; c.z = c.z0; c.sp = SPECS[c.model]; c.circ = c.sp.c; gAdd(c);
     for (const k in DEB) for (const b of DEB[k].items) if (b.owner === c) { b.owner = null; b.rest = true; b.hidden = true; b.dirty = true; DEB[k].dirty = true; }
     baseMatrix(c, mA); writeInstance(c);
@@ -2258,6 +2259,7 @@ function makePhysics(env) {
   // what is flying, falling or lying broken moves on (also on foot, src/main.js, so things knocked over by a Sciarra's sweep land)
   function stepLoose(dt) {
     simT += dt;
+    cafe.step(dt);
     if (dyn.length) for (let k = dyn.length - 1; k >= 0; k--) { const c = dyn[k]; if (c.st === 'fly') stepFly(c, dt); else if (c.st === 'fall') stepFall(c, dt); else if (c.st === 'pfly') stepPark(c, dt); }
     if (DEB.bag.active.size || DEB.board.active.size || DEB.bottle.active.size || liveLeaves.size) stepDebris(dt);
     if (broken.size && (++tick % 60) === 0 && camPos) {
@@ -2461,7 +2463,7 @@ function makePhysics(env) {
   // Reuses the prop collision grid and simplified circles; parked vehicles use
   // their full footprint so the gaps between their vehicle collision circles
   // cannot be walked through. `query` tests exit points without moving them.
-  function collideFoot(p, radius = FOOT_RADIUS, query = false, ignore = null) {
+  function collideFoot(p, radius = FOOT_RADIUS, query = false, ignore = null, jump = 0) {
     let hit = false;
     const i0 = Math.floor((p.x - 4) / 8), i1 = Math.floor((p.x + 4) / 8), j0 = Math.floor((p.z - 4) / 8), j1 = Math.floor((p.z + 4) / 8);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
@@ -2471,7 +2473,8 @@ function makePhysics(env) {
         // y0 is the ground position used by baseMatrix and updated when a
         // parked vehicle is moved; a settled airborne prop instead uses py.
         // Only apply the floor filter when the caller provides a known height.
-        const propY = c.st === 'rest' && Number.isFinite(c.py) ? c.py : c.y0;
+        if (c.sp.cafe && jump > c.sp.H*c.s) continue;
+        const propY = c.sp.cafe ? c.y : c.st === 'rest' && Number.isFinite(c.py) ? c.py : c.y0;
         if (Number.isFinite(p.footY) && Number.isFinite(propY) && Math.abs(p.footY - propY) > 2.6) continue;
         const kind = c.sp.kind;
         if (kind === 'soft' || kind === 'bags' || kind === 'board' || kind === 'bits') continue;
@@ -2485,6 +2488,7 @@ function makePhysics(env) {
           const dx = p.x - wx, dz = p.z - wz, d = Math.hypot(dx, dz), r = radius + r0 * (SCALE_R.has(c.model) ? c.s : 1);
           if (d < r) {
             hit = true; if (query) return true;
+            if (c.sp.cafe && d > 1e-6) cafe.push(c,-dx/d,-dz/d,-(dx*p.vx+dz*p.vz)/d);
             const push = Math.min(r - d, FOOT_MAX_PUSH);
             if (d > 1e-6) { p.x += dx / d * push; p.z += dz / d * push; }
             else p.x += push;
@@ -2514,7 +2518,7 @@ function makePhysics(env) {
       }
     }
   }
-  return { registerSigns, collidePlayer, stepLoose, sweep, watchParking, clearVehicles, collideFoot, debugFootNear, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel, solidWithin, fixedWithin };
+  return { cafe, registerSigns, collidePlayer, stepLoose, sweep, watchParking, clearVehicles, collideFoot, debugFootNear, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel, solidWithin, fixedWithin };
 }
 
 // ------------------------------------------------------------------ district tables (zones come from src/city/districts.js zoneAt)
@@ -2550,7 +2554,7 @@ MODELS.ficus.d2 = 180;
 // things narrower than about a metre (their shadow is one to three texels of the 1024 map there, 0.31 m each, and the cell is still drawn), and the ones up to two metres at 80 m.
 const SHADOW_D = { panda: 60, punto: 60, smart: 60, van: 60,
   utility_pole: 60, bollard: 60, hydrant: 60, phone: 60, postbox: 60, cabinet: 60, bin_small: 60, fontanella: 60, litter0: 60, litter1: 60, litter_cafe: 60, cardboard: 60, mwaste0: 60, mwaste1: 60, mcrates: 60, busstop: 60,
-  bag_pile0: 80, bag_pile1: 80, bag_pile2: 80, bag_pile3: 80, bin_big: 80, bin_over: 80, scooter: 80, cafe_set: 80, cafe_set_b: 80, cassaro_high: 80, bench: 80, stall_table: 80, planter0: 60, planter1: 60, planter2: 60, pot0: 50, pot1: 50, pot2: 60, pot3: 60 };
+  bag_pile0: 80, bag_pile1: 80, bag_pile2: 80, bag_pile3: 80, bin_big: 80, bin_over: 80, scooter: 80, cafe_table: 80, cafe_table_b: 80, cafe_chair: 80, cafe_chair_b: 80, cassaro_high: 80, bench: 80, stall_table: 80, planter0: 60, planter1: 60, planter2: 60, pot0: 50, pot1: 50, pot2: 60, pot3: 60 };
 const PARKED_MOVED = new Map();
 const PARKED_TAKEN = new Set();
 // The traffic's side (src/traffic/traffic.js): parked cars as obstacles beside its lanes, and what happens when a vehicle runs into one.
@@ -2619,14 +2623,14 @@ function* generate(S, BUD) {
       }
     }
     if (foodDoors.length && (park || sp?.kind==='bags' || sp?.kind==='bin' ||
-        /^(cafe_set|umbrella|bench|planter|mega|cardboard|awning|bin_|shrub)/.test(model))) {
+        /^(cafe_table|umbrella|bench|planter|mega|cardboard|awning|bin_|shrub)/.test(model))) {
       for (const [cx,cz,nx,nz,w] of foodDoors) {
         const along=Math.abs((x-cx)*nz-(z-cz)*nx), depth=(x-cx)*nx+(z-cz)*nz;
         if (depth>-.9 && depth<(model==='umbrella'?6:4) && along<(depth<1.8||model==='umbrella'?w/2+.5:2.1)) return;
       }
     }
     if (manci.length && (park || model==='shrub' || sp?.kind==='bin' || sp?.kind==='bags' ||
-        /^(cafe_set|umbrella|bench|planter|mega|cardboard|awning|bin_)/.test(model))) {
+        /^(cafe_table|umbrella|bench|planter|mega|cardboard|awning|bin_)/.test(model))) {
       for (const door of manci) {
         const dx=x-door.x, dz=z-door.z;
         const along=dz*door.rx-dx*door.rz, depth=dx*door.rx+dz*door.rz;
@@ -2637,7 +2641,7 @@ function* generate(S, BUD) {
     // Project onto the wall and its normal so the neighbouring cafe keeps
     // its seating. Filter after random choices, before adding collisions.
     if (x>284 && x<304 && z>-36 && z<-21 &&
-        (model==='cafe_set'||model==='cafe_set_b'||model==='umbrella'||model==='bench'||model.startsWith('planter'))) {
+        (model==='cafe_table'||model==='cafe_table_b'||model==='umbrella'||model==='bench'||model.startsWith('planter'))) {
       const dx=x-296.7, dz=z+30.8, along=.445*dx+.896*dz, out=.896*dx-.445*dz;
       const malta=-.891*dx+.463*dz, depth=-.463*dx-.891*dz;
       if (malta>-.3 && malta<10.5 && depth>0 && depth<3.2) return;
@@ -2675,6 +2679,7 @@ function* generate(S, BUD) {
     if (m.tint) e.c.push(col ? col.r : 1, col ? col.g : 1, col ? col.b : 1);
     stats[model] = (stats[model] || 0) + 1;
     if (sp) colls.push({ model, key, i: e.m.length / 5 - 1, x, y, z, rot, s, sp, st: 0, im: null, dead: false, gk: undefined, circ: sp.c, x0: x, z0: z, y0: y, rot0: rot, slot });
+    if (sp?.table) placeSeats(put, model, x, y, z, rot, s);
     return true;
   }
 
@@ -4144,6 +4149,11 @@ function* generate(S, BUD) {
     const walkable = (x, z) => !inB(x, z) && (raisedMask(x, z) || paving(x, z));
     for (const it of osm) {
       if (it.k !== 'cafe') continue;
+      // Stream order and the density of earlier decoration can vary by
+      // device. Give each terrace its own sequence and each seat a stable
+      // home, even when a preceding slot was blocked by a tree.
+      const rand = rng(Math.imul(Math.round(it.x*100),73856093) ^ Math.imul(Math.round(it.z*100),19349663));
+      const R = (a,b) => a+rand()*(b-a);
       const district = zoneOf(it.x, it.z);
       if (rand() > (it.out === 'yes' ? 1 : (CAFE_OUT[district] ?? 0.9))) continue;
       const palette = CAFE_CLOTH[district] || UMB;
@@ -4156,14 +4166,13 @@ function* generate(S, BUD) {
       rows.forEach((v, ri) => {
         for (let i = 0; i < n; i++) {
           const u = (i - (n - 1) / 2) * GAP + (ri % 2) * GAP / 2 + R(-0.15, 0.15), x = w.px + w.nx * v + tx * u, z = w.pz + w.nz * v + tz * u;
-          if (!walkable(x, z) || occHit(x, z, 0.7) || wallWithin(x, z, 1.0) || treeCleared(x, z)) continue;   // (no table on a landmark's clear ground, e.g. round the Fontana del Garraffello)
           const rot = Math.atan2(w.nx, w.nz) + R(-0.35, 0.35);
-          put(rand() < 0.5 ? 'cafe_set' : 'cafe_set_b', x, gy(x, z), z, rot, 1); occAdd(x, z, 0.8); sets++; placed++;
-          if (rand() < 0.6) {
-            const angle = Math.atan2(w.nx, w.nz) + R(-.065,.065);
-            const tint = rand() < .76 ? baseTint : (baseTint + (palette.length >> 1)) % palette.length;
-            put('umbrella', x, gy(x, z), z, angle, .85, C(palette[tint]));
-          }
+          const model = rand() < 0.5 ? 'cafe_table' : 'cafe_table_b';
+          const shade = rand() < .6, angle = Math.atan2(w.nx, w.nz) + R(-.065,.065);
+          const tint = rand() < .76 ? baseTint : (baseTint + (palette.length >> 1)) % palette.length;
+          if (!walkable(x, z) || occHit(x, z, 0.7) || wallWithin(x, z, 1.0) || treeCleared(x, z)) continue;
+          put(model, x, gy(x, z), z, rot, 1); occAdd(x, z, 0.8); sets++; placed++;
+          if (shade) put('umbrella', x, gy(x, z), z, angle, .85, C(palette[tint]));
           if (u < xmin) xmin = u; if (u > xmax) xmax = u;
         }
       });
@@ -4240,7 +4249,7 @@ function* generate(S, BUD) {
     // the middle. Leave doors, existing terraces and crossings clear.
     if (inBounds(129.5,231.87) || inBounds(-128.06,-288.33)) {
       const terrace = (x,z,rot,model,shade=false) => {
-        const r = model==='cafe_set_b' ? .82 : .39;
+        const r = model==='cafe_table_b' ? .82 : .39;
         if (!inBounds(x,z) || inB(x,z) || nearWall(x,z,r) ||
             onCrossing?.(x,z) || occHit(x,z,r)) return;
         const y = gy(x,z);
@@ -4249,9 +4258,9 @@ function* generate(S, BUD) {
         occAdd(x,z,r);
       };
       // 835577393764395, south of Quattro Canti.
-      terrace(128.53,230.01,1.09,'cafe_set_b',true);
-      terrace(129.50,231.87,1.09,'cafe_set_b');
-      terrace(130.36,233.51,1.09,'cafe_set_b',true);
+      terrace(128.53,230.01,1.09,'cafe_table_b',true);
+      terrace(129.50,231.87,1.09,'cafe_table_b');
+      terrace(130.36,233.51,1.09,'cafe_table_b',true);
       terrace(135.89,228.43,0,'bin_small');
       // 580597646443503, toward Teatro Massimo.
       terrace(-128.06,-288.33,.5,'cassaro_menu');
@@ -4341,7 +4350,7 @@ function* generate(S, BUD) {
           const angle = Math.atan2(-tz,tx);
           if (cx > 141 && cx < 144) put('cassaro_menu', x, gy(x,z), z, angle + 1.35);
           else if(cx>126 && cx<154) put('cassaro_high',x,gy(x,z),z,angle,1);
-          else put(pot ? 'planter0' : 'cafe_set_b', x, gy(x,z), z, angle + .13 * Math.sin(cx), pot ? 1 : .93);
+          else put(pot ? 'planter0' : 'cafe_table_b', x, gy(x,z), z, angle + .13 * Math.sin(cx), pot ? 1 : .93);
           occAdd(x,z,.85);
           if (pot) pots++;
         }
@@ -5657,7 +5666,7 @@ function* generate(S, BUD) {
 
 // ------------------------------------------------------------------ instances -> meshes
 // (the small rubbish trimmed on 6 Dec 2026: a cell is culled by its nearest edge, so beyond these every piece is a speck of a pixel or two) How far (m) each model is drawn; the cell meshes are culled by distance in the scene's onBeforeRender
-const FAR = { cassaro_high: 85, cassaro_menu: 140, bag_pile3: 180, mega0: 420, mega1: 420, mega2: 420, mega_burnt0: 420, mega_burnt1: 420, bag_pile0: 160, bag_pile1: 160, bag_pile2: 160, bin_over: 380, cardboard: 120, dump_mattress: 180, dump_fridge: 180, dump_chair: 180, dump_sofa: 180, dump_wreck: 180, litter0: 60, litter1: 60, litter_cafe: 60, mwaste0: 100, mwaste1: 100, mcrates: 200, cafe_set: 280, cafe_set_b: 280, planter0: 200, planter1: 200, planter2: 200, pot0: 160, pot1: 160, pot2: 200, pot3: 200, scooter: 300, bin_small: 250, bags: 250, bollard: 280, hydrant: 200, phone: 250, postbox: 200, cabinet: 200, bench: 300, lamp_wall: 320, awning: 300, stall_table: 320, umbrella: 340,
+const FAR = { cassaro_high: 85, cassaro_menu: 140, bag_pile3: 180, mega0: 420, mega1: 420, mega2: 420, mega_burnt0: 420, mega_burnt1: 420, bag_pile0: 160, bag_pile1: 160, bag_pile2: 160, bin_over: 380, cardboard: 120, dump_mattress: 180, dump_fridge: 180, dump_chair: 180, dump_sofa: 180, dump_wreck: 180, litter0: 60, litter1: 60, litter_cafe: 60, mwaste0: 100, mwaste1: 100, mcrates: 200, cafe_table: 280, cafe_table_b: 280, cafe_chair: 280, cafe_chair_b: 280, planter0: 200, planter1: 200, planter2: 200, pot0: 160, pot1: 160, pot2: 200, pot3: 200, scooter: 300, bin_small: 250, bags: 250, bollard: 280, hydrant: 200, phone: 250, postbox: 200, cabinet: 200, bench: 300, lamp_wall: 320, awning: 300, stall_table: 320, umbrella: 340,
   signal: 350, signal_arm: 380, busstop: 300, bin_big: 380, panda: 130, punto: 130, smart: 130, van: 130, ape: 500, apetaxi: 500, lamp_pole: 650, utility_pole: 500, candelabra: 450, monument: 600, monument_s: 600, shelter: 350, fountain: 600,
   shrub: 350, macchia: 450, ficus: 1300, holm_b: 1100, jacaranda: 1000, tree: 1000, holm: 1100, orange: 800, pine: 1100, pine_b: 1100, plane: 1100, plane_b: 1100, plane_bare: 1100, plane_bare_b: 1100, aleppo: 1100, cypress: 1300, cypress_b: 1300, palm_fan_a: 1300, palm_fan_b: 1500, palm_fan_c: 1100, palm_date_a: 1100, palm_date_b: 1200,
   beach_umbrella: 420, sunbed: 220, kiosk: 450, hedge: 260 };
@@ -6077,6 +6086,9 @@ export function buildProps(ctx) {
   if (location.search.includes('debug')) window.__fadeFreeze = FREEZE;
   const api = { beginFrame, pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, clearVehicles: phys.clearVehicles, fixedWithin: phys.fixedWithin, solidWithin: phys.solidWithin, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/streetlife/markets.js
   api.grid = phys.grid;
+  api.avoidCafe = phys.cafe.avoidCafe;
+  api.registerStreetImpact = phys.cafe.registerStreetImpact;
+  api.applyStreetImpact = phys.cafe.applyStreetImpact;
   api.registerSigns = phys.registerSigns;
   api.watchParking = phys.watchParking;
   if (location.search.includes('debug')) { window.__props = Object.assign(api, { jobs, phys }); window.__signals = { clock: signalClock, lamps, light: signalLight }; }

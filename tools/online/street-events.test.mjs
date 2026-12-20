@@ -231,3 +231,118 @@ test('driver scene fits a single 55m slot regardless of spectator count, respect
     assert.equal(e.stats.driverTx,2);
   }
 });
+
+function detailSetup(){
+  let t=0;
+  const car={x:-4300.32,z:8100.78,th:-Math.PI/2}, peer={...car,handle:8,shown:true,lastRx:0};
+  const props={}, hits=[], horns=[], traffic={};
+  props.registerStreetImpact=callback=>{ props.send=callback; };
+  props.applyStreetImpact=(...args)=>{ hits.push(args); props.send(...args); return true; };
+  const lane=streetEvents({car,props,traffic,others:new Map([[8,peer]]),now:()=>t,
+    active:()=>true,onHorn:event=>horns.push(event)});
+  lane.enable(true);lane.sent(lane.pack(0),0,false);
+  return {car,peer,props,hits,horns,traffic,lane,at:time=>{peer.lastRx=t=time;}};
+}
+
+test('café moves retain their final absolute position through quantisation, retry and mixed actor packets',()=>{
+  const {car,peer,props,hits,traffic,lane,at}=detailSetup();
+  const x=car.x+11,z=car.z;
+  props.send(x,z,1,2,'cafe_chair');
+  at(200);
+  props.send(x,z,2.1,-.75,'cafe_chair');
+  props.send(x,z,0,1,'cafe_table_b');
+  props.send(x,z,0,1,'unknown');
+  props.send(x,z,8,1,'cafe_table');
+  assert.equal(lane.due(450),false);
+  assert.equal(lane.due(500),true);
+  at(500);
+  traffic.onStreetEvent(1,'hit',4,2,9,x,z);
+  const b=lane.pack(500).slice();
+  assert.equal(b.length,24);
+  assert.equal(b[0],1);
+  assert.equal(b[8],0x76);
+  assert.deepEqual(lane.pack(501).slice(8),b.slice(8));
+  lane.sent(b,501,true);
+  assert.equal(lane.stats.sent,1);
+  assert.equal(lane.stats.propTx,2);
+  assert.equal(lane.pack(510),null);
+  lane.receive(peer,b,510);
+  assert.deepEqual(hits,[[-4289.3125,8100.75,2.125,-.75,'cafe_chair'],[-4289.3125,8100.75,0,1,'cafe_table_b']]);
+  assert.equal(lane.stats.propRx,2);
+  assert.equal(lane.pack(520),null);
+  lane.enable(false);
+  assert.equal(props.send,null);
+});
+
+test('one horn per hold, no release sound on landing, nearby only and no spoofed distant events',()=>{
+  const {car,peer,props,hits,horns,lane,at}=detailSetup();
+  car.flying=true;lane.horn();
+  car.flying=false;car.onFoot=true;lane.horn();
+  assert.equal(lane.pack(0),null);
+  car.onFoot=false;
+  lane.horn();
+  assert.ok(lane.due(1));
+  const b=lane.pack(2).slice();
+  assert.equal(b.length,8);assert.equal(b[0],0x86);
+  lane.sent(b,2,true);
+  lane.receive(peer,b,5);lane.receive(peer,b,6);
+  assert.deepEqual(horns,[{x:-4300.3125,z:8100.75,th:car.th}]);
+  for(let t=250;t<3000;t+=250){at(t);lane.horn();assert.equal(lane.pack(t),null);}
+  at(3500);
+  lane.horn({detail:{first:false}});
+  assert.equal(lane.pack(3500),null);
+  lane.horn({detail:{first:true}});
+  props.send(car.x,car.z,.5,.5,'cafe_chair_b');
+  const pair=lane.pack(3500).slice();
+  assert.equal(pair.length,16);
+  peer.x=car.x+56;lane.receive(peer,pair,3501);
+  peer.x=car.x+20;lane.receive(peer,pair,3502);
+  peer.x=car.x;
+  const invalid=pair.slice();invalid[6]=1;invalid[15]=4;lane.receive(peer,invalid,3503);
+  invalid[15]=0;invalid[13]=128;lane.receive(peer,invalid,3504);
+  assert.deepEqual(hits,[]);assert.equal(horns.length,1);
+  lane.receive(peer,pair,3505);
+  assert.equal(hits.length,1);assert.equal(horns.length,2);
+  peer.z=car.z+56;assert.equal(lane.pack(3506),null);
+  at(6000);lane.horn();props.send(car.x,car.z,0,0,'cafe_table');
+  assert.equal(lane.pack(6000),null);
+});
+
+test('constant dragging and horn spam stay inside the existing shared-street budget',()=>{
+  const {car,props,lane,at}=detailSetup();
+  let packets=0;
+  for(let t=0;t<60000;t+=100){
+    at(t);
+    lane.horn();
+    for(let i=0;i<20;i++)props.send(car.x+i*.5,car.z,1,2,'cafe_chair');
+    const b=lane.pack(t);
+    if(!b)continue;
+    assert.ok(b.length<=32);lane.sent(b,t,false);packets++;
+  }
+  assert.ok(packets<=245);
+  assert.equal(lane.stats.hornTx,1);
+  assert.ok(lane.stats.propTx>900);
+});
+
+test('late arrivals receive a single snapshot, coalescing nearby peers and excluding unloaded chairs',()=>{
+  const {car,peer,props,lane,at}=detailSetup();
+  const c={x0:car.x,z0:car.z,x:car.x+1,z:car.z,st:0,model:'cafe_chair'};
+  const expired={...c,x0:c.x0+2,dead:true};
+  peer.x+=100;
+  for(const slot of [c,expired])props.send(slot.x0,slot.z0,slot.x-slot.x0,0,slot.model,slot);
+  assert.equal(lane.pack(1),null);
+  peer.x=car.x;at(5000);
+  lane.observe(peer,5000);
+  lane.observe({...peer,seenFurniture:false},5100);
+  assert.equal(lane.due(5500),false);
+  at(7000);
+  assert.equal(lane.due(7000),false);
+  at(7310);
+  assert.ok(lane.due(7310));
+  const event=lane.pack(7310);
+  assert.equal(event.length,8);
+  assert.equal(event[5],16);
+  lane.sent(event,7310,true);
+  lane.observe(peer,7450);
+  assert.equal(lane.pack(9500),null);
+});

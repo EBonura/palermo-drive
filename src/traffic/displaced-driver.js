@@ -7,7 +7,7 @@ const lines = [
 ];
 const HOP = .42, SHOUT = .95, CHASE = 7, LIMIT = 6;
 
-export function displacedDrivers({traffic, car, peds, say, driverClear}) {
+export function displacedDrivers({traffic, car, peds, say, driverClear, stolenId, caught}) {
   const active = new Set();
   function drop(s) {
     if (peds.puppet(s.id) === s.actor) peds.remove(s.id);
@@ -66,7 +66,15 @@ export function displacedDrivers({traffic, car, peds, say, driverClear}) {
       const {actor:a,target:p,id,jump:j}=s;
       if (peds.puppet(id)!==a || p.away || (p!==car && !p.shown) ||
           (car.x-a.x)**2+(car.z-a.z)**2>65**2) {drop(s);continue;}
+      // Theft installs the borrowed vehicle after the traffic hook returns.
+      if (p===car && stolenId && s.vehicle===undefined) s.vehicle=stolenId();
+      if (p===car && stolenId && (s.vehicle==null || s.vehicle!==stolenId())) s.done=true;
       s.t+=dt;
+      if (s.knock) {
+        const phase=(s.t-s.knock)/.38;
+        a.fight=phase<1 ? {pose:'slap',phase} : null;
+        if (phase>=1) s.knock=0;
+      }
       if (j) {
         const f=Math.min(1,s.t/HOP);
         a.x=j.x+j.dx*f; a.z=j.z+j.dz*f;
@@ -93,7 +101,27 @@ export function displacedDrivers({traffic, car, peds, say, driverClear}) {
       const angle=Math.atan2(dx,dz), rel=angle-(p.th??p.h??0);
       const gap=p.onFoot ? 1.15 : .53+Math.min(s.width*.5/Math.abs(Math.sin(rel)),s.length*.5/Math.abs(Math.cos(rel)));
       const step=s.done ? .55 : Math.min(.8,d-gap);
-      if (step<.08) {a.state='stand';peds.face(id,p.x,p.z);continue;}
+      if (step<.08) {
+        a.state='stand'; peds.face(id,p.x,p.z);
+        // A fast pass never ejects anyone. A stopped thief gets a knock
+        // and a beat to drive away before the owner tries the door.
+        if (p===car && !s.done && (p.onFoot || (!p.flying && Math.hypot(p.vx||0,p.vz||0)<1.1))) {
+          if (!s.contact) {
+            s.contact=s.t;
+            if (!p.onFoot) {
+              s.knock=s.t;
+              say(a,'Scinni, ca è mia!', 'Get out, it’s mine!');
+            }
+          }
+          if (s.t-s.contact >= (p.onFoot ? .12 : 1.05)) {
+            s.contact=0; a.fight=null; s.knock=0;
+            if (caught?.(s)) active.delete(s); // Sciarra now owns this exact puppet.
+            else s.done=true;
+          }
+        } else s.contact=0;
+        continue;
+      }
+      s.contact=0;
       const dir=s.done ? (s.away ??= angle+Math.PI) : angle;
       for (const turn of [0,.85,-.85]) {
         const x=a.x+step*Math.sin(dir+turn),z=a.z+step*Math.cos(dir+turn);

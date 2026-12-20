@@ -46,11 +46,12 @@ export function createHorn({ keys, car, getVolume }) {
 
   function update(dt, playing) {
     const want = playing && !!keys.KeyH && !car.onFoot;   // the horn is the vehicle's: on foot H is silent, as the pad's B already is
-    if (want && !on) start();
+    const first = want && !on;
+    if (first) start();
     else if (!want && on) stop();
     if (on && (pulse -= dt) <= 0) {
       pulse = 0.25;
-      dispatchEvent(new CustomEvent('pd-horn', { detail: { x: car.x, z: car.z, r: 28 } }));
+      dispatchEvent(new CustomEvent('pd-horn', { detail: { x: car.x, z: car.z, r: 28, first } }));
     }
   }
 

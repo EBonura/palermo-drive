@@ -5,15 +5,20 @@ import { oneWayMs, streetNow, shareRail } from './street-clock.js';
 // [age in 25ms units:4 kind:4][id u32 LE][vx i8][vz i8][vy u8], 0.5/0.5/0.25 m/s.
 // Same distance tiers as relay-worker/src/hub.rs. Bound work even in a pile-up.
 const CAR=1, WALKER=2, STOLEN=3, VAN=4, SOLD=5, TIMING=6;
+// The relay already restricts timing records (low nibble 6) to 55 m.
+// Keep the model order stable. Old clients ignore unknown subtypes.
+const BREAK=0x46, FURNITURE=0x76, HORN=0x86;
+const models=['cafe_chair','cafe_chair_b','cafe_table','cafe_table_b'];
+const turn=2*Math.PI;
 const EMPTY=new Uint8Array(0), MAX_AGE=350, MAX_PENDING=16;
 const stolen = k => k===STOLEN || k===SOLD;
 const range2 = (a,b) => (a.x-b.x)**2+(a.z-b.z)**2;
 const signed = v => Math.max(-127, Math.min(127, Math.round(v*2)));
 const actor = (kind,id) => id+(kind===WALKER?1:kind>=VAN?2:0)*4294967296;
-export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0,now=()=>performance.now()}) {
+export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn,handle=()=>0,now=()=>performance.now()}) {
   let enabled=false, announce=false, applying=false, last=0, tokens=5, advanced=-Infinity;
   const queue=[], packet=new Uint8Array(32), view=new DataView(packet.buffer);
-  const stats={driverTx:0,driverRx:0,queued:0, sent:0, batches:0, advanced:0, expired:0, limited:0, applied:0, ignored:0, timingTx:0, timingRx:0, lagChecks:0, lagMismatch:0, lagErrorMs:0, lagSevere:0, wreckRepairs:0, walkerRepairs:0, propTx:0, propRx:0};
+  const stats={driverTx:0,driverRx:0,queued:0, sent:0, batches:0, advanced:0, expired:0, limited:0, applied:0, ignored:0, timingTx:0, timingRx:0, lagChecks:0, lagMismatch:0, lagErrorMs:0, lagSevere:0, wreckRepairs:0, walkerRepairs:0, propTx:0, propRx:0, hornTx:0, hornRx:0};
   function distance(t) {
     let best=Infinity;
     for(const p of others.values()) {
@@ -63,13 +68,89 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
     if(enabled && others.size)repairDue=true;
   };
   const candidates=[];
-  const fallen=[],breaks=[];
-  function reportBreak(x,z,vx,vz,key){
-    if(!enabled || applying || !active() || !others.size || !((x-car.x)**2+(z-car.z)**2<=8**2))return;
+  const fallen=[],details=[],moved=[];
+  let lastPulse=-Infinity, lastHorn=-Infinity, snapshotAt=Infinity;
+  function detail(type,x,z,u,v,key) {
+    if(!enabled || applying || !active() || !others.size || !Number.isFinite(x+z+u+v) ||
+       (x-car.x)**2+(z-car.z)**2>(type===BREAK?8:15)**2)return;
     const t=now();
     if(distance(t)>55**2)return;
-    if(breaks.length>=8)breaks.shift();
-    breaks.push({x,z,vx,vz,key,t});
+    // Furniture is absolute displacement from the tile's anchor. Replace
+    // earlier nudges so a phone missing a packet can still catch up.
+    if(type===FURNITURE){
+      const old=details.find(d=>d.type===type && d.key===key && d.x===x && d.z===z);
+      if(old){old.u=u;old.v=v;old.t=t;return;}
+    }
+    if(details.length>=MAX_PENDING)details.splice(details[0].type===HORN?1:0,1);
+    const event={type,x,z,u,v,key,t};
+    if(type===HORN)details.unshift(event);else details.push(event);
+  }
+  function reportBreak(x,z,vx,vz,key){detail(BREAK,x,z,signed(vx),signed(vz),key);}
+  function reportFurniture(x,z,dx,dz,model,c){
+    const key=models.indexOf(model);
+    if(key<0 || Math.abs(dx)>7.94 || Math.abs(dz)>7.94 || !enabled || applying)return;
+    // A visitor can arrive after the chair settles. Keep only this client's
+    // latest nearby moves. Never pin a streamed tile or echo a remote pose.
+    if(c && typeof WeakRef==='function'){
+      let i=moved.findIndex(m=>m.ref.deref()===c);
+      if(i<0){
+        if(moved.length>=MAX_PENDING)moved.shift();
+        i=moved.push({ref:new WeakRef(c)})-1;
+      }
+      moved[i].at=now();
+    }
+    detail(FURNITURE,x,z,Math.round(dx*16),Math.round(dz*16),key);
+  }
+  function observe(p,t){
+    if(!enabled)return;
+    const d=range2(car,p);
+    if(d>60**2 || p.away){p.seenFurniture=false;return;}
+    if(p.seenFurniture || d>55**2 || !active())return;
+    p.seenFurniture=true;
+    // A newly introduced client still has to opt in to street events and
+    // stream the nearby tile. Coalesce arrivals into one delayed snapshot.
+    if(moved.length)snapshotAt=Math.min(snapshotAt,t+1800);
+  }
+  function snapshot(){
+    snapshotAt=Infinity;
+    for(let i=moved.length-1;i>=0;i--){
+      const c=moved[i].ref.deref();
+      if(!c || c.dead || c.st!==0 || (c.x===c.x0 && c.z===c.z0)){moved.splice(i,1);continue;}
+      reportFurniture(c.x0,c.z0,c.x-c.x0,c.z-c.z0,c.model);
+    }
+  }
+  function replayFurniture(x,z,u,v,model,p,t){
+    if(!models[model] || Math.abs(u)>127 || Math.abs(v)>127)return;
+    const mine=moved.findIndex(m=>{
+      const c=m.ref.deref();
+      return c && c.model===models[model] && (c.x0-x)**2+(c.z0-z)**2<=.05**2;
+    });
+    // Break a simultaneous shove tie identically on both screens.
+    if(mine>=0 && t-moved[mine].at<300 && handle()<p.handle)return;
+    if(!props?.applyStreetImpact?.(x,z,u/16,v/16,models[model]))return;
+    if(mine>=0)moved.splice(mine,1);
+    const old=details.findIndex(f=>f.type===FURNITURE && f.key===model && (f.x-x)**2+(f.z-z)**2<=.05**2);
+    if(old>=0)details.splice(old,1);
+    stats.propRx++;
+  }
+  function horn(event){
+    if(event?.detail?.first===false || !enabled || car.onFoot || car.flying || !Number.isFinite(car.th))return;
+    // Both horn implementations emit every 250 ms while held. Only the
+    // leading edge may wake a parked state, never a stream of audio.
+    const t=now(),gap=t-lastPulse;lastPulse=t;
+    if(gap<450 || t-lastHorn<1000)return;
+    lastHorn=t;
+    detail(HORN,car.x,car.z,Math.round(car.th*256/turn),0,0);
+  }
+  function detailsReady(t){
+    if(t>=snapshotAt)snapshot();
+    if(!details.length)return false;
+    for(let i=details.length-1;i>=0;i--){
+      const f=details[i];
+      if(t-f.t>(f.type===FURNITURE?4500:MAX_AGE) || range2(car,f)>15**2)details.splice(i,1);
+    }
+    if(distance(t)>55**2)details.length=0;
+    return !!details.length;
   }
   if(pedestrians)pedestrians.onStreetLanding=(id,x,z,seconds)=>{
     if(!enabled||applying||!others.size)return;
@@ -190,19 +271,17 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
   }
   function packPriority(t) {
     const b=packActors(t);
-    if(!enabled || !breaks.length)return b;
+    if(!enabled || !detailsReady(t))return b;
     prune(t);
-    if(t-breaks[breaks.length-1].t>350 || distance(t)>55**2){breaks.length=0;return b;}
     if(tokens<1)return b;
     let i=b?.length||0;
-    if(i && (b[0]&15)!==TIMING)return b;
-    while(breaks.length && i<32){
-      const f=breaks.shift();
-      if(t-f.t>350 || range2(car,f)>15**2)continue;
-      packet[i]=0x46;
+    // Never remove records until the state was accepted for upload.
+    for(let j=0;j<details.length && i<32;j++){
+      const f=details[j];
+      packet[i]=f.type;
       view.setUint16(i+1,Math.round(f.x*16),true);
       view.setUint16(i+3,Math.round(f.z*16),true);
-      packet[i+5]=signed(f.vx);packet[i+6]=signed(f.vz);packet[i+7]=f.key;
+      packet[i+5]=f.u;packet[i+6]=f.v;packet[i+7]=f.key;
       i+=8;
     }
     return i>(b?.length||0)?packet.subarray(0,i):b;
@@ -248,10 +327,19 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
             traffic?.pursuits?.receive(p,t,data,i,Math.min(.18,2*oneWayMs()/1000));
             continue;
           }
-          if(b[i]===0x46 && range2(p,car)<=55**2){
-            const x=data.getUint16(i+1,true)/16,z=data.getUint16(i+3,true)/16;
-            if(replayBreak(x+4096*Math.round((p.x-x)/4096),z+4096*Math.round((p.z-z)/4096),
-               data.getInt8(i+5)/2,data.getInt8(i+6)/2,b[i+7],p.x,p.z))stats.propRx++;
+          if(b[i]===BREAK || b[i]===FURNITURE || b[i]===HORN){
+            if(range2(p,car)>55**2)continue;
+            const qx=data.getUint16(i+1,true)/16,qz=data.getUint16(i+3,true)/16;
+            const x=qx+4096*Math.round((p.x-qx)/4096),z=qz+4096*Math.round((p.z-qz)/4096);
+            if((x-p.x)**2+(z-p.z)**2>16**2)continue;
+            const u=data.getInt8(i+5),v=data.getInt8(i+6),model=b[i+7];
+            if(b[i]===HORN){
+              if(v || model || t-(p.lastStreetHorn??-Infinity)<800)continue;
+              p.lastStreetHorn=t;
+              onHorn?.({x,z,th:u*turn/256});stats.hornRx++;
+            }else if(b[i]===FURNITURE){
+              replayFurniture(x,z,u,v,model,p,t);
+            }else if(replayBreak(x,z,u/2,v/2,model,p.x,p.z))stats.propRx++;
             continue;
           }
           if(b[i]===0x36 && range2(p,car)<=55**2 && handle()===leader(t)){
@@ -302,13 +390,25 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
     return true;
   }
   return {
-    get enabled(){return enabled;}, stats, pack, receive,
-    enable(value){ driver=null; traffic?.driverScenes?.reset(); enabled=announce=!!value; shareRail(enabled?others:null); traffic?.pursuits?.clear(); shareBreaks(enabled?reportBreak:null); breaks.length=0; queue.length=0; fallen.length=0; tokens=5; advanced=-Infinity; nextCorrection=0;repairDue=false; },
+    get enabled(){return enabled;}, stats, pack, receive, horn, observe,
+    enable(value){
+      driver=null; traffic?.driverScenes?.reset(); enabled=announce=!!value;
+      shareRail(enabled?others:null); traffic?.pursuits?.clear();
+      shareBreaks(enabled?reportBreak:null);
+      props?.registerStreetImpact?.(enabled?reportFurniture:null);
+      details.length=queue.length=fallen.length=moved.length=0;
+      snapshotAt=Infinity; lastPulse=lastHorn=advanced=-Infinity; tokens=5; nextCorrection=0; repairDue=false;
+    },
     // Stationary players can otherwise wait four seconds to show a slap.
     // Advance at most one regular state per second, inside the normal 10 Hz cap.
     due(t) {
       if(t-advanced<1000)return false;
       if(driver && driver.last===-Infinity && driverDue(t)) {prune(t);if(tokens>=1)return true;}
+      // Broken scenery rides normal states. Wake a stationary sender for
+      // a horn or a final settled furniture pose, never every dragging step.
+      if(detailsReady(t) && details.some(f=>f.type===HORN || (f.type===FURNITURE && t-f.t>=300))){
+        prune(t);if(tokens>=1)return true;
+      }
       if(!queue.length)return repairDue && t>=nextCorrection && distance(t)<=55**2;
       prune(t);
       return !!queue.length && tokens>=1 && t-queue[0].time>=85 && distance(t)<=180**2;
@@ -319,21 +419,22 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
       if(!b.length)return;
       const count=b.length/8;
       tokens--;
-      if((b[0]&15)===TIMING) {
-        stats.timingTx+=count;
-        for(let i=0;i<b.length;i+=8) {
-          if(b[i]===0x46)stats.propTx++;
-          if(b[i]===0x66 && driver) {
-            stats.driverTx++;
-            driver.last=t;
-            if(!driver.bits)driver=null;
-          }
+      let actors=0, sentDetails=0;
+      for(let i=0;i<b.length;i+=8){
+        if((b[i]&15)!==TIMING){actors++;continue;}
+        if(b[i]===BREAK || b[i]===FURNITURE){stats.propTx++;sentDetails++;}
+        if(b[i]===HORN){stats.hornTx++;sentDetails++;}
+        if(b[i]===0x66 && driver){
+          stats.driverTx++;driver.last=t;
+          if(!driver.bits)driver=null;
         }
-        if(early){advanced=t;stats.advanced++;}
-        return;
       }
-      queue.splice(0,count);
-      stats.sent+=count; stats.batches++;
+      if(sentDetails)details.splice(0,sentDetails);
+      stats.timingTx+=count-actors;
+      if(actors){
+        queue.splice(0,actors);
+        stats.sent+=actors; stats.batches++;
+      }
       if(early){ advanced=t; stats.advanced++; }
     },
   };

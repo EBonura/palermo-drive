@@ -41,6 +41,11 @@ try {
     step();
     const family = document.documentElement.dataset.pad;
     xbox.axes[0] = 0;
+    const steer = [0, .08, -.12, -.25, .25, .50, .8, 1, -1, 0].map(x => {
+      ps.axes[0] = x;
+      step();
+      return car.padSteer;
+    });
     const offer = document.createElement('div');
     offer.className = 'pd-online-bar';
     document.body.append(offer);
@@ -58,7 +63,7 @@ try {
     const press = i => { button(i, true); button(i, false); };
     const keys = () => events.slice(offset).filter(e=>e.startsWith('keydown')).map(e=>e.slice(8));
     let offset = events.length;
-    const prompt = controls.createAnswer({ T: s=>s });
+    const prompt = controls.createAnswer({ T: s=>s, onPick: k => events.push('keydown Answer-' + k) });
     prompt.show({ yes:'yes', no:'no' });
     press(5); // RB uses the vehicle without touching the prompt.
     press(13); // Decline without also drinking.
@@ -97,17 +102,37 @@ try {
     press(5);
     car.wings = false; press(4);
     const driving = keys();
+    offset = events.length;
+    car.wings = car.flying = true;
+    document.body.append(offer);
+    button(1,true); button(6,true); button(6,false);
+    car.flying = false;
+    frames(); offer.remove(); frames();
+    const touchdown = events.slice(offset);
+    offset = events.length;
+    button(1,false);
+    press(1); document.body.append(offer); press(1); offer.remove();
+    const hornAndRefuse = keys();
+    ps.axes[0] = .8; step();
+    game.state = 'menu'; step(); const menu = car.padSteer;
+    game.state = 'play'; step(); const carried = car.padSteer;
+    ps.axes[0] = 0; step(); ps.axes[0] = .8; step();
+    const recentered = car.padSteer;
+    dispatchEvent(new Event('blur')); const suspended = car.padSteer;
+    step(); const blurred = car.padSteer;
+    dispatchEvent(new Event('focus')); step(); const resumed = car.padSteer;
+    const transitions = [menu, carried, recentered, suspended, blurred, resumed];
     car.onFoot = true;
     slots = [];
     connect('gamepaddisconnected');
     step();
-    const stopped = car.footFwd;
+    const stopped = [car.footFwd, car.footStick, car.padSteer];
     slots = [xbox];
     xbox.buttons[7].pressed = true;
     for (let i = 0; i < 15; i++) step();
-    return { empty, gas, active, writes, family, events, walking, stopped, answer, joined, onJoin, street, stillWalking, combat, foot, steal, driving };
+    return { empty, gas, active, writes, family, events, walking, stopped, answer, joined, onJoin, street, stillWalking, combat, foot, steal, driving, steer, touchdown, hornAndRefuse, transitions };
   });
-  assert.deepEqual(result.answer, ['Vehicle','KeyE','KeyQ']);
+  assert.deepEqual(result.answer, ['Vehicle','Answer-no','Answer-yes']);
   assert.equal(result.joined, 1);
   assert.deepEqual(result.onJoin, []);
   assert.deepEqual(result.street, ['KeyF', 'KeyU']);
@@ -122,8 +147,17 @@ try {
   assert.equal(result.gas, true);
   assert.equal(result.family, 'xbox');
   assert.equal(result.walking, 0.8);
-  assert.equal(result.stopped, 0);
-  for (const action of ['keyup KeyW', 'keydown KeyD', 'keyup KeyD', 'keydown KeyY', 'keydown KeyP', 'keydown ShiftLeft'])
+  assert.deepEqual(result.stopped, [0,0,0]);
+  const s = result.steer;
+  assert.deepEqual(s.slice(0,3), [0,0,0]);
+  assert.equal(s[3], -s[4]);
+  assert.ok(0 < s[4] && s[4] < s[5] && s[5] < s[6] && s[6] < 1);
+  assert.deepEqual(s.slice(7), [1,-1,0]);
+  assert.deepEqual(result.transitions, [0,0,s[6],0,0,s[6]]);
+  assert.deepEqual(result.touchdown, ['keydown KeyH','keydown KeyS','keyup KeyS']);
+  assert.deepEqual(result.hornAndRefuse, ['KeyH','KeyN']);
+  assert.ok(!result.events.some(k => /Key[AD]$/.test(k)));
+  for (const action of ['keyup KeyW', 'keydown KeyY', 'keydown KeyP', 'keydown ShiftLeft'])
     assert.ok(result.events.includes(action), action);
   console.log('Empty polls', result.empty, 'active polls', result.active, 'redundant icon writes', result.writes);
 } finally { await browser.close(); }

@@ -1297,3 +1297,4 @@ html:has(.sf-root:not([hidden])) #foot-hint, html:not(.pd-foot) #foot-hint { dis
 @media(max-width:900px) {
   #pd-ui[data-st=pause] .pd-s-options .pd-quick .pd-qbtn {padding-inline:6px;min-width:0;flex-shrink:1}
 }
+html:not(.touch) .pd-row[data-opt="touchControls"] { display: none; }

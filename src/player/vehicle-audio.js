@@ -171,7 +171,8 @@ export function createVehicleAudio(env) {
   function hornUpdate(key, down, dt, x, z) {
     const H = HORNS[key];
     if (!H || !a.ready) { if (horn.on) hornStop(); return !!H; }
-    if (down && !horn.on) {
+    const first = down && !horn.on;
+    if (first) {
       horn.on = true; horn.idx = 0; horn.next = 0; horn.pulse = 0;
       if (H.kind === 'chord') {
         const ctx = a.ctx, g = ctx.createGain(), lp = ctx.createBiquadFilter(), oscs = H.freqs.map(f => { const o = ctx.createOscillator(); o.type = H.wave; o.frequency.value = f; o.connect(lp); o.start(); return o; });
@@ -185,7 +186,7 @@ export function createVehicleAudio(env) {
       const t = a.ctx.currentTime;
       if (t >= horn.next) { hornNote(H, H.notes[horn.idx % H.notes.length]); horn.idx++; horn.next = Math.max(t, horn.next) + H.dt; }
     }
-    if (horn.on && (horn.pulse -= dt) <= 0) { horn.pulse = 0.25; dispatchEvent(new CustomEvent('pd-horn', { detail: { x, z, r: 28 } })); }
+    if (horn.on && (horn.pulse -= dt) <= 0) { horn.pulse = 0.25; dispatchEvent(new CustomEvent('pd-horn', { detail: { x, z, r: 28, first } })); }
     return true;
   }
 

@@ -72,9 +72,22 @@ try {
      cam.lookAt(x,a.y+.95,z);
    };
  });
+ if(process.env.CAUGHT) {
+   await page.waitForFunction(()=>[...game.traffic.driverScenes.displaced].some(s=>s.knock),{timeout:5200});
+   await shot('knock');
+   await page.waitForFunction(()=>game.car.onFoot && !game.traffic.driverScenes.displaced.size,{timeout:3600});
+   assert.ok(await page.evaluate(()=>[...__peds.scripted.values()].some(c=>c.appearanceId===expectedWho)));
+   await shot('caught');
+   await page.evaluate(()=>game.filmCam=null);
+   await page.waitForFunction(()=>game.sfida.active(),{timeout:6500});
+   await new Promise(r=>setTimeout(r,800));
+   await shot('ring');
+   console.log('Same driver knocked, pulled player out and started Sciarra.');
+ } else {
  await page.keyboard.down('w');await new Promise(r=>setTimeout(r,930));await page.keyboard.up('w');
  await new Promise(r=>setTimeout(r,500));
  const chase=await inspect(); console.log('chase',chase);await shot('chase');
  assert.ok(chase.same && !chase.curse && Math.hypot(chase.x-shout.x,chase.z-shout.z)>.3);
+ }
  assert.deepEqual(errors,[]);
 } finally {await browser.close();server?.server.close()}

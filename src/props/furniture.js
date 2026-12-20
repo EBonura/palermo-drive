@@ -8,7 +8,7 @@ const HEIGHT=768;
 const PLASTIC=24, CARRIER=25, PACKING=26, PAPER=27, QUILT=28, FABRIC=29, CHAR=30, LABEL=31;
 const inserts={cast:PAINT,vent:PAINT,post:ROUTES,phone:ROUTES,packing:PACKING,paper:PAPER,crate:CRATE,leaf:LEAF,bloom:BLOOM,fruit:FRUIT,bus:11,meter:12,oranges:13,lemons:14,routes:ROUTES};
 const finishes = [
-  [WOOD, 'kiosk dump_chair bench cafe_set cafe_set_b stall_table cassaro_high cassaro_menu'],
+  [WOOD, 'kiosk dump_chair bench cafe_table cafe_table_b cafe_chair cafe_chair_b stall_table cassaro_high cassaro_menu'],
   [PAINT, 'smk_totem dump_wreck bin_big bin_over bin_small cabinet shelter meter lamp_pole lamp_wall candelabra utility_pole bollard bollard_rw fontanella hydrant postbox phone busstop dump_fridge'],
   [STONE, 'rubble0 rubble1 rubble2 monument monument_s fountain planter0 planter1 planter2'],
   [CANVAS, 'hedge dump_sofa dump_mattress awning umbrella beach_umbrella sunbed'],

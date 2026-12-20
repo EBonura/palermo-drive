@@ -1,6 +1,6 @@
 import { stepAside } from './walker-space.js';
 import { yieldGuest } from './guest-space.js';
-import { footBox } from '../player/foot-collisions.js';
+import { yieldToTraffic } from './traffic-clearance.js';
 import { WALKER_KNOCK, liftWalker, carryWalker, tumbleAngle } from '../core/impact.js';
 import { streetNow } from '../online/street-clock.js';
 import { walkSpeed, runSpeed, streetId, passengerId, roll, PITCH, streetScanner, launchTicks, sampleWalk, walkPath, parkingExit } from './street-walks.js';
@@ -1185,10 +1185,10 @@ export function createPedestrians(env) {
     if (streetIds[i]) boardedUntil.set(streetIds[i],streetTime+20);
     grudgeT = 6; AGE[i] = -999; LEAVE[i] = -1; RX[i] = 0; return true;
   }
-  // something happened at (x, z): who is within r and can see it answers by their traits. kind: 'slap' | 'crash' | 'horn'. skip: the one it happened to
+  // something happened at (x, z): who is within r and can see it answers by their traits. kind: 'slap' | 'crash'. skip: the one it happened to
   const stimT = { slap: 0, crash: 0, horn: 0 };
   function stimulus(kind, x, z, r = 15, skip = -1) {
-    if (!(kind in stimT) || stimT[kind] > 0) return; stimT[kind] = kind === 'horn' ? 1.5 : 0.8;
+    if (!(kind in stimT) || stimT[kind] > 0) return; stimT[kind] = 0.8;
     const r2 = r * r; let n = 0;
     for (let i = 0; i < N.n && n < 10; i++) {
       if (i === skip || ST[i] >= DODGE || RX[i] === R_FLEE) continue;
@@ -1202,7 +1202,6 @@ export function createPedestrians(env) {
         if (n === 0 && u < TEMPER[v]) yell(i, 'Talìa unni vai!');
         n++; continue;
       }
-      if (kind === 'horn') { if (u < 0.5) { react(i, R_LOOK, x, z, rand(1, 2.2)); if (d < 12 && u < 0.5 * TEMPER[v] && n < 2) yell(i); n++; } continue; }
       if (kind === 'slap' && d < 9 && BOLD[v] * TEMPER[v] > 0.55 && u < 0.3 * streetOdds(x, z).back / 0.5 && grudge(i, 'slap')) { n++; continue; }   // a bystander steps in: more often the rougher the quarter
       if (BOLD[v] < 0.35 && u < 0.75) react(i, NONNA[v] && u < 0.35 ? R_COWER : R_FLEE, x, z, rand(3, 6));
       else if (NOSY[v] > 0.55 && u < 0.85) react(i, PHONE[v] && u < 0.45 ? R_FILM : R_GAWK, x, z, rand(4, 9));
@@ -1211,7 +1210,53 @@ export function createPedestrians(env) {
       n++;
     }
   }
-  addEventListener('pd-horn', e => { const d = e.detail || {}; if (Number.isFinite(d.x)) stimulus('horn', d.x, d.z, Math.min(d.r || 20, 20)); });
+  // A tap should always read on screen. Pick the people actually in
+  // the lane first, then the nearest witnesses, independent of slot order.
+  function hearHorn({detail:d}) {
+    if (d?.first===false) return;
+    if (stimT.horn>0 || !Number.isFinite(d?.x) || !Number.isFinite(d.z)) return;
+    const {x,z,th=car.th}=d, fx=Math.sin(th), fz=Math.cos(th);
+    const floor=groundY(x,z)+(d.th==null ? car.deck||0 : 0);
+    const near=[];
+    function consider(i,guest,dx,dz,y,id) {
+      const d2=dx*dx+dz*dz;
+      if (d2>18**2 || Math.abs(y-floor)>2.5) return;
+      const along=dx*fx+dz*fz, side=dx*fz-dz*fx;
+      if (along<-.5 && d2>6**2) return;
+      const clearLane=!guest && along>0 && along<11 && Math.abs(side)<1.9;
+      near.push({i,guest,id,side,clearLane,score:d2+(clearLane?0:400)});
+    }
+    for(let i=0;i<N.n;i++) {
+      if(ST[i]>=DODGE || RX[i]===R_FLEE || RX[i]===R_COWER || LEAVE[i]>=0 || VAR[i]===WCV || VAR[i]===HEALV) continue;
+      consider(i,null,X[i]-x,Z[i]-z,Y[i],who(i));
+    }
+    for(const c of scripted.values()) if(slappable(c) && !c.fight && c.state==='stand')
+      consider(-1,c,c.x-x,c.z-z,c.y,c.appearanceId??c.id);
+    near.sort((a,b)=>a.score-b.score || a.id-b.id);
+    if (!near.length) return;
+    stimT.horn=2.2;
+    for(let n=0;n<Math.min(6,near.length);n++) {
+      const {i,guest,id,side,clearLane}=near[n];
+      const reply=roll(id,94)<.5 ? 'Chi suoni?!' : 'Amunì, passu!';
+      if(guest) {
+        face(guest.id,x,z);
+        guest.hornUntil=scriptClock+1.15;
+        if(!n) env.shout?.(guest.x,guest.y+1.9,guest.z,reply);
+        continue;
+      }
+      if(!react(i,R_LOOK,x,z,1.15+roll(id,95)*.45)) continue;
+      if(!n) yell(i,reply);
+      const sign=Math.abs(side)>.08 ? Math.sign(side) : roll(id,96)<.5 ? -1 : 1;
+      const sx=fz*sign, sz=-fx*sign;
+      if(clearLane && !CALM[VAR[i]] && canHop(X[i],Z[i],sx,sz)) {
+        ST[i]=DODGE; TMR[i]=0; V[i]=0; REACT[i]=-2;
+        VX[i]=sx*3.7; VZ[i]=sz*3.7;
+        TH[i]=THT[i]=Math.atan2(sx,sz);
+      } else if(!n || TEMPER[VAR[i]]>.55) comeback[i]=1.15;
+    }
+  }
+  addEventListener('pd-horn',hearHorn);
+  addEventListener('pd-remote-horn',hearHorn);
   // on foot you came at them at a jog or a run: a stumble, then they answer by temper (a look, an insult, or a slap back)
   function bump(i, nx, nz) {
     BMP[i] = 3; const v = VAR[i], u = Math.random();
@@ -1500,21 +1545,29 @@ export function createPedestrians(env) {
   // Build the close contact list once per frame. The fixed-rate walking
   // controller only checks people within one stride, never the entire cast.
   const bodies=new Int16Array(CAP), guests=[], trafficBodies=[], peerBodies=[];
-  const point={x:0,z:0};
+  const point={x:0,z:0}, roadside=[];
   let bodyN=0;
   function contactLists() {
     bodyN=0;
     guests.length=trafficBodies.length=peerBodies.length=0;
-    if (car.onFoot) {
-      for(const c of scripted.values()) if((c.crowd||c.dancer) && !c.att && !c.fight &&
-          (c.x-car.x)**2+(c.z-car.z)**2<9) guests.push(c);
+    roadside.length=0;
+    for(const c of scripted.values()) {
+      if(c.rider || c.att || c.seated)continue;
+      const dist=(c.x-car.x)**2+(c.z-car.z)**2;
+      // Local mission actors cannot delay the shared departure clock.
+      if(dist<48**2 && (!sharing || c.crowd))roadside.push(c);
+      if(car.onFoot && (c.crowd||c.dancer) && !c.fight && dist<9)guests.push(c);
     }
     if(sharing && env.streetPeers) for(const peer of env.streetPeers()) {
       if(peer.shown && !peer.away && peer.vehicle==='foot' && !(peer.h>2) &&
          (peer.x-car.x)**2+(peer.z-car.z)**2<35**2)peerBodies.push(peer);
     }
     if(env.traffic?.vehicles)for(const v of env.traffic.vehicles) {
-      if(!v.dead&&!v.fly&&!v.down && (v.x-car.x)**2+(v.z-car.z)**2<32**2)trafficBodies.push(v);
+      if(!v.dead&&!v.fly&&!v.down && (v.x-car.x)**2+(v.z-car.z)**2<48**2){
+        v.walkFX=Math.sin(v.h);v.walkFZ=Math.cos(v.h);
+        v.walkLead=Math.min(9,1.2+Math.max(0,v.v)*.85);
+        trafficBodies.push(v);
+      }
     }
   }
   function separateFoot(c,x,z,r) {
@@ -1544,17 +1597,6 @@ export function createPedestrians(env) {
     if(dd>=.75*.75)return;
     const d=Math.sqrt(dd);
     pushOut(i,d?dx/d:1,d?dz/d:0,Math.min(.75-d,dt*2.6));
-  }
-  function avoidTraffic(i) {
-    for(const v of trafficBodies) {
-      const r=v.ty.halfDiagonal+.34;
-      if(Math.abs(v.x-X[i])>r || Math.abs(v.z-Z[i])>r)continue;
-      point.x=X[i];point.z=Z[i];
-      if(footBox(point,v.x,v.z,v.h,v.ty.L,v.ty.W,.31) &&
-        Math.abs(Y[i]-env.traffic.vehicleY(v))<2 && walkCell(point.x,point.z)) {
-        X[i]=point.x;Z[i]=point.z;
-      }
-    }
   }
   // spatial hash for pedestrian-pedestrian spacing
   const neighbours = walkerGrid();
@@ -2046,7 +2088,6 @@ export function createPedestrians(env) {
         }
         const cdx = X[i] - car.x, cdz = Z[i] - car.z;
         if (cdx*cdx+cdz*cdz < 25**2) {
-          if(trafficBodies.length)avoidTraffic(i);
           for(const peer of peerBodies)giveWay(i,peer.x,peer.z,dti);
         }
         if (car.onFoot) {
@@ -2109,6 +2150,23 @@ export function createPedestrians(env) {
         }
       }
 
+      if (ST[i]<FLY && env.props?.avoidCafe && (X[i]-car.x)**2+(Z[i]-car.z)**2<26**2) {
+        point.x=X[i]; point.z=Z[i]; point.footY=Y[i];
+        if (env.props.avoidCafe(point) && walkCell(point.x,point.z)) { X[i]=point.x; Z[i]=point.z; }
+      }
+      if (ST[i]<FLY && trafficBodies.length && (X[i]-car.x)**2+(Z[i]-car.z)**2<32**2) {
+        point.x=X[i];point.z=Z[i];
+        yieldToTraffic(point,hx,hz,Y[i],who(i),dti,trafficBodies,env.traffic.vehicleY,walkCell);
+        if (ST[i]<=WAIT && (point.x!==X[i] || point.z!==Z[i])) {
+          const stride=Math.hypot(point.x-hx,point.z-hz);
+          if(stride>.002 && V[i]<.12){
+            V[i]=Math.min(2.8,stride/dti);
+            PH[i]+=stride/STRIDE[VAR[i]];
+            TH[i]+=clamp(angDiff(Math.atan2(point.x-hx,point.z-hz),TH[i]),-8*dti,8*dti);
+          }
+        }
+        X[i]=point.x;Z[i]=point.z;
+      }
       // ground height, eased so stepping onto a curb isn't a pop. Every other frame is plenty for the height (tile-aware groundY is the dearest call here), and someone standing still only looks now and then, for a tile that comes in under them
       if (V[i] > 0.02 || st >= DODGE ? every > 0 || ((i + frameNo) & 1) === 0 : ((i + frameNo) & 15) === 0) {
         // Keep walking and collisions active behind the camera, but only
@@ -2493,15 +2551,23 @@ export function createPedestrians(env) {
   }
   // Whoever is in the strip ahead of a rider on the pavement (src/traffic/traffic.js), or on a pedestrian street: the distance along (fx, fz) to the nearest person (1e9 when the strip is clear).
   // Looks in the spatial hash of this frame only, a few buckets, so it costs nothing to the people themselves.
-  function walkerAhead(x, z, fx, fz, len, half) {
+  function walkerAhead(x, z, fx, fz, len, half, vehicle) {
     const hw = half + 0.3, ex = x + fx * len, ez = z + fz * len;
     const i0 = Math.floor((Math.min(x, ex) - hw) / 1.5), i1 = Math.floor((Math.max(x, ex) + hw) / 1.5), j0 = Math.floor((Math.min(z, ez) - hw) / 1.5), j1 = Math.floor((Math.max(z, ez) + hw) / 1.5);
-    let best = 1e9;
+    let best = 1e9, level;
+    // Do not brake for a walker on a different deck. Sample road height
+    // only after a candidate passes the strip check.
+    for (const c of roadside) {
+      const dx=c.x-x, dz=c.z-z, al=dx*fx+dz*fz;
+      if(al>0 && al<best && al<len && Math.abs(dx*fz-dz*fx)<hw &&
+        (!vehicle || Math.abs(c.y-(level ??= env.traffic.vehicleY(vehicle)))<2))best=al;
+    }
     for (let ix = i0; ix <= i1; ix++) for (let iz = j0; iz <= j1; iz++) {
       for (let j = hHead[hkey(ix, iz)]; j >= 0; j = hNext[j]) {
-        if (ST[j] >= FLY) continue;
+        if (j >= N.n || ST[j] >= FLY) continue;
         const dx = X[j] - x, dz = Z[j] - z, al = dx * fx + dz * fz;
-        if (al > 0 && al < best && al < len && Math.abs(dx * fz - dz * fx) < hw) best = al;
+        if (al > 0 && al < best && al < len && Math.abs(dx * fz - dz * fx) < hw &&
+          (!vehicle || Math.abs(Y[j]-(level ??= env.traffic.vehicleY(vehicle)))<2)) best = al;
       }
     }
     return best;
@@ -2642,7 +2708,7 @@ export function createPedestrians(env) {
       }
       const tilt = a[j+3], seated = c.att && c.seated;
       const walk = c.state === 'walk' || c.stepping, running = walk ? c.speed > 2.25 : c.pose >= 1 && c.pose <= 4;
-      const motion = c.fight?.pose || (seated || (c.rider && !c.standingRide) ? 'rider' : c.rider ? 'hold' : c.recovery != null ? 'rise' : c.cursing ? 'curse'
+      const motion = c.fight?.pose || (seated || (c.rider && !c.standingRide) ? 'rider' : c.rider ? 'hold' : c.recovery != null ? 'rise' : c.cursing || c.hornUntil>scriptClock ? 'curse'
         : Math.abs(tilt) > 1.4 && c.lift < .05 ? 'down' : Math.abs(tilt) > .35 ? 'air'
         : c.sit ? (c.crowd ? 'floor' : 'seated') : c.dancer && c.pose >= 0 ? 'dance' : running ? 'run' : walk ? 'walk'
         : c.pose === 5 || c.writer ? 'curse' : 'idle');
@@ -2661,8 +2727,20 @@ export function createPedestrians(env) {
     const sp = sPos.array, sa = sA.array, sb = sB.array;
     let k = 0;
     for (const c of scripted.values()) {
-      if(c.crowd && (c.yielding || car.onFoot || peerBodies.length))
-        yieldGuest(c,car.onFoot?car:null,peerBodies,dt,guestClear);
+      if(c.crowd){
+        const x=c.x,z=c.z;
+        if(c.yielding || car.onFoot || peerBodies.length)
+          yieldGuest(c,car.onFoot?car:null,peerBodies,dt,guestClear);
+        if(dt>0 && trafficBodies.length && !c.sit && !c.att && !c.fight && c.state==='stand' &&
+           (x-car.x)**2+(z-car.z)**2<32**2){
+          point.x=c.x; point.z=c.z;
+          yieldToTraffic(point,x,z,c.y,c.appearanceId,dt,trafficBodies,env.traffic.vehicleY,guestClear,c);
+          if(point.x!==c.x || point.z!==c.z){
+            c.ph+=Math.hypot(point.x-c.x,point.z-c.z)/1.25;
+            c.x=point.x; c.z=point.z; c.stepping=c.yielding=true;
+          }
+        }
+      }
       if (c.state === 'walk') {
         const dx = c.tx - c.x, dz = c.tz - c.z, d = hyp2(dx, dz), step = c.speed * dt;
         if (d <= step + 0.02) { c.x = c.tx; c.z = c.tz; c.state = 'stand'; const cb = c.cb; c.cb = null; if (cb) { try { cb(c.id); } catch (e) { /* ignore */ } } }

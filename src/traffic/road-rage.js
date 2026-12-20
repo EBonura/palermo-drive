@@ -13,7 +13,7 @@ const angry=honked=>honked ? ['E chi suoni, a banda?', 'What’s that, a brass b
   ['Ma chi fa, ti vo’ sciarriari?', 'Are you looking for a fight?'];
 const identity=v=>Math.imul(v.id+1,0x9E3779B1)>>>3;
 
-export function createRoadRage({traffic, car, peds, solid, driverClear, say, available, challenge, inChallenge}) {
+export function createRoadRage({traffic, car, peds, solid, driverClear, say, available, challenge, inChallenge, stolenId, pullOver}) {
   let scene = null, wait = 0;
   function clear(delay = 12) {
     const s = scene;
@@ -163,7 +163,15 @@ export function createRoadRage({traffic, car, peds, solid, driverClear, say, ava
       } else if(a.cursing)peds.face(r.id,p.x,p.z);
     }
   }
-  const stolen=displacedDrivers({traffic,car,peds,say,driverClear});
+  const stolen=displacedDrivers({traffic,car,peds,say,driverClear,stolenId,
+    caught(s) {
+      if (scene || !available() || inChallenge?.()) return false;
+      if (!car.onFoot && !pullOver?.(s.actor)) return false;
+      if (!challenge(s.id,s.actor.v,false)) return false;
+      wait=3;
+      return true;
+    }
+  });
   function taken(v,target,law) {
     let existing;
     if (scene?.v===v && scene.vehicleId===v.id) {

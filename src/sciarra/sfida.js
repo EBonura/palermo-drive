@@ -491,7 +491,7 @@ function art() {
   return ART;
 }
 
-export function createSfida({ driverClear, scene, camera, car, pedestrians, groundY, floorY = groundY, shout, sfx, shake, swing, parked = null, sweep = null, clearVehicles = null, fixed = null, solid = null, traffic = null, game }) {
+export function createSfida({ stolenId, pullOver, driverClear, scene, camera, car, pedestrians, groundY, floorY = groundY, shout, sfx, shake, swing, parked = null, sweep = null, clearVehicles = null, fixed = null, solid = null, traffic = null, game }) {
   const style = document.createElement('style'); style.textContent = CSS + foodCss; document.head.appendChild(style);
   const root = document.createElement('div'); root.className = 'sf-root'; root.hidden = true; document.body.appendChild(root);
   const theirHand = createSlap({ scene, camera, solid: true });
@@ -2358,7 +2358,7 @@ export function createSfida({ driverClear, scene, camera, car, pedestrians, grou
   let footT = 0, evBusy = false;
   addEventListener('pd-event-busy', e => { evBusy = !!e.detail; });
   const rage = createRoadRage({
-    traffic, car, peds:pedestrians, solid, driverClear,
+    traffic, car, peds:pedestrians, solid, driverClear, stolenId, pullOver,
     inChallenge:()=>!!(G || pending || S),
     available:() => !STREET_OFF && !S && !pending && !G && !evBusy && !car.flightLocked &&
       game.state === 'play' && performance.now()/1000-lastEnd >= COOL_S && !nearAlbero(car.x,car.z,40),

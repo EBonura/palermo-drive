@@ -588,6 +588,12 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         }
         v.desiredOffset=avoidance.offset(v,e,sw,obstacles,obstacleCount);
         v.desired=clamp(gap/Math.max(3,e.v*.7),0,1);
+        // Shared departures bypass local driver control. Use their existing
+        // 10 Hz queue check and stopping envelope for walkers as well.
+        if ((v.x-focus.x)**2+(v.z-focus.z)**2 < 40**2) {
+          const clear=crossingGap(v,e,peds,Math.sin(v.h),Math.cos(v.h));
+          queue=Math.min(queue,Math.max(0,clear-.35));
+        }
         v.parkingGap=Math.min(queue,v.parkingGap);
       }
     }
@@ -975,7 +981,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     for (const k of GO_ROUND) {
       const l = v.pavO + k;
       if (!(paveAt(e0, ax, az, 0.5, l) && paveAt(e0, ax, az, len * 0.5, l) && paveAt(e0, ax, az, len + 1.5, l)) || !(paveAt(e0, ax, az, 0.5, l + 0.3 * Math.sign(k)) && paveAt(e0, ax, az, len + 1.5, l + 0.3 * Math.sign(k)))) continue;   // (and a little more room on the side of the kerb or the wall)
-      if (peds.walkerAhead(v.x + e0.rx * (l - lc), v.z + e0.rz * (l - lc), fx, fz, len, half) >= 1e9) return l;
+      if (peds.walkerAhead(v.x + e0.rx * (l - lc), v.z + e0.rz * (l - lc), fx, fz, len, half, v) >= 1e9) return l;
     }
     return 0;
   }
@@ -1147,19 +1153,23 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (v.amb && !v.reckless && (v.pav || e0.ped) && time >= v.walkNo) {   // people on foot ahead, on the pavement or in a pedestrian street: the crowd does not step aside for a rider, so the rider goes round them where the pavement has room, else slows
       const half = ty.W / 2 + 0.3, len = 2 + sp * 1.2;
       const lc = (v.x - NX[e0.a]) * e0.rx + (v.z - NZ[e0.a]) * e0.rz, sh = v.pav ? (v.pavD || v.pavO) - lc : 0;   // (the strip is asked along the line it is following)
-      const wd = peds ? peds.walkerAhead(v.x + e0.rx * sh, v.z + e0.rz * sh, fx, fz, len, half) : 1e9;
+      const wd = peds ? peds.walkerAhead(v.x + e0.rx * sh, v.z + e0.rz * sh, fx, fz, len, half, v) : 1e9;
       if (wd < 1e9) {
         const l = v.pav && time >= v.sideT ? lineRound(v, e0, fx, fz, len, half) : 0;
         if (l) { v.pavD = l; v.pavDT = time + clamp((wd + 2) / PAVEMENT_PASS_SPEED, 1, 4); v.sideT = time + 0.3; }
         else {
           if (v.pav) v.sideT = time + 0.5;
+          v.parkingGap=Math.min(v.parkingGap,Math.max(0,wd-L2-.65));
           interact(leader, ty, sp, sab, ot, wd - L2 - 0.5, 0, null);   // (a gap of its own to show)
           if (v.stuck > 2) { v.walkNo = time + 4; v.pavO = 0; v.pavNext = time + 8; }   // held up too long: down to the road, or on through slowly where there is no road to go to
         }
       }
     } else if (!(v.amb && e0.ped)) {
       const gap = crossingGap(v, e0, peds, fx, fz, stepN);
-      if (gap < Infinity) interact(leader, ty, sp, sab, ot, gap, 0, null);
+      if (gap < Infinity) {
+        v.parkingGap=Math.min(v.parkingGap,Math.max(0,gap-.35));
+        interact(leader, ty, sp, sab, ot, gap, 0, null);
+      }
     }
     // junction: hold at the stop line when someone has priority, the light is red or the exit is blocked
     let hold = false;
@@ -1406,20 +1416,28 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   }
 
   // ---------- the player's horn: vehicles ahead make room and sometimes answer ----------
-  addEventListener('pd-horn', ev => {
-    const d = ev.detail || {}, px = d.x ?? car.x, pz = d.z ?? car.z, r = d.r ?? 30, fx = Math.sin(car.th), fz = Math.cos(car.th);
+  let answerAt=0;
+  function hearHorn({detail:d}) {
+    if (d?.first===false) return;
+    if (time<answerAt || !Number.isFinite(d?.x) || !Number.isFinite(d.z)) return;
+    const th=d.th??car.th, fx=Math.sin(th), fz=Math.cos(th);
+    let closest=null, best=28*28;
     for (const v of vs) {
-      if (v.fly) continue;
-      const dx = v.x - px, dz = v.z - pz, d2 = dx * dx + dz * dz;
-      if (d2 > r * r || d2 < 1) continue;
-      const al = dx * fx + dz * fz, lt = dx * -fz + dz * fx;
-      if (al < 2 || Math.abs(lt) > 7) continue; // only those ahead of the lapa, roughly in its way
-      v.hornT = 3.2;
-      const roll = Math.random();
-      if (roll < 0.25) v.honkAt = time + 0.25 + Math.random() * 0.8;
-      else if (roll < 0.34) shoutAt(v);
+      if (v.fly || v.dead || v.hide || v.down || v.driverOut || v.noRider || v.stranded) continue;
+      const dx=v.x-d.x, dz=v.z-d.z, d2=dx*dx+dz*dz;
+      if (d2>28**2 || dx*fx+dz*fz<1 || Math.abs(dx*fz-dz*fx)>5) continue;
+      if (Math.abs(baseY(v)-groundY(d.x,d.z)-(d.th==null ? car.deck||0 : 0))>2.6) continue;
+      v.hornT=3.2;
+      if(d2<best) {closest=v;best=d2;}
     }
-  });
+    if(!closest) return;
+    answerAt=time+2.2;
+    // One reply, even in a queue. Don't postpone it with every audio pulse.
+    closest.honkAt=time+.32;
+    if (best<12**2) shoutAt(closest,'E unni àiu a iri?!');
+  }
+  addEventListener('pd-horn',hearHorn);
+  addEventListener('pd-remote-horn',hearHorn);
 
   // ---------- step ----------
   const drivers = driverGrid(), forward = headingCache();

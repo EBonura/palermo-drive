@@ -540,7 +540,7 @@ function canEnterOwnVehicle() {
   if (Math.abs(v.y - playerY) > 2.6) return false;
   return Number.isFinite(vehicleAccess(v, v, v.length, v.width, INTERACTION_KEEP, 'own'));
 }
-function safeExitPoint(rolling = false) {   // rolling: the vehicle goes on at speed, so not out of its nose (it would run the walker down); the sides, then behind
+function safeExitPoint(rolling = false, owner = null) {   // rolling: the vehicle goes on at speed, so not out of its nose (it would run the walker down); the sides, then behind
   const dims = vehicle.getDimensions(), s = Math.sin(car.th), c = Math.cos(car.th), w = dims.width * 0.5 + FOOT_RADIUS + 0.3, l = dims.length * 0.5 + FOOT_RADIUS + 0.3;
   const fwd = car.vx * s + car.vz * c;
   const door = avatar?.doorZ() || 0;
@@ -548,8 +548,17 @@ function safeExitPoint(rolling = false) {   // rolling: the vehicle goes on at s
   if (Math.abs(door) > .4) candidates.push([w,0],[-w,0]);
   if (rolling) candidates.push([0,fwd > 0 ? -l : l]);
   else candidates.push([0,-l],[0,l]);
+  if (owner) {
+    // Open on the owner's side, leaving space between the two people.
+    const sign = (owner.x-car.x)*c - (owner.z-car.z)*s >= 0 ? 1 : -1;
+    candidates.unshift([sign*w,door-.85],[sign*w,door+.85]);
+  }
   for (const [side, forward] of candidates) {
     const x = car.x + c * side + s * forward, z = car.z - s * side + c * forward;
+    if (owner) {
+      const gap = (owner.x-x)**2 + (owner.z-z)**2;
+      if (gap < .65**2 || gap > 2.1**2) continue;
+    }
     const bounds = hooks.bounds || D.bounds;
     if (x < bounds[0] || x > bounds[2] || z < bounds[1] || z > bounds[3]) continue;
     const here = groundY(car.x, car.z) + (car.deck || 0), surface = hooks.level?.(x, z, here + 0.3);
@@ -599,18 +608,20 @@ let hop = null;   // { mode: 'in'|'out', t, x, y, z } — x,y,z: the other end o
 const hopArc = k => 4 * HOP_H * k * (1 - k);
 // Remember the look offset relative to the walker, not a compass bearing.
 let footYaw = 0, footPitch = 0;
-function setOnFoot(on, walkerHeading = car.th, from = null) {
+function setOnFoot(on, walkerHeading = car.th, from = null, owner = null) {
   if (on === onFoot) return;
   if (on && (car.flying || car.wet > 0.05 || car.agl > 2)) return;
   const bailV = on ? [car.vx, car.vz] : null;   // getting out while moving is allowed (the owner, 5 Dec 2026): you land with a little of its speed
   const rolling = on && Math.hypot(car.vx, car.vz) > COAST_V;   // and since 10 Dec 2026 the vehicle goes on with the speed it had until it stops (src/player/vehicle-coast.js); slower than that it stops where you jump
-  const exit = on ? safeExitPoint(rolling) : null;
+  const exit = on ? safeExitPoint(rolling, owner) : null;
+  if (owner && !exit) return;
   if (on && !exit) { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: car.x, z: car.z, text: T('Un c\u2019è spaziu ppì scìnniri!', 'No room to get out!') } })); return; }
   const transfer = on
     ? avatar?.start(rolling ? 'bail' : 'exit', exit.x, exit.floor + (raisedMask(exit.x,exit.z) ? CURB : 0), exit.z, car.th)
     : from && avatar?.start('enter', from.x, from.y, from.z, walkerHeading);
   if (!transfer) avatar?.reset();
   if (rolling) vehicle.coast.snapshot();   // the vehicle as it is now, before the car is given to the walker
+  mobile.releaseAll();
   onFoot = on;
   car.onFoot = on;
   if (on) car.boostT = 0;   // and when the vehicle is left (src/player/vehicle.js BOOST_K)
@@ -925,14 +936,17 @@ function walkPhysics(dt) {
   if (sfida?.active()) { car.vx = car.vz = car.vf = 0; return; }   // in a Sfida the walker stands on their mark (src/sciarra/sfida.js)
   const look = Number(!!keys.KeyZ) - Number(!!keys.KeyX);
   if (look) vehicle.turnFootView(look * FOOT_TURN * dt);
-  const forward = Number(!!(keys.KeyW || keys.ArrowUp)) - Number(!!(keys.KeyS || keys.ArrowDown));
+  const throttle = Number(!!(keys.KeyW || keys.ArrowUp)) - Number(!!(keys.KeyS || keys.ArrowDown));
+  const forward = throttle || car.touchForward || 0;
   const side = Number(!!(keys.KeyA || keys.ArrowLeft)) - Number(!!(keys.KeyD || keys.ArrowRight));
-  const turn = Math.max(-1, Math.min(1, side - (car.footStick || 0))) * (forward < 0 ? -1 : 1);   // car.footStick: the pad's left stick, in proportion (src/ui/gamepad.js). Stepping back, left and right swap, as when reversing the lapa: left backs you towards the left (the owner, 6 Dec 2026)
+  // Reverse the heading when backing up so left still moves the walker left.
+  const turn = (side || -(car.touchSteer || car.footStick || 0)) * (forward < 0 ? -1 : 1);
   footTurn += (turn * FOOT_TURN - footTurn) * (1 - Math.exp(-(turn ? 9 : 25) * dt));   // a tap is a small turn, and it stops as soon as you let go
   if (Math.abs(footTurn) > 0.01) { vehicle.turnFootView(footTurn * dt); car.th = car.footViewHeading; }
   const run = !!(keys.ShiftLeft || keys.ShiftRight), moveLen = Math.abs(forward), stick = car.footFwd || 0;
   const swimming = inSea(car.x, car.z);
-  const speed = (swimming ? (run ? FOOT_SWIM_FAST : FOOT_SWIM) : run ? FOOT_RUN : stick > 0.8 ? FOOT_JOG : FOOT_WALK) * (forward < 0 ? 0.5 : 1);   // were 1.55 and 6.2, then 2.8 and 18 (5 Dec)
+  const pace = stick > 0.8 ? FOOT_JOG : FOOT_WALK + (FOOT_JOG - FOOT_WALK) * Math.max(0, ((car.touchForward || 0) - 0.7) / 0.3);
+  const speed = (swimming ? (run ? FOOT_SWIM_FAST : FOOT_SWIM) : run ? FOOT_RUN : pace) * (forward < 0 ? 0.5 : 1);   // were 1.55 and 6.2, then 2.8 and 18 (5 Dec)
   let targetX = 0, targetZ = 0;
   if (shove) { shove.t -= dt; if (shove.t <= 0) shove = null; }
   const slapped = brawl.stunned() || sfida?.stunned() || shoved();
@@ -992,7 +1006,7 @@ function walkPhysics(dt) {
   const bounds = hooks.bounds || D.bounds;
   if (px >= bounds[0] && px <= bounds[2] && pz >= bounds[1] && pz <= bounds[3]) { car.x = px; car.z = pz; }
   else { car.x=ox; car.z=oz; }
-  footCollision = !!propsApi.collideFoot?.(car) || !!inCrowd;
+  footCollision = !!propsApi.collideFoot?.(car, FOOT_RADIUS, false, null, footJump) || !!inCrowd;
   if (lastVehiclePose && Math.abs(lastVehiclePose.y - car.footY) <= 2.6) footCollision = footBox(car, lastVehiclePose.x, lastVehiclePose.z, lastVehiclePose.th, lastVehiclePose.length, lastVehiclePose.width) || footCollision;
   for (const v of abandonedVehicles) if (!Number.isFinite(v.pose.y) || Math.abs(v.pose.y - car.footY) <= 2.6) footCollision = footBox(car, v.pose.x, v.pose.z, v.pose.th, v.length, v.width) || footCollision;
   footCollision = collideFootTraffic(car, traffic.vehicles, FOOT_RADIUS, false, traffic.vehicleY) || footCollision;
@@ -1127,7 +1141,7 @@ function updateHud(dt) {
 
 // ---------- loop ----------
 // Touch controls, landscape prompt and HUD layout for phones write into the same keys map.
-const mobile = setupMobile({ keys, camState, renderer, camera });
+const mobile = setupMobile({ car, keys, camState, renderer, camera });
 mobile.adopt({ exit: actionButton, steal: vehiclePrompt.el, call: callButton, punch: punchButton });   // in this order: src/mobile.css shows the first that applies
 placeAt(0, 0);
 { // ?spot=2&cam=1&turn=135 starts at a teleport spot, camera mode and heading offset in degrees
@@ -1167,7 +1181,7 @@ const game = {
   time: { hour: 16.5, isNight: false, night: 0, dusk: 0 }, // [day/night] filled in by src/environment/daynight.js every frame; modules may also listen for 'pd-time'
   settings: { quality: 'high', drawDistance: 1, volume: 0.8, units: 'kmh', camera: -1, ...{} },
   start() { this.state = 'play'; document.documentElement.classList.remove('pd-paused'); camState.mode = this.settings.camera; camState.init = false; showKeyHint(); },
-  pause() { if (this.state === 'play') { this.state = 'pause'; document.documentElement.classList.add('pd-paused'); } },   // pd-paused: the call card and the tape offer stand aside while a menu is open (src/ui.css)
+  pause() { if (this.state === 'play') { mobile.releaseAll(); this.state = 'pause'; document.documentElement.classList.add('pd-paused'); } },   // pd-paused: the call card and the tape offer stand aside while a menu is open (src/ui.css)
   resume() { if (this.state === 'pause') { this.state = 'play'; last = performance.now(); document.documentElement.classList.remove('pd-paused'); } },
 };
 // Fast travel moves the controlled actor. A parked vehicle stays behind
@@ -1195,6 +1209,7 @@ game.backOnRoad = () => { if (onFoot) callVehicle(); else placeAt(car.x, car.z);
 // what a player sees (the ?gfx, ?pr, ?sh, ?crowd and ?road flags and the automatic graphics went on 10 Dec 2026).
 function applySettings() {
   const st = game.settings;
+  mobile.setJoystick(st.touchControls === 'stick');
   perf.configure({ ratio: Math.min(devicePixelRatio, 2) });
   vehicle.setVolume?.(st.volume);
   traffic.setVolume?.(st.volume);
@@ -1265,7 +1280,12 @@ function driverClear(x,z,r) {
   });
   return ok;
 }
-sfida = createSfida({ driverClear, scene, camera, car, pedestrians, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), shout: shouts.shout, sfx, shake: k => vehicle.camFx?.({ trauma: k }), swing: (contact, how) => slap.start(contact, how), parked: () => onFoot ? lastVehiclePose : null, sweep: (x, z, r) => propsApi.sweep?.(x, z, r) || 0, clearVehicles: (x, z, r, loose) => propsApi.clearVehicles?.(x, z, r, loose) || null, fixed: (x, z, r) => !!propsApi.fixedWithin?.(x, z, r), solid: (x,z,r) => !!propsApi.solidWithin?.(x,z,r), traffic, game });
+sfida = createSfida({ stolenId: () => vehicle.borrowed() ? vehicle.activeVehicleId() : null,
+    pullOver(owner) {
+      if (!vehicle.borrowed() || avatar?.busy() || car.boarding || car.flying || car.wet > .05 || car.agl > 2) return false;
+      setOnFoot(true, car.th, null, owner);
+      return onFoot;
+    }, driverClear, scene, camera, car, pedestrians, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), shout: shouts.shout, sfx, shake: k => vehicle.camFx?.({ trauma: k }), swing: (contact, how) => slap.start(contact, how), parked: () => onFoot ? lastVehiclePose : null, sweep: (x, z, r) => propsApi.sweep?.(x, z, r) || 0, clearVehicles: (x, z, r, loose) => propsApi.clearVehicles?.(x, z, r, loose) || null, fixed: (x, z, r) => !!propsApi.fixedWithin?.(x, z, r), solid: (x,z,r) => !!propsApi.solidWithin?.(x,z,r), traffic, game });
 if (window.game) window.game.sfida = sfida;
 game.inSfida = () => !!sfida?.active();   // the call cards wait while a Sciarra is open (src/jobs/mission-director.js)
 if (params.has('sfida')) {   // ?sfida=picciottu[&sfidaat=x,z,deg]: a Sfida in a fixed test ring, on the lawn of Piazza Magione unless sfidaat says where (x, z from proj) and which way the fighters face (degrees)
@@ -1289,7 +1309,7 @@ const missions = createMissions({ ...worldEnv, game, vehicle, pedestrians, traff
 const mapPin = createMapPin({ car, traffic, missions, pinRoute, mapRoute, mapMarkers, host: document.getElementById('where') });   // the player's own pin and the way there (Pòrtami ddà on the big map)
 if (window.game) window.game.mapPin = mapPin;
 // Multiplayer goes through one relay (src/online/online.js, docs/ONLINE.md), and nothing connects until the player says yes on its name card. ?p2p=off leaves it out: the game then has no multiplayer UI at all.
-const net = (typeof __PD_ONLINE__ === 'undefined' || __PD_ONLINE__) && params.get('p2p') !== 'off' ? (await import('./online/online.js')).createOnline({ ...worldEnv, sun, pedestrians, parkedPose: () => lastVehiclePose, getOut: () => { if (!onFoot) { car.vx = car.vz = car.vf = 0; setOnFoot(true); } return onFoot; }, footState: () => ({ jump: footJump, lean: shoved()?.lean || brawl.stunned()?.lean || 0 }), slapped: slappedBy, game, vehicle, mapMarkers, getDrunk: () => drunk, missions, traffic, followRoute, sfida }) : {};
+const net = (typeof __PD_ONLINE__ === 'undefined' || __PD_ONLINE__) && params.get('p2p') !== 'off' ? (await import('./online/online.js')).createOnline({ ...worldEnv, props: propsApi, sun, pedestrians, parkedPose: () => lastVehiclePose, getOut: () => { if (!onFoot) { car.vx = car.vz = car.vf = 0; setOnFoot(true); } return onFoot; }, footState: () => ({ jump: footJump, lean: shoved()?.lean || brawl.stunned()?.lean || 0 }), slapped: slappedBy, game, vehicle, mapMarkers, getDrunk: () => drunk, missions, traffic, followRoute, sfida }) : {};
 if (net.sharedStreets) streetSession = net;
 if (net.debug) field?.multiplayer?.(() => net.debug.stats, () => net.debug.streetStats);
 const playlog = createPlayLog({ game, car, renderer, perf, getName: () => net.statsName?.() || '', getPlayers: () => net.players?.().length || 0, getMissionId: () => missions.state?.ev?.slot?.id, getShadow: () => renderer.shadowMap.enabled ? sun.shadow.mapSize.x : 0, getGfx: () => 'high' });

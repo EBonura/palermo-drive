@@ -1,0 +1,41 @@
+// Give the bumper room before it reaches a walker. Resolve in the vehicle's
+// frame, using the previous foot position so a clock-driven walk can't snap
+// straight back into traffic. No timers, random choices or network events.
+import { footBox } from '../player/foot-collisions.js';
+
+export function yieldToTraffic(point, oldX, oldZ, y, id, dt, vehicles, getY, canWalk, guest) {
+  for (const v of vehicles) {
+    const dx=point.x-v.x, dz=point.z-v.z;
+    const reach=v.ty.halfDiagonal+.4+v.walkLead;
+    if (Math.abs(dx)>reach || Math.abs(dz)>reach) continue;
+    const fx=v.walkFX, fz=v.walkFZ;
+    const side=dx*fz-dz*fx, along=dx*fx+dz*fz;
+    const width=v.ty.W*.5+.38, length=v.ty.L*.5;
+    if (Math.abs(side)>width || along < -length-.32 || along>length+v.walkLead || Math.abs(y-getY(v))>=2) continue;
+    const x=point.x,z=point.z;
+    if (along>length && (v.v>.1 || v.walkHold)) {
+      const before=(oldX-v.x)*fz-(oldZ-v.z)*fx;
+      const sign=Math.abs(before)>.04 ? Math.sign(before) : ((id^v.streetId)&1 ? 1 : -1);
+      // Try the opposite side if hemmed in against a wall or parked car.
+      for(let attempt=0;attempt<2;attempt++){
+        const k=attempt ? -sign : sign;
+        const clear=k*width-side;
+        if(canWalk(x+fz*clear,z-fx*clear,guest)){
+          const shift=k*Math.min(Math.abs(clear),Math.max(0,k*(before-side)+dt*2.8));
+          if(canWalk(x+fz*shift,z-fx*shift,guest)){
+            point.x=x+fz*shift;point.z=z-fx*shift;
+            break;
+          }
+        }
+      }
+    }
+    // Contact can still occur on a turn, a spawn or a long frame. The
+    // player's 18 cm push cap is shorter than a scooter's step at 30 FPS.
+    if (footBox(point,v.x,v.z,v.h,v.ty.L,v.ty.W,.31,false,Infinity) && !canWalk(point.x,point.z,guest)) {
+      point.x=oldX; point.z=oldZ;
+      if (!canWalk(oldX,oldZ,guest) || footBox(point,v.x,v.z,v.h,v.ty.L,v.ty.W,.31,true)) {
+        point.x=x; point.z=z;
+      }
+    }
+  }
+}
