@@ -2459,11 +2459,11 @@ export function createPedestrians(env) {
     sShow(n > 0, sOnB);
   }
   // The people of the dance of Piazza Bellini (src/streetlife/dancers.js): a person of the cast placed by the dance every frame, the dancers with a cell of their own (DANCE_CAST of the atlas), the onlookers standing.
-  //   spawnDancer(variant number) -> id (-1 when the places are taken)    dance(id, x, z, th, pose, lift): where, which way, which cell (-1 stands or walks as a person of the crowd does), metres off the ground
+  //   spawnDancer(variant number, x?, z?) -> id (-1 when the places are taken)    dance(id, x, z, th, pose, lift): where, which way, which cell (-1 stands or walks as a person of the crowd does), metres off the ground
   //   setSolids([x, z, r, x, z, r...], key) more round obstacles of the same kind (the parked police car, the dancehall's stage and speakers), [] to take them away
   //   walkAt(x, z) -> the walkability mask's class there (0 blocked or not drawn yet, 1 paving, 2 carriageway or grass, 3 zebra)
   // Nobody of them can be knocked over: the lapa meets them like a bollard (collideDancers), stopped and pushed back, no flight, no noise.
-  function spawnDancer(v) { return spawnScripted(v, 0, 0, false, true); }
+  function spawnDancer(v, x = 0, z = 0) { return spawnScripted(v, x, z, false, true); }
   function dance(id, x, z, th, pose, lift, beat) { const c = scripted.get(id); if (!c) return; c.beat = beat; c.x = x; c.z = z; c.th = th; c.pose = pose; c.lift = lift; }
   let solids = []; const solidsBy = {};
   const setSolids = (list, key = 'dance') => { solidsBy[key] = list; solids = [].concat(...Object.values(solidsBy)); };   // key: whose they are (the dance of Piazza Bellini, the dancehall of Piazza Magione), so one does not take away the other's
