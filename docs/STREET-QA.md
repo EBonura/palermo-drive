@@ -1,5 +1,32 @@
 # Palermo Drive · Street playtest
 
+## Isola delle Femmine · 20 December · 20:19 GMT
+
+**Two towers changed locally.** The west stair now takes the player all the way from the grass to the closed door. The island ruin has a broken crest and two clearer arches. See nine comparisons and two walking views under Coastal towers in the local review. Staging remains at 83ef93e1 and production at 0.5.516.
+
+| Site | What to try | Reference and limits |
+| --- | --- | --- |
+| Torre di Dentro | Walk east from `-10201,-9519.8`. Climb 36 treads without jumping. Turn around on the landing and descend. | The [tower close-up](https://commons.wikimedia.org/wiki/File:Torre_in_Terra_di_Isola_delle_Femmine.jpg) shows the high arched door and steel stair. The game extends it to the path. Its west alignment is estimated. |
+| Torre di Fuori | Approach the bank from all four sides and check both openings against the sky. | Compare the [1977 photo](https://commons.wikimedia.org/wiki/File:Torre_di_fuori_di_Isola_delle_Femmine.jpg) with the [2023 view](https://commons.wikimedia.org/wiki/File:Isola_delle_Femmine_%28Palermo%29_22_10_2023_04.jpg). The rear remains approximate. |
+| Tonnara di Sferracavallo | Two game views checked. No changes yet. | A street reference and an approach test are next. |
+
+<details><summary>Walking, geometry and performance evidence</summary>
+
+Run `node tools/tests/isola-towers.mjs <local-build>`. Five round trips passed at 30, 60 and 120 simulation steps per second, including two off-centre paths at 60. Earlier, the player could slide past the top door into the hollow tower. The full-width stone surround now stops both approaches. The landing is about 8.47 metres above the local terrain. All four routes to the island bank stopped at the existing footprint on both builds, so it needs no extra wall.
+
+The site inventory, clearance check and walking index passed. The index scanned 1,288 registrations with zero errors. Torre di Dentro went from 924 to 1,351 triangles and Torre di Fuori from 564 to 720. The two models still total five meshes. The changes reuse materials and add no relay events or simulation loops.
+
+| West approach, in run order | FPS | p95 frame | Mean scene triangles |
+| --- | ---: | ---: | ---: |
+| Previous | 58.73 | 20.6 ms | 406,094 |
+| Local | 57.63 | 20.6 ms | 412,920 |
+| Local | 55.30 | 21.8 ms | 411,542 |
+| Previous | 59.09 | 19.9 ms | 399,150 |
+
+Both local runs were slower. Desktop Chrome used an 844 × 390 touch viewport at 2× density with fourfold CPU throttling. No frame took over 50 ms. The host was under heavy load and scene triangle counts varied by far more than the stair itself. Repeat under lower load and on a phone before release. These measurements cannot establish mobile performance.
+
+</details>
+
 ## Four school approaches · 20 December · 20:01 GMT
 
 **Local only** · Fourteen walking checks passed across four campuses. The city review has 15 matched views. Staging remains on Krust and the 12-minute clock. Production stays on the 0.5.516 Mali trial.

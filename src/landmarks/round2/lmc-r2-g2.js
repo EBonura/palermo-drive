@@ -31,7 +31,7 @@
 //  towards the footpath), the other sides.
 // Torre di Mondello or del Fico d'India (Capo Mondello): not here, it is the watchtower w285428887 that the Hotel La Torre model already draws (src/landmarks/lmc-mondello.js).
 import * as THREE from 'three';
-import { PI, bx, box, cyl, sphere, lathe, extrude, prism, part, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, groundRange, pairsOf, initShared, noiseDots, streaks, RNG } from '../lmc-kit.js';
+import { PI, bx, box, panel, cyl, sphere, lathe, extrude, prism, part, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, groundRange, pairsOf, initShared, noiseDots, streaks, RNG } from '../lmc-kit.js';
 import { TREE_CLEAR } from '../../props/tree-clear.js';
 
 // ---- shared helpers
@@ -72,13 +72,13 @@ function broken(line, o) {
   // which way round faces outwards: tested on the first cell of the outer face
   const a = V(...P[0][0]), b = V(...P[0][1]), c = V(...P[1][1]), nn = b.sub(a).cross(c.sub(a)), flip = nn.x * S[0][2] + nn.z * S[0][3] < 0;
   const vv = (i, p) => i === rows.length - 2 ? (p[1] + t) / 4 : p[1] / 4;
-  gridMesh(key, P, (i, j, p) => [U[j], vv(i, p)], { flip, c: o.c, noao: true });
+  gridMesh(key, P, (i, j, p) => [U[j], vv(i, p)], { flip, c: o.c, noao: true, uv: o.uv || 'keep' });
   if (closed) return;
   for (const [j, sg] of [[0, -1], [S.length - 1, 1]]) {
     const q = S[j], p0 = at(q, bat ? bat[0] : 0, o.y0), p1 = at(q, 0, T[j]), p2 = at(q, -t, T[j] - 0.15), p3 = at(q, -t, o.y0);
     const dir = j ? [S[j][0] - S[j - 1][0], S[j][1] - S[j - 1][1]] : [S[1][0] - S[0][0], S[1][1] - S[0][1]];
     const e = V(...p1).sub(V(...p0)).cross(V(...p2).sub(V(...p0))), ok = (e.x * dir[0] + e.z * dir[1]) * sg > 0;
-    gridMesh(key, ok ? [[p3, p0], [p2, p1]] : [[p0, p3], [p1, p2]], (i, k, p) => [(k * t) / 4, p[1] / 4], { c: o.c, noao: true });
+    gridMesh(key, ok ? [[p3, p0], [p2, p1]] : [[p0, p3], [p1, p2]], (i, k, p) => [(k * t) / 4, p[1] / 4], { c: o.c, noao: true, uv: o.uv || 'keep' });
   }
 }
 // a crest height with a ragged edge, seeded
@@ -461,6 +461,26 @@ function pointedRound(a, h) { const p = [[-a, 0]]; for (let i = 0; i <= 6; i++) 
 // =====================================================================================================
 // Torre di Fuori
 // =====================================================================================================
+// Cut the joints to the spring of each opening. These faces use the same
+// rubble batch as the walls, including the two open arches on the island.
+function archStones(M, x, base, r, h, width, z) {
+  const spring = base + h - r, n = r > 1 ? 13 : 9;
+  const stone = (points, i) => face('g2Rubble', M, shapeOf(points), z, 3, 3, 1.5,
+    { c: ['#ece1cc', '#c9bea9', '#dacfbd', '#ded4bd'][i % 4] });
+  for (let i = 0; i < n; i++) {
+    const a = PI * i / n + .007, b = PI * (i + 1) / n - .007;
+    const outer = r + width * (i === (n - 1) / 2 ? 1.26 : 1 - (i % 3) * .045);
+    const p = (t, d) => [x + Math.cos(t) * d, spring + Math.sin(t) * d];
+    stone([p(a, r), p(a, outer), p(b, outer), p(b, r)], i);
+  }
+  const courses = Math.ceil((h - r) / .42);
+  for (const side of [-1, 1]) for (let i = 0; i < courses; i++) {
+    const l = x + side * r, u = l + side * width * (i % 2 ? .86 : 1);
+    const step = (h - r) / courses, y = base + i * step;
+    stone([[l, y], [u, y], [u, y + step - .018], [l, y + step - .018]], i + 1);
+  }
+}
+
 const FU = { id: 'w631345670', p: [-11027.3, -10569.4, -11015.3, -10577.7, -11007.4, -10566.5, -11019.4, -10558.2] };
 function buildFuori() {
   initShared(); defRubble();
@@ -475,23 +495,45 @@ function buildFuori() {
     rows[0].push([p[0], groundY(p[0], p[1]) - 0.6, p[1]]);
     for (const [j, f, y, dy] of [[1, 0.86, 0.5, 1.7], [2, 0.7, 2.0, 2.4], [3, 0.52, 3.2, 2.2]]) { const w = lerp(mid, p, f + (r() - 0.5) * 0.18); rows[j].push([w[0], g + y + r() * dy, w[1]]); }
   }
+  // Break up the straight bottom edge on the downhill side. Keep the
+  // contact line just inside the four collision segments.
+  for (let i = 0; i < rows[0].length; i++) {
+    const [x, y, z] = rows[0][i];
+    const f = i % 5 ? .93 + .07 * r() : .89;
+    rows[0][i] = [mid[0] + f * (x - mid[0]), y, mid[1] + f * (z - mid[1])];
+    const [u, v, w] = rows[1][i];
+    rows[1][i] = [u, Math.min(v, y + 1.2 + r() * 1.8), w];
+  }
   rows.push(rows[0].map(() => [mid[0], g + 3.8, mid[1]]));
   const a = V(...rows[0][0]), n = V(...rows[0][1]).sub(a).cross(V(...rows[1][1]).sub(a));
-  gridMesh('g2Rubble', rows, (i, j, p) => [j * 0.7, i * 0.6 + p[1] / 9], { wrap: true, flip: n.x * (a.x - mid[0]) + n.z * (a.z - mid[1]) < 0, c: '#bdb6a6', noao: true });
-  for (let i = 0; i < 9; i++) { const q0 = rows[1 + (i % 2)][(i * 7 + 2) % 20], sz = 0.7 + r() * 0.9; box('g2Rubble', sz, sz * 0.7, sz * 0.8, { p: [q0[0], q0[1] - 0.15, q0[2]], ry: r() * 3, rz: (r() - 0.5) * 0.7, c: '#cbc4b4', noao: true }); }
+  gridMesh('g2Rubble', rows, () => [0, 0], { uv: 'project', wrap: true, flip: n.x * (a.x - mid[0]) + n.z * (a.z - mid[1]) < 0, c: '#bdb6a6' });
   const q = pts.map(p => lerp(mid, p, 0.66)), [q0, q1, q2, q3] = q, s = area(q) > 0 ? 1 : -1;
   // north east: the tall battered mass; its ends turn a little way down the north west and south east sides
-  broken([lerp(q0, q1, 0.7), q1, q2, lerp(q2, q3, 0.14)], { t: 2.0, y0: g + 2.0, side: s, step: 2.4, batter: [0.75, g + 8], top: (x, z, k) => g + [11.8, 13.0, 13.9, 13.2, 13.6, 12.6, 13.0, 11.4, 10.4][k % 9], c: '#d0c8b6' });
+  broken([lerp(q0, q1, 0.7), q1, q2, lerp(q2, q3, 0.14)], { t: 2.0, y0: g + 2.0, side: s, uv: 'project', step: 2.4, batter: [0.75, g + 8], top: (x, z, k) => g + [11.8, 13.0, 13.9, 13.2, 13.6, 12.6, 13.0, 11.4, 10.4][k % 9], c: '#d0c8b6' });
   // south east: the wall with the two round arches open to the sky
   const A = lerp(q2, q3, 0.12), Bq = lerp(q2, q3, 0.76), ex = Bq[0] - A[0], ez = Bq[1] - A[1], L = Math.hypot(ex, ez), nx = s * ez / L, nz = -s * ex / L;
   const M = frame((A[0] + Bq[0]) / 2, g + 3, (A[1] + Bq[1]) / 2, nx, nz), ne = Math.sign(V(A[0], g, A[1]).applyMatrix4(M.clone().invert()).x) || 1;
-  const sh = shapeOf([[-L / 2, -1], [L / 2, -1], ...(ne > 0 ? [[L / 2, 9.6], [2.0, 9.9], [0.7, 9.2], [-1.4, 9.4], [-2.4, 8.4], [-L / 2, 6.2]] : [[L / 2, 6.2], [2.4, 8.4], [1.4, 9.4], [-0.7, 9.2], [-2.0, 9.9], [-L / 2, 9.6]])]);
+  const crest = [[L / 2, 9.6], [2.42, 9.71], [2.4, 10.1], [2.0, 10.04], [1.84, 9.48],
+    [1, 9.42], [.7, 9.2], [.25, 9.26], [.22, 9.08], [-.58, 9.03], [-.63, 9.2],
+    [-1.4, 9.22], [-1.76, 9.02], [-1.79, 8.71], [-2.4, 8.4], [-L / 2, 6.2]];
+  const sh = shapeOf([[-L / 2, -1], [L / 2, -1], ...(ne > 0 ? crest : crest.reverse().map(([x, y]) => [-x, y]))]);
   const hole = (x, y, a_, h) => { const p = new THREE.Path(); p.moveTo(x - a_, y); p.lineTo(x - a_, y + h - a_); p.absarc(x, y + h - a_, a_, PI, 0, true); p.lineTo(x + a_, y); p.lineTo(x - a_, y); sh.holes.push(p); };
   hole(-ne * 0.7, 4.7, 1.55, 3.7); hole(ne * 1.9, 6.6, 0.65, 1.8);
-  extrude('g2Rubble', sh, 1.2, { M, p: [0, 0, -1.2], uv: 'keep', uvk: [0.25, 0.25], c: '#dbd3c2', noao: true });
+  extrude('g2Rubble', sh, 1.2, { M, p: [0, 0, -1.2], c: '#aea491', noao: true });
+  archStones(M, -ne * .7, 4.7, 1.55, 3.7, .24, .025);
+  archStones(M, ne * 1.9, 6.6, .65, 1.8, .145, .025);
+  // The slope and the fallen stones share their anchor vertices. Broken
+  // octahedra keep a rough profile without a second batch of small parts.
+  const shard = new THREE.OctahedronGeometry(1), chips = RNG(7725);
+  for (let i = 0; i < 18; i++) {
+    const row = i % 3 ? 1 : 2;
+    const [x, y, z] = rows[row][i], size = .55 + chips() * .56;
+    part('g2Rubble', shard, { p: [x, y - .21, z], s: [size, size * .75, size * .84],
+      ry: chips() * PI, rz: (chips() - .5) * 1.8, c: i % 2 ? '#a09989' : '#d4c9af' });
+  }
   // south west: a broken stump; north west: a low remnant
-  broken([lerp(q2, q3, 0.9), q3, lerp(q3, q0, 0.28)], { t: 1.3, y0: g + 2.0, side: s, step: 1.6, top: (x, z, k) => g + [6.4, 8.6, 9.6, 7.8, 6.0][k % 5], c: '#c0b9a8' });
-  broken([lerp(q3, q0, 0.6), q0, lerp(q0, q1, 0.66)], { t: 1.2, y0: g + 1.5, side: s, step: 2.2, top: ragged(g + 5.8, 1.1, 7702), c: '#c0b9a8' });
+  broken([lerp(q2, q3, 0.9), q3, lerp(q3, q0, 0.28)], { t: 1.3, y0: g + 2.0, side: s, uv: 'project', step: 1.6, top: (x, z, k) => g + [6.4, 8.6, 9.6, 7.8, 6.0][k % 5], c: '#c0b9a8' });
+  broken([lerp(q3, q0, 0.6), q0, lerp(q0, q1, 0.66)], { t: 1.2, y0: g + 1.5, side: s, uv: 'project', step: 2.2, top: ragged(g + 5.8, 1.1, 7702), c: '#c0b9a8' });
   const o = end('Torre di Fuori');
   o.userData.solids = [[FU.p, null, g + 4]];
   return o;
@@ -509,18 +551,56 @@ function buildDentro() {
   outcrop(cx, cz, lo, rock, 6.0, 5.5, 7801, '#cac6ba', 15);
   for (const [a, d, rr, h] of [[0.4, 4.9, 1.6, 0.7], [2.2, 5.0, 1.4, 1.2], [4.1, 4.8, 1.7, 0.5], [5.3, 5.2, 1.3, 1.4]]) outcrop(cx + Math.cos(a) * d, cz + Math.sin(a) * d, lo, rock - h, rr, rr * 0.45, 7810 + Math.round(a * 10), '#b6b3a8', 7);
   const topH = rock + 12.0, rag = ragged(topH, 0.12, 7802);
-  broken(ring(cx, cz, 4.65, 20, 0), { closed: true, t: 0.9, y0: rock - 0.5, yIn: topH - 2.5, step: 1.5, batter: [0.55, rock + 11], top: (x, z, k) => rag(x, z, k) + (z - cz > 1.0 ? 1.0 : 0), c: '#c6a682' });
+  broken(ring(cx, cz, 4.65, 20, 0), { closed: true, t: 0.9, y0: rock - 0.5, yIn: topH - 2.5, step: 1.5, batter: [0.55, rock + 11], top: (x, z, k) => rag(x, z, k) + (z - cz > 1.0 ? 1.0 : 0), c: '#837e7d' });
   lid(ring(cx, cz, 3.9, 12), topH - 1.2, '#8a7a62');
   // the door high on the west side, its steep metal stair and two small openings
   const rr = (y) => 4.65 + 0.55 * Math.max(0, 1 - (y - rock) / 11);
   const on = (a, y, w, h, c) => { const q = rr(y + h / 2) + 0.03; slit(cx + Math.cos(a) * q, y, cz + Math.sin(a) * q, Math.cos(a), Math.sin(a), w, h, c); };
   const door = PI, sill = rock + 5.6;
-  on(door, sill - 0.15, 1.5, 2.6, '#cdb48e'); on(door, sill, 1.1, 2.25, '#2b241c');
   on(door - 0.75, rock + 7.4, 0.6, 0.8); on(door + 0.95, rock + 3.2, 0.5, 0.65); on(PI / 2 - 0.5, rock + 8.2, 0.55, 0.7);
-  const S = frame(cx - rr(sill), rock, cz, -1, 0), run = 1.15, len = Math.hypot(run, 5.6), tilt = Math.atan2(run, 5.6);
-  for (const x of [-0.45, 0.45]) { box('flat', 0.1, len, 0.14, { M: S, p: [x, 0, run + 0.05], rx: -tilt, c: '#8d9296', noao: true }); box('flat', 0.05, len, 0.05, { M: S, p: [x, 0.95, run + 0.12], rx: -tilt, c: '#a7adb0', noao: true }); }
-  for (let i = 1; i < 18; i++) bx('flat', S, -0.45, 0.45, i * 0.31, i * 0.31 + 0.05, run * (1 - i * 0.31 / 5.6) - 0.06, run * (1 - i * 0.31 / 5.6) + 0.16, { c: '#7f8488', noao: true });
-  bx('flat', S, -0.65, 0.65, 5.5, 5.6, -0.2, 0.4, { c: '#7f8488', noao: true });
+  for (let i = 0; i < 20; i++) {
+    const a = i * PI / 10, x = Math.cos(a), z = Math.sin(a);
+    const F = frame(cx + x * 4.65, topH - 1.28, cz + z * 4.65, x, z);
+    panel('flat', .18, .22, { M: F, p: [0, .04, .046], c: '#392e26' });
+    if (i % 5 < 2) bx('g2Rubble', F, -.17, .17, .44, .76, -.17, .29, { c: '#a5a094', noao: true });
+  }
+  // West landing. Spread the access stair to the foot of the rock so each
+  // tread is reachable by the normal walk step, without a climb trigger.
+  const radius = rr(sill), S = frame(cx - radius, sill, cz, -1, 0);
+  // Set the portal in front of the corner of the old octagonal footprint.
+  // A full-width face keeps an off-centre walker on the landing.
+  const portal = mul(S, tr(0, 0, .44));
+  bx('g2Rubble', portal, -.87, .87, -.24, 1.71, -.73, 0, { c: '#9e9588', noao: true });
+  const hood = new THREE.Shape();
+  hood.absarc(0, 1.7, .87, 0, PI, false);
+  hood.closePath();
+  extrude('g2Rubble', hood, .73, { M: portal, p: [0, 0, -.73], c: '#9e9588', noao: true });
+  face('flat', portal, shapeOf(pointedRound(.58, 2.27)), .05, 2, 3, 1, { c: '#201b19' });
+  archStones(portal, 0, 0, .58, 2.27, .23, .073);
+  for (let i = -2; i <= 2; i++) panel('flat', .18, 2.12 - .038 * i * i,
+    { M: portal, p: [i * .19, 0, .063], c: i % 2 ? '#49332b' : '#392921' });
+  for (const y of [.37, 1.56]) panel('flat', .95, .068, { M: portal, p: [0, y, .076], c: '#171918' });
+  const landing = 1.64, run = 9.36, foot = run + landing;
+  const rise = sill - groundY(cx - radius - foot, cz), tilt = Math.atan2(run, rise);
+  const steel = { c: '#535359', noao: true }, rail = { c: '#919392', noao: true };
+  bx('flat', S, -.81, .81, -.065, 0, -.14, landing, steel);
+  for (const x of [-.77, .77]) {
+    for (const [y, w, d, colour] of [[-.06, .1, .23, steel], [.95, .06, .075, rail]]) {
+      box('flat', w, Math.hypot(run, rise), d, { M: S, p: [x, y - rise, foot], rx: -tilt, ...colour });
+    }
+    bx('flat', S, x - .03, x + .03, .92, .98, -.1, landing, rail);
+    for (let i = 0; i <= 6; i++) {
+      const z = landing + run * i / 6, y = -rise * i / 6;
+      bx('flat', S, x - .035, x + .035, y - .1, y + .96, z - .035, z + .035, rail);
+      if (i === 2 || i === 4) bx('flat', S, x - .07, x + .07, groundY(cx - radius - z, cz + x) - sill - .25, y, z - .07, z + .07, steel);
+    }
+  }
+  const count = 36;
+  for (let i = 0; i < count; i++) {
+    const y = -rise * i / count, z = landing + run * (i + 1) / count;
+    panel('flat', 1.5, run / count + .008, { M: S, p: [0, y, z], rx: -PI / 2, c: '#868686' });
+    panel('flat', 1.5, .057, { M: S, p: [0, y - .057, z], c: '#49464a' });
+  }
   const o = end('Torre di Dentro');
   o.userData.solids = [[ring(cx, cz, 5.3, 8).flat(), null, topH]];
   return o;
