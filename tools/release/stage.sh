@@ -9,6 +9,7 @@ git -C $M fetch -q origin $B || { echo "HOLD: cannot fetch $B"; exit 1; }
 git -C $W checkout -q --detach origin/$B && git -C $W reset -q --hard && git -C $W clean -qfd -e dist-stg || { echo "HOLD: checkout failed"; exit 1; }
 grep -q "flag('env'" $W/tools/build/build.mjs || { echo "HOLD: $B has no staging build (merge branch staging-setup into it first)"; exit 1; }
 ln -sfn $M/tools/build/node_modules $W/tools/build/node_modules
+if [[ -d "$C/stg-music" ]]; then export PD_STG_MUSIC_DIR="$C/stg-music"; fi
 SHA=$(git -C $W rev-parse --short=8 HEAD)
 (cd $W/tools/build && GITHUB_RUN_NUMBER=stg-$SHA node build.mjs --env=stg --out=dist-stg | tail -1) || { echo "HOLD: build failed"; exit 1; }
 rm -f $W/tools/build/node_modules

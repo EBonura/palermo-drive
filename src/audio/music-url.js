@@ -6,5 +6,7 @@
 import { assetUrl } from '../core/asset-url.js';
 const local = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? new URLSearchParams(location.search).get('musicbase') : null;
 export const MUSIC_BASE = local && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(local) ? local : 'https://music.palermo-drive.it/';
-export const musicUrl = file => (MUSIC_BASE || assetUrl('music/')) + file;
+const previews = typeof __PD_PREVIEW_TRACKS__ !== 'undefined' && __PD_PREVIEW_TRACKS__;
+export const musicUrl = file => previews && previews.includes(file)
+  ? assetUrl('music/' + file) : (MUSIC_BASE || assetUrl('music/')) + file;
 export const musicCross = !!MUSIC_BASE;   // the audio elements then ask with CORS (crossOrigin 'anonymous')

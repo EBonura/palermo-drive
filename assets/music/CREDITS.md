@@ -131,6 +131,7 @@ A station of its own for tracks the game's author receives from Palermo bands (2
 | LAMBORGHINI ROSSO (`lil-nexus-lamborghini-rosso`) | Lil Nexus [@lilnexus_](https://www.instagram.com/lilnexus_/) | WAV master supplied by Lil Nexus via email on 20 December 2026 |
 | non sei lei (`invena-non-sei-lei`) | invena [@invenanow](https://www.instagram.com/invenanow/) | WAV master supplied by invena via email on 20 December 2026 |
 | wacky tier (`alex-daq-wacky-tier`) | ALEX DAQ [@alecsdaq](https://www.instagram.com/alecsdaq/) | WAV master supplied by ALEX DAQ via email on 20 December 2026 |
+| BRUNIALLU (`smalldream-bruniallu`) | SmallDream | WAV master submitted for Radio Palifornia on 20 December 2026 |
 
 ## Cassette (The Sicilian Wanderer)
 

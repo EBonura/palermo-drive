@@ -224,6 +224,7 @@ Music from Palermo. Re-encoded for the web and loudness normalised.
 | LAMBORGHINI ROSSO | Lil Nexus [@lilnexus_](https://www.instagram.com/lilnexus_/) |  | WAV master sent by Lil Nexus |
 | non sei lei | invena [@invenanow](https://www.instagram.com/invenanow/) |  | WAV master sent by invena |
 | wacky tier | ALEX DAQ [@alecsdaq](https://www.instagram.com/alecsdaq/) |  | WAV master sent by ALEX DAQ |
+| BRUNIALLU | SmallDream |  | WAV master submitted for Radio Palifornia |
 | Reggaeby | Shakalab feat. Sud Sound System (prod. Haz) [@shakalab_official](https://www.instagram.com/shakalab_official/) [@sudsoundsystemofficial](https://www.instagram.com/sudsoundsystemofficial/) |  | Chosen by the crew for the game |
 
 ## The Sicilian Wanderer

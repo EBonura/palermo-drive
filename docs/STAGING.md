@@ -11,7 +11,9 @@ The live site (GitHub Pages, built from main by .github/workflows/pages.yml) and
   Its Durable Objects are its own, so staging has its own rooms and its own cloud saves, and it accepts only pages from https://stg.palermo-drive.it.
   A plain `npx wrangler deploy` still deploys the live relay.
 - Saves on staging live in the browser under stg.palermo-drive.it and in the staging relay: a live player's progress is not there, and a live cloud-save code does not work on staging.
-- Music comes from the same bucket as the live site (music.palermo-drive.it), read only.
+- Music comes from the same bucket as the live site (music.palermo-drive.it), read only. For unreleased tracks, put just the preview masters named `<track-id>.m4a` in
+  `~/.cache/palermo-drive/stg-music/` before running stage.sh. Those tracks are served directly by staging. Remove the files from this directory after publishing
+  the approved tracks to the bucket. A manual staging build can set `PD_STG_MUSIC_DIR`. Production builds ignore the directory.
 - Cloudflare Access (Zero Trust, free plan) asks for an email code before the site opens; the allowed emails are set in the Cloudflare dashboard.
 
 ## Staging performance measurements

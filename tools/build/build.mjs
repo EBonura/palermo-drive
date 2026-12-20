@@ -32,6 +32,10 @@ const SPLIT = flag('split', false) === true || flag('split', false) === 'true';
 // --env=stg builds the staging site (docs/STAGING.md): the page talks to the staging relay (its own rooms and cloud saves, never the live players'), sends no play log,
 // and is kept out of search engines (robots.txt, an X-Robots-Tag header on every file through Cloudflare's _headers, no sitemap). The title starts with STG.
 const STG = flag('env', '') === 'stg';
+// Audition new masters on the staging host without publishing to the shared music bucket.
+const previewDir = STG && process.env.PD_STG_MUSIC_DIR;
+const previewTracks = previewDir ? fs.readdirSync(previewDir, { withFileTypes: true })
+  .filter(e => e.isFile() && /^[a-z0-9_-]+\.m4a$/.test(e.name)).map(e => e.name).sort() : [];
 const STG_RELAY = 'wss://relay-stg.palermo-drive.it/r';
 const RELAY = STG ? STG_RELAY : RELAY_URL;
 const FIELD = STG ? 'https://joinlog-stg-502854225296.europe-west8.run.app/e' : flag('playlog', '') || PLAYLOG_URL;
@@ -152,6 +156,7 @@ const res = await esbuild.build({
   define: {
     __PD_DETAIL__: detailFile, __PD_GRAIN__: grainFile, __PD_BASOLE__: basoleFile,
     __PD_GARAGE_SHEET__: garageFile,
+    __PD_PREVIEW_TRACKS__: JSON.stringify(previewTracks.length ? previewTracks : null),
     __PD_FIELD__: JSON.stringify(FIELD), __PD_ATLAS__: atlasFile, __PD_SCRUB__: scrubFile, __PD_PROD__: 'true', __PD_WORKER__: JSON.stringify('./' + workerName), __PD_CAR_WORKER__: JSON.stringify('./' + carName), __PD_ONLINE__: flag('online', true) !== 'false' ? 'true' : 'false', __PD_PLAYLOG_URL__: JSON.stringify(PLAYLOG), __PD_PLAYLOG_TEST__: flag('playlog', '') ? 'true' : 'false' }, entryNames: SPLIT ? 'app.[hash]' : 'app', outdir: path.join(OUT, 'js'), metafile: true, write: false, logLevel: 'warning',
   plugins: [plugin],
 });
@@ -277,6 +282,9 @@ function copyTree(src, dst) {
   }
 }
 copyTree(path.join(ROOT, 'assets'), path.join(OUT, 'assets'));
+for (const file of previewTracks) {
+  fs.copyFileSync(path.join(previewDir, file), path.join(OUT, 'assets/music', file));
+}
 await driverPages(path.join(OUT, 'assets/peds/lpc/driver'), hash);
 { // the walls' places, baked again from this tree every build (tools/bake/walls.mjs, about a second), so a stale bake never ships
   const { bakeWalls } = await import(pathToFileURL(path.join(ROOT, 'tools/bake/walls.mjs')).href);
