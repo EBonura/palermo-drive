@@ -12,6 +12,7 @@ try {
     {site:"Porta Sant'Agata",x:39.8,z:674.4,nx:.24,nz:.9708,side:3},
     {site:"Porta Carini, west pylon",x:-659.9,z:-386.1,nx:-.246,nz:-.969,side:6.1},
     {site:"Porta Reale",x:1130.15,z:140.6,nx:.465,nz:.885,side:8.2},
+    {site:"Porta dei Greci",x:1114.85,z:-47.85,nx:.7478,nz:-.66395,side:4,approach:10.5,pier:7.15,edge:2},
   ];
   for (const gate of gates) {
     const p=await browser.newPage(),errors=[];
@@ -21,26 +22,32 @@ try {
     await p.waitForFunction(()=>window.game?.lean&&!document.querySelector('#loading:not(.gone)'),{timeout:65000});
     await p.evaluate(()=>game.setOnFoot(true));
     await p.waitForFunction(site=>game.driver3d()?.action==='Idle' && game.vehicle.walk.active.some(r=>r.site===site),{},gate.site);
-    const result=await p.evaluate(({x,z,nx,nz,side})=>{
+    const result=await p.evaluate(({x,z,nx,nz,side,edge,approach=5})=>{
       const {car,keys,walkPhysics}=game;
       const yaw=Math.atan2(-nx,-nz);
       function pass(side,dir){
         const th=dir===1?yaw:yaw+Math.PI;
-        Object.assign(car,{x:x+side*nz+5*nx*dir,z:z-side*nx+5*nz*dir,th,footViewHeading:th,vx:0,vz:0,deck:0,lift:0});
+        Object.assign(car,{x:x+side*nz+approach*nx*dir,z:z-side*nx+approach*nz*dir,th,footViewHeading:th,vx:0,vz:0,deck:0,lift:0});
         let rise=0;
         keys.KeyW=true;
-        for(let i=0;i<440;i++){
+        for(let i=0;i<88*approach;i++){
           walkPhysics(1/120);
           rise=Math.max(rise,car.deck);
         }
         keys.KeyW=false;
         return {distance:dir*((car.x-x)*nx+(car.z-z)*nz),rise};
       }
-      return [pass(0,1),pass(0,-1),pass(-side,1),pass(side,1)];
+      const through=[pass(0,1),pass(0,-1)], blocked=[pass(-side,1),pass(side,1)];
+      if(edge) {
+        for(const dir of [-1,1]) through.push(pass(-edge,dir),pass(edge,dir));
+        blocked.push(pass(-side,-1),pass(side,-1));
+      }
+      return {through,blocked};
     },gate);
     console.log(gate.site,result);
-    for (const r of result.slice(0,2)) assert.ok(r.distance<-3 && r.rise<.25);
-    for (const r of result.slice(2)) assert.ok(r.distance>.3 && r.distance<4.8 && r.rise<.25);
+    const approach=gate.approach??5;
+    for (const r of result.through) assert.ok(r.distance<2-approach && r.rise<.25);
+    for (const r of result.blocked) assert.ok(r.distance>(gate.pier??.3) && r.distance<approach-.2 && r.rise<.25);
     assert.deepEqual(errors,[]);
     await p.close();
   }

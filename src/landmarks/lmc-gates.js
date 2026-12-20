@@ -9,7 +9,7 @@
 // tunnel=building_passage way "Porta dei Greci" (the road under the block).
 import * as THREE from 'three';
 import {
-  PI, bx, box, lathe, begin, end, defMat, part, prism, archBay, mul, tr, rotY, frame, obb, groundRange, groundY, initShared, paintFacade, paintAshlar, noiseDots, streaks, ringSegs, RNG,
+  PI, bx, box, lathe, begin, end, defMat, part, prism, mul, tr, rotY, frame, obb, groundRange, groundY, initShared, paintFacade, paintAshlar, noiseDots, streaks, ringSegs, RNG,
 } from './lmc-kit.js';
 
 // ---------------------------------------------------------------------------------------------------
@@ -46,7 +46,7 @@ export const PORTA_NUOVA = {
 
 // ---------------------------------------------------------------------------------------------------
 // Porta dei Greci: the passage under the palace block between Piazza della Kalsa and the Foro Italico (OSM tunnel way from (1109.5,-43.1) to
-// (1120.2,-52.6), 14.3 m). Round arch about 5.6 m wide and 6.4 m high in a plastered block 19 m wide and 17 m tall (two red and one green pointed window
+// (1120.2,-52.6), 14.3 m). Round arch about 5.6 m wide and 6.4 m high in a plastered block 19 m wide and 17 m tall (on the square, two red and one green pointed window
 // over the arch, a group of pointed lights on the top storey), flanked by lower wings that carry on along the OSM strip.
 // ---------------------------------------------------------------------------------------------------
 const GREC_RING = [[1090.7, -63.0], [1101.9, -51.3], [1106.7, -46.1], [1109.5, -43.1], [1111.9, -40.4], [1116.8, -35.0], [1132.8, -18.7], [1134.5, -17.0], [1145.3, -4.6], [1141.7, -1.5],
@@ -54,34 +54,157 @@ const GREC_RING = [[1090.7, -63.0], [1101.9, -51.3], [1106.7, -46.1], [1109.5, -
   [1127.8, -45.7], [1122.4, -50.6], [1120.2, -52.6], [1116.9, -55.9], [1112.0, -60.8], [1110.0, -62.9], [1100.8, -72.5]];
 const G = (() => {
   const a = [1109.5, -43.1], b = [1120.2, -52.6], c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
-  return { c, n, lam: [n[1], -n[0]], D: l, hw: 2.8, BW: 19, AH: 6.4, Hc: 17.0, Hw: 12.2 };
+  return { c, n, lam: [n[1], -n[0]], D: l, hw: 2.8, BW: 19, bottom: -2, AH: 6.4, Hc: 17.0, Hw: 12.2 };
 })();
+// The irregular palace footprint used to extend across the straight piers.
+// A walker pushing against that diagonal would drift into the passage.
+// Use the same cut as the visible wings and the exact pier corners.
+const grecWings = [false,true].map(right =>
+  clipRing(GREC_RING, G.c, G.lam, right ? G.BW/2 : -G.BW/2, right));
 function grecWalls() {
-  const L = clipRing(GREC_RING, G.c, G.lam, -G.hw, false), R = clipRing(GREC_RING, G.c, G.lam, G.hw, true);
-  return segsOf(L, R);
+  const { c, n, BW, hw, D } = G;
+  return [
+    ...segsOf(...grecWings),
+    ...ringSegs(rectRing(c,n,-BW/2,-hw,-D/2,D/2)),
+    ...ringSegs(rectRing(c,n,hw,BW/2,-D/2,D/2))
+  ];
 }
+// The square has lancets with red and green glazing. The Foro Italico
+// elevation has seven round-headed windows. Share the original 512² map.
 function paintGrecFront(g, w, h) {
-  const BW = 19, BH = 17, X = (m) => (m + BW / 2) / BW * w, Y = (y) => h - y / BH * h, sx = w / BW, sy = h / BH;
-  g.fillStyle = '#d6bc86'; g.fillRect(0, 0, w, h);
-  noiseDots(g, w, h, 1500, 3, 411, ['rgba(110,85,50,0.10)', 'rgba(255,245,215,0.10)', 'rgba(90,70,45,0.07)']);
-  g.fillStyle = '#b9a173'; g.fillRect(0, Y(1.1), w, 1.1 * sy);                                         // plinth
-  g.fillStyle = '#e3cf9b'; g.fillRect(X(-9.5), 0, 0.7 * sx, h); g.fillRect(X(8.8), 0, 0.7 * sx, h);   // corner pilasters
-  for (const [y, hh] of [[9.0, 0.3], [11.4, 0.4], [15.9, 0.9]]) { g.fillStyle = '#ead8a9'; g.fillRect(0, Y(y + hh), w, hh * sy); g.fillStyle = 'rgba(40,28,14,0.3)'; g.fillRect(0, Y(y), w, 2); }
-  // moulding round the round arch
-  g.strokeStyle = '#ead8a9'; g.lineWidth = 0.55 * sx; g.beginPath(); g.moveTo(X(-3.15), Y(0)); g.lineTo(X(-3.15), Y(3.6)); g.arc(X(0), Y(3.6), 3.15 * sx, PI, 0); g.lineTo(X(3.15), Y(0)); g.stroke();
-  const point = (cx, y0, y1, ww, col) => {
-    const l = cx - ww / 2, r = cx + ww / 2, tp = y1;
-    g.fillStyle = '#ead8a9'; g.beginPath(); g.moveTo(X(l - 0.18), Y(y0)); g.lineTo(X(l - 0.18), Y(tp - ww * 0.55)); g.quadraticCurveTo(X(l - 0.18), Y(tp - ww * 0.1), X(cx), Y(tp + ww * 0.55)); g.quadraticCurveTo(X(r + 0.18), Y(tp - ww * 0.1), X(r + 0.18), Y(tp - ww * 0.55)); g.lineTo(X(r + 0.18), Y(y0)); g.fill();
-    g.fillStyle = col; g.beginPath(); g.moveTo(X(l), Y(y0)); g.lineTo(X(l), Y(tp - ww * 0.5)); g.quadraticCurveTo(X(l), Y(tp - ww * 0.1), X(cx), Y(tp + ww * 0.45)); g.quadraticCurveTo(X(r), Y(tp - ww * 0.1), X(r), Y(tp - ww * 0.5)); g.lineTo(X(r), Y(y0)); g.fill();
+  const { BW, Hc, AH, hw, bottom } = G;
+  const spring = AH - hw;
+  const band = (x, y, width, height, c) => {
+    g.fillStyle = c; g.fillRect(x, y, width, height);
   };
-  point(-5.9, 7.4, 9.0, 1.3, '#b8283a'); point(5.9, 7.4, 9.0, 1.3, '#b8283a'); point(0, 7.4, 9.0, 1.3, '#3d7a56');   // the three coloured panes over the arch
-  for (const [cx, n] of [[-5.3, 3], [0, 5], [5.3, 3]]) for (let i = 0; i < n; i++) point(cx + (i - (n - 1) / 2) * 1.15, 12.2, 14.2, 0.8, '#2f3640');   // top-storey lights
-  streaks(g, w, h, 30, 412, 0.14, 140, '60,45,25');
-  const gb = g.createLinearGradient(0, h, 0, h - 3 * sy); gb.addColorStop(0, 'rgba(25,20,14,0.3)'); gb.addColorStop(1, 'rgba(25,20,14,0)'); g.fillStyle = gb; g.fillRect(0, h - 3 * sy, w, 3 * sy);
+  function light(x, bottom, top, width, glass, pointed) {
+    function outline(r, h, c) {
+      g.fillStyle = c; g.beginPath(); g.moveTo(x-r,bottom); g.lineTo(x-r,h-r);
+      if (pointed) {
+        g.quadraticCurveTo(x-r,h-r*.46,x,h+.14);
+        g.quadraticCurveTo(x+r,h-r*.46,x+r,h-r);
+      } else g.arc(x,h-r,r,PI,0,true);
+      g.lineTo(x+r,bottom); g.fill();
+    }
+    const r = width/2;
+    outline(r+.11, top+.12, '#977959');
+    outline(r, top, '#312328');
+    outline(r-.075, top-.15, glass);
+    for (const f of [.34,.66]) band(x-r,bottom+(top-bottom)*f,width,.085,'#302326');
+    band(x-r-.13,bottom-.09,width+.26,.09,'#6b513c');
+  }
+  for (const sea of [true,false]) {
+    g.save();
+    g.translate(w/2,sea ? h/2 : h);
+    g.scale(w/BW,-h/(2*(Hc-bottom)));
+    g.translate(0,-bottom);
+    g.beginPath(); g.rect(-BW/2,bottom,BW,Hc-bottom); g.clip();
+    band(-BW/2,bottom,BW,Hc-bottom,sea ? '#c4ab8b' : '#cbb192');
+    band(-BW/2,bottom,BW,1.1-bottom,'#a59077');
+    if (sea) {
+      for (let i=-3;i<=3;i++) {
+        const x = i*2.25;
+        light(x,11.75,14.86,1.16,'#38404b',false);
+        band(x-.63,9.96,1.26,1.12,'#514239');
+        band(x-.81,11.08,1.62,.17,'#ebd6b4');
+        if (Math.abs(i)>1) {
+          band(x-.79,5.28,1.58,3.25,'#ebd6b4');
+          band(x-.6,5.55,1.2,2.56,'#423638');
+          band(x-.96,8.53,1.92,.18,'#83684d');
+        }
+      }
+      for (let i=-4;i<4;i++) {
+        const x=(i+.5)*2.25;
+        band(x-.25,11.48,.59,4.54,'#937659');
+        band(x-.25,11.48,.44,4.54,'#e0ccaf');
+        band(x-.37,15.31,.74,.23,'#efdbb6');
+      }
+      band(-BW/2,9.06,BW,.52,'#876950');
+      band(-BW/2,9.37,BW,.26,'#ebd9b7');
+    } else {
+      for (const x of [-9.1,-4.46,4.46,9.1]) {
+        band(x-.09,.08,.17,16,'#725c49');
+        band(x-.09,.08,.05,16,'#d8ba8d');
+      }
+      for (const x of [-6.67,0,6.67]) {
+        light(x,7.76,9.87,1.26,x ? '#d82d50' : '#365551',true);
+        const count = x ? 3 : 5;
+        for (let j=0;j<count;j++) light(x+(j-count/2+.5)*.96,11.4,12.96,.83,'#33323c',true);
+      }
+    }
+    band(-BW/2,11.26,BW,.14,'#745b44');
+    band(-BW/2,11.4,BW,.09,'#f8dfb3');
+    for (let x=-9.32;x<9.5;x+=.54) band(x,15.77,.34,.34,'#715944');
+    // Rough blocks at the foot and wedge joints around the arch.
+    const rnd = RNG(sea ? 417 : 418);
+    for (const sign of [-1,1]) for (let j=0;j<8;j++) {
+      for (let i=0;i<8;i++) {
+        if (j>1 && i>1 && rnd()<j/9) continue;
+        const x=sign*(hw+i*.82+(j%2)*.3);
+        band(x,j*.43,.78*sign,.4,rnd()<.5?'#ab9076':'#c1a686');
+      }
+    }
+    g.strokeStyle='#b49a7d'; g.lineWidth=.33;
+    g.beginPath(); g.arc(0,spring,hw+.15,0,PI); g.stroke();
+    g.strokeStyle='#83674c'; g.lineWidth=.04; g.beginPath();
+    for(let i=0;i<=21;i++){
+      const a=i*PI/21, x=Math.cos(a), y=Math.sin(a);
+      g.moveTo(x*hw,spring+y*hw); g.lineTo(x*(hw+.33),spring+y*(hw+.33));
+    }
+    g.stroke(); g.restore();
+  }
+  noiseDots(g, w, h, 1500, 3, 411, ['rgba(110,85,50,0.1)', 'rgba(255,245,215,0.1)']);
+}
+
+// Triangulate the piers separately. The walk index uses the lowest point
+// of each vertical triangle, so a diagonal from the ground to the opposite
+// roof corner would turn the passage into an invisible wall.
+function grecPassage(M) {
+  const { D, BW, Hc, AH, hw, bottom } = G;
+  const spring = AH-hw;
+  const curve = new THREE.ArcCurve(0,spring,hw,PI,0,true).getPoints(16);
+  const path = [new THREE.Vector2(-hw,bottom), ...curve, new THREE.Vector2(hw,bottom)];
+  const arch = new THREE.Shape([
+    new THREE.Vector2(-BW/2,spring), ...curve, new THREE.Vector2(BW/2,spring),
+    new THREE.Vector2(BW/2,Hc), new THREE.Vector2(-BW/2,Hc)
+  ]);
+  const piers = [-1,1].map(sign => {
+    const pier = new THREE.Shape();
+    pier.moveTo(sign*hw,bottom); pier.lineTo(sign*BW/2,bottom);
+    pier.lineTo(sign*BW/2,spring); pier.lineTo(sign*hw,spring); pier.closePath();
+    return pier;
+  });
+  const face = new THREE.ShapeGeometry([arch,...piers], 8);
+  const vScale = .5/(Hc-bottom);
+  for (const sign of [-1,1]) {
+    part('grFront', face, { M, p:[0,0,sign*D/2], ry:sign>0 ? 0 : PI,
+      uv:'keep', uvk:[1/BW,vScale], uvo:[.5,(sign>0 ? .5 : 0)-bottom*vScale], noao:true });
+    part('flat', new THREE.PlaneGeometry(D,Hc-bottom), { M, p:[sign*BW/2,(Hc+bottom)/2,0],
+      ry:sign*PI/2, c:'#c3ab8d' });
+  }
+  // Unroll the wall and barrel by distance to keep the masonry courses
+  // continuous across the spring line. No sill across the through street.
+  const xyz=[], tex=[], indices=[];
+  let length=0;
+  for(let i=0;i<path.length;i++){
+    const pt=path[i], k=i*2;
+    if(i) {
+      length+=pt.distanceTo(path[i-1]);
+      indices.push(k-2,k,k-1, k,k+1,k-1);
+    }
+    xyz.push(pt.x,pt.y,-D/2, pt.x,pt.y,D/2);
+    tex.push(0,length, D,length);
+  }
+  const lining=new THREE.BufferGeometry();
+  lining.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+  lining.setAttribute('uv',new THREE.Float32BufferAttribute(tex,2));
+  lining.setIndex(indices);
+  lining.computeVertexNormals();
+  part('grVault',lining,{M,uv:'keep',uvk:[1/3.3,1/3.3],c:'#d3c4b3',noao:true});
 }
 function buildGreci() {
   initShared();
-  const { c, n, lam, D, hw, BW, AH, Hc, Hw } = G;
+  const { c, n, D, BW, Hc, Hw } = G;
   const gr = groundRange(GREC_RING), gy = groundY(c[0], c[1]), M = frame(c[0], gy, c[1], n[0], n[1]);
   begin(gy);
   defMat('grFront', 512, 512, [BW, Hc], paintGrecFront);
@@ -90,8 +213,7 @@ function buildGreci() {
     rows: [{ y0: 1.5, y1: 3.7, xs: [2.2], w: 1.0, kind: 'rect', fr: 0.12 }, { y0: 5.2, y1: 7.5, xs: [2.2], w: 1.0, kind: 'rect', shut: 'open', fr: 0.12 }, { y0: 8.8, y1: 10.9, xs: [2.2], w: 0.9, kind: 'rect', shut: 'open', fr: 0.1 }], shut: '#556a56' }));
   defMat('grVault', 128, 128, [3.3, 3.3], (g, w, h) => paintAshlar(g, w, h, 3.3, 3.3, 0.5, 1.1, '#9a8c70', '#5c5240', 413, 2, 0.1), { side: THREE.DoubleSide });
   // wings: the OSM strip beyond the block, a stone foot down to the lowest ground under it
-  for (const above of [false, true]) {
-    const wing = clipRing(GREC_RING, c, lam, above ? BW / 2 : -BW / 2, above);
+  for (const wing of grecWings) {
     if (wing.length < 3) continue;
     prism('grWing', wing, gy, gy + Hw, { uvo: [0, -gy / Hw] });
     prism('stone', wing, Math.min(gr.lo, gy) - 1.5, gy, { c: '#b9a98a' });
@@ -101,17 +223,9 @@ function buildGreci() {
       bx('flat', frame((A[0] + B[0]) / 2, gy + Hw - 0.5, (A[1] + B[1]) / 2, -dz / l, dx / l), -l / 2, l / 2, 0, 0.8, -0.45, 0.45, { c: '#e6d6a8' });
     }
   }
-  // the gate block: BW wide, as deep as the strip, the arch cut through (front and back caps carry the painted facade, centred on the arch)
-  const Dd = D;
-  archBay('grFront', BW, Hc, 2 * hw, AH, Dd, { M: mul(M, tr(0, 0, -Dd / 2)), uv: 'keep', uvk: [1 / BW, 1 / Hc], uvo: [0.5, 0], noao: true });
-  prism('stone', rectRing(c, n, -BW / 2, BW / 2, -Dd / 2, Dd / 2), Math.min(gr.lo, gy) - 1.5, gy - 0.02, { c: '#b9a98a' });
-  bx('flat', M, -BW / 2 - 0.4, BW / 2 + 0.4, Hc - 0.9, Hc + 0.2, -Dd / 2 - 0.5, Dd / 2 + 0.5, { c: '#ead8a9' });
-  bx('flat', M, -BW / 2, BW / 2, Hc + 0.2, Hc + 0.5, -Dd / 2, Dd / 2, { c: '#8f8a82' });
-  // vault: half-tube over the straight lining
-  const vg = new THREE.CylinderGeometry(hw - 0.02, hw - 0.02, Dd + 0.2, 14, 1, true, 0, PI); vg.rotateZ(PI / 2); vg.rotateY(PI / 2); // axis along z, upper half
-  vg.translate(0, AH - hw, 0);
-  part('grVault', vg, { M, noao: true, uvk: [1, 1] });
-  for (const sg of [-1, 1]) bx('grVault', M, sg * (hw - 0.04) - 0.04, sg * (hw - 0.04) + 0.04, 0, AH - hw, -Dd / 2 - 0.1, Dd / 2 + 0.1, { noao: true });
+  grecPassage(M);
+  bx('flat', M, -BW/2-.33, BW/2+.33, Hc-.91, Hc-.67, -D/2-.4, D/2+.4, { c:'#e6cdab' });
+  bx('flat', M, -BW/2, BW/2, Hc-.67, Hc+.5, -D/2, D/2, { c:'#928274' });
   return end('Porta dei Greci');
 }
 export const PORTA_GRECI = {

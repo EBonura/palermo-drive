@@ -1,5 +1,24 @@
 # Palermo Drive · Street playtest
 
+## Porta dei Greci · 20 December · 18:08 GMT
+
+| Scope | Result | Next check |
+| --- | --- | --- |
+| Local only | Walk from Piazza della Kalsa to the Foro Italico through the arch. The façades differ and the paving stays visible. | Check on a phone before release. |
+| Historic gates | Five checked and changed. Greci joins Reale, Leoni, Carini and Sant’Agata. | Felice next, then Nuova, Vicari and Mazzara. |
+
+<details><summary>Photo comparisons and collision checks</summary>
+
+See the three before and after pairs in <code>Local-review/index.html#grec20</code>. The [square](https://commons.wikimedia.org/wiki/File:Porta_dei_Greci_(Palermo)_14_07_2024_01.jpg) has pointed windows with red and green glass. The [sea side](https://commons.wikimedia.org/wiki/File:Foro_Italico_9.jpg) has seven round arches above a row of small windows. Spacing follows the [wider view](https://commons.wikimedia.org/wiki/File:Foro_Italico_Palermo_BDSC5615.jpg). Colours and dimensions are estimates.
+
+The earlier build stopped walkers 7.43 m from the centre at both entrances. The new model separates the overhead arch from the piers, aligns the collision edges with the stone and removes the duplicate façade across the street. The two façades share one 512 × 512 texture. The wall map gained four segments. No new multiplayer messages. Live multiplayer and phone frame time remain untested.
+
+- All 22 packaged browser walks passed in <code>tools/tests/historic-gates.mjs</code>. At Greci the centre and both 2 m offsets cleared in each direction with no step up. All four approaches to the piers stopped 7.43 m from the centre.
+- The clearance suite passed 26,756 samples on 171 models. Only the Greci height profile changed. The walk scan read 1,288 registrations without errors.
+- The gallery loaded all six images at 390 and 1,280 px without horizontal overflow.
+
+</details>
+
 ## Krust doors and shared time · 20 December · 17:54 GMT
 
 | Where | Result | Next check |
