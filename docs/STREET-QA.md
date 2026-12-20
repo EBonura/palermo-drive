@@ -20,11 +20,21 @@
 
 <details><summary>La Favorita · 20 December · local</summary>
 
-**Checked** · Eleven registrations cover nine gates. Ten returned walkable geometry. Porta Nuova has a separate collision record. Eight gates still need photo checks in this pass.
+**Checked** · Eleven registrations cover nine gates. Ten returned walkable geometry. Porta Nuova has a separate collision record. At this point eight gates still needed photo checks.
 
 **Changed** · Both lions at Porta dei Leoni now face the square. The inscriptions and their garlands follow the [frontal view](https://www.torreata.it/images/articoli/torreata-residence-box-favorita.jpg) and [view across Piazza Leoni](https://panormus.es/Palermo/Piana-dei-Colli-lugares/Imagenes/Piazza-Leoni.jpg). The back of the lodge remains unverified.
 
 **Validation** · Run `node tools/tests/leoni-walk.mjs dist-stg` against a local build. Three passes cleared the road in both directions and stopped at both piers. The model retains 1,406 triangles, four meshes and its original texture dimensions. Hardware frame times remain untested.
+
+</details>
+
+<details><summary>Ballarò and Capo · 20 December · local · three of nine gates reviewed</summary>
+
+**Changed** · At Porta Sant’Agata the [pointed entrance](https://www.romanreisen.de/uploads/6/6/9/0/6690897/porta-santagata-1470676_orig.jpg) and [recessed vault](https://turismo.comune.palermo.it/js/server/uploads/luoghi/photos/_12072023084840.jpg) now meet without daylight in the gap. The wall extends below grade. [Porta Carini](https://www.dissapore.com/wp-content/uploads/2019/07/capo-porta-carini.jpg) has three projecting pilasters and four urns per street face. Heights are estimates. Wall heights were measured again for Sant’Agata and Leoni.
+
+**Checked** · Run `node tools/tests/historic-gates.mjs dist-stg` to walk through each opening in both directions and into each base. The two sites together use 1,300 triangles, down from 1,344 with no change in mesh count. Phone performance is unmeasured.
+
+**Remaining** · Porta Nuova, Felice, Greci, Vicari, Mazzara and Reale await a photo check in this pass. Market stall placement needs a separate review.
 
 </details>
 

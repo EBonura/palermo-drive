@@ -119,8 +119,8 @@ export const PORTA_GRECI = {
 };
 
 // ---------------------------------------------------------------------------------------------------
-// Porta Sant'Agata: a 14 m stretch of the rough Norman wall of blocks and tuff, 8.4 m tall, 2.4 m thick, with the pointed arch (3.6 m wide, 5.2 m to
-// the crown, a plain ring of voussoirs round it). It stands at the south edge of Via Cesare Battisti where the OSM footway "Piazza Porta Sant'Agata" meets the
+// Porta Sant'Agata: a 14 m stretch of the rough Norman wall of blocks and tuff, 8.4 m tall, 2.4 m thick, with the pointed arch (3.6 m wide, 6 m to
+// the crown, a recessed round arch inside it). It stands at the south edge of Via Cesare Battisti where the OSM footway "Piazza Porta Sant'Agata" meets the
 // street; OSM has no object for the wall, so the position comes from the Commons photo geotags and Wikidata (38.1095 N 13.3617 E), good to a few metres.
 // ---------------------------------------------------------------------------------------------------
 export const SANTAGATA = { c: [39.8, 674.4], n: [0.24, 0.9708], W: 14, T: 2.4, hw: 1.8, H: 8.4, AH: 5.2 };
@@ -129,29 +129,47 @@ function buildSantAgata() {
   const { c, n, W, T, hw, H, AH } = SANTAGATA, gy = groundY(c[0], c[1]), M = frame(c[0], gy, c[1], n[0], n[1]), rn = RNG(431);
   begin(gy);
   defMat('saWall', 256, 256, [3.2, 3.2], (g, w, h) => {
-    paintAshlar(g, w, h, 3.2, 3.2, 0.34, 0.8, '#bda57e', '#7a6648', 432, 3, 0.12);
+    paintAshlar(g, w, h, 3.2, 3.2, 3.2 / 13, 0.55, '#c5af94', '#847057', 432, 2, 0.16);
     noiseDots(g, w, h, 900, 4, 433, ['rgba(70,55,35,0.16)', 'rgba(235,220,180,0.14)', 'rgba(60,70,45,0.1)']);
     streaks(g, w, h, 16, 434, 0.18, 120, '50,40,25');
   });
-  defMat('saVault', 128, 128, [2.4, 2.4], (g, w, h) => paintAshlar(g, w, h, 2.4, 2.4, 0.4, 0.9, '#a39278', '#5e5240', 435, 2, 0.1), { side: THREE.DoubleSide });
-  // wall with the pointed opening (the wall slab itself, uv from its caps)
-  const s = new THREE.Shape(); s.moveTo(-W / 2, 0); s.lineTo(W / 2, 0); s.lineTo(W / 2, H); s.lineTo(-W / 2, H); s.lineTo(-W / 2, 0);
-  const r = hw, h0 = AH - r, p = new THREE.Path(); p.moveTo(-r, 0); p.lineTo(-r, h0); p.quadraticCurveTo(-r, h0 + r * 0.75, 0, h0 + r * 1.45); p.quadraticCurveTo(r, h0 + r * 0.75, r, h0); p.lineTo(r, 0); p.lineTo(-r, 0); s.holes.push(p);
-  part('saWall', new THREE.ExtrudeGeometry(s, { depth: T, bevelEnabled: false, curveSegments: 6 }), { M: mul(M, tr(0, 0, -T / 2)), uv: 'keep', uvk: [1 / 3.2, 1 / 3.2], uvo: [0.5, 0] });
-  // ragged crest: a few stepped courses along the top, higher towards the arch
-  for (let i = 0; i < 9; i++) {
-    const x0 = -W / 2 + i * W / 9, hh = 0.25 + rn() * 0.7 + (i > 2 && i < 6 ? 0.35 : 0);
-    bx('saWall', M, x0, x0 + W / 9, H, H + hh, -T / 2 + 0.1, T / 2 - 0.1, { noao: true });
-  }
-  // plain voussoir ring on both faces
+  defMat('saVault', 128, 128, [2.4, 2.4], (g, w, h) => paintAshlar(g, w, h, 2.4, 2.4, 0.3, 0.65, '#a39278', '#5e5240', 435, 2, 0.1), { side: THREE.DoubleSide });
+  // Both profiles are continuous with the masonry. The old hanging half
+  // cylinder left sky visible between the lower round arch and the vault.
+  const bottom = -.72, spring = AH - hw, crown = spring + 1.45 * hw;
+  const wall = new THREE.Shape();
+  wall.moveTo(-W / 2, bottom); wall.lineTo(-hw, bottom); wall.lineTo(-hw, spring);
+  wall.quadraticCurveTo(-hw, spring + .75 * hw, 0, crown);
+  wall.quadraticCurveTo(hw, spring + .75 * hw, hw, spring);
+  wall.lineTo(hw, bottom); wall.lineTo(W / 2, bottom);
+  // A weathered crest cut into the same slab avoids six box seams.
+  for (let i=0; i<=6; i++) wall.lineTo(W/2-i*W/6,H+.08+rn()*.21);
+  wall.closePath();
+  part('saWall', new THREE.ExtrudeGeometry(wall, { depth: T, bevelEnabled: false, curveSegments: 6 }),
+    { M: mul(M, tr(0, 0, -T / 2)), uv: 'keep', uvk: [1 / 3.2, 1 / 3.2], uvo: [0.5, 0] });
+  // Recessed diaphragm, sunk into the jambs. On the square side the arch
+  // is pointed. Looking back through it the soffit is visibly round.
+  const inset = new THREE.Shape(), radius = hw + .02;
+  inset.moveTo(-radius, spring); inset.absarc(0, spring, radius, PI, 0, true);
+  inset.lineTo(radius, crown+.08); inset.lineTo(-radius, crown+.08); inset.closePath();
+  part('saVault', new THREE.ExtrudeGeometry(inset, { depth:.44, bevelEnabled:false, curveSegments:4 }),
+    { M:mul(M,tr(0,0,-.26)), uv:'keep', uvk:[1/2.4,1/2.4], c:'#aa9b87' });
   for (const sg of [-1, 1]) {
-    const ring = new THREE.Shape(), q = r + 0.45; ring.moveTo(-q, 0); ring.lineTo(-q, h0); ring.quadraticCurveTo(-q, h0 + q * 0.75, 0, h0 + q * 1.45); ring.quadraticCurveTo(q, h0 + q * 0.75, q, h0); ring.lineTo(q, 0); ring.lineTo(r, 0); ring.lineTo(r, h0);
-    ring.quadraticCurveTo(r, h0 + r * 0.75, 0, h0 + r * 1.45); ring.quadraticCurveTo(-r, h0 + r * 0.75, -r, h0); ring.lineTo(-r, 0); ring.lineTo(-q, 0);
-    part('stone', new THREE.ShapeGeometry(ring, 6), { M: mul(M, sg > 0 ? tr(0, 0, T / 2 + 0.03) : mul(tr(0, 0, -T / 2 - 0.03), rotY(PI))), c: '#b8aa8c' });
+    const ring = new THREE.Shape(), q = hw + .49;
+    ring.moveTo(-q, bottom); ring.lineTo(-q, spring);
+    ring.quadraticCurveTo(-q, spring + q*.75, 0, crown+.53);
+    ring.quadraticCurveTo(q, spring + q*.75, q, spring); ring.lineTo(q, bottom);
+    ring.lineTo(hw, bottom); ring.lineTo(hw, spring);
+    ring.quadraticCurveTo(hw, spring + hw*.75, 0, crown);
+    ring.quadraticCurveTo(-hw, spring + hw*.75, -hw, spring); ring.lineTo(-hw, bottom);
+    part('stone', new THREE.ShapeGeometry(ring, 6), { M:mul(M,mul(tr(0,0,sg*(T/2+.006)),rotY(sg>0?0:PI))), c:'#fff9ea' });
   }
-  // lining of the passage
-  const vg = new THREE.CylinderGeometry(hw - 0.02, hw - 0.02, T + 0.2, 10, 1, true, 0, PI); vg.rotateZ(PI / 2); vg.rotateY(PI / 2); vg.translate(0, AH - hw - 0.4, 0);
-  part('saVault', vg, { M, noao: true });
+  // Two broken coping stones, traces of wall ribs and a pale plaque.
+  for (const [x0,x1] of [[-6.95,-4.38],[-1.65,6.98]])
+    bx('stone',M,x0,x1,H-.48,H-.23,T/2-.1,T/2+.22,{c:'#c6b196'});
+  for (const x of [-3.96,-3.14])
+    bx('saWall',M,x-.13,x+.13,-.3,H-.21,T/2-.05,T/2+.09,{c:'#faf6ed'});
+  bx('saWall',M,1.83,2.61,2.81,3.32,T/2-.02,T/2+.09,{c:'#ffffff',noao:true});
   return end("Porta Sant'Agata");
 }
 export const PORTA_SANT_AGATA = {
@@ -160,34 +178,50 @@ export const PORTA_SANT_AGATA = {
 
 // ---------------------------------------------------------------------------------------------------
 // Porta Carini (Via Porta Carini at the Capo market): not an arch but two baroque pylons facing each other across the street, 7 m apart, pilastered shafts
-// under a heavy cornice, a stone balustrade and an urn at each corner (Commons: Porta Carini (Palermo) 19 06 2026, Porta Carini - panoramio). OSM has both
+// under a heavy cornice, a stone balustrade and four urns across the street face (Commons: Porta Carini (Palermo) 19 06 2026, Porta Carini - panoramio). OSM has both
 // as small building footprints (w566758785, w279884676); their own walls stay, the street between them is open.
 // ---------------------------------------------------------------------------------------------------
 const CARINI = { west: [[-663.9, -386.9], [-663.3, -382.3], [-667.5, -382.2], [-668.1, -387.1]], east: [[-652.7, -390.8], [-651.2, -385.9], [-655.2, -385.0], [-656.6, -389.3]] };
 function buildCariniPylon(ring) {
   return () => {
     initShared();
-    const H = 13.0, ob = obb(ring), gr = groundRange(ring), gy = gr.hi + 0.1, ry = Math.atan2(ob.ux, ob.uz) + PI / 2;
+    const H = 11.2, ob = obb(ring), gr = groundRange(ring), gy = gr.hi + 0.1, ry = Math.atan2(ob.ux, ob.uz) + PI / 2;
     begin(gy);
+    // The town-facing edge is the last edge in both mapped rings. Align
+    // the relief with that edge rather than projecting stripes in world UVs.
+    const A=ring[3], B=ring[0], dx=B[0]-A[0], dz=B[1]-A[1], w=Math.hypot(dx,dz);
+    const M=frame((A[0]+B[0])/2,gy,(A[1]+B[1])/2,dz/w,-dx/w);
     defMat('caWall', 128, 256, [4.6, H], (g, w, h) => {
-      const sx = w / 4.6, sy = h / H, Y = (y) => h - y * sy;
-      g.fillStyle = '#c9a97c'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 500, 2.5, 441, ['rgba(110,80,50,0.12)', 'rgba(240,215,170,0.12)']);
-      g.fillStyle = '#b39569'; g.fillRect(0, Y(1.3), w, 1.3 * sy);                                                         // base
-      for (const x of [0.45, 1.65, 2.95, 4.15]) { g.fillStyle = '#dcc298'; g.fillRect((x - 0.3) * sx, 0, 0.6 * sx, Y(0)); g.fillStyle = 'rgba(50,35,20,0.25)'; g.fillRect((x + 0.3) * sx, 0, 2, h); }   // pilaster strips
-      g.fillStyle = '#d6bb90'; g.fillRect(0, Y(H - 1.7), w, 1.0 * sy); g.fillRect(0, Y(H - 0.8), w, 0.5 * sy);                  // entablature and cornice
-      g.fillStyle = 'rgba(40,28,16,0.28)'; g.fillRect(0, Y(H - 2.7), w, 2);
-      streaks(g, w, h, 12, 442, 0.2, 100, '60,40,20');
+      paintAshlar(g,w,h,4.6,H,H/21,.98,'#c4a981','#947857',441,1,.1);
+      noiseDots(g,w,h,1200,3,442,['#68543e30','#efe4cb44']);
+      streaks(g,w,h,16,443,.21,124,'60,40,20');
     });
-    box('stone', ob.w + 0.8, 1.0, ob.d + 0.8, { p: [ob.cx, gy - 0.5, ob.cz], ry, c: '#b39569' });
+    box('stone', ob.w + 0.45, 1.0, ob.d + 0.45, { p: [ob.cx, gy - 0.5, ob.cz], ry, c: '#a79275' });
     prism('caWall', ring, gy, gy + H, { uvo: [0, -gy / H] });
-    prism('flat', ring, gy + H, gy + H + 0.25, { c: '#d6bb90' });
-    for (let i = 0; i < ring.length; i++) {   // projecting cornice
-      const A = ring[i], B = ring[(i + 1) % ring.length], dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz);
-      bx('flat', frame((A[0] + B[0]) / 2, gy + H - 0.5, (A[1] + B[1]) / 2, -dz / l, dx / l), -l / 2 - 0.2, l / 2 + 0.2, 0, 0.7, -0.4, 0.4, { c: '#dcc298' });
+    // Three engaged pilasters, rusticated bases and projecting capitals.
+    for (const t of [-.36,0,.36]) {
+      const x=t*w;
+      for (const [lo,hi,half,d,c] of [
+        [.48,2.42,.46,.29,'#ede5d4'],[2.42,2.62,.5,.33,'#cfbca1'],
+        [2.62,8.92,.4,.25,'#fffdf8'],[8.92,9.18,.48,.31,'#efd8b8'],
+        [9.18,9.41,.56,.41,'#ffeace']])
+        bx('caWall',M,x-half,x+half,lo,hi,-.1,d,{c,noao:true});
     }
-    box('stone', ob.w - 0.9, 0.9, ob.d - 0.9, { p: [ob.cx, gy + H + 0.25, ob.cz], ry, c: '#d6bb90' });                       // balustrade block
-    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]])                                                              // an urn on each corner
-      lathe('stone', [[0, 0], [0.36, 0], [0.44, 0.32], [0.65, 0.98], [0.47, 1.56], [0.29, 1.82], [0.42, 2.0], [0, 2.1]], 8, { p: [ob.cx + (ob.ux * a * (ob.w / 2 - 0.35) + ob.vx * b * (ob.d / 2 - 0.35)), gy + H + 0.35, ob.cz + (ob.uz * a * (ob.w / 2 - 0.35) + ob.vz * b * (ob.d / 2 - 0.35))], c: '#d6bb90' });
+    for (const [lo,hi,extra,d,c] of [[9.41,9.62,.08,.28,'#f8e0bf'],[9.62,10.46,0,.16,'#fbefdc'],[10.46,10.66,.12,.36,'#e7d3ab']])
+      bx('stone',M,-w/2-extra,w/2+extra,lo,hi,-.11,d,{c});
+    box('stone', ob.w+.81,.54,ob.d+.81,{p:[ob.cx,gy+H-.54,ob.cz],ry,c:'#d6bd96'});
+    box('caWall', ob.w-.48,1.12,ob.d-.48,{p:[ob.cx,gy+H,ob.cz],ry,c:'#a39077'});
+    // Four stone urns on the street elevation. A simpler turned profile
+    // pays for the masonry underneath.
+    for (const x of [-.418,-.14,.14,.418]) {
+      bx('stone',M,x*w-.3,x*w+.3,H,H+1.28,-.53,.1,{c:'#ffedca'});
+      bx('stone',M,x*w-.36,x*w+.36,H+1.28,H+1.44,-.58,.16,{c:'#d6bd96'});
+    }
+    for (const x of [-.418,-.14,.14,.418]) {
+      lathe('stone',[[.16,0],[.413,.5],[.352,.73],[.135,.86],[0,1.12]],5,
+        { M,p:[x*w,H+1.44,-.21], c:'#fff3d9' });
+    }
+    if (ring===CARINI.west) bx('stone',M,-.36,.36,3.08,3.42,.24,.3,{c:'#f5edd9'});
     return end('Porta Carini pylon');
   };
 }

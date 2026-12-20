@@ -1,0 +1,46 @@
+// PD_CHROME=... node tools/tests/historic-gates.mjs dist-stg
+import {createRequire} from 'node:module';
+import {resolve} from 'node:path';
+import assert from 'node:assert/strict';
+import {startServer} from '../build/serve.mjs';
+import {CHROME} from '../build/browser.mjs';
+const {server,port}=await startServer(resolve(process.argv[2]||'dist-stg'),'');
+const pp=createRequire(resolve('tools/build/package.json'))('puppeteer-core');
+const browser=await pp.launch({executablePath:CHROME,headless:true,args:['--mute-audio','--use-angle=metal','--enable-gpu']});
+try {
+  const gates=[
+    {site:"Porta Sant'Agata",x:39.8,z:674.4,nx:.24,nz:.9708,side:3},
+    {site:"Porta Carini, west pylon",x:-659.9,z:-386.1,nx:-.246,nz:-.969,side:6.1},
+  ];
+  for (const gate of gates) {
+    const p=await browser.newPage(),errors=[];
+    p.on('pageerror',e=>errors.push(e.message));
+    await p.setViewport({width:844,height:390,isMobile:true,hasTouch:true,deviceScaleFactor:2});
+    await p.goto('http://127.0.0.1:'+port+'/?help=0&debug&play&fixres&p2p=off&cloud=off&time=13&weather=clear&at='+[gate.x+11*gate.nx,gate.z+11*gate.nz,0].join(','));
+    await p.waitForFunction(()=>window.game?.lean&&!document.querySelector('#loading:not(.gone)'),{timeout:65000});
+    await p.evaluate(()=>game.setOnFoot(true));
+    await p.waitForFunction(site=>game.driver3d()?.action==='Idle' && game.vehicle.walk.active.some(r=>r.site===site),{},gate.site);
+    const result=await p.evaluate(({x,z,nx,nz,side})=>{
+      const {car,keys,walkPhysics}=game;
+      const yaw=Math.atan2(-nx,-nz);
+      function pass(side,dir){
+        const th=dir===1?yaw:yaw+Math.PI;
+        Object.assign(car,{x:x+side*nz+5*nx*dir,z:z-side*nx+5*nz*dir,th,footViewHeading:th,vx:0,vz:0,deck:0,lift:0});
+        let rise=0;
+        keys.KeyW=true;
+        for(let i=0;i<440;i++){
+          walkPhysics(1/120);
+          rise=Math.max(rise,car.deck);
+        }
+        keys.KeyW=false;
+        return {distance:dir*((car.x-x)*nx+(car.z-z)*nz),rise};
+      }
+      return [pass(0,1),pass(0,-1),pass(-side,1),pass(side,1)];
+    },gate);
+    console.log(gate.site,result);
+    for (const r of result.slice(0,2)) assert.ok(r.distance<-3 && r.rise<.25);
+    for (const r of result.slice(2)) assert.ok(r.distance>.3 && r.distance<4.8 && r.rise<.25);
+    assert.deepEqual(errors,[]);
+    await p.close();
+  }
+} finally {await browser.close();server.close()}
