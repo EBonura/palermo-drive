@@ -177,6 +177,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
     const idx=list.findIndex(id=>ITEMS[id].family===f);
     if(idx>=0) select(idx);
   }
+  const remembered = new Map();
   function quickList() {
     const stock=spisa.stock();
     if (!stock.some(id=>ITEMS[id].family===family)) family='';
@@ -189,12 +190,12 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
       '<button data-do="sort">'+hint('R','LT')+'⇅ '+[T('Recenti','Recent'),T('Quantità','Count'),T('Nomu','Name')][sort]+'</button></nav>';
   }
   function filterQuick(f,cycle=false) {
-    const id=list[anchor];
+    const id=remembered.get(f) || list[anchor];
     family=f;
     if (cycle) sort=(sort+1)%3;
     open('quick');
     const at=list.indexOf(id);
-    if (at>0) select(at);
+    if (at>0 && at!==pos) select(at);
   }
   function destination(id, art, name, street) {
     const offer=offers.get(id);
@@ -234,7 +235,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
     mode = next; pos = 0; warning = ''; cart = {};
     list = shop ? vendor.items : searching ? Object.keys(ITEMS).sort((a,b)=>
       Number(offers.has(b))-Number(offers.has(a)) || ITEMS[a].name.localeCompare(ITEMS[b].name,'it')) : spisa.stock();
-    if (first) family='';
+    if (first) { family=''; remembered.clear(); }
     anchor=0;
     const strip=quick && list.length, tabs=strip ? quickList() : shop ? shopShortcuts() : '';
     counter.hidden = trigger.hidden = life.hidden = timers.hidden = true;
@@ -246,6 +247,10 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
       'Your bag is empty. Look for shops on the map and stop by the door.');
     const pay = '<button data-row data-do="pay">'+hint('X','X')+'<span></span></button>';
     const door = '<button data-row data-do="shop">'+hint('X','X')+buy()+' · '+safe(vendor?.name)+'</button>';
+    const arrows = strip && list.length>1 ?
+      '<button data-do="prev" aria-label="'+T('Precedente','Previous')+'">‹</button>'+
+      '<button data-do="next" aria-label="'+T('Successivo','Next')+'">›</button>' : '';
+    const confirm = strip ? '<button data-do="confirm">'+T('Usa','Use')+'</button>' : '';
     const locate=offers && !shop && !searching ? '<button data-do="find">'+hint('F','RT')+T('Trova','Find')+' ↗</button>' : '';
     panel.dataset.mode = mode;
     const {current,max}=spisa.life();
@@ -253,14 +258,14 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
       '<span class="sp-hp">♥ '+current+'/'+max+'</span>'+
       (shop?'<strong>'+euro(money())+'</strong>':'')+
       '<button data-do="back" aria-label="'+closeLabel()+'">'+hint('Esc','B')+'×</button></header>'+
-      (quick?'':'<p class="sp-note">'+note+'</p>'+tabs)+(strip?'<div class="sp-window">':'')+'<div class="sp-list">'+(list.length?list.map(card).join(''):'<p class="sp-empty">'+empty+'</p>')+
-      '</div>'+(strip?'</div><div class="sp-choice"><div aria-live="polite"></div><button data-do="confirm">'+T('Usa','Use')+'</button></div>':'')+
-      '<footer><div role="status"></div><span class="sp-controls">'+controls+'</span>'+(searching?'':shop?pay:(vendor?door:''))+'</footer></section>';
+      (quick?'':'<p class="sp-note">'+note+'</p>'+tabs)+(strip?'<div class="sp-choice"><div aria-live="polite"></div></div><div class="sp-window">'+arrows:'')+'<div class="sp-list">'+(list.length?list.map(card).join(''):'<p class="sp-empty">'+empty+'</p>')+
+      '</div>'+(strip?'</div>':'')+
+      '<footer><div role="status"></div><span class="sp-controls">'+controls+'</span>'+(searching?'':shop?pay:(vendor?door:''))+confirm+'</footer></section>';
     if (!returnToTab) panel.setAttribute('aria-modal','true');
     panel.hidden = false;
-    if (strip) attachStrip(find('.sp-list'),()=>anchor,select);
+    if (strip) attachStrip(find('.sp-list'),()=>anchor,select,true);
     if (shop) recalc();
-    select(0);
+    select(strip ? Math.max(0,list.indexOf(remembered.get(family))) : 0);
     panel.focus({preventScroll:true});
     // Ice-lolly expiration uses wall time, even while paused.
     clearInterval(heartbeat);
@@ -292,9 +297,22 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
     if (mode==='quick' && pos<list.length) {
       if (anchor!==pos) menuStep();
       anchor=pos;
-      find('.sp-list').style.setProperty('--idx',pos);
       const id=list[pos];
-      find('.sp-choice [aria-live]').innerHTML='<b>'+safe(ITEMS[id].name)+'</b><em>'+(pos+1)+' / '+list.length+'</em><div>'+uses(id)+'</div>';
+      remembered.set(family,id);
+      // Keep one button per item. Put each on its nearest side of the fan
+      // and skip the flight across the centre when wrapping at the edges.
+      for (let i=0; i<list.length; i++) {
+        let slot=i-pos;
+        if (slot>list.length/2) slot-=list.length;
+        if (slot<-list.length/2) slot+=list.length;
+        const row=rows[i];
+        row.classList.toggle('sp-wrap',Math.abs(Number(row.dataset.slot)-slot)>1);
+        row.dataset.slot=slot;
+        row.style.setProperty('--slot',slot);
+        row.hidden=Math.abs(slot)>7;
+      }
+      find('.sp-choice [aria-live]').innerHTML='<em>'+categoryLabels()[ITEMS[id].family]+' · '+(pos+1)+' / '+list.length+
+        '</em><b>'+safe(ITEMS[id].name)+'</b><div>'+uses(id)+'</div>';
     } else rows[pos].scrollIntoView({block:'nearest',inline:'nearest'});
     warning = '';
     say(mode==='shop' && total()>money() ? T('Ti mancanu ','Short by ')+euro(total()-money()) : '');
@@ -417,6 +435,8 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
     if (e.target===panel) { close(); return; }
     const el = e.target.closest('[data-do]');
     if (!el) return;
+    if (el.dataset.do==='prev' || el.dataset.do==='next')
+      return select((anchor+(el.dataset.do==='next'?1:-1)+list.length)%list.length);
     if (el.dataset.do==='pick') return select(Array.prototype.indexOf.call(lines(),el));
     if (el.dataset.do==='jump') return jump(el.dataset.family);
     if (el.dataset.do==='filter') return filterQuick(el.dataset.family);

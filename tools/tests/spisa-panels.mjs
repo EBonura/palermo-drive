@@ -64,6 +64,29 @@ try {
       !document.querySelector('#spisa .sp-note') &&
       box('.sp-current .spisa-art').width>1.4*box('.sp-list button:not(.sp-current) .spisa-art').width;
   }));
+  const contents=()=>page.evaluate(()=>stock.stock().map(id=>[id,stock.count(id)]));
+  const untouched=await contents();
+  await page.tap('[data-do=prev]');
+  assert.equal(await page.$eval('.sp-current',el=>el.nextElementSibling),null);
+  await page.tap('[data-do=next]');
+  assert.equal(await picked(),initial);
+  await page.evaluate(()=>ui.action('left'));
+  assert.equal(await page.$eval('.sp-current',el=>el.dataset.slot),'0');
+  const last=await picked();
+  await page.evaluate(()=>{
+    const lane=document.querySelector('.sp-window .sp-list');
+    const e={isPrimary:true,pointerId:12,button:0,clientX:400,target:lane,timeStamp:0};
+    lane.setPointerCapture=()=>{};
+    try {
+      lane.onpointerdown(e);
+      lane.onpointermove({...e,clientX:200,timeStamp:250});
+      if (!Number.isFinite(parseFloat(lane.style.getPropertyValue('--slide')))) throw Error('invalid drag');
+      lane.onpointercancel();
+    } finally { delete lane.setPointerCapture; }
+  });
+  assert.equal(await picked(),last);
+  await page.evaluate(()=>ui.action('right'));
+  assert.equal(await picked(),initial);
   const lane=await page.$eval('.sp-window',el=>el.getBoundingClientRect().toJSON());
   await page.touchscreen.touchStart(420,lane.y+lane.height/2);
   await page.touchscreen.touchMove(266,lane.y+lane.height/2);
@@ -80,6 +103,8 @@ try {
   assert.equal(await page.$('[data-do=all]'),null);
   await page.tap('[data-family=""]');
   assert.equal(await page.$$eval('.sp-list [data-row]',rows=>rows.length),30);
+  assert.equal(await picked(),selected);
+  assert.deepEqual(await contents(),untouched);
   // Each live selection must reuse the loader's canvas, including items
   // whose model file uses a different name. Only the selected tile spins.
   const visited=new Set();
