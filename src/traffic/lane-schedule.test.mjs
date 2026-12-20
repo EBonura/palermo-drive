@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { laneSchedule,mix,streetFocus } from './lane-schedule.js';
 
 const departure=40000-mix(7)%20000;
-function schedule(reverse=false,kind=0,stop=[],arrive){
+function schedule(reverse=false,kind=0,stop=[],arrive,entryGap){
   const tiles=[0,1].map(a=>[a,{
     done:true,x0:a*100,z0:0,
     edges:[{a,b:a+1,len:100,dx:1,dz:0,w:6}],
     src:{data:{sharedLanes:[-7,kind,20000,1,a*1000,0,1000,...stop]}}
   }]);
   const G={NX:[0,100,200],NZ:[0,0,0],version:1,tiles:new Map(reverse?tiles.reverse():tiles)};
-  return laneSchedule(G,(id,kind,e)=>({id,age:0,route:[e]}),null,arrive);
+  return laneSchedule(G,(id,kind,e)=>({id,age:0,route:[e]}),null,arrive,undefined,entryGap);
 }
 test('shared departure survives tile crossings and reversed load order',()=>{
   const a=schedule(),b=schedule(true);
@@ -144,4 +144,34 @@ test('contact backs up the lane clock and holds the same body across the edge',(
   v.parkingGap=Infinity;
   s.update(100,0,departure+10750,60);
   assert.ok(v.x>99 && v.x<99.2);
+});
+
+test('a fresh departure joins at the tail of a queue, including across the tile seam',()=>{
+  for(const reverse of [false,true]){
+    const cars=[103,99,95];
+    const room=(id,k,pos)=>Math.max(0,...cars.map(x=>Math.abs(pos.x-x)<4?4+pos.x-x:0));
+    const lanes=schedule(reverse,0,[],null,room);
+    lanes.update(100,0,departure+10300,60);
+    const [v]=lanes.active.values();
+    assert.ok(v.x<91 && v.x>90);
+    assert.equal(v.v,0);
+    assert.equal(v.route[0].a,0);
+    lanes.update(100,0,departure+10340,60);
+    assert.equal(v.v,0);
+    assert.ok(v.x<91);
+    assert.equal(lanes.active.size,1);
+  }
+});
+
+test('a blocked start waits for space without skipping ahead through a queue',()=>{
+  let full=true;
+  const lanes=schedule(false,0,[],null,()=>full?7:0);
+  for(let i=0;i<25;i++)lanes.update(100,0,departure+10300+40*i,60);
+  assert.equal(lanes.active.size,0);
+  full=false;
+  lanes.update(100,0,departure+11600,60);
+  assert.equal(lanes.active.size,1);
+  const [v]=lanes.active.values();
+  assert.equal(v.x,103);
+  assert.equal(v.v,0);
 });

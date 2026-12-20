@@ -16,44 +16,71 @@ export function clearance(a,b,dx=b.x-a.x,dz=b.z-a.z) {
   return back;
 }
 
+// Only on admission, before a new departure has a mesh or a driver.
+// Test against everyone already present, including a van on another
+// circuit. Never move the existing queue to fit a new vehicle.
+export function entryClearance(probe,cars,height){
+  let back=0;
+  const r=probe.ty.halfDiagonal || .5*(probe.ty.L+probe.ty.W);
+  for(let i=0;i<cars.length;i++){
+    const o=cars[i];
+    if(o.dead||o.fly||o.hide||o.down||!o.ty)continue;
+    const dx=o.x-probe.x,dz=o.z-probe.z;
+    const range=r+(o.ty.halfDiagonal || .5*(o.ty.L+o.ty.W))+.2;
+    if(dx*dx+dz*dz>range*range)continue;
+    const d=clearance(probe,o,dx,dz);
+    if(d>back && Math.abs(height(probe)-height(o))<2.5)back=d;
+  }
+  return back;
+}
+
 const fixed=v=>v.driverOut||v.pinT>0||v.stranded||v.down||v.grinder||v.vendorId!==undefined||v.hold2||v.dwell>0;
 
 export function bodySolver(height,rewind,blocked) {
   // Reuse one sorted sweep. The extra work is bounded even for a jam.
-  const near=[], allowance=[];
+  const near=[];
+  // Different vehicle classes have different object shapes. Read each
+  // centre once before sorting, instead of boxing it on every comparison.
+  let xs=new Float64Array(80),zs=new Float64Array(80),radii=new Float64Array(80),
+    allowance=new Float64Array(80),order=new Uint32Array(80);
   return function separate(vehicles,x,z,dt=1/60) {
     const step=Math.min(.1,Math.max(0,dt));
+    if(vehicles.length>xs.length){
+      const cap=vehicles.length*2;
+      xs=new Float64Array(cap);zs=new Float64Array(cap);radii=new Float64Array(cap);
+      allowance=new Float64Array(cap);order=new Uint32Array(cap);
+    }
     let n=0, maxR=0;
     for(const v of vehicles) {
       if(v.dead||v.fly||v.hide||Math.abs(v.x-x)>110||Math.abs(v.z-z)>110)continue;
-      allowance[n]=-1;
+      xs[n]=v.x;zs[n]=v.z;order[n]=n;allowance[n]=-1;
+      radii[n]=v.ty.halfDiagonal||.5*(v.ty.L+v.ty.W);
+      maxR=Math.max(maxR,radii[n]);
       near[n++]=v;
-      maxR=Math.max(maxR,v.ty.halfDiagonal||.5*(v.ty.L+v.ty.W));
     }
     near.length=n;
     for(let pass=0;pass<5;pass++) {
       let changed=false;
-      // A short, nearly sorted list after the first pass. Keep each
-      // remaining travel allowance beside its body. No per-tick sort
-      // scratch arrays or contact map entries in the physics loop.
-      for(let i=1;i<n;i++) {
-        const v=near[i], left=allowance[i];
+      // Only the indices move, so a remaining travel allowance always
+      // follows the same body even when a previous pass reversed the order.
+      for(let i=1;i<n;i++){
+        const k=order[i],x=xs[k];
         let j=i;
-        while(j>0) {
-          const u=near[j-1];
-          if(u.x<v.x || (u.x===v.x && u.id<=v.id))break;
-          near[j]=u; allowance[j]=allowance[j-1]; j--;
+        while(j>0){
+          const l=order[j-1];
+          if(xs[l]<x || (xs[l]===x && near[l].id<=near[k].id))break;
+          order[j]=l;j--;
         }
-        near[j]=v; allowance[j]=left;
+        order[j]=k;
       }
       for(let i=0;i<n;i++) {
-        const a=near[i], ar=a.ty.halfDiagonal||.5*(a.ty.L+a.ty.W);
+        const ai=order[i],a=near[ai],ar=radii[ai];
         for(let j=i+1;j<n;j++) {
-          const b=near[j],dx=b.x-a.x,dz=b.z-a.z;
+          const bi=order[j],dx=xs[bi]-xs[ai];
           if(dx>ar+maxR+.2)break;
-          const r=ar+(b.ty.halfDiagonal||.5*(b.ty.L+b.ty.W))+.2;
+          const dz=zs[bi]-zs[ai],r=ar+radii[bi]+.2;
           if(dx*dx+dz*dz>r*r)continue;
-          const da=clearance(a,b,dx,dz);
+          const b=near[bi],da=clearance(a,b,dx,dz);
           if(!da || Math.abs(height(a)-height(b))>2.5)continue;
           const db=clearance(b,a,-dx,-dz);
           // Give priority to the body already through the crossing. Match
@@ -66,7 +93,7 @@ export function bodySolver(height,rewind,blocked) {
           if(fixed(v)||d<=0)continue;
           // Across all passes, undo at most this tick's travel plus a
           // gentle recovery for an existing overlap, even on slow devices.
-          const slot=first?i:j;
+          const slot=first?ai:bi;
           const left=allowance[slot]>=0 ? allowance[slot] : Math.max(0,v.v)*Math.max(step,1/30)+step*2.4;
           if (!(left>0)) continue;
           const metres=Math.min(left,d+.01);
@@ -81,6 +108,7 @@ export function bodySolver(height,rewind,blocked) {
             v.v=v.rv=v.ex=v.ez=v.acc=0;
             v.parkingGap=0;
           }
+          xs[slot]=v.x;zs[slot]=v.z;
           allowance[slot]=left-metres;
           changed=true;
         }

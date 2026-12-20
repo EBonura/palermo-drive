@@ -147,7 +147,7 @@ export function steerOffset(v, distance, dt) {
   return v.steerSlope;
 }
 
-export function laneSchedule(G,spawn,react,busStop,visible) {
+export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
   const heads=new Map(),away=new Map(),active=new Map(),paths=[],pool=[],list=[],scratch={};
   let loaded=false, stamp=-1, cx=NaN, cz=NaN, previous=0;
   function prepare(x,z){
@@ -251,10 +251,43 @@ export function laneSchedule(G,spawn,react,busStop,visible) {
     return true;
   }
 
+  // A freshly selected departure can land in a stationary queue. Try
+  // earlier positions on its own route before creating a body. If the
+  // first loaded edge is full, retry at the same point, not through it.
+  const waiting=new Map(),entry={};
+  function admit(c,now){
+    const wait=waiting.size && waiting.get(c.id);
+    if(wait && wait.next>now)return false;
+    let p=c.p,t=c.t,pos=c.pose;
+    if(wait && !wait.path.legs[0].e.dead && wait.path.id===p.id){
+      p=wait.path;t=wait.t;pos=scratch;pose(G,p,t,pos);
+    }
+    for(let i=0;i<8;i++){
+      const back=entryGap(c.id,p.kind,pos);
+      if(!(back>0)){
+        if(wait)waiting.delete(c.id);
+        entry.p=p;entry.t=t;entry.pos=pos;entry.delayed=!!wait || i>0;
+        return true;
+      }
+      if(!pos.v || pos.dwell)break;
+      const earlier=t-1000*(back+.3)/pos.v;
+      if(earlier<p.start){
+        if(!p.prev || p.prev.legs.at(-1).e.dead)break;
+        t=p.prev.end-(p.start-earlier);p=p.prev;
+        if(t<p.start)break;
+      }else t=earlier;
+      pos=scratch;pose(G,p,t,pos);
+    }
+    if(wait){wait.next=now+240;wait.seen=now;}
+    else waiting.set(c.id,{path:c.p,t:c.t,next:now+240,seen:now});
+    return false;
+  }
+
   function update(x,z,now,limit,focusX=x,focusZ=z){
     if(stamp!==G.version||Math.abs(x-cx)>30||Math.abs(z-cz)>30)prepare(x,z);
     const dt=Math.min(.1,Math.max(0,now-previous)/1000);previous=now;
     if(away.size)for(const id of away.keys())if(away.get(id)<=now)away.delete(id);
+    if(waiting.size)for(const id of waiting.keys())if(now-waiting.get(id).seen>1500)waiting.delete(id);
     let used=0;
     for(const v of active.values()) {
       v.inLane=false;
@@ -324,9 +357,19 @@ export function laneSchedule(G,spawn,react,busStop,visible) {
       let pos=c.pose;
       if(v?.lag){pose(G,c.p,Math.max(c.p.start,c.t-v.lag),scratch);pos=scratch;}
       if(!v||v.dead){
+        if(entryGap && !admit(c,now))continue;
+        if(entryGap)pos=entry.pos;
         v=spawn(c.id,c.p.kind,pos.e);
         v.streetId=c.id;
         active.set(c.id,v);
+        if(entryGap && entry.delayed){
+          // Start from rest and let normal braking govern the departure.
+          v.parkingHold={since:now,speed:0};
+          v.parkingGap=0;
+          place(v,entry.p,pos,entry.t,0,dt,now);
+          used++;
+          continue;
+        }
       }
       used++;
       place(v,c.p,pos,c.t-(v.lag||0),c.held?0:pos.v,dt,now);

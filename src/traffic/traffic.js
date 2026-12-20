@@ -1,4 +1,4 @@
-import { bodySolver } from './body-clearance.js';
+import { bodySolver, entryClearance } from './body-clearance.js';
 import { CAR_LAUNCH, liftCar, throwCar, spinCar } from '../core/impact.js';
 import { pursuitFeed } from '../online/pursuit.js';
 import { bindWheelPool, wheelMaterials, wheelbase, steeringAngle } from '../vehicles/wheel-motion.js';
@@ -604,11 +604,14 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   // The edge in view at materialisation differs between clients. Use the
   // baked route class for a stable model even across width/transit changes.
   const sharedClass=[{w:3.5},{ped:true},{fast:true},{w:6.5}];
-  const lanes = laneSchedule(G,(streetId,kind,e)=>{
+  function sharedModel(streetId,kind){
     const row=kind-4, roll=mix(streetId)/4294967296;
-    const name = kind===-1?'carrozza':kind===-2?'carretto':kind===-3?'arrotino':row>=0 ? ROWS[row]?.ref==='806'||roll<.2?'busOld':'bus'
+    return kind===-1?'carrozza':kind===-2?'carretto':kind===-3?'arrotino':row>=0 ? ROWS[row]?.ref==='806'||roll<.2?'busOld':'bus'
       : (kind===2||kind===3) && roll<.052 ? 'tourCoach' : chooseType(sharedClass[kind],roll);
-    const ty=TYPES[name];
+  }
+  const entryProbe={route:[null]};
+  const lanes = laneSchedule(G,(streetId,kind,e)=>{
+    const row=kind-4, name=sharedModel(streetId,kind), ty=TYPES[name];
     const v={streetId,id:streetId+2000000,name,ty,row,route:e?[e]:[],tour:kind===-1||kind===-2,t:0,
       col:pickW(ty.colObjs,mix(streetId^0x94a3)/4294967296), pref:1, lat:0,latT:0,drv:1,
       ex:0,ez:0,rv:0,yaw:0,roll:0,age:0,honkAt:-1,blockT:0,jamT:0,stuck:0,wait:0,
@@ -618,7 +621,12 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     return v;
   },react,(v,arrivalMs)=>dispatchEvent(new CustomEvent('pd-bus-stop',{
     detail:{x:v.x,z:v.z,h:v.h,t:v.dwell,streetId:v.streetId,arrivalMs}
-  })),v=>inView(v.x,baseY(v),v.z,v.ty.L*.6+2));
+  })),v=>inView(v.x,baseY(v),v.z,v.ty.L*.6+2),(id,kind,pos)=>{
+    const p=entryProbe;
+    p.x=pos.x;p.z=pos.z;p.h=Math.atan2(pos.dx,pos.dz);
+    p.route[0]=pos.e;p.ty=TYPES[sharedModel(id,kind)];
+    return entryClearance(p,vs,baseY);
+  });
   function chooseType(e, u) {
     const choose = list=>pickW(list,u);
     if (e.ped) {
@@ -1738,8 +1746,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     fm.multiplyMatrices(cam.projectionMatrix, inv); frustum.setFromProjectionMatrix(fm);
     const cx = cam.position.x, cz = cam.position.z;
     const now=streetNow();
-    sellers.update(cx,cz,now);
     const synced=!!env.sharedStreets?.();
+    sellers.update(cx,cz,now,synced?null:vs,baseY);
     avoidance.refresh(synced, synced && env.streetPeers?.());
     streetFocus(focus,car,synced && env.streetPeers?.(),cx,cz);
     let reserved=0;

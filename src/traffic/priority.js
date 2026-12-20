@@ -58,7 +58,30 @@ export function debrisBrake(v, fx, fz, impact, remaining) {
 export function junctionGap(v,o,dx,dz) {
   const vx=v.laneDx, vz=v.laneDz, ox=o.laneDx, oz=o.laneDz;
   const cross=vx*oz-vz*ox;
-  if (Math.abs(cross)<.65 || !o.v || !!v.route[0].br!==!!o.route[0].br) return Infinity;
+  if (Math.abs(cross)<.65 || !!v.route[0].br!==!!o.route[0].br) return Infinity;
+  if (o.v<.35) {
+    // A van stuck across our path has no meaningful arrival time. Sweep
+    // our rectangle along the lane and find the first contact, even at
+    // the end of a bus. A car waiting short of the crossing stays clear.
+    const ahead=dx*vx+dz*vz;
+    if (ahead<=0) return Infinity;
+    const side=dx*vz-dz*vx;
+    const dot=vx*ox+vz*oz, c=Math.abs(dot), s=Math.abs(cross);
+    const l=v.ty.L*.5,w=v.ty.W*.5,L=o.ty.L*.5,W=o.ty.W*.5;
+    if (Math.abs(side)>=w+c*W+s*L+.04) return Infinity;
+    let enter=ahead-l-c*L-s*W, leave=ahead+l+c*L+s*W;
+    // Intersect with the two slabs normal to the other driver's axes.
+    const along=dx*ox+dz*oz, across=dx*oz-dz*ox;
+    const end=L+c*l+s*w, edge=W+c*w+s*l;
+    if(c>.001){
+      const mid=along/dot,r=end/c;
+      enter=Math.max(enter,mid-r);leave=Math.min(leave,mid+r);
+    }else if(Math.abs(along)>=end)return Infinity;
+    const mid=across/cross,r=edge/s;
+    enter=Math.max(enter,mid-r);leave=Math.min(leave,mid+r);
+    if(enter>leave || leave<=0)return Infinity;
+    return Math.max(0,enter-.35);
+  }
   const a=(dx*oz-dz*ox)/cross, b=(dx*vz-dz*vx)/cross;
   const space=v.ty.L*.5 + (o.ty.W*.5+.35)/Math.abs(cross);
   const other=o.ty.L*.5 + (v.ty.W*.5+.35)/Math.abs(cross);

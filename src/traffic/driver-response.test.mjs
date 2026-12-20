@@ -100,3 +100,28 @@ test('shared traffic stops in an alley at 12–60 Hz, stays put while the driver
     assert.ok(m.x>stopped && m.x<stopped+3);
   }
 });
+
+test('a stopped bus occupies its whole crossing until its tail clears',()=>{
+  const a={...vehicle(),ty:{L:4,W:2},streetId:44,v:10,laneDx:1,laneDz:0};
+  const b={...vehicle(),ty:{L:12,W:2.4},streetId:77,v:0,laneDx:0,laneDz:-1};
+  for(const side of [-6.85,0,6.85]){
+    assert.ok(Math.abs(junctionGap(a,b,9,side)-5.45)<1e-6);
+  }
+  assert.equal(junctionGap(a,b,9,7.2),Infinity);
+  assert.equal(junctionGap(a,b,9,-7.2),Infinity);
+  assert.equal(junctionGap(a,b,-2,0),Infinity);
+  assert.equal(junctionGap(a,b,2.8,0),0);
+  b.route[0].br=true;
+  assert.equal(junctionGap(a,b,9,0),Infinity);
+});
+
+test('a diagonal tail only blocks the swept portion of the lane',()=>{
+  const a={...vehicle(),ty:{L:4,W:2},v:8,laneDx:1,laneDz:0};
+  const b={...vehicle(),ty:{L:10,W:2},v:.15,laneDx:.6,laneDz:.8};
+  const near=junctionGap(a,b,10,3),far=junctionGap(a,b,10,-3);
+  assert.ok(near>3 && near<5);
+  assert.ok(far>7 && far<10);
+  assert.equal(junctionGap(a,b,10,6),Infinity);
+  b.laneDx=-.6;b.laneDz=-.8;
+  assert.equal(junctionGap(a,b,10,3),near);
+});

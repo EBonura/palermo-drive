@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bodySolver, clearance } from './body-clearance.js';
+import { bodySolver, clearance, entryClearance } from './body-clearance.js';
 
 function vehicle(id,x,z,h,L=4,W=1.8) {
   return {id,x,z,h,ty:{L,W},v:0,t:40};
@@ -64,4 +64,18 @@ test('a scheduled actor uses its timetable and never falls through to local pose
   bodySolver(()=>0,()=>{calls++;return false;})([a,b],0,0);
   assert.equal(calls,1);
   assert.equal(a.t+b.t,80);
+});
+
+test('entry uses oriented dimensions and keeps the earlier driver in place',()=>{
+  const a=vehicle(11,0,0,0),b=vehicle(15,0,1,0,12,2.4);
+  const ground=v=>v.deck||0;
+  const untouched=structuredClone(b);
+  assert.ok(entryClearance(a,[b],ground)>7);
+  assert.deepEqual(b,untouched);
+  b.deck=5;
+  assert.equal(entryClearance(a,[b],ground),0);
+  b.deck=0;b.h=Math.PI/2;
+  assert.ok(entryClearance(a,[b],ground)<2.5);
+  b.z=4;
+  assert.equal(entryClearance(a,[b],ground),0);
 });

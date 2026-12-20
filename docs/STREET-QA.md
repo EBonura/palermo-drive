@@ -71,3 +71,14 @@ Check offline and online play separately. Keep an eye on frame time in a queue, 
 - The next release decision depends on late-join vehicle drift and mobile frame pacing.
 
 </details>
+
+<details><summary>20 December · 00:59 GMT · Traffic experiments on the local build</summary>
+
+- A longer test at Krust revealed that traffic could enter at a position already occupied by the tail of a queue. The new departure now checks for room along the earlier part of its own route. An 85-second check saw sustained overlaps drop from 15 to zero. It counted 132 vehicles compared with 135 earlier.
+- Another 85 seconds at Resuttana sampled 79 vehicles and saw no overlaps. This was a street observation without manipulating vehicle positions.
+- The moving food shops went through cars stopped in front. In solo mode a vendor now slows down, waits in line and resumes the circuit. One minute in the centre went from 10 sustained overlaps to zero. With the shared timetable there were still 10 over 85 seconds. The shared vendor position remains a function of time.
+- A stopped bus now occupies its crossing even at zero speed. The check includes diagonal vehicles and ignores a separate bridge deck.
+- In a later local variant, a collision sweep over 60 mixed vehicles took 8.7 µs compared with 33.4 µs in an isolated Node test. Positions were identical. The denser queue case was close in time. All 74 traffic, relay and crowd checks passed. The full mobile comparison is running.
+- Two-player agreement remains open. The latest local relay test showed a median 0.47 m gap for 19 matching vehicles, zero model mismatches and a worst gap of 70.22 m. Keep the network candidate local.
+
+</details>
