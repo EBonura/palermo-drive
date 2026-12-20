@@ -32,6 +32,7 @@ import { fitRaceFan } from './race-verge.js';
 //   PROFILES name their kind, and a district, a PLACES circle or the sand next to the sea (beaches, found from the tiles' sand polygons) picks the profile.
 // - Beaches: bathers wade, swim and chat in the shallows, sunbathers sit on towels on the sand (section "the beaches"). They share the crowd's sprite draw, and by day only.
 import { crowdState } from '../stadium/stadium-crowd.js';
+import { WIDTH as MASK_W, HEIGHT as MASK_H, runs as silhouetteRuns } from './walker-mask.js';
 import { createCrowd3D } from './crowd3d.js';
 import { createCrowdProps } from './crowd3d-props.js';
 import { COMEBACK, FLEW, placeLine } from './shouts.js';
@@ -704,6 +705,17 @@ export function createPedestrians(env) {
   // wall's shade, lying down or in the water it is the blob (or the ripples) as before. The same quad and the same instance buffers either way: no new draw, no new texture, nothing prepared.
   // ?pedshadow=blob keeps the blob for everybody, for comparing.
   const SIL = params.get('pedshadow') !== 'blob';
+  // Negative cell codes select the common rig. Special shapes (pairs, prams,
+  // chairs etc.) and the fallback renderer continue to use their own artwork.
+  const sharedWalkerShadows = crowd && SIL && params.get('pedshadow') !== 'sprite';
+  let shadowAngle = 0;
+  function walkerCell(v, heading, step, phase, scale) {
+    const side = Math.round((heading-shadowAngle) * (4 / Math.PI)) & 7;
+    lodX = -1-side;
+    lodY = step ? step + (Math.round(phase * 8) & 7) : 0;
+    lodNear = false;
+    return v.id==='kid'||v.id==='kid2'||v.id==='scuola'||v.id==='tifoso_kid' ? scale*.75 : scale;
+  }
   const shadowUniforms = { uSunDir: { value: new THREE.Vector2(0.92, -0.38) }, uT: { value: 0 }, uSunLen: { value: 1.5 }, mapFar: { value: null }, mapNear: { value: null }, uFarSz: { value: farSz }, uNearSz: { value: new THREE.Vector2(atlas.nearW, atlas.nearH) }, uPx: { value: PX } };
   const shadowMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, fog: true,
@@ -724,15 +736,30 @@ export function createPedestrians(env) {
         if (uCloudL.z > 0.0) sunS *= cloudSun(iPos);
         #endif
         #ifdef SIL
+        #ifdef WALKER_MASK
+        if (iA.x < 0.0 && iB.w >= -1.0 && iA.w == 0.0 && sunS > 0.3) {
+          // Same single quad. Its right axis is fixed to the light, so orbiting
+          // the camera never flips a shadow or changes which pose is sampled.
+          vec2 across = vec2(-uSunDir.y, uSunDir.x);
+          float lengthScale = max(0.32, uSunLen);
+          vec2 off = across * (position.x * 2.0) + uSunDir * ((position.y * 3.2 - 1.0) * lengthScale);
+          wp = vec3(iPos.x + off.x * iA.z, iPos.y + 0.03, iPos.z + off.y * iA.z);
+          vUvF = (vec2(-1.0 - iA.x, iA.y) + uv) / vec2(8.0, 17.0);
+          vSil = 2.0;
+          vA = iB.x * 0.43 * smoothstep(0.3, 0.7, sunS) * (1.0 - 0.37 * position.y);
+        } else
+        #endif
         if (iB.w >= -1.0 && iA.w == 0.0 && sunS > 0.3) {
           // the sprite's own quad, its height laid along the ground away from the sun and its width across that (not along the camera's right: seen down the sun's way the picture would be a line)
           vec2 along = uSunDir, across = vec2(-uSunDir.y, uSunDir.x), tc = cameraPosition.xz - iPos.xz;
-          if (dot(vec2(tc.y, -tc.x), across) < 0.0) across = -across;   // the same hand as the picture on screen
+          // Mirror the artwork, never the quad. Reversing its winding
+          // used to cull the entire shadow for half the camera angles.
+          bool flip = dot(vec2(tc.y, -tc.x), across) < 0.0;
           float w = position.x * ${CELL_W}.0 * uPx * iA.z, h = (position.y * ${CELL_H}.0 - ${GROUND}.0) * uPx * iA.z;
           vec2 off = across * w + along * h * uSunLen;
           wp = vec3(iPos.x + off.x, iPos.y + 0.03, iPos.z + off.y);
           float code = iA.x, near = step(8192.0, code); code -= near * 8192.0; float mir = step(4096.0, code); code -= mir * 4096.0;
-          float ux = mix(uv.x, 1.0 - uv.x, mir);
+          float ux = mix(uv.x, 1.0 - uv.x, flip ? 1.0 - mir : mir);
           vUvF = (vec2(code, iA.y) + vec2(ux * ${CELL_W}.0, (1.0 - uv.y) * ${CELL_H}.0)) / uFarSz;
           vUvN = (vec2(code, iA.y) + vec2(ux * ${CELL_W * 3}.0, (1.0 - uv.y) * ${CELL_H * 3}.0)) / uNearSz;
           vNear = near; vSil = 1.0;
@@ -765,9 +792,21 @@ export function createPedestrians(env) {
       }`,
     fragmentShader: `
       uniform float uT; uniform sampler2D mapFar; uniform sampler2D mapNear;
+      #ifdef WALKER_MASK
+      uniform sampler2D walkerMask;
+      #endif
       varying vec2 vP; varying float vA; varying float vRip; varying float vPh; varying vec2 vUvF; varying vec2 vUvN; varying float vNear; varying float vSil;
       #include <fog_pars_fragment>
       void main() {
+        #ifdef WALKER_MASK
+        if (vSil > 1.5) {
+          float coverage = texture2D(walkerMask, vUvF).r;
+          if (coverage < 0.01) discard;
+          gl_FragColor = vec4(0.05, 0.04, 0.06, vA * coverage);
+          #include <fog_fragment>
+          return;
+        }
+        #endif
         if (vSil > 0.5) {
           float a = vNear > 0.5 ? texture2D(mapNear, vUvN).a : texture2D(mapFar, vUvF).a;
           if (a < 0.4 || vA <= 0.0) discard;
@@ -785,6 +824,20 @@ export function createPedestrians(env) {
   });
   if (CLOUD_SHADOWS) { shadowMat.defines.CLOUD_SH = 1; Object.assign(shadowMat.uniforms, CLOUD_U); }
   if (SIL) shadowMat.defines.SIL = 1;
+  if (sharedWalkerShadows) {
+    const runs = atob(silhouetteRuns), pixels = new Uint8Array(MASK_W*MASK_H);
+    for (let i=0, cursor=0; i<runs.length; i+=2) {
+      cursor += runs.charCodeAt(i);
+      const end = cursor + runs.charCodeAt(i+1);
+      pixels.fill(255,cursor,end);
+      cursor = end;
+    }
+    const mask = new THREE.DataTexture(pixels,MASK_W,MASK_H,THREE.RedFormat);
+    mask.minFilter = mask.magFilter = THREE.LinearFilter;
+    mask.needsUpdate = true;
+    shadowMat.defines.WALKER_MASK = 1;
+    shadowMat.uniforms.walkerMask = { value:mask };
+  }
   shadowMat.uniforms.mapFar.value = atlas.far; shadowMat.uniforms.mapNear.value = atlas.near; shadowMat.uniforms.uFarSz.value = farSz;   // (merge cloned them, as for the sprites)
   const shadows = new THREE.Mesh(mkGeo(), shadowMat); shadows.frustumCulled = false; shadows.renderOrder = 1; shadows.name = 'crowd_shadows'; scene.add(shadows);
 
@@ -877,6 +930,7 @@ export function createPedestrians(env) {
     if (!sunLight) return;
     const dx = sunLight.position.x - sunLight.target.position.x, dy = sunLight.position.y - sunLight.target.position.y, dz = sunLight.position.z - sunLight.target.position.z;
     const l = hyp2(dx, dz); if (l < 1e-3 || dy <= 0) return;
+    shadowAngle = Math.atan2(-dx,-dz);
     sunH = [dx / l, dz / l]; sunTan = dy / l;
     shadowMat.uniforms.uSunDir.value.set(-sunH[0], -sunH[1]);   // (the material's own copy: UniformsUtils.merge cloned the vector, so setting shadowUniforms' moved nothing and the blobs always lay the same way)
     shadowMat.uniforms.uSunLen.value = Math.min(2.6, 1 / sunTan);   // how long a shadow is for the height that casts it; a low sun stops at 2.6 (a very long outline runs across the whole street)
@@ -2239,18 +2293,29 @@ export function createPedestrians(env) {
       let dir, pose;
       if (st >= FLY) { dir = 0; pose = st === FLY ? 1 : 0; }
       else {
-        // angle between the camera and the walking direction picks front / back / left / right
-        faceVector(i);
-        const wx = faceX[i], wz = faceZ[i], tx = dxc / dist, tz = dzc / dist;
-        const s = wx * tx + wz * tz, c = wx * tz - wz * tx;     // c > 0: walking to the right on screen
-        dir = sideOf(s, c, DIR[i] - 1); DIR[i] = dir + 1;
         if (st === DODGE) pose = 1;
         else if (V[i] < 0.12) { pose = RX[i] === R_COWER ? POSE_SIT : RX[i] === R_FILM || (RX[i] === R_EYE && POINTS[VAR[i]] && EYC[i] > 26) ? 5 : 0; if (!RX[i] && POSEF[i]) pose = POSEF[i]; else if (!RX[i] && ACT[i] === 2 && GKND[i] === 1 && ((lodClock + i * 1.913) % 5.1) < 2.2) pose = 5; else if (!RX[i] && VARIANTS[VAR[i]].drink && ((lodClock + i * 1.913) % 7.3) < 1.7) pose = 5; }   // idle: now and then a sip
         else { const ph = Math.floor((PH[i] % 1) * 4) & 3; pose = VAR[i] === WCV ? ph : ph + 1; }
       }
-      lodSee = dxc * camFwdX + dzc * camFwdZ < 0;
-      lodPick(VAR[i], dir, pose, dist, SIZE[i], NEARF[i]); NEARF[i] = lodNear;
-      A[w * 4] = lodX; A[w * 4 + 1] = lodY; A[w * 4 + 2] = SLAPPED[i] && st === FLY ? SIZE[i] * (1.35 + 0.35 * Math.max(0, 1 - TMR[i] * 3)) : SIZE[i]; A[w * 4 + 3] = ROLL[i];
+      const variant = VARIANTS[VAR[i]];
+      let scale = SIZE[i];
+      if (solid && sharedWalkerShadows && st < FLY && !comeback[i] && pose <= 4 &&
+          !variant.chair && !variant.stroller && !variant.dog && !variant.pair && VAR[i]!==WCV) {
+        const step = st===DODGE || V[i]>2.25 ? 9 : V[i]>=.12 ? 1 : 0;
+        scale = walkerCell(variant,TH[i],step,PH[i],scale);
+      } else {
+        if (st < FLY) {
+          // angle between the camera and the walking direction picks front / back / left / right
+          faceVector(i);
+          const wx = faceX[i], wz = faceZ[i], tx = dxc / dist, tz = dzc / dist;
+          const s = wx * tx + wz * tz, c = wx * tz - wz * tx;     // c > 0: walking to the right on screen
+          dir = sideOf(s, c, DIR[i] - 1); DIR[i] = dir + 1;
+        }
+        lodSee = dxc * camFwdX + dzc * camFwdZ < 0;
+        lodPick(VAR[i], dir, pose, dist, SIZE[i], NEARF[i]);
+      }
+      NEARF[i] = lodNear;
+      A[w * 4] = lodX; A[w * 4 + 1] = lodY; A[w * 4 + 2] = SLAPPED[i] && st === FLY ? SIZE[i] * (1.35 + 0.35 * Math.max(0, 1 - TMR[i] * 3)) : scale; A[w * 4 + 3] = ROLL[i];
       const fade = clamp((fadeStart - dist) / 16, 0, 1) * clamp(AGE[i] / 0.8, 0, 1) * (LEAVE[i] >= 0 ? Math.max(0, LEAVE[i]) : 1);
       if (solid) {
         const retort = comeback[i] > 0;
@@ -2795,6 +2860,15 @@ export function createPedestrians(env) {
       let y = (seatedNow ? c.hipY - (leg - 1) * PX * c.size : (c.att ? c.hipY : c.y)) + c.lift;
       if (c.bounce && !c.att) y += Math.abs(Math.sin(scriptClock * 6 + c.id)) * 0.16;
       sp[i * 3] = c.x; sp[i * 3 + 1] = y; sp[i * 3 + 2] = c.z;
+      if (sharedWalkerShadows && is3D() && !c.att && !c.sit && !c.rider && !c.dancer && !c.writer && !c.fight &&
+          !c.cursing && c.beat == null && c.recovery == null && !c.roll && !v.chair && !v.stroller && !v.dog && !v.pair && c.pose<=4) {
+        const walk = c.state==='walk' || c.stepping;
+        const step = walk ? (c.speed>2.25 ? 9 : 1) : c.pose>=1 ? 9 : 0;
+        const scale = walkerCell(v,c.th,step,walk ? c.ph : scriptClock*2+(c.id||i)*.271,c.size);
+        sa[i*4]=lodX; sa[i*4+1]=lodY; sa[i*4+2]=scale; sa[i*4+3]=0;
+        sb[i*4]=1; sb[i*4+1]=.8*(1-nightK); sb[i*4+2]=1; sb[i*4+3]=0;
+        continue;
+      }
       // Most dancers keep their heading while their position and pose change.
       if (c.faceAngle !== c.th) {
         c.faceAngle = c.th; c.faceX = Math.sin(c.th); c.faceZ = Math.cos(c.th);
