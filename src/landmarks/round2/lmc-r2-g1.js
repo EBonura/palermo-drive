@@ -96,7 +96,9 @@ function vicFront(g, w, h) {
   const r = RNG(5102);
   for (let i = 0; i < 26; i++) p.blob(-2.9 + r() * 5.8, r() * r() * 4.4, 0.2 + r() * 0.55, 0.12 + r() * 0.45, r() < 0.5 ? 'rgba(232,216,184,0.55)' : 'rgba(110,80,50,0.28)');   // peeled render at the foot
   // the niche between the columns: a moulded frame, the hollow in shade on its upper left, a sill
-  arch(0, 5.55, 10.85, 3.15, '#dcba88'); arch(0, 5.55, 10.55, 2.6, '#a98a62'); arch(0.22, 5.55, 10.3, 2.15, '#c09c6c');
+  arch(0, 5.55, 10.85, 3.15, '#dcba88'); arch(0, 5.55, 10.55, 2.6, '#83603f'); arch(.23, 5.55, 10.05, 2.1, '#c09c6c');
+  p.poly([[-1.2,9.15],[-.46,7.5],[.57,6.9],[1.29,7.07],[1.29,9.15]], 'rgba(64,39,23,.22)');
+  R(-1.65, 4.93, 1.75, 5.28, 'rgba(74,47,22,.53)');
   R(-1.85, 5.3, 1.85, 5.58, '#dcbb8a'); R(-1.85, 5.1, 1.85, 5.3, 'rgba(70,45,25,0.35)'); R(-1.55, 8.9, -1.25, 9.1, '#dcbb8a'); R(1.25, 8.9, 1.55, 9.1, '#dcbb8a');
   // entablature: architrave lines, the frieze with triglyphs and three carved panels, shadow under the cornice
   R(-VW / 2, 12.35, VW / 2, 13.3, '#c2a070'); R(-VW / 2, 12.78, VW / 2, 12.86, 'rgba(70,45,25,0.35)'); R(-VW / 2, 13.2, VW / 2, 13.34, '#dcbd8c');
@@ -111,6 +113,40 @@ function vicFront(g, w, h) {
   R(-2.05, 17.0, 2.05, 19.05, '#8d7352'); R(-2.05, 18.7, 2.05, 19.05, '#6e5a40');
   streaks(g, w, h, 40, 5103, 0.16, 60, '55,38,22');
   line(-VW / 2, 3.45, VW / 2, 3.45, 0.08, 'rgba(70,45,25,0.4)');
+}
+// The matching limestone masks above the two basins. Small facial details
+// are facets on the same flat material as the columns, with no extra maps.
+function vicFountain(M) {
+  const pale = '#ddd3bd', grey = '#b1a794', shade = '#766d60';
+  const facet = (z, c, pts) => part('flat', new THREE.ShapeGeometry(shapeOf(pts)), { M, p: [0, 0, z], c, noao: true });
+  const bowl = (y, z, profile, segments, c) => lathe('flat', profile, segments,
+    { M: mul(M, tr(0, y, z)), t0: -PI / 2, tl: PI, c, noao: true });
+  bowl(-.18, .33, [[.47,0],[.3,.55],[.45,.95],[.7,1.07]], 7, grey);
+  bowl(.8, .3, [[.46,0],[.9,.14],[1.08,.5],[1.18,.52],[1.18,.65],[1.02,.65],[.97,.49],[0,.44]], 10, VGREY);
+  bx('flat', M, -.62, .62, 1.31, 2.2, 0, .35, { c: '#5d574c', noao: true });
+  bowl(2, .22, [[.16,0],[.49,.12],[.64,.36],[.7,.38],[.7,.45],[.59,.45],[0,.29]], 9, grey);
+  const outline = [[-.69,2.42],[-.54,2.72],[-.63,3.27],[-.36,3.44],[-.26,3.93],[0,4.01],
+    [.26,3.93],[.36,3.44],[.63,3.27],[.54,2.72],[.69,2.42]];
+  extrude('flat', shapeOf(outline), .23, { M, c: shade, noao: true });
+  for (const s of [-1,1]) {
+    facet(.24, pale, [[0,3.96],[s*.24,3.87],[s*.34,3.42],[s*.59,3.26],[s*.28,3.32],[s*.19,3.78],[0,3.86]]);
+    cyl('flat', .133, .146, .12, 7, { M, p:[s*.5,3.21,.22], rx:PI/2, c:grey });
+    cyl('flat', .066, .067, .015, 6, { M, p:[s*.5,3.21,.34], rx:PI/2, c:shade });
+    facet(.25, grey, [[s*.5,3.07],[s*.44,2.81],[s*.59,2.51],[s*.31,2.54]]);
+  }
+  sphere('flat', .28, { M, p:[0,3.19,.28], seg:6, ky:1.2, kz:.7, c:grey, noao:true });
+  for (const s of [-1,1]) {
+    facet(.476, shade, [[s*.04,3.23],[s*.18,3.29],[s*.14,3.18],[s*.06,3.18]]);
+    facet(.48, pale, [[s*.01,3.27],[s*.17,3.36],[s*.23,3.29],[s*.17,3.31],[s*.02,3.23]]);
+  }
+  cyl('flat', .025, .072, .16, 4, { M, p:[0,3.12,.48], c:pale });
+  cyl('flat', .073, .095, .12, 7, { M, p:[0,3,.405], rx:PI/2, c:shade });
+  cyl('flat', .046, .046, .01, 6, { M, p:[0,3,.526], rx:PI/2, c:'#282321' });
+  for (let i=-2; i<=2; i++) {
+    const a=i*.45;
+    facet(.25, pale, [[.27*Math.sin(a-.22),3.26+.25*Math.cos(a-.22)],
+      [.39*Math.sin(a),3.26+.43*Math.cos(a)],[.27*Math.sin(a+.22),3.26+.25*Math.cos(a+.22)]]);
+  }
 }
 // one front in the frame M; east = the pylon with the plaque, depth = how far its block runs back
 function vicPylon(M, depth, east) {
@@ -132,14 +168,17 @@ function vicPylon(M, depth, east) {
   for (const s of [-1, 1]) bx('flat', M, s * 2.5 - 0.48, s * 2.5 + 0.48, 17.0, 19.05, 0, 0.55, { c: '#c9a676', noao: true });
   for (let i = 0; i < 7; i++) lathe('flat', [[0.12, 0], [0.19, 0.15], [0.13, 0.35], [0.24, 0.9], [0.12, 2.05]], 5, { M: mul(M, tr(-1.68 + i * 0.56, 17.0, 0.27)), t0: -PI / 2, tl: PI * 1.6, c: '#d0ae7e', noao: true });
   bx('flat', M, -3.1, 3.1, 19.05, 19.45, -0.2, 0.66, { c: '#cdab7c', noao: true }); bx('flat', M, -3.25, 3.25, 19.45, 19.75, -0.3, 0.8, { c: '#b79a73', noao: true }); bx('flat', M, -2.95, 2.95, 19.75, 20.05, -0.25, 0.55, { c: '#c4a477', noao: true });
-  // the fountain: foot, large basin, small basin, the stone back with the mask
-  cyl('flat', 0.28, 0.45, 0.95, 8, { M, p: [0, -0.1, 0.55], c: '#a8a193', noao: true });
-  lathe('flat', [[0.3, 0], [0.8, 0.14], [1.12, 0.42], [1.18, 0.6], [1.02, 0.62], [0.9, 0.45], [0, 0.42]], 10, { M: mul(M, tr(0, 0.82, 0.3)), t0: -PI / 2, tl: PI, c: VGREY, noao: true });
-  bx('flat', M, -0.62, 0.62, 1.35, 2.2, 0, 0.35, { c: '#6f6a5e', noao: true });
-  lathe('flat', [[0.12, 0], [0.5, 0.16], [0.68, 0.36], [0.55, 0.4], [0, 0.3]], 8, { M: mul(M, tr(0, 2.0, 0.22)), t0: -PI / 2, tl: PI, c: '#a49d8e', noao: true });
-  extrude('flat', shapeOf([[-0.42, 2.35], [0.42, 2.35], [0.62, 2.8], [0.4, 3.2], [0.55, 3.55], [0.15, 3.9], [-0.15, 3.9], [-0.55, 3.55], [-0.4, 3.2], [-0.62, 2.8]]), 0.22, { M, c: VGREY, noao: true });
-  sphere('flat', 0.3, { M, p: [0, 3.25, 0.24], seg: 7, kz: 0.7, c: '#9b9486', noao: true });
+  // The projecting sill and archivolt shade the empty niche.
+  bx('flat', M, -1.77, 1.77, 5.22, 5.55, 0, .44, { c:'#e1c699' });
+  const rim = new THREE.Shape();
+  rim.absarc(0, 9.15, 1.52, 0, PI, false);
+  rim.absarc(0, 9.15, 1.3, PI, 0, true);
+  rim.closePath();
+  extrude('flat', rim, .16, {M, c:'#e7c89a', cs:5});
+  for (const x of [-1.41,1.41]) bx('flat', M, x-.11, x+.11, 5.5, 9.15, 0, .16, { c:'#e3c391' });
+  vicFountain(M);
   if (east) {
+    bx('flat', M, .1, .96, 5.55, 5.94, 0, .08, { c:'#493f35' });
     bx('flat', M, -0.5, 0.5, 4.35, 4.95, 0, 0.05, { c: '#d9d5c8', noao: true });
     bx('flat', M, -2.3, 2.4, 19.0, 21.9, -depth - 0.05, -1.3, { c: '#d8c08c', noao: true }); bx('flat', M, -0.4, 0.4, 20.4, 21.4, -1.32, -1.28, { c: '#6a5238', noao: true });
   } else {
@@ -194,6 +233,15 @@ function mzShape(A, drop = 0) {
   s.moveTo(-8.9, -0.8); for (const [x, y] of MZ_TOP) s.lineTo(x, y ? y - drop : -0.8);
   s.lineTo(A.r, -0.8); s.lineTo(A.r, A.s); s.quadraticCurveTo(A.r, k, c, A.a); s.quadraticCurveTo(A.l, k, A.l, A.s); s.lineTo(A.l, -0.8);
   s.lineTo(MZD.r, -0.8); s.lineTo(MZD.r, MZD.h); s.lineTo(MZD.l, MZD.h); s.lineTo(MZD.l, -0.8); s.closePath();
+  // Daylight through the small opening below the broken stair. Keep the
+  // same cut in both leaves of the wall and the thin painted front.
+  const aperture = new THREE.Path();
+  aperture.moveTo(-1.94, 7.42);
+  aperture.lineTo(-1.94, 7.76);
+  aperture.absarc(-1.72, 7.76, .22, PI, 0, true);
+  aperture.lineTo(-1.5, 7.42);
+  aperture.closePath();
+  s.holes.push(aperture);
   return s;
 }
 function mzPaint(g, w, h) {
@@ -205,6 +253,19 @@ function mzPaint(g, w, h) {
     const c = [[166, 144, 108], [146, 126, 94], [182, 160, 120], [122, 106, 82], [158, 132, 92]][(k * 5) | 0];
     R(x + 0.03, y + 0.03 + (r() - 0.5) * 0.07, x + bw - 0.02, y + 0.31 + (r() - 0.5) * 0.07, `rgb(${c[0] * dim | 0},${c[1] * dim | 0},${c[2] * dim | 0})`);
     x += bw;
+  }
+  // Pale lime render survives in larger islands above the exposed blocks.
+  // The weathered lower edge is baked once in the existing facade map.
+  const lime = RNG(5205);
+  for (let i = 0; i < 105; i++) {
+    const x = -7.5 + 15.4 * lime(), y = 4.45 + 3.1 * lime();
+    blob(x, y + .11 * Math.abs(x), .33 + lime(), .2 + .57 * lime(), 'rgba(232,210,170,.32)');
+  }
+  for (let row = 0; row < 11; row++) {
+    for (let x = -8.8 + .4 * lime(); x < 8.7; x += .7 + .6 * lime()) {
+      const y = .1 + row * .34 + .04 * lime();
+      line(x, y, x + .44 + .37*lime(), y + .05*lime(), .055, 'rgba(56,43,33,.49)');
+    }
   }
   // remains of render, mostly high on the wall
   for (const [cx, cy, rx, ry, n] of [[-5.2, 6.2, 1.7, 1.3, 34], [-2.9, 7.0, 1.5, 0.9, 22], [3.9, 6.9, 3.2, 0.75, 46], [0.3, 6.6, 1.0, 1.0, 16], [5.6, 5.2, 1.4, 1.1, 14], [-1.5, 8.1, 1.2, 0.6, 12]]) for (let i = 0; i < n * 3; i++) { const x = cx + (r() - 0.5) * 2.2 * rx, y = cy + (r() - 0.5) * 2.2 * ry, s = 0.08 + r() * 0.42; p.poly([[x - s, y], [x - s * 0.3, y + s * (0.3 + r() * 0.5)], [x + s * (0.5 + r() * 0.5), y + s * 0.2], [x + s * 0.4, y - s * (0.2 + r() * 0.4)]], `rgba(${188 + r() * 14 | 0},${170 + r() * 13 | 0},${136 + r() * 12 | 0},0.42)`); }
@@ -233,10 +294,25 @@ function buildMazzara() {
   extrude('stone', mzShape(MZA), 0.95, { M, p: [0, 0, -0.97], c: '#c9b38a', cs: 6 });
   extrude('stone', mzShape(MZB, 0.35), 2.43, { M, p: [0, 0, -3.4], c: '#b39e78', cs: 6 });
   face('g1MazF', M, mzShape(MZA), 0, 18, 10.5);
+  // Keep the plants inside the rail. The stone batch also carries the
+  // terracotta and the low-poly foliage, without a transparent leaf pass.
+  for (const [x, z, size] of [[-3.2, .55, .82], [-1.05, .4, 1], [1.93, .66, .69]]) {
+    cyl('stone', .32*size, .22*size, .52*size, 7, { M, p:[x, .04, z], c:'#bb6445' });
+    cyl('stone', .35*size, .35*size, .09*size, 7, { M, p:[x, .52*size, z], c:'#e49b68' });
+    for (let i = -1; i <= 1; i++) {
+      const h = i === 0 ? 1.23 : .85;
+      cone('stone', .23*size, h*size, 5, { M, p:[x+i*.11, .55*size, z], rz:-i*.4, c:i ? '#759444' : '#557333', noao:true });
+    }
+  }
   // brackets and ledge over the arch, the loose stones of the crest, grass
   for (const x of [-2.4, -1.15]) { bx('stone', M, x - 0.22, x + 0.22, 6.55, 7.15, 0, 0.32, { c: '#d0bc94', noao: true }); bx('stone', M, x - 0.2, x + 0.2, 7.0, 7.2, 0.3, 0.55, { c: '#c4b08a', noao: true }); }
   bx('stone', M, -2.75, -0.8, 7.2, 7.38, 0, 0.5, { c: '#cdb890', noao: true });
   for (const [x, y, nn] of [[-7.4, 6.95, 6], [-6.4, 6.95, 4], [-1.9, 7.38, 7], [-1.2, 7.38, 5], [4.6, 7.75, 3]]) for (let i = 0; i < nn; i++) cone('stone', 0.07 + r() * 0.07, 0.4 + r() * 0.45, 4, { M, p: [x + (r() - 0.5) * 0.7, y - 0.05, 0.05 - r() * 0.4], rz: (r() - 0.5) * 0.9, c: r() < 0.5 ? '#b9c282' : '#d6cf92', noao: true });
+  // Projecting ends of the historic treads. They stop below the corbels.
+  for (let i = 0; i < 11; i++) {
+    const x = -6.2 + i*.33, y = 4.35 + i*.25;
+    bx('stone', M, x, x+.34, y-.16, y+.08, -.02, .18, { c:i%3 ? '#c3a884' : '#b09776' });
+  }
   // the lower wall to the north west with its broken top, the shed with the tiled roof
   const lo = Math.min(...MZ_LOW.map(q => groundY(q[0], q[1])));
   prism('stone', MZ_LOW, lo - 0.8, y0 + 6.0, { c: '#b7a27c' });

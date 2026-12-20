@@ -1,5 +1,25 @@
 # Palermo Drive · Street playtest
 
+## Historic gates · 20 December · 19:14 GMT
+
+**Local review** · Checked and changed all nine gate fronts. The gallery now has 35 paired views. Staging remains on the Krust build and production stays on the 0.5.516 Mali trial.
+
+| Place | What to look for | Walking check |
+| --- | --- | --- |
+| Porta di Vicari | A sculpted mask above each double basin and a raised stone frame around the niche | Walk down Via Maqueda in both directions. Both fountains stop the walker. |
+| Porta Mazzara | Light through the crest, stair fragments, patches of lime render and pots behind the ironwork | Follow the pavement both ways. The railing stops the walker in three places. |
+| Porta dei Leoni | Existing paired lions and pylons | Three lines both ways and four stops against the piers. |
+
+**Next** · Check the new details on a phone. Station approaches are next in the local city review. The interiors and backs of the neighbouring buildings remain outside this gate pass.
+
+<details><summary>Reference photos, test coverage and geometry budget</summary>
+
+- The [two Via Maqueda façades](https://commons.wikimedia.org/wiki/File:Porta_di_Vicari_(Palermo)_20_06_2026_01.jpg) and [Piazza Sant’Antonino view](https://panormus.es/Palermo/Via-Maqueda/Porta-Vicari.html) guided the mouldings and spouts. The [Via dei Benedettini photograph](https://panormus.es/Palermo/Albergheria/Imagenes/Porta-Mazzara.jpg) guided the stair, aperture and plants. Small carvings and wear are stylised.
+- The [gate suite](../tools/tests/historic-gates.mjs) passed 57 paths and stops in a packaged local build. The clearance check passed. The walking index scan processed 1,288 registrations without errors. The gallery opened both states for all 35 angles at phone width.
+- Vicari grew from 3,372 to 4,170 triangles at five draws. Mazzara grew from 882 to 1,417 at four draws. Both reuse existing materials, texture sizes and wall paths. No extra multiplayer data. Phone FPS remains unmeasured.
+
+</details>
+
 ## Krust and Porta Nuova · 20 December 2026
 
 | Build | What works | Next check |
