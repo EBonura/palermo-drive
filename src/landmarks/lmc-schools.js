@@ -16,6 +16,7 @@ import { assetUrl } from '../core/asset-url.js';
 import { streamed } from './parts.js';
 import { PI, bx, cyl, part, extrude, defMat, panel, frame, groundY, initShared, RNG, begin, endSteps, pauseModel } from './lmc-kit.js';
 import { SCHOOLS } from './schools-data.js';
+import { withCampusFront } from './school-front-anchors.js';
 import { ADDITIONS } from './school-additions.js';
 
 const RAIL_COL = ['#8e3a2c', '#7a2f26', '#2f5a3e', '#26473a', '#6f7478', '#5b6166', '#2c5a8a', '#9a4a2a'];
@@ -247,7 +248,7 @@ function paintSign(o, [top, main]) {
 // printed lines and layout so a shared name never changes the emblem.
 const printedBoards = new Map();
 function schoolBoard(o, idx) {
-  const lines = signLines(o);
+  const lines = fronts[o.osm]?.label || signLines(o);
   const layout = o.k === 'hosp' || o.k === 'uni' ? o.k : 'school';
   const label = JSON.stringify([layout, fronts[o.osm]?.board, fronts[o.osm]?.ink, ...lines]);
   let key = printedBoards.get(label);
@@ -291,7 +292,23 @@ const fronts = {
   w278803955: { wall:'#e9ddc5', plinth:'#c2b59e', course:'#f6eedc' },
   w279883432: { wall:'#d9c4a4', plinth:'#a19278', board:'#fffefa', course:'#f1e8d3' },
   w34356856: { wall:'#aa4837', band:'#445568', glass:true, rail:'#dfd9cd', porch:6 },
-  w34356894: { wall:'#d9978e', band:'#454044' },
+  // Street-facing details recorded in docs/faithfulness/school-photos.json.
+  // bays = minimum spacing, clear width, sill, opening height in local metres.
+  w242247444: { wall:'#e8e0d0', porch:9, four:true, canopy:'#fffdf2', column:'#46aea4', handrail:'#b72521', bays:[3.1,2.43,.86,1.52] },
+  w221625094: { wall:'#da9989', trim:'#fff0d6', stripe:true, rail:'#a32f27', gateFrame:[-2949,-4169.5,-.48,-.877,6.3], board:'#858583', label:['', 'V.E. ORLANDO'], bays:[2.58,2.08,.78,1.64], broad:true },
+  w34015857: { wall:'#f1ebd6', bays:[2.02,1.76,1.79,.64] },
+  w1503266102: { wall:'#faf8ea', rail:'#195f4a', trim:'#286748', shade:'#c9ae77', tint:'#85d6b7', bays:[2,1.77,.71,1.61], porch:6.8, canopy:'#eee4c6', low:true },
+  w682718516: { wall:'#d5a069', trim:'#efdfbf', round:true, bays:[2.48,1.69,.5,2.49] },
+  r6464816: { wall:'#bc8c5a', arches:1.08, course:'#efdaad', twin:true },
+  w42412869: { wall:'#d5b792', porch:6.9, canopy:'#f5e7ce', bays:[2.73,2.55,.85,1.62], gateOnWall:true },
+  w262801280: { wall:'#f1e1b5', rail:'#2e6344', porch:4.5, canopy:'#f1e1c3' },
+  w48849515: { wall:'#efebdf', band:'#435254', plinth:'#bbb6a8', rail:'#484942' },
+  w44335413: { wall:'#868481', porch:6, canopy:'#bdbbb6', barsDoor:true, stepWidth:5.6, skinHeight:2.78, bays:[3.1,2.14,.81,1.52] },
+  w44335414: { wall:'#bd8d58', bays:[3.6,2.47,.84,1.6], skinHeight:7.11, grid:true, clock:true, porch:6.8, column:'#e9deca', canopy:'#d5cbb8' },
+  w34356894: { wall:'#d9978e', bays:[1.74,.93,.8,2], skinHeight:28.7, grid:true, trim:'#734943' },
+  r324777: { wall:'#525352', bays:[4,2.15,.35,7.58], trim:'#26282b', skinHeight:8.39, stepWidth:8.6 },
+  r324778: { wall:'#a6a6a2', plinth:'#93918f', stepWidth:10 },
+  r324780: { wall:'#b5a29c', ribs:true, bays:[1.52,.82,2.36,.82], skinHeight:5.48, trim:'#493f3a' },
   w44331824: { wall:'#e6dabf', plinth:'#b4a182', band:'#39434d', porch:5 },
   w279169399: { wall:'#e7dfcb', band:'#5f6469', rail:'#363a37', plinth:'#c9c4b9' },
   w279170275: { wall:'#f3ebce', rail:'#657874', ledge:true },
@@ -369,9 +386,56 @@ const fronts = {
   n267371247: { wall:'#f6f6f3', canopy:'#858588', porch:4.3 },
   n268654262: { wall:'#decfb2', porch:7, four:true }
 };
+// Keep the glazing on the existing material batches. Each opening is two
+// quads (reveal and pane), with the upper pane cut from the school glass.
+function entranceBays(f, M, span) {
+  const [pitch, width, sill, height] = f.bays;
+  const h = f.skinHeight || 4.03;
+  const strip = (x,y,w,h,c,z=.105) => panel('flat',w,h,{M,p:[x,y,z],c});
+  const frameColor = f.trim || '#d4cebf';
+  strip(0,-.16,span*2,h+.16,f.wall,.028);
+  strip(0,h-.17,span*2,.17,frameColor,.04);
+  if (f.stripe) strip(0,2.56,span*2,.19,frameColor,.053);
+  // Repeat just the straight middle of the grille across the whole wall.
+  if (f.ribs) panel('schBars',span*2,h-.18,{M,p:[0,0,.052],uvk:[span*2/(.37*8),.58],uvo:[0,.2],c:'#827471'});
+  const opening = (x,y) => {
+    if (f.round) {
+      panel('schGrille',width,height,{M,p:[x,y,.12]});
+      strip(x,y-.08,width+.16,.09,frameColor);
+      return;
+    }
+    strip(x,y-.07,width+.14,height+.14,frameColor);
+    panel('schDoor',width,height,{M,p:[x,y,.127],uvk:[.485,.441],uvo:[.515,.559],c:f.tint || '#eeeae2'});
+    if (width>1.52) strip(x,y,.058,height,frameColor,.145);
+    if (height>4) for (let j=1;j<=3;j++) strip(x,y+j*height/4,width,.09,frameColor,.149);
+    if (f.shade) bx('flat',M,x-width/2-.1,x+width/2+.1,y+height,y+height+.09,.14,.43,{c:f.shade});
+  };
+  const count = Math.floor((span-1.58)/pitch);
+  for (const side of [-1,1]) {
+    for (let i=0;i<count;i++) {
+      const x = side*(1.58+(i+.5)*(span-1.58)/count);
+      opening(x,sill);
+      if (f.grid) for (let y=4.3;y+height<h-.24;y+=3.4) opening(x,y);
+    }
+    if (f.handrail) {
+      for (const z of [.26,1.13]) bx('flat',M,side-0.036,side+.036,0,1.04,z,z+.07,{c:f.handrail});
+      bx('flat',M,side-.05,side+.05,.99,1.07,.26,1.24,{c:f.handrail});
+    }
+  }
+  if (f.grid) strip(0,4.13,2.56,h-4.3,'#393639',.057);
+  if (f.clock) {
+    for (const [r,z,c] of [[.8,.13,'#423932'],[.68,.15,'#fff7d6']])
+      part('flat',hub,{M,p:[0,5.34,z],s:[r/.21,r/.21,1],c});
+    strip(0,5.34,.066,.54,'#332820',.17);
+    strip(.2,5.31,.4,.067,'#332820',.17);
+  }
+  if (f.barsDoor) panel('schBars',2.52,2.24,{M,p:[0,.39,.15],uvk:[2.35,1],c:'#b4b5b6'});
+}
+
 function reviewedFront(o, f, M, width) {
   if (!f) return;
   const span = width / 2 - .14;
+  if (f.bays) entranceBays(f, M, span);
   if (f.twin) {
     for (const side of [-1,1]) for (let x=2.8;x<span-1.4;x+=4) {
       for (const dx of [-.72,.72]) panel('schGrille',1.32,2.18,{M,p:[side*(x+dx),1.86,.19]});
@@ -450,8 +514,8 @@ function reviewedFront(o, f, M, width) {
     bx('flat',M,-hw,hw,2.75,3.01,.01,1.87,{c});
     for (const s of [-1,1]) {
       const x=s*(hw-.22), w=f.glass ? .055 : .17;
-      bx('flat',M,x-w,x+w,-.15,2.77,1.28,1.65,{c:f.glass ? f.rail : c});
-      if(f.four) bx('flat',M,s*1.25,s*1.55,-.1,2.77,1.28,1.65,{c});
+      bx('flat',M,x-w,x+w,-.15,2.77,1.28,1.65,{c:f.glass ? f.rail : f.column || c});
+      if(f.four) bx('flat',M,s*1.25,s*1.55,-.1,2.77,1.28,1.65,{c:f.column || c});
       if(f.glass) bx('flat',M,x*.47-.045,x*.47+.045,2.7,2.76,0,1.88,{c:f.rail});
     }
   }
@@ -529,21 +593,26 @@ function* buildSchool(o, idx) {
   }
   yield* pauseModel();
   // ---- the gate (on a ground site: on its outline; on a building-only site: none, the door is on the street) ----
-  if (o.gr && gate && o.road) {
+  if (o.gr && gate && o.road && !front?.gateOnWall) {
     let nx = o.road[0] - gate[0], nz = o.road[1] - gate[1]; const d = Math.hypot(nx, nz) || 1; nx /= d; nz /= d;
     if (o.rdir) { const t = nx * o.rdir[0] + nz * o.rdir[1]; nx -= t * o.rdir[0]; nz -= t * o.rdir[1]; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; }
-    const y = groundY(gate[0], gate[1]), M = frame(gate[0], y, gate[1], nx, nz), hw = GATE_W / 2;
+    // At Orlando the nearest road runs perpendicular to the fenced edge.
+    // Align the gate to the fence and keep its swinging leaves off the wall.
+    const [gx,gz,gn,gm,clearWidth] = front?.gateFrame || [gate[0],gate[1],nx,nz,GATE_W];
+    const M = frame(gx, groundY(gx,gz), gz, gn, gm), hw = clearWidth / 2;
     for (const s of [-1, 1]) {
       bx('flat', M, s * hw, s * (hw + 0.6), -0.4, 2.6, -0.3, 0.3, { c: wallC });
       bx('flat', M, s * (hw - 0.05), s * (hw + 0.65), 2.6, 2.72, -0.35, 0.35, { c: '#c9c2b4', noao: true });
       // a leaf swung open towards the yard
-      const LW = hw - 0.05, a = 1.25;   // hinged on the pillar, swung in by a = 72 degrees
+      const LW = front?.gateFrame ? 1.72 : hw - .05, a = front?.gateFrame ? .34 : 1.25;
       panel('schGate', LW, 2.1, { M, p: [s * hw - s * Math.cos(a) * LW / 2, 0.05, -Math.sin(a) * LW / 2], ry: s > 0 ? PI - a : a, c: rail });
     }
     // the board over the gate, on a bar between the pillars
-    bx('schPole', M, -hw - 0.6, hw + 0.6, 2.72, 2.82, -0.1, 0.1, { c: rail, noao: true });   // a beam from pillar top to pillar top, the board standing on it
-    bx('schSignBack', M, -1.7, 1.7, 2.82, 3.67, -0.06, -0.02, { c: '#d6d6d0', noao: true });
-    panel(signKey, 3.3, 0.82, { M, p: [0, 2.84, -0.015] });
+    if (!front?.gateFrame) {
+      bx('schPole', M, -hw - 0.6, hw + 0.6, 2.72, 2.82, -0.1, 0.1, { c: rail, noao: true });   // a beam from pillar top to pillar top, the board standing on it
+      bx('schSignBack', M, -1.7, 1.7, 2.82, 3.67, -0.06, -0.02, { c: '#d6d6d0', noao: true });
+      panel(signKey, 3.3, 0.82, { M, p: [0, 2.84, -0.015] });
+    }
     if (o.k === 'hosp') {   // the car park barrier, its arm up, and the porter's booth inside the gate
       bx('flat', M, hw - 0.9, hw - 0.5, 0, 1.0, -1.4, -1.0, { c: '#d8c23a' });
       bx('schBoom', M, -hw + 0.6, hw - 0.7, 0.95, 1.05, -1.25, -1.15, { c: '#ffffff', noao: true });
@@ -558,7 +627,7 @@ function* buildSchool(o, idx) {
     const y = groundY(wx, wz), M = frame(wx, y, wz, nx, nz);
     // Fit the entrance including its name board below short rooflines.
     // This local matrix never affects the surveyed gate or collision wall.
-    const sy = Math.min(1, (bh-.08)/4.1);
+    const sy = Math.min(1, (bh-(front?.shade ? .34 : .08))/4.1);
     const sx = Math.min(1,wl/4.1, .55 + sy*.55);
     M.scale(new THREE.Vector3(sx, sy, sx));
     reviewedFront(o,front,M,wl/sx);
@@ -567,11 +636,13 @@ function* buildSchool(o, idx) {
     bx('schSignBack', M, -nameW/2-.05, nameW/2+.05, doorY - 0.05, doorY + 1.0, 0.02, 0.08, { c: '#d6d6d0', noao: true });
     panel(signKey, nameW, 0.92, { M, p: [0, doorY, 0.085] });
     // the door: an aluminium-framed glass double door on two steps, under a concrete canopy
-    bx('flat', M, -1.6, 1.6, -0.3, 0.16, 0.0, 0.9, { c: '#bdb7aa' }); bx('flat', M, -1.6, 1.6, -0.3, 0.32, 0.0, 0.5, { c: '#c6c0b3' });
+    const step = front?.stepWidth ? front.stepWidth / 2 : 1.6;
+    bx('flat', M, -step, step, -0.3, 0.16, 0.0, 0.9, { c: '#bdb7aa' });
+    bx('flat', M, -step, step, -0.3, 0.32, 0.0, 0.5, { c: '#c6c0b3' });
     bx('flat', M, -1.35, 1.35, 0.3, 2.75, 0.0, 0.06, { c: '#8f9396', noao: true });
     panel('schDoor', 2.5, 2.27, { M, p: [0, .38, .08] });
     if (!front?.porch) bx('flat', M, -1.8, 1.8, doorY - 0.35, doorY - 0.2, 0.02, 1.3, { c: '#8d8a84', noao: true });
-    if (bh > 4.5 && o.k !== 'hosp') {
+    if (bh > 4.5 && o.k !== 'hosp' && !front?.clock) {
       const flagCount = o.k === 'uni' || o.pv || front?.glass || front?.pair ? 2 : 3;
       const tilt = 0.62, PL = 2.4;   // poles slant 35 degrees out of the wall
       for (let i = 0; i < flagCount; i++) {
@@ -652,7 +723,7 @@ function railWalls(o) {
 
 const T = 500;   // the world tile (src/city/world.js): a landmark is handed the fences of the tile that holds its anchor only
 const dropper = pts => f => f.filter(e => !pts.some(d => Math.abs(e.p[0] - d[0]) < 0.05 && Math.abs(e.p[1] - d[1]) < 0.05));
-export const SCHOOL_LANDMARKS = SCHOOLS.concat(ADDITIONS).flatMap((o, i) => {
+export const SCHOOL_LANDMARKS = SCHOOLS.concat(ADDITIONS).map(withCampusFront).flatMap((o, i) => {
   const home = Math.floor(o.x / T) + '_' + Math.floor(o.z / T), drop = o.dropF || {};
   const lm = { name: 'school ' + ((o.n && o.n[0]) || o.osm), x: o.x, z: o.z, radius: 30, school: o, walls: railWalls(o), ...streamed(() => buildSchool(o, i)) };
   // Via Marcellini, Mapillary 521777332191485. The street-facing run
