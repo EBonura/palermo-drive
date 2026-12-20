@@ -969,6 +969,7 @@ function walkPhysics(dt) {
   const blend = 1 - Math.exp(-(moveLen ? 12 : 18) * dt);
   car.vx += (targetX - car.vx) * blend; car.vz += (targetZ - car.vz) * blend;
   const stage = dancehall.surface?.(car.x, car.z);
+  const monument = vehicle.walk.active.length && !hooks.inCut?.(car.x,car.z) ? vehicle.walk : null;
   const jumpDown = !!keys.Space;
   const grounded = footJump <= 0.02 && footJumpV <= 0 && footFallVelocity === 0;
   footCoyote = grounded ? COYOTE_TIME : Math.max(0, footCoyote - dt);
@@ -978,6 +979,14 @@ function walkPhysics(dt) {
     const deck = car.deck || 0;
     jumpLaunch = footJumpV = Math.abs(deck) > 2.5 || hooks.inCut?.(car.x,car.z) ? NORMAL_JUMP
       : footTakeoff(walls2d, car.x, car.z, groundY(car.x, car.z) + deck, car.th, forward * speed);
+    if (monument && forward) {
+      const feet=groundY(car.x,car.z)+(car.lift||0), dir=Math.sign(forward);
+      const dx=Math.sin(car.th)*dir,dz=Math.cos(car.th)*dir;
+      for(let d=.4;d<=1.65;d+=.3) {
+        const h=monument.floor(car.x+dx*d,car.z+dz*d,feet+1.6)-feet;
+        if(h>.8) { jumpLaunch=footJumpV=Math.max(footJumpV,Math.sqrt(2*FOOT_GRAVITY*(h+.18)));break; }
+      }
+    }
     if (stage && forward) {
       const reach = Math.sign(forward)*1.3;
       const rise = stage.floor(car.x+reach*Math.sin(car.th), car.z+reach*Math.cos(car.th))
@@ -1001,19 +1010,23 @@ function walkPhysics(dt) {
   const stepDx = car.vx * dt, stepDz = car.vz * dt, substeps = Math.max(1, Math.min(24, Math.ceil(Math.hypot(stepDx, stepDz) / 0.16)));
   let px = ox, pz = oz, inCrowd=false;
   car.footY = oldFloor;
+  const feet = oldFloor + footJump + (monument && raisedMask(ox,oz) ? CURB : 0);
+  const onMonument = monument && monument.floor(ox,oz,feet+.05) >= oldFloor-.35;
   for (let sub = 0; sub < substeps; sub++) {
     // Use the same substeps for people as walls. Resolve hard geometry
     // last so a yielding crowd cannot squeeze the player through a facade.
     car.x=px+car.vx*dt/substeps;
     car.z=pz+car.vz*dt/substeps;
     if (pedestrians.collideFoot(car,footJump)) inCrowd=true;
+    if (monument) monument.resolve(car,feet);
     if (stage) stage.resolve(car,oldFloor+footJump+(raisedMask(ox,oz)?CURB:0),dancehall.stacks);
     px=car.x; pz=car.z;
     walls2d.query(px - 0.28, pz - 0.28, px + 0.28, pz + 0.28, s => {
       if (s.lv !== undefined && Math.abs(oldFloor - s.lv) > 2.6) return;
-      if (s.lv === undefined && (Math.abs(car.deck || 0) > 2.5 || hooks.inCut?.(px, pz))) return;   // a house or a fence on the ground, under a deck or over a tunnel
+      if (s.lv === undefined && ((!onMonument && Math.abs(car.deck || 0) > 2.5) || hooks.inCut?.(px, pz))) return;   // a house or a fence on the ground, under a deck or over a tunnel
       const [qx, qz] = closestOnSeg(px, pz, s), dx = px - qx, dz = pz - qz, d = Math.hypot(dx, dz);
       if (d < 0.28 && !clearsOnFoot(s, qx, qz, oldFloor, footJump)) {
+        if (monument && s.lm && !s.railHeight && !s.pond && monument.crosses(qx,qz,px,pz,feet,s.footSite)) return;
         const ex = s[2] - s[0], ez = s[3] - s[1], el = Math.hypot(ex, ez) || 1;
         const ux = d > 1e-4 ? dx / d : -ez / el, uz = d > 1e-4 ? dz / d : ex / el, push = 0.28 - d;
         px += ux * push; pz += uz * push;
@@ -1031,6 +1044,7 @@ function walkPhysics(dt) {
   if (lastVehiclePose && Math.abs(lastVehiclePose.y - car.footY) <= 2.6) footCollision = footBox(car, lastVehiclePose.x, lastVehiclePose.z, lastVehiclePose.th, lastVehiclePose.length, lastVehiclePose.width) || footCollision;
   for (const v of abandonedVehicles) if (!Number.isFinite(v.pose.y) || Math.abs(v.pose.y - car.footY) <= 2.6) footCollision = footBox(car, v.pose.x, v.pose.z, v.pose.th, v.length, v.width) || footCollision;
   footCollision = collideFootTraffic(car, traffic.vehicles, FOOT_RADIUS, false, traffic.vehicleY) || footCollision;
+  if (monument && footCollision) monument.resolve(car,feet);
   if (stage) footCollision = stage.resolve(car,oldFloor+footJump+(raisedMask(ox,oz)?CURB:0),dancehall.stacks) || footCollision;
   if (footPerf) { footPerf.collisionMs += performance.now() - collisionStart; footPerf.collisionSteps++; }
   // Follow streamed bridge and tunnel levels; when leaving a deck, integrate
@@ -1057,8 +1071,9 @@ function walkPhysics(dt) {
   } else {
     const terrain = groundY(car.x, car.z), level = hooks.level ? hooks.level(car.x, car.z, oldFloor + 0.3) : NaN, destinationFloor = Number.isFinite(level) ? level : terrain;
     let floor = destinationFloor;
-    if (stage) {
-      const top=stage.floor(car.x,car.z)-(raisedMask(car.x,car.z)?CURB:0);
+    if (stage || monument) {
+      const top=Math.max(stage ? stage.floor(car.x,car.z) : -Infinity,
+        monument ? monument.floor(car.x,car.z,feet+(footJump>.02 ? .045 : monument.step)) : -Infinity)-(raisedMask(car.x,car.z)?CURB:0);
       if (top>floor) {
         floor=top;
         // Transfer only the part of the jump below the new floor.
@@ -1068,7 +1083,7 @@ function walkPhysics(dt) {
         }
       }
     }
-    if (floor < oldFloor - 0.04 && !(stage && floor>destinationFloor && oldFloor-floor<.12)) {
+    if (floor < oldFloor - 0.04 && !((stage || monument) && floor>destinationFloor && oldFloor-floor<.12)) {
       footFallVelocity = Math.min(20, footFallVelocity + 18 * dt);
       floor = Math.max(floor, oldFloor - footFallVelocity * dt);
     } else footFallVelocity = 0;
@@ -1342,7 +1357,8 @@ const missions = createMissions({ ...worldEnv, game, vehicle, pedestrians, traff
 const mapPin = createMapPin({ car, traffic, missions, pinRoute, mapRoute, mapMarkers, host: document.getElementById('where') });   // the player's own pin and the way there (Pòrtami ddà on the big map)
 if (window.game) window.game.mapPin = mapPin;
 // Multiplayer goes through one relay (src/online/online.js, docs/ONLINE.md), and nothing connects until the player says yes on its name card. ?p2p=off leaves it out: the game then has no multiplayer UI at all.
-const net = (typeof __PD_ONLINE__ === 'undefined' || __PD_ONLINE__) && params.get('p2p') !== 'off' ? (await import('./online/online.js')).createOnline({ ...worldEnv, footSurface: (x,z) => dancehall.surface?.(x,z)?.floor(x,z) ?? -Infinity, props: propsApi, sun, pedestrians, parkedPose: () => lastVehiclePose, getOut: () => { if (!onFoot) { car.vx = car.vz = car.vf = 0; setOnFoot(true); } return onFoot; }, footState: () => ({ jump: footJump, lean: shoved()?.lean || brawl.stunned()?.lean || 0 }), slapped: slappedBy, game, vehicle, mapMarkers, getDrunk: () => drunk, missions, traffic, followRoute, sfida }) : {};
+const net = (typeof __PD_ONLINE__ === 'undefined' || __PD_ONLINE__) && params.get('p2p') !== 'off' ? (await import('./online/online.js')).createOnline({ ...worldEnv, footSurface: (x,z) => Math.max(dancehall.surface?.(x,z)?.floor(x,z) ?? -Infinity,
+  vehicle.walk.active.length ? vehicle.walk.floor(x,z,groundY(x,z)+.60) : -Infinity), props: propsApi, sun, pedestrians, parkedPose: () => lastVehiclePose, getOut: () => { if (!onFoot) { car.vx = car.vz = car.vf = 0; setOnFoot(true); } return onFoot; }, footState: () => ({ jump: footJump, lean: shoved()?.lean || brawl.stunned()?.lean || 0 }), slapped: slappedBy, game, vehicle, mapMarkers, getDrunk: () => drunk, missions, traffic, followRoute, sfida }) : {};
 if (net.sharedStreets) streetSession = net;
 game.onlineClock = net.isOnline; // follows the selected mode through reconnects
 if (net.debug) field?.multiplayer?.(() => net.debug.stats, () => net.debug.streetStats);
@@ -1531,6 +1547,7 @@ function frame(now) {
   avatar?.advance(game.state === 'play' ? dt : 0, sfida?.active() || game.state === 'title');
   if (game.state === 'play') {
     beginImpactFrame();
+    vehicle.updateWalk(car,dt);
     for (acc += dt; acc >= STEP; acc -= STEP) {
       savePose();
       // The props solver assumes the player is the full size and mass of a car.
@@ -1566,7 +1583,7 @@ function frame(now) {
   dancehall.update(dt);   // the Shakalab dancehall of Piazza Magione at night (src/streetlife/dancehall.js), the same way
   cityAudio.update(dt, game.state === 'pause'); ambience.update(dt);
   if (game.state === 'play') { missions.update?.(dt); mapPin.update(dt); }
-  drunk.update(dt);
+  drunk.update(dt, away / 1000);
   updateSpisa();
   if (game.state === 'play') { suca.update(dt, car); tapes.update(dt, car); }
   if (game.state === 'play') { stadium.update(dt); carretto.update(dt); ramps.update(dt); markets.update(dt); }

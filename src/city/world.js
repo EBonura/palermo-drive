@@ -1115,7 +1115,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       let pond, water, anchor, base;
       for (const w of l.walls || []) {
         const profile = profiles?.[wi++];
-        w.lm = 1;
+        w.lm = 1; w.footSite = l.name;
         const foot=w.railFoot;
         if (foot && foot[0]===foot[2] && foot[1]===foot[3] && !w.endRise) {
           if (foot!==anchor) { anchor=foot; base=groundY(foot[0],foot[1]); }
@@ -1135,7 +1135,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           const dx = w[2]-w[0], dz = w[3]-w[1];
           for (const [lo,hi,heights] of profile.runs) {
             const part = [w[0]+dx*lo,w[1]+dz*lo,w[0]+dx*hi,w[1]+dz*hi];
-            part.lm = 1;
+            part.lm = 1; part.footSite = l.name;
             setLandmarkCrest(part,heights,a+rise*lo,a+rise*hi);
             wallGrid.addSeg(t.k,part,part[0],part[1],part[2],part[3]);
           }
@@ -1769,6 +1769,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           ms = performance.now() - start;
         }
         (stat.lm = stat.lm || []).push([l.name, +ms.toFixed(1)]);
+        if (o) o.userData.footSite = l.name;
         if (occ && o?.occluders) for (const [flat, roof] of o.occluders) occ.add(flat, null, roof);
         if (o?.breakables) (bg.breakables ||= []).push(...o.breakables);
         if (o) { bg.add(o); if (o.userData.palms) { const pl = o.userData.palms, n = pl.length / 5; let cx = 0, cz = 0; for (let i = 0; i < pl.length; i += 5) { cx += pl[i] / n; cz += pl[i + 2] / n; } let rr = 0; for (let i = 0; i < pl.length; i += 5) rr = Math.max(rr, Math.hypot(pl[i] - cx, pl[i + 2] - cz)); (stat.palms ||= []).push([l.name, n, Math.round(cx), Math.round(cz), Math.ceil(rr), Array.from(pl).filter((v, k) => k % 5 === 0 || k % 5 === 2)]); } if (o.userData.palms) t.woodTrees = t.woodTrees ? Float32Array.from([...t.woodTrees, ...offRoad(t, palmRows(o.userData.palms))]) : Float32Array.from(offRoad(t, palmRows(o.userData.palms))); if (o.userData.trees) t.woodTrees = Float32Array.from([...(t.woodTrees || []), ...offRoad(t, Array.from(o.userData.trees))]); if (occ) for (const s of o.userData.solids || []) occ.add(...s); yield; } } catch (e) { console.error('[world] landmark', l.name, e); }   // userData.solids: [flat, holes, roofY] the model stands solid up to, so it hides what is behind it as the generic building did (src/render/engine-lean.js)
@@ -2087,6 +2088,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         if (r === 0) continue;
         const a = lmAnchor(l);
         let g = null; try { g = yield* l.buildSteps(ctx); } catch (e) { console.error('[world] landmark', l.name, e); }
+        if (g) g.userData.footSite = l.name;
         // The anchor may have streamed out while the model was being built.
         if (a.dead || lmAnchor(l) !== a || a.lod < 1) {
           if (g) disposeObj(g);

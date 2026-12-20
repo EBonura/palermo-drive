@@ -1540,6 +1540,7 @@ export function createVehicle(env) {
     // Keep the fitted kit intact, even if the player swaps vehicles mid-job.
     setMissionActive(active) { car.flightLocked = active; syncFlightPad(); },
     footStep: () => { footTicks++; },
+    walk: camClear.walk, updateWalk: camClear.updateWalk,
     car, camState, placeAt, physics, updateVisual, updateCamera, camBlend, cycleCamera, cameraCar: isCameraCar, cameraBusLength, resetFootView, turnFootView, warmCabin, drawCockpitDisplays, hideCockpit, beginBodyLens, endBodyLens,
     needsMirrorFrame(now) { return !!(cockpit?.visible && mirrors?.root.visible && mirrors.needsFrame(now)); },
     setVolume, buildLapa, buildVehicleModel, bump,

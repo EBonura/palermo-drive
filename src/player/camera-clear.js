@@ -1,3 +1,4 @@
+import { buildFootIndex, footSurfaces } from './landmark-foot.js';
 // Chase camera under ceilings. The camera sits behind and above the lapa, so a tunnel, a gate, a flyover or the stadium's entrance passage puts it inside the roof slab
 // (the high camera is 7 m up, a flyover deck is 6 to 8 m, a gate vault 5 to 8 m) and the wall pull-in lifts it a further 2 m. This keeps the line from the car to the
 // camera, and the camera itself, under whatever hangs over them; it looks ahead of the car, so the camera drops before the mouth and eases back out after it.
@@ -29,7 +30,7 @@ export function createCameraClear({ scene, groundY }) {
     if (!world) world = scene.getObjectByName('world'); if (!world) return;
     seen++;
     const visit = o => {
-      if (isSrc(o)) { let r = groups.get(o); if (!r) groups.set(o, r = { o, box: null, state: 0, mi: 0, ti: 0, meshes: null, tris: new Float32Array(9 * 2048), n: 0, bins: new Map(), ras: new Map(), n3: 0, seen }); r.seen = seen; return; }
+      if (o.userData.footSite || isSrc(o)) { let r = groups.get(o); if (!r) groups.set(o, r = { o, box: null, state: 0, mi: 0, ti: 0, meshes: null, tris: new Float32Array(9 * 2048), n: 0, bins: new Map(), ras: new Map(), n3: 0, seen }); r.seen = seen; return; }
       if (!o.isMesh) for (const c of o.children) visit(c);
     };
     visit(world);
@@ -130,7 +131,7 @@ export function createCameraClear({ scene, groundY }) {
   function apply(p, car, gy, dt, extra) {
     if (off) return;
     const t0 = performance.now();
-    if ((scanT += dt) > 0.5) { scanT = 0; scan(); }
+    if (!car.onFoot && (scanT += dt) > 0.5) { scanT = 0; scan(); }
     near.length = 0;
     for (const r of groups.values()) {
       if (!r.box) { _b.setFromObject(r.o); if (_b.isEmpty()) continue; r.box = _b.clone().expandByScalar(1); }
@@ -160,7 +161,45 @@ export function createCameraClear({ scene, groundY }) {
     track(t0);
   }
   function track(t0) { const d = performance.now() - t0; ms += d; frames++; if (d > worst) worst = d; }
+  const walk = footSurfaces();
+  let walking=false, lastX = Infinity, lastZ = Infinity;
+  function updateWalk(car,dt) {
+    const {x,z}=car;
+    const far = Math.abs(lastX-x)+Math.abs(lastZ-z)>15;
+    lastX=x; lastZ=z;
+    if(!car.onFoot) {
+      if(walking) {
+        for(const r of groups.values()) r.foot=r.buildFoot=null;
+        walk.active.length=0; walking=false;
+      }
+      return;
+    }
+    // Also scan in overhead mode, where apply() does not run.
+    if (!walking || far || scanT>.5) { scan(); scanT=0; }
+    walking=true;
+    scanT+=dt;
+    walk.active.length=0;
+    const deadline=performance.now()+.6;
+    for(const r of groups.values()) {
+      if(!r.o.userData.footSite) continue;
+      if(!r.box) { _b.setFromObject(r.o); if(_b.isEmpty()) continue; r.box=_b.clone().expandByScalar(1); }
+      const b=r.box;
+      if(x<b.min.x-16||x>b.max.x+16||z<b.min.z-16||z>b.max.z+16) {
+        if(r.foot||r.buildFoot) r.foot=r.buildFoot=null;
+        continue;
+      }
+      if(!r.foot) {
+        while(performance.now()<deadline) {
+          r.buildFoot ||= buildFootIndex(r.o,groundY);
+          const next=r.buildFoot.next();
+          if(next.done) {r.foot=next.value;r.buildFoot=null;break;}
+        }
+      }
+      if(r.foot) walk.active.push(r.foot);
+    }
+  }
   const api = {
+    walk, updateWalk,
     apply,
     roofAt: (x, z, floor) => roof(x, z, floor),   // test hook
     stats() { const g = [...groups.values()], s = { groups: g.length, indexed: g.filter(r => r.state === 2).length, tris: g.reduce((a, r) => a + r.n, 0), tiles: g.reduce((a, r) => a + r.n3, 0), avgMs: frames ? ms / frames : 0, worstMs: worst, frames }; ms = 0; frames = 0; worst = 0; return s; },
