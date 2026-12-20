@@ -25,7 +25,10 @@ try {
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));
   const shot = (name) => p.screenshot({ path: resolve(out, name + '.jpg'), quality: 90 });
   p.on('console', (m) => {
-    if (m.type() === 'error') console.log(m.text().slice(0, 180));
+    if (m.type() === 'error') {
+      console.log(m.text().slice(0, 1200));
+      if (/Shader Error|VALIDATE_STATUS|COMPILE_STATUS/.test(m.text())) errors.push(m.text());
+    }
   });
   await p.evaluateOnNewDocument(() =>
     localStorage.setItem(
@@ -66,7 +69,22 @@ try {
   const streetClear = () => p.evaluate(() => !game.interiors.active && !game.drunk.visible &&
     document.querySelector('#sp-vendor').hidden && !document.querySelector('.room-ui .enter'));
   assert.ok(await streetClear());
-  await shot('door');
+  // Inspect the open jambs from eye level on both sides, without HUD.
+  const hide = await p.addStyleTag({content:'body > :not(#view){display:none!important}'});
+  await place(4.1);
+  for (const side of [-1,0,1]) {
+    await p.evaluate(s => {
+      const x=-732.7, z=-954.7, y=game.groundY(x,z);
+      game.filmCam = camera => {
+        camera.position.set(x+.28*2.25+.96*s,y+1.55,z+.96*2.25-.28*s);
+        camera.lookAt(x,y+1.42,z);
+      };
+    },side);
+    await pause(420);
+    await shot(side === 1 ? 'right' : side === -1 ? 'left' : 'door');
+  }
+  await p.evaluate(()=>game.filmCam=null);
+  await hide.evaluate(el=>el.remove());
   const enter = async (touch=false) => {
     await place(2.45);
     await pause(300);
@@ -226,8 +244,22 @@ try {
   await p.waitForSelector('.room-ui .shout',{visible:true,timeout:2500});
   assert.equal(await p.$eval('.room-ui .shout', el=>el.textContent), "Vicé t'icco' fuara");
   assert.equal(await p.$eval('.room-ui .service',el=>el.offsetWidth),0);
+  await p.keyboard.press('Escape');
+  await p.keyboard.press('f');
+  await pause(200);
+  assert.ok(await p.evaluate(()=>['#pd-call','#pd-phone','.tc'].every(s=>!document.querySelector(s)?.offsetWidth)));
+  await shot('rush');
+  await p.waitForFunction(()=>game.interiors.retaliationHits>=1,{timeout:6000});
   await shot('vice');
+  await p.waitForFunction(()=>{
+    const fade = document.querySelector('.room-fade.blackout.cover');
+    return game.interiors.retaliationHits===4 && fade && getComputedStyle(fade).opacity==='1';
+  },{timeout:6000});
   await p.waitForFunction(()=>!game.interiors.active,{timeout:3000});
+  await pause(650);
+  assert.ok(await p.evaluate(()=>game.car.onFoot && !document.querySelector('.room-fade.cover') &&
+    !document.documentElement.classList.contains('retaliation')));
+  await shot('awake');
   await pause(600);
   assert.ok(await streetClear());
   await enter();

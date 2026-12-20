@@ -308,40 +308,60 @@ function krustShutter() {
   speck(g, 220, 280, 600, 0.25, '#000', '#9ab8a0');
   return texOf(c);
 }
-// Paint the view into the separate room and both swung leaves on one map.
-// The aisle, the folded doors and the sill share the original doorway draw.
+// A small version of the room shares a draw with the two swung leaves.
+// The atlas contains individual surfaces. Perspective comes from the mesh.
 function krustDoorway() {
-  const [c, g] = canvas(320, 280), gr = g.createLinearGradient(0, 0, 0, 280);
-  gr.addColorStop(0, '#120808'); gr.addColorStop(.6, '#4a1411'); gr.addColorStop(1, '#df903c');
-  g.fillStyle = gr; g.fillRect(0, 0, 220, 280);
-  for (const s of [-1, 1]) {
-    g.save();
-    g.translate(110, 0);
-    g.scale(s, 1);
-    for (let i = 0; i < 4; i++) {
-      g.fillStyle = '#491d11';
-      g.fillRect(0, 6 + i * 18, 110, 9 - i);
-      shelves(g, 22 + i * 22, 93 - i * 11, 23, 67 + i * 24, 3, 5);
+  const [c, g] = canvas(512, 512);
+  function rect(color,x,y,w,h) {
+    g.fillStyle=color;
+    g.fillRect(x,y,w,h);
+  }
+  rect('#311419',0,0,512,512);
+  for (const y of [0,128]) {
+    rect('#721919',0,y,384,128);
+    shelves(g, 4, y+11, 376, 78, 3, 27);
+    for (let i=0; i<6; i++) {
+      rect('#301515',i*64,y,5,128);
+      rect('#ffa752',i*64,y+8,64,2);
+      rect('#3e1914',i*64,y+89,64,39);
+      rect('#592521',i*64+2,y+93,60,31);
     }
-    g.restore();
   }
-  g.fillStyle = '#23131a'; g.fillRect(91, 99, 38, 78);
-  g.fillStyle = '#ffce7b'; g.fillRect(99, 111, 22, 10);
-  g.fillStyle = '#38201a';
-  g.beginPath(); g.moveTo(134, 145); g.lineTo(220, 127); g.lineTo(220, 237); g.lineTo(134, 179); g.fill();
-  g.strokeStyle = '#f5a94c'; g.lineWidth = 4;
-  g.beginPath(); g.moveTo(134, 145); g.lineTo(220, 127); g.stroke();
-  for (let i = -3; i <= 3; i++) {
-    g.strokeStyle = '#63341e'; g.lineWidth = 1;
-    g.beginPath(); g.moveTo(110 + 7*i, 180); g.lineTo(110 + 37*i, 280); g.stroke();
+  // Back wall and the bathroom directly down the aisle.
+  rect('#781e24',0,256,192,128);
+  rect('#29131a',73,296,46,88);
+  rect('#512b22',77,300,38,84);
+  rect('#ffda89',83,312,26,13);
+  rect('#e99a44',107,342,6,2);
+  g.font='bold 10px sans-serif'; g.fillStyle='#361614'; g.fillText('WC',88,322);
+  for (const x of [15,129]) {
+    rect('#291318',x,289,47,57);
+    rect('#b44229',x+3,292,41,51);
+    g.font='bold 10px sans-serif'; g.fillStyle='#ffe290'; g.fillText('KRUST',x+5,313);
+    rect('#331720',x+6,322,35,12);
   }
-  for (const x of [40, 75, 145, 180]) {
-    const y = 93 - Math.abs(x-110)*.56;
-    g.fillStyle = '#22110f'; g.fillRect(x-1, 0, 3, y);
-    g.fillStyle = '#fff2a3'; g.shadowColor = '#ffab25'; g.shadowBlur = 16;
-    g.beginPath(); g.arc(x, y, x===40 || x===180 ? 8 : 5, 0, TAU); g.fill();
-    g.shadowBlur = 0;
+  // Counter, ceiling and lights.
+  rect('#44181a',192,256,192,64);
+  for(let i=0;i<8;i++) rect('#813d22',194+i*24,268,20,43);
+  rect('#ffbf5c',192,262,192,3);
+  rect('#1a1015',192,320,192,64);
+  for(let i=0;i<4;i++) rect('#5f3225',193+i*48,320,5,64);
+  rect('#ffe3a2',352,338,24,24);
+  rect('#a72429',352,366,24,16);
+  rect('#c7b194',320,366,24,16);
+  // A strip of concert prints on the left, between the wood and the bottles.
+  for (let i=0; i<10; i++) {
+    const x=11+i*36;
+    rect('#cd9e66',x,92,24,17);
+    rect(i%2?'#37191b':'#562732',x+1,93,22,15);
+    rect('#ac5837',x+4,96,6,10);
+    rect('#d5aa75',x+12,96,7,2);
   }
+  for(let y=0;y<8;y++) for(let x=0;x<12;x++){
+    const light=.52+.45*Math.sin((y+.5)*Math.PI/8)+.1*((x+y)%2);
+    rect('rgb('+[169,91,50].map(k=>Math.round(k*light))+')',x*32,384+y*16,31,15);
+  }
+  g.translate(384,0); g.scale(128/100,512/280); g.translate(-220,0);
   // The last 100 pixels hold the dark frames, reflections and gig stickers.
   g.fillStyle = '#211819'; g.fillRect(220, 0, 100, 280);
   for (const y of [9, 152]) {
@@ -359,21 +379,75 @@ function krustDoorway() {
 
 function swingKrustDoors(door) {
   const positions = [], uv = [], indices = [];
-  function face(x, z, endX, endZ, u, endU) {
-    const i = positions.length / 3;
-    positions.push(x,-1.4,z, endX,-1.4,endZ, endX,1.4,endZ, x,1.4,z);
-    uv.push(u,0, endU,0, endU,1, u,1);
-    indices.push(i,i+1,i+2, i,i+2,i+3);
+  // Origin at the threshold. Positive depth runs into the building.
+  function quad(a,b,c,d, x,y,w,h) {
+    const i=positions.length/3;
+    for(const [u,v,z] of [a,b,c,d]) positions.push(u,v-1.4,-z);
+    for(const [u,v] of [[x,y+h],[x+w,y+h],[x+w,y],[x,y]]) uv.push(u/512,1-v/512);
+    indices.push(i,i+1,i+2,i,i+2,i+3);
   }
-  face(-1.1,0,1.1,0,0,219/320);
-  face(-1.1,0,-1.39,1.02,222/320,1);
-  face(1.39,1.02,1.1,0,1,222/320);
+  const wall=(x,z,u,v,b,t,...tile)=>quad([x,b,z],[u,b,v],[u,t,v],[x,t,z],...tile);
+  const plane=(x,z,u,v,h,...tile)=>quad([x,h,z],[u,h,z],[u,h,v],[x,h,v],...tile);
+  wall(-1.1,0,-1.39,-1.02,0,2.8,386,0,125,512);
+  wall(1.39,-1.02,1.1,0,0,2.8,511,0,-125,512);
+  wall(-2.4,7,2.4,7,0,3.5,2,258,188,124);
+  wall(-2.4,0,-2.4,7,0,3.5,2,2,380,124);
+  wall(2.4,7,2.4,0,0,3.5,2,130,380,124);
+  plane(-2.4,0,2.4,7,0,2,386,380,124);
+  plane(-2.4,0,2.4,7,3.5,194,322,142,60);
+  wall(.95,1.55,.95,6.5,0,1.12,194,258,188,60);
+  wall(.95,1.55,1.95,1.55,0,1.12,194,258,45,60);
+  plane(.91,1.51,2,6.54,1.12,200,325,38,52);
+  // Stool seats, stems and draught taps on the near edge of the counter.
+  for (const z of [2.24,4.68,5.75]) {
+    wall(.46,z,.56,z,0,.7,200,325,8,8);
+    wall(.28,z-.22,.74,z-.22,.7,.8,356,369,12,9);
+    wall(.28,z-.22,.28,z+.22,.7,.8,356,369,12,9);
+    plane(.28,z-.22,.74,z+.22,.8,356,369,12,9);
+    plane(.3,z-.21,.72,z+.21,.01,200,325,8,8);
+  }
+  for (const z of [3.26,3.53,3.8]) {
+    wall(1.09,z,1.09,z+.09,1.12,1.55,324,370,10,6);
+    wall(.94,z,1.14,z,1.46,1.53,324,370,10,6);
+    wall(1.02,z-.05,1.02,z+.15,1.5,1.7,356,369,10,8);
+  }
+  for (const x of [-1.28,1.28]) for (const z of [1.6,3.9,6.2]) {
+    wall(x-.025,z,x+.025,z,2.64,3.5,200,325,10,8);
+    wall(x-.2,z,x+.2,z,2.52,2.7,200,325,10,8);
+    wall(x-.11,z,x+.11,z,2.36,2.52,357,343,14,14);
+    plane(x-.13,z-.13,x+.13,z+.13,2.36,357,343,14,14);
+  }
   const g = door.geometry;
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(indices);
   g.computeVertexNormals();
+  g.computeBoundingSphere();
   door.material.side = THREE.DoubleSide;
+  // The streamed building still has a wall behind the threshold. Keep true
+  // perspective (including w for UV interpolation), but compress depth into
+  // the 7 cm reveal in front of that wall. Clip at the actual door jambs.
+  door.material.customProgramCacheKey = () => 'krust-portal-v1';
+  door.material.onBeforeCompile = shader => {
+    const varying = 'varying vec3 vAperture;\n';
+    shader.vertexShader = varying + shader.vertexShader.replace('#include <project_vertex>', `
+      #include <project_vertex>
+      vAperture = vec3(0., 0., 1.);
+      if (uv.x < .75) {
+        vec3 eye = inverse(modelViewMatrix)[3].xyz;
+        float distanceToPlane = max(.01, eye.z);
+        vAperture = vec3(eye.z * position.xy - position.z * eye.xy, eye.z - position.z);
+        // w at the threshold = clip.w * eye.z / (eye.z - position.z).
+        float ratio = (distanceToPlane - position.z) / (distanceToPlane - .006 * position.z);
+        gl_Position.z = -projectionMatrix[2].z * gl_Position.w + projectionMatrix[3].z * ratio;
+        if (eye.z <= .01) vAperture.z = -1.;
+      }
+    `);
+    shader.fragmentShader = varying + shader.fragmentShader.replace('#include <map_fragment>', `
+      if (any(greaterThan(abs(vAperture.xy), vec2(1.1,1.4)*vAperture.z))) discard;
+      #include <map_fragment>
+    `);
+  };
 }
 
 function* buildKrust() {

@@ -9,15 +9,19 @@ import { glassSeconds, SECONDS_PER_GLASS } from './drink-clock.js';
 // the street's traffic, impact or streaming grids.
 export function createInteriors({ game, car, keys, mobile, renderer, missions, drunk, wallet, sfx }) {
   let room = null, venue, near = false, armed = true, transition = 0;
-  let feedback = '', until = 0, kicked = 0, lastMeter = '';
+  let feedback = '', until = 0, lastMeter = '';
   const root = document.documentElement, coarse = matchMedia('(pointer:coarse)');
   const css = document.createElement('style');
   css.textContent = `
   html.in-room body > :not(#view):not(.tc):not(.room-ui):not(.room-fade):not(.rot),
+  html.in-room #pd-call,html.in-room #pd-phone,html.in-room.retaliation .tc{display:none!important}
   html.in-room .tc .tp:not(.tp-punch),html.in-room .tc .p-jump,
   html.in-room .tc-steer > :not(.p-left):not(.p-right):not(.p-stick):not(.tp-punch){visibility:hidden!important;pointer-events:none!important}
   .room-fade{position:fixed;inset:0;background:#10090c;z-index:99999;opacity:0;pointer-events:none;transition:opacity .14s ease-out}
   .room-fade.cover{opacity:1;pointer-events:auto}
+  .room-fade.blackout{background:black}
+  .room-fade.blackout:not(.cover){transition-duration:.48s}
+  html.retaliation .room-ui .meter{visibility:hidden!important}
   .room-ui{position:fixed;inset:0;pointer-events:none;z-index:80;color:white;
     font:700 clamp(16px,2vw,22px)/1.15 var(--pd-cond);font-variant-numeric:tabular-nums}
   .room-ui[hidden],.room-ui button[hidden],.room-ui .pill[hidden]{display:none}
@@ -38,10 +42,10 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
   .room-ui .exit{position:absolute;right:calc(env(safe-area-inset-right) + 14px);top:calc(env(safe-area-inset-top) + 12px);background:#180d16ee;color:white}
   .room-ui button:disabled{opacity:.65}
   .room-ui button:active{transform:scale(.96)}
-  .room-ui .shout{position:absolute;top:24%;left:50%;transform:translateX(-50%) rotate(-3deg);padding:9px 17px;
-    font-size:1.35em;color:#24131c;background:#fff8ec;border:3px solid;border-radius:24px;box-shadow:3px 4px #ff82b7}
+  .room-ui .shout{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%) rotate(-3deg);padding:9px 17px;
+    font-size:1.2em;white-space:nowrap;color:#24131c;background:#fff8ec;border:3px solid;border-radius:24px;box-shadow:3px 4px #ff82b7}
   @media(max-width:700px){.room-ui .pill{gap:6px}.room-ui button{padding:0 12px}}
-  @media(prefers-reduced-motion:reduce){.room-fade{transition:none}}
+  @media(prefers-reduced-motion:reduce){.room-fade,.room-fade.blackout:not(.cover){transition:none}}
   `;
   document.head.append(css);
   const ui = document.createElement('div'), fade = document.createElement('div');
@@ -88,7 +92,7 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
     for (const k in keys) keys[k] = false;
     car.vx = car.vz = car.vf = 0;
     car.footStick = car.footFwd = 0;
-    until = kicked = 0;
+    until = 0;
   }
   // A forced reset (teleport, pass-out, pause) invalidates any pending import.
   const cover = () => {
@@ -101,6 +105,7 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
   }
   let serial = 0;
   async function inside() {
+    fade.classList.remove('blackout');
     const token = transition = ++serial;
     armed = false;
     try {
@@ -126,7 +131,7 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
     near = false;
     ui.hidden = true;
     if (!room) return;
-    root.classList.remove('in-room');
+    root.classList.remove('in-room', 'retaliation');
     const old = room;
     room = null;
     reset();
@@ -134,9 +139,12 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
     drunk.update(0);
   }
   async function leave() {
-    if (!room || transition) return;
+    if (!room || transition || (room.ejected && !room.knockedOut)) return;
+    const forced = room.ejected;
+    fade.classList.toggle('blackout', forced);
     const token = transition = ++serial;
     await cover();
+    if (forced) await new Promise(resolve => setTimeout(resolve, 570));
     if (transition !== token) return;
     const {door, n} = venue;
     const d = room.ejected ? 3.3 : 1.85;
@@ -183,15 +191,17 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
     const forward = Number(!!(keys.KeyW || keys.ArrowUp)) - Number(!!(keys.KeyS || keys.ArrowDown)) || car.touchForward || car.footFwd || 0;
     const side = Number(!!(keys.KeyA || keys.ArrowLeft)) - Number(!!(keys.KeyD || keys.ArrowRight)) || -car.touchSteer || -car.footStick || 0;
     drunk.update(dt, elapsed);
+    if (!room) return false;
     room.frame(dt, forward, side * (forward < 0 ? -1 : 1), keys.ShiftLeft || keys.ShiftRight, renderer);
     if (ui.hidden) ui.hidden = false;
     showLevel();
     if (room.ejected) {
-      if (!kicked) {
-        kicked = performance.now() + 1150;
+      if (shout.hidden) {
+        root.classList.add('retaliation');
+        mobile.releaseAll();
         write(shout, T("Vicé t'icco' fuara", "Vicé threw you out!"));
       }
-      if (performance.now() >= kicked) leave();
+      if (room.knockedOut) leave();
     } else if (room.atExit) leave();
     if (shout.hidden === room.ejected) shout.hidden = !room.ejected;
     if (exit.hidden !== room.ejected) exit.hidden = room.ejected;
@@ -206,6 +216,7 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
   }
   return { update, outside, leave, buy, slap,
     get near() { return near; },
+    get retaliationHits() { return room?.hits || 0; },
     get active() { return !!room; },
     get atBar() { return !!room?.atBar && open(); },
   };

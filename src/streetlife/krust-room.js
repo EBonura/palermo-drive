@@ -164,7 +164,19 @@ export function createKrustRoom(spec, drunk, sfx) {
     }
     box(x, 4.46, 16.18, 4.18, .18, 1.18, '#bc9071');
   }
+  // Warm windows, railings and the near kerb break up the view from the aisle.
+  box(0,-.09,7.83,16,.15,.12,'#d6bc92');
+  for (let i=-2;i<=2;i++) {
+    const x=i*4.6+.18;
+    box(x,5.35,15.65,4.16,.07,.07,ink);
+    for (let j=-8;j<=8;j++) box(x+j*.25,4.9,15.65,.035,.92,.04,ink);
+    for (const sign of [-1,1]) {
+      box(x+sign*1.16,6.76,16.4,1.56,.15,.3,'#c0936b');
+      box(x+sign*1.16,5.62,16.46,.07,2.2,.08,ink);
+    }
+  }
   // A parked red city car across the road, away from the exit path.
+  const carStart = positions.length;
   box(1.48, .43, 13.28, 3.53, .61, 1.62, '#aa2724');
   box(1.54, .98, 13.28, 2.24, .57, 1.45, '#29354a');
   box(1.56, 1.3, 13.28, 2.29, .09, 1.5, '#de4732');
@@ -180,6 +192,27 @@ export function createKrustRoom(spec, drunk, sfx) {
         for (let k=0; k<3; k++) colors.push(tint.r,tint.g,tint.b);
       }
     }
+  }
+  // A passing car in the near lane. Batch its moving parts separately and
+  // keep the parked car in the static mesh. No street simulation indoors.
+  const moving = new BufferGeometry();
+  moving.setAttribute('position',new Float32BufferAttribute(positions.slice(carStart),3));
+  const paint = colors.slice(carStart);
+  // The first and third boxes are the body and roof of the passing car.
+  const stride = unit.attributes.position.count * 3;
+  for (const start of [0, 2*stride]) {
+    for(let i=start; i<start+stride; i+=3) {
+      const l = paint[i];
+      paint[i]=.16*l; paint[i+1]=.68*l; paint[i+2]=l;
+    }
+  }
+  moving.setAttribute('color',new Float32BufferAttribute(paint,3));
+  moving.translate(-1.48,0,-13.28);
+  const passing = mesh(moving, {vertexColors:true}, 0,0,9.7);
+  passing.scale.set(1.08,1.04,1);
+  for (const x of [-2.32,2.32]) {
+    box(x,.44,5.43,1.85,.08,.44,'#b46736');
+    for(const dx of [-.64,.64]) box(x+dx,.2,5.43,.12,.4,.39,'#884721');
   }
   for (const x of [-1.67, 3.7]) {
     box(x, 1.87, 7.45, .09, 3.74, .09, ink);
@@ -507,7 +540,7 @@ export function createKrustRoom(spec, drunk, sfx) {
     );
   }
   // Contact uses the room's own coordinates. Never send a street attack.
-  let swing = Infinity, victim = null, recoil = 0;
+  let swing = Infinity, victim = null;
   function slap() {
     if (victim || swing < .42) return;
     swing = 0;
@@ -523,7 +556,75 @@ export function createKrustRoom(spec, drunk, sfx) {
       closest = distance;
       victim = p;
     }
-    if (victim) sfx('slap', 1);
+    if (victim) {
+      sfx('slap', 1);
+      retaliate();
+    }
+  }
+  // One short, room-local sequence. Move the scuffle into clear floor space
+  // and keep the stool lane clear. Vicé takes the short route over the bar.
+  let fight = null;
+  function retaliate() {
+    const x = -.76, z = clamp(me.z, -3, 2.5);
+    const slots = [[.04,z], [x,z-.8], [-1.56,z], [x,z+.8]];
+    const attacks = people.map((p,i) => {
+      const [tx,tz] = slots[i];
+      const vault = i === 0 ? .56 : 0;
+      const startX = vault ? tx : p.x;
+      const delay = p === victim ? .24 : .08;
+      const run = Math.hypot(tx-startX,tz-p.z) / 5.6;
+      return {p, tx, tz, vault, startX, delay, run, ready:delay+vault+run};
+    }).sort((a,b)=>a.ready-b.ready);
+    let last = .45;
+    for (const a of attacks) {
+      last = a.hit = Math.max(last + .30, a.ready + .18);
+    }
+    fight = { x, z, attacks, t:0, hits:0, end:last+.35 };
+    for (const p of people) p.shadow.visible = p.a.root.visible = true;
+    me.a.root.visible = true;
+  }
+  function scuffle(dt) {
+    const f = fight, before = f.t;
+    f.t += dt;
+    const gather = Math.min(1, f.t / .45);
+    const x = me.x + (f.x-me.x)*gather, z = me.z + (f.z-me.z)*gather;
+    let kickX = 0, kickZ = 0, impact = 0;
+    for (const a of f.attacks) {
+      const { p, tx, tz, vault, startX, delay, run, hit } = a;
+      const elapsed = f.t-delay;
+      const jump = vault && elapsed >= 0 && elapsed < vault ? elapsed/vault : null;
+      const travel = clamp((elapsed-vault)/Math.max(.001,run),0,1);
+      const px = vault && elapsed < vault ? p.x + (startX-p.x)*Math.max(0,elapsed/vault) : startX+(tx-startX)*travel;
+      const pz = p.z+(tz-p.z)*travel;
+      const age = f.t-hit;
+      const reach = .14*Math.max(0,1-Math.abs(age)/.14);
+      const yaw = jump != null ? -PI/2 : travel>0 && travel<1 ? Math.atan2(tx-startX,tz-p.z) : Math.atan2(x-px,z-pz);
+      const stagger = p===victim ? Math.sin(PI*Math.min(1,f.t/.26)) : 0;
+      p.a.root.rotation.set(-.22*stagger,yaw,.14*stagger,'YXZ');
+      p.a.root.position.set(px+Math.sin(yaw)*reach,jump==null ? 0 : 1.36*Math.sin(PI*jump),pz+Math.cos(yaw)*reach);
+      p.shadow.position.set(px,.008,pz);
+      p.a.foot(dt,travel>0 && travel<1 ? 5.6 : 0,jump,0,false,slapPhase(age+.12));
+      if (before < hit && age >= 0) {
+        f.hits++;
+        sfx('slap',1);
+      }
+      if (age>=0 && age<.26) {
+        impact = Math.sin(PI*Math.sqrt(age/.26));
+        kickX = (x-tx)*impact;
+        kickZ = (z-tz)*impact;
+      }
+    }
+    const down = clamp((f.t-f.end+.32)/.32,0,1);
+    me.a.root.rotation.set(.29*kickZ + .48*down,me.yaw,-.29*kickX,'ZXY');
+    me.a.root.position.set(x+kickX*.09,-.43*down,z+kickZ*.09);
+    me.shadow.position.set(x,.008,z);
+    // Look down the aisle from the longer end, clear of the pendant lights.
+    const side = f.z>1.02 ? -1 : 1;
+    camera.position.set(-.22,3.19,z+side*(3.30-impact*.13));
+    camera.lookAt(x,1-down*.27,z);
+  }
+  function slapPhase(s) {
+    return s < 0 || s >= .34 ? -1 : s < .077 ? 0 : s < .255 ? 1 : 2;
   }
   function frame(dt, forward, turn, run, renderer) {
     t += dt;
@@ -533,8 +634,8 @@ export function createKrustRoom(spec, drunk, sfx) {
       vz = Math.cos(me.yaw);
     if (swing < .11 && swing + dt >= .11) contact(vx, vz);
     swing += dt;
-    const phase = swing < .077 ? 0 : swing < .255 ? 1 : swing < .34 ? 2 : -1;
-    const speed = forward * (run ? 4.8 : 2.6),
+    const phase = slapPhase(swing);
+    const speed = victim ? 0 : forward * (run ? 4.8 : 2.6),
       dx = speed * vx * dt,
       dz = speed * vz * dt;
     const x = me.x,
@@ -545,16 +646,20 @@ export function createKrustRoom(spec, drunk, sfx) {
     me.a.root.rotation.y = me.yaw;
     me.shadow.position.set(me.x, 0.008, me.z);
     me.a.foot(dt, (Math.hypot(me.x - x, me.z - z) / Math.max(0.001, dt)) * Math.sign(speed), null, 0, false, phase);
+    if (fight) scuffle(dt);
+    else follow(vx, vz, dt);
+    passing.position.x = 19 - ((t*5.2+3)%38);
+    passing.visible = camera.position.z < 4.5 && Math.abs(passing.position.x)<14;
+    const aspect = renderer.domElement.clientWidth / renderer.domElement.clientHeight;
+    if (camera.aspect !== aspect) {
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+    }
+    drunk.render(renderer, scene, camera);
+  }
+  function follow(vx, vz, dt) {
     for (const [i, p] of people.entries()) {
       p.a.foot(dt, 0);
-      if (p === victim) {
-        recoil += dt;
-        const tilt = Math.sin(PI * Math.min(1, recoil / .38));
-        p.a.root.rotation.y = Math.atan2(me.x-p.x, me.z-p.z);
-        p.a.root.rotation.x = -.23 * tilt;
-        p.a.root.rotation.z = .15 * tilt;
-        continue;
-      }
       p.a.root.rotation.y = p.yaw + Math.sin(t * 1.36 + i) * 0.135;
     }
     // Pull the boom in along its own axis at walls, never through the bar.
@@ -572,15 +677,11 @@ export function createKrustRoom(spec, drunk, sfx) {
     }
     camera.position.set(me.x - vx * boom, 1.63 + 0.24 * boom, me.z - vz * boom);
     camera.lookAt(me.x + vx * 1.27, 1.26, me.z + vz * 1.27);
-    const aspect = renderer.domElement.clientWidth / renderer.domElement.clientHeight;
-    if (camera.aspect !== aspect) {
-      camera.aspect = aspect;
-      camera.updateProjectionMatrix();
-    }
-    drunk.render(renderer, scene, camera);
   }
   return {
     frame, slap,
+    get hits() { return fight?.hits || 0; },
+    get knockedOut() { return fight && fight.t >= fight.end; },
     get atExit() { return Math.abs(me.x) < .92 && me.z > 3.96; },
     get ejected() { return !!victim; },
     get atBar() {
