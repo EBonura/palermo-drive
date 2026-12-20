@@ -2528,8 +2528,15 @@ export function createPedestrians(env) {
   //   setSolids([x, z, r, x, z, r...], key) more round obstacles of the same kind (the parked police car, the dancehall's stage and speakers), [] to take them away
   //   walkAt(x, z) -> the walkability mask's class there (0 blocked or not drawn yet, 1 paving, 2 carriageway or grass, 3 zebra)
   // Nobody of them can be knocked over: the lapa meets them like a bollard (collideDancers), stopped and pushed back, no flight, no noise.
-  function spawnDancer(v, x = 0, z = 0) { return spawnScripted(v, x, z, false, true); }
-  function dance(id, x, z, th, pose, lift, beat) { const c = scripted.get(id); if (!c) return; c.beat = beat; c.x = x; c.z = z; c.th = th; c.pose = pose; c.lift = lift; }
+  function spawnDancer(v, x = 0, z = 0, appearanceId) {
+    const id = spawnScripted(v, x, z, false, true);
+    if (id >= 0 && appearanceId != null) scripted.get(id).appearanceId = appearanceId;
+    return id;
+  }
+  function dance(id, x, z, th, pose, lift, beat, groovePhase) {
+    const c = scripted.get(id); if (!c) return;
+    c.groovePhase = groovePhase;
+    c.beat = beat; c.x = x; c.z = z; c.th = th; c.pose = pose; c.lift = lift; }
   let solids = []; const solidsBy = {};
   const setSolids = (list, key = 'dance') => { solidsBy[key] = list; solids = [].concat(...Object.values(solidsBy)); };   // key: whose they are (the dance of Piazza Bellini, the dancehall of Piazza Magione), so one does not take away the other's
   // the lapa against the dancers, the onlookers and the other solids (runs at 120 Hz with the crowd's): its body probes against a circle of 0.3 m, the same push as a solid prop's (src/props/props.js solid)
@@ -2777,7 +2784,7 @@ export function createPedestrians(env) {
         : Math.abs(tilt) > 1.4 && c.lift < .05 ? 'down' : Math.abs(tilt) > .35 ? 'air'
         : c.sit ? (c.crowd ? 'floor' : 'seated') : c.dancer && c.pose >= 0 ? 'dance' : running ? 'run' : walk ? 'walk'
         : c.pose === 5 || c.writer ? 'curse' : 'idle');
-      const phase = c.fight?.phase ?? c.recovery ?? c.beat ?? (walk ? c.ph : scriptClock * (running ? 2 : c.dancer ? 1.4 : .55) + (c.id || i) * .271);
+      const phase = c.fight?.phase ?? c.recovery ?? c.groovePhase ?? c.beat ?? (walk ? c.ph : scriptClock * (running ? 2 : c.dancer ? 1.4 : .55) + (c.id || i) * .271);
       const anchor = seated ? c.hipY + c.lift : motion === 'rider' ? y + .5 * c.size : y;
       if (c.beat != null || (motion==='idle' && (VARIANTS[c.v].id==='wanderer'||VARIANTS[c.v].id==='wanderer_tweed')))
         accessories.hold(x,anchor,z,c.th,c.size,VARIANTS[c.v].id,motion,phase);

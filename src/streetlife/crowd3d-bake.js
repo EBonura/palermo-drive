@@ -11,6 +11,7 @@ import { clean, params } from '../player/character/garage.js';
 import { build } from '../player/character/parts-original.js';
 import { motions } from '../player/character/rig.js';
 import { poseFight } from '../sciarra/fight-pose.js';
+import { dancePose } from './dance-groove.js';
 import { tumble } from './tumble.js';
 import { guideCorners, guidePose, fitWanderer, dressWanderer } from './wanderer-look.js';
 import { looks, paintRole, dyed, handProps, isWanderer } from './crowd3d-looks.js';
@@ -132,11 +133,7 @@ function setPose(mesh, tracks, pose, t, prop, index) {
     elbow.rotation.x = -1.12+.27*beat;
     other.rotation.z = .46;
   } else if (pose === 'dance') {
-    chest.rotation.set(.08,.34*beat,.21*sway);
-    head.rotation.set(-.12+.12*sway,-.2*beat,0);
-    arm.rotation.set(-1.6+.62*beat,0,-.61);
-    other.rotation.set(-1.6-.62*beat,0,.61);
-    elbow.rotation.x = otherElbow.rotation.x = -.85;
+    dancePose(bones,t,index);
   }
 }
 

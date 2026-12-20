@@ -1,3 +1,4 @@
+import { groove } from './dance-groove.js';
 import { HOUR_MS } from '../core/world-hour.js';
 import { stageFloor, STAGE_D, STAGE_W, STAGE_DEEP, STAGE_H, RAMP_F, RAMP_W, RAMP_L, DJ_GAP } from './stage-floor.js';
 // The Shakalab dancehall of Piazza Magione: every night (NIGHT_HOURS of src/core/night-hours.js, 19:00 to 04:00, window event 'pd-time' {hour}) the Palermo reggae and dancehall crew Shakalab play on a stage on the big lawn of the
@@ -247,8 +248,8 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY, hoo
     pts.length = Math.round(pts.length * keep); crowdAll = Math.round(CROWD_MAX * keep);
     for (const p of pts) {
       const [x, z] = at(frontF - p.d, p.r);
-      const v = pool[(rnd() * pool.length) | 0], id = pedestrians.spawnDancer(v,x,z); if (id < 0) break;
-      if (game.state === 'pause') pedestrians.dance(id,x,z,BR+p.face,0,0);
+      const v = pool[(rnd() * pool.length) | 0], id = pedestrians.spawnDancer(v,x,z,0x53000 + crowd.length); if (id < 0) break;
+      if (game.state === 'pause') pedestrians.dance(id,x,z,BR+p.face,-1,0);
       crowd.push({ id, x, z, d: p.d, r: p.r, mode: p.mode, rel: p.face, dancer: DANCE_CAST.includes(v), ph: rnd(), off: (rnd() * 4) | 0, ox: 0, oz: 0 });
     }
     const solids = [];
@@ -277,9 +278,23 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY, hoo
   let missing = false, el = null, ctx = null, gain = null, lp = null, ana = null, pan = null, lvl = 0, wantPlay = false, taken = false;
   const fwd = new THREE.Vector3();
   const mv = () => Number.isFinite(game.settings && game.settings.musicVolume) ? game.settings.musicVolume : 0.5;
+  function eveningSeconds() {
+    return ((game.time.hour + 24 - NIGHT_HOURS[0]) % 24) * (HOUR_MS / 1000);
+  }
   function open() {
     if (el || !SONG || missing) return;
     el = new Audio(); el.preload = 'auto'; el.loop = true; el.setAttribute('playsinline', ''); if (musicCross) el.crossOrigin = 'anonymous'; { const me = el; me.addEventListener('error', () => { if (el === me && me.getAttribute('src')) { missing = true; close(); } }); } el.src = musicUrl(SONG);
+    // Align once after starting or resuming, never seek in the render loop.
+    let alignOnStart = true;
+    el.addEventListener('play', () => { alignOnStart = true; });
+    el.addEventListener('playing', function align() {
+      if (!alignOnStart) return;
+      alignOnStart = false;
+      if (el !== this || !game.time?.shared || !Number.isFinite(el.duration) || !el.duration) return;
+      const target = eveningSeconds() % el.duration;
+      if (Math.abs(el.currentTime-target) < .18 || !el.seekable.length) return;
+      if (target <= el.seekable.end(el.seekable.length-1)) el.currentTime = target;
+    });
     try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); const src = ctx.createMediaElementSource(el); gain = ctx.createGain(); gain.gain.value = 0; lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; src.connect(lp); lp.connect(gain);
       ana = ctx.createAnalyser(); ana.fftSize = 256; ana.smoothingTimeConstant = 0.6; src.connect(ana);   // only read (the radio card's bars), never connected on: as the pubs do (src/streetlife/pubs.js, Krust and its Terrorage)
       if (ctx.createStereoPanner) { pan = ctx.createStereoPanner(); gain.connect(pan); pan.connect(ctx.destination); } else gain.connect(ctx.destination); } catch (e) { gain = null; lp = null; ana = null; pan = null; }
@@ -372,30 +387,22 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY, hoo
     if (!active || paused) return;
     say(dt);
     clock = el && !el.paused && el.readyState >= 2 ? el.currentTime : clock + dt;
-    const beat = Math.max(0, clock - BEAT0) * BPM / 60, bi = Math.floor(beat), bf = beat - bi, bar = Math.floor(bi / 4), hit = Math.max(0, 1 - bf * 2.2);   // hit: 1 on the beat, falling to 0 by half way to the next
+    // Shared evenings continue through midnight. Offline follows the local song.
+    const step = game.time?.shared ? eveningSeconds() : clock;
+    const music = game.time?.shared && el?.duration > 0 ? step % el.duration : step;
+    const beat = Math.max(0, music - BEAT0) * BPM / 60, bi = Math.floor(beat), bf = beat - bi, bar = Math.floor(bi / 4), hit = Math.max(0, 1 - bf * 2.2);   // hit: 1 on the beat, falling to 0 by half way to the next
     const drop = (bar % 8) === 7, toward = Math.atan2(-FX, -FZ), facing = Math.atan2(FX, FZ), wait = plug === 'wait';
     if (!wait && quality < 0.95 && cut <= 0 && Math.random() < (1 - quality) * dt * 0.35) cut = rand(0.5, 1.4); cut -= dt;   // the battered speakers cut out now and then
     const still = wait || cut > 0, jump = 0.35 + 0.65 * quality;
     lane(dt);
-    // the crowd: a bounce on every beat (higher on the drop, the last bar of eight), a step from foot to foot, hands in the air on the drop
     for (const c of crowd) {
-      const own = (bi + c.off) & 3, sway = Math.sin(clock * 1.3 + c.ph * 9) * 0.06;
-      let th = facing + c.rel, pose, lift;
-      if (still) { th += wait ? Math.sin(clock * 0.21 + c.ph * 9) * 0.9 : 0; pose = wait && c.mode === 'front' && (bar + c.off) % 3 === 0 && own < 2 ? 1 + own * 2 : 0; lift = 0; }   // waiting: standing about, looking round for the lapa, a few clapping for it
-      else if (c.mode === 'idle') { pose = drop && own === 0 ? 1 : 0; lift = drop ? 0.04 * hit : 0; }   // standing about, nodding along
-      else {
-        lift = (c.mode === 'front' ? 0.06 : 0.035) * hit + (drop ? 0.15 * hit : 0) * (c.mode === 'front' ? 1 : 0.6);
-        if (drop && c.dancer) pose = own < 2 ? 7 : 5;
-        else if (c.dancer && (bar + c.off) % 4 === 3 && own === 0) pose = 6;
-        else if (drop) pose = 1 + ((bi + c.off) & 3);
-        else pose = c.mode === 'group' && own === 3 ? 0 : 1 + ((bi + c.off) & 1) * 2;
-      }
-      pedestrians.dance(c.id, c.x + c.ox + sway, c.z + c.oz, th, pose, still ? 0 : lift * jump);
+      groove(c, beat, still, jump);
+      const own = (bi + c.off) & 3;
+      const th = facing + c.rel + (wait ? Math.sin(step * .21 + c.ph * 9) * .9 : 0);
+      // Keep the original atlas cells as a fallback while the rig warms up.
+      const pose = c.rest ? -1 : drop && c.dancer ? (own < 2 ? 7 : 5) : 1 + own;
+      pedestrians.dance(c.id, c.x + c.ox, c.z + c.oz, th, pose, c.lift, undefined, c.phase);
     }
-    // Keep physical positions the same for late arrivals even if local
-    // audio starts at another point in the song. Hands follow the music.
-    const step = game.time?.shared ? ((game.time.hour + 5) % 24) * (HOUR_MS / 1000) : clock;
-    // The front line leaves the ramp entrance open and jumps on the drop.
     crew.forEach((c, i) => {
       if (wait) { const [x, z] = at(STAGE_D - STAGE_DEEP / 2 + 0.9, c.home * 0.8); c.x = x; c.z = z; pedestrians.dance(c.id, x, z, toward + Math.sin(clock * 0.3 + c.ph) * 0.5, -1, STAGE_H); return; }
       const sway = Math.sin(step * 0.6 + c.ph) * 0.29, r = c.home + sway, f = STAGE_D - STAGE_DEEP / 2 + 1.05 + Math.sin(step * 0.37 + c.ph * 2) * 0.24, [x, z] = at(f, r); c.x = x; c.z = z;
