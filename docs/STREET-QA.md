@@ -1,5 +1,50 @@
 # Palermo Drive · Street playtest
 
+## Via Archirafi and Corso Tukory · two museum walks · 20 December · local
+
+**You can reach both museum doors on foot.** The local build passed 12 walks on each of three fresh runs. The next check is street consistency. Loading the same build twice produced different parking spaces on the same block. This also happens in the earlier build. Staging remains at `bdc24a2c` and production retains the 0.5.516 Mali experiment.
+
+| Place | What changed | Evidence and limits |
+| --- | --- | --- |
+| Museo di Zoologia Döderlein | A missing corner left the visible front behind its collision wall. Restored the corner, put a gap in the parked cars and added a step, green shutters and number 16. | [Via Archirafi](https://commons.wikimedia.org/wiki/File:Via_archirafi.jpg) · [University address](https://www.unipa.it/strutture/museozoologia/) · [Collection](https://www.musei.unipa.it/it/musei/museo-di-zoologia-p-doderlein). The door and heron sign are estimates. A clear picture of number 16 is still needed. |
+| Museo di Geologia Gemmellaro | Cleared the large bin and bags from the entrance. A red panel, projecting sign, metal grille and stone step mark the doorway. | [Entrance photo](https://www.palermofelicissima.it/2021/07/30/il-museo-gemmellaro-di-palermo-un-gioiello-da-tutelare-marcello-mussolin/). The upper windows follow the ground-floor spacing by eye. |
+
+The city review has ten pairs of game views under **Museums**. Both doors stay closed. The pictures cover the approaches, threshold, wider façade and roof at each site.
+
+<details>
+<summary>Walking checks, model cost and frame timing</summary>
+
+Local build `app.20bd74bb19.js` includes the three northern stations. The comparison uses the previous local build at `648b6866`. Use `node tools/tests/museum-approaches.mjs <build-directory>` to replay the walks. The earlier build failed the Gemmellaro step check.
+
+* Walk straight in and back at the centre and 80 cm to either side. The centre walk at Döderlein originally stopped 1.68 m from the visible door. The return from that doorway got stuck. All six approaches now stop 32.5 cm from the doors. All six returns reach 8.52 m. The measured rise is 20 cm at Döderlein and 22 cm at Gemmellaro.
+* The two buildings still use two meshes and one 384 × 512 texture each. Combined geometry went from 730 to 908 triangles. Both signs share the wall texture. There is no new frame loop or network message.
+* Landmark clearance, foot, peripheral landmarks, photo revisions and parking clearance passed. The walk index checked 1,288 registrations with zero errors. The catalogue includes 1,567 entries with 446 photo links. The local gallery decoded all 286 images at 390 and 1,280 pixels wide. The museum panel fits both widths.
+
+In throttled desktop Chrome the new Gemmellaro views ran at 59.7–60.0 FPS. Döderlein ran at 51.6–52.9 FPS with three frames over 50 ms. The earlier build varied from 45.4 to 53.6 FPS there. Another build was using the CPU, so these samples cannot establish a speed change.
+
+Desktop Chrome ran offline at 844 × 390, pixel ratio two, with 4× CPU throttling. Each fixed view ran for six seconds after warm-up in the order earlier, local, local, earlier. Traffic and streamed street objects can vary. Test the Döderlein view on a phone and repeat the benchmark with a quiet CPU.
+
+| Camera | Earlier FPS | Local FPS | Earlier p95 gap in ms | Local p95 gap in ms |
+| --- | --- | --- | --- | --- |
+| Döderlein entrance | 53.63 / 45.42 | 51.64 / 52.92 | 24.7 / 29.6 | 28.5 / 28.7 |
+| Gemmellaro entrance | 60.01 / 53.61 | 59.74 / 59.86 | 19.8 / 23.2 | 19.7 / 20.1 |
+| Along Corso Tukory | 59.78 / 44.84 | 59.89 / 60.03 | 20.1 / 27.6 | 20.1 / 20.5 |
+
+</details>
+
+<details>
+<summary>Open issue · fresh loads can generate different parking layouts</summary>
+
+Run `node tools/bench/street-replay.mjs <build-directory> 3`. The probe opens independent contexts with multiplayer and cloud saves off. It waits for the target tile to complete. It compares model and initial pose for fixed objects and the shared slot key and model for parked vehicles. Every run compares against the first load. The parking counters cover the page at capture time.
+
+* On the earlier build, tile `-1_1` varied between 318 and 322 parking slots. One load lost 22 keys and gained 26. The museum build reproduced the same discrepancy.
+* On tile `1_0`, two museum runs matched. The third lost 56 parking keys, gained 49 and changed three models in shared slots. Independent captures of the earlier build also showed this variation.
+* In a pair of earlier and new loads with the same surrounding layout, the collision grid differed by exactly one bin near Gemmellaro and one parked Panda at `201200:915,402`. The doorway exclusions run after choosing the objects and keep the rest of the random sequence intact.
+
+On both blocks the first observed difference in placement order was a bollard, before the parking changes. In a separate test, setting `PD_MASK_READBACK=1` asked Chrome to favour frequent reads on 1024 × 128 canvases. All three loads matched at each museum in that small sample. This is a lead for further testing. The game still uses its existing renderer. Compare asphalt masks, wall checks and existing obstacles near the first differing bollard. Check two simultaneous clients before relying on shared parking IDs. These offline results do not establish how often online players see different streets.
+
+</details>
+
 ## North Palermo · three station entrances · 20 December · local
 
 **Francia is open from the street.** The player can cross the forecourt and descend the steps. I checked three new approaches and repeated four earlier ones. All 34 walks and three roof checks passed. Staging still has bdc24a2c and production retains the 0.5.516 Mali experiment.
