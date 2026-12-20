@@ -1,5 +1,7 @@
 // Compare generated street collisions across independent page loads.
 // node tools/bench/street-replay.mjs dist-stg [runs] [x z]
+// PD_REPLAY_MODES=1 cycles through default, local surface masks and no workers.
+// PD_REPLAY_STRICT=1 fails on the first changed object or parking slot.
 // No multiplayer or analytics. Only the target tile's own completed job
 // contributes, so streamed neighbours can't inflate the totals at the edge.
 import {createRequire} from 'node:module';
@@ -9,13 +11,14 @@ import {startServer} from '../build/serve.mjs';
 import {CHROME} from '../build/browser.mjs';
 
 const [path='dist-stg',count='2',x,z]=process.argv.slice(2);
+const modes=process.env.PD_REPLAY_MODES==='1'?['','localmasks','workers=off']:[''];
 const runs=Number(count);
 assert.ok(Number.isInteger(runs) && runs>=2);
 const points=x===undefined?[[-143.661,760.519],[908.579,406.845]]:[[Number(x),Number(z)]];
 assert.ok(points.flat().every(Number.isFinite));
 const pp=createRequire(resolve('tools/build/package.json'))('puppeteer-core');
 
-async function sample(browser,port,x,z){
+async function sample(browser,port,x,z,mode=''){
   const context=await browser.createBrowserContext();
   try {
     const p=await context.newPage(),errors=[];
@@ -30,7 +33,7 @@ async function sample(browser,port,x,z){
     });
     p.on('pageerror',e=>errors.push(e.message));
     await p.setViewport({width:844,height:390,isMobile:true,hasTouch:true,deviceScaleFactor:2});
-    await p.goto('http://127.0.0.1:'+port+'/?play&debug&fixres&help=0&p2p=off&cloud=off&time=13&weather=clear&at='+[x,z,0].join(','));
+    await p.goto('http://127.0.0.1:'+port+'/?'+(mode?mode+'&':'')+'play&debug&fixres&help=0&p2p=off&cloud=off&time=13&weather=clear&at='+[x,z,0].join(','));
     const coords=[Math.floor(x/500),Math.floor(z/500)];
     const handle=await p.waitForFunction(([i,j])=>{
       if(!window.__props?.jobs)return false;
@@ -83,8 +86,14 @@ try {
   for(const [x,z] of points){
     const first=await sample(browser,port,x,z);
     for(let i=2;i<=runs;i++){
-      const next=await sample(browser,port,x,z);
-      console.log(JSON.stringify({x,z,run:i,...compare(first,next)}));
+      const mode=modes[(i-1)%modes.length];
+      const next=await sample(browser,port,x,z,mode);
+      const result=compare(first,next);
+      console.log(JSON.stringify({x,z,run:i,mode:mode||'default',...result}));
+      if(process.env.PD_REPLAY_STRICT==='1'){
+        assert.ok(first.order.length>0,'Empty collision tile');
+        assert.equal(result.firstChange,null,'Street changed on load '+i+' at '+x+','+z);
+      }
     }
   }
 }finally{server.close();await browser?.close()}

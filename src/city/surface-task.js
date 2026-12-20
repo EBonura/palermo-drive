@@ -65,15 +65,15 @@ export function paintLookups(job, paint) {
 }
 
 // Worker and page canvases can use different rasterisers, particularly
-// after repeated reads. Check both context modes with sloping edges and
+// after repeated reads. Check both band sizes with sloping edges and
 // holes, on separate canvases so the probe cannot change the game's cache.
 export function surfaceProbe() {
   const value = [];
-  for (const frequent of [true, false]) {
+  for (const physics of [true, false]) {
     const cv = document.createElement('canvas');
-    cv.width = frequent ? 1000 : 1024;
-    cv.height = frequent ? 50 : 128;
-    const g = cv.getContext('2d', frequent ? { willReadFrequently: true } : undefined);
+    cv.width = physics ? 1000 : 1024;
+    cv.height = physics ? 50 : 128;
+    const g = cv.getContext('2d', { willReadFrequently: true });
     for (let i = 0; i < 5; i++) {
       g.clearRect(0, 0, cv.width, cv.height);
       g.fillStyle = '#fff';

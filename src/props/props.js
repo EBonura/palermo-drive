@@ -4854,7 +4854,10 @@ function* generate(S, BUD) {
     const free = (x, z) => !inB(x, z) && !occHit(x, z, 0.55);
     // a pile or dump must leave the carriageway passable: on a pavement, or at least 3 m of street across from it
     const passable = (x, z, nx, nz) => raisedMask(x, z) || paving(x, z) || march(x, z, nx, nz, 5, (a, b) => !inB(a, b)) >= 3.1;
-    const lane = (x, z) => road(x, z) || raisedMask(x, z) || paving(x, z);
+    // A displaced bag can fall just across a tile seam. The live raised
+    // mask there depends on when the neighbour finished streaming. Keep
+    // the litter RNG on this tile's own road and pavement data.
+    const lane = (x, z) => road(x, z) || (inBounds(x, z) && raisedMask(x, z)) || paving(x, z);
     const wallSpot = (A, nx, nz, s, L, dx, dz, off) => { const x = A[0] + dx * s / L + nx * off, z = A[1] + dz * s / L + nz * off; return [x, z]; };
     // piles beside the real and procedural cassonetti
     for (const [x, z, nx, nz, tx, tz, over] of binSites) {

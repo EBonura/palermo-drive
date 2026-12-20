@@ -16,6 +16,20 @@ async function compare() {
   const support = await surfaceSupport();
   if (!support) throw Error('No surface worker support');
   const differences = [];
+  // Compare a cold canvas with the same canvas after repeated reads.
+  // Worker parity alone misses a page that switches rasterisers mid-tile.
+  for (const id of ['-1_1', '1_0', '0_0', '-6_-6']) {
+    const { streets: { asphalt } } = await (await fetch('/world/tiles/' + id + '.json')).json();
+    const [x, z] = id.split('_').map(i => i * 500);
+    const fresh = await import(location.origin + '/src/core/raster-bits.js?cold=' + id);
+    const draw = () => finish(fresh.rasterBits([asphalt], [x, z, x + 500, z + 500], 2));
+    const cold = draw(), repeat = draw();
+    let changed = 0;
+    for (let j = 0; j < cold.length; j++) {
+      for (let bits = cold[j] ^ repeat[j]; bits; bits &= bits - 1) changed++;
+    }
+    if (changed) differences.push([id, 'cold asphalt cells', changed]);
+  }
   for (const id of ['2_0', '0_-2', '-7_-20', '-6_-3', '-2_-4', '1_0', '0_0', '-6_-6']) {
     const { streets: st } = await (await fetch('/world/tiles/' + id + '.json')).json();
     const [x0, z0] = id.split('_').map(i => i * 500);
@@ -73,5 +87,5 @@ try {
   const run = process.argv.includes('--webkit') ? webkit : chrome;
   const report = await run('http://127.0.0.1:' + port + '/src/core/raster-bits.js');
   if (report.differences.length) throw Error('Mask byte differences ' + JSON.stringify(report));
-  console.log('Surface masks match across eight tiles. Worker placement masks enabled', report.paint);
+  console.log('Four cold asphalt masks repeat exactly. Surface masks match across eight tiles. Worker placement masks enabled', report.paint);
 } finally { server.close(); }
