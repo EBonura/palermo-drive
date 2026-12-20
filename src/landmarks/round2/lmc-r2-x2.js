@@ -473,12 +473,19 @@ function loPaint(g, w, h) {
     loArch(p, 0, 2.3, 5.6, '#4e4234');
     R(-2.15, 4.05, -1.4, 4.35, '#bca280'); R(1.4, 4.05, 2.15, 4.35, '#bca280'); R(-2.15, 7.5, 2.15, 7.9, '#b79e7c'); R(-2.15, 7.9, 2.15, 9.2, '#b29a78');
   });
-  region(g, loR.K, ({ R, circ, line, poly }) => {
+  region(g, loR.K, ({ R, circ, line, poly, X, Y }) => {
     R(-2.3, 0, 2.3, 3.1, '#b9a17c'); R(-2.3, 0, -1.65, 3.1, '#a58e6a'); R(1.65, 0, 2.3, 3.1, '#a58e6a');
     for (const s of [-1, 1]) { poly([[s * 0.85, 0.5], [s * 1.55, 0.45], [s * 1.45, 1.7], [s * 1.2, 2.35], [s * 0.95, 1.9]], '#cdb996'); circ(s * 1.18, 2.45, 0.17, '#cdb996'); }
-    circ(0, 1.55, 1.05, '#8a7556'); circ(0, 1.55, 0.9, '#cdb996'); circ(0, 1.55, 0.74, '#eef0ee');
-    for (let i = 0; i < 12; i++) { const a = i / 12 * 2 * PI; line(Math.cos(a) * 0.56, 1.55 + Math.sin(a) * 0.56, Math.cos(a) * 0.68, 1.55 + Math.sin(a) * 0.68, 0.05, '#2a2a2e'); }
-    line(0, 1.55, -0.3, 1.95, 0.07, '#1c1c22'); line(0, 1.55, 0.58, 1.68, 0.05, '#1c1c22');
+    circ(0, 1.55, 1.17, '#7c6753'); circ(0, 1.55, 1.03, '#e0d5b8'); circ(0, 1.55, .96, '#b8c3c4');
+    // The old clock face is faded. Keep its Roman numerals legible in
+    // the original atlas area without adding a separate dial texture.
+    g.fillStyle = '#3d3937'; g.font = 'bold 6px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    ['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'].forEach((n,i) => {
+      const a = i * PI / 6;
+      g.fillText(n, X(.77 * Math.sin(a)), Y(1.55 + .77 * Math.cos(a)));
+    });
+    line(0, 1.55, -.28, 1.95, .07, '#312f2a'); line(0, 1.55, .58, 1.68, .05, '#312f2a');
+    circ(0, 1.55, .075, '#554132');
   });
   streaks(g, w, h, 60, 5402, 0.13, 55, '70,52,32');
 }
@@ -504,10 +511,34 @@ function buildLolli() {
   for (const x of [-14.55, -8.55, -2.85, 2.85, 8.55, 14.55]) bx('flat', F, cx + x - 0.34, cx + x + 0.34, 8.0, 14.15, 0.05, 0.22, { c: '#c4ac87' });
   bx('flat', F, LO_C0 - 0.05, LO_C0 + 0.4, -0.3, 7.4, 0, 0.22, { c: '#8f775a' }); bx('flat', F, LO_C1 - 0.4, LO_C1 + 0.05, -0.3, 7.4, 0, 0.22, { c: '#8f775a' });
   hip(F, LO_C0 + 0.1, LO_C1 - 0.1, -12.9, -0.4, 14.55, 2.3, '#d7a276');
+  // Separate the recessed shutters from the lintels and projecting rails.
+  for (const u of [-11.4, -5.7, 0, 5.7, 11.4]) {
+    const x = cx + u;
+    bx('flat', F, x-1.48, x+1.48, 8.89, 9.07, .1, .47, { c:'#dac7a3' });
+    bx('flat', F, x-1.45, x+1.45, 12.83, 13, .06, .44, { c:'#d6c09a' });
+    for (const side of [-1,1]) {
+      bx('flat', F, x+side*1.03-.09, x+side*1.03+.09, 9.06, 12.83, .08, .24, { c:'#dbc7a0' });
+    }
+  }
+  extrude('flat', shapeOf([[cx-1.54,13],[cx,13.73],[cx+1.54,13]]), .34, {M:F, c:'#ddc7a1'});
+  extrude('flat', shapeOf([[cx-1.02,13.1],[cx,13.55],[cx+1.02,13.1]]), .02, {M:F, p:[0,0,.34], c:'#a48c6c'});
   // the clock in its frame over the middle
   bx('flat', F, cx - 2.3, cx + 2.3, 15.2, 18.3, -1.2, 0.02, { c: '#b9a17c' });
   quadR('x2Lolli', LO_CV, loR.K, F, cx - 2.3, cx + 2.3, 15.2, 18.3, 0.06);
-  bx('flat', F, cx - 2.6, cx + 2.6, 18.3, 18.65, -1.4, 0.35, { c: '#a99370' }); bx('flat', F, cx - 0.9, cx + 0.9, 18.65, 18.95, -0.5, 0.1, { c: '#b39c78' }); cone('flat', 0.45, 0.6, 6, { M: F, p: [cx, 18.95, -0.2], c: '#a99370', noao: true });
+  const ring = new THREE.Shape();
+  ring.absarc(0, 0, 1.17, 0, PI*2, false);
+  const opening = new THREE.Path();
+  opening.absarc(0, 0, .99, 0, PI*2, true);
+  ring.holes.push(opening);
+  extrude('flat', ring, .21, {M:F, p:[cx,16.75,.08], c:'#dac19b', cs:10});
+  for (const s of [-1,1]) {
+    const x = cx+s*1.87;
+    bx('flat', F, x-.22, x+.22, 15.2, 18.26, .03, .24, { c:'#c6aa81' });
+    bx('flat', F, x-.3, x+.3, 17.91, 18.24, .04, .35, { c:'#e1cba4' });
+  }
+  bx('flat', F, cx-2.6, cx+2.6, 18.3, 18.65, -1.4, .41, { c:'#c6ac87' });
+  extrude('flat', shapeOf([[cx-1.75,18.65],[cx-.47,19.02],[cx,19.41],
+    [cx+.47,19.02],[cx+1.75,18.65]]), .58, { M:F, p:[0,0,-.4], c:'#d0b389' });
   const o = end('Ex Stazione Lolli');
   o.userData.solids = [[LO.p, null, y0 + 9.2]];
   return o;

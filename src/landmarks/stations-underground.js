@@ -64,6 +64,20 @@ function artwork(key,name,style){
     }
     rect(0,128,256,4,'#302a2140');rect(0,179,256,9,'#4c4945');
     // Repeat the finishes on both faces of the existing access walls.
+    if(name==='Lolli'){
+      // Stone outer cheek, polished coping and staggered travertine joints.
+      rect(0,128,256,60,'#706e6e');
+      for(let row=0;row<4;row++)for(let i=0;i<6;i++){
+        const x=i*51-(row%2)*23;
+        rect(x,130+row*14,50,13,['#8c8986','#a29b92','#969290'][(i+row)%3]);
+      }
+      rect(0,129,256,3,'#e8e5de');
+    }
+    if(name==='Imperatore Federico'){
+      rect(0,128,256,60,'#e8e4d8');
+      for(let i=0;i<256;i+=4)rect(i,129,1,58,'#b5b2ac');
+      rect(0,179,256,9,'#696965');
+    }
     if(name==='Tommaso Natale'){
       rect(0,128,256,59,'#eccb7d');
       for(const y of [129,137,178])rect(0,y,256,4,'#db9275');
@@ -77,7 +91,7 @@ function artwork(key,name,style){
       rect(0,128,256,55,'#dad1bd');
       for(let x=2;x<256;x+=5)rect(x,129,2,53,'#928a76');
     }
-    if(name==='Capaci'||name==='Libertà'||name==='Lolli'){
+    if(name==='Capaci'||name==='Libertà'){
       rect(0,129,256,8,'#525359');
       for(let x=7;x<256;x+=42)rect(x,130,28,4,'#fff9db');
     }
@@ -125,20 +139,44 @@ function entrance(name,x,z,angle,style){
     const b=(a,h,t,w,d,l,c,rx=0)=>box('flat',w,d,l,{M,p:[a,h-d/2,t],c,rx});
     const tile=(u,v,w,h)=>({uvk:[w/256,h/256],uvo:[u/256,1-(v+h)/256]});
     const open=style==='open', round=style==='round', brick=style==='brick';
+    const lolli=name==='Lolli', metro=name==='Imperatore Federico', fiera=name==='Fiera';
+    const stepped=lolli||metro||fiera;
     const wall=round?'#e6cb91':brick?'#ab765a':'#ccc9be';
-    b(0,-.21,0,4,.79,5.7,brick?'#aa7257':'#99968e');
-    b(0,.19,2.52,2.12,.04,.35,'#ebbf44');
-    panel(key,2.12,.35,{M,p:[0,.214,2.695],rx:-PI/2,...tile(196,194,58,10)});
-    // Falling treads darken under the landing. The ground stays intact.
-    panel(key,2.08,4.2,{M,p:[0,.21,2.28],rx:-PI/2,...tile(161,49,94,78)});
+    // Keep the street intact. The first two risers lead to the tactile
+    // landing. The visible flight drops back into the slab, above terrain.
+    if(stepped){
+      b(0,-.13,0,4,.5,5.7,'#99968e');
+      b(0,.17,2.56,2.1,.12,.57,'#c9c7c1');
+      b(0,.29,2.08,2.1,.24,.48,'#ddd9cb');
+      // The slab and cheeks hide the underside and ends of each step.
+      const stone=['#d8d3c9','#c2bdb3','#a9a59e','#888785','#696b70','#515459','#41444b','#30333a'];
+      for(let i=0;i<stone.length;i++){
+        const top=.39-i*.037, front=1.84-i*.47;
+        panel('flat',2.1,.47,{M,p:[0,top,front],rx:-PI/2,c:stone[i]});
+        panel('flat',2.1,.037,{M,p:[0,top-.037,front-.47],ry:PI,c:stone[i]});
+      }
+      panel(key,2.08,.32,{M,p:[0,.414,2.26],rx:-PI/2,...tile(196,194,58,10)});
+    }else{
+      b(0,-.21,0,4,.79,5.7,brick?'#aa7257':'#99968e');
+      b(0,.19,2.52,2.12,.04,.35,'#ebbf44');
+      panel(key,2.12,.35,{M,p:[0,.214,2.695],rx:-PI/2,...tile(196,194,58,10)});
+      // Falling treads darken under the landing. The ground stays intact.
+      panel(key,2.08,4.2,{M,p:[0,.21,2.28],rx:-PI/2,...tile(161,49,94,78)});
+    }
     b(0,.73,-2.08,2.56,1.13,.24,wall);
     for(const s of [-1,1]){
       b(s*1.18,.73,.15,.27,1.15,4.7,wall);
       panel(key,4.68,1.11,{M,p:[s*1.321,.19,.15],ry:s*PI/2,...tile(1,129,254,58)});
-      panel(key,4.68,1.11,{M,p:[s*1.039,.19,.15],ry:-s*PI/2,...tile(1,129,254,58)});
+      if(lolli)b(s*1.037,.737,.15,.022,1.12,4.68,white);
+      else panel(key,4.68,1.11,{M,p:[s*1.039,.19,.15],ry:-s*PI/2,...tile(1,129,254,58)});
       b(s*1.18,1.34,.15,.32,.085,4.71,white);
-      b(s*.975,.9,.66,.066,.07,3.25,rail,-.23);
-      for(const t of [-.7,1.8])b(s*.98,.58,t,.055,.92,.055,rail);
+      if(stepped){
+        for(const h of [1.07,.74])b(s*.96,h,.23,.058,.058,4.18,rail,-.079);
+        for(const t of [-1.64,.22,2.14])b(s*.96,.65+.079*t,t,.055,.84,.055,rail);
+      }else{
+        b(s*.975,.9,.66,.066,.07,3.25,rail,-.23);
+        for(const t of [-.7,1.8])b(s*.98,.58,t,.055,.92,.055,rail);
+      }
       b(s*1.42,1.56,2.31,.13,3.14,.14,steel);
       if(!open&&!round){
         for(const t of [-2.33,-.12])b(s*1.42,1.55,t,.13,3.1,.14,steel);
@@ -162,9 +200,26 @@ function entrance(name,x,z,angle,style){
       if(style==='glass')panel(key,3.39,5.43,{M,p:[0,3.27,2.715],rx:-PI/2,...tile(1,194,189,60)});
       for(let j=-2;j<=2;j++)b(0,3.28,j*1.23,3.46,.085,.09,steel);
     }
-    if(name==='Imperatore Federico'||name==='Giachery'){
+    if(metro){
+      // Shallow ribbed entrance hall inside the surveyed pavement width.
+      b(0,3.31,.09,4.24,.21,5.35,white);
+      for(const s of [-1,1]){
+        b(s*1.99,1.69,-.14,.17,3.08,4.88,wall);
+        panel(key,4.86,3.06,{M,p:[s*2.082,.17,-.14],ry:s*PI/2,...tile(1,129,254,58)});
+        b(s*1.79,1.68,2.29,.62,3.05,.37,white);
+        b(s*1.36,1.41,2.24,.11,2.58,.13,'#2c3036');
+        b(s*1.79,2,2.485,.52,.55,.02,'#b1232b');
+        for(const dir of [-1,1]){
+          b(s*1.79+dir*.165,2,2.51,.063,.38,.02,white);
+          box('flat',.068,.22,.02,{M,p:[s*1.79,1.97,2.51],rz:-dir*.74,c:white});
+        }
+      }
+      b(0,3.2,2.61,4.23,.51,.35,white);
+      panel(key,4.22,.49,{M,p:[0,2.96,2.79],...tile(1,129,254,15)});
+      b(0,1.74,-2.2,3.86,2.94,.14,'#45433e');
+    }else if(name==='Giachery'){
       // Pale slab with two red metro marks flanking the opening.
-      b(0,3.22,2.32,4.25,.28,.68,name==='Giachery'?steel:white);
+      b(0,3.22,2.32,4.25,.28,.68,steel);
       for(const side of [-1,1]){
         const u=side*1.8;
         b(u,1.6,2.31,.59,3,.37,white);
@@ -182,6 +237,11 @@ function entrance(name,x,z,angle,style){
       for(const side of [-1,1]){
         b(side*1.65,3.16,0,.25,.28,5.59,name==='Guadagna'?white:rail);
         b(side*1.42,2.65,1.93,.09,1.02,.10,steel,.78);
+        if(fiera){
+          // Board faces the pavement so it is readable from either approach.
+          b(side*1.58,2.63,0,.10,.52,2.85,blue);
+          panel(key,2.79,.49,{M,p:[side*1.64,2.385,0],ry:side*PI/2,...tile(1,1,254,46)});
+        }
       }
     }
     if(name==='Porto'){
@@ -190,8 +250,11 @@ function entrance(name,x,z,angle,style){
         b(side*1.34,2.99,.15,.12,.08,4.68,white);
       }
     }
-    b(0,2.77,2.32,3.25,.62,.14,blue);
-    for(const s of [-1,1])panel(key,3.22,.60,{M,p:[0,2.47,2.32+s*.08],ry:s<0?PI:0,...tile(1,1,254,46)});
+    const signZ=metro?2.51:fiera?2.57:2.32;
+    b(0,2.77,signZ,metro?2.97:3.25,.62,.14,blue);
+    for(const s of [-1,1])panel(key,metro?2.94:3.22,.60,{M,p:[0,2.47,signZ+s*.08],ry:s<0?PI:0,...tile(1,1,254,46)});
+    // At Federico the two side fixtures would sit inside the hall walls.
+    if(metro)return end('Stazione '+name);
     b(-1.69,1.02,1.69,.57,1.72,.56,steel);
     panel(key,.55,.97,{M,p:[-1.69,.86,1.981],...tile(1,49,78,78)});
     b(1.68,1.49,1.75,.57,.98,.13,blue);

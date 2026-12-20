@@ -1,5 +1,28 @@
 # Palermo Drive · Street playtest
 
+## Station entrances · 20 December · 19:40 GMT
+
+**Local only** · Four sites changed, 15 walking checks passed, ten camera angles compared. Staging stays on the Krust build. Production stays on the 0.5.516 Mali experiment.
+
+| Place | What changed | What remains |
+| --- | --- | --- |
+| Fiera | Signs face both approaches. Overhead wires clear the entrance. | Find a street photo to verify the exterior. |
+| Lolli | Shallow stone steps, a tactile strip and two rails on each side | The visible steps end at the wall. |
+| Imperatore Federico | An enclosed cream entrance with a ribbed fascia and red M signs | The game fits a single entrance into the existing pavement footprint. |
+| Former Lolli station | Roman clock face, stone trim and raised window pediments | The clock is decorative and the entrance stays closed. |
+
+**Next** · Check these views on a phone. Continue the school photo review across the remaining districts.
+
+<details><summary>References, walking tests and rendering cost</summary>
+
+- The [modern Lolli entrance](https://commons.wikimedia.org/wiki/File:Palermo_Lolli_%282016%29_train_station.07.jpg) guided the lining and side walls. The [2025 view](https://commons.wikimedia.org/wiki/File:Stazione_Palermo_Lolli_%281891-1974%29,_19_Aprile_2025_-_01.jpg) and [older façade](https://commons.wikimedia.org/wiki/File:Stazione_di_Palermo_Lolli.jpg) informed the historic building.
+- The [Imperatore Federico photograph](https://www.metroitalia.info/img/stop/stazione-imperatore-federico-palermo.jpg) shows the enclosed hall. The [Fiera reference](https://www.metroitalia.info/img/stop/stazione-di-fiera-palermo.jpg) shows the platform only. The side signs are a gameplay choice.
+- The [walking suite](../tools/tests/station-approaches.mjs) checked entry, return and both sides at each modern entrance, then three stops along the former Lolli façade. The maximum rise on each approach was 41–43 cm. Landmark clearance passed. The walking scan processed 1,288 registrations with no errors.
+- Fiera grew from 464 to 582 triangles, Imperatore Federico from 380 to 532, Lolli from 248 to 358 and the old station from 336 to 792. All four together still use nine meshes. Street cables check terrain, sag and roof clearance during generation. No new multiplayer data.
+- At Fiera, four six-second runs in desktop Chrome at 844 × 390, DPR 2 and 4× CPU slowdown held about 60 FPS. The order was earlier, local, local, earlier. The 95th percentile frame gaps were 19.0, 19.0, 19.4 and 19.2 ms. No gap exceeded 50 ms. Average render time reached 10.0 ms on the second local run, above the earlier 7.9–8.4 ms. A phone check is still needed.
+
+</details>
+
 ## Historic gates · 20 December · 19:14 GMT
 
 **Local review** · Checked and changed all nine gate fronts. The gallery now has 35 paired views. Staging remains on the Krust build and production stays on the 0.5.516 Mali trial.

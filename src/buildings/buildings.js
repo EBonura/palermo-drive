@@ -1384,10 +1384,27 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
           let far = 0;
           for (let d = 5; d <= 56; d += d < 32 ? 1 : 2) { if (inBuilding(px + nx * d, pz + nz * d, B.self)) { far = d; break; } }
           if (!far || (far > 32 && hh(px * 1.9, pz * 0.3) > 0.6)) continue;   // the wide avenues (Notarbartolo, Lazio) are crossed less often
-          const y0 = Math.min(yTop - 1, yg + 2.5 + 3.5 * hh(px, pz)), y1 = y0 - 0.6 + 1.2 * hh(pz, px), skew = (hh(px + 3, pz) - 0.5) * 4;
-          if (y0 < yg + 1.5) continue;
-          CL.cable(dc.r, px + nx * 0.05, y0, pz + nz * 0.05, px + nx * (far - 0.05) + ux * skew, y1, pz + nz * (far - 0.05) + uz * skew, 0.25 + far * 0.03, Math.max(4, Math.round(far / 3)), 0.045 + far * 0.0008);   // the long spans are the heavy cables (and stay visible)
-          if (hh(px, pz + 9) < 0.4) CL.cable(dc.r, px + nx * 0.05 + ux * 0.4, y0 - 0.3, pz + nz * 0.05 + uz * 0.4, px + nx * (far - 0.05) + ux * (skew + 1.5), y1 + 0.4, pz + nz * (far - 0.05) + uz * (skew + 1.5), 0.4 + far * 0.03, Math.max(4, Math.round(far / 3)));
+          const skew = (hh(px + 3, pz) - .5) * 4;
+          const tx = px + nx * (far - .05) + ux * skew, tz = pz + nz * (far - .05) + uz * skew;
+          // The low strand used to cross the Fiera sign at head height.
+          // Keep the sagging pair above bus roofs, including uphill spans.
+          const high = Math.max(groundY(px,pz), groundY(tx,tz), groundY((px+tx)/2,(pz+tz)/2));
+          const minimum = high + 4.2 + .4 + far * .03;
+          const dy = -.6 + 1.2 * hh(pz,px);
+          const y0 = Math.max(minimum + .3, minimum - dy, Math.min(yTop - 1, yg + 2.5 + 3.5 * hh(px,pz)));
+          if (y0 > yTop - .5) continue;
+          const y1 = y0 + dy;
+          // At a corner the skewed anchor can miss the opposite wall entirely.
+          // Probe just inside the facade and use the same roof as the party walls.
+          const anchor = topOf(tx + nx * .05, tz + nz * .05);
+          if (!anchor || y1 > anchor.top - .25) continue;
+          CL.cable(dc.r, px + nx * 0.05, y0, pz + nz * 0.05, tx, y1, tz, 0.25 + far * 0.03, Math.max(4, Math.round(far / 3)), 0.045 + far * 0.0008);   // the long spans are the heavy cables (and stay visible)
+          if (hh(px, pz + 9) < 0.4) {
+            const tx2 = tx + ux * 1.5, tz2 = tz + uz * 1.5;
+            const anchor2 = topOf(tx2 + nx * .05, tz2 + nz * .05);
+            if (anchor2 && y1 + .4 <= anchor2.top - .25)
+              CL.cable(dc.r, px + nx * 0.05 + ux * 0.4, y0 - 0.3, pz + nz * 0.05 + uz * 0.4, tx2, y1 + 0.4, tz2, 0.4 + far * 0.03, Math.max(4, Math.round(far / 3)));
+          }
         }
       }
       // projecting cornice at the roof line (an old-town front: one piece per house, each as deep as its own house)
