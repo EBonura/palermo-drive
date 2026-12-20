@@ -1,3 +1,4 @@
+import {glassSeconds} from '../streetlife/drink-clock.js';
 import { ITEMS, unitPrice } from './items.js';
 
 // Money and stock live in one garage save. Wall time keeps ice melting across reloads.
@@ -82,7 +83,7 @@ export function createSpisa({wallet, consumed, drunk, car, maxLife = () => 40, n
   function status() {
     const t=now(), remaining=end=>Math.max(0,Math.ceil((end-t)/1000));
     expire(t);
-    return {panza:t<until ? ITEMS[meal]?.panza || 0 : 0,
+    return {glassLeft:glassSeconds(drunk.units),panza:t<until ? ITEMS[meal]?.panza || 0 : 0,
       seconds:remaining(until),slow:remaining(slow),loan:remaining(loan),melt:remaining(ice[0]?.until||0)};
   }
   function startFight() {

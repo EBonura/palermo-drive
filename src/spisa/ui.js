@@ -1,3 +1,4 @@
+import { SECONDS_PER_GLASS } from '../streetlife/drink-clock.js';
 import { previewItem } from './item-pose.js';
 import { attachStrip } from './strip.js';
 import { menuStep } from '../ui/menu-feedback.js';
@@ -63,12 +64,19 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
   const find = sel => panel.querySelector(sel);
   const lines = () => panel.querySelectorAll('[data-row]');
   const total = () => list.reduce((sum,id)=> sum + (cart[id] || 0)*unitPrice(id,vendor),0);
+  let arc, countdown, lastSecond;
+  function updateGlass(left) {
+    if (!arc) return;
+    arc.setAttribute('stroke-dashoffset', (100*(1-left/SECONDS_PER_GLASS)).toFixed(1));
+    const next=Math.ceil(left);
+    if (next!==lastSecond) { countdown.textContent=clock(next); lastSecond=next; }
+  }
   function refreshStatus() {
-    const {panza,seconds,slow,loan,melt} = spisa.status();
+    const {panza,seconds,slow,loan,melt,glassLeft} = spisa.status();
     const {current,max}=spisa.life();
     const drinks = spisa.glasses();
     const key = [current,max,panza,Math.ceil(seconds),Math.ceil(slow),drinks,Math.ceil(loan),Math.ceil(melt)].join('/');
-    if (key === lastStatus) return;
+    if (key === lastStatus) { if (drinks) updateGlass(glassLeft); return; }
     lastStatus = key;
     trigger.setAttribute('aria-label',title());
     trigger.title = title()+' (I)';
@@ -79,11 +87,20 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
     life.style.setProperty('--life', current / max);
     const chips = [];
     if (panza>0 && seconds>0) chips.push(T('Panza china','Full belly')+' <b>+'+panza+'</b> '+clock(seconds));
-    if (drinks>0) chips.push(T('Bicchieri','Drinks')+' <em aria-label="'+drinks+'/6">'+'<i></i>'.repeat(drinks)+'<u></u>'.repeat(Math.max(0,6-drinks))+'</em>');
+    if (drinks>0) {
+      const ring='<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle class="sp-wear" cx="12" cy="12" r="10" pathLength="100" stroke-dasharray="100" transform="rotate(-90 12 12)"/></svg>';
+      chips.push(T('Bicchieri','Drinks')+' <em role="img" aria-label="'+drinks+'/6">'+
+        '<i></i>'.repeat(drinks-1)+'<i class="sp-next">'+ring+'</i>'+'<u></u>'.repeat(Math.max(0,6-drinks))+'</em> <time></time>');
+    }
     if (slow>0) chips.push(T('Vilocità','Speed')+' <b>−10%</b> '+clock(slow));
     if (loan>0) chips.push('Pietro · '+clock(loan));
     if (melt>0) chips.push('Ascarettu · '+clock(melt));
     timers.innerHTML = chips.map(c=>'<div>'+c+'</div>').join('');
+    // Use the existing 4 Hz status poll. Only the active glass changes.
+    if (drinks) {
+      arc=timers.querySelector('.sp-wear'); countdown=timers.querySelector('time'); lastSecond=0;
+      updateGlass(glassLeft);
+    } else arc=countdown=null;
   }
   let drinking, previewId, paired = false;
   function update(v,visible,drink=false,preview=null,drinkId=null) {

@@ -2,7 +2,7 @@
 // a couple of euros from the Garage wallet (src/garage/garage.js debit; the rave is free once the speakers are in, because the lapa brought them, and a pub is free for the rest of the night
 // after its errand is brought home, as its thanks promise). Each drink stacks, and the screen goes: a slow roll and sway of the camera, and (the part that makes it unmistakable) a screen-space
 // shader pass: the whole picture ripples and swims, breathes in and out, blurs in pulses every few seconds and, from three drinks, sees double. It is plain from the first drink and properly
-// silly at six. It wears off over a few minutes of play, is cleared when the game goes back to the menu and is never saved. The wobble is the picture only: steering and physics are untouched,
+// silly at six. It loses one glass every 30 seconds of play, is cleared when the game goes back to the menu and is never saved. The wobble is the picture only: steering and physics are untouched,
 // and the camera is changed just for the render and put back straight after (render below, called from src/main.js), so no other module ever sees it.
 // Sober play costs exactly nothing: until the first drink there is no extra texture and no extra draw, the scene goes to the canvas as ever; while drunk the scene still goes to the canvas as ever,
 // is copied to a texture the size of the drawing buffer, and one full-screen triangle with the shader draws it back. Never draw the scene to a render target here: three.js builds another version of
@@ -13,6 +13,7 @@
 //   Test links: ?debug puts it on window.game.drunk (setUnits(n) stacks n drinks at once). Reduced motion (prefers-reduced-motion) keeps a much gentler version: a slow soft blur and a slight, slow roll,
 //   with no rippling, no zoom, no sway and no double vision.
 import * as THREE from 'three';
+import { wearOff } from './drink-clock.js';
 import { garage } from '../garage/garage.js';
 import { zone } from '../ui/hud.js';
 import { nightEventsNow, pubServing } from '../core/night-hours.js';
@@ -21,7 +22,6 @@ import { pubPour } from '../spisa/pub-pour.js';
 const RAVE_PRICE = 2;
 const COOL = 1.4;           // seconds before the next drink can be asked for
 const MAX = 6;              // drinks that can be stacked; the sixth and you pass out (src/player/vehicle-events.js)
-const WEAR = 75;            // seconds of play for one drink to wear off (a stack of three takes a bit under four minutes)
 // Where a pub pours: near its door (a little more than the 7 m of the 'pd-pub-stop' event of src/streetlife/pubs.js) or near the road point that its errand ends at (src/streetlife/pub-routes.js).
 // Some doors sit in pedestrian piazzas with buildings between them and the road, so the lapa gets only so close (measured by driving at each door from eight sides): they have a wider reach.
 const DOOR_R = 9, ROAD_R = 12, REACH = { taverna: 14, magione: 16, monkey: 16 };
@@ -183,7 +183,11 @@ export function createDrunk({ game, car, camera, missions }) {
   addEventListener('pd-woke-sober', () => { units = 0; shown = 0; count = 0; });   // passed out: the wake-up is sober (src/player/vehicle-events.js)
 
   // ------------------------------------------------------------------ per frame
-  function update(dt) {
+  let resumed = false;
+  document.addEventListener('visibilitychange', () => { resumed = true; });
+  function update(dt, elapsed=dt) {
+    if (resumed || document.hidden) elapsed=0;
+    resumed=false;
     if (game.state === 'title') { if (units || shown || visible || Object.keys(perks).length) reset(); }
     const play = game.state === 'play';
     const dark = nightEventsNow(game);
@@ -193,11 +197,13 @@ export function createDrunk({ game, car, camera, missions }) {
     if (er && er.phase === 'done' && er.pay > 0 && !paid.has(er)) { paid.add(er); const n = FREE_ROUND[er.venue.def.id]; if (n) perks[er.venue.def.id] = { night: nightNo, left: n }; }
     if (play) {
       clock += dt; cool = Math.max(0, cool - dt);
-      if (units > 0) { units = Math.max(0, units - dt / WEAR); if (units === 0) { toast(pick(GONE), pick(GONE_SUB)); count = 0; dispatchEvent(new Event('pd-sober')); } }
+      if (units > 0) { units = wearOff(units,elapsed); if (units === 0) { toast(pick(GONE), pick(GONE_SUB)); count = 0; dispatchEvent(new Event('pd-sober')); } }
     }
     // the picture follows the stack gently, so a drink swells in over a couple of seconds and a wearing-off drifts away
     shown += (Math.min(1, Math.pow(units / MAX, 0.7)) - shown) * Math.min(1, dt * 0.9);
-    if (shown < 0.001 && units === 0) shown = 0;
+    // No wobble tail after the final glass or a coffee. Taper the last
+    // three seconds of distortion too, including the shader's base ripple.
+    shown=Math.min(shown,units*1.5);
     // the button
     spot = play ? findSpot() : null;
     const v = spot ? Math.hypot(car.vx, car.vz) : 1e9;
@@ -269,7 +275,7 @@ export function createDrunk({ game, car, camera, missions }) {
     }
     idleAt = 0;
     // a floor under the first drink so it reads at once, then the stack takes it to full
-    const k = shown, lvl = 0.5 + 0.5 * k, t = clock * (calm ? 0.6 : 1);
+    const k = shown, fade = smooth(0, .1, units), lvl = (.5 + .5*k)*fade, t = clock * (calm ? 0.6 : 1);
     apply(k);
     renderer.getDrawingBufferSize(sz);
     if (!post) post = makePost(sz.x, sz.y);
@@ -281,7 +287,7 @@ export function createDrunk({ game, car, camera, missions }) {
     if (calm) { u.uWave.value = 0; u.uGhost.value = 0; u.uBlur.value = pulse * 0.0035 * lvl; u.uVig.value = 0; }
     else {
       u.uWave.value = lvl;
-      u.uBlur.value = pulse * (0.004 + 0.014 * k) + 0.0012 * k;
+      u.uBlur.value = pulse * (0.004 * fade + 0.014 * k) + 0.0012 * k;
       u.uGhost.value = smooth(0.4, 0.75, k) * (0.45 + 0.55 * smooth(-0.2, 0.7, Math.sin(t * 0.37 + 2))) * (0.004 + 0.018 * k);   // double vision from about three drinks, coming and going
       u.uVig.value = 0.5 * k * k * (0.5 + 0.5 * pulse);
     }
@@ -294,5 +300,5 @@ export function createDrunk({ game, car, camera, missions }) {
     probe?.post(start);
   }
 
-  return { update, render, warm, reset, drink, gift, setUnits(n) { units = Math.max(0, Math.min(MAX, n)); }, get price() { return spot?.free ? 0 : spot?.price ?? RAVE_PRICE; }, max: MAX, get full() { return units > MAX - 1 + 0.001; }, get units() { return units; }, get post() { return !!post; }, get level() { return shown; }, get spot() { return spot; }, get visible() { return visible; }, get cool() { return cool; } };
+  return { update, render, warm, reset, drink, gift, setUnits(n) { units = Math.max(0, Math.min(MAX, n)); if (!units) shown=count=0; }, get price() { return spot?.free ? 0 : spot?.price ?? RAVE_PRICE; }, max: MAX, get full() { return units > MAX - 1 + 0.001; }, get units() { return units; }, get post() { return !!post; }, get level() { return shown; }, get spot() { return spot; }, get visible() { return visible; }, get cool() { return cool; } };
 }

@@ -18,9 +18,13 @@
 #sp-timers { position:absolute; left:0; top:calc(100% + 6px); font:700 clamp(12px,calc(var(--S)*.35),17px)/1 var(--pd-cond); font-variant-numeric:tabular-nums; pointer-events:none }
 #sp-timers div { background:var(--capsule); padding:.3em .65em; border-radius:50px; width:max-content; margin:0 0 3px; text-transform:uppercase }
 #sp-timers b { color:#ffd36a }
-#sp-timers em { display:inline-flex; gap:2px; vertical-align:middle }
+#sp-timers em { display:inline-flex; align-items:center; gap:.25em; vertical-align:middle; margin-inline:.3em; height:1.6em }
 #sp-timers em :is(i,u) { width:.45em; height:.72em; border:1px solid white; border-top:0; border-radius:0 0 3px 3px }
 #sp-timers em i { background:#ffd36a; border-color:#ffd36a }
+#sp-timers .sp-next { position:relative; margin-inline:.52em }
+#sp-timers .sp-next svg { position:absolute; width:1.65em; height:1.65em; left:50%; top:50%; transform:translate(-50%,-50%); fill:none; stroke:#ffffff40; stroke-width:2.5 }
+#sp-timers .sp-wear { stroke:#6af1d0; stroke-linecap:round }
+#sp-timers time { color:#6af1d0; font-variant-numeric:tabular-nums }
 #sp-vendor { gap:8px; min-height:46px; padding:4px 9px 4px 6px; border:1px solid #ffd66899;
   background:#241c25f5; font-size:clamp(15px,3.8vh,21px) }
 #sp-stop .spisa-art { flex:none; width:2.25em; aspect-ratio:1; background-image:var(--spisa-sheet) }
