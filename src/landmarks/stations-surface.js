@@ -1,5 +1,6 @@
 // Surface stops. The platforms follow the survey. Shelter lengths and
 // furnishings are interpretations of local details, not measured positions.
+// Roccella (green fascia, rear screens, exit panels) https://www.metroitalia.info/img/stop/stazione-palermo-roccella.jpg
 // Cardillo (short shelters and railings) https://www.metroitalia.info/img/stop/stazione-palermo-cardillo.jpg
 // La Malfa (metal canopy) https://www.palermoweb.com/metropa/METRO5.jpg
 // Maredolce (blue station board) https://assets.gds.it/2024/09/Maredolce-970x485.jpg
@@ -12,8 +13,8 @@ const stops = {
   'Palermo Brancaccio': [4,'#676e70','#426372',false],
   'Palermo Cardillo': [2,'#547069','#2b696f',true],
   'Palermo La Malfa': [5,'#5f7580','#647984',true],
-  'Palermo Maredolce': [3,'#45605b','#6d8082',false],
-  'Palermo Roccella': [3,'#325e4d','#355d51',false],
+  'Palermo Maredolce': [6,'#465660','#7d9098',false],
+  'Palermo Roccella': [6,'#238461','#52686a',false],
   'Palermo Sferracavallo': [3,'#537e88','#286c78',true],
   'Isola delle Femmine': [4,'#63685b','#78533b',false],
 };
@@ -22,7 +23,7 @@ function materials(key,name){
   initShared();
   defMat(deck,128,128,[3,3],(g,w,h)=>{
     for(let i=0;i<8;i++) for(let j=0;j<8;j++){
-      g.fillStyle=['#bdbbb1','#c0beb4','#b5b5ad','#b9b8b0'][(i*7+j*13+i*j)%4];
+      g.fillStyle=['#a39c8f','#9e9b91','#9c998e','#a4a093'][(i*7+j*13+i*j)%4];
       g.fillRect(i*16,j*16,16,16);
       g.fillStyle='#59575055';g.fillRect(i*16,j*16,16,1);g.fillRect(i*16,j*16,1,16);
     }
@@ -38,13 +39,17 @@ function materials(key,name){
       g.restore();
     }
   });
-  // Half a sheet for the long sign, two numbered boards and a case below.
+  // Keep all the platform graphics in the original 512 × 192 sheet.
+  // Long approach board at top left, hanging name at top right.
   defMat(key,512,192,[1,1],g=>{
-    g.fillStyle='#103862';g.fillRect(0,0,512,192);
-    g.textAlign='center';g.fillStyle='#fff';g.font='bold 50px sans-serif';
-    g.fillText(name,256,67,484);
+    g.fillStyle='#102658';g.fillRect(0,0,512,192);
+    g.textAlign='center';g.fillStyle='#fff';g.font='bold 27px sans-serif';
+    g.fillText(name,152,54,288);
+    const split=name.startsWith('Palermo '), first=split?'Palermo':'Isola delle';
+    g.font='bold 39px sans-serif';g.fillText(first,408,42,191);
+    g.font='36px sans-serif';g.fillText(name.slice(first.length+1),408,82,191);
     for(let i=0;i<2;i++){
-      g.font='bold 64px sans-serif';g.fillText(String(i+1),48+i*96,169);
+      g.font='bold 63px sans-serif';g.fillText(String(i+1),48+i*96,169);
     }
     g.fillStyle='#e6e5d9';g.fillRect(196,100,112,88);
     for(let x=200;x<308;x+=54){
@@ -52,7 +57,17 @@ function materials(key,name){
       g.fillStyle='#36506b';g.fillRect(x,104,50,6);
       for(let y=114;y<182;y+=5)g.fillRect(x+3,y,42,1);
     }
-    g.fillStyle='#fff';g.font='bold 36px sans-serif';g.fillText('Uscita  →',412,157,180);
+    g.fillStyle='#fac750';g.fillRect(312,96,200,48);
+    g.fillStyle='#141929';g.font='bold 30px sans-serif';g.fillText('Uscita  Exit',412,130,184);
+    // Galvanised perforated screen. All of the small holes are painted.
+    g.fillStyle='#606663';g.fillRect(312,144,200,48);
+    g.fillStyle='#323e41';
+    for(let j=148;j<188;j+=4)for(let i=316;i<509;i+=4)g.fillRect(i,j,2,2);
+    for(let i=312;i<512;i+=50){
+      g.fillStyle='#303938';g.fillRect(i,144,4,48);
+      g.fillStyle='#91948a';g.fillRect(i,144,1,48);
+    }
+    g.fillStyle='#393e3c';g.fillRect(312,165,200,3);
   });
 }
 
@@ -72,7 +87,7 @@ function platform(points,width){
   row.push({x:points.at(-2),z:points.at(-1),d});
   return {row,width,length:d};
 }
-function buildDeck({row,width}){
+function buildDeck({row,width,outer}){
   const pos=[],uv=[],index=[];
   row.forEach((p,i)=>{
     const a=row[Math.max(0,i-1)],b=row[Math.min(row.length-1,i+1)];
@@ -81,7 +96,8 @@ function buildDeck({row,width}){
     for(const sign of [-1,1]){
       const x=p.x+(b.z-a.z)*sign*s,z=p.z-(b.x-a.x)*sign*s;
       pos.push(x,p.y,z,x,Math.min(p.y-.82,groundY(x,z)-.15),z);
-      uv.push(p.d/3,(sign+1)*.5,p.d/3,.5);
+      // Only the track edge gets a tactile strip on side platforms.
+      uv.push(p.d/3,sign===outer ? .5+sign*.29 : (sign+1)*.5,p.d/3,.5);
     }
     if(!i)return;
     const j=4*i;
@@ -94,6 +110,12 @@ function buildDeck({row,width}){
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   g.setIndex(index);
   const faces=g.toNonIndexed();
+  // Keep the warning strip on the walking surface only. Side vertices
+  // sample the centre of the paving atlas, clear of the yellow dots.
+  const tex=faces.attributes.uv;
+  for(let k=0;k<tex.count;k++){
+    if(k>=(row.length-1)*18 || k%18>=6)tex.setY(k,.5+(k%2)*.24);
+  }
   faces.computeVertexNormals();
   part(deck,faces,{uv:'keep',noao:true});
 }
@@ -108,6 +130,7 @@ function pointAt(p,d){
 
 function fitOut(p,idx,key,name){
   const [bays,fascia,seat,wind]=stops[name];
+  const screened=name==='Palermo Roccella'||name==='Palermo Maredolce';
   const mid=p.length*.5, w=Math.min(p.width-.16,4.5);
   const count=Math.min(bays,Math.floor((p.length-5)/6));
   if(count<1)return;
@@ -130,35 +153,77 @@ function fitOut(p,idx,key,name){
     M=frame(q.x,q.y,q.z,q.dx,q.dz);
     block(sidePost,-.05,-end*1.26,.085,2.67,.085,steel);
     block(sidePost,1.83,0,.12,.66,3.1,'#143865');
-    for(const sign of [-1,1])board(sidePost+sign*.066,1.86,0,3.06,.60,0,.5,1,.5,sign*Math.PI/2);
+    for(const sign of [-1,1])board(sidePost+sign*.066,1.86,0,3.06,.60,0,.51,304/512,.48,sign*Math.PI/2);
     block(sidePost,-.05,end*1.26,.1,4.25,.1,steel);
     block(sidePost*.5,4.12,end*1.26,Math.abs(sidePost)+.28,.11,.23,steel);
     block(0,4.04,end*1.26,.32,.09,.2,'#f8f4de');
+  }
+  // Back screens and kick plates extend a bay past each end of the roof.
+  // Follow the individual platform tangents instead of bridging a curve.
+  if(screened)for(let i=-1;i<=count;i++){
+    const q=pointAt(p,mid-count*3+i*6+3);
+    M=frame(q.x,q.y,q.z,q.dx,q.dz);
+    const x=side*(p.width*.5-.04);
+    block(x,-.09,0,.11,.43,6.03,'#a5a293');
+    for(const sign of [-1,1])board(x+sign*.023,.34,0,6.03,1.64,313/512,1/192,198/512,45/192,sign*Math.PI/2);
+  }
+  if(name==='Palermo Roccella'){
+    // The two short survey fragments through the station are below
+    // rail-strip's mast threshold. Bridge them between the shelter ends.
+    const outer=side*(p.width*.5-.18), contact=-side*3.73;
+    for(const d of [-22,22]){
+      const q=pointAt(p,mid+d);
+      M=frame(q.x,q.y,q.z,q.dx,q.dz);
+      block(outer,-.05,0,.17,5.94,.17,steel);
+      block((outer+contact)*.5,5.21,0,Math.abs(outer-contact)+.42,.13,.12,steel);
+    }
+    const q=pointAt(p,mid);
+    M=frame(q.x,q.y,q.z,q.dx,q.dz);
+    block(contact,5.18,0,.035,.035,44.1,'#33373a');
   }
   const center=pointAt(p,mid);
   const left=pointAt(p,mid-count*3),right=pointAt(p,mid+count*3);
   // The canopy is level, the columns meet the sloped platform individually.
   const top=Math.max(left.y,right.y,center.y)+3.36;
+  // One continuous slab for a straight section. Keep shorter sections
+  // over a bend so the eaves still follow the platform.
+  const slab=count%2===0 ? 2 : 1;
+  for(let i=0;i<count;i+=slab){
+    const bay=pointAt(p,mid-count*3+(i+slab*.5)*6);
+    M=frame(bay.x,bay.y,bay.z,bay.dx,bay.dz);
+    block(0,top-bay.y,0,w,.16,6*slab+.03,'#c4c8c6');
+    for(const edge of [-1,1])block(edge*w*.49,top-bay.y-.09,0,.09,.25,6*slab+.04,fascia);
+  }
   for(let i=0;i<=count;i++){
     const q=pointAt(p,mid-count*3+i*6);
     M=frame(q.x,q.y,q.z,q.dx,q.dz);
-    block(sidePost,-.08,0,.16,top-q.y+.08,.18,steel);
+    block(sidePost,-.08,0,.16,top-q.y+.08,.18,screened?fascia:steel);
     block(sidePost,-.05,0,.29,.32,.31,'#827f76');
     block(0,top-q.y-.17,0,w,.19,.15,fascia);
     if(i===count)break;
     const bay=pointAt(p,mid-count*3+i*6+3);
     M=frame(bay.x,bay.y,bay.z,bay.dx,bay.dz);
-    block(0,top-bay.y,0,w,.16,6.03,'#c4c8c6');
-    for(const edge of [-1,1])block(edge*w*.49,top-bay.y-.09,0,.09,.25,6.04,fascia);
     block(0,top-bay.y-.08,0,.18,.09,2.2,'#fffbe2');
     if(wind&&p.outer)rail(M,5.86,1.08,{p:[sidePost,0,0],ry:Math.PI/2});
     if(i===0 || i===count-1){
-      // Two-sided blue station signs suspended on the long eaves.
-      for(const sign of [-1,1]){
-        board(sign*(w*.5-.1),top-bay.y-.86,0,3.35,.63,0,.5,1,.5,sign*Math.PI/2);
-      }
-      block(0,top-bay.y-.99,2.1,.71,.69,.06,'#173557');
+      // Two-line boards hang from the canopy on steel straps. The plate
+      // itself is one box with a printed face on each side.
+      const x=-side*(w*.5-.23), h=top-bay.y;
+      block(x,h-1.14,0,.068,.88,1.84,'#142043');
+      for(const z of [-.64,.64])for(const sign of [-1,1])
+        panel('flat',.044,.28,{M,p:[x+sign*.005,h-.273,z],ry:sign*Math.PI/2,c:steel});
+      for(const sign of [-1,1])board(x+sign*.038,h-1.12,0,1.8,.84,306/512,.51,205/512,.48,sign*Math.PI/2);
+      block(0,top-bay.y-.99,2.1,.71,1,.06,'#173557');
       for(const sign of [-1,1])board(0,top-bay.y-.97,2.1+sign*.035,.66,.66,(idx%2)*96/512,0,96/512,.5,sign<0?Math.PI:0);
+    }
+    if(screened && i===1){
+      const h=top-bay.y;
+      block(0,h-.68,0,1.43,.69,.07,'#1c293c');
+      for(const sign of [-1,1])board(0,h-.64,.039*sign,1.37,.33,313/512,49/192,198/512,46/192,sign<0?Math.PI:0);
+      for(const z of [-2,2]){
+        block(sidePost,.02,z,.21,1.14,.25,'#344c50');
+        block(sidePost,1.16,z,.24,.08,.29,'#f8c82d');
+      }
     }
     if(i===Math.floor(count/2)){
       const x=sidePost-side*.27;
@@ -187,6 +252,16 @@ export function surfaceStations(stations){
       const other=paths.find(q=>q!==p);
       const o=other&&pointAt(other,other.length*.5);
       p.outer=o ? Math.sign((c.x-o.x)*c.dz-(c.z-o.z)*c.dx) : 0;
+      // Roccella is a centreline-only survey. Expand the waiting space
+      // towards the screen while keeping train clearances unchanged.
+      if(name==='Palermo Roccella'){
+        const extra=1.75, q=pointAt(p,p.length*.5);
+        for(const v of p.row){
+          v.x+=p.outer*q.dz*extra*.5;
+          v.z-=p.outer*q.dx*extra*.5;
+        }
+        p.width+=extra;
+      }
       for(const q of p.row){
         radius=Math.max(radius,Math.hypot(q.x-station.x,q.z-station.z)+p.width);
         TREE_CLEAR.push([q.x,q.z,5]);WEED_CLEAR.push([q.x,q.z,5]);
