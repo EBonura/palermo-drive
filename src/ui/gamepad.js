@@ -20,7 +20,7 @@ import { menuPad } from './menu-feedback.js';
 // The first press of a button on a page is what makes the browser announce a pad ('gamepadconnected'): the popup says so, and says so again when it goes.
 import { vp } from '../core/viewport.js';
 import { T } from '../core/lang.js';
-import { answerUp } from './answer.js';
+import { answerUp, pickAnswer } from './answer.js';
 import { padFamily } from './pad-icons.js';
 
 const root = document.documentElement;
@@ -212,8 +212,8 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
     const ring = (c === 'drive' || c === 'list') && car?.onFoot && X && !answering && document.querySelector('#pd-join.on.near button');
     if (ring) ring.click();
     if (answering && (c === 'drive' || c === 'list')) {
-      if (X) tap('KeyQ');
-      else if (dDown) tap('KeyE');
+      if (X) pickAnswer('yes');
+      else if (dDown) pickAnswer('no');
     }
     if (c === 'drive') {
       // a drink offered by another player: A takes it and B refuses it while the driving goes on
@@ -247,7 +247,7 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
       if (car?.onFoot && LT && !ring) tap('KeyF');
       if (car?.onFoot || answering) delete held.x;
       else if (X || held.x) shortLong('x', b(2), t, 'KeyO', 'KeyJ');
-      // Q and E also answer the phone. Keep vehicle buttons independent of prompts.
+      // Keep vehicle buttons independent of call and tape prompts.
       if (game.state === 'play') {
         if (RB) useOwnVehicle();
         else if (LB && car?.onFoot) stealNearbyCar();

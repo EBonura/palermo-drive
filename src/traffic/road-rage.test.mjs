@@ -129,3 +129,49 @@ test('a slap cannot send a driver through a wall, or out of a moving car',()=>{
     assert.equal(t.actor(),undefined);
   }
 });
+
+test('a stolen car leaves its own driver angry and running before giving up',()=>{
+  const t=setup(), scenes=t.traffic.driverScenes;
+  scenes.taken(t.v);
+  t.v.dead=true;t.traffic.vehicles.length=0;
+  const [s]=scenes.displaced;
+  t.advance(.15);
+  assert.ok(s.actor.lift>0);
+  t.advance(.5);
+  assert.equal(t.shouts.length,1);
+  assert.equal(s.actor.appearanceId,Math.imul(43,0x9e3779b1)>>>3);
+  const start=s.actor.z;
+  t.car.z=12;t.advance(2);
+  assert.ok(s.actor.z>start);
+  assert.equal(s.actor.lift,0);
+  t.advance(7);
+  assert.ok(s.done);
+  t.car.z=130;t.advance(.1);
+  assert.equal(scenes.displaced.size,0);
+  assert.equal(t.actor(),null);
+});
+
+test('already outside, the angry driver continues without a duplicate',()=>{
+  const t=setup({foot:true});
+  t.traffic.driverScenes.provoke(t.v);
+  t.advance(.2);
+  const a=t.actor();
+  assert.ok(a);
+  t.traffic.driverScenes.taken(t.v);
+  t.v.dead=true;t.advance(.1);
+  assert.equal(t.actor(),a);
+  assert.equal(t.rage.inspect(),null);
+  assert.ok(a.cursing);
+});
+
+test('empty seats and remote departure do not leave ghost drivers',()=>{
+  const t=setup(),scenes=t.traffic.driverScenes;
+  for(const flag of ['driverOut','down','noRider','stranded']) scenes.taken({...t.v,[flag]:true});
+  assert.equal(scenes.displaced.size,0);
+  const peer={x:1,z:1,shown:true};
+  scenes.taken(t.v,peer);t.advance(.9);
+  assert.equal(scenes.displaced.size,1);
+  scenes.leave(peer);
+  assert.equal(scenes.displaced.size,0);
+  assert.equal(t.actor(),null);
+});

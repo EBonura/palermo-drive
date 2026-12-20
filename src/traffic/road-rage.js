@@ -1,3 +1,4 @@
+import { displacedDrivers } from './displaced-driver.js';
 // One nearby driver can challenge the player. The traffic solver owns braking
 // and horns. The fight system takes ownership of the puppet at the challenge.
 const cars = new Set(['panda','punto','smart','taxi','van']);
@@ -162,12 +163,27 @@ export function createRoadRage({traffic, car, peds, solid, driverClear, say, ava
       } else if(a.cursing)peds.face(r.id,p.x,p.z);
     }
   }
+  const stolen=displacedDrivers({traffic,car,peds,say,driverClear});
+  function taken(v,target,law) {
+    let existing;
+    if (scene?.v===v && scene.vehicleId===v.id) {
+      if (scene.id!=null) existing=scene;
+      scene=null; wait=2;
+    }
+    for(const r of watching.values()) if(r.v===v) {
+      if (r.actor) existing=r;
+      watching.delete(r.key);
+    }
+    stolen.start(v,identity(v),existing,target,law);
+  }
   if(traffic)traffic.driverScenes={
+    taken,displaced:stolen.active,
     receive,watching,provoke,
-    leave(peer){for(const r of watching.values())if(r.peer===peer)drop(r);},
-    reset(){for(const r of watching.values())drop(r);}
+    leave(peer){stolen.leave(peer);for(const r of watching.values())if(r.peer===peer)drop(r);},
+    reset(){stolen.reset();for(const r of watching.values())drop(r);}
   };
   function update(dt) {
+    if(stolen.active.size)stolen.update(dt);
     if(watching.size)observe(dt);
     if (!scene) {
       if ((wait -= dt) > 0) return;

@@ -46,7 +46,7 @@ export function vendorEvents(traffic, others, car, send, active) {
     p.lastVendor = now;
     applying = true;
     try {
-      return traffic.receiveVendorEvent?.(id, taken ? 'taken' : 'launch', p.x,p.z,vx,vz,vy) !== false;
+      return traffic.receiveVendorEvent?.(id, taken ? 'taken' : 'launch', p.x,p.z,vx,vz,vy,p) !== false;
     } finally { applying = false; }
   };
 }

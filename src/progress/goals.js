@@ -7,7 +7,8 @@
 // To add a goal, add ONE entry to GOALS:
 //   id, cat, name [italiano, english], hint [italiano, english], prize, of (the target), now(ctx) -> how far
 //   go: { missions: id => bool } ('Amunì': start one of those missions)  |  { at: [[lat, lon], ...] } ('Truova': the nearest of those places)  |  { garage: true }  |  absent
-import { garage, VEHICLES, PARTS, defaultLivery } from '../garage/garage.js';
+import { partTarget, ownedParts } from './garage-parts.js';
+import { garage, VEHICLES, defaultLivery } from '../garage/garage.js';
 import { SECRETS } from './achievements.js';
 import { MANCI_SITES, SANTUZZA, CARRO, CORNETTI } from '../events/friend-places.js';
 import { PUBS } from '../streetlife/pub-places.js';
@@ -93,7 +94,7 @@ export const GOALS = [
   g('town', 'miracle', 'U miràculu', 'The miracle', 'Vicinu ô carru rû Fistinu.', 'Next to the Festino float.', 15, 1, count('miracle'), null),
 
   g('gar', 'vehicles', 'Tutti i mezzi', 'Every ride', 'Accatta tutti i mezzi.', 'Own every vehicle.', 100, VEHICLES.length, () => VEHICLES.filter(v => garage.ownsVehicle(v.id)).length, { garage: true }),
-  g('gar', 'parts', 'Tutti i pezzi ri ricambiu', 'Every part', 'Accatta tutti i pezzi.', 'Own every part.', 150, PARTS.filter(p => !p.power).reduce((s, p) => s + p.opts.length, 0), () => PARTS.filter(p => !p.power).reduce((s, p) => s + p.opts.filter(o => garage.ownsPart(p.id, o.id)).length, 0), { garage: true }),
+  g('gar', 'parts', 'Tutti i pezzi ri ricambiu', 'Every part', 'Accatta tutti i pezzi.', 'Own every part.', 150, partTarget, () => ownedParts(garage), { garage: true }),
   g('gar', 'driver', 'U tò autista', 'Your driver', 'Fatti u tò autista.', 'Make your own driver.', 5, 1, c => c.driver, { garage: true }),
   g('gar', 'paint', 'Na manu ri vernici', 'A new coat', 'Cancia culuri a un mezzu.', 'Repaint a vehicle.', 5, 1, c => (VEHICLES.some(v => garage.liveryOf(v.id) !== defaultLivery(v.id)) ? 1 : count('paint')(c)), { garage: true }),
 

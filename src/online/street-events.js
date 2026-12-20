@@ -292,8 +292,10 @@ export function streetEvents({traffic,pedestrians,others,car,active,handle=()=>0
         if(recent.size>=32) recent.delete(recent.keys().next().value);
         recent.set(dedup,t);
         const age=Math.min(.45,((b[i]>>>4)*25+oneWayMs())/1000);
-        const ok=k>=VAN?traffic?.receiveVendorEvent?.(id,k===SOLD?'taken':'launch',p.x,p.z,vx,vz,vy):
-          (k===WALKER?pedestrians:traffic)?.applyStreetEvent?.(id,k===STOLEN?'taken':'hit',vx,vz,vy,p.x,p.z,age);
+        const ok=k===SOLD ? traffic?.receiveVendorEvent?.(id,'taken',p.x,p.z,vx,vz,vy,p) :
+          k===VAN ? traffic?.receiveVendorEvent?.(id,'launch',p.x,p.z,vx,vz,vy) :
+          k===STOLEN ? traffic?.applyStreetEvent?.(id,'taken',vx,vz,vy,p.x,p.z,age,p) :
+          (k===WALKER?pedestrians:traffic)?.applyStreetEvent?.(id,'hit',vx,vz,vy,p.x,p.z,age);
         if(ok) stats.applied++; else stats.ignored++;
       }
     } finally { applying=false; }

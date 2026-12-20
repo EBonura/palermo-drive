@@ -38,7 +38,7 @@ import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from '../vehicles/pa
 import { buildTwoWheelTrafficGeometry } from '../vehicles/traffic-geometry.js';
 import { TWO_WHEEL_MODELS } from '../vehicles/two-wheel-builder.js';
 import { OCCUPANTS } from '../vehicles/surface.js';
-import { seatPeople } from '../vehicles/cabin.js';   // Marco's car families: traffic draws only their outside (shell)
+import { seatPeople, CREW } from '../vehicles/cabin.js';   // Marco's car families: traffic draws only their outside (shell)
 import { BUS_ROUTES, BUS_STOPS } from '../../assets/traffic/bus-routes.js';
 import { buildPoliceModels, makePoliceDecal } from '../../assets/traffic/police-models.js';
 import { makeCarrettoDecal } from '../../assets/traffic/carretto-art.js';   // the painted boards of the Sicilian cart
@@ -2193,12 +2193,13 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       v.syncLag=clamp(lagMs,0,850);v.syncPace=clamp(pace,0,1);
       return true;
     },
-    applyStreetEvent(id,kind,vx,vz,vy,x,z,age=0) {
+    applyStreetEvent(id,kind,vx,vz,vy,x,z,age=0,peer) {
       const v=lanes.active.get(id);
       if(!sharing||!v||v.dead||v.fly||!Number.isFinite(x+z)||(x-v.x)**2+(z-v.z)**2>35**2)return false;
       if(kind==='taken'){
         const i=vs.indexOf(v);
         if(i<0)return false;
+        if(peer)api.driverScenes?.taken(v,peer,MODELS[v.ty.model]?.userData.crew===CREW.law);
         lanes.taken(id,streetNow());removeAt(i);
       }else if(kind==='hit'&&Number.isFinite(vx+vz+vy)&&Math.hypot(vx,vz)<=35&&vy>=0&&vy<=18){
         // Undo the ordinary motion since the reported contact, then replay
@@ -2215,12 +2216,13 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       }else return false;
       return true;
     },
-    receiveVendorEvent(id,kind,x,z,vx,vz,vy) {
+    receiveVendorEvent(id,kind,x,z,vx,vz,vy,peer) {
       const v = sellers.get(id);
       if (!v || v.dead || v.fly || !Number.isFinite(x+z) || (x-v.x)**2+(z-v.z)**2 > 20**2) return false;
       if (kind === 'taken') {
         const i = vs.indexOf(v);
         if (i < 0) return false;
+        if(peer)api.driverScenes?.taken(v,peer,MODELS[v.ty.model]?.userData.crew===CREW.law);
         sellers.taken(id,streetNow());
         removeAt(i);
       } else if (kind === 'launch' && Number.isFinite(vx+vz+vy)) launch(v,vx,vz,vy,0,1,true);
@@ -2248,6 +2250,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         api.onStreetEvent?.(v.streetId,'taken',0,0,0,v.x,v.z);
         lanes.taken(v.streetId,streetNow());
       }
+      api.driverScenes?.taken(v,undefined,MODELS[model].userData.crew===CREW.law);
       removeAt(i);
       return stolen;
     },

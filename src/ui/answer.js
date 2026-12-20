@@ -1,6 +1,6 @@
 // The answer control: two buttons side by side, the accept one (the main one) and the refuse one, as on a navigation app's "still there?" prompt. The refuse button carries the time: a fill drains
 // across it, and when it is gone the request is refused, so doing nothing says no. Used by the call card (src/jobs/call-card.js, the jobs) and by the tape offer in the player (src/progress/tapes.js).
-// It has no timer of its own: the owner polls update(dt) every frame, as the call card always did. Keys: Q accepts and E refuses (X and D-pad down on a pad, src/ui/gamepad.js taps them in the drive
+// It has no timer of its own: the owner polls update(dt) every frame, as the call card always did. Keys: comma accepts and period refuses (X and D-pad down on a pad, src/ui/gamepad.js selects them in the drive
 // context); when two of these are up at once the one made with the higher rank takes the keys, the other is answered by tap or click.
 // createAnswer({ T, rank, onPick }) -> { el, show({ yes, no, secs }), retext({ yes, no }), hide(), update(dt) -> 'yes' | 'no' | null, on(), picked() }   ('no': refused, or the time ran out)
 //   onPick(k) is told the moment a button or key chooses; picked() says a choice is waiting for the owner's next update(dt) to take it (the call card uses both as a safety net, src/jobs/mission-director.js)
@@ -39,13 +39,17 @@ html.touch .pa button { min-height: 42px; font-size: 14px; }
 let styled = false;
 const live = new Set();   // the controls that are up, for the keys
 addEventListener('keydown', e => {
-  const k = e.code === 'KeyQ' ? 'yes' : e.code === 'KeyE' ? 'no' : null;
-  if (!k || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target?.tagName || '')) return;
-  let top = null; for (const a of live) if (!top || a.rank > top.rank) top = a;
-  top?.press(k);
+  const k = e.code === 'Comma' ? 'yes' : e.code === 'Period' ? 'no' : null;
+  if (!k || e.defaultPrevented || e.target?.isContentEditable || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '')) return;
+  pickAnswer(k);
 });
 
-export const answerUp = () => live.size > 0;   // a call or a tape offer is asking: E and Q are its keys, not getting out or in (src/main.js)
+export function pickAnswer(k) {
+  let top = null; for (const a of live) if (!top || a.rank > top.rank) top = a;
+  top?.press(k);
+}
+
+export const answerUp = () => live.size > 0;
 
 export function createAnswer({ T, rank = 0, onPick }) {
   if (!styled) { styled = true; const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); }

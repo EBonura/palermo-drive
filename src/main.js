@@ -99,7 +99,6 @@ import { createPlayLog } from './services/playlog.js'; // anonymous play and per
 import { townAt } from './city/districts.js';   // (?rec names the district a stutter happened in)
 import { areaAt } from './city/danger.js';
 import { createLeanEngine, cutoutsLast } from './render/engine-lean.js'; // street-canyon culling, cached shadow map (docs/PERF-ENGINE.md); ?engine=off for comparing
-import { answerUp } from './ui/answer.js';
 import { setTreeFocus } from './props/tree-detail.js';   // trees right at the lens or between the camera and the lapa fade (the owner, 8 Dec 2026)
 
 // Neighbourhoods for the start picker's second tab: OSM place=suburb/neighbourhood/quarter nodes inside the comune
@@ -863,9 +862,9 @@ function enterOwnCar() {
   return true;
 }
 addEventListener('keydown', e => {
-  if (e.repeat || game.state !== 'play' || ((e.code === 'KeyE' || e.code === 'KeyQ') && answerUp()) || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '') || e.target?.isContentEditable) return;
-  if (avatar?.busy()) return;
-  if (!onFoot && e.code === 'KeyE' && !actionButton.disabled) { setOnFoot(true); e.preventDefault(); }
+  if (e.repeat || game.state !== 'play' || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '') || e.target?.isContentEditable) return;
+  if (avatar?.busy() || sfida?.active()) return;
+  if (!onFoot && e.code === 'KeyE' && !actionButton.disabled) { useOwnVehicle(); e.preventDefault(); }
   else if (onFoot && e.code === 'KeyE') { if (stealNearbyCar()) e.preventDefault(); }
   else if (onFoot && e.code === 'KeyQ') { if (enterOwnCar()) e.preventDefault(); }
   else if (onFoot && (e.code === 'KeyF' || e.code === 'KeyH')) { cafuddaDown(); e.preventDefault(); }
@@ -879,7 +878,7 @@ function useOwnVehicle() {
   if (onFoot) enterOwnCar();
   else if (!actionButton.disabled) setOnFoot(true);
 }
-onPress(actionButton, () => { if (onFoot || !answerUp()) useOwnVehicle(); });
+onPress(actionButton, useOwnVehicle);
 zone('act').appendChild(actionButton);
 const vehiclePrompt = createVehiclePrompt({
   parent: zone('act'),

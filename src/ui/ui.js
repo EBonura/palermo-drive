@@ -1238,7 +1238,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
       ['T','D-pad ↑','ctlTalk'], ['1–8','LS|A',['Scegli chi diri','Pick a phrase']],
       [',|.','LB|RB',['Cancia catigurìa','Change category']]
     ]) + group(['Quannu t’arriva na dumanna','While a prompt is open'], [
-      ['Q','X','ctlAnswer'], ['E','D-pad ↓','ctlRefuse'], ['Y|N','A|B','ctlOffer']
+      [',','X','ctlAnswer'], ['.','D-pad ↓','ctlRefuse'], ['Y|N','A|B','ctlOffer']
     ]) + group(['Mappa','Map'], [
       ['G','Select','ctlSelect'], ['L','Y','ctlPadMap'], ['WASD|↑↓←→','LS','ctlPadPan'],
       ['−|+','LT|RT','ctlPadZoom'], ['Tab|Enter','RS|A',['Scegli un puastu','Choose a place']],

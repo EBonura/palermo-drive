@@ -1,12 +1,11 @@
 // The hit job (a job module of the director, docs/missions-director.md): a shady character rings and wants N people knocked over in a time limit. "Prendi tot persone di petto."
-// Nobody to meet, so the offer is instant: it starts the moment the call is answered, wherever the lapa is. The count is the police's own 'pd-chaos' of kind 'knock' (src/police/police.js
-// sends one for each person sent flying, already thinned there), so the loose 0.25 euro a hit (src/progress/hit-pay.js) is still paid on top while the job runs.
+// Nobody to meet, so the offer is instant: it starts the moment the call is answered, wherever the lapa is. Count local physical knockdowns directly. Police heat and hit pay have independent cooldowns.
 //   N is 5 to 10 people at random, the time is about 6 s each plus a margin (JITTER scales it a little at random); the pay is PER_HEAD euro each plus BASE, 20 to 35 euro in all,
 //   shown on the card and paid in full by X.addFare when the last one goes down (it is final euro, not multiplied by PAY_X: the card says what the wallet gets). Time out: nothing.
 //   Offered only where there are people: pedestrians.near() counts the crowd within CROWD_R metres of the lapa (the crowd only exists around the camera, so this is "right here"),
 //   and find returns null under CROWD_MIN, so the fast roads and the empty hills never ring this one.
 //   The leash (src/events/missions.js) must not fail it for driving round looking for people: the slot gives a leash of LEASH_R metres round where the lapa was when it started.
-// Nothing is built, drawn or listened to while the job is not running except one 'pd-chaos' listener that returns at once. The words are Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026.
+// Nothing is built, drawn or listened to while the job is not running except one pedestrian listener that returns at once. The words are Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026.
 // setup(X): called once by src/jobs/jobs.js.
 import { esc } from '../core/esc.js';
 
@@ -24,7 +23,9 @@ export default function setup(X) {
   let job = null, e = null;     // job: what the ringing card promised { n, secs, pay }; e: the event while it runs
   const hudO = { label: '', title: '', sub: '', time: '', low: false, frac: 0, target: null }, rnd = (a, b) => a + Math.random() * (b - a);
 
-  addEventListener('pd-chaos', ev => { if (e && e.phase === 'run' && ev.detail && ev.detail.kind === 'knock') e.got++; });
+  X.pedestrians.onKnock((_x, _z, _variant, punch) => {
+    if (!punch && e?.phase === 'run' && e.got < e.n) e.got++;
+  });
 
   X.director.add('hit', () => {
     if (!X.pedestrians.near || X.pedestrians.near(car.x, car.z, CROWD_R) < CROWD_MIN) return null;
