@@ -194,7 +194,7 @@ Check offline and online play separately. Keep an eye on frame time in a queue, 
 <details><summary>08:58 UK · Staging handover and final checks</summary>
 
 - The published app.dea11e28e0.js file matched the tested local script byte for byte. The driver confrontation, pub crowd, pub controls, vehicle theft, pedestrian clearance and five-stop route checks passed on staging. The queue check failed on Viale del Fante. Three additional links now open Fante, Via Oreto and the pitch at Barbera. All eight links were exercised on staging.
-- The published game is still 8aac8329. No new packets or production promotion. Keep the two-screen vehicle gap and the moving-vendor failure visible in the review.
+- The final 38-second staging retest at Resuttana sampled 45 vehicles with no overlaps. The published game is still 8aac8329. No new packets or production promotion. Keep the two-screen vehicle gap and the moving-vendor failure visible in the review.
 - The first Barbera test included a 45 FPS outlier with different machine load. Repeating in reverse order on the final code gave means of 59.7 FPS in the crowd view and 59.4 FPS in the stands, compared with 59.5 and 59.4 on be5ec9a8. These are short Chrome tests with two runs per build, without a physical iPhone.
 - The visual review includes eight phone stops, thirteen tracked issues, the vendor overlap timing, 516 matched starts and 27 two-screen replays. All 432 replay frames rendered at both 390 and 1280 CSS pixels. The graph uses local recordings, with no live telemetry connection.
 
