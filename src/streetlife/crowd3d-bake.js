@@ -147,7 +147,7 @@ const half = DataUtils.toHalfFloat;
 // buffer is common even for absent garments (degenerate triangles).
 export const ROW_WIDTH = CORNERS + 256;
 export const farIndices = [];
-function bakeFar(corners,base,spec,count) {
+function bakeFar(corners,base,spec,count,hatStart) {
   let cursor=CORNERS;
   const emit=farIndices.length ? null : [];
   function band(start,n,rings,sides=n,cap=false) {
@@ -182,11 +182,9 @@ function bakeFar(corners,base,spec,count) {
   band(skirt?326:null,8,[0,1]);
   const head=326+(skirt?16:0);
   band(head,8,[0,1,3,5],8,true);
-  const hair=head+98, n=spec.hat&&skirt?7:8;
-  const tied=spec.game.hair==='bun'||spec.game.hair==='pony';
-  const hat=hair+(spec.hair?(tied?n*2+12:n*4):0);
-  if (spec.hat) band(hat,8,[0,1,2],8,true);
-  else band(spec.hair?hair:null,8,[0,1,2],8,true);
+  // Use the builder's true hat offset, including tied hair under hats.
+  if (spec.hat) band(hatStart,8,[0,1,2],8,true);
+  else band(spec.hair?head+98:null,8,[0,1,2],8,true);
   if (emit) farIndices.push(...emit);
 }
 
@@ -227,7 +225,7 @@ function bakeMesh(mesh, corners, positions, index, spec) {
   const guide=isWanderer(index);
   if (indices.length+(guide?8:0)>POINTS || position.count+(guide?36:0)>CORNERS) throw Error('Crowd geometry budget exceeded');
   if (guide) guideCorners(corners,(index*ROW_WIDTH+position.count)*4,indices.length,x,y,COLS,ROWS,half);
-  bakeFar(corners,index*ROW_WIDTH*4,spec,position.count);
+  bakeFar(corners,index*ROW_WIDTH*4,spec,position.count,mesh.userData.hatStart);
   const point = new Vector3();
   let row = index*STRIDE;
   for (const [name,n] of Object.entries(cycles)) {

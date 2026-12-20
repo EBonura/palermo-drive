@@ -1,3 +1,4 @@
+import {paintHair,sculptHair} from './hair.js'
 import {bindDriver} from './rig.js'
 import {ink as stamp,shine,shirt,wrapInk} from './prints.js'
 // Small continuous UV bands. Every garment shares the same texture and draw.
@@ -182,11 +183,7 @@ export function build(T,p,portrait){
   if(K!==1)for(let y=9;y<66;y+=17)r(100,y,56,5,K===2?ink:cream);
   if(!K)f('#ffffffaa',39,58,72,83,101,45,77,66)
  });
- tile('hair',384,256,128,128,h,(r,f,o)=>{
-  if(cut.startsWith('curly'))for(let j=14;j<128;j+=24)for(let i=j%17;i<256;i+=29){o(i,j,14,13,'#20112266');o(i,j-4,10,8,h);o(i-4,j-7,6,2,'#ffffff40')}
-  if(cut==='centre'||cut==='sidepart')r(cut==='centre'?126:103,0,4,109,'#18101a99')
-  if(cut==='buzz')for(let j=0;j<128;j+=6)for(let i=j%9;i<256;i+=11)r(i,j,3,3,'#25102166')
-  for(let i=0;i<256;i+=17)f('#190e1936',i,20,i+12,120,i+4,104)});
+ tile('hair',384,256,128,128,h,(r,f,o)=>paintHair(r,f,o,cut,h));
  tile('hat',0,384,128,128,a,(r,f,o)=>{
   r(0,89,256,20,A===4?'#b63331':'#20151e4d');
   if(sp.hat==='vigile'){r(0,68,256,60,'#16253e');o(128,58,17,22,'#edb441');r(125,47,6,21,cream);r(119,54,18,6,cream)}
@@ -202,9 +199,9 @@ export function build(T,p,portrait){
    parts.push(key);v.push(...P);
    const [x,y,tw,th]=zones[key];uv.push((x+tw*u)/512,1-(y+th*w)/512)
  }
- function tri(key,i,j,k){
+ function tri(key,i,j,k,tone){
    const a=new T.Vector3(...i[0]),norm=new T.Vector3(...j[0]).sub(a).cross(new T.Vector3(...k[0]).sub(a)).normalize();
-   const shade=.76+.22*norm.y+.1*norm.z-.06*norm.x;
+   const shade=tone??(.76+.22*norm.y+.1*norm.z-.06*norm.x);
    for(let x of [i,j,k]){vertex(x[0],key,x[1],x[2]);rgb.push(shade,shade,shade)}
  }
  function loft(key,n,sections,adjust,cap=true){
@@ -229,6 +226,7 @@ export function build(T,p,portrait){
     let lo=rings[0],hi=rings.at(-1);
     if(key!=='head'&&!key.startsWith('leg'))tri(key,lo[0],lo[i+1],lo[i]);if(!key.startsWith('leg'))tri(key,hi[0],hi[i],hi[i+1])
    }
+   return rings.at(-1)
  }
  const width=[.86,1.07,1.18,.94][B],waist=[.171,.192,.263,.168][B],hip=[.184,.208,.253,.231][B],shoulder=[.185,.247,.231,.19][B];
  const topY=1.31, armX=shoulder-.014;
@@ -307,65 +305,8 @@ export function build(T,p,portrait){
   for(const [i,j] of [[0,1],[1,2],[2,0],[3,1]].slice(0,sp.earring&&d===1?2:4))tri('skin',[points[i],0,0],[points[j],1,0],[z,.5,.5])
  }
  const crown=rx+.015;
- // Short styles fit under headwear. A tied style spends its upper ring on the knot.
- const tie=cut==='bun'||cut==='pony'||cut==='knot'
- if(H){
-   const drop=({waves:.264,bob:.11,lob:.185,long:.33,centre:.27,curlyl:.28,wavy:.18})[cut]||0
-   const volume=({waves:.059,fade:.047,sweep:.061,buzz:.002,quiff:.072,cowlick:.093,curlys:.065,curlyl:.06,wavy:.047,idol:.032,sidepart:.024})[cut]??.015
-   const rings=[[1.455,crown+.009,.184,0,-.013],
-     [A?1.56:1.58,crown+volume*.47,.181+volume*.3,0,-.014],
-     [A?1.608:1.648+volume,.116,.118,0,-.013]]
-   if(A&&tie)rings.splice(1,1)
-   loft('hair',A&&L===3?7:8,rings,(pt,sn,cs,k)=>{
-    if(k===0){
-     const front=cs>.1
-     pt[1]=front?(A?1.547:cut==='idol'?1.514:cut==='buzz'?1.596:1.56):1.456-drop
-     if(!front&&drop){pt[0]*=1.18;pt[2]-=.048}
-     if(cut==='knot'||cut==='fade'||cut==='sweep'){
-      pt[1]=cut==='knot'?1.574:1.541+sn*.036
-      if(cut==='fade'&&front&&!A){pt[1]+=.056*cs-.034;pt[2]+=.024}
-      if(cut==='sweep'&&front&&!A){pt[0]-=.027;pt[2]+=.016}
-     }
-     if(cut==='waves'){
-      pt[1]+=.064*sn*cs;pt[0]*=1.08
-      if(front)pt[1]+=cs*.065-.027
-     }
-     if(cut==='knot'){pt[0]*=.89;pt[2]*=.87;pt[1]+=.034*cs}
-     if(!A && cut==='sweep')pt[1]-=.041*Math.max(0,cs)*Math.abs(sn)
-     if(!A&&front&&cut==='sidepart')pt[1]+=sn*.059
-     if(!A&&front&&cut==='centre')pt[1]+=cs*.08-.046
-     if(cut.startsWith('curly')||cut==='wavy')pt[1]+=sn*cs*.064
-    }
-    if(k===1 && cut==='knot'){pt[0]*=.87;pt[2]*=.87;pt[1]+=.031}
-    if(!A&&k===2){
-     if(cut==='cowlick'){pt[0]-=.058;pt[1]+=sn*.058}
-     if(cut==='sweep'){pt[0]+=.038;pt[1]-=sn*.047;pt[2]+=.035}
-     if(cut==='fade'){pt[2]+=.04;pt[1]+=sn*.023}
-     if(cut==='quiff'){pt[2]+=.072;pt[1]+=cs*.032}
-     if(cut==='sidepart'){pt[0]+=.044;pt[1]-=sn*.034}
-    }
-   },!A)
-   if(cut==='waves'&&!A){
-    // Two tapered locks framing the face. Leave room for the eyebrows.
-    for(const d of [-1,1])loft('hair',3,[
-      [1.24,.012,.022,d*.215,.027],
-      [1.435,.053,.043,d*.207,.067],
-      [1.582,.064,.057,d*.15,.081]
-    ],null,false)
-   }
-   if(!A && (cut==='fade'||cut==='sweep')){
-    for(const d of [-1,1])loft('hair',3,[
-      [1.518+(d===1?.024:0),.006,.01,d*.098,.161],
-      [1.58,.067,.053,d*.074,.139],
-      [1.648,.052,.035,d*.061,.108]
-    ],null,false)
-   }
-   if(tie){
-    const bun=cut!=='pony'
-    loft('hair',4,bun?[[1.52,.067,.073,0,-.165],[1.67,.094,.093,0,-.155]]:
-     [[1.15,.065,.068,0,-.231],[1.54,.079,.081,0,-.16]],null,true)
-   }
- }
+ if(H)sculptHair({cut,hat:A,skirt:L===3,rx,loft,tri})
+ const hatStart=parts.length/3
  if(A){
   const R=crown+.025;
   loft('hat',8,[
@@ -388,6 +329,7 @@ export function build(T,p,portrait){
  const mesh=new T.SkinnedMesh(geo,new T.MeshBasicMaterial({map,vertexColors:true,side:T.DoubleSide}));
  // Only opt-in portraits get extra UV frames. Crowd and wardrobe tiles use the original atlas.
  if(portrait&&c)portrait(mesh,p,paintHead,headStart);
+ mesh.userData.hatStart=hatStart;
  mesh.rollPoints=new Uint16Array(support);
  bindDriver(T,mesh,parts,armX,hip*.49+.009)
  mesh.name='Palermitano';group.add(mesh);group.userData.triangles=v.length/9;
