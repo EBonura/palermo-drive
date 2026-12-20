@@ -1,5 +1,25 @@
 # Palermo Drive · Street playtest
 
+## Sferracavallo harbour · 20 December · 20:39 GMT
+
+**Local only** · The player can now walk across the breakwater in either direction. The old ground dipped below the concrete and part of the pier triggered swimming. See Sferracavallo in the local review for 14 paired views. Staging remains at 83ef93e1. Production remains on the 0.5.516 Mali trial.
+
+| Site | What changed | Evidence and limits |
+| --- | --- | --- |
+| Breakwater | The rendered deck, sea mask and ground agree on one L-shaped footprint. Walk west from `-7463,-9405` and return. | All 10,528 deck samples agree with dry land. The open basin remains water. Floating pontoon boarding still needs a separate check. |
+| Tonnara | Walk up the stone steps to both gables. The building has timber doors, paired shutters and a tiled ridge. | The [harbour photo](https://palermo.repubblica.it/cronaca/2023/10/19/news/sferracavallo_un_mese_dopo_nulla_e_cambiato-418198247/) and [terrace view](https://www.fewo-direkt.de/ferienwohnung-ferienhaus/p6684085) show the different elevations. The north face and steps are estimated. |
+| Boats | Four stored hulls sit on cradles with space between them. The moored row stops farther from shore. | Five long hulls used to overlap along a 25.5 m frontage. Counts and colours are illustrative. |
+
+<details><summary>Walking checks and performance</summary>
+
+Run `node tools/tests/sferracavallo.mjs <local-build>`. In the previous build 3,323 deck points failed at least one land or shore check. The two 42-second walks spent 879 and 572 simulation ticks swimming. The local build recorded zero failed points and zero swimming ticks in both directions. All six door approaches ended on the landing, about 31 cm from the timber. The three sites total 10,070 triangles and nine meshes, up 914 triangles and one mesh. No new relay messages.
+
+A desktop test with fourfold CPU throttling held 59.86–60.03 FPS locally and 60.01–60.03 FPS previously across the harbour and breakwater. The slowest p95 was 19.3 ms across both builds. No frame took more than 50 ms. This is a desktop comparison only. A quieter reverse-order retest at Torre di Dentro also held 60 FPS on both builds. Rendering took 7.11–7.68 ms locally and 6.67–6.90 ms previously.
+
+The dock tide, harbour dock, sea surface, foot index and clearance checks passed. The city geometry scan completed all 1,288 registrations without errors. Physical phone performance and multiplayer sessions were not tested.
+
+</details>
+
 ## Isola delle Femmine · 20 December · 20:19 GMT
 
 **Two towers changed locally.** The west stair now takes the player all the way from the grass to the closed door. The island ruin has a broken crest and two clearer arches. See nine comparisons and two walking views under Coastal towers in the local review. Staging remains at 83ef93e1 and production at 0.5.516.

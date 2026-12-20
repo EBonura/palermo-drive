@@ -66,6 +66,7 @@ const STADIUM_APRON = 175;   // metres from the centre of the pitch: the bowl an
 import { dumpGround, dumpSurf } from '../events/discarica-ground.js';   // the pit and the pad of the landfill mission (src/events/discarica.js)
 import { raveGround, raveSurf, raveWood, raveWoodTile } from '../events/rave-ground.js';   // the dance floor of the rave in the woods of Monte Pellegrino and its track (src/events/rave.js)
 import { treeCleared, treeClearedBase } from '../props/tree-clear.js';
+import { onSferracavalloMole } from './sferracavallo-mole.js';
 import { initQuays, registerQuays, unregisterQuays, carve as carveQuay, tileQuays, buildQuayMeshes, disposeQuayMeshes } from './quays.js';   // the harbour's quays (board item n10)
 import { inLane } from '../roads/bridges.js';   // the lane of a deck at street level: fences stand clear of it
 import { buildCanopies } from '../buildings/canopies.js';
@@ -2265,6 +2266,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     },
     // Dry land per the manifest coastline (the baked D.land only covers the centro). False until the manifest is in.
     isLand(x, z) {
+      if (onSferracavalloMole(x, z)) return true;
       if (!landPoly) return false;
       if (x < landPoly.x0 || x > landPoly.x1 || z < landPoly.z0 || z > landPoly.z1) return false;
       return inPoly(landPoly.pts, x, z) || landPoly.islands.some(p => inPoly(p, x, z));

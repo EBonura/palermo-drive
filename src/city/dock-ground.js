@@ -1,9 +1,12 @@
+import { MOLE_TOP, onSferracavalloMole } from './sferracavallo-mole.js';
+
 // ---- the empty dock (water basin), game metres, read off the aerial ----
 export const BASIN = [[747.5, -2695], [794.6, -2698.3], [887.2, -2402.5], [830.4, -2383], [791.7, -2500]];
 const BB = [Math.min(...BASIN.map(p => p[0])) - 14, Math.min(...BASIN.map(p => p[1])) - 14, Math.max(...BASIN.map(p => p[0])) + 14, Math.max(...BASIN.map(p => p[1])) + 14];
 export const WATER_HOLES = [BASIN.flat()];   // flooded basins the coastline mask paints as water (src/environment/sea.js)
 export const DECK = 1.6, FLOOR = -7, DECK_W = 6, BLEND = 8;
 export function dockCarve(x, z, y) {
+  if (onSferracavalloMole(x, z)) return MOLE_TOP;
   if (x < BB[0] || x > BB[2] || z < BB[1] || z > BB[3]) return y;
   const dist = signedDistance(x,z);
   if (dist < 0) return dist > -2 ? FLOOR * (-dist / 2) + DECK * (1 + dist / 2) : FLOOR;

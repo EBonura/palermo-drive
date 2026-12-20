@@ -10,14 +10,16 @@
 //     west end), three floating pontoons (OSM piers w54231222, w54231221, w1487544488) with fishing boats and pleasure boats moored stern-in, boats hauled out on the road beside the old
 //     Tonnara (OSM w262811344): a big plain building of rough stone and rose-brown plaster, three storeys, small shuttered windows, arched openings below and a crenellated parapet.
 //     Positions of the mole and pontoons are read off the aerial (0.47 m a pixel), so they are good to a few metres. Not verified: the boats (count and colours are generic, a handful of
-//     white, blue, red and wood hulls), the exact windows of the Tonnara (read from two views of its west front; the other fronts repeat them), the parapet height.
+//     white, blue, red and wood hulls), the exact windows and height. The 2023 view from the harbour and a terrace view of the land side show the gable,
+//     paired shutters and tiled ridge. See docs/STREET-QA.md for references.
+import { MOLE_TOP, MOLE_OUTLINE } from '../city/sferracavallo-mole.js';
 import { streamed } from './parts.js';
 import * as THREE from 'three';
 import { OUT_ADDAURA } from './lmc-out-nord-addaura.js';
 import { makeShore, defMats as shoreMats } from './lmc-corallo.js';
 import { gozzo, HULLS, defMats as boatMats } from './lmc-mondello.js';
 import { TREE_CLEAR, WEED_CLEAR } from '../props/tree-clear.js';
-import { box, prism, panel, crenel, frame, gridMesh, part, begin, end, pauseModel, defMat, groundY, initShared, RNG, ringSegs, noiseDots } from './lmc-kit.js';
+import { box, prism, panel, pairsOf, extrude, frame, gridMesh, part, begin, end, pauseModel, defMat, groundY, initShared, RNG, ringSegs, noiseDots } from './lmc-kit.js';
 
 const BARC_COAST = [[-6888,-10435,-6856,-10447,-6850,-10458,-6856,-10470,-6863,-10477,-6878,-10472,-6897,-10475,-6928,-10518,-6940,-10533,-6947,-10551,-6961,-10565,-6967,-10566,-6976,-10563,-6989,-10564,-6997,-10559,-7002,-10561,-7009,-10559,-7015,-10547,-7025,-10538,-7046,-10523,-7038,-10515,-7029,-10515,-7034,-10507,-7022,-10492,-6998,-10478,-6965,-10452,-6941,-10430,-6945,-10429,-6967,-10443,-6978,-10444,-7009,-10450,-7011,-10445,-6997,-10440,-7003,-10438,-7003,-10434,-7000,-10430,-6984,-10429,-6973,-10424,-6953,-10417,-6958,-10411,-6958,-10401,-6940,-10397,-6923,-10380,-6915,-10361,-6914,-10331,-6920,-10317,-6928,-10320,-6946,-10334,-6954,-10331,-6958,-10318,-6949,-10296,-6943,-10281,-6942,-10256,-6942,-10255,-6947,-10232,-6947,-10232,-6956,-10222,-6955,-10203,-6956,-10182,-6953,-10165,-6945,-10127,-6935,-10105,-6928,-10091,-6939,-10054,-6942,-10000,-6950,-9975,-6954,-9965,-6961,-9957,-6982,-9932,-6985,-9921,-6991,-9919,-7003,-9911,-7016,-9901,-7020,-9894,-7028,-9895,-7035,-9887,-7042,-9883,-7044,-9878,-7050,-9878,-7056,-9878,-7059,-9876,-7064,-9870,-7068,-9871,-7083,-9871,-7086,-9863,-7090,-9859,-7105,-9859,-7111,-9855,-7118,-9844,-7132,-9837,-7143,-9828,-7157,-9810,-7168,-9794,-7178,-9782,-7186,-9772,-7198,-9766,-7206,-9762,-7215,-9759,-7232,-9747,-7234,-9743,-7232,-9740,-7241,-9732,-7245,-9720,-7252,-9716,-7256,-9693,-7268,-9683,-7273,-9683,-7289,-9668,-7311,-9667,-7317,-9658,-7325,-9658,-7326,-9646,-7341,-9634,-7352,-9634,-7358,-9630,-7369,-9627,-7380,-9633,-7384,-9628,-7383,-9615,-7374,-9609,-7384,-9600,-7403,-9587,-7409,-9577,-7421,-9571,-7427,-9565,-7427,-9550,-7420,-9536,-7415,-9535,-7410,-9529,-7410,-9515,-7419,-9508,-7430,-9492,-7445,-9452]];   // OSM coastline w1042857352 from the tip of the Punta di Barcarello to the mole of Sferracavallo harbour
 const BARC_ROAD = [-7397,-9496,-7397,-9498,-7397,-9500,-7397,-9502,-7397,-9504,-7397,-9505,-7397,-9507,-7391,-9528,-7386,-9545,-7384,-9551,-7381,-9556,-7379,-9559,-7375,-9564,-7371,-9568,-7352,-9585,-7351,-9586,-7331,-9604,-7153,-9767,-7144,-9773,-7134,-9780,-7120,-9788,-7099,-9799,-7065,-9819,-7048,-9829,-7032,-9841,-7022,-9849,-7012,-9857,-7011,-9858,-7001,-9866,-7000,-9867,-6989,-9877,-6977,-9888,-6967,-9900,-6948,-9920,-6932,-9939,-6925,-9948,-6919,-9957,-6916,-9962,-6914,-9967,-6912,-9974,-6910,-9983,-6909,-9991,-6907,-10007,-6907,-10008,-6905,-10026,-6903,-10042,-6902,-10055,-6901,-10070,-6901,-10083,-6901,-10099,-6901,-10101,-6902,-10111,-6905,-10134,-6906,-10139,-6909,-10169,-6911,-10181,-6912,-10191,-6913,-10203,-6913,-10207,-6912,-10217,-6912,-10229,-6911,-10236,-6910,-10240,-6908,-10256,-6898,-10299,-6893,-10323];   // Via Barcarello (OSM w1565079016 and w286088650), the road the promenade runs beside
@@ -42,50 +44,150 @@ for (let i = 0; i < BARC_ROAD.length - 2; i += 2) {
 // Sferracavallo harbour
 // ---------------------------------------------------------------------------------------------------------------------------
 const FP_TON = [[-7426.1, -9402.8], [-7439.5, -9381.1], [-7429.7, -9375.1], [-7416.2, -9396.8]];
+// Keep the gable thresholds and paved mole clear of generic planting.
+for (const circle of [[-7436, -9376, 4.1], [-7419.5, -9401.8, 3.6]]) {
+  TREE_CLEAR.push(circle); WEED_CLEAR.push(circle);
+}
+for (let x = -7641; x <= -7465; x += 8) {
+  TREE_CLEAR.push([x, -9405, 8.2]); WEED_CLEAR.push([x, -9405, 8.2]);
+}
 const SEAL = -0.2;   // the sea's level (as in lmc-corallo.js)
 let HM = false;
 function harbourMats() {
   if (HM) return; HM = true; initShared(); shoreMats(); boatMats();   // (bcLime, the weathered limestone, is the Corallo shore's)
-  defMat('tonStone', 128, 128, [4, 4], (g, w, h) => { g.fillStyle = '#a99683'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 900, 3, 7301, ['rgba(70,52,40,0.18)', 'rgba(230,205,185,0.2)', 'rgba(120,96,80,0.18)']); });
-  // one bay of the front, 5 m wide and 10.4 m high: stone and old plaster in patches, an arched opening below, two storeys of small shuttered windows above, a slit under the parapet
-  defMat('tonBay', 256, 512, [1, 1], (g, w, h) => {
-    const k = w / 5, Y = (m) => h - m * k, X = (u) => u * k, r = RNG(7302);
-    g.fillStyle = '#a99683'; g.fillRect(0, 0, w, h);
-    noiseDots(g, w, h, 2400, 3.2, 7303, ['rgba(70,52,40,0.2)', 'rgba(232,208,190,0.22)', 'rgba(120,96,80,0.18)', 'rgba(60,70,60,0.08)']);
-    for (let i = 0; i < 9; i++) { g.fillStyle = r() < 0.5 ? 'rgba(205,180,165,0.35)' : 'rgba(110,88,72,0.25)'; g.beginPath(); g.ellipse(r() * w, r() * h, 12 + r() * 30, 8 + r() * 20, r() * 3, 0, 7); g.fill(); }   // patches of old plaster
-    g.fillStyle = 'rgba(60,44,34,0.3)'; g.fillRect(0, Y(0.35), w, 0.35 * k);   // the foot, damp
-    const arch = (cx, y0, wd, hh) => { g.fillStyle = '#2d2824'; g.beginPath(); g.moveTo(X(cx - wd / 2), Y(y0)); g.lineTo(X(cx - wd / 2), Y(y0 + hh - wd / 2)); g.arc(X(cx), Y(y0 + hh - wd / 2), wd / 2 * k, Math.PI, 0); g.lineTo(X(cx + wd / 2), Y(y0)); g.fill(); g.strokeStyle = 'rgba(200,185,165,0.55)'; g.lineWidth = 3; g.stroke(); };
-    arch(1.5, 0, 1.9, 2.7);
-    const win = (cx, y0) => { g.fillStyle = 'rgba(210,195,175,0.6)'; g.fillRect(X(cx - 0.62), Y(y0 + 1.6), 1.24 * k, 1.6 * k); g.fillStyle = '#5b4838'; g.fillRect(X(cx - 0.5), Y(y0 + 1.5), 1.0 * k, 1.4 * k); g.fillStyle = 'rgba(30,20,12,0.5)'; for (let m = 0; m < 6; m++) g.fillRect(X(cx - 0.5), Y(y0 + 1.5) + m * 0.23 * k, 1.0 * k, 2); };
-    for (const cx of [1.0, 3.9]) { win(cx, 3.5); win(cx, 6.5); }
-    g.fillStyle = '#2d2824'; g.fillRect(X(2.5) - 3, Y(9.7), 6, 0.55 * k);
-    g.fillStyle = 'rgba(70,52,40,0.4)'; g.fillRect(0, Y(10.4), w, 0.2 * k);
+  // Worn limewash over exposed courses. The second texture holds the timber
+  // openings only, so the two gables do not repeat a cropped long facade.
+  defMat('tonStone', 128, 128, [4, 4], (g, w, h) => {
+    const r = RNG(7301);
+    g.fillStyle = '#d6b6a1'; g.fillRect(0, 0, w, h);
+    for (let row = 0; row < 14; row++) for (let col = -1; col < 8; col++) {
+      const x = col * 17 + (row % 2) * 9, y = row * 9;
+      if (Math.cos(x * .1) + Math.sin(y * .12) + r() > 1.25) {
+        g.fillStyle = '#ac8b74'; g.fillRect(x, y, 17, 9);
+        g.fillStyle = r() < .54 ? '#c3a98e' : '#b9a087'; g.fillRect(x, y, 16, 8);
+      }
+    }
+    noiseDots(g, w, h, 1250, 2.3, 7303, ['#45342936', '#f7e8ce42', '#774f392e']);
+  });
+  defMat('tonBay', 256, 512, [1, 1], g => {
+    const rect = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    rect('#30271f', 0, 0, 256, 512);
+    // Two colours of inset, louvred shutters on the upper half.
+    for (const x of [0, 128]) {
+      rect('#af927a', x, 0, 128, 256);
+      rect('#352c27', x + 6, 7, 116, 244);
+      for (const l of [x + 12, x + 66]) {
+        rect(x ? '#595344' : '#475657', l, 18, 50, 226);
+        for (let y = 25; y < 235; y += 9) {
+          rect(x ? '#39332e' : '#253336', l + 5, y, 40, 4);
+          rect('#fff4db33', l + 5, y + 4, 40, 2);
+        }
+      }
+    }
+    // Heavy double door behind a stone arch, with studs and iron straps.
+    for (let j = 0; j < 14; j++) rect(j % 3 ? '#624637' : '#715242', j * 18 + 3, 256, 16, 256);
+    rect('#201c1b', 126, 256, 4, 256);
+    for (const y of [363, 463]) for (const x of [0, 163]) {
+      rect('#201f20', x, y, 94, 9);
+      for (let k = 0; k < 3; k++) rect('#a3907b', x + 14 + k * 28, y + 3, 3, 3);
+    }
+    for (const x of [107, 148]) {
+      g.beginPath(); g.arc(x, 411, 7, 0, Math.PI * 2);
+      g.strokeStyle = '#241f1e'; g.lineWidth = 5; g.stroke();
+    }
+    noiseDots(g, 256, 512, 2600, 2, 7308, ['#21161340', '#f4d3aa26']);
   });
 }
 function buildTonnara() {
   harbourMats();
-  const P = FP_TON, ys = P.map(p => groundY(p[0], p[1])), lo = Math.min(...ys), base = ys.reduce((a, b) => a + b, 0) / ys.length, top = base + 10.4;
+  const P = FP_TON, ys = P.map(p => groundY(...p)), lo = Math.min(...ys);
+  const base = ys.reduce((a, b) => a + b, 0) / 4, top = base + 10.4;
   begin(lo);
-  prism('tonStone', P, lo - 0.4, top);
-  const cx = P.reduce((a, p) => a + p[0], 0) / 4, cz = P.reduce((a, p) => a + p[1], 0) / 4;
+  prism('tonStone', P, lo - .45, top);
+  const door = (M, x, foot, width, h) => {
+    const r = width / 2, spring = foot + h - r;
+    const leaf = new THREE.Shape();
+    leaf.moveTo(x - r, foot); leaf.lineTo(x - r, spring);
+    leaf.absarc(x, spring, r, Math.PI, 0, true); leaf.lineTo(x + r, foot);
+    // UVs select the lower half of the joinery sheet.
+    part('tonBay', new THREE.ShapeGeometry(leaf, 6), {
+      M, p: [0, 0, .032], uv: 'keep', uvk: [.99 / width, .49 / h],
+      uvo: [.5 - x * .99 / width, .005 - foot * .49 / h], noao: true });
+    for (const side of [-1, 1]) box('tonStone', .24, h - r, .24, {
+      M, p: [x + side * (r + .12), foot, .065], c: '#e0d6cc' });
+    const arc = radius => Array.from({ length: 13 }, (_, j) => {
+      const t = j * Math.PI / 12;
+      return [x + Math.cos(t) * radius, spring + Math.sin(t) * radius, .18];
+    });
+    gridMesh('tonStone', [arc(r + .24), arc(r)], (i, j) => [j / 11, i * .08], { M, c: '#e0d6cc' });
+    gridMesh('tonStone', [arc(r), arc(r).map(([u,v]) => [u,v,0])], (i,j) => [j / 11, i * .06], { M, c: '#8d8279' });
+    box('tonStone', .31, .38, .3, { M, p: [x, foot + h - .04, .1], c: '#fff2d8' });
+  };
   for (let i = 0; i < 4; i++) {
-    const A = P[i], B = P[(i + 1) % 4], L = Math.hypot(B[0] - A[0], B[1] - A[1]), tx = (B[0] - A[0]) / L, tz = (B[1] - A[1]) / L; let nx = -tz, nz = tx;
-    const mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2; if ((mx - cx) * nx + (mz - cz) * nz < 0) { nx = -nx; nz = -nz; }
-    const F = frame(mx, base, mz, nx, nz);
-    panel('tonBay', L, 10.4, { M: F, p: [0, 0, 0.04], uvk: [L / 5, 1] });
-    crenel(frame(mx + nx * 0.05, top, mz + nz * 0.05, nx, nz), L, { c: '#a08d7b' });
+    const A = P[i], B = P[(i + 1) % 4], L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+    const nx = (A[1] - B[1]) / L, nz = (B[0] - A[0]) / L;
+    const mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2;
+    const F = frame(mx, base, mz, nx, nz), short = i % 2 === 1;
+    // Narrow trim is built from the two visible faces. Avoid indexing
+    // hundreds of buried box faces as collision edges on this street.
+    const trim = (x, y, w, h, d, c) => {
+      panel('tonStone', w, h, { M: F, p: [x, y, d], uvk: [w / 4, h / 4], c });
+      if (d > .1) panel('tonStone', w, d, { M: F, p: [x, y + h, d], rx: -Math.PI / 2, uvk: [w / 4, d / 4], c });
+    };
+    const shutter = (x, y, height, alt) => {
+      panel('tonBay', 1.15, height, { M: F, p: [x, y, .035], uvk: [.492, .49], uvo: [alt ? .504 : .004, .505] });
+      trim(x, y - .11, 1.34, .12, .17, '#f5e8d7');
+    };
+    trim(0, -.76, L, .87, .042, '#9c8e81');
+    for (const end of [-1, 1]) trim(end * (L / 2 - .27), -.4, .54, 10.85, .05, '#cabcad');
+    if (short) {
+      for (const side of [-1, 1]) {
+        for (const y of [3.58, 7.06]) shutter(side * 2.75, y, 1.57, i === 3);
+        trim(side * 2.85, 10.18, .4, .28, .06, '#463c34');
+      }
+      const step = groundY(mx, mz) - base;
+      door(F, 0, step + .39, 2.23, 3.22);
+      // Two low limestone treads following local grade at each gable.
+      for (let j = 0; j < 2; j++) box('tonStone', 3.15 - j * .34, .19, 1.32 - j * .58,
+        { M: F, p: [0, step + j * .19, .66 - j * .29], c: '#efe6d8', noao: true });
+    } else {
+      trim(0, 10.11, L, .27, .18, '#a38d79');
+      for (const x of [-9.6, -3.2, 3.2, 9.6]) {
+        shutter(x, 3.54, i === 0 ? 1.87 : 2.12, x > 0);
+        if (i === 2 || Math.abs(x) > 8) shutter(x, 7.04, 1.61, i === 0);
+        if (i === 0) door(F, x, groundY(mx + x * nz, mz - x * nx) - base - .04, 1.86, 2.87);
+        else shutter(x, .6, 1.66, true);
+      }
+      // Only the waterside parapet carries the row of short teeth.
+      if (i === 0) for (let j = 0; j < 34; j++) {
+        const height = j < 8 || j > 25 ? .57 : .32;
+        trim((j - 16.5) * L / 34, 10.35, .4, height, .19, '#dacbbb');
+      }
+    }
   }
+  const cx = P.reduce((a,p) => a + p[0],0) / 4, cz = P.reduce((a,p) => a + p[1],0) / 4;
+  const roof = frame(cx, base, cz, -13.45, 21.7);
+  // Courses run down to the gutters on both slopes, even though the
+  // footprint is rotated relative to the city grid.
+  const gable = new THREE.Shape();
+  gable.moveTo(-5.77, 0); gable.lineTo(5.77, 0); gable.lineTo(0, 1.62); gable.closePath();
+  for (const side of [-1, 1]) {
+    extrude('tonStone', gable, .24, { M: roof, p: [0, 10.38, side < 0 ? -12.78 : 12.54] });
+    const slope = [[side * 6, 10.22], [side * 6, 10.4], [0, 12.07]];
+    gridMesh('tile', slope.map(([x,y]) => [[x,y,-13],[x,y,13]]),
+      (i,j) => [j * 10, [0,.08,2.7][i]], { M: roof, flip: side > 0, c: '#d4cbbd', noao: true });
+  }
+  box('tonStone', .51, 1.85, .55, { M: roof, p: [-1.4, 11.31, -.4], c: '#ae9e8f' });
   const o = end('Tonnara di Sferracavallo'); o.userData.solids = [[P.flat(), null, top]]; return o;
 }
 // the breakwater, from the aerial: deck x -7637 to -7465, z -9412 to -9398, rubble armour 15 m wide on its north and a hook of rubble turning south at the west head
-const MOLE_DECK = [[-7637, -9412], [-7465, -9412], [-7465, -9398], [-7637, -9398]];
+const MOLE_DECK = pairsOf(MOLE_OUTLINE);
 const MOLE_RUBBLE = [[-7468, -9412], [-7636, -9412], [-7645, -9405], [-7645, -9384]];   // the outer edge of the deck and the hook, west then south
 function buildMole() {
   harbourMats();
   const r = RNG(7311); begin(SEAL);
-  let top = 1.0; for (let x = -7640; x <= -7465; x += 8) for (const z of [-9411, -9405, -9399]) top = Math.max(top, groundY(x, z) + 0.12);   // the deck is flat: above the streamed ground of the mole (0.8 to 2.1 m), which would otherwise poke through it
-  prism('bcLime', MOLE_DECK, -3, top, { c: '#bdbbb4' });   // the deck: pale grey concrete, its sides down into the sea
-  prism('bcLime', [[-7645, -9412], [-7637, -9412], [-7637, -9384], [-7645, -9384]], -3, top, { c: '#bdbbb4' });   // the head
+  const top = MOLE_TOP;
+  prism('bcLime', MOLE_DECK, -3, top, { c: '#bdbbb4' });
   // the rubble armour: a slope from the deck's outer edge into the sea, ragged, in 3 rows
   const G = [];
   for (let i = 0; i < MOLE_RUBBLE.length - 1; i++) {
@@ -119,11 +221,20 @@ function* buildBoats() {
     }
   }
   yield* pauseModel();
-  for (let k = 0; k < 12; k++) { const x = -7575 + k * 8.3, len = 5 + r() * 2.5; if (r() < 0.1) continue; boat(r, x, -9398 + 0.5 + len / 2 + 0.4, -Math.PI / 2, len, SEAL, r() < 0.3); }   // along the inside of the quay, bows to it
+  for (let k = 0; k < 12; k++) { const x = -7575 + k * 7.9, len = 5 + r() * 2.5; if (r() < 0.1) continue; boat(r, x, -9398 + 0.5 + len / 2 + 0.4, -Math.PI / 2, len, SEAL, r() < 0.3); }   // along the inside of the quay, bows to it
   yield* pauseModel();
-  { const [A, B] = [FP_TON[0], FP_TON[1]], L = Math.hypot(B[0] - A[0], B[1] - A[1]), tx = (B[0] - A[0]) / L, tz = (B[1] - A[1]) / L, nx = -tz, nz = tx;   // hauled out on trestles along the Tonnara's west wall (the long side P0 to P1; its outward side is the west)
-    const sg = nx < 0 ? 1 : -1;
-    for (let k = 0; k < 5; k++) { const u = (k + 0.6) * L / 5.4, len = 5 + r() * 2.2, x = A[0] + tx * u + nx * sg * (2.8 + len * 0.2), z = A[1] + tz * u + nz * sg * (2.8 + len * 0.2); boat(r, x, z, Math.atan2(tz, tx), len, groundY(x, z) + 0.55, k % 2 === 0); } }
+  // Keep the boats on cradles parallel to the quay. With only 25.5 m
+  // available the former row of five 5–7 m boats overlapped nose to stern.
+  const [A, B] = FP_TON, L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+  const tx = (B[0] - A[0]) / L, tz = (B[1] - A[1]) / L;
+  for (let k = 0; k < 4; k++) {
+    const u = (k + .5) * L / 4, len = 4.65 + r() * .7;
+    const x = A[0] + tx * u - tz * 3.45, z = A[1] + tz * u + tx * 3.45;
+    const y = groundY(x, z), M = frame(x, y, z, tx, tz);
+    boat(r, x, z, Math.atan2(tz, tx), len, y + .67, k === 2);
+    for (const side of [-1, 1]) box('mnHull', 1.6, .65, .29, { M, p: [0, -.27, side * 1.31], c: '#6a5040' });
+    if (k % 2 === 0) box('mnHull', .067, 4.6 + k * .4, .067, { M, p: [0, 1.18, .46], c: '#e3dbca' });
+  }
   yield* pauseModel();
   return end('Sferracavallo harbour boats');
 }

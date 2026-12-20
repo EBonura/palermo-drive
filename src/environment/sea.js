@@ -14,6 +14,7 @@ import { vehicleLOD } from '../vehicles/detail.js';
 // to say it took care of it, else the page reloads). A window event 'pd-drowned' ({ x, z }) tells missions to fail the run.
 import * as THREE from 'three';
 import { scratchFor, signedDistanceGen } from './shore-distance.js';
+import { MOLE_OUTLINE, onSferracavalloMole } from '../city/sferracavallo-mole.js';
 import { WATER_HOLES, dockTide } from '../city/dock-ground.js';
 const SEA_VCOLOR4 = !THREE.ShaderChunk.color_pars_vertex.includes('vec3 vColor');
 import { pairs, rng, weldModel } from '../core/core.js';
@@ -71,6 +72,7 @@ function* rasterLandIter(box, k, src, outLand, sliced = false) {
     else if (it.k === 1) { g.beginPath(); path(it.p); g.closePath(); g.fill(); }
     else { g.lineWidth = it.w; g.beginPath(); path(it.p); g.stroke(); }
   }
+  g.beginPath(); path(MOLE_OUTLINE); g.closePath(); g.fill();
   g.fillStyle = '#000'; for (const r of WATER_HOLES) { g.beginPath(); path(r); g.closePath(); g.fill(); }   // flooded dry docks (src/city/port-yard.js)
   if (sliced) yield;
   const px = g.getImageData(0, 0, w, h).data, land = outLand && outLand.length >= w * h ? outLand : new Uint8Array(w * h);
@@ -518,11 +520,17 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
   // Is (x, z) open water? Exact (a 3 m field, bilinear) near the camera, the manifest coastline (world.isLand) elsewhere.
   // Never true before the manifest is in: nobody drowns while the map is still loading.
   function isWater(x, z) {
+    // The fine field still rounds the edge to a 3 m grid.
+    if (onSferracavalloMole(x, z)) return false;
     if (front) { const v = sampleField(front, x, z); if (v === v) return v > 0; }
     return !!(world && world.manifest) && !world.isLand(x, z);
   }
   // Signed distance to the shore (m, + over water): the fine window where the camera is, the coarse field elsewhere.
   function shoreAt(x, z) {
+    if (onSferracavalloMole(x, z)) return Math.min(0, fieldDistance(x, z));
+    return fieldDistance(x, z);
+  }
+  function fieldDistance(x, z) {
     if (front) { const v = sampleField(front, x, z); if (v === v) return v; }
     if (coarse) { const v = sampleField(coarse, x, z); if (v === v) return v; return coarse.sdf[clamp(((z - coarse.z0) * coarse.k) | 0, 0, coarse.h - 1) * coarse.w + clamp(((x - coarse.x0) * coarse.k) | 0, 0, coarse.w - 1)]; }
     return 1000;
