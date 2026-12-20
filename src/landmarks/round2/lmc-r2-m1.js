@@ -25,8 +25,9 @@
 // photos) and the plan of its folded plates (two dihedra, from how they look from the north, west and south west); the lamps of the Ignazio Florio railing (only its corner bases and plain posts).
 // The names of the thirteen victims and the Latin of the Charles V cartouche are not lettered: they cannot be read in the photos.
 import * as THREE from 'three';
+import { streamed } from '../parts.js';
 import { TREE_CLEAR } from '../../props/tree-clear.js';
-import { PI, bx, box, lathe, panel, extrude, begin, end, defMat, part, gridMesh, mul, rotY, tr, frame, groundY, rail, RNG } from '../lmc-kit.js';
+import { PI, bx, box, lathe, panel, extrude, begin, end, endSteps, pauseModel, defMat, part, gridMesh, mul, rotY, tr, frame, groundY, rail, RNG } from '../lmc-kit.js';
 import { setup, limb, blob, taper, figure, eagle, unit, wpt, siteSegs, siteRect, open, at, SQ } from '../lmc-monuments.js';
 
 const S = 'mnStone', D = 'r2m1';
@@ -54,7 +55,7 @@ function marble(g, w, h, seed, c = '#dcd8cc') {
   g.fillStyle = c; g.fillRect(0, 0, w, h); const r = RNG(seed);
   for (let i = 0; i < w * h / 70; i++) { g.fillStyle = r() < 0.5 ? 'rgba(110,100,82,0.07)' : 'rgba(255,255,250,0.25)'; g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 3); }
 }
-function paintSheet(g) {
+function* paintSheet(g) {
   const R = (k, f) => { const [x, y, w, h] = RG[k]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); f(w, h); g.restore(); };
   g.clearRect(0, 0, AT, AT);
   R('ifText', (w, h) => {
@@ -62,14 +63,18 @@ function paintSheet(g) {
     words(g, w, [['MDCCCXCVII', 52, 15], ['QUESTA EFFIGIE D’IGNAZIO FLORIO', 86, 18], ['A SPESE DI POPOLO', 108, 15], ['VUOL RICORDARE IL BENE E L’ONORE', 131, 16], ['FATTI ALLA PATRIA', 153, 15], ['ATTIVANDONE', 174, 15], ['LE INDUSTRIE E I COMMERCI', 196, 15], ['N. MDCCCXXXVIII M. MDCCCXCI', 233, 15]], '#55524a');
     g.fillRect(w / 2 - 22, 67, 44, 1.5); g.fillRect(w / 2 - 22, 214, 44, 1.5);
   });
+  yield;
   R('cvText', (w, h) => {
     marble(g, w, h, 4102, '#cfccc2');
     words(g, w, [['D · O · M', 18, 20], ['CAROLO V', 41, 18], ['HASSIACO SAXONICO', 62, 12], ['GERMANICO HISPANICO GALLICO', 78, 12], ['AFRICANO TURCICO', 94, 12], ['IMPERATORI TER MAXIMO', 126, 12]], '#4c4940');
     strokes(g, 10, 108, w - 20, 1, 12, 4103, '#6e6a5f'); strokes(g, 10, 140, w - 20, 6, 13, 4104, '#7a766a');
   });
+  yield;
   R('faint', (w, h) => { marble(g, w, h, 4105, '#d3cfc3'); strokes(g, 8, 7, w - 16, 8, 9, 4106, '#8a8578'); });
   R('crText', (w, h) => { marble(g, w, h, 4107); words(g, w, [['«LA MONARCHIA', 13, 17], ['CI UNISCE»', 32, 17], ['CRISPI', 52, 14]], '#4a4a40'); });
+  yield;
   R('mfText', (w, h) => { words(g, w, [['AI CADUTI', 18, 27, 6], ['NELLA LOTTA', 49, 27, 6], ['CONTRO', 80, 27, 6], ['LA MAFIA', 111, 27, 6]], '#1c0d08', 700); });
+  yield;
   R('maze', (w) => {   // traced on the orthophoto: pixel positions of a 900 px picture 14 m wide, centred on the labyrinth
     const k = w / (2 * MAZE.a * 64.3), P = (x, y) => [(x - 450) * k + w / 2, (y - 450) * k + w / 2];
     g.strokeStyle = '#e9e6da'; g.lineWidth = 3.4; g.lineJoin = 'miter';
@@ -82,17 +87,20 @@ function paintSheet(g) {
       [[480, 722], [765, 745]], [[205, 700], [395, 712], [395, 760]],
     ]) { g.beginPath(); L.forEach((q, i) => i ? g.lineTo(...P(...q)) : g.moveTo(...P(...q))); g.stroke(); }
   });
+  yield;
   R('balus', (w, h) => { g.fillStyle = '#e2ddcf'; for (let i = 0; i < 16; i++) { const x = i * 16 + 8; g.fillRect(x - 3, 0, 6, h); ell(g, x, h * 0.62, 6.2, 12, '#e2ddcf'); ell(g, x, h * 0.24, 4.2, 4, '#e2ddcf'); g.fillStyle = '#b9b2a0'; g.fillRect(x + 2, h * 0.5, 2, h * 0.3); g.fillStyle = '#e2ddcf'; } g.fillRect(0, 0, w, 4); g.fillRect(0, h - 4, w, 4); });
   R('relief', (w, h) => {
     marble(g, w, h, 4108, '#d3ccba'); g.strokeStyle = '#a79e88'; g.lineWidth = 5; g.strokeRect(3, 3, w - 6, h - 6);
     const r = RNG(4109);
     for (let i = 0; i < 9; i++) { const x = 20 + r() * (w - 40), y = 40 + r() * (h - 62), hh = 34 + r() * 30; for (const [dx, c] of [[3, '#9d937c'], [0, '#ece6d6']]) { ell(g, x + dx, y + 4, hh * 0.17, hh * 0.4, c, r() * 0.5 - 0.25); ell(g, x + dx, y - hh * 0.44, hh * 0.12, hh * 0.13, c); ell(g, x + dx + hh * 0.22, y - hh * 0.1, hh * 0.24, hh * 0.06, c, r() * 2 - 1); } }
   });
+  yield;
   R('cartouche', (w, h) => {
     marble(g, w, h, 4110, '#d3ccba');
     for (let i = 0; i < 26; i++) { const a = i / 26 * 2 * PI; ell(g, w / 2 + Math.cos(a) * 33, h / 2 + Math.sin(a) * 47, 11, 7, i % 2 ? '#a69c86' : '#ede7d8', a + 1); }
     ell(g, w / 2, h / 2, 27, 40, '#8f8c84'); ell(g, w / 2, h / 2 + 3, 20, 31, '#aaa69c'); ell(g, w / 2, 16, 20, 10, '#a69c86');
   });
+  yield;
   R('ifFrieze', (w, h) => {   // three shells and two sea creatures
     marble(g, w, h, 4111);
     const shell = (x, rr) => { ell(g, x, h * 0.62, rr, rr * 0.95, '#c1bba9'); g.strokeStyle = '#85806f'; g.lineWidth = 1.5; for (let i = -4; i <= 4; i++) { g.beginPath(); g.moveTo(x, h * 0.9); g.lineTo(x + i * rr * 0.24, h * 0.62 - rr * 0.9 + Math.abs(i) * 1.7); g.stroke(); } };
@@ -100,6 +108,7 @@ function paintSheet(g) {
     for (const s of [-1, 1]) { const cx = w / 2 + s * 60; g.strokeStyle = '#8f897767'; g.lineWidth = 11; g.beginPath(); g.moveTo(cx - s * 34, h * 0.66); g.bezierCurveTo(cx - s * 10, h * 0.05, cx + s * 2, h * 1.05, cx + s * 30, h * 0.6); g.stroke(); ell(g, cx + s * 30, h * 0.6, 9, 7, '#9d9786'); }
     g.fillStyle = '#9d9786'; g.fillRect(0, 0, w, 3); g.fillRect(0, h - 3, w, 3);
   });
+  yield;
   R('trophy', (w, h) => {   // a breastplate, a round shield, a drum, spears
     marble(g, w, h, 4112); g.strokeStyle = '#968f7c'; g.lineWidth = 4;
     for (const [x0, y0, x1, y1] of [[10, 56, 110, 12], [20, 10, 100, 54], [150, 52, 246, 14], [160, 10, 236, 56]]) { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
@@ -107,6 +116,7 @@ function paintSheet(g) {
     for (const rr of [16, 8]) { g.beginPath(); g.arc(128, 32, rr, 0, 7); g.stroke(); }
     g.lineWidth = 2; for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(186 + i * 9, 18); g.lineTo(204 + i * 9, 48); g.stroke(); }
   });
+  yield;
   R('vfFrieze', (w, h) => {   // flutes between wheels and anchors
     marble(g, w, h, 4113); g.fillStyle = '#a69f8c'; for (let x = 2; x < w; x += 7) g.fillRect(x, 7, 3, h - 14);
     for (let i = 0; i < 4; i++) {
@@ -185,22 +195,26 @@ function buildVincenzo() {
 // Ignazio Florio: bronze on a marble pedestal with the inscription and a frieze of shells and sea creatures, inside a cast iron railing with a stone base at each corner
 // ====================================================================================================
 const IF = { O: [-89.0, -1009.5], N: unit(0.89, -0.45) };
-function buildIgnazio() {
+function* buildIgnazio() {
   define(); const { M, drop } = open(IF, 3.6), W = '#dcd8cc', W2 = '#c8c3b4', B = '#313b34', IR = '#23252a';
   SQ(M, S, 2.2, -drop, 0.35, '#b4b0a4'); SQ(M, S, 1.82, 0.35, 0.65, W2);
   SQ(M, S, 1.5, 0.65, 1.3, W); SQ(M, S, 1.62, 1.3, 1.46, W2); taper(M, 0, 0, 1.46, 1.86, 1.46, 1.46, 1.22, 1.22, '#cbc5b2'); SQ(M, S, 1.28, 1.86, 2.02, W);
   taper(M, 0, 0, 2.02, 4.5, 1.12, 1.12, 1.0, 1.0, W);
   dec('ifText', M, 1.9, 2.36, 0, 2.08, 1.128, 0, { rx: -0.048 });
   SQ(M, S, 1.1, 4.5, 4.62, W2); SQ(M, S, 1.04, 4.62, 5.07, W);
+  yield* pauseModel();
   for (const k of [0, 1, 3]) dec('ifFrieze', mul(M, rotY(k * PI / 2)), 2.04, 0.43, 0, 4.63, 1.05);
   SQ(M, S, 1.16, 5.07, 5.2, W2); taper(M, 0, 0, 5.2, 5.38, 1.18, 1.18, 1.34, 1.34, W); SQ(M, S, 1.36, 5.38, 5.47, W2); SQ(M, S, 1.05, 5.47, 5.58, W);
   SQ(M, S, 0.7, 5.58, 5.76, '#2a302b', 0, 0, 0.55);
   const F = at(M, 0, 5.76, 0);
+  yield* pauseModel();
   coatMan(F, 2.85, B, [[[-0.21, 0.6, 0.07], [-0.02, 0.645, 0.135]], [[0.2, 0.575, 0], [0.19, 0.43, 0.06]]], { hem: 0.3, flare: 0.2, beard: '#232b26' });
   drape(F, [[0.3, 2.05], [0.62, 0.9], [0.34, 0.82], [0.2, 1.4]], -0.12, 0.1, '#29322c');   // the open coat swinging out on his left
+  yield* pauseModel();
   // the railing: panels, posts with a wreath, the eagles' spread wings between them, the four corner bases with their posts
   const A = 3.5;
   for (let k = 0; k < 4; k++) {
+    yield* pauseModel();
     const K = mul(M, rotY(k * PI / 2));
     rail(at(K, 0, 0.02, A), 2 * A - 0.7, 1.15);
     for (const x of [-1.75, 0, 1.75]) { bx(S, K, x - 0.05, x + 0.05, -drop, 1.35, A - 0.05, A + 0.05, { c: IR, noao: true }); ring(K, [x, 1.52, A], 0.17, 0.04, IR, { n: 6 }); }
@@ -208,7 +222,7 @@ function buildIgnazio() {
     SQ(K, S, 0.36, -drop, 0.95, W2, A, A); SQ(K, S, 0.44, 0.95, 1.08, W, A, A);
     limb(K, [A, 1.08, A], [A, 2.3, A], 0.1, 0.045, IR, 6); blob(K, [A, 2.42, A], [0.16, 0.2, 0.16], IR);
   }
-  return end('Monumento a Ignazio Florio');
+  return yield* endSteps('Monumento a Ignazio Florio');
 }
 
 // ====================================================================================================
@@ -216,28 +230,35 @@ function buildIgnazio() {
 // Towards Via Libertà.
 // ====================================================================================================
 const CR = { O: [-776.6, -1602.2], N: unit(-0.87, 0.49) };
-function buildCrispi() {
+function* buildCrispi() {
   define(); const { M, drop } = open(CR, 3.1), W = '#d6d4cc', W2 = '#c2c0b7', B = '#59655b', B2 = '#49544b', B3 = '#6a766b';
   SQ(M, S, 3.15, -drop, 0.4, '#b5b3aa', 0, 0, 2.9); SQ(M, S, 2.85, 0.4, 0.75, W2, 0, 0, 2.6);
   SQ(M, S, 2.6, 0.75, 1.3, W, 0, 0, 2.35); taper(M, 0, 0, 1.3, 2.05, 2.6, 2.35, 1.38, 1.3, '#cdcbc2');
   SQ(M, S, 1.24, 2.05, 3.25, W, 0, 0, 1.14); SQ(M, S, 1.34, 3.25, 3.4, W2, 0, 0, 1.22);
   dec('crText', M, 2.0, 0.8, 0, 2.2, 1.152);
+  yield* pauseModel();
   // the eagle and its wreath on the slope
   ring(M, [0, 1.62, 2.06], 0.5, 0.11, '#8b9084', { rx: -1.0, n: 12 }); eagle(mul(at(M, 0, 1.4, 2.2), new THREE.Matrix4().makeRotationX(-0.75).scale(new THREE.Vector3(0.62, 0.62, 0.62))), '#8b9084');
+  yield* pauseModel();
   // the upper pedestal and Crispi
   taper(M, 0, -0.5, 3.4, 5.85, 0.72, 0.62, 0.62, 0.52, W); SQ(M, S, 0.82, 5.85, 6.08, W2, 0, -0.5, 0.72); SQ(M, S, 0.62, 6.08, 6.2, W, 0, -0.5, 0.55);
+  yield* pauseModel();
   coatMan(at(M, 0, 6.2, -0.5), 2.7, B, [[[-0.18, 0.6, 0.07], [0.08, 0.645, 0.135]], [[0.18, 0.6, 0.07], [-0.08, 0.615, 0.15]]], { hem: 0.28, flare: 0.16 });
+  yield* pauseModel();
   // the group: a seated woman in the middle, another standing with a banner on her left, a figure leaning in from her right, drapery falling over the front of the block
   blob(M, [0, 3.65, 0.55], [0.78, 0.42, 0.75], B2, 1); limb(M, [-0.15, 3.68, 0.9], [-0.25, 3.2, 1.33], 0.3, 0.16, B, 6); limb(M, [0.2, 3.65, 0.9], [0.3, 3.42, 1.3], 0.28, 0.15, B, 6);
   const W1 = at(M, 0.02, 3.3, 0.48); lathe(S, [[0.001, 0.4], [0.42, 0.4], [0.27, 0.95], [0.36, 1.35], [0.12, 1.55], [0.001, 1.55]], 8, { M: W1, c: B, s: [1, 1, 0.75], noao: true });
   blob(W1, [0, 1.8, 0.04], [0.19, 0.23, 0.2], B3, 1); limb(W1, [-0.28, 1.38, 0], [-0.62, 1.08, 0.28], 0.13, 0.09, B, 5); limb(W1, [-0.62, 1.08, 0.28], [-0.5, 0.82, 0.55], 0.09, 0.06, B3, 5);
+  yield* pauseModel();
   limb(W1, [0.28, 1.38, 0], [0.56, 1.24, 0.3], 0.13, 0.09, B, 5); limb(W1, [0.56, 1.24, 0.3], [0.34, 1.12, 0.52], 0.09, 0.06, B3, 5);
   figure(at(M, 0.85, 3.35, 0.05, -0.25), 2.25, B2, { arms: [[[-0.2, 0.62, 0.1], [-0.06, 0.66, 0.18]], [[0.25, 0.72, 0.04], [0.22, 0.88, 0.08]]] });
+  yield* pauseModel();
   limb(M, [1.12, 3.4, 0.2], [1.5, 6.35, 0.05], 0.05, 0.03, B2, 5); drape(M, [[1.36, 5.25], [1.5, 6.25], [1.05, 5.95], [0.72, 5.2], [1.0, 5.35], [1.05, 4.85]], -0.02, 0.14, B);
   blob(M, [-0.9, 3.75, 0.55], [0.5, 0.45, 0.45], B, 1); limb(M, [-0.82, 3.95, 0.55], [-0.62, 4.55, 0.42], 0.3, 0.2, B2, 6); blob(M, [-0.58, 4.8, 0.45], [0.17, 0.2, 0.18], B3);
+  yield* pauseModel();
   limb(M, [-0.82, 4.4, 0.5], [-1.45, 4.55, 0.75], 0.12, 0.08, B, 5); limb(M, [-1.45, 4.55, 0.75], [-1.75, 4.3, 0.85], 0.08, 0.055, B3, 5); limb(M, [-1.0, 3.6, 0.8], [-1.35, 3.0, 1.2], 0.25, 0.1, B2, 5);
   drape(M, [[-1.55, 3.55], [-1.06, 3.55], [-1.1, 2.65], [-1.33, 2.4], [-1.5, 2.9]], 1.16, 0.08, B2);
-  return end('Monumento a Francesco Crispi');
+  return yield* endSteps('Monumento a Francesco Crispi');
 }
 
 // ====================================================================================================
@@ -417,11 +438,11 @@ const inFilippo = (f) => { if (!f.p) return false; for (let i = 0; i < f.p.lengt
 // ground round the others; the trees round Crispi are real and stay outside its base.
 TREE_CLEAR.push([VF.O[0], VF.O[1], 8], [IF.O[0], IF.O[1], 11], [CR.O[0], CR.O[1], 4], [305.5, -778, 34], [OB.O[0], OB.O[1], 13], [CV.O[0], CV.O[1], 7], [FV.O[0], FV.O[1], 21]);
 
-const spec = (name, Q, build, walls, more = {}) => ({ name, x: Q.O[0], z: Q.O[1], radius: 20, skipIds: [], build, walls, ...more });
+const spec = (name, Q, build, walls, more = {}) => ({ name, x: Q.O[0], z: Q.O[1], radius: 20, skipIds: [], ...(typeof build === 'function' ? { build } : build), walls, ...more });
 export const R2_M1 = [
   spec('Monumento a Vincenzo Florio', VF, buildVincenzo, siteSegs(VF, cham(2.1, 0.7))),
-  spec('Monumento a Ignazio Florio', IF, buildIgnazio, siteRect(IF, -3.85, 3.85, -3.85, 3.85)),
-  spec('Monumento a Francesco Crispi', CR, buildCrispi, siteRect(CR, -3.15, 3.15, -2.9, 2.9)),
+  spec('Monumento a Ignazio Florio', IF, streamed(buildIgnazio), siteRect(IF, -3.85, 3.85, -3.85, 3.85)),
+  spec('Monumento a Francesco Crispi', CR, streamed(buildCrispi), siteRect(CR, -3.15, 3.15, -2.9, 2.9)),
   spec('Monumento ai caduti nella lotta contro la mafia', MF, buildMafia, siteRect(MF, -2.2, 2.2, -1.85, 1.4)),
   spec('Obelisco alle Tredici Vittime', OB, buildObelisco, siteRect(OB, -3.8, 3.8, -3.8, 3.8)),
   spec('Monumento a Carlo V', CV, buildCarlo, siteRect(CV, -2.75, 2.75, -2.75, 2.75)),

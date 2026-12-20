@@ -111,7 +111,9 @@ try {
     // Force every checkpoint to suspend. Alternate independent jobs so an
     // accidentally shared collector cannot hide behind sequential execution.
     models.slice.ms = -1;
-    const names = ['Chiesa di Santa Maria della Grotta al Cassaro', 'Baia del Corallo shore -17_-20', 'Stazione Centrale', 'Albero Falcone', 'Tempietto (Palchetto della Musica)', 'school Istituto Gonzaga',
+    const names = ['Monumento a Ruggero Settimo', 'Monumento a Carlo Cottone', 'Monumento a Ignazio Florio', 'Monumento a Vittorio Emanuele II',
+      'Monumento ai Caduti e alla Libertà', 'Monumento a Giuseppe Garibaldi', 'Monumento a Francesco Crispi',
+      'Chiesa di Santa Maria della Grotta al Cassaro', 'Baia del Corallo shore -17_-20', 'Stazione Centrale', 'Albero Falcone', 'Tempietto (Palchetto della Musica)', 'school Istituto Gonzaga',
       'Villa Zito', 'Villa Pajno', 'Villa Airoldi', 'Villa Whitaker', 'Villino Favaloro', 'Casina di Villa Trabia',
       "Conca d'Oro", 'La Torre', 'Forum Palermo', 'Politeama Garibaldi', 'Mondello beach front', 'Mondello beach gate', 'Antico Stabilimento Balneare di Mondello', 'Mondello cabins north', 'Villa Garibaldi (giant ficus)', 'Stadio Renzo Barbera', 'Giardino Inglese', 'Sferracavallo harbour boats', 'Via Barcarello east shore -15_-20'];
     const jobs = CITY_LANDMARKS.filter(l => names.includes(l.name) && l.buildSteps)

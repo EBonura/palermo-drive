@@ -5,7 +5,7 @@
 // church's footprint (OSM way 49863590): about 5 m from the facade, five metres west of the middle door. Not verified: the pattern of the cast iron foot, the shape of the arms.
 // The piazza has no trees in the photos, so this file also keeps out the two orange trees and the two fan palms that the game could plant there (which pair shows differs from one load to the next) (TREE_CLEAR; the tile's random numbers are untouched, see src/props/props.js OWN_CLEARS).
 import * as THREE from 'three';
-import { defMat, begin, end, part, lathe, cyl, sphere, cone, box, mul, tr, groundY } from './lmc-kit.js';
+import { defMat, begin, end, part, lathe, cyl, sphere, cone, box, mul, tr, groundY, RNG } from './lmc-kit.js';
 import { TREE_CLEAR } from '../props/tree-clear.js';
 
 export const POLE = [332.0, 63.5];   // x, z in game metres
@@ -15,7 +15,15 @@ const IRON = '#26231f', STONE = '#8b857a';
 let ready = false;
 function setup() {
   if (ready) return; ready = true;
-  defMat('snStone', 64, 64, [1.2, 1.2], (g, w, h) => { g.fillStyle = '#9a9488'; g.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { g.fillStyle = i & 1 ? 'rgba(60,54,46,.22)' : 'rgba(225,218,200,.2)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } });
+  // Keep the stone flecks stable across tile reloads and texture restores.
+  defMat('snStone', 64, 64, [1.2, 1.2], (g, w, h) => {
+    const random = RNG(3320635);
+    g.fillStyle = '#9a9488'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 160; i++) {
+      g.fillStyle = i & 1 ? 'rgba(60,54,46,.22)' : 'rgba(225,218,200,.2)';
+      g.fillRect(random() * w, random() * h, 2, 2);
+    }
+  });
   defMat('snIron', 0, 0, [1, 1], null, { roughness: 0.55, metalness: 0.25 });
   defMat('snGlass', 0, 0, [1, 1], null, { roughness: 0.3, metalness: 0, emissive: new THREE.Color('#ffb15a'), emissiveIntensity: 0.0 });
 }

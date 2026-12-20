@@ -19,8 +19,9 @@
 // date and names on the Capaci stelae); the faces and drapery of all statues; which way the popes and angels of the Immacolata face; the heights, estimated from photos.
 // The Cala mural streams with the Nautico in lmc-schools.js.
 import * as THREE from 'three';
+import { streamed } from './parts.js';
 import { TREE_CLEAR } from '../props/tree-clear.js';
-import { PI, bx, box, cyl, lathe, panel, extrude, begin, end, defMat, part, mul, tr, rotY, frame, groundY, initShared, rail, noiseDots, streaks, paintAshlar, RNG } from './lmc-kit.js';
+import { PI, bx, box, cyl, lathe, panel, extrude, begin, end, endSteps, pauseModel, defMat, part, mul, tr, rotY, frame, groundY, initShared, rail, noiseDots, streaks, paintAshlar, RNG } from './lmc-kit.js';
 
 // ---------------------------------------------------------------------------------------------------
 // materials: one near white grain that every stone and bronze part tints (so a monument is one or two draws), an ashlar for large walls, and one sheet of painted details
@@ -43,7 +44,7 @@ function textLines(g, x, y, w, n, dy, seed, c) { const r = RNG(seed); g.fillStyl
 function swag(g, x, y, w, h, c, d) {
   const n = 3; for (let i = 0; i < n; i++) { const x0 = x + i * w / n, x1 = x0 + w / n; for (let k = 0; k <= 12; k++) { const t = k / 12, u = x0 + (x1 - x0) * t, v = y + h * 0.25 + Math.sin(t * PI) * h * 0.42; g.fillStyle = k % 2 ? c : d; g.beginPath(); g.arc(u, v, h * (0.1 + 0.09 * Math.sin(t * PI)), 0, 7); g.fill(); } }
 }
-function paintDetails(g) {
+function* paintDetails(g) {
   const R = (k, f) => { const [x, y, w, h] = RG[k]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); f(w, h); g.restore(); };
   g.fillStyle = RUST; g.fillRect(0, 0, AT, AT);
   R('veRelief', (w, h) => {
@@ -52,7 +53,9 @@ function paintDetails(g) {
     for (let i = 0; i < 26; i++) { const x = 10 + i * 9.4 + r() * 4; relFig(g, x + 2, h - 14, 46 + r() * 16, 'rgba(90,88,80,0.35)'); relFig(g, x, h - 16, 46 + r() * 16, '#e8e6de'); }
     g.strokeStyle = '#9b988e'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
   });
+  yield;
   R('veText', (w, h) => { g.fillStyle = '#dedcd4'; g.fillRect(0, 0, w, h); g.strokeStyle = '#a6a39a'; g.lineWidth = 6; g.strokeRect(5, 5, w - 10, h - 10); textLines(g, 18, 24, w - 36, 9, 10, 1202, '#6d6a62'); });
+  yield;
   R('plaque', (w, h) => { g.fillStyle = '#e4e2da'; g.fillRect(0, 0, w, h); g.strokeStyle = '#b4b0a4'; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4); textLines(g, 14, 30, w - 28, 5, 17, 1203, '#77736a'); });
   R('frieze', (w, h) => {
     g.fillStyle = '#26312d'; g.fillRect(0, 0, w, h); const r = RNG(1204);
@@ -60,12 +63,14 @@ function paintDetails(g) {
     for (let i = 0; i < 6; i++) { const x = 40 + r() * (w - 80), y = 36 + r() * 20; g.fillStyle = '#51665b'; g.beginPath(); g.ellipse(x, y + 20, 24, 14, -0.3, 0, 7); g.fill(); g.beginPath(); g.ellipse(x + 22, y + 2, 7, 16, 0.6, 0, 7); g.fill(); }
     for (let i = 0; i < 46; i++) { const x = i * 11.3 + r() * 6, hh = 56 + r() * 40, y = h - 4 - r() * 10; relFig(g, x + 3, y, hh, '#17201d'); relFig(g, x, y - 2, hh, r() < 0.5 ? '#647a6d' : '#566a60'); }
   });
+  yield;
   R('names', (w, h) => {
     g.fillStyle = RUST; g.fillRect(0, 0, w, h); g.fillStyle = '#f2eee6'; g.textAlign = 'center'; g.textBaseline = 'middle';
     ['23 MAGGIO 1992', 'GIOVANNI FALCONE', 'FRANCESCA MORVILLO', 'ROCCO DICILLO', 'ANTONIO MONTINARO', 'VITO SCHIFANI'].forEach((t, i) => {
       g.font = '500 23px Georgia, "Times New Roman", serif'; const k = Math.min(1, (w - 12) / g.measureText(t).width); g.save(); g.translate(w / 2, 26 + i * 41); g.scale(k, 1.12); g.fillText(t, 0, 0); g.restore();
     });
   });
+  yield;
   R('emblem', (w, h) => {   // the emblem of the Republic: a star on a toothed wheel between two branches, a ribbon below
     g.fillStyle = RUST; g.fillRect(0, 0, w, h); const cx = w / 2, cy = h * 0.46; g.strokeStyle = g.fillStyle = '#eceae4';
     g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, 27, 0, 7); g.stroke(); for (let i = 0; i < 20; i++) { const a = i * PI / 10; g.fillRect(cx + Math.cos(a) * 31 - 3, cy + Math.sin(a) * 31 - 3, 6, 6); }
@@ -73,8 +78,10 @@ function paintDetails(g) {
     for (const sg of [-1, 1]) for (let i = 0; i < 11; i++) { const a = PI / 2 + sg * (0.35 + i * 0.22); g.beginPath(); g.ellipse(cx + Math.cos(a) * 45, cy + Math.sin(a) * 47, 9, 4, a + sg * 0.9, 0, 7); g.fill(); }
     g.beginPath(); g.moveTo(14, h - 26); g.quadraticCurveTo(cx, h - 2, w - 14, h - 26); g.lineTo(w - 22, h - 12); g.quadraticCurveTo(cx, h + 10, 22, h - 12); g.closePath(); g.fill();
   });
+  yield;
   R('cadText', (w, h) => { g.fillStyle = '#d5c19b'; g.fillRect(0, 0, w, h); textLines(g, 8, 10, w - 16, 12, 9.4, 1205, '#5d4e36'); });
   R('shields', (w, h) => { g.fillStyle = '#d8d6ce'; g.fillRect(0, 0, w, h); for (let i = 0; i < 4; i++) { const x = 5 + i * 31; g.fillStyle = '#b3b0a6'; g.beginPath(); g.moveTo(x, 12); g.lineTo(x + 25, 12); g.lineTo(x + 25, 34); g.quadraticCurveTo(x + 22, 50, x + 12, 56); g.quadraticCurveTo(x + 3, 50, x, 34); g.fill(); g.fillStyle = '#e2e0d9'; g.fillRect(x + 5, 18, 15, 24); textLines(g, x + 5, 25, 15, 2, 7, 1210 + i, '#77736a'); } });
+  yield;
   R('garland', (w, h) => { g.fillStyle = '#d8d3c4'; g.fillRect(0, 0, w, h); swag(g, 0, 4, w, h - 8, '#bdb6a2', '#efeadc'); });
   R('medal', (w, h) => {   // a carved wreath with two hanging ribbons
     g.fillStyle = '#d9c7a2'; g.fillRect(0, 0, w, h);
@@ -236,23 +243,29 @@ export const SQ = (M, key, a, y0, y1, c, x = 0, z = 0, b = a) => bx(key, M, x - 
 //    and on it the king in a plumed bicorne on a standing horse, dark bronze, facing north to Via Roma.
 // ====================================================================================================
 const VE = { O: [470.0, 584.8], N: unit(-0.52, -0.854) };
-function buildVittorio() {
+function* buildVittorio() {
   const { M, drop } = open(VE, 3.2), W = '#dfddd5', W2 = '#cfccc2', B = '#39403b', BD = '#272c29', S = 'mnStone';
   bx(S, M, -2.2, 2.2, -drop, 0.25, -3.1, 3.1, { c: '#a9a59b' }); bx(S, M, -1.98, 1.98, 0.25, 0.5, -2.88, 2.88, { c: '#b6b2a8' });
   SQ(M,S,1.92,.71,.82,'#a69885',0,0,2.79);
   SQ(M, S, 1.84, 0.5, 0.82, W2, 0, 0, 2.7); SQ(M, S, 1.68, 0.82, 2.18, W, 0, 0, 2.52); SQ(M, S, 1.88, 2.18, 2.42, W2, 0, 0, 2.72);
+  yield* pauseModel();
   for (const s of [-1, 1]) {
     dec('shields', M, 3.9, 0.95, s * 1.7, 1.02, 0, s * PI / 2);
     dec('garland', M, 3.3, 0.55, s * 1.78, 2.4, 0, s * PI / 2); dec('shields', M, 2.4, 0.95, 0, 1.02, s * 2.54, s < 0 ? PI : 0);
   }
+  yield* pauseModel();
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) eagle(at(M, sx * 1.45, 2.42, sz * 2.3, Math.atan2(sx * 0.7, sz), 0.95), W);
+  yield* pauseModel();
   SQ(M, S, 1.42, 2.42, 2.78, W2, 0, 0, 2.02); SQ(M, S, 1.24, 2.78, 5.2, W, 0, 0, 1.82); SQ(M, S, 1.38, 5.2, 5.35, W2, 0, 0, 1.96); SQ(M, S, 1.56, 5.35, 5.62, W, 0, 0, 2.14);
   SQ(M, S, 1.05, 5.62, 5.82, W2, 0, 0, 1.75);
   for (const s of [-1, 1]) dec('veRelief', M, 3.0, 1.6, s * 1.26, 3.25, 0, s * PI / 2);
   dec('veText', M, 1.9, 1.75, 0, 3.15, -1.84, PI);
   box(S, 1.1, 0.12, 3.1, { M, p: [0, 5.8, 0], c: BD });
-  const H = at(M, 0, 5.9, 0.05, 0, 1.18); horse(H, B, BD, false); rider(H, B, BD, 'bicorne', 'rein');
-  return end('Monumento a Vittorio Emanuele II');
+  yield* pauseModel();
+  const H = at(M, 0, 5.9, 0.05, 0, 1.18); horse(H, B, BD, false);
+  yield* pauseModel();
+  rider(H, B, BD, 'bicorne', 'rein');
+  return yield* endSteps('Monumento a Vittorio Emanuele II');
 }
 
 // ====================================================================================================
@@ -264,19 +277,21 @@ const COLONNADES = [
   [[-1653.8, -3314.2], [-1657.7, -3320.2], [-1661.6, -3324.5], [-1666.5, -3327.8], [-1671.9, -3330.0], [-1677.7, -3331.0], [-1683.5, -3330.7], [-1688.2, -3329.5]],
   [[-1694.5, -3326.2], [-1699.4, -3322.4], [-1703.0, -3317.9], [-1705.7, -3312.7], [-1707.1, -3307.2], [-1707.3, -3301.4], [-1706.2, -3295.7], [-1703.6, -3289.5]],
 ];
-function colonnade(line) {
+function* colonnade(line) {
   const ST = '#d6c6a6', COL = '#e6e0d2', S = 'mnStone';
   const L = [0]; for (let i = 1; i < line.length; i++) L.push(L[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
   const at_ = (s) => { let i = 0; while (i < line.length - 2 && L[i + 1] < s) i++; const u = (s - L[i]) / (L[i + 1] - L[i]); return [line[i][0] + (line[i + 1][0] - line[i][0]) * u, line[i][1] + (line[i + 1][1] - line[i][1]) * u]; };
   let top = -1e9; for (const p of line) top = Math.max(top, groundY(p[0], p[1]));
   const I = new THREE.Matrix4();
   for (let i = 0; i < line.length - 1; i++) {
+    yield* pauseModel();
     const a = line[i], b = line[i + 1], l = L[i + 1] - L[i], F = frame((a[0] + b[0]) / 2, top, (a[1] + b[1]) / 2, -(b[1] - a[1]) / l, (b[0] - a[0]) / l);
     bx(S, F, -l / 2 - 0.12, l / 2 + 0.12, Math.min(groundY(a[0], a[1]), groundY(b[0], b[1])) - top - 0.3, 0.95, -0.5, 0.5, { c: '#c4b99f', noao: true });
     bx(S, F, -l / 2 - 0.1, l / 2 + 0.1, 4.95, 5.55, -0.42, 0.42, { c: ST, noao: true }); bx(S, F, -l / 2 - 0.15, l / 2 + 0.15, 5.55, 5.8, -0.55, 0.55, { c: '#c9b996', noao: true });
   }
   const total = L[L.length - 1], n = Math.round((total - 1.6) / 2.6);
   for (let k = 0; k <= n; k++) {
+    yield* pauseModel();
     const p = at_(0.8 + (total - 1.6) * k / n), m = mul(I, tr(p[0], top, p[1]));
     if (k === 0 || k === n) {   // the square piers that close each wing
       SQ(m, S, 0.62, 0.95, 6.3, ST); SQ(m, S, 0.76, 6.3, 6.55, '#c9b996'); SQ(m, S, 0.45, 6.55, 7.0, ST); continue;
@@ -286,38 +301,49 @@ function colonnade(line) {
     if (k % 2 === 0) SQ(m, S, 0.24, 5.8, 6.3, ST);
   }
 }
-function buildCaduti() {
+function* buildCaduti() {
   const { M, drop } = open(CAD, 6), ST = '#d3bf98', ST2 = '#bfac87', PALE = '#e2dac6', B = '#233c35', S = 'mnStone';
+  yield* pauseModel();
   // the low platform and the steps up to the group
   bx(S, M, -11.8, 11.8, -drop, 0.18, -2.8, 7.6, { c: '#cfc8b8', noao: true }); bx(S, M, -9.6, 9.6, 0.18, 0.36, -2.8, 6.4, { c: '#d6cfbe', noao: true });
   for (let i = 0; i < 9; i++) bx(S, M, -4.7 + i * 0.3, 4.7 - i * 0.3, 0.36 + i * 0.3, 0.66 + i * 0.3, 0, 5.0 - i * 0.42, { c: i % 2 ? '#d9d2c0' : '#cdc5b2', noao: true });
   // wall: plinth, body, frieze, cornice
   bx(S, M, -7.9, 7.9, -drop, 1.5, -2.55, 0.45, { c: ST2 }); bx('mnAsh', M, -7.3, 7.3, 1.5, 7.8, -2.0, 0, { c: ST });
+  yield* pauseModel();
   bx(S, M, -7.4, 7.4, 3.85, 4.25, -2.1, 0.41, { c: PALE }); bx(S, M, -7.45, 7.45, 7.8, 8.2, -2.25, 0.25, { c: ST2 });
   for (const s of [-1, 1]) {
     dec('frieze', M, 4.6, 2.55, s * 3.15, 4.3, 0.06, 0, { uvk: [255 / AT, 127 / AT], uvo: [(s < 0 ? 0.5 : 256.5) / AT, 1 - 255.5 / AT] });
     dec('garland', M, 4.5, 0.75, s * 3.15, 6.98, 0.05, 0, { c: '#efd9ae' });
-    for (let k = 0; k < 5; k++) { const x = s * (1.4 + k * 0.85); figure(at(M, x, 4.3, 0.12, -s * 0.25, 1), 1.5 + (k % 2) * 0.35, B, { arms: k % 2 ? [[[-0.22, 0.8, 0.05], [-0.18, 1.0, 0.1]], [[0.2, 0.55, 0.05], [0.14, 0.45, 0.1]]] : undefined }); }
+    for (let k = 0; k < 5; k++) {
+      yield* pauseModel();
+      const x = s * (1.4 + k * 0.85);
+      figure(at(M, x, 4.3, 0.12, -s * 0.25, 1), 1.5 + (k % 2) * 0.35, B, { arms: k % 2 ? [[[-0.22, 0.8, 0.05], [-0.18, 1.0, 0.1]], [[0.2, 0.55, 0.05], [0.14, 0.45, 0.1]]] : undefined });
+    }
     // pylons
     SQ(M, S, 1.22, -drop, 1.9, ST2, s * 6.45, -1.0, 1.55); SQ(M, 'mnAsh', 1.0, 1.9, 8.7, ST, s * 6.45, -1.0, 1.3); SQ(M, S, 1.18, 8.7, 9.0, ST2, s * 6.45, -1.0, 1.48); SQ(M, S, 0.9, 9.0, 9.35, ST, s * 6.45, -1.0, 1.15);
+    yield* pauseModel();
     dec('medal', M, 1.5, 1.5, s * 6.45, 6.75, 0.32);
   }
+  yield* pauseModel();
   // the central field, the round pedestal and Liberty with the second figure
   SQ(M, S, 0.95, 4.25, 7.75, PALE, 0, 0.05, 0.12);
   cyl(S, 1.25, 1.4, 0.5, 14, { M, p: [0, 3.0, 0.95], c: PALE, noao: true }); cyl(S, 0.95, 1.15, 0.95, 14, { M, p: [0, 3.5, 0.95], c: '#ece6d6', noao: true });
   figure(at(M, -0.3, 4.45, 0.9), 3.35, '#2d3a34', { arms: [[[-0.24, 0.86, 0.03], [-0.22, 1.02, 0.06]], [[0.2, 0.56, 0.08], [0.2, 0.46, 0.14]]] });
+  yield* pauseModel();
   figure(at(M, 0.55, 4.45, 1.0, -0.2), 2.8, '#35463d', { arms: [[[-0.18, 0.56, 0.08], [-0.1, 0.62, 0.16]], [[0.32, 0.7, 0.03], [0.46, 0.76, 0.06]]] });
   // the obelisk behind the wall
   const Z = -3.0;
   SQ(M, 'mnAsh', 2.0, -drop, 8.2, ST, 0, Z, 1.6); SQ(M, S, 1.9, 8.2, 8.55, ST2, 0, Z, 1.9); SQ(M, S, 1.6, 8.55, 9.75, ST, 0, Z, 1.6); SQ(M, S, 1.75, 9.75, 10.0, ST2, 0, Z, 1.75);
   taper(M, 0, Z, 10.0, 21.2, 1.38, 1.38, 1.02, 1.02, ST); SQ(M, S, 1.2, 21.2, 21.55, ST2, 0, Z, 1.2);
   dec('medal', M, 1.9, 1.5, 0, 10.05, Z + 1.43, 0, { rx: -0.03 }); dec('cadText', M, 1.85, 2.6, 0, 11.9, Z + 1.34, 0, { rx: -0.032 }); dec('medal', M, 1.7, 1.7, 0, 19.2, Z + 1.12, 0, { rx: -0.032 });
+  yield* pauseModel();
   blob(M, [0, 21.85, Z], [0.4, 0.4, 0.4], B, 1);
   const V = at(M, 0, 22.15, Z);
   figure(V, 2.8, '#2f3d36', { arms: [[[-0.2, 0.92, 0.04], [-0.14, 1.1, 0.08]], [[0.28, 0.66, 0.1], [0.38, 0.7, 0.18]]] }); wings(V, 2.8, '#2f3d36', 1.15);
   part(S, new THREE.TorusGeometry(0.34, 0.07, 4, 10), { M: V, p: [-0.42, 3.38, 0.22], c: '#2f3d36', noao: true });
-  for (const line of COLONNADES) colonnade(line);
-  return end('Monumento ai Caduti e alla Libertà');
+  yield* pauseModel();
+  for (const line of COLONNADES) yield* colonnade(line);
+  return yield* endSteps('Monumento ai Caduti e alla Libertà');
 }
 function colonnadeWalls() {
   const o = [];
@@ -334,7 +360,7 @@ const isColonnadeFence = (f) => f.p && COLONNADES.some(l => Math.hypot(f.p[0] - 
 //    and Ragusa's horse walking, Garibaldi in cap and beard with his right arm raised. It faces the street (east-north-east).
 // ====================================================================================================
 const GAR = { O: [-902.7, -1738.0], N: unit(0.9, -0.43) };
-function buildGaribaldi() {
+function* buildGaribaldi() {
   const { M, drop } = open(GAR, 3.5), W = '#dcdad2', W2 = '#c9c6bc', B = '#4d5240', BD = '#353a2e', S = 'mnStone';
   bx(S, M, -2.1, 2.1, -drop, 0.5, -2.9, 1.7, { c: W2 }); SQ(M, S, 1.75, 0.5, 1.9, W, 0, -0.75, 1.9); SQ(M, S, 1.9, 1.9, 2.15, W2, 0, -0.75, 2.05); SQ(M, S, 1.55, 2.15, 2.55, W, 0, -0.8, 1.75);
   const drum = (r, y0, h, c) => { SQ(M, S, r, y0, y0 + h, c, 0, -0.85, 1.4 + (r - 1.2)); cyl(S, r, r, h, 10, { M, p: [0, y0, 0.55 + (r - 1.2)], c, t0: -PI / 2, tl: PI, noao: true }); cyl(S, r, r, 0.01, 10, { M, p: [0, y0 + h, 0.55 + (r - 1.2)], c, t0: -PI / 2, tl: PI, noao: true }); };
@@ -342,6 +368,7 @@ function buildGaribaldi() {
   for (const s of [-1, 1]) { bx(S, M, s * 1.19, s * 1.27, 3.25, 5.15, -1.95, 0.35, { c: BD, noao: true }); dec('frieze', M, 2.1, 1.65, s * 1.285, 3.37, -0.8, s * PI / 2, { uvk: [150 / AT, 120 / AT], uvo: [(s < 0 ? 60 : 300) / AT, 1 - 252 / AT], c: '#d8d0b0' }); }
   bx(S,M,-.69,.69,3.61,5.2,1.42,1.76,{c:'#393736'});
   dec('veText', M, 1.25, 1.4, 0, 3.7, 1.77);
+  yield* pauseModel();
   // the rocks, then the lion on them, in front
   const r = RNG(1301);
   for (const [x, y, z, k] of [[-1.5, 0.35, 2.5, 0.85], [0.1, 0.45, 2.7, 1.1], [1.55, 0.3, 2.4, 0.8], [-0.8, 0.3, 3.8, 0.7], [0.8, 0.25, 3.95, 0.75], [-2.2, 0.2, 1.5, 0.65], [2.15, 0.2, 1.4, 0.6], [-0.7, 1.0, 2.2, 0.75], [0.8, 0.95, 2.15, 0.7], [0.05, 0.2, 4.35, 0.5]]) {
@@ -349,9 +376,13 @@ function buildGaribaldi() {
     part(S, g, { M, p: [x, y, z], c: r() < 0.5 ? '#9c9a92' : '#87857e', noao: true });
   }
   box(S, 1.5, 0.14, 2.7, { M, p: [0, 1.42, 2.75], c: '#2c302c' });
+  yield* pauseModel();
   lion(at(M, 0, 1.54, 2.75, -0.12, 0.98), '#313631', '#242825');
-  const H = at(M, 0, 6.9, -0.45, 0, 1.3); horse(H, B, BD, true); rider(H, B, BD, 'cap', 'point');
-  return end('Monumento a Giuseppe Garibaldi');
+  yield* pauseModel();
+  const H = at(M, 0, 6.9, -0.45, 0, 1.3); horse(H, B, BD, true);
+  yield* pauseModel();
+  rider(H, B, BD, 'cap', 'point');
+  return yield* endSteps('Monumento a Giuseppe Garibaldi');
 }
 
 // ====================================================================================================
@@ -480,12 +511,12 @@ TREE_CLEAR.push([VE.O[0], VE.O[1], 11], [CAD.O[0], CAD.O[1], 25], [GAR.O[0], GAR
   [ERC.O[0], ERC.O[1], 19], [ERC.O[0] + ERC.N[0] * 25, ERC.O[1] + ERC.N[1] * 25, 12]);
 TREE_CLEAR.push([-295, -513, 2]);   // the OSM tree that falls on the Teatro Massimo's front stair (src/landmarks/landmarks.js): the generic one stood sunk in the steps
 
-const spec = (name, S, build, walls, more = {}) => ({ name, x: S.O[0], z: S.O[1], radius: 20, skipIds: [], build, walls, ...more });
+const spec = (name, S, build, walls, more = {}) => ({ name, x: S.O[0], z: S.O[1], radius: 20, skipIds: [], ...(typeof build === 'function' ? { build } : build), walls, ...more });
 export const MONUMENTS = [
-  spec('Monumento a Vittorio Emanuele II', VE, buildVittorio, siteRect(VE, -2.2, 2.2, -3.1, 3.1)),
-  spec('Monumento ai Caduti e alla Libertà', CAD, buildCaduti, [...siteSegs(CAD, [[-11.8, -2.8], [-8.0, -4.2], [-2.1, -4.7], [2.1, -4.7], [8.0, -4.2], [11.8, -2.8], [11.8, 7.6], [-11.8, 7.6]]), ...colonnadeWalls()],
+  spec('Monumento a Vittorio Emanuele II', VE, streamed(buildVittorio), siteRect(VE, -2.2, 2.2, -3.1, 3.1)),
+  spec('Monumento ai Caduti e alla Libertà', CAD, streamed(buildCaduti), [...siteSegs(CAD, [[-11.8, -2.8], [-8.0, -4.2], [-2.1, -4.7], [2.1, -4.7], [8.0, -4.2], [11.8, -2.8], [11.8, 7.6], [-11.8, 7.6]]), ...colonnadeWalls()],
     { skipIds: ['w253675735'], dropWalls: ['w253675735'], radius: 40, clearFences: (f) => f.filter(o => !isColonnadeFence(o)) }),
-  spec('Monumento a Giuseppe Garibaldi', GAR, buildGaribaldi, siteSegs(GAR, [[-2.2, -3.0], [2.2, -3.0], [2.8, 1.6], [1.4, 4.7], [-1.4, 4.7], [-2.8, 1.6]])),
+  spec('Monumento a Giuseppe Garibaldi', GAR, streamed(buildGaribaldi), siteSegs(GAR, [[-2.2, -3.0], [2.2, -3.0], [2.8, 1.6], [1.4, 4.7], [-1.4, 4.7], [-2.8, 1.6]])),
   spec("Colonna dell'Immacolata", IMM, buildImmacolata, siteRect(IMM, -5.2, 5.2, -5.2, 5.2)),
   spec('Obelisco di Piazza Indipendenza', OBE, buildObelisco, siteRect(OBE, -4.0, 4.0, -4.0, 4.0)),
   spec('Stele di Capaci', CAPS, buildCapaci, [...siteRect(CAPS, -1.4, 1.2, -0.7, 0.65), ...siteRect(CAPN, -1.4, 1.2, -0.7, 0.65)]),

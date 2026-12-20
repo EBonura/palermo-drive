@@ -55,7 +55,7 @@ const region = (g, T, k, f) => { const [x, y, w, h] = T[k]; g.save(); g.beginPat
 // uv scale and offset that show region k of a sheet W x H on a part whose own uv runs 0..1
 const uvr = (T, W, H, k) => { const [x, y, w, h] = T[k]; return { uv: 'keep', uvk: [(w - 1) / W, (h - 1) / H], uvo: [(x + 0.5) / W, 1 - (y + h - 0.5) / H] }; };
 
-function paintDetails(g) {
+function* paintDetails(g) {
   g.clearRect(0, 0, DW, DH);
   // wrought iron round the Settimo monument, one post-to-post bay (1.5 x 1.3 m): crossing lyre arms between two rails, a garland hung across
   region(g, DET, 'rail', (w, h) => {
@@ -68,6 +68,7 @@ function paintDetails(g) {
     g.lineWidth = 3; g.strokeStyle = '#4b535e'; g.beginPath(); g.moveTo(0, 30); g.quadraticCurveTo(w / 2, 90, w, 30); g.stroke();
     for (const x of [4, w - 4]) g.fillRect(x - 3, 0, 6, h);
   });
+  yield;
   // the panels round the Cottone monument: a diagonal lattice with rosettes over a band of scrolls
   region(g, DET, 'lattice', (w, h) => {
     g.strokeStyle = g.fillStyle = '#666e78'; g.lineWidth = 6; g.strokeRect(3, 5, w - 6, h - 10);
@@ -76,12 +77,14 @@ function paintDetails(g) {
     for (const [x, y] of [[44, 49], [124, 49], [84, 49], [4, 49]]) { g.beginPath(); g.arc(x, y, x === 84 ? 12 : 7, 0, 7); g.fill(); }
     g.lineWidth = 4; for (let x = 12; x < w; x += 28) { g.beginPath(); g.arc(x, h - 18, 9, 0.4, 5.6); g.stroke(); }
   });
+  yield;
   region(g, DET, 'iron', (w, h) => { g.fillStyle = '#5c6470'; g.fillRect(0, 0, w, h); });
   // the shield on each pillar of the Tempietto balustrade
   region(g, DET, 'shield', (w, h) => {
     const path = (k) => { g.beginPath(); g.moveTo(w / 2 - 34 * k, h / 2 - 44 * k); g.lineTo(w / 2 + 34 * k, h / 2 - 44 * k); g.quadraticCurveTo(w / 2 + 40 * k, h / 2 + 16 * k, w / 2, h / 2 + 50 * k); g.quadraticCurveTo(w / 2 - 40 * k, h / 2 + 16 * k, w / 2 - 34 * k, h / 2 - 44 * k); g.fill(); };
     g.fillStyle = '#cfc9ba'; path(1.05); g.fillStyle = '#55534e'; path(0.84); g.fillStyle = '#8a867c'; path(0.46);
   });
+  yield;
   // engraved lettering on the front of the two shafts, as read on the photographs (the date under the Cottone text could not be read: left as worn strokes)
   const slab = (k, lines, seed) => region(g, DET, k, (w, h) => {
     paintMarble(g, w, h, seed, '#e2ded2', 'rgba(110,122,140,0.14)');
@@ -89,8 +92,10 @@ function paintDetails(g) {
     lines.forEach(([t, y, px]) => { g.font = px + 'px Georgia, "Times New Roman", serif'; const m = Math.min(1, (w - 14) / g.measureText(t).width); g.save(); g.translate(w / 2, y); g.scale(m, 1.1); g.fillText(t, 0, 0); g.restore(); });
   });
   slab('setText', [['A', 28, 22], ['RUGGIERO SETTIMO', 56, 24], ['GLI ITALIANI', 86, 22], ['NEL 1865', 115, 20]], 4431);
+  yield;
   slab('cotText', [['A CARLO COTTONE', 34, 24], ['PRINCIPE DI CASTELNUOVO', 64, 19], ['I SICILIANI', 92, 19]], 4432);
   region(g, DET, 'cotText', (w) => { const r = RNG(4433); g.fillStyle = 'rgba(98,94,85,0.55)'; for (let x = w / 2 - 62; x < w / 2 + 62; x += 5 + r() * 4) g.fillRect(x, 112 + r() * 3, 2 + r() * 2, 9 + r() * 4); });
+  yield;
   // the Settimo frieze: five wreaths joined by hanging garlands
   region(g, DET, 'wreaths', (w, h) => {
     g.fillStyle = '#dcd8cb'; g.fillRect(0, 0, w, h);
@@ -98,6 +103,7 @@ function paintDetails(g) {
     for (let i = 0; i < 5; i++) { const cx = 34 + i * 111; for (let k = 0; k < 14; k++) { const a = k * PI / 7; leaf(cx + Math.cos(a) * 17 + 1.5, h / 2 + Math.sin(a) * 17 + 1.5, a + 2, '#8f8a7a'); leaf(cx + Math.cos(a) * 17, h / 2 + Math.sin(a) * 17, a + 2, '#f1ede0'); } g.fillStyle = '#aca695'; g.beginPath(); g.arc(cx, h / 2, 6, 0, 7); g.fill(); }
     for (let i = 0; i < 4; i++) { const x0 = 56 + i * 111; for (let k = 0; k <= 10; k++) { const t = k / 10, x = x0 + 68 * t, y = 12 + Math.sin(t * PI) * 22; leaf(x + 1.5, y + 2, t * 3, '#8f8a7a'); leaf(x, y, t * 3 + 1, k % 2 ? '#efebdd' : '#c9c4b3'); } }
   });
+  yield;
   // the Cottone frieze: a row of dentils over a head in the middle and two long ribbon scrolls
   region(g, DET, 'medusa', (w, h) => {
     g.fillStyle = '#dad6c9'; g.fillRect(0, 0, w, h);
@@ -204,7 +210,11 @@ function setup() {
     noiseDots(g, w, h, 420, 1.6, 4419, ['rgba(20,28,26,0.22)', 'rgba(255,255,255,0.22)']);
   });
   // one sheet for the details of the monuments: the two iron railings, a solid iron patch, the shield of the Tempietto balustrade, the two inscriptions and the two carved friezes
-  defMat('pzDet', DW * SH, DH * SH, [1, 1], (g) => { g.save(); g.scale(SH, SH); paintDetails(g); g.restore(); }, { alphaTest: 0.5, side: THREE.DoubleSide, noShadow: true });
+  defMat('pzDet', DW * SH, DH * SH, [1, 1], function* (g) {
+    g.save(); g.scale(SH, SH);
+    yield* paintDetails(g);
+    g.restore();
+  }, { alphaTest: 0.5, side: THREE.DoubleSide, noShadow: true });
   // the Liberty kiosk, one sheet: the door face, a canted face with its two mosaic strips, the name board, the coffered underside of the canopy, one bay of the openwork parapet
   defMat('pzRib', DW * SH, DH * SH, [1, 1], (g) => { g.save(); g.scale(SH, SH); paintRib(g); g.restore(); }, { alphaTest: 0.5, side: THREE.DoubleSide });
 }
@@ -401,35 +411,41 @@ function gentlemanHead(S) {
   for (const x of [-0.048, 0.048]) S.ball([x, 0.872, 0.008], [0.011, 0.02, 0.014], STATUE);   // ears and side hair
 }
 // Ruggero Settimo: a bald old man in a long double breasted frock coat, the right hand slipped into it at the breast, the left arm behind the back, one foot forward; a draped stump behind the legs
-function settimoStatue(M) {
+function* settimoStatue(M) {
   const S = sculptor(M, 'pzMar'), C = STATUE;
   S.chain([[-0.085, 0.03, 0.09], [-0.075, 0.25, 0.04], [-0.05, 0.47, 0]], [0.028, 0.044, 0.062], C);   // the forward leg
   S.chain([[0.07, 0.03, 0.0], [0.068, 0.25, 0.0], [0.05, 0.47, 0]], [0.03, 0.045, 0.062], C);
   for (const [x, z] of [[-0.092, 0.105], [0.074, 0.025]]) S.ball([x, 0.022, z], [0.036, 0.024, 0.07], C);   // shoes
+  yield* pauseModel();
   S.loft([[0.025, 0.235, -0.03, 0.125, 0.07], [0.015, 0.34, -0.012, 0.12, 0.088], [0.005, 0.47, 0, 0.108, 0.084], [0, 0.55, 0, 0.096, 0.074], [0, 0.64, 0.008, 0.118, 0.087], [0, 0.715, 0.004, 0.14, 0.078], [0, 0.755, 0, 0.125, 0.064], [0, 0.79, 0, 0.05, 0.045]], C, 10, 0.025);
   S.limb([0.03, 0.56, 0.088], [0.075, 0.25, 0.058], 0.006, 0.012, MS, 4);   // the fall of the front of the coat
   for (const s of [-1, 1]) S.limb([s * 0.012, 0.645, 0.1], [s * 0.056, 0.758, 0.066], 0.006, 0.017, MS, 4);   // lapels
   for (const y of [0.54, 0.585, 0.63]) for (const x of [-0.025, 0.035]) S.ball([x, y, 0.086 + (y - 0.54) * 0.09], 0.007, '#bdb8a8');   // buttons
+  yield* pauseModel();
   S.chain([[-0.13, 0.735, -0.005], [-0.185, 0.6, 0.04], [-0.035, 0.66, 0.105]], [0.045, 0.034, 0.025], C);
   S.ball([-0.012, 0.667, 0.104], [0.022, 0.02, 0.014], C);   // the hand in the coat
   S.chain([[0.13, 0.735, -0.005], [0.175, 0.585, -0.04], [0.06, 0.52, -0.09]], [0.045, 0.034, 0.022], C);
+  yield* pauseModel();
   gentlemanHead(S);
   S.limb([-0.1, 0, -0.085], [-0.1, 0.27, -0.085], 0.055, 0.047, MS, 8);   // the support, its drapery thrown over the top
   S.loft([[-0.115, 0.17, -0.09, 0.035, 0.035], [-0.1, 0.27, -0.085, 0.082, 0.07], [-0.09, 0.32, -0.08, 0.05, 0.045]], C, 8, 0.1);
 }
 // Carlo Cottone: coat open and falling behind him to the heels, waistcoat and breeches, the left arm folded across the breast to the lapel, the right hand low with a scroll; curly hair
-function cottoneStatue(M) {
+function* cottoneStatue(M) {
   const S = sculptor(M, 'pzMar'), C = STATUE;
   S.chain([[-0.105, 0.03, 0.095], [-0.085, 0.25, 0.045], [-0.05, 0.49, 0]], [0.028, 0.045, 0.064], C);
   S.chain([[0.07, 0.03, 0.015], [0.072, 0.25, 0.012], [0.05, 0.49, 0]], [0.03, 0.045, 0.064], C);
   for (const [x, z] of [[-0.112, 0.115], [0.078, 0.042]]) S.ball([x, 0.022, z], [0.034, 0.024, 0.068], C);
+  yield* pauseModel();
   S.loft([[0, 0.025, -0.07, 0.13, 0.028], [0, 0.2, -0.065, 0.14, 0.035], [0, 0.4, -0.055, 0.128, 0.045], [0, 0.55, -0.035, 0.12, 0.055]], [MW, MS, MS], 12, 0.12);   // the coat behind
   S.loft([[0, 0.46, 0, 0.092, 0.07], [0, 0.55, 0, 0.087, 0.068], [0, 0.56, 0, 0.096, 0.076], [0, 0.585, 0, 0.09, 0.07], [0, 0.66, 0.006, 0.112, 0.084], [0, 0.72, 0.004, 0.14, 0.078], [0, 0.755, 0, 0.128, 0.064], [0, 0.79, 0, 0.052, 0.045]], C, 10, 0.012);
   for (const s of [-1, 1]) { S.limb([s * 0.108, 0.72, 0.045], [s * 0.093, 0.4, 0.02], 0.026, 0.018, C, 5); S.limb([s * 0.024, 0.66, 0.092], [s * 0.062, 0.765, 0.06], 0.007, 0.019, MS, 4); }   // the open fronts and the collar
+  yield* pauseModel();
   S.chain([[0.132, 0.735, -0.005], [0.2, 0.635, 0.065], [-0.008, 0.722, 0.1]], [0.046, 0.034, 0.023], C);
   S.ball([-0.018, 0.73, 0.1], [0.022, 0.022, 0.016], C);
   S.chain([[-0.132, 0.735, -0.005], [-0.168, 0.585, 0.012], [-0.15, 0.455, 0.07]], [0.044, 0.033, 0.022], C);
   S.limb([-0.2, 0.448, 0.072], [-0.09, 0.468, 0.1], 0.019, 0.019, C, 8);   // the scroll
+  yield* pauseModel();
   gentlemanHead(S);
   for (const [x, y, z, r] of [[-0.035, 0.935, 0.025, 0.028], [0.005, 0.948, 0.03, 0.028], [0.038, 0.933, 0.012, 0.027], [-0.04, 0.915, -0.025, 0.032], [0.035, 0.915, -0.028, 0.032], [0, 0.93, -0.025, 0.036]]) S.ball([x, y, z], r, STATUE);
   S.limb([0, 0, -0.05], [0, 0.18, -0.05], 0.045, 0.04, MS, 8);   // the post behind the legs
@@ -437,7 +453,7 @@ function cottoneStatue(M) {
 
 const SET = [-461.8, -1010.3], SETN = [-AX[0], -AX[1]];   // the inscription (and the statue) face away from the theatre
 const SETQ = 2.9;
-function buildSettimo() {
+function* buildSettimo() {
   setup();
   const gr = ground4(squarePts(SET, SETN, SETQ)), gy = gr.hi;
   const M = frame(SET[0], gy, SET[1], SETN[0], SETN[1]);
@@ -447,6 +463,7 @@ function buildSettimo() {
   for (let k = 0; k < 4; k++) bx('pzLime', mul(M, rotY(k * PI / 2)), -q - 0.05, q - 0.22, -0.8, 0.2, q - 0.22, q + 0.05, { c: '#c4c0b2', noao: true });   // the kerb
   for (let i = 0; i < 3; i++) sqb(M, 1.75 - i * 0.15, i ? i * 0.3 : -0.2, (i + 1) * 0.3, i % 2 ? '#c9c5b9' : '#d6d2c6');
   sqb(M, 1.5, 0.9, 1.64, '#dcd8cc'); sqb(M, 1.47, 1.64, 1.68, '#a8a498'); sqb(M, 1.5, 1.68, 2.4, '#dedacf');
+  yield* pauseModel();
   sqb(M, 1.55, 2.4, 2.47, '#e6e2d6'); frustum('pzMar', M, 2.47, 2.68, 1.42, 1.42, 1.09, 1.09, '#d8d4c8');
   sqb(M, 1.16, 2.68, 2.79, '#a39685'); sqb(M, 1.21, 2.79, 2.91, '#eee8da');
   sqb(M, 1.05, 2.68, 4.9, MW);
@@ -455,10 +472,13 @@ function buildSettimo() {
   for (let k = 0; k < 4; k++) decal('wreaths', mul(M, rotY(k * PI / 2)), 2.06, 0.36, 0, 5.035, 1.056, 0, 0, MW);
   frustum('pzMar', M, 5.42, 5.72, 1.08, 1.08, 1.46, 1.46, '#d2cec1'); sqb(M, 1.53, 5.72, 5.9, MW); sqb(M, 1.42, 5.9, 5.98, '#cfcbbd');
   sqb(M, 0.9, 5.98, 6.13, '#e2ded2'); sqb(M, 0.74, 6.13, 6.32, '#dcd8cc');
-  settimoStatue(scaled(M, 0, 6.32, 0, 3.35, 1.1));
+  yield* pauseModel();
+  yield* settimoStatue(scaled(M, 0, 6.32, 0, 3.35, 1.1));
+  yield* pauseModel();
   ironRun(M, -q, q, q, q, 1.15, 0.2); ironRun(M, q, q, q, -q, 1.15, 0.2); ironRun(M, q, -q, -q, -q, 1.15, 0.2); ironRun(M, -q, -q, -q, q, 1.15, 0.2);
   const lamps = [];
   for (const [x, z] of SETLAMPS) {
+    yield* pauseModel();
     const y = groundY(x, z), L = mul(tr(x, y, z), rotY(Math.atan2(SETN[0], SETN[1]))), IRON = '#262c2a';
     cone('pzDet', 0.3, 0.85, 6, { M: L, ...SOLID, c: IRON }); box('pzDet', 0.24, 0.2, 0.24, { M: L, p: [0, 0.55, 0], ry: PI / 4, ...SOLID, c: IRON });
     box('pzDet', 0.1, 2.75, 0.1, { M: L, p: [0, 0.7, 0], ...SOLID, c: IRON }); box('pzDet', 0.55, 0.06, 0.06, { M: L, p: [0, 3.05, 0], ...SOLID, c: IRON });
@@ -466,14 +486,14 @@ function buildSettimo() {
     box('pzDet', 0.62, 0.07, 0.62, { M: L, p: [0, 4.06, 0], ...SOLID, c: IRON }); cone('pzDet', 0.42, 0.28, 4, { M: L, p: [0, 4.12, 0], ry: PI / 4, ...SOLID, c: IRON }); cone('pzDet', 0.06, 0.24, 4, { M: L, p: [0, 4.36, 0], ...SOLID, c: IRON });
     lamps.push(x, y, z, 3.75);
   }
-  const o = end('Monumento a Ruggero Settimo');
+  const o = yield* endSteps('Monumento a Ruggero Settimo');
   o.userData.lampPts = new Float32Array(lamps);   // lit at night like the street lamps they are (src/environment/daynight.js)
   setTimeout(() => dispatchEvent(new Event('pd-lamps-changed')), 0);
   return o;
 }
 const SETLAMPS = [[-467.3, -1014.2], [-461.8, -1017.0], [-461.8, -1003.4], [-456.3, -1006.1]];
 export const SETTIMO = {
-  name: 'Monumento a Ruggero Settimo', x: SET[0], z: SET[1], radius: 10, skipIds: [], build: buildSettimo,
+  name: 'Monumento a Ruggero Settimo', x: SET[0], z: SET[1], radius: 10, skipIds: [], ...streamed(buildSettimo),
   walls: [...squareWalls(SET, SETN, SETQ + 0.05), ...SETLAMPS.flatMap(([x, z]) => squareWalls([x, z], SETN, 0.22))],   // (a fence left out takes its collision with it; and the lantern posts)
   clearFences: (f) => f.filter(o => !(o.p && o.s === 1 && Math.hypot(o.p[0] - SET[0], o.p[1] - SET[1]) < 6)),   // the OSM square fence round it, which the railing of the model replaces
 };
@@ -484,7 +504,7 @@ export const SETTIMO = {
 // ---------------------------------------------------------------------------------------------------
 const COT = [-526.95, -976.95];   // the centre of the 6.8 m square OSM fence round it, on the axis 59.8 m from the Tempietto
 const COTQ = 3.42;
-function buildCottone() {
+function* buildCottone() {
   setup();
   const gr = ground4(squarePts(COT, AX, COTQ)), gy = gr.hi;
   const M = frame(COT[0], gy, COT[1], AX[0], AX[1]);
@@ -500,16 +520,20 @@ function buildCottone() {
   sqb(B, 1.48, 0, 0.9, '#8d8c87'); sqb(B, 1.34, 0.9, 1.45, '#dad6ca');
   frustum('pzMar', B, 1.45, 1.68, 1.31, 1.31, 0.99, 0.99, '#cfcbbf');
   frustum('pzMar', B, 1.68, 3.85, 0.97, 0.97, 0.9, 0.9, MW);
+  yield* pauseModel();
   decal('cotText', B, 1.7, 0.96, 0, 2.45, 0.949, 0, -0.032, MW);
   sqb(B, .965, 3.77, 3.85, '#9c9486');
   sqb(B, 1.04, 3.85, 3.96, '#e2ded2'); sqb(B, 0.92, 3.96, 4.36, '#d8d4c8');
   for (let k = 0; k < 4; k++) decal('medusa', mul(B, rotY(k * PI / 2)), 1.82, 0.4, 0, 3.96, 0.925, 0, 0, MW);
   frustum('pzMar', B, 4.36, 4.62, 0.96, 0.96, 1.34, 1.34, '#d2cec1'); sqb(B, 1.39, 4.62, 4.84, MW);
   sqb(B, 0.92, 4.84, 5.0, '#dcd8cc'); sqb(B, 0.74, 5.0, 5.2, '#e2ded2');
-  cottoneStatue(scaled(B, 0, 5.2, 0, 3.15, 1.1));
+  yield* pauseModel();
+  yield* cottoneStatue(scaled(B, 0, 5.2, 0, 3.15, 1.1));
+  yield* pauseModel();
   // the enclosure
   const hp = 1.15;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    yield* pauseModel();
     bx('pzMar', M, sx * q - 0.25, sx * q + 0.25, P, P + hp, sz * q - 0.25, sz * q + 0.25, { c: '#d6d2c6' });
     bx('pzMar', M, sx * q - 0.31, sx * q + 0.31, P + hp, P + hp + 0.12, sz * q - 0.31, sz * q + 0.31, { c: '#e0dcd0' });
     const L = mul(M, tr(sx * q, P + hp + 0.12, sz * q));   // a cast iron lamp: a swelling foot, a slim post, a four sided glass lantern under a little roof
@@ -518,12 +542,13 @@ function buildCottone() {
     frustum('pzMar', L, 1.75, 2.2, 0.11, 0.11, 0.2, 0.2, '#f4f1dc');
     cone('pzDet', 0.34, 0.2, 4, { M: L, p: [0, 2.2, 0], ry: PI / 4, ...SOLID, c: '#6a707a' }); cone('pzDet', 0.05, 0.22, 4, { M: L, p: [0, 2.36, 0], ...SOLID, c: '#6a707a' });
   }
+  yield* pauseModel();
   for (const sz of [-1, 1]) { ironRun(M, -q + 0.3, sz * q, -0.95, sz * q, 1.0, P, 'lattice'); ironRun(M, 0.95, sz * q, q - 0.3, sz * q, 1.0, P, 'lattice'); }
   for (const sx of [-1, 1]) ironRun(M, sx * q, q - 0.3, sx * q, -q + 0.3, 1.0, P, 'lattice');
-  return end('Monumento a Carlo Cottone');
+  return yield* endSteps('Monumento a Carlo Cottone');
 }
 const sq = (cx, cz, r) => [[cx - r, cz - r, cx + r, cz - r], [cx + r, cz - r, cx + r, cz + r], [cx + r, cz + r, cx - r, cz + r], [cx - r, cz + r, cx - r, cz - r]];
-export const COTTONE = { name: 'Monumento a Carlo Cottone', x: COT[0], z: COT[1], radius: 10, skipIds: [], build: buildCottone,
+export const COTTONE = { name: 'Monumento a Carlo Cottone', x: COT[0], z: COT[1], radius: 10, skipIds: [], ...streamed(buildCottone),
   walls: squareWalls(COT, AX, COTQ + 0.3),   // round the corner posts (a fence left out takes its collision with it)
   clearFences: (f) => f.filter(o => !(o.p && o.s === 1 && Math.hypot(o.p[0] - COT[0], o.p[1] - COT[1]) < 6)) };   // the OSM fence square round it, which the model's enclosure replaces
 
