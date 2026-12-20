@@ -211,11 +211,11 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
       releaseAll();
       car.footStick = curve(ax) || Number(b(15)) - Number(b(14));
       car.footFwd = -curve(ay) || Number(b(12)) - Number(b(13));
-      if (B) game.interior.outside();
+      if (B) game.interior.leave();
+      else if (LT) game.interior.slap();
       else if (A) game.interior.buy();
       return;
     }
-    if (c === 'drive' && game.interior?.near && X) return game.interior.inside();
     if (c === 'spisa') {
       const ui=game.spisaUI;
       if (ui.inTab() && (LB || RB)) return hubStep(LB ? -1 : 1);

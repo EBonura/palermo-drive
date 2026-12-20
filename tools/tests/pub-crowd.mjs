@@ -22,7 +22,7 @@ try {
   await p.waitForFunction(()=>game.car.onFoot&&game.driver3d().action==='Idle');
   await p.waitForFunction(()=>[...__peds.scripted.values()].filter(c=>c.crowd && !c.sit).length>=4);
   const start=await p.evaluate(()=>{
-    const {x,z}=game.vendors.all.find(v=>v.id==='pub:krust');
+    const [x,z]=[-732.7,-954.7]; // Krust doorway, no street vendor
     const d=__peds, group=[...d.scripted.values()].filter(c=>c.crowd && !c.sit && (c.x-x)**2+(c.z-z)**2<100);
     // Find an open approach from the street. Choose the same standing
     // guest by identity, independent of the order of local crowd slots.

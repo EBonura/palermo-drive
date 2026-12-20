@@ -86,6 +86,7 @@ export function salePoints(proj,grillSites) {
     }
   }
   for (const p of PUBS) {
+    if (p.id==='krust') continue; // Walk in. Its only counter is inside the pub.
     const pour=pubPour(p.id);
     const items = p.id==='taverna' ? [pour.item,'forst','ceres','vinu'] : [pour.item,'ceres'];
     if (p.id === 'whisky' || p.id === 'drunks') items.push('killer');

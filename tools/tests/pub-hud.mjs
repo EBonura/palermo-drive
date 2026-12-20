@@ -14,7 +14,7 @@ try {
   const p=await browser.newPage(), errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   await p.setViewport({width:956,height:440,isMobile:true,hasTouch:true,deviceScaleFactor:2});
-  await p.goto(url+'/?debug&play&time=23&at=-729.6,-944.3,0&cash=125&help=0&p2p=off&cloud=off',{waitUntil:'domcontentloaded'});
+  await p.goto(url+'/?debug&play&time=23&at=-761.6,-978.8,0&cash=125&help=0&p2p=off&cloud=off',{waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>window.game?.vendors && !document.querySelector('#loading:not(.gone)'),{timeout:60000});
   // A visit reward can land between the tap and the balance read. Observe
   // each saved transaction so an unrelated credit cannot mask the price.
@@ -27,7 +27,7 @@ try {
     };
   });
   const visit=()=>p.evaluate(()=>{
-    const {x,z}=game.vendors.all.find(v=>v.id==='pub:krust');
+    const {x,z}=game.vendors.all.find(v=>v.id==='pub:whisky');
     Object.assign(game.car,{x,z,vx:0,vz:0});
   });
   await visit();
@@ -49,8 +49,8 @@ try {
     });
     console.log(width,result);
     assert.ok(!result.speed && result.cash && result.separate && result.h>=44);
-    assert.match(result.label,/Krust/i);
-    assert.match(result.label,/Moretti/i);
+    assert.match(result.label,/Whisky/i);
+    assert.match(result.label,/Whisky/i);
     if(out)await p.screenshot({path:resolve(out,'pub-'+width+'.jpg'),quality:92});
   }
   const drinks=()=>p.evaluate(()=>game.spisa.glasses());
@@ -69,7 +69,7 @@ try {
   await p.waitForFunction(()=>game.spisaUI.mode()==='shop',{timeout:3000});
   assert.equal(await drinks(),after);
   const signature=()=>p.evaluate(()=>document.querySelector('[data-row] .sp-info')?.parentElement.innerText);
-  assert.match(await signature(),/Moretti[\s\S]*€ 2[,.]00/);
+  assert.match(await signature(),/Whisky[\s\S]*€ 2[,.]00/);
   await p.keyboard.press('Escape');
   await p.evaluate(()=>{
     const v=game.vendors.all.find(v=>v.id==='pub:taverna');

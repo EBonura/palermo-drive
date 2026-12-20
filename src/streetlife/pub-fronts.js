@@ -351,26 +351,25 @@ function* buildKrust() {
     F.box(lx,2.22,.16,.1,.54,.16,'#171717');
     F.box(lx,2.28,.29,.3,.38,.27,'#ffedb1');
     for(const dx of [-.15,.15])F.box(lx+dx,2.28,.42,.042,.4,.042,'#171116');
-    for(const [y,w] of [[2.18,.13],[2.24,.31],[2.6,.35],[2.66,.46],[2.72,.3],[2.78,.12]])
+    for(const [y,w] of [[2.23,.34],[2.64,.46],[2.70,.30],[2.76,.12]])
       F.box(lx,y,.29,w,.065,w,'#181216');
     F.light(lx, 2.45, 0.42, 1.9, '#ffb15a', 0.9);
   }
-  // two air conditioners on the wall
-  for (const sx of [-1, 1]) { const ax = sx * 2.55; F.box(ax, 3.55, 0.2, 0.95, 0.55, 0.3, '#e8e8e4'); F.cyl(ax - sx * 0.1, 3.6, 0.37, 0.2, 0.04, '#34363a', 14); F.box(ax, 3.92, 0.25, 0.9, 0.04, 0.34, '#cfcfca'); }
-  // Slatted pub benches. Keep the middle clear for the entrance.
+  // A fan grille is flush with the street-facing side of each condenser.
+  for (const sx of [-1, 1]) {
+    const ax = sx * 2.55;
+    F.box(ax, 3.55, .2, .95, .55, .3, '#e8e8e4');
+    F.push(new THREE.CircleGeometry(.2, 10).translate(ax - sx*.1, 3.82, .355), '#34363a');
+    F.push(new THREE.PlaneGeometry(.21, .05).translate(ax + sx*.3, 3.93, .355), '#707372');
+  }
+  // Backless wooden panche. Both trestles and the stretcher move with the seat.
   for (const x of [-2.32, 2.32]) {
     const first = F.parts.length;
-    for (const dx of [-.64, .64]) {
-      for (const z of [.35, .76]) F.box(x+dx,0,z,.072,.45,.072,'#241c20');
-      F.box(x+dx,.38,.55,.08,.06,.56,'#332425');
-      F.box(x+dx,.42,.31,.064,.5,.065,'#241c20');
-    }
-    for (let i=0; i<3; i++) {
-      F.box(x,.44,.39+i*.176,1.75,.066,.16,['#a55529','#bb6732','#cf7b40'][i]);
-      F.box(x,.55+i*.134,.36,1.75,.118,.055,['#a45829','#bd6732','#db8541'][i]);
-      for (const dx of [-.64,.64]) F.box(x+dx,.6+i*.134,.39,.026,.026,.009,'#382421');
-    }
-    F.fixture(first,'chair',x,.55,.83,.94);
+    for (const dx of [-.64, .64]) F.box(x+dx,0,.55,.118,.41,.39,'#854522');
+    F.box(x,.125,.55,1.43,.118,.08,'#93491f');
+    for (const dz of [-.113,.113])
+      F.box(x,.41,.55+dz,1.85,.076,.213,dz<0?'#ad602a':'#bf7138');
+    F.fixture(first,'chair',x,.55,.89,.486);
   }
   F.pool(0, 1.5, 3.4, '#ff9a42', 0.55);
   F.hooks.push((night, open) => { door.visible = open; shut.visible = !open; });

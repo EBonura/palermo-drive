@@ -149,7 +149,12 @@ export function createPubs(X, { game }) {
     const C = v.def.crowd, open = isOpen(v), count = open ? C.night : C.day, at = v.route.crowdAt;
     v.crowdKind = open ? 'night' : 'day';
     const x = at ? at[0] : v.door.x + v.n.x * 2.8, z = at ? at[1] : v.door.z + v.n.z * 2.8;   // Piazza Magione: the crowd sits on the lawn, not at the bar
-    v.crowd = pedestrians.spawnCrowd({ x, z, radius: C.r, count, mix: C.mix, props: C.props, pose: C.pose, anywhere: C.anywhere });   // pose: 'sit' (on the ground) where the record says so
+    v.crowd = pedestrians.spawnCrowd({ x, z, radius: C.r, count, mix: C.mix, props: C.props, pose: C.pose, anywhere: C.anywhere,
+      // Leave an aisle from the pavement through the open doorway.
+      exclude: v.def.id === 'krust' ? (px,pz) => {
+        const dx = px-v.door.x, dz = pz-v.door.z;
+        return Math.abs(dx*v.n.z-dz*v.n.x) < 1.4 && dx*v.n.x+dz*v.n.z < 4.5;
+      } : null });   // pose: 'sit' (on the ground) where the record says so
     v.crowdTry = v.crowd.length >= count * 0.6 ? 9 : v.crowdTry + 1;
   }
   function dropCrowd(v) { if (v.crowd.length) pedestrians.removeCrowd(v.crowd); v.crowd = []; v.crowdKind = ''; v.crowdTry = 0; }
@@ -194,7 +199,8 @@ export function createPubs(X, { game }) {
       if (v.music) { const lv = v.music.level; if (lv > 0.04 && !v.notes) v.notes = createNotes(scene); if (v.notes && (lv > 0.04 || v.notes.alive)) v.notes.update(dt, lv, v.door.x + v.n.x * 0.5, v.y + 1.7, v.door.z + v.n.z * 0.5, v.n.x, v.n.z); }
       if (v.front && v.shown) { const g = game.time || {}; v.front.update(g.night || 0, isOpen(v), t); }
       // the offer: a caller outside the door, only in the window of the errand
-      const E = v.def.errand, ready = !!E && idle && t >= v.slot.coolUntil && winOpen(v);
+      // On foot the Krust entrance is reserved for walking into the room.
+      const E = v.def.errand, ready = !(v.def.id === 'krust' && car.onFoot) && !!E && idle && t >= v.slot.coolUntil && winOpen(v);
       if (!ready) { if (v.caller >= 0) dropCaller(v); }
       else if (v.caller >= 0) {
         if (d > OFFER_R * 1.6) { dropCaller(v); continue; }

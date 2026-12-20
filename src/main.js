@@ -815,6 +815,7 @@ function stealNearbyCar() {
 }
 const slap = createSlap({ scene, camera, solid: !!avatar });
 function punchOnFoot() {
+  if (game.interior?.active) return game.interior.slap();
   if (avatar?.busy()) return;
   if (nearAlbero(car.x, car.z, SLAP_OFF)) return;   // no slapping at the Albero Falcone (src/landmarks/albero-falcone.js)
   if (slap.start(slapContact)) { sfx('swish', 1); net.swung?.(); }
@@ -1375,8 +1376,8 @@ const tapes = createTapes({ scene, car, groundY, proj, mapMarkers, getRadio: () 
 if (window.game) window.game.tapes = tapes;
 const goals = createGoals({ game, car, proj, quartieri: QUARTIERI });
 if (window.game) window.game.goals = goals;
-const drunk = createDrunk({ game, car, camera, missions });
-const interiors = game.interior = createInteriors({ game, car, keys, mobile, renderer, missions, drunk, wallet });
+const drunk = createDrunk({ game, car, missions });
+const interiors = game.interior = createInteriors({ game, car, keys, mobile, renderer, missions, drunk, wallet, sfx });
 if (window.game) Object.assign(window.game, {drunk,interiors});
 // The mirror pass also rebuilds the forward crowd before the camera wobbles.
 const drawPedestrians = cam => pedestrians.draw(cam, drunk.level > 0.001);
@@ -1547,7 +1548,7 @@ function frame(now) {
   }
   // the "turn your phone" prompt covers the screen in portrait: the game waits behind it (paused, with no menu opened) and goes on when the phone is turned
   if (mobile.rotatePrompt()) { if (game.state === 'play') { game.pause(); rotHeld = true; } } else if (rotHeld) { rotHeld = false; game.resume(); }
-  if (interiors.update(dt)) { acc = 0; shouts.update(0); net.update?.(dt); return; }
+  if (interiors.update(dt, away / 1000)) { acc = 0; shouts.update(0); net.update?.(dt); return; }
   avatar?.advance(game.state === 'play' ? dt : 0, sfida?.active() || game.state === 'title');
   if (game.state === 'play') {
     beginImpactFrame();

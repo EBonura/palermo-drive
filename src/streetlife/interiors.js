@@ -1,192 +1,203 @@
 import { T } from '../core/lang.js';
 import { driver } from '../garage/driver.js';
+import { glassSeconds, SECONDS_PER_GLASS } from './drink-clock.js';
 
-// The street pose is the return point and stays in world coordinates, even
-// for networking. Room coordinates never enter the traffic or streaming grids.
-export function createInteriors({ game, car, keys, mobile, renderer, missions, drunk, wallet }) {
-  let room = null,
-    loading = false,
-    near = false,
-    venue,
-    feedback = '',
-    until = 0;
-  const root = document.documentElement,
-    coarse = matchMedia('(pointer:coarse)');
+// The player stays at the door for networking. Room coordinates never enter
+// the street's traffic, impact or streaming grids.
+export function createInteriors({ game, car, keys, mobile, renderer, missions, drunk, wallet, sfx }) {
+  let room = null, venue, near = false, armed = true, transition = 0;
+  let feedback = '', until = 0, kicked = 0, lastMeter = '';
+  const root = document.documentElement, coarse = matchMedia('(pointer:coarse)');
   const css = document.createElement('style');
   css.textContent = `
-  html.in-room body > :not(#view):not(.tc):not(.room-ui):not(.rot),
-  html.in-room .tc .tp,html.in-room .tc .p-jump,
-  html.in-room .tc-steer > :not(.p-left):not(.p-right):not(.p-stick){visibility:hidden!important;pointer-events:none!important}
-  .room-ui{pointer-events:auto;position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 10px);
-    display:flex;align-items:center;gap:9px;background:#180d16ee;color:#ffe0a1;border-radius:30px;
-    padding:4px 4px 4px 16px;z-index:80;white-space:nowrap;font:bold 16px/1.2 system-ui;box-shadow:0 3px 15px #16061766}
-  .room-ui[hidden],.room-ui button[hidden]{display:none}
+  html.in-room body > :not(#view):not(.tc):not(.room-ui):not(.room-fade):not(.rot),
+  html.in-room .tc .tp:not(.tp-punch),html.in-room .tc .p-jump,
+  html.in-room .tc-steer > :not(.p-left):not(.p-right):not(.p-stick):not(.tp-punch){visibility:hidden!important;pointer-events:none!important}
+  .room-fade{position:fixed;inset:0;background:#10090c;z-index:99999;opacity:0;pointer-events:none;transition:opacity .14s ease-out}
+  .room-fade.cover{opacity:1;pointer-events:auto}
+  .room-ui{position:fixed;inset:0;pointer-events:none;z-index:80;color:white;
+    font:700 clamp(16px,2vw,22px)/1.15 var(--pd-cond);font-variant-numeric:tabular-nums}
+  .room-ui[hidden],.room-ui button[hidden],.room-ui .pill[hidden]{display:none}
+  .room-ui .pill{position:absolute;background:#180d16ee;border:1px solid #ffdfac44;border-radius:36px;
+    display:flex;align-items:center;gap:10px;white-space:nowrap;box-shadow:0 3px 15px #16061766}
+  .room-ui .meter{top:calc(env(safe-area-inset-top) + 12px);left:calc(env(safe-area-inset-left) + 14px);padding:10px 16px}
+  .room-ui .meter strong{color:#ffd36a}
+  .room-ui .meter i{width:8px;height:13px;border:1px solid #fff8;border-radius:1px 1px 3px 3px;border-top:none;
+    display:inline-block;transform:perspective(14px) rotateX(-15deg);margin:0 2px}
+  .room-ui .meter i.full{border-color:#ffbd54;background:#ffbd54}
+  .room-ui .meter time{color:#81ffdb;min-width:3ch}
+  .room-ui .meter time:before{content:'';display:inline-block;width:.8em;height:.8em;margin-right:.25em;
+    border-radius:50%;vertical-align:-.02em;background:conic-gradient(#81ffdb var(--left),#ffffff36 0);
+    mask:radial-gradient(transparent 43%,#000 48%)}
+  .room-ui .service{left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);padding:4px 4px 4px 15px;color:#ffdb8c}
   .room-ui button{pointer-events:auto!important;font:inherit;font-weight:900;min-height:44px;cursor:pointer;padding:0 17px;
     border:0;border-radius:30px;background:#ff8cba;color:#25111d;touch-action:manipulation}
-  .room-ui .exit{background:#462b38;color:white}
-  .in-room .room-ui{top:auto;bottom:calc(12px + env(safe-area-inset-bottom))}
+  .room-ui .exit{position:absolute;right:calc(env(safe-area-inset-right) + 14px);top:calc(env(safe-area-inset-top) + 12px);background:#180d16ee;color:white}
+  .room-ui button:disabled{opacity:.65}
   .room-ui button:active{transform:scale(.96)}
-  .in-room #view{animation:room-in .26s ease-out}
-  @keyframes room-in{from{filter:brightness(0)}to{filter:brightness(1)}}
-  @media(max-width:700px){.room-ui{font-size:14px;gap:5px}.room-ui button{padding:0 12px}}
-  @media(max-width:700px){.in-room .room-ui{top:6px;bottom:auto}}
-  @media(prefers-reduced-motion:reduce){.in-room #view{animation:none}}
+  .room-ui .shout{position:absolute;top:24%;left:50%;transform:translateX(-50%) rotate(-3deg);padding:9px 17px;
+    font-size:1.35em;color:#24131c;background:#fff8ec;border:3px solid;border-radius:24px;box-shadow:3px 4px #ff82b7}
+  @media(max-width:700px){.room-ui .pill{gap:6px}.room-ui button{padding:0 12px}}
+  @media(prefers-reduced-motion:reduce){.room-fade{transition:none}}
   `;
   document.head.append(css);
-  const ui = document.createElement('div');
+  const ui = document.createElement('div'), fade = document.createElement('div');
   ui.className = 'room-ui';
   ui.hidden = true;
-  ui.innerHTML =
-    '<span aria-live="polite"></span><button class="enter"></button><button class="order"></button><button class="exit" hidden></button>';
-  const [label, enter, order, exit] = ui.children;
-  document.body.append(ui);
-  const write = (el, value) => {
-    if (el.textContent !== value) el.textContent = value;
-  };
+  fade.className = 'room-fade';
+  ui.innerHTML = '<div class="pill meter"><strong></strong><span></span><time></time></div>' +
+    '<button class="exit"></button><div class="pill service"><span aria-live="polite"></span><button class="order"></button></div>' +
+    '<div class="shout" role="status" hidden></div>';
+  const [meter, exit, service, shout] = ui.children;
+  const [label, order] = service.children, [count, glasses, timer] = meter.children;
+  glasses.innerHTML = '<i></i>'.repeat(drunk.max);
+  document.body.append(ui, fade);
+  const write = (el, value) => { if (el.textContent !== value) el.textContent = value; };
+  function showLevel() {
+    const n = Math.ceil(drunk.units), left = glassSeconds(drunk.units), seconds = Math.ceil(left);
+    const title = T('Bicchieri', 'Drinks') + ' ' + n + '/' + drunk.max;
+    if (lastMeter === title + seconds) return;
+    lastMeter = title + seconds;
+    write(count, title);
+    for (let i = 0; i < drunk.max; i++) glasses.children[i].classList.toggle('full', i < n);
+    timer.hidden = !n;
+    write(timer, '0:' + String(seconds).padStart(2, '0'));
+    timer.style.setProperty('--left', 100 * left / SECONDS_PER_GLASS + '%');
+  }
   function atDoor() {
-    if (
-      !car.onFoot ||
-      game.state !== 'play' ||
-      game.garage ||
-      game.inSfida?.() ||
-      game.spisaUI?.isOpen() ||
-      missions.busy?.()
-    )
-      return false;
+    if (!car.onFoot || game.state !== 'play' || game.garage || game.inSfida?.() ||
+        game.spisaUI?.isOpen() || missions.busy?.()) return false;
     venue ||= missions.pubs?.venues.find((v) => v.def.id === 'krust');
     if (!venue?.shown) return false;
-    const { door, n, def } = venue,
-      h = game.time?.hour;
+    const { door, n, def } = venue, h = game.time?.hour;
     if (!(h >= def.open[0] || h < def.open[1])) return false;
-    const x = car.x - door.x,
-      z = car.z - door.z,
-      f = x * n.x + z * n.z;
-    return f >= -0.25 && f <= 3.65 && Math.abs(x * n.z - z * n.x) < 1.7;
+    const x = car.x - door.x, z = car.z - door.z, f = x * n.x + z * n.z;
+    return f >= -.25 && f <= 1.05 && Math.abs(x * n.z - z * n.x) < .91;
   }
   function reset() {
     mobile.releaseAll();
     for (const k in keys) keys[k] = false;
     car.vx = car.vz = car.vf = 0;
     car.footStick = car.footFwd = 0;
-    until = 0;
+    until = kicked = 0;
   }
+  // A forced reset (teleport, pass-out, pause) invalidates any pending import.
+  const cover = () => {
+    fade.classList.add('cover');
+    return Promise.all(fade.getAnimations().map(a => a.finished.catch(() => {})));
+  };
+  function reveal() {
+    fade.classList.remove('cover');
+    transition = 0;
+  }
+  let serial = 0;
   async function inside() {
-    if (room || loading || !atDoor()) return;
-    loading = true;
+    const token = transition = ++serial;
+    armed = false;
     try {
-      const { createKrustRoom } = await import('./krust-room.js');
-      if (!atDoor()) return;
-      room = createKrustRoom(driver.spec());
+      const [{ createKrustRoom }] = await Promise.all([import('./krust-room.js'), cover()]);
+      if (transition !== token || !atDoor()) return;
+      room = createKrustRoom(driver.spec(), drunk, sfx);
       reset();
       near = false;
       root.classList.add('in-room');
+      room.frame(0, 0, 0, false, renderer);
     } catch (e) {
       console.error('Krust', e);
-      feedback = T('Riprova', 'Retry');
-      until = performance.now() + 2200;
+      if (transition === token) {
+        outside();
+        dispatchEvent(new CustomEvent('pd-toast', { detail: { text: T('Riprova', 'Retry') } }));
+      }
     } finally {
-      loading = false;
+      if (transition === token) reveal();
     }
   }
   function outside() {
-    if (!room) {
-      near = false;
-      ui.hidden = true;
-      return;
-    }
-    root.classList.remove('in-room');
+    reveal();
+    near = false;
     ui.hidden = true;
+    if (!room) return;
+    root.classList.remove('in-room');
     const old = room;
     room = null;
     reset();
     old.dispose();
+    drunk.update(0);
+  }
+  async function leave() {
+    if (!room || transition) return;
+    const token = transition = ++serial;
+    await cover();
+    if (transition !== token) return;
+    const {door, n} = venue;
+    const d = room.ejected ? 3.3 : 1.85;
+    car.x = door.x + n.x * d;
+    car.z = door.z + n.z * d;
+    car.th = car.footViewHeading = Math.atan2(n.x, n.z);
+    outside();
+  }
+  function slap() {
+    if (room && !transition) room.slap();
   }
   function buy() {
-    if (!room?.atBar || !drunk.visible || drunk.cool > 0 || drunk.spot?.id !== 'pub:krust') return;
+    if (transition || !room?.atBar || room.ejected || !drunk.visible || drunk.cool > 0 || drunk.spot?.id !== 'pub:krust') return;
     const before = drunk.units;
     drunk.drink();
-    feedback =
-      drunk.units > before ? T('Saluti!', 'Cheers!') : drunk.full ? T('Basta!', 'Enough!') : T('Senza picciuli', 'No money');
-    until = performance.now() + 1400;
+    if (!room) return;
+    feedback = drunk.units > before ? T('Saluti!', 'Cheers!') : drunk.full ? T('Basta!', 'Enough!') : T('Senza picciuli', 'No money');
+    until = performance.now() + 1100;
   }
   window.addEventListener('pd-pass-out', outside);
   window.addEventListener('pd-drunk-reset', outside);
-  enter.onclick = inside;
-  exit.onclick = outside;
+  exit.onclick = leave;
   order.onclick = buy;
-  window.addEventListener(
-    'keydown',
-    (e) => {
-      if (e.metaKey || e.altKey || e.ctrlKey || e.target?.matches?.('input,textarea,[contenteditable=true]')) return;
-      if (!room && !(near && e.code === 'Enter' && atDoor())) return;
-      if (room && /^(Arrow(Up|Down|Left|Right)|Key[WASD]|Shift(Left|Right))$/.test(e.code)) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      if (e.repeat) return;
-      if (!room) inside();
-      else if (e.code === 'Escape') outside();
-      else if (e.code === 'Enter') buy();
-    },
-    true,
-  );
-  function update(dt) {
+  window.addEventListener('keydown', (e) => {
+    if (!room || e.metaKey || e.altKey || e.ctrlKey || e.target?.matches?.('input,textarea,[contenteditable=true]')) return;
+    if (/^(Arrow(Up|Down|Left|Right)|Key[WASD]|Shift(Left|Right))$/.test(e.code)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.repeat) return;
+    if (e.code === 'Escape') leave();
+    else if (e.code === 'Enter' || e.code === 'KeyB') buy();
+    else if (e.code === 'KeyF' || e.code === 'KeyH') slap();
+  }, true);
+  function update(dt, elapsed) {
     if (room && (game.state !== 'play' || !car.onFoot || game.inSfida?.() || game.garage)) outside();
-    const next = !room && atDoor();
-    if (!next && !room && !near) return false;
-    near = next;
-    const hide = !near && !room;
-    if (ui.hidden !== hide) ui.hidden = hide;
-    if (ui.hidden) return false;
-    if (enter.hidden !== !!room) enter.hidden = !!room;
-    if (exit.hidden !== !room) exit.hidden = !room;
-    const pad = root.classList.contains('pd-gp');
-    const hints = pad || !coarse.matches;
     if (!room) {
-      order.hidden = true;
-      write(label, performance.now() < until ? feedback : 'KRUST');
-      write(enter, loading ? '…' : (hints ? (pad ? 'X · ' : '↵ · ') : '') + T('Ntrasi', 'Enter'));
+      near = atDoor();
+      if (!near) armed = true;
+      else if (armed && !transition && (keys.KeyW || keys.ArrowUp || car.touchForward > 0 || car.footFwd > 0) &&
+        Math.sin(car.th)*venue.n.x + Math.cos(car.th)*venue.n.z < -.35) inside();
       return false;
     }
-    const forward =
-      Number(!!(keys.KeyW || keys.ArrowUp)) - Number(!!(keys.KeyS || keys.ArrowDown)) ||
-      car.touchForward ||
-      car.footFwd ||
-      0;
-    const side =
-      Number(!!(keys.KeyA || keys.ArrowLeft)) - Number(!!(keys.KeyD || keys.ArrowRight)) ||
-      -car.touchSteer ||
-      -car.footStick ||
-      0;
+    const pad = root.classList.contains('pd-gp'), hints = pad || !coarse.matches;
+    const forward = Number(!!(keys.KeyW || keys.ArrowUp)) - Number(!!(keys.KeyS || keys.ArrowDown)) || car.touchForward || car.footFwd || 0;
+    const side = Number(!!(keys.KeyA || keys.ArrowLeft)) - Number(!!(keys.KeyD || keys.ArrowRight)) || -car.touchSteer || -car.footStick || 0;
+    drunk.update(dt, elapsed);
     room.frame(dt, forward, side * (forward < 0 ? -1 : 1), keys.ShiftLeft || keys.ShiftRight, renderer);
-    drunk.update(dt);
-    const serve = room.atBar && drunk.visible && drunk.spot?.id === 'pub:krust';
-    if (order.hidden !== !serve) order.hidden = !serve;
-    if (order.disabled !== drunk.cool > 0) order.disabled = drunk.cool > 0;
-    write(label, performance.now() < until ? feedback : 'KRUST  ·  € ' + wallet.cash.toFixed(2).replace('.', ','));
+    if (ui.hidden) ui.hidden = false;
+    showLevel();
+    if (room.ejected) {
+      if (!kicked) {
+        kicked = performance.now() + 1150;
+        write(shout, T("Vicé t'icco' fuara", "Vicé threw you out!"));
+      }
+      if (performance.now() >= kicked) leave();
+    } else if (room.atExit) leave();
+    if (shout.hidden === room.ejected) shout.hidden = !room.ejected;
+    if (exit.hidden !== room.ejected) exit.hidden = room.ejected;
+    const serve = !room.ejected && room.atBar && drunk.visible && drunk.spot?.id === 'pub:krust';
+    if (service.hidden === serve) service.hidden = !serve;
+    if (order.disabled !== (drunk.cool > 0)) order.disabled = drunk.cool > 0;
+    write(label, performance.now() < until ? feedback : '€ ' + wallet.cash.toFixed(2).replace('.', ','));
     write(exit, (hints ? (pad ? 'B · ' : 'Esc · ') : '') + T('Nesci', 'Exit'));
-    if (!order.hidden)
-      write(
-        order,
-        (hints ? (pad ? 'A · ' : '↵ · ') : '') +
-          T('Vivi', 'Drink') +
-          ' · ' +
-          (drunk.price ? '€ ' + drunk.price : T('Gratis', 'Free')),
-      );
+    if (serve) write(order, (hints ? (pad ? 'A · ' : '↵ · ') : '') + T('Vivi', 'Drink') + ' · ' +
+      (drunk.price ? '€ ' + drunk.price : T('Gratis', 'Free')));
     return true;
   }
-  return {
-    update,
-    inside,
-    outside,
-    buy,
-    get near() {
-      return near;
-    },
-    get active() {
-      return !!room;
-    },
-    get atBar() {
-      return !!room?.atBar;
-    },
+  return { update, outside, leave, buy, slap,
+    get near() { return near; },
+    get active() { return !!room; },
+    get atBar() { return !!room?.atBar; },
   };
 }

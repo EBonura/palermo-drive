@@ -102,7 +102,7 @@ html.touch #pd-drink kbd { display: none; }
 #pd-drink small { display: block; margin-top: 2px; font-weight: 700; font-size: clamp(10px, 2.3vh, 13px); letter-spacing: .12em; color: #f5a9c9; white-space: nowrap; }
 `;
 
-export function createDrunk({ game, car, camera, missions }) {
+export function createDrunk({ game, car, missions }) {
   const lang = () => (document.documentElement.lang === 'en' ? 1 : 0);
   const pick = a => a[lang()];
   const toast = (text, sub, neg) => dispatchEvent(new CustomEvent('pd-toast', { detail: { text, sub, neg } }));   // shown by src/events/event-hud.js
@@ -111,6 +111,9 @@ export function createDrunk({ game, car, camera, missions }) {
   rm?.addEventListener?.('change', e => { calm = e.matches; });
 
   let units = 0, shown = 0, clock = 0, cool = 0, count = 0, still = 0, spot = null, visible = false, key = '', lastBroke = -1, noted = '', nightNo = 0, wasDark = false;
+  // Krust's tight camera needs a short reaction, independent of the alcohol
+  // stack. Carry it out of the door so leaving never restarts the wobble.
+  let swayLeft = Infinity;
   const perks = {}, paid = new WeakSet();   // perks[pub id] = { night, left }: free drinks earned by an errand, valid in the night they were earned
   const sp = new THREE.Vector3(), rt = new THREE.Vector3(), sq = new THREE.Quaternion(), qq = new THREE.Quaternion(), ee = new THREE.Euler(0, 0, 0, 'YXZ');
   let sf = 0, saved = false;
@@ -138,6 +141,7 @@ export function createDrunk({ game, car, camera, missions }) {
     if (r && r.live() && Math.hypot(car.x - r.site.x, car.z - r.site.z) < RAVE_R) return { id: 'rave', price: RAVE_PRICE, free: r.powered(), name: '', rave: true };
     let best = null, bd = Infinity;   // the nearest pub in reach: Monkey and Drunks share Piazza Sant'Anna, so the first one in the list is not always the one you stand at
     if (missions?.pubs) for (const v of missions.pubs.venues) {
+      if (v.def.id === 'krust' && !game.interior?.atBar) continue;
       if (!pubServing(night,game.time?.hour,v.def.open)) continue;   // after dark at every pub, and by day at one that is open by then (the Taverna from 10, the Monkey...): walking up for a pint at 18 did nothing
       const id = v.def.id, dd = Math.hypot(car.x - v.door.x, car.z - v.door.z), ds = Math.hypot(car.x - v.slot.x, car.z - v.slot.z);
       if (dd >= (REACH[id] || DOOR_R) && ds >= ROAD_R) continue;
@@ -150,6 +154,7 @@ export function createDrunk({ game, car, camera, missions }) {
 
   // ------------------------------------------------------------------ drinking
   function drink() {
+    if (spot?.id === 'pub:krust' && !game.interior?.atBar) return;
     if (!visible || !spot || cool > 0 || game.state !== 'play') return;
     cool = COOL;
     if (units > MAX - 1 + 0.001) { toast(pick(CUT), pick(['Un tinni rugnu cchiù.', 'No more for you.']), true); return; }
@@ -159,19 +164,22 @@ export function createDrunk({ game, car, camera, missions }) {
         toast(pick(['Sienza pìcciuli!', 'No money!']), pick(BROKE[i]), true); return;
       }
     }
+    swayLeft = spot.id === 'pub:krust' ? 5 : Infinity;
     units += 1; count += 1; dispatchEvent(new CustomEvent('pd-drink', { detail: { id: spot.id, foot: !!car.onFoot } }));
     const n = Math.ceil(units), name = spot.id === 'rave' ? RAVE_DRINKS[(count - 1) % RAVE_DRINKS.length] : spot.name;
-    if (n >= MAX) dispatchEvent(new Event('pd-pass-out'));
     let sub = drinkLine(n, pick);
     if (spot.free && spot.perk) spot.perk.left--;
     if (spot.free && noted !== spot.id) { noted = spot.id; sub = pick(spot.rave ? FREE : FREE_PUB); }
     toast(name + (n > 1 ? '  ×' + n : ''), sub);
+    // Leaving an interior invalidates spot synchronously. Finish this round first.
+    if (n >= MAX) dispatchEvent(new Event('pd-pass-out'));
   }
 
   // A drink offered by another player (src/online/online.js): no pub needed and nothing to pay here (the giver paid). Returns false when the stack is full.
   function gift(name) {
     if (game.state !== 'play') return false;
     if (units > MAX - 1 + 0.001) { toast(pick(CUT), pick(['Un tinni rugnu cchiù.', 'No more for you.']), true); return false; }
+    swayLeft = Infinity;
     units += 1; count += 1;
     const n = Math.ceil(units);
     toast(name + (n > 1 ? '  ×' + n : ''), drinkLine(n, pick));
@@ -197,6 +205,7 @@ export function createDrunk({ game, car, camera, missions }) {
     const er = missions?.pubs?.errand?.state;   // an errand that has just been brought home (src/events/event-pubs.js finish(true) sets pay)
     if (er && er.phase === 'done' && er.pay > 0 && !paid.has(er)) { paid.add(er); const n = FREE_ROUND[er.venue.def.id]; if (n) perks[er.venue.def.id] = { night: nightNo, left: n }; }
     if (play) {
+      if (swayLeft !== Infinity && elapsed > 0 && elapsed <= 1) swayLeft = Math.max(0, swayLeft - elapsed);
       clock += dt; cool = Math.max(0, cool - dt);
       if (units > 0) { units = wearOff(units,elapsed); if (units === 0) { toast(pick(GONE), pick(GONE_SUB)); count = 0; dispatchEvent(new Event('pd-sober')); } }
     }
@@ -204,7 +213,7 @@ export function createDrunk({ game, car, camera, missions }) {
     shown += (Math.min(1, Math.pow(units / MAX, 0.7)) - shown) * Math.min(1, dt * 0.9);
     // No wobble tail after the final glass or a coffee. Taper the last
     // three seconds of distortion too, including the shader's base ripple.
-    shown=Math.min(shown,units*1.5);
+    shown=Math.min(shown,units*1.5,smooth(0, 2, swayLeft));
     // the button
     spot = play ? findSpot() : null;
     const v = spot ? Math.hypot(car.vx, car.vz) : 1e9;
@@ -222,7 +231,7 @@ export function createDrunk({ game, car, camera, missions }) {
   }
 
   // ------------------------------------------------------------------ the wobble: the camera's own frame, then the screen pass (src/main.js calls render instead of renderer.render)
-  function apply(k) {
+  function apply(k, camera) {
     saved = false;
     sp.copy(camera.position); sq.copy(camera.quaternion); sf = camera.fov; saved = true;
     const a = calm ? 0.25 : 1, t = clock * (calm ? 0.6 : 1);
@@ -237,7 +246,7 @@ export function createDrunk({ game, car, camera, missions }) {
       camera.updateProjectionMatrix();
     }
   }
-  function restore() {
+  function restore(camera) {
     if (!saved) return;
     saved = false;
     camera.position.copy(sp); camera.quaternion.copy(sq);
@@ -277,7 +286,7 @@ export function createDrunk({ game, car, camera, missions }) {
     idleAt = 0;
     // a floor under the first drink so it reads at once, then the stack takes it to full
     const k = shown, fade = smooth(0, .1, units), lvl = (.5 + .5*k)*fade, t = clock * (calm ? 0.6 : 1);
-    apply(k);
+    apply(k, cam);
     renderer.getDrawingBufferSize(sz);
     if (!post) post = makePost(sz.x, sz.y);
     else if (post.copy.image.width !== sz.x || post.copy.image.height !== sz.y) { post.copy.dispose(); post.copy = post.uniforms.tDiffuse.value = makeCopy(sz.x, sz.y); }
@@ -294,12 +303,12 @@ export function createDrunk({ game, car, camera, missions }) {
     }
     renderer.render(scene, cam);
     const start = probe && performance.now();
-    restore();
+    restore(cam);
     renderer.copyFramebufferToTexture(post.copy);
     probe?.saveMain();
     renderer.render(post.scn, post.cam);
     probe?.post(start);
   }
 
-  return { update, render, warm, reset, drink, gift, setUnits(n) { units = Math.max(0, Math.min(MAX, n)); if (!units) shown=count=0; }, get price() { return spot?.free ? 0 : spot?.price ?? RAVE_PRICE; }, max: MAX, get full() { return units > MAX - 1 + 0.001; }, get units() { return units; }, get post() { return !!post; }, get level() { return shown; }, get spot() { return spot; }, get visible() { return visible; }, get cool() { return cool; } };
+  return { update, render, warm, reset, drink, gift, setUnits(n) { if (n > units) swayLeft = Infinity; units = Math.max(0, Math.min(MAX, n)); if (!units) shown=count=0; }, get price() { return spot?.free ? 0 : spot?.price ?? RAVE_PRICE; }, max: MAX, get full() { return units > MAX - 1 + 0.001; }, get units() { return units; }, get post() { return !!post; }, get level() { return shown; }, get spot() { return spot; }, get visible() { return visible; }, get cool() { return cool; } };
 }

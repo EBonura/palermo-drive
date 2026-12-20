@@ -112,15 +112,15 @@ try{
   assert.equal(await mode(),'quick');
   await shot('desktop');
   await key('Escape');
-  await page.goto('http://127.0.0.1:'+port+'/?play&debug&time=23&at=-729.6,-944.3,0&cash=125&help=0&p2p=off',{waitUntil:'domcontentloaded'});
+  await page.goto('http://127.0.0.1:'+port+'/?play&debug&time=23&at=-761.6,-978.8,0&cash=125&help=0&p2p=off',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.game?.vendors && !document.querySelector('#loading:not(.gone)'),{timeout:60000});
-  // placeAt can snap to the next street. Stop directly at the Krust slot.
+  // placeAt can snap to the next street. Stop directly at the Whisky slot.
   await page.evaluate(()=>{
-    const g=window.game, {x,z}=g.vendors.all.find(v=>v.id==='pub:krust');
+    const g=window.game, {x,z}=g.vendors.all.find(v=>v.id==='pub:whisky');
     Object.assign(g.car,{x,z,vx:0,vz:0});
   });
   await page.waitForSelector('#pd-drink.on',{visible:true,timeout:10000});
-  await page.waitForFunction(()=>window.game.drunk.spot?.id==='pub:krust' && !document.querySelector('#sp-vendor').hidden,{timeout:5000});
+  await page.waitForFunction(()=>window.game.drunk.spot?.id==='pub:whisky' && !document.querySelector('#sp-vendor').hidden,{timeout:5000});
   const glasses=()=>page.evaluate(()=>window.game.spisa.glasses());
   const initial=await glasses();
   await pad(13,1000);assert.equal(await mode(),'quick');

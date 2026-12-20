@@ -2589,7 +2589,7 @@ export function createPedestrians(env) {
       const kn = spots[n % knots];
       for (let t = 0; t < 14 && !ok; t++) {
         const a = random() * TAU, d = 0.9 + random() * 0.7 + t * 0.12; px = kn[0] + Math.cos(a) * d; pz = kn[1] + Math.sin(a) * d;
-        if (hyp2(px - o.x, pz - o.z) > R + 1.5) continue;
+        if (hyp2(px - o.x, pz - o.z) > R + 1.5 || o.exclude?.(px,pz)) continue;
         if (wtAt(px, pz) !== null && !cell(px, pz) && !o.anywhere) continue;
         ok = true; for (const id2 of out) { const c2 = scripted.get(id2); if (c2 && (c2.x - px) ** 2 + (c2.z - pz) ** 2 < 0.55) { ok = false; break; } }
       }

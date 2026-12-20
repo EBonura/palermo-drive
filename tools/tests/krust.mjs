@@ -63,14 +63,34 @@ try {
   await shot('street');
   await place(2.45);
   await pause(750);
-  assert.ok(await p.evaluate(() => game.interiors.near && document.querySelector('.room-ui .exit').hidden));
+  const streetClear = () => p.evaluate(() => !game.interiors.active && !game.drunk.visible &&
+    document.querySelector('#sp-vendor').hidden && !document.querySelector('.room-ui .enter'));
+  assert.ok(await streetClear());
   await shot('door');
-  await p.waitForSelector('.room-ui .enter', { visible: true, timeout: 5000 });
+  const enter = async (touch=false) => {
+    await place(2.45);
+    await pause(300);
+    if (touch) await p.touchscreen.touchStart(...await gas());
+    else await p.keyboard.down('w');
+    try {
+      await p.waitForFunction(() => game.interiors.active, {timeout:5000});
+    } catch(e) {
+      console.log(await p.evaluate(()=>[game.car.x,game.car.z,game.car.th,game.interiors.near,game.car.footViewHeading, game.car.touchForward, game.state]));
+      await shot('blocked');
+      throw e;
+    } finally {
+      if (touch) await p.touchscreen.touchEnd();
+      else await p.keyboard.up('w');
+    }
+    await pause(440);
+  };
+  const gas = () => p.$eval('.tc .p-gas', el => {
+    const r=el.getBoundingClientRect();
+    return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2)];
+  });
+  await enter();
   const pose = () => p.evaluate(() => [game.car.x, game.car.z]);
   const before = await pose();
-  await p.tap('.room-ui .enter');
-  await p.waitForFunction(() => game.interiors.active, { timeout: 5000 });
-  await pause(650);
   await shot('inside');
   await p.keyboard.down('w');
   await p.waitForFunction(() => game.interiors.atBar, { timeout: 6000 });
@@ -102,16 +122,25 @@ try {
   assert.ok(await p.evaluate(() => game.drunk.units > 0.9));
   assert.equal(await p.evaluate(() => window.debited), balance - 2);
   assert.deepEqual(await pose(), before);
+  await shot('glass');
+  assert.equal(await p.$eval('.room-ui .meter', el=>el.querySelectorAll('.full').length),1);
+  if (process.env.PD_FULL_GLASS) {
+    const start = Date.now();
+    await p.waitForFunction(()=>game.drunk.level===0, {timeout:6500});
+    console.log('Camera steady after', (Date.now()-start)/1000);
+    assert.ok(await p.evaluate(()=>game.drunk.units>.7 && document.querySelector('.meter i.full')));
+    await p.waitForFunction(()=>!game.drunk.units, {timeout:35000});
+    const duration=(Date.now()-start)/1000;
+    console.log('Glass duration after initial sip',duration);
+    assert.ok(duration>27 && duration<32);
+  } else await p.evaluate(()=>game.drunk.setUnits(.015));
+  await p.waitForFunction(()=>!game.drunk.units && !game.drunk.level && !document.querySelector('.meter i.full'), {timeout:2500});
   await p.keyboard.press('Escape');
   await pause(350);
   assert.ok(await p.evaluate(() => !game.interiors.active && game.car.onFoot));
-  await p.keyboard.press('Enter');
-  await pause(500);
-  assert.ok(await p.evaluate(() => game.interiors.active));
-  const point = await p.$eval('.tc .p-gas', (el) => {
-    const r = el.getBoundingClientRect();
-    return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)];
-  });
+  assert.ok(await streetClear());
+  await enter(true);
+  const point=await gas();
   await p.touchscreen.touchStart(...point);
   await p.waitForFunction(() => game.interiors.atBar, { timeout: 5500 });
   await p.touchscreen.touchEnd();
@@ -140,7 +169,12 @@ try {
     await p.evaluate((i) => (gp.buttons[i] = { pressed: false, value: 0 }), i);
     await pause(240);
   };
-  await press(2);
+  await place(2.45);
+  await pause(400);
+  await p.evaluate(() => (gp.axes[1] = -1));
+  await p.waitForFunction(()=>game.interiors.active, {timeout:5000});
+  await p.evaluate(() => (gp.axes[1] = 0));
+  await pause(400);
   assert.ok(await p.evaluate(() => game.interiors.active));
   await p.evaluate(() => (gp.axes[1] = -1));
   await p.waitForFunction(() => game.interiors.atBar, { timeout: 6000 });
@@ -156,6 +190,31 @@ try {
   assert.ok(await p.evaluate(() => !game.interiors.atBar));
   await press(1);
   assert.ok(await p.evaluate(() => !game.interiors.active));
+  assert.ok(await streetClear());
+  await enter();
+  await p.tap('.tc .tp-punch');
+  await p.waitForSelector('.room-ui .shout',{visible:true,timeout:2500});
+  assert.equal(await p.$eval('.room-ui .shout', el=>el.textContent), "Vicé t'icco' fuara");
+  assert.equal(await p.$eval('.room-ui .service',el=>el.offsetWidth),0);
+  await shot('vice');
+  await p.waitForFunction(()=>!game.interiors.active,{timeout:3000});
+  await pause(600);
+  assert.ok(await streetClear());
+  await enter();
+  await p.keyboard.down('s');
+  await p.waitForFunction(()=>!game.interiors.active,{timeout:3000});
+  await p.keyboard.up('s');
+  await pause(500);
+  assert.ok(await streetClear());
+  await enter();
+  await p.keyboard.down('w');
+  await p.waitForSelector('.room-ui .order', { visible:true, timeout:6000 });
+  await p.keyboard.up('w');
+  await p.evaluate(()=>game.drunk.setUnits(5));
+  await p.waitForFunction(()=>!game.drunk.cool);
+  await p.tap('.room-ui .order');
+  await p.waitForFunction(()=>!game.interiors.active && !document.documentElement.classList.contains('in-room'), {timeout:3000});
+  assert.ok(await p.evaluate(()=>!document.querySelector('.room-fade.cover')));
   await place(7);
   await pause(400);
   assert.ok(await p.evaluate(() => !game.interiors.near && document.querySelector('.room-ui').hidden));

@@ -20,7 +20,7 @@ const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const PI = Math.PI;
 const ink = '#191219',
   brass = '#e6a152';
-export function createKrustRoom(spec) {
+export function createKrustRoom(spec, drunk, sfx) {
   const scene = new Scene(),
     camera = new PerspectiveCamera(59, 1, 0.035, 25);
   scene.background = new Color(0x170f18);
@@ -448,11 +448,34 @@ export function createKrustRoom(spec) {
       !solids.some(([cx, cz, w, d]) => Math.abs(x - cx) < w + 0.29 && Math.abs(z - cz) < d + 0.29)
     );
   }
+  // Contact uses the room's own coordinates. Never send a street attack.
+  let swing = Infinity, victim = null, recoil = 0;
+  function slap() {
+    if (victim || swing < .42) return;
+    swing = 0;
+    sfx('swish', 1);
+  }
+  function contact(vx, vz) {
+    let closest = 1.75;
+    for (const p of people) {
+      const x = p.x - me.x, z = p.z - me.z, distance = Math.hypot(x,z);
+      if (distance > closest || x*vx + z*vz < distance*.54) continue;
+      // The staff member behind the counter is only reachable across the bar.
+      if (p.x > 1 && (me.z < -1.9 || me.z > .78)) continue;
+      closest = distance;
+      victim = p;
+    }
+    if (victim) sfx('slap', 1);
+  }
   function frame(dt, forward, turn, run, renderer) {
     t += dt;
+    if (victim) forward = turn = 0;
     me.yaw += turn * 2.64 * dt;
     const vx = Math.sin(me.yaw),
       vz = Math.cos(me.yaw);
+    if (swing < .11 && swing + dt >= .11) contact(vx, vz);
+    swing += dt;
+    const phase = swing < .077 ? 0 : swing < .255 ? 1 : swing < .34 ? 2 : -1;
     const speed = forward * (run ? 4.8 : 2.6),
       dx = speed * vx * dt,
       dz = speed * vz * dt;
@@ -463,9 +486,17 @@ export function createKrustRoom(spec) {
     me.a.root.position.set(me.x, 0, me.z);
     me.a.root.rotation.y = me.yaw;
     me.shadow.position.set(me.x, 0.008, me.z);
-    me.a.foot(dt, (Math.hypot(me.x - x, me.z - z) / Math.max(0.001, dt)) * Math.sign(speed));
+    me.a.foot(dt, (Math.hypot(me.x - x, me.z - z) / Math.max(0.001, dt)) * Math.sign(speed), null, 0, false, phase);
     for (const [i, p] of people.entries()) {
       p.a.foot(dt, 0);
+      if (p === victim) {
+        recoil += dt;
+        const tilt = Math.sin(PI * Math.min(1, recoil / .38));
+        p.a.root.rotation.y = Math.atan2(me.x-p.x, me.z-p.z);
+        p.a.root.rotation.x = -.23 * tilt;
+        p.a.root.rotation.z = .15 * tilt;
+        continue;
+      }
       p.a.root.rotation.y = p.yaw + Math.sin(t * 1.36 + i) * 0.135;
     }
     // Pull the boom in along its own axis at walls, never through the bar.
@@ -488,10 +519,12 @@ export function createKrustRoom(spec) {
       camera.aspect = aspect;
       camera.updateProjectionMatrix();
     }
-    renderer.render(scene, camera);
+    drunk.render(renderer, scene, camera);
   }
   return {
-    frame,
+    frame, slap,
+    get atExit() { return Math.abs(me.x) < .92 && me.z > 3.96; },
+    get ejected() { return !!victim; },
     get atBar() {
       return me.x > -0.46 && me.z < 0.78 && me.z > -1.97;
     },
