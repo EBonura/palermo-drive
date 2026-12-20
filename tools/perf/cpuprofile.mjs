@@ -28,7 +28,7 @@ const appFile = fs.readdirSync(path.join(ROOT, 'js')).find(f => /^app\..*\.js$/.
 const bundle = fs.readFileSync(path.join(ROOT, 'js', appFile), 'utf8').split('\n');
 const modStart = []; bundle.forEach((l, i) => { const m = l.match(/^\/\/ ((?:[^\s]+\/)?[^\s/]+\.m?js)$/); if (m) modStart.push([i, m[1].replace(/^.*node_modules\//, '').replace(/^.*?(?=(^|\/)src\/)\/?/, '').replace(/^(\.\.\/)+/, '')]); });
 if (arg('timing-only') !== '1' && modStart.length < 10) console.error('warning: no module markers in', appFile, '(build with --minify=false for readable names)');
-const moduleAt = line => { let a = 0, b = modStart.length - 1, r = '?'; while (a <= b) { const m = (a + b) >> 1; if (modStart[m][0] <= line) { r = modStart[m]; a = m + 1; } else b = m - 1; } return r === '?' ? ['?', 0] : r; };
+const moduleAt = line => { let a = 0, b = modStart.length - 1, r = '?'; while (a <= b) { const m = (a + b) >> 1; if (modStart[m][0] <= line) { r = modStart[m]; a = m + 1; } else b = m - 1; } return r === '?' ? [0, '?'] : r; };
 const short = m => m.replace(/^src\//, '').replace(/^three\/build\/three\.(core|module)(\.min)?\.js$/, 'three').replace(/^three\/.*\//, 'three/');
 
 const median = a => a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : 0;
@@ -209,7 +209,7 @@ const md = path.join(OUT, LABEL + '.md');
 for (const c of CPUS) for (const id of names) {
   const R = await scene(id, c).catch(e => ({ scene: id, cpu: c, failed: e.message }));
   fs.writeFileSync(path.join(OUT, `${LABEL}-${id}-${c}x.json`), JSON.stringify(R, null, 1));
-  if (R.failed) { console.log(`${id} ${c}x FAILED ${R.failed}`); continue; }
+  if (R.failed) { process.exitCode = 1; console.error(`${id} ${c}x FAILED ${R.failed}`); continue; }
   if (arg('timing-only') === '1') { const { worst, busy, late, buffers, transfers, textures, ticks, ...summary } = R.timing; console.log(id, JSON.stringify(summary), JSON.stringify(R.drive), R.errors.length); continue; }
   const T = R.timing, G = R.trace, P = R.cpuProfile;
   const head = `### ${LABEL}: ${R.name}, ${c}x CPU (${R.profile})\n` +
