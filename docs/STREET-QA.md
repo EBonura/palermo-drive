@@ -1,5 +1,38 @@
 # Palermo Drive · Street playtest
 
+## North Palermo · three station entrances · 20 December · local
+
+**Francia is open from the street.** The player can cross the forecourt and descend the steps. I checked three new approaches and repeated four earlier ones. All 34 walks and three roof checks passed. Staging still has bdc24a2c and production retains the 0.5.516 Mali experiment.
+
+| Entrance | Change | Photo used |
+| --- | --- | --- |
+| Francia | Removed the solid building that stopped the player 3.74 m short of the old stair centre. The stair now sits under the hall, clear of the tracks. | [Street](https://commons.wikimedia.org/wiki/File:Palermo_Francia_train_station.06.jpg) · [Corner](https://commons.wikimedia.org/wiki/File:Palermo_Francia_train_station.07.jpg) |
+| De Gasperi | Raised the landing 13.5 cm above the garden and installed a grey marker with a red M. | [Mobilita Palermo](https://palermo.mobilita.org/2024/07/05/foto-apre-de-gasperi-sul-passante-ferroviario-di-palermo/) |
+| San Lorenzo Colli | Opened the centre between two metal screens. The canopy fits the strip between the road and the tracks. | [Entrance](https://commons.wikimedia.org/wiki/File:Palermo_San_Lorenzo_train_station.05.jpg) |
+
+**Next check** · Measure the street facing Francia on a phone. The open roof reveals more of the city. The stairways stop at the rear wall. The game has no underground platforms at these entrances.
+
+<details>
+<summary>Local checks, frame times and remaining limits</summary>
+
+The screenshots and timing tests used `app.1523437753.js`. The final local build `app.d8082af4b3.js` uses a compatible array lookup for older browsers. Both builds passed the station tests. Run `node tools/tests/station-approaches.mjs path/to/build` against this version. The test uses the real walking code, with networking off. It checks entry, exit and both rails at six stops, three arches at the closed Lolli façade, six columns, the De Gasperi sign and three roof heights. At Francia the test starts 17 m from the new centre. I moved the spawn beyond the forecourt because the first long walk hit the player's own parked car. The collision rules stayed active.
+
+The walk scan completed all 1,288 registrations with no errors. It indexed 924 models. The other 364 have no eligible faces or use empty or shared geometry. Clearance, foot contacts, the peripheral landmark suite and 417 photo revisions passed. All 446 photo records link to the inventory, including Francia at its new coordinates.
+
+The three models went from 1,250 triangles across six meshes to 2,286 across seven, excluding the removed generic block. The screens reuse the existing sign textures. Geometry and collision positions are fixed, with no new network messages. Multiplayer and device performance need a separate check.
+
+I measured five views twice per build, alternating the test order. Desktop Chrome ran at 844 × 390 with a pixel ratio of two and 4× CPU throttling. The local build ran at 59.7 to 60.0 FPS with 0 frames over 50 ms. Looking straight at Francia, draw calls rose from 161 to 392. Removing the solid building exposes the city behind it. This is the first view to test on a phone. Each value below is the mean of two six-second samples. The left value uses the earlier staging code built locally. The right uses the new entrances. Traffic can vary between runs.
+
+| View | p95 frame gap (ms) | Render (ms) | Draw calls | Triangles |
+| --- | --- | --- | --- | --- |
+| Colli | 19.30 → 19.30 | 8.99 → 8.62 | 319 → 314 | 285,700 → 277,544 |
+| De Gasperi | 19.65 → 19.55 | 8.88 → 9.90 | 348 → 347 | 390,757 → 393,642 |
+| Francia across the street | 19.95 → 19.45 | 7.70 → 10.36 | 161 → 392 | 104,865 → 456,140 |
+| Francia along the pavement | 19.65 → 19.25 | 9.87 → 9.97 | 359 → 408 | 261,509 → 339,415 |
+| Francia looking out from inside | 20.70 → 19.40 | 10.87 → 10.43 | 399 → 455 | 418,595 → 539,612 |
+
+</details>
+
 ## City and Sacchiatta on staging · 20 December · 20:58 GMT
 
 **[Play build bdc24a2c](https://stg.palermo-drive.it/)** · All nine historic gates, the station and school approaches, the harbour, both towers, the Sacchiatta fan and Krust are together on staging. Production remains on 0.5.516. Earlier entries below describe each change at the time of its review.

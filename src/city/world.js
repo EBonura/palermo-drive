@@ -1599,6 +1599,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function prepareTile(t) {
     const d = t.data;
     if (d.near) { t.nearS = gridSampler(d.near); t.nearStep = d.near.s; t.benched = !!d.near.bench; }
+    // Francia is an open station canopy. Retire the generic extrusion
+    // before building low detail, rooftop landings and footprint walls.
+    if (t.i === -7 && t.j === -9 && d.buildings) d.buildings = d.buildings.filter(b => b.id !== 'w701664485');
     correctA19(d);
     registerStructs(d, t.k); registerQuays(d, t.k);
     // roofs without walls (building=roof) are not buildings: src/buildings/canopies.js draws them, and nothing treats them as solid

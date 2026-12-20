@@ -1959,9 +1959,9 @@
   {
     "id": "s-3907_-5203",
     "name": "Stazione San Lorenzo Colli",
-    "url": "https://it.wikipedia.org/wiki/Stazione_di_Palermo_San_Lorenzo",
-    "coverage": "partial",
-    "notes": "Doppio binario tra pareti in cemento, accesso coperto al fondo."
+    "url": "https://commons.wikimedia.org/wiki/File:Palermo_San_Lorenzo_train_station.05.jpg",
+    "coverage": "facade",
+    "notes": "Pilastrini a vista e pannelli metallici ai lati del varco centrale."
   },
   {
     "id": "s-6395_-8227",
@@ -1971,11 +1971,11 @@
     "notes": "Fabbricato giallo a due livelli con cornici rosa e persiane verdi."
   },
   {
-    "id": "s-3425_-4365",
+    "id": "s-3420_-4367",
     "name": "Stazione Francia",
-    "url": "https://it.wikipedia.org/wiki/Stazione_di_Palermo_Francia",
-    "coverage": "partial",
-    "notes": "Banchina coperta e pareti in calcestruzzo con insegna blu."
+    "url": "https://commons.wikimedia.org/wiki/File:Palermo_Francia_train_station.06.jpg",
+    "coverage": "facade",
+    "notes": "Lungo portico aperto verso il marciapiede con pilastri sottili e griglie nella parte interna."
   },
   {
     "id": "s-645_752",
@@ -2022,9 +2022,9 @@
   {
     "id": "s-2878_-3519",
     "name": "Stazione De Gasperi",
-    "url": "https://it.wikipedia.org/wiki/Stazione_di_Palermo_De_Gasperi",
-    "coverage": "partial",
-    "notes": "Banchina rettilinea con pareti grigie, sedute e imbocco scuro."
+    "url": "https://palermo.mobilita.org/2024/07/05/foto-apre-de-gasperi-sul-passante-ferroviario-di-palermo/",
+    "coverage": "facade",
+    "notes": "Segnale verticale grigio con la M rossa davanti alla tettoia metallica."
   },
   {
     "id": "s-262_-2178",
