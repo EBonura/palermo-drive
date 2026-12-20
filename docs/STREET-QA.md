@@ -148,3 +148,12 @@ Check offline and online play separately. Keep an eye on frame time in a queue, 
 - The CPU profiler could fail when inspecting minified game files and still exit successfully. I corrected its module lookup and error status. The minified Fante and Maqueda probes then both produced profiles. This only affects local tools.
 
 </details>
+
+<details><summary>04:43 UK · Stadium coach and Vucciria on staging</summary>
+
+- Staging is now be5ec9a8, script app.8ce7840c22.js. Production has not changed. I exercised all five links against the published script and read the location and clock in the HUD. The live driver, pub crowd, pub controls, borrowed vehicle, walker and queue tests passed. The walker passed at 75 cm. All 94 local street checks and the wind test passed.
+- At Viale del Fante, one tour coach spawned through a generic private spawner and stayed on the road after handover to shared traffic. It overlapped a stationary scooter for 7.5 seconds. The background coach now leaves on handover. This leaves the mission spawner alone. Four local runs across day and night passed, each lasting 75 seconds, including three with the same clocks that previously had two, four and two sustained overlaps. The staging run followed 45 vehicles with no private coach and no overlaps above 30 cm lasting half a second.
+- A Vucciria benchmark standing inside a market stall exhausted every placement attempt for windblown paper. The fixed version retests any blocking wall already found in the same frame before looking for others. Four instrumented Chrome runs at 4× CPU slowdown gave mean self time of 1.22 → 0.30 ms per frame for wind litter and estimated allocations for clearLine of 37.7 → 3.7 MB/s. Mean FPS stayed around 58. The test hashes matched in the open and after leaving the stadium. The new market test removes one side of a stall between frames and verifies pieces reappear only through that opening.
+- These are local browser measurements. A physical iPhone run remains necessary. Wider checks still find moving vendors crossing traffic on Via Oreto and Via Libertà. Long traffic queues on two devices can still diverge.
+
+</details>
