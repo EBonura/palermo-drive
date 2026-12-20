@@ -82,3 +82,13 @@ Check offline and online play separately. Keep an eye on frame time in a queue, 
 - Two-player agreement remains open. The latest local relay test showed a median 0.47 m gap for 19 matching vehicles, zero model mismatches and a worst gap of 70.22 m. Keep the network candidate local.
 
 </details>
+
+<details><summary>01:20 UK · Five departures on the same green</summary>
+
+- Traffic scheduling, local only. In the city centre five drivers on route 6175 left the red light at the same instant. The timetable now gives each driver a separate slot and carries the queue across loaded road sections. This changes no network messages.
+- All 76 targeted tests passed, including new checks for late arrival and a queue over a tile boundary. A separate local scan checked 17,257,000 departure and signal combinations over 1,748 fragments. All slots were on green and retained their order.
+- At the same starting time in the 85-second centre replay, the earlier build had ten overlaps that lasted at least half a second. The latest local run had none over 104 vehicles. Two Puntos briefly overlapped by 37 cm. A repeat run is needed before generalising to the whole city.
+- The two-browser test still failed. 29 of 33 vehicles matched, with the same models. The median error was 1.10 m and the largest was 107.46 m. These tests used different times on the shared street clock, so they are separate failures, not a measure of change.
+- Next check the junctions where two turning cars can block one another and replay the same late arrival at fixed times. Staging remains on 789f9d1b.
+
+</details>

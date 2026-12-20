@@ -175,3 +175,48 @@ test('a blocked start waits for space without skipping ahead through a queue',()
   assert.equal(v.x,103);
   assert.equal(v.v,0);
 });
+
+function signalRoad() {
+  // 10 m/s, one departure per five seconds. Five followers sit through
+  // the same red before the lead vehicle is released at 50 seconds.
+  const gap=5000,id=23,phase=mix(id)%gap;
+  const tile={done:true,x0:0,z0:0,edges:[{a:0,b:1,len:500,dx:1,dz:0,w:6}],
+    src:{data:{sharedLanes:[-id,0,gap,0,0,0,5000,-100000000,4,2000,phase/10,5000,2000]}}};
+  const g={NX:[0,500],NZ:[0,0],version:1,tiles:new Map([[0,tile]])};
+  const s=laneSchedule(g,(id,kind,e)=>({id,age:0,route:[e]}));
+  return ms=>{
+    s.update(200,0,ms-phase,60);
+    return Array.from({length:6},(_,i)=>{
+      const v=s.active.get(mix(Math.imul(id,0x9e3779b1)+i));
+      return [v.x,v.v];
+    });
+  };
+}
+test('signal releases stay staggered downstream, including for a late join',()=>{
+  const step=signalRoad();
+  assert.deepEqual(step(49900),[[200,0],[190,0],[180,0],[170,0],[160,0],[150,0]]);
+  for(const ms of [50100,51500,55000,56300,61000]){
+    const active=step(ms);
+    assert.deepEqual(active,signalRoad()(ms));
+    for(let i=0;i<active.length;i++){
+      assert.ok(Math.abs(active[i][0]-(200+(ms-50000)/100-10*i))<1e-6);
+      assert.equal(active[i][1],10);
+    }
+  }
+});
+
+test('a queue in front of a signal can straddle two streamed fragments',()=>{
+  const gap=5000,id=23,phase=mix(id)%gap;
+  const tiles=[0,1].map(a=>[a,{done:true,x0:a*180,z0:0,edges:[{a,b:a+1,len:180,dx:1,dz:0,w:6}],
+    src:{data:{sharedLanes:[-id,0,gap,0,a*1800,0,1800,...(a?[-100000000,4,2000,phase/10,5000,2000]:[])]}}}]);
+  for(const map of [tiles,tiles.slice().reverse()]){
+    const s=laneSchedule({NX:[0,180,360],NZ:[0,0,0],version:1,tiles:new Map(map)},(id,kind,e)=>({id,age:0,route:[e]}));
+    for(const ms of [49750,50250,53750]){
+      s.update(180,0,ms-phase,60);
+      for(let i=0;i<6;i++){
+        const v=s.active.get(mix(Math.imul(id,0x9e3779b1)+i));
+        assert.ok(Math.abs(v.x-(200-10*i+Math.max(0,ms-50000)/100))<1e-6);
+      }
+    }
+  }
+});

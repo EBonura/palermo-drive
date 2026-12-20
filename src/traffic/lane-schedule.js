@@ -147,6 +147,46 @@ export function steerOffset(v, distance, dt) {
   return v.steerSlope;
 }
 
+// At a red light, departures have different arrival times but the same
+// next green. Give each one a slot behind its predecessor, even after it
+// clears the junction. The table uses wall time only, so a new player
+// inherits the queue without needing the history of any other phone.
+function releases(p,newest,lights=p.lights) {
+  const {gap,phase}=p,n=lights.length>>>2;
+  // A signal holds at most 30 seconds. Replay only predecessors that
+  // could still be in the queue, plus a cycle before the oldest slot.
+  const rows=2+Math.ceil((p.end-p.start+n*30000)/gap);
+  const warm=2+Math.ceil((n*30000+50000)/gap);
+  const headway=Math.min(p.kind>=4?2200:1000,Math.floor(gap*.30));
+  if(!p.releases || p.releases.length<rows*n*2){
+    p.releases=new Int32Array(rows*n*2);
+    p.lastGreen=new Float64Array(n);
+  }
+  const table=p.releases,last=p.lastGreen;
+  last.fill(-Infinity);
+  for(let row=rows+warm-1;row>=0;row--){
+    const departure=(newest-row)*gap-phase;
+    let delay=0;
+    for(let j=0;j<n;j++){
+      const i=j*4,line=lights[i]*10,cycle=lights[i+2]*10,green=lights[i+3]*10;
+      const arrival=departure+line+delay;
+      let free=Math.max(arrival,last[j]+headway);
+      let u=(free+lights[i+1]*10)%cycle;
+      if(u<0)u+=cycle;
+      if(u>=green){free+=cycle-u;u=0;}
+      last[j]=free;
+      delay=free-departure-line;
+      if(row<rows){
+        const r=2*(row*n+j);
+        table[r]=delay;
+        table[r+1]=free===arrival?-1:Math.max(0,line-u);
+      }
+    }
+  }
+  p.newest=newest;
+  return table;
+}
+
 export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
   const heads=new Map(),away=new Map(),active=new Map(),paths=[],pool=[],list=[],scratch={};
   let loaded=false, stamp=-1, cx=NaN, cz=NaN, previous=0;
@@ -173,6 +213,16 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       }
     }
     joinFragments(paths,heads);
+    // A red light just beyond the seam can stop the tail of its queue
+    // on this fragment. Include the next green in both fragments' clocks.
+    for(const p of paths){
+      let lights=p.lights;
+      for(let q=p.next;q && q.start>=p.end && q.start<p.end+20000;q=q.next){
+        if(q.lights && q.lights.length>(lights?.length||0) &&
+            q.lights[lights?.length||0]*10<p.end+20000)lights=q.lights;
+      }
+      if(p.crossingLights!==lights){p.crossingLights=lights;p.newest=undefined;}
+    }
   }
   function place(v,p,pos,t,speed,dt,now) {
     const e=pos.e;
@@ -298,19 +348,18 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     for(let i=0;i<count;i++){
       const p=paths[i],clock=now+p.phase;
       let k=Math.floor((clock-p.start)/p.gap);
-      const lights=p.lights;
+      const lights=p.crossingLights;
       const end=p.end+(lights?lights.length*7500:0);
+      const table=lights && (p.newest===k?p.releases:releases(p,k,lights));
       for(let elapsed=clock-k*p.gap;elapsed<end;elapsed+=p.gap,k--){
         let t=elapsed,held=false;
         if(lights){
-          for(let j=0;j<lights.length;j+=4){
-            const line=lights[j]*10,cycle=lights[j+2]*10,green=lights[j+3]*10;
-            const phase=(now-t+line+lights[j+1]*10)%cycle;
-            if(phase<green)continue;
-            // Later departures queue behind the first while red.
-            const stop=Math.max(line>=p.start?p.start:0,line-Math.floor((phase-green)/p.gap)*850);
+          const start=(p.newest-k)*(lights.length>>1);
+          for(let j=start,jEnd=j+(lights.length>>1);j<jEnd;j+=2){
+            const stop=table[j+1];
+            if(stop<0)continue;
             if(t<stop)break;
-            t-=cycle-phase;
+            t=elapsed-table[j];
             if(t<=stop){t=stop;held=true;break;}
           }
           if(t<p.start||t>=p.end)continue;
