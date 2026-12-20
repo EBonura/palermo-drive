@@ -83,6 +83,35 @@ try {
   });
   console.log('stadiums',trip);
   if(trip.hash!==-39364729 || trip.centreReads!==78)throw Error('stadium litter regression');
+  // A Vucciria stall encloses the placement origin. Rays leave the stall
+  // in different directions. A removed or broken wall must never block the
+  // next frame, even if every piece was rejected in this one.
+  console.log('market',await page.evaluate(()=>{
+    const car={x:321.4,z:-245.4,vx:0,vz:0};
+    const sides=[[-1,-1,1,-1],[1,-1,1,1],[1,1,-1,1],[-1,1,-1,-1]]
+      .map(a=>a.map((n,i)=>n+(i%2?car.z:car.x)));
+    let queries=0, mesh;
+    const walls2d={some(x0,z0,x1,z1,visit){queries++;return sides.some(visit)}};
+    const sim=street.createWindLitter({car,scene:{add(o){mesh=o}},
+      groundY:()=>3,floorY:()=>3,isLand:()=>true,walls2d});
+    sim.update(1/60);
+    if(mesh.count || mesh.visible)throw Error('litter crossed a closed stall');
+    const closed=queries;
+    if(closed!==4)throw Error('expected one lookup per side, got '+closed);
+    sides.pop();
+    sim.update(1/60);
+    let seen=0;
+    for(let i=0;i<mesh.count;i++){
+      const m=mesh.instanceMatrix.array, j=i*16;
+      if(!m[j+15])continue;
+      const x=m[j+12]-car.x,z=m[j+14]-car.z;
+      if(!x && !z || m[j+13]===0)continue;
+      if(x>=0 || Math.abs(z)>-x+.1)throw Error('ray missed the open side');
+      seen++;
+    }
+    if(!seen)throw Error('stale blocker on open side');
+    return {closed,seen};
+  }));
   const {land,islands}=JSON.parse(readFileSync('world/manifest.json'));
   console.log(await page.evaluate(flat=>{
     const rings=flat.map(street.pairs);

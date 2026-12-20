@@ -171,6 +171,11 @@ export function createWindLitter({ scene, car, camera, world, groundY, floorY, w
   // walls2d.some visits synchronously. Reuse the segment and predicate
   // across moving cards rather than allocating a closure per movement.
   const line = { x: 0, z: 0, dx: 0, dz: 0 };
+  // A narrow market can reject all six attempts for many pieces. Any
+  // wall already hit this frame can reject another ray cheaply. Re-test
+  // the exact intersection and still query the grid on every cache miss.
+  const blockers = [];
+  let blocked = 0;
   function crosses(s) {
     const d2x = s[2] - s[0], d2z = s[3] - s[1], den = line.dx * d2z - line.dz * d2x;
     if (Math.abs(den) < 1e-9) return false;
@@ -178,9 +183,17 @@ export function createWindLitter({ scene, car, camera, world, groundY, floorY, w
     const t = (dx * d2z - dz * d2x) / den, u = (dx * line.dz - dz * line.dx) / den;
     return t >= 0 && t <= 1 && u >= 0 && u <= 1;
   }
-  function clearLine(ax, az, bx, bz) {
+  function remember(s) {
+    if (!crosses(s)) return false;
+    if (blocked < 24) blockers[blocked++] = s;
+    return true;
+  }
+  function clearLine(ax, az, bx, bz, placing = false) {
     line.x = ax; line.z = az; line.dx = bx - ax; line.dz = bz - az;
-    return !walls2d.some(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), crosses);
+    if (placing) {
+      for (let i = 0; i < blocked; i++) if (crosses(blockers[i])) return false;
+    }
+    return !walls2d.some(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), placing ? remember : crosses);
   }
 
   // the wind: a slow breeze off the sea that turns through the day, and gusts that sweep across the street every few seconds
@@ -222,7 +235,7 @@ export function createWindLitter({ scene, car, camera, world, groundY, floorY, w
     for (let tries = 0; tries < 6; tries++) {
       const a = rnd() < 0.5 ? W.upwind + (rnd() - 0.5) * 2.4 : W.fast ? Math.PI / 2 - W.heading + (rnd() - 0.5) * 1.6 : rnd() * TAU;
       const r = first ? 2 + rnd() * 14 : 8 + rnd() * 9, x = car.x + Math.cos(a) * r, z = car.z + Math.sin(a) * r;
-      if (!dry(x, z) || !clearLine(car.x, car.z, x, z)) continue;
+      if (!dry(x, z) || !clearLine(car.x, car.z, x, z, true)) continue;
       p.k = pickKind(); p.s = p.k.size[0] + rnd() * (p.k.size[1] - p.k.size[0]);
       p.x = x; p.z = z; p.y = surface(p) + 0.015; p.vx = p.vy = p.vz = 0; p.air = false;
       p.rx = (rnd() - 0.5) * 0.3; p.ry = rnd() * TAU; p.rz = (rnd() - 0.5) * 0.3; p.wx = p.wy = p.wz = 0; p.live = true;
@@ -259,6 +272,7 @@ export function createWindLitter({ scene, car, camera, world, groundY, floorY, w
       if (!car || !isFinite(car.x)) return;
       const off = !!hidden?.() || onFastRoad(car.x,car.z);   // a Sciarra (src/sciarra/sfida.js) has its own close camera and its ring: no litter at all while it lasts
       im.visible = !off; if (off) return;
+      blocked = 0;
       noPlacement = undefined;
       let drawn = 0;
       if (!inited) { inited = true; for (let i = 0; i < N; i++) place(P[i], true, i); }
@@ -326,6 +340,8 @@ export function createWindLitter({ scene, car, camera, world, groundY, floorY, w
       }
       // Keep stable slots for wind and collisions. Empty water has
       // neither a draw nor an instance upload.
+      // Segment metadata can keep an unloaded city tile alive.
+      for (let i = 0; i < blocked; i++) blockers[i] = null;
       im.count = drawn;
       if (!drawn) im.visible = false;
       if (drawn) im.instanceMatrix.needsUpdate = true;
