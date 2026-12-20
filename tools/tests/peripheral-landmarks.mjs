@@ -2,6 +2,7 @@
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { ADDITIONS } from '../../src/landmarks/school-additions.js';
 import { CHROME } from '../build/browser.mjs';
 
 const req = createRequire(new URL('../build/package.json', import.meta.url));
@@ -49,7 +50,14 @@ try {
         tris += (g.index?.count ?? position.count) / 3;
         bytes += Object.values(g.attributes).reduce((sum, a) => sum + a.array.byteLength, 0) + (g.index?.array.byteLength || 0);
         if (l.school) {
-          if (m.name.includes(':schPlaster')) plaster += (g.index?.count ?? position.count) / 3;
+          if (m.name.includes(':schPlaster')) {
+            // Porch piers and plinths also use schPlaster. The railing
+            // sections alone run from v=0 to v=1 on all four sides.
+            for (let i = 0; i < (g.index?.count ?? position.count); i += 3) {
+              const vs = [0, 1, 2].map(j => uv.getY(g.index ? g.index.getX(i + j) : i + j));
+              if (vs.includes(0) && vs.includes(1) && vs.every(v => v === 0 || v === 1)) plaster++;
+            }
+          }
           if (m.name.includes(':schDoor')) doors += (g.index?.count ?? position.count) / 3;
           if (m.name.includes(':schAmbFront')) front += (g.index?.count ?? position.count) / 3;
           if (!position.array.every(Number.isFinite) || !uv.array.every(Number.isFinite)) throw Error('Invalid geometry at ' + l.name);
@@ -72,7 +80,7 @@ try {
         if (l.school.ps && front !== 4) throw Error('Missing ambulance grille or windshield at ' + l.name);
         if (l.school.wall && !doors) throw Error('Missing school entrance at ' + l.name);
       }
-      if (l.school || rocks || l.name in limits) stats.push({ name: l.name, tris, bytes, meshes, pixels, rocks, campus: !!l.school });
+      if (l.school || rocks || l.name in limits) stats.push({ name: l.name, tris, bytes, meshes, pixels, rocks, campus: !!l.school, osm: l.school?.osm });
     }
     return stats;
   }, caps);
@@ -82,14 +90,22 @@ try {
       assert(row?.[k] > 0 && row[k] <= cap[i], name + ' ' + k + ' ' + row?.[k]);
   }
   const campuses = rows.filter(r => r.campus);
-  assert.equal(campuses.length, 228);
-  for (const [k, cap] of [['tris', 320000], ['bytes', 29500000], ['meshes', 2094]])
-    assert(campuses.reduce((sum, r) => sum + r[k], 0) <= cap, 'Campus budget for ' + k);
+  // Keep the original limits independent of subsequent school registrations.
+  const added = new Set(ADDITIONS.map(o => o.osm));
+  function checkBudget(group, count, limits) {
+    assert.equal(group.length, count);
+    for (const [k, cap] of Object.entries(limits)) {
+      const total = group.reduce((sum, r) => sum + r[k], 0);
+      assert(total <= cap, count + ' campuses exceed ' + k + ' budget (' + total + ' > ' + cap + ')');
+    }
+  }
+  checkBudget(campuses.filter(r => !added.has(r.osm)), 228, { tris: 320000, bytes: 29500000, meshes: 2094 });
+  checkBudget(campuses.filter(r => added.has(r.osm)), 46, { tris: 7600, bytes: 640000, meshes: 290 });
   const coast = rows.filter(r => r.rocks);
   assert.equal(coast.length, 31);
   // Includes the Barcarello walk and flush tree pits (400b1d10).
   assert.equal(coast.reduce((sum, r) => sum + r.tris, 0), 435751);
   const bytes = coast.reduce((sum, r) => sum + r.bytes, 0);
   assert(bytes < 38000000);
-  console.log('Checked 228 campuses, four landmarks and', coast.length, 'shore meshes using', bytes, 'shore geometry bytes.');
+  console.log('Checked 274 campuses, four landmarks and', coast.length, 'shore meshes using', bytes, 'shore geometry bytes.');
 } finally { await browser.close(); }

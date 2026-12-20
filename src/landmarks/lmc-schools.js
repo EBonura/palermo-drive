@@ -31,6 +31,11 @@ const { normal, uv } = wallSection.attributes;
 for (let i = 0; i < normal.count; i++) if (normal.getX(i)) uv.setX(i, uv.getX(i) * .1);
 wallSection.setIndex(Array.from(wallSection.index.array).filter(i => !normal.getY(i)));
 wallSection.clearGroups();
+// The first 20 cm of every other coping are inside the pillar. Leave
+// the opposite end intact even where the next section changes height.
+const postedCoping = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
+postedCoping.setIndex(Array.from(postedCoping.index.array).filter(i => postedCoping.attributes.normal.getX(i) !== -1));
+postedCoping.clearGroups();
 const hub = new THREE.CircleGeometry(.21, 8);
 
 function mats() {
@@ -625,9 +630,11 @@ function* buildSchool(o, idx) {
       const bottom = lo - y - .3;
       part('schPlaster', wallSection, { M, p: [0, bottom, 0], s: [L + .02, WH - bottom, .26], c: front?.baseColor || wallC,
         noao: true, uv: 'keep', uvk: [L / 3, 1], uvo: [i * .37, 0] });
-      bx('flat', M, -L / 2 - 0.02, L / 2 + 0.02, WH, WH + 0.07, -0.16, 0.16, { c: '#bfb8aa', noao: true });   // the coping
+      const pillar = i % 4 === 0;
+      if (pillar) part('flat', postedCoping, { M, p: [0, WH, 0], s: [L + .04, .07, .32], c: '#bfb8aa', noao: true });
+      else bx('flat', M, -L / 2 - .02, L / 2 + .02, WH, WH + .07, -.16, .16, { c: '#bfb8aa', noao: true });
       panel('schBars', L, BH, { M, p: [0, WH + 0.07, 0], c: rail, uvk: [L / 0.95, 1] });
-      if (i % 4 === 0) bx('flat', M, -L / 2 - 0.2, -L / 2 + 0.2, WH, WH + BH + 0.1, -0.2, 0.2, { c: wallC });   // a pillar every other bay
+      if (pillar) bx('flat', M, -L / 2 - 0.2, -L / 2 + 0.2, WH, WH + BH + 0.1, -0.2, 0.2, { c: wallC });   // a pillar every other bay
     }
   }
   yield* pauseModel();

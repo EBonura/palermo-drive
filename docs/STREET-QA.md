@@ -1,5 +1,15 @@
 # Palermo Drive · Street playtest
 
+## School railings · 20 December · 20:50 GMT
+
+**Local only** · Four gate comparisons in the school review show the result of removing 9,820 triangles hidden by pillars. The 14 school walks and the city clearance test passed again.
+
+<details><summary>Campus budgets and collision checks</summary>
+
+The [peripheral landmark check](../tools/tests/peripheral-landmarks.mjs) distinguishes railing walls from the plaster on the entrance piers by their texture coordinates. It checks all 274 campus boundaries against the collision segments. The 228 original registrations stay inside their original limits at 316,252 triangles, 29,070,104 bytes and 1,822 meshes. The 46 additional schools have their own budget and use 7,500 triangles, 630,328 bytes and 286 meshes. Overall geometry fell by 903,080 bytes. Only a fraction of it is visible at once. No walking boundaries, networking or texture sizes changed.
+
+</details>
+
 ## Sferracavallo harbour · 20 December · 20:39 GMT
 
 **Local only** · The player can now walk across the breakwater in either direction. The old ground dipped below the concrete and part of the pier triggered swimming. See Sferracavallo in the local review for 14 paired views. Staging remains at 83ef93e1. Production remains on the 0.5.516 Mali trial.
