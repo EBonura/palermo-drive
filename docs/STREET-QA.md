@@ -1,5 +1,25 @@
 # Palermo Drive · Street playtest
 
+## Player feedback · 20 December · staging 395a99b4
+
+[Open staging](https://stg.palermo-drive.it/) · app.22a8d65c3d.js · Production unchanged. Four fixes are ready for phone testing. The next checks are a two-phone theft and the exact square from the report.
+
+| Priority | System | Finding and outcome | Next check |
+| --- | --- | --- | --- |
+| High | Mission scoring | The job used police alerts. Multiple contacts within 120 ms could merge and grace periods could block scoring. It now counts local vehicle knockdowns directly. | Check the reported square for decorative or protected crowds. Slow nudges and slaps do not count. |
+| High | Garage | All 62 purchases produced 10 under the old rules. Count paid upgrades once across compatible vehicles, including wings and floats. | Existing saves should show 62/62 without buying anything again. |
+| High | Vehicle controls | A call or tape blocked Scinni. E exits or steals and Q re-enters. Comma accepts and period declines. Pad and touch keep independent controls. | Check simultaneous steering and tapping on a phone. |
+| High | Drivers | The same driver gets out, shouts and pursues for up to seven seconds. Nearby clients use the existing theft event. | Compare two devices and crowded kerbs. |
+| Proposed | Flight | The brake descends while airborne. Reuse the horn position to slow horizontal motion. | Keep descent independent and test landing with both held. |
+| Proposed | Touch steering | Add a saved choice between buttons and an analogue stick. | Check dead zone, thumb cancellation, simultaneous throttle and steering. |
+| Proposed | Aviation | Boccadifalco is in bounds. Prototype an airport-only helicopter rental before pricing a hangar or upgrades. | Preserve earned wings and mission flight restrictions. |
+
+<details><summary>Validation and remaining uncertainty</summary>
+
+101 automated tests passed locally. Mobile viewport Chrome on staging counted four contacts in one tick with one police alert. It also exercised exit during the offer, re-entry, refusal, acceptance and exit during the job. A stolen Punto lost its driver from the cabin and the same character followed on foot. In an isolated browser, a completed garage save received €150 once and stayed at €250 through reload. The previous parked theft and driver fight tests passed locally. The original zero-count location, physical devices and peer-to-peer chase alignment remain unverified.
+
+</details>
+
 ## Morning handover · 20 December, London
 
 [Open staging](https://stg.palermo-drive.it/) · 8aac8329 · Published at 08:36 GMT and verified against app.dea11e28e0.js. Production is unchanged.
