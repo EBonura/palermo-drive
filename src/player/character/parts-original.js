@@ -1,5 +1,5 @@
 import {paintHair,sculptHair} from './hair.js'
-import {bindDriver} from './rig.js'
+import {bindDriver,setStature} from './rig.js'
 import {ink as stamp,shine,shirt,wrapInk} from './prints.js'
 // Small continuous UV bands. Every garment shares the same texture and draw.
 export function build(T,p,portrait){
@@ -35,6 +35,13 @@ export function build(T,p,portrait){
    if(sp.beard==='stubble')for(let i=88;i<169;i+=4)for(let j=86;j<117;j+=5){
      if(j<105&&Math.abs(i-128)<20)continue
      r(i+(j%2),j,1.8,2.6,h+'99')
+   }
+   // Healed slash over the other brow and cheek, under the animated eye.
+   if(sp.scar){
+    f('#ffddb9de',113,25,116,30,105,68,96,96,97,79)
+    f('#762d2c',114,22,112,42,103,73,94,96,96,79,104,50)
+    f('#782f2e',94,72,106,77,102,78,94,75)
+    f('#782f2e',91,80,102,85,99,86,91,83)
    }
    stamp(g,sp.faceInk,158,78,12)
    g.save();g.translate(0,85);g.scale(1,.384)
@@ -332,6 +339,7 @@ export function build(T,p,portrait){
  mesh.userData.hatStart=hatStart;
  mesh.rollPoints=new Uint16Array(support);
  bindDriver(T,mesh,parts,armX,hip*.49+.009)
+ if(sp.tall){mesh.userData.tall=true;setStature(mesh,1)}
  mesh.name='Palermitano';group.add(mesh);group.userData.triangles=v.length/9;
  if(v.length/9>512)throw Error('Character exceeds 512 tris: '+v.length/9);
  return group;

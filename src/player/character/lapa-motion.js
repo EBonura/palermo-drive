@@ -1,3 +1,4 @@
+import {setStature} from './rig.js'
 // Sample the whole interaction in vehicle coordinates. No animation events or
 // cached progress: a scrub, a wardrobe swap and straight playback must agree.
 const clamp=x=>Math.max(0,Math.min(1,x))
@@ -83,6 +84,7 @@ export function poseLapa(T,character,anchors,{action,phase=0,side=1,steer=0,time
   const V=(x,y,z)=>new T.Vector3(x,y,z)
   const mirrored=a=>V(side*a[0],a[1],a[2])
   const p=transfer(action,clamp(phase))
+  setStature(mesh,action==='bail'?ease(phase,.55,1):1-ease(p,0,.31))
   const [ex,ground,ez]=anchors.exit, [sx,sy,sz]=anchors.seat
   const [stepX,stepY,stepZ]=anchors.step
   const drive=ease(p,.9,1)

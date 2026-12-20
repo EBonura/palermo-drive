@@ -1,6 +1,6 @@
 import catalog from './wardrobe.json' with { type: 'json' }
 export const defaults={v:1,body:'male',old:false,skin:'olive',eye:'brown',hair:'short',hairCol:'black',beard:'none',glasses:'none',hat:'none',hatCol:'brown',top:'tshirt',topCol:'tan',bottom:'pants',botCol:'navy',shoes:'shoes',shoeCol:'white',scarf:false,chain:false,earring:false,tattoo:false,leather:false}
-export const extras={broad:'Broad build',tags:'Dog tags',braces:'Bretelle',scarf:'Rosanero scarf',chain:'Gold chain',earring:'Earring',tattoo:'Arm tattoos',leather:'Leather jacket'}
+export const extras={broad:'Broad build',tall:'Tall build',scar:'Facial scar',tags:'Dog tags',braces:'Bretelle',scarf:'Rosanero scarf',chain:'Gold chain',earring:'Earring',tattoo:'Arm tattoos',leather:'Leather jacket'}
 export const labels={body:'Body',old:'Age',skin:'Skin',eye:'Eyes',hair:'Hair',hairCol:'Hair colour',beard:'Facial hair',glasses:'Glasses',hat:'Headwear',hatCol:'Hat colour',top:'Top',topCol:'Top colour',bottom:'Bottoms',botCol:'Bottom colour',shoes:'Footwear',shoeCol:'Shoe colour',...extras,faceInk:'Cheek',neckInk:'Neck',leftArm:'Left arm',rightArm:'Right arm',leftLeg:'Left leg',rightLeg:'Right leg'}
 const simple=(id,label)=>({id,name:[label,label]})
 export const opts={...catalog.options,body:catalog.bodies.map(x=>simple(x,x==='male'?'Male':'Female')),old:[simple(false,'Young'),simple(true,'Older')]}
@@ -17,7 +17,7 @@ for(const k of tattoos){
  defaults[k]='none'
  opts[k]=['none',...(k==='faceInk'?[]:sleeves),'Cala','Ficodindia','Rosalia','Rosanero','Maiolica','Santuzza','anchor','heart','bolt','star','skull','tribal'].map(id=>simple(id,id[0].toUpperCase()+id.slice(1)))
 }
-defaults.braces=defaults.broad=defaults.tags=false
+defaults.tall=defaults.scar=defaults.braces=defaults.broad=defaults.tags=false
 opts.hair=[...opts.hair,simple('knot','Undercut bun'),simple('waves','Onde lunghe'),simple('fade','Ciuffo sfumato'),simple('sweep','Ciuffo laterale')]
 opts.beard=[...opts.beard,simple('point','Pizzo e baffi'),simple('longbeard','Barba lunga'),simple('trim','Barba corta')]
 opts.glasses=[...opts.glasses,simple('wrap','Mascherina'),simple('optical','Vista'),simple('ruby','Aviator rossi')]

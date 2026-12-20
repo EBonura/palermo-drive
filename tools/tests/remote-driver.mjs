@@ -41,11 +41,11 @@ try {
       vehicle:{buildVehicleModel},mapMarkers:[]});
     let now=1000;
     const peer=players.ensure(91);
-    const spec={...defaults,hat:'coppola',topCol:'red',chain:true,top:'sugo',braces:true,leftArm:'Marina',faceInk:'star'};
+    const spec={...defaults,hat:'coppola',topCol:'red',chain:true,top:'sugo',braces:true,leftArm:'Marina',faceInk:'star',tall:true,scar:true};
     const look=packLook(spec,manifest);
     const decoded=playerLook(look);
     check(decoded.hat==='coppola' && decoded.topCol==='red' && decoded.chain,'look');
-    check(decoded.top==='sugo' && decoded.braces && decoded.leftArm==='Marina' && decoded.faceInk==='star','3D wardrobe');
+    check(decoded.tall && decoded.scar && decoded.top==='sugo' && decoded.braces && decoded.leftArm==='Marina' && decoded.faceInk==='star','3D wardrobe');
     // The direct relay quota is shared with the actual challenge and hits.
     const {createAppearance,driver,APP}=test;
     const original=driver.spec;
@@ -75,8 +75,8 @@ try {
     check(app.receive(remote,ink) && redraws===2,'duplicate ink');
     const reversed={shown:true};
     check(app.receive(reversed,ink) && app.receiveLook(reversed,Uint8Array.from([24,...app.battleLook(91)])) && reversed.look.join()===look.join(),'battle look');
-    check(!app.receive(remote,ink.slice(0,4)) && !app.receive(remote,Uint8Array.from([APP.INK,0,0,0,128])),'bad ink');
-    active={...spec,leftArm:'none',faceInk:'none'};
+    check(!app.receive(remote,ink.slice(0,4)) && !app.receive(remote,Uint8Array.from([APP.INK,0,0,0,128,0])),'bad ink');
+    active={...spec,leftArm:'none',faceInk:'none',scar:false,tall:false};
     app.update(10005);
     check(messages.length===1 && app.receive(remote,messages.pop()) && remote.look.length===7,'clear ink');
     app.update(20005); app.update(140005);
@@ -100,6 +100,7 @@ try {
     players.say(peer,'Ciao',now,30000);
     info('foot');
     check(tick(4)==='Walk' && first!==actor.children[0],'walk and look update');
+    check(actor.children[0].children[0].scale.y>1,'tall pedestrian');
     check(tick(9)==='Sprint','sprint');
     const texture=root=>root.children[0].children[0].material.map.image.toDataURL();
     const walking=texture(actor);
@@ -113,6 +114,7 @@ try {
       info(type);
       const gait=tick();
       check(['drive','Ride','Pedal','Stand'].includes(gait),'seat '+type+' '+gait);
+      check(actor.children[0].children[0].scale.y===1,'cab height '+type);
       check(peer.model.root.visible && !peer.model.driverMesh?.visible,'driver sprite '+type);
       check(peer.avatar.root===actor && peer.tag.parent===peer.model.root && peer.bubble.sprite.parent===peer.model.root,'attachment '+type);
     }

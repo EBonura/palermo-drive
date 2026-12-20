@@ -30,6 +30,26 @@ try {
   const rotation=()=>page.evaluate(()=>window.__garageCards.api.scene.getObjectByName('Local driver').rotation.y);
   const yaw=await rotation();
   await shot('body');
+  const framing=()=>page.evaluate(()=>{
+    const {camera,scene}=window.__garageCards.api.fitting;
+    const mesh=scene.getObjectByName('Local driver').children[0].children[0];
+    return {zoom:camera.projectionMatrix.elements[5], scale:mesh.scale.y, head:mesh.skeleton.bones[2].scale.y};
+  });
+  const before=await framing();
+  await click('dtg:tall');
+  const tall=await framing();
+  assert.equal((await saved()).tall,true);
+  assert.ok(tall.scale>before.scale && Math.abs(tall.scale*tall.head-1)<1e-6);
+  await shot('tall');
+  await click('dtab:head');
+  await click('rail:earring');
+  await click('dtg:earring');
+  await click('dtg:scar');
+  assert.ok((await framing()).zoom>tall.zoom*1.4);
+  const changed=await saved();
+  assert.ok(changed.earring && changed.scar && changed.tall);
+  await shot('scar');
+  await click('dtab:body');
   await click('turn:1');
   assert.ok(Math.abs(await rotation()-yaw)>.5);
   await click('turn:-1');

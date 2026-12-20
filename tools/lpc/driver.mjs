@@ -9,7 +9,7 @@ const hexOf = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
 const sw = (m, n) => { const r = ramp(m, n); return hexOf(r[Math.min(3, r.length - 1)]); };
 // ---- the options: [id, [it, en], layer ids] (colours are palette ramp names)
 const P = (...a) => a.map(([id, it, en, layers]) => ({ id, name: [it, en], layers }));
-const HAIR = P(['none', 'Calvo', 'Bald', []], ['short', 'Corti', 'Short', ['hair/short/hair_parted3']], ['cowlick', 'Ciuffo', 'Tuft', ['hair/short/hair_cowlick']], ['idol', 'Frangetta', 'Fringe', ['hair/short/hair_idol']],
+const HAIR = P(['none', 'Tignusu', 'Bald', []], ['short', 'Corti', 'Short', ['hair/short/hair_parted3']], ['cowlick', 'Ciuffo', 'Tuft', ['hair/short/hair_cowlick']], ['idol', 'Frangetta', 'Fringe', ['hair/short/hair_idol']],
   ['buzz', 'Rasati', 'Buzzcut', ['hair/bald/hair_buzzcut']], ['quiff', 'Ciuffo alto', 'Flat top', ['hair/afro/hair_flat_top_straight']], ['sidepart', 'Riga di lato', 'Side part', ['hair/bob/hair_bob_side_part']],
   ['balding', 'Stempiato', 'Balding', ['hair/bald/hair_balding']], ['bun', 'Chignon', 'Bun', ['hair/braids/hair_bangs_bun']], ['pony', 'Coda', 'Ponytail', ['hair/braids/hair_high_ponytail']],
   ['bob', 'Caschetto', 'Bob', ['hair/bob/hair_bob']], ['lob', 'Bob lungo', 'Long bob', ['hair/bob/hair_lob']], ['long', 'Lunghi', 'Long', ['hair/long/hair_long_straight']],

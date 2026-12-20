@@ -47,7 +47,7 @@ const S = {
   tMossi: ['Mossi', 'Moves'], mSlot: ['Mossa', 'Move'], mFree: ['gratis', 'free'], mUnlock: ['Ppì sbluccalla', 'To unlock'], mBreath: ['Ciatu', 'Breath'], mPick: ['Scegghi na mossa ppì sta casella', 'Pick a move for this slot'],
   tInk: ['Tatuaggi', 'Ink'], braces: ['Bretelle', 'Braces'], leftArm: ['Braccio sx', 'Left arm'], rightArm: ['Braccio dx', 'Right arm'],
   leftLeg: ['Gamba sx', 'Left leg'], rightLeg: ['Gamba dx', 'Right leg'], faceInk: ['Viso', 'Face'], neckInk: ['Collo', 'Neck'],
-  broad: ['Robusto', 'Broad build'], tags: ['Piastrine', 'Dog tags'],
+  broad: ['Pacchiuni', 'Broad build'], tall: ['Luangu a matula', 'Tall build'], scar: ['Faccia tagghiata', 'Facial scar'], tags: ['Piastrine', 'Dog tags'],
   suit: ['Corpo intero', 'Full body'], bare: ['Anteprima a pelle scoperta', 'Preview with limbs exposed'],
   tBody: ['Aspettu', 'Look'], tHair: ['Capiḍḍi', 'Hair'], tHead: ['Testa', 'Head'], tClothes: ['Vistiti', 'Clothes'],
   sBody: ['Corporatura', 'Build'], sAge: ['Età', 'Age'], sSkin: ['Peḍḍi', 'Skin'], sEye: ['Occhi', 'Eyes'], sHair: ['Tagghi', 'Style'], sHairCol: ['Culuri', 'Colour'], sBeard: ['Vaibba', 'Beard'],
@@ -541,7 +541,7 @@ const DRAIL = {
   body: [['build', 'sBody', 'build'], ['skin', 'sSkin', 'col', 'skin'], ['eye', 'sEye', 'col', 'eye']],
   ink: [['suit', 'suit', 'suit'], ...tattoos.map(k => [k, k, 'pic', k])],
   hair: [['hair', 'sHair', 'pic', 'hair'], ['hairCol', 'sHairCol', 'col', 'hairCol'], ['beard', 'sBeard', 'pic', 'beard']],
-  head: [['glasses', 'sGlasses', 'pic', 'glasses'], ['hat', 'sHat', 'pic', 'hat'], ['hatCol', 'sHatCol', 'col', 'hatCol'], ['extra', 'sExtra', 'extra']],
+  head: [['glasses', 'sGlasses', 'pic', 'glasses'], ['hat', 'sHat', 'pic', 'hat'], ['hatCol', 'sHatCol', 'col', 'hatCol'], ['earring', 'sExtra', 'features']],
   mossi: [['m0', 'tMossi', 'moves']],
   mastria: [['kmanu', 'tMastria', 'tree']],   // the skill tree (src/sciarra/skills.js): the sections are its four branches   // the Sciarra moves (src/sciarra/mossi.js): the sections are the four slots, m0 to m3 (paintBand)
   clothes: [['top', 'sTop', 'pic', 'top'], ['topCol', 'sTopCol', 'col', 'topCol'], ['bottom', 'sBottom', 'pic', 'bottom'], ['botCol', 'sBotCol', 'col', 'botCol'], ['shoes', 'sShoes', 'pic', 'shoes'], ['shoeCol', 'sShoeCol', 'col', 'shoeCol'], ['extra', 'sExtra', 'extra']],
@@ -1090,11 +1090,12 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     const sp = D.spec, O = wardrobe, r = drvRail().find(x => x[0] === D.rail) || drvRail()[0], [, , kind, field] = r;
     const card = (key, label, on) => `<button class="gx-card" data-nav data-gx="${key}" aria-pressed="${on}" type="button"><span>${esc(label)}</span></button>`;
     // Aspettu: each tile shows the person with that body or age, like the other picture cards
-    const bcard = (f, id, label, on) => `<button class="gx-card pic" data-nav data-gx="dsp:${f}:${id}" data-thumb="${f}:${id}" aria-pressed="${on}" type="button"><canvas width="112" height="112"></canvas><span class="l">${esc(label)}</span></button>`;
-    if (kind === 'build') return `<div class="gx-grid">${bcard('body', 'male', tr('man'), sp.body === 'male')}${bcard('body', 'female', tr('woman'), sp.body === 'female')}${bcard('old', 'young', tr('young'), !sp.old)}${bcard('old', 'old', tr('older'), sp.old)}${card('dtg:broad',tr('broad'),sp.broad)}</div>`;
+    const bcard = (f, id, label, on) => `<button class="gx-card pic" data-nav data-gx="${id === true ? 'dtg:' + f : 'dsp:' + f + ':' + id}" data-thumb="${f}:${id}" aria-pressed="${on}" type="button"><canvas width="112" height="112"></canvas><span class="l">${esc(label)}</span></button>`;
+    if (kind === 'build') return `<div class="gx-grid">${bcard('body', 'male', tr('man'), sp.body === 'male')}${bcard('body', 'female', tr('woman'), sp.body === 'female')}${bcard('old', 'young', tr('young'), !sp.old)}${bcard('old', 'old', tr('older'), sp.old)}${bcard('broad',true,tr('broad'),sp.broad)}${bcard('tall',true,tr('tall'),sp.tall)}</div>`;
     if (kind === 'suit') return '<div class="gx-grid">' + Object.entries(suits).map(([id, patch]) =>
       bcard('suit', id, id === 'Clear' && !li() ? 'Nessuno' : id, Object.keys(patch).every(f => patch[f] === sp[f]))).join('') + '</div>';
-    if (kind === 'extra') { const fx = D.tab === 'head' ? ['earring'] : ['braces', 'scarf', 'chain', 'tags', 'tattoo', ...(/^(long|longpolo)$/.test(sp.top) ? ['leather'] : [])]; return `<div class="gx-grid">${fx.map(f => card('dtg:' + f, tr(f), !!sp[f])).join('')}</div>`; }
+    if (kind === 'features') return `<div class="gx-grid">${['earring', 'scar'].map(f => bcard(f, true, tr(f), sp[f])).join('')}</div>`;
+    if (kind === 'extra') { const fx = ['braces', 'scarf', 'chain', 'tags', 'tattoo', ...(/^(long|longpolo)$/.test(sp.top) ? ['leather'] : [])]; return `<div class="gx-grid">${fx.map(f => card('dtg:' + f, tr(f), !!sp[f])).join('')}</div>`; }
     if (kind === 'col') {
       const list = field === 'skin' ? O.skin : field === 'eye' ? O.eye : field === 'hairCol' ? O.hairCol : O.cloth, cur = list.find(o => o.id === sp[field]);
       return `<div class="gx-sec"><span class="gx-sn">${esc(tr(r[1]))}<small data-def="${esc(cur ? cur.name[li()] : '')}">${esc(cur ? cur.name[li()] : '')}</small></span><div class="gx-chips">${list.map(o => `<button class="gx-chip" data-nav data-gx="dsp:${field}:${o.id}" data-name="${esc(o.name[li()])}" aria-pressed="${sp[field] === o.id}" aria-label="${esc(o.name[li()])}" style="--sw:${esc(o.sw)}" type="button"></button>`).join('')}</div></div>`;
@@ -1118,7 +1119,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     queue.length = 0;
     for (const button of elBand.querySelectorAll('[data-thumb]')) {
       const [field, id] = button.dataset.thumb.split(':');
-      const spec = fittingLook(withChoice(field, id), field), key = field + JSON.stringify(spec);
+      const spec = fittingLook(button.dataset.gx.startsWith('dtg:') ? cleanLook({...D.spec, [field]:true}) : withChoice(field, id), field), key = field + JSON.stringify(spec);
       const canvas = button.firstChild, cached = scene.fitting.cache.get(key);
       if (cached) canvas.getContext('2d').drawImage(cached, 0, 0);
       else {
@@ -1143,7 +1144,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     if (!button || step !== 3 || ob || !D.spec) return;
     const [kind, field, id] = button.dataset.gx.split(':');
     if (kind !== 'dsp' && kind !== 'dtg') return;
-    if (kind === 'dsp' && button.getAttribute('aria-pressed') === 'true') return;
+    if (button.getAttribute('aria-pressed') === 'true') return;
     trying = button;
     button.classList.add('gx-trying');
     trialTimer = setTimeout(() => {
@@ -1164,7 +1165,8 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     const id = (D.mlookAt === D.rail && D.mlook) || mossi.loadout()[mslot()];
     const move = D.tab === 'mossi' ? (id === 'arriviessa' ? 'backhand' : MOVES[id]?.kind) : null;
     elTurn.classList.toggle('grounded', ['build','skin','top','topCol','extra','suit'].includes(D.rail) || D.tab === 'mossi' || D.tab === 'mastria');
-    scene.fitting.show(fittingLook(trialLook || D.spec, D.rail), elTurn, D.rail, D.face, D.tab === 'mossi' || D.tab === 'mastria', move);
+    const detail = D.rail === 'earring' && (trying?.dataset.gx === 'dtg:scar' || (!trying && D.detail === 'scar'));
+    scene.fitting.show(fittingLook(trialLook || D.spec, D.rail), elTurn, detail ? 'scar' : D.rail, D.face, D.tab === 'mossi' || D.tab === 'mastria', move);
   }
   const turn = d => { D.face += d * Math.PI / 4; drawPortrait(); };
   let drag = null;
@@ -1201,7 +1203,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     if (!D.spec) return;
     D.spec = withChoice(field, id); obChose('driver'); paintAll(); composeDriver();
   }
-  function toggleDrv(fx) { if (!D.spec) return; obChose('driver'); D.spec = cleanLook({ ...D.spec, [fx]: !D.spec[fx] }); paintAll(); composeDriver(); }
+  function toggleDrv(fx) { if (!D.spec) return; D.detail = fx; obChose('driver'); D.spec = cleanLook({ ...D.spec, [fx]: !D.spec[fx] }); paintAll(); composeDriver(); }
   // The trees do not move (the owner, 9 Dec 2026): a tree that is wider or taller than the room it has is drawn smaller to fit (CSS scale, so a keyframe animation of the
   // band's transform does not undo it), never scrolled; its box takes no scrolling or dragging (.gx-still). The finishes' row of a part tree may still scroll along its own line.
   function fitTrees() {
@@ -1289,7 +1291,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   }
   function setCat(c) { if (c === cat) return; cat = c; pending = null; hv = null; const old = goingOut(elBand); paintAll(); old(0); showPreview(); slideIn([elBand.querySelector('.gx-body'), ...elInfo.children], 0, 14); }
   const bodyIn = () => slideIn([elBand.querySelector('.gx-body')], 0, 14);
-  function setRail(r) { if (r === D.rail) return; D.rail = r; paintAll(); bodyIn(); }
+  function setRail(r) { if (r === D.rail) return; D.rail = r; D.detail = null; paintAll(); bodyIn(); }
   function goBack() {
     if (armed) { unarm(); return true; }   // B or Back first answers No to Sicuru?
     if (ob) { if (privacy) { privacy = false; paintAll(); return true; } const prev = ob.steps[ob.steps.indexOf(ob.i) - 1]; if (prev === undefined) { ob = null; step = 1; return false; } obShow(prev); return true; }
@@ -1409,7 +1411,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     if (pressTile(b.dataset.gx, k, a, c)) return;
     if (k === 'base') pickBase(a);
     else if (k === 'tab') setGroup(a);
-    else if (k === 'rail') { if (step === 2) setCat(a); else if (ob && step === 3) { const [t, r] = a.split('.'); D.tab = t; D.rail = r; paintAll(); bodyIn(); } else if (ob) { if (a !== ob.rideTab) { ob.rideTab = a; paintAll(); bodyIn(); } } else setRail(a); }
+    else if (k === 'rail') { if (step === 2) setCat(a); else if (ob && step === 3) { const [t, r] = a.split('.'); D.tab = t; D.rail = r; D.detail = null; paintAll(); bodyIn(); } else if (ob) { if (a !== ob.rideTab) { ob.rideTab = a; paintAll(); bodyIn(); } } else setRail(a); }
     else if (k === 'obok') obNext();
     else if (k === 'obstep') { if (+a !== ob.i) obShow(+a); }
     else if (k === 'gift') { ob.giftPick = [a, c]; pending = { k: 'part', part: a, id: c }; if (a === 'horn') scene.testHorn(); cat = a; obChose('vehicle'); paintAll(); showPreview(); }

@@ -1,3 +1,12 @@
+// Scale from the soles, counter-scaling the head so hair and facial features
+// keep their proportions. Blend back to the shared contact rig when seated.
+export const TALL_SCALE = 1.16
+export function setStature(mesh, standing){
+  if(!mesh.userData.tall)return
+  mesh.scale.y=1+(TALL_SCALE-1)*standing
+  mesh.skeleton.bones[2].scale.y=1/mesh.scale.y
+}
+
 // One joint order for every look. Pivots follow the generated landmarks.
 export function bindDriver(T, mesh, parts, arm, hip) {
   const bones=[], pos=mesh.geometry.attributes.position

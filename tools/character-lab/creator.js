@@ -30,7 +30,7 @@ function set(input,push=true){
  document.querySelector('output').textContent=count+' / 512 triangles'
 }
 
-const tabs={Character:['body','old','skin','eye'],Hair:['hair','hairCol','beard'],Headwear:['glasses','hat','hatCol','earring'],Clothes:['top','topCol','bottom','botCol','shoes','shoeCol'],Extras:['braces','chain','scarf','leather'],Ink:['tattoo',...tattoos]}
+const tabs={Character:['body','old','skin','eye','broad','tall'],Hair:['hair','hairCol','beard'],Headwear:['glasses','hat','hatCol','earring','scar'],Clothes:['top','topCol','bottom','botCol','shoes','shoeCol'],Extras:['braces','chain','scarf','leather'],Ink:['tattoo',...tattoos]}
 const controls=[]
 function selectField(key,parent){
  const lab=document.createElement('div');lab.className='control';lab.textContent=labels[key];parent.append(lab)

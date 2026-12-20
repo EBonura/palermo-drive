@@ -84,7 +84,7 @@ export function createAppearance({ others, car, send, show }) {   // show(p): dr
   function receive(p, b) {
     if (b[0] === APP.LOOK) return receiveLook(p, b);
     if (b[0] === APP.INK) {
-      if (b.length !== 1 + INK_BYTES || (b[4] & 0xc0)) return false;
+      if (b.length !== 1 + INK_BYTES) return false;
       const ink = b.slice(1);
       p.ink = ink.some(Boolean) ? ink : null;
       if (p.look) applyLook(p, p.look.subarray(0, LOOK_BYTES));

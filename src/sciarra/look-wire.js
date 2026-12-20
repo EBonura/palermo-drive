@@ -34,7 +34,8 @@ export function packLook(spec, manifest = wardrobe) {
   if(index('glasses')>=4)[overrides.glasses,overrides.shoeCol]=escapePair((index('glasses')-4)*COLOURS+index('shoeCol'),4);
   if(s.tags)[overrides.bottom,overrides.botCol]=escapePair(index('bottom')*COLOURS+index('botCol'),4);
   // Five bits per limb, neck and face. These lists are append-only on the wire.
-  let ink=0;
+  // The two spare high bits are cosmetic flags. Keep the legacy base unchanged.
+  let ink = (s.tall ? 1 << 30 : 0) | (s.scar ? 1 << 31 : 0);
   for (let i = 0; i < tattoos.length; i++) {
     const key = tattoos[i];
     ink |= opts[key].findIndex(o => o.id === s[key]) << (5*i);
@@ -74,6 +75,8 @@ export function unpackLook(b, manifest = wardrobe) {
   spec.braces = !!get(1);
   if (b.length === LOOK_BYTES + INK_BYTES) {
     for (const key of tattoos) spec[key] = opts[key][get(5)]?.id;
+    spec.tall = !!get(1);
+    spec.scar = !!get(1);
   }
   return clean(spec);
 }

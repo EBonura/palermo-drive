@@ -7,7 +7,7 @@ import {
 } from 'three';
 import { clean, params } from './character/garage.js';
 import { build } from './character/parts-original.js';
-import { motions } from './character/rig.js';
+import { motions, setStature } from './character/rig.js';
 import { turnRate, waterline } from './character/locomotion.js';
 import { doorAt, drivePitch, poseLapa } from './character/lapa-motion.js';
 export { doorAt };
@@ -106,6 +106,7 @@ export function createCharacter3D(look) {
       gait = name;
     }
     lastCab = null;
+    setStature(actor.children[0], 1 - wet);
     actor.position.set(0, -wet * waterline, 0);
     actor.quaternion.identity();
     if (name === 'Jump') {
@@ -156,7 +157,8 @@ export function createCharacter3D(look) {
   return {
     root, setLook, foot, ride,
     // Vehicle-specific seats and combat poses drive the same skeleton.
-    beginPose() {
+    beginPose(standing = 1) {
+      setStature(actor.children[0], standing);
       gait = lastCab = null;
       slapTime = -1;
       return actor;

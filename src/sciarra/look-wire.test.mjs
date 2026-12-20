@@ -53,3 +53,15 @@ test('reference looks are ordinary editable fields and keep every legacy byte li
     }
   }
 });
+
+test('tall build and facial scar are independent of each other, build and ink', () => {
+  for (const tall of [false, true]) for (const scar of [false, true]) {
+    for (const faceInk of ['none', 'heart']) {
+      const spec = clean({ tall, scar, faceInk, broad: true, earring: true, hair: 'none' });
+      const packet = packLook(spec);
+      assert.equal(packet.length, LOOK_BYTES + (tall || scar || faceInk !== 'none' ? INK_BYTES : 0));
+      assert.deepEqual(unpackLook(packet), spec);
+      assert.deepEqual(unpackLook(packet.slice(0, LOOK_BYTES)), clean({...spec, tall:false, scar:false, faceInk:'none'}));
+    }
+  }
+});

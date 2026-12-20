@@ -106,7 +106,7 @@ export function rideVehicle(model,rig,steer=0,time=0,streetVisual=null,streetId=
   }
   const seat=streetVisual ? shellSeat(streetVisual,streetId) : garage[rig.type];
   if (!seat) return;
-  const actor=model.beginPose(), bones=actor.children[0].skeleton.bones;
+  const actor=model.beginPose(boarding ? 1-ease(boarding.progress/.30) : 0), bones=actor.children[0].skeleton.bones;
   const hips=bones[0],chest=bones[1],head=bones[2];
   const {hip,grip,foot,other,hand,scale:seatedScale=1}=seat;
   // The same trajectory is sampled backwards on exit. The leading foot
