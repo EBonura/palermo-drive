@@ -1,4 +1,5 @@
 // Run with PD_CHROME set. Sample the rendered traffic in Resuttana and score intersecting body pairs.
+import {SCENES} from '../perf/drives.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -29,17 +30,27 @@ try {
   };
   const area=process.argv[4]||'resuttana', mode=process.argv[5]||'on';
   const seconds=Number(process.argv[6]||30);
-  assert.ok(points[area] && ['on','off'].includes(mode) && seconds>0);
+  const hour=Number(process.env.STREET_HOUR||13);
+  assert.ok(Number.isFinite(hour) && hour>=0 && hour<24);
+  if(!Object.hasOwn(points,area) && Object.hasOwn(SCENES,area)){
+    const {at,line}=SCENES[area];
+    if(at)points[area]=at;
+    else if(line){
+      const [x,z,x1,z1]=line;
+      points[area]=[x,z,Math.atan2(x1-x,z1-z)];
+    }
+  }
+  assert.ok(Object.hasOwn(points,area) && ['on','off'].includes(mode) && seconds>0);
   if(process.env.STREET_EPOCH)await page.evaluateOnNewDocument(epoch=>{
     const start=performance.now();
     Date.now=()=>Math.floor(epoch+performance.now()-start);
   },Number(process.env.STREET_EPOCH));
-  await page.goto(base+'/?play&debug&help=0&weather=clear&time=13&streets='+mode+'&cloud=off&p2p=off&at='+points[area].join(',')+'&veh=calessino',{waitUntil:'domcontentloaded'});
+  await page.goto(base+'/?play&debug&help=0&weather=clear&time='+hour+'&streets='+mode+'&cloud=off&p2p=off&at='+points[area].join(',')+'&veh=calessino',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.game?.world && !document.querySelector('#loading:not(.gone)') && game.traffic.vehicles.length>4,{timeout:65000});
   await new Promise(resolve=>setTimeout(resolve,3500));
   await page.evaluate(()=>{
     const seen=new Set(), open=new Map(), completed=[];
-    let ticks=0,checks=0,deep=0,peak=0,nShared=0,stamp=-Infinity;
+    let ticks=0,checks=0,deep=0,peak=0,nShared=0,moving=0,samples=0,privateCoachTicks=0,stamp=-Infinity;
     const live=[], history=new WeakMap();
     const tick=now=>{
       if(now-stamp<95)return;
@@ -50,7 +61,11 @@ try {
         if(v.dead||v.hide||v.fly||v.down||!v.ty||!(v.ty.L>0&&v.ty.W>0)||(v.x-car.x)**2+(v.z-car.z)**2>85**2)continue;
         seen.add(v.id);live.push(v);
         if(v.street)nShared++;
+        samples++;
+        if(v.v>1)moving++;
       }
+      if (live.some(v=>v.street) && live.some(v=>v.name==='tourCoach' && !v.street && !v.lifeEnd))
+        privateCoachTicks++;
       ticks++;
       for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){
         const a=live[i],b=live[j],dx=b.x-a.x,dz=b.z-a.z;
@@ -86,7 +101,7 @@ try {
     };
     const read=()=>{
       const ordered=[...completed,...open.values()].sort((a,b)=>b.ms-a.ms);
-      return {ticks,seen:seen.size,nShared,checks,deep,peak,events:ordered.length,
+      return {ticks,seen:seen.size,nShared,samples,moving,privateCoachTicks,checks,deep,peak,events:ordered.length,
         sustained:ordered.filter(e=>e.ms>=500).length,worst:ordered.slice(0,6)};
     };
     window.watchTraffic={tick,read};
@@ -95,10 +110,13 @@ try {
   await shot('road');
   await new Promise(resolve=>setTimeout(resolve,seconds*1000));
   const result=await page.evaluate(()=>{clearInterval(watchTimer);return watchTraffic.read();});
-  console.log(JSON.stringify({area,mode,seconds,...result}));
+  console.log(JSON.stringify({area,mode,hour,seconds,...result}));
   await shot('end');
   assert.deepEqual(errors,[]);
   assert.ok(result.ticks>seconds*4 && result.seen>4,'sample size');
-  if(mode==='on')assert.ok(result.nShared>0,'shared schedule active');
+  if(mode==='on'){
+    assert.ok(result.nShared>0,'shared schedule active');
+    assert.equal(result.privateCoachTicks,0,'private coach remained in the shared queue');
+  }
   assert.equal(result.sustained,0,'body overlap deeper than 30 cm lasting at least half a second');
 } finally {await browser.close();server?.server.close();}

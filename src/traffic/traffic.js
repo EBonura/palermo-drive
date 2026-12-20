@@ -1780,6 +1780,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         rebuildBusCandidates(cx,cz);
         for (let k=0;k<8 && !coach;k++) coach=trySpawnBus('tourCoach');
       }
+      // The generic offscreen spawner also serves missions. Only this
+      // background coach should leave when shared traffic takes over,
+      // just like the bus-plan fallback and the other private vehicles.
+      if (coach) coach.ambient = true;
       nextCoach = time + (coach ? 4 + 3*Math.random() : 1.8);
     }
     const deficit = target - vs.length;
