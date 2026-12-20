@@ -1,7 +1,8 @@
+import { yieldGuest } from './guest-space.js';
 import { footBox } from '../player/foot-collisions.js';
 import { WALKER_KNOCK, liftWalker, carryWalker, tumbleAngle } from '../core/impact.js';
 import { streetNow } from '../online/street-clock.js';
-import { walkSpeed, runSpeed, streetId, passengerId, roll, PITCH, streetScanner, launchTicks, sampleWalk, walkPath } from './street-walks.js';
+import { walkSpeed, runSpeed, streetId, passengerId, roll, PITCH, streetScanner, launchTicks, sampleWalk, walkPath, parkingExit } from './street-walks.js';
 import { walkerGrid } from './walker-grid.js';
 import { fitRaceFan } from './race-verge.js';
 // Pedestrians: 4-direction billboard sprites walking sidewalks, pedestrian streets and piazze. Owned by the pedestrian work.
@@ -817,10 +818,10 @@ export function createPedestrians(env) {
   const streetIds = new Uint32Array(CAP), streetPaths = new Array(CAP), streetSlots = new Map();
   // Negative from local launch to landing, positive during the retort. A
   // witnessed or restored hit must never blame the player watching it.
-  const comeback = F(CAP);
+  const comeback = F(CAP), recoveringUntil = F(CAP);
   const looks = new Uint32Array(CAP);
   const who = i => streetIds[i] || looks[i] || UID[i];
-  const copyArrs = [looks, comeback, streetIds, UID, DYE, DIR, X, Z, Y, TH, THT, NUDGE, V, V0, PH, AGE, VX, VZ, VY, HOP, ROLL, RD, TMR, STEER, TRAV, NEXTT, SHT, SHC, BRI, SIZE, REACT, WAITT, TFLY, SLAPPED, ST, VAR, ZN, CLS, TICK, NEARF, MIR, LEAVE, BUS, ACC, RX, RXT, RXX, RXZ, RXW, RXH, BMP, EYC, ACT, GKND, POSEF, GX, GZ, FX, FZ, GT];
+  const copyArrs = [looks, comeback, recoveringUntil, streetIds, UID, DYE, DIR, X, Z, Y, TH, THT, NUDGE, V, V0, PH, AGE, VX, VZ, VY, HOP, ROLL, RD, TMR, STEER, TRAV, NEXTT, SHT, SHC, BRI, SIZE, REACT, WAITT, TFLY, SLAPPED, ST, VAR, ZN, CLS, TICK, NEARF, MIR, LEAVE, BUS, ACC, RX, RXT, RXX, RXZ, RXW, RXH, BMP, EYC, ACT, GKND, POSEF, GX, GZ, FX, FZ, GT];
   // ======================================================================== level of detail
   // The near atlas has three texels per design unit; it only helps when a near texel covers about a screen pixel or more, so the people close enough for that
   // (this depends on the screen: a phone at 1.25 pixel ratio gets about 8 m, a desktop at 1.5 about 17 m) ask for a near slot of their cast entry, and use it once built.
@@ -1007,7 +1008,10 @@ export function createPedestrians(env) {
       if (d<6) stop=it;
     }
     const pause = stop || (streetNight && zn===5) ? 30+roll(id,8)*40 : 1+roll(id,8)*7;
-    const path = walkPath(id,x,z,cell,BM,walkSpeed(id,VARIANTS[vi].speed||1.1),pause);
+    // Use the same parked-car mask for planning and stepping. Otherwise
+    // two arrivals on opposite sides of a van can wait there indefinitely.
+    if(!walkCell(x,z))return;
+    const path = walkPath(id,x,z,walkCell,BM,walkSpeed(id,VARIANTS[vi].speed||1.1),pause);
     if (path.travel < .9) return;
     if (passenger) {
       path.exitAt=passenger.start;
@@ -1019,6 +1023,7 @@ export function createPedestrians(env) {
     const i = addAgent(walkPose.x,walkPose.z,cl,zn,true,walkPose.h,0,vi);
     streetIds[i] = id; streetPaths[i] = path; streetSlots.set(id,i);
     path.night = streetNight;
+    path.pause = pause;
     path.strideOffset=roll(id,14);
     path.airRemainder=0;
     if (stop) {
@@ -1032,9 +1037,23 @@ export function createPedestrians(env) {
   }
 
   function followWalk(i, path, dt) {
-    if (path.exitAt!==undefined && streetTime>path.exitAt+path.travel && LEAVE[i]<0) LEAVE[i]=1;
+    if (path.exitAt!==undefined && streetTime>path.exitAt+path.travel && LEAVE[i]<0 && recoveringUntil[i]<=AGE[i]) LEAVE[i]=1;
     sampleWalk(path,streetTime,walkPose);
     const dx = walkPose.x-X[i], dz = walkPose.z-Z[i], dd = dx*dx+dz*dz;
+    if(path.escape){
+      const a=path.escape, rx=a.x-X[i], rz=a.z-Z[i], distance=Math.hypot(rx,rz);
+      const step=Math.min(distance,dt*2.8);
+      if(distance>.01 && step>0 && !walkCell(X[i],Z[i])){
+        const nx=X[i]+rx*step/distance,nz=Z[i]+rz*step/distance;
+        if(cell(nx,nz)){
+          X[i]=nx;Z[i]=nz;V[i]=step/dt;ST[i]=WALK;POSEF[i]=0;
+          TH[i]+=clamp(angDiff(Math.atan2(rx,rz),TH[i]),-6*dt,6*dt);
+          PH[i]+=step/STRIDE[VAR[i]];
+          return;
+        }
+      }
+      path.escape=null;
+    }
     // The clock keeps going while a walker tumbles. Catch up on foot.
     // Around a corner retrace the impact to the route first.
     if (path.returnTo && (dd<.25 || (path.returnTo.x-X[i])**2+(path.returnTo.z-Z[i])**2<.16)) path.returnTo=null;
@@ -1058,7 +1077,20 @@ export function createPedestrians(env) {
     if (!walkCell(x,z)) {
       V[i]=0; ST[i]=WAIT;
       path.blocked=(path.blocked||0)+dt;
-      if (path.blocked>.65 && LEAVE[i]<0 && (X[i]-car.x)**2+(Z[i]-car.z)**2>35**2) LEAVE[i]=1;
+      // The parking tile can arrive after the walk. Replan only on
+      // obstruction, preserving the actor, clock origin and animation.
+      if(path.blocked>.25 && streetTime>=(path.retryAt||0)){
+        path.retryAt=streetTime+1.5;
+        path.escape=parkingExit(X[i],Z[i],walkPose.x,walkPose.z,cell,walkCell);
+        if(walkCell(path.x,path.z)){
+          const next=walkPath(who(i),path.x,path.z,walkCell,BM,path.speed,path.pause);
+          if(next.travel>=.9 && (next.dx!==path.dx || next.dz!==path.dz || next.travel!==path.travel)){
+            Object.assign(path,next);
+            path.returnTo={x:path.x,z:path.z};
+          }
+        }
+      }
+      if (path.blocked>.65 && LEAVE[i]<0 && recoveringUntil[i]<=AGE[i] && (X[i]-car.x)**2+(Z[i]-car.z)**2>35**2) LEAVE[i]=1;
       return;
     }
     path.blocked=0;
@@ -1072,7 +1104,7 @@ export function createPedestrians(env) {
     if ((STEER[i]-=dt)<=0) {
       STEER[i]=.55;
       SHT[i]=inSun(x,z);
-      if (path.night!==streetNight && LEAVE[i]<0) LEAVE[i]=1;
+      if (path.night!==streetNight && LEAVE[i]<0 && recoveringUntil[i]<=AGE[i] && (X[i]-car.x)**2+(Z[i]-car.z)**2>20**2) LEAVE[i]=1;
     }
   }
 
@@ -1083,7 +1115,7 @@ export function createPedestrians(env) {
     X[i] = x; Z[i] = z; Y[i] = groundY(x, z) + (raisedMask(x, z) ? CURB : 0); VAR[i] = look; ZN[i] = zn; CLS[i] = cl; LEAVE[i] = -1; MIR[i] = 0;
     TH[i] = atIdle ? face : bestHeading(x, z, Math.random() * TAU, [0, 0.4, -0.4, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, 3.1], 8, GP[zn]);
     THT[i] = TH[i]; NUDGE[i] = 0; V[i] = 0; V0[i] = baseSpeed(i); PH[i] = Math.random(); AGE[i] = !started || jumpedNow ? 5 : 0;
-    VX[i] = VZ[i] = VY[i] = HOP[i] = ROLL[i] = 0; RD[i] = 1; comeback[i] = SLAPPED[i] = 0; RX[i] = 0; RXT[i] = 0; BMP[i] = 0; ACT[i] = 0; POSEF[i] = 0; GT[i] = rand(2, 16); EYC[i] = rand(0, 4); TMR[i] = atIdle ? tmr : 0; STEER[i] = Math.random() * 0.1; TRAV[i] = 0; NEXTT[i] = rand(10, 35);
+    VX[i] = VZ[i] = VY[i] = HOP[i] = ROLL[i] = 0; RD[i] = 1; recoveringUntil[i] = comeback[i] = SLAPPED[i] = 0; RX[i] = 0; RXT[i] = 0; BMP[i] = 0; ACT[i] = 0; POSEF[i] = 0; GT[i] = rand(2, 16); EYC[i] = rand(0, 4); TMR[i] = atIdle ? tmr : 0; STEER[i] = Math.random() * 0.1; TRAV[i] = 0; NEXTT[i] = rand(10, 35);
     SHC[i] = SHT[i] = inSun(x, z); BRI[i] = rand(0.92, 1.08); SIZE[i] = rand(0.96, 1.04); REACT[i] = -1; WAITT[i] = 0; TFLY[i] = 0;
     ST[i] = atIdle ? IDLE : WALK; TICK[i] = (Math.random() * 5) | 0; ACC[i] = Math.random() * 0.1;
     if (!atIdle) V[i] = V0[i];
@@ -1689,7 +1721,7 @@ export function createPedestrians(env) {
   function airStep(i,dti) {
     TMR[i] += dti;
     const nx = X[i] + VX[i] * dti, nz = Z[i] + VZ[i] * dti;
-    if (cell(nx, nz)) { X[i] = nx; Z[i] = nz; } else { VX[i] *= -0.2; VZ[i] *= -0.2; }
+    if (walkCell(nx, nz)) { X[i] = nx; Z[i] = nz; } else { VX[i] *= -0.2; VZ[i] *= -0.2; }
     VY[i] -= 12 * dti; HOP[i] += VY[i] * dti;
     const k = Math.exp(-0.8 * dti); VX[i] *= k; VZ[i] *= k;
     ROLL[i] = RD[i] * tumbleAngle(TFLY[i]) * Math.min(1, TMR[i] / Math.max(0.2, TFLY[i]));   // whole turns, ending on the side (LIE)
@@ -1739,6 +1771,7 @@ export function createPedestrians(env) {
       return true;
     }
     if (vy<4) return false;
+    LEAVE[i]=-1;
     ST[i]=FLY; TMR[i]=0; comeback[i]=SLAPPED[i]=0; ACT[i]=0; POSEF[i]=0;
     VX[i]=vx; VZ[i]=vz; VY[i]=vy; TFLY[i]=vy/6;
     RD[i]=id&1 ? 1 : -1; ROLL[i]=0; HOP[i]=.05; V[i]=0;
@@ -1868,7 +1901,7 @@ export function createPedestrians(env) {
     const online = !!env.sharedStreets?.(), switched = sharing !== online;
     if (switched) {
       sharing = online; boardedUntil.clear(); bathers.length=0; shoreAt=0;
-      for (let i=N.n-1; i>=0; i--) if (ST[i]<DODGE) removeAt(i);
+      for (let i=N.n-1; i>=0; i--) if (ST[i]<DODGE && recoveringUntil[i]<=AGE[i]) removeAt(i);
       targetT=0;
     }
     if (sharing) {
@@ -1897,7 +1930,7 @@ export function createPedestrians(env) {
       const nw = nightCrowd ? VWN : VW, nsum = nightCrowd ? VWNsum : VWsum, ow = nightCrowd ? VW : VWN, osum = nightCrowd ? VWsum : VWNsum;
       for (let k = 0, left = 6; k < 10 && left > 0 && N.n > 0; k++) {
         const i = purgeAt = (purgeAt + 1) % N.n, vi = VAR[i];
-        if (ST[i] >= FLY || LEAVE[i] >= 0 || vi === HEALV || vi === CHAIRV || MIR[i] > 0) continue;
+        if (ST[i] >= FLY || recoveringUntil[i]>AGE[i] || LEAVE[i] >= 0 || vi === HEALV || vi === CHAIRV || MIR[i] > 0) continue;
         const zn = ZN[i], oldShare = ow[zn][vi] / osum[zn], newShare = nw[zn][vi] / nsum[zn];
         if (oldShare > 0 && newShare >= oldShare) continue;
         if (oldShare > 0 && Math.random() < newShare / oldShare) continue;
@@ -2046,7 +2079,7 @@ export function createPedestrians(env) {
         } else airStep(i,dti);
       } else if (st === LIE) {
         TMR[i] -= dti; const k = Math.exp(-5 * dti); VX[i] *= k; VZ[i] *= k;
-        const nx = x + VX[i] * dti, nz = z + VZ[i] * dti; if (cell(nx, nz)) { X[i] = nx; Z[i] = nz; }
+        const nx = x + VX[i] * dti, nz = z + VZ[i] * dti; if (walkCell(nx, nz)) { X[i] = nx; Z[i] = nz; }
         if (TMR[i] <= 0) { ST[i] = GETUP; TMR[i] = 0; }
       } else if (st === GETUP) {
         TMR[i] += dti; const u = Math.min(1, TMR[i] / 0.45);
@@ -2054,6 +2087,10 @@ export function createPedestrians(env) {
         if (u >= 1) {
           ST[i] = WALK; ROLL[i] = HOP[i] = V[i] = STEER[i] = 0; REACT[i] = -1;
           THT[i] = TH[i] = rand(0, TAU); V0[i] = baseSpeed(i);
+          // The street can reconnect or change crowds during the retort.
+          // Keep the same person through the reaction and walk back.
+          recoveringUntil[i]=AGE[i]+8;
+          LEAVE[i]=-1;
           if (comeback[i] < 0) {
             comeback[i] = 1.15;
             env.shout?.(X[i], Y[i] + 1.9, Z[i], COMEBACK(), follow(i), { comeback: true });
@@ -2421,10 +2458,24 @@ export function createPedestrians(env) {
       }
       if (!ok) continue;
       const id = spawnScripted(vi, px, pz); if (id < 0) break;
-      const c = scripted.get(id); c.appearanceId=Math.floor(roll(key,5000+n)*4294967296); c.th = Math.atan2(kn[0] - px, kn[1] - pz) + (random() - 0.5) * 0.9; c.size = 0.97 + random() * 0.06; c.drinking = beer && !!VARIANTS[vi].drink; c.crowd = true; c.sit = sit && !!VARIANTS[vi].sit;
+      const c = scripted.get(id); c.appearanceId=Math.floor(roll(key,5000+n)*4294967296); c.th = Math.atan2(kn[0] - px, kn[1] - pz) + (random() - 0.5) * 0.9; c.size = 0.97 + random() * 0.06; c.drinking = beer && !!VARIANTS[vi].drink; c.crowd = true; c.restHeading=c.th; c.groupIds=out; c.sit = sit && !!VARIANTS[vi].sit;
       out.push(id);
     }
     return out;
+  }
+  // Called only for a guest actively moving aside. Keep the route back
+  // to each original place free even while two friends are stepping.
+  const guestPoint={x:0,z:0,footY:0};
+  function guestClear(x,z,g) {
+    if(!walkCell(x,z) || crossesWall(g.x,g.z,x,z))return false;
+    for(const id of g.groupIds){
+      const other=scripted.get(id);
+      if(!other || other===g)continue;
+      if((x-other.tx)**2+(z-other.tz)**2<.58**2 ||
+         (x-other.x)**2+(z-other.z)**2<.58**2)return false;
+    }
+    guestPoint.x=x;guestPoint.z=z;guestPoint.footY=g.y;
+    return !props?.collideFoot?.(guestPoint,.23,true);
   }
   function removeCrowd(ids) { for (const id of ids || []) remove(id); }
   function info(id) { const c = scripted.get(id); return c ? { x: c.x, y: c.y, z: c.z, state: c.state } : null; }
@@ -2583,7 +2634,7 @@ export function createPedestrians(env) {
         continue;
       }
       const tilt = a[j+3], seated = c.att && c.seated;
-      const walk = c.state === 'walk', running = walk ? c.speed > 2.25 : c.pose >= 1 && c.pose <= 4;
+      const walk = c.state === 'walk' || c.stepping, running = walk ? c.speed > 2.25 : c.pose >= 1 && c.pose <= 4;
       const motion = c.fight?.pose || (seated || (c.rider && !c.standingRide) ? 'rider' : c.rider ? 'hold' : c.recovery != null ? 'rise' : c.cursing ? 'curse'
         : Math.abs(tilt) > 1.4 && c.lift < .05 ? 'down' : Math.abs(tilt) > .35 ? 'air'
         : c.sit ? (c.crowd ? 'floor' : 'seated') : c.dancer && c.pose >= 0 ? 'dance' : running ? 'run' : walk ? 'walk'
@@ -2603,6 +2654,8 @@ export function createPedestrians(env) {
     const sp = sPos.array, sa = sA.array, sb = sB.array;
     let k = 0;
     for (const c of scripted.values()) {
+      if(c.crowd && (c.yielding || car.onFoot || peerBodies.length))
+        yieldGuest(c,car.onFoot?car:null,peerBodies,dt,guestClear);
       if (c.state === 'walk') {
         const dx = c.tx - c.x, dz = c.tz - c.z, d = hyp2(dx, dz), step = c.speed * dt;
         if (d <= step + 0.02) { c.x = c.tx; c.z = c.tz; c.state = 'stand'; const cb = c.cb; c.cb = null; if (cb) { try { cb(c.id); } catch (e) { /* ignore */ } } }

@@ -79,3 +79,15 @@ assert(Math.max(...run)-Math.min(...run)>.36);
 assert.equal(new Set(walk).size,ids.size);
 assert.equal(new Set(run).size,ids.size);
 console.log('Individual walk/run pace',ids.size,'stable identities');
+
+// Resolve a late parking tile without clipping through the wall on the right.
+{
+  const {parkingExit}=await import('../../src/streetlife/street-walks.js');
+  const parking=(x,z)=>Math.abs(x)>1 || Math.abs(z)>2;
+  const wall=(x,z)=>x<=.7;
+  assert.equal(parkingExit(2,0,0,0,()=>1,parking),null);
+  assert.equal(parkingExit(0,0,0,0,wall,()=>false),null);
+  const a=parkingExit(0,0,4,0,wall,parking);
+  assert.ok(a && a.x<0 && parking(a.x,a.z));
+  assert.deepEqual(a,parkingExit(0,0,4,0,wall,parking));
+}

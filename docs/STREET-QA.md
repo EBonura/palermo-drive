@@ -41,3 +41,24 @@ Check offline and online play separately. Keep an eye on frame time in a queue, 
 - The first CPU profiles also caught GC, HUD layout and long tile builds. The car collision solver now reuses its working arrays. The radio observes the canvas instead of reading layout every frame. Check under low background load before claiming a speedup.
 
 </details>
+
+<details><summary>20 December · 00:02–00:20 UK · driver verified on staging, traffic drift open</summary>
+
+- Staging serves 96fc1bc3. The deployed driver stepped out and entered Sciarra after a bonnet slap. Production was left alone.
+- The same car appeared up to 63.25 m apart in an isolated two-browser run with this code. The previous build also failed the 8 m guard, at 22.59 m. These samples used different traffic, so they do not measure a regression. A delayed departure carried 7.52 seconds of unreported waiting time.
+- Local experiments reuse the existing timing slots. Six clock readings fit into the previous 24 bytes. The tests for packet size, authority and tile crossings pass. Late join and long queues still need work. Do not promote the experiment on the strength of unit tests.
+- One shared walk ran through a parked vehicle. Two clients stopped at opposite sides. A local candidate checks the parking mask during planning and keeps recovering actors through a reconnect. Validation in progress.
+- The matched mobile comparison waits for background CPU use to fall. Staging remains available for phone testing.
+
+</details>
+
+<details><summary>20 December · 00:39 GMT · Local street checks</summary>
+
+- At Krust a standing guest moved 62 cm, let me walk 3.66 m through the group and went back to the same spot. The guest kept ID 4151977935. The game uses positions it already receives for nearby players.
+- Maqueda recovery and retaliation both passed again. A shared walker stuck behind a parked vehicle now found a way out in the recorded case. The last six samples were within 14 cm of each other. There was still a brief disagreement after joining.
+- A borrowed Panda kept its model and paint on fast travel. It still had no wings or floats. The player opened the door and left it at the new location.
+- The Barbera and Palme stadium test replayed 602 frames. The centre samples dropped from 45,006 terrain reads to 78. Every litter transform and texture cell matched the original sequence.
+- In eight paired runs with 80 traffic candidates, median heap growth per update fell from 27,160 to 10,423 bytes with the same vehicle positions. This is a Node measurement. The phone test is outstanding.
+- All 65 traffic and relay tests passed with the stable network code. The more invasive clock experiment remains separate.
+
+</details>

@@ -90,6 +90,19 @@ try {
     assert.ok(await page.evaluate(()=>!game.vehicle.riderBody.getObjectByName('Boarding door')));
     console.log('Borrowed parked vehicle',info,cabin);
     await shot('after');
+    // A map jump should never restore the owned vehicle or its upgrades.
+    await page.evaluate(()=>{game.filmCam=null;});
+    await page.keyboard.press('1');
+    await page.waitForFunction(()=>Math.hypot(game.car.x-17,game.car.z)<100 &&
+      !document.querySelector('.pd-tr.on')&&!document.documentElement.classList.contains('pd-paused'),{timeout:30000});
+    await new Promise(resolve=>setTimeout(resolve,1200));
+    const arrived=await page.evaluate(()=>game.vehicle.streetInfo());
+    assert.equal(arrived?.model,info.model);
+    assert.equal(arrived?.color,info.color);
+    assert.ok(await page.evaluate(()=>!game.car.wings && !game.car.floats && !game.car.onFoot));
+    assert.ok((await state()).visible);
+    console.log('After fast travel',arrived);
+    await shot('travel');
     await page.keyboard.press('e');
     await gait('exit',.35);
     await shot('leaving');

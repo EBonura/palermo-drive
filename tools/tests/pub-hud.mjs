@@ -16,6 +16,16 @@ try {
   await p.setViewport({width:956,height:440,isMobile:true,hasTouch:true,deviceScaleFactor:2});
   await p.goto(url+'/?debug&play&time=23&at=-729.6,-944.3,0&cash=125&help=0&p2p=off&cloud=off',{waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>window.game?.vendors && !document.querySelector('#loading:not(.gone)'),{timeout:60000});
+  // A visit reward can land between the tap and the balance read. Observe
+  // each saved transaction so an unrelated credit cannot mask the price.
+  await p.evaluate(()=>{
+    const save=Storage.prototype.setItem;
+    window.balances=[JSON.parse(localStorage.getItem('palermoDrive.garage.v1'))?.cash ?? 125];
+    Storage.prototype.setItem=function(key,value){
+      save.call(this,key,value);
+      if(key==='palermoDrive.garage.v1')balances.push(JSON.parse(value).cash);
+    };
+  });
   const visit=()=>p.evaluate(()=>{
     const {x,z}=game.vendors.all.find(v=>v.id==='pub:krust');
     Object.assign(game.car,{x,z,vx:0,vz:0});
@@ -44,12 +54,16 @@ try {
     if(out)await p.screenshot({path:resolve(out,'pub-'+width+'.jpg'),quality:92});
   }
   const drinks=()=>p.evaluate(()=>game.spisa.glasses());
-  const cash=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('palermoDrive.garage.v1'))?.cash ?? 125);
-  const krust=await cash();
+  const buy=async price=>{
+    const start=await p.evaluate(()=>balances.length);
+    await p.tap('#pd-drink button');
+    const changes=await p.evaluate(i=>balances.slice(i).map((v,j)=>v-balances[i+j-1]),start);
+    console.log('Wallet changes',changes);
+    assert.deepEqual(changes.filter(x=>x<0),[-price]);
+  };
   const n=await drinks();
-  await p.tap('#pd-drink button');
+  await buy(2);
   assert.ok(await drinks()>n);
-  assert.equal(krust-await cash(),2);
   const after=await drinks();
   await p.tap('#sp-vendor');
   await p.waitForFunction(()=>game.spisaUI.mode()==='shop',{timeout:3000});
@@ -64,9 +78,7 @@ try {
   await p.waitForFunction(()=>document.querySelector('#sp-stop.paired')?.innerText.includes('Zibibbu'));
   assert.match(await p.$eval('#sp-stop',el=>el.innerText),/Zibibbu.*€ 3/);
   await p.waitForFunction(()=>!game.drunk.cool);
-  const taverna=await cash();
-  await p.tap('#pd-drink button');
-  assert.equal(taverna-await cash(),3);
+  await buy(3);
   await p.tap('#sp-vendor');
   await p.waitForFunction(()=>game.spisaUI.mode()==='shop',{timeout:3000});
   assert.match(await signature(),/Zibibbu[\s\S]*€ 3[,.]00/);

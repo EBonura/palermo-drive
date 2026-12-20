@@ -87,3 +87,25 @@ export function launchTicks(state,dt){
 // Use the person, never a frame or a compacted array slot, for cadence.
 export const walkSpeed=(id,base)=>base*(.72+.56*roll(id,9));
 export const runSpeed=(id,base)=>base*(.81+.38*roll(id,23));
+
+// A parked mesh can stream in around an already visible walker. Find the
+// closest free shoulder without crossing a wall. Only a walker already in
+// a parking footprint may take this path, and only until the first exit.
+export function parkingExit(x,z,tx,tz,cell,clear) {
+  if(!cell(x,z) || clear(x,z))return null;
+  const heading=Math.atan2(tx-x,tz-z);
+  let best=Infinity,exit=null;
+  for(let i=0;i<12;i++){
+    const h=heading+Math.PI*i/6,dx=Math.sin(h),dz=Math.cos(h);
+    for(let j=1;j<=10;j++){
+      const d=j*.3,px=x+dx*d,pz=z+dz*d;
+      if(d>=best || !cell(px,pz))break;
+      if(clear(px,pz)){
+        const score=d+.6*(1-Math.cos(h-heading));
+        if(score<best){best=score;exit={x:px,z:pz};}
+        break;
+      }
+    }
+  }
+  return exit;
+}
