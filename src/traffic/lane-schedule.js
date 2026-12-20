@@ -125,7 +125,9 @@ export function streetFocus(out,car,peers,x,z){
     out.shared=true;
   }
 }
-const compare=(a,b)=>a.priority-b.priority||a.id-b.id;
+// Keep sort results small integers even for a fractional distance or a
+// full 32-bit ID, so the browser needn't box a float for every comparison.
+const compare=(a,b)=>a.priority<b.priority?-1:a.priority>b.priority?1:a.id<b.id?-1:a.id>b.id?1:0;
 // A lane change is a short curve measured along the road. Turning the
 // wheels while stationary cannot move the body. Heading follows the same
 // tangent as the lateral displacement, including on the return to centre.
@@ -252,14 +254,14 @@ export function laneSchedule(G,spawn,react,busStop,visible) {
   function update(x,z,now,limit,focusX=x,focusZ=z){
     if(stamp!==G.version||Math.abs(x-cx)>30||Math.abs(z-cz)>30)prepare(x,z);
     const dt=Math.min(.1,Math.max(0,now-previous)/1000);previous=now;
-    for(const [id,until] of away)if(until<=now)away.delete(id);
+    if(away.size)for(const id of away.keys())if(away.get(id)<=now)away.delete(id);
     let used=0;
     for(const v of active.values()) {
       v.inLane=false;
       if ((v.driverOut || v.parkingHold || v.parkingGap<Infinity) && blocked(v,v.streetId,x,z,now,dt)) used++;
     }
     const count=paths.length;
-    list.length=0;
+    let matches=0;
     for(let i=0;i<count;i++){
       const p=paths[i],clock=now+p.phase;
       let k=Math.floor((clock-p.start)/p.gap);
@@ -280,17 +282,18 @@ export function laneSchedule(G,spawn,react,busStop,visible) {
           }
           if(t<p.start||t>=p.end)continue;
         }
-        const c=pool[list.length] ||= {pose:{}};
+        const c=pool[matches] ||= {pose:{}};
         const pos=c.pose;
         pose(G,p,t,pos);
         if((pos.x-x)**2+(pos.z-z)**2>215*215)continue;
         const id=mix(Math.imul(p.id,0x9e3779b1)+(p.slots?k%p.slots:k));
         if(away.size && away.has(id))continue;
         c.id=id;c.held=held;c.p=p;c.t=t;c.priority=p.kind<0?0:(pos.x-focusX)**2+(pos.z-focusZ)**2;
-        list.push(c);
+        list[matches++]=c;
       }
     }
-    if(list.length+used>limit)list.sort(compare);
+    if(matches!==list.length)list.length=matches;
+    if(matches+used>limit)list.sort(compare);
     for(const c of list){
       let v=active.get(c.id);
       if(v&&!v.dead&&(v.fly||v.down||v.pinT>0||v.stranded)){v.inLane=true;continue;}
@@ -329,7 +332,8 @@ export function laneSchedule(G,spawn,react,busStop,visible) {
       place(v,c.p,pos,c.t-(v.lag||0),c.held?0:pos.v,dt,now);
     }
     if(react)react(active,now,dt);
-    for(const [id,v] of active)if(v.dead||(!v.inLane&&!v.fly&&!v.stranded&&!v.grinder))active.delete(id);
+    // Iterating entries allocates a [key,value] tuple for each vehicle.
+    for(const v of active.values())if(v.dead||(!v.inLane&&!v.fly&&!v.stranded&&!v.grinder))active.delete(v.streetId);
     return loaded;
   }
   function grinder(E,pace,dt){
@@ -338,7 +342,7 @@ export function laneSchedule(G,spawn,react,busStop,visible) {
     let v=active.get(id);
     if(!v||v.dead){
       v=spawn(id,-3);
-      v.grinder=true;
+      v.grinder=true;v.streetId=id;
       active.set(id,v);
     }
     v.inLane=true;

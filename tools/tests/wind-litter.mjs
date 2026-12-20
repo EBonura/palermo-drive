@@ -4,7 +4,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 const require=createRequire(resolve('tools/build/package.json'));
 const {outputFiles}=require('esbuild').buildSync({
-  stdin:{contents:"export {createWindLitter} from './src/environment/wind-litter.js';export {pairs,landMayReach,inPoly} from './src/core/core.js'",resolveDir:process.cwd()},
+  stdin:{contents:"export {pitchCentre,PALME_C} from './src/stadium/stadium-ground.js';export {createWindLitter} from './src/environment/wind-litter.js';export {pairs,landMayReach,inPoly} from './src/core/core.js'",resolveDir:process.cwd()},
   bundle:true,write:false,globalName:'street',nodePaths:[resolve('tools/build/node_modules')]
 });
 const browser=await require('puppeteer-core').launch({executablePath:process.env.PD_CHROME,headless:true});
@@ -56,6 +56,33 @@ try {
     if(process.argv[2])writeFileSync(process.argv[2],Buffer.from(atlas,'base64'));
     console.log(count,stats);
   }
+  // Preserve every prop on return to a street, including its random atlas cell.
+  // Capture the sequence on land, inside each exclusion area, then back out.
+  const trip=await page.evaluate(()=>{
+    const car={x:0,z:0,vx:25,vz:0};
+    let mesh,reads=0,centreReads=0,hash=0;
+    const sim=street.createWindLitter({car,scene:{add:o=>mesh=o},
+      groundY:()=>{reads++;return 3;},floorY:()=>3,isLand:()=>true,walls2d:{some:()=>false}});
+    const words=new Uint32Array(mesh.instanceMatrix.array.buffer);
+    for(const [x,z] of [[street.pitchCentre.x,street.pitchCentre.z],street.PALME_C]){
+      for(let i=-150;i<=150;i++){
+        reads=0;
+        car.x=x+Math.sign(i)*Math.max(0,Math.abs(i)-20);
+        car.z=z;
+        sim.update(1/60);
+        if(Math.abs(i)<20){
+          if(mesh.visible)throw Error('litter in stadium');
+          centreReads+=reads;
+        }
+        for(const v of words)hash=Math.imul(hash^v,16777619);
+        for(const v of mesh.geometry.attributes.aCell.array)hash=Math.imul(hash^v,16777619);
+      }
+      if(!mesh.visible)throw Error('missing street litter');
+    }
+    return {hash,centreReads};
+  });
+  console.log('stadiums',trip);
+  if(trip.hash!==-39364729 || trip.centreReads!==78)throw Error('stadium litter regression');
   const {land,islands}=JSON.parse(readFileSync('world/manifest.json'));
   console.log(await page.evaluate(flat=>{
     const rings=flat.map(street.pairs);

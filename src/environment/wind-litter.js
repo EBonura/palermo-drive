@@ -162,10 +162,10 @@ export function createWindLitter({ scene, car, camera, world, groundY, floorY, w
   const P = [];
   for (let i = 0; i < N; i++) P.push({ k: KINDS[0], s: 0.2, x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, wx: 0, wy: 0, wz: 0, air: false, ph: rnd() * TAU, live: false });
   const ca = Math.cos(PALME_TH), sa = Math.sin(PALME_TH);
-  const onPitch = (x, z) => { if (pitchDepth(x, z) >= 0) return true;   // the Barbera: pitch and track
+  const onPitch = (x, z, margin = 0) => { if (pitchDepth(x, z) >= margin) return true;   // the Barbera: pitch and track
     const dx = x - PALME_C[0], dz = z - PALME_C[1];
     if (Math.abs(dx) > PALME_S / 2 + PALME_R + 1 || Math.abs(dz) > PALME_S / 2 + PALME_R + 1) return false;
-    const s = dx * ca + dz * sa, t = -dx * sa + dz * ca, sc = Math.max(-PALME_S / 2, Math.min(PALME_S / 2, s)); return Math.hypot(s - sc, t) < PALME_R; };   // the Stadio delle Palme's oval
+    const s = dx * ca + dz * sa, t = -dx * sa + dz * ca, sc = Math.max(-PALME_S / 2, Math.min(PALME_S / 2, s)); return Math.hypot(s - sc, t) < PALME_R - margin; };   // the Stadio delle Palme's oval
   const dry = (x, z) => groundY(x, z) > 1.6 && (!isLand || isLand(x, z)) && !onPitch(x, z);   // the terrain's own shore rule (as props.js shore()), and never on the stadium grass
   // nothing in the way from (ax, az) to (bx, bz): no wall segment crosses the line
   // walls2d.some visits synchronously. Reuse the segment and predicate
@@ -193,12 +193,14 @@ export function createWindLitter({ scene, car, camera, world, groundY, floorY, w
   };
   const wv = { x: 0, z: 0, s: 0 };
 
-  let offshore;
+  let noPlacement;
   const place = (p, first, index) => {   // lay a piece down on the ground near the player, ahead and upwind, where it can be seen and nothing stands between
     // None of the six attempts can reach beyond 17 m. Preserve the
     // private random stream for the return journey (three draws per try).
-    if (offshore === undefined) offshore = landNearby?.(car.x, car.z, 17.01) === false;
-    if (offshore) {
+    // Inside either stadium, the entire placement disc can be on the
+    // exclusion surface. Keep testing individual pieces near the edge.
+    if (noPlacement === undefined) noPlacement = onPitch(car.x, car.z, 17.01) || landNearby?.(car.x, car.z, 17.01) === false;
+    if (noPlacement) {
       for(let j=0;j<18;j++) rnd();
       p.live=false; p.y=-999;
       return false;
@@ -249,7 +251,7 @@ export function createWindLitter({ scene, car, camera, world, groundY, floorY, w
       if (!car || !isFinite(car.x)) return;
       const off = !!hidden?.() || onFastRoad(car.x,car.z);   // a Sciarra (src/sciarra/sfida.js) has its own close camera and its ring: no litter at all while it lasts
       im.visible = !off; if (off) return;
-      offshore = undefined;
+      noPlacement = undefined;
       let drawn = 0;
       if (!inited) { inited = true; for (let i = 0; i < N; i++) place(P[i], true, i); }
       dt = Math.min(dt, 0.05); W.t += dt;

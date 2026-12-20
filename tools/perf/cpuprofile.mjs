@@ -123,10 +123,27 @@ async function scene(id, cpu) {
   const end = async () => line ? page.evaluate(() => { const s = window.__drv.status(); window.__drv.stop(); return s; }) : null;
   const R = { scene: id, name: S.name, cpu, secs: SECS, profile: 'phone 844x390 DPR3, full graphics, headless Chrome with CDP CPU throttling' };
 
+  // The world log spans loading, driving and allocation sampling. Split it
+  // in the test page so a loading-screen build cannot be called a drive hitch.
+  const drainSteps=()=>page.evaluate(()=>{
+    const log=window.game.world.stats().slow, result={};
+    if(log) {
+      for(const [ms,,stage] of log){
+        const value=result[stage]??={n:0,worst:0};
+        value.n++;value.worst=Math.max(value.worst,ms);
+      }
+      log.length=0;
+    }
+    return result;
+  });
+  R.startupSteps=await drainSteps();
+
   // --timing-only 1 measures main camera submissions without tracing or profile sampling.
   if (arg('timing-only') === '1') {
     await go();
+    await drainSteps();
     R.timing = await page.evaluate(measureFrames, SECS, arg('sections') === '1');
+    R.slowSteps=await drainSteps();
     R.drive = await end();
     R.errors = errs;
     await page.close();
@@ -136,12 +153,14 @@ async function scene(id, cpu) {
   // timing pass (cold: the first time over the stretch)
   const timingPass = async () => {
   await go();
+  await drainSteps();
   await page.tracing.start({ categories: ['toplevel', 'devtools.timeline'] });
   await page.evaluate(() => { const F = window.__ft; F.work = []; F.gap = []; F.win = []; F.on = true; window.__rt.t = 0; window.__rt.n = 0; });
   const t0 = await metric('TaskDuration'), s0 = await metric('ScriptDuration');
   const wall0 = Date.now(); await wait(SECS * 1000); const wall = (Date.now() - wall0) / 1000;
   const t1 = await metric('TaskDuration'), s1 = await metric('ScriptDuration');
   const fr = await page.evaluate(() => { const F = window.__ft; F.on = false; return { work: F.work, gap: F.gap, rms: window.__rt.t / Math.max(1, window.__rt.n), calls: window.game.renderer.info.render.calls }; });
+  R.slowSteps=await drainSteps();
   const trace = await page.tracing.stop(), n = fr.work.length;
   R.drive = await end();
   R.crowd = await page.evaluate(() => { const X = window.__missions.X, p = X.pedestrians?.stats, t = window.game.traffic?.stats; return { peds: p?.count ?? null, pedMs: p?.avgMs ?? null, traffic: t?.count ?? t?.n ?? null, calls: window.game.renderer.info.render.calls }; });
@@ -154,12 +173,14 @@ async function scene(id, cpu) {
   // cpu pass (warm, or the cold one with --coldcpu 1, for what only a first pass over the stretch does: tile downloads, decoding, the first build)
   const cpuPass = async () => {
   await go();
+  await drainSteps();
   await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
   await page.evaluate(() => { const F = window.__ft; F.work = []; F.gap = []; F.win = []; F.on = true; });
   await cdp.send('Profiler.start'); await wait(SECS * 1000);
   const pageNow = await page.evaluate(() => performance.now());   // close enough to the stop below to line the two clocks up within a few ms
   const { profile } = await cdp.send('Profiler.stop');
   const { frames, win } = await page.evaluate(() => { const F = window.__ft; F.on = false; return { frames: F.work.length, win: F.win }; });
+  R.cpuSteps=await drainSteps();
   R.cpuDrive = await end();
   R.cpuProfile = analyseProfile(profile, frames, win, profile.endTime / 1000 - pageNow);
   if (arg('keep')) fs.writeFileSync(path.join(OUT, `${LABEL}-${id}-${cpu}x.cpuprofile`), JSON.stringify(profile));
@@ -178,8 +199,6 @@ async function scene(id, cpu) {
   const allocs = new Map(); let bytes = 0;
   (function walk(n) { const cf = n.callFrame, k = `${cf.functionName || '(anon)'} [${short(cf.url && cf.url.includes(appFile) ? moduleAt(cf.lineNumber)[1] : (cf.url ? 'other' : '(native)'))}]:${cf.lineNumber + 1}`; allocs.set(k, (allocs.get(k) || 0) + n.selfSize); bytes += n.selfSize; n.children.forEach(walk); })(heap.head);
   R.alloc = { kbPerSec: +(bytes / 1024 / allocS).toFixed(0), kbPerFrame: +(bytes / 1024 / Math.max(1, allocFrames)).toFixed(1), top: [...allocs].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, v]) => [k, +(v / 1024 / allocS).toFixed(1)]) };
-  // the tile build steps that took over 6 ms on the main thread, by stage (src/city/world.js keeps the last 40)
-  R.slowSteps = await page.evaluate(() => { const m = {}; for (const [ms, , st] of window.game.world.stats().slow || []) { const q = m[st] || (m[st] = { n: 0, worst: 0 }); q.n++; if (ms > q.worst) q.worst = ms; } return m; });
   R.heapMB = await page.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null);
   R.errors = errs;
   await page.close();
@@ -197,7 +216,7 @@ for (const c of CPUS) for (const id of names) {
     `fps ${T.fps}, frame gap p50/p95/p99/max ${T.gapP50}/${T.gapP95}/${T.gapP99}/${T.gapMax} ms; rAF work p50/p95/p99/max ${T.workP50}/${T.workP95}/${T.workP99}/${T.workMax} ms; main ${T.mainMsPerFrame} ms/frame (script ${T.scriptMsPerFrame}, renderer.render ${T.renderMs}); ` +
     `tasks over 33/50/100 ms ${G.longOver33}/${G.longOver50}/${G.longOver100} worst ${G.worstTasks.join(',')}; GC ${G.gcCount} (${G.minor} minor, ${G.major} major) ${G.gcMs} ms, worst ${G.gcWorst} ms, ${G.gcMsPerFrame} ms/frame; style ${G.styleMsPerFrame} layout ${G.layoutMsPerFrame} paint ${G.paintMsPerFrame} ms/frame; alloc ${R.alloc.kbPerSec} KB/s (${R.alloc.kbPerFrame} KB/frame); heap ${R.heapMB} MB; peds ${R.crowd.peds}, drive ${JSON.stringify(R.drive)}; errors ${R.errors.length}\n`;
   const tab = (t, a, n = 18) => `${t}: ` + a.slice(0, n).map(([k, v]) => `${k} ${f2(v)}`).join(' | ') + '\n';
-  const txt = head + 'tile steps over 6 ms: ' + Object.entries(R.slowSteps).map(([k, v]) => `${k} ${v.n}x worst ${v.worst}`).join(' | ') + '\n' + tab(`systems (loop ${P.loopMs} ms/frame, inclusive)`, P.systems, 24) + `worst ${P.spikes.n} frames (median frame ${P.spikes.medianRunMs} ms; worst ${P.spikes.worstMs.join(',')}): ` + P.spikes.systems.map(([k, v]) => `${k} ${v}`).join(' | ') + '\n  self in them: ' + P.spikes.self.map(([k, v]) => `${k} ${v}`).join(' | ') + '\n' + tab('modules self', P.modules, 16) + tab('outside the loop', P.outside, 8) + tab('top self', P.topSelf, 20) + 'alloc KB/s: ' + R.alloc.top.slice(0, 10).map(([k, v]) => `${k} ${v}`).join(' | ') + '\n\n';
+  const txt = head + 'tile steps over 6 ms during timing pass: ' + Object.entries(R.slowSteps).map(([k, v]) => `${k} ${v.n}x worst ${v.worst}`).join(' | ') + '\n' + tab(`systems (loop ${P.loopMs} ms/frame, inclusive)`, P.systems, 24) + `worst ${P.spikes.n} frames (median frame ${P.spikes.medianRunMs} ms; worst ${P.spikes.worstMs.join(',')}): ` + P.spikes.systems.map(([k, v]) => `${k} ${v}`).join(' | ') + '\n  self in them: ' + P.spikes.self.map(([k, v]) => `${k} ${v}`).join(' | ') + '\n' + tab('modules self', P.modules, 16) + tab('outside the loop', P.outside, 8) + tab('top self', P.topSelf, 20) + 'alloc KB/s: ' + R.alloc.top.slice(0, 10).map(([k, v]) => `${k} ${v}`).join(' | ') + '\n\n';
   fs.appendFileSync(md, txt); console.log(txt);
 }
 await browser.close(); server.close();
