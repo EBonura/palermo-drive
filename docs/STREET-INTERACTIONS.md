@@ -1,8 +1,8 @@
 # Street interactions · 20 December 2026
 
-[Play staging](https://stg.palermo-drive.it/) · 0d88a355 · Production unchanged
+[Play staging](https://stg.palermo-drive.it/) · 75a54dec · Production unchanged
 
-**Phone test** · Choose Joystick in Guida e camera, nudge the stick, jump into a low wall and use Cafudda in a café. Online players share a 48-minute day. New offline games start at Palermo time.
+**Phone test** · Choose Joystick in Guida e camera, nudge the stick, jump into a low wall and use Cafudda in a café. Staging players share a 12-minute day online. New offline games start at Palermo time.
 
 **Multiplayer** · Nearby furniture landed within 3 cm on two local clients. Congested traffic still diverges after late joins. The shared day is on staging. Two clients agreed on the show schedule in a local relay test. Sound system delivery remains personal.
 
@@ -37,6 +37,8 @@ Staging means exercised in a browser on the published build. Local means exercis
 | Traffic | Player → traffic impact | Prior | Check knockback on narrow streets and compare remote recovery. This is separate from avoiding a pedestrian. |
 | Controls | Sauta → muretto | Staging | Walk into a low wall and jump. An approach up to 1.60 m gets a boost. Tall walls and posts still block. |
 | Controls | Start → Palermo clock | Staging | Offline, a New York browser opened at Palermo time. Ura allows manual changes. |
+| Krust | Walk through door → turn around | Staging | Lit street set and passing car. Street peers see you at the door. Service ends at 03:00 and you can still leave. |
+| Krust | Slap a guest → wake up outside | Staging | Three patrons and Vicé retaliate. The fourth hit leads to a blackout. Escape cannot interrupt it. |
 | Controls | Online → Tiempu | Staging | Time and speed stay locked even during a reconnect. Avutru opens the mode selector. Timed missions show a countdown. |
 | Street life | Magione → shared night | Local | A two-client test of the staging changes aligned stage and crowd counts. Mission outcomes and song position remain personal. |
 | Street life | Magione → stage | Staging | Walk up the ramp on the right or jump onto the deck. Walk down, jump off or wait for the set to disappear at dawn. |

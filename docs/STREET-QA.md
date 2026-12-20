@@ -1,5 +1,22 @@
 # Palermo Drive · Street playtest
 
+## Krust and the shared day · 20 December · 18:46 GMT
+
+| Scope | Ready to try | Next check |
+| --- | --- | --- |
+| [Staging 75a54dec](https://stg.palermo-drive.it/?play&time=23&help=0&p2p=off&at=-730,-945,-2.858) | Step sideways outside Krust. The bar and shelves move in perspective. Go inside and turn toward the passing car. Slap a guest and all four people hit back before you wake up outside. | Check framing and frame pacing on a physical phone. |
+| [Normal clock](https://stg.palermo-drive.it/?play&help=0) | A day lasts 12 minutes. Night events run for 4½ minutes and Krust opens for four. | Check how the short music window feels. The fallback set lasts 2½ minutes. |
+| Local gallery | The six improved gates have 18 matched comparisons in <code>Monumenti/index.html</code>. | Nuova, Vicari and Mazzara still need the same review. Production and the relay are unchanged. |
+
+<details><summary>Validation, scope and remaining limits</summary>
+
+- Staging builds from the prior 5e5fe1af plus e2cbfc25 and 75a54dec. The equivalent development commits are faf5f4e4 and 015fe2d8. The staged version and default clock speed were read back from the published site.
+- [Krust walkthrough](../tools/tests/krust.mjs) passed locally and on the published build. Touch, keyboard and simulated gamepad covered service, closing, exit, re-entry, a forced blackout after four distinct swings and passing out from drinks. This private room uses a small animated street set. Other players see you at the door.
+- [Shared clock](../tools/online/shared-day.mjs) tested two isolated clients with conflicting local hours on a local relay. Both saw 256 spectators at night and zero by day. [DJ delivery](../tools/tests/sound-dawn.mjs) started at 21:00 and paid after 04:00 using a simulated clock jump and arrival.
+- The corridor stays in the door draw. The [terrace test](../tools/tests/terraces.mjs) counted 444 triangles for Krust and 12,890 across 13 fronts. One canvas replay comparison at WD Magione differed. Three paired reruns of the original and updated builds passed. The intermittent difference is unresolved.
+
+</details>
+
 ## Porta Felice · 20 December · 18:24 GMT
 
 | Scope | Result | Next check |
@@ -41,7 +58,7 @@ The earlier build stopped walkers 7.43 m from the centre at both entrances. The 
 | Where | Result | Next check |
 | --- | --- | --- |
 | [Staging 5e5fe1af](https://stg.palermo-drive.it/?play&time=23&help=0&p2p=off&at=-730,-945,-2.858) | The entrance opens both ways. The street beyond the exit is a static set. | Check on a phone. Production is unchanged. |
-| Local clock study | The shared cycle remains 48 minutes. Try [12 minutes](https://stg.palermo-drive.it/?play&p2p=off&cloud=off&time=18&timespeed=12&at=-730,-945,-2.858) or [24 minutes](https://stg.palermo-drive.it/?play&p2p=off&cloud=off&time=18&timespeed=24&at=-730,-945,-2.858) offline. | Keep the DJ delivery playable across daybreak before shortening the cycle. |
+| Local clock study | The shared cycle at 5e5fe1af lasted 48 minutes. Try [12 minutes](https://stg.palermo-drive.it/?play&p2p=off&cloud=off&time=18&timespeed=12&at=-730,-945,-2.858) or [24 minutes](https://stg.palermo-drive.it/?play&p2p=off&cloud=off&time=18&timespeed=24&at=-730,-945,-2.858) offline. | Keep the DJ delivery playable across daybreak before shortening the cycle. |
 
 <details><summary>Walkthrough and timing evidence</summary>
 
@@ -130,7 +147,7 @@ The two building faces behind the gate no longer generate shops or balconies. Th
 
 **What to try** · Walk up the striped ramp at Piazza Magione after 19:00. The borrowed sound system arrives at 23:00 if nobody is making the delivery. At Piazza Garraffello look for the Wanderer filming beside the fountain. The two shop centres are now 11.6 m apart.
 
-**Shared time** · Open Opzioni → Tiempu online. One day lasts 48 minutes, with night from 19:00 to 04:00. The clock keeps running through pause and reconnection. Timed missions show the wait. Choose Offline in Avutru for Ura and time speed. New offline games start on Palermo time.
+**Shared time** · Open Opzioni → Tiempu online. One day now lasts 12 minutes on staging, with night from 19:00 to 04:00. The clock keeps running through pause and reconnection. Timed missions show the wait. Choose Offline in Avutru for Ura and time speed. New offline games start on Palermo time.
 
 **Next checks** · Test a late arrival during a DJ delivery. The schedule is shared, while the rig, crowd response to the mission and music playback still depend on the player. Congested traffic and phone frame times remain open.
 
