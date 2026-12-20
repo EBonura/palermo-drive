@@ -1,6 +1,6 @@
-// One shared day every 48 real minutes. Derive it from the same UTC
+// One shared day every 12 real minutes. Derive it from the same UTC
 // estimate as the street timetable so a late join or a pause cannot drift.
-export const DAY_MS = 48 * 60000;
+export const DAY_MS = 12 * 60000;
 export const HOUR_MS = DAY_MS / 24;
 export const worldHour = ms => (ms % DAY_MS) / HOUR_MS;
 export function untilHour(hour, target) {

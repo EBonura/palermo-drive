@@ -37,7 +37,7 @@ const ss = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return 
 const DEG = Math.PI / 180;
 
 export const START_HOURS = { morning: 7, afternoon: 16.5, sunset: 18.5, night: 22.5 };
-export const DAY_MINUTES = { off: 0, slow: 96, normal: 48, fast: 16 }; // real minutes per game day
+export const DAY_MINUTES = { off: 0, slow: 48, normal: DAY_MS / 60000, fast: 6 }; // real minutes per game day
 const DEFAULT_START = 'palermo', DEFAULT_SPEED = 'normal';
 
 // ------------------------------------------------------------------------------------------------ sun and moon
@@ -409,7 +409,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   let vis = hour; // the hour the lighting shows: eases to `hour` after a jump so the sky sweeps instead of popping
   let jump = null; // { from, delta, t }
   let seenStart = st.timeStart;
-  const minutesPerDay = () => (forced && qSpeed === null ? 0 : qSpeed !== null && Number.isFinite(+qSpeed) ? +qSpeed : DAY_MINUTES[st.timeSpeed] ?? 24);
+  const minutesPerDay = () => (forced && qSpeed === null ? 0 : qSpeed !== null && Number.isFinite(+qSpeed) ? +qSpeed : DAY_MINUTES[st.timeSpeed] ?? DAY_MINUTES[DEFAULT_SPEED]);
   const time = game.time = Object.assign(game.time || {}, { hour, isNight: false, night: 0, dusk: 0, day: 1, sunUp: true, speed: 0 }); // keep the object main.js created: modules may hold it already
 
   function jumpTo(h) {

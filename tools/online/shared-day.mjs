@@ -4,7 +4,9 @@ import { start, player, sleep } from './lib.mjs';
 import { DAY_MS, HOUR_MS } from '../../src/core/world-hour.js';
 
 async function magione(hour) {
-  const h = await start({ sim: { streetOffsetMs: hour * HOUR_MS - Date.now() % DAY_MS } });
+  const epoch = Date.now();
+  const elapsed = clock => (clock - hour + 24) % 24;
+  const h = await start({ sim: { streetOffsetMs: hour * HOUR_MS - epoch % DAY_MS } });
   const join = (name, x, phone, time) => player(h, {
     name, x, z: 156, isolated: true, phone,
     extra: 'at=' + x + ',156,0&weather=clear&fixres&bump=off&timespeed=0' + time
@@ -24,12 +26,12 @@ async function magione(hour) {
     const states = await Promise.all([read(a), read(b)]);
     console.log(hour, states);
     for (const s of states) {
-      assert.ok(s.shared && s.peers === 1 && s.clock >= hour && s.clock < hour + 1);
+      assert.ok(s.shared && s.peers === 1 && Math.abs(elapsed(s.clock) - (Date.now() - epoch) / HOUR_MS) < 0.05);
       assert.equal(s.active, night);
       assert.equal(s.crew, night ? 4 : 0);
       assert.equal(s.crowd, night ? 256 : 0);
     }
-    assert.ok(Math.abs(states[0].clock - states[1].clock) < 0.03);
+    assert.ok(Math.abs(elapsed(states[0].clock) - elapsed(states[1].clock)) < 0.03);
     await shot(a.page, 'show' + hour + '-day');
     await shot(page, 'show' + hour + '-night');
     if (night) {
@@ -77,9 +79,10 @@ async function magione(hour) {
     assert.equal(await page.evaluate(() => document.querySelectorAll('.clock-locked .pd-row').length >= 2 &&
       [...document.querySelectorAll('.clock-locked .pd-row')].every(row => !row.offsetWidth)), true);
     assert.notEqual(await page.evaluate(() => getComputedStyle(document.querySelector('.pd-world-clock button')).backgroundColor), 'rgba(0, 0, 0, 0)');
+    assert.ok(await page.evaluate(mins => document.querySelector('.pd-world-clock p').textContent.includes(mins+' min'), DAY_MS/60000));
     await shot(page, 'clock-locked');
     await sleep(650);
-    assert.ok((await read(b)).clock > before && Math.floor(before) === hour);
+    assert.ok(elapsed((await read(b)).clock) > elapsed(before));
     await tap('.pd-world-clock button');
     await tap('.pd-netseg [data-net=off]');
     await tap('.pd-otab[data-tab=time]');

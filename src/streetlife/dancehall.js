@@ -96,7 +96,7 @@ export function createDancehall({ pedestrians, game, camera, scene, groundY, hoo
     const next = game.time?.evening;
     const newNight = !was || (next != null && evening !== next);
     evening = next;
-    if (night && newNight && !always) { plug = 'wait'; quality = 1; keep = 1; coming = false; dirty = true; }   // a new night: unplugged again
+    if (night && newNight && !always && !busy) { plug = 'wait'; quality = 1; keep = 1; coming = false; dirty = true; }   // a new night: unplugged again
   };
   if (game.time) setHour(game.time.hour);
   addEventListener('pd-time', e => setHour(e.detail && e.detail.hour));
