@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { bodySolver, clearance } from './body-clearance.js';
 import assert from 'node:assert/strict';
 import { laneSchedule,mix,streetFocus } from './lane-schedule.js';
 
@@ -218,5 +219,56 @@ test('a queue in front of a signal can straddle two streamed fragments',()=>{
         assert.ok(Math.abs(v.x-(200-10*i+Math.max(0,ms-50000)/100))<1e-6);
       }
     }
+  }
+});
+test('bumper recovery keeps the lateral offset when passing parked cars',()=>{
+  for(const offset of [-1.65,1.65]){
+    const s=schedule();
+    s.update(50,0,departure+5000,60);
+    const [v]=s.active.values();
+    v.swerve=offset;
+    s.update(50,0,departure+5016,60);
+    const {x,z}=v;
+    assert.equal(z,v.laneZ+offset);
+    assert.equal(s.rewind(v,.045,true),false);
+    assert.equal(v.x,x);
+    assert.equal(v.z,z);
+    assert.ok(s.rewind(v,.045));
+    assert.ok(Math.abs(v.x-(x-.045))<1e-7);
+    assert.equal(v.z,z);
+    assert.equal(v.v,0);
+    // Still reject a real discontinuity. Never pull a struck van sideways.
+    v.z+=2;
+    const t=v.sampleTime;
+    assert.equal(s.rewind(v,.045),false);
+    assert.equal(v.sampleTime,t);
+    assert.equal(v.z,z+2);
+  }
+});
+
+test('an offset van backs clear of a stopped scooter without sliding sideways',()=>{
+  for(const hz of [15,30,60])for(const reverse of [false,true]){
+    const s=schedule();
+    const start=departure+5000;
+    s.update(50,0,start,60);
+    const [van]=s.active.values();
+    Object.assign(van,{street:true,ty:{L:5.5,W:2},swerve:-1.65});
+    s.update(50,0,start+20,60);
+    van.v=van.parkingGap=0;
+    const {x,z}=van;
+    const scooter={id:2,x:x+3.2,z,h:van.h,v:0,ty:{L:1.9,W:.75},driverOut:true};
+    const vehicles=reverse?[scooter,van]:[van,scooter];
+    const separate=bodySolver(()=>0,s.rewind);
+    assert.ok(clearance(van,scooter)>.49);
+    for(let i=1;i<=hz;i++){
+      const old=van.x;
+      separate(vehicles,x,z,1/hz);
+      assert.equal(van.z,z);
+      assert.ok(old-van.x<=2.4/hz+.000001);
+      s.update(50,0,start+20+1000*i/hz,60);
+    }
+    assert.equal(clearance(van,scooter),0);
+    assert.ok(x-van.x<.6);
+    assert.equal(scooter.x,x+3.2);
   }
 });

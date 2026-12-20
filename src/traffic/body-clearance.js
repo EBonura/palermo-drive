@@ -89,7 +89,8 @@ export function bodySolver(height,rewind,blocked) {
           const v=first?a:b, d=first?da:db;
           // A stationary car behind us mustn't drag us all the way back
           // through its body. The car ahead can simply move away.
-          if (d>Math.min(da,db)+.15 && Math.cos(a.h-b.h)>.5) continue;
+          const headingDot=Math.cos(a.h-b.h);
+          if (d>Math.min(da,db)+.15 && headingDot>.5) continue;
           if(fixed(v)||d<=0)continue;
           // Across all passes, undo at most this tick's travel plus a
           // gentle recovery for an existing overlap, even on slow devices.
@@ -100,7 +101,7 @@ export function bodySolver(height,rewind,blocked) {
           const x=v.x-Math.sin(v.h)*metres,z=v.z-Math.cos(v.h)*metres;
           if (blocked?.(v,x,z)) continue;
           if(v.street) {
-            if(!rewind(v,metres))continue;
+            if(!rewind(v,metres,headingDot<0))continue;
           } else {
             v.x=x;v.z=z;
             const e=v.route?.[0];

@@ -468,7 +468,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
   }
   // Move the fragment clock too, or the next shared pose immediately
   // puts the car back inside the bus. Resume via the existing hold logic.
-  function rewind(v,metres) {
+  function rewind(v,metres,oncoming=false) {
     let p=v.path;
     if(!v.inLane||!p||!(v.freeSpeed>0))return false;
     let t=v.sampleTime-1000*metres/v.freeSpeed;
@@ -478,12 +478,21 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     }
     if (t<p.start) return false;
     pose(G,p,t,scratch);
-    if(scratch.dwell || (v.x-scratch.x)**2+(v.z-scratch.z)**2>(metres+1)**2)return false;
+    // Compare the two body positions, including any ongoing manoeuvre.
+    // At a parked car the lane centre can be over a metre away even
+    // though the actual correction is just a few centimetres.
+    const shift=v.swerve||0;
+    const x=scratch.x-scratch.dz*shift,z=scratch.z+scratch.dx*shift;
+    // Keep the original lane reach for oncoming traffic. Pulling a
+    // vehicle back while it is passing in the opposite lane can lock
+    // both drivers into repeated reversals at the same obstruction.
+    if(oncoming && (v.x-scratch.x)**2+(v.z-scratch.z)**2>(metres+1)**2)return false;
+    if(scratch.dwell || (v.x-x)**2+(v.z-z)**2>(metres+1)**2)return false;
     v.parkingHold??={since:previous,speed:0};
     v.parkingHold.speed=v.parkingGap=v.v=0;
     v.path=p;v.freeSpeed=scratch.v;v.sampleTime=t;v.t=scratch.t;v.route[0]=scratch.e;
     v.laneX=scratch.x;v.laneZ=scratch.z;v.laneDx=scratch.dx;v.laneDz=scratch.dz;
-    v.x=scratch.x-scratch.dz*(v.swerve||0);v.z=scratch.z+scratch.dx*(v.swerve||0);
+    v.x=x;v.z=z;
     const slope=v.steerSlope||0;
     v.h=Math.atan2(scratch.dx-scratch.dz*slope,scratch.dz+scratch.dx*slope);
     return true;
