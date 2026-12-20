@@ -261,5 +261,13 @@ export function createRamps(env) {
       for (const e of ex) finish(e, n);
     }
   }
-  return { surfaceAt, update, list, zonesNear, bindCar: c => { car = c; }, bodies };   // bodies: for tests (window.game.ramps with ?debug)
+  // On-foot Cafudda uses the same bodies, flight and landing as a vehicle.
+  function kick(b, fx, fz) {
+    if (b.type!==0 || b.state===1) return false;
+    launch(b, fx*5.5, 3.4, fz*5.5, 7);
+    b.y=Math.max(b.y,gAt(b.x,b.z)+.2);
+    sfx('thump', .28);
+    return true;
+  }
+  return { surfaceAt, update, list, zonesNear, slapCones:{bodies:coneBodies,kick}, bindCar: c => { car = c; }, bodies };   // bodies: for tests (window.game.ramps with ?debug)
 }

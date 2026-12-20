@@ -35,6 +35,7 @@ export function cafeMotion({grid, cellIJ, cellK, gAdd, gDel, gy, inB, touch, sou
     c.vz = (c.vz || 0) + impulse*nz;
     if (car && speed > 5 && !active.has(c)) c.vy = Math.min(table ? 2 : 2.75, speed*.28);
     active.add(c);
+    return true;
   }
 
   function place(c, x, z, y) {

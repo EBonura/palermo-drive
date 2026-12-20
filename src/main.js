@@ -1,5 +1,6 @@
 import { installImpacts, beginImpactFrame } from './walls/street-impact.js';
 import { clearsOnFoot } from './walls/clearance.js';
+import { footTakeoff, FOOT_GRAVITY, NORMAL_JUMP } from './player/foot-jump.js';
 import { vehicleTypeForStreetModel } from './online/street-codes.js';
 import { cassaroContact } from './render/cassaro.js';
 import './diag/gl-recorder.js';   // first of all: with ?glrec it wraps the WebGL contexts before any is made (it does nothing without the parameter)
@@ -433,6 +434,7 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
 // ---------- player car (src/player/vehicle.js) ----------
 const ramps = createRamps({ scene, camera, groundY, walls2d, raisedMask, CURB });
+propsApi.bindSlapCones?.(ramps.slapCones);
 { const near = parked.near, bump = parked.bump;   // the traffic steers round the work zones of the ramps as round parked cars (src/roads/ramps.js)
   parked.near = (x, z, r, out, reuse) => {
     const count = near(x, z, r, out, reuse);
@@ -578,7 +580,7 @@ function safeExitPoint(rolling = false, owner = null) {   // rolling: the vehicl
   }
   return null;
 }
-let footJump = 0, footJumpV = 0, footJumpHeld = false, footJumpRequested = false, footFallVelocity = 0;
+let jumpLaunch = NORMAL_JUMP, footJump = 0, footJumpV = 0, footJumpHeld = false, footJumpRequested = false, footFallVelocity = 0;
 // a jump pressed up to JUMP_BUFFER s before landing still happens on landing, and one pressed up to COYOTE_TIME s after stepping off an edge still takes off
 const COYOTE_TIME = 0.1, JUMP_BUFFER = 0.12;
 let footCoyote = 0, footBuffer = 0;
@@ -825,7 +827,7 @@ function slappedBy(nx, nz) {
     car.vx += nx * 2.2; car.vz += nz * 2.2; car.vf = car.vx * Math.sin(car.th) + car.vz * Math.cos(car.th); car.roll = (car.roll || 0) + 0.12 * Math.sign(nx * Math.cos(car.th) - nz * Math.sin(car.th) || 1);
     sfx('slap', 1); vehicle.camFx?.({ trauma: 0.4 }); return;
   }
-  shove = { nx, nz, t: SHOVE }; if (footJump < 0.02) footJumpV = 4.2;
+  shove = { nx, nz, t: SHOVE }; if (footJump < 0.02) jumpLaunch = footJumpV = 4.2;
   sfx('slap', 1); vehicle.camFx?.({ trauma: 0.5 });
 }
 // one buaffa for everyone on the street: the Timpulata, Tempiesta and A Boccia levels went on 8 Dec 2026 (the owner: "a single boffa to interact with the world"; the moves are the Sciarra's)
@@ -842,7 +844,13 @@ function slapContact() {
   if (at) { pedestrians.stimulus?.('slap', at.x, at.z, 15); sfx('slap', 1); vehicle.camFx?.({ trauma: 0.28 }); return at; }   // the street sees the slap (src/streetlife/pedestrians.js, the street's mind)
   { const hit = traffic.nudge?.(car.x, car.z, fx, fz, 2.2);   // the buaffa shoves a car and it rocks
     if (hit) { sfx('slap', 1); vehicle.camFx?.({ trauma: 0.25 }); return hit; } }
-  const target = closestParkedCar(1.9); if (!target) return null;
+  const target = closestParkedCar(1.9);
+  if (!target) {
+    const floor = groundY(car.x, car.z) + (car.deck || 0) + footJump;
+    const hit = propsApi.slap?.(car.x, floor, car.z, fx, fz, walls2d, hooks, car.deck);
+    if (hit) { sfx('slap', .75); vehicle.camFx?.({ trauma: .18 }); }
+    return hit;
+  }
   { const dx = car.x - target.x, dz = car.z - target.z, d = Math.hypot(dx, dz) || 1;   // and only nudges a parked car
     parked.bump(target, dx / d, dz / d, 0.24, 1.7, 0, 0, 8, false); }
   sfx('slap', 0.7);
@@ -965,12 +973,17 @@ function walkPhysics(dt) {
   footCoyote = grounded ? COYOTE_TIME : Math.max(0, footCoyote - dt);
   footBuffer = footJumpRequested || (jumpDown && !footJumpHeld) ? JUMP_BUFFER : Math.max(0, footBuffer - dt);
   if (swimming) footBuffer = 0;   // no jumping out of the water
-  if (footBuffer > 0 && footCoyote > 0) { footJumpV = 5.2; footFallVelocity = 0; footCoyote = footBuffer = 0; }
+  if (footBuffer > 0 && footCoyote > 0) {
+    const deck = car.deck || 0;
+    jumpLaunch = footJumpV = Math.abs(deck) > 2.5 || hooks.inCut?.(car.x,car.z) ? NORMAL_JUMP
+      : footTakeoff(walls2d, car.x, car.z, groundY(car.x, car.z) + deck, car.th, forward * speed);
+    footFallVelocity = 0; footCoyote = footBuffer = 0;
+  }
   footJumpRequested = false;
   footJumpHeld = jumpDown;
   if (footJump > 0 || footJumpV > 0) {
     footJump = Math.max(0, footJump + footJumpV * dt);
-    footJumpV -= 14 * dt;
+    footJumpV -= FOOT_GRAVITY * dt;
     if (footJump === 0) footJumpV = 0;
   }
   const intendedSpeed = Math.hypot(car.vx, car.vz);
@@ -1630,7 +1643,7 @@ function frame(now) {
   else if ((game.state === 'title' || game.state === 'pause') && game.titleCam && !game.spisaUI?.isOpen()) { vehicle.hideCockpit(); if (camera.near !== 1.5) { camera.near = 1.5; camera.updateProjectionMatrix(); } game.titleCam(camera, titleT0 < 0 ? 0 : (now - titleT0) / 1000); }   // flyover on the title, the garage turntable from the side menu; high above the roofs, so a far near plane and a sharp depth buffer
   else updateCamera(game.state === 'pause' ? 0 : dt);   // paused, the lapa stands still but keeps its speed: with time going on the camera's buzz (it grows with speed) shook the whole picture
   if (avatar) {
-    const jump = footJump > 0 ? (5.2-footJumpV)/10.4 : null;
+    const jump = footJump > 0 ? (jumpLaunch-footJumpV)/(2*jumpLaunch) : null;
     avatar.draw(game.state === 'pause' ? 0 : dt, pedestrian.sprite, jump, footTurn, water, swing, sfida?.body?.(), hop);
   }
   drawBlend(false);

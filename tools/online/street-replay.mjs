@@ -24,7 +24,7 @@ const snapshot=p=>p.page.evaluate(()=>{
       v.parkingHold?.since,v.path?.slots,v.path?.gap,v.v,v.swerve,v.driverOut===true,v.parkingGap];
   }
   for(let i=0;i<d.N.n;i++)if(d.streetIds[i] && d.ST[i]<4)walkers[d.streetIds[i]]=[d.X[i],d.Z[i],d.VAR[i]];
-  return {cars,walkers,at:performance.timeOrigin+performance.now(),street:n.streetClock().time,
+  return {cars,walkers,queueSeeds:n.streetStats.queueSeeds,queueTx:n.streetStats.queueTx,queueRx:n.streetStats.queueRx,at:performance.timeOrigin+performance.now(),street:n.streetClock().time,
     online:n.sharedStreets() && n.peers.size>0 && !n.stats.threw};
 });
 function compare(a,b,radius,p95Limit,maxLimit){
@@ -68,10 +68,10 @@ try{
     const [a,b]=await Promise.all([snapshot(A),snapshot(B)]);
     const skew=a.at-b.at, clockError=a.street-b.street-skew;
     const valid=a.online && b.online && Math.abs(clockError)<180 && Math.abs(skew)<180;
-    frames.push({valid,skew,clockError,elapsed:a.street-epoch,cars:compare(a.cars,b.cars,115,3,8),
+    frames.push({valid,skew,clockError,queueSeeds:a.queueSeeds+b.queueSeeds,queueTx:a.queueTx+b.queueTx,queueRx:a.queueRx+b.queueRx,elapsed:a.street-epoch,cars:compare(a.cars,b.cars,115,3,8),
       walkers:compare(a.walkers,b.walkers,60,1.5,Infinity)});
   }
-  const summary={scene,epoch,requestedDelay:delay,joined,count,valid:frames.filter(f=>f.valid).length,relay:h.relay.stats()};
+  const summary={scene,epoch,requestedDelay:delay,joined,count,queueSeeds:frames.at(-1).queueSeeds,queueTx:frames.at(-1).queueTx,queueRx:frames.at(-1).queueRx,valid:frames.filter(f=>f.valid).length,relay:h.relay.stats()};
   for(const kind of ['cars','walkers']){
     let seen=0,common=0,over3=0,passed=0;
     for(const f of frames){

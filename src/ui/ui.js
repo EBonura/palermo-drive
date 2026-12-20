@@ -375,7 +375,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
   st.mapPos = saved.mapPos === 'bottom' ? 'bottom' : 'top'; document.documentElement.classList.toggle('pd-map-low', st.mapPos === 'bottom');   // where the map capsule stands (src/ui.css, .pd-map-low)
   st.balloons = ['s', 'm', 'l'].includes(saved.balloons) ? saved.balloons : 'm'; dispatchEvent(new CustomEvent('pd-balloon', { detail: st.balloons }));   // the size of the speech balloons (src/streetlife/shouts.js)
   st.balloonAlpha = Number.isFinite(saved.balloonAlpha) ? clamp(saved.balloonAlpha, 0, 0.8) : 0; dispatchEvent(new CustomEvent('pd-balloon-alpha', { detail: st.balloonAlpha }));
-  st.timeStart = 'morning'; // every game opens in the morning (the owner, 5 Dec 2026: the Ura ri paittenza row is gone, the Ura slider sets the clock); src/environment/daynight.js reads it
+  st.timeStart = 'palermo'; // The Ura slider can still override this session's clock.
   st.timeSpeed = ['off', 'slow', 'normal', 'fast'].includes(saved.timeSpeed) ? saved.timeSpeed : (st.timeSpeed ?? 'normal');
   // handling: Arcade (the sphere physics of src/player/vehicle.js) is the only driving style (owner, 5 Dec 2026); a save that chose Classica drives Arcade too
   st.handling = 'sphere';
@@ -1527,7 +1527,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
   const NIGHT_HOUR = 22.5, DAY_HOUR = 12;   // where "skip to night / day" puts the clock (src/environment/daynight.js START_HOURS.night is 22.5)
   const jScreen = screens.missions, jCard = jScreen.querySelector('.pd-j'), jGrid = jScreen.querySelector('.pd-jgrid'), jList = jScreen.querySelector('.pd-jlist'), msAsk = jScreen.querySelector('.pd-msask');
   let jCat = null, jGoals = [], askFor = null, jDealt = false;
-  const nightNow = () => game.state === 'title' ? st.timeStart === 'night' : !!(game.time && game.time.isNight);   // from the title the game opens at the chosen start time
+  const nightNow = () => !!game.time?.isNight;
   function nearestQ(x, z) { let q = '', bd = Infinity; for (const c of QX) { const d = (c.x - x) * (c.x - x) + (c.z - z) * (c.z - z); if (d < bd) { bd = d; q = c.name; } } return q; }
   // the mission an "Amunì" starts: one not yet done if there is one, the nearest to the lapa
   function missionFor(goal) {

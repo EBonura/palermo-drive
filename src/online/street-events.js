@@ -1,3 +1,4 @@
+import {queueClock, QUEUE, QUEUE_CHECK} from './queue-clock.js';
 import {shareBreaks,replayBreak} from '../walls/street-impact.js';
 import { oneWayMs, streetNow, shareRail } from './street-clock.js';
 
@@ -7,7 +8,7 @@ import { oneWayMs, streetNow, shareRail } from './street-clock.js';
 const CAR=1, WALKER=2, STOLEN=3, VAN=4, SOLD=5, TIMING=6;
 // The relay already restricts timing records (low nibble 6) to 55 m.
 // Keep the model order stable. Old clients ignore unknown subtypes.
-const BREAK=0x46, FURNITURE=0x76, HORN=0x86;
+const BREAK=0x46, FURNITURE=0x76, HORN=0x86, SLAP=0xb6;
 const models=['cafe_chair','cafe_chair_b','cafe_table','cafe_table_b'];
 const turn=2*Math.PI;
 const EMPTY=new Uint8Array(0), MAX_AGE=350, MAX_PENDING=16;
@@ -18,7 +19,8 @@ const actor = (kind,id) => id+(kind===WALKER?1:kind>=VAN?2:0)*4294967296;
 export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn,handle=()=>0,now=()=>performance.now()}) {
   let enabled=false, announce=false, applying=false, last=0, tokens=5, advanced=-Infinity;
   const queue=[], packet=new Uint8Array(32), view=new DataView(packet.buffer);
-  const stats={driverTx:0,driverRx:0,queued:0, sent:0, batches:0, advanced:0, expired:0, limited:0, applied:0, ignored:0, timingTx:0, timingRx:0, lagChecks:0, lagMismatch:0, lagErrorMs:0, lagSevere:0, wreckRepairs:0, walkerRepairs:0, propTx:0, propRx:0, hornTx:0, hornRx:0};
+  const stats={driverTx:0,driverRx:0,queued:0, sent:0, batches:0, advanced:0, expired:0, limited:0, applied:0, ignored:0, timingTx:0, timingRx:0, lagChecks:0, lagMismatch:0, lagErrorMs:0, lagSevere:0, wreckRepairs:0, walkerRepairs:0, propTx:0, propRx:0, hornTx:0, hornRx:0,queueTx:0,queueRx:0,queueSeeds:0};
+  const clocks=queueClock(traffic,car,stats);
   function distance(t) {
     let best=Infinity;
     for(const p of others.values()) {
@@ -84,6 +86,9 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
     if(details.length>=MAX_PENDING)details.splice(details[0].type===HORN?1:0,1);
     const event={type,x,z,u,v,key,t};
     if(type===HORN)details.unshift(event);else details.push(event);
+  }
+  function reportSlap(x,z,fx,fz,key){
+    detail(SLAP,x,z,Math.round(fx*127),Math.round(fz*127),key);
   }
   function reportBreak(x,z,vx,vz,key){detail(BREAK,x,z,signed(vx),signed(vz),key);}
   function reportFurniture(x,z,dx,dz,model,c){
@@ -258,7 +263,41 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
     packet[i+7]=driver.bits | (Math.min(7,Math.floor((t-driver.since)/250))<<5);
     return packet.subarray(0,i+8);
   }
+  let nextQueue=0;
   function pack(t,early=false) {
+    const b=packPriorityAndPursuit(t,early);
+    // No queue wakeups. Never turn an idle check into an upload or
+    // replace an opt-in, gameplay event, driver or pursuit record.
+    const start=b?.length||0;
+    if(!enabled || !others.size || !traffic?.streetVehicles || announce || start>=32 ||
+       (early && !start) || t<nextQueue || !handle())return b;
+    nextQueue=t+750;
+    const authority=leader(t);
+    if(!authority)return b;
+    prune(t);
+    if(tokens<2)return b;
+    let end=start;
+    if(authority===handle())end=clocks.append(view,start,t);
+    else {
+      if(!start)return b;
+      // Only the next lowest handle requests a correction for a hold
+      // unknown to the leader. Use a spare slot, never a separate poll.
+      for(const p of others.values())if(p.handle!==authority && p.handle<handle() && p.shown &&
+        !p.away && t-p.lastRx<=(p.parked?16000:6000) && range2(p,car)<=55**2)return b;
+      for(const v of traffic.streetVehicles.values()){
+        if(!v.parkingHold || !v.inLane || v.driverOut || v.fly || v.dead ||
+           !(v.parkingHold.debt>250) || range2(v,car)>100**2 ||
+           t-(v.queueCheck??-Infinity)<6000)continue;
+        packet[end]=QUEUE_CHECK;view.setUint32(end+1,v.streetId,true);
+        view.setUint16(end+5,Math.round(v.sampleTime/10),true);
+        packet[end+7]=0;
+        v.queueCheck=t;end+=8;
+        break;
+      }
+    }
+    return end>start?packet.subarray(0,end):b;
+  }
+  function packPriorityAndPursuit(t,early=false) {
     const b=appendDriver(packPriority(t),t);
     // Pursuit samples may fill unused slots only on an already due pose.
     if(early || !enabled || !others.size || !traffic?.chasing?.() ||
@@ -318,6 +357,23 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
       for(let i=0;i<b.length;i+=8) {
         const k=b[i]&15, id=data.getUint32(i+1,true), key=actor(k,id);
         if(k===TIMING) {
+          if(b[i]===QUEUE_CHECK){
+            if(p.handle && others.get(p.handle)===p && !p.away && range2(p,car)<=55**2 && leader(t)===handle()){
+              const v=traffic?.streetVehicles?.get(id);
+              if(v?.inLane && range2(v,p)<=130**2){
+                const delta=v.sampleTime-data.getUint16(i+5,true)*10;
+                if(Math.abs(delta-655360*Math.round(delta/655360))>175)v.queueRequested=true;
+              }
+            }
+            continue;
+          }
+          if(b[i]===QUEUE){
+            if(p.handle && p.handle!==handle() && p.handle===leader(t) && others.get(p.handle)===p &&
+               !p.away && range2(p,car)<=55**2){
+              clocks.receive(data,i,p,streetNow(),Math.min(180,2*oneWayMs()));
+            }
+            continue;
+          }
           if(b[i]===0x66) {
             if(range2(p,car)<=55**2 && others.get(p.handle)===p &&
               traffic?.driverScenes?.receive(p,id,data.getUint16(i+5,true),b[i+7],handle()))stats.driverRx++;
@@ -327,13 +383,18 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
             traffic?.pursuits?.receive(p,t,data,i,Math.min(.18,2*oneWayMs()/1000));
             continue;
           }
-          if(b[i]===BREAK || b[i]===FURNITURE || b[i]===HORN){
+          if(b[i]===SLAP || b[i]===BREAK || b[i]===FURNITURE || b[i]===HORN){
             if(range2(p,car)>55**2)continue;
             const qx=data.getUint16(i+1,true)/16,qz=data.getUint16(i+3,true)/16;
             const x=qx+4096*Math.round((p.x-qx)/4096),z=qz+4096*Math.round((p.z-qz)/4096);
             if((x-p.x)**2+(z-p.z)**2>16**2)continue;
             const u=data.getInt8(i+5),v=data.getInt8(i+6),model=b[i+7];
-            if(b[i]===HORN){
+            if(b[i]===SLAP){
+              if((x-p.x)**2+(z-p.z)**2>8**2 || t-(p.lastPropSlap??-Infinity)<150)continue;
+              if(props?.applyStreetSlap?.(x,z,u/127,v/127,model)){
+                p.lastPropSlap=t;stats.propRx++;
+              }
+            }else if(b[i]===HORN){
               if(v || model || t-(p.lastStreetHorn??-Infinity)<800)continue;
               p.lastStreetHorn=t;
               onHorn?.({x,z,th:u*turn/256});stats.hornRx++;
@@ -392,9 +453,10 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
   return {
     get enabled(){return enabled;}, stats, pack, receive, horn, observe,
     enable(value){
-      driver=null; traffic?.driverScenes?.reset(); enabled=announce=!!value;
+      nextQueue=0;driver=null; traffic?.driverScenes?.reset(); enabled=announce=!!value;
       shareRail(enabled?others:null); traffic?.pursuits?.clear();
       shareBreaks(enabled?reportBreak:null);
+      props?.registerStreetSlap?.(enabled?reportSlap:null);
       props?.registerStreetImpact?.(enabled?reportFurniture:null);
       details.length=queue.length=fallen.length=moved.length=0;
       snapshotAt=Infinity; lastPulse=lastHorn=advanced=-Infinity; tokens=5; nextCorrection=0; repairDue=false;
@@ -405,8 +467,8 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
       if(t-advanced<1000)return false;
       if(driver && driver.last===-Infinity && driverDue(t)) {prune(t);if(tokens>=1)return true;}
       // Broken scenery rides normal states. Wake a stationary sender for
-      // a horn or a final settled furniture pose, never every dragging step.
-      if(detailsReady(t) && details.some(f=>f.type===HORN || (f.type===FURNITURE && t-f.t>=300))){
+      // a slap, horn or final settled furniture pose, never every dragging step.
+      if(detailsReady(t) && details.some(f=>f.type===HORN || f.type===SLAP || (f.type===FURNITURE && t-f.t>=300))){
         prune(t);if(tokens>=1)return true;
       }
       if(!queue.length)return repairDue && t>=nextCorrection && distance(t)<=55**2;
@@ -422,7 +484,8 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
       let actors=0, sentDetails=0;
       for(let i=0;i<b.length;i+=8){
         if((b[i]&15)!==TIMING){actors++;continue;}
-        if(b[i]===BREAK || b[i]===FURNITURE){stats.propTx++;sentDetails++;}
+        if(b[i]===QUEUE)clocks.sent(b,i,t);
+        if(b[i]===SLAP || b[i]===BREAK || b[i]===FURNITURE){stats.propTx++;sentDetails++;}
         if(b[i]===HORN){stats.hornTx++;sentDetails++;}
         if(b[i]===0x66 && driver){
           stats.driverTx++;driver.last=t;

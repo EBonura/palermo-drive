@@ -215,6 +215,9 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
         if(x>=p.minX&&x<=p.maxX&&z>=p.minZ&&z<=p.maxZ)paths.push(p);
       }
     }
+    // Network fetch order is not a right of way. Even under budget,
+    // admission must see earlier departures in the same order.
+    paths.sort((a,b)=>a.id-b.id || a.start-b.start);
     joinFragments(paths,heads);
     // A red light just beyond the seam can stop the tail of its queue
     // on this fragment. Include the next green in both fragments' clocks.
@@ -246,6 +249,87 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     if(arrived&&busStop)busStop(v,now+pos.dwell-7000);
   }
 
+  // Reconstruct a missed departure from the same loaded timetable. Only
+  // ordinary cars can rejoin. Validate the complete scheduled ID, including
+  // loop slot, before reserving a place in the next admission pass. Never
+  // infer a route from a peer position or keep a streamed tile alive.
+  const arrivals=new Map();
+  function seedQueue(id,low,rate,now,age,peer){
+    if(!entryGap || active.has(id) || away.has(id) || arrivals.size>=12 ||
+       !(rate>=0 && rate<=1.25) || !Number.isFinite(low+now+age))return false;
+    for(const p of paths){
+      if(p.kind<0 || p.kind>=4 || !(p.gap>0))continue;
+      const t=low+655360*Math.ceil((p.start-low)/655360)+age*rate;
+      if(t<p.start || t>=p.end)continue;
+      const k=Math.floor((now+p.phase-t+200)/p.gap);
+      // Bounded search even on tightly spaced routes. Account for signal
+      // delays as well as the most recent minute of physical queueing.
+      const tail=k-Math.min(48,Math.ceil((60000+(p.crossingLights?.length||0)*7500)/p.gap));
+      for(let j=k;j>=tail;j--){
+        if(mix(Math.imul(p.id,0x9e3779b1)+(p.slots?j%p.slots:j))!==id)continue;
+        pose(G,p,t,scratch);
+        if(!((scratch.x-peer.x)**2+(scratch.z-peer.z)**2<=125**2))return false;
+        arrivals.set(id,{p,t,rate,now});
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // A timing record cannot change a route, a driver or a collision.
+  // Translate its clock across tile seams, including a loop wrap.
+  function alignQueue(v,low,rate,now,age,peer){
+    let p=v.path;
+    if(!p || !v.inLane || !Number.isFinite(v.sampleTime) || v.driverOut || v.fly || v.dead ||
+       v.down || v.pinT>0 || v.stranded || v.grinder || p.kind<0 || p.kind>=4)return false;
+    const period=p.slots*p.gap;
+    const t=low+655360*Math.round((v.sampleTime-low)/655360)+age*rate;
+    let delta=t-v.sampleTime;
+    if(period)delta-=period*Math.round(delta/period);
+    if(!Number.isFinite(delta) || Math.abs(delta)>32000 || !(rate>=0 && rate<=1.25))return false;
+    if(Math.abs(delta)<90){
+      if(v.parkingHold){v.parkingHold.until=0;v.parkingHold.sharedUntil=now+7000;}
+      return true;
+    }
+    let sample=v.sampleTime+delta;
+    for(let i=0;i<6 && (sample<p.start || sample>=p.end);i++){
+      const prev=sample<p.start,next=prev?p.prev:p.next;
+      if(!next || next.legs[0].e.dead)return false;
+      sample+=prev?next.end-p.start:next.start-p.end;
+      p=next;
+    }
+    if(sample<p.start || sample>=p.end)return false;
+    pose(G,p,sample,scratch);
+    if(!((scratch.x-peer.x)**2+(scratch.z-peer.z)**2<125**2))return false;
+    // Re-admit only out of sight at both ends and after testing the
+    // actual berth. Never blink a visible car across another driver.
+    if(Math.abs(delta)*v.freeSpeed>1800 && visible && !visible(v) && !visible(scratch) &&
+       entryGap && !entryGap(v.streetId,p.kind,scratch)){
+      v.swerve=scratch.berth||0;v.steerSlope=0;
+      v.parkingGap=0;v.lag=0;
+      v.parkingHold={since:now,speed:rate*scratch.v,sharedUntil:now+7000};
+      place(v,p,scratch,sample,v.parkingHold.speed,0,now);
+      return true;
+    }
+    // Don't manufacture a new jam behind a delayed vehicle that is
+    // already past a blockage or interrupt a car stopped for a local hazard.
+    if(!v.parkingHold)return false;
+    if(!rate && delta<0){
+      // The leader is stopped behind us. Do not back up into our own
+      // queue. Discard any earlier acceleration hint instead.
+      v.parkingHold.until=0;
+      v.parkingHold.sharedUntil=now+7000;
+      return false;
+    }
+    const h=v.parkingHold;
+    h.sharedUntil=now+7000;
+    h.anchor=v.sampleTime+delta;
+    h.rate=rate;
+    h.at=now;
+    h.until=now+2200;
+    return true;
+  }
+
   // A physically blocked lane cannot repay the normal 1.25 m of time
   // debt while the obstruction remains. Keep that departure on its own
   // fragment clock. Its place in the fleet and its id remain reserved.
@@ -257,12 +341,12 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       return false;
     }
     // Remain on the absolute clock until the braking envelope is reached.
-    const speed=v.freeSpeed, gap=v.parkingGap;
+    const speed=v.freeSpeed, gap=v.parkingGap??Infinity;
     if (!v.driverOut && !v.parkingHold && (!speed || gap>speed*speed/12+.1*speed)) return false;
     const state=v.parkingHold ??= {since:now,speed:v.v};
     const dist=(v.x-x)**2+(v.z-z)**2;
     if (v.route[0].dead || dist>215**2 ||
-        (!v.driverOut && dist>45**2 && now-state.since>3000 && visible && !visible(v))) {
+        (!v.driverOut && dist>45**2 && !(state.sharedUntil>now) && now-state.since>3000 && visible && !visible(v))) {
       retire(id,now+Math.min(24000,p.end-v.sampleTime));
       v.finishing=false;
       return false;
@@ -280,7 +364,15 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       // Repay a short yielding delay gradually. A parked obstruction,
       // red light or a dwell always takes priority over catching up.
       const extra=gap===Infinity ? Math.min(speed*.22,Math.max(0,state.debt||0)*speed*.003) : 0;
-      const advance=dt*Math.min(speed+extra,state.speed+4*dt);
+      let target=speed+extra;
+      if(state.until>now){
+        // A visible departure only catches up by driving. A red light,
+        // parked car, player or pedestrian always wins over the hint.
+        const error=state.anchor+((now-state.at)*state.rate)-v.sampleTime;
+        const desired=speed*Math.max(.72,state.rate+error*.0015);
+        target=Math.min(speed*1.22,Math.max(0,desired,state.speed-9*dt));
+      }
+      const advance=dt*Math.min(target,state.speed+4*dt);
       const step=gap<1e-7 ? 0 : Math.min(gap,advance,dt*Math.sqrt(12*gap));
       pace=dt>0 ? step/(dt*speed) : 0;
       v.parkingGap=gap-step;
@@ -290,6 +382,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     // A queue that straddles two loaded tiles keeps its departure and
     // accumulated delay when the leader finally moves on.
     if (t>=p.end && p.next && !p.next.legs[0].e.dead) {
+      if(state.until>now)state.anchor+=p.next.start-p.end;
       t=p.next.start+t-p.end;
       p=p.next;
     }
@@ -348,6 +441,22 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     }
     const count=paths.length;
     let matches=0;
+    // Skip the scheduled duplicate below. A new car still has to fit
+    // inside both the local density budget and the existing collision grid.
+    if(arrivals.size)for(const [id,a] of arrivals){
+      const p=a.p,t=a.t+(now-a.now)*a.rate;
+      if(active.has(id) || away.has(id) || now-a.now>1200 || now<a.now ||
+         t>=p.end || p.legs[0].e.dead || !paths.includes(p)){
+        arrivals.delete(id);
+        continue;
+      }
+      const c=pool[matches] ||= {pose:{}};
+      pose(G,p,t,c.pose);
+      const r=(c.pose.x-focusX)**2+(c.pose.z-focusZ)**2;
+      if(r>155**2){arrivals.delete(id);continue;}
+      c.id=id;c.held=false;c.p=p;c.t=t;c.priority=r;
+      list[matches++]=c;
+    }
     for(let i=0;i<count;i++){
       const p=paths[i],clock=now+p.phase;
       let k=Math.floor((clock-p.start)/p.gap);
@@ -372,27 +481,34 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
         pose(G,p,t,pos);
         if((pos.x-x)**2+(pos.z-z)**2>215*215)continue;
         const id=mix(Math.imul(p.id,0x9e3779b1)+(p.slots?k%p.slots:k));
-        if(away.size && away.has(id))continue;
+        if((away.size && away.has(id)) || (arrivals.size && arrivals.has(id)))continue;
         c.id=id;c.held=held;c.p=p;c.t=t;c.priority=p.kind<0?0:(pos.x-focusX)**2+(pos.z-focusZ)**2;
         list[matches++]=c;
       }
     }
     if(matches!==list.length)list.length=matches;
     if(matches+used>limit)list.sort(compare);
+    let heldLeft=used;
     for(const c of list){
       let v=active.get(c.id);
       if(v&&!v.dead&&(v.fly||v.down||v.pinT>0||v.stranded)){v.inLane=true;continue;}
       if(v?.inLane && !v.dead){
+        heldLeft--;
         const h=v.parkingHold;
         if(h && v.path===c.p){
           h.debt=c.t-v.sampleTime;
-          if(!c.held && v.parkingGap===Infinity && h.debt>=0 && h.debt<12 && v.v>=c.pose.v*.97) {
-            v.parkingHold=null;v.lag=h.debt;v.pace=1;
+          if(!c.held && v.parkingGap===Infinity && Math.abs(h.debt)<12 && v.v>=c.pose.v*.97) {
+            v.parkingHold=null;v.lag=Math.max(0,h.debt);v.pace=1;
           }
         }
         continue;
       }
-      if(used>=limit)break;
+      if(used>=limit){
+        // The remaining list may still contain held departures which
+        // need their debt updated, even if no new cars can be admitted.
+        if(heldLeft>0)continue;
+        break;
+      }
       if(v&&!v.dead&&v.path===c.p&&c.p.kind<4&&(v.lag||v.pace<1||v.syncUntil>now)){
         // Local reactions have finite travel debt even if a client joins
         // late. Taper at fragment ends to avoid jumps across tile seams.
@@ -409,12 +525,25 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       let pos=c.pose;
       if(v?.lag){pose(G,c.p,Math.max(c.p.start,c.t-v.lag),scratch);pos=scratch;}
       if(!v||v.dead){
-        if(entryGap && !admit(c,now))continue;
-        if(entryGap)pos=entry.pos;
+        const a=arrivals.size && arrivals.get(c.id);
+        if(a){
+          if(entryGap(c.id,c.p.kind,pos)>0)continue;
+          waiting.delete(c.id);
+          arrivals.delete(c.id);
+        }else if(entryGap && !admit(c,now))continue;
+        if(entryGap && !a)pos=entry.pos;
         v=spawn(c.id,c.p.kind,pos.e);
         v.streetId=c.id;
         if(entryGap && pos.berth)v.swerve=pos.berth;
         active.set(c.id,v);
+        if(a){
+          const speed=pos.v*a.rate;
+          v.parkingHold={since:now,speed,sharedUntil:now+7000};
+          v.parkingGap=0;
+          place(v,c.p,pos,c.t,speed,dt,now);
+          used++;
+          continue;
+        }
         if(entryGap && entry.delayed){
           // Start from rest and let normal braking govern the departure.
           v.parkingHold={since:now,speed:0};
@@ -497,5 +626,5 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     v.h=Math.atan2(scratch.dx-scratch.dz*slope,scratch.dz+scratch.dx*slope);
     return true;
   }
-  return {update,active,grinder,retire,alignDriver,rewind,taken(id,ms){retire(id,ms+60000);}};
+  return {update,active,grinder,retire,alignDriver,alignQueue,seedQueue,rewind,taken(id,ms){retire(id,ms+60000);}};
 }

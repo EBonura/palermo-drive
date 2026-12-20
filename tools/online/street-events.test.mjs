@@ -346,3 +346,33 @@ test('late arrivals receive a single snapshot, coalescing nearby peers and exclu
   lane.observe(peer,7450);
   assert.equal(lane.pack(9500),null);
 });
+
+test('one nearby prop slap rides a state, handles negative coordinates and cannot echo',()=>{
+  let slap;
+  const calls=[];
+  const props={
+    registerStreetSlap(fn){slap=fn;},
+    applyStreetSlap(...args){calls.push(args);slap(...args);return true;},
+  };
+  const car={x:-4100,z:8200}, p={...car,shown:true,lastRx:0};
+  const events=streetEvents({props,car,others:new Map([[1,p]]),active:()=>true,now:()=>0});
+  events.enable(true);
+  events.sent(events.pack(0),0,false);
+  slap(-4099.25,8199.5,-1,0,245);
+  assert.ok(events.due(0));
+  const b=events.pack(0,true);
+  assert.equal(b.length,8);
+  assert.equal(b[0],0xb6);
+  events.sent(b,0,true);
+  events.receive(p,b,0);
+  events.receive(p,b,25);
+  assert.deepEqual(calls,[[-4099.25,8199.5,-1,0,245]]);
+  assert.equal(events.pack(50),null);
+  p.x+=56;
+  events.receive(p,b,200);
+  slap(-4099.25,8199.5,-1,0,245);
+  assert.equal(events.pack(201),null);
+  assert.equal(calls.length,1);
+  events.enable(false);
+  assert.equal(slap,null);
+});

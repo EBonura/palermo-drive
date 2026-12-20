@@ -7,6 +7,7 @@
 // its pointer by position, so a thumb can slide from one pad to its neighbour without lifting.
 // The stick writes two independent axes on car. The pads write into the same `keys` map as the keyboard. Camera, back on the road, swap vehicle and fullscreen are in the in-game
 // side menu (src/ui/ui.js), not on the screen. ?touch forces the touch UI on a desktop browser (for testing).
+import { create as createStick } from './vendor/nipplejs.js';
 import { T, onLang } from '../core/lang.js';   // one language at a time (src/core/lang.js)
 import { setupSwipeFull } from './swipe-full.js';   // an iPhone tab: one swipe up and the browser's bar goes
 const params = typeof location === 'object' ? new URLSearchParams(location.search) : new URLSearchParams();
@@ -42,11 +43,11 @@ function el(tag, cls, html, attrs) {
   return e;
 }
 
-// Flatten the first few millimetres for straight driving. Reserve the outer
-// edge for full lock so that the finger needn't hit the exact end of travel.
-function stickAxis(value) {
-  const d = Math.min(1, (Math.abs(value) - .13) / .82);
-  return d <= 0 ? 0 : Math.sign(value) * d * (.66 + .34 * d);
+// NippleJS gives us a unit vector. Keep small steering corrections gradual
+// and let a walker push straight ahead without a few degrees of thumb drift.
+function stickAxis(value, dead, steering) {
+  const t = Math.min(1, (Math.abs(value) - dead) / (.98 - dead));
+  return t <= 0 ? 0 : Math.sign(value) * (steering ? t * (.5 + .5 * t) : t);
 }
 
 export function setupMobile({ keys, car }) {
@@ -116,22 +117,45 @@ export function setupMobile({ keys, car }) {
   // pointerId -> key currently under that finger (null while it is over nothing)
   const fingers = new Map();
   const applied = {};
-  let joystick = false, stickId = null, cx = 0, cy = 0, travel = 0;
+  let joystick = false, stickId = null, control = null;
   car.touchSteer = car.touchForward = 0;
-  function moveStick(e) {
-    const x = (e.clientX - cx) / travel;
-    const y = car.onFoot ? (cy - e.clientY) / travel : 0;
-    const scale = 1 / Math.max(1, Math.hypot(x, y));
-    const wasMoving = !!car.touchForward;
-    car.touchSteer = stickAxis(x * scale);
-    car.touchForward = stickAxis(y * scale);
-    thumb.style.transform = `translate3d(${x * scale * travel}px,${-y * scale * travel}px,0)`;
-    if (wasMoving !== !!car.touchForward && fingers.size) sync();
+  function grabStick(e) {
+    // Grab the thumb anywhere on its surface without instantly steering.
+    // Tapping the outer ring still gives an immediate turn or step.
+    const r = stick.getBoundingClientRect();
+    if (!r.width) return;
+    const cx = r.left + r.width/2, cy = r.top + r.height/2;
+    const travel = r.width*.36;
+    // Blend the origin back to the centre between thumb and rim so a tap
+    // just outside the thumb cannot suddenly give a third of full lock.
+    const ox = e.clientX-cx, oy = e.clientY-cy;
+    const grip = Math.max(0, Math.min(1, 2 - 2*Math.hypot(ox,oy)/travel));
+    const walking = !!car.onFoot;
+    stickId = e.pointerId;
+    if (e.isTrusted) stick.setPointerCapture(stickId);
+    // Create during window capture so the zone gets this same pointerdown.
+    // NippleJS tracks only this finger. The other hand still owns the pads.
+    control = createStick({
+      zone: stick, dataOnly: true, mode: 'static', size: 2*travel, lockX: !walking,
+      position: { x:cx+scrollX+ox*grip, y:cy+scrollY+oy*grip }
+    });
+    control.on('move', ({data:{vector:{x,y}}}) => {
+      const wasMoving = !!car.touchForward;
+      car.touchSteer = stickAxis(x, walking ? .07 + .10*Math.abs(y) : .06, !walking);
+      car.touchForward = walking ? stickAxis(y, .07 + .10*Math.abs(x), false) : 0;
+      thumb.style.transform = `translate3d(${x*travel}px,${-y*travel}px,0)`;
+      if (wasMoving !== !!car.touchForward && fingers.size) sync();
+    });
+    stick.classList.add('on');
   }
   function releaseStick() {
     if (stickId === null) return;
     const id = stickId;
     stickId = null;
+    // Detach document handlers even on a pause, orientation change or loss
+    // of capture where the joystick never receives a normal pointerup.
+    control.destroy();
+    control = null;
     car.touchSteer = car.touchForward = 0;
     stick.classList.remove('on');
     thumb.style.transform = '';
@@ -167,17 +191,7 @@ export function setupMobile({ keys, car }) {
     if (joystick && e.target === stick) {
       e.preventDefault();
       if (stickId !== null || e.button > 0) return;
-      // Read the hit area once. A drag past the edge keeps steering, and
-      // never activates another pad, even if it crosses the whole screen.
-      const r = stick.getBoundingClientRect();
-      if (!r.width) return;
-      cx = r.left + r.width * .5;
-      cy = r.top + r.height * .5;
-      travel = r.width * .30;
-      stickId = e.pointerId;
-      if (e.isTrusted) stick.setPointerCapture(stickId);
-      stick.classList.add('on');
-      moveStick(e);
+      grabStick(e);
       return;
     }
     const t = e.target.closest && e.target.closest('.pad');
@@ -187,7 +201,6 @@ export function setupMobile({ keys, car }) {
     sync();
   }
   function onMove(e) {
-    if (e.pointerId === stickId) { e.preventDefault(); moveStick(e); return; }
     if (!fingers.has(e.pointerId)) return;
     e.preventDefault();
     const k = padAt(e.clientX, e.clientY);

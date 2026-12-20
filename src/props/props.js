@@ -1,6 +1,7 @@
 import { CAR_LAUNCH, liftCar, throwCar, spinCar } from '../core/impact.js';
 import { FOOD_VANS } from '../spisa/food-vans.js';
 import { FOOD_DOORS } from '../spisa/food-doors.js';
+import { streetSlap } from './street-slap.js';
 import { streetImpact, startSweep, sweepDebris } from '../walls/street-impact.js';
 import { MANCI_SITES } from '../events/friend-places.js';
 import { openGates } from '../walls/gate-openings.js';
@@ -1926,6 +1927,7 @@ function makePhysics(env) {
     // fly from the current pose
     if (c.st === 0) { c.q = new THREE.Quaternion().setFromAxisAngle(up, c.rot0); c.px = c.x0; c.py = c.y0 + sp.hc * c.s; c.pz = c.z0; }
     startSweep(c,c.px,c.pz);
+    if (pc.remote) c.spent = true;  // Only the striking player sends secondary impacts.
     Object.assign(c, { st: 'fly', vx: -nx * vo + pc.vx * 0.25 + (Math.random() - 0.5) * sd, vz: -nz * vo + pc.vz * 0.25 + (Math.random() - 0.5) * sd, vy: clamp(2.6 + vc * 0.32, 3, 9) * (o.up || 1), settle: 0 });
     const k = clamp(vc * 0.35, 1, 5) * (o.spin || 1);
     c.w = new THREE.Vector3((Math.random() - 0.5) * k * 1.6 + nz * k * 0.8, (Math.random() - 0.5) * k * 1.2, (Math.random() - 0.5) * k * 1.6 - nx * k * 0.8);
@@ -1939,7 +1941,7 @@ function makePhysics(env) {
     // even when several cafe tables or bins are struck in one step.
     const loss = vc * Math.min(sp.ghost ? .18 : 1, mv*(1+e)/(1+mv));
     pc.vx += nx * loss; pc.vz += nz * loss; pc.vf = pc.vx * Math.sin(pc.th) + pc.vz * Math.cos(pc.th);
-    if (simT - lastShout > 1.2) { lastShout = simT; try { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: c.x, y: c.py || c.y0 + 1, z: c.z, follow: () => c.dead ? null : { x: c.x, y: c.py || c.y0 + 1, z: c.z } } })); } catch (err) { /* no events */ } }
+    if (!pc.remote && simT - lastShout > 1.2) { lastShout = simT; try { dispatchEvent(new CustomEvent('pd-shout', { detail: { x: c.x, y: c.py || c.y0 + 1, z: c.z, follow: () => c.dead ? null : { x: c.x, y: c.py || c.y0 + 1, z: c.z } } })); } catch (err) { /* no events */ } }
   }
   // A loose piece that is not a tile prop (a market stall's frame, canopy and crates, src/streetlife/markets.js): p = { im, i, x0, y0, z0, rot0, s, sp: { m, he, hc, ghost } }, an instance of any
   // InstancedMesh. Thrown like a yeeted object (same speeds and spin, o scales them), it lands and lies where it falls: it is never put back, and nothing hits it again.
@@ -2140,7 +2142,7 @@ function makePhysics(env) {
         if (c.st === 0 && Math.hypot(vc, 0.55 * Math.sqrt(Math.max(0, pc.vx * pc.vx + pc.vz * pc.vz - vc * vc))) >= sp.thr) {   // effective speed: the glancing part counts too
           snd('rustle'); c.st = 'gone'; gDel(c); goneHedge.add(hedgeKey(c)); poseInstance(c);
           spawnLeaves(c, -nx, -nz, 30, 1); spawnLeaves(c, -nx, -nz, 7, 2.6); slow(pc, nx, nz, 0.12); stats.hedges = (stats.hedges || 0) + 1;
-          try { dispatchEvent(new CustomEvent('pd-fence', { detail: { x: c.x, z: c.z, kind: 'hedge' } })); } catch (err) { /* no events */ }
+          if (!pc.remote) try { dispatchEvent(new CustomEvent('pd-fence', { detail: { x: c.x, z: c.z, kind: 'hedge' } })); } catch (err) { /* no events */ }
           return;
         }
         break;
@@ -2518,7 +2520,8 @@ function makePhysics(env) {
       }
     }
   }
-  return { cafe, registerSigns, collidePlayer, stepLoose, sweep, watchParking, clearVehicles, collideFoot, debugFootNear, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel, solidWithin, fixedWithin };
+  const slaps = streetSlap({grid, cellIJ, scaleR:SCALE_R, hit, cafe, impact:streetImpact});
+  return { slaps, cafe, registerSigns, collidePlayer, stepLoose, sweep, watchParking, clearVehicles, collideFoot, debugFootNear, flush, stats, add, remove, count: () => nColl, grid, occlude, throwPiece, lump, nearModel, solidWithin, fixedWithin };
 }
 
 // ------------------------------------------------------------------ district tables (zones come from src/city/districts.js zoneAt)
@@ -6085,6 +6088,7 @@ export function buildProps(ctx) {
   };
   if (location.search.includes('debug')) window.__fadeFreeze = FREEZE;
   const api = { beginFrame, pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, clearVehicles: phys.clearVehicles, fixedWithin: phys.fixedWithin, solidWithin: phys.solidWithin, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/streetlife/markets.js
+  Object.assign(api,phys.slaps);
   api.grid = phys.grid;
   api.avoidCafe = phys.cafe.avoidCafe;
   api.registerStreetImpact = phys.cafe.registerStreetImpact;

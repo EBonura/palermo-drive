@@ -624,7 +624,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     return v;
   },react,(v,arrivalMs)=>dispatchEvent(new CustomEvent('pd-bus-stop',{
     detail:{x:v.x,z:v.z,h:v.h,t:v.dwell,streetId:v.streetId,arrivalMs}
-  })),v=>inView(v.x,baseY(v),v.z,v.ty.L*.6+2),(id,kind,pos)=>{
+  })),v=>v.ty?inView(v.x,baseY(v),v.z,v.ty.L*.6+2):inView(v.x,groundY(v.x,v.z),v.z,7),(id,kind,pos)=>{
     const p=entryProbe;
     p.h=Math.atan2(pos.dx,pos.dz);
     p.route[0]=pos.e;p.ty=TYPES[sharedModel(id,kind)];
@@ -2189,7 +2189,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const ty = TYPES[model === 'carrozzaTour' ? 'carrozza' : model];
       return { model, length: ty?.L, width: ty?.W, line: (model === 'bus' || model === 'busOld') ? ROWS[0] : undefined, geometry: MODELS[model], material: MAT, extras };
     },
-    streetVehicles: lanes.active, alignDriver: lanes.alignDriver,
+    streetVehicles: lanes.active, alignQueue:lanes.alignQueue, seedQueue:lanes.seedQueue, alignDriver: lanes.alignDriver,
     restoreWreck(id,x,z,ttl,sx,sz){
       const v=lanes.active.get(id);
       if(!sharing||!v||v.dead||v.down||v.grinder||

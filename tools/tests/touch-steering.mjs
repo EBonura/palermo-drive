@@ -40,8 +40,32 @@ try {
     assert.deepEqual(await state(),neutral);
     await touch('End');
     const stick=await point('.p-stick',1),gas=await point('.p-gas',2);
-    const travel=await page.$eval('.p-stick',e=>e.getBoundingClientRect().width*.3);
+    const travel=await page.$eval('.p-stick',e=>e.getBoundingClientRect().width*.36);
     const tilt=(x,y)=>({...stick,x:stick.x+x*travel,y:stick.y-y*travel});
+    // A grip off-centre starts neutral. Vertical finger drift has no
+    // effect on a vehicle. Sample the full ramp and both directions.
+    await touch('Start',tilt(.3,.25),gas);
+    assert.deepEqual(await state(),{x:0,y:0,k:['KeyW']});
+    let last=0;
+    for(const dx of [.1,.2,.35,.5,.7,.85,1]) {
+      await touch('Move',tilt(.3+dx,.25),gas);
+      const q=await state();
+      assert.ok(q.x>last && q.x<=1 && q.y===0);
+      assert.deepEqual(q.k,['KeyW']);
+      if(dx<=.2)assert.ok(q.x<.1);
+      last=q.x;
+      await touch('Move',tilt(.3+dx,1.2),gas);
+      assert.ok(Math.abs((await state()).x-last)<.001);
+      await touch('Move',tilt(.3-dx,1.2),gas);
+      assert.ok(Math.abs((await state()).x+last)<.001);
+    }
+    assert.equal(last,1);
+    await touch('End');
+    // Releasing the stick must remove document-level move interception.
+    assert.ok(await page.evaluate(()=>document.dispatchEvent(new PointerEvent('pointermove',{cancelable:true,bubbles:true}))));
+    await touch('Start',tilt(.51,0));
+    assert.deepEqual(await state(),neutral);
+    await touch('End');
     await touch('Start',tilt(.05,.04));
     assert.deepEqual(await state(),neutral);
     await touch('Move',tilt(.6,.65));
@@ -70,6 +94,12 @@ try {
     await page.evaluate(()=>{car.onFoot=true;document.documentElement.classList.add('pd-foot');});
     assert.ok(await page.evaluate(()=>document.querySelector('.tp-punch').getBoundingClientRect().bottom<=document.querySelector('.p-stick').getBoundingClientRect().top));
     const run=await point('.p-run',2);
+    await touch('Start',stick);
+    await touch('Move',tilt(.12,1.15));
+    assert.deepEqual(await state(),{x:0,y:1,k:[]});
+    await touch('Move',tilt(-1.15,-.12));
+    assert.deepEqual(await state(),{x:-1,y:0,k:[]});
+    await touch('End');
     await touch('Start',tilt(-.8,.8),run);
     const walk=await state();
     assert.ok(walk.x<-.5 && walk.y>.5);
@@ -88,6 +118,11 @@ try {
       assert.deepEqual(await state(),neutral);
       await touch('End');
     }
+    await touch('Start',tilt(-1,0),run);
+    await page.evaluate(()=>mobile.setJoystick(false));
+    await touch('Move',tilt(1,0),run);
+    assert.deepEqual(await state(),neutral);
+    await touch('End');
     assert.deepEqual(errors,[]);
     console.log(width,height,'touch steering, run, brake, descent, cancellation and release passed');
     await page.close();

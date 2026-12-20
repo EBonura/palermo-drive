@@ -1,0 +1,111 @@
+// Exercise the real client packet builder with a fixed pose trace. An idle
+// check is not a pose and must never become one just because a road is full.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { streetEvents } from '../../src/online/street-events.js';
+import { createUplink } from '../../src/online/uplink.js';
+import { stateFrame, infoFrame, packInfo, partsFrame, rosterFrame, MAX_FRAME, MAX_PARTS } from '../../src/online/wire.js';
+
+const QUEUE = 0x96;
+function client(handle, peers, rolling = false) {
+  const cars = new Map();
+  for (let i = 0; i < 64; i++) {
+    const streetId = 0xf0000000 + i;
+    const v = rolling && i % 2 ? 7 : 0;
+    cars.set(streetId, {
+      streetId, inLane: true, x: (i % 8) * 4, z: (i >> 3) * 5,
+      path: {kind: 1, start: 0, end: 200000, id: 42},
+      sampleTime: 12000, v, freeSpeed: 8, parkingHold: {speed: v, debt: 1200},
+    });
+  }
+  const traffic = {streetVehicles: cars};
+  const others = new Map(peers.filter(p => p.handle !== handle).map(p => [p.handle, p]));
+  const car = {x: 0, z: 0, th: 0, v: rolling ? 6 : 0};
+  let time = 0;
+  const wire = streetEvents({traffic, car, others, handle: () => handle, active: () => true, now: () => time});
+  wire.enable(true);
+  wire.sent(wire.pack(0), 0, false); // opt in before the measured minute
+  return {
+    traffic, wire, car,
+    at(t) { time = t; for (const p of peers) p.lastRx = t; },
+  };
+}
+function nearby(n) {
+  return Array.from({length: n}, (_, i) => ({handle: i+1, shown: true, x: i, z: 0, lastRx: 0}));
+}
+
+for (const rolling of [false, true]) {
+  test('one minute of queue corrections with 32 ' + (rolling ? 'moving' : 'parked') + ' peers', t => {
+    const peers = nearby(32);
+    const clients = peers.map(p => client(p.handle, peers, rolling));
+    let states = 0, batches = 0, extraBytes = 0;
+    for (const c of clients) {
+      for (let ms = 100; ms <= 60000; ms += 100) {
+        c.at(ms);
+        assert.equal(c.wire.due(ms), false, 'queue requested a wakeup');
+        // online.js checks for urgent repairs at 4 s even when the ordinary
+        // parked interval is 10 s. Only the latter has an upload to spare.
+        const early = !rolling && ms % 10000 !== 0;
+        if (early && ms % 10000 !== 4000 && ms % 10000 !== 8000) continue;
+        const data = c.wire.pack(ms, early);
+        if (early) {
+          assert.ok(!data?.length, 'a sleeping player sent a queue-only state');
+          continue;
+        }
+        const pose = {...c.car, t: ms};
+        const packet = stateFrame(pose, data);
+        states++;
+        if (!data?.length) continue;
+        assert.ok(c === clients[0], 'only the nearby leader sends queue clocks');
+        for (let i = 0; i < data.length; i += 8) assert.equal(data[i], QUEUE);
+        extraBytes += packet.length - stateFrame(pose).length;
+        batches++;
+        c.wire.sent(data, ms, false);
+      }
+    }
+    t.diagnostic(JSON.stringify({states, batches, extraBytes}));
+    assert.equal(states, 32 * (rolling ? 600 : 6));
+    assert.ok(batches > 0 && batches <= (rolling ? 80 : 6));
+    assert.ok(extraBytes <= batches * 32);
+  });
+}
+
+test('queues stay silent without a nearby active peer', () => {
+  for (const p of [null, {x:55.1}, {away:true}, {shown:false}, {lastRx:-10000}]) {
+    const peers = nearby(p ? 2 : 1);
+    if (p) Object.assign(peers[1], p);
+    const c = client(1, peers, true);
+    assert.ok(!c.wire.pack(1000, false)?.length);
+  }
+});
+
+test('a full queue never takes a slot from an impact during a pile-up', () => {
+  const c = client(1, nearby(2), true);
+  for (let ms = 100; ms <= 60000; ms += 100) {
+    c.at(ms);
+    for (let id = 1; id <= 60; id++) c.traffic.onStreetEvent(id, 'hit', 9, 2, 4, 0, 0);
+    const data = c.wire.pack(ms);
+    if (!data?.length) continue;
+    assert.equal(data.length, 32);
+    for (let i = 0; i < data.length; i += 8) assert.equal(data[i] & 15, 1);
+    c.wire.sent(data, ms, false);
+  }
+  assert.ok(c.wire.stats.batches >= 240 && c.wire.stats.batches <= 245);
+});
+
+test('a full queue shares a packet with the usual vehicle switch and roster refresh', () => {
+  const c = client(1, nearby(2), true);
+  const sent = [];
+  const link = createUplink({canSend: () => true, send: b => sent.push(b.slice())},
+    {tx: 0, txBytes: 0, combined: 0});
+  const data = c.wire.pack(1000);
+  assert.equal(data.length, 32);
+  link.begin();
+  link.send(infoFrame(packInfo(1, 2, '1234567890123456')));
+  link.send(partsFrame(Array(MAX_PARTS).fill(1)));
+  link.send(stateFrame({...c.car, t: 1000}, data));
+  link.send(rosterFrame(true));
+  link.end();
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0].length <= MAX_FRAME);
+});

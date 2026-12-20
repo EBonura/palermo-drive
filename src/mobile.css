@@ -45,7 +45,7 @@ html.touch .tc {
 .tc-steer .p-right { left: calc(var(--edge-l) + var(--pad) * 1.05); }
 
 /* The thumb sits in the middle of the same footprint as the two arrows.
-   Only the thumb moves. Its 40% diameter leaves 30% of the base for travel. */
+   Only the thumb moves. The invisible sides keep the original pad hit area. */
 .tc .p-stick, .tc.joystick .tc-steer .pad { display: none; }
 .tc.joystick .p-stick {
   position: absolute; display: grid; place-items: center; pointer-events: auto;
@@ -54,11 +54,14 @@ html.touch .tc {
   color: rgba(255,255,255,.84); background: rgba(17,8,13,.27);
   box-shadow: inset 0 0 0 2px rgba(255,255,255,.42), 0 2px 8px rgba(0,0,0,.14);
 }
+.tc.joystick .p-stick::before {
+  content: ''; position: absolute; inset: 0 -31%; border-radius: 22px;
+}
 .p-stick > * { position: absolute; pointer-events: none; }
 .tc .p-stick svg { stroke-width: 4; }
 html:not(.pd-foot) .p-stick .stick-vertical { display: none; }
 .stick-thumb {
-  width: 40%; aspect-ratio: 1; border-radius: 50%; background: rgba(255,255,255,.58);
+  width: 36%; aspect-ratio: 1; border-radius: 50%; background: rgba(255,255,255,.58);
   box-shadow: inset 0 0 0 2px rgba(255,255,255,.9), 0 2px 6px rgba(0,0,0,.28);
   transition: transform .11s ease-out;
 }

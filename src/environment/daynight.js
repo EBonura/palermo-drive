@@ -11,9 +11,10 @@
 // hands over to a pink-lilac twilight gradient, stars and a moon), fog, hemisphere light, exposure, the sky-gradient environment
 // map (re-baked only while its colours move), the sea shader, street lamps (halo points + ground pools, no real lights), lit
 // windows (a uniform read by the facade shader in buildings.js), the player's headlights and tail lamps, a clock above the street in the map capsule.
-// Settings (game.settings.timeStart 'morning'|'afternoon'|'sunset'|'night', timeSpeed 'off'|'slow'|'normal'|'fast') come from the
+// Settings (game.settings.timeStart 'palermo'|'morning'|'afternoon'|'sunset'|'night', timeSpeed 'off'|'slow'|'normal'|'fast') come from the
 // Options screen; ?time=HH (also 19.5) freezes the clock for screenshots, ?timespeed=MINUTES_PER_DAY lets it run again.
 // The weather (src/environment/weather.js, stepped from here with the hour shown) bends the palette after it is blended: weatherPalette below.
+import { palermoHour } from './palermo-time.js';
 import * as THREE from 'three';
 import { uploadCanvasRegion } from '../render/canvas-region.js';
 import { D, groundY, proj, freeCanvas } from '../core/core.js';
@@ -34,7 +35,7 @@ const DEG = Math.PI / 180;
 
 export const START_HOURS = { morning: 7, afternoon: 16.5, sunset: 18.5, night: 22.5 };
 export const DAY_MINUTES = { off: 0, slow: 96, normal: 48, fast: 16 }; // real minutes per game day
-const DEFAULT_START = 'morning', DEFAULT_SPEED = 'normal';
+const DEFAULT_START = 'palermo', DEFAULT_SPEED = 'normal';
 
 // ------------------------------------------------------------------------------------------------ sun and moon
 // Palermo (38.1 N), declination +5 degrees (spring/early autumn): sunrise 6:15, sunset 18:45, 60 degrees at noon.
@@ -398,12 +399,13 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   // ---- the clock
   const qTime = params.get('time'), qSpeed = params.get('timespeed');
   const forced = qTime !== null && qTime !== '' && Number.isFinite(+qTime);
-  let startKey = START_HOURS[st.timeStart] !== undefined ? st.timeStart : DEFAULT_START;
+  const startKey = Number.isFinite(START_HOURS[st.timeStart]) ? st.timeStart : DEFAULT_START;
   st.timeStart = startKey; if (!(st.timeSpeed in DAY_MINUTES)) st.timeSpeed = DEFAULT_SPEED;
-  let hour = forced ? ((+qTime % 24) + 24) % 24 : START_HOURS[startKey];
+  let hour = forced ? ((+qTime % 24) + 24) % 24 : START_HOURS[startKey] ?? palermoHour();
+  let awaitingEntry = game.state !== 'play';
   let vis = hour; // the hour the lighting shows: eases to `hour` after a jump so the sky sweeps instead of popping
   let jump = null; // { from, delta, t }
-  let seenStart = st.timeStart, seenState = game.state;
+  let seenStart = st.timeStart;
   const minutesPerDay = () => (forced && qSpeed === null ? 0 : qSpeed !== null && Number.isFinite(+qSpeed) ? +qSpeed : DAY_MINUTES[st.timeSpeed] ?? 24);
   const time = game.time = Object.assign(game.time || {}, { hour, isNight: false, night: 0, dusk: 0, day: 1, sunUp: true, speed: 0 }); // keep the object main.js created: modules may hold it already
 
@@ -414,7 +416,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     lastEvent = -1;
   }
 
-  addEventListener('pd-time-hour', e => { if (!forced && Number.isFinite(+e.detail)) jumpTo(+e.detail); }); // the Options time slider (src/ui/ui.js)
+  addEventListener('pd-time-hour', e => { if (!forced && Number.isFinite(+e.detail)) { awaitingEntry = false; jumpTo(+e.detail); } }); // the Options time slider (src/ui/ui.js)
   addEventListener('pd-time-set', () => { if (!forced && START_HOURS[st.timeStart] !== undefined) { seenStart = st.timeStart; jumpTo(START_HOURS[st.timeStart]); } });
 
   // ---- the weather (src/environment/weather.js): WX is this frame's mix of states. Its colours are daylight colours: each is scaled to the brightness the hour gives
@@ -966,8 +968,12 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     realNow += dt;
     // -- settings and state changes
     if (!forced && st.timeStart !== seenStart) { seenStart = st.timeStart; if (START_HOURS[seenStart] !== undefined) jumpTo(START_HOURS[seenStart]); }
-    if (game.state === 'play' && seenState === 'title' && !forced && !firstFrame) { const h = START_HOURS[st.timeStart]; if (h !== undefined && Math.abs(((hour - h + 36) % 24) - 12) > 0.05) jumpTo(h); }
-    seenState = game.state;
+    if (game.state === 'play' && awaitingEntry && !forced) {
+      awaitingEntry = false;
+      hour = vis = START_HOURS[st.timeStart] ?? palermoHour();
+      jump = null;
+      lastEvent = -1;
+    }
     // -- advance (the game clock only runs while playing: pause and the title screen freeze it)
     const mpd = minutesPerDay();
     time.speed = mpd > 0 ? 24 / (mpd * 60) : 0;

@@ -1,0 +1,107 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {laneSchedule,mix} from '../../src/traffic/lane-schedule.js';
+import {streetEvents} from '../../src/online/street-events.js';
+import {streetNow} from '../../src/online/street-clock.js';
+import {QUEUE} from '../../src/online/queue-clock.js';
+
+const start=Math.floor(streetNow()/20000)*20000-mix(7)%20000;
+const peer={x:55,z:0,shown:true,handle:1,lastRx:1000};
+const own={...peer,handle:2};
+function road(visible=()=>true,entry=()=>0,gap=20000){
+  const tiles=new Map([0,1].map(a=>[a,{done:true,x0:a*100,z0:0,
+    edges:[{a,b:a+1,len:100,dx:1,dz:0,w:6}],
+    src:{data:{sharedLanes:[-7,0,gap,20000/gap,a*1000,0,1000]}}
+  }]));
+  return laneSchedule({NX:[0,100,200],NZ:[0,0,0],version:1,tiles},
+    (id,k,e)=>({id,route:[e],age:0}),null,null,visible,entry);
+}
+function client(s,a,b){
+  const events=streetEvents({traffic:{streetVehicles:s.active,alignQueue:s.alignQueue,seedQueue:s.seedQueue},
+    car:a,others:new Map([[b.handle,b]]),active:()=>true,handle:()=>a.handle,now:()=>1000});
+  events.enable(true);
+  events.sent(events.pack(0),0,false);
+  return events;
+}
+function packet(s){
+  const e=client(s,peer,own);
+  const data=e.pack(1000).slice();
+  assert.equal(data[0],QUEUE);
+  assert.equal(data.length,8);
+  e.sent(data,1000,false);
+  assert.equal(e.stats.queueTx,1);
+  return data;
+}
+const only=s=>s.active.values().next().value;
+test('a missed stopped departure crosses a tile seam on admission, never through an occupied slot',()=>{
+  const a=road();
+  a.update(55,0,start+8500,1);
+  const leader=only(a);
+  leader.v=0;leader.parkingHold={since:start+8500,speed:0};
+  const b=packet(a);
+  assert.equal(new DataView(b.buffer).getUint32(1,true),leader.streetId);
+  let busy=true;
+  const follower=road(()=>true,()=>busy?5:0);
+  follower.update(55,0,start+11800,0);
+  assert.equal(follower.seedQueue(leader.streetId,8500,0,start+11800,0,peer),true);
+  follower.update(55,0,start+11900,1);
+  assert.equal(follower.active.size,0);
+  busy=false;
+  follower.update(55,0,start+12000,1);
+  assert.equal(follower.active.size,1);
+  const v=only(follower);
+  assert.equal(v.streetId,leader.streetId);
+  assert.equal(v.x,leader.x);
+  assert.equal(v.v,0);
+  follower.taken(v.streetId,start+12000);
+  assert.equal(follower.seedQueue(v.streetId,8500,0,start+12100,0,peer),false);
+});
+test('the follower uses the full ID and only accepts the elected, nearby sender',()=>{
+  const a=road(), b=road(()=>false);
+  a.update(55,0,start+2000,1);b.update(55,0,start+8800,1);
+  only(a).parkingHold={speed:0};only(a).v=0;
+  const data=packet(a),receiver=client(b,own,peer);
+  const wrong=data.slice();wrong[3]^=1;
+  receiver.receive(peer,wrong,1000);
+  receiver.receive({...peer},data,1000);
+  receiver.receive(peer,Uint8Array.from(data,(n,i)=>i===7?255:n),1000);
+  assert.equal(only(b).x,88);
+  receiver.receive(peer,data,1000);
+  assert.equal(only(b).x,20);
+  assert.equal(receiver.stats.queueRx,1);
+  assert.equal(only(b).v,0);
+});
+test('a rolling correction obeys local braking, skips occupied berths and never reverses in sight',()=>{
+  for(const visible of [true,false]){
+    const b=road(()=>visible,()=>busy?1:0);
+    let busy=false;
+    b.update(55,0,start+5300,1);
+    const v=only(b);
+    v.parkingHold={speed:8,since:start+5300};
+    busy=true;
+    v.parkingGap=.65;
+    assert.ok(b.alignQueue(v,7300,1,start+5300,0,peer));
+    assert.equal(v.x,53);
+    for(let t=5320;t<=6200;t+=20){
+      const x=v.x;
+      b.update(55,0,start+t,1);
+      assert.ok(v.x>=x && v.x<=53.651);
+    }
+    assert.equal(v.v,0);
+    v.driverOut=true;
+    assert.equal(b.alignQueue(v,7900,1,start+6200,0,peer),false);
+  }
+});
+test('at capacity, a held car can still return to the clock behind a higher-priority departure',()=>{
+  // Two departures 100 m apart. The free slot is closer to the camera
+  // on the second update but already reserved by the physically held car.
+  const b=road(undefined,undefined,10000);
+  b.update(55,0,start+3000,1,30,0);
+  const v=only(b);
+  v.parkingHold={speed:10,since:start+3000};v.parkingGap=Infinity;
+  assert.equal(v.x,30);
+  b.update(55,0,start+3020,1,130,0);
+  assert.equal(b.active.size,1);
+  assert.equal(only(b),v);
+  assert.equal(v.parkingHold,null);
+});
