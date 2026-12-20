@@ -146,6 +146,20 @@ const T = {   // [italiano, english]
   tape: ['Cassetta', 'Tape'],
 };
 
+// A venue has its own rotation so visiting it never advances the player's queue.
+export function stationPicker(tracks) {
+  let bag = [], last = -1;
+  return function pick() {
+    if (!bag.length) {
+      bag = tracks.map((_, i) => i);
+      for (let i = bag.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [bag[i], bag[j]] = [bag[j], bag[i]]; }
+      if (bag.length > 1 && bag[bag.length - 1] === last) [bag[0], bag[bag.length - 1]] = [bag[bag.length - 1], bag[0]];
+    }
+    last = bag.pop();
+    return tracks[last];
+  };
+}
+
 let instance = null;
 export const getRadio = () => instance;   // the radio if it exists, without making one (src/stadium/stadium.js)
 
@@ -180,7 +194,7 @@ export function createRadio({ game, stations = STATIONS } = {}) {
   let ambient = 1;   // duckAmbient(k): the city's own voices (the knife-grinder's loudspeaker, src/audio/city-audio.js) turn the radio down a little; apart from outer so a pub's song does not undo it
   let still = 1;   // hush(k): at a memorial (src/landmarks/albero-falcone.js) the radio and the cassette fall silent, k 0 .. 1 silent
   let outer = 1;   // duckFor(k): other music nearby (a pub's song, src/streetlife/pubs.js) turns the radio down without touching the player's volume
-  let bag = [], last = -1, upcoming = null;
+  let pick = stationPicker(tracks), upcoming = null;
   let mem = null;   // a pause or a hand-over to a pub song: { track } on slots[cur] (its element keeps the position); resuming goes on there. Only next, or a track that ends, moves on
   let tape = null, tapeOnly = false;   // playTape(): the tape on air (null when a station track is); tapeOnly: the radio is off in the saved setting and is on for this tape alone
   let pend = false; // something asked to play while a pub song or the stadium had the line: starts when it is released
@@ -221,17 +235,6 @@ export function createRadio({ game, stations = STATIONS } = {}) {
     } else {
       for (const s of slots) s.el.volume = clamp(s.level * m, 0, 1);
     }
-  }
-
-  // ---- shuffle: a bag of every track, never the same one twice in a row ----
-  function pick() {
-    if (!bag.length) {
-      bag = tracks.map((_, i) => i);
-      for (let i = bag.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [bag[i], bag[j]] = [bag[j], bag[i]]; }
-      if (bag.length > 1 && bag[bag.length - 1] === last) [bag[0], bag[bag.length - 1]] = [bag[bag.length - 1], bag[0]];
-    }
-    last = bag.pop();
-    return tracks[last];
   }
 
   // ---- loading: the current track, and the next one in its last PRELOAD seconds ----
@@ -325,7 +328,7 @@ export function createRadio({ game, stations = STATIONS } = {}) {
   function setStation(id) {
     const st = id ? stations.find(x => x.id === id) : stations[(stations.indexOf(station) + 1) % stations.length];
     if (!st || st === station) return;
-    station = st; tracks = st.tracks; bag = []; last = -1; upcoming = null; mem = null; failures = 0;
+    station = st; tracks = st.tracks; pick = stationPicker(tracks); upcoming = null; mem = null; failures = 0;
     persist({ radioStation: st.id });
     const idle = slots[cur ^ 1]; if (!idle.playing) release(idle);   // a track of the old station loading for later
     if (!started || taken) { pend = !!taken; sync(); return; }
@@ -475,12 +478,12 @@ export function createRadio({ game, stations = STATIONS } = {}) {
     // theme 'metal' is the dark red look, 'match' rosanero and black (La partita). lock: true also stops the next-track key (M) while it lasts; retext({ label, title, artist }) changes the lines live.
     // analyser (an AnalyserNode that is only read) or else level (a function returning 0..1) drives the bars in the top bar while the line is borrowed. While it is borrowed the radio itself is paused,
     // fully silent (not ducked) and on the same track, and next / play in the bar do nothing to it; release() resumes it where it was.
-    takeover({ label = '', title = '', artist = '', theme = 'metal', lock = false, analyser: an = null, level = null } = {}) {
+    takeover({ label = '', title = '', artist = '', stationId = '', theme = 'metal', lock = false, analyser: an = null, level = null } = {}) {
       const was = !!taken;
       taken = { lock, theme, analyser: an && an.getByteFrequencyData ? an : null, level: typeof level === 'function' ? level : null, buf: null };
       if (taken.analyser) taken.buf = new Uint8Array(taken.analyser.frequencyBinCount);
       if (!was && started && enabled) hold(0.4);   // the radio goes quiet, not just lower, and stays on its track
-      setView({ mode: 'on', label, title, sub: artist, artist: theme === 'match' ? '' : artist, theme, loading: false, link: '' });   // the match card's line is the commentary, not an artist
+      setView({ mode: 'on', station: stationId, label, title, sub: artist, artist: theme === 'match' ? '' : artist, theme, loading: false, link: '' });   // the match card's line is the commentary, not an artist
     },
     retext({ label, title, artist } = {}) {
       if (!taken) return;

@@ -213,7 +213,7 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
       car.footFwd = -curve(ay) || Number(b(12)) - Number(b(13));
       if (B) game.interior.leave();
       else if (LT) game.interior.slap();
-      else if (A) game.interior.buy();
+      else if (A) game.interior.interact();
       return;
     }
     if (c === 'spisa') {

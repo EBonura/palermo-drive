@@ -684,6 +684,8 @@ export function createKrustRoom(spec, drunk, sfx) {
     get knockedOut() { return fight && fight.t >= fight.end; },
     get atExit() { return Math.abs(me.x) < .92 && me.z > 3.96; },
     get ejected() { return !!victim; },
+    // The WC is centred on the back wall. Keep the adjacent stalls out of range.
+    get atBathroom() { return Math.abs(me.x) < .83 && me.z < -3.25; },
     get atBar() {
       return me.x > -0.46 && me.z < 0.78 && me.z > -1.97;
     },

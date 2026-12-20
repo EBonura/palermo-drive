@@ -9,7 +9,7 @@ import { glassSeconds, SECONDS_PER_GLASS } from './drink-clock.js';
 // the street's traffic, impact or streaming grids.
 export function createInteriors({ game, car, keys, mobile, renderer, missions, drunk, wallet, sfx }) {
   let room = null, venue, near = false, armed = true, transition = 0;
-  let feedback = '', until = 0, lastMeter = '';
+  let feedback = '', until = 0, usedBathroom = false, lastMeter = '';
   const root = document.documentElement, coarse = matchMedia('(pointer:coarse)');
   const css = document.createElement('style');
   css.textContent = `
@@ -93,6 +93,7 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
     car.vx = car.vz = car.vf = 0;
     car.footStick = car.footFwd = 0;
     until = 0;
+    usedBathroom = false;
   }
   // A forced reset (teleport, pass-out, pause) invalidates any pending import.
   const cover = () => {
@@ -156,6 +157,15 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
   function slap() {
     if (room && !transition) room.slap();
   }
+  // The same contextual action serves touch, keyboard and pad in every room.
+  function interact() {
+    if (!room || transition || room.ejected) return;
+    if (!room.atBathroom) return buy();
+    if (usedBathroom) return;
+    game.spisa.recoverLife();
+    usedBathroom = true;
+    sfx('treat');
+  }
   function buy() {
     if (transition || !room?.atBar || !open() || room.ejected || !drunk.visible || drunk.cool > 0 || drunk.spot?.id !== 'pub:krust') return;
     const before = drunk.units;
@@ -167,7 +177,7 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
   window.addEventListener('pd-pass-out', outside);
   window.addEventListener('pd-drunk-reset', outside);
   exit.onclick = leave;
-  order.onclick = buy;
+  order.onclick = interact;
   window.addEventListener('keydown', (e) => {
     if (!room || e.metaKey || e.altKey || e.ctrlKey || e.target?.matches?.('input,textarea,[contenteditable=true]')) return;
     if (/^(Arrow(Up|Down|Left|Right)|Key[WASD]|Shift(Left|Right))$/.test(e.code)) return;
@@ -175,7 +185,7 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
     e.stopImmediatePropagation();
     if (e.repeat) return;
     if (e.code === 'Escape') leave();
-    else if (e.code === 'Enter' || e.code === 'KeyB') buy();
+    else if (e.code === 'Enter' || e.code === 'KeyB') interact();
     else if (e.code === 'KeyF' || e.code === 'KeyH') slap();
   }, true);
   function update(dt, elapsed) {
@@ -205,17 +215,29 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
     } else if (room.atExit) leave();
     if (shout.hidden === room.ejected) shout.hidden = !room.ejected;
     if (exit.hidden !== room.ejected) exit.hidden = room.ejected;
+    const wc = !room.ejected && room.atBathroom;
+    if (!wc) usedBathroom = false;
     const serve = !room.ejected && room.atBar && drunk.visible && drunk.spot?.id === 'pub:krust';
-    if (service.hidden === serve) service.hidden = !serve;
-    if (order.disabled !== (drunk.cool > 0)) order.disabled = drunk.cool > 0;
+    if (service.hidden === (serve || wc)) service.hidden = !(serve || wc);
+    const disabled = wc ? usedBathroom : drunk.cool > 0;
+    if (order.disabled !== disabled) order.disabled = disabled;
+    if (wc) {
+      const {current, max} = game.spisa.life();
+      write(label, '♥ ' + current + '/' + max);
+      const key = hints ? (pad ? 'A · ' : '↵ · ') : '';
+      write(order, usedBathroom ? T('Saluti ô màssimu!', 'Full health!') :
+        key + T('Va caca u scuru', 'Use the toilet'));
+      return true;
+    }
     write(label, performance.now() < until ? feedback : '€ ' + wallet.cash.toFixed(2).replace('.', ','));
     write(exit, (hints ? (pad ? 'B · ' : 'Esc · ') : '') + T('Nesci', 'Exit'));
     if (serve) write(order, (hints ? (pad ? 'A · ' : '↵ · ') : '') + T('Vivi', 'Drink') + ' · ' +
       (drunk.price ? '€ ' + drunk.price : T('Gratis', 'Free')));
     return true;
   }
-  return { update, outside, leave, buy, slap,
+  return { update, outside, leave, interact, slap,
     get near() { return near; },
+    get atBathroom() { return !!room?.atBathroom && !room.ejected; },
     get retaliationHits() { return room?.hits || 0; },
     get active() { return !!room; },
     get atBar() { return !!room?.atBar && open(); },

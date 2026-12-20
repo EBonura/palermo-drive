@@ -12,6 +12,11 @@ export function createSpisa({wallet, consumed, drunk, car, maxLife = () => 40, n
     return { current: Math.max(Math.ceil(max/2), max-injury), max };
   };
   function knockout() { injury = Math.floor(maxLife()/2); save(); }
+  function recoverLife() {
+    if (!injury) return;
+    injury = 0;
+    save();
+  }
   function restore(id) {
     return Math.min(injury, id==='triplo' ? injury : 2*(ITEMS[id]?.panza || 0));
   }
@@ -123,7 +128,7 @@ export function createSpisa({wallet, consumed, drunk, car, maxLife = () => 40, n
     if (out) blackout();
     return true;
   }
-  return {life,knockout,restore,count,stock:()=>recent.filter(id=>count(id)>0),buy,take,glasses,drink,use,status,startFight,
+  return {life,knockout,recoverLife,restore,count,stock:()=>recent.filter(id=>count(id)>0),buy,take,glasses,drink,use,status,startFight,
     abbu:()=>slow>now()?3:0,clearAbbu,
     update(){car.spisaSlow=slow>now();if(loan) expire(now());}};
 }

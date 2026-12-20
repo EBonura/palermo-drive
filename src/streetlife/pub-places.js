@@ -7,7 +7,7 @@
 //   front      key of the facade drawn by src/streetlife/pub-fronts.js
 //   open       [from, to] game hours with people outside and the shutter up (to < from wraps over midnight)
 //   crowd      { mix, night, day, r }  spawnCrowd() mix and head counts (night = open hours, day = the rest of the day), r = radius in metres
-//   music      id of a file in assets/music played near the door (Krust only)
+//   station    radio station played near the door (Krust only)
 //   errand     the night-only event: window [from, to] game hours, what is lost, how many, lines
 //
 // No fabricated facts: names, addresses and sign texts come from docs/pubs.md; the lines are the game's own jokes. The one exception is marked real: false
@@ -42,7 +42,7 @@ export const PUBS = [
     lat: 38.1243791, lon: 13.3528857, src: 'OpenStreetMap node 5410425438 (amenity=bar, name=Krust); street number from the venue pages',
     front: 'krust', open: [19, 3],
     crowd: { mix: { metal: 0.7, night: 0.3 }, props: 'beer', night: 10, day: 4, r: 3.4 },
-    music: 'terrorage', musicInfo: { label: 'KRUST', title: 'DIY Violence', artist: 'Terrorage' },
+    station: 'lamiera',
     errand: {
       item: 'moretti', n: 8, window: [18, 6], who: 'Vincenzo', pay: 1.6, bonus: 7,
       call: [['Ao! M’arrubbaru i casci ri Moretti! Ajùtami!', 'Hey! Someone stole my Moretti crates! Help me!'], ['Fèrmati! Ci vo a birra, a serata è longa!', 'Stop! We need beer, the night is long!'], ['Lapista! I casci ri Moretti sunnu scumparsi!', 'Driver! The Moretti crates are gone!']],

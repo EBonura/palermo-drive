@@ -1,5 +1,5 @@
 // The pubs of the night life: a drawn front on the real facade (src/streetlife/pub-fronts.js), a crowd of fitting people in front (pedestrians.spawnCrowd), the
-// song of the house where there is one (Krust plays Terrorage), and the night errand each pub asks (src/events/event-pubs.js). Owned by the missions work.
+// house station where there is one (Krust plays Radio Lamiera), and the night errand each pub asks (src/events/event-pubs.js). Owned by the missions work.
 // Everything is built or spawned only when the lapa is near and goes away again when it is not; nothing is loaded for a venue that is far.
 //   venue: { def (src/streetlife/pub-places.js), route (src/streetlife/pub-routes.js), door {x,z}, n {x,z}, slot (the event slot), front, crowd [ids], caller id }
 // createPubs(X, { game }) -> { venues, slots, update(dt, idle) -> accepted slot | null, start(slot), updateEvent(dt), stop(), cheer(venue), music }
@@ -14,7 +14,7 @@ import { PUB_ROUTES } from './pub-routes.js';
 import { inNightHours as inHours } from '../core/night-hours.js';
 import { buildFrontIter } from './pub-fronts.js';
 import { createErrand } from '../events/event-pubs.js';
-import { createRadio } from '../audio/radio.js';
+import { createRadio, stationPicker, STATIONS } from '../audio/radio.js';
 import { createNotes } from './pub-notes.js';
 import { onAudioRecover } from '../audio/audio-recover.js';
 
@@ -29,14 +29,29 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // One <audio> element routed through a gain and a stereo pan, created when the lapa gets within LOAD m and released again beyond DROP m. The level follows the
 // distance to the door (full inside NEAR, silent beyond FAR: a few metres from the door, gone by about 28 m) and fades; the car radio is ducked by the same amount
 // (radio.duckFor) and its card is borrowed while the song is audible (radio.takeover / release, themed 'metal', the bars follow an analyser tapped before the gain).
-function createMusic(def, door, game, car, camera) {
-  const NEAR = 5, FAR = 28, LOAD = 90, DROP = 170, url = MUSIC_URL(def.music), info = def.musicInfo || { label: def.name, title: def.name, artist: '' };
+function createMusic(station, door, game, car, camera) {
+  const NEAR = 5, FAR = 28, LOAD = 90, DROP = 170;
+  const pick = stationPicker(station.tracks);
+  let track = null, failures = 0;
+  function advance() {
+    track = pick();
+    wantPlay = false;
+    el.src = MUSIC_URL(track.id);
+    if (taken) radio()?.retext({ title: track.title, artist: track.by });
+  }
   let el = null, ctx = null, gain = null, pan = null, ana = null, lvl = 0, wantPlay = false, taken = false;
   const radio = () => { try { return createRadio({ game }); } catch (e) { return null; } };
   const mv = () => Number.isFinite(game?.settings?.musicVolume) ? game.settings.musicVolume : 0.5;
   function open() {
     if (el) return;
-    el = new Audio(); el.preload = 'auto'; el.loop = true; el.setAttribute('playsinline', ''); if (musicCross) el.crossOrigin = 'anonymous'; el.src = url;
+    el = new Audio(); el.preload = 'auto'; el.setAttribute('playsinline', ''); if (musicCross) el.crossOrigin = 'anonymous'; failures = 0;
+    el.onplaying = () => { failures = 0; };
+    el.onended = advance;
+    el.onerror = () => {
+      if (++failures < station.tracks.length) advance();
+      else { wantPlay = false; borrow(false); duck(0); }
+    };
+    advance();
     try {
       ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
       const src = ctx.createMediaElementSource(el); gain = ctx.createGain(); gain.gain.value = 0;
@@ -46,6 +61,7 @@ function createMusic(def, door, game, car, camera) {
   }
   function close() {
     if (!el) return;
+    el.onended = el.onerror = el.onplaying = null;
     el.pause(); el.removeAttribute('src'); el.load(); el = null; gain = null; pan = null; ana = null; wantPlay = false; lvl = 0; duck(0); borrow(false);
   }
   function duck(k) {   // k: 0 (ours is silent) .. 1 (ours is full): the radio goes down to 12 % of its own volume (src/audio/radio.js duckFor)
@@ -54,24 +70,26 @@ function createMusic(def, door, game, car, camera) {
   function borrow(on) {   // the radio card goes "possessed" while the song is audible (radio.takeover / release), one call per change
     if (on === taken) return; taken = on;
     const r = radio(); if (!r) return;
-    if (on) r.takeover?.({ label: info.label, title: info.title, artist: info.artist, theme: 'metal', analyser: ana, level: () => lvl }); else r.release?.();
+    if (on) r.takeover?.({ label: station.name, stationId: station.id, title: track.title, artist: track.by, theme: 'metal', analyser: ana, level: () => lvl }); else r.release?.();
   }
   function tick(dt) {
     const d = Math.hypot(car.x - door.x, car.z - door.z);
     if (d > DROP) { close(); return; }
     if (d < LOAD) open();
-    if (!el) return;
+    if (!el || failures >= station.tracks.length) return;
     const playing = game.state === 'play', t = d <= NEAR ? 1 : d >= FAR ? 0 : (1 - (d - NEAR) / (FAR - NEAR)) ** 2;
     const goal = t * (playing ? 1 : 0.25) * (document.hidden ? 0 : 1);
     lvl += (goal - lvl) * Math.min(1, dt * 1.6);
     if (lvl < 0.004 && goal === 0) lvl = 0;
-    if (lvl > 0.01 && !wantPlay) { wantPlay = true; ctx?.resume?.().catch?.(() => {}); const p = el.play(); if (p && p.catch) p.catch(() => { wantPlay = false; }); }   // refused before the first tap: tried again next tick
+    if (lvl > 0.01 && !wantPlay) { wantPlay = true; ctx?.resume?.().catch?.(() => {}); const p = el.play(); if (p && p.catch) p.catch(() => { if (el && el.paused) wantPlay = false; }); }   // refused before the first tap: tried again next tick
     else if (lvl === 0 && wantPlay) { wantPlay = false; el.pause(); }
     const v = lvl * mv() * 0.9;
     if (gain) { gain.gain.setTargetAtTime(v, ctx.currentTime, 0.08); if (pan) pan.pan.value = clamp(Math.sin(Math.atan2(door.x - camera.position.x, door.z - camera.position.z) - camYaw(camera)) * 0.55, -0.6, 0.6); }   // door to the right of the view: sound to the right
     else el.volume = clamp(v, 0, 1);
-    duck(lvl);
-    borrow(taken ? lvl > 0.03 : lvl > 0.08);
+    // Keep the current song audible while Lamiera buffers or awaits a gesture.
+    const ready = !el.paused && el.readyState >= 2;
+    duck(ready ? lvl : 0);
+    borrow(taken ? lvl > 0.03 : ready && lvl > 0.08);
   }
   const fwd = new THREE.Vector3();
   function camYaw(cam) { cam.getWorldDirection(fwd); return Math.atan2(fwd.x, fwd.z); }
@@ -241,7 +259,10 @@ export function createPubs(X, { game }) {
   function cheer(v) { for (const id of v.crowd) pedestrians.setBounce(id, true); v.cheerT = 12; }
   function clear() { for (const v of venues) { dropCaller(v); dropCrowd(v); if (v.slot.marker) { X.dropMarker(v.slot.marker); v.slot.marker = null; } } }
   // the music of the houses that have one: made on first use, they load their file only when the lapa is close
-  for (const v of venues) if (v.def.music) v.music = createMusic(v.def, v.door, game, car, X.camera);
+  for (const v of venues) {
+    const station = STATIONS.find(s => s.id === v.def.station);
+    if (station?.tracks.length) v.music = createMusic(station, v.door, game, car, X.camera);
+  }
   const api = { get building() { return cur; }, venues, slots: venues.map(v => v.slot), update, start, updateEvent: dt => errand.update(dt), stop, clear, cheer, errand, arm: () => { armed = true; }, disarm: () => { armed = false; } };
   X.pubs = api;
   return api;

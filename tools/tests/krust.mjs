@@ -232,9 +232,29 @@ try {
   await press(0);
   assert.equal(await cash(), second - 2);
   await p.evaluate(() => (gp.axes[1] = -1));
-  await pause(2100);
+  await p.waitForFunction(()=>game.interiors.atBathroom,{timeout:6000});
   await p.evaluate(() => (gp.axes[1] = 0));
+  const atWC = await cash();
+  await p.evaluate(()=>game.spisa.knockout());
+  await p.waitForFunction(()=>document.querySelector('.room-ui .order').textContent.includes('Va caca u scuru'));
+  await pause(150);
   await shot('rear');
+  assert.ok(await p.evaluate(()=>game.spisa.life().current<game.spisa.life().max));
+  await press(0);
+  await p.waitForFunction(()=>game.spisa.life().current===game.spisa.life().max && document.querySelector('.room-ui .order').disabled);
+  assert.equal(await cash(),atWC);
+  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('palermoDrive.garage.v1')).spisa.injury),0);
+  await shot('healed');
+  for (const action of [()=>p.tap('.room-ui .order'), ()=>p.keyboard.press('Enter')]) {
+    await p.evaluate(()=>gp.axes[1]=1);
+    await p.waitForFunction(()=>!game.interiors.atBathroom,{timeout:3000});
+    await p.evaluate(()=>{game.spisa.knockout();gp.axes[1]=-1});
+    await p.waitForFunction(()=>game.interiors.atBathroom && !document.querySelector('.room-ui .order').disabled,{timeout:3000});
+    await p.evaluate(()=>gp.axes[1]=0);
+    await action();
+    await p.waitForFunction(()=>game.spisa.life().current===game.spisa.life().max,{timeout:2000});
+    assert.equal(await cash(), atWC);
+  }
   assert.ok(await p.evaluate(() => !game.interiors.atBar));
   await press(1);
   assert.ok(await p.evaluate(() => !game.interiors.active));
@@ -281,7 +301,7 @@ try {
   await pause(400);
   assert.ok(await p.evaluate(() => !game.interiors.near && document.querySelector('.room-ui').hidden));
   assert.deepEqual(errors, []);
-  console.log('Krust entry, walking, drink, return and re-entry passed');
+  console.log('Krust entry, walking, drink, WC (pad, touch and keyboard), return and re-entry passed');
 } finally {
   await browser.close();
   server?.server.close();
