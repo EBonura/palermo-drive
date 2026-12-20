@@ -1,5 +1,27 @@
 # Palermo Drive · Street playtest
 
+## Morning handover · 20 December, London
+
+[Open staging](https://stg.palermo-drive.it/) · 8aac8329 · Published at 08:36 GMT and verified against app.dea11e28e0.js. Production is unchanged.
+
+| What to try | Verification | What still needs attention |
+| --- | --- | --- |
+| Block a driver, slap the bonnet and face the driver in Sciarra | Staging passed. The same Smart driver exited, challenged the player and entered the fight. | Keep the door clear. |
+| Walk through Krust, then drink or shop | Crowd movement and both prices passed on staging. A walker passed the player at 75 cm. | Crowd clocks matter when another player joins. |
+| Borrow a car, travel on foot and drive again | Vehicle theft passed on staging. Six local travel checks kept the player on foot or in the vehicle as expected. | Test the controls on a physical phone. |
+| Walk the Galleria, pass under Vucciria cloth and drive at night | All eight review links loaded staging, including the pitch at Barbera. Local tests walked all four arcade entrances in both directions. | Check first-load pauses on the phone. |
+| Watch stopped traffic and moving shops | Five of six final local routes were clear. The staging queue check failed. | A mobile fruit shop crossed four cars at Viale del Fante. |
+| Meet another player | In nine local two-browser runs, 143/144 walker checks and 15/144 traffic checks passed. | Hold promotion until queue histories agree. |
+
+<details><summary>How to reproduce the remaining problems</summary>
+
+- Traffic owns the space in a queue. Viale del Fante at 13:00, shared street mode, street epoch 1797725715000, 75 seconds. The captured fruit vendor was 1000233. One 4.2 m/s Ape crossed two Pandas, a hatchback and a microcar between seconds 53 and 58 of the browser test. None of the private coach observations returned. Via Oreto at the same time also caught a spinciuni vendor overlapping a taxi for 1.2 seconds locally. Results depend on load and frame cadence. The browser test still fails on any sustained contact.
+- Mobile shops take their position from a shared timetable. Private-mode braking already accounts for a slower car. Enabling that local delay online would give each player a different shop location. The next experiment should test whether ordinary traffic can reserve room for an approaching vendor using its known route, with both directions and staggered joins in the test.
+- Multiplayer owns handover between the common clock and a car's local delay. Across Centre, Resuttana and Krust, the two views sampled cars and walkers 16 times each for simultaneous, 12.5 and 36 second launches. Of 3,823 car observations on the first screen, 2,112 matched within three metres on the other. The largest gap was 204.6 metres. All 633 matched gaps over eight metres involved at least one delayed car. No rate drops in 473 local relay frames. This does not establish production capacity. A separate strict shared-street test also failed with a maximum 80.26 metre gap.
+- Performance owns first-load work. Check Via Libertà, Viale del Fante, Barbera and Piazza Garraffello on a phone after a cold start. Local browser timing and real iPhone timing are separate measurements.
+
+</details>
+
 **Baseline** · Staging 193a12eb. Production is separate. The first priority is keeping a person recognisable from the street to the fight.
 
 | ID | Owner area | What the player should see | Baseline finding |
@@ -155,5 +177,25 @@ Check offline and online play separately. Keep an eye on frame time in a queue, 
 - At Viale del Fante, one tour coach spawned through a generic private spawner and stayed on the road after handover to shared traffic. It overlapped a stationary scooter for 7.5 seconds. The background coach now leaves on handover. This leaves the mission spawner alone. Four local runs across day and night passed, each lasting 75 seconds, including three with the same clocks that previously had two, four and two sustained overlaps. The staging run followed 45 vehicles with no private coach and no overlaps above 30 cm lasting half a second.
 - A Vucciria benchmark standing inside a market stall exhausted every placement attempt for windblown paper. The fixed version retests any blocking wall already found in the same frame before looking for others. Four instrumented Chrome runs at 4× CPU slowdown gave mean self time of 1.22 → 0.30 ms per frame for wind litter and estimated allocations for clearLine of 37.7 → 3.7 MB/s. Mean FPS stayed around 58. The test hashes matched in the open and after leaving the stadium. The new market test removes one side of a stall between frames and verifies pieces reappear only through that opening.
 - These are local browser measurements. A physical iPhone run remains necessary. Wider checks still find moving vendors crossing traffic on Via Oreto and Via Libertà. Long traffic queues on two devices can still diverge.
+
+</details>
+
+<details><summary>08:09 UK · Local monument and queue tests before release</summary>
+
+- Rendering, 7b604030. Seven monument builders can stop between sections and resume on another frame. The full 1,288-model geometry comparison passed, including interrupted builds. The 1,033 texture checks matched across three repeats after the Sant’Anna lamp received a fixed seed for the stone finish. That lamp was the only texture that differed from the old build.
+- Browser tests used an 844 × 390 viewport, DPR 2, Chrome, 4× CPU slowdown and a fixed start clock. In the first four runs per version, mean FPS dropped from 41.8 to 36.6 on Via Libertà and from 36.9 to 36.0 on Viale del Fante. The later runs cycled through all six orders of the control, three monuments and seven monuments. Control versus seven gave 39.2 → 40.9 and 36.5 → 37.4 FPS. Frames over 50 ms totalled 23 → 8 and 29 → 20 respectively in this second comparison. CPU load varied. Only the shorter individual build steps are clear. Check the cold drive on the phone.
+- Traffic, 8aac8329. A stopped vehicle overtaking a parked car could reject tiny corrections because it measured back to the lane centre. The fix compares the actual offset body positions. The test places a stationary van 1.65 m off centre and half a metre into a stationary scooter. At 15, 30 and 60 Hz, in either insertion order, the van leaves 9 cm of clearance in under 0.27 seconds, without sliding.
+- The first attempt also loosened the check for oncoming traffic. At 24 Hz this worsened sustained contacts from 956 to 980 over 264 matched starts. The revised version keeps the original limit for opposing traffic. Across the same starts the count fell to 942. Another 84 starts per rate at 15, 30 and 60 Hz gave 201 → 197, 203 → 202 and 212 → 211. These are offline simulations on 12 street layouts. The test counts a pair requiring more than 16 cm of clearance in both directions for at least half a second. Browser checks use a separate 30 cm penetration threshold. No new relay messages.
+- Do not ship the separate wide-road vendor experiment. It improved the offline vendor count but the browser test worsened on Via Oreto. A long scooter contact in the control at Mondello also skewed the total. The visual review includes all 24 browser pairs.
+- All 96 unit tests passed, plus the pedestrian, footprint, shop, combat, economy and wind checks. Movement and queue history can still differ for late joiners.
+
+</details>
+
+<details><summary>08:58 UK · Staging handover and final checks</summary>
+
+- The published app.dea11e28e0.js file matched the tested local script byte for byte. The driver confrontation, pub crowd, pub controls, vehicle theft, pedestrian clearance and five-stop route checks passed on staging. The queue check failed on Viale del Fante. Three additional links now open Fante, Via Oreto and the pitch at Barbera. All eight links were exercised on staging.
+- The published game is still 8aac8329. No new packets or production promotion. Keep the two-screen vehicle gap and the moving-vendor failure visible in the review.
+- The first Barbera test included a 45 FPS outlier with different machine load. Repeating in reverse order on the final code gave means of 59.7 FPS in the crowd view and 59.4 FPS in the stands, compared with 59.5 and 59.4 on be5ec9a8. These are short Chrome tests with two runs per build, without a physical iPhone.
+- The visual review includes eight phone stops, thirteen tracked issues, the vendor overlap timing, 516 matched starts and 27 two-screen replays. All 432 replay frames rendered at both 390 and 1280 CSS pixels. The graph uses local recordings, with no live telemetry connection.
 
 </details>
