@@ -1,3 +1,5 @@
+import { crossingReach } from './priority.js';
+
 // Four separating axes of two oriented vehicle bodies. Return how much the
 // follower must give up *along its lane* to clear contact, never a side shove.
 export function clearance(a,b,dx=b.x-a.x,dz=b.z-a.z) {
@@ -24,7 +26,10 @@ export function mergeCreep(v,o,dx,dz,ahead) {
   if(!(ahead>0 && o.inLane && o.parkingHold) || o.driverOut || o.grinder ||
      o.stranded || o.down || o.pinT>0 || o.dwell>0 || o.fly || o.v>.35)return false;
   const theirs=-dx*o.laneDx-dz*o.laneDz;
-  if(theirs<=0 || v.laneDx*o.laneDx+v.laneDz*o.laneDz<.77)return false;
+  // Match the following cone. Two scooters on different turns can
+  // each see the other as a queue leader at angles up to 60 degrees.
+  // A real crossing conflict still wins via junctionGap.
+  if(theirs<=0 || v.laneDx*o.laneDx+v.laneDz*o.laneDz<=.5)return false;
   // Project onto the common direction. Break ties using the departure,
   // not the order in which tiles arrived on this device.
   if(Math.abs(ahead-theirs)<.1 ? v.streetId>=o.streetId : ahead>theirs)return false;
@@ -53,8 +58,22 @@ export function entryClearance(probe,cars,height,switching=false){
     if(o.street && probe.streetId!==undefined && o.streetId===probe.streetId)continue;
     const dx=o.x-probe.x,dz=o.z-probe.z;
     const range=r+(o.ty.halfDiagonal || .5*(o.ty.L+o.ty.W))+.2;
-    if(dx*dx+dz*dz>range*range)continue;
-    const d=clearance(probe,o,dx,dz);
+    const distance=dx*dx+dz*dz;
+    if(distance>(range+1)*(range+1))continue;
+    let d=distance<=range*range ? clearance(probe,o,dx,dz) : 0;
+    // At a crossing a streamed car can fit at this instant yet pin the
+    // next corner of the car already committed. Admit it behind the
+    // same stop line used by junctionGap. Never move the incumbent.
+    if(o.street && !o.grinder){
+      const ax=Math.sin(probe.h),az=Math.cos(probe.h),bx=Math.sin(o.h),bz=Math.cos(o.h);
+      const cross=ax*bz-az*bx,s=Math.abs(cross);
+      if(s>=.65){
+        const a=(dx*bz-dz*bx)/cross,b=(dx*az-dz*ax)/cross;
+        const c=Math.abs(ax*bx+az*bz);
+        if(a>=0 && Math.abs(b)<crossingReach(o.ty,probe.ty,s,c))
+          d=Math.max(d,crossingReach(probe.ty,o.ty,s,c)-a);
+      }
+    }
     if(d>back && Math.abs(height(probe)-height(o))<2.5)back=d;
   }
   return back;

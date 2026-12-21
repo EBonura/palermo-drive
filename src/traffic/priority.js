@@ -56,6 +56,13 @@ export function debrisBrake(v, fx, fz, impact, remaining) {
   return Math.min(4, impact.speed * .22, (v.v - 2) * 2) * Math.min(1, remaining * 2);
 }
 
+// Distance from the intersection of the centre lines to a safe stop.
+// At an oblique junction the inside front corner projects beyond the
+// bumper centre by half our width times the cosine of the angle.
+export function crossingReach(ty,other,sin,cos) {
+  return ty.L*.5 + (other.W*.5+.35+cos*ty.W*.5)/sin;
+}
+
 // Distance to the edge of the crossing, or Infinity when our windows do
 // not overlap. Both peers use street ids to resolve an equal-time arrival.
 export function junctionGap(v,o,dx,dz) {
@@ -86,8 +93,9 @@ export function junctionGap(v,o,dx,dz) {
     return Math.max(0,enter-.35);
   }
   const a=(dx*oz-dz*ox)/cross, b=(dx*vz-dz*vx)/cross;
-  const space=v.ty.L*.5 + (o.ty.W*.5+.35)/Math.abs(cross);
-  const other=o.ty.L*.5 + (v.ty.W*.5+.35)/Math.abs(cross);
+  const s=Math.abs(cross),c=Math.abs(vx*ox+vz*oz);
+  const space=crossingReach(v.ty,o.ty,s,c);
+  const other=crossingReach(o.ty,v.ty,s,c);
   if (a<space-.15 || b < -other || b>other+1.5*o.v) return Infinity;
   const speed=Math.max(v.v,1);
   if ((b+other)/o.v < (a-space)/speed || (b-other)/o.v > (a+space)/speed) return Infinity;

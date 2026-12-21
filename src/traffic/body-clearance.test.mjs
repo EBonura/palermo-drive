@@ -124,3 +124,38 @@ test('shallow merge allows one stopped driver to creep only into free space',()=
     assert.ok(!can(a,{...b,...patch}));
   }
 });
+
+test('Piazza Marina keeps late arrivals behind the swept corner of an occupied junction',()=>{
+  // Opposite admission orders from the night and sunrise live traces.
+  const ground=v=>v.deck||0;
+  for(const [entrant,incumbent] of [
+    [vehicle(900493230,670.269,-115.126,2.35642,4.06,1.69),vehicle(809988253,673.384,-115.601,-2.89782,4.08,1.76)],
+    [vehicle(3920963231,673.721,-113.695,-2.84362,4.68,1.82),vehicle(4007538801,670.383,-115.231,2.35889,3.65,1.64)]
+  ]){
+    incumbent.street=true;
+    assert.equal(clearance(entrant,incumbent),0,'current rectangles fit');
+    const back=entryClearance(entrant,[incumbent],ground);
+    assert.ok(back>.2 && back<.4,'reserve turning room');
+    assert.equal(entryClearance(entrant,[{...incumbent,deck:3}],ground),0);
+    entrant.x-=Math.sin(entrant.h)*(back+.3);
+    entrant.z-=Math.cos(entrant.h)*(back+.3);
+    assert.equal(entryClearance(entrant,[incumbent],ground),0);
+    for(let i=0;i<45;i++){
+      incumbent.x+=Math.sin(incumbent.h)*.1;
+      incumbent.z+=Math.cos(incumbent.h)*.1;
+      assert.equal(clearance(entrant,incumbent),0);
+    }
+  }
+});
+
+test('two turning scooters at Piazza Marina cannot both wait for the other to lead',()=>{
+  function scooter(id,x,z,h,laneDx,laneDz){
+    return {...vehicle(id,x,z,h,1.2,.55),streetId:id,laneDx,laneDz,inLane:true,parkingHold:{}};
+  }
+  const a=scooter(743529989,673.147,-123.349,-1.86588,-.92946,-.36893);
+  const b=scooter(1585628811,672.246,-122.432,-2.55743,-.33323,-.94285);
+  const can=(p,q)=>mergeCreep(p,q,q.x-p.x,q.z-p.z,(q.x-p.x)*p.laneDx+(q.z-p.z)*p.laneDz);
+  assert.ok(can(a,b));
+  assert.ok(!can(b,a));
+  for(let i=0;i<=10;i++)assert.equal(clearance(a,b,b.x-a.x-.05*i*a.laneDx,b.z-a.z-.05*i*a.laneDz),0);
+});

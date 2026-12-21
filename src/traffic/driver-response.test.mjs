@@ -125,3 +125,12 @@ test('a diagonal tail only blocks the swept portion of the lane',()=>{
   b.laneDx=-.6;b.laneDz=-.8;
   assert.equal(junctionGap(a,b,10,3),near);
 });
+
+test('a diagonal crossing reserves the inner front corner, including on a wide vehicle',()=>{
+  const a={...vehicle(),ty:{L:4.68,W:1.82},streetId:6,v:5,laneDx:1,laneDz:0};
+  const b={...vehicle(),ty:{L:3.65,W:1.64},streetId:7,v:5,laneDx:.6,laneDz:-.8};
+  // Centre lines cross 6 m ahead of each driver. The right-hand car wins.
+  const gap=junctionGap(a,b,2.4,4.8);
+  assert.ok(Math.abs((6-gap-2.34)*.8-.91*.6-.82-.35)<1e-6);
+  assert.equal(junctionGap(b,a,-2.4,-4.8),Infinity);
+});
