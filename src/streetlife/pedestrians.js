@@ -1,3 +1,4 @@
+import { createWalkerBorders } from './walker-borders.js';
 import { stepAside, walkerWatched } from './walker-space.js';
 import { yieldGuest } from './guest-space.js';
 import { yieldToTraffic } from './traffic-clearance.js';
@@ -110,6 +111,7 @@ export function createPedestrians(env) {
   const WTS = 500, BM = BC / CPM, DZ = 31.25;                 // world tile size, cells per block side, block size in metres, district cell
   const wkey = (i, j) => (i + 512) * 1024 + (j + 512);
   const wts = new Map(), pendingTiles = [];
+  const borders = createWalkerBorders((i,j) => wts.get(wkey(i,j)), BM);
   let lwt = null;                                         // last tile looked up (agents cluster, so this hits almost always)
   const wtAt = (x, z) => {
     const w = lwt; if (w !== null && x >= w.x0 && x < w.x1 && z >= w.z0 && z < w.z1) return w;
@@ -221,6 +223,7 @@ export function createPedestrians(env) {
     }
     revision++;
     wts.set(wkey(t.i, t.j), w); lwt = null;
+    borders.add(w);
     return w;
   }
   function unregister(t) {
@@ -229,6 +232,7 @@ export function createPedestrians(env) {
     if (!w) return;
     revision++;
     wts.delete(k); lwt = null;
+    borders.remove(w);
     for (const b of w.sand) { b.alive = false; const q = beachAll.indexOf(b); if (q >= 0) beachAll.splice(q, 1); }
     // whoever stands on the tile leaves with it (the despawn loop removes them)
     for (let i = 0; i < N.n; i++) if (X[i] >= w.x0 && X[i] < w.x1 && Z[i] >= w.z0 && Z[i] < w.z1) AGE[i] = -999;
@@ -242,12 +246,7 @@ export function createPedestrians(env) {
   function maskJob(w, bx, bz) {
     const nb = WTS * CPM / BC;
     const x0 = w.x0 + bx * BM, z0 = w.z0 + bz * BM, list = w.bi[bz * nb + bx] || [];
-    const border = [];
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-      if ((!a && !b) || (a < 0 && bx > 0) || (a > 0 && bx < nb - 1) || (b < 0 && bz > 0) || (b > 0 && bz < nb - 1)) continue;
-      const n = wts.get(wkey(w.i + a, w.j + b)); if (!n) continue;
-      for (let q = 0; q < n.bld.length; q++) { const it = n.bld[q]; if (it.c >= x0 - 1 && it.a <= x0 + BM + 1 && it.d >= z0 - 1 && it.b <= z0 + BM + 1) border.push(it); }
-    }
+    const border = borders.at(w.i * nb + bx, w.j * nb + bz);
     return { x0, z0, list, border };
   }
   function buildBlock(w, bx, bz) {
@@ -1043,7 +1042,8 @@ export function createPedestrians(env) {
   let refreshBudget=0;
   function parkingVersion(x,z){
     const w=wtAt(x,z);
-    return w ? w.parkingVersion[(Math.floor(z/BM)&7)*8+(Math.floor(x/BM)&7)] : -1;
+    const k=(Math.floor(z/BM)&7)*8+(Math.floor(x/BM)&7);
+    return w?.blocks[k] ? w.parkingVersion[k] : -1;
   }
   function sharedSpawn(gx, gz, passenger) {
     const full = N.n >= Math.min(quality.cap+(passenger?2:0),CAP);
