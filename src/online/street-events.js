@@ -283,8 +283,8 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
     if(authority===handle())end=clocks.append(view,start,t);
     else {
       // An ordinary pose can have zero event bytes. Allow a single
-      // delayed stop to ask for help on that pose, at most once per
-      // parked interval. The early/no-pose guard above still wins.
+      // delayed car to ask for help on that pose, at most once per
+      // four seconds. The early/no-pose guard above still wins.
       if(!start && t<nextProbe)return b;
       // Only the next lowest handle requests a correction for a hold
       // unknown to the leader. Use a spare slot, never a separate poll.

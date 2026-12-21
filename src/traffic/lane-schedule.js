@@ -1,6 +1,7 @@
 // Loaded road tiles contain fragments of the same global lane schedule.
 // Route and departure number identify an actor, never the local slot. The
 // camera only chooses which actors to materialise within the traffic budget.
+import { streetCoord } from './player-space.js';
 import { sharedLaneOffset } from './vendor-lanes.js';
 
 export function mix(x) {
@@ -114,15 +115,20 @@ function pose(G,p,t,o){
 // People driving together should see the same nearest cars regardless of
 // camera orbit. Only priority and density use this shared point. Keep culling
 // centred on the local camera so the full visible range is unchanged.
-export function streetFocus(out,car,peers,x,z){
+export function streetFocus(out,car,peers,x,z,online=false){
   out.x=x;out.z=z;out.shared=false;
-  if(!peers || (car.x-x)**2+(car.z-z)**2>24**2)return;
-  let sx=car.x,sz=car.z,n=1;
-  for(const p of peers){
-    if(!p.shown || p.away || !((p.x-car.x)**2+(p.z-car.z)**2<=24**2))continue;
-    sx+=p.x;sz+=p.z;n++;
+  if(online)out.paired=false;
+  if((!online && !peers) || (car.x-x)**2+(car.z-z)**2>24**2)return;
+  const cx=streetCoord(car.x),cz=streetCoord(car.z);
+  let sx=cx,sz=cz,n=1;
+  if(peers)for(const p of peers){
+    if(!p.shown || p.away)continue;
+    const px=streetCoord(p.x),pz=streetCoord(p.z);
+    if(!((px-cx)**2+(pz-cz)**2<=24**2))continue;
+    sx+=px;sz+=pz;n++;
   }
-  if(n>1){
+  if(online)out.paired=n>1;
+  if(n>1 || online){
     out.x=Math.round(sx/n/4)*4;
     out.z=Math.round(sz/n/4)*4;
     out.shared=true;
@@ -276,9 +282,9 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     return false;
   }
 
-  // A fresh stopped berth stays occupied until the next nearby parked
-  // refresh plus network jitter. Never brake a rolling car on a hint alone.
-  // Expiry is independent of the longer offscreen retention timer.
+  // A parked sender can be silent for ten seconds. Bound a single hint
+  // independently of the longer retention timer so losing a release
+  // cannot pin an otherwise clear junction for that whole interval.
   function stoppedUntil(rate,now){return rate===0 ? now+4200 : 0;}
 
   // A timing record cannot change a route, a driver or a collision.
@@ -292,7 +298,10 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     let delta=t-v.sampleTime;
     if(period)delta-=period*Math.round(delta/period);
     if(!Number.isFinite(delta) || Math.abs(delta)>32000 || !(rate>=0 && rate<=1.25))return false;
-    if(Math.abs(delta)<90){
+    // A zero-rate packet at our own clock is a stop, even when its
+    // position looks like jitter. Validate the sender's proximity first.
+    const nearStop=rate===0 && v.freeSpeed>0 && delta>=-350 && delta*v.freeSpeed<=12000;
+    if(Math.abs(delta)<90 && rate!==0){
       if(v.parkingHold){
         const h=v.parkingHold;
         h.until=0;h.sharedUntil=now+7000;
@@ -323,6 +332,16 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       place(v,p,scratch,sample,v.parkingHold.speed,0,now);
       return true;
     }
+    // Brake towards a matching stopped departure without moving it
+    // backwards. Never extend the local physical clearance to reach it.
+    if(nearStop){
+      const h=v.parkingHold??={since:now,speed:v.v};
+      h.sharedUntil=now+7000;
+      h.until=0;
+      h.stopAt=v.sampleTime+(h.speed===0 && delta<90?0:Math.max(0,delta));
+      h.stopUntil=stoppedUntil(rate,now);
+      return true;
+    }
     // A late join can put the follower on the free timetable while
     // the leader still has a physical queue. In sight, a rolling car
     // can close that gap by easing off. Never reverse, stop solely on
@@ -335,6 +354,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     h.sharedUntil=now+7000;
     // If both copies have already stopped and we are further down
     // the road, wait for the queue to move instead of widening the gap.
+    h.stopAt=undefined;
     h.stopUntil=delta<=0 && h.speed===0 ? stoppedUntil(rate,now) : 0;
     h.anchor=v.sampleTime+delta;
     h.rate=rate;
@@ -374,7 +394,9 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       v.inLane=true;
       return true;
     }
-    if(state.stopUntil>now && state.speed===0){
+    const stopGap=state.stopUntil>now && state.stopAt!=null ?
+      Math.max(0,(state.stopAt-v.sampleTime)*speed*.001) : Infinity;
+    if(state.stopUntil>now && state.speed===0 && (stopGap===Infinity || stopGap<1e-7)){
       v.inLane=true;
       v.v=0;
       return true;
@@ -402,7 +424,8 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       const accel=Math.min(dt,Math.max(0,target-state.speed)*.25);
       const terminal=Math.min(target,state.speed+4*accel);
       const advance=dt*terminal-2*accel*accel;
-      const step=gap<1e-7 ? 0 : Math.min(gap,advance,dt*Math.sqrt(12*gap));
+      const clearance=Math.min(gap,stopGap);
+      const step=clearance<1e-7 ? 0 : Math.min(clearance,advance,dt*Math.sqrt(12*clearance));
       pace=dt>0 ? step/(dt*speed) : 0;
       v.parkingGap=gap-step;
       if (dt>0) state.speed=step===advance ? terminal : step/dt;
@@ -411,6 +434,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     // A queue that straddles two loaded tiles keeps its departure and
     // accumulated delay when the leader finally moves on.
     if (t>=p.end && p.next && !p.next.legs[0].e.dead) {
+      if(state.stopUntil>now && state.stopAt!=null)state.stopAt+=p.next.start-p.end;
       if(state.until>now)state.anchor+=p.next.start-p.end;
       if(p.next.start<p.end)v.departureMs+=p.slots*p.gap;
       t=p.next.start+t-p.end;

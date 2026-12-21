@@ -48,6 +48,7 @@ import { FOOT } from '../player/player-footprint.js';                    // the 
 import { createGags } from './gags.js';                         // lookouts, the team bus, double-parking quarrels
 import { createCarrozze } from './carrozze.js';                 // the tourist carrozze: their loop, coachman and passengers
 import { streetNow } from '../online/street-clock.js';
+import { sharedDensity } from './shared-admission.js';
 import { pairedSteps, laneDrawTravel } from './paired-steps.js';
 import { laneSchedule, mix, streetFocus } from './lane-schedule.js';
 import { vendorSchedule } from './vendor-schedule.js';
@@ -1765,8 +1766,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (planGen && !stepping && planGen.next().done) planGen = null;
   }
 
-  const focus={},sharedSteps={tick:-1,first:-1,remainder:0};
-  let grouped=false, acc = 0, stepN = 0;
+  const focus={paired:false},sharedSteps={tick:-1,first:-1,remainder:0};
+  const density=sharedDensity(G,LANE_PER_CAR,MAXV);
+  let admissionTarget=0, acc = 0, stepN = 0;
   function update(dt, cam) {
     frames++;
     cam = cam || camera;
@@ -1776,7 +1778,13 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const cx = cam.position.x, cz = cam.position.z;
     const now=streetNow();
     const synced=!!env.sharedStreets?.();
-    streetFocus(focus,car,synced && env.streetPeers?.(),cx,cz);
+    // A queue can form before the first peer appears. Start on the same
+    // 30 Hz clock and player-centred grid, then sample new neighbours on
+    // the very next tick instead of waiting for the next 10 Hz reaction.
+    const paired=focus.paired;
+    focus.paired=false;
+    streetFocus(focus,car,synced && env.streetPeers?.(),cx,cz,synced);
+    if(paired!==focus.paired)nextReaction=0;
     sellers.update(focus.x,focus.z,now,synced?null:vs,baseY);
     avoidance.refresh(synced, synced && env.streetPeers?.());
     let reserved=0, tails=0, vendorsInRange=0;
@@ -1795,7 +1803,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     // Admission happens before reactions. A player already standing on
     // the street must be in the very first collision test after a jump.
     const capacity=Math.max(0,MAXV-reserved);
-    const slots=Math.min(capacity,Math.max(0,target-reserved+vendorsInRange));
+    admissionTarget=focus.shared?density(focus.x,focus.z):target;
+    const slots=Math.min(capacity,Math.max(0,admissionTarget-reserved+vendorsInRange));
     const moved=Math.abs(car.x-lastPlayerX)>12 || Math.abs(car.z-lastPlayerZ)>12;
     pairedSteps(sharedSteps,now,focus.shared,!sharing || !lanes.active.size || moved);
     const {first,tick}=sharedSteps;
@@ -1815,8 +1824,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     tiles(cx, cz);
     if(sharing) arrotini.update(Math.min(dt,0.1));
     cull(cx, cz);
-    if (time>=nextCand || focus.shared!==grouped || hyp2(focus.x-candX,focus.z-candZ)>(focus.shared?8:40)) {
-      rebuildCandidates(focus.x,focus.z);grouped=focus.shared;nextCand=time+.7;
+    // Private and mission spawns still require the pruned graph.
+    if (time>=nextCand || hyp2(cx-candX,cz-candZ)>40) {
+      rebuildCandidates(cx,cz);nextCand=time+.7;
     }
     if (!sharing && PLANS.length && (counts.bus || 0) < CAPS.bus && time >= nextBus) {
       nextBus = time + 1.2;
@@ -2322,7 +2332,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       plan: G.plan, edgeFor: G.edgeFor, tileLoaded: G.tileLoaded,   // route guidance (src/guide/route-guide.js): the way on from the car to several targets, with a head start each
       ready(x, z, r = 120) { let ok = false; G.eachEdgeNear(x, z, r, e => { if (!e.ped) ok = true; }); return ok; },
       get version() { return G.version; },
-      stats: () => { let ow = 0, alive = 0; for (const e of EDGES) if (e) { if (e.ow) ow++; if (e.alive) alive++; } return { nodes: NX.length, edges: EDGES.length, oneway: ow, alive, tiles: G.tiles.size, vehicles: vs.length, target, cands: candEdges.length, plans: PLANS.length, buses: counts.bus || 0, tileMs, aliveMs: +aliveMs.toFixed(1), aliveMax: +aliveMax.toFixed(1) }; },
+      stats: () => { let ow = 0, alive = 0; for (const e of EDGES) if (e) { if (e.ow) ow++; if (e.alive) alive++; } return { nodes: NX.length, edges: EDGES.length, oneway: ow, alive, tiles: G.tiles.size, vehicles: vs.length, target: sharing ? admissionTarget : target, cands: candEdges.length, plans: PLANS.length, buses: counts.bus || 0, tileMs, aliveMs: +aliveMs.toFixed(1), aliveMax: +aliveMax.toFixed(1) }; },
     },
   };
   if (location.search.includes('debug')) window.pdTraffic = api;   // test hook (the chase tests drive the lapa along graph.path)

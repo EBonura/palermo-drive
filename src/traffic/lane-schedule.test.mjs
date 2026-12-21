@@ -414,3 +414,50 @@ test('an occupied vehicle tracks the correct timetable lap through a loop seam',
   assert.ok(s.rewind(v,.03));
   assert.equal(v.departureMs,departure);
 });
+
+test('online focus is stable across the first peer and opposite sides of a rounding boundary',()=>{
+  const a={},b={};
+  streetFocus(a,{x:1.99,z:0},[],0,0,true);
+  assert.deepEqual(a,{x:4,z:0,shared:true,paired:false});
+  streetFocus(a,{x:.99,z:0},[{shown:true,x:3,z:0}],0,0,true);
+  streetFocus(b,{x:3.01,z:0},[{shown:true,x:1,z:0}],0,0,true);
+  assert.deepEqual(a,b);
+  assert.equal(a.paired,true);
+});
+
+test('a rolling copy brakes for a close stopped departure, respects obstacles and releases',()=>{
+  for(const step of [16,33,80])for(const ahead of [0,500])for(const release of [true,false]){
+    const s=schedule(),now=departure+5200;
+    s.update(50,0,now,1);
+    const [v]=s.active.values();
+    assert.equal(s.alignQueue(v,5200+ahead,0,now,0,{x:700,z:0}),false);
+    assert.ok(!v.parkingHold);
+    assert.ok(s.alignQueue(v,5200+ahead,0,now,0,{x:50,z:0}));
+    const end=52+ahead*.01;
+    v.parkingGap=.05;
+    for(let t=step;t<4000;t+=step){
+      const before=v.x;
+      s.update(50,0,now+t,1);
+      if(t===step)assert.ok(v.x<=52.051);
+      assert.ok(v.x>=before-1e-6 && v.x<=end+.001);
+      v.parkingGap=Infinity;
+    }
+    assert.ok(Math.abs(v.x-end)<.001);
+    if(release)assert.ok(s.alignQueue(v,5200+ahead,1,now+4000,0,{x:50,z:0}));
+    s.update(50,0,now+4100,1);
+    assert.equal(v.x>end+.001,release);
+    s.update(50,0,now+4300,1);
+    assert.ok(v.x>end+.001);
+  }
+});
+
+test('a stopped berth across a tile boundary keeps the same departure',()=>{
+  const s=schedule(),now=departure+9700;
+  s.update(100,0,now,1);
+  const [v]=s.active.values();
+  assert.ok(s.alignQueue(v,10200,0,now,0,{x:109,z:0}));
+  for(let t=33;t<2000;t+=33)s.update(100,0,now+t,1);
+  assert.equal(s.active.get(v.id),v);
+  assert.ok(Math.abs(v.x-102)<.001);
+  assert.equal(v.v,0);
+});

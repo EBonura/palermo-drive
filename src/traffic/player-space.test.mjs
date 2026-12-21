@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readOwnState, stateFrame } from '../online/wire.js';
 import { FOOT, footprintOf } from '../player/player-footprint.js';
 import { playerSpace } from './player-space.js';
 import { parkingAvoidance } from './parking-avoidance.js';
@@ -38,4 +39,26 @@ test('a scooter leaves a passing line where the bus needs a full stop', () => {
   assert.equal(v.parkingGap, Infinity);
   assert.equal(steer('autobus'),0);
   assert.ok(Math.abs(v.parkingGap - (12 - 2 - garage.autobus.hw - .65))<1e-8);
+});
+
+test('the Francia passing line sees identical local and transmitted player bodies',()=>{
+  for(const [x,z,th] of [[-3398.31,-4376.20,-1.178],[.024,-.02,2*Math.PI-.00001]]){
+    const p=readOwnState(stateFrame({x,z,th}));
+    assert.deepEqual(playerSpace({},x,z,th,'calessino',FOOT,garage,types),
+      playerSpace({},p.x,p.z,p.th,'calessino',null,garage,types));
+  }
+});
+
+test('Francia route 5118 at 60.849 s chooses the same side from both players',()=>{
+  const th=-1.178;
+  const local=[0,5].map(d=>({x:-3398.31+d*Math.cos(th),z:-4376.2-d*Math.sin(th),th}));
+  const remote=local.map(p=>readOwnState(stateFrame(p)));
+  const body=p=>playerSpace({},p.x,p.z,p.th,'lapa',{hl:1.5,hw:.75});
+  const planner=parkingAvoidance({near:()=>0});
+  const pass=i=>planner.offset({
+    ty:{L:1.2,W:.55},v:4.398,freeSpeed:4.398,swerve:-.43,
+    laneX:-3389.9879964,laneZ:-4379.2378066,laneDx:-.7093390254,laneDz:.7048674677
+  },{w:4,sharedOffset:.92},0,[body(local[i]),body(remote[1-i])],2);
+  assert.ok(pass(0)<-2.55);
+  assert.equal(pass(0),pass(1));
 });

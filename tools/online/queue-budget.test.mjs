@@ -257,3 +257,71 @@ for(const moving of [false,true]){
     assert.ok(answers>0&&answers<=(moving?2400:192));
   });
 }
+
+test('a creeping car advertises zero as soon as it stops and a restart beats rolling backlog',()=>{
+  const c=client(1,nearby(2));
+  for(const v of c.traffic.streetVehicles.values())v.v=7;
+  const car=c.traffic.streetVehicles.values().next().value;
+  for(const [t,speed,byte] of [[1000,.2,5],[1800,0,0],[11800,7,175]]){
+    car.v=speed;
+    if(t>1000)car.x=114;
+    c.at(t);
+    const data=c.wire.pack(t,false);
+    assert.deepEqual(records(data)[0],[QUEUE,car.streetId]);
+    assert.equal(data[7],byte);
+    c.wire.sent(data,t,false);
+  }
+});
+
+test('a new stop gets a slot even at the outer edge on a parked refresh',()=>{
+  const c=client(1,nearby(2));
+  for(const v of c.traffic.streetVehicles.values())v.v=7;
+  c.at(1000);
+  c.wire.sent(c.wire.pack(1000,false),1000,false);
+  const car=[...c.traffic.streetVehicles.values()].at(-1);
+  assert.equal(car.queueSent,undefined);
+  car.v=0;car.x=114;car.z=0;
+  c.at(11000);
+  assert.deepEqual(records(c.wire.pack(11000,false))[0],[QUEUE,car.streetId]);
+});
+
+test('a follower still a block behind after restarting uses only the ordinary probe slot',()=>{
+  const c=client(2,nearby(2));
+  const [car,minor]=c.traffic.streetVehicles.values();
+  car.v=6;car.parkingHold.debt=5600;
+  minor.v=1;minor.freeSpeed=1;minor.parkingHold.debt=5000;
+  c.at(1000);
+  assert.ok(!c.wire.pack(1000,true)?.length);
+  const data=c.wire.pack(1000,false);
+  assert.deepEqual(records(data),[[0xa6,car.streetId]]);
+  c.wire.sent(data,1000,false);
+  c.at(5000);
+  assert.ok(!c.wire.pack(5000,false)?.length);
+});
+
+test('a stopped car next to the player is renewed before a distant stop on a parked refresh',()=>{
+  const c=client(1,nearby(2));
+  const [close,...others]=c.traffic.streetVehicles.values();
+  close.x=3;
+  for(const v of others)v.parkingHold=null;
+  c.at(1000);
+  c.wire.sent(c.wire.pack(1000,false),1000,false);
+  for(const v of others){v.x=90;v.parkingHold={speed:0};}
+  c.at(11000);
+  const data=c.wire.pack(11000,false);
+  assert.ok(records(data).some(([,id])=>id===close.streetId));
+  assert.equal(data.length,32);
+});
+
+test('a parked leader stays elected past the moving timeout, then hands over without a new upload',()=>{
+  const peers=nearby(3),c=client(2,peers);
+  peers[0].parked=true;
+  c.at(10000);
+  peers[0].lastRx=0;
+  assert.ok(!c.wire.pack(10000,false)?.length);
+  c.at(17000);
+  peers[0].lastRx=0;
+  assert.equal(c.wire.due(17000),false);
+  assert.ok(!c.wire.pack(17000,true)?.length);
+  assert.equal(c.wire.pack(17000,false)[0],QUEUE);
+});

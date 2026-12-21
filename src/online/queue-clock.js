@@ -10,6 +10,7 @@ const eligible=v=>v.inLane && !v.dead && !v.fly && !v.stranded && !v.grinder && 
 // A physical hold advances on its own route clock. Ordinary bounded
 // lag corrections cannot represent that delay, even on the release tick.
 export const needsQueueClock=v=>(v.parkingHold || v.queueHeld || v.queueRequested) && eligible(v);
+const speedByte=v=>Math.max(0,Math.min(250,Math.round(v.v/v.freeSpeed*200)));
 const order=(a,b)=>a.queueRank-b.queueRank || a.streetId-b.streetId;
 
 export function queueClock(traffic,car,stats){
@@ -22,15 +23,22 @@ export function queueClock(traffic,car,stats){
       if(!needsQueueClock(v))continue;
       const range=dist(v,car);
       if(range>(v.queueRequested?130:115)**2)continue;
-      const rolling=v.v>.25;
+      // A creep at .2 m/s can still be a nonzero rate on the wire.
+      // Only a zero byte holds a berth on the receiver.
+      const rolling=speedByte(v)!==0;
       const changed=v.queueHeld!==!!v.parkingHold || v.queueRolling!==rolling;
       if(!changed && !v.queueRequested && t-v.queueSent<(rolling?1600:6500))continue;
-      // A car that has never won a spare slot must age too. Otherwise
-      // repeated updates within ~70 m can starve a new queue at 110 m
-      // forever. Only rank the same candidates in the same packet budget.
+      // A new stop or restart must beat a backlog of first-time rolling
+      // samples even at the next parked pose (10 s). Keep ageing unsent
+      // clocks beyond that interval so steady traffic gets turns too.
+      const edge=changed && (!rolling || v.queueRolling===false);
+      // Renew a stop next to the players before a distant one. A tiny
+      // difference in player position can split a queue here.
+      const nearbyStop=!rolling && range<=10**2;
+      const priority=v.queueRequested?150000:(edge || nearbyStop)?68000:changed?8000:0;
       v.queuePendingAt??=t;
-      const wait=Math.min(24000,4*Math.max(0,t-v.queuePendingAt));
-      v.queueRank=(v.queueRequested?-50000:changed?-8000:0)+range-wait;
+      const wait=Math.min(80000,4*Math.max(0,t-v.queuePendingAt));
+      v.queueRank=range-wait-priority;
       pending.push(v);
     }
     pending.sort(order);
@@ -39,7 +47,7 @@ export function queueClock(traffic,car,stats){
       data.setUint8(offset,QUEUE);
       data.setUint32(offset+1,v.streetId,true);
       data.setUint16(offset+5,Math.round(v.sampleTime/10),true);
-      data.setUint8(offset+7,Math.max(0,Math.min(250,Math.round(v.v/v.freeSpeed*200))));
+      data.setUint8(offset+7,speedByte(v));
       offset+=8;
     }
     pending.length=0;
@@ -47,7 +55,7 @@ export function queueClock(traffic,car,stats){
   }
   // Pick the most consequential unreported hold in one pass. Map order
   // depends on tile loading, so taking the first hold could miss a stuck
-  // departure forever. Only probe severe stops on otherwise empty poses.
+  // departure forever. A restarted car can still be a whole block behind.
   function probe(data,offset,t){
     let best,rank=-Infinity;
     const now=streetNow();
@@ -61,7 +69,7 @@ export function queueClock(traffic,car,stats){
       // leaving no debt sample. Count a sustained physical block too.
       const blocked=stopped && v.parkingGap===0 && Number.isFinite(h.since) ? now-h.since : 0;
       const debt=Math.max(h.debt||0,blocked);
-      if(offset ? debt<=250 : !stopped || debt<=2000)continue;
+      if(offset ? debt<=250 : debt<=2000 || (!stopped && debt*v.freeSpeed<8000))continue;
       // A newly received anchor is being applied. Prefer a different
       // departure while that anchor is valid, even in a stationary crowd.
       if(h.until>now || h.stopUntil>now)continue;
@@ -89,7 +97,7 @@ export function queueClock(traffic,car,stats){
       return;
     }
     if(v){
-      v.queueSent=t; v.queueHeld=!!v.parkingHold; v.queueRolling=v.v>.25;
+      v.queueSent=t; v.queueHeld=!!v.parkingHold; v.queueRolling=data[i+7]!==0;
       v.queueRequested=false;v.queuePendingAt=undefined;
       if(v.parkingHold)v.parkingHold.sharedUntil=streetNow()+7000;
     }
