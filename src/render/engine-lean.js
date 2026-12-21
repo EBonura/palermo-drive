@@ -1,3 +1,4 @@
+import { shadowTarget } from './shadow-target.js';
 import { shadowPropCell } from '../props/prop-cell.js';
 import { groupBounds, staticDrawer } from './static-runs.js';
 // The same picture from less work, on top of three.js (docs/PERF-ENGINE.md has the measurements and the reasoning). On by default; ?engine=off leaves three.js to itself, for comparing.
@@ -1151,24 +1152,22 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   const ghost = on.shadow && patchFade() ? new THREE.DirectionalLight(0xffffff, 0) : null;
   if (ghost) { ghost.name = 'lean-ghost'; ghost.castShadow = true; ghost.shadow.intensity = 0; ghost.shadow.autoUpdate = false; oldLight.shadow = ghost.shadow; scene.add(ghost); }
   const dynGroup = new THREE.Group(), staGroup = new THREE.Group();
-  const mkRT = s => {
-    const rt = new THREE.WebGLRenderTarget(s, s, { format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthBuffer: true });
-    const d = new THREE.DepthTexture(s, s, THREE.UnsignedIntType); d.format = THREE.DepthFormat; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; rt.depthTexture = d;
-    return rt;
-  };
   function ensureMaps() {
     const s = sun.shadow.mapSize.x;
     if (s === size && sun.shadow.map === liveRT) return;
     size = s;
-    for (const rt of [liveRT, staticRT, pendRT, oldStaticRT, oldLiveRT]) if (rt) { rt.depthTexture.dispose(); rt.dispose(); }
+    for (const rt of [liveRT, staticRT, pendRT, oldStaticRT, oldLiveRT]) rt?.dispose();
     if (sun.shadow.map && sun.shadow.map !== liveRT) { sun.shadow.map.depthTexture?.dispose(); sun.shadow.map.dispose(); }
-    liveRT = mkRT(s); staticRT = mkRT(s); pendRT = mkRT(s); oldStaticRT = ghost ? mkRT(s) : null; oldLiveRT = ghost ? mkRT(s) : null;
+    liveRT = shadowTarget(renderer, s);
+    staticRT = shadowTarget(renderer, s);
+    pendRT = shadowTarget(renderer, s);
+    oldStaticRT = ghost ? shadowTarget(renderer, s) : null;
+    oldLiveRT = ghost ? shadowTarget(renderer, s) : null;
     sun.shadow.map = liveRT; pendLight.shadow.map = pendRT; poseReady = false; job = null; fadeT0 = -1e9;
     const a = sun.shadow.camera, b = pendLight.shadow.camera;
     Object.assign(b, { left: a.left, right: a.right, top: a.top, bottom: a.bottom, near: a.near, far: a.far }); b.updateProjectionMatrix(); a.updateProjectionMatrix();
     for (const sh of ghost ? [pendLight.shadow, ghost.shadow] : [pendLight.shadow]) { sh.mapSize.copy(sun.shadow.mapSize); sh.bias = sun.shadow.bias; sh.normalBias = sun.shadow.normalBias; sh.radius = sun.shadow.radius; }
     if (ghost) { const g = ghost.shadow.camera; Object.assign(g, { left: a.left, right: a.right, top: a.top, bottom: a.bottom, near: a.near, far: a.far }); g.updateProjectionMatrix(); ghost.shadow.map = oldLiveRT; ghost.shadow.intensity = 0; }
-    for (const rt of [liveRT, staticRT, pendRT, oldStaticRT, oldLiveRT]) if (rt) renderer.initRenderTarget(rt);
   }
   const setLight = (l, p) => {
     l.matrixWorld.makeTranslation(p.x + p.dx, p.y + p.dy, p.z + p.dz);
