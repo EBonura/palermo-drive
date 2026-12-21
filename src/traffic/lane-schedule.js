@@ -522,24 +522,6 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     // One extra held car can put only one player over budget. The
     // same crossing must still get the same admission order on both.
     if(paired || matches+used>limit)list.sort(compare);
-    // A late join can see two overlapping departures on the same edge.
-    // Admit the front one first so the setback in admit() queues the
-    // follower behind it. Never swap an incumbent or change the cut.
-    if(paired && entryGap){
-      const end=Math.min(matches,limit);
-      for(let i=0;i<end;i++){
-        const c=list[i];
-        if(c.p.kind<0 || active.has(c.id))continue;
-        let front=i;
-        for(let j=i+1;j<end;j++){
-          const next=list[j];
-          if(next.pose.e!==c.pose.e || next.pose.t<=list[front].pose.t ||
-             next.pose.t-c.pose.t>7 || next.p.kind<0 || active.has(next.id))continue;
-          front=j;
-        }
-        if(front!==i){list[i]=list[front];list[front]=c;}
-      }
-    }
     // An extra physical hold or a change in distance rank used to drop
     // a moving vehicle for one frame. Re-admission could put it several
     // metres back, across a different lane. Keep the same first choices

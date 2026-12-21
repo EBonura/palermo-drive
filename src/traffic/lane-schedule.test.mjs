@@ -379,15 +379,3 @@ test('a brief loss of fleet slots never re-admits a car across a shared junction
   s.update(0,0,departure+80,2,-100,0,true,12);
   assert.equal(s.active.size,2,'release distant incumbents');
 });
-
-test('overlapping departures enter front first from either end of the street',()=>{
-  for(const x of [0,100]){
-    const G={NX:[0,100],NZ:[0,0],version:1,tiles:new Map([[1,{
-      done:true,x0:0,z0:0,edges:[{a:0,b:1,len:100,dx:1,dz:0,w:6}],
-      src:{data:{sharedLanes:[-5,0,20000,1,0,0,1000,-10,0,20000,1,0,0,1000]}}
-    }]])};
-    const s=laneSchedule(G,(id,kind,e)=>({id,age:0,route:[e]}),null,null,null,()=>0);
-    s.update(x,0,44000,2,x,0,true);
-    assert.deepEqual([...s.active.values()].map(v=>v.path.id),[10,5]);
-  }
-});
