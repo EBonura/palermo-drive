@@ -296,13 +296,13 @@ export function fillPoly(buf, flat, holes, y, col) {
 // A painted texture that never changes needs its canvas only until it is on the GPU: the canvas then shrinks to a pixel (a canvas's pixels are memory the JS heap does not even show), and a lost GL context
 // (phones can do this in the background) paints it again before the next frame. paint(g, w, h) must be able to run again on the same canvas.
 // The upload does not wait for the first draw (a texture of something behind the camera would hold its canvas until then): one texture a frame goes up from a queue, so a landmark's dozen textures do not all land in one frame.
-const repaint = [], queue = [];
+const repaint = new Map(), queue = [];
 let glr = null, toUpload = [], pumping = false;
 document.getElementById('view')?.addEventListener('webglcontextrestored', () => {
   // Repainting re-enqueues every texture. Discard any unfinished uploads
   // from the previous context so a second loss cannot stack whole queues.
   queue.length = toUpload.length = 0;
-  for (const f of repaint) f(); // upload after Three restores its renderer
+  for (const f of repaint.values()) f(); // upload after Three restores its renderer
 });
 export function setCanvasRenderer(r) { glr = r; for (const t of toUpload) r.initTexture(t); toUpload = []; }   // main.js, once there is a renderer: what the modules painted before it goes up now
 const pump = () => {
@@ -326,8 +326,22 @@ export function freeCanvas(t, paint) {
   t.onUpdate = () => { c.width = c.height = 1; };
   uploadSoon(t);
   t.addEventListener('dispose', again);   // (disposed and used later: three uploads it again from the canvas)
-  repaint.push(again);
+  repaint.set(t, again);
   return t;
+}
+// Permanently retiring a painted texture must also remove its restore
+// callback. A normal dispose asks for a fresh upload on the next frame.
+export function retireCanvas(t) {
+  const again = repaint.get(t);
+  if (!again) return;
+  repaint.delete(t);
+  t.removeEventListener('dispose', again);
+  for (const pending of [queue, toUpload]) {
+    for (let i = pending.length - 1; i >= 0; i--) if (pending[i] === t) pending.splice(i, 1);
+  }
+  t.onUpdate = null;
+  t.dispose();
+  t.image.width = t.image.height = 1;
 }
 export function canvasTex(size, draw, metres) {
   const cv = document.createElement('canvas'); cv.width = cv.height = size;

@@ -1,13 +1,14 @@
 // Toolkit shared by the city landmark models (src/landmarks/landmarks-city*.js, src/landmarks/lmc-*.js). Owned by the city landmarks work.
 // Same approach as src/landmarks/landmarks.js: geometry is collected into one bin per material, merged and returned as a Group.
-// Textures are painted on canvases once (lazily, on first use) and shared by every model and every tile rebuild;
-// only geometry is created per build (world.js disposes geometry with the tile).
+// Models share painted textures by key. Rebuild an evicted map with the
+// same painter in the usual streaming queue before revealing its tile.
+import { landmarkMapCache } from './map-cache.js';
 import * as THREE from 'three';
 import { noiseDots } from './texture-dots.js';
 export { noiseDots, noiseSteps } from './texture-dots.js';
 import { makePart, mergeParts } from './parts.js';
 import { breakable, edge } from '../walls/breakables.js';
-import { groundY, rng, freeCanvas, weld, weldSteps } from '../core/core.js';
+import { groundY, rng, freeCanvas, retireCanvas, weld, weldSteps } from '../core/core.js';
 import { sliceOver } from '../core/slice.js';
 import { finishChurch } from './church-finishes.js';
 import { splitBin } from './lmc-lod.js';
@@ -70,9 +71,17 @@ export function finishNext() {
   if (job.next().done) JOBS.shift();
   return JOBS.length > 0;
 }
-function getMat(key) {
+const maps = landmarkMapCache(8 * 1024 * 1024, key => {
+  const material = CACHE[key];
+  delete CACHE[key];
+  retireCanvas(material.map);
+  material.dispose();
+});
+function getMat(key, geometry) {
+  const d = DEFS[key];
+  if (d.paint) maps.retain(key, geometry, d.w, d.h);
   if (CACHE[key]) { if (!LATER) UNPAINTED.get(key)?.(); return CACHE[key]; }
-  const d = DEFS[key]; let map = null;
+  let map = null;
   if (d.paint) {
     const cv = document.createElement('canvas'); cv.width = d.w; cv.height = d.h;
     const coat = coatOf(key, d.w);
@@ -94,6 +103,7 @@ function getMat(key) {
       freeCanvas(t, repaint);
       t.needsUpdate = true;
       UNPAINTED.delete(key);
+      maps.painted(key);
     }
     if (LATER) {
       const job = firstPaint();
@@ -169,7 +179,7 @@ function mesh(name, k, geos, cell = '') {
       start += part.count;
     }
   }
-  const m = new THREE.Mesh(merged, getMat(k));
+  const m = new THREE.Mesh(merged, getMat(k, merged));
   m.castShadow = !DEFS[k].opts.noShadow; m.receiveShadow = true; m.name = name + ':' + k + cell;
   if (!ready) { if (LATER) JOBS.push(weldSteps(merged)); else weld(merged); }
   // Visibility sorting changes triangle order. Keep the original ranges for impacts.
