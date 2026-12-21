@@ -72,6 +72,16 @@ function snapshot([x,z]){
 // Return only local samples. Evaluate the two traces at common tick times.
 async function trace([x,z,duration]){
   const d=__peds, frames=[], stop=performance.now()+duration;
+  // Passive browser frame timing for the live pair. This is a desktop
+  // browser with a touch viewport, not a physical phone GPU reading.
+  const intervals=[];
+  let last;
+  function sample(t){
+    if(last!==undefined)intervals.push(t-last);
+    last=t;
+    if(performance.now()<stop)requestAnimationFrame(sample);
+  }
+  requestAnimationFrame(sample);
   while(performance.now()<stop){
     await new Promise(resolve=>setTimeout(resolve,75));
     const room=__p2p.relay();
@@ -87,7 +97,10 @@ async function trace([x,z,duration]){
         p[d.streetIds[i]]=[d.X[i],d.Z[i],d.VAR[i]];
     frames.push({v,p,time});
   }
-  return frames;
+  const elapsed=intervals.reduce((a,b)=>a+b,0);
+  intervals.sort((a,b)=>a-b);
+  return {frames,timing:{frames:intervals.length,fps:elapsed?Math.round(10000*intervals.length/elapsed)/10:null,
+    p95:intervals[Math.floor(intervals.length*.95)]??null,over50:intervals.filter(t=>t>50).length}};
 }
 function compare(a,b,type,x,z){
   const radius=type==='p'?60:115;
@@ -109,10 +122,11 @@ function compare(a,b,type,x,z){
       const metres=Math.hypot(l[0]+t*(r[0]-l[0])-px,l[1]+t*(r[1]-l[1])-pz);
       assert.ok(Number.isFinite(metres),'invalid pose');
       errors.push(metres);
-      if(type==='v'&&metres>2&&(!worst||metres>worst.metres)){
+      if(metres>(type==='v'?2:1.5)&&(!worst||metres>worst.metres)){
         const a=row[type][id],b=t<.5?l:r;
         worst={metres,id,model,range:Math.round(Math.hypot(px-x,pz-z)),
-          route:[a[3],b[3]],routeTime:[a[4],b[4]],held:[a[5],b[5]]};
+          points:[[px,pz],b.slice(0,2)]};
+        if(type==='v')Object.assign(worst,{route:[a[3],b[3]],routeTime:[a[4],b[4]],held:[a[5],b[5]]});
       }
     }
   }
@@ -144,9 +158,15 @@ try{
       for(const k of ['fixed','parking']){
         const match=JSON.stringify(A[k])===JSON.stringify(B[k]);
         street[k]=[A[k].length,B[k].length,match];
+        if(!match){
+          const i=A[k].findIndex((v,i)=>v!==B[k][i]);
+          const sameSet=JSON.stringify(A[k].slice().sort())===JSON.stringify(B[k].slice().sort());
+          console.log(JSON.stringify({site,category:k,sameSet,firstDifference:[A[k][i],B[k][i]]}));
+        }
         if(!match||!A[k].length)failures.push([site,k]);
       }
-      const [a,b]=await both(trace);
+      const [{frames:a,timing:desktop},{frames:b,timing:touch}]=await both(trace);
+      console.log(JSON.stringify({site,timing:{desktop,touch}}));
       const drift={};
       for(const k of ['p','v']){
         drift[k]=[compare(a,b,k,x,z),compare(b,a,k,x,z)];
