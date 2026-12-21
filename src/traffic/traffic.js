@@ -39,6 +39,7 @@ import { buildTwoWheelTrafficGeometry } from '../vehicles/traffic-geometry.js';
 import { TWO_WHEEL_MODELS } from '../vehicles/two-wheel-builder.js';
 import { OCCUPANTS } from '../vehicles/surface.js';
 import { seatPeople } from '../vehicles/cabin-people.js';   // Marco's car families: traffic draws only their outside (shell)
+import { busDisplay } from './bus-display.js';
 import { BUS_ROUTES, BUS_STOPS } from '../../assets/traffic/bus-routes.js';
 import { buildPoliceModels, makePoliceDecal } from '../../assets/traffic/police-models.js';
 import { makeCarrettoDecal } from '../../assets/traffic/carretto-art.js';   // the painted boards of the Sicilian cart
@@ -371,26 +372,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   const SIGN_ROW_O = new THREE.InstancedBufferAttribute(new Float32Array(CAP), 1);   // the old bus's
   let SIGN = null, SIGN_T = null, SIGN_O = null;
   if (ROWS.length) {
-    const cv = document.createElement('canvas'), W = 128, H = 16;
-    cv.width = W * 2; cv.height = H * 2 * ROWS.length;
-    const g = cv.getContext('2d'), tmp = document.createElement('canvas'), tg = tmp.getContext('2d');
-    tmp.width = W; tmp.height = H; g.imageSmoothingEnabled = false;
-    const paintRows = () => { g.imageSmoothingEnabled = false; ROWS.forEach((r, i) => {
-      tg.fillStyle = '#080604'; tg.fillRect(0, 0, W, H);
-      const text = (r.ref + ' ' + r.to).trim().toUpperCase().replace(/^(PARCHEGGIO|PIAZZALE|STAZIONE) /, m => m.slice(0, 4) + '. ');
-      let px = 11; tg.textBaseline = 'middle';
-      do { tg.font = `bold ${px}px monospace`; px--; } while (tg.measureText(text).width > W - 6 && px > 6);
-      tg.fillStyle = '#ffae1a'; tg.fillText(text, 3, H / 2 + 1);
-      g.drawImage(tmp, 0, i * H * 2, W * 2, H * 2);
-    }); };
-    paintRows();
-    const tex = freeCanvas(new THREE.CanvasTexture(cv), paintRows); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
-    const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
-    mat.onBeforeCompile = sh => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float row;')
-        .replace('#include <uv_vertex>', `#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv.y = ( ${ROWS.length}.0 - row - 1.0 + uv.y ) / ${ROWS.length}.0;\n#endif`);
-    };
-    mat.customProgramCacheKey = () => 'bus-led-' + ROWS.length;
+    const mat = busDisplay(ROWS, freeCanvas);
     const geo = busSignGeometry(); geo.setAttribute('row', SIGN_ROW);
     SIGN = new THREE.InstancedMesh(geo, mat, CAP);
     SIGN.instanceMatrix = MESH.bus.instanceMatrix; SIGN.count = 0; SIGN.frustumCulled = false;
