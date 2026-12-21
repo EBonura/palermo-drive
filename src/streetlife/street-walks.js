@@ -109,3 +109,44 @@ export function parkingExit(x,z,tx,tz,cell,clear) {
   }
   return exit;
 }
+
+// Day and night densities share one admission roll. The quieter shift
+// supplies the regulars and the busier one adds its own extras. An anchor
+// can then keep its clothes, speed and pause across a shift change, even
+// when a viewer joins after the switch. No extra actor IDs or packets.
+export function nightRegular(chance,day,night){
+  return chance<night && (night<=day || chance>=day);
+}
+
+// A late parking mask can change the winning direction without ever
+// blocking the walker's current step. Re-evaluate from the same origin,
+// then retrace the old leg on foot instead of jumping to the new sample.
+export function refreshWalk(id,path,cell,block){
+  if(!cell(path.x,path.z))return false;
+  const next=walkPath(id,path.x,path.z,cell,block,path.speed,path.pause);
+  if(next.travel<.9 || (next.dx===path.dx && next.dz===path.dz && next.travel===path.travel))return false;
+  Object.assign(path,next);
+  path.returnTo={x:path.x,z:path.z};
+  return true;
+}
+
+// A bumper can push someone onto the far side of a corner. The direct
+// line to their current timetable position may now hit a wall. Rejoin
+// the original segment nearby, only along a short walkable connector.
+export function rejoinWalk(path,x,z,clear){
+  const length=path.speed*path.travel;
+  const along=(x-path.x)*path.dx+(z-path.z)*path.dz;
+  const nearest=Math.min(length,Math.max(0,along));
+  for(let i=0;i<=12;i++){
+    const s=nearest+(i%2?1:-1)*Math.ceil(i/2)*.5;
+    if(s<0||s>length)continue;
+    const px=path.x+s*path.dx, pz=path.z+s*path.dz;
+    const dx=px-x,dz=pz-z,d2=dx*dx+dz*dz;
+    if(d2<.16 || d2>25)continue;
+    const n=Math.ceil(Math.sqrt(d2)/.2);
+    let step=1;
+    for(;step<=n;step++)if(!clear(x+dx*step/n,z+dz*step/n))break;
+    if(step>n)return {x:px,z:pz};
+  }
+  return null;
+}

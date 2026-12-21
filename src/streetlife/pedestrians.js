@@ -3,7 +3,7 @@ import { yieldGuest } from './guest-space.js';
 import { yieldToTraffic } from './traffic-clearance.js';
 import { WALKER_KNOCK, liftWalker, carryWalker, tumbleAngle } from '../core/impact.js';
 import { streetNow } from '../online/street-clock.js';
-import { walkSpeed, runSpeed, streetId, passengerId, roll, PITCH, streetScanner, launchTicks, sampleWalk, walkPath, parkingExit } from './street-walks.js';
+import { walkSpeed, runSpeed, streetId, passengerId, roll, PITCH, streetScanner, launchTicks, sampleWalk, walkPath, parkingExit, refreshWalk, nightRegular, rejoinWalk } from './street-walks.js';
 import { walkerGrid } from './walker-grid.js';
 import { fitRaceFan } from './race-verge.js';
 // Pedestrians: 4-direction billboard sprites walking sidewalks, pedestrian streets and piazze. Owned by the pedestrian work.
@@ -151,7 +151,7 @@ export function createPedestrians(env) {
   // index a tile's data into a mask holder (nothing is rasterised yet)
   function register(t) {
     const d = t.data, st = d.streets || {}, x0 = t.i * WTS, z0 = t.j * WTS, nb = WTS * CPM / BC;
-    const w = { t, x0, z0, x1: x0 + WTS, z1: z0 + WTS, i: t.i, j: t.j, ahead: new Array(nb * nb), blocks: new Array(nb * nb).fill(null), parking: new Array(nb * nb).fill(null), dirty: new Uint8Array(nb * nb), bi: new Array(nb * nb).fill(null), bld: [], idle: new Map(), dz: new Uint8Array((WTS / DZ) * (WTS / DZ)).fill(255) };
+    const w = { t, x0, z0, x1: x0 + WTS, z1: z0 + WTS, i: t.i, j: t.j, ahead: new Array(nb * nb), blocks: new Array(nb * nb).fill(null), parking: new Array(nb * nb).fill(null), dirty: new Uint8Array(nb * nb), parkingVersion: new Uint32Array(nb * nb), bi: new Array(nb * nb).fill(null), bld: [], idle: new Map(), dz: new Uint8Array((WTS / DZ) * (WTS / DZ)).fill(255) };
     // passes: 0 class-2 fill, 1 class-1 fill, 2 class-3 fill, 3 erase
     const add = (it, bx, own) => {
       it.a = bx[0]; it.b = bx[1]; it.c = bx[2]; it.d = bx[3];
@@ -304,7 +304,11 @@ export function createPedestrians(env) {
     const xe = Math.floor((x + 7) / BM), ze = Math.floor((z + 7) / BM);
     for (let i = Math.floor((x - 7) / BM); i <= xe; i++) for (let j = Math.floor((z - 7) / BM); j <= ze; j++) {
       const w = wts.get(wkey(Math.floor(i / 8), Math.floor(j / 8)));
-      if (w) w.dirty[(j & 7) * 8 + (i & 7)] = 1;
+      if (w) {
+        const k=(j & 7)*8+(i & 7);
+        w.dirty[k]=1;
+        w.parkingVersion[k]++;
+      }
     }
   });
   function stampCars(w, k) {
@@ -1032,6 +1036,15 @@ export function createPedestrians(env) {
   // losing roll before querying pavement, parked cars, zones and active IDs.
   const maxFactor=Math.max(1,...GK)*1.95*PITCH*PITCH;
   const maxDay=Math.max(...profDay)*maxFactor, maxNight=Math.max(...profNight)*maxFactor;
+  function walkAdmission(x,z,cl,zn,night){
+    const factor = zn===6+SHOREP || zn===lidoZone ? 1.18 : zn<6 ? 1.35 : 1.95;
+    return densAt(x,z,night,1) * (cl===2 ? GK[zn] : cl===3 ? .5 : 1) * factor*PITCH*PITCH;
+  }
+  let refreshBudget=0;
+  function parkingVersion(x,z){
+    const w=wtAt(x,z);
+    return w ? w.parkingVersion[(Math.floor(z/BM)&7)*8+(Math.floor(x/BM)&7)] : -1;
+  }
   function sharedSpawn(gx, gz, passenger) {
     const full = N.n >= Math.min(quality.cap+(passenger?2:0),CAP);
     if (full && (!farCount || passenger)) return;
@@ -1044,12 +1057,16 @@ export function createPedestrians(env) {
     if ((cx-x)**2+(cz-z)**2 > (full ? 70**2 : quality.R**2)) return;
     const cl = cell(x,z);
     if (!cl) return;
-    const zn = zoneCode(x,z,streetNight);
-    const factor = zn===6+SHOREP || zn===lidoZone ? 1.18 : zn<6 ? 1.35 : 1.95;
-    const prob = densAt(x,z,streetNight,streetDensity) * (cl===2 ? GK[zn] : cl===3 ? .5 : 1) * factor*PITCH*PITCH;
-    if (!passenger && chance >= prob) return;
-    const weights = streetNight ? VWN[zn] : VW[zn];
-    let choice = roll(id,7)*(streetNight ? VWNsum[zn] : VWsum[zn]), vi = 0;
+    const zoneNow=zoneCode(x,z,streetNight);
+    const current=walkAdmission(x,z,cl,zoneNow,streetNight);
+    if(!passenger && chance>=current*streetDensity)return;
+    const zoneOther=zoneCode(x,z,!streetNight);
+    const other=walkAdmission(x,z,cl,zoneOther,!streetNight);
+    const day=streetNight ? other : current, night=streetNight ? current : other;
+    const dark=passenger ? streetNight : nightRegular(chance,day,night);
+    const zn=dark===streetNight ? zoneNow : zoneOther;
+    const weights = dark ? VWN[zn] : VW[zn];
+    let choice = roll(id,7)*(dark ? VWNsum[zn] : VWsum[zn]), vi = 0;
     while (vi < weights.length && (choice -= weights[vi]) >= 0) vi++;
     if (vi === weights.length) return;
     // Avoid synchronous texture builds on a phone still loading the cast.
@@ -1062,7 +1079,7 @@ export function createPedestrians(env) {
       if (it.k==='busstop' && d<20) { bus=true; stop=it; break; }
       if (d<6) stop=it;
     }
-    const pause = stop || (streetNight && zn===5) ? 30+roll(id,8)*40 : 1+roll(id,8)*7;
+    const pause = stop || (dark && zn===5) ? 30+roll(id,8)*40 : 1+roll(id,8)*7;
     // Use the same parked-car mask for planning and stepping. Otherwise
     // two arrivals on opposite sides of a van can wait there indefinitely.
     if(!walkCell(x,z))return;
@@ -1078,6 +1095,9 @@ export function createPedestrians(env) {
     const i = addAgent(walkPose.x,walkPose.z,cl,zn,true,walkPose.h,0,vi);
     streetIds[i] = id; streetPaths[i] = path; streetSlots.set(id,i);
     path.night = streetNight;
+    path.dayAdmission=day;
+    path.nightAdmission=night;
+    path.parkingVersion=parkingVersion(x,z);
     path.pause = pause;
     path.strideOffset=roll(id,14);
     path.airRemainder=0;
@@ -1143,12 +1163,8 @@ export function createPedestrians(env) {
       if(path.blocked>.25 && streetTime>=(path.retryAt||0)){
         path.retryAt=streetTime+1.5;
         path.escape=parkingExit(X[i],Z[i],walkPose.x,walkPose.z,cell,walkCell);
-        if(walkCell(path.x,path.z)){
-          const next=walkPath(who(i),path.x,path.z,walkCell,BM,path.speed,path.pause);
-          if(next.travel>=.9 && (next.dx!==path.dx || next.dz!==path.dz || next.travel!==path.travel)){
-            Object.assign(path,next);
-            path.returnTo={x:path.x,z:path.z};
-          }
+        if(!refreshWalk(who(i),path,walkCell,BM) && !path.escape && dd>1 && walkCell(X[i],Z[i])){
+          path.returnTo=rejoinWalk(path,X[i],Z[i],walkCell);
         }
       }
       if (path.blocked>.65 && LEAVE[i]<0 && recoveringUntil[i]<=AGE[i] && !walkerWatched(X[i],Z[i],car,streetViewers,35)) LEAVE[i]=1;
@@ -1165,7 +1181,22 @@ export function createPedestrians(env) {
     if ((STEER[i]-=dt)<=0) {
       STEER[i]=.55;
       SHT[i]=inSun(x,z);
-      if (path.night!==streetNight && LEAVE[i]<0 && recoveringUntil[i]<=AGE[i] && !walkerWatched(X[i],Z[i],car,streetViewers,20)) LEAVE[i]=1;
+      // A previously clear route can be valid yet different from the
+      // winner on a late join. Inspect its own block on the staggered
+      // steering tick. Bound the replan work when a whole tile arrives.
+      if(refreshBudget && path.exitAt===undefined && !path.returnTo && !path.escape){
+        const version=parkingVersion(path.x,path.z);
+        if(version>=0 && version!==path.parkingVersion){
+          refreshBudget--;
+          path.parkingVersion=version;
+          refreshWalk(streetIds[i],path,walkCell,BM);
+        }
+      }
+      if (path.night!==streetNight && path.exitAt===undefined && LEAVE[i]<0 && recoveringUntil[i]<=AGE[i]){
+        const chance=streetNight ? path.nightAdmission : path.dayAdmission;
+        if(roll(streetIds[i],6)<chance*streetDensity)path.night=streetNight;
+        else if(!walkerWatched(X[i],Z[i],car,streetViewers,20))LEAVE[i]=1;
+      }
     }
   }
 
@@ -1600,9 +1631,14 @@ export function createPedestrians(env) {
   // controller only checks people within one stride, never the entire cast.
   const bodies=new Int16Array(CAP), guests=[], trafficBodies=[], peerBodies=[], streetViewers=[];
   const point={x:0,z:0}, roadside=[];
-  let bodyN=0;
+  let bodyN=0, contactX=0, contactZ=0;
   function contactLists() {
     bodyN=0;
+    // Centre the same fixed cost contact area between nearby players.
+    // Otherwise one viewer can be inside the cafe or bumper cutoff
+    // while the other keeps walking through the same obstruction.
+    contactX=car.x;contactZ=car.z;
+    let viewers=1;
     guests.length=trafficBodies.length=peerBodies.length=streetViewers.length=0;
     roadside.length=0;
     for(const c of scripted.values()) {
@@ -1615,11 +1651,15 @@ export function createPedestrians(env) {
     if(sharing && env.streetPeers) for(const peer of env.streetPeers()) {
       if(!peer.shown || peer.away) continue;
       streetViewers.push(peer);
+      if((peer.x-car.x)**2+(peer.z-car.z)**2<10**2){
+        contactX+=peer.x;contactZ+=peer.z;viewers++;
+      }
       if(peer.vehicle==='foot' && !(peer.h>2) &&
          (peer.x-car.x)**2+(peer.z-car.z)**2<35**2)peerBodies.push(peer);
     }
+    contactX/=viewers;contactZ/=viewers;
     if(env.traffic?.vehicles)for(const v of env.traffic.vehicles) {
-      if(!v.dead&&!v.fly&&!v.down && (v.x-car.x)**2+(v.z-car.z)**2<48**2){
+      if(!v.dead&&!v.fly&&!v.down && (v.x-contactX)**2+(v.z-contactZ)**2<48**2){
         v.walkFX=Math.sin(v.h);v.walkFZ=Math.cos(v.h);
         v.walkLead=Math.min(9,1.2+Math.max(0,v.v)*.85);
         trafficBodies.push(v);
@@ -2011,6 +2051,7 @@ export function createPedestrians(env) {
     }
     if (sharing) {
       streetTime = streetNow()/1000;
+      refreshBudget=2;
       if (boardedUntil.size) for (const [id,until] of boardedUntil) if (streetTime>=until) {
         // A long fight can outlive the normal absence window. Never let
         // the same scheduled walker reappear beside their scripted self.
@@ -2206,11 +2247,11 @@ export function createPedestrians(env) {
         }
       }
 
-      if (ST[i]<FLY && env.props?.avoidCafe && (X[i]-car.x)**2+(Z[i]-car.z)**2<26**2) {
+      if (ST[i]<FLY && env.props?.avoidCafe && (X[i]-contactX)**2+(Z[i]-contactZ)**2<26**2) {
         point.x=X[i]; point.z=Z[i]; point.footY=Y[i];
         if (env.props.avoidCafe(point) && walkCell(point.x,point.z)) { X[i]=point.x; Z[i]=point.z; }
       }
-      if (ST[i]<FLY && trafficBodies.length && (X[i]-car.x)**2+(Z[i]-car.z)**2<32**2) {
+      if (ST[i]<FLY && trafficBodies.length && (X[i]-contactX)**2+(Z[i]-contactZ)**2<32**2) {
         point.x=X[i];point.z=Z[i];
         yieldToTraffic(point,hx,hz,Y[i],who(i),dti,trafficBodies,env.traffic.vehicleY,walkCell);
         if (ST[i]<=WAIT && (point.x!==X[i] || point.z!==Z[i])) {
