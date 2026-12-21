@@ -55,10 +55,30 @@ export function defMat(key, w, h, texM, paint, opts = {}) {
 }
 // A model built for the streamed city (src/city/world.js) leaves its painting and welding for later: built in one go a monument was a 20 to 65 ms step on the throttled
 // phone test, painting two fifths of it. buildLater() queues them, and the caller runs finishNext() until it answers false, giving the screen back in between,
-// before the model goes into the scene. Anyone else who asks for a material that is still waiting gets it painted there and then.
-let LATER = false;
+// before the model goes into the scene. Distant opaque maps can wait even longer, up to their first draw.
+let LATER = false, distant = null;
+// Keep opaque artwork outside the player's neighbourhood unallocated until
+// approached or drawn. Cutouts still need their maps for the shadow pass.
+const dormant = new Map();
+// Expensive painters yield so they can span several streaming slices.
+// Never force one of those to run in a single frame on a camera turn.
+const generatorPrototype = Object.getPrototypeOf(function* () {});
 const JOBS = [], UNPAINTED = new Map();   // key -> its paint job
-export function buildLater(fn) { LATER = true; try { return fn(); } finally { LATER = false; } }
+export function buildLater(fn, farSite = null) {
+  LATER = true;
+  distant = farSite;
+  try { return fn(); } finally { LATER = false; distant = null; }
+}
+// Recheck on the same cadence as tile demand. Use the regular sliced paint
+// queue for approaches and finish synchronously for an unexpected first view.
+export function* approachLandmarks(x, z, range) {
+  for (const [key, { site, job }] of dormant) {
+    if (Math.hypot(x - site.x, z - site.z) <= range + site.radius) {
+      dormant.delete(key);
+      yield job;
+    }
+  }
+}
 // A finish that reads vertex attributes must run after the queued welds.
 // Standalone builds have already completed those welds synchronously.
 export function afterWeld(fn) {
@@ -74,16 +94,26 @@ export function finishNext() {
 const maps = landmarkMapCache(8 * 1024 * 1024, key => {
   const material = CACHE[key];
   delete CACHE[key];
-  retireCanvas(material.map);
+  if (dormant.delete(key)) {
+    UNPAINTED.delete(key);
+    material.map.dispose();
+  } else retireCanvas(material.map);
   material.dispose();
-});
+}, key => dormant.has(key));
 function getMat(key, geometry) {
   const d = DEFS[key];
   if (d.paint) maps.retain(key, geometry, d.w, d.h);
-  if (CACHE[key]) { if (!LATER) UNPAINTED.get(key)?.(); return CACHE[key]; }
+  if (CACHE[key]) {
+    if (!LATER) UNPAINTED.get(key)?.();
+    else if (!distant && dormant.has(key)) {
+      JOBS.push(dormant.get(key).job);
+      dormant.delete(key);
+    }
+    return CACHE[key];
+  }
   let map = null;
   if (d.paint) {
-    const cv = document.createElement('canvas'); cv.width = d.w; cv.height = d.h;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 1;
     const coat = coatOf(key, d.w);
     const t = map = new THREE.CanvasTexture(cv);
     // Each painter owns its canvas. Keep the same iterator if a synchronous
@@ -99,6 +129,8 @@ function getMat(key, geometry) {
       while (!steps.next().done) {}
     }
     function* firstPaint() {
+      dormant.delete(key);
+      cv.width = d.w; cv.height = d.h;
       yield* paint(cv.getContext('2d'), d.w, d.h);
       freeCanvas(t, repaint);
       t.needsUpdate = true;
@@ -108,7 +140,9 @@ function getMat(key, geometry) {
     if (LATER) {
       const job = firstPaint();
       UNPAINTED.set(key, () => { while (!job.next().done) {} });
-      JOBS.push(job);
+      if (distant && !d.opts.alphaTest && !d.opts.transparent && Object.getPrototypeOf(d.paint) !== generatorPrototype) {
+        dormant.set(key, { site: distant, job });
+      } else JOBS.push(job);
     } else {
       const job = firstPaint();
       while (!job.next().done) {}
@@ -180,6 +214,12 @@ function mesh(name, k, geos, cell = '') {
     }
   }
   const m = new THREE.Mesh(merged, getMat(k, merged));
+  if (UNPAINTED.has(k)) {
+    m.onBeforeRender = function () {
+      UNPAINTED.get(k)?.();
+      delete this.onBeforeRender;
+    };
+  }
   m.castShadow = !DEFS[k].opts.noShadow; m.receiveShadow = true; m.name = name + ':' + k + cell;
   if (!ready) { if (LATER) JOBS.push(weldSteps(merged)); else weld(merged); }
   // Visibility sorting changes triangle order. Keep the original ranges for impacts.

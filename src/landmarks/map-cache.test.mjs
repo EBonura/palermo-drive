@@ -54,3 +54,21 @@ test('reusing an idle map protects it and updates its recency', () => {
   painted('d');
   assert.deepEqual(removed, ['b', 'c']);
 });
+
+test('an unseen map leaves with its last mesh and can be rebuilt normally', () => {
+  const removed = [];
+  let dormant = true;
+  const cache = landmarkMapCache(1024, key => removed.push(key), () => dormant);
+  const a = new EventTarget(), b = new EventTarget();
+  cache.retain('wall', a, 4, 4);
+  cache.retain('wall', b, 4, 4);
+  a.dispatchEvent(new Event('dispose'));
+  assert.deepEqual(removed, []);
+  b.dispatchEvent(new Event('dispose'));
+  assert.deepEqual(removed, ['wall']);
+  dormant = false;
+  cache.retain('wall', a, 4, 4);
+  cache.painted('wall');
+  a.dispatchEvent(new Event('dispose'));
+  assert.deepEqual(removed, ['wall']);
+});

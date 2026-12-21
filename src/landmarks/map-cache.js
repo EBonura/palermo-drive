@@ -1,10 +1,18 @@
 // Keep recently unloaded landmarks warm for a U-turn. Visible tiles, both
 // sides of a fade and unfinished paint jobs never compete for this budget.
-export function landmarkMapCache(limit, evict) {
+export function landmarkMapCache(limit, evict, dormant = () => false) {
   const records = new Map(), idle = new Map();
   let bytes = 0;
   function retire(key, entry) {
-    if (!entry.ready || entry.users || idle.has(key)) return;
+    if (entry.users || idle.has(key)) return;
+    if (!entry.ready) {
+      // An unstarted map has no queued work and no useful pixels to cache.
+      if (dormant(key)) {
+        records.delete(key);
+        evict(key);
+      }
+      return;
+    }
     idle.set(key, entry);
     bytes += entry.bytes;
     while (bytes > limit && idle.size) {

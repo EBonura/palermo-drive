@@ -70,7 +70,7 @@ import { onSferracavalloMole } from './sferracavallo-mole.js';
 import { initQuays, registerQuays, unregisterQuays, carve as carveQuay, tileQuays, buildQuayMeshes, disposeQuayMeshes } from './quays.js';   // the harbour's quays (board item n10)
 import { inLane } from '../roads/bridges.js';   // the lane of a deck at street level: fences stand clear of it
 import { buildCanopies } from '../buildings/canopies.js';
-import { buildLater, finishNext } from '../landmarks/lmc-kit.js';   // the landmark models' painting and welding, done a piece at a time
+import { approachLandmarks, buildLater, finishNext } from '../landmarks/lmc-kit.js';   // the landmark models' painting and welding, done a piece at a time
 import { createLmLod } from '../landmarks/lmc-lod.js';   // the small parts of the landmark models, drawn only near (the same distance as the buildings' detail)
 import { CENTRO_LANDMARKS } from '../landmarks/landmarks.js';   // the centro landmark models: built here, when the tiles under them have loaded
 
@@ -1758,11 +1758,12 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       // a model reads the ground under its whole footprint: wait (8 s at most) for the tiles round it that are on their way, so it stands on the streamed ground and not on the far grid
       for (let t0 = performance.now(); t.want >= 2 && performance.now() - t0 < 8000 && lmNeighboursPending(l);) yield new Promise(r => setTimeout(r, 200));
       try {
+        const farSite = Math.hypot(l.x - focus.x, l.z - focus.z) > CFG.viewNear + l.radius ? l : null;
         let o, ms = 0;
         if (l.buildSteps) {
           const job = l.buildSteps(ctx);
           for (;;) {
-            const start = performance.now(), step = buildLater(() => job.next());
+            const start = performance.now(), step = buildLater(() => job.next(), farSite);
             ms += performance.now() - start;
             if (step.done) { o = step.value; break; }
             yield;
@@ -1770,7 +1771,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           }
         } else {
           const start = performance.now();
-          o = buildLater(() => l.build(ctx));
+          o = buildLater(() => l.build(ctx), farSite);
           ms = performance.now() - start;
         }
         (stat.lm = stat.lm || []).push([l.name, +ms.toFixed(1)]);
@@ -1779,7 +1780,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         if (o?.breakables) (bg.breakables ||= []).push(...o.breakables);
         if (o) { bg.add(o); if (o.userData.palms) { const pl = o.userData.palms, n = pl.length / 5; let cx = 0, cz = 0; for (let i = 0; i < pl.length; i += 5) { cx += pl[i] / n; cz += pl[i + 2] / n; } let rr = 0; for (let i = 0; i < pl.length; i += 5) rr = Math.max(rr, Math.hypot(pl[i] - cx, pl[i + 2] - cz)); (stat.palms ||= []).push([l.name, n, Math.round(cx), Math.round(cz), Math.ceil(rr), Array.from(pl).filter((v, k) => k % 5 === 0 || k % 5 === 2)]); } if (o.userData.palms) t.woodTrees = t.woodTrees ? Float32Array.from([...t.woodTrees, ...offRoad(t, palmRows(o.userData.palms))]) : Float32Array.from(offRoad(t, palmRows(o.userData.palms))); if (o.userData.trees) t.woodTrees = Float32Array.from([...(t.woodTrees || []), ...offRoad(t, Array.from(o.userData.trees))]); if (occ) for (const s of o.userData.solids || []) occ.add(...s); yield; } } catch (e) { console.error('[world] landmark', l.name, e); }   // userData.solids: [flat, holes, roofY] the model stands solid up to, so it hides what is behind it as the generic building did (src/render/engine-lean.js)
     }
-    t.stage = 'bldFull:finish'; while (finishNext()) if (sliceOver()) yield;   // the models' textures and welds, one at a time (src/landmarks/lmc-kit.js): all done before they go into the scene
+    t.stage = 'bldFull:finish'; while (finishNext()) if (sliceOver()) yield;   // welds and nearby textures, one at a time (src/landmarks/lmc-kit.js)
     if (t.want < 2) { disposeObj(bg); return; }
     t.stage = 'bldFull:place'; yield* place(t, 'bldFull', bg);
     // the low buildings stay under the full ones while these dither in over FADE_S seconds (the two are exact complements, src/render/lodfade.js), and go when it is done: no pop at the swap
@@ -2382,6 +2383,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       wantedTimer += dt;
       if (wantedTimer > 0.5 || Math.hypot(focus.x - lastWanted.x, focus.z - lastWanted.z) > 30) {
         wantedTimer = 0; lastWanted.x = focus.x; lastWanted.z = focus.z;
+        for (const gen of approachLandmarks(focus.x, focus.z, CFG.viewNear)) {
+          tasks.push({ t: { pd: 0 }, gen, wait: null, name: 'landmark-map' });
+        }
         updateWanted(focus.x, focus.z);   // includes markView before prioritising tile jobs
       } else markView();
       farTreesStep(dt);
