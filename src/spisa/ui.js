@@ -7,6 +7,9 @@ import { zone } from '../ui/hud.js';
 import { chips } from '../ui/hud-ask.js';
 import { ITEMS, unitPrice } from './items.js';
 
+// A circular fan can only recycle a button when both slots are off screen.
+const fanRadius = 7;
+const canLoop = count => count > 2 * fanRadius + 1;
 const bag = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l1 13H3zM8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 const safe = s => String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const euro = n => '€ ' + n.toFixed(2).replace('.', T(',', '.'));
@@ -263,7 +266,11 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
       '<footer><div role="status"></div><span class="sp-controls">'+controls+'</span>'+(searching?'':shop?pay:(vendor?door:''))+confirm+'</footer></section>';
     if (!returnToTab) panel.setAttribute('aria-modal','true');
     panel.hidden = false;
-    if (strip) attachStrip(find('.sp-list'),()=>anchor,select,true);
+    if (strip) {
+      const lane=find('.sp-list');
+      lane.classList.toggle('sp-compact',list.length<=4);
+      attachStrip(lane,()=>anchor,select,{fan:true,loop:canLoop(list.length)});
+    }
     if (shop) recalc();
     select(strip ? Math.max(0,list.indexOf(remembered.get(family))) : 0);
     panel.focus({preventScroll:true});
@@ -299,17 +306,19 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
       anchor=pos;
       const id=list[pos];
       remembered.set(family,id);
-      // Keep one button per item. Put each on its nearest side of the fan
-      // and skip the flight across the centre when wrapping at the edges.
+      // Keep short lists in stock order, including the item opposite the
+      // selection in an even-sized bag. Only recycle beyond the visible fan.
+      const loop=canLoop(list.length);
+      if (list.length<=4) find('.sp-list').style.setProperty('--offset',pos-(list.length-1)/2);
       for (let i=0; i<list.length; i++) {
         let slot=i-pos;
-        if (slot>list.length/2) slot-=list.length;
-        if (slot<-list.length/2) slot+=list.length;
+        if (loop && slot>list.length/2) slot-=list.length;
+        if (loop && slot<-list.length/2) slot+=list.length;
         const row=rows[i];
-        row.classList.toggle('sp-wrap',Math.abs(Number(row.dataset.slot)-slot)>1);
+        row.classList.toggle('sp-wrap',loop && Math.abs(Number(row.dataset.slot)-slot)>1);
         row.dataset.slot=slot;
         row.style.setProperty('--slot',slot);
-        row.hidden=Math.abs(slot)>7;
+        row.hidden=Math.abs(slot)>fanRadius;
       }
       find('.sp-choice [aria-live]').innerHTML='<em>'+categoryLabels()[ITEMS[id].family]+' · '+(pos+1)+' / '+list.length+
         '</em><b>'+safe(ITEMS[id].name)+'</b><div>'+uses(id)+'</div>';

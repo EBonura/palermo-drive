@@ -193,12 +193,19 @@ html.pd-map-low #sp-life { left:var(--mini); right:calc(var(--mini)*.35) }
 }
 #spisa .sp-window .sp-list [data-row] {
   --d:calc(var(--slot) - var(--slide,0));
+  --bend:var(--d);
   position:absolute; left:calc(50% - var(--tile)/2); top:calc(46% - var(--tile)/2);
   width:var(--tile); height:var(--tile); margin:0; padding:0; border-radius:50%; touch-action:none;
   background:#180e1c88; border:1px solid #ffd7d44a; justify-content:center;
-  transform:translate(calc((var(--d) + clamp(-1,var(--d),1)*.28)*100%),calc(var(--d)*var(--d)*5%))
-    rotate(calc(var(--d)*13deg)) scale(var(--grow,.84));
+  transform:translate(calc((var(--d) + var(--shift,0) + clamp(-1,var(--d),1)*.28)*100%),calc(var(--bend)*var(--bend)*5%))
+    rotate(calc(var(--bend)*13deg)) scale(var(--grow,.84));
   transition:transform .19s cubic-bezier(.17,.84,.23,1);
+}
+/* Keep all four tiles in view. As the selection moves, make room for
+   the enlarged model without sending the other items across the screen. */
+#spisa .sp-window .sp-compact [data-row] {
+  --shift:calc((var(--offset) + var(--slide,0)) * .85);
+  --bend:clamp(-2,var(--d),2);
 }
 #spisa .sp-window .sp-list [data-row][hidden] { display:none }
 #spisa .sp-window .sp-list.sp-drag [data-row], #spisa .sp-window .sp-list .sp-wrap { transition:none }

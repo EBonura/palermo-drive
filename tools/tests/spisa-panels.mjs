@@ -52,10 +52,52 @@ try {
   await page.tap('[data-do=more]');
   await page.tap('[data-do=pay]');
   assert.deepEqual(await page.evaluate(()=>[ui.mode(),wallet.cash,stock.count('triplo')]),['',192,1]);
+  const picked=()=>page.$eval('.sp-list .sp-current [data-item]',el=>el.dataset.item);
+  // Check visual order, since the DOM and stock order can stay unchanged
+  // while the opposite tile teleports across a short fan.
+  const four=await page.evaluate(()=>{
+    const items=['autista','mieusa','ceres'];
+    stock.buy({items},Object.fromEntries(items.map(id=>[id,1])));
+    ui.action('spisa');
+    return stock.stock();
+  });
+  assert.equal(four.length,4);
+  const checkFour=async i=>{
+    assert.equal(await picked(),four[i]);
+    const visual=await page.$$eval('.sp-list [data-row]',async rows=>{
+      await Promise.all(rows.flatMap(row=>row.getAnimations().map(a=>a.finished)));
+      return rows.filter(row=>row.offsetWidth).sort((a,b)=>a.getBoundingClientRect().x-b.getBoundingClientRect().x)
+        .map(row=>row.querySelector('[data-item]').dataset.item);
+    });
+    assert.deepEqual(visual,four);
+  };
+  await checkFour(0);
+  await page.tap('[data-do=next]');
+  await checkFour(1);
+  const {x,y,pitch}=await page.$eval('.sp-current',row=>{
+    const r=row.getBoundingClientRect();
+    return {x:r.x+r.width/2,y:r.y+r.height/2,pitch:row.offsetWidth};
+  });
+  await page.touchscreen.touchStart(x,y);
+  await page.touchscreen.touchMove(x-pitch,y);
+  assert.equal(await picked(),four[2]);
+  await page.touchscreen.touchEnd();
+  await checkFour(2);
+  await page.mouse.move(x,y);
+  for (const [deltaY,i] of [[100,3],[100,3],[-100,2]]) {
+    await page.mouse.wheel({deltaY});
+    await page.waitForFunction(id=>document.querySelector('.sp-current [data-item]').dataset.item===id,{},four[i]);
+    await checkFour(i);
+  }
+  for (const i of [1,0,3]) {
+    await page.evaluate(()=>ui.action('left'));
+    await checkFour(i);
+  }
+  assert.deepEqual(await page.evaluate(()=>stock.stock()),four);
+  await page.evaluate(()=>ui.close());
   await page.evaluate(()=>{ fill(); ui.update(vendor,true); });
   await page.tap('#sp-bag');
   assert.equal(await page.$$eval('.sp-list [data-row]',rows=>rows.length),30);
-  const picked=()=>page.$eval('.sp-list .sp-current [data-item]',el=>el.dataset.item);
   const initial=await picked();
   await page.waitForSelector('.sp-current canvas');
   assert.ok(await page.evaluate(()=>{
