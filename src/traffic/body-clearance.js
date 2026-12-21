@@ -1,4 +1,4 @@
-import { crossingReach } from './priority.js';
+import { crossingReach, turnRoom } from './priority.js';
 
 // Four separating axes of two oriented vehicle bodies. Return how much the
 // follower must give up *along its lane* to clear contact, never a side shove.
@@ -70,8 +70,9 @@ export function entryClearance(probe,cars,height,switching=false){
       if(s>=.65){
         const a=(dx*bz-dz*bx)/cross,b=(dx*az-dz*ax)/cross;
         const c=Math.abs(ax*bx+az*bz);
-        if(a>=0 && Math.abs(b)<crossingReach(o.ty,probe.ty,s,c))
-          d=Math.max(d,crossingReach(probe.ty,o.ty,s,c)-a);
+        // Include the incumbent’s travel until the next 10 Hz check.
+        if(a>=0 && Math.abs(b)<crossingReach(o.ty,probe.ty,s,c)+Math.min(1,(o.v||0)*.1))
+          d=Math.max(d,crossingReach(probe.ty,o.ty,s,c)-a+(o.route?.[0]?turnRoom(o):0));
       }
     }
     if(d>back && Math.abs(height(probe)-height(o))<2.5)back=d;

@@ -63,6 +63,15 @@ export function crossingReach(ty,other,sin,cos) {
   return ty.L*.5 + (other.W*.5+.35+cos*ty.W*.5)/sin;
 }
 
+// A turning centreline changes tangent throughout the next car length.
+// Reserve a little space for its sweeping corner before either car reaches
+// the hard stop. The raw edge and smoothed tangent agree on straight roads.
+export function turnRoom(v) {
+  const e=v.route[0];
+  const turn=Math.abs(e.dx*v.laneDz-e.dz*v.laneDx);
+  return turn>.04 ? Math.min(.9,turn*5) : 0;
+}
+
 // Distance to the edge of the crossing, or Infinity when our windows do
 // not overlap. Both peers use street ids to resolve an equal-time arrival.
 export function junctionGap(v,o,dx,dz) {
@@ -90,17 +99,32 @@ export function junctionGap(v,o,dx,dz) {
     const mid=across/cross,r=edge/s;
     enter=Math.max(enter,mid-r);leave=Math.min(leave,mid+r);
     if(enter>leave || leave<=0)return Infinity;
+    // A turning driver braking for a third car may cross the stopped
+    // threshold repeatedly. Preserve the same stop line while the turn
+    // is committed, without ever relaxing the stationary body sweep.
+    if(o.parkingHold && !o.driverOut && !o.stranded && !o.down && !o.dwell){
+      const room=turnRoom(o);
+      if(room){
+        const b=side/cross;
+        if(b>=0 && b<crossingReach(o.ty,v.ty,s,c)-.15)
+          enter=Math.min(enter,mid-crossingReach(v.ty,o.ty,s,c)-room+.35);
+      }
+    }
     return Math.max(0,enter-.35);
   }
   const a=(dx*oz-dz*ox)/cross, b=(dx*vz-dz*vx)/cross;
   const s=Math.abs(cross),c=Math.abs(vx*ox+vz*oz);
   const space=crossingReach(v.ty,o.ty,s,c);
   const other=crossingReach(o.ty,v.ty,s,c);
-  if (a<space-.15 || b < -other || b>other+1.5*o.v) return Infinity;
+  if (b < -other || b>other+1.5*o.v) return Infinity;
+  // Once both noses have crossed the commitment line, the one less
+  // far through must not release its brakes as the other turns.
+  if (a<space-.15 && (b>=other-.15 || a-space<b-other ||
+      (a-space===b-other && v.streetId<o.streetId))) return Infinity;
   const speed=Math.max(v.v,1);
   if ((b+other)/o.v < (a-space)/speed || (b-other)/o.v > (a+space)/speed) return Infinity;
   // Use the same commitment line on both sides. Otherwise two cars
   // arriving at the stop line together can both brake, then both creep.
   if (b>=other-.15 && !yieldAtTie(b/o.v-a/speed,cross,v.streetId,o.streetId)) return Infinity;
-  return Math.max(0,a-space);
+  return Math.max(0,a-space-turnRoom(o));
 }

@@ -159,3 +159,23 @@ test('two turning scooters at Piazza Marina cannot both wait for the other to le
   assert.ok(!can(b,a));
   for(let i=0;i<=10;i++)assert.equal(clearance(a,b,b.x-a.x-.05*i*a.laneDx,b.z-a.z-.05*i*a.laneDz),0);
 });
+
+test('a hatchback streaming in opposite a turning Punto leaves its full arc clear',()=>{
+  const hatch=vehicle(809988253,673.65474,-113.9388,-2.862276,4.08,1.76);
+  const punto={...vehicle(900493230,669.97419,-114.85279,2.349662,4.06,1.69),
+    street:true,v:6,laneDx:.711711,laneDz:-.702473,route:[{dx:.613941,dz:-.789352}]};
+  const back=entryClearance(hatch,[punto],()=>0);
+  assert.ok(back>.8 && back<1);
+  const held={...hatch,x:hatch.x-(back+.3)*Math.sin(hatch.h),z:hatch.z-(back+.3)*Math.cos(hatch.h)};
+  // Sampled from the actual scheduled turn, including the closest point.
+  const turn=[[670.6805,-115.5046,2.3648],[671.3911,-116.1501,2.3762],
+    [672.2167,-116.8914,2.3848],[672.6602,-117.2874,2.3871],[673.1034,-117.6827,2.388],
+    [673.987,-118.4716,2.3847],[674.8667,-119.258,2.3747]];
+  let oldOverlap=false;
+  for(const [x,z,h] of turn){
+    const car={...punto,x,z,h};
+    if(clearance(hatch,car)>0)oldOverlap=true;
+    assert.equal(clearance(held,car),0);
+  }
+  assert.ok(oldOverlap);
+});

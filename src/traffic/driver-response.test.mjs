@@ -134,3 +134,20 @@ test('a diagonal crossing reserves the inner front corner, including on a wide v
   assert.ok(Math.abs((6-gap-2.34)*.8-.91*.6-.82-.35)<1e-6);
   assert.equal(junctionGap(b,a,-2.4,-4.8),Infinity);
 });
+
+test('the Punto holds its line through a stop and restart on the turning Vespa route',()=>{
+  const punto={...vehicle(),streetId:2981691207,ty:{L:4.06,W:1.69},v:2.26,
+    x:592.089765,z:-238.38397,laneDx:-.563221,laneDz:-.826306,parkingHold:{}};
+  const bike={...vehicle(),streetId:3650817445,ty:{L:1.8,W:.7},parkingHold:{},
+    route:[{dx:-.887755,dz:.460317}],laneDx:-.575914,laneDz:.81751};
+  const dx=590.845252-punto.x,dz=-242.633033-punto.z;
+  for(const v of [0,.2,.34,.35,.6,2,6]){
+    bike.v=v;
+    assert.equal(junctionGap(punto,bike,dx,dz),0);
+    assert.equal(junctionGap(bike,punto,-dx,-dz),Infinity);
+  }
+  // The Vespa completed the bend. A stopped vehicle outside the
+  // crossing cannot reserve the intersection indefinitely.
+  bike.v=0;bike.laneDx=.54;bike.laneDz=.842;
+  assert.equal(junctionGap(punto,bike,591.1056-punto.x,-235.2043-punto.z),Infinity);
+});
