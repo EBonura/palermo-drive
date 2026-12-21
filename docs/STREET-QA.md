@@ -1,5 +1,47 @@
 # Palermo Drive · Street playtest
 
+## 21 December · Junctions on staging c4ba3962
+
+**Release held** · 204 automated checks passed. Only the first Francia session met all live thresholds. Staging is ready for testing. Production stays on 0.5.516. In Piazza Marina a queue stopped on one screen and kept moving on the other. At Francia the largest gap exceeded the limit by 88 cm.
+
+Street vendors and traffic now use the same shared centre. Up to four spare slots inside the existing fleet limit protect nearby cars from disappearing and rejoining across a junction. Drivers leave room for turning cars and scooters.
+
+At Piazza Marina, a Panda and a Punto stopped near (590, −242). The station wagon behind them waited through the entire second recording on one client. The other copy drove away. In 18.8 of 21.1 comparable seconds one copy was stationary and the other exceeded 2 m/s. The two street clocks differed by only 4 ms.
+
+The next fix needs to preserve the order of vehicles already entering a junction when another player arrives. In a local replay, fixed 30 Hz traffic ticks cut the 95th-percentile gap from 10.19 m to 0.19 m, but a Punto still stopped for a pedestrian on just one client. The night queue also split again. That experiment is off staging.
+
+<details><summary>Live staging results</summary>
+
+Two separate Chrome sessions joined the staging relay five metres apart for 24 seconds at each site. We compared matching IDs at the same instant in both directions. Traffic must stay at or below 3 m at the 95th percentile and below 8 m at the worst point. The equivalent walking target is 1.5 m at the 95th percentile. Both clients agreed on all 2,789 fixed obstacles and 1,005 parked cars in each pass. No matched model differed.
+
+| Location | Cars p95 (m) | Peak (m) | Walkers p95 (m) | Peak (m) | Unmatched cars / walkers |
+| --- | --- | --- | --- | --- | --- |
+| Marina · Dusk | 9.352 | 23.141 | 0.042 | 2.491 | 0 / 1 |
+| Francia · Dusk | 0.09 | 4.221 | 0.062 | 3.974 | 0 / 2 |
+| Marina · Night | 69.341 | 113.212 | 0.038 | 1.966 | 3 / 0 |
+| Francia · Night | 1.392 | 8.876 | 0.052 | 2.038 | 1 / 0 |
+
+Run `node tools/bench/staging-pair.mjs --live-stg --long` with the staging room empty. The table shows the larger error in either direction. Unmatched counts are actors never paired in that direction.
+
+To reproduce the night queue locally, run `node tools/bench/marina-queue.mjs dist-stg 30 30` on a local staging build. The two estimated cold starts are 744 ms apart and use simulated nearby peers. The nine-second test steps the shared clock while streaming and pedestrian updates still depend on the browser. On c4ba3962 it returned a failing exit code with a 50.32 m p95 gap and a 63.46 m peak. A change to braking alone did not release the queue. Combining it with a new right-of-way rule moved the standstill to the other client. Both experiments stayed local.
+
+</details>
+
+<details><summary>Frame times and relay cost</summary>
+
+Each benchmark started after the host reported at least 70% idle CPU. The offline Chrome run used an 844 × 390 touch viewport at 2× pixel density and 4× CPU slowdown. Before is staging a8fa2295. After is c4ba3962. These runs measure rendering on a Mac. Both live views delivered 60 browser callbacks per second, with no intervals over 50 ms. Physical phone performance remains unverified.
+
+| Camera | Before FPS | After FPS | Before p95 (ms) | After p95 (ms) |
+| --- | --- | --- | --- | --- |
+| Francia · fixed | 60.05 / 60.03 | 60.01 / 60 | 19.1 / 18.6 | 18.7 / 18.8 |
+| Francia · sweep | 59.36 / 60.02 | 59.73 / 60.02 | 19.4 / 18.5 | 18.9 / 18.9 |
+| Marina · fixed | 59.33 / 59.76 | 59.64 / 56.41 | 19.7 / 19.3 | 19.2 / 21.4 |
+| Marina · sweep | 55.78 / 49.06 | 54.36 / 54.13 | 21.4 / 27.9 | 21.9 / 23.1 |
+
+The 32-client stress test with 64 severe holds added 240 bytes per minute across the whole group while parked and 2,520 while moving. No new sends were required. This covers simulated uploads only. It excludes server fan-out and billing.
+
+</details>
+
 ## 21 December · Multiplayer on staging a8fa2295
 
 **Production held at 0.5.516** · 196 automated checks passed. Live traffic failed in both locations during the night run. The next fix is to make both players choose the same car to pass first at a blocked junction. A clock correction alone cannot release a car behind a physical obstacle.
