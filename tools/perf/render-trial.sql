@@ -1,5 +1,16 @@
--- BigQuery, europe-west8. Pass @release STRING. Only use for builds with
--- render-trial.js enabled. Compare within chip/browser and watch sample size.
+-- BigQuery, europe-west8. Pass @release STRING. Compare visits as assigned.
+-- Only use releases with a known allocation. Update both reports together.
+CREATE TEMP FUNCTION render_arm(vid STRING, release_id STRING) AS (
+  CASE WHEN REGEXP_CONTAINS(vid,r'^[0-9a-f]{16}$') THEN
+    CASE
+      WHEN release_id IN ('0.5.513','0.5.514','0.5.515')
+        THEN IF(SUBSTR(vid,1,1)>='8','candidate','control')
+      WHEN release_id='0.5.516'
+        THEN CASE MOD(CAST(CONCAT('0x',SUBSTR(vid,1,4)) AS INT64),3)
+          WHEN 1 THEN 'depth' WHEN 2 THEN 'uniforms' ELSE 'control' END
+    END
+  END
+);
 -- Keep losses even when a phone never produces a driving window.
 WITH events AS (
   SELECT JSON_VALUE(e,'$.vid') AS vid, JSON_VALUE(e,'$.chip') AS chip,
@@ -12,7 +23,7 @@ WITH events AS (
   QUALIFY ROW_NUMBER() OVER (PARTITION BY vid,JSON_VALUE(e,'$.seq') ORDER BY ts)=1
 ), visits AS (
   SELECT vid, MAX(chip) AS chip, MAX(browser) AS browser,
-    IF(REGEXP_CONTAINS(vid,r'^[89a-f][0-9a-f]{15}$'),'candidate','control') AS arm,
+    render_arm(vid,@release) AS arm,
     LOGICAL_OR(t='lost') AS lost, LOGICAL_OR(t='error') AS failed,
     LOGICAL_OR(t='play') AS played
   FROM events GROUP BY vid
@@ -41,4 +52,5 @@ SELECT chip,browser,arm,COUNT(*) AS visits,COUNTIF(played) AS started,
   COUNT(cpu) AS sampled_visits,ROUND(AVG(cpu),1) AS cpu_ms,ROUND(AVG(draw),1) AS draw_ms,
   ROUND(AVG(pending),2) AS queue_busy_ratio,ROUND(AVG(gpu_ms),1) AS gpu_ms
 FROM visits LEFT JOIN drives USING(vid) LEFT JOIN probes USING(vid)
+WHERE arm IS NOT NULL
 GROUP BY chip,browser,arm ORDER BY chip,browser,arm
