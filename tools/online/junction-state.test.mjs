@@ -10,13 +10,13 @@ import {streetNow} from '../../src/online/street-clock.js';
 // otherwise legitimately spawn between the snapshot and the tile load.
 mock.method(Date,"now",()=>1797848646778);
 
-function road(count,ready=true,entry=()=>0,visible=null){
+function road(count,ready=true,entry=()=>0,visible=null,shared=false){
   const tile={x0:500,z0:-500,done:ready,edges:[],src:{data:{sharedLanes:[]}}};
   const G={tiles:new Map([['1_-1',tile]]),NX:[],NZ:[],version:1};
   for(let i=0;i<count;i++){
     G.NX.push(570,650);G.NZ.push(-195+4*i,-195+4*i);
     tile.edges.push({a:i*2,b:i*2+1,dx:1,dz:0,w:7,len:80});
-    tile.src.data.sharedLanes.push(-100-i,0,10000,0,0,i,1000);
+    tile.src.data.sharedLanes.push(-100-i*(shared?2:1),0,10000,0,0,shared?0:i,1000);
   }
   const s=laneSchedule(G,(id,kind,e)=>({id,route:[e],age:0}),null,null,visible,entry);
   const step=t=>s.update(606,-195,t,32,606,-195,true);
@@ -29,8 +29,8 @@ function connect(s,own,p){
   wire.enable(true);wire.sent(wire.pack(0),0,false);
   return wire;
 }
-function sample(count=7){
-  const r=road(count),at=Math.floor(streetNow()*.03)*100/3;
+function sample(count=7,r=road(count)){
+  const at=Math.floor(streetNow()*.03)*100/3;
   r.step(at);
   for(const v of r.s.active.values()){
     v.parkingHold={speed:0,since:at};
@@ -250,4 +250,24 @@ test('a major split can trigger an immediate in-view response without jumping or
     else if(gap===Infinity)assert.ok(v.v>8);
     else assert.ok(v.v*v.v/12+v.v*.1<=gap+1e-6);
   }
+});
+
+test('one packet on two routes keeps the follower out until the front berth clears',()=>{
+  // At the frozen clock routes 102 and 100 share the first 11 m of road.
+  const {a,b,bytes,r,at}=sample(2,road(2,true,()=>0,null,true));
+  const [front,rear]=[...r.s.active.values()].sort((l,r)=>r.t-l.t);
+  assert.equal(front.route[0],rear.route[0]);
+  assert.ok(front.t-rear.t>5 && front.t-rear.t<12);
+  let blocked=true;
+  const f=road(2,true,id=>blocked && id===front.id?Infinity:0,null,true);
+  const w=connect(f.s,b,a);
+  w.receive(a,bytes,1000);
+  f.step(at+100);
+  assert.equal(f.s.junction.stats.groups,1);
+  assert.equal(f.s.junction.stats.deferred,1);
+  assert.equal(f.s.active.size,0);
+  blocked=false;
+  f.step(at+200);
+  assert.deepEqual([...f.s.active.keys()],[front.id,rear.id]);
+  assert.equal(f.s.junction.stats.seeded,2);
 });

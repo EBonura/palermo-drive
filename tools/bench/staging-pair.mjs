@@ -1,6 +1,6 @@
 // Opt-in passive QA against the staging site only. Two isolated clients in
 // staging's single room. No injected events, local relay or simulated peers.
-// node tools/bench/staging-pair.mjs --live-stg [--long]
+// node tools/bench/staging-pair.mjs --live-stg [--long] [--site=Marina|Francia]
 import { queueSplit, queueCoverage } from './queue-split.mjs';
 import { worldHour } from '../../src/core/world-hour.js';
 import { createRequire } from 'node:module';
@@ -10,7 +10,10 @@ import { CHROME, GPU_ARGS } from '../build/browser.mjs';
 const puppeteer=createRequire(new URL('../build/package.json',import.meta.url))('puppeteer-core');
 const host='https://stg.palermo-drive.it', relay='wss://relay-stg.palermo-drive.it/r';
 const duration=process.argv.includes('--long')?24000:5000;
-const sites=[['Marina',606,-195,-1.929],['Francia',-3398.31,-4376.20,-1.178]];
+const siteFilter=process.argv.find(a=>a.startsWith('--site='))?.slice(7);
+const sites=[['Marina',606,-195,-1.929],['Francia',-3398.31,-4376.20,-1.178]]
+  .filter(([name])=>siteFilter===undefined || siteFilter===name);
+assert.ok(sites.length,'Unknown test site');
 if (!process.argv.includes('--live-stg')) throw Error('Explicit --live-stg is required');
 const version=await (await fetch(host+'/version.json')).json();
 assert.match(version.name,/\.stg-/);
