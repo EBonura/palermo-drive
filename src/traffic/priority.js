@@ -66,8 +66,24 @@ export function crossingReach(ty,other,sin,cos) {
 // A turning centreline changes tangent throughout the next car length.
 // Reserve a little space for its sweeping corner before either car reaches
 // the hard stop. The raw edge and smoothed tangent agree on straight roads.
-export function turnRoom(v) {
+export function turnRoom(v,b=0) {
   const e=v.route[0];
+  // Small two-wheelers wait much closer to the crossing. A tight bend
+  // can move its centre more than a scooter length before the approaching
+  // driver's tangent changes. Look through short edges of this fragment.
+  if(v.ty.L<=2 && b>0 && v.path?.legs && e.len-v.t<b+4){
+    const legs=v.path.legs;
+    let i=0,hi=legs.length-1;
+    while(i<hi){
+      const m=(i+hi+1)>>>1;
+      if(legs[m].start>v.sampleTime)hi=m-1;else i=m;
+    }
+    for(let d=e.len-v.t;d<b+4 && ++i<legs.length;){
+      const next=legs[i].e;
+      if(next.dx*v.laneDx+next.dz*v.laneDz<.3)return 1.6;
+      d+=next.len;
+    }
+  }
   const turn=Math.abs(e.dx*v.laneDz-e.dz*v.laneDx);
   return turn>.04 ? Math.min(.9,turn*5) : 0;
 }
@@ -103,7 +119,7 @@ export function junctionGap(v,o,dx,dz) {
     // threshold repeatedly. Preserve the same stop line while the turn
     // is committed, without ever relaxing the stationary body sweep.
     if(o.parkingHold && !o.driverOut && !o.stranded && !o.down && !o.dwell){
-      const room=turnRoom(o);
+      const room=turnRoom(o,side/cross);
       if(room){
         const b=side/cross;
         if(b>=0 && b<crossingReach(o.ty,v.ty,s,c)-.15)
@@ -126,5 +142,5 @@ export function junctionGap(v,o,dx,dz) {
   // Use the same commitment line on both sides. Otherwise two cars
   // arriving at the stop line together can both brake, then both creep.
   if (b>=other-.15 && !yieldAtTie(b/o.v-a/speed,cross,v.streetId,o.streetId)) return Infinity;
-  return Math.max(0,a-space-turnRoom(o));
+  return Math.max(0,a-space-turnRoom(o,b));
 }

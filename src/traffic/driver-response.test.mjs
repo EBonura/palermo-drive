@@ -151,3 +151,20 @@ test('the Punto holds its line through a stop and restart on the turning Vespa r
   bike.v=0;bike.laneDx=.54;bike.laneDz=.842;
   assert.equal(junctionGap(punto,bike,591.1056-punto.x,-235.2043-punto.z),Infinity);
 });
+
+test('a scooter yields before the Vespa bends around the Piazza Marina corner',()=>{
+  const scooter={...vehicle(),ty:{W:.55,L:1.2},v:5.69258,laneDx:-.558404,laneDz:-.829569};
+  // Frame 310. The smoothed heading still points along the straight.
+  const legs=[[50750,-3.6,1.9],[51290,-2.5,1.3],[51670,-2.7,1.4],[52180,46.7,66.8]]
+    .map(([start,x,z])=>{
+      const len=Math.hypot(x,z);
+      return {start,e:{dx:x/len,dz:z/len,len}};
+    });
+  const vespa={...vehicle(),ty:{W:.7,L:1.8},v:7.538197,laneDx:-.88741,laneDz:.460982,
+    path:{legs},route:[legs[0].e],sampleTime:50939,t:.189*7.538197};
+  const dx=595.83939-591.549159,dz=-245.624572+239.079941;
+  assert.ok(junctionGap(scooter,vespa,dx,dz)<1);
+  assert.equal(junctionGap(vespa,scooter,-dx,-dz),Infinity);
+  legs.pop();
+  assert.ok(junctionGap(scooter,vespa,dx,dz)>2.5);
+});
