@@ -205,13 +205,13 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
   // Apply only on a simulation step, before the first local admission.
   // Local diagnostics only. Count a placement when it actually clears
   // admission, independently of the number of candidates received.
-  const diagnostics={groups:0,constraints:0,deferred:0,rows:0,matched:0,missing:0,away:0,wrongTrip:0,outOfRange:0,
+  const diagnostics={rechecks:0,recovered:0,groups:0,constraints:0,deferred:0,rows:0,matched:0,missing:0,away:0,wrongTrip:0,outOfRange:0,
     different:0,small:0,waiting:0,rejected:0,aligned:0,offscreen:0,seeded:0,invalid:0};
-  const deviations=new WeakMap();
+  const deviations=new WeakMap(),repairs=new Map();
   const orders=queueOrder(active,diagnostics);
   let clocks=null;
   const junction={book:null,tick:0,pending:null,stats:diagnostics,deviations,observe,
-    invalidate(){orders.clear();clocks=null;junction.pending=null;}};
+    invalidate(){orders.clear();repairs.clear();clocks=null;junction.pending=null;}};
   // Outside the compact zone reconstruct the same metre order from the
   // validated individual clocks in one packet. Never join two senders,
   // separate observations or opposite sides of a fragment seam.
@@ -312,6 +312,17 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     return false;
   }
 
+  // A matching clock can still split on the next frame. Ease off briefly
+  // on a lone zero-rate reading. A rolling release cancels it immediately.
+  function tentativeStop(v,owner,now){
+    if(!(v.v>.5) || v.driverOut || v.pinT>0 || v.fly || v.dead || v.down ||
+       v.grinder || v.stranded || !v.inLane)return false;
+    const h=v.parkingHold??={since:now,speed:v.v};
+    if(h.brakeOwner===owner && h.brakeAt>now-1200 && now-h.brakeAt>=100)return false;
+    h.brakeOwner=owner;h.brakeAt=now;
+    h.anchor=v.sampleTime;h.rate=0;h.at=now;h.until=now+250;
+    return true;
+  }
   function applySnapshot(now){
     const a=junction.pending,book=junction.book;
     if(!a)return;
@@ -334,6 +345,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     // physical clearance check. Never replace an impact or a stolen car.
     for(let j=0;j<rows.length;j++){
       const r=rows[j],v=active.get(r.id);
+      repairs.delete(r.id);
       diagnostics.rows++;
       if(away.has(r.id)){diagnostics.away++;continue;}
       if(!v){
@@ -353,10 +365,19 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       // quantisation errors back through otherwise identical queues.
       const delta=r.t+age*r.rate-v.sampleTime;
       const distanceMm=Math.abs(delta)*v.freeSpeed;
+      // A rolling owner supersedes stale brake targets even when the
+      // remaining gap is too small to justify another adjustment.
+      if(r.rate>0 && v.parkingHold && distanceMm<3000){
+        v.parkingHold.stopUntil=0;
+        v.parkingHold.until=0;
+        v.parkingHold.brakeOwner=undefined;
+      }
       if(distanceMm<1250){
+        if(!r.rate && v.v>.5 && !tentativeStop(v,a.owner,now) &&
+           alignQueue(v,r.t,0,now,age,a) && v.parkingHold?.stopUntil>now+350)
+          v.parkingHold.stopUntil=now+350;
         diagnostics.matched++;
         deviations.delete(v);
-        if(r.rate>0 && v.parkingHold)v.parkingHold.stopUntil=0;
         continue;
       }
       diagnostics.different++;
@@ -382,7 +403,8 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       if(v.parkingHold?.stopUntil>now+350)v.parkingHold.stopUntil=now+350;
       // Re-evaluate after one moving update interval. A low speed
       // sampled during a restart goes stale much faster than a pose.
-      if(v.parkingHold?.until>now+800)v.parkingHold.until=now+800;
+      if(v.parkingHold?.until>now+800 && (distanceMm<8000 || r.rate<.9))
+        v.parkingHold.until=now+800;
       diagnostics.aligned++;
       a.stats.junctionAligned++;
     }
@@ -394,9 +416,57 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
   // cannot pin an otherwise clear junction for that whole interval.
   function stoppedUntil(rate,now){return rate===0 ? now+4200 : 0;}
 
+  // An occupied berth or a visible endpoint can clear between two poses.
+  // Recheck only recent owner readings. Never project through a turn, an
+  // intervening signal, a trip change or a stop that has already restarted.
+  function retryRepairs(now){
+    let budget=2;
+    for(const h of repairs.values()){
+      if(now<h.next)continue;
+      const {v,p,id,rate,valid}=h,age=now-h.at;
+      const sample=h.sample+age*rate;
+      if(age<0 || age>=1200 || active.get(id)!==v || v.path!==p ||
+         v.departureMs!==h.departure || h.edge.dead || sample>=p.end ||
+         !v.inLane || v.driverOut || v.dead || v.fly || v.down || v.pinT>0 ||
+         v.stranded || v.grinder || !valid() ||
+         (v.x-h.x)**2+(v.z-h.z)**2>145**2){
+        repairs.delete(id);
+        continue;
+      }
+      diagnostics.rechecks++;
+      h.next=now+150;
+      const delta=sample-v.sampleTime;
+      pose(G,p,sample,scratch);
+      if(delta*h.delta<=0 || Math.abs(delta)*v.freeSpeed<3000 ||
+         scratch.e!==h.edge || (scratch.x-h.x)**2+(scratch.z-h.z)**2>130**2){
+        repairs.delete(id);
+      }else if(reseat(v,p,sample,rate,now)){
+        repairs.delete(id);
+        deviations.delete(v);
+        diagnostics.recovered++;
+        // A delayed reading should not extend a stationary reservation.
+        if(!rate)v.parkingHold.stopUntil=h.at+h.stopMs;
+      }
+      if(!--budget)break;
+    }
+  }
+
+  function reseat(v,p,sample,rate,now){
+    if(visible(v) || visible(scratch))return false;
+    scratch.path=p;scratch.sampleTime=sample;
+    scratch.departureMs=epoch(p,v.sampleTime,sample,v.departureMs);
+    if(entryGap(v.streetId,p.kind,scratch))return false;
+    v.swerve=scratch.berth||0;v.steerSlope=0;
+    v.parkingGap=0;v.lag=0;
+    v.parkingHold={since:now,speed:rate*scratch.v,awaitingGap:rate>0,sharedUntil:now+7000,stopUntil:stoppedUntil(rate,now)};
+    v.departureMs=scratch.departureMs;
+    place(v,p,scratch,sample,v.parkingHold.speed,0,now);
+    return true;
+  }
+
   // A timing record cannot change a route, a driver or a collision.
   // Translate its clock across tile seams, including a loop wrap.
-  function alignQueue(v,low,rate,now,age,peer,requireHidden=false){
+  function alignQueue(v,low,rate,now,age,peer,requireHidden=false,lease){
     let p=v.path;
     if(!p || !v.inLane || !Number.isFinite(v.sampleTime) || v.driverOut || v.fly || v.dead ||
        v.down || v.pinT>0 || v.stranded || v.grinder || p.kind<0 || p.kind>=4)return false;
@@ -408,6 +478,11 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     // A zero-rate packet at our own clock is a stop, even when its
     // position looks like jitter. Validate the sender's proximity first.
     const nearStop=rate===0 && v.freeSpeed>0 && delta>=-350 && delta*v.freeSpeed<=12000;
+    if(lease){
+      repairs.delete(v.streetId);
+      if(rate && v.parkingHold)v.parkingHold.brakeOwner=undefined;
+      if(Math.abs(delta)*v.freeSpeed<1250)deviations.delete(v);
+    }
     if(Math.abs(delta)<90 && rate!==0){
       if(requireHidden)return null;
       if(v.parkingHold){
@@ -427,18 +502,24 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     if(sample<p.start || sample>=p.end)return false;
     pose(G,p,sample,scratch);
     if(!((scratch.x-peer.x)**2+(scratch.z-peer.z)**2<=130**2))return false;
-    scratch.path=p;scratch.sampleTime=sample;
-    scratch.departureMs=epoch(p,v.sampleTime,sample,v.departureMs);
-    // Re-admit only out of sight at both ends and after testing the
-    // actual berth. Never blink a visible car across another driver.
-    if(Math.abs(delta)*v.freeSpeed>1800 && visible && !visible(v) && !visible(scratch) &&
-       entryGap && !entryGap(v.streetId,p.kind,scratch)){
-      v.swerve=scratch.berth||0;v.steerSlope=0;
-      v.parkingGap=0;v.lag=0;
-      v.parkingHold={since:now,speed:rate*scratch.v,awaitingGap:rate>0,sharedUntil:now+7000,stopUntil:stoppedUntil(rate,now)};
-      v.departureMs=scratch.departureMs;
-      place(v,p,scratch,sample,v.parkingHold.speed,0,now);
-      return true;
+    const distanceMm=Math.abs(delta)*v.freeSpeed;
+    if(lease && !rate && distanceMm<1250 && tentativeStop(v,peer.handle,now))return true;
+    if(lease && distanceMm>=3000)
+      deviations.set(v,{id:v.streetId,owner:peer.handle,at:now-age,delta});
+    // Keep a pending recovery only after full validation and recheck
+    // the election before any delayed move. Bound storage to two packets.
+    if(distanceMm>1800 && visible && entryGap){
+      if(reseat(v,p,sample,rate,now)){
+        deviations.delete(v);
+        return true;
+      }
+      const valid=lease || peer.valid;
+      if(valid && p===v.path && distanceMm>=3000){
+        if(repairs.size>=14)repairs.delete(repairs.keys().next().value);
+        repairs.set(v.streetId,{v,id:v.streetId,p,edge:scratch.e,departure:v.departureMs,
+          at:now-age,next:now+150,sample:sample-age*rate,rate,delta,
+          valid,x:peer.x,z:peer.z,stopMs:lease?4200:350});
+      }
     }
     if(requireHidden)return null;
     // Brake towards a matching stopped departure without moving it
@@ -636,6 +717,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       clocks=null;
     }
     if(junction.pending)applySnapshot(now);
+    if(repairs.size)retryRepairs(now);
     if(orders.size)orders.step(now);
     let used=0;
     for(const v of active.values()) {

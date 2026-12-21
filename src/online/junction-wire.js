@@ -55,6 +55,35 @@ export function junctionWire(traffic,car,stats,eligible){
   let last,source,sentRows=[];
   const zone=traffic?.junction;
   const follow=[];
+  // Full IDs have no padding, so use only a spare lower-ranked slot.
+  // Keep at most the previous four actual sends. Failed uploads must
+  // leave the previous selection eligible for the next ordinary pose.
+  const full=[];
+  let fullAt,confirmed;
+  function confirmFull(pending,count,replace,t){
+    if(!(t>fullAt && t-fullAt<=11000))return;
+    let best;
+    for(const item of full){
+      const v=item.v;
+      if(traffic.streetVehicles.get(item.id)!==v || v.departureMs!==item.trip ||
+         !eligible(v) || (v.x-car.x)**2+(v.z-car.z)**2>130**2)continue;
+      if(!best || item.score>best.score || (item.score===best.score && item.id<best.id))best=item;
+    }
+    if(!best)return;
+    confirmed=best;
+    for(let j=0;j<count;j++)if(pending[j]===best.v)return;
+    pending[replace]=best.v;
+  }
+  function trackFull(v,t){
+    const repeat=confirmed?.v===v && confirmed.id===v.streetId && confirmed.trip===v.departureMs;
+    if(fullAt!==t){full.length=0;fullAt=t;}
+    const h=v.parkingHold;
+    const blocked=h && v.parkingGap===0 && v.v<=.25 ? zone?.tick*100/3-h.since : 0;
+    const debt=Math.max(h?.debt||0,blocked||0)*v.freeSpeed/1000;
+    if(v.queueRequested || (!repeat && debt>=12)){
+      full.push({id:v.streetId,v,trip:v.departureMs,score:v.queueRequested?Infinity:debt});
+    }
+  }
   // A stop or release is most useful alongside the car blocking it
   // and the next car waiting behind. Spend up to two low-priority
   // records on that context only when there is already a backlog.
@@ -94,6 +123,7 @@ export function junctionWire(traffic,car,stats,eligible){
     }
   }
   function append(data,offset,pending,t,others){
+    confirmed=undefined;
     if(!zone?.book || !inMarina(car) || pending.length<2 || offset>16)return offset;
     // A single upload reaches every neighbour. If even one is outside
     // the trial, use full-ID clocks that everyone can read.
@@ -119,7 +149,7 @@ export function junctionWire(traffic,car,stats,eligible){
     let replace=rows.length-1;
     for(const item of follow){
       const v=traffic.streetVehicles.get(item.id);
-      if(!v || v!==item.v || !eligible(v) || !(at>item.at && at-item.at<=11000) ||
+      if(!v || v!==item.v || v.departureMs!==item.trip || !eligible(v) || !(at>item.at && at-item.at<=11000) ||
          (v.x-car.x)**2+(v.z-car.z)**2>130**2)continue;
       const old=rows.find(row=>row.v===v);
       if(old){old.confirmed=true;continue;}
@@ -163,7 +193,7 @@ export function junctionWire(traffic,car,stats,eligible){
       const blocked=h && v.parkingGap===0 && v.v<=.25 ? at-h.since : 0;
       const debt=Math.max(h?.debt||0,blocked||0)*v.freeSpeed/1000;
       if(v.queueRequested || (!row.confirmed && debt>=3)){
-        follow.push({id:v.streetId,v,at,score:v.queueRequested?Infinity:debt});
+        follow.push({id:v.streetId,v,at,trip:v.departureMs,score:v.queueRequested?Infinity:debt});
       }
       record(v,t,row.word>>>25);
     }
@@ -173,8 +203,8 @@ export function junctionWire(traffic,car,stats,eligible){
   }
   function reset(){
     if(zone)zone.pending=null;
-    source=last=undefined;follow.length=0;
+    source=last=fullAt=confirmed=undefined;full.length=follow.length=0;
     sentRows.length=0;
   }
-  return {append,sent,receive,reset};
+  return {append,sent,receive,reset,trackFull,confirmFull};
 }

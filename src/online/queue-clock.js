@@ -1,5 +1,4 @@
 import {junctionWire, HEAD} from './junction-wire.js';
-import {inMarina} from '../traffic/junction-state.js';
 import {streetNow} from './street-clock.js';
 // One full departure ID per spare timing slot. The rest is its route
 // clock in 10 ms ticks (mod 655360 ms) and current speed / free speed.
@@ -21,7 +20,6 @@ export function queueClock(traffic,car,stats){
     const lanes=traffic.streetVehicles;
     if(!lanes?.size)return offset;
     pending.length=0;
-    const local=traffic.junction?.book && inMarina(car);
     for(const v of lanes.values()){
       if(!needsQueueClock(v))continue;
       const range=dist(v,car);
@@ -34,25 +32,36 @@ export function queueClock(traffic,car,stats){
       // A new stop or restart must beat a backlog of first-time rolling
       // samples even at the next parked pose (10 s). Keep ageing unsent
       // clocks beyond that interval so steady traffic gets turns too.
-      const edge=changed && (!rolling || v.queueRolling===false);
+      // A creeping car may leave a hold without ever sending zero speed.
+      // Its final release still needs to reach followers on either codec.
+      const edge=changed && (!rolling || v.queueRolling===false || (v.queueHeld && !v.parkingHold));
       // Renew a stop next to the players before a distant one. A tiny
       // difference in player position can split a queue here.
       const nearbyStop=!rolling && range<=10**2;
       const priority=v.queueRequested?150000:(edge || nearbyStop)?68000:changed?8000:0;
-      if(local)v.queuePriority=!!(v.queueRequested || edge || nearbyStop);
+      v.queuePriority=!!(v.queueRequested || edge || nearbyStop);
       v.queuePendingAt??=t;
-      const wait=Math.min(80000,4*Math.max(0,t-v.queuePendingAt));
+      const wait=4*Math.max(0,t-v.queuePendingAt);
       // Prefer the cars whose physical delay can change a whole queue.
       // The bonus expires relative to a few seconds of waiting, so
       // even a permanent jam cannot crowd out other approaching lanes.
-      const delay=local && v.route?.[0] ? Math.min(14000,Math.max(0,v.parkingHold?.debt||0)*v.freeSpeed*.35) : 0;
+      const delay=v.route?.[0] ? Math.min(14000,Math.max(0,v.parkingHold?.debt||0)*v.freeSpeed*.35) : 0;
       v.queueRank=range-wait-priority-delay;
       pending.push(v);
     }
     pending.sort(order);
     const end=junction.append(data,offset,pending,t,others);
     if(end>offset){pending.length=0;return end;}
-    for(let j=0;j<pending.length && offset<=24;j++){
+    // A full-ID echo borrows at most one low-priority slot. A free
+    // leader that was requested may no longer have a physical delay.
+    // Never send a packet solely for the echo or evict the first choice.
+    const count=Math.min(pending.length,4-offset/8);
+    if(count>1){
+      let replace=count-1;
+      while(replace>0 && pending[replace].queuePriority)replace--;
+      if(replace>0)junction.confirmFull(pending,count,replace,t);
+    }
+    for(let j=0;j<count;j++){
       const v=pending[j];
       data.setUint8(offset,QUEUE);
       data.setUint32(offset+1,v.streetId,true);
@@ -69,7 +78,7 @@ export function queueClock(traffic,car,stats){
   function probe(data,offset,t,authority){
     let best,rank=-Infinity;
     const now=streetNow(), zone=traffic.junction;
-    const deviations=zone?.book && inMarina(car) ? zone.deviations : null;
+    const deviations=zone?.deviations;
     for(const v of traffic.streetVehicles.values()){
       const h=v.parkingHold;
       const seen=deviations?.get(v);
@@ -125,6 +134,7 @@ export function queueClock(traffic,car,stats){
       }
       return;
     }
+    if(v)junction.trackFull(v,t);
     record(v,t,data[i+7]);
   }
   function record(v,t,rate){
@@ -145,7 +155,7 @@ export function queueClock(traffic,car,stats){
     }
     if(!eligible(v) || dist(v,p)>145**2)return;
     const low=data.getUint16(i+5,true)*10;
-    if(traffic.alignQueue?.(v,low,rate/200,now,age,p)){
+    if(traffic.alignQueue?.(v,low,rate/200,now,age,p,false,valid)){
       stats.queueRx++;
       if(valid && b)traffic.junction?.observe?.(v,low,rate/200,now,age,p,valid,b);
     }

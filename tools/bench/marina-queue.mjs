@@ -2,6 +2,7 @@ import {createRequire} from 'node:module';
 import fs from 'node:fs';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
+import {queueCoverage,queueSplit} from './queue-split.mjs';
 import {startServer} from '../build/serve.mjs';
 import {CHROME,GPU_ARGS} from '../build/browser.mjs';
 const pp=createRequire(new URL('../build/package.json',import.meta.url))('puppeteer-core');
@@ -12,9 +13,12 @@ const pp=createRequire(new URL('../build/package.json',import.meta.url))('puppet
 // node tools/bench/marina-queue.mjs dist-stg [30] [24] [--same-start]
 // --exchange=parked|moving exchanges the built street-event suffix, never a
 // state snapshot. Both cars stay put to isolate the pose send budget.
+// --diverged lets the first browser drive the simulation alone for 3 s
+// before the second joins, then scores a full 24 s. Combine with --rush
+// for the busy junction. Run --exchange=control to isolate local recovery.
 // --inspect=998458172 includes a single vehicle trace, even during warm-up.
 // --exchange=control uses the same barriers and drops all event data.
-// The control run shares a start tick. Always report the staggered result too.
+// --same-start is a separate control. Also report the staggered result.
 const args=process.argv.slice(2);
 const [root,fps='30',fps2=fps]=args.filter(x=>!x.startsWith('--'));
 const exchange=args.find(x=>x.startsWith('--exchange='))?.slice(11);
@@ -58,7 +62,12 @@ const rush=args.includes('--rush');
 const start=rush?1797861193713.55:1797848646777.85;
 const initial=[start-7650.4,start-6906.05];
 if(process.argv.includes('--same-start'))initial[1]=initial[0];
-const end=start+(rush?24000:9000);
+const diverged=args.includes('--diverged');
+if(diverged){
+ assert.ok(exchange && !args.includes('--same-start'),'Use --diverged with --exchange and staggered starts');
+ initial[1]=initial[0]+3000;
+}
+const end=start+(rush||diverged?24000:9000);
 const server=await startServer(resolve(root),resolve(root));
 const origin='http://127.0.0.1:'+server.port;
 const browser=await pp.launch({executablePath:CHROME,args:[...GPU_ARGS,'--disable-background-networking','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
@@ -78,8 +87,8 @@ async function client(i){
    void req.continue();
  });
  const th=-1.929,at=j=>[606+j*5*Math.cos(th),-195-j*5*Math.sin(th),th];
- await page.evaluateOnNewDocument(([t,start,end,step,peer,mode,join,i,watch])=>{
-  const rp=window.rp={t,peers:[{x:peer[0],z:peer[1],th:peer[2],h:0,vehicle:"lapa",shown:true,away:false}],trace:[]};
+ await page.evaluateOnNewDocument(([t,start,end,step,peer,mode,join,i,watch,solo])=>{
+  const rp=window.rp={t,peers:[{x:peer[0],z:peer[1],th:peer[2],h:0,vehicle:"lapa",shown:!solo || t>=join,away:false}],trace:[]};
   Date.now=()=>Math.floor(rp.t);
   window.WebSocket=class{constructor(){throw Error('Socket prohibited')}};
   Object.defineProperty(navigator,'doNotTrack',{get:()=> '1'});
@@ -141,6 +150,7 @@ async function client(i){
       if(watch!=null && c.streetId===Number(watch)){
        v[c.streetId].push(c.v,c.freeSpeed,c.parkingGap,c.queueSent,c.parkingHold?.awaitingGap===true);
       }
+      if(solo && Number.isFinite(c.queueSent))v[c.streetId][9]=c.queueSent;
      }
      if(mode && rp.t>=join+round*100 && join+round*100<end){
       const ms=round*100;
@@ -164,12 +174,13 @@ async function client(i){
      rp.trace.push({time:rp.t,v});
      if(rp.t>=end){rp.done=true;return;}
      rp.t=t+step*rp.trace.length;
+     if(solo && rp.t>=join)rp.peers[0].shown=true;
     }
    }
    requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
- },[initial[i],start,end,1000/Number(i?fps2:fps),at(1-i),exchange,initial[1],i,inspect]);
+ },[initial[i],start,end,1000/Number(i?fps2:fps),at(1-i),exchange,initial[1],i,inspect,diverged]);
  await page.goto(origin+'/?play&debug&streets=on&p2p=off&cloud=off&help=0&at='+at(i).join(','),{waitUntil:'domcontentloaded'});
  try{await page.waitForFunction(()=>window.rp.done,{timeout:70000,polling:500});}
  catch(e){console.error(errors.slice(-2),await page.evaluate(()=>[rp.t,rp.trace.length,!!window.game?.traffic,window.game?.car?.x,window.__props?.jobs?.size]));throw e;}
@@ -180,7 +191,7 @@ async function client(i){
  cost.sort((a,b)=>a-b);
  return {trace,network,timing:{frames:cost.length,meanMs:cost.reduce((a,b)=>a+b,0)/cost.length,p95Ms:cost[Math.floor(.95*cost.length)]}};
 }
-function compare(a,b){
+function compare(a,b,firstSplit){
  const errors=[];
  let missing=0,worst;
  for(const row of a){
@@ -195,6 +206,7 @@ function compare(a,b){
      const gap=Math.hypot(before[0]+(after[0]-before[0])*t-x,before[1]+(after[1]-before[1])*t-z);
      assert.ok(Number.isFinite(gap));
      errors.push(gap);
+     if(firstSplit && gap>3 && row.time<(firstSplit.get(id)??Infinity))firstSplit.set(id,row.time);
      if(!worst||gap>worst.gap)worst={gap,id,model,ms:Math.round(row.time-start)};
    }
  }
@@ -222,7 +234,22 @@ try{
   }
  }
  const [a,b]=traces.map(({trace})=>trace.filter(r=>r.time>=start));
- const results=[compare(a,b),compare(b,a)];
+ const splits=diverged?new Map():null;
+ const results=[compare(a,b,splits),compare(b,a,splits)];
+ if(diverged){
+   const worst=results.reduce((l,r)=>l.worst.gap>=r.worst.gap?l:r).worst.id;
+   // queueSent uses the harness clock in milliseconds since rendezvous.
+   // Convert the local rows to the same diagnostic shape as staging.
+   const diagnostic=rows=>rows.map(({time,v})=>({
+     time,now:time-initial[1],v:Object.fromEntries(Object.entries(v).map(([id,c])=>
+       [id,[...c.slice(0,6),null,c[9]]]))
+   }));
+   const left=diagnostic(a),right=diagnostic(b);
+   const [x,y]=[a,b].map(rows=>rows.filter(r=>r.time>=end-6000));
+   console.log(JSON.stringify({diverged:true,uniqueOver3m:splits.size,
+     ...queueCoverage(left,right,splits,worst),split:queueSplit(left,right,worst),
+     finalSixSeconds:[compare(x,y),compare(y,x)]}));
+ }
  console.log(JSON.stringify({fps,fps2,exchange,start,startSkewMs:initial[1]-initial[0],results,timing:traces.map(t=>t.timing)}));
  // An opt-in diagnostic only. Keep the same positional thresholds as live QA.
  if(results.some(r=>r.missing>r.paired/3||r.p95>3||r.worst.gap>=8))process.exitCode=1;

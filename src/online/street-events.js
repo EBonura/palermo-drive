@@ -293,6 +293,13 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
       // unknown to the leader. Use a spare slot, never a separate poll.
       if(ownership.probe!==handle())return b;
       end=clocks.probe(view,start,t,authority);
+      if(end>start){
+        // Same clock, opposite motion is the start of a split. Use the
+        // reserved byte to distinguish a real stop from a moving queue.
+        // Leave creeping cars and older clients at zero (unknown).
+        const v=traffic.streetVehicles.get(view.getUint32(start+1,true));
+        packet[start+7]=v?.v<=.25?1:v?.v>=1?2:0;
+      }
     }
     return end>start?packet.subarray(0,end):b;
   }
@@ -366,11 +373,15 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
           }
           if(b[i]===PART)continue;
           if(b[i]===QUEUE_CHECK){
-            if(p.handle && others.get(p.handle)===p && !p.away && range2(p,car)<=55**2 && ownership.select(t)===handle()){
+            if(p.handle && others.get(p.handle)===p && !p.away && range2(p,car)<=55**2 && ownership.select(t)===handle() && ownership.probe===p.handle){
               const v=traffic?.streetVehicles?.get(id);
               if(v?.inLane && range2(v,p)<=130**2){
                 const delta=v.sampleTime-data.getUint16(i+5,true)*10;
-                if(Math.abs(delta-655360*Math.round(delta/655360))>175)v.queueRequested=true;
+                // A probe may only ask the elected sender for its own
+                // clock. Never change the sender's physics from a hint.
+                const motion=b[i+7];
+                if(Math.abs(delta-655360*Math.round(delta/655360))>175 ||
+                   (motion===1 && v.v>=1) || (motion===2 && v.v<=.25))v.queueRequested=true;
               }
             }
             continue;

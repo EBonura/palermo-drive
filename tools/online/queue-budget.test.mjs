@@ -325,3 +325,24 @@ test('a parked leader stays elected past the moving timeout, then hands over wit
   assert.ok(!c.wire.pack(17000,true)?.length);
   assert.equal(c.wire.pack(17000,false)[0],QUEUE);
 });
+
+test('a contradictory stop or release gets a readback even before the route clocks diverge',()=>{
+  for(const [here,there,flag] of [[0,7,1],[7,0,2],[.5,0,0],[0,0,1],[7,7,2]]){
+    const peers=nearby(3),leader=client(1,peers),follower=client(2,peers);
+    leader.at(1000);follower.at(1000);
+    const car=follower.traffic.streetVehicles.values().next().value;
+    const source=leader.traffic.streetVehicles.get(car.streetId);
+    car.v=here;source.v=there;
+    car.parkingHold.debt=4000;
+    const data=follower.wire.pack(1000,false);
+    assert.equal(data.length,8);
+    assert.equal(data[7],flag);
+    leader.wire.receive(peers[2],data,1000);
+    assert.ok(!source.queueRequested);
+    leader.wire.receive(peers[1],data,1000);
+    assert.equal(!!source.queueRequested,!!flag && here!==there);
+    assert.equal(source.v,there);
+    assert.equal(source.sampleTime,car.sampleTime);
+    assert.equal(leader.wire.due(1000),false);
+  }
+});

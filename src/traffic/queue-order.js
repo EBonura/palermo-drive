@@ -48,7 +48,7 @@ export function queueOrder(active,stats){
       // stationary keeps its berth briefly, even if its position matched.
       // Let a rolling edge, local red light or obstruction take precedence.
       let room=Infinity;
-      if(order.stopping && now<batch.at+800 && Math.abs(v.t-r.metres)<1.25){
+      if(order.stopping && !(v.parkingHold?.brakeAt>=batch.at) && now<batch.at+800 && Math.abs(v.t-r.metres)<1.25){
         room=Math.max(0,r.metres-v.t);
         if(room<.25)room=0;
       }
