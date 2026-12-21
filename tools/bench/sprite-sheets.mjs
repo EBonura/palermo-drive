@@ -29,7 +29,7 @@ const bundle = await require('esbuild').build({
 });
 const { server, port } = await startServer(root, '');
 try {
-  const browser = await require('puppeteer-core').launch({ executablePath: process.env.PD_CHROME });
+  const browser = await require('puppeteer-core').launch({ executablePath: process.env.PD_CHROME, args: ['--mute-audio'] });
   try {
     const page = await browser.newPage();
     await page.goto('http://localhost:' + port + '/version.json');
@@ -81,7 +81,10 @@ try {
         await ready();
         results.push([mode,w*h,Math.round(performance.now()-start)]);
         atlas.far.onUpdate();
-        atlas.stats.loaded=false;
+        view.dispatchEvent(new Event('webglcontextlost'));
+        const { data: blank, width, height } = atlas.far.image;
+        if (atlas.stats.loaded || width !== 1 || height !== 1 || blank?.length !== 1 || blank[0] !== 0)
+          throw Error('No valid placeholder during context recovery');
         view.dispatchEvent(new Event('webglcontextrestored'));
         await ready();
         if(mode!=='page' && restored!==2)throw Error('Restoration skipped');

@@ -17,9 +17,22 @@ export function createLpcAtlas(cast, base, dispatch = null) {
   const out = { far, near, farSz, farW: 1, farH: 1, nearW: 1, nearH: 1, farCol: 1, nearCol: 1, farIdx, nearIdx: new Int32Array(N * CPE).fill(-1), farDone, FCW: 1, FCH: 1, NCW: 1, NCH: 1, stats,
     pump() {}, want() {}, settle() {}, prioritise() {}, buildNow() {}, nearReady: () => false, pending: () => 0, dispose() {
       disposed = true;
+      view?.removeEventListener('webglcontextlost', reset);
       view?.removeEventListener('webglcontextrestored', load);
       far.dispose(); near.dispose();
     } };
+  // onUpdate drops the pixels after upload. The first restored draw can
+  // arrive before the new bitmap, so keep a valid transparent cell bound
+  // until it is ready. No GL calls while the context is lost.
+  function reset() {
+    generation++;
+    stats.loaded = false;
+    far.image = { data: new Uint16Array(1), width: 1, height: 1 };
+    far.onUpdate = null;
+    far.generateMipmaps = false;
+    far.minFilter = THREE.NearestFilter;
+    far.needsUpdate = true;
+  }
   const load = async () => {
     const version = ++generation;
     try {
@@ -51,6 +64,7 @@ export function createLpcAtlas(cast, base, dispatch = null) {
   };
   load();
   // The pixels are dropped after the upload, so a lost GL context (phones can do this in the background) takes the crowd with it: fetch them again.
+  view?.addEventListener('webglcontextlost', reset);
   view?.addEventListener('webglcontextrestored', load);
   return out;
 }
