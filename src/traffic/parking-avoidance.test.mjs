@@ -151,3 +151,23 @@ assert.ok(pose.berth<-.89 && pose.berth>=-.97);
 probe.swerve=pose.berth;
 assert.equal(planner.offset(probe,tight,0,[],0),pose.berth);
 assert.equal(probe.parkingGap,Infinity);
+
+// Piazza Marina, two approaches to the same bend. A 20 cm difference
+// in the lateral offset used to leave the late arrival stopped forever.
+const bend={...lane,w:6,sharedOffset:1.2};
+const ape={ty:{L:3.2,W:1.4},inLane:true,laneX:590.297,laneZ:-236.551,
+  laneDx:Math.sin(.461),laneDz:Math.cos(.461),h:.622,v:0,freeSpeed:7.48};
+cars[0]={x:590.554,z:-231.843,rot:.61,sp:{L:4.06,W:1.69}};
+for(const shift of [-.077,.12]) {
+  ape.swerve=shift;
+  ape.x=ape.laneX-ape.laneDz*shift;
+  ape.z=ape.laneZ+ape.laneDx*shift;
+  planner.offset(ape,bend,0);
+  assert.ok(ape.parkingGap>.1,'both cars can turn past the parked flank');
+}
+assert.ok(ape.parkingGap<=.3,'limit creep until the next reaction');
+// Move the same parked car directly into the path. No room to creep.
+cars[0].x=ape.x+ape.laneDx*4.3;
+cars[0].z=ape.z+ape.laneDz*4.3;
+planner.offset(ape,bend,0);
+assert.equal(ape.parkingGap,0);

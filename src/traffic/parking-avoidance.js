@@ -68,7 +68,20 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
       const span=half+l*along+w*across;
       if (fore < -span || fore > lead+span) continue;
       const clear=l*across+w*along+side;
-      if (fore>=0 && Math.abs(lat-shift)<clear+BRAKE_MARGIN) gap=Math.min(gap,Math.max(0,fore-span-.6));
+      if (fore>=0 && Math.abs(lat-shift)<clear+BRAKE_MARGIN) {
+        let stop=fore-span-.6;
+        // On a bend the projected front and side can belong to different
+        // corners. A stopped car cannot finish its turn to clear that false
+        // corner. Allow a short rolling step only while the actual body
+        // clears the parked flank, preserving a buffer on BOTH axes.
+        if (stop<.3 && stop>-.35 && v.inLane && across>.02) {
+          const hx=Math.sin(v.h), hz=Math.cos(v.h);
+          const flank=Math.abs((c.x-v.x)*sz-(c.z-v.z)*sx)-w
+            -half*Math.abs(hx*sz-hz*sx)-side*Math.abs(hx*sx+hz*sz);
+          stop=Math.max(stop,Math.min(.3,stop+.35,flank-.2));
+        }
+        gap=Math.min(gap,Math.max(0,stop));
+      }
       bounds[end++]=lat-clear;
       bounds[end++]=lat+clear;
     }
