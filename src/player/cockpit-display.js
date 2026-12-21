@@ -100,17 +100,27 @@ function composeOverlay(parent, definition, maps = {}) {
 }
 
 function createScreen([width, height], config = {}) {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  const texture = new THREE.CanvasTexture(canvas);
+  // The loading pass warms the mapped material before it has content.
+  // Keep version zero until the first paint so Three binds its empty texture
+  // and we do not allocate full-size blank canvases or upload them.
+  const texture = new THREE.Texture();
+  let ctx;
+  function context() {
+    if (!ctx) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      texture.image = canvas;
+      ctx = canvas.getContext('2d');
+    }
+    return ctx;
+  }
   texture.colorSpace = THREE.SRGBColorSpace;
   const filters = { nearest: THREE.NearestFilter, linear: THREE.LinearFilter, mipmap: THREE.LinearMipmapLinearFilter };
   texture.minFilter = filters[config.minFilter] ?? THREE.LinearFilter;
   texture.magFilter = filters[config.magFilter] ?? THREE.LinearFilter;
   texture.generateMipmaps = config.generateMipmaps ?? false;
-  return { ctx, texture, width, height };
+  return { context, texture, width, height };
 }
 
 function releaseScreen(texture) {
@@ -132,7 +142,7 @@ export function layoutCockpitDisplays(tablet, phone, variant, showDisplays, rati
 }
 
 export function createRadioTablet(parent) {
-  const { ctx, texture, width, height } = createScreen(displays.tablet.canvas, displays.tablet.texture);
+  const { context, texture, width, height } = createScreen(displays.tablet.canvas, displays.tablet.texture);
   const root = composeOverlay(parent, displays.tablet, { screen: texture });
   const s = width / 512, baseW = width / s, baseH = height / s;
   const style = displays.tablet.screenStyle;
@@ -146,6 +156,7 @@ export function createRadioTablet(parent) {
     update(view) {
       if (disposed || !dirty) return;
       dirty = false;
+      const ctx = context();
       const { mode, title, label, artist, sub, loading } = view || {};
       const english = document.documentElement.lang === 'en';
       ctx.save();
@@ -181,7 +192,7 @@ export function createRadioTablet(parent) {
 }
 
 export function createNavigationPhone(parent) {
-  const { ctx, texture, width, height } = createScreen(displays.phone.canvas, displays.phone.texture);
+  const { context, texture, width, height } = createScreen(displays.phone.canvas, displays.phone.texture);
   const root = composeOverlay(parent, displays.phone, { screen: texture });
   const s = width / 224, baseW = width / s, baseH = height / s;
   const style = displays.phone.screenStyle;
@@ -195,6 +206,7 @@ export function createNavigationPhone(parent) {
       if (revision === map.revision && street === lastStreet && lang === lastLang) return;
       lastFrame = now; revision = map.revision; lastStreet = street; lastLang = lang;
       const en = lang === 'en';
+      const ctx = context();
       ctx.clearRect(0, 0, width, height);
       ctx.save();
       ctx.scale(s, s);
@@ -246,7 +258,7 @@ export function createCarCabin(parent) {
 }
 
 export function createBusCabin(parent) {
-  const { ctx, texture, width, height } = createScreen(cabins.bus.canvas, cabins.bus.texture);
+  const { context, texture, width, height } = createScreen(cabins.bus.canvas, cabins.bus.texture);
   const root = composeOverlay(parent, cabins.bus, { screen: texture });
   const wheel = root.getObjectByName('cockpit-bus-wheel');
   const {fit}=finishCabin(root,wheel,true);
@@ -266,6 +278,7 @@ export function createBusCabin(parent) {
       if (now - lastFrame < refreshInterval) return;
       lastFrame = now;
       lastSpeed = speed; lastDrive = drive; lastUnit = units;
+      const ctx = context();
       ctx.fillStyle = background; ctx.fillRect(0, 0, width, height);
       ctx.fillStyle = primary; ctx.font = speedFont; ctx.textAlign = 'right';
       ctx.fillText(String(speed), 163, 81);
