@@ -319,7 +319,8 @@ export function createRadio({ game, stations = STATIONS } = {}) {
   }
 
   function next() {
-    if (!started || taken) return;   // a pub's own song or La partita has the line: nothing of the radio plays under it, so there is nothing to skip
+    if (taken) return taken.onNext?.();
+    if (!started) return;
     if (!enabled) { mem = null; return setEnabled(true); }   // next on a paused radio goes to a new track
     if (performance.now() - lastSwitch < 500) return;   // button mashing: one change at a time
     playTrack(SKIP_FADE);
@@ -408,12 +409,13 @@ export function createRadio({ game, stations = STATIONS } = {}) {
 
   // ---- what the shell shows: one view, announced when it changes ----
   const view = { mode: 'idle', label: '', title: '', sub: '', artist: '', theme: '', station: '', loading: false, link: '' };   // link: a web address the shell offers as a small button (a station of someone's own channel), or ''   // loading: a song is asked for and has not started to sound (src/ui/ui.js shows a spinner)   // artist: the name of the artist alone, or '' when there is none to show (the bar's expanded title, src/ui/ui.js). mode: 'on' | 'off' | 'idle' (not started, or waiting for a tap); theme: '' | 'metal' | 'match' while a pub or a scene has borrowed the line
-  let taken = null;   // takeover(): { lock } while a pub or a scene has borrowed the line
+  let taken = null;   // takeover() while a pub or a scene has borrowed the line
   let lastKey = '', lv = new Float32Array(0), edges = [1];
   const langNow = () => { const l = document.documentElement.lang; return l ? (l === 'en' ? 1 : 0) : lang(); };
   function setView(v) {
     Object.assign(view, v);
-    const key = `${view.mode}|${view.label}|${view.title}|${view.sub}|${view.artist}|${view.theme}|${view.station}|${view.loading}|${view.link}`;
+    view.venueNext = !!taken?.onNext;
+    const key = `${view.mode}|${view.label}|${view.title}|${view.sub}|${view.artist}|${view.theme}|${view.station}|${view.loading}|${view.link}|${view.venueNext}`;
     if (key !== lastKey) { lastKey = key; dispatchEvent(new CustomEvent('pd-radio', { detail: view })); }
   }
   function sync() {   // 10 Hz, from tick(): the event only goes out when something changed
@@ -474,13 +476,13 @@ export function createRadio({ game, stations = STATIONS } = {}) {
   instance = {
     next, playTape, toggle, setEnabled, setVolume, unlock, setStation, stations,
     get station() { return station.id; },
-    // takeover({ label, title, artist, theme: 'metal' | 'match', lock }): a pub or a scene borrows the line. The three strings replace the label, the title and the credits line in the bar and the panel (src/ui/ui.js);
-    // theme 'metal' is the dark red look, 'match' rosanero and black (La partita). lock: true also stops the next-track key (M) while it lasts; retext({ label, title, artist }) changes the lines live.
+    // takeover({ label, title, artist, theme: 'metal' | 'match', onNext }): a pub or a scene borrows the line. The three strings replace the label, the title and the credits line in the bar and the panel (src/ui/ui.js);
+    // theme 'metal' is the dark red look, 'match' rosanero and black (La partita). Only a venue with onNext can skip its own song; retext({ label, title, artist }) changes the lines live.
     // analyser (an AnalyserNode that is only read) or else level (a function returning 0..1) drives the bars in the top bar while the line is borrowed. While it is borrowed the radio itself is paused,
     // fully silent (not ducked) and on the same track, and next / play in the bar do nothing to it; release() resumes it where it was.
-    takeover({ label = '', title = '', artist = '', stationId = '', theme = 'metal', lock = false, analyser: an = null, level = null } = {}) {
+    takeover({ label = '', title = '', artist = '', stationId = '', theme = 'metal', lock = false, onNext = null, analyser: an = null, level = null } = {}) {
       const was = !!taken;
-      taken = { lock, theme, analyser: an && an.getByteFrequencyData ? an : null, level: typeof level === 'function' ? level : null, buf: null };
+      taken = { onNext: lock ? null : onNext, theme, analyser: an && an.getByteFrequencyData ? an : null, level: typeof level === 'function' ? level : null, buf: null };
       if (taken.analyser) taken.buf = new Uint8Array(taken.analyser.frequencyBinCount);
       if (!was && started && enabled) hold(0.4);   // the radio goes quiet, not just lower, and stays on its track
       setView({ mode: 'on', station: stationId, label, title, sub: artist, artist: theme === 'match' ? '' : artist, theme, loading: false, link: '' });   // the match card's line is the commentary, not an artist

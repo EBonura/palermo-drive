@@ -214,6 +214,7 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
       if (B) game.interior.leave();
       else if (LT) game.interior.slap();
       else if (A) game.interior.interact();
+      else if (X) game.interior.nextSong();
       return;
     }
     if (c === 'spisa') {

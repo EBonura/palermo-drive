@@ -33,10 +33,53 @@ try {
   await page.evaluate(()=>{pub.music.element.currentTime=pub.music.element.duration-.3});
   await page.waitForFunction(title=>view.title!==title && view.station==='lamiera' && pub.music.element.currentTime>.1,{timeout:20000},first.title);
   const second=await page.evaluate(()=>view.title);
+  const skip = async action => {
+    await page.waitForFunction(()=>pub.music.element.currentTime>.6);
+    const before=await page.evaluate(()=>[view.title,pub.music.element.currentSrc]);
+    await action();
+    await page.waitForFunction(([title,src])=>view.title!==title && pub.music.element.currentSrc!==src &&
+      pub.music.element.currentTime>.1 && !pub.music.element.paused,{timeout:15000},before);
+    assert.ok(await page.evaluate(()=>pub.music.taken && view.station==='lamiera' && view.venueNext));
+    return page.evaluate(()=>view.title);
+  };
+  const street=await skip(async()=>{
+    if (!await page.$('.pd-bar.hud-open')) await page.tap('.pd-menubtn');
+    await page.waitForSelector('.pd-bar .pd-bnext',{visible:true});
+    await new Promise(r=>setTimeout(r,400));
+    await page.tap('.pd-bar .pd-bnext');
+  });
+  await page.evaluate(()=>game.setOnFoot(true));
+  await new Promise(r=>setTimeout(r,900));
+  await page.evaluate(()=>{
+    stand(2.45);
+    game.car.th=game.car.footViewHeading=Math.atan2(-pub.n.x,-pub.n.z);
+  });
+  await page.keyboard.down('w');
+  await page.waitForFunction(()=>game.interiors.active,{timeout:6500});
+  await page.keyboard.up('w');
+  await page.waitForSelector('.room-ui .next-song',{visible:true});
+  const touch=await skip(()=>page.tap('.room-ui .next-song'));
+  assert.equal(await page.$eval('.next-song b',el=>el.textContent),touch);
+  const keyboard=await skip(()=>page.keyboard.press('m'));
+  await page.evaluate(()=>{
+    window.gp={id:'Xbox Wireless Controller',index:0,mapping:'standard',connected:true,axes:[0,0,0,0],
+      buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+    Object.defineProperty(navigator,'getGamepads',{value:()=>[gp]});
+  });
+  const pad=await skip(async()=>{
+    await page.evaluate(()=>gp.buttons[2]={pressed:true,value:1});
+    await new Promise(r=>setTimeout(r,240));
+    await page.evaluate(()=>gp.buttons[2]={pressed:false,value:0});
+  });
+  assert.equal(await page.$eval('.next-song b',el=>el.textContent),pad);
+  console.log({street,touch,keyboard,pad});
+  await page.tap('.room-ui .exit');
+  await page.waitForFunction(()=>!game.interiors.active);
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('palermoDrive.settings.v1')).radioStation),'palifornia');
   await page.evaluate(()=>{stand(45)});
   await page.waitForFunction(()=>!pub.music.taken && view.station==='palifornia' && view.mode==='on' && !view.loading,{timeout:8000});
   assert.equal(await page.evaluate(()=>view.title),old);
+  assert.equal(await page.evaluate(()=>view.venueNext),false);
   console.log({old,first:first.title,second,restored:old});
   assert.deepEqual(errors,[]);
 } finally {await browser.close();local?.server.close()}

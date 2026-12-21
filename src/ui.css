@@ -365,7 +365,8 @@ html.touch .pd-row.pd-pin:not([hidden]) { display: flex; }
 .pd-bar[data-theme=metal] .pd-btitle, .pd-np[data-theme=metal] .pd-npn { color: #ffe3d2; text-transform: uppercase; text-shadow: 0 0 8px rgba(255,40,20,.85); }
 .pd-bar[data-theme=match], .pd-np[data-theme=match] { background: linear-gradient(90deg, #0b0709, #4a1230 58%, #170a11); box-shadow: 0 0 12px rgba(232,85,154,.45); }
 .pd-bar[data-theme=match] .pd-btitle, .pd-np[data-theme=match] .pd-npn { color: #fff; text-transform: uppercase; }
-.pd-bar:is([data-theme=metal], [data-theme=match]) .pd-bbtn { display: none; }
+.pd-bar:is([data-theme=metal], [data-theme=match]):not(.venue-next) .pd-bbtn,
+.pd-bar.venue-next .pd-bbtn:not(.pd-bnext) { display: none; }
 .pd-fsbtn { top: max(8px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); background: rgba(10,6,9,.5); }
 html.touch #pd-ui[data-st=title] .pd-fsbtn.ok { display: flex; }
 

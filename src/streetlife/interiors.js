@@ -1,4 +1,5 @@
 import { T } from '../core/lang.js';
+import { getRadio } from '../audio/radio.js';
 import { inNightHours } from '../core/night-hours.js';
 import { worldHour } from '../core/world-hour.js';
 import { streetNow } from '../online/street-clock.js';
@@ -21,13 +22,25 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
   .room-fade.cover{opacity:1;pointer-events:auto}
   .room-fade.blackout{background:black}
   .room-fade.blackout:not(.cover){transition-duration:.48s}
-  html.retaliation .room-ui .meter{visibility:hidden!important}
+  html.retaliation .room-ui .room-top{visibility:hidden!important}
   .room-ui{position:fixed;inset:0;pointer-events:none;z-index:80;color:white;
     font:700 clamp(16px,2vw,22px)/1.15 var(--pd-cond);font-variant-numeric:tabular-nums}
   .room-ui[hidden],.room-ui button[hidden],.room-ui .pill[hidden]{display:none}
   .room-ui .pill{position:absolute;background:#180d16ee;border:1px solid #ffdfac44;border-radius:36px;
     display:flex;align-items:center;gap:10px;white-space:nowrap;box-shadow:0 3px 15px #16061766}
-  .room-ui .meter{top:calc(env(safe-area-inset-top) + 12px);left:calc(env(safe-area-inset-left) + 14px);padding:10px 16px}
+  .room-top{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:calc(env(safe-area-inset-left) + 14px);
+    right:calc(env(safe-area-inset-right) + 14px);display:flex;align-items:center;gap:8px}
+  .room-ui .room-top .meter{position:static;padding:10px 16px;margin-right:auto}
+  .room-ui .room-top .next-song{display:flex;align-items:center;gap:9px;min-width:0;max-width: min(34vw,290px);
+    background:linear-gradient(105deg,#300b16f5,#180d16ee);color:#fff;padding:4px 14px;text-align:left}
+  .room-ui .room-top .next-song[hidden]{display:none}
+  .next-song span{min-width:0}
+  .next-song b,.next-song small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .next-song small{color:#ffabcc;font-size:.77em}
+  .next-song kbd:empty{display:none}
+  .next-song kbd{font:inherit;color:#ffabcc}
+  .next-song svg{flex:none;width:21px;fill:currentColor}
+  @media(max-width:560px){.room-top .next-song span{display:none}.room-ui .room-top .next-song{padding:0;width:44px;justify-content:center}}
   .room-ui .meter strong{color:#ffd36a}
   .room-ui .meter i{width:8px;height:13px;border:1px solid #fff8;border-radius:1px 1px 3px 3px;border-top:none;
     display:inline-block;transform:perspective(14px) rotateX(-15deg);margin:0 2px}
@@ -39,7 +52,7 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
   .room-ui .service{left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);padding:4px 4px 4px 15px;color:#ffdb8c}
   .room-ui button{pointer-events:auto!important;font:inherit;font-weight:900;min-height:44px;cursor:pointer;padding:0 17px;
     border:0;border-radius:30px;background:#ff8cba;color:#25111d;touch-action:manipulation}
-  .room-ui .exit{position:absolute;right:calc(env(safe-area-inset-right) + 14px);top:calc(env(safe-area-inset-top) + 12px);background:#180d16ee;color:white}
+  .room-ui .exit{background:#180d16ee;color:white;white-space:nowrap}
   .room-ui button:disabled{opacity:.65}
   .room-ui button:active{transform:scale(.96)}
   .room-ui .shout{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%) rotate(-3deg);padding:9px 17px;
@@ -52,14 +65,33 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
   ui.className = 'room-ui';
   ui.hidden = true;
   fade.className = 'room-fade';
-  ui.innerHTML = '<div class="pill meter"><strong></strong><span></span><time></time></div>' +
-    '<button class="exit"></button><div class="pill service"><span aria-live="polite"></span><button class="order"></button></div>' +
+  ui.innerHTML = '<div class="room-top"><div class="pill meter"><strong></strong><span></span><time></time></div>' +
+    '<button class="next-song" hidden><span><small></small><b></b></span><kbd></kbd><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4l12 8-12 8zM17 4h3v16h-3z"/></svg></button>' +
+    '<button class="exit"></button></div><div class="pill service"><span aria-live="polite"></span><button class="order"></button></div>' +
     '<div class="shout" role="status" hidden></div>';
-  const [meter, exit, service, shout] = ui.children;
+  const [top, service, shout] = ui.children;
+  const [meter, next, exit] = top.children;
+  const songKey = next.querySelector('kbd');
   const [label, order] = service.children, [count, glasses, timer] = meter.children;
   glasses.innerHTML = '<i></i>'.repeat(drunk.max);
   document.body.append(ui, fade);
   const write = (el, value) => { if (el.textContent !== value) el.textContent = value; };
+  function showSong() {
+    if (!room) return;
+    const v = getRadio()?.view;
+    next.hidden = !v?.venueNext || v.station !== venue.def.station;
+    if (next.hidden) return;
+    const action = T('Cancia canzuna', 'Next track');
+    next.setAttribute('aria-label', action + ' · ' + v.title + ' · ' + v.artist);
+    write(next.querySelector('small'), v.label + ' · ' + v.artist);
+    write(next.querySelector('b'), v.title);
+  }
+  function nextSong() {
+    if (!room || transition || room.ejected || next.hidden || !venue.music?.taken) return;
+    getRadio()?.next();
+  }
+  next.onclick = nextSong;
+  window.addEventListener('pd-radio', showSong);
   function showLevel() {
     const n = Math.ceil(drunk.units), left = glassSeconds(drunk.units), seconds = Math.ceil(left);
     const title = T('Bicchieri', 'Drinks') + ' ' + n + '/' + drunk.max;
@@ -116,6 +148,7 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
       reset();
       near = false;
       root.classList.add('in-room');
+      showSong();
       room.frame(0, 0, 0, false, renderer);
     } catch (e) {
       console.error('Krust', e);
@@ -184,7 +217,8 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
     e.preventDefault();
     e.stopImmediatePropagation();
     if (e.repeat) return;
-    if (e.code === 'Escape') leave();
+    if (e.code === 'KeyM') nextSong();
+    else if (e.code === 'Escape') leave();
     else if (e.code === 'Enter' || e.code === 'KeyB') interact();
     else if (e.code === 'KeyF' || e.code === 'KeyH') slap();
   }, true);
@@ -205,6 +239,7 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
     room.frame(dt, forward, side * (forward < 0 ? -1 : 1), keys.ShiftLeft || keys.ShiftRight, renderer);
     if (ui.hidden) ui.hidden = false;
     showLevel();
+    if (!next.hidden) write(songKey, hints ? (pad ? 'X' : 'M') : '');
     if (room.ejected) {
       if (shout.hidden) {
         root.classList.add('retaliation');
@@ -235,7 +270,7 @@ export function createInteriors({ game, car, keys, mobile, renderer, missions, d
       (drunk.price ? '€ ' + drunk.price : T('Gratis', 'Free')));
     return true;
   }
-  return { update, outside, leave, interact, slap,
+  return { update, outside, leave, interact, slap, nextSong,
     get near() { return near; },
     get atBathroom() { return !!room?.atBathroom && !room.ejected; },
     get retaliationHits() { return room?.hits || 0; },

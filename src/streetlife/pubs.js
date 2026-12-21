@@ -67,10 +67,23 @@ function createMusic(station, door, game, car, camera) {
   function duck(k) {   // k: 0 (ours is silent) .. 1 (ours is full): the radio goes down to 12 % of its own volume (src/audio/radio.js duckFor)
     radio()?.duckFor?.(k > 0.02 ? k : 0);
   }
+  let lastSkip = -Infinity;
+  function play() {
+    wantPlay = true;
+    ctx?.resume?.().catch?.(() => {});
+    el.play()?.catch(() => { if (el?.paused) wantPlay = false; });
+  }
+  function skip() {
+    const now = performance.now();
+    if (!taken || !el || now - lastSkip < 500) return;
+    lastSkip = now;
+    advance();
+    play();   // Start within the tap gesture, including on mobile Safari.
+  }
   function borrow(on) {   // the radio card goes "possessed" while the song is audible (radio.takeover / release), one call per change
     if (on === taken) return; taken = on;
     const r = radio(); if (!r) return;
-    if (on) r.takeover?.({ label: station.name, stationId: station.id, title: track.title, artist: track.by, theme: 'metal', analyser: ana, level: () => lvl }); else r.release?.();
+    if (on) r.takeover?.({ label: station.name, stationId: station.id, onNext: skip, title: track.title, artist: track.by, theme: 'metal', analyser: ana, level: () => lvl }); else r.release?.();
   }
   function tick(dt) {
     const d = Math.hypot(car.x - door.x, car.z - door.z);
@@ -81,7 +94,7 @@ function createMusic(station, door, game, car, camera) {
     const goal = t * (playing ? 1 : 0.25) * (document.hidden ? 0 : 1);
     lvl += (goal - lvl) * Math.min(1, dt * 1.6);
     if (lvl < 0.004 && goal === 0) lvl = 0;
-    if (lvl > 0.01 && !wantPlay) { wantPlay = true; ctx?.resume?.().catch?.(() => {}); const p = el.play(); if (p && p.catch) p.catch(() => { if (el && el.paused) wantPlay = false; }); }   // refused before the first tap: tried again next tick
+    if (lvl > 0.01 && !wantPlay) play();   // retry a refusal before the first tap
     else if (lvl === 0 && wantPlay) { wantPlay = false; el.pause(); }
     const v = lvl * mv() * 0.9;
     if (gain) { gain.gain.setTargetAtTime(v, ctx.currentTime, 0.08); if (pan) pan.pan.value = clamp(Math.sin(Math.atan2(door.x - camera.position.x, door.z - camera.position.z) - camYaw(camera)) * 0.55, -0.6, 0.6); }   // door to the right of the view: sound to the right

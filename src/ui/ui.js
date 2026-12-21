@@ -1053,6 +1053,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     const link = v && v.mode !== 'off' ? v.link || '' : '';   // a station of someone's own channel: the button for the song's video, or the channel
     for (const b of ui.querySelectorAll('.pd-byt')) { b.hidden = !link; if (link) { b.href = link; const t = link.includes('/shorts/') ? S.radioVideo[i] : S.radioChannel[i]; b.setAttribute('aria-label', t); b.title = t; } }
     bar.dataset.yt = link ? '1' : '';
+    bar.classList.toggle('venue-next', !!v?.venueNext);
     if (v && v.station && lastStation && v.station !== lastStation && cur == null) { openBar(true); hudOpen(true, 5000); }   // a new station: the bar opens on it for a few seconds, its name under the title
     if (v && v.station) lastStation = v.station;
     {   // a new song (the owner, 9 Dec 2026): the menu's card opens on it for 2.5 seconds, then closes by itself. Not for the first song of the game, not while the player has the card open (it stays as they left it), nor with a menu, a call, a question or the Online list up
