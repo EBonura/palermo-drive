@@ -35,7 +35,7 @@ import { SCHOOL_IDS } from './schools-ids.js';   // the buildings of the school 
 import { ADDITIONS } from '../landmarks/school-additions.js';
 const schoolIds = new Set([...SCHOOL_IDS, ...ADDITIONS.map(o => o.wb).filter(Boolean)]);
 import { atlasPlan } from './atlas-plan.js';
-import { MIPS, newMips, mipLayer, flipInto, applyAtlasChunk } from './atlas-task.js';
+import { MIPS, newMips, mipLayer, flipInto } from './atlas-task.js';
 import { workersDrawLikePage } from '../workers/probe.js';
 import { makeClutter, HABIT, CLUTTER } from './clutter.js';
 import { KIT_UV } from './clutter-kit.js';
@@ -64,66 +64,95 @@ const GRPV = Array.from({ length: 64 }, () => new THREE.Vector2(0, 1));
 const orderedShops = new Set([LID.g_sub, LID.g_shops, LID.pwg, LID.og_shop]);
 GROUP_SPAN.forEach(([first, count], i) => GRPV[i].set(first, orderedShops.has(i+200) ? -count : count));
 // Build the 2D-array texture once (a generator that yields per layer, so the world streamer can warm it up in slices).
-// Its pixels (61 MB of JavaScript memory, 20 more for the mipmaps) are dropped once they are on the GPU; a lost GL context takes them with it (phones can do this in the background), so they are drawn again on restore. The layers are seeded: the same pixels come back.
-//
+// Upload at most eight facade layers per batch. The CPU used to hold a second
+// full 101 MiB atlas until first draw, even when workers delivered small batches.
 // The mipmaps are made in src/buildings/atlas-task.js, layer by layer as each is painted, and handed to the GPU ready made: it is never asked to make them (gl.generateMipmap). On a Galaxy A13 5G (Mali-G57,
 // Android 11, 32-bit Chrome) that one request, for this texture of 239 layers, crashed Chrome's GPU process inside the Mali driver a few seconds later on every load, and again on every
 // rebuild after it: two freezes of ten seconds and a city that never came back whole. Found on real phones with one thing switched at a time (tools/devicefarm, docs/PERF.md "The recorder",
 // 24 Nov 2026): not the size of the atlas, not the memory, not the geometry, not the shader, not the anisotropy. The mipmaps are made in src/buildings/atlas-task.js (the same code in a worker and here).
 // the whole atlas on the main thread, one layer a slice: the way when there is no worker (the pool is off or cannot start), the way it is drawn again after a lost GL context, and the contact sheet's (?atlas=1)
-function* paintAtlas(data, mips, only) {   // only: the numbers of the layers to paint (the others are in data already), or all of them
+function* paintAtlas(upload, only) {   // only: the numbers of the layers to paint (the others are in data already), or all of them
   const cv = document.createElement('canvas'); cv.width = cv.height = T;
   const g = cv.getContext('2d', { willReadFrequently: true });
+  const capacity = 8, data = new Uint8Array(T * T * 4 * capacity);
+  const mips = newMips(capacity), levels = mips.map(m => m.data);
+  let used = 0;
   const sheet = /[?&]atlas=1/.test(location.search) ? document.createElement('canvas') : null; // debug contact sheet
   if (sheet) { sheet.width = 8 * 160; sheet.height = Math.ceil(LAYERS.length / 8) * 160; sheet.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#7a8a9a'; document.body.appendChild(sheet); }
   for (let j = 0, n = only ? only.length : LAYERS.length; j < n; j++) {
     const i = only ? only[j] : j;
     paintLayer(g, i);
     if (sheet) sheet.getContext('2d').drawImage(cv, (i % 8) * 160, ((i / 8) | 0) * 160, 160, 160);
-    flipInto(data, g.getImageData(0, 0, T, T).data, i);
-    if (mips) mipLayer(data, mips, i);
+    flipInto(data, g.getImageData(0, 0, T, T).data, used);
+    mipLayer(data, mips, used++);
+    if (used === capacity || j + 1 === n || (only && only[j + 1] !== i + 1)) {
+      upload(i + 1 - used, used, data, levels);
+      used = 0;
+    }
     yield;
   }
   cv.width = cv.height = 0; releaseLayerCanvases();   // the painters' canvases: made again if a lost GL context paints the atlas again
 }
 // Pool and page write disjoint layers. Keep the per-layer scheduler
 // yields and wait for outstanding work before any whole-atlas retry.
-function* paintAtlasInPool(data, mips) {
+function* paintAtlasInPool(upload) {
   let failed = null;
   const mine = [], plan = atlasPlan(LAYERS);
   const jobs = plan.jobs.map(({from,to}) =>
-    workPool.run('atlas', { from, to, mips: !!mips }).then(r => {
-      applyAtlasChunk(data, mips, r);
+    workPool.run('atlas', { from, to, mips: true }).then(r => {
+      // Worker holes are filled by the page after all jobs complete.
+      if (r.data.length) upload(r.from, r.data.length / (T * T * 4), r.data, r.mips);
       mine.push(...r.left);
     }).catch(e => { failed = e; })
   );
-  if (plan.page.length) yield* paintAtlas(data, mips, plan.page);
+  if (plan.page.length) yield* paintAtlas(upload, plan.page);
   yield Promise.all(jobs);
   if (failed) return false;
-  if (mine.length) yield* paintAtlas(data, mips, mine.sort((a, c) => a - c));   // the layers a worker's canvas would not draw like the page's: text and clipping
+  if (mine.length) yield* paintAtlas(upload, mine.sort((a, c) => a - c));   // the layers a worker's canvas would not draw like the page's: text and clipping
   releaseLayerCanvases();   // the old-town renders the slices kept (one set for every slice: drawn from a fresh one they differ in WebKit)
   return true;
 }
-function* buildAtlasIter() {
-  const data = new Uint8Array(T * T * 4 * LAYERS.length); let mips = newMips(LAYERS.length);
-  let pooled = workPool.usesWorkers() && !/[?&]atlas=1/.test(location.search);
-  if (pooled) yield workersDrawLikePage().then(v => { pooled = v; }, () => { pooled = false; });   // do the workers' canvases draw what the page's draws? (src/workers/probe.js)
-  if (!(pooled && (yield* paintAtlasInPool(data, mips)))) yield* paintAtlas(data, mips);   // a slice that failed in a worker: all of it again here
-  const tex = new THREE.DataArrayTexture(data, T, T, LAYERS.length);
+function* buildAtlasIter(renderer) {
+  const tex = new THREE.DataArrayTexture(null, T, T, LAYERS.length);
   tex.format = THREE.RGBAFormat; tex.type = THREE.UnsignedByteType;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
   tex.generateMipmaps = false; tex.anisotropy = 8; tex.colorSpace = THREE.SRGBColorSpace;
-  tex.mipmaps = Array.from({ length: MIPS + 1 }, () => ({}));   // three makes room for that many levels and uploads only the first of a DataArrayTexture (r187): the rest go up in onUpdate
-  tex.needsUpdate = true;
-  tex.onUpdate = () => {
-    if (mips) {   // three has just uploaded the first level and this texture is still the bound one
-      const gl = document.getElementById('view')?.getContext('webgl2');
-      if (gl) mips.forEach((m, i) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, i + 1, 0, 0, 0, m.w, m.w, LAYERS.length, gl.RGBA, gl.UNSIGNED_BYTE, m.data));
+  tex.mipmaps = Array.from({ length: MIPS + 1 }, () => ({}));
+  // Three allocates all levels and binds the texture before onUpdate.
+  // Use its normal initTexture path so no raw binding escapes the state cache.
+  tex.source.dataReady = false;
+  const canvas = renderer?.domElement || document.getElementById('view');
+  function write(from, count, data, levels) {
+    const gl = renderer?.getContext() || document.getElementById('view')?.getContext('webgl2');
+    if (!gl) return;
+    for (let i = 0; i <= MIPS; i++) {
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, i, 0, 0, from, T >> i, T >> i, count, gl.RGBA, gl.UNSIGNED_BYTE, i ? levels[i - 1] : data);
     }
-    tex.image.data = null; mips = null;
-  };
-  document.getElementById('view')?.addEventListener('webglcontextrestored', () => { const d = new Uint8Array(T * T * 4 * LAYERS.length), m = newMips(LAYERS.length); for (const _ of paintAtlas(d, m)); tex.image.data = d; mips = m; tex.needsUpdate = true; });
+  }
+  // A context loss during warm-up invalidates even batches already sent.
+  // Repaint every layer on first bind after restoration, as for a cold renderer.
+  let restart = !renderer;
+  const interrupt = () => { restart = true; };
+  canvas?.addEventListener('webglcontextlost', interrupt);
+  canvas?.addEventListener('webglcontextrestored', () => { tex.needsUpdate = true; });
+  function upload(from, count, data, levels) {
+    if (restart || renderer.getContext().isContextLost()) { restart = true; return; }
+    tex.onUpdate = () => write(from, count, data, levels);
+    tex.needsUpdate = true;
+    renderer.initTexture(tex);
+    tex.onUpdate = null;
+  }
+  if (renderer) {
+    let pooled = workPool.usesWorkers() && !/[?&]atlas=1/.test(location.search);
+    if (pooled) yield workersDrawLikePage().then(v => { pooled = v; }, () => { pooled = false; });   // do the workers' canvases draw what the page's draws? (src/workers/probe.js)
+    if (!(pooled && (yield* paintAtlasInPool(upload)))) yield* paintAtlas(upload);   // a slice that failed in a worker: all of it again here
+  }
+  canvas?.removeEventListener('webglcontextlost', interrupt);
+  // No renderer during geometry-only builds. Their first draw takes the
+  // same synchronous path as a restored context, with no retained pixels.
+  tex.onUpdate = () => { for (const _ of paintAtlas(write)) {} };
+  if (restart) tex.needsUpdate = true;
   return tex;
 }
 
@@ -193,16 +222,16 @@ function atlasMaterial(tex, cutout) {
 
 // Atlas and materials are built once and shared by every call (the centro and each streamed world tile).
 let SHARED = null, sharing = null;   // sharing: a promise while one generator builds it
-function* sharedIter() {
+function* sharedIter(renderer) {
   while (!SHARED) {
     if (sharing) { yield sharing; continue; }   // another generator (the world warm-up) is already building it: wait on that, as above
     let done; sharing = new Promise(res => { done = res; });
-    try { const atlas = yield* buildAtlasIter(); SHARED = { atlas, matMain: atlasMaterial(atlas, false), matRail: atlasMaterial(atlas, true) }; }
+    try { const atlas = yield* buildAtlasIter(renderer); SHARED = { atlas, matMain: atlasMaterial(atlas, false), matRail: atlasMaterial(atlas, true) }; }
     finally { sharing = null; done(); }
   }
   return SHARED;
 }
-export function* warmBuildings() { yield* sharedIter(); } // world.js: build the facade atlas ahead of the first tile
+export function* warmBuildings(renderer) { yield* sharedIter(renderer); } // world.js: build the facade atlas ahead of the first tile
 
 // =====================================================================================
 // Geometry buffers
@@ -522,7 +551,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
   const tile = data !== D, scene = tile ? null : ctx.scene;
   if (scene) scene.add(group);
   const t0 = performance.now();
-  const { matMain, matRail } = yield* sharedIter();
+  const { matMain, matRail } = yield* sharedIter(ctx.renderer);
   if (tile) applyDistrictHeights(data); // district-typical storeys where the baked height is only the generic estimate (idempotent; world.js may call it on tile load)
   const { whoAt, inBuilding, roadNear, dupIds, fronts, edges } = yield* buildLookupsIter(data, ctx.skip, opts?.plan);
   const white = new THREE.Color(1, 1, 1);

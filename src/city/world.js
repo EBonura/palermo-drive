@@ -367,7 +367,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     farCity = createFarCity({ root, F: M.far, T, nk, url: new URL('assets/world/far.bin', document.baseURI).href, mat: getLowMats().roof, free: m => freeAfterUpload(m, true) });
     farCity.load().then(() => { wantedTimer = 99; }); // the budget needs the far triangle counts
     // warm the facade atlas in slices while the first tiles download
-    const warm = warmBuildings(); tasks.push({ t: { pd: -1 }, gen: warm, wait: null, name: 'atlas' });
+    const warm = warmBuildings(renderer); tasks.push({ t: { pd: -1 }, gen: warm, wait: null, name: 'atlas' });
     wantedTimer = 99;
     world.manifest = M;
   }).catch(e => console.error('[world] manifest failed', e));
