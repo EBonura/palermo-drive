@@ -522,13 +522,34 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     // One extra held car can put only one player over budget. The
     // same crossing must still get the same admission order on both.
     if(paired || matches+used>limit)list.sort(compare);
+    // A late join can see two overlapping departures on the same edge.
+    // Admit the front one first so the setback in admit() queues the
+    // follower behind it. Never swap an incumbent or change the cut.
+    if(paired && entryGap){
+      const end=Math.min(matches,limit);
+      for(let i=0;i<end;i++){
+        const c=list[i];
+        if(c.p.kind<0 || active.has(c.id))continue;
+        let front=i;
+        for(let j=i+1;j<end;j++){
+          const next=list[j];
+          if(next.pose.e!==c.pose.e || next.pose.t<=list[front].pose.t ||
+             next.pose.t-c.pose.t>7 || next.p.kind<0 || active.has(next.id))continue;
+          front=j;
+        }
+        if(front!==i){list[i]=list[front];list[front]=c;}
+      }
+    }
     // An extra physical hold or a change in distance rank used to drop
     // a moving vehicle for one frame. Re-admission could put it several
-    // metres back, across a different lane. Only retain existing bodies
-    // in the shared neighbourhood, within the original fleet ceiling.
+    // metres back, across a different lane. Keep the same first choices
+    // even if a delayed car already occupies a slot, then protect nearby
+    // incumbents. Both share a small reserve inside the fleet ceiling.
     const keepLimit=paired ? Math.min(capacity,limit+4) : limit;
     let heldLeft=used;
+    let rank=0;
     for(const c of list){
+      rank++;
       let v=active.get(c.id);
       if(v&&!v.dead&&(v.fly||v.down||v.pinT>0||v.stranded)){v.inLane=true;continue;}
       if(v?.inLane && !v.dead){
@@ -542,7 +563,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
         }
         continue;
       }
-      if(used>=limit && !(used<keepLimit && v && !v.dead && c.priority<=120*120)){
+      if(used>=limit && !(used<keepLimit && (rank<=limit || (v && !v.dead && c.priority<=120*120)))){
         // The remaining list may still contain held departures which
         // need their debt updated, even if no new cars can be admitted.
         if(heldLeft>0 || (used<keepLimit && c.priority<=120*120))continue;

@@ -352,6 +352,17 @@ test('a brief loss of fleet slots never re-admits a car across a shared junction
     }
     return laneSchedule(G,(id,kind,e)=>({id,age:0,route:[e]}));
   };
+  const held=make();
+  held.update(0,0,departure,8,0,0,true,12);
+  const last=[...held.active.values()][0];
+  last.parkingGap=0;
+  last.parkingHold={speed:0,since:departure};
+  held.update(130,0,departure+16,8,130,0,true,12);
+  assert.ok(held.active.has(last.id));
+  for(let i=4;i<12;i++){
+    assert.ok([...held.active.values()].some(v=>v.route[0].a===i),'same first eight choices despite a hold outside the cut');
+  }
+
   const s=make();
   const tick=(ms,limit,capacity)=>s.update(0,0,departure+ms,limit,0,0,true,capacity);
   tick(0,8,12);
@@ -367,4 +378,16 @@ test('a brief loss of fleet slots never re-admits a car across a shared junction
   assert.equal(s.active.size,4,'respect the fleet ceiling');
   s.update(0,0,departure+80,2,-100,0,true,12);
   assert.equal(s.active.size,2,'release distant incumbents');
+});
+
+test('overlapping departures enter front first from either end of the street',()=>{
+  for(const x of [0,100]){
+    const G={NX:[0,100],NZ:[0,0],version:1,tiles:new Map([[1,{
+      done:true,x0:0,z0:0,edges:[{a:0,b:1,len:100,dx:1,dz:0,w:6}],
+      src:{data:{sharedLanes:[-5,0,20000,1,0,0,1000,-10,0,20000,1,0,0,1000]}}
+    }]])};
+    const s=laneSchedule(G,(id,kind,e)=>({id,age:0,route:[e]}),null,null,null,()=>0);
+    s.update(x,0,44000,2,x,0,true);
+    assert.deepEqual([...s.active.values()].map(v=>v.path.id),[10,5]);
+  }
 });
