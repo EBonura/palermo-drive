@@ -48,6 +48,7 @@ import { FOOT } from '../player/player-footprint.js';                    // the 
 import { createGags } from './gags.js';                         // lookouts, the team bus, double-parking quarrels
 import { createCarrozze } from './carrozze.js';                 // the tourist carrozze: their loop, coachman and passengers
 import { streetNow } from '../online/street-clock.js';
+import { pairedSteps, laneDrawTravel } from './paired-steps.js';
 import { laneSchedule, mix, streetFocus } from './lane-schedule.js';
 import { vendorSchedule } from './vendor-schedule.js';
 import { createVendors } from './vendors.js';                   // the Apes and carrozze that call out now and then
@@ -637,6 +638,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if(world?.parkingPendingAt?.(pos.x,pos.z))return Infinity;
     const p=entryProbe;
     p.streetId=id;
+    p.path=pos.path;p.sampleTime=pos.sampleTime;p.departureMs=pos.departureMs;
     p.h=Math.atan2(pos.dx,pos.dz);
     p.route[0]=pos.e;p.ty=TYPES[sharedModel(id,kind)];
     if(!avoidance.approach(p,pos,obstacles,obstacleCount))return 1;
@@ -1641,7 +1643,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const c = forward.cos[i], s = forward.sin[i];
       let seen = true;   // false: only its shadow can show
       const speed = v.fly || v.pinT > 0 ? 0 : v.v - (v.rv || 0);
-      const ahead = !v.street && v.vendorId === undefined ? speed * acc : 0, px = v.x + s * ahead, pz = v.z + c * ahead;
+      const ahead = v.street ? laneDrawTravel(v,speed,sharedSteps.remainder) : v.vendorId === undefined ? speed * acc : 0;
+      const px = v.x + s * ahead, pz = v.z + c * ahead;
       const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN, py = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0);
       if (cull) {
         const view = trafficView(dFr.planes, reach, px, py + 2, pz, v.ty.drawRadius,
@@ -1763,7 +1766,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (planGen && !stepping && planGen.next().done) planGen = null;
   }
 
-  const focus={};
+  const focus={},sharedSteps={tick:-1,first:-1,remainder:0};
   let grouped=false, acc = 0, stepN = 0;
   function update(dt, cam) {
     frames++;
@@ -1792,12 +1795,19 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     }
     // Admission happens before reactions. A player already standing on
     // the street must be in the very first collision test after a jump.
-    samplePlayers = !sharing || now>=nextReaction || now<nextReaction-200 ||
-      Math.abs(car.x-lastPlayerX)>12 || Math.abs(car.z-lastPlayerZ)>12;
-    if (synced && samplePlayers) observePlayers();
     const capacity=Math.max(0,MAXV-reserved);
     const slots=Math.min(capacity,Math.max(0,target-reserved+vendorsInRange));
-    const enabled=synced && lanes.update(cx,cz,now,slots,focus.x,focus.z,focus.shared,capacity);
+    const moved=Math.abs(car.x-lastPlayerX)>12 || Math.abs(car.z-lastPlayerZ)>12;
+    pairedSteps(sharedSteps,now,focus.shared,!sharing || !lanes.active.size || moved);
+    const {first,tick}=sharedSteps;
+    let enabled=sharing;
+    for(let i=first;i<=tick;i++){
+      const stamp=focus.shared?i*100/3:now;
+      samplePlayers=!sharing || stamp>=nextReaction || stamp<nextReaction-200 || moved;
+      if(synced && samplePlayers)observePlayers();
+      enabled=synced && lanes.update(cx,cz,stamp,slots,focus.x,focus.z,focus.shared,capacity);
+      if(i<tick)separateBodies(vs,focus.x,focus.z,STEP);
+    }
     if(enabled&&!sharing)for(let i=vs.length-1;i>=0;i--)if(privateDeparture(vs[i]))removeAt(i);
     sharing=enabled;
     acc += Math.min(dt, 0.1);
@@ -1838,7 +1848,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (pursuits.cars.length) pursuits.step(performance.now(), dt, fx, groundY);
     police.update(Math.min(dt, 0.1), fx); gags.update(Math.min(dt, 0.1), fx); fx.mark();
     carrozze.update(Math.min(dt, 0.1)); vendors.update(Math.min(dt, 0.1));
-    separateBodies(vs,focus.x,focus.z,dt);
+    if(first<=tick)separateBodies(vs,focus.x,focus.z,focus.shared?STEP:dt);
     writeAgents();
   }
 
