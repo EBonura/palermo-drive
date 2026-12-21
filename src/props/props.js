@@ -5918,6 +5918,7 @@ export function buildProps(ctx) {
   const cull = [];
   let extra = [], nextExtra = [];
   const jobs = new Map();       // tile key -> job
+  const pendingParking = new Set();
   const tileIdx = new Map();    // tile (i * 4096 + j) -> building index of a built tile
   const tkey = (i, j) => i * 4096 + j;
   const inBAny = (x, z) => { const t = tileIdx.get(tkey(Math.floor(x / T), Math.floor(z / T))); return t ? t.inB(x, z) : false; };
@@ -6045,6 +6046,7 @@ export function buildProps(ctx) {
       try { fin = stepJob(best); } catch (e) { best.phase = 3; best.gen = null; console.error('props: tile ' + best.k + ' failed', e); }   // one bad tile must not stop every frame after it: the tile goes without the rest of its props
       const s1 = performance.now();
       best.cpu = (best.cpu || 0) + (s1 - s0); if (s1 - s0 > tstats.stepMax) tstats.stepMax = s1 - s0;
+      if (best.phase === 3) pendingParking.delete(tkey(best.t.i,best.t.j));
       if (!fin || BUD.over()) return;
     }
   }
@@ -6055,12 +6057,14 @@ export function buildProps(ctx) {
   function startTile(t) {
     if (jobs.has(t.k) || !t.data) return;
     const group = new THREE.Group(); group.name = 'props_' + t.i + '_' + t.j; group.matrixAutoUpdate = false;   // at the origin for good: frozen, so the children are not forced to recompute their world matrices every frame
+    pendingParking.add(tkey(t.i,t.j));
     jobs.set(t.k, { t, k: t.k, nb: t.nb, phase: 0, group, cx: (t.i + 0.5) * T, cz: (t.j + 0.5) * T, t0: 0, lamps: false });
     tstats.tiles++;
   }
   function dropTile(t) {
     const job = jobs.get(t.k); if (!job) return;
     jobs.delete(t.k);
+    pendingParking.delete(tkey(t.i,t.j));
     if (job.gen && job.gen.return) job.gen.return();
     if (job.phase === 3) {
       phys.remove(job.colls); tileIdx.delete(tkey(t.i, t.j));
@@ -6074,6 +6078,7 @@ export function buildProps(ctx) {
   }
   function attachWorld(world) {
     W = world;
+    world.parkingPendingAt = (x,z) => pendingParking.size > 0 && pendingParking.has(tkey(Math.floor(x/T),Math.floor(z/T)));
     world.propsPending = (x, z) => {
       let n = 0;
       for (const j of jobs.values()) if (j.phase < 3) { const x0 = j.t.i * T, z0 = j.t.j * T, dx = Math.max(x0 - x, 0, x - x0 - T), dz = Math.max(z0 - z, 0, z - z0 - T); if (dx * dx + dz * dz < NEAR_PROPS * NEAR_PROPS) n++; }

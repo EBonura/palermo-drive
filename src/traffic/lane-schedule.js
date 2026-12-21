@@ -436,6 +436,9 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     }
     for(let i=0;i<8;i++){
       const back=entryGap(c.id,p.kind,pos);
+      // Pending scenery is not a physical queue. Retry the live clock
+      // when the tile is ready without retaining a stale arrival.
+      if(back===Infinity){if(wait)waiting.delete(c.id);return false;}
       if(!(back>0)){
         if(wait)waiting.delete(c.id);
         entry.p=p;entry.t=t;entry.pos=pos;entry.delayed=!!wait || i>0;
@@ -516,7 +519,9 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       }
     }
     if(matches!==list.length)list.length=matches;
-    if(matches+used>limit)list.sort(compare);
+    // One extra held car can put only one player over budget. The
+    // same crossing must still get the same admission order on both.
+    if(paired || matches+used>limit)list.sort(compare);
     let heldLeft=used;
     for(const c of list){
       let v=active.get(c.id);

@@ -632,6 +632,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   },react,(v,arrivalMs)=>dispatchEvent(new CustomEvent('pd-bus-stop',{
     detail:{x:v.x,z:v.z,h:v.h,t:v.dwell,streetId:v.streetId,arrivalMs}
   })),v=>v.ty?inView(v.x,baseY(v),v.z,v.ty.L*.6+2):inView(v.x,groundY(v.x,v.z),v.z,7),(id,kind,pos)=>{
+    // The road graph can arrive before the kerbside collision grid.
+    // Do not admit a new departure into a space that may be occupied.
+    if(world?.parkingPendingAt?.(pos.x,pos.z))return Infinity;
     const p=entryProbe;
     p.streetId=id;
     p.h=Math.atan2(pos.dx,pos.dz);

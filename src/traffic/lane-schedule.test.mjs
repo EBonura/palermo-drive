@@ -308,3 +308,35 @@ test('a queue leaving from rest travels the same distance at different frame rat
     assert.ok(Math.abs(v.x-48)<1e-5,'2 s at 4 m/s² from rest, step '+step+', x='+v.x);
   }
 });
+
+test('late parking tiles admit at the current clock without phantom queue debt',()=>{
+  let ready=false;
+  const a=schedule(false,0,[],null,()=>ready?0:Infinity);
+  const b=schedule(true,0,[],null,()=>0);
+  for(let t=0;t<1600;t+=100){
+    a.update(50,0,departure+t,60);
+    b.update(50,0,departure+t,60);
+    assert.equal(a.active.size,0);
+  }
+  ready=true;
+  for(const s of [a,b])s.update(50,0,departure+1600,60);
+  const [v]=a.active.values();
+  assert.equal(v.x,b.active.get(v.id).x);
+  assert.equal(v.sampleTime,1600);
+  assert.ok(!v.parkingHold);
+});
+
+test('one fewer available slot never reverses which shared departure enters first',()=>{
+  function first(limit){
+    const G={NX:[0,100],NZ:[0,0],version:1,tiles:new Map([[1,{
+      done:true,x0:0,z0:0,edges:[{a:0,b:1,len:100,dx:1,dz:0,w:6}],
+      src:{data:{sharedLanes:[-7,0,20000,1,0,0,2000,-8,0,20000,1,0,0,2000]}}
+    }]])};
+    const s=laneSchedule(G,(id,kind,e)=>({id,age:0,route:[e]}));
+    const t=40000-mix(8)%20000;
+    s.update(0,0,t,limit,0,0,true);
+    return [...s.active.values()].map(v=>v.path.id);
+  }
+  assert.deepEqual(first(2),[8,7]);
+  assert.deepEqual(first(1),[8]);
+});
