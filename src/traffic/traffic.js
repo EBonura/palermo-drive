@@ -605,6 +605,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
           queue=Math.min(queue,Math.max(0,clear-.35));
         }
         v.parkingGap=Math.min(queue,v.parkingGap);
+        if(v.parkingHold?.awaitingGap)v.parkingHold.awaitingGap=false;
       }
     }
     for(const v of active.values())if(v.inLane&&!v.fly&&!v.grinder&&!v.stranded){

@@ -193,3 +193,22 @@ test('a matching stop renewal does not override a physical block',()=>{
   b.update(55,0,now+6100,1);
   assert.ok(v.x>85);
 });
+
+test('a rolling placement waits for clearance without manufacturing a stop',()=>{
+  for(const clearance of [Infinity,0,.12]){
+    const s=road(()=>false),t=start+5300;
+    s.update(55,0,t,1);
+    const v=only(s);
+    assert.ok(s.alignQueue(v,4000,.9,t,0,peer));
+    for(const ms of [0,33,67]){
+      s.update(55,0,t+ms,1);
+      assert.equal(v.x,40);
+      assert.equal(v.v,9);
+    }
+    v.parkingGap=clearance;
+    v.parkingHold.awaitingGap=false; // completed reaction on this road
+    s.update(55,0,t+100,1);
+    if(clearance===Infinity)assert.ok(v.v>=9 && v.x>40.29);
+    else assert.ok(v.x<=40+clearance && (clearance || v.v===0));
+  }
+});

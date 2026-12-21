@@ -414,7 +414,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
        entryGap && !entryGap(v.streetId,p.kind,scratch)){
       v.swerve=scratch.berth||0;v.steerSlope=0;
       v.parkingGap=0;v.lag=0;
-      v.parkingHold={since:now,speed:rate*scratch.v,sharedUntil:now+7000,stopUntil:stoppedUntil(rate,now)};
+      v.parkingHold={since:now,speed:rate*scratch.v,awaitingGap:rate>0,sharedUntil:now+7000,stopUntil:stoppedUntil(rate,now)};
       v.departureMs=scratch.departureMs;
       place(v,p,scratch,sample,v.parkingHold.speed,0,now);
       return true;
@@ -481,6 +481,13 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       state.speed=v.v=v.parkingGap=0;
       v.inLane=true;
       return true;
+    }
+    // After offscreen placement the zero gap means "not sampled yet".
+    // Hold the new position until the next 10 Hz clearance check without
+    // turning a rolling snapshot into a restart from rest.
+    if(state.awaitingGap){
+      if(gap===0 && now-state.since<=100){v.inLane=true;return true;}
+      state.awaitingGap=false;
     }
     const stopGap=state.stopUntil>now && state.stopAt!=null ?
       Math.max(0,(state.stopAt-v.sampleTime)*speed*.001) : Infinity;
@@ -716,7 +723,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
           v.departureMs=c.departureMs;
           if(a.valid)diagnostics.seeded++;
           const speed=pos.v*a.rate;
-          v.parkingHold={since:now,speed,sharedUntil:now+7000,stopUntil:a.valid && !a.rate ? now+350 : stoppedUntil(a.rate,now)};
+          v.parkingHold={since:now,speed,awaitingGap:a.rate>0,sharedUntil:now+7000,stopUntil:a.valid && !a.rate ? now+350 : stoppedUntil(a.rate,now)};
           v.parkingGap=0;
           place(v,c.p,pos,c.t,speed,dt,now);
           used++;
