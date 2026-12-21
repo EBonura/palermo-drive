@@ -16,15 +16,41 @@ export function clearance(a,b,dx=b.x-a.x,dz=b.z-a.z) {
   return back;
 }
 
+// On a shallow merge both noses can point toward the other car and
+// both drivers can believe they are following. Give one enough room to
+// creep only when the next half metre clears the actual oriented body.
+// The normal junction, obstacle and separation checks still apply.
+export function mergeCreep(v,o,dx,dz,ahead) {
+  if(!(ahead>0 && o.inLane && o.parkingHold) || o.driverOut || o.grinder ||
+     o.stranded || o.down || o.pinT>0 || o.dwell>0 || o.fly || o.v>.35)return false;
+  const theirs=-dx*o.laneDx-dz*o.laneDz;
+  if(theirs<=0 || v.laneDx*o.laneDx+v.laneDz*o.laneDz<.77)return false;
+  // Project onto the common direction. Break ties using the departure,
+  // not the order in which tiles arrived on this device.
+  if(Math.abs(ahead-theirs)<.1 ? v.streetId>=o.streetId : ahead>theirs)return false;
+  return !clearance(v,o,dx,dz) && !clearance(v,o,dx-.5*v.laneDx,dz-.5*v.laneDz);
+}
+
+// On the transition frame the outgoing private fleet is still present
+// in the pool. Admission, reactions and removal must agree on these cars.
+export const privateDeparture=v=>(v.ambient||v.rt) && !v.fly && !v.lifeEnd;
+
+// This is only known AFTER the scheduler selects the current departures.
+// During admission a car waiting its turn can still occupy its old berth.
+export const leavingLane=v=>v.street && !v.inLane && !v.finishing && !v.stranded && !v.down && !v.grinder;
+
 // Only on admission, before a new departure has a mesh or a driver.
 // Test against everyone already present, including a van on another
 // circuit. Never move the existing queue to fit a new vehicle.
-export function entryClearance(probe,cars,height){
+export function entryClearance(probe,cars,height,switching=false){
   let back=0;
   const r=probe.ty.halfDiagonal || .5*(probe.ty.L+probe.ty.W);
   for(let i=0;i<cars.length;i++){
     const o=cars[i];
-    if(o.dead||o.fly||o.hide||o.down||!o.ty)continue;
+    if(o.dead||o.fly||(o.hide&&!o.exitTail)||o.down||!o.ty)continue;
+    if(switching && privateDeparture(o))continue;
+    // A queue correction may test a berth overlapping its OWN old pose.
+    if(o.street && probe.streetId!==undefined && o.streetId===probe.streetId)continue;
     const dx=o.x-probe.x,dz=o.z-probe.z;
     const range=r+(o.ty.halfDiagonal || .5*(o.ty.L+o.ty.W))+.2;
     if(dx*dx+dz*dz>range*range)continue;
@@ -52,7 +78,7 @@ export function bodySolver(height,rewind,blocked) {
     }
     let n=0, maxR=0;
     for(const v of vehicles) {
-      if(v.dead||v.fly||v.hide||Math.abs(v.x-x)>110||Math.abs(v.z-z)>110)continue;
+      if(v.dead||v.fly||(v.hide&&!v.exitTail)||Math.abs(v.x-x)>110||Math.abs(v.z-z)>110)continue;
       xs[n]=v.x;zs[n]=v.z;order[n]=n;allowance[n]=-1;
       radii[n]=v.ty.halfDiagonal||.5*(v.ty.L+v.ty.W);
       maxR=Math.max(maxR,radii[n]);

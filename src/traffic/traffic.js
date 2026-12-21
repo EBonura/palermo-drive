@@ -1,5 +1,5 @@
 import { playerSpace } from './player-space.js';
-import { bodySolver, entryClearance } from './body-clearance.js';
+import { bodySolver, entryClearance, privateDeparture, leavingLane, mergeCreep } from './body-clearance.js';
 import { CAR_LAUNCH, liftCar, throwCar, spinCar } from '../core/impact.js';
 import { pursuitFeed } from '../online/pursuit.js';
 import { bindWheelPool, wheelMaterials, wheelbase, steeringAngle } from '../vehicles/wheel-motion.js';
@@ -538,7 +538,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   }
   function react(active,now,dt){
     if(samplePlayers){
-      nextReaction=now+100;
+      // Stay on the shared 10 Hz grid. Adding 100 ms to a late frame
+      // would shift every following reaction by the missed fraction.
+      nextReaction=(Math.floor(now/100)+1)*100;
       // Positions stay fixed during reactions. The 32 m grid covers the
       // 18 m queue test and keeps stopped buses in fleet order.
       let useGrid=false;
@@ -560,15 +562,20 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         const nearby=useGrid?drivers.near(v.x,v.z):vs.length;
         for(let j=0;j<nearby;j++){
           const o=vs[useGrid?drivers.ids[j]:j];
-          if(o===v||o.fly||o.dead)continue;
+          if(o===v||o.fly||o.dead||(!sharing&&privateDeparture(o)))continue;
           const dx=o.x-v.x,dz=o.z-v.z;
-          if(Math.abs(dx)>18||Math.abs(dz)>18)continue;
+          if(Math.abs(dx)>18||Math.abs(dz)>18||leavingLane(o))continue;
           if(o.inLane && !o.grinder && o.route[0]!==e) {
             queue=Math.min(queue,junctionGap(v,o,dx,dz));
           }
           // Finite time debt cannot hold a queue. Reserve the actual
           // projected body and brake on the fragment clock at all speeds.
           const aheadBody=dx*v.laneDx+dz*v.laneDz;
+          if(v.parkingHold && v.v<1 && Math.abs(dx*v.laneDz-dz*v.laneDx)<1.55 &&
+            mergeCreep(v,o,dx,dz,aheadBody)) {
+            queue=Math.min(queue,.25);
+            continue;
+          }
           if(aheadBody>0 && Math.abs(dx*v.laneDz-dz*v.laneDx)<v.ty.W*.5+o.ty.halfDiagonal+.2) {
             const c=Math.cos(o.h-v.h),s=Math.abs(Math.sin(o.h-v.h));
             if(c>.5 && Math.abs(dx*v.laneDz-dz*v.laneDx)<(v.ty.W+c*o.ty.W+s*o.ty.L)*.5+.12 &&
@@ -626,10 +633,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     detail:{x:v.x,z:v.z,h:v.h,t:v.dwell,streetId:v.streetId,arrivalMs}
   })),v=>v.ty?inView(v.x,baseY(v),v.z,v.ty.L*.6+2):inView(v.x,groundY(v.x,v.z),v.z,7),(id,kind,pos)=>{
     const p=entryProbe;
+    p.streetId=id;
     p.h=Math.atan2(pos.dx,pos.dz);
     p.route[0]=pos.e;p.ty=TYPES[sharedModel(id,kind)];
     if(!avoidance.approach(p,pos,obstacles,obstacleCount))return 1;
-    return entryClearance(p,vs,baseY);
+    return entryClearance(p,vs,baseY,!sharing);
   });
   function chooseType(e, u) {
     const choose = list=>pickW(list,u);
@@ -1545,7 +1553,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         // Continue an open route through its terminal intersection if it
         // ends in view. Retire the car once it turns out of sight.
         if(sharing&&v.finishing&&!v.inLane&&!v.fly&&!v.grinder&&!v.stranded&&!v.down&&d2<90*90&&inView(v.x,baseY(v),v.z,5)){
-          v.street=false;v.hide=true;v.streetId=undefined;v.parkingHold=null;
+          v.street=false;v.hide=true;v.exitTail=true;v.streetId=undefined;v.parkingHold=null;
           extendRoute(v);
           continue;
         }
@@ -1766,15 +1774,20 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     sellers.update(cx,cz,now,synced?null:vs,baseY);
     avoidance.refresh(synced, synced && env.streetPeers?.());
     streetFocus(focus,car,synced && env.streetPeers?.(),cx,cz);
-    let reserved=0;
-    if(synced) for(const v of vs)if(!v.ambient && (!v.street||v.fly||v.stranded||v.down)) reserved++;
+    let reserved=0, tails=0;
+    // The opening frame still contains the outgoing private fleet.
+    // Do not charge those cars to the shared budget or wait behind them.
+    // Two spare instance slots cover visible end-of-route handovers.
+    // Looking away from one must not admit an unrelated shared departure.
+    if(synced) for(const v of vs)if((!v.street||v.fly||v.stranded||v.down) &&
+      (sharing||!privateDeparture(v)) && (!v.exitTail || ++tails>2)) reserved++;
     // Admission happens before reactions. A player already standing on
     // the street must be in the very first collision test after a jump.
     samplePlayers = !sharing || now>=nextReaction || now<nextReaction-200 ||
       Math.abs(car.x-lastPlayerX)>12 || Math.abs(car.z-lastPlayerZ)>12;
     if (synced && samplePlayers) observePlayers();
-    const enabled=synced && lanes.update(cx,cz,now,Math.max(0,target-reserved),focus.x,focus.z);
-    if(enabled&&!sharing)for(let i=vs.length-1;i>=0;i--)if((vs[i].ambient||vs[i].rt)&&!vs[i].fly&&!vs[i].lifeEnd)removeAt(i);
+    const enabled=synced && lanes.update(cx,cz,now,Math.max(0,target-reserved),focus.x,focus.z,focus.shared);
+    if(enabled&&!sharing)for(let i=vs.length-1;i>=0;i--)if(privateDeparture(vs[i]))removeAt(i);
     sharing=enabled;
     acc += Math.min(dt, 0.1);
     if (acc >= STEP) markLazy(cx, cz, cam.position.y);

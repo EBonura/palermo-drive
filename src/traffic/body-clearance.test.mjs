@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bodySolver, clearance, entryClearance } from './body-clearance.js';
+import { bodySolver, clearance, entryClearance, privateDeparture, leavingLane, mergeCreep } from './body-clearance.js';
 
 function vehicle(id,x,z,h,L=4,W=1.8) {
   return {id,x,z,h,ty:{L,W},v:0,t:40};
@@ -78,4 +78,49 @@ test('entry uses oriented dimensions and keeps the earlier driver in place',()=>
   assert.ok(entryClearance(a,[b],ground)<2.5);
   b.z=4;
   assert.equal(entryClearance(a,[b],ground),0);
+});
+
+test('private traffic cannot queue a joining client before the shared fleet replaces it',()=>{
+  const a=vehicle(1,0,0,0), b=vehicle(2,0,1,0);
+  const ground=()=>0;
+  for(const patch of [{ambient:true},{rt:{}}]){
+    const outgoing={...b,...patch};
+    assert.ok(privateDeparture(outgoing));
+    assert.ok(entryClearance(a,[outgoing],ground)>0);
+    assert.equal(entryClearance(a,[outgoing],ground,true),0);
+    outgoing.lifeEnd=50;
+    assert.ok(!privateDeparture(outgoing));
+    assert.ok(entryClearance(a,[outgoing],ground,true)>0);
+  }
+  assert.ok(entryClearance(a,[b],ground,true)>0);
+  assert.ok(leavingLane({...b,street:true,inLane:false}));
+  for(const patch of [{finishing:true},{inLane:true},{stranded:true},{down:true},{grinder:true}]){
+    assert.ok(!leavingLane({...b,street:true,...patch}));
+  }
+});
+
+test('queue corrections can overlap only their own old pose and still respect visible tails',()=>{
+  const a={...vehicle(1,0,0,0),streetId:0xdeadbeef};
+  const b={...vehicle(2,0,2,0),street:true,streetId:a.streetId};
+  const tail={...vehicle(3,0,3.85,0),exitTail:true,hide:true};
+  const ground=()=>0;
+  assert.equal(entryClearance(a,[b],ground),0);
+  assert.ok(entryClearance(a,[b,tail],ground)>0);
+  assert.ok(entryClearance(a,[{...b,streetId:3}],ground)>0);
+  solve()([a,tail],0,0);
+  assert.ok(a.t<40);
+});
+
+test('shallow merge allows one stopped driver to creep only into free space',()=>{
+  const a={...vehicle(1,0,0,.1,2,.75),laneDx:Math.sin(.1),laneDz:Math.cos(.1),streetId:1,parkingHold:{},inLane:true};
+  const b={...a,x:1.25,h:-.1,laneDx:-a.laneDx,streetId:2};
+  const can=(v,o)=>mergeCreep(v,o,o.x-v.x,o.z-v.z,(o.x-v.x)*v.laneDx+(o.z-v.z)*v.laneDz);
+  assert.ok(can(a,b));
+  assert.ok(!can(b,a));
+  assert.equal(clearance(a,b,.972,.04),0);
+  assert.ok(!can(a,{...b,x:.972,z:.04}),'tightening gap');
+  assert.ok(!can(a,{...b,x:.75}),'already touching');
+  for(const patch of [{driverOut:true},{pinT:1},{dwell:1},{v:3},{inLane:false},{laneDx:.1}]){
+    assert.ok(!can(a,{...b,...patch}));
+  }
 });
