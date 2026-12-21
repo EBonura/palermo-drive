@@ -628,7 +628,7 @@ export function createPedestrians(env) {
   // ======================================================================== sprite rendering
   let rendererRef = null;                                  // the renderer reaches us through onBeforeRender (main.js does not hand it over); atlas uploads wait for it
   const NEAR_CELLS = params.has('pednear') ? Math.max(0, +params.get('pednear') | 0) * 16 : (matchMedia('(pointer: coarse)').matches ? 136 : 238);   // near atlas size in cells (about 16 per person); ?pednear=n people
-  const atlas = LPC ? createLpcAtlas(VARIANTS, assetUrl('peds/lpc/'), usesWorkers() ? dispatch : null) : createPedAtlas(VARIANTS, { nearCells: Math.max(NEAR_CELLS, 18) });
+  const atlas = LPC ? createLpcAtlas(VARIANTS, assetUrl('peds/lpc/'), usesWorkers() ? dispatch : null, !!crowd) : createPedAtlas(VARIANTS, { nearCells: Math.max(NEAR_CELLS, 18) });
   const hasNear = !LPC && NEAR_CELLS > 0;
   const farSz = atlas.farSz || new THREE.Vector2(atlas.farW, atlas.farH);
   stats.atlas = atlas.stats;
@@ -719,7 +719,7 @@ export function createPedestrians(env) {
     lodNear = false;
     return v.id==='kid'||v.id==='kid2'||v.id==='scuola'||v.id==='tifoso_kid' ? scale*.75 : scale;
   }
-  const shadowUniforms = { uSunDir: { value: new THREE.Vector2(0.92, -0.38) }, uT: { value: 0 }, uSunLen: { value: 1.5 }, mapFar: { value: null }, mapNear: { value: null }, uFarSz: { value: farSz }, uNearSz: { value: new THREE.Vector2(atlas.nearW, atlas.nearH) }, uPx: { value: PX } };
+  const shadowUniforms = { uMaskOnly: { value: false }, uSunDir: { value: new THREE.Vector2(0.92, -0.38) }, uT: { value: 0 }, uSunLen: { value: 1.5 }, mapFar: { value: null }, mapNear: { value: null }, uFarSz: { value: farSz }, uNearSz: { value: new THREE.Vector2(atlas.nearW, atlas.nearH) }, uPx: { value: PX } };
   const shadowMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, fog: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, shadowUniforms]),
@@ -794,7 +794,7 @@ export function createPedestrians(env) {
         #include <fog_vertex>
       }`,
     fragmentShader: `
-      uniform float uT; uniform sampler2D mapFar; uniform sampler2D mapNear;
+      uniform bool uMaskOnly; uniform float uT; uniform sampler2D mapFar; uniform sampler2D mapNear;
       #ifdef WALKER_MASK
       uniform sampler2D walkerMask;
       #endif
@@ -811,7 +811,8 @@ export function createPedestrians(env) {
         }
         #endif
         if (vSil > 0.5) {
-          float a = vNear > 0.5 ? texture2D(mapNear, vUvN).a : texture2D(mapFar, vUvF).a;
+          vec4 cell = vNear > 0.5 ? texture2D(mapNear, vUvN) : texture2D(mapFar, vUvF);
+          float a = uMaskOnly ? cell.r : cell.a;
           if (a < 0.4 || vA <= 0.0) discard;
           gl_FragColor = vec4(0.05, 0.04, 0.06, vA);
           #include <fog_fragment>
@@ -2304,6 +2305,10 @@ export function createPedestrians(env) {
   function draw(cam, wobble = false) {
     cam = cam || camera; cam.updateMatrixWorld(); viewWedge(cam);
     const solid = is3D();
+    if (LPC && crowd && (solid || crowd.failed)) {
+      atlas.crowdReady(solid);
+      shadowMat.uniforms.uMaskOnly.value = !!atlas.stats.mask;
+    }
     if (solid) {
       // Keep the existing projected shadows & water ripples. The meshes
       // carrying the billboard colours no longer need a render pass.

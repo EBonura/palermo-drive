@@ -216,5 +216,5 @@ export function createCrowd3D(scene, capacity) {
     return {ready,built,failed,active:active.count,impacts,count:near.count+far.count+active.count,near:near.count+active.count,far:far.count,capacity,looks:looks.length,draws:Number(active.count>0)+Number(near.count>0)+Number(far.count>0),
       triangles:((near.count+active.count)*CORNERS+far.count*farIndices.length)/3, bakeMs:Math.round(total),maxSliceMs:+longest.toFixed(2)};
   }
-  return { get ready(){return ready;}, begin, add, end, debug, dispose };
+  return { get ready(){return ready;}, get failed(){return failed;}, begin, add, end, debug, dispose };
 }

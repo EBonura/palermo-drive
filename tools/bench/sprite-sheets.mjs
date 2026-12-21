@@ -55,7 +55,7 @@ try {
         worker.postMessage({name,payload, id:++calls},transfer);
       });
       const results=[];
-      for (const mode of ['page','worker','lost']) {
+      for (const mode of ['page','worker','lost','mask','failed3d']) {
         let failed=false, restored=0;
         const run=async (...args)=>{
           restored++;
@@ -67,31 +67,37 @@ try {
           catch(e) { failed=true; throw e; }
         };
         const start=performance.now();
-        const atlas=lpc.createLpcAtlas([], 'assets/peds/lpc/',mode==='page'?null:run);
+        const atlas=lpc.createLpcAtlas([], 'assets/peds/lpc/',mode==='page'?null:run,mode==='mask'||mode==='failed3d');
         const deadline=performance.now()+10000;
-        const ready=async()=>{
-          while (!atlas.stats.loaded && performance.now()<deadline) await new Promise(r=>setTimeout(r,5));
-          if (!atlas.stats.loaded || atlas.farW!==w || atlas.farH!==h || failed) throw Error('Failed '+mode);
+        const ready=async(mask=false)=>{
+          while ((!atlas.stats.loaded || atlas.stats.mask!==mask) && performance.now()<deadline) await new Promise(r=>setTimeout(r,5));
+          if (!atlas.stats.loaded || atlas.stats.mask!==mask || atlas.farW!==w || atlas.farH!==h || failed) throw Error('Failed '+mode);
+          if (atlas.stats.farBytes!==w*h*(mask?1:2) || !atlas.far.generateMipmaps) throw Error('Unexpected atlas storage');
           for (let i=0,k=0;i<w*h;i++,k+=4) {
             const opaque=data[k+3]>127,shift=opaque?3:6;
-            const ref=(data[k]>>shift)*2048+(data[k+1]>>shift)*64+(data[k+2]>>shift)*2+Number(opaque);
+            const ref=mask?Number(opaque)*255:(data[k]>>shift)*2048+(data[k+1]>>shift)*64+(data[k+2]>>shift)*2+Number(opaque);
             if(atlas.far.image.data[i]!==ref)throw Error(mode+' packed texel '+i);
           }
         };
         await ready();
-        results.push([mode,w*h,Math.round(performance.now()-start)]);
         atlas.far.onUpdate();
+        if(mode==='mask' || mode==='failed3d') atlas.crowdReady(mode==='mask');
+        if(mode==='mask') {
+          await ready(true);
+          atlas.far.onUpdate();
+        }
+        results.push([mode,w*h,Math.round(performance.now()-start),atlas.stats.farBytes]);
         view.dispatchEvent(new Event('webglcontextlost'));
         const { data: blank, width, height } = atlas.far.image;
         if (atlas.stats.loaded || width !== 1 || height !== 1 || blank?.length !== 1 || blank[0] !== 0)
           throw Error('No valid placeholder during context recovery');
         view.dispatchEvent(new Event('webglcontextrestored'));
-        await ready();
+        await ready(mode==='mask');
         if(mode!=='page' && restored!==2)throw Error('Restoration skipped');
         atlas.dispose();
       }
       worker.terminate();
-      if(calls!==2)throw Error('Pool task bypassed');
+      if(calls!==6)throw Error('Pool task bypassed');
       return results;
     }, {files,workerFile});
     console.log(result);
