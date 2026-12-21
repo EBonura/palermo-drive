@@ -297,6 +297,9 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   const isStaticRoot = o => o === worldRoot || (o.isGroup && /^props_/.test(o.name));
   function rebuild() {
     st.rebuilds++;
+    // The same slot may now belong to a different mesh.
+    cachedParts.length = 0;
+    cacheReady = false;
     if (worldRoot && worldRoot.matrixAutoUpdate) { worldRoot.updateMatrix(); worldRoot.matrixAutoUpdate = false; }
     // Never strand unfinished bounding boxes. Their subtrees need
     // re-enqueuing in the new traversal order, including work in progress.
@@ -379,6 +382,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     return true;
   }
   function copyBox(o, c) {
+    if (cacheReady) cachedVerdicts[o / BOX] = 0;
     boxes[o] = c[0]; boxes[o + 1] = c[1]; boxes[o + 2] = c[2]; boxes[o + 3] = c[3]; boxes[o + 4] = c[4]; boxes[o + 5] = c[5];
   }
   // A single box round a 250 m chunk or a whole market catches one open street and the lot is drawn. So big leaves also get boxes per part of their area, each grown to hold whole triangles
@@ -391,12 +395,17 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     if (!pos || !pos.array) { u.leanSub = null; return budget; }   // (a tile mesh that has given up its arrays, src/city/world.js)
     const c = u.leanBox, tris = (geo.index ? geo.index.count : pos.count) / 3 * (l.isInstancedMesh ? l.count : 1);
     if (!c || tris < SUB_TRIS || (c[2] - c[0] < SUB_MIN && c[3] - c[1] < SUB_MIN) || /^(far_|hills_|farcity)/.test(l.name)) { u.leanSub = null; return budget; }
+    // A tunnel cut changes the indices, so these meshes miss the worker's
+    // 50 m cells for dense terrain. Use the same spacing here. The extra
+    // 500 m edge skirts belong to the adjacent cell, with their full bounds.
+    const denseCut = u.cut && u.tris > 40000;
     let J = u.leanJob;
-    if (!J) J = u.leanJob = { i: 0, cell: Math.max(32, Math.max(c[2] - c[0], c[3] - c[1]) / SUB_DIV), m: new Map() };
+    if (!J) J = u.leanJob = { i: 0, cell: denseCut ? 50 : Math.max(32, Math.max(c[2] - c[0], c[3] - c[1]) / SUB_DIV), m: new Map() };
     // Adjacent triangles usually land in the same cell. Keep the last
     // lookup local to this slice, including when it resumes a partial mesh.
     let lastKey, lastPart;
     const m = J.m, cell = J.cell, add = (cx, cz, x0, z0, x1, z1, y, yb) => {
+      if (denseCut) { cx = Math.min(cx, c[2] - .001); cz = Math.min(cz, c[3] - .001); }
       const k = Math.floor(cx / cell) * 65536 + Math.floor(cz / cell); let b = k === lastKey ? lastPart : m.get(k);
       if (!b) { m.set(k, b = [x0, z0, x1, z1, y, yb]); b.part = m.size - 1; }
       else { if (x0 < b[0]) b[0] = x0; if (z0 < b[1]) b[1] = z0; if (x1 > b[2]) b[2] = x1; if (z1 > b[3]) b[3] = z1; if (y > b[4]) b[4] = y; if (yb < b[5]) b[5] = yb; }
@@ -428,7 +437,27 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
         if (whole) J.tp[J.i / 3] = part;
       }
       if (J.i + 2 < end) return budget;
-      if (whole && m.size > 1 && on.parts) sortByPart(u, geo, J.tp, m.size);
+      if (whole && m.size > 1 && on.parts) {
+        if (denseCut) {
+          // Traverse alternate rows in reverse so visible parts still join
+          // across the row ends. Reorder boxes and triangle IDs together.
+          const order = [...m.keys()].sort((a, b) => {
+            // The low 16 bits of the cell key hold the signed row.
+            const az = (a << 16) >> 16, bz = (b << 16) >> 16;
+            return az - bz || ((az & 1) ? b - a : a - b);
+          });
+          const remap = new Uint16Array(m.size);
+          for (let i = 0; i < order.length; i++) {
+            const key = order[i];
+            const part = m.get(key);
+            m.delete(key);
+            m.set(key, part);
+            remap[part.part] = i;
+          }
+          for (let i = 0; i < J.tp.length; i++) J.tp[i] = remap[J.tp[i]];
+        }
+        sortByPart(u, geo, J.tp, m.size);
+      }
     }
     const F = new Float32Array(m.size * BOX); let q = 0; for (const b of m.values()) { F[q] = b[0]; F[q + 1] = b[1]; F[q + 2] = b[2]; F[q + 3] = b[3]; F[q + 4] = b[4]; F[q + 5] = b[5]; q += BOX; }
     u.leanSub = F; u.leanJob = null; st_.subs++;
@@ -503,7 +532,11 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   const side = new Float64Array(4 * 4), corner = new Uint8Array(4 * 4);
   const horizontal = new Float64Array(4);
   // Reuse wall rays only when every camera input and all nine immutable
-  // height tiles still match. Objects are still tested anew on every frame.
+  // height tiles still match. On consecutive identical views we can
+  // also reuse the static tests. Dynamic objects, transforms, visibility
+  // flags and instance versions are always checked, even at a standstill.
+  let cachedVerdicts = new Uint8Array(0), cacheReady = false;
+  const cachedParts = [];
   const lastProjection = new THREE.Matrix4(), lastWorld = new THREE.Matrix4();
   let lastGrid = -1, treeReady = false;
   function setupFan(cam) {
@@ -511,7 +544,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     const north = Math.floor(cam.matrixWorld.elements[14] / T) - 1;
     fanGrid.update(grids, key, left, north);
     if (lastGrid === fanGrid.version && lastWorld.equals(cam.matrixWorld) &&
-        lastProjection.equals(cam.projectionMatrix)) return;
+        lastProjection.equals(cam.projectionMatrix)) return true;
     lastWorld.copy(cam.matrixWorld);
     lastProjection.copy(cam.projectionMatrix);
     lastGrid = fanGrid.version;
@@ -785,7 +818,13 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       if (rasterQueue.length || rasterJob) { const t1 = performance.now(); rasterStep(1); st.rasterMs += performance.now() - t1; }
       st.grids = grids.size;
       const t2 = performance.now();
-      setupFan(cam);
+      const still = setupFan(cam) && fanOK && !api.retestStatics && !api.linearParts && draw.tree;
+      if (still && !cacheReady) {
+        if (cachedVerdicts.length < leafCount) cachedVerdicts = new Uint8Array(leafCount * 2);
+        else cachedVerdicts.fill(0, 0, leafCount);
+      }
+      cacheReady = still;
+      let reused = 0;
       useTree = draw.tree && fanOK;
       if (useTree && !treeReady) { buildTree(); treeReady = true; }
       const t3 = performance.now(); st.fanT += t3 - t2;
@@ -821,7 +860,23 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
         if (fanOK && boxes[o] === boxes[o]) {
           tested++;
           const U = l.userData, runs = on.parts && U.leanRuns;
-          const v = runs ? pickRuns(boxes, o, U.leanSub, runs) : verdict(boxes, o, U.leanSub, U);
+          // Published sub-boxes are immutable. Terrain swaps publish a
+          // new subarray, even when reusing the underlying index storage.
+          const sub = U.leanSub;
+          let v;
+          if (still && cachedVerdicts[n] && cachedParts[n] === sub) {
+            v = cachedVerdicts[n] - 1;
+            reused++;
+            if (!v && runs) {
+              runs.frame = frameNo;
+              st.runTris += runs.indices / 3;
+              const end = sub.length / BOX - 1;
+              st.runWhole += (runs.start[end] + runs.count[end]) / 3;
+            }
+          } else {
+            v = runs ? pickRuns(boxes, o, sub, runs) : verdict(boxes, o, sub, U);
+            if (still) { cachedVerdicts[n] = v + 1; cachedParts[n] = sub; }
+          }
           if (v === 1) { hid++; if (trackHidden) hiddenNow.push(l); continue; }
           if (v === 2) { out++; if (trackHidden) hiddenNow.push(l); continue; }
           if (clipPlants && U.kind === 'spr') {
@@ -835,7 +890,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       }
       batches.flush(flat, api.wholeTrees, cam, viewPlanes);
       st.leafT += performance.now() - t3; st.fr++;
-      st.tested = tested; st.hidden = hid; st.outside = out; st.drawn = flat.length - dynamicCount;
+      st.reusedTests = reused; st.tested = tested; st.hidden = hid; st.outside = out; st.drawn = flat.length - dynamicCount;
       if (pendingUpload) {
         const { g, attrs } = pendingUpload;
         savedAttributes = g.attributes;

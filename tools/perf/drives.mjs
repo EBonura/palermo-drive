@@ -278,7 +278,6 @@ export const measureFrames = async (seconds, sections = false) => {
       }
     }
     watch(g.scene, 'onBeforeRender', 'prepare');
-    watch(r.shadowMap, 'render', 'shadow');
   }
   let programCount = r.info.programs.length;
   const frame = g.perf.frame;
@@ -318,9 +317,25 @@ export const measureFrames = async (seconds, sections = false) => {
     if (ticks) ticks.push(now);
     return skip;
   };
+  // The game's frame probe installs its own shadow wrapper before each
+  // draw. Leaving a second wrapper between frames makes the two call
+  // each other recursively. Time only the synchronous render and restore
+  // its entry point before the next animation tick.
+  let shadowRender;
+  function measureShadow(...args) {
+    const t = performance.now();
+    try { return shadowRender.apply(this, args); }
+    finally { if (costs) costs.shadow = (costs.shadow || 0) + performance.now() - t; }
+  }
   r.render = function (scene, camera) {
     const start = performance.now();
-    render.call(this, scene, camera);
+    const map = sections && r.shadowMap;
+    if (map?.render && map.render !== measureShadow) {
+      shadowRender = map.render;
+      map.render = measureShadow;
+      try { render.call(this, scene, camera); }
+      finally { if (map.render === measureShadow) map.render = shadowRender; }
+    } else render.call(this, scene, camera);
     if (scene !== g.scene || camera !== g.camera) return;
     const prev = frames[frames.length - 1];
     const renderMs = performance.now() - start;
