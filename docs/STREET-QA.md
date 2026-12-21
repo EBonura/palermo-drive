@@ -1,5 +1,119 @@
 # Palermo Drive · Street playtest
 
+## 21 December · Queue recovery on staging 1eaa77c9
+
+**2/4 live traffic checks and 4/4 pedestrian checks passed. Two of six controlled replays passed. Both three-second late joins exceeded the 8 m limit. Production stays on 0.5.516.**
+
+When drivers joined three seconds apart in the Marina replay, the biggest gap in the final six seconds fell from 33.9 to 18.9 m with frequent updates.
+
+With parked updates it rose from 46.6 to 51.7 m. Both are above the 8 m limit.
+
+In the first Marina run, 12 vehicles came back together for a second and six split again. At Francia, the same scooter stood still on one screen and moved on the other for 13.6 seconds despite two follow-up sends.
+
+The next test should share which car blocks a lane and when it moves again. At the parked cadence, only six of 31 drifting vehicles got a follow-up in three snapshots. Keep the same packet size.
+
+<details>
+<summary>How the receiver retries a correction</summary>
+
+One player sends the order of nearby traffic on regular position updates. A second player can request a correction. The request now flags a stop or restart in one previously unused byte. The owner can prioritise the requested car even if both route clocks still match. Each message has room for up to seven vehicles in Marina and four elsewhere.
+
+A blocked correction can wait up to 1.2 seconds. The receiver keeps at most fourteen entries and checks at most two placements per physics tick. An instant correction requires both locations out of sight, a clear space, the same trip and a valid owner. Visible cars adjust their speed while respecting local collisions. A single unexpected stop can ease a moving car off the accelerator for a quarter second.
+
+</details>
+
+<details>
+<summary>Live checks</summary>
+
+Marina received 6 of 6 snapshots. Across both locations, the receiver made 36 additional checks and completed 8 delayed placements. A send alone does not prove that the car caught up.
+
+Two independent Chromium sessions, five metres apart, connected to the staging relay for 24 seconds per site per run. Each check uses the worse direction. Cars need p95 at most 3 m and peak below 8 m. Walkers need p95 at most 1.5 m. Both require matching models and at most one missing sample per three paired. Fixed objects and parked cars matched in all four checks. Live runs sample different traffic. The initial clock offsets differed by 0.4 ms in the failed Francia run. At peak separation the two clients placed the same scooter on route 5118 with a 19.8 second difference in its progress.
+
+| Site and run | Car p95 | Peak | Walker p95 | Walker peak | Unpaired / paired cars | Unpaired / paired walkers | Cars sent again / split | Worst car follow-ups |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Marina 1 | 18.017 | 61.70 | 0.036 | 1.30 | 385 / 20296 | 0 / 37054 | 9 / 20 | 0 |
+| Francia 1 | 0.209 | 0.27 | 0.054 | 3.88 | 17 / 9402 | 1 / 33254 | 0 / 0 | 0 |
+| Marina 2 | 0.839 | 7.34 | 0.037 | 0.17 | 68 / 21078 | 0 / 37070 | 1 / 5 | 0 |
+| Francia 2 | 1.737 | 130.81 | 0.054 | 1.16 | 152 / 10524 | 0 / 32601 | 1 / 2 | 2 |
+
+Counts of vehicles use the direction with the biggest peak. A vehicle has split once it is more than 3 m apart on the two screens. Recovery requires a continuous second within 1.5 m after that split. A vehicle that goes missing earns no recovery from that absence. Distances are in metres. The last six seconds are diagnostic only. The Francia scooter was already split when recording started. It left the paired sample after 13.6 seconds. Its recovery is unconfirmed. The pass criteria cover all 24 seconds.
+
+| Run | Split | Within 1.5 m for 1 s | Split again | Last 6 s p95 | Last 6 s peak |
+| --- | --- | --- | --- | --- | --- |
+| Marina 1 | 20 | 12 | 6 | 46.66 | 61.70 |
+| Francia 1 | 0 | 0 | 0 | 0.17 | 0.24 |
+| Marina 2 | 5 | 1 | 0 | 4.15 | 7.34 |
+| Francia 2 | 2 | 1 | 0 | 1.02 | 1.02 |
+
+Marina 1 · commuter-e-scooter on route 7148, ID 1816518528.
+
+Marina 2 · panda on route 7121, ID 1428731433.
+
+Francia 2 · sport-scooter on route 5118, ID 648846701.
+
+</details>
+
+<details>
+<summary>Local replay and performance</summary>
+
+285 automated checks passed. The HTML, version, three scripts and four music files on staging matched the build. No production or relay deployment.
+
+Previous staging dfe33fd0 → current staging. The two browsers run at 30 and 24 Hz and exchange encoded updates. The ordinary and rush starts are 744 ms apart. In the new test the first client simulates traffic alone for three seconds before the second client joins. In this late join test, scoring begins 4.65 seconds later and lasts 24 seconds. The ordinary test scores nine seconds. The players remain still. Moving and parked refer to send cadence.
+
+| Send cadence | Build | Vehicles sent again / split | Retry placements | Last 6 s p95 | Last 6 s peak |
+| --- | --- | --- | --- | --- | --- |
+| moving | Previous | 22 / 25 | 0 | 15.36 | 33.89 |
+| moving | Staging | 21 / 22 | 6 | 13.29 | 18.86 |
+| parked | Previous | 6 / 29 | 0 | 39.78 | 46.58 |
+| parked | Staging | 6 / 31 | 1 | 34.02 | 51.66 |
+
+| Window | Send cadence | p95 metres | Peak metres | Bytes sent | Traffic p95 ms |
+| --- | --- | --- | --- | --- | --- |
+| Ordinary | parked | 0.51 → 0.51 | 0.77 → 0.77 | 72 → 72 | 0.70 → 0.70 |
+| Ordinary | moving | 0.51 → 0.51 | 0.77 → 0.77 | 672 → 672 | 0.70 → 0.80 |
+| Rush | parked | 1.92 → 2.07 | 11.78 → 11.78 | 152 → 152 | 0.70 → 0.80 |
+| Rush | moving | 2.20 → 2.47 | 11.77 → 11.07 | 1312 → 1312 | 0.70 → 0.80 |
+| 3 s late | parked | 37.59 → 34.35 | 60.33 → 60.41 | 112 → 112 | 0.80 → 0.70 |
+| 3 s late | moving | 19.50 → 15.66 | 42.25 → 42.39 | 1208 → 1208 | 0.90 → 0.80 |
+
+The Marina camera sweep measured 59.6 and 58.2 FPS, up from 51.3 and 55.0. No measured frame exceeded 50 ms. Traffic simulation p95 varied by up to 0.1 ms in either direction across replays. Two phone-sized offline graphics runs per build. The order was reversed for the second pair. Each started at 70% CPU idle or more. Chrome ran at 844 × 390, double pixel density and fourfold CPU slowdown. Paired traffic CPU costs appear in the replay table. This is a desktop proxy, and physical phone performance remains unverified.
+
+| Site | Camera | Old FPS | Staging FPS | Old p95 ms | Staging p95 ms | Over 50 ms, old / new |
+| --- | --- | --- | --- | --- | --- | --- |
+| Francia | fixed 1 | 60.0 | 60.0 | 19.0 | 18.9 | 0 / 0 |
+| Francia | sweep 1 | 59.7 | 59.9 | 18.8 | 18.8 | 0 / 0 |
+| Marina | fixed 1 | 58.5 | 60.0 | 20.1 | 19.9 | 0 / 0 |
+| Marina | sweep 1 | 51.3 | 59.6 | 26.8 | 19.3 | 0 / 0 |
+| Francia | fixed 2 | 60.0 | 60.0 | 19.1 | 18.9 | 0 / 0 |
+| Francia | sweep 2 | 60.0 | 60.0 | 19.1 | 19.1 | 0 / 0 |
+| Marina | fixed 2 | 60.0 | 59.8 | 19.7 | 19.0 | 0 / 0 |
+| Marina | sweep 2 | 55.0 | 58.2 | 21.7 | 19.8 | 0 / 0 |
+
+Run `node tools/bench/marina-queue.mjs dist-stg 30 24 --rush --diverged --exchange=parked` and repeat with `--exchange=moving`. For the live pair run `node tools/bench/staging-pair.mjs --live-stg --long` when staging is empty. Both commands return a failure status when drift exceeds the limits.
+
+</details>
+
+<details>
+<summary>Relay use</summary>
+
+32 players and seven cars at Marina used 192 B parked and 1,216 B moving in one minute before forwarding. The queue uses at most 32 B per existing message and added no messages. The eight additional stress cases matched the previous build byte for byte. The highest estimated forwarding load was 66.94 B/s per player for queue data.
+
+The stress test generates twelve delayed route clocks per player. It covers a dense crowd, a group with a central sender, a 155 m street and a 1.55 km chain. The estimate assumes every peer within 55 m receives every queue record. It excludes transport and unrelated events. The maximum average was 66.9 B/s per player.
+
+| Layout | Cadence | Owners | Upload B/min | Est. forwarded B/min | Est. B/s per player |
+| --- | --- | --- | --- | --- | --- |
+| cluster | parked | 1 → 1 | 240 → 240 | 7440 → 7440 | 3.88 |
+| cluster | moving | 1 → 1 | 2520 → 2520 | 78120 → 78120 | 40.69 |
+| bridge | parked | 1 → 1 | 240 → 240 | 6960 → 6960 | 3.62 |
+| bridge | moving | 1 → 1 | 2520 → 2520 | 76920 → 76920 | 40.06 |
+| street | parked | 3 → 3 | 720 → 720 | 12240 → 12240 | 6.38 |
+| street | moving | 3 → 3 | 7560 → 7560 | 128520 → 128520 | 66.94 |
+| spread | parked | 16 → 16 | 3840 → 3840 | 7440 → 7440 | 3.88 |
+| spread | moving | 16 → 16 | 40320 → 40320 | 78120 → 78120 | 40.69 |
+
+Run `node tools/bench/queue-budget.mjs` from the repository root.
+
+</details>
+
 ## 21 December · Queue ownership on staging dfe33fd0
 
 **2/4 live traffic checks and 4/4 pedestrian checks passed. Two of four controlled traffic replays passed. Production stays on 0.5.516.**

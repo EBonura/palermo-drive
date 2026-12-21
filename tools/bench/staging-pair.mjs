@@ -1,7 +1,7 @@
 // Opt-in passive QA against the staging site only. Two isolated clients in
 // staging's single room. No injected events, local relay or simulated peers.
 // node tools/bench/staging-pair.mjs --live-stg [--long] [--site=Marina|Francia]
-import { queueSplit, queueCoverage } from './queue-split.mjs';
+import { queueSplit, queueCoverage, queueRecovery } from './queue-split.mjs';
 import { worldHour } from '../../src/core/world-hour.js';
 import { createRequire } from 'node:module';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -154,7 +154,7 @@ function compare(a,b,type,x,z){
   errors.sort((a,b)=>a-b);
   const pct=q=>Number(errors[Math.floor((errors.length-1)*q)]?.toFixed(3));
   const pressure=type==='v'?{peakOver3m,framesOverFour,uniqueOver3m:splitIds.size,
-    ...queueCoverage(a,b,splitIds,worst?.id)}:undefined;
+    ...queueCoverage(a,b,splitIds,worst?.id),recovery:queueRecovery(a,b,splitIds)}:undefined;
   return {frames,radius,pressure,actors:seen.size,unmatched:[...missing].filter(id=>!seen.has(id)).length,
     paired:errors.length,unpaired,modelMismatch:mismatches.size,median:pct(.5),p95:pct(.95),max:pct(1),worst};
 }
@@ -196,6 +196,12 @@ try{
         for (const r of drift[k]) if(r.frames<20||!r.paired||r.unpaired>r.paired/3||r.modelMismatch||
           r.p95>(k==='v'?3:1.5)||(k==='v'&&r.max>=8)) failures.push([site,k]);
       }
+      // These diagnostics run only here in Node after each capture.
+      const cut=Math.max(a.at(-1).time,b.at(-1).time)-6000;
+      const tail=[a,b].map(rows=>rows.filter(row=>row.time>=cut));
+      const lastSix=[compare(tail[0],tail[1],'v',x,z),compare(tail[1],tail[0],'v',x,z)];
+      console.log(JSON.stringify({site,recovery:drift.v.map(r=>r.pressure.recovery),
+        tailP95:Math.max(...lastSix.map(r=>r.p95)),tailPeak:Math.max(...lastSix.map(r=>r.max))}));
       const worst=drift.v.reduce((l,r)=>l.max>=r.max?l:r).worst;
       if(worst)console.log(JSON.stringify({site,split:queueSplit(a,b,worst.id)}));
       const queue=await both(()=>{

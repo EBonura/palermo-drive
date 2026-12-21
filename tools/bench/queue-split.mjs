@@ -44,3 +44,42 @@ export function queueCoverage(a,b,firstSplit,worst){
   }
   return {sentAfterSplit:covered.size,worstSends};
 }
+
+// Passive evidence of recovery. Matching again for one continuous second
+// matters more than a single close frame on a bend. If a car disappears
+// or samples are missing we cannot infer it caught up. Keep this diagnostic
+// separate from the existing paired-frame acceptance checks.
+export function queueRecovery(a,b,firstSplit){
+  const actors=new Map();
+  for(const [id,time] of firstSplit)actors.set(id,{time,start:null,last:time});
+  let j=1;
+  for(const frame of a){
+    while(j<b.length && b[j].time<frame.time)j++;
+    if(j>=b.length)break;
+    const left=b[j-1],right=b[j],dt=right.time-left.time;
+    if(dt<=0 || dt>250 || frame.time<left.time)continue;
+    const f=(frame.time-left.time)/dt;
+    for(const [id,state] of actors){
+      if(frame.time<state.time)continue;
+      const p=frame.v[id],q=left.v[id],r=right.v[id];
+      if(!p||!q||!r || p[2]!==q[2] || p[2]!==r[2]){
+        state.start=null;
+        continue;
+      }
+      const distance=Math.hypot(q[0]+f*(r[0]-q[0])-p[0],q[1]+f*(r[1]-q[1])-p[1]);
+      if(frame.time-state.last>250 || distance>1.5)state.start=null;
+      state.last=frame.time;
+      if(distance>3 && state.recovered)state.relapsed=true;
+      if(distance<=1.5){
+        state.start??=frame.time;
+        if(frame.time-state.start>=1000)state.recovered=true;
+      }
+    }
+  }
+  let recovered=0,relapsed=0;
+  for(const s of actors.values()){
+    if(s.recovered)recovered++;
+    if(s.relapsed)relapsed++;
+  }
+  return {split:actors.size,recovered,relapsed};
+}
