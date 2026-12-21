@@ -65,3 +65,17 @@ test('tall build and facial scar are independent of each other, build and ink', 
     }
   }
 });
+
+test('all hair and beard pairs fit the original look and survive optional ink', () => {
+  const seen=new Set();
+  for(const hair of opts.hair)for(const beard of opts.beard){
+    const spec=clean({...defaults,hair:hair.id,beard:beard.id});
+    const bytes=packLook(spec);
+    assert.equal(bytes.length,LOOK_BYTES);
+    assert.deepEqual(unpackLook(bytes),spec);
+    seen.add(bytes.join(','));
+    const ink={...spec,scar:true,tall:true,leftArm:'Marina'};
+    assert.deepEqual(unpackLook(packLook(ink)),ink);
+  }
+  assert.equal(seen.size,opts.hair.length*opts.beard.length);
+});

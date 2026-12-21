@@ -19,7 +19,10 @@ for(const k of tattoos){
 }
 defaults.tall=defaults.scar=defaults.braces=defaults.broad=defaults.tags=false
 opts.hair=[...opts.hair,simple('knot','Undercut bun'),simple('waves','Onde lunghe'),simple('fade','Ciuffo sfumato'),simple('sweep','Ciuffo laterale')]
-opts.beard=[...opts.beard,simple('point','Pizzo e baffi'),simple('longbeard','Barba lunga'),simple('trim','Barba corta')]
+opts.beard=[...opts.beard,simple('point','Pizzo e baffi'),simple('longbeard','Barba lunga'),simple('trim','Barba corta'),
+ {id:'handlebar',name:['Baffi a manubrio','Handlebar moustache']},
+ {id:'tapered',name:['Barba a punta','Long pointed beard']},
+ {id:'taperedHandlebar',name:['Barba e manubrio','Beard and handlebar moustache']}]
 opts.glasses=[...opts.glasses,simple('wrap','Mascherina'),simple('optical','Vista'),simple('ruby','Aviator rossi')]
 opts.top.push(simple('sigil','Sigillo'),simple('wings','Ali nere'),simple('eclipse','Eclissi'),simple('linen','Camicia risvoltata'),simple('waistcoat','Gilet'))
 opts.leftArm.push(simple('sun','Sole'))
@@ -54,7 +57,7 @@ export function params(s){
  const female=s.body==='female'
  return {game:s,body:s.broad?2:female?3:1,face:s.broad?1:female?0:2,skin:sw('skin'),eye:sw('eye'),
  hair:['none','balding'].includes(s.hair)||s.hat==='fazzoletto'?0:1,hairColor:sw('hairCol'),
- beard:({none:0,stubble:0,moustache:1,goatee:2,full:3,point:2,longbeard:3,trim:3})[s.beard],glasses:0,
+ beard:({none:0,stubble:0,moustache:1,goatee:2,full:3,point:2,longbeard:3,trim:3,handlebar:1,tapered:3,taperedHandlebar:3})[s.beard],glasses:0,
  hat:({none:0,coppola:1,straw:4,cap:2,vigile:2,fazzoletto:3})[s.hat],
  top:s.leather?3:['sleeveless','vneck','sugo'].includes(s.top)?5:0,
  bottom:({pants:0,shorts:1,skirt:3})[s.bottom],shoes:s.shoes==='boots'?2:0,

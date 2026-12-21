@@ -144,7 +144,7 @@ const half = DataUtils.toHalfFloat;
 // buffer is common even for absent garments (degenerate triangles).
 export const ROW_WIDTH = CORNERS + 256;
 export const farIndices = [];
-function bakeFar(corners,base,spec,count,hatStart) {
+function bakeFar(corners,base,spec,count,{hatStart,legSides}) {
   let cursor=CORNERS;
   const emit=farIndices.length ? null : [];
   function band(start,n,rings,sides=n,cap=false) {
@@ -170,14 +170,16 @@ function bakeFar(corners,base,spec,count,hatStart) {
   }
   // Each loft in parts-original emits pairs of triangles around each ring.
   band(0,8,[0,2,3,4]);
-  for (const arm of [76,201]) {
+  const stride=63+legSides*6+32; // arm and hand, three leg bands, shoe
+  for (const arm of [76,76+stride]) {
     band(arm,5,[0,3,5],5,true);
-    band(arm+63,5,[0,2,3]);
-    band(arm+93,6,[0,2],6,true);
+    band(arm+63,legSides,[0,2,3],5);
+    band(arm+63+legSides*6,6,[0,2],6,true);
   }
   const skirt=spec.bottom===3;
-  band(skirt?326:null,8,[0,1]);
-  const head=326+(skirt?16:0);
+  const waist=76+stride*2;
+  band(skirt?waist:null,8,[0,1]);
+  const head=waist+(skirt?16:0);
   band(head,8,[0,1,3,5],8,true);
   // Use the builder's true hat offset, including tied hair under hats.
   if (spec.hat) band(hatStart,8,[0,1,2],8,true);
@@ -199,6 +201,7 @@ function bakeMesh(mesh, corners, positions, index, spec) {
   // UV seams and faceted shading split the vertices. Share their animated
   // positions whenever the rest coordinates and skin influences are equal.
   const {position,uv,color,skinIndex} = mesh.geometry.attributes;
+  const legTris=mesh.userData.legSides*6, secondLeg=139+63+legTris+32, waist=secondLeg+legTris+32;
   const found = new Map(), indices = [];
   const x = index % COLS, y = ROWS - 1 - Math.floor(index / COLS);
   for (let i=0; i<position.count; i++) {
@@ -216,13 +219,13 @@ function bakeMesh(mesh, corners, positions, index, spec) {
     // Encode the lower garment in the spare exact integer range of
     // the half-float point index. The far mesh copies these same corners.
     const tri=Math.floor(i/3);
-    const pants=(tri>=139 && tri<169)||(tri>=264 && tri<294)||(spec.bottom===3 && tri>=326 && tri<342);
+    const pants=(tri>=139 && tri<139+legTris)||(tri>=secondLeg && tri<secondLeg+legTris)||(spec.bottom===3 && tri>=waist && tri<waist+16);
     corners[p+3] = half(id+(pants?512:0));
   }
   const guide=isWanderer(index);
   if (indices.length+(guide?8:0)>POINTS || position.count+(guide?36:0)>CORNERS) throw Error('Crowd geometry budget exceeded');
   if (guide) guideCorners(corners,(index*ROW_WIDTH+position.count)*4,indices.length,x,y,COLS,ROWS,half);
-  bakeFar(corners,index*ROW_WIDTH*4,spec,position.count,mesh.userData.hatStart);
+  bakeFar(corners,index*ROW_WIDTH*4,spec,position.count,mesh.userData);
   const point = new Vector3();
   let row = index*STRIDE;
   for (const [name,n] of Object.entries(cycles)) {

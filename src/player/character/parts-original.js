@@ -9,6 +9,8 @@ export function build(T,p,portrait){
  const parts=[],v=[],uv=[],rgb=[],zones={},pi=Math.PI;
  const {body:B,face:F,hair:H,hat:A,beard:D,top:S,bottom:L,shoes:K,glasses:G,skin:s,hairColor:h,shirt:t,pants:b,shoeColor:q,accent:a}=p;
  const sp=p.game,bomber=sp.top==="bomber",cut=sp.hat==='fazzoletto'?'none':sp.hair
+ const handlebar=sp.beard==='handlebar'||sp.beard==='taperedHandlebar'
+ const tapered=sp.beard==='tapered'||sp.beard==='taperedHandlebar'
  const cream='#fff2d6',ink='#251b21',steel='#50352b';
  function tile(key,x,y,w,d,col,fn){
   zones[key]=[x+1.5,y+1.5,w-3,d-3];
@@ -49,7 +51,16 @@ export function build(T,p,portrait){
    const collar=wrapInk(g,sp.neckInk,1,0,100,false,s)
    g.restore()
    if(!collar)stamp(g,sp.neckInk,185,100,22)
-   if(sp.beard==='trim')f(h+'db',74,61,92,89,107,98,115,109,141,109,149,98,165,89,182,61,171,114,132,125,87,114)
+   if(tapered){
+    f(h,74,63,91,80,109,94,116,103,128,106,140,103,147,94,165,80,182,63,185,128,71,128)
+    for(const sign of [-1,1]){
+     g.save();g.translate(128,0);g.scale(sign,1)
+     f('#170e233d',12,105,25,94,17,119,15,113,6,128)
+     f('#ffcf8328',32,89,40,82,28,116,27,106,20,122)
+     f('#ffd28d20',2,107,10,106,4,125)
+     g.restore()
+    }
+   }else if(sp.beard==='trim')f(h+'db',74,61,92,89,107,98,115,109,141,109,149,98,165,89,182,61,171,114,132,125,87,114)
    else if(D===3)f(h,76,65,95,87,114,93,128,90,144,93,163,86,180,65,185,128,71,128);
    if(sp.beard==='point'){
     f(h,112,110,142,110,138,124,128,128,116,124)
@@ -60,8 +71,9 @@ export function build(T,p,portrait){
     f('#542521',116,97,128,99,141,96,134,102,123,102);
     f(cream,119,98,128,99,137,98,133,100,124,100);
    }
-   if(sp.beard==='point')f(h,105,94,112,88,129,85,146,88,151,94,129,91)
-   else if(D)f(h,128,85,135,84,145,90,151,85,151,94,141,96,128,91,114,96,104,94,104,85,111,90,121,84);
+   if(handlebar)f(h,102,94,113,86,128,85,143,86,154,94,144,96,128,91,112,96)
+   else if(sp.beard==='point')f(h,105,94,112,88,129,85,146,88,151,94,129,91)
+   else if(D&&!tapered)f(h,128,85,135,84,145,90,151,85,151,94,141,96,128,91,114,96,104,94,104,85,111,90,121,84);
    for(const sign of [-1,1]){
     g.save();g.translate(128,0);g.scale(sign,1);
     if(expression)expression.eye(g,r,f,o,sign);
@@ -234,6 +246,8 @@ export function build(T,p,portrait){
    return rings.at(-1)
  }
  const width=[.86,1.07,1.18,.94][B],waist=[.171,.192,.263,.168][B],hip=[.184,.208,.253,.231][B],shoulder=[.185,.247,.231,.19][B];
+ // A skirt hides the upper legs. One fewer side per leg pays for both curls.
+ const legSides=handlebar&&L===3?4:5
  const topY=1.31, armX=shoulder-.014;
  loft('torso',8,[
   [S===2?.685:.781,hip*1.105,.178*width,0,.014,1],
@@ -264,7 +278,7 @@ export function build(T,p,portrait){
    thumb(...end)
    const x=(hip*.49+.009)*d;
    const radius=hip*.51;
-   loft(d===1?'leg':'leg2',5,[
+   loft(d===1?'leg':'leg2',legSides,[
     [.101,radius*.70,.078,x*1.18,0,1],
     [.34,radius*.87,.092,x*1.12,-.01,.69],
     [.5,radius,.106,x*1.08,.006,.46],
@@ -295,7 +309,12 @@ export function build(T,p,portrait){
    [sp.old?1.472:1.487,rx,.168,0,.006,.45],
    [1.59,rx*.96,.148,0,-.008,.17],
    [1.644,.11,.095,0,-.005,0]
- ]);
+ ],tapered?(pt,sn,cs,k)=>{
+   // Extend only the forward jaw rings. Keep the mouth and neck anchors.
+   if(cs<0)return
+   if(k===0){pt[0]=sn*.126;pt[1]=1.248-.177*cs;pt[2]=.05+.217*cs}
+   if(k===1){pt[0]=sn*.155;pt[1]=1.325-.012*cs;pt[2]=.034+.166*cs}
+ }:null);
 
  const tip=[0,1.418,[.213,.234,.206,.222][F]];
  const corners=[[0,1.497,.16],[-.036,1.406,.151],[0,1.39,.164],[.036,1.406,.151]];
@@ -311,6 +330,17 @@ export function build(T,p,portrait){
  }
  const crown=rx+.015;
  if(H)sculptHair({cut,hat:A,skirt:L===3,rx,loft,tri})
+ if(handlebar)for(const d of [-1,1]){
+   // Six facets per curl, sweeping back at the tips to follow the cheeks.
+   const point=(x,y,z)=>[[d*x,y,z],.5,.85]
+   const root=point(0,1.393,.183),tip=point(.207,1.445,.121)
+   const a=point(.048,1.406,.194),b=point(.048,1.362,.198)
+   const c=point(.113,1.385,.165),e=point(.112,1.347,.173)
+   const f=point(.169,1.395,.144),g=point(.177,1.37,.148)
+   tri('hair',root,b,a,1);tri('hair',a,b,c,1.09);tri('hair',b,e,c,.82)
+   tri('hair',c,e,f,.96);tri('hair',e,g,f,.76);tri('hair',f,g,tip,1.1)
+ }
+
  const hatStart=parts.length/3
  if(A){
   const R=crown+.025;
@@ -335,6 +365,7 @@ export function build(T,p,portrait){
  // Only opt-in portraits get extra UV frames. Crowd and wardrobe tiles use the original atlas.
  if(portrait&&c)portrait(mesh,p,paintHead,headStart);
  mesh.userData.hatStart=hatStart;
+ mesh.userData.legSides=legSides;
  mesh.rollPoints=new Uint16Array(support);
  bindDriver(T,mesh,parts,armX,hip*.49+.009)
  if(sp.tall){mesh.userData.tall=true;setStature(mesh,1)}

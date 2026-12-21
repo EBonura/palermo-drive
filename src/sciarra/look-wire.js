@@ -7,6 +7,9 @@ import wardrobe from '../player/character/wardrobe.json' with { type: 'json' };
 
 const FIELDS = [['skin', 'skin', 3], ['eye', 'eye', 2], ['hairCol', 'hairCol', 4], ['hair', 'hair', 5], ['beard', 'beard', 3], ['glasses', 'glasses', 2], ['hat', 'hat', 3], ['hatCol', 'cloth', 5],
   ['top', 'top', 3], ['topCol', 'cloth', 5], ['bottom', 'bottom', 2], ['botCol', 'cloth', 5], ['shoes', 'shoes', 1], ['shoeCol', 'cloth', 5]];
+// Hair and beard share one byte. Preserve all original pairs and encode
+// the extra beards in unused hair slots. Keep this stride fixed on the wire.
+const HAIR_STRIDE=22, BASE_BEARDS=8;
 const FLAGS = ['old', 'scarf', 'chain', 'earring', 'tattoo', 'leather'];
 export const LOOK_BYTES = 7, INK_BYTES = 4;
 
@@ -29,6 +32,11 @@ export function packLook(spec, manifest = wardrobe) {
   const extra = TOPS.indexOf(s.top);
   const index=key=>opts[key].findIndex(o=>o.id===s[key]);
   const overrides={hair:index('hair'),beard:index('beard')};
+  if(overrides.beard>=BASE_BEARDS){
+    const code=(overrides.beard-BASE_BEARDS)*HAIR_STRIDE+overrides.hair;
+    overrides.hair=HAIR_STRIDE+(code>>3);
+    overrides.beard=code&7;
+  }
   if(extra>=0)[overrides.top,overrides.topCol]=escapePair(extra*COLOURS+index('topCol'));
   if(s.broad)[overrides.hat,overrides.hatCol]=escapePair(index('hat')*COLOURS+index('hatCol'));
   if(index('glasses')>=4)[overrides.glasses,overrides.shoeCol]=escapePair((index('glasses')-4)*COLOURS+index('shoeCol'),4);
@@ -62,6 +70,11 @@ export function unpackLook(b, manifest = wardrobe) {
   for(const [key,list,bits] of FIELDS){
     const i=raw[key]=get(bits);
     spec[key]=(key==='hair'||key==='beard'?opts[key]:manifest.options[list])[i]?.id;
+  }
+  if(raw.hair>=HAIR_STRIDE){
+    const code=(raw.hair-HAIR_STRIDE)*8+raw.beard;
+    spec.hair=opts.hair[code%HAIR_STRIDE]?.id;
+    spec.beard=opts.beard[BASE_BEARDS+Math.floor(code/HAIR_STRIDE)]?.id;
   }
   for(const [key,col,base] of [['hat','hatCol',6],['top','topCol',6],['glasses','shoeCol',4],['bottom','botCol',4]]){
     const code=readPair(raw[key],raw[col],base);

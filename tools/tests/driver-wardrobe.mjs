@@ -80,6 +80,15 @@ try {
   assert.equal((await saved()).hair,'knot');
   assert.equal((await saved()).glasses,'ruby');
   await shot('hair');
+  await click('rail:beard');
+  for (const beard of ['handlebar','tapered','taperedHandlebar']) {
+    await click('dsp:beard:'+beard);
+    const look=await saved();
+    assert.equal(look.beard,beard);
+    assert.equal(look.hair,'knot');
+    assert.equal(look.glasses,'ruby');
+  }
+  await shot('handlebar');
   await click('dtab:clothes');
   await checkRandom();
   await click('dsp:top:metal');
