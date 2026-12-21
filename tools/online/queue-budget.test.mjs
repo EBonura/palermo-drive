@@ -126,3 +126,43 @@ test('a first correction near the outer radius is not starved by rolling traffic
   }
   assert.ok(last.queueSent>0,'sent on an ordinary state before the next parked refresh');
 });
+
+test('only the next peer can flag severe stops on already due empty poses',()=>{
+  const peers=nearby(32);
+  let bytes=0;
+  for (const p of peers){
+    const c=client(p.handle,peers);
+    for(const v of c.traffic.streetVehicles.values())v.parkingHold.debt=5000;
+    if(p.handle===1)continue;
+    for(let t=100;t<=60000;t+=100){
+      c.at(t);
+      assert.equal(c.wire.due(t),false);
+      assert.ok(!c.wire.pack(t,true)?.length);
+      const data=c.wire.pack(t,false);
+      if(!data?.length)continue;
+      assert.equal(p.handle,2);
+      assert.equal(data[0],0xa6);
+      assert.equal(data.length,8);
+      bytes+=data.length;
+      c.wire.sent(data,t,false);
+    }
+  }
+  assert.ok(bytes>0 && bytes<=120);
+});
+
+test('a stuck follower can prompt the leader to share a free-running departure',()=>{
+  const peers=nearby(2), a=client(1,peers), b=client(2,peers);
+  a.at(1000);b.at(1000);
+  const v=b.traffic.streetVehicles.values().next().value;
+  v.parkingHold.debt=3500;
+  const u=a.traffic.streetVehicles.get(v.streetId);
+  u.parkingHold=null;u.sampleTime+=3500;u.v=8;
+  const check=b.wire.pack(1000,false);
+  assert.equal(check[0],0xa6);
+  a.wire.receive(peers[1],check,1000);
+  assert.equal(u.queueRequested,true);
+  const reply=a.wire.pack(1000,false);
+  assert.equal(reply[0],QUEUE);
+  assert.equal(new DataView(reply.buffer,reply.byteOffset).getUint32(1,true),v.streetId);
+  assert.equal(reply[7],200);
+});

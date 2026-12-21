@@ -263,7 +263,7 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
     packet[i+7]=driver.bits | (Math.min(7,Math.floor((t-driver.since)/250))<<5);
     return packet.subarray(0,i+8);
   }
-  let nextQueue=0;
+  let nextQueue=0, nextProbe=0;
   function pack(t,early=false) {
     const b=packPriorityAndPursuit(t,early);
     // No queue wakeups. Never turn an idle check into an upload or
@@ -279,7 +279,10 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
     let end=start;
     if(authority===handle())end=clocks.append(view,start,t);
     else {
-      if(!start)return b;
+      // An ordinary pose can have zero event bytes. Allow a single
+      // delayed stop to ask for help on that pose, at most once per
+      // parked interval. The early/no-pose guard above still wins.
+      if(!start && t<nextProbe)return b;
       // Only the next lowest handle requests a correction for a hold
       // unknown to the leader. Use a spare slot, never a separate poll.
       for(const p of others.values())if(p.handle!==authority && p.handle<handle() && p.shown &&
@@ -288,6 +291,11 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
         if(!v.parkingHold || !v.inLane || v.driverOut || v.fly || v.dead ||
            !(v.parkingHold.debt>250) || range2(v,car)>100**2 ||
            t-(v.queueCheck??-Infinity)<6000)continue;
+        if(!start){
+          if(v.v>.25 || !(v.parkingHold.debt>2000) || !Number.isFinite(v.sampleTime) ||
+             v.stranded || v.grinder || v.down || v.pinT>0 || !(v.path?.kind>=0 && v.path.kind<4))continue;
+          nextProbe=t+4000;
+        }
         packet[end]=QUEUE_CHECK;view.setUint32(end+1,v.streetId,true);
         view.setUint16(end+5,Math.round(v.sampleTime/10),true);
         packet[end+7]=0;
@@ -453,7 +461,7 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
   return {
     get enabled(){return enabled;}, stats, pack, receive, horn, observe,
     enable(value){
-      nextQueue=0;driver=null; traffic?.driverScenes?.reset(); enabled=announce=!!value;
+      nextQueue=nextProbe=0;driver=null; traffic?.driverScenes?.reset(); enabled=announce=!!value;
       shareRail(enabled?others:null); traffic?.pursuits?.clear();
       shareBreaks(enabled?reportBreak:null);
       props?.registerStreetSlap?.(enabled?reportSlap:null);

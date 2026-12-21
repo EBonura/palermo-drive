@@ -1,12 +1,14 @@
 // Opt-in passive QA against the staging site only. Two isolated clients in
 // staging's single room. No injected events, local relay or simulated peers.
-// node tools/bench/staging-pair.mjs --live-stg
+// node tools/bench/staging-pair.mjs --live-stg [--long]
+import { worldHour } from '../../src/core/world-hour.js';
 import { createRequire } from 'node:module';
 import { setTimeout as sleep } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { CHROME, GPU_ARGS } from '../build/browser.mjs';
 const puppeteer=createRequire(new URL('../build/package.json',import.meta.url))('puppeteer-core');
 const host='https://stg.palermo-drive.it', relay='wss://relay-stg.palermo-drive.it/r';
+const duration=process.argv.includes('--long')?12000:5000;
 const sites=[['Marina',606,-195,-1.929],['Francia',-3398.31,-4376.20,-1.178]];
 if (!process.argv.includes('--live-stg')) throw Error('Explicit --live-stg is required');
 const version=await (await fetch(host+'/version.json')).json();
@@ -68,8 +70,8 @@ function snapshot([x,z]){
 
 // Use the last simulation tick, not the wall time at which CDP reads it.
 // Return only local samples. Evaluate the two traces at common tick times.
-async function trace([x,z]){
-  const d=__peds, frames=[], stop=performance.now()+5000;
+async function trace([x,z,duration]){
+  const d=__peds, frames=[], stop=performance.now()+duration;
   while(performance.now()<stop){
     await new Promise(resolve=>setTimeout(resolve,75));
     const room=__p2p.relay();
@@ -128,7 +130,7 @@ try{
     const clients=await Promise.all([0,1].map(i=>client(browser,i,x,z,th)));
     try{
       await sleep(5500);
-      const both=fn=>Promise.all(clients.map(c=>c.page.evaluate(fn,[x,z])));
+      const both=fn=>Promise.all(clients.map(c=>c.page.evaluate(fn,[x,z,duration])));
       const [A,B]=await both(snapshot);
       const info=[A.info,B.info];
       console.log(JSON.stringify({site,info}));
@@ -155,7 +157,8 @@ try{
         const {queueTx,queueRx,queueSeeds}=__p2p.streetStats;
         return {queueTx,queueRx,queueSeeds};
       });
-      console.log(JSON.stringify({site,street,drift,queue}));
+      const hours=[a,b].map(rows=>[worldHour(rows[0]?.time),worldHour(rows.at(-1)?.time)]);
+      console.log(JSON.stringify({site,street,drift,queue,hours,duration}));
     } finally { await Promise.all(clients.map(c=>c.ctx.close())); }
     if(site!==sites.at(-1)[0]) await sleep(1500);
   }
