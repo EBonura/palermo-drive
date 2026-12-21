@@ -1081,6 +1081,11 @@ export function createPedestrians(env) {
       if (d<6) stop=it;
     }
     const pause = stop || (dark && zn===5) ? 30+roll(id,8)*40 : 1+roll(id,8)*7;
+    // A newly streaming tile already has pavement, but its cars may still
+    // change the winning heading. Let the next scan admit regulars on the
+    // final mask instead of sending them back across the block. A passenger
+    // is a one-shot disembarkation and cannot wait for another scan.
+    if(!passenger && world?.parkingPendingAt?.(x,z))return;
     // Use the same parked-car mask for planning and stepping. Otherwise
     // two arrivals on opposite sides of a van can wait there indefinitely.
     if(!walkCell(x,z))return;
@@ -1138,11 +1143,13 @@ export function createPedestrians(env) {
     }
     // The clock keeps going while a walker tumbles. Catch up on foot.
     // Around a corner retrace the impact to the route first.
-    if (path.returnTo && (dd<.25 || (path.returnTo.x-X[i])**2+(path.returnTo.z-Z[i])**2<.16)) path.returnTo=null;
+    // Finish the connector before aiming down the timetable again. Even a
+    // few centimetres of lateral error can put the next step inside a wall.
+    if (path.returnTo && dd<.25) path.returnTo=null;
     if (path.returnTo) {
       const a=path.returnTo;
       const rx=a.x-X[i], rz=a.z-Z[i], d=Math.hypot(rx,rz);
-      if (d>.3 && dd>1) {
+      if (d>.005) {
         const step=Math.min(d,dt*runSpeed(who(i),3.4));
         const nx=X[i]+rx*step/d, nz=Z[i]+rz*step/d;
         if (walkCell(nx,nz)) {

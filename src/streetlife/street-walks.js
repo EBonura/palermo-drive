@@ -30,7 +30,7 @@ function clearLeg(x,z,sx,sz,limit,cell,ox,oz,block){
     if(nextZ===start)nextZ+=stepZ;
     const t=(start+Math.min(nextX,nextZ,limit))*.5;
     const px=x+sx*t,pz=z+sz*t;
-    if(px<ox||px>=ox+block||pz<oz||pz>=oz+block||!cell(px,pz))
+    if((block && (px<ox||px>=ox+block||pz<oz||pz>=oz+block)) || !cell(px,pz))
       return Math.max(0,Math.ceil(start/.33)-1)*.33;
   }
 }
@@ -169,11 +169,10 @@ export function rejoinWalk(path,x,z,clear){
     if(s<0||s>length)continue;
     const px=path.x+s*path.dx, pz=path.z+s*path.dz;
     const dx=px-x,dz=pz-z,d2=dx*dx+dz*dz;
-    if(d2<.16 || d2>25)continue;
-    const n=Math.ceil(Math.sqrt(d2)/.2);
-    let step=1;
-    for(;step<=n;step++)if(!clear(x+dx*step/n,z+dz*step/n))break;
-    if(step>n)return {x:px,z:pz};
+    if(d2<.005**2 || d2>25)continue;
+    // The connector can graze the same half-metre corners as the route.
+    const d=Math.sqrt(d2);
+    if(clear(px,pz) && clearLeg(x,z,dx/d,dz/d,d,clear)===d)return {x:px,z:pz};
   }
   return null;
 }

@@ -91,3 +91,21 @@ test('straight routes stay in their own mask and query each visited cell once',(
   assert.ok(path.speed*path.travel>5);
   assert.ok(seen.size>0 && seen.size<=Math.ceil(2*Math.SQRT2*17));
 });
+
+test('a small sideways bump at Francia rejoins the pavement before cutting a corner',()=>{
+  const path={x:-3401.258056640625,z:-4380.2890625,dx:.6882855015259188,dz:.7254399137001041,
+    speed:.8907549903448672,travel:8.150389364856883};
+  const x=-3398.29248046875,z=-4377.2333984375;
+  const goal=rejoinWalk(path,x,z,()=>true);
+  assert.ok(Math.hypot(goal.x-x,goal.z-z)<.06);
+  assert.ok(Math.abs((goal.x-path.x)*path.dz-(goal.z-path.z)*path.dx)<1e-9);
+});
+
+test('the short connector to a path cannot graze an obstructed corner',()=>{
+  const path={x:0,z:1.02,dx:Math.SQRT1_2,dz:Math.SQRT1_2,speed:1.5,travel:8};
+  const clear=(x,z)=>Math.floor(x*2)!==1 || Math.floor(z*2)!==1;
+  // x+z=1.02 intersects the blocked cell for only 2.8cm.
+  const x=.97,z=.05,goal=rejoinWalk(path,x,z,clear);
+  assert.ok(goal);
+  for(let i=0;i<=100;i++)assert.ok(clear(x+(goal.x-x)*i/100,z+(goal.z-z)*i/100));
+});
