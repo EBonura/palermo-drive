@@ -166,3 +166,94 @@ test('a stuck follower can prompt the leader to share a free-running departure',
   assert.equal(new DataView(reply.buffer,reply.byteOffset).getUint32(1,true),v.streetId);
   assert.equal(reply[7],200);
 });
+
+function records(data){
+  const view=new DataView(data.buffer,data.byteOffset,data.length);
+  const result=[];
+  for(let i=0;i<data.length;i+=8)result.push([data[i],view.getUint32(i+1,true)]);
+  return result;
+}
+
+test('a physical queue uses the actual route clock once and never wakes an idle socket',()=>{
+  const c=client(1,nearby(2));
+  for(const v of c.traffic.streetVehicles.values()){v.lag=120;v.pace=.4;}
+  c.at(4000);
+  assert.ok(!c.wire.pack(4000,true)?.length);
+  c.at(10000);
+  const data=c.wire.pack(10000,false);
+  const updates=records(data);
+  assert.equal(new Set(updates.map(x=>x[1])).size,4);
+  assert.ok(updates.every(x=>x[0]===QUEUE));
+});
+
+test('a dropped probe retries, the most delayed car goes first, and the next parked pose rotates to another hold',()=>{
+  const c=client(2,nearby(2));
+  const [mild,severe,aligned,invalid]=c.traffic.streetVehicles.values();
+  mild.parkingHold.debt=2800;
+  severe.parkingHold.debt=8000;
+  aligned.parkingHold.debt=15000;
+  aligned.parkingHold.stopUntil=Infinity;
+  invalid.parkingHold.debt=18000;
+  invalid.driverOut=true;
+  for(const t of [1000,2000]){
+    c.at(t);
+    const b=c.wire.pack(t,false);
+    assert.deepEqual(records(b),[[0xa6,severe.streetId]]);
+    if(t===2000)c.wire.sent(b,t,false);
+  }
+  c.at(12000);
+  assert.deepEqual(records(c.wire.pack(12000,false)),[[0xa6,mild.streetId]]);
+});
+
+test('a jam that outlives its timetable fragment can request a repair and receive it past the ordinary send radius',()=>{
+  const peers=nearby(2),leader=client(1,peers),follower=client(2,peers);
+  const car=follower.traffic.streetVehicles.values().next().value;
+  const upstream=leader.traffic.streetVehicles.get(car.streetId);
+  car.x=112;car.parkingGap=0;car.parkingHold={speed:0,since:Date.now()-5000};
+  upstream.x=120;upstream.parkingHold=null;upstream.sampleTime+=5000;upstream.v=7;
+  leader.at(1000);follower.at(1000);
+  const probe=follower.wire.pack(1000,false);
+  assert.deepEqual(records(probe),[[0xa6,car.streetId]]);
+  leader.wire.receive(peers[1],probe,1000);
+  assert.deepEqual(records(leader.wire.pack(1000,false))[0],[QUEUE,car.streetId]);
+});
+
+for(const moving of [false,true]){
+  test('32 nearby players with severe holds keep the pose count and byte budget '+(moving?'moving':'parked'),t=>{
+    const peers=nearby(32),clients=peers.map(p=>client(p.handle,peers,moving));
+    for(const c of clients)for(const v of c.traffic.streetVehicles.values()){
+      v.parkingHold.debt=6000;
+      v.parkingGap=0;
+      // A bounded lag may still be present from before the physical stop.
+      v.lag=190;
+      v.pace=.3;
+    }
+    let poses=0,requests=0,answers=0;
+    for(let ms=100;ms<=60000;ms+=100){
+      const early=!moving && ms%10000!==0;
+      if(early && ms%10000!==4000 && ms%10000!==8000)continue;
+      for(let j=0;j<clients.length;j++){
+        const c=clients[j];
+        c.at(ms);
+        assert.equal(c.wire.due(ms),false);
+        const events=c.wire.pack(ms,early);
+        if(early){assert.ok(!events?.length);continue;}
+        poses++;
+        if(!events?.length)continue;
+        assert.ok(events.length<=32);
+        assert.ok(j<=1);
+        for(const [kind] of records(events))assert.equal(kind,j===0?QUEUE:0xa6);
+        if(j===0)answers+=events.length;
+        else{
+          requests+=events.length;
+          clients[0].wire.receive(peers[j],events,ms);
+        }
+        c.wire.sent(events,ms,false);
+      }
+    }
+    t.diagnostic(JSON.stringify({poses,requests,answers}));
+    assert.equal(poses,32*(moving?600:6));
+    assert.ok(requests>0&&requests<=(moving?120:48));
+    assert.ok(answers>0&&answers<=(moving?2400:192));
+  });
+}

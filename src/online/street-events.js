@@ -1,4 +1,4 @@
-import {queueClock, QUEUE, QUEUE_CHECK} from './queue-clock.js';
+import {queueClock, needsQueueClock, QUEUE, QUEUE_CHECK} from './queue-clock.js';
 import {shareBreaks,replayBreak} from '../walls/street-impact.js';
 import { oneWayMs, streetNow, shareRail } from './street-clock.js';
 
@@ -192,6 +192,9 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
       }
 
       if(!v.inLane || v.dead || v.fly || v.stranded || v.grinder || range2(v,car)>60**2)continue;
+      // Do not spend two slots on the same held departure. Its ordinary
+      // lag field is stale until it rejoins the timetable.
+      if(needsQueueClock(v))continue;
       // Prefer cars under braking, and notify once more on recovery.
       const lag=Math.max(0,Math.round(v.lag||0)), pace=v.pace??1;
       // A follower may have braked for a local obstacle unseen by the
@@ -287,21 +290,7 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
       // unknown to the leader. Use a spare slot, never a separate poll.
       for(const p of others.values())if(p.handle!==authority && p.handle<handle() && p.shown &&
         !p.away && t-p.lastRx<=(p.parked?16000:6000) && range2(p,car)<=55**2)return b;
-      for(const v of traffic.streetVehicles.values()){
-        if(!v.parkingHold || !v.inLane || v.driverOut || v.fly || v.dead ||
-           !(v.parkingHold.debt>250) || range2(v,car)>100**2 ||
-           t-(v.queueCheck??-Infinity)<6000)continue;
-        if(!start){
-          if(v.v>.25 || !(v.parkingHold.debt>2000) || !Number.isFinite(v.sampleTime) ||
-             v.stranded || v.grinder || v.down || v.pinT>0 || !(v.path?.kind>=0 && v.path.kind<4))continue;
-          nextProbe=t+4000;
-        }
-        packet[end]=QUEUE_CHECK;view.setUint32(end+1,v.streetId,true);
-        view.setUint16(end+5,Math.round(v.sampleTime/10),true);
-        packet[end+7]=0;
-        v.queueCheck=t;end+=8;
-        break;
-      }
+      end=clocks.probe(view,start,t);
     }
     return end>start?packet.subarray(0,end):b;
   }
@@ -492,7 +481,10 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
       let actors=0, sentDetails=0;
       for(let i=0;i<b.length;i+=8){
         if((b[i]&15)!==TIMING){actors++;continue;}
-        if(b[i]===QUEUE)clocks.sent(b,i,t);
+        if(b[i]===QUEUE || b[i]===QUEUE_CHECK){
+          clocks.sent(b,i,t);
+          if(b[i]===QUEUE_CHECK && count===1)nextProbe=t+4000;
+        }
         if(b[i]===SLAP || b[i]===BREAK || b[i]===FURNITURE){stats.propTx++;sentDetails++;}
         if(b[i]===HORN){stats.hornTx++;sentDetails++;}
         if(b[i]===0x66 && driver){
