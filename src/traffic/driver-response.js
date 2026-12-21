@@ -40,3 +40,16 @@ export function yieldContact(v, pc, nx, nz, sin, cos, pen) {
   }
   return true;
 }
+
+// An invalid speed must not poison the entire line behind the driver.
+// Treat a visible body without a speed as stationary until its next pose.
+export const observedSpeed=v=>Number.isFinite(v.v) ? v.v : 0;
+
+export function updateLanePace(v,dt){
+  // A new departure starts at cruising speed. An invalid old pace must
+  // recover even if the previous reaction had no usable observation.
+  const old=Number.isFinite(v.pace) ? v.pace : 1;
+  const target=Number.isFinite(v.desired) ? v.desired : old;
+  v.pace=old+Math.max(-dt*3,Math.min(dt*.85,target-old));
+  v.acc=(v.pace-old)*v.route[0].v/Math.max(dt,.001);
+}

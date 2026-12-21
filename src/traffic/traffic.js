@@ -43,7 +43,7 @@ import { BUS_ROUTES, BUS_STOPS } from '../../assets/traffic/bus-routes.js';
 import { buildPoliceModels, makePoliceDecal } from '../../assets/traffic/police-models.js';
 import { makeCarrettoDecal } from '../../assets/traffic/carretto-art.js';   // the painted boards of the Sicilian cart
 import { createPolice, createBeacons } from '../police/police.js';   // wanted system, police chase, siren, HUD
-import { playerClearance, stoppedDriver, yieldContact } from './driver-response.js';
+import { observedSpeed, updateLanePace, playerClearance, stoppedDriver, yieldContact } from './driver-response.js';
 import { FOOT } from '../player/player-footprint.js';                    // the player's collision circles (car.foot: the lorry has four)
 import { createGags } from './gags.js';                         // lookouts, the team bus, double-parking quarrels
 import { createCarrozze } from './carrozze.js';                 // the tourist carrozze: their loop, coachman and passengers
@@ -565,7 +565,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
           const o=vs[useGrid?drivers.ids[j]:j];
           if(o===v||o.fly||o.dead||(!sharing&&privateDeparture(o)))continue;
           const dx=o.x-v.x,dz=o.z-v.z;
-          if(Math.abs(dx)>18||Math.abs(dz)>18||leavingLane(o))continue;
+          if(!(Math.abs(dx)<=18 && Math.abs(dz)<=18) || leavingLane(o) || !Number.isFinite(o.h))continue;
+          const speed=observedSpeed(o);
           if(o.inLane && !o.grinder && o.route[0]!==e) {
             queue=Math.min(queue,junctionGap(v,o,dx,dz));
           }
@@ -582,17 +583,17 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
             if(c>.5 && Math.abs(dx*v.laneDz-dz*v.laneDx)<(v.ty.W+c*o.ty.W+s*o.ty.L)*.5+.12 &&
               (!!e.br===!!o.route[0]?.br || Math.abs(baseY(v)-baseY(o))<2.5)) {
               const room=aheadBody-half-(c*o.ty.L+s*o.ty.W)*.5-.55;
-              if(room<Math.max(1.5,(v.v*v.v-o.v*o.v)/12+v.v*.16))
+              if(room<Math.max(1.5,(v.v*v.v-speed*speed)/12+v.v*.16))
                 queue=Math.min(queue,Math.max(0,room));
             }
           }
-          if(o.v>v.v+1)continue;
+          if(speed>v.v+1)continue;
           const ahead=dx*v.laneDx+dz*v.laneDz;
           if(ahead<=0||Math.abs(dz*v.laneDx-dx*v.laneDz)>1.55||Math.abs(wrapPi(o.h-v.h))>1)continue;
           const stop=ahead-half-o.ty.L*.5-1;
-          if((o.parkingHold || o.dwell>0) && o.v<v.v+1) queue=Math.min(queue,Math.max(0,stop));
-          else if(v.ty.scooter&&e.w>=6&&o.v<2)sw=-1.8;
-          else gap=Math.min(gap,stop+o.v*.85);
+          if((o.parkingHold || o.dwell>0) && speed<v.v+1) queue=Math.min(queue,Math.max(0,stop));
+          else if(v.ty.scooter&&e.w>=6&&speed<2)sw=-1.8;
+          else gap=Math.min(gap,stop+speed*.85);
         }
         v.desiredOffset=avoidance.offset(v,e,sw,obstacles,obstacleCount);
         v.desired=clamp(gap/Math.max(3,e.v*.7),0,1);
@@ -606,9 +607,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       }
     }
     for(const v of active.values())if(v.inLane&&!v.fly&&!v.grinder&&!v.stranded){
-      const old=v.pace??1;
-      v.pace=old+clamp((v.desired??1)-old,-dt*3,dt*.85);
-      v.acc=(v.pace-old)*v.route[0].v/Math.max(dt,.001);
+      updateLanePace(v,dt);
     }
   }
   let sharing = false;
