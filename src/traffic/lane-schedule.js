@@ -276,6 +276,11 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     return false;
   }
 
+  // A fresh stopped berth stays occupied until the next nearby parked
+  // refresh plus network jitter. Never brake a rolling car on a hint alone.
+  // Expiry is independent of the longer offscreen retention timer.
+  function stoppedUntil(rate,now){return rate===0 ? now+4200 : 0;}
+
   // A timing record cannot change a route, a driver or a collision.
   // Translate its clock across tile seams, including a loop wrap.
   function alignQueue(v,low,rate,now,age,peer){
@@ -288,7 +293,11 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     if(period)delta-=period*Math.round(delta/period);
     if(!Number.isFinite(delta) || Math.abs(delta)>32000 || !(rate>=0 && rate<=1.25))return false;
     if(Math.abs(delta)<90){
-      if(v.parkingHold){v.parkingHold.until=0;v.parkingHold.sharedUntil=now+7000;}
+      if(v.parkingHold){
+        const h=v.parkingHold;
+        h.until=0;h.sharedUntil=now+7000;
+        h.stopUntil=h.speed===0?stoppedUntil(rate,now):0;
+      }
       return true;
     }
     let sample=v.sampleTime+delta;
@@ -307,7 +316,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
        entryGap && !entryGap(v.streetId,p.kind,scratch)){
       v.swerve=scratch.berth||0;v.steerSlope=0;
       v.parkingGap=0;v.lag=0;
-      v.parkingHold={since:now,speed:rate*scratch.v,sharedUntil:now+7000};
+      v.parkingHold={since:now,speed:rate*scratch.v,sharedUntil:now+7000,stopUntil:stoppedUntil(rate,now)};
       place(v,p,scratch,sample,v.parkingHold.speed,0,now);
       return true;
     }
@@ -321,6 +330,9 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     }
     const h=v.parkingHold;
     h.sharedUntil=now+7000;
+    // If both copies have already stopped and we are further down
+    // the road, wait for the queue to move instead of widening the gap.
+    h.stopUntil=delta<=0 && h.speed===0 ? stoppedUntil(rate,now) : 0;
     h.anchor=v.sampleTime+delta;
     h.rate=rate;
     h.at=now;
@@ -353,6 +365,11 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     if (v.driverOut) {
       state.speed=v.v=v.parkingGap=0;
       v.inLane=true;
+      return true;
+    }
+    if(state.stopUntil>now && state.speed===0){
+      v.inLane=true;
+      v.v=0;
       return true;
     }
     // Integrate the stopping envelope in metres. A frame crossing the
@@ -497,7 +514,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
         const h=v.parkingHold;
         if(h && v.path===c.p){
           h.debt=c.t-v.sampleTime;
-          if(!(h.until>now) && !c.held && v.parkingGap===Infinity && Math.abs(h.debt)<12 && v.v>=c.pose.v*.97) {
+          if(!(h.until>now) && !(h.stopUntil>now) && !c.held && v.parkingGap===Infinity && Math.abs(h.debt)<12 && v.v>=c.pose.v*.97) {
             v.parkingHold=null;v.lag=Math.max(0,h.debt);v.pace=1;
           }
         }
@@ -538,7 +555,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
         active.set(c.id,v);
         if(a){
           const speed=pos.v*a.rate;
-          v.parkingHold={since:now,speed,sharedUntil:now+7000};
+          v.parkingHold={since:now,speed,sharedUntil:now+7000,stopUntil:stoppedUntil(a.rate,now)};
           v.parkingGap=0;
           place(v,c.p,pos,c.t,speed,dt,now);
           used++;

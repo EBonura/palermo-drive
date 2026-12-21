@@ -53,7 +53,11 @@ test('a missed stopped departure crosses a tile seam on admission, never through
   assert.equal(v.streetId,leader.streetId);
   assert.equal(v.x,leader.x);
   assert.equal(v.v,0);
-  follower.taken(v.streetId,start+12000);
+  v.parkingGap=Infinity;
+  follower.update(55,0,start+12050,1);
+  assert.equal(v.x,leader.x);
+  assert.equal(v.v,0);
+  follower.taken(v.streetId,start+12050);
   assert.equal(follower.seedQueue(v.streetId,8500,0,start+12100,0,peer),false);
 });
 test('the follower uses the full ID and only accepts the elected, nearby sender',()=>{
@@ -146,4 +150,46 @@ test('a free timetable ignores minor jitter, a faster peer and remote pressure a
   v.v=0;
   assert.ok(!follower.alignQueue(v,4000,1,t,0,peer));
   assert.ok(!v.parkingHold);
+});
+
+test('a stopped berth survives a locally clear road and releases on movement or timeout',()=>{
+  for(const step of [16,33,80])for(const release of [true,false]){
+    const b=road(()=>false),now=start+8500;
+    b.update(55,0,now,1);
+    const v=only(b);
+    assert.ok(b.alignQueue(v,3000,0,now,0,peer));
+    assert.equal(v.x,30);
+    for(let ms=step;ms<4100;ms+=step){
+      v.parkingGap=Infinity;
+      b.update(55,0,now+ms,1);
+      assert.equal(v.x,30);
+      assert.equal(v.v,0);
+    }
+    if(release)assert.ok(b.alignQueue(v,3000,1,now+4100,0,peer));
+    b.update(55,0,now+4150,1);
+    assert.equal(v.x>30,release);
+    b.update(55,0,now+4250,1);
+    assert.ok(v.x>30 && v.x<30.2);
+  }
+});
+
+test('a matching stop renewal does not override a physical block',()=>{
+  const b=road(),now=start+8500;
+  b.update(55,0,now,1);
+  const v=only(b);
+  v.parkingHold={speed:0,since:now};
+  v.v=0;
+  for(let ms=0;ms<=6000;ms+=50){
+    if(ms%4000===0)assert.ok(b.alignQueue(v,8500,0,now+ms,0,peer));
+    v.parkingGap=Infinity;
+    b.update(55,0,now+ms,1);
+    assert.equal(v.x,85);
+  }
+  assert.ok(b.alignQueue(v,8550,1,now+6000,0,peer));
+  v.parkingGap=0;
+  b.update(55,0,now+6050,1);
+  assert.equal(v.x,85);
+  v.parkingGap=Infinity;
+  b.update(55,0,now+6100,1);
+  assert.ok(v.x>85);
 });
