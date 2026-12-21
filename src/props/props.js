@@ -2584,14 +2584,16 @@ function* generate(S, BUD) {
   const onCrossing = crossingGap(S.fenceCtx, CW, S.aoi);
   const inChannel = channelClearance(S.fenceCtx);
   const onRails = tramClearance(S);
-  // Local axes of the museum doorways in lmc-civic-extra.js. Keep a
+  // Local axes of the civic doorways in lmc-civic-extra.js. Keep a
   // walkable gap at the kerb. Sample and reserve each candidate normally
   // so the rest of the tile retains its original random sequence.
-  const museum = S.x0===-500 && S.z0===500 ? [-146.35,747.8,.20681,.97838]
-    : S.x0===500 && S.z0===0 ? [919.6,399.95,-.84775,.53039] : null;
-  function museumApron(x,z,park=false){
-    const dx=x-museum[0], dz=z-museum[1], depth=dx*museum[2]+dz*museum[3];
-    return depth>-.8 && depth<(park?6.4:4) && Math.abs(dx*museum[3]-dz*museum[2])<(park?3.1:3.35);
+  const entrance = S.x0===-500 && S.z0===500 ? [-146.35,747.8,.20681,.97838,3.35]
+    : S.x0===500 && S.z0===0 ? [919.6,399.95,-.84775,.53039,3.35]
+    : S.x0===500 && S.z0===-500 ? [594.8,-199,.93655,.35052,9.25] // Piazza Marina terrace
+    : S.x0===0 && S.z0===0 ? [380.15,174.5,-.91884,-.39463,6.05] : null; // theatre
+  function civicApron(x,z,park=false){
+    const dx=x-entrance[0], dz=z-entrance[1], depth=dx*entrance[2]+dz*entrance[3];
+    return depth>-.8 && depth<(park?6.4:4) && Math.abs(dx*entrance[3]-dz*entrance[2])<(park?entrance[4]-.25:entrance[4]);
   }
   // Swept stone aprons at Porta Felice.
   const nearFelice = S.x0<895 && S.x1>858 && S.z0< -411 && S.z1> -460;
@@ -2632,8 +2634,8 @@ function* generate(S, BUD) {
     if (noPlants && (TREE_LIKE.has(model) || model === 'shrub' || model === 'macchia' || model === 'spr') && noPlants(x,z)) return;
     if (propBlocked(x, z, 1.6, TREE_LIKE.has(model) || model === 'macchia' || model === 'shrub')) return;   // (decided as anywhere else, only not put)
     const sp = SPECS[model], park = sp && sp.kind === 'park', slot = park ? S.tk + ':' + Math.round(x) + ',' + Math.round(z) : null;
-    if (museum && (park || sp?.kind==='bags' || sp?.kind==='bin' || model==='cardboard' ||
-        model.startsWith('dump_')) && museumApron(x,z,park)) return;
+    if (entrance && (park || sp?.kind==='bags' || sp?.kind==='bin' || model==='cardboard' ||
+        model.startsWith('dump_')) && civicApron(x,z,park)) return;
     if (nearFelice && (sp?.kind==='bags' || sp?.kind==='bin') && feliceApron(x,z)) return;
     if (foodVans.length) {
       for (const [cx,cz,yaw] of foodVans) {
@@ -2734,7 +2736,7 @@ function* generate(S, BUD) {
   // sprite index rather than a rotation, since these face the camera.
   const plantColour=new THREE.Color();
   const spr = (kind,x,z,k,t1,t2,t3,tan) => {
-    if (shore(x,z) || weedCleared(x,z) || (museum && museumApron(x,z)) || (nearFelice && feliceApron(x,z))) return;
+    if (shore(x,z) || weedCleared(x,z) || (entrance && civicApron(x,z)) || (nearFelice && feliceApron(x,z))) return;
     // Scatter can drift across a kerb from the source plot. Keep planted
     // verges, but leave driveways and paved shop thresholds clear.
     if (asphalt(x,z) || paving(x,z)) return;

@@ -1,3 +1,4 @@
+// Museum and Kalsa street approaches. Real walking physics with parked traffic.
 // PD_CHROME=... node tools/tests/museum-approaches.mjs dist-stg
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
@@ -10,7 +11,11 @@ const browser=await pp.launch({executablePath:CHROME,headless:true,args:['--mute
 try {
   for(const gate of [
     {site:"Museo di Geologia Gemmellaro",x:-146.35,z:747.8,nx:.20681217,nz:.97838066},
-    {site:"Museo di Zoologia Döderlein",x:919.6,z:399.95,nx:-.847758,nz:.530383}
+    {site:"Museo di Zoologia Döderlein",x:919.6,z:399.95,nx:-.847758,nz:.530383},
+    {site:"Palazzo Fatta",x:594.8,z:-199,nx:.93655406,nz:.35052316,
+     offsets:[-6.85,-2.28,2.28,6.85],meshes:4,tri:520,half:8.5},
+    {site:"Teatro Santa Cecilia",x:380.15,z:174.5,nx:-.9188401,nz:-.39463004,
+     offsets:[-3.62,0,3.62],tri:700,half:5.5,stairs:true}
   ]) {
     const p=await browser.newPage(),errors=[];
     p.on('pageerror',e=>errors.push(e.message));
@@ -29,12 +34,17 @@ try {
       }
       return false;
     },{},gate);
-    const result=await p.evaluate(({x,z,nx,nz,site})=>{
+    await p.waitForFunction(({x,z})=>[...__props.jobs.values()].some(job=>
+      job.t.i===Math.floor(x/500) && job.t.j===Math.floor(z/500) && job.phase===3
+    ),{},gate);
+    const result=await p.evaluate(({x,z,nx,nz,site,offsets=[-.8,0,.8],half=2.3})=>{
       const {car,keys,walkPhysics}=game;
       function walk(side,from,dir){
         const th=Math.atan2(nx*dir,nz*dir);
-        Object.assign(car,{x:x+side*nz+from*nx,z:z-side*nx+from*nz,th,footViewHeading:th,vx:0,vz:0,deck:0,lift:0});
-        let rise=0;
+        if(dir<0)Object.assign(car,{x:x+side*nz+from*nx,z:z-side*nx+from*nz,vx:0,vz:0,deck:0,lift:0});
+        // Turn around on the actual landing without resetting the walker.
+        Object.assign(car,{th,footViewHeading:th});
+        let rise=car.deck;
         keys.KeyW=true;
         for(let i=0;i<250;i++){
           walkPhysics(1/120);
@@ -46,23 +56,23 @@ try {
       const group=game.scene.getObjectByName(site),blocked=[];
       for(const row of game.props.grid.values())for(const c of row){
         const dx=c.x-x,dz=c.z-z,side=dx*nz-dz*nx,out=dx*nx+dz*nz;
-        if(Math.abs(side)<2.3 && out>-.3 && out<6.2)blocked.push(c.model);
+        if(Math.abs(side)<half && out>-.3 && out<6.2)blocked.push(c.model);
       }
-      const routes=[-.8,0,.8].map(offset=>({
-        offset,inbound:walk(offset,6,-1),outbound:walk(offset,.5,1)
+      const routes=offsets.map(offset=>({
+        offset,inbound:walk(offset,6,-1),outbound:walk(offset,0,1)
       }));
       return {tri:group.userData.tris,meshes:group.children.length,blocked,routes};
     },gate);
     console.log(gate.site,JSON.stringify(result));
     assert.deepEqual(errors,[]);
     assert.deepEqual(result.blocked,[],gate.site+' blocked');
-    assert.ok(result.meshes<=2 && result.tri>0 && result.tri<=560,gate.site+' geometry');
+    assert.ok(result.meshes<=(gate.meshes??2) && result.tri>0 && result.tri<=(gate.tri??560),gate.site+' geometry');
     for(const {offset,inbound,outbound} of result.routes){
       assert.ok(inbound.distance>.24 && inbound.distance<.43,gate.site+' doorway');
       assert.ok(outbound.distance>6.5,gate.site+' return to street');
       for(const path of [inbound,outbound]){
         assert.ok(Math.abs(path.side-offset)<.24,gate.site+' lateral drift');
-        assert.ok(path.rise>.17 && path.rise<.32,gate.site+' step');
+        assert.ok(gate.stairs ? path.rise>.36 && path.rise<.55 : path.rise>.17 && path.rise<.32,gate.site+' step');
       }
     }
     await p.close();

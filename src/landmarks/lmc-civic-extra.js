@@ -6,7 +6,8 @@
 // https://www.giornalecittadinopress.it/il-real-teatro-santa-cecilia-di-palermo-la-storia/
 // https://www.comune.palermo.it/ (Palazzo Conte Federico, Torre di Scrigno)
 // https://musei.unipa.it/it/musei/museo-geologico-g-g-gemmellaro
-import { begin, end, bx, gable, prism, panel, frame, groundRange, pairsOf, initShared, defMat, paintFacade, balus, rail } from './lmc-kit.js';
+import { begin, end, bx, gable, prism, panel, frame, groundRange, pairsOf, initShared, defMat, paintFacade, rail } from './lmc-kit.js';
+import { kalsaFace, fattaFront, theatreFront } from './lmc-kalsa-fronts.js';
 
 const sites = [
   ["w174497955","Palazzo Fatta",1,5,3,"#ede6d4","fatta",20.4,"#b6aaa4",[560.1,-219.8,593.8,-209.1,587.4,-192.0,554.5,-205.2,559.7,-218.6],[]],
@@ -22,8 +23,6 @@ const sites = [
   ["w162450143","Museo di Geologia Gemmellaro",3,5,4,"#e7d6c2","geo",18.9,"#b2948f",[-176.5,733.8,-148.2,726.8,-139.0,744.0,-140.2,746.5,-152.5,749.1,-166.0,751.9],[]],
   ["w279882518","Teatro Santa Cecilia",10,3,2,"#c7ae93","cecilia",12.8,"#c4b0a0",[417.8,180.8,417.0,183.9,419.5,185.0,417.2,191.5,421.4,194.1,418.3,200.5,402.8,193.4,400.8,196.8,381.3,188.1,382.3,184.8,376.8,182.3,383.5,166.7],[]],
 ];
-
-const labels = { cecilia:'REAL TEATRO SANTA CECILIA' };
 
 // The Gemmellaro photograph shows the entrance, metal shutters, red panel
 // and projecting university flag. The upper storeys follow the same rhythm.
@@ -161,14 +160,14 @@ function elevation(g, w, h, W, H, n, floors, base, style, returnStyle) {
   const pitch = W / n, rise = H / floors;
   const xs = Array.from({length:n}, (_,i)=>(i+.5)*pitch);
   const galati=style==='galati'||returnStyle==='galati';
-  const theatre = style === 'cecilia', castle = style === 'federico';
-  const trim = theatre ? '#fff5de' : '#eadcc5';
+  const castle = style === 'federico';
+  const trim = returnStyle==='cecilia' ? '#fff5de' : '#eadcc5';
   const rows = [], bands = [];
   for (let j=0;j<floors;j++) {
     const y = j*rise;
     bands.push({y:y+.04,h:.17,c:trim},{y:y+rise-.33,h:.14,c:trim});
     if (!j) {
-      const all = theatre || style==='fatta' || style==='galati' || style==='tagliavia';
+      const all = style==='galati' || style==='tagliavia';
       const front = style && !all;
       rows.push({xs:front ? xs.filter(x=>Math.abs(x-W/2)>.1) : xs,
         kind:galati ? 'rect':'arch',y0:all?0:.65,y1:rise*.75,w:Math.min(2.5,pitch*.53)});
@@ -176,16 +175,12 @@ function elevation(g, w, h, W, H, n, floors, base, style, returnStyle) {
     } else if (castle) {
       rows.push({xs:xs.flatMap(x=>[x-.55,x+.55]),kind:'point',y0:y+.7,y1:y+rise*.74,w:.8,fr:.12});
     } else {
-      rows.push({xs,kind:theatre?'arch':'rect',y0:y+(j===1 && style ? .25:.95),
-        y1:y+rise*.73,w:Math.min(pitch*.43,2),ped:j===1,shut:!labels[style] && j>1 && pitch>3.5,
+      rows.push({xs,kind:'rect',y0:y+(j===1 && style ? .25:.95),
+        y1:y+rise*.73,w:Math.min(pitch*.43,2),ped:j===1,shut:j>1 && pitch>3.5,
         balc:j>1 && style==='tagliavia'});
     }
   }
-  paintFacade(g,w,h,W,H,{base,trim,rows,bands,shut:'#544e42',plinth:{h:rise*.92,c:galati?'#96938b':style==='fatta'?'#d5d3cc':'#b9a58c'},seed:n*57});
-  if (style==='fatta') for (let i=1;i<5;i++) {
-    g.fillStyle=trim;g.beginPath();g.arc(w*i/5,.49*h,11,0,Math.PI*2);g.fill();
-    g.fillStyle='#789bb0';g.beginPath();g.arc(w*i/5,.49*h,8,0,Math.PI*2);g.fill();
-  }
+  paintFacade(g,w,h,W,H,{base,trim,rows,bands,shut:'#544e42',plinth:{h:rise*.92,c:galati?'#96938b':'#b9a58c'},seed:n*57});
   if (galati) {
     // Courses stop at the shop openings.
     for(let i=0;i<=n;i++){
@@ -195,10 +190,6 @@ function elevation(g, w, h, W, H, n, floors, base, style, returnStyle) {
         g.fillStyle='#ebe3d5aa';g.fillRect(x-.16*w/n,y+1.5,.32*w/n,1);
       }
     }
-  }
-  if (labels[style]) {
-    g.fillStyle='#44352d';g.textAlign='center';g.textBaseline='middle';
-    g.font='bold 13px Georgia,serif';g.fillText(labels[style],w/2,h*.054,w*.88);
   }
 }
 
@@ -238,7 +229,8 @@ function civic([id,name,front,n,floors,base,style,H,roof,p,courts]) {
     const faceHeight=museum ? 272 : 320, returnHeight=museum ? 160 : 192;
     defMat(key,384,512,[1,1],(g,w,h)=>{
       g.save();g.beginPath();g.rect(0,0,w,faceHeight);g.clip();
-      if(museum) museumFace(g,w,faceHeight,length(front),H,zoo,true);
+      if(style==='fatta' || style==='cecilia') kalsaFace(g,w,faceHeight,length(front),H,style==='cecilia');
+      else if(museum) museumFace(g,w,faceHeight,length(front),H,zoo,true);
       else elevation(g,w,faceHeight,length(front),H,n,floors,base,style);
       g.restore();
       g.save();g.translate(0,faceHeight);
@@ -263,13 +255,15 @@ function civic([id,name,front,n,floors,base,style,H,roof,p,courts]) {
         }
         continue;
       }
+      if(style==='fatta'){fattaFront(M,W,H,key,avg,lo);continue}
+      if(style==='cecilia'){theatreFront(M,W,H);continue}
       if(museum){
         museumDoor(M,key,zoo,W,rise);
         continue;
       }
       const band=(a,b,y,depth)=>bx('flat',M,a,b,y-.2,y+.03,-.05,depth,{c:'#e5d5b9'});
       band(-l,l,rise,.32);
-      if(style==='cecilia' || style==='oneto') {
+      if(style==='oneto') {
         for(let k=0;k<=n;k++) {
           const u=(W-.8)*(k/n-.5);
           bx('flat',M,u-.22,u+.22,0,H-.86,0,.24,{c:'#ecdfc5'});
@@ -282,10 +276,7 @@ function civic([id,name,front,n,floors,base,style,H,roof,p,courts]) {
           rail(M,3.22,1,{p:[0,y,.88]});
           for(const x of [-1.25,1.25])bx('flat',M,x-.13,x+.13,y-.64,y-.2,0,.68,{c:'#b69870'});
         }
-      } else if(style==='fatta'||style==='cecilia') {
-        band(-l+.25,l-.25,rise,1.08);
-        balus(M,W-.5,1,{p:[0,rise,1]});
-      } else if(!labels[style] && style!=='federico') {
+      } else {
         const width=Math.min(W-1,W*3/n);
         band(-width/2,width/2,rise,.92);
         rail(M,width,1,{p:[0,rise,.86]});
@@ -293,6 +284,6 @@ function civic([id,name,front,n,floors,base,style,H,roof,p,courts]) {
     }
     return end(name);
   }
-  return {name,x,z,radius,skipIds:[id],build};
+  return {name,x,z,radius,skipIds:style==='fatta'?[id,'w174497973']:[id],build};
 }
 export const CIVIC_EXTRA=sites.map(civic);
