@@ -70,7 +70,7 @@ import { onSferracavalloMole } from './sferracavallo-mole.js';
 import { initQuays, registerQuays, unregisterQuays, carve as carveQuay, tileQuays, buildQuayMeshes, disposeQuayMeshes } from './quays.js';   // the harbour's quays (board item n10)
 import { inLane } from '../roads/bridges.js';   // the lane of a deck at street level: fences stand clear of it
 import { buildCanopies } from '../buildings/canopies.js';
-import { approachLandmarks, buildLater, finishNext } from '../landmarks/lmc-kit.js';   // the landmark models' painting and welding, done a piece at a time
+import { approachLandmarks, buildLater, finishNext, prepareLandmarkView } from '../landmarks/lmc-kit.js';   // the landmark models' painting and welding, done a piece at a time
 import { createLmLod } from '../landmarks/lmc-lod.js';   // the small parts of the landmark models, drawn only near (the same distance as the buildings' detail)
 import { CENTRO_LANDMARKS } from '../landmarks/landmarks.js';   // the centro landmark models: built here, when the tiles under them have loaded
 
@@ -549,6 +549,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         for (const node of nodes) {
           const map = node.material?.map;
           if (!map?.isCanvasTexture) continue;
+          const sphere = node.geometry?.boundingSphere;
+          if (node.visible && sphere && _fr.intersectsSphere(sphere)) prepareLandmarkView(map);
           flushCanvas(map);
           if (sliceOver()) yield;
         }
@@ -2150,6 +2152,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     for (const t of tiles.values()) {
       if (t.top < 0) t.top = Math.max(farM(t.cx, t.cz), farM(t.cx - 250, t.cz - 250), farM(t.cx + 250, t.cz - 250), farM(t.cx - 250, t.cz + 250), farM(t.cx + 250, t.cz + 250)) + 80;
       t.d = rectDist(focus.x, focus.z, t);
+      // After a long teleport the outgoing buildings can survive a few
+      // frames until disposal. Never paint them from kilometres away. Use
+      // the real camera here since fast travel can preload a destination.
+      const full = t.parts.bldFull;
+      if (full) {
+        const visible = t.want !== 0 || rectDist(camera.position.x, camera.position.z, t) <= CFG.rLow + CFG.hyst;
+        if (full.visible !== visible) { full.visible = visible; contextDirty = true; }
+      }
       t.vis = t.d < CFG.viewNear || seenBox(t.i * T, t.j * T, (t.i + 1) * T, (t.j + 1) * T, t.top);
       const pk = t.key !== undefined && !t.dead ? t.key : t.d;   // (updateWanted's key: distance ahead of the car by heading and speed)
       t.pd = t.vis ? pk : pk + 1e4;
@@ -2210,7 +2220,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     contextDirty = false;
     if (!farCity) return;
     farHidden.clear();
-    for (const t of tiles.values()) if ((t.parts.bldLow || t.parts.bldFull) && !(t.fade && t.fade.far) && !world.__ffSet?.has(t.k)) farHidden.add(t.k);
+    for (const t of tiles.values()) if ((t.parts.bldLow || t.parts.bldFull?.visible) && !(t.fade && t.fade.far) && !world.__ffSet?.has(t.k)) farHidden.add(t.k);
     farCity.hide(farHidden);
   }
 

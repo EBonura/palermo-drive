@@ -59,7 +59,12 @@ export function defMat(key, w, h, texM, paint, opts = {}) {
 let LATER = false, distant = null;
 // Keep opaque artwork outside the player's neighbourhood unallocated until
 // approached or drawn. Cutouts still need their maps for the shadow pass.
-const dormant = new Map();
+const dormant = new Map(), firstViews = new WeakMap();
+// A streamed tile can expose a whole street in one frame. Give each wall in
+// the incoming view its own slice before attaching the tile to the scene.
+export function prepareLandmarkView(texture) {
+  firstViews.get(texture)?.();
+}
 // Expensive painters yield so they can span several streaming slices.
 // Never force one of those to run in a single frame on a camera turn.
 const generatorPrototype = Object.getPrototypeOf(function* () {});
@@ -135,6 +140,7 @@ function getMat(key, geometry) {
       freeCanvas(t, repaint);
       t.needsUpdate = true;
       UNPAINTED.delete(key);
+      firstViews.delete(t);
       maps.painted(key);
     }
     if (LATER) {
@@ -142,6 +148,7 @@ function getMat(key, geometry) {
       UNPAINTED.set(key, () => { while (!job.next().done) {} });
       if (distant && !d.opts.alphaTest && !d.opts.transparent && Object.getPrototypeOf(d.paint) !== generatorPrototype) {
         dormant.set(key, { site: distant, job });
+        firstViews.set(t, UNPAINTED.get(key));
       } else JOBS.push(job);
     } else {
       const job = firstPaint();
