@@ -2576,7 +2576,11 @@ function auditTree(tk, model, x, z, s, stack) {
 // generate() is a generator: it yields now and then so the caller can spread the work over frames (BUD.over()).
 // S describes the tile: ctx, data layers (roads, curbs, asphalt, paving, sand, areas, P = OSM furniture), idx (building index), densities.
 function* generate(S, BUD) {
-  const { raisedMask, CURB } = S.ctx;
+  const { raisedMask: worldRaised, CURB } = S.ctx;
+  // All procedural decisions must use the owning tile's surfaces. Near
+  // seams even a bench at the end of a cafe row can sample an unloaded
+  // neighbour, shift the random stream and change later collisions.
+  const raisedMask = (x, z) => S.inBounds(x, z) && worldRaised(x, z);
   const P = S.P;
   S.fences = (yield* placeWallsIter(S.fenceIn, S.fenceCtx, undefined, BUD.over, S.tk)) || [];   // (placed here and not in tileSource: a tile's walls took 170 ms at a 4x CPU slowdown, and the fences of the tile may have made them already)
   S.fences = openGates(S.fences, S.tk);
@@ -4154,12 +4158,16 @@ function* generate(S, BUD) {
     stats.scooters_proc = n;
     // Apetaxi at the cathedral, Quattro Canti and Teatro Massimo piazze
     const spots = [[38.11572, 13.36126], [38.1146, 13.3558], [38.1199, 13.3573], [38.1151, 13.3622]].map(s => proj(s[0], s[1]));
+    // The 40 m search can cross a tile seam at Quattro Canti. Sampling a
+    // neighbour's kerb depends on when it streamed in, which changes both
+    // the taxi slots and every subsequent draw from the tile's random seed.
+    const taxiGround = (x, z) => inBounds(x, z) && (paving(x, z) || raisedMask(x, z));
     let a = 0;
     for (const [sx, sz] of spots) if (inBounds(sx, sz)) for (let t = 0; t < 900 && a < 14; t++) {   // each one stands along a front, 2.3 to 3.2 m off the wall and parallel to it: none out in the piazza or across the crossing
       const w = nearWall(sx + R(-40, 40), sz + R(-40, 40), 7); if (!w) continue;
       const off = R(2.3, 3.2), x = w.px + w.nx * off, z = w.pz + w.nz * off, flip = rand() < 0.5 ? 1 : -1;
-      if (inB(x, z) || !(paving(x, z) || raisedMask(x, z)) || occHit(x, z, 2.4) || wallWithin(x, z, 2) || treeCleared(x, z) || hyp2(x - sx, z - sz) < 14) continue;
-      let clear = true; for (const u of [-1.6, 1.6]) { const ex = x - w.nz * u, ez = z + w.nx * u; if (inB(ex, ez) || wallWithin(ex, ez, 1.2) || !(paving(ex, ez) || raisedMask(ex, ez))) clear = false; }   // both ends of it too
+      if (inB(x, z) || !taxiGround(x, z) || occHit(x, z, 2.4) || wallWithin(x, z, 2) || treeCleared(x, z) || hyp2(x - sx, z - sz) < 14) continue;
+      let clear = true; for (const u of [-1.6, 1.6]) { const ex = x - w.nz * u, ez = z + w.nx * u; if (inB(ex, ez) || wallWithin(ex, ez, 1.2) || !taxiGround(ex, ez)) clear = false; }   // both ends of it too
       if (!clear) continue;
       const taxi = rand() < 0.65, hu = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
       put(taxi ? 'apetaxi' : 'ape', x, gy(x, z), z, Math.atan2(-w.nz * flip, w.nx * flip) + R(-0.06, 0.06), 1, C(pickBy(taxi ? APETAXI_COLS : APE_COLS, hu)).multiplyScalar(0.95 + (hu * 7 % 1) * 0.08)); occAdd(x, z, 2); a++;
@@ -4856,10 +4864,7 @@ function* generate(S, BUD) {
     const free = (x, z) => !inB(x, z) && !occHit(x, z, 0.55);
     // a pile or dump must leave the carriageway passable: on a pavement, or at least 3 m of street across from it
     const passable = (x, z, nx, nz) => raisedMask(x, z) || paving(x, z) || march(x, z, nx, nz, 5, (a, b) => !inB(a, b)) >= 3.1;
-    // A displaced bag can fall just across a tile seam. The live raised
-    // mask there depends on when the neighbour finished streaming. Keep
-    // the litter RNG on this tile's own road and pavement data.
-    const lane = (x, z) => road(x, z) || (inBounds(x, z) && raisedMask(x, z)) || paving(x, z);
+    const lane = (x, z) => road(x, z) || raisedMask(x, z) || paving(x, z);
     const wallSpot = (A, nx, nz, s, L, dx, dz, off) => { const x = A[0] + dx * s / L + nx * off, z = A[1] + dz * s / L + nz * off; return [x, z]; };
     // piles beside the real and procedural cassonetti
     for (const [x, z, nx, nz, tx, tz, over] of binSites) {

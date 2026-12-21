@@ -14,7 +14,9 @@ const [path='dist-stg',count='2',x,z]=process.argv.slice(2);
 const modes=process.env.PD_REPLAY_MODES==='1'?['','localmasks','workers=off']:[''];
 const runs=Number(count);
 assert.ok(Number.isInteger(runs) && runs>=2);
-const points=x===undefined?[[-143.661,760.519],[908.579,406.845]]:[[Number(x),Number(z)]];
+// Both museums and the two Kalsa blocks. The Santa Cecilia tile also
+// owns the Quattro Canti taxi search, which spans two tile boundaries.
+const points=x===undefined?[[-143.661,760.519],[908.579,406.845],[606,-195],[369,170]]:[[Number(x),Number(z)]];
 assert.ok(points.flat().every(Number.isFinite));
 const pp=createRequire(resolve('tools/build/package.json'))('puppeteer-core');
 
@@ -46,6 +48,9 @@ async function sample(browser,port,x,z,mode=''){
       const slots=[],fixed=[],order=[];
       for(const c of job.colls){
         // Parking uses the same ID as the game, regardless of a later impact.
+        if(c.slot && (c.model==='apetaxi'||c.model==='ape') &&
+          (Math.floor(c.x0/500)!==job.t.i||Math.floor(c.z0/500)!==job.t.j))
+          throw Error('Ape outside its parking tile '+c.slot);
         if(c.slot)slots.push([c.slot,c.model]);
         else fixed.push([c.model,c.x0.toFixed(3),c.z0.toFixed(3),c.rot0.toFixed(3)].join('/'));
         order.push(c.slot ? c.model+' '+c.slot : fixed.at(-1));
