@@ -105,3 +105,45 @@ test('at capacity, a held car can still return to the clock behind a higher-prio
   assert.equal(only(b),v);
   assert.equal(v.parkingHold,null);
 });
+
+test('a late join ahead of a held car coasts to alignment without jumping back or braking to a stop',()=>{
+  for(const step of [10,16,33,80]){
+    const follower=road(), t=start+5200;
+    follower.update(55,0,t,1);
+    const v=only(follower);
+    assert.equal(v.x,52);
+    assert.ok(!v.parkingHold);
+    v.parkingGap=Infinity;
+    assert.ok(follower.alignQueue(v,4500,1,t,0,peer));
+    assert.equal(v.x,52);
+    let previous=v.x;
+    for(let dt=step;dt<=2000;dt+=step){
+      follower.update(55,0,t+dt,1);
+      assert.ok(v.x>previous && v.x-previous<=step*.01001);
+      previous=v.x;
+    }
+    assert.ok(Math.abs(v.x-65)<1.4,'closed a seven metre lead, '+step+' ms steps, x='+v.x);
+    assert.ok(follower.alignQueue(v,4000,0,t+2000,0,peer));
+    for(let dt=step;dt<=1000;dt+=step){
+      follower.update(55,0,t+2000+dt,1);
+      assert.ok(v.x>previous&&v.v>=5.4,'a peer alone cannot stop a visible car');
+      previous=v.x;
+    }
+    v.parkingGap=.12;
+    follower.update(55,0,t+3000+step,1);
+    assert.ok(v.x<=previous+.121,'local obstruction wins over the hint');
+  }
+});
+
+test('a free timetable ignores minor jitter, a faster peer and remote pressure at a red light',()=>{
+  const follower=road(), t=start+5200;
+  follower.update(55,0,t,1);
+  const v=only(follower);
+  for(const sample of [5070,5700]){
+    assert.ok(!follower.alignQueue(v,sample,1,t,0,peer));
+    assert.ok(!v.parkingHold);
+  }
+  v.v=0;
+  assert.ok(!follower.alignQueue(v,4000,1,t,0,peer));
+  assert.ok(!v.parkingHold);
+});

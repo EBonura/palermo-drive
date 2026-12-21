@@ -109,3 +109,20 @@ test('a full queue shares a packet with the usual vehicle switch and roster refr
   assert.equal(sent.length, 1);
   assert.ok(sent[0].length <= MAX_FRAME);
 });
+
+test('a first correction near the outer radius is not starved by rolling traffic nearby',()=>{
+  const c=client(1, nearby(2), true);
+  const vehicles=[...c.traffic.streetVehicles.values()];
+  for (const v of vehicles.slice(17)) c.traffic.streetVehicles.delete(v.streetId);
+  for (const v of vehicles) { v.x=3; v.z=0; v.v=6; }
+  const last=vehicles[16];
+  last.x=114;
+  for(let ms=800;ms<=6400;ms+=800){
+    c.at(ms);
+    assert.equal(c.wire.due(ms),false);
+    const data=c.wire.pack(ms);
+    assert.ok(data.length<=32);
+    c.wire.sent(data,ms,false);
+  }
+  assert.ok(last.queueSent>0,'sent on an ordinary state before the next parked refresh');
+});

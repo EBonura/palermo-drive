@@ -22,7 +22,12 @@ export function queueClock(traffic,car,stats){
       const rolling=v.v>.25;
       const changed=v.queueHeld!==!!v.parkingHold || v.queueRolling!==rolling;
       if(!changed && !v.queueRequested && t-v.queueSent<(rolling?1600:6500))continue;
-      v.queueRank=(v.queueRequested?-50000:changed?-8000:0)+range-Math.min(20000,t-(v.queueSent??t));
+      // A car that has never won a spare slot must age too. Otherwise
+      // repeated updates within ~70 m can starve a new queue at 110 m
+      // forever. Only rank the same candidates in the same packet budget.
+      v.queuePendingAt??=t;
+      const wait=Math.min(24000,4*Math.max(0,t-v.queuePendingAt));
+      v.queueRank=(v.queueRequested?-50000:changed?-8000:0)+range-wait;
       pending.push(v);
     }
     pending.sort(order);
@@ -42,7 +47,7 @@ export function queueClock(traffic,car,stats){
     const v=traffic.streetVehicles.get(id);
     if(v){
       v.queueSent=t; v.queueHeld=!!v.parkingHold; v.queueRolling=v.v>.25;
-      v.queueRequested=false;
+      v.queueRequested=false;v.queuePendingAt=undefined;
       if(v.parkingHold)v.parkingHold.sharedUntil=streetNow()+7000;
     }
     stats.queueTx++;

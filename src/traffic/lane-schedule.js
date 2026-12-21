@@ -311,15 +311,13 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       place(v,p,scratch,sample,v.parkingHold.speed,0,now);
       return true;
     }
-    // Don't manufacture a new jam behind a delayed vehicle that is
-    // already past a blockage or interrupt a car stopped for a local hazard.
-    if(!v.parkingHold)return false;
-    if(!rate && delta<0){
-      // The leader is stopped behind us. Do not back up into our own
-      // queue. Discard any earlier acceleration hint instead.
-      v.parkingHold.until=0;
-      v.parkingHold.sharedUntil=now+7000;
-      return false;
+    // A late join can put the follower on the free timetable while
+    // the leader still has a physical queue. In sight, a rolling car
+    // can close that gap by easing off. Never reverse, stop solely on
+    // a hint or speed up a car waiting for a local signal.
+    if(!v.parkingHold){
+      if(delta>=-175 || !(v.v>0))return false;
+      v.parkingHold={since:now,speed:v.v};
     }
     const h=v.parkingHold;
     h.sharedUntil=now+7000;
@@ -369,7 +367,9 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
         // A visible departure only catches up by driving. A red light,
         // parked car, player or pedestrian always wins over the hint.
         const error=state.anchor+((now-state.at)*state.rate)-v.sampleTime;
-        const desired=speed*Math.max(.72,state.rate+error*.0015);
+        // If the other car has already stopped behind us, ease off
+        // for the short hint window while keeping the lane moving.
+        const desired=speed*Math.max(.55,state.rate+error*.0015);
         target=Math.min(speed*1.22,Math.max(0,desired,state.speed-9*dt));
       }
       const advance=dt*Math.min(target,state.speed+4*dt);
@@ -497,7 +497,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
         const h=v.parkingHold;
         if(h && v.path===c.p){
           h.debt=c.t-v.sampleTime;
-          if(!c.held && v.parkingGap===Infinity && Math.abs(h.debt)<12 && v.v>=c.pose.v*.97) {
+          if(!(h.until>now) && !c.held && v.parkingGap===Infinity && Math.abs(h.debt)<12 && v.v>=c.pose.v*.97) {
             v.parkingHold=null;v.lag=Math.max(0,h.debt);v.pace=1;
           }
         }
