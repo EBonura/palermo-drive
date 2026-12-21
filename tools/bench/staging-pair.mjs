@@ -16,7 +16,7 @@ const version=await (await fetch(host+'/version.json')).json();
 assert.match(version.name,/\.stg-/);
 console.log(JSON.stringify(version));
 const status=async()=> (await fetch('https://relay-stg.palermo-drive.it/status',{headers:{Origin:host}})).json();
-const errors=[];
+const errors=new Map();
 async function client(browser, i, x,z,th){
   const ctx=await browser.createBrowserContext();
   const page=await ctx.newPage();
@@ -27,7 +27,13 @@ async function client(browser, i, x,z,th){
     if(url.origin===host || ['data:','blob:'].includes(url.protocol)) void r.continue();
     else void r.abort();
   });
-  page.on('pageerror',e=>errors.push(e.message.slice(0,160)));
+  // Keep the first useful frames without logging the same exception on
+  // every animation tick. A running browser clock can mask a frozen game.
+  page.on('pageerror',e=>{
+    const trace=(e.stack || e.message).split('\n').slice(0,6).join('\n');
+    const key=[x,z,i?'touch':'desktop',trace].join(' ');
+    errors.set(key,(errors.get(key) || 0)+1);
+  });
   await page.evaluateOnNewDocument((relay,name)=>{
     Object.defineProperty(navigator,'doNotTrack',{get:()=>'1'});
     // Reject any socket other than the staging relay before connection.
@@ -90,9 +96,13 @@ async function trace([x,z,duration]){
     const time=d.streetTime()*1000;
     if(time===frames.at(-1)?.time)continue;
     const v={},p={};
-    for(const car of game.traffic.vehicles)
-      if(car.street&&!car.dead&&!car.fly &&Math.hypot(car.x-x,car.z-z)<150)
-        v[car.streetId]=[car.x,car.z,car.name,car.path?.id,Math.round(car.sampleTime),!!car.parkingHold];
+    for(const car of game.traffic.vehicles){
+      if(!car.street || car.dead || car.fly)continue;
+      if(!Number.isFinite(car.x) || !Number.isFinite(car.z) || !Number.isFinite(car.v))
+        throw Error('Invalid shared vehicle '+car.streetId+' '+car.name+' at '+car.x+','+car.z+' speed '+car.v);
+      if(Math.hypot(car.x-x,car.z-z)<150)
+        v[car.streetId]=[car.x,car.z,car.name,car.path?.id,Math.round(car.sampleTime),!!car.parkingHold,car.v];
+    }
     for(let i=0;i<d.N.n;i++)
       if(d.streetIds[i]&&d.ST[i]<4&&Math.hypot(d.X[i]-x,d.Z[i]-z)<85)
         p[d.streetIds[i]]=[d.X[i],d.Z[i],d.VAR[i]];
@@ -186,5 +196,5 @@ try{
     if(site!==sites.at(-1)[0]) await sleep(1500);
   }
 }finally{await browser.close()}
-assert.deepEqual(errors,[]);
+assert.deepEqual([...errors],[]);
 assert.deepEqual(failures,[]);

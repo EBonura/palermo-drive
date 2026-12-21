@@ -229,3 +229,44 @@ test('Vicolo di Blasi and Via Lungarini merge in timetable order on both clients
     assert.equal(junctionGap(turning,following,-10.45,3.91),Infinity);
   }
 });
+
+test('Salita Partanna yields before a left turn across the oncoming lane at a lap seam',()=>{
+  const incoming={a:192,b:191,dx:-.573,dz:-.82,len:41.64};
+  const opposite={a:190,b:191,dx:.571,dz:.821,len:25.2};
+  const car={...vehicle(),streetId:1291656510,route:[incoming],laneDx:-.61,laneDz:-.79,
+    t:35.27,v:6,departureMs:-29858,sampleTime:27388,ty:{L:4.32,W:1.84},
+    path:{legs:[{e:incoming,start:21510,ms:6940}],next:{legs:[{e:{a:191,b:219,dx:-.863,dz:.504}}]}}};
+  const through={...vehicle(),streetId:963407559,route:[opposite],laneDx:.57,laneDz:.82,
+    t:15.65,v:7.32,departureMs:-68213,sampleTime:65689,ty:{L:3.2,W:1.4},
+    path:{legs:[{e:opposite,start:63080,ms:4200},{e:{a:191,b:192,dx:.573,dz:.82},start:67280,ms:6940}]}};
+  assert.equal(crossingOwner(car,through),through);
+  assert.equal(junctionGap(through,car,11.34,11.43),Infinity);
+  const stop=junctionGap(car,through,-11.34,-11.43);
+  assert.ok(stop>2 && stop<2.5);
+  car.t+=stop;
+  assert.ok(junctionGap(car,through,-10,-10)<1e-6);
+  through.route[0]=through.path.legs[1].e;
+  assert.equal(junctionGap(car,through,-4,-4),Infinity);
+});
+
+test('Piazza Marina keeps the same stop line while the winning scooter waits to restart',()=>{
+  const approach={a:301,b:285,dx:.614,dz:-.789,len:2.28};
+  const turn={a:285,b:192,dx:.591,dz:-.806,len:3.72};
+  const straight={a:191,b:192,dx:.574,dz:.819,len:41.64};
+  const panda={streetId:3755914808,ty:{L:3.65,W:1.64},v:3.61,t:.786,
+    departureMs:-26978,sampleTime:30851,route:[approach],laneDx:.61444,laneDz:-.78897,
+    path:{legs:[{e:approach,start:30720,ms:380},{e:turn,start:31100,ms:620}]}};
+  const owner={streetId:324692150,ty:{L:1.86,W:.72},parkingHold:{},t:39.75,
+    departureMs:-71066,sampleTime:73904,route:[straight],laneDx:.57395,laneDz:.81889,
+    path:{legs:[{e:straight,start:67280,ms:6940}]}};
+  assert.equal(crossingOwner(panda,owner),owner);
+  for(const speed of [0,.03,.3,.4,1.2]){
+    owner.v=speed;
+    const stop=junctionGap(panda,owner,.73947,-5.03762);
+    assert.ok(stop>.8 && stop<.9);
+    assert.equal(junctionGap(owner,panda,-.73947,5.03762),Infinity);
+  }
+  owner.v=0;
+  owner.driverOut=true;
+  assert.equal(junctionGap(panda,owner,.73947,-5.03762),Infinity);
+});

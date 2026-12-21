@@ -97,7 +97,7 @@ function approachIndex(legs,t){
 // Preserve through traffic for a short headway before a sharp turn cuts
 // across it. A car braking behind a scooter must not change the winner.
 function reservation(v,i,merge){
-  const l=v.path.legs[i],e=l.e,next=v.path.legs[i+1]?.e;
+  const l=v.path.legs[i],e=l.e,next=v.path.legs[i+1]?.e || v.path.next?.legs[0].e;
   const turn=!merge && next && e.dx*next.dx+e.dz*next.dz<.5;
   return v.departureMs+l.start+l.ms+(l.stop?7000:0)+(turn?1600:0);
 }
@@ -135,7 +135,26 @@ export function crossingOwner(v,o){
 export function junctionGap(v,o,dx,dz) {
   const vx=v.laneDx, vz=v.laneDz, ox=o.laneDx, oz=o.laneDz;
   const cross=vx*oz-vz*ox;
-  if (Math.abs(cross)<.65 || !!v.route[0].br!==!!o.route[0].br) return Infinity;
+  const e=v.route[0],road=o.route[0];
+  if (!!e.br!==!!road.br) return Infinity;
+  if (Math.abs(cross)<.65) {
+    // A left turn across oncoming traffic can remain almost parallel
+    // until both noses are inside the junction. Hold on the straight
+    // part of the approach, before the tangent rotates into their lane.
+    if(e.b===road.b && e.a!==road.a && vx*ox+vz*oz<-.7 &&
+       v.path?.legs?.length && o.path?.legs?.length && !o.driverOut && !o.dwell){
+      const i=approachIndex(v.path.legs,v.sampleTime);
+      const turn=v.path.legs[i+1]?.e || v.path.next?.legs[0].e;
+      if(turn && e.dx*turn.dz-e.dz*turn.dx<-.6){
+        const j=approachIndex(o.path.legs,o.sampleTime);
+        const through=o.path.legs[j+1]?.e || o.path.next?.legs[0].e;
+        const metres=e.len-v.t;
+        if(through?.b===e.a && metres>v.ty.L*.5 && crossingOwner(v,o)===o)
+          return Math.max(0,metres-v.ty.L*.5-o.ty.W*.5-1.25);
+      }
+    }
+    return Infinity;
+  }
   if (o.v<.35) {
     // A van stuck across our path has no meaningful arrival time. Sweep
     // our rectangle along the lane and find the first contact, even at
@@ -145,6 +164,17 @@ export function junctionGap(v,o,dx,dz) {
     const side=dx*vz-dz*vx;
     const dot=vx*ox+vz*oz, c=Math.abs(dot), s=Math.abs(cross);
     const l=v.ty.L*.5,w=v.ty.W*.5,L=o.ty.L*.5,W=o.ty.W*.5;
+    // A queued owner can pause just short of the crossing for another
+    // vehicle. Keep the stop line on the losing approach as it bends
+    // into the crossing, or both drivers can block each other's sweep.
+    if(o.parkingHold && !o.driverOut && !o.stranded && !o.down && !o.dwell && !road.sg){
+      const b=side/cross, other=crossingReach(o.ty,v.ty,s,c);
+      if(b>=other-.15 && b<=other+1.5){
+        const a=(dx*oz-dz*ox)/cross, space=crossingReach(v.ty,o.ty,s,c);
+        if(a>=space-.15 && a<space+4 && crossingOwner(v,o)===o)
+          return Math.max(0,a-space-turnRoom(o,b));
+      }
+    }
     if (Math.abs(side)>=w+c*W+s*L+.04) return Infinity;
     let enter=ahead-l-c*L-s*W, leave=ahead+l+c*L+s*W;
     // Intersect with the two slabs normal to the other driver's axes.
