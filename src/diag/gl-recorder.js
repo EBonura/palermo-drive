@@ -11,7 +11,8 @@ const ON = new URLSearchParams(location.search).has('glrec');
 if (ON) {
   const t0 = performance.now(), now = () => Math.round(performance.now() - t0), MB = b => Math.round(b / 104857.6) / 10;
   const RING = 400, ring = [], slow = [], big = [], lost = [], timeline = [], T = { tex: 0, texN: 0, buf: 0, bufN: 0, rb: 0, rbN: 0, up: 0, shaders: 0, programs: 0, compileMs: 0, linkMs: 0, ops: 0, gen: 0 }, peak = { tex: 0, buf: 0, rb: 0, all: 0 };
-  const texOf = new WeakMap(), bufOf = new WeakMap(), rbOf = new WeakMap(), boundTex = new Map(), boundBuf = new Map(); let boundRb = null, unit = 0, firstCanvas = null;
+  let texOf = new WeakMap(), bufOf = new WeakMap(), rbOf = new WeakMap();
+  const boundTex = new Map(), boundBuf = new Map(); let boundRb = null, unit = 0, firstCanvas = null;
   const note = (name, bytes, info, dt) => {
     T.ops++; ring.push([now(), name, bytes, info, Math.round(dt * 10) / 10]); if (ring.length > RING) ring.shift();
     if (bytes >= 1048576 && name !== 'bufferSubData' && name !== 'texSubImage2D') { big.push([now(), name, bytes, info]); big.sort((a, b) => b[2] - a[2]); big.length = Math.min(big.length, 25); }   // the 25 largest single allocations
@@ -36,12 +37,25 @@ if (ON) {
     wrap(P, 'bindTexture', f => function (t, x) { boundTex.set(unit + ':' + t, x); return f.call(this, t, x); });
     wrap(P, 'bindBuffer', f => function (t, x) { boundBuf.set(t, x); return f.call(this, t, x); });
     wrap(P, 'bindRenderbuffer', f => function (t, x) { boundRb = x; return f.call(this, t, x); });
-    wrap(P, 'createTexture', f => function () { T.texN++; return f.call(this); });
-    wrap(P, 'deleteTexture', f => function (x) { const a = x && texOf.get(x); if (a) { T.tex -= a.bytes; texOf.delete(x); } if (x) T.texN--; return f.call(this, x); });
-    wrap(P, 'createBuffer', f => function () { T.bufN++; return f.call(this); });
-    wrap(P, 'deleteBuffer', f => function (x) { const b = x && bufOf.get(x); if (b) { T.buf -= b; bufOf.delete(x); } if (x) T.bufN--; return f.call(this, x); });
-    wrap(P, 'createRenderbuffer', f => function () { T.rbN++; return f.call(this); });
-    wrap(P, 'deleteRenderbuffer', f => function (x) { const b = x && rbOf.get(x); if (b) { T.rb -= b; rbOf.delete(x); } if (x) T.rbN--; return f.call(this, x); });
+    for (const [type, key, records] of [
+      ['Texture', 'tex', () => texOf],
+      ['Buffer', 'buf', () => bufOf],
+      ['Renderbuffer', 'rb', () => rbOf],
+    ]) {
+      wrap(P, 'create' + type, f => function () {
+        const x = f.call(this);
+        if (x) { records().set(x, 0); T[key + 'N']++; }
+        return x;
+      });
+      wrap(P, 'delete' + type, f => function (x) {
+        const map = records(), entry = map.get(x);
+        if (map.delete(x)) {
+          T[key] -= entry.bytes ?? entry;
+          T[key + 'N']--;
+        }
+        return f.call(this, x);
+      });
+    }
     wrap(P, 'texImage2D', f => function (target, level, internal) {
       const A = arguments, long = A.length >= 9, [w, h] = long ? [A[3], A[4]] : dims(A[5]), bytes = w * h * bpp(internal), [r, dt] = timed(f, this, A);
       setLevel(this, target, level, bytes); T.up += bytes; note('texImage2D', bytes, `${w}x${h} ${fmt(internal)} level ${level}${long && A[8] == null ? ' empty' : ''}`, dt); return r;
@@ -87,6 +101,10 @@ if (ON) {
     firstCanvas = canvas;
     canvas.addEventListener('webglcontextlost', () => {
       lost.push({ t: now(), hidden: document.hidden, texMB: MB(T.tex), bufMB: MB(T.buf), rbMB: MB(T.rb), upMB: MB(T.up), texN: T.texN, bufN: T.bufN, shaders: T.shaders, programs: T.programs, ops: T.ops, canvas: [canvas.width, canvas.height], last: ring.slice(-80) });
+      // Disposing tiles can still delete handles from the lost context.
+      // Never subtract those old allocations from the new context.
+      texOf = new WeakMap(); bufOf = new WeakMap(); rbOf = new WeakMap();
+      boundTex.clear(); boundBuf.clear(); boundRb = null; unit = 0;
       T.tex = T.buf = T.rb = 0; T.texN = T.bufN = T.rbN = 0; T.gen++;   // what the GPU held is gone with it: the count starts again
     });
     canvas.addEventListener('webglcontextrestored', () => { if (lost.length) lost[lost.length - 1].back = now(); });
