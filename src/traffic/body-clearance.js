@@ -1,4 +1,4 @@
-import { crossingReach, turnRoom } from './priority.js';
+import { crossingOwner, crossingReach, turnRoom } from './priority.js';
 
 // Four separating axes of two oriented vehicle bodies. Return how much the
 // follower must give up *along its lane* to clear contact, never a side shove.
@@ -70,9 +70,16 @@ export function entryClearance(probe,cars,height,switching=false){
       if(s>=.65){
         const a=(dx*bz-dz*bx)/cross,b=(dx*az-dz*ax)/cross;
         const c=Math.abs(ax*bx+az*bz);
-        // Include the incumbent’s travel until the next 10 Hz check.
-        if(a>=0 && Math.abs(b)<crossingReach(o.ty,probe.ty,s,c)+Math.min(1,(o.v||0)*.1))
-          d=Math.max(d,crossingReach(probe.ty,o.ty,s,c)-a+(o.route?.[0]?turnRoom(o):0));
+        // An incumbent waiting for the next car can be outside its
+        // physical sweep. Honour its slot even when it is crawling.
+        if(a>=0){
+          const reserved=b>=0 && crossingOwner(probe,o)===o;
+          if(reserved || Math.abs(b)<crossingReach(o.ty,probe.ty,s,c)+Math.min(1,(o.v||0)*.1)){
+            const room=o.route?.[0]?turnRoom(o,b):0;
+            // Stay on the waiting side of junctionGap’s 15 cm tolerance.
+            d=Math.max(d,crossingReach(probe.ty,o.ty,s,c)-a+room+(reserved ? .15 : 0));
+          }
+        }
       }
     }
     if(d>back && Math.abs(height(probe)-height(o))<2.5)back=d;

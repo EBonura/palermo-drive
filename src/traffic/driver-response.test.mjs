@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { playerClearance, stoppedDriver, yieldContact } from './driver-response.js';
 import { laneSchedule, mix } from './lane-schedule.js';
 import { parkingAvoidance } from './parking-avoidance.js';
-import { junctionGap } from './priority.js';
+import { crossingOwner, junctionGap } from './priority.js';
 import { FOOT } from '../player/player-footprint.js';
 
 const ty={L:4,W:1.8};
@@ -167,4 +167,65 @@ test('a scooter yields before the Vespa bends around the Piazza Marina corner',(
   assert.equal(junctionGap(vespa,scooter,-dx,-dz),Infinity);
   legs.pop();
   assert.ok(junctionGap(scooter,vespa,dx,dz)>2.5);
+});
+
+test('Marina through traffic owns the crossing before the Panda turns, including a restart',()=>{
+  // Piazza Marina at (588.5, -241.3). One client loaded 744 ms earlier.
+  // The approaches share a node despite different numbers of short edges.
+  const leg=(a,b,dx,dz,start,ms)=>({e:{a,b,dx,dz},start,ms});
+  const through=[leg(190,140,-.573,-.82,32470,13580),leg(140,142,-.49,-.87,46050,5170)];
+  const bend=[leg(137,138,-.887,.46,50750,540),leg(138,139,-.887,.46,51290,380),
+    leg(139,140,-.887,.46,51670,510),leg(140,190,.573,.82,52180,10900)];
+  const punto={...vehicle(),streetId:2177645704,ty:{L:4.06,W:1.69},path:{legs:through},
+    sampleTime:45408,departureMs:-45308,route:[through[0].e],laneDx:-.56,laneDz:-.83};
+  const panda={...vehicle(),streetId:960829223,ty:{L:3.65,W:1.64},path:{legs:bend},
+    sampleTime:51063,departureMs:-50963,route:[bend[0].e],laneDx:-.89,laneDz:.46};
+  for(const speed of [.81,4,6,8]){
+    punto.v=speed;panda.v=7.54;
+    assert.equal(crossingOwner(punto,panda),punto);
+    assert.equal(crossingOwner(panda,punto),punto);
+    assert.equal(junctionGap(punto,panda,3.26,-6.35),Infinity);
+    assert.ok(junctionGap(panda,punto,-3.26,6.35)<3.5);
+  }
+  // The following scooter is booked 104 ms after the Panda, inside
+  // the turn clearance window. A later arrival must let the turn finish.
+  punto.departureMs+=579;
+  assert.equal(crossingOwner(panda,punto),punto);
+  punto.departureMs+=2100;
+  assert.equal(crossingOwner(panda,punto),panda);
+  // A reservation cannot dismiss a stationary body across the road.
+  punto.v=0;
+  assert.equal(junctionGap(panda,punto,-1.78,.92),0);
+});
+
+test('a scheduled tie is settled by departure id across graph renumbering',()=>{
+  for(const node of [0,32,91451]){
+    function driver(id,from,t){
+      return {streetId:id,departureMs:1000,sampleTime:t,
+        path:{legs:[{start:0,ms:1800,e:{a:from,b:node}}]}};
+    }
+    const a=driver(51,1,300),b=driver(32,2,600),other=driver(40,3,400);
+    assert.equal(crossingOwner(a,b),b);
+    assert.equal(crossingOwner(b,a),b);
+    assert.equal(crossingOwner(a,other),other);
+    assert.equal(crossingOwner(other,b),b);
+    b.path.legs[0].e.b++;
+    assert.equal(crossingOwner(a,b),undefined);
+  }
+});
+
+test('Vicolo di Blasi and Via Lungarini merge in timetable order on both clients',()=>{
+  function leg(a,b,start,ms,dx,dz){return {e:{a,b,dx,dz},start,ms};}
+  const alley=[leg(287,286,700,18320,-.485,-.875),leg(286,299,19020,270,.84,-.54)];
+  const road=[leg(298,227,18110,2970,.77,-.63),leg(227,286,21080,1250,.82,-.57),leg(286,299,22330,270,.84,-.54)];
+  const turning={...vehicle(),streetId:4183023893,path:{legs:alley},departureMs:-18221,
+    laneDx:-.4,laneDz:-.9165,v:4.4,route:[alley[0].e]};
+  const following={...vehicle(),streetId:2353332138,path:{legs:road},departureMs:-20841,
+    laneDx:.79,laneDz:-.613,v:7.49,route:[road[0].e]};
+  for(const age of [100,767]){
+    turning.sampleTime=18221+age;following.sampleTime=20841+age;
+    assert.equal(crossingOwner(turning,following),turning);
+    assert.equal(crossingOwner(following,turning),turning);
+    assert.equal(junctionGap(turning,following,-10.45,3.91),Infinity);
+  }
 });

@@ -73,11 +73,7 @@ export function turnRoom(v,b=0) {
   // driver's tangent changes. Look through short edges of this fragment.
   if(v.ty.L<=2 && b>0 && v.path?.legs && e.len-v.t<b+4){
     const legs=v.path.legs;
-    let i=0,hi=legs.length-1;
-    while(i<hi){
-      const m=(i+hi+1)>>>1;
-      if(legs[m].start>v.sampleTime)hi=m-1;else i=m;
-    }
+    let i=approachIndex(legs,v.sampleTime);
     for(let d=e.len-v.t;d<b+4 && ++i<legs.length;){
       const next=legs[i].e;
       if(next.dx*v.laneDx+next.dz*v.laneDz<.3)return 1.6;
@@ -86,6 +82,52 @@ export function turnRoom(v,b=0) {
   }
   const turn=Math.abs(e.dx*v.laneDz-e.dz*v.laneDx);
   return turn>.04 ? Math.min(.9,turn*5) : 0;
+}
+
+function approachIndex(legs,t){
+  let i=0,hi=legs.length-1;
+  while(i<hi){
+    const m=(i+hi+1)>>>1;
+    if(legs[m].start>t)hi=m-1;else i=m;
+  }
+  return i;
+}
+
+// At the same map node every approach has one immutable priority key.
+// Preserve through traffic for a short headway before a sharp turn cuts
+// across it. A car braking behind a scooter must not change the winner.
+function reservation(v,i,merge){
+  const l=v.path.legs[i],e=l.e,next=v.path.legs[i+1]?.e;
+  const turn=!merge && next && e.dx*next.dx+e.dz*next.dz<.5;
+  return v.departureMs+l.start+l.ms+(l.stop?7000:0)+(turn?1600:0);
+}
+
+// Graph indices are local to each client. Use them only for equality.
+// The short search also covers the tiny edges inside a single junction.
+export function crossingOwner(v,o){
+  if(!Number.isFinite(v.departureMs) || !Number.isFinite(o.departureMs) ||
+     !v.path?.legs?.length || !o.path?.legs?.length)return;
+  const left=v.path.legs,right=o.path.legs;
+  const a=approachIndex(left,v.sampleTime),b=approachIndex(right,o.sampleTime);
+  let best=Infinity,owner;
+  for(let i=a;i<left.length && i<a+8;i++){
+    const l=left[i];
+    if(l.start+l.ms>v.sampleTime+2600)break;
+    for(let j=b;j<right.length && j<b+8;j++){
+      const r=right[j];
+      if(r.start+r.ms>o.sampleTime+2600)break;
+      if(l.e.b!==r.e.b || l.e.a===r.e.a || l.e.b===undefined)continue;
+      // Two routes entering the same outbound lane form a queue. A
+      // turning car already at its mouth cannot let the follower pass.
+      const out=left[i+1]?.e.b,merge=out!==undefined && out===right[j+1]?.e.b;
+      const x=reservation(v,i,merge),y=reservation(o,j,merge),key=Math.max(x,y);
+      const first=x<y || (x===y && v.streetId<o.streetId) ? v : o;
+      if(key<best || (key===best && first.streetId<owner.streetId)){
+        best=key;owner=first;
+      }
+    }
+  }
+  return owner;
 }
 
 // Distance to the edge of the crossing, or Infinity when our windows do
@@ -137,6 +179,11 @@ export function junctionGap(v,o,dx,dz) {
   // far through must not release its brakes as the other turns.
   if (a<space-.15 && (b>=other-.15 || a-space<b-other ||
       (a-space===b-other && v.streetId<o.streetId))) return Infinity;
+  if(b>=other-.15){
+    const owner=crossingOwner(v,o);
+    if(owner===v)return Infinity;
+    if(owner===o)return Math.max(0,a-space-turnRoom(o,b));
+  }
   const speed=Math.max(v.v,1);
   if ((b+other)/o.v < (a-space)/speed || (b-other)/o.v > (a+space)/speed) return Infinity;
   // Use the same commitment line on both sides. Otherwise two cars

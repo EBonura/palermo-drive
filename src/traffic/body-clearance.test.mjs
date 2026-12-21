@@ -179,3 +179,21 @@ test('a hatchback streaming in opposite a turning Punto leaves its full arc clea
   }
   assert.ok(oldOverlap);
 });
+
+test('Via del Pappagallo streamed scooter honours the queued microcar’s merge slot',()=>{
+  const entry={a:284,b:285,dx:-.482,dz:-.876},road={a:301,b:285,dx:.613941,dz:-.789352};
+  const exit={e:{a:285,b:192,dx:.591,dz:-.807},start:59530,ms:620};
+  const scooter={...vehicle(4055979607,673.41377,-115.43675,-2.94896,1.98,.76),
+    streetId:4055979607,departureMs:-60702,sampleTime:59282,
+    path:{legs:[{start:58220,ms:1310,e:entry},exit]}};
+  const micro={...vehicle(3934851970,670.27399,-115.14547,2.44535,3.35,1.58),
+    street:true,streetId:3934851970,departureMs:-30722,sampleTime:28447,
+    path:{legs:[{start:28380,ms:380,e:road},{...exit,start:28760}]},
+    route:[road],laneDx:.64134,laneDz:-.76725};
+  assert.equal(clearance(scooter,micro),0);
+  for(const speed of [0,.5,1]){
+    micro.v=speed;
+    assert.ok(entryClearance(scooter,[micro],()=>0)>0);
+    assert.equal(entryClearance({...scooter,departureMs:-61702},[micro],()=>0),0);
+  }
+});
