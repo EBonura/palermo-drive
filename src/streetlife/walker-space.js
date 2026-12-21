@@ -89,3 +89,30 @@ export function walkerWatched(x,z,local,viewers,radius){
   }
   return false;
 }
+
+// Clip the scheduled leg against stopped players on the same quantised
+// footprint as traffic. Joining halfway through a walk must give the same
+// bumper and waiting point as witnessing the approach. Never change the
+// timetable, so driving away releases everybody on the next sample.
+export function waitAtCar(pose,path,cars,count){
+  if(path.exitAt!==undefined || !pose.distance)return;
+  let stop=pose.distance;
+  for(let i=0;i<count;i++){
+    const p=cars[i], x=path.x-p.x, z=path.z-p.z;
+    const reach=stop+p.l+p.w+1;
+    if(Math.abs(x)>reach || Math.abs(z)>reach)continue;
+    const side=x*p.dz-z*p.dx, along=x*p.dx+z*p.dz;
+    const a=path.dx*p.dz-path.dz*p.dx, b=path.dx*p.dx+path.dz*p.dz;
+    const hw=p.w+.4, hl=p.l+.4;
+    // A vehicle that pulls up on the origin leaves no safe waiting
+    // point on this leg. Keep the physical contact solver in charge.
+    if(Math.abs(side)<=hw && Math.abs(along)<=hl)continue;
+    const ax=Math.abs(a)<1e-8 ? 1e-8 : a, az=Math.abs(b)<1e-8 ? 1e-8 : b;
+    const x0=(-hw-side)/ax, x1=(hw-side)/ax, z0=(-hl-along)/az, z1=(hl-along)/az;
+    const near=Math.max(Math.min(x0,x1),Math.min(z0,z1));
+    if(near>=0 && near<stop && near<=Math.min(Math.max(x0,x1),Math.max(z0,z1)))stop=near;
+  }
+  if(stop===pose.distance)return;
+  pose.x=path.x+path.dx*stop; pose.z=path.z+path.dz*stop;
+  pose.distance=stop; pose.v=0;
+}

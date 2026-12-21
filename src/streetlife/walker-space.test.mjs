@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {stepAside,walkerWatched} from './walker-space.js';
+import {stepAside,walkerWatched,waitAtCar} from './walker-space.js';
 
 const free=()=>true;
 function trajectory(rate,local,peers=[],clear=free,back=false,id=1) {
@@ -85,4 +85,32 @@ test('the same walker survives a crowd change from either side of the distance b
     assert.equal(walkerWatched(a.x,z+5,a,[b],radius),false);
     assert.ok(walkerWatched(a.x,z-1,a,[],radius));
   }
+});
+
+test('a stopped Lapa at Francia blocks a late joiner at the same point as the driver sees',()=>{
+  const path={x:-3401.257965,z:-4380.28895,dx:.6882855,dz:.7254399};
+  const lapa={x:-3398.3,z:-4376.2,dx:Math.sin(-1.178),dz:Math.cos(-1.178),w:.75,l:1.5};
+  const other={...lapa,x:lapa.x+1,z:lapa.z+1};
+  function sample(distance,cars){
+    const p={x:path.x+path.dx*distance,z:path.z+path.dz*distance,distance,v:.89};
+    waitAtCar(p,path,cars,cars.length);
+    return p;
+  }
+  assert.deepEqual(sample(1,[lapa]),sample(1,[]));
+  const held=sample(6,[lapa,other]);
+  assert.ok(held.distance>3 && held.distance<5);
+  assert.equal(held.v,0);
+  assert.deepEqual(held,sample(7,[other,lapa]));
+  assert.equal(sample(7,[]).v,.89);
+});
+
+test('parallel parked vehicles outside the walking lane leave a walk untouched',()=>{
+  const car={x:1.5,z:3,dx:0,dz:1,w:.8,l:1.5};
+  const pose={x:0,z:8,distance:8,v:1};
+  const path={x:0,z:0,dx:0,dz:1};
+  waitAtCar(pose,path,[car],1);
+  assert.equal(pose.distance,8);
+  car.x=0;
+  waitAtCar(pose,path,[car],1);
+  assert.equal(pose.distance,1.1);
 });

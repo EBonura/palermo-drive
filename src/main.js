@@ -1125,7 +1125,7 @@ const sharedStreets = () => probeStreets || !!streetSession?.sharedStreets();
 const worldEnv = { sharedStreets, streetPeers: () => streetSession?.streetPeers() ?? [], streetRemotes: () => streetSession?.streetRemotes() ?? null, scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D, shout: shouts.shout, world, sea }; // world: the tile streamer, see docs/TILES.md for onTile; sea: isWater and shoreAt (the police stay off the water, src/police/police.js)
 const stadium = createStadium({ ...worldEnv, vehicle });
 const traffic = createTraffic({ ...worldEnv, garageFootprints: GARAGE_FOOTPRINTS, abandonedVehicles, getLastVehiclePose: () => lastVehiclePose });
-const pedestrians = createPedestrians({ ...worldEnv, sharedHour: () => game.time.shared ? game.time.hour : null, traffic, props: propsApi });   // props: the sunbeds and umbrellas, which the sunbathers keep off
+const pedestrians = createPedestrians({ ...worldEnv, garageFootprints: GARAGE_FOOTPRINTS, sharedHour: () => game.time.shared ? game.time.hour : null, traffic, props: propsApi });   // props: the sunbeds and umbrellas, which the sunbathers keep off
 // someone of the street who comes back for one slap of their own (src/sciarra/brawl.js)
 let sfida = null;   // made below, once the game's state exists (src/sciarra/sfida.js)
 const brawl = createBrawl({ scene, camera, car, pedestrians, groundY, shout: shouts.shout, cam: o => vehicle.camFx?.(o) });

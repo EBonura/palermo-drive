@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {nightRegular, streetId, roll, walkPath, refreshWalk, sampleWalk, rejoinWalk} from './street-walks.js';
+import {nightRegular, streetId, roll, walkPath, refreshWalk, sampleWalk, rejoinWalk, pavementWalk, onMinorRoad} from './street-walks.js';
 
 test('day, dusk and late joins agree on every overlapping anchor, including nightlife hotspots',()=>{
   for (const [day,night] of [[.75,.2],[.1,.9],[.4,.4],[0,.2],[.3,0]]){
@@ -108,4 +108,30 @@ test('the short connector to a path cannot graze an obstructed corner',()=>{
   const x=.97,z=.05,goal=rejoinWalk(path,x,z,clear);
   assert.ok(goal);
   for(let i=0;i<=100;i++)assert.ok(clear(x+(goal.x-x)*i/100,z+(goal.z-z)*i/100));
+});
+
+test('Francia road starts move onto the adjacent pavement without changing the walk on a late join',()=>{
+  const id=2058189099,x=-3405.39732,z=-4371.32169;
+  const road={a:-3406,b:-4376,c:-3401,d:-4360,w:4,g:0,line:[-3403.5,-4376,-3403.5,-4360]};
+  assert.ok(onMinorRoad(x,z,[road]));
+  assert.ok(!onMinorRoad(x,z,[{...road,line:null},{...road,g:1}]));
+  assert.ok(!onMinorRoad(-3406,z,[road]));
+  const pavement=(a,b)=>a>=-3407 && a< -3405.5 && b< -4360 ? 1 : 0;
+  const plan=who=>pavementWalk(who,x,z,pavement,62.5,1.1,3);
+  const path=plan(id);
+  assert.ok(path.pavement);
+  assert.deepEqual(path,plan(id));
+  assert.notEqual(path.x,plan(id+1).x);
+  for(let t=0;t<=path.period;t+=1/30){
+    const pose=sampleWalk(path,t,{});
+    assert.equal(pavement(pose.x,pose.z),1);
+  }
+});
+
+test('pavement admission refuses a tiny island and does not probe across a streaming boundary',()=>{
+  const clear=(x,z)=>{
+    assert.ok(x>=0 && z>=0);
+    return x<.5 && z<.5 ? 1 : 0;
+  };
+  assert.equal(pavementWalk(100,.6,.6,clear,62.5,1,0),null);
 });

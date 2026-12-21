@@ -176,3 +176,38 @@ export function rejoinWalk(path,x,z,clear){
   }
   return null;
 }
+
+// Grass, sand and local streets all have mask value 2. Only the road
+// strokes in the original mask pass qualify for a pavement start.
+export function onMinorRoad(x,z,items) {
+  for(const it of items) {
+    if(it.g!==0 || !it.line || x<it.a || x>it.c || z<it.b || z>it.d)continue;
+    const r=it.w*.5+.36, p=it.line;
+    for(let i=2;i<p.length;i+=2){
+      const a=x-p[i-2], b=z-p[i-1], dx=p[i]-p[i-2], dz=p[i+1]-p[i-1];
+      const u=Math.max(0,Math.min(1,(a*dx+b*dz)/(dx*dx+dz*dz || 1)));
+      if((a-u*dx)**2+(b-u*dz)**2<=r*r)return true;
+    }
+  }
+  return false;
+}
+
+// Reuse the same person, clothes and walking clock but start on the
+// nearest pavement, not in a queue. Only probe at admission. The tiny
+// seed offset breaks ties and avoids stacking walkers on a cell centre.
+export function pavementWalk(id,x,z,clear,block,speed,pause) {
+  const ox=Math.floor(x/block)*block,oz=Math.floor(z/block)*block;
+  const cx=Math.floor(x*CPM), cz=Math.floor(z*CPM);
+  let best=2.5**2, px,pz;
+  for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){
+    const a=(cx+i+.5)/CPM, b=(cz+j+.5)/CPM;
+    const d=(a-x)**2+(b-z)**2;
+    if(d>=best || a<ox || a>=ox+block || b<oz || b>=oz+block || clear(a,b)!==1)continue;
+    px=a;pz=b;best=d;
+  }
+  if(px===undefined)return null;
+  const plan=walkPath(id,px+.33*(roll(id,31)-.5),pz+.33*(roll(id,32)-.5),clear,block,speed,pause);
+  if(plan.travel<.9 || plan.travel*speed<2.5)return null;
+  plan.pavement=true;
+  return plan;
+}
