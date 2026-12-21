@@ -1,7 +1,7 @@
 // Opt-in passive QA against the staging site only. Two isolated clients in
 // staging's single room. No injected events, local relay or simulated peers.
 // node tools/bench/staging-pair.mjs --live-stg [--long] [--site=Marina|Francia] [--pilot|--pilot-off] [--stagger=5000] [--cpu=4] [--handoff|--ab|--ba] [--walk-trace]
-import { pilotCoverage, pilotFailures } from './pilot-metrics.mjs';
+import { absentTrips, pilotCoverage, pilotFailures } from './pilot-metrics.mjs';
 import { queueSplit, queueCoverage, queueRecovery } from './queue-split.mjs';
 import { worldHour } from '../../src/core/world-hour.js';
 import { createRequire } from 'node:module';
@@ -155,7 +155,8 @@ async function trace([x,z,duration,pilot,walks]){
         if(walks){
           const r=d.streetPaths[i];
           u.push(d.ST[i],d.RX[i],d.ACT[i],d.LEAVE[i],r?.dx,r?.dz,r?.travel,r?.speed,
-            r?.pause,r?.parkingVersion,r?.blocked||0,!!r?.returnTo,!!r?.escape);
+            r?.pause,r?.parkingVersion,r?.blocked||0,!!r?.returnTo,!!r?.escape,
+            r?.x,r?.z,r?.phase,r?.returnTo?.x,r?.returnTo?.z,r?.sideStep,d.V[i]);
         }
       }
     frames.push({v,p,time,tick,now:performance.now()});
@@ -180,6 +181,7 @@ function compare(a,b,type,x,z){
   // One normal pose has space for at most four individual clock records.
   let frames=0,unpaired=0,worst,peakOver3m=0,framesOverFour=0;
   const splitIds=new Map(),walkGaps=new Map();
+  let over15=0;
   for (const row of a){
     const i=b.findIndex(f=>f.time>=row.time);
     if(i<1) continue;
@@ -197,8 +199,16 @@ function compare(a,b,type,x,z){
       const metres=Math.hypot(l[0]+t*(r[0]-l[0])-px,l[1]+t*(r[1]-l[1])-pz);
       assert.ok(Number.isFinite(metres),'invalid pose');
       errors.push(metres);
-      if(type==='p' && walks && metres>1.5 && metres>(walkGaps.get(id)?.gap||0))
-        walkGaps.set(id,{id,gap:metres,tick:row.tick,a:row.p[id],b:t<.5?l:r});
+      if(type==='p' && walks && metres>1.5){
+        over15++;
+        let record=walkGaps.get(id);
+        if(!record){
+          record={id,gap:0,samples:0};
+          walkGaps.set(id,record);
+        }
+        record.samples++;
+        if(metres>record.gap)Object.assign(record,{gap:metres,tick:row.tick,a:row.p[id],b:t<.5?l:r});
+      }
 
       if(type==='v' && metres>3){over++;if(!splitIds.has(id))splitIds.set(id,row.time);}
       if(metres>(type==='v'?2:1.5)&&(!worst||metres>worst.metres)){
@@ -215,7 +225,7 @@ function compare(a,b,type,x,z){
   const pct=q=>Number(errors[Math.floor((errors.length-1)*q)]?.toFixed(3));
   const pressure=type==='v'?{peakOver3m,framesOverFour,uniqueOver3m:splitIds.size,
     ...queueCoverage(a,b,splitIds,worst?.id),recovery:queueRecovery(a,b,splitIds)}:undefined;
-  if(type==='p' && walks)console.log(JSON.stringify({walkGaps:[...walkGaps.values()].sort((a,b)=>b.gap-a.gap).slice(0,10),count:walkGaps.size,over15:errors.filter(v=>v>1.5).length}));
+  if(type==='p' && walks)console.log(JSON.stringify({walkGaps:[...walkGaps.values()].sort((a,b)=>b.gap-a.gap).slice(0,10),count:walkGaps.size,over15}));
   return {frames,radius,pressure,actors:seen.size,unmatched:[...missing].filter(id=>!seen.has(id)).length,
     paired:errors.length,unpaired,modelMismatch:mismatches.size,median:pct(.5),p95:pct(.95),max:pct(1),worst};
 }
@@ -344,6 +354,7 @@ try{
       if(pilot){
         const clients=[left,right],coverage=pilotCoverage(a,b,x,z);
         const issues=pilotFailures(clients,coverage,control);
+        if(handoff)console.log(JSON.stringify({site,absences:[absentTrips(a,b,x,z),absentTrips(b,a,x,z)]}));
         console.log(JSON.stringify({site,pilot:{control,stagger,clients,coverage,issues}}));
         for(const issue of issues)failures.push([site,issue]);
       }

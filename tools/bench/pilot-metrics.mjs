@@ -62,3 +62,37 @@ export function pilotFailures(clients,coverage,control=false){
   if(!coverage.exactTicks || !(coverage.near40.paired+coverage.far40to115.paired))failures.push('no common vehicle ticks');
   return failures;
 }
+
+// Count a continuous absence once even if it lasts hundreds of frames.
+// Compare the same departure at the same tick, just like pilotCoverage.
+// A tick with no counterpart provides no evidence either way.
+export function absentTrips(a,b,x,z){
+  const byTick=new Map(b.filter(f=>f.tick>0).map(f=>[f.tick,f.v]));
+  let active=new Map(), longest=null, periods=0, observations=0;
+  const trips=new Set();
+  for(const {tick,v} of a){
+    const other=byTick.get(tick);
+    if(!other)continue;
+    const next=new Map();
+    for(const [id,car] of Object.entries(v)){
+      if(other[id])continue;
+      const range=Math.hypot(car[0]-x,car[1]-z);
+      if(range>115)continue;
+      const key=id+'/'+car[3]+'/'+car[8];
+      let run=active.get(key);
+      if(!run){
+        trips.add(key);
+        periods++;
+        run={id,model:car[2],route:car[3],departure:car[8],first:tick,observations:0,nearest:range};
+      }
+      run.nearest=Math.min(range,run.nearest);
+      run.spanMs=Math.round((tick-run.first)*100/3);
+      run.observations++;
+      observations++;
+      if(!longest||run.spanMs>longest.spanMs)longest=run;
+      next.set(key,run);
+    }
+    active=next;
+  }
+  return {trips:trips.size,periods,observations,longest};
+}

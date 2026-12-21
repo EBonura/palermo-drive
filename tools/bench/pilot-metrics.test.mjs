@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {pilotCoverage,pilotFailures} from './pilot-metrics.mjs';
+import {absentTrips,pilotCoverage,pilotFailures} from './pilot-metrics.mjs';
 
 const car=(x,t=11)=>[x,0,'taxi',4535,0,false,0,null,t];
 
@@ -34,4 +34,13 @@ test('old, inactive or unapplied counters cannot pass a pilot check',()=>{
   assert.deepEqual(failures(),['authority']);
   peers[1].start.applied=10;
   assert.deepEqual(failures(),['authority','application']);
+});
+
+test('handoff diagnostics split reappearances and recycled slots, ignoring ticks without evidence',()=>{
+  const a=[1,2,3,4,5,6,7].map(tick=>({tick,v:{1:car(60-tick,tick===7?12:11),2:car(120)}}));
+  const b=[1,3,4,5,6,7].map(tick=>({tick,v:tick===5?{1:car(55)}:{}}));
+  const r=absentTrips(a,b,0,0);
+  assert.deepEqual([r.trips,r.periods,r.observations],[2,3,5]);
+  assert.deepEqual(r.longest,{id:'1',model:'taxi',route:4535,departure:11,first:1,nearest:56,spanMs:100,observations:3});
+  assert.deepEqual(absentTrips(b,a,0,0),{trips:0,periods:0,observations:0,longest:null});
 });
