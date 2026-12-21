@@ -1,0 +1,164 @@
+// Opt-in passive QA against the staging site only. Two isolated clients in
+// staging's single room. No injected events, local relay or simulated peers.
+// node tools/bench/staging-pair.mjs --live-stg
+import { createRequire } from 'node:module';
+import { setTimeout as sleep } from 'node:timers/promises';
+import assert from 'node:assert/strict';
+import { CHROME, GPU_ARGS } from '../build/browser.mjs';
+const puppeteer=createRequire(new URL('../build/package.json',import.meta.url))('puppeteer-core');
+const host='https://stg.palermo-drive.it', relay='wss://relay-stg.palermo-drive.it/r';
+const sites=[['Marina',606,-195,-1.929],['Francia',-3398.31,-4376.20,-1.178]];
+if (!process.argv.includes('--live-stg')) throw Error('Explicit --live-stg is required');
+const version=await (await fetch(host+'/version.json')).json();
+assert.match(version.name,/\.stg-/);
+console.log(JSON.stringify(version));
+const status=async()=> (await fetch('https://relay-stg.palermo-drive.it/status',{headers:{Origin:host}})).json();
+const errors=[];
+async function client(browser, i, x,z,th){
+  const ctx=await browser.createBrowserContext();
+  const page=await ctx.newPage();
+  await page.setViewport(i?{width:844,height:390,isMobile:true,hasTouch:true}:{width:640,height:360});
+  await page.setRequestInterception(true);
+  page.on('request',r=>{
+    const url=new URL(r.url());
+    if(url.origin===host || ['data:','blob:'].includes(url.protocol)) void r.continue();
+    else void r.abort();
+  });
+  page.on('pageerror',e=>errors.push(e.message.slice(0,160)));
+  await page.evaluateOnNewDocument((relay,name)=>{
+    Object.defineProperty(navigator,'doNotTrack',{get:()=>'1'});
+    // Reject any socket other than the staging relay before connection.
+    const WS=window.WebSocket;
+    window.WebSocket=class extends WS {
+      constructor(url,...args) {
+        if (String(url)!==relay) throw Error('unexpected relay');
+        super(url,...args);
+      }
+    };
+    localStorage.setItem('palermoDrive.onboard.v1','1');
+    localStorage.setItem('palermoDrive.net.v1',JSON.stringify({name,offline:false}));
+  },relay,'StgTest'+(i?'B':'A'));
+  const at=[x+i*5*Math.cos(th),z-i*5*Math.sin(th),th];
+  await page.goto(host+'/?play&debug&help=0&cloud=off&at='+at.join(','),{waitUntil:'domcontentloaded'});
+  try{
+    await page.waitForFunction(([x,z])=>window.game?.world && !document.querySelector('#loading:not(.gone)') && Math.hypot(game.car.x-x,game.car.z-z)<12 &&
+        window.__p2p?.relay().ready && window.__peds && window.__props?.jobs &&
+        [...__props.jobs.values()].some(j=>j.t.i===Math.floor(x/500)&&j.t.j===Math.floor(z/500)&&j.phase===3),
+        {timeout:50000,polling:200},[x,z]);
+  }catch(e){
+    console.error(await page.evaluate(()=>[location.hostname,document.title,window.game?.world!=null,window.__p2p?.relay(),
+      !!window.__peds,!!window.__props,window.game?.car.x,window.game?.car.z]),errors);
+    throw e;
+  }
+  return {ctx,page};
+}
+
+function snapshot([x,z]){
+  const n=__p2p, clock=n.streetClock(), tm=performance.timeOrigin+performance.now();
+  const job=[...__props.jobs.values()].find(j=>j.t.i===Math.floor(x/500)&&j.t.j===Math.floor(z/500)&&j.phase===3);
+  const parking=[],fixed=[];
+  for(const c of job.colls){
+    const entry=[c.slot,c.model,c.x0.toFixed(3),c.z0.toFixed(3),c.rot0.toFixed(3)];
+    (c.slot?parking:fixed).push(entry.join('/'));
+  }
+  const r=n.relay();
+  return {fixed,parking,info:{url:r.url,handle:r.handle,online:r.online,ready:r.ready,shown:n.peerInfo().filter(p=>p.shown).map(p=>p.handle),
+    shared:n.sharedStreets(),visible:!document.hidden,clockSamples:clock.samples,provisional:clock.provisional,offset:clock.time-tm,threw:n.stats.threw}};
+}
+
+// Use the last simulation tick, not the wall time at which CDP reads it.
+// Return only local samples. Evaluate the two traces at common tick times.
+async function trace([x,z]){
+  const d=__peds, frames=[], stop=performance.now()+5000;
+  while(performance.now()<stop){
+    await new Promise(resolve=>setTimeout(resolve,75));
+    const room=__p2p.relay();
+    if(room.online!==2||!room.ready||document.hidden||__p2p.stats.threw) throw Error('lost live staging pair');
+    const time=d.streetTime()*1000;
+    if(time===frames.at(-1)?.time)continue;
+    const v={},p={};
+    for(const car of game.traffic.vehicles)
+      if(car.street&&!car.dead&&!car.fly &&Math.hypot(car.x-x,car.z-z)<150)
+        v[car.streetId]=[car.x,car.z,car.name,car.path?.id,Math.round(car.sampleTime),!!car.parkingHold];
+    for(let i=0;i<d.N.n;i++)
+      if(d.streetIds[i]&&d.ST[i]<4&&Math.hypot(d.X[i]-x,d.Z[i]-z)<85)
+        p[d.streetIds[i]]=[d.X[i],d.Z[i],d.VAR[i]];
+    frames.push({v,p,time});
+  }
+  return frames;
+}
+function compare(a,b,type,x,z){
+  const radius=type==='p'?60:115;
+  const errors=[], seen=new Set(), missing=new Set(), mismatches=new Set();
+  let frames=0,unpaired=0,worst;
+  for (const row of a){
+    const i=b.findIndex(f=>f.time>=row.time);
+    if(i<1) continue;
+    const before=b[i-1],after=b[i];
+    if(after.time-before.time>250)continue;
+    const t=(row.time-before.time)/(after.time-before.time);
+    frames++;
+    for(const [id,[px,pz,model]] of Object.entries(row[type])){
+      if(Math.hypot(px-x,pz-z)>radius)continue;
+      const l=before[type][id],r=after[type][id];
+      if(!l||!r){missing.add(id);unpaired++;continue}
+      seen.add(id);
+      if(l[2]!==model||r[2]!==model)mismatches.add(id);
+      const metres=Math.hypot(l[0]+t*(r[0]-l[0])-px,l[1]+t*(r[1]-l[1])-pz);
+      assert.ok(Number.isFinite(metres),'invalid pose');
+      errors.push(metres);
+      if(type==='v'&&metres>2&&(!worst||metres>worst.metres)){
+        const a=row[type][id],b=t<.5?l:r;
+        worst={metres,id,model,range:Math.round(Math.hypot(px-x,pz-z)),
+          route:[a[3],b[3]],routeTime:[a[4],b[4]],held:[a[5],b[5]]};
+      }
+    }
+  }
+  errors.sort((a,b)=>a-b);
+  const pct=q=>Number(errors[Math.floor((errors.length-1)*q)]?.toFixed(3));
+  return {frames,radius,actors:seen.size,unmatched:[...missing].filter(id=>!seen.has(id)).length,
+    paired:errors.length,unpaired,modelMismatch:mismatches.size,median:pct(.5),p95:pct(.95),max:pct(1),worst};
+}
+const browser=await puppeteer.launch({executablePath:CHROME,args:[...GPU_ARGS,'--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
+const failures=[];
+try{
+  for(const [site,x,z,th] of sites) {
+    const occupancy=await status();
+    assert.ok(occupancy.ok && occupancy.online===0,'Staging room occupied');
+    const clients=await Promise.all([0,1].map(i=>client(browser,i,x,z,th)));
+    try{
+      await sleep(5500);
+      const both=fn=>Promise.all(clients.map(c=>c.page.evaluate(fn,[x,z])));
+      const [A,B]=await both(snapshot);
+      const info=[A.info,B.info];
+      console.log(JSON.stringify({site,info}));
+      for(const [i,r] of info.entries()){
+        assert.ok(r.url===relay&&r.ready&&r.shared&&r.visible&&r.online===2&&r.threw===0);
+        assert.ok(r.handle!==info[1-i].handle && r.shown.includes(info[1-i].handle));
+      }
+      if(info.some(r=>!(r.clockSamples>0||r.provisional)) || Math.abs(A.info.offset-B.info.offset)>=180)
+        failures.push([site,'street clock']);
+      const street={};
+      for(const k of ['fixed','parking']){
+        const match=JSON.stringify(A[k])===JSON.stringify(B[k]);
+        street[k]=[A[k].length,B[k].length,match];
+        if(!match||!A[k].length)failures.push([site,k]);
+      }
+      const [a,b]=await both(trace);
+      const drift={};
+      for(const k of ['p','v']){
+        drift[k]=[compare(a,b,k,x,z),compare(b,a,k,x,z)];
+        for (const r of drift[k]) if(r.frames<20||!r.paired||r.unpaired>r.paired/3||r.modelMismatch||
+          r.p95>(k==='v'?3:1.5)||(k==='v'&&r.max>=8)) failures.push([site,k]);
+      }
+      const queue=await both(()=>{
+        const {queueTx,queueRx,queueSeeds}=__p2p.streetStats;
+        return {queueTx,queueRx,queueSeeds};
+      });
+      console.log(JSON.stringify({site,street,drift,queue}));
+    } finally { await Promise.all(clients.map(c=>c.ctx.close())); }
+    if(site!==sites.at(-1)[0]) await sleep(1500);
+  }
+}finally{await browser.close()}
+assert.deepEqual(errors,[]);
+assert.deepEqual(failures,[]);

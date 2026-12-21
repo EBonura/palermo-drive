@@ -18,7 +18,9 @@ for(const bad of [{shown:false},{lastRx:now-5100},{parked:true,lastRx:now-16100}
 assert.equal(receive(p,launch,now),true);
 assert.equal(receive(p,launch,now+449),false);
 assert.equal(receive(p,vendorFrame(0,'taken'),now+500),true);
-assert.deepEqual(got,[[65534,'launch',2,0,-14.25,11,8.5],[0,'taken',2,0,0,0,0]]);
+// The driver pursuit needs the sending peer as well as the decoded hit.
+assert.deepEqual(got,[[65534,'launch',2,0,-14.25,11,8.5,p],[0,'taken',2,0,0,0,0,p]]);
+for (const args of got) assert.equal(args[7],p);
 active=false;traffic.onVendorEvent(v,'taken');active=true;
 traffic.onVendorEvent({...v,x:25},'taken');
 assert.equal(sent.length,0);
