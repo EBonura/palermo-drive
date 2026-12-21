@@ -51,23 +51,33 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away){
     }
     const fresh=frame!==previous || version!==G.version;
     if(fresh)resolve(frame);
+    const lastTick=previousTime;
     previousTime=now;
+    const age=Math.max(0,elapsed), predict=Math.min(1000,age), ease=Math.max(0,1-age/250);
     let used=0;
     for(const r of frame.rows){
       let p=r.path;
-      if(!p || p.legs[0].e.dead || away.has(r.id) || used>=capacity)continue;
+      if(used>=capacity)break;
+      if(!p || p.legs[0].e.dead || (away.size && away.has(r.id)))continue;
       let v=active.get(r.id);
       if(v && !v.dead && local(v))continue;
-      const age=Math.max(0,elapsed);
-      let sample=Math.max(p.start,r.clock+Math.min(1000,age)*r.rate+r.offset*Math.max(0,1-age/250));
+      const sample=Math.max(p.start,r.clock+predict*r.rate+r.offset*ease);
       // Let the next snapshot decide the next loop epoch.
       for(let i=0;sample>=p.end && p.next && p.next.start===p.end && i<4;i++)p=p.next;
       if(sample>=p.end || p.legs[0].e.dead)continue;
-      pose(G,p,sample,scratch);
-      if(!v || v.dead){
-        v=spawn(r.id,p.kind,scratch.e);v.streetId=r.id;active.set(r.id,v);
+      // A stationary trip can occupy the same turn for hundreds of ticks.
+      // Reuse only the previous peer pose. A collision rewind, another
+      // fragment or a changed road graph always re-evaluates the curve.
+      const stopped=!fresh && !r.rate && v && !v.dead && v.path===p &&
+        v.peerTick===lastTick && v.sampleTime===sample && v.swerve===r.swerve &&
+        v.x===v.laneX-v.laneDz*r.swerve && v.z===v.laneZ+v.laneDx*r.swerve;
+      if(!stopped){
+        pose(G,p,sample,scratch);
+        if(!v || v.dead){
+          v=spawn(r.id,p.kind,scratch.e);v.streetId=r.id;active.set(r.id,v);
+        }
       }
-      const speed=scratch.v*r.rate;
+      const speed=stopped?0:scratch.v*r.rate;
       v.departureMs=r.departureMs;
       v.swerve=v.desiredOffset=r.swerve;v.steerSlope=0;
       v.pace=1;v.lag=0;v.peerTick=now;
@@ -75,7 +85,8 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away){
       const h=v.parkingHold??={since:now};
       h.speed=speed;h.until=0;h.stopUntil=0;h.awaitingGap=false;
       h.sharedUntil=now+1800;v.parkingGap=Infinity;
-      place(v,p,scratch,sample,speed,dt,now);
+      if(stopped){v.v=0;v.inLane=true;v.age+=dt;}
+      else place(v,p,scratch,sample,speed,dt,now);
       if(fresh)lane.stats.applied++;
       used++;
     }

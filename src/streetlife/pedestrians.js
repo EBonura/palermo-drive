@@ -3099,7 +3099,7 @@ export function createPedestrians(env) {
       const w=bathers[bathers.length-1];
       w.id=id; w.homeX=x; w.homeZ=z; w.size=.97+.06*roll(id,7); w.y=groundY(x,z)+(raisedMask(x,z)?CURB:0);
       if (kind===1 || kind===2) {
-        const path=walkPath(id,x,z,waterAt,62.5,kind===1 ? .55 : .45,2);
+        const path=walkPath(id,x,z,waterAt,62.5,kind===1 ? .55 : .45,2,false);
         const end=path.travel*path.speed;
         if (nearBeach(x+path.dx*end,z+path.dz*end,BWATER)<=BWATER) w.path=path;
       }

@@ -520,18 +520,21 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       playerSpace(obstacles[obstacleCount++] ||= {}, p.x,p.z,p.th,p.vehicle,null,env.garageFootprints,TYPES,p.h);
     }
   }
+  // A scheduled driver's queue check reaches 18 m. The ordinary driver
+  // grid also serves 30 m searches, so it cannot be narrowed in place.
+  const queueGrid=driverGrid(20);
   function react(active,now,dt){
     if(samplePlayers){
       // Stay on the shared 10 Hz grid. Adding 100 ms to a late frame
       // would shift every following reaction by the missed fraction.
       nextReaction=(Math.floor(now/100)+1)*100;
-      // Positions stay fixed during reactions. The 32 m grid covers the
-      // 18 m queue test and keeps stopped buses in fleet order.
+      // A follower checks every peer car against local obstacles as well
+      // as its own departures. Index even medium fleets (e.g. Francia).
       let useGrid=false;
-      if(vs.length>=GRID_MIN){
-        drivers.update(vs);
+      if(vs.length>=(lanes.peerLane.frame ? 20 : GRID_MIN)){
+        queueGrid.update(vs);
         // In a tightly packed junction a scan can still be cheaper.
-        useGrid=drivers.near(vs[0].x,vs[0].z)<vs.length;
+        useGrid=queueGrid.near(vs[0].x,vs[0].z)<vs.length;
       }
       for(const v of active.values()){
         if(!v.inLane||v.fly||v.driverOut||v.grinder||v.stranded)continue;
@@ -543,9 +546,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         // can no longer enforce the red light until it has caught up.
         if(v.parkingHold) queue=gap;
         // Queue behind traffic on the same lane, including stopped buses.
-        const nearby=useGrid?drivers.near(v.x,v.z):vs.length;
+        const nearby=useGrid?queueGrid.near(v.x,v.z):vs.length;
         for(let j=0;j<nearby;j++){
-          const o=vs[useGrid?drivers.ids[j]:j];
+          const o=vs[useGrid?queueGrid.ids[j]:j];
           if(o===v||o.fly||o.dead||(!sharing&&privateDeparture(o)))continue;
           const dx=o.x-v.x,dz=o.z-v.z;
           if(!(Math.abs(dx)<=18 && Math.abs(dz)<=18) || leavingLane(o) || !Number.isFinite(o.h))continue;
@@ -609,7 +612,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const v={streetId,id:streetId+2000000,name,ty,row,route:e?[e]:[],tour:kind===-1||kind===-2,t:0,
       col:pickW(ty.colObjs,mix(streetId^0x94a3)/4294967296), pref:1, lat:0,latT:0,drv:1,
       ex:0,ez:0,rv:0,yaw:0,roll:0,age:0,honkAt:-1,blockT:0,jamT:0,stuck:0,wait:0,
-      sigW:0,otW:0,otNext:0,gap:1e9,stopT:0,acc:0,street:true};
+      sigW:0,otW:0,otNext:0,gap:1e9,stopT:0,acc:0,street:true,
+      // Takeover and ordinary departures add these fields in different
+      // orders. Reserve the same layout before either path first places it.
+      peerTick:-1,parkingHold:null,parkingGap:Infinity,pace:1,lag:0,
+      desiredOffset:undefined,swerve:0,steerSlope:0};
     counts[name]=(counts[name]||0)+1;
     vs.push(v);
     return v;

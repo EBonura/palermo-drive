@@ -1,3 +1,5 @@
+import { CPM } from '../workers/walk-mask.js';
+
 // A 2.5m lattice gives each possible walker a permanent identity, irrespective
 // of tile load order and compacted agent slots. The offset leaves zero local.
 export const PITCH = 2.5;
@@ -9,16 +11,41 @@ export function roll(id,salt) {
   return ((x ^ x>>>16) >>> 0) / 4294967296;
 }
 
+// Visit each cell along the proposed leg once. A fixed-distance probe can
+// miss the corner of a blocked cell even with spacing below half a metre.
+// The two clients would then stop on opposite sides of it depending on
+// which exact foot positions their frames happened to sample.
+function clearLeg(x,z,sx,sz,limit,cell,ox,oz,block){
+  const ix=Math.floor(x*CPM), iz=Math.floor(z*CPM);
+  const stepX=sx?1/(CPM*Math.abs(sx)):Infinity;
+  const stepZ=sz?1/(CPM*Math.abs(sz)):Infinity;
+  let nextX=sx ? ((ix+(sx>0))/CPM-x)/sx : Infinity;
+  let nextZ=sz ? ((iz+(sz>0))/CPM-z)/sz : Infinity;
+  // The caller checked the origin. Probe between consecutive crossings
+  // rather than on grid lines, particularly for negative coordinates.
+  for(;;){
+    const start=Math.min(nextX,nextZ);
+    if(start>limit)return limit;
+    if(nextX===start)nextX+=stepX;
+    if(nextZ===start)nextZ+=stepZ;
+    const t=(start+Math.min(nextX,nextZ,limit))*.5;
+    const px=x+sx*t,pz=z+sz*t;
+    if(px<ox||px>=ox+block||pz<oz||pz>=oz+block||!cell(px,pz))
+      return Math.max(0,Math.ceil(start/.33)-1)*.33;
+  }
+}
+
 // Probe static pavement only on creation. Stay inside this mask block:
 // neighbouring mask availability must never influence the chosen path.
-export function walkPath(id,x,z,cell,block,speed,pause) {
+export function walkPath(id,x,z,cell,block,speed,pause,grid=true) {
   const ox=Math.floor(x/block)*block, oz=Math.floor(z/block)*block;
   let h=roll(id,3)*Math.PI*2, dx=0, dz=0, best=0;
-  const length=6+roll(id,4)*11;
+  const length=6+roll(id,4)*11, limit=Math.floor(length/.33)*.33;
   for(let j=0;j<8;j++){
     const a=h+j*Math.PI/4, sx=Math.sin(a), sz=Math.cos(a);
-    let d=0;
-    for(let r=.33;r<=length;r+=.33){
+    // Bathers use a continuous coastline test instead of a pavement grid.
+    let d=grid ? clearLeg(x,z,sx,sz,limit,cell,ox,oz,block) : 0;
+    if(!grid)for(let r=.33;r<=length;r+=.33){
       const px=x+sx*r, pz=z+sz*r;
       if(px<ox||px>=ox+block||pz<oz||pz>=oz+block||!cell(px,pz)) break;
       d=r;

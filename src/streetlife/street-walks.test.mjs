@@ -49,3 +49,45 @@ test('a walker pushed beside a wall can return along a clear segment, never thro
   assert.equal(rejoinWalk(path,5.5,2,(x,z)=>z<.5 || z>1.2),null);
   assert.equal(rejoinWalk(path,5.5,10,corner),null);
 });
+
+test('Francia and Marina headings cannot cross a blocked corner between probes',()=>{
+  // The two anchors from the drift traces, with a synthetic strip of
+  // pavement and a single obstructed half-metre cell on the long leg.
+  for(const [id,bx,bz] of [[2058254639,-6808,-8724],[2162524087,1151,-362]]){
+    const x=((id>>>16)-32768+.1+.8*roll(id,1))*2.5;
+    const z=((id&65535)-32768+.1+.8*roll(id,2))*2.5;
+    const heading=roll(id,3)*Math.PI*2+3*Math.PI/4;
+    const dx=Math.sin(heading),dz=Math.cos(heading);
+    const clear=(px,pz)=>{
+      const ix=Math.floor(px*2),iz=Math.floor(pz*2);
+      const a=(ix+.5)/2-x, b=(iz+.5)/2-z;
+      return (ix!==bx||iz!==bz) && Math.abs(a*dz-b*dx)<2 && a*dx+b*dz>-2;
+    };
+    const step=d=>clear(x+d*dx,z+d*dz);
+    for(let j=1;j<=50;j++)assert.ok(step(.33*j),'old probes appear clear');
+    assert.ok(Array.from({length:2000},(_,j)=>j/1000).some(d=>!step(d)),
+      'a short step hits a blocked cell');
+    const path=walkPath(id,x,z,clear,62.5,1.2,3);
+    assert.ok(path.travel>.9 && path.dx!==dx);
+    for(const fps of [15,30,60,120]){
+      for(let frame=0;frame<path.period*fps;frame++){
+        const pose=sampleWalk(path,1797844891+frame/fps,{});
+        assert.ok(clear(pose.x,pose.z));
+      }
+    }
+  }
+});
+
+test('straight routes stay in their own mask and query each visited cell once',()=>{
+  const id=streetId(-271,87), seen=new Set();
+  const path=walkPath(id,-653,211,(x,z)=>{
+    assert.equal(Math.floor(x/62.5),-11);
+    assert.equal(Math.floor(z/62.5),3);
+    const cell=Math.floor(x*2)+','+Math.floor(z*2);
+    assert.ok(!seen.has(cell));
+    seen.add(cell);
+    return true;
+  },62.5,1.2,3);
+  assert.ok(path.speed*path.travel>5);
+  assert.ok(seen.size>0 && seen.size<=Math.ceil(2*Math.SQRT2*17));
+});

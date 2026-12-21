@@ -61,3 +61,24 @@ test('a corrupt trip or unrelated path cannot set the local clock',()=>{
     assert.equal(b.peerLane.stats.applied,0);
   }
 });
+
+test('a stopped peer keeps its turn, ages and restores a rewind without spawning again',()=>{
+  const a=road(),b=road();
+  step(a,7000);
+  get(a).v=0;
+  get(a).swerve=.8;
+  b.peerLane.frame=snapshot(a,7000);
+  step(b,7034);
+  const v=get(b),{x,z,h,age}=v;
+  step(b,7067);
+  assert.equal(v.x,x);assert.equal(v.z,z);assert.equal(v.h,h);
+  assert.equal(v.peerTick,departure+7067);
+  assert.ok(v.age>age);
+  assert.equal(v.v,0);
+  assert.ok(b.rewind(v,1));
+  assert.notEqual(v.x,x);
+  step(b,7100);
+  assert.equal(get(b),v);
+  assert.equal(v.x,x);assert.equal(v.z,z);assert.equal(v.h,h);
+  assert.equal(b.active.size,1);
+});

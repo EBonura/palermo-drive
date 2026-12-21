@@ -274,7 +274,9 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     v.inLane=true;v.age+=dt;
     v.metres=(v.metres||0)+speed*dt;
     let slope=0;
-    if (v.desiredOffset!==undefined && (v.desiredOffset || v.swerve || v.steerSlope)) {
+    // A peer applies the resolved lateral offset before placement. Its
+    // steering curve is already settled, including on a parked-car detour.
+    if (v.desiredOffset!==undefined && (v.desiredOffset!==v.swerve || v.steerSlope)) {
       const distance=Math.min(speed*dt*1.3,Math.hypot(pos.x-v.laneX,pos.z-v.laneZ));
       slope=steerOffset(v,distance,dt);
     }
@@ -722,7 +724,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     if(repairs.size)retryRepairs(now);
     if(orders.size)orders.step(now);
     let used=peers.lane.frame ? peers.follow(now,dt,capacity) : 0;
-    const following=used>0;
+    const followed=used, following=followed>0;
     for(const v of active.values()) {
       if(following && v.peerTick===now)continue;
       v.inLane=false;
@@ -787,7 +789,9 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     // even if a delayed car already occupies a slot, then protect nearby
     // incumbents. Both share a small reserve inside the fleet ceiling.
     const keepLimit=paired ? Math.min(capacity,limit+4) : limit;
-    let heldLeft=used;
+    // Peer departures never pay local debt below. Counting them as held
+    // forces a scan to the last route even with a completely full fleet.
+    let heldLeft=used-followed;
     let rank=0;
     for(const c of list){
       rank++;

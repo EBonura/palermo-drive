@@ -1,6 +1,6 @@
 // Opt-in passive QA against the staging site only. Two isolated clients in
 // staging's single room. No injected events, local relay or simulated peers.
-// node tools/bench/staging-pair.mjs --live-stg [--long] [--site=Marina|Francia] [--pilot|--pilot-off] [--stagger=5000] [--cpu=4] [--handoff|--ab|--ba]
+// node tools/bench/staging-pair.mjs --live-stg [--long] [--site=Marina|Francia] [--pilot|--pilot-off] [--stagger=5000] [--cpu=4] [--handoff|--ab|--ba] [--walk-trace]
 import { pilotCoverage, pilotFailures } from './pilot-metrics.mjs';
 import { queueSplit, queueCoverage, queueRecovery } from './queue-split.mjs';
 import { worldHour } from '../../src/core/world-hour.js';
@@ -13,6 +13,7 @@ const host='https://stg.palermo-drive.it', relay='wss://relay-stg.palermo-drive.
 const control=process.argv.includes('--pilot-off');
 assert.ok(!(control&&process.argv.includes('--pilot')),'Choose one pilot mode');
 const pilot=control||process.argv.includes('--pilot');
+const walks=process.argv.includes('--walk-trace');
 const handoff=process.argv.includes('--handoff');
 assert.ok(!handoff || (pilot&&!control),'A handoff needs --pilot');
 const reverse=process.argv.includes('--ba');
@@ -112,7 +113,7 @@ function snapshot([x,z]){
 
 // Use the last simulation tick, not the wall time at which CDP reads it.
 // Return only local samples. Evaluate the two traces at common tick times.
-async function trace([x,z,duration,pilot]){
+async function trace([x,z,duration,pilot,walks]){
   const start=pilot && {...__p2p.pilot()}, wire=pilot && {...window.__pairWire};
   let changed=0,clockFallback=0;
   const started=performance.now();
@@ -149,8 +150,14 @@ async function trace([x,z,duration,pilot]){
           car.peerTick===time,car.path?.kind];
     }
     for(let i=0;i<d.N.n;i++)
-      if(d.streetIds[i]&&d.ST[i]<4&&Math.hypot(d.X[i]-x,d.Z[i]-z)<85)
-        p[d.streetIds[i]]=[d.X[i],d.Z[i],d.VAR[i]];
+      if(d.streetIds[i]&&d.ST[i]<4&&Math.hypot(d.X[i]-x,d.Z[i]-z)<85){
+        const u=p[d.streetIds[i]]=[d.X[i],d.Z[i],d.VAR[i]];
+        if(walks){
+          const r=d.streetPaths[i];
+          u.push(d.ST[i],d.RX[i],d.ACT[i],d.LEAVE[i],r?.dx,r?.dz,r?.travel,r?.speed,
+            r?.pause,r?.parkingVersion,r?.blocked||0,!!r?.returnTo,!!r?.escape);
+        }
+      }
     frames.push({v,p,time,tick,now:performance.now()});
   }
   const elapsed=intervals.reduce((a,b)=>a+b,0);
@@ -172,7 +179,7 @@ function compare(a,b,type,x,z){
   // Count simultaneous corrections, not samples of the same stuck vehicle.
   // One normal pose has space for at most four individual clock records.
   let frames=0,unpaired=0,worst,peakOver3m=0,framesOverFour=0;
-  const splitIds=new Map();
+  const splitIds=new Map(),walkGaps=new Map();
   for (const row of a){
     const i=b.findIndex(f=>f.time>=row.time);
     if(i<1) continue;
@@ -190,6 +197,9 @@ function compare(a,b,type,x,z){
       const metres=Math.hypot(l[0]+t*(r[0]-l[0])-px,l[1]+t*(r[1]-l[1])-pz);
       assert.ok(Number.isFinite(metres),'invalid pose');
       errors.push(metres);
+      if(type==='p' && walks && metres>1.5 && metres>(walkGaps.get(id)?.gap||0))
+        walkGaps.set(id,{id,gap:metres,tick:row.tick,a:row.p[id],b:t<.5?l:r});
+
       if(type==='v' && metres>3){over++;if(!splitIds.has(id))splitIds.set(id,row.time);}
       if(metres>(type==='v'?2:1.5)&&(!worst||metres>worst.metres)){
         const a=row[type][id],b=t<.5?l:r;
@@ -205,6 +215,7 @@ function compare(a,b,type,x,z){
   const pct=q=>Number(errors[Math.floor((errors.length-1)*q)]?.toFixed(3));
   const pressure=type==='v'?{peakOver3m,framesOverFour,uniqueOver3m:splitIds.size,
     ...queueCoverage(a,b,splitIds,worst?.id),recovery:queueRecovery(a,b,splitIds)}:undefined;
+  if(type==='p' && walks)console.log(JSON.stringify({walkGaps:[...walkGaps.values()].sort((a,b)=>b.gap-a.gap).slice(0,10),count:walkGaps.size,over15:errors.filter(v=>v>1.5).length}));
   return {frames,radius,pressure,actors:seen.size,unmatched:[...missing].filter(id=>!seen.has(id)).length,
     paired:errors.length,unpaired,modelMismatch:mismatches.size,median:pct(.5),p95:pct(.95),max:pct(1),worst};
 }
@@ -247,6 +258,18 @@ async function followerAB(reverse){
   const rows=[];
   const initial=__p2p.pilot().owner;
   if(!initial || initial===__p2p.relay().handle)throw Error('expected touch follower');
+  // Keep the same wrapper across all windows. Measure the traffic update
+  // separately from frame pacing, which also includes rendering and crowds.
+  const traffic=game.traffic, update=traffic.update;
+  let updates=0, trafficMs=0, vehicles=0;
+  traffic.update=function(dt,camera){
+    const started=performance.now();
+    const result=update.call(this,dt,camera);
+    trafficMs+=performance.now()-started;
+    updates++;
+    vehicles+=this.vehicles.length;
+    return result;
+  };
   try{
     for(const on of [!reverse,reverse,reverse,!reverse]){
       window.__skipFleet=!on;
@@ -255,6 +278,7 @@ async function followerAB(reverse){
       const start=__p2p.pilot(), intervals=[];
       let last=await new Promise(requestAnimationFrame);
       const t=last;
+      updates=trafficMs=vehicles=0;
       while(last-t<5000){
         const now=await new Promise(requestAnimationFrame);
         intervals.push(now-last);last=now;
@@ -264,11 +288,12 @@ async function followerAB(reverse){
       if(__p2p.relay().online!==2 || end.owner!==initial || __p2p.stats.threw ||
           (on ? end.applied===start.applied : !window.__missedFleet || end.applied!==start.applied))
         throw Error('unexpected follower state');
-      rows.push({on,frames:intervals.length,ms:last-t,p95:intervals[Math.floor(.95*intervals.length)],
+      if(!updates)throw Error('Traffic update missing');
+      rows.push({on,trafficMs,updates,vehicles:vehicles/updates,peds:__peds.N.n,frames:intervals.length,ms:last-t,p95:intervals[Math.floor(.95*intervals.length)],
         over50:intervals.filter(n=>n>50).length,applied:end.applied-start.applied,missed:window.__missedFleet});
     }
     return rows;
-  }finally{window.__skipFleet=false}
+  }finally{window.__skipFleet=false;traffic.update=update}
 }
 const browser=await puppeteer.launch({executablePath:CHROME,args:[...GPU_ARGS,'--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
 const failures=[];
@@ -294,7 +319,7 @@ try{
         console.log(JSON.stringify({site,touchCpu}));
       }
       await sleep(5500);
-      const both=fn=>Promise.all(clients.map(c=>c.page.evaluate(fn,[x,z,duration,pilot])));
+      const both=fn=>Promise.all(clients.map(c=>c.page.evaluate(fn,[x,z,duration,pilot,walks])));
       const [A,B]=await both(snapshot);
       const info=[A.info,B.info];
       console.log(JSON.stringify({site,info}));
