@@ -1,3 +1,4 @@
+import { queueOrder } from './queue-order.js';
 // Loaded road tiles contain fragments of the same global lane schedule.
 // Route and departure number identify an actor, never the local slot. The
 // camera only chooses which actors to materialise within the traffic budget.
@@ -204,10 +205,28 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
   // Apply only on a simulation step, before the first local admission.
   // Local diagnostics only. Count a placement when it actually clears
   // admission, independently of the number of candidates received.
-  const diagnostics={rows:0,matched:0,missing:0,away:0,wrongTrip:0,outOfRange:0,
+  const diagnostics={groups:0,constraints:0,deferred:0,rows:0,matched:0,missing:0,away:0,wrongTrip:0,outOfRange:0,
     different:0,small:0,waiting:0,rejected:0,aligned:0,offscreen:0,seeded:0,invalid:0};
   const deviations=new WeakMap();
-  const junction={book:null,tick:0,pending:null,stats:diagnostics,deviations};
+  const orders=queueOrder(active,diagnostics);
+  let clocks=null;
+  const junction={book:null,tick:0,pending:null,stats:diagnostics,deviations,observe,
+    invalidate(){orders.clear();clocks=null;junction.pending=null;}};
+  // Outside the compact zone reconstruct the same metre order from the
+  // validated individual clocks in one packet. Never join two senders,
+  // separate observations or opposite sides of a fragment seam.
+  function observe(v,low,rate,now,age,p,valid,packet){
+    const path=v.path,period=path.slots*path.gap;
+    let delta=low+655360*Math.round((v.sampleTime-low)/655360)-v.sampleTime;
+    if(period)delta-=period*Math.round(delta/period);
+    const sample=v.sampleTime+delta;
+    if(sample<path.start || sample>=path.end || Math.abs(delta)>32000)return;
+    if(clocks?.packet!==packet)clocks={at:now-age,valid,owner:p.handle,packet,rows:[]};
+    if(clocks.rows.length>=4 || clocks.rows.some(r=>r.id===v.streetId))return;
+    pose(G,path,sample,scratch);
+    clocks.rows.push({id:v.streetId,p:path,departureMs:v.departureMs,
+      rate,edge:scratch.e,metres:scratch.t});
+  }
   function prepare(x,z){
     junction.book=null;
     for(const p of paths)p.next=p.prev=p.sibling=null;
@@ -307,8 +326,10 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       if(!r || rows.some(o=>o.id===r.id)){diagnostics.invalid++;return;}
       pose(G,r.p,r.t,scratch);
       if(!((scratch.x-a.x)**2+(scratch.z-a.z)**2<=130**2)){diagnostics.invalid++;return;}
+      r.edge=scratch.e;r.metres=scratch.t;
       rows.push(r);
     }
+    orders.accept(rows,a);
     // Arrival rank is the leader's front-to-back order. Re-run every
     // physical clearance check. Never replace an impact or a stolen car.
     for(let j=0;j<rows.length;j++){
@@ -462,7 +483,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       return false;
     }
     // Remain on the absolute clock until the braking envelope is reached.
-    const speed=v.freeSpeed, gap=v.parkingGap??Infinity;
+    const speed=v.freeSpeed, gap=Math.min(v.parkingGap??Infinity,v.ownerGap??Infinity);
     if (!v.driverOut && !v.parkingHold && (!speed || gap>speed*speed/12+.1*speed)) return false;
     const state=v.parkingHold ??= {since:now,speed:v.v};
     const dist=(v.x-x)**2+(v.z-z)**2;
@@ -527,7 +548,8 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       const clearance=Math.min(gap,stopGap);
       const step=clearance<1e-7 ? 0 : Math.min(clearance,advance,dt*Math.sqrt(12*clearance));
       pace=dt>0 ? step/(dt*speed) : 0;
-      v.parkingGap=gap-step;
+      // A short owner reservation expires independently of physical clearance.
+      v.parkingGap=(v.parkingGap??Infinity)-step;
       if (dt>0) state.speed=step===advance ? terminal : step/dt;
     }
     let t=v.sampleTime+dt*1000*pace;
@@ -605,11 +627,21 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     if(away.size)for(const id of away.keys())if(away.get(id)<=now)away.delete(id);
     if(waiting.size)for(const id of waiting.keys())if(now-waiting.get(id).seen>1500)waiting.delete(id);
     junction.tick=Math.round(now*3/100);
+    if(clocks){
+      if(clocks.valid() && now-clocks.at<1200){
+        clocks.rows.sort((a,b)=>a.edge.a-b.edge.a || a.edge.b-b.edge.b ||
+          b.metres-a.metres || a.id-b.id);
+        orders.accept(clocks.rows,clocks);
+      }
+      clocks=null;
+    }
     if(junction.pending)applySnapshot(now);
+    if(orders.size)orders.step(now);
     let used=0;
     for(const v of active.values()) {
       v.inLane=false;
-      if ((v.driverOut || v.parkingHold || v.parkingGap<Infinity) && blocked(v,v.streetId,x,z,now,dt,paired)) used++;
+      if ((v.driverOut || v.parkingHold || v.parkingGap<Infinity || v.ownerGap!=null) && blocked(v,v.streetId,x,z,now,dt,paired)) used++;
+      if(v.ownerGap!=null)v.ownerGap=undefined;
     }
     const count=paths.length;
     let matches=0;
@@ -710,7 +742,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
         const a=arrivals.size && arrivals.get(c.id);
         if(a){
           pos.path=c.p;pos.sampleTime=c.t;pos.departureMs=c.departureMs;
-          if(entryGap(c.id,c.p.kind,pos)>0)continue;
+          if(orders.waiting(c.id,arrivals) || entryGap(c.id,c.p.kind,pos)>0)continue;
           waiting.delete(c.id);
           arrivals.delete(c.id);
         }else if(entryGap && !admit(c,now))continue;

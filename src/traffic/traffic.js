@@ -1,4 +1,4 @@
-import { playerSpace } from './player-space.js';
+import { playerSpace, walkerBlocksRewind } from './player-space.js';
 import { bodySolver, entryClearance, privateDeparture, leavingLane, mergeCreep } from './body-clearance.js';
 import { CAR_LAUNCH, liftCar, throwCar, spinCar } from '../core/impact.js';
 import { pursuitFeed } from '../online/pursuit.js';
@@ -532,10 +532,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     obstacleCount=0;
     lastPlayerX=car.x;lastPlayerZ=car.z;
     if(!(car.agl>3)){
-      playerSpace(obstacles[obstacleCount++] ||= {}, car.x,car.z,car.th,car.onFoot?'foot':car.type,car.foot,env.garageFootprints,TYPES);
+      playerSpace(obstacles[obstacleCount++] ||= {}, car.x,car.z,car.th,car.onFoot?'foot':car.type,car.foot,env.garageFootprints,TYPES,car.lift);
     }
     if(env.streetPeers)for(const p of env.streetPeers())if(p.shown&&!p.away&&!(p.h>3)){
-      playerSpace(obstacles[obstacleCount++] ||= {}, p.x,p.z,p.th,p.vehicle,null,env.garageFootprints,TYPES);
+      playerSpace(obstacles[obstacleCount++] ||= {}, p.x,p.z,p.th,p.vehicle,null,env.garageFootprints,TYPES,p.h);
     }
   }
   function react(active,now,dt){
@@ -641,8 +641,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     p.streetId=id;
     p.path=pos.path;p.sampleTime=pos.sampleTime;p.departureMs=pos.departureMs;
     p.h=Math.atan2(pos.dx,pos.dz);
-    p.route[0]=pos.e;p.ty=TYPES[sharedModel(id,kind)];
+    p.route[0]=pos.e;p.t=pos.t;p.ty=TYPES[sharedModel(id,kind)];
     if(!avoidance.approach(p,pos,obstacles,obstacleCount))return 1;
+    p.berth=pos.berth;
     return entryClearance(p,vs,baseY,!sharing);
   });
   function chooseType(e, u) {
@@ -1807,7 +1808,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     admissionTarget=focus.shared?density(focus.x,focus.z):target;
     const slots=Math.min(capacity,Math.max(0,admissionTarget-reserved+vendorsInRange));
     const moved=Math.abs(car.x-lastPlayerX)>12 || Math.abs(car.z-lastPlayerZ)>12;
-    pairedSteps(sharedSteps,now,focus.shared,!sharing || !lanes.active.size || moved);
+    pairedSteps(sharedSteps,now,focus.shared,!sharing || !lanes.active.size || moved, synced && !lanes.active.size && !moved);
     const {first,tick}=sharedSteps;
     let enabled=sharing;
     for(let i=first;i<=tick;i++){
@@ -2137,6 +2138,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   const baseY = v => { const dk = v.route[0] && v.route[0].br ? topY(v.x, v.z) : NaN; return (dk === dk ? dk : groundY(v.x, v.z)) + (v.fly ? v.fly.y : 0); };   // where the vehicle's wheels are (bridge decks too)
 
   const separateBodies=bodySolver(baseY,lanes.rewind,(v,x,z)=>
+    v.inLane && focus.paired ? walkerBlocksRewind(v,x,z,obstacles,obstacleCount,baseY,groundY) :
     car.onFoot && Math.abs(car.x-x)<v.ty.halfDiagonal+1 && Math.abs(car.z-z)<v.ty.halfDiagonal+1 &&
     Math.abs(baseY(v)-car.footY)<2.6 && footBlocksVehicleStep(car,v,x,z,v.h));
 

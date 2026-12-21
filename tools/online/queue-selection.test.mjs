@@ -115,3 +115,48 @@ test('a neighbour across the pilot boundary receives full departure IDs',()=>{
   peer.x=658;
   assert.equal(pack(11000)[0],HEAD);
 });
+
+test('a shared edge bundles different trips, including a free leader, in physical queue order',()=>{
+  const {cars,pack,indices}=fixture();
+  const edge={};
+  const [stop,front,back]=[cars[0],cars[18],cars[19]];
+  Object.assign(stop,{v:0,t:20,route:[edge],parkingGap:0});
+  Object.assign(front,{t:25,route:[edge],parkingHold:null,sampleTime:1000});
+  Object.assign(back,{t:14,route:[edge],sampleTime:27000});
+  // Opposite direction, already out, and drivers passing on the side
+  // are not the adjacent vehicles in this line.
+  Object.assign(cars[17],{t:21,route:[{}]});
+  Object.assign(cars[16],{t:22,route:[edge],driverOut:true});
+  Object.assign(cars[15],{t:19,route:[edge],swerve:2.1});
+  const data=pack(1000);
+  assert.equal(data.length,32);
+  assert.deepEqual(indices(data),[18,0,19,1,2,3,4]);
+  assert.equal(front.queueHeld,false);
+  const sent=new Set(indices(data));
+  for(let t=11000;t<=51000;t+=10000)for(const i of indices(pack(t)))sent.add(i);
+  assert.equal(sent.size,19);
+  assert.ok(!sent.has(16));
+});
+
+test('a neighbour can use padding without growing a small batch or scheduling a free car again',()=>{
+  const {cars,pack,indices}=fixture();
+  for(const v of cars.slice(2))v.parkingHold=null;
+  const edge={};
+  Object.assign(cars[0],{v:0,t:7,route:[edge]});
+  Object.assign(cars[8],{t:12,route:[edge]});
+  const data=pack(1000);
+  assert.equal(data.length,16);
+  assert.deepEqual(indices(data),[8,0,1]);
+  assert.equal(cars[8].queueHeld,false);
+  assert.ok(!pack(1800)?.length);
+});
+
+test('a long physical delay outranks a fresh rolling sample without monopolising the next batch',()=>{
+  const {cars,pack,indices}=fixture();
+  const jam=cars[19];
+  jam.route=[{}];jam.t=0;jam.parkingHold.debt=8000;
+  assert.equal(indices(pack(1000))[0],19);
+  const ids=indices(pack(11000));
+  assert.ok(ids.includes(19));
+  assert.equal(ids[0],6);
+});

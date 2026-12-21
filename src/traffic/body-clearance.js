@@ -56,6 +56,15 @@ export function entryClearance(probe,cars,height,switching=false){
     if(switching && privateDeparture(o))continue;
     // A queue correction may test a berth overlapping its OWN old pose.
     if(o.street && probe.streetId!==undefined && o.streetId===probe.streetId)continue;
+    // A passing line around a parked car doesn't create another lane.
+    // Reserve its longitudinal berth as well as its offset body. Otherwise
+    // a late join at the Marina bend can admit two departures side by side
+    // when the earlier join queued them behind one another.
+    if(o.inLane && (o.swerve || probe.berth) &&
+       probe.route?.[0] && probe.route[0]===o.route?.[0]){
+      const gap=o.t-probe.t, span=(o.ty.L+probe.ty.L)*.5+.08;
+      if(Math.abs(gap)<span)back=Math.max(back,span-gap);
+    }
     const dx=o.x-probe.x,dz=o.z-probe.z;
     const range=r+(o.ty.halfDiagonal || .5*(o.ty.L+o.ty.W))+.2;
     const distance=dx*dx+dz*dz;

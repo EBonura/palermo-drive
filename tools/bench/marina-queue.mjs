@@ -52,10 +52,13 @@ function swap(i,round,packet){
    resolve(waiting.packet);
  });
 }
-const initial=[1797848639127.4502, 1797848639871.8];
+// The second window is anchored to the 21 December 13:53 UTC live
+// outlier. It reproduces the shared timetable, not the exact join history.
+const rush=args.includes('--rush');
+const start=rush?1797861193713.55:1797848646777.85;
+const initial=[start-7650.4,start-6906.05];
 if(process.argv.includes('--same-start'))initial[1]=initial[0];
-const start=1797848646777.85;
-const end=start+9000;
+const end=start+(rush?24000:9000);
 const server=await startServer(resolve(root),resolve(root));
 const origin='http://127.0.0.1:'+server.port;
 const browser=await pp.launch({executablePath:CHROME,args:[...GPU_ARGS,'--disable-background-networking','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
@@ -220,7 +223,7 @@ try{
  }
  const [a,b]=traces.map(({trace})=>trace.filter(r=>r.time>=start));
  const results=[compare(a,b),compare(b,a)];
- console.log(JSON.stringify({fps,fps2,exchange,startSkewMs:initial[1]-initial[0],results,timing:traces.map(t=>t.timing)}));
+ console.log(JSON.stringify({fps,fps2,exchange,start,startSkewMs:initial[1]-initial[0],results,timing:traces.map(t=>t.timing)}));
  // An opt-in diagnostic only. Keep the same positional thresholds as live QA.
  if(results.some(r=>r.missing>r.paired/3||r.p95>3||r.worst.gap>=8))process.exitCode=1;
 }finally{await browser.close();server.server.close();}

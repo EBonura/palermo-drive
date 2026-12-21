@@ -32,13 +32,67 @@ export function readSnapshot(data,i,now){
   return {tag:(head>>>3)&2047,at,words};
 }
 
-// Prefer the car at the head of each approaching lane before the cars
-// following it. Compare along the same fragment only. Retain the existing
-// priority between lanes and never spend more slots than the old selector.
+// Different trips (and vehicle types) share the same directed edge.
+// Group the at most seven selected cars by that edge, preserving the
+// highest priority group's position. Road distance orders the queue,
+// whereas route time is only comparable within the same trip fragment.
+function frontFirst(rows){
+  for(let i=1;i<rows.length;i++){
+    const row=rows[i],v=row.v,e=v.route?.[0];
+    let insert=i;
+    for(let j=0;j<i;j++){
+      const o=rows[j].v;
+      if(e?e!==o.route?.[0]:v.path!==o.path)continue;
+      const delta=e?v.t-o.t:v.sampleTime-o.sampleTime;
+      if(delta>0 || (delta===0 && v.streetId<o.streetId)){insert=j;break;}
+      insert=j+1;
+    }
+    if(insert<i){rows.splice(i,1);rows.splice(insert,0,row);}
+  }
+}
+
 export function junctionWire(traffic,car,stats,eligible){
   let last,source,sentRows=[];
   const zone=traffic?.junction;
   const follow=[];
+  // A stop or release is most useful alongside the car blocking it
+  // and the next car waiting behind. Spend up to two low-priority
+  // records on that context only when there is already a backlog.
+  // A free-running leader might never appear in the hold list itself.
+  function neighbours(rows,capacity,book,at,t,backlog){
+    if(!backlog && rows.length===capacity)return;
+    const seed=rows.find(r=>r.v.route?.[0] && (r.v.queuePriority ||
+      r.v.parkingGap===0 || r.v.parkingHold?.debt*r.v.freeSpeed>=3000));
+    if(!seed)return;
+    const anchor=seed.v;
+    let front,back;
+    for(const v of traffic.streetVehicles.values()){
+      if(v===anchor || v.route?.[0]!==anchor.route[0] || !eligible(v))continue;
+      const gap=v.t-anchor.t;
+      if(!(Math.abs(gap)<=18) || Math.abs((v.swerve||0)-(anchor.swerve||0))>1.55 ||
+         (v.x-car.x)**2+(v.z-car.z)**2>115**2)continue;
+      if(gap>0 || (!gap && v.streetId<anchor.streetId)){
+        if(!front || v.t<front.t || (v.t===front.t && v.streetId>front.streetId))front=v;
+      }else if(!back || v.t>back.t || (v.t===back.t && v.streetId<back.streetId))back=v;
+    }
+    let slot=rows.length-1;
+    for(const v of [front,back]){
+      if(!v || rows.some(r=>r.v===v))continue;
+      const word=departureWord(book,v,at);
+      if(word===undefined)continue;
+      if(rows.length<capacity)rows.push({v,word});
+      else if(backlog){
+        // Keep every protected edge, confirmation and aged candidate.
+        // Never displace the first two ranked departures.
+        for(;slot>=2;slot--){
+          const r=rows[slot],o=r.v;
+          if(r===seed || r.confirmed || o.queuePriority || o===front || o===back ||
+             t-o.queuePendingAt>=10000)continue;
+          rows[slot--]={v,word};break;
+        }
+      }
+    }
+  }
   function append(data,offset,pending,t,others){
     if(!zone?.book || !inMarina(car) || pending.length<2 || offset>16)return offset;
     // A single upload reaches every neighbour. If even one is outside
@@ -79,16 +133,8 @@ export function junctionWire(traffic,car,stats,eligible){
       }
       if(!--left)break;
     }
-    for(let i=1;i<rows.length;i++){
-      const row=rows[i],v=row.v;
-      for(let j=0;j<i;j++){
-        const o=rows[j].v;
-        if(v.path===o.path && (v.sampleTime>o.sampleTime ||
-           (v.sampleTime===o.sampleTime && v.streetId<o.streetId))){
-          rows.splice(i,1);rows.splice(j,0,row);break;
-        }
-      }
-    }
+    neighbours(rows,capacity,book,at,t,pending.length>capacity);
+    frontFirst(rows);
     sentRows=rows;
     const head=(tick&16383)<<14|book.tag<<3|rows.length;
     data.setUint8(offset,HEAD);

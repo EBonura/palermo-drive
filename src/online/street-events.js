@@ -1,3 +1,4 @@
+import {queueOwner} from './queue-owner.js';
 import {HEAD,PART} from './junction-wire.js';
 import {queueClock, needsQueueClock, QUEUE, QUEUE_CHECK} from './queue-clock.js';
 import {shareBreaks,replayBreak} from '../walls/street-impact.js';
@@ -21,6 +22,7 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
   let enabled=false, announce=false, applying=false, last=0, tokens=5, advanced=-Infinity;
   const queue=[], packet=new Uint8Array(32), view=new DataView(packet.buffer);
   const stats={driverTx:0,driverRx:0,queued:0, sent:0, batches:0, advanced:0, expired:0, limited:0, applied:0, ignored:0, timingTx:0, timingRx:0, lagChecks:0, lagMismatch:0, lagErrorMs:0, lagSevere:0, wreckRepairs:0, walkerRepairs:0, propTx:0, propRx:0, hornTx:0, hornRx:0,queueTx:0,queueRx:0,queueSeeds:0,junctionTx:0,junctionRx:0,junctionSeeds:0,junctionChecks:0,junctionAligned:0};
+  const ownership=queueOwner(car,others,handle);
   const clocks=queueClock(traffic,car,stats);
   function distance(t) {
     let best=Infinity;
@@ -276,7 +278,7 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
     if(!enabled || !others.size || !traffic?.streetVehicles || announce || start>=32 ||
        (early && !start) || t<nextQueue || !handle())return b;
     nextQueue=t+750;
-    const authority=leader(t);
+    const authority=ownership.select(t);
     if(!authority)return b;
     prune(t);
     if(tokens<2)return b;
@@ -289,8 +291,7 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
       if(!start && t<nextProbe)return b;
       // Only the next lowest handle requests a correction for a hold
       // unknown to the leader. Use a spare slot, never a separate poll.
-      for(const p of others.values())if(p.handle!==authority && p.handle<handle() && p.shown &&
-        !p.away && t-p.lastRx<=(p.parked?16000:6000) && range2(p,car)<=55**2)return b;
+      if(ownership.probe!==handle())return b;
       end=clocks.probe(view,start,t,authority);
     }
     return end>start?packet.subarray(0,end):b;
@@ -350,6 +351,7 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
     // WebSocket preserves order. A small per-sender cache also covers a
     // retransmitted contact and never grows with the number of actors seen.
     const recent=p.streetRecent??=(new Map());
+    let valid;
     applying=true;
     try {
       for(let i=0;i<b.length;i+=8) {
@@ -358,14 +360,13 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
           if(b[i]===HEAD){
             // A tile may finish after receipt. Recheck the owner at the
             // actual simulation tick, including departure and handover.
-            clocks.junction.receive(data,i,p,streetNow(),()=>enabled && active() &&
-              p.handle && p.handle!==handle() && others.get(p.handle)===p &&
-              p.handle===leader(now()));
+            valid??=ownership.lease(p,t,active,now);
+            if(valid)clocks.junction.receive(data,i,p,streetNow(),valid);
             continue;
           }
           if(b[i]===PART)continue;
           if(b[i]===QUEUE_CHECK){
-            if(p.handle && others.get(p.handle)===p && !p.away && range2(p,car)<=55**2 && leader(t)===handle()){
+            if(p.handle && others.get(p.handle)===p && !p.away && range2(p,car)<=55**2 && ownership.select(t)===handle()){
               const v=traffic?.streetVehicles?.get(id);
               if(v?.inLane && range2(v,p)<=130**2){
                 const delta=v.sampleTime-data.getUint16(i+5,true)*10;
@@ -375,10 +376,8 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
             continue;
           }
           if(b[i]===QUEUE){
-            if(p.handle && p.handle!==handle() && p.handle===leader(t) && others.get(p.handle)===p &&
-               !p.away && range2(p,car)<=55**2){
-              clocks.receive(data,i,p,streetNow(),Math.min(180,2*oneWayMs()));
-            }
+            valid??=ownership.lease(p,t,active,now);
+            if(valid)clocks.receive(data,i,p,streetNow(),Math.min(180,2*oneWayMs()),valid,b);
             continue;
           }
           if(b[i]===0x66) {
@@ -465,6 +464,8 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
       shareBreaks(enabled?reportBreak:null);
       props?.registerStreetSlap?.(enabled?reportSlap:null);
       props?.registerStreetImpact?.(enabled?reportFurniture:null);
+      ownership.reset();
+      traffic?.junction?.invalidate?.();
       clocks.junction.reset();
       details.length=queue.length=fallen.length=moved.length=0;
       snapshotAt=Infinity; lastPulse=lastHorn=advanced=-Infinity; tokens=5; nextCorrection=0; repairDue=false;

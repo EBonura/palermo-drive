@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readOwnState, stateFrame } from '../online/wire.js';
 import { FOOT, footprintOf } from '../player/player-footprint.js';
-import { playerSpace } from './player-space.js';
+import { playerSpace, walkerBlocksRewind } from './player-space.js';
 import { parkingAvoidance } from './parking-avoidance.js';
 
 const types = { van: {L:5.6, W:2.1} };
@@ -61,4 +61,16 @@ test('Francia route 5118 at 60.849 s chooses the same side from both players',()
   },{w:4,sharedOffset:.92},0,[body(local[i]),body(remote[1-i])],2);
   assert.ok(pass(0)<-2.55);
   assert.equal(pass(0),pass(1));
+});
+
+test('either sampled walker can veto backing up a shared car',()=>{
+  const v={x:0,z:0,h:0,ty:{L:4,W:1.8,halfDiagonal:2.2}};
+  const p=playerSpace({},0,-2.39,0,'foot');
+  const other=playerSpace({},9,0,0,'foot');
+  const blocked=(ps,n=ps.length)=>walkerBlocksRewind(v,0,-.15,ps,n,()=>12,()=>12);
+  assert.ok(blocked([other,p]));
+  assert.ok(blocked([p,other]));
+  assert.equal(blocked([other,p],1),false);
+  assert.equal(blocked([playerSpace(p,0,-2.39,0,'foot',null,null,null,2.9)]),false);
+  assert.equal(blocked([playerSpace(p,0,-2.39,0,'bus')]),false);
 });

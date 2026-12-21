@@ -197,3 +197,18 @@ test('Via del Pappagallo streamed scooter honours the queued microcar’s merge 
     assert.equal(entryClearance({...scooter,departureMs:-61702},[micro],()=>0),0);
   }
 });
+
+test('Marina bend reserves a shifted taxi berth for both join orders',()=>{
+  const e={a:142,b:106};
+  const taxi={...vehicle(1,568.011,-277.034,2.988,4.5,1.8),street:true,
+    inLane:true,t:2.7064,route:[e],swerve:-2.404,berth:-2.404};
+  const micro={...vehicle(2,570.430,-276.803,2.950,3.2,1.5),street:true,
+    inLane:true,t:2.9574,route:[e]};
+  const gap=(probe,other)=>entryClearance(probe,[other],()=>0);
+  assert.equal(clearance(micro,taxi),0);
+  assert.ok(gap(micro,taxi)>4);
+  assert.ok(gap(taxi,micro)>3.6);
+  assert.equal(gap(micro,{...taxi,route:[{a:106,b:142}]}),0);
+  assert.equal(gap(micro,{...taxi,t:9}),0);
+  assert.equal(gap({...micro,streetId:1},{...taxi,streetId:1}),0);
+});

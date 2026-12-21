@@ -21,6 +21,7 @@ export function queueClock(traffic,car,stats){
     const lanes=traffic.streetVehicles;
     if(!lanes?.size)return offset;
     pending.length=0;
+    const local=traffic.junction?.book && inMarina(car);
     for(const v of lanes.values()){
       if(!needsQueueClock(v))continue;
       const range=dist(v,car);
@@ -38,10 +39,14 @@ export function queueClock(traffic,car,stats){
       // difference in player position can split a queue here.
       const nearbyStop=!rolling && range<=10**2;
       const priority=v.queueRequested?150000:(edge || nearbyStop)?68000:changed?8000:0;
-      if(traffic.junction?.book)v.queuePriority=!!(v.queueRequested || edge || nearbyStop);
+      if(local)v.queuePriority=!!(v.queueRequested || edge || nearbyStop);
       v.queuePendingAt??=t;
       const wait=Math.min(80000,4*Math.max(0,t-v.queuePendingAt));
-      v.queueRank=range-wait-priority;
+      // Prefer the cars whose physical delay can change a whole queue.
+      // The bonus expires relative to a few seconds of waiting, so
+      // even a permanent jam cannot crowd out other approaching lanes.
+      const delay=local && v.route?.[0] ? Math.min(14000,Math.max(0,v.parkingHold?.debt||0)*v.freeSpeed*.35) : 0;
+      v.queueRank=range-wait-priority-delay;
       pending.push(v);
     }
     pending.sort(order);
@@ -130,7 +135,7 @@ export function queueClock(traffic,car,stats){
     }
     stats.queueTx++;
   }
-  function receive(data,i,p,now,age){
+  function receive(data,i,p,now,age,valid,b){
     const id=data.getUint32(i+1,true), v=traffic?.streetVehicles?.get(id);
     const rate=data.getUint8(i+7);
     if(rate>250)return;
@@ -139,7 +144,11 @@ export function queueClock(traffic,car,stats){
       return;
     }
     if(!eligible(v) || dist(v,p)>145**2)return;
-    if(traffic.alignQueue?.(v,data.getUint16(i+5,true)*10,rate/200,now,age,p))stats.queueRx++;
+    const low=data.getUint16(i+5,true)*10;
+    if(traffic.alignQueue?.(v,low,rate/200,now,age,p)){
+      stats.queueRx++;
+      if(valid && b)traffic.junction?.observe?.(v,low,rate/200,now,age,p,valid,b);
+    }
   }
   return {append,probe,sent,receive,junction};
 }

@@ -35,3 +35,33 @@ test('render residual follows a moving lane without overshooting a stop',()=>{
   for(const key of ['driverOut','stranded','down','grinder'])
     assert.equal(laneDrawTravel({...v,[key]:true},10,.02),0);
 });
+
+test('staggered cold starts in one window admit the same order without a frame backlog',()=>{
+  for(const [offset,fps] of [[63,30],[807,24],[995,60]]){
+    const s={tick:-1};
+    pairedSteps(s,epoch+offset,true,true,true);
+    assert.equal(s.first,epoch*.03);
+    assert.equal(s.first,s.tick);
+    for(let frame=1;frame<=fps;frame++){
+      const prev=s.tick,now=epoch+offset+frame*1000/fps;
+      pairedSteps(s,now,true,false);
+      assert.equal(s.first,prev+1);
+      assert.ok(s.tick-s.first+1<=3);
+      if(s.warming)assert.equal(s.remainder,0);
+      else {assert.equal(s.tick,Math.floor(now*.03));break;}
+    }
+    assert.equal(s.warming,false);
+  }
+});
+
+test('a stalled, very slow or teleporting client abandons cold history',()=>{
+  for(const [ms,restart] of [[200,true],[3000,false],[1000,false]]){
+    const s={tick:-1};
+    pairedSteps(s,epoch+905,true,true,true);
+    for(let m=100;m<ms && m<1000;m+=100)pairedSteps(s,epoch+905+m,true,false);
+    pairedSteps(s,epoch+905+ms,true,restart);
+    assert.equal(s.warming,false);
+    assert.equal(s.tick,Math.floor((epoch+905+ms)*.03));
+    assert.equal(s.first,s.tick);
+  }
+});
