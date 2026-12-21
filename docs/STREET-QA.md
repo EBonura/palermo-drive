@@ -1,8 +1,54 @@
 # Palermo Drive · Street playtest
 
+## 21 December · Multiplayer on staging a8fa2295
+
+**Production held at 0.5.516** · 196 automated checks passed. Live traffic failed in both locations during the night run. The next fix is to make both players choose the same car to pass first at a blocked junction. A clock correction alone cannot release a car behind a physical obstacle.
+
+Drivers now leave enough room to pass a parked car without braking again. Pedestrians check buildings across map boundaries, including the 114 m overhang at Piazza Marina. A late map tile can now correct a walking route.
+
+<details><summary>Two-player verification</summary>
+
+Two Chrome sessions joined the live staging relay five metres apart. Each 24-second trace compares matching IDs on a shared clock in both directions. Vehicles must stay within 3 m at the 95th percentile and below 8 m at the worst point. Walkers must stay within 1.5 m at the 95th percentile. Unmatched IDs are counted separately.
+
+| Location | Traffic p95 (m) | Max (m) | Walkers p95 (m) | Max (m) | Unmatched cars / walkers |
+|---|---:|---:|---:|---:|---:|
+| Marina · night | 42.226 | 108.159 | 0.04 | 0.957 | 7 / 1 |
+| Francia · night | 0.164 | 8.743 | 0.051 | 1.193 | 1 / 0 |
+| Marina · morning run | 20.808 | 84.475 | 0.041 | 2.344 | 2 / 1 |
+| Francia · morning run | 0.468 | 1.089 | 0.052 | 1.502 | 0 / 0 |
+
+Both night samples matched all 2,789 fixed obstacles and 1,005 parked vehicles. A hatchback in Marina stopped near (673, −116) on one screen while the other copy drove on. First shared departures were observed after the local parking grid was ready on all four night cold starts. One earlier test on c5030275 disagreed on parking records despite equal totals.
+
+Run `node tools/bench/staging-pair.mjs --live-stg --long` with the staging room empty. It reports frame pacing and first differences. No game packets were added for measurement.
+
+</details>
+
+<details><summary>Frame time and relay evidence</summary>
+
+The two live views each delivered 60 browser callbacks per second at night on the Mac. The separate offline benchmark used a touch viewport at 844 × 390, 2× pixel density and 4× CPU slowdown. Host load changed during the reverse run, particularly at Francia. These measurements cannot confirm phone performance. Before is 9de545c1 and after is a8fa2295.
+
+| Camera and run | FPS | p95 frame (ms) | Render (ms) |
+|---|---:|---:|---:|
+| Francia · fixed · after3 | 50.76 | 23.4 | 12.64 |
+| Francia · sweep · after3 | 45.05 | 27.1 | 15.16 |
+| Marina · fixed · after3 | 59.54 | 20.1 | 9.74 |
+| Marina · sweep · after3 | 55.96 | 20.7 | 11.44 |
+| Francia · fixed · before3 | 59.86 | 19.5 | 8.72 |
+| Francia · sweep · before3 | 60.04 | 19.1 | 10.85 |
+| Marina · fixed · before3 | 52.69 | 23.7 | 11.73 |
+| Marina · sweep · before3 | 42.07 | 29.6 | 15.26 |
+| Francia · fixed · after4 | 57.77 | 20.8 | 10.98 |
+| Francia · sweep · after4 | 49.22 | 23.6 | 13.81 |
+| Marina · fixed · after4 | 54.77 | 22.4 | 11.28 |
+| Marina · sweep · after4 | 43.4 | 32.6 | 14.48 |
+
+In a 32-player stress test with 64 severe holds, corrections added 240 bytes per minute across all 32 clients while parked or 2,520 bytes while moving. They used existing sends within the 32-byte limit. This measures test uploads only. Actual relay fan-out and billing were not measured.
+
+</details>
+
 ## 21 December · [Piazza Marina](https://stg.palermo-drive.it/?play&help=0&at=609,-185,-.62) and [Francia](https://stg.palermo-drive.it/?play&help=0&at=-3398.31,-4376.20,-1.178)
 
-**Staging 9de545c1** · The building beside Palazzo Fatta now has one façade. Two live clients agreed on all 2,789 fixed obstacles and 1,005 parked vehicles across the two test blocks. Moving traffic and some pedestrians at dusk still fall out of sync. The 60 FPS target needs an on-device check. Production stays on 0.5.516. The relay is unchanged.
+**Earlier staging build 9de545c1** · The building beside Palazzo Fatta now has one façade. Two live clients agreed on all 2,789 fixed obstacles and 1,005 parked vehicles across the two test blocks. Moving traffic and some pedestrians at dusk still fall out of sync. The 60 FPS target needs an on-device check. Production stays on 0.5.516. The relay is unchanged.
 
 <details><summary>Graphics and performance evidence</summary>
 
