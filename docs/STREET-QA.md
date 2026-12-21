@@ -1,5 +1,58 @@
 # Palermo Drive · Street playtest
 
+## 21 December · seven new stops on staging
+
+**[Play 3c1bbaa2](https://stg.palermo-drive.it/)** · Three station entrances, two museums and two Kalsa buildings are ready to walk. The four test blocks generated the same obstacles and parking across independent loads. Production stays on the 0.5.516 Mali experiment. Next check Piazza Marina and Francia on a phone, then compare a shared street on two live clients.
+
+| Area | What to look for | Open check |
+| --- | --- | --- |
+| [Piazza Marina](https://stg.palermo-drive.it/?play&help=0&p2p=off&cloud=off&time=13&at=606,-195,-1.929) | The extra building covering Palazzo Fatta is gone. Four arches support the terrace with its railing, plants and canopy. | Render cost across the square |
+| [Santa Cecilia](https://stg.palermo-drive.it/?play&help=0&p2p=off&cloud=off&time=13&at=369,170,1.165) | Walk up three treads to all three walnut doors. Look up at the fanlights and the five upper windows. | The roof ornament is an approximation. Both Kalsa visits are exterior only. |
+| [Döderlein](https://stg.palermo-drive.it/?play&help=0&p2p=off&cloud=off&time=13&at=908.58,406.85,2.13) and [Gemmellaro](https://stg.palermo-drive.it/?play&help=0&p2p=off&cloud=off&time=13&at=-143.66,760.52,-2.933) | Walk to the doors from both sides. The walls and parking leave room for the approaches. | Check the exact door design on Via Archirafi. |
+| [Francia](https://stg.palermo-drive.it/?play&help=0&p2p=off&cloud=off&time=13&at=-3398.31,-4376.2,-1.178), De Gasperi and San Lorenzo Colli | Cross the open forecourt, check the clear landing and look for the roofs over the stairs. | More of the street is visible through Francia. Check sustained frame time there. |
+
+<details><summary>Street generation, playtest coverage and reference photographs</summary>
+
+The city renderer uses the same 384 × 512 texture for each civic building’s front and sides. The automated check now paints both parts of all ten civic buildings. A missing variable had left a black wall even though the geometry passed. Palazzo Fatta uses 464 triangles in four meshes. Santa Cecilia uses 644 in two. [Fatta street](https://www.palermodavedere.it/gallery/IMG_8212.jpg) · [Terrace](https://panormus.es/Palermo/Via-Vittorio-Emanuele/Piazza-Marina/Palazzo-Fatta/terraza-Palazzo-Fatta.jpg) · [Theatre](https://www.palermodavedere.it/gallery/DSCN4294.jpg) · [Theatre detail](https://cdn-media.italiani.it/site-palermo/2019/04/20190424_102156-1024x890.jpg)
+
+The street generator previously read the kerb of a neighbouring tile that might still be loading. One Ape taxi outside its block shifted later random choices. After fixing the taxi, the test exposed a café bench across the same boundary. All procedural kerb checks now stay within the generating tile, and both ends of the taxi must fit. A consistent raster readback path also keeps the road masks stable. These changes run during generation, with no new relay messages.
+
+The release passed 26 walks across four buildings, seven station sites, the landmark clearance and foot tests, peripheral landmarks, parking clearance and photo revisions. Of 1,288 landmark registrations scanned, 924 had indexed surfaces, 330 had no faces and 34 were empty. Zero indexing errors. The city catalogue has 1,567 entries and 446 linked photo records.
+
+Run `PD_REPLAY_MODES=1 PD_REPLAY_STRICT=1 node tools/bench/street-replay.mjs dist-stg 4` with the release directory. Each block loads four times, using default workers, local masks, workers off and default workers again. The check compares parking keys, models and ordered fixed collision objects. It does not test live traffic, shared impacts or cross-device drift.
+
+| Replay area | Unique fixed collision objects | Parking spaces | Differences over four loads |
+| --- | ---: | ---: | ---: |
+| Gemmellaro | 764 | 322 | 0 |
+| Döderlein | 1,188 | 546 | 0 |
+| Piazza Marina | 1,984 | 483 | 0 |
+| Santa Cecilia | 2,701 | 314 | 0 |
+
+All four cold asphalt checks and worker comparisons on eight tiles passed. Public staging version, page, game, two worker scripts and four preview tracks matched the package byte for byte. Cloudflare staging version `9b148c73-3ce1-4b78-a8f0-194e0b0e9417`, game version `0.5.stg-3c1bbaa2`, asset key `fef288fb27`. No production or relay deployment.
+
+</details>
+
+<details><summary>Frame times and limits of the comparison</summary>
+
+Previous staging `bdc24a2c` → visual candidate `f9825bed`, measured before the final taxi and café seam fix. Mobile viewport 844 × 390, DPR 2, Chrome with 4× CPU slowdown, clear daylight, offline. Two six-second samples per build and view in A–B–B–A order. Mean FPS and mean per-run p95, with unrelated background activity on the host. These are directional results.
+
+| View | FPS | p95 frame ms | Render ms | Calls | Triangles | Frames above 50 ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| Francia | 60.0 → 60.0 | 19.2 → 19.1 | 7.11 → 9.05 | 160 → 392 | 97,894 → 440,935 | 0 → 0 |
+| Palazzo Fatta | 49.2 → 47.5 | 28.4 → 29.2 | 11.60 → 11.90 | 359 → 363 | 384,000 → 392,538 | 2 → 3 |
+| Santa Cecilia | 60.0 → 60.0 | 20.1 → 20.2 | 8.25 → 7.96 | 194 → 191 | 164,691 → 167,731 | 0 → 0 |
+| Döderlein | 60.0 → 59.7 | 19.6 → 19.6 | 8.59 → 9.13 | 236 → 237 | 341,979 → 342,130 | 0 → 0 |
+| Gemmellaro | 59.7 → 60.0 | 19.8 → 19.4 | 9.62 → 9.55 | 334 → 333 | 287,381 → 278,096 | 0 → 0 |
+
+Palazzo Fatta ranged from 47.44 to 50.92 FPS before and 45.60 to 49.45 FPS after. Both runs miss the target and the ranges overlap. Removing the obstructing building at Francia exposes more geometry and raises render time even though FPS holds at 60. Prioritise both locations for phone profiling.
+
+</details>
+
+## Earlier checks by date
+
+The entries below record what was local or deployed at the time of each check. The current staging status is above.
+
+
 ## Via Archirafi and Corso Tukory · two museum walks · 20 December · local
 
 **You can reach both museum doors on foot.** The local build passed 12 walks on each of three fresh runs. The next check is street consistency. Loading the same build twice produced different parking spaces on the same block. This also happens in the earlier build. Staging remains at `bdc24a2c` and production retains the 0.5.516 Mali experiment.
