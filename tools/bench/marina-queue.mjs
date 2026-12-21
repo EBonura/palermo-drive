@@ -12,11 +12,14 @@ const pp=createRequire(new URL('../build/package.json',import.meta.url))('puppet
 // node tools/bench/marina-queue.mjs dist-stg [30] [24] [--same-start]
 // --exchange=parked|moving exchanges the built street-event suffix, never a
 // state snapshot. Both cars stay put to isolate the pose send budget.
+// --inspect=998458172 includes a single vehicle trace, even during warm-up.
 // --exchange=control uses the same barriers and drops all event data.
 // The control run shares a start tick. Always report the staggered result too.
 const args=process.argv.slice(2);
 const [root,fps='30',fps2=fps]=args.filter(x=>!x.startsWith('--'));
 const exchange=args.find(x=>x.startsWith('--exchange='))?.slice(11);
+const inspect=args.find(x=>x.startsWith('--inspect='))?.slice(10);
+if(inspect!==undefined)assert.ok(/^\d+$/.test(inspect)&&Number(inspect)<=0xffffffff,'Specify a street ID');
 assert.ok(exchange===undefined || ['control','parked','moving'].includes(exchange),'Use --exchange=control|parked|moving');
 assert.ok(root,'Pass a local built game directory');
 for(const rate of [fps,fps2])assert.ok(Number(rate)>=10&&Number(rate)<=60);
@@ -72,7 +75,7 @@ async function client(i){
    void req.continue();
  });
  const th=-1.929,at=j=>[606+j*5*Math.cos(th),-195-j*5*Math.sin(th),th];
- await page.evaluateOnNewDocument(([t,start,end,step,peer,mode,join,i])=>{
+ await page.evaluateOnNewDocument(([t,start,end,step,peer,mode,join,i,watch])=>{
   const rp=window.rp={t,peers:[{x:peer[0],z:peer[1],th:peer[2],h:0,vehicle:"lapa",shown:true,away:false}],trace:[]};
   Date.now=()=>Math.floor(rp.t);
   window.WebSocket=class{constructor(){throw Error('Socket prohibited')}};
@@ -132,6 +135,9 @@ async function client(i){
        rp.done=true;return;
       }
       v[c.streetId]=[c.x,c.z,c.name,c.path?.id,Math.round(c.sampleTime),!!c.parkingHold];
+      if(watch!=null && c.streetId===Number(watch)){
+       v[c.streetId].push(c.v,c.freeSpeed,c.parkingGap,c.queueSent,c.parkingHold?.awaitingGap===true);
+      }
      }
      if(mode && rp.t>=join+round*100 && join+round*100<end){
       const ms=round*100;
@@ -160,7 +166,7 @@ async function client(i){
    requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
- },[initial[i],start,end,1000/Number(i?fps2:fps),at(1-i),exchange,initial[1],i]);
+ },[initial[i],start,end,1000/Number(i?fps2:fps),at(1-i),exchange,initial[1],i,inspect]);
  await page.goto(origin+'/?play&debug&streets=on&p2p=off&cloud=off&help=0&at='+at(i).join(','),{waitUntil:'domcontentloaded'});
  try{await page.waitForFunction(()=>window.rp.done,{timeout:70000,polling:500});}
  catch(e){console.error(errors.slice(-2),await page.evaluate(()=>[rp.t,rp.trace.length,!!window.game?.traffic,window.game?.car?.x,window.__props?.jobs?.size]));throw e;}
@@ -196,6 +202,13 @@ function compare(a,b){
 try{
  const traces=await Promise.all([client(0),client(1)]);
  assert.deepEqual(errors,[]);
+ if(inspect!=null){
+   const fields=['msFromJoin','x','z','model','path','routeMs','held','speed','freeSpeed','gap','sentMs','awaitingGap'];
+   const clients=traces.map(({trace})=>trace.filter(r=>r.v[inspect])
+     .map(r=>[Math.round(r.time-initial[1]),...r.v[inspect]]));
+   assert.ok(clients.every(rows=>rows.length),'Vehicle absent on at least one client');
+   console.log(JSON.stringify({inspect,fields,clients}));
+ }
  if(exchange){
   assert.equal(rounds.size,0,'Unpaired swap');
   if(exchange!=='control')for(let i=0;i<2;i++){

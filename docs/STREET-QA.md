@@ -1,5 +1,67 @@
 # Palermo Drive · Street playtest
 
+## 21 December · Traffic on staging d5ed2259
+
+**3/4 live traffic checks passed. Both Francia checks passed. At Marina the worst gap went from 0.63 m in the first run to 114.75 m in the second. Production stays on 0.5.516.**
+
+Both players start with the same route and timetable. On production, ordinary braking can put a car roughly 1.25 m behind schedule. On staging a car can wait for a blocked road to clear. A late joiner can miss that stop, so the whole queue can form differently.
+
+All six Marina snapshots arrived. Of 42 vehicle records, 32 already matched, one had left the simulation, two needed confirmation and seven triggered corrections. Two of those seven repositioned an unseen vehicle. On the second run, only 8 of 32 vehicles over 3 m apart had a recorded follow-up. The worst car on route 7306 had one copy stopped and the other moving for 11.82 seconds. The route clocks were 20.14 seconds apart at peak drift. Walkers passed 4/4 checks.
+
+Next, have one nearby player share the order of the queue and the stop or release time at the front. Test late joins and blocked approaches before release.
+
+<details>
+<summary>Live checks and architecture</summary>
+
+The sender sees its own delays. It can miss a car blocked only on the other screen. The online switch also controls pedestrians, so disabling it would change both systems. Within 55 m the lowest eligible handle sends the queue on ordinary position updates. Marina packs up to seven departures using the shared tile dictionary. Outside the trial, the same space holds four full IDs. The receiver validates the owner, tick and road data before checking the berth. A correction can change timing, never the car’s identity.
+
+The sender reserves up to two existing records for follow-ups. The receiving player can also request a second reading for a car still moving freely. Both ends must be hidden and the space clear for an immediate move. A visible gap of at least 8 m can trigger a gradual response. Local braking still wins. Francia uses individual clocks. New arrivals across town check the rear of the vehicle for obstructions.
+
+Two independent Chromium sessions, five metres apart on the staging relay, 24 seconds per site per run. Measurements in metres use matching IDs at common times and the worse direction. Cars need p95 ≤ 3 m and peak < 8 m. Walkers need p95 ≤ 1.5 m. Each direction needs matching models and at most one missing sample per three paired. At Francia the same walker (2058254639) reached 11.58 m apart on the first build and 12.06 m on the revised build, each time with one copy at the same spot. That outlier still needs work. Fixed objects and parked cars matched in every run. Client clock offsets differed by 2 to 52 ms. Each post-split send counts a new queue timestamp observed during the trace after the first gap over 3 m. Snapshot totals include the join.
+
+| Site and run | Car p95 | Peak | Walker p95 | Walker peak | Unpaired / paired cars | Unpaired / paired walkers | Cars sent again / split | Worst car follow-ups |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Marina 1 | 0.137 | 0.63 | 0.038 | 0.24 | 55 / 20662 | 72 / 105233 | 0 / 0 | 0 |
+| Francia 1 | 0.135 | 1.94 | 0.056 | 12.06 | 13 / 9773 | 26 / 84802 | 0 / 0 | 0 |
+| Marina 2 | 70.923 | 114.75 | 0.038 | 2.28 | 1598 / 19735 | 53 / 129360 | 8 / 32 | 1 |
+| Francia 2 | 0.205 | 1.02 | 0.055 | 4.26 | 17 / 8665 | 19 / 99047 | 0 / 0 | 0 |
+
+- Marina 2 · city-micro on route 7306, ID 3934851970.
+
+Before deployment, one live pair on ee0756b8 measured 21.13 m p95 and 50.83 m peak at Marina, 0.18 m and 2.49 m at Francia. Each live run sees a different shared time and traffic history. The live results therefore vary between runs.
+
+All four live traffic checks failed on the first trial build 5d10b4dc. Both Marina runs received every snapshot. Of 42 vehicle records, 34 were already close, two were below 3 m, four needed another reading and two corrected an unseen car. No packets failed validation. Across both sites, only 8 of 48 vehicles observed over 3 m apart got another recorded send after the split. Counts are per run. None of the four worst vehicles got one.
+
+</details>
+
+<details>
+<summary>Local validation and performance</summary>
+
+256 automated checks passed. The deployed version, HTML, three scripts and four music files matched the local build.
+
+32 simulated players in one minute, seven cars at Marina. The group sent 192 B parked and 1,216 B moving in extra queue data before relay fan-out, identical to the previous build. No queue-only messages. Existing 32 B cap and 55 m audience. No relay deployment.
+
+Two stationary players, 744 ms join difference at 30 and 24 Hz. With parked updates, p95 went from 0.704 to 0.698 m and peak stayed at 6.93 m. With frequent updates, p95 fell from 0.765 to 0.692 m and peak fell from 8.55 to 6.93 m. The pair used 72 B and 672 B respectively, unchanged. The traffic update took 0.8 to 1.0 ms at p95 with frequent updates during high host load.
+
+On the first trial build the frequent-update peak rose to 8.82 m. A hatchback on route 7468 had its position corrected four times and lost its speed after each correction. The scheduler treated a pending clearance check as a stop. The revised build holds position until the check runs and preserves rolling speed on a clear road. At 4.9 seconds the owner was driving at 9.12 m/s. The first receiver recorded 0 m/s and the revised one recorded 8.91 m/s.
+
+Local Chromium, 844 × 390 at DPR 2 and 4× CPU slowdown. Multiplayer off. Old is ee0756b8 and staging is d5ed2259. Each camera was sampled for six seconds per pass. The last four rows show the repeat. The repeat started at 73% CPU idle for the old version and about 30% for staging. The host was busier on staging, which limits the comparison. The first pair started at 72% and 74% idle. Physical phone performance remains unverified.
+
+| Site | Camera | Old FPS | Staging FPS | Old p95 ms | Staging p95 ms | Over 50 ms, old / new |
+| --- | --- | --- | --- | --- | --- | --- |
+| Francia | fixed | 59.8 | 59.4 | 18.7 | 18.9 | 0 / 1 |
+| Francia | sweep | 59.8 | 59.8 | 18.7 | 18.7 | 0 / 0 |
+| Marina | fixed | 59.2 | 59.5 | 19.5 | 19.5 | 0 / 0 |
+| Marina | sweep | 55.7 | 52.5 | 21.8 | 23.5 | 0 / 0 |
+| Francia | fixed 2 | 60.0 | 59.2 | 18.7 | 19.3 | 0 / 0 |
+| Francia | sweep 2 | 58.6 | 58.0 | 19.9 | 19.6 | 0 / 0 |
+| Marina | fixed 2 | 60.0 | 49.9 | 18.6 | 27.1 | 0 / 0 |
+| Marina | sweep 2 | 57.5 | 39.6 | 20.2 | 30.0 | 1 / 0 |
+
+Use node tools/bench/staging-pair.mjs --live-stg --long in an empty staging room. For the local pair use node tools/bench/marina-queue.mjs dist-stg 30 24 --exchange=moving and repeat with --exchange=parked. Add --inspect=998458172 to record the hatchback on both clients. Run node tools/bench/marina-francia.mjs dist-stg new for the frame tests.
+
+</details>
+
 ## 21 December · Borgo Vecchio and Marina on staging ee0756b8
 
 **Production stays on 0.5.516.** Passed 246 local checks, 1/6 live traffic checks and 6/6 live pedestrian checks. Late join queue disagreement still blocks production.
