@@ -458,7 +458,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     return false;
   }
 
-  function update(x,z,now,limit,focusX=x,focusZ=z,paired=false){
+  function update(x,z,now,limit,focusX=x,focusZ=z,paired=false,capacity=limit){
     // Opposite cameras must not select different boundary departures
     // that subsequently change who enters the junction first.
     if(paired){x=focusX;z=focusZ;}
@@ -522,6 +522,11 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     // One extra held car can put only one player over budget. The
     // same crossing must still get the same admission order on both.
     if(paired || matches+used>limit)list.sort(compare);
+    // An extra physical hold or a change in distance rank used to drop
+    // a moving vehicle for one frame. Re-admission could put it several
+    // metres back, across a different lane. Only retain existing bodies
+    // in the shared neighbourhood, within the original fleet ceiling.
+    const keepLimit=paired ? Math.min(capacity,limit+4) : limit;
     let heldLeft=used;
     for(const c of list){
       let v=active.get(c.id);
@@ -537,10 +542,10 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
         }
         continue;
       }
-      if(used>=limit){
+      if(used>=limit && !(used<keepLimit && v && !v.dead && c.priority<=120*120)){
         // The remaining list may still contain held departures which
         // need their debt updated, even if no new cars can be admitted.
-        if(heldLeft>0)continue;
+        if(heldLeft>0 || (used<keepLimit && c.priority<=120*120))continue;
         break;
       }
       if(v&&!v.dead&&v.path===c.p&&c.p.kind<4&&(v.lag||v.pace<1||v.syncUntil>now)){

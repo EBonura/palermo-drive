@@ -1774,22 +1774,30 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const cx = cam.position.x, cz = cam.position.z;
     const now=streetNow();
     const synced=!!env.sharedStreets?.();
-    sellers.update(cx,cz,now,synced?null:vs,baseY);
-    avoidance.refresh(synced, synced && env.streetPeers?.());
     streetFocus(focus,car,synced && env.streetPeers?.(),cx,cz);
-    let reserved=0, tails=0;
+    sellers.update(focus.x,focus.z,now,synced?null:vs,baseY);
+    avoidance.refresh(synced, synced && env.streetPeers?.());
+    let reserved=0, tails=0, vendorsInRange=0;
     // The opening frame still contains the outgoing private fleet.
     // Do not charge those cars to the shared budget or wait behind them.
     // Two spare instance slots cover visible end-of-route handovers.
     // Looking away from one must not admit an unrelated shared departure.
     if(synced) for(const v of vs)if((!v.street||v.fly||v.stranded||v.down) &&
-      (sharing||!privateDeparture(v)) && (!v.exitTail || ++tails>2)) reserved++;
+      (sharing||!privateDeparture(v)) && (!v.exitTail || ++tails>2)) {
+      // A vendor entering the outer 235 m streaming ring must not
+      // evict an unrelated car halfway through a shared intersection.
+      if(v.vendorId!==undefined && !v.vendorInRange)continue;
+      if(focus.shared && v.vendorId!==undefined)vendorsInRange++;
+      reserved++;
+    }
     // Admission happens before reactions. A player already standing on
     // the street must be in the very first collision test after a jump.
     samplePlayers = !sharing || now>=nextReaction || now<nextReaction-200 ||
       Math.abs(car.x-lastPlayerX)>12 || Math.abs(car.z-lastPlayerZ)>12;
     if (synced && samplePlayers) observePlayers();
-    const enabled=synced && lanes.update(cx,cz,now,Math.max(0,target-reserved),focus.x,focus.z,focus.shared);
+    const capacity=Math.max(0,MAXV-reserved);
+    const slots=Math.min(capacity,Math.max(0,target-reserved+vendorsInRange));
+    const enabled=synced && lanes.update(cx,cz,now,slots,focus.x,focus.z,focus.shared,capacity);
     if(enabled&&!sharing)for(let i=vs.length-1;i>=0;i--)if(privateDeparture(vs[i]))removeAt(i);
     sharing=enabled;
     acc += Math.min(dt, 0.1);

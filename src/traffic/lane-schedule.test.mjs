@@ -340,3 +340,31 @@ test('one fewer available slot never reverses which shared departure enters firs
   assert.deepEqual(first(2),[8,7]);
   assert.deepEqual(first(1),[8]);
 });
+
+test('a brief loss of fleet slots never re-admits a car across a shared junction',()=>{
+  const make=()=>{
+    const tile={done:true,x0:0,z0:0,edges:[],src:{data:{sharedLanes:[]}}};
+    const G={NX:[],NZ:[],version:1,tiles:new Map([[0,tile]])};
+    for(let i=0;i<12;i++){
+      G.NX.push(90+2*i);G.NZ.push(0);
+      tile.edges.push({a:i,len:10,dx:0,dz:1,w:5});
+      tile.src.data.sharedLanes.push(-(i+1),0,20000,1,0,i,2000);
+    }
+    return laneSchedule(G,(id,kind,e)=>({id,age:0,route:[e]}));
+  };
+  const s=make();
+  const tick=(ms,limit,capacity)=>s.update(0,0,departure+ms,limit,0,0,true,capacity);
+  tick(0,8,12);
+  const first=[...s.active.values()];
+  assert.equal(first.length,8,'do not fill spare slots with new arrivals');
+  tick(16,7,12);
+  assert.deepEqual([...s.active.values()],first);
+  tick(32,8,12);
+  for(const v of first)assert.equal(s.active.get(v.id),v);
+  tick(48,2,12);
+  assert.equal(s.active.size,6,'at most four protected incumbents');
+  tick(64,2,4);
+  assert.equal(s.active.size,4,'respect the fleet ceiling');
+  s.update(0,0,departure+80,2,-100,0,true,12);
+  assert.equal(s.active.size,2,'release distant incumbents');
+});
