@@ -341,7 +341,8 @@ export function createPolice(env, T) {
   function tick(dt) {
     const lv = level(), sp = hyp(car.vx, car.vz);
     // chaos that comes from driving rather than from a single hit
-    if (sp > 6.5 && peds && busted <= 0 && grace <= 0 && !(car.agl > 3)) {   // (not up in the air: wings, src/player/vehicle-air.js)
+    // The walker shares the vehicle's velocity fields and can sprint at 10 m/s.
+    if (!car.onFoot && sp > 6.5 && peds && busted <= 0 && grace <= 0 && !(car.agl > 3)) {   // (not up in the air: wings, src/player/vehicle-air.js)
       if (peds.near(car.x, car.z, 11) >= 5) chaos('market', 0.45 * dt);   // a quarter of what it was (22 Nov 2026): a few seconds on a pavement filled the sirens
       if (raisedMask(car.x, car.z) && peds.near(car.x, car.z, 6) >= 2) chaos('sidewalk', 0.3 * dt);
     }

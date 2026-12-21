@@ -1337,6 +1337,7 @@ sfida = createSfida({ stolenId: () => vehicle.borrowed() ? vehicle.activeVehicle
       return onFoot;
     }, driverClear, scene, camera, car, pedestrians, groundY, floorY: (x, z) => groundY(x, z) + (raisedMask(x, z) ? CURB : 0), shout: shouts.shout, sfx, shake: k => vehicle.camFx?.({ trauma: k }), swing: (contact, how) => slap.start(contact, how), parked: () => onFoot ? lastVehiclePose : null, sweep: (x, z, r) => propsApi.sweep?.(x, z, r) || 0, clearVehicles: (x, z, r, loose) => propsApi.clearVehicles?.(x, z, r, loose) || null, fixed: (x, z, r) => !!propsApi.fixedWithin?.(x, z, r), solid: (x,z,r) => !!propsApi.solidWithin?.(x,z,r), traffic, game });
 if (window.game) window.game.sfida = sfida;
+if (params.has('memcheck')) import('./diag/memory-check.js').then(m => m.startMemoryCheck(renderer, sfida, canvasStats, game));
 game.inSfida = () => !!sfida?.active();   // the call cards wait while a Sciarra is open (src/jobs/mission-director.js)
 if (params.has('sfida')) {   // ?sfida=picciottu[&sfidaat=x,z,deg]: a Sfida in a fixed test ring, on the lawn of Piazza Magione unless sfidaat says where (x, z from proj) and which way the fighters face (degrees)
   const type = params.get('sfida') || 'picciottu', at = (params.get('sfidaat') || '').split(',').map(Number);

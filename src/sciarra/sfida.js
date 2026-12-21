@@ -969,14 +969,26 @@ export function createSfida({ stolenId, pullOver, driverClear, scene, camera, ca
   // SCIARRA! slams across on a black band; the ring is set up under the dark back while the pieces fly, and a white wipe hands over. Mockup: thread artifact.
   let grab = null;
   function snapshot() {
-    try { const v = document.getElementById('view'); if (!v?.width) return null; const c = document.createElement('canvas'); c.width = Math.min(v.width, 1280); c.height = Math.round(v.height * c.width / v.width); const g = c.getContext('2d'); g.filter = 'saturate(.55)'; g.drawImage(v, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.82); } catch (e) { return null; }
+    const v = document.getElementById('view');
+    if (!v?.width || !v.height) return null;
+    const c = document.createElement('canvas');
+    try {
+      c.width = Math.min(v.width, 1280);
+      c.height = Math.round(v.height * c.width / v.width);
+      const g = c.getContext('2d');
+      if (!g) return null;
+      g.filter = 'saturate(.55)';
+      g.drawImage(v, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.82);
+    } catch { return null; }
+    finally { c.width = c.height = 0; }  // The shards use the encoded image only.
   }
   let transWord = '';   // what slams across the next transition instead of Sciarra! (the fermo's own word)
   function transition(onCovered) {
     const p = toScreen(car.x, floorY(car.x, car.z) + 1.2, car.z), cx = Math.min(innerWidth * 0.8, Math.max(innerWidth * 0.2, p.ok ? p.x : innerWidth / 2)), cy = Math.min(innerHeight * 0.8, Math.max(innerHeight * 0.3, p.ok ? p.y : innerHeight * 0.6));
     let done = false;
     const go = img => { if (done) return; done = true; grab = null; shatter(img, cx, cy, onCovered); };
-    grab = go; setTimeout(() => go(snapshot()), 90);   // no frame drawn in time (paused, hidden tab): whatever the canvas still holds, or a plain colour
+    grab = go; setTimeout(() => { if (grab === go) go(snapshot()); }, 90);   // no frame drawn in time (paused, hidden tab): whatever the canvas still holds, or a plain colour
   }
   function shatter(img, cx, cy, onCovered) {
     const W = innerWidth, H = innerHeight, R = Math.hypot(W, H), DUR = 1500, o = { duration: DUR, fill: 'forwards' }, rnd2 = (a, b) => a + Math.random() * (b - a);
