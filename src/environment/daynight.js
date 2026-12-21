@@ -12,11 +12,12 @@ import { worldHour, HOUR_MS, DAY_MS } from '../core/world-hour.js';
 //
 // Drives: sun/moon direction and colour (SUN_DIR is the live light direction, mutated in place), the physical sky (patched so it
 // hands over to a pink-lilac twilight gradient, stars and a moon), fog, hemisphere light, exposure, the sky-gradient environment
-// map (re-baked only while its colours move), the sea shader, street lamps (halo points + ground pools, no real lights), lit
+// map (re-baked only while its colours move), the sea shader, street lamps (halo points + ground pools, two nearby point lights above Low), lit
 // windows (a uniform read by the facade shader in buildings.js), the player's headlights and tail lamps, a clock above the street in the map capsule.
 // Settings (game.settings.timeStart 'palermo'|'morning'|'afternoon'|'sunset'|'night', timeSpeed 'off'|'slow'|'normal'|'fast') come from the
 // Options screen while offline. Online uses the shared street clock. Offline ?time=HH (also 19.5) freezes the clock for screenshots, ?timespeed=MINUTES_PER_DAY lets it run again.
 // The weather (src/environment/weather.js, stepped from here with the hour shown) bends the palette after it is blended: weatherPalette below.
+import { streetLightPair } from './street-light-pair.js';
 import { palermoHour } from './palermo-time.js';
 import * as THREE from 'three';
 import { uploadCanvasRegion } from '../render/canvas-region.js';
@@ -903,9 +904,9 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   // src/render/shading.js, so by day it costs a branch on the GPU and its uniforms on the CPU.
   let rl = null, rlAcc = 0, holdLights = params.get('lighthold') !== 'off';   // ?lighthold=off: the dark lights' uniforms follow the camera as three.js has them (for comparing)
   if (st.quality !== 'low') {
-    const pts = [0, 1].map(() => { const l = new THREE.PointLight('#ff9a3c', 0, 38, 1.5); l.castShadow = false; scene.add(l); return { l, tx: 0, ty: 0, tz: 0, k: 0 }; });
+    const pts = [0, 1].map(() => { const l = new THREE.PointLight('#ff9a3c', 0, 38, 1.5); l.castShadow = false; scene.add(l); return l; });
     const spot = new THREE.SpotLight('#fff0cf', 0, 42, 0.5, 0.75, 1.5); spot.castShadow = false; scene.add(spot, spot.target);
-    rl = { pts, spot };
+    rl = { pts, spot, street: streetLightPair(pts) };
   }
   // Dark, they must not cost uniforms either. three.js works each light's place out in view space every frame and sends it to every program whose copy differs: with the
   // camera moving that is a uniform3f for the two lamps' positions and the headlight's position and direction in each program of the frame, about 110 calls by day for values
@@ -919,7 +920,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
       if (!litMat || ++rlTry % 30 !== 1) return;
       const u = renderer.properties.get(litMat).uniforms, P = u && u.pointLights && u.pointLights.value, S = u && u.spotLights && u.spotLights.value;
       const ok = (a, n, l) => Array.isArray(a) && a.length === n && a.every(q => q && q.position && q.position.isVector3 && q.distance === l.distance && q.decay === l.decay);
-      if (!ok(P, 2, rl.pts[0].l) || !ok(S, 1, rl.spot) || !S[0].direction || !S[0].direction.isVector3) return;   // (a material last drawn in the Garage, or one since disposed: another try in half a second)
+      if (!ok(P, 2, rl.pts[0]) || !ok(S, 1, rl.spot) || !S[0].direction || !S[0].direction.isVector3) return;   // (a material last drawn in the Garage, or one since disposed: another try in half a second)
       rlU = { pts: P.slice(), spot: S[0], on: [true, true] };
     }
     const set = (i, vs, dark) => {
@@ -927,27 +928,17 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
       rlU.on[i] = !dark;
       for (const v of vs) for (const k of HOLD) { if (dark) v[k] = held; else delete v[k]; }
     };
-    set(0, [rlU.pts[0].position, rlU.pts[1].position], rl.pts[0].l.intensity === 0 && rl.pts[1].l.intensity === 0);
+    set(0, [rlU.pts[0].position, rlU.pts[1].position], rl.pts[0].intensity === 0 && rl.pts[1].intensity === 0);
     set(1, [rlU.spot.position, rlU.spot.direction], rl.spot.intensity === 0);
   }
   function updateRealLights(dt, lampOn, headOn) {
     if (!rl) return;
     rlAcc -= dt;
-    if (rlAcc <= 0 && car && lamps && !lamps.none) { // re-pick the two closest bulbs a few times a second
+    if (rlAcc <= 0) {
       rlAcc = 0.25;
-      const a = lamps.pos; let b0 = -1, d0 = 1e9, b1 = -1, d1 = 1e9;
-      for (let i = 0; i < lamps.n; i++) {
-        const dx = a[i * 3] - car.x, dz = a[i * 3 + 2] - car.z, d = dx * dx + dz * dz;
-        if (d < d0) { b1 = b0; d1 = d0; b0 = i; d0 = d; } else if (d < d1) { b1 = i; d1 = d; }
-      }
-      [[b0, d0], [b1, d1]].forEach(([b, d], i) => { const p = rl.pts[i]; if (b < 0) return; p.tx = a[b * 3]; p.ty = a[b * 3 + 1] - 0.4; p.tz = a[b * 3 + 2]; p.k = 1 - ss(28, 52, Math.sqrt(d)); });
+      rl.street.select(lamps, car);
     }
-    const f = 1 - Math.exp(-dt * 6);
-    for (const p of rl.pts) {
-      if (p.l.intensity === 0 && p.k === 0) { p.l.position.set(p.tx, p.ty, p.tz); }
-      p.l.position.x += (p.tx - p.l.position.x) * f; p.l.position.y += (p.ty - p.l.position.y) * f; p.l.position.z += (p.tz - p.l.position.z) * f;
-      p.l.intensity = 55 * lampOn * p.k;
-    }
+    rl.street.update(dt, lampOn);
     if (car) {
       const sn = Math.sin(car.th), cs = Math.cos(car.th), gy = groundY(car.x, car.z);
       rl.spot.position.set(car.x + sn * 1.3, gy + 0.9, car.z + cs * 1.3); rl.spot.target.position.set(car.x + sn * 14, gy - 0.2, car.z + cs * 14);
