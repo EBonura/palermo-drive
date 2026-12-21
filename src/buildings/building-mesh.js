@@ -1,4 +1,16 @@
-import { compactIds } from '../render/compact.js';
+import { compactIds, compactUnit16 } from '../render/compact.js';
+
+// Plaster and shop tints can exceed white. Store half their linear value
+// and use the atlas material's diffuse multiplier to restore it. This also
+// works when a mesh falls back to float for negative or extra-bright tints.
+export const FACADE_TINT_SCALE = 2;
+
+// Pack before the worker transfer. Leave positions and tiled UVs exact
+// so adjoining walls meet and shops keep the same floor(uv) selection.
+export function packBuildingBuffers({P,N,C,U,I,L}) {
+  return {P, N:compactUnit16(N,true), C:compactUnit16(C,false), U, L:compactIds(L), I};
+}
+
 const freeGeometry = [];
 const PAGE_VERTICES = 2048;
 function takeGeometry() {
@@ -35,7 +47,7 @@ export class FaceWriter {
   }
   v(p, nx, ny, nz, col, layerIdx) {
     const { P, N, C, U, L } = this.buf;
-    const i = this.buf.count++, k = p[5];
+    const i = this.buf.count++, k = p[5] / FACADE_TINT_SCALE;
     P[i * 3] = p[0]; P[i * 3 + 1] = p[1]; P[i * 3 + 2] = p[2];
     N[i * 3] = nx; N[i * 3 + 1] = ny; N[i * 3 + 2] = nz;
     C[i * 3] = col.r * k; C[i * 3 + 1] = col.g * k; C[i * 3 + 2] = col.b * k;
@@ -188,7 +200,7 @@ export function* writeFaces({pages,faces,n,ni}, sliceOver) {
     }
     if (faces && sliceOver()) yield;
   }
-  return {P,N,C,U,L:compactIds(L),I};
+  return packBuildingBuffers({P,N,C,U,I,L});
 }
 export function buildingMeshTask(payload) {
   const value=writeFaces(payload,()=>false).next().value;

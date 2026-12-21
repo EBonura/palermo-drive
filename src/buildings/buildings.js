@@ -1,5 +1,5 @@
 import { FOOD_DOORS } from '../spisa/food-doors.js';
-import { FaceWriter, FaceRecords, writeFaces } from './building-mesh.js';
+import { FaceWriter, FaceRecords, writeFaces, packBuildingBuffers, FACADE_TINT_SCALE } from './building-mesh.js';
 import { planBuildings, bindPlan } from './building-plan.js';
 import { civicRoofs, roofStripes } from './civic-roofs.js';
 import { CIVIC_FRONTS } from './civic-fronts.js';
@@ -20,7 +20,6 @@ import * as THREE from 'three';
 import { CASSARO } from '../render/cassaro.js';
 import { speronePanel } from './sperone.js';
 import { coreCount, coreBay } from './estate-cores.js';
-import { compactIds } from '../render/compact.js';
 import { D, HAS_NEAR, groundY, proj, pairs, signedArea, rng, inPoly } from '../core/core.js';
 import SPECS from '../../assets/facades/specs.js';
 import './viale-specs.js';
@@ -158,6 +157,7 @@ function* buildAtlasIter(renderer) {
 
 function atlasMaterial(tex, cutout) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0, side: cutout ? THREE.DoubleSide : THREE.FrontSide, alphaTest: cutout ? 0.45 : 0 });
+  m.color.setScalar(FACADE_TINT_SCALE);
   if (!cutout) m.userData.cassaro = 'facade';
   m.onBeforeCompile = sh => {
     sh.uniforms.uTex = { value: tex };
@@ -263,15 +263,15 @@ class GB extends FaceWriter {
       if (j < I.length && sliceOver()) yield;
     }
     this.pages.length = 0;
-    return wrapMesh(mat, { P, N, C, U, I, L: compactIds(L) });
+    return wrapMesh(mat, packBuildingBuffers({ P, N, C, U, I, L }));
   }
 }
 
 function wrapMesh(mat, { P, N, C, U, I, L }) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(P, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(C, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(N, 3, N instanceof Int16Array));
+    g.setAttribute('color', new THREE.BufferAttribute(C, 3, C instanceof Uint16Array));
     g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
     g.setAttribute('aLayer', new THREE.BufferAttribute(L, 1));
     g.setIndex(new THREE.BufferAttribute(I, 1));

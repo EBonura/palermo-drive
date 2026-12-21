@@ -1,14 +1,13 @@
-import { FaceWriter, FaceRecords, writeFaces, buildingMeshTask } from '../../src/buildings/building-mesh.js';
+import { FaceWriter, FaceRecords, writeFaces, buildingMeshTask, packBuildingBuffers, FACADE_TINT_SCALE } from '../../src/buildings/building-mesh.js';
 // node tools/bench/building-buffers.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from '../build/node_modules/three/build/three.module.js';
-import { compactIds } from '../../src/render/compact.js';
 
 // Exercise the production writer without starting the map and texture painters.
 const src = readFileSync(new URL('../../src/buildings/buildings.js', import.meta.url), 'utf8');
 const writer = src.slice(src.indexOf('class GB extends'), src.indexOf('class NullGB'));
-const GB = new Function('FaceWriter','FaceRecords','THREE', 'compactIds', 'sliceOver', writer + '\nreturn GB;')(FaceWriter, FaceRecords, THREE, compactIds, () => true);
+const GB = new Function('FaceWriter','FaceRecords','THREE', 'packBuildingBuffers', 'sliceOver', writer + '\nreturn GB;')(FaceWriter, FaceRecords, THREE, packBuildingBuffers, () => true);
 const col = new THREE.Color(.8, .7, .4);
 function wall(g, x) {
   g.panel(x, 0, x + 1, 0, 0, 3, 1, 1, .5, 1, 0, 1, 3, col);
@@ -49,13 +48,28 @@ for (let pass = 0; pass < 8; pass++) {
   g.t(p, q, r, 0, -1, 0, 300, col, [.25, .5, .75]);
   wall(g, pass + 5);
   const geo = finish(g.mesh());
-  assert.equal(geo.attributes.normal.getX(2048), .25);
+  assert.ok(geo.attributes.normal.array instanceof Int16Array);
+  assert.ok(geo.attributes.color.array instanceof Uint16Array);
+  assert.ok(Math.abs(geo.attributes.normal.getX(2048) - .25) <= .5/32767);
+  assert.equal(geo.attributes.normal.getY(2045), -1);
+  assert.ok(Math.abs(geo.attributes.color.getX(2048) * FACADE_TINT_SCALE - col.r) <= 1/65535);
   assert.equal(geo.attributes.aLayer.getX(2048), 300);
   assert.equal(geo.index.count, 2055);
   assert.deepEqual([...geo.index.array.slice(-9)], [2046,2047,2048,2049,2050,2051,2049,2051,2052]);
   assert.equal(geo.attributes.position.getX(2049), pass + 5);
   first ??= geo;
   assert.equal(first.attributes.position.getX(2049), 5);
+}
+// Keep linear overbright colors. Out-of-range attributes fall back
+// independently, without applying WebGL normalization to float arrays.
+for (const [red, nz] of [[1.47, 1], [2.25, 1], [-.125, 1], [1.5, -1.25]]) {
+  const g = new GB();
+  g.panel(0, 0, 1, 0, 0, 3, 1, 1, 1, 1, 0, nz, 3, new THREE.Color(red, .75, .5));
+  const { color, normal } = finish(g.mesh()).attributes;
+  assert.equal(color.normalized, red >= 0 && red <= FACADE_TINT_SCALE);
+  assert.equal(normal.normalized, Math.abs(nz) <= 1);
+  assert.ok(Math.abs(color.getX(0) * FACADE_TINT_SCALE - red) <= 1/65535);
+  assert.equal(normal.getZ(0), nz);
 }
 assert.equal(one.attributes.position.getX(65532), 16383);
 console.log('Building buffers passed mixed faces, interleaved growth, mesh isolation and index width checks.');
