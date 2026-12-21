@@ -43,6 +43,11 @@ pub struct Conn {
     pub parts_ok: bool,
     street_ok: bool,
     traffic_ok: bool,
+    /// Info or parts that came sooner than the relay passes them on: kept (a newcomer gets them at once) and told to the holders with the first frame after the gap, see `tell_due`. Saved in the attachment.
+    info_due: bool,
+    parts_due: bool,
+    /// The page's own number (proto::CAP_SESSION), all zeros until told. Saved in the attachment.
+    session: [u8; SESSION_LEN],
     pub pos: Option<(f32, f32)>,
     /// Who this player receives.
     pub set: Vec<u16>,
@@ -77,6 +82,7 @@ pub struct Conn {
     last_roster_ms: Option<u64>,
     malformed: u32,
     rate_strikes: u32,
+    stall_credit: u32,
     last_strike_ms: u64,
     pos_dirty: bool, // movement since the last attachment checkpoint, including between recomputes
     last_recompute: Option<u64>,
@@ -97,6 +103,9 @@ impl Conn {
             parts_ok: false,
             street_ok: false,
             traffic_ok: false,
+            info_due: false,
+            parts_due: false,
+            session: [0; SESSION_LEN],
             sync_due: 0,
             sync_last_state: 0,
             street_tx: Bucket::full((4.0, 6.0), now),
@@ -123,6 +132,7 @@ impl Conn {
             last_roster_ms: None,
             malformed: 0,
             rate_strikes: 0,
+            stall_credit: 0,
             last_strike_ms: 0,
             pos_dirty: false,
             last_recompute: None,
@@ -136,7 +146,8 @@ impl Conn {
     pub fn encode(&self) -> Vec<u8> {
         let mut o = vec![3u8];
         o.extend_from_slice(&self.handle.to_le_bytes());
-        o.push(self.helloed as u8 | (self.pos.is_some() as u8) << 1 | (self.street_ok as u8) << 2 | (self.traffic_ok as u8) << 3);
+        o.push(self.helloed as u8 | (self.pos.is_some() as u8) << 1 | (self.street_ok as u8) << 2 | (self.traffic_ok as u8) << 3
+            | (self.info_due as u8) << 4 | (self.parts_due as u8) << 5);
         o.extend_from_slice(&self.connected_ms.to_le_bytes());
         o.push(self.ip.len() as u8);
         o.extend_from_slice(self.ip.as_bytes());
@@ -154,6 +165,7 @@ impl Conn {
         o.push(self.parts_ok as u8);
         o.push(self.parts.len() as u8);
         o.extend_from_slice(&self.parts);
+        o.extend_from_slice(&self.session);
         o
     }
 
@@ -201,6 +213,9 @@ impl Conn {
         let mut c = Conn::new(handle, &ip, now);
         c.helloed = flags & 1 != 0;
         c.street_ok = flags & 4 != 0;
+        c.info_due = flags & 16 != 0;
+        c.parts_due = flags & 32 != 0;
+        c.stall_credit = stall_credit(IDLE_MS);   // the room slept, so how long this one was silent is not known
         c.connected_ms = connected_ms;
         c.info = info;
         c.pos = (flags & 2 != 0).then_some((x, z));
@@ -219,6 +234,9 @@ impl Conn {
                     return None;
                 }
                 c.parts = r.take(n)?.to_vec();
+                if !r.0.is_empty() {   // written since the page's number
+                    c.session = r.take(SESSION_LEN)?.try_into().unwrap();
+                }
             }
         }
         Some(c)
@@ -472,6 +490,10 @@ impl Hub {
             self.stats.frames_in += 1;
             self.stats.bytes_in += len as u64;
         }
+        let silent = now.saturating_sub(c.last_seen);
+        if silent >= 1_000 {
+            c.stall_credit = c.stall_credit.max(stall_credit(silent));
+        }
         c.last_seen = now;
         // Only the bounded, opted-in v3 traffic envelope may exceed MAX_FRAME.
         // No recursion or bundles. Its one pose has the ordinary charge and checks.
@@ -495,6 +517,10 @@ impl Hub {
         if !within_rate {
             self.count_drop("rate");
             let c = self.conns.get_mut(&handle).unwrap();
+            if c.stall_credit > 0 {
+                c.stall_credit -= 1;
+                return acts;
+            }
             if now.saturating_sub(c.last_strike_ms) > RATE_FORGIVE_MS {
                 c.rate_strikes = 0;
             }
@@ -546,7 +572,7 @@ impl Hub {
             }
             (false, _) => self.kick(handle, CLOSE_POLICY, "hello first", now, &mut acts),
             (true, Frame::Hello { .. }) => self.kick(handle, CLOSE_POLICY, "second hello", now, &mut acts),
-            (true, Frame::Info { info }) => self.on_info(handle, info, now, &mut acts),
+            (true, Frame::Info { info }) => self.on_info(handle, info, &mut acts),
             (true, Frame::State { body, x, z, hits }) => {
                 self.on_state(handle, body, (x, z), hits, now, &mut acts);
                 if let Some((_, payload)) = wrapped {
@@ -556,8 +582,10 @@ impl Hub {
             (true, Frame::Say { phrase }) => self.on_say(handle, phrase, now, &mut acts),
             (true, Frame::To { handle: target, direct }) => self.on_to(handle, target, direct, now, &mut acts),
             (true, Frame::Roster { long }) => self.on_roster(handle, long, now, &mut acts),
-            (true, Frame::Parts { codes }) => self.on_parts(handle, codes, now, &mut acts),
+            (true, Frame::Parts { codes }) => self.on_parts(handle, codes, &mut acts),
+            (true, Frame::Session { id }) => self.on_session(handle, id, now, &mut acts),
         }
+        self.tell_due(handle, now, &mut acts);
         self.piggyback_online(handle, now, &mut acts);
         self.flush_due(now, &mut acts);
         acts
@@ -586,37 +614,70 @@ impl Hub {
         acts.push(Action::Send(handle, if long { roster_long_frame(online, &entries) } else { roster_frame(online, &entries) }));
     }
 
-    fn on_info(&mut self, handle: u16, info: &[u8], now: u64, acts: &mut Vec<Action>) {
+    fn on_info(&mut self, handle: u16, info: &[u8], acts: &mut Vec<Action>) {
         let c = self.conns.get_mut(&handle).unwrap();
-        if c.last_info_ms.is_some_and(|t| now < t + INFO_EVERY_MS) {
-            self.count_drop("info rate");
+        if c.info != info || !c.info_due {
+            c.info = info.to_vec();
+            c.info_due = true;
+            acts.push(Action::Persist(handle));
+        }
+    }
+
+    /// Passes on an info or parts change once the gap since the last one is over. Called after every accepted frame, so there is no timer: a change sent too soon goes with the sender's next frame after the gap.
+    /// It used to be dropped, and two changes sent 2.2 s apart arrive closer than 2 s whenever the network bunches them, which left a driver on foot on everybody's screen until the next change.
+    fn tell_due(&mut self, handle: u16, now: u64, acts: &mut Vec<Action>) {
+        let Some(c) = self.conns.get_mut(&handle) else { return };
+        if !c.info_due && !c.parts_due {
             return;
         }
-        c.last_info_ms = Some(now);
-        c.info = info.to_vec();
+        if c.info_due && c.last_info_ms.is_none_or(|t| now >= t + INFO_EVERY_MS) {
+            c.info_due = false;
+            c.last_info_ms = Some(now);
+            // A repeated ENTER is how a receiver learns a changed name or livery.
+            let frame = enter(handle, &c.info);
+            acts.extend(c.watchers.iter().map(|w| Action::Send(*w, frame.clone())));
+            acts.push(Action::Persist(handle));
+        }
+        if c.parts_due && c.last_parts_ms.is_none_or(|t| now >= t + PARTS_EVERY_MS) {
+            c.parts_due = false;
+            c.last_parts_ms = Some(now);
+            let frame = parts_frame(handle, &c.parts);
+            let watchers = c.watchers.clone();
+            acts.extend(watchers.into_iter().filter(|w| self.conns.get(w).is_some_and(|r| r.parts_ok)).map(|w| Action::Send(w, frame.clone())));
+            acts.push(Action::Persist(handle));
+        }
+    }
+
+    /// The page says which one it is. Another connection of the same page is the one its network left behind: closed now, so nobody sees the player twice.
+    fn on_session(&mut self, handle: u16, id: [u8; SESSION_LEN], now: u64, acts: &mut Vec<Action>) {
+        let c = self.conns.get_mut(&handle).unwrap();
+        if c.ver != VERSION_3 || c.session != [0; SESSION_LEN] {
+            self.count_drop("session");
+            return;
+        }
+        c.session = id;
         acts.push(Action::Persist(handle));
-        // A repeated ENTER is how a receiver learns a changed name or livery.
-        let frame = enter(handle, info);
-        acts.extend(c.watchers.iter().map(|w| Action::Send(*w, frame.clone())));
+        let old: Vec<u16> = self.conns.values().filter(|o| o.handle != handle && o.session == id).map(|o| o.handle).collect();
+        for h in old {
+            self.kick(h, CLOSE_GOING_AWAY, "same page again", now, acts);
+        }
     }
 
     /// The parts a v3 player wears. The first one it sends is also its yes to T_PARTS: it is then sent the parts of everybody it holds, and from then on every change. Those who hold it and said yes are told of a change.
-    fn on_parts(&mut self, handle: u16, codes: &[u8], now: u64, acts: &mut Vec<Action>) {
+    fn on_parts(&mut self, handle: u16, codes: &[u8], acts: &mut Vec<Action>) {
         let c = self.conns.get_mut(&handle).unwrap();
-        if c.ver != VERSION_3 || c.last_parts_ms.is_some_and(|t| now < t + PARTS_EVERY_MS) {
-            self.count_drop("parts rate");
+        if c.ver != VERSION_3 {
+            self.count_drop("parts version");
             return;
         }
-        c.last_parts_ms = Some(now);
         let first = !c.parts_ok;
-        let changed = c.parts != codes;
         c.parts_ok = true;
-        c.parts = codes.to_vec();
-        acts.push(Action::Persist(handle));
-        if changed {
-            let frame = parts_frame(handle, codes);
-            let watchers = self.conns[&handle].watchers.clone();
-            acts.extend(watchers.into_iter().filter(|w| self.conns.get(w).is_some_and(|r| r.parts_ok)).map(|w| Action::Send(w, frame.clone())));
+        if c.parts != codes {
+            c.parts = codes.to_vec();
+            c.parts_due = true;   // told by `tell_due`
+        }
+        if first || c.parts_due {
+            acts.push(Action::Persist(handle));
         }
         if first {
             let held = self.conns[&handle].set.clone();
@@ -1311,10 +1372,17 @@ mod tests {
         hub.on_binary(a, &state(0.0, 0.0), 1100);
         let acts = hub.on_binary(b, &info("Bobby"), 1200);
         assert_eq!(of_type(&acts, a, 2), vec![&enter(b, &info("Bobby")[1..])]);
-        // a second INFO within 2 s is dropped
-        assert!(sent(&hub.on_binary(b, &info("Bob2"), 2000), a).is_empty());
-        assert_eq!(hub.stats.dropped["info rate"], 1);
-        assert_eq!(sent(&hub.on_binary(b, &info("Bob3"), 3300), a).len(), 1);
+        // more within 2 s are kept, and the last of them goes with the first frame after the gap, once
+        assert!(of_type(&hub.on_binary(b, &info("Bob2"), 2000), a, 2).is_empty());
+        assert!(of_type(&hub.on_binary(b, &info("Bob3"), 2100), a, 2).is_empty());
+        assert!(of_type(&hub.on_binary(b, &state(10.0, 0.0), 3100), a, 2).is_empty());
+        let saved = [a, b].map(|h| Conn::decode(&hub.conn(h).unwrap().encode(), 3150).unwrap());
+        assert_eq!(of_type(&hub.on_binary(b, &state(10.0, 0.0), 3300), a, 2), vec![&enter(b, &info("Bob3")[1..])]);
+        assert!(of_type(&hub.on_binary(b, &state(10.0, 0.0), 6000), a, 2).is_empty());
+        // and it is still owed after a hibernation
+        let mut woke = Hub::new(9);
+        woke.restore(saved.into());
+        assert_eq!(of_type(&woke.on_binary(b, &state(10.0, 0.0), 9000), a, 2), vec![&enter(b, &info("Bob3")[1..])]);
     }
 
     #[test]
@@ -2264,12 +2332,13 @@ mod tests {
         // the same again is not news; a change, to nothing, is
         assert!(of_type(&hub.on_binary(a, &[7, 9, 42], 4_000), b, T_PARTS).is_empty());
         assert_eq!(of_type(&hub.on_binary(a, &[7], 7_000), b, T_PARTS), vec![&parts_frame(a, &[])]);
-        // too fast: dropped
+        // too fast: kept, and told once the gap is over
         assert!(of_type(&hub.on_binary(a, &[7, 1], 7_500), b, T_PARTS).is_empty());
-        assert_eq!(hub.stats.dropped["parts rate"], 1);
+        assert_eq!(of_type(&hub.on_binary(a, &state(0.0, 0.0), 9_100), b, T_PARTS), vec![&parts_frame(a, &[1])]);
+        assert!(of_type(&hub.on_binary(a, &state(0.0, 0.0), 9_500), b, T_PARTS).is_empty());
         // a player that says yes late is sent what the others wear
-        hub.on_binary(a, &[7, 3], 10_000);
-        let acts = hub.on_binary(c, &[7], 10_000);
+        hub.on_binary(a, &[7, 3], 11_200);
+        let acts = hub.on_binary(c, &[7], 11_200);
         assert_eq!(of_type(&acts, c, T_PARTS), vec![&parts_frame(a, &[3])]);
         // a player that wears them comes into range of one that said yes: the ENTER, then the parts
         let far = spawn3(&mut hub, "far", 5000.0, 0.0, 12_000);
@@ -2302,12 +2371,12 @@ mod tests {
         // a record of the version before this one (a relay that was asleep over a deploy) is a v2 player
         let mut old = hub.conn(b).unwrap().encode();
         old[0] = 2;
-        old.truncate(old.len() - 4);   // the version, the size and the parts block
+        old.truncate(old.len() - 4 - SESSION_LEN);   // the version, the size, the parts block and the page's number
         let o = Conn::decode(&old, 5).unwrap();
         assert_eq!((o.ver, o.k), (2, 8));
         // a record with a bad version or size is refused
         let mut bad = hub.conn(b).unwrap().encode();
-        let n = bad.len();
+        let n = bad.len() - SESSION_LEN;
         bad[n - 4] = 9;
         assert!(Conn::decode(&bad, 5).is_none());
         let mut bad = hub.conn(b).unwrap().encode();
@@ -2324,5 +2393,120 @@ mod tests {
         big.ip = "2001:db8:ffff:ffff::/64".into();
         big.info = vec![0; 64];
         assert!(big.encode().len() * 2 < 2048, "{}", big.encode().len() * 2);
+    }
+
+    fn session(n: u8) -> Vec<u8> {
+        [&[11u8][..], &[n; SESSION_LEN]].concat()
+    }
+
+    #[test]
+    fn a_stalled_phone_is_not_a_flood_but_a_script_still_is() {
+        let too_fast = |acts: Vec<Action>| acts.iter().any(|x| matches!(x, Action::Close(_, 1008, "too fast")));
+        // 30 s of nothing, then all of it at once
+        let mut hub = Hub::new(1);
+        let a = join(&mut hub, "a", "1.1.1.1", 0);
+        for _ in 0..300 {
+            assert!(!too_fast(hub.on_binary(a, &state(0.0, 0.0), 30_000)));
+        }
+        // the credit is what the silence was worth, no more
+        assert!((0..400).any(|_| too_fast(hub.on_binary(a, &state(0.0, 0.0), 30_000))));
+        // silences do not add up
+        let mut hub = Hub::new(1);
+        let b = join(&mut hub, "b", "2.2.2.2", 0);
+        for t in 1..20 {
+            hub.on_binary(b, &state(0.0, 0.0), t * 5_000);
+        }
+        assert!(hub.conn(b).unwrap().stall_credit <= stall_credit(5_000));
+    }
+
+    #[test]
+    fn a_page_that_comes_back_takes_the_place_of_its_dead_connection() {
+        let mut hub = Hub::new(1);
+        let a = spawn3(&mut hub, "a", 0.0, 0.0, 0);
+        let old = spawn3(&mut hub, "b", 5.0, 0.0, 0);
+        assert!(hub.on_binary(old, &session(7), 100).iter().all(|x| !matches!(x, Action::Close(..))));
+        settle(&mut hub, &[(a, 0.0, 0.0), (old, 5.0, 0.0)], 100);
+        assert_eq!(hub.conn(a).unwrap().set, vec![old]);
+        // over a hibernation too
+        let saved = [a, old].map(|h| Conn::decode(&hub.conn(h).unwrap().encode(), 5_000).unwrap());
+        let mut hub = Hub::new(9);
+        hub.restore(saved.into());
+        let new = join3(&mut hub, "b", 0, 5_000);
+        let acts = hub.on_binary(new, &session(7), 5_001);
+        assert!(acts.contains(&Action::Close(old, CLOSE_GOING_AWAY, "same page again")));
+        assert_eq!(of_type(&acts, a, 3).len(), 1, "a sees the old one leave");
+        assert_eq!(hub.len(), 2);
+        // another page is left alone, and nobody can say it twice
+        let other = join3(&mut hub, "c", 0, 5_000);
+        assert_eq!(hub.on_binary(other, &session(8), 5_001).iter().filter(|x| matches!(x, Action::Close(..))).count(), 0);
+        assert_eq!(hub.on_binary(other, &session(7), 5_002).iter().filter(|x| matches!(x, Action::Close(..))).count(), 0);
+        assert_eq!(hub.len(), 3);
+        // a number of zeros or of another length is malformed
+        assert!(parse(&session(0)).is_err() && parse(&[11, 1, 2]).is_err());
+    }
+
+    /// Random players doing random things for a long time, with the room put to sleep from what was really saved: what each client was told must always be what the relay thinks it holds.
+    #[test]
+    fn what_every_client_was_told_is_what_the_relay_holds_whatever_happens() {
+        use std::collections::BTreeSet;
+        const SEEDS: u64 = 10;
+        for seed in 1..=SEEDS {
+            let mut r = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+            let mut rnd = move |n: u64| { r ^= r << 13; r ^= r >> 7; r ^= r << 17; r % n };
+            let mut hub = Hub::new(1);
+            let mut saved: BTreeMap<u16, Vec<u8>> = BTreeMap::new();
+            let mut told: BTreeMap<u16, BTreeSet<u16>> = BTreeMap::new();
+            let mut now = 1_000;
+            for step in 0..1_000 {
+                now += [5, 60, 400, 2_500][rnd(4) as usize];
+                let live: Vec<u16> = told.keys().copied().collect();
+                let acts = if live.len() < 4 || (live.len() < 30 && rnd(12) == 0) {
+                    let Ok((h, mut acts)) = hub.accept(&format!("ip{}", rnd(1 << 40)), now) else { continue };
+                    told.insert(h, BTreeSet::new());
+                    acts.extend(if rnd(4) == 0 { hub.on_binary(h, &hello("v2"), now) } else { hub.on_binary(h, &hello3("v3", 0), now) });
+                    acts
+                } else {
+                    let h = live[rnd(live.len() as u64) as usize];
+                    let at = (rnd(40) as f64 * 20.0, rnd(3) as f64 * 20.0);
+                    match rnd(40) {
+                        0 => { told.remove(&h); saved.remove(&h); hub.on_close(h, now) }
+                        1 => hub.on_binary(h, &info(["x", "yy"][rnd(2) as usize]), now),
+                        2 => hub.on_binary(h, &[7, rnd(9) as u8], now),
+                        3 => hub.on_binary(h, &session(1 + rnd(20) as u8), now),
+                        4 => hub.sweep(now),
+                        5 => {
+                            let mut woke = Hub::new(step + 2);
+                            woke.restore(saved.values().map(|b| Conn::decode(b, now).unwrap()).collect());
+                            hub = woke;
+                            vec![]
+                        }
+                        _ => hub.on_binary(h, &state(at.0, at.1), now),
+                    }
+                };
+                for a in &acts {
+                    match a {
+                        Action::Send(to, f) if f[0] == 2 || f[0] == 3 => {
+                            let who = u16::from_le_bytes([f[1], f[2]]);
+                            if let Some(s) = told.get_mut(to) {
+                                if f[0] == 2 { s.insert(who); } else { s.remove(&who); }
+                            }
+                        }
+                        Action::Close(h, ..) => { told.remove(h); saved.remove(h); }
+                        _ => {}
+                    }
+                }
+                for a in &acts {
+                    if let Action::Persist(h) = a { if let Some(c) = hub.conn(*h) { saved.insert(*h, c.encode()); } }
+                }
+                assert_eq!(told.keys().copied().collect::<Vec<_>>(), hub.conns.keys().copied().collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>(), "seed {seed} step {step}");
+                for (h, s) in &told {
+                    let c = hub.conn(*h).unwrap();
+                    assert_eq!(*s, c.set.iter().copied().collect::<BTreeSet<_>>(), "seed {seed} step {step}: what {h} was told");
+                    for o in &c.set {
+                        assert!(hub.conn(*o).unwrap().watchers.contains(h), "seed {seed} step {step}: {o} does not know {h} watches");
+                    }
+                }
+            }
+        }
     }
 }

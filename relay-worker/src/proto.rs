@@ -12,6 +12,11 @@ pub const MAX_MALFORMED: u32 = 20;
 /// this is only ever reached by a script. Closing matters because a dropped frame still costs the day's request
 /// allowance and CPU, and a closed socket sends no more.
 pub const MAX_RATE_STRIKES: u32 = 100;
+/// A phone whose network stalls sends nothing for a while and then everything it queued at once. What it could have sent in the silence is dropped as ever when it is over the rate, but is no strike:
+/// without this a stall of about 13 s ended in a close for flooding. It lets a script send no more than the rate already did.
+pub fn stall_credit(silent_ms: u64) -> u32 {
+    if silent_ms < 1_000 { 0 } else { (silent_ms.min(IDLE_MS) as f64 / 1000.0 * RATE_ALL.0) as u32 }
+}
 /// A quiet spell this long forgives the strikes.
 pub const RATE_FORGIVE_MS: u64 = 10_000;
 /// Entries of the per address table before it is emptied (see `Hub::address_allowed`).
@@ -94,6 +99,10 @@ pub const CAP_BUNDLE: u8 = 8;
 /// A v3 client can opt in to T_TRAFFIC by wrapping one state (peer_traffic.rs).
 pub const CAP_TRAFFIC: u8 = 16;
 pub const T_TRAFFIC: u8 = 96;
+/// Bit 5 (CAP_SESSION): the relay takes [11][id 8 bytes], a random number the page made when it was opened and sends on every connection. A second connection with the same number is the same page
+/// after its network changed: the first one, dead but not yet noticed, is closed at once instead of standing in the street and in the list for up to IDLE_MS. Never told to anybody. All zeros is no number.
+pub const CAP_SESSION: u8 = 32;
+pub const SESSION_LEN: usize = 8;
 pub const T_STREET: u8 = 16;
 pub const HIT_LEN: usize = 8;
 /// The Garage parts a vehicle wears (owner, 3 Dec 2026), kept out of the info so that names stay whole and an old game, which rejects an ENTER with anything after the name, is never sent them.
@@ -142,6 +151,8 @@ pub enum Frame<'a> {
     Roster { long: bool },
     /// [7][code] x n: the parts this player wears, and that it understands [14].
     Parts { codes: &'a [u8] },
+    /// [11][id]: which page this connection belongs to (see CAP_SESSION).
+    Session { id: [u8; SESSION_LEN] },
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -246,6 +257,7 @@ pub fn parse(b: &[u8]) -> Result<Frame<'_>, ParseError> {
         6 if b.len() == 1 => Ok(Frame::Roster { long: false }),
         6 if b.len() == 2 && b[1] == 1 => Ok(Frame::Roster { long: true }),
         7 if b.len() <= 1 + MAX_PARTS && b[1..].iter().all(|c| *c < PART_CODE_LIMIT) => Ok(Frame::Parts { codes: &b[1..] }),
+        11 if b.len() == 1 + SESSION_LEN && b[1..].iter().any(|c| *c != 0) => Ok(Frame::Session { id: b[1..].try_into().unwrap() }),
         _ => Err(Malformed),
     }
 }
@@ -350,7 +362,7 @@ pub fn street_frame(from: u16, hits: &[u8], distance: f32) -> Option<Vec<u8>> {
 }
 
 pub fn caps_frame() -> Vec<u8> {
-    vec![T_CAPS, CAP_ROSTER_LONG | CAP_PARTS | CAP_STREET | CAP_BUNDLE | CAP_TRAFFIC]
+    vec![T_CAPS, CAP_ROSTER_LONG | CAP_PARTS | CAP_STREET | CAP_BUNDLE | CAP_TRAFFIC | CAP_SESSION]
 }
 
 /// `[14][handle u16][code] x n`: what the player wears, to a player that said it understands.
@@ -545,7 +557,7 @@ pub mod tests {
         for bad in [&[6u8, 0][..], &[6, 2], &[6, 1, 0], &[6, 0, 1], &[6, 1, 1, 1]] {
             assert_eq!(parse(bad), Err(ParseError::Malformed), "{bad:?}");
         }
-        assert_eq!(caps_frame(), vec![12, 31]);
+        assert_eq!(caps_frame(), vec![12, 63]);
         let e: &[(u16, f32, f32, &[u8])] = &[(7, 120.0, -60.0, &[1, 2, 1, b'a'])];
         assert_eq!(roster_frame(5, e), vec![11, 5, 0, 1, 7, 0, 2, 0, 255, 255, 1, 2, 1, b'a']);
         assert_eq!(roster_long_frame(5, e), vec![13, 5, 0, 1, 0, 7, 0, 2, 0, 255, 255, 1, 2, 1, b'a'], "the same entry behind a u16 count");
