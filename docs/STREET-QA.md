@@ -1,18 +1,99 @@
 # Palermo Drive · Street playtest
 
+## 21 December · Shared queues on staging 853bb0c6
+
+**Production held** · 0 / 4 live traffic tests passed. Staging 853bb0c6 passed 234 automated checks. Production remains on 0.5.516. Four radio previews passed byte checks on staging and still return 404 on the production music host.
+
+Nearby players now use the same road density rules, position precision and 30 Hz traffic clock from the start. Slowing behind a scooter preserves priority at a crossing. Drivers leave room for the rear of a turning car and catch up only within braking distance. The staging build also includes the revised 3D faces.
+
+Traffic started 6.4 seconds apart at Marina even though the clients’ clocks agreed within 0.5 ms. The two queues had different histories by the time both streets were ready. A normal player update has room for up to four corrections. At Marina, 18 vehicles were over 3 m apart at once in the first 853bb0c6 run. Correcting them individually at that instant would take at least five full payloads. A change at the front of a queue can affect many followers.
+
+**Next** · Give a joining phone the order of the queue, the driver with right of way and the tick they belong to. Test whether it can replay just the nearby junction without adding relay messages.
+
+<details><summary>Live comparison at Piazza Marina and Francia</summary>
+
+Two clients joined staging five metres apart. Each test lasted 24 seconds. Results show the worse direction. Traffic must stay within 3 m at p95 and below 8 m at peak. Walking must stay within 1.5 m at p95. Unpaired samples are reported separately.
+
+| Live test | Traffic p95 m | Peak m | Walking p95 m | Peak cars over 3 m | Unpaired / paired | Result |
+| --- | --- | --- | --- | --- | --- | --- |
+| Marina · 1 | 24.063 | 57.865 | 0.053 | 18 | 1051 / 19352 | Hold |
+| Francia · 1 | 0.666 | 11.33 | 0.061 | 2 | 20 / 9212 | Hold |
+| Marina · 2 | 0.752 | 20.409 | 0.037 | 4 | 596 / 19754 | Hold |
+| Francia · 2 | 7.434 | 48.623 | 0.137 | 2 | 109 / 8456 | Hold |
+
+| Run | Worst vehicle | Vehicle IDs missing | Walker IDs missing | Walking peak m |
+| --- | --- | --- | --- | --- |
+| Marina · 1 | urban-e-scooter | 5 | 5 | 6.81 |
+| Francia · 1 | commuter-e-scooter | 1 | 0 | 2.86 |
+| Marina · 2 | station-wagon | 2 | 8 | 0.29 |
+| Francia · 2 | vespa | 0 | 0 | 2.08 |
+
+Missing IDs had no match during the comparison window. Counts include both directions. They can include vehicles entering or leaving the area. All matched models agreed.
+
+Both clients agreed on all 2,789 fixed obstacles and 1,005 parked vehicles across the two locations on each run. Walking passed the p95 threshold, though a single pedestrian reached 6.81 m apart. In the first Marina run, the largest traffic separation was an e-scooter. The desktop saw more than four vehicles over 3 m apart in all 307 sampled frames.
+
+</details>
+
+<details><summary>Controlled queue replay and relay budget</summary>
+
+Same road and camera positions with no relay. The second player starts 744 ms later except in the two control runs. The final app bundle matches the file served on staging. A matched start at 60 Hz nearly eliminates drift, but at mixed frame rates it still reaches 3.85 m.
+
+| Marina replay | Hz | p95 m | Peak m | Unpaired samples |
+| --- | --- | --- | --- | --- |
+| Previous staging | 30 / 24 | 5.0318 | 10.1483 | 62 |
+| Keep priority | 30 / 24 | 4.1495 | 9.2233 | 122 |
+| Also protect turns | 30 / 24 | 4.2484 | 7.2805 | 65 |
+| Also recover speed | 30 / 24 | 3.4742 | 6.9325 | 46 |
+| Same changes | 60 / 60 | 0.6625 | 6.9299 | 90 |
+| Simultaneous start | 30 / 24 | 2.8212 | 3.8479 | 38 |
+| Simultaneous start | 60 / 60 | 0.0 | 0.0044 | 24 |
+
+Run `node tools/bench/marina-queue.mjs dist-stg 30 24` and repeat with `--same-start` for the control. Repeat both at 60 60. Use `node tools/bench/staging-pair.mjs --live-stg --long` with an empty staging room for the live checks. The first live pass also recorded extra startup samples. The second used the stock script.
+
+In a one-minute test with 32 simulated peers, the leader added 192 bytes while parked and 2,400 bytes while moving. No queue-only messages were sent. These are extra outgoing bytes before fan-out, excluding requests from followers.
+
+Test a change in one junction before widening it to the city. Keep player impacts and confrontations first. Use a stable junction ID, a common tick and one nearby owner. Compare queue order and the head vehicle before sending changes. On a mismatch, send the smallest changed part with a sequence number. Confirm the receiver can rebuild it across tile boundaries, missing packets and owner changes. Check cost against the current 32-player trace before enabling it.
+
+</details>
+
+<details><summary>Rendering comparison</summary>
+
+Chrome at 844 × 390, pixel ratio 2, with 4× CPU slowdown. Fixed and sweeping cameras tested using the previous staging build and the new one. This is a rendering comparison with multiplayer off. It does not measure a physical phone. Previous staging averaged 55.71 FPS across eight samples, with 0 frames over 50 ms. New staging averaged 52.90 FPS across eight samples, with 1 frames over 50 ms. One initial sweep failed its camera motion assertion and was excluded before repeating the full run. Separate pixel comparisons with static culling cached versus recomputed passed at six poses per site. The host reported 88% CPU idle at the initial baseline and 28%, 68% and 9% before the three repeats. The different loads prevent a reliable speed comparison.
+
+| Scene | Build | FPS | p95 ms | Frames over 50 ms |
+| --- | --- | --- | --- | --- |
+| Francia fixed | before1 | 59.99 | 19 | 0 |
+| Francia sweep | before1 | 60.01 | 18.8 | 0 |
+| Marina fixed | before1 | 59.68 | 19.9 | 0 |
+| Marina sweep | before1 | 58.98 | 20.1 | 0 |
+| Francia fixed | after1 | 59.67 | 19.1 | 0 |
+| Francia sweep | after1 | 59.69 | 19.4 | 0 |
+| Marina fixed | after1 | 57.5 | 21.1 | 0 |
+| Marina sweep | after1 | 53.82 | 22.2 | 0 |
+| Francia fixed | before2 | 55.16 | 22 | 0 |
+| Francia sweep | before2 | 52.99 | 22.6 | 0 |
+| Marina fixed | before2 | 50.76 | 24.5 | 0 |
+| Marina sweep | before2 | 48.14 | 25.4 | 0 |
+| Francia fixed | after2 | 56.87 | 20.9 | 1 |
+| Francia sweep | after2 | 48.1 | 24.6 | 0 |
+| Marina fixed | after2 | 48.15 | 25.9 | 0 |
+| Marina sweep | after2 | 39.38 | 31.1 | 0 |
+
+</details>
+
 ## 21 December · Right of way on staging 701ace9c
 
-**Release held** · Staging passed 217 automated checks. All four live traffic checks failed. Production remains at 0.5.516. The release also needs four Radio Palifornia files on the production music host.
+**Release held** · Staging passed 217 automated checks. All six live traffic checks failed across three runs. Production remains at 0.5.516. The release also needs four Radio Palifornia files on the production music host.
 
 For recognised crossings, both players use the scheduled arrival at the same junction to decide who goes first. A stable vehicle ID breaks ties. Approaching traffic now yields before a left turn and protects the scooter’s place even if it pauses. Nearby shared cars use a 30 Hz clock, with visual movement between ticks.
 
 At Piazza Marina a Panda pulled into a scooter’s path as it paused. This trapped a queue on one screen. The recorded pair now clears in 1.4 seconds at all three reaction timings in isolation. On the latest build, a Vespa started 36 m apart and the gap grew to almost 80 m before the two copies caught up. In the second Francia test a single monopattino stopped three metres from one player and continued on the other screen. It ended 130 m apart.
 
-Next, compare the queue that each client admits before it sees the other player. In the second Piazza Marina run, the bicycle was already 19.5 m apart at the first comparable sample. At 18 seconds it was waiting behind a hatchback on one screen and moving through the junction on the other. The next test needs identical starting traffic and staggered joins, with the same relay budget.
+Next, compare the queue that each client admits before it sees the other player. In the second Piazza Marina run, the bicycle was already 19.5 m apart at the first comparable sample. At 18 seconds it was waiting behind a hatchback on one screen and moving through the junction on the other. The next test needs identical starting traffic and staggered joins, with the same relay budget. On a third live test both sites met the 3 m p95 threshold, but individual vehicles separated by 9.37 m at Piazza Marina and 75.16 m at Francia. Both exceeded the 8 m limit.
 
 <details><summary>Live staging results</summary>
 
-Two separate Chrome sessions joined the staging relay five metres apart for 24 seconds at each site. We compared matching IDs at the same instant in both directions. Traffic must stay at or below 3 m at the 95th percentile and below 8 m at the worst point. The walking target is 1.5 m at the 95th percentile. Both walking checks passed on each run. In each run, clients agreed on all 2,789 fixed obstacles and 1,005 parked cars. No matched model differed. The two clients observed the same staging build. Clock estimates differed by 1.55 to 31.95 ms. The second Marina run grew from 7.1 m p95 in the first six seconds to 32.4 m in the last six. In each Marina run one side sent 12 queue corrections and the other received all 12.
+Two separate Chrome sessions joined the staging relay five metres apart for 24 seconds at each site. We compared matching IDs at the same instant in both directions. Traffic must stay at or below 3 m at the 95th percentile and below 8 m at the worst point. The walking target is 1.5 m at the 95th percentile. Walking checks passed at both sites on each run. In each run, clients agreed on all 2,789 fixed obstacles and 1,005 parked cars. No matched model differed. The two clients observed the same staging build. Clock estimates differed by 0.20 to 31.95 ms. The second Marina run grew from 7.1 m p95 in the first six seconds to 32.4 m in the last six. In the first two Marina runs one side sent 12 queue corrections and the other received all 12.
 
 | Location | Traffic p95 (m) | Peak (m) | Walkers p95 (m) | Peak (m) | Unmatched vehicles / walkers |
 | --- | --- | --- | --- | --- | --- |
@@ -20,6 +101,8 @@ Two separate Chrome sessions joined the staging relay five metres apart for 24 s
 | Francia · First | 0.152 | 8.717 | 0.05 | 0.281 | 0 / 0 |
 | Marina · Repeat | 26.19 | 52.864 | 0.043 | 1.996 | 4 / 0 |
 | Francia · Repeat | 0.305 | 130.093 | 0.055 | 1.192 | 0 / 0 |
+| Marina · Third | 2.505 | 9.374 | 0.04 | 2.302 | 0 / 0 |
+| Francia · Third | 0.934 | 75.161 | 0.054 | 1.192 | 0 / 0 |
 
 Run `node tools/bench/staging-pair.mjs --live-stg --long` with the staging room empty. The table shows the larger error in either direction. Unmatched counts are actors never paired in that direction.
 
