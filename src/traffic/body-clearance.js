@@ -1,3 +1,4 @@
+import { passing } from './standoff.js';
 import { crossingOwner, crossingReach, turnRoom } from './priority.js';
 
 // Four separating axes of two oriented vehicle bodies. Return how much the
@@ -143,7 +144,7 @@ export function bodySolver(height,rewind,blocked) {
           const dz=zs[bi]-zs[ai],r=ar+radii[bi]+.2;
           if(dx*dx+dz*dz>r*r)continue;
           const b=near[bi],da=clearance(a,b,dx,dz);
-          if(!da || Math.abs(height(a)-height(b))>2.5)continue;
+          if(!da || passing(a,b) || Math.abs(height(a)-height(b))>2.5)continue;
           const db=clearance(b,a,-dx,-dz);
           // Give priority to the body already through the crossing. Match
           // ties by vehicle identity, independent of pool insertion order.

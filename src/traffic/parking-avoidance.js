@@ -7,8 +7,8 @@ import { parkingQuery } from './parking-query.js';
 const BRAKE_MARGIN=.09;
 
 export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
-  const extras = [], bounds = [];
-  let count = 0;
+  const extras = [], bounds = [], aside = {off:0,slope:0};
+  let count = 0, extrasNear = 0;   // extrasNear: how many of the last answer were not in the grid
   function add(p, length, width, shared) {
     // Observe the same half-metre, one-byte heading as the PARK packet.
     const c = extras[count++] ??= {sp:{}};
@@ -34,20 +34,28 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
   // query.count, which belongs to the static parking grid alone.
   function near(x,z,r,out,reuse) {
     let n = parked.near(x,z,r,out,reuse);
+    extrasNear = 0;
     for (let i=0;i<count;i++) {
       const c = extras[i], limit = r+c.sp.L*.5;
       if (Math.abs(c.x-x)>limit || Math.abs(c.z-z)>limit) continue;
       if (Number.isFinite(c.y) && Math.abs(c.y-groundY(c.x,c.z))>2.6) continue;
       out[n++] = c;
+      extrasNear++;
     }
     return n;
   }
 
+  // With a passing line (passing-line.js) the parked cars are already dealt with: the shift asked for here is what the driver adds to the line, and a
+  // parked car only limits which side is free. It brakes for what is not on the line: players, abandoned vehicles, a parked car that was pushed.
+  const moved = c => c.x0!==undefined && (c.x-c.x0)**2+(c.z-c.z0)**2>.09;
   function offset(v,e,want,players,playerCount=0,placing=false) {
     v.parkingGap=Infinity;
     if (e.br && !playerCount) return want;
-    const shift = v.swerve || 0;
+    const line = v.line && v.path ? v.line : null;
+    const base = line ? v.base || 0 : 0;
+    const shift = (v.swerve || 0) - base;
     const x = v.laneX ?? v.x-e.rx*shift, z = v.laneZ ?? v.z-e.rz*shift;
+    const past = fore => line.along(v.path,line.metres(v.path,v.sampleTime)+fore,v.ty,aside).off;
     const speed=v.freeSpeed || v.v;
     const lead=Math.min(38,Math.max(10,speed*1.45));
     // Follow the smoothed path round a bend, not the tile's abrupt edge.
@@ -60,7 +68,7 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
     // A driver moving away need not brake for a rear obstacle. At
     // admission, reserve the whole body until the rear clears it too.
     // The span tests below exclude obstacles entirely behind the car.
-    let end=0, gap=Infinity;
+    let end=0, gap=Infinity, loose=0;
     for (let i=0;i<n;i++) {
       const c=q.cars[i], dx=c.x-x, dz=c.z-z;
       const fore=dx*fx+dz*fz, lat=dx*rx+dz*rz;
@@ -71,7 +79,9 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
       const span=half+l*along+w*across;
       if (fore < -span || fore > lead+span) continue;
       const clear=l*across+w*along+side;
-      if ((placing || fore>=0) && Math.abs(lat-shift)<clear+BRAKE_MARGIN) {
+      const fixed=line && i<n-extrasNear && !moved(c), at=line ? past(fore) : 0;
+      if (!fixed) loose++;
+      if (!fixed && (placing || fore>=0) && Math.abs(lat-at-shift)<clear+BRAKE_MARGIN) {
         let stop=fore-span-.6;
         // On a bend the projected front and side can belong to different
         // corners. A stopped car cannot finish its turn to clear that false
@@ -85,8 +95,8 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
         }
         gap=Math.min(gap,Math.max(0,stop));
       }
-      bounds[end++]=lat-clear;
-      bounds[end++]=lat+clear;
+      bounds[end++]=lat-at-clear;
+      bounds[end++]=lat-at+clear;
     }
     // Solve a single corridor for all players and parked vehicles. Player
     // order is local-first, so never select an escape side from the first hit.
@@ -98,17 +108,19 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
       const span=half+p.l*along+p.w*across;
       const clear=side+p.l*across+p.w*along;
       if (fore < -span || fore > lead+span || Math.abs(lat)>clear+3) continue;
-      if ((placing || fore>=0) && Math.abs(lat-shift)<clear+BRAKE_MARGIN) {
+      const at=line ? past(fore) : 0;
+      loose++;
+      if ((placing || fore>=0) && Math.abs(lat-at-shift)<clear+BRAKE_MARGIN) {
         gap=Math.min(gap,Math.max(0,fore-span-.65));
       }
-      bounds[end++]=lat-clear;
-      bounds[end++]=lat+clear;
+      bounds[end++]=lat-at-clear;
+      bounds[end++]=lat-at+clear;
     }
-    if (!end) return want;
+    if (!end || (line && !loose && !want)) return want;
 
     const lane=e.sharedOffset??sharedLaneOffset(e);
     const room=Math.max(0,e.w*.5-side-.08);
-    const left=Math.max(-2.75,-room-lane), right=Math.min(2.75,room-lane);
+    const left=Math.max(-2.75,-room-lane)-base, right=Math.min(2.75,room-lane)-base;
     want=Math.max(left,Math.min(right,want));
     // Grow the blocked interval around the requested track. This also
     // checks the OTHER side of a parked car, independent of grid order.
@@ -137,6 +149,7 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
       }
     }
     // No clear strip. Stay on the current track, brake and wait.
+    if (line && !loose) return 0;   // (a scooter that wanted to slip past a queue where cars are parked)
     v.parkingGap=gap;
     return shift;
   }
@@ -146,11 +159,12 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
   function approach(probe,pos,players,playerCount) {
     probe.laneX=pos.x;probe.laneZ=pos.z;
     probe.laneDx=pos.dx;probe.laneDz=pos.dz;
-    probe.v=pos.v;probe.swerve=0;
+    probe.v=pos.v;probe.swerve=probe.base||0;
     const shift=offset(probe,pos.e,0,players,playerCount,true);
-    pos.berth=shift;
-    probe.x=pos.x-pos.dz*shift;
-    probe.z=pos.z+pos.dx*shift;
+    const all=shift+(probe.line ? probe.base||0 : 0);
+    pos.berth=all;
+    probe.x=pos.x-pos.dz*all;
+    probe.z=pos.z+pos.dx*all;
     return shift!==0 || probe.parkingGap>.02;
   }
   return {refresh,near,offset,approach};

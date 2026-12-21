@@ -1,5 +1,6 @@
 import {peerLanes} from './peer-lanes.js';
 import { queueOrder } from './queue-order.js';
+import { passingLines } from './passing-line.js';
 // Loaded road tiles contain fragments of the same global lane schedule.
 // Route and departure number identify an actor, never the local slot. The
 // camera only chooses which actors to materialise within the traffic budget.
@@ -113,7 +114,7 @@ function pose(G,p,t,o){
   }
   o.x=x-dz*off;
   o.z=z+dx*off;
-  o.dx=dx;o.dz=dz;o.t=d;o.e=e;o.v=stopped?0:e.len*1000/l.ms;
+  o.dx=dx;o.dz=dz;o.t=d;o.e=e;o.leg=i;o.v=stopped?0:e.len*1000/l.ms;
 }
 // People driving together should see the same nearest cars regardless of
 // camera orbit. Only priority and density use this shared point. Keep culling
@@ -199,7 +200,9 @@ function releases(p,newest,lights=p.lights) {
   return table;
 }
 
-export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
+export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
+  // The way past the parked cars (passing-line.js). Without it every car keeps to its lane.
+  const line=parking && passingLines(G,pose,parking.near,parking.pending), beside={off:0,slope:0};
   const heads=new Map(),away=new Map(),active=new Map(),paths=[],pool=[],list=[],scratch={};
   let loaded=false, stamp=-1, cx=NaN, cz=NaN, previous=0;
   // Keep at most one incoming snapshot while the tile is loading.
@@ -274,11 +277,18 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     v.inLane=true;v.age+=dt;
     v.metres=(v.metres||0)+speed*dt;
     let slope=0;
+    // v.swerve is all of the shift: the line past the parked cars (v.base) and what the driver adds to it.
+    if(line)v.swerve=(v.swerve||0)-(v.base||0);
     // A peer applies the resolved lateral offset before placement. Its
     // steering curve is already settled, including on a parked-car detour.
     if (v.desiredOffset!==undefined && (v.desiredOffset!==v.swerve || v.steerSlope)) {
       const distance=Math.min(speed*dt*1.3,Math.hypot(pos.x-v.laneX,pos.z-v.laneZ));
       slope=steerOffset(v,distance,dt);
+    }
+    if(line){
+      line.here(p,pos,v.ty,beside);
+      v.base=beside.off;v.swerve+=v.base;slope+=beside.slope;
+      v.steer=slope;
     }
     v.laneX=pos.x;v.laneZ=pos.z;v.laneDx=pos.dx;v.laneDz=pos.dz;
     v.x=pos.x-pos.dz*(v.swerve||0);v.z=pos.z+pos.dx*(v.swerve||0);v.h=Math.atan2(pos.dx-pos.dz*slope,pos.dz+pos.dx*slope);v.v=speed*(v.parkingHold ? 1 : v.pace??1);
@@ -459,7 +469,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     scratch.path=p;scratch.sampleTime=sample;
     scratch.departureMs=epoch(p,v.sampleTime,sample,v.departureMs);
     if(entryGap(v.streetId,p.kind,scratch))return false;
-    v.swerve=scratch.berth||0;v.steerSlope=0;
+    v.swerve=scratch.berth||0;v.base=scratch.base||0;v.steerSlope=0;
     v.parkingGap=0;v.lag=0;
     v.parkingHold={since:now,speed:rate*scratch.v,awaitingGap:rate>0,sharedUntil:now+7000,stopUntil:stoppedUntil(rate,now)};
     v.departureMs=scratch.departureMs;
@@ -702,7 +712,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     return false;
   }
 
-  const peers=peerLanes(G,heads,mix,pose,place,spawn,active,away);
+  const peers=peerLanes(G,heads,mix,pose,place,spawn,active,away,line && ((p,pos,id)=>line.here(p,pos,parking.type(id,p.kind),beside).off));
   function update(x,z,now,limit,focusX=x,focusZ=z,paired=false,capacity=limit){
     // Opposite cameras must not select different boundary departures
     // that subsequently change who enters the junction first.
@@ -841,7 +851,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
         if(entryGap && !a)pos=entry.pos;
         v=spawn(c.id,c.p.kind,pos.e);
         v.streetId=c.id;
-        if(entryGap && pos.berth)v.swerve=pos.berth;
+        if(entryGap && pos.berth!==undefined){v.swerve=pos.berth;v.base=pos.base||0;}
         active.set(c.id,v);
         if(a){
           v.departureMs=c.departureMs;
@@ -920,6 +930,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     const x=scratch.x-scratch.dz*offset,z=scratch.z+scratch.dx*offset;
     if(!((x-peer.x)**2+(z-peer.z)**2<=26**2) || (x-v.x)**2+(z-v.z)**2>65**2)return false;
     v.swerve=offset;
+    if(line)v.base=line.here(p,scratch,v.ty,beside).off;
     v.steerSlope=0;
     place(v,p,scratch,t,0,0,0);
     return true;
@@ -939,7 +950,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     // Compare the two body positions, including any ongoing manoeuvre.
     // At a parked car the lane centre can be over a metre away even
     // though the actual correction is just a few centimetres.
-    const shift=v.swerve||0;
+    const shift=line ? (v.swerve||0)-(v.base||0)+line.here(p,scratch,v.ty,beside).off : v.swerve||0;
     const x=scratch.x-scratch.dz*shift,z=scratch.z+scratch.dx*shift;
     // Keep the original lane reach for oncoming traffic. Pulling a
     // vehicle back while it is passing in the opposite lane can lock
@@ -952,9 +963,10 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     v.path=p;v.freeSpeed=scratch.v;v.sampleTime=t;v.t=scratch.t;v.route[0]=scratch.e;
     v.laneX=scratch.x;v.laneZ=scratch.z;v.laneDx=scratch.dx;v.laneDz=scratch.dz;
     v.x=x;v.z=z;
-    const slope=v.steerSlope||0;
+    if(line){v.swerve=shift;v.base=beside.off;}
+    const slope=(v.steerSlope||0)+(line?beside.slope:0);
     v.h=Math.atan2(scratch.dx-scratch.dz*slope,scratch.dz+scratch.dx*slope);
     return true;
   }
-  return {update,active,peerLane:peers.lane,junction,grinder,retire,alignDriver,alignQueue,seedQueue,rewind,taken(id,ms){retire(id,ms+60000);}};
+  return {update,active,line,peerLane:peers.lane,junction,grinder,retire,alignDriver,alignQueue,seedQueue,rewind,taken(id,ms){retire(id,ms+60000);}};
 }

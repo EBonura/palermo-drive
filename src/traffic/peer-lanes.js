@@ -4,7 +4,7 @@ import {CENTRES} from '../online/peer-fleet.js';
 // a packet can refer to a real trip, never choose a position, model or mesh.
 const local=v=>v.fly || v.stranded || v.down || v.pinT>0 || v.grinder || v.driverOut;
 const inside=(v,c,r)=>(v.x-c.x)**2+(v.z-c.z)**2<=r*r;
-export function peerLanes(G,heads,mix,pose,place,spawn,active,away){
+export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside){
   const lane={frame:null,stats:null}, scratch={}, seen=new Set();
   let previous=null, version, centre, range=0;
   function resolve(frame){
@@ -29,6 +29,9 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away){
           v.sampleTime-clock+Math.max(0,frame.at-previousTime)*r.rate : 0;
         r.offset=Math.abs(offset)*scratch.v<2500 ? offset : 0;
         r.id=id;r.path=p;r.clock=clock;
+        // Both clients know the way past the parked cars. What is left of the owner's shift is what its driver added.
+        r.dodge=r.swerve;
+        if(beside){r.dodge-=beside(p,scratch,id);if(Math.abs(r.dodge)<.12)r.dodge=0;}
         seen.add(id);
         range=Math.max(range,Math.hypot(scratch.x-centre.x,scratch.z-centre.z));
         break;
@@ -71,8 +74,8 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away){
       // Reuse only the previous peer pose. A collision rewind, another
       // fragment or a changed road graph always re-evaluates the curve.
       const stopped=!fresh && !r.rate && v && !v.dead && v.path===p &&
-        v.peerTick===lastTick && v.sampleTime===sample && v.swerve===r.swerve &&
-        v.x===v.laneX-v.laneDz*r.swerve && v.z===v.laneZ+v.laneDx*r.swerve;
+        v.peerTick===lastTick && v.sampleTime===sample && v.swerve===(v.base||0)+r.dodge &&
+        v.x===v.laneX-v.laneDz*v.swerve && v.z===v.laneZ+v.laneDx*v.swerve;
       if(!stopped){
         pose(G,p,sample,scratch);
         if(!v || v.dead){
@@ -82,7 +85,8 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away){
       }
       const speed=stopped?0:scratch.v*r.rate;
       v.departureMs=r.departureMs;
-      v.swerve=v.desiredOffset=r.swerve;v.steerSlope=0;
+      if(!stopped){v.base=0;v.swerve=r.dodge;}
+      v.desiredOffset=r.dodge;v.steerSlope=0;
       v.pace=1;v.lag=0;v.peerTick=now;
       // Leave a physical hold for a clean local takeover on silence or exit.
       const h=v.parkingHold??={since:now};

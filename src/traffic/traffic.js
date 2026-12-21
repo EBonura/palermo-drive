@@ -28,6 +28,7 @@ import { hooks, proj, freeCanvas, weldModel } from '../core/core.js';
 import { topY } from '../roads/bridges.js';   // the highest deck at a point: traffic on a bridge road drives on it
 import { parkingQuery } from './parking-query.js';
 import { parkingAvoidance } from './parking-avoidance.js';
+import { standoffs } from './standoff.js';
 import { parked } from '../props/props.js';   // the cars parked along the kerbs: obstacles to steer round, and to run into
 import { footBlocksVehicleStep, FOOT_RADIUS } from '../player/foot-collisions.js';
 import { resolveParkedContact } from '../player/vehicle-contact.js';
@@ -522,7 +523,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   }
   // A scheduled driver's queue check reaches 18 m. The ordinary driver
   // grid also serves 30 m searches, so it cannot be narrowed in place.
-  const queueGrid=driverGrid(20);
+  const queueGrid=driverGrid(20), standoff=standoffs();
   function react(active,now,dt){
     if(samplePlayers){
       // Stay on the shared 10 Hz grid. Adding 100 ms to a late frame
@@ -539,7 +540,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       for(const v of active.values()){
         if(!v.inLane||v.fly||v.driverOut||v.grinder||v.stranded)continue;
         const e=v.route[0], half=v.ty.L*.5;
-        let gap=Infinity,sw=0,queue=Infinity;
+        let gap=Infinity,sw=0,queue=Infinity,holder=null,crossing=false;
         if(e.sg && signalLight(e.sg.site,e.sg.g,now/1000)!==0)
           gap=Math.max(0,e.len-v.t-STOP_BACK-half);
         // A delayed car advances on its own clock, so its regular timetable
@@ -549,12 +550,14 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         const nearby=useGrid?queueGrid.near(v.x,v.z):vs.length;
         for(let j=0;j<nearby;j++){
           const o=vs[useGrid?queueGrid.ids[j]:j];
-          if(o===v||o.fly||o.dead||(!sharing&&privateDeparture(o)))continue;
+          if(o===v||o.fly||o.dead||(!sharing&&privateDeparture(o))||v.pass?.o===o)continue;
+          const before=queue;
           const dx=o.x-v.x,dz=o.z-v.z;
           if(!(Math.abs(dx)<=18 && Math.abs(dz)<=18) || leavingLane(o) || !Number.isFinite(o.h))continue;
           const speed=observedSpeed(o);
           if(o.inLane && !o.grinder && o.route[0]!==e) {
             queue=Math.min(queue,junctionGap(v,o,dx,dz));
+            if(queue<before){holder=o;crossing=true;}
           }
           // Finite time debt cannot hold a queue. Reserve the actual
           // projected body and brake on the fragment clock at all speeds.
@@ -570,29 +573,36 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
               (!!e.br===!!o.route[0]?.br || Math.abs(baseY(v)-baseY(o))<2.5)) {
               const room=aheadBody-half-(c*o.ty.L+s*o.ty.W)*.5-.55;
               if(room<Math.max(1.5,(v.v*v.v-speed*speed)/12+v.v*.16))
-                queue=Math.min(queue,Math.max(0,room));
+                {queue=Math.min(queue,Math.max(0,room));if(queue<before && !(crossing && holder===o)){holder=o;crossing=false;}}
             }
           }
           if(speed>v.v+1)continue;
           const ahead=dx*v.laneDx+dz*v.laneDz;
           if(ahead<=0||Math.abs(dz*v.laneDx-dx*v.laneDz)>1.55||Math.abs(wrapPi(o.h-v.h))>1)continue;
           const stop=ahead-half-o.ty.L*.5-1;
-          if((o.parkingHold || o.dwell>0) && speed<v.v+1) queue=Math.min(queue,Math.max(0,stop));
+          if((o.parkingHold || o.dwell>0) && speed<v.v+1){
+            if(stop<queue){holder=o;crossing=false;}
+            queue=Math.min(queue,Math.max(0,stop));
+          }
           else if(v.ty.scooter&&e.w>=6&&speed<2)sw=-1.8;
           else gap=Math.min(gap,stop+speed*.85);
         }
+        v.line=lanes.line;
         v.desiredOffset=avoidance.offset(v,e,sw,obstacles,obstacleCount);
         v.desired=clamp(gap/Math.max(3,e.v*.7),0,1);
         // Shared departures bypass local driver control. Use their existing
         // 10 Hz queue check and stopping envelope for walkers as well.
         if ((v.x-focus.x)**2+(v.z-focus.z)**2 < 40**2) {
           const clear=crossingGap(v,e,peds,Math.sin(v.h),Math.cos(v.h),undefined,now);
+          if(clear-.35<queue)holder=null;
           queue=Math.min(queue,Math.max(0,clear-.35));
         }
+        standoff.note(v,v.parkingGap<queue?null:holder,crossing,now);
         v.parkingGap=Math.min(queue,v.parkingGap);
         if(v.parkingHold?.awaitingGap)v.parkingHold.awaitingGap=false;
       }
     }
+    if(samplePlayers)standoff.settle(active.values(),now);
     for(const v of active.values())if(v.inLane&&!v.fly&&!v.grinder&&!v.stranded){
       updateLanePace(v,dt);
     }
@@ -606,7 +616,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     return kind===-1?'carrozza':kind===-2?'carretto':kind===-3?'arrotino':row>=0 ? ROWS[row]?.ref==='806'||roll<.2?'busOld':'bus'
       : (kind===2||kind===3) && roll<.052 ? 'tourCoach' : chooseType(sharedClass[kind],roll);
   }
-  const entryProbe={route:[null]};
+  const entryProbe={route:[null]}, probeLine={off:0,slope:0};
   const lanes = laneSchedule(G,(streetId,kind,e)=>{
     const row=kind-4, name=sharedModel(streetId,kind), ty=TYPES[name];
     const v={streetId,id:streetId+2000000,name,ty,row,route:e?[e]:[],tour:kind===-1||kind===-2,t:0,
@@ -629,12 +639,16 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const p=entryProbe;
     p.streetId=id;
     p.path=pos.path;p.sampleTime=pos.sampleTime;p.departureMs=pos.departureMs;
-    p.h=Math.atan2(pos.dx,pos.dz);
     p.route[0]=pos.e;p.t=pos.t;p.ty=TYPES[sharedModel(id,kind)];
+    if(!lanes.line.ready(pos.path))return Infinity;
+    p.line=lanes.line;
+    p.base=pos.base=lanes.line.here(pos.path,pos,p.ty,probeLine).off;
+    p.h=Math.atan2(pos.dx-pos.dz*probeLine.slope,pos.dz+pos.dx*probeLine.slope);
     if(!avoidance.approach(p,pos,obstacles,obstacleCount))return 1;
     p.berth=pos.berth;
     return entryClearance(p,vs,baseY,!sharing);
-  });
+  },{near:(x,z,r,out)=>parked.near(x,z,r,out),type:(id,kind)=>TYPES[sharedModel(id,kind)],
+    pending:(x,z)=>!!world?.parkingPendingAt?.(x,z)});
   function chooseType(e, u) {
     const choose = list=>pickW(list,u);
     if (e.ped) {
@@ -2324,7 +2338,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     //   plan(x, z, hx, hz, targets, opts), edgeFor(x, z, hx, hz, maxd, out), tileLoaded(x, z): the guidance queries of src/guide/route-guide.js (see traffic-graph.js)
     //   ready(x, z, r = 120) -> true when drivable roads are resident within r metres
     //   version: bumps whenever tiles are added or dropped; stats() -> { nodes, edges, tiles, vehicles, tileMs }
-    debug: { lanes, vs, police, gags, carrozze, vendors, arrotini, tourPlan, TYPES, G, TOURS, shortest, OT },   // ?debug probes
+    debug: { lanes, standoff: standoff.stats, vs, police, gags, carrozze, vendors, arrotini, tourPlan, TYPES, G, TOURS, shortest, OT },   // ?debug probes
     graph: {
       nearestNode: G.nearestNode, path: G.path, nodePos: n => [NX[n], NZ[n]],
       plan: G.plan, edgeFor: G.edgeFor, tileLoaded: G.tileLoaded,   // route guidance (src/guide/route-guide.js): the way on from the car to several targets, with a head start each
