@@ -28,7 +28,7 @@ const browser=await pp.launch({executablePath:CHROME,args:[...GPU_ARGS,'--disabl
 const errors=[];
 async function client(i){
  const ctx=await browser.createBrowserContext(),page=await ctx.newPage();
- page.on('pageerror',e=>errors.push(e.message));await page.setViewport(i?{width:844,height:390,isMobile:true,hasTouch:true}:{width:640,height:360});
+ page.on('pageerror',e=>{if(errors.length<4)errors.push(e.stack || e.message)});await page.setViewport(i?{width:844,height:390,isMobile:true,hasTouch:true}:{width:640,height:360});
  await page.setRequestInterception(true);
  page.on('request',req=>{
    const u=new URL(req.url());
@@ -45,11 +45,27 @@ async function client(i){
   localStorage.setItem('palermoDrive.onboard.v1','1');
   const loop=()=>{
    const g=window.game;
+   // Only instrument this isolated browser. Include frames with no shared
+   // step so that 30 Hz scheduling can be compared at different refresh rates.
+   if(g?.traffic?.update && !rp.cost){
+    rp.cost=[];
+    const update=g.traffic.update;
+    g.traffic.update=function(dt,cam){
+     const at=performance.now();
+     const result=update.call(this,dt,cam);
+     if(rp.t>=start && !rp.done)rp.cost.push(performance.now()-at);
+     return result;
+    };
+   }
    if(g?.traffic?.vehicles&&Math.hypot(g.car.x-606,g.car.z+195)<12&&[...window.__props?.jobs?.values()||[]].some(j=>j.t.i===1&&j.t.j===-1&&j.phase===3)){
     const list=g.traffic.vehicles.filter(c=>c.street&&!c.dead&&!c.fly);
     if(list.length>0){
      const v={};
      for(const c of list){
+      if(!Number.isFinite(c.x)||!Number.isFinite(c.z)||!Number.isFinite(c.v)){
+       rp.invalid={id:c.streetId,model:c.name,time:rp.t};
+       rp.done=true;return;
+      }
       v[c.streetId]=[c.x,c.z,c.name,c.path?.id,Math.round(c.sampleTime),!!c.parkingHold];
      }
      rp.trace.push({time:rp.t,v});
@@ -64,9 +80,12 @@ async function client(i){
  await page.goto(origin+'/?play&debug&streets=on&p2p=off&cloud=off&help=0&at='+at(i).join(','),{waitUntil:'domcontentloaded'});
  try{await page.waitForFunction(()=>window.rp.done,{timeout:70000,polling:500});}
  catch(e){console.error(errors.slice(-2),await page.evaluate(()=>[rp.t,rp.trace.length,!!window.game?.traffic,window.game?.car?.x,window.__props?.jobs?.size]));throw e;}
- const trace=await page.evaluate(()=>rp.trace);
+ const {trace,cost,invalid}=await page.evaluate(()=>({trace:rp.trace,cost:rp.cost,invalid:rp.invalid}));
  await ctx.close();
- return trace;
+ assert.equal(invalid,undefined,JSON.stringify(invalid));
+ assert.ok(cost?.length,'No measured traffic updates');
+ cost.sort((a,b)=>a-b);
+ return {trace,timing:{frames:cost.length,meanMs:cost.reduce((a,b)=>a+b,0)/cost.length,p95Ms:cost[Math.floor(.95*cost.length)]}};
 }
 function compare(a,b){
  const errors=[];
@@ -93,9 +112,9 @@ function compare(a,b){
 try{
  const traces=await Promise.all([client(0),client(1)]);
  assert.deepEqual(errors,[]);
- const [a,b]=traces.map(rows=>rows.filter(r=>r.time>=start));
+ const [a,b]=traces.map(({trace})=>trace.filter(r=>r.time>=start));
  const results=[compare(a,b),compare(b,a)];
- console.log(JSON.stringify({fps,fps2,results}));
+ console.log(JSON.stringify({fps,fps2,results,timing:traces.map(t=>t.timing)}));
  // An opt-in diagnostic only. Keep the same positional thresholds as live QA.
  if(results.some(r=>r.missing>r.paired/3||r.p95>3||r.worst.gap>=8))process.exitCode=1;
 }finally{await browser.close();server.server.close();}
