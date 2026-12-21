@@ -1,6 +1,6 @@
 // Opt-in passive QA against the staging site only. Two isolated clients in
 // staging's single room. No injected events, local relay or simulated peers.
-// node tools/bench/staging-pair.mjs --live-stg [--long] [--site=Marina|Francia] [--pilot|--pilot-off] [--stagger=5000] [--cpu=4]
+// node tools/bench/staging-pair.mjs --live-stg [--long] [--site=Marina|Francia] [--pilot|--pilot-off] [--stagger=5000] [--cpu=4] [--handoff|--ab|--ba]
 import { pilotCoverage, pilotFailures } from './pilot-metrics.mjs';
 import { queueSplit, queueCoverage, queueRecovery } from './queue-split.mjs';
 import { worldHour } from '../../src/core/world-hour.js';
@@ -13,10 +13,15 @@ const host='https://stg.palermo-drive.it', relay='wss://relay-stg.palermo-drive.
 const control=process.argv.includes('--pilot-off');
 assert.ok(!(control&&process.argv.includes('--pilot')),'Choose one pilot mode');
 const pilot=control||process.argv.includes('--pilot');
+const handoff=process.argv.includes('--handoff');
+assert.ok(!handoff || (pilot&&!control),'A handoff needs --pilot');
+const reverse=process.argv.includes('--ba');
+const ab=reverse || process.argv.includes('--ab');
 const touchCpu=Number(process.argv.find(a=>a.startsWith('--cpu='))?.slice(6)??1);
 assert.ok(Number.isFinite(touchCpu)&&touchCpu>=1&&touchCpu<=16,'Touch CPU slowdown must be 1–16');
 const stagger=Number(process.argv.find(a=>a.startsWith('--stagger='))?.slice(10)??0);
 assert.ok(Number.isSafeInteger(stagger)&&stagger>=0&&stagger<=60000,'Invalid stagger in milliseconds');
+assert.ok(!ab || (pilot&&!control&&!handoff&&stagger>0),'Use --pilot --stagger=5000 for the follower A/B');
 const duration=process.argv.includes('--long')?24000:5000;
 const siteFilter=process.argv.find(a=>a.startsWith('--site='))?.slice(7);
 const sites=[['Marina',606,-195,-1.929],['Francia',-3398.31,-4376.20,-1.178]]
@@ -57,7 +62,16 @@ async function client(browser, i, x,z,th){
         if(wire){
           this.addEventListener('open',()=>wire.opens++);
           this.addEventListener('close',()=>wire.closes++);
-          this.addEventListener('message',({data})=>{wire.rx++;wire.rxBytes+=data.byteLength});
+          this.addEventListener('message',event=>{
+            const data=event.data;
+            wire.rx++;wire.rxBytes+=data.byteLength;
+            // Optional receiver-only A/B. No socket changes, fabricated
+            // frames, clock overrides or suppression of normal gameplay.
+            if(window.__skipFleet && new Uint8Array(data)[0]===96){
+              window.__missedFleet++;
+              event.stopImmediatePropagation();
+            }
+          });
           this.send=data=>{
             super.send(data);
             wire.tx++;wire.txBytes+=data.byteLength;
@@ -67,7 +81,7 @@ async function client(browser, i, x,z,th){
     };
     localStorage.setItem('palermoDrive.onboard.v1','1');
     localStorage.setItem('palermoDrive.net.v1',JSON.stringify({name,offline:false}));
-  },relay,'StgTest'+(i?'B':'A'),pilot);
+  },relay,'StgTest'+['A','B','C'][i],pilot);
   const at=[x+i*5*Math.cos(th),z-i*5*Math.sin(th),th];
   await page.goto(host+'/?play&debug&help=0&cloud=off&at='+at.join(',')+(control?'&pilot=off':''),{waitUntil:'domcontentloaded'});
   try{
@@ -194,6 +208,68 @@ function compare(a,b,type,x,z){
   return {frames,radius,pressure,actors:seen.size,unmatched:[...missing].filter(id=>!seen.has(id)).length,
     paired:errors.length,unpaired,modelMismatch:mismatches.size,median:pct(.5),p95:pct(.95),max:pct(1),worst};
 }
+// Remove the original publisher after two clients have actually applied its
+// snapshots. The survivors must agree again without reopening either socket.
+async function leaveFirst(clients,site){
+  const read=()=>Promise.all(clients.map(c=>c.page.evaluate(()=>({
+    ...__p2p.pilot(),handle:__p2p.relay().handle,seen:__p2p.peerInfo().filter(p=>p.shown).map(p=>p.handle),
+    opens:__pairWire.opens,closes:__pairWire.closes
+  }))));
+  const before=await read(), initial=Math.min(...before.map(c=>c.handle));
+  assert.equal((await status()).online,3);
+  assert.ok(before.every(c=>c.seen.length===2 && c.owner===initial &&
+    (c.handle===initial ? c.tx>0 : c.applied>0)),JSON.stringify(before));
+  const start=Date.now();
+  const [leaver]=clients.splice(before.findIndex(c=>c.handle===initial),1);
+  await leaver.ctx.close();
+  for(let i=0;i<50;i++){
+    await sleep(100);
+    const peers=await read();
+    const next=Math.min(...peers.map(c=>c.handle));
+    if(peers.every(c=>c.seen.length===1 && c.seen[0]===peers.find(b=>b!==c).handle &&
+        c.owner===next && c.opens===1 && !c.closes &&
+        (c.handle===next ? c.tx>0 : c.applied>before.find(b=>b.handle===c.handle).applied))){
+      const ms=Date.now()-start;
+      assert.equal((await status()).online,2);
+      // ONLINE is a cached room total sent at most once per ten seconds.
+      // Measure the actual takeover first, then require the HUD to catch up.
+      await Promise.all(clients.map(c=>c.page.waitForFunction(()=>__p2p.relay().online===2,{timeout:22000})));
+      console.log(JSON.stringify({site,handoff:{initial,next,ms,roomMs:Date.now()-start}}));
+      return;
+    }
+  }
+  assert.fail('No shared publisher after disconnect '+JSON.stringify(await read()));
+}
+// Measure applying peer snapshots vs local fallback on the same late join.
+// Network receipt and the sender's work are common to both cases.
+async function followerAB(reverse){
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  const rows=[];
+  const initial=__p2p.pilot().owner;
+  if(!initial || initial===__p2p.relay().handle)throw Error('expected touch follower');
+  try{
+    for(const on of [!reverse,reverse,reverse,!reverse]){
+      window.__skipFleet=!on;
+      await wait(2200); // previously received clocks expire after 1600 ms
+      window.__missedFleet=0;
+      const start=__p2p.pilot(), intervals=[];
+      let last=await new Promise(requestAnimationFrame);
+      const t=last;
+      while(last-t<5000){
+        const now=await new Promise(requestAnimationFrame);
+        intervals.push(now-last);last=now;
+      }
+      intervals.sort((a,b)=>a-b);
+      const end=__p2p.pilot();
+      if(__p2p.relay().online!==2 || end.owner!==initial || __p2p.stats.threw ||
+          (on ? end.applied===start.applied : !window.__missedFleet || end.applied!==start.applied))
+        throw Error('unexpected follower state');
+      rows.push({on,frames:intervals.length,ms:last-t,p95:intervals[Math.floor(.95*intervals.length)],
+        over50:intervals.filter(n=>n>50).length,applied:end.applied-start.applied,missed:window.__missedFleet});
+    }
+    return rows;
+  }finally{window.__skipFleet=false}
+}
 const browser=await puppeteer.launch({executablePath:CHROME,args:[...GPU_ARGS,'--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
 const failures=[];
 try{
@@ -205,6 +281,11 @@ try{
       if(stagger){
         await sleep(stagger);
         clients.push(await client(browser,1,x,z,th));
+      }
+      if(handoff){
+        clients.push(await client(browser,2,x,z,th));
+        await sleep(3500);
+        await leaveFirst(clients,site);
       }
       if(touchCpu!==1){
         // Keep loading and the desktop client at native speed.
@@ -263,6 +344,17 @@ try{
       });
       const hours=[a,b].map(rows=>[worldHour(rows[0]?.time),worldHour(rows.at(-1)?.time)]);
       console.log(JSON.stringify({site,street,drift,queue,hours,duration}));
+      if(ab)console.log(JSON.stringify({site,ab:await clients[1].page.evaluate(followerAB,reverse)}));
+      if(handoff){
+        await clients.pop().ctx.close();
+        const page=clients[0].page;
+        await page.waitForFunction(()=>!__p2p.peerInfo().some(p=>p.shown) && !__p2p.pilot().owner,{timeout:5000});
+        assert.equal((await status()).online,1);
+        const sent=await page.evaluate(()=>__p2p.pilot().tx);
+        await sleep(2000);
+        assert.equal(await page.evaluate(()=>__p2p.pilot().tx),sent,'continued sending traffic when alone');
+        console.log(JSON.stringify({site,soloSilent:true}));
+      }
     } finally { await Promise.all(clients.map(c=>c.ctx.close())); }
     if(site!==sites.at(-1)[0]) await sleep(1500);
   }

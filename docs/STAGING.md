@@ -22,3 +22,24 @@ The staging build automatically measures all active sessions, online or solo, ex
 Each foreground minute, cell budget or page exit flushes a histogram and up to 24 unordered 500 m virtual cells, grouped by movement and play age. Every drawn gameplay frame contributes. Timings use the unclamped game clock. Baseline and hitch examples renew throughout play with a one-minute cooldown per kind. Asynchronous GPU readings remain optional. The v2 sample flag is always 1 for compatibility. No name, exact route, raw GPU string or physical location is included. There is no player-facing telemetry UI or local recording.
 
 The companion stats server aggregates the last seven days privately at /field.html?shared. Automated browser tests intercept beacons before they reach shared statistics.
+
+## Peer traffic trial at Piazza Marina and Francia
+
+The relay forwards snapshots when it advertises CAP_FLEET. The game still simulates traffic on players’ devices. When at least two players are within 70 m of a test point and 80 m of each other, each client chooses the lowest eligible connection number it can see. One player can publish up to 64 ordinary vehicle route clocks every 750 ms, including while stationary. The receiver validates each departure and returns to local simulation after 1.6 s of silence. Different groups can elect different senders. Buses, vendors and collision events keep their existing rules.
+
+For a manual comparison, enter the same site on two devices. Stop together, join late, then leave one device running alone. To use the previous behavior, open staging with `?pilot=off` on **both** devices. Older relays automatically use the previous behavior.
+
+The following commands use isolated, muted Chrome sessions and require an empty staging room. They check the installed staging build. The control can fail the original distance limits, which apply to both modes.
+
+```sh
+node tools/bench/staging-pair.mjs --live-stg --pilot --long
+node tools/bench/staging-pair.mjs --live-stg --pilot --long --stagger=5000 --cpu=4
+node tools/bench/staging-pair.mjs --live-stg --pilot-off --long --stagger=5000 --cpu=4
+node tools/bench/staging-pair.mjs --live-stg --pilot --handoff
+node tools/bench/staging-pair.mjs --live-stg --pilot --stagger=5000 --cpu=4 --ab
+node tools/bench/staging-pair.mjs --live-stg --pilot --stagger=5000 --cpu=4 --ba
+```
+
+The handoff test disconnects the first of three players and verifies that the remaining two agree, the room count catches up and traffic uploads stop when only one remains. The last two commands compare applying snapshots with local fallback on the late joiner in opposite orders. Only the receiving browser skips traffic snapshots. Both peers keep their connections and continue to exchange all other messages. Frame timing includes the host machine's workload. A throttled browser cannot measure phone GPU performance.
+
+Inspect vehicle p95 and peak distance in both directions alongside unmatched observations, model mismatches and the counts of applied records. Compare total physical WebSocket uploads and bytes per second for both browsers combined. Count the stationary sender's extra messages when estimating usage.
