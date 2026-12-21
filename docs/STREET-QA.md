@@ -1,5 +1,65 @@
 # Palermo Drive · Street playtest
 
+## 21 December · Borgo Vecchio and Marina on staging ee0756b8
+
+**Production stays on 0.5.516.** Passed 246 local checks, 1/6 live traffic checks and 6/6 live pedestrian checks. Late join queue disagreement still blocks production.
+
+The first fix stopped the moving glow, but two lights still switched on as you approached. The city now bakes every lamp’s wider glow into its local light map as the area loads. The car still has working headlights.
+
+In Borgo Vecchio at 23:00 we kept the camera, scenery and sky fixed, switched off the headlights and moved the player 55 m. The first fix changed up to 361,294 pixels by more than two colour levels. With the baked field all 22 samples matched the starting frame exactly. Reproduce with `node tools/bench/borgo-lights.mjs dist-stg` and add `--timing` to measure frame times.
+
+Piazza Marina is the first trial. One nearby player sends up to seven departures in 32 spare bytes. Only players within 55 m can receive them. A joining player checks the road version and owner, then uses the next traffic tick to place missing cars where there is room. The trial uses two readings before adjusting a visible car. Elsewhere, each update carries up to four separate car clocks.
+
+Marina passed the latest drive. Francia still showed an 82.85 m gap. In the first two Marina tests all 15 snapshots arrived, yet none corrected a vehicle. Two players can still see different queues. Next, trace which departures are missing from the snapshots and which corrections the receiving client declines.
+
+Distances include matched IDs only. Runs 1 and 2 tested the first fix. Run 3 tested the baked lighting. Each pair joined five metres apart and ran for 24 seconds. Distances in metres show the worse direction. Traffic needs p95 ≤ 3 m and peak < 8 m. Walkers need p95 ≤ 1.5 m. Both require matching models and no more than one unmatched sample per three paired samples.
+
+| Live | Cars p95 | Peak | Walk p95 | Cars missing / paired | Walk missing / paired | Snapshots applied / sent |
+|---|---:|---:|---:|---:|---:|---:|
+| Marina · 24f0e21d · 1 | 11.61 | 15.90 | 0.06 | 214 / 18014 | 176 / 79691 | 12 / 12 |
+| Francia · 24f0e21d · 1 | 4.38 | 18.66 | 0.06 | 14 / 10105 | 121 / 74533 | 0 / 0 |
+| Marina · 24f0e21d · 2 | 65.04 | 105.43 | 0.04 | 713 / 20317 | 40 / 130438 | 3 / 3 |
+| Francia · 24f0e21d · 2 | 14.63 | 49.69 | 0.09 | 113 / 9369 | 33 / 99220 | 0 / 0 |
+| Marina · ee0756b8 · 3 | 0.78 | 2.74 | 0.04 | 84 / 20546 | 773 / 69714 | 3 / 3 |
+| Francia · ee0756b8 · 3 | 31.90 | 82.85 | 0.06 | 18 / 10534 | 28 / 72284 | 0 / 0 |
+
+Marina · 24f0e21d · 1 · 0 queued for admission, 0 motion corrections, fixed 1984/1984 match, parking 483/483 match.
+
+Francia · 24f0e21d · 1 · 0 queued for admission, 0 motion corrections, fixed 805/805 match, parking 522/522 match.
+
+Marina · 24f0e21d · 2 · 0 queued for admission, 0 motion corrections, fixed 1984/1984 match, parking 483/483 match.
+
+Francia · 24f0e21d · 2 · 0 queued for admission, 0 motion corrections, fixed 805/805 match, parking 522/522 match.
+
+Marina · ee0756b8 · 3 · 0 queued for admission, 0 motion corrections, fixed 1984/1984 match, parking 483/483 match.
+
+Francia · ee0756b8 · 3 · 0 queued for admission, 0 motion corrections, fixed 805/805 match, parking 522/522 match.
+
+Local replay with 744 ms stagger, 30 and 24 FPS, two update cadences at the same fixed position.
+
+Parked · 0.70 m at p95, 6.93 m peak, 2 of 2 batches applied, 72 B across both players.
+
+Moving · 0.77 m at p95, 8.55 m peak, 20 of 20 batches applied, 672 B across both players.
+
+In a simulated minute with 32 nearby players and seven queued cars, queue data used 192 bytes parked and 1,216 bytes moving across all senders. These are added payload bytes before relay fan-out. No queue-only sends. No change to the relay.
+
+Same local Chrome test with a mobile viewport, pixel ratio 2 and 4× CPU slowdown. Fixed camera and slow pan, multiplayer off. Old is 24f0e21d. New is ee0756b8. Two earlier runs failed the camera sweep check on a busy host. Only valid reruns are shown. Each Borgo sample lasted six seconds. This does not measure a physical phone.
+
+| Build | Place | Camera | FPS | p95 ms | Frames over 50 ms |
+|---|---|---|---:|---:|---:|
+| new | Francia | fixed | 60.1 | 18.8 | 0 |
+| new | Francia | sweep | 58.7 | 19.9 | 0 |
+| new | Marina | fixed | 59.7 | 19.0 | 0 |
+| new | Marina | sweep | 54.8 | 22.2 | 0 |
+| old | Francia | fixed | 60.0 | 18.7 | 0 |
+| old | Francia | sweep | 59.8 | 19.1 | 0 |
+| old | Marina | fixed | 58.0 | 20.9 | 1 |
+| old | Marina | sweep | 52.6 | 23.0 | 0 |
+| old | Borgo 23:00 | Fixed 1 | 60.0 | 19.2 | 0 |
+| old | Borgo 23:00 | Fixed 2 | 59.9 | 18.9 | 0 |
+| new | Borgo 23:00 | Fixed 1 | 60.0 | 19.4 | 0 |
+| new | Borgo 23:00 | Fixed 2 | 60.1 | 19.6 | 0 |
+
 ## 21 December · Shared queues on staging 853bb0c6
 
 **Production held** · 0 / 4 live traffic tests passed. Staging 853bb0c6 passed 234 automated checks. Production remains on 0.5.516. Four radio previews passed byte checks on staging and still return 404 on the production music host.
