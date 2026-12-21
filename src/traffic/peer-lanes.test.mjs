@@ -82,3 +82,70 @@ test('a stopped peer keeps its turn, ages and restores a rewind without spawning
   assert.equal(v.x,x);assert.equal(v.z,z);assert.equal(v.h,h);
   assert.equal(b.active.size,1);
 });
+
+// Five open routes, with a new departure on #7 while the elected player's
+// previous four-car packet is still current. The starting gap is local.
+function junction(clear=()=>0) {
+  const paths=[1,3,5,6,7];
+  const tiles=new Map([[1,{done:true,x0:500,z0:-500,
+    edges:paths.map((_,i)=>({a:2*i,b:2*i+1,len:150,dx:1,dz:0,w:6})),
+    src:{data:{sharedLanes:paths.flatMap((id,i)=>[-id,0,20000,0,0,i,1500])}}}]]);
+  const s=laneSchedule({NX:paths.flatMap(()=>[530,680]),NZ:paths.flatMap((_,i)=>[-190-i*4,-190-i*4]),version:1,tiles},
+    (id,k,e)=>({id,route:[e],age:0}),null,null,()=>true,clear);
+  s.peerLane.stats={applied:0,missing:0,stale:0};
+  return s;
+}
+test('a new departure starts between owner sends only if there is space',()=>{
+  const a=junction(),b=junction(),blocked=junction((id,k,p)=>p.path.id===7?Infinity:0);
+  // The four earlier departures are in range and establish full coverage.
+  // Use an epoch at which four previous routes are still in flight.
+  step(a,-100);
+  const frame=snapshot(a,-100);
+  assert.equal(frame.rows.length,4);
+  for(const s of [b,blocked]){
+    s.peerLane.frame=structuredClone(frame);
+    step(s,100);
+  }
+  const find=s=>[...s.active.values()].find(v=>v.path.id===7);
+  const v=find(b);
+  assert.equal(v.sampleTime,100);
+  assert.equal(find(blocked),undefined);
+  step(a,620);
+  b.peerLane.frame=snapshot(a,620);
+  step(b,660);
+  assert.equal(find(b),v);
+  assert.equal(b.active.size,5);
+});
+
+test('a delayed owner clock can reclaim a locally finished trip after handoff',()=>{
+  const a=junction(),b=junction();
+  const find=s=>[...s.active.values()].find(v=>v.path.id===7);
+  step(a,12500);
+  const delayed=find(a);
+  delayed.v=0;
+  step(b,14990);
+  const local=find(b);
+  local.parkingHold={since:departure+14000,speed:10};
+  step(b,15040);
+  assert.equal(find(b),undefined);
+  b.peerLane.frame=snapshot(a,15040);
+  step(b,15080);
+  assert.equal(find(b),undefined); // still in catch-up or visible as a tail
+  local.exitReservation.pending=false; // removeAt releases it out of view
+  step(b,15100);
+  assert.equal(find(b).streetId,delayed.streetId);
+  assert.equal(find(b).sampleTime,12500);
+  b.peerLane.frame=null;
+  step(b,15110);
+  assert.ok(find(b));
+});
+
+test('an explicit wreck retirement wins over a delayed owner clock',()=>{
+  const a=road(),b=road();
+  step(a,2000);
+  const id=get(a).streetId;
+  b.retire(id,departure+16000);
+  b.peerLane.frame=snapshot(a,2000);
+  step(b,2300);
+  assert.equal(b.active.size,0);
+});

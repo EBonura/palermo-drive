@@ -719,7 +719,12 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     o.x = px; o.z = pz; o.y = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0) + (ty.rdY !== undefined ? ty.rdY : mono ? RIDER_DECK : VESPA_DECK); o.th = v.h;
   }
   function giveRider(v) { if (v.rid === undefined) v.rid = -1; if (v.rid < 0) { v.rid = peds.spawnRider(v.x, v.z, v.rf || (v.rf = o => placeRider(v, o)), v.ty.riderV, v.streetId); } }
-  function removeAt(i) { const v = vs[i]; if (v.rid > 0) peds.remove(v.rid); v.dead = true; counts[v.name]--; vs[i] = vs[vs.length - 1]; vs.pop(); }
+  function removeAt(i) {
+    const v = vs[i];
+    if (v.exitReservation) v.exitReservation.pending = false;
+    if (v.rid > 0) peds.remove(v.rid);
+    v.dead = true; counts[v.name]--; vs[i] = vs[vs.length - 1]; vs.pop();
+  }
 
   // ---------- driving ----------
   // Do the two paths through the junction cross or merge? Each path is a polyline in-lane, through
@@ -1864,6 +1869,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       vx = Math.round(vx * 2) / 2; vz = Math.round(vz * 2) / 2; vy = Math.round(vy * 4) / 4;
     }
     tame *= spinCar(vy);
+    if(v.exitReservation)v.exitReservation.recoverable=false;
     if(v.street){v.wreckUntil=streetNow()+24000;v.repaired=remote;v.remoteWreck=remote;v.settle=null;v.wreckSent=-Infinity;}
     if(v.street&&!remote)api.onStreetEvent?.(v.streetId,'hit',vx,vz,vy,v.x,v.z);
     let seed=v.streetId;
@@ -2302,7 +2308,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if(v.street){
         api.onStreetEvent?.(v.streetId,'taken',0,0,0,v.x,v.z);
         lanes.taken(v.streetId,streetNow());
-      }
+      }else if(v.exitReservation)lanes.taken(v.exitReservation.id,streetNow());
       api.driverScenes?.taken(v,undefined,MODELS[model].userData);
       removeAt(i);
       return stolen;

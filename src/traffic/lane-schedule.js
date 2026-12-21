@@ -577,7 +577,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     // the shared neighbourhood the normal off-camera cleanup applies.
     if (v.route[0].dead || dist>215**2 ||
         (!v.driverOut && dist>(paired?145**2:45**2) && !(state.sharedUntil>now) && now-state.since>3000 && visible && !visible(v))) {
-      retire(id,now+Math.min(24000,p.end-v.sampleTime));
+      retire(id,now+Math.min(24000,p.end-v.sampleTime),true);
       v.finishing=false;
       return false;
     }
@@ -649,7 +649,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     if (t>=p.end) {
       // The visible end-of-fragment handover in traffic.cull takes over.
       v.finishing=true;
-      retire(id,now+24000);
+      reserveExit(v,now);
       return false;
     }
     pose(G,p,t,scratch);
@@ -709,7 +709,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     if(paired){x=focusX;z=focusZ;}
     if(stamp!==G.version||Math.abs(x-cx)>30||Math.abs(z-cz)>30)prepare(x,z);
     const dt=Math.min(.1,Math.max(0,now-previous)/1000);previous=now;
-    if(away.size)for(const id of away.keys())if(away.get(id)<=now)away.delete(id);
+    if(away.size)for(const slot of away.values())if(!slot.pending && slot.until<=now)away.delete(slot.id);
     if(waiting.size)for(const id of waiting.keys())if(now-waiting.get(id).seen>1500)waiting.delete(id);
     junction.tick=Math.round(now*3/100);
     if(clocks){
@@ -728,7 +728,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     for(const v of active.values()) {
       if(following && v.peerTick===now)continue;
       v.inLane=false;
-      if(following && !peers.local(v) && peers.covers(v,v.path?.kind))continue;
+      if(following && !peers.local(v) && peers.covers(v,v.path?.kind,v.departureMs))continue;
       if ((v.driverOut || v.parkingHold || v.parkingGap<Infinity || v.ownerGap!=null) && blocked(v,v.streetId,x,z,now,dt,paired)) used++;
       if(v.ownerGap!=null)v.ownerGap=undefined;
     }
@@ -797,7 +797,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       rank++;
       let v=active.get(c.id);
       if(v&&!v.dead&&(v.fly||v.down||v.pinT>0||v.stranded)){v.inLane=true;continue;}
-      if(following && (v?.peerTick===now || (peers.covers(c.pose,c.p.kind) && !v?.inLane)))continue;
+      if(following && (v?.peerTick===now || (peers.covers(c.pose,c.p.kind,c.departureMs) && !v?.inLane)))continue;
       if(v?.inLane && !v.dead){
         heldLeft--;
         const h=v.parkingHold;
@@ -869,7 +869,10 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     }
     if(react)react(active,now,dt);
     // Iterating entries allocates a [key,value] tuple for each vehicle.
-    for(const v of active.values())if(v.dead||(!v.inLane&&!v.fly&&!v.stranded&&!v.grinder))active.delete(v.streetId);
+    for(const v of active.values())if(v.dead||(!v.inLane&&!v.fly&&!v.stranded&&!v.grinder)){
+      if(!v.dead && v.finishing && paired && !away.has(v.streetId))reserveExit(v,now);
+      else active.delete(v.streetId);
+    }
     return loaded;
   }
   function grinder(E,pace,dt){
@@ -888,7 +891,22 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     }
     return v;
   }
-  function retire(id,until){away.set(id,until);active.delete(id);}
+  // A client can finish a trip before the elected peer clears its queue.
+  // Keep local respawns on cooldown, but allow an accepted peer clock to
+  // recover that trip. Theft, wrecks and visible tails always reserve the ID.
+  function retire(id,until,recoverable=false){
+    const slot={id,until,recoverable};
+    away.set(id,slot);
+    active.delete(id);
+    return slot;
+  }
+  // Several catch-up ticks can run before cull decides if the vehicle
+  // continues in view. Keep the ID until removeAt releases the actual car.
+  function reserveExit(v,now){
+    const slot=retire(v.streetId,now+24000,true);
+    slot.pending=true;
+    v.exitReservation=slot;
+  }
   // A stopped driver's anchor is a fragment clock and lateral offset.
   // Reject stale/wrapped clocks and anchors outside the sender's reach.
   function alignDriver(v,packed,peer) {

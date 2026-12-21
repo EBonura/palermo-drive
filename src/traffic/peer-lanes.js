@@ -58,7 +58,9 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away){
     for(const r of frame.rows){
       let p=r.path;
       if(used>=capacity)break;
-      if(!p || p.legs[0].e.dead || (away.size && away.has(r.id)))continue;
+      if(!p || p.legs[0].e.dead)continue;
+      const slot=away.size && away.get(r.id);
+      if(slot && (!slot.recoverable || slot.pending))continue;
       let v=active.get(r.id);
       if(v && !v.dead && local(v))continue;
       const sample=Math.max(p.start,r.clock+predict*r.rate+r.offset*ease);
@@ -74,6 +76,7 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away){
       if(!stopped){
         pose(G,p,sample,scratch);
         if(!v || v.dead){
+          if(slot)away.delete(r.id);
           v=spawn(r.id,p.kind,scratch.e);v.streetId=r.id;active.set(r.id,v);
         }
       }
@@ -92,8 +95,12 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away){
     }
     return used;
   }
-  function covers(v,kind){
-    return lane.frame && range>0 && kind>=0 && kind<4 && inside(v,centre,range);
+  function covers(v,kind,departureMs){
+    // A snapshot only rules out trips that already existed at its timestamp.
+    // Between packets use the usual local gap and budget checks for starts
+    // after that instant. The first snapshot covering the start takes over.
+    return lane.frame && range>0 && kind>=0 && kind<4 &&
+      (departureMs===undefined || departureMs<=lane.frame.at) && inside(v,centre,range);
   }
   return {lane,follow,covers,local};
 }
