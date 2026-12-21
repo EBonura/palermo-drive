@@ -1,6 +1,7 @@
 // Opt-in passive QA against the staging site only. Two isolated clients in
 // staging's single room. No injected events, local relay or simulated peers.
 // node tools/bench/staging-pair.mjs --live-stg [--long]
+import { queueSplit } from './queue-split.mjs';
 import { worldHour } from '../../src/core/world-hour.js';
 import { createRequire } from 'node:module';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -173,6 +174,8 @@ try{
         for (const r of drift[k]) if(r.frames<20||!r.paired||r.unpaired>r.paired/3||r.modelMismatch||
           r.p95>(k==='v'?3:1.5)||(k==='v'&&r.max>=8)) failures.push([site,k]);
       }
+      const worst=drift.v.reduce((l,r)=>l.max>=r.max?l:r).worst;
+      if(worst)console.log(JSON.stringify({site,split:queueSplit(a,b,worst.id)}));
       const queue=await both(()=>{
         const {queueTx,queueRx,queueSeeds}=__p2p.streetStats;
         return {queueTx,queueRx,queueSeeds};
