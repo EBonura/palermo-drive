@@ -2,6 +2,7 @@
 // All fittings share one vertex-colour batch. Lamps are baked into surfaces.
 import {
   Scene,
+  Sprite, SpriteMaterial, AdditiveBlending,
   PerspectiveCamera,
   Color,
   BoxGeometry,
@@ -14,6 +15,7 @@ import {
   SRGBColorSpace,
   CircleGeometry,
 } from 'three';
+import { passage, terracotta, cooler, wallDetails } from './krust-fittings.js';
 import { createCharacter3D } from '../player/character3d.js';
 
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
@@ -38,11 +40,14 @@ export function createKrustRoom(spec, drunk, sfx) {
     const cs = Math.cos(roll),
       sn = Math.sin(roll);
     tint.set(color);
+    // Warm shelf light and dark wood below the waist. Bake at construction.
+    const illumination = Math.abs(x) > .85 && z < 4.6 && z > -4.55 && y > 0 && y < 3.5
+      ? y < .92 ? .52 : y > 2.8 ? .67 : 1 : 1;
     for (let i = 0; i < p.count; i++) {
       const a = p.getX(i) * w,
         b = p.getY(i) * h;
       positions.push(x + cs * a - sn * b, y + sn * a + cs * b, z + p.getZ(i) * d);
-      const l = 0.78 + 0.32 * n.getY(i) - 0.15 * Math.abs(n.getX(i)) + 0.15 * p.getY(i);
+      const l = (0.78 + 0.32 * n.getY(i) - 0.15 * Math.abs(n.getX(i)) + 0.15 * p.getY(i)) * illumination;
       colors.push(tint.r * l, tint.g * l, tint.b * l);
     }
   }
@@ -52,9 +57,9 @@ export function createKrustRoom(spec, drunk, sfx) {
     scene.add(m);
     return m;
   }
-  function panel(x, y, z, w, h, angle, paint) {
+  function panel(x, y, z, w, h, angle, paint, width = w > 4 ? 2048 : 512) {
     const canvas = document.createElement('canvas');
-    const scale = w > 4 ? 4 : 1;
+    const scale = width / 512;
     canvas.width = 512 * scale;
     canvas.height = Math.round((512 * scale * h) / w);
     const g = canvas.getContext('2d');
@@ -79,47 +84,40 @@ export function createKrustRoom(spec, drunk, sfx) {
       g.fillRect(rand() * w, rand() * h, rand() * 8, rand() * 3);
     }
   }
-  // Shadowed floorboards and wall panelling, 5.6 x 9.6 metres.
-  box(0, -0.08, 0, 7.4, 0.1, 9.8, ink);
-  for (let i = 0; i < 24; i++)
-    for (let j = 0; j < 8; j++) {
-      const x = (i - 11.5) * 0.3,
-        z = (j - 3.5) * 1.4 + (i % 2) * 0.55;
-      const glow = clamp(1 - Math.abs(x) * 0.18, 0, 1) * (0.6 + rand() * 0.4);
-      box(x, -0.025, z, 0.296, 0.05, 1.39, new Color('#342029').lerp(new Color(z < 0 ? '#7c3526' : '#673928'), glow));
-    }
-  // Warm spill falls off towards the shelves and corners.
-  const light = document.createElement('canvas');
-  light.width = light.height = 256;
-  const ctx = light.getContext('2d'),
-    vignette = ctx.createRadialGradient(128, 120, 16, 128, 120, 162);
-  vignette.addColorStop(0, '#ff502619');
-  vignette.addColorStop(0.62, '#1d071349');
-  vignette.addColorStop(1, '#110912e6');
-  ctx.fillStyle = vignette;
-  ctx.fillRect(0, 0, 256, 256);
-  ctx.fillStyle = '#13071390';
-  ctx.fillRect(175, 12, 81, 177);
-  ctx.fillRect(0, 20, 31, 186);
-  const spill = new CanvasTexture(light);
-  spill.colorSpace = SRGBColorSpace;
-  mesh(new PlaneGeometry(5.6, 9.6), { map: spill, transparent: true, depthWrite: false }, 0, 0.003, 0).rotation.x = -PI / 2;
+  // The tiles and their pools of light share a single opaque floor.
+  const floor = document.createElement('canvas');
+  floor.width = 512;
+  floor.height = 1024;
+  terracotta(floor.getContext('2d'), rand);
+  const tiles = new CanvasTexture(floor);
+  tiles.colorSpace = SRGBColorSpace;
+  tiles.anisotropy = 4;
+  mesh(new PlaneGeometry(5.6, 12.2), { map: tiles }, 0, 0, -1.3).rotation.x = -PI / 2;
   for (const s of [-1, 1]) {
     box(s * 2.88, 1.8, 0, 0.16, 3.6, 9.8, '#791821');
-    if (s < 0) box(0, 1.8, -4.88, 7.3, 3.6, .16, '#541b20');
     for (let i = 0; i < 48; i++) box(s * 2.76, 0.56, (i - 23.5) * 0.2, 0.08, 1.12, 0.194, i % 3 ? '#482421' : '#562924');
     for (const y of [0.09, 1.15, 3.28]) box(s * 2.7, y, 0, 0.14, 0.1, 9.6, ink);
-    box(s * 2.68, 3.2, 0, 0.06, 0.025, 9.6, '#ff5931');
-    for (const z of [-3.65, -0.7, 2.72]) {
-      box(s * 2.71, 2.3, z, 0.18, 2.6, 0.16, ink);
-      box(s * 1.42, 3.12, z, 0.028, 0.95, 0.028, ink);
-      box(s * 1.42, 2.76, z, 0.41, 0.18, 0.41, '#371923');
-      box(s * 1.42, 2.65, z, 0.34, 0.05, 0.34, '#ffb756');
-      box(s * 1.42, 2.58, z, 0.12, 0.12, 0.12, '#fff0b2');
-    }
   }
-  box(0, 3.68, 0, 7.3, 0.16, 9.8, '#806b58');
-  for (const z of [-3.65, -0.7, 2.72]) box(0, 3.47, z, 7.2, 0.25, 0.22, ink);
+  // Plaster with a luminous strip over the bar and a darker left edge.
+  panel(0, 3.6, 0, 5.6, 9.6, 0, (g, w, h) => {
+    const sky = g.createLinearGradient(0, 0, w, 0);
+    sky.addColorStop(0, '#4c4139');
+    sky.addColorStop(.46, '#b29e85');
+    sky.addColorStop(.75, '#95816d');
+    sky.addColorStop(1, '#443733');
+    g.fillStyle = sky;
+    g.fillRect(0,0,w,h);
+    for (const z of [-3.1, -1.72, .4, 2.03]) {
+      const pool = g.createRadialGradient(360,h/2-z*91,4,360,h/2-z*91,142);
+      pool.addColorStop(0,'#ffde9a6f');
+      pool.addColorStop(1,'#ffc35500');
+      g.fillStyle = pool;
+      g.fillRect(0,0,w,h);
+    }
+  }, 256).rotateX(PI/2);
+  box(-.19,3.58,.33,.31,.042,.31,'#887768');
+  for(let i=-4;i<=4;i++) box(-.19+i*.028,3.55,.33,.015,.018,.24,ink);
+  for (const s of [-1,1]) box(s * 2.6, 3.47, 0, .41, .27, 9.66, '#bdac98');
   // Leave the street end of the room open. The folded glass doors and the
   // short stretch of Via Dante share the fittings batch, with no city render.
   box(0, 3.16, 4.88, 7.3, .88, .16, '#6b7764');
@@ -186,6 +184,9 @@ export function createKrustRoom(spec, drunk, sfx) {
   for (const x of [.42, 2.63]) {
     for (const [r, z, color] of [[.34, 12.44, ink], [.17, 12.43, '#958780']]) {
       tint.set(color);
+    // Warm shelf light and dark wood below the waist. Bake at construction.
+    const illumination = Math.abs(x) > .85 && z < 4.6 && z > -4.55 && y > 0 && y < 3.5
+      ? y < .92 ? .52 : y > 2.8 ? .67 : 1 : 1;
       for (let i=0; i<10; i++) {
         const a = i*PI/5, b = a + PI/5;
         positions.push(x,.18,z, x+r*Math.cos(b),.18+r*Math.sin(b),z, x+r*Math.cos(a),.18+r*Math.sin(a),z);
@@ -224,35 +225,9 @@ export function createKrustRoom(spec, drunk, sfx) {
     g.fillRect(0, 0, w, h);
     print(g, 'USCITA', 106, 128, '#ecffdd');
   });
-  // From Via Dante the player faces -Z. The bathroom is straight ahead.
-  box(0, 1.24, -4.7, 1.46, 2.48, 0.15, ink);
-  box(0, 1.17, -4.6, 1.25, 2.34, 0.075, '#532724');
-  for (let i = 0; i < 8; i++) box((i - 3.5) * 0.15, 1.16, -4.55, 0.144, 2.24, 0.03, i % 2 ? '#623229' : '#6d3526');
-  box(0.45, 1.08, -4.49, 0.18, 0.044, 0.09, brass);
-  panel(0, 1.78, -4.52, 0.52, 0.33, 0, (g, w, h) => {
-    g.fillStyle = ink;
-    g.fillRect(0, 0, w, h);
-    print(g, 'WC', 220, 236, '#ffda94');
-  });
-  panel(0, 2.89, -4.76, 2.72, 0.66, 0, (g, w, h) => {
-    g.fillStyle = '#180f16';
-    g.fillRect(0, 0, w, h);
-    g.shadowColor = '#ff201a';
-    g.shadowBlur = 19;
-    print(g, 'K R U S T', 113, 100, '#ffdfb9');
-  });
-  for (const x of [-1.72, 1.72]) {
-    box(x, 1.32, -4.71, 1.41, 2.64, 0.1, '#200f18');
-    box(x, 2.53, -4.63, 1.27, 0.03, 0.05, '#fa5423');
-    for (let i = 0; i < 7; i++) box(x, 0.24 + i * 0.119, -4.62, 1.14, 0.09, 0.04, '#75422c');
-  }
-  panel(1.72, 1.79, -4.64, 1.06, 1.19, 0, (g, w, h) => {
-    g.fillStyle = '#24101b';
-    g.fillRect(0, 0, w, h);
-    print(g, 'BIRRE', 106, 118, '#ffcf92');
-    for (const [i, text] of ['Moretti', 'Ceres', 'IPA', 'Cisk'].entries()) print(g, text, 74, 216 + i * 94, '#f9e5cc');
-    scratch(g, w, h);
-  });
+  const fittings = { box, panel, rand, print, scratch };
+  passage(fittings);
+  wallDetails(fittings);
   // The TV, AC and bottle cooler face the room beside the street door.
   box(-1.91, 2.25, 4.67, 1.26, 0.79, 0.16, ink);
   panel(-1.91, 2.25, 4.58, 1.14, 0.66, PI, (g, w, h) => {
@@ -280,31 +255,55 @@ export function createKrustRoom(spec, drunk, sfx) {
         g.fillRect(a, b + 78, 56, 47);
       }
   });
-  // Three long, red-lit shelves on the LEFT. The bottle labels face +X.
+  // Bottle labels face +X. Below them is a glass-fronted row of records.
   // Backlit whiskey display, with a chain of little prints below the glass.
   panel(-2.59, 1.68, -0.41, 6.8, 3.3, PI / 2, (g, w, h) => {
-    g.fillStyle = '#662623';
+    g.fillStyle = '#731817';
     g.fillRect(0, 0, w, h);
     for (let r = 0; r < 3; r++) {
-      const y = 19 + r * 43,
+      const y = 3 + r * 41,
         gr = g.createLinearGradient(0, y, 0, y + 43);
-      gr.addColorStop(0, r === 1 ? '#32404e' : '#311118');
-      gr.addColorStop(1, r === 1 ? '#b2d3ec' : '#8c3829');
+      gr.addColorStop(0, r === 1 ? '#6f7070' : '#311118');
+      gr.addColorStop(1, r === 1 ? '#fff7de' : '#94251d');
       g.fillStyle = gr;
       g.fillRect(0, y, w, 43);
     }
     g.fillStyle = '#cca25f';
     g.fillRect(0, 152, w, 1);
+    for (let i = 0; i < 18; i++) {
+      const x = 5 + i * 28;
+      g.fillStyle = ['#281a1b','#543537','#1d2630','#c1a272'][i % 4];
+      g.fillRect(x, 124, 27, 25);
+      g.fillStyle = i % 4 === 3 ? ink : '#dfc398';
+      g.font = 'bold 5px serif';
+      g.fillText(['DOOM','LIVE','KRUST','ROCK'][i % 4], x + 2, 130);
+      g.beginPath();
+      if (i % 3 === 2) {
+        g.moveTo(x+2,146);g.lineTo(x+13,132);g.lineTo(x+24,146);
+      } else g.arc(x + 14, 139, i%3 ? 6 : 8, 0, 2 * PI);
+      g.fill();
+      g.fillStyle = ink;
+      for (const d of [-3, 3]) g.fillRect(x + 13 + d, 138, 2, 3);
+    }
+    const strip = g.createLinearGradient(0, 150, 0, 191);
+    strip.addColorStop(0, '#ffd570'); strip.addColorStop(.2, '#ff994176'); strip.addColorStop(1, '#861d1300');
+    g.fillStyle = strip;
+    g.fillRect(0, 150, w, 41);
+    g.fillStyle = '#ffc677';
+    g.fillRect(0, 151, w, 1.5);
     // Small, original concert snapshots, tilted on individual clips.
     for (let i = 0; i < 15; i++) {
       g.save();
-      g.translate(18 + i * 34, 154);
-      g.rotate((rand() - 0.5) * 0.31);
+      g.translate(18 + i * 34, 154 + rand()*4);
+      g.rotate((rand() - 0.5) * 0.51);
       g.fillStyle = '#f1d6a9';
       g.fillRect(-14, 0, 28, 35);
-      g.fillStyle = ['#392130', '#68181a', '#173042'][i % 3];
+      g.fillStyle = ['#392130', '#68181a', '#173042', '#c29967', '#f8cd87'][i % 5];
       g.fillRect(-13, 1, 26, 31);
-      for (let j = 0; j < 2; j++) {
+      if (i%5 === 4) {
+        g.fillStyle = '#69321c';
+        for(let row=0;row<7;row++)g.fillRect(-9,6+row*3,12+rand()*7,1.2);
+      } else for (let j = 0; j < 2; j++) {
         const x = j * 11 - 6,
           y = 11 + rand() * 7;
         g.fillStyle = '#130f16';
@@ -333,14 +332,14 @@ export function createKrustRoom(spec, drunk, sfx) {
       h = whiskey ? 0.257 + rand() * 0.052 : 0.19 + rand() * 0.105;
     const w = 0.096 + rand() * 0.03;
     const glass = whiskey
-      ? i % 6 === 2
-        ? '#86a8ba'
+      ? i % 9 === 2
+        ? '#a8a597'
         : '#44322b'
       : ['#61362a', '#344639', '#a46235', '#35222a', '#788488'][Math.floor(rand() * 5)];
     box(x, y + h / 2, z, 0.118, h, w, glass);
     box(x, y + h + 0.055, z, 0.056, 0.125, 0.052, glass);
     box(x, y + h + 0.113, z, 0.06, 0.034, 0.056, whiskey ? ink : i % 3 ? brass : '#92201b');
-    const label = whiskey || i % 4 === 0 ? '#19151c' : i % 5 ? '#e2c991' : '#8e332e';
+    const label = (whiskey && i % 9 !== 2) || i % 4 === 0 ? '#19151c' : i % 5 ? '#e2c991' : '#8e332e';
     const stripe = label === ink || label === '#19151c' ? '#e5cca4' : '#56392b';
     box(x + dir * 0.062, y + h * 0.49, z, 0.009, h * 0.66, w * 0.97, label);
     for (const offset of [-0.24, 0, 0.21])
@@ -348,7 +347,7 @@ export function createKrustRoom(spec, drunk, sfx) {
     box(x + dir * 0.061, y + h * 0.91, z + w * 0.32, 0.006, h * 0.11, 0.013, '#d2bfa0');
   }
   for (let row = 0; row < 3; row++) {
-    const y = 2.55 - row * 0.565;
+    const y = 2.74 - row * 0.55;
     box(-2.39, y, -0.41, 0.49, 0.065, 6.84, '#542d21');
     box(-2.14, y - 0.023, -0.41, 0.024, 0.019, 6.78, row === 1 ? '#b9dcfa' : '#d99952');
     for (let i = 0; i < 40; i++) {
@@ -363,6 +362,14 @@ export function createKrustRoom(spec, drunk, sfx) {
         }
       } else if (row < 2 || (i % 10 !== 4 && i % 10 !== 6)) bottle(-2.33, y + 0.035, z, 1, row < 2 ? 'whiskey' : 'mixed', i);
     }
+  }
+  for (const y of [3.29, 1.32]) box(-2.39, y, -.41, .52, .079, 6.88, '#45241b');
+  box(-2.2, 1.27, -.41, .08, .023, 6.8, '#ffd793');
+  // A couple of framed prints and loose flyers on the long ledge.
+  for (const [z,h,color] of [[2.31,.33,brass],[1.86,.27,'#321c1c'],[.68,.4,'#ffebba'],[-2.51,.34,brass]]) {
+    box(-2.43, .848+h/2, z, .042, h, .31, color);
+    box(-2.402, .848+h/2, z, .018, h-.045, .27, '#cfb583');
+    for (let j=0;j<5;j++) box(-2.39, .93+j*.033, z, .01, .013, j===4?.2:.13, '#693626');
   }
   // Right wall. Painted rows behind a real wooden shelf lip, tour scarf, headstock and glass rack.
   panel(2.57, 1.72, -0.96, 6.94, 3.26, -PI / 2, (g, w, h) => {
@@ -405,10 +412,67 @@ export function createKrustRoom(spec, drunk, sfx) {
   // Timber canopy with warm lights above the worn bar.
   box(1.5, 2.68, -0.98, 0.98, 0.2, 7.02, '#42201a');
   box(1, 2.73, -0.98, 0.08, 0.09, 7.09, '#975b34');
-  for (const z of [-3.74, -1.72, 0.4, 2.03]) {
-    box(1.28, 2.53, z, 0.18, 0.17, 0.18, '#ffedb2');
-    box(1.28, 2.44, z, 0.135, 0.035, 0.135, '#fffedd');
+  // One shared falloff texture, with no light passes or bloom framebuffer.
+  const lamp = document.createElement('canvas');
+  lamp.width = lamp.height = 64;
+  const glow = lamp.getContext('2d');
+  const falloff = glow.createRadialGradient(32,32,0,32,32,32);
+  falloff.addColorStop(0, '#ffffe6eb');
+  falloff.addColorStop(.18, '#ffde9a78');
+  falloff.addColorStop(.5, '#ffa34721');
+  falloff.addColorStop(1, '#ff8e3300');
+  glow.fillStyle = falloff;
+  glow.fillRect(0,0,64,64);
+  const haze = new SpriteMaterial({map:new CanvasTexture(lamp), blending:AdditiveBlending,
+    transparent:true, depthWrite:false});
+  function halo(x,y,z,size) {
+    const sprite = new Sprite(haze);
+    sprite.position.set(x,y,z);
+    sprite.scale.set(size,size,1);
+    scene.add(sprite);
   }
+  halo(-1.12,2.45,-6.97,.91);
+  for (const z of [-3.1, -1.72, 0.4, 2.03]) {
+    halo(1.015,2.4,z,1.24);
+    box(1.13, 2.55, z, .083, .12, .083, brass);
+    for (const [y, w] of [[2.49, .14], [2.43, .2], [2.37, .17]]) {
+      box(1.13, y, z, w, .061, w, y === 2.43 ? '#fffddd' : '#ffdf94');
+      for (const s of [-1,1]) box(1.13 - w/2, y, z + s*w*.29, .008, .06, .014, '#ffeaaa');
+    }
+  }
+  for (const z of [-4.07, -.79, 2.31]) {
+    box(1.24, 1.86, z, .116, 1.47, .116, '#3e211d');
+    for (const y of [1.19,1.27,2.28,2.43,2.51]) box(1.24,y,z,.164,.043,.164,'#805032');
+  }
+  for (const z of [-3.92, 1.95]) {
+    box(2.37, 1.19, z, .56, 2.38, .94, ink);
+    panel(2.08, 1.22, z, .85, 2.04, -PI/2, cooler, 256);
+  }
+  panel(2.25, 2.24, .41, 1.35, .23, -PI/2, (g,w,h) => {
+    g.fillStyle = '#104937';
+    g.fillRect(0,0,w,h);
+    g.shadowColor = '#00ff85';
+    g.shadowBlur = 12;
+    print(g, 'JAMESON', 78, 72, '#9fffd7');
+  }, 256);
+  // Merch hangs from the end of the beam.
+  panel(1.01, 2.03, -3.56, .81, .89, -PI/2, (g) => {
+    g.fillStyle = '#16131a';
+    g.beginPath();
+    for (const [x,y] of [[2,67],[179,0],[226,44],[286,44],[333,0],[510,67],[474,211],[410,183],[420,552],[92,552],[102,183],[38,211]])
+      g.lineTo(x,y);
+    g.fill();
+    print(g, 'TERRORAGE', 43, 152, '#d5d4d3');
+    g.strokeStyle = '#bcb6b6';
+    g.lineWidth = 7;
+    for(let i=0;i<12;i++){
+      g.beginPath();
+      g.moveTo(149+i*19,187);
+      g.lineTo(256,429-i%2*52);
+      g.lineTo(352-i*18,207);
+      g.stroke();
+    }
+  },256);
   for (let i = 0; i < 8; i++) {
     const z = 0.78 + 0.15 * i;
     box(1.62, 2.54, z, 0.028, 0.14, 0.028, '#b5a794');
@@ -422,10 +486,10 @@ export function createKrustRoom(spec, drunk, sfx) {
   for (let j = 0; j < 4; j++)
     for (let i = 0; i < 16; i++) {
       const u = (i - 7.5) * 0.434 + (j % 2 ? 0.108 : 0);
-      counter(u, 0.14 + j * 0.242, 0.344, 0.427, 0.235, 0.041, (i + j) % 3 ? '#ad8050' : '#b68b59');
+      counter(u, 0.14 + j * 0.242, 0.344, 0.427, 0.235, 0.041, (i + j) % 3 ? '#392225' : '#462829');
     }
   counter(0, 0.95, 0.395, 7.01, 0.12, 0.155, '#28181a');
-  counter(0, 1.065, 0.0, 7.12, 0.12, 0.92, '#3c231d');
+  counter(0, 1.065, 0.0, 7.12, 0.12, 0.92, '#865639');
   // Scuffed top, rubber drip mat, coasters and a half-finished pint.
   for (let i = 0; i < 96; i++)
     counter(
@@ -435,7 +499,7 @@ export function createKrustRoom(spec, drunk, sfx) {
       0.03 + rand() * 0.42,
       0.002,
       0.004,
-      i % 2 ? '#91633c' : '#6b402b',
+      i % 2 ? '#d5aa69' : '#402522',
     );
   counter(1.37, 1.132, 0.26, 1.15, 0.012, 0.22, ink);
   for (let i = 0; i < 21; i++) counter(0.86 + i * 0.051, 1.143, 0.26, 0.012, 0.01, 0.19, '#544045');
@@ -450,9 +514,26 @@ export function createKrustRoom(spec, drunk, sfx) {
   counter(0, 0.22, 0.56, 6.84, 0.048, 0.05, brass);
   for (const x of [-3, -1.5, 0, 1.5, 3]) counter(x, 0.22, 0.46, 0.05, 0.05, 0.19, brass);
   for (const x of [-2.6, -1.47, 2.7]) {
-    counter(x, 0.38, 1.09, 0.108, 0.76, 0.108, '#857273');
-    counter(x, 0.055, 1.09, 0.49, 0.09, 0.49, ink);
-    counter(x, 0.78, 1.09, 0.48, 0.13, 0.48, '#a32d28');
+    for (const side of [-1, 1]) {
+      for (const edge of [-1, 1]) counter(x + .158 * edge, .38, 1.09 + .158 * side, .052, .76, .052, '#442721');
+      counter(x, .22, 1.09 + .158 * side, .34, .043, .043, '#69402e');
+      counter(x + .158 * side, .22, 1.09, .043, .043, .34, '#69402e');
+    }
+    if (x < -2 || x > 2) {
+      const cx = .48, cz = x - 1.05;
+      for(let i=0;i<14;i++){
+        const a = i*PI/7, b = (i+1)*PI/7;
+        const ax = cx+.245*Math.cos(a), az = cz+.245*Math.sin(a);
+        const bx = cx+.245*Math.cos(b), bz = cz+.245*Math.sin(b);
+        positions.push(cx,.82,cz, bx,.82,bz, ax,.82,az);
+        positions.push(ax,.82,az, bx,.82,bz, ax,.74,az, bx,.82,bz, bx,.74,bz, ax,.74,az);
+        tint.set('#97603b');
+        for(let j=0;j<9;j++) {
+          const l=j===0?1.2:j<3?.85:.33;
+          colors.push(tint.r*l,tint.g*l,tint.b*l);
+        }
+      }
+    } else counter(x, .78, 1.09, .48, .094, .48, '#805134');
     solids.push([0.48, x - 1.05, 0.24, 0.24]);
   }
   for (let i = 0; i < 3; i++) {
@@ -474,11 +555,6 @@ export function createKrustRoom(spec, drunk, sfx) {
       print(g, ['ROSSA', 'IPA', 'CISK'][i], 125, 298, '#fff2c9');
     });
   }
-  // Flying V in the recess to the left of the bathroom.
-  for (const sign of [-1, 1]) box(-1.72 + sign * 0.155, 1.41, -4.54, 0.19, 0.74, 0.13, '#d62b27', sign * 0.46);
-  box(-1.72, 1.99, -4.54, 0.115, 0.82, 0.085, '#874531');
-  for (let i = 0; i < 10; i++) box(-1.72, 1.68 + i * 0.07, -4.49, 0.12, 0.01, 0.01, brass);
-  box(-1.72, 2.38, -4.54, 0.18, 0.19, 0.095, '#dc4936', -0.3);
   // The register, blue display, tips jar and a stack of cups.
   box(1.48, 1.254, -1.59, 0.41, 0.25, 0.49, ink);
   box(1.27, 1.31, -1.59, 0.014, 0.04, 0.34, '#aef5ff');
@@ -534,7 +610,8 @@ export function createKrustRoom(spec, drunk, sfx) {
     return (
       x > -1.8 &&
       x < 0.78 &&
-      z > -4.09 &&
+      z > -6.79 &&
+      (z > -4.32 || (x > -.8 && x < .46)) &&
       z < 4.21 &&
       !solids.some(([cx, cz, w, d]) => Math.abs(x - cx) < w + 0.29 && Math.abs(z - cz) < d + 0.29)
     );
@@ -665,7 +742,28 @@ export function createKrustRoom(spec, drunk, sfx) {
     // Pull the boom in along its own axis at walls, never through the bar.
     let boom = 2.48;
     if (vx) boom = Math.min(boom, ((vx > 0 ? 2.01 : 1.05) + Math.sign(vx) * me.x) / Math.abs(vx));
-    if (vz) boom = Math.min(boom, ((vz > 0 ? 4.35 : 4.47) + Math.sign(vz) * me.z) / Math.abs(vz));
+    if (vz) boom = Math.min(boom, ((vz > 0 ? 6.94 : 4.47) + Math.sign(vz) * me.z) / Math.abs(vz));
+    // Clip the camera boom against the jambs and fridge when crossing
+    // the threshold in either direction, including sideways or in reverse.
+    if (Math.min(me.z, me.z - boom * vz) < -4.39) {
+      // Each obstacle occupies the rear half-space beyond its front face
+      // and the strip to one side. Intersect both intervals along the ray.
+      function clip(side, edge, front) {
+        let from = 0, to = boom;
+        const dx = (me.x - edge) * side, dz = front - me.z;
+        if (vz > 0) from = Math.max(from, -dz / vz);
+        else if (dz < 0) return;
+        else if (vz < 0) to = Math.min(to, -dz / vz);
+        const v = -vx * side;
+        if (v > 0) from = Math.max(from, -dx / v);
+        else if (dx < 0) return;
+        else if (v < 0) to = Math.min(to, -dx / v);
+        if (from <= to) boom = from;
+      }
+      clip(-1, -.97, -4.39);
+      clip(1, .93, -4.39);
+      clip(1, .63, -5.14);
+    }
     me.a.root.visible = boom > 0.86;
     // A patron between the player and the lens should never fill the view.
     for (const p of people) {
@@ -675,7 +773,10 @@ export function createKrustRoom(spec, drunk, sfx) {
       p.a.root.visible = !(u > 0 && u < boom + 0.28 && Math.abs(a * vz - b * vx) < 0.46);
       p.shadow.visible = p.a.root.visible;
     }
-    camera.position.set(me.x - vx * boom, 1.63 + 0.24 * boom, me.z - vz * boom);
+    const lensZ = me.z - vz * boom;
+    // Ease under the ornament at the arch in either direction.
+    const underArch = clamp((1.65 - Math.abs(lensZ + 4.6)) / 1.2, 0, 1);
+    camera.position.set(me.x - vx * boom, 1.63 + (0.24 - .11 * underArch) * boom, lensZ);
     camera.lookAt(me.x + vx * 1.27, 1.26, me.z + vz * 1.27);
   }
   return {
@@ -685,11 +786,13 @@ export function createKrustRoom(spec, drunk, sfx) {
     get atExit() { return Math.abs(me.x) < .92 && me.z > 3.96; },
     get ejected() { return !!victim; },
     // The WC is centred on the back wall. Keep the adjacent stalls out of range.
-    get atBathroom() { return Math.abs(me.x) < .83 && me.z < -3.25; },
+    get atBathroom() { return Math.abs(me.x + .29) < .76 && me.z < -5.87; },
     get atBar() {
       return me.x > -0.46 && me.z < 0.78 && me.z > -1.97;
     },
     dispose() {
+      haze.map.dispose();
+      haze.dispose();
       me.a.dispose();
       for (const p of people) p.a.dispose();
       scene.traverse((m) => {
