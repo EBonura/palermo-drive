@@ -113,6 +113,7 @@ const carCode = esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/vehicles/
 const carName = `car-worker.${hash(Buffer.from(carCode))}.js`; fs.writeFileSync(path.join(OUT, 'js', carName), carCode);
 
 import { packUniforms, bindBuiltinUniforms } from './uniform-packing.mjs';
+import { detachLostContext } from './context-loss.mjs';
 import { indexInstanceBindings } from './instance-bindings.mjs';
 import { worldSpaceCulling, cacheViewLights, projectDepth, staticWorldMatrices, cacheFrameMarks, cacheAttributeVersions } from './draw-cache.mjs';
 
@@ -123,7 +124,7 @@ const plugin = {
       contents: worldSpaceCulling(fs.readFileSync(a.path, 'utf8')), loader: 'js'
     }));
     b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.module\.js$/ }, a => ({
-      contents: [indexInstanceBindings, packUniforms, bindBuiltinUniforms, cacheViewLights, projectDepth, staticWorldMatrices, cacheFrameMarks, cacheAttributeVersions]
+      contents: [detachLostContext, indexInstanceBindings, packUniforms, bindBuiltinUniforms, cacheViewLights, projectDepth, staticWorldMatrices, cacheFrameMarks, cacheAttributeVersions]
         .reduce((source, transform) => transform(source), fs.readFileSync(a.path, 'utf8')),
       loader: 'js'
     }));
