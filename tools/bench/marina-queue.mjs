@@ -90,7 +90,7 @@ async function client(i){
     wire.enable(true);
     wire.sent(wire.pack(ms),ms,false);
     wire.observe(p,ms);
-    rp.network={bytes:0,poses:0,early:0,batches:0,received:0,stats:wire.stats};
+    rp.network={bytes:0,poses:0,early:0,batches:0,received:0,stats:wire.stats,reasons:g.traffic.junction?.stats};
    }
    const age=ms-lastPose, early=mode==='parked'&&age<10000;
    if(early && !wire.due(ms)){

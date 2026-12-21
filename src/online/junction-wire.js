@@ -35,27 +35,60 @@ export function readSnapshot(data,i,now){
 // Prefer the car at the head of each approaching lane before the cars
 // following it. Compare along the same fragment only. Retain the existing
 // priority between lanes and never spend more slots than the old selector.
-export function junctionWire(traffic,car,stats){
+export function junctionWire(traffic,car,stats,eligible){
   let last,source,sentRows=[];
   const zone=traffic?.junction;
-  function append(data,offset,pending){
+  const follow=[];
+  function append(data,offset,pending,t,others){
     if(!zone?.book || !inMarina(car) || pending.length<2 || offset>16)return offset;
+    // A single upload reaches every neighbour. If even one is outside
+    // the trial, use full-ID clocks that everyone can read.
+    if(others)for(const p of others.values()){
+      if(p.shown && !p.away && t-p.lastRx<=(p.parked?16000:6000) &&
+         (p.x-car.x)**2+(p.z-car.z)**2<=55**2 && !inMarina(p))return offset;
+    }
     const {book,tick}=zone,at=tick*100/3,rows=[];
     const limit=Math.min(4-offset/8,pending.length)*2-1;
     for(const v of pending){
       const word=departureWord(book,v,at);
       // Don't starve an explicitly requested car from a neighbouring tile.
       if(word===undefined){if(!rows.length || v.queueRequested)return offset;continue;}
-      let i=rows.length;
-      for(let j=0;j<rows.length;j++){
-        const o=rows[j].v;
-        if(v.path===o.path && (v.sampleTime>o.sampleTime ||
-           (v.sampleTime===o.sampleTime && v.streetId<o.streetId))){i=j;break;}
-      }
-      rows.splice(i,0,{v,word});
+      rows.push({v,word});
       if(rows.length===limit)break;
     }
     if(rows.length<2)return offset;
+    // Reserve at most two of seven records (one of three or five) for
+    // confirmation. Never grow the packet, evict an explicit request or
+    // replace a stop/restart edge. Parked poses can be 10 seconds apart.
+    let left=rows.length>=6?2:1;
+    const capacity=rows.length|1;
+    let replace=rows.length-1;
+    for(const item of follow){
+      const v=traffic.streetVehicles.get(item.id);
+      if(!v || v!==item.v || !eligible(v) || !(at>item.at && at-item.at<=11000) ||
+         (v.x-car.x)**2+(v.z-car.z)**2>130**2)continue;
+      const old=rows.find(row=>row.v===v);
+      if(old){old.confirmed=true;continue;}
+      const word=departureWord(book,v,at);
+      if(word===undefined)continue;
+      if(rows.length<capacity)rows.push({v,word,confirmed:true});
+      else{
+        while(replace>=0 && (rows[replace].confirmed || rows[replace].v.queuePriority))replace--;
+        if(replace<0)break;
+        rows[replace--]={v,word,confirmed:true};
+      }
+      if(!--left)break;
+    }
+    for(let i=1;i<rows.length;i++){
+      const row=rows[i],v=row.v;
+      for(let j=0;j<i;j++){
+        const o=rows[j].v;
+        if(v.path===o.path && (v.sampleTime>o.sampleTime ||
+           (v.sampleTime===o.sampleTime && v.streetId<o.streetId))){
+          rows.splice(i,1);rows.splice(j,0,row);break;
+        }
+      }
+    }
     sentRows=rows;
     const head=(tick&16383)<<14|book.tag<<3|rows.length;
     data.setUint8(offset,HEAD);
@@ -77,13 +110,24 @@ export function junctionWire(traffic,car,stats){
     stats.junctionChecks++;
   }
   function sent(t,record){
-    for(const row of sentRows)record(row.v,t,row.word>>>25);
+    follow.length=0;
+    const at=zone.tick*100/3;
+    for(const row of sentRows){
+      const {v}=row, h=v.parkingHold;
+      const blocked=h && v.parkingGap===0 && v.v<=.25 ? at-h.since : 0;
+      const debt=Math.max(h?.debt||0,blocked||0)*v.freeSpeed/1000;
+      if(v.queueRequested || (!row.confirmed && debt>=3)){
+        follow.push({id:v.streetId,v,at,score:v.queueRequested?Infinity:debt});
+      }
+      record(v,t,row.word>>>25);
+    }
+    follow.sort((a,b)=>b.score-a.score || a.id-b.id);
     stats.junctionTx++;
     sentRows.length=0;
   }
   function reset(){
     if(zone)zone.pending=null;
-    source=last=undefined;
+    source=last=undefined;follow.length=0;
     sentRows.length=0;
   }
   return {append,sent,receive,reset};

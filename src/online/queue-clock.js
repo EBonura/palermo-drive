@@ -1,4 +1,5 @@
 import {junctionWire, HEAD} from './junction-wire.js';
+import {inMarina} from '../traffic/junction-state.js';
 import {streetNow} from './street-clock.js';
 // One full departure ID per spare timing slot. The rest is its route
 // clock in 10 ms ticks (mod 655360 ms) and current speed / free speed.
@@ -15,8 +16,8 @@ const speedByte=v=>Math.max(0,Math.min(250,Math.round(v.v/v.freeSpeed*200)));
 const order=(a,b)=>a.queueRank-b.queueRank || a.streetId-b.streetId;
 
 export function queueClock(traffic,car,stats){
-  const pending=[],junction=junctionWire(traffic,car,stats);
-  function append(data,offset,t){
+  const pending=[],junction=junctionWire(traffic,car,stats,eligible);
+  function append(data,offset,t,others){
     const lanes=traffic.streetVehicles;
     if(!lanes?.size)return offset;
     pending.length=0;
@@ -37,13 +38,14 @@ export function queueClock(traffic,car,stats){
       // difference in player position can split a queue here.
       const nearbyStop=!rolling && range<=10**2;
       const priority=v.queueRequested?150000:(edge || nearbyStop)?68000:changed?8000:0;
+      if(traffic.junction?.book)v.queuePriority=!!(v.queueRequested || edge || nearbyStop);
       v.queuePendingAt??=t;
       const wait=Math.min(80000,4*Math.max(0,t-v.queuePendingAt));
       v.queueRank=range-wait-priority;
       pending.push(v);
     }
     pending.sort(order);
-    const end=junction.append(data,offset,pending);
+    const end=junction.append(data,offset,pending,t,others);
     if(end>offset){pending.length=0;return end;}
     for(let j=0;j<pending.length && offset<=24;j++){
       const v=pending[j];
@@ -59,23 +61,37 @@ export function queueClock(traffic,car,stats){
   // Pick the most consequential unreported hold in one pass. Map order
   // depends on tile loading, so taking the first hold could miss a stuck
   // departure forever. A restarted car can still be a whole block behind.
-  function probe(data,offset,t){
+  function probe(data,offset,t,authority){
     let best,rank=-Infinity;
-    const now=streetNow();
+    const now=streetNow(), zone=traffic.junction;
+    const deviations=zone?.book && inMarina(car) ? zone.deviations : null;
     for(const v of traffic.streetVehicles.values()){
       const h=v.parkingHold;
-      if(!h || !eligible(v) || t-(v.queueCheck??-Infinity)<6000)continue;
+      const seen=deviations?.get(v);
+      if((!h && !seen) || !eligible(v) || t-(v.queueCheck??-Infinity)<6000)continue;
       const range=dist(v,car);
-      if(range>115**2)continue;
+      if(range>115**2 || h?.until>now || h?.stopUntil>now)continue;
+      // A free-running follower has no hold to probe. If an owner sample
+      // already showed a split, ask for its second observation before
+      // spending the one probe on an unconfirmed local delay.
+      if(seen && !seen.queried && seen.owner===authority && seen.id===v.streetId){
+        const age=zone.tick*100/3-seen.at;
+        const error=Math.abs(seen.delta)*v.freeSpeed/1000;
+        if(age>=0 && age<=11000 && error>=3){
+          const priority=1000+Math.min(error,120)/(1+range/6400);
+          if(priority>rank || (priority===rank && v.streetId<best.streetId)){
+            best=v;rank=priority;
+          }
+          continue;
+        }
+      }
+      if(!h)continue;
       const stopped=v.v<=.25;
       // The scheduled departure can already be on the next fragment,
       // leaving no debt sample. Count a sustained physical block too.
       const blocked=stopped && v.parkingGap===0 && Number.isFinite(h.since) ? now-h.since : 0;
       const debt=Math.max(h.debt||0,blocked);
       if(offset ? debt<=250 : debt<=2000 || (!stopped && debt*v.freeSpeed<8000))continue;
-      // A newly received anchor is being applied. Prefer a different
-      // departure while that anchor is valid, even in a stationary crowd.
-      if(h.until>now || h.stopUntil>now)continue;
       const metres=Math.min(120,debt*v.freeSpeed/1000);
       // At the parked cadence even the last probe is older than the
       // six-second cooldown. Age the rest so one jam cannot own every slot.
@@ -97,7 +113,11 @@ export function queueClock(traffic,car,stats){
     const id=data[i+1]+256*data[i+2]+65536*data[i+3]+16777216*data[i+4];
     const v=traffic.streetVehicles.get(id);
     if(data[i]===QUEUE_CHECK){
-      if(v){v.queueCheck=t;v.queueProbeSince=undefined;}
+      if(v){
+        v.queueCheck=t;v.queueProbeSince=undefined;
+        const seen=traffic.junction?.deviations?.get(v);
+        if(seen)seen.queried=true;
+      }
       return;
     }
     record(v,t,data[i+7]);

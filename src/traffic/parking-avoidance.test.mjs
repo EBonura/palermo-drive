@@ -171,3 +171,27 @@ cars[0].x=ape.x+ape.laneDx*4.3;
 cars[0].z=ape.z+ape.laneDz*4.3;
 planner.offset(ape,bend,0);
 assert.equal(ape.parkingGap,0);
+
+// Francia, road 5117. Two clients first saw the same Panda 828 ms
+// apart. The later centre had passed the player's centre, but the
+// projected rear of the Panda still overlapped the Lapa by over 2 m.
+cars.length=0;
+const francia={w:4,sharedOffset:.92};
+const panda={ty:{L:3.65,W:1.64}};
+const lapa={x:-3396.4,z:-4371.6,dx:-.92384284,dz:.38277201,l:1.5,w:.75};
+const arrived={x:-3395.0559,z:-4371.8813,dx:.7503,dz:-.6611,e:francia,v:4.39};
+const earlier={x:-3398.0235,z:-4369.2394,dx:.9279,dz:-.3727,e:francia,v:4.39};
+assert.equal(planner.approach(panda,earlier,[lapa],1),true);
+assert.ok(earlier.berth>.1);
+assert.equal(planner.approach(panda,arrived,[lapa],1),false,'late join must retry behind the player');
+assert.equal(planner.approach(panda,arrived,[],0),true,'released when the player leaves');
+const narrow={...lane,w:3.5,ow:true,sharedOffset:0};
+const overlap={x:0,z:0,dx:1,dz:0,e:narrow,v:6};
+cars.push(auto(-.5,0));
+assert.equal(planner.approach(panda,overlap,[],0),false,'parked cars reserve their rear too');
+const driving={ty:panda.ty,inLane:true,x:0,z:0,v:6};
+planner.offset(driving,narrow,0);
+assert.equal(driving.parkingGap,Infinity,'already driving away from a rear impact');
+assert.equal(planner.approach(panda,{...overlap,e:wide},[],0),true,'wide road still has a safe berth');
+cars[0].x=-4;
+assert.equal(planner.approach(panda,overlap,[],0),true,'no stop once the rear clears');

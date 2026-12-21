@@ -202,7 +202,12 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
   let loaded=false, stamp=-1, cx=NaN, cz=NaN, previous=0;
   // Keep at most one incoming snapshot while the tile is loading.
   // Apply only on a simulation step, before the first local admission.
-  const junction={book:null,tick:0,pending:null};
+  // Local diagnostics only. Count a placement when it actually clears
+  // admission, independently of the number of candidates received.
+  const diagnostics={rows:0,matched:0,missing:0,away:0,wrongTrip:0,outOfRange:0,
+    different:0,small:0,waiting:0,rejected:0,aligned:0,offscreen:0,seeded:0,invalid:0};
+  const deviations=new WeakMap();
+  const junction={book:null,tick:0,pending:null,stats:diagnostics,deviations};
   function prepare(x,z){
     junction.book=null;
     for(const p of paths)p.next=p.prev=p.sibling=null;
@@ -288,60 +293,77 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     return false;
   }
 
-  const deviations=new WeakMap();
   function applySnapshot(now){
     const a=junction.pending,book=junction.book;
     if(!a)return;
     const age=now-a.at;
-    if(age>1200 || !a.valid()){junction.pending=null;return;}
+    if(age>1200 || !a.valid()){junction.pending=null;diagnostics.invalid++;return;}
     if(!book || age<0 || !entryGap)return;
     junction.pending=null;
-    if(a.tag!==book.tag)return;
+    if(a.tag!==book.tag){diagnostics.invalid++;return;}
     const rows=[];
     for(const word of a.words){
       const r=readDeparture(book,word,a.at,mix);
-      if(!r || rows.some(o=>o.id===r.id))return;
+      if(!r || rows.some(o=>o.id===r.id)){diagnostics.invalid++;return;}
       pose(G,r.p,r.t,scratch);
-      if(!((scratch.x-a.x)**2+(scratch.z-a.z)**2<=130**2))return;
+      if(!((scratch.x-a.x)**2+(scratch.z-a.z)**2<=130**2)){diagnostics.invalid++;return;}
       rows.push(r);
     }
     // Arrival rank is the leader's front-to-back order. Re-run every
     // physical clearance check. Never replace an impact or a stolen car.
     for(let j=0;j<rows.length;j++){
       const r=rows[j],v=active.get(r.id);
-      if(away.has(r.id))continue;
+      diagnostics.rows++;
+      if(away.has(r.id)){diagnostics.away++;continue;}
       if(!v){
+        diagnostics.missing++;
         if(arrivals.size<12 && r.t+age*r.rate<r.p.end && paths.includes(r.p)){
           arrivals.set(r.id,{...r,now:a.at,rank:j,valid:a.valid});
           a.stats.junctionSeeds++;
         }
         continue;
       }
-      if(v.path?.id!==r.p.id || Math.abs(v.departureMs-r.departureMs)>1 ||
-         (v.x-a.x)**2+(v.z-a.z)**2>145**2)continue;
+      if(v.path?.id!==r.p.id || !(Math.abs(v.departureMs-r.departureMs)<=1)){
+        diagnostics.wrongTrip++;continue;
+      }
+      if((v.x-a.x)**2+(v.z-a.z)**2>145**2){diagnostics.outOfRange++;continue;}
       // A single frame at zero speed may just be the first tick of a
       // restart. Don't turn that into a multi-second stop or feed tiny
       // quantisation errors back through otherwise identical queues.
       const delta=r.t+age*r.rate-v.sampleTime;
-      if(Math.abs(delta)*v.freeSpeed<1250){
+      const distanceMm=Math.abs(delta)*v.freeSpeed;
+      if(distanceMm<1250){
+        diagnostics.matched++;
         deviations.delete(v);
         if(r.rate>0 && v.parkingHold)v.parkingHold.stopUntil=0;
         continue;
       }
-      // A car can briefly lag as a crossing clears. Require a second
-      // observation of the same departure from the same owner, on
-      // the same side of the target, before changing its motion.
+      diagnostics.different++;
       const prior=deviations.get(v);
       deviations.set(v,{at:a.at,id:r.id,owner:a.owner,delta});
-      if(!prior || prior.id!==r.id || prior.owner!==a.owner || prior.delta*delta<=0 ||
-         a.at-prior.at>11000 || Math.abs(delta)*v.freeSpeed<3000)continue;
-      if(alignQueue(v,r.t,r.rate,now,age,a)){
-        if(v.parkingHold?.stopUntil>now+350)v.parkingHold.stopUntil=now+350;
-        // Re-evaluate after one moving update interval. A low speed
-        // sampled during a restart goes stale much faster than a pose.
-        if(v.parkingHold?.until>now+800)v.parkingHold.until=now+800;
-        a.stats.junctionAligned++;
+      if(distanceMm<3000){diagnostics.small++;continue;}
+      // A parked owner sends at most once per ten seconds and may never
+      // select the same departure twice. An unseen correction can safely
+      // use the first sample if BOTH ends are invisible and the berth
+      // is clear. In view, allow only a gradual response to a large gap.
+      // Smaller discrepancies at a restart still need confirmation.
+      const confirmed=prior && prior.id===r.id && prior.owner===a.owner &&
+        prior.delta*delta>0 && a.at-prior.at<=11000;
+      const requireHidden=!confirmed && distanceMm<8000;
+      const before=v.sampleTime;
+      const result=alignQueue(v,r.t,r.rate,now,age,a,requireHidden);
+      if(result===null){diagnostics.waiting++;continue;}
+      if(!result){diagnostics.rejected++;continue;}
+      if(v.sampleTime!==before){
+        diagnostics.offscreen++;
+        deviations.delete(v);
       }
+      if(v.parkingHold?.stopUntil>now+350)v.parkingHold.stopUntil=now+350;
+      // Re-evaluate after one moving update interval. A low speed
+      // sampled during a restart goes stale much faster than a pose.
+      if(v.parkingHold?.until>now+800)v.parkingHold.until=now+800;
+      diagnostics.aligned++;
+      a.stats.junctionAligned++;
     }
     a.stats.junctionRx++;
   }
@@ -353,7 +375,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
 
   // A timing record cannot change a route, a driver or a collision.
   // Translate its clock across tile seams, including a loop wrap.
-  function alignQueue(v,low,rate,now,age,peer){
+  function alignQueue(v,low,rate,now,age,peer,requireHidden=false){
     let p=v.path;
     if(!p || !v.inLane || !Number.isFinite(v.sampleTime) || v.driverOut || v.fly || v.dead ||
        v.down || v.pinT>0 || v.stranded || v.grinder || p.kind<0 || p.kind>=4)return false;
@@ -366,6 +388,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     // position looks like jitter. Validate the sender's proximity first.
     const nearStop=rate===0 && v.freeSpeed>0 && delta>=-350 && delta*v.freeSpeed<=12000;
     if(Math.abs(delta)<90 && rate!==0){
+      if(requireHidden)return null;
       if(v.parkingHold){
         const h=v.parkingHold;
         h.until=0;h.sharedUntil=now+7000;
@@ -396,6 +419,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       place(v,p,scratch,sample,v.parkingHold.speed,0,now);
       return true;
     }
+    if(requireHidden)return null;
     // Brake towards a matching stopped departure without moving it
     // backwards. Never extend the local physical clearance to reach it.
     if(nearStop){
@@ -483,7 +507,9 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
         // If the other car has already stopped behind us, ease off
         // for the short hint window while keeping the lane moving.
         const desired=speed*Math.max(.55,state.rate+error*.0015);
-        target=Math.min(speed*1.22,Math.max(0,desired,state.speed-9*dt));
+        // Extra speed above the timetable needs room for the next
+        // reaction interval too. Ordinary braking uses clearance below.
+        target=Math.min(Math.max(speed,safe),speed*1.22,Math.max(0,desired,state.speed-9*dt));
       }
       // Integrate the acceleration ramp up to the target, including
       // the partial final step. Using the final speed for the full
@@ -688,6 +714,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
         active.set(c.id,v);
         if(a){
           v.departureMs=c.departureMs;
+          if(a.valid)diagnostics.seeded++;
           const speed=pos.v*a.rate;
           v.parkingHold={since:now,speed,sharedUntil:now+7000,stopUntil:a.valid && !a.rate ? now+350 : stoppedUntil(a.rate,now)};
           v.parkingGap=0;

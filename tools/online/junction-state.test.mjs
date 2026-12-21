@@ -1,4 +1,4 @@
-import {test} from 'node:test';
+import {test,mock} from 'node:test';
 import assert from 'node:assert/strict';
 import {laneSchedule,mix} from '../../src/traffic/lane-schedule.js';
 import {readDeparture,departureWord,marinaBook} from '../../src/traffic/junction-state.js';
@@ -6,7 +6,11 @@ import {readSnapshot,HEAD,PART} from '../../src/online/junction-wire.js';
 import {streetEvents} from '../../src/online/street-events.js';
 import {streetNow} from '../../src/online/street-clock.js';
 
-function road(count,ready=true,entry=()=>0){
+// Freeze the fixture away from a departure boundary. An extra car can
+// otherwise legitimately spawn between the snapshot and the tile load.
+mock.method(Date,"now",()=>1797848646778);
+
+function road(count,ready=true,entry=()=>0,visible=null){
   const tile={x0:500,z0:-500,done:ready,edges:[],src:{data:{sharedLanes:[]}}};
   const G={tiles:new Map([['1_-1',tile]]),NX:[],NZ:[],version:1};
   for(let i=0;i<count;i++){
@@ -14,7 +18,7 @@ function road(count,ready=true,entry=()=>0){
     tile.edges.push({a:i*2,b:i*2+1,dx:1,dz:0,w:7,len:80});
     tile.src.data.sharedLanes.push(-100-i,0,10000,0,0,i,1000);
   }
-  const s=laneSchedule(G,(id,kind,e)=>({id,route:[e],age:0}),null,null,null,entry);
+  const s=laneSchedule(G,(id,kind,e)=>({id,route:[e],age:0}),null,null,visible,entry);
   const step=t=>s.update(606,-195,t,32,606,-195,true);
   return {s,step,load(){tile.done=true;G.version++}};
 }
@@ -62,6 +66,8 @@ test('join snapshot waits for the road tile and preserves owner stops on first p
   f.load();f.step(at+200);
   assert.equal(w.stats.junctionRx,1);
   assert.equal(w.stats.junctionSeeds,7);
+  assert.equal(f.s.junction.stats.missing,7);
+  assert.equal(f.s.junction.stats.seeded,7);
   for(const v of f.s.active.values()){
     assert.ok(Math.abs(v.x-r.s.active.get(v.id).x)<=.21);
     assert.equal(v.v,0);
@@ -165,6 +171,8 @@ test('a single outlier cannot brake a visible queue and a confirmed one expires 
   wire.receive(a,bytes,1000);
   f.step(at+100/3);
   assert.equal(wire.stats.junctionAligned,0);
+  assert.equal(f.s.junction.stats.waiting,1);
+  assert.equal(f.s.junction.deviations.get(v).id,v.streetId);
   assert.equal(v.parkingHold.stopUntil,undefined);
   // Identical stopped cars in the next snapshot, with a new shared tick.
   const next=bytes.slice(),header=new DataView(next.buffer);
@@ -174,5 +182,72 @@ test('a single outlier cannot brake a visible queue and a confirmed one expires 
   f.step(at+200/3);
   assert.equal(wire.stats.junctionRx,2);
   assert.equal(wire.stats.junctionAligned,1);
+  assert.equal(f.s.junction.stats.aligned,1);
   assert.ok(v.parkingHold.stopUntil>at && v.parkingHold.stopUntil<=at+200/3+350);
+});
+
+test('one snapshot restores an offscreen arrival only when both ends are hidden and the new berth is free',()=>{
+  for(const mode of ['clear','source visible','target visible','occupied','driver out']){
+    const {a,b,at,bytes}=sample();
+    let v,blocked=false;
+    const f=road(7,true,()=>blocked?1:0,o=>mode==='source visible'?o===v:mode==='target visible'?o!==v:false);
+    const wire=connect(f.s,b,a);
+    f.step(at);
+    v=[...f.s.active.values()].find(o=>o.sampleTime>=1200 && o.sampleTime<9000);
+    assert.ok(v);
+    const target=v.sampleTime;
+    v.sampleTime-=800;
+    v.x-=6.4;
+    v.parkingHold={since:at,speed:0};
+    v.v=v.parkingGap=0;
+    v.driverOut=mode==='driver out';
+    blocked=mode==='occupied';
+    wire.receive(a,bytes,1000);
+    f.step(at+100/3);
+    const stats=f.s.junction.stats;
+    assert.equal(stats.rows,7);
+    assert.equal(stats.matched,6);
+    assert.equal(stats.different,1);
+    if(mode==='clear'){
+      assert.equal(stats.offscreen,1);
+      assert.equal(stats.aligned,1);
+      assert.ok(Math.abs(v.sampleTime-target)<=25);
+      assert.ok(!f.s.junction.deviations.has(v));
+    }else{
+      assert.equal(stats.aligned,0,mode);
+      assert.equal(stats.offscreen,0);
+      assert.equal(stats.rejected+stats.waiting,1);
+      assert.equal(v.sampleTime,target-800);
+    }
+  }
+});
+
+test('a major split can trigger an immediate in-view response without jumping or outrunning local clearance',()=>{
+  for(const gap of [0,6.25,Infinity]){
+    const {a,b,at,r}=sample(),f=road(7,true,()=>0,()=>true);
+    f.step(at);
+    const v=[...f.s.active.values()].find(o=>o.sampleTime>=1800 && o.sampleTime<9000);
+    assert.ok(v);
+    // Keep the leader rolling and the follower 12 m back on the same path.
+    const front=r.s.active.get(v.streetId);
+    front.v=front.freeSpeed;
+    const leader=connect(r.s,a,b);
+    for(const other of r.s.active.values())other.queueRequested=true;
+    const data=leader.pack(1000).slice();
+    assert.equal(data[0],HEAD);
+    const follower=connect(f.s,b,a);
+    v.sampleTime-=1500;
+    v.x-=12;
+    v.v=8;v.parkingGap=gap;
+    v.parkingHold={since:at,speed:v.v};
+    const start=v.x;
+    follower.receive(a,data,1000);
+    f.step(at+100);
+    assert.equal(f.s.junction.stats.aligned,1);
+    assert.equal(f.s.junction.stats.offscreen,0);
+    assert.ok(v.x>=start && v.x<=start+.83);
+    if(!gap)assert.equal(v.v,0);
+    else if(gap===Infinity)assert.ok(v.v>8);
+    else assert.ok(v.v*v.v/12+v.v*.1<=gap+1e-6);
+  }
 });

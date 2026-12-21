@@ -281,7 +281,7 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
     prune(t);
     if(tokens<2)return b;
     let end=start;
-    if(authority===handle())end=clocks.append(view,start,t);
+    if(authority===handle())end=clocks.append(view,start,t,others);
     else {
       // An ordinary pose can have zero event bytes. Allow a single
       // delayed car to ask for help on that pose, at most once per
@@ -291,7 +291,7 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
       // unknown to the leader. Use a spare slot, never a separate poll.
       for(const p of others.values())if(p.handle!==authority && p.handle<handle() && p.shown &&
         !p.away && t-p.lastRx<=(p.parked?16000:6000) && range2(p,car)<=55**2)return b;
-      end=clocks.probe(view,start,t);
+      end=clocks.probe(view,start,t,authority);
     }
     return end>start?packet.subarray(0,end):b;
   }

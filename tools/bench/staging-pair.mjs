@@ -1,7 +1,7 @@
 // Opt-in passive QA against the staging site only. Two isolated clients in
 // staging's single room. No injected events, local relay or simulated peers.
 // node tools/bench/staging-pair.mjs --live-stg [--long]
-import { queueSplit } from './queue-split.mjs';
+import { queueSplit, queueCoverage } from './queue-split.mjs';
 import { worldHour } from '../../src/core/world-hour.js';
 import { createRequire } from 'node:module';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -101,12 +101,12 @@ async function trace([x,z,duration]){
       if(!Number.isFinite(car.x) || !Number.isFinite(car.z) || !Number.isFinite(car.v))
         throw Error('Invalid shared vehicle '+car.streetId+' '+car.name+' at '+car.x+','+car.z+' speed '+car.v);
       if(Math.hypot(car.x-x,car.z-z)<150)
-        v[car.streetId]=[car.x,car.z,car.name,car.path?.id,Math.round(car.sampleTime),!!car.parkingHold,car.v];
+        v[car.streetId]=[car.x,car.z,car.name,car.path?.id,Math.round(car.sampleTime),!!car.parkingHold,car.v,car.queueSent];
     }
     for(let i=0;i<d.N.n;i++)
       if(d.streetIds[i]&&d.ST[i]<4&&Math.hypot(d.X[i]-x,d.Z[i]-z)<85)
         p[d.streetIds[i]]=[d.X[i],d.Z[i],d.VAR[i]];
-    frames.push({v,p,time});
+    frames.push({v,p,time,now:performance.now()});
   }
   const elapsed=intervals.reduce((a,b)=>a+b,0);
   intervals.sort((a,b)=>a-b);
@@ -119,7 +119,7 @@ function compare(a,b,type,x,z){
   // Count simultaneous corrections, not samples of the same stuck vehicle.
   // One normal pose has space for at most four individual clock records.
   let frames=0,unpaired=0,worst,peakOver3m=0,framesOverFour=0;
-  const splitIds=new Set();
+  const splitIds=new Map();
   for (const row of a){
     const i=b.findIndex(f=>f.time>=row.time);
     if(i<1) continue;
@@ -137,7 +137,7 @@ function compare(a,b,type,x,z){
       const metres=Math.hypot(l[0]+t*(r[0]-l[0])-px,l[1]+t*(r[1]-l[1])-pz);
       assert.ok(Number.isFinite(metres),'invalid pose');
       errors.push(metres);
-      if(type==='v' && metres>3){over++;splitIds.add(id);}
+      if(type==='v' && metres>3){over++;if(!splitIds.has(id))splitIds.set(id,row.time);}
       if(metres>(type==='v'?2:1.5)&&(!worst||metres>worst.metres)){
         const a=row[type][id],b=t<.5?l:r;
         worst={metres,id,model,range:Math.round(Math.hypot(px-x,pz-z)),
@@ -150,7 +150,8 @@ function compare(a,b,type,x,z){
   }
   errors.sort((a,b)=>a-b);
   const pct=q=>Number(errors[Math.floor((errors.length-1)*q)]?.toFixed(3));
-  const pressure=type==='v'?{peakOver3m,framesOverFour,uniqueOver3m:splitIds.size}:undefined;
+  const pressure=type==='v'?{peakOver3m,framesOverFour,uniqueOver3m:splitIds.size,
+    ...queueCoverage(a,b,splitIds,worst?.id)}:undefined;
   return {frames,radius,pressure,actors:seen.size,unmatched:[...missing].filter(id=>!seen.has(id)).length,
     paired:errors.length,unpaired,modelMismatch:mismatches.size,median:pct(.5),p95:pct(.95),max:pct(1),worst};
 }
@@ -196,7 +197,8 @@ try{
       if(worst)console.log(JSON.stringify({site,split:queueSplit(a,b,worst.id)}));
       const queue=await both(()=>{
         const {queueTx,queueRx,queueSeeds,junctionTx,junctionRx,junctionChecks,junctionSeeds,junctionAligned}=__p2p.streetStats;
-        return {queueTx,queueRx,queueSeeds,junctionTx,junctionRx,junctionChecks,junctionSeeds,junctionAligned};
+        return {queueTx,queueRx,queueSeeds,junctionTx,junctionRx,junctionChecks,junctionSeeds,junctionAligned,
+          reasons:game.traffic.junction?.stats};
       });
       const hours=[a,b].map(rows=>[worldHour(rows[0]?.time),worldHour(rows.at(-1)?.time)]);
       console.log(JSON.stringify({site,street,drift,queue,hours,duration}));

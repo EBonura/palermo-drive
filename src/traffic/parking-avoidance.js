@@ -43,7 +43,7 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
     return n;
   }
 
-  function offset(v,e,want,players,playerCount=0) {
+  function offset(v,e,want,players,playerCount=0,placing=false) {
     v.parkingGap=Infinity;
     if (e.br && !playerCount) return want;
     const shift = v.swerve || 0;
@@ -57,6 +57,9 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
     const q = v.parkingAhead ??= parkingQuery();
     const n = e.br ? 0 : near(x+fx*lead*.5,z+fz*lead*.5,lead*.5+half+4,q.cars,q);
     if (!n && !playerCount) return want;
+    // A driver moving away need not brake for a rear obstacle. At
+    // admission, reserve the whole body until the rear clears it too.
+    // The span tests below exclude obstacles entirely behind the car.
     let end=0, gap=Infinity;
     for (let i=0;i<n;i++) {
       const c=q.cars[i], dx=c.x-x, dz=c.z-z;
@@ -68,7 +71,7 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
       const span=half+l*along+w*across;
       if (fore < -span || fore > lead+span) continue;
       const clear=l*across+w*along+side;
-      if (fore>=0 && Math.abs(lat-shift)<clear+BRAKE_MARGIN) {
+      if ((placing || fore>=0) && Math.abs(lat-shift)<clear+BRAKE_MARGIN) {
         let stop=fore-span-.6;
         // On a bend the projected front and side can belong to different
         // corners. A stopped car cannot finish its turn to clear that false
@@ -95,7 +98,7 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
       const span=half+p.l*along+p.w*across;
       const clear=side+p.l*across+p.w*along;
       if (fore < -span || fore > lead+span || Math.abs(lat)>clear+3) continue;
-      if (fore>=0 && Math.abs(lat-shift)<clear+BRAKE_MARGIN) {
+      if ((placing || fore>=0) && Math.abs(lat-shift)<clear+BRAKE_MARGIN) {
         gap=Math.min(gap,Math.max(0,fore-span-.65));
       }
       bounds[end++]=lat-clear;
@@ -144,7 +147,7 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
     probe.laneX=pos.x;probe.laneZ=pos.z;
     probe.laneDx=pos.dx;probe.laneDz=pos.dz;
     probe.v=pos.v;probe.swerve=0;
-    const shift=offset(probe,pos.e,0,players,playerCount);
+    const shift=offset(probe,pos.e,0,players,playerCount,true);
     pos.berth=shift;
     probe.x=pos.x-pos.dz*shift;
     probe.z=pos.z+pos.dx*shift;

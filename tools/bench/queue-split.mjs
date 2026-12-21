@@ -24,3 +24,23 @@ export function queueSplit(a,b,id){
   }
   return {id,first,peakMs:peak?.ms,pairedMs:Math.round(pairedMs),oneStoppedMs:Math.round(splitMs)};
 }
+
+// Did an owner send the affected departure again after we observed a split?
+// Each browser has its own performance clock. Translate only the age of
+// each new marker into shared street time. This measures sends, not receipt.
+export function queueCoverage(a,b,firstSplit,worst){
+  const covered=new Set();
+  let worstSends=0;
+  for(const trace of [a,b]){
+    const last=new Map();
+    for(const frame of trace)for(const [id,first] of firstSplit){
+      const stamp=frame.v[id]?.[7];
+      if(!Number.isFinite(stamp) || last.get(id)===stamp)continue;
+      last.set(id,stamp);
+      if(frame.time-(frame.now-stamp)<first)continue;
+      covered.add(id);
+      if(id===worst)worstSends++;
+    }
+  }
+  return {sentAfterSplit:covered.size,worstSends};
+}
