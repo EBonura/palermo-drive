@@ -9,7 +9,8 @@ const pp=createRequire(new URL('../build/package.json',import.meta.url))('puppet
 // starts are estimates from the observed duration of the first holds.
 // Only traffic time is stepped. Walkers and streaming use the real browser.
 // No sockets, outgoing game events, or changes to files in the build.
-// node tools/bench/marina-queue.mjs dist-stg [30] [24]
+// node tools/bench/marina-queue.mjs dist-stg [30] [24] [--same-start]
+// The control run shares a start tick. Always report the staggered result too.
 const [root,fps='30',fps2=fps]=process.argv.slice(2);
 assert.ok(root,'Pass a local built game directory');
 for(const rate of [fps,fps2])assert.ok(Number(rate)>=10&&Number(rate)<=60);
@@ -20,6 +21,7 @@ patch(/streetPeers:\(\)=>\([^,]*?\.streetPeers\(\)\)\?\?\[\]/,'streetPeers:()=>w
 patch(/sharedHour:\(\)=>[^,]*?\.hour:null/,'sharedHour:()=>window.rp.t%720000/30000');
 patch(/function (\w+)\(\)\{return \w+\.ready\?\w+\.read\(performance\.now\(\)\):Number\.isFinite\(\w+\)\?\w+\+performance\.now\(\):Date\.now\(\)\+\w+\}/,'function $1(){return window.rp.t}');
 const initial=[1797848639127.4502, 1797848639871.8];
+if(process.argv.includes('--same-start'))initial[1]=initial[0];
 const start=1797848646777.85;
 const end=start+9000;
 const server=await startServer(resolve(root),resolve(root));
@@ -114,7 +116,7 @@ try{
  assert.deepEqual(errors,[]);
  const [a,b]=traces.map(({trace})=>trace.filter(r=>r.time>=start));
  const results=[compare(a,b),compare(b,a)];
- console.log(JSON.stringify({fps,fps2,results,timing:traces.map(t=>t.timing)}));
+ console.log(JSON.stringify({fps,fps2,startSkewMs:initial[1]-initial[0],results,timing:traces.map(t=>t.timing)}));
  // An opt-in diagnostic only. Keep the same positional thresholds as live QA.
  if(results.some(r=>r.missing>r.paired/3||r.p95>3||r.worst.gap>=8))process.exitCode=1;
 }finally{await browser.close();server.server.close();}

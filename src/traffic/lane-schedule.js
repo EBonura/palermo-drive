@@ -407,7 +407,10 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     if (speed>0) {
       // Repay a short yielding delay gradually. A parked obstruction,
       // red light or a dwell always takes priority over catching up.
-      const extra=gap===Infinity ? Math.min(speed*.22,Math.max(0,state.debt||0)*speed*.003) : 0;
+      // A car visible twenty metres ahead need not prevent recovery
+      // if we can still brake fully after one 100 ms reaction interval.
+      const safe=gap===Infinity?Infinity:Math.sqrt(12*Math.max(0,gap)+.36)-.6;
+      const extra=Math.min(speed*.22,Math.max(0,state.debt||0)*speed*.003,Math.max(0,safe-speed));
       let target=speed+extra;
       if(state.until>now){
         // A visible departure only catches up by driving. A red light,

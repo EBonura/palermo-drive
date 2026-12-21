@@ -461,3 +461,21 @@ test('a stopped berth across a tile boundary keeps the same departure',()=>{
   assert.ok(Math.abs(v.x-102)<.001);
   assert.equal(v.v,0);
 });
+
+test('debt recovery with a visible leader needs enough room to react and brake',()=>{
+  for(const gap of [0,5,10,18]){
+    const s=schedule(),now=departure+5200;
+    s.update(50,0,now,1);
+    const [v]=s.active.values();
+    v.parkingHold={speed:10,debt:900,since:now};
+    v.parkingGap=gap;
+    s.update(50,0,now+100,1);
+    if(gap===0)assert.equal(v.v,0);
+    if(gap===5)assert.ok(v.v<10);
+    if(gap>=10){
+      assert.ok(v.v>10);
+      assert.ok(v.v*v.v/12+v.v*.1<=gap+1e-6);
+    }
+    assert.ok(v.x<=52+gap);
+  }
+});

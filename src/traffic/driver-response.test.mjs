@@ -270,3 +270,35 @@ test('Piazza Marina keeps the same stop line while the winning scooter waits to 
   owner.driverOut=true;
   assert.equal(junctionGap(panda,owner,.73947,-5.03762),Infinity);
 });
+
+test('a moving queue owner at Marina keeps its crossing while slowing behind a scooter',()=>{
+  const approach={a:1,b:140,dx:1,dz:0},through={a:2,b:140,dx:0,dz:1};
+  const panda={streetId:960829223,ty:{L:3.65,W:1.64},v:3.2,route:[approach],
+    laneDx:1,laneDz:0,sampleTime:1000,departureMs:2000,path:{legs:[{e:approach,start:0,ms:2000}]}};
+  const wagon={streetId:2290594647,ty:{L:4.32,W:1.84},v:2.53,freeSpeed:6,parkingHold:{},
+    route:[through],laneDx:0,laneDz:1,sampleTime:1500,departureMs:900,
+    path:{legs:[{e:through,start:0,ms:2700}]}};
+  const gap=()=>junctionGap(panda,wagon,3.9,-7.23);
+  assert.equal(crossingOwner(panda,wagon),wagon);
+  assert.ok(gap()>.79 && gap()<.82);
+  wagon.v=6;
+  assert.ok(gap()>.79 && gap()<.82);
+  wagon.v=2.53;
+  assert.equal(junctionGap(panda,wagon,3.9,-13),Infinity);
+  assert.equal(junctionGap(panda,wagon,2.75,-7.23),Infinity);
+  through.b=141;
+  assert.equal(gap(),Infinity);
+  through.b=140;
+  wagon.v=0;
+  assert.equal(gap(),Infinity);
+});
+
+test('the rear of a turning car still crosses the scooter stop line after its nose passes',()=>{
+  const scooter={ty:{L:1.86,W:.72},v:2,route:[{dx:1,dz:0}],laneDx:1,laneDz:0};
+  const punto={ty:{L:3.65,W:1.64},v:6,route:[{dx:.28,dz:.96}],laneDx:0,laneDz:1};
+  assert.equal(junctionGap(scooter,punto,2.92,1.7),0);
+  punto.route[0].dx=0;
+  assert.equal(junctionGap(scooter,punto,2.92,1.7),Infinity);
+  punto.route[0].dx=.28;
+  assert.equal(junctionGap(scooter,punto,2.92,3.5),Infinity);
+});

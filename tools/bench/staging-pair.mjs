@@ -116,7 +116,10 @@ async function trace([x,z,duration]){
 function compare(a,b,type,x,z){
   const radius=type==='p'?60:115;
   const errors=[], seen=new Set(), missing=new Set(), mismatches=new Set();
-  let frames=0,unpaired=0,worst;
+  // Count simultaneous corrections, not samples of the same stuck vehicle.
+  // One normal pose has space for at most four individual clock records.
+  let frames=0,unpaired=0,worst,peakOver3m=0,framesOverFour=0;
+  const splitIds=new Set();
   for (const row of a){
     const i=b.findIndex(f=>f.time>=row.time);
     if(i<1) continue;
@@ -124,6 +127,7 @@ function compare(a,b,type,x,z){
     if(after.time-before.time>250)continue;
     const t=(row.time-before.time)/(after.time-before.time);
     frames++;
+    let over=0;
     for(const [id,[px,pz,model]] of Object.entries(row[type])){
       if(Math.hypot(px-x,pz-z)>radius)continue;
       const l=before[type][id],r=after[type][id];
@@ -133,6 +137,7 @@ function compare(a,b,type,x,z){
       const metres=Math.hypot(l[0]+t*(r[0]-l[0])-px,l[1]+t*(r[1]-l[1])-pz);
       assert.ok(Number.isFinite(metres),'invalid pose');
       errors.push(metres);
+      if(type==='v' && metres>3){over++;splitIds.add(id);}
       if(metres>(type==='v'?2:1.5)&&(!worst||metres>worst.metres)){
         const a=row[type][id],b=t<.5?l:r;
         worst={metres,id,model,range:Math.round(Math.hypot(px-x,pz-z)),
@@ -140,10 +145,13 @@ function compare(a,b,type,x,z){
         if(type==='v')Object.assign(worst,{route:[a[3],b[3]],routeTime:[a[4],b[4]],held:[a[5],b[5]]});
       }
     }
+    peakOver3m=Math.max(peakOver3m,over);
+    if(over>4)framesOverFour++;
   }
   errors.sort((a,b)=>a-b);
   const pct=q=>Number(errors[Math.floor((errors.length-1)*q)]?.toFixed(3));
-  return {frames,radius,actors:seen.size,unmatched:[...missing].filter(id=>!seen.has(id)).length,
+  const pressure=type==='v'?{peakOver3m,framesOverFour,uniqueOver3m:splitIds.size}:undefined;
+  return {frames,radius,pressure,actors:seen.size,unmatched:[...missing].filter(id=>!seen.has(id)).length,
     paired:errors.length,unpaired,modelMismatch:mismatches.size,median:pct(.5),p95:pct(.95),max:pct(1),worst};
 }
 const browser=await puppeteer.launch({executablePath:CHROME,args:[...GPU_ARGS,'--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});

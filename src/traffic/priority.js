@@ -204,7 +204,13 @@ export function junctionGap(v,o,dx,dz) {
   const s=Math.abs(cross),c=Math.abs(vx*ox+vz*oz);
   const space=crossingReach(v.ty,o.ty,s,c);
   const other=crossingReach(o.ty,v.ty,s,c);
-  if (b < -other || b>other+1.5*o.v) return Infinity;
+  if (b < -other) return Infinity;
+  // A reserved approach can slow behind a scooter just before the
+  // crossing. Let it keep the reservation within its normal approach
+  // window. Unrelated vehicles still use their actual arrival times.
+  const beyond=b>other+1.5*o.v;
+  if (beyond && !(o.parkingHold && b<=other+1.5*o.freeSpeed &&
+      !o.driverOut && !o.stranded && !o.down && !o.dwell && !road.sg)) return Infinity;
   // Once both noses have crossed the commitment line, the one less
   // far through must not release its brakes as the other turns.
   if (a<space-.15 && (b>=other-.15 || a-space<b-other ||
@@ -214,10 +220,14 @@ export function junctionGap(v,o,dx,dz) {
     if(owner===v)return Infinity;
     if(owner===o)return Math.max(0,a-space-turnRoom(o,b));
   }
+  if(beyond)return Infinity;
   const speed=Math.max(v.v,1);
-  if ((b+other)/o.v < (a-space)/speed || (b-other)/o.v > (a+space)/speed) return Infinity;
+  // When the nose has passed the intersection, the rear can still
+  // swing across our path. Use the same stop line for release and braking.
+  const room=turnRoom(o,b);
+  if ((b+other)/o.v < (a-space-(b<0?room:0))/speed || (b-other)/o.v > (a+space)/speed) return Infinity;
   // Use the same commitment line on both sides. Otherwise two cars
   // arriving at the stop line together can both brake, then both creep.
   if (b>=other-.15 && !yieldAtTie(b/o.v-a/speed,cross,v.streetId,o.streetId)) return Infinity;
-  return Math.max(0,a-space-turnRoom(o,b));
+  return Math.max(0,a-space-room);
 }
