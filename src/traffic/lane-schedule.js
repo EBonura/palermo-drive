@@ -309,7 +309,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     }
     if(sample<p.start || sample>=p.end)return false;
     pose(G,p,sample,scratch);
-    if(!((scratch.x-peer.x)**2+(scratch.z-peer.z)**2<125**2))return false;
+    if(!((scratch.x-peer.x)**2+(scratch.z-peer.z)**2<=130**2))return false;
     // Re-admit only out of sight at both ends and after testing the
     // actual berth. Never blink a visible car across another driver.
     if(Math.abs(delta)*v.freeSpeed>1800 && visible && !visible(v) && !visible(scratch) &&
@@ -343,7 +343,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
   // A physically blocked lane cannot repay the normal 1.25 m of time
   // debt while the obstruction remains. Keep that departure on its own
   // fragment clock. Its place in the fleet and its id remain reserved.
-  function blocked(v,id,x,z,now,dt) {
+  function blocked(v,id,x,z,now,dt,paired) {
     let p=v.path;
     if (!p || v.dead || v.fly || v.stranded || v.down || v.pinT>0) {
       v.parkingHold=null;
@@ -355,8 +355,12 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     if (!v.driverOut && !v.parkingHold && (!speed || gap>speed*speed/12+.1*speed)) return false;
     const state=v.parkingHold ??= {since:now,speed:v.v};
     const dist=(v.x-x)**2+(v.z-z)**2;
+    // Looking away used to delete a delayed departure on just one
+    // client, reserving its id for up to 24 seconds. Keep nearby queues
+    // in both simulations, within the existing fleet limit. Outside
+    // the shared neighbourhood the normal off-camera cleanup applies.
     if (v.route[0].dead || dist>215**2 ||
-        (!v.driverOut && dist>45**2 && !(state.sharedUntil>now) && now-state.since>3000 && visible && !visible(v))) {
+        (!v.driverOut && dist>(paired?145**2:45**2) && !(state.sharedUntil>now) && now-state.since>3000 && visible && !visible(v))) {
       retire(id,now+Math.min(24000,p.end-v.sampleTime));
       v.finishing=false;
       return false;
@@ -389,11 +393,16 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
         const desired=speed*Math.max(.55,state.rate+error*.0015);
         target=Math.min(speed*1.22,Math.max(0,desired,state.speed-9*dt));
       }
-      const advance=dt*Math.min(target,state.speed+4*dt);
+      // Integrate the acceleration ramp up to the target, including
+      // the partial final step. Using the final speed for the full
+      // interval made slower phones consistently win a restart.
+      const accel=Math.min(dt,Math.max(0,target-state.speed)*.25);
+      const terminal=Math.min(target,state.speed+4*accel);
+      const advance=dt*terminal-2*accel*accel;
       const step=gap<1e-7 ? 0 : Math.min(gap,advance,dt*Math.sqrt(12*gap));
       pace=dt>0 ? step/(dt*speed) : 0;
       v.parkingGap=gap-step;
-      if (dt>0) state.speed=step/dt;
+      if (dt>0) state.speed=step===advance ? terminal : step/dt;
     }
     let t=v.sampleTime+dt*1000*pace;
     // A queue that straddles two loaded tiles keeps its departure and
@@ -446,7 +455,10 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     return false;
   }
 
-  function update(x,z,now,limit,focusX=x,focusZ=z){
+  function update(x,z,now,limit,focusX=x,focusZ=z,paired=false){
+    // Opposite cameras must not select different boundary departures
+    // that subsequently change who enters the junction first.
+    if(paired){x=focusX;z=focusZ;}
     if(stamp!==G.version||Math.abs(x-cx)>30||Math.abs(z-cz)>30)prepare(x,z);
     const dt=Math.min(.1,Math.max(0,now-previous)/1000);previous=now;
     if(away.size)for(const id of away.keys())if(away.get(id)<=now)away.delete(id);
@@ -454,7 +466,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     let used=0;
     for(const v of active.values()) {
       v.inLane=false;
-      if ((v.driverOut || v.parkingHold || v.parkingGap<Infinity) && blocked(v,v.streetId,x,z,now,dt)) used++;
+      if ((v.driverOut || v.parkingHold || v.parkingGap<Infinity) && blocked(v,v.streetId,x,z,now,dt,paired)) used++;
     }
     const count=paths.length;
     let matches=0;

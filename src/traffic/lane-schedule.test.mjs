@@ -272,3 +272,39 @@ test('an offset van backs clear of a stopped scooter without sliding sideways',(
     assert.equal(scooter.x,x+3.2);
   }
 });
+
+test('two cameras keep the same stopped traffic inside the shared focus',()=>{
+  for(const watching of [false,true]){
+    const road={done:true,x0:0,z0:0,edges:[{a:0,b:1,len:200,dx:1,dz:0,w:6}],
+      src:{data:{sharedLanes:[-7,0,20000,1,0,0,2000]}}};
+    const s=laneSchedule({NX:[0,200],NZ:[0,0],version:1,tiles:new Map([[0,road]])},
+      (id,k,e)=>({id,age:0,route:[e]}),null,null,()=>watching);
+    const x=watching?-21:2;
+    s.update(x,0,departure+11500,1,0,0,true);
+    const [v]=s.active.values();
+    for(let t=11600;t<=19000;t+=100){
+      v.parkingGap=0;
+      s.update(x,0,departure+t,1,0,0,true);
+      assert.equal(s.active.get(v.id),v);
+      assert.equal(v.x,115);
+      assert.equal(v.v,0);
+    }
+    s.update(x,0,departure+19050,1);
+    assert.equal(s.active.has(v.id),watching);
+  }
+});
+
+test('a queue leaving from rest travels the same distance at different frame rates',()=>{
+  for(const step of [10,16,33,50,83,100]){
+    const s=schedule();
+    s.update(50,0,departure+4000,1);
+    const [v]=s.active.values();
+    v.parkingGap=0;
+    s.update(50,0,departure+4050,1);
+    for(let t=step;t<2000+step;t+=step){
+      v.parkingGap=Infinity;
+      s.update(50,0,departure+4050+Math.min(2000,t),1);
+    }
+    assert.ok(Math.abs(v.x-48)<1e-5,'2 s at 4 m/s² from rest, step '+step+', x='+v.x);
+  }
+});
