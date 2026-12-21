@@ -1,3 +1,4 @@
+import { readPad } from './read-pad.js';
 import { menuPad } from './menu-feedback.js';
 // A game controller, everywhere: driving, the menus, the map picker, the Garage, the list of players and the talk wheel (Gamepad API, standard mapping).
 //   setupGamepad({ game })   called once, after setupUI (src/main.js)
@@ -75,27 +76,51 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
     pop.classList.toggle('off', kind === 'off'); pop.classList.add('on');
     clearTimeout(popTimer); popTimer = setTimeout(() => pop.classList.remove('on'), 3200);
   }
-  // Prefer a controller with input, otherwise use the first connected
-  // slot. Browsers can leave holes after a disconnect.
-  function currentPad() {
-    const slots = navigator.getGamepads?.();
-    if (!slots) return null;
-    let first = null, steering = null;
-    for (const gp of slots) {
-      if (!gp?.connected) continue;
-      first ||= gp;
-      if (Math.abs(gp.axes[0]) > .12) steering ||= gp;
-      if (gp.buttons.some(b => b.pressed) || gp.axes.some(a => Math.abs(a) > 0.5)) return gp;
-    }
-    return steering || first;
+  // Reconcile the sampled state even when the connection event was missed
+  // during loading, a tab switch or a wireless reconnect.
+  let nextProbe = 0, activeId, activeIndex;
+  function status(value) {
+    if (root.dataset.padStatus === value) return;
+    root.dataset.padStatus = value;
+    dispatchEvent(new Event('pd-padfamily'));
   }
-  let nextProbe = 0, activeId;
-  let seen = false;
-  addEventListener('gamepadconnected', e => { nextProbe = 0; seen = true; root.classList.add('pd-gp-seen'); say('on', e.gamepad); });
+  function resetPad() {
+    releaseInput();
+    for (const state of [prev, rep, held]) for (const k in state) delete state[k];
+    menuSteer = false;
+    cur.classList.remove('on');
+  }
+  function disconnected(value, unplugged = false) {
+    if (activeId !== undefined) {
+      const was = padMode;
+      resetPad();
+      setPadMode(false);
+      activeId = activeIndex = undefined;
+      menuPad(-1);
+      say('off');
+      if (unplugged && was && context() === 'drive' && !game.inSfida?.()) tap('KeyP');
+    }
+    status(value);
+  }
+  function connected(gp) {
+    if (activeId === gp.id && activeIndex === gp.index) return;
+    const first = activeId === undefined;
+    if (!first) resetPad();
+    activeId = gp.id;
+    activeIndex = gp.index;
+    root.classList.add('pd-gp-seen');
+    root.dataset.pad = padFamily(gp.id);
+    menuPad(gp.index);
+    if (first) { status('connected'); say('on', gp); }
+    else dispatchEvent(new Event('pd-padfamily'));
+  }
+  addEventListener('gamepadconnected', () => { nextProbe = 0; });
   addEventListener('gamepaddisconnected', e => {
-    say('off', e.gamepad);
-    const was = padMode; releaseInput(); if (!currentPad()) setPadMode(false);
-    if (was && context() === 'drive') tap('KeyP');   // the car does not drive on by itself: the menu opens, as a console does
+    nextProbe = 0;
+    if (activeIndex !== e.gamepad.index) return;
+    const other = readPad();
+    if (other && other.index !== activeIndex) connected(other);
+    else disconnected(other === undefined ? 'blocked' : 'waiting', true);
   });
 
   // while the pad is in use the touch pads are out of the way; a touch or a click brings them back
@@ -111,8 +136,13 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
     wasMode = '';
   }
   addEventListener('blur', () => { blurred = true; releaseInput(); });
-  addEventListener('focus', () => { blurred = false; });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseInput(); });
+  function wake() { blurred = false; nextProbe = 0; }
+  addEventListener('focus', wake);
+  addEventListener('pageshow', wake);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) releaseInput();
+    else if (document.hasFocus()) wake();
+  });
 
   // ---- what the pad is talking to right now ----
   const wheelEl = () => { for (const s of document.querySelectorAll('svg[role=menu]')) { const w = s.closest('.pd-p2p'); if (w && w.style.display === 'block') return s; } return null; };
@@ -182,15 +212,17 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
     // The connection event wakes the very next frame. Also probe at
     // 10 Hz while empty for controllers exposed without an event.
     if (t < nextProbe) return;
-    const gp = currentPad();
-    if (!gp) { if (heldKeys.size) releaseAll(); nextProbe = t + 100; return; }
+    const gp = readPad(activeIndex);
+    if (!gp) {
+      disconnected(gp === undefined ? 'blocked' : 'waiting');
+      nextProbe = t + (gp === undefined ? 1000 : 100);
+      return;
+    }
     nextProbe = 0;
+    connected(gp);
     const b = i => !!gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.4);
     const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
     if (Math.abs(ax) > .18 || gp.buttons.some(x => x && (x.pressed || x.value > 0.4)) || gp.axes.some(v => Math.abs(v) > 0.5)) {
-      if (!seen) { seen = true; root.classList.add('pd-gp-seen'); }
-      if (activeId !== gp.id) { activeId = gp.id; root.dataset.pad = padFamily(gp.id); dispatchEvent(new Event('pd-padfamily')); }
-      menuPad(gp.index);
       setPadMode(true);
     }
     // Sciarra polls the pad directly. Consume edges while it owns input so

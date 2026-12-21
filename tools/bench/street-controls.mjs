@@ -17,6 +17,9 @@ try {
   await page.goto('http://127.0.0.1:' + port + '/?play&debug&help=0&cloud=off&p2p=off&weather=clear&time=13&veh=calessino&parts=fly:ali');
   await page.waitForFunction(() => window.game?.sfida && document.querySelector('.pd-act:not([hidden])'), {timeout:90000});
   await wait(500);
+  // onFoot changes at the start of boarding. A second RB is ignored until
+  // the animated driver has actually finished entering or leaving.
+  const settled = () => until(() => !['exit','enter'].includes(game.driver3d?.()?.action));
   const spawn = await read(() => [game.car.x, game.car.z, game.car.th]);
   assert.ok(await read(() => game.car.wings), 'wings fitted');
   await read(() => {
@@ -43,13 +46,17 @@ try {
   await pad(3);
   const drivingView = await read(() => game.vehicle.camState.mode);
   assert.ok(drivingView >= 0);
+  await settled();
   await pad(5);
   await until(() => game.car.onFoot && document.querySelector('#foot-hint .pdk[data-k=LT]'));
+  await settled();
   await read(() => game.vehicle.turnFootView(0.6,0.2));
   await pad(5);
   await until(() => !game.car.onFoot && !game.car.flying);
   assert.equal(await read(() => game.vehicle.camState.mode), drivingView);
+  await settled();
   await read(pos => game.placeAt(pos[0], pos[1], pos[2]+0.3), spawn);
+  await settled();
   await pad(5);
   await until(() => game.car.onFoot);
   assert.ok(await read(() => Math.abs(Math.sin(game.car.footViewHeading-game.car.th-0.6)) < 0.001 && Math.abs(game.car.footViewPitch-0.2)<0.001));
@@ -92,6 +99,7 @@ try {
   await pad(1);
   await until(() => !game.car.onFoot);
   // Exercise both controls at the very same parked-car prompt.
+  await settled();
   await pad(5);
   await until(() => game.car.onFoot);
   const model = await read(async () => {

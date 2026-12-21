@@ -1,3 +1,4 @@
+import { readPad } from '../ui/read-pad.js';
 import { createRoadRage } from '../traffic/road-rage.js';
 import { LPC_PX } from '../../assets/peds/lpc/cast.js';
 import { pantry, foodCss } from './spisa-ui.js';
@@ -2493,9 +2494,9 @@ export function createSfida({ stolenId, pullOver, driverClear, scene, camera, ca
   addEventListener('keyup', e => { if (!e.isTrusted) return; if (S && e.code === 'KeyR') S.fleeHeld.key = false; });
   addEventListener('blur', () => { if (S) S.fleeHeld.key = S.fleeHeld.pointer = false; });
   function pollPad() {
-    const pads = [...(navigator.getGamepads?.() || [])].filter(g => g?.connected);
-    const gp = pads.find(g => g.buttons.some(b => b.pressed) || g.axes.some(a => Math.abs(a) > 0.5)) || pads[0];
-    if (!gp) { S.fleeHeld.pad = false; return; }
+    const gp = readPad(S.padIndex);
+    if (!gp) { if (S.padIndex != null) { S.pad = {}; S.padIndex = null; } S.fleeHeld.pad = false; return; }
+    S.padIndex = gp.index;
     const b = i => !!gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.4), ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
     const now = { a: b(0), bb: b(1), x: b(2), y: b(3), lb: b(4), rb: b(5), l: b(14) || ax < -0.5, r: b(15) || ax > 0.5, u: b(12) || ay < -0.5, d: b(13) || ay > 0.5 };
     const was = S.pad, edge = k => now[k] && !was[k]; S.pad = now;

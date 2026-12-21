@@ -13,6 +13,46 @@ const browser = await require('puppeteer-core').launch({ executablePath: process
 try {
   const page = await browser.newPage();
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  // A controller can already be exposed before setup, or reappear silently
+  // after switching tabs. The first button must survive either transition.
+  const lifecycle = await browser.newPage();
+  await lifecycle.addScriptTag({content: bundle.outputFiles[0].text});
+  const checks = await lifecycle.evaluate(() => {
+    const car = {onFoot:true}, root = document.documentElement;
+    const gp = {id:'Xbox Wireless Controller', index:2, connected:true, axes:[0,0,0,0],
+      buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+    let next, t=0, slots=[null,null,gp], denied=false;
+    const events=[];
+    for (const type of ['keydown','keyup']) addEventListener(type, e=>events.push(type+' '+e.code));
+    window.requestAnimationFrame = fn => { next=fn; };
+    navigator.getGamepads=()=>{if(denied)throw new DOMException('blocked','SecurityError'); return slots;};
+    controls.setupGamepad({game:{state:'play'},car});
+    const step=()=>next(t+=16);
+    step();
+    const pop=document.querySelector('.pd-gp-pop');
+    const preconnected=pop.classList.contains('on') && pop.textContent.includes('Xbox') &&
+      root.dataset.pad==='xbox' && !root.classList.contains('pd-gp');
+    pop.classList.remove('on');
+    dispatchEvent(Object.assign(new Event('gamepadconnected'), {gamepad:gp}));
+    step();
+    const duplicate=pop.classList.contains('on');
+    gp.buttons[0].pressed=true; step();
+    slots=[]; step();
+    const lost=!root.classList.contains('pd-gp');
+    slots=[null,null,gp];
+    dispatchEvent(new Event('focus')); step();
+    const reconnected=root.classList.contains('pd-gp');
+    denied=true; step();
+    const blocked=root.dataset.padStatus;
+    denied=false; gp.buttons[0].pressed=false;
+    dispatchEvent(new Event('pageshow')); step();
+    return {preconnected,duplicate,lost,reconnected,blocked,ready:root.dataset.padStatus,
+      events:events.filter(x=>x.endsWith('Space'))};
+  });
+  assert.deepEqual(checks,{preconnected:true,duplicate:false,lost:true,reconnected:true,
+    blocked:'blocked',ready:'connected',events:['keydown Space','keyup Space','keydown Space','keyup Space']});
+  await lifecycle.close();
+  await page.bringToFront();
   const result = await page.evaluate(() => {
     const car = {}, events = [];
     let next, slots = [], polls = 0, time = 0;

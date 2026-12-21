@@ -1261,7 +1261,15 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
       [['☰'], 'ctlTapMenu'], [['◎'], 'ctlTapMap'], [['💬'], 'ctlTapTalk'], [['BERE'], 'ctlTapDrink'], [['Sacchiatta'],'ctlTouchBag'], [['Accatta'],'ctlTouchShop']];
     const hasPad = root.classList.contains('pd-gp-seen') || !!root.dataset.pad || !touchUI;   // a pad has been used on this page (a phone with a pad), or a computer
     const touch = touchUI ? sect('ctlTouch') + tc.map(r => row(...r)).join('') + row([''], 'ctlWalk') : '';
-    ctlGrid.innerHTML = touch + (hasPad ? foot + fight + drive + other : '');
+    const pad = root.dataset.padStatus;
+    const familyName = { xbox:'Xbox', ps:'PlayStation', switch:'Nintendo' }[family];
+    const message = pad === 'connected'
+      ? (i ? 'Connected' : 'Collegata') + ' · ' + (i ? 'Button layout ' : 'Tasti ') + familyName
+      : pad === 'blocked'
+        ? (i ? 'Gamepad access unavailable in this browser' : 'Accesso al controller non disponibile in questo browser')
+        : (i ? 'Waiting for input. Click the game and press a controller button.' : 'In attesa. Tocca il gioco e premi un tasto del controller.');
+    const status = hasPad ? `<div class="pd-ctlr" role="status"><span class="pd-ctlk"><kbd>${i ? 'Controller' : 'Manetta'}</kbd></span><span class="pd-ctlt">${esc(message)}</span></div>` : '';
+    ctlGrid.innerHTML = status + touch + (hasPad ? foot + fight + drive + other : '');
   }
   addEventListener('pd-padfamily', () => { if (cur === 'options') renderControls(); });
   addEventListener('pd-controls', () => { if (game.state === 'play' && !busy) { openPause(); showControls(); } });   // the ? key (src/main.js)
