@@ -12,12 +12,12 @@ import { worldHour, HOUR_MS, DAY_MS } from '../core/world-hour.js';
 //
 // Drives: sun/moon direction and colour (SUN_DIR is the live light direction, mutated in place), the physical sky (patched so it
 // hands over to a pink-lilac twilight gradient, stars and a moon), fog, hemisphere light, exposure, the sky-gradient environment
-// map (re-baked only while its colours move), the sea shader, street lamps (halo points + ground pools, two nearby point lights above Low), lit
+// map (re-baked only while its colours move), the sea shader, street lamps (halo points + ground pools, baked diffuse spill), lit
 // windows (a uniform read by the facade shader in buildings.js), the player's headlights and tail lamps, a clock above the street in the map capsule.
 // Settings (game.settings.timeStart 'palermo'|'morning'|'afternoon'|'sunset'|'night', timeSpeed 'off'|'slow'|'normal'|'fast') come from the
 // Options screen while offline. Online uses the shared street clock. Offline ?time=HH (also 19.5) freezes the clock for screenshots, ?timespeed=MINUTES_PER_DAY lets it run again.
 // The weather (src/environment/weather.js, stepped from here with the hour shown) bends the palette after it is blended: weatherPalette below.
-import { streetLightPair } from './street-light-pair.js';
+import { lampReach, paintLamp } from './lamp-field.js';
 import { palermoHour } from './palermo-time.js';
 import * as THREE from 'three';
 import { uploadCanvasRegion } from '../render/canvas-region.js';
@@ -289,7 +289,31 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   const LT = { value: new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1) }, LB = { value: new THREE.Vector4(0, 0, 1, 1) }; // lamp/street light field (built the first time it gets dark)
   LT.value.needsUpdate = true;
   const LW0 = LT.value, LW = { value: LW0 }, LWK = { value: new THREE.Vector4(0, 0, 0, 1) };   // beyond the centro, the same field round the camera (below, 'the light field round the camera'): xy its centre (x, z), z texture repeats a metre, w half its side (m)
-  const WASH_DECL = 'uniform vec4 uNightK;\nuniform float uWet;\n' + FLOOD_GLSL + 'uniform sampler2D uLampTex;\nuniform vec4 uLampBox;\nuniform sampler2D uLampWin;\nuniform vec4 uLampWinK;\n';
+  const LAMP_DECL = `
+    uniform vec4 uNightK;
+    uniform sampler2D uLampTex, uLampWin;
+    uniform vec4 uLampBox, uLampWinK;
+    vec3 lampField(vec2 p) {
+      vec2 cu=(p-uLampBox.xy)*uLampBox.zw;
+      if (any(lessThan(cu, vec2(0.0))) || any(greaterThan(cu, vec2(1.0)))) {
+        vec2 wd=abs(p-uLampWinK.xy);
+        return texture2D(uLampWin,p*uLampWinK.z).rgb * (1.0-smoothstep(uLampWinK.w*.88,uLampWinK.w,max(wd.x,wd.y)));
+      }
+      return texture2D(uLampTex,cu).rgb;
+    }
+    vec3 lampBounce(vec3 albedo,float up,float light) {
+      return vec3(1.,.39,.095) * albedo * (uNightK.x * light * (.39+.49*max(0.,up)));
+    }
+  `;
+  const WASH_DECL = LAMP_DECL + 'uniform float uWet;\n' + FLOOD_GLSL;
+  // Player and remote vehicles only take the pool they are standing in,
+  // without the facade treatment, landmark floods or pavement gloss.
+  const VEHICLE_EMIT = `
+    if (uNightK.x > .002) {
+      vec3 lp = cameraPosition - vViewPosition * mat3(viewMatrix);
+      vec3 ln = normal * mat3(viewMatrix);
+      totalEmissiveRadiance += lampBounce(diffuseColor.rgb,ln.y,lampField(lp.xz).b);
+    }`;
   const WASH_ROUGH = `
     #ifndef FLAT_SHADED
     if (uNightK.x > 0.002) { vec3 gn = normalize(vNormal) * mat3(viewMatrix); float gsat = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));   // grass and earth (the saturated colours) stay matte: a lawn does not mirror a lamp
@@ -319,10 +343,8 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
       vec3 wn = normalize(normal * mat3(viewMatrix));
       float hb = max(wpos.y - uNightK.z, 0.0);
       float wall = (1.0 - abs(wn.y)) * smoothstep(0.35, 1.8, hb);   // not on curbs and kerb faces
-      vec2 cu = (wpos.xz - uLampBox.xy) * uLampBox.zw, wd = abs(wpos.xz - uLampWinK.xy);
-      vec3 lf;   // r: street lamps, g: along the streets. One lookup a pixel, in the field it lies in (neither texture has mipmaps, so a lookup inside a branch reads the same texels)
-      if (any(lessThan(cu, vec2(0.0))) || any(greaterThan(cu, vec2(1.0)))) lf = texture2D(uLampWin, wpos.xz * uLampWinK.z).rgb * (1.0 - smoothstep(uLampWinK.w * 0.88, uLampWinK.w, max(wd.x, wd.y)));   // beyond the centro field: the one round the car, faded out at its edge
-      else lf = texture2D(uLampTex, cu).rgb;
+      vec3 lf = lampField(wpos.xz);
+      totalEmissiveRadiance += lampBounce(diffuseColor.rgb,wn.y,lf.b) * (1.0-wall*smoothstep(8.,23.,hb));
       float near = clamp(lf.r * 1.4 + lf.g * 0.9, 0.0, 1.4);
       #ifdef PD_WET_ROAD
         totalEmissiveRadiance += vec3(0.46, 0.24, 0.085) * (sheen * uNightK.x * lf.r * lf.r);
@@ -353,10 +375,10 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   const matsOf = o => Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
   const honest = o => { for (; o; o = o.parent) if (o.userData.honestLight) return true; return false; };
   const DEFAULT_KEY = THREE.Material.prototype.customProgramCacheKey;
-  function wash(m, night = true) {   // night false: only the clouds' shadows (vehicles)
+  function wash(m, night = true) {   // night false: vehicle lighting
     const prev = m.onBeforeCompile, key = m.customProgramCacheKey;
     if (prev.dnwash) return;   // a module copied a washed callback onto another material
-    if (!night && !CLOUD_SHADOWS) return;
+
     const own = key !== DEFAULT_KEY;   // the default key is onBeforeCompile's source, which after this would be the same for every material
     const plain = night && !m.map && !Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') && !m.transparent && !m.userData.noDetail;   // a flat colour: it takes a detail texture (src/render/detail-tex.js)
     m.onBeforeCompile = function (sh, r) {
@@ -364,8 +386,12 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
       if (plain) detailWorld(sh, m.userData.detailLayer);
       if (!sh.fragmentShader.includes('#include <common>')) return;   // a callback that rewrote the shader's head: leave it alone
       let f = sh.fragmentShader;
-      if (night) {
-        sh.uniforms.uNightK = NK; sh.uniforms.uWet = WET; sh.uniforms.uLampTex = LT; sh.uniforms.uLampBox = LB; sh.uniforms.uLampWin = LW; sh.uniforms.uLampWinK = LWK;
+      sh.uniforms.uNightK = NK; sh.uniforms.uLampTex = LT; sh.uniforms.uLampBox = LB; sh.uniforms.uLampWin = LW; sh.uniforms.uLampWinK = LWK;
+      if (!night) {
+        f = f.replace('#include <common>', '#include <common>\n' + LAMP_DECL)
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + VEHICLE_EMIT);
+      } else {
+        sh.uniforms.uWet = WET;
         f = f.replace('#include <common>', '#include <common>\n' + WASH_DECL)
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + WASH_ROUGH)
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + WASH_EMIT);
@@ -378,7 +404,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
       if (night) cassaroSurface(sh, m.userData.cassaro);
     };
     m.onBeforeCompile.dnwash = true;
-    m.customProgramCacheKey = function () { return (own ? key.call(this) : prev.toString()) + (CASSARO && m.userData.cassaro ? '|cassaro-' + m.userData.cassaro : '') + (night ? '|dnwash' : '|dncloud') + (plain ? DETAIL_KEY + (m.userData.detailLayer ?? '') : ''); };
+    m.customProgramCacheKey = function () { return (own ? key.call(this) : prev.toString()) + (CASSARO && m.userData.cassaro ? '|cassaro-' + m.userData.cassaro : '') + (night ? '|dnwash' : '|dnvehicle') + (plain ? DETAIL_KEY + (m.userData.detailLayer ?? '') : ''); };
   }
   scene.traverse(o => { if (o.userData.honestLight) o.traverse(q => { for (const m of matsOf(q)) if (!seenMats.has(m)) { seenMats.add(m); if (m.isMeshStandardMaterial) wash(m, false); } }); });
   scene.traverse(o => { for (const m of matsOf(o)) if (m.isMeshStandardMaterial && !seenMats.has(m)) { seenMats.add(m); wash(m); } });
@@ -390,7 +416,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
       if (!seenMats.has(this)) {
         seenMats.add(this);
         const h = honest(obj);
-        if (!h || CLOUD_SHADOWS) { wash(this, !h); this.needsUpdate = true; }   // free before the first compile; a material compiled elsewhere first recompiles once
+        wash(this, !h); this.needsUpdate = true;   // free before the first compile; a material compiled elsewhere first recompiles once
       }
       this.onBeforeRender = baseBeforeRender;   // decided once: its later draws skip this hook (Material.copy does not carry it, so a clone still comes here)
     }
@@ -398,7 +424,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
   };
 
   // For src/render/warm.js, which links a program before its first draw: what the hook above does to a material at its first draw (the night glow and the clouds' shadows are chained on), done first, so the program linked ahead is the one the draw uses.
-  function prewash(o) { const h = honest(o); for (const m of matsOf(o)) if (m.isMeshStandardMaterial && !seenMats.has(m)) { seenMats.add(m); if (!h || CLOUD_SHADOWS) wash(m, !h); } }
+  function prewash(o) { const h = honest(o); for (const m of matsOf(o)) if (m.isMeshStandardMaterial && !seenMats.has(m)) { seenMats.add(m); wash(m, !h); } }
 
   // ---- the clock
   const qTime = params.get('time'), qSpeed = params.get('timespeed');
@@ -597,7 +623,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
           if (Math.abs(grade) > 0.035 && Math.abs(grade) < 0.3 && Math.abs((a + b) / 2 - p.y) < 0.35) {
             gx = grade * tx; gz = grade * tz;
             // The uphill half now contributes too. Ease back the additive
-            // decal on steep roads, leaving the lamp field and real lights intact.
+            // decal on steep roads, leaving the lamp field and diffuse spill intact.
             energy = 1 - 0.5 * ss(0.035, 0.15, Math.abs(grade));
           }
         }
@@ -623,9 +649,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
         const g = cv.getContext('2d');
         const dirty = new THREE.Box2();
         const disc = (px, pz, pr) => {
-          const x = (px - X0) * S, z = (pz - Z0) * S, rad = pr * 1.1 * S, gr = g.createRadialGradient(x, z, 0, x, z, rad);
-          gr.addColorStop(0, 'rgba(255,0,0,0.5)'); gr.addColorStop(0.5, 'rgba(255,0,0,0.2)'); gr.addColorStop(1, 'rgba(255,0,0,0)');
-          g.fillStyle = gr; g.fillRect(x - rad, z - rad, rad * 2, rad * 2);
+          const x = (px - X0) * S, z = (pz - Z0) * S, rad = paintLamp(g, x, z, pr * S);
           // Include the antialiased edges. Clip to actual canvas pixels
           // because lamps just outside the field can still light its rim.
           dirty.min.x = Math.min(dirty.min.x, Math.max(0, Math.floor(x - rad) - 1));
@@ -646,7 +670,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
           }
           for (let i = 0; i < field.pools.length; i += 3) disc(field.pools[i], field.pools[i + 1], field.pools[i + 2]);
         };
-        field = { pools: [], seen: new Set(), disc, x0: X0 - 12, z0: Z0 - 12, x1: X0 + W + 12, z1: Z0 + H + 12 };   // the field's box and a disc's reach past its edge
+        field = { pools: [], seen: new Set(), disc, x0: X0 - 26, z0: Z0 - 26, x1: X0 + W + 26, z1: Z0 + H + 26 };   // the field's box and a disc's reach past its edge
         paintField();
         const tex = freeCanvas(new THREE.CanvasTexture(cv), paintField); tex.colorSpace = THREE.NoColorSpace; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
         tex.flipY = false;   // the shader reads v = (z - z0) / height, canvas row 0 at z0: flipped (three's default) the field lay mirrored north to south
@@ -746,7 +770,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     const k = Math.round(x * 10) * 4e5 + Math.round(z * 10);   // the same lamp every time its tile comes back (tiles are seeded)
     if (wSeen.has(k)) return;
     wSeen.add(k);
-    const e = r * 1.1;
+    const e = lampReach(r);
     for (let i = Math.floor((x - e) / WM); i <= Math.floor((x + e) / WM); i++) for (let j = Math.floor((z - e) / WM); j <= Math.floor((z + e) / WM); j++) {
       const c = ck(i, j); let a = wLamps.get(c); if (!a) wLamps.set(c, a = []); a.push(x, z, r);
       if (win && i >= win.ox && j >= win.oz && i < win.ox + WN && j < win.oz + WN) win.dirty.add(c);
@@ -789,9 +813,8 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     }
     const L = wLamps.get(ck(i, j));
     if (L) for (let k = 0; k < L.length; k += 3) {
-      const x = L[k] * WS, z = L[k + 1] * WS, rad = L[k + 2] * 1.1 * WS, gr = g.createRadialGradient(x, z, 0, x, z, rad);
-      gr.addColorStop(0, 'rgba(255,0,0,0.5)'); gr.addColorStop(0.5, 'rgba(255,0,0,0.2)'); gr.addColorStop(1, 'rgba(255,0,0,0)');
-      g.fillStyle = gr; g.fillRect(x - rad, z - rad, rad * 2, rad * 2); any = true;
+      paintLamp(g, L[k] * WS, L[k + 1] * WS, L[k + 2] * WS);
+      any = true;
     }
     if (any || win.lit[s]) { renderer.copyTextureToTexture(win.src, win.tex, null, win.at.set((i & 15) * WC, (j & 15) * WC)); win.lit[s] = any ? 1 : 0; }   // (a cell with nothing on it is already black)
     win.painted++;
@@ -897,58 +920,41 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     VEH_LAMPS.value = on;   // the lamp lenses in the traffic's vertices (src/vehicles/surface.js)
   }
 
-  // ------------------------------------------------------------------------------------------ a handful of real lights
-  // Two point lights ride the nearest street lamps and one spot the car's nose, never on Low quality. They are in the scene from the start, dark by day:
-  // the number of lights is part of every program (three.js keys its shaders on it), so adding them at the first dusk recompiled every material in view at
-  // once (a 0.34 to 0.56 s freeze in headless Chrome on a fast Mac at 4x CPU, and about 30 programs kept twice). A light at intensity 0 skips its BRDF in
-  // src/render/shading.js, so by day it costs a branch on the GPU and its uniforms on the CPU.
-  let rl = null, rlAcc = 0, holdLights = params.get('lighthold') !== 'off';   // ?lighthold=off: the dark lights' uniforms follow the camera as three.js has them (for comparing)
-  if (st.quality !== 'low') {
-    const pts = [0, 1].map(() => { const l = new THREE.PointLight('#ff9a3c', 0, 38, 1.5); l.castShadow = false; scene.add(l); return l; });
-    const spot = new THREE.SpotLight('#fff0cf', 0, 42, 0.5, 0.75, 1.5); spot.castShadow = false; scene.add(spot, spot.target);
-    rl = { pts, spot, street: streetLightPair(pts) };
-  }
-  // Dark, they must not cost uniforms either. three.js works each light's place out in view space every frame and sends it to every program whose copy differs: with the
-  // camera moving that is a uniform3f for the two lamps' positions and the headlight's position and direction in each program of the frame, about 110 calls by day for values
-  // no pixel reads (src/render/shading.js skips a dark light whole). While a light is at intensity 0 the vectors three keeps for it take no new value, so every program's copy stays
-  // as it is; the frame it comes on they follow it again. The vectors are found through a drawn material's uniforms, by our lights' own range and decay (the Garage's scene
-  // has lights of its own). Private to three.js r187: where it is not as expected, nothing is held and the lights work as before.
+  // Only the vehicle headlight needs a moving light. Keep it in the
+  // scene by day to avoid recompiling every lit shader at dusk.
+  const spot = st.quality === 'low' ? null : new THREE.SpotLight('#fff0cf', 0, 42, 0.5, 0.75, 1.5);
+  if (spot) scene.add(spot, spot.target);
   const HOLD = ['setFromMatrixPosition', 'applyMatrix4', 'sub', 'transformDirection'], held = function () { return this; };
-  let rlU = null, rlTry = 0;   // rlU: { pts: [uniforms, uniforms], spot: uniforms, on: [bool, bool] }
-  function holdDark() {
-    if (!rlU) {
-      if (!litMat || ++rlTry % 30 !== 1) return;
-      const u = renderer.properties.get(litMat).uniforms, P = u && u.pointLights && u.pointLights.value, S = u && u.spotLights && u.spotLights.value;
-      const ok = (a, n, l) => Array.isArray(a) && a.length === n && a.every(q => q && q.position && q.position.isVector3 && q.distance === l.distance && q.decay === l.decay);
-      if (!ok(P, 2, rl.pts[0]) || !ok(S, 1, rl.spot) || !S[0].direction || !S[0].direction.isVector3) return;   // (a material last drawn in the Garage, or one since disposed: another try in half a second)
-      rlU = { pts: P.slice(), spot: S[0], on: [true, true] };
+  let holdLights = params.get('lighthold') !== 'off', spotUniform, spotHeld = false, tries = 0;
+  // Keep Three's dark spotlight uniforms still on camera movement.
+  function holdDark(dark) {
+    if (!spot || dark === spotHeld) return;
+    if (!spotUniform) {
+      if (!litMat || ++tries % 30 !== 1) return;
+      const lights = renderer.properties.get(litMat).uniforms?.spotLights?.value, q = lights?.[0];
+      if (lights?.length !== 1 || !q?.position?.isVector3 || !q.direction?.isVector3 ||
+          q.distance !== spot.distance || q.decay !== spot.decay) return;
+      spotUniform = q;
     }
-    const set = (i, vs, dark) => {
-      if (rlU.on[i] === !dark) return;
-      rlU.on[i] = !dark;
-      for (const v of vs) for (const k of HOLD) { if (dark) v[k] = held; else delete v[k]; }
-    };
-    set(0, [rlU.pts[0].position, rlU.pts[1].position], rl.pts[0].intensity === 0 && rl.pts[1].intensity === 0);
-    set(1, [rlU.spot.position, rlU.spot.direction], rl.spot.intensity === 0);
+    for (const v of [spotUniform.position, spotUniform.direction]) for (const k of HOLD) {
+      if (dark) v[k] = held;
+      else delete v[k];
+    }
+    spotHeld = dark;
   }
-  function updateRealLights(dt, lampOn, headOn) {
-    if (!rl) return;
-    rlAcc -= dt;
-    if (rlAcc <= 0) {
-      rlAcc = 0.25;
-      rl.street.select(lamps, car);
-    }
-    rl.street.update(dt, lampOn);
+  function updateSpot(headOn) {
+    if (!spot) return;
     if (car) {
       const sn = Math.sin(car.th), cs = Math.cos(car.th), gy = groundY(car.x, car.z);
-      rl.spot.position.set(car.x + sn * 1.3, gy + 0.9, car.z + cs * 1.3); rl.spot.target.position.set(car.x + sn * 14, gy - 0.2, car.z + cs * 14);
-      rl.spot.intensity = (car.stripped || car.kind === 'horse' || car.onFoot) ? 0 : 90 * headOn;
+      spot.position.set(car.x + sn * 1.3, gy + 0.9, car.z + cs * 1.3);
+      spot.target.position.set(car.x + sn * 14, gy - 0.2, car.z + cs * 14);
     }
-    if (holdLights) holdDark();
+    spot.intensity = (!car || car.stripped || car.kind === 'horse' || car.onFoot) ? 0 : 90 * headOn;
+    holdDark(holdLights && spot.intensity === 0);
   }
-  function setLightHold(v) {   // tests: off lets go of the vectors at once
+  function setLightHold(v) {
     holdLights = !!v;
-    if (!v && rlU) { for (const q of [rlU.pts[0].position, rlU.pts[1].position, rlU.spot.position, rlU.spot.direction]) for (const k of HOLD) delete q[k]; rlU.on[0] = rlU.on[1] = true; }
+    if (!v) holdDark(false);
   }
 
   // ------------------------------------------------------------------------------------------ per frame
@@ -1087,7 +1093,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     updateHeadlights(headOn);
     if (car) car.tailGlow = headOn;
     setVehicleLamps(headOn);
-    updateRealLights(dt, lampOn, headOn);
+    updateSpot(headOn);
 
     showClock();
     if (lastEvent < 0 || ((hour - lastEvent + 24) % 24) >= 2 / 60 || inNightHours(lastEvent) !== inNightHours(hour)) dispatch();   // every two game minutes

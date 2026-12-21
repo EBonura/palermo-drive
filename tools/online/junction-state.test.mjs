@@ -152,3 +152,27 @@ for(const moving of [false,true]){
     assert.equal(clients[0].stats.queueTx,7*batches);
   });
 }
+
+test('a single outlier cannot brake a visible queue and a confirmed one expires quickly',()=>{
+  const {a,b,at,bytes}=sample();
+  const f=road(7),wire=connect(f.s,b,a);
+  f.step(at);
+  const v=[...f.s.active.values()].find(v=>v.sampleTime>=1200 && v.sampleTime<9000);
+  assert.ok(v);
+  v.sampleTime-=800;
+  v.parkingHold={since:at,speed:0};
+  v.v=v.parkingGap=0;
+  wire.receive(a,bytes,1000);
+  f.step(at+100/3);
+  assert.equal(wire.stats.junctionAligned,0);
+  assert.equal(v.parkingHold.stopUntil,undefined);
+  // Identical stopped cars in the next snapshot, with a new shared tick.
+  const next=bytes.slice(),header=new DataView(next.buffer);
+  const before=header.getUint32(1,true);
+  header.setUint32(1,(before&0xf0003fff)|((before>>>14)+1&16383)<<14,true);
+  wire.receive(a,next,1033);
+  f.step(at+200/3);
+  assert.equal(wire.stats.junctionRx,2);
+  assert.equal(wire.stats.junctionAligned,1);
+  assert.ok(v.parkingHold.stopUntil>at && v.parkingHold.stopUntil<=at+200/3+350);
+});
