@@ -1,8 +1,70 @@
 # Palermo Drive · Street playtest
 
-## 21 December · seven new stops on staging
+## 21 December · [Piazza Marina](https://stg.palermo-drive.it/?play&help=0&at=609,-185,-.62) and [Francia](https://stg.palermo-drive.it/?play&help=0&at=-3398.31,-4376.20,-1.178)
 
-**[Play 3c1bbaa2](https://stg.palermo-drive.it/)** · Three station entrances, two museums and two Kalsa buildings are ready to walk. The four test blocks generated the same obstacles and parking across independent loads. Production stays on the 0.5.516 Mali experiment. Next check Piazza Marina and Francia on a phone, then compare a shared street on two live clients.
+**Staging 9de545c1** · The building beside Palazzo Fatta now has one façade. Two live clients agreed on all 2,789 fixed obstacles and 1,005 parked vehicles across the two test blocks. Moving traffic and some pedestrians at dusk still fall out of sync. The 60 FPS target needs an on-device check. Production stays on 0.5.516. The relay is unchanged.
+
+<details><summary>Graphics and performance evidence</summary>
+
+The two copies had the same 64-edge outline but differed in height by one metre. We kept all six courtyards. Across five views a 2 mm camera move changed 2,113–8,034 pixels before and 2–6 after, counting RGB shifts over 28 in an 84,460-pixel area. Screenshots compare local captures of the two façades.
+
+The renderer reuses visibility decisions for still scenery only when the camera, projection and surrounding occlusion data match. Moving actors still update. At Francia the new terrain groups submitted 8,877 fewer triangles per view on average for the dense tunnel tile across 28 views. No resolution, distance or detail settings changed.
+
+In an isolated on/off comparison, the still-view visibility check fell from 3.51 to 2.49 ms at Marina and from 2.42 to 1.60 ms at Francia. All 12 full-resolution comparisons with the cache enabled and disabled matched pixel for pixel.
+
+Local Chrome on a Mac, 844 × 390 at 2× pixel density and 4× CPU slowdown. Each sample covers six seconds after warm-up. The older build alone ranged from 39.8 to 59.3 FPS on the Francia sweep under changing machine load. These runs cannot establish a phone FPS gain.
+
+Staging package 9de545c1, local check
+
+| Local view | FPS | Frame p95 (ms) | Render (ms) |
+| --- | --- | --- | --- |
+| Francia · fixed | 60.0 | 18.9 | 8.68 |
+| Francia · sweep | 59.9 | 19 | 10.67 |
+| Marina · fixed | 59.7 | 19.4 | 10.01 |
+| Marina · sweep | 56.5 | 20.4 | 11.32 |
+
+3c1bbaa2 → 51d6cfdd, newer build ran first
+
+| Local view | FPS | Frame p95 (ms) | Render (ms) |
+| --- | --- | --- | --- |
+| Marina · fixed | 55.8 → 60.0 | 21.5 → 19.3 | 11.5 → 9.7 |
+| Marina · sweep | 55.9 → 57.1 | 21.4 → 20.6 | 11.6 → 11.1 |
+| Francia · fixed | 60.0 → 60.0 | 18.7 → 18.9 | 9.5 → 8.6 |
+| Francia · sweep | 60.0 → 60.0 | 18.7 → 18.7 | 10.6 → 10.5 |
+
+3c1bbaa2 → 79e8b10b before the queue follow-up, mean of two runs per build in A–B–B–A order
+
+| Local view | FPS | Frame p95 (ms) | Render (ms) |
+| --- | --- | --- | --- |
+| Marina · fixed | 49.8 → 56.0 | 24.4 → 21.6 | 13.3 → 10.9 |
+| Marina · sweep | 51.3 → 51.4 | 25.0 → 22.9 | 12.8 → 12.7 |
+| Francia · fixed | 52.0 → 59.5 | 22.7 → 19.5 | 12.2 → 10.2 |
+| Francia · sweep | 49.6 → 54.2 | 23.9 → 22.4 | 13.7 → 12.5 |
+
+</details>
+
+<details><summary>Multiplayer, relay and deployment evidence</summary>
+
+The two staging clients stood five metres apart on the real relay. Comparisons match street IDs at common simulation times within 60 m for pedestrians and 115 m for vehicles. Unpaired samples count both directions. For distances and appearances we report the worse direction. Each p95 is the distance within which 95% of matched samples fell. Traffic fails above 3 m at p95 or at 8 m maximum. The follow-up keeps confirmed stops for up to 4.2 seconds after a signal. Local collisions still take priority. A client stuck more than two seconds behind schedule can now ask for a correction even when there are no other events to report. In a previous trace one Vespa moved 99 m away from its counterpart waiting behind a Panda. On the final 24-second runs, the largest differences involved a hatchback on route 7137 and a small car on route 5118. For both, one client was using the queue clock and the other was running the normal schedule. At Francia the car was 4 m from the test point on one screen and 131 m from its counterpart. The two clocks for this route were 19.3 seconds apart. The two client world clocks were within 1 ms at the initial Francia check.
+
+After the earlier dusk test showed nine appearance differences, a walker now stays while either nearby player is within 20 metres. The same check covers drivers. A blocked walker uses 35 metres. The latest Marina capture did not span the full dusk change. These checks cover two clients at a time, and occasional pedestrian outliers remain.
+
+| Live pair | Walk p95 (m) | Walk max (m) | Traffic p95 (m) | Traffic max (m) | Unpaired traffic samples | Paired traffic samples | Walker appearance mismatches |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Marina · 5 s | 0.047 | 12.631 | 0.031 | 0.853 | 229 | 3187 | 0 |
+| Francia · 5 s | 0.06 | 1.192 | 13.513 | 13.702 | 39 | 1431 | 0 |
+| Marina · 24 s | 0.042 | 12.944 | 7.476 | 83.979 | 741 | 16093 | 5 |
+| Francia · 24 s | 0.062 | 2.124 | 15.916 | 131.434 | 576 | 7684 | 0 |
+
+94 online, 68 traffic and 17 street life tests passed. The 32-client simulation added 192 bytes parked or 2,400 bytes moving across a minute of existing uploads, with no extra sends. With long stops, a separate 32-client test capped requests from the second player at 120 bytes per minute on existing updates. The same 3,421 obstacles and 280 parking slots appeared across four local loads near Fatta. The staging page, version, game, two workers and four radio tracks matched the release files.
+
+Cloudflare staging deployment 8ded684b-61f7-4611-89d1-b5095a706617, asset key 6bcdfc8816. Recheck with `node tools/bench/staging-pair.mjs --live-stg --long` in an empty room. Omit `--long` for five seconds per location. Next isolate the first local braking difference around the same departure before increasing traffic correction frequency.
+
+</details>
+
+## Previous staging pass · seven new stops
+
+**3c1bbaa2** · Three station entrances, two museums and two Kalsa buildings are ready to walk. The four test blocks generated the same obstacles and parking across independent loads. Production stays on the 0.5.516 Mali experiment.
 
 | Area | What to look for | Open check |
 | --- | --- | --- |

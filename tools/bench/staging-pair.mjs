@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { CHROME, GPU_ARGS } from '../build/browser.mjs';
 const puppeteer=createRequire(new URL('../build/package.json',import.meta.url))('puppeteer-core');
 const host='https://stg.palermo-drive.it', relay='wss://relay-stg.palermo-drive.it/r';
-const duration=process.argv.includes('--long')?12000:5000;
+const duration=process.argv.includes('--long')?24000:5000;
 const sites=[['Marina',606,-195,-1.929],['Francia',-3398.31,-4376.20,-1.178]];
 if (!process.argv.includes('--live-stg')) throw Error('Explicit --live-stg is required');
 const version=await (await fetch(host+'/version.json')).json();
