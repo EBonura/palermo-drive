@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { decodeTint, dropTwins } from '../../src/city/tile-prep.js';
+import { decodeTint, dropTwins, mergeMarinaBlock } from '../../src/city/tile-prep.js';
 import { decode } from '../build/runtime/decode.js';
 
 function checkTint(str) {
@@ -26,6 +26,27 @@ function winners(items, key, score) {
   }
   const keep = new Set(best.values());
   return items.filter(item=>keep.has(item));
+}
+// Piazza Marina: the same 64 edges with different heights and disjoint
+// courtyards must become a single solid before planning the low and full LOD.
+function checkMarina(rows) {
+  const shell = rows.find(b => b.id === 'r20450443.0');
+  const second = rows.find(b => b.id === 'r20450444.0');
+  assert.deepEqual(shell.p, second.p);
+  const shifted = { ...second, p: second.p.slice() };
+  shifted.p[0] += 0.5;
+  const future = [shell, shifted];
+  mergeMarinaBlock(future);
+  assert.equal(future.length, 2, 'a new outline must survive a map update');
+  const holes = [...shell.holes, ...second.holes];
+  const count = rows.length;
+  mergeMarinaBlock(rows);
+  mergeMarinaBlock(rows);
+  assert.equal(rows.length, count - 1);
+  assert.deepEqual(rows.filter(b => outline(b.p) === outline(shell.p)), [shell]);
+  assert.equal(shell.holes.length, 6);
+  assert.deepEqual(shell.holes, holes);
+  assert.equal(new Set(shell.holes.map(outline)).size, 6);
 }
 function check(rows) {
   if (!rows || rows.length < 2) return;
@@ -55,6 +76,7 @@ for (const name of readdirSync(dir)) {
   tiles++;
   buildings+=d.buildings?.length||0;
   for (const b of d.buildings||[]) parts+=b.parts?.length||0;
+  if (name === (build ? '0_-1.bin' : '0_-1.json')) checkMarina(d.buildings);
   check(d.buildings);
   if (d.gt) for (const k of ['t','a']) { checkTint(d.gt[k]); if(d.gt[k]) grids++; }
 }

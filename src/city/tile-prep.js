@@ -30,6 +30,22 @@ function key(b) {
   return height >= 0 && height < 65536 ? h * 65536 + height : h + ':' + height;
 }
 
+// South side of Piazza Marina, beside Palazzo Fatta. Two relations trace
+// the same 64 edges at slightly different heights. Each lists different
+// courtyards. Keep the taller shell and cut all six holes in its roof.
+// Leave a later survey alone if its outlines or structure have changed.
+export function mergeMarinaBlock(buildings) {
+  const main = buildings.find(b => b.id === 'r20450443.0');
+  const other = buildings.find(b => b.id === 'r20450444.0');
+  if (!main || !other || main.split || other.split || main.yb || other.yb ||
+      main.parts || other.parts || main.h < other.h ||
+      main.holes?.length !== 5 || other.holes?.length !== 1 ||
+      main.p.length !== 128 || main.p.length !== other.p.length ||
+      !main.p.every((v, i) => v === other.p[i])) return;
+  main.holes = main.holes.concat(other.holes);
+  buildings.splice(buildings.indexOf(other), 1);
+}
+
 // Some footprints come twice in the map data (two OSM ways for one building: the same corners and height, often starting from another corner):
 // drawn twice, every wall of the pair fights for the same pixels and flickers. The richer copy (more fields: type, levels) stays.
 export function dropTwins(d) {
