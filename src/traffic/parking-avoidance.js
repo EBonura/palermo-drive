@@ -4,6 +4,8 @@
 import { sharedLaneOffset } from './vendor-lanes.js';
 import { parkingQuery } from './parking-query.js';
 
+const BRAKE_MARGIN=.09;
+
 export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
   const extras = [], bounds = [];
   let count = 0;
@@ -66,7 +68,7 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
       const span=half+l*along+w*across;
       if (fore < -span || fore > lead+span) continue;
       const clear=l*across+w*along+side;
-      if (fore>=0 && Math.abs(lat-shift)<clear+.09) gap=Math.min(gap,Math.max(0,fore-span-.6));
+      if (fore>=0 && Math.abs(lat-shift)<clear+BRAKE_MARGIN) gap=Math.min(gap,Math.max(0,fore-span-.6));
       bounds[end++]=lat-clear;
       bounds[end++]=lat+clear;
     }
@@ -80,7 +82,7 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
       const span=half+p.l*along+p.w*across;
       const clear=side+p.l*across+p.w*along;
       if (fore < -span || fore > lead+span || Math.abs(lat)>clear+3) continue;
-      if (fore>=0 && Math.abs(lat-shift)<clear+.09) {
+      if (fore>=0 && Math.abs(lat-shift)<clear+BRAKE_MARGIN) {
         gap=Math.min(gap,Math.max(0,fore-span-.65));
       }
       bounds[end++]=lat-clear;
@@ -94,7 +96,10 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
     want=Math.max(left,Math.min(right,want));
     // Grow the blocked interval around the requested track. This also
     // checks the OTHER side of a parked car, independent of grid order.
-    for (let margin=.26; margin>0; margin-=.21) {
+    // Even the tight passing line must clear the braking envelope.
+    // Otherwise a car fully in position still brakes to a permanent stop.
+    for (let pass=0;pass<2;pass++) {
+      const margin=pass ? BRAKE_MARGIN+.03 : .26;
       let lo=want, hi=want, changed;
       do {
         changed=false;

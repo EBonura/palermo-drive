@@ -140,3 +140,14 @@ cars.length=0;
 assert.equal(planner.approach(probe,pose,[],0),true);
 assert.equal(probe.z,0);
 assert.equal(pose.berth,0);
+
+// This lane fits a 12 cm cushion but not the preferred 26 cm.
+// A car admitted on the narrow line must be able to drive along it.
+const tight={...lane,w:3.9,ow:true,sharedOffset:0};
+cars.push(auto(3.8,1));
+pose.x=0;pose.e=tight;
+assert.equal(planner.approach(probe,pose,[],0),true);
+assert.ok(pose.berth<-.89 && pose.berth>=-.97);
+probe.swerve=pose.berth;
+assert.equal(planner.offset(probe,tight,0,[],0),pose.berth);
+assert.equal(probe.parkingGap,Infinity);
