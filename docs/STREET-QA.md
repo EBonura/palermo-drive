@@ -1,5 +1,99 @@
 # Palermo Drive · Street playtest
 
+## 21 December · Queue ownership on staging dfe33fd0
+
+**2/4 live traffic checks and 4/4 pedestrian checks passed. Two of four controlled traffic replays passed. Production stays on 0.5.516.**
+
+At Piazza Marina a taxi moved around a parked car. One client let a small car appear beside it. The other kept that car behind it. The same two starts, 744 ms apart, now produce a much closer queue.
+
+On the harder replay, the largest gap fell from 107.1 to 11.8 m with parked updates and from 125.8 to 11.8 m with moving updates. The remaining peak is above the 8 m limit.
+
+Francia also saw a 95.3 m gap for a cargo Ape on route 5117, with no follow-up for any of the three drifting vehicles in the first sample. The next step is to prioritise follow-ups for the front of a split queue within the existing byte limit. In the first live Marina run, only four of the fourteen vehicles that split by more than 3 m got a later update. The worst vehicle had none before recording ended.
+
+<details>
+<summary>How players share a queue</summary>
+
+Nearby players choose one sender who can reach the group within 55 m. Long streets split into reachable groups. Each can have one player requesting a second reading. The election assumes the same fresh player positions. Joining, disconnecting and crossing the range boundary can temporarily change those views.
+
+The owner sends the order along a lane, with a route clock and speed for each included car. Marina can fit seven departures and other streets can fit four. The receiver checks the sender and the route, holds back a follower while a missing leader needs space, and lets local collisions take priority. Reservations expire in 1.2 seconds. Players joining within the same second start from a common tick, catching up at up to three steps per frame for at most a second. Different start windows can still leave different histories.
+
+</details>
+
+<details>
+<summary>Live checks</summary>
+
+Marina received 6 of 6 snapshots. The receiver identified 2 queue groups and constrained vehicle movement on 5 simulation steps across cars.
+
+Two isolated Chromium clients stood five metres apart on the real staging relay for 24 seconds per site per run. Each result uses the worse direction. The largest individual pedestrian gap was 12.55 m at Marina despite the low p95. Cars need p95 at most 3 m and every gap under 8 m. Walkers need p95 at most 1.5 m. Both need matching models and at most one missing sample per three paired. Fixed objects and parked cars matched in every run. Live runs see different traffic. The app restarted after the first Marina sample. The first Francia sample ran separately after the restart.
+
+| Site and run | Car p95 | Peak | Walker p95 | Walker peak | Unpaired / paired cars | Unpaired / paired walkers | Cars sent again / split | Worst car follow-ups |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Marina 1 | 7.376 | 22.44 | 0.045 | 12.55 | 181 / 19803 | 42 / 132916 | 4 / 14 | 0 |
+| Francia 1 | 4.933 | 95.32 | 0.050 | 3.10 | 26 / 9458 | 318 / 45409 | 0 / 3 | 0 |
+| Marina 2 | 0.519 | 6.29 | 0.036 | 0.28 | 52 / 19194 | 0 / 43355 | 1 / 2 | 0 |
+| Francia 2 | 0.272 | 2.08 | 0.051 | 1.19 | 18 / 10181 | 0 / 32999 | 0 / 0 | 0 |
+
+Marina 1 · apeBummuli on route 7122, ID 3616368374.
+
+Francia 1 · apeCrate on route 5117, ID 1040612283.
+
+Marina 2 · delivery-minivan on route 6127, ID 3557862100.
+
+Francia 2 · vespa on route 5135, ID 2647648517.
+
+</details>
+
+<details>
+<summary>Local replay and performance</summary>
+
+276 automated checks passed. Nine staging files matched the local build, including the version, page, scripts and music. The relay and production game were unchanged.
+
+The two local browsers ran at 30 and 24 Hz using real encoded queue data. Both stayed in place. Moving and parked refer to the update cadence. The ordinary window lasts nine seconds and the harder one 24 seconds. The replay estimates the join history of an earlier live failure.
+
+| Window | Send cadence | p95 metres | Peak metres | Bytes sent | Traffic p95 ms |
+| --- | --- | --- | --- | --- | --- |
+| Ordinary | parked | 0.70 → 0.51 | 6.93 → 0.77 | 72 → 72 | 0.80 → 0.70 |
+| Ordinary | moving | 0.69 → 0.51 | 6.93 → 0.77 | 672 → 672 | 1.00 → 0.70 |
+| Rush | parked | 67.65 → 1.92 | 107.12 → 11.78 | 152 → 152 | 0.80 → 0.70 |
+| Rush | moving | 69.28 → 2.20 | 125.77 → 11.77 | 1312 → 1312 | 0.80 → 0.70 |
+
+Previous staging d5ed2259 → current staging. Two runs per build in reverse order on the repeat, each starting at 70% CPU idle or more. Chromium at 844 × 390, 2× pixel density and 4× CPU slowdown. This isolated graphics check runs offline. The paired replays measure online traffic CPU work separately. Other builds consumed CPU during the first staging pass. With lower contention, staging ran at 58.8 to 60 FPS in both areas and saw no frames over 50 ms. These offline runs measure rendering under variable load. They cannot isolate the effect of online queue ownership. Physical phone performance remains unverified.
+
+| Site | Camera | Old FPS | Staging FPS | Old p95 ms | Staging p95 ms | Over 50 ms, old / new |
+| --- | --- | --- | --- | --- | --- | --- |
+| Francia | fixed 1 | 59.8 | 30.5 | 19.1 | 38.9 | 0 / 0 |
+| Francia | sweep 1 | 53.1 | 29.9 | 21.2 | 42.4 | 0 / 1 |
+| Marina | fixed 1 | 54.2 | 41.0 | 21.8 | 43.1 | 0 / 3 |
+| Marina | sweep 1 | 49.3 | 31.3 | 24.4 | 40.4 | 0 / 0 |
+| Francia | fixed 2 | 60.0 | 60.0 | 19.2 | 19.3 | 0 / 0 |
+| Francia | sweep 2 | 60.0 | 60.0 | 19.2 | 18.8 | 0 / 0 |
+| Marina | fixed 2 | 58.3 | 60.0 | 20.6 | 19.6 | 0 / 0 |
+| Marina | sweep 2 | 50.7 | 58.8 | 25.2 | 20.1 | 0 / 0 |
+
+</details>
+
+<details>
+<summary>Relay use</summary>
+
+In the 32-player Marina test, seven delayed cars used 192 B parked or 1,216 B moving per minute before forwarding, unchanged. Queue updates ride existing poses with a 32 B cap. There were zero additional messages.
+
+A separate stress test keeps twelve full-ID clocks delayed by four seconds, including requests for a second reading, per player for one minute. Moving players send ten poses per second, parked players one every ten seconds. Each layout uses 32 players. A longer street now serves previously uncovered players, so more bytes travel. On the 155 m street the estimate increased from 14.5 to 66.9 B/s per player. Estimates assume every peer within 55 m receives every suffix. This measures queue bytes, excluding transport, other events and billing.
+
+| Layout | Cadence | Owners | Upload B/min | Est. forwarded B/min | Est. B/s per player |
+| --- | --- | --- | --- | --- | --- |
+| cluster | parked | 1 → 1 | 240 → 240 | 7440 → 7440 | 3.88 |
+| cluster | moving | 1 → 1 | 2520 → 2520 | 78120 → 78120 | 40.69 |
+| bridge | parked | 1 → 1 | 288 → 240 | 6480 → 6960 | 3.62 |
+| bridge | moving | 1 → 1 | 2640 → 2520 | 56520 → 76920 | 40.06 |
+| street | parked | 1 → 3 | 240 → 720 | 2688 → 12240 | 6.38 |
+| street | moving | 1 → 3 | 2520 → 7560 | 27840 → 128520 | 66.94 |
+| spread | parked | 1 → 16 | 1680 → 3840 | 3120 → 7440 | 3.88 |
+| spread | moving | 1 → 16 | 6120 → 40320 | 9720 → 78120 | 40.69 |
+
+Run `node tools/bench/queue-budget.mjs` from the repository root.
+
+</details>
+
 ## 21 December · Traffic on staging d5ed2259
 
 **3/4 live traffic checks passed. Both Francia checks passed. At Marina the worst gap went from 0.63 m in the first run to 114.75 m in the second. Production stays on 0.5.516.**
