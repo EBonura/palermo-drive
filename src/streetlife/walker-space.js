@@ -76,3 +76,16 @@ export function stepAside(pose, path, id, local, peers, dt, clear) {
     pose.h += Math.max(-.66, Math.min(.66, turn));
   }
 }
+
+// A day/night change or blocked path must not recycle a shared walker
+// beside another player. Drivers watch the pavement too, even though
+// they do not belong in the list of bodies that pedestrians step around.
+export function walkerWatched(x,z,local,viewers,radius){
+  const r2=radius*radius;
+  if((local.x-x)**2+(local.z-z)**2<=r2)return true;
+  for(let i=0;i<viewers.length;i++){
+    const p=viewers[i];
+    if((p.x-x)**2+(p.z-z)**2<=r2)return true;
+  }
+  return false;
+}

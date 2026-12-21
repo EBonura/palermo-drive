@@ -1,4 +1,4 @@
-import { stepAside } from './walker-space.js';
+import { stepAside, walkerWatched } from './walker-space.js';
 import { yieldGuest } from './guest-space.js';
 import { yieldToTraffic } from './traffic-clearance.js';
 import { WALKER_KNOCK, liftWalker, carryWalker, tumbleAngle } from '../core/impact.js';
@@ -1151,7 +1151,7 @@ export function createPedestrians(env) {
           }
         }
       }
-      if (path.blocked>.65 && LEAVE[i]<0 && recoveringUntil[i]<=AGE[i] && (X[i]-car.x)**2+(Z[i]-car.z)**2>35**2) LEAVE[i]=1;
+      if (path.blocked>.65 && LEAVE[i]<0 && recoveringUntil[i]<=AGE[i] && !walkerWatched(X[i],Z[i],car,streetViewers,35)) LEAVE[i]=1;
       return;
     }
     path.blocked=0;
@@ -1165,7 +1165,7 @@ export function createPedestrians(env) {
     if ((STEER[i]-=dt)<=0) {
       STEER[i]=.55;
       SHT[i]=inSun(x,z);
-      if (path.night!==streetNight && LEAVE[i]<0 && recoveringUntil[i]<=AGE[i] && (X[i]-car.x)**2+(Z[i]-car.z)**2>20**2) LEAVE[i]=1;
+      if (path.night!==streetNight && LEAVE[i]<0 && recoveringUntil[i]<=AGE[i] && !walkerWatched(X[i],Z[i],car,streetViewers,20)) LEAVE[i]=1;
     }
   }
 
@@ -1598,12 +1598,12 @@ export function createPedestrians(env) {
 
   // Build the close contact list once per frame. The fixed-rate walking
   // controller only checks people within one stride, never the entire cast.
-  const bodies=new Int16Array(CAP), guests=[], trafficBodies=[], peerBodies=[];
+  const bodies=new Int16Array(CAP), guests=[], trafficBodies=[], peerBodies=[], streetViewers=[];
   const point={x:0,z:0}, roadside=[];
   let bodyN=0;
   function contactLists() {
     bodyN=0;
-    guests.length=trafficBodies.length=peerBodies.length=0;
+    guests.length=trafficBodies.length=peerBodies.length=streetViewers.length=0;
     roadside.length=0;
     for(const c of scripted.values()) {
       if(c.rider || c.att || c.seated)continue;
@@ -1613,7 +1613,9 @@ export function createPedestrians(env) {
       if(car.onFoot && (c.crowd||c.dancer) && !c.fight && dist<9)guests.push(c);
     }
     if(sharing && env.streetPeers) for(const peer of env.streetPeers()) {
-      if(peer.shown && !peer.away && peer.vehicle==='foot' && !(peer.h>2) &&
+      if(!peer.shown || peer.away) continue;
+      streetViewers.push(peer);
+      if(peer.vehicle==='foot' && !(peer.h>2) &&
          (peer.x-car.x)**2+(peer.z-car.z)**2<35**2)peerBodies.push(peer);
     }
     if(env.traffic?.vehicles)for(const v of env.traffic.vehicles) {

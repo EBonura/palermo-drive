@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {stepAside} from './walker-space.js';
+import {stepAside,walkerWatched} from './walker-space.js';
 
 const free=()=>true;
 function trajectory(rate,local,peers=[],clear=free,back=false,id=1) {
@@ -73,4 +73,16 @@ test('choose the pavement before the first step, even when the preferred side st
   assert.ok(trapped.every(p=>p.x===0));
   const crossing=trajectory(30,player,[],()=>3);
   assert.ok(crossing[90].x>.75);
+});
+
+test('the same walker survives a crowd change from either side of the distance boundary',()=>{
+  const a={x:606,z:-195,vehicle:'foot'}, b={x:606,z:-190,vehicle:'van'};
+  for(const radius of [20,35]){
+    const z=a.z+radius+1;
+    assert.ok(walkerWatched(a.x,z,a,[b],radius));
+    assert.ok(walkerWatched(a.x,z,b,[a],radius));
+    assert.equal(walkerWatched(a.x,z,a,[],radius),false);
+    assert.equal(walkerWatched(a.x,z+5,a,[b],radius),false);
+    assert.ok(walkerWatched(a.x,z-1,a,[],radius));
+  }
 });
