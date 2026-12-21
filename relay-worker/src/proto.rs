@@ -97,7 +97,8 @@ pub const CAP_STREET: u8 = 4;
 // V3 accepts same-tick length-delimited client messages (uplink.rs).
 pub const CAP_BUNDLE: u8 = 8;
 /// A v3 client can opt in to T_TRAFFIC by wrapping one state (peer_traffic.rs).
-pub const CAP_TRAFFIC: u8 = 16;
+/// Bit 4 was the trial at two squares only, which never left staging.
+pub const CAP_TRAFFIC: u8 = 64;
 pub const T_TRAFFIC: u8 = 96;
 /// Bit 5 (CAP_SESSION): the relay takes [11][id 8 bytes], a random number the page made when it was opened and sends on every connection. A second connection with the same number is the same page
 /// after its network changed: the first one, dead but not yet noticed, is closed at once instead of standing in the street and in the list for up to IDLE_MS. Never told to anybody. All zeros is no number.
@@ -557,7 +558,7 @@ pub mod tests {
         for bad in [&[6u8, 0][..], &[6, 2], &[6, 1, 0], &[6, 0, 1], &[6, 1, 1, 1]] {
             assert_eq!(parse(bad), Err(ParseError::Malformed), "{bad:?}");
         }
-        assert_eq!(caps_frame(), vec![12, 63]);
+        assert_eq!(caps_frame(), vec![12, 111]);
         let e: &[(u16, f32, f32, &[u8])] = &[(7, 120.0, -60.0, &[1, 2, 1, b'a'])];
         assert_eq!(roster_frame(5, e), vec![11, 5, 0, 1, 7, 0, 2, 0, 255, 255, 1, 2, 1, b'a']);
         assert_eq!(roster_long_frame(5, e), vec![13, 5, 0, 1, 0, 7, 0, 2, 0, 255, 255, 1, 2, 1, b'a'], "the same entry behind a u16 count");

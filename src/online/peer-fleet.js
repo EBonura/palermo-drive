@@ -1,13 +1,11 @@
 // A complete, bounded view from the elected peer. Neither the receiver's
 // camera nor its tile load order is part of a departure's identity.
-export const CENTRES=[null,{x:606,z:-195},{x:-3398.31,z:-4376.20}];
-const HEADER=6, ROW=10, MAX=64;
+// [format 3][clock u32][rows u8][centre x i16][centre z i16] in whole metres,
+// then 11 bytes a trip. The centre is where the sender was.
+const FORMAT=3, HEADER=10, ROW=11, MAX=64;
+export const FLEET_HEADER=HEADER;
 const distance2=(x,z,c)=>(x-c.x)**2+(z-c.z)**2;
-
-export function zoneAt(x,z){
-  for(let i=1;i<CENTRES.length;i++)if(distance2(x,z,CENTRES[i])<=70**2)return i;
-  return 0;
-}
+const validPlace=n=>Math.abs(n)<=32000;
 
 // Restore the nearest epoch across the low-word wrap. Departure time
 // can fall on the other side of that boundary from the snapshot itself.
@@ -16,26 +14,28 @@ const validTime=t=>Number.isSafeInteger(t) && t>=0;
 const validDeparture=(t,at)=>validTime(t) && t<=at+250 && at-t<86400000;
 const key=(route,departure)=>route*4294967296+(departure>>>0);
 
-export function encodeFleet(zone,now,vehicles){
-  if(!Number.isFinite(now))return null;
-  const at=Math.round(now);
-  if((zone!==1 && zone!==2) || !validTime(at))return null;
+export function encodeFleet(place,now,vehicles){
+  if(!Number.isFinite(now) || !place)return null;
+  const at=Math.round(now), centre={x:Math.round(place.x),z:Math.round(place.z)};
+  if(!validPlace(centre.x) || !validPlace(centre.z) || !validTime(at))return null;
   const rows=[];
   for(const v of vehicles){
     const p=v?.path;
     if(!p || !v.inLane || v.street===false || v.dead || v.down || v.fly || v.stranded ||
-       v.driverOut || v.grinder || v.pinT>0 || !Number.isInteger(p.kind) || p.kind<0 || p.kind>=4 ||
+       v.driverOut || v.grinder || v.pinT>0 || !Number.isInteger(p.kind) || p.kind===-3 ||
        !Number.isInteger(p.id) || p.id<1 || p.id>65535 || !validDeparture(v.departureMs,at) ||
-       !Number.isFinite(v.sampleTime) || v.sampleTime<0 || !Number.isFinite(v.swerve??0) ||
-       !Number.isFinite(v.v) || v.v<0 || !Number.isFinite(v.freeSpeed) || v.freeSpeed<=0)continue;
-    const d=distance2(v.x,v.z,CENTRES[zone]);
+       !(v.sampleTime>=0 && v.sampleTime<167000000) || !Number.isFinite(v.swerve??0) ||
+       !Number.isFinite(v.v) || v.v<0 || !Number.isFinite(v.freeSpeed) || v.freeSpeed<0)continue;
+    const d=distance2(v.x,v.z,centre);
     if(d<=160**2)rows.push({d,v});
   }
   rows.sort((a,b)=>a.d-b.d || a.v.path.id-b.v.path.id || a.v.departureMs-b.v.departureMs);
   const bytes=new Uint8Array(HEADER+ROW*Math.min(rows.length,MAX));
   const data=new DataView(bytes.buffer),seen=new Set();
-  data.setUint8(0,zone);
+  data.setUint8(0,FORMAT);
   data.setUint32(1,at,true);
+  data.setInt16(6,centre.x,true);
+  data.setInt16(8,centre.z,true);
   let count=0;
   for(const {v} of rows){
     const id=key(v.path.id,v.departureMs);
@@ -45,9 +45,13 @@ export function encodeFleet(zone,now,vehicles){
     data.setUint16(i,v.path.id,true);
     data.setUint32(i+2,v.departureMs,true);
     // Absolute route time, not time from the start of the current tile.
-    data.setUint16(i+6,Math.round(v.sampleTime/10),true);
-    data.setInt8(i+8,Math.max(-128,Math.min(127,Math.round((v.swerve??0)*10))));
-    data.setUint8(i+9,Math.min(150,Math.round(100*v.v/v.freeSpeed)));
+    // Three bytes: a bus takes longer than two can count to go round.
+    const clock=Math.round(v.sampleTime/10);
+    data.setUint16(i+6,clock&65535,true);
+    data.setUint8(i+8,clock>>>16);
+    data.setInt8(i+9,Math.max(-128,Math.min(127,Math.round((v.swerve??0)*10))));
+    // A bus at its stop does not move, but its timetable does.
+    data.setUint8(i+10,v.freeSpeed ? Math.min(150,Math.round(100*v.v/v.freeSpeed)) : 100);
     if(++count===MAX)break;
   }
   bytes[5]=count;
@@ -56,8 +60,8 @@ export function encodeFleet(zone,now,vehicles){
 
 export function decodeFleet(bytes,now){
   if(!(bytes instanceof Uint8Array) || bytes.length<HEADER || !Number.isFinite(now) || !validTime(Math.round(now)))return null;
-  const zone=bytes[0], count=bytes[5];
-  if(!CENTRES[zone] || count>MAX || bytes.length!==HEADER+ROW*count)return null;
+  const count=bytes[5];
+  if(bytes[0]!==FORMAT || count>MAX || bytes.length!==HEADER+ROW*count)return null;
   const data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   const at=expand(data.getUint32(1,true),Math.round(now));
   if(!validTime(at) || now-at>2000 || at-now>250)return null;
@@ -65,11 +69,11 @@ export function decodeFleet(bytes,now){
   for(let i=HEADER;i<bytes.length;i+=ROW){
     const route=data.getUint16(i,true);
     const departureMs=expand(data.getUint32(i+2,true),at);
-    const id=key(route,departureMs), rate=bytes[i+9];
+    const id=key(route,departureMs), rate=bytes[i+10];
     if(!route || !validDeparture(departureMs,at) || rate>150 || seen.has(id))return null;
     seen.add(id);
-    rows.push({route,departureMs,low:data.getUint16(i+6,true)*10,
-      swerve:data.getInt8(i+8)/10,rate:rate/100});
+    rows.push({route,departureMs,clock:(data.getUint16(i+6,true)+65536*bytes[i+8])*10,
+      swerve:data.getInt8(i+9)/10,rate:rate/100});
   }
-  return {zone,at,rows};
+  return {centre:{x:data.getInt16(6,true),z:data.getInt16(8,true)},at,rows};
 }

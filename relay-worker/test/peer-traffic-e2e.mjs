@@ -12,7 +12,7 @@ async function join(name) {
   c.send(Uint8Array.from([1, 3, 0, ...infoBytes(name)]));
   c.handle = (await c.next(f => f.t === 'WELCOME')).handle;
   await c.next(f => f.t === '?12');
-  assert(c.frames.some(f => f[0]===12 && (f[1]&16)));
+  assert(c.frames.some(f => f[0]===12 && (f[1]&64)));
   return c;
 }
 const wrap = (x, payload=[]) => {
@@ -29,7 +29,7 @@ try {
   far.send(wrap(86));
   for (const c of [near, old, far]) await c.next(f => f.t==='ENTER' && f.handle===sender.handle);
   const before = await stats();
-  const snapshot = [1,4,3,2,1,64,...Array.from({length:640},(_,i)=>i&255)];
+  const snapshot = [3,4,3,2,1,64,94,2,61,255,...Array.from({length:704},(_,i)=>i&255)];
   const wire = wrap(0,snapshot);
   sender.send(wire);
   await near.next(f => f.t==='?96');

@@ -1,5 +1,3 @@
-import {CENTRES} from '../online/peer-fleet.js';
-
 // The owner decides when normal traffic moves. Validate the timetable locally:
 // a packet can refer to a real trip, never choose a position, model or mesh.
 const local=v=>v.fly || v.stranded || v.down || v.pinT>0 || v.grinder || v.driverOut;
@@ -9,16 +7,18 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside){
   let previous=null, version, centre, range=0;
   function resolve(frame){
     const stats=lane.stats;
-    centre=CENTRES[frame.zone];
+    centre=frame.centre;
     seen.clear();range=0;
     for(const r of frame.rows){
       r.path=null;
       for(let p=heads.get(r.route);p;p=p.sibling){
-        if(!(p.gap>0) || p.kind<0 || p.kind>=4 || p.legs[0].e.dead)continue;
+        if(!(p.gap>0) || p.kind===-3 ||   // the knife-grinder has a clock of his own (arrotini.js)
+           p.legs[0].e.dead)continue;
         const k=(r.departureMs+p.phase)/p.gap;
         if(!Number.isSafeInteger(k))continue;
-        const clock=r.low+655360*Math.ceil((p.start-r.low)/655360);
-        if(clock>=p.end || clock>frame.at-r.departureMs+500)continue;
+        const clock=r.clock;
+        // Rounding to 10 ms may step over the end of a fragment.
+        if(clock<p.start-5 || clock>=p.end || clock>frame.at-r.departureMs+500)continue;
         const id=mix(Math.imul(p.id,0x9e3779b1)+(p.slots?k%p.slots:k));
         pose(G,p,clock,scratch);
         if(!inside(scratch,centre,166) || seen.has(id) || Math.abs(r.swerve)>6)continue;
@@ -28,7 +28,7 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside){
         const offset=v && v.path===p && v.departureMs===r.departureMs ?
           v.sampleTime-clock+Math.max(0,frame.at-previousTime)*r.rate : 0;
         r.offset=Math.abs(offset)*scratch.v<2500 ? offset : 0;
-        r.id=id;r.path=p;r.clock=clock;
+        r.id=id;r.path=p;
         // Both clients know the way past the parked cars. What is left of the owner's shift is what its driver added.
         r.dodge=r.swerve;
         if(beside){r.dodge-=beside(p,scratch,id);if(Math.abs(r.dodge)<.12)r.dodge=0;}
@@ -103,7 +103,7 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside){
     // A snapshot only rules out trips that already existed at its timestamp.
     // Between packets use the usual local gap and budget checks for starts
     // after that instant. The first snapshot covering the start takes over.
-    return lane.frame && range>0 && kind>=0 && kind<4 &&
+    return lane.frame && range>0 && kind!==undefined && kind!==-3 &&
       (departureMs===undefined || departureMs<=lane.frame.at) && inside(v,centre,range);
   }
   return {lane,follow,covers,local};

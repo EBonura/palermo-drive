@@ -5,7 +5,7 @@ use crate::proto::{HIT_LEN, K_V3, STATE_LEN_H, T_TRAFFIC};
 
 /// Client [10][pose len][complete type 3 or 8 frame][optional snapshot].
 /// Validate the envelope before parsing the pose via the ordinary path.
-/// The snapshot header is [zone][timestamp u32 LE][record count].
+/// The snapshot header is [3][timestamp u32 LE][record count][centre x, z i16 LE].
 pub(super) fn split(b: &[u8]) -> Option<(&[u8], &[u8])> {
     let &[10, len, ref bytes @ ..] = b else {
         return None;
@@ -16,7 +16,7 @@ pub(super) fn split(b: &[u8]) -> Option<(&[u8], &[u8])> {
     }
     if !payload.is_empty() {
         let n = *payload.get(5)? as usize;
-        if !matches!(payload[0], 1 | 2) || n > 64 || payload.len() != 6 + 10 * n {
+        if payload[0] != 3 || n > 64 || payload.len() != 10 + 11 * n {
             return None;
         }
     }
@@ -92,8 +92,8 @@ mod tests {
     };
 
     fn snapshot(n: u8) -> Vec<u8> {
-        let mut b = vec![2, 1, 2, 3, 4, n];
-        b.resize(6 + 10 * n as usize, 0xee);
+        let mut b = vec![3, 1, 2, 3, 4, n, 5, 6, 7, 8];
+        b.resize(10 + 11 * n as usize, 0xee);
         b
     }
     fn wrap(pose: &[u8], payload: &[u8]) -> Vec<u8> {
@@ -141,14 +141,14 @@ mod tests {
             pose.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0]);
         }
         let wire = wrap(&pose, &payload);
-        assert_eq!(wire.len(), 701);
+        assert_eq!(wire.len(), 769);
         let acts = woke.on_binary(sender, &wire, 2000);
         let expected = [&[96, 1, 2][..], &payload].concat();
         assert_eq!(traffic(&acts), vec![(near, expected.as_slice())]);
         assert!(acts.contains(&Action::Persist(sender)));
         assert!(woke.conn(sender).unwrap().street_ok);
         assert_eq!(woke.stats.frames_in, 1);
-        assert_eq!(woke.stats.bytes_in, 701);
+        assert_eq!(woke.stats.bytes_in, 769);
         assert_eq!(woke.frames_today("a"), 1);
         assert!(traffic(&woke.on_binary(sender, &wrap(&pose, &[]), 2050)).is_empty());
         assert_eq!(
@@ -168,8 +168,8 @@ mod tests {
             wrap(&[4, 1], &[]),
             wrap(&p, &[1; 5]),
             wrap(&p, &[0; 6]),
-            wrap(&p, &[3; 6]),
-            wrap(&p, &[1; 6]),
+            wrap(&p, &[3, 0, 0, 0, 0, 0]),
+            wrap(&p, &[1, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
             wrap(&wrap(&p, &[]), &[]),
             wrap(&[9, 2, 4, 1, 2, 4, 2], &[]),
         ] {
@@ -230,7 +230,7 @@ mod tests {
             let c = hub.conn(h).unwrap();
             assert!(c.set.contains(&sender));
             assert!(c.pos.unwrap().0 <= K_V3 as f32);
-            assert_eq!(b.len(), 649);
+            assert_eq!(b.len(), 717);
         }
     }
 }

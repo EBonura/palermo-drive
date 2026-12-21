@@ -19,7 +19,7 @@ export const MAX_NAME_BYTES = 64, MAX_NAME_RUNES = 16;
 export const ROSTER_MAX = 40, ROSTER_GRID = 50, MAX_ROSTER_FRAME = 4 + ROSTER_MAX * (6 + 3 + 64);   // the list of everybody online: positions in 50 m squares (relay-worker/src/proto.rs T_ROSTER)
 // The long form (owner, 1 Dec 2026): everybody, up to the relay's capacity of 300, behind a two byte count: [13][online u16][n u16] then the same entries. Never asked of a relay that did not send CAPS with CAP_ROSTER_LONG
 // (an older relay drops [6][1] as malformed), and the nearest-40 frame stays for it. The cap is a hard limit on what a frame may make us build, whatever its count says.
-export const ROSTER_LONG_MAX = 300, MAX_ROSTER_LONG_FRAME = 5 + ROSTER_LONG_MAX * (6 + 3 + 64), CAP_ROSTER_LONG = 1, CAP_PARTS = 2, CAP_STREET = 4, CAP_BUNDLE = 8, CAP_FLEET = 16, MAX_PARTS = 16, PART_CODE_LIMIT = 128;
+export const ROSTER_LONG_MAX = 300, MAX_ROSTER_LONG_FRAME = 5 + ROSTER_LONG_MAX * (6 + 3 + 64), CAP_ROSTER_LONG = 1, CAP_PARTS = 2, CAP_STREET = 4, CAP_BUNDLE = 8, CAP_FLEET = 64, MAX_PARTS = 16, PART_CODE_LIMIT = 128;
 export const MAX_DIRECT = 8;
 export const AWAY_K = 32767;   // a curvature no driving player sends (they are cut at 30000): the player is in a menu, parked where the state says. The relay passes it through, and a game from before reads a parked car
 const STATE_LEN = 18, MAX_LIFT = 1000, LIFT_MIN = 0.6;   // metres: the ceiling of src/player/vehicle-air.js is 700 above the sea

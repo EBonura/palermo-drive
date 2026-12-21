@@ -17,7 +17,7 @@ const step=(s,t)=>s.update(606,-195,departure+t,5,606,-195,true,5);
 const get=s=>s.active.values().next().value;
 function snapshot(s,ms){
   const t=departure+ms;
-  return decodeFleet(encodeFleet(1,t,s.active.values()),t);
+  return decodeFleet(encodeFleet({x:606,z:-195},t,s.active.values()),t);
 }
 test('a stopped departure wins over a rolling local copy on another fragment',()=>{
   const a=road(),b=road();

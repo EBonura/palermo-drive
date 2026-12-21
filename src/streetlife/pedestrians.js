@@ -4,7 +4,6 @@ import { stepAside, walkerWatched, waitAtCar } from './walker-space.js';
 import { yieldGuest } from './guest-space.js';
 import { sharedWalkDistance, yieldToTraffic } from './traffic-clearance.js';
 import { WALKER_KNOCK, liftWalker, carryWalker, tumbleAngle } from '../core/impact.js';
-import { zoneAt } from '../online/peer-fleet.js';
 import { streetNow } from '../online/street-clock.js';
 import { walkSpeed, runSpeed, streetId, passengerId, roll, PITCH, streetScanner, launchTicks, sampleWalk, walkPath, parkingExit, refreshWalk, nightRegular, rejoinWalk, onMinorRoad, pavementWalk } from './street-walks.js';
 import { walkerGrid } from './walker-grid.js';
@@ -1105,7 +1104,7 @@ export function createPedestrians(env) {
     }
     if(!path){
       // Choose by the permanent origin, never the observer or live cars.
-      const prefer=cl===1 && !passenger && !stop && !!zoneAt(x,z);
+      const prefer=cl===1 && !passenger && !stop;
       path=walkPath(id,x,z,walkCell,BM,speed,pause,true,prefer);
       if(prefer)path.preferPavement=true;
     }
