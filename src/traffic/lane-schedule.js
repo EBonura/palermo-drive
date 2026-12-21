@@ -1,6 +1,7 @@
 // Loaded road tiles contain fragments of the same global lane schedule.
 // Route and departure number identify an actor, never the local slot. The
 // camera only chooses which actors to materialise within the traffic budget.
+import { marinaBook, readDeparture } from './junction-state.js';
 import { streetCoord } from './player-space.js';
 import { sharedLaneOffset } from './vendor-lanes.js';
 
@@ -199,12 +200,17 @@ function releases(p,newest,lights=p.lights) {
 export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
   const heads=new Map(),away=new Map(),active=new Map(),paths=[],pool=[],list=[],scratch={};
   let loaded=false, stamp=-1, cx=NaN, cz=NaN, previous=0;
+  // Keep at most one incoming snapshot while the tile is loading.
+  // Apply only on a simulation step, before the first local admission.
+  const junction={book:null,tick:0,pending:null};
   function prepare(x,z){
+    junction.book=null;
     for(const p of paths)p.next=p.prev=p.sibling=null;
     loaded=false;paths.length=0;stamp=G.version;cx=x;cz=z;
     for(const tile of G.tiles.values()){
       if(!tile.done||tile.x0>x+260||tile.x0<x-760||tile.z0>z+260||tile.z0<z-760)continue;
       const routes=tile.lanes ||= lanesForTile(tile,tile.src?.data?.sharedLanes,G);
+      if(tile.x0===500 && tile.z0===-500)junction.book=tile.marinaBook??=marinaBook(routes,mix);
       if(routes.length)loaded=true;
       // Skip departures whose entire fragment is out of reach. Allow
       // 215 m visibility, 30 m per axis before refresh and 3 m lane offset.
@@ -280,6 +286,64 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       }
     }
     return false;
+  }
+
+  const deviations=new WeakMap();
+  function applySnapshot(now){
+    const a=junction.pending,book=junction.book;
+    if(!a)return;
+    const age=now-a.at;
+    if(age>1200 || !a.valid()){junction.pending=null;return;}
+    if(!book || age<0 || !entryGap)return;
+    junction.pending=null;
+    if(a.tag!==book.tag)return;
+    const rows=[];
+    for(const word of a.words){
+      const r=readDeparture(book,word,a.at,mix);
+      if(!r || rows.some(o=>o.id===r.id))return;
+      pose(G,r.p,r.t,scratch);
+      if(!((scratch.x-a.x)**2+(scratch.z-a.z)**2<=130**2))return;
+      rows.push(r);
+    }
+    // Arrival rank is the leader's front-to-back order. Re-run every
+    // physical clearance check. Never replace an impact or a stolen car.
+    for(let j=0;j<rows.length;j++){
+      const r=rows[j],v=active.get(r.id);
+      if(away.has(r.id))continue;
+      if(!v){
+        if(arrivals.size<12 && r.t+age*r.rate<r.p.end && paths.includes(r.p)){
+          arrivals.set(r.id,{...r,now:a.at,rank:j,valid:a.valid});
+          a.stats.junctionSeeds++;
+        }
+        continue;
+      }
+      if(v.path?.id!==r.p.id || Math.abs(v.departureMs-r.departureMs)>1 ||
+         (v.x-a.x)**2+(v.z-a.z)**2>145**2)continue;
+      // A single frame at zero speed may just be the first tick of a
+      // restart. Don't turn that into a multi-second stop or feed tiny
+      // quantisation errors back through otherwise identical queues.
+      const delta=r.t+age*r.rate-v.sampleTime;
+      if(Math.abs(delta)*v.freeSpeed<1250){
+        deviations.delete(v);
+        if(r.rate>0 && v.parkingHold)v.parkingHold.stopUntil=0;
+        continue;
+      }
+      // A car can briefly lag as a crossing clears. Require a second
+      // observation of the same departure from the same owner, on
+      // the same side of the target, before changing its motion.
+      const prior=deviations.get(v);
+      deviations.set(v,{at:a.at,id:r.id,owner:a.owner,delta});
+      if(!prior || prior.id!==r.id || prior.owner!==a.owner || prior.delta*delta<=0 ||
+         a.at-prior.at>11000 || Math.abs(delta)*v.freeSpeed<3000)continue;
+      if(alignQueue(v,r.t,r.rate,now,age,a)){
+        if(v.parkingHold?.stopUntil>now+350)v.parkingHold.stopUntil=now+350;
+        // Re-evaluate after one moving update interval. A low speed
+        // sampled during a restart goes stale much faster than a pose.
+        if(v.parkingHold?.until>now+800)v.parkingHold.until=now+800;
+        a.stats.junctionAligned++;
+      }
+    }
+    a.stats.junctionRx++;
   }
 
   // A parked sender can be silent for ten seconds. Bound a single hint
@@ -507,6 +571,8 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     const dt=Math.min(.1,Math.max(0,now-previous)/1000);previous=now;
     if(away.size)for(const id of away.keys())if(away.get(id)<=now)away.delete(id);
     if(waiting.size)for(const id of waiting.keys())if(now-waiting.get(id).seen>1500)waiting.delete(id);
+    junction.tick=Math.round(now*3/100);
+    if(junction.pending)applySnapshot(now);
     let used=0;
     for(const v of active.values()) {
       v.inLane=false;
@@ -518,7 +584,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     // inside both the local density budget and the existing collision grid.
     if(arrivals.size)for(const [id,a] of arrivals){
       const p=a.p,t=a.t+(now-a.now)*a.rate;
-      if(active.has(id) || away.has(id) || now-a.now>1200 || now<a.now ||
+      if((a.valid && !a.valid()) || active.has(id) || away.has(id) || now-a.now>1200 || now<a.now ||
          t>=p.end || p.legs[0].e.dead || !paths.includes(p)){
         arrivals.delete(id);
         continue;
@@ -527,7 +593,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       pose(G,p,t,c.pose);
       const r=(c.pose.x-focusX)**2+(c.pose.z-focusZ)**2;
       if(r>155**2){arrivals.delete(id);continue;}
-      c.id=id;c.held=false;c.p=p;c.t=t;c.priority=r;c.departureMs=a.departureMs;
+      c.id=id;c.held=false;c.p=p;c.t=t;c.priority=a.rank===undefined?r:a.rank-8;c.departureMs=a.departureMs;
       list[matches++]=c;
     }
     for(let i=0;i<count;i++){
@@ -623,7 +689,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
         if(a){
           v.departureMs=c.departureMs;
           const speed=pos.v*a.rate;
-          v.parkingHold={since:now,speed,sharedUntil:now+7000,stopUntil:stoppedUntil(a.rate,now)};
+          v.parkingHold={since:now,speed,sharedUntil:now+7000,stopUntil:a.valid && !a.rate ? now+350 : stoppedUntil(a.rate,now)};
           v.parkingGap=0;
           place(v,c.p,pos,c.t,speed,dt,now);
           used++;
@@ -714,5 +780,5 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     v.h=Math.atan2(scratch.dx-scratch.dz*slope,scratch.dz+scratch.dx*slope);
     return true;
   }
-  return {update,active,grinder,retire,alignDriver,alignQueue,seedQueue,rewind,taken(id,ms){retire(id,ms+60000);}};
+  return {update,active,junction,grinder,retire,alignDriver,alignQueue,seedQueue,rewind,taken(id,ms){retire(id,ms+60000);}};
 }

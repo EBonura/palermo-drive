@@ -195,8 +195,8 @@ try{
       const worst=drift.v.reduce((l,r)=>l.max>=r.max?l:r).worst;
       if(worst)console.log(JSON.stringify({site,split:queueSplit(a,b,worst.id)}));
       const queue=await both(()=>{
-        const {queueTx,queueRx,queueSeeds}=__p2p.streetStats;
-        return {queueTx,queueRx,queueSeeds};
+        const {queueTx,queueRx,queueSeeds,junctionTx,junctionRx,junctionChecks,junctionSeeds,junctionAligned}=__p2p.streetStats;
+        return {queueTx,queueRx,queueSeeds,junctionTx,junctionRx,junctionChecks,junctionSeeds,junctionAligned};
       });
       const hours=[a,b].map(rows=>[worldHour(rows[0]?.time),worldHour(rows.at(-1)?.time)]);
       console.log(JSON.stringify({site,street,drift,queue,hours,duration}));

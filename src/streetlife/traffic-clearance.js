@@ -2,6 +2,25 @@
 // frame, using the previous foot position so a clock-driven walk can't snap
 // straight back into traffic. No timers, random choices or network events.
 import { footBox } from '../player/foot-collisions.js';
+import { sampleWalk } from './street-walks.js';
+
+// Traffic runs before the next crowd update. A different render rate changes
+// how old a walker's pose is. For shared drivers only, align the braking
+// distance to the reaction tick without changing the physical strip test.
+// Cache on the route so other drivers see the same sample at no extra cost.
+export function sharedWalkDistance(path, stamp, x, z, fx, fz, along) {
+  if (!path || path.blocked || path.returnTo || path.escape || path.sideStep) return along;
+  const pose = path.crossingPose ??= {};
+  if (pose.stamp !== stamp) {
+    sampleWalk(path, stamp * .001, pose);
+    pose.stamp = stamp;
+  }
+  const dx = pose.x - x, dz = pose.z - z;
+  // A sidestep, a push or a stale clock can leave the route far from
+  // the person. Never project farther than the 30 cm braking margin.
+  if (!(dx*dx + dz*dz <= .3*.3)) return along;
+  return Math.max(0, along + dx*fx + dz*fz);
+}
 
 export function yieldToTraffic(point, oldX, oldZ, y, id, dt, vehicles, getY, canWalk, guest) {
   for (const v of vehicles) {

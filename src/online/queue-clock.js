@@ -1,3 +1,4 @@
+import {junctionWire, HEAD} from './junction-wire.js';
 import {streetNow} from './street-clock.js';
 // One full departure ID per spare timing slot. The rest is its route
 // clock in 10 ms ticks (mod 655360 ms) and current speed / free speed.
@@ -14,7 +15,7 @@ const speedByte=v=>Math.max(0,Math.min(250,Math.round(v.v/v.freeSpeed*200)));
 const order=(a,b)=>a.queueRank-b.queueRank || a.streetId-b.streetId;
 
 export function queueClock(traffic,car,stats){
-  const pending=[];
+  const pending=[],junction=junctionWire(traffic,car,stats);
   function append(data,offset,t){
     const lanes=traffic.streetVehicles;
     if(!lanes?.size)return offset;
@@ -42,6 +43,8 @@ export function queueClock(traffic,car,stats){
       pending.push(v);
     }
     pending.sort(order);
+    const end=junction.append(data,offset,pending);
+    if(end>offset){pending.length=0;return end;}
     for(let j=0;j<pending.length && offset<=24;j++){
       const v=pending[j];
       data.setUint8(offset,QUEUE);
@@ -90,14 +93,18 @@ export function queueClock(traffic,car,stats){
     return offset+8;
   }
   function sent(data,i,t){
+    if(data[i]===HEAD){junction.sent(t,record);return;}
     const id=data[i+1]+256*data[i+2]+65536*data[i+3]+16777216*data[i+4];
     const v=traffic.streetVehicles.get(id);
     if(data[i]===QUEUE_CHECK){
       if(v){v.queueCheck=t;v.queueProbeSince=undefined;}
       return;
     }
+    record(v,t,data[i+7]);
+  }
+  function record(v,t,rate){
     if(v){
-      v.queueSent=t; v.queueHeld=!!v.parkingHold; v.queueRolling=data[i+7]!==0;
+      v.queueSent=t; v.queueHeld=!!v.parkingHold; v.queueRolling=rate!==0;
       v.queueRequested=false;v.queuePendingAt=undefined;
       if(v.parkingHold)v.parkingHold.sharedUntil=streetNow()+7000;
     }
@@ -114,5 +121,5 @@ export function queueClock(traffic,car,stats){
     if(!eligible(v) || dist(v,p)>145**2)return;
     if(traffic.alignQueue?.(v,data.getUint16(i+5,true)*10,rate/200,now,age,p))stats.queueRx++;
   }
-  return {append,probe,sent,receive};
+  return {append,probe,sent,receive,junction};
 }

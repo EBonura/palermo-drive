@@ -18,7 +18,7 @@ export function busPassWindow(obstacles, distance, length) {
 // Use the existing crowd hash. Start at the front bumper (especially for
 // buses), never behind the driver. Clear lanes only need a probe at 7.5 Hz.
 // Recheck occupied lanes every step so a walker clearing the lane releases it.
-export function crossingGap(v, e, peds, fx, fz, step) {
+export function crossingGap(v, e, peds, fx, fz, step, stamp) {
   // Local drivers stagger their scans. The shared lane scheduler already
   // samples reactions at 10 Hz, so it supplies no physics step number.
   const local = step !== undefined;
@@ -26,7 +26,7 @@ export function crossingGap(v, e, peds, fx, fz, step) {
   if (local && !v.walkHold && ((step + v.id) & 3)) return Infinity;
   const nose = v.ty.L * 0.5;
   const reach = Math.min(20, 4 + v.v * 0.65 + v.v * v.v / 10);
-  const distance = peds.walkerAhead(v.x + nose * fx, v.z + nose * fz, fx, fz, reach, v.ty.W * 0.5, v);
+  const distance = peds.walkerAhead(v.x + nose * fx, v.z + nose * fz, fx, fz, reach, v.ty.W * 0.5, v, stamp);
   v.walkHold = distance < reach;
   return v.walkHold ? distance - 0.3 : Infinity;
 }

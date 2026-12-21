@@ -1,7 +1,7 @@
 import { createWalkerBorders } from './walker-borders.js';
 import { stepAside, walkerWatched } from './walker-space.js';
 import { yieldGuest } from './guest-space.js';
-import { yieldToTraffic } from './traffic-clearance.js';
+import { sharedWalkDistance, yieldToTraffic } from './traffic-clearance.js';
 import { WALKER_KNOCK, liftWalker, carryWalker, tumbleAngle } from '../core/impact.js';
 import { streetNow } from '../online/street-clock.js';
 import { walkSpeed, runSpeed, streetId, passengerId, roll, PITCH, streetScanner, launchTicks, sampleWalk, walkPath, parkingExit, refreshWalk, nightRegular, rejoinWalk } from './street-walks.js';
@@ -2666,7 +2666,8 @@ export function createPedestrians(env) {
   }
   // Whoever is in the strip ahead of a rider on the pavement (src/traffic/traffic.js), or on a pedestrian street: the distance along (fx, fz) to the nearest person (1e9 when the strip is clear).
   // Looks in the spatial hash of this frame only, a few buckets, so it costs nothing to the people themselves.
-  function walkerAhead(x, z, fx, fz, len, half, vehicle) {
+  function walkerAhead(x, z, fx, fz, len, half, vehicle, stamp) {
+    const shared = sharing && stamp !== undefined;
     const hw = half + 0.3, ex = x + fx * len, ez = z + fz * len;
     const i0 = Math.floor((Math.min(x, ex) - hw) / 1.5), i1 = Math.floor((Math.max(x, ex) + hw) / 1.5), j0 = Math.floor((Math.min(z, ez) - hw) / 1.5), j1 = Math.floor((Math.max(z, ez) + hw) / 1.5);
     let best = 1e9, level;
@@ -2681,8 +2682,11 @@ export function createPedestrians(env) {
       for (let j = hHead[hkey(ix, iz)]; j >= 0; j = hNext[j]) {
         if (j >= N.n || ST[j] >= FLY) continue;
         const dx = X[j] - x, dz = Z[j] - z, al = dx * fx + dz * fz;
-        if (al > 0 && al < best && al < len && Math.abs(dx * fz - dz * fx) < hw &&
-          (!vehicle || Math.abs(Y[j]-(level ??= env.traffic.vehicleY(vehicle)))<2)) best = al;
+        if (!(al > 0 && al < len && Math.abs(dx * fz - dz * fx) < hw)) continue;
+        const distance = shared && ST[j]<=WAIT && !RX[j] && !ACT[j] && !MIR[j]
+          ? sharedWalkDistance(streetPaths[j],stamp,X[j],Z[j],fx,fz,al) : al;
+        if (distance < best && (!vehicle || Math.abs(Y[j]-(level ??= env.traffic.vehicleY(vehicle)))<2))
+          best = distance;
       }
     }
     return best;

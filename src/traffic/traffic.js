@@ -601,7 +601,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         // Shared departures bypass local driver control. Use their existing
         // 10 Hz queue check and stopping envelope for walkers as well.
         if ((v.x-focus.x)**2+(v.z-focus.z)**2 < 40**2) {
-          const clear=crossingGap(v,e,peds,Math.sin(v.h),Math.cos(v.h));
+          const clear=crossingGap(v,e,peds,Math.sin(v.h),Math.cos(v.h),undefined,now);
           queue=Math.min(queue,Math.max(0,clear-.35));
         }
         v.parkingGap=Math.min(queue,v.parkingGap);
@@ -2232,7 +2232,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const ty = TYPES[model === 'carrozzaTour' ? 'carrozza' : model];
       return { model, length: ty?.L, width: ty?.W, line: (model === 'bus' || model === 'busOld') ? ROWS[0] : undefined, geometry: MODELS[model], material: MAT, extras };
     },
-    streetVehicles: lanes.active, alignQueue:lanes.alignQueue, seedQueue:lanes.seedQueue, alignDriver: lanes.alignDriver,
+    streetVehicles: lanes.active, junction:lanes.junction, alignQueue:lanes.alignQueue, seedQueue:lanes.seedQueue, alignDriver: lanes.alignDriver,
     restoreWreck(id,x,z,ttl,sx,sz){
       const v=lanes.active.get(id);
       if(!sharing||!v||v.dead||v.down||v.grinder||

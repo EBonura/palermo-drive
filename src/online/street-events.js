@@ -1,3 +1,4 @@
+import {HEAD,PART} from './junction-wire.js';
 import {queueClock, needsQueueClock, QUEUE, QUEUE_CHECK} from './queue-clock.js';
 import {shareBreaks,replayBreak} from '../walls/street-impact.js';
 import { oneWayMs, streetNow, shareRail } from './street-clock.js';
@@ -19,7 +20,7 @@ const actor = (kind,id) => id+(kind===WALKER?1:kind>=VAN?2:0)*4294967296;
 export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn,handle=()=>0,now=()=>performance.now()}) {
   let enabled=false, announce=false, applying=false, last=0, tokens=5, advanced=-Infinity;
   const queue=[], packet=new Uint8Array(32), view=new DataView(packet.buffer);
-  const stats={driverTx:0,driverRx:0,queued:0, sent:0, batches:0, advanced:0, expired:0, limited:0, applied:0, ignored:0, timingTx:0, timingRx:0, lagChecks:0, lagMismatch:0, lagErrorMs:0, lagSevere:0, wreckRepairs:0, walkerRepairs:0, propTx:0, propRx:0, hornTx:0, hornRx:0,queueTx:0,queueRx:0,queueSeeds:0};
+  const stats={driverTx:0,driverRx:0,queued:0, sent:0, batches:0, advanced:0, expired:0, limited:0, applied:0, ignored:0, timingTx:0, timingRx:0, lagChecks:0, lagMismatch:0, lagErrorMs:0, lagSevere:0, wreckRepairs:0, walkerRepairs:0, propTx:0, propRx:0, hornTx:0, hornRx:0,queueTx:0,queueRx:0,queueSeeds:0,junctionTx:0,junctionRx:0,junctionSeeds:0,junctionChecks:0,junctionAligned:0};
   const clocks=queueClock(traffic,car,stats);
   function distance(t) {
     let best=Infinity;
@@ -354,6 +355,15 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
       for(let i=0;i<b.length;i+=8) {
         const k=b[i]&15, id=data.getUint32(i+1,true), key=actor(k,id);
         if(k===TIMING) {
+          if(b[i]===HEAD){
+            // A tile may finish after receipt. Recheck the owner at the
+            // actual simulation tick, including departure and handover.
+            clocks.junction.receive(data,i,p,streetNow(),()=>enabled && active() &&
+              p.handle && p.handle!==handle() && others.get(p.handle)===p &&
+              p.handle===leader(now()));
+            continue;
+          }
+          if(b[i]===PART)continue;
           if(b[i]===QUEUE_CHECK){
             if(p.handle && others.get(p.handle)===p && !p.away && range2(p,car)<=55**2 && leader(t)===handle()){
               const v=traffic?.streetVehicles?.get(id);
@@ -455,6 +465,7 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
       shareBreaks(enabled?reportBreak:null);
       props?.registerStreetSlap?.(enabled?reportSlap:null);
       props?.registerStreetImpact?.(enabled?reportFurniture:null);
+      clocks.junction.reset();
       details.length=queue.length=fallen.length=moved.length=0;
       snapshotAt=Infinity; lastPulse=lastHorn=advanced=-Infinity; tokens=5; nextCorrection=0; repairDue=false;
     },
@@ -481,7 +492,7 @@ export function streetEvents({traffic,pedestrians,props,others,car,active,onHorn
       let actors=0, sentDetails=0;
       for(let i=0;i<b.length;i+=8){
         if((b[i]&15)!==TIMING){actors++;continue;}
-        if(b[i]===QUEUE || b[i]===QUEUE_CHECK){
+        if(b[i]===HEAD || b[i]===QUEUE || b[i]===QUEUE_CHECK){
           clocks.sent(b,i,t);
           if(b[i]===QUEUE_CHECK && count===1)nextProbe=t+4000;
         }

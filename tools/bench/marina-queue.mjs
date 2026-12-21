@@ -10,8 +10,14 @@ const pp=createRequire(new URL('../build/package.json',import.meta.url))('puppet
 // Only traffic time is stepped. Walkers and streaming use the real browser.
 // No sockets, outgoing game events, or changes to files in the build.
 // node tools/bench/marina-queue.mjs dist-stg [30] [24] [--same-start]
+// --exchange=parked|moving exchanges the built street-event suffix, never a
+// state snapshot. Both cars stay put to isolate the pose send budget.
+// --exchange=control uses the same barriers and drops all event data.
 // The control run shares a start tick. Always report the staggered result too.
-const [root,fps='30',fps2=fps]=process.argv.slice(2);
+const args=process.argv.slice(2);
+const [root,fps='30',fps2=fps]=args.filter(x=>!x.startsWith('--'));
+const exchange=args.find(x=>x.startsWith('--exchange='))?.slice(11);
+assert.ok(exchange===undefined || ['control','parked','moving'].includes(exchange),'Use --exchange=control|parked|moving');
 assert.ok(root,'Pass a local built game directory');
 for(const rate of [fps,fps2])assert.ok(Number(rate)>=10&&Number(rate)<=60);
 const js=fs.readdirSync(root+'/js').find(x=>/^app\..+\.js$/.test(x));
@@ -20,6 +26,29 @@ function patch(p,r){const a=app.replace(p,r);assert.notEqual(a===app,true,String
 patch(/streetPeers:\(\)=>\([^,]*?\.streetPeers\(\)\)\?\?\[\]/,'streetPeers:()=>window.rp.peers');
 patch(/sharedHour:\(\)=>[^,]*?\.hour:null/,'sharedHour:()=>window.rp.t%720000/30000');
 patch(/function (\w+)\(\)\{return \w+\.ready\?\w+\.read\(performance\.now\(\)\):Number\.isFinite\(\w+\)\?\w+\+performance\.now\(\):Date\.now\(\)\+\w+\}/,'function $1(){return window.rp.t}');
+// p2p=off skips the lazy online module. Expose only the compiled event
+// factory and initialise its dependencies on demand in the intercepted copy.
+if(exchange && exchange!=='control'){
+ const factory=/function ([\w$]+)\(\{traffic:[\w$]+,pedestrians:[\w$]+,props:[\w$]+,others:[\w$]+,car:[\w$]+,active:[\w$]+,onHorn:/.exec(app);
+ assert.ok(factory,'Cannot find built streetEvents');
+ const init=/\}var [\w$,]+,([\w$]+)=[\w$]+\(\(\)=>\{/.exec(app.slice(factory.index));
+ assert.ok(init,'Cannot find built streetEvents module initializer');
+ patch(factory[0],()=>`window.rp.createEvents=opts=>(${init[1]}(),${factory[1]}(opts));`+factory[0]);
+}
+// A barrier for each 100 ms simulation interval prevents the faster browser
+// from getting ahead. Only serialised bytes (or null for no pose) cross it.
+const rounds=new Map();
+function swap(i,round,packet){
+ if(packet!==null)assert.ok(packet.length<=32&&packet.length%8===0,'Invalid street suffix');
+ return new Promise(resolve=>{
+   const waiting=rounds.get(round);
+   if(!waiting){rounds.set(round,{i,packet,resolve});return;}
+   assert.notEqual(i,waiting.i);
+   rounds.delete(round);
+   waiting.resolve(packet);
+   resolve(waiting.packet);
+ });
+}
 const initial=[1797848639127.4502, 1797848639871.8];
 if(process.argv.includes('--same-start'))initial[1]=initial[0];
 const start=1797848646777.85;
@@ -35,16 +64,50 @@ async function client(i){
  page.on('request',req=>{
    const u=new URL(req.url());
    if(u.origin!==origin&&!['data:','blob:'].includes(u.protocol))return void req.abort();
+   if(exchange && u.origin===origin && u.pathname==='/__local_pair'){
+    const [round,packet]=JSON.parse(req.postData());
+    return void swap(i,round,packet).then(reply=>req.respond({status:200,contentType:'application/json',body:JSON.stringify(reply)}));
+   }
    if(u.pathname==='/js/'+js)return void req.respond({status:200,contentType:'application/javascript',body:app});
    void req.continue();
  });
  const th=-1.929,at=j=>[606+j*5*Math.cos(th),-195-j*5*Math.sin(th),th];
- await page.evaluateOnNewDocument(([t,start,end,step,peer])=>{
+ await page.evaluateOnNewDocument(([t,start,end,step,peer,mode,join,i])=>{
   const rp=window.rp={t,peers:[{x:peer[0],z:peer[1],th:peer[2],h:0,vehicle:"lapa",shown:true,away:false}],trace:[]};
   Date.now=()=>Math.floor(rp.t);
   window.WebSocket=class{constructor(){throw Error('Socket prohibited')}};
   Object.defineProperty(navigator,'doNotTrack',{get:()=> '1'});
   localStorage.setItem('palermoDrive.onboard.v1','1');
+  let wire,round=0,lastPose=-Infinity,checkRepairAt=0;
+  function send(g,ms){
+   const p=rp.peers[0];
+   if(!wire){
+    // Both have opted in before the first shared pose. Keep the actual
+    // peer object in the map for authority and sender identity checks.
+    Object.assign(p,{handle:2-i,lastRx:ms,parked:mode==='parked'});
+    wire=rp.createEvents({traffic:g.traffic,car:g.car,active:()=>true,
+     handle:()=>i+1,others:new Map([[p.handle,p]]),now:()=>rp.t-join});
+    wire.enable(true);
+    wire.sent(wire.pack(ms),ms,false);
+    wire.observe(p,ms);
+    rp.network={bytes:0,poses:0,early:0,batches:0,received:0,stats:wire.stats};
+   }
+   const age=ms-lastPose, early=mode==='parked'&&age<10000;
+   if(early && !wire.due(ms)){
+    if(age<4000 || ms<checkRepairAt)return null;
+    checkRepairAt=ms+4000;
+   }
+   const data=wire.pack(ms,early);
+   if(early&&!data?.length)return null;
+   lastPose=ms;
+   wire.sent(data,ms,early);
+   rp.network.poses++;
+   if(early)rp.network.early++;
+   if(!data?.length)return [];
+   rp.network.batches++;
+   rp.network.bytes+=data.length;
+   return Array.from(data);
+  }
   const loop=()=>{
    const g=window.game;
    // Only instrument this isolated browser. Include frames with no shared
@@ -70,6 +133,25 @@ async function client(i){
       }
       v[c.streetId]=[c.x,c.z,c.name,c.path?.id,Math.round(c.sampleTime),!!c.parkingHold];
      }
+     if(mode && rp.t>=join+round*100 && join+round*100<end){
+      const ms=round*100;
+      // This opt-in test blocks both isolated renderers only at the
+      // rendezvous. Async callbacks would let scenery and pedestrians
+      // advance while traffic is frozen, creating artificial drift.
+      const req=new XMLHttpRequest();
+      req.open('POST','/__local_pair',false);
+      req.send(JSON.stringify([round++,mode==='control'?null:send(g,ms)]));
+      const incoming=JSON.parse(req.responseText);
+      if(incoming!==null){
+       const p=rp.peers[0];
+       p.lastRx=ms;
+       wire.observe(p,ms);
+       if(incoming.length){
+        if(!wire.receive(p,Uint8Array.from(incoming),ms))throw Error('Peer rejected street frame');
+        rp.network.received+=incoming.length;
+       }
+      }
+     }
      rp.trace.push({time:rp.t,v});
      if(rp.t>=end){rp.done=true;return;}
      rp.t=t+step*rp.trace.length;
@@ -78,16 +160,16 @@ async function client(i){
    requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
- },[initial[i],start,end,1000/Number(i?fps2:fps),at(1-i)]);
+ },[initial[i],start,end,1000/Number(i?fps2:fps),at(1-i),exchange,initial[1],i]);
  await page.goto(origin+'/?play&debug&streets=on&p2p=off&cloud=off&help=0&at='+at(i).join(','),{waitUntil:'domcontentloaded'});
  try{await page.waitForFunction(()=>window.rp.done,{timeout:70000,polling:500});}
  catch(e){console.error(errors.slice(-2),await page.evaluate(()=>[rp.t,rp.trace.length,!!window.game?.traffic,window.game?.car?.x,window.__props?.jobs?.size]));throw e;}
- const {trace,cost,invalid}=await page.evaluate(()=>({trace:rp.trace,cost:rp.cost,invalid:rp.invalid}));
+ const {trace,cost,invalid,network}=await page.evaluate(()=>({trace:rp.trace,cost:rp.cost,invalid:rp.invalid,network:rp.network}));
  await ctx.close();
  assert.equal(invalid,undefined,JSON.stringify(invalid));
  assert.ok(cost?.length,'No measured traffic updates');
  cost.sort((a,b)=>a-b);
- return {trace,timing:{frames:cost.length,meanMs:cost.reduce((a,b)=>a+b,0)/cost.length,p95Ms:cost[Math.floor(.95*cost.length)]}};
+ return {trace,network,timing:{frames:cost.length,meanMs:cost.reduce((a,b)=>a+b,0)/cost.length,p95Ms:cost[Math.floor(.95*cost.length)]}};
 }
 function compare(a,b){
  const errors=[];
@@ -114,9 +196,18 @@ function compare(a,b){
 try{
  const traces=await Promise.all([client(0),client(1)]);
  assert.deepEqual(errors,[]);
+ if(exchange){
+  assert.equal(rounds.size,0,'Unpaired swap');
+  if(exchange!=='control')for(let i=0;i<2;i++){
+   const sent=traces[i].network;
+   assert.ok(sent.poses>0 && sent.bytes<=sent.poses*32);
+   assert.equal(sent.bytes,traces[1-i].network.received);
+   console.log(JSON.stringify({exchange,handle:i+1,...sent}));
+  }
+ }
  const [a,b]=traces.map(({trace})=>trace.filter(r=>r.time>=start));
  const results=[compare(a,b),compare(b,a)];
- console.log(JSON.stringify({fps,fps2,startSkewMs:initial[1]-initial[0],results,timing:traces.map(t=>t.timing)}));
+ console.log(JSON.stringify({fps,fps2,exchange,startSkewMs:initial[1]-initial[0],results,timing:traces.map(t=>t.timing)}));
  // An opt-in diagnostic only. Keep the same positional thresholds as live QA.
  if(results.some(r=>r.missing>r.paired/3||r.p95>3||r.worst.gap>=8))process.exitCode=1;
 }finally{await browser.close();server.server.close();}
