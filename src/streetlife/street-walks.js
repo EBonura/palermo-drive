@@ -37,10 +37,11 @@ function clearLeg(x,z,sx,sz,limit,cell,ox,oz,block){
 
 // Probe static pavement only on creation. Stay inside this mask block:
 // neighbouring mask availability must never influence the chosen path.
-export function walkPath(id,x,z,cell,block,speed,pause,grid=true) {
+export function walkPath(id,x,z,cell,block,speed,pause,grid=true,preferPavement=false) {
   const ox=Math.floor(x/block)*block, oz=Math.floor(z/block)*block;
   let h=roll(id,3)*Math.PI*2, dx=0, dz=0, best=0;
   const length=6+roll(id,4)*11, limit=Math.floor(length/.33)*.33;
+  let fallback=0,fx,fz;
   for(let j=0;j<8;j++){
     const a=h+j*Math.PI/4, sx=Math.sin(a), sz=Math.cos(a);
     // Bathers use a continuous coastline test instead of a pavement grid.
@@ -50,9 +51,17 @@ export function walkPath(id,x,z,cell,block,speed,pause,grid=true) {
       if(px<ox||px>=ox+block||pz<oz||pz>=oz+block||!cell(px,pz)) break;
       d=r;
     }
+    // A walk repeats in both directions. Cross a road to reach pavement,
+    // but avoid turning around in a queue. Keep the original longest leg
+    // if every pavement option is too short to walk.
+    if(preferPavement && d>best && (d<2.5 || cell(x+sx*d,z+sz*d)!==1)){
+      if(d>fallback){fallback=d;fx=sx;fz=sz;}
+      continue;
+    }
     if(d>best){dx=sx;dz=sz;best=d;}
     if(best>=length-.34)break;
   }
+  if(!best && fallback){dx=fx;dz=fz;best=fallback;}
   const travel=best/speed, period=2*travel+pause;
   return {x,z,dx,dz,h:best?Math.atan2(dx,dz):h,travel,period,speed,phase:roll(id,5)*period};
 }
@@ -150,7 +159,7 @@ export function nightRegular(chance,day,night){
 // then retrace the old leg on foot instead of jumping to the new sample.
 export function refreshWalk(id,path,cell,block){
   if(!cell(path.x,path.z))return false;
-  const next=walkPath(id,path.x,path.z,cell,block,path.speed,path.pause);
+  const next=walkPath(id,path.x,path.z,cell,block,path.speed,path.pause,true,path.preferPavement);
   if(next.travel<.9 || (next.dx===path.dx && next.dz===path.dz && next.travel===path.travel))return false;
   Object.assign(path,next);
   path.returnTo={x:path.x,z:path.z};

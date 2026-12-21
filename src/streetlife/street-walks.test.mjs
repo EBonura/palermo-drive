@@ -135,3 +135,22 @@ test('pavement admission refuses a tiny island and does not probe across a strea
   };
   assert.equal(pavementWalk(100,.6,.6,clear,62.5,1,0),null);
 });
+
+test('Francia zebra crossing reaches a pavement before reversing, including after a parking refresh',()=>{
+  const id=2058385705, x=-3399.1323, z=-4375.99;
+  const mask=(a,b)=>a>x+2 ? (a>x+7?2:3) : 1;
+  const plan=cell=>walkPath(id,x,z,cell,62.5,1,3,true,true);
+  const path=plan(mask);
+  assert.ok(path.travel>=2.5);
+  assert.equal(mask(x+path.dx*path.travel,z+path.dz*path.travel),1);
+  // A complete crossing stays legal and can win over a shorter walk.
+  const both=a=>a>x+2&&a<x+7?3:1;
+  const through=plan(both);
+  assert.ok(through.dx*through.travel>7);
+  through.preferPavement=true;through.pause=3;
+  assert.ok(refreshWalk(id,through,mask,62.5));
+  assert.equal(through.dx,path.dx);
+  // An isolated origin still keeps its walker.
+  const island=(a,b)=>Math.hypot(a-x,b-z)<1?1:2;
+  assert.equal(plan(island).travel,walkPath(id,x,z,island,62.5,1,3).travel);
+});
