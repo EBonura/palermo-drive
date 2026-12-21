@@ -269,7 +269,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
         if(mix(Math.imul(p.id,0x9e3779b1)+(p.slots?j%p.slots:j))!==id)continue;
         pose(G,p,t,scratch);
         if(!((scratch.x-peer.x)**2+(scratch.z-peer.z)**2<=125**2))return false;
-        arrivals.set(id,{p,t,rate,now});
+        arrivals.set(id,{p,t,rate,now,departureMs:j*p.gap-p.phase});
         return true;
       }
     }
@@ -310,6 +310,8 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     if(sample<p.start || sample>=p.end)return false;
     pose(G,p,sample,scratch);
     if(!((scratch.x-peer.x)**2+(scratch.z-peer.z)**2<=130**2))return false;
+    scratch.path=p;scratch.sampleTime=sample;
+    scratch.departureMs=epoch(p,v.sampleTime,sample,v.departureMs);
     // Re-admit only out of sight at both ends and after testing the
     // actual berth. Never blink a visible car across another driver.
     if(Math.abs(delta)*v.freeSpeed>1800 && visible && !visible(v) && !visible(scratch) &&
@@ -317,6 +319,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       v.swerve=scratch.berth||0;v.steerSlope=0;
       v.parkingGap=0;v.lag=0;
       v.parkingHold={since:now,speed:rate*scratch.v,sharedUntil:now+7000,stopUntil:stoppedUntil(rate,now)};
+      v.departureMs=scratch.departureMs;
       place(v,p,scratch,sample,v.parkingHold.speed,0,now);
       return true;
     }
@@ -409,6 +412,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     // accumulated delay when the leader finally moves on.
     if (t>=p.end && p.next && !p.next.legs[0].e.dead) {
       if(state.until>now)state.anchor+=p.next.start-p.end;
+      if(p.next.start<p.end)v.departureMs+=p.slots*p.gap;
       t=p.next.start+t-p.end;
       p=p.next;
     }
@@ -427,14 +431,23 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
   // earlier positions on its own route before creating a body. If the
   // first loaded edge is full, retry at the same point, not through it.
   const waiting=new Map(),entry={};
+  // A junction needs the timetable epoch rather than time since first
+  // appearance. A continuous fragment seam keeps it. Crossing the end
+  // of a repeating route in either direction changes it by one lap.
+  function epoch(p,from,to,departureMs){
+    if(!p.slots)return departureMs;
+    const lap=p.slots*p.gap;
+    return departureMs+Math.round((from-to)/lap)*lap;
+  }
   function admit(c,now){
     const wait=waiting.size && waiting.get(c.id);
     if(wait && wait.next>now)return false;
-    let p=c.p,t=c.t,pos=c.pose;
+    let p=c.p,t=c.t,pos=c.pose,departureMs=c.departureMs;
     if(wait && !wait.path.legs[0].e.dead && wait.path.id===p.id){
-      p=wait.path;t=wait.t;pos=scratch;pose(G,p,t,pos);
+      p=wait.path;t=wait.t;departureMs=wait.departureMs;pos=scratch;pose(G,p,t,pos);
     }
     for(let i=0;i<8;i++){
+      pos.path=p;pos.sampleTime=t;pos.departureMs=departureMs;
       const back=entryGap(c.id,p.kind,pos);
       // Pending scenery is not a physical queue. Retry the live clock
       // when the tile is ready without retaining a stale arrival.
@@ -448,13 +461,14 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       const earlier=t-1000*(back+.3)/pos.v;
       if(earlier<p.start){
         if(!p.prev || p.prev.legs.at(-1).e.dead)break;
+        if(p.prev.end>p.start)departureMs-=p.slots*p.gap;
         t=p.prev.end-(p.start-earlier);p=p.prev;
         if(t<p.start)break;
       }else t=earlier;
       pos=scratch;pose(G,p,t,pos);
     }
     if(wait){wait.next=now+240;wait.seen=now;}
-    else waiting.set(c.id,{path:c.p,t:c.t,next:now+240,seen:now});
+    else waiting.set(c.id,{path:c.p,t:c.t,departureMs:c.departureMs,next:now+240,seen:now});
     return false;
   }
 
@@ -486,7 +500,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       pose(G,p,t,c.pose);
       const r=(c.pose.x-focusX)**2+(c.pose.z-focusZ)**2;
       if(r>155**2){arrivals.delete(id);continue;}
-      c.id=id;c.held=false;c.p=p;c.t=t;c.priority=r;
+      c.id=id;c.held=false;c.p=p;c.t=t;c.priority=r;c.departureMs=a.departureMs;
       list[matches++]=c;
     }
     for(let i=0;i<count;i++){
@@ -514,7 +528,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
         if((pos.x-x)**2+(pos.z-z)**2>215*215)continue;
         const id=mix(Math.imul(p.id,0x9e3779b1)+(p.slots?k%p.slots:k));
         if((away.size && away.has(id)) || (arrivals.size && arrivals.has(id)))continue;
-        c.id=id;c.held=held;c.p=p;c.t=t;c.priority=p.kind<0?0:(pos.x-focusX)**2+(pos.z-focusZ)**2;
+        c.id=id;c.held=held;c.p=p;c.t=t;c.departureMs=k*p.gap-p.phase;c.priority=p.kind<0?0:(pos.x-focusX)**2+(pos.z-focusZ)**2;
         list[matches++]=c;
       }
     }
@@ -569,6 +583,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       if(!v||v.dead){
         const a=arrivals.size && arrivals.get(c.id);
         if(a){
+          pos.path=c.p;pos.sampleTime=c.t;pos.departureMs=c.departureMs;
           if(entryGap(c.id,c.p.kind,pos)>0)continue;
           waiting.delete(c.id);
           arrivals.delete(c.id);
@@ -579,6 +594,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
         if(entryGap && pos.berth)v.swerve=pos.berth;
         active.set(c.id,v);
         if(a){
+          v.departureMs=c.departureMs;
           const speed=pos.v*a.rate;
           v.parkingHold={since:now,speed,sharedUntil:now+7000,stopUntil:stoppedUntil(a.rate,now)};
           v.parkingGap=0;
@@ -587,6 +603,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
           continue;
         }
         if(entryGap && entry.delayed){
+          v.departureMs=pos.departureMs;
           // Start from rest and let normal braking govern the departure.
           v.parkingHold={since:now,speed:0};
           v.parkingGap=0;
@@ -596,6 +613,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
         }
       }
       used++;
+      v.departureMs=c.departureMs;
       place(v,c.p,pos,c.t-(v.lag||0),c.held?0:pos.v,dt,now);
     }
     if(react)react(active,now,dt);
@@ -661,6 +679,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     if(scratch.dwell || (v.x-x)**2+(v.z-z)**2>(metres+1)**2)return false;
     v.parkingHold??={since:previous,speed:0};
     v.parkingHold.speed=v.parkingGap=v.v=0;
+    v.departureMs=epoch(p,v.sampleTime,t,v.departureMs);
     v.path=p;v.freeSpeed=scratch.v;v.sampleTime=t;v.t=scratch.t;v.route[0]=scratch.e;
     v.laneX=scratch.x;v.laneZ=scratch.z;v.laneDx=scratch.dx;v.laneDz=scratch.dz;
     v.x=x;v.z=z;

@@ -189,6 +189,7 @@ function signalRoad() {
     s.update(200,0,ms-phase,60);
     return Array.from({length:6},(_,i)=>{
       const v=s.active.get(mix(Math.imul(id,0x9e3779b1)+i));
+      assert.equal(v.departureMs,i*gap-phase);
       return [v.x,v.v];
     });
   };
@@ -378,4 +379,38 @@ test('a brief loss of fleet slots never re-admits a car across a shared junction
   assert.equal(s.active.size,4,'respect the fleet ceiling');
   s.update(0,0,departure+80,2,-100,0,true,12);
   assert.equal(s.active.size,2,'release distant incumbents');
+});
+
+
+test('shared departures keep their timetable epoch through a setback and a late queue seed',()=>{
+  const seen=[];
+  const s=schedule(false,0,[],null,(id,k,pos)=>{
+    seen.push([pos.path.id,pos.departureMs,pos.sampleTime]);
+    return pos.x>100?2:0;
+  });
+  s.update(50,0,departure+10100,5);
+  const [v]=s.active.values();
+  assert.deepEqual(seen,[[7,departure,10100],[7,departure,9870]]);
+  assert.equal(v.departureMs,departure);
+  const late=schedule(true,0,[],null,()=>0);
+  late.update(100,0,departure+12000,0);
+  assert.ok(late.seedQueue(v.streetId,9870,0,departure+12000,0,{x:100,z:0}));
+  late.update(100,0,departure+12020,5);
+  assert.equal(late.active.get(v.streetId).departureMs,departure);
+});
+
+test('an occupied vehicle tracks the correct timetable lap through a loop seam',()=>{
+  const g={NX:[0,10],NZ:[0,0],version:1,tiles:new Map([[0,{done:true,x0:0,z0:0,
+    edges:[{a:0,b:1,len:10,w:5,dx:1,dz:0},{a:1,b:0,len:10,w:5,dx:-1,dz:0}],
+    src:{data:{sharedLanes:[-7,0,20000,1,0,0,1000,1,1000]}}}]])};
+  const s=laneSchedule(g,(id,kind,e)=>({id,route:[e],age:0}));
+  s.update(0,0,departure+19990,5);
+  const [v]=s.active.values();
+  v.parkingHold={since:departure+19990,speed:1};
+  v.parkingGap=Infinity;
+  s.update(0,0,departure+20010,5);
+  assert.equal(v.departureMs,departure+20000);
+  assert.ok(v.sampleTime<100);
+  assert.ok(s.rewind(v,.03));
+  assert.equal(v.departureMs,departure);
 });
