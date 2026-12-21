@@ -471,7 +471,7 @@ export function createRaces(X) {
     S.place = finished ? ahead + 1 : S.rivals.length + 1;
     S.prize = finished ? (S.def.prize[S.place - 1] || 0) * PAY_X : 0;
     if (S.prize > 0) vehicle.garage.credit(S.prize);
-    X.addRaceResult(S.def.id, finished && S.place === 1);
+    X.addRaceResult(S.def.id, finished ? S.place : 0);
     S.hudO = { frac: null, target: null, label: T(S.def.name, S.def.en), title: finished ? T(S.place + '° posto!', 'Place ' + S.place + '!') : T('Tempo scaduto', 'Time is up'), sub: '', time: finished ? fmtT(S.t) : '' };
     hud.result(`<h3>${finished ? T(S.place + '° posto!', 'Place ' + S.place + '!') : T('Tempo scaduto', 'Time is up')}</h3>
       <div class="row"><span>${T('Tempo', 'Time')}</span><span>${finished ? fmtT(S.t) : '-'}</span></div>

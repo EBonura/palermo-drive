@@ -11,7 +11,7 @@
 //    water at the grid, with the four pedalò, and the usual 3, 2, 1, VIA! The course is five buoys out in the bay and back (about 1.4 km, 60 to 90 s). The next buoy is pink and marked by a
 //    pillar of light from afar and a half hoop near (the same sign as the land races, src/events/races.js); a buoy is counted by the distance along the racing line, so passing beside counts too.
 //    The rivals follow a smooth line through the buoys at a capped speed with a little rubber band, never collide, and stop at the finish. First three are paid (RACES in src/events/event-places.js
-//    for the scale, times PAY_X), the result is saved through X.addRaceResult('pedalo', won).
+//    for the scale, times PAY_X), the result is saved through X.addRaceResult('pedalo', place).
 // How the player moves on the water: the lapa itself, on its floats. src/player/vehicle-water.js already floats and drives the lapa when car.floats is set (the Garage part "swim": the sea does not
 //    drown it, it rides on the surface at 55% of its top speed and slides a little), so the race borrows that mode: start() sets car.floats, shows the floats with vehicle.preview (the way
 //    src/events/races.js shows the sulky), locks the swap with vehicle.lockSwap and holds the simulation with vehicle.holdSim for the countdown; stop() puts every one of them back, and takes the lapa
@@ -274,7 +274,7 @@ export default function setup(X) {
     S.place = finished ? ahead + 1 : racers.length + 1;
     S.prize = finished ? (PRIZE[S.place - 1] || 0) * PAY_X : 0;
     if (S.prize > 0) { vehicle.garage.credit(S.prize); car.floats = true; }   // the wallet, as the land races do (it is not a fare); the credit makes the Garage re-read the saved look, which drops the floats at once
-    X.addRaceResult('pedalo', finished && S.place === 1);
+    X.addRaceResult('pedalo', finished ? S.place : 0);
     S.hudO = { frac: null, target: null, label: T('Cuoissa ri pedalò', 'Pedalò race'), title: finished ? T(S.place + '° posto!', 'Place ' + S.place + '!') : T('Tempo scaduto', 'Time is up'), sub: '', time: finished ? fmtT(S.t) : '' };
     hud.result(`<h3>${finished ? T(S.place + '° posto!', 'Place ' + S.place + '!') : T('Tempo scaduto', 'Time is up')}</h3>
       <div class="row"><span>${T('Tempo', 'Time')}</span><span>${finished ? fmtT(S.t) : '-'}</span></div>

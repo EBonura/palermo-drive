@@ -81,6 +81,9 @@ export const FOOD_PLACES = [
   { id: 'uditore', name: 'Stigghiole da Cola', who: 'Cola', g: 'm', item: 'stigghiole', real: false, lat: 38.132088, lon: 13.325215, src: INV + ': Uditore' },
 ];
 
+const BOTH = ['rocky', 'nino'];                                                                               // and these two are delivery shops as well (pani ca meusa: the signature run)
+export const DELIVERY_SHOPS = FOOD_PLACES.map(p => p.id).filter(id => !HUNT_PLACES.has(id) || BOTH.includes(id));
+
 // ---------------------------------------------------------------------------------------------------------------- fares
 // Destinations for the regular taxi rides and the stadium/hospital/airport runs. The eateries that tourists ask for live in assets/missions/lines.js (DESTS).
 export const TAXI_DESTS = [

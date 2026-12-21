@@ -1374,7 +1374,7 @@ const dancers = createDancers({ pedestrians, props: propsApi, game, camera, scen
 const dancehall = createDancehall({ pedestrians, game, camera, scene, groundY: (x,z) => groundY(x,z)+(raisedMask(x,z)?CURB:0), hooks });   // the Shakalab dancehall on the lawn of Piazza Magione, nights (src/streetlife/dancehall.js)
 const tapes = createTapes({ scene, car, groundY, proj, mapMarkers, getRadio: () => radio, getVolume: () => game.settings.volume ?? 0.8, QUARTIERI });
 if (window.game) window.game.tapes = tapes;
-const goals = createGoals({ game, car, proj, quartieri: QUARTIERI });
+const goals = createGoals({ game, car, proj, quartieri: QUARTIERI, suca, tapes });
 if (window.game) window.game.goals = goals;
 const drunk = createDrunk({ game, car, missions });
 const interiors = game.interior = createInteriors({ game, car, keys, mobile, renderer, missions, drunk, wallet, sfx });

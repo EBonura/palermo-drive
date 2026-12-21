@@ -13,12 +13,11 @@ import * as THREE from 'three';
 import { parcelGeo } from './parcel-model.js';
 import { PAY_X } from '../progress/economy.js';
 import { JOBS, KIND_COLOR } from '../events/event-calls.js';
-import { FOOD_PLACES, TAXI_DESTS, ITEMS, HUNT_PLACES } from '../events/event-places.js';
+import { FOOD_PLACES, TAXI_DESTS, ITEMS, DELIVERY_SHOPS } from '../events/event-places.js';
 import { SNAP } from '../events/event-routes.js';
 import { esc } from '../core/esc.js';
 
-const BOTH = ['rocky', 'nino'];                                                                               // and these two are delivery shops as well (pani ca meusa: the signature run)
-export const DELIVERY_SHOPS = FOOD_PLACES.map(p => p.id).filter(id => !HUNT_PLACES.has(id) || BOTH.includes(id));
+export { DELIVERY_SHOPS };
 
 const COL = '#19d3b2';                              // Tekkamancia teal: the call card, the box, the poster
 const GIUSTIZIA = { id: 'giustizia', name: 'Palazzo di Giustizia', lat: 38.1186, lon: 13.3519 };   // Piazza Vittorio Emanuele Orlando, 38.1186 N 13.3519 E (it.wikipedia, docs/faithfulness/landmarks.md; OSM relation r1241799); its road point is found with X.snapRoad

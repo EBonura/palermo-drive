@@ -62,7 +62,7 @@ const pick = a => a[(Math.random() * a.length) | 0];
 import { BOOST_K, BOOST_S } from '../player/vehicle.js';
 import { eur } from '../core/money.js';   // below zero (a wallet in debt, src/events/event-penna.js): a minus sign in front
 import { nightEventsNow } from '../core/night-hours.js';   // the night's events run 19:00 to 04:00, the day's 04:00 to 19:00
-const PROG_KEY = 'palermoDrive.events.v1';
+import { eventKey, readProgress, carriesPassenger, recordRace, raceWins, missionStatus } from '../progress/mission-progress.js';
 
 export function createMissions(env) {
   const api = { mode: 'free', setMode() {}, update() {}, stop() {}, events: () => [], progress: () => ({ food: { done: 0, total: 0 }, races: { won: 0, total: 0 }, fares: 0 }), busy: () => false };
@@ -574,9 +574,8 @@ function build(env) {
   }
 
   // ------------------------------------------------------------------------------------ events
-  const prog = { fares: 0, food: {}, races: {}, pubs: {}, done: {}, earned: 0 };   // done: id -> { n, best } for every event that was paid (the Missioni screen); food, races and pubs keep their own maps too
-  try { const p = JSON.parse(localStorage.getItem(PROG_KEY) || 'null'); if (p && typeof p === 'object') { if (Number.isFinite(p.fares)) prog.fares = p.fares; if (p.food && typeof p.food === 'object') prog.food = p.food; if (p.races && typeof p.races === 'object') prog.races = p.races; if (p.pubs && typeof p.pubs === 'object') prog.pubs = p.pubs; if (p.done && typeof p.done === 'object') prog.done = p.done; } } catch (e) { /* storage unavailable */ }
-  const saveProg = () => { try { localStorage.setItem(PROG_KEY, JSON.stringify({ fares: prog.fares, food: prog.food, races: prog.races, pubs: prog.pubs, done: prog.done })); } catch (e) { /* ignore */ } };
+  const prog = readProgress();
+  const saveProg = () => { try { localStorage.setItem(eventKey, JSON.stringify(prog)); } catch { /* storage unavailable */ } };
   let session = 0;
   const S = { ev: null, phase: 'off', t: 0 };
   const speed = () => Math.hypot(car.vx, car.vz);
@@ -630,10 +629,7 @@ function build(env) {
     ...(pubs ? pubs.slots.filter(s => s.hours).map(s => ({ id: s.id, kind: 'pub', name: s.name, x: s.x, z: s.z, night: true, hours: s.hours })) : []),
     ...pins.map(p => ({ ...p }))];   // pins: places that move and are only on the map (the Festino carro, src/jobs/job-festino.js), plain: no mission behind them
   // the Missioni screen (src/ui/ui.js): done / tried / best pay of one event by id, and ready(id) so the caller is there at once (an event just left or finished waits out a cooldown)
-  const status = id => {
-    const k = id.slice(0, id.indexOf(':')), r = k === 'race' ? prog.races[id.slice(5)] : 0, d = prog.done[id];
-    return { done: r === 1 || !!d || (k === 'food' && !!prog.food[id.slice(5)]) || (k === 'pub' && !!prog.pubs[id]), tried: r === 2, best: d && d.best > 0 ? d.best : 0 };
-  };
+  const status = id => missionStatus(prog, id);
   // What a mission asks of the player, in one sentence [palermitan, english], for the card that asks whether to start it (src/ui/ui.js). Where a mission already says it (the toasts of its
   // own module, the errand lines of the pubs, the caller of the rave) the sentence is made of those words; the fares, the urgent runs and the races have DRAFT Palermitan sentences for the owner to correct.
   const bare = t => t.replace(/[!.]+$/, '');
@@ -679,7 +675,7 @@ function build(env) {
     return [s.x, s.z, Math.atan2(s.dx, s.dz)];   // the middle of the road: at the lane offset of the ?event link a wall was 0.7 m away on a narrow street
   };
   const ready = id => { const at = stand(id); X.held = null; X.sure = id; calls.arm(); pubs?.arm(); return at; };
-  const progress = () => ({ secrets: secrets.list(), pubs: { done: pubs ? pubs.slots.filter(s => s.hours && prog.pubs[s.id]).length : 0, total: pubs ? pubs.slots.filter(s => s.hours).length : 0 }, food: { done: FOOD_PLACES.filter(p => HUNT_PLACES.has(p.id) && prog.food[p.id]).length, total: HUNT_PLACES.size }, races: { won: RACES.filter(r => prog.races[r.id] === 1).length, total: RACES.length }, fares: prog.fares });
+  const progress = () => ({ secrets: secrets.list(), pubs: { done: pubs ? pubs.slots.filter(s => s.hours && prog.pubs[s.id]).length : 0, total: pubs ? pubs.slots.filter(s => s.hours).length : 0 }, food: { done: FOOD_PLACES.filter(p => HUNT_PLACES.has(p.id) && prog.food[p.id]).length, total: HUNT_PLACES.size }, races: raceWins(prog), fares: prog.fares });
 
   const X = {
     scene, camera, car, vehicle, pedestrians, traffic, params, world: env.world, groundAt, T, lang, now, isNight, isDark, hud, eur, speed, say, driverPos, seatPos, seatFn, toast,
@@ -692,8 +688,12 @@ function build(env) {
     // `${X.boostRow(good)}` before its total; nothing for a poor result. The Sicilian is a draft (11 Dec 2026), after assets/ORTOGRAFIA.md
     boostRow(good) { if (!good) return ''; car.boostT = BOOST_S; return `<div class="row boost"><span>${T('Spinta râ lapa', 'Mission boost')}</span><span>+${Math.round((BOOST_K - 1) * 100)}% · ${BOOST_S} s</span></div>`; },
     earned: () => session,
-    addFare(total, what) { session += total; if (what !== 'food') { prog.fares++; saveProg(); } dispatchEvent(new CustomEvent('pd-fare', { detail: { amount: total } })); },   // the Garage wallet listens (src/garage/garage.js)
-    addRaceResult(id, won) { if (won) prog.races[id] = 1; else if (!prog.races[id]) prog.races[id] = 2; saveProg(); },
+    addFare(total) {
+      session += total;
+      if (carriesPassenger(S.ev?.slot.kind)) { prog.fares++; saveProg(); }
+      dispatchEvent(new CustomEvent('pd-fare', { detail: { amount: total } }));   // the Garage wallet listens (src/garage/garage.js)
+    },
+    addRaceResult(id, place) { recordRace(prog, id, place); saveProg(); },
     endEvent: (ok, aborted) => endEvent(ok, aborted),
     seek, seekAt: () => seeking.cur,   // the things to pick up, led to one at a time (above, at the guide)
   };
@@ -743,7 +743,7 @@ function build(env) {
     if (aborted && ev.slot.kind === 'race') races.stop();
     if (ev.slot.kind === 'food' && ok) { prog.food[ev.slot.pid] = 1; saveProg(); }
     if (ev.slot.kind === 'pub' && ok) { prog.pubs[ev.slot.id] = 1; saveProg(); }
-    if (ok && ev.slot.kind !== 'race') { const d = prog.done[ev.slot.id] || (prog.done[ev.slot.id] = { n: 0, best: 0 }); d.n++; d.best = Math.max(d.best, Math.round((session - ev.s0) * 100) / 100); saveProg(); }   // a race is told by prog.races (won or tried)
+    if (ok && ev.slot.kind !== 'race' && ev.slot.kind !== 'pedalo') { const d = prog.done[ev.slot.id] || (prog.done[ev.slot.id] = { n: 0, best: 0 }); d.n++; d.best = Math.max(d.best, Math.round((session - ev.s0) * 100) / 100); saveProg(); }   // a race is told by prog.races (won or tried)
     ev.slot.coolUntil = now() + (ev.slot.cool || (ok ? (ev.slot.kind === 'race' ? 12 : 150) : 40));
     dispatchEvent(new CustomEvent('pd-event-end', { detail: { id: ev.slot.id, ok: !!ok } }));   // src/services/playlog.js counts how events end (the id and the result, nothing else)
     vehicle.setMissionActive(false);

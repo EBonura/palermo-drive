@@ -416,7 +416,7 @@ export function createRadio({ game, stations = STATIONS } = {}) {
   function setView(v) {
     Object.assign(view, v);
     view.venueNext = !!taken?.onNext;
-    const key = `${view.mode}|${view.label}|${view.title}|${view.sub}|${view.artist}|${view.theme}|${view.station}|${view.loading}|${view.link}|${view.venueNext}`;
+    const key = `${view.mode}|${view.label}|${view.title}|${view.sub}|${view.artist}|${view.theme}|${view.station}|${view.loading}|${view.isTape}|${view.link}|${view.venueNext}`;
     if (key !== lastKey) { lastKey = key; dispatchEvent(new CustomEvent('pd-radio', { detail: view })); }
   }
   function sync() {   // 10 Hz, from tick(): the event only goes out when something changed
@@ -424,7 +424,7 @@ export function createRadio({ game, stations = STATIONS } = {}) {
     const l = langNow();
     const mode = !enabled ? 'off' : (!started || blocked) ? 'idle' : (slots[cur].playing && slots[cur].track) ? 'on' : 'idle';
     const track = mode === 'on' ? slots[cur].track : null;
-    setView({ mode, label: track && track === tape ? T.tape[l] : station.name, title: track ? track.title : mode === 'off' ? T.off[l] : T.idle[l], sub: track ? track.by : mode === 'off' ? T.offSub[l] : station.sub[l], artist: track ? track.by : '', theme: '', station: station.id, loading: mode === 'on' && slots[cur].buffering, link: (track && track.link) || station.link || '' });
+    setView({ mode, isTape: !!track && track === tape, label: track && track === tape ? T.tape[l] : station.name, title: track ? track.title : mode === 'off' ? T.off[l] : T.idle[l], sub: track ? track.by : mode === 'off' ? T.offSub[l] : station.sub[l], artist: track ? track.by : '', theme: '', station: station.id, loading: mode === 'on' && slots[cur].buffering, link: (track && track.link) || station.link || '' });
   }
   const onTrack = () => sync();
 
@@ -486,7 +486,7 @@ export function createRadio({ game, stations = STATIONS } = {}) {
       taken = { onNext: lock ? null : onNext, theme, analyser: an && an.getByteFrequencyData ? an : null, level: typeof level === 'function' ? level : null, buf: null };
       if (taken.analyser) taken.buf = new Uint8Array(taken.analyser.frequencyBinCount);
       if (!was && started && enabled) hold(0.4);   // the radio goes quiet, not just lower, and stays on its track
-      setView({ mode: 'on', station: stationId, label, title, sub: artist, artist: theme === 'match' ? '' : artist, theme, loading: false, link: '' });   // the match card's line is the commentary, not an artist
+      setView({ mode: 'on', isTape: false, station: stationId, label, title, sub: artist, artist: theme === 'match' ? '' : artist, theme, loading: false, link: '' });   // the match card's line is the commentary, not an artist
     },
     retext({ label, title, artist } = {}) {
       if (!taken) return;

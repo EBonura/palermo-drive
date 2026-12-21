@@ -12,7 +12,8 @@ import { clean as cleanLook, randomDriverLook, opts as wardrobe, tattoos, suits 
 import { driver } from './driver.js';
 const picciuattu = () => (driver.spec()?.body === 'female' ? ['Picciuatta', 'Picciuatta'] : ['Picciuattu', 'Picciuattu']);   // was Autista (the owner, 7 Dec 2026)
 import { slideIn, goingOut } from '../ui/menu-anim.js';
-import { garage, VEHICLE_FROM, VEHICLES, PARTS, LIVERIES, PALETTE, categoriesFor, partOpts, partById, vehicleById, customLivery, parseLivery, TREES, treeNodes, treeNode, nodeFinishes, partFinishes, nodeLook, STAT_TICKS, STATS } from './garage.js';
+import { garage, VEHICLE_FROM, VEHICLES, LIVERIES, PALETTE, categoriesFor, partOpts, partById, vehicleById, customLivery, parseLivery, TREES, treeNodes, treeNode, nodeFinishes, partFinishes, nodeLook, STAT_TICKS, STATS } from './garage.js';
+import { nextMissingPart, ownedParts } from '../progress/garage-parts.js';
 import { esc } from '../core/esc.js';
 import { sfx } from '../audio/sfx.js';
 import { echo, onPress, inScroller } from '../ui/press.js';
@@ -507,6 +508,16 @@ const FOCUS = {
 
 // the tabs along the top: the vehicles, then the parts in four groups ('paint' is the colour screen)
 const GROUPS = [['mezzi', 'gMezzi'], ['stile', 'gStile', ['line', 'rims', 'stance', 'chrome', 'exhaust', 'spoiler', 'neon', 'stickers']], ['sono', 'gSono', ['horn', 'sub']], ['roba', 'gRoba', ['roof', 'load', 'box', 'screen']], ['poteri', 'gPoteri', ['swim', 'fly']]];
+export function missingPartHint(i) {
+  const missing = nextMissingPart(garage);
+  if (!missing) return '';
+  const { part, option, vehicle } = missing;
+  const group = GROUPS.find(g => g[2]?.includes(part));
+  if (!group) return '';
+  const name = i === 0 ? 'name_it' : 'name_en';
+  return [SHORT[vehicle.id]?.[i] || vehicle[name], S[group[1]][i], option[name]].join(' → ');
+}
+
 // the swatch of a colour finish (src/garage/garage.js TREES fin); finishes without one (sticker designs, horn tunes) are named buttons
 const FIN_SW = { rims: { neri: '#1b1b20', bianchi: '#f2f0ea', cromati: '#c9ced4', rosa: '#f08cb4', oro: '#c9a23a' }, chrome: { cromo: '#c9ced4', nero: '#1b1b20', rosa: '#f08cb4', oro: '#c9a23a' } };
 // the parts that make a sound and show little or nothing: an icon whose waves grow with the tier, in place of a picture
@@ -625,7 +636,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   const groupsOf = id => GROUPS.filter(g => g[0] === 'mezzi' || catsOf(g[0], id).length);
   function countOf(g) {   // how much of it is yours, of all there is for this vehicle
     const on = step === 1 ? garage.type : sel;
-    const all = g === 'mezzi' ? VEHICLES.map(v => garage.ownsVehicle(v.id)) : GROUPS.find(x => x[0] === g)[2].filter(p => partOpts(p, on).length).flatMap(p => (TREES[p] ? treeNodes(p, on).map(n => garage.ownsNode(p, n.id)) : partOpts(p, on).map(o => garage.ownsPart(p, o.id))));   // (11 Dec 2026: the lapa's Roba read 6/10 with everything bought, the other four being the bikes')
+    const all = g === 'mezzi' ? VEHICLES.map(v => garage.ownsVehicle(v.id)) : GROUPS.find(x => x[0] === g)[2].filter(p => partOpts(p, on).length).flatMap(p => (TREES[p] ? treeNodes(p, on).map(n => garage.ownsNode(p, n.id)) : partOpts(p, on).filter(o => o.price > 0).map(o => garage.ownsPart(p, o.id))));   // (11 Dec 2026: the lapa's Roba read 6/10 with everything bought, the other four being the bikes')
     return `${all.filter(Boolean).length}/${all.length}`;
   }
   const at = n => `calc(var(--u) * ${n})`;
@@ -924,7 +935,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
   }
   function obStart({ done, multiplayer }) {
     let net = {}; try { net = netStore(); } catch (e) { /* none */ }
-    const owns = PARTS.some(p => p.opts.some(o => garage.ownsPart(p.id, o.id))) || VEHICLES.some(v => v.price && garage.ownsVehicle(v.id));
+    const owns = ownedParts(garage) > 0 || VEHICLES.some(v => v.price && garage.ownsVehicle(v.id));
     const onAir = radio.on?.() || null;   // the station already playing shows as picked (the owner, 6 December 2026): pressing on keeps it
     const had = { name: !!readName(), driver: !!driver.spec(), vehicle: owns || garage.cash > 0, radio: !!onAir, online: typeof net.offline === 'boolean' && !!net.name };
     ob = { i: 0, steps: multiplayer ? [0, 1, 2, 3, 4] : [0, 1, 2, 3], done, returning: had.vehicle, gift: !had.vehicle && garage.ownsVehicle(garage.type), giftPick: null, station: onAir, net: had.online ? (net.offline ? 'off' : 'on') : 'on', kept: { ...had }, chosen: { ...had }, ok: {} };   // online is a switch, on unless turned off (the owner, 5 Dec 2026)

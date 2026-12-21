@@ -18,9 +18,10 @@ const picciuattu = () => (driver.spec()?.body === 'female' ? ['Picciuatta', 'Pic
 import { browseOnSwipe } from './journey.js';
 import { CATS } from '../progress/goals.js';
 import { menuAnim, menuExit, readyCrew, slideIn } from './menu-anim.js';
-import { setupGarageUI, cleanName, readName, writeName, onboardDone } from '../garage/garage-ui.js';
+import { setupGarageUI, missingPartHint, cleanName, readName, writeName, onboardDone } from '../garage/garage-ui.js';
 import { vp } from '../core/viewport.js';   // the one measured size of the page (menus scale from it)
-import { garage, VEHICLES, PARTS } from '../garage/garage.js';   // the menu and the welcome screen show the wallet, what is owned and the ride
+import { garageProgress } from '../progress/garage-parts.js';
+import { garage, VEHICLES } from '../garage/garage.js';   // the menu and the welcome screen show the wallet, what is owned and the ride
 import { createGarageScene } from '../garage/garage-scene.js';   // the place it happens in: its own scene, not the street
 import { transition } from './transition.js';     // rosanero squares + spinning lapa, covers loading
 import { createStartMap } from './startmap.js';   // the illustrated city map of the start picker
@@ -651,11 +652,10 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
   function focusables(name = cur) { return name ? [...screens[name].querySelectorAll('[data-nav]'), ...(hub.classList.contains('on') ? hub.querySelectorAll('[data-nav]') : [])].filter(e => e.offsetParent !== null) : []; }
   // the main menu: the wallet and how much of the garage and of the missions is yours
   function renderHub() {
-    const M = screens.menu, parts = PARTS.flatMap(p => p.opts.map(o => garage.ownsPart(p.id, o.id)));
-    const owned = [...VEHICLES.map(v => garage.ownsVehicle(v.id)), ...parts];
+    const M = screens.menu, { have, of } = garageProgress(garage);
     const sum = goals?.summary?.();
     M.querySelector('.pd-hmoney').textContent = welEur(garage.cash);
-    M.querySelector('.gar small').textContent = `${owned.filter(Boolean).length} / ${owned.length}`;
+    M.querySelector('.gar small').textContent = `${have} / ${of}`;
     M.querySelector('.mis small').textContent = sum ? `${sum.done} / ${sum.total}` : '';
   }
   // The tap on the title: the logo flies from the middle of the screen to its corner of the menu while the cards come up (src/ui.css, .pd-opening)
@@ -1616,7 +1616,9 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
       // what can still be done first, the nearest to done on top; the done ones after it
       jList.innerHTML = (cat.id === 'coll' ? `<button class="pd-jrow pd-jfound" data-nav data-do="collections" type="button"><span class="pd-jmain"><span class="pd-jline"><b>${['Chiḍḍu ca truvasti', 'What you have found'][i]}</b><small></small><s>→</s></span></span></button>` : '') + rows.slice().sort((a, b) => (a.done - b.done) || (b.have / b.of - a.have / a.of)).map(x => {
         const act = goalAction(x), secret = x.secret && !x.done;
-        const name = secret ? '???' : x.name[i], line = x.secret ? (x.done ? x.note[i] : x.hint[i]) : x.hint[i];
+        const name = secret ? '???' : x.name[i];
+        const hint = x.id === 'parts' && !x.done ? missingPartHint(i) : '';
+        const line = hint || (x.secret && x.done ? x.note[i] : x.hint[i]);
         const num = x.done ? ['Fattu', 'Done'][i] : x.of > 1 && x.cat !== 'radio' ? `${x.have} / ${x.of}` : '';
         return `<button class="pd-jrow${x.done ? ' done' : ''}${act ? '' : ' still'}" data-nav data-goal="${x.id}" type="button"><span class="pd-jmain"><span class="pd-jline"><b>${esc(name)}</b><small>${esc(line)}</small><s>${num}</s></span><u><u style="width:${x.have / x.of * 100}%"></u></u></span><span class="pd-jprize">${x.done ? '✓' : '+' + x.prize + ' €'}</span>${act ? `<span class="pd-jgo">${act[1 + i]}</span>` : '<span class="pd-jgo none"></span>'}</button>`;
       }).join('');
