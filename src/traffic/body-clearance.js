@@ -172,6 +172,7 @@ export function bodySolver(height,rewind,blocked) {
             v.v=v.rv=v.ex=v.ez=v.acc=0;
             v.parkingGap=0;
           }
+          v.pushedBy=first?b:a;v.pushes=(v.pushes||0)+1;
           xs[slot]=v.x;zs[slot]=v.z;
           allowance[slot]=left-metres;
           changed=true;

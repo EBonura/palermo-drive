@@ -292,7 +292,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
     }
     v.laneX=pos.x;v.laneZ=pos.z;v.laneDx=pos.dx;v.laneDz=pos.dz;
     v.x=pos.x-pos.dz*(v.swerve||0);v.z=pos.z+pos.dx*(v.swerve||0);v.h=Math.atan2(pos.dx-pos.dz*slope,pos.dz+pos.dx*slope);v.v=speed*(v.parkingHold ? 1 : v.pace??1);
-    v.t=pos.t;v.route[0]=e;
+    v.t=pos.t;v.route[0]=e;v.leg=pos.leg;
     const arrived=!v.dwell&&pos.dwell>0;
     v.dwell=pos.dwell/1000;
     if(arrived&&busStop)busStop(v,now+pos.dwell-7000);
@@ -960,7 +960,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
     v.parkingHold??={since:previous,speed:0};
     v.parkingHold.speed=v.parkingGap=v.v=0;
     v.departureMs=epoch(p,v.sampleTime,t,v.departureMs);
-    v.path=p;v.freeSpeed=scratch.v;v.sampleTime=t;v.t=scratch.t;v.route[0]=scratch.e;
+    v.path=p;v.freeSpeed=scratch.v;v.sampleTime=t;v.t=scratch.t;v.route[0]=scratch.e;v.leg=scratch.leg;
     v.laneX=scratch.x;v.laneZ=scratch.z;v.laneDx=scratch.dx;v.laneDz=scratch.dz;
     v.x=x;v.z=z;
     if(line){v.swerve=shift;v.base=beside.off;}

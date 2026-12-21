@@ -18,10 +18,16 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
     c.sp.L = length; c.sp.W = width;
     c.y = p.y;
   }
-  function refresh(shared, peers) {
+  // standing: vehicles of this phone alone that have stopped in a shared street (a chase that got stuck, a car at the end of its road). Gone round like a parked car.
+  function refresh(shared, peers, standing) {
     count = 0;
     const own = getLast?.();
     if (own) add(own, own.length, own.width, shared);
+    if (standing) for (const v of standing) if (v.aside && !v.ignored) {
+      const c = extras[count] ??= {sp:{}};
+      add({x:v.x,z:v.z,th:v.h}, v.ty.L, v.ty.W, false);
+      c.y = undefined;
+    }
     for (const v of abandoned) add(v.pose, v.length, v.width, false);
     if (peers) for (const p of peers) {
       const q = p.parking;

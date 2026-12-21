@@ -546,15 +546,29 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         // A delayed car advances on its own clock, so its regular timetable
         // can no longer enforce the red light until it has caught up.
         if(v.parkingHold) queue=gap;
+        // Keep the box clear: nobody enters a junction to stand in the middle of it because the road out is full.
+        let box=-1,out=null,then=null;
+        if(NDEG[e.b]>2 && e.rank!==6 && e.len-v.t<30 && !(now-v.stoodAt>12000)){
+          box=e.len-v.t-half-NBOX[e.b];
+          if(box>-.3){
+            const legs=v.path.legs,i=v.leg+1;
+            out=legs[i]?.e || v.path.next?.legs[0].e;
+            if(out?.len<10)then=legs[i] ? legs[i+1]?.e : v.path.next?.legs[1]?.e;
+          }
+        }
         // Queue behind traffic on the same lane, including stopped buses.
         const nearby=useGrid?queueGrid.near(v.x,v.z):vs.length;
         for(let j=0;j<nearby;j++){
           const o=vs[useGrid?queueGrid.ids[j]:j];
-          if(o===v||o.fly||o.dead||(!sharing&&privateDeparture(o))||v.pass?.o===o)continue;
+          if(o===v||o.fly||o.dead||(!sharing&&privateDeparture(o))||v.pass?.past.has(o)||o.aside)continue;
           const before=queue;
           const dx=o.x-v.x,dz=o.z-v.z;
           if(!(Math.abs(dx)<=18 && Math.abs(dz)<=18) || leavingLane(o) || !Number.isFinite(o.h))continue;
           const speed=observedSpeed(o);
+          if(out && speed<1 && o.route[0] && (o.route[0]===out || o.route[0]===then) &&
+             o.t+(o.route[0]===out ? 0 : out.len)-o.ty.L*.5<NBOX[e.b]+v.ty.L+1 && Math.max(0,box)<queue){
+            queue=Math.max(0,box);holder=o;crossing=false;
+          }
           if(o.inLane && !o.grinder && o.route[0]!==e) {
             queue=Math.min(queue,junctionGap(v,o,dx,dz));
             if(queue<before){holder=o;crossing=true;}
@@ -593,7 +607,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         // Shared departures bypass local driver control. Use their existing
         // 10 Hz queue check and stopping envelope for walkers as well.
         if ((v.x-focus.x)**2+(v.z-focus.z)**2 < 40**2) {
-          const clear=crossingGap(v,e,peds,Math.sin(v.h),Math.cos(v.h),undefined,now);
+          let clear=crossingGap(v,e,peds,Math.sin(v.h),Math.cos(v.h),undefined,now);
+          // Where people never stop crossing a driver edges on after a while, at walking pace, and they step round him.
+          if(clear<.7 && now-v.stoodAt>6000)v.pushyUntil=now+5000;
+          if(v.pushyUntil>now)clear=Math.max(clear,.43);
           if(clear-.35<queue)holder=null;
           queue=Math.min(queue,Math.max(0,clear-.35));
         }
@@ -602,7 +619,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         if(v.parkingHold?.awaitingGap)v.parkingHold.awaitingGap=false;
       }
     }
-    if(samplePlayers)standoff.settle(active.values(),now);
+    if(samplePlayers)standoff.settle(vs,now);
     for(const v of active.values())if(v.inLane&&!v.fly&&!v.grinder&&!v.stranded){
       updateLanePace(v,dt);
     }
@@ -765,7 +782,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const n = e.b, ty = v.ty, sg = e.sg;   // sg: the junction is signalled, and the light is green for this vehicle (red and amber stop it before it gets here)
     if (NDEG[n] < 3) return false;
     if (sg ? S(v) > 3.5 : v.wait > 9) return false;               // gridlock breaker (at a signal: stopped for 3.5 s on green, the green is not to be wasted)
-    const gh = v.ghost && v.ghost.until > time ? v.ghost.set : null;
+    const gh = v.ghost && v.ghost.until > time ? v.ghost.set : v.pass ? v.pass.past : null;
     if (exitSpace < ty.L + 1.2 && v.wait < 2 && !(gh && gh.has(v.exitO))) { v.why2 = v.exitO; return true; } // keep the box clear, briefly
     const occ = NOCC[n]; if (!occ) return false;
     const en = v.route[1];
@@ -1068,7 +1085,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const filt = ty.scooter && v.filtO && Math.abs(v.lat) > 1.0;
     const ot = v.ot && v.ot.ph ? v.ot.o : null;   // going round these (planOt): not leaders on the route, and close up to them while the nose swings out
     // leaders along the route
-    const gh = v.ghost && v.ghost.until > time ? v.ghost.set : null;   // a deadlock being broken (unjam): the vehicles of the knot do not see one another for a moment
+    const gh = v.ghost && v.ghost.until > time ? v.ghost.set : v.pass ? v.pass.past : null;   // a deadlock being broken (unjam): the vehicles of the knot do not see one another for a moment
     let base = -v.t;
     for (let k = 0; k < route.length && k < 3 && !v.pav; k++) {   // (a rider on the pavement has no leader in the road)
       const list = route[k].veh;
@@ -1189,7 +1206,9 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       }
     } else if (!(v.amb && e0.ped)) {
       const gap = crossingGap(v, e0, peds, fx, fz, stepN);
-      if (gap < Infinity) {
+      if (gap < 1 && v.stuck > 6) v.pushyUntil = streetNow() + 5000;   // (people who never stop crossing: on at walking pace, and they step round it)
+      if (gap < Infinity && v.pushyUntil > streetNow()) v0 = Math.min(v0, 1);
+      else if (gap < Infinity) {
         v.parkingGap=Math.min(v.parkingGap,Math.max(0,gap-.35));
         interact(leader, ty, sp, sab, ot, gap, 0, null);
       }
@@ -1242,6 +1261,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     }
     const { blocker, minGap, minI } = leader;
     v.blocker = blocker; v.hold = hold; v.gap = minGap;
+    // One that is leaving a shared street still waits for the others there, and they for it.
+    if (sharing && !v.cop?.pursue) standoff.note(v, lit ? null : blocker ? (blocker === 'player' ? null : blocker) : hold ? v.why2 : null, hold, streetNow());
     v.qP = blocker === 'player' || !!(blocker && (blocker.qP || blocker.hold2));   // in a queue behind the lapa or a double-parked car: the ones behind do not give up on it and drive through
     if (!v.filtO) { // make room for a honking lapa: edge towards the kerb where the road allows
       let room = 0; if (v.hornT > 0) room = clamp(e0.w / 2 - 0.45 - ty.W / 2 - laneOff(e0, v), 0, 1.3);
@@ -1594,7 +1615,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       // the safety net: stopped for 35 s, or less than 6 m on in 30 s (jamT), goes as soon as it is out of sight; after 140 s even in sight, unless the camera is right there
       if (!kill && (v.stuck > 35 || v.jamT > 30 || (!v.route[1] && v.stuck > 6) || v.age > 600)) {
         const vis = d2 < 45 * 45 || inView(v.x, 1, v.z, v.ty.L * 0.6);
-        if (!vis || v.stuck > 140 || v.jamT > 140) kill = d2 > 30 * 30;
+        if (!vis || v.stuck > 140 || v.jamT > 140 || (v.exitTail && v.stuck > 10)) kill = d2 > 30 * 30;
       }
       if (!kill && !keep && d2 > R_KEEP_UNSEEN * R_KEEP_UNSEEN && !inView(v.x, groundY(v.x, v.z) + 1, v.z, v.ty.L * 0.6 + 2)) kill = true;
       if (v.hide && !inView(v.x, groundY(v.x, v.z) + 1, v.z, v.ty.L * 0.6)) kill = true;
@@ -1796,7 +1817,12 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     streetFocus(focus,car,synced && env.streetPeers?.(),cx,cz,synced);
     if(paired!==focus.paired)nextReaction=0;
     sellers.update(focus.x,focus.z,now,synced?null:vs,baseY);
-    avoidance.refresh(synced, synced && env.streetPeers?.());
+    if(synced)for(const v of vs)if(!v.street && v.vendorId===undefined){
+      const own=!v.fly && !v.grinder && !v.dwell && !v.sigHold && !v.driverOut;
+      v.aside=own && v.stuck>4;
+      v.ignored=own && v.stuck>15;   // no way round it either: through it rather than a street that never moves again
+    }
+    avoidance.refresh(synced, synced && env.streetPeers?.(), synced && vs);
     let reserved=0, tails=0, vendorsInRange=0;
     // The opening frame still contains the outgoing private fleet.
     // Do not charge those cars to the shared budget or wait behind them.
