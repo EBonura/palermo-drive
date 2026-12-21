@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { noiseDots, noiseSteps } from './texture-dots.js';
 import { sliceOver } from '../core/slice.js';
-import { makePart, mergeParts, streamed } from './parts.js';
+import { makePart, mergeParts, copyLandmarkGeometry, streamed } from './parts.js';
 import { splitBin } from './lmc-lod.js';
 import { D, groundY, rng, freeCanvas, weldSteps } from '../core/core.js';
 
@@ -126,7 +126,7 @@ function groundProbe(name) {   // the ground at the model's centre and at eight 
 function keepBuilt(name, probe, group, tris) {
   const parts = [], bytesOf = g => (g.index ? g.index.array.byteLength : 0) + Object.values(g.attributes).reduce((a, at) => a + at.array.byteLength, 0);
   let bytes = 0;
-  for (const mesh of group.children) { const g = mesh.geometry.clone(); bytes += bytesOf(g); parts.push([mesh.name.slice('landmarks-'.length), g, !!mesh.userData.lmDet]); }
+  for (const mesh of group.children) { const g = copyLandmarkGeometry(mesh.geometry); bytes += bytesOf(g); parts.push([mesh.name.slice('landmarks-'.length), g, !!mesh.userData.lmDet]); }
   const old = REBUILT.get(name); if (old) { rebuiltBytes -= old.bytes; REBUILT.delete(name); }
   if (bytes > REBUILT_MAX) return;
   REBUILT.set(name, { probe, parts, tris, lamps: name === 'Quattro Canti' ? QC_LAMPS.slice() : null, bytes }); rebuiltBytes += bytes;
@@ -2892,7 +2892,7 @@ export const CENTRO_LANDMARKS = BUILDERS.map(([name, fn]) => ({
     const probe = groundProbe(name), kept = REBUILT.get(name);
     let tris;
     if (kept && kept.probe.every((y, i) => y === probe[i])) {   // the same ground as when it was built: the kept geometry, not the whole model again
-      for (const [k, geo, det] of kept.parts) { if (det) addDetail(group, k, geo.clone()); else addPart(group, k, geo.clone()); }
+      for (const [k, geo, det] of kept.parts) { const copy = copyLandmarkGeometry(geo); if (det) addDetail(group, k, copy); else addPart(group, k, copy); }
       tris = kept.tris;
       if (name === 'Quattro Canti') { QC_LAMPS.length = 0; QC_LAMPS.push(...kept.lamps); }
     } else {
