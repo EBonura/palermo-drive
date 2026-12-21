@@ -1,0 +1,63 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {laneSchedule,mix} from './lane-schedule.js';
+import {encodeFleet,decodeFleet} from '../online/peer-fleet.js';
+
+const departure=1800000000000-mix(7)%20000;
+function road(){
+  const tiles=new Map([0,1].map(a=>[a,{done:true,x0:500,z0:-500,
+    edges:[{a,b:a+1,len:100,dx:1,dz:0,w:6}],
+    src:{data:{sharedLanes:[-7,0,20000,1,a*1000,0,1000]}}}]));
+  const s=laneSchedule({NX:[510,610,710],NZ:[-195,-195,-195],version:1,tiles},
+    (id,k,e)=>({id,route:[e],age:0}),null,null,()=>true,()=>0);
+  s.peerLane.stats={applied:0,missing:0,stale:0};
+  return s;
+}
+const step=(s,t)=>s.update(606,-195,departure+t,5,606,-195,true,5);
+const get=s=>s.active.values().next().value;
+function snapshot(s,ms){
+  const t=departure+ms;
+  return decodeFleet(encodeFleet(1,t,s.active.values()),t);
+}
+test('a stopped departure wins over a rolling local copy on another fragment',()=>{
+  const a=road(),b=road();
+  step(a,7000);step(b,13000);
+  get(a).v=0;
+  const frame=snapshot(a,13000);
+  b.peerLane.frame=frame;
+  step(b,13034);
+  assert.equal(get(b).sampleTime,7000);
+  assert.equal(get(b).x,get(a).x);
+  assert.equal(get(b).v,0);
+  step(b,14000);
+  assert.equal(get(b).sampleTime,7000);
+  assert.equal(b.active.size,1);
+  step(b,15000);
+  assert.equal(b.peerLane.frame,null);
+  assert.equal(b.peerLane.stats.stale,1);
+  assert.ok(get(b).sampleTime>7000);
+});
+test('late join predicts a moving departure over a fragment seam, theft cannot be undone',()=>{
+  const a=road(),b=road();
+  step(a,9900);
+  b.peerLane.frame=snapshot(a,9900);
+  step(b,10200);
+  const v=get(b);
+  assert.equal(v.sampleTime,10200);
+  assert.equal(v.path.start,10000);
+  assert.equal(v.streetId,get(a).streetId);
+  b.taken(v.streetId,departure+10200);
+  step(b,10300);
+  assert.equal(b.active.size,0);
+});
+test('a corrupt trip or unrelated path cannot set the local clock',()=>{
+  for(const patch of [{departureMs:departure+1},{route:8},{swerve:12}]){
+    const a=road(),b=road();
+    step(a,5000);
+    b.peerLane.frame=snapshot(a,9000);
+    Object.assign(b.peerLane.frame.rows[0],patch);
+    step(b,9000);
+    assert.equal(get(b).sampleTime,9000);
+    assert.equal(b.peerLane.stats.applied,0);
+  }
+});

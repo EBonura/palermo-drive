@@ -36,6 +36,7 @@ All frames are binary, little endian, first byte is the type. A text frame close
 | 5 TO | `[5][handle u16][direct]` | A direct message for one player. |
 | 8 STREET_STATE | `[8][state][impact × 0..4]` | v3 after CAPS bit 2. Sending the same player state with an empty suffix opts into receiving nearby hits. |
 | 9 BUNDLE | `[9]([length u8][frame]) × 2..4` | v3 after CAPS bit 3. Up to 96 bytes total. Only types 2–8, validated before dispatch. Every inner frame still pays its ordinary rate and address budget. |
+| 10 FLEET | `[10][length u8][complete STATE or STREET_STATE frame][optional snapshot]` | v3 after CAPS bit 4. Length includes the pose type. Sending this once opts in even with an empty suffix. It occupies one ordinary pose frame and cannot be bundled. |
 
 ## Relay to client
 
@@ -50,10 +51,13 @@ All frames are binary, little endian, first byte is the type. A text frame close
 | 7 ONLINE | `[7][online u16]` | The number of connected players changed. At most once every 10 s per connection, and only on the back of a frame that connection sent, never from a timer. |
 | 8 BATCH | `[8][n u8][handle u16][state] x n` | v3 only. 2 to 16 states for one receiver in one frame, each exactly what a STATE frame of that handle would have carried (18 bytes, 20 with the height flag), so at most 354 bytes. The receiver treats each entry as a STATE. |
 | 9 AUDIENCE | `[9][band u8]` | v3 only. How far the nearest player that holds this one is: 0 nobody, then 1 to 8 for under 50, 100, 150, 250, 350, 600, 1200 m and beyond. See "Audience". |
-| 12 CAPS | `[12][flags]` | v3. Bits 0, 1 and 2 advertise the long roster, vehicle parts and street impacts. |
+| 12 CAPS | `[12][flags]` | v3. Bits 0 through 4 advertise the long roster, vehicle parts, street impacts, uplink bundles and peer traffic snapshots respectively. |
 | 15 STREET_TIME | `[15][Unix ms u48]` | Sent once after CAPS to align local route clocks. |
 | 16 STREET | `[16][sender u16][impact × 1..4]` | Only to players who sent STREET_STATE and hold the sender. |
 | 17 STREET_SYNC | `[17][Unix ms u48][echoed state tick u16]` | Only to the sender on opt-in, after a state gap over 15 s or on room wake. The next estimate follows on a state after 3 s, then every 30 s while updates continue. No additional uploads or timers. |
+| 96 FLEET | `[96][sender u16][snapshot]` | At most 32 nearest opted-in players who hold the sender and are within 85 m. |
+
+A peer traffic snapshot contains `[zone u8][time low u32][count u8][record × count]`. Zones 1 and 2 are accepted, with up to 64 opaque 10-byte records. The relay forwards at most two snapshots per second from each sender (burst three) and four per second to each recipient (burst six). Over budget it discards just the snapshot. The opt-in survives hibernation. The relay never simulates traffic, stores snapshots or schedules a wake-up for this feature.
 
 An impact takes 8 bytes. The first byte holds a 4-bit sequence and a 4-bit kind (1 vehicle, 2 walker, 3 theft, 4 vendor, 5 vendor theft, 6 vehicle lane timing). A u32 actor ID and three velocity or timing bytes follow. Only receivers within 55 m get timing corrections. The sender puts the highest priority hit first. Within 55 m all four can arrive, up to 120 m only two and up to 180 m only the first non-walker. The relay processes at most four hit groups per second per sender (burst six) and forwards at most fifteen per second per recipient (burst thirty). Overflow drops effects while the player state continues through ordinary batching and distance checks. Hits are never replayed or saved.
 
@@ -88,8 +92,8 @@ What a silent player needs from the relay: the idle rule (60 s without a frame c
 
 Over a limit means dropped and counted in `/stats`, unless a close is stated.
 
-- Frame size: 96 bytes at most; larger closes 1009. A malformed frame (wrong length, out of range, unknown type, off the map) is dropped and counted; the 20th malformed frame closes 1008.
-- Rate per connection: token bucket, 12 frames a second, burst 30, for all frames. SAY: 1 a second, burst 3. TO: 2 a second, burst 6. INFO: 1 every 2 s. So one hostile sender can push at most 12 states, 1 SAY, 2 TO and 0.5 ENTER a second (about 15) into any one receiver, whatever K is, and the frames a socket may send are never BATCH or AUDIENCE (dropped as malformed).
+- Frame size: 96 bytes at most, except for a validated v3 FLEET envelope up to 701 bytes. Larger frames close with 1009. A malformed frame (wrong length, out of range, unknown type, off the map) is dropped and counted; the 20th malformed frame closes 1008.
+- Rate per connection: token bucket, 12 frames a second, burst 30, for all frames. SAY: 1 a second, burst 3. TO: 2 a second, burst 6. INFO: 1 every 2 s. Street impacts and peer traffic have additional limits as described above. A client cannot send BATCH or AUDIENCE.
 - Connections: 300 at most (503 on upgrade when full); 24 per client address (`CF-Connecting-IP`), 429 beyond. An IPv6 client counts by its /64 (one device owns the whole block), an IPv4-mapped IPv6 address as the IPv4 one. 24 because mobile carriers put many phones behind one address.
 - When the relay is full, a newcomer still gets in if the address holding the most places holds at least two more than the newcomer does: that address's connection that never said HELLO, or else the quietest, is closed with 1013. So a few addresses cannot hold all 300 places, but 300 addresses with one place each can (nothing to take from anybody).
 - Frames per client address per UTC day: 800,000. The next frame past that closes the socket (1008) and the address gets 429 on upgrade until the next day. Closed rather than ignored because every incoming frame is billed by Cloudflare whether or not it is dropped. Kept in memory only (and emptied if it ever holds 200,000 addresses).

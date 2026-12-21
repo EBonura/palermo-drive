@@ -72,3 +72,10 @@ test('optional roster refresh never opens or splits a packet',()=>{
   assert.equal(u.end(),false);
   assert.equal(u.canAppend(1),false);
 });
+
+test('small fleet opt-in stays outside a legacy bundle',()=>{
+  const {out,u}=setup();
+  const fleet=Uint8Array.of(OUT.FLEET,pose.length,...pose);
+  u.begin();u.send(ack);u.send(fleet);u.send(info);u.end();
+  assert.deepEqual(out,[ack,fleet,info]);
+});

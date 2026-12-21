@@ -2217,7 +2217,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const ty = TYPES[model === 'carrozzaTour' ? 'carrozza' : model];
       return { model, length: ty?.L, width: ty?.W, line: (model === 'bus' || model === 'busOld') ? ROWS[0] : undefined, geometry: MODELS[model], material: MAT, extras };
     },
-    streetVehicles: lanes.active, junction:lanes.junction, alignQueue:lanes.alignQueue, seedQueue:lanes.seedQueue, alignDriver: lanes.alignDriver,
+    streetVehicles: lanes.active, peerLane:lanes.peerLane, junction:lanes.junction, alignQueue:lanes.alignQueue, seedQueue:lanes.seedQueue, alignDriver: lanes.alignDriver,
     restoreWreck(id,x,z,ttl,sx,sz){
       const v=lanes.active.get(id);
       if(!sharing||!v||v.dead||v.down||v.grinder||

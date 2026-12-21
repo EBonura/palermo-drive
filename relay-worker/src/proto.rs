@@ -91,6 +91,9 @@ pub const CAP_PARTS: u8 = 2;
 pub const CAP_STREET: u8 = 4;
 // V3 accepts same-tick length-delimited client messages (uplink.rs).
 pub const CAP_BUNDLE: u8 = 8;
+/// A v3 client can opt in to T_TRAFFIC by wrapping one state (peer_traffic.rs).
+pub const CAP_TRAFFIC: u8 = 16;
+pub const T_TRAFFIC: u8 = 96;
 pub const T_STREET: u8 = 16;
 pub const HIT_LEN: usize = 8;
 /// The Garage parts a vehicle wears (owner, 3 Dec 2026), kept out of the info so that names stay whole and an old game, which rejects an ENTER with anything after the name, is never sent them.
@@ -347,7 +350,7 @@ pub fn street_frame(from: u16, hits: &[u8], distance: f32) -> Option<Vec<u8>> {
 }
 
 pub fn caps_frame() -> Vec<u8> {
-    vec![T_CAPS, CAP_ROSTER_LONG | CAP_PARTS | CAP_STREET | CAP_BUNDLE]
+    vec![T_CAPS, CAP_ROSTER_LONG | CAP_PARTS | CAP_STREET | CAP_BUNDLE | CAP_TRAFFIC]
 }
 
 /// `[14][handle u16][code] x n`: what the player wears, to a player that said it understands.
@@ -542,7 +545,7 @@ pub mod tests {
         for bad in [&[6u8, 0][..], &[6, 2], &[6, 1, 0], &[6, 0, 1], &[6, 1, 1, 1]] {
             assert_eq!(parse(bad), Err(ParseError::Malformed), "{bad:?}");
         }
-        assert_eq!(caps_frame(), vec![12, 15]);
+        assert_eq!(caps_frame(), vec![12, 31]);
         let e: &[(u16, f32, f32, &[u8])] = &[(7, 120.0, -60.0, &[1, 2, 1, b'a'])];
         assert_eq!(roster_frame(5, e), vec![11, 5, 0, 1, 7, 0, 2, 0, 255, 255, 1, 2, 1, b'a']);
         assert_eq!(roster_long_frame(5, e), vec![13, 5, 0, 1, 0, 7, 0, 2, 0, 255, 255, 1, 2, 1, b'a'], "the same entry behind a u16 count");

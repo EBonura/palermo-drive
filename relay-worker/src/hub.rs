@@ -2,6 +2,8 @@
 //! (send, close, save an attachment) the Worker glue must carry out. That keeps every rule testable natively.
 //! Nothing here sets a timer: every rule that involves time is checked when the next event arrives. That includes batching (`flush_due`).
 
+#[path = "peer_traffic.rs"]
+mod peer_traffic;
 #[path = "visibility.rs"]
 mod visibility;
 use crate::interest::select_set;
@@ -40,6 +42,7 @@ pub struct Conn {
     pub parts: Vec<u8>,
     pub parts_ok: bool,
     street_ok: bool,
+    traffic_ok: bool,
     pub pos: Option<(f32, f32)>,
     /// Who this player receives.
     pub set: Vec<u16>,
@@ -63,6 +66,8 @@ pub struct Conn {
     sync_last_state: u64,
     street_tx: Bucket,
     street_rx: Bucket,
+    traffic_tx: Bucket,
+    traffic_rx: Bucket,
     all: Bucket,
     say: Bucket,
     to: Bucket,
@@ -91,10 +96,13 @@ impl Conn {
             parts: vec![],
             parts_ok: false,
             street_ok: false,
+            traffic_ok: false,
             sync_due: 0,
             sync_last_state: 0,
             street_tx: Bucket::full((4.0, 6.0), now),
             street_rx: Bucket::full((15.0, 30.0), now),
+            traffic_tx: Bucket::full((2.0, 3.0), now),
+            traffic_rx: Bucket::full((4.0, 6.0), now),
             pos: None,
             set: vec![],
             watchers: vec![],
@@ -128,7 +136,7 @@ impl Conn {
     pub fn encode(&self) -> Vec<u8> {
         let mut o = vec![3u8];
         o.extend_from_slice(&self.handle.to_le_bytes());
-        o.push(self.helloed as u8 | (self.pos.is_some() as u8) << 1 | (self.street_ok as u8) << 2);
+        o.push(self.helloed as u8 | (self.pos.is_some() as u8) << 1 | (self.street_ok as u8) << 2 | (self.traffic_ok as u8) << 3);
         o.extend_from_slice(&self.connected_ms.to_le_bytes());
         o.push(self.ip.len() as u8);
         o.extend_from_slice(self.ip.as_bytes());
@@ -199,6 +207,7 @@ impl Conn {
         c.set = set;
         if record == 3 {
             c.ver = r.u8()?;
+            c.traffic_ok = flags & 8 != 0 && c.ver == VERSION_3;
             c.k = r.u8()? as usize;
             if (c.ver != VERSION && c.ver != VERSION_3) || c.k == 0 || c.k > K_MAX {
                 return None;
@@ -464,7 +473,12 @@ impl Hub {
             self.stats.bytes_in += len as u64;
         }
         c.last_seen = now;
-        if b.len() > MAX_FRAME {
+        // Only the bounded, opted-in v3 traffic envelope may exceed MAX_FRAME.
+        // No recursion or bundles. Its one pose has the ordinary charge and checks.
+        let wrapped = if c.helloed && c.ver == VERSION_3 && arrival.is_some() && b.first() == Some(&10) {
+            peer_traffic::split(b)
+        } else { None };
+        if b.len() > MAX_FRAME && wrapped.is_none() {
             self.kick(handle, CLOSE_TOO_BIG, "frame too big", now, &mut acts);
             return acts;
         }
@@ -491,7 +505,7 @@ impl Hub {
             }
             return acts;
         }
-        let frame = match parse(b) {
+        let frame = match parse(wrapped.map_or(b, |(pose, _)| pose)) {
             Ok(f) => f,
             Err(ParseError::BadHello) => {
                 self.kick(handle, CLOSE_POLICY, "bad hello", now, &mut acts);
@@ -533,7 +547,12 @@ impl Hub {
             (false, _) => self.kick(handle, CLOSE_POLICY, "hello first", now, &mut acts),
             (true, Frame::Hello { .. }) => self.kick(handle, CLOSE_POLICY, "second hello", now, &mut acts),
             (true, Frame::Info { info }) => self.on_info(handle, info, now, &mut acts),
-            (true, Frame::State { body, x, z, hits }) => self.on_state(handle, body, (x, z), hits, now, &mut acts),
+            (true, Frame::State { body, x, z, hits }) => {
+                self.on_state(handle, body, (x, z), hits, now, &mut acts);
+                if let Some((_, payload)) = wrapped {
+                    self.peer_traffic(handle, (x, z), payload, now, &mut acts);
+                }
+            }
             (true, Frame::Say { phrase }) => self.on_say(handle, phrase, now, &mut acts),
             (true, Frame::To { handle: target, direct }) => self.on_to(handle, target, direct, now, &mut acts),
             (true, Frame::Roster { long }) => self.on_roster(handle, long, now, &mut acts),

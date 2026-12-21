@@ -1,6 +1,7 @@
 // Opt-in passive QA against the staging site only. Two isolated clients in
 // staging's single room. No injected events, local relay or simulated peers.
-// node tools/bench/staging-pair.mjs --live-stg [--long] [--site=Marina|Francia]
+// node tools/bench/staging-pair.mjs --live-stg [--long] [--site=Marina|Francia] [--pilot|--pilot-off] [--stagger=5000] [--cpu=4]
+import { pilotCoverage, pilotFailures } from './pilot-metrics.mjs';
 import { queueSplit, queueCoverage, queueRecovery } from './queue-split.mjs';
 import { worldHour } from '../../src/core/world-hour.js';
 import { createRequire } from 'node:module';
@@ -9,6 +10,13 @@ import assert from 'node:assert/strict';
 import { CHROME, GPU_ARGS } from '../build/browser.mjs';
 const puppeteer=createRequire(new URL('../build/package.json',import.meta.url))('puppeteer-core');
 const host='https://stg.palermo-drive.it', relay='wss://relay-stg.palermo-drive.it/r';
+const control=process.argv.includes('--pilot-off');
+assert.ok(!(control&&process.argv.includes('--pilot')),'Choose one pilot mode');
+const pilot=control||process.argv.includes('--pilot');
+const touchCpu=Number(process.argv.find(a=>a.startsWith('--cpu='))?.slice(6)??1);
+assert.ok(Number.isFinite(touchCpu)&&touchCpu>=1&&touchCpu<=16,'Touch CPU slowdown must be 1–16');
+const stagger=Number(process.argv.find(a=>a.startsWith('--stagger='))?.slice(10)??0);
+assert.ok(Number.isSafeInteger(stagger)&&stagger>=0&&stagger<=60000,'Invalid stagger in milliseconds');
 const duration=process.argv.includes('--long')?24000:5000;
 const siteFilter=process.argv.find(a=>a.startsWith('--site='))?.slice(7);
 const sites=[['Marina',606,-195,-1.929],['Francia',-3398.31,-4376.20,-1.178]]
@@ -37,21 +45,31 @@ async function client(browser, i, x,z,th){
     const key=[x,z,i?'touch':'desktop',trace].join(' ');
     errors.set(key,(errors.get(key) || 0)+1);
   });
-  await page.evaluateOnNewDocument((relay,name)=>{
+  await page.evaluateOnNewDocument((relay,name,pilot)=>{
     Object.defineProperty(navigator,'doNotTrack',{get:()=>'1'});
     // Reject any socket other than the staging relay before connection.
     const WS=window.WebSocket;
+    const wire=pilot && (window.__pairWire={opens:0,closes:0,tx:0,rx:0,txBytes:0,rxBytes:0});
     window.WebSocket=class extends WS {
       constructor(url,...args) {
         if (String(url)!==relay) throw Error('unexpected relay');
         super(url,...args);
+        if(wire){
+          this.addEventListener('open',()=>wire.opens++);
+          this.addEventListener('close',()=>wire.closes++);
+          this.addEventListener('message',({data})=>{wire.rx++;wire.rxBytes+=data.byteLength});
+          this.send=data=>{
+            super.send(data);
+            wire.tx++;wire.txBytes+=data.byteLength;
+          };
+        }
       }
     };
     localStorage.setItem('palermoDrive.onboard.v1','1');
     localStorage.setItem('palermoDrive.net.v1',JSON.stringify({name,offline:false}));
-  },relay,'StgTest'+(i?'B':'A'));
+  },relay,'StgTest'+(i?'B':'A'),pilot);
   const at=[x+i*5*Math.cos(th),z-i*5*Math.sin(th),th];
-  await page.goto(host+'/?play&debug&help=0&cloud=off&at='+at.join(','),{waitUntil:'domcontentloaded'});
+  await page.goto(host+'/?play&debug&help=0&cloud=off&at='+at.join(',')+(control?'&pilot=off':''),{waitUntil:'domcontentloaded'});
   try{
     await page.waitForFunction(([x,z])=>window.game?.world && !document.querySelector('#loading:not(.gone)') && Math.hypot(game.car.x-x,game.car.z-z)<12 &&
         window.__p2p?.relay().ready && window.__peds && window.__props?.jobs &&
@@ -80,7 +98,10 @@ function snapshot([x,z]){
 
 // Use the last simulation tick, not the wall time at which CDP reads it.
 // Return only local samples. Evaluate the two traces at common tick times.
-async function trace([x,z,duration]){
+async function trace([x,z,duration,pilot]){
+  const start=pilot && {...__p2p.pilot()}, wire=pilot && {...window.__pairWire};
+  let changed=0,clockFallback=0;
+  const started=performance.now();
   const d=__peds, frames=[], stop=performance.now()+duration;
   // Passive browser frame timing for the live pair. This is a desktop
   // browser with a touch viewport, not a physical phone GPU reading.
@@ -96,7 +117,13 @@ async function trace([x,z,duration]){
     await new Promise(resolve=>setTimeout(resolve,75));
     const room=__p2p.relay();
     if(room.online!==2||!room.ready||document.hidden||__p2p.stats.threw) throw Error('lost live staging pair');
-    const time=d.streetTime()*1000;
+    const tick=pilot && game.traffic.junction?.tick;
+    const time=tick>0?tick*100/3:d.streetTime()*1000;
+    if(pilot){
+      if(!(tick>0))clockFallback++;
+      const state=__p2p.pilot();
+      if(state.zone!==start.zone || state.owner!==start.owner)changed++;
+    }
     if(time===frames.at(-1)?.time)continue;
     const v={},p={};
     for(const car of game.traffic.vehicles){
@@ -104,16 +131,25 @@ async function trace([x,z,duration]){
       if(!Number.isFinite(car.x) || !Number.isFinite(car.z) || !Number.isFinite(car.v))
         throw Error('Invalid shared vehicle '+car.streetId+' '+car.name+' at '+car.x+','+car.z+' speed '+car.v);
       if(Math.hypot(car.x-x,car.z-z)<150)
-        v[car.streetId]=[car.x,car.z,car.name,car.path?.id,Math.round(car.sampleTime),!!car.parkingHold,car.v,car.queueSent];
+        v[car.streetId]=[car.x,car.z,car.name,car.path?.id,Math.round(car.sampleTime),!!car.parkingHold,car.v,car.queueSent,car.departureMs,
+          car.peerTick===time,car.path?.kind];
     }
     for(let i=0;i<d.N.n;i++)
       if(d.streetIds[i]&&d.ST[i]<4&&Math.hypot(d.X[i]-x,d.Z[i]-z)<85)
         p[d.streetIds[i]]=[d.X[i],d.Z[i],d.VAR[i]];
-    frames.push({v,p,time,now:performance.now()});
+    frames.push({v,p,time,tick,now:performance.now()});
   }
   const elapsed=intervals.reduce((a,b)=>a+b,0);
   intervals.sort((a,b)=>a-b);
-  return {frames,timing:{frames:intervals.length,fps:elapsed?Math.round(10000*intervals.length/elapsed)/10:null,
+  let diagnostics;
+  if(pilot){
+    const total=window.__pairWire,seconds=(performance.now()-started)/1000;
+    const delta=Object.fromEntries(Object.keys(wire).map(k=>[k,total[k]-wire[k]]));
+    diagnostics={handle:__p2p.relay().handle,start,end:__p2p.pilot(),changed,clockFallback,
+      bad:__p2p.stats.rxBad,dropped:__p2p.stats.rxDropped,total,delta,seconds,
+      uploadsPerSecond:delta.tx/seconds,uploadBytesPerSecond:delta.txBytes/seconds};
+  }
+  return {frames,diagnostics,timing:{frames:intervals.length,fps:elapsed?Math.round(10000*intervals.length/elapsed)/10:null,
     p95:intervals[Math.floor(intervals.length*.95)]??null,over50:intervals.filter(t=>t>50).length}};
 }
 function compare(a,b,type,x,z){
@@ -164,10 +200,20 @@ try{
   for(const [site,x,z,th] of sites) {
     const occupancy=await status();
     assert.ok(occupancy.ok && occupancy.online===0,'Staging room occupied');
-    const clients=await Promise.all([0,1].map(i=>client(browser,i,x,z,th)));
+    const clients=stagger ? [await client(browser,0,x,z,th)] : await Promise.all([0,1].map(i=>client(browser,i,x,z,th)));
     try{
+      if(stagger){
+        await sleep(stagger);
+        clients.push(await client(browser,1,x,z,th));
+      }
+      if(touchCpu!==1){
+        // Keep loading and the desktop client at native speed.
+        const cdp=await clients[1].page.createCDPSession();
+        await cdp.send('Emulation.setCPUThrottlingRate',{rate:touchCpu});
+        console.log(JSON.stringify({site,touchCpu}));
+      }
       await sleep(5500);
-      const both=fn=>Promise.all(clients.map(c=>c.page.evaluate(fn,[x,z,duration])));
+      const both=fn=>Promise.all(clients.map(c=>c.page.evaluate(fn,[x,z,duration,pilot])));
       const [A,B]=await both(snapshot);
       const info=[A.info,B.info];
       console.log(JSON.stringify({site,info}));
@@ -188,7 +234,13 @@ try{
         }
         if(!match||!A[k].length)failures.push([site,k]);
       }
-      const [{frames:a,timing:desktop},{frames:b,timing:touch}]=await both(trace);
+      const [{frames:a,timing:desktop,diagnostics:left},{frames:b,timing:touch,diagnostics:right}]=await both(trace);
+      if(pilot){
+        const clients=[left,right],coverage=pilotCoverage(a,b,x,z);
+        const issues=pilotFailures(clients,coverage,control);
+        console.log(JSON.stringify({site,pilot:{control,stagger,clients,coverage,issues}}));
+        for(const issue of issues)failures.push([site,issue]);
+      }
       console.log(JSON.stringify({site,timing:{desktop,touch}}));
       const drift={};
       for(const k of ['p','v']){

@@ -22,7 +22,7 @@ export function createUplink(link,stats) {
     return ok;
   }
   function send(f){
-    if(!collecting || f[0]===OUT.HELLO || f.length>MAX_FRAME-2)
+    if(!collecting || f[0]===OUT.HELLO || f[0]===OUT.FLEET || f.length>MAX_FRAME-2)
       return flush() && transmit(f);
     if(count && (count===4 || end+1+f.length>MAX_FRAME) && !flush())return false;
     if(!link.canSend())return false;

@@ -18,8 +18,9 @@ import { createWheel } from './wheel.js';
 import { createPanel } from './panel.js';
 import { zone } from '../ui/hud.js';
 import { createLink } from './link.js';
+import { peerPilot } from './peer-pilot.js';
 import { createUplink } from './uplink.js';
-import { CAP_BUNDLE } from './wire.js';
+import { CAP_BUNDLE, CAP_FLEET } from './wire.js';
 import { streetEvents } from './street-events.js';
 import { syncRelayTime, startStreetClock, clockState, sampleStreetTime } from './street-clock.js';
 import { RELAY_URL } from './relay-url.js';
@@ -196,6 +197,7 @@ export function createOnline(env) {
   }
   const vendorReceive = env.traffic && vendorEvents(env.traffic, others, car,
     (h, bytes) => direct(h, bytes, 2), () => ready && game.state === 'play');
+  const pilot=peerPilot(env.traffic,car,others,()=>selfHandle);
   const streets = streetEvents({ traffic: env.traffic, pedestrians: env.pedestrians, props: env.props, others, car, handle: () => selfHandle,
     onHorn: detail => dispatchEvent(new CustomEvent('pd-remote-horn', { detail })),
     active: () => ready && game.state === 'play' && !game.garage });
@@ -204,7 +206,7 @@ export function createOnline(env) {
   const bump = createBump({ send: (id, bytes) => direct(id, bytes), crunch: k => sfx('crunch', k), feel: k => vehicle.camFx({ trauma: 0.3 + 0.6 * k, kick: 0.3 + 0.7 * k, hop: 0.4 + 1.4 * k }), hit: id => autoList(id, true) });
   // everything about the others goes when the link does: a car on the street whose player the relay can no longer vouch for is a ghost
   function forgetAll() {
-    bundleAllowed=false; streets.enable(false);
+    bundleAllowed=false; streets.enable(false); pilot.enable(false);
     sciarra?.dropped();   // my own connection went in the middle of a Sciarra with a player: they see me gone and have the win, so it is a loss here (it counted as their leaving: a win on both sides)
     panel.clear(); wheel.close();
     for (const p of others.values()) { clearProp(p); if (p.shown) rm.remove(p.handle); }
@@ -361,19 +363,22 @@ export function createOnline(env) {
     if (!ready || inMenu()) return;
     if (last && last.away) forceState = true;   // back from the menu: say so at once, moved or not
     const early = !stateDue(now, audienceD());
+    const fleet=pilot.due(now);
     // Check nearby shared-traffic corrections at the original parked cadence.
     // A check without a correction consumes no WebSocket message.
     if (early) {
       if (now - last.t < SEND_NEAR) return;
-      if (!streets.due(now)) {
+      if (!fleet && !streets.due(now)) {
         if (!stats.sleeping || audienceD() >= 100 || now - last.t < KEEP_PARKED || now < checkRepairAt) return;
         checkRepairAt = now + KEEP_PARKED;
       }
     }
     const impacts = streets.pack(now,early);
-    if (early && !impacts?.length) return;
+    if (early && !impacts?.length && !fleet) return;
     const f = stateFrame(carState(now), impacts);
-    if (tx(f)) {
+    const packet=pilot.wrap(f,now,fleet);
+    if (tx(packet)) {
+      pilot.sent(packet,now);
       stateTimes[stateCursor++ & 3] = now;
       streets.sent(impacts, now, early);
       last = { ...readOwnState(f), t: now, rested: stats.sleeping }; forceState = false;
@@ -414,7 +419,13 @@ export function createOnline(env) {
     try { route(data, now); } catch (e) { stats.threw++; }
   }
   function route(data, now) {
-    const b = toBytes(data), f = parseFrame(b);
+    const b = toBytes(data);
+    if (ready && b?.[0]===IN.FLEET) {
+      stats.rxBytes+=b.length;
+      if(!inMenu())pilot.receive(b,now);
+      return;
+    }
+    const f = parseFrame(b);
     if (!f) { stats.rxBad++; return; }
     stats.rxBytes += b.length;
     if (f.type === IN.WELCOME) {
@@ -437,7 +448,7 @@ export function createOnline(env) {
       return;
     }
     if (f.type === IN.ONLINE) { onlineCount = f.online; return; }
-    if (f.type === IN.CAPS) { bundleAllowed=relayVer>=3 && !!(b[1]&CAP_BUNDLE); streets.enable(f.street && relayVer >= 3); if (streets.enabled) { startStreetClock(now); forceState = true; } rosterLong = f.rosterLong; partsAllowed = f.parts && relayVer >= 3; return; }   // sent after WELCOME by a relay that has the long roster; an older one sends nothing, and then we ask the old way
+    if (f.type === IN.CAPS) { pilot.enable(relayVer>=3 && (b[1]&CAP_FLEET) && params.get('pilot')!=='off'); bundleAllowed=relayVer>=3 && !!(b[1]&CAP_BUNDLE); streets.enable(f.street && relayVer >= 3); if (streets.enabled) { startStreetClock(now); forceState = true; } rosterLong = f.rosterLong; partsAllowed = f.parts && relayVer >= 3; return; }   // sent after WELCOME by a relay that has the long roster; an older one sends nothing, and then we ask the old way
     if (f.type === IN.ROSTER) { roster = f.list; onlineCount = f.online; rosterGot = performance.now(); return; }
     if (f.type === IN.AUDIENCE) {   // how far the nearest holder is: a nearer one than before, or the first, is owed a state at once (it holds our latest, possibly old, from its ENTER)
       if (relayVer < 3) { stats.rxBad++; return; }
@@ -1189,7 +1200,7 @@ export function createOnline(env) {
     isOnline: online, streetPeers: () => others.values(), streetRemotes: () => rm.remotes, sharedStreets: () => streets.enabled && ready && online(),
     statsName: () => named && agreed && ready ? myName : '',   // the play log (src/services/playlog.js) sends the name only while the player is online by their own yes; solo and unanswered send none
     // test hooks, under the name the tools have always used (window.__p2p)
-    debug: { streetClock: clockState, streetStats: streets.stats, sharedStreets: () => streets.enabled, mapPlayers, log, stats, bump: bump.stats, peers: others, remotes: rm.remotes, DRAW_R, shownCap, maxTracked: () => maxTracked, audience: () => audience, relayVer: () => relayVer, cars: () => [...rm.remotes.values()].filter(r => !r.far).length,
+    debug: { pilot: pilot.stats, streetClock: clockState, streetStats: streets.stats, sharedStreets: () => streets.enabled, mapPlayers, log, stats, bump: bump.stats, peers: others, remotes: rm.remotes, DRAW_R, shownCap, maxTracked: () => maxTracked, audience: () => audience, relayVer: () => relayVer, cars: () => [...rm.remotes.values()].filter(r => !r.far).length,
       relay: () => ({ url: relayUrl, state: link.state, fails: link.fails, waitMs: Math.round(link.waitMs), ready, handle: selfHandle, online: onlineCount, why: whyNot.state, asks: whyNot.asks }),
       peerInfo: () => [...others.values()].map(p => ({ handle: p.handle, name: p.name, shown: p.shown, held: p.held, far: p.far, age: Math.round(performance.now() - p.lastRx), x: Math.round(p.x) })),
       garage, peerParts: handle => { const p = others.get(handle); return p && p.parts; },   // test hooks (tools/online/parts.mjs)

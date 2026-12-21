@@ -1,3 +1,4 @@
+import {peerLanes} from './peer-lanes.js';
 import { queueOrder } from './queue-order.js';
 // Loaded road tiles contain fragments of the same global lane schedule.
 // Route and departure number identify an actor, never the local slot. The
@@ -699,6 +700,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     return false;
   }
 
+  const peers=peerLanes(G,heads,mix,pose,place,spawn,active,away);
   function update(x,z,now,limit,focusX=x,focusZ=z,paired=false,capacity=limit){
     // Opposite cameras must not select different boundary departures
     // that subsequently change who enters the junction first.
@@ -719,9 +721,12 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     if(junction.pending)applySnapshot(now);
     if(repairs.size)retryRepairs(now);
     if(orders.size)orders.step(now);
-    let used=0;
+    let used=peers.lane.frame ? peers.follow(now,dt,capacity) : 0;
+    const following=used>0;
     for(const v of active.values()) {
+      if(following && v.peerTick===now)continue;
       v.inLane=false;
+      if(following && !peers.local(v) && peers.covers(v,v.path?.kind))continue;
       if ((v.driverOut || v.parkingHold || v.parkingGap<Infinity || v.ownerGap!=null) && blocked(v,v.streetId,x,z,now,dt,paired)) used++;
       if(v.ownerGap!=null)v.ownerGap=undefined;
     }
@@ -788,6 +793,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
       rank++;
       let v=active.get(c.id);
       if(v&&!v.dead&&(v.fly||v.down||v.pinT>0||v.stranded)){v.inLane=true;continue;}
+      if(following && (v?.peerTick===now || (peers.covers(c.pose,c.p.kind) && !v?.inLane)))continue;
       if(v?.inLane && !v.dead){
         heldLeft--;
         const h=v.parkingHold;
@@ -928,5 +934,5 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap) {
     v.h=Math.atan2(scratch.dx-scratch.dz*slope,scratch.dz+scratch.dx*slope);
     return true;
   }
-  return {update,active,junction,grinder,retire,alignDriver,alignQueue,seedQueue,rewind,taken(id,ms){retire(id,ms+60000);}};
+  return {update,active,peerLane:peers.lane,junction,grinder,retire,alignDriver,alignQueue,seedQueue,rewind,taken(id,ms){retire(id,ms+60000);}};
 }
