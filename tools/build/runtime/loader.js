@@ -5,13 +5,34 @@
 // fetch(url).then(r => r.json()) unchanged.
 import { decode, decodeSteps } from './decode.js';
 
+// A file the game cannot start without is asked for again when it fails: one lost request on a phone's network used to leave the
+// loading screen up for ever. The later tries go past the browser's cache, which may hold the failed answer.
+const WAITS = [500, 1500, 4000];
+export async function fetchAgain(ask, url, options, waits = WAITS) {
+  for (let i = 0; ; i++) {
+    let r, error;
+    try { r = await ask(url, i ? { ...options, cache: 'reload' } : options); } catch (e) { error = e; }
+    if (r?.ok) return r;
+    if (i >= waits.length || options?.signal?.aborted) { if (error) throw error; return r; }
+    await new Promise(next => setTimeout(next, waits[i]));
+  }
+}
+// Still missing: the page is probably older than the release on the server, whose files have new names. A new page has the right
+// ones. Once only (tools/build/build.mjs does the same for the game's script).
+const ONCE = 'pd-boot-again';
+function newPage() {
+  try { if (sessionStorage.getItem(ONCE)) return; sessionStorage.setItem(ONCE, '1'); } catch { return; }
+  location.reload();
+}
+
 export async function loadBlobs(base, blobs, opts = {}) {
   const get = async b => {
-    const r = await fetch(base + b.file);
+    const r = await fetchAgain(fetch, base + b.file);
     if (!r.ok) throw new Error('data blob ' + b.file + ': ' + r.status);
     Object.assign(window, decode(new Uint8Array(await r.arrayBuffer())));
   };
-  await Promise.all(blobs.filter(b => !b.late).map(get));
+  try { await Promise.all(blobs.filter(b => !b.late).map(get)); } catch (e) { newPage(); throw e; }
+  try { sessionStorage.removeItem(ONCE); } catch { /* no storage: nothing was kept */ }
   // late blobs (the far city) start downloading once the critical data is in, so they never compete with it.
   // main.js builds the far city when window.__pdLate resolves.
   const late = blobs.filter(b => b.late);
@@ -84,7 +105,7 @@ function installTileShim(worldHash, compressedTiles) {
         }
       }
       if (!bytes) {
-        r = await orig(bin + suffix, options);
+        r = await fetchAgain(orig, bin + suffix, options);
         if (!r.ok) return r;
         bytes = new Uint8Array(await r.arrayBuffer());
       }
