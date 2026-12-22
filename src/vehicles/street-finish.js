@@ -4,7 +4,7 @@ import { apePanels, transitPanels } from './commercial-body.js';
 // vehicles driven locally or online. Emit the traffic shader's native
 // attributes so all of a model's paint colours still share a draw.
 import * as THREE from 'three';
-import { streetBody } from './street-body.js';
+import { streetBody, looks } from './street-body.js';
 import { SURF, bakeShade } from './surface.js';
 
 const saloon = [1.78,1.46,4.5,2.66,1.56,.31,.2];
@@ -47,6 +47,7 @@ export function streetFinish(name, base, family) {
     face([x,y-b,z+a],[x,y-b,z-a],[x,y+b,z-a],[x,y+b,z+a],color,kind);
   }
   const spokes = name==='smart'? 8 : bus||ape||name.includes('van') ? 6 : 5;
+  const capped = looks[name]?.cap;
   function wheel(x,z,r,b) {
     const sign = Math.sign(x), outer = x+sign*(b/2+.028);
     pivot = [r,z,z>0?1:0,scooter?0:x];
@@ -56,7 +57,11 @@ export function streetFinish(name, base, family) {
       const a=sign*j*2*Math.PI/(spokes*3), b=sign*(j+1)*2*Math.PI/(spokes*3);
       face(shoulder(a),shoulder(b),point(b,.69,0),point(a,.69,0),j%3===0?0x28292b:0x242528,SURF.sidewall);
       face(point(a,.69,0),point(b,.69,0),point(b,.56,.006),point(a,.56,.006),steel,SURF.chrome);
-      face(point(a,.56,.006),point(b,.56,.006),point(b,.18,.013),point(a,.18,.013),j%3===1?bright:dark,j%3===1?SURF.steel:SURF.plastic);
+      if(capped) {
+        // A pressed hubcap: slots round its rim, plain to the middle.
+        face(point(a,.56,.006),point(b,.56,.006),point(b,.45,.011),point(a,.45,.011),j%3===1?dark:0xb4babd,j%3===1?SURF.plastic:SURF.steel);
+        face(point(a,.45,.011),point(b,.45,.011),point(b,.18,.02),point(a,.18,.02),0xb4babd,SURF.steel);
+      } else face(point(a,.56,.006),point(b,.56,.006),point(b,.18,.013),point(a,.18,.013),j%3===1?bright:dark,j%3===1?SURF.steel:SURF.plastic);
     }
     side(outer+sign*.016,r,z,r*.28,r*.28,steel,SURF.chrome);
     pivot = fixed;

@@ -29,14 +29,11 @@ function bonnetStripe(b, hw, c) {
   b.hexa([[-hw, y0 - 0.01, z0], [hw, y0 - 0.01, z0], [hw, y1 - 0.01, z1], [-hw, y1 - 0.01, z1], [-hw, y0 + 0.008, z0], [hw, y0 + 0.008, z0], [hw, y1 + 0.008, z1], [-hw, y1 + 0.008, z1]], c, 0);
 }
 const FLANK = SEDAN.trackWidth / 2 + SEDAN.wheelWidth / 2 - 0.005;   // just proud of the doors
-// Polizia: white body, blue band on the doors and a blue stripe over the bonnet. Instance colour stays white-ish.
+// Polizia: the sky blue of the Polizia di Stato (instance colour), a white band on the doors and a white stripe over the bonnet.
 function polizia() {
   const b = hatch(SEDAN); b.crew = CREW.law;   // two officers in front (src/vehicles/cabin.js), when the traffic builds it with its cabin
-  for (const s of [1, -1]) {
-    b.box(s * FLANK - 0.006, s * FLANK + 0.006, 0.7, 0.8, -2.0, 1.7, BLUE);
-    b.box(s * FLANK - 0.006, s * FLANK + 0.006, 0.8, 0.82, -2.0, 1.55, WHITE);
-  }
-  bonnetStripe(b, 0.2, BLUE);
+  for (const s of [1, -1]) b.box(s * FLANK - 0.006, s * FLANK + 0.006, 0.7, 0.8, -2.0, 1.7, WHITE);
+  bonnetStripe(b, 0.2, WHITE);
   bar(b, SEDAN.H, 0, 0.36);
   return b;
 }

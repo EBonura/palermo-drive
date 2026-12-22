@@ -29,6 +29,7 @@ import { onAudioRecover } from '../audio/audio-recover.js';
 import { DANCE_CAST } from '../../assets/peds/sprites.js';
 import { MARTORANA } from '../landmarks/lmc-martorana.js';
 import { buildPolizia } from '../../assets/traffic/police-models.js';
+import { streetFinish } from '../vehicles/street-finish.js';
 import { makeMaterial } from '../../assets/traffic/models.js';
 
 // the beats of bushwick-tarantella.m4a in hundredths of a second (494 of them; the file is 202.34 s long)
@@ -144,7 +145,10 @@ export function createDancers({ pedestrians, props, game, camera, anchor, scene,
   let parked = null;
   function patrolMesh() {
     if (!parked) {
-      parked = new THREE.Mesh(buildPolizia(), makeMaterial());
+      // One of the traffic's patrol cars, its sky blue painted into the shell: a plain mesh has no instance colour to take it from.
+      const shell = streetFinish('polizia', buildPolizia()), { color, tint } = shell.attributes, sky = new THREE.Color('#4a86c0');
+      for (let i = 0; i < color.count; i++) if (tint.getX(i)) color.setXYZ(i, color.getX(i) * sky.r, color.getY(i) * sky.g, color.getZ(i) * sky.b);
+      parked = new THREE.Mesh(shell, makeMaterial());
       parked.castShadow = parked.receiveShadow = true;
       parked.name = 'paf_patrol';
       parked.matrixAutoUpdate = false;

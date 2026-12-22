@@ -11,6 +11,7 @@ import { commercialCab, freight, cycleTrim, hatchTrim, lorryTrim, transitTrim, p
 import { cabDoors, batchCab, mountCab } from './lapa-cab.js';
 import { passengerCab, cushion } from './calessino.js';
 import { attachShell } from '../vehicles/shell.js';
+import { streetBody, TRIM } from '../vehicles/street-body.js';
 import { vehicleLOD, VehicleRoot } from '../vehicles/detail.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -21,10 +22,9 @@ import { cleanLook, lookKey, busLine } from '../garage/garage.js';
 import { busShell } from '../../assets/traffic/models.js';   // the city bus is the traffic's own, face for face
 import { ledBoard, LED } from '../vehicles/led-board.js';
 import { driver } from '../garage/driver.js';
-import { Panels, drawPeriodShape } from '../vehicles/period-cars.js';
 
 // ---------- shared assemblies ----------
-// One wheel: tyre + rim, in the wheel's own frame (the axle is the origin). style: 'lapa' whitewall, 'bike' alloy, 'car' flashy.
+// One wheel: tyre + rim, in the wheel's own frame (the axle is the origin). style: 'lapa' whitewall, 'bike' alloy, 'car' flashy (alloy below).
 function addWheel(K, W, style, rimOpt, M) {
   const r = W.r, w = W.w, S = W.s, X = W.x;
   if (K.compact) {
@@ -47,6 +47,7 @@ function addWheel(K, W, style, rimOpt, M) {
     S.add(M.trim,cylX(.054,.054,w+.053,8));
     return;
   }
+  if (style === 'car') { alloy(K, W, rimOpt); return; }
   if (style === 'moped') S.add(MAT.tyre, tor(r * 0.9, r * 0.1, 6, 22).clone().rotateY(PI / 2)); else {
     // Rolled shoulders, a flat contact band and sidewalls meeting the rim.
     const profile = [[.01,-.47],[.76,-.47],[.92,-.5],[1,-.33],[1,.33],[.92,.5],[.76,.47],[.01,.47]];
@@ -69,8 +70,6 @@ function addWheel(K, W, style, rimOpt, M) {
     S.add(MAT.chrome, tor(r * 0.8, r * 0.035, 3, 12).clone().rotateY(PI / 2)); S.add(MAT.alu, cylX(r * 0.14, r * 0.14, w + 0.04, 8)); spokes(MAT.chrome, 8, 1.58, 0.016);
   } else if (style === 'bike') {
     S.add(MAT.alu, cylX(r * 0.74, r * 0.74, w + 0.01, 14)); S.add(MAT.chrome, cylX(r * 0.2, r * 0.2, w + 0.03, 10)); spokes(MAT.dark, 3, 1.3, 0.1);
-  } else { // flashy stock rims of the tamarro car: dark dish, chrome star, gold hub
-    S.add(MAT.dark, cylX(r * 0.72, r * 0.72, w + 0.012, 16)); spokes(MAT.chrome, 3, 1.4, 0.15); S.add(MAT.gold, cylX(r * 0.2, r * 0.2, w + 0.036, 10));
   }
   if (rimOpt === 'spinner') { K.stage = 1; // free-spinning blades on the outside (they keep turning when the wheel stops)
     const sides = Math.abs(W.cx) < 0.02 ? [-1, 1] : [Math.sign(W.cx)];
@@ -78,6 +77,32 @@ function addWheel(K, W, style, rimOpt, M) {
     for (const sd of sides) X.add(MAT.gold, cylX(r * 0.16, r * 0.16, 0.04, 8), sd * (w / 2 + 0.03), 0, 0);
     K.stage = null;
   }
+}
+
+// The Macchina tascia's wheels: a low tyre, a wide polished lip and five split spokes over a dark dish, a gold cap. A chosen rim is the same alloy in its own finish.
+function alloy(K, W, rimOpt) {
+  const r = W.r, w = W.w, S = W.s, X = W.x, sd = Math.sign(W.cx) || 1, h = w / 2, at = x => sd * (h + x), ry = sd * PI / 2;
+  const tyre = [[.74, -.5], [.95, -.5], [1, -.34], [1, .34], [.95, .5], [.76, .5]];
+  S.add(MAT.tyre, new THREE.LatheGeometry(tyre.map(([a, b]) => new THREE.Vector2(a * r, b * w)), 12).rotateZ(PI / 2));
+  const chosen = rimOpt && rimOpt !== 'spinner', rm = rimOpt === 'oro' ? MAT.gold : rimOpt === 'neri' ? MAT.black : rimOpt === 'rosa' ? PINKM : rimOpt === 'bianchi' ? MAT.white : MAT.chrome;
+  S.add(MAT.dark, new THREE.CircleGeometry(r * .76, 14), at(-.03), 0, 0, 0, ry);
+  S.add(MAT.dark, new THREE.CircleGeometry(r * .76, 8), -sd * h * .98, 0, 0, 0, -ry);
+  if (rimOpt) K.stage = 1;
+  S.add(rimOpt === 'neri' ? PINKM : rm, new THREE.RingGeometry(r * .66, r * .77, 14, 1), at(.002), 0, 0, 0, ry);
+  const pos = [];
+  for (let k = 0; k < 5; k++) for (const o of [-1, 1]) {
+    const a = k * TAU / 5, p = (rr, q, x) => [at(x), r * (rr * Math.cos(a) - q * Math.sin(a)), r * (rr * Math.sin(a) + q * Math.cos(a))];
+    const c = [p(.12, o * .02, .012), p(.12, o * .11, .012), p(.69, o * .19, .001), p(.69, o * .07, .001)];
+    if (sd * o > 0) c.reverse();
+    pos.push(...c[0], ...c[1], ...c[2], ...c[0], ...c[2], ...c[3]);
+  }
+  S.add(rm, runGeo(pos));
+  S.add(chosen && rimOpt !== 'bianchi' ? rm : MAT.gold, new THREE.CircleGeometry(r * .15, 8), at(.016), 0, 0, 0, ry);
+  if (rimOpt === 'spinner') {   // free-spinning blades on the outside (they keep turning when the wheel stops)
+    for (let k = 0; k < 3; k++) X.add(MAT.chrome, box(.02, r * .17, r * 1.5), sd * (h + .03), 0, 0, k * PI / 3);
+    X.add(MAT.gold, cylX(r * .16, r * .16, .04, 8), sd * (h + .04), 0, 0);
+  }
+  K.stage = null;
 }
 
 const RIM_STEEL = new THREE.MeshStandardMaterial({ color: '#c9ccce', roughness: 0.5, metalness: 0.35 }), RIM_WELL = new THREE.MeshStandardMaterial({ color: '#3a3c40', roughness: 0.7, metalness: 0.2 });
@@ -533,19 +558,8 @@ function buildMotorino(K, M, P, A) {
 }
 
 // ===================================================================================================================
-// THE TAMARRO CAR: the square sporting three-door of the eighties (the shape is 'hot-hatch' in src/vehicles/period-cars.js), lowered, tinted, flashy rims, a fat exhaust
+// THE TAMARRO CAR: the square sporting three-door of the eighties (the shape is 'tascia' in src/vehicles/street-body.js), lowered, tinted, flashy rims, a fat exhaust
 // ===================================================================================================================
-// A shape of period-cars.js drawn into a kit group: one geometry per material.
-class KitPanels extends Panels {
-  constructor(mats, other) { super(); this.mats = mats; this.other = other; this.by = new Map([[other, []]]); }   // the body paint goes first: slot 0 of the template's palette is what vehicle.js paints the opening lids with
-  face(part, pts, out) {
-    const m = this.mats[part.slice(part.indexOf('/') + 1)] || this.other, p = this.wound(pts, out); let l = this.by.get(m); if (!l) this.by.set(m, l = []);
-    for (let i = 1; i < p.length - 1; i++) l.push(...p[0], ...p[i], ...p[i + 1]);
-  }
-  into(T) {
-    for (const [m, l] of this.by) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(l, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(l.length / 3 * 2), 2)); g.computeVertexNormals(); T.add(m, g); }
-  }
-}
 // The tascia's cabin, seen through its smoked glass (MAT.smoke): a tub (floor, door cards with a band of the paint, the shelf under the back glass with its two
 // speakers), the dashboard with its binnacle and tunnel, two low sports seats and the bench with a stripe of the paint, the dice on their string. About 230
 // triangles, all of plain materials: they go into the body's one palette mesh, so no draw call and no material is added. Car frame; the driver sits at x 0.3.
@@ -586,13 +600,19 @@ function buildTascia(K, M, P, A) {
   K.group('tilt', [0, 0.3, 0]).group('bar', [0, 0.8, 0.4]);
   const T = K.on('tilt'), hw = TASCIA.trackWidth / 2 + TASCIA.wheelWidth / 2 - 0.01;
   K.stage = 1;
-  const S = new KitPanels({ underbody: MAT.dark, windshield: MAT.smoke, rearWindshield: MAT.smoke, doorWindow: MAT.smoke, quarterWindow: MAT.smoke, headlight_L: MAT.lamp, headlight_R: MAT.lamp,
-    rearLight_L: MAT.tail, rearLight_R: MAT.tail, indicators: MAT.orange, grille: MAT.black, doorSeam: MAT.dark, doorHandle: MAT.black, sideCladding: M.trim, frontBumperMain: M.trim, rearBumperMain: M.trim }, M.body);
-  drawPeriodShape('hot-hatch', TASCIA, S); S.into(T);
-  // front lip, plates, a banner-ready screen, the stock lip of a spoiler over the glass
-  T.add(M.trim, box(1.5, 0.03, 0.14), 0, 0.165, 1.78); T.add(MAT.white, box(0.42, 0.11, 0.015), 0, 0.3, 1.818); T.add(MAT.white, box(0.42, 0.11, 0.015), 0, 0.33, -1.818);
-  T.add(M.body, box(1.1, 0.03, 0.16), 0, 1.255, -0.86, 0.12);
-  hatchTrim(T,M);
+  // The shell is the traffic's (src/vehicles/street-body.js), in this rig's materials: the paint and the details take the livery's two colours.
+  const by = new Map([[M.body, []]]), shell = (a, b, c, d, colour, kind) => {   // the body paint goes first: slot 0 of the palette is what vehicle.js paints the opening lids with
+    const m = kind === SURF.paint ? M.body : colour === TRIM ? M.trim : kind === SURF.glass ? MAT.smoke : kind === SURF.head ? (colour > 0xe00000 ? MAT.lamp : MAT.chrome) : kind === SURF.tail ? MAT.tail
+      : kind === SURF.amber ? MAT.orange : kind === SURF.chrome || kind === SURF.steel ? MAT.chrome : MAT.black;
+    if (!by.has(m)) by.set(m, []);
+    by.get(m).push(...a, ...b, ...c); if (d) by.get(m).push(...a, ...c, ...d);
+  };
+  const none = () => {}, D = TASCIA;
+  streetBody('tascia', [...D.dimensions, D.wheelbase, D.trackWidth, D.wheelRadius, D.wheelWidth], SURF.glass, shell, none, none, none);
+  for (const [m, pos] of by) T.add(m, runGeo(pos));
+  // the front lip and the skirts, low and proud of the body
+  T.add(M.trim, box(1.36, 0.03, 0.16), 0, 0.185, 1.655);
+  hatchTrim(T);
   if (SEE_IN) tasciaCabin(T, M);
   K.stage = null;
   // 4 wheels (the front pair steers); wide tyres under low arches
@@ -602,18 +622,18 @@ function buildTascia(K, M, P, A) {
   for (const z of [-1.5, -0.3, 0.8, 1.6]) T.add(MAT.dark, box(1.0, 0.06, 0.08), 0, 0.3, z);
   T.add(MAT.dark, box(0.5, 0.04, 0.9), 0.3, 0.34, -0.2); T.tube(MAT.dark, [0.3, 0.4, 0.66], [0.3, 0.8, 0.4], 0.02); T.add(MAT.dark, tor(0.14, 0.02, 4, 14), 0.3, 0.815, 0.39, -0.99, 0, 0);
   // the fat stock exhaust: big oval can with a flared tip, right of centre
-  T.add(MAT.chrome, cylZ(0.07, 0.085, 0.22, 12, false), 0.5, 0.22, -1.88); T.add(MAT.dark, cylZ(0.05, 0.05, 0.24, 10, false), 0.5, 0.22, -1.88);
+  T.add(MAT.chrome, cylZ(0.07, 0.085, 0.22, 12, false), 0.5, 0.235, -1.81); T.add(MAT.dark, cylZ(0.05, 0.05, 0.24, 10, false), 0.5, 0.235, -1.81);
   Object.assign(A, {
-    kind: 'car', spoil: { y: 0.98, z: -1.7, w: 1.3, h: 0.16 }, neon: { x: 0.72, z0: -1.5, z1: 1.5, y: 0.17 }, glow: { w: 2.9, l: 5.0, z: 0 },
+    kind: 'car', spoil: { y: 0.83, z: -1.6, w: 1.3, h: 0.16 }, neon: { x: 0.72, z0: -1.5, z1: 1.5, y: 0.17 }, glow: { w: 2.9, l: 5.0, z: 0 },
     roof: { y: 1.305, z: -0.1, w: 0.8 }, rack: { y: 1.305, z: -0.45, w: 0.9, l: 0.6 },
-    flank: { x: hw + 0.008, y: 0.4, z: 0.26, l: 1.66, h: 0.38 }, top: { y: 1.305, z: -0.3, w: 0.9, l: 0.8 }, hood: { y: 0.795, z: 1.2, w: 1.2, l: 0.84 }, back: { y: 0.63, z: -1.75, w: 1.2, h: 0.2 }, front: null,
-    decals: { flank: { x: hw + 0.02, y: 0.5, z: -0.2, l: 1.3, h: 0.34 }, top: { y: 1.305, z: -0.3, w: 0.9, l: 0.8 }, hood: { y: 0.81, z: 1.2, w: 1.0, l: 0.8 }, back: { y: 0.63, z: -1.765, w: 1.2, h: 0.2 }, front: null },
+    flank: { x: hw + 0.008, y: 0.4, z: 0.26, l: 1.66, h: 0.38 }, top: { y: 1.305, z: -0.3, w: 0.9, l: 0.8 }, hood: { y: 0.81, z: 1.2, w: 1.2, l: 0.84 }, back: { y: 0.63, z: -1.75, w: 1.2, h: 0.2 }, front: null,
+    decals: { flank: { x: hw + 0.02, y: 0.5, z: -0.2, l: 1.3, h: 0.34 }, top: { y: 1.305, z: -0.3, w: 0.9, l: 0.8 }, hood: { y: 0.822, z: 1.2, w: 1.0, l: 0.8 }, back: { y: 0.63, z: -1.765, w: 1.2, h: 0.2 }, front: null },
     banner: { y: 1.12, z: 0.36, w: 1.16, h: 0.2 },
     heads: [[-0.52, 0.535, 1.75], [0.52, 0.535, 1.75]],
-    exh: [[0.5, 0.22, -1.97], [-0.5, 0.22, -1.97]], tails: [[-0.56, 0.64, -1.75], [0.56, 0.64, -1.75]], sub: { x: 0, y: 0.95, z: -1.1, w: 0.9, h: 0.3, d: 0.4, inCabin: true },
+    exh: [[0.5, 0.235, -1.86], [-0.5, 0.235, -1.86]], tails: [[-0.56, 0.64, -1.75], [0.56, 0.64, -1.75]], sub: { x: 0, y: 0.95, z: -0.93, w: 0.9, h: 0.3, d: 0.4, inCabin: true },
     seats: [{ x: -0.3, z: -0.5, y: 0.7 }, { x: 0.3, z: -0.5, y: 0.7 }], barK: 0, steerMax: 0.5, tipMax: 0, track: 0.78, rearTrack: 0.78, wheelR: 0.29, len: 3.6,
     cockpitEye: { x: 0.30, y: 1.18, z: 0.02 }, cabin: SEE_IN,   // cabin: the model stays in the picture in the views from the driver's seat (src/player/vehicle.js): your own bonnet, mirrors and dice past the drawn dashboard
-    chrome(C, m) { C.add(m, box(0.8, 0.04, 0.05), 0, 0.46, 1.82); C.add(m, box(1.0, 0.03, 0.04), 0, 0.5, -1.82); for (const sx of [-1, 1]) { C.add(m, box(0.04, 0.03, 1.2), sx * (hw + 0.02), 0.3, 0); } C.add(m, box(0.5, 0.04, 0.04), 0, 0.6, 1.76); },
+    chrome(C, m) { C.add(m, box(0.8, 0.04, 0.05), 0, 0.31, 1.77); C.add(m, box(1.0, 0.03, 0.04), 0, 0.5, -1.82); for (const sx of [-1, 1]) { C.add(m, box(0.04, 0.03, 1.2), sx * (hw + 0.02), 0.3, 0); } C.add(m, box(0.5, 0.04, 0.04), 0, 0.6, 1.76); },
   });
 }
 

@@ -131,22 +131,8 @@ export function cycleTrim(T,B,id) {
   }
 }
 
-export function hatchTrim(T,M) {
-  plate(T,5,.423,.111,.3,1.829); plate(T,5,.423,.111,.33,-1.829);
-  grille(T,.38,.126,0,.531,1.764,0);
-  for(const s of [-1,1]) {
-    lamp(T,.398,.134,s*.5,.64,-1.763);
-    for(let j=0;j<3;j++) T.add(MAT.dark,box(.009,.14,.013),s*(.39+j*.113),.64,-1.767);
-    T.add(MAT.chrome,box(.041,.018,.108),s*.875,.715,.006);
-    T.add(M.trim,box(.022,.046,1.415),s*.875,.447,0);
-    T.add(MAT.chrome,box(.022,.009,1.42),s*.878,.472,0);
-    T.add(MAT.orange,box(.026,.049,.115),s*.875,.623,1.445);
-    // Screen arms stowed at the scuttle.
-    T.limb(MAT.dark,[s*.31,.817,.782],[s*.31-.23,.854,.745],.012);
-    T.limb(MAT.dark,[s*.31-.418,.848,.754],[s*.31-.02,.881,.717],.014);
-  }
-  T.add(MAT.dark,rounded(.217,.046,.04,.015),0,.674,-1.764);
-  T.add(MAT.alu,cylZ(.016,.016,.013,8),0,.674,-1.788);
+export function hatchTrim(T) {
+  plate(T,5,.423,.111,.40,1.785); plate(T,5,.423,.111,.37,-1.785);
 }
 
 export function lorryTrim(T,M) {
