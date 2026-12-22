@@ -7,7 +7,7 @@ import {
   Mesh, NearestFilter, RGBAFormat, ShaderMaterial, SRGBColorSpace, UniformsLib, UniformsUtils
 } from 'three';
 import { looks, lookIndex, wardrobeCode, wardrobeSeed, variedBuild, stature, breadth, cloth } from './crowd3d-looks.js';
-import { bakeLook, frames, COLS, ROWS, TILE, CORNERS, POINTS, STRIDE, ROW_WIDTH, farIndices } from './crowd3d-bake.js';
+import { bakeLook, frames, COLS, ROWS, TILE, CORNERS, POINTS, STRIDE, ROW_WIDTH, farIndices, hands } from './crowd3d-bake.js';
 import { createTumble } from './tumble.js';
 import { waterline } from '../player/character/locomotion.js';
 
@@ -112,6 +112,8 @@ export function createCrowd3D(scene, capacity) {
   active.geo.setDrawRange(0,CORNERS);
   let impacts=0;
 
+  // Who was added last, so that whatever they carry can find their hands.
+  const held={};
   let eye=null, built=0, ready=false, disposed=false, timer, failed=false;
   let longest=0, total=0;
   // Yield between appearances. Keep the previous renderer until the atlas
@@ -150,7 +152,7 @@ export function createCrowd3D(scene, capacity) {
     if (id==='kid'||id==='kid2'||id==='scuola'||id==='tifoso_kid') scale*=.75;
     if (id==='mamma') {
       if (pose==='walk'||pose==='run') pose='push';
-      if (pose==='idle') pose='hold';
+      else if (pose==='idle'||pose==='talk'||pose==='cross'||pose==='phone'||pose==='sip') pose='hold';
     }
     const row=lookIndex(id,identity), seed=wardrobeSeed(row,identity);
     // The horizontal heading axes double as a width scale, including
@@ -183,7 +185,18 @@ export function createCrowd3D(scene, capacity) {
     origin.setXYZW(count,x,y+scale*height,z,scale);
     rotation.setXYZW(count,width*Math.cos(heading),width*Math.sin(heading),c,s);
     frame.setXYZW(count,wardrobeCode(row,identity,seed),rowY,sun*brightness,fade);
+    held.at=time-.5; held.x=x; held.y=y; held.z=z; held.scale=scale; held.width=width; held.c=Math.cos(heading); held.s=Math.sin(heading);
     return true;
+  }
+  // A hand of the person just added (0 right, 1 left), in the world. Standing people only.
+  function hand(side,out) {
+    const i=Math.floor(held.at), k=held.at-i, a=i*6+side*3, b=k ? a+6 : a, at=j=>hands[a+j]+(hands[b+j]-hands[a+j])*k;
+    const px=at(0)*held.width, pz=at(2);
+    out.x=held.x+held.scale*(held.c*px+held.s*pz);
+    out.y=held.y+held.scale*at(1);
+    out.z=held.z+held.scale*(held.c*pz-held.s*px);
+    out.scale=held.scale;
+    return out;
   }
   function submit(attr,count) {
     attr.clearUpdateRanges();
@@ -216,5 +229,5 @@ export function createCrowd3D(scene, capacity) {
     return {ready,built,failed,active:active.count,impacts,count:near.count+far.count+active.count,near:near.count+active.count,far:far.count,capacity,looks:looks.length,draws:Number(active.count>0)+Number(near.count>0)+Number(far.count>0),
       triangles:((near.count+active.count)*CORNERS+far.count*farIndices.length)/3, bakeMs:Math.round(total),maxSliceMs:+longest.toFixed(2)};
   }
-  return { get ready(){return ready;}, get failed(){return failed;}, begin, add, end, debug, dispose };
+  return { get ready(){return ready;}, get failed(){return failed;}, begin, add, hand, end, debug, dispose };
 }
