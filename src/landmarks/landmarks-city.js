@@ -31,6 +31,7 @@ import { SALVATORE } from './lmc-salvatore.js';
 import { SANT_IGNAZIO } from './lmc-santignazio.js';
 import { POSTE } from './lmc-poste.js';
 import { GESU } from './lmc-gesu.js';
+import { CATTEDRALE } from './lmc-cattedrale.js';
 import { TEATINI } from './lmc-teatini.js';
 import { SANTA_CITA } from './lmc-santacita.js';
 import { MARTORANA } from './lmc-martorana.js';
@@ -131,7 +132,7 @@ export const CITY_LANDMARKS = [
   ...BATCH_I, ...BATCH_J, ...BATCH_K, ...BATCH_L, 
   ...BATCH_E, ...BATCH_F, ...BATCH_G, ...BATCH_H, 
   ...BATCH_A, ...BATCH_B, ...BATCH_C, ...BATCH_D, 
-  GESU, TEATINI, SANTA_CITA, MARTORANA, CARMINE, SANTA_TERESA, PIETA, MAGIONE, 
+  CATTEDRALE, GESU, TEATINI, SANTA_CITA, MARTORANA, CARMINE, SANTA_TERESA, PIETA, MAGIONE, 
   ...PIAZZA, ...PIAZZA2,
   SANTANNA_POLE,
   SAN_DOMENICO, SAN_FRANCESCO, SANT_AGOSTINO, SALVATORE, SANT_IGNAZIO, POSTE,
