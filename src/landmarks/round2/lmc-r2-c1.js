@@ -159,7 +159,7 @@ function buildPaola() {
   begin(y0);
   prism('plaster', S.pts, S.lo, y0 + 9.9, { c: '#d9b99a' }); flatRoof(S.pts, y0 + 9.9, '#a8735a');
   // nave behind the front, with its tiled roof
-  B(F, -4.45, 4.45, 9.9, 15.2, -25, -0.4, '#d3b294'); gable('flat', 'flat', at(0, 0, -12.9), 8.9, 24.4, 15.2, 2.6, { ov: 0.15, c: '#ab6c4e', wc: '#d3b294' });
+  B(F, -4.45, 4.45, 9.9, 15.2, -25, -0.4, '#d3b294'); gable('tile', 'flat', at(0, 0, -12.9), 8.9, 24.4, 15.2, 2.6, { ov: 0.15, c: '#e4cabc', wc: '#d3b294' });
   bx('plaster', F, -7.2, -4.45, -1.5, 14.0, -3, -0.3, { c: '#d9b99a' }); bx('plaster', F, 4.45, 6.7, -1.5, 14.0, -6.5, -0.3, { c: '#d9b99a' }); bx('plaster', F, 6.6, 10.0, -1.5, 10.6, -6.5, -4.7, { c: '#c9a87e' });
   // the front: side bays with their sweeping tops, the centre with the curved gable
   const top = [[6.8, 14.05], [6.2, 14.2], [5.4, 14.7], [4.95, 15.5], [4.95, 17.35], [3.15, 17.35]];
@@ -236,7 +236,7 @@ function buildCapo() {
   begin(y0);
   const body = S.behind(-0.35);
   prism('plaster', body, S.lo, y0 + 17.6, { c: '#c4a084' }); flatRoof(body, y0 + 17.6, '#9a7a66');
-  gable('flat', 'plaster', at(0, 0, -14.9), 13.0, 28.4, 17.6, 2.9, { ov: 0.1, c: '#a5826a', wc: '#c4a084' });
+  gable('tile', 'plaster', at(0, 0, -14.9), 13.0, 28.4, 17.6, 2.9, { ov: 0.1, c: '#e4cabc', wc: '#c4a084' });
   face('c1CapoFront', ICT, F, [[-6.8, 0], [6.8, 0], [6.8, 18.3], [5.9, 19.2], [0.0, 21.4], [-5.9, 19.2], [-6.8, 18.3]], -0.4, 0.0);
   B(F, -6.8, 6.8, -1.5, 0, -0.4, 0.0, '#7e6a5c');
   for (const s of [-1, 1]) {

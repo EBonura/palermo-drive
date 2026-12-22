@@ -37,7 +37,7 @@
 //  face to the footprint edge in the 2015 photo (9.5 to 11.5 m depending on which edge the face is).
 //  Not verified: the other faces, the annex's openings, the fence and the retaining wall (not drawn).
 import * as THREE from 'three';
-import { PI, bx, box, cyl, cone, sphere, extrude, prism, part, archBay, panel, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, streaks, pairsOf, groundRange, statue, pyramid, paintAshlar, archShape, RNG } from '../lmc-kit.js';
+import { sideWindows, PI, bx, box, cyl, cone, sphere, extrude, prism, part, archBay, panel, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, streaks, pairsOf, groundRange, statue, pyramid, paintAshlar, archShape, RNG } from '../lmc-kit.js';
 
 // ---- shared helpers
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
@@ -220,7 +220,7 @@ function vrBlock(B, runs, T, F, statues) {
   const P = pairsOf(B.p), rg = groundRange(P), y0 = (groundY(...P[T[0]]) + groundY(...P[T[1]])) / 2;
   skirt(P, rg.lo - 1.5, y0, '#8e8e88');
   for (const [ids, front] of runs) vrRun(P, ids, y0, front);
-  prism('tile', inset(P, 0.8), y0 + 24.3, y0 + 24.55, { c: '#d9a184', noao: true });
+  prism('tile', inset(P, 0.8), y0 + 24.3, y0 + 24.55, { c: '#dfc8ba', noao: true });
   vrTurret(P, ...T, y0); vrFountain(P, ...F, y0);
   // the attic panel of the concave front, between two statues
   const [i, j] = statues, a = P[i], b = P[j], n = outN(a, b, P), M = edgeFrame(a, b, y0, n), hw = Math.min(2.4, dist(a, b) / 2);
@@ -322,7 +322,7 @@ function buildFinanze() {
   // the hip roof over the four ranges: up from the eaves to a ridge, down towards the courts
   // (the north west range is narrow where the small court comes close to its front)
   const rings = [[insetE(P, [0.25, 0.25, 0.25, 0.25]), FIH], [insetE(P, [2.8, 6.0, 6.5, 6.5]), FIH + 2.4], [insetE(P, [5.1, 10.4, 11.0, 11.0]), FIH + 0.15]];
-  for (let k = 0; k < 2; k++) for (let e = 0; e < 4; e++) { const [A, ha] = rings[k], [B, hb] = rings[k + 1], f = (e + 1) % 4, v = (q, hh) => [q[0], y0 + hh, q[1]]; tris('tile', [[v(A[e], ha), v(A[f], ha), v(B[f], hb)], [v(A[e], ha), v(B[f], hb), v(B[e], hb)]], '#dca98a'); }
+  for (let k = 0; k < 2; k++) for (let e = 0; e < 4; e++) { const [A, ha] = rings[k], [B, hb] = rings[k + 1], f = (e + 1) % 4, v = (q, hh) => [q[0], y0 + hh, q[1]]; tris('tile', [[v(A[e], ha), v(A[f], ha), v(B[f], hb)], [v(A[e], ha), v(B[f], hb), v(B[e], hb)]], '#e6d0c0'); }
   skirt(P, rg.lo - 1.5, y0);
   const o = end('Palazzo delle Finanze');
   o.userData.solids = [[FI.p, FI.h, y0 + FIH]];
@@ -418,8 +418,11 @@ function buildOrleans() {
   prism('flat', endPl, y0 - 1.5, y0 + 8.8, { c: '#d6baa2' });
   band(W(E), W(L), n, y0 + 8.8, y0 + 9.1, -0.7, 0.1, '#e4ceb6', 0.1); balusRow(W(E, -0.35), W(L, -0.35), n, y0 + 9.1);
   for (let s = E + 1.8; s < L - 1; s += 3.2) { const c = W(s, -0.28), M = frame(c[0], y0, c[1], n[0], n[1]); for (const [yb, hh] of [[0.2, 3.4], [4.8, 3.2]]) { extrude('flat', archShape(1.9, hh + 0.25), 0.05, { cs: 5, M, p: [0, yb - 0.05, -0.04], c: '#ead8c2', noao: true }); extrude('flat', archShape(1.45, hh), 0.05, { cs: 5, M, p: [0, yb, 0.0], c: '#4a382c', noao: true }); } }
-  hip([W(0.4, -0.9), W(ORM - 0.3, -0.9), [-779, 662.4], [-826.2, 665.2]], y0 + 17.1, 1.9, '#d9a184', 0);
-  hip([W(ORM + 0.3, -0.9), W(E - 0.3, -0.9), [-755.6, 661.2], [-777.8, 662.6]], y0 + 14.4, 1.5, '#d9a184', 0);
+  // the garden side: the aerial shows its balconies and stair towers, the windows are plain ones
+  const southOnly = (i, a, b) => ((a[0] + b[0]) / 2 - A[0]) * n[0] + ((a[1] + b[1]) / 2 - A[1]) * n[1] > -4;
+  sideWindows(mainPlan, y0, [[1.0, 2.4, 1.3], [5.3, 2.6, 1.3], [9.6, 2.6, 1.3], [13.6, 1.9, 1.2]], { skip: southOnly, bay: 4.0, green: true }); sideWindows(pink, y0, [[1.0, 2.4, 1.3], [5.3, 2.6, 1.3], [9.8, 2.4, 1.3]], { skip: southOnly, bay: 3.8, green: true });
+  hip([W(0.4, -0.9), W(ORM - 0.3, -0.9), [-779, 662.4], [-826.2, 665.2]], y0 + 17.1, 1.9, '#e4cabc', 0);
+  hip([W(ORM + 0.3, -0.9), W(E - 0.3, -0.9), [-755.6, 661.2], [-777.8, 662.6]], y0 + 14.4, 1.5, '#e4cabc', 0);
   for (const [a, b, hh] of [[0, ORM, 18.4], [ORM, E, 15.6]]) { band(W(a), W(b), n, y0 + hh - 1.35, y0 + hh - 1.0, -0.65, -0.1, a ? '#c09a74' : '#cdb084'); band(W(a), W(b), n, y0 + hh - 0.25, y0 + hh, -0.75, -0.3, a ? '#dcc0a6' : '#d4bc90'); railRow(W(a, -0.5), W(b, -0.5), n, y0 + hh, 0.8); }
   // balconies of the main front: slabs on brackets with iron rails
   const bal = (x, y, hw, out) => { bx('flat', F, x - hw, x + hw, y - 0.2, y, -0.35, -0.3 + out, { c: '#b89c74', noao: true }); for (const s of [-1, 1]) { bx('flat', F, x + s * (hw - 0.3) - 0.12, x + s * (hw - 0.3) + 0.12, y - 0.6, y - 0.2, -0.35, -0.3 + out * 0.6, { c: '#9c8260', noao: true }); panel('rail', out, 0.98, { M: mul(F, tr(x + s * hw, y, -0.3 + out / 2)), ry: PI / 2, uvk: [out, 1] }); } panel('rail', hw * 2, 0.98, { M: F, p: [x, y, -0.3 + out], uvk: [hw * 2, 1] }); };

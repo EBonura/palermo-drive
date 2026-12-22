@@ -2717,7 +2717,7 @@ function* generate(S, BUD) {
 
   // The woods of the forest tiles (src/city/world.js buildTrees decides where they stand): the same species models, the same three levels as every other tree. Not collidable, no random numbers taken.
   if (S.woods) {
-    const MODEL = ['aleppo', 'pine', 'holm', 'holm_b', 'palm_fan_c', 'palm_fan_a', 'palm_fan_b', 'palm_date_b', 'cypress', 'cypress_b'], W = S.woods;
+    const MODEL = ['aleppo', 'pine', 'holm', 'holm_b', 'palm_fan_c', 'palm_fan_a', 'palm_fan_b', 'palm_date_b', 'cypress', 'cypress_b', 'ficus'], W = S.woods;
     for (let i = 0; i < W.length; i += 9) {
       let model = MODEL[W[i]]; const x = W[i + 1], z = W[i + 3];
       if (inChannel?.(x,z) || noPlants?.(x,z) || onCrossing?.(x,z)) continue;
@@ -3214,7 +3214,12 @@ function* generate(S, BUD) {
       const A = p[i], B = p[i + 1], L = hyp2(B[0] - A[0], B[1] - A[1]);
       const foro = isForoRow(A, B);
       for (let s = 2; s < L; s += 7) {
-        const x = A[0] + (B[0] - A[0]) * s / L, z = A[1] + (B[1] - A[1]) * s / L, sp = treeSpec(x, z, { r: 3 });
+        let x = A[0] + (B[0] - A[0]) * s / L, z = A[1] + (B[1] - A[1]) * s / L;
+        const sp = treeSpec(x, z, { r: 3 });
+        if (!foro && road(x, z)) {   // a mapped row that falls on the drawn asphalt by a metre or three (Via Volturno's median): the nearest kerbed ground square to the row
+          const ux = -(B[1] - A[1]) / L, uz = (B[0] - A[0]) / L;
+          for (let o = 0.5; o <= 4; o += 0.5) { const g = [1, -1].find(q => raisedMask(x + ux * o * q, z + uz * o * q) && !road(x + ux * o * q, z + uz * o * q)); if (g) { x += ux * (o + 0.8) * g; z += uz * (o + 0.8) * g; break; } }
+        }
         placeTree(x, z, foro ? foroPalm(x) : sp.m, 1, foro ? null : sp.t);
       }
       if (foro && L > 9.5) furnishForoRow(A, B, L, { inBounds, road, inB, occHit, occAdd, lampsReal, nearAny, gy, put });
