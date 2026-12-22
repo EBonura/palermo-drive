@@ -226,7 +226,7 @@ function mesh(name, k, geos, cell = '') {
   if (UNPAINTED.has(k)) {
     m.onBeforeRender = function () {
       UNPAINTED.get(k)?.();
-      delete this.onBeforeRender;
+      this.onBeforeRender = THREE.Object3D.prototype.onBeforeRender;   // (not deleted: a mesh that loses a field is slow to read from then on)
     };
   }
   m.castShadow = !DEFS[k].opts.noShadow; m.receiveShadow = true; m.name = name + ':' + k + cell;

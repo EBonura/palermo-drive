@@ -1,5 +1,6 @@
 // Same picture with two page-load switches? Two pages of ONE build (e.g. ?mats=off against the default), the same views, a pixel diff of each pair.
 //   tools/release/withbrowser.sh node tools/perf/matdiff.mjs --root <dist> [--a 'mats=off'] [--b ''] [--spots qc,viaroma] [--times 12,22.5] [--views 6] [--out dir]
+// --rootb <dist>: the second page is another build (then --a and --b are usually both '').
 // The build must be readable (node tools/build/build.mjs --minify=false --out=<dir>): the page's random numbers are kept apart from three.js's uuids by patching generateUUID, which a minified build renames.
 // What it does: each page is loaded with a seeded Math.random, no crowd (?peds=0), no clouds (?clouds=off), settles, then the animation loop is stopped, the moving things
 // (traffic, boats, trams) are hidden, and the scene is drawn from the same --views cameras round the spot (a ring of headings, 2.5 m up, looking out; the same cameras in both pages).
@@ -25,10 +26,10 @@ if (OUT) fs.mkdirSync(OUT, { recursive: true });
 // (the smoke puffs, the crowd, what is scattered): the page's own generator is for the game, and generateUUID is served with the real one (window.__u)
 const seed = () => { window.__u = Math.random; let s = 12345; Math.random = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
 const uuidApart = js => js.replace(/function generateUUID\(\) \{[\s\S]*?\n\}/, m => m.replaceAll('Math.random()', 'window.__u()'));
-const { server, port } = await startServer(ROOT, '');
+const { server, port } = await startServer(ROOT, ''), other = arg('rootb', '') ? await startServer(path.resolve(arg('rootb')), '') : { port };
 const browser = await puppeteer.launch({ executablePath: process.env.PD_CHROME, headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 
-async function shots(q, spot, time) {
+async function shots(q, spot, time, port) {
   const page = await browser.newPage();
   await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   await page.evaluateOnNewDocument(seed);
@@ -78,7 +79,7 @@ const compare = (ua, ub) => cmp.evaluate(async (ua, ub) => {
 }, ua, ub);
 let total = 0, views = 0;
 for (const spot of spots) for (const time of times) {
-  const sa = await shots(A, spot, time), sb = await shots(B, spot, time), row = [];
+  const sa = await shots(A, spot, time, port), sb = await shots(B, spot, time, other.port), row = [];
   if (sa.length !== sb.length) console.log(`  (${sa.length} views in a, ${sb.length} in b: the cart close-ups differ in number, only the first ${Math.min(sa.length, sb.length)} are compared)`);
   for (let v = 0; v < Math.min(sa.length, sb.length); v++) {
     const r = await compare(sa[v], sb[v]); row.push(r.n ? `${r.n}px max ${r.max} at ${r.box.join(',')}` : '0'); total += r.n; views++;
@@ -87,5 +88,5 @@ for (const spot of spots) for (const time of times) {
   console.log(`${spot} ${time} h: ${row.join(' | ')}`);
 }
 console.log(`${views} views, ${total} pixels differ`);
-await browser.close(); server.close();
+await browser.close(); server.close(); other.server?.close();
 process.exit(total ? 1 : 0);
