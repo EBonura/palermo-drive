@@ -735,6 +735,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
     if(orders.size)orders.step(now);
     let used=peers.any() ? peers.follow(now,dt,capacity) : 0;
     const followed=used, following=followed>0;
+    let seenLeft=0;
     for(const v of active.values()) {
       if(following && v.peerTick===now)continue;
       v.inLane=false;
@@ -742,7 +743,10 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
       if(following && !peers.local(v) && peers.covers(v,v.path?.kind,v.departureMs) && !visible?.(v))continue;
       if ((v.driverOut || v.parkingHold || v.parkingGap<Infinity || v.ownerGap!=null) && blocked(v,v.streetId,x,z,now,dt,paired)) used++;
       if(v.ownerGap!=null)v.ownerGap=undefined;
+      // One in view keeps its place when the street fills up behind it.
+      if(!v.inLane && !v.dead && visible?.(v)){v.seenAt=now;seenLeft++;}
     }
+    const seenLimit=Math.min(capacity,limit+8);
     const count=paths.length;
     let matches=0;
     // Skip the scheduled duplicate below. A new car still has to fit
@@ -820,10 +824,12 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
         }
         continue;
       }
-      if(used>=limit && !(used<keepLimit && (rank<=limit || (v && !v.dead && c.priority<=120*120)))){
+      const seen=v && !v.dead && v.seenAt===now;
+      if(seen)seenLeft--;
+      if(used>=limit && !(seen && used<seenLimit) && !(used<keepLimit && (rank<=limit || (v && !v.dead && c.priority<=120*120)))){
         // The remaining list may still contain held departures which
         // need their debt updated, even if no new cars can be admitted.
-        if(heldLeft>0 || (used<keepLimit && c.priority<=120*120))continue;
+        if(heldLeft>0 || (seenLeft>0 && used<seenLimit) || (used<keepLimit && c.priority<=120*120))continue;
         break;
       }
       if(v&&!v.dead&&v.path===c.p&&c.p.kind<4&&(v.lag||v.pace<1||v.syncUntil>now)){
