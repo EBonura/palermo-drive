@@ -1455,6 +1455,7 @@ if (params.get('warm') !== 'off') {
   const warm = createWarm({ renderer, scene, camera, prewash: dayNight.prewash });
   warm.warmDepth();
   warm.warmLate();
+  dayNight.warmNight();
   uploadStreetMap = warmStreetProps(warm.prepareOne, renderer);
   dancers.warmPatrol?.(warm.prepareOne);
   hooks.prep = warm.prepare;
@@ -1466,7 +1467,7 @@ if (params.get('warm') !== 'off') {
   warmAhead = warm.ahead;
   vehicle.prepareCabin(renderer);
   // A restored context has no programs. Ask for all of them together again, as at the start: one at a time, each at its first draw, took a phone longer than the first load.
-  canvas.addEventListener('webglcontextrestored', () => { renderer.compile(scene, camera); warm.again(); });
+  canvas.addEventListener('webglcontextrestored', () => { renderer.compile(scene, camera); warm.again(); dayNight.warmNight(); });
 }
 // ?bench: the device measures itself and shows the numbers (src/diag/bench.js, docs/PERF.md). A file of its own that only this link fetches: without the parameter nothing of it loads or runs.
 if (params.has('bench')) import('./diag/bench.js').then(m => m.runBench({ game, renderer, scene, camera, vehicle, world, lean, cutoutsLast, canvasStats, roadVerts, CHUNKS0: SHADE && CHUNKS0, sys: { traffic, pedestrians, world, dayNight, clouds, weather, minimap, sea, cityAudio, missions, roadwear, markets, shouts, net, drunk, suca, stadium, carretto, coords, playlog, horn, vehicle, props: propsApi } }));
@@ -1732,7 +1733,8 @@ function frame(now) {
   if (probing) probe.phase('hud');
   if (groundGuide) { groundGuide.mesh.visible = !sfida?.active(); groundGuide.update(dt); }   // no marks on the road during a Sciarra (the owner, 11 Dec 2026)
   if (loadingUp && LOAD_DRAW_MS > 0) { const tn = performance.now(); if (tn - loadDrawn < LOAD_DRAW_MS) { propsApi.pump?.(camera); return; } loadDrawn = tn; }
-  if (loadingUp || covered || recovery.rebuilding) { warmAhead(); if (!programs.open()) { propsApi.pump?.(camera); return; } }
+  propsApi.held = loadingUp || covered || recovery.rebuilding;   // the props' turn comes before the question, not inside the draw: what it asks for would stand in front of whatever the draw still needs
+  if (propsApi.held) { propsApi.pump?.(camera); warmAhead(); if (!programs.open()) return; }
   if (!game.noRender) {
     if (probing) probe.draw();
     vehicle.drawCockpitDisplays(renderer, radio?.view, now, drawPedestrians, minimap, hudStreet || hudLand, game.settings.units);

@@ -27,6 +27,7 @@ N = 101
 # Ground that is all tarmac and concrete on the photo and that the classifier takes for earth (pale concrete) or garden (blue solar canopies, lorries): [x, z, ...] in game metres.
 HARD = [
     [114, -1276, 142, -1216, 245, -1000, 330, -1000, 330, -1255, 210, -1262],   # the port's car parks and quay beside Via Crispi
+    [28, -1500, 105, -1500, 188, -1310, 210, -1262, 142, -1216, 104, -1276, 84, -1312],   # its lorry and car lots between Via Crispi and the port's own road
 ]
 
 
@@ -39,12 +40,19 @@ def harden(k, yg):
     return ''.join('c' if h else c for c, h in zip(yg, m.ravel())) if m.any() else yg
 
 
-def hard(a):   # same length, so the tile sizes in the manifest stay
+def hard(a):   # same length, so the tile sizes in the manifest stay (a waste lot of the map in there turns from dirt into 'hard', a kind the game does not tint)
     for k in json.load(open(os.path.join(WORLD, 'manifest.json')))['tiles']:
         f = os.path.join(WORLD, 'tiles', k + '.json')
         s = open(f).read(); d = json.loads(s)
-        if d.get('yg') and harden(k, d['yg']) != d['yg']:
-            open(f, 'w').write(s.replace(d['yg'], harden(k, d['yg']))); print(k)
+        t = s.replace(d['yg'], harden(k, d['yg'])) if d.get('yg') else s
+        for q in d.get('areas', []):
+            c = np.array(q['p'], float).reshape(-1, 2).mean(0)
+            if q['k'] == 'dirt' and any(cv2.pointPolygonTest(np.array(h, np.float32).reshape(-1, 1, 2), (float(c[0]), float(c[1])), False) >= 0 for h in HARD):
+                o = json.dumps(q, separators=(',', ':'), ensure_ascii=False)
+                assert o in t, k
+                t = t.replace(o, o.replace('"dirt"', '"hard"', 1))
+        if t != s:
+            open(f, 'w').write(t); print(k)
 
 
 def centre(i, j):
