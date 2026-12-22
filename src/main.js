@@ -1446,7 +1446,8 @@ renderer.compile(scene, camera); // [perf pass] issue every program link up fron
 // and the ones that arrive later (a tile's bridge or fence, a mission's beams, the shadow pass's depth programs, the drink shader) are linked when they join the scene, not at their first draw; ?warm=off for comparing
 let uploadStreetMap;
 const programs = createProgramGate(renderer);
-let warmAhead = () => {};
+let warmAhead = () => {}, covered = false;
+addEventListener('pd-cover', e => { covered = e.detail; });   // the squares of a transition (src/ui/transition.js) are over the whole screen
 if (params.get('warm') !== 'off') {
   const warm = createWarm({ renderer, scene, camera, prewash: dayNight.prewash });
   warm.warmDepth();
@@ -1557,7 +1558,8 @@ function frame(now) {
   if (game.garage && (interiors.active || interiors.near)) interiors.outside();
   if (game.garage) { // the Garage: draw its scene and nothing else, so the street is exactly as it was when we come back (the flyover clock is held too)
     if (titleT0 >= 0) titleT0 += Math.max(0, away);
-    acc = 0; shouts.update(0); game.garage.frame(dt, now / 1000);   // (shouts: clears the street's balloons, which would stand over the Garage)
+    acc = 0; if (!programs.open()) return;   // the vehicle just picked is still being linked: what was there stays up, and the menu answers meanwhile
+    shouts.update(0); game.garage.frame(dt, now / 1000);   // (shouts: clears the street's balloons, which would stand over the Garage)
     clouds.noShadows?.();   // the vehicles' materials carry the clouds' shadows, and the Garage stands at the city's origin
     renderer.render(game.garage.scene, game.garage.camera);
     return;
@@ -1727,7 +1729,7 @@ function frame(now) {
   if (probing) probe.phase('hud');
   if (groundGuide) { groundGuide.mesh.visible = !sfida?.active(); groundGuide.update(dt); }   // no marks on the road during a Sciarra (the owner, 11 Dec 2026)
   if (loadingUp && LOAD_DRAW_MS > 0) { const tn = performance.now(); if (tn - loadDrawn < LOAD_DRAW_MS) { propsApi.pump?.(camera); return; } loadDrawn = tn; }
-  if (loadingUp || recovery.rebuilding) { warmAhead(); if (!programs.open()) { propsApi.pump?.(camera); return; } }
+  if (loadingUp || covered || recovery.rebuilding) { warmAhead(); if (!programs.open()) { propsApi.pump?.(camera); return; } }
   if (!game.noRender) {
     if (probing) probe.draw();
     vehicle.drawCockpitDisplays(renderer, radio?.view, now, drawPedestrians, minimap, hudStreet || hudLand, game.settings.units);

@@ -172,6 +172,7 @@ export default function setup(X) {
   }
   function end(o) {   // take everything of the offence away
     if (!o) return;
+    if (o.v) o.v.wanted = false;
     o.clear?.();
     for (const id of [...ids]) if (!o.keep || !o.keep.has(id)) drop(id);
     mark.visible = false; bag.visible = false; for (const l of lamps) l.visible = false;
@@ -304,13 +305,13 @@ export default function setup(X) {
   // ================================================================== Tripla fila
   function mkTripla() {
     // three tries, each looser: a good street in the ring; a shorter street further out; (a test only) any car of the traffic within reach, wherever it is
-    const vs = traffic.vehicles, free = v => isCar(v) && !v.fly && !v.cop && !v.hold2 && !v.dp && !v.hide && !v.dead && !(v.stopT > 0) && !nearAlbero(v.x, v.z, ALBERO_KEEP);
+    const vs = traffic.vehicles, free = v => isCar(v) && !v.street && !v.fly && !v.cop && !v.hold2 && !v.dp && !v.hide && !v.dead && !(v.stopT > 0) && !nearAlbero(v.x, v.z, ALBERO_KEEP);
     const find = (ring, minV, ok) => { const c = []; for (const v of vs) { if (!free(v) || v.v < minV) continue; const e = v.route && v.route[0]; if (!ok(e, v)) continue; const d = Math.hypot(v.x - car.x, v.z - car.z); if (d >= ring[0] && d <= ring[1]) c.push(v); } return c; };
     let c = find(near(), 2.5, (e, v) => e && !e.ped && !e.fr && e.w >= 6 && e.rank >= 2 && e.len >= 40 && v.t >= 10 && e.len - v.t >= 24);
     if (!c.length) c = find(loose(), 1.5, (e, v) => e && !e.ped && !e.fr && e.w >= 5 && e.len >= 20 && v.t >= 3 && e.len - v.t >= 10);
     if (!c.length && force) c = find([0, 400], 0, e => !e || !e.ped);
     if (!c.length) return null;
-    const v = pick(c); v.hold2 = 1; v.civ = true;
+    const v = pick(c); v.hold2 = 1; v.civ = v.wanted = true;   // wanted: the traffic does not take it off the street while it is out of sight (cull in src/traffic/traffic.js); it did, within seconds, and the job failed by itself
     const o = { type: 'tripla', v, x: v.x, z: v.z, who: 0, state: 'arrive', t0: 0, honk: 3 };
     o.head = () => [v.x, groundAt(v.x, v.z) + 2.6, v.z];
     const fwd = () => [Math.sin(v.h), Math.cos(v.h)], right = () => [-Math.cos(v.h), Math.sin(v.h)];
@@ -370,13 +371,13 @@ export default function setup(X) {
   function mkMonopattino() {
     const [n0, n1] = near(), c = [];
     for (const v of traffic.vehicles) {
-      if (v.name !== 'monopattino' || v.look || v.fly || v.dead || v.hide || !(v.rid > 0)) continue;
+      if (v.name !== 'monopattino' || v.street || v.look || v.fly || v.dead || v.hide || !(v.rid > 0)) continue;
       const e = v.route && v.route[0]; if (!e || e.fast || e.br || e.fr) continue;
       const d = Math.hypot(v.x - car.x, v.z - car.z), [m0, m1] = loose(); if (d < Math.min(n0 * 0.6, m0) || d > Math.max(n1, m1) || nearAlbero(v.x, v.z, ALBERO_KEEP)) continue;
       c.push(v);
     }
     if (!c.length) return null;
-    const v = pick(c); v.pavy = true; v.reckless = true; v.pavNext = 0;
+    const v = pick(c); v.pavy = true; v.reckless = v.wanted = true; v.pavNext = 0;
     const o = { type: 'monopattino', v, x: v.x, z: v.z, who: 0, state: 'ride', bell: 1, said: false };
     o.head = () => (o.who > 0 ? (() => { const i = peds.info(o.who); return i ? [i.x, i.y + 2.6, i.z] : null; })() : [v.x, groundAt(v.x, v.z) + 2.7, v.z]);
     o.update = dt => {

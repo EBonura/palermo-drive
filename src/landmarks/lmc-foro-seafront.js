@@ -64,12 +64,13 @@ function strip(key, mine, s0, s1, da, db, n, uvf, o = {}) {
 function* build(key) {
   mats();
   const mine = (x, z) => keyOf(x, z) === key;
-  const [stones, cubes] = yield* armour({ line: C, from: 0, to: C.length, seed: 91, mine, ground: groundY,
+  const [stones, cubes, near] = yield* armour({ line: C, from: 0, to: C.length, seed: 91, mine, ground: groundY,
     inner: s => kd(s) - 0.35, outer: s => lerpAt([[0, -3], [215, -3], [245, 0], [900, 0], [1010, -1]], s),
     crest: s => { const [x, z] = C.at(Math.min(s, C.length - 1), kd(s) + 1); return groundY(x, z) + 0.12; },
     cubes: s => s < 236 || s > 905 ? null : kd(s) * 0.27 });
   begin(0);
   if (stones) collectPart('bcScoglio', stones);
+  for (const p of near) collectPart('bcScoglio', p);
   if (cubes) collectPart('fiCubo', cubes);
   yield* pauseModel();
   // the kerb: a low concrete parapet against the stones
