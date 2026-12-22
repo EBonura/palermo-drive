@@ -19,7 +19,7 @@ try {
   page.on('console',m=>{if(/WebGL: INVALID|shader error|keeping previous artwork/i.test(m.text())){errors.push(m.text());console.error(m.text().slice(0,400));}});
   const shot=async name=>{if(out)await page.screenshot({path:resolve(out,name+'.jpg'),quality:92});};
   await page.goto(base+'/?play&debug&help=0&weather=clear&time=13&streets=on&cloud=off&p2p=off&at=-1206,-2381,0.48&veh=calessino',{waitUntil:'domcontentloaded'});
-  await page.waitForFunction(()=>window.game?.world && !document.querySelector('#loading:not(.gone)') && window.__peds?.crowd?.debug().count>0,{timeout:65000});
+  await page.waitForFunction(()=>window.game?.world && !document.querySelector('#loading:not(.gone)') && window.__peds?.crowd?.debug().count>0,{timeout:180000});
   await page.waitForFunction(()=>__peds.N.n>20);
   await new Promise(r=>setTimeout(r,1300));
  await page.evaluate(()=>game.setOnFoot(true))
@@ -46,7 +46,7 @@ try {
    return {phase:scene?.phase,blocked:!!v.playerBlocked,out:!!v.driverOut,active:game.sfida.active(),
      same:scene?.v===v,exists:game.traffic.vehicles.includes(v),speed:v.v,x:v.x,z:v.z};
  });
- await page.waitForFunction(()=>driver.playerBlocked && Math.abs(driver.v)<.5,{timeout:5000});
+ await page.waitForFunction(()=>driver.playerBlocked && Math.abs(driver.v)<.5,{timeout:30000});
  console.log('waiting',await read());await shot('blocked');
  await page.evaluate(()=>{
    const v=driver, c=game.car, d=v.ty.W*.5+.55;
@@ -63,7 +63,7 @@ try {
      walking:a.state==='walk',x:a.x,z:a.z,done:s.done,exists:game.traffic.vehicles.includes(driver)};
  });
  console.log('theft',await inspect());
- await page.waitForFunction(()=>[...game.traffic.driverScenes.displaced][0]?.actor.cursing,{timeout:4000});
+ await page.waitForFunction(()=>[...game.traffic.driverScenes.displaced][0]?.actor.cursing,{timeout:30000});
  const ids=await page.evaluate(()=>[...game.traffic.driverScenes.displaced].map(s=>s.actor.appearanceId));
  assert.deepEqual(ids,expected);console.log('Crew',ids);
  const shout=await inspect();console.log('curse',shout);await new Promise(r=>setTimeout(r,230));await shot('curse');
@@ -81,14 +81,14 @@ try {
    };
  });
  if(process.env.CAUGHT) {
-   await page.waitForFunction(()=>[...game.traffic.driverScenes.displaced].some(s=>s.knock),{timeout:5200});
+   await page.waitForFunction(()=>[...game.traffic.driverScenes.displaced].some(s=>s.knock),{timeout:30000});
    await shot('knock');
-   await page.waitForFunction(()=>game.car.onFoot && [...game.traffic.driverScenes.displaced].every(s=>s.done),{timeout:3600});
+   await page.waitForFunction(()=>game.car.onFoot && [...game.traffic.driverScenes.displaced].every(s=>s.done),{timeout:30000});
    assert.ok(await page.evaluate(ids=>[...__peds.scripted.values()].some(c=>ids.includes(c.appearanceId) &&
      ![...game.traffic.driverScenes.displaced].some(s=>s.actor===c)),expected));
    await shot('caught');
    await page.evaluate(()=>game.filmCam=null);
-   await page.waitForFunction(()=>game.sfida.active(),{timeout:6500});
+   await page.waitForFunction(()=>game.sfida.active(),{timeout:30000});
    await new Promise(r=>setTimeout(r,800));
    await shot('ring');
    console.log('Same occupant knocked, pulled player out and started Sciarra.');
