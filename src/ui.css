@@ -1161,6 +1161,7 @@ html.pd-gp .pd-mp-bar { display: none; }   /* a pad zooms with LT and RT (said i
 #pd-ui .pd-hubbar .pd-hubgo { height: calc(var(--hu) * 38); padding: 0 calc(var(--hu) * 16); border-radius: calc(var(--hu) * 4); background: #f48fbc; color: #140c11; font: 400 calc(var(--hu) * 16)/1 var(--pd-race); text-transform: uppercase; }
 .pd-hubbar button:focus { outline: none; }
 .pd-hubtabs > .pdk { align-self: center; margin: 0 calc(var(--hu) * 6); font-size: calc(var(--hu) * 14); }   /* LB and RB turn these tabs (src/ui/gamepad.js hubStep) */
+html.pd-gp-seen .pd-hubtabs > .pdk { display: block; width: 1.933em; }   /* once a pad has been used their room stays: a touch puts the signs away as it lands, and the tabs must not move under the finger */
 #pd-ui[data-hub] :is(.pd-bar, .pd-fsbtn) { visibility: hidden !important; }
 #pd-ui[data-st=pause][data-hub] .pd-dim { opacity: 1; background: rgba(13,8,11,.82); }
 /* the screens under the bar give up their own top row */
