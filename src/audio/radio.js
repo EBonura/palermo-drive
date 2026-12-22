@@ -531,6 +531,7 @@ export function createRadio({ game, stations = STATIONS } = {}) {
     get context() { return ctx; },   // the radio's AudioContext (null until the first tap): src/stadium/stadium-audio.js builds the Barbera's sound on it, so it starts with the game's own first gesture
     get sfxVolume() { return Number.isFinite(settings.volume) ? settings.volume : 0.8; },   // the Options volume (effects), as the horn reads it
     get enabled() { return enabled; },
+    get heard() { return !!taken || (enabled && !blocked && volume > 0.02 && slots[cur].playing); },   // is any music on: without it the engine and the street come up a little (src/main.js, src/audio/city-audio.js)
     get volume() { return volume; },
     get current() { return slots[cur].playing ? slots[cur].track : null; },
     get tracks() { return tracks; },

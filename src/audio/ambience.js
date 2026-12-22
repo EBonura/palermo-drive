@@ -8,6 +8,7 @@
 //  - rain: the weather's precipitation (WX.precip). wind: the weight of the scirocco in today's mix.
 //  - the sea: how near the water is (looked for at 40, 110 and 220 m round the lapa), nothing above 60 m of altitude. Gulls call now and then where it is heard, by day.
 //  - cicadas: dry daylight between 9 and 19, quiet in the centre and loud out of town, and less the faster the lapa goes. Crickets: night, out of town only.
+//  - thunder: far off, now and then, once the rain is heavy.
 //  - bells: one passage at 8, 12 and 18 o'clock (a game hour is two minutes at the usual pace, so every hour would be a carillon), louder in the old centre.
 //  - flying: the air and a drone while the lapa has its wheels off the ground on its wings.
 import { sfx, bed } from './sfx.js';
@@ -20,7 +21,7 @@ const RING = [[40, 0.75], [110, 0.42], [220, 0.2]], DIRS = 8, BELL_HOURS = [8, 1
 
 export function createAmbience({ camera, car, game, traffic, groundY, getWorld }) {
   const tram = { d: 1e9, x: 0, z: 0, v: 0, bell: false };
-  let acc = 0, sea = 0, seaPan = 0, gullT = 12, lastHour = -1, clopT = 0, time = 0;
+  let acc = 0, sea = 0, seaPan = 0, gullT = 12, thunderT = 15, lastHour = -1, clopT = 0, time = 0;
   const L = { rain: 0, wind: 0, sea: 0, cicada: 0, cricket: 0, air: 0, rails: 0 };   // what was last asked for (the debug readout)
 
   function pan(x, z) {   // -1 (left of the view) .. 1 (right)
@@ -56,6 +57,7 @@ export function createAmbience({ camera, car, game, traffic, groundY, getWorld }
     if (!quiet || game.state !== 'play') return;
     // gulls, where the sea is heard and it is day
     if (sea > 0.3 && night < 0.4 && dry > 0.5) { gullT -= dt; if (gullT <= 0) { gullT = 14 + Math.random() * 26; sfx('gull', 0.35 + 0.5 * sea, Math.random() * 1.6 - 0.8); } }
+    if (WX.precip > 0.6 && (thunderT -= dt) <= 0) { thunderT = 25 + Math.random() * 50; sfx('thunder', 0.4 + 0.6 * Math.random(), Math.random() * 1.4 - 0.7); }
     // the bells
     const h = Math.floor(hour);
     if (h !== lastHour) { if (lastHour >= 0 && BELL_HOURS.includes(h) && hour - h < 0.2) sfx('bell', 0.35 + 0.5 * (1 - ss(1200, 3000, Math.hypot(car.x, car.z))), Math.random() * 0.8 - 0.4); lastHour = h; }

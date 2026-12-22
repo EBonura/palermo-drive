@@ -238,6 +238,8 @@ export function localDriver({ scene, vehicle, driver, car, sun, shadow }) {
     }
   }
   return { start, reset, advance, draw, doorZ, busy:()=>!!motion,
+    get steps() { return root.userData.steps || 0; },
+    get doorOpen() { return Math.max(Math.abs(controls.door || 0), Math.abs(controls.otherDoor || 0)); },
     walkingLocked:()=>motion?.action==='exit' && motion.phase<.85,
     state:()=>({action:motion?.action || (car.onFoot ? root.userData.gait : current ? 'drive' : 'seated'),
       phase:motion?.phase,side:motion?.side,door:controls.door,otherDoor:controls.otherDoor,
