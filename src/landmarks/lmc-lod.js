@@ -6,6 +6,7 @@
 //   as the other mid-level pieces (lodfade.js fadeStep) while the camera is within the detail distance of its box, and hides it beyond. The meshes use the materials of the base, so no program is added.
 //   ?nolmlod keeps every part in the base (before and after pictures). window.__lmStat = {} before the build collects the triangles by material and size (tools/bench/lmlod.mjs --heavy).
 import * as THREE from 'three';
+import { slice } from '../core/slice.js';
 
 export const LOD = { small: 2.0, cell: 64, min: 240, dist: 150 };   // dist: one distance for every device, the same as the buildings' detail by default   // min: a cell with fewer triangles than this stays in the base (a draw call near is worth more than those triangles far)
 export const lmLodOff = typeof location !== 'undefined' && location.search.includes('nolmlod');
@@ -32,12 +33,32 @@ export function splitBin(key, geos, alphaTest, model) {
 export function createLmLod({ fadeStep, settleFade, fadeS, nofade }) {
   const found = new WeakMap();   // a root group -> its detail meshes
   const meshesOf = root => { let a = found.get(root); if (!a) { a = []; root.traverse(m => { if (m.isMesh && m.userData.lmDet) a.push(m); }); found.set(root, a); } return a; };
+  // A mesh with userData.lazy (riprap.js) has its geometry only near: built within AHEAD metres of where it shows, one mesh at a time and a slice a frame, and dropped KEEP metres beyond.
+  const AHEAD = 60, KEEP = 120;
+  let job = null, spent = false, tick = 0;
+  function ready(m, on, d2) {
+    const p = m.userData.lazy, built = m.geometry !== p.packedGeometry, reach = p.near + (built ? KEEP : AHEAD), wanted = on && d2 < reach * reach;
+    if (built) {
+      if (!wanted && !m.visible) { const g = m.geometry; m.geometry = p.packedGeometry; g.dispose(); }
+      return true;
+    }
+    if (!wanted) { if (job?.m === m) job = null; return false; }
+    if (job && job.m !== m && tick - job.seen < 2) return false;   // (one not asked about any more went with its tile)
+    if (job?.m !== m) job = { m, steps: p.build() };
+    job.seen = tick; if (spent) return false;
+    spent = true; slice.t0 = performance.now();
+    const s = job.steps.next(); if (!s.done) return false;
+    job = null; m.geometry = s.value;
+    s.value.addEventListener('dispose', () => { if (m.geometry === s.value) p.packedGeometry.dispose(); });   // the tile goes: what its empty stand-in holds on to goes too (the texture, src/landmarks/map-cache.js)
+    return true;
+  }
   function run(root, on, dt, x, z, detD) {
     for (const m of meshesOf(root)) {
       const b = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox);
       const dx = Math.max(b.min.x - x, 0, x - b.max.x), dz = Math.max(b.min.z - z, 0, z - b.max.z);
       const radius = (m.userData.lmDist || detD) + (m.userData.fs ? 15 : 0);
-      const want = on && dx * dx + dz * dz < radius * radius;
+      let want = on && dx * dx + dz * dz < radius * radius;
+      if (m.userData.lazy && !ready(m, on, dx * dx + dz * dz)) want = false;
       if (nofade) m.visible = want; else m.visible = fadeStep(m, want, dt, fadeS) !== 0;
     }
   }
@@ -50,7 +71,7 @@ export function createLmLod({ fadeStep, settleFade, fadeS, nofade }) {
     },
     // a tile whose buildings are dithering in or out waits (its detail is hidden then, and goes with them)
     step(tiles, dt, x, z) {
-      const detD = LOD.dist;
+      const detD = LOD.dist; spent = false; tick++;
       for (const t of tiles.values()) {
         const P = t.parts;
         if (P.bldFull && !t.fade) run(P.bldFull, t.lod === 2, dt, x, z, detD);
