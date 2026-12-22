@@ -15,6 +15,7 @@ const profiles = {
   'delivery-minivan': [-2.05,-1.99,.94,1.52,1.10,.08,.14],
   'city-micro': [-1.43,-1.17,.30,.86,.87,.15,.13],
   'urban-coupe': [-1.87,-.84,.25,1.13,.83,.23,.16],
+  tascia: [-1.37,-.90,.17,.80,.80,.17,.10],
 };
 
 // What tells one car from another across a street: the lamps, the grille,
@@ -30,7 +31,10 @@ const profiles = {
 //   bumper       top of the unpainted bumper at the front and at the back
 //   strip        the black strip round the bumpers and along the doors
 //   bow          how far an upright tail curves out between its corners (m)
+//   nose         how far the bumpers curve out between their corners (m)
+//   lite         fewer cuts in the shell, for a rig that spends its triangles on a cabin
 //   plate        the number plate's height at the front and at the back
+export const TRIM = 0x010203;   // the bumpers' and sills' own colour, for a builder that paints them (the tascia's second colour)
 export const looks = {
   // the tall one of 2003: big square lamps, red up both rear pillars
   panda: { head:[.57,1,.47,.52,.96,1.02], wrap:.12, grille:[[.30,.66,.84],[.62,.12,.33]], bars:1, strip:[.375,.455],
@@ -61,6 +65,10 @@ export const looks = {
   'urban-coupe': { head:[.44,1,.76,.84,.87,1.12], wrap:.20, grille:[[.17,.24,.93],[.72,.10,.34]], bars:4, shield:true, fog:true,
     slit:true, tail:[.42,1,.74,.72,.90,.98], tailWrap:.26, plate:[.36,.44], spoiler:true },
 };
+// the player's Macchina tascia (src/player/vehicle-models.js): narrow lamps under a scowling bonnet, a deep bumper
+// that is nearly all mouth, two round lamps a side at the back
+looks.tascia = { head:[.44,1,.70,.76,.89,.93], wrap:.13, grille:[[.36,.70,.88],[.66,.08,.36]], bars:2, slit:true, scowl:true, bumper:[.50,.46], trim:TRIM, nose:.135, lite:true,
+  rounds:[[.60,.70,.115],[.84,.70,.115]], plate:[.42,.30], spoiler:true };
 looks.taxi = looks.polizia = looks.carab = looks.saloon;
 
 const paint = SURF.paint, white = 0xffffff, black = 0x16191d, metal = 0xbcc5c9;
@@ -93,7 +101,7 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
   const bounds = v => [mix(rear,back,v),mix(cowl,front,v)];
   // The glass should lean in continuously above the shoulder, even on
   // the upright van. Limit the bow relative to each roof's inset.
-  const bow=look.bow||0;
+  const bow=look.bow||0, bulge=look.nose??.19, fender=look.trim??black;
   const roofW = w*(1-taper-(cargo ? .048:.069));
   const cabW = v => mix(cornerW,roofW,v)+.17*(cornerW-roofW)*Math.sin(v*Math.PI);
   const top = (u,v) => [u*cabW(1),roof+(H-roof)*(1-u*u)*(.54+.46*Math.sin(Math.PI*v)),mix(back-bow*(1-u**4),front,v)];
@@ -102,10 +110,11 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
   // A curved roof, bonded front and back glass and the surrounding weather strips.
   // The two outer columns are the pillar and its weather strip: wider where the tail lamps stand in the pillar.
   const post=look.pillar ? .885:.94, seal=look.pillar ? .84:.89;
-  const us=[-1,-post,-seal,-.62,-.32,0,.32,.62,seal,post,1];
+  const lite=look.lite;
+  const us=lite?[-1,-post,-seal,-.32,.32,seal,post,1]:[-1,-post,-seal,-.62,-.32,0,.32,.62,seal,post,1];
   for (let i=1;i<us.length;i++) {
     const a=us[i-1],b=us[i];
-    for(let j=0;j<4;j++) face(top(a,j/4),top(a,(j+1)/4),top(b,(j+1)/4),top(b,j/4),
+    for(let j=0,n=lite?3:4;j<n;j++) face(top(a,j/n),top(a,(j+1)/n),top(b,(j+1)/n),top(b,j/n),
       ...(classic&&Math.abs(a+b)<1.3&&j<3?[0x24221f,SURF.rubber]:roofPaint));
   }
   // Carry rails along the curved roof on the taller estate bodies.
@@ -132,15 +141,15 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
     const windowAt=(u,v)=>[u*cabW(v),mix(belt,roof,v)+crown(u)*mix(.046,(H-roof)*.54,v),
       mix(foot,header,v)+s*.048*crown(u)*Math.sin(v*Math.PI)-(f ? 0:bow*(1-u**4))];
     const hood=(u,t)=>[u*flank(mix(belt,endY,t*t),edge),mix(belt,endY,t*t)+crown(u)*mix(.046,.021,t),
-      mix(foot,s*edge,t)+s*mix(f ? 0:bow,.19,t)*(1-u**4)];
-    const vs=[0,.052,.11,.58,.91,.96,1];
+      mix(foot,s*edge,t)+s*mix(f ? 0:bow,bulge,t)*(1-u**4)];
+    const vs=lite?[0,.08,.93,1]:[0,.052,.11,.58,.91,.96,1], last=vs.length-1;
     for(let i=1;i<us.length;i++) {
       const a=s*us[i-1],b=s*us[i], k=Math.max(Math.abs(a),Math.abs(b));
       for(let j=1;j<vs.length;j++) {
         const lamp=!f&&look.pillar&&k>post&&j>look.pillar[0]&&j<=look.pillar[1]+1;
-        const frame=k>post||j===1||j===6, rubber=k>seal||j===2||j===5, blind=!f&&look.blind;
+        const frame=k>post||(!lite&&(j===1||j===last)), rubber=k>seal||(lite?j!==2:j===2||j===5), blind=!f&&look.blind;
         face(windowAt(a,vs[j-1]),windowAt(b,vs[j-1]),windowAt(b,vs[j]),windowAt(a,vs[j]),
-          lamp?0xb5141b:frame||blind?white:rubber?black:j===3?0x243849:0x435e70,lamp?SURF.tail:frame||blind?paint:rubber?SURF.rubber:glass);
+          lamp?0xb5141b:frame||blind?white:rubber?black:j===3||lite?0x243849:0x435e70,lamp?SURF.tail:frame||blind?paint:rubber?SURF.rubber:glass);
       }
       for(let j=0;j<3;j++) {
         const band=f&&name==='polizia'&&k<=.33;
@@ -174,13 +183,13 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
     // Wrap the bumper and light clusters around the corners.
     const nose=(u,v,o=0)=> {
       const y=mix(sill,endY,v);
-      return [u*flank(y,edge),y+.021*crown(u)*v,s*(edge+(.19+.026*Math.sin(v*Math.PI))*(1-u**4)+o)];
+      return [u*flank(y,edge),y+.021*crown(u)*v,s*(edge+(bulge+.026*Math.sin(v*Math.PI))*(1-u**4)+o)];
     };
-    const bands=[0,.105,.32,.53,.93,1];
+    const bands=lite?[0,look.bumper[f?0:1],1]:[0,.105,.32,.53,.93,1];
     for(let i=1;i<us.length;i++) for(let j=1;j<bands.length;j++) {
       const a=s*us[i-1], b=s*us[i], v=bands[j-1], V=bands[j];
       const trim=j===1||(j===2&&classic);
-      face(nose(a,v),nose(b,v),nose(b,V),nose(a,V),trim?classic?metal:black:white,trim?classic?SURF.chrome:SURF.plastic:paint);
+      face(nose(a,v),nose(b,v),nose(b,V),nose(a,V),trim?classic?metal:fender:white,trim?classic?SURF.chrome:SURF.plastic:paint);
     }
     // The same surface carried on over the bonnet above its front edge.
     const skin=(u,v,o)=>{
@@ -217,11 +226,8 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
       for(let j=0;j<n;j++) shape(1,cut(j),cut(j+1),flat(y),flat(Y),col,mat,o,1);
     };
     const oval=(side,[u,v,du,dv],k,col,mat,o)=>{
-      for(let j=0;j<10;j+=2) {
-        const at=i=>skin(side*u+k*du*Math.cos(i*Math.PI/5),v+k*dv*Math.sin(i*Math.PI/5),o);
-        if(j<8) j===0 ? face(at(0),at(1),at(2),at(3),col,mat) : j===2 ? face(at(0),at(3),at(4),at(5),col,mat)
-          : j===4 ? face(at(0),at(5),at(6),at(7),col,mat) : face(at(0),at(7),at(8),at(9),col,mat);
-      }
+      const at=i=>skin(side*u+(f?k:-k)*du*Math.cos(i*Math.PI/5),v+k*dv*Math.sin(i*Math.PI/5),o);
+      for(let j=1;j<9;j+=2) face(at(0),at(j),at(j+1),j<8?at(j+2):null,col,mat);
     };
     // Round the corner: the lamp's end on the wing, closing to its upper edge.
     function corner(side,depth,y,Y,col,mat,o) {
@@ -229,7 +235,7 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
       const p=[wing(edge+o,y),wing(edge-depth,mix(y,Y,.42)),wing(edge-depth*.85,mix(y,Y,.96)),wing(edge+o,Y)];
       if(s*side>0) face(...p,col,mat); else face(...p.reverse(),col,mat);
     }
-    if(look.bumper) across(1,0,look.bumper[f?0:1],black,SURF.plastic,.012,8);
+    if(look.bumper&&!lite) across(1,0,look.bumper[f?0:1],fender,SURF.plastic,.012,8);
     if(look.skid) across(.52,.02,.17,metal,SURF.steel,.026);
     if(look.strip) across(.995,...look.strip,black,SURF.plastic,.016,8);
     if(f) {
@@ -265,19 +271,29 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
         oval(side,[look.round[0],.40,.062,.05],1,0xf09621,SURF.amber,.03);
         continue;
       }
+      if(!f&&look.rounds) {
+        for(const [u,v,r] of look.rounds) {
+          const ring=[u,v,r/w,r/(endY-sill)];
+          oval(side,ring,1,metal,SURF.chrome,.012);
+          oval(side,ring,.80,0xb5141b,SURF.tail,.019);
+          oval(side,ring,.30,0xf4ead8,SURF.head,.025);
+        }
+        continue;
+      }
       const [from,to,y,Y,h,H2]=f?look.head:look.tail, depth=f?look.wrap:look.tailWrap;
       // a dark seat, the lens, and what is inside it
       const lid=v=>v>1?v+.03:Math.min(1,v+.022);
       shape(side,from-.014,to,line(y-.022,Y-.022),line(lid(h),lid(H2)),f?black:0x3a0f12,SURF.rubber,.011,2);
       shape(side,from,to,line(y,Y),line(h,H2),f?0xb4bcbe:0xb5141b,f?SURF.head:SURF.tail,.018,3);
       if(depth) corner(side,depth,Y,Math.min(H2,1),f?look.amber?0xe39a3c:0xaab2b4:0xb5141b,f?look.amber?SURF.amber:SURF.head:SURF.tail,.018);
+      if(f&&look.scowl) shape(side,from-.03,mix(from,to,.75),line(h-.085,H2-.012),flat(.995),white,paint,.027,2);
       const at=(k)=>[mix(y,Y,k),mix(h,H2,k)];
       if(f) {
         // the bowl of the lamp and the indicator beside it
         const k=look.slit?.30:.40, [a,b]=at(k), tall=Math.min(b,.995)-a, r=Math.min(tall*(endY-sill)*.42,.085);
         oval(side,[mix(from,to,k),a+tall/2,r/w,r/(endY-sill)],1,0xfff8e4,SURF.head,.026);
         const [d,e]=at(.86);
-        if(!look.amber) shape(side,mix(from,to,.80),mix(from,to,.96),flat(mix(d,e,.2)),flat(Math.min(.995,mix(d,e,.75))),0xf09621,SURF.amber,.026,1);
+        if(!look.amber&&!look.slit) shape(side,mix(from,to,.80),mix(from,to,.96),flat(mix(d,e,.2)),flat(Math.min(.995,mix(d,e,.75))),0xf09621,SURF.amber,.026,1);
       } else if(!classic) {
         // reversing light and indicator, low in the cluster
         const tall=H2-Y>.3, a=tall ? .12:.10, b=tall ? .88:.42;
@@ -312,7 +328,7 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
         face(lo(.17),lo(-.17),stop(-.17),stop(.17),0xb82a23,SURF.tail);
       }
     }
-    plate(mix(sill,endY,look.plate[f?0:1]),s*(l+(f ? .034:.03)),classic ? .72:.92);
+    plate(mix(sill,endY,look.plate[f?0:1]),s*(edge+bulge+(f ? .054:.05)),classic ? .72:.92);
     // Low resting wipers following the screen.
     for(const start of f?[-.784,.02]:look.blind?[]:[-.38]) {
       const blade=(j,h)=>{
@@ -328,12 +344,12 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
     const side=(z,y,o=0)=>[s*(flank(y,z)+o),y,z];
     const jamb=classic||sleek ? .33:cargo ? .67:.51;
     const glassAt=(u,v)=>[s*cabW(v),mix(belt,roof,v),mix(...bounds(v),u)];
-    const splits=[0,.055,.074,jamb-.021,jamb+.021,.938,.961,1];
-    const rows=[0,.052,.11,.58,.91,.96,1];
+    const splits=lite?[0,.07,jamb-.021,jamb+.021,.945,1]:[0,.055,.074,jamb-.021,jamb+.021,.938,.961,1];
+    const rows=lite?[0,.08,.93,1]:[0,.052,.11,.58,.91,.96,1];
     for(let j=1;j<rows.length;j++) for(let i=1;i<splits.length;i++) {
       const a=splits[i-1],b=splits[i],v=rows[j-1],V=rows[j];
-      const frame=i===1||i===7||j===1||j===6||(cargo&&i<=4);
-      const seal=i===2||i===4||i===6||j===2||j===5;
+      const frame=lite?i===1||i===5:i===1||i===7||j===1||j===6||(cargo&&i<=4);
+      const seal=lite?i===3||j!==2:i===2||i===4||i===6||j===2||j===5;
       const lamp=look.pillar&&i===1&&j>look.pillar[0]&&j<=look.pillar[1]+1;
       panel(glassAt(b,v),glassAt(a,v),glassAt(a,V),glassAt(b,V),
         lamp?0xb5141b:frame?white:seal?black:j===3?0x203444:0x496379,lamp?SURF.tail:frame?paint:seal?SURF.rubber:glass);
@@ -344,8 +360,8 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
     for(const z of [-wb/2,wb/2]) {
       const R=r*1.095;
       run.push([z-R,sill]);
-      for(let i=0;i<=10;i++) {
-        const a=i*Math.PI/10;
+      for(let i=0,n=lite?8:10;i<=n;i++) {
+        const a=i*Math.PI/n;
         run.push([z-R*Math.cos(a),r+R*Math.sin(a)]);
       }
       run.push([z+R,sill]);
@@ -371,10 +387,10 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
     for(let j=1;j<run.length;j++){
       const a=run[j-1],b=run[j];
       const arch=a[1]>sill||b[1]>sill;
-      const levels=arch?[0,.12,.64,1]:[0,.12,.41,.64,.87,1];
+      const levels=arch?[0,.12,.64,1]:lite?[0,.12,.40,.64,1]:[0,.12,.41,.64,.87,1];
       for(let i=1;a[0]!==b[0]&&i<levels.length;i++){
         const v=levels[i-1],V=levels[i],trim=(i===1&&(suv||cargo))||(look.bumper&&i===2&&!arch&&Math.min(Math.abs(a[0]),Math.abs(b[0]))>=wb/2+r);
-        panel(at(b,v),at(a,v),at(a,V),at(b,V),trim?black:i===1?0xcdced0:white,trim?SURF.plastic:paint);
+        panel(at(b,v),at(a,v),at(a,V),at(b,V),trim?fender:i===1?0xcdced0:white,trim?SURF.plastic:paint);
       }
       const inside=([z,y])=>[s*(w-.23),y,z];
       panel(at(a,0),at(b,0),inside(b),inside(a),black,SURF.rubber);
@@ -389,11 +405,11 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
       patch(Math.min(f*arch,f*edge),Math.max(f*arch,f*edge),y,Y,black,SURF.plastic,.016);
     }
     const cut=mix(rear,cowl,jamb);
-    for(const z of [cut,cowl-.08,rear+.12]) {
+    for(const z of lite?[cut,cowl-.08]:[cut,cowl-.08,rear+.12]) {
       const bottom=Math.abs(Math.abs(z)-wb/2)<r*1.24?r*2.18:sill+.065;
-      for(let j=0;j<4;j++) patch(z,z+.012,mix(bottom,belt,j/4),mix(bottom,belt,(j+1)/4),0x282931,SURF.rubber,.014);
+      for(let j=0,n=lite?3:4;j<n;j++) patch(z,z+.012,mix(bottom,belt,j/n),mix(bottom,belt,(j+1)/n),0x282931,SURF.rubber,.014);
     }
-    for(const z of classic||sleek||cargo?[cut+.15]:[cut+.18,rear+.35]) {
+    for(const z of classic||sleek||cargo||lite?[cut+.15]:[cut+.18,rear+.35]) {
       patch(z-.105,z+.105,belt-.131,belt-.077,black,SURF.plastic,.021);
       patch(z-.085,z+.085,belt-.104,belt-.08,metal,SURF.chrome,.03);
     }
@@ -403,7 +419,7 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
       const extent=wb/2-r*1.18;
       const a=mix(-extent,extent,j/5),b=mix(-extent,extent,(j+1)/5);
       const h=look.rub?mix(sill,belt,.40):sill+.043;   // the strip that takes the knocks of the car park, or the sill's moulding
-      patch(a,b,h,h+(look.rub ? .072:.066),classic?metal:0x23252a,classic?SURF.chrome:SURF.plastic,.019);
+      patch(a,b,h,h+(look.rub ? .072:.066),classic?metal:look.trim??0x23252a,classic?SURF.chrome:SURF.plastic,.019);
       patch(a,b,belt-.033,belt-.018,metal,SURF.chrome,.021);
     }
     if(cargo) {
@@ -418,9 +434,15 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
       const size=z>.04 ? .54:1;
       return [s*(cornerW+.055+.105*size*Math.cos(k*Math.PI/4)),belt+.082+.072*size*Math.sin(k*Math.PI/4),cowl-.25+z];
     };
-    for(let k=0;k<8;k++) {
-      panel(mirror(k,-.04),mirror(k+1,-.04),mirror(k+1,.039),mirror(k,.039),black);
-      panel(mirror(k,.039),mirror(k+1,.039),mirror(k+1,.097),mirror(k,.097),white,paint);
+    for(let k=0,q=lite?2:1;k<8;k+=q) {
+      if(!lite) panel(mirror(k,-.04),mirror(k+1,-.04),mirror(k+1,.039),mirror(k,.039),black);
+      panel(mirror(k,lite?-.04:.039),mirror(k+q,lite?-.04:.039),mirror(k+q,.097),mirror(k,.097),white,paint);
+      if(lite) {
+        if(k) continue;
+        panel(mirror(0,.097),mirror(2,.097),mirror(4,.097),mirror(6,.097),white,paint);
+        panel(mirror(0,-.04),mirror(6,-.04),mirror(4,-.04),mirror(2,-.04),metal,SURF.chrome);
+        continue;
+      }
       if(k<3) {
         panel(mirror(0,.097),mirror(k*2+1,.097),mirror(k*2+2,.097),mirror(k*2+3,.097),white,paint);
         panel(mirror(0,-.04),mirror(k*2+3,-.04),mirror(k*2+2,-.04),mirror(k*2+1,-.04),metal,SURF.chrome);
