@@ -16,8 +16,10 @@ if ( rkY > 28.0 && rkS > 0.01 ) {
   vec4 mass = texture2D(rkNoise, HPOS.xz / 2048.);
   vec4 grit = texture2D(rkNoise, (HPOS.xz + vec2(.28, .14) * rkY) / 134.);
   // The upright seams are read along the wall, on the plane it faces (one slanted plane for all drew them as swirls on the walls that ran along it).
-  vec2 rkN = HNXZ * HNXZ; rkN *= rkN; float rkSide = rkN.x / (rkN.x + rkN.y + 1e-6);
-  vec4 seams = mix(texture2D(rkNoise, vec2(HPOS.x / 421., rkY / 1700.)), texture2D(rkNoise, vec2(HPOS.z / 421. + .37, rkY / 1700.)), rkSide);
+  // One read: the plane is chosen, not blended, and both planes' gradients are kept so no line of wrong mip shows where the choice flips (a corner of the rock).
+  vec2 rkA = vec2(HPOS.x / 421., rkY / 1700.), rkZ = vec2(HPOS.z / 421. + .37, rkA.y);
+  bool rkSide = abs(HNXZ.x) > abs(HNXZ.y);
+  vec4 seams = textureGrad(rkNoise, rkSide ? rkZ : rkA, rkSide ? dFdx(rkZ) : dFdx(rkA), rkSide ? dFdy(rkZ) : dFdy(rkA));
   float speckle = grit.r - .5;
   float veins = seams.b + .22 * (mass.r - .5) + .2 * speckle;
   float muck = .62 * mass.b + .38 * grit.b;

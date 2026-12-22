@@ -9,7 +9,7 @@ const require=createRequire(path.resolve('tools/build/package.json'));
 const puppeteer=require('puppeteer-core');
 const src=readFileSync('src/city/world.js','utf8');
 const rock=readFileSync('src/city/hills-rock.js','utf8');
-assert.equal((rock.match(/texture2D\(rkNoise,/g)||[]).length,3);
+assert.equal((rock.match(/texture(2D|Grad)\(rkNoise,/g)||[]).length,3);
 const hill=src.slice(src.indexOf('  function hillColour('),src.indexOf('  function buildFar()'));
 const {outputFiles}=require('esbuild').buildSync({
   stdin:{contents:src+'\n'+hill+'\nexport { THREE, farMaterial, terrainMaterial, hillColour, createHills, gridSampler };',resolveDir:path.resolve('src/city')},
