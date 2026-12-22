@@ -520,30 +520,9 @@ function mottling(g, w, h, seed, dark, light) {
   }
 }
 
-// Roof walks at the cathedral and Santa Caterina: curved coppi, deep channels,
-// short offset laps. One gradient per column instead of one per individual tile.
-function roofCoppi(g, w, h) {
-  const r = rng(351);
-  g.fillStyle = '#c4714c'; g.fillRect(0, 0, w, h);
-  for (let x = 0; x < w; x += 16) {
-    const tone = g.createLinearGradient(x, 0, x + 16, 0);
-    tone.addColorStop(0, '#6c3623');
-    tone.addColorStop(.14, '#9b5138');
-    tone.addColorStop(.32, '#cd805d');
-    tone.addColorStop(.55, '#aa604b');
-    tone.addColorStop(.64, '#613428');
-    tone.addColorStop(.75, '#ea9067');
-    tone.addColorStop(.87, '#e8a276');
-    tone.addColorStop(1, '#733927');
-    g.fillStyle = tone; g.fillRect(x, 0, 16, h);
-    for (let y = 0; y < h; y += 16) {
-      g.fillStyle = r() < .5 ? '#783a2130' : '#ffe5ac30';
-      g.fillRect(x, y, 16, 16);
-      g.fillStyle = '#54271075'; g.fillRect(x, y + 11, 10, 2);
-      g.fillRect(x + 10, y + 14, 6, 2);
-      g.fillStyle = '#ffcc9d87'; g.fillRect(x + 11, y + 13, 4, 1);
-    }
-  }
+export function roofCoppi(g, w, h) {   // weathered sandy orange coppi, in rows every 40 cm
+  let s = 77; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; g.fillStyle = '#d39a6c'; g.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += 16) for (let y = 0; y < h; y += 21.34) { const t = r(), c = g.createLinearGradient(x, 0, x + 16, 0); c.addColorStop(0, '#94603f'); c.addColorStop(.4, t < .3 ? '#e3b387' : t < .7 ? '#dba274' : '#cd9266'); c.addColorStop(.7, '#d59d70'); c.addColorStop(1, '#94603f'); g.fillStyle = c; g.fillRect(x, y, 16, 22); g.fillStyle = 'rgba(92,52,30,0.5)'; g.fillRect(x + 1, y + 19, 14, 2); }
 }
 
 function foldedMetal(g, w, h) {

@@ -26,6 +26,7 @@ coast. Everything is baked into square tiles that the game streams around the ca
   - `roads[]` clipped to the tile (centrelines keep class, width, name).
   - `er[]`: the drivable roads of the neighbouring tiles clipped to the 20 m just outside this one (same fields, fewer of them; only in tiles with walls).
     Only the roadside-wall rules read it (`src/walls/fence-walls.js`, so a wall at the tile edge knows the road next door); everything else reads `roads`.
+  - `yg` (tiles with six buildings or more): what lies between the buildings, one hex digit per 5 m terrain vertex (101 x 101, row-major from the tile's corner): bits 0-1 how green, bits 2-3 how much tarmac or concrete, in thirds; the rest is bare earth. Written by `tools/yard_ground.py` over the baked tiles from the 2012-13 orthophoto, read by `src/city/yard-ground.js` (ground colour, planting, weeds). A tile bake drops it: run `yard_ground.py copy --src OTHER_WORLD` after one. Tiles without it keep the guess of `src/city/terrain-task.js`.
   - `streets`: `asphalt/paving/raised/green/water` polygons and `curbs` clipped to the tile, plus `aoi` = the tile rect.
   - `areas[]`, `labels[]`, `props` (OSM street furniture in the tile, same structure as props-data.js).
   - `near`: lidar DTM grid for the tile where we have one (same structure as today's `D.near`).
@@ -161,6 +162,7 @@ and `data/footprints_extra.json` (git-ignored); `parse_buildings` in `tools/tile
 
 - `asphalt` = the Comune carriageway polygons clipped to within `RS_SLACK` (2.5 m) of an OSM road line (half its width), plus motorway shoulders;
   `src osm` carriageways cover the roads the Comune lacks. Tunnels are cut out (the Comune polygons include them) unless a surface road crosses.
+- `km` = 1: streets of the tile measured by hand on the 2012-13 orthophoto (`tools/street_kerbs.json`, laid by `tools/kerbs_measured.py` after `road_edge.py`): Via Roma at Via Grande Lattarini and at the Corso, Via Judica and its lanes, Via Emanuele D'Astorga.
 - `raised` (sidewalk slab, kerb height, the raised-ground mask) = the pavement bands, plus the parts of a Comune polygon far from any OSM road line
   (medians, promenades: Viale della Liberta is one polygon). Widths are the script's rules per class (1.5 to 3 m).
 - `verge` (new layer, flat, dry-grass texture, counts as hard ground) = the band beyond the pavement where no building stands.

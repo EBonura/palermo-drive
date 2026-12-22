@@ -195,7 +195,7 @@ function buildSanDomenico() {
   prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#9b958b' });
   // the nave on top of it, under a gable roof of tiles; the ridge stays under the crown of the front
   bx('sdNave', F, -NW, NW, EAVE, NAVE_TOP, NZ0, NZ1, { uvo: [0, -(y0 + EAVE) / (NAVE_TOP - EAVE)] });
-  gable('tile', 'sdNave', at(0, 0, (NZ0 + NZ1) / 2), NW * 2, NZ1 - NZ0, NAVE_TOP, RISE, { ov: 0.4, c: '#b8744f', wc: '#d2b078' });
+  gable('tile', 'sdNave', at(0, 0, (NZ0 + NZ1) / 2), NW * 2, NZ1 - NZ0, NAVE_TOP, RISE, { ov: 0.4, c: '#e4cabc', wc: '#d2b078' });
   // the front: one shape (the two orders from tower to tower, the shouldered crown over the middle) with the painted front on it
   const s = new THREE.Shape(), hw = FW / 2;
   s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(hw, E2); s.lineTo(8.1, E2); s.lineTo(7.7, 28.0); s.lineTo(5.2, 28.4); s.bezierCurveTo(4.8, 30.8, 2.8, 31.9, 0, 32.2);

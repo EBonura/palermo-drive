@@ -744,7 +744,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
       if(following && v.peerTick===now)continue;
       v.inLane=false;
       // The other phone does not have this one. In view it drives on by itself rather than vanish or jump to its timetable.
-      if(following && !peers.local(v) && peers.covers(v,v.path?.kind,v.departureMs) && !visible?.(v))continue;
+      if(following && !peers.local(v) && v.metAt!==now && peers.covers(v,v.path?.kind,v.departureMs) && !visible?.(v))continue;
       if ((v.driverOut || v.parkingHold || v.parkingGap<Infinity || v.ownerGap!=null) && blocked(v,v.streetId,x,z,now,dt,paired)) used++;
       if(v.ownerGap!=null)v.ownerGap=undefined;
       // One in plain view keeps its place when the street fills up behind it. It is there already, so this adds none.

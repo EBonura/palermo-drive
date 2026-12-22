@@ -9,7 +9,11 @@ import {
 import { grips } from './crowd3d-bake.js';
 import { lookIndex, handProps } from './crowd3d-looks.js';
 const LIMIT=128, steel=0x9facbf, rubber=0x242034, fabric=0x235684;
-function model(kind) {
+// Umbrellas, bags and drinks. The first six are umbrellas: Palermo's are mostly dark.
+export const TINTS=[0x24242e,0x1f3158,0x7a2130,0x2c5a48,0xd8a72c,0xb84a78, 0xf2efe6,0x4b2a12,0xc8442e,0x2e7d6b,0xe0cfa8];
+const GLOW=0xa9d4ff;   // a lit screen: brighter than anything around it at night
+export const PAPER_CUP=6, BEER=7, BAGS=[6,8,9,10];
+function model(kind,capacity=LIMIT) {
   const box=new BoxGeometry().toNonIndexed(), ball=new IcosahedronGeometry(.5),
     disc=new CylinderGeometry(.5,.5,1,8).toNonIndexed().rotateZ(Math.PI/2);
   const pos=[], rgb=[], motion=[], v=new Vector3(), n=new Vector3(), r=new Euler(), c=new Color();
@@ -23,7 +27,7 @@ function model(kind) {
       const light=.78+.22*n.y+.11*n.z;
       pos.push(v.x+x,v.y+y,v.z+z);
       rgb.push(c.r*light,c.g*light,c.b*light);
-      motion.push(swing,color==null?1:0);
+      motion.push(swing,color==null?1:color===GLOW?2:0);
     }
   }
   function wheel(x,z,d) {
@@ -42,6 +46,35 @@ function model(kind) {
     part(box,0x737790,.025,.128,.071,.051,.055,.011);
     part(ball,0x10111c,.028,.132,.079,.034,.034,.015);
     part(ball,0xff5536,-.031,.132,.069,.014,.014,.009);
+  } else if (kind==='umbrella') {
+    // Eight tinted panels, each its own shade, over a dark shaft. Held at the origin.
+    const n=8, rib=.66, top=1.02, low=.8, tint=(a,b,c2,k)=>{
+      for(const q of [a,b,c2]) { pos.push(...q); rgb.push(k,k,k); motion.push(0,1); }
+    };
+    const at=(j,r2,y)=>[Math.sin(j*2*Math.PI/n)*r2,y,Math.cos(j*2*Math.PI/n)*r2];
+    for(let j=0;j<n;j++) {
+      const k=.86+.14*Math.cos((j+.5)*2*Math.PI/n)-(j&1)*.07, mid=.94;
+      tint([0,top,0],at(j,rib*.55,mid),at(j+1,rib*.55,mid),k);
+      tint(at(j,rib*.55,mid),at(j,rib,low),at(j+1,rib,low),k*.92);
+      tint(at(j,rib*.55,mid),at(j+1,rib,low),at(j+1,rib*.55,mid),k*.92);
+      // The shaded lining, seen from below.
+      tint([0,top-.02,0],at(j+1,rib*.98,low),at(j,rib*.98,low),.5);
+    }
+    part(box,rubber,0,.48,0,.022,1.1,.022);
+    part(box,0x6b4a2c,0,-.02,0,.04,.15,.04);
+  } else if (kind==='cell') {
+    part(box,0x191a22,0,.05,0,.078,.15,.016);
+    part(box,GLOW,0,.05,-.01,.066,.13,.004);
+  } else if (kind==='cup') {
+    part(disc,null,0,.035,0,.13,.068,.068,0,0,Math.PI/2);
+    part(disc,null,0,.13,0,.08,.034,.034,0,0,Math.PI/2);
+  } else if (kind==='bag') {
+    part(box,null,0,-.29,0,.13,.33,.29);
+    part(box,0xf4ead8,0,-.27,0,.136,.1,.17);
+    for(const s of [-1,1]) part(box,0x3a2f33,0,-.06,s*.055,.018,.16,.018,s*.5);
+  } else if (kind==='cane') {
+    part(box,0x5a3820,0,-.36,.03,.034,.78,.034);
+    part(box,0x7a5130,0,.03,.01,.042,.042,.16);
   } else if(kind==='wheelchair') {
     part(box,fabric,0,.406,0,.5,.055,.43);
     part(box,fabric,0,.635,-.197,.5,.47,.05,-.08);
@@ -94,26 +127,27 @@ function model(kind) {
   if(kind==="mamma") g.translate(0,0,.35-.257);
   g.setAttribute('color',new Float32BufferAttribute(rgb,3));
   g.setAttribute('motion',new Float32BufferAttribute(motion,2));
-  g.setAttribute('frame',new InstancedBufferAttribute(new Float32Array(LIMIT*3),3).setUsage(DynamicDrawUsage));
+  g.setAttribute('frame',new InstancedBufferAttribute(new Float32Array(Math.max(LIMIT,capacity)*3),3).setUsage(DynamicDrawUsage));
   return g;
 }
 
 export function createCrowdProps(scene) {
   const mat=new MeshBasicMaterial({vertexColors:true});
   mat.onBeforeCompile=shader=>{
-    shader.vertexShader='attribute vec2 motion; attribute vec3 frame; varying float coverage;\n'+shader.vertexShader
+    shader.vertexShader=`const vec3 tints[${TINTS.length}]=vec3[](${TINTS.map(h=>`vec3(${new Color(h).toArray().map(v=>v.toFixed(3))})`)});\n`+'attribute vec2 motion; attribute vec3 frame; varying float coverage;\n'+shader.vertexShader
       .replace('#include <begin_vertex>',`#include <begin_vertex>
         transformed.z += motion.x * frame.x;
         coverage = frame.y;`)
       .replace('#include <color_vertex>',`#include <color_vertex>
-        if (motion.y > .5) vColor.rgb *= frame.z < .5 ? vec3(.53,.23,.072) :
+        if (motion.y > 1.5) vColor.rgb *= 1.9;
+        else if (motion.y > .5) vColor.rgb *= frame.z > 2.5 ? tints[int(frame.z+.5)-3] : frame.z < .5 ? vec3(.53,.23,.072) :
           (frame.z < 1.5 ? vec3(.86,.79,.67) : vec3(.05,.038,.038));`);
     shader.fragmentShader='varying float coverage;\n'+shader.fragmentShader
       .replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
         if (coverage<1. && coverage<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;`);
   };
   function batch(kind,capacity=LIMIT) {
-    const m=new InstancedMesh(model(kind),mat,capacity);
+    const m=new InstancedMesh(model(kind,capacity),mat,capacity);
     m.name='crowd-'+kind;
     m.instanceMatrix.setUsage(DynamicDrawUsage);
     m.frustumCulled=false;
@@ -124,6 +158,7 @@ export function createCrowdProps(scene) {
   }
   const chair=batch('wheelchair'),pram=batch('mamma'),dog=batch('dogwalker');
   const all=[chair,pram,dog],pose=new Object3D();
+  const carried=Object.create(null);
   let mic, phone;
   function upload(attr,count) {
     attr.clearUpdateRanges();
@@ -152,6 +187,18 @@ export function createCrowdProps(scene) {
       pose.updateMatrix();
       m.setMatrixAt(m.count,pose.matrix);
       m.geometry.attributes.frame.setXYZ(m.count++,0,1,0);
+    },
+    // Something in a hand: see crowd.hand. open folds an umbrella away.
+    carry(kind,at,heading,tint=0,fade=1,open=1,lean=0) {
+      let m=carried[kind];
+      if(!m) all.push(m=carried[kind]=batch(kind,kind==='umbrella'?256:64));
+      if(m.count>=m.instanceMatrix.count || fade<=0) return;
+      pose.position.copy(at);
+      pose.rotation.set(lean,heading,0,'YXZ');
+      pose.scale.set(at.scale*open,at.scale,at.scale*open);
+      pose.updateMatrix();
+      m.setMatrixAt(m.count,pose.matrix);
+      m.geometry.attributes.frame.setXYZ(m.count++,0,fade,3+tint);
     },
     add(x,y,z,heading,scale,id,phase=0,fade=1,tip=0) {
       const m=id==='wheelchair'||id==='chair_empty'?chair:id==='mamma'?pram:id?.startsWith('dogwalker')?dog:null;

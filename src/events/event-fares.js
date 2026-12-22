@@ -5,7 +5,7 @@
 // createFares(X) -> { start(slot), update(dt), stop(), active(), stigghiola() }; X is the context built in src/events/missions.js.
 import { fareClock } from './fare-clock.js';
 import { TOURIST, DRIVER, FAVORITA, NIGHT_CLIENTS, PULLE, URGENT_LINES, NATIONS, FRIEND, STORIES, favoritaFor } from '../../assets/missions/lines.js';
-import { PAY_X } from '../progress/economy.js';
+import { PAY_X, ridePay, URGENT_RIDE_PAY, NIGHT_RIDE_PAY } from '../progress/economy.js';
 import { closeCall } from '../traffic/close-call.js';
 import { garage } from '../garage/garage.js';
 import { esc } from '../core/esc.js';
@@ -45,7 +45,7 @@ export function createFares(X) {
   toast('+' + eur(amount), label); }
 
   const routesOf = slot => (X.ROUTES[slot.key] || []).filter(r => r[0] !== lastDest || X.ROUTES[slot.key].length < 2);
-  const basePay = (slot, len) => Math.round((slot.kind === 'urgent' ? 4 + len / 140 : slot.sub === 'pulle' || slot.sub === 'nightc' ? 5 + len / 100 : 4 + len / 110) * PAY_X * 2) / 2;
+  const basePay = (slot, len) => ridePay(len, slot.kind === 'urgent' ? URGENT_RIDE_PAY : slot.sub === 'pulle' || slot.sub === 'nightc' ? NIGHT_RIDE_PAY : undefined);
   // quote(slot): the ride is chosen before the passenger is met, so that a call (src/jobs/mission-director.js) can say where it goes and what it pays; start() then takes that very ride
   function quote(slot) {
     if (slot.street) { if (!slot.ride) return null; slot.quoted = slot.ride; }   // a ride from anywhere (src/jobs/fare-street.js): its destination and length are chosen there, and it has no baked route

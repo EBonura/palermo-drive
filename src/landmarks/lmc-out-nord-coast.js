@@ -15,7 +15,7 @@
 import { MOLE_TOP, MOLE_OUTLINE } from '../city/sferracavallo-mole.js';
 import { streamed } from './parts.js';
 import * as THREE from 'three';
-import { OUT_ADDAURA } from './lmc-out-nord-addaura.js';
+import { OUT_ADDAURA, ADDAURA_EAST_SHORE } from './lmc-out-nord-addaura.js';
 import { makeShore, defMats as shoreMats } from './lmc-corallo.js';
 import { gozzo, HULLS, defMats as boatMats } from './lmc-mondello.js';
 import { TREE_CLEAR, WEED_CLEAR } from '../props/tree-clear.js';
@@ -26,15 +26,18 @@ const BARC_ROAD = [-7397,-9496,-7397,-9498,-7397,-9500,-7397,-9502,-7397,-9504,-
 const sst = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // nw19. The straight run from (-7331,-9604) to (-7153,-9767) had a 1 m kink
 // in the rounded road coordinates. Offsetting that kink swung the railing 9 m inland.
-const BARCARELLO_EST = makeShore({ seaDir: [-1, -0.3], sideSign: -1, lift: 1.6, name: 'Via Barcarello east shore', COAST: [BARC_COAST], ROAD: BARC_ROAD, SCRUB: [], PROM_IN: 4.6, PROM_W: 7.0, style: 'corten', paved: x => x >= -7331 && x < -7153,
-  skip: () => false, skipRock: () => false, headland: () => 0, scrubSkip: () => true });
+// 22 Dec: the aerial and Mapillary 743935714524501, 543795921340159 show the same two-tone walk from the bend at the west end (x -7397) on past x -7153, where a concrete parapet with a seat takes over from the corten
+// railing; from about x -6935 on (810613956542555) the walk is still bare earth, so it stops there. The map's garden walls out on the shelf (three of them, none in the aerial) are taken off.
+const clearFences = f => (f || []).filter(o => { for (let i = 0; i < o.p.length; i += 2) if (Math.abs(o.p[i] + 7100) < 60 && o.p[i + 1] < -9806 - (o.p[i] + 7100) * .5) return false; return true; });
+const BARCARELLO_EST = makeShore({ seaDir: [-1, -0.3], sideSign: -1, lift: 1.6, name: 'Via Barcarello east shore', COAST: [BARC_COAST], ROAD: BARC_ROAD, SCRUB: [], PROM_IN: 4.6, PROM_W: 7.0, style: 'corten', smooth: true, paved: x => x < -6935, parapet: x => x > -7150 && x < -6935,
+  skip: () => false, skipRock: () => false, headland: () => 0, scrubSkip: () => true }).map(m => ({ ...m, clearFences }));
 
 // no street trees on the sea side of Via Barcarello (the photos show planters with dwarf palms, drawn by the shore code, and the rock shelf; the street-tree pass put ficus on the walk once the old
 // beach and walls were gone): circles in TREE_CLEAR every 12 m, 8 m seaward of the road, 9 m wide
 for (let i = 0; i < BARC_ROAD.length - 2; i += 2) {
   const ax = BARC_ROAD[i], az = BARC_ROAD[i + 1], bx = BARC_ROAD[i + 2], bz = BARC_ROAD[i + 3], L = Math.hypot(bx - ax, bz - az); if (L < 0.5) continue;
   const tx = (bx - ax) / L, tz = (bz - az) / L; let nx = -tz, nz = tx; if (nx * -1 + nz * -0.3 < 0) { nx = -nx; nz = -nz; }
-  if (ax === -7331) {
+  if (ax < -6935) {
     for (let t = 0; t < L; t += 8) WEED_CLEAR.push([ax + tx*t + nx*8, az + tz*t + nz*8, 6.6]);
   }
   for (let t = 0; t < L; t += 12) TREE_CLEAR.push([ax + tx * t + nx * 8, az + tz * t + nz * 8, 9]);
@@ -244,4 +247,4 @@ const HARBOUR = [
   { name: 'Sferracavallo harbour boats', x: -7510, z: -9335, radius: 110, skipIds: [], ...streamed(buildBoats) },
 ];
 
-export const OUT_NORD_COAST = [...BARCARELLO_EST, ...HARBOUR, ...OUT_ADDAURA];
+export const OUT_NORD_COAST = [...BARCARELLO_EST, ...HARBOUR, ...OUT_ADDAURA, ...ADDAURA_EAST_SHORE];

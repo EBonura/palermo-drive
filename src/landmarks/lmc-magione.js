@@ -148,7 +148,7 @@ function buildMagione() {
   prism('mgSide', body, Math.min(gr.lo, y0) - 1.5, y0 + HM, { uvo: [0, -y0 / HM] });
   prism('flat', body, y0 + HM, y0 + HM + 0.12, { c: '#9c9283' });
   for (const s of [-1, 1]) { const x = NX + s * NHW; if (s > 0) run([x, NZ1], [x, TZ], HM, HR); else run([x, TZ], [x, NZ1], HM, HR); }
-  gable('tile', 'flat', at(NX, 0, (TZ + NZ1) / 2), NHW * 2, NZ1 - TZ, HR, APEX - HR, { ov: 0.15, c: '#b07a5c', wc: '#c6a979' });
+  gable('tile', 'flat', at(NX, 0, (TZ + NZ1) / 2), NHW * 2, NZ1 - TZ, HR, APEX - HR, { ov: 0.15, c: '#e1ccc1', wc: '#c6a979' });
   // the tall eastern part: the photographed south wall from the ground, the other faces plain above the aisles, and the flat block on its roof
   const SW = [8.27, TZ], SE = [8.4, -31.6], NE = [-8.0, -31.55], NW = [-8.1, TZ];
   face(SW, SE, 0, HT, 0, AW);

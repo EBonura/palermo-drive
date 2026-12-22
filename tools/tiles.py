@@ -484,7 +484,7 @@ UA_CREDIT = "Contains modified Copernicus Land Monitoring Service information: U
 COLOUR_CREDIT = "Roof and ground colours derived from the Regione Siciliana SITR Ortofoto ATA 2012-2013 (Regione Siciliana, Assessorato Regionale del Territorio e dell'Ambiente, Dipartimento Urbanistica), CC BY 4.0. Colours were extracted and rebalanced; no imagery is included"
 TRANSIT_CREDIT = "Bus and tram routes, stops and timetables: AMAT Palermo S.p.A. open data (GTFS, Comune di Palermo), CC BY 4.0; tram geometry follows OpenStreetMap (ODbL). Drinking fountains: Comune di Palermo / AMAP S.p.A. open data, CC BY 4.0"
 VERDE_CREDIT = "Green areas: Comune di Palermo, Perimetrazione aree verdi (open data), CC BY 4.0"
-RS_PATH = os.path.join(ROOT, "data", "road_surfaces.json")   # tools/road_surfaces.py, see docs/sources/comune-road-surfaces.md
+RS_PATH = os.environ.get("PD_ROAD_SURFACES") or os.path.join(ROOT, "data", "road_surfaces.json")   # (PD_ROAD_SURFACES: another build, for trials) tools/road_surfaces.py, see docs/sources/comune-road-surfaces.md
 RS_ON = os.path.exists(RS_PATH)   # without it the old model stays: every bit of ground within URBAN_REACH of a building is raised pavement
 PED_STONE = ("paving_stones", "sett", "stone", "cobblestone", "unhewn_cobblestone", "granite", "cobblestone:flattened")
 RS_PED_ASPHALT = ()   # street names that stay asphalt although OSM says highway=pedestrian (Mapillary and OSM surface=asphalt say Via Maqueda is one: see docs/TILES.md)

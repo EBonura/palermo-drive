@@ -36,6 +36,8 @@ const HORNS = {
 export function createVehicleAudio(env) {
   const a = { ctx: null, vol: 0.8, ready: false, started: false, master: null, skid: null, nos: null, engine: null, impact: null };
   let engKey = '', hornKey = '', bassOn = false, wantEng = null;
+  const idle = { wob: 0 }, lift = { thr: 0, last: -9 };   // the unsteady tick-over; the throttle a moment ago and the last crackle
+  let room = 0;   // 0 with music on, 1 without: the engine has the street to itself and comes up (setRoom)
   const air = { k: 0, rpm: 0.4, t: 0 };   // flight blend 0..1, the smoothed air-speed revs
   const state = { engType: 'calessino', exhaust: '' };
 
@@ -111,6 +113,17 @@ export function createVehicleAudio(env) {
     o.connect(g); g.connect(a.master); n.connect(bp); bp.connect(ng); ng.connect(a.master);
     o.start(t); o.stop(t + 0.1); n.start(t, Math.random() * 0.5); n.stop(t + 0.06);
   }
+  function setRoom(k) { room = clamp(k, 0, 1); }
+  function crackle(t, rpm, X) {   // off the throttle at speed, a bought exhaust spits: a few dry pops, thinning out
+    const ctx = a.ctx, n = 3 + (Math.random() * 4 | 0); let at = t + 0.05;
+    for (let i = 0; i < n; i++) {
+      const s = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain(), v = 0.5 * (0.5 + 0.5 * rpm) * X[0] / 1.9 * (1 - i / (n + 2)) * (0.6 + 0.4 * Math.random());
+      s.buffer = a.noise; bp.type = 'bandpass'; bp.frequency.value = (300 + Math.random() * 500) * X[2]; bp.Q.value = 0.9;
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + 0.002); g.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
+      s.connect(bp); bp.connect(g); g.connect(a.master); s.onended = () => g.disconnect(); s.start(at, Math.random() * 0.9); s.stop(at + 0.06);
+      at += 0.05 + Math.random() * 0.13;
+    }
+  }
   function setVolume(v) { a.vol = clamp(+v || 0, 0, 1); if (a.master) a.master.gain.value = a.vol * 0.9; }
   function impact(mag) {
     globalThis.__sfxTap?.('impact', mag);   // tools/film (see src/audio/sfx.js)
@@ -135,11 +148,16 @@ export function createVehicleAudio(env) {
     air.rpm += (0.3 + 0.3 * clamp(speed / 45, 0, 1) - air.rpm) * Math.min(1, 1.5 * dtA);
     const rpm = s.rpm + (air.rpm - s.rpm) * air.k, nosAmt = s.nosAmt * (1 - air.k), tc = 0.03 + 0.4 * air.k;
     const thr = s.active ? Math.max(s.thr * (1 - air.k) + 0.35 * air.k, nosAmt) : 0;
-    const f1 = (P.f0 + P.fr * rpm + 18 * nosAmt) * X[2];
+    // Ticking over, a small single never runs even: the firing rate wanders and dips. Gone by a third of the revs.
+    idle.wob += (Math.random() * 2 - 1 - idle.wob) * Math.min(1, 9 * dtA);
+    const uneven = 1 + 0.55 * idle.wob * clamp(1 - rpm * 3, 0, 1) * (1 - air.k);
+    if (s.active && X[3] && lift.thr > 0.6 && thr < 0.15 && rpm > 0.4 && speed > 7 && air.k < 0.1 && t - lift.last > 1.5) { lift.last = t; lift.thr = 0; crackle(t, rpm, X); }
+    lift.thr = Math.max(thr, lift.thr - 3 * dtA);
+    const f1 = (P.f0 + P.fr * rpm + 18 * nosAmt) * X[2] * (1 + 0.12 * (uneven - 1));
     set(E.o1.frequency, f1, tc); set(E.o2.frequency, f1 * P.o2, tc);
-    set(E.lfo.frequency, P.lfo0 + P.lfor * rpm, 0.04 + 0.4 * air.k);
+    set(E.lfo.frequency, (P.lfo0 + P.lfor * rpm) * uneven, 0.04 + 0.4 * air.k);
     set(E.lp.frequency, (P.lp0 + P.lpr * (0.3 + 0.7 * thr) * (0.4 + 0.6 * rpm)) * (X[3] ? 1.25 : 1), 0.06 + 0.3 * air.k);
-    set(E.out.gain, s.active ? (P.out * 0.45 + 0.55 * P.out * thr + 0.22 * P.out * rpm) * X[0] * ENGINE_MIX * (1 - 0.4 * air.k) : 0, 0.08 + 0.3 * air.k);
+    set(E.out.gain, s.active ? (P.out * 0.45 + 0.55 * P.out * thr + 0.22 * P.out * rpm) * X[0] * ENGINE_MIX * (1 + 0.8 * room) * (1 - 0.4 * air.k) : 0, 0.08 + 0.3 * air.k);
     set(E.ng.gain, s.active ? (0.02 + 0.07 * thr * rpm) * X[1] * 0.17 * (1 - air.k) : 0, 0.08);
     // skid and scrape (tyres only: none in flight, in a jump or on the water)
     const slide = clamp((Math.abs(s.slip) - 0.1) * 3, 0, 1) * clamp(speed / 8, 0, 1) * (s.drift > 0.2 ? 1 : 0.35) * (s.grounded ? 1 : 0);
@@ -148,7 +166,7 @@ export function createVehicleAudio(env) {
     set(a.skid.gain.gain, sk * 0.55, 0.05);
     set(a.skid.src.playbackRate, scrape > slide ? 0.6 + 0.2 * scrape : 0.95 + 0.25 * clamp(speed / 40, 0, 1), 0.1);
     set(a.skid.filt.frequency, scrape > slide ? 1800 : 6000, 0.1);
-    set(a.nos.gain.gain, s.active ? nosAmt * 0.3 : 0, 0.06);
+    set(a.nos.gain.gain, s.active ? nosAmt * 0.2 : 0, 0.06);
     set(a.nos.filt.frequency, 900 + 1500 * nosAmt + speed * 20, 0.1);
   }
 
@@ -177,7 +195,7 @@ export function createVehicleAudio(env) {
       if (H.kind === 'chord') {
         const ctx = a.ctx, g = ctx.createGain(), lp = ctx.createBiquadFilter(), oscs = H.freqs.map(f => { const o = ctx.createOscillator(); o.type = H.wave; o.frequency.value = f; o.connect(lp); o.start(); return o; });
         lp.type = 'lowpass'; lp.frequency.value = 1100; lp.connect(g); g.connect(a.master);
-        g.gain.setValueAtTime(0, ctx.currentTime); g.gain.linearRampToValueAtTime(0.3 * a.vol, ctx.currentTime + 0.05);
+        g.gain.setValueAtTime(0, ctx.currentTime); g.gain.linearRampToValueAtTime(0.19 * a.vol, ctx.currentTime + 0.05);
         horn.nodes = { g, oscs };
       }
     }
@@ -226,5 +244,5 @@ export function createVehicleAudio(env) {
     if (bass.notified !== bass.last && t >= bass.last) { bass.notified = bass.last; dispatchEvent(new CustomEvent('pd-bass', { detail: { x, z, r: 40 } })); }
   }
 
-  return { a, start, gesture, setVoice, setVolume, setMuffle, honk, impact, update, hornUpdate, bassUpdate, bass, get ready() { return a.ready; }, get vol() { return a.vol; }, HORNS, ENG, EXH };
+  return { a, start, gesture, setVoice, setVolume, setRoom, setMuffle, honk, impact, update, hornUpdate, bassUpdate, bass, get ready() { return a.ready; }, get vol() { return a.vol; }, HORNS, ENG, EXH };
 }

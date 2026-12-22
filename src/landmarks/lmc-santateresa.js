@@ -99,7 +99,7 @@ function buildSantaTeresa() {
   prism('stWall', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
   prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#a79b84' });
   bx('stNave', F, -NW, NW, EAVE, NAVE_TOP, NZ0, NZ1, { uvo: [0, -(y0 + EAVE) / (NAVE_TOP - EAVE)] });
-  gable('tile', 'plaster', at(0, 0, (NZ0 + NZ1) / 2), NW * 2, NZ1 - NZ0, NAVE_TOP, 2.4, { ov: 0.35, c: '#b97a55', wc: '#cdb487' });
+  gable('tile', 'plaster', at(0, 0, (NZ0 + NZ1) / 2), NW * 2, NZ1 - NZ0, NAVE_TOP, 2.4, { ov: 0.35, c: '#e4ccbe', wc: '#cdb487' });
   // the wings: two lower faces either side of the centre, at the plane z = WZ, a cornice on top
   const hw = FW / 2, bw = BW / 2;
   for (const s of [-1, 1]) {

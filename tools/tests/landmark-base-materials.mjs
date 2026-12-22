@@ -7,7 +7,7 @@ import { CHROME } from '../build/browser.mjs';
 // Original tile dimensions, mean sRGB, canvas operation budget, minimum new
 // green-channel contrast. Allow small differences between canvas backends.
 const reference = {
-  tile: [128, [175, 109, 80], 273, 23],
+  tile: [128, [188, 135, 95], 273, 23],
   lead: [128, [166, 170, 162], 309, 12],
   marble: [128, [228, 224, 212], 301, 4],
   plaster: [128, [229, 217, 199], 429, 5],

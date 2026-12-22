@@ -33,7 +33,7 @@ export async function fullscreen(toggle = true) {
   } catch {
     failed = true;
     if (ios) hint?.open();
-    else if (toggle) dispatchEvent(new CustomEvent('pd-toast', {detail: {text:T('Schermo intero non disponibile in questo browser', 'Fullscreen unavailable in this browser'), ms:2500}}));
+    else if (toggle) dispatchEvent(new CustomEvent('pd-toast', {detail: {text:T('Stu browser un fa u schermu chinu', 'Fullscreen unavailable in this browser'), ms:2500}}));
   } finally { busy = false; }
 }
 

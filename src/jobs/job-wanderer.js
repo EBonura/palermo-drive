@@ -3,11 +3,11 @@
 //   call: answer it, the route leads to Piazza Garraffello. Stop near him: he gets in. Drive him a good stretch to the Castello della Zisa (about two kilometres), where he gets out and talks to camera
 //   ("ciao a tutti amici, oggi vi porto a scoprire..."). Then he looks at the footage: the light was bad, the video did not come out, and he asks to go back to the start to do the shot again.
 //   Back at Piazza Garraffello he is happy this time, pays and walks back to his spot, filming again. A bump (a wall, a person, a hard stop) shakes his video: he complains, and the steady-footage bonus shrinks.
-//   pay: a taxi ride of both legs (src/events/event-fares.js basePay: (4 + len / 110) * PAY_X, to the half euro) plus up to 40 percent for steady footage (the first 10 bumps are free, at 50 it is gone). There is no clock, the leash
+//   pay: a taxi ride of both legs (src/progress/economy.js ridePay) plus up to 40 percent for steady footage (the first 10 bumps are free, at 50 it is gone). There is no clock, the leash
 //   (src/events/missions.js) is the only way to fail it. Nothing is built while the job is not running except the slot record; the name tag is src/jobs/wanderer.js's one sprite.
 // He is a scripted pedestrian that src/jobs/wanderer.js owns: grab() takes him, give() lets him go. The words are [italian, english] pairs, Palermitan rewritten by me on 23 Nov 2026 to match the spelling of assets/missions/lines.js and the owner's rulings (puaittari, biedda, ccà, Paliaimmu, tuinnari, ntô, ’nu, ’na, grazzi, accura, araciu): still a DRAFT for him to correct.
 // setup(X): called once by src/jobs/jobs.js.
-import { PAY_X } from '../progress/economy.js';
+import { ridePay } from '../progress/economy.js';
 import { WANDERER_NAME } from './wanderer.js';
 import { esc } from '../core/esc.js';
 
@@ -51,8 +51,8 @@ export default function setup(X) {
   let run = null, hits = 0;
   if (pedestrians.onKnock) pedestrians.onKnock(() => { hits++; });
   const slot = { id: 'wanderer:garraffello', kind: 'wanderer', sub: 'wanderer', name: WANDERER_NAME, x: 0, z: 0, dx: 0, dz: 1, w: 6, callers: [], coolUntil: 0, shoutT: 0, holdT: 0, kerb: null, marker: null, cool: COOL,
-    leash: () => { const r = run; if (!r) return { a: [car.x, car.z], b: [car.x, car.z], r: 520 }; return r.leg === 0 ? { a: r.s0, b: [home.x, home.z], r: 520 } : { a: [home.x, home.z], b: [dest.x, dest.z], r: Math.max(520, r.d * 0.35 + 250) }; } };
-  const quote = () => { const len = run ? run.len : (roads(), Math.hypot(dest.x - home.x, dest.z - home.z) * ROAD_K); return Math.round((4 + 2 * len / 110) * PAY_X * 2) / 2; };
+    leash: () => { const r = run; if (!r) return { a: [car.x, car.z], b: [car.x, car.z], r: 520 }; return r.leg === 0 ? { a: r.s0, b: [home.x, home.z], r: 800 } : { a: [home.x, home.z], b: [dest.x, dest.z], r: Math.max(520, r.d * 0.35 + 250) }; } };
+  const quote = () => { const len = run ? run.len : (roads(), Math.hypot(dest.x - home.x, dest.z - home.z) * ROAD_K); return ridePay(2 * len); };
 
   X.director.add('wanderer', far => {
     const w = X.wanderer; if (!w || X.now() < slot.coolUntil) return null;

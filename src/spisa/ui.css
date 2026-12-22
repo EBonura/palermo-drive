@@ -60,6 +60,7 @@ html.touch :is(#sp-vendor,#sp-bag,#spisa) kbd { display:none }
 #spisa [data-do=back] :is(kbd,.pdk) { font-size:.52em }
 #spisa .sp-note { margin:0 0 calc(var(--space)*.7) 6px; color:var(--gold); font-size:1em; font-weight:600 }
 #spisa .sp-list { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; scrollbar-color:var(--pd-pink) transparent; scrollbar-width:thin; padding:2px }
+#spisa .sp-tomap { margin:0 auto; padding:0 20px; background:#f48fbc; color:#140c11; font-weight:700; border-radius:6px }
 #spisa .sp-empty { margin:14px auto; max-width:36ch; text-align:center; font:600 1em/1.4 var(--pd-sans) }
 #spisa [data-row] {
   background:#fff1; border-radius:12px; width:100%; text-align:left; padding:calc(var(--space)*.48) 9px;
@@ -133,7 +134,7 @@ html.pd-gp #sp-bag[data-hold]:not([data-hold=""])::after {
 }
 @media(max-width:590px) {
   .pd-hubbar .pd-hubtabs button { padding-inline:3px; min-width:39px }
-  .pd-hubbar .pd-hubtabs button span { font-size:10px }
+  .pd-hubbar .pd-hubtabs button span { font-size:12.5px }
 }
 
 /* The lower rim of the map card is already reserved for the clock.
@@ -177,6 +178,7 @@ html.pd-map-low #sp-life { left:var(--mini); right:calc(var(--mini)*.35) }
 #spisa[data-mode=quick] header { flex-wrap:wrap; justify-content:flex-end; row-gap:0 }
 #spisa[data-mode=quick] nav { margin-right:auto; font-size:1.06em }
 #spisa[data-mode=quick] section > .sp-list { display:grid; place-items:center }
+#spisa[data-mode=quick] section > .sp-list:has(.sp-tomap) { align-content:center; gap:6px }
 #spisa nav { display:flex; justify-content:center; flex-wrap:wrap; gap:0 1vw }
 #spisa nav button { font-size:1em; background:none; border-radius:0; min-width:0; padding:0 .25em; color:#ffebf4 }
 #spisa nav [aria-pressed=true] { box-shadow:inset 0 -3px var(--pd-hot); color:var(--pd-hot) }

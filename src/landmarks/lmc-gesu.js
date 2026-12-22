@@ -90,7 +90,7 @@ function buildGesu() {
   // the nave: a gable roof in front of the crossing and another behind it, a flat piece under the drum between them
   const nz = (a, b) => ({ z0: a, z1: b });
   bx('gsNave', F, -NW, NW, EAVE, NAVE_TOP, NZ0, NZ1, { uvo: [0, -(y0 + EAVE) / (NAVE_TOP - EAVE)] });
-  for (const { z0, z1 } of [nz(NZ0, DZ + 8.5), nz(DZ - 8.5, NZ1)]) gable('tile', 'gsNave', at(0, 0, (z0 + z1) / 2), NW * 2, z0 - z1, NAVE_TOP, RISE, { ov: 0.35, c: '#b8744f', wc: '#dcc48c' });
+  for (const { z0, z1 } of [nz(NZ0, DZ + 8.5), nz(DZ - 8.5, NZ1)]) gable('tile', 'gsNave', at(0, 0, (z0 + z1) / 2), NW * 2, z0 - z1, NAVE_TOP, RISE, { ov: 0.35, c: '#e4cabc', wc: '#dcc48c' });
   bx('flat', F, -NW - 0.3, NW + 0.3, NAVE_TOP, NAVE_TOP + 0.2, DZ - 8.5, DZ + 8.5, { c: '#a39a8c' });
   // the front: one shape (lower order, concave scrolls, upper order, pediment) with the painted face on it
   const hw = FW / 2, s = new THREE.Shape();

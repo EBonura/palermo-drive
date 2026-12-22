@@ -27,7 +27,8 @@ export const ROWS = Math.ceil(looks.length / COLS);
 
 // Each repeating action includes its first pose again at the end, so neither
 // hardware filtering nor a change of appearance can leak across a clip seam.
-const cycles = {idle:3, walk:8, run:8, seated:0, rider:0, air:0, down:0, rise:2, curse:4, dance:6, swim:6, push:4, hold:0, cower:0, floor:0};
+const cycles = {idle:3, walk:8, run:8, seated:0, rider:0, air:0, down:0, rise:2, curse:4, dance:6, swim:6, push:4, hold:0, cower:0, floor:0,
+  talk:6, cross:2, phone:2, film:2, sip:4, brolly:8, brollyidle:2};
 export const frames = {};
 export let STRIDE = 0;
 for (const [name, steps] of Object.entries(cycles)) {
@@ -39,6 +40,8 @@ for (const [name, steps] of Object.entries(cycles)) {
 // A few hand positions per clip. Accessories interpolate the very same
 // samples as the mesh, including the closing pose across the loop seam.
 export const grips = [];
+// Both hands of every look in every keyframe, for what people carry: right xyz, left xyz.
+export const hands = new Float32Array(STRIDE*looks.length*6);
 function setPose(mesh, tracks, pose, t, prop, index) {
   const bones = mesh.skeleton.bones;
   const play = (name,time) => {
@@ -59,6 +62,13 @@ function setPose(mesh, tracks, pose, t, prop, index) {
   }
   chest.position.y = .18;
   if (pose === 'walk') return play('Walk',t);
+  if (pose === 'brolly') {
+    // Everything walks but the hand with the umbrella, held steady by the shoulder.
+    play('Walk',t);
+    arm.rotation.set(-.62,0,.28);
+    elbow.rotation.set(-1.45,0,.2);
+    return;
+  }
   if (pose === 'run') return play('Sprint',t);
   if (pose === 'swim') return play('Swim',t);
   play('Idle',t);
@@ -132,6 +142,41 @@ function setPose(mesh, tracks, pose, t, prop, index) {
     arm.rotation.set(-1.02+.38*sway,0,-.23);
     elbow.rotation.x = -1.12+.27*beat;
     other.rotation.z = .46;
+  } else if (pose === 'brollyidle') {
+    arm.rotation.set(-.62+.02*beat,0,.28);
+    elbow.rotation.set(-1.45,0,.2);
+  } else if (pose === 'talk') {
+    // The gathered fingers going up and down, then the open arms: how you talk in Palermo.
+    const ask = Math.max(0,Math.sin(Math.PI*2*t)), open = Math.max(0,-Math.sin(Math.PI*2*t)), shake=Math.sin(Math.PI*6*t);
+    chest.rotation.set(.05,.09*beat,0);
+    head.rotation.set(.05*shake,.1*beat,.07*open);
+    arm.rotation.set(-.42-.24*ask+.1*shake*ask,0,.24*ask-.42*open);
+    elbow.rotation.set(-1-.42*ask+.32*shake*ask,0,.42*ask-.3*open);
+    other.rotation.set(-.16-.42*open,0,-.06+.5*open);
+    otherElbow.rotation.set(-.3-.8*open,0,.3*open);
+  } else if (pose === 'cross') {
+    arm.rotation.set(-.16,0,.1);
+    elbow.rotation.set(-1.3,0,1.05);
+    other.rotation.set(-.26,0,-.1);
+    otherElbow.rotation.set(-1.3,0,-1.05);
+    head.rotation.set(.02,.14*beat,0);
+  } else if (pose === 'phone') {
+    arm.rotation.set(-.4,0,.18);
+    elbow.rotation.set(-1.12+.03*beat,0,.35);
+    other.rotation.set(-.06,0,.1);
+    head.rotation.set(.36,-.06+.03*beat,0);
+  } else if (pose === 'film') {
+    arm.rotation.set(-1.22+.03*beat,0,.22);
+    elbow.rotation.set(-.62,0,.2);
+    other.rotation.set(-1.1+.03*beat,0,-.3);
+    otherElbow.rotation.set(-.8,0,-.35);
+    head.rotation.set(-.03,.05*sway,0);
+  } else if (pose === 'sip') {
+    // From the chest to the mouth and back.
+    const up = .5-.5*sway;
+    arm.rotation.set(-.5-.52*up,0,.16+.14*up);
+    elbow.rotation.set(-1.2-.75*up,0,.2+.3*up);
+    head.rotation.set(-.2*up,0,0);
   } else if (pose === 'dance') {
     dancePose(bones,t,index);
   }
@@ -233,15 +278,18 @@ function bakeMesh(mesh, corners, positions, index, spec) {
     const grip=(prop==='mic' && name==='dance') || (prop==='phone' && name==='idle')
       ? grips[index]=Array.from({length:n},()=>new Vector3()) : null;
     for (let frame=0;frame<=n;frame++) {
-      const start = row++*POINTS*4;
+      const palm = row*6, start = row++*POINTS*4;
       if (frame && frame===n && name!=='rise') {
         positions.copyWithin(start,start-n*POINTS*4,start-(n-1)*POINTS*4);
+        hands.copyWithin(palm,palm-n*6,palm-n*6+6);
         continue;
       }
       setPose(mesh,tracks,name,n ? frame/n : 0,prop,index);
       mesh.updateMatrixWorld(true);
       if (guide && grip) guidePose(positions,start+indices.length*4,point,mesh.skeleton.bones,half);
       if (grip) grip[frame].set(-.081,-.251,.065).applyMatrix4(mesh.skeleton.bones[4].matrixWorld);
+      point.set(-.081,-.251,.065).applyMatrix4(mesh.skeleton.bones[4].matrixWorld).toArray(hands,palm);
+      point.set(.081,-.251,.065).applyMatrix4(mesh.skeleton.bones[9].matrixWorld).toArray(hands,palm+3);
       for (let i=0;i<indices.length;i++) {
         mesh.getVertexPosition(indices[i],point);
         const p = start+i*4;

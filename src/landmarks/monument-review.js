@@ -24,7 +24,6 @@ const finishes = {
   'w243098986': [117, 110, 96, 'cnuWall', 'flat'], // Villa Castelnuovo
   'w243098992': [109, 109, 105, 'tvPavF', 'stone'], // Teatro di Verdura (entrance pavilion)
   's-2412_-4968': [73, 92, 134, 'tvSeats', 'tvBoards'], // Teatro di Verdura
-  'w44835616': [114, 89, 77, 'mdWall', 'stone'], // Castello di Maredolce
   'r10316797.0': [114, 107, 91, 'cpWall', 'stone'], // Convento dei Cappuccini
   's672_-200': [111, 103, 91, 'g_bark'], // Villa Garibaldi (giant ficus)
   'r1223249.0': [114, 107, 98, 'stzWing', 'stzStone', 'stzTufa'], // Stazione Centrale

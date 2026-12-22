@@ -80,7 +80,7 @@ function cover(pts, y, type) {
     if(dark) deck(cx,cz,1.5,3.1,'#847968');
   } else if(type==='cross') {
     const T = frame(-1730,y,-2952,.96,-.28);
-    for (const [a,b] of [[15,5],[5,10]]) bx('tile',T,-b,b,.17,b===5?1:1.18,-a,a,{c:'#ba7556'});
+    for (const [a,b] of [[15,5],[5,10]]) bx('tile',T,-b,b,.17,b===5?1:1.18,-a,a,{c:'#e5cbbf'});
     for(const s of [-1,1]) deck(-1730+s*9.6,-2952-s*2.8,4.9,1.03,'#ae6446');
   } else if(type==='radial'||type==='rays') {
     const radius=d*.43;

@@ -63,7 +63,18 @@ try {
           pc.x += pc.vx / 120;
           pc.z += pc.vz / 120;
         }
-        if (c.st === 0 || !(pc.vf > 0) || grid.get(key)?.includes(c)) failed.push([c.model, c.st, pc.vf]);
+        if (c.sp.cafe) {
+          // Cafe tables and chairs are shoved, not broken: they slide, stay solid where they
+          // stop (in the grid cell they stop in) and come to rest (src/props/cafe-motion.js).
+          let far = 0;
+          for (let j = 0; j < 360; j++) {
+            props.phys.stepLoose(1 / 60);
+            far = Math.max(far, Math.hypot(c.x - c.x0, c.z - c.z0));
+          }
+          const still = !c.vx && !c.vz && !c.vy;
+          if (c.st !== 0 || !(pc.vf > 0) || !(far > 0.2) || !still || !grid.get(c.gk)?.includes(c))
+            failed.push([c.model, c.st, pc.vf, far, still]);
+        } else if (c.st === 0 || !(pc.vf > 0) || grid.get(key)?.includes(c)) failed.push([c.model, c.st, pc.vf]);
         if (orig) {
           props.phys.stepLoose(0.12);
           props.phys.flush(camera.position);

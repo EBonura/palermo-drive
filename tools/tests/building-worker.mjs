@@ -37,7 +37,9 @@ async function run(mode) {
           stats.received++;
           if (msg.name==='buildingMesh') {
             const {P,N,C,U,L,I} = event.data.value;
-            if (!(L instanceof Uint8Array || L instanceof Float32Array) || ![P,N,C,U].every(a=>a instanceof Float32Array) ||
+            // Packed normals and tints travel at half size (packBuildingBuffers).
+            if (!(L instanceof Uint8Array || L instanceof Float32Array) || ![P,U].every(a=>a instanceof Float32Array) ||
+                !(N instanceof Int16Array || N instanceof Float32Array) || !(C instanceof Uint16Array || C instanceof Float32Array) ||
                 !(I instanceof Uint16Array || I instanceof Uint32Array) ||
                 P.length !== L.length*3 || C.length !== P.length || N.length !== P.length ||
                 U.length !== L.length*2 || I.length%3) throw Error('Malformed mesh worker reply');

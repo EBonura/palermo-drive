@@ -160,7 +160,7 @@ test('each vehicle follows the publisher nearest to it, and ours stay ours',()=>
   const at=(...d)=>{b.peerLane.sources=d.map(([dx,self])=>({p:{x:x+dx,z:-195},self,frame:self?null:structuredClone(frame)}));};
   at([30,true],[50]);step(b,13034);
   assert.equal(get(b).sampleTime,13034);
-  at([50,true],[45]);step(b,13067);
+  at([45.5,true],[45]);step(b,13067);
   assert.equal(get(b).sampleTime,13067);
   const other=[{p:{x:x+20,z:-195},frame:null},{p:{x:x+90,z:-195},frame:structuredClone(frame)}];
   b.peerLane.sources=other;step(b,13100);

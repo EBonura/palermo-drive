@@ -20,7 +20,7 @@ import { esc } from '../core/esc.js';
 
 const COL = ICON_COLOR.sciarpi;
 const PINK = '#f29ac0';
-const PER_SCARF = 15, ALL_BONUS = 40;                 // euro, final (not multiplied by PAY_X: the rule of 5 Dec gives final money)
+const PER_SCARF = 20, ALL_BONUS = 40;                 // euro, final (not multiplied by PAY_X: the rule of 5 Dec gives final money)
 const R_PICK2 = 5 * 5, JOIN_R = 5.5, BUILD_R = 320, COOL = 120, DROP_T = 5;   // metres of a pick-up (the points are on the centreline of roads up to 14 m wide); of Ninu's ring; Ninu stands when this near; seconds before the next hunt; of the result card
 const LEASH_R = 1550;                                 // metres from Ninu: the farthest scarf (Via Belgio) is 950 m away as the crow flies, the road between bends out
 

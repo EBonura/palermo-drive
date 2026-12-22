@@ -429,7 +429,7 @@ def cell_job(ij):
             for w in (pw, vw, sw):
                 if w and w not in outer:
                     outer[w] = outer_band(taken_w, w)
-            pav = clean(tiles.I(edge_band(g, pw, MIN_CARRIAGE), nz, outer[pw])) if pw else Polygon()
+            pav = clean(tiles.I(tiles.I(edge_band(g, pw, MIN_CARRIAGE), nz), outer[pw])) if pw else Polygon()
             sh = clean(tiles.I(edge_band(g, sw, 6.0), outer[sw])) if sw else Polygon()
             vg = clean(tiles.D(tiles.D(tiles.I(edge_band(g, vw, MIN_CARRIAGE), outer[vw]), nz), pav)) if vw else Polygon()
             car = clean(tiles.D(g, unary_union([pav, vg, sh])))
@@ -621,8 +621,12 @@ def build(args):
     roads, sidewalks = osm_highways()
     cl_lines = [(r, r["line"]) for r in roads if r["hw"] in ("residential", "tertiary", "secondary", "primary", "unclassified") and not r["tunnel"]]
     game0 = [to_game(g) for _, _, g in raw]
-    sx, sz, per_window = calibrate_shift(game0, cl_lines)
-    log(f"datum shift from OSM centrelines: dx {sx:+.1f} m, dz {sz:+.1f} m (per window {per_window})")
+    if args.shift is not None:   # measured shift (dist/ctc: the 1:2000 buildings, same Comune survey, sit on the unshifted outline)
+        sx, sz = (float(v) for v in args.shift.split(","))
+        log(f"datum shift given: dx {sx:+.1f} m, dz {sz:+.1f} m")
+    else:
+        sx, sz, per_window = calibrate_shift(game0, cl_lines)
+        log(f"datum shift from OSM centrelines: dx {sx:+.1f} m, dz {sz:+.1f} m (per window {per_window})")
 
     by_class = {}
     for (code, state, _), g in zip(raw, game0):
@@ -1007,6 +1011,7 @@ def main():
     ap.add_argument("--pedonale", help="folder with AREA_CIRCOLAZIONE_PEDONALE_A.shp")
     ap.add_argument("--csv", help="aree_pedonali.csv (dataset 850)")
     ap.add_argument("--out", default=OUT)
+    ap.add_argument("--shift", metavar="DX,DZ", help="datum shift in game metres instead of calibrate_shift (0,0: the Comune outline as surveyed)")
     ap.add_argument("--report", help="write report.json and overlay PNGs here")
     ap.add_argument("--citywide", action="store_true", help="with --report: also the fate of the raised slab over all baked tiles (slow)")
     ap.add_argument("--citywide-only", action="store_true", help="add only the citywide slab numbers to an existing report.json")

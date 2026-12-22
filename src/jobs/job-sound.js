@@ -8,7 +8,7 @@
 // The pick-up is a street near the lapa found on the traffic graph (as src/jobs/fare-street.js does), the route has no baked line: the guide finds it as the lapa drives (guide.to).
 // Words are [palermitan, english] pairs, DRAFTS for the owner to correct (Cademia Siciliana spelling).
 import { soundCargo } from './sound-cargo.js';
-import { PAY_X } from '../progress/economy.js';
+import { ridePay } from '../progress/economy.js';
 import { JOBS, KIND_COLOR } from '../events/event-calls.js';
 import { DANCEHALL } from '../streetlife/dancehall.js';
 import { esc } from '../core/esc.js';
@@ -59,7 +59,7 @@ export default function setup(X) {
     }
     return false;
   }
-  const pay = len => Math.round((4 + len / 110) * PAY_X * 1.5 * 2) / 2;   // the taxi fare of the length (src/events/event-fares.js basePay), x1.5: it can fail
+  const pay = len => ridePay(len, { risk: 1.5 });   // the taxi fare of the length (src/events/event-fares.js basePay), x1.5: it can fail
 
   // ---- the call: only while the dancehall waits for its sound system, and from far enough that the drive is a drive
   let run = null;

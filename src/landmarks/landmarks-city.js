@@ -18,7 +18,8 @@ import { MARINA } from './marina.js';
 import { FLOATING_DOCK } from './lmc-port.js';   // board item n10
 import { CUBA, EREMITI, NORMANNI, STAZIONE_MARITTIMA } from './lmc-e.js';   // board item c4: rebuilt on the streamed ground, with collision
 
-import { POVERE, GIUSTIZIA, NISCEMI, CASTELNUOVO, MAREDOLCE, TONNARA, CAPPUCCINI } from './lmc-d.js';
+import { POVERE, GIUSTIZIA, NISCEMI, CASTELNUOVO, TONNARA, CAPPUCCINI } from './lmc-d.js';
+import { MAREDOLCE } from './lmc-maredolce.js';
 import { VERDURA, VERDURA_TEATRO } from './lmc-verdura.js';   // the Teatro di Verdura: stage, pylons, stand, towers and cypresses, and its entrance on Viale del Fante (src/landmarks/lmc-verdura.js)
 import { STABILIMENTO, MONDELLO_GATE, MONDELLO_BEACH, GYMNASIUM, VILLA_GIULIA_GATE, TEATRO_GARIBALDI, UCCIARDONE, FIERA_GATE, IGIEA, FLORIO, IDA } from './lmc-c.js';
 import { MONDELLO_LANDMARKS } from './lmc-mondello.js';
@@ -31,6 +32,7 @@ import { SALVATORE } from './lmc-salvatore.js';
 import { SANT_IGNAZIO } from './lmc-santignazio.js';
 import { POSTE } from './lmc-poste.js';
 import { GESU } from './lmc-gesu.js';
+import { CATTEDRALE } from './lmc-cattedrale.js';
 import { TEATINI } from './lmc-teatini.js';
 import { SANTA_CITA } from './lmc-santacita.js';
 import { MARTORANA } from './lmc-martorana.js';
@@ -83,6 +85,8 @@ import { PIAZZE } from './lmc-three-squares.js';
 import { BUST_LANDMARKS } from './lmc-busts.js';   // marble busts: the Risorgimento heroes of the Villa Garibaldi, Cairoli in the Giardino Inglese (src/landmarks/lmc-busts.js)
 import { PIAZZE_LANDMARKS } from './lmc-piazze.js';   // piazzali of the outskirts OSM maps only as a junction: Piazzale Castronovo in Borgo Nuovo (src/landmarks/lmc-piazze.js)
 import { BELLEVUE } from './lmc-bellevue.js';   // the hotel on the cliff above the Baia del Corallo, Sferracavallo, without name or sign (src/landmarks/lmc-bellevue.js)
+import { CALA_QUAY } from './lmc-cala.js';   // La Cala's quay without the map's parapet
+import { FORO_SEAFRONT } from './lmc-foro-seafront.js';   // the boulder bank, the painted walk and the tiled seats of the Foro Italico (src/landmarks/lmc-foro-seafront.js)
 import { CORALLO_SHORE } from './lmc-corallo.js';   // the limestone shore, rocks and headland scrub round the Baia del Corallo and Punta di Barcarello (src/landmarks/lmc-corallo.js)
 import { OLDTOWN_LANDMARKS } from './lmc-oldtown.js';   // Palazzo Galletti (src/landmarks/lmc-oldtown.js)
 import { OUT_SUD2 } from './lmc-out-sud2.js';   // Oreto valley structures (src/landmarks/lmc-out-sud2.js)
@@ -131,7 +135,7 @@ export const CITY_LANDMARKS = [
   ...BATCH_I, ...BATCH_J, ...BATCH_K, ...BATCH_L, 
   ...BATCH_E, ...BATCH_F, ...BATCH_G, ...BATCH_H, 
   ...BATCH_A, ...BATCH_B, ...BATCH_C, ...BATCH_D, 
-  GESU, TEATINI, SANTA_CITA, MARTORANA, CARMINE, SANTA_TERESA, PIETA, MAGIONE, 
+  CATTEDRALE, GESU, TEATINI, SANTA_CITA, MARTORANA, CARMINE, SANTA_TERESA, PIETA, MAGIONE, 
   ...PIAZZA, ...PIAZZA2,
   SANTANNA_POLE,
   SAN_DOMENICO, SAN_FRANCESCO, SANT_AGOSTINO, SALVATORE, SANT_IGNAZIO, POSTE,
@@ -157,6 +161,8 @@ export const CITY_LANDMARKS = [
   AMELIO,
   BELLEVUE,
   ...CORALLO_SHORE,
+  ...FORO_SEAFRONT,
+  ...CALA_QUAY,
   ...OUT_EST,
   ...COAST_STREETS,
   ...OUT_CHIESE,

@@ -42,6 +42,7 @@ const CHEERS = [['Dàcci!', 'Go on!'], ['Uuuh!', 'Ooh!'], ['Forza!', 'Come on!']
 const DEBUG = location.search.includes('debug');
 const CHOOSE_S = 8;         // seconds to pick a move once your bar is full (the owner, 11 Dec 2026: "a timer for choosing a move (even in single player)"); when it runs out the turn is lost: the bar starts again from empty
 const PVP_TOP_DMG = EFFECT.forza[MAX_LEVEL - 1], PVP_PAC_MAX = PLAYER.pac + EFFECT.pacienza[MAX_LEVEL - 1] + BLESS_PAC, PVP_HEAL_MAX = Math.max(...Object.values(MOVES).map(m => m.heal || 0)), PVP_SLACK_S = 2.5, PVP_TOP_FILL = 1 + EFFECT.ciatu[MAX_LEVEL - 1], PVP_OUCH_S = 15;   // the limits on what another player's game may send (pvpIn)
+const CIVIC_TIER = 2;        // whoever is slapped for a civic offence (src/jobs/job-civic.js) is a passer-by, not the quarter's toughest: this danger level at most, wherever it happens
 const FLEE_SHARE = 0.25;   // running off from a Sciarra in the street costs this much of what losing it would (src/player/vehicle-events.js 'pd-fermo-lost'), nothing in a quiet quarter
 const TICKS = 15;          // a Pacienza bar is drawn in ticks, like the Garage's stat bars
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -60,7 +61,8 @@ html.pd-gp .sf-card.focus .k { display:grid; background:none; }
 html.pd-gp .sf-card .k > span, html.pd-gp .sf-card.focus .inf > span { display:none; }
 html.pd-gp .sf-card:not(.focus) .inf .pdk { display:none; }
 .sf-card .inf .pdk { font-size:.85em; }
-.sf-flee .pdk { font-size:.76em; margin-right:.25em; }
+.sf-flee .pdk { font-size:.9em; margin-left:.3em; }
+html.pd-gp .sf-root .sf-plate.you .sf-flee { padding:0 calc(8 * var(--u)); white-space:nowrap; }
 .sf-root { position: fixed; inset: 0; pointer-events: none; z-index: 45; font-family: var(--pd-sans); color: #fff; -webkit-user-select: none; user-select: none; overflow: hidden; }
 .sf-root[hidden] { display: none; }
 .sf-trans { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; perspective: 900px; transform-style: preserve-3d; }   /* FF8-style: the frame freezes, cracks and shatters (the owner, 7 Dec 2026) */
@@ -101,8 +103,9 @@ html.pd-gp .sf-card:not(.focus) .inf .pdk { display:none; }
 .sf-end .sf-new { color: #ffcf4a; } .sf-end .sf-new b { color: #fff; }
 .sf-end p { margin: 0 0 14px; font: 600 15px/1.3 var(--pd-sans); opacity: .85; }
 .sf-end div { display: flex; gap: 10px; justify-content: center; }
-.sf-end button { font: 700 15px/1 var(--pd-cond); letter-spacing: .1em; text-transform: uppercase; padding: 10px 16px; }
-.sf-end button.focus, .sf-end button:hover { border-color: var(--pd-pink); background: rgba(232,85,154,.32); }
+.sf-root .sf-end button { min-width: 180px; min-height: 48px; border: 0; border-radius: 6px; background: #f48fbc; color: #140c11; font: 700 20px/1 var(--pd-cond); letter-spacing: .04em; text-transform: uppercase; padding: 0 22px; }
+.sf-root .sf-end button.focus, .sf-root .sf-end button:hover { background: #ffb3d3; }
+.sf-root:has(.sf-end) .sf-flee { visibility: hidden; }   /* nothing to run from once it is over */
 .sf-root:not(.sf-fight) :is(.sf-fan, .sf-int, .sf-turn) { visibility: hidden; }
 @keyframes sf-shake { 0%,100% { transform: none; } 20% { transform: translate(-6px, 2px); } 40% { transform: translate(5px, -2px); } 60% { transform: translate(-3px, 1px); } 80% { transform: translate(2px, 0); } }
 @keyframes sf-glow { from { filter: brightness(1); } to { filter: brightness(1.35); } }
@@ -359,7 +362,6 @@ html.pd-gp .sf-card:not(.focus) .inf .pdk { display:none; }
 .sf-int em { min-width: calc(20 * var(--u)); height: calc(20 * var(--u)); box-sizing: border-box; padding: 0 calc(5 * var(--u)); background: var(--ink); color: #fff; font: 700 calc(14 * var(--u))/calc(20 * var(--u)) var(--pd-cond); font-style: normal; text-align: center; }
 .sf-int .bang { position: absolute; right: calc(-13 * var(--u)); top: calc(-13 * var(--u)); width: calc(20 * var(--u)); height: calc(20 * var(--u)); box-sizing: border-box; background: var(--pk); border: calc(2 * var(--u)) solid var(--ink); transform: rotate(45deg); display: flex; align-items: center; justify-content: center; }
 .sf-int .bang b { transform: rotate(-45deg); font: 700 calc(16 * var(--u))/1 var(--pd-cond); color: var(--ink); }
-.sf-end button { font: inherit; color: #fff; background: var(--ink); border: 2px solid #fff; padding: 8px 14px; cursor: pointer; }
 `;
 
 // ---------------------------------------------------------------- little canvas pictures for the effects and the dressing
@@ -768,7 +770,7 @@ export function createSfida({ stolenId, pullOver, driverClear, scene, camera, ca
       const n = dm.hits > 1 && !d.you.weak ? `${dm.hits}×${dm.per}` : `${dm.total}`, base = Math.max(1, dm.neutral - d.you.weak), a = styleName(m.style), b = styleName(tf.style);
       const take = dm.hits > 1 && !d.you.weak ? T(`${dm.hits === 3 ? 'Tri' : dm.hits} corpa, ognunu ci leva ${dm.per}.`, `${dm.hits} hits, each takes ${dm.per} off.`) : T(`Ci leva ${dm.total}.`, `Takes ${dm.total} off.`);
       if (!help) out.push({ c: 'dmg', h: n });
-      else if (dm.repeat) out.push({ c: 'dn', h: n + '↻', t: take + ' ' + T('Ti liggìu! −30%. Cancia mossa pi turnari a forza china.', 'They read you! Repeating an attack costs 30% damage. Switch moves for full power.') });
+      else if (dm.repeat) out.push({ c: 'dn', h: n + '↻', t: take + ' ' + T('Ti liggìu! −30%. Cancia mossa ppì tuinnari a forza china.', 'They read you! Repeating an attack costs 30% damage. Switch moves for full power.') });
       else if (dm.m > 1) out.push({ c: 'up', h: n + '▲', t: take + ' ' + T(`${a} batte ${b}. Danni da ${base} a ${dm.total}. Bonus +25% già incluso.`, `${a} beats ${b}. Damage rises from ${base} to ${dm.total}. +25% already included.`) });
       else if (dm.m < 1) out.push({ c: 'dn', h: n + '▼', t: take + ' ' + T(`Grigiu ccâ freccia: è na mossa ri ${a} e iḍḍu è ri ${b}, ca vinci ${b}. Sienza svantaggiu fussi ${base}.`, `Grey with the arrow: it is a ${a} move and he is ${b}, which beats ${a}. Without that it would be ${base}.`) });
       else out.push({ c: 'dmg', h: n, t: take });
@@ -778,7 +780,7 @@ export function createSfida({ stolenId, pullOver, driverClear, scene, camera, ca
     if (push) out.push({ c: 'fx', h: CH_SOFT + push, t: T(`A so prossima botta ti leva ${push} ri menu.`, `His next hit takes ${push} less off you.`) });
     if (m.refill) out.push({ c: 'heal', h: '◆+', t: m.refill >= 0.4 && m.refill <= 0.6 ? T('Ti torna quasi mezzu ciatu.', 'You get about half a breath back.') : T('Ti torna na pocu ri ciatu.', 'You get a bit of breath back.') });   // (refill: a share of a breath, sfida-rules.js act)
     if (m.heal) {
-      const limit = S.pvp ? T(' Una volta per sfida.', ' Once per duel.') : '';
+      const limit = S.pvp ? T(' Na vuata a sciarra.', ' Once per duel.') : '';
       out.push({ c: 'heal', h: CH_HEART + m.heal + (S.pvp ? ' ×1' : ''), t: T(`Ti ripigghi ${m.heal}.`, `You get ${m.heal} back.`) + limit });
     }
     return out;
@@ -792,8 +794,8 @@ export function createSfida({ stolenId, pullOver, driverClear, scene, camera, ca
     const rival = aimed()?.style || 'cori';
     const node = k => `<span class="${rival === k ? 'their' : BEATS[k] === rival ? 'good' : ''}">${svg(k)} ${esc(styleName(k))}</span>`;
     const cycle = `<span class="sf-cycle"><i>↗</i>${node('manu')}<i>↘</i>${node('testa')}<i>←</i>${node('vuci')}</span>`;
-    const rule = T('Prendi lo stile del tuo ultimo attacco. Anche il rivale cambia stile.', 'Each attack sets your style. The same goes for your rival.')
-      + (S.pvp || S.duel.district.level >= 3 ? T(' Ripeti? −30%, indebolisci al massimo di 2.', ' Repeat? −30%, weaken by at most 2.') : '');
+    const rule = T('Pigghi u stili râ tò ùrtima mossa. Macari u rivali cancia stili.', 'Each attack sets your style. The same goes for your rival.')
+      + (S.pvp || S.duel.district.level >= 3 ? T(' Si a ripeti: −30%, e abbassi ô màssimu ri 2.', ' Repeat? −30%, weaken by at most 2.') : '');
     el.innerHTML = `<h4>${esc(nm(m))}</h4><h5>${esc(c ? T(`Custa ${c} ri ciatu`, `Costs ${c} breath`) : T('Gratis', 'Free'))}</h5><ul>${chipsOf(id).map(x => `<li><span class="c ${x.c}">${x.h}</span><span>${esc(x.t)}</span></li>`).join('')}</ul><small class="sf-key">${cycle}<span>${T('→ vinci', '→ beats')}<br>${T('Cori neutru', 'Heart neutral')}</span></small><p class="rule">${esc(rule)}</p>`;
     el.addEventListener('pointerdown', e => { e.stopPropagation(); closeInfo(); });
     root.appendChild(el); addEventListener('pointerdown', infoOff, true); S.infoEl = el; S.infoI = i; S.el.cards[i].classList.add('inf-on'); play('sf-move', 0.8);
@@ -1426,7 +1428,7 @@ export function createSfida({ stolenId, pullOver, driverClear, scene, camera, ca
     if (!why) return;
     const short = why === 'ciatu' ? cost - S.duel.you.sciatu : 0;
     if (why === 'used' || why === 'full') {
-      setTurn('no', T('Una volta per sfida', 'Once per duel'), why === 'used' ? T('Già usata', 'Already used') : T('Panza piena', 'Full health'));
+      setTurn('no', T('Na vuata a sciarra', 'Once per duel'), why === 'used' ? T('Già usata', 'Already used') : T('Panza piena', 'Full health'));
     } else setTurn('no', why === 'ciatu' ? T(`Ci voli ${cost} ciatu · aspiatta a barra`, `Needs ${cost} breath · wait for the bar`) : T('Aspiatta ca s’inchi a barra', 'Wait for your bar to fill'),
       why === 'ciatu' ? T(short > 1 ? `Ti mancanu ${short} ciatu` : 'Ti manca ciatu', short > 1 ? `${short} breath short` : 'Out of breath') : T('Un è prontu', 'Not ready'));
     const el = why === 'ciatu' ? S.el.pips : why === 'wait' ? S.el.aYou.parentElement : b;
@@ -1498,7 +1500,7 @@ export function createSfida({ stolenId, pullOver, driverClear, scene, camera, ca
     if (S.duel.over) return ko(S.duel.over, ev);
     if (ev.lesson && BEATS[MOVES[ev.move].style]) {
       const c = chest('you'), style = MOVES[ev.move].style;
-      pop(c.x, c.y, c.z, styleName(style), T('Batte ', 'Beats ') + styleName(BEATS[style]), 'strong');
+      pop(c.x, c.y, c.z, styleName(style), T('Batti ', 'Beats ') + styleName(BEATS[style]), 'strong');
     }
     if (S.target && S.duel.foes[S.target.k].down) S.target = liveFoes()[0] || null;
     setShot('idle'); paintPanel();
@@ -2098,9 +2100,9 @@ export function createSfida({ stolenId, pullOver, driverClear, scene, camera, ca
     S.phase = 'end'; paintPanel();
     const el = document.createElement('div'); el.className = 'sf-end';
     el.innerHTML = `<h2>${esc(won ? T('Vincisti!', 'You won!') : fled ? T('Scappasti', 'You ran') : robbed ? T('Ti fìciru u Fiaimmu!', 'Ti fìciru u Fiaimmu!') :   /* the owner's words and spelling, 11 Dec 2026 */ T('Persi', 'You lost'))}</h2>
-      <p>${esc(won ? (n > 1 ? T(`${n} KO. A strata è tò.`, `${n} KOs. The street is yours.`) : T('KO. Arresta ḍḍà nterra.', 'KO. He stays down there.')) : fled ? T('A prossima vuata.', 'Next time.') : robbed ? (fermo.lost > 0 ? T('Ti futtieru i pìcciuli.', 'They took your money.') : T('Per fortuna eri al verde.', 'Lucky you were broke.')) : T('Ti finìu a panza.', 'You ran out of HP.'))}</p>
+      <p>${esc(won ? (n > 1 ? T(`${n} KO. A strata è tò.`, `${n} KOs. The street is yours.`) : T('KO. Arresta ḍḍà nterra.', 'KO. He stays down there.')) : fled ? T('A prossima vuata.', 'Next time.') : robbed ? (fermo.lost > 0 ? T('Ti futtieru i pìcciuli.', 'They took your money.') : T('Ti iju bona: eri sienza pìcciuli.', 'Lucky you were broke.')) : T('Ti finìu a panza.', 'You ran out of HP.'))}</p>
       ${lost && d.you.pac <= 0 ? '<p>'+T('Mezza vita. Mancia quarchi cosa dâ Sacchiatta.', 'Half health. Eat something from your Sacchiatta.')+'</p>' : ''}
-      ${won ? `<p class="sf-new">+€${pay}${bonus ? ' · ' + T('Bonus avversario', 'Opponent bonus') + ' €' + bonus + ' ' + T('incluso', 'included') : ''}<br>${T('Risposti', 'Counters')} ${S.counters || 0} · ${T('Vittori', 'Wins')} ${wins()} · Lv ${d.you.perks.lv.toFixed(1)}</p>` : (robbed || fled) && fermo.lost > 0 ? `<p class="sf-new sf-robbed">−€${fermo.lost}</p>` : ''}
+      ${won ? `<p class="sf-new">+€${pay}${bonus ? ' · ' + T('Bonus avvirsariu', 'Opponent bonus') + ' €' + bonus + ' ' + T('cuntatu', 'included') : ''}<br>${T('Risposti', 'Counters')} ${S.counters || 0} · ${T('Vittori', 'Wins')} ${wins()} · ${T('Livellu', 'Level')} ${d.you.perks.lv.toFixed(1)}</p>` : (robbed || fled) && fermo.lost > 0 ? `<p class="sf-new sf-robbed">−€${fermo.lost}</p>` : ''}
       <div><button type="button" data-do="out">${esc(T('Cuntinua', 'Carry on'))}</button></div>`;
     root.appendChild(el); S.endEl = el; S.endFocus = 0; paintEnd();
     el.querySelector('[data-do=out]').addEventListener('click', close);
@@ -2268,7 +2270,7 @@ export function createSfida({ stolenId, pullOver, driverClear, scene, camera, ca
     const ring = findRing(car.x, car.z); if (!ring) return;
     d.ok = true; pending = true;
     shout(d.x, floorY(d.x, d.z) + 1.9, d.z, T('Ah sì? E sciarra sia!', 'Oh yeah? A fight it is!'));
-    setTimeout(() => { pending = false; if (S || game.state !== 'play') { dispatchEvent(new CustomEvent('pd-sfida-end', { detail: { won: false, failed: true } })); return; } transition(() => { if (!begin('picciottu', { x: ring.x, z: ring.z, a: ring.a, variants: d.variants, street: true })) dispatchEvent(new CustomEvent('pd-sfida-end', { detail: { won: false, failed: true } })); }); }, 350);
+    setTimeout(() => { pending = false; if (S || game.state !== 'play') { dispatchEvent(new CustomEvent('pd-sfida-end', { detail: { won: false, failed: true } })); return; } transition(() => { if (!begin('picciottu', { x: ring.x, z: ring.z, a: ring.a, variants: d.variants, street: true, opponent: Math.min(CIVIC_TIER, rollOpponent(dangerAt(ring.x, ring.z))) })) dispatchEvent(new CustomEvent('pd-sfida-end', { detail: { won: false, failed: true } })); }); }, 350);
   });
   addEventListener('pd-grudge', e => {
     const d = e.detail;
