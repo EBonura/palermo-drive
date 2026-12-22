@@ -206,3 +206,24 @@ test('a vehicle in view drives to the shared position instead of jumping',()=>{
   }
   assert.ok(Math.abs(last-get(a).sampleTime)<120);
 });
+test('a vehicle another player holds still stands here too, even next to us, and drives on when they go silent',()=>{
+  const a=road(),b=road();
+  step(a,7000);step(b,7000);
+  const v=get(a);v.holdMine=true;v.heldUntil=departure+60000;v.v=0;
+  const here={p:{x:get(b).x,z:-195},self:true,frame:null}, frame=snapshot(a,7000);
+  assert.equal(frame.rows[0].held,true);
+  b.peerLane.sources=[here,{p:{x:get(b).x+90,z:-195},frame}];
+  step(b,7034);step(b,8500);
+  assert.equal(get(b).sampleTime,7000);
+  assert.equal(get(b).heldSeen,departure+8500);
+  step(b,9040);step(b,9500);
+  assert.ok(get(b).sampleTime>7000);
+});
+test('nobody else moves the one we hold',()=>{
+  const a=road(),b=road();
+  step(a,7000);step(b,7000);
+  const mine=get(b);mine.holdMine=true;mine.heldUntil=departure+60000;
+  publish(b,snapshot(a,7000));
+  step(b,7034);
+  assert.notEqual(mine.peerTick,departure+7034);
+});

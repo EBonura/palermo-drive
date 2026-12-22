@@ -31,7 +31,7 @@
 //  place of the portal along the front, the back and the courtyard.
 import * as THREE from 'three';
 import { streamed } from '../parts.js';
-import { PI, bx, box, cyl, cone, sphere, panel, part, prism, pyramid, extrude, begin, endSteps, pauseModel, defMat, mul, tr, frame, groundY, initShared, pairsOf, groundRange, RNG } from '../lmc-kit.js';
+import { tiledRoof, PI, bx, box, cyl, cone, sphere, panel, part, prism, pyramid, extrude, begin, endSteps, pauseModel, defMat, mul, tr, frame, groundY, initShared, pairsOf, groundRange, RNG } from '../lmc-kit.js';
 
 // ---- shared helpers
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
@@ -346,15 +346,15 @@ function* buildZito() {
   }
   yield* pauseModel();
   const front = S.edge(S.pts[0], ZIS1, main); foot(front, S.lo - y0, '#a9a295');
-  // the other walls stay plain stone
-  for (const [a, b] of [[ZIS1, ZIS2], [ZIS2, S.pts[4]], [S.pts[4], S.pts[0]]]) { const E = S.edge(a, b, main); bays(A, E, 0, ZIH, 5.4, 0, 5.2); foot(E, S.lo - y0, '#a9a295'); }
+  // the other walls have the same windows, without the balconies (Commons "Villa Zito - Veduta esterna" for the south end)
+  for (const [a, b] of [[ZIS1, ZIS2], [ZIS2, S.pts[4]], [S.pts[4], S.pts[0]]]) { const E = S.edge(a, b, main); const n = Math.max(1, Math.round(E.l / 5.6)); for (let i = 0; i < n; i++) A.quad(E.M, -E.l / 2 + i * E.l / n, -E.l / 2 + (i + 1) * E.l / n, 0, ZIH, 0.02, 0, 0, { uw: 5.2 }); foot(E, S.lo - y0, '#a9a295'); }
   for (let i = 0; i < main.length; i++) {
     const E = S.edge(main[i], main[(i + 1) % main.length], main);
     bx('flat', E.M, -E.l / 2 - 0.5, E.l / 2 + 0.5, ZIH, ZIH + 0.28, -0.3, 0.7, { c: ZITRIM, noao: true });
     bx('flat', E.M, -E.l / 2 - 0.3, E.l / 2 + 0.3, ZIH + 0.28, ZIH + 0.62, -0.3, 0.5, { c: '#e8c98e', noao: true });
   }
   prism('flat', main, y0 + ZIH + 0.4, y0 + ZIH + 0.55, { c: '#a9805e', noao: true });
-  hip(F, ZIX0 + 0.2, ZIX1 - 0.2, -14.9, -0.2, ZIH + 0.55, 2.2, '#bf7f58', '#ab6f4c');
+  tiledRoof(main, y0 + ZIH + 0.5, { eave: 0.3 });
   yield* pauseModel();
   // the south end: a rounded terrace over the ground floor, the loggia above it
   const a = ZIS1, c = S.pts[2], d = S.pts[3], e = ZIS2, ux = (c[0] - a[0]) / Math.hypot(c[0] - a[0], c[1] - a[1]), uz = (c[1] - a[1]) / Math.hypot(c[0] - a[0], c[1] - a[1]), vx = (d[0] - c[0]) / Math.hypot(d[0] - c[0], d[1] - c[1]), vz = (d[1] - c[1]) / Math.hypot(d[0] - c[0], d[1] - c[1]);

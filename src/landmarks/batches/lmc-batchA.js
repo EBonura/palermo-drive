@@ -70,7 +70,7 @@ function makeChurch(c) {
     prism(k + 'Body', body, Math.min(gr.lo, y0) - 1.5, y0 + c.EAVE, { uvo: [0, -y0 / c.EAVE] });
     prism('flat', body, y0 + c.EAVE, y0 + c.EAVE + 0.12, { c: '#a39a8c' });
     if (c.NT > c.EAVE) bx(k + 'Body', F, -c.NW, c.NW, c.EAVE, c.NT, NZ0, c.NZ1, { uvo: [0, -(y0 + c.EAVE) / c.EAVE] });
-    gable('tile', k + 'Body', at(0, 0, (NZ0 + c.NZ1) / 2), c.NW * 2, NZ0 - c.NZ1, c.NT, c.RISE, { ov: 0.35, c: '#b8744f', wc: c.wall.base });
+    gable('tile', k + 'Body', at(0, 0, (NZ0 + c.NZ1) / 2), c.NW * 2, NZ0 - c.NZ1, c.NT, c.RISE, { ov: 0.35, c: '#e6d0c0', wc: c.wall.base });
     const s = new THREE.Shape(); c.shape(s, hw);
     extrude(k + 'Front', s, 1.3, { M: at(0, 0, -1.35), uv: 'keep', uvk: [1 / c.FW, 1 / c.FH], uvo: [0.5, 0], cs: 8, noao: true });
     c.extras(F, at, y0);

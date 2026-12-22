@@ -20,7 +20,7 @@
 //   (next to the Palazzo dei Normanni side of Piazza della Vittoria, the 63 m edge runs 4 m off the road Piazza San Giovanni Decollato, and the real palace stands at 38.1125 N 13.3568 E).
 // Not verified: the number of bays of Abatellis, Butera and Mirto beyond what the photos show, the side and back walls of all four, Mirto's street front, which end of the Abatellis front has the tower (right seen from the street), the exact Butera tower position.
 import * as THREE from 'three';
-import { PI, extrude, bx, cyl, lathe, sphere, begin, end, defMat, mul, tr, frame, prism, panel, pairsOf, groundRange, groundY, initShared, noiseDots, streaks, paintAshlar, crenel, balus, rail, RNG } from '../lmc-kit.js';
+import { tiledRoof, PI, extrude, bx, cyl, lathe, sphere, begin, end, defMat, mul, tr, frame, prism, panel, pairsOf, groundRange, groundY, initShared, noiseDots, streaks, paintAshlar, crenel, balus, rail, RNG } from '../lmc-kit.js';
 
 // ---------- shared helpers ----------
 const mk = (g, w, h, wm, hm) => { const sx = w / wm, sy = h / hm, X = x => x * sx, Y = y => h - y * sy; return { sx, sy, X, Y, R: (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); } }; };
@@ -147,6 +147,7 @@ function buildAbatellis() {
   const ua = (E.mx * E.nz - E.mz * E.nx) / AB_TW;   // aligns the world-tiled walls with the front tile (the front itself is the panel below)
   prism('abFront', pts, lo, top, { uvo: [0, -y0 / AB_H] });
   prism('flat', pts, top, top + 0.15, { c: '#8b8272' });
+  tiledRoof(pts, top + 0.12, { eave: -0.4, c: '#d6bda6' });
   corniceRing(pts, top - 0.55, '#bda57b', { d: 0.4 });
   // the front: one painted panel, string course, cornice with gargoyles, crenellated parapet
   panel('abFront', L, AB_H - 0.8, { M: aty(0, 0, 0.04), uvk: [L / AB_TW, (AB_H - 0.8) / AB_H], uvo: [0, 0.8 / AB_H] });
@@ -367,6 +368,7 @@ function buildButera() {
   prism('flat', pts, tY, tY + 0.12, { c: '#85795c' });
   prism('buFront', up, tY, roofY - 0.1, { uvo: [0, -tY / BU_PH] });
   prism('flat', up, roofY - 0.1, roofY + 0.1, { c: '#8c8274' });
+  tiledRoof(BU_ROOF, roofY + 0.1, { eave: 0, c: '#bdb09e' });
   corniceRing(up, roofY - 0.1, '#bd9560', { d: 0.4, c2: '#8a7655', skip: i => fe.indexOf(i) >= 0 });
   for (const i of fe) {
     const T = edgeFrame(pts, i, cen, y0), U = edgeFrame(up, i, cen, tY), n = Math.max(2, Math.round(T.L / BU_TW)), tw = T.L / n;
@@ -393,6 +395,7 @@ function buildButera() {
   o.userData.solids = [[BU.p, null, roofY + 0.1]];
   return o;
 }
+const BU_ROOF = [[923.5, -270], [905, -256.5], [845.5, -361], [860, -370.5], [873, -352], [885, -321], [910, -283]];   // the footprint without its small steps
 export const BUTERA = { name: 'Palazzo Butera', x: 884, z: -320, radius: 80, skipIds: [BU.id], build: buildButera };
 
 // ====================================================================================================
@@ -484,6 +487,7 @@ function buildSclafani() {
   prism('scLow', pts, lo, y0 + SC_LOW, { uvo: [0, -y0 / SC_LOW] });
   prism('scUp', pts, y0 + SC_LOW, top, { uvo: [0, -(y0 + SC_LOW) / SC_UP] });
   prism('flat', pts, top, top + 0.15, { c: '#8e8576' });
+  tiledRoof(pts, top + 0.12, { eave: -0.35, c: '#e2c9b4' });
   corniceRing(pts, top + 0.1, '#c99a65', { d: 0.3, skip: i => i === 9 });
   // the front, bay by bay (alternate bays mirrored and tinted so the repeat reads less)
   const tint = ['#ffffff', '#f3e6d8', '#ead9c4', '#fbefe0', '#efdfca', '#f6e9d9', '#ffffff', '#ecdcc7', '#f7ebdb'];

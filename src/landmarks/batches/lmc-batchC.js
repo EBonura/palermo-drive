@@ -78,7 +78,7 @@ function buildChurch(S) {
   if (S.nave) {
     const n = S.nave;
     bx(S.pre + 'Nave', F, n.x0, n.x1, S.EAVE, S.NT, n.z0, n.z1, { uvo: [0, -(y0 + S.EAVE) / (S.NT - S.EAVE)] });
-    gable('tile', S.pre + 'Nave', mul(at((n.x0 + n.x1) / 2, 0, (n.z0 + n.z1) / 2), n.rot ? rotY(PI / 2) : tr(0, 0, 0)), n.rot ? n.z0 - n.z1 : n.x1 - n.x0, n.rot ? n.x1 - n.x0 : n.z0 - n.z1, S.NT, n.rise, { ov: 0.35, c: '#b8744f', wc: S.C.wall });
+    gable('tile', S.pre + 'Nave', mul(at((n.x0 + n.x1) / 2, 0, (n.z0 + n.z1) / 2), n.rot ? rotY(PI / 2) : tr(0, 0, 0)), n.rot ? n.z0 - n.z1 : n.x1 - n.x0, n.rot ? n.x1 - n.x0 : n.z0 - n.z1, S.NT, n.rise, { ov: 0.35, c: '#e6d0c0', wc: S.C.wall });
     const ring = [W(n.x0, n.z0), W(n.x1, n.z0), W(n.x1, n.z1), W(n.x0, n.z1)].flat();
     solids.push([ring, null, y0 + S.NT + n.rise]);
   }

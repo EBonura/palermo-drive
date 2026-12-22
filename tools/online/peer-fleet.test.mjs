@@ -29,7 +29,7 @@ test('little-endian trips survive the UTC rollover and a fragment beyond 655.36 
   wrapped.set([96,17,0]);
   wrapped.set(out,3);
   assert.deepEqual(decodeFleet(wrapped.subarray(3),now-30),{centre:here,at:now,rows:[
-    {route:0x1234,departureMs:v.departureMs,clock:655360+0x1234*10,swerve:-1.4,rate:.68}
+    {route:0x1234,departureMs:v.departureMs,clock:655360+0x1234*10,swerve:-1.4,rate:.68,held:false}
   ]});
 });
 
@@ -94,4 +94,15 @@ test('check header freshness before applying even an empty snapshot',()=>{
   assert.equal(encodeFleet(here,NaN,[]),null);
   for(const time of [now-250,now,now+2000])assert.ok(decodeFleet(frame,time));
   for(const time of [now-251,now+2001,NaN,Infinity,String(now)])assert.equal(decodeFleet(frame,time),null);
+});
+test('a vehicle held still says so in a shift that a game from before this leaves out',()=>{
+  for(const swerve of [0,-1.8,2.4]){
+    const out=encodeFleet(here,now,[car(1,{v:0,swerve,holdMine:true,heldUntil:now+5000}),car(2,{swerve})]);
+    const raw=new DataView(out.buffer).getInt8(10+9)/10;
+    assert.ok(Math.abs(raw)>6);
+    const {rows}=decodeFleet(out,now), a=rows.find(r=>r.route===1), b=rows.find(r=>r.route===2);
+    assert.equal(a.held,true);assert.ok(Math.abs(a.swerve-swerve)<.06);
+    assert.equal(b.held,false);
+  }
+  assert.equal(decodeFleet(encodeFleet(here,now,[car(1,{holdMine:true,heldUntil:now-1})]),now).rows[0].held,false);
 });
