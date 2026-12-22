@@ -83,6 +83,7 @@ import { PIAZZE } from './lmc-three-squares.js';
 import { BUST_LANDMARKS } from './lmc-busts.js';   // marble busts: the Risorgimento heroes of the Villa Garibaldi, Cairoli in the Giardino Inglese (src/landmarks/lmc-busts.js)
 import { PIAZZE_LANDMARKS } from './lmc-piazze.js';   // piazzali of the outskirts OSM maps only as a junction: Piazzale Castronovo in Borgo Nuovo (src/landmarks/lmc-piazze.js)
 import { BELLEVUE } from './lmc-bellevue.js';   // the hotel on the cliff above the Baia del Corallo, Sferracavallo, without name or sign (src/landmarks/lmc-bellevue.js)
+import { CALA_QUAY } from './lmc-cala.js';   // La Cala's quay without the map's parapet
 import { FORO_SEAFRONT } from './lmc-foro-seafront.js';   // the boulder bank, the painted walk and the tiled seats of the Foro Italico (src/landmarks/lmc-foro-seafront.js)
 import { CORALLO_SHORE } from './lmc-corallo.js';   // the limestone shore, rocks and headland scrub round the Baia del Corallo and Punta di Barcarello (src/landmarks/lmc-corallo.js)
 import { OLDTOWN_LANDMARKS } from './lmc-oldtown.js';   // Palazzo Galletti (src/landmarks/lmc-oldtown.js)
@@ -159,6 +160,7 @@ export const CITY_LANDMARKS = [
   BELLEVUE,
   ...CORALLO_SHORE,
   ...FORO_SEAFRONT,
+  ...CALA_QUAY,
   ...OUT_EST,
   ...COAST_STREETS,
   ...OUT_CHIESE,

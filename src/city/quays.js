@@ -1,3 +1,4 @@
+import { inCala, southCurve } from './cala-ground.js';
 import { setCrest } from '../walls/clearance.js';
 // The quays, moles and piers of the harbour (board item n10). The bake (tools/quays.py, docs/TILES.md) puts a "quays" record in the tiles round the port:
 //   d  decks [h, top, blend, ring (flat x, z), wall flags per edge]: flat ground at height h inside the ring; `top` rings are drawn here (a 2 m band over the water and the piers),
@@ -37,11 +38,13 @@ function inRing(p, x, z) {
 export function registerQuays(d, key) {
   unregisterQuays(key);
   const q = d.quays; if (!q) return;
+  southCurve(q, key);
   const rings = [], segs = [];
   for (const [h, top, blend, flat, flags] of q.d) {
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     for (let i = 0; i < flat.length; i += 2) { x0 = Math.min(x0, flat[i]); x1 = Math.max(x1, flat[i]); z0 = Math.min(z0, flat[i + 1]); z1 = Math.max(z1, flat[i + 1]); }
-    const r = { h, top, blend, p: flat, flags, x0, z0, x1, z1 }; rings.push(r);
+    let area = 0; for (let i = 0, j = flat.length - 2; i < flat.length; j = i, i += 2) area += flat[j] * flat[i + 1] - flat[i] * flat[j + 1];
+    const r = { h, top, blend, p: flat, flags, x0, z0, x1, z1, turn: Math.sign(area) }; rings.push(r);   // turn: which side of an edge is out
     const m = BLEND + 1;
     for (let ix = Math.floor((x0 - m) / CELL); ix <= Math.floor((x1 + m) / CELL); ix++) for (let iz = Math.floor((z0 - m) / CELL); iz <= Math.floor((z1 + m) / CELL); iz++) {
       const k = ck(ix, iz); let a = grid.get(k); if (!a) { grid.set(k, a = []); a.h = hk(ix, iz); HIT[a.h]++; } a.push(r);
@@ -64,7 +67,7 @@ export const carve = (x, z, y) => dockCarve(x, z, carveQuays(x, z, y));
 function carveQuays(x, z, y) {
   const ix = Math.floor(x / CELL), iz = Math.floor(z / CELL); if (HIT[hk(ix, iz)] === 0) return y;
   const a = grid.get(ck(ix, iz)); if (!a) return y;
-  let inside = -1e9, best = 1e9, bw = false, bh = 0, bb = 0;
+  let inside = -1e9, best = 1e9, bw = false, bh = 0, bb = 0, wet = false;
   for (const r of a) {
     if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1 && inRing(r.p, x, z)) { if (r.h > inside) inside = r.h; continue; }
     if (x < r.x0 - BLEND || x > r.x1 + BLEND || z < r.z0 - BLEND || z > r.z1 + BLEND) continue;
@@ -72,11 +75,14 @@ function carveQuays(x, z, y) {
     for (let i = 0; i < n; i += 2) {
       const j = (i + 2) % n, ax = p[i], az = p[i + 1], dx = p[j] - ax, dz = p[j + 1] - az, l2 = dx * dx + dz * dz || 1;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)), d = hh(x - ax - dx * t, z - az - dz * t);
+      // in front of a wall it is deep water, also beside the root of a pontoon, where a joint without a wall is nearer (it left a wedge of sand against the quay of La Cala)
+      if (d < DREDGE && t > 0 && t < 1 && r.flags.charCodeAt(i >> 1) === 49 && ((x - ax) * dz - (z - az) * dx) * r.turn > 0) wet = true;
       if (d < best) { best = d; bw = r.flags.charCodeAt(i >> 1) !== 48; bh = r.h; bb = r.blend; }
     }
   }
   if (inside > -1e8) return inside;
   if (best >= BLEND) return y;
+  if (wet) return Math.min(y, SEA_FLOOR);
   if (bw) return best < DREDGE ? Math.min(y, SEA_FLOOR) : y;
   if (bb) { const t = best / BLEND; return bh * (1 - t * t * (3 - 2 * t)) + y * (t * t * (3 - 2 * t)); }
   return y;
@@ -181,8 +187,8 @@ export function buildQuayMeshes(key, tile) {
   for (const r of t.rings) {
     // Continue the existing two-metre rim across the dry core of the
     // Arenella mole before fitGroundMesh lowers the grid beneath it.
-    const core = !r.top && r.x0 >= 860 && r.x1 <= 1060 &&
-      r.z0 >= -3340 && r.z1 <= -3165;
+    const core = !r.top && (r.x0 >= 860 && r.x1 <= 1060 &&
+      r.z0 >= -3340 && r.z1 <= -3165 || inCala(r.x0, r.z0, r.x1, r.z1));   // (and across the apron of La Cala: src/city/cala-ground.js)
     if (!r.top && !core) continue;
     const pts = pairs(r.p).map(p => new THREE.Vector2(p[0], p[1])), tri = THREE.ShapeUtils.triangulateShape(pts, []);
     if (!tri.length) continue;
