@@ -12,6 +12,16 @@
     try { if (sessionStorage.getItem('pd-boot-again')) return; sessionStorage.setItem('pd-boot-again', '1'); } catch (_) { return; }
     setTimeout(function () { location.reload(); }, 1500);
   }, true);
+  // The traffic's vehicles are worked out by a worker while the game's own script is still on its way (src/traffic/model-set.js takes them, or builds them itself). Only in the build:
+  // the worker is a file it makes. The switches that change what a vehicle looks like are read from the page's address, which a worker does not see: with one of them it is not used.
+  if (typeof __PD_CAR_WORKER__ !== 'undefined' && window.Worker && !/[?&](workers|vsurf|vehicleLOD)=off(&|$)/.test(location.search)) try {
+    var cars = window.__pdCars = { started: false, worker: new Worker(__PD_CAR_WORKER__, { type: 'module' }) };
+    cars.done = new Promise(function (r) {
+      cars.worker.onmessage = function (e) { if (e.data === 'started') cars.started = true; else r(e.data && e.data.geos ? e.data : null); };
+      cars.worker.onerror = function (e) { e.preventDefault(); r(null); };
+    });
+    cars.worker.postMessage('traffic');
+  } catch (e) { window.__pdCars = null; }
   var TIPS = [   // [Palermitan, English]: what there is to do in the game, not which key does it (the owner, 6 December 2026)
     ['Ô Garage ti poi accattari i galleggianti: cu chiḍḍi guidi supra u mari.', 'You can buy floats in the Garage: with them you drive on the sea.'],
     ['Ô Garage c’è macari i ali: vuli supra a città fora ri missioni.', 'The Garage also sells wings: fly over the city in free roam.'],
