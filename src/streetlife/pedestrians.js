@@ -44,6 +44,7 @@ import { talkLine, talkKind } from './street-talk.js';   // what people say when
 import * as THREE from 'three';
 import { vittorieId, wings as vittorieWings } from '../landmarks/vittorie-plan.js';
 import { peranni } from './peranni-layout.js';
+import { foroWalk, foroBank } from '../roads/foro-walk.js';
 import { CLOUD_SHADOWS, CLOUD_U, CLOUD_GLSL } from '../environment/clouds.js';   // the clouds' shadows on the crowd
 import { sharedDye, makeWardrobe, CLOTH_GLSL } from './crowd-wardrobe.js';
 import { zoneAt as districtAt } from '../city/districts.js';
@@ -178,6 +179,8 @@ export function createPedestrians(env) {
       if (r.k === 'motorway' && !r.tn && !r.br) line(1, r.p, (r.w || 14) + 5, true);
     }
     for (const p of st.water || []) poly(3, p, false);
+    for (const p of foroWalk(t.i, t.j, WTS)) poly(1, p, false);
+    for (const p of foroBank(t.i, t.j, WTS)) poly(3, p, false);   // nobody strolls over the boulders of the Foro Italico
     if (t.i === -2 && t.j === 0) for (const booth of peranni) poly(3, [booth.ring], false);
     for (const b of d.buildings || []) if (!b.yb) {
       if (b.id === vittorieId) {

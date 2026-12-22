@@ -1,5 +1,6 @@
 import { wallShade } from './street-shade.js';
 import { dredgeDock } from './dock-ground.js';
+import { dredgeCala } from './cala-ground.js';
 import { compactUnit16, compactIds } from '../render/compact.js';
 import { gridParts } from './terrain-parts.js';
 import { yardAt, yardWeight, gardenShare } from './yard-ground.js';
@@ -278,6 +279,7 @@ export function terrainTask(p) {
 // the adjacent upper road down with it. Neither tile border moves.
 export function fitGroundMesh(pos,n,step,x0,z0) {
   dredgeDock(pos,n,step,x0,z0);
+  dredgeCala(pos,n,step,x0,z0);
   // Arenella. The five-metre triangles cut through both sides of the
   // diagonal mole and its neighbouring jetty. Keep the sea floor beneath
   // the detailed decks only. Match both sides of the x=1000 tile seam.

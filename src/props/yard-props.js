@@ -165,6 +165,18 @@ export const PIERS = [
   [687, -3151, 707, -3145, 728, -3144, 747, -3146, 762, -3151, 784, -3167, 822, -3198, 880, -3250], [801, -3045, 838, -3131, 855, -3125, 873, -3165, 895, -3154], [699, -3085, 801, -3045, 872, -3016],   // the long walkways of the Acquasanta marina
 ];
 
+// C. La Cala, the old harbour: a forest of masts (Mapillary 967464554027753, 461911248210864, 680594626576884). The pontoons are the map's; which side is taken, the size of the boats and the share of
+//    sailing boats are read off the Esri aerial (zoom 18): [points, share of sailing boats, shortest, longest, metres to a berth, side (0 both; 1 or -1 one: a quay)]. Not verified: each single boat.
+const CALA = [
+  [[495, -428.5, 526, -446], 0.1, 6, 8, 2.9, 0], [[524, -379, 555, -422], 0.75, 9, 12, 3.6, 0], [[610, -371, 592, -420], 0.6, 9, 12, 3.6, 0], [[662, -416, 599, -470], 0.7, 10, 14, 3.9, 0],
+  [[689, -450, 629, -500], 0.75, 10, 14, 3.9, 0], [[717, -497, 662, -538], 0.7, 9, 14, 3.8, 0], [[752, -517, 719, -567], 0.75, 9, 13, 3.6, 0], [[528, -526, 559, -489], 0.5, 8, 11, 3.2, 0],
+  [[558, -554, 589, -517], 0.3, 8, 12, 3.6, 0], [[603, -615, 630, -588], 0.6, 10, 15, 4.4, 0], [[610, -569, 634, -546], 0.7, 11, 14, 4.2, 0], [[668, -665, 714, -612], 0.35, 13, 19, 5.2, 0],
+  [[704, -696, 750, -645], 0.6, 10, 14, 4, 0], [[725, -714, 775, -662], 0.6, 8, 12, 3.8, 0], [[761, -758, 811, -711], 0.55, 10, 16, 4.6, 0], [[797, -724, 773, -698], 0.3, 10, 14, 5, 0],
+  [[786, -786, 836, -737], 0.55, 11, 18, 4.8, 0], [[832, -602, 786, -609], 0.2, 9, 12, 9, 0], [[774, -586, 830, -579], 0.2, 9, 12, 9, 0],
+  [[543, -367.8, 554.8, -364.8], 0.8, 10, 12, 3.4, -1], [[567, -363.4, 571.5, -362.9, 587.3, -364.1], 0.8, 10, 13, 3.6, -1], [[626, -378.5, 646, -394.5, 658, -411], 0.85, 10, 13, 3.5, -1],
+  [[490.5, -458, 492, -467, 495.5, -481, 499, -489], 0, 5.5, 8, 2.8, 1], [[498, -418, 494.5, -427], 0, 5.5, 7, 2.8, -1], [[505, -501, 520, -517], 0, 6, 8, 2.9, 1],
+];
+
 // ------------------------------------------------------------------ what generate() calls
 // env: { S, bl, own, inB, nearWall, asphalt, nearRoad, occHit, occAdd, gy, inBounds, fall }.  Returns null, or { yard: BufferGeometry | null, boats: [{ geo, m: Float32Array(16 per boat), c: Float32Array(3 per boat), n }] }.
 // ?yardrow=x,z: one of each model in a row at that spot of its tile (for the model sheet; drawn with the yard mesh)
@@ -271,21 +283,24 @@ export function* yardSet(env, over) {
   if (yd.p.length) { out.yard = yd.geo(); }
   // --- B. marina boats, only on the tiles the pontoons are on
   const T = 500, x0 = S.x0, z0 = S.z0, x1 = S.x1, z1 = S.z1;
-  let any = false; for (const l of PIERS) for (let i = 0; i < l.length; i += 2) if (l[i] > x0 - 30 && l[i] < x1 + 30 && l[i + 1] > z0 - 30 && l[i + 1] < z1 + 30) any = true;
+  const BERTHS = [...PIERS, ...CALA.map(c => c[0])];
+  let any = false; for (const l of BERTHS) for (let i = 0; i < l.length; i += 2) if (l[i] > x0 - 30 && l[i] < x1 + 30 && l[i + 1] > z0 - 30 && l[i + 1] < z1 + 30) any = true;
   if (any) {
     const mats = [[], []], cols = [[], []], mm = new THREE.Matrix4(), q4 = new THREE.Quaternion(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), p3 = new THREE.Vector3();
-    for (let li = 0; li < PIERS.length; li++) {
-      const pl = pairsOf(PIERS[li]);
+    for (let li = 0; li < BERTHS.length; li++) {
+      const pl = pairsOf(BERTHS[li]), cala = CALA[li - PIERS.length];
       for (let i = 0; i < pl.length - 1; i++) {
-        const [ax, az] = pl[i], [bx, bz] = pl[i + 1], len = hh(bx - ax, bz - az); if (len < 6) continue; const tx = (bx - ax) / len, tz = (bz - az) / len;
+        const [ax, az] = pl[i], [bx, bz] = pl[i + 1], len = hh(bx - ax, bz - az); if (len < (CALA[li - PIERS.length] ? 3.5 : 6)) continue; const tx = (bx - ax) / len, tz = (bz - az) / len;
         for (const side of [1, -1]) {
+          if (cala && cala[5] === -side) continue;
           const nx = -tz * side, nz = tx * side;
           let step = 3.7;
           for (let t = 2.0, k = 0; t < len - 1.5; t += step, k++) {
-            step = 3.7;
+            step = cala ? cala[4] : 3.7;
             const r1 = hash(li * 13.7 + i, k * 1.9 + side, 4.1), r2 = hash(li * 3.1 + i, k * 2.3, side * 7.7 + 1), r3 = hash(li + 0.5, k * 0.7 + i, side + 9.3);
             if (r1 < 0.12) continue;   // an empty berth now and then
-            const yacht = li >= PIERS.length - 3 && r1 < 0.2 && r2 > 0.3, sail = !yacht && r2 < 0.3 ? 1 : 0, L = yacht ? 17 + r3 * 8 : (sail ? 8 : 6.4) + r3 * (sail ? 3.4 : 4.2), s = L / 8, x = ax + tx * t + nx * (2.7 + L / 2), z = az + tz * t + nz * (2.7 + L / 2);
+            const yacht = !cala && li >= PIERS.length - 3 && r1 < 0.2 && r2 > 0.3, sail = !yacht && r2 < (cala ? cala[1] : 0.3) ? 1 : 0;
+            const gap = cala ? 3.4 : 2.7, L = cala ? cala[2] + r3 * (cala[3] - cala[2]) : yacht ? 17 + r3 * 8 : (sail ? 8 : 6.4) + r3 * (sail ? 3.4 : 4.2), s = L / 8, x = ax + tx * t + nx * (gap + L / 2), z = az + tz * t + nz * (gap + L / 2);
             if (yacht) step = L * 0.33 + 1.2;   // a yacht (the motor boat model, 17 to 25 m) on the long walkways of the Acquasanta marina takes several berths
             if (x < x0 || x >= x1 || z < z0 || z >= z1) continue;
             if (groundY(x, z) > -0.4 || groundY(x + nx * L / 2, z + nz * L / 2) > -0.3 || groundY(x - nx * L / 2, z - nz * L / 2) > -0.25) continue;

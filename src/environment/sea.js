@@ -712,25 +712,8 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
       if (!fits(r, shore) || !free(r)) return false;
       add('yacht', x, z, yaw, sc, 11, 3.6, { c1: C('#fff'), c2: C(['#1d3a6b', '#2a8f93', '#8a2222', '#222'][Math.floor(rand() * 4)]), swing }); return true;
     };
-    // moored stern-to along the pontoons of La Cala
-    for (const rd of D.roads) {
-      if (rd.k !== 'pier') continue;
-      const p = pairs(rd.p); if (p[0][0] < 450 || p[0][0] > 900 || p[0][1] < -850 || p[0][1] > -350) continue;
-      for (let i = 0; i < p.length - 1; i++) {
-        const [ax, az] = p[i], [bx, bz] = p[i + 1], len = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / len, tz = (bz - az) / len;
-        for (const side of [1, -1]) {
-          const nx = -tz * side, nz = tx * side;
-          for (let s = 3; s < len - 1.5; s += 3.2 + rand() * 1.8) {
-            if (rand() < 0.55) continue;
-            const isY = rand() < 0.3, L = (isY ? 11 : 7.5) * (0.8 + rand() * 0.3);
-            const x = ax + tx * s + nx * (2.9 + L / 2), z = az + tz * s + nz * (2.9 + L / 2), yaw = Math.atan2(nx, nz) + (rand() - 0.5) * 0.1;
-            (isY ? yacht : gozzo)(x, z, yaw, 0, 0.2);
-          }
-        }
-      }
-    }
+    // (the berths of La Cala are full of boats of their own: src/props/yard-props.js)
     const spots = (n, tries, x0, x1, z0, z1, sMin, sMax, fn) => { let k = 0; for (let t = 0; t < tries && k < n; t++) { const x = x0 + rand() * (x1 - x0), z = z0 + rand() * (z1 - z0), s = boatShore(x, z); if (s >= sMin && s <= sMax && fn(x, z)) k++; } };
-    spots(6, 400, 460, 900, -820, -340, 9, 60, (x, z) => (rand() < 0.65 ? gozzo : yacht)(x, z, rand() * 6.28, 0.25)); // at anchor in the basin
     spots(7, 400, 560, 1500, -900, 100, 60, 280, (x, z) => (rand() < 0.75 ? gozzo : yacht)(x, z, rand() * 6.28, 0.35));     // off the Foro Italico
     // ferries alongside the quays of the port
     const ferries = [];
@@ -756,7 +739,7 @@ export function createSea({ scene, camera: cam0, renderer, sun, SUN_DIR, D, grou
     }
     // buoys: channel marks and moorings
     const BC = ['#d93a2c', '#f2b522', '#2f9e55', '#f1eee6'];
-    spots(6, 300, 460, 900, -820, -340, 6, 40, (x, z) => { if (!free({ x, z, yaw: 0, L: 1, B: 1 }, 6)) return false; add('buoy', x, z, 0, 1, 1, 1, { c1: C(BC[Math.floor(rand() * 4)]), c2: C('#fff') }); return true; });
+    spots(6, 300, 460, 900, -820, -340, 22, 60, (x, z) => { if (!free({ x, z, yaw: 0, L: 1, B: 1 }, 6)) return false; add('buoy', x, z, 0, 1, 1, 1, { c1: C(BC[Math.floor(rand() * 4)]), c2: C('#fff') }); return true; });
     spots(8, 400, 500, 1500, -900, 100, 25, 220, (x, z) => { if (!free({ x, z, yaw: 0, L: 1, B: 1 }, 8)) return false; add('buoy', x, z, 0, 1, 1, 1, { c1: C(BC[Math.floor(rand() * 4)]), c2: C('#fff') }); return true; });
 
     const geos = { gozzo: gozzoGeometry, yacht: yachtGeometry, ferry: ferryGeometry, buoy: buoyGeometry }, geosFar = { gozzo: gozzoFarGeometry, yacht: yachtFarGeometry, ferry: n => ferryGeometry(n,true) };
