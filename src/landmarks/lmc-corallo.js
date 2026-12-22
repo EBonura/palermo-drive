@@ -35,6 +35,11 @@ export function defMats() {
     yield* noiseSteps(g, w, h, 1250, 5, 417, ['#e3dfd014','#15162822']);
     yield* noiseSteps(g, w, h, 8200, 1.6, 416, ['#fff8ef43','#fff8ef32','#10101a62']);
   });
+  defMat('bcConcrete', 64, 64, [5, 5], (g, w, h) => {   // the parapet of Via Barcarello: smooth cast concrete, a little stained, a joint at each end
+    g.fillStyle = '#cbc0b4'; g.fillRect(0, 0, w, h); const r = RNG(1433);
+    for (let i = 0; i < 240; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '90,80,70' : '240,232,222'},${0.03 + r() * 0.07})`; g.fillRect(r() * w, r() * h, 2 + r() * 9, 1 + r() * 3); }
+    g.fillStyle = 'rgba(70,62,54,0.5)'; g.fillRect(0, 0, 1, h);
+  }, { side: THREE.DoubleSide });
   defMat('bcCorten', 128, 64, [1, 1], (g, w, h) => {   // the corten railing: a thick top rail, five horizontal slats, a square post at the left edge (3 m to a tile)
     g.clearRect(0, 0, w, h); g.fillStyle = '#5d3b2b'; g.fillRect(0, 0, w, 7); g.fillStyle = '#6c4430'; for (let y = 14; y < h - 6; y += 10) g.fillRect(0, y, w, 6);
     g.fillStyle = '#4a2e22'; g.fillRect(0, 0, 7, h); g.fillRect(0, h - 4, w, 4);
@@ -265,11 +270,14 @@ export function makeShore(cfg) {
         let nx = -tz, nz = tx; if (nx * cfg.seaDir[0] + nz * cfg.seaDir[1] < 0) { nx = -nx; nz = -nz; }   // the sea is on the side seaDir points to (north, -z, at Via Plauto)
         for (let t = 0; t < L; t += 3) { const x = ax + tx * t, z = az + tz * t; rows.push([x, z, nx, nz, tx, tz]); }
       }
+      if (cfg.smooth) { const n = rows.map(q => [q[2], q[3]]);   // a road of short rounded pieces turns its normal at every joint: an even bend instead (the straight runs stay straight)
+        rows.forEach((q, i) => { let a = 0, b = 0; for (let k = Math.max(0, i - 3); k <= Math.min(rows.length - 1, i + 3); k++) { a += n[k][0]; b += n[k][1]; } const l = Math.hypot(a, b); q[2] = a / l; q[3] = b / l; }); }
       const mine = rows.filter(([x, z]) => Math.floor(x / T) === ti && Math.floor(z / T) === tj);
       if (mine.length > 1 && cfg.style === 'corten') {   // Via Barcarello east (Mapillary 2023 views): the streamed paving stays; on its sea edge a corten steel railing of horizontal slats on square posts, slim black lamp posts and white round planters with dwarf palms
-        const E = mine.map(([x, z, nx, nz]) => { const ex = x + nx * (PROM_IN + PROM_W), ez = z + nz * (PROM_IN + PROM_W); return [ex, groundY(ex, ez) + (cfg.paved?.(x) ? .16 : .02), ez]; });
+        const past = rows[rows.indexOf(mine[mine.length - 1]) + 1], line = past && cfg.smooth ? [...mine, past] : mine;   // the strips run on to the next tile's first row
+        const E = line.map(([x, z, nx, nz]) => { const ex = x + nx * (PROM_IN + PROM_W), ez = z + nz * (PROM_IN + PROM_W); return [ex, groundY(ex, ez) + (cfg.paved?.(x) ? .16 : .02), ez]; });
         let d = 0; const D = E.map((p, i) => i ? (d += Math.hypot(p[0] - E[i - 1][0], p[2] - E[i - 1][2])) : 0);
-        const walk = mine.filter(([x]) => cfg.paved?.(x));
+        const walk = line.filter(([x]) => cfg.paved?.(x)), wall = line.map(([x]) => !!cfg.parapet?.(x));
         if (walk.length > 1) {
           const paving = walk.map(([x,z,nx,nz]) => [0, 0.45, 1].map(u => {
             const d = PROM_IN + u * PROM_W, px = x + nx*d, pz = z + nz*d;
@@ -277,13 +285,22 @@ export function makeShore(cfg) {
           }));
           gridMesh('bcWalk', paving, (i,j) => [[0,.45,1][j],i/2], {flip:true});
         }
-        gridMesh('bcCorten', E.map(p => [[p[0], p[1], p[2]], [p[0], p[1] + 1.05, p[2]]]), (i, j) => [D[i] / 3, j], { skip: (i) => D[i + 1] - D[i] > 8 });
+        gridMesh('bcCorten', E.map(p => [[p[0], p[1], p[2]], [p[0], p[1] + 1.05, p[2]]]), (i, j) => [D[i] / 3, j], { skip: (i) => D[i + 1] - D[i] > 8 || (wall[i] && wall[i + 1]) });
+        if (wall.some(Boolean)) {   // the concrete parapet with a seat along its foot (Mapillary 543795921340159): seat 0.45 m high, wall 0.95 m, its outer face down to the rock
+          const PROFILE = [[-1.0, 0], [-.95, .45], [-.45, .45], [-.33, .95], [0, .95], [.12, -1.1]];
+          gridMesh('bcConcrete', line.map(([x, z, nx, nz], i) => PROFILE.map(([u, h]) => [E[i][0] + nx * u, E[i][1] + h, E[i][2] + nz * u])), (i, j) => [D[i] / 5, [0, .45, .95, 1.5, 1.8, 3.8][j] / 5], { skip: i => !(wall[i] && wall[i + 1]) });
+        }
         let k = 0;
         for (const [x, z, nx, nz] of mine) {
           if ((k & 15) === 0) yield* pauseModel();
           if (k % 9 === 4) { const lx = x + nx * (PROM_IN + PROM_W - 1.2), lz = z + nz * (PROM_IN + PROM_W - 1.2), ly = groundY(lx, lz); box('flat', 0.11, 6.2, 0.11, { p: [lx, ly, lz], c: '#2b2d30' }); box('flat', 0.3, 0.16, 0.3, { p: [lx, ly + 6.2, lz], c: '#3a3d41' }); }
           // Flush tree pits along the two-tone walk, raised tubs on the other sections.
           const flush = cfg.paved?.(x);
+          if (cfg.smooth && flush && k % 8 === 5) {   // a slatted bench facing the sea, as in the photos
+            const M = frame(x + nx * (PROM_IN + 4.5), groundY(x + nx * (PROM_IN + 4.5), z + nz * (PROM_IN + 4.5)) + .16, z + nz * (PROM_IN + 4.5), nx, nz);
+            for (const [y, d, rx] of [[.44, .16, 0], [.44, 0, 0], [.44, -.16, 0], [.62, -.28, 1.35], [.8, -.32, 1.35]]) box('flat', 1.9, .04, .12, { p: [0, y, d], rx, M, c: '#7a5442' });
+            for (const u of [-.75, .75]) box('flat', .06, .44, .42, { p: [u, 0, -.04], M, c: '#4b3128' });
+          }
           if (k % 8 === (flush ? 0 : 3)) {
             const px = x + nx * (PROM_IN + 2.9), pz = z + nz * (PROM_IN + 2.9), py = groundY(px, pz);
             if (flush) {
