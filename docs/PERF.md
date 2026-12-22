@@ -1354,3 +1354,19 @@ It ends with an error when a view gains more than 10% in draws or triangles; `--
 | cala | 487 | +25 | 469k | +24.9k |
 | mondello | 461 | +20 | 619k | +46.7k |
 | regione | 399 | +28 | 547k | +47.2k |
+
+## What the crowd costs the processor (22 December 2026)
+
+The same crowd, stepped 900 times with the clock and the randomness held, in three builds in turns, the best of 15 runs of each frame (M3 Max, a busy machine; ms a frame for the crowd's step and its instance buffers). "Before" is staging-next 97a8a5f2, and every crowd buffer of "after" is byte for byte the one of "before" in Ballarò, at the Quattro Canti and in Via Maqueda in the rain. In Via Maqueda at night the pub's dancers follow the music's clock, so not even the same build matches itself there. Live has a slightly different crowd (no friends, no umbrellas).
+
+| | live 0.5.519 | before | after |
+| --- | --- | --- | --- |
+| Ballarò | 0.305 | 0.401 | 0.282 |
+| Quattro Canti | 0.316 | 0.423 | 0.269 |
+| Via Maqueda | 0.368 | 0.336 | 0.301 |
+| Via Maqueda, rain | 0.328 | 0.290 | 0.209 |
+
+- V8 puts a number on the heap when it is an argument of a function that is not inlined, or a field of an object that comes in many layouts. That was most of what the crowd allocated: the fifteen numbers of a person now go to `crowd.put` in one array, and every walker's route is made by one constructor (`streetRoute`).
+- `walls2d.meets` (`src/core/ray-grid.js`) reads only the cells the sun's ray crosses; a place in the centre that a whole 25 m block rules out is turned down before the map is read; walkers with no vehicle near skip the vehicle test.
+- Tried and removed: close-up people sharing their corners through an index. Each triangle has its own light, so 1536 corners only became 1428.
+- The drawing did not change: the crowd is one draw near, one far, and one for whoever fights or falls.
