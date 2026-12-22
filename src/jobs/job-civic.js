@@ -172,7 +172,7 @@ export default function setup(X) {
   }
   function end(o) {   // take everything of the offence away
     if (!o) return;
-    if (o.v) o.v.wanted = false;
+    if (o.v) { o.v.wanted = false; o.v.home = null; }
     o.clear?.();
     for (const id of [...ids]) if (!o.keep || !o.keep.has(id)) drop(id);
     mark.visible = false; bag.visible = false; for (const l of lamps) l.visible = false;
@@ -376,8 +376,11 @@ export default function setup(X) {
       const d = Math.hypot(v.x - car.x, v.z - car.z), [m0, m1] = loose(); if (d < Math.min(n0 * 0.6, m0) || d > Math.max(n1, m1) || nearAlbero(v.x, v.z, ALBERO_KEEP)) continue;
       c.push(v);
     }
+    // online the scooters of the street are everybody's (v.street): the job brings its own, which only this player sees
+    if (!c.length && traffic.sharing()) { const v = traffic.spawnScooter(n0, n1, (x, z, e) => !e.fast && !e.br && !e.fr && !nearAlbero(x, z, ALBERO_KEEP)); if (v) c.push(v); }
     if (!c.length) return null;
     const v = pick(c); v.pavy = true; v.reckless = v.wanted = true; v.pavNext = 0;
+    v.home = [car.x, car.z];   // stays around where the call came: one that rode off reached the end of the loaded streets and was gone
     const o = { type: 'monopattino', v, x: v.x, z: v.z, who: 0, state: 'ride', bell: 1, said: false };
     o.head = () => (o.who > 0 ? (() => { const i = peds.info(o.who); return i ? [i.x, i.y + 2.6, i.z] : null; })() : [v.x, groundAt(v.x, v.z) + 2.7, v.z]);
     o.update = dt => {

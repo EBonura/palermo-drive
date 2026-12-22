@@ -701,7 +701,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       lat: 0, latT: 0, drv: 0.88 + Math.random() * 0.26, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9,
       yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null,
     };
-    if (ty.mono) Object.assign(v, { amb: true, pavy: Math.random() < PAVEMENT_SHARE, pavO: 0, pavD: 0, pavDT: 0, pavNext: 0, sideT: 0, walkNo: 0, ky: 0 });   // (not a lookout of the gags: those are v.look)
+    if (ty.mono) onPavement(v, Math.random() < PAVEMENT_SHARE);   // (not a lookout of the gags: those are v.look)
     extendRoute(v);
     if (v.route.length < 2 && e.len < 40) return false;
     vs.push(v); counts[name] = (counts[name] || 0) + 1;
@@ -749,6 +749,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN;
     o.x = px; o.z = pz; o.y = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0) + (ty.rdY !== undefined ? ty.rdY : mono ? RIDER_DECK : VESPA_DECK); o.th = v.h;
   }
+  const onPavement = (v, pavy) => Object.assign(v, { amb: true, pavy, pavO: 0, pavD: 0, pavDT: 0, pavNext: 0, sideT: 0, walkNo: 0, ky: 0 });
   function giveRider(v) { if (v.rid === undefined) v.rid = -1; if (v.rid < 0) { v.rid = peds.spawnRider(v.x, v.z, v.rf || (v.rf = o => placeRider(v, o)), v.ty.riderV, v.streetId); } }
   function removeAt(i) {
     const v = vs[i];
@@ -1819,8 +1820,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     sellers.update(focus.x,focus.z,now,synced?null:vs,baseY);
     if(synced)for(const v of vs)if(!v.street && v.vendorId===undefined){
       const own=!v.fly && !v.grinder && !v.dwell && !v.sigHold && !v.driverOut;
-      v.aside=own && v.stuck>4;
-      v.ignored=own && v.stuck>15;   // no way round it either: through it rather than a street that never moves again
+      v.aside=v.solo || own && v.stuck>4;   // solo: only this player sees it, so the shared traffic takes no notice of it at all
+      v.ignored=v.solo || own && v.stuck>15;   // no way round it either: through it rather than a street that never moves again
     }
     avoidance.refresh(synced, synced && env.streetPeers?.(), synced && vs);
     let reserved=0, tails=0, vendorsInRange=0;
@@ -2256,6 +2257,14 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     drop(v) { const i = vs.indexOf(v); if (i < 0 || v.cop || v.civ || v.fly) return false; removeAt(i); return true; },   // taken off the street at once (src/sciarra/sfida.js: a car standing in a Sciarra ring when it opens); not a police car or a civic offence, they have their own endings
     agents: () => agentsOut,
     spawnNamed: (name, dmin = 25, dmax = 120) => spawnOffscreen(name, dmin, dmax),   // one of a type out of view near the lapa: for the capture and test tools (through the debug handle)
+    sharing: () => sharing,
+    // an electric scooter with its rider for the civic duty job (src/jobs/job-civic.js) while the streets are shared: this player's own, never in the shared traffic; null when no road or no rider is free
+    spawnScooter(dmin, dmax, ok) {
+      const v = peds && spawnOffscreen('monopattino', dmin, dmax, ok); if (!v) return null;
+      onPavement(v, true); v.solo = v.aside = v.ignored = true; giveRider(v);
+      if (v.rid > 0) return v;
+      T.removeVehicle(v); return null;
+    },
     pursuits, chasing: () => police.heat() > 0,
     vehicles: vs, vehicleY: baseY, arrotini: arrotini.list, bindClock: arrotini.bindClock,   // src/audio/city-audio.js: the vehicles to hear, and the knife-grinders (each on duty has x, z, h and v, his vehicle once he is near enough to have one); bindClock(game.time): they work the DAY hours, 04:00 to 19:00
     // what another player's stolen street vehicle looks like (src/online/remotes.js): the same geometry and material as the one taken, nothing removed from the street
