@@ -712,11 +712,15 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
     return false;
   }
 
-  const peers=peerLanes(G,heads,mix,pose,place,spawn,active,away,line && ((p,pos,id)=>line.here(p,pos,parking.type(id,p.kind),beside).off),visible);
+  const peers=peerLanes(G,heads,mix,pose,place,spawn,active,away,line && ((p,pos,id)=>line.here(p,pos,parking.type(id,p.kind),beside).off),visible,v=>close(v));
+  let nearX=0,nearZ=0;
+  // In view and near enough for the player to see it go.
+  const close=v=>(v.x-nearX)**2+(v.z-nearZ)**2<60*60 && !!visible?.(v);
   function update(x,z,now,limit,focusX=x,focusZ=z,paired=false,capacity=limit){
     // Opposite cameras must not select different boundary departures
     // that subsequently change who enters the junction first.
     if(paired){x=focusX;z=focusZ;}
+    nearX=focusX;nearZ=focusZ;
     if(stamp!==G.version||Math.abs(x-cx)>30||Math.abs(z-cz)>30)prepare(x,z);
     const dt=Math.min(.1,Math.max(0,now-previous)/1000);previous=now;
     if(away.size)for(const slot of away.values())if(!slot.pending && slot.until<=now)away.delete(slot.id);
@@ -743,10 +747,9 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
       if(following && !peers.local(v) && peers.covers(v,v.path?.kind,v.departureMs) && !visible?.(v))continue;
       if ((v.driverOut || v.parkingHold || v.parkingGap<Infinity || v.ownerGap!=null) && blocked(v,v.streetId,x,z,now,dt,paired)) used++;
       if(v.ownerGap!=null)v.ownerGap=undefined;
-      // One in view keeps its place when the street fills up behind it.
-      if(!v.inLane && !v.dead && visible?.(v)){v.seenAt=now;seenLeft++;}
+      // One in plain view keeps its place when the street fills up behind it. It is there already, so this adds none.
+      if(!v.inLane && !v.dead && close(v)){v.seenAt=now;seenLeft++;}
     }
-    const seenLimit=Math.min(capacity,limit+8);
     const count=paths.length;
     let matches=0;
     // Skip the scheduled duplicate below. A new car still has to fit
@@ -826,10 +829,10 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
       }
       const seen=v && !v.dead && v.seenAt===now;
       if(seen)seenLeft--;
-      if(used>=limit && !(seen && used<seenLimit) && !(used<keepLimit && (rank<=limit || (v && !v.dead && c.priority<=120*120)))){
+      if(used>=limit && !seen && !(used<keepLimit && (rank<=limit || (v && !v.dead && c.priority<=120*120)))){
         // The remaining list may still contain held departures which
         // need their debt updated, even if no new cars can be admitted.
-        if(heldLeft>0 || (seenLeft>0 && used<seenLimit) || (used<keepLimit && c.priority<=120*120))continue;
+        if(heldLeft>0 || seenLeft>0 || (used<keepLimit && c.priority<=120*120))continue;
         break;
       }
       if(v&&!v.dead&&v.path===c.p&&c.p.kind<4&&(v.lag||v.pace<1||v.syncUntil>now)){
