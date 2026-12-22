@@ -50,7 +50,7 @@ test('both of a pair publish, and the existing pose and hits are preserved',()=>
   assert.equal(a.pilot.due(t+800),true);
   assert.equal(a.pilot.stats().bytes,out.length-pose.length);
   b.pilot.receive(forward(499,out.subarray(2+out[1])),t+40);
-  assert.deepEqual(b.lane.sources.at(-1).frame.rows,[{route:7134,departureMs:car.departureMs,clock:31500,swerve:-.3,rate:.6}]);
+  assert.deepEqual(b.lane.sources.at(-1).frame.rows,[{route:7134,departureMs:car.departureMs,clock:31500,swerve:-.3,rate:.6,held:false}]);
   assert.equal(b.pilot.due(t+200),true);
   assert.deepEqual(owners(b),['self',499]);
 });
@@ -147,4 +147,11 @@ test('a vehicle that brakes where the others expect it to run on is told at once
   pilot.sent(pilot.wrap(pose,t+300,true),t+300);
   step(600,-short);assert.equal(pilot.due(t+600),false,'a third within the second');
   assert.equal(pilot.due(t+1010),true);
+});
+test('in a group the one who holds a vehicle still publishes too',()=>{
+  const {pilot,traffic}=client(300,[peer(200)]);
+  pilot.receive(sample(200),t+20);
+  assert.equal(pilot.due(t+800),false);
+  Object.assign(traffic.streetVehicles.get(1),{holdMine:true,heldUntil:at+5000});
+  assert.equal(pilot.due(t+1000),true);
 });

@@ -2,6 +2,8 @@
 // they have all stood for a while the trip that is first by the timetable goes, past the others in the ring, and they wait for it as usual.
 // It reads only what every phone has: who stands, for how long, for whom.
 const STOOD=2500, PASS=6000;
+// Held at a crossing this long, a driver gets a turn (junctionGap), and keeps it for as long as it takes to get across.
+const PATIENCE=7000, TURN=5000;
 
 export function standoffs(){
   const chain=[],stats={rings:0};
@@ -20,6 +22,8 @@ export function standoffs(){
     if(v.stoodAt===undefined || (v.street && !v.inLane) || (v.x-v.stoodX)**2+(v.z-v.stoodZ)**2>2.25){v.stoodAt=now;v.stoodX=v.x;v.stoodZ=v.z;}
     if(holder || !(now-v.waitedAt<1000)){v.waitFor=holder;v.waitCrossing=crossing;v.waitedAt=now;}
     if(v.pass && now>=v.pass.until)v.pass=null;
+    if(v.waitFor && v.waitCrossing && now-v.stoodAt>=PATIENCE)v.turnUntil=now+TURN;
+    v.overdue=now<v.turnUntil;
   }
   // Of two in a ring: the one already on its way through, then one held at a crossing before one that is only queueing, then the earlier departure.
   function before(a,b){

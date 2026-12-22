@@ -34,3 +34,14 @@ test('when the ring closes again round the one that goes, it goes past the new o
   hold(s,[[a,c],[c,b],[b,a]],2600,5200);   // b still waits for a, a now for c, and c for b
   assert.ok(a.pass.past.has(c));
 });
+test('held at a crossing for seven seconds a driver gets a turn, and keeps it while it sets off',()=>{
+  const s=standoffs(),a=car(1,1),b=car(2,2);
+  hold(s,[[a,b]],0,6900);assert.equal(a.overdue,false);
+  hold(s,[[a,b]],7000,7000);assert.equal(a.overdue,true);
+  a.x+=3;hold(s,[[a,null]],7100,11900);assert.equal(a.overdue,true);
+  hold(s,[[a,null]],12100,12100);assert.equal(a.overdue,false);
+});
+test('one that only queues gets no turn',()=>{
+  const s=standoffs(),a=car(1,1),b=car(2,2);
+  hold(s,[[a,b,false]],0,9000);assert.equal(a.overdue,false);
+});

@@ -1488,7 +1488,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     if (!count && !cemOn) return null;
     // The woods are drawn by the props job of the tile (src/props/props.js), with the species shapes and the three levels every other tree has: this only decides where they stand.
-    // t.woodTrees: nine numbers a tree: species (0 Aleppo pine, 1 stone pine, 2 holm oak, 3 holm oak b, 4 to 7 the palms, 8 and 9 the cypress slim and broad), x, y, z, yaw, scale, tint r, g, b
+    // t.woodTrees: nine numbers a tree: species (0 Aleppo pine, 1 stone pine, 2 holm oak, 3 holm oak b, 4 to 7 the palms, 8 and 9 the cypress slim and broad, 10 the ficus), x, y, z, yaw, scale, tint r, g, b
     const out = [];
     for (const bucket of [...stands, ...rows]) out.push(...bucket);
     if (cemOn) out.push(...cemCypresses(t.i * T, t.j * T, (t.i + 1) * T, (t.j + 1) * T, (x, z) => maskAt(x, z, 'hard') === true || onRd(x, z) || inBld(x, z) || treeClearedBase(x, z) || propBlocked(x, z, 1.6, true)));   // the cypress rows of the cemeteries (src/props/cemetery-props.js)

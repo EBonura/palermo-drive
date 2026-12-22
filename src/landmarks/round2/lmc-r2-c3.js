@@ -165,7 +165,7 @@ function buildAltofonte() {
   B(F, -2.55, 2.55, 5.95, 6.13, 0, 0.3, '#d2c8b6');
   for (const s of [-1, 1]) { box('flat', 1.85, 0.2, 0.34, { M: F, p: [s * 1.78, 6.55, 0.14], rz: -s * 0.5, c: '#cdc3b0', noao: true }); B(F, s * 1.9 - 0.4, s * 1.9 + 0.4, 0.5, 5.25, 0, 0.14, '#c48a60'); }
   const axis = [-5454.3 + 5460.9, 7809.3 - 7843.6], al = Math.hypot(...axis);
-  gable('flat', 'flat', frame(-5459.4, 0, 7834.5, axis[0] / al, axis[1] / al), 8.4, 15.6, FE + 0.1, 1.0, { ov: 0.05, c: '#a86a4e', wc: '#dccdb6' });
+  gable('tile', 'flat', frame(-5459.4, 0, 7834.5, axis[0] / al, axis[1] / al), 8.4, 15.6, FE + 0.1, 1.0, { ov: 0.05, c: '#e4cabc', wc: '#dccdb6' });
   // the north end on the lane
   const N = face(ba, bb, yb).M;
   extrude('flat', shapeOf(rect(-5.03, lo - yb, 5.03, 17)), 0.35, { M: N, p: [0, 0, -0.37], c: '#e2d3bf', noao: true });
@@ -278,7 +278,7 @@ function buildCollegiata() {
   begin(y0);
   body([[-6066.9, 3519.35], [-6028.4, 3501.7], [-6023.35, 3513.0], [-6039.55, 3520.4], [-6037.55, 3524.65], [-6059.75, 3534.85]], lo, y0 + 12.6, '#e2dac6');
   const ax = 0.909, az = -0.416;
-  gable('flat', 'flat', frame(-6046.1, 0, 3517.0, ax, az), 11.4, 31, y0 + 12.7, 2.7, { ov: 0.1, c: '#b57a5a', wc: '#ded5c0' });
+  gable('tile', 'flat', frame(-6046.1, 0, 3517.0, ax, az), 11.4, 31, y0 + 12.7, 2.7, { ov: 0.1, c: '#e4cabc', wc: '#ded5c0' });
   // front
   const F = face(v0, v5, y0).M, fl = Math.max(-5, lo - y0);
   extrude('flat', shapeOf(clFrontOutline(lo - y0)), 0.45, { M: F, p: [0, 0, -0.45], c: '#e6deca', noao: true });
@@ -392,7 +392,7 @@ function buildBaida() {
     B(NF, x0, x1, lo, y, -0.4, 0.0, '#cfc7b2');
     sheet(K, 512, 384, bdN, mul(NF, tr(0, y, 0)), rect(x0, -0.2, x1, 11.9), 0.03);
     B(NF, x0, x1, y + 11.85, y + 12.15, -0.5, 0.32, '#a4684a');
-    gable('flat', 'flat', mul(NF, tr((x0 + x1) / 2, 0, -5.0)).multiply(rotY(PI / 2)), 9.4, x1 - x0 - 0.1, y + 12.05, 1.9, { ov: 0.05, c: '#b0745a', wc: '#ded6c0' });
+    gable('tile', 'flat', mul(NF, tr((x0 + x1) / 2, 0, -5.0)).multiply(rotY(PI / 2)), 9.4, x1 - x0 - 0.1, y + 12.05, 1.9, { ov: 0.05, c: '#e4cabc', wc: '#ded6c0' });
   }
   // the small bell gable behind the roof
   const BG = mul(NF, tr(-9.4, eE + 0.4, -8.2));
@@ -408,7 +408,7 @@ function buildBaida() {
   // ---- the church: the nave, the gable behind the porch, the porch
   const CF = face(BD_CA, BD_CB, yc).M, PD = 2.5;
   body([[-5663.2, 142.1], [-5634.3, 137.9], [-5633.7, 139.8], [-5626.7, 138.9], [-5625.4, 148.0], [-5661.6, 153.2]], lo, yc + 10.6, '#b58a64', '#8e6c56');
-  gable('flat', 'flat', mul(CF, tr(-0.1, 0, -PD - 19.7)), 9.2, 38.3, 10.5, 3.1, { ov: 0.05, c: '#a96e52', wc: '#b58a64' });
+  gable('tile', 'flat', mul(CF, tr(-0.1, 0, -PD - 19.7)), 9.2, 38.3, 10.5, 3.1, { ov: 0.05, c: '#e4cabc', wc: '#b58a64' });
   extrude('flat', shapeOf(bdGable), 0.5, { M: CF, p: [0, 0, -PD - 0.52], c: '#b3875f', noao: true });
   SH(bdG, CF, bdGable, -PD);
   for (const s of [-1, 1]) { box('flat', Math.hypot(4.75, 3.1) + 0.2, 0.24, 0.55, { M: CF, p: [s * 2.38, 12.4, -PD - 0.2], rz: -s * Math.atan2(3.1, 4.75), c: '#c9a67a', noao: true }); B(CF, s * 4.75 - 0.3, s * 4.75 + 0.3, 8.8, 11.5, -PD - 0.45, -PD + 0.12, '#a88a68'); }
@@ -624,7 +624,7 @@ function buildChiostro() {
     for (const z of [0, -0.45]) panel(K, f.l, CH_H, { M: f.M, p: [0, 0, z], uvk: [n / 4, 1] });
     B(f.M, -f.l / 2, f.l / 2, 0, 0.8, -0.44, -0.01, '#a99272'); B(f.M, -f.l / 2, f.l / 2, CH_H - 0.12, CH_H + 0.02, -0.55, 0.12, '#8c6c50');
     const P = [[[a[0], y + CH_H + 0.02, a[1]], [b[0], y + CH_H + 0.02, b[1]]], [[ao[0], y + 6.75, ao[1]], [bo[0], y + 6.75, bo[1]]]];
-    gridMesh('tile', P, (i, j) => [j * f.l / 2.4, i * 3.2], { c: '#c7ab98', noao: true });
+    gridMesh('tile', P, (i, j) => [j * f.l / 2.4, i * 3.2], { c: '#dfc8ba', noao: true });
   }
   // the garden: lawns, crossing paths, hedges, the round bed in the middle
   const c = mid(NW, SE), grass = CH_IN.map(q => mid(c, q, 0.985));

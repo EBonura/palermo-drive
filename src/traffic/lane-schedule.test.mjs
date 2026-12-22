@@ -479,3 +479,16 @@ test('debt recovery with a visible leader needs enough room to react and brake',
     assert.ok(v.x<=52+gap);
   }
 });
+test('a second update at the same moment, with a clear road ahead of a held vehicle, leaves it where it is',()=>{
+  const s=schedule(),now=departure+5200;
+  s.update(50,0,now,1);
+  const [v]=s.active.values();
+  v.parkingHold={speed:4,debt:900,since:now};v.parkingGap=Infinity;
+  const x=v.x;
+  s.update(50,0,now,1);
+  assert.equal(v.x,x);
+  assert.equal(v.parkingGap,Infinity);
+  assert.ok(Number.isFinite(v.sampleTime+v.z+v.h+v.v));
+  s.update(50,0,now+100,1);
+  assert.ok(v.x>x && v.x<x+2);
+});
