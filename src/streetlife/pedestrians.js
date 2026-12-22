@@ -2678,7 +2678,7 @@ export function createPedestrians(env) {
     if (dancer ? nDancers >= DNC : rider ? nRiders >= RC : scripted.size - nRiders - nDancers >= SC) return -1;
     const id = nextScriptId++, v = vIndex(variant==='mr_prince' ? 'suit' : variant);
     if (rider) nRiders++; if (dancer) nDancers++;
-    scripted.set(id, { customLook:variant==='mr_prince' ? {id:variant} : null, rider: !!rider, dancer: !!dancer, pose: -1, lift: 0, roll: 0, id, v, x, z, y: groundAt(x, z), th: Math.random() * TAU, size: 1, state: 'stand', tx: x, tz: z, speed: 1.2, ph: Math.random(), cb: null,
+    scripted.set(id, { groupIds: [id], customLook:variant==='mr_prince' ? {id:variant} : null, rider: !!rider, dancer: !!dancer, pose: -1, lift: 0, roll: 0, id, v, x, z, y: groundAt(x, z), th: Math.random() * TAU, size: 1, state: 'stand', tx: x, tz: z, speed: 1.2, ph: Math.random(), cb: null,
       att: null, seated: false, blend: 0, bt: 0, from: null, hip: 0, bounce: false });
     return id;
   }
