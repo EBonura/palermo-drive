@@ -67,9 +67,9 @@ function buildSantAgata() {
   // the roof: a gable from the front to the apse, the apse under half a cone of tiles
   const F = frame(AG_F[0], y0, AG_F[1], AG_N[0], AG_N[1]), apse = 5.6, gl = AG_L - apse;
   // Terminate the tile overhang within the gable, behind the painted dentils.
-  gable('tile', 'vbAgWall', mul(F, tr(0, H, -(gl+.58) / 2)), AG_W, gl-.58, 0, rise, { ov: 0.3, c: '#bd8466', wc: '#e2d2a8' });
+  gable('tile', 'vbAgWall', mul(F, tr(0, H, -(gl+.58) / 2)), AG_W, gl-.58, 0, rise, { ov: 0.3, c: '#e6d0c5', wc: '#e2d2a8' });
   const cg = new THREE.ConeGeometry(AG_W / 2 + 0.25, rise, 10, 1, true, PI / 2, PI); cg.translate(0, rise / 2, 0);
-  part('tile', cg, { M: mul(F, tr(0, H + 0.05, -gl)), c: '#bd8466' });
+  part('tile', cg, { M: mul(F, tr(0, H + 0.05, -gl)), c: '#e6d0c5' });
   // Stepped entrance in shallow relief. Keep the surveyed collision ring
   // and leave the square clear, including the gap between the two gates.
   const hw = AG_W / 2 + .05, eave = 13, top = 15.6, FP = mul(F, tr(0,0,-.12));
@@ -578,7 +578,7 @@ function buildCrocifisso() {
   prism('flat', pts, y0 + 12.5, y0 + 12.62, { c: '#a49d92' });
   prism('flat', [W(-11.5, -12), W(11.5, -12), W(11.5, 0), W(-11.5, 0)], y0 + 12.5, y0 + 13.1, { c: '#ece6da' });
   bx('flat', F, -5.8, 5.8, 12.5, 17.4, -27.8, -0.3, { c: '#efeadf' });
-  gable('tile', 'flat', at(0, 17.4, -14.05), 11.6, 27.5, 0, 3.2, { ov: 0.35, c: '#d9b071', wc: '#efeadf' });
+  gable('tile', 'flat', at(0, 17.4, -14.05), 11.6, 27.5, 0, 3.2, { ov: 0.35, c: '#f1e1c9', wc: '#efeadf' });
   // the front: the two orders painted on panels 6 cm proud, with the pilasters, the cornices, the scrolls, the obelisks and the pediment as relief
   panel('crFront', CR_W, CR_LO, { M: at(0, T, 0.06), uvk: [1, CR_LO / 18] });
   panel('crFront', 11, 7.5, { M: at(0, T + CR_UP, 0.06), uvk: [11 / 23, 7.5 / 18], uvo: [6 / 23, CR_UP / 18] });
@@ -698,7 +698,7 @@ function buildCapaci() {
   prism('flat', pts, y0 + 11, y0 + 11.12, { c: '#9b958b' });
   const NC = CA_FC, NW = 11.4;
   bx('flat', F, NC - NW / 2, NC + NW / 2, 11, 12.3, -36.2, -1.2, { c: '#c4bcab' });
-  gable('tile', 'flat', at(NC, 12.3, -18.7), NW, 35.0, 0, 3.2, { ov: 0.35, c: '#b37a5a', wc: '#c4bcab' });   // the ridge (15.5 m) stays under the crest
+  gable('tile', 'flat', at(NC, 12.3, -18.7), NW, 35.0, 0, 3.2, { ov: 0.35, c: '#e2ccc0', wc: '#c4bcab' });   // the ridge (15.5 m) stays under the crest
   // the front: one shape with the wavy crest, the ashlar painted on it; pilasters, the cornice, finials and the cross in relief
   const s = new THREE.Shape(), hw = CA_FW / 2;
   s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(hw, 12.4); s.lineTo(4.6, 12.4); s.bezierCurveTo(3.6, 12.4, 3.4, 14.6, 2.0, 15.0); s.quadraticCurveTo(0.6, 15.3, 0, 16.6);

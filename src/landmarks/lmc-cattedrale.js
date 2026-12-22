@@ -34,10 +34,6 @@ function kit(g, w, h, W, H) {
 const stains = (g, w, h, seed, n = 5) => { let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < n; i++) { const x = r() * w, y = r() * h, q = (0.15 + r() * .25) * w, c = i % 3 ? '92,62,34' : '255,240,205', gr = g.createRadialGradient(x, y, 1, x, y, q); gr.addColorStop(0, `rgba(${c},0.17)`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(0, 0, w, h); } };
 // the stone of the Cattedrale is a grey beige in every photo: the painted walls lose a good part of their yellow
 const aged = paint => (g, w, h) => { paint(g, w, h); g.globalCompositeOperation = 'saturation'; g.fillStyle = 'rgba(128,128,128,0.38)'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; };
-function paintCoppi(g, w, h) {   // the nave roof: weathered sandy orange coppi, in rows a third of a metre apart
-  let s = 77; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; g.fillStyle = '#d39a6c'; g.fillRect(0, 0, w, h);
-  for (let x = 0; x < w; x += 16) for (let y = 0; y < h; y += 21.34) { const t = r(), c = g.createLinearGradient(x, 0, x + 16, 0); c.addColorStop(0, '#94603f'); c.addColorStop(.4, t < .3 ? '#e3b387' : t < .7 ? '#dba274' : '#cd9266'); c.addColorStop(.7, '#d59d70'); c.addColorStop(1, '#94603f'); g.fillStyle = c; g.fillRect(x, y, 16, 22); g.fillStyle = 'rgba(92,52,30,0.5)'; g.fillRect(x + 1, y + 19, 14, 2); }
-}
 function paintWall(g, w, h) {   // 6 x 12 m: the upper walls of nave, transept and choir. Two tiers of blind lancets round one window, a frieze, the corbelled cornice
   const k = kit(g, w, h, 6, 12); paintAshlar(g, w, h, 6, 12, 0.36, 0.8, '#d3b485', '#9c7d53', 7101, 1.2, 0.06); stains(g, w, h, 7102, 7);
   for (const x of [0.55, 1.6, 4.4, 5.45]) { k.blind(x, 0.6, 4.1, 0.62, 0.13, '#c5a575'); k.blind(x, 4.9, 8.9, 0.62, 0.13, '#c9aa7a'); }
@@ -114,7 +110,6 @@ function paintMerlons(g, w, h) {   // two merlons to 3 m, the tall ogee kind wit
 }
 function mats() {
   initShared();
-  defMat('cdTile', 128, 128, [2, 2], paintCoppi);
   defMat('cdStone', 256, 256, [3.6, 3.6], (g, w, h) => { paintAshlar(g, w, h, 3.6, 3.6, 0.4, 0.9, '#e9dcc4', '#b7a27f', 7181, 1.2, 0.08); noiseDots(g, w, h, 260, 3, 7182, ['rgba(110,78,46,0.10)', 'rgba(255,248,226,0.14)']); });
   defMat('cdWall', 384, 768, [6, 12], aged(paintWall)); defMat('cdLow', 256, 608, [4, 9.5], aged(paintLow)); defMat('cdGallery', 256, 384, [3.6, 5.4], aged(paintGallery));
   defMat('cdLancets', 192, 512, [3, 8], aged(paintLancets)); defMat('cdApse', 512, 1536, [5.87, 19], aged(paintApse)); defMat('cdStorey', 256, 256, [4.6, 4.4], aged(paintStorey));
@@ -147,7 +142,7 @@ function* buildCattedrale() {
   upper([T0, TS], [T1, TS]); upper([T1, TS], [T1, N]); upper([T0, N], [T0, TS]);
   upper([T1, TN], [T0, TN]); upper([T0, TN], [T0, -N]); upper([T1, -N], [T1, TN]); plain([T1, TN], [T0, TN], -1, HW - 12); plain([T1, -N], [T1, TN], -1, HW - 12); plain([T0, TN], [T0, -N], 8, HW - 12);
   upper([T1, N], [E1, N]); upper([E1, -N], [T1, -N]); plain([E1, N], [E1, -N], -1, HW); merlons([E1, N], [E1, -N], HW);
-  const roof = (tris) => { const P = [], v = p => new THREE.Vector3(p[0], p[1], p[2]); for (let [a, b, c] of tris) { const n = v(b).sub(v(a)).cross(v(c).sub(v(a))); if (n.y < 0) [b, c] = [c, b]; P.push(...a, ...b, ...c); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); part('cdTile', g, { M: F, c: ROOF, noao: true }); };
+  const roof = (tris) => { const P = [], v = p => new THREE.Vector3(p[0], p[1], p[2]); for (let [a, b, c] of tris) { const n = v(b).sub(v(a)).cross(v(c).sub(v(a))); if (n.y < 0) [b, c] = [c, b]; P.push(...a, ...b, ...c); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); part('tile', g, { M: F, c: ROOF, noao: true }); };
   const quad = (a, b, c, d) => [[a, b, c], [a, c, d]], RY = HW + 0.05, RT = 24.6, n = N - 0.45;
   roof([...quad([W0, RY, n], [T0, RY, n], [T0, RT, 0], [W0, RT, 0]), ...quad([W0, RY, -n], [T0, RY, -n], [T0, RT, 0], [W0, RT, 0]), ...quad([T1, RY, n], [E1, RY, n], [E1, RT, 0], [T1, RT, 0]), ...quad([T1, RY, -n], [E1, RY, -n], [E1, RT, 0], [T1, RT, 0])]);
   const TM = (T0 + T1) / 2, t0 = T0 + .45, t1 = T1 - .45;                                      // the transept arms: hipped at the ends, running in under the drum
@@ -193,7 +188,7 @@ function* buildCattedrale() {
     for (const sg of [-1, 1]) { cyl('marble', .24, .27, 4.7, 8, { M: mul(M, tr(x + sg * 1.85, 1.0, .75)), c: '#d6d0c2' }); S('marble', M, x + sg * 1.45, x + sg * 2.25, -.5, 1.0, .1, 1.15, '#c2baaa'); S('marble', M, x + sg * 1.4, x + sg * 2.3, 5.7, 6.2, .1, 1.1, '#d6d0c2'); box('marble', 1.25, .28, .75, { M, p: [x + sg * 1.5, 6.35, .7], rz: sg * -.42, c: '#d6d0c2' }); }
     extrude('flat', pointedPath(new THREE.Shape(), x, 3.6, 10.1, 8.4, 0), .16, { M: mul(M, tr(0, .0, .02)), c: '#d6ac62', cs: 6 }); S('marble', M, x - .55, x + .55, 6.3, 7.9, .15, .5, '#d6d0c2'); statue('marble', mul(M, tr(x, 7.9, .45)), 1.8, { c: '#e2dccd' });
     // the shrine of the Madonna on the transept wall
-    const K = faceOf([T1, TN], [T0, TN], 0)[0]; S('cdStone', K, -1.1, 1.1, -.5, .9, .0, .75, SHADE); S('marble', K, -1.0, 1.0, .9, 4.3, 0, .45, '#cbbda2'); S('marble', K, -.6, .6, 1.4, 3.8, .4, .5, '#e6dfd0'); S('flat', K, -.45, .45, 1.55, 3.65, .48, .53, '#b98a52'); S('flat', K, -.18, .18, 2.2, 3.1, .5, .56, '#3d5570', { noao: true }); S('cdStone', K, -1.35, 1.35, 4.3, 4.6, 0, .85, PALE); S('tile', K, -1.2, 1.2, 4.6, 4.9, 0, .7, '#7f9c7c');
+    const K = faceOf([T1, TN], [T0, TN], 0)[0]; S('cdStone', K, -1.1, 1.1, -.5, .9, .0, .75, SHADE); S('marble', K, -1.0, 1.0, .9, 4.3, 0, .45, '#cbbda2'); S('marble', K, -.6, .6, 1.4, 3.8, .4, .5, '#e6dfd0'); S('flat', K, -.45, .45, 1.55, 3.65, .48, .53, '#b98a52'); S('flat', K, -.18, .18, 2.2, 3.1, .5, .56, '#3d5570', { noao: true }); S('cdStone', K, -1.35, 1.35, 4.3, 4.6, 0, .85, PALE); S('tile', K, -1.2, 1.2, 4.6, 4.9, 0, .7, '#8fb59a');
   }
   yield* pauseModel();
 

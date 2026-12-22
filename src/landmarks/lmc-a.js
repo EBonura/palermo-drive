@@ -346,7 +346,7 @@ function* buildPolitea(ctx) {
   // palmette crest on the front and the two sides, with terracotta antefixes at the corners
   panel('pgtRelief', BW + 0.6, 1.0, { M: mul(M, tr(0, 19.9, BZ1 + 0.42)), ...pgRegion(0, 128, 512, 64), uvk: [(BW + 0.6) / 2.8, 64 / 512] });
   for (const sg of [-1, 1]) panel('pgtRelief', BZ1 - BZ0 + 0.5, 1.0, { M: mul(M, mul(tr(sg * (BW / 2 + 0.28), 19.9, (BZ0 + BZ1 + 0.5) / 2), rotY(sg * PI / 2))), ...pgRegion(0, 128, 512, 64), uvk: [(BZ1 - BZ0 + 0.5) / 2.8, 64 / 512] });
-  for (const sx of [-1, 1]) for (const z of [BZ1 + 0.4, BZ0]) box('tile', 0.45, 0.6, 0.3, { M: mul(M, tr(sx * (BW / 2 + 0.3), 19.9, z)), c: '#e0905c', noao: true });
+  for (const sx of [-1, 1]) for (const z of [BZ1 + 0.4, BZ0]) box('tile', 0.45, 0.6, 0.3, { M: mul(M, tr(sx * (BW / 2 + 0.3), 19.9, z)), c: '#f3d5c1', noao: true });
   yield* pauseModel();
   // the quadriga (four horses abreast and the charioteer with a palm) and a horse-and-rider group on each corner, in dark green bronze
   const MQ = mul(M, tr(0, 19.9, BZ1 - 4.2));

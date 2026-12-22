@@ -6,6 +6,7 @@ import { noiseDots, noiseSteps } from './texture-dots.js';
 import { sliceOver } from '../core/slice.js';
 import { makePart, mergeParts, copyLandmarkGeometry, streamed } from './parts.js';
 import { splitBin } from './lmc-lod.js';
+import { roofCoppi } from './lmc-kit.js';
 import { D, groundY, rng, freeCanvas, weldSteps } from '../core/core.js';
 
 const PI = Math.PI, TWO = PI * 2;
@@ -188,10 +189,7 @@ function* initMaterials() {
     g.fillStyle = 'rgba(70,80,72,0.22)'; for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 2, h);
   }), [3, 3]);
   if (sliceOver()) yield;
-  defMat('tile', mkTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#c4714c'; g.fillRect(0, 0, w, h); const r_ = R_(51);
-    for (let y = 0; y < h; y += 16) { for (let x = 0; x < w; x += 16) { g.fillStyle = `hsl(${12 + r_() * 8},${48 + r_() * 12}%,${46 + r_() * 12}%)`; g.fillRect(x, y, 15, 15); } g.fillStyle = 'rgba(60,25,15,.5)'; g.fillRect(0, y + 14, w, 2); }
-  }), [2.4, 2.4]);
+  defMat('tile', mkTex(128, 128, roofCoppi), [2.4, 2.4]);
   if (sliceOver()) yield;
   defMat('red', mkTex(256, 256, (g, w, h) => {
     g.fillStyle = '#b6626a'; g.fillRect(0, 0, w, h);
@@ -1628,18 +1626,20 @@ function paintTeBay(g, w, h) {   // one bay, 4.8 x 20 m: rusticated foot, the gr
   const rect = (a, y0, b, y1, f) => { g.fillStyle = f; g.fillRect(X(a), Y(y1), (b - a) * sx, (y1 - y0) * sy); };
   rect(0, 0, Wm, 3.0, 'rgba(60,40,18,0.2)'); for (let y = 0.5; y < 3; y += 0.6) rect(0, y, Wm, y + 0.07, 'rgba(60,40,20,0.5)');
   const arch = (cx, y0, y1, ww, f) => { const r = ww / 2, yc = y1 - r; g.fillStyle = f; g.fillRect(X(cx - r), Y(yc), ww * sx, (yc - y0) * sy); g.beginPath(); g.ellipse(X(cx), Y(yc), r * sx, r * sy, 0, PI, 0); g.fill(); };
-  const win = (y0, y1, ww) => {
-    arch(2.4, y0, y1 + 0.32, ww + 0.64, '#dcbb82'); arch(2.4, y0, y1 + 0.06, ww + 0.12, 'rgba(60,35,15,0.55)'); arch(2.4, y0, y1, ww, '#6a3a2a'); arch(2.4, y0 + 0.12, y1 - 0.14, ww - 0.28, '#383c46');
+  const win = (y0, y1, ww, glass) => {
+    arch(2.4, y0, y1 + 0.32, ww + 0.64, '#dcbb82'); arch(2.4, y0, y1 + 0.06, ww + 0.12, 'rgba(60,35,15,0.55)'); arch(2.4, y0, y1, ww, '#6a3a2a'); arch(2.4, y0 + 0.12, y1 - 0.14, ww - 0.28, glass);
     const yc = y1 - ww / 2; g.fillStyle = '#7a4634';
     for (const k of [-ww / 6, ww / 6]) g.fillRect(X(2.4 + k) - 1.5, Y(yc), 3, (yc - y0) * sy);
     g.fillRect(X(2.4 - ww / 2), Y(yc) - 2, ww * sx, 4); g.fillRect(X(2.4 - ww / 2), Y((y0 + yc) / 2) - 1.5, ww * sx, 3);
     g.strokeStyle = '#7a4634'; g.lineWidth = 3; for (const a of [PI * 1.25, PI * 1.5, PI * 1.75]) { g.beginPath(); g.moveTo(X(2.4), Y(yc)); g.lineTo(X(2.4 + Math.cos(a) * ww / 2), Y(yc - Math.sin(a) * ww / 2)); g.stroke(); }
     rect(2.4 - 0.2, y1 + 0.05, 2.4 + 0.2, y1 + 0.55, '#e6c890');
   };
-  win(0.9, 7.5, 2.5);
+  // the ground floor arches are closed by tall wooden doors under a glazed fan, two leaves of panels each
+  win(0.9, 7.5, 2.5, '#59616b');
+  rect(1.22, 0.9, 3.58, 6.1, '#6f4a35'); for (const x of [1.36, 2.5]) for (const [a, b] of [[1.1, 2.5], [2.7, 4.3], [4.5, 5.9]]) { rect(x, a, x + 1.0, b, 'rgba(38,20,12,0.45)'); rect(x + 0.1, a + 0.1, x + 0.94, b - 0.06, '#845a41'); } rect(2.36, 0.9, 2.44, 6.1, '#3d2519');
   rect(0, 8.4, Wm, 9.2, '#dab87e'); rect(0, 8.3, Wm, 8.45, 'rgba(50,30,12,0.5)');
   rect(0.85, 9.35, 3.95, 10.5, '#e0c18a'); for (let s = 1.05; s < 3.8; s += 0.34) rect(s, 9.55, s + 0.17, 10.3, 'rgba(50,30,14,0.6)');
-  win(10.55, 15.2, 2.65);
+  win(10.55, 15.2, 2.65, '#5f6974');
   rect(0, 15.9, Wm, 16.1, '#dab87e');
   streaks(g, w, h, 22, 93, 0.13, 150);
 }
@@ -1687,6 +1687,7 @@ function* buildTeatro(ctx) {
   defMat('teWing', mkTex(256, 1024, paintTeBay), [4.8, 20]);
   if (sliceOver()) yield;
   defMat('teDome', mkTex(64, 256, paintTeDome), [1, 1]);
+  defMat('teSheet', mkTex(64, 64, (g, w, h) => { g.fillStyle = '#74827c'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 60, 5, 96, ['rgba(50,66,60,0.25)', 'rgba(170,190,180,0.2)']); for (let x = 0; x < w; x += 16) { g.fillStyle = '#4e5b56'; g.fillRect(x, 0, 2, h); g.fillStyle = '#93a19a'; g.fillRect(x + 2, 0, 1, h); } }), [2.4, 2.4]);   // sheet metal gone green on the fly tower
   defMat('teInscr', mkTex(1024, 64, paintTeInscr), [1, 1]);
   const pts = pairsOf(b.p), gy = minGround(pts); BASEY = gy;
   const { C, N, PX } = TEATRO, F = frame(C[0], gy, C[1], N[0], N[1]);
@@ -1730,12 +1731,13 @@ function* buildTeatro(ctx) {
     const c = centroid([ring[0], ring[ring.length - 1]]), cl = loc(c), apex = [cl[0], 18.8, cl[1]];
     for (let i = 0; i + 1 < ring.length; i++) {
       const e = edgeLR(ring, i); wall(e, 0.8, false);
-      const a = loc(e.L), d = loc(e.R); roofTris('tile', F, [[[a[0], 16.1, a[1]], [d[0], 16.1, d[1]], apex]], '#bca29c');
+      const a = loc(e.L), d = loc(e.R); roofTris('tile', F, [[[a[0], 16.1, a[1]], [d[0], 16.1, d[1]], apex]], '#e6dcd9');
     }
     roofPoly('flat', ring, gy + 15.4, '#8e5a4c', { noao: true });
+    cyl('ashlar', 2.9, 3.0, 1.0, 16, { M: mul(F, tr(cl[0], 18.0, cl[1])), c: TRIM }); cyl('flat', 0.15, 2.7, 1.1, 16, { M: mul(F, tr(cl[0], 19.0, cl[1])), c: '#5f7a83', noao: true });   // the round skylight on top
   }
   // the hipped tile roofs behind the attic
-  for (const [x0, x1, z0, z1, h] of [[-35.8, 30.2, 51.2, 63.6, 3.0], [-29.2, 22.8, 33.0, 50.8, 2.8], [-38.3, 29.2, -25.6, -12.0, 2.6], [-21.0, 10.0, -43.4, -27.0, 2.6]]) hip('tile', F, x0, x1, z0, z1, 19.5, h, '#bca29c');
+  for (const [x0, x1, z0, z1, h] of [[-35.8, 30.2, 51.2, 63.6, 3.0], [-29.2, 22.8, 33.0, 50.8, 2.8], [-38.3, 29.2, -25.6, -12.0, 2.6], [-21.0, 10.0, -43.4, -27.0, 2.6]]) hip('tile', F, x0, x1, z0, z1, 19.5, h, '#e6dcd9');
   if (sliceOver()) yield;
   // ---- the auditorium: the drum with its lunettes, the cornices, the dome of scales and the vase on top
   const D = mul(F, tr(-3.1, 0, 20));
@@ -1759,7 +1761,8 @@ function* buildTeatro(ctx) {
   slab('ashlar', F, -22.8, 16.8, 32.7, 34.4, -23.3, 4.5, GOLD);
   triPed('ashlar', F, -3.0, 34.4, 39.6, 4.8, -23.3, 27.8, GOLD2);
   triPed('ashlar', F, -3.0, 34.75, 32.0, 3.5, 4.5, 0.12, '#b8925c');
-  for (const sg of [-1, 1]) roofTris('tile', F, [[[-3 + sg * 20.1, 34.45, -23.5], [-3, 39.35, -23.5], [-3, 39.35, 4.7]], [[-3 + sg * 20.1, 34.45, -23.5], [-3, 39.35, 4.7], [-3 + sg * 20.1, 34.45, 4.7]]], '#c89a88');
+  for (const sg of [-1, 1]) roofTris('teSheet', F, [[[-3 + sg * 20.1, 34.45, -23.5], [-3, 39.35, -23.5], [-3, 39.35, 4.7]], [[-3 + sg * 20.1, 34.45, -23.5], [-3, 39.35, 4.7], [-3 + sg * 20.1, 34.45, 4.7]]], '#ffffff');
+  slab('tile', F, -5.2, -0.8, 38.7, 39.55, -23.5, 4.7, '#e8dcd8');   // the tiled walk along the ridge
   for (const sg of [-1, 1]) for (let i = 0; i < 6; i++) { const x = -3 + sg * 20.52, z = -21 + i * 4.6; slab('flat', F, x - 0.06, x + 0.06, 27.0, 29.2, z, z + 1.4, '#3a3230', { noao: true }); }
   if (sliceOver()) yield;
   // ---- the portico
@@ -1792,7 +1795,7 @@ function* buildTeatro(ctx) {
   if (sliceOver()) yield;
   for (const sg of [-1, 1]) {
     box('ashlar', len + 0.4, 0.55, 0.65, { M: P, p: [sg * 5.28, 21.2, 76.65], rz: -sg * ang, c: TRIM });
-    roofTris('tile', P, [[[sg * 10.65, 19.75, 63.8], [0, 24.0, 63.8], [0, 24.0, 76.35]], [[sg * 10.65, 19.75, 63.8], [0, 24.0, 76.35], [sg * 10.65, 19.75, 76.35]]], '#bca29c');
+    roofTris('tile', P, [[[sg * 10.65, 19.75, 63.8], [0, 24.0, 63.8], [0, 24.0, 76.35]], [[sg * 10.65, 19.75, 63.8], [0, 24.0, 76.35], [sg * 10.65, 19.75, 76.35]]], '#e6dcd9');
     slab('ashlar', P, sg * 9.5, sg * 10.7, 19.2, 20.5, 75.9, 76.9, TRIM); sphere('ashlar', 0.55, { M: P, p: [sg * 10.1, 20.95, 76.4], c: TRIM, seg: 6 });
   }
   slab('ashlar', P, -0.7, 0.7, 23.5, 24.2, 75.8, 76.9, TRIM); lathe('ashlar', [[0.35, 0], [0.75, 0.6], [0.3, 0.9], [0.55, 1.3], [0.02, 1.6]], 8, { M: mul(P, tr(0, 24.2, 76.35)), c: TRIM });
