@@ -247,9 +247,7 @@ html = html.replace(/<link rel="preload" as="font"[^>]*>\s*/g, '');   // index.h
 const fontPre = [...css.matchAll(/url\("?([^)"]*(?:mr-dafoe|racing-sans-one|barlow)[^)"]*\.woff2)"?\)/g)].map(m => `<link rel="preload" as="font" type="font/woff2" crossorigin href="${m[1].replace(/^\.\//, '')}">`); // title fonts and the Barlow faces of the loading tips: fetch them with the HTML, not after the CSS is parsed
 const preloads = [...fontPre, `<link rel="modulepreload" href="js/${appName}">`, ...dataBlobs.filter(b => !b.late).map(b => `<link rel="preload" as="fetch" crossorigin href="${b.file}">`)];
 html = html.replace('<link rel="manifest"', preloads.join('\n') + '\n<link rel="manifest"');
-// The game's script did not arrive: a new page asks again, once (tools/build/runtime/loader.js does the same for the data).
-const again = `try{if(!sessionStorage.getItem('pd-boot-again')){sessionStorage.setItem('pd-boot-again','1');setTimeout(function(){location.reload()},1500)}}catch(e){}`;
-html = html.replace('</body>', `<script type="module" src="js/${appName}" onerror="${again}"></script>\n</body>`);
+html = html.replace('</body>', `<script type="module" src="js/${appName}"></script>\n</body>`);
 // the loading tips (src/loading-tips.js): a classic deferred script with no imports that runs before the bundle has arrived, so it is a small file of its own, minified, hashed
 const tipsMin = esbuild.transformSync(fs.readFileSync(path.join(ROOT, 'src/loading-tips.js'), 'utf8'), { minify: true, target: ['chrome90', 'safari15'] }).code, tipsName = `tips.${hash(Buffer.from(tipsMin))}.js`;
 fs.writeFileSync(path.join(OUT, 'js', tipsName), tipsMin);

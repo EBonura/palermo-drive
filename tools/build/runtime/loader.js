@@ -18,7 +18,7 @@ export async function fetchAgain(ask, url, options, waits = WAITS) {
   }
 }
 // Still missing: the page is probably older than the release on the server, whose files have new names. A new page has the right
-// ones. Once only (tools/build/build.mjs does the same for the game's script).
+// ones. Once only (src/loading-tips.js does the same for the game's script).
 const ONCE = 'pd-boot-again';
 function newPage() {
   try { if (sessionStorage.getItem(ONCE)) return; sessionStorage.setItem(ONCE, '1'); } catch { return; }

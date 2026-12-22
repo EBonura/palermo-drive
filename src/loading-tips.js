@@ -5,6 +5,13 @@
 // Every tip says something the game really does (checked against the code); the first one is always about the two upgrades of the Garage.
 (function () {
   'use strict';
+  // The game's own script did not arrive (a lost request, or a page older than the release on the server): the page is loaded again, once. An onerror on the
+  // tag would be stopped by the CSP, and this script runs before the browser gets to that one. tools/build/runtime/loader.js does the same for the data files and clears the mark.
+  addEventListener('error', function (e) {
+    if (!e.target || e.target.tagName !== 'SCRIPT' || e.target.type !== 'module') return;
+    try { if (sessionStorage.getItem('pd-boot-again')) return; sessionStorage.setItem('pd-boot-again', '1'); } catch (_) { return; }
+    setTimeout(function () { location.reload(); }, 1500);
+  }, true);
   var TIPS = [   // [Palermitan, English]: what there is to do in the game, not which key does it (the owner, 6 December 2026)
     ['Ô Garage ti poi accattari i galleggianti: cu chiḍḍi guidi supra u mari.', 'You can buy floats in the Garage: with them you drive on the sea.'],
     ['Ô Garage c’è macari i ali: vuli supra a città fora ri missioni.', 'The Garage also sells wings: fly over the city in free roam.'],
