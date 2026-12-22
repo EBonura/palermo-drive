@@ -155,6 +155,16 @@ export function junctionGap(v,o,dx,dz) {
     }
     return Infinity;
   }
+  // In a busy street the next vehicle always arrives first, or is later still by
+  // the timetable. After a while the one at the side gets its turn, before those
+  // who still have the room to stop (just under the braking they really do).
+  if(!!v.overdue!==!!o.overdue && !e.sg && !road.sg){
+    const a=(dx*oz-dz*ox)/cross, b=(dx*vz-dz*vx)/cross;
+    const s=Math.abs(cross),c=Math.abs(vx*ox+vz*oz);
+    const mine=a-crossingReach(v.ty,o.ty,s,c), its=b-crossingReach(o.ty,v.ty,s,c);
+    if(v.overdue ? its>=0 && its>=o.v*o.v/13 : mine>=0 && mine>=v.v*v.v/13 && its<3 && b>0)
+      return v.overdue ? Infinity : Math.max(0,mine-turnRoom(o,b));
+  }
   if (o.v<.35) {
     // A van stuck across our path has no meaningful arrival time. Sweep
     // our rectangle along the lane and find the first contact, even at

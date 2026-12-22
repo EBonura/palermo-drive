@@ -31,7 +31,7 @@
 //  cornice, an attic and marble tablets, tall iron lattice gates, the stone boundary wall with pilasters. The gates are drawn open. Not verified: anything behind the gate; the wall is only drawn for 24 m south of it.
 // Not built: Conservatorio di Musica (r1291641.0). Only its portal is clearly photographed and its place on the 85 m block could not be fixed; no photo found shows the street fronts for certain, so it stays generic.
 import * as THREE from 'three';
-import { PI, bx, box, cyl, cone, extrude, part, prism, lathe, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, streaks, pairsOf, groundRange, paintAshlar, archShape, RNG } from '../lmc-kit.js';
+import { sideWindows, panel, PI, bx, box, cyl, cone, extrude, part, prism, lathe, gridMesh, begin, end, defMat, mul, tr, rotY, frame, groundY, initShared, streaks, pairsOf, groundRange, paintAshlar, archShape, RNG } from '../lmc-kit.js';
 
 // ---- shared helpers
 const shapeOf = (p) => { const s = new THREE.Shape(); p.forEach((q, i) => i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])); s.closePath(); return s; };
@@ -510,7 +510,10 @@ function buildLolli() {
   bx('flat', F, LO_C0 - 0.35, LO_C1 + 0.35, 14.15, 14.55, -0.2, 0.7, { c: '#b8a07b' }); bx('flat', F, LO_C0, LO_C1, 14.55, 15.2, -0.35, 0.12, { c: '#c0a983' });
   for (const x of [-14.55, -8.55, -2.85, 2.85, 8.55, 14.55]) bx('flat', F, cx + x - 0.34, cx + x + 0.34, 8.0, 14.15, 0.05, 0.22, { c: '#c4ac87' });
   bx('flat', F, LO_C0 - 0.05, LO_C0 + 0.4, -0.3, 7.4, 0, 0.22, { c: '#8f775a' }); bx('flat', F, LO_C1 - 0.4, LO_C1 + 0.05, -0.3, 7.4, 0, 0.22, { c: '#8f775a' });
-  hip(F, LO_C0 + 0.1, LO_C1 - 0.1, -12.9, -0.4, 14.55, 2.3, '#d7a276');
+  hip(F, LO_C0 + 0.1, LO_C1 - 0.1, -12.9, -0.4, 14.55, 2.3, '#e4cabc');
+  // the track side and the ends: doors below, windows above (their place is not verified)
+  sideWindows(P, y0, [[0.3, 3.4, 1.7]], { bay: 4.3, green: true, skip: (i, a, b) => { const m = [(a[0] + b[0]) / 2 - LO_O[0], (a[1] + b[1]) / 2 - LO_O[1]]; return m[0] * LO_N[0] + m[1] * LO_N[1] > -2; } });
+  for (let i = 0; i < 6; i++) { const w = (LO_C1 - LO_C0) / 6; panel('sideWin', 1.3, 2.3, { M: mul(F, mul(tr(LO_C0 + (i + 0.5) * w, 10.3, -12.95), rotY(PI))), uvk: [0.5, 1], uvo: [0.5, 0], noao: true }); }
   // Separate the recessed shutters from the lintels and projecting rails.
   for (const u of [-11.4, -5.7, 0, 5.7, 11.4]) {
     const x = cx + u;

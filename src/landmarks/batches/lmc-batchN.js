@@ -111,7 +111,7 @@ function buildVenera() {
   prism('flat', body, y0 + V_LOW, y0 + V_LOW + 0.1, { c: '#b3a387' });
   bx('bnveNave', F, -V_NW, V_NW, V_LOW, V_EAVE, -0.1, -26.0, { uvo: [0, -(y0 + V_LOW) / V_EAVE] });
   bx('bnveNave', F, -V_NW, V_NW, 0, V_LOW, -0.1, -26.0, { uvo: [0, -y0 / V_EAVE] });
-  gable('tile', 'bnveWall', at(0, 0, -13.6), V_NW * 2, 24.8, V_EAVE, V_RISE, { ov: 0.3, c: '#a8704c', wc: '#b79868' });
+  gable('tile', 'bnveWall', at(0, 0, -13.6), V_NW * 2, 24.8, V_EAVE, V_RISE, { ov: 0.3, c: '#dfc8ba', wc: '#b79868' });
   // the front: the painted tuff face with the narrower attic and its curved top
   const s = new THREE.Shape();
   s.moveTo(-4, 0); s.lineTo(4, 0); s.lineTo(4, V_COR + 0.5); s.lineTo(3.0, V_COR + 0.5); s.lineTo(3.0, V_ATT); s.quadraticCurveTo(0, V_ATT + 1.0, -3.0, V_ATT); s.lineTo(-3.0, V_COR + 0.5); s.lineTo(-4, V_COR + 0.5); s.lineTo(-4, 0);
@@ -183,9 +183,9 @@ function buildNaufraghi() {
   const body = NF.clipFront(pts, -0.1);
   prism('bnnaWall', body, Math.min(gr.lo, y0) - 1.5, y0 + N_EAVE, { uvo: [0, -y0 / N_EAVE] });
   prism('flat', body, y0 + N_EAVE, y0 + N_EAVE + 0.12, { c: '#a39a8c' });
-  gable('tile', 'bnnaWall', at(N_NCX, 0, -10.5), N_NW, 20.6, N_EAVE, N_APEX - N_EAVE, { ov: 0.3, c: '#b87450', wc: '#cc9c56' });
+  gable('tile', 'bnnaWall', at(N_NCX, 0, -10.5), N_NW, 20.6, N_EAVE, N_APEX - N_EAVE, { ov: 0.3, c: '#e6d0c0', wc: '#cc9c56' });
   bx('bnnaTower', F, N_XN, N_FW / 2, N_EAVE, N_TOWER, -4.7, -0.1, { uvo: [0, -(y0 + N_EAVE) / (N_TOWER - N_EAVE)] });
-  gable('tile', 'bnnaTower', at((N_XN + N_FW / 2) / 2, 0, -2.4), N_FW / 2 - N_XN, 4.9, N_TOWER, N_FH - N_TOWER, { ov: 0.2, c: '#b87450', wc: '#d0a05a' });
+  gable('tile', 'bnnaTower', at((N_XN + N_FW / 2) / 2, 0, -2.4), N_FW / 2 - N_XN, 4.9, N_TOWER, N_FH - N_TOWER, { ov: 0.2, c: '#e4cabc', wc: '#d0a05a' });
   const s = new THREE.Shape(), hw = N_FW / 2;
   s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(hw, N_TOWER); s.lineTo((N_XN + hw) / 2, N_FH); s.lineTo(N_XN, N_TOWER); s.lineTo(N_XN, N_EAVE); s.lineTo(N_NCX, N_APEX); s.lineTo(N_X0, N_EAVE); s.lineTo(-hw, 0);
   extrude('bnnaFront', s, 1.0, { M: at(0, 0, -1.05), uv: 'keep', uvk: [1 / N_FW, 1 / N_FH], uvo: [0.5, 0], cs: 8, noao: true });
@@ -262,7 +262,7 @@ function buildRosalia() {
   const body = RF.clipFront(pts, -0.1);
   prism('bnroWall', body, Math.min(gr.lo, y0) - 1.5, y0 + R_EAVE, { uvo: [0, -y0 / R_EAVE] });
   prism('flat', body, y0 + R_EAVE, y0 + R_EAVE + 0.12, { c: '#a39a8c' });
-  gable('tile', 'bnroWall', at(0, 0, -9.3), 9.6, 17.6, R_EAVE, R_RISE, { ov: 0.3, c: '#b0704c', wc: '#d79a68' });
+  gable('tile', 'bnroWall', at(0, 0, -9.3), 9.6, 17.6, R_EAVE, R_RISE, { ov: 0.3, c: '#e8d2c4', wc: '#d79a68' });
   bx('flat', F, -5.1, 5.1, R_EAVE, R_EAVE + 0.25, -0.1, -17.8, { c: '#ddd2ba', noao: true });   // (no taller than this, or its edges show through the roof along the eaves)
   const s = new THREE.Shape(), hw = R_FW / 2;
   s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(hw, R_WING); s.lineTo(2.85, R_WING); s.lineTo(2.85, R_BASE); s.lineTo(0, R_APEX); s.lineTo(-2.85, R_BASE); s.lineTo(-2.85, R_WING); s.lineTo(-hw, R_WING); s.lineTo(-hw, 0);

@@ -227,7 +227,8 @@ export function terrainTask(p) {
         const w = (1 - smooth(28, 70, dw)) * smooth(0.06, 0.16, paveAt(pvf, pvf.dens, x, z)) * (1 - smooth(0.16, 0.34, slope)), hw = histW(x, z);
         const flat = 1 - smooth(0.16, 0.34, slope), yd = yg ? yardAt(yg, x0, z0, x, z) : null;
         if (yd) { garden = gardenShare(yd) * flat; lerp(_c, C.garden, garden * 0.9); }
-        const sl = Math.max(hw, (1 - smooth(2.5, 4.5, dp)) * (1 - smooth(5, 8, dw)));
+        // (old city: slabs in the courts. More than 12 to 22 m from any wall it is no court but a lot, such as the car parks and quays by Via Crispi: the measured ground decides)
+        const sl = Math.max(yd ? hw * (1 - smooth(12, 22, dw)) : hw, (1 - smooth(2.5, 4.5, dp)) * (1 - smooth(5, 8, dw)));
         const ws = w * sl * (1 - garden);
         if (ws > 0.004) { pav[v] = ws; lerp(_c, C.pave, ws * 0.9); }
         // (the big vacant lots of the built-up outskirts, the ZEN's and Brancaccio's, lie 100 m and more from any wall, past the reach of the rule above: in a built-up tile

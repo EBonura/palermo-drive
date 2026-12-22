@@ -115,13 +115,14 @@ const carName = `car-worker.${hash(Buffer.from(carCode))}.js`; fs.writeFileSync(
 import { packUniforms, bindBuiltinUniforms } from './uniform-packing.mjs';
 import { detachLostContext } from './context-loss.mjs';
 import { indexInstanceBindings } from './instance-bindings.mjs';
+import { oneObjectLayout } from './object-layout.mjs';
 import { worldSpaceCulling, cacheViewLights, projectDepth, staticWorldMatrices, cacheFrameMarks, cacheAttributeVersions } from './draw-cache.mjs';
 
 const plugin = {
   name: 'pd',
   setup(b) {
     b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.core\.js$/ }, a => ({
-      contents: worldSpaceCulling(fs.readFileSync(a.path, 'utf8')), loader: 'js'
+      contents: oneObjectLayout(worldSpaceCulling(fs.readFileSync(a.path, 'utf8'))), loader: 'js'
     }));
     b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.module\.js$/ }, a => ({
       contents: [detachLostContext, indexInstanceBindings, packUniforms, bindBuiltinUniforms, cacheViewLights, projectDepth, staticWorldMatrices, cacheFrameMarks, cacheAttributeVersions]

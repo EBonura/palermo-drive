@@ -29,6 +29,12 @@ export function peerPilot(traffic,car,others,handle){
     s.p.x=p.x+Math.sin(p.th||0)*d;s.p.z=p.z+Math.cos(p.th||0)*d;
   }
   const live=(p,t)=>p.shown && !p.away && p.held!==false && t-p.lastRx<(p.parked?16000:6000);
+  // Only who holds a vehicle still can say so, whoever publishes for the group.
+  function holding(){
+    const now=streetNow();
+    for(const v of traffic.streetVehicles.values())if(v.holdMine && v.heldUntil>now)return true;
+    return false;
+  }
   function select(t){
     const own=handle(), moved=(car.x-x)**2+(car.z-z)**2;
     if(!(moved<60**2))arrived=t;
@@ -45,7 +51,7 @@ export function peerPilot(traffic,car,others,handle){
       if(s.frame && h<own && apart(s.p)<=(grouped?UNGROUP:GROUP))lower=true;
     }
     grouped=lower;
-    stats.publishing=near.size>0 && !lower && t-arrived>=SETTLE;
+    stats.publishing=near.size>0 && (!lower || holding()) && t-arrived>=SETTLE;
     stats.sources=sources.size;
     if(lane){
       lane.sources.length=0;

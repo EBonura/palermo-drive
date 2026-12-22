@@ -25,6 +25,7 @@ export function footBlocksVehicleStep(p, v, x, z, heading) {
 export function footBox(p, x, z, heading, length, width, radius = FOOT_RADIUS, query = false, maxPush = FOOT_MAX_PUSH) {
   const sn = Math.sin(heading), cs = Math.cos(heading), dx = p.x - x, dz = p.z - z;
   const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
+  if (!Number.isFinite(lx + lz)) return false;   // no valid place: it would take the player's with it
   const hx = Math.max(0, width * 0.5), hz = Math.max(0, length * 0.5);
   const qx = Math.max(-hx, Math.min(hx, lx)), qz = Math.max(-hz, Math.min(hz, lz));
   let nx = lx - qx, nz = lz - qz, d = Math.hypot(nx, nz), penetration;
@@ -48,12 +49,12 @@ export function collideFootTraffic(p, vehicles, radius = FOOT_RADIUS, query = fa
     const v = vehicles[i], ty = v.ty;
     if (v === ignore || v.dead || v.fly || !ty) continue;
     const reach = (ty.L + ty.W) * 0.5 + radius;
-    if (Math.abs(p.x - v.x) > reach || Math.abs(p.z - v.z) > reach) continue;
+    if (!(Math.abs(p.x - v.x) <= reach && Math.abs(p.z - v.z) <= reach)) continue;   // (so written that one without a valid place is left out)
     if (getY && Number.isFinite(p.footY)) {
       const y = getY(v);
       if (Number.isFinite(y) && Math.abs(y - p.footY) > 2.6) continue;
     }
-    if (footBox(p, v.x, v.z, v.h || 0, ty.L, ty.W, radius, query)) {
+    if (footBox(p, v.x, v.z, v.h ?? 0, ty.L, ty.W, radius, query)) {
       hit = true;
       if (query) return true;
       // Ask the NPC to brake without applying the car-vs-car impulse that can

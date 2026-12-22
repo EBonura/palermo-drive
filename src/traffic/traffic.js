@@ -59,6 +59,7 @@ import { SURF } from '../vehicles/surface.js';
 import { rearLenses, drawStops } from './brake-lights.js';
 import { sfx } from '../audio/sfx.js';                                 // a hit car makes a noise (Nov 2026: it made none)
 import { createArrotini } from './arrotini.js';             // the knife-grinders: several, each on a loop of his own in a quarter of the city, by day only
+import { vehicleRecord } from './vehicle-record.js';
 
 // ---------- tuning ----------
 const hyp2 = (a, b) => Math.sqrt(a * a + b * b); // [perf pass] Math.hypot boxes a heap number per call; this runs thousands of times per frame
@@ -498,10 +499,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   // A stable id also fixes passenger selection, independently of spawn order.
   const sellers = vendorSchedule((vendorId,name) => {
     const ty = TYPES[name];
-    const v = { vendorId, name, ty, id: 1000000 + vendorId,
+    const v = vehicleRecord({ vendorId, name, ty, id: 1000000 + vendorId,
       col: ty.colObjs[(vendorId * 7 + Math.floor(vendorId / 3)) % ty.colObjs.length][0],
       route: [], t: 0, ex: 0, ez: 0, rv: 0, yaw: 0, roll: 0, age: 0,
-      honkAt: -1, jamT: 0, stuck: 0, wait: 0 };
+      honkAt: -1, jamT: 0, stuck: 0, wait: 0 });
     counts[name] = (counts[name] || 0) + 1;
     vs.push(v);
     return v;
@@ -539,6 +540,12 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       }
       for(const v of active.values()){
         if(!v.inLane||v.fly||v.driverOut||v.grinder||v.stranded)continue;
+        if(v.held){
+          v.parkingGap=0;v.desiredOffset=(v.swerve||0)-(v.base||0);
+          if(v.parkingHold?.awaitingGap)v.parkingHold.awaitingGap=false;
+          standoff.note(v,null,false,now);
+          continue;
+        }
         const e=v.route[0], half=v.ty.L*.5;
         let gap=Infinity,sw=0,queue=Infinity,holder=null,crossing=false;
         if(e.sg && signalLight(e.sg.site,e.sg.g,now/1000)!==0)
@@ -636,14 +643,14 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   const entryProbe={route:[null]}, probeLine={off:0,slope:0};
   const lanes = laneSchedule(G,(streetId,kind,e)=>{
     const row=kind-4, name=sharedModel(streetId,kind), ty=TYPES[name];
-    const v={streetId,id:streetId+2000000,name,ty,row,route:e?[e]:[],tour:kind===-1||kind===-2,t:0,
+    const v = vehicleRecord({streetId,id:streetId+2000000,name,ty,row,route:e?[e]:[],tour:kind===-1||kind===-2,t:0,
       col:pickW(ty.colObjs,mix(streetId^0x94a3)/4294967296), pref:1, lat:0,latT:0,drv:1,
       ex:0,ez:0,rv:0,yaw:0,roll:0,age:0,honkAt:-1,blockT:0,jamT:0,stuck:0,wait:0,
       sigW:0,otW:0,otNext:0,gap:1e9,stopT:0,acc:0,street:true,
       // Takeover and ordinary departures add these fields in different
       // orders. Reserve the same layout before either path first places it.
       peerTick:-1,parkingHold:null,parkingGap:Infinity,pace:1,lag:0,
-      desiredOffset:undefined,swerve:0,steerSlope:0};
+      desiredOffset:undefined,swerve:0,steerSlope:0});
     counts[name]=(counts[name]||0)+1;
     vs.push(v);
     return v;
@@ -696,11 +703,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (dc > R_KEEP_UNSEEN - 10 && !inView(x, groundY(x, z) + 1, z, ty.L * 0.6 + 3)) return false; // would be culled at once
     if (hyp2(x - car.x, z - car.z) < 18) return false;
     for (const o of vs) if (Math.abs(o.x - x) < 14 && Math.abs(o.z - z) < 14 && hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 4) return false;
-    const v = {
+    const v = vehicleRecord({
       ambient:true, id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
       lat: 0, latT: 0, drv: 0.88 + Math.random() * 0.26, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9,
       yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null,
-    };
+    });
     if (ty.mono) Object.assign(v, { amb: true, pavy: Math.random() < PAVEMENT_SHARE, pavO: 0, pavD: 0, pavDT: 0, pavNext: 0, sideT: 0, walkNo: 0, ky: 0 });   // (not a lookout of the gags: those are v.look)
     extendRoute(v);
     if (v.route.length < 2 && e.len < 40) return false;
@@ -729,11 +736,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (dc > R_KEEP_UNSEEN - 10 && !inView(x, groundY(x, z) + 1.5, z, 9)) return false;
     for (const o of vs) if (hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 5) return false;
     let si = 0; while (si < pl.stops.length && (pl.stops[si].i < i || (pl.stops[si].i === i && pl.stops[si].t < t + 8))) si++;
-    const v = {
+    const v = vehicleRecord({
       ambient:true, id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref: 1,
       lat: 0, latT: 0, drv: 0.92 + Math.random() * 0.16, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0,
       col: pickW(ty.colObjs), age: 0, blocker: null, plan: pl, cur: i, pidx: i, si: name === 'bus' ? si : pl.stops.length, dwell: 0,
-    };
+    });
     // Start on a verified bus corridor, then choose turns freely.
     if (name === 'tourCoach') v.plan = null;
     extendRoute(v); vs.push(v); counts[name] = (counts[name] || 0) + 1;
@@ -780,7 +787,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   const S = v => v.jamT || 0;   // jam time (integrate): unlike stuck it is not reset by a moment's creep, so a breaker that lets a vehicle go keeps letting it go until it has moved
   function mustHold(v, e, rem, exitSpace) {
     const n = e.b, ty = v.ty, sg = e.sg;   // sg: the junction is signalled, and the light is green for this vehicle (red and amber stop it before it gets here)
-    if (NDEG[n] < 3) return false;
+    if (NDEG[n] < 3 || v.exitTail && v.ignored) return false;
     if (sg ? S(v) > 3.5 : v.wait > 9) return false;               // gridlock breaker (at a signal: stopped for 3.5 s on green, the green is not to be wasted)
     const gh = v.ghost && v.ghost.until > time ? v.ghost.set : v.pass ? v.pass.past : null;
     if (exitSpace < ty.L + 1.2 && v.wait < 2 && !(gh && gh.has(v.exitO))) { v.why2 = v.exitO; return true; } // keep the box clear, briefly
@@ -1086,6 +1093,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const ot = v.ot && v.ot.ph ? v.ot.o : null;   // going round these (planOt): not leaders on the route, and close up to them while the nose swings out
     // leaders along the route
     const gh = v.ghost && v.ghost.until > time ? v.ghost.set : v.pass ? v.pass.past : null;   // a deadlock being broken (unjam): the vehicles of the knot do not see one another for a moment
+    const leaving = v.exitTail && v.ignored;   // the shared traffic goes through this one, so it does not wait for it either
     let base = -v.t;
     for (let k = 0; k < route.length && k < 3 && !v.pav; k++) {   // (a rider on the pavement has no leader in the road)
       const list = route[k].veh;
@@ -1093,7 +1101,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         const o = list[i]; if (o === v) continue;
         const d = base + o.t;
         if (k === 0 && d <= 0) continue;
-        if (gh && gh.has(o)) continue;
+        if (gh && gh.has(o) || leaving && o.street) continue;
         if (k === 1 && o.v < 2 && o.t - o.ty.L / 2 < exitSpace) { exitSpace = o.t - o.ty.L / 2; v.exitO = o; } // free room past the node
         if ((filt && o === v.filtO) || (o.hold && o.why2 === v) || (v.stuck > 20 && o.stuck > 10 && !o.qP) || (ot && ot.includes(o))) continue;
         interact(leader, ty, sp, sab, ot, d - L2 - o.ty.L / 2, o.v, o);
@@ -1108,7 +1116,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const i = indexed ? drivers.ids[k] : k;
       const dx = PX[i] - v.x, dz = PZ[i] - v.z;
       if (dx > 30 || dx < -30 || dz > 30 || dz < -30) continue;
-      const o = vs[i]; if (o === v || (o.fly && o.fly.y > 2.6)) continue;
+      const o = vs[i]; if (o === v || (o.fly && o.fly.y > 2.6) || leaving && o.street) continue;
       const al = dx * fx + dz * fz; if (al <= 0 || al > reach + L2 + o.ty.L / 2) continue;
       const lt = dx * rx + dz * rz;
       if (Math.abs(lt) > o.ty.halfDiagonal + ty.W / 2 + .15) continue;
@@ -1585,6 +1593,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   function cull(cx, cz) {
     for (let i = vs.length - 1; i >= 0; i--) {
       const v = vs[i], dx = v.x - cx, dz = v.z - cz, d2 = dx * dx + dz * dz;
+      if (v.vendorId === undefined && !Number.isFinite(d2 + v.h) && Number.isFinite(cx + cz)) { removeAt(i); continue; }   // it lost its place: gone rather than broken for good
       if(v.street) {
         // Continue an open route through its terminal intersection if it
         // ends in view. Retire the car once it turns out of sight.
@@ -1817,10 +1826,15 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     streetFocus(focus,car,synced && env.streetPeers?.(),cx,cz,synced);
     if(paired!==focus.paired)nextReaction=0;
     sellers.update(focus.x,focus.z,now,synced?null:vs,baseY);
+    // Held still by a player (holdStreet), here or on another phone: gone round like a parked car.
+    if(synced)for(const v of vs)if(v.street)v.held=v.aside=v.heldUntil>now || now-v.heldSeen<300;
     if(synced)for(const v of vs)if(!v.street && v.vendorId===undefined){
       const own=!v.fly && !v.grinder && !v.dwell && !v.sigHold && !v.driverOut;
-      v.aside=own && v.stuck>4;
-      v.ignored=own && v.stuck>15;   // no way round it either: through it rather than a street that never moves again
+      // One that drives on past the end of its shared route is on this phone alone, and
+      // often turns across a queue: it and the shared traffic would wait for each other.
+      const tail=own && v.exitTail;
+      v.aside=own && v.stuck>(tail ? 1 : 4);
+      v.ignored=own && v.stuck>15 || tail && (v.ignored || v.stuck>2.5);   // no way round it either: through it rather than a street that never moves again
     }
     avoidance.refresh(synced, synced && env.streetPeers?.(), synced && vs);
     let reserved=0, tails=0, vendorsInRange=0;
@@ -2078,7 +2092,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const sn = Math.sin(pc.th), cs = Math.cos(pc.th), F = pc.foot || FOOT, FA = F.a, NA = FA.length, PR = F.r, I_YAW = F.iy;
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i], ty = v.ty, dx = v.x - pc.x, dz = v.z - pc.z, reach = ty.L / 2 + F.reach;
-      if (v.fly || dx * dx + dz * dz > reach * reach) continue;
+      if (v.fly || !(dx * dx + dz * dz <= reach * reach) || !Number.isFinite(v.h)) continue;   // (one without a valid place never touches the player)
       let touched = false;
       const vsn = Math.sin(v.h), vcs = Math.cos(v.h);
       for (let sg = 0; sg < NA; sg++) {
@@ -2192,8 +2206,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (hyp2(x - camera.position.x, z - camera.position.z) < R_SPAWN_MIN || (hidden ? !hidden(x, z) : inView(x, groundY(x, z) + 1, z, ty.L * 0.6 + 3))) continue;
       let clear = true; for (const o of vs) if (hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 4) { clear = false; break; }
       if (!clear) continue;
-      const v = { id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
-        lat: 0, latT: 0, drv: 0.9 + Math.random() * 0.15, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null };
+      const v = vehicleRecord({ id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
+        lat: 0, latT: 0, drv: 0.9 + Math.random() * 0.15, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null });
       extendRoute(v);
       if (v.route.length < 2 && e.len < 40) continue;
       vs.push(v); counts[name] = (counts[name] || 0) + 1;
@@ -2207,8 +2221,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const dc = hyp2(x - camera.position.x, z - camera.position.z);
     if (dc < R_SPAWN_MIN || hyp2(x - car.x, z - car.z) < 18 || (dc < R_FAR && inView(x, groundY(x, z) + 1, z, ty.L * 0.6 + 3))) return null;
     for (const o of vs) if (Math.abs(o.x - x) < 14 && Math.abs(o.z - z) < 14 && hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 4) return null;
-    const v = { id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
-      lat: 0, latT: 0, drv: 0.9 + Math.random() * 0.15, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null };
+    const v = vehicleRecord({ id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
+      lat: 0, latT: 0, drv: 0.9 + Math.random() * 0.15, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null });
     if (init) init(v);
     extendRoute(v); vs.push(v); counts[name] = (counts[name] || 0) + 1;
     return v;
@@ -2283,6 +2297,22 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         return true;
       }
       v.x=x;v.z=z;v.v=0;v.stranded=true;v.repaired=true;v.wreckUntil=streetNow()+ttl;
+      return true;
+    },
+    // A job stops a vehicle of the shared traffic: every player sees it stand there, for ms or until it
+    // is let go. False if this one cannot be stopped here: try another. If this player leaves, or goes further than 160 m, it drives on by itself.
+    holdStreet(id,ms) {
+      const v=lanes.active.get(id);
+      if(!sharing||!v?.inLane||v.dead||v.fly||v.down||v.stranded||v.grinder||v.driverOut||v.held||!(ms>0))return false;
+      // Whoever follows needs the room to pull out round it: not with somebody right behind.
+      for(const o of lanes.active.values())if(o!==v && o.inLane && o.route[0]?.a===v.route[0].a && o.route[0].b===v.route[0].b && o.t<v.t && v.t-o.t<16)return false;
+      v.holdMine=true;v.heldUntil=streetNow()+Math.min(ms,180000);
+      return true;
+    },
+    releaseStreet(id) {
+      const v=lanes.active.get(id);
+      if(!v?.holdMine)return false;
+      v.holdMine=false;v.heldUntil=0;
       return true;
     },
     applyStreetTiming(id,lagMs,pace) {

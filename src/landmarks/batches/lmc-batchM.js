@@ -84,7 +84,7 @@ function buildChurch(c) {
   if (c.nave) {
     const [hw, xm, z1, rise] = c.nave, top = c.naveTop || c.EAVE;
     if (c.naveCol) bx(c.key + 'Nave', F, xm - hw, xm + hw, c.EAVE, top, -1.5, z1, { uvo: [0, -(y0 + c.EAVE) / (top - c.EAVE)] });
-    gable('tile', c.key + 'Body', at(xm, 0, (-1.5 + z1) / 2), hw * 2, -1.5 - z1, top, rise, { ov: 0.3, c: '#b8744f', wc: c.wallCol });
+    gable('tile', c.key + 'Body', at(xm, 0, (-1.5 + z1) / 2), hw * 2, -1.5 - z1, top, rise, { ov: 0.3, c: '#e4cabc', wc: c.wallCol });
   }
   extrude(c.key + 'Front', c.shape(c.FW, c.FH), 1.3, { M: at(xc, 0, -1.35), uv: 'keep', uvk: [1 / c.FW, 1 / c.FH], uvo: [0.5, 0], cs: 8, noao: true });
   c.extras({ F, at, y0, xc, E });
