@@ -56,7 +56,7 @@ import { dropCells } from './cell-ranges.js';
 import { FREEZE, prepareBuildingFade } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
 import { treeDetail, canopyFade } from './tree-detail.js';
 import { onPellegrino } from '../landmarks/lmc-out-pins-centro.js';
-import { shoreScrub, treeCleared, TREE_CLEAR, weedCleared, WEED_CLEAR, inAny, benchModelled } from './tree-clear.js';
+import { SHORE_SCRUB, shoreScrub, treeCleared, TREE_CLEAR, weedCleared, WEED_CLEAR, inAny, benchModelled } from './tree-clear.js';
 import { FIB as PALETTI } from './foro-paletti.js';   // the painted bollards of the Foro Italico cycle path
 import { propBlocked } from '../roads/bridges.js';   // cuttings, embankments and decks: nothing of the street stands in them
 import { airClear } from './air-clear.js';   // (the Boccadifalco runway, taxiways and apron: no lot scrub or weeds on them)
@@ -4636,14 +4636,15 @@ function* generate(S, BUD) {
       // ...and all over them, the weeds (photos of the lots of the ZEN, Brancaccio and Bonagia: dry grass and mallow everywhere, stands of canes, bramble, a prickly pear, last year's
       // wild fennel): 2D sprites (SPRITES), thicker where the clumps are, on a 3.4 m grid of fixed hashes so a lot always grows the same weeds
       let sn = 0; const scap = 14000 * DEN, ST = 3.4;
-      for (let gx = Math.ceil(S.x0 / ST); !centralTile && gx * ST < S.x1 && sn < scap; gx++) {
+      const scrubTile = SHORE_SCRUB.some(c => c[0] > S.x0 && c[0] < S.x1 && c[1] > S.z0 && c[1] < S.z1);
+      for (let gx = Math.ceil(S.x0 / ST); (!centralTile || scrubTile) && gx * ST < S.x1 && sn < scap; gx++) {
         if (BUD.over()) yield;
         for (let gz = Math.ceil(S.z0 / ST); gz * ST < S.z1 && sn < scap; gz++) {
           const h1 = hash3(gx * 0.91, gz * 1.27, 15.5);
           if (h1 > 0.64) continue;   // (the test below can never pass above 0.34 + 0.5 * 0.6, and never fails at or under 0.34: the noise is only asked in between, a third of the cells)
           if (h1 > 0.34 && h1 > 0.34 + 0.5 * Math.max(0, vn(gx * ST, gz * ST) - 0.4)) continue;   // about two cells in five: the cap below is a guard, never the limit (a cap reached would leave the far side of the tile bare)
           const h2 = hash3(gx * 1.57, gz * 0.39, 16.6), h3 = hash3(gx * 0.43, gz * 0.77, 17.7), x = (gx + h2 - 0.5) * ST, z = (gz + h3 - 0.5) * ST;
-          if (!S.inBounds(x, z) || apron(x, z) || oldCity(x, z) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || occHit(x, z, 0.4) || wallWithin(x, z, 1.7)) continue;   // (not within 1.7 m of a house: a lot plant is up to 3 m wide and half of it stood in the wall, and where the house's floor is below the lie of the land it hung in the air; the foot of the walls has its own small weeds below)
+          if (!S.inBounds(x, z) || apron(x, z) || (oldCity(x, z) && !shoreScrub(x, z)) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || occHit(x, z, 0.4) || wallWithin(x, z, 1.7)) continue;   // (not within 1.7 m of a house: a lot plant is up to 3 m wide and half of it stood in the wall, and where the house's floor is below the lie of the land it hung in the air; the foot of the walls has its own small weeds below)
           const yd = yardAtHere(x, z), grn = yd ? yd.green : 0;
           if (yd && yd.hard > 0.45) continue;
           const u = hash3(gx, gz, 18.8), canes = grn < 0.4 && vn(gx * ST * 1.6 + 400, gz * ST * 1.6 - 170) > 0.74 && u < 0.6;   // canes come in stands (a 30 m noise), not one by one
