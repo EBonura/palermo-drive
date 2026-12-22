@@ -72,9 +72,6 @@ const CSS = `
 @keyframes pd-secret-in { 0% { opacity: 0; transform: scale(.6) skewX(-5deg); } 100% { opacity: 1; transform: scale(1) skewX(-5deg); } }
 @keyframes pd-secret-out { to { opacity: 0; transform: translateY(-18px) scale(.96) skewX(-5deg); } }
 @keyframes pd-secret-spark { 0% { opacity: 1; transform: translate(0, 0) scale(.4) skewX(5deg); } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1.5) skewX(5deg); } }
-.pd-sec .pd-colh b { color: #ffcf4a; }
-.pd-sec.lock { opacity: .7; } .pd-sec.lock .pd-colh span { letter-spacing: .4em; }
-.pd-sech { margin-top: 6px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.18); }
 `;
 
 export function createAchievements({ game, car, groundY }) {

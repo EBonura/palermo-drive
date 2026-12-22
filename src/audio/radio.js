@@ -142,7 +142,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const T = {   // [italiano, english]
   now: ['In onda', 'Now playing'],
   off: ['Radio spenta', 'Radio off'],
-  idle: ['Tocca per ascoltare', 'Tap to listen'],
+  idle: ['Tocca ppì sèntiri', 'Tap to listen'],
   offSub: ['Accendila col tasto', 'Switch on with the button'],
   tape: ['Cassetta', 'Tape'],
 };

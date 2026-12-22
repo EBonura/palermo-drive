@@ -24,6 +24,7 @@ import { vp } from '../core/viewport.js';
 import { T } from '../core/lang.js';
 import { answerUp, pickAnswer } from './answer.js';
 import { padFamily } from './pad-icons.js';
+import { padText } from './pad-text.js';
 
 const root = document.documentElement;
 const KEYNAME = { Enter: 'Enter', Escape: 'Escape', Backspace: 'Backspace', Tab: 'Tab', Space: ' ', Equal: '=', Minus: '-', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', ShiftLeft: 'Shift' };
@@ -239,6 +240,11 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
     const A = edge('a', b(0)), B = edge('b', b(1)), X = edge('x', b(2)), Y = edge('y', b(3)), LB = edge('lb', b(4)), RB = edge('rb', b(5)), SEL = edge('sel', b(8)), START = edge('start', b(9)), R3 = edge('r3', b(11)), LT = edge('lt', b(6)), RT = edge('rt', b(7));   // LT, RT: read every frame, so a trigger held from the road is not a fresh press in the menu
     const dUp = edge('du', b(12)), dDown = edge('dd', b(13)), dLeft = edge('dl', b(14)), dRight = edge('dr', b(15));
 
+    if (padText.on()) {   // a name being written (src/ui/pad-text.js): the pad turns letters and nothing else hears it
+      for (const d in dir) repeat('t' + d, dir[d], t, () => padText.key(d));
+      if (A) padText.key('ok'); else if (B) padText.key('back');
+      return;
+    }
     if (game.interior?.active) {
       releaseAll();
       car.footStick = curve(ax) || Number(b(15)) - Number(b(14));
@@ -359,7 +365,7 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
         items[0].focus({ preventScroll: true }); for (const d in dir) repeat('n' + d, dir[d], t, () => {}); return;
       }
       for (const d of ['up', 'down', 'left', 'right']) repeat('n' + d, dir[d], t, () => { walk(items, d); });
-      if (A) { const a = document.activeElement; if (items.includes(a)) { if (a.tagName === 'INPUT') a.focus(); else a.click(); } }
+      if (A) { const a = document.activeElement; if (items.includes(a)) { if (a.tagName === 'INPUT') padText.start(a); else a.click(); } }
       if (B || START) tap('Escape');
       return;
     }
@@ -381,7 +387,8 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
     for (const d in K) repeat('m' + d, dir[d], t, () => tap(K[d]));
     if (A) {   // on a vehicle in the Garage, A is the green button under the list (Personalizza, buy), as the focus has already chosen the vehicle
       const go = (document.activeElement?.dataset?.gx || '').startsWith('base:') && document.querySelector('[data-name=garage].on .gx-go, [data-name=garage].on .gx-need');   // (the "Servono altri" box answers with a no)
-      if (go) go.click(); else tap('Enter');
+      const box = document.activeElement?.matches?.('input[type=text]:not([readonly])') && document.activeElement;
+      if (go) go.click(); else if (box) padText.start(box); else tap('Enter');
     }
     if (B) tap('Escape'); if (START) tap('KeyP');
     if (X) { const sn = document.querySelector('[data-name=garage].on [data-gx=statnext]'); if (sn) sn.click(); else tap('KeyE'); }   // in the Garage, X explains the next stat
@@ -393,7 +400,7 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
   function hubStep(d) {
     const tabs = [...document.querySelectorAll('.pd-hubbar.on [data-hub]')].filter(e => e.offsetParent !== null);
     if (tabs.length < 2) return;
-    const at = tabs.findIndex(e => e.getAttribute('aria-selected') === 'true'), n = tabs[Math.max(0, Math.min(tabs.length - 1, (at < 0 ? 0 : at) + d))];
+    const at = tabs.findIndex(e => e.getAttribute('aria-selected') === 'true'), n = tabs[(Math.max(0, at) + d + tabs.length) % tabs.length];   // past the last tab comes the first, as with LT and RT
     if (n && n !== tabs[at]) n.click();
   }
   // LT and RT turn the tabs of a screen (the Garage band's, the driver's sections; the tabs of Options), as on a console

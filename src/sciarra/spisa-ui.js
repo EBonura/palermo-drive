@@ -10,6 +10,7 @@ export const foodCss = `
 .sf-effects{position:absolute;bottom:calc(100% + 6px);left:0;right:0;display:flex;flex-wrap:wrap-reverse;gap:3px;pointer-events:none}
 .sf-effects span{color:#8ff4ce;background:#140c14f2;padding:3px 7px;border-left:3px solid;font:700 clamp(12px,calc(14 * var(--u)),20px)/1.15 var(--pd-cond)}
 .sf-effects .bad{color:#ff9cb4}
+html.pd-gp .sf-root .sf-bag{white-space:nowrap;max-width:none}
 .sf-root .sf-bag small{display:block;color:var(--am);font-size:12px}
 html.touch .sf-bag .pd-nokey{display:none}
 .sf-root .sf-bag:disabled{opacity:.72}
@@ -140,7 +141,7 @@ export function pantry(root,s,bag,ready,use,closeInfo) {
         if (index!==cursor) return select(index);
         if (danger && !b.dataset.warned) {
           b.dataset.warned='1';
-          modal.querySelector('footer').textContent=T('Premi arrè pi vìviri e pèrdiri','Press again to drink and lose');
+          modal.querySelector('footer').textContent=T('Premi arrè ppì vìviri e pèrdiri','Press again to drink and lose');
           return;
         }
         close(); use(id);
