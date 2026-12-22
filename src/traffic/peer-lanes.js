@@ -115,9 +115,15 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside,visibl
         v.x===v.laneX-v.laneDz*v.swerve && v.z===v.laneZ+v.laneDx*v.swerve;
       if(!stopped)pose(G,p,sample,scratch);
       const at=stopped?v:scratch;
+      if(owner(at.x,at.z)!==source)continue;
       // Both of us can have the same trip at different points of its road, each next
-      // to its own player. Ours stays until it drives into the other's part.
-      if(owner(at.x,at.z)!==source || (v && !v.dead && v.inLane && !owner(v.x,v.z)))continue;
+      // to its own player. Ours stays until it drives into the other's part, or until
+      // nobody here is looking at it: at once if it is the one behind, so that the two
+      // of us do not swap places, and otherwise after giving the other time to do so.
+      if(v && !v.dead && v.inLane && !owner(v.x,v.z)){
+        v.splitAt=now-v.splitSeen<500 ? v.splitAt : now;v.splitSeen=now;
+        if(!visible || visible(v) || (v.sampleTime+laps>=sample && now-v.splitAt<2500))continue;
+      }
       if(!stopped){
         if(!v || v.dead){
           if(slot)away.delete(r.id);

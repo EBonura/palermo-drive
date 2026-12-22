@@ -174,6 +174,23 @@ test('each vehicle follows the publisher nearest to it, and ours stay ours',()=>
   assert.equal(get(c).sampleTime,13034);
 });
 
+test('the same trip beside two players: the copy nobody looks at gives way',()=>{
+  const far=(b,frame,x)=>{b.peerLane.sources=[{p:{x:get(b).x,z:-195},self:true,frame:null},{p:{x,z:-195},frame:structuredClone(frame)}];};
+  const split=(mine,theirs,seen)=>{
+    const a=road(),b=road(seen);step(a,theirs);get(a).v=0;step(b,mine);
+    let t=mine;for(;t<mine+4000;t+=100){
+      if((t-mine)%700===0)far(b,snapshot(a,t+100),get(a).x);
+      step(b,t+100);
+      if(get(b).sampleTime===theirs)return t+100-mine;
+    }
+    return null;
+  };
+  assert.ok(split(7000,13000)<=200,'behind and unseen: at once');
+  const late=split(13000,7000);
+  assert.ok(late>2400 && late<3300,'ahead and unseen: later '+late);
+  assert.equal(split(13000,7000,true),null,'in view: never');
+});
+
 test('a vehicle in view drives to the shared position instead of jumping',()=>{
   const a=road(),b=road(true);
   step(a,7000);
