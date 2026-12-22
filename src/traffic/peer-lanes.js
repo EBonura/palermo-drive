@@ -110,7 +110,10 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside,visibl
         if(metres<90 && !distant && (inView || now-v.joinedAt<25000))v.joinedAt??=now;
         else v.joinedAt=undefined;
         if(v.joinedAt!==undefined){
-          const pace=ahead>0 ? r.rate*.35 : Math.max(1.3,r.rate*1.4), step=dt*1000*pace, met=Math.abs(ahead)<=Math.abs(step-dt*1000*r.rate);
+          // Theirs has stopped and ours rolled on before the word came: waiting there for theirs to set off again left the two metres
+          // apart for as long as the light or the queue lasted. It backs up, no faster than a driver would.
+          const back=ahead>0 && r.rate<.1 && v.freeSpeed>0 ? -Math.max(.6,Math.min(2.5,metres*.5))/v.freeSpeed : 0;
+          const pace=back || (ahead>0 ? r.rate*.35 : Math.max(1.3,r.rate*1.4)), step=dt*1000*pace, met=Math.abs(ahead)<=Math.abs(step-dt*1000*r.rate);
           let q=v.path, next=v.sampleTime+step, own=v.departureMs;
           for(let i=0;next>=q.end && q.next && i<4;i++){
             if(q.next.start<q.end){next+=q.next.start-q.end;own+=lap;}
@@ -144,7 +147,7 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside,visibl
           v=spawn(r.id,p.kind,scratch.e);v.streetId=r.id;active.set(r.id,v);
         }
       }
-      const speed=stopped?0:scratch.v*rate;
+      const speed=stopped?0:Math.max(0,scratch.v*rate);
       v.departureMs=departed;
       if(!stopped){
         // Sideways it moves as fast as a driver steers, not once per packet.

@@ -206,6 +206,21 @@ test('a vehicle in view drives to the shared position instead of jumping',()=>{
   }
   assert.ok(Math.abs(last-get(a).sampleTime)<120);
 });
+test('one in view that rolled on past where theirs stopped backs up to it, slowly',()=>{
+  const a=road(),b=road(true);
+  step(a,7000);step(b,7700);
+  get(a).v=0;get(a).parkingHold={since:departure+7000,speed:0};
+  let last=get(b).sampleTime,ticks=0;
+  for(let t=7733;t<12000;t+=100/3){
+    if(ticks++%15===0){const f=snapshot(a,7000);f.at=departure+t;for(const r of f.rows)r.rate=0;publish(b,f);}
+    step(b,t);
+    const now=get(b).sampleTime;
+    assert.ok(last-now<2.6*1000/get(b).freeSpeed/30+1,'no jump');
+    assert.ok(get(b).v>=0);
+    last=now;
+  }
+  assert.ok(Math.abs(last-7000)<130,String(last));
+});
 test('one a long way down the road is put right at once, even in view',()=>{
   for(const [near,jumps] of [[606,false],[300,true]]){
     const a=road(),b=road(true);
