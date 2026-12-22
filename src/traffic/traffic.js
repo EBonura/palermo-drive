@@ -122,7 +122,7 @@ for (const { id, dimensions: [W, hy, L], traffic } of FAMILIES) TYPES[id] = { ..
 TYPES.monopattino.mono = true;
 // Marco's eleven two-wheelers (assets/vehicles/two-wheelers.json, built by src/vehicles/two-wheel-builder.js): three scooters, three motorbikes, three bicycles and two
 // electric scooters. Each drives as the two-wheeler of the traffic it is closest to: the scooters as the vespa, the motorbikes a little quicker, the bicycles at a
-// cyclist's pace, the electric scooters as the monopattino (pavement and all). The rider is the crowd's sprite, as on the vespa: rdY is the height its feet stand at
+// cyclist's pace, the electric scooters as the monopattino (pavement and all). The rider is the crowd's sprite, as on the vespa: rdY is the height its feet rest at
 // (the footboard, the pegs, the pedals, the deck), rdZ how far ahead of the middle. The frame takes the instance colour: the model's own colour most often.
 const TWO_WHEEL = Object.values(TWO_WHEEL_MODELS).filter(m => m.traffic);
 const TW_KIND = {
@@ -136,7 +136,7 @@ for (const m of TWO_WHEEL) {
   const [W, , L] = m.dimensions, A = m.riderAnchors, feet = [A.leftFoot, A.rightFoot], mono = m.category === 'e-scooter';
   TYPES[m.id] = { ...TW_KIND[m.category](), model: m.id, L, W, mass: m.traffic.mass, hy: 1.95, tw: m.category, cols: [[m.frameColor, 5], ...TW_COLS[m.category]],
     circ: mono ? [[0.3, 0.4], [-0.2, 0.4]] : [[L * 0.27, 0.42], [-L * 0.22, 0.42]],
-    rdY: A.deck ? A.deck[1] : Math.min(feet[0][1], feet[1][1]), rdZ: mono ? 0.04 : Math.max(-0.1, Math.min(0.12, (feet[0][2] + feet[1][2]) / 2)) };
+    rdY: A.deck ? A.deck[1] : Math.min(feet[0][1], feet[1][1]) + (m.category === 'scooter' ? 0.04 : 0.06), rdZ: mono ? 0.04 : m.category === 'scooter' ? -0.12 : m.category === 'bicycle' ? -0.16 : -0.2 };
 }
 const twW = (cat, k) => TWO_WHEEL.filter(m => m.category === cat).map(m => [m.id, m.traffic.spawnWeight * k]);   // the json's own weights, scaled per kind
 for (const t of Object.values(TYPES)) {
@@ -741,8 +741,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   }
   // The person on a monopattino is a sprite of the crowd (src/streetlife/pedestrians.js spawnRider), standing on the deck with its feet at the deck's height, placed each frame where writeInstances puts the scooter
   // (the same look-ahead of the step, the kerb lift, a bridge deck, the height of a flight) and facing the way it points; it goes with the scooter, flying included, and is gone when the scooter is.
-  // The driver of a vespa is a sprite of the crowd too, in the same pose, standing on the floorboard (its top is 0.40 above the ground) with the fists at the handlebar (1.0 up, 0.48 ahead of the middle).
-  const RIDER_DECK = 0.19, RIDER_BACK = -0.04, VESPA_DECK = 0.40, VESPA_BACK = -0.06;
+  // The driver of a vespa is a sprite of the crowd too, in the same pose, seated: far enough back for the soles to rest on the floor behind the leg shield (0.33 above the ground) and the fists to close on the grips (1.0 up, 0.45 ahead of the middle).
+  const RIDER_DECK = 0.19, RIDER_BACK = -0.04, VESPA_DECK = 0.36, VESPA_BACK = 0.18;
   function placeRider(v, o) {
     o.standingRide = v.ty.model === 'monopattino';
     const ty = v.ty, mono = ty.model === 'monopattino', c = Math.cos(v.h), s = Math.sin(v.h), ahead = (v.fly || v.street ? 0 : v.v * acc) + (ty.rdZ !== undefined ? ty.rdZ : -(mono ? RIDER_BACK : VESPA_BACK)), px = v.x + s * ahead, pz = v.z + c * ahead;
