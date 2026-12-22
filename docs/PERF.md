@@ -1310,3 +1310,23 @@ With the scene frozen, median main-scene render time barely moved. Via Libertà 
 [Paint and boat checks](../tools/bench/paint-views.mjs) compared 36 camera angles with and without clipping. The main path skipped 94,769 triangles across all views, including 48,891 from boats. There were no additional draws or pixel changes. [Waterfront checks](../tools/bench/boat-views.mjs) covered another 32 angles against full fleets. Rerun the paint test with the additional argument `'&draw=off'` to exercise the ordinary Three.js path.
 
 </details>
+
+## What each area costs (22 Dec 2026)
+
+`tools/perf/areas.mjs` counts what buildings, streets, coast, trees, props, vehicles and people add to a frame, at seven places that never change. Counts do not depend on how busy the machine is. Build the version before and the version after, then:
+
+```
+tools/release/withbrowser.sh node tools/perf/areas.mjs --a <dist before> --b <dist after>
+```
+
+It ends with an error when a view gains more than 10% in draws or triangles; `--names 1` lists what an area is made of. The same build against itself (qc and foro) moved the totals by under 1%, with people, traffic and parked cars moving most. The baseline, staging d3c8aab2 against the live 0.5.519:
+
+| place | draws | against live | triangles | against live |
+|---|---|---|---|---|
+| qc | 324 | +4 | 328k | +7.8k |
+| politeama | 355 | +1 | 249k | -6.6k |
+| ballaro | 296 | +5 | 243k | +5.9k |
+| foro | 583 | +10 | 805k | +38.3k |
+| cala | 487 | +25 | 469k | +24.9k |
+| mondello | 461 | +20 | 619k | +46.7k |
+| regione | 399 | +28 | 547k | +47.2k |
