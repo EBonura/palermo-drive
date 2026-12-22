@@ -135,13 +135,16 @@ test('leaving, or a lost connection, revokes the snapshots',()=>{
   assert.equal(lane.sources.length,0);
 });
 
-test('a vehicle that brakes where the others expect it to run on is told early, no more than twice a second',()=>{
+test('a vehicle that brakes where the others expect it to run on is told at once, but never a third time within a second',()=>{
   const {pilot,traffic}=client(300,[peer(500,{x:here.x+150,lastRx:t+9000})]);
   const v=traffic.streetVehicles.get(1);
   pilot.due(t);pilot.sent(pilot.wrap(pose,t,true),t);
   const step=(ms,clock)=>{traffic.junction.tick=(at+ms)*.03;v.sampleTime=car.sampleTime+clock;};
-  const rate=v.v/v.freeSpeed;
-  step(600,600*rate);assert.equal(pilot.due(t+600),false,'where they put it');
-  step(400,0);assert.equal(pilot.due(t+400),false,'too soon');
-  step(600,600*rate-1500/v.freeSpeed);assert.equal(pilot.due(t+600),true,'a metre and a half short');
+  const rate=v.v/v.freeSpeed, short=1500/v.freeSpeed;
+  step(300,300*rate);assert.equal(pilot.due(t+300),false,'where they put it');
+  step(100,100*rate-short);assert.equal(pilot.due(t+100),false,'too soon');
+  step(300,300*rate-short);assert.equal(pilot.due(t+300),true,'a metre and a half short');
+  pilot.sent(pilot.wrap(pose,t+300,true),t+300);
+  step(600,-short);assert.equal(pilot.due(t+600),false,'a third within the second');
+  assert.equal(pilot.due(t+1010),true);
 });
