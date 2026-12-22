@@ -3,7 +3,7 @@
 // one filtered texture read. No animation mixers or bones survive per NPC.
 import {
   AnimationClip, Bone, BufferGeometry, CanvasTexture, DataUtils, DoubleSide,
-  Euler, Float32BufferAttribute, Group, MeshBasicMaterial, NearestFilter,
+  Euler, Float32BufferAttribute, Group, Matrix4, MeshBasicMaterial, NearestFilter,
   Quaternion, QuaternionKeyframeTrack, SRGBColorSpace, Skeleton, SkinnedMesh,
   Uint16BufferAttribute, Vector3, VectorKeyframeTrack
 } from 'three';
@@ -232,6 +232,45 @@ function bakeFar(corners,base,spec,count,{hatStart,legSides}) {
   if (emit) farIndices.push(...emit);
 }
 
+// The position of every point in the current pose, as mesh.getVertexPosition
+// gives it and to the same bit (same products in the same order). That works
+// out each bone's matrix again for every point and every weight, and with
+// some hundred poses a look this was most of the crowd's preparation.
+const boneMatrix = new Matrix4();
+function skinner(mesh, indices) {
+  const {position,skinIndex,skinWeight} = mesh.geometry.attributes, {bones,boneInverses} = mesh.skeleton;
+  const n = indices.length, rest = new Float64Array(n*4), joints = new Uint16Array(n*4), weights = new Float64Array(n*4);
+  const b = mesh.bindMatrix.elements, M = new Float64Array(bones.length*16);
+  for (let i=0;i<n;i++) {
+    const at = indices[i], x = position.getX(at), y = position.getY(at), z = position.getZ(at);
+    for (let k=0;k<4;k++) {
+      rest[i*4+k] = b[k]*x+b[k+4]*y+b[k+8]*z+b[k+12]*1;
+      joints[i*4+k] = skinIndex.getComponent(at,k);
+      weights[i*4+k] = skinWeight.getComponent(at,k);
+    }
+  }
+  return (out, start) => {
+    for (let k=0;k<bones.length;k++) M.set(boneMatrix.multiplyMatrices(bones[k].matrixWorld,boneInverses[k]).elements,k*16);
+    const e = mesh.bindMatrixInverse.elements;
+    for (let i=0;i<n;i++) {
+      const q = i*4, x = rest[q], y = rest[q+1], z = rest[q+2], w = rest[q+3];
+      let X = 0, Y = 0, Z = 0;
+      for (let k=0;k<4;k++) {
+        const weight = weights[q+k];
+        if (weight===0) continue;
+        const m = joints[q+k]*16;
+        X += (M[m]*x+M[m+4]*y+M[m+8]*z+M[m+12]*w)*weight;
+        Y += (M[m+1]*x+M[m+5]*y+M[m+9]*z+M[m+13]*w)*weight;
+        Z += (M[m+2]*x+M[m+6]*y+M[m+10]*z+M[m+14]*w)*weight;
+      }
+      const d = 1/(e[3]*X+e[7]*Y+e[11]*Z+e[15]), p = start+q;
+      out[p] = half((e[0]*X+e[4]*Y+e[8]*Z+e[12])*d);
+      out[p+1] = half((e[1]*X+e[5]*Y+e[9]*Z+e[13])*d);
+      out[p+2] = half((e[2]*X+e[6]*Y+e[10]*Z+e[14])*d);
+    }
+  };
+}
+
 function bakeMesh(mesh, corners, positions, index, spec) {
   clips ??= motions(T);
   const tracks = {};
@@ -271,7 +310,7 @@ function bakeMesh(mesh, corners, positions, index, spec) {
   if (indices.length+(guide?8:0)>POINTS || position.count+(guide?36:0)>CORNERS) throw Error('Crowd geometry budget exceeded');
   if (guide) guideCorners(corners,(index*ROW_WIDTH+position.count)*4,indices.length,x,y,COLS,ROWS,half);
   bakeFar(corners,index*ROW_WIDTH*4,spec,position.count,mesh.userData);
-  const point = new Vector3();
+  const point = new Vector3(), skin = skinner(mesh,indices);
   let row = index*STRIDE;
   for (const [name,n] of Object.entries(cycles)) {
     const prop=handProps[index];
@@ -290,13 +329,7 @@ function bakeMesh(mesh, corners, positions, index, spec) {
       if (grip) grip[frame].set(-.081,-.251,.065).applyMatrix4(mesh.skeleton.bones[4].matrixWorld);
       point.set(-.081,-.251,.065).applyMatrix4(mesh.skeleton.bones[4].matrixWorld).toArray(hands,palm);
       point.set(.081,-.251,.065).applyMatrix4(mesh.skeleton.bones[9].matrixWorld).toArray(hands,palm+3);
-      for (let i=0;i<indices.length;i++) {
-        mesh.getVertexPosition(indices[i],point);
-        const p = start+i*4;
-        positions[p] = half(point.x);
-        positions[p+1] = half(point.y);
-        positions[p+2] = half(point.z);
-      }
+      skin(positions,start);
     }
   }
   // Retain only the unique rest points and their joint weights. Each look
