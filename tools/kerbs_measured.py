@@ -18,6 +18,10 @@ The table. Each entry is one stretch of street:
          (stone paving in it is kept)
   square {"n", "p": [x, z, ...], "square": 1}         a paved square: inside the polygon everything but the measured carriageways,
          the walls and the green beds becomes one stone surface (no raised slabs, no leftover asphalt)
+  "isl" [[x, z, ...], ...]                             on any entry or alone: islands and medians in the carriageway, raised pavement
+  "bed" [[x, z, ...], ...]                             the same, planted: they go to the green layer with a kerb round them
+  "asph" [[x, z, ...], ...]                            plain tarmac: a car park's mouth, the gap between two measured stretches
+Lawns, medians and land cover polygons of the map that lie in a measured carriageway are dropped: the photo shows tarmac there.
 The asphalt of the streets that meet a measured one is kept where it joins it, and the joins get round corners of FILLET m.
 A patched tile carries streets.km = 1 and is left alone on a second run.
 """
@@ -49,7 +53,7 @@ def shapes(entries, walls, stone):
     """(asphalt, area the table decides) of the measured streets."""
     asph, area = [], []
     for e in entries:
-        if e.get("square"):
+        if e.get("square") or not ("kl" in e or "p" in e):
             continue
         if "kl" in e:
             kl, kr = pts(e["kl"]), pts(e["kr"])
@@ -84,7 +88,13 @@ def patch(src, i, j, entries):
     L = {n: U([layer(t.get("streets"), n, R) for t in near]) for n in LAYERS}
     A_m, area = shapes(entries, walls, L["paving"])
     sq = D(U([Polygon(pts(e["p"])).buffer(0) for e in entries if e.get("square")]), walls)
-    if I(U([area, sq]), tile).area < 0.5:
+    isl = D(U([Polygon(pts(q)).buffer(0) for e in entries for q in e.get("isl", [])]), walls)
+    bed = D(U([Polygon(pts(q)).buffer(0) for e in entries for q in e.get("bed", [])]), walls)
+    ground = U([isl, bed])
+    lot = D(U([Polygon(pts(q)).buffer(0) for e in entries for q in e.get("asph", [])]), walls)
+    A_m, area = D(U([A_m, lot]), ground), U([area, lot])
+    G2, M2 = U([D(L["green"], A_m, isl), bed]), D(L["median"], A_m, ground)
+    if I(U([area, sq, ground]), tile).area < 0.5:
         return None, None
     A = L["asphalt"]
     # side streets: the old asphalt that touches the area from outside keeps its run into it, up to the measured carriageway
@@ -98,15 +108,16 @@ def patch(src, i, j, entries):
     closed = A2.buffer(FILLET, quad_segs=6).buffer(-FILLET, quad_segs=6)
     A2 = U([A2, I(D(closed, A2), area, D(area.buffer(0), walls))])
     A2 = poly_only(shapely.make_valid(I(A2, R)))
-    P2 = D(L["paving"], A_m, *joins)
-    raised = D(area, A2, P2, L["green"], L["median"], walls)
-    Rz2 = U([D(L["raised"], area, A2), raised])
-    V2 = D(L["verge"], area, A2)
+    A2 = D(A2, ground)
+    P2 = D(L["paving"], A_m, ground, *joins)
+    raised = D(area, A2, P2, G2, M2, walls)
+    Rz2 = U([D(L["raised"], area, A2, bed), D(raised, bed), isl])
+    V2 = D(L["verge"], area, A2, ground)
     if not sq.is_empty:   # a square: everything that is not a measured carriageway, a wall or a green bed is one stone surface
         sq = D(sq, A_m, L["green"], L["water"])
         A2, Rz2, V2 = D(A2, sq), D(Rz2, sq), D(V2, sq)
         P2 = U([P2, sq])
-    out = {"asphalt": A2, "raised": Rz2, "paving": P2, "verge": V2}
+    out = {"asphalt": A2, "raised": Rz2, "paving": P2, "verge": V2, "green": G2, "median": M2}
     for k in out:
         out[k] = poly_only(shapely.make_valid(I(out[k], R).simplify(SIMPLIFY)))
     out["raised"] = poly_only(D(out["raised"], out["asphalt"]))
@@ -119,7 +130,7 @@ def patch(src, i, j, entries):
     out["verge"] = poly_only(D(out["verge"], out["asphalt"], out["raised"]))
 
     curbs = []
-    touch = U([out["raised"], L["green"], L["median"]]).buffer(0.3)
+    touch = U([out["raised"], out["green"], out["median"]]).buffer(0.3)
     for p in polys_of(shapely.orient_polygons(out["asphalt"])):
         for rg in [p.exterior] + list(p.interiors):
             seg = I(LineString(rg.coords), touch, tile)
@@ -132,6 +143,8 @@ def patch(src, i, j, entries):
         if cells or n in st:
             st[n] = cells
     st["curbs"] = curbs
+    if t0.get("areas") and not A_m.is_empty:   # a lawn of the map that is mostly carriageway on the photo
+        t0["areas"] = [a for a in t0["areas"] if a["k"] != "green" or len(a["p"]) < 6 or I(Polygon(pts(a["p"])).buffer(0), A_m).area < 0.5 * Polygon(pts(a["p"])).area]
     st["km"] = 1
     return t0, {"area_m2": round(I(area, tile).area, 1), "asphalt_m2": round(I(A_m, tile).area, 1)}
 
