@@ -193,7 +193,7 @@ const VAN = { ...car('forward-van', 1.82, 1.92, 4.45, 2.5, 1.6, 0.32, 0.21, 1.02
 const cabOf = (o, zWT, front = false, z1 = o.wheelbase / 2 - 0.3) => ({ front, z1, z0: -o.L / 2 + 0.12, halfWidth: o.W / 2 - 0.12, yFoot: o.beltlineHeight - 0.06,
   eye: [o.W * 0.18, Math.min(o.H - 0.18, o.beltlineHeight + 0.02 + (o.H - 0.08 - o.beltlineHeight) * 0.64), zWT - 0.35] });
 PANDA.cab = cabOf(PANDA, 0.45); PUNTO.cab = cabOf(PUNTO, 0.37); SMART.cab = cabOf(SMART, 0.33, true); SEDAN.cab = cabOf(SEDAN, 0.29);
-VAN.cab = cabOf(VAN, 1.695, true, 1.9);   // the forward-control van: the driver over the front wheels, the load behind
+VAN.cab = cabOf(VAN, 1.22, true, 1.55);   // the driver behind the short bonnet (src/vehicles/street-body.js), the load behind
 // The cabins are built only for the traffic's own pools (src/traffic/traffic.js), not for the races, the parked cars or a car the player has taken: withCabins(build).
 let CABINS = false;
 // The hand-built ones get their cabin the same way, before their first face (so their glass becomes panes): the driver alone, as on the taxi between fares.
