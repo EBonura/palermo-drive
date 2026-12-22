@@ -539,6 +539,12 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       }
       for(const v of active.values()){
         if(!v.inLane||v.fly||v.driverOut||v.grinder||v.stranded)continue;
+        if(v.held){
+          v.parkingGap=0;v.desiredOffset=(v.swerve||0)-(v.base||0);
+          if(v.parkingHold?.awaitingGap)v.parkingHold.awaitingGap=false;
+          standoff.note(v,null,false,now);
+          continue;
+        }
         const e=v.route[0], half=v.ty.L*.5;
         let gap=Infinity,sw=0,queue=Infinity,holder=null,crossing=false;
         if(e.sg && signalLight(e.sg.site,e.sg.g,now/1000)!==0)
@@ -1818,6 +1824,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     streetFocus(focus,car,synced && env.streetPeers?.(),cx,cz,synced);
     if(paired!==focus.paired)nextReaction=0;
     sellers.update(focus.x,focus.z,now,synced?null:vs,baseY);
+    // Held still by a player (holdStreet), here or on another phone: gone round like a parked car.
+    if(synced)for(const v of vs)if(v.street)v.held=v.aside=v.heldUntil>now || now-v.heldSeen<300;
     if(synced)for(const v of vs)if(!v.street && v.vendorId===undefined){
       const own=!v.fly && !v.grinder && !v.dwell && !v.sigHold && !v.driverOut;
       // One that drives on past the end of its shared route is on this phone alone, and
@@ -2287,6 +2295,22 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         return true;
       }
       v.x=x;v.z=z;v.v=0;v.stranded=true;v.repaired=true;v.wreckUntil=streetNow()+ttl;
+      return true;
+    },
+    // A job stops a vehicle of the shared traffic: every player sees it stand there, for ms or until it
+    // is let go. False if this one cannot be stopped here: try another. If this player leaves, or goes further than 160 m, it drives on by itself.
+    holdStreet(id,ms) {
+      const v=lanes.active.get(id);
+      if(!sharing||!v?.inLane||v.dead||v.fly||v.down||v.stranded||v.grinder||v.driverOut||v.held||!(ms>0))return false;
+      // Whoever follows needs the room to pull out round it: not with somebody right behind.
+      for(const o of lanes.active.values())if(o!==v && o.inLane && o.route[0]?.a===v.route[0].a && o.route[0].b===v.route[0].b && o.t<v.t && v.t-o.t<16)return false;
+      v.holdMine=true;v.heldUntil=streetNow()+Math.min(ms,180000);
+      return true;
+    },
+    releaseStreet(id) {
+      const v=lanes.active.get(id);
+      if(!v?.holdMine)return false;
+      v.holdMine=false;v.heldUntil=0;
       return true;
     },
     applyStreetTiming(id,lagMs,pace) {
