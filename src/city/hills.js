@@ -2,6 +2,7 @@
 // walls into ramps; the 25 m TINITALY heights of every 500 m tile with relief are in one small file, and this builds a finer far mesh from them: 2 km chunks (4 x 4
 // tiles), 25 m cells within HI_R of the camera, 50 m beyond, one draw call a chunk. The coarse far cells of a tile are left out (world.js reads `fine`) while a fine mesh
 // stands on them, and so are the tiles that stream in as real terrain (`hidden`). Heights only: the manifest and the tiles are not touched, and ground() stays the coarse grid.
+import { take } from './early.js';
 import * as THREE from 'three';
 import { compactUnit16 } from '../render/compact.js';
 import { tileRuns, publishTerrain } from '../render/tile-runs.js';
@@ -26,7 +27,7 @@ export function createHills({ root, url, mat, farM, colour, free, coverageChange
 
   function load() {
     if (loading) return loading;
-    return loading = fetch(url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then(ab => {
+    return loading = take(url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then(ab => {
       const dv = new DataView(ab);
       if (dv.getUint32(0, false) !== 0x50484c31) throw new Error('hills.bin: bad magic');
       const n = dv.getUint16(4, true), body = 6 + 4 * n, d = new Int16Array(ab.slice(body, body + n * N * N * 2));
