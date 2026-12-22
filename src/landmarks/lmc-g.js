@@ -6,8 +6,7 @@ import { streamed } from './parts.js';
 import * as THREE from 'three';
 import {
   PI, bx, gridMesh, begin, end, endSteps, pauseModel, defMat, part, box, cyl, lathe, sphere, cone, panel, extrude, archBay, prism, shell,
-  mul, tr, rotY, frame, pairsOf, groundRange, groundY, initShared, ensureTrunk, paintAshlar, paintFacade, noiseDots, streaks, RNG, palm, rail, balus, archShape,
-} from './lmc-kit.js';
+  mul, tr, rotY, frame, pairsOf, groundRange, groundY, initShared, ensureTrunk, paintAshlar, paintFacade, noiseDots, streaks, RNG, palm, rail, balus, archShape, wood } from './lmc-kit.js';
 import { furniture } from './lmc-kit.js';
 import { lampPost, tubeGeo } from './lmc-mondello.js';
 
@@ -166,30 +165,10 @@ function* ficus(cx, cz, S, seed, oldFig = false) {
       }
     }
   }
-  // the crown: a dense dome of many small clumps, dark underneath, lighter on top, with leaf cards to break the outline
-  const clump = (x, y, z, rad, ky, k) => {
-    const h = (y - gy) / V, top = h > 17.5, c = top ? (r() < 0.5 ? '#fffff0' : '#f0ffd0') : h > 14 && r() < 0.5 ? '#e4f2d0' : '#b6c8ae';
-    const leaf = oldFig ? (top?'#c6efd9':h>14?'#a7d6c1':'#769a96') : c;
-    blob('g_leaf', x, y, z, rad, { ky, seed: seed + k, jit: oldFig ? .53 : .42, ry: r() * 6, c:leaf, smooth: true });
-  };
-  yield* pauseModel();
-  limbs.forEach((L, i) => { const p = at(L.a, L.d1, L.y1 + 1.3 * V); clump(p[0], p[1], p[2], rr(4.6, 5.8) * S, 0.72, i); });
-  const lay = (n, rad, y0, y1, r0, r1, ky, k0) => { for (let i = 0; i < n; i++) { const a = (i + rr(0, 0.8)) * 2 * PI / n, d = rad * S * rr(0.75, 1.05); clump(cx + Math.cos(a) * d, gy + rr(y0, y1) * V, cz + Math.sin(a) * d, rr(r0, r1) * S, ky, k0 + i * 7); } };
-  lay(9, 16.5, 10, 13, 5.4, 6.8, 0.7, 100);
-  yield* pauseModel();
-  lay(8, 12, 14, 17, 5.8, 7.2, 0.74, 200);
-  yield* pauseModel();
-  lay(5, 7.5, 18.5, 20.5, 5.6, 7.0, 0.76, 300);
-  yield* pauseModel();
-  lay(3, 2.8, 22, 23.4, 5.0, 6.0, 0.76, 400);
-  yield* pauseModel();
-  lay(3, 5, 12, 14, 5.6, 6.6, 0.55, 500);
-  const nCard = Math.round(36 * S + 10);
-  for (let i = 0; i < nCard; i++) {
-    if ((i & 3) === 0) yield* pauseModel();
-    const a = r() * 2 * PI, h = rr(9, 22), d = (h < 15 ? rr(17.5, 20.5) : rr(11, 15) * Math.min(1.1, (25 - h) / 8.5)) * S, w = rr(2.8, 4.2) * S;
-    panel('g_card', w, w * 0.75, { p: [cx + Math.cos(a) * d, gy + h * V, cz + Math.sin(a) * d], ry: PI / 2 - a + rr(-0.5, 0.5), rx: rr(-0.35, 0.15), c: h > 17 ? '#ffffee' : '#dcecc4', noao: true });
-  }
+  // the crown: the tile's own ficus trees (their leaves, levels of detail and shadow), one over the trunk and, on a big fig, a ring of them standing where its root pillars have become trunks
+  wood(10, cx, gy, cz, r() * 6.28, 0.8 + S * 0.62);
+  const ring = S > 1 ? 6 : S > 0.7 ? 4 : 0;
+  for (let i = 0; i < ring; i++) { const a = (i + rr(-0.15, 0.15)) * 2 * PI / ring + 0.4, p = at(a, rr(9.5, 11.5) * S, 0); wood(10, p[0], groundY(p[0], p[2]), p[2], r() * 6.28, rr(0.85, 1.05) * (0.45 + S * 0.5)); }
 }
 const figWalls = (cx, cz, S) => ringWalls(cx, cz, 4.6 * S, 8);   // the trunk with its roots
 

@@ -2716,7 +2716,7 @@ function* generate(S, BUD) {
 
   // The woods of the forest tiles (src/city/world.js buildTrees decides where they stand): the same species models, the same three levels as every other tree. Not collidable, no random numbers taken.
   if (S.woods) {
-    const MODEL = ['aleppo', 'pine', 'holm', 'holm_b', 'palm_fan_c', 'palm_fan_a', 'palm_fan_b', 'palm_date_b', 'cypress', 'cypress_b'], W = S.woods;
+    const MODEL = ['aleppo', 'pine', 'holm', 'holm_b', 'palm_fan_c', 'palm_fan_a', 'palm_fan_b', 'palm_date_b', 'cypress', 'cypress_b', 'ficus'], W = S.woods;
     for (let i = 0; i < W.length; i += 9) {
       let model = MODEL[W[i]]; const x = W[i + 1], z = W[i + 3];
       if (inChannel?.(x,z) || noPlants?.(x,z) || onCrossing?.(x,z)) continue;

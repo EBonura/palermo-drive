@@ -90,7 +90,7 @@ function build(C) {
   const nave = C.nave ? fitNave(loc, C.nave[0], C.nave[1]) : null;
   if (nave) {
     bx(K + 'W', F, -nave.hw, nave.hw, C.EAVE, C.NT, -nave.len, -1.6, { uvo: [0, -(y0 + C.EAVE) / C.EAVE] });
-    gable('tile', K + 'W', at(0, 0, -(nave.len + 1.6) / 2), nave.hw * 2, nave.len - 1.6, C.NT, C.RISE, { ov: 0.35, c: '#b0704c', wc: C.wall.base });
+    gable('tile', K + 'W', at(0, 0, -(nave.len + 1.6) / 2), nave.hw * 2, nave.len - 1.6, C.NT, C.RISE, { ov: 0.35, c: '#dfc8ba', wc: C.wall.base });
     solids.push([[[-nave.hw, -nave.len], [nave.hw, -nave.len], [nave.hw, -1.6], [-nave.hw, -1.6]].flatMap(q => toW(q[0], q[1])), null, y0 + C.NT + C.RISE]);
   }
   extrude(K + 'F', C.shape(), 1.3, { M: at(0, 0, -1.35), uv: 'keep', uvk: [1 / C.FW, 1 / C.FH], uvo: [0.5, 0], cs: 8, noao: true });

@@ -86,7 +86,7 @@ function buildSantAgata() {
   prism('bpSABody', body, Math.min(gr.lo, y0) - 1.5, y0 + LOW, { uvo: [0, -y0 / LOW] });
   prism('flat', body, y0 + LOW, y0 + LOW + 0.12, { c: '#a39a8c' });
   bx('bpSANave', F, NX0, NX1, LOW, NE, -1.05, NZ1, { uvo: [0, -(y0 + LOW) / (NE - LOW)] });   // (from the back of the front slab: inside it the two share their side faces and flicker)
-  gable('tile', 'bpSANave', at(NXC, 0, (-0.1 + NZ1) / 2), NX1 - NX0, -0.1 - NZ1, NE, RISE, { ov: 0.3, c: '#b8744f', wc: '#e5ccaa' });
+  gable('tile', 'bpSANave', at(NXC, 0, (-0.1 + NZ1) / 2), NX1 - NX0, -0.1 - NZ1, NE, RISE, { ov: 0.3, c: '#e4cabc', wc: '#e5ccaa' });
   const hw = FW / 2, s = new THREE.Shape();
   s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(hw, LOW); s.lineTo(NX1, LOW); s.lineTo(NX1, NE); s.lineTo(NXC, FH); s.lineTo(NX0, NE); s.lineTo(NX0, LOW); s.lineTo(-hw, LOW); s.lineTo(-hw, 0);
   extrude('bpSAFront', s, 1.0, { M: at(0, 0, -1.05), uv: 'keep', uvk: [1 / FW, 1 / FH], uvo: [0.5, 0], cs: 8, noao: true });
@@ -98,7 +98,7 @@ function buildSantAgata() {
   const TW = 2.6, TZ0 = -4.6, TZ1 = TZ0 - TW, TB = NE + 0.9, TT = FH + 3.4;
   bx('bpSANave', F, NXC - TW / 2, NXC + TW / 2, TB, TT, TZ1, TZ0, { uvo: [0, 0] });
   for (const zz of [TZ0 + 0.03, TZ1 - 0.03]) for (const k of [-1, 0, 1]) { bx('dark', F, NXC + k * 0.78 - 0.26, NXC + k * 0.78 + 0.26, TT - 2.0, TT - 0.5, zz, zz, { c: '#1c1815', noao: true }); }
-  gable('tile', 'bpSANave', at(NXC, 0, (TZ0 + TZ1) / 2), TW + 0.4, TW + 0.2, TT, 0.9, { ov: 0.1, c: '#b8744f', wc: '#e5ccaa' });
+  gable('tile', 'bpSANave', at(NXC, 0, (TZ0 + TZ1) / 2), TW + 0.4, TW + 0.2, TT, 0.9, { ov: 0.1, c: '#e8d2c4', wc: '#e5ccaa' });
   bx('flat', F, NXC - 0.04, NXC + 0.04, TT + 0.9, TT + 1.7, (TZ0 + TZ1) / 2 - 0.04, (TZ0 + TZ1) / 2 + 0.04, { c: '#3e3a36', noao: true });
   const o = end("Chiesa di Sant'Agata la Pedata");
   const ring = (x0, x1, z0, z1) => [W(x0, z0), W(x1, z0), W(x1, z1), W(x0, z1)].flat();

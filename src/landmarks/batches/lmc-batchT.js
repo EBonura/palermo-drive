@@ -220,7 +220,7 @@ function vrBlock(B, runs, T, F, statues) {
   const P = pairsOf(B.p), rg = groundRange(P), y0 = (groundY(...P[T[0]]) + groundY(...P[T[1]])) / 2;
   skirt(P, rg.lo - 1.5, y0, '#8e8e88');
   for (const [ids, front] of runs) vrRun(P, ids, y0, front);
-  prism('tile', inset(P, 0.8), y0 + 24.3, y0 + 24.55, { c: '#d9a184', noao: true });
+  prism('tile', inset(P, 0.8), y0 + 24.3, y0 + 24.55, { c: '#dfc8ba', noao: true });
   vrTurret(P, ...T, y0); vrFountain(P, ...F, y0);
   // the attic panel of the concave front, between two statues
   const [i, j] = statues, a = P[i], b = P[j], n = outN(a, b, P), M = edgeFrame(a, b, y0, n), hw = Math.min(2.4, dist(a, b) / 2);
@@ -322,7 +322,7 @@ function buildFinanze() {
   // the hip roof over the four ranges: up from the eaves to a ridge, down towards the courts
   // (the north west range is narrow where the small court comes close to its front)
   const rings = [[insetE(P, [0.25, 0.25, 0.25, 0.25]), FIH], [insetE(P, [2.8, 6.0, 6.5, 6.5]), FIH + 2.4], [insetE(P, [5.1, 10.4, 11.0, 11.0]), FIH + 0.15]];
-  for (let k = 0; k < 2; k++) for (let e = 0; e < 4; e++) { const [A, ha] = rings[k], [B, hb] = rings[k + 1], f = (e + 1) % 4, v = (q, hh) => [q[0], y0 + hh, q[1]]; tris('tile', [[v(A[e], ha), v(A[f], ha), v(B[f], hb)], [v(A[e], ha), v(B[f], hb), v(B[e], hb)]], '#dca98a'); }
+  for (let k = 0; k < 2; k++) for (let e = 0; e < 4; e++) { const [A, ha] = rings[k], [B, hb] = rings[k + 1], f = (e + 1) % 4, v = (q, hh) => [q[0], y0 + hh, q[1]]; tris('tile', [[v(A[e], ha), v(A[f], ha), v(B[f], hb)], [v(A[e], ha), v(B[f], hb), v(B[e], hb)]], '#e6d0c0'); }
   skirt(P, rg.lo - 1.5, y0);
   const o = end('Palazzo delle Finanze');
   o.userData.solids = [[FI.p, FI.h, y0 + FIH]];

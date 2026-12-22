@@ -132,7 +132,7 @@ const SANTO_SPIRITO = church({
     bx('bissN', F, -5.5, 5.5, SS_A, SS_N, -1.6, -33, { uvo: [0, -(y0 + SS_A) / 1.8] });
     for (const sg of [-1, 1]) {   // the aisle roofs, a lean-to each side
       const run = 3.3, rise = SS_N - SS_A, len = Math.hypot(run, rise) + 0.3, ang = Math.atan2(rise, run);
-      box('tile', len, 0.22, 31.6, { M: at(0, 0, -17.3), p: [sg * (8.8 - run / 2), SS_A + rise / 2 - 0.05, 0], rz: -sg * ang, c: '#cf8f6b', noao: true, uv: 'world' });
+      box('tile', len, 0.22, 31.6, { M: at(0, 0, -17.3), p: [sg * (8.8 - run / 2), SS_A + rise / 2 - 0.05, 0], rz: -sg * ang, c: '#e8d2c4', noao: true, uv: 'world' });
     }
     bx('flat', F, -0.07, 0.07, SS_T + 0.1, SS_T + 1.4, -0.9, -0.75, { c: '#3e3a36', noao: true }); bx('flat', F, -0.45, 0.45, SS_T + 0.8, SS_T + 0.92, -0.9, -0.75, { c: '#3e3a36', noao: true });
     bx('flat', F, -2.1, 2.1, -0.2, 0.15, -0.05, 0.9, { c: '#cdb283' });
@@ -223,7 +223,7 @@ function scWall(g, w, h) {
 }
 const SAN_CARLO = church({
   name: 'Chiesa di San Carlo Borromeo', id: SC.id, p: SC.p, O: SC.O, N: SC.N, x: 490, z: 146, r: 32, FW: 20.8, FH: SC_FH, EAVE: SC_E,
-  roof: { rw: 20.2, z0: -1.6, z1: -30, rise: 3.2, c: '#b8704c', wc: '#c9b48c' },
+  roof: { rw: 20.2, z0: -1.6, z1: -30, rise: 3.2, c: '#e4cabc', wc: '#c9b48c' },
   wall: { key: 'biScW', w: 128, h: 256, tw: 5.2, paint: scWall },
   front: {
     key: 'biScF', w: 384, h: 273, paint: scFront,
@@ -280,7 +280,7 @@ function slWall(g, w, h) {
 }
 const SANTA_LUCIA = church({
   name: 'Chiesa di Santa Lucia al Monte', id: SL.id, p: SL.p, O: SL.O, N: SL.N, x: -422, z: -905, r: 40, FW: 14.4, FH: SL_FH, EAVE: SL_E,
-  roof: { rw: 14.0, z0: -1.6, z1: -32, rise: 3.0, c: '#b8704c', wc: '#c9ad7c' },
+  roof: { rw: 14.0, z0: -1.6, z1: -32, rise: 3.0, c: '#e4cabc', wc: '#c9ad7c' },
   wall: { key: 'biSlW', w: 128, h: 256, tw: 4.5, paint: slWall },
   front: {
     key: 'biSlF', w: 320, h: 384, paint: slFront,
