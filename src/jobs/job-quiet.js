@@ -3,8 +3,8 @@
 //   OFFERED only at night and only when the lapa is in, or within NEAR_R metres of, an area of danger level 4 or 5 (dangerAt of src/city/danger.js, the baked grid of the ISTAT outlines:
 //   Brancaccio and the ZEN are 5, Roccella, Ciaculli, Zisa and Borgo Nuovo are 4). The place is a road point 400 to 900 m from the lapa, snapped from a cell of such an area.
 //   THE NOISE METER (0 to 1, drawn as the HUD bar) fills with what makes noise and drains slowly when the lapa is quiet:
-//     speed over QUIET_V (30 km/h)  RATE_V per second for each QUIET_V of speed above it    the horn ('pd-horn', every 0.25 s while held)  HORN each
-//     the nitro (car.nosOn) NITRO per second                                                  people and cars hit ('pd-chaos', any kind)  HIT each
+//     speed over QUIET_V (40 km/h)  RATE_V per second for each QUIET_V of speed above it    the horn ('pd-horn', every 0.25 s while held)  HORN each
+//     the nitro (car.nosOn) NITRO per second                                                  people, cars and walls hit ('pd-chaos')  HIT each
 //     scraping a wall (car.scrape, src/player/vehicle-sphere.js, in m/s of wall contact) SCRAPE per second over SCRAPE_V        quiet: DRAIN per second
 //   FULL METER: failed, and the quarter wakes up: the job sends the neighbourhood score of src/city/danger.js over its hunt limit with a big 'pd-chaos' of kind 'wall' (nothing pays for
 //   that kind in src/progress/hit-pay.js), once the event is over; the HUD of the quarter then runs the hunt and the picciotti come as for any damage done there. That is the public way
@@ -19,8 +19,8 @@ import { esc } from '../core/esc.js';
 
 const NEAR_R = 900, GRID = 100;                     // metres: how far an area of level 4 or 5 may be for the call, and the step of the search for a place in one
 const MIN_D = 400, MAX_D = 900;                     // metres: how far the place is from the lapa
-const QUIET_V = 30 / 3.6;                           // m/s, 30 km/h: any faster is noise
-const RATE_V = 0.14, HORN = 0.12, NITRO = 0.6, HIT = 0.5, SCRAPE = 0.2, SCRAPE_V = 2.5, DRAIN = 0.035;   // the meter, per second or per event
+const QUIET_V = 40 / 3.6;                           // m/s, 40 km/h: any faster is noise
+const RATE_V = 0.14, HORN = 0.12, NITRO = 0.6, HIT = 0.35, SCRAPE = 0.2, SCRAPE_V = 2.5, DRAIN = 0.07;   // the meter, per second or per event
 const HOLD = 0.8, PAY_BASE = 25, PAY_PER_M = 15, LIMIT_BASE = 40, LIMIT_PER_M = 0.2, LEASH_R = 450;
 const CARD_T = 4.2, FAIL_T = 3.4, WAKE_AMT = 4;     // seconds of the result cards; the size of the 'pd-chaos' that wakes the quarter (past the hunt limit even in level 4)
 const GOLD = '#f5d27a';
@@ -33,7 +33,7 @@ export default function setup(X) {
   const hudO = { label: '', title: '', sub: '', time: '', low: false, frac: 0, target: { x: 0, z: 0 } };
 
   addEventListener('pd-horn', () => { if (e && e.phase === 'run') e.m += HORN; });
-  addEventListener('pd-chaos', () => { if (e && e.phase === 'run') e.m += HIT; });
+  addEventListener('pd-chaos', ev => { const k = ev.detail?.kind; if (e && e.phase === 'run' && k !== 'market' && k !== 'sidewalk') e.m += HIT; });   // those two say only that people are near, four times a second (src/police/police.js): they filled the meter at once at a legal speed
 
   // the place: a road point 400 to 900 m away whose own cell is of level 4 or 5. The cells are looked at on a coarse grid round the lapa, in a random order, and the first that gives a good
   // road point wins. Two road sources: the traffic graph (the roads of the tiles at full detail, which is where the lapa is; the outer quarters like Brancaccio have no other) and X.snapRoad
@@ -110,7 +110,7 @@ export default function setup(X) {
       e = { ...j, phase: 'run', t: 0, m: 0, still: 0, shownN: -1, shownT: -1, shownD: -1, ok: false, hold: 0, why: '' };
       X.setPhase('run');
       X.destBeacon.set(j.x, j.z); X.destBeacon.show(true); X.guide.to(j.x, j.z); hudO.target.x = j.x; hudO.target.z = j.z;
-      hud.toast(T('Araciu araciu', 'Nice and slow'), T('Sutta i trenta all’ura, nianti clacson', 'Under 30 km/h, no horn'));
+      hud.toast(T('Araciu araciu', 'Nice and slow'), T('Sutta i quaranta all’ura, nianti clacson', 'Under 40 km/h, no horn'));
     },
     update(dt) {
       if (!e) return;

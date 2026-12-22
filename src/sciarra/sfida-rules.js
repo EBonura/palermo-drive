@@ -41,15 +41,15 @@ export const MOVES = {
   timpesta: { it: 'Timpesta ri timpulati', en: 'Storm of slaps', style: 'manu', cost: 4, dmg: 13.5, hits: 3, target: 'all', spread: true, kind: 'slap' },   // the owner's full name for it, 6 Dec 2026
   scuppuluni: { it: 'Scuppuluni', en: 'Head flick', style: 'manu', cost: 0, dmg: 3.5, refill: 0.45, target: 'one', kind: 'slap' },   // a quick flick on the back of the head: 45% of a breath comes back
   taliata: { it: 'Malataliata', en: 'The stare', style: 'testa', cost: 1, dmg: 3, push: 7, target: 'one', kind: 'stare', line: ['Talìami bonu.', 'Look at me. Closely.'] },   // his next hit is 4 softer
-  abbanniata: { it: 'Abbanniata', en: 'Market cry', style: 'vuci', cost: 2, dmg: 4.5, target: 'all', kind: 'shout', line: ['Frischi frischi, tutti ppì vuavutri!', 'Fresh, fresh, all for you lot!'] },
+  abbanniata: { it: 'Abbanniata', en: 'Market cry', style: 'vuci', cost: 2, dmg: 8, target: 'all', kind: 'shout', line: ['Frischi frischi, tutti ppì vuavutri!', 'Fresh, fresh, all for you lot!'] },
   sfuttuta: { it: 'Pigghiata pû culu', en: 'Mockery', style: 'vuci', cost: 2, dmg: 12.5, target: 'one', kind: 'shout', line: ['Talìa a chistu, pari un babbaluci!', 'Look at him, slow as a snail!'] },
   clacsonata: { it: 'Clacsonata', en: 'Horn blast', style: 'vuci', cost: 2, dmg: 6, need: 'ride', target: 'all', kind: 'horn' },   // your ride's horn, from the design doc: only with it parked by the ring
   rifiatu: { it: 'Reddibull', en: 'Reddibull', style: 'cori', cost: 2, heal: 12, gain: 0, target: 'self', kind: 'breath' },
-  quasiatta: { it: 'Quasiatta', en: 'Sock throw', style: 'testa', cost: 2, dmg: 4, push: 2, target: 'all', kind: 'throw', line: ['Mi liavu a scaippa e ti tiru a quasiatta!', 'Off comes my shoe, here comes my sock!'] },   // the owner's, 8 Dec 2026: the stink reaches every foe standing (4 each, was 6 on one: an all-foes move does less per foe) and leaves their next hit softer
+  quasiatta: { it: 'Quasiatta', en: 'Sock throw', style: 'testa', cost: 2, dmg: 7, push: 2, target: 'all', kind: 'throw', line: ['Mi liavu a scaippa e ti tiru a quasiatta!', 'Off comes my shoe, here comes my sock!'] },   // the owner's, 8 Dec 2026: the stink reaches every foe standing (4 each, was 6 on one: an all-foes move does less per foe) and leaves their next hit softer
   unghiu: { it: 'Unghiu rû piari', en: 'Toenail kick', style: 'manu', cost: 3, dmg: 26.5, target: 'one', kind: 'kick', line: ['Taggha faccia cu l’unghiu rû piari!', 'I’ll slice your face with my toenail!'] },   // the owner's, 9 Dec 2026: a barefoot high kick across the face. Numbers are drafts
-  tubbiciantu: { it: 'Tubb’i ciantu', en: 'Tubb’i ciantu', style: 'manu', cost: 4, dmg: 10.5, push: 4, target: 'all', kind: 'tube' },
+  tubbiciantu: { it: 'Tubb’i ciantu', en: 'Tubb’i ciantu', style: 'manu', cost: 4, dmg: 18, push: 4, target: 'all', kind: 'tube' },
   pignatello: { it: 'Pignatieiddu', en: 'Hammer fist', style: 'manu', cost: 3, dmg: 21.5, push: 12, target: 'one', kind: 'bonk' },   // the owner's, 9 Dec 2026: a closed fist brought down from above onto the head; he sees stars and his next hit is softer. Numbers are drafts
-  finta: { it: 'Finta', en: 'Feint', style: 'testa', cost: 2, dmg: 4, target: 'one', kind: 'trick' },   // TEST move: shows the style circle against a Manu opponent
+  finta: { it: 'Finta', en: 'Feint', style: 'testa', cost: 2, dmg: 11, target: 'one', kind: 'trick' },   // TEST move: shows the style circle against a Manu opponent
   // the foes' own. Boccia (the owner, 7 Dec 2026): with two or more of them up, every third move of each is everyone piling in to slap you
   boccia: { it: 'Boccia', en: 'Pile-on', style: 'manu', cost: 2, dmg: 3, hits: 3, target: 'one', kind: 'slap', pile: true },
   vuciata: { it: 'Vuciata', en: 'Shout', style: 'vuci', cost: 1, dmg: 4, drain: 1, target: 'one', kind: 'shout' },
@@ -94,9 +94,9 @@ export const MAX_FOES = 4;
 export const DISTRICTS = [
   { level: 1, recommended: 1, hp: 1,    force: 0.74, clock: 3.2 },
   { level: 2, recommended: 2, hp: 1.2,  force: 1.05, clock: 2.35 },
-  { level: 3, recommended: 4, hp: 1.42, force: 1.44, clock: 1.56 },
-  { level: 4, recommended: 6, hp: 1.53, force: 1.20, clock: 2.18 },
-  { level: 5, recommended: 9, hp: 1.8, force: 1.36, clock: 1.92 },
+  { level: 3, recommended: 4, hp: 1.3,  force: 1.15, clock: 2 },
+  { level: 4, recommended: 6, hp: 1.45, force: 0.95, clock: 2.25 },
+  { level: 5, recommended: 9, hp: 1.65, force: 1, clock: 1.92 },
 ];
 function newFoe(d, type, joined) {
   const t = TYPES[type]; if (!t) throw new Error('no such opponent: ' + type);

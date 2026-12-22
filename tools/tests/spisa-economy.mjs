@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import {ROUTES} from '../../src/events/event-routes.js';
 import {fareClock} from '../../src/events/fare-clock.js';
-import {PAY_X,TIER_PRICE} from '../../src/progress/economy.js';
+import {ridePay,TIER_PRICE} from '../../src/progress/economy.js';
 import {ITEMS} from '../../src/spisa/items.js';
 import {createSpisa} from '../../src/spisa/store.js';
 
@@ -15,7 +15,7 @@ assert.ok(Number.isInteger(N) && N>0);
 const fares = Object.entries(ROUTES).filter(([k])=>/^fare:(?!nc-|pulle-)/.test(k))
   .flatMap(([,dest])=>dest.map(([,m])=>({
     // Normal fare branch of basePay in src/events/event-fares.js.
-    pay: Math.round((4+m/110)*PAY_X*2)/2,
+    pay: ridePay(m),
     seconds: fareClock(m)
   })));
 const prices=Object.values(ITEMS).map(i=>i.price);
