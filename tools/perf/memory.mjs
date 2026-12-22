@@ -61,7 +61,7 @@ function install() {
     });
     wrap('texImage3D', a => { if (a[1] !== 0) return; const t = texOf(a[0]); if (t) M.tex.set(t, { bytes: a[3] * a[4] * a[5] * (IF[a[2]] || 4), w: a[3], h: a[4], d: a[5] }); });
     wrap('generateMipmap', a => { const e = M.tex.get(texOf(a[0])); if (e && !e.mip && e.faces) { e.mip = true; e.bytes *= 4 / 3; } });
-    wrap('deleteTexture', a => M.tex.delete(a[0]));
+    wrap('deleteTexture', a => { M.tex.delete(a[0]); M.at.delete(a[0]); });
     wrap('renderbufferStorage', a => { if (M.brb) M.rb.set(M.brb, a[2] * a[3] * (IF[a[1]] || 4)); });
     wrap('renderbufferStorageMultisample', a => { if (M.brb) M.rb.set(M.brb, a[3] * a[4] * (IF[a[2]] || 4) * Math.max(1, a[1])); });
     wrap('deleteRenderbuffer', a => M.rb.delete(a[0]));
@@ -244,7 +244,7 @@ function report(A, counts) {
   { const up = new Int32Array(N).fill(-1), via = new Array(N), q = [0]; up[0] = 0;
     for (let i = 0; i < q.length; i++) { const v = q[i]; A.edgesOf(v, (t, n, w) => { if (t === 'weak' || up[w] >= 0) return; up[w] = v; via[w] = n; q.push(w); }); }
     const sum = new Map();
-    for (let v = 0; v < N; v++) { if (cat[v] !== -1 || up[v] < 0 || A.name(v) !== 'system / JSArrayBufferData') continue; const L = []; for (let w = v; w && L.length < 14; w = up[w]) L.push(`${typeof via[w] === 'number' ? '[]' : String(via[w]).slice(0, 28)}:${A.name(w).slice(0, 26).replace(/@?\d{4,}/g, '#')}`); const k = L.slice(2).reverse().join(' > '), e = sum.get(k) || [0, 0]; e[0] += A.self(v); e[1]++; sum.set(k, e); }
+    for (let v = 0; v < N; v++) { if (cat[v] !== -1 || up[v] < 0 || A.name(v) !== 'system / JSArrayBufferData') continue; const L = []; for (let w = v; w && L.length < 14; w = up[w]) L.push(`${typeof via[w] === 'number' ? '[]' : String(via[w]).slice(0, 28)}:${String(A.name(w)).slice(0, 26).replace(/@?\d{4,}/g, '#')}`); const k = L.slice(2).reverse().join(' > '), e = sum.get(k) || [0, 0]; e[0] += A.self(v); e[1]++; sum.set(k, e); }
     console.log('  typed arrays outside the categories, by path:'); for (const [k, [b, n]] of [...sum].sort((a, b) => b[1][0] - a[1][0]).slice(0, 45)) console.log(`    ${String(MB(b)).padStart(7)}  ${n} x  ${k}`); }
   // the biggest subtrees of the rest, with their dominator path
   const label = v => { let e = ''; const d = A.idom[v]; if (d >= 0) A.edgesOf(d, (t, n, w) => { if (!e && w === v) e = typeof n === 'number' ? `[${n}]` : String(n).slice(0, 40); }); return `${e ? e + ': ' : ''}${A.type(v) === 'object' || A.type(v) === 'closure' ? A.name(v).slice(0, 50) : A.type(v) + ' ' + A.name(v).slice(0, 30)}`; };

@@ -689,6 +689,8 @@ Tile JSON was not the problem (2 to 6 MB resident), so the parsed-tile LRU staye
 
 **Streaming.** Paired drives on a quiet machine, base / final: frames over 33 ms 6 / 6, 7 / 6, 6 / 7, 6 / 7, 6 / 3; over 50 ms 1 / 1, 3 / 3, 3 / 3, 2 / 2, 1 / 1; worst streamer frame 30 / 31, 23 / 24, 40 / 45, 23 / 25, 17 / 21 ms. On a machine at load 50, before textures went up one a frame, the final build had more long frames (over 33 ms 26 / 34, 34 / 41, 35 / 73).
 
+**Growth on a drive (22 Dec 2026).** `--laps 1` (3.8 km out and back, phone profile, Quattro Canti) showed array buffers going from 217 to 264 MB after collection. `stepRails` and `stepFences` (`src/city/world.js`) listed a tile's meshes once and kept the list when the tile lost its full buildings and built them again: the old meshes stayed alive with their arrays, and one far railing stayed drawn in a test with a trip of 1.5 km. The list now belongs to one build: 210 to 187 MB on the same drive.
+
 **What is still big.** GPU: facade atlas 78 (235 layers of 256 x 256 with mips), shadow maps 48, crowd atlas 15, drawing buffer at ratio 2 about 140 by estimate. Visited landmark textures stay cached, up to about 100 by adding up their sizes: bounded, not a leak. Vertex format: 48 bytes per building vertex, of which normals and colours could shrink (touches shaders, needs the image comparison). A baked compressed atlas would be the largest single saving, and would change pixels. The motorway sign atlas is a 2048 x 2048 canvas (16) that is drawn on as signs appear, so it keeps its canvas.
 
 ## The phone measures itself (`?bench`, `src/diag/bench.js`)
