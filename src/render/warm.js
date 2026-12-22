@@ -60,21 +60,37 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
     try { inShadowPass(() => compile(o)); stats.depth++; } catch (e) { /* the first draw will do it */ } finally { o.material = mat; }
   }
 
+  // Is any material of this mesh new as this kind of object? Then it is noted as seen, given its last touches (prewash), and its programs are to be asked for.
+  function isFresh(o) {
+    if (!on || !ok(o) || !o.material) return false;
+    const k = kind(o); let fresh = false;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) { let set = seen.get(m); if (!set) seen.set(m, set = new Set()); if (!set.has(k)) { set.add(k); fresh = true; } }
+    if (fresh && prewash) prewash(o);
+    return fresh;
+  }
+  const depths = o => { for (const m of Array.isArray(o.material) ? o.material : [o.material]) depth(o, m); };
   function prepareOne(o) {   // one node of what prepare walks (src/city/world.js place() calls it a slice at a time, so a tile's part is not prepared in one frame)
-    if (!on || !ok(o) || !o.material) return;
     const t0 = performance.now();
-    const k = kind(o), list = Array.isArray(o.material) ? o.material : [o.material];
-    let fresh = false;
-    for (const m of list) { let set = seen.get(m); if (!set) seen.set(m, set = new Set()); if (!set.has(k)) { set.add(k); fresh = true; } }
-    if (!fresh) return;   // every material of this mesh has been through here as this kind of object
-    if (prewash) prewash(o);
+    if (!isFresh(o)) return;   // every material of this mesh has been through here as this kind of object
     try { compile(o); stats.main++; } catch (e) { /* the first draw will do it */ }
-    for (const m of list) depth(o, m);
+    depths(o);
+    stats.ms += performance.now() - t0;
+  }
+  // Many meshes at once, in the order given. renderer.compile walks the whole scene for its lights each time it is called, so all of them go in one call: it is handed something whose walk visits these
+  // meshes and nothing else, and none of them changes parent. Always finished before it returns: what a mission adds can be drawn in that very frame.
+  function compileAll(list) {
+    if (!list.length) return;
+    const t0 = performance.now();
+    try { compile({ traverse(f) { for (const o of list) f(o); }, traverseVisible() {} }); stats.main += list.length; }
+    catch (e) { for (const o of list) try { compile(o); stats.main++; } catch (e) { /* the first draw will do it */ } }   // one of them cannot be compiled: each by itself, so the others still are
+    for (const o of list) depths(o);
     stats.ms += performance.now() - t0;
   }
   function prepare(root) {
     if (!on || !root) return;
-    root.traverse(prepareOne);
+    const list = [];
+    root.traverse(o => { if (isFresh(o)) list.push(o); });
+    compileAll(list);
   }
 
   // The programs that only a few places need, linked while the loading screen is up instead of in the middle of a drive: a phone without KHR_parallel_shader_compile stops for a third of a second at each
@@ -162,14 +178,18 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
   // behind the loading screen, so that the draw can wait for all of them (src/render/programs-ready.js).
   function ahead() {
     if (!on) return;
+    const list = [], checked = new Set();   // checked: a material's version is put right by the compile at the end, so it is asked about once
     scene.traverse(o => {
       if (!ok(o) || !o.material) return;
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (checked.has(m)) continue;
+        checked.add(m);
         const p = renderer.properties.get(m);
         if (p.currentProgram && p.__version !== m.version) seen.delete(m);
       }
-      prepareOne(o);
+      if (isFresh(o)) list.push(o);
     });
+    compileAll(list);
   }
   // after a lost context every program is gone: look at everything again
   function again() {
