@@ -3,6 +3,7 @@
     P=tools/.venv/bin/python
     $P -I tools/yard_ground.py fetch --cache DIR          download one picture per built-up tile (0.5 m per pixel, 645 pictures, 300 MB; DIR lies outside the repo)
     $P -I tools/yard_ground.py bake --cache DIR [--tiles i_j,i_j] [--png DIR]    writes `yg` into world/tiles/i_j.json (and the byte sizes in world/manifest.json)
+    $P -I tools/yard_ground.py hard                       applies HARD below to the tiles (bake does it too)
     $P -I tools/yard_ground.py copy --src OTHER_WORLD     takes `yg` from another copy of world/ (after a rebake or a merge that lost it)
 
 Source: Regione Siciliana, SITR, Ortofoto ATA 2012-2013, 25 cm regional set, CC BY 4.0: docs/sources/sitr-orthophoto-colours.md. Only the classes derived from the pictures are stored, never imagery.
@@ -21,6 +22,29 @@ T, PAD, RES = 500, 40, 0.5            # metres; the picture is north-up in UTM, 
 NPX = int((T + 2 * PAD) / RES)
 MINB = 6                              # tiles with fewer buildings are country: their land cover polygons say enough
 N = 101
+
+
+# Ground that is all tarmac and concrete on the photo and that the classifier takes for earth (pale concrete) or garden (blue solar canopies, lorries): [x, z, ...] in game metres.
+HARD = [
+    [114, -1276, 142, -1216, 245, -1000, 330, -1000, 330, -1255, 210, -1262],   # the port's car parks and quay beside Via Crispi
+]
+
+
+def harden(k, yg):
+    i, j = map(int, k.split('_'))
+    m = np.zeros((N, N), np.uint8)
+    for q in HARD:
+        p = (np.array(q, float).reshape(-1, 2) - [i * T, j * T]) / 5
+        cv2.fillPoly(m, [np.round(p).astype(np.int32)], 1)
+    return ''.join('c' if h else c for c, h in zip(yg, m.ravel())) if m.any() else yg
+
+
+def hard(a):   # same length, so the tile sizes in the manifest stay
+    for k in json.load(open(os.path.join(WORLD, 'manifest.json')))['tiles']:
+        f = os.path.join(WORLD, 'tiles', k + '.json')
+        s = open(f).read(); d = json.loads(s)
+        if d.get('yg') and harden(k, d['yg']) != d['yg']:
+            open(f, 'w').write(s.replace(d['yg'], harden(k, d['yg']))); print(k)
 
 
 def centre(i, j):
@@ -157,7 +181,7 @@ def bake(a):
             cv2.imwrite(os.path.join(a.png, k + '.jpg'), np.hstack([im, v, cv2.resize(u, (m, m), interpolation=cv2.INTER_NEAREST)]))
         if not a.dry:
             f = os.path.join(WORLD, 'tiles', k + '.json')
-            d = json.load(open(f)); d['yg'] = yg
+            d = json.load(open(f)); d['yg'] = harden(k, yg)
             open(f, 'w').write(json.dumps(d, separators=(',', ':'), ensure_ascii=False))
             man['tiles'][k]['bytes'] = os.path.getsize(f)
     if not a.dry:
@@ -180,9 +204,9 @@ def copy(a):
 
 
 ap = argparse.ArgumentParser()
-ap.add_argument('cmd', choices=['fetch', 'bake', 'copy'])
+ap.add_argument('cmd', choices=['fetch', 'bake', 'hard', 'copy'])
 for o in ('--cache', '--tiles', '--png', '--src'):
     ap.add_argument(o)
 ap.add_argument('--dry', action='store_true')
 A = ap.parse_args()
-{'fetch': fetch, 'bake': bake, 'copy': copy}[A.cmd](A)
+{'fetch': fetch, 'bake': bake, 'hard': hard, 'copy': copy}[A.cmd](A)
