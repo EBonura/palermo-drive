@@ -1,7 +1,8 @@
 // The one WebSocket to the relay, kept open while it is wanted. Nothing here knows the game or the protocol: bytes in, bytes out, and a reconnect that does not hammer.
 // A relay that is down, full or past its daily allowance all look the same from a browser (the upgrade fails and the socket closes), and every request to it comes out of one free daily allowance shared by all players,
 // so a page that cannot get in gives up politely instead of asking for ever. The first TRIES attempts come after 1 s, 2 s, 4 s ... (each wait cut at random to between half and all of its step, so a thousand pages that
-// lost the relay together do not come back together). After that the link is STOPPED: it tries again only when the player asks, once in each hour at a random moment of it, and when the browser says the network is back
+// lost the relay together do not come back together). After that the link is STOPPED: it tries again after the waits of LATE_MS (a relay that was only restarted or down for a few minutes is found
+// again soon), then only when the player asks, once in each hour at a random moment of it, and when the browser says the network is back
 // or the page is visible again after a long while (those two at most once in NUDGE_MS). A reason that lasts until midnight UTC (the daily allowance: online.js says so with daily()) stops it until then plus a random
 // few minutes, and only the player's own ask goes through. A connection that stayed up STABLE_MS starts everything again. It says nothing to the player: onFail({ code, reason, wasOpen, asked }) comes after every
 // socket that failed or was closed by the relay, once per attempt, and online.js asks the relay why (src/online/status.js).
@@ -13,6 +14,7 @@
 //   link.daily(true)  the reason lasts until 00:00 UTC (false: it does not);   link.stopped: waiting for the hour or for midnight, not for the next step of the first attempts
 const BASE_MS = 1000;                    // the wait after the first failure, doubling
 const TRIES = 6;                         // failed attempts in a row after which the link stops retrying on its own timer (1 s + 2 s + 4 s + 8 s + 16 s of waiting: about half a minute)
+const LATE_MS = [60000, 150000, 300000, 600000];   // once stopped: a try after each of these (cut at random like the first ones), before the hours begin
 const STABLE_MS = 15000;                 // a connection that stayed up this long was a real one: everything starts again from the first attempt
 const CONNECT_MS = 10000;                // a handshake that has not finished by then is given up on
 const MAX_BUFFERED = 32768;              // bytes waiting to leave: past this a frame is not sent (the next state is more use than this one)
@@ -27,6 +29,7 @@ export function createLink({ url, onOpen, onFrame, onClose, onFail = () => {}, S
   let ws = null, wanted = false, timer = null, fails = 0, openedAt = 0, state = 'idle', connectTimer = null, nextAt = 0;
   let mode = 'backoff', lastWall = 0;                   // what the wait in progress is for: 'backoff' (the next step), 'hour' (the next of the hourly attempts) or 'day' (midnight UTC)
   let stoppedAt = -1, doneSlot = -1, pick = null;   // the hours are counted from when it stopped; doneSlot is the hour that has had its attempt; pick is the random moment chosen for an hour
+  let late = 0, lateAt = NaN, spent = false;   // how many of LATE_MS are behind us, when the next one is, and whether the attempt in progress is one of them (not one the player asked for)
   let dark = 0;                           // attempts made while the browser says there is no network
   let dailyDay = -1;                      // the UTC day for which a daily reason is known
   let lastNudge = -1e12, askNext = false, nudgeNext = false, asked = false;   // askNext and nudgeNext: said while nothing was wanted, used when it is
@@ -34,10 +37,10 @@ export function createLink({ url, onOpen, onFrame, onClose, onFail = () => {}, S
   const clearTimers = () => { clearTimer(timer); clearTimer(connectTimer); timer = connectTimer = null; };
   const dailyNow = () => dailyDay === dayOf(wall());
   const slotNow = () => Math.floor((now() - stoppedAt) / HOUR_MS);
-  const reset = () => { fails = dark = 0; stoppedAt = -1; doneSlot = -1; pick = null; };
+  const reset = () => { fails = dark = late = 0; lateAt = NaN; stoppedAt = -1; doneSlot = -1; pick = null; };
   function connect() {
     timer = null; if (!wanted || ws || !url) return;
-    const byPlayer = asked; asked = false;
+    const byPlayer = asked; asked = false; spent = !byPlayer;
     if (stoppedAt >= 0) doneSlot = slotNow();   // an attempt of any kind uses up its hour
     state = 'connecting'; lastWall = wall();
     let s;
@@ -53,7 +56,8 @@ export function createLink({ url, onOpen, onFrame, onClose, onFail = () => {}, S
     ws = null; const out = offline() && stoppedAt < 0; if (!out) fails++;
     if (!wanted) { state = 'idle'; return; }
     if (out && !dailyNow()) { sleep(); return; }
-    if (fails >= TRIES && stoppedAt < 0) stoppedAt = now();
+    if (stoppedAt < 0) { if (fails >= TRIES) stoppedAt = now(); }
+    else if (spent && late < LATE_MS.length) { lateAt = NaN; if (++late === LATE_MS.length) { stoppedAt = now(); doneSlot = -1; pick = null; } }
     schedule();
   }
   function sleep() {
@@ -77,7 +81,10 @@ export function createLink({ url, onOpen, onFrame, onClose, onFail = () => {}, S
     state = 'wait'; clearTimer(timer);
     let wait;
     if (dailyNow()) { mode = 'day'; const t = wall(); wait = (dayOf(t) + 1) * DAY_MS - t + random() * SPREAD_MS; }
-    else if (stoppedAt >= 0) {
+    else if (stoppedAt >= 0 && late < LATE_MS.length) {   // kept over a pause: a game played again after the moment has passed tries at once
+      mode = 'late'; if (!(lateAt >= 0)) lateAt = now() + LATE_MS[late] * (0.5 + random() * 0.5);
+      wait = Math.max(0, lateAt - now());
+    } else if (stoppedAt >= 0) {
       mode = 'hour'; const k = Math.max(slotNow(), doneSlot + 1);   // this hour's attempt, or the next hour's if this one has had it
       if (!pick || pick.k !== k) pick = { k, r: random() };
       wait = Math.max(0, stoppedAt + (k + pick.r) * HOUR_MS - now());
@@ -121,5 +128,5 @@ export function createLink({ url, onOpen, onFrame, onClose, onFail = () => {}, S
     if (!canSend()) return false;
     try { ws.send(bytes); return true; } catch (e) { return false; }
   }
-  return { want, send, canSend, ask, retryNow, daily, lost, back, renew, get state() { return state; }, get fails() { return fails; }, get stopped() { return state === 'wait' && (mode === 'hour' || mode === 'day'); }, get waitMs() { return state === 'wait' ? Math.max(0, nextAt - now()) : 0; }, get mode() { return mode; }, get lastAt() { return lastWall; }, tries: TRIES };
+  return { want, send, canSend, ask, retryNow, daily, lost, back, renew, get state() { return state; }, get fails() { return fails; }, get stopped() { return state === 'wait' && (mode === 'late' || mode === 'hour' || mode === 'day'); }, get waitMs() { return state === 'wait' ? Math.max(0, nextAt - now()) : 0; }, get mode() { return mode; }, get lastAt() { return lastWall; }, tries: TRIES };
 }

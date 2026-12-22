@@ -670,7 +670,7 @@ export function createOnline(env) {
     if (link.state === 'wait' && link.stopped) {
       if (hadReady) hadReady = false;   // given up on coming back: it is no longer a drop
       return { tone: 'off', title: tr('Online un funziona', 'Online not working'), sub: tr(`prossimu versu i ${hhmm(Date.now() + wait)}`, `next try around ${hhmm(Date.now() + wait)}`), steps: ['ok', 'bad', 'off'], labels: L,
-        msg: tr(`${T} tentativi e nianti. Riprovu sulu na vuata ogni ura, ppì un consumari.`, `${T} tries and nothing. The game now tries once an hour, to save data.`),
+        msg: tr(`${T} tentativi e nianti. Ora riprovu cchiù arraru, ppì un consumari.`, `${T} tries and nothing. The game now tries less often, to save data.`),
         note: link.lastAt ? tr(`Ùrtimu tentativu: ${hhmm(link.lastAt)}`, `Last try: ${hhmm(link.lastAt)}`) : '', retry, hot: true };
     }
     if (hadReady) {   // we were connected a moment ago

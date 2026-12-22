@@ -28,8 +28,9 @@ const fail = i => sockets[i === undefined ? sockets.length - 1 : i].close();
   const waits = []; for (let i = 0; i < 5; i++) { fail(); waits.push(link.waitMs); advance(link.waitMs); }
   ok('the waits are 1 s, 2 s, 4 s, 8 s, 16 s, doubling', waits.join() === '1000,2000,4000,8000,16000', waits.join());
   ok('six attempts so far', sockets.length === 6, String(sockets.length));
-  fail(); ok('the sixth failure stops it: no step of the backoff, the wait is for the hour', link.stopped && link.state === 'wait' && link.waitMs > 16000, `${link.waitMs} ms`);
-  advance(20 * 60000); ok('and a long time later still no seventh attempt on the backoff', sockets.length === 6 || link.waitMs > 0);
+  fail(); ok('the sixth failure stops it: the next try is a minute away', link.stopped && link.state === 'wait' && link.waitMs > 16000, `${link.waitMs} ms`);
+  const lates = []; for (let i = 0; i < 4; i++) { lates.push(link.waitMs); advance(link.waitMs); fail(); }
+  ok('then four more, after 1, 2.5, 5 and 10 minutes, and the hours', lates.join() === '60000,150000,300000,600000' && sockets.length === 10 && link.mode === 'hour', lates.join());
   link.want(false); ok('want(false) stops it and closes what is open', link.state === 'idle' && !timers.some(t => t.live));
 }
 { // the random half: with the least random number a wait is half the step
@@ -62,7 +63,7 @@ const fail = i => sockets[i === undefined ? sockets.length - 1 : i].close();
 }
 
 // ---------- giving up, and the ways back ----------
-const stopped = (rnd = 1, o = {}) => { fresh(); const m = make(o, rnd); m.link.want(true); for (let i = 0; i < 5; i++) { fail(); advance(m.link.waitMs); } fail(); return m; };   // six failed attempts
+const stopped = (rnd = 1, o = {}) => { fresh(); const m = make(o, rnd); m.link.want(true); for (let i = 0; i < 9; i++) { fail(); advance(m.link.waitMs); } fail(); return m; };   // the six failed attempts and the four later ones
 { // the hour: one attempt in each hour, at a random moment of it
   const { link } = stopped(0), n = sockets.length;
   advance(1); ok('stopped, random 0: the first hourly attempt is right at the start of the first hour', sockets.length === n + 1 || link.waitMs >= 0, `${sockets.length - n}`);
@@ -72,6 +73,18 @@ const stopped = (rnd = 1, o = {}) => { fresh(); const m = make(o, rnd); m.link.w
   ok('stopped: the next try is within the hour', link.stopped && w >= 0 && w <= HOUR, `${Math.round(w / 1000)} s`);
   advance(w + 1); ok('it tries at that moment and no sooner', sockets.length === n + 1, String(sockets.length - n));
   fail(); const w2 = link.waitMs; ok('failing again it waits for the NEXT hour, not a backoff step: the second is in the second hour', clock - t0 + w2 > HOUR - 1 && clock - t0 + w2 <= 2 * HOUR + 1, `${Math.round((clock - t0 + w2) / MIN)} min after the stop`);
+}
+{ // a relay that is back after five minutes is found within ten of the start, with nobody asking
+  for (const [name, rnd] of [['longest', 1], ['shortest', 0]]) {
+    fresh(); auto = { code: 1006 }; const { link } = make({}, rnd); link.want(true); advance(5 * MIN); auto = null; const n = sockets.length, t = clock;
+    while (sockets.length === n && clock - t < 20 * MIN) advance(1000);
+    sockets[sockets.length - 1].open(); ok(`down for 5 minutes, ${name} waits: back by itself`, link.state === 'open' && clock - t <= 5 * MIN, `${Math.round((clock - t) / 1000)} s after it was up`);
+  }
+}
+{ // a player who asks in between does not use up one of the later tries, and a pause does not put them off
+  fresh(); const { link } = make({}, 1); link.want(true); for (let i = 0; i < 5; i++) { fail(); advance(link.waitMs); } fail();
+  advance(20000); link.ask(); fail(); ok('asking and failing: the later try is where it was', link.mode === 'late' && link.waitMs === 40000, String(link.waitMs));
+  link.want(false); advance(50000); const n = sockets.length; link.want(true); advance(1); ok('paused over its moment: tried on coming back', sockets.length === n + 1);
 }
 { // a crowd does not come back together: a thousand stopped pages, their first hourly attempts spread over the hour
   const times = []; for (let s = 1; s <= 1000; s++) { const { link } = stopped(lcg(s * 7919)); times.push(link.waitMs); }
@@ -178,7 +191,7 @@ const reachWorld = (answer, rnd = 1) => {
 { // asked after the first failure only, once, then the reason is known and the page keeps it
   fresh(); auto = { code: 1006 }; const answer = { v: { ok: false, why: 'full' } }, W = reachWorld(answer, 1);
   W.link.want(true); await advanceAsync(40 * 1000); await advanceAsync(60 * MIN);
-  ok('a full relay: six attempts, then stopped, and /status was asked once', W.link.stopped && W.w.fetches === 1 && W.reach.state === 'full', `${sockets.length} sockets by 100 minutes, ${W.w.fetches} requests, state ${W.reach.state}`);
+  ok('a full relay: the attempts, then stopped, and /status was asked once', W.link.stopped && W.w.fetches === 1 && W.reach.state === 'full', `${sockets.length} sockets by 100 minutes, ${W.w.fetches} requests, state ${W.reach.state}`);
   ok('never more than one request per attempt', W.w.fetches <= sockets.length);
   const f = W.w.fetches; W.link.ask(); await advanceAsync(1000);
   ok('the player asking asks /status once more (they want it as it is now)', W.w.fetches === f + 1);
@@ -222,15 +235,15 @@ for (const [name, answer, code, reason] of [['unknown (relay down, /status unrea
   const r = await day(answer, code, reason); cost[name] = r.attempts + r.status;
   console.log(`   ${name}: ${r.attempts} attempts + ${r.status} /status = ${r.attempts + r.status} requests in 24 h`);
 }
-ok('unknown reason: at most 6 + 24 attempts and 1 /status request in a day', cost['unknown (relay down, /status unreadable)'] <= 31 && cost['unknown (relay down, /status unreadable)'] >= 30);
-ok('full: at most 6 + 24 attempts and 1 /status request in a day', cost['full (503, /status says full)'] <= 31 && cost['full (503, /status says full)'] >= 30);
+ok('unknown reason: at most 10 + 24 attempts and 1 /status request in a day', cost['unknown (relay down, /status unreadable)'] <= 35 && cost['unknown (relay down, /status unreadable)'] >= 34);
+ok('full: at most 10 + 24 attempts and 1 /status request in a day', cost['full (503, /status says full)'] <= 35 && cost['full (503, /status says full)'] >= 34);
 ok('daily reason (quota): 4 requests at most (the first attempt and its answer, the attempt after midnight and its answer)', cost['daily: quota (/status says so)'] <= 4);
 ok('daily reason (close 1008): 2 requests at most (the first attempt, the one after midnight)', cost['daily: this address (close 1008)'] <= 2);
 { // a day of a page that is hidden and shown every 10 minutes, with the network flapping: the most the rules let through
   fresh(); auto = { code: 1006 }; const { link } = make({}, lcg(5)); link.want(true);
   for (let i = 0; i < 144; i++) { advance(10 * MIN + 1); link.retryNow(); }
   console.log(`   a page nudged every 10 minutes for a day: ${sockets.length} attempts`);
-  ok('nudged as often as allowed (every 10 minutes): 144 + 6 + 24 attempts at most', sockets.length <= 6 + 24 + 144, String(sockets.length));
+  ok('nudged as often as allowed (every 10 minutes): 144 + 10 + 24 attempts at most', sockets.length <= 10 + 24 + 144, String(sockets.length));
 }
 console.log(bad ? `FAILED: ${bad}` : 'ALL PASSED');
 process.exit(bad ? 1 : 0);

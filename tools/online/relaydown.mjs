@@ -22,7 +22,7 @@ try {
   const samples = []; for (let i = 0; i < 30; i++) { await sleep(1000); const v = await view(A); samples.push([v.link.fails, v.link.waitMs, v.link.state]); }
   const last = samples[samples.length - 1];
   ok('she waits and asks again with longer waits (backoff)', last[0] >= 3 && samples.some(s => s[1] >= 2000), JSON.stringify(samples.filter((_, i) => i % 5 === 0)));
-  ok('after 6 failed attempts she stops asking on her own: the next try is far off (the hour)', last[0] === 6 && last[1] > 60000, JSON.stringify(last));
+  ok('after 6 failed attempts she stops asking on her own: the next try is a good while off', last[0] === 6 && last[1] > 15000, JSON.stringify(last));
   let v = await view(A);
   ok('the game is still being played: no new dialog, the panel still shows', v.game === 'play' && v.dialogs === dialogs0 && v.panel, JSON.stringify({ game: v.game, dialogs: v.dialogs, panel: v.panel }));
   const moved = await A.page.evaluate(() => new Promise(res => { const g = window.game, c = g.car, x = c.x, z = c.z; g.keys.ArrowUp = g.keys.KeyW = true; setTimeout(() => { g.keys.ArrowUp = g.keys.KeyW = false; res(Math.hypot(c.x - x, c.z - z)); }, 5000); }));
