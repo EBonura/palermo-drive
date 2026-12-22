@@ -1330,3 +1330,23 @@ It ends with an error when a view gains more than 10% in draws or triangles; `--
 | cala | 487 | +25 | 469k | +24.9k |
 | mondello | 461 | +20 | 619k | +46.7k |
 | regione | 399 | +28 | 547k | +47.2k |
+
+## Pictures that leave when nothing near uses them (22 Dec 2026)
+
+Measured with `memory.mjs --phone --infra --starts 0 --no-drive --snap none --then '-2722,-9110;17,0;-2722,-9110'`, two runs of each build, 1db9f3e5 against this change:
+
+| | GPU textures before | after | canvases before | after |
+|---|---|---|---|---|
+| Quattro Canti, first arrival | 332 to 338 MB | 332 to 337 | 29.4 | 22.2 to 22.7 |
+| Mondello, after Quattro Canti | 293.8 | 266 to 268 | 32.9 | 25.6 |
+| Quattro Canti again | 331.1 | 331.1 | 32.9 | 25.6 |
+| Mondello again | 294.0 | 267.9 | 32.9 | 25.6 |
+
+- The old centre's landmark maps (`src/landmarks/landmarks.js`) go through `landmarkMapCache` like the city landmarks': the idle ones past 8 MB leave, and `wakeMaps` paints them again, sliced, before the model is shown. The material stays, so no program is linked on the way back.
+- The adverts (9.1 MB) and the supermarkets' signs (6 MB) leave 60 s after the last mesh that shows them was dropped (`lend` in `src/props/props.js`; `?lend=ms` for tools) and are painted again before the next one is made.
+- The canvases of the traffic signs, leaves, litter, courts and pub notes shrink to a pixel after upload and are painted again after a lost context.
+- Test: `tools/tests/texture-memory.mjs` (leave, return, lost context near and far, programs linked).
+- Painted over several frames, a canvas has slightly different curve edges from one painted at once. The wall of Quattro Canti already did this before the change: driving in against starting there differs in 0.4% of its values, by at most 9 of 255.
+- Left alone: the wall array, the weeds sheet (2048x768) and the suca atlas are used nearly everywhere; the minimap's canvases are the live map.
+- Tried and dropped: giving back the lamp field's canvas (4 MB) and painting later lamps on a small one. In WebKit the same lamps painted at another offset differ by up to 12 levels.
+- Pictures: `shotdiff.mjs` at its ten places, old against new and old against itself. In the three places where the new build differed most, the difference pictures show only what moves (traffic, litter, leaves, people, the pulsing rings).

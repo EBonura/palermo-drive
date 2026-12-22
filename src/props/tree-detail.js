@@ -4,6 +4,7 @@
 import { paintSprays } from './tree-accent.js';
 import { paintBark } from './tree-bark.js';
 import * as THREE from 'three';
+import { freeCanvas } from '../render/texture-engine.js';
 
 let tex = null;
 // The trees near the lens fade out (the owner, 8 Dec: a crown right in front of the camera hides the street). Two tests, both in the shader, with a 4 x 4 ordered dither (no blending, no sorting,
@@ -13,7 +14,7 @@ export function setTreeFocus(x, y, z) { FOCUS.value.set(x, y, z); }
 function detailTexture() {
   if (tex || typeof document === 'undefined') return tex;
   const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
-  const g = cv.getContext('2d');
+  const paint = g => {   // (again after a lost context: the canvas goes once the picture is on the GPU)
   let s = 12345; const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
   g.fillStyle = '#808080'; g.fillRect(0, 0, N, N);
   const dab = (x, y, rx, ry, a, v) => {
@@ -41,8 +42,10 @@ function detailTexture() {
       for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) if (x + ox > -sz * 2 && x + ox < N + sz * 2 && y + oy > -sz * 2 && y + oy < N + sz * 2) dab(x + ox, y + oy, rx, ry, a, Math.max(30, Math.min(230, v)));
     }
   }
+  };
+  paint(cv.getContext('2d'));
   tex = new THREE.CanvasTexture(cv); tex.format = THREE.RedFormat; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 2; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
-  return tex;
+  return freeCanvas(tex, paint, false);
 }
 
 
@@ -55,7 +58,7 @@ export const ATLAS_W = 1024, ATLAS_H = 512;
 export function leafAtlas() {
   if (atlas || typeof document === 'undefined') return atlas;
   const H = 256, cv = document.createElement('canvas'); cv.width = ATLAS_W; cv.height = ATLAS_H;
-  const g = cv.getContext('2d');
+  const paint = g => {
   let s = 777; const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
   g.clearRect(0, 0, ATLAS_W, ATLAS_H);
   paintBark(g);
@@ -125,8 +128,11 @@ export function leafAtlas() {
     g.strokeStyle = grey(0.7); g.lineWidth = 4; g.beginPath(); g.moveTo(cx, oy + H - 2); g.lineTo(cx, oy + 6); g.stroke();
     g.restore();
   }
+  };
+  paint(cv.getContext('2d'));
   atlas = new THREE.CanvasTexture(cv); atlas.colorSpace = THREE.NoColorSpace; atlas.anisotropy = 2; atlas.generateMipmaps = true; atlas.minFilter = THREE.LinearMipmapLinearFilter;
-  return atlas;
+  atlas.name = 'leaves';
+  return freeCanvas(atlas, paint, false);
 }
 
 // the wind: src/main.js (or anyone) moves treeWind.value on, in seconds; the crowns sway a few centimetres and the leaf cards flutter
