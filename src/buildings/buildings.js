@@ -825,7 +825,13 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         const runs = [];
         // A long workshop wall can share one continuous UV strip. Keep the
         // material picker independent so batching never changes its RNG stream.
+        // A blind ground floor of three bays or more reads as a wall somebody forgot. Every third blind bay in a row gets a window, a door or a garage,
+        // picked by its place so the seeded choices of the other bays stay as they are.
+        const lived = stack === undefined && !B.spec && !gmode && !W.bl && !W.portal && !S.church && !S.ind && !S.ruin && !S.silo && !B.ov && !B.school;
+        let blindRow = 0;
         const addRun = (lay, brk, h) => {
+          if (lay !== 'blank_g') blindRow = 0;
+          else if (lived && ++blindRow > 2) { const u = hh(ax + runs.length * 2.3, az * 1.7 + blindRow); lay = u < .55 ? 'g_win' : u < .8 ? 'g_door2' : 'g_garage'; blindRow = 0; }
           const q = runs[runs.length - 1];
           // A house boundary also changes the tint, even for identical tiles.
           if (q && q.lay === lay && !brk && (REPEATABLE.has(lay) || (S.ind && lay.startsWith('ind_')))) q.n++;
