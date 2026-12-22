@@ -1165,7 +1165,12 @@ Done, with the same city at the end:
 
 Checked: the same 190 programs at the Quattro Canti once the minifier's names are taken out; tile geometry (`tilehash.mjs`) differs between the two builds only where two loads of one build differ, but for one tile's building detail at Mondello in one of two runs; ten views (`shotdiff.mjs`) differ only in what moves; three first visits in WebKit with a cold shader cache kept the context, longest GL wait 0.5 s. No real phone has run it yet.
 
-Where the rest goes (`loadtime.mjs --prof 1 --keep`, then `loadprof.py`): `createTraffic` is the largest single wait before the first frame, 2.7 s at 6x.
+Later the same day:
+
+- **The traffic's models come from a worker** (`src/traffic/model-set.js`, `src/vehicles/car-worker.js`): `createTraffic` was the longest single wait before the first frame, 1.3 s at 3x and 2.7 s at 6x. `src/loading-tips.js` starts the worker as soon as the page is parsed, while the bundle is still on its way; the page takes the result just before it makes the traffic. Not started yet, failed, or `?workers=off`: the page builds the same set itself. All 246 meshes of the traffic are the same byte for byte either way. The worker's file is 192 KB gzip (155 KB before, and only fetched on foot near a car). First frame at 3x, two paired rounds: 9.9 and 9.8 s before, 8.5 and 8.6 s after; a third had a slow page start and says nothing.
+- **What `warm.ahead` costs**: asked for before every frame drawn behind the loading screen, it took 1.7 s at 3x with one compile a mesh (three paired profiles against f7ba0a29, which has none), and that was nearly all of the 2 s by which 33119b02 loaded slower than live. With `compileAll` it is 0.3 s.
+- **Early answers nobody comes for** (a start away from the old town) are cancelled when the loading screen lifts (`dropEarly`).
+- **Left**: the finished triangle lists of the 43 models, 19 MB, stay for the whole visit and only a theft or a remote driver reads them.
 
 ## The first tap, the first flight, the first hit (20 November 2026)
 
