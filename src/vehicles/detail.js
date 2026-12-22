@@ -205,6 +205,7 @@ export class VehicleRoot extends THREE.LOD {
     this.tier = -1;
     this.inspect = false;
     this.total = 0;
+    this.batch = null;   // src/vehicles/rig-batch.js: one draw for the parts in the palette paint
   }
   track(mesh) {
     if (!vehicleLOD) return;
@@ -215,6 +216,10 @@ export class VehicleRoot extends THREE.LOD {
     this.tier = -1;
   }
   update(camera) {
+    this.level(camera);
+    this.batch?.update();
+  }
+  level(camera) {
     if (!this.parts.length || !camera.isPerspectiveCamera || camera.userData.cockpitMirror) return;
     const next = this.inspect ? 0 : instanceTier(this.tier,this.span,this.matrixWorld.elements,0,camera);
     if (next === this.tier && this.lastStrip === this.stripped) return;

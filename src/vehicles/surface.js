@@ -213,8 +213,14 @@ export function bakeOcclusion(pos, nor, { cell = 0.07, steps = 7, occluders = []
       G[((ax + bx * u + cx * v - x0) * k | 0) + nx * (((ay + by * u + cy * v - y0) * k | 0) + ny * ((az + bz * u + cz * v - z0) * k | 0))] = 1; }
   }
   const S = steps;
+  // A corner shared by several triangles comes round again with the same place and the same normal: it sees what it saw before. seen: the last vertex of each slot, by a hash of the six numbers.
+  const seen = new Int32Array(4096).fill(-1);
   for (let i = 0; i < n; i++) {
     const a = i * 3; let Nx = nor[a], Ny = nor[a + 1], Nz = nor[a + 2];
+    const X = pos[a], Y = pos[a + 1], Z = pos[a + 2];
+    let h = Math.imul(X * 8191 | 0, 73856093) ^ Math.imul(Y * 8191 | 0, 19349663) ^ Math.imul(Z * 8191 | 0, 83492791) ^ Math.imul((Nx * 5 + Ny * 25 + Nz * 125) * 1024 | 0, 2654435761); h = (h ^ h >>> 15) & 4095;
+    const was = seen[h] * 3; seen[h] = i;
+    if (was >= 0 && pos[was] === X && pos[was + 1] === Y && pos[was + 2] === Z && nor[was] === Nx && nor[was + 1] === Ny && nor[was + 2] === Nz) { out[i] = out[was / 3]; continue; }
     // a frame round the normal
     let tx, ty, tz; if (Math.abs(Ny) < 0.9) { const l = 1 / Math.hypot(Nz, Nx); tx = Nz * l; ty = 0; tz = -Nx * l; } else { const l = 1 / Math.hypot(Ny, Nz); tx = 0; ty = -Nz * l; tz = Ny * l; }
     const bx = Ny * tz - Nz * ty, by = Nz * tx - Nx * tz, bz = Nx * ty - Ny * tx;

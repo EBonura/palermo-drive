@@ -4,6 +4,7 @@
 // are extruded on the far terrain, 4 x 4 tiles (2 km) per mesh so the frustum culls them and one draw call covers a chunk. A tile's
 // boxes are shown until the tile has real buildings (low or full detail, src/city/world.js), then its index range drops out of the chunk's draw range.
 // Nothing here fetches tiles: the whole layer is one small file, so the horizon costs a few triangles per tile, not a tile download.
+import { take } from './early.js';
 import * as THREE from 'three';
 import { dockFaces, isDockBox } from './dock-lod.js';
 import { tileRuns } from '../render/tile-runs.js';
@@ -42,7 +43,7 @@ export function createFarCity({ root, F, T, nk, url, mat, free }) {
 
   function load() {
     if (loading) return loading;
-    return loading = fetch(url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then(ab => {
+    return loading = take(url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then(ab => {
       const u8 = new Uint8Array(ab), dv = new DataView(ab);
       if (String.fromCharCode(u8[0], u8[1], u8[2], u8[3]) !== 'PFC2') throw new Error('bad far city file');
       const cell = u8[4], nc = u8[5], nt = dv.getUint16(6, true), nb = dv.getUint32(8, true);

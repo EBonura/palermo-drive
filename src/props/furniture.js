@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { assetUrl } from '../core/asset-url.js';
+import { swapPicture } from '../core/core.js';
 
 // Two rows of materials and three narrower rows of illustrated inserts in tools/textures/furniture.mjs, row major.
 const WOOD=0, PAINT=1, STONE=2, CANVAS=3, DOOR=4, ROUTES=5, CRATE=6, CLAY=7;
@@ -166,7 +167,7 @@ export function furnitureMap() {
   const map=new THREE.Texture(canvas);
   map.needsUpdate=true;
   new THREE.ImageLoader().load(assetUrl('textures/detail/furniture-v7.webp'),image=>{
-    map.image=image;map.needsUpdate=true;
+    swapPicture(map,image);
   });
   sharedMap=map;
   return map;
