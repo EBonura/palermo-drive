@@ -1816,11 +1816,12 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   let detD = CFG.rDet;
   // Only the cells (125 m) within detD and a bit of the car are built: the detail of a whole tile was some 40 to 60 MB of balconies in memory for four tiles, most of them never within reach. The bit (DET_AHEAD) is
   // what a cell needs to be ready before the camera is within detD of it; a cell goes DET_KEEP past detD.
-  const DET_AHEAD = +Q.get('detahead') || 170, DET_KEEP = DET_AHEAD + 60;
+  const DET_AHEAD = +Q.get('detahead') || 90, DET_KEEP = DET_AHEAD + 60, DET_SECS = [0, 1.5, 3, 4.5, 6];   // DET_SECS: where the car is now and will be in so many seconds at the speed it has
   const cellDist = (b, x, z) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3]));
+  const onTheWay = (b, r) => DET_SECS.some(s => cellDist(b, focus.x + vel.x * s, focus.z + vel.z * s) < r);
   function cellsDue(t) {   // the cells to build now, null when there are none
-    const have = t.parts.bldDet?.userData.cells, r = detD + DET_AHEAD, ax = focus.x + vel.x * 1.5, az = focus.z + vel.z * 1.5; let out = null;
-    for (const [k, b] of t.detCells) if (!have?.has(k) && (cellDist(b, focus.x, focus.z) < r || cellDist(b, ax, az) < r)) (out ||= new Set()).add(k);
+    const have = t.parts.bldDet?.userData.cells, r = detD + DET_AHEAD; let out = null;
+    for (const [k, b] of t.detCells) if (!have?.has(k) && onTheWay(b, r)) (out ||= new Set()).add(k);
     return out;
   }
   const detDue = t => !NOMID && t.lod === 2 && t.want === 2 && t.wantDet && !t.detFail && !t.dead && (!t.parts.bldDet || (!t.fade && !!t.detCells && cellsDue(t) !== null));
@@ -1851,7 +1852,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
   function dropCells(t, o, x, z) {   // the cells left behind
     for (const k of o.userData.cells) {
-      const b = t.detCells?.get(k), r = detD + DET_KEEP; if (!b || cellDist(b, x, z) < r || cellDist(b, focus.x, focus.z) < r) continue;
+      const b = t.detCells?.get(k), r = detD + DET_KEEP; if (!b || cellDist(b, x, z) < r || onTheWay(b, r)) continue;
       const ms = o.children.filter(m => m.userData.cell === k); if (ms.some(m => m.visible)) continue;
       for (const m of ms) { o.userData.tris -= (m.geometry.index ? m.geometry.index.count : 0) / 3; disposeObj(m); }
       o.userData.cells.delete(k); if (ms.length) { t.detMs = null; contextDirty = true; }
@@ -2437,7 +2438,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       if (!M) { if (tasks.length) runTasks(world.hurry ? (world.hurry === 2 ? CFG.loadMs : CFG.hurryMs) : CFG.budgetMs, probe); return; }
       const t0 = performance.now();
       const f = tele || cam.position;
-      if (dt > 0 && dt < 0.25 && !tele) { const k = Math.min(1, dt * 2), jx = f.x - focus.x, jz = f.z - focus.z; if (Math.hypot(jx, jz) < 150) { vel.x += (jx / dt - vel.x) * k; vel.z += (jz / dt - vel.z) * k; } else vel.x = vel.z = 0; }   // the car's velocity, smoothed over half a second: which way and how fast the road is coming (updateWanted)
+      if (dt > 0 && dt < 0.25 && !tele) { const k = Math.min(1, dt * 2), jx = f.x - focus.x, jz = f.z - focus.z; if (Math.hypot(jx, jz) < Math.min(150, 120 * dt + 1)) { vel.x += (jx / dt - vel.x) * k; vel.z += (jz / dt - vel.z) * k; } else vel.x = vel.z = 0; }   // the car's velocity, smoothed over half a second: which way and how fast the road is coming (updateWanted, cellsDue); a step no vehicle takes is the camera put somewhere else, not speed
       focus.x = f.x; focus.z = f.z;
       wantedTimer += dt;
       if (wantedTimer > 0.5 || Math.hypot(focus.x - lastWanted.x, focus.z - lastWanted.z) > 30) {
