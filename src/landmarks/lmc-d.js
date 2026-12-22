@@ -3,7 +3,7 @@
 // Tonnara Florio, Convento dei Cappuccini (catacombs). (Porta Felice is built by src/landmarks/landmarks.js.)
 // Footprints come from src/landmarks/landmarks-city-data2.js (world tiles, OSM); coordinates of the places were checked against Wikipedia (see docs/faithfulness/landmarks.md).
 import * as THREE from 'three';
-import {
+import {tiledRoof, 
   PI, bx, begin, end, defMat, part, box, cyl, lathe, sphere, cone, panel, archBay, prism, extrude, gable,
   mul, tr, rotY, frame, pairsOf, centroid, obb, groundRange, groundY, initShared, ensureTrunk, paintAshlar, paintFacade, noiseDots, streaks, RNG,
   statue, palm, crenel, rail, balus,
@@ -121,6 +121,7 @@ function buildPovere() {
   if (gr.lo - 2 < gy) prism('stone', F.pts, gr.lo - 2, gy, { holes: F.holes, c: '#a8916a' });
   prism('apWall', F.pts, gy, gy + H, { holes: F.holes, uvo: [0.5 - (u0 / AP_BAY - Math.floor(u0 / AP_BAY)), -gy / H] });
   prism('flat', F.pts, gy + H, gy + H + 0.2, { holes: F.holes, c: '#9c8e7a' });
+  tiledRoof(F.pts, gy + H + 0.3, { holes: F.holes, max: 11, pitch: 0.4, c: '#b9b2a6' });   // the wide old roofs, their coppi gone brown and grey with lichen (aerial)
   for (const ring of [F.pts, ...F.holes]) for (let i = 0; i < ring.length; i++) {
     const A = ring[i], B = ring[(i + 1) % ring.length], dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz); if (l < 1.2) continue;
     const Me = frame((A[0] + B[0]) / 2, gy, (A[1] + B[1]) / 2, -dz / l, dx / l);

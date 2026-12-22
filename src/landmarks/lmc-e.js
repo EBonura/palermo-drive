@@ -3,7 +3,7 @@
 // (src/city/world.js builds city landmarks once the tile under them, and the tiles their footprint reaches into, have terrain), with collision for what stands outside the footprints.
 // Proportions come from Wikimedia Commons photographs (nothing of them is stored); the notes are in docs/faithfulness/landmarks.md.
 import * as THREE from 'three';
-import {
+import {tiledRoof, 
   PI, bx, begin, end, defMat, part, box, cyl, lathe, sphere, cone, panel, extrude, archBay, prism, pyramid, shell,
   mul, tr, rotY, frame, pairsOf, centroid, obb, facing, groundRange, groundY, initShared, ensureTrunk, paintAshlar, noiseDots, streaks, palm, rail,
 } from './lmc-kit.js';
@@ -243,6 +243,18 @@ function paintNorSpan(g, w, h, o) {
   R(0, 4.2, TW, 4.55, o.trim); R(0, 10.0, TW, 10.4, o.trim); R(0, 10.4, TW, 10.9, 'rgba(60,30,14,0.35)'); R(0, 16.5, TW, 16.85, o.trim); R(0, 21.6, TW, 22.0, o.trim);
   streaks(g, w, h, 22, o.seed + 1, 0.16, h * 0.18, '70,40,22');
 }
+// the roofs of the palace, wing by wing, traced on the aerial (its pixels, 640 = the middle of the frame, 110 m): terracotta tiles, the flat terraces of the Palatine Chapel and round the courts left between them
+const noPx = (q) => q.map(([u, v]) => [-700 + (u - 640) * 110 / 640, 502 + (v - 640) * 110 / 640]);
+const NO_ROOFS = [
+  [noPx([[336, 88], [418, 52], [544, 455], [484, 474]]), '#e4c0ae'],
+  [noPx([[434, 64], [566, 12], [530, 66], [446, 102]]), '#e4c0ae'],
+  [noPx([[536, 70], [574, 20], [660, 338], [646, 346]]), '#dcc4ae'],
+  [noPx([[590, 508], [684, 474], [722, 548], [604, 588]]), '#e4c0ae'],
+  [noPx([[736, 560], [990, 818], [942, 864], [694, 612]]), '#e4c0ae'],
+  [noPx([[1008, 820], [1074, 906], [984, 958], [944, 996], [900, 872]]), '#e4c0ae'],
+  [noPx([[456, 604], [580, 564], [664, 822], [566, 900]]), '#d8c0ac'],
+  [noPx([[640, 962], [866, 862], [934, 1000], [862, 1108], [898, 1154], [800, 1236], [684, 1196], [632, 1146]]), '#e4c0ae', noPx([[706, 963], [822, 914], [876, 1034], [757, 1083]])],
+];
 function buildNormanni() {
   initShared();
   const p = FP.normanni, pts = pairsOf(p.p), holes = (p.holes || []).map(pairsOf), gr = groundRange(pts);
@@ -267,6 +279,7 @@ function buildNormanni() {
   const arch = (hw, y0, top) => { const q = new THREE.Shape(); q.moveTo(-hw, y0); q.lineTo(hw, y0); q.lineTo(hw, top - hw); q.absarc(0, top - hw, hw, 0, PI, false); q.lineTo(-hw, y0); return q; };
   prism('noWall', pts, gy, gy + WH, { holes, uvo: [0, -gy / WH] });
   prism('flat', pts, gy + WH, gy + WH + 0.15, { holes, c: '#8f8a82' });
+  for (const [r, c, h] of NO_ROOFS) tiledRoof(r, gy + WH + 0.12, { eave: 0, c, holes: h && [h] });
   for (let i = 0; i < pts.length; i++) { const A = pts[i], B = pts[(i + 1) % pts.length], dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz); if (l < 1.2 || underTower(A)) continue;
     bx('flat', frame((A[0] + B[0]) / 2, gy + WH - 0.45, (A[1] + B[1]) / 2, -dz / l, dx / l), -l / 2, l / 2, 0, 0.8, -0.5, 0.5, { c: '#e2c8a0' }); }
   for (let i = 0; i < pts.length; i++) { const A = pts[i], B = pts[(i + 1) % pts.length], dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz); if (l < 8 || onFront(A) || underTower(A)) continue;

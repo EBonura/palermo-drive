@@ -2,6 +2,7 @@
 // Same approach as src/landmarks/landmarks.js: geometry is collected into one bin per material, merged and returned as a Group.
 // Models share painted textures by key. Rebuild an evicted map with the
 // same painter in the usual streaming queue before revealing its tile.
+import { fitRing, insetRings, simplifyRing } from '../buildings/roofs.js';
 import { landmarkMapCache } from './map-cache.js';
 import * as THREE from 'three';
 import { noiseDots } from './texture-dots.js';
@@ -317,6 +318,29 @@ export function prism(key, pts, y0, y1, o = {}) {
   const g = new THREE.ExtrudeGeometry(s, { depth: y1 - y0, bevelEnabled: false });
   g.rotateX(-PI / 2); g.translate(0, y0, 0); // shape y = -z; extrusion +z becomes up
   part(key, g, { ...o, holes: undefined });
+}
+// A roof of coppi over any footprint, courtyards too (the ring roof of the old town's blocks, src/buildings/roofs.js): every wall has a slope that rises to a ridge line half the wing's depth in,
+// what is left between the ridge lines is closed at their height. y: the eave; o.pitch, o.max (the deepest slope), o.c tint, o.cap: material of the middle ('tile'), o.capC its tint. False when the outline cannot be inset.
+export function tiledRoof(pts, y, o = {}) {
+  const area = (p) => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0);
+  const rings = [pts, ...(o.holes || [])].map((p, i) => { const q = simplifyRing(p.map(v => [v[0], v[1]]), o.tol || 0.5); return (area(q) > 0) === (i === 0) ? q : q.reverse(); });
+  const fit = fitRing(rings, o.max || 9), k = o.pitch || 0.36; if (!fit) { console.warn('[landmark] tiled roof does not fit'); return false; }
+  const eave = o.eave ?? 0.4, out = insetRings(rings, -eave) || rings, ye = out === rings ? y : y - eave * k, H = (v) => y + v[2] * k;
+  const pos = [], uv = [], put = (p, u, v) => { pos.push(p[0], p[1], p[2]); uv.push(u / 2.4, v / 2.4); };
+  rings.forEach((P, r) => P.forEach((a, i) => {
+    const n = P.length, j = (i + 1) % n, b = P[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
+    const q = [[out[r][i], ye], [out[r][j], ye], [fit.inner[r][j], H(fit.inner[r][j])], [fit.inner[r][i], H(fit.inner[r][i])]].map(([p, h]) => [p[0], h, p[1], (p[0] - a[0]) * ux + (p[1] - a[1]) * uz, Math.abs((p[1] - a[1]) * ux - (p[0] - a[0]) * uz) * Math.hypot(1, k)]);
+    for (const t of [0, 2, 1, 0, 3, 2]) put(q[t], q[t][3], q[t][4]);
+  }));
+  const emit = (key, c) => { if (!pos.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); part(key, g, { c, uv: 'keep', noao: true }); pos.length = uv.length = 0; };
+  emit('tile', o.c || '#e4cabc');
+  const v2 = (r) => r.map(p => new THREE.Vector2(p[0], p[1])), all = fit.inner.flat();
+  for (const f of THREE.ShapeUtils.triangulateShape(v2(fit.inner[0]), fit.inner.slice(1).map(v2))) {
+    let [a, b, c] = f.map(i => all[i]); if ((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) < 0) [a, b] = [b, a];
+    for (const p of [a, b, c]) put([p[0], H(p), p[1]], p[0], p[1]);
+  }
+  emit(o.cap || 'tile', o.capC || o.c || '#e4cabc');
+  return true;
 }
 // pyramid roof on a w x d base (base-centred at p)
 export function pyramid(key, w, d, h, o = {}) {
