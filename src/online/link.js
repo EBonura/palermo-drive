@@ -8,6 +8,8 @@
 //   const link = createLink({ url, onOpen, onFrame, onClose, onFail });
 //   link.want(true)   open it (and reopen it when it drops); link.want(false) closes it and stops trying;   link.send(bytes) -> true if it went;   link.state: 'idle' | 'wait' | 'connecting' | 'open'
 //   link.ask()        the player asked for online: one attempt now, whatever the state;   link.retryNow()   the network is back, or the page is visible again after a while: one attempt now, if not too soon
+//   link.lost()       the browser says there is no network: the socket is dropped;   link.back()  there is one again: one attempt at once;   link.renew()  the socket looks open but nobody answers: a new one now
+//   While the browser says there is no network an attempt reaches nobody, so it is not one of the TRIES: it is made every OFFLINE_MS, doubling up to NUDGE_MS (the browser can be wrong), and at once on back()
 //   link.daily(true)  the reason lasts until 00:00 UTC (false: it does not);   link.stopped: waiting for the hour or for midnight, not for the next step of the first attempts
 const BASE_MS = 1000;                    // the wait after the first failure, doubling
 const TRIES = 6;                         // failed attempts in a row after which the link stops retrying on its own timer (1 s + 2 s + 4 s + 8 s + 16 s of waiting: about half a minute)
@@ -16,21 +18,23 @@ const CONNECT_MS = 10000;                // a handshake that has not finished by
 const MAX_BUFFERED = 32768;              // bytes waiting to leave: past this a frame is not sent (the next state is more use than this one)
 const HOUR_MS = 3600000;                 // once stopped there is one attempt in each hour, at a random moment of it
 const NUDGE_MS = 600000;                 // "the network is back" and "the page is visible again" are heard at most this often
+const OFFLINE_MS = 30000;
 const DAY_MS = 86400000, SPREAD_MS = 600000;   // a daily reason waits for 00:00 UTC and then a random 0 to 10 minutes, so a crowd does not come back in the same second
 const dayOf = t => Math.floor(t / DAY_MS);     // the UTC day of a time in ms
 
 // Socket, setTimer, clearTimer, random, now and wall are parameters only so that tools/online/link-check.mjs can run this with no browser (now is the page's clock, wall the calendar's)
-export function createLink({ url, onOpen, onFrame, onClose, onFail = () => {}, Socket = globalThis.WebSocket, setTimer = setTimeout, clearTimer = clearTimeout, random = Math.random, now = () => performance.now(), wall = () => Date.now() }) {
+export function createLink({ url, onOpen, onFrame, onClose, onFail = () => {}, Socket = globalThis.WebSocket, setTimer = setTimeout, clearTimer = clearTimeout, random = Math.random, now = () => performance.now(), wall = () => Date.now(), offline = () => globalThis.navigator?.onLine === false }) {
   let ws = null, wanted = false, timer = null, fails = 0, openedAt = 0, state = 'idle', connectTimer = null, nextAt = 0;
   let mode = 'backoff', lastWall = 0;                   // what the wait in progress is for: 'backoff' (the next step), 'hour' (the next of the hourly attempts) or 'day' (midnight UTC)
   let stoppedAt = -1, doneSlot = -1, pick = null;   // the hours are counted from when it stopped; doneSlot is the hour that has had its attempt; pick is the random moment chosen for an hour
+  let dark = 0;                           // attempts made while the browser says there is no network
   let dailyDay = -1;                      // the UTC day for which a daily reason is known
   let lastNudge = -1e12, askNext = false, nudgeNext = false, asked = false;   // askNext and nudgeNext: said while nothing was wanted, used when it is
 
   const clearTimers = () => { clearTimer(timer); clearTimer(connectTimer); timer = connectTimer = null; };
   const dailyNow = () => dailyDay === dayOf(wall());
   const slotNow = () => Math.floor((now() - stoppedAt) / HOUR_MS);
-  const reset = () => { fails = 0; stoppedAt = -1; doneSlot = -1; pick = null; };
+  const reset = () => { fails = dark = 0; stoppedAt = -1; doneSlot = -1; pick = null; };
   function connect() {
     timer = null; if (!wanted || ws || !url) return;
     const byPlayer = asked; asked = false;
@@ -46,10 +50,27 @@ export function createLink({ url, onOpen, onFrame, onClose, onFail = () => {}, S
     s.onclose = e => { if (ws !== s) return; ws = null; clearTimers(); const wasOpen = state === 'open'; if (wasOpen && now() - openedAt >= STABLE_MS) reset(); if (wasOpen) onClose(); onFail({ code: e && e.code, reason: e && e.reason, wasOpen, asked: byPlayer }); failed(); };
   }
   function failed() {
-    ws = null; fails++;
+    ws = null; const out = offline() && stoppedAt < 0; if (!out) fails++;
     if (!wanted) { state = 'idle'; return; }
+    if (out && !dailyNow()) { sleep(); return; }
     if (fails >= TRIES && stoppedAt < 0) stoppedAt = now();
     schedule();
+  }
+  function sleep() {
+    state = 'wait'; mode = 'offline'; clearTimer(timer);
+    const wait = Math.min(NUDGE_MS, OFFLINE_MS * 2 ** dark++);
+    nextAt = now() + wait; timer = setTimer(connect, wait);
+  }
+  const cut = () => { const s = ws; ws = null; clearTimers(); if (!s) return; s.onclose = s.onmessage = s.onopen = null; try { s.close(1000); } catch (e) { /* already closing */ } };
+  function drop() {   // what onclose does, for a socket that will not say it
+    const wasOpen = state === 'open'; if (wasOpen && now() - openedAt >= STABLE_MS) reset();
+    cut(); state = 'wait'; if (wasOpen) onClose();
+  }
+  function lost() { if (!wanted || !ws) return; drop(); dark = 0; sleep(); }
+  function renew() { if (!wanted || state !== 'open') return; drop(); connect(); }
+  function back() {
+    if (wanted && !ws && mode === 'offline' && state === 'wait') { dark = 0; clearTimer(timer); connect(); }
+    else retryNow();
   }
   // when the next attempt is, by the rules above
   function schedule() {
@@ -75,7 +96,7 @@ export function createLink({ url, onOpen, onFrame, onClose, onFail = () => {}, S
     }
     const stable = state === 'open' && now() - openedAt >= STABLE_MS;
     clearTimers(); state = 'idle'; askNext = false; if (stable) reset();
-    const s = ws; ws = null; if (s) { s.onclose = s.onmessage = s.onopen = null; try { s.close(1000); } catch (e) { /* already closing */ } onClose(); }
+    if (ws) { cut(); onClose(); }
   }
   // the player asked for online (the card, or the switch in Options): one attempt now, whatever the state. If it fails the link is where it was.
   function ask() {
@@ -100,5 +121,5 @@ export function createLink({ url, onOpen, onFrame, onClose, onFail = () => {}, S
     if (!canSend()) return false;
     try { ws.send(bytes); return true; } catch (e) { return false; }
   }
-  return { want, send, canSend, ask, retryNow, daily, get state() { return state; }, get fails() { return fails; }, get stopped() { return state === 'wait' && mode !== 'backoff'; }, get waitMs() { return state === 'wait' ? Math.max(0, nextAt - now()) : 0; }, get mode() { return mode; }, get lastAt() { return lastWall; }, tries: TRIES };
+  return { want, send, canSend, ask, retryNow, daily, lost, back, renew, get state() { return state; }, get fails() { return fails; }, get stopped() { return state === 'wait' && (mode === 'hour' || mode === 'day'); }, get waitMs() { return state === 'wait' ? Math.max(0, nextAt - now()) : 0; }, get mode() { return mode; }, get lastAt() { return lastWall; }, tries: TRIES };
 }

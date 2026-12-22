@@ -13,13 +13,13 @@ import { PHRASES } from './phrases.js';
 
 export const PROTOCOL = 3, MAX_FRAME = 96, MAX_BATCH = 16, MAX_BATCH_FRAME = 2 + MAX_BATCH * 22, MAX_SET = 64;   // MAX_FRAME is what the relay may send in one frame, a BATCH aside: it is what a client may send
 export const AUDIENCE_LOW = [Infinity, 0, 50, 100, 150, 250, 350, 600, 1200];   // by band: the distance the nearest holder is at least
-export const OUT = { HELLO: 1, INFO: 2, STATE: 3, SAY: 4, TO: 5, ROSTER: 6, PARTS: 7, STREET_STATE: 8, BUNDLE: 9, FLEET: 10 };   // PARTS [7][code] x n: the Garage parts worn (src/garage/garage.js partCodes) and that we understand [14]; only to a relay that said CAP_PARTS   // ROSTER [6]: who is online (protocol 3, at most every 3 s): the nearest 40, or with [6][1] everybody once the relay has said it takes that (CAPS)
+export const OUT = { HELLO: 1, INFO: 2, STATE: 3, SAY: 4, TO: 5, ROSTER: 6, PARTS: 7, STREET_STATE: 8, BUNDLE: 9, FLEET: 10, SESSION: 11 };   // PARTS [7][code] x n: the Garage parts worn (src/garage/garage.js partCodes) and that we understand [14]; only to a relay that said CAP_PARTS   // ROSTER [6]: who is online (protocol 3, at most every 3 s): the nearest 40, or with [6][1] everybody once the relay has said it takes that (CAPS)
 export const IN = { FLEET: 96, WELCOME: 1, ENTER: 2, LEAVE: 3, STATE: 4, SAY: 5, TO: 6, ONLINE: 7, BATCH: 8, AUDIENCE: 9, SAY_FAR: 10, ROSTER: 11, CAPS: 12, ROSTER_LONG: 13, PARTS: 14, STREET_TIME: 15, STREET: 16, STREET_SYNC: 17 };   // PARTS [14][handle][code] x n (relay-worker/src/proto.rs T_PARTS): what a player we hold wears, after its ENTER and whenever it changes, only to a game that sent [7]   // SAY_FAR [10][handle][phrase][info]: a phrase from a player within 1 km that we do not hold (relay-worker/src/proto.rs)
 export const MAX_NAME_BYTES = 64, MAX_NAME_RUNES = 16;
 export const ROSTER_MAX = 40, ROSTER_GRID = 50, MAX_ROSTER_FRAME = 4 + ROSTER_MAX * (6 + 3 + 64);   // the list of everybody online: positions in 50 m squares (relay-worker/src/proto.rs T_ROSTER)
 // The long form (owner, 1 Dec 2026): everybody, up to the relay's capacity of 300, behind a two byte count: [13][online u16][n u16] then the same entries. Never asked of a relay that did not send CAPS with CAP_ROSTER_LONG
 // (an older relay drops [6][1] as malformed), and the nearest-40 frame stays for it. The cap is a hard limit on what a frame may make us build, whatever its count says.
-export const ROSTER_LONG_MAX = 300, MAX_ROSTER_LONG_FRAME = 5 + ROSTER_LONG_MAX * (6 + 3 + 64), CAP_ROSTER_LONG = 1, CAP_PARTS = 2, CAP_STREET = 4, CAP_BUNDLE = 8, CAP_FLEET = 64, MAX_PARTS = 16, PART_CODE_LIMIT = 128;
+export const ROSTER_LONG_MAX = 300, MAX_ROSTER_LONG_FRAME = 5 + ROSTER_LONG_MAX * (6 + 3 + 64), CAP_ROSTER_LONG = 1, CAP_PARTS = 2, CAP_STREET = 4, CAP_BUNDLE = 8, CAP_SESSION = 32, SESSION_LEN = 8, CAP_FLEET = 64, MAX_PARTS = 16, PART_CODE_LIMIT = 128;
 export const MAX_DIRECT = 8;
 export const AWAY_K = 32767;   // a curvature no driving player sends (they are cut at 30000): the player is in a menu, parked where the state says. The relay passes it through, and a game from before reads a parked car
 const STATE_LEN = 18, MAX_LIFT = 1000, LIFT_MIN = 0.6;   // metres: the ceiling of src/player/vehicle-air.js is 700 above the sea
@@ -49,6 +49,7 @@ export const infoFrame = info => { const b = new Uint8Array(1 + info.length); b[
 export const sayFrame = phrase => new Uint8Array([OUT.SAY, phrase]);
 export const partsFrame = codes => Uint8Array.from([OUT.PARTS, ...codes.slice(0, MAX_PARTS)]);   // [7][code] x n, none for a bare vehicle
 export const rosterFrame = long => long ? new Uint8Array([OUT.ROSTER, 1]) : new Uint8Array([OUT.ROSTER]);   // long: only when the relay said it answers that
+export const sessionFrame = id => { const b = new Uint8Array(1 + SESSION_LEN); b[0] = OUT.SESSION; b.set(id, 1); return b; };   // which page this is, to a relay with CAP_SESSION: it closes this page's earlier, dead connection at once
 export const toFrame = (handle, direct) => { const b = new Uint8Array(3 + direct.length); b[0] = OUT.TO; b[1] = handle & 255; b[2] = handle >> 8; b.set(direct, 3); return b; };
 // s: { t (ms), x, z, th, v, steer, roll, lean, fl (bits 0 to 2), k, a, h (metres above the ground) }. The frame is [3][state], so the state starts at byte 1.
 // After CAP_STREET an empty suffix opts into reception. One to four

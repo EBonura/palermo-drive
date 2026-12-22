@@ -116,6 +116,30 @@ const stopped = (rnd = 1, o = {}) => { fresh(); const m = make(o, rnd); m.link.w
   ok('one that lasted 5 s does not: still stopped', t.link.stopped, `${t.link.waitMs} ms`);
 }
 
+// ---------- no network, and a socket that leads nowhere ----------
+{ // while the browser says there is no network nothing is counted, and it connects at once when there is one again
+  let out = false; fresh(); const { link, ev } = make({ offline: () => out }, 1); link.want(true); sockets[0].open(); advance(20000);
+  out = true; link.lost(); ok('the network goes: the socket is dropped and the game told', ev.close === 1 && link.state === 'wait' && !link.stopped, `${link.waitMs} ms`);
+  auto = { code: 1006 }; advance(20 * MIN); ok('20 minutes without a network: no attempt is counted, it has not given up', link.fails === 0 && !link.stopped && sockets.length <= 8, `${sockets.length - 1} attempts`);
+  out = false; auto = null; const n = sockets.length; link.back(); ok('the network is back: one attempt at once', sockets.length === n + 1 && link.state === 'connecting');
+  fail(); ok('and if it fails it is the first of six', link.fails === 1 && link.waitMs === 1000);
+}
+{ // a browser that wrongly says there is no network, with the relay down, for a day
+  fresh(); auto = { code: 1006 }; const { link } = make({ offline: () => true }, 1); link.want(true); advance(DAY);
+  ok('a browser that says so for a whole day: at most 150 attempts', sockets.length <= 150, String(sockets.length));
+}
+{ // given up already: the network going and coming does not open the gate
+  let out = false; const { link } = stopped(1, { offline: () => out }); const n = sockets.length;
+  link.back(); fail(); out = true; link.lost(); out = false; link.back(); ok('stopped: the network coming back is heard once in 10 minutes, as before', sockets.length === n + 1 && link.stopped, String(sockets.length - n));
+}
+{ // renew: the old socket is let go without waiting for it, and what it says later is not heard
+  fresh(); const { link, ev } = make({}, 1); link.want(true); const old = sockets[0]; old.open(); const late = old.onmessage; advance(60000); link.renew();
+  ok('renew(): closed, told once, and a new socket at once', ev.close === 1 && sockets.length === 2 && link.state === 'connecting' && link.fails === 0);
+  late({ data: new ArrayBuffer(2) }); ok('a late frame of the old socket is not heard', ev.frames.length === 0);
+  sockets[1].open(); ok('and the new one works', link.state === 'open' && ev.open === 2);
+  link.want(false); link.renew(); ok('renew() while nothing is wanted does nothing', sockets.length === 2 && link.state === 'idle');
+}
+
 // ---------- a daily reason ----------
 const toMidnight = () => DAY * Math.ceil((T0 + clock + 1) / DAY) - (T0 + clock);   // ms until the next 00:00 UTC
 {

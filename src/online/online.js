@@ -18,9 +18,10 @@ import { createWheel } from './wheel.js';
 import { createPanel } from './panel.js';
 import { zone } from '../ui/hud.js';
 import { createLink } from './link.js';
+import { createPulse } from './pulse.js';
 import { peerPilot } from './peer-pilot.js';
 import { createUplink } from './uplink.js';
-import { CAP_BUNDLE, CAP_FLEET } from './wire.js';
+import { CAP_BUNDLE, CAP_FLEET, CAP_SESSION, SESSION_LEN, sessionFrame } from './wire.js';
 import { streetEvents } from './street-events.js';
 import { syncRelayTime, startStreetClock, clockState, sampleStreetTime } from './street-clock.js';
 import { RELAY_URL } from './relay-url.js';
@@ -47,6 +48,8 @@ const RATE_PER_S = 40, RATE_BURST = 60;       // incoming states per player
 const GLOBAL_PER_S = 640, GLOBAL_BURST = 1280; // incoming states from the relay altogether, each state in a batch counted: 64 players driving in a crowd send about 7 a second each, 450
 const STALE_MS = 6000, STALE_PARKED_MS = 16000, STALE_FAR_MS = 20000;   // a player we hear nothing from for this long is taken off the street (its record stays: the relay says when it has left). A sleeping player is sent every 10 s, one beyond the radius every 5 s
 const FORGET_MS = 90000;       // and one we hear nothing from for this long is forgotten, whatever the relay says
+const CONTROL_PER_S = 200, CONTROL_BURST = 1000;   // everything that is not a state (who comes, who goes, the lists): on its own, because a queue of states let go after a stall must not cost a LEAVE, which would leave a ghost
+const HIDDEN_ASK_MS = 20000;      // hidden for this long: the socket may have died meanwhile, so the relay is asked for something it always answers
 const HIDDEN_RETRY_MS = 600000;   // a page hidden for this long that becomes visible again asks the link to try once (src/online/link.js keeps those to one in ten minutes)
 const MENU_MS = 600000;   // a player in a menu or the Garage, with the page in sight, stays on the others' streets this long; then the idle rule below takes over
 // Keep total silence well below the 32.768 s half range of the sender clock.
@@ -106,7 +109,7 @@ export function createOnline(env) {
 
   const rm = createRemotes(env);
   const others = new Map();   // handle -> { handle, name, vehicle, livery, lastRx, x, z, tokens, tokT, shown, held, far, near, fts, infoKey, infoAt, lastSay, lastOffer, mutedUntil, lastHello }
-  const stats = { predictions: 0, corrections: 0, errorCm: 0, sleeping: false, sleepMs: 0, combined: 0, tx: 0, txBytes: 0, rx: 0, rxBytes: 0, rxBad: 0, rxDropped: 0, rxDup: 0, enters: 0, leaves: 0, threw: 0, connects: 0, drops: 0, batches: 0, states: 0, audience: 0, rxMs: 0, updMs: 0, updN: 0 };
+  const stats = { predictions: 0, corrections: 0, errorCm: 0, sleeping: false, sleepMs: 0, combined: 0, tx: 0, txBytes: 0, rx: 0, rxBytes: 0, rxBad: 0, rxDropped: 0, rxDup: 0, enters: 0, leaves: 0, threw: 0, connects: 0, drops: 0, renewed: 0, batches: 0, states: 0, audience: 0, rxMs: 0, updMs: 0, updN: 0 };
   let ready = false, selfHandle = 0, onlineCount = 0;   // ready: the relay has answered our HELLO
   let maxTracked = 16, relayVer = 0, rosterLong = false;                   // set by WELCOME: the players the relay will send and the protocol it speaks
   let audience = null;                                  // the band the relay last told us (AUDIENCE): 0 nobody holds us, 1 to 8 how far the nearest holder is; null until told, and always on a relay of protocol 2
@@ -134,10 +137,12 @@ export function createOnline(env) {
   const whyNot = createReach({ url: relayUrl, onChange: s => { if (s) link.daily(s === 'quota' || s === 'budget'); } });
   let helloAt = NaN, stateCursor = 0;
   const stateTimes = new Float64Array(4).fill(-Infinity);
+  const pulse = createPulse(), pageId = crypto.getRandomValues(new Uint8Array(SESSION_LEN));   // pageId: random, new at every opening of the page, kept nowhere
+  pageId[0] ||= 1;
   const link = createLink({
     url: relayUrl,
     onFail: info => { ev('fail', { code: info.code }); whyNot.failed(info); },
-    onOpen() { whyNot.opened(); stats.connects++; ev('open'); helloAt = performance.now(); stateTimes.fill(-Infinity); tx(helloFrame(packInfo(vehId(), livId(), myName), WANT_K)); sentInfoKey = infoKey(); infoAt = performance.now(); },
+    onOpen() { pulse.reset(); whyNot.opened(); stats.connects++; ev('open'); helloAt = performance.now(); stateTimes.fill(-Infinity); tx(helloFrame(packInfo(vehId(), livId(), myName), WANT_K)); sentInfoKey = infoKey(); infoAt = performance.now(); },
     onFrame: testing ? d => { const t = performance.now(); onFrame(d); stats.rxMs += performance.now() - t; } : onFrame,   // with ?p2p on a local page: the time spent in handling frames, for tools/online/pagecrowd.mjs
     onClose() { stats.drops++; ev('close'); forgetAll(); },
   });
@@ -379,7 +384,7 @@ export function createOnline(env) {
     const packet=pilot.wrap(f,now,fleet);
     if (tx(packet)) {
       pilot.sent(packet,now);
-      stateTimes[stateCursor++ & 3] = now;
+      stateTimes[stateCursor++ & 3] = now; pulse.sent(now);
       streets.sent(impacts, now, early);
       last = { ...readOwnState(f), t: now, rested: stats.sleeping }; forceState = false;
     }
@@ -394,7 +399,7 @@ export function createOnline(env) {
     const keep = last?.rested || audience === 0 ? interval || KEEP_PARKED : KEEP_PARKED;
     if (last && (now - last.t < SEND_NEAR || last.away && !forceState && now - last.t < keep)) return;
     const f = stateFrame({ ...carState(now), v: 0, steer: 0, roll: 0, lean: 0, fl: 0, k: 0, a: 0, away: true });
-    if (tx(f)) { stateTimes[stateCursor++ & 3] = now; last = { ...readState(f, 1), t: now, rested: !!last?.away }; forceState = false; }
+    if (tx(f)) { stateTimes[stateCursor++ & 3] = now; pulse.sent(now); last = { ...readState(f, 1), t: now, rested: !!last?.away }; forceState = false; }
   }
 
   // ---------- incoming (untrusted) ----------
@@ -406,16 +411,21 @@ export function createOnline(env) {
     p.tokens = Math.min(RATE_BURST, p.tokens + (now - p.tokT) * RATE_PER_S / 1000); p.tokT = now;
     if (p.tokens < 1) return false; p.tokens--; return true;
   }
-  const bucket = { tokens: GLOBAL_BURST, t: performance.now() };
+  const bucket = { tokens: GLOBAL_BURST, t: performance.now() }, control = { tokens: CONTROL_BURST, t: performance.now() };
+  function takeControl(now) {
+    control.tokens = Math.min(CONTROL_BURST, control.tokens + (now - control.t) * CONTROL_PER_S / 1000); control.t = now;
+    if (control.tokens < 1) return false;
+    control.tokens--; return true;
+  }
   function takeGlobal(now) {
     bucket.tokens = Math.min(GLOBAL_BURST, bucket.tokens + (now - bucket.t) * GLOBAL_PER_S / 1000); bucket.t = now;
     if (bucket.tokens < 1) return false;
     bucket.tokens--; return true;
   }
   function onFrame(data) {   // a frame from the relay. Whatever is in it, nothing here may throw: the game's frame loop and the socket's handler are the callers
-    const now = performance.now(); stats.rx++;
+    const now = performance.now(); stats.rx++; pulse.heard();
     // the whole relay's bucket is taken per state: here for every frame but a batch (which takes one for each of its states, in route())
-    const first = toBytes(data); if (!first || first[0] !== IN.BATCH) { if (!takeGlobal(now)) { stats.rxDropped++; return; } }
+    const first = toBytes(data); if (!first || first[0] !== IN.BATCH) { const state = !first || first[0] === IN.STATE || first[0] === IN.STREET || first[0] === IN.FLEET; if (!(state ? takeGlobal(now) : takeControl(now))) { stats.rxDropped++; return; } }
     try { route(data, now); } catch (e) { stats.threw++; }
   }
   function route(data, now) {
@@ -435,6 +445,7 @@ export function createOnline(env) {
     }
     if (!ready) { stats.rxBad++; return; }   // nothing else means anything before that
     if (f.type === IN.STREET_SYNC) {
+      pulse.synced(now);
       // Match only a recently sent state. A wrapped 16-bit timer by itself
       // cannot distinguish stale replies from low latency.
       const sent = stateTimes.find(t => (Math.round(t) & 65535) === f.t16 && now - t <= 250);
@@ -448,7 +459,7 @@ export function createOnline(env) {
       return;
     }
     if (f.type === IN.ONLINE) { onlineCount = f.online; return; }
-    if (f.type === IN.CAPS) { pilot.enable(relayVer>=3 && (b[1]&CAP_FLEET) && params.get('pilot')!=='off'); bundleAllowed=relayVer>=3 && !!(b[1]&CAP_BUNDLE); streets.enable(f.street && relayVer >= 3); if (streets.enabled) { startStreetClock(now); forceState = true; } rosterLong = f.rosterLong; partsAllowed = f.parts && relayVer >= 3; return; }   // sent after WELCOME by a relay that has the long roster; an older one sends nothing, and then we ask the old way
+    if (f.type === IN.CAPS) { if (relayVer >= 3 && (b[1] & CAP_SESSION)) tx(sessionFrame(pageId)); pilot.enable(relayVer>=3 && (b[1]&CAP_FLEET) && params.get('pilot')!=='off'); bundleAllowed=relayVer>=3 && !!(b[1]&CAP_BUNDLE); streets.enable(f.street && relayVer >= 3); if (streets.enabled) { startStreetClock(now); forceState = true; } rosterLong = f.rosterLong; partsAllowed = f.parts && relayVer >= 3; return; }   // sent after WELCOME by a relay that has the long roster; an older one sends nothing, and then we ask the old way
     if (f.type === IN.ROSTER) { roster = f.list; onlineCount = f.online; rosterGot = performance.now(); return; }
     if (f.type === IN.AUDIENCE) {   // how far the nearest holder is: a nearer one than before, or the first, is owed a state at once (it holds our latest, possibly old, from its ENTER)
       if (relayVer < 3) { stats.rxBad++; return; }
@@ -498,8 +509,9 @@ export function createOnline(env) {
       p = newPlayer(f.handle); others.set(f.handle, p); stats.enters++; if (relayVer < 3) forceState = true; ev('enter', { handle: f.handle });   // protocol 2: a newcomer in our set is owed a state at once, the guess that it holds us too; protocol 3 tells us who holds us (AUDIENCE)
     }
     const key = f.info.vehicle + '|' + f.info.livery + '|' + f.info.name;
+    p.infoNext = null;
     if (key === p.infoKey) return;
-    if (p.infoKey && now - p.infoAt < INFO_GAP_MS * 0.4) { stats.rxDropped++; return; }   // faster than a real client changes its name
+    if (p.infoKey && now - p.infoAt < INFO_GAP_MS * 0.4) { p.infoNext = f; return; }   // faster than a real client changes its name, or two that a stall brought together: the last one is taken in a moment (rank)
     p.infoKey = key; p.infoAt = now;
     const sm = streetModel(f.info.vehicle), v = VEHICLES[f.info.vehicle] || VEHICLES[0];   // untrusted: an unknown vehicle is the lapa, an unknown livery its first
     if (f.info.vehicle !== FOOT) { clearProp(p); p.parking = null; }
@@ -598,7 +610,7 @@ export function createOnline(env) {
   const followRoute = env.followRoute || [];
   const fguide = createGuide({ car, mapRoute: followRoute, graph: () => env.traffic && env.traffic.graph });
   let following = 0, followAt = { x: 0, z: 0 }, followClock = 0, pendingFollow = 0, pendingUntil = 0;
-  const askRoster = now => { if (relayVer >= 3 && now - rosterAsked > 3100 && tx(rosterFrame(rosterLong))) rosterAsked = now; };
+  const askRoster = now => { if (relayVer >= 3 && now - rosterAsked > 3100 && tx(rosterFrame(rosterLong))) { rosterAsked = now; return true; } return false; };
   const missionOn = () => inMission();   // (defined below with the drinks; a pub, a rave or a leaf is not a mission here either)
   const placeOf = (x, z) => townAt(x, z) || areaAt(x, z) || 'Palermo';
   const distText = d => d < 1000 ? `${Math.max(10, Math.round(d / 10) * 10)} m` : `${(d / 1000).toFixed(d < 10000 ? 1 : 0).replace('.', lang() === 'en' ? '.' : ',')} km`;
@@ -1085,11 +1097,15 @@ export function createOnline(env) {
     if (!document.hidden && now - playedAt < MENU_MS && online()) { activeAt = now; link.want(true); }
     sendAway(now);
   }, 500);
-  addEventListener('offline', () => link.want(false));
-  addEventListener('online', () => link.retryNow());
+  addEventListener('offline', () => link.lost());
+  addEventListener('online', () => link.back());
+  // a socket that looks open and leads nowhere (src/online/pulse.js): a new one at once. The page is doubted, and the relay asked, when it was hidden for a while or the phone went from one network to another
+  const doubt = () => { const now = performance.now(); if (!ready || relayVer < 3) return; if (askRoster(now)) pulse.asked(now); };
+  setInterval(() => { if (link.state === 'open' && pulse.tick(performance.now())) { stats.renewed++; ev('renew'); link.renew(); } }, 1000);
+  navigator.connection?.addEventListener?.('change', doubt);
   // a page that comes back after being hidden for a while may find the relay back; the link decides whether that is too soon after the last time
   let hiddenAt = 0;
-  document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = performance.now(); else if (hiddenAt && performance.now() - hiddenAt >= HIDDEN_RETRY_MS) { hiddenAt = 0; link.retryNow(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = performance.now(); else if (hiddenAt) { const away = performance.now() - hiddenAt; hiddenAt = 0; if (away >= HIDDEN_ASK_MS) doubt(); if (away >= HIDDEN_RETRY_MS) link.retryNow(); } });
   addEventListener('pagehide', () => link.want(false));
 
   // ---------- the cap on cars, whatever the relay sends ----------
@@ -1098,6 +1114,7 @@ export function createOnline(env) {
   function rank(now) {
     const known = [], cap = shownCap();
     for (const p of others.values()) {
+      if (p.infoNext && now - p.infoAt >= INFO_GAP_MS * 0.4) onEnter(p.infoNext, now);
       if (!Number.isFinite(p.x)) { p.held = true; continue; } // no real-world position yet, takes no slot
       p.rankDistance = Math.hypot(p.x - car.x, p.z - car.z);
       known.push(p);

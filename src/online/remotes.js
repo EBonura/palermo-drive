@@ -19,6 +19,7 @@ import { unpackLook } from '../sciarra/look-wire.js';
 import { driver } from '../garage/driver.js';   // the crowd's scale: another player on foot is the size of everybody else on foot (src/main.js pedestrian)
 
 const DELAY = 150;             // interpolation buffer, ms: the least. Each remote's own buffer follows how often its snapshots really come (gap and jitter, below), so a car
+const JIT_CAP = 400;           // ms: a snapshot later than this says the line stood still, not that it is uneven, and must not hold the buffer at its longest for half a minute after
 const DELAY_MAX = 400;         // at most this far behind: every link is direct or through TURN at the full rate (the 3 a second relay fallback is gone), so a longer buffer only adds lag
 const EXTRAP = 250;            // longest extrapolation, ms (or one and a half times the usual gap between snapshots, if longer, up to EXTRAP_MAX)
 const EXTRAP_MAX = 800;
@@ -56,7 +57,7 @@ export function createRemotes(env) {
       if (d > 25 + 0.045 * gap) r.snaps.length = 0; // teleport (respawn, or came back from far away)
       else { if (r.model) before = sample(r, s.arr); if (gap > 300 && Math.abs(l.v) < 0.5) r.snaps.push({ ...l, t: Math.max(l.t + 1, s.t - 100) }); }   // it sat still until just now
       if (gap > 0 && gap < 3000) {   // how often snapshots come, and how unevenly: one late snapshot raises the jitter at once, and it comes down slowly, so the buffer is ready for the next one
-        if (!r.gap) { r.gap = gap; r.jit = gap * 0.2; } else { const dev = Math.abs(gap - r.gap); r.jit += (dev - r.jit) * (dev > r.jit ? 0.3 : 0.02); r.gap += (gap - r.gap) * 0.1; }
+        if (!r.gap) { r.gap = gap; r.jit = gap * 0.2; } else { const dev = Math.min(JIT_CAP, Math.abs(gap - r.gap)); r.jit += (dev - r.jit) * (dev > r.jit ? 0.3 : 0.02); r.gap += (gap - r.gap) * 0.1; }
       }
     }
     r.snaps.push(s); if (r.snaps.length > 16) r.snaps.shift();
@@ -77,7 +78,7 @@ export function createRemotes(env) {
     if (!r.sync) { r.sync = true; r.offA = r.offB = o; r.offT = s.arr; r.jit = 10; }   // the buffer comes down from where it was at follow()'s pace, never with a jump
     if (s.arr - r.offT > 10000) { r.offB = r.offA; r.offA = o; r.offT = s.arr; }   // two windows, so a lasting change of the path's delay is taken within 20 s
     r.offA = Math.min(r.offA, o);
-    const off = Math.min(r.offA, r.offB), late = o - off;
+    const off = Math.min(r.offA, r.offB), late = Math.min(JIT_CAP, o - off);
     r.jit += (late - r.jit) * (late > r.jit ? 0.3 : 0.03);
     s.t = s.ts + off;
     const l = r.snaps[r.snaps.length - 1];
