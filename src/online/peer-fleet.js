@@ -31,6 +31,15 @@ function meanSpeed(v,now){
   return metres/AHEAD;
 }
 
+// A vehicle its player holds still (traffic.holdStreet) carries its shift 7 m further
+// out. No driver goes past 6, so a game from before this leaves that row out and the
+// rest of the update still counts.
+const HELD=7;
+const shift=(v,at)=>{
+  const s=v.swerve??0;
+  return v.holdMine && v.heldUntil>at ? s<0 ? Math.max(-12.7,s-HELD) : Math.min(12.7,s+HELD) : s;
+};
+
 export function encodeFleet(place,now,vehicles){
   if(!Number.isFinite(now) || !place)return null;
   const at=Math.round(now), centre={x:Math.round(place.x),z:Math.round(place.z)};
@@ -66,7 +75,7 @@ export function encodeFleet(place,now,vehicles){
     const clock=Math.round(v.sampleTime/10);
     data.setUint16(i+6,clock&65535,true);
     data.setUint8(i+8,clock>>>16);
-    data.setInt8(i+9,Math.max(-128,Math.min(127,Math.round((v.swerve??0)*10))));
+    data.setInt8(i+9,Math.max(-128,Math.min(127,Math.round(shift(v,at)*10))));
     // A bus at its stop does not move, but its timetable does.
     data.setUint8(i+10,v.freeSpeed ? Math.min(150,Math.round(100*meanSpeed(v,at)/v.freeSpeed)) : 100);
     if(++count===MAX)break;
@@ -89,8 +98,9 @@ export function decodeFleet(bytes,now){
     const id=key(route,departureMs), rate=bytes[i+10];
     if(!route || !validDeparture(departureMs,at) || rate>150 || seen.has(id))return null;
     seen.add(id);
+    const s=data.getInt8(i+9)/10, held=Math.abs(s)>6.5;
     rows.push({route,departureMs,clock:(data.getUint16(i+6,true)+65536*bytes[i+8])*10,
-      swerve:data.getInt8(i+9)/10,rate:rate/100});
+      swerve:held ? s-Math.sign(s)*HELD : s,rate:rate/100,held});
   }
   return {centre:{x:data.getInt16(6,true),z:data.getInt16(8,true)},at,rows};
 }

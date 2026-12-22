@@ -36,7 +36,7 @@ export function createLmLod({ fadeStep, settleFade, fadeS, nofade }) {
     for (const m of meshesOf(root)) {
       const b = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox);
       const dx = Math.max(b.min.x - x, 0, x - b.max.x), dz = Math.max(b.min.z - z, 0, z - b.max.z);
-      const radius = detD + (m.userData.fs ? 15 : 0);
+      const radius = (m.userData.lmDist || detD) + (m.userData.fs ? 15 : 0);
       const want = on && dx * dx + dz * dz < radius * radius;
       if (nofade) m.visible = want; else m.visible = fadeStep(m, want, dt, fadeS) !== 0;
     }

@@ -194,7 +194,8 @@ export function* endSteps(name, sliced = true) {
   for (const k in BINS) {
     if (sliced) yield* pauseModel();
     if (!BINS[k].length) continue;
-    const { base, det } = splitBin(k, BINS[k], DEFS[k].opts.alphaTest, name);   // (the small parts apart, shown near: src/landmarks/lmc-lod.js)
+    for (const p of BINS[k]) if (p.near) { const m = mesh(name, k, [p], '~' + dets.length); m.userData.lmDist = p.near; dets.push(m); }   // (a part with a light version of itself in the base: riprap.js)
+    const { base, det } = splitBin(k, BINS[k].filter(p => !p.near), DEFS[k].opts.alphaTest, name);   // (the small parts apart, shown near: src/landmarks/lmc-lod.js)
     if (base.length) g.add(mesh(name, k, base));
     if (det) for (const [c, geos] of det) dets.push(mesh(name, k, geos, '~' + c));
   }

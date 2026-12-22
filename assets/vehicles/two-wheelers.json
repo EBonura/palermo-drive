@@ -12,7 +12,7 @@
     "accentColor": "#f3eee3",
     "posture": "seated-scooter",
     "riderAnchors": {
-      "seat": [0, 0.78, -0.18],
+      "seat": [0, 0.78, -0.28],
       "leftHand": [0.31, 0.99, 0.44],
       "rightHand": [-0.31, 0.99, 0.44],
       "leftFoot": [0.15, 0.28, 0.22],
@@ -51,7 +51,7 @@
     "accentColor": "#1e232a",
     "posture": "seated-scooter",
     "riderAnchors": {
-      "seat": [0, 0.80, -0.20],
+      "seat": [0, 0.80, -0.32],
       "leftHand": [0.33, 0.98, 0.48],
       "rightHand": [-0.33, 0.98, 0.48],
       "leftFoot": [0.17, 0.29, 0.26],
@@ -90,7 +90,7 @@
     "accentColor": "#d94126",
     "posture": "seated-scooter",
     "riderAnchors": {
-      "seat": [0, 0.80, -0.06],
+      "seat": [0, 0.80, -0.28],
       "leftHand": [0.34, 1.02, 0.46],
       "rightHand": [-0.34, 1.02, 0.46],
       "leftFoot": [0.16, 0.29, 0.24],

@@ -97,7 +97,7 @@ export function entryClearance(probe,cars,height,switching=false){
   return back;
 }
 
-const fixed=v=>v.driverOut||v.pinT>0||v.stranded||v.down||v.grinder||v.vendorId!==undefined||v.hold2||v.dwell>0;
+const fixed=v=>v.held||v.driverOut||v.pinT>0||v.stranded||v.down||v.grinder||v.vendorId!==undefined||v.hold2||v.dwell>0;
 
 export function bodySolver(height,rewind,blocked) {
   // Reuse one sorted sweep. The extra work is bounded even for a jam.

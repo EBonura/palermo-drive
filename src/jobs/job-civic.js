@@ -29,7 +29,7 @@ import { areaAt } from '../city/danger.js';
 import { nearAlbero, QUIET_R } from '../landmarks/albero-falcone.js';
 const ALBERO_KEEP = QUIET_R + 30;   // no offence starts this close to the Albero Falcone (src/landmarks/albero-falcone.js), and one that comes within QUIET_R + 5 of it is called off
 
-const FIRST = [15, 20], EVERY = [35, 45], NEAR = [110, 260], TEST_NEAR = [30, 70], LOOSE = [80, 320], TEST_LOOSE = [8, 260], EXPIRE = 90, FAR_OUT = 400, ENGAGE = 35;
+const FIRST = [15, 20], EVERY = [35, 45], NEAR = [110, 260], TEST_NEAR = [30, 70], LOOSE = [80, 320], TEST_LOOSE = [8, 260], EXPIRE = 90, FAR_OUT = 400, ENGAGE = 35, HELD_RING = [80, 130], HELD_MS = 180000;
 const PAY = { munnizza: [3, 3], tripla: [3, 5], monopattino: [4, 2] };   // [basic, bonus] before PAY_X
 const CLEAN = 1, FINE = 5;
 const NOT_CARS = /vespa|monopatt|ape|carr|bus|polizia|police|carab|arrotino|sulky|bummul/i;   // a car of the traffic, old models or the new families: no two-wheelers, Apes, carriages, buses or police
@@ -310,23 +310,31 @@ export default function setup(X) {
     let c = find(near(), 2.5, (e, v) => e && !e.ped && !e.fr && e.w >= 6 && e.rank >= 2 && e.len >= 40 && v.t >= 10 && e.len - v.t >= 24);
     if (!c.length) c = find(loose(), 1.5, (e, v) => e && !e.ped && !e.fr && e.w >= 5 && e.len >= 20 && v.t >= 3 && e.len - v.t >= 10);
     if (!c.length && force) c = find([0, 400], 0, e => !e || !e.ped);
+    let shared = 0;
+    if (!c.length && traffic.sharing()) {   // online the cars are everybody's: one is stopped where it is, every player sees it stand there (traffic.holdStreet: three minutes at most, and within 160 m of here)
+      const ok = [...traffic.streetVehicles.values()].filter(v => { const e = v.route?.[0], d = Math.hypot(v.x - car.x, v.z - car.z); return isCar(v) && e && !e.ped && !e.fr && !e.br && e.w >= 6 && e.rank >= 2 && v.t >= 17 && e.len - v.t >= 24 && d >= HELD_RING[0] && d <= HELD_RING[1] && !nearAlbero(v.x, v.z, ALBERO_KEEP); });
+      while (ok.length && !shared) { const v = ok.splice(Math.random() * ok.length | 0, 1)[0]; if (traffic.holdStreet(v.streetId, HELD_MS)) { shared = v.streetId; c.push(v); } }
+    }
     if (!c.length) return null;
-    const v = pick(c); v.hold2 = 1; v.civ = v.wanted = true;   // wanted: the traffic does not take it off the street while it is out of sight (cull in src/traffic/traffic.js); it did, within seconds, and the job failed by itself
+    const v = pick(c); v.civ = true; if (!shared) { v.hold2 = 1; v.wanted = true; }   // wanted: the traffic does not take it off the street while it is out of sight (cull in src/traffic/traffic.js); it did, within seconds, and the job failed by itself
+    const letGo = () => { v.civ = false; if (shared) traffic.releaseStreet(shared); else v.hold2 = 0; };
     const o = { type: 'tripla', v, x: v.x, z: v.z, who: 0, state: 'arrive', t0: 0, honk: 3 };
     o.head = () => [v.x, groundAt(v.x, v.z) + 2.6, v.z];
     const fwd = () => [Math.sin(v.h), Math.cos(v.h)], right = () => [-Math.cos(v.h), Math.sin(v.h)];
     o.update = dt => {
       if (v.dead) { o.state = o.state === 'done' ? 'done' : 'gone'; return; }
       o.x = v.x; o.z = v.z; o.t0 += dt;
+      if (shared && /^(arrive|parked|called)$/.test(o.state) && !v.fly && !(v.streetId === shared && v.held)) { if (o.t0 > 1) { letGo(); o.state = 'gone'; return; } }   // the three minutes are up, or this player went too far: it has driven on
       if (o.state === 'arrive') {
         if (v.v < 0.4) {   // stopped: hazards on, the driver gets out and goes for a coffee
-          v.hold2 = 2; o.state = 'parked';
+          if (!shared) v.hold2 = 2;
+          o.state = 'parked';
           const [rx, rz] = right(), [fx, fz] = fwd(), off = v.ty.W / 2 + 0.8;
           let px = v.x + rx * off, pz = v.z + rz * off;
           for (let k = 1; k <= 8; k++) { const qx = v.x + rx * (off + k * 0.6), qz = v.z + rz * (off + k * 0.6); if (peds.pavementAt(qx, qz)) { px = qx + fx * 16; pz = qz + fz * 16; break; } }
           o.who = spawn(pick(DRIVERS), v.x + rx * off, v.z + rz * off);
           if (o.who > 0) peds.walkTo(o.who, px, pz, 1.3, () => { if (cur === o && o.state === 'parked') { peds.face(o.who, v.x, v.z); say(o.who, line(L.coffee)); } });
-        } else if (o.t0 > 14) { v.hold2 = 0; v.civ = false; o.state = 'gone'; }
+        } else if (o.t0 > 14) { letGo(); o.state = 'gone'; }
         return;
       }
       const on = ((o.t0 * 1.5) % 1) < 0.5 && o.state !== 'gone' && !v.fly, [fx, fz] = fwd(), [rx, rz] = right(), y = groundAt(v.x, v.z) + 0.75;
@@ -342,7 +350,7 @@ export default function setup(X) {
       }
     };
     function leave() {   // the driver back at his car: in, and off
-      drop(o.who); o.who = 0; v.hold2 = 0; v.civ = false; v.boost = 1.6; win(o, true);
+      drop(o.who); o.who = 0; letGo(); if (!shared) v.boost = 1.6; win(o, true);
     }
     o.strike = (x, z, fx, fz, heavy, r) => {
       if (o.who > 0 && reachPed(o.who, x, z, fx, fz, r || 2.3)) {
@@ -362,8 +370,8 @@ export default function setup(X) {
       if (o.state === 'parked' && o.who > 0) { o.state = 'called'; say(o.who, line(L.running)); const [rx, rz] = right(); peds.walkTo(o.who, v.x + rx * (v.ty.W / 2 + 1.2), v.z + rz * (v.ty.W / 2 + 1.2), 3.2); }
       return { x: v.x - fx * 0.5, y: groundAt(v.x, v.z) + 1.1, z: v.z - fz * 0.5 };
     };
-    o.escape = () => { v.hold2 = 0; v.civ = false; if (o.who > 0) peds.walkTo(o.who, v.x, v.z, 3.4, () => drop(o.who)); };
-    o.clear = () => { if (!v.dead && v.civ) { v.hold2 = 0; v.civ = false; } };
+    o.escape = () => { letGo(); if (o.who > 0) peds.walkTo(o.who, v.x, v.z, 3.4, () => drop(o.who)); };
+    o.clear = () => { if (v.civ && (shared || !v.dead)) letGo(); };
     return o;
   }
 
