@@ -19,16 +19,17 @@ try {
     await p.waitForFunction(()=>window.game?.sfida && !document.querySelector('#loading:not(.gone)') && window.__missions?.newbookclub?.count()===20);
     await p.keyboard.press('e');
     await p.waitForFunction(()=>game.car.onFoot);
+    await new Promise(r=>setTimeout(r,2000));   // the slap key does nothing while the player is still getting out
     await p.evaluate(async test=>{
       for (let i=0;i<40;i++) await new Promise(requestAnimationFrame);
       const {car,pedestrians:p,sfida}=game;
       const x=car.x+Math.sin(car.th)*.9,z=car.z+Math.cos(car.th)*.9;
       window.trace={hit:false,miss:false,need:0};
       if (test==='bump') {
+        Math.random=()=>.85;   // three slaps, rolled as the bump is taken up
         const detail={v:p.variantsOf('ragazzo')[0],x,z,sure:true,retaliation:false};
         dispatchEvent(new CustomEvent('pd-grudge',{detail}));
         if(!detail.ok) throw Error('Bump not accepted');
-        Math.random=()=>.85;
       } else {
         const id=p.spawnScripted('ragazzo',x,z);
         if(id<0) throw Error('Scripted slots exhausted');
