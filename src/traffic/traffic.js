@@ -1836,7 +1836,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       v.ignored=own && v.stuck>15 || tail && (v.ignored || v.stuck>2.5);   // no way round it either: through it rather than a street that never moves again
     }
     avoidance.refresh(synced, synced && env.streetPeers?.(), synced && vs);
-    let reserved=0, tails=0, vendorsInRange=0;
+    let reserved=0, tails=0, vendorsInRange=0, solo=0;
     // The opening frame still contains the outgoing private fleet.
     // Do not charge those cars to the shared budget or wait behind them.
     // Two spare instance slots cover visible end-of-route handovers.
@@ -1846,6 +1846,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       // A vendor entering the outer 235 m streaming ring must not
       // evict an unrelated car halfway through a shared intersection.
       if(v.vendorId!==undefined && !v.vendorInRange)continue;
+      // Only this player has it (a job's): it needs a slot to be drawn, but it must not cost the street a vehicle the others have.
+      if(v.solo)solo++;
       if(focus.shared && v.vendorId!==undefined)vendorsInRange++;
       reserved++;
     }
@@ -1853,7 +1855,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     // the street must be in the very first collision test after a jump.
     const capacity=Math.max(0,MAXV-reserved);
     admissionTarget=focus.shared?density(focus.x,focus.z):target;
-    const slots=Math.min(capacity,Math.max(0,admissionTarget-reserved+vendorsInRange));
+    const slots=Math.min(capacity,Math.max(0,admissionTarget-reserved+vendorsInRange+solo));
     const moved=Math.abs(car.x-lastPlayerX)>12 || Math.abs(car.z-lastPlayerZ)>12;
     pairedSteps(sharedSteps,now,focus.shared,!sharing || !lanes.active.size || moved, synced && !lanes.active.size && !moved);
     const {first,tick}=sharedSteps;
