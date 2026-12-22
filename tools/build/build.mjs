@@ -114,6 +114,7 @@ const carCode = esbuild.buildSync({ ...HYPOT, define: { 'Math.hypot': 'pdHypot' 
 const carName = `car-worker.${hash(Buffer.from(carCode))}.js`; fs.writeFileSync(path.join(OUT, 'js', carName), carCode);
 
 import { packUniforms, bindBuiltinUniforms } from './uniform-packing.mjs';
+import { oneShaderPass, boundsFromArrays } from './less-garbage.mjs';
 import { detachLostContext } from './context-loss.mjs';
 import { indexInstanceBindings } from './instance-bindings.mjs';
 import { oneObjectLayout } from './object-layout.mjs';
@@ -123,10 +124,10 @@ const plugin = {
   name: 'pd',
   setup(b) {
     b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.core\.js$/ }, a => ({
-      contents: oneObjectLayout(worldSpaceCulling(fs.readFileSync(a.path, 'utf8'))), loader: 'js'
+      contents: boundsFromArrays(oneObjectLayout(worldSpaceCulling(fs.readFileSync(a.path, 'utf8')))), loader: 'js'
     }));
     b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.module\.js$/ }, a => ({
-      contents: [detachLostContext, indexInstanceBindings, packUniforms, bindBuiltinUniforms, cacheViewLights, projectDepth, staticWorldMatrices, cacheFrameMarks, cacheAttributeVersions]
+      contents: [oneShaderPass, detachLostContext, indexInstanceBindings, packUniforms, bindBuiltinUniforms, cacheViewLights, projectDepth, staticWorldMatrices, cacheFrameMarks, cacheAttributeVersions]
         .reduce((source, transform) => transform(source), fs.readFileSync(a.path, 'utf8')),
       loader: 'js'
     }));
