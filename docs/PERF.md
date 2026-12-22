@@ -1353,3 +1353,5 @@ Tried and left out, because the picture has to stay identical and none of them s
 - *The leaf cards of a crown drawn from the outside in* (`treegeo.js`): with the sort above, 21 % fewer leaf pixels at Giardino Inglese, 16 % at Politeama, 7 % on Viale Regione. Up to about 170 of 1.3 million pixels differ in a view, where two leaves have the same depth and the later draw wins. No saving above the noise at the phone's pixel ratio or at four times it.
 - *The leaves' depth first, then their light only where they are in front*: 0.47 ± 0.18 ms slower at Giardino Inglese, no change on Viale Regione, and up to about 150 pixels differ in a view.
 - *The hills after every other solid draw*: no saving, and pixels differ on Viale Regione.
+
+Against live (f7ba0a29, `areas.mjs`, both built the same way) trees, ground and streets draw about what they did at six of the seven places. Viale Regione has 17 to 19 thousand tree triangles more: the gardens planted from the orthophoto on 22 December (4500ef92).
