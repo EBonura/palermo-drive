@@ -78,6 +78,7 @@ import { collectStops, inWaitingArea } from './stop-weeds.js';
 import { tramClearance } from './tram-clearance.js';
 import { plantingMask } from './planting-mask.js';
 import { channelClearance } from './channel-clearance.js';
+import { coastBanks } from './coast-banks.js';
 import { riverBanks } from './river-banks.js';   // cane and scrub along the Oreto beside its bridges
 import { cemSet, cemMesh } from './cemetery-props.js';   // the tombs and chapels of the big cemeteries (one merged mesh a tile)
 import { fuelSet, fuelMeshes } from './fuel-props.js';   // the petrol stations of the fuel points (one merged mesh per tile)
@@ -4600,6 +4601,7 @@ function* generate(S, BUD) {
       // ...and the banks of the Oreto beside its bridges: cane, bramble and scrub where the game had bare ground (src/props/river-banks.js)
       stats.river_bank = yield* riverBanks({ S, hash3, inB, asphalt, nearBridge, nearWall, over: BUD.over, groundY,
         cane: (x, z, k, a, b, c) => spr(sprPick(SPR_CANE, a), x, z, k, a, b, c), shrub: (x, z, k, a) => spr(sprPick(['spr_bush', 'spr_lentisk', 'spr_bush', 'spr_pear', 'spr_pear_b', 'spr_fennel'], a), x, z, k, a, k * 0.7 % 1, 1 - a), tree: (x, z, k, a) => spr('spr_ailanthus', x, z, 1.1 + k * 1.4, a, 0.5, 1 - a) });   // (2D sprites only: the first pass used 3D scrub and cost 29,000 triangles a spot)
+      stats.coast_bank = yield* coastBanks({ S, spr, hash3, inB, asphalt, over: BUD.over });   // the bank at the Addaura, the garden at Romagnolo
       // ...and the plots themselves: the bare ground of the outskirts (no street layer, no mapped land cover, no house within 3 m) is not bare in the photos but scrub, carob and olive
       // in clumps with clearings between (a value noise of 50 m decides where the clumps are, so they have shape, and a spot always gets the same answer).
       const kerbed = S.paintMasks?.kerbed || (yield* rasterMaskIter([S.raised, S.green, S.paving], S.aoi, 1));
