@@ -131,6 +131,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
     if (size.len > SHOW_LEN) { rig.root.scale.setScalar(SHOW_LEN / size.len); measure(); }   // the lorry (8.9 m) would not fit the workshop (9.2 by 11.2 m): it stands on the turntable as a smaller model
     blob.scale.set(size.wid * 1.5 + 0.4, 1, size.len * 1.2 + 0.4); blob.position.set(0, room.top + 0.012, 0);
     if (room.onLook) room.onLook(look);
+    if (open) renderer.compile(rig.root, camera, scene);
   }
 
   // ---- pictures of a part on the vehicle, for the nodes of a part's tree (the owner, 5 December 2026: show the piece, not a tier mark) ----
@@ -145,7 +146,10 @@ export function createGarageScene({ renderer, vehicle, game }) {
   const thumbQ = [];
   let tScene = null, tCam = null;
   const _v2 = new THREE.Vector2(), _c = new THREE.Vector3(), _s = new THREE.Vector3(), _d = new THREE.Vector3();
-  function drawThumb(j) {
+  // In two frames: the first builds the vehicle and asks for its shaders, and the next frame comes once they are linked (src/main.js frame). `next` is the one between the two.
+  let next = null;
+  const dropNext = () => { if (next) { tScene.remove(next.r.root); next.r.dispose(); next = null; } };
+  function buildThumb(j) {
     if (!tScene) {
       tScene = new THREE.Scene(); tScene.background = new THREE.Color('#2e1e27');
       tScene.add(new THREE.HemisphereLight(0xfff2ea, 0x3a2430, 1.5));
@@ -153,9 +157,14 @@ export function createGarageScene({ renderer, vehicle, game }) {
       tCam = new THREE.PerspectiveCamera(28, 1, 0.05, 60);
     }
     tScene.environment = envRT ? envRT.texture : null;
-    const r = vehicle.buildVehicleModel(j.look, false), V = TVIEW[j.view] || TVIEW.top; r.root.inspect = true;
+    const r = vehicle.buildVehicleModel(j.look, false); r.root.inspect = true;
+    tScene.add(r.root); next = { j, r };
+    renderer.compile(r.root, tCam, tScene);
+  }
+  function drawThumb({ j, r }) {
+    const V = TVIEW[j.view] || TVIEW.top;
     if (r.driverMesh) r.driverMesh.visible=false;
-    tScene.add(r.root); r.pose({ t: 0 }); r.root.updateMatrixWorld(true);
+    r.pose({ t: 0 }); r.root.updateMatrixWorld(true);
     const bx = new THREE.Box3(); for (const m of r.meshes) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); _b.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); bx.union(_b); }
     bx.getSize(_s);
     let ext;
@@ -174,7 +183,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
       j.done(c);
     } finally {
       renderer.setScissorTest(false); renderer.setViewport(0, 0, _v2.x, _v2.y);
-      tScene.remove(r.root); r.dispose();
+      dropNext();
     }
   }
 
@@ -182,7 +191,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
   function frame(dt, sec) {
     if (!open || !room) return;
     if (fitting.active) return fitting.frame(dt);
-    if (thumbQ.length) { try { drawThumb(thumbQ.shift()); } catch (e) { console.warn('garage thumb', e); } }
+    if (next || thumbQ.length) { try { if (next) drawThumb(next); else buildThumb(thumbQ.shift()); } catch (e) { dropNext(); console.warn('garage thumb', e); } }
     const W = vp.w, H = vp.h, land = W > H * 1.1, panel = panelPx();
     // a panel on the right (a width), or a bar above and a band below ({ top, bottom }): the vehicle is framed in what is left
     const band = typeof panel === 'object' ? panel : null, pw = !band && land ? clamp(panel, 0, W * 0.8) : 0, ph = band ? Math.min(band.top + band.bottom, H * 0.7) : 0;
@@ -256,7 +265,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
     setInput, setLook, testHorn() { hornT = 1.6; },
     // a picture of a look for a tree node: view is a TVIEW key, w x h its size in CSS pixels; done(canvas) is called a frame or more later
     thumb(look, view, w, h, done) { thumbQ.push({ look, view, w: Math.round(w), h: Math.round(h), done }); },
-    clearThumbs() { thumbQ.length = 0; },
+    clearThumbs() { thumbQ.length = 0; dropNext(); },
     // what the camera looks at: { mode: 'orbit' | 'side' | 'rear' | 'front', d, h, ly } (the garage UI picks one per category)
     setFocus(f) { focus = f || { mode: 'orbit', d: 8.4, h: 3.0, ly: 0.75 }; },
     enter(look) {
@@ -270,7 +279,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
     leave() {
       if (!open) return;
       fitting.close();
-      open = false; game.garage = null; thumbQ.length = 0; renderer.toneMappingExposure = savedExposure;
+      open = false; game.garage = null; thumbQ.length = 0; dropNext(); renderer.toneMappingExposure = savedExposure;
       dropRig(); shownKey = '';
       if (vehicle.audio) { vehicle.audio.bassUpdate(false, 0, FAR, FAR); vehicle.audio.hornUpdate('', false, 0, FAR, FAR); }
     },
