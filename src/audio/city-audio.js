@@ -22,6 +22,7 @@ const CLIPS = ['beep2', 'beep3', 'long', 'angry1', 'angry2'];
 const PASSES = 6, HORNS = 4, TICK = 0.1;
 const MIX = { rumble: 0.14, hiss: 0.04, pass: 0.12, horn: 0.1, arrotino: 0.2, market: 0.32 };   // loudness of each layer at its loudest, before the Options volume
 const ARR_RANGE = 300, ARR_NEAR = 25, ARR_DUCK = 0.35, ARR_EAR = 285;   // metres; ARR_EAR: beyond it the loudspeaker is too faint to count (no pin)
+const ROOM = 1.6;   // the street with no music on: 4 dB up
 const SPEAKERS = 2;
 const ARR_FOUND = 15;   // metres from the lapa (or from you on foot) at which a knife-grinder is found: a few things in the Garage at half price (src/garage/garage.js startSale)
 
@@ -122,7 +123,7 @@ export function createCityAudio({ scene, camera, car, game, traffic, getRadio, m
   function work(dt, paused) {
     const vs = traffic.vehicles, cx = camera.position.x, cz = camera.position.z, t = ctx.currentTime;
     const r = getRadio(), vol = r ? r.sfxVolume : 0.8, dk = r && Number.isFinite(r.duck) ? r.duck : 1, quiet = document.hidden || paused ? 0 : 1;
-    g.bus.gain.setTargetAtTime(quiet * dk * clamp(vol, 0, 1), t, 0.15);
+    g.bus.gain.setTargetAtTime(quiet * dk * clamp(vol, 0, 1) * (r && r.heard ? 1 : ROOM), t, 0.15);
     if (quiet === 0 || vol <= 0.001) { for (const S of speakers) if (S.e) release(S, t); duckRadio(0); return; }
     const night = game.time ? game.time.night || 0 : 0, hour = game.time ? game.time.hour : 12;
     // the vehicles near: the traffic level (how busy the street is), the nearest moving ones for the pool

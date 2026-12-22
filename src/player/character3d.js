@@ -18,6 +18,7 @@ const T = {
   Group, MeshBasicMaterial, NearestFilter, Quaternion, QuaternionKeyframeTrack, SRGBColorSpace,
   Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3, VectorKeyframeTrack
 };
+const stepping = { Walk: 1, Jog: 1, Sprint: 1, Backpedal: 1 };
 let library;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -114,7 +115,10 @@ export function createCharacter3D(look) {
       sample(clip, .21 + .56 * clamp(jumpPhase, 0, 1));
       bones[0].position.y = .807;
     } else {
+      const half = cycle >= .5;
       cycle = (cycle + dt * tempo / clip.duration) % 1;
+      // A foot lands at 0 and at .5 of every gait (locomotion.js): counted for its sound.
+      if (stepping[name] && half !== (cycle >= .5)) root.userData.steps = (root.userData.steps || 0) + 1;
       sample(clip, cycle * clip.duration);
     }
     if (fade > 0) {
