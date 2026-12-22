@@ -717,10 +717,26 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
   let nearX=0,nearZ=0;
   // In view and near enough for the player to see it go.
   const close=v=>(v.x-nearX)**2+(v.z-nearZ)**2<60*60 && !!visible?.(v);
+  // Nothing turns up out of nothing in front of the player: neither where a route begins in the middle of a street, nor a trip
+  // that was left out nearby because the fleet was full. It stays out until nobody here is looking at it, or it is a long way off.
+  const unborn=new Map();
+  let filledAt=0;   // just arrived, by loading or by a jump: the street fills up whoever is looking
+  function appears(c,now){
+    if(!visible || c.p.kind===-3 || now<filledAt)return false;
+    const missed=unborn.get(c.id)===c.departureMs, d2=(c.pose.x-nearX)**2+(c.pose.z-nearZ)**2;
+    if(!missed && d2>60*60 && !(c.t-c.p.start<1500 && c.p.prev?.end!==c.p.start))return false;
+    if(d2<125*125 && visible(c.pose)){
+      if(!missed){if(unborn.size>200)unborn.clear();unborn.set(c.id,c.departureMs);}
+      return true;
+    }
+    if(missed)unborn.delete(c.id);
+    return false;
+  }
   function update(x,z,now,limit,focusX=x,focusZ=z,paired=false,capacity=limit){
     // Opposite cameras must not select different boundary departures
     // that subsequently change who enters the junction first.
     if(paired){x=focusX;z=focusZ;}
+    if(!loaded || (focusX-nearX)**2+(focusZ-nearZ)**2>30*30)filledAt=now+4000;
     nearX=focusX;nearZ=focusZ;
     if(stamp!==G.version||Math.abs(x-cx)>30||Math.abs(z-cz)>30)prepare(x,z);
     const dt=Math.min(.1,Math.max(0,now-previous)/1000);previous=now;
@@ -851,6 +867,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
       // Only vehicles carrying a braking delay need a second path lookup.
       let pos=c.pose;
       if(v?.lag){pose(G,c.p,Math.max(c.p.start,c.t-v.lag),scratch);pos=scratch;}
+      if((!v||v.dead) && !arrivals.has(c.id) && appears(c,now))continue;
       if(!v||v.dead){
         const a=arrivals.size && arrivals.get(c.id);
         if(a){
