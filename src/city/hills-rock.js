@@ -7,19 +7,23 @@ import * as THREE from 'three';
 // Keep the three projections independent of view direction. Height skews
 // the fine detail so even a vertical face has grain.
 export const ROCK_GLSL = `
-float rkY = HPOS.y, rkS = 1.0 - clamp( HNY, 0.0, 1.0 ), rkC = 0.0;
+float rkY = HPOS.y, rkS = 1.0 - clamp( HNY, 0.0, 1.0 ), rkC = 0.0, rkB = 0.0;
 vec3 rkRelief = vec3(0.0);
-if ( rkY > 40.0 && rkS > 0.01 ) {
-  float rkH = smoothstep(40.0, 110.0, rkY);
+if ( rkY > 28.0 && rkS > 0.01 ) {
+  float rkH = smoothstep(28.0, 80.0, rkY);
   float rkW = smoothstep(0.01, 0.06, rkS) * rkH;
   float rkRd = HROAD;
   vec4 mass = texture2D(rkNoise, HPOS.xz / 2048.);
   vec4 grit = texture2D(rkNoise, (HPOS.xz + vec2(.28, .14) * rkY) / 134.);
-  vec4 seams = texture2D(rkNoise, vec2((HPOS.x + .74 * HPOS.z) / 421., rkY / 967.));
+  // The upright seams are read along the wall, on the plane it faces (one slanted plane for all drew them as swirls on the walls that ran along it).
+  vec2 rkN = HNXZ * HNXZ; rkN *= rkN; float rkSide = rkN.x / (rkN.x + rkN.y + 1e-6);
+  vec4 seams = mix(texture2D(rkNoise, vec2(HPOS.x / 421., rkY / 1700.)), texture2D(rkNoise, vec2(HPOS.z / 421. + .37, rkY / 1700.)), rkSide);
   float speckle = grit.r - .5;
   float veins = seams.b + .22 * (mass.r - .5) + .2 * speckle;
   float muck = .62 * mass.b + .38 * grit.b;
-  float rkR = smoothstep(.15, .39, rkS + .19 * (grit.a - .5) + .2 * (mass.a - .5));
+  // Bare rock only on the real walls, from about 40 degrees. In the photos from Mondello, the Foro Italico and La Cala the skirts and the
+  // whole top of Monte Pellegrino are dark macchia and pines (they were pale rock from 30 degrees up).
+  float rkR = smoothstep(.225, .345, rkS + .17 * (grit.a - .5) + .17 * (mass.a - .5));
   rkC = rkR * rkH * (1. - .7 * rkRd);
 
   // Broad mottling, fractured vertical joints and broken ledges. The
@@ -29,17 +33,17 @@ if ( rkY > 40.0 && rkS > 0.01 ) {
   float chips = (1. - smoothstep(.04,.28,grit.g)) * (.35 + .65 * mass.a);
   float bed = abs(fract(rkY / 32. + .49 * mass.b + .12 * grit.b) - .5);
   float ledge = (1. - smoothstep(.01, .13, bed)) * smoothstep(.16, .65, mass.g);
-  vec3 rock = mix(vec3(.29,.253,.212), vec3(.57,.472,.372), veins);
-  rock = mix(rock, vec3(.46,.275,.155), smoothstep(.45,.81,mass.a) * .76);
+  vec3 rock = mix(vec3(.235,.218,.196), vec3(.53,.475,.405), veins);
+  rock = mix(rock, vec3(.46,.275,.155), smoothstep(.5,.84,mass.a) * .6);
   rock *= (1.1 + .45 * speckle + .2 * (seams.r - .5) - .21 * joint - .23 * ledge - .35 * split - .24 * chips);
   rkRelief = vec3(.23 * (seams.r - .5), .22 * speckle - .24 * ledge, .28 * (grit.r - .5));
 
   // Dark macchia gathering in crevices, dry grass, small pale scree fans.
   float bush = smoothstep(.39,.67,muck + .12 * joint + .09 * ledge);
-  vec3 scrub = mix(vec3(.24,.21,.11),vec3(.049,.081,.033),bush);
+  vec3 scrub = mix(vec3(.155,.15,.075),vec3(.036,.062,.026),bush);
   scrub *= .82 + .36 * grit.r;
   float scree = smoothstep(.54,.86,grit.a + .21 * mass.r - .23 * bush) * smoothstep(.09,.25,rkS);
-  scrub = mix(scrub,vec3(.39,.343,.271),scree * (1. - rkRd));
+  scrub = mix(scrub,vec3(.36,.325,.265),scree * .55 * (1. - rkRd));
   rock = mix(rock, scrub, .71 * bush * (joint + ledge * .37) * (1. - smoothstep(.33,.72,rkS)));
   // Ciaculli below Monte Grifone: broad patches of low scrub give way
   // to pale, tilted limestone beds. Reuse the three resident noise reads.
@@ -47,11 +51,17 @@ if ( rkY > 40.0 && rkS > 0.01 ) {
   float basin = smoothstep(.21,.68,mass.b + .22 * (grit.a-.5));
   float strata = abs(fract((rkY + .11*HPOS.x - .07*HPOS.z)/19. + .42*seams.r + .12*grit.r)-.5);
   float seam = (1.-smoothstep(.025,.15+smoothstep(400.,850.,rkY)*.05,strata)) * (.25+.75*mass.a);
-  rock = mix(rock,vec3(.59,.54,.46)*(.72+.44*grit.r),(.25+.32*ridge)*basin);
+  rock = mix(rock,vec3(.54,.505,.445)*(.72+.44*grit.r),(.2+.26*ridge)*basin);
   rock *= 1.05-.29*seam-.15*split;
   scrub = mix(scrub,vec3(.039,.068,.018)*(.68+.68*grit.a),basin*(1.-.74*ridge)*.72);
-  scrub = mix(scrub,vec3(.32,.255,.14),ridge*(1.-basin)*.45);
+  scrub = mix(scrub,vec3(.2,.175,.095),ridge*(1.-basin)*.45);
   rkRelief.y -= seam*.16*rkR;
+  // The walls are split top to bottom into buttresses: chimneys some 25 to 50 m apart, dark and with scrub at the back, that run up the face (the
+  // same seams map, a wide stretch of it). rkB is their depth in metres, and FACET_GLSL lights it as real relief.
+  float flute = smoothstep(.3,.62,seams.a + .12 * speckle), notch = 1. - smoothstep(.02,.3,seams.g);
+  rock *= .72 + .36 * flute;
+  rock = mix(rock, scrub * 1.1, .5 * (1. - flute) * rkR);
+  rkB = 11. * flute + 5. * veins - 3. * notch - 3. * ledge;
   if (rkRd > .01) {
     // Road benches remain earth even on the steepest mountain roads.
     vec3 earth = mix(vec3(.12,.085,.052),vec3(.26,.19,.12),muck);
@@ -68,6 +78,12 @@ if ( rkY > 40.0 && rkS > 0.01 ) {
 export const FACET_GLSL = `
 vec3 rkFace = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
 normal = normalize(mix(normal, rkFace, .58 * rkC) + rkC * rkC * (mat3(viewMatrix) * rkRelief));
+{ // the buttresses' own relief (Mikkelsen's bump from screen derivatives, no more texture reads)
+  vec3 rkX = dFdx(-vViewPosition), rkZ = dFdy(-vViewPosition), rkU = cross(rkZ, normal), rkV = cross(normal, rkX);
+  float rkD = dot(rkX, rkU);
+  vec3 rkG = sign(rkD) * (dFdx(rkB) * rkU + dFdy(rkB) * rkV) / max(abs(rkD), 1e-5);
+  normal = normalize(normal - rkC * rkG * min(1., 1.1 / max(length(rkG), 1e-4)));
+}
 `;
 
 // Grain, joint relief and two coarser, tileable channels in one small mipmapped map.
