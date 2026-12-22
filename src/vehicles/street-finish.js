@@ -46,8 +46,8 @@ export function streetFinish(name, base, family) {
     const b=dy/2,a=Math.sign(x)*dz/2;
     face([x,y-b,z+a],[x,y-b,z-a],[x,y+b,z-a],[x,y+b,z+a],color,kind);
   }
-  const spokes = name==='smart'? 8 : bus||ape||name.includes('van') ? 6 : 5;
-  const capped = looks[name]?.cap;
+  const spokes = name==='smart'? 8 : bus||name.includes('van') ? 6 : name==='apeBummuli' ? 4 : 5;
+  const capped = looks[name]?.cap || ape || scooter;   // plain pressed steel
   function wheel(x,z,r,b) {
     const sign = Math.sign(x), outer = x+sign*(b/2+.028);
     pivot = [r,z,z>0?1:0,scooter?0:x];
@@ -187,25 +187,37 @@ export function streetFinish(name, base, family) {
     };
     for(let i=-6;i<6;i++) for(let j=0;j<4;j++)
       face(prow(i,j/4),prow(i+1,j/4),prow(i+1,(j+1)/4),prow(i,(j+1)/4),0xffffff,SURF.paint);
+    // After the Ape 50 of the streets: a dark band across the nose with a lamp each side and the indicators at its corners, the slots of the grille
+    // between them, and a broad guard of black plastic standing out over the wheel.
+    const nose=(i,t,g)=>{const q=prow(i,t); return [q[0]*(1+g*.6),q[1],q[2]+g];};
+    const patch=(i,j,t,T,g,color,kind)=>face(nose(i,t,g),nose(j,t,g),nose(j,T,g),nose(i,T,g),color,kind);
+    for(let i=-5;i<5;i++) patch(i,i+1,.3,.64,.009,dark);
+    for(const s of [-1,1]) {
+      const part=(i,j,g,color,kind,t=.36,T=.58)=>s>0?patch(i,j,t,T,g,color,kind):patch(-j,-i,t,T,g,color,kind);
+      part(1.25,2,.016,0xfff1c9,SURF.head); part(2,2.9,.016,0xfff1c9,SURF.head);
+      part(3.05,4,.016,0xff8f14,SURF.amber); part(4,4.6,.016,0xff8f14,SURF.amber);
+    }
+    for(const t of [.4,.5]) { patch(-.9,0,t,t+.04,.015,0x4a4c50); patch(0,.9,t,t+.04,.015,0x4a4c50); }
+    const guard=(i,k)=>{const q=prow(i,0); return [q[0]*(1+.05*k),q[1]+.03-.15*k,q[2]+.012+.075*k];};
+    for(let i=-6;i<6;i+=2) face(guard(i,1),guard(i+2,1),guard(i+2,0),guard(i,0),dark);
     for(let j=0;j<12;j++) {
-      const lamp=(i,k,z)=>[.134*k*Math.cos(i*Math.PI/6),.699+.105*k*Math.sin(i*Math.PI/6),z];
-      face(lamp(j,1,1.297),lamp(j+1,1,1.297),lamp(j+1,.82,1.317),lamp(j,.82,1.317),steel,SURF.chrome);
-      face(lamp(j,.82,1.317),lamp(j+1,.82,1.317),lamp(j+1,.01,1.33),lamp(j,.01,1.33),0xfff1c9,SURF.head);
       const fender=(i,x)=>[x,.23+.283*Math.sin(i*Math.PI/12),1.05+.287*Math.cos(i*Math.PI/12)];
       pivot=[.23,1.05,2,0];
-      face(fender(j,-.094),fender(j,.094),fender(j+1,.094),fender(j+1,-.094),0xffffff,SURF.paint);
+      face(fender(j,-.094),fender(j,.094),fender(j+1,.094),fender(j+1,-.094),dark);
       pivot=fixed;
     }
     for(const s of [-1,1]) {
 
       const rail=(z,y)=>[s*(.6-(z+.12)*.096+.007),y,z];
       const near=s>0?.77:.018,far=s>0?.018:.77;
-      for(const y of [.43,.487,.902])face(rail(near,y),rail(far,y),rail(far,y+.023),rail(near,y+.023),steel,SURF.steel);
+      face(rail(near,.362),rail(far,.362),rail(far,.47),rail(near,.47),dark);   // the black sill
+      face(rail(near,.902),rail(far,.902),rail(far,.925),rail(near,.925),steel,SURF.steel);
       pivot=[.23,1.05,1,0];
       for(let j=0;j<10;j++) {
         const hub=(i,k,x)=>[s*x,.23+.226*k*Math.cos(i*s*Math.PI/5),1.05+.226*k*Math.sin(i*s*Math.PI/5)];
-        face(hub(j,1,.067),hub(j+1,1,.067),hub(j+1,.6,.075),hub(j,.6,.075),dark,SURF.sidewall);
-        face(hub(j,.6,.075),hub(j+1,.6,.075),hub(j+1,.01,.084),hub(j,.01,.084),j%2?steel:bright,SURF.chrome);
+        face(hub(j,1,.067),hub(j+1,1,.067),hub(j+1,.66,.075),hub(j,.66,.075),dark,SURF.sidewall);
+        face(hub(j,.66,.075),hub(j+1,.66,.075),hub(j+1,.46,.08),hub(j,.46,.08),j%2?dark:0xb4babd,j%2?SURF.plastic:SURF.steel);
+        face(hub(j,.46,.08),hub(j+1,.46,.08),hub(j+1,.01,.088),hub(j,.01,.088),0xb4babd,SURF.steel);
       }
       pivot=fixed;
     }
@@ -219,7 +231,6 @@ export function streetFinish(name, base, family) {
         end(s*.54,.443,-1.62,.2,.092,0xbf211d,SURF.tail);
         end(s*.605,.443,-1.623,.064,.092,0xed8821,SURF.amber);
       }
-      end(s*.183,.824,1.263,.069,.043,0xff8f14,SURF.amber);
     }
     if(['apePick','apeCrate','ape','apePol'].includes(name)) {
       for(let j=0;j<3;j++)end(0,.556+j*.111,-1.606,1.38,.036,0xdedfe0,SURF.paint);
@@ -262,7 +273,6 @@ export function streetFinish(name, base, family) {
   } else {
     for(const s of [-1,1]) {
       for(const z of [-.58,.62])wheel(s*.013,z,.22,.115);
-      side(s*.215,.45,.14,.036,.60,steel,SURF.chrome);
     }
   }
   const n=spec?keep.length:pos.count, total=n+points.length/3;

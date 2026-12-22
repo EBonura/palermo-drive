@@ -18,7 +18,7 @@ const PX = 0.0215;                      // metres per pixel on the lapa's seat: 
 const SEAT_ROW = 47;                    // the row of the frame where the hips are in the seated pose
 const SEAT = { y: 1.06, z: 0.14 };      // the top of the seat cushion and where the driver sits (vehicle units of the lapa, before the Lapa 50's 0.86 scale)
 const SPOT = {                          // where the bottom middle of the sprite is in the driver group of the others (x, y, z of the vehicle's tilt group): on the saddle, the car's driving seat, the sulky's bench
-  vespa: [0, 0.188, 0.2628], scooterone: [0, 0.298, 0.5803], motorino: [0, 0.103, 0.3056], tascia: [0.3, -0.207, 0.1064], camion: [0.6, 0.5345, 3.2], autobus: [0.64, 0.42, 4.55], sulky: [0, 1.06 - (64 - SEAT_ROW) * PX - .5, -.69],
+  vespa: [0, 0.04, 0.3], scooterone: [0, 0.01, 0.36], motorino: [0, 0.09, 0.3056], tascia: [0.3, -0.207, 0.1064], camion: [0.6, 0.5345, 3.2], autobus: [0.64, 0.42, 4.55], sulky: [0, 1.06 - (64 - SEAT_ROW) * PX - .5, -.69],
 };
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _c = new THREE.Vector3(), _f = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0), _z = new THREE.Vector3(0, 0, 1), _u = new THREE.Vector3(), _q3 = new THREE.Quaternion();
@@ -86,7 +86,7 @@ async function repaint() {
 // ---- the billboard in the seat
 function dressTo(rig, own, hip) {
   // Street shells have as little as .71 m from the hip to the roof. Leave room for hair.
-  const tp = rig.tpl.spec.tiltPivot, s = hip ? .86 : rig.kind === 'lapa' ? tp[1] / 0.45 : 1, k = PX * s, w = CELL.w * k, h = CELL.h * k;   // the lapae scale their whole model (the Lapa 50 by 0.86) and pivot at 0.45 m of it
+  const tp = rig.tpl.spec.tiltPivot, s = hip ? .86   : rig.kind === 'lapa' ? tp[1] / 0.45 : rig.kind === 'bike' ? 1.18 : 1, k = PX * s, w = CELL.w * k, h = CELL.h * k;   // the lapae scale their whole model (the Lapa 50 by 0.86) and pivot at 0.45 m of it; on two wheels the legs reach from the saddle to the footboard
   // Traffic shells expose the driver hip in vehicle space. Match the seated frame's hip row.
   const at = hip ? [hip[0], hip[1] - (64 - SEAT_ROW) * k, hip[2]] : rig.kind === 'lapa' ? [0 - tp[0], SEAT.y * s - (64 - SEAT_ROW) * k - tp[1], SEAT.z * s - tp[2]] : SPOT[rig.type];   // the plane's bottom edge is the bottom row of the frame
   if (!at) return;

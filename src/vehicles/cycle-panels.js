@@ -62,6 +62,7 @@ export function finishCycle(ctx,rig,model) {
     addTube(handlebar,[.194,0,.014],[.255,-.028,.069],.007,m.chrome);
     return;
   }
+  if(category==='scooter') return discs();   // the shell is src/vehicles/scooter-body.js
   if(!bike||id!=='mountain-bike')addMesh(fork,mudguard(r,w+(bike ? .024:.048)),classic?m.chrome:m.frame,[0,r,0]);
   if(bike){
     if(id!=='mountain-bike')addMesh(lean,mudguard(r,w+.024,-1.48,.97),m.dark,[0,r,-z]);
@@ -92,7 +93,8 @@ export function finishCycle(ctx,rig,model) {
     return;
   }
   // Brake rotor faces and dark drilled slots rotate with the axle.
-  for(const wheel of [frontWheel,rearWheel]) {
+  discs();
+  function discs(){ for(const wheel of [frontWheel,rearWheel]) {
     const x=w*.53;
     cylinder(wheel,x,0,0,r*.412,.008,m.alloy);
     cylinder(wheel,x+.008,0,0,r*.244,.011,m.dark);
@@ -100,7 +102,7 @@ export function finishCycle(ctx,rig,model) {
       const a=i*Math.PI/5;
       plate(wheel,x+.006,r*.34*Math.cos(a),r*.34*Math.sin(a),.019,.009,m.dark,a);
     }
-  }
+  } }
   for(const s of [-1,1]){
     const hand=model.riderAnchors.leftHand[0];
     addTube(handlebar,[s*(hand-.09),0,.022],[s*(hand+.026),-.016,.076],.007,m.chrome);
@@ -129,44 +131,5 @@ export function finishCycle(ctx,rig,model) {
     }
     addCyl(lean,.056,.056,.024,12,m.chrome,[0,classic?1.001:1.035,.137]);
     if(!classic)for(let j=0;j<5;j++)addBox(lean,.254,.011,.013,m.alloy,[0,r+.193+j*.035,.388-j*.008]);
-  } else {
-    const delivery=id==='delivery-scooter', sport=id==='sport-scooter';
-    // Tie the steering column into the step-through floor.
-    tube([0,.268,.202],[0,.275,z-.191],.059,m.engine);
-    tube([0,.275,z-.191],[0,.555,z-.128],.062,m.frame);
-    const signal=delivery?-z-.3:-model.dimensions[2]/2-.025;
-    const [,handY,handZ]=model.riderAnchors.leftHand;
-    addTube(fork,[0,.684,-.094],[0,handY,handZ-z],.039,m.engine);
-    if(sport){
-      addMesh(lean,cyclePanel([[-.347,.77,.112,.195],[-.25,.724,.171,.265],[-.144,.685,.203,.283],[-.048,.653,.164,.199],[.01,.63,.066,.102]]),m.frame,[0,0,z]);
-      addMesh(lean,cyclePanel([[-.704,.784,.117,.065],[-.486,.751,.148,.074],[-.266,.68,.156,.078],[.014,.616,.124,.119]]),m.dark);
-      addBox(fork,.225,.094,.103,m.dark,[0,handY-.02,handZ-z]);
-    } else {
-      addMesh(lean,cyclePanel([[-.53,.537,.14,.14],[-.327,.518,.176,.17],[-.167,.493,.135,.202],[-.019,.419,.112,.134],[.066,.33,.102,.041]]),m.frame);
-    }
-    const height=delivery ? .86:.66;
-    addBox(lean,delivery ? .49:.29,.03,.033,m.dark,[0,height,signal+.014]);
-    if(!delivery) {
-      tube([0,.605,-z],[0,height,signal],.035,m.dark);
-      tube([0,.593,-z],[0,r+.145,-model.dimensions[2]/2+.019],.036,m.rubber);
-    }
-    if(delivery) {
-      addMesh(lean,cyclePanel([[-.426,.632,.098,.051],[-.207,.637,.131,.097],[.019,.632,.108,.101],[.116,.599,.061,.044]]),m.dark);
-      const end=-model.dimensions[2]/2;
-      tube([0,.747,-z],[0,.646,end+.16],.032,m.dark);
-      tube([0,.646,end+.16],[0,r+.146,end+.021],.036,m.rubber);
-      for(const s of [-1,1])addBox(lean,.046,.307,.024,m.dark,[s*.179,1.031,-z-.256]);
-      addBox(lean,.132,.062,.031,m.chrome,[0,1.226,-z-.275]);
-    }
-    for(const s of [-1,1]){
-      tube([s*.109,r,-z],[s*.144,.6,-z+.11],.021,m.alloy);
-      tube([s*.118,r,-z],[s*.117,r+.035,-.201],.031,m.engine);
-      tube([s*.136,r+.32,z-.125],[s*model.dimensions[0]*.31,r+.32,z-.08],.012,m.chrome);
-      if(delivery) {
-        plate(lean,s*.264,1.022,-z+.02,.485,.076,m.frame);
-        plate(lean,s*.266,.924,-z+.02,.48,.021,m.chrome);
-      }
-    }
-    if(!sport)addBox(lean,.196,.072,.214,m.dark,[0,.675,-.208]);
   }
 }
