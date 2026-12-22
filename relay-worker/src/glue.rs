@@ -244,7 +244,8 @@ impl DurableObject for Relay {
     }
 
     async fn websocket_close(&self, ws: WebSocket, _code: usize, _reason: String, _clean: bool) -> Result<()> {
-        // The runtime answers the peer's Close frame by itself, so there is nothing to close here.
+        // Measured (22 Dec 2026): the runtime does not answer the peer's Close frame for a hibernating socket, so the browser would hold the old one open until its own timeout.
+        let _ = ws.close(Some(1000), Some(""));
         self.gone(&ws);
         Ok(())
     }
