@@ -33,6 +33,7 @@ const SPOTS = [['qc', 15, 5], ['mondello', -3033.1, -10177.4], ['monreale', -612
 
 // in the page, before it runs: the watcher
 function install() {
+  Error.stackTraceLimit = 40;   // the renderer's compile is found in the stack where ?debug is off and it cannot be wrapped
   const W = window.__sh = { log: [], all: [], pend: [], phase: 'load', t0: 0, lifted: false, nLoad: 0, inCompile: 0, wrapped: false };
   const P = WebGL2RenderingContext.prototype, link = P.linkProgram;
   const src = (gl, p) => { let s = ''; try { for (const sh of gl.getAttachedShaders(p)) s += gl.getShaderSource(sh) + '\n'; } catch (e) { /* lost */ } return s; };
@@ -52,7 +53,7 @@ function install() {
       if (!W.lifted && !document.querySelector('#loading:not(.gone)')) { W.lifted = true; W.t0 = performance.now(); W.nLoad = W.all.length; }
       const s = src(this, p), name = ((s.match(/#define SHADER_TYPE (\S+)/) || [0, ''])[1] + ' ' + ((s.match(/#define SHADER_NAME (\S+)/) || [0, ''])[1])).trim() || '?', defs = new Set();
       for (const m of s.matchAll(/^#define (\w+)(?: (\S+))?/gm)) if (!/^(SHADER_NAME|GL_ES|HIGH_PRECISION)$/.test(m[1])) defs.add(m[2] && m[2].length < 12 ? m[1] + '=' + m[2] : m[1]);
-      const e = { name, defs, src: s, gl: p, ahead: W.inCompile > 0 || !!(window.__pdWarm && window.__pdWarm.busy > 0), phase: W.phase, t: W.lifted ? +((performance.now() - W.t0) / 1000).toFixed(2) : -1 };
+      const e = { name, defs, src: s, gl: p, ahead: W.inCompile > 0 || /\bcompile\b/.test(new Error().stack) || !!(window.__pdWarm && window.__pdWarm.busy > 0), phase: W.phase, t: W.lifted ? +((performance.now() - W.t0) / 1000).toFixed(2) : -1 };
       e.key = diffKey(e); W.all.push(e);
       if (!W.lifted) e.t = -1;
       if (W.lifted) { W.log.push(e); W.pend.push([e, 0]); }

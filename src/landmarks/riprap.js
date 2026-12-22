@@ -35,24 +35,34 @@ function lumps() {
       }
       const oy = y; for (let m = 0; m < k; m++) { const e = (m + 1) % k; tri(x, oy, z, lo[m], up[m], lo[e]); tri(x, oy, z, lo[e], up[m], up[e]); if (m > 0 && e > 0) tri(x, oy, z, up[0], up[m], up[e]); }
     },
+    // the same block from far away: three or four of its corners under the middle of its top. It lies inside the full one, so it can stay in place under it (4 triangles or so)
+    far(x, y, z, r, h, sd) {
+      const k = 4 + Math.floor(hash(sd, 1) * 2.7), a0 = hash(sd, 2) * TAU, el = 0.75 + hash(sd, 3) * 0.55, lo = [], step = k === 6 ? 2 : 1, top = [x, y + h, z];
+      for (let m = 0; m < k; m += step) { const a = a0 + (m + (hash(sd * 7, m) - 0.5) * 0.7) * TAU / k, q = r * (0.8 + 0.4 * hash(sd * 13, m)) * 1.08; lo.push([x + Math.cos(a) * el * q, y - r * 0.45, z + Math.sin(a) / el * q]); }
+      for (let m = 0; m < lo.length; m++) tri(x, y, z, lo[m], top, lo[(m + 1) % lo.length]);
+    },
     // a cast concrete cube of side a, turned by yaw and leaning by (lx, lz): five faces, the underside is never seen
     cube(x, y, z, a, yaw, lx, lz) {
       const c = Math.cos(yaw), s = Math.sin(yaw), h = a / 2, V = [];
       for (const v of [-h, h]) for (const [u, w] of [[-h, -h], [h, -h], [h, h], [-h, h]]) { const py = v + u * lx + w * lz, pu = u - v * lx, pw = w - v * lz; V.push([x + pu * c - pw * s, y + h + py, z + pu * s + pw * c]); }
       for (const [i, j, k, l] of [[4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]) { tri(x, y + h, z, V[i], V[j], V[k]); tri(x, y + h, z, V[i], V[k], V[l]); }
     },
-    count: () => n, take: () => [P.subarray(0, n * 9), N.subarray(0, n * 9), U.subarray(0, n * 6)],
+    count: () => n, take: () => [P.subarray(0, n * 9), N.subarray(0, n * 9), U.subarray(0, n * 6)], clear: () => { n = 0; },
   };
 }
 
 // The armour of one tile. o: line (shoreLine, sea on its left), from, to (metres along), inner(s) and outer(s) the bank's two edges (metres inland of the line; the outer one may be negative, in the water),
 // crest(s) the height its top reaches by the inner edge, cubes(s) metres inland of the row of concrete cubes (null: none there), mine(x, z) whether a spot belongs to this tile, ground(x, z).
-// Answers [stones, cubes], two packed parts for collectPart (either may be null).
+// Answers [stones, cubes, near]: packed parts for collectPart. stones is the light version of the boulders, drawn at any distance; near holds the full boulders, one part every CELL metres of shore,
+// shown within NEAR metres (src/landmarks/lmc-lod.js). stones and cubes may be null.
+const CELL = 80, NEAR = 100;
 export function* armour(o) {
-  const A = lumps(), B = lumps(), SEA = -0.2;
-  let row = 0, nextCube = -1e9;
+  const A = lumps(), B = lumps(), F = lumps(), SEA = -0.2, near = [];
+  const flush = function* () { if (!A.count()) return; const p = yield* packShore(...A.take(), o.lift || 0); p.near = NEAR; near.push(p); A.clear(); };
+  let row = 0, nextCube = -1e9, cell = o.from;
   for (let s = o.from; s < o.to; row++) {
     if (sliceOver()) yield;
+    if (s - cell >= CELL) { yield* flush(); cell = s; }
     const din = o.inner(s), dout = o.outer(s), cr = o.crest(s), W = din - dout, dc = o.cubes?.(s);
     let d = din - 0.5, j = 0;
     while (d > dout) {
@@ -60,7 +70,7 @@ export function* armour(o) {
       const [x, z] = o.line.at(Math.max(0, Math.min(o.line.length - 0.01, s + jx + (j & 1) * 0.9)), d + jd);
       if (o.mine(x, z)) {
         const top = cr - (cr + 0.1) * Math.pow(u, 1.5) + (hash(sd, 14) - 0.5) * 0.5, g = Math.max(o.ground(x, z), SEA - 1.3), y = Math.max(g - 0.1, top - big * 0.75);
-        A.stone(x, y, z, big, 0.45 * big + hash(sd, 15) * 0.4 * big, sd);
+        const h = 0.45 * big + hash(sd, 15) * 0.4 * big; A.stone(x, y, z, big, h, sd); F.far(x, y, z, big, h, sd);
       }
       d -= big * 1.5; j++;
     }
@@ -72,7 +82,8 @@ export function* armour(o) {
     }
     s += 1.7;
   }
+  yield* flush();
   const out = [];
-  for (const L of [A, B]) out.push(L.count() ? yield* packShore(...L.take(), o.lift || 0) : null);
-  return out;
+  for (const L of [F, B]) out.push(L.count() ? yield* packShore(...L.take(), o.lift || 0) : null);
+  return [...out, near];
 }
