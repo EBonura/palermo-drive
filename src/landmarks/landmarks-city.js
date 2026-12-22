@@ -18,7 +18,8 @@ import { MARINA } from './marina.js';
 import { FLOATING_DOCK } from './lmc-port.js';   // board item n10
 import { CUBA, EREMITI, NORMANNI, STAZIONE_MARITTIMA } from './lmc-e.js';   // board item c4: rebuilt on the streamed ground, with collision
 
-import { POVERE, GIUSTIZIA, NISCEMI, CASTELNUOVO, MAREDOLCE, TONNARA, CAPPUCCINI } from './lmc-d.js';
+import { POVERE, GIUSTIZIA, NISCEMI, CASTELNUOVO, TONNARA, CAPPUCCINI } from './lmc-d.js';
+import { MAREDOLCE } from './lmc-maredolce.js';
 import { VERDURA, VERDURA_TEATRO } from './lmc-verdura.js';   // the Teatro di Verdura: stage, pylons, stand, towers and cypresses, and its entrance on Viale del Fante (src/landmarks/lmc-verdura.js)
 import { STABILIMENTO, MONDELLO_GATE, MONDELLO_BEACH, GYMNASIUM, VILLA_GIULIA_GATE, TEATRO_GARIBALDI, UCCIARDONE, FIERA_GATE, IGIEA, FLORIO, IDA } from './lmc-c.js';
 import { MONDELLO_LANDMARKS } from './lmc-mondello.js';
