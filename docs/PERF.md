@@ -1110,6 +1110,8 @@ Done, all of it only about when a program is asked for and when a frame is drawn
 - **While driving**, a tile's part (`place` in `src/city/world.js`) and a tile's props (`linkPrograms` in `src/props/props.js`, the fading materials as well) wait outside the scene until their programs are there, 8 s at most. What they replace stays up.
 - **After a lost context** everything is asked for again together. Linked inside a draw on the way back: 61 and 54 before, 4 and 0 after.
 
+- **Under a transition's squares and in the Garage** (later the same day): a frame waits for the gate too, and the squares wait for it, 20 s at most, before they open (`src/ui/transition.js`). The Garage asks for the shaders of the vehicle just picked, and of each small picture of a part, a frame before it draws them. Linked inside a draw: opening the vehicle picker 26 before and 0 after, a tour of the Garage 40 before and 0 after. `tools/perf/shaders.mjs` now recognises a compile by the stack where `?debug` is off; it used to call those AT DRAW.
+
 Result in WebKit with a cold shader cache (every fragment shader made unique per run) on a very busy Mac (load 65 to 160): before, the context was lost in both runs, twice in one of them; after, no loss in seven runs, three of them with the cars, menus, buildings and streets of 22 December merged in, and no wait over 2 s in the last five. The loading screen lifts as soon as it did (Chrome, three loads each, 9.8 to 10.6 s against 10.0 to 10.3 s). Real phones still have to confirm it: compare the share of iPhone visits with a `lost` event in the play log.
 
 ### The programs of a few places, linked at load (24 Nov 2026)

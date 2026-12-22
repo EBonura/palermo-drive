@@ -13,6 +13,7 @@ import { sfx } from '../audio/sfx.js';
 // The squares are painted by the loading screen's own code (src/loading-tips.js, window.pdLoading), so the first load and every transition are the same screen; this file keeps the queue, the sound, the
 // input block and the 'pd-cover' events. cover: the squares flip in; after PANEL_AFTER ms of waiting the loading screen's item, name and tip fade in over them (a short transition never shows them); at the
 // end they fade out and the squares flip away.
+import { hooks } from '../core/core.js';
 const STYLE = `
 .pd-tr { position: fixed; inset: 0; z-index: 950; display: none; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; }
 .pd-tr.on { display: block; }
@@ -41,6 +42,9 @@ async function run(work, { cover = 560, reveal = 560, hold = 250 } = {}) {
   try { res = await work?.(); } catch (e) { failed = true; err = e; console.error('[transition] work failed', e); }
   const rest = hold - (performance.now() - t0);
   if (rest > 0) await wait(rest);
+  // What stands behind the squares is drawn once its shaders are linked (src/main.js frame, src/render/programs-ready.js): the squares wait for that and for the frame that shows it.
+  for (const t = performance.now(); hooks.programsReady && !hooks.programsReady() && performance.now() - t < 20000;) await wait(16);
+  if (hooks.programsReady) await wait(50);
   clearTimeout(panelT);
   await L?.leave(null, reveal);
   root.classList.remove('on');
