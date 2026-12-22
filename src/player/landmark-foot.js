@@ -13,6 +13,7 @@ function insert(map, item, x0,z0,x1,z1) {
     }
 }
 
+const xyz = a => ({count:a.length/3, array:a, getX:i=>a[3*i], getY:i=>a[3*i+1], getZ:i=>a[3*i+2]});
 export function* buildFootIndex(root, groundY) {
   const floors=new Map(), sides=new Map(), meshes=[], moving=new Set();
   for (const f of root.breakables||[]) for (const range of f.ranges) moving.add(range.geometry);
@@ -23,7 +24,10 @@ export function* buildFootIndex(root, groundY) {
   });
   let count=0;
   for (const mesh of meshes) {
-    const {index,attributes:{position:p}}=mesh.geometry, e=mesh.matrixWorld.elements;
+    // Boulders not built yet (src/landmarks/riprap.js) are walked on all the same.
+    const lazy=mesh.userData.lazy, raw=lazy && !mesh.geometry.index.count ? yield* lazy.shape() : null;
+    const geometry=raw ? {attributes:{position:xyz(raw[0]),normal:xyz(raw[1])}} : mesh.geometry;
+    const {index,attributes:{position:p}}=geometry, e=mesh.matrixWorld.elements;
     const v=new Float64Array(9);
     for(let i=0;i<(index||p).count;i+=3) {
       if (++count%192===0) yield;
@@ -43,7 +47,7 @@ export function* buildFootIndex(root, groundY) {
       if (Math.abs(det)>.018) {
         const dx=((by-ay)*t-(cy-ay)*w)/det,dz=((cy-ay)*u-(by-ay)*s)/det;
         if(dx*dx+dz*dz>.49) continue;
-        const n=mesh.geometry.attributes.normal, k=index?index.getX(i):i;
+        const n=geometry.attributes.normal, k=index?index.getX(i):i;
         if(n?.array ? n.getX(k)*e[1]+n.getY(k)*e[5]+n.getZ(k)*e[9]<=0 : det>0) continue;
         const base=groundY((ax+bx+cx)/3,(az+bz+cz)/3);
         if(low>base+9 || high<base-.35) continue;

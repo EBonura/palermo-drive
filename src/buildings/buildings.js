@@ -94,11 +94,19 @@ function* paintAtlas(upload, only) {   // only: the numbers of the layers to pai
 }
 // Pool and page write disjoint layers. Keep the per-layer scheduler
 // yields and wait for outstanding work before any whole-atlas retry.
+// The workers start on the atlas as soon as the game's code runs (src/main.js), while the page builds the vehicles and the crowd: whether their canvases draw what the page's does is asked at the
+// same time, and if they do not (WebKit, which is not even tried) what they painted is thrown away. A dozen slices, some 25 MB, wait for the page at the most; the rest go out in their turn, as before.
+const primed = new Map(), PRIMED = 12;
+export function primeAtlas() {
+  if (!workPool.usesWorkers() || !navigator.userAgentData || /[?&]atlas=1/.test(location.search)) return;
+  workersDrawLikePage();
+  for (const { from, to } of atlasPlan(LAYERS).jobs.slice(0, PRIMED)) { const p = workPool.run('atlas', { from, to, mips: true }); p.catch(() => {}); primed.set(from, p); }
+}
 function* paintAtlasInPool(upload) {
   let failed = null;
   const mine = [], plan = atlasPlan(LAYERS);
   const jobs = plan.jobs.map(({from,to}) =>
-    workPool.run('atlas', { from, to, mips: true }).then(r => {
+    (primed.get(from) || workPool.run('atlas', { from, to, mips: true })).then(r => {
       // Worker holes are filled by the page after all jobs complete.
       if (r.data.length) upload(r.from, r.data.length / (T * T * 4), r.data, r.mips);
       mine.push(...r.left);
@@ -145,7 +153,9 @@ function* buildAtlasIter(renderer) {
   if (renderer) {
     let pooled = workPool.usesWorkers() && !/[?&]atlas=1/.test(location.search);
     if (pooled) yield workersDrawLikePage().then(v => { pooled = v; }, () => { pooled = false; });   // do the workers' canvases draw what the page's draws? (src/workers/probe.js)
-    if (!(pooled && (yield* paintAtlasInPool(upload)))) yield* paintAtlas(upload);   // a slice that failed in a worker: all of it again here
+    const inPool = pooled && (yield* paintAtlasInPool(upload));
+    primed.clear();
+    if (!inPool) yield* paintAtlas(upload);   // a slice that failed in a worker: all of it again here
   }
   canvas?.removeEventListener('webglcontextlost', interrupt);
   // No renderer during geometry-only builds. Their first draw takes the

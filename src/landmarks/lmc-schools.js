@@ -13,6 +13,7 @@ import { gateWidth } from '../walls/gate-openings.js';
 // the exact door position (the middle of the street front nearest the gate), how many flags each school flies.
 import * as THREE from 'three';
 import { assetUrl } from '../core/asset-url.js';
+import { swapPicture } from '../core/core.js';
 import { streamed } from './parts.js';
 import { PI, bx, cyl, part, extrude, defMat, panel, frame, groundY, initShared, RNG, begin, endSteps, pauseModel } from './lmc-kit.js';
 import { SCHOOLS } from './schools-data.js';
@@ -591,8 +592,7 @@ function calaMural() {
     calaMap.colorSpace = THREE.SRGBColorSpace;
     calaMap.anisotropy = 4;
     new THREE.ImageLoader().load(assetUrl('textures/falcone-borsellino.webp'), image => {
-      calaMap.image = image;
-      calaMap.needsUpdate = true;
+      swapPicture(calaMap, image);
     });
     defMat('calaMural', 0, 0, [1, 1], null, { map: calaMap, noShadow: true });
   }

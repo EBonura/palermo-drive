@@ -195,7 +195,7 @@ export function* endSteps(name, sliced = true) {
   for (const k in BINS) {
     if (sliced) yield* pauseModel();
     if (!BINS[k].length) continue;
-    for (const p of BINS[k]) if (p.near) { const m = mesh(name, k, [p], '~' + dets.length); m.userData.lmDist = p.near; dets.push(m); }   // (a part with a light version of itself in the base: riprap.js)
+    for (const p of BINS[k]) if (p.near) { const m = mesh(name, k, [p], '~' + dets.length); m.userData.lmDist = p.near; if (p.build) m.userData.lazy = p; dets.push(m); }   // (a part with a light version of itself in the base: riprap.js)
     const { base, det } = splitBin(k, BINS[k].filter(p => !p.near), DEFS[k].opts.alphaTest, name);   // (the small parts apart, shown near: src/landmarks/lmc-lod.js)
     if (base.length) g.add(mesh(name, k, base));
     if (det) for (const [c, geos] of det) dets.push(mesh(name, k, geos, '~' + c));
@@ -208,6 +208,9 @@ export function* endSteps(name, sliced = true) {
   BINS = {};
   return g;
 }
+// A shore's texture coordinates and tints are only for the graphics chip: the copy in memory goes once they are uploaded (the walk and the camera read its positions, normals and index).
+// After a lost context the tile is built again (userData.slim, src/city/world.js contextRestored). ?keepgeo keeps them.
+const slim = typeof location === 'undefined' || !location.search.includes('keepgeo');
 function mesh(name, k, geos, cell = '') {
   // Very large prepacked parts (the limestone shore) already carry an
   // index, normalized attributes and a sliced build. Do not expand those
@@ -230,6 +233,7 @@ function mesh(name, k, geos, cell = '') {
     };
   }
   m.castShadow = !DEFS[k].opts.noShadow; m.receiveShadow = true; m.name = name + ':' + k + cell;
+  if (ready && slim && !geos[0].build) for (const a of [ready.attributes.uv, ready.attributes.color]) a.onUpload(function () { this.array = null; m.userData.slim = true; });
   if (!ready) { if (LATER) JOBS.push(weldSteps(merged)); else weld(merged); }
   // Visibility sorting changes triangle order. Keep the original ranges for impacts.
   if (dynamic) afterWeld(() => { merged.partIndex = merged.index.array.slice(); });
