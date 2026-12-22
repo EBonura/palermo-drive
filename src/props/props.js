@@ -38,7 +38,7 @@ import { placeWallsIter } from '../walls/wall-place.js';   // the walls as src/w
 import * as THREE from 'three';
 import { markFurniture, intersectsPropCell } from './prop-cell.js';
 import { footBox, FOOT_RADIUS, FOOT_MAX_PUSH } from '../player/foot-collisions.js';
-import { groundY, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas, weldModel } from '../core/core.js';
+import { groundY, hooks, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas, weldModel } from '../core/core.js';
 import { paintAtlas, paintPoster, COLS as POSTER_COLS, ROWS as POSTER_ROWS, CELL_W, CELL_H, COUNT as POSTERS, DW as POSTER_DW, DH as POSTER_DH } from './adverts.js';   // the thirteen adverts on the billboards
 import { NIGHT } from '../environment/daynight.js';   // (read only: its shared night uniform lights the billboards)
 import { paintStorefronts as paintSigns, COLS as SIGN_COLS, ROWS as SIGN_ROWS, CELL_W as SIGN_W, CELL_H as SIGN_H, BRANDS, brandOf } from './supermarkets.js';   // the supermarkets' parody signs
@@ -53,7 +53,7 @@ import { PUB_ROUTES } from '../streetlife/pub-routes.js';
 import { cafeMotion, placeSeats } from './cafe-motion.js';
 import { releaseCell } from './collider-grid.js';
 import { dropCells } from './cell-ranges.js';
-import { FREEZE } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
+import { FREEZE, prepareBuildingFade } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
 import { treeDetail, canopyFade } from './tree-detail.js';
 import { onPellegrino } from '../landmarks/lmc-out-pins-centro.js';
 import { treeCleared, TREE_CLEAR, weedCleared, WEED_CLEAR, inAny, benchModelled } from './tree-clear.js';
@@ -5990,6 +5990,18 @@ export function buildProps(ctx) {
     const now = performance.now();
     return now > BUD.t || (BUD.distant && now === BUD.t);
   } };
+  // A tile's props join the scene inside a render (pump, called by the scene's onBeforeRender) and are drawn by it, so a program they are the first to need would stop that frame until it is linked.
+  // Ask for the programs first, the fading ones too, and let the tile wait outside the scene until they are there (src/render/programs-ready.js). The other tiles go on meanwhile.
+  function* linkPrograms(meshes, bud) {
+    if (!hooks.prepOne) return;
+    for (const im of meshes) {
+      const u = im.userData;
+      hooks.prepOne(im);
+      if (!NOFADE && !(u.sib && !u.dith)) prepareBuildingFade(im, hooks.prepOne);
+      if (bud.over()) yield;
+    }
+  }
+  const linking = job => job.linkEnd !== undefined && !!hooks.programsReady && performance.now() < job.linkEnd && !hooks.programsReady();
   function stepJob(job) {   // true when finished
     if (job.phase === 0) {
       job.S = tileSource(job); job.nb = null; job.gen = generate(job.S, BUD); job.phase = 1;
@@ -6002,8 +6014,15 @@ export function buildProps(ctx) {
     }
     if (job.phase === 2) {
       const r = job.gen.next(); if (!r.done) return false;
-      const inst = r.value, res = job.res;
-      job.inst = inst; job.colls = res.colls; job.gen = null;
+      job.inst = r.value; job.gen = linkPrograms(job.inst.meshes, BUD); job.phase = 2.5;
+      if (BUD.over()) return false;
+    }
+    if (job.phase === 2.5) {
+      if (job.gen && !job.gen.next().done) return false;
+      job.gen = null; job.linkEnd ??= performance.now() + (W?.hurry ? 60000 : 8000);
+      if (linking(job)) return false;
+      const inst = job.inst, res = job.res;
+      job.colls = res.colls; job.gen = null;
       tileIdx.set(tkey(job.t.i, job.t.j), { inB: job.S.idx.inB });
       phys.add(res.colls, inst.meshOf);
       for (const g of res.sigs) {
@@ -6049,7 +6068,7 @@ export function buildProps(ctx) {
     const fullEnd = now + budget;
     for (;;) {
       let best = null, bd = 1e18;
-      for (const j of jobs.values()) if (j.phase < 3) { const dx = j.cx - cp.x, dz = j.cz - cp.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = j; } }
+      for (const j of jobs.values()) if (j.phase < 3 && !linking(j)) { const dx = j.cx - cp.x, dz = j.cz - cp.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = j; } }
       if (!best) return;
       const dx = Math.max(0, Math.abs(best.cx - cp.x) - T / 2);
       const dz = Math.max(0, Math.abs(best.cz - cp.z) - T / 2);

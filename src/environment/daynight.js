@@ -257,7 +257,7 @@ void main() {
 }`;
 
 // ------------------------------------------------------------------------------------------------ createDayNight
-export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, SUN_DIR, car, vehicle, world, weather }) {
+export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, SUN_DIR, car, vehicle, world, weather, envPrograms }) {
   const params = new URLSearchParams(location.search);
   const st = game.settings;
   patchSky(sky);
@@ -1053,7 +1053,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     // environment map
     {
       const need = firstFrame || colDiff(baked.Z, P.envZ) + colDiff(baked.H, P.envH) + colDiff(baked.B, P.envB) > 0.012;
-      if (need && (firstFrame || realNow - lastBake > 1)) bakeEnv(realNow);
+      if (need && (firstFrame || (realNow - lastBake > 1 && (!envPrograms || envPrograms.ready())))) bakeEnv(realNow);
     }
 
     // sea

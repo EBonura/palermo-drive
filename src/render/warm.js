@@ -14,7 +14,8 @@ import { surfStreet } from './city-surface.js';
 import { concreteStandIn, wallStandIn } from '../walls/wall-tex.js';
 
 export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(mesh): src/environment/daynight.js, what a material gets at its first draw before its program is chosen
-  const seen = new WeakMap(), depthMats = new Map(), keep = [];   // material > the kinds of object already compiled with it; depth variant key > its MeshDepthMaterial (kept, so the programs stay cached)
+  let seen = new WeakMap();
+  const depthMats = new Map(), keep = [];   // material > the kinds of object already compiled with it; depth variant key > its MeshDepthMaterial (kept, so the programs stay cached)
   const stats = { main: 0, depth: 0, ms: 0, busy: 0 };   // busy: inside a compile of ours (tools/perf/shaders.mjs reads it to tell a program linked ahead from one linked at its first draw)
   globalThis.__pdWarm = stats;
   let rt = null, on = true;
@@ -146,5 +147,23 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
     queueMicrotask(() => { for (const o of objs) prepare(o); });
     return r;
   };
-  return { prepare, prepareOne, warmDepth, warmLate, stats, seen, kind, off() { on = false; } };
+  // What the next draw of the scene would link in the middle of itself: a mesh that got its material, its instance colours or a new version of its material after it joined. Asked for here,
+  // behind the loading screen, so that the draw can wait for all of them (src/render/programs-ready.js).
+  function ahead() {
+    if (!on) return;
+    scene.traverse(o => {
+      if (!ok(o) || !o.material) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        const p = renderer.properties.get(m);
+        if (p.currentProgram && p.__version !== m.version) seen.delete(m);
+      }
+      prepareOne(o);
+    });
+  }
+  // after a lost context every program is gone: look at everything again
+  function again() {
+    seen = new WeakMap(); depthMats.clear(); keep.length = 0; rt = null;
+    prepare(scene); warmDepth(); warmLate();
+  }
+  return { prepare, prepareOne, warmDepth, warmLate, ahead, again, stats, get seen() { return seen; }, kind, off() { on = false; } };
 }
