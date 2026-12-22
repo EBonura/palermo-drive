@@ -8,7 +8,7 @@ const finishes = {
   'w186187084': [116, 97, 78, 'zfAshlar', 'zfLow', 'zfUp', 'zfSide'], // La Zisa
   'w81373199': [106, 103, 98, 'cbStone', 'cbBayL', 'cbBayS'], // La Cuba
   's1209_1182': [117, 94, 72, 'g_rubble', 'g_stone'], // Ponte dell'Ammiraglio
-  'r395010.0': [114, 92, 78, 'noStone', 'noWall', 'noSpan'], // Palazzo dei Normanni
+  'r395010.0': [106, 98, 90, 'noStone', 'noWall', 'noSpan', 'noOld'], // Palazzo dei Normanni
   'w54033452': [107, 98, 75, 'mnStripe', 'mnBlock', 'mnYellow', 'mnTowF', 'mnFront'], // Antico Stabilimento Balneare di Mondello
   'w42988710': [125, 86, 82, 'cfWall', 'cfPillar', 'cfTower'], // Palazzina Cinese
   's1192_139': [114, 105, 86, 'vgStone'], // Villa Giulia gate

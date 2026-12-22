@@ -72,7 +72,7 @@ function paintBay(g, w, h, bw, hm, o) {
   R(-bw / 2, hm - 0.8, bw / 2, hm, o.cc || o.pc); R(-bw / 2, hm - 1.15, bw / 2, hm - 0.8, 'rgba(50,30,15,0.28)');
   streaks(g, w, h, 10, o.seed + 5, 0.1, 70, '70,50,35');
 }
-const gableOn = (M, w, d, y, rise, wallKey, wc) => gable('tile', wallKey, M, w, d, y, rise, { ov: 0.35, c: '#b8744f', wc });
+const gableOn = (M, w, d, y, rise, wallKey, wc) => gable('tile', wallKey, M, w, d, y, rise, { ov: 0.35, c: '#e4cabc', wc });
 
 // ====================================================================================================
 // San Giorgio dei Genovesi
@@ -144,7 +144,7 @@ function buildGenovesi(c) {
   const DC = at(0, NT - 0.5, DZ), DR = 4.6;
   cyl('gvWall', DR, DR, 4.8, 8, { M: mul(DC, rotY(PI / 8)), c: '#e0c9a0' });
   cyl('flat', DR + 0.4, DR + 0.4, 0.5, 8, { M: mul(DC, mul(tr(0, 4.8, 0), rotY(PI / 8))), c: '#c8ad80' });
-  cone('tile', DR + 0.5, 2.3, 8, { M: mul(DC, mul(tr(0, 5.3, 0), rotY(PI / 8))), c: '#b8744f', noao: true });
+  cone('tile', DR + 0.5, 2.3, 8, { M: mul(DC, mul(tr(0, 5.3, 0), rotY(PI / 8))), c: '#e8d2c4', noao: true });
   sphere('flat', 0.5, { M: mul(DC, tr(0, 7.8, 0)), seg: 8, c: '#bfa87e' }); bx('flat', DC, -0.06, 0.06, 8.2, 9.6, -0.06, 0.06, { c: '#3e3a36', noao: true });
   for (let i = 0; i < 4; i++) { const M = mul(DC, mul(rotY(i * PI / 2), tr(0, 0, DR * 0.924 + 0.02))); bx('dark', M, -0.5, 0.5, 1.3, 3.7, -0.05, 0.1, { c: '#2a2f34', noao: true }); bx('flat', M, -0.75, 0.75, 3.6, 3.9, -0.05, 0.2, { c: '#d2ba8e', noao: true }); }
   const o = end('Chiesa di San Giorgio dei Genovesi');

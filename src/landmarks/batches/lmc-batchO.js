@@ -108,7 +108,7 @@ function buildSanGioacchino() {
   prism('flat', body, y0 + SGLOW, y0 + SGLOW + 0.12, { c: '#a39a8c' });
   const NT = SGUP - 0.2;
   bx('bosgWall', F, -SGNW, SGNW, SGLOW, NT, SGNZ0, SGNZ1, { uvo: [0, -(y0 + SGLOW) / SGLOW] });
-  gable('tile', 'bosgWall', at(0, 0, (SGNZ0 + SGNZ1) / 2), SGNW * 2, SGNZ0 - SGNZ1, NT, SGRISE, { ov: 0.3, c: '#b8744f', wc: '#d5bb86' });
+  gable('tile', 'bosgWall', at(0, 0, (SGNZ0 + SGNZ1) / 2), SGNW * 2, SGNZ0 - SGNZ1, NT, SGRISE, { ov: 0.3, c: '#e6d0c0', wc: '#d5bb86' });
   const hw = SGW / 2, s = new THREE.Shape();
   s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(hw, SGLOW); s.lineTo(4.3, SGLOW); s.lineTo(4.3, SGLOW + 0.5); s.bezierCurveTo(4.1, SGLOW + 1.4, 3.9, SGLOW + 2.6, 3.8, SGUP - 0.2);
   s.lineTo(3.9, SGUP + 0.1); s.bezierCurveTo(3.7, SGUP + 1.0, 2.6, SGUP + 1.9, 1.2, SGUP + 2.7); s.lineTo(0.9, SGUP + 3.0); s.lineTo(0.9, SGTOP); s.lineTo(-0.9, SGTOP); s.lineTo(-0.9, SGUP + 3.0); s.lineTo(-1.2, SGUP + 2.7);
@@ -193,7 +193,7 @@ function buildStefano() {
   const body = M.clipFront(pts, -0.1);
   prism('bostWall', body, Math.min(gr.lo, y0) - 1.5, y0 + STEAVE, { uvo: [0, -y0 / STEAVE] });
   prism('flat', body, y0 + STEAVE, y0 + STEAVE + 0.12, { c: '#a39a8c' });
-  gable('tile', 'bostWall', at(0, 0, -8.8), STNW * 2, 15.4, STEAVE, 1.5, { ov: 0.25, c: '#b8744f', wc: '#e8e1ce' });
+  gable('tile', 'bostWall', at(0, 0, -8.8), STNW * 2, 15.4, STEAVE, 1.5, { ov: 0.25, c: '#e4cabc', wc: '#e8e1ce' });
   // the dome on a white drum over the crossing
   const dx = 0.7, dz = -21.8;
   cyl('bostWall', 4.0, 4.3, 3.0, 14, { M: at(dx, STEAVE + 0.1, dz), c: '#e2dccb' });

@@ -405,7 +405,7 @@ function buildSantaCaterina() {
   // the terracotta roofs over the wings, seen from above and as a low line over the eaves: south, north and east of the cloister
   for (const [a, b, back, rise] of [[5, 6, 11.5, 2.0], [6, 7, 11, 1.7]]) {
     const e = sk.outer[a], len = e.len - (a === 6 ? 2 : 3);
-    gable('flat', 'bfCatWall', mul(e.F, mul(tr(a === 6 ? 1.0 : 0, 0, -back / 2 - 0.9), rotY(PI / 2))), back, len, e.H + 0.12, rise, { ov: 0.3, c: '#b0765a', wc: '#d6c29c' });
+    gable('tile', 'bfCatWall', mul(e.F, mul(tr(a === 6 ? 1.0 : 0, 0, -back / 2 - 0.9), rotY(PI / 2))), back, len, e.H + 0.12, rise, { ov: 0.3, c: '#e4cabc', wc: '#d6c29c' });
   }
   // the front on Piazza Bellini, east of the church: iron grilles standing out from the two upper rows of windows, the sills under them
   { const e = sk.outer[5], k = e.H / SCH;

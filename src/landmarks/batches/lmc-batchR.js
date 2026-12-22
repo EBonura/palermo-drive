@@ -131,7 +131,7 @@ function buildTerrasanta() {
   prism('brTsWall', body, S.lo, y0 + TSE, { uvo: [0, -y0 / TSE] });
   flatRoof(body, y0 + TSE);
   face('brTsFront', F, [[-7.4, -1.5], [7.4, -1.5], [7.4, TSE], [0, TSA], [-7.4, TSE]], -0.45, 0, TSW, TSFH);
-  gable('tile', 'brTsWall', at(0, 0, -13.5), 13.9, 26.2, TSE, 4.0, { ov: 0.15, c: '#b46e4e', wc: '#ffffff' });
+  gable('tile', 'brTsWall', at(0, 0, -13.5), 13.9, 26.2, TSE, 4.0, { ov: 0.15, c: '#e4cabc', wc: '#ffffff' });
   // grey raking cornice, the ledge over the mosaic, the stone cross
   const rl = Math.hypot(7.4, TSA - TSE), ra = Math.atan2(TSA - TSE, 7.4);
   for (const s of [-1, 1]) box('flat', rl + 0.3, 0.32, 0.75, { M: F, p: [s * 3.75, (TSE + TSA) / 2 - 0.05, -0.1], rz: -s * ra, c: '#8f8b86', noao: true });

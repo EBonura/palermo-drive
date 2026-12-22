@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { breakable, edge } from '../walls/breakables.js';
 import { streamed } from './parts.js';
-import {
+import {sideWindows, tiledRoof, 
   afterWeld, PI, bx, begin, end, pauseModel, defMat, part, box, cyl, lathe, sphere, cone, panel, archBay, prism, pyramid, gable,
   mul, tr, rotY, frame, pairsOf, obb, facing, groundRange, groundY, initShared, ensureTrunk, paintAshlar, paintFacade, noiseDots, streaks, RNG,
   statue, palm, rail, balus, extrude,
@@ -514,6 +514,8 @@ function buildTeatroGaribaldi() {
     rows: [{ y0: 1.8, y1: 5.2, xs: [W * 0.2, W * 0.8], w: 1.4, kind: 'arch', fr: 0.2 }, { y0: 1.4, y1: 5.6, xs: [W / 2], w: 2.6, kind: 'door', glass: '#241c18' }, { y0: 7.4, y1: 11.4, xs: [W * 0.2, W / 2, W * 0.8], w: 1.4, kind: 'rect', ped: true, balc: true }, { y0: 13.4, y1: 16.6, xs: [W * 0.2, W / 2, W * 0.8], w: 1.3, kind: 'arch' }] }));
   skirt('stone', M, W + 1, Dp + 1, -(gr.hi - gr.lo) - 2, { c: '#a89c88' });
   bx('plaster', M, -W / 2, W / 2, 0, H, -Dp / 2, Dp / 2 - 0.02);
+  { const q = (x, z) => { const v = new THREE.Vector3(x, 0, z).applyMatrix4(M); return [v.x, v.z]; }, box4 = [q(-W / 2, Dp / 2), q(W / 2, Dp / 2), q(W / 2, -Dp / 2), q(-W / 2, -Dp / 2)];
+    sideWindows(box4, gy, [[1.0, 2.6, 1.3], [7.4, 2.4, 1.2], [13.4, 2.2, 1.2]], { skip: i => i === 0, bay: 4.4, green: true }); tiledRoof(box4, gy + H + 0.02, { eave: 0.3 }); }
   panel('tgFront', W, H, { M: mul(M, tr(0, 0, Dp / 2 + 0.01)) });
   bx('flat', M, -W / 2 - 0.3, W / 2 + 0.3, H, H + 0.7, -Dp / 2, Dp / 2 + 0.5, { c: '#efe3c8' });
   const sh = new THREE.Shape(); sh.moveTo(-W * 0.2, 0); sh.lineTo(W * 0.2, 0); sh.lineTo(0, 2.2); sh.lineTo(-W * 0.2, 0);

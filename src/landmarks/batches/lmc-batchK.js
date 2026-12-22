@@ -225,7 +225,7 @@ function buildMer() {
   begin(y0);
   prism('bkMeWall', M.clipFront(pts, -0.1), Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / 6] });
   prism('flat', M.clipFront(pts, -0.1), y0 + EAVE, y0 + EAVE + 0.12, { c: '#a39a8c' });
-  gable('tile', 'bkMeWall', at(0, 0, -12), 8.8, 22.4, EAVE, 2.9, { ov: 0.3, c: '#b8744f', wc: '#c3a784' });
+  gable('tile', 'bkMeWall', at(0, 0, -12), 8.8, 22.4, EAVE, 2.9, { ov: 0.3, c: '#e8d2c4', wc: '#c3a784' });
   const s = new THREE.Shape(); s.moveTo(-5.6, 0); s.lineTo(5.6, 0); s.lineTo(5.6, MCO); s.lineTo(0, MCO + 2.9); s.lineTo(-5.6, MCO); s.lineTo(-5.6, 0);
   slab(F, 'bkMeFront', s, -5.6, MFW, MFH);
   bx('flat', F, -5.9, 5.9, MCO - 0.9, MCO, -1.4, 0.3, { c: '#d8c196', noao: true });
@@ -350,7 +350,7 @@ function buildAnd() {
   prism('bkAnWall', ann, lo, y0 + 7.4, { uvo: [0, -y0 / 8] }); prism('flat', ann, y0 + 7.4, y0 + 7.52, { c: '#a39a8c' });
   // nave: narrow walls above the aisles, gable roof
   bx('bkAnWall', F, -2.3, 2.3, ALO, 12.0, -18.2, -0.8, { uvo: [0, -(y0 + ALO) / 8] });
-  gable('tile', 'bkAnWall', at(0, 0, -9.5), 4.6, 17.4, 12.0, 1.7, { ov: 0.3, c: '#b8744f', wc: '#e6dcc4' });
+  gable('tile', 'bkAnWall', at(0, 0, -9.5), 4.6, 17.4, 12.0, 1.7, { ov: 0.3, c: '#dfc8ba', wc: '#e6dcc4' });
   // front slab: three bays in the lower order, scrolls, narrow upper order with a pediment
   const s = new THREE.Shape();
   s.moveTo(-5.05, 0); s.lineTo(5.05, 0); s.lineTo(5.05, 9.3); s.quadraticCurveTo(3.4, 9.5, 2.3, 11.7); s.lineTo(2.3, 12.0); s.lineTo(2.7, 12.0); s.lineTo(0, 14.9); s.lineTo(-2.7, 12.0); s.lineTo(-2.3, 12.0);
