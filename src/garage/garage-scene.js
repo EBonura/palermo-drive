@@ -107,7 +107,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
   const SHOW_LEN = 5.2;   // the longest vehicle the workshop camera can frame whole, in metres; a longer one is shown scaled down to it
   function dropRig() { if (rig) { rig.dispose(); rig = null; } }
   function measure() {
-    rig.root.updateMatrixWorld(true); _box.makeEmpty();
+    room.turntable.updateMatrixWorld(true); _box.makeEmpty();
     for (const m of rig.meshes) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); _b.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); _box.union(_b); }
     const s = _box.getSize(new THREE.Vector3());
     size = { len: s.z, wid: s.x, hgt: s.y };
@@ -125,10 +125,11 @@ export function createGarageScene({ renderer, vehicle, game }) {
     rig = vehicle.buildVehicleModel(look,!solid,solid);
     if (solid) seatDisplayDriver(rig,appearance);
     rig.root.inspect = true;
-    rig.root.position.y = room.top; room.turntable.add(rig.root); room.turntable.rotation.y = keepYaw;
+    rig.root.position.y = room.top; room.turntable.add(rig.root); room.turntable.rotation.y = 0;   // measured straight: turned, a long vehicle reads short and stands too big
     kind = rig.kind;
     rig.pose({ t: 0 }); measure();
     if (size.len > SHOW_LEN) { rig.root.scale.setScalar(SHOW_LEN / size.len); measure(); }   // the lorry (8.9 m) would not fit the workshop (9.2 by 11.2 m): it stands on the turntable as a smaller model
+    room.turntable.rotation.y = keepYaw;
     blob.scale.set(size.wid * 1.5 + 0.4, 1, size.len * 1.2 + 0.4); blob.position.set(0, room.top + 0.012, 0);
     if (room.onLook) room.onLook(look);
     if (open) renderer.compile(rig.root, camera, scene);
