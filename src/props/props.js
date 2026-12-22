@@ -56,7 +56,7 @@ import { dropCells } from './cell-ranges.js';
 import { FREEZE, prepareBuildingFade } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
 import { treeDetail, canopyFade } from './tree-detail.js';
 import { onPellegrino } from '../landmarks/lmc-out-pins-centro.js';
-import { treeCleared, TREE_CLEAR, weedCleared, WEED_CLEAR, inAny, benchModelled } from './tree-clear.js';
+import { SHORE_SCRUB, shoreScrub, treeCleared, TREE_CLEAR, weedCleared, WEED_CLEAR, inAny, benchModelled } from './tree-clear.js';
 import { FIB as PALETTI } from './foro-paletti.js';   // the painted bollards of the Foro Italico cycle path
 import { propBlocked } from '../roads/bridges.js';   // cuttings, embankments and decks: nothing of the street stands in them
 import { airClear } from './air-clear.js';   // (the Boccadifalco runway, taxiways and apron: no lot scrub or weeds on them)
@@ -78,6 +78,7 @@ import { collectStops, inWaitingArea } from './stop-weeds.js';
 import { tramClearance } from './tram-clearance.js';
 import { plantingMask } from './planting-mask.js';
 import { channelClearance } from './channel-clearance.js';
+import { coastBanks } from './coast-banks.js';
 import { riverBanks } from './river-banks.js';   // cane and scrub along the Oreto beside its bridges
 import { cemSet, cemMesh } from './cemetery-props.js';   // the tombs and chapels of the big cemeteries (one merged mesh a tile)
 import { fuelSet, fuelMeshes } from './fuel-props.js';   // the petrol stations of the fuel points (one merged mesh per tile)
@@ -2742,7 +2743,7 @@ function* generate(S, BUD) {
   // sprite index rather than a rotation, since these face the camera.
   const plantColour=new THREE.Color();
   const spr = (kind,x,z,k,t1,t2,t3,tan) => {
-    if (shore(x,z) || weedCleared(x,z) || (entrance && civicApron(x,z)) || (nearFelice && feliceApron(x,z))) return;
+    if ((shore(x,z) && !(groundY(x,z)>.25 && shoreScrub(x,z))) || weedCleared(x,z) || (entrance && civicApron(x,z)) || (nearFelice && feliceApron(x,z))) return;
     // Scatter can drift across a kerb from the source plot. Keep planted
     // verges, but leave driveways and paved shop thresholds clear.
     if (asphalt(x,z) || paving(x,z)) return;
@@ -4605,6 +4606,7 @@ function* generate(S, BUD) {
       // ...and the banks of the Oreto beside its bridges: cane, bramble and scrub where the game had bare ground (src/props/river-banks.js)
       stats.river_bank = yield* riverBanks({ S, hash3, inB, asphalt, nearBridge, nearWall, over: BUD.over, groundY,
         cane: (x, z, k, a, b, c) => spr(sprPick(SPR_CANE, a), x, z, k, a, b, c), shrub: (x, z, k, a) => spr(sprPick(['spr_bush', 'spr_lentisk', 'spr_bush', 'spr_pear', 'spr_pear_b', 'spr_fennel'], a), x, z, k, a, k * 0.7 % 1, 1 - a), tree: (x, z, k, a) => spr('spr_ailanthus', x, z, 1.1 + k * 1.4, a, 0.5, 1 - a) });   // (2D sprites only: the first pass used 3D scrub and cost 29,000 triangles a spot)
+      stats.coast_bank = yield* coastBanks({ S, spr, hash3, inB, asphalt, over: BUD.over });   // the bank at the Addaura, the garden at Romagnolo
       // ...and the plots themselves: the bare ground of the outskirts (no street layer, no mapped land cover, no house within 3 m) is not bare in the photos but scrub, carob and olive
       // in clumps with clearings between (a value noise of 50 m decides where the clumps are, so they have shape, and a spot always gets the same answer).
       const kerbed = S.paintMasks?.kerbed || (yield* rasterMaskIter([S.raised, S.green, S.paving], S.aoi, 1));
@@ -4641,14 +4643,15 @@ function* generate(S, BUD) {
       // ...and all over them, the weeds (photos of the lots of the ZEN, Brancaccio and Bonagia: dry grass and mallow everywhere, stands of canes, bramble, a prickly pear, last year's
       // wild fennel): 2D sprites (SPRITES), thicker where the clumps are, on a 3.4 m grid of fixed hashes so a lot always grows the same weeds
       let sn = 0; const scap = 14000 * DEN, ST = 3.4;
-      for (let gx = Math.ceil(S.x0 / ST); !centralTile && gx * ST < S.x1 && sn < scap; gx++) {
+      const scrubTile = SHORE_SCRUB.some(c => c[0] > S.x0 && c[0] < S.x1 && c[1] > S.z0 && c[1] < S.z1);
+      for (let gx = Math.ceil(S.x0 / ST); (!centralTile || scrubTile) && gx * ST < S.x1 && sn < scap; gx++) {
         if (BUD.over()) yield;
         for (let gz = Math.ceil(S.z0 / ST); gz * ST < S.z1 && sn < scap; gz++) {
           const h1 = hash3(gx * 0.91, gz * 1.27, 15.5);
           if (h1 > 0.64) continue;   // (the test below can never pass above 0.34 + 0.5 * 0.6, and never fails at or under 0.34: the noise is only asked in between, a third of the cells)
           if (h1 > 0.34 && h1 > 0.34 + 0.5 * Math.max(0, vn(gx * ST, gz * ST) - 0.4)) continue;   // about two cells in five: the cap below is a guard, never the limit (a cap reached would leave the far side of the tile bare)
           const h2 = hash3(gx * 1.57, gz * 0.39, 16.6), h3 = hash3(gx * 0.43, gz * 0.77, 17.7), x = (gx + h2 - 0.5) * ST, z = (gz + h3 - 0.5) * ST;
-          if (!S.inBounds(x, z) || apron(x, z) || oldCity(x, z) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || occHit(x, z, 0.4) || wallWithin(x, z, 1.7)) continue;   // (not within 1.7 m of a house: a lot plant is up to 3 m wide and half of it stood in the wall, and where the house's floor is below the lie of the land it hung in the air; the foot of the walls has its own small weeds below)
+          if (!S.inBounds(x, z) || apron(x, z) || (oldCity(x, z) && !shoreScrub(x, z)) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || occHit(x, z, 0.4) || wallWithin(x, z, 1.7)) continue;   // (not within 1.7 m of a house: a lot plant is up to 3 m wide and half of it stood in the wall, and where the house's floor is below the lie of the land it hung in the air; the foot of the walls has its own small weeds below)
           const yd = yardAtHere(x, z), grn = yd ? yd.green : 0;
           if (yd && yd.hard > 0.45) continue;
           const u = hash3(gx, gz, 18.8), canes = grn < 0.4 && vn(gx * ST * 1.6 + 400, gz * ST * 1.6 - 170) > 0.74 && u < 0.6;   // canes come in stands (a 30 m noise), not one by one

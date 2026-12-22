@@ -60,6 +60,9 @@ export const WEED_CLEAR = [...mole, ...schoolWalks];
 // Regularly swept pedestrian pavements. Leave the planted troughs.
 for (let z=211;z<=273;z+=9) WEED_CLEAR.push([15.7+.51*z,z,8]);
 for (let z=-336;z<=-270;z+=9) WEED_CLEAR.push([15.7+.51*z,z,8]);
+// Low ground by the sea where the photos show scrub (circles x, z, radius): the lot weeds grow here although the ground is under the 1.6 m that counts as shore elsewhere, down to 0.25 m.
+export const SHORE_SCRUB = [];
+export const shoreScrub = (x, z) => inAny(SHORE_SCRUB, x, z);
 export const weedCleared = (x, z) => inAny(WEED_CLEAR, x, z);
 // Benches of the map that a landmark models itself: [x, z, radius]. Their place stays taken, the generic bench is not drawn (the tiled seats of the Foro Italico, src/landmarks/lmc-foro-seafront.js).
 export const OWN_BENCH = [];

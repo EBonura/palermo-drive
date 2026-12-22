@@ -1110,6 +1110,8 @@ Done, all of it only about when a program is asked for and when a frame is drawn
 - **While driving**, a tile's part (`place` in `src/city/world.js`) and a tile's props (`linkPrograms` in `src/props/props.js`, the fading materials as well) wait outside the scene until their programs are there, 8 s at most. What they replace stays up.
 - **After a lost context** everything is asked for again together. Linked inside a draw on the way back: 61 and 54 before, 4 and 0 after.
 
+- **Under a transition's squares and in the Garage** (later the same day): a frame waits for the gate too, and the squares wait for it, 20 s at most, before they open (`src/ui/transition.js`). The Garage asks for the shaders of the vehicle just picked, and of each small picture of a part, a frame before it draws them. Linked inside a draw: opening the vehicle picker 26 before and 0 after, a tour of the Garage 40 before and 0 after. `tools/perf/shaders.mjs` now recognises a compile by the stack where `?debug` is off; it used to call those AT DRAW.
+
 Result in WebKit with a cold shader cache (every fragment shader made unique per run) on a very busy Mac (load 65 to 160): before, the context was lost in both runs, twice in one of them; after, no loss in seven runs, three of them with the cars, menus, buildings and streets of 22 December merged in, and no wait over 2 s in the last five. The loading screen lifts as soon as it did (Chrome, three loads each, 9.8 to 10.6 s against 10.0 to 10.3 s). Real phones still have to confirm it: compare the share of iPhone visits with a `lost` event in the play log.
 
 ### The programs of a few places, linked at load (24 Nov 2026)
@@ -1308,3 +1310,23 @@ With the scene frozen, median main-scene render time barely moved. Via Libertà 
 [Paint and boat checks](../tools/bench/paint-views.mjs) compared 36 camera angles with and without clipping. The main path skipped 94,769 triangles across all views, including 48,891 from boats. There were no additional draws or pixel changes. [Waterfront checks](../tools/bench/boat-views.mjs) covered another 32 angles against full fleets. Rerun the paint test with the additional argument `'&draw=off'` to exercise the ordinary Three.js path.
 
 </details>
+
+## What each area costs (22 Dec 2026)
+
+`tools/perf/areas.mjs` counts what buildings, streets, coast, trees, props, vehicles and people add to a frame, at seven places that never change. Counts do not depend on how busy the machine is. Build the version before and the version after, then:
+
+```
+tools/release/withbrowser.sh node tools/perf/areas.mjs --a <dist before> --b <dist after>
+```
+
+It ends with an error when a view gains more than 10% in draws or triangles; `--names 1` lists what an area is made of. The same build against itself (qc and foro) moved the totals by under 1%, with people, traffic and parked cars moving most. The baseline, staging d3c8aab2 against the live 0.5.519:
+
+| place | draws | against live | triangles | against live |
+|---|---|---|---|---|
+| qc | 324 | +4 | 328k | +7.8k |
+| politeama | 355 | +1 | 249k | -6.6k |
+| ballaro | 296 | +5 | 243k | +5.9k |
+| foro | 583 | +10 | 805k | +38.3k |
+| cala | 487 | +25 | 469k | +24.9k |
+| mondello | 461 | +20 | 619k | +46.7k |
+| regione | 399 | +28 | 547k | +47.2k |
