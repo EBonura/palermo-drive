@@ -512,6 +512,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       for (const a of all) { if (a.isInterleavedBufferAttribute) return; a.onUpload(up); }
     });
   }
+  // The walk on foot and the camera read a landmark's positions, normals and index; its texture coordinates and tints are only for the graphics chip, so their copy goes once they are uploaded.
+  function slimLandmarks(o) {
+    if (Q.has('keepgeo')) return;
+    o.traverse(m => {
+      if (!m.isMesh || !m.userData.lmMerged) return;
+      for (const k of ['uv', 'color']) m.geometry.attributes[k]?.onUpload(function () { this.array = null; m.userData.slim = true; });   // (slim: the tile is built again after a lost context, contextRestored below)
+    });
+  }
   function freeStep() {
     for (let i = onGPU.length - 1; i >= 0; i--) {
       const m = onGPU[i], u = m.userData;
@@ -1800,6 +1808,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     t.stage = 'bldFull:finish'; while (finishNext()) if (sliceOver()) yield;   // welds and nearby textures, one at a time (src/landmarks/lmc-kit.js)
     if (t.want < 2) { disposeObj(bg); return; }
+    slimLandmarks(bg);
     t.stage = 'bldFull:place'; yield* place(t, 'bldFull', bg);
     // the low buildings stay under the full ones while these dither in over FADE_S seconds (the two are exact complements, src/render/lodfade.js), and go when it is done: no pop at the swap
     if (t.parts.bldLow && !Q.has('nofade')) { const a = { value: 0.001 }; startFade(t, { a, low: t.parts.bldLow, hf: beginFade(bg, 1, a), hl: beginFade(t.parts.bldLow, 2, a) }); }

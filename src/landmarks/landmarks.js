@@ -93,7 +93,7 @@ function addPart(parent, k, geo) {
   const mat = m.mat || (m.mat = new THREE.MeshStandardMaterial({ map: m.map, vertexColors: true, roughness: 0.92, metalness: 0, ...mo }));
   if (!mat.transparent && !mat.alphaTest && mat.roughness >= 0.8) mat.userData.cassaro = 'monument';
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.castShadow = !m.opts.noShadow; mesh.receiveShadow = true; mesh.name = 'landmarks-' + k;
+  mesh.castShadow = !m.opts.noShadow; mesh.receiveShadow = true; mesh.name = 'landmarks-' + k; mesh.userData.lmMerged = true;
   parent.add(mesh);
   return mesh;
 }
