@@ -38,7 +38,7 @@ import { placeWallsIter } from '../walls/wall-place.js';   // the walls as src/w
 import * as THREE from 'three';
 import { markFurniture, intersectsPropCell } from './prop-cell.js';
 import { footBox, FOOT_RADIUS, FOOT_MAX_PUSH } from '../player/foot-collisions.js';
-import { groundY, hooks, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas, weldModel } from '../core/core.js';
+import { groundY, hooks, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas, swapPicture, weldModel } from '../core/core.js';
 import { paintAtlas, paintPoster, COLS as POSTER_COLS, ROWS as POSTER_ROWS, CELL_W, CELL_H, COUNT as POSTERS, DW as POSTER_DW, DH as POSTER_DH } from './adverts.js';   // the thirteen adverts on the billboards
 import { NIGHT } from '../environment/daynight.js';   // (read only: its shared night uniform lights the billboards)
 import { paintStorefronts as paintSigns, COLS as SIGN_COLS, ROWS as SIGN_ROWS, CELL_W as SIGN_W, CELL_H as SIGN_H, BRANDS, brandOf } from './supermarkets.js';   // the supermarkets' parody signs
@@ -1449,8 +1449,7 @@ function posterMaterial() {
     }
     paintPoster(g, next, next % POSTER_COLS * CELL_W, Math.floor(next / POSTER_COLS) * CELL_H, CELL_W, CELL_H);
     if (++next === POSTERS) {
-      map.image = g.canvas; g = null;
-      map.needsUpdate = true;
+      swapPicture(map, g.canvas); g = null;
       freeCanvas(map, paintAtlas);
     }
   }
