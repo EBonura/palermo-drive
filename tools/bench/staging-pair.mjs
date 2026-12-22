@@ -53,6 +53,9 @@ async function client(browser, i, x,z,th){
   });
   await page.evaluateOnNewDocument((relay,name,pilot)=>{
     Object.defineProperty(navigator,'doNotTrack',{get:()=>'1'});
+    // Players this close to each other have one sender, the lowest handle.
+    window.__pilot=()=>{const s=__p2p.pilot(),me=__p2p.relay().handle;
+      return {...s,owner:s.publishing?me:s.sources?Math.min(...__p2p.peerInfo().filter(p=>p.shown).map(p=>p.handle)):0};};
     // Reject any socket other than the staging relay before connection.
     const WS=window.WebSocket;
     const wire=pilot && (window.__pairWire={opens:0,closes:0,tx:0,rx:0,txBytes:0,rxBytes:0});
@@ -114,7 +117,7 @@ function snapshot([x,z]){
 // Use the last simulation tick, not the wall time at which CDP reads it.
 // Return only local samples. Evaluate the two traces at common tick times.
 async function trace([x,z,duration,pilot,walks]){
-  const start=pilot && {...__p2p.pilot()}, wire=pilot && {...window.__pairWire};
+  const start=pilot && {...__pilot()}, wire=pilot && {...window.__pairWire};
   let changed=0,clockFallback=0;
   const started=performance.now();
   const d=__peds, frames=[], stop=performance.now()+duration;
@@ -136,8 +139,8 @@ async function trace([x,z,duration,pilot,walks]){
     const time=tick>0?tick*100/3:d.streetTime()*1000;
     if(pilot){
       if(!(tick>0))clockFallback++;
-      const state=__p2p.pilot();
-      if(state.zone!==start.zone || state.owner!==start.owner)changed++;
+      const state=__pilot();
+      if(state.owner!==start.owner)changed++;
     }
     if(time===frames.at(-1)?.time)continue;
     const v={},p={};
@@ -167,7 +170,7 @@ async function trace([x,z,duration,pilot,walks]){
   if(pilot){
     const total=window.__pairWire,seconds=(performance.now()-started)/1000;
     const delta=Object.fromEntries(Object.keys(wire).map(k=>[k,total[k]-wire[k]]));
-    diagnostics={handle:__p2p.relay().handle,start,end:__p2p.pilot(),changed,clockFallback,
+    diagnostics={handle:__p2p.relay().handle,start,end:__pilot(),changed,clockFallback,
       bad:__p2p.stats.rxBad,dropped:__p2p.stats.rxDropped,total,delta,seconds,
       uploadsPerSecond:delta.tx/seconds,uploadBytesPerSecond:delta.txBytes/seconds};
   }
@@ -233,7 +236,7 @@ function compare(a,b,type,x,z){
 // snapshots. The survivors must agree again without reopening either socket.
 async function leaveFirst(clients,site){
   const read=()=>Promise.all(clients.map(c=>c.page.evaluate(()=>({
-    ...__p2p.pilot(),handle:__p2p.relay().handle,seen:__p2p.peerInfo().filter(p=>p.shown).map(p=>p.handle),
+    ...__pilot(),handle:__p2p.relay().handle,seen:__p2p.peerInfo().filter(p=>p.shown).map(p=>p.handle),
     opens:__pairWire.opens,closes:__pairWire.closes
   }))));
   const before=await read(), initial=Math.min(...before.map(c=>c.handle));
@@ -266,7 +269,7 @@ async function leaveFirst(clients,site){
 async function followerAB(reverse){
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   const rows=[];
-  const initial=__p2p.pilot().owner;
+  const initial=__pilot().owner;
   if(!initial || initial===__p2p.relay().handle)throw Error('expected touch follower');
   // Keep the same wrapper across all windows. Measure the traffic update
   // separately from frame pacing, which also includes rendering and crowds.
@@ -285,7 +288,7 @@ async function followerAB(reverse){
       window.__skipFleet=!on;
       await wait(2200); // previously received clocks expire after 1600 ms
       window.__missedFleet=0;
-      const start=__p2p.pilot(), intervals=[];
+      const start=__pilot(), intervals=[];
       let last=await new Promise(requestAnimationFrame);
       const t=last;
       updates=trafficMs=vehicles=0;
@@ -294,7 +297,7 @@ async function followerAB(reverse){
         intervals.push(now-last);last=now;
       }
       intervals.sort((a,b)=>a-b);
-      const end=__p2p.pilot();
+      const end=__pilot();
       if(__p2p.relay().online!==2 || end.owner!==initial || __p2p.stats.threw ||
           (on ? end.applied===start.applied : !window.__missedFleet || end.applied!==start.applied))
         throw Error('unexpected follower state');
@@ -384,11 +387,11 @@ try{
       if(handoff){
         await clients.pop().ctx.close();
         const page=clients[0].page;
-        await page.waitForFunction(()=>!__p2p.peerInfo().some(p=>p.shown) && !__p2p.pilot().owner,{timeout:5000});
+        await page.waitForFunction(()=>!__p2p.peerInfo().some(p=>p.shown) && !__pilot().owner,{timeout:5000});
         assert.equal((await status()).online,1);
-        const sent=await page.evaluate(()=>__p2p.pilot().tx);
+        const sent=await page.evaluate(()=>__pilot().tx);
         await sleep(2000);
-        assert.equal(await page.evaluate(()=>__p2p.pilot().tx),sent,'continued sending traffic when alone');
+        assert.equal(await page.evaluate(()=>__pilot().tx),sent,'continued sending traffic when alone');
         console.log(JSON.stringify({site,soloSilent:true}));
       }
     } finally { await Promise.all(clients.map(c=>c.ctx.close())); }

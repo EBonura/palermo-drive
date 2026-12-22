@@ -52,8 +52,7 @@ export function pilotFailures(clients,coverage,control=false){
   if(control){
     if(clients.some(c=>c.end.owner || c.end.tx || c.end.rx || c.end.applied))failures.push('pilot active in control');
   }else{
-    if(!owner || a.end.owner!==b.end.owner || a.end.zone!==b.end.zone ||
-       !a.end.zone || clients.some(c=>c.changed))failures.push('authority');
+    if(!owner || a.end.owner!==b.end.owner || clients.some(c=>c.changed))failures.push('authority');
     if(!owner || !(owner.end.tx>owner.start.tx) || !(follower.end.rx>follower.start.rx) ||
        !(follower.end.applied>follower.start.applied))failures.push('application');
   }

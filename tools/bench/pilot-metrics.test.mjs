@@ -21,7 +21,7 @@ test('pair only common ticks and the same departure, accounting for every visibl
 test('old, inactive or unapplied counters cannot pass a pilot check',()=>{
   const coverage={exactTicks:1,near40:{paired:1},far40to115:{paired:0}};
   const client=handle=>({handle,start:{tx:0,rx:0,applied:0},
-    end:{zone:2,owner:5,tx:0,rx:0,applied:0},total:{tx:3,rx:4,opens:1,closes:0}});
+    end:{owner:5,tx:0,rx:0,applied:0},total:{tx:3,rx:4,opens:1,closes:0}});
   const peers=[client(5),client(6)];
   const failures=()=>pilotFailures(peers,coverage);
   assert.deepEqual(failures(),['application']);
