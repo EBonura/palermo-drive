@@ -1,7 +1,7 @@
 import { shadowTarget } from './shadow-target.js';
 import { shadowPropCell } from '../props/prop-cell.js';
 import { groupBounds, staticDrawer } from './static-runs.js';
-import { BINS, facesAway, facingBins } from './facing.js';
+import { BINS, SIDE_REC, facesAway, facingBins } from './facing.js';
 // The same picture from less work, on top of three.js (docs/PERF-ENGINE.md has the measurements and the reasoning). On by default; ?engine=off leaves three.js to itself, for comparing.
 //   occ     street-canyon culling: a fan of rays over a height grid of the buildings says what the walls hide, computed on the CPU in the same frame (no readback, no lag),
 //           and three.js walks a flat list of what is left instead of the whole scene graph
@@ -393,7 +393,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   // or instances (none of them is cut, so there is no gap between them), and a leaf is hidden when every part is. The far terrain and far city change their index ranges as tiles come and go: they keep the one box.
   let frameNo = 0;
   const SUB_MIN = 96, SUB_DIV = 5, SUB_TRIS = 1500, MAX_TRIS_STEP = 40000;   // under SUB_TRIS triangles a draw costs less than testing its parts
-  const MODEL_TRIS = 400, sorted = new WeakSet();   // sorted: geometries put in order already (one that two meshes share would lose the first one's runs)
+  const MODEL_TRIS = 900, sorted = new WeakSet();   // sorted: geometries put in order already (one that two meshes share would lose the first one's runs)
   function subBoxes(l, budget) {
     const u = l.userData, geo = l.geometry, pos = geo.attributes.position;
     if (u.leanSub !== undefined) return budget;
@@ -492,7 +492,13 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     u.leanSorting = true;
     ix.onUpload(function () { was.call(this); u.leanSorting = false; if (u.freed) this.array = null; });
     u.leanRuns = { start, count, frame: -1, n: 0, firsts: new Int32Array(parts), counts: new Int32Array(parts) };
-    if (sides) { u.leanRuns.sides = sides.done(parts / BINS); u.leanRuns.inView = small; }
+    if (sides) {   // only the groups that hold something: from[p] is where part p's begin
+      const n = parts / BINS, all = sides.done(n), full = [], from = new Int32Array(n + 1), R = u.leanRuns;
+      for (let g = 0; g < parts; g++) { if (count[g]) full.push(g); if (g % BINS === BINS - 1) from[(g + 1) / BINS] = full.length; }
+      R.sides = new Float64Array(full.length * SIDE_REC); full.forEach((g, i) => R.sides.set(all.subarray(g * SIDE_REC, (g + 1) * SIDE_REC), i * SIDE_REC));
+      R.start = Int32Array.from(full, g => start[g]); R.count = Int32Array.from(full, g => count[g]); R.firsts = new Int32Array(full.length); R.counts = new Int32Array(full.length);
+      R.from = from; R.inView = small;
+    }
   }
   function boxStep() {   // the big ones, about a tile's worth of vertices a frame
     const started = performance.now();
@@ -816,14 +822,14 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   // The same for a mesh whose parts are also sorted by the way their triangles face: a wall turned away from the camera is not sent. A gap too short to be worth a draw of its own is drawn with its neighbours
   // (it is hidden or facing away, so it puts nothing on the screen).
   function pickFacing(F, R) {
-    const { start, count, firsts, counts, sides, inView } = R, groups = F.length >= BOX * 24 && !api.linearParts ? groupBounds(F) : null, all = api.wholeFacing;
+    const { start, count, firsts, counts, sides, from, inView } = R, groups = F.length >= BOX * 24 && !api.linearParts ? groupBounds(F) : null, all = api.wholeFacing;
     let n = 0;
     for (let p = 0, q = 0; q < F.length; p++, q += BOX) {
       if (groups && !(p & 7) && test(groups, q >> 3) !== 0) { p += 7; q += 7 * BOX; continue; }
       if (inView ? outsideView(F, q) : test(F, q) !== 0) continue;
-      for (let b = p * BINS, e = b + BINS; b < e; b++) {
-        const k = count[b]; if (!k || (!all && facesAway(sides, b, camX, camY, camZ))) continue;
-        const s = start[b];
+      for (let b = from[p], e = from[p + 1]; b < e; b++) {
+        if (!all && facesAway(sides, b, camX, camY, camZ)) continue;
+        const k = count[b], s = start[b];
         if (n && s - firsts[n - 1] - counts[n - 1] <= GAP) counts[n - 1] = s + k - firsts[n - 1];
         else { firsts[n] = s; counts[n] = k; n++; }
       }

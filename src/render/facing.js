@@ -1,7 +1,8 @@
 // The triangles of a building mesh sorted by the way they face, inside each part of it (src/render/engine-lean.js): half of a street's walls look away from the camera, and the graphics chip
 // works out their corners before it throws them away. Eight sides, up, and the rest. For each group: the range of its normals, and how far the nearest of its planes is from the part's centre.
 export const BINS = 10;
-const REC = 10, NONE = 1e9;   // ox, oy, oz, then the normals' ranges x0, x1, y0, y1, z0, z1, then the plane
+export const SIDE_REC = 10;   // numbers a group: ox, oy, oz, then the normals' ranges x0, x1, y0, y1, z0, z1, then the plane
+const REC = SIDE_REC, NONE = 1e9;
 
 export function facingBins(oy) {
   let F = new Float64Array(16 * BINS * REC), made = 0;
