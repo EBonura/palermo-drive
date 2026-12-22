@@ -32,7 +32,7 @@
 //  behind the right aisle the bell tower with a clock, a balustraded bell arch, paired arches and a small pediment. The front is wider than the footprint by about a metre each side, up to the buildings beside it.
 //  Not verified: the flanks, back and roofs, the exact setback of the tower.
 import * as THREE from 'three';
-import { PI, bx, cyl, extrude, prism, sphere, part, gridMesh, begin, end, defMat, mul, tr, frame, groundY, initShared, pairsOf, groundRange, gable, statue, pyramid, rail, RNG } from '../lmc-kit.js';
+import { sideWindows, PI, bx, cyl, extrude, prism, sphere, part, gridMesh, begin, end, defMat, mul, tr, frame, groundY, initShared, pairsOf, groundRange, gable, statue, pyramid, rail, RNG } from '../lmc-kit.js';
 
 // ---- shared helpers
 // the site of one building: footprint, frame (origin O on the front, outward normal N), the ground
@@ -441,7 +441,7 @@ function buildBianchi() {
   prism('flat', [[934.9, 29.0], [939.6, 33.9], [935.0, 38.1], [929.4, 35.9], [928.0, 33.9]], lo, y0 + 7.95, { c: '#bfb49c' });
   loggiaFace(SH, mul(EF.F, tr(-6.05, 0, 0)), false);
   loggiaFace(SH, SF.F, true);
-  pyramid('flat', 12.6, 12.4, 2.4, { M: EF.F, p: [-6.05, 19.0, -6.05], c: '#8c5c48', noao: true });
+  pyramid('tile', 12.6, 12.4, 2.4, { M: EF.F, p: [-6.05, 19.0, -6.05], c: '#dcc4b0', noao: true });
   solids.push([BI.loggia, null, y0 + 19]);
   // the north east side: narrow bay, house with the rough stone storey, lower wing
   mass(BI.bay, 14.7, '#d3cdbe', null, EF); mass(BI.tall, 21.4, '#b3a084', null, EF);
@@ -454,9 +454,13 @@ function buildBianchi() {
   balcony(16.5, 5.4, 1.65); balcony(25.0, 4.7, 1.55); balcony(28.2, 4.7, 1.55);
   // the core behind, its rough walls and tiled hip roof
   mass(BI.core, 23.0, '#b29e80'); mass(BI.knot, 20.4, '#cbc1ac');
+  // the south west side, over the lane: the attic windows under the eaves and the big ones of the hall (their places are not verified)
+  const lane = (i) => i !== 5;
+  sideWindows(pairsOf(BI.core.p), y0, [[18.6, 1.6, 1.2], [9.4, 3.2, 1.6]], { skip: lane, bay: 4.6 }); sideWindows(pairsOf(BI.front.p), y0, [[10.6, 1.9, 1.1], [5.6, 2.2, 1.1]], { skip: (i) => i !== 3, bay: 3.8 });
+  sideWindows(pairsOf(BI.knot.p), y0, [[15.4, 1.8, 1.1], [10.6, 2.0, 1.1], [5.8, 2.2, 1.1]], { skip: (i) => i !== 3, bay: 2.6 }); sideWindows(up, y0, [[11.2, 2.6, 1.3]], { skip: (i) => i !== 3, bay: 2.8 });
   B(WF.F, -5.7, 3.4, 15.4, 22.9, -13.0, -7.0, '#b29e80'); SH(BIK, mul(WF.F, tr(-6.15, 0, 0)), rect(0.45, 15.5, 9.55, 23.35), -6.96);
-  B(WF.F, -5.95, 3.65, 23.3, 23.5, -13.0, -6.75, '#8f6450'); pyramid('flat', 9.4, 6.0, 1.7, { M: WF.F, p: [-1.15, 23.45, -9.9], c: '#94624c', noao: true });
-  pyramid('flat', 12.6, 21.8, 2.2, { M: frame(914.3, y0, 18.0, BI.NE[0], BI.NE[1]), p: [0, 23.1, 0], ry: PI / 2, c: '#94624c', noao: true });
+  B(WF.F, -5.95, 3.65, 23.3, 23.5, -13.0, -6.75, '#8f6450'); pyramid('tile', 9.4, 6.0, 1.7, { M: WF.F, p: [-1.15, 23.45, -9.9], c: '#dcc4b0', noao: true });
+  pyramid('tile', 12.6, 21.8, 2.2, { M: frame(914.3, y0, 18.0, BI.NE[0], BI.NE[1]), p: [0, 23.1, 0], ry: PI / 2, c: '#dcc4b0', noao: true });
   // the church front at the north west end and its sloping wing
   mass(BI.front, yW - y0 + 15.4, '#d8d0bc', '#8f6450', WF);
   SH(BIW, WF.F, [[-5.78, -0.6], [5.78, -0.6], [5.78, 15.55], [1.9, 15.55], [1.0, 16.0], [0, 16.5], [-1.0, 16.0], [-1.9, 15.55], [-5.78, 15.55]], 0.0);

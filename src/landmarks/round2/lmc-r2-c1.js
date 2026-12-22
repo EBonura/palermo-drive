@@ -236,7 +236,7 @@ function buildCapo() {
   begin(y0);
   const body = S.behind(-0.35);
   prism('plaster', body, S.lo, y0 + 17.6, { c: '#c4a084' }); flatRoof(body, y0 + 17.6, '#9a7a66');
-  gable('flat', 'plaster', at(0, 0, -14.9), 13.0, 28.4, 17.6, 2.9, { ov: 0.1, c: '#a5826a', wc: '#c4a084' });
+  gable('tile', 'plaster', at(0, 0, -14.9), 13.0, 28.4, 17.6, 2.9, { ov: 0.1, c: '#e4cabc', wc: '#c4a084' });
   face('c1CapoFront', ICT, F, [[-6.8, 0], [6.8, 0], [6.8, 18.3], [5.9, 19.2], [0.0, 21.4], [-5.9, 19.2], [-6.8, 18.3]], -0.4, 0.0);
   B(F, -6.8, 6.8, -1.5, 0, -0.4, 0.0, '#7e6a5c');
   for (const s of [-1, 1]) {
