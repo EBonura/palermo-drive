@@ -534,7 +534,7 @@ export function createOnline(env) {
     place(p, now, s);
   }
   function place(p, now, s) {   // a valid state from player p: kept for the ranking, a car if p is one of the nearest, a ring and a name on the maps if not
-    p.away = !!s.away; p.x = s.x; p.z = s.z; p.lastRx = now; p.h = s.h; p.parked = Math.abs(s.v) < 0.2; p.th = s.th; p.fightRoll = s.roll; p.fightFl = s.fl;
+    p.away = !!s.away; p.x = s.x; p.z = s.z; p.v = s.v; p.lastRx = now; p.h = s.h; p.parked = Math.abs(s.v) < 0.2; p.th = s.th; p.fightRoll = s.roll; p.fightFl = s.fl;
     if (!p.shown) {
       rank(now);   // a newcomer is ranked before anything is built for it: thirty players arriving together must not all become cars for an instant
       p.shown = true; p.far = p.held === false || Math.hypot(s.x - car.x, s.z - car.z) > DRAW_R;
