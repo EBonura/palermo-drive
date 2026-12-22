@@ -138,7 +138,7 @@ html.pd-wings .tc .p-fly.on { background-color: rgba(190,225,255,.45); }
 .tc-drive .p-horn { right: calc(var(--edge-r) + var(--pad) * 1.05); bottom: calc(var(--edge-b) + var(--pad) * 1.6); width: calc(var(--pad) * .95); height: calc(var(--pad) * .72); background-color: rgba(232,85,154,.14); }
 .tc-drive .p-horn.on { background-color: rgba(245,169,201,.45); }
 .tc-drive .p-horn i { width: 34%; }
-.tc-drive .p-horn b { font-size: 9px; }
+.tc-drive .p-horn b { font-size: clamp(7.5px, calc(var(--pad) * .125), 11px); letter-spacing: 0; }
 /* Scinni from the vehicle is hidden in flight. Give that space to the air
    brake so one thumb can slide directly between braking and descending. */
 .tc-drive .p-horn.air-brake {

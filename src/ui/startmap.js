@@ -43,9 +43,9 @@ const L = {
   fare: ['Cliente', 'Fare'], carro: ['Fistinu', 'Festino float'], urgent: ['Cuoissa ri prescia', 'Urgent fare'], food: ['Manciari', 'Food'], pub: ['Pub', 'Pub'], race: ['Cuoissa', 'Race'], rave: ['Rave', 'Rave'], leaf: ['Fuogghi', 'Leaves'], horns: ['Missioni', 'Mission'], dump: ['Discarica', 'Landfill'], penna: ['Pinni', 'Pens'], night: ['ri notti', 'at night'],
   zin: ['Cchiù ranni', 'Zoom in'], zout: ['Cchiù nicu', 'Zoom out'],
   drive: ['Pòrtami ḍḍà', 'Take me there'], unpin: ['Lassa u puntu', 'Remove pin'], mine: ['Puntu signatu', 'Your pin'],
-  hintPad: ['Levetta sinistra: muovi · destra: puntaturi · A: clicca o metti u puntu · LT e RT: zoom · X: eventi · Y: lista', 'Left stick: pan · right stick: pointer · A: click or drop a pin · LT and RT: zoom · X: events · Y: list'],
+  hintPad: ['Livetta manca: movi · ritta: puntaturi · A: clicca o metti u puntu · LT e RT: zoom · X: eventi · Y: lista', 'Left stick: pan · right stick: pointer · A: click or drop a pin · LT and RT: zoom · X: events · Y: list'],
   tagS: ['Scrittu SUCA', 'SUCA tag'], tag8: ['Scrittu 800A', '800A tag'], tags: ['Scritti SUCA e 800A', 'SUCA and 800A tags'], tagGot: ['Pigghiatu', 'Collected'], tagNew: ['Ancora a pigghiari', 'Not collected yet'],   // DRAFTS (Cademia Siciliana check)
-  hint: ['Frecci: muovi · + e −: zoom · Tab: puasti · E: eventi · P: puntu · L: lista', 'Arrows: pan · + and −: zoom · Tab: places · E: events · P: pin · L: list'],
+  hint: ['Frecci: movi · + e −: zoom · Tab: puasti · E: eventi · P: puntu · L: lista', 'Arrows: pan · + and −: zoom · Tab: places · E: events · P: pin · L: list'],
 };
 const KIND = ICON_COLOR;
 const SCHOOL_K = 0.12;                 // px per metre from which the schools show (the zoom at which the places get their names)

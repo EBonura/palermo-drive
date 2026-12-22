@@ -1166,7 +1166,7 @@ function updateHud(dt) {
     const el = document.createElement('div');
     el.id = 'flight-hint';
     el.setAttribute('role', 'status');
-    el.append(...keyed('LB', 'F · ' + T('Tieni pi vulàri', 'Hold to fly')));
+    el.append(...keyed('LB', 'F · ' + T('Teni ppì vulari', 'Hold to fly')));
     zone('act').appendChild(el);
     setTimeout(() => el.remove(), 4800);
   }
