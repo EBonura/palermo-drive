@@ -640,7 +640,8 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
       const terminal=Math.min(target,state.speed+4*accel);
       const advance=dt*terminal-2*accel*accel;
       const clearance=Math.min(gap,stopGap);
-      const step=clearance<1e-7 ? 0 : Math.min(clearance,advance,dt*Math.sqrt(12*clearance));
+      // Two updates can share a moment (the player has just been moved): no time, no metres. 0 times a clear road is not a number.
+      const step=!(dt>0) || clearance<1e-7 ? 0 : Math.min(clearance,advance,dt*Math.sqrt(12*clearance));
       pace=dt>0 ? step/(dt*speed) : 0;
       // A short owner reservation expires independently of physical clearance.
       v.parkingGap=(v.parkingGap??Infinity)-step;

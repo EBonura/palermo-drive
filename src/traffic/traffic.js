@@ -1592,6 +1592,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   function cull(cx, cz) {
     for (let i = vs.length - 1; i >= 0; i--) {
       const v = vs[i], dx = v.x - cx, dz = v.z - cz, d2 = dx * dx + dz * dz;
+      if (v.vendorId === undefined && !Number.isFinite(d2 + v.h) && Number.isFinite(cx + cz)) { removeAt(i); continue; }   // it lost its place: gone rather than broken for good
       if(v.street) {
         // Continue an open route through its terminal intersection if it
         // ends in view. Retire the car once it turns out of sight.
@@ -2090,7 +2091,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const sn = Math.sin(pc.th), cs = Math.cos(pc.th), F = pc.foot || FOOT, FA = F.a, NA = FA.length, PR = F.r, I_YAW = F.iy;
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i], ty = v.ty, dx = v.x - pc.x, dz = v.z - pc.z, reach = ty.L / 2 + F.reach;
-      if (v.fly || dx * dx + dz * dz > reach * reach) continue;
+      if (v.fly || !(dx * dx + dz * dz <= reach * reach) || !Number.isFinite(v.h)) continue;   // (one without a valid place never touches the player)
       let touched = false;
       const vsn = Math.sin(v.h), vcs = Math.cos(v.h);
       for (let sg = 0; sg < NA; sg++) {
