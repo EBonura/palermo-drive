@@ -6,7 +6,11 @@ const STOOD=2500, PASS=6000;
 export function standoffs(){
   const chain=[],stats={rings:0};
   let round=0;
-  const waits=(v,now)=>now-v.stoodAt>=STOOD && v.waitFor && !v.waitFor.dead && !passing(v,v.waitFor);
+  // Someone waiting for the one that goes past him still waits: left out, a ring that closed again round it was never found, and stood until its turn ran out.
+  const waits=(v,now)=>{
+    const o=v.waitFor;
+    return now-v.stoodAt>=STOOD && o && !o.dead && !v.ignored && !o.ignored && !v.pass?.past.has(o);
+  };
   // Called for each driver with what holds it: another vehicle, or null for a light, a walker, a player, a clear road.
   function note(v,holder,crossing,now){
     // Touching a body in its way it is put back each time it sets off (bodySolver), so nothing it can see holds it.

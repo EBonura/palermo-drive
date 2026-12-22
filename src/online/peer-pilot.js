@@ -9,17 +9,18 @@ import {streetNow} from './street-clock.js';
 // Metres. The relay forwards up to 240. Meeting that far apart, two streets
 // agree before either player can see what the other sees.
 const JOIN=225**2, PART=236**2, GROUP=40**2, UNGROUP=55**2;
-// An update every 750 ms, or after 500 if one of ours is by now more than a metre
-// from where the last one lets the others put it. The relay takes two a second
-// from each and hands on eight, so in a crowd everybody keeps to the slower pace.
-const EVERY=750, EARLY=500, OFF=1;
+// An update every 750 ms, or at once if one of ours is by now more than a metre
+// from where the last one lets the others put it, but never a third within a second:
+// the relay takes two from each and hands on eight, so in a crowd everybody keeps
+// to the slower pace.
+const EVERY=750, EARLY=200, PAIR=1000, OFF=1;
 const SETTLE=4000;   // someone who just arrived takes the street as they find it
 export function peerPilot(traffic,car,others,handle){
   const lane=traffic?.peerLane;
   const stats={publishing:false,sources:0,tx:0,rx:0,bytes:0,applied:0,missing:0,stale:0,invalid:0};
   const self={p:car,self:true,frame:null}, sources=new Map(), near=new Set();
   const told=new Map();   // what the last update said: route and departure -> {clock, rate}
-  let toldAt=0, packed=null;
+  let toldAt=0, packed=null, lastTx=-Infinity, beforeTx=-Infinity;
   let capable=false,optIn=false,next=0,poll=0,arrived=0,x=NaN,z=NaN,grouped=false;
   const apart=p=>(p.x-car.x)**2+(p.z-car.z)**2;
   // Where they are by now: someone driving steadily is heard only every few seconds.
@@ -64,7 +65,7 @@ export function peerPilot(traffic,car,others,handle){
   function due(t){
     if(!capable)return false;
     if(t>=poll)select(t);
-    return stats.publishing && traffic.streetVehicles.size>0 && (t>=next || (near.size<4 && t>=next-EVERY+EARLY && strayed()));
+    return stats.publishing && traffic.streetVehicles.size>0 && (t>=next || (near.size<4 && t>=lastTx+EARLY && t>=beforeTx+PAIR && strayed()));
   }
   const key=(route,departureMs)=>route*4294967296+(departureMs>>>0);
   function strayed(){
@@ -94,6 +95,7 @@ export function peerPilot(traffic,car,others,handle){
     if(!n)return;
     stats.tx++;stats.bytes+=n+2;
     next=t+EVERY;
+    beforeTx=lastTx;lastTx=t;
     told.clear();
     const frame=packed && decodeFleet(packed,traffic.junction.tick*100/3);
     if(frame){toldAt=frame.at;for(const r of frame.rows)told.set(key(r.route,r.departureMs),r);}

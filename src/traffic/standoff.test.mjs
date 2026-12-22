@@ -27,3 +27,10 @@ test('the pass ends, and does not cover the queue in its own street',()=>{
   assert.ok(passing(a,b) && !passing(a,c));
   s.note(a,null,false,2500+6100);assert.equal(a.pass,null);
 });
+test('when the ring closes again round the one that goes, it goes past the new one too',()=>{
+  const s=standoffs(),[a,b,c]=[1,2,3].map(i=>car(i,i));
+  hold(s,[[a,b],[b,a]],0,2500);
+  assert.ok(a.pass?.past.has(b));
+  hold(s,[[a,c],[c,b],[b,a]],2600,5200);   // b still waits for a, a now for c, and c for b
+  assert.ok(a.pass.past.has(c));
+});
