@@ -59,6 +59,7 @@ import { SURF } from '../vehicles/surface.js';
 import { rearLenses, drawStops } from './brake-lights.js';
 import { sfx } from '../audio/sfx.js';                                 // a hit car makes a noise (Nov 2026: it made none)
 import { createArrotini } from './arrotini.js';             // the knife-grinders: several, each on a loop of his own in a quarter of the city, by day only
+import { vehicleRecord } from './vehicle-record.js';
 
 // ---------- tuning ----------
 const hyp2 = (a, b) => Math.sqrt(a * a + b * b); // [perf pass] Math.hypot boxes a heap number per call; this runs thousands of times per frame
@@ -498,10 +499,10 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   // A stable id also fixes passenger selection, independently of spawn order.
   const sellers = vendorSchedule((vendorId,name) => {
     const ty = TYPES[name];
-    const v = { vendorId, name, ty, id: 1000000 + vendorId,
+    const v = vehicleRecord({ vendorId, name, ty, id: 1000000 + vendorId,
       col: ty.colObjs[(vendorId * 7 + Math.floor(vendorId / 3)) % ty.colObjs.length][0],
       route: [], t: 0, ex: 0, ez: 0, rv: 0, yaw: 0, roll: 0, age: 0,
-      honkAt: -1, jamT: 0, stuck: 0, wait: 0 };
+      honkAt: -1, jamT: 0, stuck: 0, wait: 0 });
     counts[name] = (counts[name] || 0) + 1;
     vs.push(v);
     return v;
@@ -642,14 +643,14 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   const entryProbe={route:[null]}, probeLine={off:0,slope:0};
   const lanes = laneSchedule(G,(streetId,kind,e)=>{
     const row=kind-4, name=sharedModel(streetId,kind), ty=TYPES[name];
-    const v={streetId,id:streetId+2000000,name,ty,row,route:e?[e]:[],tour:kind===-1||kind===-2,t:0,
+    const v = vehicleRecord({streetId,id:streetId+2000000,name,ty,row,route:e?[e]:[],tour:kind===-1||kind===-2,t:0,
       col:pickW(ty.colObjs,mix(streetId^0x94a3)/4294967296), pref:1, lat:0,latT:0,drv:1,
       ex:0,ez:0,rv:0,yaw:0,roll:0,age:0,honkAt:-1,blockT:0,jamT:0,stuck:0,wait:0,
       sigW:0,otW:0,otNext:0,gap:1e9,stopT:0,acc:0,street:true,
       // Takeover and ordinary departures add these fields in different
       // orders. Reserve the same layout before either path first places it.
       peerTick:-1,parkingHold:null,parkingGap:Infinity,pace:1,lag:0,
-      desiredOffset:undefined,swerve:0,steerSlope:0};
+      desiredOffset:undefined,swerve:0,steerSlope:0});
     counts[name]=(counts[name]||0)+1;
     vs.push(v);
     return v;
@@ -702,11 +703,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (dc > R_KEEP_UNSEEN - 10 && !inView(x, groundY(x, z) + 1, z, ty.L * 0.6 + 3)) return false; // would be culled at once
     if (hyp2(x - car.x, z - car.z) < 18) return false;
     for (const o of vs) if (Math.abs(o.x - x) < 14 && Math.abs(o.z - z) < 14 && hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 4) return false;
-    const v = {
+    const v = vehicleRecord({
       ambient:true, id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
       lat: 0, latT: 0, drv: 0.88 + Math.random() * 0.26, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9,
       yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null,
-    };
+    });
     if (ty.mono) Object.assign(v, { amb: true, pavy: Math.random() < PAVEMENT_SHARE, pavO: 0, pavD: 0, pavDT: 0, pavNext: 0, sideT: 0, walkNo: 0, ky: 0 });   // (not a lookout of the gags: those are v.look)
     extendRoute(v);
     if (v.route.length < 2 && e.len < 40) return false;
@@ -735,11 +736,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     if (dc > R_KEEP_UNSEEN - 10 && !inView(x, groundY(x, z) + 1.5, z, 9)) return false;
     for (const o of vs) if (hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 5) return false;
     let si = 0; while (si < pl.stops.length && (pl.stops[si].i < i || (pl.stops[si].i === i && pl.stops[si].t < t + 8))) si++;
-    const v = {
+    const v = vehicleRecord({
       ambient:true, id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref: 1,
       lat: 0, latT: 0, drv: 0.92 + Math.random() * 0.16, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0,
       col: pickW(ty.colObjs), age: 0, blocker: null, plan: pl, cur: i, pidx: i, si: name === 'bus' ? si : pl.stops.length, dwell: 0,
-    };
+    });
     // Start on a verified bus corridor, then choose turns freely.
     if (name === 'tourCoach') v.plan = null;
     extendRoute(v); vs.push(v); counts[name] = (counts[name] || 0) + 1;
@@ -2207,8 +2208,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (hyp2(x - camera.position.x, z - camera.position.z) < R_SPAWN_MIN || (hidden ? !hidden(x, z) : inView(x, groundY(x, z) + 1, z, ty.L * 0.6 + 3))) continue;
       let clear = true; for (const o of vs) if (hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 4) { clear = false; break; }
       if (!clear) continue;
-      const v = { id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
-        lat: 0, latT: 0, drv: 0.9 + Math.random() * 0.15, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null };
+      const v = vehicleRecord({ id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
+        lat: 0, latT: 0, drv: 0.9 + Math.random() * 0.15, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null });
       extendRoute(v);
       if (v.route.length < 2 && e.len < 40) continue;
       vs.push(v); counts[name] = (counts[name] || 0) + 1;
@@ -2222,8 +2223,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const dc = hyp2(x - camera.position.x, z - camera.position.z);
     if (dc < R_SPAWN_MIN || hyp2(x - car.x, z - car.z) < 18 || (dc < R_FAR && inView(x, groundY(x, z) + 1, z, ty.L * 0.6 + 3))) return null;
     for (const o of vs) if (Math.abs(o.x - x) < 14 && Math.abs(o.z - z) < 14 && hyp2(o.x - x, o.z - z) < (ty.L + o.ty.L) * 0.5 + 4) return null;
-    const v = { id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
-      lat: 0, latT: 0, drv: 0.9 + Math.random() * 0.15, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null };
+    const v = vehicleRecord({ id: ++nextId, ty, name, x, z, h: Math.atan2(e.dx, e.dz), v: Math.min(e.v * ty.vf, ty.vcap) * 0.7, ex: 0, ez: 0, route: [e], t, pref,
+      lat: 0, latT: 0, drv: 0.9 + Math.random() * 0.15, stopT: 0, honkAt: -1, blockT: 0, wait: 0, stuck: 0, sigW: 0, sigHold: false, rv: 0, ot: null, otW: 0, otNext: 0, gap: 1e9, yaw: 0, roll: 0, col: pickW(ty.colObjs), age: 0, blocker: null });
     if (init) init(v);
     extendRoute(v); vs.push(v); counts[name] = (counts[name] || 0) + 1;
     return v;

@@ -714,6 +714,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
       halo.frustumCulled = false; halo.renderOrder = 5;
       const pools = new THREE.InstancedMesh(poolGeo, poolMat, capacity);
       pools.frustumCulled = false; pools.renderOrder = 4;
+      pools.setColorAt(0, col.setRGB(1, 1, 1));   // before it joins the scene: its colours are part of which program it needs (src/render/warm.js)
       scene.add(halo, pools);
       batch = { halo, haloMat, pools, poolMat, pos: geo.attributes.position.array, n };
       fixed = fixedPools = 0;
@@ -1100,17 +1101,18 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     firstFrame = false;
   }
 
-  // The night-only materials (lamp glows and pools, headlight cones and decals) compile now, while the game loads, instead of in the first frame after dusk
+  // The night-only materials (lamp glows and pools, headlight cones and decals) compile while the game loads, instead of in the first frame after dusk
   // (each one a compile and link that the frame waits for). With the parallel compile extension the linking finishes in the background.
-  try {
+  // main.js calls it once every light is in the scene: the number of lights is part of a program, and made any earlier these were made twice.
+  function warmNight() { try {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)); g.setAttribute('aCol', new THREE.Float32BufferAttribute([1, 1, 1], 3)); g.setAttribute('aSize', new THREE.Float32BufferAttribute([1], 1));
     const ip = new THREE.InstancedMesh(poolGeo, poolMat, 1); ip.setColorAt(0, _c.setRGB(1, 1, 1));
     const w = new THREE.Group(); w.add(new THREE.Points(g, haloMat), ip);
     renderer.compile(w, camera, scene); renderer.compile(beamGroup, camera, scene);
     g.dispose(); ip.dispose();
-  } catch (e) { console.warn('[daynight] night materials not compiled ahead', e); }
+  } catch (e) { console.warn('[daynight] night materials not compiled ahead', e); } }
 
   update(0); // first frame: everything in place before the title flyover renders
-  return { update, time, jumpTo, prewash, get lampsBuilt() { return !!lamps; }, bakeEnv: () => bakeEnv(realNow), setLightHold };
+  return { update, time, jumpTo, prewash, warmNight, get lampsBuilt() { return !!lamps; }, bakeEnv: () => bakeEnv(realNow), setLightHold };
 }
