@@ -29,8 +29,9 @@ import { areaAt } from '../city/danger.js';
 import { nearAlbero, QUIET_R } from '../landmarks/albero-falcone.js';
 const ALBERO_KEEP = QUIET_R + 30;   // no offence starts this close to the Albero Falcone (src/landmarks/albero-falcone.js), and one that comes within QUIET_R + 5 of it is called off
 
-const ONLINE_SCOOTERS = true;   // false: no scooter calls while the street is shared, the other two kinds go on
-const FIRST = [15, 20], EVERY = [35, 45], NEAR = [110, 260], TEST_NEAR = [30, 70], LOOSE = [80, 320], TEST_LOOSE = [8, 260], EXPIRE = 90, FAR_OUT = 400, ENGAGE = 35, HELD_RING = [80, 130], HELD_MS = 180000;
+const ONLINE_SCOOTERS = true;   // false: no scooter calls while the street is shared, the other kinds go on
+const ONLINE_TRIPLA = false;   // off while the street is shared: a car stopped on one of 6 m, or on a two-way one of 8 m, held the traffic up for a minute; on one-way ones of 8 m only a bus and a patrol car waited, 16 and 27 s
+const FIRST = [15, 20], EVERY = [35, 45], NEAR = [110, 260], TEST_NEAR = [30, 70], LOOSE = [80, 320], TEST_LOOSE = [8, 260], EXPIRE = 90, FAR_OUT = 400, ENGAGE = 35, HELD_RING = [80, 130], HELD_MS = 180000, HELD_W = 8;
 const PAY = { munnizza: [3, 3], tripla: [3, 5], monopattino: [4, 2] };   // [basic, bonus] before PAY_X
 const CLEAN = 1, FINE = 5;
 const NOT_CARS = /vespa|monopatt|ape|carr|bus|polizia|police|carab|arrotino|sulky|bummul/i;   // a car of the traffic, old models or the new families: no two-wheelers, Apes, carriages, buses or police
@@ -311,14 +312,15 @@ export default function setup(X) {
     let c = find(near(), 2.5, (e, v) => e && !e.ped && !e.fr && e.w >= 6 && e.rank >= 2 && e.len >= 40 && v.t >= 10 && e.len - v.t >= 24);
     if (!c.length) c = find(loose(), 1.5, (e, v) => e && !e.ped && !e.fr && e.w >= 5 && e.len >= 20 && v.t >= 3 && e.len - v.t >= 10);
     if (!c.length && force) c = find([0, 400], 0, e => !e || !e.ped);
-    // online the cars are everybody's: one is stopped where it is, every player sees it stand there (traffic.holdStreet: three minutes at most, and within 160 m of here)
+    // online the cars are everybody's: one is stopped where it is, every player sees it stand there (traffic.holdStreet: three minutes at most, and within 160 m of here).
+    // Only on a one-way street wide enough to get round it: on others both directions stood face to face beside it for over a minute
     const stopOne = () => {
-      const ok = [...traffic.streetVehicles.values()].filter(v => { const e = v.route?.[0], d = Math.hypot(v.x - car.x, v.z - car.z); return isCar(v) && e && !e.ped && !e.fr && !e.br && e.w >= 6 && e.rank >= 2 && v.t >= 17 && e.len - v.t >= 24 && d >= HELD_RING[0] && d <= HELD_RING[1] && !nearAlbero(v.x, v.z, ALBERO_KEEP); });
+      const ok = [...traffic.streetVehicles.values()].filter(v => { const e = v.route?.[0], d = Math.hypot(v.x - car.x, v.z - car.z); return isCar(v) && e && !e.ped && !e.fr && !e.br && e.ow && e.w >= HELD_W && e.rank >= 2 && v.t >= 17 && e.len - v.t >= 24 && d >= HELD_RING[0] && d <= HELD_RING[1] && !nearAlbero(v.x, v.z, ALBERO_KEEP); });
       while (ok.length) { const v = ok.splice(Math.random() * ok.length | 0, 1)[0]; if (traffic.holdStreet(v.streetId, HELD_MS)) return v; }
       return null;
     };
     let shared = 0;
-    if (!c.length && traffic.sharing()) { const v = stopOne(); if (v) { shared = v.streetId; c.push(v); } }
+    if (!c.length && ONLINE_TRIPLA && traffic.sharing()) { const v = stopOne(); if (v) { shared = v.streetId; c.push(v); } }
     if (!c.length) return null;
     let v = pick(c); v.civ = true; if (!shared) { v.hold2 = 1; v.wanted = true; }   // wanted: the traffic does not take it off the street while it is out of sight (cull in src/traffic/traffic.js); it did, within seconds, and the job failed by itself
     const letGo = () => { v.civ = false; if (shared) traffic.releaseStreet(shared); else v.hold2 = 0; };
