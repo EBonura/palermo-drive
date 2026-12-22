@@ -761,7 +761,10 @@ function updateStealPrompt() {
     stealCheckAt = now + 120;
     const previous = stealTarget;
     stealTarget = closestStealableVehicle(stealTarget);
-    if (previous?.vehicle !== stealTarget?.vehicle || previous?.kind !== stealTarget?.kind) stealPromptInfo = describeStealTarget(stealTarget);
+    if (previous?.vehicle !== stealTarget?.vehicle || previous?.kind !== stealTarget?.kind) {
+      stealPromptInfo = describeStealTarget(stealTarget);
+      if (stealTarget?.kind === 'traffic') traffic.streetLook(stealTarget.vehicle.ty.model);   // its model as the theft wants it, made now and not in the frame of the theft
+    }
     if (footPerf) { footPerf.interactionMs += performance.now() - now; footPerf.interactionRefreshes++; }
   }
   vehiclePrompt.show(stealPromptInfo);
