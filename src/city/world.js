@@ -2324,7 +2324,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         }
         for (const part of Object.values(t.parts)) {
           let stale = false;
-          part.traverse(m => { if (m.userData.freed) { m.visible = false; stale = true; } });
+          part.traverse(m => { if (m.userData.freed || m.userData.slim) { m.visible = false; stale = true; } });
           if (!stale) continue;
           // Visibility is rewritten by detail and rail fades before the
           // release task runs. Detach the entire part until normal disposal

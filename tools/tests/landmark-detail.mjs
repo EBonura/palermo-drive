@@ -54,4 +54,34 @@ for (let i = 0; i < 2000; i++) {
 }
 lod.replacePart(tile, b, null);
 step(0, 0, []);
-console.log('Landmark streaming, replacement, distance and hysteresis passed');
+
+// The boulders of a rock armour are built near and let go further off, and come out the same however the building was cut up.
+globalThis.window ??= { PALERMO_DATA: { bounds: [-1000, -1000, 1000, 1000] } }; globalThis.location ??= { search: '' }; globalThis.document ??= { getElementById: () => null };
+const { armour } = await import('../../src/landmarks/riprap.js');
+const { slice } = await import('../../src/core/slice.js');
+const run = steps => { let s; do { slice.t0 = performance.now(); s = steps.next(); } while (!s.done); return s.value; };
+const [, , near] = run(armour({
+  line: { length: 200, at: (s, d) => [s, -d], dir: () => [0, 0, 1, 0] }, from: 0, to: 200, seed: 5,
+  mine: () => true, ground: () => 0, inner: () => 8, outer: () => -2, crest: () => 2,
+}));
+assert.equal(near.length, 3);
+const whole = near.map(p => run(p.build()));
+for (const [i, p] of near.entries()) {
+  assert.equal(whole[i].index.count, p.count);
+  const box = new THREE.Box3().setFromBufferAttribute(whole[i].attributes.position);
+  assert(box.equals(p.packedGeometry.boundingBox));
+}
+const root = new THREE.Group(), rocks = near.map(p => {
+  const m = new THREE.Mesh(p.packedGeometry);
+  m.visible = false; m.userData = { lmDet: true, lmDist: p.near, lazy: p };
+  root.add(m); return m;
+});
+lod.replacePart(tile, null, root);
+const go = (x, n) => { for (let i = 0; i < n; i++) { lod.step(tiles, 1/60, x, 0); for (const m of rocks) assert(!m.visible || m.geometry.index.count > 0); } };
+const built = () => rocks.map(m => m.geometry !== m.userData.lazy.packedGeometry);
+go(-400, 5); assert.deepEqual(built(), [false, false, false]);
+go(-90, 2000); assert.deepEqual(built(), [true, false, false]); assert.equal(rocks[0].visible, true);
+for (const k of ['position', 'uv', 'normal', 'color']) assert.deepEqual(rocks[0].geometry.attributes[k].array, whole[0].attributes[k].array);
+go(100, 4000); assert.deepEqual(built(), [true, true, true]);
+go(-400, 5); assert.deepEqual(built(), [false, false, false]);
+console.log('Landmark streaming, replacement, distance, hysteresis and near boulders passed');
