@@ -129,6 +129,7 @@ export function createRaces(X) {
       seatDisplayDriver(rig,raceLooks[index%raceLooks.length],X.isNight() ? .57 : 1,!noShadow);
     }
     rig.root.visible=true;
+    rig.root.batch?.drop();
     for (const m of rig.meshes) m.castShadow=!noShadow && m.castShadow;
     return rig;
   }
@@ -194,6 +195,9 @@ export function createRaces(X) {
           if (!previewPaint.has(key)) previewPaint.set(key, mesh.material.clone());
           mesh.material = previewPaint.get(key);
         }
+        // and the paint of its one-draw batch (src/vehicles/rig-batch.js), which is what the race will draw with
+        const batch = rig.root.batch, key = batch?.mesh.material.customProgramCacheKey();
+        if (batch && !previewPaint.has(key)) previewPaint.set(key, batch.keepPaint());
         hooks.prep?.(rig.root);
       } finally { rig.dispose(); }
     } catch (e) { console.warn('[races] warm', e); }

@@ -298,9 +298,15 @@ export const plainMat = m => LAPAMAT && m.constructor === THREE.MeshStandardMate
   && m.side === THREE.FrontSide && !m.polygonOffset && m.depthTest && m.depthWrite && m.colorWrite && m.blending === THREE.NormalBlending && m.fog && m.envMapIntensity === 1
   && !m.flatShading && !m.vertexColors && !m.wireframe && !m.dithering && m.visible && !Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile');
 const palettes = new Set();
+const ROOM = 8;   // free slots for the plain pieces that are mounted on a finished vehicle (paletteSlot)
 export function makePalette(src) {   // src: the materials, in the order of the slots
-  const n = Math.ceil(src.length / 8) * 8, P = { src, n, v: new Float32Array(n * 8) };   // the slot count is part of the program, so it moves in steps
+  const n = Math.ceil((src.length + ROOM) / 8) * 8, P = { src, n, v: new Float32Array(n * 8) };   // the slot count is part of the program, so it moves in steps
   palettes.add(P); syncPalette(P); return P;
+}
+export function paletteSlot(P, m) {   // the slot of a plain material, a new one if there is room; -1: it stays a draw of its own
+  let i = P.src.indexOf(m);
+  if (i < 0 && P.src.length < P.n && plainMat(m)) { i = P.src.push(m) - 1; syncPalette(P); }
+  return i;
 }
 export const dropPalette = P => { palettes.delete(P); };
 function syncPalette(P) {
