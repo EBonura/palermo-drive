@@ -62,16 +62,22 @@ function merge(list) {
 const sphere = new THREE.Sphere(), view = new THREE.Matrix4(), normal = new THREE.Matrix3();
 const castsPlainly = m => m.isMeshStandardMaterial && !m.transparent && m.alphaTest === 0 && m.side === THREE.FrontSide && m.shadowSide === null && m.visible;
 
+// The matrices and the shadow material that reads them go from a vehicle that is gone to the next one. Disposing the last such material deletes its program, and a program deleted while the
+// loading screen's others are still being linked holds up every one of them: WebKit waited 15 s and dropped the context (a race's rival is built and let go behind the loading screen).
+const spare = [];
+function newSeat() {
+  const table = { view: { value: new Float32Array(RIG_PARTS * 16) }, world: { value: new Float32Array(RIG_PARTS * 16) }, normal: { value: new Float32Array(RIG_PARTS * 9) } };
+  return { table, depth: parted(new THREE.MeshDepthMaterial(), table) };
+}
+
 // root: the vehicle's VehicleRoot; meshes: all of its own, those in `paint` and the others; make(): one more of that paint, reading the same palette.
 // None of them has a pose of its own (instantiate): those that hang on one group share its matrices.
 export function rigBatch(root, meshes, paint, make) {
   if (!ON) return null;
-  const table = {
-    view: { value: new Float32Array(RIG_PARTS * 16) }, world: { value: new Float32Array(RIG_PARTS * 16) }, normal: { value: new Float32Array(RIG_PARTS * 9) }
-  };
+  const seat = spare.pop() || newSeat(), table = seat.table;
   const mesh = new THREE.Mesh(new THREE.BufferGeometry(), parted(make(), table));
   mesh.name = 'rig-batch'; mesh.visible = false;
-  mesh.customDepthMaterial = parted(new THREE.MeshDepthMaterial(), table);
+  mesh.customDepthMaterial = seat.depth;
   // { mesh, material: what it must be wearing, geometry: its copy with a palette slot (adopt), mask, cast }
   const painted = [], casters = [], own = new Map();
   for (const m of meshes) if (m.material === paint) painted.push({ mesh: m, material: paint, geometry: null, mask: 1 }); else if (m.castShadow && castsPlainly(m.material)) casters.push({ mesh: m, material: m.material, cast: true });
@@ -176,6 +182,6 @@ export function rigBatch(root, meshes, paint, make) {
     hold() { held++; stand(false); },      // while somebody needs the separate meshes themselves (src/player/vehicle-door.js)
     release() { held--; },
     keepPaint() { kept = true; return mesh.material; },   // it outlives the vehicle, for its program's sake (src/events/races.js)
-    dispose() { stand(false); root.remove(mesh); for (const s of own.values()) s.geometry?.dispose(); if (!kept) mesh.material.dispose(); mesh.customDepthMaterial.dispose(); }
+    dispose() { stand(false); root.remove(mesh); for (const s of own.values()) s.geometry?.dispose(); if (!kept) mesh.material.dispose(); spare.push(seat); }
   };
 }
