@@ -113,7 +113,7 @@ export function createCrowd3D(scene, capacity) {
   let impacts=0;
 
   // Who was added last, so that whatever they carry can find their hands.
-  const held={};
+  const held={at:.5,x:.5,y:.5,z:.5,scale:.5,width:.5,c:.5,s:.5};
   let eye=null, built=0, ready=false, disposed=false, timer, failed=false;
   let longest=0, total=0;
   // Yield between appearances. Keep the previous renderer until the atlas
@@ -145,7 +145,16 @@ export function createCrowd3D(scene, capacity) {
     eye=cam?.position;
     active.mesh.material.uniforms.uNight.value=material.uniforms.uNight.value=nightK;
   }
+  const given=new Float64Array(12);
   function add(x,y,z,heading,scale,variant,pose,phase=0,fade=1,roll=0,identity=0,sun=1,brightness=1,elapsed=0,duration=0) {
+    given[0]=x; given[1]=y; given[2]=z; given[3]=heading; given[4]=scale; given[5]=phase; given[6]=fade; given[7]=roll;
+    given[8]=sun; given[9]=brightness; given[10]=elapsed; given[11]=duration;
+    return put(given,variant,pose,identity);
+  }
+  // The same with the numbers in an array, in the order above: the crowd fills one array for everybody.
+  function put(p,variant,pose,identity) {
+    const x=p[0], y=p[1], z=p[2], heading=p[3], phase=p[5], fade=p[6], roll=p[7], sun=p[8], brightness=p[9], elapsed=p[10], duration=p[11];
+    let scale=p[4];
     if (!ready || near.count+far.count+active.count>=capacity) return false;
     if (fade<=0 || scale<=0) return true;
     const id=typeof variant==='string'?variant:variant?.id;
@@ -173,7 +182,7 @@ export function createCrowd3D(scene, capacity) {
     // Ease the pivot to the prone height before the first bounce.
     if (duration>0) height-=.58*Math.max(0,Math.min(1,1-(duration-elapsed)*9));
     let group = eye && (x-eye.x)**2+(z-eye.z)**2+(y-eye.y)**2 > 35*35 ? far : near;
-    let rowY=time/poses.image.height;
+    let rowY=time/(STRIDE*looks.length);
     if (group===near && active.count<slots && (duration>0 || !frames[pose])) {
       const i=active.count;
       group=active;
@@ -183,9 +192,10 @@ export function createCrowd3D(scene, capacity) {
     }
     const {origin, rotation, frame}=group, count=group.count++;
     origin.setXYZW(count,x,y+scale*height,z,scale);
-    rotation.setXYZW(count,width*Math.cos(heading),width*Math.sin(heading),c,s);
+    const hc=Math.cos(heading), hs=Math.sin(heading);
+    rotation.setXYZW(count,width*hc,width*hs,c,s);
     frame.setXYZW(count,wardrobeCode(row,identity,seed),rowY,sun*brightness,fade);
-    held.at=time-.5; held.x=x; held.y=y; held.z=z; held.scale=scale; held.width=width; held.c=Math.cos(heading); held.s=Math.sin(heading);
+    held.at=time-.5; held.x=x; held.y=y; held.z=z; held.scale=scale; held.width=width; held.c=hc; held.s=hs;
     return true;
   }
   // A hand of the person just added (0 right, 1 left), in the world. Standing people only.
@@ -229,5 +239,5 @@ export function createCrowd3D(scene, capacity) {
     return {ready,built,failed,active:active.count,impacts,count:near.count+far.count+active.count,near:near.count+active.count,far:far.count,capacity,looks:looks.length,draws:Number(active.count>0)+Number(near.count>0)+Number(far.count>0),
       triangles:((near.count+active.count)*CORNERS+far.count*farIndices.length)/3, bakeMs:Math.round(total),maxSliceMs:+longest.toFixed(2)};
   }
-  return { get ready(){return ready;}, get failed(){return failed;}, begin, add, hand, end, debug, dispose };
+  return { get ready(){return ready;}, get failed(){return failed;}, begin, add, put, hand, end, debug, dispose };
 }

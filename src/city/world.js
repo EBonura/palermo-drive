@@ -1,4 +1,5 @@
 import { detach as detachBreakable } from '../walls/breakables.js';
+import { rayMeets } from '../core/ray-grid.js';
 import { landmarkHeights } from '../walls/landmark-heights.js';
 import { setCrest, setRailCrest, setLandmarkCrest } from '../walls/clearance.js';
 import { lowRoofs } from '../buildings/low-roofs.js';
@@ -145,6 +146,7 @@ class SegGrid {
     for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++)
       for (let iz = Math.floor(z0 / c); iz <= Math.floor(z1 / c); iz++) { const a = this.m.get(ix * 100003 + iz); if (a) for (const s of a) fn(s); }
   }
+  meets(x, z, hx, hz, len) { return rayMeets(this.m, this.cell, x, z, hx, hz, len); }   // is there a segment in the way of this line? (src/core/ray-grid.js)
   some(x0, z0, x1, z1, fn) {   // query that stops at the first segment fn says yes to
     const c = this.cell;
     for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++)
