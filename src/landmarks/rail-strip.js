@@ -102,7 +102,9 @@ export function railLandmarks(pl, o = {}) {
   const cut = (x, z) => cuts.some(c => Math.hypot(x - c[0], z - c[1]) < c[2]);
   const near = cuts.length ? (x, z) => cuts.some(c => Math.hypot(x - c[0], z - c[1]) < c[2] + 20) : () => false;
   const clearSeen = new Set();
-  const dist = (x, z, skip) => { let best = 1e9; pl.forEach((q, qi) => { if (qi === skip) return; for (let i = 0; i + 3 < q.length; i += 2) { const dx = q[i + 2] - q[i], dz = q[i + 3] - q[i + 1], t = Math.max(0, Math.min(1, ((x - q[i]) * dx + (z - q[i + 1]) * dz) / (dx * dx + dz * dz || 1))); best = Math.min(best, Math.hypot(x - q[i] - dx * t, z - q[i + 1] - dz * t)); } }); return best; };
+  // Is no other track within 5.5 m of this place? A track whose box is further than that is not looked at piece by piece.
+  const boxes = o.masts ? pl.map(q => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i + 1 < q.length; i += 2) { x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]); z0 = Math.min(z0, q[i + 1]); z1 = Math.max(z1, q[i + 1]); } return [x0 - 6, z0 - 6, x1 + 6, z1 + 6]; }) : [];
+  const alone = (x, z, skip) => { let best = 1e9; pl.forEach((q, qi) => { const b = boxes[qi]; if (qi === skip || x < b[0] || z < b[1] || x > b[2] || z > b[3]) return; for (let i = 0; i + 3 < q.length; i += 2) { const dx = q[i + 2] - q[i], dz = q[i + 3] - q[i + 1], t = Math.max(0, Math.min(1, ((x - q[i]) * dx + (z - q[i + 1]) * dz) / (dx * dx + dz * dz || 1))); best = Math.min(best, Math.hypot(x - q[i] - dx * t, z - q[i + 1] - dz * t)); } }); return best > 5.5; };
   pl.forEach((p, wi) => {
     let previousMast = null, along = 0, total = 0, nextMast = 20 + (wi % 5) * 7;
     for (let i = 0; i + 3 < p.length; i += 2) total += Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]);
@@ -122,7 +124,7 @@ export function railLandmarks(pl, o = {}) {
           const t = nextMast - along, x = ax + ux * t, z = az + uz * t, nx = -uz, nz = ux;
           // the open side: the one with no other track within 5.5 m of the mast foot (so on a double track the masts stand outside, in a yard only at its edge)
           let side = 0;
-          for (const s of [1, -1]) if (dist(x + nx * 2.7 * s, z + nz * 2.7 * s, wi) > 5.5 && !cut(x, z)) { side = s; break; }
+          for (const s of [1, -1]) if (alone(x + nx * 2.7 * s, z + nz * 2.7 * s, wi) && !cut(x, z)) { side = s; break; }
           if (side) {
             const key = cell(x,z);
             let a = masts.get(key);

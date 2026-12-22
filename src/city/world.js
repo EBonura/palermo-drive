@@ -37,6 +37,7 @@ import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, H
 import { surfaceSupport } from '../workers/probe.js';
 import { surfaceBits, paintLookups } from './surface-task.js';
 import * as workPool from '../workers/work-pool.js';
+import { take } from './early.js';
 import { prepareBuildingFade, beginFade, endFade, fadeStep, settleFade } from '../render/lodfade.js';
 import { PALETTE, fitGroundMesh } from './terrain-task.js';
 import { decodeYards, yardAt, yardWeight, gardenShare } from './yard-ground.js';
@@ -355,8 +356,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   const url = p => new URL(CFG.base + p, document.baseURI).href;
 
   // the walls' places baked per tile (src/walls/wall-place.js, tools/bake/walls.mjs) come in with the manifest, so no tile places its walls before they are here
-  Promise.all([fetch(url('manifest.json')).then(r => r.json()),
-    fetch(new URL('assets/world/walls.json', document.baseURI)).then(r => r.ok ? r.json() : null).catch(() => null)]).then(([m, wb]) => {
+  Promise.all([take(url('manifest.json')).then(r => r.json()),
+    take(new URL('assets/world/walls.json', document.baseURI).href).then(r => r.ok ? r.json() : null).catch(() => null)]).then(([m, wb]) => {
     M = m; setWallBake(wb, () => M);
     farM = gridSampler(M.far);
     hooks.bounds = [M.bbox[0], M.bbox[1], M.bbox[2], M.bbox[3]];
@@ -1509,7 +1510,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       let bi = 0; for (let i = 1; i < pending.length; i++) if (pending[i].pd < pending[bi].pd) bi = i;
       const t = pending.splice(bi, 1)[0]; inflight++;
       // (the production build serves the .bin twin through a fetch shim, tools/build/runtime/loader.js: always go through r.json())
-      fetch(url('tiles/' + t.id + '.json')).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); stat.bytes += +r.headers.get('content-length') || 0; return r.json(); }).then(d => {
+      take(url('tiles/' + t.id + '.json')).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); stat.bytes += +r.headers.get('content-length') || 0; return r.json(); }).then(d => {
         // Verified paved parking joins the existing street geometry and surface masks.
         if (d.signage?.asphalt?.length && d.streets) {
           d.streets.asphalt = (d.streets.asphalt || []).concat(d.signage.asphalt);
