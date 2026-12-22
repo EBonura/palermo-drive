@@ -127,7 +127,11 @@ export function setupGamepad({ game, car, useOwnVehicle, stealNearbyCar, turnFoo
   // while the pad is in use the touch pads are out of the way; a touch or a click brings them back
   let padMode = false;
   function setPadMode(on) { if (on === padMode) return; padMode = on; root.classList.toggle('pd-gp', on); dispatchEvent(new Event('pd-padmode')); }
-  addEventListener('pointerdown', () => setPadMode(false), true);
+  // a finger or the mouse puts the pad's signs away, but only once its tap is over: the signs take room, and a button that moved between the press and the lift lost the tap or gave it to its neighbour
+  let tapOver = 0;
+  const pointerDone = () => { clearTimeout(tapOver); tapOver = setTimeout(() => setPadMode(false), 80); };
+  addEventListener('pointerdown', () => clearTimeout(tapOver), true);
+  addEventListener('pointerup', pointerDone, true); addEventListener('pointercancel', pointerDone, true);
   addEventListener('keydown', e => { if (e.isTrusted) setPadMode(false); }, true);   // a real key, not one the pad presses: back to the keyboard's own signs
   let blurred = false;
   function releaseInput() {
