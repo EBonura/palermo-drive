@@ -8,6 +8,7 @@ import {tiledRoof,
   mul, tr, rotY, frame, pairsOf, centroid, obb, facing, groundRange, groundY, initShared, ensureTrunk, paintAshlar, noiseDots, streaks, palm, rail,
 } from './lmc-kit.js';
 import { FP } from './landmarks-city-data.js';
+import { rng } from '../core/core.js';
 
 const TWO = PI * 2;
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -190,27 +191,39 @@ export const EREMITI = { name: 'San Giovanni degli Eremiti', x: -577, z: 683, ra
 // Not verified: the exact count and spacing of the windows, the base's windows on each side.
 // ====================================================================================================
 const NO = { H: 19.5, TW: 7.2 };
+// the garden side and the great bastion over Piazza Indipendenza (Commons "Normannenpalast (Palermo)-msu-0624", "Palazzo dei Normanni (Palermo) 16 07 2019 02", "0573"): ochre plaster worn down to the rubble in
+// the bays, flat strips from the string course up, a crown of interlaced pointed arches with a lancet or a roundel in each, two rows of small arched windows, blind arches in pairs below. One tile is two bays.
 function paintNorWall(g, w, h) {
-  const { H, TW } = NO, sx = w / TW, sy = h / H, X = (s) => s * sx, Y = (y) => h - y * sy;
-  g.fillStyle = '#d6aa72'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, w * h / 70, 2, 851, ['rgba(120,80,40,0.10)', 'rgba(255,235,190,0.09)']);
-  g.fillStyle = '#b98a58'; g.fillRect(0, Y(1.1), w, 1.1 * sy);                                                                     // the plinth
-  const stucco = '#ecd9b0', glass = '#2a2b33';
-  const win = (cx, y0, y1, ww, kind) => {
-    g.fillStyle = stucco; if (kind === 'arch') { g.beginPath(); g.moveTo(X(cx - ww / 2 - 0.2), Y(y0 - 0.1)); g.lineTo(X(cx - ww / 2 - 0.2), Y(y1 - ww / 2)); g.arc(X(cx), Y(y1 - ww / 2), (ww / 2 + 0.2) * sx, PI, 0); g.lineTo(X(cx + ww / 2 + 0.2), Y(y0 - 0.1)); g.fill(); g.fillStyle = glass; g.beginPath(); g.moveTo(X(cx - ww / 2), Y(y0)); g.lineTo(X(cx - ww / 2), Y(y1 - ww / 2)); g.arc(X(cx), Y(y1 - ww / 2), ww / 2 * sx, PI, 0); g.lineTo(X(cx + ww / 2), Y(y0)); g.fill(); }
-    else { g.fillRect(X(cx - ww / 2 - 0.22), Y(y1 + 0.22), (ww + 0.44) * sx, (y1 - y0 + 0.44) * sy); g.fillStyle = glass; g.fillRect(X(cx - ww / 2), Y(y1), ww * sx, (y1 - y0) * sy); g.fillStyle = stucco; g.beginPath(); g.moveTo(X(cx - ww / 2 - 0.4), Y(y1 + 0.22)); g.lineTo(X(cx), Y(y1 + 0.85)); g.lineTo(X(cx + ww / 2 + 0.4), Y(y1 + 0.22)); g.fill(); }
-    g.fillStyle = 'rgba(15,12,10,0.65)'; g.fillRect(X(cx) - 1, Y(y1), 2, (y1 - y0) * sy); g.fillRect(X(cx - ww / 2), Y(y0 + (y1 - y0) * 0.62), ww * sx, 2);
-  };
+  const { H, TW } = NO, sx = w / TW, sy = h / H, X = (s) => s * sx, Y = (y) => h - y * sy, R = (x0, y0, x1, y1, c) => { g.fillStyle = c; g.fillRect(X(x0), Y(y1), (x1 - x0) * sx, (y1 - y0) * sy); };
+  const OC = '#d2ab78', LT = '#dfc096', DK = 'rgba(66,44,24,0.55)', r = rng(853);
+  const pointed = (cx, hw, y0, y1) => { const s = y1 - hw * 1.35; g.beginPath(); g.moveTo(X(cx - hw), Y(y0)); g.lineTo(X(cx - hw), Y(s)); g.quadraticCurveTo(X(cx - hw), Y(s + hw * 0.95), X(cx), Y(y1)); g.quadraticCurveTo(X(cx + hw), Y(s + hw * 0.95), X(cx + hw), Y(s)); g.lineTo(X(cx + hw), Y(y0)); };
+  R(0, 0, TW, H, OC); noiseDots(g, w, h, w * h / 70, 2, 851, ['rgba(120,80,40,0.10)', 'rgba(255,235,190,0.10)']);
+  for (const [x0, x1, y0, y1] of [[0.75, 2.85, 6.6, 12.9], [4.4, 6.45, 6.6, 9.8], [4.6, 6.3, 12.4, 14.4], [0.6, 2.9, 1.2, 3.4]]) for (let y = y0, k = 0; y < y1; y += 0.32, k++) {   // plaster fallen off the rubble
+    const a = x0 + r() * 0.5, e = x1 - r() * 0.5; for (let x = a; x < e;) { const l = 0.3 + r() * 0.5; g.fillStyle = ['#a98f6c', '#b89c76', '#97805f', '#bfa680'][(r() * 4) | 0]; g.fillRect(X(x), Y(y + 0.3), Math.min(l, e - x) * sx - 1, 0.29 * sy); x += l; } }
+  for (const x of [0, 3.6, 7.2]) { R(x - 0.42, 6.1, x + 0.42, 16.4, LT); for (const d of [-0.42, -0.14, 0.14, 0.4]) R(x + d, 6.1, x + d + 0.04, 16.4, 'rgba(96,66,36,0.35)'); R(x - 0.5, 16.2, x + 0.5, 16.45, '#b98f5e'); R(x - 0.5, 10.6, x + 0.5, 10.75, '#b98f5e'); }
+  g.lineWidth = 0.2 * sx;   // the interlaced arches of the crown
+  for (let k = -2; k < 6; k++) { const cx = k * 1.8, hw = 1.8; for (const [c, lw, o] of [[DK, 0.3, -0.06], ['#e6cba2', 0.18, 0]]) { g.strokeStyle = c; g.lineWidth = lw * sx; g.beginPath(); g.moveTo(X(cx - hw), Y(16.4 + o)); g.quadraticCurveTo(X(cx - hw * 0.8), Y(18.0 + o), X(cx), Y(18.75 + o)); g.quadraticCurveTo(X(cx + hw * 0.8), Y(18.0 + o), X(cx + hw), Y(16.4 + o)); g.stroke(); } }
+  const win = (cx, hw, y0, y1) => { pointed(cx, hw + 0.24, y0 - 0.1, y1 + 0.32); g.fillStyle = '#e2c69c'; g.fill(); pointed(cx, hw, y0, y1); g.fillStyle = '#2b2a2c'; g.fill(); R(cx - 0.04, y0, cx + 0.04, y1 - 0.3, '#75604a'); R(cx - hw, (y0 + y1) / 2, cx + hw, (y0 + y1) / 2 + 0.07, '#75604a'); R(cx - hw - 0.3, y0 - 0.22, cx + hw + 0.3, y0 - 0.06, '#b98f5e'); };
   for (const cx of [1.8, 5.4]) {
-    win(cx, 1.5, 4.6, 1.3, 'arch');                         // ground floor: arched windows
-    win(cx, 7.1, 10.6, 1.3, 'rect'); g.fillStyle = '#2a2a2e'; g.fillRect(X(cx - 0.95), Y(7.9), 1.9 * sx, 2); for (let k = 0; k <= 7; k++) g.fillRect(X(cx - 0.95 + k * 0.27), Y(7.9), 1.5, 0.8 * sy);   // first floor: balcony rail
-    win(cx, 13.0, 15.9, 1.15, 'rect');                      // second floor
+    pointed(cx, 0.34, 15.0, 17.4); g.fillStyle = '#34302e'; g.fill();
+    win(cx, 0.46, 11.3, 13.5); win(cx, 0.46, 7.4, 9.6);
+    for (const d of [-0.78, 0.78]) { pointed(cx + d, 0.7, 1.6, 5.2); g.strokeStyle = DK; g.lineWidth = 0.1 * sx; g.stroke(); g.strokeStyle = LT; g.lineWidth = 0.07 * sx; pointed(cx + d, 0.62, 1.6, 5.1); g.stroke(); }
+    if (cx < 3) win(cx + 0.78, 0.4, 1.9, 4.3);
   }
-  g.fillStyle = stucco; g.fillRect(0, Y(6.0), w, 0.3 * sy); g.fillRect(0, Y(12.2), w, 0.3 * sy);                                         // string courses
-  g.fillStyle = '#e7d3a4'; g.fillRect(0, Y(19.0), w, 0.5 * sy); g.fillStyle = 'rgba(40,25,10,0.5)'; g.fillRect(0, Y(18.4), w, 0.08 * sy);
-  g.strokeStyle = '#a4713d'; g.lineWidth = 0.1 * sx;                                                                                       // the frieze of small interlaced arches under the cornice
-  for (let k = -1; k < TW / 0.6 + 1; k++) for (const o of [0, 0.3]) { const x = k * 0.6 + o; g.beginPath(); g.moveTo(X(x - 0.3), Y(18.3)); g.quadraticCurveTo(X(x - 0.3), Y(18.75), X(x), Y(18.95)); g.quadraticCurveTo(X(x + 0.3), Y(18.75), X(x + 0.3), Y(18.3)); g.stroke(); }
-  streaks(g, w, h, 16, 852, 0.2, 240);
+  R(0, 5.75, TW, 6.05, '#e0c294'); R(0, 5.6, TW, 5.75, DK); R(0, 0, TW, 0.9, '#a98a62'); R(0, 18.9, TW, H, '#dcbf93'); R(0, 18.78, TW, 18.9, DK);
+  R(6.95, 0, 7.02, 18.8, 'rgba(70,56,44,0.6)');   // a rain pipe
+  streaks(g, w, h, 26, 852, 0.2, 200);
   const gb = g.createLinearGradient(0, h, 0, Y(4)); gb.addColorStop(0, 'rgba(30,20,12,0.3)'); gb.addColorStop(1, 'rgba(30,20,12,0)'); g.fillStyle = gb; g.fillRect(0, Y(4), w, 4 * sy);
+}
+// the low old wall along the piazza north of the tower (Commons "Normandiarren gaztelua"): rough tan stone, a row of small pointed windows with iron grilles, white rain pipes, an iron railing over it. 7.2 x 10 m
+function paintNorOld(g, w, h) {
+  paintAshlar(g, w, h, 7.2, 10, 0.36, 0.7, '#c4a27a', '#94764f', 881, 1, 0.16);
+  const sx = w / 7.2, sy = h / 10, X = (s) => s * sx, Y = (y) => h - y * sy;
+  noiseDots(g, w, h, 900, 3, 882, ['rgba(90,62,36,0.16)', 'rgba(238,214,170,0.14)', 'rgba(140,96,60,0.14)']);
+  for (const cx of [1.8, 5.4]) for (const [hw, c, e] of [[0.62, '#a98459', 0.25], [0.4, '#26231f', 0]]) { g.fillStyle = c; g.beginPath(); g.moveTo(X(cx - hw), Y(5.9 - e)); g.lineTo(X(cx - hw), Y(7.4)); g.quadraticCurveTo(X(cx - hw), Y(8.1), X(cx), Y(8.5 + e)); g.quadraticCurveTo(X(cx + hw), Y(8.1), X(cx + hw), Y(7.4)); g.lineTo(X(cx + hw), Y(5.9 - e)); g.fill(); }
+  g.fillStyle = 'rgba(190,176,150,0.8)'; for (const cx of [1.8, 5.4]) for (let y = 6.2; y < 8; y += 0.4) g.fillRect(X(cx - 0.36), Y(y), 0.72 * sx, 1);
+  g.fillStyle = '#d6ccb8'; g.fillRect(X(3.55), 0, 0.12 * sx, h); g.fillStyle = 'rgba(50,34,20,0.4)'; g.fillRect(X(3.68), 0, 0.06 * sx, h);
+  g.fillStyle = '#b8966c'; g.fillRect(0, 0, w, 0.35 * sy); streaks(g, w, h, 20, 883, 0.2, 130);
 }
 function paintNorPortal(g, w, h) {   // 5 x 10 m: the salmon ashlar wall with the baroque doorway of the photographs
   paintAshlar(g, w, h, 5, 10, 0.42, 1.0, '#cf9a6c', '#a2704a', 861, 2, 0.07);
@@ -248,7 +261,6 @@ const noPx = (q) => q.map(([u, v]) => [-700 + (u - 640) * 110 / 640, 502 + (v - 
 const NO_ROOFS = [
   [noPx([[336, 88], [418, 52], [544, 455], [484, 474]]), '#e4c0ae'],
   [noPx([[434, 64], [566, 12], [530, 66], [446, 102]]), '#e4c0ae'],
-  [noPx([[536, 70], [574, 20], [660, 338], [646, 346]]), '#dcc4ae'],
   [noPx([[590, 508], [684, 474], [722, 548], [604, 588]]), '#e4c0ae'],
   [noPx([[736, 560], [990, 818], [942, 864], [694, 612]]), '#e4c0ae'],
   [noPx([[1008, 820], [1074, 906], [984, 958], [944, 996], [900, 872]]), '#e4c0ae'],
@@ -257,20 +269,32 @@ const NO_ROOFS = [
 ];
 function buildNormanni() {
   initShared();
-  const p = FP.normanni, pts = pairsOf(p.p), holes = (p.holes || []).map(pairsOf), gr = groundRange(pts);
+  const p = FP.normanni, all = pairsOf(p.p), court = p.holes.map(pairsOf), gr = groundRange(all);
+  // the range along the piazza north of the tower is only a storey and a half high: the palace proper goes round its courtyard, open on that side, and the range stands in front as a block of its own
+  const c0 = court[0], holes = court.slice(1), pts = [...all.slice(0, 36), c0[1], c0[2], c0[3], c0[4], ...all.slice(36)], low = [all[35], all[36], c0[4], c0[5], c0[0], c0[1]];
   const gy = gr.hi, WH = NO.H;
   begin(gy);
-  defMat('noWall', 256, 512, [NO.TW, NO.H], paintNorWall);
+  defMat('noWall', 384, 1024, [NO.TW, NO.H], paintNorWall);
   defMat('noPortal', 160, 320, [5, 10], paintNorPortal);
   defMat('noStone', 256, 256, [3.3, 3.3], (g, w, h) => paintAshlar(g, w, h, 3.3, 3.3, 0.5, 1.2, '#d3b27d', '#9b7a4d', 871, 2, 0.06));
   // one canvas for both wings of the front: the stone wing's tile in the left half, the red block's in the right
   defMat('noSpan', 384, 512, [18.4, 30], (g, w, h) => {
-    paintNorSpan(g, w / 2, h, { wall: '#bb8257', frame: '#d8bc92', trim: '#d3b082', stone: true, seed: 876 });
-    g.save(); g.translate(w / 2, 0); g.beginPath(); g.rect(0, 0, w / 2, h); g.clip(); paintNorSpan(g, w / 2, h, { wall: '#c4745a', frame: '#e8d3bc', trim: '#dca98a', stone: false, seed: 878 }); g.restore();
+    paintNorSpan(g, w / 2, h, { wall: '#b98d69', frame: '#d8bc92', trim: '#d3b082', stone: true, seed: 876 });
+    g.save(); g.translate(w / 2, 0); g.beginPath(); g.rect(0, 0, w / 2, h); g.clip(); paintNorSpan(g, w / 2, h, { wall: '#b57d64', frame: '#e8d3bc', trim: '#dca98a', stone: false, seed: 878 }); g.restore();
   });
   defMat('noMer', 64, 64, [1.6, 1.0], (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#e4cba0'; g.fillRect(0, h * 0.5, w, h * 0.5); for (const x of [0, 32]) { g.beginPath(); g.moveTo(x + 4, h * 0.5); g.lineTo(x + 16, 2); g.lineTo(x + 28, h * 0.5); g.fill(); } g.fillStyle = 'rgba(70,45,20,0.25)'; g.fillRect(0, h * 0.5, w, 3); }, { alphaTest: 0.5, side: THREE.DoubleSide, noShadow: true });
   // the base down to the ground, the upper walls (painted from the floor line up), the flat roof and its cornice
   prism('noStone', pts, gr.lo - 3, gy, { holes, c: '#a7a8a4', noao: true });
+  { defMat('noOld', 256, 384, [7.2, 10], paintNorOld);
+    const A = low[0], B = low[1], l = Math.hypot(B[0] - A[0], B[1] - A[1]), nx = -(B[1] - A[1]) / l, nz = (B[0] - A[0]) / l; let g0 = -Infinity; for (let i = 0; i <= 6; i++) g0 = Math.max(g0, groundY(A[0] + (B[0] - A[0]) * i / 6 + nx, A[1] + (B[1] - A[1]) * i / 6 + nz));
+    const yl = g0 + 9.6, M = frame((A[0] + B[0]) / 2, yl, (A[1] + B[1]) / 2, nx, nz);
+    prism('noOld', low, gr.lo - 3, yl, { uvo: [0, -yl / 10] }); tiledRoof(low, yl + 0.05, { eave: -1.2, c: '#dcc4ae', tol: 0.8 });
+    bx('flat', M, -l / 2, l / 2, -0.35, 0, -0.1, 0.2, { c: '#b8966c', noao: true }); rail(mul(M, tr(0, 0, 0)), l, 1.0, { c: '#2a2826' });
+    // the pointed door in its red stone frame, toward the tower
+    const u = -l * 0.12, q = [(A[0] + B[0]) / 2 + (B[0] - A[0]) / l * u, (A[1] + B[1]) / 2 + (B[1] - A[1]) / l * u], D = frame(q[0], groundY(q[0] + nx, q[1] + nz) - 0.1, q[1], nx, nz);
+    const leaf = (hw, y) => { const t = new THREE.Shape(); t.moveTo(-hw, 0); t.lineTo(hw, 0); t.lineTo(hw, y - hw * 1.3); t.quadraticCurveTo(hw, y - hw * 0.4, 0, y); t.quadraticCurveTo(-hw, y - hw * 0.4, -hw, y - hw * 1.3); t.lineTo(-hw, 0); return t; };
+    extrude('flat', leaf(1.75, 5.2), 0.1, { M: D, c: '#a8674c', cs: 6, noao: true }); extrude('flat', leaf(1.25, 4.5), 0.16, { M: D, c: '#4a2620', cs: 6, noao: true });
+  }
   // the two fronts on the piazza: the long stone wing and the red block south of it (their footprint edges, south to north)
   const fa = [-639.3, 532.3], fb = [-684.1, 486.2], ra = [-624.0, 548.1], rb = [-637.3, 531.0], WINGS = [['noRed', ra, rb], ['noSpan', fa, fb]];
   const onFront = (A) => WINGS.some(([, c]) => Math.hypot(A[0] - c[0], A[1] - c[1]) < 0.2);
