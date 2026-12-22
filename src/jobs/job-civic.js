@@ -311,21 +311,32 @@ export default function setup(X) {
     let c = find(near(), 2.5, (e, v) => e && !e.ped && !e.fr && e.w >= 6 && e.rank >= 2 && e.len >= 40 && v.t >= 10 && e.len - v.t >= 24);
     if (!c.length) c = find(loose(), 1.5, (e, v) => e && !e.ped && !e.fr && e.w >= 5 && e.len >= 20 && v.t >= 3 && e.len - v.t >= 10);
     if (!c.length && force) c = find([0, 400], 0, e => !e || !e.ped);
-    let shared = 0;
-    if (!c.length && traffic.sharing()) {   // online the cars are everybody's: one is stopped where it is, every player sees it stand there (traffic.holdStreet: three minutes at most, and within 160 m of here)
+    // online the cars are everybody's: one is stopped where it is, every player sees it stand there (traffic.holdStreet: three minutes at most, and within 160 m of here)
+    const stopOne = () => {
       const ok = [...traffic.streetVehicles.values()].filter(v => { const e = v.route?.[0], d = Math.hypot(v.x - car.x, v.z - car.z); return isCar(v) && e && !e.ped && !e.fr && !e.br && e.w >= 6 && e.rank >= 2 && v.t >= 17 && e.len - v.t >= 24 && d >= HELD_RING[0] && d <= HELD_RING[1] && !nearAlbero(v.x, v.z, ALBERO_KEEP); });
-      while (ok.length && !shared) { const v = ok.splice(Math.random() * ok.length | 0, 1)[0]; if (traffic.holdStreet(v.streetId, HELD_MS)) { shared = v.streetId; c.push(v); } }
-    }
+      while (ok.length) { const v = ok.splice(Math.random() * ok.length | 0, 1)[0]; if (traffic.holdStreet(v.streetId, HELD_MS)) return v; }
+      return null;
+    };
+    let shared = 0;
+    if (!c.length && traffic.sharing()) { const v = stopOne(); if (v) { shared = v.streetId; c.push(v); } }
     if (!c.length) return null;
-    const v = pick(c); v.civ = true; if (!shared) { v.hold2 = 1; v.wanted = true; }   // wanted: the traffic does not take it off the street while it is out of sight (cull in src/traffic/traffic.js); it did, within seconds, and the job failed by itself
+    let v = pick(c); v.civ = true; if (!shared) { v.hold2 = 1; v.wanted = true; }   // wanted: the traffic does not take it off the street while it is out of sight (cull in src/traffic/traffic.js); it did, within seconds, and the job failed by itself
     const letGo = () => { v.civ = false; if (shared) traffic.releaseStreet(shared); else v.hold2 = 0; };
     const o = { type: 'tripla', v, x: v.x, z: v.z, who: 0, state: 'arrive', t0: 0, honk: 3 };
     o.head = () => [v.x, groundAt(v.x, v.z) + 2.6, v.z];
     const fwd = () => [Math.sin(v.h), Math.cos(v.h)], right = () => [-Math.cos(v.h), Math.sin(v.h)];
     o.update = dt => {
+      o.t0 += dt;
+      if (shared && o.t0 > 1 && /^(arrive|parked|called)$/.test(o.state) && !v.fly && (v.dead || v.streetId !== shared || !v.held)) {
+        // the three minutes are up, or this player went too far and it has driven on. The way there can lead off first: whoever is not near yet gets another one
+        letGo();
+        const far = o.state !== 'called' && Math.hypot(o.x - car.x, o.z - car.z) > 60, next = far && stopOne();
+        if (next) { drop(o.who); o.who = 0; v = o.v = next; shared = v.streetId; v.civ = true; o.state = 'arrive'; o.t0 = o.lost = 0; }
+        else if (!far || (o.lost = (o.lost || 0) + dt) > 20) o.state = 'gone';
+        return;
+      }
       if (v.dead) { o.state = o.state === 'done' ? 'done' : 'gone'; return; }
-      o.x = v.x; o.z = v.z; o.t0 += dt;
-      if (shared && /^(arrive|parked|called)$/.test(o.state) && !v.fly && !(v.streetId === shared && v.held)) { if (o.t0 > 1) { letGo(); o.state = 'gone'; return; } }   // the three minutes are up, or this player went too far: it has driven on
+      o.x = v.x; o.z = v.z;
       if (o.state === 'arrive') {
         if (v.v < 0.4) {   // stopped: hazards on, the driver gets out and goes for a coffee
           if (!shared) v.hold2 = 2;
