@@ -123,7 +123,7 @@ for (const { id, dimensions: [W, hy, L], traffic } of FAMILIES) TYPES[id] = { ..
 TYPES.monopattino.mono = true;
 // Marco's eleven two-wheelers (assets/vehicles/two-wheelers.json, built by src/vehicles/two-wheel-builder.js): three scooters, three motorbikes, three bicycles and two
 // electric scooters. Each drives as the two-wheeler of the traffic it is closest to: the scooters as the vespa, the motorbikes a little quicker, the bicycles at a
-// cyclist's pace, the electric scooters as the monopattino (pavement and all). The rider is the crowd's sprite, as on the vespa: rdY is the height its feet stand at
+// cyclist's pace, the electric scooters as the monopattino (pavement and all). The rider is the crowd's sprite, as on the vespa: rdY is the height its feet rest at
 // (the footboard, the pegs, the pedals, the deck), rdZ how far ahead of the middle. The frame takes the instance colour: the model's own colour most often.
 const TWO_WHEEL = Object.values(TWO_WHEEL_MODELS).filter(m => m.traffic);
 const TW_KIND = {
@@ -137,7 +137,7 @@ for (const m of TWO_WHEEL) {
   const [W, , L] = m.dimensions, A = m.riderAnchors, feet = [A.leftFoot, A.rightFoot], mono = m.category === 'e-scooter';
   TYPES[m.id] = { ...TW_KIND[m.category](), model: m.id, L, W, mass: m.traffic.mass, hy: 1.95, tw: m.category, cols: [[m.frameColor, 5], ...TW_COLS[m.category]],
     circ: mono ? [[0.3, 0.4], [-0.2, 0.4]] : [[L * 0.27, 0.42], [-L * 0.22, 0.42]],
-    rdY: A.deck ? A.deck[1] : Math.min(feet[0][1], feet[1][1]), rdZ: mono ? 0.04 : Math.max(-0.1, Math.min(0.12, (feet[0][2] + feet[1][2]) / 2)) };
+    rdY: A.deck ? A.deck[1] : Math.min(feet[0][1], feet[1][1]) + (m.category === 'scooter' ? 0.04 : 0.06), rdZ: mono ? 0.04 : m.category === 'scooter' ? -0.12 : m.category === 'bicycle' ? -0.16 : -0.2 };
 }
 const twW = (cat, k) => TWO_WHEEL.filter(m => m.category === cat).map(m => [m.id, m.traffic.spawnWeight * k]);   // the json's own weights, scaled per kind
 for (const t of Object.values(TYPES)) {
@@ -540,6 +540,12 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       }
       for(const v of active.values()){
         if(!v.inLane||v.fly||v.driverOut||v.grinder||v.stranded)continue;
+        if(v.held){
+          v.parkingGap=0;v.desiredOffset=(v.swerve||0)-(v.base||0);
+          if(v.parkingHold?.awaitingGap)v.parkingHold.awaitingGap=false;
+          standoff.note(v,null,false,now);
+          continue;
+        }
         const e=v.route[0], half=v.ty.L*.5;
         let gap=Infinity,sw=0,queue=Infinity,holder=null,crossing=false;
         if(e.sg && signalLight(e.sg.site,e.sg.g,now/1000)!==0)
@@ -742,8 +748,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   }
   // The person on a monopattino is a sprite of the crowd (src/streetlife/pedestrians.js spawnRider), standing on the deck with its feet at the deck's height, placed each frame where writeInstances puts the scooter
   // (the same look-ahead of the step, the kerb lift, a bridge deck, the height of a flight) and facing the way it points; it goes with the scooter, flying included, and is gone when the scooter is.
-  // The driver of a vespa is a sprite of the crowd too, in the same pose, standing on the floorboard (its top is 0.40 above the ground) with the fists at the handlebar (1.0 up, 0.48 ahead of the middle).
-  const RIDER_DECK = 0.19, RIDER_BACK = -0.04, VESPA_DECK = 0.40, VESPA_BACK = -0.06;
+  // The driver of a vespa is a sprite of the crowd too, in the same pose, seated: far enough back for the soles to rest on the floor behind the leg shield (0.33 above the ground) and the fists to close on the grips (1.0 up, 0.45 ahead of the middle).
+  const RIDER_DECK = 0.19, RIDER_BACK = -0.04, VESPA_DECK = 0.36, VESPA_BACK = 0.18;
   function placeRider(v, o) {
     o.standingRide = v.ty.model === 'monopattino';
     const ty = v.ty, mono = ty.model === 'monopattino', c = Math.cos(v.h), s = Math.sin(v.h), ahead = (v.fly || v.street ? 0 : v.v * acc) + (ty.rdZ !== undefined ? ty.rdZ : -(mono ? RIDER_BACK : VESPA_BACK)), px = v.x + s * ahead, pz = v.z + c * ahead;
@@ -781,7 +787,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   const S = v => v.jamT || 0;   // jam time (integrate): unlike stuck it is not reset by a moment's creep, so a breaker that lets a vehicle go keeps letting it go until it has moved
   function mustHold(v, e, rem, exitSpace) {
     const n = e.b, ty = v.ty, sg = e.sg;   // sg: the junction is signalled, and the light is green for this vehicle (red and amber stop it before it gets here)
-    if (NDEG[n] < 3) return false;
+    if (NDEG[n] < 3 || v.exitTail && v.ignored) return false;
     if (sg ? S(v) > 3.5 : v.wait > 9) return false;               // gridlock breaker (at a signal: stopped for 3.5 s on green, the green is not to be wasted)
     const gh = v.ghost && v.ghost.until > time ? v.ghost.set : v.pass ? v.pass.past : null;
     if (exitSpace < ty.L + 1.2 && v.wait < 2 && !(gh && gh.has(v.exitO))) { v.why2 = v.exitO; return true; } // keep the box clear, briefly
@@ -1087,6 +1093,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const ot = v.ot && v.ot.ph ? v.ot.o : null;   // going round these (planOt): not leaders on the route, and close up to them while the nose swings out
     // leaders along the route
     const gh = v.ghost && v.ghost.until > time ? v.ghost.set : v.pass ? v.pass.past : null;   // a deadlock being broken (unjam): the vehicles of the knot do not see one another for a moment
+    const leaving = v.exitTail && v.ignored;   // the shared traffic goes through this one, so it does not wait for it either
     let base = -v.t;
     for (let k = 0; k < route.length && k < 3 && !v.pav; k++) {   // (a rider on the pavement has no leader in the road)
       const list = route[k].veh;
@@ -1094,7 +1101,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         const o = list[i]; if (o === v) continue;
         const d = base + o.t;
         if (k === 0 && d <= 0) continue;
-        if (gh && gh.has(o)) continue;
+        if (gh && gh.has(o) || leaving && o.street) continue;
         if (k === 1 && o.v < 2 && o.t - o.ty.L / 2 < exitSpace) { exitSpace = o.t - o.ty.L / 2; v.exitO = o; } // free room past the node
         if ((filt && o === v.filtO) || (o.hold && o.why2 === v) || (v.stuck > 20 && o.stuck > 10 && !o.qP) || (ot && ot.includes(o))) continue;
         interact(leader, ty, sp, sab, ot, d - L2 - o.ty.L / 2, o.v, o);
@@ -1109,7 +1116,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const i = indexed ? drivers.ids[k] : k;
       const dx = PX[i] - v.x, dz = PZ[i] - v.z;
       if (dx > 30 || dx < -30 || dz > 30 || dz < -30) continue;
-      const o = vs[i]; if (o === v || (o.fly && o.fly.y > 2.6)) continue;
+      const o = vs[i]; if (o === v || (o.fly && o.fly.y > 2.6) || leaving && o.street) continue;
       const al = dx * fx + dz * fz; if (al <= 0 || al > reach + L2 + o.ty.L / 2) continue;
       const lt = dx * rx + dz * rz;
       if (Math.abs(lt) > o.ty.halfDiagonal + ty.W / 2 + .15) continue;
@@ -1586,6 +1593,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   function cull(cx, cz) {
     for (let i = vs.length - 1; i >= 0; i--) {
       const v = vs[i], dx = v.x - cx, dz = v.z - cz, d2 = dx * dx + dz * dz;
+      if (v.vendorId === undefined && !Number.isFinite(d2 + v.h) && Number.isFinite(cx + cz)) { removeAt(i); continue; }   // it lost its place: gone rather than broken for good
       if(v.street) {
         // Continue an open route through its terminal intersection if it
         // ends in view. Retire the car once it turns out of sight.
@@ -1818,10 +1826,15 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     streetFocus(focus,car,synced && env.streetPeers?.(),cx,cz,synced);
     if(paired!==focus.paired)nextReaction=0;
     sellers.update(focus.x,focus.z,now,synced?null:vs,baseY);
+    // Held still by a player (holdStreet), here or on another phone: gone round like a parked car.
+    if(synced)for(const v of vs)if(v.street)v.held=v.aside=v.heldUntil>now || now-v.heldSeen<300;
     if(synced)for(const v of vs)if(!v.street && v.vendorId===undefined){
       const own=!v.fly && !v.grinder && !v.dwell && !v.sigHold && !v.driverOut;
-      v.aside=own && v.stuck>4;
-      v.ignored=own && v.stuck>15;   // no way round it either: through it rather than a street that never moves again
+      // One that drives on past the end of its shared route is on this phone alone, and
+      // often turns across a queue: it and the shared traffic would wait for each other.
+      const tail=own && v.exitTail;
+      v.aside=own && v.stuck>(tail ? 1 : 4);
+      v.ignored=own && v.stuck>15 || tail && (v.ignored || v.stuck>2.5);   // no way round it either: through it rather than a street that never moves again
     }
     avoidance.refresh(synced, synced && env.streetPeers?.(), synced && vs);
     let reserved=0, tails=0, vendorsInRange=0;
@@ -2079,7 +2092,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const sn = Math.sin(pc.th), cs = Math.cos(pc.th), F = pc.foot || FOOT, FA = F.a, NA = FA.length, PR = F.r, I_YAW = F.iy;
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i], ty = v.ty, dx = v.x - pc.x, dz = v.z - pc.z, reach = ty.L / 2 + F.reach;
-      if (v.fly || dx * dx + dz * dz > reach * reach) continue;
+      if (v.fly || !(dx * dx + dz * dz <= reach * reach) || !Number.isFinite(v.h)) continue;   // (one without a valid place never touches the player)
       let touched = false;
       const vsn = Math.sin(v.h), vcs = Math.cos(v.h);
       for (let sg = 0; sg < NA; sg++) {
@@ -2284,6 +2297,22 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         return true;
       }
       v.x=x;v.z=z;v.v=0;v.stranded=true;v.repaired=true;v.wreckUntil=streetNow()+ttl;
+      return true;
+    },
+    // A job stops a vehicle of the shared traffic: every player sees it stand there, for ms or until it
+    // is let go. False if this one cannot be stopped here: try another. If this player leaves, or goes further than 160 m, it drives on by itself.
+    holdStreet(id,ms) {
+      const v=lanes.active.get(id);
+      if(!sharing||!v?.inLane||v.dead||v.fly||v.down||v.stranded||v.grinder||v.driverOut||v.held||!(ms>0))return false;
+      // Whoever follows needs the room to pull out round it: not with somebody right behind.
+      for(const o of lanes.active.values())if(o!==v && o.inLane && o.route[0]?.a===v.route[0].a && o.route[0].b===v.route[0].b && o.t<v.t && v.t-o.t<16)return false;
+      v.holdMine=true;v.heldUntil=streetNow()+Math.min(ms,180000);
+      return true;
+    },
+    releaseStreet(id) {
+      const v=lanes.active.get(id);
+      if(!v?.holdMine)return false;
+      v.holdMine=false;v.heldUntil=0;
       return true;
     },
     applyStreetTiming(id,lagMs,pace) {

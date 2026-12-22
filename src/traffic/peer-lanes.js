@@ -82,6 +82,8 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside,visibl
       let v=active.get(r.id);
       if(v && !v.dead && local(v))continue;
       if(v?.peerTick===now)continue;
+      // One that a player holds still is theirs, however near anybody else is.
+      if(v && (v.holdMine && v.heldUntil>now || !r.held && now-v.heldSeen<300))continue;
       if(v && v.peerTick!==lastTick)v.joinedAt=undefined;
       // On a loop the same vehicle can be a lap further by its departure and only a few metres by its place.
       const laps=v ? v.departureMs-r.departureMs : 0, lap=p.slots*p.gap;
@@ -124,12 +126,12 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside,visibl
       if(!stopped)pose(G,p,sample,scratch);
       const at=stopped?v:scratch;
       // On the line between two parts it can be theirs where it is and ours a few metres on: it drives on by itself.
-      if(owner(at.x,at.z)!==source){if(known)v.metAt=now;continue;}
+      if(!r.held && owner(at.x,at.z)!==source){if(known)v.metAt=now;continue;}
       // Both of us can have the same trip at different points of its road, each next
       // to its own player. Ours stays until it drives into the other's part, or until
       // nobody here is looking at it: at once if it is the one behind, so that the two
       // of us do not swap places, and otherwise after giving the other time to do so.
-      if(v && !v.dead && v.inLane && !owner(v.x,v.z)){
+      if(!r.held && v && !v.dead && v.inLane && !owner(v.x,v.z)){
         v.splitAt=now-v.splitSeen<500 ? v.splitAt : now;v.splitSeen=now;
         if(!visible || visible(v) || (v.sampleTime+laps>=sample && now-v.splitAt<2500))continue;
       }
@@ -148,6 +150,7 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside,visibl
       }
       v.desiredOffset=stopped ? r.dodge : v.swerve;v.steerSlope=0;
       v.pace=1;v.lag=0;v.peerTick=now;
+      if(r.held)v.heldSeen=now;
       // Leave a physical hold for a clean local takeover on silence or exit.
       const h=v.parkingHold??={since:now};
       h.speed=speed;h.until=0;h.stopUntil=0;h.awaitingGap=false;

@@ -1,4 +1,5 @@
 import { cyclePanel, saddle, finishCycle } from './cycle-panels.js';
+import { scooterShell } from './scooter-body.js';
 // Procedural low-poly builder for two-wheel vehicles (scooters, motorcycles, bicycles, e-scooters).
 // Coordinate convention matches Palermo Drive vehicle rigs:
 // origin on the ground (y = 0) under the middle of the vehicle, +z forward, +x left, +y up.
@@ -222,6 +223,12 @@ function buildWheel(ctx, wheelGroup, model, isFront) {
   const rimR = majorR - tireTube * 0.62;
   const spokeMat = model.id === 'classic-moto' ? mats.chrome : mats.alloy;
   addRing(rimR, tireTube * 0.28, 6, 18, spokeMat);
+  if (model.id === 'urban-scooter') { // pressed steel, like the real little ones
+    addCyl(wheelGroup, rimR, rimR, w * 0.5, 14, mats.dark, [0, 0, 0], [0, 0, PI / 2]);
+    addCyl(wheelGroup, rimR * 0.8, rimR * 0.8, w * 0.72, 12, mats.alloy, [0, 0, 0], [0, 0, PI / 2]);
+    addCyl(wheelGroup, rimR * 0.3, rimR * 0.3, w * 0.95, 8, mats.chrome, [0, 0, 0], [0, 0, PI / 2]);
+    return;
+  }
   const spokeCount = category === 'motorcycle' ? 6 : 5;
   for (let i = 0; i < spokeCount; i++) {
     const a = (i / spokeCount) * PI;
@@ -244,141 +251,40 @@ function addGripPair({ addCyl }, handlebar, x, radius, length, material) {
   for (const side of [1, -1]) addCyl(handlebar, radius, radius, length, 8, material, [side * x, 0, 0], [0, 0, PI / 2]);
 }
 
+// The scooters of the traffic: the shell is the garage's (src/vehicles/scooter-body.js), each with its own lamp, screen and load.
+const SCOOTERS = {
+  'urban-scooter': { kind: 'vespa', lamp: 'round' },
+  'sport-scooter': { kind: 'high', lamp: 'shield' },
+  'delivery-scooter': { kind: 'high', screen: .42, rail: false },
+};
 function buildScooter(ctx, rig, model) {
-  const { mats, addBox, addCyl, addSphere, addTube } = ctx;
-  const { lean, fork, handlebar } = rig;
-  const wb = model.wheelbase;
-  const halfWb = wb / 2;
-  const r = model.wheelRadius;
-  const [W, , L] = model.dimensions;
-
-  // Common step-through footboard & underbody
-  const deckY = r + 0.02;
-  addBox(lean, W * 0.48, 0.06, wb * 0.46, mats.frame, [0, deckY, 0.06]);
-  addBox(lean, W * 0.42, 0.015, wb * 0.42, mats.rubber, [0, deckY + 0.036, 0.06]);
-
-  // Rear engine/CVT case & swingarm
-  addBox(lean, 0.16, 0.14, 0.44, mats.engine, [0.10, r + 0.02, -halfWb + 0.18]);
-  addCyl(lean, 0.032, 0.032, 0.26, 8, mats.chrome, [0.13, r + 0.16, -halfWb + 0.06], [0.22, 0, 0]);
-
-  if (model.id === 'urban-scooter') {
-    if(ctx.lite) {
-      ctx.addMesh(lean, cyclePanel([[-.29,.39,.154,.282],[-.24,.375,.195,.329],[-.185,.327,.211,.339],[-.117,.205,.204,.219],[-.082,.098,.161,.098]]),mats.frame,[0,deckY,halfWb]);
-    } else {
-      // Vespa-inspired curved leg shield (stepped curved apron)
-      addBox(lean, W * 0.56, 0.34, 0.08, mats.frame, [0, deckY + 0.20, halfWb - 0.14], [-0.28, 0, 0]);
-      addBox(lean, W * 0.52, 0.32, 0.08, mats.frame, [0, deckY + 0.48, halfWb - 0.22], [-0.14, 0, 0]);
-    }
-    // Front horn-cast tie
-    addBox(lean, 0.12, 0.44, 0.09, mats.accent, [0, deckY + 0.36, halfWb - 0.15], [-0.2, 0, 0]);
-    if(ctx.lite) {
-      ctx.addMesh(lean,cyclePanel([[-.926,.531,.054,.072],[-.816,.533,.158,.161],[-.61,.503,.232,.201],[-.422,.502,.238,.222],[-.235,.522,.168,.206],[-.106,.498,.132,.174],[-.024,.48,.108,.118]],12,.79),mats.frame);
-    } else {
-      // Bulbous rear side cowls
-      addSphere(lean, 0.24, 12, 10, mats.frame, [0, deckY + 0.28, -halfWb + 0.18], [0.95, 0.85, 1.85]);
-      addBox(lean, W * 0.56, 0.24, 0.62, mats.frame, [0, deckY + 0.26, -halfWb + 0.22]);
-    }
-    // Stepped retro saddle
-    addBox(lean, 0.28, 0.11, 0.62, mats.seat, [0, 0.74, -0.24]);
-    // Chrome rear grab rail
-    addTube(lean, [0.14, 0.76, -0.52], [0.14, 0.78, -0.68], 0.012, mats.chrome);
-    addTube(lean, [-0.14, 0.76, -0.52], [-0.14, 0.78, -0.68], 0.012, mats.chrome);
-    addTube(lean, [0.14, 0.78, -0.68], [-0.14, 0.78, -0.68], 0.012, mats.chrome);
-    // Side exhaust
-    addCyl(lean, 0.042, 0.048, 0.42, 10, mats.chrome, [-0.16, r + 0.02, -halfWb + 0.10], [PI / 2 - 0.08, 0, 0]);
-    // Taillight
-    addBox(lean, 0.10, 0.07, 0.04, mats.taillight, [0, 0.64, -L / 2 + 0.12]);
-  } else if (model.id === 'sport-scooter') {
-    // Sharp angular front fairing & beak
-    if(!ctx.lite)addBox(lean, W * 0.54, 0.48, 0.22, mats.frame, [0, deckY + 0.36, halfWb - 0.14], [-0.36, 0, 0]);
-    addBox(lean, W * 0.36, 0.12, 0.28, mats.accent, [0, deckY + 0.24, halfWb + 0.02], [0.15, 0, 0]);
-    // Twin sport headlights integrated in fairing
-    addBox(lean, 0.10, 0.06, 0.04, mats.headlight, [0.10, deckY + 0.42, halfWb - 0.01], [-0.3, 0, 0]);
-    addBox(lean, 0.10, 0.06, 0.04, mats.headlight, [-0.10, deckY + 0.42, halfWb - 0.01], [-0.3, 0, 0]);
-    // Smoked flyscreen
-    addBox(lean, 0.30, 0.20, 0.02, mats.smokedGlass, [0, 1.06, halfWb - 0.16], [-0.45, 0, 0]);
-    // Center tunnel spine
-    addBox(lean, 0.15, 0.14, wb * 0.42, mats.accent, [0, deckY + 0.09, 0.06]);
-    // Sharp tapered rear tail
-    if(ctx.lite) ctx.addMesh(lean,cyclePanel([[-.933,.68,.092,.064],[-.69,.658,.184,.124],[-.488,.615,.192,.157],[-.212,.531,.162,.182],[-.041,.477,.137,.121]]),mats.frame);
-    else addBox(lean, W * 0.46, 0.24, 0.78, mats.frame, [0, deckY + 0.30, -halfWb + 0.24], [0.12, 0, 0]);
-    addBox(lean, W * 0.48, 0.08, 0.56, mats.accent, [0, deckY + 0.18, -0.02]);
-    // Split sport saddle
-    addBox(lean, 0.27, 0.10, 0.38, mats.seat, [0, 0.76, -0.14]);
-    addBox(lean, 0.24, 0.11, 0.32, mats.seat, [0, 0.83, -0.46], [0.08, 0, 0]);
-    // Upswept sport exhaust
-    addCyl(lean, 0.048, 0.036, 0.48, 10, mats.dark, [-0.17, r + 0.12, -halfWb + 0.12], [PI / 2 - 0.32, 0, 0]);
-    addCyl(lean, 0.052, 0.048, 0.06, 10, mats.chrome, [-0.17, r + 0.20, -halfWb - 0.10], [PI / 2 - 0.32, 0, 0]);
-    // Taillight
-    addBox(lean, 0.16, 0.05, 0.04, mats.taillight, [0, 0.72, -L / 2 + 0.06]);
-  } else {
-    // delivery-scooter: practical leg shield, windscreen, wide mirrors, rear thermal cargo box
-    if(ctx.lite)ctx.addMesh(lean,cyclePanel([[-.281,.753,.134,.135],[-.194,.673,.182,.247],[-.118,.562,.211,.286],[-.054,.481,.181,.166],[-.024,.431,.078,.093]]),mats.frame,[0,0,halfWb]);
-    else addBox(lean, W * 0.54, 0.54, 0.12, mats.frame, [0, deckY + 0.34, halfWb - 0.14], [-0.22, 0, 0]);
-    addBox(lean, 0.42, 0.36, 0.02, mats.glass, [0, 1.18, halfWb - 0.18], [-0.18, 0, 0]);
-    // Rear body & utility seat
-    if(ctx.lite)ctx.addMesh(lean,cyclePanel([[-.805,.604,.083,.071],[-.652,.59,.184,.138],[-.391,.554,.194,.169],[-.138,.53,.143,.158],[-.028,.457,.122,.124]]),mats.frame);
-    else addBox(lean, W * 0.48, 0.24, 0.62, mats.frame, [0, deckY + 0.28, -halfWb + 0.28]);
-    addBox(lean, 0.28, 0.10, 0.42, mats.seat, [0, 0.76, -0.06]);
-    // Rear tubular cargo rack
-    addBox(lean, 0.46, 0.03, 0.48, mats.dark, [0, 0.76, -halfWb + 0.04]);
-    addTube(lean, [0.18, 0.56, -halfWb + 0.12], [0.20, 0.76, -halfWb - 0.08], 0.014, mats.dark);
-    addTube(lean, [-0.18, 0.56, -halfWb + 0.12], [-0.20, 0.76, -halfWb - 0.08], 0.014, mats.dark);
-    // Thermal delivery cargo box
-    const boxY = 1.06;
-    const boxZ = -halfWb + 0.02;
-    addBox(lean, 0.52, 0.54, 0.54, mats.accent, [0, boxY, boxZ]);
-    addBox(lean, 0.54, 0.06, 0.56, mats.frame, [0, boxY + 0.26, boxZ]);
-    addBox(lean, 0.46, 0.04, 0.02, mats.chrome, [0, boxY - 0.04, boxZ - 0.28]);
-    // Exhaust & taillight
-    addCyl(lean, 0.038, 0.042, 0.40, 10, mats.dark, [-0.16, r + 0.02, -halfWb + 0.12], [PI / 2 - 0.06, 0, 0]);
-    addBox(lean, 0.12, 0.06, 0.04, mats.taillight, [0, 0.64, -L / 2 + 0.16]);
+  const { mats, addMesh, addBox, addCyl, addTube } = ctx, { lean, fork, handlebar } = rig;
+  const look = SCOOTERS[model.id], half = model.wheelbase / 2, r = model.wheelRadius, [handX, handY, handZ] = model.riderAnchors.leftHand, box = model.id === 'delivery-scooter';
+  const { tilt, bar, fork: front } = scooterShell(look.kind, { ...look, front: half, rear: -half, radius: r, bar: handY + .005, barZ: look.kind === 'high' ? handZ - .07 : handZ + .03, grip: handX });
+  const on = { body: mats.frame, trim: mats.dark, inner: mats.dark, seat: mats.seat, chrome: mats.chrome, steel: mats.alloy, engine: mats.engine, lamp: mats.headlight, tail: mats.taillight, amber: mats.indicator, glass: box ? mats.glass : mats.smokedGlass };
+  for (const [m, g] of tilt) addMesh(lean, g, on[m]);
+  for (const [m, g] of bar) addMesh(handlebar, g, on[m], [0, -handY, -handZ]);
+  for (const [m, g] of front) addMesh(fork, g, on[m], [0, 0, -half]);
+  for (const s of [-1, 1]) {
+    const tag = s > 0 ? 'L' : 'R';
+    addBox(lean, .045, .03, .035, mats.indicator, [s * .13, look.kind === 'high' ? .72 : .56, -half - (look.kind === 'high' ? .36 : .3)]).name = `rearIndicator${tag}`;
+    addTube(handlebar, [s * .1, 0, 0], [s * handX, 0, 0], .014, mats.dark);
+    addTube(handlebar, [s * .2, .02, .01], [s * .3, .2, .01], .008, mats.dark);
+    addBox(handlebar, .115, .07, .025, mats.dark, [s * .31, .22, .01]);
+    addTube(handlebar, [s * (handX - .07), 0, .022], [s * (handX + .04), -.012, .07], .007, mats.chrome);
   }
-
-  // Small amber lenses make the front and rear ends read clearly in traffic.
-  const rearSignalZ = model.id === 'delivery-scooter' ? -halfWb - 0.30 : -L / 2 - 0.025;
-  const rearSignalY = model.id === 'delivery-scooter' ? 0.86 : 0.66;
-  for (const side of [-1, 1]) {
-    const suffix = side > 0 ? 'L' : 'R';
-    addBox(lean, 0.045, 0.035, 0.035, mats.indicator,
-      [side * W * 0.31, deckY + 0.30, halfWb - 0.08]).name = `frontIndicator${suffix}`;
-    addBox(lean, 0.04, 0.035, 0.035, mats.indicator,
-      [side * (model.id === 'delivery-scooter' ? 0.24 : 0.14), rearSignalY, rearSignalZ]).name = `rearIndicator${suffix}`;
+  addGripPair(ctx, handlebar, handX - .05, .023, .12, mats.rubber);
+  if (!box) return;
+  // the insulated box on its rack: lid, two reflective bands, the straps and the catch behind
+  const y = 1.12, z = -half - .1;
+  addBox(lean, .4, .03, .46, mats.dark, [0, .865, z]);
+  addBox(lean, .47, .43, .46, mats.accent, [0, y - .02, z]); addBox(lean, .485, .05, .475, mats.dark, [0, y + .21, z]);
+  for (const s of [-1, 1]) {
+    addTube(lean, [s * .16, .72, -half - .02], [s * .17, .86, -half - .2], .013, mats.dark);
+    addMesh(lean, new THREE.PlaneGeometry(.4, .05), mats.chrome, [s * .238, y - .11, z], [0, s * Math.PI / 2, 0]);
+    addBox(lean, .034, .43, .012, mats.dark, [s * .15, y - .01, z - .235]);
   }
-
-  // Front fork & mudguard (children of fork, centered at z = +wheelbase/2)
-  addForkLegPair(ctx, fork, [0.07, r, 0], [0.07, 0.94, -0.14], 0.022, mats.alloy);
-  if(!ctx.lite)addBox(fork, model.wheelWidth + 0.05, 0.04, r * 1.4, mats.frame, [0, r * 2 + 0.03, 0.02], [-0.15, 0, 0]);
-
-  // Handlebar assembly (child of fork)
-  const halfBarW = model.riderAnchors.leftHand[0];
-  addTube(handlebar, [-halfBarW, 0, 0], [halfBarW, 0, 0], 0.016, mats.dark);
-  addGripPair(ctx, handlebar, halfBarW - 0.05, 0.022, 0.12, mats.rubber);
-
-  if (model.id === 'urban-scooter') {
-    addSphere(handlebar, 0.11, 10, 8, mats.frame, [0, 0.02, 0.04], [1.1, 0.75, 1.0]);
-    addCyl(handlebar, 0.065, 0.065, 0.04, 12, mats.headlight, [0, 0.02, 0.13], [PI / 2, 0, 0]);
-    // Chrome mirrors
-    addTube(handlebar, [0.18, 0.02, 0.02], [0.28, 0.16, 0.02], 0.008, mats.chrome);
-    addTube(handlebar, [-0.18, 0.02, 0.02], [-0.28, 0.16, 0.02], 0.008, mats.chrome);
-    addCyl(handlebar, 0.045, 0.045, 0.02, 10, mats.chrome, [0.30, 0.17, 0.02], [PI / 2, 0, 0]);
-    addCyl(handlebar, 0.045, 0.045, 0.02, 10, mats.chrome, [-0.30, 0.17, 0.02], [PI / 2, 0, 0]);
-  } else if (model.id === 'delivery-scooter') {
-    addBox(handlebar, 0.24, 0.12, 0.14, mats.frame, [0, 0.02, 0.04]);
-    addBox(handlebar, 0.13, 0.07, 0.03, mats.headlight, [0, 0.02, 0.11]);
-    // Wide delivery mirrors
-    addTube(handlebar, [0.22, 0.02, 0.02], [0.38, 0.18, 0.02], 0.009, mats.dark);
-    addTube(handlebar, [-0.22, 0.02, 0.02], [-0.38, 0.18, 0.02], 0.009, mats.dark);
-    addBox(handlebar, 0.11, 0.07, 0.025, mats.dark, [0.40, 0.19, 0.02]);
-    addBox(handlebar, 0.11, 0.07, 0.025, mats.dark, [-0.40, 0.19, 0.02]);
-  } else {
-    // Sport scooter instrument binnacle
-    addBox(handlebar, 0.22, 0.08, 0.12, mats.accent, [0, 0.03, 0.05]);
-    addBox(handlebar, 0.12, 0.04, 0.02, mats.display, [0, 0.05, 0.00], [-0.4, 0, 0]);
-  }
-
-  // Ensure overall length/height match dimensions cleanly via subtle rear fender/plate
-  addBox(lean, 0.14, 0.12, 0.02, mats.dark, [0, r + 0.14, -L / 2 + 0.02], [0.25, 0, 0]);
+  addBox(lean, .4, .05, .008, mats.chrome, [0, y - .11, z - .233]);
 }
 
 function buildMotorcycle(ctx, rig, model) {

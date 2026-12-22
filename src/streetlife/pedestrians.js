@@ -366,6 +366,7 @@ export function createPedestrians(env) {
   // draw the blocks within r of (x, z), nearest first, until the time budget is spent (at least one when any is missing)
   const mW = new Array(64).fill(null), mK = new Int32Array(64), mD = new Float32Array(64);
   function ensureBlocks(x, z, r, budgetMs) {
+    if (!Number.isFinite(x + z)) return 0;   // (the loops below would never end)
     const t0 = performance.now(), xe = x + r, ze = z + r; let n = 0, built = 0;
     for (let pz = z - r; ; pz += BM) {
       const zz = pz > ze ? ze : pz;

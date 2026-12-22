@@ -146,11 +146,17 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
       } while (changed);
       if (lo===hi) return want;
       if (lo>=left || hi<=right) {
-        const goal=lo>=left && (hi>right || want-lo<=hi-want) ? lo : hi;
+        // Straight ahead both sides are as good: keep to the one already chosen, or it
+        // swings from one to the other until it is too close for either.
+        const cost=g=>Math.abs(g-want)+.5*Math.abs(g-shift);
+        const goal=lo>=left && (hi>right || cost(lo)<=cost(hi)+.05) ? lo : hi;
         // If the obstruction first appeared too close for a full lane
         // change, do not spend the last metre driving into it sideways.
         const steer=Math.abs(goal-shift);
-        if (gap < steer*Math.max(3,speed/3)+speed*.12) v.parkingGap=gap;
+        // Slow down while there is still the room to pull out from a standstill:
+        // right behind it, the wheels cannot turn far enough and it never gets by.
+        const pull=steer*3;
+        if (gap < steer*Math.max(3,speed/3)+speed*.12) v.parkingGap=gap>pull ? gap-pull+.05 : gap;
         return goal;
       }
     }
