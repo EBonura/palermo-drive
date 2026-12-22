@@ -23,6 +23,6 @@ export function roughShore(d) {
     if (a.k !== 'sand' && a.k !== 'green') continue;
     const p = a.p && (Array.isArray(a.p[0]) ? a.p[0] : a.p); if (!p) continue;
     const [x, z] = ctr(p); if (!(x > (a.k === 'sand' ? 1700 : 2300) && onShore(x, z))) continue;
-    if (a.k === 'sand') { a.k = 'dirt'; a.shore = 1; } else a.k = 'scrub';   // shore: stays tan ground whatever the yards say (world.js, t.tint)
+    a.k = a.k === 'sand' ? 'dirt' : 'scrub';
   }
 }
