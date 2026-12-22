@@ -18,6 +18,7 @@ const CROP = [
 const SOLID = [0.875, 0.25];
 // leaf card size and density per level (full, lo, lo2): fewer, bigger cards where the leaf atlas does the work, the count falls with the square of the size (bigger and fewer cover the same)
 const CARD_SZ = [1.7, 1.9, 2.8], CARD_DENS = [0.95, 0.3, 0.1], CLUMP2 = 2.2, CLUMP1 = 1.4;
+const TREECHECK = typeof location !== 'undefined' && location.search.includes('treecheck');   // tools/perf/probe.js draws the cards in the order they were made again
 let LO = false;   // building the far version (treeGeo(name, true)): crowns of fewer, bigger leaf cards, no clumps on the branch tips, no bark detail   // the opaque white cell of the leaf atlas
 const C = h => new THREE.Color(h);
 const rnd = seed => { let s = (Math.imul(Math.floor(seed * 1000) | 0, 2654435761) ^ 0x9e3779b9) >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; };
@@ -232,8 +233,34 @@ class Mini {
     }
     return this;
   }
+  // The leaf cards of a crown cover each other. Drawn from the outside of the
+  // crown inwards, a leaf in front is mostly there before the ones behind it,
+  // and the depth test spares those their light and shadow. The same triangles
+  // in another order: the picture is the same.
+  outerFirst() {
+    const { p, uv } = this, n = p.length / 9, lo = [1e9,1e9,1e9], hi = [-1e9,-1e9,-1e9];
+    const mid = (t, a) => (p[t*9+a] + p[t*9+3+a] + p[t*9+6+a]) / 3;
+    for (let t = 0; t < n; t++) if (uv[t*6] < .25 || uv[t*6+1] > .5) for (let a = 0; a < 3; a++) { const v = mid(t,a); lo[a] = Math.min(lo[a],v); hi[a] = Math.max(hi[a],v); }
+    if (lo[0] > hi[0]) return;
+    const far = t => { let d = 0; for (let a = 0; a < 3; a++) d += ((mid(t,a) - (lo[a]+hi[a])/2) / Math.max(.1, hi[a]-lo[a])) ** 2; return d; };
+    const same = (t, u) => { for (let a = 0; a < 3; a++) if (p[t*9+a] !== p[u*9+a] || p[t*9+6+a] !== p[u*9+3+a]) return false; return true; };
+    const key = new Float64Array(n), order = Array.from({ length: n }, (_, t) => t);
+    for (let t = 0; t < n; t++) {
+      key[t] = far(t);
+      if (t + 1 < n && same(t,t+1)) { key[t] = key[t+1] = (key[t] + far(t+1)) / 2; t++; }   // the two halves of a card stay together
+    }
+    order.sort((a, b) => key[b] - key[a] || a - b);
+    for (const [name, k] of [['p',9],['c',9],['n',9],['uv',6]]) {
+      const src = this[name], out = new Array(src.length);
+      for (let i = 0; i < n; i++) for (let v = 0; v < k; v++) out[i*k+v] = src[order[i]*k+v];
+      this[name] = out;
+    }
+    return order;
+  }
   geo() {
+    const order = this.usesAtlas ? this.outerFirst() : null;
     const g = new THREE.BufferGeometry();
+    if (order && TREECHECK) g.userData.treeOrder = order;
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));

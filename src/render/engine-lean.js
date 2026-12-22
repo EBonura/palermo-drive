@@ -889,7 +889,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
         }
         if ((!batch && !(fanOK && !api.wholeInstances && l.userData.streetLevels)) || !l.userData.viewMaterial || !batches.add(l, api.wholeVehicles)) flat.push(l);
       }
-      batches.flush(flat, api.wholeTrees, cam, viewPlanes);
+      batches.flush(flat, api.wholeTrees, cam, viewPlanes, api.nearTrees);
       st.leafT += performance.now() - t3; st.fr++;
       st.reusedTests = reused; st.tested = tested; st.hidden = hid; st.outside = out; st.drawn = flat.length - dynamicCount;
       if (pendingUpload) {
@@ -1329,6 +1329,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     bypass: false,   // set by the bench: one render exactly as without this module (the whole scene, three's own shadow pass)
     linearShadows: false,   // compare with the original equal-object slices
     wholeVehicles: false,
+    nearTrees: true,   // the trees packed nearest first, so covered leaves are not shaded; false: in map order, as before
     wholeTrees: false,   // compare against complete tree cells at the same camera
     wholeInstances: false, instances: batches.stats,
     wholeParts: false,   // set by the bench: draw every part of a mesh sorted by part

@@ -176,6 +176,20 @@
     ground0: () => hold(o => o.name === 'terrain'),
     hills0: () => hold(o => /^(hills|far)(_|$)/.test(o.name)),
     trees0: () => hold(o => /^prop_(ficus|orange|tree|pine|plane|holm|jacaranda|aleppo|cypress|palm|shrub|macchia)/.test(o.name) || o.name === 'trees_far'),
+    farTrees: () => { G.lean.nearTrees = false; return () => { G.lean.nearTrees = true; }; },   // the trees in the map's order, not nearest first
+    crown0: () => {   // the leaf cards in the order they were made, not from the outside of the crown inwards (page with --q treecheck)
+      const done = new Map();
+      S.traverse(o => { const g = o.geometry; if (g?.index && g.userData.treeOrder && !done.has(g)) done.set(g, g.index); });
+      if (!done.size) throw new Error('crown0 needs --q treecheck');
+      window.__plainCrown ||= new Map();
+      for (const [g, ix] of done) {
+        let plain = window.__plainCrown.get(g);
+        if (!plain) { const a = ix.array, b = new a.constructor(a.length), o = g.userData.treeOrder; for (let t = 0; t < o.length; t++) for (let v = 0; v < 3; v++) b[o[t]*3+v] = a[t*3+v]; window.__plainCrown.set(g, plain = new THREE.BufferAttribute(b, 1)); }
+        g.index = plain;
+      }
+      return () => { for (const [g, ix] of done) g.index = ix; };
+    },
+    asBefore: () => { const a = VARIANTS.crown0(), b = VARIANTS.farTrees(); return () => { a(); b(); }; },
     treesFlat: () => patchAll('treesflat', sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n gl_FragColor = vec4(diffuseColor.rgb, 1.0); return;'); }, m => /treedetail3/.test(m.customProgramCacheKey?.() || '')),   // the leaves without their detail and light: what shading them costs
     scrub0: () => hold(o => o.name === 'prop_spr'),
     streets0: () => hold(o => /^street_/.test(o.name)),

@@ -163,6 +163,34 @@ export function viewBatches(test, outsideVehicle, outsideCrown) {
     bins[bin][i+1] = slot;
   }
   const groves = groveBatch();
+  // Crowns overlap, and a leaf that is covered later was shaded for nothing. So
+  // the detailed trees are packed nearest first, by rings 6 m wide: the depth
+  // test then throws the far leaves out and the picture stays the same. A
+  // counting sort: linear, and trees in one ring keep their order, so few
+  // slots change (and are sent again) as the camera moves.
+  const RINGS = 32, ringAt = new Uint32Array(RINGS + 1);
+  let ringOf = new Uint8Array(256), sorted = [];
+  function nearestFirst(sources, n) {
+    if (ringOf.length < n) ringOf = new Uint8Array(THREE.MathUtils.ceilPowerOfTwo(n));
+    ringAt.fill(0);
+    let near = Infinity, at = 0;
+    for (let i = 0; i < n; i++) {
+      const a = sources[rows[i*2]].instanceMatrix.array, k = rows[i*2+1] * 16;
+      const x = a[k+12] - eye.x, z = a[k+14] - eye.z, d = x*x + z*z;
+      if (d < near) { near = d; at = i; }
+      const ring = ringOf[i] = Math.min(RINGS - 1, Math.sqrt(d) / 6 | 0);
+      ringAt[ring+1]++;
+    }
+    const a = sources[rows[at*2]].instanceMatrix.array, k = rows[at*2+1] * 16;
+    nearest.set(a[k+12], a[k+13], a[k+14]);
+    for (let q = 1; q <= RINGS; q++) ringAt[q] += ringAt[q-1];
+    for (let i = 0; i < n; i++) {
+      const to = ringAt[ringOf[i]]++;
+      sorted[to*2] = rows[i*2]; sorted[to*2+1] = rows[i*2+1];
+    }
+    for (let i = 0; i < 2*n; i++) rows[i] = sorted[i];
+  }
+  const nearest = new THREE.Vector3(), eye = new THREE.Vector3();
   const stats = { tested: 0, culled: 0, joined: 0, skippedTris: 0 };
   function add(o, wholeVehicles = false) {
     if (o.userData.groveFade) return groves.add(o);
@@ -178,10 +206,11 @@ export function viewBatches(test, outsideVehicle, outsideCrown) {
     return true;
   }
   let frame = 0;
-  function flush(flat, wholeTrees = false, camera = null, planes = null) {
+  function flush(flat, wholeTrees = false, camera = null, planes = null, near = true) {
     stats.tested = stats.culled = stats.joined = stats.skippedTris = 0;
     const now = performance.now();
     frame++;
+    if (camera) eye.setFromMatrixPosition(camera.matrixWorld);
     for (const pool of active) {
       const { sources } = pool, first = sources[0], g = first.geometry;
       // Keep cheap tree models contiguous. Cull detailed trees and parked
@@ -236,16 +265,20 @@ export function viewBatches(test, outsideVehicle, outsideCrown) {
           counts[bin] = 0;
         }
         used.length = 0;
-      } else if (n) emit(flat,pool,sources,g,rows,n,total,wholeCell);
+      } else if (n) {
+        const order = near && camera && pool.tree && pool.detailed && !wholeCell;
+        if (order) nearestFirst(sources,n);
+        emit(flat,pool,sources,g,rows,n,total,wholeCell,false,order);
+      }
       if (n) stats.joined += sources.length - 1;
       sources.length = 0;
     }
     active.length = 0;
     stats.joined += groves.flush(flat, planes, wholeTrees);
   }
-  function emit(flat,pool,sources,g,rows,n,total,wholeCell,blending = false) {
+  function emit(flat,pool,sources,g,rows,n,total,wholeCell,blending = false,order = false) {
     const first = sources[0];
-    if (!blending && n === total && sources.length === 1 && g === first.geometry) {
+    if (!blending && !order && n === total && sources.length === 1 && g === first.geometry) {
       flat.push(first);
       return;
     }
@@ -330,7 +363,13 @@ export function viewBatches(test, outsideVehicle, outsideCrown) {
     // For one partially visible cell, keep the original sort depth.
     // A pooled mesh may have last been used somewhere else in town.
     if (pool.detailed) {
-      if (sources.length === 1 && first.boundingSphere) {
+      if (order) {
+        // The draws of one material go by the depth of their centres: this
+        // species takes the place of its nearest tree.
+        m.boundingSphere = pool.sphere ||= new THREE.Sphere(new THREE.Vector3(), 1);
+        m.boundingSphere.center.copy(nearest);
+        m.frustumCulled = false;
+      } else if (sources.length === 1 && first.boundingSphere) {
         m.boundingSphere = first.boundingSphere;
         m.frustumCulled = first.frustumCulled;
       } else {
