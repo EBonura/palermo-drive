@@ -37,7 +37,7 @@ test('a player opts in on a normal pose and retries only until a successful send
   assert.deepEqual(pilot.wrap(pose,t+200,false),packet);
 });
 
-const owners=c=>c.lane.sources.map(s=>s.self?'self':s.p.handle);
+const owners=c=>c.lane.sources.map(s=>s.self?'self':s.peer.handle);
 
 test('both of a pair publish, and the existing pose and hits are preserved',()=>{
   const a=client(499,[peer(500,{x:here.x+150})]), b=client(500,[peer(499)]);
@@ -78,7 +78,7 @@ test('someone who just arrived listens first, whatever the handle',()=>{
   assert.equal(pilot.due(t),false);        // jumped there
   assert.equal(pilot.due(t+3900),false);
   pilot.receive(sample(300),t+3950);
-  assert.deepEqual(lane.sources.map(s=>s.p.handle),[300]);
+  assert.deepEqual(lane.sources.map(s=>s.peer.handle),[300]);
   assert.equal(pilot.due(t+4100),true);
 });
 
@@ -129,8 +129,19 @@ test('leaving, or a lost connection, revokes the snapshots',()=>{
   assert.equal(pilot.stats().sources,2);
   others.delete(300);
   pilot.due(t+200);
-  assert.deepEqual(lane.sources.map(s=>s.p.handle),[301]);
+  assert.deepEqual(lane.sources.map(s=>s.peer.handle),[301]);
   pilot.enable(false);
   pilot.receive(sample(301,at+100),t+300);
   assert.equal(lane.sources.length,0);
+});
+
+test('a vehicle that brakes where the others expect it to run on is told early, no more than twice a second',()=>{
+  const {pilot,traffic}=client(300,[peer(500,{x:here.x+150,lastRx:t+9000})]);
+  const v=traffic.streetVehicles.get(1);
+  pilot.due(t);pilot.sent(pilot.wrap(pose,t,true),t);
+  const step=(ms,clock)=>{traffic.junction.tick=(at+ms)*.03;v.sampleTime=car.sampleTime+clock;};
+  const rate=v.v/v.freeSpeed;
+  step(600,600*rate);assert.equal(pilot.due(t+600),false,'where they put it');
+  step(400,0);assert.equal(pilot.due(t+400),false,'too soon');
+  step(600,600*rate-1500/v.freeSpeed);assert.equal(pilot.due(t+600),true,'a metre and a half short');
 });

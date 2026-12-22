@@ -14,6 +14,23 @@ const validTime=t=>Number.isSafeInteger(t) && t>=0;
 const validDeparture=(t,at)=>validTime(t) && t<=at+250 && at-t<86400000;
 const key=(route,departure)=>route*4294967296+(departure>>>0);
 
+// The others drive this vehicle on at one speed until they hear again. So tell
+// them its mean speed until then, braking for what is ahead or pulling away, not
+// the speed of this instant: a vehicle that brakes would run on for metres.
+const AHEAD=.8, STEPS=5;
+function meanSpeed(v,now){
+  const hold=v.parkingHold;
+  // One that somebody else decides for keeps the speed they gave it.
+  if(!hold || now-v.peerTick<250 || (!(v.v>0) && (hold.stopUntil>now || !(v.parkingGap>1.5))))return v.v;
+  const dt=AHEAD/STEPS, top=Math.max(v.v,v.freeSpeed);
+  let gap=v.parkingGap??Infinity, speed=v.v, metres=0;
+  for(let i=0;i<STEPS;i++){
+    speed=Math.min(top,speed+4*dt,Math.sqrt(12*Math.max(0,gap)),Math.max(0,gap)/dt);
+    metres+=speed*dt;gap-=speed*dt;
+  }
+  return metres/AHEAD;
+}
+
 export function encodeFleet(place,now,vehicles){
   if(!Number.isFinite(now) || !place)return null;
   const at=Math.round(now), centre={x:Math.round(place.x),z:Math.round(place.z)};
@@ -51,7 +68,7 @@ export function encodeFleet(place,now,vehicles){
     data.setUint8(i+8,clock>>>16);
     data.setInt8(i+9,Math.max(-128,Math.min(127,Math.round((v.swerve??0)*10))));
     // A bus at its stop does not move, but its timetable does.
-    data.setUint8(i+10,v.freeSpeed ? Math.min(150,Math.round(100*v.v/v.freeSpeed)) : 100);
+    data.setUint8(i+10,v.freeSpeed ? Math.min(150,Math.round(100*meanSpeed(v,at)/v.freeSpeed)) : 100);
     if(++count===MAX)break;
   }
   bytes[5]=count;
