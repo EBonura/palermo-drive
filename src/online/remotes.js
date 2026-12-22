@@ -446,7 +446,10 @@ export function createRemotes(env) {
     r.mk.position.set(x, y, z); r.mk.visible = !!(r.model && r.model.root.visible);
     const t = now / 1000;
     if (r.mkDots) { const pa = r.mkDots.geometry.attributes.position; for (let i = 0; i < pa.count; i++) pa.array[i * 3 + 1] = 2.3 + (PM_H - 2.5) * (((i / pa.count) + t * 0.35) % 1); pa.needsUpdate = true; }   // the dots slide down towards the player
-    if (r.mkCone) r.mkCone.material.opacity = 0.28 + 0.1 * Math.sin(t * 3);
+    if (r.mkCone) {   // someone right behind us has it across the whole view: it fades out as the camera comes near
+      const near = clamp((Math.hypot(camera.position.x - x, camera.position.z - z) - 4) / 6, 0, 1);
+      r.mkCone.visible = near > 0; r.mkCone.material.opacity = (0.28 + 0.1 * Math.sin(t * 3)) * near;
+    }
     if (r.mkRing) { const k = (t * 0.8) % 1; r.mkRing.scale.setScalar(1.2 + 2.6 * k); r.mkRing.material.opacity = 0.85 * (1 - k); }
   }
   // A short phrase above a player's car for a few seconds (the p2p phrase picker). The text is drawn on a canvas, never inserted as HTML.
