@@ -14,10 +14,11 @@ import { attachShell } from '../vehicles/shell.js';
 import { streetBody, TRIM } from '../vehicles/street-body.js';
 import { scooterShell, hull, guard, lens } from '../vehicles/scooter-body.js';
 import { vehicleLOD, VehicleRoot } from '../vehicles/detail.js';
+import { rigBatch } from '../vehicles/rig-batch.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit, box, cyl, cylX, linerX, cylZ, sph, tor, plane, hexa, prism, PI, TAU } from './vehicle-kit.js';
-import { MAT, colMat, paintedSet, paintSet, clonedSet, neonMats, stkUV, plainMat, makePalette, dropPalette, paintMaterial, SURFACE, coatOf, setCoat, BRIGHT_TRIM, PAINT_MIRROR, SEE_IN } from './vehicle-art.js';
+import { MAT, colMat, paintedSet, paintSet, clonedSet, neonMats, stkUV, plainMat, makePalette, paletteSlot, dropPalette, paintMaterial, SURFACE, coatOf, setCoat, BRIGHT_TRIM, PAINT_MIRROR, SEE_IN } from './vehicle-art.js';
 import { SURF_PAL, SURF, mirrorOf, bakeShade } from '../vehicles/surface.js';
 import { cleanLook, lookKey, busLine } from '../garage/garage.js';
 import { busShell } from '../../assets/traffic/models.js';   // the city bus is the traffic's own, face for face
@@ -1444,11 +1445,14 @@ function instantiate(tpl, livery, local) {
         }
       }
     },
+    // a fixed piece mounted afterwards (src/player/vehicle.js: lamps, exhausts, doors): drawn with the rest when its material is a plain one
+    adopt(m) { const slot = root.batch && !m.material.transparent ? paletteSlot(P, m.material) : -1; if (slot >= 0) root.batch.adopt(m, slot); },
     // the ZEN gag: hide everything but the frame, the wheels and the driver (the meshes tagged with a strip stage)
     setStripped(b) { root.stripped = rig.stripped = !!b; for (const o of stripObjs) o.visible = !b; },
-    dispose() { root.shell?.material.dispose(); tpl.users--; if (P) { dropPalette(P); paint.dispose(); } if (root.parent) root.parent.remove(root); },
+    dispose() { root.batch?.dispose(); root.shell?.material.dispose(); tpl.users--; if (P) { dropPalette(P); paint.dispose(); } if (root.parent) root.parent.remove(root); },
   };
   if(closed)rig.cab=mountCab(rig,closed,paint);
+  if (paint) root.batch = rigBatch(root, meshes, paint, () => paintMaterial(P));   // (the open cab's own pieces are drawn one by one, while a door is open)
   return rig;
 }
 

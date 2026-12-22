@@ -797,10 +797,9 @@ function walkerOrigin() {
 }
 function stealNearbyCar() {
   if (avatar?.busy()) return false;
-  const expected = stealTarget;
-  if (!expected) return false;
-  const target = closestStealableVehicle(expected);
-  if (!target || target.kind !== expected.kind || target.vehicle !== expected.vehicle) return false;
+  // What is in reach now, not what the prompt last found: it looks eight times a second, and a press right on arrival came before it and was lost.
+  const target = closestStealableVehicle(stealTarget);
+  if (!target) return false;
   const v = target.vehicle, street = target.kind === 'abandoned' ? null : target.kind === 'parked' ? parked.take(v) : traffic.takeVehicle(v);
   if (target.kind !== 'abandoned' && !street) return false;
   vehicle.coast.stop();   // a vehicle still rolling stands where it is when you take another

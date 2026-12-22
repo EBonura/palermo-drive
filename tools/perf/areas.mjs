@@ -13,7 +13,9 @@ import { startServer } from '../build/serve.mjs';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const puppeteer = createRequire(path.join(REPO, 'tools/build/package.json'))('puppeteer-core');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-const SPOTS = { qc: '17.5,0,0', politeama: '-430,-1010,0', ballaro: '25,489,0', foro: '1434,243.9,-2.61', cala: '932,-344,-2.61', mondello: '-3033,-10177,-1.07', regione: '-1560,2790,0.6' };
+const SPOTS = { qc: '17.5,0,0', politeama: '-430,-1010,0', ballaro: '25,489,0', foro: '1434,243.9,-2.61', cala: '932,-344,-2.61', mondello: '-3033,-10177,-1.07', regione: '-1560,2790,0.6',
+  // the coast (22 Dec 2026)
+  shelf: '-240,-8300,-2.62', barcarello: '-7118,-9797,2.09', isola: '-10294,-8900,-0.17', erasmo: '1581,352,-2.06', addaura: '-1937,-8430,-0.03', romagnolo: '2760,1348,1.47' };
 const only = arg('spots') ? arg('spots').split(',') : Object.keys(SPOTS);
 
 async function count(names) {
@@ -72,7 +74,7 @@ async function measure(dir) {
       page.on('pageerror', e => console.error(id, e.message));
       await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
       await page.evaluateOnNewDocument(() => { let s = 42; Math.random = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); });
-      await page.goto(`http://127.0.0.1:${port}/?time=${arg('time', '13')}&weather=clear&clean&help=0&play&fixres&debug&p2p=off&cloud=off&cam=0&at=${SPOTS[id]}`);
+      await page.goto(`http://127.0.0.1:${port}/?time=${arg('time', '13')}&weather=clear&clean&help=0&play&fixres&debug&p2p=off&cloud=off&cam=0&at=${SPOTS[id]}`, { waitUntil: 'domcontentloaded', timeout: 180000 });
       await page.waitForFunction(() => window.game?.world && !document.querySelector('#loading:not(.gone)'), { timeout: 200000, polling: 200 });
       await page.waitForFunction(() => game.world.visiblePending() === 0 && !game.world.propsPending?.(game.car.x, game.car.z), { timeout: 60000, polling: 250 }).catch(() => console.error(id, 'still building'));
       await new Promise(r => setTimeout(r, 3000));
