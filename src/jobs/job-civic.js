@@ -29,6 +29,7 @@ import { areaAt } from '../city/danger.js';
 import { nearAlbero, QUIET_R } from '../landmarks/albero-falcone.js';
 const ALBERO_KEEP = QUIET_R + 30;   // no offence starts this close to the Albero Falcone (src/landmarks/albero-falcone.js), and one that comes within QUIET_R + 5 of it is called off
 
+const ONLINE_SCOOTERS = true;   // false: no scooter calls while the street is shared, the other two kinds go on
 const FIRST = [15, 20], EVERY = [35, 45], NEAR = [110, 260], TEST_NEAR = [30, 70], LOOSE = [80, 320], TEST_LOOSE = [8, 260], EXPIRE = 90, FAR_OUT = 400, ENGAGE = 35, HELD_RING = [80, 130], HELD_MS = 180000;
 const PAY = { munnizza: [3, 3], tripla: [3, 5], monopattino: [4, 2] };   // [basic, bonus] before PAY_X
 const CLEAN = 1, FINE = 5;
@@ -385,7 +386,7 @@ export default function setup(X) {
       c.push(v);
     }
     // online the scooters of the street are everybody's (v.street): the job brings its own, which only this player sees
-    if (!c.length && traffic.sharing()) { const v = traffic.spawnScooter(n0, n1, (x, z, e) => !e.fast && !e.br && !e.fr && !nearAlbero(x, z, ALBERO_KEEP)); if (v) c.push(v); }
+    if (!c.length && ONLINE_SCOOTERS && traffic.sharing()) { const v = traffic.spawnScooter(n0, n1, (x, z, e) => !e.fast && !e.br && !e.fr && !nearAlbero(x, z, ALBERO_KEEP)); if (v) c.push(v); }
     if (!c.length) return null;
     const v = pick(c); v.pavy = true; v.reckless = v.wanted = true; v.pavNext = 0;
     v.home = [car.x, car.z];   // stays around where the call came: one that rode off reached the end of the loaded streets and was gone
