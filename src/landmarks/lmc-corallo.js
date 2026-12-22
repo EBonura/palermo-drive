@@ -77,7 +77,7 @@ const CK = ['#cdc7bb', '#e2ddd3', '#b5ab9a', '#c9c8c4', '#877b69', '#565043', '#
 // weld still allocated a hash table and copied all four attributes twice.
 // Keep float positions/UVs and use normalized bytes for light and tint.
 // The explicit index lets the renderer partition this mesh into cells.
-function* packShore(P, N, uv, lift = 0) {
+export function* packShore(P, N, uv, lift = 0) {
   const count = P.length / 3;
   const tint = new Uint8ClampedArray(P.length), normal = new Int8Array(P.length);
   const index = count < 65536 ? new Uint16Array(count) : new Uint32Array(count);

@@ -32,6 +32,7 @@ import { compactIds, compactUnit16 } from '../render/compact.js';
 import { D, hooks, groundY, inNear, pairs, signedArea, inPoly, landMayReach, canvasTex, flushCanvas, compactCut, rememberTileMask } from '../core/core.js';
 import { DETAIL_ON, DL, detailTexture } from '../render/detail-tex.js';
 import { foroMask, foroPath, onForoPath } from '../roads/foro-path.js';
+import { foroWalk } from '../roads/foro-walk.js';
 import { streetsIter, roadMarksIter, sideZebrasIter, TEX as GROUND_TEX, histW, HIST_R0, HIST_R1 } from '../roads/streets.js';
 import { surfaceSupport } from '../workers/probe.js';
 import { surfaceBits, paintLookups } from './surface-task.js';
@@ -1175,7 +1176,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   const RK = 2, RW = T * RK;
   function* buildRaised(t) {
     const { asphalt, paving, raised, green, median, verge, sand } = t.data.streets;
-    const job = { st: { asphalt, paving, raised, green, median, verge, sand, foro: foroMask(t.i,t.j,T) }, x0: t.i * T, z0: t.j * T, RK, RW };
+    const job = { st: { asphalt, paving, raised, green, median, verge, sand, foro: [...(foroMask(t.i,t.j,T) || []), ...foroWalk(t.i,t.j,T)] }, x0: t.i * T, z0: t.j * T, RK, RW };
     let result;
     if (workPool.usesWorkers() && !Q.has('localmasks')) {
       yield surfaceSupport().then(support => {

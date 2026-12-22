@@ -61,3 +61,6 @@ export const WEED_CLEAR = [...mole, ...schoolWalks];
 for (let z=211;z<=273;z+=9) WEED_CLEAR.push([15.7+.51*z,z,8]);
 for (let z=-336;z<=-270;z+=9) WEED_CLEAR.push([15.7+.51*z,z,8]);
 export const weedCleared = (x, z) => inAny(WEED_CLEAR, x, z);
+// Benches of the map that a landmark models itself: [x, z, radius]. Their place stays taken, the generic bench is not drawn (the tiled seats of the Foro Italico, src/landmarks/lmc-foro-seafront.js).
+export const OWN_BENCH = [];
+export const benchModelled = (x, z) => inAny(OWN_BENCH, x, z);
