@@ -311,7 +311,7 @@ export function streetBody(name,spec,glass,face,plate,wheel,tread) {
       } else if(look.doors) {
         // twin doors: the gap between them, hinges and a handle
         const y0=look.bumper[1]+.02;
-        across(.011,y0,1,black,SURF.rubber,.018,1);
+        across(.011,y0,1+Math.abs(s*edge-foot)/(endY-sill),black,SURF.rubber,.018,1);
         for(let j=1;j<5;j++) { const q=(u,k)=>{const p=windowAt(u,(j-1+k)/4);p[2]-=.014;return p;};
           face(q(.011,0),q(-.011,0),q(-.011,1),q(.011,1),black,SURF.rubber); }
         shape(1,-.17,-.05,flat(.80),flat(.90),black,SURF.plastic,.026,1);
