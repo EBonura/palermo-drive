@@ -11,6 +11,6 @@ const blank = () => ({
   dx: undefined, dz: undefined, jx: undefined, jz: undefined, farAt: undefined, farSeen: undefined, seenAt: undefined, splitAt: undefined, splitSeen: undefined, stoodAt: undefined, stoodX: undefined, stoodZ: undefined, laneX: undefined, laneZ: undefined, laneDx: undefined, laneDz: undefined, syncAt: undefined, syncLag: undefined, syncPace: undefined, syncUntil: undefined, ringAt: undefined, ringRound: undefined,
   alarmAt: undefined, alerted: undefined, ignored: undefined, metAt: undefined, pushedBy: undefined, pushes: undefined, pushyUntil: undefined, remoteWreck: undefined, repaired: undefined, wreckSent: undefined, wreckUntil: undefined,
   queuePriority: undefined, queuePendingAt: undefined, queueRank: undefined, queueProbeSince: undefined, queueCheck: undefined, queueSent: undefined, queueHeld: undefined, queueRolling: undefined, queueRequested: undefined, checkAt: undefined, forceRepair: undefined, correctedAt: undefined, advertisedLag: undefined,
-  metres: undefined, held: undefined, holdMine: undefined, heldUntil: undefined, heldSeen: undefined, overdue: undefined, turnUntil: undefined, solo: undefined,
+  metres: undefined, held: undefined, holdMine: undefined, heldUntil: undefined, heldSeen: undefined, overdue: undefined, turnUntil: undefined, solo: undefined, throughUntil: undefined,
 });
 export const vehicleRecord = fields => Object.assign(blank(), fields);

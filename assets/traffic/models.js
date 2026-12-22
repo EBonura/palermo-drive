@@ -933,7 +933,7 @@ export function buildParkedModels(lite = true) {
 
 // One material for every vehicle. Vertex colour gives the fixed parts; the instance colour only
 // multiplies vertices whose `tint` attribute is 1 (the paintwork), so glass and tyres stay put.
-const V4 = !THREE.ShaderChunk.color_pars_vertex.includes('vec3 vColor');
+const V4 = !THREE.ShaderChunk?.color_pars_vertex.includes('vec3 vColor');
 let SHARED = null;   // the parked cars (src/props/props.js), the traffic, the carretto and the races asked for one each: four materials with every parameter the same, so four runs
 export function makeMaterial() {
   if (SHARE && SHARED) return SHARED;
