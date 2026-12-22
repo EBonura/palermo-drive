@@ -68,10 +68,13 @@ function softNoise(g, r, cells, rgb, amax, sy = 1) {
   g.drawImage(sm, 0, 0, sm.width, sm.height, -T, -T, 3 * T, 3 * T); g.restore();
   sm.width = sm.height = 0;   // (on iOS a canvas nobody holds still counts until the collector finds it)
 }
+// The wall tile is multiplied by the wall's own colour, and those palettes are already read off photos with their warmth in them. A cream tile on a cream wall counted it twice
+// and every pale wall came out tan, so the tile keeps only a quarter of its yellow.
+const nearWhite = hex => { const n = parseInt(hex.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255], m = Math.max(...c); return `rgb(${c.map(v => Math.round(m + (v - m) * .25)).join()})`; };
 function plaster(g, r, base = '#e7e1d3', o = {}) {
-  g.fillStyle = base; g.fillRect(0, 0, T, T);
-  softNoise(g, r, 5, '120,92,58', .2); softNoise(g, r, 9, '255,250,236', .22); softNoise(g, r, 14, '90,70,45', .12);
-  softNoise(g, r, 3, '70,60,50', .16, 2.4); // vertical grime bands
+  g.fillStyle = nearWhite(base); g.fillRect(0, 0, T, T);
+  softNoise(g, r, 5, '122,112,98', .17); softNoise(g, r, 9, '255,250,236', .22); softNoise(g, r, 14, '88,82,72', .11);
+  softNoise(g, r, 3, '72,68,62', .13, 2.4); // vertical grime bands
   for (let i = 0; i < 900; i++) { g.fillStyle = r() < .5 ? 'rgba(90,70,50,.10)' : 'rgba(255,255,255,.12)'; g.fillRect(r() * T, r() * T, 1 + r() * 1.6, 1 + r() * 1.6); }
   const np = o.peel === undefined ? (r() < .1 ? 1 : 0) : o.peel;   // [texround2] was .38: one tan patch per tile read as a stamp repeating down a wall
   for (let i = 0; i < np; i++) { const s = 10 + r() * 16; peel(g, r, 1.7 * s + r() * (T - 3.4 * s), 1.7 * s + r() * (T - 3.4 * s), s); }
