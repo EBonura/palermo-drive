@@ -206,6 +206,17 @@ test('a vehicle in view drives to the shared position instead of jumping',()=>{
   }
   assert.ok(Math.abs(last-get(a).sampleTime)<120);
 });
+test('one a long way down the road is put right at once, even in view',()=>{
+  for(const [near,jumps] of [[606,false],[300,true]]){
+    const a=road(),b=road(true);
+    step(a,7000);step(b,11000);
+    const before=get(b).sampleTime;
+    publish(b,snapshot(a,11000));
+    b.update(606,-195,departure+11034,5,near,-195,true,5);
+    assert.ok(before>10900);
+    assert.equal(get(b).sampleTime<7200,jumps,near+' '+get(b).sampleTime);
+  }
+});
 test('a vehicle another player holds still stands here too, even next to us, and drives on when they go silent',()=>{
   const a=road(),b=road();
   step(a,7000);step(b,7000);

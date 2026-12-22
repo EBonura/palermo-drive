@@ -713,7 +713,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
     return false;
   }
 
-  const peers=peerLanes(G,heads,mix,pose,place,spawn,active,away,line && ((p,pos,id)=>line.here(p,pos,parking.type(id,p.kind),beside).off),visible,v=>close(v));
+  const peers=peerLanes(G,heads,mix,pose,place,spawn,active,away,line && ((p,pos,id)=>line.here(p,pos,parking.type(id,p.kind),beside).off),visible,v=>close(v),at=>(at.x-nearX)**2+(at.z-nearZ)**2>125*125);
   let nearX=0,nearZ=0;
   // In view and near enough for the player to see it go.
   const close=v=>(v.x-nearX)**2+(v.z-nearZ)**2<60*60 && !!visible?.(v);

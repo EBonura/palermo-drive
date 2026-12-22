@@ -2,7 +2,7 @@
 // a packet can refer to a real trip, never choose a position, model or mesh.
 const local=v=>v.fly || v.stranded || v.down || v.pinT>0 || v.grinder || v.driverOut;
 const inside=(v,c,r)=>(v.x-c.x)**2+(v.z-c.z)**2<=r*r;
-export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside,visible,close){
+export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside,visible,close,far=()=>false){
   // sources: who publishes here, this phone too ({p: position, frame, self}). Kept by src/online/peer-pilot.js.
   const lane={sources:[],stats:null}, scratch={}, seen=new Set();
   // Whose is a vehicle at this spot? Null is ours. Two publishers both keep the
@@ -97,14 +97,17 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside,visibl
       // One in view does not jump: it slows down or hurries until the clocks agree.
       if(known && visible){
         const ahead=v.sampleTime+laps-sample, metres=Math.abs(ahead)*.001*Math.max(4,v.freeSpeed||0);
-        const inView=metres>1.2 && visible(v);
+        // A long way down the road, where vehicles come and go anyway, it is put right at once:
+        // easing there takes many seconds and the other player drives up to a queue that isn't there.
+        const distant=metres>15 && far(v) && (pose(G,p,sample,scratch),far(scratch));
+        const inView=metres>1.2 && !distant && visible(v);
         // Too far to catch up. Out of sight in a few seconds, more often than not: until then it is left to drive on.
         if(metres>=90 && inView && close(v)){
           if(!(now-v.farSeen<500))v.farAt=now;
           v.farSeen=now;
           if(now-v.farAt<12000)continue;
         }
-        if(metres<90 && (inView || now-v.joinedAt<25000))v.joinedAt??=now;
+        if(metres<90 && !distant && (inView || now-v.joinedAt<25000))v.joinedAt??=now;
         else v.joinedAt=undefined;
         if(v.joinedAt!==undefined){
           const pace=ahead>0 ? r.rate*.35 : Math.max(1.3,r.rate*1.4), step=dt*1000*pace, met=Math.abs(ahead)<=Math.abs(step-dt*1000*r.rate);
