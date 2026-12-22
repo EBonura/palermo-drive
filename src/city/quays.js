@@ -1,4 +1,5 @@
 import { inCala, southCurve } from './cala-ground.js';
+import { erasmoQuays } from './erasmo-ground.js';
 import { setCrest } from '../walls/clearance.js';
 // The quays, moles and piers of the harbour (board item n10). The bake (tools/quays.py, docs/TILES.md) puts a "quays" record in the tiles round the port:
 //   d  decks [h, top, blend, ring (flat x, z), wall flags per edge]: flat ground at height h inside the ring; `top` rings are drawn here (a 2 m band over the water and the piers),
@@ -37,7 +38,7 @@ function inRing(p, x, z) {
 }
 export function registerQuays(d, key) {
   unregisterQuays(key);
-  const q = d.quays; if (!q) return;
+  const q = d.quays || erasmoQuays(key); if (!q) return;
   southCurve(q, key);
   const rings = [], segs = [];
   for (const [h, top, blend, flat, flags] of q.d) {
@@ -51,7 +52,7 @@ export function registerQuays(d, key) {
     }
   }
   if (walls) for (const w of q.w) { const s = [w[0], w[1], w[2], w[3]]; setCrest(s, w[4]+.26, w[4]+.26); walls.addSeg('q' + key, s, w[0], w[1], w[2], w[3]); segs.push(s); }   // (its own tile key: the physics of the tile coming and going leaves them alone)
-  byTile.set(key, { rings, segs, data: d, group: null });
+  byTile.set(key, { rings, segs, quays: q, group: null });
 }
 export function unregisterQuays(key) {
   const t = byTile.get(key); if (!t) return;
@@ -219,7 +220,7 @@ export function buildQuayMeshes(key, tile) {
   }
   // the walls: stone face from the deck to the sea floor, coping along the top, bollards
   const stone = C('#c9c4b6').toArray(), carry = { v: 3 };
-  for (const w of t.data.quays.w) {
+  for (const w of t.quays.w) {
     const [x0, z0, x1, z1, h] = w, L = hh(x1 - x0, z1 - z0); if (L < 0.4) continue;
     const ux = (x1 - x0) / L, uz = (z1 - z0) / L; let nx = uz, nz = -ux;   // a normal: make it point out to sea (the side that is not deck or land)
     const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
@@ -227,7 +228,7 @@ export function buildQuayMeshes(key, tile) {
     const yt = h + 0.02, yb = SEA_FLOOR - 0.2, nn = [nx, 0, nz];
     const base = wall.p.length / 3;
     wall.point(x0, yb, z0, nn, 0, 0); wall.point(x1, yb, z1, nn, L / 4, 0);
-    wall.point(x1, yt, z1, nn, L / 4, (yt - yb) / 4); wall.point(x0, yt, z0, nn, 0, (yt - yb) / 4);
+    wall.point(x1, yt, z1, nn, L / 4, Math.min(1, (yt - yb) / 4)); wall.point(x0, yt, z0, nn, 0, Math.min(1, (yt - yb) / 4));
     // Match outward normals: the double-sided shader flips back-facing normals.
     if (nx * uz - nz * ux > 0) wall.index.push(base, base + 2, base + 1, base, base + 3, base + 2);
     else wall.index.push(base, base + 1, base + 2, base, base + 2, base + 3);
