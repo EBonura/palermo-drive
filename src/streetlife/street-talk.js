@@ -41,9 +41,9 @@ const L = {
     bye: ['Salutamu.', 'Amunì, aju chi fari.'],
   },
 };
-// PLACEHOLDER lines of 22 Dec 2026, for the owner to review like the ones above: what they say when it rains, and late at night.
+// What they say when it rains, and late at night. The owner approved the Sicilian lines on 22 Dec 2026 (the tourists' lines in English and Italian were not part of that review).
 const RAIN = {
-  nonna: ['Chiovi, figghiu miu, pìgghiati u paracqua.', 'Cu st’acqua t’arrifriddi!'],
+  nonna: ['Chiovi, figghiu miu, pìgghiati u paracqua.', 'Cu st’acqua ti pigghi nna premunìa!'],
   nonno: ['Dui gocci e s’allaga tutta a città.', 'Ai tiempi mia chiuvìa cchiù assai.'],
   vendor: ['Cu st’acqua un veni nuḍḍu.'],
   kid: ['Chiovi, chi bieḍḍu!'],
