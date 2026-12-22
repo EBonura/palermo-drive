@@ -6134,7 +6134,7 @@ export function buildProps(ctx) {
   scene.onBeforeRender = function (r, sc, camera, ...rest) {
     if (camera.userData.cockpitMirror) { prev.call(this, r, sc, camera, ...rest); return; }
     camera.getWorldPosition(cp);
-    pump(performance.now());
+    if (!api.held) pump(performance.now());
     const tnow = performance.now(), dtl = Math.min(0.1, (tnow - lodT) / 1000); lodT = tnow;
     const noFade = NOFADE;
     // [perf pass] sqrt instead of Math.hypot: hypot boxed a heap number per cell mesh per frame
@@ -6170,7 +6170,8 @@ export function buildProps(ctx) {
     prev.call(this, r, sc, camera, ...rest);
   };
   if (location.search.includes('debug')) window.__fadeFreeze = FREEZE;
-  const api = { beginFrame, pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, clearVehicles: phys.clearVehicles, fixedWithin: phys.fixedWithin, solidWithin: phys.solidWithin, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/streetlife/markets.js
+  // held: this draw is behind a cover and its programs have been waited for (src/main.js), so no tile may ask for new ones in the middle of it; it had its turn just before
+  const api = { held: false, beginFrame, pump: cam => { cam.getWorldPosition(cp); pump(performance.now()); }, collidePlayer: phys.collidePlayer, stepLoose: phys.stepLoose, sweep: phys.sweep, clearVehicles: phys.clearVehicles, fixedWithin: phys.fixedWithin, solidWithin: phys.solidWithin, collideFoot: phys.collideFoot, debugFootNear: phys.debugFootNear, occlude: phys.occlude, stats: phys.stats, tileStats: tstats, attachWorld, throwPiece: phys.throwPiece, lump: phys.lump };   // throwPiece, lump: loose pieces for src/streetlife/markets.js
   Object.assign(api,phys.slaps);
   api.grid = phys.grid;
   api.avoidCafe = phys.cafe.avoidCafe;
