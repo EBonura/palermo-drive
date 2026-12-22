@@ -490,17 +490,20 @@ export function createRemotes(env) {
 
   // A name tag never hides behind the map capsule (#pd-card): where it would, it is drawn just under the capsule instead, easing there and back (the owner, 5 Dec 2026)
   const tv = new THREE.Vector3(), ts = new THREE.Vector3();
-  let hudBox = null, hudAt = -1;
+  let hudBox = null, hudAt = -1, W = innerWidth, H = innerHeight;
+  // Where the capsule is, twice a second. An observer answers after the page has laid itself out: asking the element in the middle of a frame made the browser do that then and there,
+  // two thirds of the time all the online code took on a slow phone in a crowd.
+  const hudEye = new IntersectionObserver(es => { const b = es[es.length - 1].boundingClientRect; hudBox = b.width > 0 ? b : null; W = innerWidth; H = innerHeight; });
   function tagOffHud(r, dt) {
     const t = r.tag; if (!t) return;
     if (t.userData.c0 === undefined) t.userData.c0 = t.center.y;
     const c0 = t.userData.c0; let want = c0;
     const now = performance.now();
-    if (now - hudAt > 250) { hudAt = now; const el = document.getElementById('pd-card'); const b = el && el.getClientRects().length ? el.getBoundingClientRect() : null; hudBox = b && b.width > 0 ? b : null; }
+    if (now - hudAt > 500) { hudAt = now; hudEye.disconnect(); const el = document.getElementById('pd-card'); if (el) hudEye.observe(el); else hudBox = null; }
     if (hudBox && t.material.opacity > 0.02) {
       t.getWorldPosition(tv).project(camera);
       if (tv.z < 1) {
-        const W = innerWidth, H = innerHeight, k = H / 2 / Math.tan(camera.fov * Math.PI / 360);
+        const k = H / 2 / Math.tan(camera.fov * Math.PI / 360);
         ts.setFromMatrixScale(t.matrixWorld);
         const h = ts.y * k, w = ts.x * k, sx = (tv.x + 1) / 2 * W, sy = (1 - tv.y) / 2 * H;
         const top = sy - (1 - c0) * h, bot = top + h, gap = 4;
