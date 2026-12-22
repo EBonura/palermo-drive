@@ -20,7 +20,7 @@ import { esc } from '../core/esc.js';
 const NEAR_R = 900, GRID = 100;                     // metres: how far an area of level 4 or 5 may be for the call, and the step of the search for a place in one
 const MIN_D = 400, MAX_D = 900;                     // metres: how far the place is from the lapa
 const QUIET_V = 40 / 3.6;                           // m/s, 40 km/h: any faster is noise
-const RATE_V = 0.14, HORN = 0.12, NITRO = 0.6, HIT = 0.35, SCRAPE = 0.2, SCRAPE_V = 2.5, DRAIN = 0.07;   // the meter, per second or per event
+const RATE_V = 0.14, HORN = 0.12, NITRO = 0.6, HIT = 0.35, SCRAPE = 0.2, SCRAPE_V = 2.5, DRAIN = 0.07, HIT_GAP = 1;   // the meter, per second or per event (HIT_GAP: seconds in which one bump, which can send several events, counts once)
 const HOLD = 0.8, PAY_BASE = 25, PAY_PER_M = 15, LIMIT_BASE = 40, LIMIT_PER_M = 0.2, LEASH_R = 450;
 const CARD_T = 4.2, FAIL_T = 3.4, WAKE_AMT = 4;     // seconds of the result cards; the size of the 'pd-chaos' that wakes the quarter (past the hunt limit even in level 4)
 const GOLD = '#f5d27a';
@@ -33,7 +33,7 @@ export default function setup(X) {
   const hudO = { label: '', title: '', sub: '', time: '', low: false, frac: 0, target: { x: 0, z: 0 } };
 
   addEventListener('pd-horn', () => { if (e && e.phase === 'run') e.m += HORN; });
-  addEventListener('pd-chaos', ev => { const k = ev.detail?.kind; if (e && e.phase === 'run' && k !== 'market' && k !== 'sidewalk') e.m += HIT; });   // those two say only that people are near, four times a second (src/police/police.js): they filled the meter at once at a legal speed
+  addEventListener('pd-chaos', ev => { const k = ev.detail?.kind; if (e && e.phase === 'run' && k !== 'market' && k !== 'sidewalk' && e.t - e.hitT > HIT_GAP) { e.m += HIT; e.hitT = e.t; } });   // those two say only that people are near, four times a second (src/police/police.js): they filled the meter at once at a legal speed
 
   // the place: a road point 400 to 900 m away whose own cell is of level 4 or 5. The cells are looked at on a coarse grid round the lapa, in a random order, and the first that gives a good
   // road point wins. Two road sources: the traffic graph (the roads of the tiles at full detail, which is where the lapa is; the outer quarters like Brancaccio have no other) and X.snapRoad
@@ -107,7 +107,7 @@ export default function setup(X) {
     start(s) {
       const j = job; job = null; if (!j) { X.endEvent(false); return; }   // no call, no place: nothing to do
       s.ox = car.x; s.oz = car.z; s.tx = j.x; s.tz = j.z;
-      e = { ...j, phase: 'run', t: 0, m: 0, still: 0, shownN: -1, shownT: -1, shownD: -1, ok: false, hold: 0, why: '' };
+      e = { ...j, phase: 'run', t: 0, m: 0, hitT: -9, still: 0, shownN: -1, shownT: -1, shownD: -1, ok: false, hold: 0, why: '' };
       X.setPhase('run');
       X.destBeacon.set(j.x, j.z); X.destBeacon.show(true); X.guide.to(j.x, j.z); hudO.target.x = j.x; hudO.target.z = j.z;
       hud.toast(T('Araciu araciu', 'Nice and slow'), T('Sutta i quaranta all’ura, nianti clacson', 'Under 40 km/h, no horn'));
