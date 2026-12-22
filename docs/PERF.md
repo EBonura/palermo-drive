@@ -1355,3 +1355,5 @@ Tried and left out, because the picture has to stay identical and none of them s
 - *The hills after every other solid draw*: no saving, and pixels differ on Viale Regione.
 
 Against live (f7ba0a29, `areas.mjs`, both built the same way) trees, ground and streets draw about what they did at six of the seven places. Viale Regione has 17 to 19 thousand tree triangles more: the gardens planted from the orthophoto on 22 December (4500ef92).
+
+The first two (nearest first, and outside in) are kept on the branch `tree-order-trial`, not to be merged as they are: the timings above are from the Mac only, and a phone's chip (a Mali, say) may gain from fewer leaf pixels where the Mac does not. If a real phone can be measured, compare there `same`, `farTrees`, `crown0` and `asBefore` (both off) of `tools/perf/probe.js`, page opened with `?treecheck`. The pixels that differ would still have to be settled first.
