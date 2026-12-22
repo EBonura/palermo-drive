@@ -17,14 +17,14 @@ import { streetFinish } from '../vehicles/street-finish.js';
 // view around the camera, despawned out of view, and drawn with one InstancedMesh per model. A knot that nobody can untie (each waits for the next, round in a
 // ring) is broken by unjam(); a vehicle that has stood in one place too long is taken away once nobody sees it (cull). tools/perf/gridlock.mjs counts gridlocks.
 // A vehicle stopped behind something that is not going to move (the lapa standing still, a double-parked car, a bus at its stop) goes round it when there is room (planOt).
-import { distanceMesh, vehicleTier, vehicleSpan, budgets } from '../vehicles/detail.js';
+import { drawnOnly, refillLevels, distanceMesh, vehicleTier, vehicleSpan, budgets } from '../vehicles/detail.js';
 import * as THREE from 'three';
 import { activePools } from './active-pools.js';
 import { headingCache } from './heading-cache.js';
 import { junctionGap, yieldAtTie, busPassWindow, crossingGap, crossingBrake, debrisBrake } from './priority.js';
 import { driverGrid, GRID_MIN } from './driver-grid.js';
 import { shadowReach, trafficView } from './shadow-view.js';
-import { hooks, proj, freeCanvas, weldModel } from '../core/core.js';
+import { hooks, proj, freeCanvas, weldModel, unweld } from '../core/core.js';
 import { topY } from '../roads/bridges.js';   // the highest deck at a point: traffic on a bridge road drives on it
 import { parkingQuery } from './parking-query.js';
 import { parkingAvoidance } from './parking-avoidance.js';
@@ -322,9 +322,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   const coaches=coachMaterials(MAT), wheels=wheelMaterials(MAT);
   const CAP = MAXV + 16, MESH = {}, tiers = {}, pools = activePools();
   for (const name of Object.keys(MODELS)) {
-    // The theft and remote-player paths still consume the original triangle
-    // lists. Only the street pool uses an indexed copy. The weld replaces
-    // every attribute, so only normals need a private copy up front.
+    // The street draws an indexed copy. The weld replaces every attribute, so
+    // only normals need a private copy up front.
     const source = MODELS[name], draw = new THREE.BufferGeometry();
     for (const [key, attr] of Object.entries(source.attributes)) draw.setAttribute(key, key === 'normal' ? attr.clone() : attr);
     const m = new THREE.InstancedMesh(source.index ? source : weldModel(draw), MAT, CAP);
@@ -357,6 +356,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       far.userData.seats = m.userData.seats;
       far.userData.crew = m.userData.crew;
       scene.add(far); levels.push(far);
+      drawnOnly(m.geometry, low);
     }
     if(source.attributes.hitch){
       for(const pool of new Set(levels)) bindCoachPool(pool,coaches,CAP);
@@ -365,6 +365,20 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       for(const pool of new Set(levels)) bindWheelPool(pool,wheels,span);
     }
   }
+  // A theft and another player's vehicle want the model as a plain triangle list. Every list was kept for it, with the one the distant levels came from: some 20 MB of numbers nobody read.
+  // They go here, and the list is made again from the street's copy the first time somebody takes that model.
+  const lists = new Map(), listed = new Set();
+  for (const name of Object.keys(MODELS)) {
+    if (!MODELS[name].index && MESH[name].geometry.index) { listed.add(name); MODELS[name] = { userData: MODELS[name].userData }; }
+    delete roadBase[name];
+  }
+  function exterior(model) {
+    if (!listed.has(model)) return MODELS[model];
+    let g = lists.get(model);
+    if (!g) { lists.set(model, g = unweld(MESH[model].geometry)); g.userData = MODELS[model].userData; }
+    return g;
+  }
+  document.getElementById('view')?.addEventListener('webglcontextrestored', refillLevels);
   const DECAL = makePoliceDecal(MESH.apePol, CAP); scene.add(DECAL);   // the word POLIZIA on the lapino
   const CART_DECAL = makeCarrettoDecal(MESH.carretto, CAP); scene.add(CART_DECAL);   // the painted boards of the Sicilian cart
   DECAL.name = CART_DECAL.name = 'traffic_decal';
@@ -2284,7 +2298,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (model === 'apePol') extras.push({ geometry: DECAL.geometry, material: DECAL.material });
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
       const ty = TYPES[model === 'carrozzaTour' ? 'carrozza' : model];
-      return { model, length: ty?.L, width: ty?.W, line: (model === 'bus' || model === 'busOld') ? ROWS[0] : undefined, geometry: MODELS[model], material: MAT, extras };
+      return { model, length: ty?.L, width: ty?.W, line: (model === 'bus' || model === 'busOld') ? ROWS[0] : undefined, geometry: exterior(model), material: MAT, extras };
     },
     streetVehicles: lanes.active, peerLane:lanes.peerLane, junction:lanes.junction, alignQueue:lanes.alignQueue, seedQueue:lanes.seedQueue, alignDriver: lanes.alignDriver,
     restoreWreck(id,x,z,ttl,sx,sz){
@@ -2369,7 +2383,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
       const deckY = v.route[0]?.br ? topY(v.x, v.z) : NaN;
       const y = Number.isFinite(deckY) ? deckY : groundY(v.x, v.z);
-      const stolen = { model, line: (model === 'bus' || model === 'busOld') ? ROWS[v.plan?.row ?? v.row ?? 0] : undefined, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: MODELS[model], material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
+      const stolen = { model, line: (model === 'bus' || model === 'busOld') ? ROWS[v.plan?.row ?? v.row ?? 0] : undefined, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: exterior(model), material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
       // taking a patrol's car brings the police (at least three sirens); taking a picciotto's scooter counts with his quarter, not with them
       if (v.cop && v.cop.mob) dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind: 'steal', amt: 8 } }));
       else if (v.cop || model === 'polizia' || model === 'carab' || model === 'apePol') police.chaos('steal');
