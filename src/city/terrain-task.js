@@ -2,6 +2,7 @@ import { wallShade } from './street-shade.js';
 import { dredgeDock } from './dock-ground.js';
 import { compactUnit16, compactIds } from '../render/compact.js';
 import { gridParts } from './terrain-parts.js';
+import { yardAt, yardWeight, gardenShare } from './yard-ground.js';
 import { packedBounds } from '../render/packed-bounds.js';
 
 // The number work of a terrain tile's vertices (src/city/world.js terrainMesh): slope and normal from the ground heights, the colour (height, slope, road bench, land cover, paving, yards, the orthophoto's tint) and the
@@ -10,7 +11,7 @@ import { packedBounds } from '../render/packed-bounds.js';
 // Heights still depend on the main thread's streamed ground, bridges and quays.
 // Return a complete grid except for tiles that need cuts against tunnel walls.
 // payload: n (vertices a side), step, x0, z0, urban, uvs (uv per metre), lat (Float64Array, (n + 2) a side: the ground at every vertex and one ring round the grid, so a vertex's neighbours a step away are its neighbours in the lattice), lowY (the vertices' own heights when they were taken from lower ground, else null), rdf and pvf (the fields,
-// or null), tint (land cover polygons, see tintFlat in world.js), pavez (landmark paving polygons, same shape), gt (the orthophoto tint, 25 x 25 x 2 nibbles, or null) with gtSt, gr (the garden region),
+// or null), tint (land cover polygons, see tintFlat in world.js), pavez (landmark paving polygons, same shape), gt (the orthophoto tint, 25 x 25 x 2 nibbles, or null) with gtSt, yg (the measured yards, src/city/yard-ground.js, or null), gr (the garden region),
 // hist (the two radii of histW in src/roads/streets.js), pal (the palette, 3 numbers each, in PALETTE order)
 export const PALETTE = ['shore', 'sand', 'plain', 'grove', 'dry', 'scrub', 'rockLo', 'rock', 'cut', 'urban', 'garden', 'pave', 'yard', 'shoulder'];
 const PV_C = 5;
@@ -160,7 +161,7 @@ function finishSkirts(n, { pos, nor, col, uv, pav, yar, rda }) {
 }
 
 export function terrainTask(p) {
-  const { n, step, x0, z0, urban, lat, lowY, tint, pavez, gt, gtSt, gr, hist } = p, nb = n * n, NL = n + 2;
+  const { n, step, x0, z0, urban, lat, lowY, tint, pavez, gt, gtSt, gr, hist, yg } = p, nb = n * n, NL = n + 2;
   const pool = p.densityOnly ? workspace : null;
   const pvf = p.pvf !== undefined ? p.pvf : paveField(p.fld, pool), rdf = p.rdf !== undefined ? p.rdf : roadField(p.fld, pool);
   const C = {}; PALETTE.forEach((k, i) => { C[k] = col(p.pal[i * 3], p.pal[i * 3 + 1], p.pal[i * 3 + 2]); });
@@ -217,23 +218,27 @@ export function terrainTask(p) {
         coverK = a.cover;
         break;
       }
-      let zoned = false;
+      let zoned = false, garden = 0;
       for (const pz of pavez) if (x > pz.x0 - step && x < pz.x1 + step && z > pz.z0 - step && z < pz.z1 + step && inPoly(pz.poly, x, z)) { zoned = true; break; }
       if (zoned) { pav[v] = 1; lerp(_c, C.pave, 0.9); }
       else if (pvf && !covered && y > 1.6 && !inGR(x, z)) {
         const dw = paveAt(pvf, pvf.dist, x, z), dp = paveAt(pvf, pvf.dr, x, z);
         const w = (1 - smooth(28, 70, dw)) * smooth(0.06, 0.16, paveAt(pvf, pvf.dens, x, z)) * (1 - smooth(0.16, 0.34, slope)), hw = histW(x, z);
+        const flat = 1 - smooth(0.16, 0.34, slope), yd = yg ? yardAt(yg, x0, z0, x, z) : null;
+        if (yd) { garden = gardenShare(yd) * flat; lerp(_c, C.garden, garden * 0.9); }
         const sl = Math.max(hw, (1 - smooth(2.5, 4.5, dp)) * (1 - smooth(5, 8, dw)));
-        if (w * sl > 0.004) { pav[v] = w * sl; lerp(_c, C.pave, w * sl * 0.9); }
+        const ws = w * sl * (1 - garden);
+        if (ws > 0.004) { pav[v] = ws; lerp(_c, C.pave, ws * 0.9); }
         // (the big vacant lots of the built-up outskirts, the ZEN's and Brancaccio's, lie 100 m and more from any wall, past the reach of the rule above: in a built-up tile
         // open ground within 110 to 200 m of a wall is such a lot too, pale dust in every photo, and not the dark soil of the country)
         const wy = Math.max(w * (1 - sl), (1 - hw) * smooth(0.08, 0.25, urban) * (1 - smooth(110, 200, dw)) * (1 - smooth(0.16, 0.34, slope)) * (1 - sl));
-        if (wy > 0.004) { yar[v] = wy * (1 + (1 - hw) * (1 - smooth(9, 16, dw))); lerp(_c, C.yard, Math.min(1, wy * 1.15)); }   // (over 1: a forecourt, see src/city/world.js)
+        const yw = yd ? yardWeight(wy, yd, flat * (1 - sl)) : wy * (1 + (1 - hw) * (1 - smooth(9, 16, dw)));
+        if (yw > 0.004) { yar[v] = yw; lerp(_c, C.yard, Math.min(1, yw * 1.15)); }   // (over 1: a forecourt, see src/city/world.js)
       }
       if (gt) { const m = tintAt(x, z); _c.r *= m.r; _c.g *= m.g; _c.b *= m.b; }
       if (y > 1.6 && coverK !== 'sand' && coverK !== 'pitch' && pav[v] < 0.3) {
         if (rdf) lerp(_c, C.shoulder, (1 - smooth(4.5, 10, roadAt(rdf, x, z))) * (1 - smooth(0.1, 0.35, slope)) * 0.55);
-        outskirtsGrade(_c, (1 - histW(x, z)) * (inGR(x, z) ? 0 : 1 - 0.5 * Math.min(1, urban / 0.8)) * (1 - Math.min(1, yar[v])));   // (not on the vacant lots: their dust is pale)
+        outskirtsGrade(_c, (1 - histW(x, z)) * (inGR(x, z) ? 0 : 1 - 0.5 * Math.min(1, urban / 0.8)) * (1 - Math.min(1, yar[v])) * (1 - garden));   // (not on the vacant lots: their dust is pale)
       }
       cl[k] = _c.r; cl[k + 1] = _c.g; cl[k + 2] = _c.b;
       const q = v * 2; uv[q] = x * p.uvs; uv[q + 1] = z * p.uvs;

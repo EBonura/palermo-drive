@@ -38,6 +38,7 @@ import { surfaceBits, paintLookups } from './surface-task.js';
 import * as workPool from '../workers/work-pool.js';
 import { prepareBuildingFade, beginFade, endFade, fadeStep, settleFade } from '../render/lodfade.js';
 import { PALETTE, fitGroundMesh } from './terrain-task.js';
+import { decodeYards, yardAt, yardWeight, gardenShare } from './yard-ground.js';
 import { slice, sliceOver } from '../core/slice.js';
 import { extrudeWalls } from '../buildings/low-walls.js';
 import { industrialHall } from '../buildings/industrial-lod.js';
@@ -226,14 +227,16 @@ function terrainMaterial() {
               // repeat does not show, greener in some places and barer in others; the cracked asphalt of the yard texture is left in patches, as where something once stood
               vec3 e1 = texture( uDetail, vec3( yP / 6.4, ${DL.earth}.0 ) ).rgb, e2 = texture( uDetail, vec3( vec2( 0.8387 * yP.x - 0.5446 * yP.y, 0.5446 * yP.x + 0.8387 * yP.y ) / 27.0 + vec2( 0.3, 0.7 ), ${DL.earth}.0 ) ).rgb;
               float eG = tvn( yP / 38.0 + 3.1 ), eA = tvn( yP / 55.0 + 11.7 ) * 0.7 + tvn( yP / 17.0 + 2.9 ) * 0.3;
-              vec3 eC = pow( e1, vec3( 2.2 ) ) * ( 0.7 + 0.6 * dot( e2, vec3( 0.3333 ) ) ) * 2.3;
+              vec3 eC = pow( e1, vec3( 2.2 ) ) * ( 0.7 + 0.6 * dot( e2, vec3( 0.3333 ) ) ) * vec3( 1.48, 1.38, 1.27 );   // brown soil under dry grass, as on the aerial photo, not beach sand
               // dry scrub over the dust in large ragged patches: dull olive and straw, darker, mottled by the picture itself (no blades drawn: from a car it is a colour)
-              float eS = smoothstep( 0.50, 0.62, eG * 0.75 + tvn( yP / 6.0 + 9.2 ) * 0.25 + ( dot( e1, vec3( 0.3333 ) ) - 0.5 ) * 0.5 );
+              float eS = smoothstep( 0.38, 0.56, eG * 0.75 + tvn( yP / 6.0 + 9.2 ) * 0.25 + ( dot( e1, vec3( 0.3333 ) ) - 0.5 ) * 0.5 );
               eC = mix( eC, eC * mix( vec3( 0.62, 0.64, 0.42 ), vec3( 0.50, 0.60, 0.36 ), tvn( yP / 21.0 + 4.4 ) ), eS * 0.85 );
               yC = mix( eC, yC, smoothstep( 0.60, 0.68, eA ) );
             }` : ''}
             // the forecourt of a row of buildings (vYard over 1, src/city/terrain-task.js) is worn tarmac in every street photo of the outskirts (Brancaccio, Borgo Nuovo, Sperone), never bare earth
-            yC = mix( yC, y1 * mix( vec3( 1.0 ), y2 * 1.25, 0.6 ) * vec3( 1.2, 1.31, 1.52 ), clamp( vYard - 1.0, 0.0, 1.0 ) );
+            // (its own grey, whatever the soil round it: only the lightness of the yard picture is kept; the edge is drawn in half the width of a terrain cell and frayed by the picture, not faded over 5 m)
+            float yL = dot( y1, vec3( 0.3333 ) ) * mix( 1.0, dot( y2, vec3( 0.3333 ) ) * 1.25, 0.6 );
+            yC = mix( yC, vec3( 1.06, 1.09, 1.14 ) * yL * 1.28, smoothstep( 0.3, 0.62, vYard - 1.0 + ( yL - 0.3 ) * 0.5 ) );
             sampledDiffuseColor = mix( sampledDiffuseColor, vec4( yC, 1.0 ), min( vYard, 1.0 ) * ( 1.0 - side ) );
           }
           { // round the stadium the ground is its apron: grey asphalt and parking all round the bowl, as in every aerial photo, not the dark soil of the orthophoto tint
@@ -250,7 +253,7 @@ function terrainMaterial() {
       .replace('#include <color_fragment>', '#include <color_fragment>' + ROCK_GLSL.replaceAll('HPOS', 'vTpPos').replaceAll('HDT', 'dtL').replaceAll('HNY', 'abs( normalize( vTpNrm ).y )').replaceAll('HROAD', 'vRoad') + HAZE_GLSL.replaceAll('HZPOS', 'vTpPos'))   // after the vertex colours, so the haze is not tinted by them
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ${TERRAIN_FILL.toFixed(2)} * ( 1.0 - smoothstep( 0.25, 0.85, abs( normalize( vTpNrm ).y ) ) );`);   // t6: the same sky fill as the far terrain, so a shaded cliff is not a black wedge
   };
-  m.customProgramCacheKey = () => 'terrain-triplanar-fill-haze-nf-tile-pave-yard-hz-rk-road' + (DETAIL_ON ? '-earth' : '') + '-apron3-fc';
+  m.customProgramCacheKey = () => 'terrain-triplanar-fill-haze-nf-tile-pave-yard-hz-rk-road' + (DETAIL_ON ? '-earth' : '') + '-apron4-fc';
   return m;
 }
 
@@ -743,7 +746,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const fld = yield* fieldsPayload(t, nbData);
       let res = null;
       const latSent = TERRCHECK ? lat.slice() : lat;
-      yield workPool.run('terrain', { n, clip, densityOnly: !TERRCHECK, pack: !TERRCHECK && !Q.has('terrainfloat'), parts: !TERRCHECK && hooks.occ?.terrainParts, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: localPaving.map(pavezFlat), gt: (t.gt && t.gt.t) || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, TERRCHECK ? [] : [lat.buffer]).then(r => { res = r; }, () => {});   // (a task that failed leaves res empty: the terrain is then made here, below) waited on as a promise: the scheduler goes on to the other tiles meanwhile (see paintAtlasInPool, src/buildings/buildings.js)
+      yield workPool.run('terrain', { n, clip, densityOnly: !TERRCHECK, pack: !TERRCHECK && !Q.has('terrainfloat'), parts: !TERRCHECK && hooks.occ?.terrainParts, step, x0, z0, urban, uvs: UVS, lat: latSent, lowY, fld, tint: t.tint ? tintFlat(t) : null, pavez: localPaving.map(pavezFlat), gt: (t.gt && t.gt.t) || null, yg: t.yards || null, gtSt: GT_STEP.t, gr: GR, hist: [HIST_R0, HIST_R1], pal: PAL }, TERRCHECK ? [] : [lat.buffer]).then(r => { res = r; }, () => {});   // (a task that failed leaves res empty: the terrain is then made here, below) waited on as a promise: the scheduler goes on to the other tiles meanwhile (see paintAtlasInPool, src/buildings/buildings.js)
       if (!res && !lat.length) { lat = new Float64Array(NL * NL); yield* fillLat(); }   // the task failed with the lattice already handed over to it (its buffer went with the message and is empty here): made again for the loop below, which read heights that were not numbers
       pooledRes = res; pooled = !!res;
       if (res) { pvf = t.pvf = res.pvf; rdf = res.rdf; }
@@ -789,24 +792,28 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           coverK = a.cover;
           break;
         }
-        let zoned = false;
+        let zoned = false, garden = 0;
         for (const pz of localPaving) if (x > pz.x0 - step && x < pz.x1 + step && z > pz.z0 - step && z < pz.z1 + step && inPoly(pz.pts, x, z)) { zoned = true; break; }
         if (zoned) { pav[j * n + i] = 1; _c.lerp(C.pave, 0.9); }
         else if (pvf && !covered && y > 1.6 && !(x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1)) {   // built-up ground with no paving polygon and no land cover over it
           const dw = paveAt(pvf, pvf.dist, x, z), dp = paveAt(pvf, pvf.dr, x, z);
           const w = (1 - smooth(28, 70, dw)) * smooth(0.06, 0.16, paveAt(pvf, pvf.dens, x, z)) * (1 - smooth(0.16, 0.34, slope)), h = histW(x, z);
+          const flat = 1 - smooth(0.16, 0.34, slope), yd = t.yards ? yardAt(t.yards, x0, z0, x, z) : null;
+          if (yd) { garden = gardenShare(yd) * flat; _c.lerp(C.garden, garden * 0.9); }
           // the first 3 m of ground beside the edge of a pavement or square polygon with a wall near (the apron of a row of shops or garages) is part of that pavement wherever it is; open ground further out is not
           const sl = Math.max(h, (1 - smooth(2.5, 4.5, dp)) * (1 - smooth(5, 8, dw)));
-          if (w * sl > 0.004) { pav[j * n + i] = w * sl; _c.lerp(C.pave, w * sl * 0.9); }   // old town, or a strip: stone slabs
+          const ws = w * sl * (1 - garden);
+          if (ws > 0.004) { pav[j * n + i] = ws; _c.lerp(C.pave, ws * 0.9); }   // old town, or a strip: stone slabs
           // (the big vacant lots of the built-up outskirts, the ZEN's and Brancaccio's, lie 100 m and more from any wall, past the reach of the rule above: in a built-up tile
         // open ground within 110 to 200 m of a wall is such a lot too, pale dust in every photo, and not the dark soil of the country)
         const wy = Math.max(w * (1 - sl), (1 - h) * smooth(0.08, 0.25, urban) * (1 - smooth(110, 200, dw)) * (1 - smooth(0.16, 0.34, slope)) * (1 - sl));
-        if (wy > 0.004) { yar[j * n + i] = wy * (1 + (1 - h) * (1 - smooth(9, 16, dw))); _c.lerp(C.yard, Math.min(1, wy * 1.15)); }   // (over 1: the forecourt of a row of buildings, hard ground and not earth: the shader reads the excess)   // elsewhere: a yard (see histW)
+        const yw = yd ? yardWeight(wy, yd, flat * (1 - sl)) : wy * (1 + (1 - h) * (1 - smooth(9, 16, dw)));
+        if (yw > 0.004) { yar[j * n + i] = yw; _c.lerp(C.yard, Math.min(1, yw * 1.15)); }   // (over 1: the forecourt of a row of buildings, hard ground and not earth: the shader reads the excess)   // elsewhere: a yard (see histW)
         }
         if (gtT) { const m = gtT(x, z); _c.r *= m.r; _c.g *= m.g; _c.b *= m.b; }
         if (y > 1.6 && coverK !== 'sand' && coverK !== 'pitch' && pav[j * n + i] < 0.3) {
           if (rdf) _c.lerp(C.shoulder, (1 - smooth(4.5, 10, roadAt(rdf, x, z))) * (1 - smooth(0.1, 0.35, slope)) * 0.55);   // worn hard shoulder beside the asphalt, on flat ground only
-          outskirtsGrade(_c, (1 - histW(x, z)) * (x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1 ? 0 : 1 - 0.5 * Math.min(1, urban / 0.8)) * (1 - Math.min(1, yar[j * n + i])));   // half as much in the built-up tiles (their yards and open lots were the same pale tan), none in the villa quarters of Mondello
+          outskirtsGrade(_c, (1 - histW(x, z)) * (x > GR.x0 && x < GR.x1 && z > GR.z0 && z < GR.z1 ? 0 : 1 - 0.5 * Math.min(1, urban / 0.8)) * (1 - Math.min(1, yar[j * n + i])) * (1 - garden));   // half as much in the built-up tiles (their yards and open lots were the same pale tan), none in the villa quarters of Mondello
         }
         col[k] = _c.r; col[k + 1] = _c.g; col[k + 2] = _c.b;
         const q = (j * n + i) * 2; uv[q] = x * UVS; uv[q + 1] = z * UVS;
@@ -1618,6 +1625,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       for (let i = 0; i < m && hit < 2; i++) { const j = (i + 1) % m, l = Math.hypot(q[2 * j] - q[2 * i], q[2 * j + 1] - q[2 * i + 1]), n = Math.max(1, Math.ceil(l / 2)); for (let k = 0; k < n && hit < 2; k++) if (inOpenCut(q[2 * i] + (q[2 * j] - q[2 * i]) * k / n, q[2 * i + 1] + (q[2 * j + 1] - q[2 * i + 1]) * k / n)) hit++; }
       return hit < 2;
     });
+    t.yards = decodeYards(d.yg);   // the measured ground of the yards and lots (src/city/yard-ground.js)
     t.gt = d.gt ? { t: decodeTint(d.gt.t), a: decodeTint(d.gt.a) } : null;   // relative ground colours from the orthophotos (tools/colours.py)
     t.urban = Math.min(1, (d.buildings.length) / 160) * 0.8;
     t.tint = (d.areas || []).filter(a => COVER[a.k]).sort((a, b) => COVER[a.k][2] - COVER[b.k][2]).map(a => {
