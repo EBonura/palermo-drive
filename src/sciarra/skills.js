@@ -10,7 +10,7 @@ const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catc
 
 export const MAX_LEVEL = 10;
 // the price of the next level, by the level you are at (1 -> 2 costs PRICE[1]); every step costs more (EUR 15/min of play, the mission-pay rule)
-export const PRICE = [0, 20, 30, 45, 65, 90, 120, 155, 195, 240];
+export const PRICE = [0, 10, 15, 20, 30, 40, 50, 60, 75, 90];
 // [id, it name, en name, it line, en line, it "with this", en "with this"]
 export const STATS = [
   { id: 'forza', it: 'Forza', en: 'Strength', line_it: 'Quantu fannu mali i tò mossi.', line_en: 'How much your moves hurt.', unit_it: '% cchiù dannu', unit_en: '% more damage' },

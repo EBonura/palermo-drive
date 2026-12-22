@@ -25,7 +25,7 @@ import { releaseCanvas } from '../render/texture-engine.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paintMrPrince } from './mr-prince.js';
-import { PAY_X } from '../progress/economy.js';
+import { ridePay } from '../progress/economy.js';
 import { JOBS, KIND_COLOR } from '../events/event-calls.js';
 import { getRadio } from '../audio/radio.js';
 import { esc } from '../core/esc.js';
@@ -233,7 +233,7 @@ export default function setup(X) {
     }
     return false;
   }
-  const pay = len => Math.round((4 + len / 110) * PAY_X * 2) / 2;   // the taxi fare of that length (src/events/event-fares.js basePay), as the delivery's
+  const pay = len => ridePay(len);   // the taxi fare of that length (src/events/event-fares.js basePay), as the delivery's
 
   // ---- the call: at night, once a night, near enough to the club
   let used = false, wasNight = X.isNight();

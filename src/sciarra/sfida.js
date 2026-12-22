@@ -42,6 +42,7 @@ const CHEERS = [['Dàcci!', 'Go on!'], ['Uuuh!', 'Ooh!'], ['Forza!', 'Come on!']
 const DEBUG = location.search.includes('debug');
 const CHOOSE_S = 8;         // seconds to pick a move once your bar is full (the owner, 11 Dec 2026: "a timer for choosing a move (even in single player)"); when it runs out the turn is lost: the bar starts again from empty
 const PVP_TOP_DMG = EFFECT.forza[MAX_LEVEL - 1], PVP_PAC_MAX = PLAYER.pac + EFFECT.pacienza[MAX_LEVEL - 1] + BLESS_PAC, PVP_HEAL_MAX = Math.max(...Object.values(MOVES).map(m => m.heal || 0)), PVP_SLACK_S = 2.5, PVP_TOP_FILL = 1 + EFFECT.ciatu[MAX_LEVEL - 1], PVP_OUCH_S = 15;   // the limits on what another player's game may send (pvpIn)
+const CIVIC_TIER = 2;        // whoever is slapped for a civic offence (src/jobs/job-civic.js) is a passer-by, not the quarter's toughest: this danger level at most, wherever it happens
 const FLEE_SHARE = 0.25;   // running off from a Sciarra in the street costs this much of what losing it would (src/player/vehicle-events.js 'pd-fermo-lost'), nothing in a quiet quarter
 const TICKS = 15;          // a Pacienza bar is drawn in ticks, like the Garage's stat bars
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -2268,7 +2269,7 @@ export function createSfida({ stolenId, pullOver, driverClear, scene, camera, ca
     const ring = findRing(car.x, car.z); if (!ring) return;
     d.ok = true; pending = true;
     shout(d.x, floorY(d.x, d.z) + 1.9, d.z, T('Ah sì? E sciarra sia!', 'Oh yeah? A fight it is!'));
-    setTimeout(() => { pending = false; if (S || game.state !== 'play') { dispatchEvent(new CustomEvent('pd-sfida-end', { detail: { won: false, failed: true } })); return; } transition(() => { if (!begin('picciottu', { x: ring.x, z: ring.z, a: ring.a, variants: d.variants, street: true })) dispatchEvent(new CustomEvent('pd-sfida-end', { detail: { won: false, failed: true } })); }); }, 350);
+    setTimeout(() => { pending = false; if (S || game.state !== 'play') { dispatchEvent(new CustomEvent('pd-sfida-end', { detail: { won: false, failed: true } })); return; } transition(() => { if (!begin('picciottu', { x: ring.x, z: ring.z, a: ring.a, variants: d.variants, street: true, opponent: Math.min(CIVIC_TIER, rollOpponent(dangerAt(ring.x, ring.z))) })) dispatchEvent(new CustomEvent('pd-sfida-end', { detail: { won: false, failed: true } })); }); }, 350);
   });
   addEventListener('pd-grudge', e => {
     const d = e.detail;

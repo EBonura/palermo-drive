@@ -14,7 +14,7 @@ import { setCrest } from '../walls/clearance.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tourAtlas } from './tour-atlas.js';
-import { PAY_X } from '../progress/economy.js';
+import { ridePay } from '../progress/economy.js';
 import { ICON_COLOR } from '../ui/map-icons.js';
 import { TOUR } from '../../assets/missions/lines.js';
 import { esc } from '../core/esc.js';
@@ -180,7 +180,7 @@ export default function setup(X) {
   let R = null, stopT = 0, clk = 0, dbgT = 0, dbgDone = false, dbgGo = 0;
   const hudO = { label: '', title: '', sub: '', time: '', low: false, frac: null, target: null, ledger: null };
   const target = { x: 0, z: 0 };
-  const quote = len => Math.round((4 + len / 110) * PAY_X * 2) / 2;
+  const quote = len => ridePay(len);
   function goTo(i) {   // the stop `i` is next: its ring, its pin, the way
     const s = P[ORDER[i]]; R.i = i; R.hold = 0; R.said = false;
     beacon.set(s.sx, s.sz); beacon.show(true);

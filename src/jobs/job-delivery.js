@@ -3,7 +3,7 @@
 // the customer a place across town: the Palazzo di Giustizia, or one of the TAXI_DESTS. The signature run is the pani ca meusa to the tribunale.
 //   call: answer it (Q, a tap, X on a pad), the route leads to the shop. Stop next to the owner: the parcel goes on the lapa (a Tekkamancia box with the place's own food on it,
 //   one small merged mesh, built when the job starts and thrown away when it ends), the clock starts, the guide leads to the customer, the ring is the destination: stop in it.
-//   pay: a taxi ride of the same length, plus a bonus for the time left (src/events/event-fares.js basePay and speedTip, without the small tips): base = (4 + len / 110) * PAY_X, to the half
+//   pay: a taxi ride of the same length, plus a bonus for the time left (src/events/event-fares.js basePay and speedTip, without the small tips): base = ridePay (src/progress/economy.js), to the half
 //   euro; bonus = base * 0.9 * (time left / time given). The card shows the base. Late is a clean failure: the food is cold, no pay.
 //   len is not baked for these rides (the baked routes are the fares'), so it is the straight line times ROAD_K, the same number gives the pay and the time (len / 8.4 + 25 seconds).
 // DELIVERY_SHOPS: the FOOD_PLACES that are delivery pickups. HUNT_PLACES (src/events/event-places.js): the ones that keep the lost food hunt (src/events/event-food.js); Rocky and Nino are both. The hunt used to be at 41
@@ -11,7 +11,7 @@
 // Words are [italian, english] pairs; the first is Palermitan in the owner's spelling, drafted from his rulings and passed by him on 22 Nov 2026 (the document "new mission lines to rewrite").
 import * as THREE from 'three';
 import { parcelGeo } from './parcel-model.js';
-import { PAY_X } from '../progress/economy.js';
+import { ridePay } from '../progress/economy.js';
 import { JOBS, KIND_COLOR } from '../events/event-calls.js';
 import { FOOD_PLACES, TAXI_DESTS, ITEMS, DELIVERY_SHOPS } from '../events/event-places.js';
 import { SNAP } from '../events/event-routes.js';
@@ -80,7 +80,7 @@ export default function setup(X) {
     if (dt >= MIN_D && dt <= MAX_D) c.push(t);
     return c.length ? pick(c) : null;
   }
-  const pay = len => Math.round((4 + len / 110) * PAY_X * 2) / 2;   // the taxi fare of that length (src/events/event-fares.js basePay)
+  const pay = len => ridePay(len);   // the taxi fare of that length (src/events/event-fares.js basePay)
 
   // ---- the call
   let run = null;   // the running job
