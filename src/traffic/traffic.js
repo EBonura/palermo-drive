@@ -4,7 +4,6 @@ import { CAR_LAUNCH, liftCar, throwCar, spinCar } from '../core/impact.js';
 import { pursuitFeed } from '../online/pursuit.js';
 import { bindWheelPool, wheelMaterials, wheelbase, steeringAngle } from '../vehicles/wheel-motion.js';
 import { bindCoachPool, coachMaterials } from '../vehicles/horse-motion.js';
-import { streetFinish } from '../vehicles/street-finish.js';
 // Traffic: vehicles driving the OSM road graph. Owned by the traffic work.
 // createTraffic(env) with env = { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D }.
 // Returns { update(dt, camera), collidePlayer(car), agents(), setVolume(v) }.
@@ -17,14 +16,14 @@ import { streetFinish } from '../vehicles/street-finish.js';
 // view around the camera, despawned out of view, and drawn with one InstancedMesh per model. A knot that nobody can untie (each waits for the next, round in a
 // ring) is broken by unjam(); a vehicle that has stood in one place too long is taken away once nobody sees it (cull). tools/perf/gridlock.mjs counts gridlocks.
 // A vehicle stopped behind something that is not going to move (the lapa standing still, a double-parked car, a bus at its stop) goes round it when there is room (planOt).
-import { drawnOnly, refillLevels, distanceMesh, vehicleTier, vehicleSpan, budgets } from '../vehicles/detail.js';
+import { drawnOnly, refillLevels, vehicleTier, vehicleSpan, budgets } from '../vehicles/detail.js';
 import * as THREE from 'three';
 import { activePools } from './active-pools.js';
 import { headingCache } from './heading-cache.js';
 import { junctionGap, yieldAtTie, busPassWindow, crossingGap, crossingBrake, debrisBrake } from './priority.js';
 import { driverGrid, GRID_MIN } from './driver-grid.js';
 import { shadowReach, trafficView } from './shadow-view.js';
-import { hooks, proj, freeCanvas, weldModel, unweld } from '../core/core.js';
+import { hooks, proj, freeCanvas, unweld } from '../core/core.js';
 import { topY } from '../roads/bridges.js';   // the highest deck at a point: traffic on a bridge road drives on it
 import { parkingQuery } from './parking-query.js';
 import { parkingAvoidance } from './parking-avoidance.js';
@@ -34,15 +33,15 @@ import { footBlocksVehicleStep, FOOT_RADIUS } from '../player/foot-collisions.js
 import { resolveParkedContact } from '../player/vehicle-contact.js';
 import { createGraph, CLASS } from './traffic-graph.js';
 import { signalSites, light as signalLight, clock as signalClock, STOP_BACK } from './signals.js';   // the signals: which approach each one governs, and its light on the shared wall clock
-import { buildModels, scooterLevel, withCabins, makeMaterial, busSignGeometry } from '../../assets/traffic/models.js';
-import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from '../vehicles/parametric-vehicles.js';
-import { buildTwoWheelTrafficGeometry } from '../vehicles/traffic-geometry.js';
+import { buildModelSet } from './model-set.js';
+import { makeMaterial, busSignGeometry } from '../../assets/traffic/models.js';
+import { VEHICLE_FAMILIES } from '../vehicles/parametric-vehicles.js';
 import { TWO_WHEEL_MODELS } from '../vehicles/two-wheel-builder.js';
 import { OCCUPANTS } from '../vehicles/surface.js';
 import { seatPeople } from '../vehicles/cabin-people.js';   // Marco's car families: traffic draws only their outside (shell)
 import { busDisplay } from './bus-display.js';
 import { BUS_ROUTES, BUS_STOPS } from '../../assets/traffic/bus-routes.js';
-import { buildPoliceModels, makePoliceDecal } from '../../assets/traffic/police-models.js';
+import { makePoliceDecal } from '../../assets/traffic/police-models.js';
 import { makeCarrettoDecal } from '../../assets/traffic/carretto-art.js';   // the painted boards of the Sicilian cart
 import { createPolice, createBeacons } from '../police/police.js';   // wanted system, police chase, siren, HUD
 import { observedSpeed, updateLanePace, playerClearance, stoppedDriver, yieldContact } from './driver-response.js';
@@ -295,16 +294,8 @@ export function createTraffic(env) {
   }
 
   // ---------- instanced meshes ----------
-  // the moving cars of the traffic's own (panda, punto, smart, taxi, van and the patrol cars) are built with their cabin, as the families are (src/vehicles/cabin.js)
-  const MODELS = withCabins(buildModels), MAT = makeMaterial();
-Object.assign(MODELS, withCabins(buildPoliceModels));
-  for (const { id } of FAMILIES) MODELS[id] = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true });
-  for (const { id } of TWO_WHEEL) MODELS[id] = buildTwoWheelTrafficGeometry(id);
-  // Keep the inexpensive original for distant batches. Share the same
-  // foreground exterior between the street, a theft and a remote driver.
-  const roadBase = { ...MODELS };
-  const finish = (id, geo) => distanceMesh(streetFinish(id, geo, VEHICLE_FAMILIES[id]), budgets[0]);
-  for (const id of Object.keys(MODELS)) MODELS[id] = finish(id, roadBase[id]);
+  const SET = env.models || buildModelSet(), MAT = makeMaterial(), MODELS = {};   // built ahead by a worker (src/traffic/model-set.js) or here
+  for (const name in SET) MODELS[name] = SET[name].model || { userData: SET[name].userData };
   // The driving camera also keeps cars whose shadows might cross its view.
   // Test each model against the actual light (including the fading shadow
   // map) or mirror camera, using the current poses without reordering slots.
@@ -322,11 +313,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   const coaches=coachMaterials(MAT), wheels=wheelMaterials(MAT);
   const CAP = MAXV + 16, MESH = {}, tiers = {}, pools = activePools();
   for (const name of Object.keys(MODELS)) {
-    // The street draws an indexed copy. The weld replaces every attribute, so
-    // only normals need a private copy up front.
-    const source = MODELS[name], draw = new THREE.BufferGeometry();
-    for (const [key, attr] of Object.entries(source.attributes)) draw.setAttribute(key, key === 'normal' ? attr.clone() : attr);
-    const m = new THREE.InstancedMesh(source.index ? source : weldModel(draw), MAT, CAP);
+    const shapes = SET[name].levels, source = shapes[0];
+    const m = new THREE.InstancedMesh(source, MAT, CAP);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
     m.instanceColor.setUsage(THREE.DynamicDrawUsage);
@@ -340,10 +328,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     // Reuse a batch wherever two budgets choose the same geometry. Signs,
     // occupants and decals share the first batch's instance slots.
     for (let i = 1; i < budgets.length; i++) {
-      // Preserve the finished silhouette and surface attributes through
-      // the three closest levels before falling back to a distant shell.
-      const low = i>=3 && (name==='vespa' || name==='vespaB') ? weldModel(scooterLevel(i))
-        : distanceMesh(i >= 3 && MODELS[name] !== roadBase[name] ? roadBase[name] : m.geometry, budgets[i]);
+      const low = shapes[i];
       const same = levels.find(obj => obj.geometry === low);
       if (same) { levels.push(same); continue; }
       const far = new THREE.InstancedMesh(low,MAT,CAP);
@@ -365,17 +350,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       for(const pool of new Set(levels)) bindWheelPool(pool,wheels,span);
     }
   }
-  // A theft and another player's vehicle want the model as a plain triangle list. Every list was kept for it, with the one the distant levels came from: some 20 MB of numbers nobody read.
-  // They go here, and the list is made again from the street's copy the first time somebody takes that model.
-  const lists = new Map(), listed = new Set();
-  for (const name of Object.keys(MODELS)) {
-    if (!MODELS[name].index && MESH[name].geometry.index) { listed.add(name); MODELS[name] = { userData: MODELS[name].userData }; }
-    delete roadBase[name];
-  }
+  // A theft and another player's vehicle want the model as a plain triangle list. The set has none (some 20 MB of numbers that nobody read): the list is made from
+  // the street's copy the first time somebody takes that model.
   function exterior(model) {
-    if (!listed.has(model)) return MODELS[model];
-    let g = lists.get(model);
-    if (!g) { lists.set(model, g = unweld(MESH[model].geometry)); g.userData = MODELS[model].userData; }
+    let g = MODELS[model];
+    if (!g.attributes) { g = unweld(SET[model].levels[0]); g.userData = MODELS[model].userData; MODELS[model] = g; }
     return g;
   }
   document.getElementById('view')?.addEventListener('webglcontextrestored', refillLevels);

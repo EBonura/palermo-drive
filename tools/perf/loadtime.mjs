@@ -222,6 +222,11 @@ const results = [];
 for (const cpu of CPUS) {
   process.stderr.write(`cpu ${cpu}x ...\n`);
   const R = await run(cpu), P = R.P, M = milestones(P);
+  if (PROF && process.argv.includes('--keep')) {   // the samples themselves, each function with its module, for a closer look (tools/perf/loadprof.py)
+    const nodes = R.profile.nodes.map(n => { const c = n.callFrame, own = c.url && c.url.includes(appFile); return [n.id, c.functionName || '(anon)', own ? moduleAt(c.lineNumber) : (c.url || '').replace(/^https?:\/\/[^/]+\//, ''), n.children || []]; });
+    fs.mkdirSync(OUT, { recursive: true });
+    fs.writeFileSync(path.join(OUT, LABEL + '-samples.json'), JSON.stringify({ nodes, samples: R.profile.samples, deltas: R.profile.timeDeltas, wall: R.pageNow - (R.profile.endTime - R.profile.startTime) / 1000, work: P.work, tl: P.tl, series: P.series, milestones: M }));
+  }
   const out = { cpu, label: LABEL, exp: EXP, root: ROOT, prof: PROF, trace: TRACE, net: NET, wallSeconds: R.wall, milestones: M, errs: R.errs.slice(0, 5), pageErrs: P.errs };
   const upOut = M.loadingScreenOut ?? Infinity; M.settled = Math.max(M.worldQueueEmpty || 0, M.leanIdle || 0, M.frameCostSteady || 0);
   // the wire, before the loading screen lifted and after
