@@ -56,7 +56,7 @@ import { dropCells } from './cell-ranges.js';
 import { FREEZE, prepareBuildingFade } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
 import { treeDetail, canopyFade } from './tree-detail.js';
 import { onPellegrino } from '../landmarks/lmc-out-pins-centro.js';
-import { treeCleared, TREE_CLEAR, weedCleared, WEED_CLEAR, inAny, benchModelled } from './tree-clear.js';
+import { shoreScrub, treeCleared, TREE_CLEAR, weedCleared, WEED_CLEAR, inAny, benchModelled } from './tree-clear.js';
 import { FIB as PALETTI } from './foro-paletti.js';   // the painted bollards of the Foro Italico cycle path
 import { propBlocked } from '../roads/bridges.js';   // cuttings, embankments and decks: nothing of the street stands in them
 import { airClear } from './air-clear.js';   // (the Boccadifalco runway, taxiways and apron: no lot scrub or weeds on them)
@@ -2742,7 +2742,7 @@ function* generate(S, BUD) {
   // sprite index rather than a rotation, since these face the camera.
   const plantColour=new THREE.Color();
   const spr = (kind,x,z,k,t1,t2,t3,tan) => {
-    if (shore(x,z) || weedCleared(x,z) || (entrance && civicApron(x,z)) || (nearFelice && feliceApron(x,z))) return;
+    if ((shore(x,z) && !(groundY(x,z)>.25 && shoreScrub(x,z))) || weedCleared(x,z) || (entrance && civicApron(x,z)) || (nearFelice && feliceApron(x,z))) return;
     // Scatter can drift across a kerb from the source plot. Keep planted
     // verges, but leave driveways and paved shop thresholds clear.
     if (asphalt(x,z) || paving(x,z)) return;
