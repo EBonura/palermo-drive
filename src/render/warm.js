@@ -36,13 +36,24 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
   }
   function compile(o) { stats.busy++; try { renderer.compile(o, camera, scene); } finally { stats.busy--; } }
   function depthKey(o, m) {
-    if (m.displacementMap || m.alphaMap || m.alphaToCoverage || (m.clippingPlanes && m.clippingPlanes.length) || o.customDepthMaterial || o.isSkinnedMesh || o.isBatchedMesh || o.isPoints || o.isLine || o.isSprite) return -1;
+    if (m.displacementMap || m.alphaMap || m.alphaToCoverage || (m.clippingPlanes && m.clippingPlanes.length) || o.isBatchedMesh || o.isPoints || o.isLine || o.isSprite) return -1;
     const side = m.shadowSide !== null && m.shadowSide !== undefined ? m.shadowSide : SHADOW_SIDE[m.side];
-    return side | (m.map ? 4 : 0) | (m.map && m.alphaTest > 0 ? 8 : 0) | (o.isInstancedMesh ? 16 : 0) | (o.instanceColor ? 32 : 0);
+    return side | (m.map ? 4 : 0) | (m.map && m.alphaTest > 0 ? 8 : 0) | (o.isInstancedMesh ? 16 : 0) | (o.instanceColor ? 32 : 0) | (o.isSkinnedMesh ? 64 : 0);
   }
   function depth(o, m) {
     if (!renderer.shadowMap.enabled || !o.castShadow || !m.visible) return;
-    const k = depthKey(o, m); if (k < 0 || depthMats.has(k)) return;
+    const k = depthKey(o, m); if (k < 0) return;
+    // A caster with a shadow material of its own (turning wheels, a horse's legs, instanced ones): that material, set up as three's shadow pass will set it.
+    const own = o.customDepthMaterial;
+    if (own) {
+      let set = seen.get(own); if (!set) seen.set(own, set = new Set());
+      if (set.has(k)) return; set.add(k);
+      own.side = k & 3; own.map = m.map; own.alphaMap = m.alphaMap; own.alphaTest = m.alphaTest;
+      const mat = o.material; o.material = own;
+      try { inShadowPass(() => compile(o)); stats.depth++; } catch (e) { /* the first draw will do it */ } finally { o.material = mat; }
+      return;
+    }
+    if (depthMats.has(k)) return;
     const d = new THREE.MeshDepthMaterial(); depthMats.set(k, d);
     d.side = k & 3; d.map = m.map; d.alphaTest = m.alphaTest;
     const mat = o.material; o.material = d;

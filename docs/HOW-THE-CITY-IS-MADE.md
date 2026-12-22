@@ -27,7 +27,7 @@ Licences below are the ones the repo states ([README](../README.md), [assets/CRE
 | Regione Siciliana, Carta Tecnica Regionale 1:10,000 | footprints for the towns outside the Comune, walls, trees, see [sources/ctr-sicilia.md](sources/ctr-sicilia.md) | CC BY 4.0 |
 | Lidar DTM/DSM, Geoportale Nazionale | roof heights and ground | CC BY 4.0 |
 | TINITALY 1.1 DEM (INGV) | the hills | CC BY 4.0 |
-| Regione Siciliana orthophotos 2012-13 | roof and ground colours only, no imagery stored, see [sources/sitr-orthophoto-colours.md](sources/sitr-orthophoto-colours.md) | CC BY 4.0 |
+| Regione Siciliana orthophotos 2012-13 | roof and ground colours, what the yards are made of and some street kerbs, no imagery stored, see [sources/sitr-orthophoto-colours.md](sources/sitr-orthophoto-colours.md) | CC BY 4.0 |
 
 ## 2. Projection and tile grid
 

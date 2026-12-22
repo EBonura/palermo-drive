@@ -91,10 +91,10 @@ function* build(C) {
   if (nv) {
     const zm = (nv.z0 + nv.z1) / 2;
     bx(k + 'N', F, -nv.w / 2, nv.w / 2, EAVE, nv.top, nv.z1, nv.z0, { uvo: [0, -(y0 + EAVE) / naveH] });
-    gable('tile', k + 'N', at(0, 0, zm), nv.w, nv.z0 - nv.z1, nv.top, nv.rise, { ov: 0.35, c: '#b8744f', wc: C.wall });
+    gable('tile', k + 'N', at(0, 0, zm), nv.w, nv.z0 - nv.z1, nv.top, nv.rise, { ov: 0.35, c: '#e8d2c4', wc: C.wall });
   } else if (C.roof) {
     const rf = C.roof, zm = (rf.z0 + rf.z1) / 2;
-    gable('tile', k + 'B', at(0, 0, zm), rf.w, rf.z0 - rf.z1, EAVE, rf.rise, { ov: 0.35, c: '#b8744f', wc: C.wall });
+    gable('tile', k + 'B', at(0, 0, zm), rf.w, rf.z0 - rf.z1, EAVE, rf.rise, { ov: 0.35, c: '#dfc8ba', wc: C.wall });
   }
   yield* pauseModel();
   const s = new THREE.Shape(); C.shape(s);

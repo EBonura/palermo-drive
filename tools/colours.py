@@ -1,4 +1,4 @@
-"""Roof and ground colours derived from the Regione Siciliana orthophotos, for the world tiles (tools/tiles.py calls these in build()).
+"""Roof and ground colours, yards and some street kerbs derived from the Regione Siciliana orthophotos, for the world tiles (tools/tiles.py calls these in build()).
 
 Only colour values are used (data/roof_colours.json, data/ground_colours.json, tools/orthophoto_colours.py, docs/sources/sitr-orthophoto-colours.md);
 no imagery is stored anywhere.

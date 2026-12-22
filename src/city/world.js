@@ -805,7 +805,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           const flat = 1 - smooth(0.16, 0.34, slope), yd = t.yards ? yardAt(t.yards, x0, z0, x, z) : null;
           if (yd) { garden = gardenShare(yd) * flat; _c.lerp(C.garden, garden * 0.9); }
           // the first 3 m of ground beside the edge of a pavement or square polygon with a wall near (the apron of a row of shops or garages) is part of that pavement wherever it is; open ground further out is not
-          const sl = Math.max(h, (1 - smooth(2.5, 4.5, dp)) * (1 - smooth(5, 8, dw)));
+          // (old city: slabs in the courts; see src/city/terrain-task.js)
+          const sl = Math.max(yd ? h * (1 - smooth(12, 22, dw)) : h, (1 - smooth(2.5, 4.5, dp)) * (1 - smooth(5, 8, dw)));
           const ws = w * sl * (1 - garden);
           if (ws > 0.004) { pav[j * n + i] = ws; _c.lerp(C.pave, ws * 0.9); }   // old town, or a strip: stone slabs
           // (the big vacant lots of the built-up outskirts, the ZEN's and Brancaccio's, lie 100 m and more from any wall, past the reach of the rule above: in a built-up tile
@@ -1487,7 +1488,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     if (!count && !cemOn) return null;
     // The woods are drawn by the props job of the tile (src/props/props.js), with the species shapes and the three levels every other tree has: this only decides where they stand.
-    // t.woodTrees: nine numbers a tree: species (0 Aleppo pine, 1 stone pine, 2 holm oak, 3 holm oak b, 4 to 7 the palms, 8 and 9 the cypress slim and broad), x, y, z, yaw, scale, tint r, g, b
+    // t.woodTrees: nine numbers a tree: species (0 Aleppo pine, 1 stone pine, 2 holm oak, 3 holm oak b, 4 to 7 the palms, 8 and 9 the cypress slim and broad, 10 the ficus), x, y, z, yaw, scale, tint r, g, b
     const out = [];
     for (const bucket of [...stands, ...rows]) out.push(...bucket);
     if (cemOn) out.push(...cemCypresses(t.i * T, t.j * T, (t.i + 1) * T, (t.j + 1) * T, (x, z) => maskAt(x, z, 'hard') === true || onRd(x, z) || inBld(x, z) || treeClearedBase(x, z) || propBlocked(x, z, 1.6, true)));   // the cypress rows of the cemeteries (src/props/cemetery-props.js)

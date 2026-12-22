@@ -2,6 +2,7 @@
 // Same approach as src/landmarks/landmarks.js: geometry is collected into one bin per material, merged and returned as a Group.
 // Models share painted textures by key. Rebuild an evicted map with the
 // same painter in the usual streaming queue before revealing its tile.
+import { fitRing, insetRings, simplifyRing } from '../buildings/roofs.js';
 import { landmarkMapCache } from './map-cache.js';
 import * as THREE from 'three';
 import { noiseDots } from './texture-dots.js';
@@ -225,7 +226,7 @@ function mesh(name, k, geos, cell = '') {
   if (UNPAINTED.has(k)) {
     m.onBeforeRender = function () {
       UNPAINTED.get(k)?.();
-      delete this.onBeforeRender;
+      this.onBeforeRender = THREE.Object3D.prototype.onBeforeRender;   // (not deleted: a mesh that loses a field is slow to read from then on)
     };
   }
   m.castShadow = !DEFS[k].opts.noShadow; m.receiveShadow = true; m.name = name + ':' + k + cell;
@@ -243,6 +244,7 @@ const _c = new THREE.Color();
 // o: p [x,y,z], ry/rx/rz (YXZ), s [sx,sy,sz], M parent matrix, c tint, uv 'world' | 'keep' (uvk, uvo), noao
 export function part(key, g0, o = {}) {
   if (!DEFS[key]) throw new Error('no material ' + key);
+  if (key === 'tile' && typeof o.c === 'string' && parseInt(o.c.slice(3, 5), 16) < 0.72 * parseInt(o.c.slice(1, 3), 16)) o = { ...o, c: '#e4cabc' };   // the tiles are terracotta already: a terracotta tint on top of them came out scarlet
   const part = makePart(g0, o, DEFS[key].texM, BASEY, true);
   if (o.breakable || collecting) part.breakable = o.breakable || collecting;
   collectPart(key, part);
@@ -318,6 +320,42 @@ export function prism(key, pts, y0, y1, o = {}) {
   const g = new THREE.ExtrudeGeometry(s, { depth: y1 - y0, bevelEnabled: false });
   g.rotateX(-PI / 2); g.translate(0, y0, 0); // shape y = -z; extrusion +z becomes up
   part(key, g, { ...o, holes: undefined });
+}
+// A roof of coppi over any footprint, courtyards too (the ring roof of the old town's blocks, src/buildings/roofs.js): every wall has a slope that rises to a ridge line half the wing's depth in,
+// what is left between the ridge lines is closed at their height. y: the eave; o.pitch, o.max (the deepest slope), o.c tint, o.cap: material of the middle ('tile'), o.capC its tint. False when the outline cannot be inset.
+export function tiledRoof(pts, y, o = {}) {
+  const area = (p) => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0);
+  const rings = [pts, ...(o.holes || [])].map((p, i) => { const q = simplifyRing(p.map(v => [v[0], v[1]]), o.tol || 0.5); return (area(q) > 0) === (i === 0) ? q : q.reverse(); });
+  const fit = fitRing(rings, o.max || 9), k = o.pitch || 0.36; if (!fit) { console.warn('[landmark] tiled roof does not fit'); return false; }
+  const eave = o.eave ?? 0.4, out = insetRings(rings, -eave) || rings, ye = out === rings ? y : y - eave * k, H = (v) => y + v[2] * k;
+  const pos = [], uv = [], put = (p, u, v) => { pos.push(p[0], p[1], p[2]); uv.push(u / 2.4, v / 2.4); };
+  rings.forEach((P, r) => P.forEach((a, i) => {
+    const n = P.length, j = (i + 1) % n, b = P[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
+    const q = [[out[r][i], ye], [out[r][j], ye], [fit.inner[r][j], H(fit.inner[r][j])], [fit.inner[r][i], H(fit.inner[r][i])]].map(([p, h]) => [p[0], h, p[1], (p[0] - a[0]) * ux + (p[1] - a[1]) * uz, Math.abs((p[1] - a[1]) * ux - (p[0] - a[0]) * uz) * Math.hypot(1, k)]);
+    for (const t of [0, 2, 1, 0, 3, 2]) put(q[t], q[t][3], q[t][4]);
+  }));
+  const emit = (key, c) => { if (!pos.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); part(key, g, { c, uv: 'keep', noao: true }); pos.length = uv.length = 0; };
+  emit('tile', o.c || '#e4cabc');
+  const v2 = (r) => r.map(p => new THREE.Vector2(p[0], p[1])), all = fit.inner.flat();
+  for (const f of THREE.ShapeUtils.triangulateShape(v2(fit.inner[0]), fit.inner.slice(1).map(v2))) {
+    let [a, b, c] = f.map(i => all[i]); if ((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) < 0) [a, b] = [b, a];
+    for (const p of [a, b, c]) put([p[0], H(p), p[1]], p[0], p[1]);
+  }
+  emit(o.cap || 'tile', o.capC || o.c || '#e4cabc');
+  return true;
+}
+// Plain shuttered windows for the walls of a palace that no photograph shows but the aerial has windows on: one small panel each, spaced along every edge of a footprint that is long enough.
+// rows: [[y of the sill, height, width, 'arch'|undefined], ...] over y0; o.skip(i, a, b) leaves an edge plain, o.bay the spacing, o.c a tint
+export function sideWindows(pts, y0, rows, o = {}) {
+  defMat('sideWin', 128, 128, [1, 1], (g, w, h) => { for (const k of [0, 1]) { const x = k * 64; g.fillStyle = '#e6dac2'; g.fillRect(x, 0, 64, h); g.fillStyle = '#2b3230'; g.fillRect(x + 8, 9, 48, 113); g.fillStyle = k ? '#4a5a4c' : '#5c4636'; g.fillRect(x + 9, 10, 23, 111); g.fillRect(x + 33, 10, 22, 111);
+    g.fillStyle = 'rgba(0,0,0,0.28)'; for (let y = 14; y < 118; y += 5) { g.fillRect(x + 12, y, 17, 2); g.fillRect(x + 36, y, 16, 2); } g.fillStyle = 'rgba(60,46,30,0.45)'; g.fillRect(x, 122, 64, 6); } });
+  let area = 0; pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1]; });
+  const sg = area > 0 ? -1 : 1, bay = o.bay || 3.6;
+  pts.forEach((a, i) => {
+    const b = pts[(i + 1) % pts.length], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), n = Math.floor((l - 0.8) / bay); if (n < 1 || o.skip?.(i, a, b)) return;
+    const M = frame((a[0] + b[0]) / 2, y0, (a[1] + b[1]) / 2, -dz / l * sg, dx / l * sg);
+    for (let k = 0; k < n; k++) for (const [y, hh, ww] of rows) panel('sideWin', ww, hh, { M: mul(M, tr((k + 0.5) * l / n - l / 2, y, 0.05)), uvk: [0.5, 1], uvo: [o.green ? 0.5 : 0, 0], c: o.c, noao: true });
+  });
 }
 // pyramid roof on a w x d base (base-centred at p)
 export function pyramid(key, w, d, h, o = {}) {
@@ -689,6 +727,6 @@ export function palm(x, y, z, h = 9, o = {}) { PALMS.push(x, y, z, h, o.r || 0);
 // the culling, the shadow and the trunk to bump into of every other tree. h: its height in metres, r: the crown's radius (the slim shape under 2.95 m at 17 m of height, the broad one over), c: a THREE.Color tint
 let TREES = [];
 export function cypress(x, y, z, h = 17, r = 2.6, yaw = 0, c = null) { const k = h / 17; TREES.push(r / k < 2.95 ? 8 : 9, x, y, z, yaw, k, c ? c.r : 1, c ? c.g : 1, c ? c.b : 1); }
-// Any tree of the tile's own species in a landmark (species 0 Aleppo pine, 1 stone pine, 2 holm oak, 3 holm oak b; scale 1 is the tile's tree): same row format as cypress above
+// Any tree of the tile's own species in a landmark (species 0 Aleppo pine, 1 stone pine, 2 holm oak, 3 holm oak b, 10 ficus; scale 1 is the tile's tree): same row format as cypress above
 export function wood(sp, x, y, z, yaw = 0, k = 1, c = null) { TREES.push(sp, x, y, z, yaw, k, c ? c.r : 1, c ? c.g : 1, c ? c.b : 1); }
 export function ensureTrunk() { defMat('trunk', 32, 32, [1.2, 1.2], (g, w, h) => { g.fillStyle = '#7a6448'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(40,30,20,.5)'; for (let y = 0; y < h; y += 5) g.fillRect(0, y, w, 1.5); }); }

@@ -204,7 +204,7 @@ function buildPp() {
   const len = Math.min(S.fit(-PP_NW, PP_NW), 40), top = [];
   if (len > 8) {
     bx('bjPpWall', F, -PP_NW, PP_NW, PP_E, PP_NH, -len, -1.0, { uvo: [0, -y0 / PP_NH] });
-    gable('tile', 'bjPpWall', mul(F, tr(0, 0, -(len + 1) / 2)), PP_NW * 2, len - 1, y0 + PP_NH - y0, 2.8, { ov: 0.3, c: '#b8744f', wc: '#c99c58' });
+    gable('tile', 'bjPpWall', mul(F, tr(0, 0, -(len + 1) / 2)), PP_NW * 2, len - 1, y0 + PP_NH - y0, 2.8, { ov: 0.3, c: '#dfc8ba', wc: '#c99c58' });
     top.push([S.ring(-PP_NW, PP_NW, -len, -1.0), null, y0 + PP_NH + 2.8]);
   }
   const sh = new THREE.Shape(); sh.moveTo(-hw, 0); sh.lineTo(hw, 0); sh.lineTo(hw, PP_AE); sh.lineTo(PP_NW, PP_AI); sh.lineTo(PP_NW, PP_NH); sh.lineTo(0, PP_H); sh.lineTo(-PP_NW, PP_NH); sh.lineTo(-PP_NW, PP_AI); sh.lineTo(-hw, PP_AE); sh.lineTo(-hw, 0);
@@ -252,7 +252,7 @@ function buildCr() {
   const top = [], len = Math.min(S.fit(CR_TX, hw), 40), hn = (hw - CR_TX) / 2;
   if (len > 8) {
     bx('bjCrWall', F, CR_TX, hw, CR_E, CR_EV, -len, -1.0, { uvo: [0, -y0 / WH] });
-    gable('tile', 'bjCrWall', mul(F, tr(CR_GX, 0, -(len + 1) / 2)), hn * 2, len - 1, CR_EV, CR_AP - CR_EV, { ov: 0.3, c: '#b8744f', wc: '#d4b574' });
+    gable('tile', 'bjCrWall', mul(F, tr(CR_GX, 0, -(len + 1) / 2)), hn * 2, len - 1, CR_EV, CR_AP - CR_EV, { ov: 0.3, c: '#e6d0c0', wc: '#d4b574' });
     top.push([S.ring(CR_TX, hw, -len, -1.0), null, y0 + CR_AP]);
   }
   const sh = new THREE.Shape(); sh.moveTo(-hw, 0); sh.lineTo(hw, 0); sh.lineTo(hw, CR_EV); sh.lineTo(CR_GX, CR_AP); sh.lineTo(CR_TX, CR_EV); sh.lineTo(CR_TX, CR_H); sh.lineTo(-hw, CR_H); sh.lineTo(-hw, 0);

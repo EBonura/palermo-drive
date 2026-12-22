@@ -102,10 +102,16 @@ try {
   checkBudget(campuses.filter(r => !added.has(r.osm)), 228, { tris: 320000, bytes: 29500000, meshes: 2094 });
   checkBudget(campuses.filter(r => added.has(r.osm)), 46, { tris: 7600, bytes: 640000, meshes: 290 });
   const coast = rows.filter(r => r.rocks);
-  assert.equal(coast.length, 31);
-  // Includes the Barcarello walk and flush tree pits (400b1d10).
-  assert.equal(coast.reduce((sum, r) => sum + r.tris, 0), 435751);
-  const bytes = coast.reduce((sum, r) => sum + r.bytes, 0);
-  assert(bytes < 38000000);
+  // The shores of 22 Dec 2026 have limits of their own, so the older 31 keep theirs.
+  const newer = coast.filter(r => /^(Priola to Vergine Maria rock shore|Isola delle Femmine west shore) /.test(r.name)), older = coast.filter(r => !newer.includes(r));
+  const sum = (group, k) => group.reduce((n, r) => n + r[k], 0);
+  assert.equal(older.length, 31);
+  // Includes the Barcarello walk and flush tree pits (400b1d10), and its changes of 22 Dec.
+  assert.equal(sum(older, 'tris'), 435628);
+  assert(sum(older, 'bytes') < 38000000);
+  assert.equal(newer.length, 10);
+  assert.equal(sum(newer, 'tris'), 40317);
+  assert(sum(newer, 'bytes') < 3500000);
+  const bytes = sum(coast, 'bytes');
   console.log('Checked 274 campuses, four landmarks and', coast.length, 'shore meshes using', bytes, 'shore geometry bytes.');
 } finally { await browser.close(); }
