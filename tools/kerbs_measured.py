@@ -21,7 +21,7 @@ The table. Each entry is one stretch of street:
   "isl" [[x, z, ...], ...]                             on any entry or alone: islands and medians in the carriageway, raised pavement
   "bed" [[x, z, ...], ...]                             the same, planted: they go to the green layer with a kerb round them
   "asph" [[x, z, ...], ...]                            plain tarmac: a car park's mouth, the gap between two measured stretches
-Lawns, medians and land cover polygons of the map that lie in a measured carriageway are dropped: the photo shows tarmac there.
+Lawns, medians and land cover polygons of the map that lie in a measured carriageway or its pavement are dropped.
 The asphalt of the streets that meet a measured one is kept where it joins it, and the joins get round corners of FILLET m.
 A patched tile carries streets.km = 1 and is left alone on a second run.
 """
@@ -93,7 +93,7 @@ def patch(src, i, j, entries):
     ground = U([isl, bed])
     lot = D(U([Polygon(pts(q)).buffer(0) for e in entries for q in e.get("asph", [])]), walls)
     A_m, area = D(U([A_m, lot]), ground), U([area, lot])
-    G2, M2 = U([D(L["green"], A_m, isl), bed]), D(L["median"], A_m, ground)
+    G2, M2 = U([D(L["green"], area, A_m, isl), bed]), D(L["median"], A_m, ground)
     if I(U([area, sq, ground]), tile).area < 0.5:
         return None, None
     A = L["asphalt"]
@@ -144,7 +144,7 @@ def patch(src, i, j, entries):
             st[n] = cells
     st["curbs"] = curbs
     if t0.get("areas") and not A_m.is_empty:   # a lawn of the map that is mostly carriageway on the photo
-        t0["areas"] = [a for a in t0["areas"] if a["k"] != "green" or len(a["p"]) < 6 or I(Polygon(pts(a["p"])).buffer(0), A_m).area < 0.5 * Polygon(pts(a["p"])).area]
+        t0["areas"] = [a for a in t0["areas"] if a["k"] != "green" or len(a["p"]) < 6 or I(Polygon(pts(a["p"])).buffer(0), U([area, A_m])).area < 0.5 * Polygon(pts(a["p"])).area]
     st["km"] = 1
     return t0, {"area_m2": round(I(area, tile).area, 1), "asphalt_m2": round(I(A_m, tile).area, 1)}
 
