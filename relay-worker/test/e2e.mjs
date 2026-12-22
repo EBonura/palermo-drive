@@ -332,9 +332,11 @@ test('connection caps: 24 per address (429), an IPv6 /64 counts as one address, 
   held.forEach(s => s.destroy());
   await sleep(1000);
   // fill to 300 with one place per address: the 301st has nothing to take from anybody
+  // ten at a time: one that has not said HELLO is closed after 10 s, and a busy computer takes longer than that one by one
+  const fill = async (n, into) => { while (n < 300) { const rs = await Promise.all(Array.from({ length: Math.min(10, 300 - n) }, () => rawUpgrade({ origin: ORIGIN, ip: freshIp() }))); for (const r of rs) { eq(r.status, 101, `connection ${++n}`); into.push(r.socket); } } };
   const singles = [];
   let n = (await stats()).connections;
-  while (n < 300) { const r = await rawUpgrade({ origin: ORIGIN, ip: freshIp() }); eq(r.status, 101, `connection ${n + 1}`); singles.push(r.socket); n++; }
+  await fill(n, singles);
   eq((await rawUpgrade({ origin: ORIGIN, ip: freshIp() })).status, 503, 'the 301st');
   const full = await (await fetch(BASE + '/status', { headers: { Origin: ORIGIN } })).json();
   eq([full.ok, full.why, full.max], [false, 'full', 300], '/status says the relay is full (these sockets never said HELLO, so online counts none of them)');
@@ -345,7 +347,7 @@ test('connection caps: 24 per address (429), an IPv6 /64 counts as one address, 
   for (let i = 0; i < 24; i++) mine.push((await rawUpgrade({ origin: ORIGIN, ip: big })).socket);
   const rest = [];
   n = (await stats()).connections;
-  while (n < 300) { const r = await rawUpgrade({ origin: ORIGIN, ip: freshIp() }); eq(r.status, 101, `single ${n + 1}`); rest.push(r.socket); n++; }
+  await fill(n, rest);
   const late = await rawUpgrade({ origin: ORIGIN, ip: freshIp() });
   eq(late.status, 101, 'a newcomer is let in by making room'); rest.push(late.socket);
   await sleep(500);
