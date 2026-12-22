@@ -72,7 +72,7 @@
       if (only && !only(m)) continue;
       const ob = m.onBeforeCompile, ck = m.customProgramCacheKey, own = Object.prototype.hasOwnProperty;
       const hadOb = own.call(m, 'onBeforeCompile'), hadCk = own.call(m, 'customProgramCacheKey');
-      m.onBeforeCompile = function (sh, r) { ob.call(this, sh, r); fn(sh, m); };
+      m.onBeforeCompile = function (sh, r) { ob.call(this, sh, r); fn(sh, m); }; m.onBeforeCompile.dnwash = ob.dnwash;   // (the night wash is in there already: src/environment/daynight.js must not add it again)
       m.customProgramCacheKey = function () { return ck.call(this) + '|' + tag; };
       m.needsUpdate = true;
       undo.push(() => { if (hadOb) m.onBeforeCompile = ob; else delete m.onBeforeCompile; if (hadCk) m.customProgramCacheKey = ck; else delete m.customProgramCacheKey; m.needsUpdate = true; });
@@ -172,6 +172,13 @@
     alpha0: () => setMat(m => m.alphaTest > 0, 'alphaTest', 0),
     transp0: () => hide(o => matOf(o)?.transparent),
     cutout0: () => hide(o => matOf(o)?.alphaTest > 0),
+    // the ground and what grows on it, one kind at a time left out: what each costs
+    ground0: () => hold(o => o.name === 'terrain'),
+    hills0: () => hold(o => /^(hills|far)(_|$)/.test(o.name)),
+    trees0: () => hold(o => /^prop_(ficus|orange|tree|pine|plane|holm|jacaranda|aleppo|cypress|palm|shrub|macchia)/.test(o.name) || o.name === 'trees_far'),
+    treesFlat: () => patchAll('treesflat', sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n gl_FragColor = vec4(diffuseColor.rgb, 1.0); return;'); }, m => /treedetail3/.test(m.customProgramCacheKey?.() || '')),   // the leaves without their detail and light: what shading them costs
+    scrub0: () => hold(o => o.name === 'prop_spr'),
+    streets0: () => hold(o => /^street_/.test(o.name)),
   };
   // the light loops of three's lights_fragment_begin with the shadow lookup and the BRDF inside a branch: skipped where the light adds nothing
   window.__gateChunk = (src, nl) => (nl ? '#if defined( TOON ) || defined( USE_SHEEN ) || defined( USE_CLEARCOAT ) || defined( USE_IRIDESCENCE )\n#define LIGHT_FACES( d ) true\n#else\n#define LIGHT_FACES( d ) ( dot( geometryNormal, d ) > 0.0 )\n#endif\n' : '#define LIGHT_FACES( d ) true\n') + src
@@ -342,6 +349,41 @@
     return { diff: v, w, h, views, differ, pixels: n0, where, over1: pc(n1), over4: pc(n4), over8: pc(n8), over32: pc(n32), max: mx, ja, jb };
   }
 
+  // How often a pixel of a tree is coloured: every leaf fragment that passes its depth and cut-out tests adds one to its pixel, nothing else draws colour. A count, so a busy machine does not change it.
+  async function leaves(vs, points) {
+    const count = () => patchAll('leafcount', sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'gl_FragColor = vec4(0.0039215687); return;\n#include <normal_fragment_begin>'); }, m => /treedetail3/.test(m.customProgramCacheKey?.() || ''));
+    const isLeaf = new WeakMap(), out = {}, next = roadPlaces();
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight; let views = 0;
+    await frame();
+    for (let q = 0; q < points; q++) {
+      if (!next()) continue;
+      for (let i = 0; i < 20; i++) await frame();
+      const pn = performance.now, t0 = pn.call(performance); performance.now = () => t0; views++;
+      let un = () => {};   // (patched only while no frame of the game runs: src/environment/daynight.js would wrap the patched material again)
+      try {
+        un = count();
+        for (let i = 0; i < 8; i++) R.render(S, G.camera);
+        for (const v of vs) {
+          const off = VARIANTS[v]();
+          R.render(S, G.camera);   // the batches settle on the variant
+          let began = false;
+          beforeDraw = () => {
+            if (gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING)) return;
+            if (!began) { began = true; gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+            const p = gl.getParameter(gl.CURRENT_PROGRAM); let leaf = isLeaf.get(p);
+            if (leaf === undefined) isLeaf.set(p, leaf = gl.getAttachedShaders(p).some(x => gl.getShaderSource(x).includes('vec4(0.0039215687)')));
+            if (leaf) { gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE); } else gl.colorMask(false, false, false, false);
+          };
+          R.render(S, G.camera); beforeDraw = null;
+          const a = grab(w, h), o = out[v] ||= { shaded: 0, seen: 0, most: 0 };
+          for (let i = 0; i < a.length; i += 4) if (a[i]) { o.shaded += a[i]; o.seen++; if (a[i] > o.most) o.most = a[i]; }
+          gl.colorMask(true, true, true, true); gl.disable(gl.BLEND); R.resetState(); off();
+        }
+      } finally { performance.now = pn; beforeDraw = null; un(); }
+    }
+    return { leaves: out, views, w, h };
+  }
+
   // Random places on the roads of the full detail tiles, the same ones every run: each call puts the car at the next (null where it cannot stand).
   function roadPlaces() {
     const seed = []; for (const t of G.world.fullTiles()) { const d = t.data; if (d && d.roads) for (const o of d.roads) if (o.p && o.p.length >= 4 && !o.tn && !o.br) seed.push(o.p); }
@@ -472,6 +514,7 @@
         }
       }
       if (step.do === 'eval') { await frame(); post({ eval: await (new Function('G', 'R', 'S', 'THREE', 'gl', 'return (async () => {' + step.js + '})()'))(G, R, S, THREE, gl) }); }
+      if (step.do === 'leaves') post(await leaves(step.v, step.points));
       if (step.do === 'diff') post(await diff(step.v, step.shots, step.points));
       if (step.do === 'shot') { R.setPixelRatio(step.spr || pr0); for (let i = 0; i < 6; i++) await frame(); post({ shot: R.domElement.toDataURL('image/jpeg', 0.85) }); }
     }

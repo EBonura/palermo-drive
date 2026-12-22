@@ -1330,3 +1330,26 @@ It ends with an error when a view gains more than 10% in draws or triangles; `--
 | cala | 487 | +25 | 469k | +24.9k |
 | mondello | 461 | +20 | 619k | +46.7k |
 | regione | 399 | +28 | 547k | +47.2k |
+
+## Trees, plants and ground: what they cost, and what was tried (22 Dec 2026)
+
+Priced in WebKit on the Mac's graphics chip at the phone's pixel ratio (`gpucost.mjs costs --k 1`, one kind left out at a time, the Mac very busy: load 170 to 230). Read them as shares of a frame, not as a phone's milliseconds.
+
+| left out | Giardino Inglese | Viale Regione |
+|---|---|---|
+| trees and shrubs (`trees0`) | 19 and 28 % (two runs) | 13 and 14 % |
+| the light and detail of the leaves alone (`treesFlat`) | 13 % | 9 % |
+| hills and far ground (`hills0`, 24 rounds) | 0.54 ± 0.15 ms of 8.6 | 0.62 ± 0.13 ms of 8.2 |
+| near ground (`ground0`, 24 rounds) | 0.12 ± 0.19 ms of 10.1, nothing measurable | nothing measurable |
+| scrub (`scrub0`) | 1 % (inside the noise) | 2 % (inside the noise) |
+
+So the near ground's triangles (180 thousand on Viale Regione, the most of any kind there) are not what to cut. The half-size far trees of 6 December (d5d08c61) are in, and live.
+
+`gpucost.mjs leaves` counts how often each pixel of a tree is coloured, at random places on the roads: 2.7 times at Giardino Inglese, 2.0 to 2.4 on Viale Regione, 2.1 to 2.2 round Politeama. It is a count, so a busy machine does not change it.
+
+Tried and left out, because the picture has to stay identical and none of them saved a time that could be measured:
+
+- *The trees packed nearest first* (a counting sort in `view-batches.js`): 5 to 10 % fewer leaf pixels at two places, none at Politeama. 0 to 5 pixels differ in 12 views.
+- *The leaf cards of a crown drawn from the outside in* (`treegeo.js`): with the sort above, 21 % fewer leaf pixels at Giardino Inglese, 16 % at Politeama, 7 % on Viale Regione. Up to about 170 of 1.3 million pixels differ in a view, where two leaves have the same depth and the later draw wins. No saving above the noise at the phone's pixel ratio or at four times it.
+- *The leaves' depth first, then their light only where they are in front*: 0.47 ± 0.18 ms slower at Giardino Inglese, no change on Viale Regione, and up to about 150 pixels differ in a view.
+- *The hills after every other solid draw*: no saving, and pixels differ on Viale Regione.
