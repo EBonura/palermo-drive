@@ -712,7 +712,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
     return false;
   }
 
-  const peers=peerLanes(G,heads,mix,pose,place,spawn,active,away,line && ((p,pos,id)=>line.here(p,pos,parking.type(id,p.kind),beside).off));
+  const peers=peerLanes(G,heads,mix,pose,place,spawn,active,away,line && ((p,pos,id)=>line.here(p,pos,parking.type(id,p.kind),beside).off),visible);
   function update(x,z,now,limit,focusX=x,focusZ=z,paired=false,capacity=limit){
     // Opposite cameras must not select different boundary departures
     // that subsequently change who enters the junction first.
@@ -733,12 +733,13 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
     if(junction.pending)applySnapshot(now);
     if(repairs.size)retryRepairs(now);
     if(orders.size)orders.step(now);
-    let used=peers.lane.frame ? peers.follow(now,dt,capacity) : 0;
+    let used=peers.any() ? peers.follow(now,dt,capacity) : 0;
     const followed=used, following=followed>0;
     for(const v of active.values()) {
       if(following && v.peerTick===now)continue;
       v.inLane=false;
-      if(following && !peers.local(v) && peers.covers(v,v.path?.kind,v.departureMs))continue;
+      // The other phone does not have this one. In view it drives on by itself rather than vanish or jump to its timetable.
+      if(following && !peers.local(v) && peers.covers(v,v.path?.kind,v.departureMs) && !visible?.(v))continue;
       if ((v.driverOut || v.parkingHold || v.parkingGap<Infinity || v.ownerGap!=null) && blocked(v,v.streetId,x,z,now,dt,paired)) used++;
       if(v.ownerGap!=null)v.ownerGap=undefined;
     }
@@ -807,7 +808,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
       rank++;
       let v=active.get(c.id);
       if(v&&!v.dead&&(v.fly||v.down||v.pinT>0||v.stranded)){v.inLane=true;continue;}
-      if(following && (v?.peerTick===now || (peers.covers(c.pose,c.p.kind,c.departureMs) && !v?.inLane)))continue;
+      if(following && (v?.peerTick===now || (peers.covers(c.pose,c.p.kind,c.departureMs) && !v?.inLane && !(v && !v.dead && visible?.(v)))))continue;
       if(v?.inLane && !v.dead){
         heldLeft--;
         const h=v.parkingHold;

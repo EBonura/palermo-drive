@@ -26,7 +26,7 @@ try {
   sender.send(wrap(0));
   near.send(wrap(10));
   old.send(Uint8Array.from([8,...stateBody(12,0)]));
-  far.send(wrap(86));
+  far.send(wrap(241));
   for (const c of [near, old, far]) await c.next(f => f.t==='ENTER' && f.handle===sender.handle);
   const before = await stats();
   const snapshot = [3,4,3,2,1,64,94,2,61,255,...Array.from({length:704},(_,i)=>i&255)];

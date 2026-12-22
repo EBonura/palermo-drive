@@ -111,7 +111,7 @@ impl Conn {
             street_tx: Bucket::full((4.0, 6.0), now),
             street_rx: Bucket::full((15.0, 30.0), now),
             traffic_tx: Bucket::full((2.0, 3.0), now),
-            traffic_rx: Bucket::full((4.0, 6.0), now),
+            traffic_rx: Bucket::full((8.0, 10.0), now),
             pos: None,
             set: vec![],
             watchers: vec![],

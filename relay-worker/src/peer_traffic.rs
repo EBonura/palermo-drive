@@ -23,6 +23,9 @@ pub(super) fn split(b: &[u8]) -> Option<(&[u8], &[u8])> {
     Some((pose, payload))
 }
 
+/// Two players' streets agree well before either sees what the other sees.
+const REACH_M: f32 = 240.0;
+
 impl Hub {
     pub(super) fn peer_traffic(
         &mut self,
@@ -60,7 +63,7 @@ impl Hub {
                 continue;
             };
             let d2 = (x - rx) * (x - rx) + (z - rz) * (z - rz);
-            if d2 <= 85.0 * 85.0 {
+            if d2 <= REACH_M * REACH_M {
                 near.push((d2, w));
             }
         }
@@ -123,8 +126,8 @@ mod tests {
     fn opted_in_recipients_only_and_attachment_survives() {
         let mut hub = Hub::new(513);
         let sender = player(&mut hub, "a", 0., 3, false);
-        let near = player(&mut hub, "b", 85., 3, true);
-        let far = player(&mut hub, "c", 85.05, 3, true);
+        let near = player(&mut hub, "b", 240., 3, true);
+        let far = player(&mut hub, "c", 240.05, 3, true);
         let old = player(&mut hub, "d", 1., 3, false);
         let v2 = player(&mut hub, "e", 2., 2, false);
         let mut woke = Hub::new(10);
@@ -199,13 +202,13 @@ mod tests {
     fn traffic_rate_limit_keeps_movement_and_receiver_budget() {
         let mut hub = Hub::new(1);
         let receiver = player(&mut hub, "b", 0., 3, true);
-        let senders = ["one", "two", "three"].map(|ip| player(&mut hub, ip, 0., 3, false));
+        let senders = ["one", "two", "three", "four"].map(|ip| player(&mut hub, ip, 0., 3, false));
         hub.on_binary(receiver, &state(0., 0.), 1500);
         for (i, &sender) in senders.iter().enumerate() {
             for n in 0..4 {
                 let acts = hub.on_binary(sender, &wrap(&state(n as f64, 1.), &snapshot(1)), 2000);
                 let forwarded = traffic(&acts).iter().any(|(h, _)| *h == receiver);
-                assert_eq!(forwarded, n < 3 && i < 2, "sender {i}, frame {n}");
+                assert_eq!(forwarded, n < 3 && i * 3 + n < 10, "sender {i}, frame {n}");
                 assert_eq!(hub.conn(sender).unwrap().pos, Some((n as f32, 1.)));
             }
         }

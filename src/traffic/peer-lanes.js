@@ -1,14 +1,25 @@
-// The owner decides when normal traffic moves. Validate the timetable locally:
+// The player nearest to a vehicle decides when it moves. Validate the timetable locally:
 // a packet can refer to a real trip, never choose a position, model or mesh.
 const local=v=>v.fly || v.stranded || v.down || v.pinT>0 || v.grinder || v.driverOut;
 const inside=(v,c,r)=>(v.x-c.x)**2+(v.z-c.z)**2<=r*r;
-export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside){
-  const lane={frame:null,stats:null}, scratch={}, seen=new Set();
-  let previous=null, version, centre, range=0;
+export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside,visible){
+  // sources: who publishes here, this phone too ({p: position, frame, self}). Kept by src/online/peer-pilot.js.
+  const lane={sources:[],stats:null}, scratch={}, seen=new Set();
+  // Whose is a vehicle at this spot? Null is ours. Two publishers both keep the
+  // few in the middle rather than each waiting for the other.
+  function owner(x,z){
+    let best=null, bd=Infinity;
+    for(const s of lane.sources){
+      const d=Math.hypot(s.p.x-x,s.p.z-z)-(s.self?12:0);
+      if(d<bd){bd=d;best=s;}
+    }
+    return best?.frame ? best : null;
+  }
   function resolve(frame){
     const stats=lane.stats;
-    centre=frame.centre;
-    seen.clear();range=0;
+    const centre=frame.centre;
+    let range=0;
+    seen.clear();
     for(const r of frame.rows){
       r.path=null;
       for(let p=heads.get(r.route);p;p=p.sibling){
@@ -42,21 +53,24 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside){
     // Leave a buffer at the edge where a new vehicle can enter between updates.
     range=seen.size>=4 && seen.size>=frame.rows.length*.85 ?
       (frame.rows.length===64?Math.min(130,range-10):130) : 0;
-    version=G.version;
-    previous=frame;
+    frame.range=range;frame.version=G.version;
   }
   let previousTime=0;
   function follow(now,dt,capacity){
-    const frame=lane.frame;
-    const elapsed=now-frame.at;
-    if(elapsed>1600 || elapsed < -250){
-      lane.frame=null;lane.stats.stale++;return 0;
-    }
-    const fresh=frame!==previous || version!==G.version;
-    if(fresh)resolve(frame);
+    let used=0;
     const lastTick=previousTime;
+    for(const s of lane.sources)if(s.frame)used+=followOne(s,now,dt,capacity-used,lastTick);
     previousTime=now;
-    const age=Math.max(0,elapsed), predict=Math.min(1000,age), ease=Math.max(0,1-age/250);
+    return used;
+  }
+  function followOne(source,now,dt,capacity,lastTick){
+    const frame=source.frame, elapsed=now-frame.at;
+    if(elapsed>2000 || elapsed < -250){
+      source.frame=null;lane.stats.stale++;return 0;
+    }
+    const fresh=frame.version!==G.version;
+    if(fresh)resolve(frame);
+    const age=Math.max(0,elapsed), predict=Math.min(1500,age), ease=Math.max(0,1-age/250);
     let used=0;
     for(const r of frame.rows){
       let p=r.path;
@@ -66,27 +80,58 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside){
       if(slot && (!slot.recoverable || slot.pending))continue;
       let v=active.get(r.id);
       if(v && !v.dead && local(v))continue;
-      const sample=Math.max(p.start,r.clock+predict*r.rate+r.offset*ease);
+      if(v?.peerTick===now)continue;
+      if(v && v.peerTick!==lastTick)v.joinedAt=undefined;
+      // On a loop the same vehicle can be a lap further by its departure and only a few metres by its place.
+      const laps=v ? v.departureMs-r.departureMs : 0, lap=p.slots*p.gap;
+      const known=v && !v.dead && v.path?.id===r.route && (!laps || (lap>0 && laps%lap===0));
+      let departed=r.departureMs;
+      let sample=Math.max(p.start,r.clock+predict*r.rate+(v?.joinedAt===undefined ? r.offset*ease : 0)), rate=r.rate;
       // Let the next snapshot decide the next loop epoch.
       for(let i=0;sample>=p.end && p.next && p.next.start===p.end && i<4;i++)p=p.next;
       if(sample>=p.end || p.legs[0].e.dead)continue;
+      // Two players meet and the same vehicle is further along for one of them.
+      // One in view does not jump: it slows down or hurries until the clocks agree.
+      if(known && visible){
+        const ahead=v.sampleTime+laps-sample, metres=Math.abs(ahead)*.001*Math.max(4,v.freeSpeed||0);
+        if(metres>2.5 && metres<90 && (v.joinedAt===undefined ? visible(v) : now-v.joinedAt<25000))v.joinedAt??=now;
+        else if(!(metres<90) || !(now-v.joinedAt<25000))v.joinedAt=undefined;
+        if(v.joinedAt!==undefined){
+          const pace=ahead>0 ? r.rate*.35 : Math.max(1.3,r.rate*1.4), step=dt*1000*pace, met=Math.abs(ahead)<=Math.abs(step-dt*1000*r.rate);
+          let q=v.path, next=v.sampleTime+step, own=v.departureMs;
+          for(let i=0;next>=q.end && q.next && i<4;i++){
+            if(q.next.start<q.end){next+=q.next.start-q.end;own+=lap;}
+            q=q.next;
+          }
+          if(!met && next>=q.start && next<q.end && !q.legs[0].e.dead){p=q;sample=next;rate=pace;departed=own;}
+          else v.joinedAt=undefined;
+        }
+      }else if(v)v.joinedAt=undefined;
       // A stationary trip can occupy the same turn for hundreds of ticks.
       // Reuse only the previous peer pose. A collision rewind, another
       // fragment or a changed road graph always re-evaluates the curve.
-      const stopped=!fresh && !r.rate && v && !v.dead && v.path===p &&
+      const stopped=!fresh && !rate && v && !v.dead && v.path===p &&
         v.peerTick===lastTick && v.sampleTime===sample && v.swerve===(v.base||0)+r.dodge &&
         v.x===v.laneX-v.laneDz*v.swerve && v.z===v.laneZ+v.laneDx*v.swerve;
+      if(!stopped)pose(G,p,sample,scratch);
+      const at=stopped?v:scratch;
+      // Both of us can have the same trip at different points of its road, each next
+      // to its own player. Ours stays until it drives into the other's part.
+      if(owner(at.x,at.z)!==source || (v && !v.dead && v.inLane && !owner(v.x,v.z)))continue;
       if(!stopped){
-        pose(G,p,sample,scratch);
         if(!v || v.dead){
           if(slot)away.delete(r.id);
           v=spawn(r.id,p.kind,scratch.e);v.streetId=r.id;active.set(r.id,v);
         }
       }
-      const speed=stopped?0:scratch.v*r.rate;
-      v.departureMs=r.departureMs;
-      if(!stopped){v.base=0;v.swerve=r.dodge;}
-      v.desiredOffset=r.dodge;v.steerSlope=0;
+      const speed=stopped?0:scratch.v*rate;
+      v.departureMs=departed;
+      if(!stopped){
+        // Sideways it moves as fast as a driver steers, not once per packet.
+        const from=known ? (v.swerve||0)-(v.base||0) : r.dodge;
+        v.base=0;v.swerve=from+Math.max(-3*dt,Math.min(3*dt,r.dodge-from));
+      }
+      v.desiredOffset=stopped ? r.dodge : v.swerve;v.steerSlope=0;
       v.pace=1;v.lag=0;v.peerTick=now;
       // Leave a physical hold for a clean local takeover on silence or exit.
       const h=v.parkingHold??={since:now};
@@ -103,8 +148,11 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside){
     // A snapshot only rules out trips that already existed at its timestamp.
     // Between packets use the usual local gap and budget checks for starts
     // after that instant. The first snapshot covering the start takes over.
-    return lane.frame && range>0 && kind!==undefined && kind!==-3 &&
-      (departureMs===undefined || departureMs<=lane.frame.at) && inside(v,centre,range);
+    if(kind===undefined || kind===-3)return false;
+    const frame=owner(v.x,v.z)?.frame;
+    return !!frame && frame.range>0 &&
+      (departureMs===undefined || departureMs<=frame.at) && inside(v,frame.centre,frame.range);
   }
-  return {lane,follow,covers,local};
+  const any=()=>lane.sources.some(s=>s.frame);
+  return {lane,follow,covers,local,any};
 }

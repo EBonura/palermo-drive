@@ -532,7 +532,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       // A follower checks every peer car against local obstacles as well
       // as its own departures. Index even medium fleets (e.g. Francia).
       let useGrid=false;
-      if(vs.length>=(lanes.peerLane.frame ? 20 : GRID_MIN)){
+      if(vs.length>=(lanes.peerLane.sources.length ? 20 : GRID_MIN)){
         queueGrid.update(vs);
         // In a tightly packed junction a scan can still be cheaper.
         useGrid=queueGrid.near(vs[0].x,vs[0].z)<vs.length;

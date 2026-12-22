@@ -4,12 +4,12 @@ import {laneSchedule,mix} from './lane-schedule.js';
 import {encodeFleet,decodeFleet} from '../online/peer-fleet.js';
 
 const departure=1800000000000-mix(7)%20000;
-function road(){
+function road(visible){
   const tiles=new Map([0,1].map(a=>[a,{done:true,x0:500,z0:-500,
     edges:[{a,b:a+1,len:100,dx:1,dz:0,w:6}],
     src:{data:{sharedLanes:[-7,0,20000,1,a*1000,0,1000]}}}]));
   const s=laneSchedule({NX:[510,610,710],NZ:[-195,-195,-195],version:1,tiles},
-    (id,k,e)=>({id,route:[e],age:0}),null,null,()=>true,()=>0);
+    (id,k,e)=>({id,route:[e],age:0}),null,null,()=>!!visible,()=>0);
   s.peerLane.stats={applied:0,missing:0,stale:0};
   return s;
 }
@@ -19,12 +19,13 @@ function snapshot(s,ms){
   const t=departure+ms;
   return decodeFleet(encodeFleet({x:606,z:-195},t,s.active.values()),t);
 }
+const publish=(s,frame)=>{s.peerLane.sources=frame?[{p:{...frame.centre},frame}]:[];};
 test('a stopped departure wins over a rolling local copy on another fragment',()=>{
   const a=road(),b=road();
   step(a,7000);step(b,13000);
   get(a).v=0;
   const frame=snapshot(a,13000);
-  b.peerLane.frame=frame;
+  publish(b,frame);
   step(b,13034);
   assert.equal(get(b).sampleTime,7000);
   assert.equal(get(b).x,get(a).x);
@@ -32,15 +33,15 @@ test('a stopped departure wins over a rolling local copy on another fragment',()
   step(b,14000);
   assert.equal(get(b).sampleTime,7000);
   assert.equal(b.active.size,1);
-  step(b,15000);
-  assert.equal(b.peerLane.frame,null);
+  step(b,15040);
+  assert.equal(b.peerLane.sources[0].frame,null);
   assert.equal(b.peerLane.stats.stale,1);
   assert.ok(get(b).sampleTime>7000);
 });
 test('late join predicts a moving departure over a fragment seam, theft cannot be undone',()=>{
   const a=road(),b=road();
   step(a,9900);
-  b.peerLane.frame=snapshot(a,9900);
+  publish(b,snapshot(a,9900));
   step(b,10200);
   const v=get(b);
   assert.equal(v.sampleTime,10200);
@@ -54,8 +55,8 @@ test('a corrupt trip or unrelated path cannot set the local clock',()=>{
   for(const patch of [{departureMs:departure+1},{route:8},{swerve:12}]){
     const a=road(),b=road();
     step(a,5000);
-    b.peerLane.frame=snapshot(a,9000);
-    Object.assign(b.peerLane.frame.rows[0],patch);
+    publish(b,snapshot(a,9000));
+    Object.assign(b.peerLane.sources[0].frame.rows[0],patch);
     step(b,9000);
     assert.equal(get(b).sampleTime,9000);
     assert.equal(b.peerLane.stats.applied,0);
@@ -67,7 +68,7 @@ test('a stopped peer keeps its turn, ages and restores a rewind without spawning
   step(a,7000);
   get(a).v=0;
   get(a).swerve=.8;
-  b.peerLane.frame=snapshot(a,7000);
+  publish(b,snapshot(a,7000));
   step(b,7034);
   const v=get(b),{x,z,h,age}=v;
   step(b,7067);
@@ -103,7 +104,7 @@ test('a new departure starts between owner sends only if there is space',()=>{
   const frame=snapshot(a,-100);
   assert.equal(frame.rows.length,4);
   for(const s of [b,blocked]){
-    s.peerLane.frame=structuredClone(frame);
+    publish(s,structuredClone(frame));
     step(s,100);
   }
   const find=s=>[...s.active.values()].find(v=>v.path.id===7);
@@ -111,7 +112,7 @@ test('a new departure starts between owner sends only if there is space',()=>{
   assert.equal(v.sampleTime,100);
   assert.equal(find(blocked),undefined);
   step(a,620);
-  b.peerLane.frame=snapshot(a,620);
+  publish(b,snapshot(a,620));
   step(b,660);
   assert.equal(find(b),v);
   assert.equal(b.active.size,5);
@@ -128,14 +129,14 @@ test('a delayed owner clock can reclaim a locally finished trip after handoff',(
   local.parkingHold={since:departure+14000,speed:10};
   step(b,15040);
   assert.equal(find(b),undefined);
-  b.peerLane.frame=snapshot(a,15040);
+  publish(b,snapshot(a,15040));
   step(b,15080);
   assert.equal(find(b),undefined); // still in catch-up or visible as a tail
   local.exitReservation.pending=false; // removeAt releases it out of view
   step(b,15100);
   assert.equal(find(b).streetId,delayed.streetId);
   assert.equal(find(b).sampleTime,12500);
-  b.peerLane.frame=null;
+  publish(b,null);
   step(b,15110);
   assert.ok(find(b));
 });
@@ -145,7 +146,46 @@ test('an explicit wreck retirement wins over a delayed owner clock',()=>{
   step(a,2000);
   const id=get(a).streetId;
   b.retire(id,departure+16000);
-  b.peerLane.frame=snapshot(a,2000);
+  publish(b,snapshot(a,2000));
   step(b,2300);
   assert.equal(b.active.size,0);
+});
+
+test('each vehicle follows the publisher nearest to it, and ours stay ours',()=>{
+  const a=road(),b=road();
+  step(a,7000);get(a).v=0;
+  const frame=snapshot(a,13000);
+  step(b,13000);
+  const {x}=get(a);
+  const at=(...d)=>{b.peerLane.sources=d.map(([dx,self])=>({p:{x:x+dx,z:-195},self,frame:self?null:structuredClone(frame)}));};
+  at([30,true],[50]);step(b,13034);
+  assert.equal(get(b).sampleTime,13034);
+  at([50,true],[45]);step(b,13067);
+  assert.equal(get(b).sampleTime,13067);
+  const other=[{p:{x:x+20,z:-195},frame:null},{p:{x:x+90,z:-195},frame:structuredClone(frame)}];
+  b.peerLane.sources=other;step(b,13100);
+  assert.equal(get(b).sampleTime,13100);
+  at([90,true],[45]);step(b,13134);
+  assert.equal(get(b).sampleTime,7000);
+  // The same trip, 100 m apart, each beside its own player: both keep theirs.
+  const c=road();step(c,13000);
+  c.peerLane.sources=[{p:{x:get(c).x,z:-195},self:true,frame:null},{p:{x,z:-195},frame:structuredClone(frame)}];
+  step(c,13034);
+  assert.equal(get(c).sampleTime,13034);
+});
+
+test('a vehicle in view drives to the shared position instead of jumping',()=>{
+  const a=road(),b=road(true);
+  step(a,7000);
+  step(b,9000);
+  let last=get(b).sampleTime,ticks=0;
+  for(let t=9033;t<16000;t+=100/3){
+    step(a,t-2000);
+    if(ticks++%20===0)publish(b,snapshot(a,t));
+    step(b,t);
+    const now=get(b).sampleTime;
+    assert.ok(now>=last-50 && now-last<60,'no jump');
+    last=now;
+  }
+  assert.ok(Math.abs(last-get(a).sampleTime)<120);
 });
