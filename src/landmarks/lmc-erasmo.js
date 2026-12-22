@@ -30,10 +30,11 @@ function* build(key) {
     g.fillStyle = '#fbf7ee'; g.fillRect(0, 0, w, h); yield* noiseSteps(g, w, h, 900, 6, 6602, ['rgba(150,148,142,0.16)', 'rgba(255,255,250,0.3)', 'rgba(178,160,130,0.13)']); yield* noiseSteps(g, w, h, 1500, 1.3, 6603, ['rgba(70,66,60,0.28)', 'rgba(255,255,250,0.4)']);
   });
   const mine = (x, z) => tileOf(x, z) === key;
-  const [stones] = yield* armour({ line: L, from: S.stones, to: L.length - 2, seed: 517, mine, ground: groundY, inner, outer,
+  const [stones, , near] = yield* armour({ line: L, from: S.stones, to: L.length - 2, seed: 517, mine, ground: groundY, inner, outer,
     crest: s => { const [x, z] = L.at(Math.min(s, L.length - 1), inner(s) + 1); return Math.min(2.6, Math.max(.7, groundY(x, z) + .3)); } });
   begin(0);
   if (stones) collectPart('erMasso', stones);
+  for (const p of near) collectPart('erMasso', p);
   yield* pauseModel();
   if (key === '3_0') {
     const N = 44, M = 7, P = [];
