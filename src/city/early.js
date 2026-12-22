@@ -13,6 +13,11 @@ export function take(url) {
   asked.delete(url);
   return p.catch(() => fetch(url));
 }
+// The city stands: what nobody came for (the game began somewhere else) is let go, answer and all.
+export function dropEarly() {
+  for (const p of asked.values()) p.then(r => r.body?.cancel()).catch(() => {});
+  asked.clear();
+}
 
 // The game opens on the flight over the old town (src/ui/ui.js FLY), so the tiles in its first picture are always these, the nearest first.
 const FIRST_TILES = ['-1_0', '0_0', '-1_-1', '0_-1', '1_0', '1_-1', '0_-2', '1_1', '1_-2'];
