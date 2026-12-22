@@ -11,7 +11,7 @@ const { TREES, VEHICLES } = await import('../../src/garage/garage.js');
 const { PRICE, STATS } = await import('../../src/sciarra/skills.js');
 const { UNLOCK } = await import('../../src/sciarra/mossi.js');
 const SPEED = 13, SETUP = 60;   // m/s; seconds to be rung, reach the caller and board, and for the result card
-const WON = { fare: 0.79, urgent: 0.78 }, PLAYED = 12;   // PLAYED: euro of missions a minute of driving, free roaming included, as logged
+const WON = { fare: 0.79, urgent: 0.78 }, PLAYED = { median: 12.5, mean: 16.7 }, RISE = 1.1;   // PLAYED: euro of missions a minute in the 610 visits of 30 minutes and more, free roaming included, as logged before the rebalance. RISE: an estimate of what the rebalance adds (about 7% from the pay of the rides, the rest from jobs that no longer fail so often)
 const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
 const ride = (kind, tip, opts, urgent) => {
   const rows = Object.entries(ROUTES).filter(([k]) => k.startsWith(kind + ':')).flatMap(([, r]) => r.map(x => x[1]));
@@ -24,6 +24,7 @@ const parts = Object.values(TREES).flatMap(t => t.nodes).reduce((n, x) => n + (T
 const cost = { vehicles: VEHICLES.reduce((n, v) => n + v.price, 0), parts, puteri: 1800, stats: STATS.length * PRICE.reduce((a, b) => a + b), moves: Object.values(UNLOCK).reduce((n, u) => n + u.eur, 0) };
 const goals = [...fs.readFileSync(new URL('../../src/progress/goals.js', import.meta.url), 'utf8').matchAll(/^  g\(.*?', (\d+), /gm)].reduce((n, m) => n + +m[1], 0);
 const all = Object.values(cost).reduce((a, b) => a + b);
-console.log(cost, 'all', all, 'goal prizes', goals, 'hours to buy everything', ((all - goals) / PLAYED / 60).toFixed(1), 'hours to the wings', (cost.puteri / PLAYED / 60).toFixed(1));
+const hours = eur => Object.entries(PLAYED).map(([k, v]) => `${k} ${(eur / v / RISE / 60).toFixed(1)}`).join(', ');   // fines and food are not in the log, so not in here
+console.log(cost, 'all', all, 'goal prizes', goals, '| hours to buy everything:', hours(all - goals), '| hours to the wings alone:', hours(cost.puteri));
 const upTo = lv => STATS.length * PRICE.slice(1, lv).reduce((a, b) => a + b, 0);
 console.log('five stats to level 4, 6, 9, 10:', [4, 6, 9, 10].map(upTo).join(', '));
