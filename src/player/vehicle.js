@@ -745,6 +745,17 @@ export function createVehicle(env) {
     if (!phone) phone = createNavigationPhone(cockpit);
     if (rear && !mirrors) mirrors = createCockpitMirrors(cockpit);
   }
+  // Ask for the cabins' programs with all the others, so warmCabin finds them linked instead of waiting for them one by one.
+  const cabinEye = () => {
+    const eye = new THREE.PerspectiveCamera(80, 2, .01, 10);
+    eye.position.copy(cockpit.position);
+    eye.quaternion.copy(cockpit.quaternion);
+    return eye;
+  };
+  function prepareCabin(renderer) {
+    ensureCabin(true, true, true, true);
+    renderer.compile(cockpit, cabinEye());
+  }
   // Prepare just the driver overlays under the loading cover.
   function warmCabin(renderer) {
     ensureCabin(true, true, true, true);
@@ -757,9 +768,7 @@ export function createVehicle(env) {
     const visible = parts.map(o => o.visible);
     const scissor = renderer.getScissor(new THREE.Vector4());
     const test = renderer.getScissorTest();
-    const eye = new THREE.PerspectiveCamera(80, 2, .01, 10);
-    eye.position.copy(cockpit.position);
-    eye.quaternion.copy(cockpit.quaternion);
+    const eye = cabinEye();
     try {
       for (const o of parts) o.visible = true;
       renderer.setScissor(0, 0, 1, 1);
@@ -1541,7 +1550,7 @@ export function createVehicle(env) {
     setMissionActive(active) { car.flightLocked = active; syncFlightPad(); },
     footStep: () => { footTicks++; },
     walk: camClear.walk, updateWalk: camClear.updateWalk,
-    car, camState, placeAt, physics, updateVisual, updateCamera, camBlend, cycleCamera, cameraCar: isCameraCar, cameraBusLength, resetFootView, turnFootView, warmCabin, drawCockpitDisplays, hideCockpit, beginBodyLens, endBodyLens,
+    car, camState, placeAt, physics, updateVisual, updateCamera, camBlend, cycleCamera, cameraCar: isCameraCar, cameraBusLength, resetFootView, turnFootView, prepareCabin, warmCabin, drawCockpitDisplays, hideCockpit, beginBodyLens, endBodyLens,
     needsMirrorFrame(now) { return !!(cockpit?.visible && mirrors?.root.visible && mirrors.needsFrame(now)); },
     setVolume, buildLapa, buildVehicleModel, bump,
     get LIVERIES() { return ALL_LIVERIES[curLook.type] || ALL_LIVERIES.calessino; },

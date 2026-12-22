@@ -112,6 +112,7 @@ export function speciesFor(x, z, y, zone, it = null, land = '') {
   if (/Nerium/.test(s)) return 'oleander';
   if (/Quercus/.test(s)) return 'holm';
   if (/halepensis/.test(s)) return 'aleppo';
+  if (it && it.den === 'avenue' && x > 500 && x < 755 && z > -468 && z < -340) return 'wash';   // the row on the lawn of La Cala: tall fan palms (Mapillary 461911248210864)
   if (land === 'olive') return u < 0.88 ? 'olive' : 'carob';   // a CTR olive grove
   if (/Pinus pinea|pinea/.test(s)) return 'stone';
   // 2. the kind of crown

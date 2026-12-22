@@ -164,7 +164,7 @@ export function makeChurch([id, name, flat, fr, bh, hc, st]) {
     if (nave) {
       const NT = EAVE + Math.max(3, Math.min(7, bh * 0.28)), rise = Math.min(nave.hw * 0.36, 4);
       bx('cwWall', F, -nave.hw, nave.hw, EAVE, NT, -nave.len, -1.5, { uvo: [0, -(y0 + EAVE) / 12] });
-      gable('tile', 'cwWall', at(0, 0, -(nave.len + 1.5) / 2), nave.hw * 2, nave.len - 1.5, NT, rise, { ov: 0.35, c: '#b8744f', wc: '#d4cbb2' });
+      gable('tile', 'cwWall', at(0, 0, -(nave.len + 1.5) / 2), nave.hw * 2, nave.len - 1.5, NT, rise, { ov: 0.35, c: '#e4cabc', wc: '#d4cbb2' });
       ridge = NT + rise;
     }
     // the front: one extruded shape in the template of its style, stretched to the real width and height

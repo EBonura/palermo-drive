@@ -103,7 +103,7 @@ function buildSantAgostino() {
   prism('flat', body, y0 + AIS, y0 + AIS + 0.12, { c: '#9b958b' });
   bx('agWall', F, -NH, NH, AIS, EAVE, -L - 0.6, -0.1, { c: '#c9aa7a' });
   // the gable roof of tiles along the nave; the ridge stays under the apex of the front
-  gable('tile', 'agWall', at(0, 0, -L / 2 - 0.6), GW, L, EAVE, RISE, { ov: 0.2, c: '#b8744f', wc: '#d6c196' });
+  gable('tile', 'agWall', at(0, 0, -L / 2 - 0.6), GW, L, EAVE, RISE, { ov: 0.2, c: '#e4cabc', wc: '#d6c196' });
   // the front: one slab with the painted front on it, in the real stepped outline (low aisles, a raised nave with a gable)
   const s = new THREE.Shape(), hw = FW / 2;
   s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(hw, AIS); s.lineTo(NH, AIS); s.lineTo(NH, EAVE); s.lineTo(0, EAVE + RISE); s.lineTo(-NH, EAVE); s.lineTo(-NH, AIS); s.lineTo(-hw, AIS); s.lineTo(-hw, 0);

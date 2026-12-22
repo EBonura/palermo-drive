@@ -118,9 +118,9 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
       previewId=preview?.id;
       counter.disabled=!!preview;
       drinking = drink;
-      trigger.dataset.hold = v || drink ? T('Tieni','Hold') : '';
+      trigger.dataset.hold = v || drink ? T('Teni','Hold') : '';
       if (offer) {
-        const shortcut = preview ? '' : drink ? '<kbd class="pd-nokey">Enter</kbd><small>'+T('Tieni ↓, poi','Hold ↓, then')+
+        const shortcut = preview ? '' : drink ? '<kbd class="pd-nokey">Enter</kbd><small>'+T('Teni ↓, poi','Hold ↓, then')+
           ' <i class="pdk" data-k="X"></i></small>' : hint('Enter','DD');
         const label = preview ? T('Fermati per comprare','Stop to shop') : buy();
         const store = '<span class="spisa-art" aria-hidden="true" data-item="'+safe(offer.items[0])+'"></span>'+
@@ -143,6 +143,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
     panel.setAttribute('role','region');
     open('quick',direct);
   }
+  const toMap=()=>document.querySelector('.pd-hubbar.on [data-hub=map]')?.click();   // an empty bag's way on: the shops are on the map
   function leaveTab() {
     returnToTab = null;
     close();
@@ -261,7 +262,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
       '<span class="sp-hp">♥ '+current+'/'+max+'</span>'+
       (shop?'<strong>'+euro(money())+'</strong>':'')+
       '<button data-do="back" aria-label="'+closeLabel()+'">'+hint('Esc','B')+'×</button></header>'+
-      (quick?'':'<p class="sp-note">'+note+'</p>'+tabs)+(strip?'<div class="sp-choice"><div aria-live="polite"></div></div><div class="sp-window">'+arrows:'')+'<div class="sp-list">'+(list.length?list.map(card).join(''):'<p class="sp-empty">'+empty+'</p>')+
+      (quick?'':'<p class="sp-note">'+note+'</p>'+tabs)+(strip?'<div class="sp-choice"><div aria-live="polite"></div></div><div class="sp-window">'+arrows:'')+'<div class="sp-list">'+(list.length?list.map(card).join(''):'<p class="sp-empty">'+empty+'</p>'+(returnToTab?'<button class="sp-tomap" data-do="map"><i class="pdk" data-k="A"></i><span>'+T('Talìa a mappa','Open the map')+'</span></button>':''))+
       '</div>'+(strip?'</div>':'')+
       '<footer><div role="status"></div><span class="sp-controls">'+controls+'</span>'+(searching?'':shop?pay:(vendor?door:''))+confirm+'</footer></section>';
     if (!returnToTab) panel.setAttribute('aria-modal','true');
@@ -360,9 +361,9 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
       localStorage.setItem(key,'1');
     } catch { /* private browsing: once per session */ }
     const html=document.documentElement;
-    const how=html.classList.contains('pd-gp') ? T('Tieni ↓','Hold ↓') :
+    const how=html.classList.contains('pd-gp') ? T('Teni ↓','Hold ↓') :
       html.classList.contains('touch') ? T('Tocca a sacchiatta','Tap the bag') : T('Premi I','Press I');
-    return how+T(' · Usa ora o sarba pi na Sciarra',' · Use now or save for a fight');
+    return how+T(' · Usa ora o sarba ppì na Sciarra',' · Use now or save for a fight');
   }
   function apply(which,index) {
     const id = list[index], item = ITEMS[id];
@@ -371,7 +372,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
       if (which==='pay' && !total()) { say(T('Scegli cu +','Add an item with +')); return; }
       if (which==='use' && !item) return;
       if (which==='use' && item.glasses>0 && item.glasses + spisa.glasses()>=6 && warning!==id) {
-        say(T('Cu sei bicchieri svieni. Premi di nuovo per bere.','Six drinks knock you out. Press again to drink.'));
+        say(T('Cu sei bicchieri cari nterra. Premi arrè ppì vìviri.','Six drinks knock you out. Press again to drink.'));
         warning = id; return;
       }
       const useLabel = which==='pay' ? '' : streetEffect(id);
@@ -419,6 +420,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
     else if (key==='ok' || (key==='spisa' && mode!=='shop')) {
       const row = lines()[pos];
       if (row) apply(row.dataset.do || 'more',pos);
+      else if (returnToTab) toMap();
       else close();
     } else if (key==='up' || key==='down') {
       const down = key==='down';
@@ -446,6 +448,7 @@ export function createSpisaUI({spisa,money,onOpen,onClose,openBag,showToast,find
     if (!el) return;
     if (el.dataset.do==='prev' || el.dataset.do==='next')
       return select((anchor+(el.dataset.do==='next'?1:-1)+list.length)%list.length);
+    if (el.dataset.do==='map') return toMap();
     if (el.dataset.do==='pick') return select(Array.prototype.indexOf.call(lines(),el));
     if (el.dataset.do==='jump') return jump(el.dataset.family);
     if (el.dataset.do==='filter') return filterQuick(el.dataset.family);

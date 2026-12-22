@@ -405,7 +405,7 @@ function* buildMondelloBeach() {
   for (const z of [-9740, -9660, -9560]) {
     const x = wl(z) - 16, y = groundY(x, z);
     for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) cyl('trunk', 0.1, 0.12, 2.6, 4, { p: [x + dx, y, z + dz], noao: true });
-    bx('marble', tr(x, y, z), -1.5, 1.5, 2.6, 4.0, -1.5, 1.5, { c: '#f0e8d8' }); pyramid('tile', 3.6, 3.6, 0.9, { p: [x, y + 4.0, z], c: '#c8584a' });
+    bx('marble', tr(x, y, z), -1.5, 1.5, 2.6, 4.0, -1.5, 1.5, { c: '#f0e8d8' }); pyramid('tile', 3.6, 3.6, 0.9, { p: [x, y + 4.0, z], c: '#eac0ba' });
     bx('flat', tr(x, y, z), -1.4, 1.4, 2.0, 2.6, -1.4, 1.4, { c: '#c8584a' });
   }
   ensureTrunk();

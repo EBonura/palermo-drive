@@ -20,7 +20,7 @@ export function rollOpponent(base, random = Math.random) {
   return base;
 }
 
-const it = ['Facile', 'Alla pari', 'Impegnativo', 'Difficile', 'Estremo'];
+const it = ['Fàcili', 'Pari pari', 'Tuostu', 'Diffìcili', 'Mpussìbbili'];
 const en = ['Easy', 'Even', 'Challenging', 'Hard', 'Extreme'];
 const colours = ['#a9dfa0', '#8cdeec', '#ffda77', '#ffa170', '#ff7994'];
 

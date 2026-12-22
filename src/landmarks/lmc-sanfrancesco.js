@@ -85,7 +85,7 @@ function buildSanFrancesco() {
   prism('sfBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
   prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#9b958b' });
   bx('sfNave', F, -NW, NW, EAVE, NAVE_TOP, NZ0, NZ1, { uvo: [0, -(y0 + EAVE) / (NAVE_TOP - EAVE)] });
-  gable('tile', 'sfNave', at(0, 0, (NZ0 + NZ1) / 2), NW * 2, NZ1 - NZ0, NAVE_TOP, 2.8, { ov: 0.3, c: '#a9755a', wc: '#c9b58e' });
+  gable('tile', 'sfNave', at(0, 0, (NZ0 + NZ1) / 2), NW * 2, NZ1 - NZ0, NAVE_TOP, 2.8, { ov: 0.3, c: '#decbc0', wc: '#c9b58e' });
   // the front: one gable-shaped plate (steep over the nave, flatter over the aisles) with the painted face on it
   const s = new THREE.Shape(), hw = FW / 2;
   s.moveTo(-hw, 0); s.lineTo(hw, 0); for (let k = PROF.length - 1; k >= 0; k--) s.lineTo(PROF[k][0], PROF[k][1]); s.lineTo(-hw, 0);

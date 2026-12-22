@@ -6,6 +6,7 @@ import { streetImpact, startSweep, sweepDebris } from '../walls/street-impact.js
 import { MANCI_SITES } from '../events/friend-places.js';
 import { openGates } from '../walls/gate-openings.js';
 import { lotRows } from '../city/parking-rows.js';
+import { yardAt } from '../city/yard-ground.js';   // tarmac, garden or bare earth, as measured on the aerial photo
 import { spaces as fazelloSpaces } from '../city/fazello.js';
 import { surveyVerge } from './verge-survey.js';
 import { surveyParking } from './survey-parking.js';
@@ -37,7 +38,7 @@ import { placeWallsIter } from '../walls/wall-place.js';   // the walls as src/w
 import * as THREE from 'three';
 import { markFurniture, intersectsPropCell } from './prop-cell.js';
 import { footBox, FOOT_RADIUS, FOOT_MAX_PUSH } from '../player/foot-collisions.js';
-import { groundY, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas, weldModel } from '../core/core.js';
+import { groundY, hooks, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas, weldModel } from '../core/core.js';
 import { paintAtlas, paintPoster, COLS as POSTER_COLS, ROWS as POSTER_ROWS, CELL_W, CELL_H, COUNT as POSTERS, DW as POSTER_DW, DH as POSTER_DH } from './adverts.js';   // the thirteen adverts on the billboards
 import { NIGHT } from '../environment/daynight.js';   // (read only: its shared night uniform lights the billboards)
 import { paintStorefronts as paintSigns, COLS as SIGN_COLS, ROWS as SIGN_ROWS, CELL_W as SIGN_W, CELL_H as SIGN_H, BRANDS, brandOf } from './supermarkets.js';   // the supermarkets' parody signs
@@ -52,10 +53,10 @@ import { PUB_ROUTES } from '../streetlife/pub-routes.js';
 import { cafeMotion, placeSeats } from './cafe-motion.js';
 import { releaseCell } from './collider-grid.js';
 import { dropCells } from './cell-ranges.js';
-import { FREEZE } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
+import { FREEZE, prepareBuildingFade } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
 import { treeDetail, canopyFade } from './tree-detail.js';
 import { onPellegrino } from '../landmarks/lmc-out-pins-centro.js';
-import { treeCleared, TREE_CLEAR, weedCleared, WEED_CLEAR, inAny } from './tree-clear.js';
+import { treeCleared, TREE_CLEAR, weedCleared, WEED_CLEAR, inAny, benchModelled } from './tree-clear.js';
 import { FIB as PALETTI } from './foro-paletti.js';   // the painted bollards of the Foro Italico cycle path
 import { propBlocked } from '../roads/bridges.js';   // cuttings, embankments and decks: nothing of the street stands in them
 import { airClear } from './air-clear.js';   // (the Boccadifalco runway, taxiways and apron: no lot scrub or weeds on them)
@@ -215,6 +216,7 @@ const SPR_WALL = ['spr_cane', 'spr_cane_b', 'spr_cane_c', 'spr_cane', 'spr_bush'
 const isPear = kind => kind === 'spr_pear' || kind === 'spr_pear_b';
 const SPR_CANE = ['spr_cane', 'spr_cane_b', 'spr_cane_c'];
 // in town: what comes up through the cracks at the foot of a house, along a kerb, on a lawn nobody mows
+const SPR_GARDEN = ['spr_grass_b', 'spr_grass_b', 'spr_grass', 'spr_bush', 'spr_lentisk', 'spr_bush', 'spr_daisies', 'spr_weed_b'];
 const SPR_CRACK = ['spr_grass_b', 'spr_grass_b', 'spr_grass', 'spr_weed', 'spr_weed_b', 'spr_daisies', 'spr_oats', 'spr_thistle', 'spr_fennel_b', 'spr_ailanthus'];
 const SPR_LAWN = ['spr_daisies', 'spr_daisies', 'spr_grass_b', 'spr_grass_b', 'spr_weed', 'spr_oats', 'spr_thistle'];
 const def = (name, mb, o = {}) => { MODELS[name] = { geo: mb.geo(), mat: o.dbl ? 'dbl' : 'std', tint: !!o.tint }; };
@@ -3111,7 +3113,7 @@ function* generate(S, BUD) {
     if (k === 'bench') {
       const sp = snapOff(it.x, it.z); if (!sp) continue;
       const w = nearWall(sp[0], sp[1], 3), rot = w ? Math.atan2(w.nx, w.nz) : (it.dir ? +it.dir * Math.PI / 180 : R(0, TAU));
-      put('bench', sp[0], gy(sp[0], sp[1]), sp[1], rot); occAdd(sp[0], sp[1], 0.8); continue;
+      if (!benchModelled(it.x, it.z)) put('bench', sp[0], gy(sp[0], sp[1]), sp[1], rot); occAdd(sp[0], sp[1], 0.8); continue;
     }
     if (k === 'bin_small') { const sp = snapOff(it.x, it.z); if (sp) put('bin_small', sp[0], gy(sp[0], sp[1]), sp[1]); continue; }
     if (k === 'meter') {
@@ -4559,6 +4561,7 @@ function* generate(S, BUD) {
     // every tufa wall). Behind each mapped wall that runs within 14 m of a road, on the side away from it, a ragged band of bushes and small trees on the bare ground: nothing in the old
     // city, nothing where houses, asphalt or another wall are in the way. Positions come from the wall itself (hash3), so a wall grows the same band every time.
     {
+      const yardAtHere = (x, z) => S.yards ? yardAt(S.yards, S.x0, S.z0, x, z) : null, paved = (x, z) => { const y = yardAtHere(x, z); return !!y && y.hard > 0.5; };   // (nothing grows out of a car park)
       let wn = 0; const cap = 520 * DEN, GREENS_W = ['#5f7f3a', '#6f8a45', '#4f6f38', '#7a8f52', '#8a9160'].map(h => C(h));
       for (let fi = 0; fi < S.fences.length && wn < cap; fi++) {
         const f = S.fences[fi]; if (f.k !== 'w' && f.k !== 'r') continue;
@@ -4574,7 +4577,7 @@ function* generate(S, BUD) {
             const h1 = hash3(ax * 0.37 + q, az * 0.61, 1.3), h2 = hash3(ax * 0.53, az * 0.29 + q, 2.7), h3 = hash3(q * 1.7, ax + az, 4.1);
             t += 1.1 + h1 * 2.4;
             const o = 1.2 + h2 * 3.2, x = ax + dx * t / L + nx * o, z = az + dz * t / L + nz * o;
-            if (!S.inBounds(x, z) || shore(x, z) || inB(x, z) || asphalt(x, z) || nearBridge(x, z) || asphaltNear(x, z, 1.5)[0] < 1.5) continue;
+            if (!S.inBounds(x, z) || shore(x, z) || inB(x, z) || asphalt(x, z) || nearBridge(x, z) || paved(x, z) || asphaltNear(x, z, 1.5)[0] < 1.5) continue;
             const big = h3 < 0.14, kind = big ? (h3 < 0.04 ? 'aleppo' : 'tree') : h3 < 0.24 ? 'shrub' : h3 < 0.4 ? 'tree' : 'macchia';
             if (placeTree(x, z, kind, big ? 0.75 + h2 * 0.35 : kind === 'shrub' ? 0.95 + h1 * 0.5 : kind === 'macchia' ? 0.9 + h1 * 1.1 : 0.34 + h1 * 0.3, GREENS_W[(q + fi) % GREENS_W.length])) wn++;
           }
@@ -4585,7 +4588,7 @@ function* generate(S, BUD) {
             const kind = sprPick(SPR_WALL, hash3(q * 0.9 + ax, az * 0.31, 24.4));
             const scale = .8 + .6*g2;
             const o = Math.max(.7 + g2*1.3, isPear(kind) ? .5*SPRITES[kind][2]*scale + .15 : 0), x = ax + dx * t / L + nx * o, z = az + dz * t / L + nz * o;
-            if (!S.inBounds(x, z) || inB(x, z) || asphalt(x, z) || nearBridge(x, z)) continue;
+            if (!S.inBounds(x, z) || inB(x, z) || asphalt(x, z) || nearBridge(x, z) || paved(x, z)) continue;
             // The boundary is often across a driveway from the house.
             // Keep the shorter setback below for plants in open plots.
             if (gardens && S.idx.nearHome(x,z,11)) gardenPlant(spr,true,x,z,g1,g2,g3);
@@ -4616,8 +4619,15 @@ function* generate(S, BUD) {
         for (let gz = Math.ceil(S.z0 / STEP); gz * STEP < S.z1 && pn < pcap; gz++) {
           const h1 = hash3(gx * 0.71, gz * 1.13, 5.5), h2 = hash3(gx * 1.37, gz * 0.59, 6.6), h3 = hash3(gx * 0.33, gz * 0.47, 7.7);
           const x = (gx + h1 - 0.5) * STEP, z = (gz + h2 - 0.5) * STEP, n = vn(x, z);
-          if (n < 0.47 || h3 > (n - 0.47) * 3.2 + 0.25) continue;   // clearings, and thinner at the edge of a clump
+          const yd = yardAtHere(x, z), grn = yd ? yd.green : 0;
+          if (yd && yd.hard > 0.45) continue;
+          if (grn > 0.4 ? h3 > 0.2 + 0.65 * grn : n < 0.47 || h3 > (n - 0.47) * 3.2 + 0.25) continue;   // a measured garden is planted all over; elsewhere clearings, and thinner at the edge of a clump
           if (!S.inBounds(x, z) || shore(x, z) || apron(x, z) || oldCity(x, z) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || wallWithin(x, z, 3) || asphaltNear(x, z, 2.5)[0] < 2.5) continue;
+          if (grn > 0.4) {   // the gardens of the villas and between the blocks: citrus, holm oak, oleander, a pine or a palm over them
+            const u = hash3(gx, gz, 8.8), kind = u < 0.05 ? 'aleppo' : u < 0.1 ? 'pine' : u < 0.22 ? 'holm' : u < 0.42 ? 'orange' : u < 0.62 ? 'tree' : u < 0.84 ? 'shrub' : 'macchia';
+            if (placeTree(x, z, kind, kind === 'shrub' || kind === 'macchia' ? 1 + h1 * 0.6 : 0.6 + h1 * 0.4, GREENS_W[(gx + gz) & 3])) pn++;
+            continue;
+          }
           const u = hash3(gx, gz, 8.8), kind = u < 0.02 ? 'aleppo' : u < 0.05 ? 'shrub' : u < 0.2 ? 'tree' : 'macchia', big = u > 0.12;
           if (placeTree(x, z, kind, kind === 'tree' ? (big ? 0.8 + h1 * 0.4 : 0.36 + h1 * 0.34) : kind === 'shrub' ? 1 + h1 * 0.5 : kind === 'macchia' ? 0.9 + h1 * 1.4 : 0.7 + h1 * 0.3, GREENS_W[(gx + gz) & 3])) pn++;
         }
@@ -4634,12 +4644,14 @@ function* generate(S, BUD) {
           if (h1 > 0.34 && h1 > 0.34 + 0.5 * Math.max(0, vn(gx * ST, gz * ST) - 0.4)) continue;   // about two cells in five: the cap below is a guard, never the limit (a cap reached would leave the far side of the tile bare)
           const h2 = hash3(gx * 1.57, gz * 0.39, 16.6), h3 = hash3(gx * 0.43, gz * 0.77, 17.7), x = (gx + h2 - 0.5) * ST, z = (gz + h3 - 0.5) * ST;
           if (!S.inBounds(x, z) || apron(x, z) || oldCity(x, z) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || occHit(x, z, 0.4) || wallWithin(x, z, 1.7)) continue;   // (not within 1.7 m of a house: a lot plant is up to 3 m wide and half of it stood in the wall, and where the house's floor is below the lie of the land it hung in the air; the foot of the walls has its own small weeds below)
-          const u = hash3(gx, gz, 18.8), canes = vn(gx * ST * 1.6 + 400, gz * ST * 1.6 - 170) > 0.74 && u < 0.6;   // canes come in stands (a 30 m noise), not one by one
+          const yd = yardAtHere(x, z), grn = yd ? yd.green : 0;
+          if (yd && yd.hard > 0.45) continue;
+          const u = hash3(gx, gz, 18.8), canes = grn < 0.4 && vn(gx * ST * 1.6 + 400, gz * ST * 1.6 - 170) > 0.74 && u < 0.6;   // canes come in stands (a 30 m noise), not one by one
           if (gardens && S.idx.nearHome(x,z,canes ? 13 : 6)) {
             if (gardenPlant(spr,false,x,z,h3,h1,h2)) sn++;
             continue;
           }
-          const list = canes ? SPR_CANE : SPR_LOT, h4 = hash3(gx * 0.27, gz * 1.91, 19.9);
+          const list = canes ? SPR_CANE : grn > 0.4 ? SPR_GARDEN : SPR_LOT, h4 = hash3(gx * 0.27, gz * 1.91, 19.9);
           spr(sprPick(list, hash3(gx * 1.11, gz * 0.67, 20.2)), x, z, 0.7 + 0.7 * h2 * h2 + 0.15 * h4, h3, h4, h2); sn++;
         }
       }
@@ -4661,6 +4673,7 @@ function* generate(S, BUD) {
             const h1 = hash3(gx * 0.61, gz * 1.17, 81.5); if (h1 > 0.5) continue;
             const h2 = hash3(gx * 1.33, gz * 0.47, 82.6), h3 = hash3(gx * 0.39, gz * 0.71, 83.7), x = (gx + h2 - 0.5) * RT7, z = (gz + h3 - 0.5) * RT7;
             if (!S.inBounds(x, z) || shore(x, z) || apron(x, z) || oldCity(x, z) || inB(x, z) || asphalt(x, z) || kerbed(x, z) || inArea(x, z) || nearBridge(x, z) || occHit(x, z, 1.2)) continue;
+            { const yd = yardAtHere(x, z); if (yd && yd.green > 0.5) continue; }   // nobody tips in a garden
             const tip = vn(x * 2.2 + 70, z * 2.2 - 30) > 0.6 && builtUp(x, z) > 0.15, d = tip ? asphaltNear(x, z, 9)[0] : 9;
             if (tip && d > 1.5 && d < 9) {
               const u = hash3(gx * 0.87, gz * 0.29, 84.8), name = u < 0.55 ? 'rubble' + Math.floor(h2 * 3) : u < 0.8 ? 'bag_pile' + Math.floor(h3 * 4) : u < 0.9 ? 'cardboard' : ['dump_mattress', 'dump_chair', 'dump_sofa', 'dump_wreck'][Math.floor(h2 * 4)];
@@ -4686,7 +4699,9 @@ function* generate(S, BUD) {
       // negl(): how neglected a place is, 0..1 (a 50 m noise with a 17 m one over it); the weeds start above a threshold that is higher where the town is denser.
       let tn = 0;
       const negl = (x, z) => 0.7 * vn(x + 310, z - 120) + 0.3 * vn(x * 3 - 90, z * 3 + 40);
-      const wild = (x, z) => { const th = oldCity(x, z) ? 0.62 : builtUp(x, z) > 0.6 ? 0.52 : 0.43; return Math.max(0, Math.min(1, (negl(x, z) - th) / 0.16)); };   // 0 = tended, 1 = overgrown
+      // The main streets of the old centre (Via Roma, Via Maqueda and their like) are swept: shops and cafes from end to end, nothing grows at their walls or kerbs.
+      const mainStreet = r => r.k === 'primary' || r.k === 'secondary' || r.k === 'tertiary';   // (Via Roma is a tertiary in OSM)
+      const wild = (x, z) => { const old = oldCity(x, z), th = old ? 0.62 : builtUp(x, z) > 0.6 ? 0.52 : 0.43, w = Math.max(0, Math.min(1, (negl(x, z) - th) / 0.16)); return w > 0 && old && nearRoad(x, z, 14, mainStreet) ? 0 : w; };   // 0 = tended, 1 = overgrown
       const SPR_LOW = ['spr_grass', 'spr_grass_b', 'spr_grass_b', 'spr_oats', 'spr_grass', 'spr_weed', 'spr_daisies', 'spr_grass_b'];
       // a line of clumps from (ax, az) along (dx, dz) of length L, pushed o0..o1 to the side (nx, nz): runs of touching tufts, gaps between, thicker where it is wilder
       const line = (ax, az, dx, dz, L, nx, nz, o0, o1, sz, seed, ok, wide, palette) => {
@@ -5964,7 +5979,7 @@ export function buildProps(ctx) {
       asphaltN: round.map(o => o.data.streets && o.data.streets.asphalt).filter(Boolean),   // the neighbours' asphalt: a road just over the tile border is not in the tile's own layer
       roads: d.roads, hotRoads: d.roads.concat(nroads), curbs: st.curbs || [], asphalt: st.asphalt || [], paving: st.paving || [], raised: (st.raised || []).concat(st.median || []), green: (st.green || []).concat(st.verge || []),
       sand: sandRings(d), coast: W?.manifest?.land, isLand: W?.manifest && W.isLand,
-      fences: null, fenceIn: d.fences || [], fenceCtx: d, woods: t.woodTrees || null, areas: d.areas || [], den, carCap: Math.round(420 * den), treeCap: Math.round(420 * den), megaCap: 10,
+      fences: null, fenceIn: d.fences || [], fenceCtx: d, woods: t.woodTrees || null, areas: d.areas || [], yards: t.yards || null, den, carCap: Math.round(420 * den), treeCap: Math.round(420 * den), megaCap: 10,
     };
   }
 
@@ -5975,6 +5990,18 @@ export function buildProps(ctx) {
     const now = performance.now();
     return now > BUD.t || (BUD.distant && now === BUD.t);
   } };
+  // A tile's props join the scene inside a render (pump, called by the scene's onBeforeRender) and are drawn by it, so a program they are the first to need would stop that frame until it is linked.
+  // Ask for the programs first, the fading ones too, and let the tile wait outside the scene until they are there (src/render/programs-ready.js). The other tiles go on meanwhile.
+  function* linkPrograms(meshes, bud) {
+    if (!hooks.prepOne) return;
+    for (const im of meshes) {
+      const u = im.userData;
+      hooks.prepOne(im);
+      if (!NOFADE && !(u.sib && !u.dith)) prepareBuildingFade(im, hooks.prepOne);
+      if (bud.over()) yield;
+    }
+  }
+  const linking = job => job.linkEnd !== undefined && !!hooks.programsReady && performance.now() < job.linkEnd && !hooks.programsReady();
   function stepJob(job) {   // true when finished
     if (job.phase === 0) {
       job.S = tileSource(job); job.nb = null; job.gen = generate(job.S, BUD); job.phase = 1;
@@ -5987,8 +6014,15 @@ export function buildProps(ctx) {
     }
     if (job.phase === 2) {
       const r = job.gen.next(); if (!r.done) return false;
-      const inst = r.value, res = job.res;
-      job.inst = inst; job.colls = res.colls; job.gen = null;
+      job.inst = r.value; job.gen = linkPrograms(job.inst.meshes, BUD); job.phase = 2.5;
+      if (BUD.over()) return false;
+    }
+    if (job.phase === 2.5) {
+      if (job.gen && !job.gen.next().done) return false;
+      job.gen = null; job.linkEnd ??= performance.now() + (W?.hurry ? 60000 : 8000);
+      if (linking(job)) return false;
+      const inst = job.inst, res = job.res;
+      job.colls = res.colls; job.gen = null;
       tileIdx.set(tkey(job.t.i, job.t.j), { inB: job.S.idx.inB });
       phys.add(res.colls, inst.meshOf);
       for (const g of res.sigs) {
@@ -6034,7 +6068,7 @@ export function buildProps(ctx) {
     const fullEnd = now + budget;
     for (;;) {
       let best = null, bd = 1e18;
-      for (const j of jobs.values()) if (j.phase < 3) { const dx = j.cx - cp.x, dz = j.cz - cp.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = j; } }
+      for (const j of jobs.values()) if (j.phase < 3 && !linking(j)) { const dx = j.cx - cp.x, dz = j.cz - cp.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = j; } }
       if (!best) return;
       const dx = Math.max(0, Math.abs(best.cx - cp.x) - T / 2);
       const dz = Math.max(0, Math.abs(best.cz - cp.z) - T / 2);

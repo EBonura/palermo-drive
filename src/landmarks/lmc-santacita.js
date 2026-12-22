@@ -87,7 +87,7 @@ function buildSantaCita() {
   prism('scBody', body, Math.min(gr.lo, y0) - 1.5, y0 + EAVE, { uvo: [0, -y0 / EAVE] });
   prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#a39a8c' });
   bx('scNave', F, -NW, NW, EAVE, NAVE_TOP, NZ0, NZ1, { uvo: [0, -(y0 + EAVE) / (NAVE_TOP - EAVE)] });
-  gable('tile', 'scNave', at(0, 0, (NZ0 + NZ1) / 2), NW * 2, NZ0 - NZ1, NAVE_TOP, RISE, { ov: 0.35, c: '#b8744f', wc: '#dcc48c' });
+  gable('tile', 'scNave', at(0, 0, (NZ0 + NZ1) / 2), NW * 2, NZ0 - NZ1, NAVE_TOP, RISE, { ov: 0.35, c: '#e4cabc', wc: '#dcc48c' });
   const hw = FW / 2, s = new THREE.Shape();
   s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(hw, LOW); s.lineTo(11.5, LOW); s.bezierCurveTo(9.6, LOW + 0.2, 7.7, LOW + 2.2, 7.4, UPC - 0.3); s.lineTo(7.6, UPC + 0.75); s.lineTo(0, UPC + 3.3);
   s.lineTo(-7.6, UPC + 0.75); s.lineTo(-7.4, UPC - 0.3); s.bezierCurveTo(-7.7, LOW + 2.2, -9.6, LOW + 0.2, -11.5, LOW); s.lineTo(-hw, LOW); s.lineTo(-hw, 0);

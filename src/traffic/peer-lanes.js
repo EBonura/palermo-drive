@@ -6,11 +6,12 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside,visibl
   // sources: who publishes here, this phone too ({p: position, frame, self}). Kept by src/online/peer-pilot.js.
   const lane={sources:[],stats:null}, scratch={}, seen=new Set();
   // Whose is a vehicle at this spot? Null is ours. Two publishers both keep the
-  // few in the middle rather than each waiting for the other.
+  // few in the middle rather than each waiting for the other: only a few, since
+  // what both keep is not shared.
   function owner(x,z){
     let best=null, bd=Infinity;
     for(const s of lane.sources){
-      const d=Math.hypot(s.p.x-x,s.p.z-z)-(s.self?12:0);
+      const d=Math.hypot(s.p.x-x,s.p.z-z)-(s.self?1:0);
       if(d<bd){bd=d;best=s;}
     }
     return best?.frame ? best : null;
@@ -122,7 +123,8 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside,visibl
         v.x===v.laneX-v.laneDz*v.swerve && v.z===v.laneZ+v.laneDx*v.swerve;
       if(!stopped)pose(G,p,sample,scratch);
       const at=stopped?v:scratch;
-      if(owner(at.x,at.z)!==source)continue;
+      // On the line between two parts it can be theirs where it is and ours a few metres on: it drives on by itself.
+      if(owner(at.x,at.z)!==source){if(known)v.metAt=now;continue;}
       // Both of us can have the same trip at different points of its road, each next
       // to its own player. Ours stays until it drives into the other's part, or until
       // nobody here is looking at it: at once if it is the one behind, so that the two

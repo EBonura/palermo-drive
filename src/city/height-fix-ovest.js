@@ -235,12 +235,18 @@ export const RETAIL = {
   'w1319900263': ['ret_door', '#e4e2dc'],   // Mondo Convenienza
   'w1027091240': ['ret_door', '#e6e4de'],   // Mondo Auto
   'w1099850243': ['ret_door', '#e8e6de'],   // white three-bay hall (aerial only)
+  'w81512216': ['ret_door', '#c3cace'],   // the store on Viale Regione: grey metal panels over a glazed ground floor (street photo)
+  'w285433026': ['ret_door', '#7e8c96'],   // showroom at Tommaso Natale: dark glass and blue-grey bands (street photo)
+  'w80838672': ['ret_door', '#e2b8a2'],   // bathroom showroom in the east: pink walls (street photo)
 };
+// Plastered halls with barred windows, no metal (street photos): id -> wall colour
+const PLASTER_HALL = { 'w285397771': '#d9cabb' };
 const IND_COLS = ['#e8e8e4', '#cfd3d4', '#c8d4dc', '#cfdccb', '#e0d2a8', '#dcc9b4', '#d8d6cc', '#bfc7c9', '#e6dcc4', '#c9cdb8'];
 // How a building of STYLE_FIX is dressed (hook: buildings.js). u in [0,1) is a hash of its place. A retail box gets its front layer; a shed gets one of three walls (corrugated, white panel, block),
 // a wall tone, and on the street side the roller doors of the ind style.
 export function ovestLook(id, key, u) {
   if (key === 'ret') { const R = RETAIL[id] || ['ret_door', '#e6e2d6']; return { col: R[1], ret: R[0], back: 'blank_g', gl: R[0] ? null : [['blank_g', 1]] }; }
+  if (PLASTER_HALL[id]) return { col: PLASTER_HALL[id], ret: null, back: 'blank_g', gl: [['blank_g', 3], ['g_win', 1.4], ['ind_roll', 0.6]] };
   const w = u < 0.34 ? 'ind_a' : u < 0.64 ? 'ind_pan' : 'ind_blk', c = IND_COLS[Math.floor(((u * 997) % 1) * IND_COLS.length)];
   return { col: c, ret: null, back: w, gl: [[w, 5], ['ind_roll', 1.2], ['ind_b', 0.8]] };
 }

@@ -100,6 +100,7 @@ const S = {
   cloudCopy: ['Copia', 'Copy'], cloudCopied: ['Cupiatu', 'Copied'], cloudRestore: ['Ripìgghia', 'Restore'], cloudDelete: ['Cancella rû server', 'Delete from server'], cloudOn: ['Adduma arrè', 'Turn on'],
   cloudNew: ['Ancora un si saibbò nianti', 'Waiting for the first save'], cloudSaved: ['Saibbatu', 'Saved'], cloudBusy: ['Staju saibbannu…', 'Saving…'], cloudError: ['Un c’è rete: ci ripruovu', 'No network: trying again'], cloudRefused: ['U server un u vosi saibbari', 'The server did not accept this save'], cloudOff: ['Cloud stutatu', 'Cloud save is off'],
   cloudBad: ['Còdici sbagghiatu', 'Not a valid code'], cloudNone: ['Un c’è nianti saibbatu cu stu còdici', 'No save with that code'], cloudNet: ['U server un rispunni', 'Server not reachable'], cloudGone: ['Cancillatu rû server. Un si saibba cchiù sulu.', 'Deleted from the server. Automatic saving is off.'],
+  sure: ['Sicuru?', 'Sure?'], cloudDelAsk: ['Si cancella a copia nta lu server. I progressi nta stu dispositivu riestanu.', 'This deletes the copy on the server. Your progress on this device stays.'],
   cloudAsk: ['Stu dispositivu avi cchiù progressi rû cloud. I canciamu?', 'This device has more progress than the cloud save. Replace it?'],
   nameLabel: ['U tò nomu', 'Your name'], namePh: ['Nomu', 'Name'], netOn: ['Online', 'Online'], netOff: ['Offline', 'Offline'],
   controls: ['Comandi', 'Controls'], ctlKb: ['Tastiera', 'Keyboard'], ctlTouch: ['Schermu a tocco', 'Touch screen'],
@@ -539,22 +540,21 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
   const HUB = [['missions', 'missions', '<path d="M5 3v18M5 4h13l-3 4 3 4H5"/>'], ['garage', 'garageName', '<path d="M3 11l9-7 9 7v9H3zM7 20v-6h10v6"/>'], ['welDriver', 'hubDriver', '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>'],
     ['sacchiatta', 'qSpisa', '<path d="M4 8h16l1 13H3zM8 10V7a4 4 0 0 1 8 0v3"/>'],
     ['map', 'hubMap', '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>'], ['options', 'options', '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/>']];
-  const hub = h('div', 'pd-hubbar', `<div class="pd-hubtabs">${HUB.map(([t, k, icon]) => `<button data-nav data-hub="${t}" type="button"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span data-k="${k}"></span></button>`).join('')}</div>
+  const hub = h('div', 'pd-hubbar', `<div class="pd-hubtabs"><i class="pdk" data-k="LB"></i>${HUB.map(([t, k, icon]) => `<button data-nav data-hub="${t}" type="button"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span data-k="${k}"></span></button>`).join('')}<i class="pdk" data-k="RB"></i></div>
     <div class="pd-hubend"><div class="pd-hubview" role="group"><button data-nav data-do="viewMap" aria-pressed="true" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg><span data-k="tabMap"></span></button><button data-nav data-do="viewList" aria-pressed="false" type="button"><i class="pdk" data-k="Y"></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span data-k="tabList"></span></button></div><button class="pd-bbtn pd-bpow" data-nav data-do="radioPower" type="button"></button><button class="pd-bbtn pd-bnext" data-nav data-do="radioNext" type="button">${ICON_NEXT}</button><span class="pd-hubcash"></span>
       <button class="pd-hubgo" data-nav data-do="resume" type="button"><span data-k="hubResume"></span> →</button><button class="pd-hubgo pd-hubback" data-nav data-do="back" type="button"><span data-k="back"></span></button></div>`);
   ui.append(hub);
   setupMenuFeedback(ui,sfx,()=>st.menuVibration==='on');
   setupHubScrub(hub.querySelector('.pd-hubtabs'));
   // collections: what the player has found or won so far
-  mk('collections', '', `<div class="pd-card narrow pd-coll">
-      <h2 class="pd-h" data-k="collections" data-two></h2>
+  mk('collections', '', `<div class="pd-j cat pd-coll">
+      <div class="pd-jtop"><button class="pd-jback" data-nav data-do="back" type="button"><b>\u2039</b><span data-k="missions"></span></button><h2 data-k="collections"></h2><span class="pd-jcash"></span></div>
       <div class="pd-colrows"></div>
-      <div class="pd-actions"><button class="pd-btn sm" data-nav data-do="back" type="button">${two('back')}</button></div>
     </div>`);
 
   // missions: the journal of everything there is to do (src/progress/goals.js): ten category tiles, then a category's goals with their prizes
   mk('missions', '', `<div class="pd-j">
-      <div class="pd-jtop"><button class="pd-jback" data-nav data-do="back" type="button" aria-label="Indietro">\u2039</button><button type="button" class="pd-browse" data-jstep="-1">‹</button><h2 aria-live="polite"></h2><button type="button" class="pd-browse" data-jstep="1">›</button><span class="pd-jcash"></span></div>
+      <div class="pd-jtop"><button class="pd-jback" data-nav data-do="back" type="button" ><b>\u2039</b><span data-k="missions"></span></button><button type="button" class="pd-browse" data-jstep="-1">‹</button><h2 aria-live="polite"></h2><button type="button" class="pd-browse" data-jstep="1">›</button><span class="pd-jcash"></span></div>
       <div class="pd-jsum"><b></b><span></span><i><i></i></i></div>
       <div class="pd-jgrid"></div>
       <div class="pd-jlist"></div>
@@ -735,7 +735,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
       if (name === 'start') openStart();
       if (name === 'welcome') { renderWelcome(); setTimeout(fitWelcome, 30); }
       if (name === 'options') quitSub.hidden = !missions?.busy?.();
-      if (name === 'collections') renderCollections();
+      if (name === 'collections') { renderCollections(); screens.collections.querySelector('.pd-jcash').textContent = welEur(garage.cash); }
       if (name === 'missions') { if (!back) { jCat = null; jDealt = false; } renderMissions(); }
       if (name === 'options') screens.options.querySelector('.pd-topcash').textContent = welEur(garage.cash);
       if (name === 'menu') {
@@ -743,7 +743,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
       }
       if (name === 'options') renderControls();
       let want = lastFocus[name];
-      if (!want || !want.isConnected || !want.offsetParent) want = focusables(name)[0];
+      if (!want || !want.isConnected || !want.offsetParent) want = (name === 'menu' && screens.menu.querySelector('[data-do=drive]')) || focusables(name)[0];   // the main menu starts on Amunì, not on the first thing in the page (the support card)
       if (name === 'garage') want = garageUI.focusEl() || want;
       if (name === 'options') want = screens.options.querySelector('.pd-otab[aria-selected=true]') || want;   // the column row of the open tab (Design A)   // the garage focuses the current base (step 1) or tab (step 2)
       if (want && name !== 'title') want.focus({ preventScroll: true });
@@ -1132,19 +1132,30 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
   if (cloud) {
     const box = screens.options.querySelector('[data-cloud]'), code = box.querySelector('.pd-cloudcode'), inp = box.querySelector('.pd-cloudin'), msg = box.querySelector('.pd-cloudmsg');
     const rm = box.querySelector('[data-cl="remove"]'), say = k => { msg.textContent = (S[k] || [k, k])[lang === 'it' ? 0 : 1]; };
-    const sync = () => { const s = cloud.status(), off = s.state === 'off'; code.value = off ? '' : cloud.code(); rm.firstElementChild.dataset.k = off ? 'cloudOn' : 'cloudDelete'; rm.firstElementChild.textContent = S[off ? 'cloudOn' : 'cloudDelete'][lang === 'it' ? 0 : 1];
+    const sync = () => { const s = cloud.status(), off = s.state === 'off'; code.value = off ? '' : cloud.code(); rm.firstElementChild.dataset.k = off ? 'cloudOn' : 'cloudDelete'; if (!rm.classList.contains('ask')) rm.firstElementChild.textContent = S[off ? 'cloudOn' : 'cloudDelete'][lang === 'it' ? 0 : 1];
       if (!msg.dataset.keep) { const k = 'cloud' + s.state[0].toUpperCase() + s.state.slice(1); msg.textContent = (S[k] || S.cloudNew)[lang === 'it' ? 0 : 1] + (s.t && s.state === 'saved' ? ' · ' + new Date(s.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''); } };
     const flash = k => { msg.dataset.keep = '1'; say(k); setTimeout(() => { delete msg.dataset.keep; sync(); }, 4000); };
+    // the two buttons that lose something ask first: the first press turns the button into "Sicuru?" and says what goes, the second within 6 seconds does it
+    let askT = 0;
+    const unsure = () => { clearTimeout(askT); for (const x of box.querySelectorAll('.ask')) { x.classList.remove('ask'); const w = x.firstElementChild; w.textContent = S[w.dataset.k][lang === 'it' ? 0 : 1]; } };
+    function sure(b, why) {
+      if (b.classList.contains('ask')) { unsure(); return true; }
+      unsure(); b.classList.add('ask'); b.firstElementChild.textContent = S.sure[lang === 'it' ? 0 : 1];
+      msg.dataset.keep = '1'; say(why); askT = setTimeout(() => { unsure(); delete msg.dataset.keep; sync(); }, 6000);
+      return false;
+    }
     box.addEventListener('click', async e => {
       const b = e.target.closest('[data-cl]'); if (!b) return;
+      if (!b.classList.contains('ask')) unsure();
       if (b.dataset.cl === 'copy') { try { await navigator.clipboard.writeText(code.value); flash('cloudCopied'); } catch (err) { code.select(); } }
       else if (b.dataset.cl === 'restore') {
         const r = await cloud.restore(inp.value);
         if (r.ok) return;
-        if (r.why === 'ask') { if (confirm(S.cloudAsk[lang === 'it' ? 0 : 1])) r.apply(); return; }
+        if (r.why === 'ask') { if (!sure(b, 'cloudAsk')) return; r.apply(); return; }
         flash(r.why === 'bad' ? 'cloudBad' : r.why === 'none' ? 'cloudNone' : 'cloudNet');
       } else if (b.dataset.cl === 'remove') {
         if (cloud.status().state === 'off') { cloud.enable(); sync(); return; }
+        if (!sure(b, 'cloudDelAsk')) return;
         flash((await cloud.remove()) ? 'cloudGone' : 'cloudNet'); sync();
       }
     });
@@ -1200,7 +1211,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     const i = lang === 'it' ? 0 : 1, touchUI = root.classList.contains('touch');
     const sect = k => `<div class="pd-ctlh">${esc(S[k][i])}</div>`;
     const row = (keys, k) => `<div class="pd-ctlr"><span class="pd-ctlk">${keys.filter(Boolean).map(x => `<kbd>${esc(x)}</kbd>`).join('')}</span><span class="pd-ctlt">${esc(S[k][i])}</span></div>`;
-    const hold = key => (i ? 'Hold ' : 'Tieni ') + key;
+    const hold = key => (i ? 'Hold ' : 'Teni ') + key;
     const family = root.dataset.pad || 'xbox';
     const labels = {
       ps: { A:'✕', B:'○', X:'□', Y:'△', LB:'L1', RB:'R1', LT:'L2', RT:'R2', Start:'Options', Select:'Create' },
@@ -1223,7 +1234,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
       ['Shift','RT',['Curri / nata cchiù forti','Run / swim faster']],
       ['Space','A','ctlTouchJump'], ['Z|X','RS','ctlFootLook'],
       ['Q','RB','ctlPadEnter'], ['E','LB','ctlStealCar'], ['R','B','ctlPadCall'],
-      ['J','X',['Ntô circulu trasi nta Sciarra. ' + (labels.LT || 'LT') + ' pi cafuḍḍari', 'Inside the ring, join Sciarra. Use ' + (labels.LT || 'LT') + ' to slap']]
+      ['J','X',['Ntô circulu trasi nta Sciarra. ' + (labels.LT || 'LT') + ' ppì cafuḍḍari', 'Inside the ring, join Sciarra. Use ' + (labels.LT || 'LT') + ' to slap']]
     ]);
     const fight = group(['Sciarra','Sciarra'], [
       ['1–4|Enter','A',['Usa na mossa','Play a move']],
@@ -1235,7 +1246,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     const drive = group(['Ô vulanti','Driving'], [
       ['E','RB','ctlExitCar'], ['W|↑','RT','ctlPadGas'], ['S|↓|Space','LT','ctlPadRev'],
       ['A|D|←→','LS','ctlPadSteer'], ['Shift','A','ctlTouchNitro'], ['H','B','ctlHorn'],
-      ['~F','~LB',['Acchiana cull’ali. Lassa pi planari','Fly with wings. Release to glide']], ['R','L3',['Tuinna nta strata','Reset on the road']],
+      ['~F','~LB',['Acchiana cull’ali. Lassa ppì planari','Fly with wings. Release to glide']], ['R','L3',['Tuinna nta strata','Reset on the road']],
       ['V','~L3','ctlSwap'], ['L','RS ↑','ctlLights'], ['[|]','RS ← →','ctlBlink'],
       ['X','RS ↓','ctlHazard'], ['O','X','ctlDoors'], ['J','~X','ctlHood']
     ]);
@@ -1264,10 +1275,10 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     const pad = root.dataset.padStatus;
     const familyName = { xbox:'Xbox', ps:'PlayStation', switch:'Nintendo' }[family];
     const message = pad === 'connected'
-      ? (i ? 'Connected' : 'Collegata') + ' · ' + (i ? 'Button layout ' : 'Tasti ') + familyName
+      ? (i ? 'Connected' : 'Attaccata') + ' · ' + (i ? 'Button layout ' : 'Tasti ') + familyName
       : pad === 'blocked'
-        ? (i ? 'Gamepad access unavailable in this browser' : 'Accesso al controller non disponibile in questo browser')
-        : (i ? 'Waiting for input. Click the game and press a controller button.' : 'In attesa. Tocca il gioco e premi un tasto del controller.');
+        ? (i ? 'Gamepad access unavailable in this browser' : 'Stu browser un fa usari a manetta')
+        : (i ? 'Waiting for input. Click the game and press a controller button.' : 'Aspittannu. Tocca u jocu e premi un tastu râ manetta.');
     const status = hasPad ? `<div class="pd-ctlr" role="status"><span class="pd-ctlk"><kbd>${i ? 'Controller' : 'Manetta'}</kbd></span><span class="pd-ctlt">${esc(message)}</span></div>` : '';
     ctlGrid.innerHTML = status + touch + (hasPad ? foot + fight + drive + other : '');
   }
@@ -1290,16 +1301,16 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
   addEventListener('pd-radio', e => { tapeView = e.detail; markTape(); });
   function renderCollections() {
     const i = lang === 'it' ? 0 : 1, sp = sucaProgress(), mp = missionProgress(), tp = tapeProgress();
-    const bar = (label, done, total, note) => `<div class="pd-col"><div class="pd-colh"><span>${esc(label)}</span><b>${done == null ? '-' : total ? `${done} / ${total}` : done}</b></div>${total ? `<div class="pd-colbar"><i style="width:${Math.round(clamp(done / total, 0, 1) * 100)}%"></i></div>` : ''}${note ? `<div class="pd-colnote">${esc(note)}</div>` : ''}</div>`;
+    const bar = (label, done, total) => `<div class="pd-col"><div class="pd-colh"><span>${esc(label)}</span><b>${done == null ? '-' : total ? `${done} / ${total}` : done}</b></div>${total ? `<div class="pd-colbar"><i style="width:${Math.round(clamp(done / total, 0, 1) * 100)}%"></i></div>` : ''}</div>`;
     colRows.innerHTML = bar(S.colSuca[i], sp && sp.found, sp && sp.total)
       + bar(S.colFood[i], mp && mp.food && mp.food.done, mp && mp.food && mp.food.total)
       + bar(S.colRaces[i], mp && mp.races && mp.races.won, mp && mp.races && mp.races.total)
       + bar(S.colFares[i], mp && mp.fares, 0)
-      + (tp ? bar(S.colTapes[i], tp.found, tp.total) + `<div class="pd-tapes">${tapeList().map(x => x.found
+      + (tp ? `<div class="pd-colsec"><span>${esc(S.colTapes[i])}</span><b>${tp.found} / ${tp.total}</b></div><div class="pd-coltwo">${tapeList().map(x => x.found
         ? `<div class="pd-tape on" data-title="${esc(x.title)}"><button class="pd-tapeb" data-nav data-tape="${esc(x.id)}" type="button" aria-label="${esc(S.tapePlay[i] + ': ' + x.title)}">${ICON_PLAY}<span class="pd-tapem"><span class="pd-tapen">${esc(x.title)}</span><span class="pd-tapep">${esc(x.place)}</span></span></button><a class="pd-tapeyt" data-nav href="${esc(x.link)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(S.radioVideo[i])}" title="${esc(S.radioVideo[i])}">${ICON_YT}</a></div>`
         : `<div class="pd-tape"><span class="pd-tapem"><span class="pd-tapen">???</span><span class="pd-tapep">${esc(x.quartiere)}</span></span></div>`).join('')}</div>` : '')
-      + (mp && mp.secrets && mp.secrets.length ? `<div class="pd-colh pd-sech"><span>${S.colSecrets[i]}</span><b>${mp.secrets.filter(x => x.on).length} / ${mp.secrets.length}</b></div>`   // secrets: a locked card shows only "???" (src/progress/achievements.js)
-        + mp.secrets.map(x => `<div class="pd-col pd-sec ${x.on ? 'on' : 'lock'}"><div class="pd-colh"><span>${x.on ? esc(x.title[i]) : '???'}</span><b>${x.on ? '\u2605' : ''}</b></div>${x.on ? `<div class="pd-colnote">${esc(x.note[i])}</div>` : ''}</div>`).join('') : '');
+      + (mp && mp.secrets && mp.secrets.length ? `<div class="pd-colsec"><span>${S.colSecrets[i]}</span><b>${mp.secrets.filter(x => x.on).length} / ${mp.secrets.length}</b></div><div class="pd-coltwo">`   // secrets: a locked card shows only "???" (src/progress/achievements.js)
+        + mp.secrets.map(x => `<div class="pd-tape"><span class="pd-tapem"><span class="pd-tapen">${x.on ? '\u2605 ' + esc(x.title[i]) : '???'}</span>${x.on ? `<span class="pd-tapep">${esc(x.note[i])}</span>` : ''}</span></div>`).join('') + '</div>' : '');
     markTape();
   }
 
@@ -1410,9 +1421,9 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     timePane.classList.toggle('clock-locked', locked);
     if (!locked) return;
     const mins = DAY_MS / 60000;
-    clockCard.querySelector('strong').textContent = it ? 'Online · Ora condivisa' : 'Online · Shared time';
+    clockCard.querySelector('strong').textContent = it ? 'Online · Uara ppì tutti' : 'Online · Shared time';
     clockCard.querySelector('p').textContent = it
-      ? `Online non puoi cambiare l’ora o la velocità del tempo. Un giorno dura ${mins} minuti per tutti.`
+      ? `Online un poi canciari l’uara nè a velocità rû tiempu. Na jurnata dura ${mins} minuti ppì tutti.`
       : `You can’t change the time or its speed online. A day lasts ${mins} minutes for everyone.`;
     modeLink.textContent = it ? 'Avutru → Online / Offline' : 'More → Online / Offline';
     updateClockLabel();
@@ -1583,7 +1594,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     const target = e.hours?.[0] ?? NIGHT_HOURS[e.night ? 0 : 1];
     const start = String(target).padStart(2, '0') + ':00';
     const left = untilHour(game.time.hour, target);
-    return lang === 'it' ? `Online non puoi cambiare l’ora. Inizia alle ${start} (tra ${left}).`
+    return lang === 'it' ? `Online un poi canciari l’uara. Accumincia ê ${start} (fra ${left}).`
       : `You can’t change time online. Starts at ${start} (in ${left}).`;
   }
   function nearestQ(x, z) { let q = '', bd = Infinity; for (const c of QX) { const d = (c.x - x) * (c.x - x) + (c.z - z) * (c.z - z); if (d < bd) { bd = d; q = c.name; } } return q; }

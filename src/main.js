@@ -60,6 +60,7 @@ import { createInteriors } from './streetlife/interiors.js';
 import { createDrunk } from './streetlife/drunk.js';   // a drink at a pub's door or at the rave: the screen wobbles (src/streetlife/drunk.js)
 import { createShouts } from './streetlife/shouts.js';
 import { createAmbience } from './audio/ambience.js';   // rain, the scirocco, the sea, gulls, cicadas, crickets, bells, trams and hooves
+import { createFootSound } from './audio/foot-sound.js';   // steps, landings and the vehicle's door
 import { setSfxSource, sfx } from './audio/sfx.js';   // the game's short sounds and beds, on the radio's AudioContext
 import { createCityAudio } from './audio/city-audio.js';   // traffic noise, horns, l'arrotino, the market voices
 import { createMarkets } from './streetlife/markets.js';   // Ballaro, the Vucciria and the Capo as living markets: stall lines along the real streets, awnings, crates, vendors
@@ -87,13 +88,15 @@ import { createClouds } from './environment/clouds.js';   // 3D fair-weather cum
 import { treeWind } from './props/tree-detail.js'; // the wind clock of the tree crowns and leaf cards
 import { createWindLitter } from './environment/wind-litter.js';   // cartaccia, newspapers and dry leaves blown about round the player
 import { createDayNight } from './environment/daynight.js'; // day/night cycle: sun, sky, fog, lamps, windows, headlights (src/environment/daynight.js)
-import { createWeather } from './environment/weather.js';   // the day's weather: clear, cumulus, overcast, scirocco, rain (src/environment/weather.js), stepped by the day/night cycle
+import { createWeather, WX } from './environment/weather.js';   // the day's weather: clear, cumulus, overcast, scirocco, rain (src/environment/weather.js), stepped by the day/night cycle
 import { arrival } from './guide/arrival.js';
 import { mobileSeller } from './spisa/shops.js';
 import { createMinimap } from './ui/minimap.js';
 import { createMapPin } from './guide/map-pin.js';   // the player's own pin and Pòrtami ddà (src/guide/map-pin.js) // round minimap, per-tile pieces (src/ui/minimap.js)
 import { zone } from './ui/hud.js'; // the HUD's zones: one place for each kind of message (src/ui/hud.js)
 import { watchWorldRecovery } from './render/world-recovery.js';
+import { createEnvPrograms } from './render/env-programs.js';
+import { createProgramGate } from './render/programs-ready.js';   // nothing is drawn behind the loading screen while a shader it needs is still being linked
 import { watchGlContext } from './render/glcontext.js';
 import { field } from './services/field.js';
 import { createFrameProbe } from './services/frame-probe.js';
@@ -270,6 +273,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = +THREE.REVISION >= 182 ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.85;
+const envPrograms = new URLSearchParams(location.search).get('warm') !== 'off' ? createEnvPrograms(renderer) : null;
 
 const HAZE = new THREE.Color('#a9c4da'); // distance haze, towards the hazed-blue mountains
 const scene = new THREE.Scene();
@@ -1165,7 +1169,7 @@ function updateHud(dt) {
     const el = document.createElement('div');
     el.id = 'flight-hint';
     el.setAttribute('role', 'status');
-    el.append(...keyed('LB', 'F · ' + T('Tieni pi vulàri', 'Hold to fly')));
+    el.append(...keyed('LB', 'F · ' + T('Teni ppì vulari', 'Hold to fly')));
     zone('act').appendChild(el);
     setTimeout(() => el.remove(), 4800);
   }
@@ -1422,15 +1426,17 @@ canvas.addEventListener('contextmenu', e => { if (canLookOnFoot()) e.preventDefa
 radio = createRadio({ game }); // car radio (src/audio/radio.js): starts on the first tap/key; its controls live in the side menu
 setSfxSource(() => radio);
 const ambience = createAmbience({ camera, car, game, traffic, groundY, getWorld: () => world });
+const footSound = createFootSound({ car });
 const cityAudio = createCityAudio({ scene, camera, car, game, traffic, getRadio: () => radio, mapMarkers, groundY });   // on the radio's AudioContext, so also from the first tap
 if (window.game) { window.game.cityAudio = cityAudio; window.game.ambience = ambience; import('./audio/sfx.js').then(m => { window.game.sfx = m; }); }
 watchVersion(game, { busy: () => missions?.busy?.(), keys });   // a new version: a wall over the game, after the mission in progress (src/services/version.js)
 const coords = createCoords({ game, car, camera, groundY, perf, minimap });
 applyLook(); applySettings();
 // [day/night] after setupUI so the saved start time and cycle speed are known. SUN_DIR becomes the live light direction (sun, then moon).
+await envPrograms?.wait();   // asked for before the data arrived, so usually nothing is left to wait for
 weather = createWeather({ scene, renderer, camera, game });
 if (window.game) window.game.weather = weather;
-const dayNight = createDayNight({ scene, renderer, sun, sky, hemi, camera, game, SUN_DIR, car, vehicle, world, weather });   // world: the streamed tiles' roads for the night light field
+const dayNight = createDayNight({ scene, renderer, sun, sky, hemi, camera, game, SUN_DIR, car, vehicle, world, weather, envPrograms });   // world: the streamed tiles' roads for the night light field
 if (window.game) window.game.dayNight = dayNight;
 clouds = createClouds({ scene, renderer, camera, sky, sun, hemi, game, SUN_DIR });   // after the day/night cycle: they read its sun, sky light and fog
 if (window.game) window.game.clouds = clouds;
@@ -1439,6 +1445,8 @@ const lean = params.get('engine') !== 'off' ? createLeanEngine({ renderer, scene
 renderer.compile(scene, camera); // [perf pass] issue every program link up front so the driver compiles them in parallel instead of one by one on first use
 // and the ones that arrive later (a tile's bridge or fence, a mission's beams, the shadow pass's depth programs, the drink shader) are linked when they join the scene, not at their first draw; ?warm=off for comparing
 let uploadStreetMap;
+const programs = createProgramGate(renderer);
+let warmAhead = () => {};
 if (params.get('warm') !== 'off') {
   const warm = createWarm({ renderer, scene, camera, prewash: dayNight.prewash });
   warm.warmDepth();
@@ -1447,9 +1455,14 @@ if (params.get('warm') !== 'off') {
   dancers.warmPatrol?.(warm.prepareOne);
   hooks.prep = warm.prepare;
   hooks.prepOne = warm.prepareOne;
+  hooks.programsReady = programs.ready;   // a tile's part waits outside the scene until its programs are linked (src/city/world.js place)
   hooks.initTex = t => renderer.initTexture(t);   // Send a texture to the GPU before its first draw (src/streetlife/pubs.js).
   drunk.warm(renderer);
   if (window.game) window.game.warm = warm;
+  warmAhead = warm.ahead;
+  vehicle.prepareCabin(renderer);
+  // A restored context has no programs. Ask for all of them together again, as at the start: one at a time, each at its first draw, took a phone longer than the first load.
+  canvas.addEventListener('webglcontextrestored', () => { renderer.compile(scene, camera); warm.again(); });
 }
 // ?bench: the device measures itself and shows the numbers (src/diag/bench.js, docs/PERF.md). A file of its own that only this link fetches: without the parameter nothing of it loads or runs.
 if (params.has('bench')) import('./diag/bench.js').then(m => m.runBench({ game, renderer, scene, camera, vehicle, world, lean, cutoutsLast, canvasStats, roadVerts, CHUNKS0: SHADE && CHUNKS0, sys: { traffic, pedestrians, world, dayNight, clouds, weather, minimap, sea, cityAudio, missions, roadwear, markets, shouts, net, drunk, suca, stadium, carretto, coords, playlog, horn, vehicle, props: propsApi } }));
@@ -1468,7 +1481,9 @@ const LOAD_DRAW_MS = params.has('loaddraw') ? +params.get('loaddraw') : 250; let
 if (world) world.hurry = 2;   // 2: the long build budget of the first loading screen (src/city/world.js cfg.loadMs)
 (function waitForCity(t0 = performance.now(), calm = 0) {
   calm = !world || world.visiblePending() === 0 ? calm + 1 : 0;
-  if (calm < 2 && performance.now() - t0 < 25000) {
+  const settled = calm >= 2 || performance.now() - t0 >= 25000;
+  if (settled) warmAhead();
+  if (!settled || !programs.open()) {
     // The first quiet frame has the near geometry. Draw it under cover
     // instead of deferring all its buffer uploads to the first reveal.
     if (calm === 1) loadDrawn = -Infinity;
@@ -1588,6 +1603,7 @@ function frame(now) {
   dancers.update(dt);   // after the crowd's step: the people it places are drawn by pedestrians.draw below; it holds still (and the song stops) while the game is paused
   dancehall.update(dt);   // the Shakalab dancehall of Piazza Magione at night (src/streetlife/dancehall.js), the same way
   cityAudio.update(dt, game.state === 'pause'); ambience.update(dt);
+  vehicle.audio.setRoom(radio?.heard ? 0 : 1);   // the engine comes up when no music is on
   if (game.state === 'play') { missions.update?.(dt); mapPin.update(dt); }
   drunk.update(dt, away / 1000);
   updateSpisa();
@@ -1690,6 +1706,7 @@ function frame(now) {
     const jump = footJump > 0 ? (jumpLaunch-footJumpV)/(2*jumpLaunch) : null;
     avatar.draw(game.state === 'pause' ? 0 : dt, pedestrian.sprite, jump, footTurn, water, swing, sfida?.body?.(), hop);
   }
+  footSound.update(avatar, footJump, game.state === 'play', WX.wet);
   drawBlend(false);
   if (world) world.overview = game.state === 'title';
   if (game.state === 'title') car.boostT = 0;   // the push after a good mission is lost when play is left (back to the title)
@@ -1710,6 +1727,7 @@ function frame(now) {
   if (probing) probe.phase('hud');
   if (groundGuide) { groundGuide.mesh.visible = !sfida?.active(); groundGuide.update(dt); }   // no marks on the road during a Sciarra (the owner, 11 Dec 2026)
   if (loadingUp && LOAD_DRAW_MS > 0) { const tn = performance.now(); if (tn - loadDrawn < LOAD_DRAW_MS) { propsApi.pump?.(camera); return; } loadDrawn = tn; }
+  if (loadingUp || recovery.rebuilding) { warmAhead(); if (!programs.open()) { propsApi.pump?.(camera); return; } }
   if (!game.noRender) {
     if (probing) probe.draw();
     vehicle.drawCockpitDisplays(renderer, radio?.view, now, drawPedestrians, minimap, hudStreet || hudLand, game.settings.units);

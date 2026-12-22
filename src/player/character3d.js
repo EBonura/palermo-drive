@@ -2,9 +2,10 @@
 // gameplay. The inner group is animated in shoe space or cab space (+Z ahead).
 import {
   AnimationClip, Bone, BufferGeometry, CanvasTexture, DoubleSide, Euler, Float32BufferAttribute,
-  Group, MeshBasicMaterial, NearestFilter, Quaternion, QuaternionKeyframeTrack, SRGBColorSpace,
+  Group, MeshBasicMaterial, NearestFilter, Object3D, Quaternion, QuaternionKeyframeTrack, SRGBColorSpace,
   Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3, VectorKeyframeTrack
 } from 'three';
+import { poseIdle } from './character/idle-moments.js';
 import { clean, params } from './character/garage.js';
 import { build } from './character/parts-original.js';
 import { motions, setStature } from './character/rig.js';
@@ -18,7 +19,9 @@ const T = {
   Group, MeshBasicMaterial, NearestFilter, Quaternion, QuaternionKeyframeTrack, SRGBColorSpace,
   Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3, VectorKeyframeTrack
 };
+const stepping = { Walk: 1, Jog: 1, Sprint: 1, Backpedal: 1 };
 let library;
+const moment = new Object3D();
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 // Bind directly to the 13 known bones. One track set is sampled per frame,
@@ -49,6 +52,7 @@ export function createCharacter3D(look) {
   root.name = 'Local driver';
   const state = {};
   let actor, clips, bones, previous, oldHeight;
+  let still = 0;   // seconds on the spot
   let gait, cycle, fade, slapTime, lastCab, lastSteer;
   function release() {
     if (!actor) return;
@@ -114,9 +118,14 @@ export function createCharacter3D(look) {
       sample(clip, .21 + .56 * clamp(jumpPhase, 0, 1));
       bones[0].position.y = .807;
     } else {
+      const half = cycle >= .5;
       cycle = (cycle + dt * tempo / clip.duration) % 1;
+      // A foot lands at 0 and at .5 of every gait (locomotion.js): counted for its sound.
+      if (stepping[name] && half !== (cycle >= .5)) root.userData.steps = (root.userData.steps || 0) + 1;
       sample(clip, cycle * clip.duration);
     }
+    still = name === 'Idle' && swing < 0 ? still + dt : 0;
+    if (still) poseIdle(bones, still, moment);
     if (fade > 0) {
       fade = Math.max(0, fade - dt * 9);
       const weight = fade * fade * (3 - 2 * fade);
@@ -133,6 +142,7 @@ export function createCharacter3D(look) {
   }
 
   function ride(anchors, action, phase = 0, side = 1, steer = 0, time = 0) {
+    still = 0;
     root.userData.gait = action;
     gait = null;
     slapTime = -1;
@@ -160,6 +170,7 @@ export function createCharacter3D(look) {
     beginPose(standing = 1) {
       setStature(actor.children[0], standing);
       gait = lastCab = null;
+      still = 0;
       slapTime = -1;
       return actor;
     },
