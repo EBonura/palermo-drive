@@ -1148,6 +1148,23 @@ For the worker pool (`work-pool.js`, `tasks.js`, not merged): the canvas paintin
 
 A profile of a cold load at 6x had three.js drawing for 4.2 s of the 20.7 s the loading screen was up: full frames that nobody sees. `src/main.js` now draws one frame in every 250 ms while the screen is up (`?loaddraw=0` draws every frame as before, `?loaddraw=1000` one a second); the draw is not stopped, because it is what uploads textures and buffers, links programs and gives the props' builders their turn. `loadtime.mjs --cpu 6` on a machine busy with other work, three alternating runs, loading screen out at: every frame 26.7, 24.9, 25.6 s (the wait is capped at 25 s after the page's own start); one in 250 ms 23.9, 23.7, 23.2 s; one a second 22.4, 21.9 s (two runs). With one a second the first four frames after the lift were 61 to 81 ms against 29 to 47, so 250 ms was taken.
 
+### The city first behind the loading screen (22 Dec 2026)
+
+The play log of the five days before: from the page's own start to the first world draw, a median of about 7 s on iPhone Safari, 19 s on a Mali G57, 24 s on a Mali G52 (the log has no entry for the moment the loading screen leaves). A profile of a cold load at 6x showed the tiles in view ready to be built and waiting: building had about a third of the time between the first frame and the lift, and the screen left at its 25 s cap with 10 to 20 things in view unbuilt. The rest went to updates of a world nobody could see.
+
+Done, with the same city at the end:
+
+- **Between two drawn frames only the city is built** (`frame()` in `src/main.js`, while `loadingUp`): the world, the props, the traffic and the people run every frame; the sea, the map, the missions, the light and the rest run in the frames that are drawn, one in 250 ms.
+- **The first view is asked for before the vehicles and the crowd are built** (`src/city/early.js`): the manifest, the walls, the nine tiles round the start, the far ground and the hills. The workers start on the wall atlas then too (`primeAtlas` in `src/buildings/buildings.js`, not in WebKit, which paints it on the page).
+- **One `renderer.compile` for all the meshes of a call** (`compileAll` in `src/render/warm.js`): three walks the whole scene for its lights at every compile. The programs are asked for at the same moment as before; shadow programs stay out of the batch, and an error falls back to one compile a mesh.
+- **Less arithmetic**: the crowd's bone matrices once a pose (270 to 193 ms on a Mac for all the looks), a box round each track in `src/landmarks/rail-strip.js` (331 to 23 ms on made-up tracks), the last corner's shading remembered in `bakeOcclusion` (177 to 147 ms).
+
+`loadtime.mjs --cpu 3 --net 9000,60`, three alternating runs on a very busy Mac (load 130 to 190), page opened to loading screen out: live (0.5 at f7ba0a29) 24.8, 22.5, 25.4 s; the performance branch at 33119b02 27.1, 32.2, 26.5 s; with this 20.8, 22.0, 22.9 s. From the first frame to the lift: 14.2, 12.7, 14.5; 15.9, 15.0, 15.8; 11.2, 11.9, 12.3 s. At 6x the lift stays at the cap for all of them, but building has 45 to 47% of that time instead of 31 to 33%. The median of the first twelve frames after the lift was 28, 30 and 36 ms against 25, 25 and 27 (live 28, 24 and 33).
+
+Checked: the same 190 programs at the Quattro Canti once the minifier's names are taken out; tile geometry (`tilehash.mjs`) differs between the two builds only where two loads of one build differ, but for one tile's building detail at Mondello in one of two runs; ten views (`shotdiff.mjs`) differ only in what moves; three first visits in WebKit with a cold shader cache kept the context, longest GL wait 0.5 s. No real phone has run it yet.
+
+Where the rest goes (`loadtime.mjs --prof 1 --keep`, then `loadprof.py`): `createTraffic` is the largest single wait before the first frame, 2.7 s at 6x.
+
 ## The first tap, the first flight, the first hit (20 November 2026)
 
 Aim: single long frames the player feels, not the average. A 30 s scenario script (kept outside the repo, `scen.mjs` of the 19 November check) had found a 50 to 630 ms frame at the first tap, a 180 to 200 ms one at the first flight and 50 to 110 ms ones while driving fast on a slow processor. Headless Chrome on the M3 Max (busy: load average 12 to 20), desktop 1280x720 and phone profile (844x390, DPR 3, CPU x4), a new browser for every run (the first audio context of a browser process is the dear one, so a browser reused for several runs hides it), long animation frames from `PerformanceObserver` plus the `?rec` stutters. Not an old Android phone: the audio device, the main thread and the GPU there cost other amounts, so what follows says where the time goes and that it moved, not what a Mali phone feels.
