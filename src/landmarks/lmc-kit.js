@@ -243,6 +243,7 @@ const _c = new THREE.Color();
 // o: p [x,y,z], ry/rx/rz (YXZ), s [sx,sy,sz], M parent matrix, c tint, uv 'world' | 'keep' (uvk, uvo), noao
 export function part(key, g0, o = {}) {
   if (!DEFS[key]) throw new Error('no material ' + key);
+  if (key === 'tile' && typeof o.c === 'string' && parseInt(o.c.slice(3, 5), 16) < 0.72 * parseInt(o.c.slice(1, 3), 16)) o = { ...o, c: '#e4cabc' };   // the tiles are terracotta already: a terracotta tint on top of them came out scarlet
   const part = makePart(g0, o, DEFS[key].texM, BASEY, true);
   if (o.breakable || collecting) part.breakable = o.breakable || collecting;
   collectPart(key, part);
@@ -341,6 +342,19 @@ export function tiledRoof(pts, y, o = {}) {
   }
   emit(o.cap || 'tile', o.capC || o.c || '#e4cabc');
   return true;
+}
+// Plain shuttered windows for the walls of a palace that no photograph shows but the aerial has windows on: one small panel each, spaced along every edge of a footprint that is long enough.
+// rows: [[y of the sill, height, width, 'arch'|undefined], ...] over y0; o.skip(i, a, b) leaves an edge plain, o.bay the spacing, o.c a tint
+export function sideWindows(pts, y0, rows, o = {}) {
+  defMat('sideWin', 128, 128, [1, 1], (g, w, h) => { for (const k of [0, 1]) { const x = k * 64; g.fillStyle = '#e6dac2'; g.fillRect(x, 0, 64, h); g.fillStyle = '#2b3230'; g.fillRect(x + 8, 9, 48, 113); g.fillStyle = k ? '#4a5a4c' : '#5c4636'; g.fillRect(x + 9, 10, 23, 111); g.fillRect(x + 33, 10, 22, 111);
+    g.fillStyle = 'rgba(0,0,0,0.28)'; for (let y = 14; y < 118; y += 5) { g.fillRect(x + 12, y, 17, 2); g.fillRect(x + 36, y, 16, 2); } g.fillStyle = 'rgba(60,46,30,0.45)'; g.fillRect(x, 122, 64, 6); } });
+  let area = 0; pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1]; });
+  const sg = area > 0 ? -1 : 1, bay = o.bay || 3.6;
+  pts.forEach((a, i) => {
+    const b = pts[(i + 1) % pts.length], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), n = Math.floor((l - 0.8) / bay); if (n < 1 || o.skip?.(i, a, b)) return;
+    const M = frame((a[0] + b[0]) / 2, y0, (a[1] + b[1]) / 2, -dz / l * sg, dx / l * sg);
+    for (let k = 0; k < n; k++) for (const [y, hh, ww] of rows) panel('sideWin', ww, hh, { M: mul(M, tr((k + 0.5) * l / n - l / 2, y, 0.05)), uvk: [0.5, 1], uvo: [o.green ? 0.5 : 0, 0], c: o.c, noao: true });
+  });
 }
 // pyramid roof on a w x d base (base-centred at p)
 export function pyramid(key, w, d, h, o = {}) {

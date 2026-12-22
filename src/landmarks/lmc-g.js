@@ -4,7 +4,7 @@
 // photographs (nothing of them is stored); the notes are in docs/faithfulness/landmarks.md (review 2). `pave` on a spec lists ground polygons that src/city/world.js paves (the terrain, no mesh).
 import { streamed } from './parts.js';
 import * as THREE from 'three';
-import {
+import {tiledRoof, 
   PI, bx, gridMesh, begin, end, endSteps, pauseModel, defMat, part, box, cyl, lathe, sphere, cone, panel, extrude, archBay, prism, shell,
   mul, tr, rotY, frame, pairsOf, groundRange, groundY, initShared, ensureTrunk, paintAshlar, paintFacade, noiseDots, streaks, RNG, palm, rail, balus, archShape, wood } from './lmc-kit.js';
 import { furniture } from './lmc-kit.js';
@@ -431,6 +431,8 @@ function* buildStazione() {
   for (let i = ST_SEC.length - 1; i >= 0; i--) { const s = ST_SEC[i], z = s[4] === 'l' ? -5.4 : zb(s) - 0.05; front.push(at(s[1], z), at(s[0], z)); }
   shell('stzWing', front.concat(ST_P.slice(11)), [ST_H], gy, ST.HW, { lo: gr.lo - 1.5, roof: '#9b968b', cc: TRIM });
   ticketHall(gy);
+  // the two tiled roofs of the side buildings towards the platforms (aerial)
+  for (const q of [[[410, 345], [443, 330], [482, 402], [448, 420]], [[284, 427], [318, 412], [358, 478], [322, 496]]]) tiledRoof(q.map(([u, v]) => [513 + (u - 320) * 0.375, 659 + (v - 320) * 0.375]), gy + ST.HW + 0.3, { eave: 0 });
   // a textured cell on a panel
   const cell = (key, w, h, o) => { const c = ST_CELL[key]; panel('stzAtlas', w, h, { uvk: [c[1] / 1024, 1], uvo: [c[0] / 1024, 0], ...o }); };
   const slab = (x0, x1, y0, y1, z0, z1, c, o = {}) => bx('stzStone', M, x0, x1, y0, y1, z0, z1, { c, ...o });

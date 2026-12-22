@@ -22,7 +22,7 @@
 //  ochre ashlar ground floor, white wall with ochre window frames, small square attic frames, two round openings, the plaques, the arms, MONTE DI SANTA ROSALIA over the rusticated portal, lamps, dentil cornice.
 //  Not verified: the first 14 m of the front from its east end (no windows drawn there), the other three faces (plain ochre foot, white wall and cornice), the courtyard (only the glimpse through the gate), the roof.
 import * as THREE from 'three';
-import { tiledRoof, PI, bx, box, cyl, sphere, extrude, panel, part, prism, begin, end, defMat, frame, groundY, initShared, noiseDots, streaks, pairsOf, RNG } from '../lmc-kit.js';
+import { sideWindows, tiledRoof, PI, bx, box, cyl, sphere, extrude, panel, part, prism, begin, end, defMat, frame, groundY, initShared, noiseDots, streaks, pairsOf, RNG } from '../lmc-kit.js';
 
 // ---- shared helpers
 const inPoly = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
@@ -264,6 +264,7 @@ function buildPalazzoUtveggio() {
   begin(y0);
   prism('flat', pts, y0 + UTH - 0.05, y0 + UTH + 0.12, { c: '#a08474', noao: true }); tiledRoof(pts, y0 + UTH + 0.1, { eave: -0.3 });
   plainWalls(pts, y0, lo, UTH, '#c6ae86', [8, 9]);
+  sideWindows(pts, y0, UTFL.map(y => [y + 0.9, 2.0, 1.2]), { skip: i => i === 8 || i === 9, bay: 4.2, green: true });
   const E = face(pts, pts[8], pts[9], y0), S = face(pts, pts[9], pts[10], y0);
   for (const F of [E, S]) wall(F.M, 0, F.L, lo - y0, 0, 0.02, '#7d756a');
   const dress = (F, bays, nCons) => {
