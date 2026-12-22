@@ -36,7 +36,8 @@ All frames are binary, little endian, first byte is the type. A text frame close
 | 5 TO | `[5][handle u16][direct]` | A direct message for one player. |
 | 8 STREET_STATE | `[8][state][impact × 0..4]` | v3 after CAPS bit 2. Sending the same player state with an empty suffix opts into receiving nearby hits. |
 | 9 BUNDLE | `[9]([length u8][frame]) × 2..4` | v3 after CAPS bit 3. Up to 96 bytes total. Only types 2–8, validated before dispatch. Every inner frame still pays its ordinary rate and address budget. |
-| 10 FLEET | `[10][length u8][complete STATE or STREET_STATE frame][optional snapshot]` | v3 after CAPS bit 4. Length includes the pose type. Sending this once opts in even with an empty suffix. It occupies one ordinary pose frame and cannot be bundled. |
+| 10 FLEET | `[10][length u8][complete STATE or STREET_STATE frame][optional snapshot]` | v3 after CAPS bit 6. Length includes the pose type. Sending this once opts in even with an empty suffix. It occupies one ordinary pose frame and cannot be bundled. |
+| 11 SESSION | `[11][number × 8 bytes]` | v3 after CAPS bit 5, once per connection. A random number the page made when it was opened, never all zeros. An earlier connection with the same number is the same page before its network changed: it is closed at once (1001) instead of standing in the street until it times out. Told to nobody. |
 
 ## Relay to client
 
@@ -51,13 +52,13 @@ All frames are binary, little endian, first byte is the type. A text frame close
 | 7 ONLINE | `[7][online u16]` | The number of connected players changed. At most once every 10 s per connection, and only on the back of a frame that connection sent, never from a timer. |
 | 8 BATCH | `[8][n u8][handle u16][state] x n` | v3 only. 2 to 16 states for one receiver in one frame, each exactly what a STATE frame of that handle would have carried (18 bytes, 20 with the height flag), so at most 354 bytes. The receiver treats each entry as a STATE. |
 | 9 AUDIENCE | `[9][band u8]` | v3 only. How far the nearest player that holds this one is: 0 nobody, then 1 to 8 for under 50, 100, 150, 250, 350, 600, 1200 m and beyond. See "Audience". |
-| 12 CAPS | `[12][flags]` | v3. Bits 0 through 4 advertise the long roster, vehicle parts, street impacts, uplink bundles and peer traffic snapshots respectively. |
+| 12 CAPS | `[12][flags]` | v3. Bits 0 through 3 advertise the long roster, vehicle parts, street impacts and uplink bundles, bit 5 SESSION and bit 6 peer traffic snapshots. Bit 4 was the trial of the snapshots at two squares and is not used again. |
 | 15 STREET_TIME | `[15][Unix ms u48]` | Sent once after CAPS to align local route clocks. |
 | 16 STREET | `[16][sender u16][impact × 1..4]` | Only to players who sent STREET_STATE and hold the sender. |
 | 17 STREET_SYNC | `[17][Unix ms u48][echoed state tick u16]` | Only to the sender on opt-in, after a state gap over 15 s or on room wake. The next estimate follows on a state after 3 s, then every 30 s while updates continue. No additional uploads or timers. |
-| 96 FLEET | `[96][sender u16][snapshot]` | At most 32 nearest opted-in players who hold the sender and are within 85 m. |
+| 96 FLEET | `[96][sender u16][snapshot]` | At most 32 nearest opted-in players who hold the sender and are within 240 m. |
 
-A peer traffic snapshot contains `[zone u8][time low u32][count u8][record × count]`. Zones 1 and 2 are accepted, with up to 64 opaque 10-byte records. The relay forwards at most two snapshots per second from each sender (burst three) and four per second to each recipient (burst six). Over budget it discards just the snapshot. The opt-in survives hibernation. The relay never simulates traffic, stores snapshots or schedules a wake-up for this feature.
+A peer traffic snapshot contains `[3][time low u32][count u8][centre x i16][centre z i16][record × count]`, with up to 64 opaque 11-byte records (route u16, departure u32, clock u24 in 10 ms, sideways shift i8 in 10 cm, pace u8 in hundredths). The relay forwards at most two snapshots per second from each sender (burst three) and four per second to each recipient (burst six). Over budget it discards just the snapshot. The opt-in survives hibernation. The relay never simulates traffic, stores snapshots or schedules a wake-up for this feature.
 
 An impact takes 8 bytes. The first byte holds a 4-bit sequence and a 4-bit kind (1 vehicle, 2 walker, 3 theft, 4 vendor, 5 vendor theft, 6 vehicle lane timing). A u32 actor ID and three velocity or timing bytes follow. Only receivers within 55 m get timing corrections. The sender puts the highest priority hit first. Within 55 m all four can arrive, up to 120 m only two and up to 180 m only the first non-walker. The relay processes at most four hit groups per second per sender (burst six) and forwards at most fifteen per second per recipient (burst thirty). Overflow drops effects while the player state continues through ordinary batching and distance checks. Hits are never replayed or saved.
 

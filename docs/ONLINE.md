@@ -11,6 +11,8 @@ Until 20 November 2026 this was peer to peer (Trystero over Nostr relays, WebRTC
 | `src/online/online.js` | The client: name card and consent, players by handle, sending, drink offers, phrases, the panel and the debug box. `createOnline(env)`, called from `src/main.js`. |
 | `src/online/wire.js` | The frames, packed and read. No DOM and no socket: every byte from the relay is checked here. |
 | `src/online/link.js` | The one WebSocket and its reconnecting (backoff with jitter). Knows nothing about the game. |
+| `src/online/pulse.js` | Notices a connection that looks open and leads nowhere (below, "Connecting") |
+| `src/online/peer-pilot.js`, `peer-fleet.js` | Who sends the traffic around it to the players near by, and how it is packed (docs/STAGING.md, "Traffic shared between players") |
 | `src/online/status.js` | Why there is nobody (relay full, over for today, cannot be reached): asking `/status`, the local time of 00:00 UTC, and every line the player is told, in both languages. |
 | `src/online/relay-url.js` | The address of the relay, in one place. Empty means the game never connects. |
 | `src/online/panel.js`, `wheel.js`, `phrases.js` | The multiplayer section on the street, the talk wheel, the fixed list of phrases. |
@@ -45,7 +47,7 @@ All frames are binary, little endian, the first byte is the type, at most 96 byt
 | 9 AUDIENCE | `[9][band u8]` how far the nearest player that holds us is: 0 nobody, 1 to 8 for under 50, 100, 150, 250, 350, 600, 1200 m and beyond; sent only when it changes band |
 | 10 SAY_FAR | `[10][handle u16][phrase u8][info]` a phrase from a player within 1 km that we do not hold |
 | 11 ROSTER | `[11][online u16][n u8]` then n x `[handle u16][x i16][z i16][info]`: the answer to `[6]`, at most 40 entries |
-| 12 CAPS | `[12][flags u8]` sent once right after a v3 WELCOME: bit 0, the relay answers `[6][1]`; bit 1, the relay takes `[7]` (Garage parts). Other bits are ignored |
+| 12 CAPS | `[12][flags u8]` sent once right after a v3 WELCOME: bit 0, the relay answers `[6][1]`; bit 1, the relay takes `[7]` (Garage parts); the others are in relay-worker/README.md |
 | 14 PARTS | `[14][handle u16][code] x n` the Garage parts a player we hold wears, 0 to 16 codes (part index in 4 bits, option index in 3), sent after its ENTER and whenever they change, only to a game that sent `[7]`. A game's own `[7][code] x n` goes the other way, only after CAPS bit 1, and is also its yes. The info stays name only, so a name is never cut and a game from before is never sent a frame it does not know |
 | 13 ROSTER_LONG | `[13][online u16][n u16]` then the same n entries: the answer to `[6][1]`, everybody but the asker, at most 300 |
 
@@ -79,6 +81,8 @@ The socket is open while the player is online and the game has been played in th
 - After 6 failed attempts in a row with no successful connection in between, the link is stopped: no more tries on its own timer at the pace of the backoff. The player still sees the last state it knew (full, over for today, not available, or "Online..."), unchanged, and solo play carries on.
 - A stopped link tries again (one attempt each) when the player asks (pressing "Gioca online" again, or the switch in Options, or going solo and back: at once, whatever it was waiting for); once in each hour at a random moment of it (the hours are counted from when it stopped, one attempt in each, so a crowd does not come back together); and when the browser says the network is back (`online`) or the page becomes visible after being hidden for at least 10 minutes, but those two at most once in 10 minutes. A game that is paused and played again does not count as asking.
 - A reason that lasts until the day is over (`quota` or `budget` from `/status`, or the close for the address's own share) stops it until 00:00 UTC has passed plus a random 0 to 10 minutes, and neither the hour nor the network nor the tab gets in the way; only the player asking does. If it is still the reason after that, it waits for the next midnight. A reason from the day before is not a reason.
+- While the browser says there is no network nothing is counted: one attempt after 30 s, then after twice as long each time up to 10 minutes (the browser can be wrong), and one at once when it says there is a network again. A link that had already stopped keeps to its hours.
+- A connection can look open and lead nowhere for minutes (a phone that changed network or slept). The relay answers a position sent more than 30 s after its last clock message, and always answers a request for the list; when such an answer does not come within 12 s (6 s for the list, asked for when the page was hidden for 20 s or more or the phone changed network) the socket is replaced at once, and the relay closes the old one (SESSION in relay-worker/README.md).
 - A connection that stayed up 15 s resets everything (the six attempts start again from 1 s); one that dropped at once does not.
 
 After each attempt the page may ask the relay why (next section), at most one request per attempt, none while stopped. `tools/online/link-check.mjs` (fake socket and clock, a simulated 24 hours) and `relaydown.mjs` test it; `relaydown.mjs` expects a relay that comes back to be found at once when the player asks and when the browser says the network is back, and not on its own within seconds (the hourly attempt is only tested with the fake clock).
@@ -247,6 +251,7 @@ Build the page with `node tools/build/build.mjs --test-relay --out <dist>` (the 
 | `extensions.mjs` | does a relay answer permessage-deflate (it should not) |
 | `relay-worker/test/v3-e2e.mjs` | protocol 3 against a running `wrangler dev`: HELLO and WELCOME, sets, audience, batches |
 | `relay-worker/test/roster-e2e.mjs` | the bare and the long roster, CAPS, the shared rate gap and malformed requests, against a running `wrangler dev` |
+| `pulse.test.mjs` | when a silent connection is taken for dead, with a fake clock; no browser |
 | `roster.test.mjs` | `node --test tools/online/roster.test.mjs`: the game's reading of both roster frames and CAPS, 0 to 300 entries, truncated and over-long frames; no browser |
 
 ### Protocol 3 (20 Nov)

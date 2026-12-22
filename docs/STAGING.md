@@ -23,11 +23,11 @@ Each foreground minute, cell budget or page exit flushes a histogram and up to 2
 
 The companion stats server aggregates the last seven days privately at /field.html?shared. Automated browser tests intercept beacons before they reach shared statistics.
 
-## Peer traffic trial at Piazza Marina and Francia
+## Traffic shared between players
 
-The relay forwards snapshots when it advertises CAP_FLEET. The game still simulates traffic on players’ devices. When at least two players are within 70 m of a test point and 80 m of each other, each client chooses the lowest eligible connection number it can see. One player can publish up to 64 ordinary vehicle route clocks every 750 ms, including while stationary. The receiver validates each departure and returns to local simulation after 1.6 s of silence. Different groups can elect different senders. Buses, vendors and collision events keep their existing rules.
+Every phone simulates the traffic from the same timetable. Players within 225 m of each other also tell each other where the vehicles around them are on it (up to 64 each, every 750 ms, inside a position that was due anyway when there is one), and the player nearest to a vehicle decides for it. A phone within 40 m of another that already sends does not send. A player who has just connected or jumped only listens for 4 s. A vehicle in view that is elsewhere for the other player drives there. Buses and carriages are included; the knife-grinder and collisions keep their own rules. A relay that does not advertise CAPS bit 6 gets nothing and the timetable alone is used, as before.
 
-For a manual comparison, enter the same site on two devices. Stop together, join late, then leave one device running alone. To use the previous behavior, open staging with `?pilot=off` on **both** devices. Older relays automatically use the previous behavior.
+For a comparison without it, open staging with `?pilot=off` on **both** devices. The cost is at most 1.33 frames a second from each sender, and only when it is not already sending its position that often; nobody sends anything for this while alone.
 
 The following commands use isolated, muted Chrome sessions and require an empty staging room. They check the installed staging build. The control can fail the original distance limits, which apply to both modes.
 
