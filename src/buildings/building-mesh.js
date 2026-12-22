@@ -127,7 +127,7 @@ export class FaceWriter {
 
 // One compact face record carries unrounded corners and a single colour,
 // normal and layer. The fourth corner of a triangle can hold a shade normal.
-const spare = [], STRIDE = 32;
+const spare = [], STRIDE = 32, SPARE = 96;   // at most 6 MB kept: with 24 pages, and given back only when the mesh was wrapped, a load made some 170 MB of them
 export class FaceRecords extends FaceWriter {
   constructor() { super(); this.faces = 0; this.page = null; }
   beginFace(op,x,y,z,l,c) {
@@ -168,7 +168,7 @@ export class FaceRecords extends FaceWriter {
   tDown(p,q,r,l,c) { this.record(4,p,q,r,null,0,0,0,l,c); }
   payload() { return { pages:this.pages, faces:this.faces, n:this.n, ni:this.ni }; }
   release() {
-    for (const a of this.pages) if (spare.length < 24) spare.push(a);
+    for (const a of this.pages) if (spare.length < SPARE) spare.push(a);
     this.pages.length=0;
     this.page=null;
   }

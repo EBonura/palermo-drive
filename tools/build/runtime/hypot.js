@@ -1,5 +1,6 @@
 // Math.hypot without its cost: V8 calls out to a built-in that takes about 190 ns and boxes every number. The same sum in the same order (scaled by the largest, Kahan's
 // compensation), so the same bits; tools/build/build.mjs puts it wherever a bundle says Math.hypot. Two and three arguments are done here, everything else, and anything
+// that is not finite, is left to the engine. Test: tools/build/hypot.test.mjs
 const { hypot } = Math;
 export function pdHypot(a, b, c) {
   const count = arguments.length;
