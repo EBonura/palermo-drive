@@ -780,7 +780,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   const S = v => v.jamT || 0;   // jam time (integrate): unlike stuck it is not reset by a moment's creep, so a breaker that lets a vehicle go keeps letting it go until it has moved
   function mustHold(v, e, rem, exitSpace) {
     const n = e.b, ty = v.ty, sg = e.sg;   // sg: the junction is signalled, and the light is green for this vehicle (red and amber stop it before it gets here)
-    if (NDEG[n] < 3) return false;
+    if (NDEG[n] < 3 || v.exitTail && v.ignored) return false;
     if (sg ? S(v) > 3.5 : v.wait > 9) return false;               // gridlock breaker (at a signal: stopped for 3.5 s on green, the green is not to be wasted)
     const gh = v.ghost && v.ghost.until > time ? v.ghost.set : v.pass ? v.pass.past : null;
     if (exitSpace < ty.L + 1.2 && v.wait < 2 && !(gh && gh.has(v.exitO))) { v.why2 = v.exitO; return true; } // keep the box clear, briefly
@@ -1086,6 +1086,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const ot = v.ot && v.ot.ph ? v.ot.o : null;   // going round these (planOt): not leaders on the route, and close up to them while the nose swings out
     // leaders along the route
     const gh = v.ghost && v.ghost.until > time ? v.ghost.set : v.pass ? v.pass.past : null;   // a deadlock being broken (unjam): the vehicles of the knot do not see one another for a moment
+    const leaving = v.exitTail && v.ignored;   // the shared traffic goes through this one, so it does not wait for it either
     let base = -v.t;
     for (let k = 0; k < route.length && k < 3 && !v.pav; k++) {   // (a rider on the pavement has no leader in the road)
       const list = route[k].veh;
@@ -1093,7 +1094,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         const o = list[i]; if (o === v) continue;
         const d = base + o.t;
         if (k === 0 && d <= 0) continue;
-        if (gh && gh.has(o)) continue;
+        if (gh && gh.has(o) || leaving && o.street) continue;
         if (k === 1 && o.v < 2 && o.t - o.ty.L / 2 < exitSpace) { exitSpace = o.t - o.ty.L / 2; v.exitO = o; } // free room past the node
         if ((filt && o === v.filtO) || (o.hold && o.why2 === v) || (v.stuck > 20 && o.stuck > 10 && !o.qP) || (ot && ot.includes(o))) continue;
         interact(leader, ty, sp, sab, ot, d - L2 - o.ty.L / 2, o.v, o);
@@ -1108,7 +1109,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       const i = indexed ? drivers.ids[k] : k;
       const dx = PX[i] - v.x, dz = PZ[i] - v.z;
       if (dx > 30 || dx < -30 || dz > 30 || dz < -30) continue;
-      const o = vs[i]; if (o === v || (o.fly && o.fly.y > 2.6)) continue;
+      const o = vs[i]; if (o === v || (o.fly && o.fly.y > 2.6) || leaving && o.street) continue;
       const al = dx * fx + dz * fz; if (al <= 0 || al > reach + L2 + o.ty.L / 2) continue;
       const lt = dx * rx + dz * rz;
       if (Math.abs(lt) > o.ty.halfDiagonal + ty.W / 2 + .15) continue;
@@ -1819,8 +1820,11 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     sellers.update(focus.x,focus.z,now,synced?null:vs,baseY);
     if(synced)for(const v of vs)if(!v.street && v.vendorId===undefined){
       const own=!v.fly && !v.grinder && !v.dwell && !v.sigHold && !v.driverOut;
-      v.aside=own && v.stuck>4;
-      v.ignored=own && v.stuck>15;   // no way round it either: through it rather than a street that never moves again
+      // One that drives on past the end of its shared route is on this phone alone, and
+      // often turns across a queue: it and the shared traffic would wait for each other.
+      const tail=own && v.exitTail;
+      v.aside=own && v.stuck>(tail ? 1 : 4);
+      v.ignored=own && v.stuck>15 || tail && (v.ignored || v.stuck>2.5);   // no way round it either: through it rather than a street that never moves again
     }
     avoidance.refresh(synced, synced && env.streetPeers?.(), synced && vs);
     let reserved=0, tails=0, vendorsInRange=0;
