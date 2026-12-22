@@ -1608,12 +1608,12 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
         if (!v.vendorInRange) removeAt(i);
         continue;
       }
-      const keep = (v.cop && v.cop.keep) || (v.lifeEnd && d2 < 360 * 360) || (v.roam && d2 < 330 * 330);   // police in a chase stay however far they are; the team bus tours the city, the knife-grinder is heard from a few streets away
+      const keep = v.wanted || (v.cop && v.cop.keep) || (v.lifeEnd && d2 < 360 * 360) || (v.roam && d2 < 330 * 330);   // the vehicle of a civic offence (src/jobs/job-civic.js) and police in a chase stay however far they are; the team bus tours the city, the knife-grinder is heard from a few streets away
       let kill = (!keep && d2 > R_DESPAWN * R_DESPAWN) || v.route[0].dead;
       const lat = Math.abs((v.x - NX[v.route[0].a]) * v.route[0].rx + (v.z - NZ[v.route[0].a]) * v.route[0].rz);
       if (lat > Math.max(8, Math.abs(v.pavO || 0) + 2) && !(v.cop && v.cop.mode === 'direct')) kill = true;
       // the safety net: stopped for 35 s, or less than 6 m on in 30 s (jamT), goes as soon as it is out of sight; after 140 s even in sight, unless the camera is right there
-      if (!kill && (v.stuck > 35 || v.jamT > 30 || (!v.route[1] && v.stuck > 6) || v.age > 600)) {
+      if (!kill && !v.wanted && (v.stuck > 35 || v.jamT > 30 || (!v.route[1] && v.stuck > 6) || v.age > 600)) {
         const vis = d2 < 45 * 45 || inView(v.x, 1, v.z, v.ty.L * 0.6);
         if (!vis || v.stuck > 140 || v.jamT > 140 || (v.exitTail && v.stuck > 10)) kill = d2 > 30 * 30;
       }
