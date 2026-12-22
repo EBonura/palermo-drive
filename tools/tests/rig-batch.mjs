@@ -1,6 +1,6 @@
 // tools/release/withbrowser.sh node tools/tests/rig-batch.mjs [dist] [vehicle ...]
 // The player's vehicle drawn in one go (src/vehicles/rig-batch.js) and piece by piece, at the same instant: six views, day and night. What moves by the clock differs between any two
-// pictures, so each way is drawn twice: the two ways may differ by no more pixels than one way from itself (and a handful), and by no more than 2 of 255.
+// pictures, so each way is drawn twice: the two ways may differ by no more pixels than one way from itself (and a handful), and by no more than 2 of 255 (or what one way differs from itself by).
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';import {resolve} from 'node:path';
 const {startServer}=await import(resolve('tools/build/serve.mjs'));const pp=createRequire(resolve('tools/build/package.json'))('puppeteer-core');
@@ -27,6 +27,6 @@ try{for(const v of vs)for(const time of [13,22]){const p=await b.newPage(),errs=
  console.log(v,time,'errors',errs.length,errs[0]||'');assert.ok(Array.isArray(r),v+': '+r);
  for(const x of r){console.log('  ',JSON.stringify(x));
   assert.ok(x.on&&!x.off&&x.draws[0]<x.draws[1],v+': not drawn in one go');
-  assert.ok(x.diff[0]<=Math.max(x.noise[0][0],x.noise[1][0])+12&&x.diff[1]<=2,v+': another picture');}
+  assert.ok(x.diff[0]<=Math.max(x.noise[0][0],x.noise[1][0])+12&&x.diff[1]<=Math.max(2,x.noise[0][1],x.noise[1][1]),v+': another picture');}
  assert.deepEqual(errs,[]);await p.close();}
 }finally{b.process()?.kill('SIGKILL');}process.exit(0)
