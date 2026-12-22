@@ -3,7 +3,7 @@
 // depending on what had happened to them and in which order. Undefined is what a missing field reads as, and a method kept on the
 // object is the one its class gave it, so nothing else changes. A new field set on meshes after they are made goes in this list.
 const FIELDS = ['boundingSphere', '_listeners', '_cellLevel', '_leanSlot', '_leanDraw', '_leanDepth', '_pdReleased'];
-const METHODS = ['onBeforeRender', 'intersectsFrustum'];
+const METHODS = ['onBeforeRender', 'intersectsFrustum', 'onBeforeShadow', 'onAfterShadow'];
 
 export function oneObjectLayout(source) {
   const start = source.indexOf('class Object3D extends EventDispatcher {'), last = '\t\tthis.pivot = null;\n';

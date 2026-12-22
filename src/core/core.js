@@ -329,6 +329,14 @@ export function freeCanvas(t, paint) {
   repaint.set(t, again);
   return t;
 }
+// Put the real picture where a placeholder stood. If the placeholder was
+// drawn already, its GPU texture has a fixed size (texStorage2D) and refuses
+// a bigger picture: it has to go first, or the placeholder stays for good.
+export function swapPicture(t, image) {
+  t.dispose();
+  t.image = image;
+  t.needsUpdate = true;
+}
 // Permanently retiring a painted texture must also remove its restore
 // callback. A normal dispose asks for a fresh upload on the next frame.
 export function retireCanvas(t) {

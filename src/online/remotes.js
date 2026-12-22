@@ -270,7 +270,7 @@ export function createRemotes(env) {
         r.flames = ex.map(([x, y, z]) => { const m = new THREE.Mesh(flameGeo, flameMat); m.position.set(x - tp[0], y - tp[1], z - tp[2] - 0.2); m.visible = false; m.frustumCulled = false; r.model.tilt.add(m); return m; });
         if (r.tag) r.model.root.add(r.tag);
         if (r.bubble) r.model.root.add(r.bubble.sprite);
-        r.shadow = true; for (const me of r.model.meshes) me.userData.sh = me.castShadow;
+        r.shadow = true; r.model.root.batch?.drop(); for (const me of r.model.meshes) me.userData.sh = me.castShadow;
       }
     }
     if (!avatarsEnabled && r.model && vt !== 'foot') seat(r, look);
@@ -404,7 +404,7 @@ export function createRemotes(env) {
     if (PMARK) markDeco(r, p.x, gy + r.lift, p.z, now);
     const d = Math.hypot(p.x - camera.position.x, p.z - camera.position.z);
     r.tagA = clamp((330 - d) / 100, 0, 1);
-    const sh = d < 90; if (sh !== r.shadow) { r.shadow = sh; for (const me of m.meshes) me.castShadow = sh && me.userData.sh; }
+    const sh = d < 90; if (sh !== r.shadow) { r.shadow = sh; m.root.batch?.drop(); for (const me of m.meshes) me.castShadow = sh && me.userData.sh; }
     if (!r.shown) { r.shown = true; m.root.visible = true; mapMarkers.push(r.marker); }
     if (avatarsEnabled) {
       // Build at most one new skin per frame during a burst of arrivals.

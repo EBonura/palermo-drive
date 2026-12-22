@@ -1322,6 +1322,7 @@ export function createVehicle(env) {
     glow.position.set(0, ey - tp[1], ez - tp[2]); rig.tilt.add(glow);
     }
     mergeStill(fixed);
+    rig.tilt.traverse(m => { if (m.isMesh && m.visible && !rig.meshes.includes(m)) rig.adopt(m); });
     scene.add(rig.root);
     applyVehicleVisibility();
     if (prev) prev.dispose();
