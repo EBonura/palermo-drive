@@ -15,7 +15,7 @@ export function roll(id,salt) {
 // miss the corner of a blocked cell even with spacing below half a metre.
 // The two clients would then stop on opposite sides of it depending on
 // which exact foot positions their frames happened to sample.
-function clearLeg(x,z,sx,sz,limit,cell,ox,oz,block){
+export function clearLeg(x,z,sx,sz,limit,cell,ox,oz,block){
   const ix=Math.floor(x*CPM), iz=Math.floor(z*CPM);
   const stepX=sx?1/(CPM*Math.abs(sx)):Infinity;
   const stepZ=sz?1/(CPM*Math.abs(sz)):Infinity;

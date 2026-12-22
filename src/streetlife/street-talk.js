@@ -41,11 +41,31 @@ const L = {
     bye: ['Salutamu.', 'Amunì, aju chi fari.'],
   },
 };
+// PLACEHOLDER lines of 22 Dec 2026, for the owner to review like the ones above: what they say when it rains, and late at night.
+const RAIN = {
+  nonna: ['Chiovi, figghiu miu, pìgghiati u paracqua.', 'Cu st’acqua t’arrifriddi!'],
+  nonno: ['Dui gocci e s’allaga tutta a città.', 'Ai tiempi mia chiuvìa cchiù assai.'],
+  vendor: ['Cu st’acqua un veni nuḍḍu.'],
+  kid: ['Chiovi, chi bieḍḍu!'],
+  young: ['Dui gocci e si blocca tuttu.', 'Amunì, ca chiovi!'],
+  tourist: ['I thought it never rained in Sicily!', 'Piove sempre così?'],
+  other: ['Dui gocci e s’allaga tutta a città.', 'Ma quannu a finisci ri chioviri?'],
+};
+const LATE = {
+  nonna: ['È tardu, figghiu miu, va cùiccati.'],
+  nonno: ['Iu a notti un duoimmu mai.'],
+  young: ['Stasira unni si balla?', 'A notti è ancora longa.'],
+  tourist: ['Is anything still open?', 'La città di notte è bellissima!'],
+  other: ['Finaimmenti tanticchia ri friscu.', 'È tardu, mi staju jennu a cuiccari.'],
+};
 const pick = a => a[(Math.random() * a.length) | 0];
-export function talkLine(kind, step, hour) {
+export function talkLine(kind, step, hour, rain = 0) {
   const k = L[kind] || L.other, eve = hour !== null && (hour < 5 || hour >= 14);
   if (step <= 0) return pick(k.hi[eve ? 1 : 0]);
   if (step >= 3) return pick(k.bye);
+  // The weather comes first, as it does.
+  if (step === 1 && rain > .15) return pick(RAIN[kind] || RAIN.other);
+  if (step === 1 && hour !== null && (hour >= 22.5 || hour < 4) && LATE[kind]) return pick(LATE[kind]);
   return pick(k.chat);
 }
 export function talkKind(id) {
