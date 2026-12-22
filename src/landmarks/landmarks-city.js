@@ -18,7 +18,8 @@ import { MARINA } from './marina.js';
 import { FLOATING_DOCK } from './lmc-port.js';   // board item n10
 import { CUBA, EREMITI, NORMANNI, STAZIONE_MARITTIMA } from './lmc-e.js';   // board item c4: rebuilt on the streamed ground, with collision
 
-import { POVERE, GIUSTIZIA, NISCEMI, CASTELNUOVO, MAREDOLCE, TONNARA, CAPPUCCINI } from './lmc-d.js';
+import { POVERE, GIUSTIZIA, NISCEMI, CASTELNUOVO, TONNARA, CAPPUCCINI } from './lmc-d.js';
+import { MAREDOLCE } from './lmc-maredolce.js';
 import { VERDURA, VERDURA_TEATRO } from './lmc-verdura.js';   // the Teatro di Verdura: stage, pylons, stand, towers and cypresses, and its entrance on Viale del Fante (src/landmarks/lmc-verdura.js)
 import { STABILIMENTO, MONDELLO_GATE, MONDELLO_BEACH, GYMNASIUM, VILLA_GIULIA_GATE, TEATRO_GARIBALDI, UCCIARDONE, FIERA_GATE, IGIEA, FLORIO, IDA } from './lmc-c.js';
 import { MONDELLO_LANDMARKS } from './lmc-mondello.js';
@@ -31,6 +32,7 @@ import { SALVATORE } from './lmc-salvatore.js';
 import { SANT_IGNAZIO } from './lmc-santignazio.js';
 import { POSTE } from './lmc-poste.js';
 import { GESU } from './lmc-gesu.js';
+import { CATTEDRALE } from './lmc-cattedrale.js';
 import { TEATINI } from './lmc-teatini.js';
 import { SANTA_CITA } from './lmc-santacita.js';
 import { MARTORANA } from './lmc-martorana.js';
@@ -131,7 +133,7 @@ export const CITY_LANDMARKS = [
   ...BATCH_I, ...BATCH_J, ...BATCH_K, ...BATCH_L, 
   ...BATCH_E, ...BATCH_F, ...BATCH_G, ...BATCH_H, 
   ...BATCH_A, ...BATCH_B, ...BATCH_C, ...BATCH_D, 
-  GESU, TEATINI, SANTA_CITA, MARTORANA, CARMINE, SANTA_TERESA, PIETA, MAGIONE, 
+  CATTEDRALE, GESU, TEATINI, SANTA_CITA, MARTORANA, CARMINE, SANTA_TERESA, PIETA, MAGIONE, 
   ...PIAZZA, ...PIAZZA2,
   SANTANNA_POLE,
   SAN_DOMENICO, SAN_FRANCESCO, SANT_AGOSTINO, SALVATORE, SANT_IGNAZIO, POSTE,

@@ -6,6 +6,7 @@ import { noiseDots, noiseSteps } from './texture-dots.js';
 import { sliceOver } from '../core/slice.js';
 import { makePart, mergeParts, copyLandmarkGeometry, streamed } from './parts.js';
 import { splitBin } from './lmc-lod.js';
+import { roofCoppi } from './lmc-kit.js';
 import { D, groundY, rng, freeCanvas, weldSteps } from '../core/core.js';
 
 const PI = Math.PI, TWO = PI * 2;
@@ -188,10 +189,7 @@ function* initMaterials() {
     g.fillStyle = 'rgba(70,80,72,0.22)'; for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 2, h);
   }), [3, 3]);
   if (sliceOver()) yield;
-  defMat('tile', mkTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#c4714c'; g.fillRect(0, 0, w, h); const r_ = R_(51);
-    for (let y = 0; y < h; y += 16) { for (let x = 0; x < w; x += 16) { g.fillStyle = `hsl(${12 + r_() * 8},${48 + r_() * 12}%,${46 + r_() * 12}%)`; g.fillRect(x, y, 15, 15); } g.fillStyle = 'rgba(60,25,15,.5)'; g.fillRect(0, y + 14, w, 2); }
-  }), [2.4, 2.4]);
+  defMat('tile', mkTex(128, 128, roofCoppi), [2.4, 2.4]);
   if (sliceOver()) yield;
   defMat('red', mkTex(256, 256, (g, w, h) => {
     g.fillStyle = '#b6626a'; g.fillRect(0, 0, w, h);
@@ -1628,18 +1626,20 @@ function paintTeBay(g, w, h) {   // one bay, 4.8 x 20 m: rusticated foot, the gr
   const rect = (a, y0, b, y1, f) => { g.fillStyle = f; g.fillRect(X(a), Y(y1), (b - a) * sx, (y1 - y0) * sy); };
   rect(0, 0, Wm, 3.0, 'rgba(60,40,18,0.2)'); for (let y = 0.5; y < 3; y += 0.6) rect(0, y, Wm, y + 0.07, 'rgba(60,40,20,0.5)');
   const arch = (cx, y0, y1, ww, f) => { const r = ww / 2, yc = y1 - r; g.fillStyle = f; g.fillRect(X(cx - r), Y(yc), ww * sx, (yc - y0) * sy); g.beginPath(); g.ellipse(X(cx), Y(yc), r * sx, r * sy, 0, PI, 0); g.fill(); };
-  const win = (y0, y1, ww) => {
-    arch(2.4, y0, y1 + 0.32, ww + 0.64, '#dcbb82'); arch(2.4, y0, y1 + 0.06, ww + 0.12, 'rgba(60,35,15,0.55)'); arch(2.4, y0, y1, ww, '#6a3a2a'); arch(2.4, y0 + 0.12, y1 - 0.14, ww - 0.28, '#383c46');
+  const win = (y0, y1, ww, glass) => {
+    arch(2.4, y0, y1 + 0.32, ww + 0.64, '#dcbb82'); arch(2.4, y0, y1 + 0.06, ww + 0.12, 'rgba(60,35,15,0.55)'); arch(2.4, y0, y1, ww, '#6a3a2a'); arch(2.4, y0 + 0.12, y1 - 0.14, ww - 0.28, glass);
     const yc = y1 - ww / 2; g.fillStyle = '#7a4634';
     for (const k of [-ww / 6, ww / 6]) g.fillRect(X(2.4 + k) - 1.5, Y(yc), 3, (yc - y0) * sy);
     g.fillRect(X(2.4 - ww / 2), Y(yc) - 2, ww * sx, 4); g.fillRect(X(2.4 - ww / 2), Y((y0 + yc) / 2) - 1.5, ww * sx, 3);
     g.strokeStyle = '#7a4634'; g.lineWidth = 3; for (const a of [PI * 1.25, PI * 1.5, PI * 1.75]) { g.beginPath(); g.moveTo(X(2.4), Y(yc)); g.lineTo(X(2.4 + Math.cos(a) * ww / 2), Y(yc - Math.sin(a) * ww / 2)); g.stroke(); }
     rect(2.4 - 0.2, y1 + 0.05, 2.4 + 0.2, y1 + 0.55, '#e6c890');
   };
-  win(0.9, 7.5, 2.5);
+  // the ground floor arches are closed by tall wooden doors under a glazed fan, two leaves of panels each
+  win(0.9, 7.5, 2.5, '#59616b');
+  rect(1.22, 0.9, 3.58, 6.1, '#6f4a35'); for (const x of [1.36, 2.5]) for (const [a, b] of [[1.1, 2.5], [2.7, 4.3], [4.5, 5.9]]) { rect(x, a, x + 1.0, b, 'rgba(38,20,12,0.45)'); rect(x + 0.1, a + 0.1, x + 0.94, b - 0.06, '#845a41'); } rect(2.36, 0.9, 2.44, 6.1, '#3d2519');
   rect(0, 8.4, Wm, 9.2, '#dab87e'); rect(0, 8.3, Wm, 8.45, 'rgba(50,30,12,0.5)');
   rect(0.85, 9.35, 3.95, 10.5, '#e0c18a'); for (let s = 1.05; s < 3.8; s += 0.34) rect(s, 9.55, s + 0.17, 10.3, 'rgba(50,30,14,0.6)');
-  win(10.55, 15.2, 2.65);
+  win(10.55, 15.2, 2.65, '#5f6974');
   rect(0, 15.9, Wm, 16.1, '#dab87e');
   streaks(g, w, h, 22, 93, 0.13, 150);
 }
@@ -1687,6 +1687,7 @@ function* buildTeatro(ctx) {
   defMat('teWing', mkTex(256, 1024, paintTeBay), [4.8, 20]);
   if (sliceOver()) yield;
   defMat('teDome', mkTex(64, 256, paintTeDome), [1, 1]);
+  defMat('teSheet', mkTex(64, 64, (g, w, h) => { g.fillStyle = '#74827c'; g.fillRect(0, 0, w, h); noiseDots(g, w, h, 60, 5, 96, ['rgba(50,66,60,0.25)', 'rgba(170,190,180,0.2)']); for (let x = 0; x < w; x += 16) { g.fillStyle = '#4e5b56'; g.fillRect(x, 0, 2, h); g.fillStyle = '#93a19a'; g.fillRect(x + 2, 0, 1, h); } }), [2.4, 2.4]);   // sheet metal gone green on the fly tower
   defMat('teInscr', mkTex(1024, 64, paintTeInscr), [1, 1]);
   const pts = pairsOf(b.p), gy = minGround(pts); BASEY = gy;
   const { C, N, PX } = TEATRO, F = frame(C[0], gy, C[1], N[0], N[1]);
@@ -1730,12 +1731,13 @@ function* buildTeatro(ctx) {
     const c = centroid([ring[0], ring[ring.length - 1]]), cl = loc(c), apex = [cl[0], 18.8, cl[1]];
     for (let i = 0; i + 1 < ring.length; i++) {
       const e = edgeLR(ring, i); wall(e, 0.8, false);
-      const a = loc(e.L), d = loc(e.R); roofTris('tile', F, [[[a[0], 16.1, a[1]], [d[0], 16.1, d[1]], apex]], '#bca29c');
+      const a = loc(e.L), d = loc(e.R); roofTris('tile', F, [[[a[0], 16.1, a[1]], [d[0], 16.1, d[1]], apex]], '#e6dcd9');
     }
     roofPoly('flat', ring, gy + 15.4, '#8e5a4c', { noao: true });
+    cyl('ashlar', 2.9, 3.0, 1.0, 16, { M: mul(F, tr(cl[0], 18.0, cl[1])), c: TRIM }); cyl('flat', 0.15, 2.7, 1.1, 16, { M: mul(F, tr(cl[0], 19.0, cl[1])), c: '#5f7a83', noao: true });   // the round skylight on top
   }
   // the hipped tile roofs behind the attic
-  for (const [x0, x1, z0, z1, h] of [[-35.8, 30.2, 51.2, 63.6, 3.0], [-29.2, 22.8, 33.0, 50.8, 2.8], [-38.3, 29.2, -25.6, -12.0, 2.6], [-21.0, 10.0, -43.4, -27.0, 2.6]]) hip('tile', F, x0, x1, z0, z1, 19.5, h, '#bca29c');
+  for (const [x0, x1, z0, z1, h] of [[-35.8, 30.2, 51.2, 63.6, 3.0], [-29.2, 22.8, 33.0, 50.8, 2.8], [-38.3, 29.2, -25.6, -12.0, 2.6], [-21.0, 10.0, -43.4, -27.0, 2.6]]) hip('tile', F, x0, x1, z0, z1, 19.5, h, '#e6dcd9');
   if (sliceOver()) yield;
   // ---- the auditorium: the drum with its lunettes, the cornices, the dome of scales and the vase on top
   const D = mul(F, tr(-3.1, 0, 20));
@@ -1759,7 +1761,8 @@ function* buildTeatro(ctx) {
   slab('ashlar', F, -22.8, 16.8, 32.7, 34.4, -23.3, 4.5, GOLD);
   triPed('ashlar', F, -3.0, 34.4, 39.6, 4.8, -23.3, 27.8, GOLD2);
   triPed('ashlar', F, -3.0, 34.75, 32.0, 3.5, 4.5, 0.12, '#b8925c');
-  for (const sg of [-1, 1]) roofTris('tile', F, [[[-3 + sg * 20.1, 34.45, -23.5], [-3, 39.35, -23.5], [-3, 39.35, 4.7]], [[-3 + sg * 20.1, 34.45, -23.5], [-3, 39.35, 4.7], [-3 + sg * 20.1, 34.45, 4.7]]], '#c89a88');
+  for (const sg of [-1, 1]) roofTris('teSheet', F, [[[-3 + sg * 20.1, 34.45, -23.5], [-3, 39.35, -23.5], [-3, 39.35, 4.7]], [[-3 + sg * 20.1, 34.45, -23.5], [-3, 39.35, 4.7], [-3 + sg * 20.1, 34.45, 4.7]]], '#ffffff');
+  slab('tile', F, -5.2, -0.8, 38.7, 39.55, -23.5, 4.7, '#e8dcd8');   // the tiled walk along the ridge
   for (const sg of [-1, 1]) for (let i = 0; i < 6; i++) { const x = -3 + sg * 20.52, z = -21 + i * 4.6; slab('flat', F, x - 0.06, x + 0.06, 27.0, 29.2, z, z + 1.4, '#3a3230', { noao: true }); }
   if (sliceOver()) yield;
   // ---- the portico
@@ -1792,7 +1795,7 @@ function* buildTeatro(ctx) {
   if (sliceOver()) yield;
   for (const sg of [-1, 1]) {
     box('ashlar', len + 0.4, 0.55, 0.65, { M: P, p: [sg * 5.28, 21.2, 76.65], rz: -sg * ang, c: TRIM });
-    roofTris('tile', P, [[[sg * 10.65, 19.75, 63.8], [0, 24.0, 63.8], [0, 24.0, 76.35]], [[sg * 10.65, 19.75, 63.8], [0, 24.0, 76.35], [sg * 10.65, 19.75, 76.35]]], '#bca29c');
+    roofTris('tile', P, [[[sg * 10.65, 19.75, 63.8], [0, 24.0, 63.8], [0, 24.0, 76.35]], [[sg * 10.65, 19.75, 63.8], [0, 24.0, 76.35], [sg * 10.65, 19.75, 76.35]]], '#e6dcd9');
     slab('ashlar', P, sg * 9.5, sg * 10.7, 19.2, 20.5, 75.9, 76.9, TRIM); sphere('ashlar', 0.55, { M: P, p: [sg * 10.1, 20.95, 76.4], c: TRIM, seg: 6 });
   }
   slab('ashlar', P, -0.7, 0.7, 23.5, 24.2, 75.8, 76.9, TRIM); lathe('ashlar', [[0.35, 0], [0.75, 0.6], [0.3, 0.9], [0.55, 1.3], [0.02, 1.6]], 8, { M: mul(P, tr(0, 24.2, 76.35)), c: TRIM });
@@ -1807,243 +1810,6 @@ function* buildTeatro(ctx) {
     slab('ashlar', P, sg * 10.9, sg * 13.4, 1.4, 3.8, 86.4, 86.55, '#b8925c');
     const L = mul(P, mul(tr(sg * 12.15, 5.0, 83.6), mul(rotY(-sg * 0.85), new THREE.Matrix4().makeScale(1.45, 1.45, 1.45))));
     lion(L, '#55523c'); statue('bronze', mul(L, tr(0, 1.35, -0.45)), 2.0, { c: '#67634a', cloak: '#4f4c34' });
-  }
-  ctx.skip.add(b.id);
-}
-
-// ====================================================================================================
-// 4. Cattedrale
-// ====================================================================================================
-function pointedPath(w, h, sh) {
-  const p = new THREE.Path(), r = w / 2;
-  p.moveTo(-r, 0); p.lineTo(-r, sh); p.quadraticCurveTo(-r, sh + (h - sh) * 0.85, 0, h); p.quadraticCurveTo(r, sh + (h - sh) * 0.85, r, sh); p.lineTo(r, 0); p.lineTo(-r, 0);
-  return p;
-}
-function paintCatBay(g, w, h, Wm, Hm) {
-  const sx = w / Wm, sy = h / Hm, X = (s) => s * sx, Y = (y) => h - y * sy;
-  paintAshlar(g, w, h, Wm, Hm, 0.55, 1.0, '#d3b684', '#8f7650', 131, 2, 0.06);
-  const rect = (a, b, c, d, f) => { g.fillStyle = f; g.fillRect(X(a), Y(d), (c - a) * sx, (d - b) * sy); };
-  const bays = Math.round(Wm / 3);
-  for (let i = 0; i < bays; i++) {
-    const cx = (i + 0.5) * Wm / bays, bw = Wm / bays;
-    // pointed blind arch, lighter border, inset darker
-    g.fillStyle = '#e4cc9b';
-    g.beginPath(); g.moveTo(X(cx - bw * 0.42), Y(0)); g.lineTo(X(cx - bw * 0.42), Y(6.6)); g.quadraticCurveTo(X(cx - bw * 0.42), Y(10.6), X(cx), Y(11.8)); g.quadraticCurveTo(X(cx + bw * 0.42), Y(10.6), X(cx + bw * 0.42), Y(6.6)); g.lineTo(X(cx + bw * 0.42), Y(0)); g.fill();
-    g.fillStyle = '#c3a674';
-    g.beginPath(); g.moveTo(X(cx - bw * 0.34), Y(0)); g.lineTo(X(cx - bw * 0.34), Y(6.6)); g.quadraticCurveTo(X(cx - bw * 0.34), Y(10.0), X(cx), Y(11.0)); g.quadraticCurveTo(X(cx + bw * 0.34), Y(10.0), X(cx + bw * 0.34), Y(6.6)); g.lineTo(X(cx + bw * 0.34), Y(0)); g.fill();
-    // narrow window
-    g.fillStyle = '#3a342d'; g.beginPath(); g.moveTo(X(cx - 0.32), Y(5.4)); g.lineTo(X(cx - 0.32), Y(8.2)); g.quadraticCurveTo(X(cx - 0.32), Y(9.0), X(cx), Y(9.6)); g.quadraticCurveTo(X(cx + 0.32), Y(9.0), X(cx + 0.32), Y(8.2)); g.lineTo(X(cx + 0.32), Y(5.4)); g.fill();
-  }
-  // the interlaced arcade (the Arab-Norman intersecting pointed arches in dark lava and pale tuff) under the cornice: two rows of arches half a period apart cross each other
-  for (let row = 0; row < 2; row++) {
-    for (let k = -1; k < Wm / 0.75 + 1; k++) {
-      const ax = k * 0.75 + row * 0.375, r = 0.75;
-      if ((k + row) % 2 && false) continue;
-      g.strokeStyle = row ? '#4d4033' : '#6d5a40'; g.lineWidth = 0.17 * sx;
-      g.beginPath(); g.moveTo(X(ax - r), Y(12.55)); g.quadraticCurveTo(X(ax - r), Y(12.55 + r * 1.1), X(ax), Y(12.55 + r * 1.55)); g.quadraticCurveTo(X(ax + r), Y(12.55 + r * 1.1), X(ax + r), Y(12.55)); g.stroke();
-      g.strokeStyle = 'rgba(240,222,176,0.7)'; g.lineWidth = 0.06 * sx;
-      g.beginPath(); g.moveTo(X(ax - r + 0.1), Y(12.55)); g.quadraticCurveTo(X(ax - r + 0.1), Y(12.55 + r * 1.05), X(ax), Y(12.55 + r * 1.45)); g.quadraticCurveTo(X(ax + r - 0.1), Y(12.55 + r * 1.05), X(ax + r - 0.1), Y(12.55)); g.stroke();
-    }
-  }
-  for (let k = 0; k < Wm / 0.75; k++) { g.fillStyle = '#3a3128'; g.beginPath(); g.arc(X(k * 0.75 + 0.375), Y(13.0), 0.1 * sx, 0, 7); g.fill(); }   // the lava inlays at the crossings
-
-  rect(0, 12.1, Wm, 12.35, '#e4cc9b'); rect(0, 14.6, Wm, 15.4, '#dcc28e'); rect(0, 14.55, Wm, 14.7, 'rgba(60,40,20,0.5)');
-  // polychrome band
-  for (let x = 0; x < Wm; x += 0.5) rect(x, 14.0, x + 0.25, 14.4, '#6d5a40');
-  streaks(g, w, h, 60, 133, 0.12, 200);
-  const gr = g.createLinearGradient(0, h, 0, h - 4 * sy); gr.addColorStop(0, 'rgba(30,24,16,0.25)'); gr.addColorStop(1, 'rgba(30,24,16,0)'); g.fillStyle = gr; g.fillRect(0, h - 4 * sy, w, 4 * sy);
-}
-function paintTower(g, w, h) {
-  paintAshlar(g, w, h, 5.6, 11, 0.5, 0.9, '#d1b27e', '#8d744d', 141, 2, 0.06);
-  const sx = w / 5.6, sy = h / 11, X = (s) => s * sx, Y = (y) => h - y * sy;
-  for (let tier = 0; tier < 3; tier++) {
-    const y0 = 0.8 + tier * 3.5;
-    for (let k = 0; k < 2; k++) {
-      const cx = 1.9 + k * 1.8;
-      g.fillStyle = '#e0c690'; g.beginPath(); g.moveTo(X(cx - 0.62), Y(y0)); g.lineTo(X(cx - 0.62), Y(y0 + 1.7)); g.quadraticCurveTo(X(cx - 0.62), Y(y0 + 2.6), X(cx), Y(y0 + 2.9)); g.quadraticCurveTo(X(cx + 0.62), Y(y0 + 2.6), X(cx + 0.62), Y(y0 + 1.7)); g.lineTo(X(cx + 0.62), Y(y0)); g.fill();
-      g.fillStyle = tier === 2 ? '#2c2824' : '#51463a'; g.beginPath(); g.moveTo(X(cx - 0.42), Y(y0)); g.lineTo(X(cx - 0.42), Y(y0 + 1.7)); g.quadraticCurveTo(X(cx - 0.42), Y(y0 + 2.3), X(cx), Y(y0 + 2.6)); g.quadraticCurveTo(X(cx + 0.42), Y(y0 + 2.3), X(cx + 0.42), Y(y0 + 1.7)); g.lineTo(X(cx + 0.42), Y(y0)); g.fill();
-    }
-    g.fillStyle = '#dcc28e'; g.fillRect(0, Y(y0 + 3.3), w, 0.2 * sy);
-  }
-  streaks(g, w, h, 20, 142, 0.14, 120);
-}
-// The cathedral's drum, dome, belfry and clock, painted. One drum tile is a sixteenth of the circumference.
-function paintDrum(g, w, h) {   // w x h = 1/16 of the circumference (about 3.7 m) by 6 m
-  const sx = w / 3.7, sy = h / 6, X = (s) => s * sx, Y = (y) => h - y * sy;
-  paintAshlar(g, w, h, 3.7, 6, 0.5, 1.0, '#d6bb88', '#8d744d', 171, 2, 0.06);
-  const rect = (a, b, c, d, f) => { g.fillStyle = f; g.fillRect(X(a), Y(d), (c - a) * sx, (d - b) * sy); };
-  rect(0.0, 0, 0.16, 5.2, '#bda573'); rect(3.54, 0, 3.7, 5.2, '#bda573'); rect(0.16, 0, 0.3, 5.2, '#e8d3a3'); rect(3.4, 0, 3.54, 5.2, '#e8d3a3');      // the paired pilasters at the seams
-  rect(0.7, 1.0, 3.0, 4.5, '#e4cc9b'); rect(0.9, 1.2, 2.8, 4.3, '#2a2d34');                                                                          // the window and its frame
-  g.fillStyle = '#e4cc9b'; g.beginPath(); g.moveTo(X(0.9), Y(4.3)); g.quadraticCurveTo(X(1.85), Y(5.2), X(2.8), Y(4.3)); g.fill();
-  g.strokeStyle = '#6a7580'; g.lineWidth = 2; for (const x of [1.5, 2.15]) { g.beginPath(); g.moveTo(X(x), Y(1.2)); g.lineTo(X(x), Y(4.4)); g.stroke(); }  // glazing bars
-  rect(0, 5.2, 3.7, 6.0, '#dcc28e'); rect(0, 5.2, 3.7, 5.34, 'rgba(60,40,20,0.55)');                                                                 // the cornice and its shadow
-  for (let x = 0.2; x < 3.7; x += 0.5) rect(x, 5.4, x + 0.25, 5.7, '#8d744d');                                                                         // dentils
-  streaks(g, w, h, 8, 172, 0.16, 90);
-}
-function paintDome(g, w, h) {   // one gore of the dome: lead panels between ribs
-  g.fillStyle = '#5f6b75'; g.fillRect(0, 0, w, h);
-  const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(255,255,255,0.10)'); gr.addColorStop(0.5, 'rgba(0,0,0,0.08)'); gr.addColorStop(1, 'rgba(0,0,0,0.16)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#a4adb2'; g.fillRect(0, 0, 3, h); g.fillStyle = '#3d474f'; g.fillRect(3, 0, 2, h);                                                  // the rib and its shadow
-  for (let y = 10; y < h; y += 14) { g.fillStyle = 'rgba(30,38,44,0.35)'; g.fillRect(5, y, w - 5, 1); }                                                 // the lead roll joints
-  // Lead seams catch the light above the palm canopy at Piazza della Cattedrale.
-  g.fillStyle='#cfd6d77a';
-  for (let y=11; y<h; y+=14) g.fillRect(6,y,w-6,1);
-  g.fillRect(0,0,1,h);
-  streaks(g, w, h, 6, 181, 0.14, 120);
-}
-function paintBelfry(g, w, h) {   // one face of the belfry stage, 5 x 6 m: twin pointed openings on colonnettes under a relieving arch, a blind arcade below
-  const sx = w / 5, sy = h / 6, X = (s) => s * sx, Y = (y) => h - y * sy;
-  paintAshlar(g, w, h, 5, 6, 0.5, 0.9, '#d4b67f', '#8d744d', 191, 2, 0.06);
-  const arch = (cx, y0, hw, hs, top, f) => { g.fillStyle = f; g.beginPath(); g.moveTo(X(cx - hw), Y(y0)); g.lineTo(X(cx - hw), Y(y0 + hs)); g.quadraticCurveTo(X(cx - hw), Y(y0 + top * 0.85), X(cx), Y(y0 + top)); g.quadraticCurveTo(X(cx + hw), Y(y0 + top * 0.85), X(cx + hw), Y(y0 + hs)); g.lineTo(X(cx + hw), Y(y0)); g.fill(); };
-  arch(2.5, 0.4, 2.0, 2.4, 4.2, '#e4cc9b'); arch(2.5, 0.4, 1.8, 2.3, 3.95, '#c9ad7a');                  // the relieving arch
-  for (const cx of [1.65, 3.35]) { arch(cx, 0.6, 0.6, 1.6, 2.6, '#e8d3a3'); arch(cx, 0.6, 0.42, 1.55, 2.4, '#26221f'); }
-  g.fillStyle = '#e8d3a3'; g.fillRect(X(2.42), Y(2.3), 0.16 * sx, 1.7 * sy);                              // the colonnette between them
-  g.fillStyle = '#dcc28e'; g.fillRect(0, Y(4.9), w, 0.3 * sy);
-  for (let k = 0; k < 6; k++) arch(0.42 + k * 0.83, 4.95, 0.3, 0.45, 0.85, '#8d744d');                    // the little blind arcade under the cornice
-  streaks(g, w, h, 6, 192, 0.14, 100);
-}
-function paintClock(g, w, h) {
-  g.clearRect(0, 0, w, h);
-  g.fillStyle = '#3a342d'; g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 1, 0, 7); g.fill();
-  g.fillStyle = '#efe9d8'; g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 9, 0, 7); g.fill();
-  g.strokeStyle = '#2b2620'; g.lineWidth = 3;
-  for (let i = 0; i < 12; i++) { const a = i * PI / 6; g.beginPath(); g.moveTo(w / 2 + Math.sin(a) * (w / 2 - 32), h / 2 - Math.cos(a) * (w / 2 - 32)); g.lineTo(w / 2 + Math.sin(a) * (w / 2 - 14), h / 2 - Math.cos(a) * (w / 2 - 14)); g.stroke(); }
-  g.fillStyle = '#2b2620'; g.font = `bold ${(w * 0.11) | 0}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  for (const [t, a] of [['XII', 0], ['III', PI / 2], ['VI', PI], ['IX', 3 * PI / 2]]) g.fillText(t, w / 2 + Math.sin(a) * (w / 2 - 50), h / 2 - Math.cos(a) * (w / 2 - 50));
-  g.lineWidth = 6; g.beginPath(); g.moveTo(w / 2, h / 2); g.lineTo(w / 2 + Math.sin(2.6) * w * 0.26, h / 2 - Math.cos(2.6) * w * 0.26); g.stroke();
-  g.lineWidth = 4; g.beginPath(); g.moveTo(w / 2, h / 2); g.lineTo(w / 2 + Math.sin(5.05) * w * 0.36, h / 2 - Math.cos(5.05) * w * 0.36); g.stroke();
-}
-function paintInscription(g, w, h) {
-  g.fillStyle = '#e6e0d0'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8a8272'; g.lineWidth = 2; g.strokeRect(2, 2, w - 4, h - 4);
-  g.fillStyle = '#3a342d'; g.font = `bold ${(h * 0.5) | 0}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('OPERIBVS CREDITE', w / 2, h / 2 + 1);
-}
-function* buildCattedrale(ctx) {
-  CUR = 'Cattedrale';
-  const b = byId('w49750033'); if (!b) return;
-  defMat('catWall', mkTex(512, 1024, (g, w, h) => paintCatBay(g, w, h, 6, 16)), [6, 16]);
-  defMat('catTower', mkTex(256, 512, paintTower), [5.6, 11]);
-  const m = massing(b, rel => ({ key: 'catWall', bw: 6, th: 16 }), { roofKey: 'flat', roofC: '#9a9280', cap: 30 });
-  const gy = m.gy; BASEY = gy;
-  for (const ed of m.edges) if (ed.exposed) {
-    orientedBox('ashlar',ed.e.L,ed.e.R,ed.top-.49,.29,.66,.22,'#907556');
-    orientedBox('ashlar',ed.e.L,ed.e.R,ed.top-.2,.5,1.14,.42,'#d6bd92');
-    merlons('ashlar', ed.e.R, ed.e.L, ed.top + 0.3, '#d5b985');
-  }
-  if (sliceOver()) yield;
-  // central dome (Fuga's, 1801): a round drum with paired pilasters and windows under a cornice with pinnacles, the ribbed ogival lead dome, the lantern with its little cupola and cross
-  const hi = m.parts[m.hiIdx];
-  const cen = centroid(hi.pts); let rr = 99; for (const p of hi.pts) rr = Math.min(rr, Math.hypot(p[0] - cen[0], p[1] - cen[1]));
-  const Rd = rr * 0.78, drumTop = gy + hi.rel, dH = m.hiRel - hi.rel - 9;
-  const Cd = (y) => tr(cen[0], y, cen[1]);
-  defMat('catDrum', mkTex(256, 416, paintDrum), [3.7, 6]);
-  defMat('catDome', mkTex(64, 256, paintDome), [1, 1]);
-  const Hd = 6.0;
-  cyl('ashlar', Rd * 1.12, Rd * 1.12, 0.9, 16, { M: Cd(drumTop - 0.2), c: '#d5b985' });                                                         // the base ring on the roof
-  cyl('catDrum', Rd, Rd, Hd, 16, { M: Cd(drumTop + 0.7), c: '#ffffff', uv: 'keep', uvk: [16, 1] });
-  cyl('ashlar', Rd * 1.1, Rd * 1.1, 0.5, 16, { M: Cd(drumTop + 0.7 + Hd), c: '#dcc28e' });
-  for (let k = 0; k < 16; k++) { const a = k * TWO / 16; cyl('ashlar', 0.22, 0.28, 1.5, 6, { M: mul(Cd(drumTop + 0.7 + Hd + 0.4), tr(Math.cos(a) * Rd * 1.04, 0, Math.sin(a) * Rd * 1.04)), c: '#d5b985' }); cyl('ashlar', 0, 0.22, 0.7, 6, { M: mul(Cd(drumTop + 0.7 + Hd + 1.9), tr(Math.cos(a) * Rd * 1.04, 0, Math.sin(a) * Rd * 1.04)), c: '#d5b985' }); }   // a pinnacle over every pilaster
-  const DH = Math.max(7.5, dH), yd = drumTop + 0.7 + Hd + 0.5;
-  const prof = []; for (let i = 0; i <= 12; i++) { const a = i * PI / 2 / 12; prof.push([Rd * 0.97 * Math.pow(Math.cos(a), 1.05) * (i === 12 ? 0.001 : 1), Math.pow(Math.sin(a), 0.8) * DH]); }
-  lathe('catDome', prof, 16, { M: Cd(yd), c: '#ffffff', uv: 'keep', uvk: [16, 1] });
-  const yl = yd + DH - 0.4;                                                                                                                         // the lantern: eight arched openings, a cornice, the cupola, the cross
-  cyl('ashlar', 2.0, 2.2, 3.0, 8, { M: Cd(yl), c: '#dcc28e' });
-  for (let k = 0; k < 8; k++) { const a = k * TWO / 8 + PI / 8; box('dark', 0.55, 1.6, 0.2, { M: mul(Cd(yl + 0.7), mul(rotY(-a + PI / 2), tr(Math.cos(a) * 2.08, 0, Math.sin(a) * 2.08))), c: '#2a2d34', noao: true }); }
-  cyl('ashlar', 2.4, 2.4, 0.4, 8, { M: Cd(yl + 3.0), c: '#d5b985' });
-  lathe('catDome', [[2.1, 0], [2.0, 0.6], [1.5, 1.4], [0.7, 2.0], [0.12, 2.35]], 8, { M: Cd(yl + 3.4), c: '#ffffff', uv: 'keep', uvk: [8, 1] });
-  box('flat', 0.14, 1.6, 0.14, { M: Cd(yl + 5.6), c: '#2b2620', noao: true }); box('flat', 0.7, 0.14, 0.14, { M: Cd(yl + 6.3), c: '#2b2620', noao: true });
-  if (sliceOver()) yield;
-  // corner towers
-  const E = [0.891, -0.454], S = [0.454, 0.891], O = [-458, 152];
-  const L = (e, s) => [O[0] + e * E[0] + s * S[0], O[1] + e * E[1] + s * S[1]];
-  const ang = Math.atan2(-E[1], E[0]);
-  // The towers (the clock tower and its three companions): the painted shaft with corner colonnettes, a string course, the belfry stage with twin pointed openings
-  // under relieving arches, corner turrets with their little cones, a gable on each face and the octagonal spire; the clock tower also has its clock and its inscription.
-  defMat('belfry', mkTex(320, 384, paintBelfry), [5, 6]);
-  if (sliceOver()) yield;
-  defMat('clock', mkTex(256, 256, paintClock), [1, 1], { alphaTest: 0.5, side: THREE.DoubleSide, transparent: false });
-  defMat('inscr', mkTex(384, 48, paintInscription), [1, 1]);
-  const tower = (e, s, H, spire, clock) => {
-    const [x, z] = L(e, s), M = (y) => mul(tr(x, y, z), rotY(ang));
-    const y0 = gy, Hs = H - 9.2;                      // Hs: the shaft up to the string course below the belfry
-    box('ashlar', 6.6, 1.2, 6.6, { M: M(y0 - 0.8), c: '#c9ad7c' });
-    box('catTower', 5.6, Hs - 0.4, 5.6, { M: M(y0 + 0.4), c: '#ffffff' });
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl('ashlar', 0.26, 0.3, Hs - 0.4, 6, { M: mul(M(y0 + 0.4), tr(sx * 2.85, 0, sz * 2.85)), c: '#d5b985' });   // corner colonnettes
-    box('ashlar', 6.3, 0.8, 6.3, { M: M(y0 + Hs), c: '#dcc28e' });
-    box('ashlar', 6.0, 0.35, 6.0, { M: M(y0 + Hs + 0.8), c: '#e4cc9b' });
-    // the belfry stage
-    const yb = y0 + Hs + 1.15;
-    box('belfry', 5.0, 6.0, 5.0, { M: M(yb), c: '#ffffff' });
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl('ashlar', 0.22, 0.25, 6.0, 6, { M: mul(M(yb), tr(sx * 2.6, 0, sz * 2.6)), c: '#e0c690' });
-    box('ashlar', 5.9, 0.5, 5.9, { M: M(yb + 6.0), c: '#dcc28e' });
-    box('ashlar', 5.5, 0.2, 5.5, { M: M(yb + 6.5), c: '#e4cc9b' });
-    // the turrets and the gables
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { cyl('ashlar', 0.4, 0.5, 2.2, 6, { M: mul(M(yb + 6.5), tr(sx * 2.55, 0, sz * 2.55)), c: '#d5b985' }); cyl('ashlar', 0, 0.45, 1.5, 6, { M: mul(M(yb + 8.7), tr(sx * 2.55, 0, sz * 2.55)), c: '#c9ad7c' }); }
-    const gab = new THREE.Shape(); gab.moveTo(-2.3, 0); gab.lineTo(2.3, 0); gab.lineTo(0, 3.0); gab.lineTo(-2.3, 0);
-    for (let q = 0; q < 4; q++) part('ashlar', shapeGeo(gab, 0.5), { M: mul(M(yb + 6.5), mul(rotY(q * PI / 2), tr(0, 0, 2.2))), c: '#e0c690' });
-    // the spire
-    const sp = spire || 4;
-    cyl('lead', 0, 2.3, sp * 1.6, 8, { M: M(yb + 6.5), c: '#b8bcb2', uv: 'world' });
-    sphere('flat', 0.22, { M: M(yb + 6.5 + sp * 1.6), c: '#c8a85a', seg: 5, noao: true });
-    box('flat', 0.1, 1.1, 0.1, { M: M(yb + 6.5 + sp * 1.6 + 0.2), c: '#2b2620', noao: true }); box('flat', 0.5, 0.1, 0.1, { M: M(yb + 6.5 + sp * 1.6 + 0.75), c: '#2b2620', noao: true });
-    if (clock) {   // the clock on the south face, under a bracket cornice, with its inscription below
-      const yc = y0 + Hs - 4.2;
-      box('ashlar', 4.6, 0.5, 0.9, { M: M(yc + 2.3), c: '#d5b985' });
-      part('clock', geo('plane', () => { const p = new THREE.PlaneGeometry(1, 1); p.translate(0, 0.5, 0); return p; }), { M: mul(M(yc - 0.1), tr(0, 0, 2.86)), s: [3.3, 3.3, 1], uv: 'keep', noao: true, c: '#ffffff' });
-      part('inscr', geo('plane', () => { const p = new THREE.PlaneGeometry(1, 1); p.translate(0, 0.5, 0); return p; }), { M: mul(M(yc - 0.75), tr(0, 0, 2.86)), s: [4.2, 0.55, 1], uv: 'keep', noao: true, c: '#ffffff' });
-    }
-  };
-  if (sliceOver()) yield;
-  tower(-49, -11.5, 31, 5); tower(-46, 17, 34, 5, true); tower(44, -9.5, 29, 3); tower(49, 10.5, 29, 3);
-  if (sliceOver()) yield;
-  // south porch: a loggia of three pointed arches under a carved gable between two turrets, standing in front of the south aisle wall
-  // Photos for the porch and the cupolas (Wikimedia Commons "Cattedrale di Palermo Ap 2024"; Mapillary image 1645203652344738 of the south side). Not verified: the carving of the gable and of the doorways is suggested by
-  // mouldings and a blind arcade, not copied; the number and spacing of the cupolas are approximate.
-  {
-    const sP = 27.4, eC = -31.5, W = 21, ST = '#cdbc9c', PALE = '#e2d8c0', SHADE = '#a29078';
-    const [px, pz] = L(eC, sP);
-    const PM = frame(px, gy, pz, S[0], S[1]);    // local x along the facade, local z out of the porch
-    const arches = [[0, 6.2, 11.5, 6.5], [-7.4, 4.2, 9.2, 5.5], [7.4, 4.2, 9.2, 5.5]];
-    const pointed = (p, x, w, h, sh) => { p.moveTo(x - w / 2, 0.03); p.lineTo(x - w / 2, sh); p.quadraticCurveTo(x - w / 2, sh + (h - sh) * 0.85, x, h); p.quadraticCurveTo(x + w / 2, sh + (h - sh) * 0.85, x + w / 2, sh); p.lineTo(x + w / 2, 0.03); p.lineTo(x - w / 2, 0.03); return p; };
-    const out = new THREE.Shape(); out.moveTo(-W / 2, 0); out.lineTo(W / 2, 0); out.lineTo(W / 2, 14); out.lineTo(0, 19.5); out.lineTo(-W / 2, 14); out.lineTo(-W / 2, 0);
-    for (const a of arches) out.holes.push(pointed(new THREE.Path(), ...a));
-    part('ashlar', new THREE.ExtrudeGeometry(out, { depth: 0.7, bevelEnabled: false, curveSegments: 4 }), { M: mul(PM, tr(0, 0, 0.4)), c: ST });
-    // the moulded orders round each arch, and its columns at the jambs
-    for (const [x, w, h, sh] of arches) {
-      for (const [t, d, c] of [[0.5, 0.14, PALE], [0.22, 0.26, SHADE]]) { const m = pointed(new THREE.Shape(), x, w + 2 * t, h + t * 1.3, sh); m.holes.push(pointed(new THREE.Path(), x, w, h, sh)); part('ashlar', new THREE.ExtrudeGeometry(m, { depth: d, bevelEnabled: false, curveSegments: 4 }), { M: mul(PM, tr(0, 0, 1.1)), c }); }
-      for (const sg of [-1, 1]) { const cx = x + sg * (w / 2 + 0.02); cyl('marble', 0.17, 0.2, sh - 0.65, 8, { M: mul(PM, tr(cx, 0.35, 1.25)), c: '#ded7c6' }); slab('ashlar', PM, cx - 0.34, cx + 0.34, sh - 0.3, sh + 0.1, 0.4, 1.6, PALE); slab('ashlar', PM, cx - 0.3, cx + 0.3, 0, 0.35, 0.9, 1.55, PALE); }
-    }
-    // behind the arches: the back wall in shadow with the carved doorway (the cathedral's own wall stands just behind the screen, so the loggia is shallow)
-    slab('ashlar', PM, -W / 2, W / 2, 0, 13.6, -3.0, 0.12, '#968468');
-    for (const [x, w, h, k] of [[0, 3.4, 7.4, 1], [-7.4, 1.8, 4.6, 0], [7.4, 1.8, 4.6, 0]]) {
-      const door = pointed(new THREE.Shape(), x, w, h, h * 0.66);
-      part('dark', new THREE.ShapeGeometry(door), { M: mul(PM, tr(0, 0, 0.16)), uv: 'keep', c: '#3a2c20', noao: true });
-      for (let q = 1; q <= 2 + k; q++) { const m = pointed(new THREE.Shape(), x, w + q * 0.5, h + q * 0.45, h * 0.66); m.holes.push(pointed(new THREE.Path(), x, w + (q - 1) * 0.5, h + (q - 1) * 0.45, h * 0.66)); part('ashlar', new THREE.ExtrudeGeometry(m, { depth: 0.07 * (4 + k - q), bevelEnabled: false, curveSegments: 4 }), { M: mul(PM, tr(0, 0, 0.12)), c: q & 1 ? PALE : SHADE }); }
-    }
-    // the frieze over the arches, the little blind arcade and the roundel in the gable, the raking cornice with its crest
-    slab('ashlar', PM, -W / 2 - 0.2, W / 2 + 0.2, 12.5, 12.75, 0.9, 1.45, PALE); slab('ashlar', PM, -W / 2 - 0.4, W / 2 + 0.4, 13.8, 14.25, 0.9, 1.65, PALE);
-    for (let x = -W / 2 + 0.8; x < W / 2 - 0.4; x += 0.82) part('dark', new THREE.ShapeGeometry(pointed(new THREE.Shape(), x, 0.42, 0.85, 0.5), 3), { M: mul(PM, tr(0, 12.85, 1.13)), uv: 'keep', c: '#6a553c', noao: true });
-    for (let x = -6.3; x <= 6.31; x += 1.4) { const h = 2.9 * (1 - Math.abs(x) / 9); if (Math.abs(x) > 1.2) part('dark', new THREE.ShapeGeometry(pointed(new THREE.Shape(), x, 0.6, h, h * 0.6)), { M: mul(PM, tr(0, 14.5, 1.13)), uv: 'keep', c: '#7a6446', noao: true }); }
-    cyl('ashlar', 1.05, 1.05, 0.2, 14, { M: mul(PM, tr(0, 16.4, 1.05)), rx: PI / 2, c: PALE }); cyl('dark', 0.62, 0.62, 0.05, 12, { M: mul(PM, tr(0, 16.4, 1.26)), rx: PI / 2, c: '#6a553c' });
-    const rake = Math.atan2(5.5, W / 2), len = Math.hypot(5.5, W / 2);
-    for (const sg of [-1, 1]) {
-      box('ashlar', len + 0.3, 0.4, 0.75, { M: PM, p: [sg * W / 4, 16.7, 1.05], rz: -sg * rake, c: PALE });
-      for (let k = 1; k < 9; k++) { const t = k / 9; slab('ashlar', PM, sg * (W / 2) * (1 - t) - 0.14, sg * (W / 2) * (1 - t) + 0.14, 14.35 + 5.5 * t, 15.1 + 5.5 * t, 0.7, 1.0, ST); }
-    }
-    slab('ashlar', PM, -0.12, 0.12, 19.7, 21.2, 0.7, 0.95, PALE); slab('ashlar', PM, -0.5, 0.5, 20.45, 20.7, 0.7, 0.95, PALE);
-    for (const sg of [-1, 1]) {
-      cyl('ashlar', 0.8, 0.95, 15, 8, { M: mul(PM, tr(sg * (W / 2 + 0.2), 0, 0.2)), c: ST });
-      for (const y of [5.5, 9.5, 12.6, 14.7]) cyl('ashlar', 1.05, 1.05, 0.28, 8, { M: mul(PM, tr(sg * (W / 2 + 0.2), y, 0.2)), c: PALE });
-      cyl('ashlar', 0, 1.0, 3.2, 8, { M: mul(PM, tr(sg * (W / 2 + 0.2), 15, 0.2)), c: '#c8ae82' });
-    }
-    { const gs = new THREE.Shape(); gs.moveTo(-W / 2, 14); gs.lineTo(W / 2, 14); gs.lineTo(0, 19.5); gs.lineTo(-W / 2, 14); part('tile', shapeGeo(gs, 4.6), { M: mul(PM, tr(0, 0, -4.2)), c: '#bca29c' }); }
-  }
-  if (sliceOver()) yield;
-  // the small tiled cupolas in a row over the side aisles, each with its white lantern
-  for (const [sOff, es] of [[14.2, [-21.5, -15.7, -9.9, -4.1, 1.7]], [-16.2, [-33, -27, -21, -15, -9]]]) for (const e of es) {
-    const [x, z] = L(e, sOff), y = gy + 10.6;
-    cyl('ashlar', 1.55, 1.65, 1.7, 8, { p: [x, y, z], c: '#cdb48a' }); cyl('ashlar', 1.75, 1.75, 0.28, 8, { p: [x, y + 1.7, z], c: '#e2ceA4' });
-    lathe('flat', [[1.55, 0], [1.45, 0.6], [1.05, 1.2], [0.45, 1.6], [0.35, 1.65]], 10, { p: [x, y + 1.95, z], c: '#a9a468' });
-    cyl('marble', 0.38, 0.42, 0.9, 8, { p: [x, y + 3.5, z], c: '#e8e2d0' }); cyl('marble', 0.04, 0.55, 0.55, 8, { p: [x, y + 4.4, z], c: '#d8d2bc' });
   }
   ctx.skip.add(b.id);
 }
@@ -2786,7 +2552,6 @@ const BUILDERS = [
   ['Fontana Pretoria', buildPretoria],
   ['Palazzo delle Aquile', buildAquile],
   ['Teatro Massimo', buildTeatro],
-  ['Cattedrale', buildCattedrale],
   ['Porta Nuova', buildPortaNuova],
   ['Porta Felice', buildPortaFelice],
   ['San Cataldo', buildSanCataldo],
@@ -2794,7 +2559,7 @@ const BUILDERS = [
   ['Palazzo dei Normanni', buildNormanni],
 ];
 
-const SKIP_IDS = ['w28002543', 'w24937131', 'w49750033', 'w815701117', 'r6309453.0', 'r6309453.1', 'w86870896', 'w49750065'];
+const SKIP_IDS = ['w28002543', 'w24937131', 'w815701117', 'r6309453.0', 'r6309453.1', 'w86870896', 'w49750065'];
 export function prepareLandmarks(ctx) {
   for (const id of SKIP_IDS) ctx.skip.add(id);
   // Resolve the fallback font for the stars on Politeama's inscription
@@ -2871,13 +2636,10 @@ const COLLISION = (() => {
       ...ledge(-.9,5.2,1.35,10.6), ...ledge(-5.44,-1.90,1.16,.95)
     ];
   });
-  // Cattedrale, the south porch: the block behind the three arches (21 m wide, 4.2 m deep) with the screen in front and the two pylons, one rectangle
-  { const E = [0.891, -0.454], S = [0.454, 0.891], O = [-458, 152], px = O[0] - 31.5 * E[0] + 27.4 * S[0], pz = O[1] - 31.5 * E[1] + 27.4 * S[1];
-    out['Cattedrale'] = ringSegs(localRect([px, pz], S[0], S[1], -11.9, 11.9, -4.3, 1.4)); }
   return out;
 })();
 const BUILD_AT = {
-  'Quattro Canti': [0, 0, 60], 'Fontana Pretoria': [72, 26, 40], 'Palazzo delle Aquile': [85, 65, 50], 'Teatro Massimo': [-358, -491, 90], 'Cattedrale': [-456, 151, 110],
+  'Quattro Canti': [0, 0, 60], 'Fontana Pretoria': [72, 26, 40], 'Palazzo delle Aquile': [85, 65, 50], 'Teatro Massimo': [-358, -491, 90],
   'Porta Nuova': [-751, 396, 40], 'Porta Felice': [875, -436, 50], 'San Cataldo': [105, 106, 30], 'Santa Caterina': [119, 27, 42], 'Palazzo dei Normanni': [-700, 502, 120],
 };
 export const CENTRO_LANDMARKS = BUILDERS.map(([name, fn]) => ({

@@ -322,7 +322,7 @@ function buildTeatini() {
   prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#a39a8c' });
   const nv = W(-NW, -9 - PILS[0]), uNave = -(nv[0] * e0.nz - nv[1] * e0.nx) / BAY;
   bx('tbNave', F, -NW, NW, EAVE, NAVE_TOP, NZ1, NZ0, { uvo: [uNave - Math.floor(uNave), -(y0 + EAVE) / (NAVE_TOP - EAVE)] });   // (z from the back to the front: bx with the ends swapped makes the box inside out)
-  for (const [z0, z1] of [[NZ0, TZ1], [TZ0, NZ1]]) gable('tile', 'tbNave', at(0, 0, (z0 + z1) / 2), NW * 2, z0 - z1, NAVE_TOP, RISE, { ov: 0.35, c: '#9a6a50', wc: '#dcc79e' });
+  for (const [z0, z1] of [[NZ0, TZ1], [TZ0, NZ1]]) gable('tile', 'tbNave', at(0, 0, (z0 + z1) / 2), NW * 2, z0 - z1, NAVE_TOP, RISE, { ov: 0.35, c: '#d9c6bc', wc: '#dcc79e' });
   mainFront(F, at);
   quintoCanto(F);
   cantoBack();

@@ -36,7 +36,7 @@ Object.assign(STYLE_FIX, {
   w285397771: 'ind',   // 2029 m2 avenue, was n19 at 7.1 m: a big red-roofed shed
   w285401457: 'ind',   // 1885 m2 brancaccio, was res at 7.4 m: workshops with barrel roofs
   w285402249: 'ind',   // 1844 m2 sperone, was n19 at 7.9 m: a dark saw-tooth hall
-  w80838672: 'ind',    // 1840 m2 rural, was fish at 6.5 m: white halls with solar panels
+  w80838672: 'ret',    // 1840 m2 rural, was fish at 6.5 m: a bathroom showroom with pink walls (street photo)
   w285401467: 'ind',   // 1819 m2 sperone, was n19 at 8.5 m: long sheds of a vehicle depot
   w285401444: 'ind',   // 1648 m2 corsoMille, was n19 at 11.3 m: a dark flat-roofed hall in the fields
   w80723317: 'ind',    // 1582 m2 corsoMille, was res at 8.8 m: a white box in a fenced lot
@@ -68,7 +68,7 @@ Object.assign(STYLE_FIX, {
   w81370294: 'ind',   // 899 m2 zisa, was res at 5.6 m: a long dark-roofed shed
   w280091298: 'ind',   // 889 m2 periph, was fish at 3.7 m: a white ribbed-roof shed
   w279167795: 'ind',   // 844 m2 uditore, was fish at 3.5 m: a big white flat-roofed hall
-  w285433026: 'ind',   // 840 m2 tn, was fish at 4.4 m: a red-roofed shed in a yard
+  w285433026: 'ret',   // 840 m2 tn, was fish at 4.4 m: a glazed showroom (street photo)
   // Port side and Via Messina Marine, the 800 to 1,500 m2 footprints (same check, same day; the red tile-roofed workshop rows are left as they are)
   w80688904: 'ret',   // 1268 m2 corsoMille, was low at 3.5 m: a white flat-roofed store, car park and delivery bays round it
   w80625195: 'ind',   // 1173 m2 rural, was fish at 6.3 m: white sheds round a small yard

@@ -130,7 +130,7 @@ function buildSantIgnazio() {
   prism('flat', body, y0 + EAVE, y0 + EAVE + 0.12, { c: '#9b958b' });
   // the nave on top of it, under a gable roof of tiles; the ridge (23.5 m) stays under the crest (24 m) of the front
   bx('siNave', F, -NW, NW, EAVE, NAVE_EAVE, NZ0, NZ1, { uvo: [0, -(y0 + EAVE) / (NAVE_EAVE - EAVE)] });
-  gable('tile', 'siNave', at(0, 0, (NZ0 + NZ1) / 2), NW * 2, NZ1 - NZ0, NAVE_EAVE, RISE, { ov: 0.4, c: '#b8744f', wc: '#d8cdb2' });
+  gable('tile', 'siNave', at(0, 0, (NZ0 + NZ1) / 2), NW * 2, NZ1 - NZ0, NAVE_EAVE, RISE, { ov: 0.4, c: '#e4cabc', wc: '#d8cdb2' });
   // the front: one shape (the lower order, volutes, the upper order under a triangular pediment) with the painted front on it
   const s = new THREE.Shape(), hw = FW / 2, A = at(XF, 0, 0), on = (x, y, z) => mul(A, tr(x, y, z));   // A: the frame on the middle of the front
   s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(hw, 11.4); s.lineTo(9.4, 11.4); s.bezierCurveTo(8.4, 12.6, 7.1, 14.4, 6.4, 16.8); s.lineTo(6.4, 17.9); s.lineTo(6.5, 18.6); s.lineTo(0, 23.0); s.lineTo(-6.5, 18.6); s.lineTo(-6.4, 17.9); s.lineTo(-6.4, 16.8);

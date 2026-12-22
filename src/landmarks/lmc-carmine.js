@@ -109,7 +109,7 @@ function buildCarmine() {
   const rz = [[-1.2, DZ + DR + 0.6], [DZ - DR - 0.6, -45.5]];
   for (const [za, zb] of rz) {
     bx('cmWall', F, -NW, NW, EAVE, NAVE_EAVE, zb, za, { uvo: [0, -(y0 + EAVE) / EAVE] });
-    gable('tile', 'plaster', at(0, 0, (za + zb) / 2), NW * 2, za - zb, NAVE_EAVE, 3.4, { ov: 0.35, c: '#b8704c', wc: '#b3905e' });
+    gable('tile', 'plaster', at(0, 0, (za + zb) / 2), NW * 2, za - zb, NAVE_EAVE, 3.4, { ov: 0.35, c: '#e4c9bb', wc: '#b3905e' });
   }
   bx('cmWall', F, -NW, NW, EAVE, NAVE_EAVE + 0.4, DZ - DR - 0.6, DZ + DR + 0.6, { uvo: [0, -(y0 + EAVE) / EAVE] });
   bx('flat', F, -NW - 0.2, NW + 0.2, NAVE_EAVE + 0.4, NAVE_EAVE + 0.65, DZ - DR - 0.8, DZ + DR + 0.8, { c: '#c9ab78' });
