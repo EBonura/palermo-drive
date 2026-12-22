@@ -437,7 +437,7 @@ function scooter() {
   return b;
 }
 
-// The Ape of the traffic and of the vendors, the cab of the garage's lape in a few panels: a tub that narrows to a blunt prow with one lamp, the front wheel in the
+// The Ape of the traffic and of the vendors, the cab of the garage's lape in a few panels: a tub that narrows to a blunt prow, the front wheel in the
 // open under it, a raked screen, glazed doors, a lid of a roof. Everything behind the cab (z < -0.12) is each model's own.
 function apeBase(b, cabBody) {
   seat(b, APE_CAB);
@@ -449,7 +449,7 @@ function apeBase(b, cabBody) {
   const hw = z => 0.6 - (z - zb) * 0.1 / (zs - zb);
   b.hexa([[-0.6, 0.36, zb], [0.6, 0.36, zb], [hw(zm), 0.36, zm], [-hw(zm), 0.36, zm], [-0.6, yw, zb], [0.6, yw, zb], [hw(zm), yw, zm], [-hw(zm), yw, zm]], cabBody, T);            // tub
   b.hexa([[-hw(zm), 0.52, zm], [hw(zm), 0.52, zm], [0.5, 0.52, zs], [-0.5, 0.52, zs], [-hw(zm), yw, zm], [hw(zm), yw, zm], [0.5, yw, zs], [-0.5, yw, zs]], cabBody, T);              // over the wheel
-  b.hexa([[-0.5, 0.52, zs], [0.5, 0.52, zs], [0.2, 0.56, zn], [-0.2, 0.56, zn], [-0.5, yw, zs], [0.5, yw, zs], [0.2, 0.9, zn], [-0.2, 0.9, zn]], cabBody, T);                          // prow
+  b.hexa([[-0.5, 0.52, zs], [0.5, 0.52, zs], [0.12, 0.56, zn - 0.04], [-0.12, 0.56, zn - 0.04], [-0.5, yw, zs], [0.5, yw, zs], [0.12, 0.9, zn - 0.04], [-0.12, 0.9, zn - 0.04]], cabBody, T);                          // prow
   const G = [[-0.6, yw, zb], [0.6, yw, zb], [0.5, yw, zs], [-0.5, yw, zs], [-0.56, yr, zb + 0.02], [0.56, yr, zb + 0.02], [0.44, yr, 0.52], [-0.44, yr, 0.52]];
   const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
   const GC = [0, (yw + yr) / 2, (zb + zs) / 2];
@@ -471,10 +471,7 @@ function apeBase(b, cabBody) {
     for (const S of SIDES) pane(...S);
   }
   b.prism([-0.58, 0.58, zb - 0.02, 0.6], yr, [-0.5, 0.5, zb + 0.04, 0.48], yr + 0.045, cabBody, T);                         // roof
-  b.box(-0.085, 0.085, 0.46, 0.52, 0.8, 1.32, cabBody, T);                                                                  // front mudguard
-  b.face([[-0.15, 0.6, zn + 0.004], [0.15, 0.6, zn + 0.004], [0.15, 0.76, zn + 0.004], [-0.15, 0.76, zn + 0.004]], [0, 0.7, 0], DARK, 0);
-  b.face([[-0.12, 0.63, zn + 0.01], [0.12, 0.63, zn + 0.01], [0.12, 0.73, zn + 0.01], [-0.12, 0.73, zn + 0.01]], [0, 0.7, 0], LAMP, 0);
-  b.box(-0.28, 0.28, 0.5, 0.57, zn - 0.04, zn + 0.05, DARK);
+  b.box(-0.085, 0.085, 0.46, 0.52, 0.8, 1.24, DARK);                                                                        // front mudguard; the lamps and the guard are src/vehicles/street-finish.js
 }
 // The fruit seller: crates stepped up towards the back with oranges, lemons, tomatoes and melons on top, a striped parasol, a chalkboard.
 function apeFrutta() {

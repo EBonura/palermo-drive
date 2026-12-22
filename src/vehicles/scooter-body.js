@@ -60,8 +60,8 @@ export const lens = ([z, y, w, h], p, k = .86) => [
 const hullRing = (z, y, w, h, p, n = 12) => Array.from({ length: n }, (_, i) => { const a = i * 2 * Math.PI / n - Math.PI / 2; return [w * curve(Math.cos(a), p), y + h * curve(Math.sin(a), p), z]; });
 
 // The sheet of steel: floor and leg shield in one, [y, z, half width, sweep of the edges].
-const SHEET = [[.25, -.27, .16, 0], [.238, -.12, .195, 0], [.236, .25, .2, 0], [.258, .365, .205, .012], [.32, .435, .216, .035], [.46, .462, .243, .066], [.63, .445, .256, .09], [.78, .408, .243, .094], [.89, .375, .196, .07], [.945, .358, .105, .025]];
-const PEAR = [[-.205, .44, .085, .2], [-.26, .465, .13, .222], [-.41, .475, .185, .228], [-.57, .48, .222, .222], [-.73, .484, .216, .207], [-.87, .485, .17, .176], [-.975, .478, .107, .124], [-1.03, .468, .058, .07]];
+const SHEET = [[.285, -.27, .15, 0], [.273, -.12, .195, 0], [.271, .25, .2, 0], [.29, .36, .205, .012], [.345, .43, .216, .035], [.46, .462, .243, .066], [.63, .445, .256, .09], [.78, .408, .243, .094], [.89, .375, .196, .07], [.945, .358, .105, .025]];
+const PEAR = [[-.1, .335, .085, .06], [-.15, .41, .115, .135], [-.23, .468, .148, .198], [-.35, .478, .178, .212], [-.52, .478, .216, .212], [-.68, .474, .222, .2], [-.84, .464, .184, .17], [-.96, .454, .12, .122], [-1.02, .448, .062, .072]];
 
 function vespa(o) {
   const zf = o.front, zr = o.rear, r = o.radius, tilt = [], bar = [], fork = [], f = zf - .62, k = zr + .6;
@@ -74,16 +74,16 @@ function vespa(o) {
   tilt.push(['body', skin(outer, { out: [0, -.5, 1] })], ['body', skin(inner, { out: [0, .5, -1] })]);
   for (const i of [0, us.length - 1]) tilt.push(['chrome', skin(outer.map((q, j) => [q[i], inner[j][i]]), { out: [i ? 1 : -1, 0, 0] })]);
   tilt.push(['chrome', skin([outer.at(-1), inner.at(-1)], { out: [0, 1, 0] })]);
-  for (const x of [-.13, -.065, .065, .13]) tilt.push(['inner', block(.022, .012, .4, x, .257, .07 + f / 2)]);
+  for (const x of [-.13, -.065, .065, .13]) tilt.push(['inner', block(.022, .012, .4, x, .292, .07 + f / 2)]);
   // the horn cover down the middle of the shield
   tilt.push(['body', skin([[.93, .368, .05, .03], [.84, .392, .052, .05], [.66, .438, .043, .046], [.48, .461, .032, .026], [.42, .462, .02, .002]].map(([y, z, w, d]) => [[-w, y, z - .004 + f], [-w * .7, y, z + d + f], [w * .7, y, z + d + f], [w, y, z - .004 + f]]), { out: [0, 0, 1] })]);
   tilt.push(['inner', block(.05, .055, .008, 0, .79, .456 + f, -.2)]);
   // the pear, its cooling slots, the joint of the engine cover
   tilt.push(['body', hull(PEAR.map(([z, ...q]) => [z + k, ...q]), { sides: 14, p: .8, lean: .3 })]);
-  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) tilt.push(['inner', block(.012, .012, .13 - .012 * Math.abs(i - 2), s * (.2195 - .004 * Math.abs(i - 2)), .455 + i * .027, -.64 + k)]);
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) tilt.push(['inner', block(.012, .012, .13 - .012 * Math.abs(i - 2), s * (.2195 - .004 * Math.abs(i - 2)), .43 + i * .027, -.66 + k)]);
   // the long saddle
-  tilt.push(['seat', hull([[-.17, .7, .075, .028], [-.215, .715, .108, .046], [-.42, .722, .118, .048], [-.62, .73, .132, .052], [-.8, .742, .134, .054], [-.895, .742, .108, .044], [-.925, .74, .075, .02]].map(([z, ...q]) => [z + k, ...q]), { sides: 10, p: .55 })]);
-  tilt.push(['chrome', block(.1, .078, .02, 0, .5, -1.03 + k, .1)], ['tail', block(.084, .06, .03, 0, .5, -1.036 + k, .1)]);
+  tilt.push(['seat', hull([[-.17, .668, .07, .03], [-.21, .684, .112, .054], [-.4, .69, .124, .058], [-.6, .697, .136, .062], [-.77, .705, .138, .062], [-.86, .705, .112, .05], [-.89, .7, .078, .025]].map(([z, ...q]) => [z + k, ...q]), { sides: 10, p: .55 })]);
+  tilt.push(['chrome', block(.1, .078, .02, 0, .475, -1.02 + k, .1)], ['tail', block(.084, .06, .03, 0, .475, -1.026 + k, .1)]);
   tilt.push(['steel', rod([-.1, .2, -.3 + k], [-.13, .19, -.5 + k], .018, 5)], ['steel', rod([-.13, .19, -.48 + k], [-.15, .2, -.86 + k], .046, 8, .04)]);
   tilt.push(['body', rod([0, .88, .388 + f], [0, .975, .437 + f], .056, 8, .05)]);
   // headset
@@ -92,7 +92,7 @@ function vespa(o) {
   bar.push(...lens(last, p));
   bar.push(['inner', new THREE.CylinderGeometry(.036, .036, .01, 10).rotateX(-.2).translate(0, y + .058, z - .03)]);
   for (const s of [-1, 1]) bar.push(['body', rod([s * .08, y + .008, z - .03], [s * o.grip * .78, y + .012, z - .045], .03, 7, .019)]);
-  fork.push(['body', guard(zf, r, .083, -1.3, 1.25, .115)], ['steel', rod([.078, r, zf], [.07, r + .26, zf - .07], .021, 6)], ['steel', block(.02, .07, .07, .078, r, zf)]);
+  fork.push(['body', guard(zf, r, .088, -1.5, 1.25, .14)], ['steel', rod([.078, r, zf], [.07, r + .26, zf - .07], .021, 6)], ['steel', block(.02, .07, .07, .078, r, zf)]);
   return { tilt, bar, fork };
 }
 
