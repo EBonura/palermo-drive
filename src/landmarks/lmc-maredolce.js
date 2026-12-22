@@ -9,7 +9,7 @@ import { bx, cyl, part, panel, extrude, prism, begin, end, defMat, mul, tr, fram
 const A = [2260.5, 2585.3], U = [0.802, 0.597], V = [0.604, -0.797];   // the corner of the two fronts, along the lake side, along the street
 const W = ([u, v]) => [A[0] + u * U[0] + v * V[0], A[1] + u * U[1] + v * V[1]];
 const HIGH = 10.6, LOW = 8.5, STRIP = 6.2, TH = 10.6;
-const PALE = '#efe3c8', STONE = '#e6d8ba', DARK = '#2b2723';
+const PALE = '#fff8ea', STONE = '#f6efe0', DARK = '#2b2723';
 const BLOCKS = [   // outline, height, the edges to draw: [index, face, from height]
   [[[0, 0], [19, 0], [19, 7.9], [17.6, 7.9], [17.6, 12], [9.5, 12], [9.5, 21.6], [0, 21.6]], HIGH, [[0, 'mdLake', 0], [1, 'mdStreet', LOW - .6], [2, 'mdStreet', 0], [3, 'mdStreet', 0], [4, 'mdStreet', 0], [5, 'mdStreet', STRIP - .6], [6, 'mdStreet', LOW - .6], [7, 'mdStreet', 0]]],
   [[[0, 21.6], [9.5, 21.6], [9.5, 28.2], [6.8, 28.2], [6.8, 31.6], [0, 31.6]], LOW, [[1, 'mdStreet', STRIP - .6], [2, 'mdStreet', 0], [3, 'mdStreet', 0], [4, 'mdStreet', 0], [5, 'mdStreet', 0]]],
@@ -79,9 +79,9 @@ function buildMaredolce() {
   { const c = W([(RANGE[0] + RANGE[2]) / 2, (RANGE[1] + RANGE[3]) / 2]), M = frame(c[0], gy, c[1], -V[0], -V[1]), a = (RANGE[2] - RANGE[0]) / 2, b = (RANGE[3] - RANGE[1]) / 2;
     bx('mdStreet', M, -a, a, -1.5, 4.2, -b, b, { c: '#ffffff' }); bx('tile', M, -a - .2, a + .2, 4.2, 4.4, -b - .2, b + .2, {});
     for (let x = -a + 2.4; x < a - 1; x += 4.2) bx('dark', M, x - .55, x + .55, 0, 2.4, b - .02, b + .04, { c: DARK, noao: true }); }
-  for (let i = 1; i < PLOT.length; i++) { const p = PLOT[i - 1], q = PLOT[i], len = Math.hypot(q[0] - p[0], q[1] - p[1]), M = frame((p[0] + q[0]) / 2, gy, (p[1] + q[1]) / 2, -(q[1] - p[1]) / len, (q[0] - p[0]) / len); bx('plaster', M, -len / 2 - .1, len / 2 + .1, -1.5, 2.1, -.13, .13, { c: '#e2d2b0' }); bx('plaster', M, -len / 2 - .12, len / 2 + .12, 2.1, 2.2, -.18, .18, { c: '#cbbd9e' }); }
+  for (let i = 1; i < PLOT.length; i++) { const p = PLOT[i - 1], q = PLOT[i], len = Math.hypot(q[0] - p[0], q[1] - p[1]), M = frame((p[0] + q[0]) / 2, gy, (p[1] + q[1]) / 2, -(q[1] - p[1]) / len, (q[0] - p[0]) / len); bx('plaster', M, -len / 2 - .1, len / 2 + .1, -1.5, 2.1, -.13, .13, { c: '#d3cbb6' }); bx('plaster', M, -len / 2 - .12, len / 2 + .12, 2.1, 2.2, -.18, .18, { c: '#cbbd9e' }); }
   // the turret on the roof, by the step
-  const T = W([3.2, 23.6]); cyl('mdStreet', 1.35, 1.35, 3.6, 12, { p: [T[0], gy + LOW - .7, T[1]], c: STONE }); cyl('mdStreet', 1.6, 1.42, .4, 12, { p: [T[0], gy + LOW + 2.7, T[1]], c: '#cdbd9c' }); cyl('mdStreet', 1.5, 1.5, .5, 12, { p: [T[0], gy + LOW + 3.1, T[1]], c: STONE });
+  const T = W([3.2, 23.6]); cyl('mdStreet', 1.35, 1.35, 3.6, 12, { p: [T[0], gy + LOW - .7, T[1]], c: STONE }); cyl('mdStreet', 1.6, 1.42, .4, 12, { p: [T[0], gy + LOW + 2.7, T[1]], c: '#ece2cc' }); cyl('mdStreet', 1.5, 1.5, .5, 12, { p: [T[0], gy + LOW + 3.1, T[1]], c: STONE });
   return end('Castello di Maredolce');
 }
 export const MAREDOLCE = { name: 'Castello di Maredolce', x: 2288, z: 2587, radius: 50, skipIds: ['w44835616', 'w80721310', 'w80721283'], dropWalls: ['w80721310', 'w80721283'], walls: WALLS, build: buildMaredolce };
