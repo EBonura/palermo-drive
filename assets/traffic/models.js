@@ -4,7 +4,7 @@ import { buildHorse } from '../../src/vehicles/horse.js';
 // Local frame: +z is forward, +y up, origin at the centre of the footprint on the ground,
 // the driver's right is -x. Each model is one non-indexed geometry with per-vertex colour and a
 // `tint` attribute: 1 = multiplied by the per-instance colour (body paint), 0 = fixed colour.
-import { cyclePanel, mudguard, saddle } from '../../src/vehicles/cycle-panels.js';
+import { scooterShell } from '../../src/vehicles/scooter-body.js';
 import * as THREE from 'three';
 import { SHARE } from '../../src/core/mat-share.js';
 import { surfTraffic, SURF_TRAFFIC_KEY, SURF, VSURF, OCCUPANTS, bakeShade } from '../../src/vehicles/surface.js';
@@ -417,41 +417,23 @@ export function scooterLevel(tier) {
   return g;
 }
 
+const SHELL_KIND = { body: [WHITE, SURF.paint], trim: [DARK, SURF.plastic], inner: [DARK, SURF.plastic], seat: [col('#2a2a2c'), SURF.plastic], chrome: [col('#c9ccd0'), SURF.chrome], steel: [col('#a7aaae'), SURF.steel], engine: [col('#3a3c40'), SURF.plastic], lamp: [LAMP, SURF.head], tail: [TAIL, SURF.tail], amber: [col('#e8891c'), SURF.amber], glass: [col('#27343d'), SURF.glass] };
 function scooter() {
-  const b = new MB({ dust: 0.1, dustTop: 0.3, cell: 0.05, age: 0.3 }), T = 1, sad = col('#2a2a2c');
+  const b = new MB({ dust: 0.1, dustTop: 0.3, cell: 0.05, age: 0.3 }), lift = .04;
   midWheel(b, 0.62, 0.22, 0.1); midWheel(b, -0.58, 0.22, 0.11);
-  b.box(-0.2, 0.2, 0.33, 0.4, -0.2, 0.5, WHITE, T);                                                                       // floor
-  b.hexa([[-0.22, 0.33, 0.46], [0.22, 0.33, 0.46], [0.22, 0.4, 0.56], [-0.22, 0.4, 0.56], [-0.19, 1.0, 0.34], [0.19, 1.0, 0.34], [0.16, 0.98, 0.44], [-0.16, 0.98, 0.44]], WHITE, T);   // leg shield
-  function skin(g,x,y,z,c,tint){
-    const p=g.attributes.position.array;
-    for(const i of g.index.array){
-      b.p.push(p[3*i]+x,p[3*i+1]+y,p[3*i+2]+z);
-      b.c.push(c.r,c.g,c.b);b.t.push(tint);b.s.push(tint?SURF.paint:SURF.plastic);
-    }
+  const { tilt, bar, fork } = scooterShell('vespa', { front: .62, rear: -.58, radius: .22, bar: 1, barZ: .49, grip: .36, lamp: 'round' });
+  const put = (list, y) => { for (const [m, g] of list) {
+    const p = g.attributes.position.array, [c, k] = SHELL_KIND[m], tint = m === 'body' ? 1 : 0;
+    for (const i of g.index.array) { b.p.push(p[3 * i], p[3 * i + 1] + y, p[3 * i + 2]); b.c.push(c.r, c.g, c.b); b.t.push(tint); b.s.push(k); }
     g.dispose();
+  } };
+  put(tilt, lift); put(bar, lift);
+  const start = b.t.length; put(fork, 0); b.axle(start, 0, .62, .22, 2);
+  for (const s of [-1, 1]) {
+    b.box(s * .31 - .055, s * .31 + .055, 1.03, 1.072, .425, .467, DARK);
+    b.box(s * .2 - .008, s * .2 + .008, 1.049, 1.236, .45, .466, DARK);
+    b.cyl(s * .2, 1.26, .45, .049, .02, col('#c9ccd0'), 0, 10, 'z');
   }
-  const guard=b.t.length;
-  skin(mudguard(.22,.188),0,.22,.62,WHITE,T);
-  b.axle(guard,0,.62,.22,2);
-  skin(cyclePanel([[.393,.755,.045,.095],[.465,.694,.056,.154],[.523,.599,.057,.126],[.552,.576,.049,.085]]),0,0,0,WHITE,T);
-  for(const x of [-.11,-.054,.054,.11]) b.box(x-.008,x+.008,.4,.411,-.106,.426,DARK);
-  for(const s of [-1,1]){
-    b.box(s*.202-.009,s*.202+.009,1.049,1.216,.46,.476,DARK);
-    b.cyl(s*.202,1.22,.46,.049,.026,col('#c9ccd0'),0,10,'z');
-    const fork=b.t.length;
-    b.box(s*.072-.011,s*.072+.011,.22,.474,.59,.628,DARK);
-    b.axle(fork,0,.62,.22,2);
-  }
-  b.hexa([[-0.1, 0.98, 0.34], [0.1, 0.98, 0.34], [0.07, 0.98, 0.6], [-0.07, 0.98, 0.6], [-0.1, 1.1, 0.36], [0.1, 1.1, 0.36], [0.07, 1.1, 0.58], [-0.07, 1.1, 0.58]], WHITE, T);       // headset
-  b.face([[-0.06, 0.995, 0.602], [0.06, 0.995, 0.602], [0.06, 1.085, 0.582], [-0.06, 1.085, 0.582]], [0, 1, 0], LAMP, 0);
-  b.box(-0.36, 0.36, 1.02, 1.06, 0.44, 0.5, DARK);                                                                         // handlebar
-  b.hexa([[-0.13, 0.33, -0.95], [0.13, 0.33, -0.95], [0.16, 0.33, -0.12], [-0.16, 0.33, -0.12], [-0.09, 0.66, -0.98], [0.09, 0.66, -0.98], [0.13, 0.76, -0.16], [-0.13, 0.76, -0.16]], WHITE, T);   // body
-  for(const s of [-1,1]){
-    skin(cyclePanel([[-.921,.481,.026,.082],[-.814,.486,.082,.15],[-.621,.499,.101,.188],[-.437,.497,.097,.178],[-.291,.49,.067,.132],[-.217,.469,.019,.068]],12,.89),s*.146,0,0,WHITE,T);
-    for(let i=0;i<4;i++) b.box(s*.243-.006,s*.243+.006,.461,.539,-.661+i*.054,-.649+i*.054,DARK);
-  }
-  skin(saddle(.302,.121,.678),0,.79,-.413,sad,0);
-  b.face([[-0.05, 0.5, -0.972], [0.05, 0.5, -0.972], [0.05, 0.58, -0.98], [-0.05, 0.58, -0.98]], [0, 0.5, 0], TAIL, 0);
   return b;
 }
 

@@ -46,8 +46,8 @@ export function streetFinish(name, base, family) {
     const b=dy/2,a=Math.sign(x)*dz/2;
     face([x,y-b,z+a],[x,y-b,z-a],[x,y+b,z-a],[x,y+b,z+a],color,kind);
   }
-  const spokes = name==='smart'? 8 : bus||ape||name.includes('van') ? 6 : 5;
-  const capped = looks[name]?.cap;
+  const spokes = name==='smart'? 8 : bus||name.includes('van') ? 6 : name==='apeBummuli' ? 4 : 5;
+  const capped = looks[name]?.cap || ape || scooter;   // plain pressed steel
   function wheel(x,z,r,b) {
     const sign = Math.sign(x), outer = x+sign*(b/2+.028);
     pivot = [r,z,z>0?1:0,scooter?0:x];
@@ -204,8 +204,9 @@ export function streetFinish(name, base, family) {
       pivot=[.23,1.05,1,0];
       for(let j=0;j<10;j++) {
         const hub=(i,k,x)=>[s*x,.23+.226*k*Math.cos(i*s*Math.PI/5),1.05+.226*k*Math.sin(i*s*Math.PI/5)];
-        face(hub(j,1,.067),hub(j+1,1,.067),hub(j+1,.6,.075),hub(j,.6,.075),dark,SURF.sidewall);
-        face(hub(j,.6,.075),hub(j+1,.6,.075),hub(j+1,.01,.084),hub(j,.01,.084),j%2?steel:bright,SURF.chrome);
+        face(hub(j,1,.067),hub(j+1,1,.067),hub(j+1,.66,.075),hub(j,.66,.075),dark,SURF.sidewall);
+        face(hub(j,.66,.075),hub(j+1,.66,.075),hub(j+1,.46,.08),hub(j,.46,.08),j%2?dark:0xb4babd,j%2?SURF.plastic:SURF.steel);
+        face(hub(j,.46,.08),hub(j+1,.46,.08),hub(j+1,.01,.088),hub(j,.01,.088),0xb4babd,SURF.steel);
       }
       pivot=fixed;
     }
@@ -262,7 +263,6 @@ export function streetFinish(name, base, family) {
   } else {
     for(const s of [-1,1]) {
       for(const z of [-.58,.62])wheel(s*.013,z,.22,.115);
-      side(s*.215,.45,.14,.036,.60,steel,SURF.chrome);
     }
   }
   const n=spec?keep.length:pos.count, total=n+points.length/3;

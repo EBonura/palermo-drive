@@ -6,8 +6,8 @@ import { TWO_WHEEL_MODELS } from '../vehicles/two-wheel-builder.js';
 
 const garage = {
   // Hip joint, left handle (relative to the live steering pivot), left ankle.
-  vespa:      {hip:[0,.829,-.175], hand:[.332,.03,-.04], foot:[.136,.336,.104], lean:.64},
-  scooterone: {hip:[0,.93,-.112], hand:[.275,.02,-.12], foot:[.154,.40,.099], lean:.34},
+  vespa:      {hip:[0,.829,-.225], hand:[.332,.03,-.04], foot:[.136,.336,.104], lean:.74},
+  scooterone: {hip:[0,.88,-.25], hand:[.275,.02,-.12], foot:[.154,.40,.099], lean:.62},
   motorino:   {hip:[0,.96,-.219], hand:[.346,.1,-.04], foot:[.177,.355,-.023], other:[-.177,.615,-.142], lean:.55},
   camion:     {hip:[.60,1.66,3.205], hand:[.22,0,0], foot:[.15,1.38,.44], lean:.19},
   autobus:    {hip:[.64,1.37,4.6], hand:[.237,0,0], foot:[.144,.97,.46], lean:.27},
@@ -26,7 +26,7 @@ for (const [id,{riderAnchors:a,category}] of Object.entries(TWO_WHEEL_MODELS)) {
     lean:standing?.095:id==='sport-moto'?.81:pedal?.55:.48,pedal,standing});
 }
 const trolley={hip:[0,.95,-.047],grip:[.204,1.12,.36],foot:[.06,.234,.134],other:[-.06,.234,-.117],standing:true,lean:.085};
-const oldScooter={hip:[0,.84,-.195],grip:[.292,1.03,.395],foot:[.145,.322,.305],lean:.462};
+const oldScooter={hip:[0,.86,-.25],grip:[.292,1.05,.42],foot:[.145,.322,.305],lean:.6};
 street.set('monopattino',trolley);
 for(const id of ['vespa','vespaB','bummularu','bummularuB']) street.set(id,oldScooter);
 for(const id of ['carrozza','carrozzaTour','carretto']) {
