@@ -214,7 +214,7 @@ try {
       for (const t of String(arg('times', '12,18.5,23')).split(',')) {
         const m = await page(port, spot, String(arg('v', 'gate')).split(',').map(v => ({ do: 'diff', v, shots: !!OUT, pr: PR, points: +arg('points', 0) })), { q: `time=${t}` });
         for (const o of m.filter(x => x.diff)) {
-          console.log(`  ${spot} ${t} h ${o.diff}: ${o.pixels} pixels differ${o.views > 1 ? ` in ${o.differ} of ${o.views} views ${JSON.stringify(o.where)}` : ''}, over 1 of 255 ${o.over1} %, over 4 ${o.over4} %, over 8 ${o.over8} %, over 32 ${o.over32} %, largest ${o.max}`);
+          console.log(`  ${spot} ${t} h ${o.diff}: ${o.pixels} pixels differ${o.views > 1 ? ` in ${o.differ} of ${o.views} views ${JSON.stringify(o.where)}` : ''}, over 1 of 255 ${o.over1} %, over 4 ${o.over4} %, over 8 ${o.over8} %, over 32 ${o.over32} %, largest ${o.max}; triangles ${o.tris.join(' and ')}`);
           if (OUT && o.ja) { fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, `${spot}-${t}-${o.diff}-a.jpg`), Buffer.from(o.ja.split(',')[1], 'base64')); fs.writeFileSync(path.join(OUT, `${spot}-${t}-${o.diff}-b.jpg`), Buffer.from(o.jb.split(',')[1], 'base64')); }
         }
       }

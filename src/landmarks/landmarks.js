@@ -94,6 +94,7 @@ function addPart(parent, k, geo) {
   if (!mat.transparent && !mat.alphaTest && mat.roughness >= 0.8) mat.userData.cassaro = 'monument';
   const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = !m.opts.noShadow; mesh.receiveShadow = true; mesh.name = 'landmarks-' + k;
+  mesh.userData.byFacing = 'model';
   parent.add(mesh);
   return mesh;
 }

@@ -402,6 +402,7 @@ export async function runBench(E) {
     lean0: () => { if (!lean) return 'engine-lean is off (?engine=off)'; lean.bypass = true; return () => { lean.bypass = false; }; },
     // the three parts of the draw path (docs/PERF.md, "The draw path"), one off at a time; a part left out in the address (?draw=) is out already
     tree0: () => draw0('tree'), quick0: () => draw0('quick'), uni0: () => draw0('uni'), first0: () => draw0('first'),
+    facing0: () => { if (!lean || !lean.parts.parts) return 'no part drawing in this page'; lean.wholeFacing = true; return () => { lean.wholeFacing = false; }; },
     whole: () => { if (!lean || !lean.parts.parts) return 'no part drawing in this page'; lean.wholeParts = true; return () => { lean.wholeParts = false; }; },
     shade0: () => {   // src/render/shading.js undone: three's own chunks back in every program, and the sky reflection as cube map lookups again (the light probe that carries its numbers hidden)
       if (!CHUNKS0) return 'shading.js is off (?shade=off)';

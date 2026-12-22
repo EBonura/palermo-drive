@@ -1330,3 +1330,11 @@ It ends with an error when a view gains more than 10% in draws or triangles; `--
 | cala | 487 | +25 | 469k | +24.9k |
 | mondello | 461 | +20 | 619k | +46.7k |
 | regione | 399 | +28 | 547k | +47.2k |
+
+## Buildings: walls that face away, and detail out of reach (22 Dec 2026)
+
+About half of a street's building triangles face away from the camera. The graphics chip works out their corners before it throws them away, so they are no longer sent. `src/render/facing.js` sorts the triangles of each part of a mesh into eight sides, up and the rest, once, when the part boxes are made. `engine-lean.js` (`pickFacing`) then leaves out each group whose planes are all behind the eye, with 2 cm to spare. It is on for the generic buildings and for landmark models with nothing that breaks or moves (`userData.byFacing`). A run left out must be longer than 350 triangles (`?gap=`): at 200 the Quattro Canti sent 6k fewer but took 23 draws more. A small landmark model is also split into parts, so the corners behind the camera are left out. Those parts are only tested against the view, not against the walls, because the walls' rays miss a pixel now and then.
+
+The detail of the buildings (part `bldDet`) was built for a whole 500 m tile and shown only within 150 m. The rest stayed in memory with its arrays, since a mesh gives those up only after it is drawn. Now only the 125 m cells within 320 m of the car are built (`cellsDue`), and they go at 380 m. Arrays held at the Quattro Canti: 57 to 24 MB. The triangle budget still counts the detail of the whole tile (`countDetail`), so the same tiles are full and low as before. With 110 m of lead instead of 170, cells came late at a sixth of the CPU speed.
+
+Checks: `gpucost.mjs diff --v facing0` (0 pixels in 350 views, day and night), `--v sides0 --q "keepgeo&keeporder&wholeparts"` (the order alone: about one pixel in every two views, where two surfaces meet at the same depth, as the sort by part already did), `tools/tests/building-facing.mjs`. All on a Mac. No phone's graphics chip was measured.

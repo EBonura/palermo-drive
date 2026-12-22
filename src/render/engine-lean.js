@@ -1,6 +1,7 @@
 import { shadowTarget } from './shadow-target.js';
 import { shadowPropCell } from '../props/prop-cell.js';
 import { groupBounds, staticDrawer } from './static-runs.js';
+import { BINS, facesAway, facingBins } from './facing.js';
 // The same picture from less work, on top of three.js (docs/PERF-ENGINE.md has the measurements and the reasoning). On by default; ?engine=off leaves three.js to itself, for comparing.
 //   occ     street-canyon culling: a fan of rays over a height grid of the buildings says what the walls hide, computed on the CPU in the same frame (no readback, no lag),
 //           and three.js walks a flat list of what is left instead of the whole scene graph
@@ -25,6 +26,8 @@ const NEAR_STEP = CELL, NEAR_R = 100, FAR_STEP = CELL * 2, MAXR = 450;   // ray 
 const EYE_R = 10;                     // metres
 const CD = CELL * Math.SQRT2;         // a cell's diagonal: a sample anywhere in a cell, the roof counts at the far side of the cell when it is above the eye, at the near side when below
 const RAYS = 320, REC = 24;           // rays are even in screen x, so at the centre of a 2.2 : 1 screen they are about 0.45 degrees apart, 3.5 m at 450 m
+const GAP = 3 * (+new URLSearchParams(location.search).get('gap') || 350);   // indices: a run left out must be longer than this, or the extra draw costs more than its triangles
+const KEEP_ORDER = new URLSearchParams(location.search).has('keeporder');   // a check: the order before the sides is kept beside the sorted one (tools/perf/probe.js, sides0)
 const EMPTY = -1e9, BOX = 6;          // a box: x0, z0, x1, z1, top, bottom
 const key = (i, j) => (i + 2048) * 4096 + j + 2048;
 
@@ -390,24 +393,26 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   // or instances (none of them is cut, so there is no gap between them), and a leaf is hidden when every part is. The far terrain and far city change their index ranges as tiles come and go: they keep the one box.
   let frameNo = 0;
   const SUB_MIN = 96, SUB_DIV = 5, SUB_TRIS = 1500, MAX_TRIS_STEP = 40000;   // under SUB_TRIS triangles a draw costs less than testing its parts
+  const MODEL_TRIS = 400, sorted = new WeakSet();   // sorted: geometries put in order already (one that two meshes share would lose the first one's runs)
   function subBoxes(l, budget) {
     const u = l.userData, geo = l.geometry, pos = geo.attributes.position;
     if (u.leanSub !== undefined) return budget;
     if (!pos || !pos.array) { u.leanSub = null; return budget; }   // (a tile mesh that has given up its arrays, src/city/world.js)
     const c = u.leanBox, tris = (geo.index ? geo.index.count : pos.count) / 3 * (l.isInstancedMesh ? l.count : 1);
-    if (!c || tris < SUB_TRIS || (c[2] - c[0] < SUB_MIN && c[3] - c[1] < SUB_MIN) || /^(far_|hills_|farcity)/.test(l.name)) { u.leanSub = null; return budget; }
+    const model = u.byFacing === 'model' && !l.isInstancedMesh && geo.index && l.material.side === THREE.FrontSide && !sorted.has(geo), big = c && Math.max(c[2] - c[0], c[3] - c[1]);
+    if (!c || tris < (model ? MODEL_TRIS : SUB_TRIS) || (!model && big < SUB_MIN) || /^(far_|hills_|farcity)/.test(l.name)) { u.leanSub = null; return budget; }
     // A tunnel cut changes the indices, so these meshes miss the worker's
     // 50 m cells for dense terrain. Use the same spacing here. The extra
     // 500 m edge skirts belong to the adjacent cell, with their full bounds.
     const denseCut = u.cut && u.tris > 40000;
     let J = u.leanJob;
-    if (!J) J = u.leanJob = { i: 0, cell: denseCut ? 50 : Math.max(32, Math.max(c[2] - c[0], c[3] - c[1]) / SUB_DIV), m: new Map() };
+    if (!J) J = u.leanJob = { i: 0, one: model && tris < SUB_TRIS, cell: denseCut ? 50 : model && big < SUB_MIN ? Math.max(12, big / 4) : Math.max(32, big / SUB_DIV), m: new Map() };   // (a model of a building stands round a corner or a court: smaller parts; a light one is one part)
     // Adjacent triangles usually land in the same cell. Keep the last
     // lookup local to this slice, including when it resumes a partial mesh.
     let lastKey, lastPart;
     const m = J.m, cell = J.cell, add = (cx, cz, x0, z0, x1, z1, y, yb) => {
       if (denseCut) { cx = Math.min(cx, c[2] - .001); cz = Math.min(cz, c[3] - .001); }
-      const k = Math.floor(cx / cell) * 65536 + Math.floor(cz / cell); let b = k === lastKey ? lastPart : m.get(k);
+      const k = J.one ? 0 : Math.floor(cx / cell) * 65536 + Math.floor(cz / cell); let b = k === lastKey ? lastPart : m.get(k);
       if (!b) { m.set(k, b = [x0, z0, x1, z1, y, yb]); b.part = m.size - 1; }
       else { if (x0 < b[0]) b[0] = x0; if (z0 < b[1]) b[1] = z0; if (x1 > b[2]) b[2] = x1; if (z1 > b[3]) b[3] = z1; if (y > b[4]) b[4] = y; if (yb < b[5]) b[5] = yb; }
       lastKey = k; lastPart = b;
@@ -430,15 +435,20 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       const dr = geo.drawRange, n = idx ? idx.length : pos.count, end = Math.min(n, dr.start + (dr.count === Infinity ? n : dr.count));
       if (!J.i) J.i = dr.start;
       const whole = !!idx && dr.start === 0 && end === n && !geo.groups.length;   // an index can be sorted by part, so that only the parts in view are drawn
-      if (whole && !J.tp) J.tp = new Uint16Array(n / 3);
+      if (whole && !J.tp) { J.tp = new Uint16Array(n / 3); if (u.byFacing && on.parts && l.material.side === THREE.FrontSide && !sorted.has(geo)) J.sides = facingBins((c[4] + c[5]) / 2); }
+      const sides = J.sides;
       for (; J.i + 2 < end && budget > 0; J.i += 3, budget--) {
         const a = idx ? idx[J.i] : J.i, b = idx ? idx[J.i + 1] : J.i + 1, d = idx ? idx[J.i + 2] : J.i + 2;
         const ax = P[a * st], ay = P[a * st + 1], az = P[a * st + 2], bx = P[b * st], by = P[b * st + 1], bz = P[b * st + 2], dx = P[d * st], dy = P[d * st + 1], dz = P[d * st + 2];
-        const part = add((ax + bx + dx) / 3 + ox, (az + bz + dz) / 3 + oz, Math.min(ax, bx, dx) + ox, Math.min(az, bz, dz) + oz, Math.max(ax, bx, dx) + ox, Math.max(az, bz, dz) + oz, Math.max(ay, by, dy) + oy, Math.min(ay, by, dy) + oy);
+        let part = add((ax + bx + dx) / 3 + ox, (az + bz + dz) / 3 + oz, Math.min(ax, bx, dx) + ox, Math.min(az, bz, dz) + oz, Math.max(ax, bx, dx) + ox, Math.max(az, bz, dz) + oz, Math.max(ay, by, dy) + oy, Math.min(ay, by, dy) + oy);
+        if (sides) {   // (and by the way each faces: src/render/facing.js)
+          const mx = J.one ? (c[0] + c[2]) / 2 : (Math.floor(((ax + bx + dx) / 3 + ox) / cell) + 0.5) * cell, mz = J.one ? (c[1] + c[3]) / 2 : (Math.floor(((az + bz + dz) / 3 + oz) / cell) + 0.5) * cell;
+          part = sides.add(part, mx, mz, ax + ox, ay + oy, az + oz, bx + ox, by + oy, bz + oz, dx + ox, dy + oy, dz + oz);
+        }
         if (whole) J.tp[J.i / 3] = part;
       }
       if (J.i + 2 < end) return budget;
-      if (whole && m.size > 1 && on.parts) {
+      if (whole && (m.size > 1 || sides) && on.parts) {
         if (denseCut) {
           // Traverse alternate rows in reverse so visible parts still join
           // across the row ends. Reorder boxes and triangle IDs together.
@@ -457,7 +467,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
           }
           for (let i = 0; i < J.tp.length; i++) J.tp[i] = remap[J.tp[i]];
         }
-        sortByPart(u, geo, J.tp, m.size);
+        sortByPart(u, geo, J.tp, m.size, sides, model && big < SUB_MIN);
       }
     }
     const F = new Float32Array(m.size * BOX); let q = 0; for (const b of m.values()) { F[q] = b[0]; F[q + 1] = b[1]; F[q + 2] = b[2]; F[q + 3] = b[3]; F[q + 4] = b[4]; F[q + 5] = b[5]; q += BOX; }
@@ -465,18 +475,24 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     return budget;
   }
   // The triangles of an indexed mesh in the order of their parts (within a part as they were), with where each part's run lies in the index. Each frame only the runs in view are drawn, as one draw.
-  function sortByPart(u, geo, tp, parts) {
+  function sortByPart(u, geo, tp, parts, sides, small) {   // small: its parts are only asked whether they are in the view, not whether a wall hides them (the walls' rays miss a pixel now and then: such a model is asked once, as a whole)
+    if (sides) { parts *= BINS; sorted.add(geo); }
     const idx = geo.index.array, start = new Int32Array(parts), count = new Int32Array(parts);
     for (let t = 0; t < tp.length; t++) count[tp[t]] += 3;
     for (let p = 1; p < parts; p++) start[p] = start[p - 1] + count[p - 1];
     const put = start.slice(), out = new idx.constructor(idx.length);
     for (let t = 0; t < tp.length; t++) { const q = put[tp[t]]; put[tp[t]] = q + 3; out[q] = idx[t * 3]; out[q + 1] = idx[t * 3 + 1]; out[q + 2] = idx[t * 3 + 2]; }
+    if (KEEP_ORDER && sides) {   // the order without the sides: by part, or as built for a small model
+      const by = small ? () => 0 : t => tp[t] / BINS | 0, order = Array.from(tp, (_, t) => t).sort((a, b) => by(a) - by(b) || a - b);
+      u.leanOrder = idx.slice(); order.forEach((t, i) => { for (let k = 0; k < 3; k++) u.leanOrder[i * 3 + k] = idx[t * 3 + k]; });
+    }
     idx.set(out); geo.index.needsUpdate = true;
     // the array goes up again the next time this mesh is drawn; if src/city/world.js has freed the geometry's arrays by then, this one goes after that upload
     const ix = geo.index, was = ix.onUploadCallback;
     u.leanSorting = true;
     ix.onUpload(function () { was.call(this); u.leanSorting = false; if (u.freed) this.array = null; });
     u.leanRuns = { start, count, frame: -1, n: 0, firsts: new Int32Array(parts), counts: new Int32Array(parts) };
+    if (sides) { u.leanRuns.sides = sides.done(parts / BINS); u.leanRuns.inView = small; }
   }
   function boxStep() {   // the big ones, about a tile's worth of vertices a frame
     const started = performance.now();
@@ -775,6 +791,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   function pickRuns(B, o, F, R) {
     const v = test(B, o); if (v !== 0) return v;
     if (R.singleSpan) return pickSpan(F, R);
+    if (R.sides) return pickFacing(F, R);
     let n = 0, tot = 0;
     const { start, count, firsts, counts } = R;
     const groups = F.length >= BOX * 24 && !api.linearParts ? groupBounds(F) : null;
@@ -792,6 +809,29 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     }
     if (!n) return 1;
     R.indices = tot; R.n = n; R.frame = frameNo; st.runTris += tot / 3; st.runWhole += (start[F.length / BOX - 1] + count[F.length / BOX - 1]) / 3;
+    return 0;
+  }
+
+  let facingWas = false;
+  // The same for a mesh whose parts are also sorted by the way their triangles face: a wall turned away from the camera is not sent. A gap too short to be worth a draw of its own is drawn with its neighbours
+  // (it is hidden or facing away, so it puts nothing on the screen).
+  function pickFacing(F, R) {
+    const { start, count, firsts, counts, sides, inView } = R, groups = F.length >= BOX * 24 && !api.linearParts ? groupBounds(F) : null, all = api.wholeFacing;
+    let n = 0;
+    for (let p = 0, q = 0; q < F.length; p++, q += BOX) {
+      if (groups && !(p & 7) && test(groups, q >> 3) !== 0) { p += 7; q += 7 * BOX; continue; }
+      if (inView ? outsideView(F, q) : test(F, q) !== 0) continue;
+      for (let b = p * BINS, e = b + BINS; b < e; b++) {
+        const k = count[b]; if (!k || (!all && facesAway(sides, b, camX, camY, camZ))) continue;
+        const s = start[b];
+        if (n && s - firsts[n - 1] - counts[n - 1] <= GAP) counts[n - 1] = s + k - firsts[n - 1];
+        else { firsts[n] = s; counts[n] = k; n++; }
+      }
+    }
+    if (!n) return 1;
+    let tot = 0; for (let i = 0; i < n; i++) tot += counts[i];
+    const end = start.length - 1;
+    R.indices = tot; R.n = n; R.frame = frameNo; st.runTris += tot / 3; st.runWhole += (start[end] + count[end]) / 3;
     return 0;
   }
 
@@ -819,7 +859,8 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       if (rasterQueue.length || rasterJob) { const t1 = performance.now(); rasterStep(1); st.rasterMs += performance.now() - t1; }
       st.grids = grids.size;
       const t2 = performance.now();
-      const still = setupFan(cam) && fanOK && !api.retestStatics && !api.linearParts && draw.tree;
+      const still = setupFan(cam) && fanOK && api.wholeFacing === facingWas && !api.retestStatics && !api.linearParts && draw.tree;
+      facingWas = api.wholeFacing;
       if (still && !cacheReady) {
         if (cachedVerdicts.length < leafCount) cachedVerdicts = new Uint8Array(leafCount * 2);
         else cachedVerdicts.fill(0, 0, leafCount);
@@ -871,7 +912,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
             if (!v && runs) {
               runs.frame = frameNo;
               st.runTris += runs.indices / 3;
-              const end = sub.length / BOX - 1;
+              const end = runs.sides ? runs.start.length - 1 : sub.length / BOX - 1;
               st.runWhole += (runs.start[end] + runs.count[end]) / 3;
             }
           } else {
@@ -1331,6 +1372,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     wholeVehicles: false,
     wholeTrees: false,   // compare against complete tree cells at the same camera
     wholeInstances: false, instances: batches.stats,
+    wholeFacing: false,   // set by the bench: draw the walls that face away too
     wholeParts: false,   // set by the bench: draw every part of a mesh sorted by part
     parts: on,
     draw,   // the draw path's switches, live: game.lean.draw.quick = false

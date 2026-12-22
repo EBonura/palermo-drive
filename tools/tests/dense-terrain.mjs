@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const code=fs.readFileSync('src/render/engine-lean.js','utf8');
 const body=code.slice(code.indexOf('const SUB_MIN'),code.indexOf('  function boxStep()'));
-const subBoxes=Function('const BOX=6,on={parts:true},st_={subs:0};'+body+';return subBoxes')();
+const subBoxes=Function('const BOX=6,KEEP_ORDER=false,on={parts:true},st_={subs:0};'+body+';return subBoxes')();
 for (const [x0,z0] of [[-4000,-4500],[-500,0],[0,-500],[0,0],[2500,1500]]) {
  const p=[],t=[],n=201;
  for(let z=0;z<n;z++)for(let x=0;x<n;x++){

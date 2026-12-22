@@ -124,6 +124,14 @@
       l.wholeTrees = l.wholeVehicles = true;
       return () => { l.wholeTrees = trees; l.wholeVehicles = vehicles; };
     },
+    // every mesh sorted by side, drawn whole and in the order its triangles had before (src/render/facing.js). --q "keepgeo&keeporder&wholeparts": the other picture whole too, so that only the order differs
+    sides0: () => {
+      const back = [], before = G.lean.wholeParts; G.lean.wholeParts = true;
+      S.traverse(o => { const a = o.userData.leanOrder, ix = o.geometry?.index; if (!a || !ix?.array) return; const was = ix.array.slice(); ix.array.set(a); ix.needsUpdate = true; back.push([ix, was]); });
+      if (!back.length) throw Error('no mesh with its old order: --q "keepgeo&keeporder"');
+      return () => { G.lean.wholeParts = before; for (const [ix, was] of back) { ix.array.set(was); ix.needsUpdate = true; } };
+    },
+    facing0: () => { G.lean.wholeFacing = true; return () => { G.lean.wholeFacing = false; }; },
     whole: () => { G.lean.wholeParts = true; return () => { G.lean.wholeParts = false; }; },
     order0: () => { R.setOpaqueSort(null); return () => R.setOpaqueSort(window.__lean.cutoutsLast); },   // three's own opaque order: the cut-outs among the solid draws by material id, as before src/render/engine-lean.js put them last (not with ?lean=...,sort)
     // the draw path's parts (src/render/engine-lean.js, ?draw=), one off or all three: the old path for the same instant
@@ -320,10 +328,11 @@
   function grab(w, h) { const a = new Uint8Array(w * h * 4), fb = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb); return a; }
   async function diff(v, shots, points) {
     const on = VARIANTS[v]; if (!on) return { error: 'no variant ' + v };
+    if (new URLSearchParams(location.search).has('wholeparts')) G.lean.wholeParts = true;
     await frame();
     const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
     const off = on(); R.render(S, G.camera); off();                 // compiles the variant's programs first, so that the pair below sits in one task with no hitch in between
-    let n0 = 0, n1 = 0, n4 = 0, n8 = 0, n32 = 0, mx = 0, ja = '', jb = '', views = 0, differ = 0;
+    let n0 = 0, n1 = 0, n4 = 0, n8 = 0, n32 = 0, mx = 0, ja = '', jb = '', views = 0, differ = 0, tA = 0, tB = 0;   // the triangles drawn in the two pictures: a variant that changes neither them nor a pixel may not have been on at all
     const next = points ? roadPlaces() : null, where = [];
     for (let q = 0; q < (points || 1); q++) {
       const at = next ? next() : [G.car.x, G.car.z]; if (!at) continue;
@@ -331,15 +340,15 @@
       const pn = performance.now, t0 = pn.call(performance); performance.now = () => t0;
       try {
         for (let i = 0; i < 8; i++) R.render(S, G.camera);          // a cached shadow map on its way is finished first
-        R.render(S, G.camera); const a = grab(w, h); if (shots && !next) ja = R.domElement.toDataURL('image/jpeg', 0.8);
-        const off2 = on(); R.render(S, G.camera); const b = grab(w, h); if (shots && !next) jb = R.domElement.toDataURL('image/jpeg', 0.8); off2();
+        R.render(S, G.camera); tA += R.info.render.triangles; const a = grab(w, h); if (shots && !next) ja = R.domElement.toDataURL('image/jpeg', 0.8);
+        const off2 = on(); R.render(S, G.camera); tB += R.info.render.triangles; const b = grab(w, h); if (shots && !next) jb = R.domElement.toDataURL('image/jpeg', 0.8); off2();
         let n = 0;
         for (let i = 0; i < a.length; i += 4) { const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); if (d) n++; if (d > 1) n1++; if (d > 4) n4++; if (d > 8) n8++; if (d > 32) n32++; if (d > mx) mx = d; }
         views++; n0 += n; if (n) { differ++; if (where.length < 12) where.push([Math.round(at[0]), Math.round(at[1]), n]); }
       } finally { performance.now = pn; }
     }
     const T = w * h * views, pc = n => +(n / T * 100).toFixed(4);
-    return { diff: v, w, h, views, differ, pixels: n0, where, over1: pc(n1), over4: pc(n4), over8: pc(n8), over32: pc(n32), max: mx, ja, jb };
+    return { diff: v, w, h, views, differ, pixels: n0, where, over1: pc(n1), over4: pc(n4), over8: pc(n8), over32: pc(n32), max: mx, tris: [Math.round(tA / views), Math.round(tB / views)], ja, jb };
   }
 
   // Random places on the roads of the full detail tiles, the same ones every run: each call puts the car at the next (null where it cannot stand).

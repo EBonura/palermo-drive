@@ -231,6 +231,7 @@ function mesh(name, k, geos, cell = '') {
   }
   m.castShadow = !DEFS[k].opts.noShadow; m.receiveShadow = true; m.name = name + ':' + k + cell;
   if (!ready) { if (LATER) JOBS.push(weldSteps(merged)); else weld(merged); }
+  if (!dynamic) m.userData.byFacing = 'model';   // (its walls that face away are left out: src/render/engine-lean.js)
   // Visibility sorting changes triangle order. Keep the original ranges for impacts.
   if (dynamic) afterWeld(() => { merged.partIndex = merged.index.array.slice(); });
   return m;

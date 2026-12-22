@@ -44,6 +44,7 @@ export function createCameraClear({ scene, groundY }) {
       const m = r.meshes[r.mi], geo = m.geometry, pos = geo.attributes.position, nor = geo.attributes.normal, idx = geo.index, e = m.matrixWorld.elements;
       const ident = e[0] === 1 && e[5] === 1 && e[10] === 1 && e[12] === 0 && e[13] === 0 && e[14] === 0 && e[1] === 0 && e[2] === 0 && e[4] === 0 && e[6] === 0 && e[8] === 0 && e[9] === 0;
       const count = (idx ? idx.count : pos.count) / 3;
+      if (idx && r.order !== idx.version) { r.order = idx.version; r.ti = 0; }   // its triangles were put in another order meanwhile (src/render/engine-lean.js): from the start, or some are missed
       for (; r.ti < count; r.ti++) {
         if ((r.ti & 127) === 0 && performance.now() > deadline) return false;
         const ia = idx ? idx.getX(r.ti * 3) : r.ti * 3, ib = idx ? idx.getX(r.ti * 3 + 1) : r.ti * 3 + 1, ic = idx ? idx.getX(r.ti * 3 + 2) : r.ti * 3 + 2;
