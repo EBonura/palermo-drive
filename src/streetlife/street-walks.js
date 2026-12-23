@@ -71,6 +71,20 @@ export function passengerId(bus,x,z,k) {
   const seed=bus ^ Math.imul(Math.round(x/5),331) ^ Math.imul(Math.round(z/5),92821);
   return (0xc0000000 | ((roll(seed,31)*0x08000000|0)<<1) | k) >>> 0;
 }
+// Every walker on the street keeps their route in the same memory layout, whatever happens to
+// them later. With a layout for each combination (friends, seats, a detour, a push) the loops
+// over the crowd look every field up the slow way. A field that is not set stays undefined.
+export function streetRoute(p) {
+  return {
+    x:p.x, z:p.z, dx:p.dx, dz:p.dz, h:p.h, travel:p.travel, period:p.period, speed:p.speed, phase:p.phase, pause:p.pause,
+    exitAt:p.exitAt, look:p.look, seat:p.seat, side:p.side, place:p.place, party:p.party, base:p.base, lead:p.lead,
+    preferPavement:p.preferPavement, pavement:p.pavement, night:p.night, dayAdmission:p.dayAdmission,
+    nightAdmission:p.nightAdmission, parkingVersion:p.parkingVersion, strideOffset:p.strideOffset,
+    returnTo:p.returnTo, escape:p.escape, sideStep:p.sideStep||0, blocked:p.blocked||0, retryAt:p.retryAt||0,
+    heightDirty:!!p.heightDirty, localLaunch:!!p.localLaunch, airRemainder:p.airRemainder||0, airAt:p.airAt||0,
+    crossingPose:undefined   // each walker's own (traffic-clearance.js)
+  };
+}
 export function sampleWalk(route,t,out){
   const time=route.exitAt===undefined ? (t+route.phase)%route.period :
     Math.max(0,Math.min(route.travel,t-route.exitAt));

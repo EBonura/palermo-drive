@@ -2,6 +2,7 @@
 // quads (one draw call, 16 instances), a 4-glyph atlas painted in code. The glyphs are drawn white with a dark outline and tinted per instance.
 //   createNotes(scene, { glyphs }) -> { update(dt, level 0..1, x, y, z, nx, nz), dispose() }   (x, y, z the doorway, nx, nz the outward normal; glyphs: the atlas cells to pick from, default GLYPHS)
 import * as THREE from 'three';
+import { freeCanvas } from '../render/texture-engine.js';
 
 const N = 16, TAU = Math.PI * 2;
 const pick = a => a[(Math.random() * a.length) | 0];
@@ -9,7 +10,8 @@ const GLYPHS = [0, 0, 0, 1, 1, 2, 2, 3];   // cells of the atlas: 0 eighth note,
 const TINT = [[1, 0.25, 0.2], [1, 1, 1], [1, 0.62, 0.15]];
 
 function atlas() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const paint = g => {   // (again after a lost context)
   g.lineJoin = 'round'; g.lineCap = 'round';
   const ink = (fn, ox) => { g.save(); g.translate(ox, 0); g.strokeStyle = '#120a0a'; g.lineWidth = 9; fn(true); g.stroke(); g.fillStyle = '#fff'; fn(false); g.fill(); g.restore(); };
   // 0: an eighth note
@@ -31,7 +33,9 @@ function atlas() {
   for (const [r, w] of [[24, 12], [44, 11], [64, 10]]) { g.strokeStyle = '#120a0a'; g.lineWidth = w + 8; g.beginPath(); g.arc(30, 64, r, -0.9, 0.9); g.stroke(); }
   for (const [r, w] of [[24, 12], [44, 11], [64, 10]]) { g.strokeStyle = '#fff'; g.lineWidth = w - 3; g.beginPath(); g.arc(30, 64, r, -0.9, 0.9); g.stroke(); }
   g.restore();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; return t;
+  };
+  paint(c.getContext('2d'));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; return freeCanvas(t, paint, false);
 }
 
 const VERT = `

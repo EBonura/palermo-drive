@@ -38,10 +38,10 @@ import { placeWallsIter } from '../walls/wall-place.js';   // the walls as src/w
 import * as THREE from 'three';
 import { markFurniture, intersectsPropCell } from './prop-cell.js';
 import { footBox, FOOT_RADIUS, FOOT_MAX_PUSH } from '../player/foot-collisions.js';
-import { groundY, hooks, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas, swapPicture, weldModel } from '../core/core.js';
+import { groundY, hooks, pairs, signedArea, rng, inPoly, proj, rasterMaskIter, freeCanvas, retireCanvas, swapPicture, weldModel } from '../core/core.js';
 import { paintAtlas, paintPoster, COLS as POSTER_COLS, ROWS as POSTER_ROWS, CELL_W, CELL_H, COUNT as POSTERS, DW as POSTER_DW, DH as POSTER_DH } from './adverts.js';   // the thirteen adverts on the billboards
 import { NIGHT } from '../environment/daynight.js';   // (read only: its shared night uniform lights the billboards)
-import { paintStorefronts as paintSigns, COLS as SIGN_COLS, ROWS as SIGN_ROWS, CELL_W as SIGN_W, CELL_H as SIGN_H, BRANDS, brandOf } from './supermarkets.js';   // the supermarkets' parody signs
+import { paintStorefronts as paintSigns, storefrontSteps, COLS as SIGN_COLS, ROWS as SIGN_ROWS, CELL_W as SIGN_W, CELL_H as SIGN_H, BRANDS, brandOf } from './supermarkets.js';   // the supermarkets' parody signs
 import { zoneAt, ZONES } from '../city/districts.js';
 import { SUCA_TAGS } from '../progress/suca-tags.js';   // (the SUCA wall tags are collectibles: a shopfront never covers one)
 import { speciesFor, SP } from './species.js';
@@ -1434,13 +1434,25 @@ for (let k = 0; k < 4; k++) def('pot' + k, potModel(k), { dbl: k === 3 });
 // The billboards' material: one atlas of the thirteen adverts (src/props/adverts.js, 512 x 3328: one column, 9.1 MB with its mipmaps, 0.7 MB a poster), painted once and freed after upload like the other painted
 // textures. The instance colour's red channel is the advert (posterCol); uv says the part (poster 0..1, frame -1, lamp lens -2). At night (NIGHT.win, daynight.js) the lamps
 // glow and the poster takes a soft light, stronger at the top under them. No extra draw: one InstancedMesh per props cell, as before.
+// A big picture only some streets use (the adverts, the supermarkets' signs) leaves the GPU a minute after the last mesh that shows it was dropped, and is painted again,
+// in slices, before the next one is made. The minute: a U-turn or a street with a gap in it does not paint it twice.
+const LEND_MS = +(/[?&]lend=(\d+)/.exec(globalThis.location?.search || '')?.[1] ?? 60000);   // (?lend=ms: for tools/tests/texture-memory.mjs)
+function lend(sleep) {
+  let users = 0, timer = 0;
+  const rest = () => { clearTimeout(timer); timer = users ? 0 : setTimeout(sleep, LEND_MS); };
+  return { rest, use(o) {   // o: the mesh or the geometry whose 'dispose' ends the use
+    users++; rest();
+    o.addEventListener('dispose', function done() { o.removeEventListener('dispose', done); users--; rest(); });
+  } };
+}
 const posterCol = k => new THREE.Color((k + 0.5) / 16, 0, 0);
 function posterMaterial() {
   // Warm the shader with a tiny placeholder. Publish only a complete sheet,
   // including if two tile jobs interleave or the first one is cancelled.
   const stub = document.createElement('canvas'); stub.width = stub.height = 1;
-  const map = new THREE.CanvasTexture(stub); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  const map = new THREE.CanvasTexture(stub); map.name = 'adverts'; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   let g, next = 0, waiting = false;
+  const loan = lend(() => { if (next === POSTERS) { retireCanvas(map); next = 0; } });
   function step() {
     if (!g) {
       const cv = document.createElement('canvas');
@@ -1451,6 +1463,7 @@ function posterMaterial() {
     if (++next === POSTERS) {
       swapPicture(map, g.canvas); g = null;
       freeCanvas(map, paintAtlas);
+      loan.rest();
     }
   }
   // A late web font must not block road generation. Keep its callback
@@ -1483,7 +1496,7 @@ function posterMaterial() {
     }
   }
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: 0.75, metalness: 0.0 });
-  m.userData.need = need;
+  m.userData.need = need; m.userData.use = loan.use;
   m.onBeforeCompile = sh => {
     sh.uniforms.uWin = NIGHT.win;
     sh.vertexShader = sh.vertexShader
@@ -1511,11 +1524,18 @@ if ( vPart >= 0.0 ) diffuseColor *= sampledDiffuseColor;`)
 // The supermarkets' material (generate, 2b): the atlas of the sixteen parody signs (src/props/supermarkets.js, 1024 x 1152, 6 MiB with its mipmaps), made with the first tile that
 // has a store and freed after upload like the posters. uv inside 0..1 reads the atlas; uv.x -1 is a part in its vertex colour that glows warm by uv.y at night (the shop
 // windows), uv.x -2 one that glows in its own colour by uv.y (the bands, the sign boxes). The sign faces glow as a backlit sign does.
-let SIGN_MAT = null;
+let SIGN_MAT = null, signLoan = null, signsGone = false;
+function* signsAgain(budget) {   // before a mesh that shows them is made
+  if (!signsGone) return;
+  const cv = document.createElement('canvas'); cv.width = SIGN_COLS * SIGN_W; cv.height = (SIGN_ROWS+1) * SIGN_H;
+  for (const _ of storefrontSteps(cv.getContext('2d'))) if (budget.over()) yield;
+  if (!signsGone) return;   // (another tile's build was quicker)
+  swapPicture(SIGN_MAT.map, cv); freeCanvas(SIGN_MAT.map, paintSigns); signsGone = false;
+}
 function signMat() {
   if (SIGN_MAT) return SIGN_MAT;
   const cv = document.createElement('canvas'); cv.width = SIGN_COLS * SIGN_W; cv.height = (SIGN_ROWS+1) * SIGN_H;
-  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  const map = new THREE.CanvasTexture(cv); map.name = 'supermarkets'; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   paintSigns(cv.getContext('2d')); map.needsUpdate = true; freeCanvas(map, paintSigns);   // (the fonts are the page's own by the time a tile builds)
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: 0.6, metalness: 0.0 });
   m.onBeforeCompile = sh => {
@@ -1534,6 +1554,7 @@ if ( vMapUv.x >= 0.0 ) diffuseColor *= sampledDiffuseColor;`)
   else totalEmissiveRadiance += diffuseColor.rgb * vMapUv.y * nk; }`);
   };
   m.customProgramCacheKey = () => 'supermarket-sign';
+  signLoan = lend(() => { if (!signsGone) { retireCanvas(map); signsGone = true; } });
   return SIGN_MAT = m;
 }
 // Grass never collides or rotates independently. Store position, size, tint and
@@ -5802,6 +5823,7 @@ function* instantiate(res, parent, BUD) {
     const per = (M.geo.index || M.geo.attributes.position).count / 3;
     for (const [ckey, e] of cells.entries()) {
       const n = e.m.length / 5;
+      if (name === 'billboard') yield* MATS.poster.userData.need(BUD);   // (painted while the tile was planned; again only if that was long ago)
       if(name==='spr'){
         const mesh=scrubBatch(e);
         meshes.push(mesh);geos.push(mesh.geometry);parent.add(mesh);
@@ -5823,7 +5845,9 @@ function* instantiate(res, parent, BUD) {
       im.computeBoundingSphere();
       im.castShadow = name !== 'bags'; im.receiveShadow = true;
       im.userData.kind = name; /* [day/night] src/environment/daynight.js finds the lamps by kind */ im.userData.maxd = (FAR[name] ?? 450) * PFAR; if (SHADOW_D[name]) im.userData.shadowd = SHADOW_D[name];
-      if (name === 'billboard') {   // its two lamps light at night like the lamps on wires (src/environment/daynight.js reads userData.lampPts: x, ground y, z, height of the lens)
+      if (name === 'billboard') {
+        MATS.poster.userData.use(im);
+        // its two lamps light at night like the lamps on wires (src/environment/daynight.js reads userData.lampPts: x, ground y, z, height of the lens)
         const lp = [];
         for (let i = 0; i < n; i++) { const r = e.m[i * 5 + 3], c = Math.cos(r), s = Math.sin(r); for (const lx of BB_LAMPS) lp.push(e.m[i * 5] + lx * c + 0.94 * s, e.m[i * 5 + 1], e.m[i * 5 + 2] - lx * s + 0.94 * c, BB_LAMP_Y); }
         im.userData.lampPts = new Float32Array(lp);
@@ -5883,7 +5907,8 @@ function* instantiate(res, parent, BUD) {
     parent.add(w); meshes.push(w); geos.push(res.wires); tris += res.wires.index.count / 3;
   }
   if (res.smk) {   // the supermarkets' fronts and signs (generate, 2b): one mesh, culled by distance like the cells; its shop doors are lamps for src/environment/daynight.js
-    const m = new THREE.Mesh(res.smk.geo, signMat()); m.name = 'prop_supermarkets'; m.matrixAutoUpdate = false; m.castShadow = false; m.receiveShadow = true;
+    yield* signsAgain(BUD);
+    const m = new THREE.Mesh(res.smk.geo, signMat()); signLoan.use(res.smk.geo); m.name = 'prop_supermarkets'; m.matrixAutoUpdate = false; m.castShadow = false; m.receiveShadow = true;
     res.smk.geo.computeBoundingSphere(); m.boundingSphere = res.smk.geo.boundingSphere; m.userData.kind = 'supermarkets'; m.userData.maxd = 700 * PFAR; m.userData.lampPts = res.smk.lamps; m.userData.fronts = res.smk.fronts;   // (fronts: x, y, z, nx, nz, chain of each store, for tools)
     parent.add(m); meshes.push(m); geos.push(res.smk.geo); tris += res.smk.geo.index.count / 3;
   }
