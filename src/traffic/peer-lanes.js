@@ -2,9 +2,10 @@
 // a packet can refer to a real trip, never choose a position, model or mesh.
 const local=v=>v.fly || v.stranded || v.down || v.pinT>0 || v.grinder || v.driverOut;
 const inside=(v,c,r)=>(v.x-c.x)**2+(v.z-c.z)**2<=r*r;
-export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside,visible,close,far=()=>false){
+export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside,visible,close,far=()=>false,take=()=>{}){
   // sources: who publishes here, this phone too ({p: position, frame, self}). Kept by src/online/peer-pilot.js.
-  const lane={sources:[],stats:null}, scratch={}, seen=new Set();
+  // settling: this phone just arrived and takes the street as it finds it.
+  const lane={sources:[],stats:null,settling:false}, scratch={}, seen=new Set();
   // Whose is a vehicle at this spot? Null is ours. Two publishers both keep the
   // few in the middle rather than each waiting for the other: only a few, since
   // what both keep is not shared.
@@ -99,7 +100,7 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside,visibl
         const ahead=v.sampleTime+laps-sample, metres=Math.abs(ahead)*.001*Math.max(4,v.freeSpeed||0);
         // A long way down the road, where vehicles come and go anyway, it is put right at once:
         // easing there takes many seconds and the other player drives up to a queue that isn't there.
-        const distant=metres>15 && far(v) && (pose(G,p,sample,scratch),far(scratch));
+        const distant=lane.settling && metres>4 || metres>15 && far(v) && (pose(G,p,sample,scratch),far(scratch));
         const inView=metres>1.2 && !distant && visible(v);
         // Too far to catch up. Out of sight in a few seconds, more often than not: until then it is left to drive on.
         if(metres>=90 && inView && close(v)){
@@ -132,7 +133,12 @@ export function peerLanes(G,heads,mix,pose,place,spawn,active,away,beside,visibl
       if(!stopped)pose(G,p,sample,scratch);
       const at=stopped?v:scratch;
       // On the line between two parts it can be theirs where it is and ours a few metres on: it drives on by itself.
-      if(!r.held && owner(at.x,at.z)!==source){if(known)v.metAt=now;continue;}
+      if(!r.held && owner(at.x,at.z)!==source){
+        if(known)v.metAt=now;
+        // Ours by its place, but we never had it: it comes in where they have it, delays and all, not where the timetable would put it.
+        else if(!v || v.dead)take(r.id,p,sample,rate,r.departureMs,now);
+        continue;
+      }
       // Both of us can have the same trip at different points of its road, each next
       // to its own player. Ours stays until it drives into the other's part, or until
       // nobody here is looking at it: at once if it is the one behind, so that the two

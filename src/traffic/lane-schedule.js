@@ -713,7 +713,10 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
     return false;
   }
 
-  const peers=peerLanes(G,heads,mix,pose,place,spawn,active,away,line && ((p,pos,id)=>line.here(p,pos,parking.type(id,p.kind),beside).off),visible,v=>close(v),at=>(at.x-nearX)**2+(at.z-nearZ)**2>125*125);
+  const peers=peerLanes(G,heads,mix,pose,place,spawn,active,away,line && ((p,pos,id)=>line.here(p,pos,parking.type(id,p.kind),beside).off),visible,v=>close(v),at=>(at.x-nearX)**2+(at.z-nearZ)**2>125*125,
+    (id,p,t,rate,departureMs,now)=>{const a=theirs.get(id);if(a){a.p=p;a.t=t;a.rate=rate;a.departureMs=departureMs;a.now=now;}else theirs.set(id,{p,t,rate,departureMs,now});});
+  // Trips that another player has in our part of the street and we don't: where they are for that player.
+  const theirs=new Map();
   let nearX=0,nearZ=0;
   // In view and near enough for the player to see it go.
   const close=v=>(v.x-nearX)**2+(v.z-nearZ)**2<60*60 && !!visible?.(v);
@@ -769,6 +772,16 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
     }
     const count=paths.length;
     let matches=0;
+    if(theirs.size)for(const [id,a] of theirs){
+      if(now-a.now>1200 || now<a.now || active.has(id) || a.p.legs[0].e.dead){theirs.delete(id);continue;}
+      if(away.has(id) || arrivals.has(id))continue;
+      const t=a.t+(now-a.now)*a.rate;
+      if(t>=a.p.end)continue;
+      const c=pool[matches] ||= {pose:{}};
+      pose(G,a.p,t,c.pose);
+      c.id=id;c.held=false;c.p=a.p;c.t=t;c.departureMs=a.departureMs;c.priority=(c.pose.x-focusX)**2+(c.pose.z-focusZ)**2;
+      if(c.priority<215**2)list[matches++]=c;
+    }
     // Skip the scheduled duplicate below. A new car still has to fit
     // inside both the local density budget and the existing collision grid.
     if(arrivals.size)for(const [id,a] of arrivals){
@@ -809,7 +822,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
         pose(G,p,t,pos);
         if((pos.x-x)**2+(pos.z-z)**2>215*215)continue;
         const id=mix(Math.imul(p.id,0x9e3779b1)+(p.slots?k%p.slots:k));
-        if((away.size && away.has(id)) || (arrivals.size && arrivals.has(id)))continue;
+        if((away.size && away.has(id)) || (arrivals.size && arrivals.has(id)) || (theirs.size && theirs.has(id)))continue;
         c.id=id;c.held=held;c.p=p;c.t=t;c.departureMs=k*p.gap-p.phase;c.priority=p.kind<0?0:(pos.x-focusX)**2+(pos.z-focusZ)**2;
         list[matches++]=c;
       }
@@ -869,12 +882,12 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
       if(v?.lag){pose(G,c.p,Math.max(c.p.start,c.t-v.lag),scratch);pos=scratch;}
       if((!v||v.dead) && !arrivals.has(c.id) && appears(c,now))continue;
       if(!v||v.dead){
-        const a=arrivals.size && arrivals.get(c.id);
+        const a=arrivals.size && arrivals.get(c.id) || theirs.size && theirs.get(c.id);
         if(a){
           pos.path=c.p;pos.sampleTime=c.t;pos.departureMs=c.departureMs;
           if(orders.waiting(c.id,arrivals) || entryGap(c.id,c.p.kind,pos)>0)continue;
           waiting.delete(c.id);
-          arrivals.delete(c.id);
+          arrivals.delete(c.id);theirs.delete(c.id);
         }else if(entryGap && !admit(c,now))continue;
         if(entryGap && !a)pos=entry.pos;
         v=spawn(c.id,c.p.kind,pos.e);

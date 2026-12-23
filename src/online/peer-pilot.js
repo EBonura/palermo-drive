@@ -55,6 +55,7 @@ export function peerPilot(traffic,car,others,handle){
     stats.sources=sources.size;
     if(lane){
       lane.sources.length=0;
+      lane.settling=t-arrived<SETTLE;
       if(stats.publishing)lane.sources.push(self);
       lane.sources.push(...sources.values());
     }

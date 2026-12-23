@@ -267,3 +267,23 @@ test('nobody else moves the one we hold',()=>{
   step(b,7034);
   assert.notEqual(mine.peerTick,departure+7034);
 });
+test('one in our part that only the other player has comes in where they have it, not where the timetable would put it',()=>{
+  const a=road(),b=road();
+  step(a,7000);
+  const frame=snapshot(a,13000);
+  for(const r of frame.rows)r.rate=0;
+  // Ours is the nearer of the two: nobody else decides about it.
+  b.peerLane.sources=[{p:{x:get(a).x,z:get(a).z},self:true,frame:null},{p:{x:400,z:-195},frame}];
+  step(b,13034);
+  assert.equal(b.active.size,1);
+  assert.ok(Math.abs(get(b).sampleTime-7000)<60,String(get(b).sampleTime));
+});
+test('someone who just arrived takes the street as they find it, in view too',()=>{
+  for(const settling of [false,true]){
+    const a=road(),b=road(true);
+    step(a,7000);step(b,11000);
+    publish(b,snapshot(a,11000));b.peerLane.settling=settling;
+    step(b,11034);
+    assert.equal(get(b).sampleTime<7200,settling,settling+' '+get(b).sampleTime);
+  }
+});
