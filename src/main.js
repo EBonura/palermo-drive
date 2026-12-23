@@ -107,6 +107,7 @@ import { townAt } from './city/districts.js';   // (?rec names the district a st
 import { areaAt } from './city/danger.js';
 import { createLeanEngine, cutoutsLast } from './render/engine-lean.js'; // street-canyon culling, cached shadow map (docs/PERF-ENGINE.md); ?engine=off for comparing
 import { setTreeFocus } from './props/tree-detail.js';   // trees right at the lens or between the camera and the lapa fade (the owner, 8 Dec 2026)
+import { trimLists } from './core/flat-grid.js';
 
 // Neighbourhoods for the start picker's second tab: OSM place=suburb/neighbourhood/quarter nodes inside the comune
 // (plus Noce and Zisa from Nominatim, which have no place node).
@@ -409,6 +410,7 @@ for (const r of D.roads) {
 }
 
 for (const [n, x0, z0, x1, z1, w] of PLACE_STREETS) streets.addSeg([x0, z0, x1, z1, n, w], x0, z0, x1, z1);   // squares OSM leaves unnamed (src/roads/place-streets.js)
+trimLists(streets.m);
 // ---------- world streaming (src/city/world.js) ----------
 // Streams the whole-city tiles around the camera: terrain, streets, buildings, per-tile walls/road names/road vertices.
 world = createWorld({ scene, camera, renderer, ctx, walls2d, streets, roadVerts, DRIVABLE, context: contextGroup });

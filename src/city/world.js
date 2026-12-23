@@ -76,6 +76,7 @@ import { buildCanopies } from '../buildings/canopies.js';
 import { approachLandmarks, buildLater, finishNext, prepareLandmarkView } from '../landmarks/lmc-kit.js';   // the landmark models' painting and welding, done a piece at a time
 import { createLmLod } from '../landmarks/lmc-lod.js';   // the small parts of the landmark models, drawn only near (the same distance as the buildings' detail)
 import { CENTRO_LANDMARKS } from '../landmarks/landmarks.js';   // the centro landmark models: built here, when the tiles under them have loaded
+import { trimLists } from '../core/flat-grid.js';
 
 const T = 500;
 const nk = (i, j) => (i + 200) * 1000 + (j + 200);
@@ -132,6 +133,7 @@ class SegGrid {
         const k = ix * 100003 + iz; let a = this.m.get(k); if (!a) this.m.set(k, a = []); a.push(seg); keys.add(k);
       }
   }
+  trim(tile) { const keys = this.byTile.get(tile); if (keys) trimLists(this.m, keys); }   // the tile's segments are all in
   removeTile(tile) {
     const keys = this.byTile.get(tile); if (!keys) return;
     for (const k of keys) {
@@ -1171,6 +1173,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       }
       if (sliceOver()) yield;
     }
+    wallGrid.trim(t.k); nameGrid.trim(t.k);
     t.phys = true;
   }
   function unregisterPhysics(t) {

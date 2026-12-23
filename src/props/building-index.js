@@ -1,4 +1,5 @@
 // Shared grid for precise wall contacts and early-out clearance checks.
+import { trimLists } from '../core/flat-grid.js';
 export function makeIndex(buildings, pairs, inPoly) {
   const BC = 32, bgrid = new Map(), bl = [];
   const bkey = (ix, iz) => (ix + 512) * 1024 + (iz + 512);
@@ -11,6 +12,7 @@ export function makeIndex(buildings, pairs, inPoly) {
       const k = bkey(ix, iz); let a = bgrid.get(k); if (!a) bgrid.set(k, a = []); a.push(o);
     }
   }
+  trimLists(bgrid);
   const cellB = (x, z) => bgrid.get(bkey(Math.floor(x / BC), Math.floor(z / BC)));
   function bAt(x, z) {   // the building at (x, z), or null
     const a = cellB(x, z); if (!a) return null;
