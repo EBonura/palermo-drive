@@ -1359,3 +1359,7 @@ It ends with an error when a view gains more than 10% in draws or triangles; `--
 | cala | 487 | +25 | 469k | +24.9k |
 | mondello | 461 | +20 | 619k | +46.7k |
 | regione | 399 | +28 | 547k | +47.2k |
+
+## Buildings: detail out of reach is not built (22 Dec 2026)
+
+The detail of the buildings (part `bldDet`: balconies, cables, roof clutter) was built for a whole 500 m tile and shown only within 150 m. The rest stayed in memory with its arrays, since a mesh gives those up only after it is drawn. Now only the 125 m cells within 320 m of the car are built (`cellsDue` in `src/city/world.js`), and they go at 380 m. Kept by the script at the Quattro Canti (`tools/perf/memory.mjs --phone`): 53.5 to 22 MB. The triangle budget still counts the detail of the whole tile (`countDetail`), so the same tiles are full and low as before, and each cell's mesh is byte for byte the one the whole tile gave. With 110 m of lead instead of 170, cells came late at a sixth of the CPU speed.

@@ -740,6 +740,8 @@ export function createTraffic(env) {
     const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN;
     o.x = px; o.z = pz; o.y = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0) + (ty.rdY !== undefined ? ty.rdY : mono ? RIDER_DECK : VESPA_DECK); o.th = v.h;
   }
+  // The shared traffic goes through this one, so it does not wait for the shared traffic either.
+  const goesThrough = v => v.ignored && (v.exitTail || v.throughUntil > 0);
   function giveRider(v) { if (v.rid === undefined) v.rid = -1; if (v.rid < 0) { v.rid = peds.spawnRider(v.x, v.z, v.rf || (v.rf = o => placeRider(v, o)), v.ty.riderV, v.streetId); } }
   function removeAt(i) {
     const v = vs[i];
@@ -771,7 +773,7 @@ export function createTraffic(env) {
   const S = v => v.jamT || 0;   // jam time (integrate): unlike stuck it is not reset by a moment's creep, so a breaker that lets a vehicle go keeps letting it go until it has moved
   function mustHold(v, e, rem, exitSpace) {
     const n = e.b, ty = v.ty, sg = e.sg;   // sg: the junction is signalled, and the light is green for this vehicle (red and amber stop it before it gets here)
-    if (NDEG[n] < 3 || v.exitTail && v.ignored) return false;
+    if (NDEG[n] < 3 || goesThrough(v)) return false;
     if (sg ? S(v) > 3.5 : v.wait > 9) return false;               // gridlock breaker (at a signal: stopped for 3.5 s on green, the green is not to be wasted)
     const gh = v.ghost && v.ghost.until > time ? v.ghost.set : v.pass ? v.pass.past : null;
     if (exitSpace < ty.L + 1.2 && v.wait < 2 && !(gh && gh.has(v.exitO))) { v.why2 = v.exitO; return true; } // keep the box clear, briefly
@@ -1077,7 +1079,7 @@ export function createTraffic(env) {
     const ot = v.ot && v.ot.ph ? v.ot.o : null;   // going round these (planOt): not leaders on the route, and close up to them while the nose swings out
     // leaders along the route
     const gh = v.ghost && v.ghost.until > time ? v.ghost.set : v.pass ? v.pass.past : null;   // a deadlock being broken (unjam): the vehicles of the knot do not see one another for a moment
-    const leaving = v.exitTail && v.ignored;   // the shared traffic goes through this one, so it does not wait for it either
+    const leaving = goesThrough(v);
     let base = -v.t;
     for (let k = 0; k < route.length && k < 3 && !v.pav; k++) {   // (a rider on the pavement has no leader in the road)
       const list = route[k].veh;
@@ -1817,8 +1819,15 @@ export function createTraffic(env) {
       // One that drives on past the end of its shared route is on this phone alone, and
       // often turns across a queue: it and the shared traffic would wait for each other.
       const tail=own && v.exitTail;
-      v.aside=own && v.stuck>(tail ? 1 : 4);
-      v.ignored=own && v.stuck>15 || tail && (v.ignored || v.stuck>2.5);   // no way round it either: through it rather than a street that never moves again
+      // A patrol car that is stuck: face to face with a shared vehicle where the two do not fit, across its way, behind another patrol car
+      // that is, or at a parked car it cannot get past. Only this player has it, so the street would wait here and nobody else would see for what.
+      // Behind the player, or in a queue that goes its way, it is where it should be.
+      const met=v.hold ? v.why2 : v.blocker;
+      const patience=!met ? 5 : met!=='player' && (met.throughUntil>now || met.street && Math.cos(met.h-v.h)<.5) ? 2.5 : 15;
+      if(own && !tail && v.stuck>patience)v.throughUntil=now+3000;
+      const through=own && v.throughUntil>now;
+      v.aside=own && v.stuck>(tail ? 1 : 4) || through;
+      v.ignored=own && v.stuck>15 || through || tail && (v.ignored || v.stuck>2.5);   // no way round it either: through it rather than a street that never moves again
     }
     avoidance.refresh(synced, synced && env.streetPeers?.(), synced && vs);
     let reserved=0, tails=0, vendorsInRange=0, solo=0;
