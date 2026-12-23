@@ -39,7 +39,7 @@ import { surfaceSupport } from '../workers/probe.js';
 import { surfaceBits, paintLookups } from './surface-task.js';
 import * as workPool from '../workers/work-pool.js';
 import { take } from './early.js';
-import { prepareBuildingFade, beginFade, endFade, fadeStep, settleFade } from '../render/lodfade.js';
+import { UNSEEN, prepareBuildingFade, beginFade, endFade, fadeStep, settleFade } from '../render/lodfade.js';
 import { PALETTE, fitGroundMesh } from './terrain-task.js';
 import { decodeYards, yardAt, yardWeight, gardenShare } from './yard-ground.js';
 import { slice, sliceOver } from '../core/slice.js';
@@ -77,6 +77,7 @@ import { buildCanopies } from '../buildings/canopies.js';
 import { approachLandmarks, buildLater, finishNext, prepareLandmarkView } from '../landmarks/lmc-kit.js';   // the landmark models' painting and welding, done a piece at a time
 import { createLmLod } from '../landmarks/lmc-lod.js';   // the small parts of the landmark models, drawn only near (the same distance as the buildings' detail)
 import { CENTRO_LANDMARKS } from '../landmarks/landmarks.js';   // the centro landmark models: built here, when the tiles under them have loaded
+import { trimLists } from '../core/flat-grid.js';
 
 const T = 500;
 const nk = (i, j) => (i + 200) * 1000 + (j + 200);
@@ -133,6 +134,7 @@ class SegGrid {
         const k = ix * 100003 + iz; let a = this.m.get(k); if (!a) this.m.set(k, a = []); a.push(seg); keys.add(k);
       }
   }
+  trim(tile) { const keys = this.byTile.get(tile); if (keys) trimLists(this.m, keys); }   // the tile's segments are all in
   removeTile(tile) {
     const keys = this.byTile.get(tile); if (!keys) return;
     for (const k of keys) {
@@ -574,7 +576,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         const building = (name === 'bldLow' || name === 'bldFull') && !Q.has('nofade');
         for (const node of nodes) {
           hooks.prepOne(node);
-          if (building) prepareBuildingFade(node, hooks.prepOne);
+          if (building || ((name === 'fences' || name === 'bldDet') && !Q.has('nofade'))) prepareBuildingFade(node, hooks.prepOne);
           if (sliceOver()) yield;
         }
         sliced = true;
@@ -1182,6 +1184,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       }
       if (sliceOver()) yield;
     }
+    wallGrid.trim(t.k); nameGrid.trim(t.k);
     t.phys = true;
   }
   function unregisterPhysics(t) {
@@ -1933,7 +1936,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
   function startFade(t, f) {
     if (t.fade) endTileFade(t.fade, false);
-    f.t = t; f.a = f.a || { value: 0.001 }; t.fade = f; fades.push(f); stat.fadeN = (stat.fadeN || 0) + 1;
+    f.t = t; f.a = f.a || { value: 0.001 }; f.unseen = UNSEEN.on; t.fade = f; fades.push(f); stat.fadeN = (stat.fadeN || 0) + 1;
     if (f.far) farCity.fadeTile(t.k, f.a.value);
   }
   // the fences and walls of a tile are only drawn within fenceD of the camera (a lower perf rung sets it nearer: world.setFenceDist), dithering out over the same 0.4 s
@@ -1941,7 +1944,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function stepFences(dt, x, z) {
     let n = stepTick;
     for (const t of tiles.values()) {
-      const o = t.parts.fences; if (!o) continue;
+      const o = t.parts.fences; if (t.fenceOf !== o) { t.fenceOf = o; t.fenceMs = null; t.fenceLive = false; }   // (as railOf below)
+      if (!o) continue;
       if (!t.fenceLive && t.fenceMs && (n++ & 3)) continue;
       if (!t.fenceMs) { t.fenceMs = []; o.traverse(m => { if (m.isMesh) t.fenceMs.push(m); }); }
       const on = rectDist(x, z, t) < fenceD + (t.fenceOn ? 40 : 0);
@@ -1956,7 +1960,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function stepRails(dt, x, z) {
     let n = stepTick;
     for (const t of tiles.values()) {
-      const o = t.parts.bldFull; if (!o || t.fade) continue;
+      // the list belongs to one build of the buildings: without this a tile left and come back to kept the old meshes (some 60 MB of arrays after a drive of 4 km and back) and did not hide the new railings far away
+      const o = t.parts.bldFull; if (t.railOf !== o) { t.railOf = o; t.railMs = null; t.railLive = false; }
+      if (!o || t.fade) continue;
       if (!t.railLive && t.railMs && (n++ & 3)) continue;
       let live = false;
       if (!t.railMs) { t.railMs = []; o.traverse(m => { if (m.isMesh && !m.isInstancedMesh && m.material && m.material.alphaTest > 0 && !m.userData.noFade) t.railMs.push(m); }); }   // (not instanced ones: their geometry's sphere is one quad at the origin, not where they stand; it hid the Barbera's crowd)
@@ -1972,7 +1978,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function stepFades(dt) {
     if (!fades.length) return;
     const k = Math.min(dt, 0.1) / FADE_S;
-    for (const f of fades.slice()) { f.a.value += k; if (f.a.value >= 1) endTileFade(f, true); else if (f.far) farCity.fadeTile(f.t.k, f.a.value); }
+    for (const f of fades.slice()) { f.a.value += k; if (f.unseen || f.a.value >= 1) endTileFade(f, true); else if (f.far) farCity.fadeTile(f.t.k, f.a.value); }
   }
   function detachFull(t) {   // the full buildings of a tile going down to low stay on screen for the fade
     const o = t.parts.bldFull, d = t.parts.bldDet;
@@ -2165,7 +2171,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           continue;
         }
         lmPending.delete(l); lmSince.delete(l);
-        if (g && a && !a.dead && a.lod >= 1) setPart(a, 'lm:' + l.name, g, g.userData.tris || 0); else if (g) disposeObj(g);
+        if (g && a && !a.dead && a.lod >= 1) { slimLandmarks(g); setPart(a, 'lm:' + l.name, g, g.userData.tris || 0); } else if (g) disposeObj(g);
         yield;
       }
       if (!waiting) break;

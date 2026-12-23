@@ -21,12 +21,13 @@ try{for(const v of vs)for(const time of [13,22]){const p=await b.newPage(),errs=
     const shot=on=>{on?root.batch.release():root.batch.hold();R.shadowMap.needsUpdate=true;o.call(R,sc,cam);return [grab(),root.batch.mesh.visible,draws()];};
     root.batch.hold();const A0=shot(true);const B=(shot(false));const A=(shot(true));const D=shot(false);root.batch.release();
     const diff=(x,y)=>{let n=0,m=0;for(let j=0;j<x.length;j++){const d=Math.abs(x[j]-y[j]);if(d){n++;m=Math.max(m,d);}}return [n,m];};
-    res.push({view:i,on:A[1],off:B[1],draws:[A[2],B[2]],diff:diff(A[0],B[0]),noise:[diff(A[0],A0[0]),diff(B[0],D[0])]});
+    res.push({view:i,on:A[1],off:B[1],draws:[A0[2],B[2],A[2],D[2]],diff:diff(A[0],B[0]),noise:[diff(A[0],A0[0]),diff(B[0],D[0])]});
     R.setRenderTarget(prev);cam.position.copy(P);cam.quaternion.copy(Q);o.apply(R,arguments);done();};});await new Promise(q=>setTimeout(q,150));}
   return res;});
  console.log(v,time,'errors',errs.length,errs[0]||'');assert.ok(Array.isArray(r),v+': '+r);
  for(const x of r){console.log('  ',JSON.stringify(x));
-  assert.ok(x.on&&!x.off&&x.draws[0]<x.draws[1],v+': not drawn in one go');
+  assert.ok(x.on&&!x.off&&(x.draws[0]<x.draws[1]||x.draws[2]<x.draws[3]),   // the count is of the whole city: a piece of it that arrives between two pictures upsets one pair, not both
+   v+': not drawn in one go');
   assert.ok(x.diff[0]<=Math.max(x.noise[0][0],x.noise[1][0])+12&&x.diff[1]<=Math.max(2,x.noise[0][1],x.noise[1][1]),v+': another picture');}
  assert.deepEqual(errs,[]);await p.close();}
 }finally{b.process()?.kill('SIGKILL');}process.exit(0)

@@ -122,6 +122,27 @@ export function distanceMesh(source, target = 280) {
   return levels.selected.get(best);
 }
 
+// A distance mesh that is only drawn, never read: once the graphics card has it, the page's own copy of its numbers goes. After a lost context the same reduction of the source gives
+// them back (refillLevels, before anything is drawn again), and they go once more when they are up. The source must keep its numbers, and nobody else may read the mesh.
+const freed = [];
+export const reducedFrom = (source, low) => [...(cache.get(source)?.selected.values() ?? [])].includes(low);
+export function drawnOnly(source, low) {
+  const scale = low.userData.reduced;
+  if (!scale || low === source) return;
+  const attributes = [...Object.values(low.attributes), low.index];
+  if (!low.boundingSphere) low.computeBoundingSphere();
+  freed.push({ source, scale, names: Object.keys(low.attributes), attributes });
+  for (const a of attributes) a.onUpload(function () { this.array = null; });
+}
+export function refillLevels() {
+  for (const { source, scale, names, attributes } of freed) {
+    if (attributes.every(a => a.array)) continue;
+    const again = reduce(source,scale,false);
+    names.forEach((name,i) => { attributes[i].array = again.attributes[name].array; });
+    attributes[names.length].array = again.index.array;
+  }
+}
+
 // A triangle survives exactly when its three rounded positions are distinct.
 // Compare the same numeric keys as the centroid map. No temporary geometry,
 // normal/paint copies or bounding spheres for the rejected levels.
@@ -191,6 +212,7 @@ function reduce(g, scale, reuseKeys) {
     low.setAttribute(name,new THREE.BufferAttribute(data,n,attr.normalized));
   }
   low.setIndex(out);
+  low.userData.reduced = scale;   // (drawnOnly)
   low.computeBoundingSphere();
   return low;
 }

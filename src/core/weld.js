@@ -22,6 +22,19 @@ export function weldModel(g) {
   return g;
 }
 
+// The triangle list a welded geometry came from, number for number (a normal's -0 is 0): the index has one entry per vertex of the list, in its order.
+export function unweld(g) {
+  if (!g.index) return g;
+  const index = g.index.array, out = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(g.attributes)) {
+    if (a.isInstancedBufferAttribute) continue;   // (one per vehicle, not per vertex)
+    const s = a.itemSize, src = a.array, dst = new src.constructor(index.length * s);
+    for (let i = 0; i < index.length; i++) for (let j = 0, v = index[i] * s; j < s; j++) dst[i * s + j] = src[v + j];
+    out.setAttribute(name, new THREE.BufferAttribute(dst, s, a.normalized));
+  }
+  return out;
+}
+
 // Big coastal meshes can span several frames. Publish the new buffers only
 // after all attributes and indices have been remapped.
 export function* weldSteps(g, model = false) {

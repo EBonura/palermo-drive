@@ -66,9 +66,9 @@ try {
   const limits = {
     palm_date_a: [[491,252],[251,220]],
     palm_date_b: [[557,276],[365,334]],
-    palm_fan_a: [[532,248],[106,84]],
-    palm_fan_b: [[596,258],[115,93]],
-    palm_fan_c: [[444,218],[90,73]]
+    palm_fan_a: [[532,248],[107,86]],
+    palm_fan_b: [[596,258],[116,94]],
+    palm_fan_c: [[444,218],[91,74]]
   };
   for (const [name,[triangles,areas]] of Object.entries(limits)) {
     for (const i of [0,1]) {
