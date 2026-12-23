@@ -2,7 +2,7 @@
 // gameplay. The inner group is animated in shoe space or cab space (+Z ahead).
 import {
   AnimationClip, Bone, BufferGeometry, CanvasTexture, DoubleSide, Euler, Float32BufferAttribute,
-  Group, MeshBasicMaterial, NearestFilter, Object3D, Quaternion, QuaternionKeyframeTrack, SRGBColorSpace,
+  Group, MeshBasicMaterial, MeshDepthMaterial, NearestFilter, Object3D, Quaternion, QuaternionKeyframeTrack, SRGBColorSpace,
   Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3, VectorKeyframeTrack
 } from 'three';
 import { poseIdle } from './character/idle-moments.js';
@@ -20,6 +20,9 @@ const T = {
   Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3, VectorKeyframeTrack
 };
 const stepping = { Walk: 1, Jog: 1, Sprint: 1, Backpedal: 1 };
+// The figures' own shadow material, made as three makes the one it draws every other caster with. On that one, the change from a stiff caster to a figure that bends and back
+// made three look its program up again and rebuild its list of uniforms twice a frame (as for the instanced casters in src/render/engine-lean.js).
+const shadow = new MeshDepthMaterial();
 let library;
 const moment = new Object3D();
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -72,6 +75,7 @@ export function createCharacter3D(look) {
     clips = tracks;
     const mesh = actor.children[0];
     mesh.castShadow = true;
+    mesh.customDepthMaterial = shadow;
     bones = mesh.skeleton.bones;
     previous = bones.map(() => new Quaternion());
     root.add(actor);
