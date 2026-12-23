@@ -1419,6 +1419,20 @@ Phone profile, Quattro Canti, after a full collection (`tools/perf/memory.mjs --
 - The flat people are only outlines for the shadows once the crowd is 3D, and it is 3D 5 to 14 s before the loading screen lifts (processor at full speed, at a sixth and at a tenth). So the game fetches the outlines alone (`assets/peds/lpc/mask.js`, `outlines.<hash>.txt`), and the colours only where people are drawn flat: `?crowd=2d`, or a crowd that failed to bake. `tools/tests/ped-mask.mjs` compares every texel with the alpha of `atlas.png`.
 - Nothing is held twice on the graphics chip: poses 10.0, clothes 9.2 with mips, outlines 8.9 with mips.
 
+## What the crowd allocates each frame (23 December 2026)
+
+The app's own allocations while the crowd is stepped and drawn alone, 1000 people, streets online, 14 vehicles among them (sampling heap profile over 2700 steps, on the Mac), KB a frame. The street simulation only: a real frame has the rest of the game on top.
+
+| | before | after |
+| --- | --- | --- |
+| Ballarò | 185 | 79 |
+| Quattro Canti | 188 | 125 |
+
+- All of it was numbers handed from function to function. The busiest calls now leave them in a small typed array: the length of the step (`stepOf`), the place to look up on the walking map (`spot`, `maskIn`), and what a bumper check needs of each vehicle (`bumpers`).
+- `bumperNear` asks the same first questions as `yieldToTraffic`, so that one runs only for whoever a vehicle really concerns.
+- Left: the sun's rays against the walls at Quattro Canti (`rayMeets`, 23 KB a frame). Making its cell numbers whole changed nothing, so it was taken out again.
+- Same people: against the version before all the crowd work, 900 steps with identical instance buffers at Quattro Canti and Via Maqueda, online and alone, and at Via Maqueda in the rain. Via Maqueda online and Quattro Canti alone each have two possible outcomes in the old version as well, so compare several runs. Ballarò does not repeat itself in either version and proves nothing. Playing alone, compare at Via Maqueda: Quattro Canti does not show a wrong rule at the kerb.
+
 ## Buildings: detail out of reach is not built (22 Dec 2026)
 
 The detail of the buildings (part `bldDet`: balconies, cables, roof clutter) was built for a whole 500 m tile and shown only within 150 m. The rest stayed in memory with its arrays, since a mesh gives those up only after it is drawn. Now only the 125 m cells within 320 m of the car are built (`cellsDue` in `src/city/world.js`), and they go at 380 m. Kept by the script at the Quattro Canti (`tools/perf/memory.mjs --phone`): 53.5 to 22 MB. The triangle budget still counts the detail of the whole tile (`countDetail`), so the same tiles are full and low as before, and each cell's mesh is byte for byte the one the whole tile gave. With 110 m of lead instead of 170, cells came late at a sixth of the CPU speed.
@@ -1430,3 +1444,13 @@ Three.js puts the number of lights and shadow maps in the key of every program, 
 Measured on one visit each, in Chrome: 169 programs at the lift instead of 179, all ten of them small. Play to street in Safari's engine shows no difference (three visits each: 8.2, 8.5 and 13.2 s against 7.2, 8.7 and 19.5 s). Nine pictures by day, at night and in rain differ no more than two loads of one version do.
 
 The Garage's 14 lit programs cannot be the street's: its room has two point lights and the street has none, so sharing would put point lights in every street shader.
+
+The stand-ins of `warmLate`, `warmStreetProps` and `warmPatrol` all stay. A tour of twelve places by day and at night drew most of them, and the rest belong to something the tour did not meet (a billboard, a flying piece of wall, a glass a mission carries, a pub sign that glows).
+
+## Landmarks: what the script keeps of them (23 Dec 2026)
+
+A landmark's texture coordinates and tints are read only by the graphics chip, so their copy goes once they are uploaded (`slimLandmarks` in `src/city/world.js`, for the models of the tiles and for the nine of the centre, which are parts of their own, `lm:<name>`). Positions, normals and index stay: the camera and the walk on foot read them. After a lost graphics context the tile is built again.
+
+The nine centre models were also kept a second time (7.6 MB) so that they need not be built again on the way back. They are built in slices now, and with the CPU slowed six times the centre was back after 48 and 51 s without the copy and 60 and 70 s with it, longest frames alike, so the copy is gone. Built twice in one visit, all 84 meshes are the same byte for byte.
+
+Walls that face away from the camera could be left out without sorting the triangles only where many of them follow each other. They don't: of 68k such landmark triangles at the Quattro Canti 1.4k are in runs of 350 or more, and none of the 193k of the ordinary buildings.

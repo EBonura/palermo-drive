@@ -20,18 +20,24 @@ try {
       Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
       const start=performance.now();
       Date.now=()=>1765729181250+Math.floor(performance.now()-start);
+      // Somebody on their feet, 4 to 18 m from the car, with room on both sides.
+      window.inReach=i=>{
+        const p=__peds, x=p.X[i],z=p.Z[i], d=Math.hypot(x-game.car.x,z-game.car.z);
+        return p.ST[i]<=2 && d>=4 && d<=18 && [-1,-.5,0,.5,1].every(dx=>p.walkCell(x+dx,z));
+      };
     });
     await page.goto('http://127.0.0.1:'+srv.port+'/?play&debug&clean&help=0&fixres&time=13&weather=clear&p2p=off&cloud=off&at=-100,100,0&streets='+mode,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.game?.world&&!document.querySelector('#loading:not(.gone)')&&window.__peds?.N.n>10,{timeout:90000});
+    // The first people can all be streets away: for a moment after the loading screen nobody may be near the car yet.
+    await page.waitForFunction(()=>{for(let i=0;i<__peds.N.n;i++)if(inReach(i))return true;return false;},{timeout:30000});
     const result=await page.evaluate(()=>{
-      const {camera,traffic,car,pedestrians}=game, p=__peds;
+      const {camera,traffic,pedestrians}=game, p=__peds;
       const trace=[];
       const ty=traffic.debug.TYPES.bummularu;
       const before=traffic.vehicles.slice();
       for(let i=0;i<p.N.n;i++){
-        const x=p.X[i],z=p.Z[i], id=p.UID[i], d=Math.hypot(x-car.x,z-car.z);
-        if(p.ST[i]>2 || d<4 || d>18)continue;
-        if(![-1,-.5,0,.5,1].every(dx=>p.walkCell(x+dx,z)))continue;
+        if(!inReach(i))continue;
+        const x=p.X[i],z=p.Z[i], id=p.UID[i];
         const v={ty,streetId:9999,v:12,x,z:z-5,h:0,route:[]};
         traffic.vehicles.length=0;
         traffic.vehicles.push(v);

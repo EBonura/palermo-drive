@@ -150,6 +150,17 @@ try {
         slice.t0 = performance.now();
       } while (finishNext());
 
+      // The full boulders of a shore are built only near the camera (src/landmarks/riprap.js), where the walls are met: build them for the measure.
+      group?.traverse((m) => {
+        if (!m.userData.lazy) return;
+        const steps = m.userData.lazy.build();
+        let step;
+        do {
+          slice.t0 = performance.now();
+          step = steps.next();
+        } while (!step.done);
+        m.geometry = step.value;
+      });
       if (!fixtureOnly) out.push([l.name, models.measure(group, l.walls, models.groundY)]);
       group?.traverse((m) => m.geometry?.dispose());
       for (const f of group?.breakables || []) hit(f);

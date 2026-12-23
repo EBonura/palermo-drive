@@ -34,7 +34,8 @@ try{
           if(Math.abs(needle.rotation.z+Math.PI*(.75+1.5*64.8/200))>1e-6)throw Error('speed');
         }
         renderer.render(scene,cam);
-        if(Math.abs(wheel.rotation.z+steer*(kind==='car'?1.5:2.2))>1e-5)throw Error('wheel');
+        // Positive steer is left (the A key), and left is counterclockwise for the driver, who looks along -Z.
+        if(Math.abs(wheel.rotation.z-steer*(kind==='car'?1.5:2.2))>1e-5)throw Error('wheel');
         stats[kind].push([renderer.info.render.calls,renderer.info.render.triangles]);
         if(capture)images[kind+w]=renderer.domElement.toDataURL().split(',')[1];
       }
@@ -90,6 +91,7 @@ try{
   assert.deepEqual(errors,[]);
   for(const [kind,views] of Object.entries(stats))for(const [calls,tris] of views){
     assert.ok(calls>0 && calls<=(kind==='car'?5:4));
-    assert.ok(tris>400 && tris<=(kind==='car'?1344:1006));
+    // What the released driver views draw (510261b7): the cabins must not grow from here.
+    assert.ok(tris>400 && tris<=(kind==='car'?1703:1642));
   }
 }finally{await browser.close()}

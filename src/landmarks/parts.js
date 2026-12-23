@@ -65,19 +65,6 @@ export function mergeParts(parts) {
   return g;
 }
 
-// Only for static, merged landmark geometry. The renderer may reorder its
-// index for visibility, so each copy gets its own index and GL attribute
-// wrappers. The vertex arrays stay read-only for the life of the model.
-export function copyLandmarkGeometry(source) {
-  const copy = new THREE.BufferGeometry();
-  for (const key in source.attributes) {
-    const a = source.attributes[key];
-    copy.setAttribute(key, new THREE.BufferAttribute(a.array, a.itemSize, a.normalized));
-  }
-  if (source.index) copy.setIndex(source.index.clone());
-  return copy;
-}
-
 // The world advances a generator under the tile budget. Editors, audits and
 // other synchronous callers still get the complete model from build().
 export function streamed(buildSteps) {

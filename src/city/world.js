@@ -2171,7 +2171,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           continue;
         }
         lmPending.delete(l); lmSince.delete(l);
-        if (g && a && !a.dead && a.lod >= 1) setPart(a, 'lm:' + l.name, g, g.userData.tris || 0); else if (g) disposeObj(g);
+        if (g && a && !a.dead && a.lod >= 1) { slimLandmarks(g); setPart(a, 'lm:' + l.name, g, g.userData.tris || 0); } else if (g) disposeObj(g);
         yield;
       }
       if (!waiting) break;

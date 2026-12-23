@@ -73,11 +73,13 @@ try {
   const pick = (o, name) => Object.fromEntries(Object.entries(o).filter(([k]) => k.startsWith(name + '/')));
   // Compared with the first time each picture was looked at. A canvas painted over several frames has slightly different curve edges from one painted at once (Chrome batches the
   // drawing by frame): Quattro Canti's wall painted while driving in has always differed from the wall painted behind the loading screen, in 0.4% of its values by at most 9 of 255.
+  // The supermarkets' signs differ in fewer values but by more: 36 repaints on two builds (23 Dec 2026) gave 0 to 0.0026% of the values, by at most 23 or 69 of 255.
   const same = (now, name, what) => {
+    const [maxOff, maxMost] = name === 'supermarkets' ? [0.0001, 80] : [0.005, 32];
     const b = Object.entries(pick(now, name));
     assert.ok(b.length, `${name}: none to compare (${what})`);
     let off = 0, most = 0;
-    for (const [k, v] of b) { assert.ok(v?.size, `${k} is missing or blank ${what}`); assert.ok(v.off < 0.005 && v.most < 32, `${k} differs ${what}: ${JSON.stringify(v)}`); if (v.off) { off++; most = Math.max(most, v.most); } }
+    for (const [k, v] of b) { assert.ok(v?.size, `${k} is missing or blank ${what}`); assert.ok(v.off < maxOff && v.most < maxMost, `${k} differs ${what}: ${JSON.stringify(v)}`); if (v.off) { off++; most = Math.max(most, v.most); } }
     console.log(`ok ${name}: ${b.length} back ${what}${off ? `, ${off} with other curve edges (at most ${most} of 255)` : ', every byte the same'}`);
   };
   const gone = (o, name) => Object.values(pick(o, name)).filter(v => !v).length;
