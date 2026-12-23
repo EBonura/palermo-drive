@@ -611,6 +611,18 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
       v.v=0;
       return true;
     }
+    // Backing up to get out past something it stopped too close to (traffic.js). It moves on the clock, so it stays on its line.
+    if(v.backFor>0 && speed>0 && state.speed===0 && v.v===0){
+      const metres=Math.min(v.backFor,v.backRoom,1.2*dt,(v.sampleTime-p.start)*.001*speed);
+      if(metres>0){
+        v.backFor-=metres;v.backRoom-=metres;v.parkingGap=0;
+        const t=v.sampleTime-metres/speed*1000;
+        pose(G,p,t,scratch);
+        place(v,p,scratch,t,0,dt,now);
+        v.metres-=metres;
+        return true;
+      }
+    }
     // Integrate the stopping envelope in metres. A frame crossing the
     // bumper snaps to zero clearance, never to the far side of the car.
     let pace=1;

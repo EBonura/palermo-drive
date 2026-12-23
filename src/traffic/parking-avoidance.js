@@ -7,7 +7,7 @@ import { parkingQuery } from './parking-query.js';
 const BRAKE_MARGIN=.09;
 
 export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
-  const extras = [], bounds = [], from = [], to = [], aside = {off:0,slope:0};
+  const extras = [], bounds = [], from = [], to = [], ats = [], aside = {off:0,slope:0};
   let count = 0, extrasNear = 0;   // extrasNear: how many of the last answer were not in the grid
   function add(p, length, width, shared) {
     // Observe the same half-metre, one-byte heading as the PARK packet.
@@ -101,7 +101,7 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
         }
         gap=Math.min(gap,Math.max(0,stop));
       }
-      from[end>>1]=fore-span;to[end>>1]=fixed ? -1 : fore+span;
+      ats[end>>1]=at;from[end>>1]=fore-span;to[end>>1]=fixed ? -1 : fore+span;
       bounds[end++]=lat-at-clear;
       bounds[end++]=lat-at+clear;
     }
@@ -120,7 +120,7 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
       if ((placing || fore>=0) && Math.abs(lat-at-shift)<clear+BRAKE_MARGIN) {
         gap=Math.min(gap,Math.max(0,fore-span-.65));
       }
-      from[end>>1]=fore-span;to[end>>1]=fore+span;
+      ats[end>>1]=at;from[end>>1]=fore-span;to[end>>1]=fore+span;
       bounds[end++]=lat-at-clear;
       bounds[end++]=lat-at+clear;
     }
@@ -128,18 +128,29 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
 
     const lane=e.sharedOffset??sharedLaneOffset(e);
     const room=Math.max(0,e.w*.5-side-.08);
-    const left=Math.max(-2.75,-room-lane)-base, right=Math.min(2.75,room-lane)-base;
+    // The room there is beside the first thing in the way, where the line may be back in the lane, not beside the parked cars it still passes here.
+    let there=base, first=Infinity;
+    if (line) for (let i=0;i<end;i+=2) if (to[i>>1]>0 && to[i>>1]<first && bounds[i]-BRAKE_MARGIN<want && bounds[i+1]+BRAKE_MARGIN>want) {first=to[i>>1];there=ats[i>>1];}
+    const left=Math.max(-2.75,-room-lane)-there, right=Math.min(2.75,room-lane)-there;
     want=Math.max(left,Math.min(right,want));
     // Grow the blocked interval around the requested track. This also
     // checks the OTHER side of a parked car, independent of grid order.
     // Even the tight passing line must clear the braking envelope.
     // Otherwise a car fully in position still brakes to a permanent stop.
-    for (let pass=0;pass<2;pass++) {
-      const margin=pass ? BRAKE_MARGIN+.03 : .26;
+    // No way past everything in sight at once: then past the first thing in the way,
+    // and what stands further on, or round the corner, when it comes to that.
+    let sight=Infinity;
+    for (let pass=0;pass<4;pass++) {
+      if (pass===2) {
+        for (let i=0;i<end;i+=2) if (bounds[i]-BRAKE_MARGIN<want && bounds[i+1]+BRAKE_MARGIN>want) sight=Math.min(sight,Math.max(to[i>>1],from[i>>1])+1.5);
+        if (sight===Infinity) break;
+      }
+      const margin=pass&1 ? BRAKE_MARGIN+.03 : .26;
       let lo=want, hi=want, changed;
       do {
         changed=false;
         for (let i=0;i<end;i+=2) {
+          if (from[i>>1]>sight) continue;
           const a=bounds[i]-margin, b=bounds[i+1]+margin;
           if (b<=lo || a>=hi) continue;
           if (a<lo) { lo=a; changed=true; }

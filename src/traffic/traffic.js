@@ -533,6 +533,7 @@ export function createTraffic(env) {
         }
         const e=v.route[0], half=v.ty.L*.5;
         let gap=Infinity,sw=0,queue=Infinity,holder=null,crossing=false;
+        let behind=NDEG[e.a]>2 ? v.t-half-NBOX[e.a] : v.t-half, back=0;   // room behind it, and how far the one in front wants to back up into it
         if(e.sg && signalLight(e.sg.site,e.sg.g,now/1000)!==0)
           gap=Math.max(0,e.len-v.t-STOP_BACK-half);
         // A delayed car advances on its own clock, so its regular timetable
@@ -568,6 +569,11 @@ export function createTraffic(env) {
           // Finite time debt cannot hold a queue. Reserve the actual
           // projected body and brake on the fragment clock at all speeds.
           const aheadBody=dx*v.laneDx+dz*v.laneDz;
+          if(v.v<.05 && Math.abs(dx*v.laneDz-dz*v.laneDx)<(v.ty.W+o.ty.W)*.5+.15){
+            const between=Math.abs(aheadBody)-half-o.ty.L*.5-.45;
+            if(aheadBody<0)behind=Math.min(behind,between);
+            else if(o.backFor>between)back=Math.max(back,o.backFor-between);
+          }
           if(v.parkingHold && v.v<1 && Math.abs(dx*v.laneDz-dz*v.laneDx)<1.55 &&
             mergeCreep(v,o,dx,dz,aheadBody)) {
             queue=Math.min(queue,.25);
@@ -598,6 +604,18 @@ export function createTraffic(env) {
         narrow.note(v,e,now);
         const free=narrow.room(v,e,now,active.values());
         if(free<queue){queue=free;holder=null;crossing=false;}
+        // Too close behind something to turn out past it: back up until there is room to, and whoever is right behind backs up too.
+        if(v.v<.05 && v.parkingHold){
+          if(v.passEnd>0 && Math.min(queue,v.parkingGap)<.05){
+            const need=Math.abs(v.desiredOffset-(v.swerve||0)+(v.base||0))*3+.6-v.passStart;
+            if(need>(v.backFor>0 ? .1 : 1) && now-v.stoodAt>1200)back=Math.max(back,need);
+          }
+          for(let i=0;back>0 && i<obstacleCount;i++){
+            const p=obstacles[i],dx=p.x-v.x,dz=p.z-v.z,al=dx*v.laneDx+dz*v.laneDz;
+            if(al<0 && Math.abs(dx*v.laneDz-dz*v.laneDx)<v.ty.W*.5+p.w+.3)behind=Math.min(behind,-al-half-Math.max(p.l,p.w)-.6);
+          }
+        }
+        v.backFor=back>.1 ? Math.min(back,8) : 0;v.backRoom=Math.max(0,behind);
         v.desired=clamp(gap/Math.max(3,e.v*.7),0,1);
         // Shared departures bypass local driver control. Use their existing
         // 10 Hz queue check and stopping envelope for walkers as well.
