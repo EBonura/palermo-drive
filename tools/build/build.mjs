@@ -127,7 +127,7 @@ import { oneShaderPass, boundsFromArrays } from './less-garbage.mjs';
 import { detachLostContext } from './context-loss.mjs';
 import { indexInstanceBindings } from './instance-bindings.mjs';
 import { oneObjectLayout } from './object-layout.mjs';
-import { worldSpaceCulling, cacheViewLights, projectDepth, staticWorldMatrices, cacheFrameMarks, cacheAttributeVersions } from './draw-cache.mjs';
+import { worldSpaceCulling, cacheViewLights, projectDepth, staticWorldMatrices, cacheFrameMarks, cacheAttributeVersions, unlitPrograms } from './draw-cache.mjs';
 
 const plugin = {
   name: 'pd',
@@ -136,7 +136,7 @@ const plugin = {
       contents: boundsFromArrays(oneObjectLayout(worldSpaceCulling(fs.readFileSync(a.path, 'utf8')))), loader: 'js'
     }));
     b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.module\.js$/ }, a => ({
-      contents: [oneShaderPass, detachLostContext, indexInstanceBindings, packUniforms, bindBuiltinUniforms, cacheViewLights, projectDepth, staticWorldMatrices, cacheFrameMarks, cacheAttributeVersions]
+      contents: [oneShaderPass, detachLostContext, indexInstanceBindings, packUniforms, bindBuiltinUniforms, cacheViewLights, projectDepth, staticWorldMatrices, cacheFrameMarks, cacheAttributeVersions, unlitPrograms]
         .reduce((source, transform) => transform(source), fs.readFileSync(a.path, 'utf8')),
       loader: 'js'
     }));

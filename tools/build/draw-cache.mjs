@@ -156,3 +156,16 @@ export function cacheFrameMarks(source) {
   }
   return source.slice(0,start)+objects+source.slice(end);
 }
+
+// One program for a material no light falls on, whatever scene it stands in. Three.js puts the number of lights and shadow maps in the key of every program, so a flat colour (MeshBasicMaterial, points,
+// lines, sprites, a ShaderMaterial without lights) was linked again for the Garage's lamps, for the cockpit and behind every change of the street's own. Such a shader reads none of them: they only made the
+// vertex shader work out a world position nobody uses. docs/PERF.md, "One program for what no light falls on".
+export function unlitPrograms(source) {
+  const at = 'parameters.vertexUv1s = _activeChannels.has( 1 );';
+  if (source.split(at).length !== 2) throw new Error('three.js changed: unlitPrograms (tools/build/draw-cache.mjs) finds no place for itself');
+  return source.replace(at, `if ( ! ( material.isMeshLambertMaterial || material.isMeshToonMaterial || material.isMeshPhongMaterial || material.isMeshStandardMaterial || material.isShadowMaterial || ( material.isShaderMaterial && material.lights === true ) ) ) {
+			for ( const k of [ 'numSunLights', 'numDirLights', 'numPointLights', 'numSpotLights', 'numSpotLightMaps', 'numRectAreaLights', 'numHemiLights', 'numSunLightShadows', 'numDirLightShadows', 'numPointLightShadows', 'numSpotLightShadows', 'numSpotLightShadowsWithMaps', 'numLightProbes', 'numLightProbeGrids' ] ) parameters[ k ] = 0;
+			parameters.shadowMapEnabled = false;
+		}
+		${at}`);
+}

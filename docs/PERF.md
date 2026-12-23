@@ -1180,7 +1180,6 @@ Later the same day:
 - **Shaders the first picture does not need: tried and left out** (branch `loading-deferred`). Of the 186 programs the loading screen waits for, 110 or so are for what the title shows. Lifting on those and linking the rest under the title moved the wait, it did not shorten it: the programs are the same 218. Cold visits in WebKit, in turn, 8 s in the menu, from choosing to play to the street: 9.0, 9.9, 11.6, 9.5 s without it, 18.1, 23.3, 22.6, 11.2 s with it, and counted from opening the page it was sooner in one of four. A pretend driver with a fixed time per program said the opposite, so do not decide this kind of thing on one. What would shorten the wait is fewer programs.
 - **Nothing fades behind the loading screen** (`UNSEEN`, `src/render/lodfade.js`): the dithered clones of those fades linked programs of their own and threw them away in the middle of the queue, which is what loses the context on an iPhone.
 - `tools/tests/programs-early.mjs` plays a slow driver and fails when a program is drawn with before it is there, or deleted while others are being linked.
-- **Left**: the finished triangle lists of the 43 models, 19 MB, stay for the whole visit and only a theft or a remote driver reads them.
 
 ## The first tap, the first flight, the first hit (20 November 2026)
 
@@ -1475,6 +1474,16 @@ The app's own allocations while the crowd is stepped and drawn alone, 1000 peopl
 ## Buildings: detail out of reach is not built (22 Dec 2026)
 
 The detail of the buildings (part `bldDet`: balconies, cables, roof clutter) was built for a whole 500 m tile and shown only within 150 m. The rest stayed in memory with its arrays, since a mesh gives those up only after it is drawn. Now only the 125 m cells within 320 m of the car are built (`cellsDue` in `src/city/world.js`), and they go at 380 m. Kept by the script at the Quattro Canti (`tools/perf/memory.mjs --phone`): 53.5 to 22 MB. The triangle budget still counts the detail of the whole tile (`countDetail`), so the same tiles are full and low as before, and each cell's mesh is byte for byte the one the whole tile gave. With 110 m of lead instead of 170, cells came late at a sixth of the CPU speed.
+
+## One program for what no light falls on (23 Dec 2026)
+
+Three.js puts the number of lights and shadow maps in the key of every program, also for materials that read neither (MeshBasicMaterial, points, lines, sprites, depth, a ShaderMaterial without `lights`). `unlitPrograms` (tools/build/draw-cache.mjs) sets those parameters to none for them in the build, so one program serves every scene. The cabins are drawn in a scene of their own (`cabinScene`, src/player/vehicle.js) when they are warmed behind the loading screen, with the street's fog: warmed bare, they linked a second set that the drive never used.
+
+Measured on one visit each, in Chrome: 169 programs at the lift instead of 179, all ten of them small. Play to street in Safari's engine shows no difference (three visits each: 8.2, 8.5 and 13.2 s against 7.2, 8.7 and 19.5 s). Nine pictures by day, at night and in rain differ no more than two loads of one version do.
+
+The Garage's 14 lit programs cannot be the street's: its room has two point lights and the street has none, so sharing would put point lights in every street shader.
+
+The stand-ins of `warmLate`, `warmStreetProps` and `warmPatrol` all stay. A tour of twelve places by day and at night drew most of them, and the rest belong to something the tour did not meet (a billboard, a flying piece of wall, a glass a mission carries, a pub sign that glows).
 
 ## Landmarks: what the script keeps of them (23 Dec 2026)
 
