@@ -6,11 +6,19 @@
 (function () {
   'use strict';
   // The game's own script did not arrive (a lost request, or a page older than the release on the server): the page is loaded again, once. An onerror on the
-  // tag would be stopped by the CSP, and this script runs before the browser gets to that one. tools/build/runtime/loader.js does the same for the data files and clears the mark.
+  // tag would be stopped by the CSP, and this script runs before the browser gets to that one. tools/build/runtime/loader.js does the same for the data files, with the same mark.
+  // Once a visit, and never when the script did arrive (window.__pdStarted, set by its first line): on an iPhone an error came on the tag with the game already running, and
+  // the mark was wiped at every start, so the page loaded again every two seconds for ever (23 Dec 2026).
+  var errors = window.__pdErrors = [];   // what went wrong before the game could listen: src/services/field.js reports it
   addEventListener('error', function (e) {
-    if (!e.target || e.target.tagName !== 'SCRIPT' || e.target.type !== 'module') return;
+    var tag = e.target && e.target.tagName;
+    if (errors.length < 8) errors.push((tag ? tag + ' ' + (e.target.src || e.target.href || '') : String(e.message) + ' ' + (e.filename || '') + ':' + e.lineno + ':' + e.colno).slice(0, 300));
+  }, true);
+  addEventListener('unhandledrejection', function (e) { if (errors.length < 8) errors.push(('promise ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)).slice(0, 300)); });
+  addEventListener('error', function (e) {
+    if (!e.target || e.target.tagName !== 'SCRIPT' || e.target.type !== 'module' || window.__pdStarted) return;
     try { if (sessionStorage.getItem('pd-boot-again')) return; sessionStorage.setItem('pd-boot-again', '1'); } catch (_) { return; }
-    setTimeout(function () { location.reload(); }, 1500);
+    setTimeout(function () { if (!window.__pdStarted) location.reload(); }, 1500);
   }, true);
   // The traffic's vehicles are worked out by a worker while the game's own script is still on its way (src/traffic/model-set.js takes them, or builds them itself). Only in the build:
   // the worker is a file it makes. The switches that change what a vehicle looks like are read from the page's address, which a worker does not see: with one of them it is not used.
