@@ -101,15 +101,15 @@ const sideFiles = {};
 const sideEntries = { bench: 'src/diag/bench.js', rec: 'src/diag/rec.js' };
 for (const [side, rel] of Object.entries(sideEntries)) {
   if (!fs.existsSync(path.join(ROOT, rel))) continue;
-  const code = esbuild.transformSync(fs.readFileSync(path.join(ROOT, rel), 'utf8'), { minify: flag('minify', 'true') !== 'false', format: 'esm', target: ['chrome90', 'safari15', 'firefox90'], charset: 'utf8' }).code;
+  const code = esbuild.transformSync(fs.readFileSync(path.join(ROOT, rel), 'utf8'), { minify: flag('minify', 'true') !== 'false', format: 'esm', target: ['chrome90', 'safari15', 'firefox90'], charset: 'ascii' }).code;
   sideFiles[side] = `${side}.${hash(Buffer.from(code))}.js`; fs.writeFileSync(path.join(OUT, 'js', sideFiles[side]), code);
 }
 
 // The work pool's worker (src/workers/worker.js, src/workers/work-pool.js) is a file of its own next to the bundle too: a module worker with the painters it runs bundled in, loaded only when a task first needs it. The bundle learns its hashed name from __PD_WORKER__.
-const workerCode = esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/workers/worker.js')], bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], minify: flag('minify', 'true') !== 'false', charset: 'utf8', write: false, logLevel: 'warning' }).outputFiles[0].contents;
+const workerCode = esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/workers/worker.js')], bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], minify: flag('minify', 'true') !== 'false', charset: 'ascii', write: false, logLevel: 'warning' }).outputFiles[0].contents;
 const workerName = `worker.${hash(Buffer.from(workerCode))}.js`; fs.writeFileSync(path.join(OUT, 'js', workerName), workerCode);
 // The car families' worker (src/vehicles/car-worker.js) likewise: a file of its own with the car builder and the parts of three it uses, loaded only when the player on foot comes near such a car.
-const carCode = esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/vehicles/car-worker.js')], bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], minify: flag('minify', 'true') !== 'false', charset: 'utf8', nodePaths: [path.join(HERE, 'node_modules')], alias: { three: path.join(HERE, 'node_modules/three/build/three.core.js') }, write: false, logLevel: 'warning' }).outputFiles[0].contents;
+const carCode = esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/vehicles/car-worker.js')], bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], minify: flag('minify', 'true') !== 'false', charset: 'ascii', nodePaths: [path.join(HERE, 'node_modules')], alias: { three: path.join(HERE, 'node_modules/three/build/three.core.js') }, write: false, logLevel: 'warning' }).outputFiles[0].contents;
 const carName = `car-worker.${hash(Buffer.from(carCode))}.js`; fs.writeFileSync(path.join(OUT, 'js', carName), carCode);
 
 import { packUniforms, bindBuiltinUniforms } from './uniform-packing.mjs';
@@ -147,11 +147,20 @@ const plugin = {
   },
 };
 
+// One letter outside Latin-1 (the ḍ of the Sicilian lines, a curly quote) makes the browser keep the text of the whole bundle at two bytes a character, 17 MB instead of 8,
+// for as long as the page is open. charset 'ascii' escapes every string and template; esbuild leaves regular expressions as they are, and those are escaped here.
+function plainAscii(bytes) {
+  return Buffer.from(Buffer.from(bytes).toString('utf8').replace(/(\\*)([^\x00-\x7f])/g, (m, slashes, c) => {
+    if (slashes.length % 2) throw new Error('a backslash before ' + c + ' in the bundle: write it as an escape in the source');
+    return slashes + '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0');
+  }));
+}
+
 const t0 = Date.now();
 const res = await esbuild.build({
   stdin: { contents: entrySrc, resolveDir: ROOT, sourcefile: 'entry.js' },
   bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'],
-  minify: flag('minify', 'true') !== 'false', treeShaking: true, legalComments: 'external', charset: 'utf8',
+  minify: flag('minify', 'true') !== 'false', treeShaking: true, legalComments: 'external', charset: 'ascii',
   sourcemap: DIAG_SOURCEMAP ? 'external' : false, sourcesContent: !!DIAG_SOURCEMAP,
   splitting: SPLIT, chunkNames: 'chunks/[name]-[hash]',
   nodePaths: [...(flag('nodes', '') ? [path.resolve(flag('nodes', ''))] : []), path.join(HERE, 'node_modules')],   // --nodes=<dir>: try another three.js version
@@ -186,7 +195,7 @@ if (SPLIT) {
   // the existing bundle content and path.
   const appContents = DIAG_SOURCEMAP
     ? Buffer.concat([appJs.contents, Buffer.from('\n//# sourceMappingURL=app.js.map\n')])
-    : appJs.contents;
+    : plainAscii(appJs.contents);
   appName = `app.${hash(appContents)}.js`;
   fs.writeFileSync(path.join(jsOut, appName), appContents);
 }
