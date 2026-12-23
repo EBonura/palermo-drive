@@ -27,6 +27,7 @@ import { hooks, proj, freeCanvas } from '../core/core.js';
 import { topY } from '../roads/bridges.js';   // the highest deck at a point: traffic on a bridge road drives on it
 import { parkingQuery } from './parking-query.js';
 import { parkingAvoidance } from './parking-avoidance.js';
+import { narrowPass } from './narrow-pass.js';
 import { standoffs } from './standoff.js';
 import { parked } from '../props/props.js';   // the cars parked along the kerbs: obstacles to steer round, and to run into
 import { footBlocksVehicleStep, FOOT_RADIUS } from '../player/foot-collisions.js';
@@ -508,7 +509,7 @@ export function createTraffic(env) {
   }
   // A scheduled driver's queue check reaches 18 m. The ordinary driver
   // grid also serves 30 m searches, so it cannot be narrowed in place.
-  const queueGrid=driverGrid(20), standoff=standoffs();
+  const queueGrid=driverGrid(20), standoff=standoffs(), narrow=narrowPass();
   function react(active,now,dt){
     if(samplePlayers){
       // Stay on the shared 10 Hz grid. Adding 100 ms to a late frame
@@ -594,6 +595,9 @@ export function createTraffic(env) {
         }
         v.line=lanes.line;
         v.desiredOffset=avoidance.offset(v,e,sw,obstacles,obstacleCount);
+        narrow.note(v,e,now);
+        const free=narrow.room(v,e,now,active.values());
+        if(free<queue){queue=free;holder=null;crossing=false;}
         v.desired=clamp(gap/Math.max(3,e.v*.7),0,1);
         // Shared departures bypass local driver control. Use their existing
         // 10 Hz queue check and stopping envelope for walkers as well.
@@ -853,6 +857,20 @@ export function createTraffic(env) {
     }
     return p.o.includes('player') || !inWay(car.x, car.z, car.th, hyp2(car.vx, car.vz), (car.foot || FOOT).hl, (car.foot || FOOT).hw);
   }
+  // Would a bus still get past, on one side or the other, if this vehicle stopped here? Between the parked cars and the edges of the road.
+  function wayRound(v) {
+    const e = v.route[0], half = e.w / 2, own = (v.x - NX[e.a]) * e.rx + (v.z - NZ[e.a]) * e.rz;
+    let left = -half, right = half;
+    const n = avoidance.near(v.x, v.z, v.ty.L / 2 + 9, PK_NEAR, true);
+    for (let i = 0; i < n; i++) {
+      const c = PK_NEAR[i], al = (c.x - v.x) * e.dx + (c.z - v.z) * e.dz, lat = (c.x - NX[e.a]) * e.rx + (c.z - NZ[e.a]) * e.rz;
+      const cj = Math.abs(Math.sin(c.rot) * e.dx + Math.cos(c.rot) * e.dz), sj = Math.sqrt(Math.max(0, 1 - cj * cj));
+      if (Math.abs(al) > v.ty.L / 2 + 6 + c.sp.L / 2) continue;
+      const w = sj * c.sp.L / 2 + cj * c.sp.W / 2;
+      if (lat < own) left = Math.max(left, lat + w); else right = Math.min(right, lat - w);
+    }
+    return Math.max(own - v.ty.W / 2 - left, right - own - v.ty.W / 2) > 2.9;
+  }
   // Does anybody come the other way within the 28 m it takes to go round a parked car? One that stands there may be waiting for this one.
   function oncoming(v, e0, nearby, indexed) {
     for (let k = 0; k < nearby; k++) {
@@ -1097,7 +1115,7 @@ export function createTraffic(env) {
         const o = list[i]; if (o === v) continue;
         const d = base + o.t;
         if (k === 0 && d <= 0) continue;
-        if (gh && gh.has(o) || leaving && o.street) continue;
+        if (gh && gh.has(o) || leaving && o.street || o.held) continue;   // (held: gone round like a parked car, below)
         if (k === 1 && o.v < 2 && o.t - o.ty.L / 2 < exitSpace) { exitSpace = o.t - o.ty.L / 2; v.exitO = o; } // free room past the node
         if ((filt && o === v.filtO) || (o.hold && o.why2 === v) || (v.stuck > 20 && o.stuck > 10 && !o.qP) || (ot && ot.includes(o))) continue;
         interact(leader, ty, sp, sab, ot, d - L2 - o.ty.L / 2, o.v, o);
@@ -1112,7 +1130,7 @@ export function createTraffic(env) {
       const i = indexed ? drivers.ids[k] : k;
       const dx = PX[i] - v.x, dz = PZ[i] - v.z;
       if (dx > 30 || dx < -30 || dz > 30 || dz < -30) continue;
-      const o = vs[i]; if (o === v || (o.fly && o.fly.y > 2.6) || leaving && o.street) continue;
+      const o = vs[i]; if (o === v || (o.fly && o.fly.y > 2.6) || leaving && o.street || o.held) continue;
       const al = dx * fx + dz * fz; if (al <= 0 || al > reach + L2 + o.ty.L / 2) continue;
       const lt = dx * rx + dz * rz;
       if (Math.abs(lt) > o.ty.halfDiagonal + ty.W / 2 + .15) continue;
@@ -2316,6 +2334,7 @@ export function createTraffic(env) {
       if(!sharing||!v?.inLane||v.dead||v.fly||v.down||v.stranded||v.grinder||v.driverOut||v.held||!(ms>0))return false;
       // Whoever follows needs the room to pull out round it: not with somebody right behind.
       for(const o of lanes.active.values())if(o!==v && o.inLane && o.route[0]?.a===v.route[0].a && o.route[0].b===v.route[0].b && o.t<v.t && v.t-o.t<16)return false;
+      if(!wayRound(v))return false;
       v.holdMine=true;v.heldUntil=streetNow()+Math.min(ms,180000);
       return true;
     },

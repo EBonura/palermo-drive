@@ -7,7 +7,7 @@ import { parkingQuery } from './parking-query.js';
 const BRAKE_MARGIN=.09;
 
 export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
-  const extras = [], bounds = [], aside = {off:0,slope:0};
+  const extras = [], bounds = [], from = [], to = [], aside = {off:0,slope:0};
   let count = 0, extrasNear = 0;   // extrasNear: how many of the last answer were not in the grid
   function add(p, length, width, shared) {
     // Observe the same half-metre, one-byte heading as the PARK packet.
@@ -55,7 +55,7 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
   // parked car only limits which side is free. It brakes for what is not on the line: players, abandoned vehicles, a parked car that was pushed.
   const moved = c => c.x0!==undefined && (c.x-c.x0)**2+(c.z-c.z0)**2>.09;
   function offset(v,e,want,players,playerCount=0,placing=false) {
-    v.parkingGap=Infinity;
+    v.parkingGap=Infinity;v.passStart=0;v.passEnd=-1;
     if (e.br && !playerCount) return want;
     const line = v.line && v.path ? v.line : null;
     const base = line ? v.base || 0 : 0;
@@ -101,6 +101,7 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
         }
         gap=Math.min(gap,Math.max(0,stop));
       }
+      from[end>>1]=fore-span;to[end>>1]=fixed ? -1 : fore+span;
       bounds[end++]=lat-at-clear;
       bounds[end++]=lat-at+clear;
     }
@@ -119,6 +120,7 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
       if ((placing || fore>=0) && Math.abs(lat-at-shift)<clear+BRAKE_MARGIN) {
         gap=Math.min(gap,Math.max(0,fore-span-.65));
       }
+      from[end>>1]=fore-span;to[end>>1]=fore+span;
       bounds[end++]=lat-at-clear;
       bounds[end++]=lat-at+clear;
     }
@@ -156,6 +158,11 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
         // Slow down while there is still the room to pull out from a standstill:
         // right behind it, the wheels cannot turn far enough and it never gets by.
         const pull=steer*3;
+        // Where the way round starts and ends, for narrow-pass.js.
+        for (let i=0;i<end;i+=2) if (to[i>>1]>0 && bounds[i]-margin<want && bounds[i+1]+margin>want) {
+          v.passStart=v.passEnd<0 ? from[i>>1] : Math.min(v.passStart,from[i>>1]);
+          v.passEnd=Math.max(v.passEnd,to[i>>1]);
+        }
         if (gap < steer*Math.max(3,speed/3)+speed*.12) v.parkingGap=gap>pull ? gap-pull+.05 : gap;
         return goal;
       }
