@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { SIGN_CATALOG, resolveSign } from './catalog.js';
 import { createSignAtlas } from './graphics.js';
+import { releaseCanvas } from '../render/texture-engine.js';
 import { createSignBoardGeometry, createSignMaterial } from './geometry.js';
 import { MARKING_CATALOG, createMarkingGeometries, generateMarkingBatches } from './markings.js';
 import { parkingBayFits, parkingBays, parkingFit, parkingLotBaysIter, parkingPaintIter } from './parking.js';
@@ -224,6 +225,7 @@ export function createSignageEngine({ scene, world, car, groundY, registerSigns,
     const categories = {};
     for (const { sign } of entries) categories[sign.category] = (categories[sign.category] || 0) + 1;
     const bayCount = paint.count;
+    for (const mesh of group.children) mesh.matrixAutoUpdate = false;   // it all stands still: the renderer tests it against the walls with the props (isStaticRoot, src/render/engine-lean.js)
     scene.add(group);
     tiles.set(tile.k, { group, release:registerSigns?.(entries), count: entries.length, inferred, bayCount, kerbBays: paint.official,
       controlCount: control.count, laneCount, cycleSymbols: cyclePaths.count, categories });
@@ -357,7 +359,7 @@ export function createSignageEngine({ scene, world, car, groundY, registerSigns,
       }
       if (statsPanel) statsPanel.remove(); clearInterval(statsTimer);
       for (const geometry of boardGeometries.values()) geometry.dispose();
-      boardGeometries.clear(); boardMaterial?.dispose(); texture?.dispose();
+      boardGeometries.clear(); boardMaterial?.dispose(); releaseCanvas(texture);
       for (const material of paintMaterials.values()) material.dispose();
       paintMaterials.clear();
     },

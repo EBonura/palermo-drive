@@ -73,12 +73,14 @@
       const ob = m.onBeforeCompile, ck = m.customProgramCacheKey, own = Object.prototype.hasOwnProperty;
       const hadOb = own.call(m, 'onBeforeCompile'), hadCk = own.call(m, 'customProgramCacheKey');
       m.onBeforeCompile = function (sh, r) { ob.call(this, sh, r); fn(sh, m); };
+      m.onBeforeCompile.dnwash = ob.dnwash;   // src/environment/daynight.js knows its own callback by this mark: without it the material is washed twice and does not compile
       m.customProgramCacheKey = function () { return ck.call(this) + '|' + tag; };
       m.needsUpdate = true;
       undo.push(() => { if (hadOb) m.onBeforeCompile = ob; else delete m.onBeforeCompile; if (hadCk) m.customProgramCacheKey = ck; else delete m.customProgramCacheKey; m.needsUpdate = true; });
     }
     return () => undo.forEach(f => f());
   }
+  window.__halfChunks = f => { for (const c of ['bsdfs', 'lights_physical_pars_fragment', 'tonemapping_pars_fragment', 'colorspace_pars_fragment']) f = f.replace(`#include <${c}>`, `precision mediump float;\n#include <${c}>\nprecision highp float;`); return f; };
   const setMat = (pred, key, val) => { const undo = []; for (const m of mats()) if (pred(m)) { const v = m[key]; m[key] = val; m.needsUpdate = true; undo.push(() => { m[key] = v; m.needsUpdate = true; }); } return () => undo.forEach(f => f()); };
   const hide = pred => { const hid = []; S.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.visible && pred(o)) { o.visible = false; hid.push(o); } }); return () => hid.forEach(o => { o.visible = true; }); };
   const hold = pred => { const hid = []; S.traverse(o => { if (o.visible && pred(o)) { Object.defineProperty(o, 'visible', { get() { return false; }, set() {}, configurable: true }); hid.push(o); } }); return () => hid.forEach(o => { delete o.visible; o.visible = true; }); };   // hide, for an object whose own update shows it again every frame
@@ -149,7 +151,7 @@
     cloudquad: () => { const c = G.clouds; if (!c || !c.setTight) return () => {}; c.setTight(false); return () => c.setTight(true); },   // every cloud puff as its whole quad, not the octagon round its lobes cut at the base (src/environment/clouds.js)
     // the cuts of the 11 November pass put back as they were, for measuring them and for checking that they change no pixel
     darklights: () => patchAll('darklights', sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin).replace(/(point|spot)Light\.color != vec3\( 0\.0 \)/g, 'true'); }),   // the lamp lights and headlight worked out for every pixel while they are dark, as three.js has them (src/render/shading.js)
-    cshall: () => patchAll('cshall', sh => { sh.fragmentShader = sh.fragmentShader.replace(/if \( lightOn && uCloudL\.z > 0\.0 && sunSh > 0\.0 \)/, 'if ( uCloudL.z > 0.0 )'); }, m => R.properties.get(m).uniforms?.uCloudL),   // the clouds' shadow looked up on every lit pixel, also where the sun does not reach (src/environment/daynight.js)
+    cshall: () => patchAll('cshall', sh => { sh.fragmentShader = sh.fragmentShader.replace(/if \( lightOn && uCloudL\.z > 0\.0 && (?:sunSh|leanSh\w+) > 0\.0 \)/, 'if ( uCloudL.z > 0.0 )'); }, m => R.properties.get(m).uniforms?.uCloudL),   // the clouds' shadow looked up on every lit pixel, also where the sun does not reach (src/environment/daynight.js)
     wash2: () => patchAll('wash2', sh => { sh.fragmentShader = sh.fragmentShader.replace(/vec3 lf;[^\n]*\n[^\n]*\n\s*else lf = texture2D\(uLampTex, cu\)\.rgb;/, 'vec3 lf = texture2D(uLampTex, cu).rgb, lw = texture2D(uLampWin, wpos.xz * uLampWinK.z).rgb;\n      if (any(lessThan(cu, vec2(0.0))) || any(greaterThan(cu, vec2(1.0)))) lf = lw * (1.0 - smoothstep(uLampWinK.w * 0.88, uLampWinK.w, max(wd.x, wd.y)));'); }, m => R.properties.get(m).uniforms?.uNightK),   // both lamp fields looked up on every pixel of the night wash (src/environment/daynight.js)
     washbox: () => {   // the flood loop of the night wash only on walls inside the box round the floodlights, and each disc only within its radius (exact; what src/environment/daynight.js does since this pass, so only for measuring the tree before it, which had uFlood as a uniform)
       let fl = null; for (const m of mats()) { const u = R.properties.get(m).uniforms; if (u && u.uFlood) { fl = u.uFlood.value; break; } } if (!fl) return () => {};
@@ -164,6 +166,15 @@
     tone0: () => { const t = R.toneMapping; R.toneMapping = THREE.NoToneMapping; recompile(); return () => { R.toneMapping = t; recompile(); }; },
     env0: () => { const e = S.environment; S.environment = null; recompile(); return () => { S.environment = e; recompile(); }; },
     mediump: () => { const u = setMat(() => true, 'precision', 'mediump'), v = patchAll('mp', sh => { sh.vertexShader = 'precision highp float;\nprecision highp int;\n' + sh.vertexShader; }); return () => { v(); u(); }; },   // fragments only: the vertex stage keeps highp for world positions
+    // the light and colour sums at half precision, positions and coordinates still at full: 'half' everything after the material is known, 'half1' only the functions
+    half1: () => patchAll('half1', sh => { sh.fragmentShader = window.__halfChunks(sh.fragmentShader); }),
+    half: () => patchAll('half', sh => { sh.fragmentShader = window.__halfChunks(sh.fragmentShader)
+      .replace('#include <lights_physical_fragment>', 'precision mediump float;\n#include <lights_physical_fragment>')
+      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('vec3 geometryPosition', 'highp vec3 geometryPosition')); }),
+    // where the shading goes: the shader ends at a stage, with what it has so far as the colour, so each one's cost is the difference from the one before it
+    ...Object.fromEntries([['cutTex', 'roughnessmap_fragment', 'diffuseColor.rgb'], ['cutNormal', 'emissivemap_fragment', 'diffuseColor.rgb * (normal.y + 2.0)'], ['cutMat', 'lights_physical_fragment', 'diffuseColor.rgb * (normal.y + 2.0) + totalEmissiveRadiance'],
+      ['cutDirect', 'lights_fragment_maps', 'reflectedLight.directDiffuse + reflectedLight.directSpecular + irradiance + totalEmissiveRadiance'], ['cutLit', 'opaque_fragment', 'outgoingLight'], ['cutTone', 'fog_fragment', 'gl_FragColor.rgb']]
+      .map(([k, inc, col]) => [k, () => patchAll(k, sh => { sh.fragmentShader = sh.fragmentShader.replace(`#include <${inc}>`, `gl_FragColor = vec4(${col}, 1.0); if (gl_FragColor.a > 0.5) return;\n#include <${inc}>`); }, m => m.isMeshStandardMaterial)])),
     nospec: () => patchAll('nospec', sh => {   // no direct or image-based specular (a different look: only for the size of it)
       sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace(/reflectedLight\.directSpecular \+= [^;]*;/g, '').replace(/reflectedLight\.indirectSpecular \+= [^;]*;/g, ''))
         .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace(/\tradiance \+= iblRadiance;/, ''));

@@ -1,4 +1,5 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from 'three';
+import { freeCanvas } from '../render/texture-engine.js';
 import { SIGN_CATALOG, SPEED_MIN, SPEED_MAX } from './catalog.js';
 import { signContour } from './geometry.js';
 
@@ -287,6 +288,8 @@ export function createSignAtlas() {
       numbers.length > Math.floor(canvas.width / SMALL) * Math.floor((canvas.height - lower)/SMALL))
     throw new RangeError('Sign atlas capacity exceeded');
 
+  // Painted again only after a lost context: the canvas goes once the atlas is on the GPU.
+  const paint = () => {
   // Gradients are defined in the original 100 unit artwork space.
   const wash = ctx.createLinearGradient(0, 0, 18, 100);
   wash.addColorStop(0, 'rgba(255, 243, 217, .14)');
@@ -351,11 +354,15 @@ export function createSignAtlas() {
     regions.set(sign.graphic, { x, y, width: size, height: size,
       atlasWidth: canvas.width, atlasHeight: canvas.height, back: regions.get('__back') });
   }
+  };
+  paint();
 
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
+  texture.name = 'traffic signs';
+  freeCanvas(texture, paint, false);
   return { texture, regions };
 }

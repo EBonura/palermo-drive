@@ -689,6 +689,10 @@ Tile JSON was not the problem (2 to 6 MB resident), so the parsed-tile LRU staye
 
 **Streaming.** Paired drives on a quiet machine, base / final: frames over 33 ms 6 / 6, 7 / 6, 6 / 7, 6 / 7, 6 / 3; over 50 ms 1 / 1, 3 / 3, 3 / 3, 2 / 2, 1 / 1; worst streamer frame 30 / 31, 23 / 24, 40 / 45, 23 / 25, 17 / 21 ms. On a machine at load 50, before textures went up one a frame, the final build had more long frames (over 33 ms 26 / 34, 34 / 41, 35 / 73).
 
+**Growth on a drive (22 Dec 2026).** `--laps 1` (3.8 km out and back, phone profile, Quattro Canti) showed array buffers going from 217 to 264 MB after collection. `stepRails` and `stepFences` (`src/city/world.js`) listed a tile's meshes once and kept the list when the tile lost its full buildings and built them again: the old meshes stayed alive with their arrays, and one far railing stayed drawn in a test with a trip of 1.5 km. The list now belongs to one build: 210 to 187 MB on the same drive.
+
+**Shader text (23 Dec 2026).** Three.js keeps every program's two shaders attached for good: 13.6 MB of text in the page by allocation stack, and 14 to 20 MB in Safari's graphics process (four pairs of runs, letting go of the drawn ones only). `src/render/programs-ready.js` lets go of all of them, eight programs every quarter of a second, and only while no program is being linked: on a first visit that is after the last one is there. Three first visits in WebKit (cold shader cache, load over 100): context kept, longest wait for the graphics 0.14 s, no wait over 1 ms in the detaching and deleting, all 194 programs let go at the end.
+
 **What is still big.** GPU: facade atlas 78 (235 layers of 256 x 256 with mips), shadow maps 48, crowd atlas 15, drawing buffer at ratio 2 about 140 by estimate. Visited landmark textures stay cached, up to about 100 by adding up their sizes: bounded, not a leak. Vertex format: 48 bytes per building vertex, of which normals and colours could shrink (touches shaders, needs the image comparison). A baked compressed atlas would be the largest single saving, and would change pixels. The motorway sign atlas is a 2048 x 2048 canvas (16) that is drawn on as signs appear, so it keeps its canvas.
 
 ## The phone measures itself (`?bench`, `src/diag/bench.js`)
@@ -965,6 +969,7 @@ So on Android a sixth of the code and a tenth of the finished frame go to things
 - Draws of nothing are left out: the tyre smoke and the police lights while no puff or light is alive (and their three buffers a frame are not sent), the skid marks while there are none, the scripted crowd while it holds nobody.
 - The trams have a box each (`userData.leanMover`), so the street-canyon culling leaves their one draw out when none is in view. `enginebench.mjs check`: 0 false culls at 160 random places.
 - Instanced shadow casters without cut-outs have a depth material of their own (`draw.depth` in `src/render/engine-lean.js`). three took the shared one's program again at every change between an instanced caster and a plain one, 2 to 4 times a frame (`getProgram`, its parameters and its key: about 2 % of the draw in the profile of 24 November). `gpucost.mjs diff --v same,depth0`: 0 pixels in 32 views.
+- The figures that bend (`src/player/character3d.js`) have a depth material of their own too (23 December): the driver on three's shared one still cost two program lookups a frame, now 0. In one page at 6x, 240 pairs at Quattro Canti: 0.84 +- 0.84 ms of 27 driving, 0.40 +- 0.63 of 25 on foot, so at the edge of what can be told apart; the profile puts it at 0.56. In 24 views no more pixels differ than between two draws of the same build.
 - The occlusion tree's query takes its three numbers as arguments. Kept in variables of the closure they were made anew on the heap at every test, 2.5 MB a second.
 - `carve` of `src/roads/bridges.js` and `src/city/quays.js` look at a count per slot of 4096 before asking their map of cells: 0.64 to 0.22 ms a frame at 6x on the drive through Quattro Canti, the same ground at 1.56 million points round the Oreto, Viale Regione and the Cala.
 - The vehicle's plain materials go through one paint material per instance (`paintMaterial` in `src/player/vehicle-art.js`): each vertex carries a palette slot as a flat varying and the colour, roughness, metalness and emissive come from a uniform array filled once a frame from the materials themselves, so the garage, the liveries and the night lamps work as before. The default lapa: 34 draws in 18 runs to 22 in 11. Not exact to the bit: of 198 views (eleven vehicles and liveries, six cameras, three hours) 186 are the same and 12 differ in 1 or 2 pixels by 1 level of 255. `?lapamat=off` is the old way, for comparing.
@@ -1170,7 +1175,9 @@ Later the same day:
 - **The traffic's models come from a worker** (`src/traffic/model-set.js`, `src/vehicles/car-worker.js`): `createTraffic` was the longest single wait before the first frame, 1.3 s at 3x and 2.7 s at 6x. `src/loading-tips.js` starts the worker as soon as the page is parsed, while the bundle is still on its way; the page takes the result just before it makes the traffic. Not started yet, failed, or `?workers=off`: the page builds the same set itself. All 246 meshes of the traffic are the same byte for byte either way. The worker's file is 192 KB gzip (155 KB before, and only fetched on foot near a car). First frame at 3x, two paired rounds: 9.9 and 9.8 s before, 8.5 and 8.6 s after; a third had a slow page start and says nothing.
 - **What `warm.ahead` costs**: asked for before every frame drawn behind the loading screen, it took 1.7 s at 3x with one compile a mesh (three paired profiles against f7ba0a29, which has none), and that was nearly all of the 2 s by which 33119b02 loaded slower than live. With `compileAll` it is 0.3 s.
 - **Early answers nobody comes for** (a start away from the old town) are cancelled when the loading screen lifts (`dropEarly`).
-- **Left**: the finished triangle lists of the 43 models, 19 MB, stay for the whole visit and only a theft or a remote driver reads them.
+- **Shaders the first picture does not need: tried and left out** (branch `loading-deferred`). Of the 186 programs the loading screen waits for, 110 or so are for what the title shows. Lifting on those and linking the rest under the title moved the wait, it did not shorten it: the programs are the same 218. Cold visits in WebKit, in turn, 8 s in the menu, from choosing to play to the street: 9.0, 9.9, 11.6, 9.5 s without it, 18.1, 23.3, 22.6, 11.2 s with it, and counted from opening the page it was sooner in one of four. A pretend driver with a fixed time per program said the opposite, so do not decide this kind of thing on one. What would shorten the wait is fewer programs.
+- **Nothing fades behind the loading screen** (`UNSEEN`, `src/render/lodfade.js`): the dithered clones of those fades linked programs of their own and threw them away in the middle of the queue, which is what loses the context on an iPhone.
+- `tools/tests/programs-early.mjs` plays a slow driver and fails when a program is drawn with before it is there, or deleted while others are being linked.
 
 ## The first tap, the first flight, the first hit (20 November 2026)
 
@@ -1335,6 +1342,42 @@ With the scene frozen, median main-scene render time barely moved. Via Libertà 
 
 </details>
 
+## From the menu to the street on a first visit (23 Dec 2026)
+
+`tools/perf/coldplay.mjs`, WebKit on a busy Mac, no shader compiled beforehand, 8 s in the menu. Live 0.5.519, two visits: the street appears after 28.2 and 28.7 s, then freezes of up to 6.4 and 20.1 s, and the graphics context was lost while loading both times. bc9aa1f9: 11.5 and 13.4 s, longest freeze after that 0.24 and 0.12 s, no context lost. The freeze was the first draw asking for shaders still being linked ("Shaders nobody waits for"); it is the most common long stall in the play log of iPhones' first minute.
+
+What is left is the wait behind the squares: 7.4 to 20.9 s in four cold visits, 3.8 s in one with the shaders compiled. The street is in full detail and about three parts in view stay pending for most of it.
+
+## People behind the walls are not drawn (23 Dec 2026)
+
+`gpucost.mjs waste` at Quattro Canti: the distant half of the 3D crowd is 52,882 of the 298,005 triangles that reach GL (shadows apart) and 0.06 % of the pixels. The crowd was left out only when off the screen, never when behind a building. Now the renderer asks it (`viewPeople`, `src/streetlife/crowd3d.js`) once the fan of walls is cast (`src/render/engine-lean.js`), and only the people in view stay in the batch, in the order they had. The simulation, the shadows and the mirrors still have everybody. `game.lean.wholeCrowd = true` draws all of them, for comparing.
+
+Triangles of a frame in the game's own view, all against in view: Vucciria 149,420 to 66,828, Ballaro 374,881 to 312,495, Quattro Canti 350,199 to 306,611, Via Maqueda 269,004 to 240,940, Via Liberta 391,220 to 378,450, Mondello, the Cattedrale, Politeama, the Foro and the Cala 1 to 3 % less.
+
+The picture: ten places, 24 views each (all round, from the camera and 6 m above it), the clock stopped: 0 pixels differ in all 240, run twice.
+
+Time: not shown to be any faster here. In headless Chrome on an M3 Max the whole draw with the chip's part is the same to 0.1 ms (60 pairs at three places), and at 6x the main thread pays for the tests about what it saves in the draw (160 pairs: 0.16 +- 0.72, -0.82 +- 0.69, -0.50 +- 0.80 ms of 25 to 29). Expect nothing to feel on a phone either: in November hiding about 170 thousand triangles moved no phone's frame beyond its noise ("Looked at and left", above), and this takes at most 83 thousand. What pays there is fewer draws.
+
+## Drawn and never seen, counted again (23 Dec 2026)
+
+An occlusion query round each draw of the main view, ten places: 716 of 2,542 objects put no pixel on the screen (28 %; in November 105 to 122 of about 290 at Quattro Canti, now 80 of 252).
+
+- *Road signs and road markings* skipped the wall test, because only the world's and the props' groups were walked into (`isStaticRoot`, `src/render/engine-lean.js`). They are tested now, in sections like the rest: 29 unseen ones over the ten places became 7, 0 to 6 draws fewer in the game's own view. 792 views at 33 places, signs tested against the same signs always drawn: 0 pixels differ in 791, one pixel in one view at Politeama, not found again in 144 views from the same two spots and near them, cause unknown.
+- *Hills, far ground, far city* (98 of them) already have boxes of 500 m to 1 km. Ray by ray, at the Foro, Mondello and the Cala most rays meet no wall within the 450 m of the march, or one lower than the box; elsewhere a few open rays are enough. Trees, people and the ground itself hide them, and none of those can be proven to.
+- *Pylons, and the writing on the walls*: one or two draws in some views, against testing every span and tag each frame. Left.
+- The rest is spread over some sixty kinds, a few each.
+
+## The Mali trial, pooled (23 Dec 2026)
+
+Depth discard and matrix reuse, each on a third of Mali phone visits, 0.5.516 to 0.5.519 together (the split did not change): 339 visits with driving data (108 control, 137 depth, 94 uniforms), matched by chip and 500 m area, at least 5 s each, intervals from resampling whole visits (95 %).
+
+| variant | fps | gaps of 100 ms and more a minute |
+| --- | --- | --- |
+| depth discard | 16.1 to 16.9 (+5 %, -8 to +19) | 132 to 125 (-5 %, -22 to +15) |
+| matrix reuse | 17.1 to 16.7 (-2 %, -13 to +11) | 113 to 128 (+14 %, -14 to +36) |
+
+Neither can be told from no effect, nor with age and pixel count matched too, nor by chip alone. If there is a gain it is smaller than what this many visits can show.
+
 ## What each area costs (22 Dec 2026)
 
 `tools/perf/areas.mjs` counts what buildings, streets, coast, trees, props, vehicles and people add to a frame, at seven places that never change. Counts do not depend on how busy the machine is. Build the version before and the version after, then:
@@ -1354,3 +1397,96 @@ It ends with an error when a view gains more than 10% in draws or triangles; `--
 | cala | 487 | +25 | 469k | +24.9k |
 | mondello | 461 | +20 | 619k | +46.7k |
 | regione | 399 | +28 | 547k | +47.2k |
+
+## Pictures that leave when nothing near uses them (22 Dec 2026)
+
+Measured with `memory.mjs --phone --infra --starts 0 --no-drive --snap none --then '-2722,-9110;17,0;-2722,-9110'`, two runs of each build, 1db9f3e5 against this change:
+
+| | GPU textures before | after | canvases before | after |
+|---|---|---|---|---|
+| Quattro Canti, first arrival | 332 to 338 MB | 332 to 337 | 29.4 | 22.2 to 22.7 |
+| Mondello, after Quattro Canti | 293.8 | 266 to 268 | 32.9 | 25.6 |
+| Quattro Canti again | 331.1 | 331.1 | 32.9 | 25.6 |
+| Mondello again | 294.0 | 267.9 | 32.9 | 25.6 |
+
+- The old centre's landmark maps (`src/landmarks/landmarks.js`) go through `landmarkMapCache` like the city landmarks': the idle ones past 8 MB leave, and `wakeMaps` paints them again, sliced, before the model is shown. The material stays, so no program is linked on the way back.
+- The adverts (9.1 MB) and the supermarkets' signs (6 MB) leave 60 s after the last mesh that shows them was dropped (`lend` in `src/props/props.js`; `?lend=ms` for tools) and are painted again before the next one is made.
+- The canvases of the traffic signs, leaves, litter, courts and pub notes shrink to a pixel after upload and are painted again after a lost context.
+- Test: `tools/tests/texture-memory.mjs` (leave, return, lost context near and far, programs linked).
+- Painted over several frames, a canvas has slightly different curve edges from one painted at once. The wall of Quattro Canti already did this before the change: driving in against starting there differs in 0.4% of its values, by at most 9 of 255.
+- WebKit, on top of staging-next de8ae8ee (`tools/perf/wkcold.mjs`: shaders uncompiled, a trip to Mondello, a drive back down Via Liberta at 108 km/h): three visits, no context lost, 197 programs with and without the change.
+- The drive back: the frame gaps of a busy Mac (load 85 to 230) cannot tell the builds apart (frames over 100 ms with the change 2, 3, 4, 5, 21, 29 and 169 in the busiest run; without it 0, 1, 1, 2, 30). Timed one by one, the seven maps repaint within 0.2 s and none of that run's 25 longest frames falls within half a second after it. The dearest: Quattro Canti's wall, 85 ms from first to last slice, and the upload of the 2048x1024 map, 11 to 24 ms in one frame. A slow phone will need longer; not measured.
+- After that the two maps over a million pixels go up 128 rows at a time (`uploadInStrips`, `src/core/core.js`), the mipmaps with the last strip, before the landmark is shown. In one more WebKit drive no strip of the 2048x1024 map was among the 30 slowest uploads (all of those 5 ms or more). In Chrome it comes back with every byte the same.
+- The Mondello beach cabins give up the script copy of their uv and colours after upload like the other landmarks: 1.0 MB less at Valdesi with three groups loaded (3.7 to 2.7 MB; groups never drawn still hold theirs). Positions and normals stay, a struck cabin moves them. Whole cabins render with no pixel changed, they still break, and they come back after a lost context.
+- Geometry copies in script memory at Quattro Canti (buildings' detail 54 MB, traffic 29) are nearly all meshes not drawn yet, so the only copy. Held twice: about 7 MB there and 11 at Mondello, mostly landmarks, the beach cabins and fences; terrain, streets and plants next to nothing.
+- Left alone: the wall array, the weeds sheet (2048x768) and the suca atlas are used nearly everywhere; the minimap's canvases are the live map.
+- Tried and dropped: giving back the lamp field's canvas (4 MB) and painting later lamps on a small one. In WebKit the same lamps painted at another offset differ by up to 12 levels.
+- Pictures: `shotdiff.mjs` at its ten places, old against new and old against itself. In the three places where the new build differed most, the difference pictures show only what moves (traffic, litter, leaves, people, the pulsing rings).
+
+## What the crowd costs the processor (22 December 2026)
+
+The same crowd, stepped 900 times with the clock and the randomness held, in three builds in turns, the best of 15 runs of each frame (M3 Max, a busy machine; ms a frame for the crowd's step and its instance buffers). "Before" is staging-next 97a8a5f2, and every crowd buffer of "after" is byte for byte the one of "before" in Ballarò, at the Quattro Canti and in Via Maqueda in the rain. In Via Maqueda at night the pub's dancers follow the music's clock, so not even the same build matches itself there. Live has a slightly different crowd (no friends, no umbrellas).
+
+| | live 0.5.519 | before | after |
+| --- | --- | --- | --- |
+| Ballarò | 0.305 | 0.401 | 0.282 |
+| Quattro Canti | 0.316 | 0.423 | 0.269 |
+| Via Maqueda | 0.368 | 0.336 | 0.301 |
+| Via Maqueda, rain | 0.328 | 0.290 | 0.209 |
+
+- V8 puts a number on the heap when it is an argument of a function that is not inlined, or a field of an object that comes in many layouts. That was most of what the crowd allocated: the fifteen numbers of a person now go to `crowd.put` in one array, and every walker's route is made by one constructor (`streetRoute`).
+- `walls2d.meets` (`src/core/ray-grid.js`) reads only the cells the sun's ray crosses; a place in the centre that a whole 25 m block rules out is turned down before the map is read; walkers with no vehicle near skip the vehicle test.
+- Tried and removed: close-up people sharing their corners through an index. Each triangle has its own light, so 1536 corners only became 1428.
+- The drawing did not change: the crowd is one draw near, one far, and one for whoever fights or falls.
+
+## What the crowd keeps in memory (23 December 2026)
+
+Phone profile, Quattro Canti, after a full collection (`tools/perf/memory.mjs --phone --snap load`), MB.
+
+| | before | after |
+| --- | --- | --- |
+| baked poses and corners kept by script | 12.1 | 0 |
+| the canvas the clothes are painted on | 6.9 | 0 |
+| pose texture on the graphics chip | 11.5 | 10.0 |
+| flat people, while the page loads: decoded picture + packed colours + colour texture | 26.6 + 13.3 + 17.8 | 0 |
+| flat people, on the wire | 0.55 | about 0.065 (outlines, compressed by the host) |
+
+- `src/streetlife/crowd3d.js` drops its pixels once they are uploaded. After a lost context it bakes the looks again (377 ms in all on the Mac, one look a task) and nobody is drawn until then. `tools/tests/crowd-context.mjs` loses the context twice, the second time in the middle of the bake, and reads back the same pixels; given a second build it compares with that one too.
+- The flat people are only outlines for the shadows once the crowd is 3D, and it is 3D 5 to 14 s before the loading screen lifts (processor at full speed, at a sixth and at a tenth). So the game fetches the outlines alone (`assets/peds/lpc/mask.js`, `outlines.<hash>.txt`), and the colours only where people are drawn flat: `?crowd=2d`, or a crowd that failed to bake. `tools/tests/ped-mask.mjs` compares every texel with the alpha of `atlas.png`.
+- Nothing is held twice on the graphics chip: poses 10.0, clothes 9.2 with mips, outlines 8.9 with mips.
+
+## What the crowd allocates each frame (23 December 2026)
+
+The app's own allocations while the crowd is stepped and drawn alone, 1000 people, streets online, 14 vehicles among them (sampling heap profile over 2700 steps, on the Mac), KB a frame. The street simulation only: a real frame has the rest of the game on top.
+
+| | before | after |
+| --- | --- | --- |
+| Ballarò | 185 | 79 |
+| Quattro Canti | 188 | 125 |
+
+- All of it was numbers handed from function to function. The busiest calls now leave them in a small typed array: the length of the step (`stepOf`), the place to look up on the walking map (`spot`, `maskIn`), and what a bumper check needs of each vehicle (`bumpers`).
+- `bumperNear` asks the same first questions as `yieldToTraffic`, so that one runs only for whoever a vehicle really concerns.
+- Left: the sun's rays against the walls at Quattro Canti (`rayMeets`, 23 KB a frame). Making its cell numbers whole changed nothing, so it was taken out again.
+- Same people: against the version before all the crowd work, 900 steps with identical instance buffers at Quattro Canti and Via Maqueda, online and alone, and at Via Maqueda in the rain. Via Maqueda online and Quattro Canti alone each have two possible outcomes in the old version as well, so compare several runs. Ballarò does not repeat itself in either version and proves nothing. Playing alone, compare at Via Maqueda: Quattro Canti does not show a wrong rule at the kerb.
+
+## Buildings: detail out of reach is not built (22 Dec 2026)
+
+The detail of the buildings (part `bldDet`: balconies, cables, roof clutter) was built for a whole 500 m tile and shown only within 150 m. The rest stayed in memory with its arrays, since a mesh gives those up only after it is drawn. Now only the 125 m cells within 320 m of the car are built (`cellsDue` in `src/city/world.js`), and they go at 380 m. Kept by the script at the Quattro Canti (`tools/perf/memory.mjs --phone`): 53.5 to 22 MB. The triangle budget still counts the detail of the whole tile (`countDetail`), so the same tiles are full and low as before, and each cell's mesh is byte for byte the one the whole tile gave. With 110 m of lead instead of 170, cells came late at a sixth of the CPU speed.
+
+## One program for what no light falls on (23 Dec 2026)
+
+Three.js puts the number of lights and shadow maps in the key of every program, also for materials that read neither (MeshBasicMaterial, points, lines, sprites, depth, a ShaderMaterial without `lights`). `unlitPrograms` (tools/build/draw-cache.mjs) sets those parameters to none for them in the build, so one program serves every scene. The cabins are drawn in a scene of their own (`cabinScene`, src/player/vehicle.js) when they are warmed behind the loading screen, with the street's fog: warmed bare, they linked a second set that the drive never used.
+
+Measured on one visit each, in Chrome: 169 programs at the lift instead of 179, all ten of them small. Play to street in Safari's engine shows no difference (three visits each: 8.2, 8.5 and 13.2 s against 7.2, 8.7 and 19.5 s). Nine pictures by day, at night and in rain differ no more than two loads of one version do.
+
+The Garage's 14 lit programs cannot be the street's: its room has two point lights and the street has none, so sharing would put point lights in every street shader.
+
+The stand-ins of `warmLate`, `warmStreetProps` and `warmPatrol` all stay. A tour of twelve places by day and at night drew most of them, and the rest belong to something the tour did not meet (a billboard, a flying piece of wall, a glass a mission carries, a pub sign that glows).
+
+## Landmarks: what the script keeps of them (23 Dec 2026)
+
+A landmark's texture coordinates and tints are read only by the graphics chip, so their copy goes once they are uploaded (`slimLandmarks` in `src/city/world.js`, for the models of the tiles and for the nine of the centre, which are parts of their own, `lm:<name>`). Positions, normals and index stay: the camera and the walk on foot read them. After a lost graphics context the tile is built again.
+
+The nine centre models were also kept a second time (7.6 MB) so that they need not be built again on the way back. They are built in slices now, and with the CPU slowed six times the centre was back after 48 and 51 s without the copy and 60 and 70 s with it, longest frames alike, so the copy is gone. Built twice in one visit, all 84 meshes are the same byte for byte.
+
+Walls that face away from the camera could be left out without sorting the triangles only where many of them follow each other. They don't: of 68k such landmark triangles at the Quattro Canti 1.4k are in runs of 350 or more, and none of the 193k of the ordinary buildings.

@@ -10,6 +10,7 @@
 // Flags: --data=bin|raw (default bin)   --no-prune (keep every context building)   --simplify=0.06 (metres, 0 = off)   --out=dist   --minify=false (readable bundle for profiling)   --sourcemap (diagnostic-only external source map for the app bundle)   --online=false (leave out the multiplayer client)   --test-relay (let the page policy reach a relay on localhost, for tools/online)   --src=<project dir>   --env=stg (the staging site, stg.palermo-drive.it: its own relay, no play log, kept out of search engines; see docs/STAGING.md)
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
+import { packMask } from '../../assets/peds/lpc/mask.js';
 import sharp from 'sharp';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -87,6 +88,14 @@ const [atlasFile, scrubFile, detailFile, grainFile, basoleFile, garageFile] = aw
   losslessImage('textures/detail', 'cassaro-basole'), losslessImage('peds/lpc', 'garage'),
 ]);
 
+// The outlines of the same people, for the shadows of the 3D crowd (assets/peds/lpc/atlas.js). A .txt because hosts compress text on the way and nothing else: 378 KB of runs, about 65 on the wire.
+const outlinesFile = await (async () => {
+  const { data, info: { width, height } } = await sharp(path.join(ROOT, 'assets/peds/lpc/atlas.png')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const bytes = packMask(width, height, i => data[i * 4 + 3] > 127), file = 'outlines.' + hash(bytes) + '.txt';
+  fs.writeFileSync(path.join(OUT, 'assets/peds/lpc', file), bytes);
+  return JSON.stringify(file);
+})();
+
 // ---------- 2. JS bundle ----------
 // The entry imports the data loader first (top-level await), then main.js, so window.PALERMO_DATA & co exist
 // before core.js reads them. In raw mode the classic <script> data files are kept instead.
@@ -101,31 +110,33 @@ const sideFiles = {};
 const sideEntries = { bench: 'src/diag/bench.js', rec: 'src/diag/rec.js' };
 for (const [side, rel] of Object.entries(sideEntries)) {
   if (!fs.existsSync(path.join(ROOT, rel))) continue;
-  const code = esbuild.transformSync(fs.readFileSync(path.join(ROOT, rel), 'utf8'), { minify: flag('minify', 'true') !== 'false', format: 'esm', target: ['chrome90', 'safari15', 'firefox90'], charset: 'utf8' }).code;
+  const code = esbuild.transformSync(fs.readFileSync(path.join(ROOT, rel), 'utf8'), { minify: flag('minify', 'true') !== 'false', format: 'esm', target: ['chrome90', 'safari15', 'firefox90'], charset: 'ascii' }).code;
   sideFiles[side] = `${side}.${hash(Buffer.from(code))}.js`; fs.writeFileSync(path.join(OUT, 'js', sideFiles[side]), code);
 }
 
 // The work pool's worker (src/workers/worker.js, src/workers/work-pool.js) is a file of its own next to the bundle too: a module worker with the painters it runs bundled in, loaded only when a task first needs it. The bundle learns its hashed name from __PD_WORKER__.
-const workerCode = esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/workers/worker.js')], bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], minify: flag('minify', 'true') !== 'false', charset: 'utf8', write: false, logLevel: 'warning' }).outputFiles[0].contents;
+const HYPOT = { inject: [path.join(HERE, 'runtime/hypot.js')] };   // Math.hypot at the price of a square root, the same in every browser: the define below puts it in
+const workerCode = esbuild.buildSync({ ...HYPOT, define: { 'Math.hypot': 'pdHypot' }, entryPoints: [path.join(ROOT, 'src/workers/worker.js')], bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], minify: flag('minify', 'true') !== 'false', charset: 'ascii', write: false, logLevel: 'warning' }).outputFiles[0].contents;
 const workerName = `worker.${hash(Buffer.from(workerCode))}.js`; fs.writeFileSync(path.join(OUT, 'js', workerName), workerCode);
 // The car families' worker (src/vehicles/car-worker.js) likewise: a file of its own with the car builder and the parts of three it uses, loaded only when the player on foot comes near such a car.
-const carCode = esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/vehicles/car-worker.js')], bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], minify: flag('minify', 'true') !== 'false', charset: 'utf8', nodePaths: [path.join(HERE, 'node_modules')], alias: { three: path.join(HERE, 'node_modules/three/build/three.core.js') }, write: false, logLevel: 'warning' }).outputFiles[0].contents;
+const carCode = esbuild.buildSync({ ...HYPOT, define: { 'Math.hypot': 'pdHypot' }, entryPoints: [path.join(ROOT, 'src/vehicles/car-worker.js')], bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], minify: flag('minify', 'true') !== 'false', charset: 'ascii', nodePaths: [path.join(HERE, 'node_modules')], alias: { three: path.join(HERE, 'node_modules/three/build/three.core.js') }, write: false, logLevel: 'warning' }).outputFiles[0].contents;
 const carName = `car-worker.${hash(Buffer.from(carCode))}.js`; fs.writeFileSync(path.join(OUT, 'js', carName), carCode);
 
 import { packUniforms, bindBuiltinUniforms } from './uniform-packing.mjs';
+import { oneShaderPass, boundsFromArrays } from './less-garbage.mjs';
 import { detachLostContext } from './context-loss.mjs';
 import { indexInstanceBindings } from './instance-bindings.mjs';
 import { oneObjectLayout } from './object-layout.mjs';
-import { worldSpaceCulling, cacheViewLights, projectDepth, staticWorldMatrices, cacheFrameMarks, cacheAttributeVersions } from './draw-cache.mjs';
+import { worldSpaceCulling, cacheViewLights, projectDepth, staticWorldMatrices, cacheFrameMarks, cacheAttributeVersions, unlitPrograms } from './draw-cache.mjs';
 
 const plugin = {
   name: 'pd',
   setup(b) {
     b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.core\.js$/ }, a => ({
-      contents: oneObjectLayout(worldSpaceCulling(fs.readFileSync(a.path, 'utf8'))), loader: 'js'
+      contents: boundsFromArrays(oneObjectLayout(worldSpaceCulling(fs.readFileSync(a.path, 'utf8')))), loader: 'js'
     }));
     b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.module\.js$/ }, a => ({
-      contents: [detachLostContext, indexInstanceBindings, packUniforms, bindBuiltinUniforms, cacheViewLights, projectDepth, staticWorldMatrices, cacheFrameMarks, cacheAttributeVersions]
+      contents: [oneShaderPass, detachLostContext, indexInstanceBindings, packUniforms, bindBuiltinUniforms, cacheViewLights, projectDepth, staticWorldMatrices, cacheFrameMarks, cacheAttributeVersions, unlitPrograms]
         .reduce((source, transform) => transform(source), fs.readFileSync(a.path, 'utf8')),
       loader: 'js'
     }));
@@ -147,19 +158,30 @@ const plugin = {
   },
 };
 
+// One letter outside Latin-1 (the ḍ of the Sicilian lines, a curly quote) makes the browser keep the text of the whole bundle at two bytes a character, 17 MB instead of 8,
+// for as long as the page is open. charset 'ascii' escapes every string and template; esbuild leaves regular expressions as they are, and those are escaped here.
+function plainAscii(bytes) {
+  return Buffer.from(Buffer.from(bytes).toString('utf8').replace(/(\\*)([^\x00-\x7f])/g, (m, slashes, c) => {
+    if (slashes.length % 2) throw new Error('a backslash before ' + c + ' in the bundle: write it as an escape in the source');
+    return slashes + '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0');
+  }));
+}
+
 const t0 = Date.now();
 const res = await esbuild.build({
   stdin: { contents: entrySrc, resolveDir: ROOT, sourcefile: 'entry.js' },
+  ...HYPOT,
   bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'],
-  minify: flag('minify', 'true') !== 'false', treeShaking: true, legalComments: 'external', charset: 'utf8',
+  minify: flag('minify', 'true') !== 'false', treeShaking: true, legalComments: 'external', charset: 'ascii',
   sourcemap: DIAG_SOURCEMAP ? 'external' : false, sourcesContent: !!DIAG_SOURCEMAP,
   splitting: SPLIT, chunkNames: 'chunks/[name]-[hash]',
   nodePaths: [...(flag('nodes', '') ? [path.resolve(flag('nodes', ''))] : []), path.join(HERE, 'node_modules')],   // --nodes=<dir>: try another three.js version
   define: {
+    'Math.hypot': 'pdHypot',
     __PD_DETAIL__: detailFile, __PD_GRAIN__: grainFile, __PD_BASOLE__: basoleFile,
     __PD_GARAGE_SHEET__: garageFile,
     __PD_PREVIEW_TRACKS__: JSON.stringify(previewTracks.length ? previewTracks : null),
-    __PD_FIELD__: JSON.stringify(FIELD), __PD_ATLAS__: atlasFile, __PD_SCRUB__: scrubFile, __PD_PROD__: 'true', __PD_WORKER__: JSON.stringify('./' + workerName), __PD_CAR_WORKER__: JSON.stringify('./' + carName), __PD_ONLINE__: flag('online', true) !== 'false' ? 'true' : 'false', __PD_PLAYLOG_URL__: JSON.stringify(PLAYLOG), __PD_PLAYLOG_TEST__: flag('playlog', '') ? 'true' : 'false' }, entryNames: SPLIT ? 'app.[hash]' : 'app', outdir: path.join(OUT, 'js'), metafile: true, write: false, logLevel: 'warning',
+    __PD_FIELD__: JSON.stringify(FIELD), __PD_ATLAS__: atlasFile, __PD_OUTLINES__: outlinesFile, __PD_SCRUB__: scrubFile, __PD_PROD__: 'true', __PD_WORKER__: JSON.stringify('./' + workerName), __PD_CAR_WORKER__: JSON.stringify('./' + carName), __PD_ONLINE__: flag('online', true) !== 'false' ? 'true' : 'false', __PD_PLAYLOG_URL__: JSON.stringify(PLAYLOG), __PD_PLAYLOG_TEST__: flag('playlog', '') ? 'true' : 'false' }, entryNames: SPLIT ? 'app.[hash]' : 'app', outdir: path.join(OUT, 'js'), metafile: true, write: false, logLevel: 'warning',
   plugins: [plugin],
 });
 const jsOut = path.join(OUT, 'js');
@@ -186,7 +208,7 @@ if (SPLIT) {
   // the existing bundle content and path.
   const appContents = DIAG_SOURCEMAP
     ? Buffer.concat([appJs.contents, Buffer.from('\n//# sourceMappingURL=app.js.map\n')])
-    : appJs.contents;
+    : plainAscii(appJs.contents);
   appName = `app.${hash(appContents)}.js`;
   fs.writeFileSync(path.join(jsOut, appName), appContents);
 }

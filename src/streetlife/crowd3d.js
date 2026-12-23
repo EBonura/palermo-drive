@@ -70,10 +70,13 @@ function createMaterial(atlas, corners, positions) {
 }
 
 function bufferTexture(w,h,filter) {
-  const texture = new DataTexture(new Uint16Array(w*h*4),w,h,RGBAFormat,HalfFloatType);
+  const texture = new DataTexture(new Uint16Array(4),1,1,RGBAFormat,HalfFloatType);
   texture.minFilter = texture.magFilter = filter;
+  texture.userData.size = [w,h];
   return texture;
 }
+
+const REACH=1.4;   // from the middle of a person to the furthest anything of theirs gets, arms out or lying down, for a scale of 1
 
 export function createCrowd3D(scene, capacity) {
   function batch(material, name, limit=capacity) {
@@ -90,10 +93,32 @@ export function createCrowd3D(scene, capacity) {
     mesh.visible=false;
     mesh.frustumCulled=false;
     scene.add(mesh);
-    return {geo,mesh,origin:stream('iOrigin'),rotation:stream('iRotation'),frame:stream('iFrame'),count:0};
+    const group={geo,mesh,origin:stream('iOrigin'),rotation:stream('iRotation'),frame:stream('iFrame'),count:0,all:null,whole:true};   // whole: the batch holds everybody, as filled
+    // Asked by the renderer in the main view (src/render/engine-lean.js), once it knows what the walls hide: only the people in view stay in the batch, in the order they had.
+    // `all` keeps everybody, so another picture of the same moment from elsewhere starts from the whole crowd again.
+    if (limit===capacity) {
+      group.all=[group.origin,group.rotation,group.frame].map(attr=>new Float32Array(attr.array.length));
+      mesh.userData.viewPeople=hidden=>{
+        const {whole}=group, [O,R,F]=group.all, o=group.origin.array, q=group.rotation.array, f=group.frame.array;
+        let n=0;
+        for (let i=0;i<group.count;i++) {
+          const k=i*4;
+          if (hidden(O[k],O[k+1],O[k+2],REACH*O[k+3])) continue;
+          const t=n++*4;
+          if (whole && t===k) continue;   // nobody before was left out: it is in its place already
+          o[t]=O[k]; o[t+1]=O[k+1]; o[t+2]=O[k+2]; o[t+3]=O[k+3];
+          q[t]=R[k]; q[t+1]=R[k+1]; q[t+2]=R[k+2]; q[t+3]=R[k+3];
+          f[t]=F[k]; f[t+1]=F[k+1]; f[t+2]=F[k+2]; f[t+3]=F[k+3];
+        }
+        if (whole && n===group.count) return n;
+        group.whole=false; geo.instanceCount=n;
+        if (n) { submit(group.origin,n); submit(group.rotation,n); submit(group.frame,n); }
+        return n;
+      };
+    }
+    return group;
   }
   const canvas=document.createElement('canvas');
-  canvas.width=COLS*TILE; canvas.height=ROWS*TILE;
   const context=canvas.getContext('2d');
   const atlas=new CanvasTexture(canvas);
   atlas.colorSpace=SRGBColorSpace;
@@ -113,8 +138,8 @@ export function createCrowd3D(scene, capacity) {
   let impacts=0;
 
   // Who was added last, so that whatever they carry can find their hands.
-  const held={};
-  let eye=null, built=0, ready=false, disposed=false, timer, failed=false;
+  const held={at:.5,x:.5,y:.5,z:.5,scale:.5,width:.5,c:.5,s:.5};
+  let eye=null, pixels=null, built=0, ready=false, disposed=false, timer, failed=false;
   let longest=0, total=0;
   // Yield between appearances. Keep the previous renderer until the atlas
   // is complete, so textures are uploaded once rather than after every look.
@@ -122,9 +147,10 @@ export function createCrowd3D(scene, capacity) {
     if (disposed) return;
     const start=performance.now();
     try {
-      rigs[built]=bakeLook(built,context,corners.image.data,poses.image.data);
+      rigs[built]=bakeLook(built,context,pixels[0],pixels[1]);
     } catch (e) {
       failed=true;
+      pixels=null;
       console.warn('[crowd] keeping previous artwork',e);
       return;
     }
@@ -133,19 +159,71 @@ export function createCrowd3D(scene, capacity) {
     longest=Math.max(longest,ms);
     if (++built<looks.length) timer=setTimeout(prepare,0);
     else {
-      atlas.needsUpdate=corners.needsUpdate=poses.needsUpdate=true;
-      far.geo.setIndex(farIndices);
+      upload();
+      if (!far.geo.index) far.geo.setIndex(farIndices);
       ready=true;
     }
   }
-  timer=setTimeout(prepare,0);
+  // Script keeps no copy of what the graphics chip holds: 11 MB of poses and
+  // 7 MB of painted clothes. A lost context takes the chip's copy too, so
+  // the looks are baked again, and until then nobody is drawn (one empty
+  // texel puts every corner of a body in the same place).
+  function empty() {
+    canvas.width=canvas.height=1;
+    for (const t of [corners,poses]) t.image={data:new Uint16Array(4),width:1,height:1};
+  }
+  function bake() {
+    clearTimeout(timer);
+    built=0;
+    canvas.width=COLS*TILE; canvas.height=ROWS*TILE;
+    pixels=[corners,poses].map(t=>new Uint16Array(t.userData.size[0]*t.userData.size[1]*4));
+    timer=setTimeout(prepare,0);
+  }
+  function upload() {
+    [corners,poses].forEach((t,i)=>{
+      const [width,height]=t.userData.size;
+      t.dispose();   // the empty one has another size
+      t.image={data:pixels[i],width,height};
+      t.onUpdate=()=>{ t.image.data=null; t.onUpdate=null; };
+      t.needsUpdate=true;
+    });
+    atlas.dispose();
+    atlas.onUpdate=()=>{ canvas.width=canvas.height=1; atlas.onUpdate=null; };
+    atlas.needsUpdate=true;
+    pixels=null;
+  }
+  const view=document.getElementById('view');
+  let gone=false;
+  function lost() {
+    // Still baking, or baked and not uploaded yet: the pixels are all here.
+    if (pixels || failed || (corners.onUpdate && poses.onUpdate && atlas.onUpdate)) return;
+    for (const t of [corners,poses,atlas]) t.onUpdate=null;
+    empty();
+    corners.needsUpdate=poses.needsUpdate=atlas.needsUpdate=true;
+    gone=true;
+  }
+  function restored() {
+    if (gone) { gone=false; bake(); }
+  }
+  view?.addEventListener('webglcontextlost',lost);
+  view?.addEventListener('webglcontextrestored',restored);
+  bake();
 
   function begin(nightK=0,cam=null) {
     near.count=far.count=active.count=impacts=0;
     eye=cam?.position;
     active.mesh.material.uniforms.uNight.value=material.uniforms.uNight.value=nightK;
   }
+  const given=new Float64Array(12);
   function add(x,y,z,heading,scale,variant,pose,phase=0,fade=1,roll=0,identity=0,sun=1,brightness=1,elapsed=0,duration=0) {
+    given[0]=x; given[1]=y; given[2]=z; given[3]=heading; given[4]=scale; given[5]=phase; given[6]=fade; given[7]=roll;
+    given[8]=sun; given[9]=brightness; given[10]=elapsed; given[11]=duration;
+    return put(given,variant,pose,identity);
+  }
+  // The same with the numbers in an array, in the order above: the crowd fills one array for everybody.
+  function put(p,variant,pose,identity) {
+    const x=p[0], y=p[1], z=p[2], heading=p[3], phase=p[5], fade=p[6], roll=p[7], sun=p[8], brightness=p[9], elapsed=p[10], duration=p[11];
+    let scale=p[4];
     if (!ready || near.count+far.count+active.count>=capacity) return false;
     if (fade<=0 || scale<=0) return true;
     const id=typeof variant==='string'?variant:variant?.id;
@@ -173,7 +251,7 @@ export function createCrowd3D(scene, capacity) {
     // Ease the pivot to the prone height before the first bounce.
     if (duration>0) height-=.58*Math.max(0,Math.min(1,1-(duration-elapsed)*9));
     let group = eye && (x-eye.x)**2+(z-eye.z)**2+(y-eye.y)**2 > 35*35 ? far : near;
-    let rowY=time/poses.image.height;
+    let rowY=time/(STRIDE*looks.length);
     if (group===near && active.count<slots && (duration>0 || !frames[pose])) {
       const i=active.count;
       group=active;
@@ -183,9 +261,10 @@ export function createCrowd3D(scene, capacity) {
     }
     const {origin, rotation, frame}=group, count=group.count++;
     origin.setXYZW(count,x,y+scale*height,z,scale);
-    rotation.setXYZW(count,width*Math.cos(heading),width*Math.sin(heading),c,s);
+    const hc=Math.cos(heading), hs=Math.sin(heading);
+    rotation.setXYZW(count,width*hc,width*hs,c,s);
     frame.setXYZW(count,wardrobeCode(row,identity,seed),rowY,sun*brightness,fade);
-    held.at=time-.5; held.x=x; held.y=y; held.z=z; held.scale=scale; held.width=width; held.c=Math.cos(heading); held.s=Math.sin(heading);
+    held.at=time-.5; held.x=x; held.y=y; held.z=z; held.scale=scale; held.width=width; held.c=hc; held.s=hs;
     return true;
   }
   // A hand of the person just added (0 right, 1 left), in the world. Standing people only.
@@ -203,10 +282,14 @@ export function createCrowd3D(scene, capacity) {
     attr.addUpdateRange(0,count*4);
     attr.needsUpdate=true;
   }
-  function finish({geo,mesh,count,origin,rotation,frame}) {
+  function finish(group) {
+    const {geo,mesh,count,origin,rotation,frame,all}=group;
+    group.whole=true;
     geo.instanceCount=count;
     mesh.visible=count>0;
-    if (count) { submit(origin,count); submit(rotation,count); submit(frame,count); }
+    if (!count) return;
+    if (all) { const n=count*4; all[0].set(origin.array.subarray(0,n)); all[1].set(rotation.array.subarray(0,n)); all[2].set(frame.array.subarray(0,n)); }
+    submit(origin,count); submit(rotation,count); submit(frame,count);
   }
   function end() {
     finish(near); finish(far); finish(active);
@@ -219,6 +302,9 @@ export function createCrowd3D(scene, capacity) {
   function dispose() {
     disposed=true; ready=false;
     clearTimeout(timer);
+    view?.removeEventListener('webglcontextlost',lost);
+    view?.removeEventListener('webglcontextrestored',restored);
+    pixels=null;
     for (const {mesh,geo} of [near,far,active]) { mesh.removeFromParent(); geo.dispose(); }
     live.dispose(); active.mesh.material.dispose(); rigs.length=0;
     material.dispose();
@@ -226,8 +312,9 @@ export function createCrowd3D(scene, capacity) {
     canvas.width=canvas.height=1;
   }
   function debug() {
-    return {ready,built,failed,active:active.count,impacts,count:near.count+far.count+active.count,near:near.count+active.count,far:far.count,capacity,looks:looks.length,draws:Number(active.count>0)+Number(near.count>0)+Number(far.count>0),
+    const kept=[corners,poses].reduce((n,t)=>n+(t.image.data?.byteLength||0),(canvas.width*canvas.height)*4)+(pixels?.reduce((n,p)=>n+p.byteLength,0)||0);
+    return {ready,built,kept,baking:!!pixels,failed,active:active.count,impacts,count:near.count+far.count+active.count,near:near.count+active.count,far:far.count,capacity,looks:looks.length,draws:Number(active.count>0)+Number(near.count>0)+Number(far.count>0),
       triangles:((near.count+active.count)*CORNERS+far.count*farIndices.length)/3, bakeMs:Math.round(total),maxSliceMs:+longest.toFixed(2)};
   }
-  return { get ready(){return ready;}, get failed(){return failed;}, begin, add, hand, end, debug, dispose };
+  return { get ready(){return ready;}, get failed(){return failed;}, begin, add, put, hand, end, debug, dispose };
 }

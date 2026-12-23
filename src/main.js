@@ -1,4 +1,5 @@
 import { installImpacts, beginImpactFrame } from './walls/street-impact.js';
+import { rayMeets } from './core/ray-grid.js';
 import { clearsOnFoot } from './walls/clearance.js';
 import { footTakeoff, FOOT_GRAVITY, NORMAL_JUMP } from './player/foot-jump.js';
 import { vehicleTypeForStreetModel } from './online/street-codes.js';
@@ -98,6 +99,7 @@ import { createMapPin } from './guide/map-pin.js';   // the player's own pin and
 import { zone } from './ui/hud.js'; // the HUD's zones: one place for each kind of message (src/ui/hud.js)
 import { watchWorldRecovery } from './render/world-recovery.js';
 import { createEnvPrograms } from './render/env-programs.js';
+import { UNSEEN } from './render/lodfade.js';
 import { createProgramGate } from './render/programs-ready.js';   // nothing is drawn behind the loading screen while a shader it needs is still being linked
 import { watchGlContext } from './render/glcontext.js';
 import { field } from './services/field.js';
@@ -107,6 +109,7 @@ import { townAt } from './city/districts.js';   // (?rec names the district a st
 import { areaAt } from './city/danger.js';
 import { createLeanEngine, cutoutsLast } from './render/engine-lean.js'; // street-canyon culling, cached shadow map (docs/PERF-ENGINE.md); ?engine=off for comparing
 import { setTreeFocus } from './props/tree-detail.js';   // trees right at the lens or between the camera and the lapa fade (the owner, 8 Dec 2026)
+import { trimLists } from './core/flat-grid.js';
 
 // Neighbourhoods for the start picker's second tab: OSM place=suburb/neighbourhood/quarter nodes inside the comune
 // (plus Noce and Zisa from Nominatim, which have no place node).
@@ -385,6 +388,8 @@ class Grid {
     for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++)
       for (let iz = Math.floor(z0 / c); iz <= Math.floor(z1 / c); iz++) { const a = this.m.get(this.key(ix, iz)); if (a) for (const s of a) fn(s); }
   }
+  // is there a segment in the way of this line? (src/core/ray-grid.js)
+  meets(x, z, hx, hz, len) { return !!this.ext?.meets(x, z, hx, hz, len) || rayMeets(this.m, this.cell, x, z, hx, hz, len); }
   // query that stops at the first segment fn says yes to: is there one in the box?
   some(x0, z0, x1, z1, fn) {
     if (this.ext && this.ext.some(x0, z0, x1, z1, fn)) return true;
@@ -409,6 +414,7 @@ for (const r of D.roads) {
 }
 
 for (const [n, x0, z0, x1, z1, w] of PLACE_STREETS) streets.addSeg([x0, z0, x1, z1, n, w], x0, z0, x1, z1);   // squares OSM leaves unnamed (src/roads/place-streets.js)
+trimLists(streets.m);
 // ---------- world streaming (src/city/world.js) ----------
 // Streams the whole-city tiles around the camera: terrain, streets, buildings, per-tile walls/road names/road vertices.
 world = createWorld({ scene, camera, renderer, ctx, walls2d, streets, roadVerts, DRIVABLE, context: contextGroup });
@@ -761,7 +767,10 @@ function updateStealPrompt() {
     stealCheckAt = now + 120;
     const previous = stealTarget;
     stealTarget = closestStealableVehicle(stealTarget);
-    if (previous?.vehicle !== stealTarget?.vehicle || previous?.kind !== stealTarget?.kind) stealPromptInfo = describeStealTarget(stealTarget);
+    if (previous?.vehicle !== stealTarget?.vehicle || previous?.kind !== stealTarget?.kind) {
+      stealPromptInfo = describeStealTarget(stealTarget);
+      if (stealTarget?.kind === 'traffic') traffic.streetLook(stealTarget.vehicle.ty.model);   // its model as the theft wants it, made now and not in the frame of the theft
+    }
     if (footPerf) { footPerf.interactionMs += performance.now() - now; footPerf.interactionRefreshes++; }
   }
   vehiclePrompt.show(stealPromptInfo);
@@ -1488,6 +1497,7 @@ let titleT0 = -1;
 // textures and buffers and links programs, so it is not stopped; a longer gap made the load slower), the rest of each frame goes to the streamer, and the props builders, which take their turn in a draw, get it in every frame (drawing
 // every frame instead built them no sooner). ?loaddraw=0 draws every frame, as before.
 const LOAD_DRAW_MS = params.has('loaddraw') ? +params.get('loaddraw') : 250; let loadingUp = true, loadDrawn = -1e9;
+UNSEEN.on = true;
 if (world) world.hurry = 2;   // 2: the long build budget of the first loading screen (src/city/world.js cfg.loadMs)
 (function waitForCity(t0 = performance.now(), calm = 0) {
   calm = !world || world.visiblePending() === 0 ? calm + 1 : 0;
@@ -1507,7 +1517,7 @@ if (world) world.hurry = 2;   // 2: the long build budget of the first loading s
     vehicle.warmCabin(renderer);
   }
   const el = document.getElementById('loading');
-  loadingUp = false; dropEarly();
+  loadingUp = UNSEEN.on = false; dropEarly();
   titleT0 = performance.now();
   if (window.pdLoading) pdLoading.leave(() => { titleT0 = performance.now(); });   // the screen fades out, then the squares flip away (src/loading-tips.js); the screen stays in the page, hidden, for the long transitions
   else { el.classList.add('out'); setTimeout(() => el.classList.add('gone'), 500); }

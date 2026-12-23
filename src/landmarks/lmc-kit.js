@@ -234,6 +234,7 @@ function mesh(name, k, geos, cell = '') {
   }
   m.castShadow = !DEFS[k].opts.noShadow; m.receiveShadow = true; m.name = name + ':' + k + cell;
   if (ready && slim && !geos[0].build) for (const a of [ready.attributes.uv, ready.attributes.color]) a.onUpload(function () { this.array = null; m.userData.slim = true; });
+  m.userData.lmMerged = !ready;   // (a geometry of its own whose uv and colours nothing reads or changes: src/city/world.js slimLandmarks. What breaks, the beach cabins, moves its positions and normals only: src/walls/beach-debris.js)
   if (!ready) { if (LATER) JOBS.push(weldSteps(merged)); else weld(merged); }
   // Visibility sorting changes triangle order. Keep the original ranges for impacts.
   if (dynamic) afterWeld(() => { merged.partIndex = merged.index.array.slice(); });

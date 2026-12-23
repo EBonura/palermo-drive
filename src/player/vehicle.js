@@ -754,9 +754,10 @@ export function createVehicle(env) {
   };
   function prepareCabin(renderer) {
     ensureCabin(true, true, true, true);
-    renderer.compile(cockpit, cabinEye());
+    renderer.compile(cockpit, cabinEye(), scene);   // with the street's fog and light: it is drawn as part of the street
   }
   // Prepare just the driver overlays under the loading cover.
+  const cabinScene = new THREE.Scene();   // the cabins alone, in the street's fog, or they would link programs that are never used again
   function warmCabin(renderer) {
     ensureCabin(true, true, true, true);
     // Exercise the actual rear framebuffer once while covered. On Metal
@@ -771,9 +772,11 @@ export function createVehicle(env) {
     const eye = cabinEye();
     try {
       for (const o of parts) o.visible = true;
+      cabinScene.children = [cockpit];   // lent, not moved: its parent stays the street
       renderer.setScissor(0, 0, 1, 1);
       renderer.setScissorTest(true);
-      renderer.render(cockpit, eye);
+      cabinScene.fog = scene.fog; cabinScene.environment = scene.environment;
+      renderer.render(cabinScene, eye);
     } finally {
       renderer.setScissor(scissor);
       renderer.setScissorTest(test);

@@ -1,6 +1,6 @@
 // Memory of the built game: where it goes and whether it comes back (docs/PERF.md, "Memory").
 //
-//   tools/release/withbrowser.sh node tools/perf/memory.mjs [--root dist] [--phone] [--starts 6] [--snap drive|load|starts|none] [--json out.json] [--q a=1&b=2] [--lose] [--shots dir] [--no-drive] [--alloc] [--at x,z]
+//   tools/release/withbrowser.sh node tools/perf/memory.mjs [--root dist] [--phone] [--starts 6] [--snap drive|load|starts|none] [--json out.json] [--q a=1&b=2] [--lose] [--shots dir] [--no-drive] [--alloc] [--at x,z] [--laps 2] [--infra] [--textures 60]
 //
 // Serves --root (a build, cd tools/build && node build.mjs; --minify=false keeps the class names readable in the heap snapshot) and opens one headless Chrome from
 // PD_CHROME, which withbrowser.sh sets (chrome-headless-shell; silent: --mute-audio, --use-angle=metal --enable-gpu). Desktop is 1280x720 at pixel ratio 2 (2048 shadows: the default tier); --phone is 844x390 at 3 with touch.
@@ -33,13 +33,14 @@ const puppeteer = createRequire(path.join(REPO, 'tools/build/package.json'))('pu
 const { startServer } = await import(path.join(REPO, 'tools/build/serve.mjs'));
 const arg = (k, d) => { const A = process.argv, i = A.findIndex(x => x === '--' + k || x.startsWith('--' + k + '=')); if (i < 0) return d; if (A[i].includes('=')) return A[i].split('=').slice(1).join('='); return A[i + 1] && !A[i + 1].startsWith('--') ? A[i + 1] : true; };
 const ROOT = path.resolve(arg('root', path.join(REPO, 'dist'))), PHONE = !!arg('phone', false), STARTS = +arg('starts', 6), SNAP = String(arg('snap', 'drive')), Q = arg('q', ''), JSON_OUT = arg('json', '');
+const TEXN = +arg('textures', 12), LAPS = +arg('laps', 0), INFRA = !!arg('infra', false);
 const CHROME = process.env.PD_CHROME; if (!CHROME) { console.error('PD_CHROME is not set: run through tools/release/withbrowser.sh'); process.exit(2); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const MB = b => +(b / 1048576).toFixed(1);
 
 // ---------- in the page, before it runs: GL, canvas and audio allocation tallies ----------
 function install() {
-  const M = window.__mem = { buf: new Map(), tex: new Map(), rb: new Map(), bt: new Map(), bb: new Map(), brb: null, canv: [], canvSeen: new WeakSet(), audio: [], bitmaps: [] };
+  const M = window.__mem = { buf: new Map(), tex: new Map(), rb: new Map(), bt: new Map(), bb: new Map(), brb: null, at: new Map(), canv: [], canvSeen: new WeakSet(), audio: [], bitmaps: [] };
   const IF = { 32856: 4, 35907: 4, 32855: 2, 36194: 2, 32854: 2, 33321: 1, 33323: 2, 34842: 8, 34836: 16, 33326: 4, 33328: 8, 33325: 2, 33327: 4, 33189: 2, 33190: 4, 35056: 4, 36012: 4, 36013: 8, 6408: 4, 6407: 3, 6403: 1, 6406: 1, 6409: 1, 6410: 2, 33322: 2, 33324: 4, 36168: 1, 33191: 4, 35898: 4, 35901: 4, 36975: 4 };
   const P = window.WebGL2RenderingContext && WebGL2RenderingContext.prototype;
   if (P) {
@@ -50,8 +51,9 @@ function install() {
     const face = t => t >= 34069 && t <= 34074;   // cube faces bind as TEXTURE_CUBE_MAP
     const texOf = t => M.bt.get(face(t) ? 34067 : t);
     const lv = (w, h, d, l, b, arr) => { let s = 0; for (let i = 0; i < l; i++) { s += w * h * d * b; w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); if (!arr) d = Math.max(1, d >> 1); } return s; };
-    wrap('texStorage2D', a => { const t = texOf(a[0]); if (t) M.tex.set(t, { bytes: lv(a[3], a[4], 1, a[1], IF[a[2]] || 4) * (a[0] === 34067 ? 6 : 1), w: a[3], h: a[4], d: 1 }); });
-    wrap('texStorage3D', a => { const t = texOf(a[0]); if (t) M.tex.set(t, { bytes: lv(a[3], a[4], a[5], a[1], IF[a[2]] || 4, a[0] === 35866), w: a[3], h: a[4], d: a[5] }); });
+    const from = h => { if (h && !M.at.has(h)) M.at.set(h, (new Error().stack || '').split('\n').slice(4, 22).map(l => l.trim().replace(/^at /, '').replace(/[ @(].*$/, '')).filter(n => n && !/^(uploadTexture|setTexture|safeSet|setValue|texStorage|allocate|WebGL|Object\.|state|upload|renderObject|renderScene|setProgram|renderBuffer)/.test(n)).slice(0, 4).join(' < ')); };
+    wrap('texStorage2D', a => { from(texOf(a[0])); const t = texOf(a[0]); if (t) M.tex.set(t, { bytes: lv(a[3], a[4], 1, a[1], IF[a[2]] || 4) * (a[0] === 34067 ? 6 : 1), w: a[3], h: a[4], d: 1 }); });
+    wrap('texStorage3D', a => { from(texOf(a[0])); const t = texOf(a[0]); if (t) M.tex.set(t, { bytes: lv(a[3], a[4], a[5], a[1], IF[a[2]] || 4, a[0] === 35866), w: a[3], h: a[4], d: a[5] }); });
     wrap('texImage2D', a => {
       if (a[1] !== 0) return; const t = texOf(a[0]); if (!t) return;
       const c = a.length >= 8, src = a[5], w = c ? a[3] : (src.videoWidth || src.naturalWidth || src.width || 0), h = c ? a[4] : (src.videoHeight || src.naturalHeight || src.height || 0);
@@ -59,7 +61,7 @@ function install() {
     });
     wrap('texImage3D', a => { if (a[1] !== 0) return; const t = texOf(a[0]); if (t) M.tex.set(t, { bytes: a[3] * a[4] * a[5] * (IF[a[2]] || 4), w: a[3], h: a[4], d: a[5] }); });
     wrap('generateMipmap', a => { const e = M.tex.get(texOf(a[0])); if (e && !e.mip && e.faces) { e.mip = true; e.bytes *= 4 / 3; } });
-    wrap('deleteTexture', a => M.tex.delete(a[0]));
+    wrap('deleteTexture', a => { M.tex.delete(a[0]); M.at.delete(a[0]); });
     wrap('renderbufferStorage', a => { if (M.brb) M.rb.set(M.brb, a[2] * a[3] * (IF[a[1]] || 4)); });
     wrap('renderbufferStorageMultisample', a => { if (M.brb) M.rb.set(M.brb, a[3] * a[4] * (IF[a[2]] || 4) * Math.max(1, a[1])); });
     wrap('deleteRenderbuffer', a => M.rb.delete(a[0]));
@@ -104,6 +106,11 @@ function tally() {
     if (b) { let p = o, k = null; while (p && !(k = part.get(p))) p = p.parent; k = k ? 'world ' + k : (o.name || o.type).replace(/[_\d.:-]+.*$/, '') || o.type; if (k === 'Mesh' && o.parent) k += ' in ' + (o.parent.name || o.parent.type).replace(/[_\d.:-]+.*$/, ''); byName.set(k, (byName.get(k) || 0) + b); }
   });
   out.geometry = { attributes: geo, index: idx, instances: inst, total: geo + idx + inst, geometries: nGeo, releasedAttributes: released, byOwner: [...byName].sort((a, b) => b[1] - a[1]).slice(0, 16).map(([k, v]) => `${k} ${(v / 1048576).toFixed(1)}`) };
+  // every GPU texture with who uses it: the meshes in the scene whose material points at it, or nobody there
+  const texUse = new Map(), P = g.renderer.properties, gl = t => { const q = P.get(t); return q && q.__webglTexture; };
+  const note = (t, k, vis) => { if (!t || !t.isTexture) return; const h = gl(t); if (!h) return; const e = texUse.get(h) || { k: new Set(), n: t.name, vis: false }; e.k.add(k); e.vis ||= vis; texUse.set(h, e); };
+  g.scene.traverse(o => { for (const m of o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []) { const k = (o.name || o.parent?.name || o.type).replace(/[-_\d.]+.*$/, '') + '/' + (m.name || m.type); for (const n in m) note(m[n], k + '.' + n, o.visible); for (const [n, u] of Object.entries(m.uniforms || {})) for (const v of [u?.value].flat()) note(v, k + ':' + n, o.visible); } });
+  out.texOwners = [...M.tex].map(([h, e]) => { const q = texUse.get(h); return [e.bytes, `${e.w}x${e.h}${e.d > 1 ? 'x' + e.d : ''}`, q ? (q.n ? q.n + ' ' : '') + [...q.k].slice(0, 3).join(' | ') + (q.k.size > 3 ? ` +${q.k.size - 3}` : '') + (q.vis ? '' : ' (hidden)') : 'not in the scene', M.at.get(h) || '']; }).sort((a, b) => b[0] - a[0]);
   const w = g.world, s = w.stats();
   out.world = { tiles: s.tiles, full: s.lod2, low: s.lod1, far: s.lod0, cache: s.cache, withData: [...w.tiles.values()].filter(t => t.data).length, walls: s.walls, roadVerts: s.roadVerts, fetched: s.fetched, workMax: +s.workMax.toFixed(1), hitches: s.hitches, slow: (s.slow || []).slice(-6) };
   out.render = { calls: g.renderer.info.render.calls, triangles: g.renderer.info.render.triangles };
@@ -175,8 +182,23 @@ async function measure(label) {
   const r = { label, peak: pk, heapPreGC: pre, heap: hu.usedSize, heapTotal: hu.totalSize, arrayBuffers: hu.backingStorageSize || 0, embedder: hu.embedderHeapUsedSize || 0, process: pr, ...t };
   const row = `${label.padEnd(12)} peak ${MB(pk)} | heap pre-GC ${MB(pre)} | heap ${MB(hu.usedSize)} + ArrayBuffers ${MB(r.arrayBuffers)} MB | canvas2d ${MB(t.canvas.canvas2d)} (${t.canvas.n2d}) | geometry JS ${MB(t.geometry.total)} | GPU ${MB(t.gpu.total)} (buf ${MB(t.gpu.buffers)}, tex ${MB(t.gpu.textures)}, rb ${MB(t.gpu.renderbuffers)}, fb ${MB(t.gpu.drawingBuffer)}) | audio ${MB(t.audio.bytes)} | renderer ${MB(pr.renderer || 0)} GPU proc ${MB(pr.GPU || 0)} MB | tiles ${t.world.full}/${t.world.low}/${t.world.far} data ${t.world.withData} lru ${t.world.cache}`;
   console.log(row);
-  console.log(`             geometry by owner (MB): ${t.geometry.byOwner.join(', ')}\n             big canvases:\n               ${t.canvas.big.join('\n               ')}\n             big textures (MB): ${t.gpu.bigTextures.join(', ')}`);
+  console.log(`             geometry by owner (MB): ${t.geometry.byOwner.join(', ')}\n             big canvases:\n               ${t.canvas.big.join('\n               ')}\n             big textures (MB):\n               ${t.texOwners.slice(0, TEXN).map(q => `${MB(q[0])} ${q[1]} ${q[2]} [${q[3]}]`).join('\n               ')}`);
+  if (INFRA) { r.infra = await infra(); for (const [k, v] of Object.entries(r.infra)) console.log(`             ${k}: ${v.slice(0, 22).map(([n, b]) => n + ' ' + MB(b)).join(', ')}`); }
   return r;
+}
+// --infra: Chrome's own account of each process (memory-infra), what the tallies above can't see: the engine's code and metadata, malloc, image and font caches, the GPU process's side
+async function infra() {
+  const c = await browser.target().createCDPSession(), ev = []; c.on('Tracing.dataCollected', e => ev.push(...e.value));
+  await c.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['disabled-by-default-memory-infra'], excludedCategories: ['*'], memoryDumpConfig: { triggers: [] } } });
+  await c.send('Tracing.requestMemoryDump', { deterministic: false, levelOfDetail: 'detailed' });
+  const end = new Promise(res => c.once('Tracing.tracingComplete', res)); await c.send('Tracing.end'); await end; await c.detach();
+  const names = {}; for (const e of ev) if (e.name === 'process_name') names[e.pid] = e.args.name;
+  const out = {};
+  for (const e of ev) { const A = e.args?.dumps?.allocators; if (!A) continue; const L = {};
+    for (const [k, d] of Object.entries(A)) { const v = parseInt(d.attrs?.effective_size?.value ?? d.attrs?.size?.value ?? '0', 16), q = k.split('/'); if (!v) continue; const keep = /^(v8|partition_alloc|gpu|malloc|blink_gc|cc|skia|discardable|canvas|font_caches|web_cache|shared_memory|media|leveldb)/.test(k); if (keep && q.length <= 3) L[k.replace(/0x[0-9a-f]+/g, '*')] = (L[k.replace(/0x[0-9a-f]+/g, '*')] || 0) + v; }
+    const key = (names[e.pid] || 'process') + ' ' + e.pid, tot = e.args.dumps.process_totals; if (tot) L['private footprint'] = parseInt(tot.private_footprint_bytes || '0', 16);
+    out[key] = Object.entries({ ...Object.fromEntries(out[key] || []), ...L }).sort((a, b) => b[1] - a[1]); }
+  return out;
 }
 async function snapshot(label) {
   const counts = await page.evaluate(probe);
@@ -218,6 +240,12 @@ function report(A, counts) {
   console.log('  everything else by node type:', [...byType].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${MB(v)}`).join(', '));
   console.log('  everything else by constructor (self MB):');
   for (const [k, v] of [...byName].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`    ${String(MB(v)).padStart(7)}  ${k}`);
+  // typed arrays of no category: the shortest way to each from the roots, added up by path (an array two things hold has no dominator worth reading)
+  { const up = new Int32Array(N).fill(-1), via = new Array(N), q = [0]; up[0] = 0;
+    for (let i = 0; i < q.length; i++) { const v = q[i]; A.edgesOf(v, (t, n, w) => { if (t === 'weak' || up[w] >= 0) return; up[w] = v; via[w] = n; q.push(w); }); }
+    const sum = new Map();
+    for (let v = 0; v < N; v++) { if (cat[v] !== -1 || up[v] < 0 || A.name(v) !== 'system / JSArrayBufferData') continue; const L = []; for (let w = v; w && L.length < 14; w = up[w]) L.push(`${typeof via[w] === 'number' ? '[]' : String(via[w]).slice(0, 28)}:${String(A.name(w)).slice(0, 26).replace(/@?\d{4,}/g, '#')}`); const k = L.slice(2).reverse().join(' > '), e = sum.get(k) || [0, 0]; e[0] += A.self(v); e[1]++; sum.set(k, e); }
+    console.log('  typed arrays outside the categories, by path:'); for (const [k, [b, n]] of [...sum].sort((a, b) => b[1][0] - a[1][0]).slice(0, 45)) console.log(`    ${String(MB(b)).padStart(7)}  ${n} x  ${k}`); }
   // the biggest subtrees of the rest, with their dominator path
   const label = v => { let e = ''; const d = A.idom[v]; if (d >= 0) A.edgesOf(d, (t, n, w) => { if (!e && w === v) e = typeof n === 'number' ? `[${n}]` : String(n).slice(0, 40); }); return `${e ? e + ': ' : ''}${A.type(v) === 'object' || A.type(v) === 'closure' ? A.name(v).slice(0, 50) : A.type(v) + ' ' + A.name(v).slice(0, 30)}`; };
   const rest = new Float64Array(N);   // retained size counting only nodes of no category
@@ -236,8 +264,8 @@ function report(A, counts) {
 }
 
 // Runs in the page: the car placed along the waypoints at v m/s, frame gaps recorded
-async function drive(v) {
-  const g = window.game, W = [[38.115684, 13.36146], [38.1199, 13.3573], [38.1247846, 13.3559943], [38.1315626, 13.3522947], [38.1387821, 13.3465045], [38.146826, 13.3433865]].map(p => g.proj(p[0], p[1]));
+async function drive(v, back) {
+  const g = window.game, W = [[38.115684, 13.36146], [38.1199, 13.3573], [38.1247846, 13.3559943], [38.1315626, 13.3522947], [38.1387821, 13.3465045], [38.146826, 13.3433865]].map(p => g.proj(p[0], p[1])); if (back) W.reverse();
   const gaps = []; let seg = 0, u = 0, last = performance.now(), dist = 0;
   g.world.resetStats(); if (g.world.stats().slow) g.world.stats().slow.length = 0;
   await new Promise(res => { const f = () => {
@@ -291,7 +319,7 @@ if (ALLOC) {
 }
 const R = { phases: [] };
 R.phases.push(await measure('load'));
-if (SNAP === 'load') R.snapLoad = await snapshot('load');
+if (SNAP.split(',').includes('load')) R.snapLoad = await snapshot('load');
 if (arg('lose', false)) {
   const SHOTS = String(arg('shots', '') || ''), shot = async n => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, n + '.png') }); } };
   await shot('before-lost');
@@ -311,7 +339,12 @@ if (!arg('no-drive', false)) {
   console.log('drive', JSON.stringify(R.drive));
   await sleep(5000);
   R.phases.push(await measure('drive'));
-  if (SNAP === 'drive') R.snapDrive = await snapshot('drive');
+  if (SNAP.split(',').includes('drive')) R.snapDrive = await snapshot('drive');
+  for (let n = 1; n <= LAPS; n++) {   // --laps N: back to the start and out again N times, measured at the same two ends: does it grow?
+    await page.evaluate(drive, 16, true); await sleep(5000); R.phases.push(await measure('back ' + n));
+    if (n === LAPS && SNAP.split(',').includes('laps')) R.snapLaps = await snapshot('laps');
+    if (n < LAPS) { await page.evaluate(drive, 16); await sleep(5000); R.phases.push(await measure('out ' + (n + 1))); }
+  }
 }
 // starts: spots of the picker's list (src/main.js SPOTS order), far apart, then Quattro Canti (index 0) again
 const order = [18, 12, 15, 37, 20, 6, 41, 23, 9, 30, 16, 2, 26, 34, 14, 19, 7, 21, 11, 29];

@@ -22,14 +22,18 @@ try {
   await page.waitForFunction(()=>__peds.N.n>20);
   await new Promise(r=>setTimeout(r,1300));
  await page.evaluate(()=>game.setOnFoot(true))
+ // Out of the way of a vehicle a walker may well step towards the player: no traffic here (traffic-walkers.mjs tests that).
+ await page.evaluate(()=>{game.traffic.update=()=>{};game.traffic.vehicles.length=0;})
  await page.waitForFunction(()=>game.car.onFoot&&game.driver3d().action==='Idle')
-  const actor=await (await page.waitForFunction(()=>{
+  const actor=await (await page.waitForFunction(async()=>{
+    if(window.trying)return false;
+    const taken=window.taken||=new Set();
     const p=__peds,c=game.car;
     const time=p.streetTime();
     let best=Infinity, chosen;
     for(let i=0;i<p.N.n;i++){
       const path=p.streetPaths[i];
-      if(!path || !p.streetIds[i] || path.seat || p.RX[i] || p.LEAVE[i]>=0 || p.ST[i]!==0 || p.ACT[i] ||
+      if(!path || !p.streetIds[i] || taken.has(p.streetIds[i]) || path.seat || p.RX[i] || p.LEAVE[i]>=0 || p.ST[i]!==0 || p.ACT[i] ||
           path.exitAt!==undefined || !path.speed || path.returnTo || path.escape || Math.abs(path.sideStep||0)>.01)continue;
       const clock=(time+path.phase)%path.period, direction=clock<path.travel?1:-1;
       if(clock>2*path.travel || (path.travel*(direction>0?1:2)-clock)*path.speed<6.1)continue;
@@ -53,16 +57,25 @@ try {
     if(!chosen)return false;
     const {key,x,z,dx,dz}=chosen, h=Math.atan2(dx,dz), y=game.groundY(x,z);
     Object.assign(c,{x,z,th:h,footViewHeading:h,footY:y,vx:0,vz:0});
+    // The tables of a terrace push the player aside at once, with the walker still 4 m away: no place to stand, so another walker.
+    window.trying=true;
+    for(let n=0;n<4;n++)await new Promise(requestAnimationFrame);
+    window.trying=false;
+    if(Math.hypot(c.x-x,c.z-z)>.02){taken.add(key);return false;}
     game.filmCam=cam=>{
       cam.position.set(x-dx*5.4+dz*2.4,y+3.3,z-dz*5.4-dx*2.4);
       cam.lookAt(x-dx*.45,y+.72,z-dz*.45);
     };
+    // Whoever the player has in front of them is greeted, and people coming towards the player may stop for a glance (noticeWalker in src/streetlife/pedestrians.js): they stand still
+    // while their timetable runs on, which is another scene. So the player keeps their back to this walker, and the dice for a glance, at most 0.15 a try, never fall that low.
+    const dice=Math.random; Math.random=()=>.5+dice()/2;
     const series=window.encounter=[];
     const sample=()=>{
       const i=p.streetIds.indexOf(key);
       if(i<0||i>=p.N.n){series.push({lost:true});return;}
       const ox=p.X[i]-x, oz=p.Z[i]-z;
       const a=ox*dx+oz*dz;
+      c.th=Math.atan2(c.x-p.X[i],c.z-p.Z[i]);
       series.push({along:a,lateral:ox*dz-oz*dx,d:Math.hypot(p.X[i]-c.x,p.Z[i]-c.z),variant:p.VAR[i],
         player:Math.hypot(c.x-x,c.z-z),shift:p.streetPaths[i]?.sideStep||0,reaction:p.RX[i],at:performance.now()});
       if(a<2 && series.length<900)requestAnimationFrame(sample);

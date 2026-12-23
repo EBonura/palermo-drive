@@ -1,4 +1,5 @@
 import { detach as detachBreakable } from '../walls/breakables.js';
+import { rayMeets } from '../core/ray-grid.js';
 import { landmarkHeights } from '../walls/landmark-heights.js';
 import { setCrest, setRailCrest, setLandmarkCrest } from '../walls/clearance.js';
 import { lowRoofs } from '../buildings/low-roofs.js';
@@ -38,14 +39,14 @@ import { surfaceSupport } from '../workers/probe.js';
 import { surfaceBits, paintLookups } from './surface-task.js';
 import * as workPool from '../workers/work-pool.js';
 import { take } from './early.js';
-import { prepareBuildingFade, beginFade, endFade, fadeStep, settleFade } from '../render/lodfade.js';
+import { UNSEEN, prepareBuildingFade, beginFade, endFade, fadeStep, settleFade } from '../render/lodfade.js';
 import { PALETTE, fitGroundMesh } from './terrain-task.js';
 import { decodeYards, yardAt, yardWeight, gardenShare } from './yard-ground.js';
 import { slice, sliceOver } from '../core/slice.js';
 import { extrudeWalls } from '../buildings/low-walls.js';
 import { industrialHall } from '../buildings/industrial-lod.js';
 import { DOCK_ID, dockFaces } from './dock-lod.js';
-import { planTile, buildBuildingsIter, warmBuildings, rasterRoof, smoothOutline, bakedRoof } from '../buildings/buildings.js';
+import { planTile, buildBuildingsIter, detailCells, warmBuildings, rasterRoof, smoothOutline, bakedRoof } from '../buildings/buildings.js';
 import { ROOF_PAIRS } from './reconstructed-heights.js';
 import { applyDistrictHeights, zoneAt } from './districts.js';
 import { roofTiledAt, COPPI_HEX } from './roof-want.js';   // the roof decision of the full-detail buildings, so the low ring shows the same roof
@@ -76,6 +77,7 @@ import { buildCanopies } from '../buildings/canopies.js';
 import { approachLandmarks, buildLater, finishNext, prepareLandmarkView } from '../landmarks/lmc-kit.js';   // the landmark models' painting and welding, done a piece at a time
 import { createLmLod } from '../landmarks/lmc-lod.js';   // the small parts of the landmark models, drawn only near (the same distance as the buildings' detail)
 import { CENTRO_LANDMARKS } from '../landmarks/landmarks.js';   // the centro landmark models: built here, when the tiles under them have loaded
+import { trimLists } from '../core/flat-grid.js';
 
 const T = 500;
 const nk = (i, j) => (i + 200) * 1000 + (j + 200);
@@ -132,6 +134,7 @@ class SegGrid {
         const k = ix * 100003 + iz; let a = this.m.get(k); if (!a) this.m.set(k, a = []); a.push(seg); keys.add(k);
       }
   }
+  trim(tile) { const keys = this.byTile.get(tile); if (keys) trimLists(this.m, keys); }   // the tile's segments are all in
   removeTile(tile) {
     const keys = this.byTile.get(tile); if (!keys) return;
     for (const k of keys) {
@@ -146,6 +149,7 @@ class SegGrid {
     for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++)
       for (let iz = Math.floor(z0 / c); iz <= Math.floor(z1 / c); iz++) { const a = this.m.get(ix * 100003 + iz); if (a) for (const s of a) fn(s); }
   }
+  meets(x, z, hx, hz, len) { return rayMeets(this.m, this.cell, x, z, hx, hz, len); }   // is there a segment in the way of this line? (src/core/ray-grid.js)
   some(x0, z0, x1, z1, fn) {   // query that stops at the first segment fn says yes to
     const c = this.cell;
     for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++)
@@ -512,6 +516,14 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       for (const a of all) { if (a.isInterleavedBufferAttribute) return; a.onUpload(up); }
     });
   }
+  // The walk on foot and the camera read a landmark's positions, normals and index; its texture coordinates and tints are only for the graphics chip, so their copy goes once they are uploaded.
+  function slimLandmarks(o) {
+    if (Q.has('keepgeo')) return;
+    o.traverse(m => {
+      if (!m.isMesh || !m.userData.lmMerged) return;
+      for (const k of ['uv', 'color']) m.geometry.attributes[k]?.onUpload(function () { this.array = null; m.userData.slim = true; });   // (slim: the tile is built again after a lost context, contextRestored below)
+    });
+  }
   function freeStep() {
     for (let i = onGPU.length - 1; i >= 0; i--) {
       const m = onGPU[i], u = m.userData;
@@ -564,7 +576,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         const building = (name === 'bldLow' || name === 'bldFull') && !Q.has('nofade');
         for (const node of nodes) {
           hooks.prepOne(node);
-          if (building) prepareBuildingFade(node, hooks.prepOne);
+          if (building || ((name === 'fences' || name === 'bldDet') && !Q.has('nofade'))) prepareBuildingFade(node, hooks.prepOne);
           if (sliceOver()) yield;
         }
         sliced = true;
@@ -582,7 +594,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     if (obj && name === 'fences' && !tele && !world.hurry && hooks.occ?.stageFence)
       yield* hooks.occ.stageFence(t, obj);
-    setPart(t, name, obj, tris, sliced);
+    if (name === 'bldDet' && t.parts.bldDet) joinDetail(t, obj);   // (more cells of the detail that is there)
+    else setPart(t, name, obj, tris, sliced);
   }
   function setPart(t, name, obj, tris, done) {
     const old = t.parts[name];
@@ -1171,6 +1184,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       }
       if (sliceOver()) yield;
     }
+    wallGrid.trim(t.k); nameGrid.trim(t.k);
     t.phys = true;
   }
   function unregisterPhysics(t) {
@@ -1730,6 +1744,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     onTileFull(t.k);   // (the tunnels' walls and portals at once: this terrain is cut away under them)
     yield;
     const lmSkip = cityIn(t).flatMap(l => l.skipIds || []);
+    t.detCells = null;
     t.buildingJob = planTile(t.data, lmSkip.length ? new Set([...ctx.skip, ...lmSkip]) : ctx.skip);
     const g = new THREE.Group(); t.stage = 'streetsHi';
     yield* streetsIter(t.data.streets, g, { gardens: gardenTile(t.i, t.j, T), renderer, layers: ['raised', 'median', 'verge', 'green'], curbs: true, offset: true, drape: 9, fine: t.benched, ground: groundFor(t), chunk: 0, density: densOf(t), fast: fastIndex(t.data.roads), tint: l => l === 'green' ? tintFn(t, 't') : streetTint(t,l) });
@@ -1798,6 +1813,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     }
     t.stage = 'bldFull:finish'; while (finishNext()) if (sliceOver()) yield;   // welds and nearby textures, one at a time (src/landmarks/lmc-kit.js)
     if (t.want < 2) { disposeObj(bg); return; }
+    slimLandmarks(bg);
     t.stage = 'bldFull:place'; yield* place(t, 'bldFull', bg);
     // the low buildings stay under the full ones while these dither in over FADE_S seconds (the two are exact complements, src/render/lodfade.js), and go when it is done: no pop at the swap
     if (t.parts.bldLow && !Q.has('nofade')) { const a = { value: 0.001 }; startFade(t, { a, low: t.parts.bldLow, hf: beginFade(bg, 1, a), hl: beginFade(t.parts.bldLow, 2, a) }); }
@@ -1813,17 +1829,50 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   // so a tile 150 m away does not draw the balconies of its far corner. ?nomid builds all in the one pass as before.
   const NOMID = Q.has('nomid');
   let detD = CFG.rDet;
-  const detDue = t => !NOMID && t.lod === 2 && t.want === 2 && t.wantDet && !t.parts.bldDet && !t.detFail && !t.dead;
+  // Only the cells (125 m) within detD and a bit of the car are built: the detail of a whole tile was some 40 to 60 MB of balconies in memory for four tiles, most of them never within reach. The bit (DET_AHEAD) is
+  // what a cell needs to be ready before the camera is within detD of it; a cell goes DET_KEEP past detD.
+  const DET_AHEAD = +Q.get('detahead') || 170, DET_KEEP = DET_AHEAD + 60;
+  const cellDist = (b, x, z) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3]));
+  function cellsDue(t) {   // the cells to build now, null when there are none
+    const have = t.parts.bldDet?.userData.cells, r = detD + DET_AHEAD, ax = focus.x + vel.x * 1.5, az = focus.z + vel.z * 1.5; let out = null;
+    for (const [k, b] of t.detCells) if (!have?.has(k) && (cellDist(b, focus.x, focus.z) < r || cellDist(b, ax, az) < r)) (out ||= new Set()).add(k);
+    return out;
+  }
+  const detDue = t => !NOMID && t.lod === 2 && t.want === 2 && t.wantDet && !t.detFail && !t.dead && (!t.parts.bldDet || (!t.fade && !!t.detCells && cellsDue(t) !== null));
   function* buildDetail(t) {
     t.stage = 'bldDet';
     const lms = cityIn(t), dctx = lms.length ? { ...ctx, skip: new Set([...ctx.skip, ...lms.flatMap(l => l.skipIds || [])]) } : ctx;   // (the same buildings left out as the base pass left out)
-    const g = new THREE.Group();
-    yield* buildBuildingsIter(dctx, t.data, g, { detail: 'only', plan: t.buildingJob });
+    if (!t.detCells) t.detCells = yield* detailCells(dctx, t.data, t.buildingJob);
+    const g = new THREE.Group(), cells = g.userData.cells = cellsDue(t) || new Set(); g.userData.tris = 0;
+    if (cells.size) yield* buildBuildingsIter(dctx, t.data, g, { detail: 'only', plan: t.buildingJob, cells });
     if (t.want < 2 || !t.wantDet || t.dead || t.lod < 2) { disposeObj(g); return; }
     freeAfterUpload(g);
     g.traverse(m => { if (m.isMesh) m.visible = false; });   // (stepDetail dithers each chunk in once the camera is within detD of it)
     yield* place(t, 'bldDet', g);
-    if (!t.parts.bldDet) t.detFail = true;
+    if (!t.parts.bldDet) t.detFail = true; else countDetail(t);
+  }
+  // The triangle budget of updateWanted counts the detail of the whole tile, as it was when all of it was built: which tiles are full and which low must not hang on how many cells are up.
+  function countDetail(t) {
+    const o = t.parts.bldDet; let up = 0, all = 0;
+    for (const [k, b] of t.detCells || []) { all += b[4]; if (o.userData.cells.has(k)) up += b[4]; }
+    t.tris.bldDet = up ? (o.userData.tris || 0) * all / up : 0;
+  }
+  function joinDetail(t, g) {
+    const o = t.parts.bldDet;
+    for (const m of [...g.children]) o.add(m);
+    for (const k of g.userData.cells) o.userData.cells.add(k);
+    o.userData.tris += g.userData.tris || 0; t.detMs = null; contextDirty = true;
+    countDetail(t);
+  }
+  function dropCells(t, o, x, z) {   // the cells left behind
+    for (const k of o.userData.cells) {
+      const b = t.detCells?.get(k), r = detD + DET_KEEP; if (!b || cellDist(b, x, z) < r || cellDist(b, focus.x, focus.z) < r) continue;
+      const ms = o.children.filter(m => m.userData.cell === k); if (ms.some(m => m.visible)) continue;
+      for (const m of ms) { o.userData.tris -= (m.geometry.index ? m.geometry.index.count : 0) / 3; disposeObj(m); }
+      o.userData.cells.delete(k); if (ms.length) { t.detMs = null; contextDirty = true; }
+      countDetail(t);
+      return;   // (one a turn)
+    }
   }
   // The three steppers below look at a tile every frame only while one of its meshes is in the middle of a fade; a tile at rest is looked at one frame in four (its turn by its place
   // in the list): the camera barely moves in a frame, and a fade that starts three frames late is the same fade.
@@ -1834,6 +1883,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       const o = t.parts.bldDet; if (!o || t.fade) continue;   // (a tile whose buildings are dithering in or out: its detail waits for the end of it, or goes with them)
       if (!t.detLive && t.detMs && (n++ & 3)) continue;
       const on = t.wantDet && t.lod === 2;
+      if (!t.detLive && on && o.userData.cells && (stepTick & 31) === 0) dropCells(t, o, x, z);
       if (!t.detMs) { t.detMs = []; o.traverse(m => { if (m.isMesh) t.detMs.push(m); }); }
       let live = false;
       for (const m of t.detMs) {
@@ -1886,7 +1936,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
   function startFade(t, f) {
     if (t.fade) endTileFade(t.fade, false);
-    f.t = t; f.a = f.a || { value: 0.001 }; t.fade = f; fades.push(f); stat.fadeN = (stat.fadeN || 0) + 1;
+    f.t = t; f.a = f.a || { value: 0.001 }; f.unseen = UNSEEN.on; t.fade = f; fades.push(f); stat.fadeN = (stat.fadeN || 0) + 1;
     if (f.far) farCity.fadeTile(t.k, f.a.value);
   }
   // the fences and walls of a tile are only drawn within fenceD of the camera (a lower perf rung sets it nearer: world.setFenceDist), dithering out over the same 0.4 s
@@ -1894,7 +1944,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function stepFences(dt, x, z) {
     let n = stepTick;
     for (const t of tiles.values()) {
-      const o = t.parts.fences; if (!o) continue;
+      const o = t.parts.fences; if (t.fenceOf !== o) { t.fenceOf = o; t.fenceMs = null; t.fenceLive = false; }   // (as railOf below)
+      if (!o) continue;
       if (!t.fenceLive && t.fenceMs && (n++ & 3)) continue;
       if (!t.fenceMs) { t.fenceMs = []; o.traverse(m => { if (m.isMesh) t.fenceMs.push(m); }); }
       const on = rectDist(x, z, t) < fenceD + (t.fenceOn ? 40 : 0);
@@ -1909,7 +1960,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function stepRails(dt, x, z) {
     let n = stepTick;
     for (const t of tiles.values()) {
-      const o = t.parts.bldFull; if (!o || t.fade) continue;
+      // the list belongs to one build of the buildings: without this a tile left and come back to kept the old meshes (some 60 MB of arrays after a drive of 4 km and back) and did not hide the new railings far away
+      const o = t.parts.bldFull; if (t.railOf !== o) { t.railOf = o; t.railMs = null; t.railLive = false; }
+      if (!o || t.fade) continue;
       if (!t.railLive && t.railMs && (n++ & 3)) continue;
       let live = false;
       if (!t.railMs) { t.railMs = []; o.traverse(m => { if (m.isMesh && !m.isInstancedMesh && m.material && m.material.alphaTest > 0 && !m.userData.noFade) t.railMs.push(m); }); }   // (not instanced ones: their geometry's sphere is one quad at the origin, not where they stand; it hid the Barbera's crowd)
@@ -1925,7 +1978,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function stepFades(dt) {
     if (!fades.length) return;
     const k = Math.min(dt, 0.1) / FADE_S;
-    for (const f of fades.slice()) { f.a.value += k; if (f.a.value >= 1) endTileFade(f, true); else if (f.far) farCity.fadeTile(f.t.k, f.a.value); }
+    for (const f of fades.slice()) { f.a.value += k; if (f.unseen || f.a.value >= 1) endTileFade(f, true); else if (f.far) farCity.fadeTile(f.t.k, f.a.value); }
   }
   function detachFull(t) {   // the full buildings of a tile going down to low stay on screen for the fade
     const o = t.parts.bldFull, d = t.parts.bldDet;
@@ -2118,7 +2171,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
           continue;
         }
         lmPending.delete(l); lmSince.delete(l);
-        if (g && a && !a.dead && a.lod >= 1) setPart(a, 'lm:' + l.name, g, g.userData.tris || 0); else if (g) disposeObj(g);
+        if (g && a && !a.dead && a.lod >= 1) { slimLandmarks(g); setPart(a, 'lm:' + l.name, g, g.userData.tris || 0); } else if (g) disposeObj(g);
         yield;
       }
       if (!waiting) break;
@@ -2367,7 +2420,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         return { k: t.k, d: Math.round(d), lod: t.lod, low: t.tris.bldLow || 0, bytes: by, ms: +(t.bmsLow || 0).toFixed(1), far: farCity ? farCity.tris(t.k) : 0, b: t.meta ? t.meta.b : 0 };
       });
     },
-    detailPending() { let n = 0; for (const t of tiles.values()) if (detDue(t) || (t.task && t.wantDet && !t.parts.bldDet && t.lod === 2)) n++; return n; },
+    detailPending() { let n = 0; for (const t of tiles.values()) if (detDue(t) || (t.task && t.wantDet && (!t.parts.bldDet || t.stage === 'bldDet') && t.lod === 2)) n++; return n; },
     fadeDemoSet(a) { if (world.__fdA) world.__fdA.value = a; },
     // the same for the far boxes: every tile that has only low buildings gets them dithered in over its far boxes at a frozen ramp value; null puts all back
     fadeFarDemo(a) {

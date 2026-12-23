@@ -62,7 +62,12 @@ export function lookIn(path) {
 
 // Most grown-ups carry an umbrella. Those without mostly stay in while it pours.
 const BARE=/^(kid|scuola|tifoso_kid|jogger|healed|wheelchair|chair|mamma|dogwalker|swim|beach|summer|shaka|motorin|carabiniere|vigile|wanderer|founder|mr_prince)/;
-export const ownsUmbrella = (id,variant) => !BARE.test(variant) && roll(id,42)<.74;
+const bare=new Map();   // asked for everybody on screen, every frame it rains
+export const ownsUmbrella = (id,variant) => {
+  let without=bare.get(variant);
+  if(without===undefined) bare.set(variant,without=BARE.test(variant));
+  return !without && roll(id,42)<.74;
+};
 export const staysIn = (id,variant,rain) => rain>.05 && !ownsUmbrella(id,variant) && roll(id,43)<rain*.8;
 // 0 shut, 1 open: people put them up one after the other as the shower starts.
 export const umbrellaOpen = (id,rain) => Math.max(0,Math.min(1,(rain-.08-.2*roll(id,46))*12));

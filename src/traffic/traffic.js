@@ -16,14 +16,14 @@ import { bindCoachPool, coachMaterials } from '../vehicles/horse-motion.js';
 // view around the camera, despawned out of view, and drawn with one InstancedMesh per model. A knot that nobody can untie (each waits for the next, round in a
 // ring) is broken by unjam(); a vehicle that has stood in one place too long is taken away once nobody sees it (cull). tools/perf/gridlock.mjs counts gridlocks.
 // A vehicle stopped behind something that is not going to move (the lapa standing still, a double-parked car, a bus at its stop) goes round it when there is room (planOt).
-import { vehicleTier, vehicleSpan, budgets } from '../vehicles/detail.js';
+import { drawnOnly, refillLevels, vehicleTier, vehicleSpan, budgets } from '../vehicles/detail.js';
 import * as THREE from 'three';
 import { activePools } from './active-pools.js';
 import { headingCache } from './heading-cache.js';
 import { junctionGap, yieldAtTie, busPassWindow, crossingGap, crossingBrake, debrisBrake } from './priority.js';
 import { driverGrid, GRID_MIN } from './driver-grid.js';
 import { shadowReach, trafficView } from './shadow-view.js';
-import { hooks, proj, freeCanvas } from '../core/core.js';
+import { hooks, proj, freeCanvas, unweld } from '../core/core.js';
 import { topY } from '../roads/bridges.js';   // the highest deck at a point: traffic on a bridge road drives on it
 import { parkingQuery } from './parking-query.js';
 import { parkingAvoidance } from './parking-avoidance.js';
@@ -295,7 +295,7 @@ export function createTraffic(env) {
 
   // ---------- instanced meshes ----------
   const SET = env.models || buildModelSet(), MAT = makeMaterial(), MODELS = {};   // built ahead by a worker (src/traffic/model-set.js) or here
-  for (const name in SET) MODELS[name] = SET[name].model;
+  for (const name in SET) MODELS[name] = SET[name].model || { userData: SET[name].userData };
   // The driving camera also keeps cars whose shadows might cross its view.
   // Test each model against the actual light (including the fading shadow
   // map) or mirror camera, using the current poses without reordering slots.
@@ -313,8 +313,8 @@ export function createTraffic(env) {
   const coaches=coachMaterials(MAT), wheels=wheelMaterials(MAT);
   const CAP = MAXV + 16, MESH = {}, tiers = {}, pools = activePools();
   for (const name of Object.keys(MODELS)) {
-    const source = MODELS[name], shapes = SET[name].levels;
-    const m = new THREE.InstancedMesh(shapes[0], MAT, CAP);
+    const shapes = SET[name].levels, source = shapes[0];
+    const m = new THREE.InstancedMesh(source, MAT, CAP);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
     m.instanceColor.setUsage(THREE.DynamicDrawUsage);
@@ -341,6 +341,7 @@ export function createTraffic(env) {
       far.userData.seats = m.userData.seats;
       far.userData.crew = m.userData.crew;
       scene.add(far); levels.push(far);
+      drawnOnly(m.geometry, low);
     }
     if(source.attributes.hitch){
       for(const pool of new Set(levels)) bindCoachPool(pool,coaches,CAP);
@@ -349,6 +350,14 @@ export function createTraffic(env) {
       for(const pool of new Set(levels)) bindWheelPool(pool,wheels,span);
     }
   }
+  // A theft and another player's vehicle want the model as a plain triangle list. The set has none (some 20 MB of numbers that nobody read): the list is made from
+  // the street's copy the first time somebody takes that model.
+  function exterior(model) {
+    let g = MODELS[model];
+    if (!g.attributes) { g = unweld(SET[model].levels[0]); g.userData = MODELS[model].userData; MODELS[model] = g; }
+    return g;
+  }
+  document.getElementById('view')?.addEventListener('webglcontextrestored', refillLevels);
   const DECAL = makePoliceDecal(MESH.apePol, CAP); scene.add(DECAL);   // the word POLIZIA on the lapino
   const CART_DECAL = makeCarrettoDecal(MESH.carretto, CAP); scene.add(CART_DECAL);   // the painted boards of the Sicilian cart
   DECAL.name = CART_DECAL.name = 'traffic_decal';
@@ -2286,7 +2295,7 @@ export function createTraffic(env) {
       if (model === 'apePol') extras.push({ geometry: DECAL.geometry, material: DECAL.material });
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
       const ty = TYPES[model === 'carrozzaTour' ? 'carrozza' : model];
-      return { model, length: ty?.L, width: ty?.W, line: (model === 'bus' || model === 'busOld') ? ROWS[0] : undefined, geometry: MODELS[model], material: MAT, extras };
+      return { model, length: ty?.L, width: ty?.W, line: (model === 'bus' || model === 'busOld') ? ROWS[0] : undefined, geometry: exterior(model), material: MAT, extras };
     },
     streetVehicles: lanes.active, peerLane:lanes.peerLane, junction:lanes.junction, alignQueue:lanes.alignQueue, seedQueue:lanes.seedQueue, alignDriver: lanes.alignDriver,
     restoreWreck(id,x,z,ttl,sx,sz){
@@ -2371,7 +2380,7 @@ export function createTraffic(env) {
       if (model === 'carretto') extras.push({ geometry: CART_DECAL.geometry, material: CART_DECAL.material });
       const deckY = v.route[0]?.br ? topY(v.x, v.z) : NaN;
       const y = Number.isFinite(deckY) ? deckY : groundY(v.x, v.z);
-      const stolen = { model, line: (model === 'bus' || model === 'busOld') ? ROWS[v.plan?.row ?? v.row ?? 0] : undefined, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: MODELS[model], material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
+      const stolen = { model, line: (model === 'bus' || model === 'busOld') ? ROWS[v.plan?.row ?? v.row ?? 0] : undefined, x: v.x, z: v.z, y, deck: y - groundY(v.x, v.z), rot: v.h, length: v.ty.L, width: v.ty.W, geometry: exterior(model), material: MAT, color: v.col.clone(), scale: [1, 1, 1], extras };
       // taking a patrol's car brings the police (at least three sirens); taking a picciotto's scooter counts with his quarter, not with them
       if (v.cop && v.cop.mob) dispatchEvent(new CustomEvent('pd-chaos', { detail: { kind: 'steal', amt: 8 } }));
       else if (v.cop || model === 'polizia' || model === 'carab' || model === 'apePol') police.chaos('steal');

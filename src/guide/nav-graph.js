@@ -17,6 +17,7 @@ const TURN = [[30, 0], [60, 3], [120, 6], [181, 12]];   // [degrees of change at
 const WRONG_K = 0.3, WRONG_S = 30;   // a one-way driven the wrong way: at this share of the speed, plus these seconds (only where the data leaves no legal way: the baked routes ignore one-ways there altogether)
 
 import { stallLen, MARKET_K } from './market-lanes.js';
+import { FlatGrid } from '../core/flat-grid.js';
 
 let G = null, loading = null, stalls = true;
 export const navMarkets = on => { stalls = !!on; };   // src/streetlife/markets.js says when the stalls are up
@@ -58,21 +59,21 @@ function decode(buf) {
   const OE = new Uint32Array(OFF[nN]), OD = new Int8Array(OFF[nN]), fill = OFF.slice(0, nN);
   for (let e = 0; e < nE; e++) { OE[fill[EA[e]]] = e; OD[fill[EA[e]]++] = 1; OE[fill[EB[e]]] = e; OD[fill[EB[e]]++] = EF[e] & 1 ? -2 : -1; }
   // the shape of an edge as point indices: -1 node a, then shape points, then -2 node b; helpers below read x, z of the k-th point of edge e
-  const g = { width, nN, nE, NX, NZ, EA, EB, EL, EC, EF, EN, EP, EK, PX, PZ, OFF, OE, OD, names, blocked: new Uint8Array(nE), grid: new Map() };
+  const g = { width, nN, nE, NX, NZ, EA, EB, EL, EC, EF, EN, EP, EK, PX, PZ, OFF, OE, OD, names, blocked: new Uint8Array(nE), grid: null };
   // how many times its length an edge counts while the markets are open: 1, or more by the share of it that runs between the stalls
   const MW = g.MW = new Float32Array(nE).fill(1);
   for (let e = 0; e < nE; e++) { let m = 0; for (let k = 0, n = EK[e] + 1; k < n; k++) m += stallLen(px(g, e, k), pz(g, e, k), px(g, e, k + 1), pz(g, e, k + 1)); if (m > 0 && EL[e] > 0) MW[e] = 1 + (MARKET_K - 1) * Math.min(1, m / EL[e]); }
   // spatial grid of segments for snapping: key -> [e, k, e, k, ...] (segment k from point k to k+1 of the edge)
-  for (let e = 0; e < nE; e++) {
+  g.grid = new FlatGrid(add => { for (let e = 0; e < nE; e++) {
     const n = EK[e] + 2;
     for (let k = 0; k + 1 < n; k++) {
       const ax = px(g, e, k), az = pz(g, e, k), bx = px(g, e, k + 1), bz = pz(g, e, k + 1);
       for (let cx = Math.floor(Math.min(ax, bx) / CELL); cx <= Math.floor(Math.max(ax, bx) / CELL); cx++)
         for (let cz = Math.floor(Math.min(az, bz) / CELL); cz <= Math.floor(Math.max(az, bz) / CELL); cz++) {
-          const key = cx * 100003 + cz; let a = g.grid.get(key); if (!a) g.grid.set(key, a = []); a.push(e, k);
+          const key = cx * 100003 + cz; add(key, e); add(key, k);
         }
     }
-  }
+  } });
   const n2 = g.nN; g.dist = new Float64Array(n2); g.prevE = new Int32Array(n2); g.prevD = new Int8Array(n2); g.seen = new Uint32Array(n2); g.stamp = 0;
   g.heap = []; g.hv = [];
   return g;
@@ -90,8 +91,9 @@ function snap(g, x, z, r, out, need) {
   let bd = r * r, found = false;
   for (let cx = Math.floor((x - r) / CELL); cx <= Math.floor((x + r) / CELL); cx++)
     for (let cz = Math.floor((z - r) / CELL); cz <= Math.floor((z + r) / CELL); cz++) {
-      const a = g.grid.get(cx * 100003 + cz); if (!a) continue;
-      for (let i = 0; i < a.length; i += 2) {
+      const c = g.grid.cell(cx * 100003 + cz); if (c < 0) continue;
+      const { at, items: a } = g.grid;
+      for (let i = at[c], end = at[c + 1]; i < end; i += 2) {
         const e = a[i], k = a[i + 1]; if (g.blocked[e] || g.width[e] < need) continue;
         const ax = px(g, e, k), az = pz(g, e, k), dx = px(g, e, k + 1) - ax, dz = pz(g, e, k + 1) - az, l2 = dx * dx + dz * dz;
         const u = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0, qx = ax + dx * u, qz = az + dz * u, d2 = (x - qx) ** 2 + (z - qz) ** 2;
@@ -109,8 +111,9 @@ function snapMany(g, x, z, r, max, need) {
   const byE = new Map();
   for (let cx = Math.floor((x - r) / CELL); cx <= Math.floor((x + r) / CELL); cx++)
     for (let cz = Math.floor((z - r) / CELL); cz <= Math.floor((z + r) / CELL); cz++) {
-      const a = g.grid.get(cx * 100003 + cz); if (!a) continue;
-      for (let i = 0; i < a.length; i += 2) {
+      const c = g.grid.cell(cx * 100003 + cz); if (c < 0) continue;
+      const { at, items: a } = g.grid;
+      for (let i = at[c], end = at[c + 1]; i < end; i += 2) {
         const e = a[i], k = a[i + 1]; if (g.blocked[e] || g.width[e] < need) continue;
         const ax = px(g, e, k), az = pz(g, e, k), dx = px(g, e, k + 1) - ax, dz = pz(g, e, k + 1) - az, l2 = dx * dx + dz * dz;
         const u = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0, qx = ax + dx * u, qz = az + dz * u, d = Math.hypot(x - qx, z - qz);
@@ -234,8 +237,9 @@ export function navBlock(x, z, r, dx = 0, dz = 0) {
   const list = [], seenE = new Set();
   for (let cx = Math.floor((x - r) / CELL); cx <= Math.floor((x + r) / CELL); cx++)
     for (let cz = Math.floor((z - r) / CELL); cz <= Math.floor((z + r) / CELL); cz++) {
-      const a = g.grid.get(cx * 100003 + cz); if (!a) continue;
-      for (let i = 0; i < a.length; i += 2) {
+      const c = g.grid.cell(cx * 100003 + cz); if (c < 0) continue;
+      const { at, items: a } = g.grid;
+      for (let i = at[c], end = at[c + 1]; i < end; i += 2) {
         const e = a[i], k = a[i + 1]; if (seenE.has(e)) continue;
         const ax = px(g, e, k), az = pz(g, e, k), sx = px(g, e, k + 1) - ax, sz = pz(g, e, k + 1) - az, l2 = sx * sx + sz * sz;
         const u = l2 ? Math.max(0, Math.min(1, ((x - ax) * sx + (z - az) * sz) / l2)) : 0;

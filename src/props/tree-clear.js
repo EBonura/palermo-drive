@@ -1,6 +1,7 @@
 import { raveClears } from '../events/rave-ground.js';
 import { dumpClears } from '../events/discarica-ground.js';
 import { cemCleared } from './cemetery-props.js';   // the grave fields and cypress strips of the big cemeteries
+import { FlatGrid } from '../core/flat-grid.js';
 // Ground the generic trees of src/props/props.js keep clear of: [x, z, radius] in metres. A landmark that is a tree itself (the strangler figs of the Villa Garibaldi, src/landmarks/lmc-g.js)
 // is the one tree there; the generic lumps under its crown only hide its aerial roots. The bollards that src/props/props.js sets along the edges of pavements keep clear of them too.
 // Preserve planted edges but leave a continuous path between each
@@ -44,12 +45,12 @@ const GRID = 32, IDX = new Map();
 export function inAny(list, x, z, from = 0) {
   let ix = IDX.get(list);
   if (!ix || ix.n !== list.length) {
-    ix = { n: list.length, m: new Map() };
-    list.forEach((c, i) => { for (let gx = Math.floor((c[0] - c[2]) / GRID); gx <= Math.floor((c[0] + c[2]) / GRID); gx++) for (let gz = Math.floor((c[1] - c[2]) / GRID); gz <= Math.floor((c[1] + c[2]) / GRID); gz++) { const k = gx + ',' + gz; let a = ix.m.get(k); if (!a) ix.m.set(k, a = []); a.push(i); } });
+    ix = { n: list.length, m: null };
+    ix.m = new FlatGrid(add => list.forEach((c, i) => { for (let gx = Math.floor((c[0] - c[2]) / GRID); gx <= Math.floor((c[0] + c[2]) / GRID); gx++) for (let gz = Math.floor((c[1] - c[2]) / GRID); gz <= Math.floor((c[1] + c[2]) / GRID); gz++) add(gx * 100003 + gz, i); }));
     IDX.set(list, ix);
   }
-  const a = ix.m.get(Math.floor(x / GRID) + ',' + Math.floor(z / GRID));
-  if (a) for (const i of a) { if (i < from) continue; const c = list[i], dx = x - c[0], dz = z - c[1]; if (dx * dx + dz * dz < c[2] * c[2]) return true; }
+  const { at, items } = ix.m, cell = ix.m.cell(Math.floor(x / GRID) * 100003 + Math.floor(z / GRID));
+  if (cell >= 0) for (let q = at[cell], end = at[cell + 1]; q < end; q++) { const i = items[q]; if (i < from) continue; const c = list[i], dx = x - c[0], dz = z - c[1]; if (dx * dx + dz * dz < c[2] * c[2]) return true; }
   return false;
 }
 export const treeClearedBase = (x, z) => { if (inAny(TREE_CLEAR, x, z)) return true; return raveClears(x, z) || dumpClears(x, z); };
