@@ -1370,3 +1370,20 @@ The same crowd, stepped 900 times with the clock and the randomness held, in thr
 - `walls2d.meets` (`src/core/ray-grid.js`) reads only the cells the sun's ray crosses; a place in the centre that a whole 25 m block rules out is turned down before the map is read; walkers with no vehicle near skip the vehicle test.
 - Tried and removed: close-up people sharing their corners through an index. Each triangle has its own light, so 1536 corners only became 1428.
 - The drawing did not change: the crowd is one draw near, one far, and one for whoever fights or falls.
+
+## What the crowd keeps in memory (23 December 2026)
+
+Phone profile, Quattro Canti, after a full collection (`tools/perf/memory.mjs --phone --snap load`), MB.
+
+| | before | after |
+| --- | --- | --- |
+| baked poses and corners kept by script | 12.1 | 0 |
+| the canvas the clothes are painted on | 6.9 | 0 |
+| pose texture on the graphics chip | 11.5 | 10.0 |
+| flat people, while the page loads: decoded picture + packed colours + colour texture | 26.6 + 13.3 + 17.8 | 0 |
+| flat people, on the wire | 0.55 | about 0.065 (outlines, compressed by the host) |
+
+- `src/streetlife/crowd3d.js` drops its pixels once they are uploaded. After a lost context it bakes the looks again (377 ms in all on the Mac, one look a task) and nobody is drawn until then. `tools/tests/crowd-context.mjs` loses the context twice, the second time in the middle of the bake, and reads back the same pixels; given a second build it compares with that one too.
+- The flat people are only outlines for the shadows once the crowd is 3D, and it is 3D 5 to 14 s before the loading screen lifts (processor at full speed, at a sixth and at a tenth). So the game fetches the outlines alone (`assets/peds/lpc/mask.js`, `outlines.<hash>.txt`), and the colours only where people are drawn flat: `?crowd=2d`, or a crowd that failed to bake. `tools/tests/ped-mask.mjs` compares every texel with the alpha of `atlas.png`.
+- Nothing is held twice on the graphics chip: poses 10.0, clothes 9.2 with mips, outlines 8.9 with mips.
+- Seen while testing, not solved: when the 3D crowd is made to fail, about one start in six has a material with the lamp light added to its shader twice, which does not compile. The build before this one does it too. Not seen in 20 normal starts.

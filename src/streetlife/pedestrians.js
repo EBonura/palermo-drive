@@ -2524,8 +2524,12 @@ export function createPedestrians(env) {
     const solid = is3D();
     if (LPC && crowd && (solid || crowd.failed)) {
       atlas.crowdReady(solid);
-      shadowMat.uniforms.uMaskOnly.value = !!atlas.stats.mask;
     }
+    // An atlas of outlines has the shadows and no people to show: nobody until the 3D crowd is there, behind the loading screen.
+    const outlined = !!atlas.stats.mask;
+    shadowMat.uniforms.uMaskOnly.value = outlined;
+    if (outlined && !solid) sprites.visible = sSprites.visible = false;
+    else if (!solid && !sprites.visible) { sprites.visible = true; sSprites.visible = !!sOnA; }
     if (solid) {
       // Keep the existing projected shadows & water ripples. The meshes
       // carrying the billboard colours no longer need a render pass.
@@ -3553,7 +3557,7 @@ export function createPedestrians(env) {
         headings[i] = th; variants[i] = v; walking[i] = pose > 0;
         B[i * 4] = 1; B[i * 4 + 1] = 0.6 * (1 - nightK); B[i * 4 + 2] = 1; B[i * 4 + 3] = 0;
       },
-      show(count) { g.instanceCount = count; mesh.visible = count > 0 && !is3D(); if (mesh.visible) uploadPeople(p, a, b, count); },
+      show(count) { g.instanceCount = count; mesh.visible = count > 0 && !is3D() && !atlas.stats.mask; if (mesh.visible) uploadPeople(p, a, b, count); },
       dispose() { extras.delete(drawExtra); scene.remove(mesh); g.dispose(); } };
   }
   const api = { collideFoot, driverVariant: (who,law) => law && LAWV >= 0 ? LAWV : occCast?.[who % occCast.length], is3D, restoreStreetLanding, applyStreetEvent, raceFans, personNear, spawnCrowd, removeCrowd, crowdFamilies: () => Object.keys(FAMILIES), bindGame: g => { gameRef = g; }, night: () => ({ night: nightCrowd, k: nightK, hour: hourNow }), update, draw, collidePlayer, stats, spawnScripted, spawnWriter, spawnRider, occupantsBegin, occupant, occupantsEnd, spawnDancer, dance, setSolids, walkAt: cell, variantsOf, spriteCrowd, walkTo, face, attachTo, detach, remove, info, setBounce, setSize, near, walkerAhead, strikeNearest, strikeAround, stimulus, mind: () => { const rx = [0, 0, 0, 0, 0, 0, 0, 0], act = [0, 0, 0], at = {}; let bus = 0, board = 0, stop = null; for (let i = 0; i < N.n; i++) { rx[RX[i]]++; act[ACT[i]]++; if (ACT[i] === 2) at[GKND[i]] = (at[GKND[i]] || 0) + 1; if (BUS[i]) { bus++; stop = stop || { x: X[i], z: Z[i] }; } if (ACT[i] === 1 && GKND[i] === K_BOARD) board++; } return { n: N.n, rx, act, at, bus, board, stop, sit: POSEF.reduce((a, p, i) => a + (i < N.n && p ? 1 : 0), 0) }; }, recruit, nearestPerson, fling, puppet: id => scripted.get(id), pavementAt: (x, z) => cell(x, z) === 1, sunAt: (x, z) => ({ hx: sunH[0], hz: sunH[1], len: Math.min(2.6, 1 / sunTan), sun: inSun(x, z) }), miracle, onKnock: f => { knockCbs.push(f); } };
