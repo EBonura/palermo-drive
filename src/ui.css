@@ -120,7 +120,8 @@ html.pd-title :is(#hud, .tc) { visibility: hidden !important; }
   transition: opacity .28s ease, transform .28s ease, visibility 0s linear .28s;
 }
 .pd-screen.on { opacity: 1; visibility: visible; transform: none; pointer-events: auto; transition-delay: 0s; }
-.pd-screen.pd-gone:not(.on) :is(.pd-tap, .pd-more) { animation-play-state: paused; }   /* out of sight (src/ui/ui.js, mk): an animation nobody sees costs a style pass on every frame of the game */
+.pd-screen.pd-gone:not(.on) .pd-stair::before,
+.pd-screen.pd-gone:not(.on) :is(.pd-tap, .pd-more, .pd-splash span) { animation-play-state: paused; }   /* out of sight (src/ui/ui.js, mk): an animation nobody sees costs a style pass on every frame of the game */
 
 /* ---------- logo ---------- */
 .pd-logo { display: block; width: 100%; line-height: 0; filter: drop-shadow(0 6px 22px rgba(10,6,9,.55)); }
