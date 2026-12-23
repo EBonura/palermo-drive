@@ -238,6 +238,7 @@ Build the page with `node tools/build/build.mjs --test-relay --out <dist>` (the 
 | `cap.mjs` | more players than the cap: the nearest are drawn, a far one that drives up replaces the farthest, a leaver is gone |
 | `switch.mjs` | solo and online switching (card and Options), no connection while solo, drowning |
 | `badnet.mjs` | two pages through a bad line (needs `wrangler dev` of the relay): lag up to 1.2 s each way, a 9 s stall, cuts, a line that leads nowhere, a relay away for 75 s; each must end with both seeing each other where they are, on one connection each |
+| `held-traffic.mjs` | how the shared traffic gets round a vehicle one player holds still (`traffic.holdStreet`), on two phones: who waits over 10 s, who gets by, whether both see the same; needs `wrangler dev` of the relay (the simulator does not pass the shared traffic on) |
 | `relaydown.mjs` | the relay goes away and comes back, is full (503), the browser says the network is back |
 | `wheel.mjs`, `hello.mjs`, `offer.mjs`, `held.mjs` | the wheel and phrases, "X è vicino" and the sounds, every outcome of a drink offer, offers held during a mission |
 | `maps.mjs` | the rings on the minimap and the big map, desktop and phone |

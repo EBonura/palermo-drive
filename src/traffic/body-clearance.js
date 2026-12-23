@@ -53,7 +53,7 @@ export function entryClearance(probe,cars,height,switching=false){
   const r=probe.ty.halfDiagonal || .5*(probe.ty.L+probe.ty.W);
   for(let i=0;i<cars.length;i++){
     const o=cars[i];
-    if(o.dead||o.fly||(o.hide&&!o.exitTail)||o.down||!o.ty)continue;
+    if(o.dead||o.fly||(o.hide&&!o.exitTail)||o.down||o.solo||!o.ty)continue;
     if(switching && privateDeparture(o))continue;
     // A queue correction may test a berth overlapping its OWN old pose.
     if(o.street && probe.streetId!==undefined && o.streetId===probe.streetId)continue;
