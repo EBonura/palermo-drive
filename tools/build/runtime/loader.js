@@ -18,7 +18,7 @@ export async function fetchAgain(ask, url, options, waits = WAITS) {
   }
 }
 // Still missing: the page is probably older than the release on the server, whose files have new names. A new page has the right
-// ones. Once only (src/loading-tips.js does the same for the game's script).
+// ones. Once in a visit, and the mark stays: wiped at every start, it let the page load again for ever (src/loading-tips.js does the same for the game's script).
 const ONCE = 'pd-boot-again';
 function newPage() {
   try { if (sessionStorage.getItem(ONCE)) return; sessionStorage.setItem(ONCE, '1'); } catch { return; }
@@ -26,13 +26,13 @@ function newPage() {
 }
 
 export async function loadBlobs(base, blobs, opts = {}) {
+  window.__pdStarted = true;   // the game's script is here: src/loading-tips.js has nothing to load again
   const get = async b => {
     const r = await fetchAgain(fetch, base + b.file);
     if (!r.ok) throw new Error('data blob ' + b.file + ': ' + r.status);
     Object.assign(window, decode(new Uint8Array(await r.arrayBuffer())));
   };
   try { await Promise.all(blobs.filter(b => !b.late).map(get)); } catch (e) { newPage(); throw e; }
-  try { sessionStorage.removeItem(ONCE); } catch { /* no storage: nothing was kept */ }
   // late blobs (the far city) start downloading once the critical data is in, so they never compete with it.
   // main.js builds the far city when window.__pdLate resolves.
   const late = blobs.filter(b => b.late);
