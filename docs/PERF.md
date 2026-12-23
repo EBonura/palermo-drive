@@ -1393,3 +1393,7 @@ The same crowd, stepped 900 times with the clock and the randomness held, in thr
 - `walls2d.meets` (`src/core/ray-grid.js`) reads only the cells the sun's ray crosses; a place in the centre that a whole 25 m block rules out is turned down before the map is read; walkers with no vehicle near skip the vehicle test.
 - Tried and removed: close-up people sharing their corners through an index. Each triangle has its own light, so 1536 corners only became 1428.
 - The drawing did not change: the crowd is one draw near, one far, and one for whoever fights or falls.
+
+## Buildings: detail out of reach is not built (22 Dec 2026)
+
+The detail of the buildings (part `bldDet`: balconies, cables, roof clutter) was built for a whole 500 m tile and shown only within 150 m. The rest stayed in memory with its arrays, since a mesh gives those up only after it is drawn. Now only the 125 m cells within 320 m of the car are built (`cellsDue` in `src/city/world.js`), and they go at 380 m. Kept by the script at the Quattro Canti (`tools/perf/memory.mjs --phone`): 53.5 to 22 MB. The triangle budget still counts the detail of the whole tile (`countDetail`), so the same tiles are full and low as before, and each cell's mesh is byte for byte the one the whole tile gave. With 110 m of lead instead of 170, cells came late at a sixth of the CPU speed.

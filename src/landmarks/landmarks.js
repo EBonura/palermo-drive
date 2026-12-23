@@ -110,7 +110,7 @@ function addPart(parent, k, geo) {
   if (!mat.transparent && !mat.alphaTest && mat.roughness >= 0.8) mat.userData.cassaro = 'monument';
   if (m.map) { maps.retain(k, geo, m.map.userData.w, m.map.userData.h); maps.painted(k); }
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.castShadow = !m.opts.noShadow; mesh.receiveShadow = true; mesh.name = 'landmarks-' + k;
+  mesh.castShadow = !m.opts.noShadow; mesh.receiveShadow = true; mesh.name = 'landmarks-' + k; mesh.userData.lmMerged = true;
   parent.add(mesh);
   return mesh;
 }
