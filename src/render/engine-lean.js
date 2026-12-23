@@ -295,7 +295,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     if (!u.leanBox) boxQueue.push(n);
     if (u.leanSub === undefined) subQueue.push(l);
   }
-  const isStaticRoot = o => o === worldRoot || (o.isGroup && /^props_/.test(o.name));
+  const isStaticRoot = o => o === worldRoot || (o.isGroup && /^(props|signage)_/.test(o.name));
   function rebuild() {
     st.rebuilds++;
     // The same slot may now belong to a different mesh.
@@ -747,6 +747,11 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
   }
 
   // The same with the parts of a big object: the whole box in view, is any part of it? U.leanLast: the part that was visible last frame goes first, it usually still is.
+  const person = new Float64Array(6), nobodyHidden = () => false;
+  function personHidden(x, y, z, r) {
+    person[0] = x - r; person[1] = z - r; person[2] = x + r; person[3] = z + r; person[4] = y + r; person[5] = y - r;
+    return fanTest(person, 0) !== 0;   // (who is off the screen was left out when the crowd was filled)
+  }
   function verdict(B, o, F, U) {
     const v = test(B, o); if (v !== 0 || !F) return v;
     const last = U.leanLast | 0;
@@ -834,6 +839,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
       const batch = on.parts && fanOK && !api.wholeInstances && on.shadow && sun.castShadow;
       for (let n = 0; n < always.length; n++) {
         const a = always[n]; if (!a.visible || (a.isInstancedMesh && a.count === 0)) continue;   // an empty pool still costs three a full program setup
+        if (a.userData.viewPeople && fanOK && on.parts && !api.wholeInstances && a.userData.viewPeople(api.wholeCrowd ? nobodyHidden : personHidden) === 0) continue;   // the 3D crowd (src/streetlife/crowd3d.js)
         const m = a.userData.leanMover;   // something that moves but stays inside known boxes (src/environment/sea.js, the boats)
         if (m && fanOK && verdict(m.box, 0, m.parts, m) !== 0) { if (trackHidden) hiddenNow.push(a); continue; }
         if (m && a.userData.boatFleet && on.parts && !api.wholeInstances && !api.wholeBoats) {
@@ -1329,6 +1335,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     bypass: false,   // set by the bench: one render exactly as without this module (the whole scene, three's own shadow pass)
     linearShadows: false,   // compare with the original equal-object slices
     wholeVehicles: false,
+    wholeCrowd: false,   // everybody the crowd put in, also behind the walls
     wholeTrees: false,   // compare against complete tree cells at the same camera
     wholeInstances: false, instances: batches.stats,
     wholeParts: false,   // set by the bench: draw every part of a mesh sorted by part
