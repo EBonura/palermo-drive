@@ -67,14 +67,8 @@ export class Buf {
 }
 
 // Buf without the garbage, for the big street layers: a plain array grown by push leaves its old copies behind on every doubling, and a tile has hundreds of thousands of numbers
-const spareBufs = [];   // the scratch of finished meshes, two sets of at most 32,768 vertices (3 MB): a tile's streets doubled their way up from 1,024 again for every layer
 export class FBuf {
-  constructor() {
-    this.n = 0;
-    const s = spareBufs.pop();
-    if (s) { this.cap = s.cap; this.p = s.p; this.nr = s.nr; this.c = s.c; this.uv = s.uv; return; }
-    this.cap = 1024; this.p = new Float32Array(3072); this.nr = new Float32Array(3072); this.c = new Float32Array(3072); this.uv = new Float32Array(2048);
-  }
+  constructor() { this.cap = 1024; this.n = 0; this.p = new Float32Array(3072); this.nr = new Float32Array(3072); this.c = new Float32Array(3072); this.uv = new Float32Array(2048); }
   v(x, y, z, nx, ny, nz, col, u = 0, w = 0, k = 1) {
     if (this.n === this.cap) { const c = this.cap *= 2, f = (a, m) => { const b = new Float32Array(c * m); b.set(a); return b; }; this.p = f(this.p, 3); this.nr = f(this.nr, 3); this.c = f(this.c, 3); this.uv = f(this.uv, 2); }
     const i = this.n++, a = i * 3, b = i * 2, P = this.p, N = this.nr, C = this.c;
@@ -86,8 +80,6 @@ export class FBuf {
     g.setAttribute('normal', new THREE.BufferAttribute(this.nr.slice(0, n * 3), 3));
     g.setAttribute('color', new THREE.BufferAttribute(this.c.slice(0, n * 3), 3));
     g.setAttribute('uv', new THREE.BufferAttribute(this.uv.slice(0, n * 2), 2));
-    if (this.cap <= 32768 && spareBufs.length < 2) spareBufs.push({ cap: this.cap, p: this.p, nr: this.nr, c: this.c, uv: this.uv });
-    this.p = this.nr = this.c = this.uv = null;   // a buffer makes one mesh
     return new THREE.Mesh(g, mat);
   }
 }

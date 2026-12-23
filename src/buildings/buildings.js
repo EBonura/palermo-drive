@@ -284,7 +284,7 @@ class MeshJob extends FaceRecords {
   start() {
     if (this.n < 2048 || this.ready || !workPool.usesWorkers()) return;
     // Retain records until success so a worker error can use the sliced path.
-    this.ready = workPool.run('buildingMesh', this.payload()).then(value => { this.value = value; this.release(); }, () => {});   // the records go back for the next block now, not when this mesh is wrapped
+    this.ready = workPool.run('buildingMesh', this.payload()).then(value => { this.value = value; }, () => {});
   }
   *mesh(mat) {
     if (this.ready && !this.value) yield this.ready;
