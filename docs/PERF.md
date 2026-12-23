@@ -1361,6 +1361,17 @@ An occlusion query round each draw of the main view, ten places: 716 of 2,542 ob
 - *Pylons, and the writing on the walls*: one or two draws in some views, against testing every span and tag each frame. Left.
 - The rest is spread over some sixty kinds, a few each.
 
+## The Mali trial, pooled (23 Dec 2026)
+
+Depth discard and matrix reuse, each on a third of Mali phone visits, 0.5.516 to 0.5.519 together (the split did not change): 339 visits with driving data (108 control, 137 depth, 94 uniforms), matched by chip and 500 m area, at least 5 s each, intervals from resampling whole visits (95 %).
+
+| variant | fps | gaps of 100 ms and more a minute |
+| --- | --- | --- |
+| depth discard | 16.1 to 16.9 (+5 %, -8 to +19) | 132 to 125 (-5 %, -22 to +15) |
+| matrix reuse | 17.1 to 16.7 (-2 %, -13 to +11) | 113 to 128 (+14 %, -14 to +36) |
+
+Neither can be told from no effect, nor with age and pixel count matched too, nor by chip alone. If there is a gain it is smaller than what this many visits can show.
+
 ## What each area costs (22 Dec 2026)
 
 `tools/perf/areas.mjs` counts what buildings, streets, coast, trees, props, vehicles and people add to a frame, at seven places that never change. Counts do not depend on how busy the machine is. Build the version before and the version after, then:
