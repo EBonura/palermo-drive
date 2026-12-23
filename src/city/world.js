@@ -1626,9 +1626,10 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
       return _gt.setRGB(Math.min(1.45, f * Math.exp(dw / 2)), f, Math.min(1.45, f * Math.exp(-dw / 2)));
     };
   }
+  const nearGrid = (t, d) => { if (d.near) { t.nearS = gridSampler(d.near); t.nearStep = d.near.s; t.benched = !!d.near.bench; } };
   function prepareTile(t) {
     const d = t.data;
-    if (d.near) { t.nearS = gridSampler(d.near); t.nearStep = d.near.s; t.benched = !!d.near.bench; }
+    nearGrid(t, d);
     // Francia is an open station canopy. Retire the generic extrusion
     // before building low detail, rooftop landings and footprint walls.
     if (t.i === -7 && t.j === -9 && d.buildings) d.buildings = d.buildings.filter(b => b.id !== 'w701664485');
@@ -1687,6 +1688,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (ns.length) pump();
     for (const [n, q] of ns) { if (!n.dead && n.want !== 0) yield* ensureData(n); ds[q] = n.data || cache.get(n.k) || null; }   // (one that had its low detail already is parked again by ensureTask)
     for (let q = 0; q < 9; q++) if (!ds[q]) { const n = tiles.get(nk(t.i + ((q / 3) | 0) - 1, t.j + q % 3 - 1)); ds[q] = (n && n.data) || null; }   // one that came in on its own meanwhile
+    for (let q = 0; q < 9; q++) { const n = q !== 4 && ds[q] && tiles.get(nk(t.i + ((q / 3) | 0) - 1, t.j + q % 3 - 1)); if (n && !n.nearS && !n.dead && n.want !== 0) nearGrid(n, ds[q]); }   // a tile left and come back to has its data parked and no near grid yet: what stands across the border was built on the coarse ground
     ds[4] = null; t.nb = ds;   // (its own is t.data, see terrainMesh)
   }
   function stash(t) { // park the parsed tile in the LRU instead of holding it

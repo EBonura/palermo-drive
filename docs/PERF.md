@@ -1392,7 +1392,14 @@ While a tile's buildings are made, every wall and roof is first a 256 byte recor
 
 These count the pages in use, not the copy that travels to the worker. The peak of the whole page while loading does not move: 877 against 876 MB, medians of four loads each at 4x, where single loads run from 790 to 885.
 
-The meshes are the same, except where the build before this one also differs between two loads: tile -1_-3 comes out in two ways, because a building on its edge reads the ground of tile 0_-3. If that tile's data was already in the parked list, `neighbourGround` (`src/city/world.js`) does not wait for its near grid, and the ground there is the coarse one. Seen in 4 of 11 loads with this change and 1 of 11 without. Not fixed here.
+The meshes are the same. One tile, -1_-3 at Politeama, differed between two loads of either build, and that was an older fault, fixed with this: a building on a tile's edge reads the ground of the next tile, and a neighbour left and come back to has its parsed data parked but no near grid, so `neighbourGround` (`src/city/world.js`) took it as ready and the building stood on the coarse ground. The near grid is now made from the parked data first.
+
+| Politeama, meshes against a direct load | before the fix | after |
+|---|---|---|
+| Quattro Canti, Ballaro, -102 -230, Politeama, 10 loads each | 8 wrong, by up to 0.27 m | 0 |
+| near grids of all the neighbours taken away on purpose, 2 loads each | 2 wrong, by up to 1.48 m | 0 |
+
+Making the grid took 0.1 ms at most at 4x, 1 to 5 times in a 3.9 km drive there and back. Four such drives each, in turns with 06ce7856: median frame 21.7 to 23.6 ms before and 21.4 to 25.4 after, frames over 50 ms 13 to 33 and 15 to 50, loading 19.5 to 21.7 s and 19.2 to 23.1. No difference that four runs can show.
 
 ## What each area costs (22 Dec 2026)
 
