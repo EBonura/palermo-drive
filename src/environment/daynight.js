@@ -369,6 +369,11 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     const gated = c.replace(/directLight\.color \*= (\( [^;\n]*? \) \? getShadow\( directionalShadowMap\[ i \][^;\n]*? : 1\.0);(\s*)#endif/,
       `{ float sunSh = $1;\n\t\tif ( ${on} && sunSh > 0.0 ) directLight.color *= ${CLOUD_AT};\n\t\tdirectLight.color *= sunSh; }$2#else\n\t\tif ( ${on} ) directLight.color *= ${CLOUD_AT};\n\t\t#endif`);
     if (gated !== c) return gated;
+    // The same behind the fade between two shadow maps (patchFade in src/render/engine-lean.js), which has already put the shadow's answer in a variable of its own.
+    const faded = c.replace(/directLight\.color \*= (leanSh\w+);(\s*)#endif/,
+      `if ( ${on} && $1 > 0.0 ) directLight.color *= ${CLOUD_AT};\n\t\tdirectLight.color *= $1;$2#else\n\t\tif ( ${on} ) directLight.color *= ${CLOUD_AT};\n\t\t#endif`);
+    if (faded !== c) return faded;
+    console.warn('[daynight] the clouds\' shadow is looked up on every pixel: the light loop is not the one this was written for');
     return 'float cloudK = 1.0;\nif (uCloudL.z > 0.0) cloudK = ' + CLOUD_AT + ';\n' + c.replace('getDirectionalLightInfo( directionalLight, directLight );', '$&\n\t\tdirectLight.color *= cloudK;');
   };
   const seenMats = new WeakSet();   // weak: streamed tiles drop their materials

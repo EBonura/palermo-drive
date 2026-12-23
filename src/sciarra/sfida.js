@@ -142,7 +142,7 @@ html.pd-gp .sf-root .sf-plate.you .sf-flee { padding:0 calc(8 * var(--u)); white
 /* the moves: a fan of slanted ink banners beside your fighter (the owner, 7 Dec 2026, after Persona 5: "quite sick"; no pink slash behind, a border on each,
    the style and cost under the name). Placed every frame next to the player (fanPlace); gone while a move plays or a prompt is up. Each banner is a big tap target. */
 .sf-fan { position: absolute; left: 0; top: 0; transform: translateY(-50%); transform-origin: 0 50%; pointer-events: auto; }
-.sf-root.sf-acting .sf-fan, .sf-root:has(.sf-dock.homing) .sf-fan { pointer-events: none; visibility: hidden; transition: visibility 0s .7s; }   /* hidden once the banners have folded away */
+.sf-root.sf-acting .sf-fan { pointer-events: none; visibility: hidden; transition: visibility 0s .7s; }   /* hidden once the banners have folded away */
 .sf-panel { display: flex; flex-direction: column; align-items: flex-start; gap: calc(6 * var(--u)); }
 /* the fan on the left of the screen (the owner, 7 Dec 2026: "test having the mosse on the left"): right-aligned so a banner grows toward the fighters, mirrored slant offsets */
 .sf-fan.left .sf-panel { align-items: flex-end; }
@@ -169,10 +169,10 @@ html.pd-gp .sf-root .sf-plate.you .sf-flee { padding:0 calc(8 * var(--u)); white
 @keyframes sf-txin { from { opacity: 0; translate: calc(-22 * var(--u)) 0; } }
 .sf-fan.in .sf-card { animation: sf-cardin .4s cubic-bezier(.22, .8, .3, 1) var(--dl) backwards; }
 .sf-fan.in .sf-card > * { animation: sf-txin .3s cubic-bezier(.2, .8, .2, 1) calc(var(--dl) + .1s) backwards; }
-:is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card { animation: sf-cardout .22s cubic-bezier(.55, 0, .85, .45) var(--dr) forwards; }
-:is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card > * { animation: sf-txout .12s ease-in var(--dr) forwards; }
-:is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card.picked { animation: sf-cardgo .56s cubic-bezier(.2, .8, .2, 1) forwards; }
-:is(.sf-root.sf-acting, .sf-root:has(.sf-dock.homing)) .sf-fan .sf-card.picked > * { animation: sf-txout .12s ease-in .4s forwards; }
+.sf-root.sf-root.sf-acting .sf-fan .sf-card { animation: sf-cardout .22s cubic-bezier(.55, 0, .85, .45) var(--dr) forwards; }
+.sf-root.sf-root.sf-acting .sf-fan .sf-card > * { animation: sf-txout .12s ease-in var(--dr) forwards; }
+.sf-root.sf-root.sf-acting .sf-fan .sf-card.picked { animation: sf-cardgo .56s cubic-bezier(.2, .8, .2, 1) forwards; }
+.sf-root.sf-root.sf-acting .sf-fan .sf-card.picked > * { animation: sf-txout .12s ease-in .4s forwards; }
 @keyframes sf-cardout { from { clip-path: var(--open); } to { clip-path: var(--shut); translate: calc(-18 * var(--u)) 0; } }
 @keyframes sf-txout { to { opacity: 0; translate: calc(-22 * var(--u)) 0; } }
 @keyframes sf-cardgo { 0% { clip-path: var(--open); } 16% { translate: calc(34 * var(--u)) 0; scale: 1.14; } 28%, 66% { translate: calc(26 * var(--u)) 0; scale: 1.08; clip-path: var(--open); animation-timing-function: cubic-bezier(.55, 0, .85, .45); } to { translate: calc(8 * var(--u)) 0; scale: 1.08; clip-path: var(--shut); } }

@@ -28,16 +28,17 @@ const OFFER_CSS = `
 .to-who { font-weight: 700; font-size: 16px; line-height: 1.1; letter-spacing: .05em; text-transform: uppercase; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .to-n { flex: none; font: 400 20px/1 'Racing Sans One','Barlow Condensed',Impact,sans-serif; letter-spacing: .02em; color: #f5d27a; font-variant-numeric: tabular-nums; }
 html.touch .to-who { font-size: 14px; }
+/* .pd-calling: a call is up (src/jobs/call-card.js; :not(#_) keeps the weight these rules had as html:has(#pd-call.on)) */
 /* a job's call is up under the bar as well (a phone has room for only so much above the steering pads): one slim row, the buttons shown as signs */
-html.touch:has(#pd-call.on) .pd-tapeoffer { flex-direction: row; align-items: center; gap: 8px; padding: 5px 6px 5px 10px; border-radius: 18px; }
-html.touch:has(#pd-call.on) .pd-tapeoffer :is(.to-tag, .to-n) { display: none; }
-html.touch:has(#pd-call.on) .pd-tapeoffer .to-top { flex: 1; }
-html.touch:has(#pd-call.on) .pd-tapeoffer .pa { width: auto; }
-html.touch:has(#pd-call.on) .pd-tapeoffer .pa button { flex: none; width: 44px; min-height: 36px; padding: 0; }
-html.touch:has(#pd-call.on) .pd-tapeoffer .pa button > span { display: none; }
-html.touch:has(#pd-call.on) .pd-tapeoffer .pa button::before { position: relative; z-index: 1; }
-html.touch:has(#pd-call.on) .pd-tapeoffer .pa-yes::before { content: ''; margin-left: 3px; border: solid transparent; border-width: 7px 0 7px 11px; border-left-color: #fff; }
-html.touch:has(#pd-call.on) .pd-tapeoffer .pa-no::before { content: '\\2715'; font-size: 15px; }
+html.touch.pd-calling:not(#_) .pd-tapeoffer { flex-direction: row; align-items: center; gap: 8px; padding: 5px 6px 5px 10px; border-radius: 18px; }
+html.touch.pd-calling:not(#_) .pd-tapeoffer :is(.to-tag, .to-n) { display: none; }
+html.touch.pd-calling:not(#_) .pd-tapeoffer .to-top { flex: 1; }
+html.touch.pd-calling:not(#_) .pd-tapeoffer .pa { width: auto; }
+html.touch.pd-calling:not(#_) .pd-tapeoffer .pa button { flex: none; width: 44px; min-height: 36px; padding: 0; }
+html.touch.pd-calling:not(#_) .pd-tapeoffer .pa button > span { display: none; }
+html.touch.pd-calling:not(#_) .pd-tapeoffer .pa button::before { position: relative; z-index: 1; }
+html.touch.pd-calling:not(#_) .pd-tapeoffer .pa-yes::before { content: ''; margin-left: 3px; border: solid transparent; border-width: 7px 0 7px 11px; border-left-color: #fff; }
+html.touch.pd-calling:not(#_) .pd-tapeoffer .pa-no::before { content: '\\2715'; font-size: 15px; }
 .pd-tapeoffer:not(.on):has(.pick-yes, .pick-no) { transition: opacity .2s .42s, transform .2s .42s, visibility 0s .62s; }
 @media (prefers-reduced-motion: reduce) { .pd-tapeoffer { transition: none; } }
 `;

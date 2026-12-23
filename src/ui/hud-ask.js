@@ -14,7 +14,7 @@ const CSS = `
 .hz-social { --S: calc(50px * var(--ui-z, 1) / var(--tk, 1)); }
 #pd-chips { position: absolute; top: 0; left: calc(var(--S) * 1.12 * var(--n, 1)); display: flex; align-items: flex-start; gap: calc(var(--S) * .12); pointer-events: none; transition: left .3s ease, top .3s ease, transform .46s cubic-bezier(.3, 1.45, .45, 1); }
 .hz-social:has(.mpx.on) #pd-chips { --n: 2; }
-.hz-social:has(.mpx.on:not(.t-wait, .t-full, .t-done, .t-off, .t-drop) .mpx-talk:not(.idle)) #pd-chips { --n: 3; }
+.hz-social:has(.mpx.on.talks) #pd-chips { --n: 3; }   /* .talks: src/online/panel.js. No :not() inside a :has() out here: every element added to or taken from the page would match it, and the whole page would be restyled (each speech balloon did that) */
 ${BAR} #pd-chips { transform: translateX(calc((var(--bar-w) - 50px * var(--ui-z, 1)) / var(--tk, 1))); }
 :root:has(#pd-ui[data-st=play] .pd-bar.hud-open.open) #pd-chips { transform: translateX(calc((max(var(--bar-w), min(340px, calc(var(--vw, 1vw) * 50) - 14px) * var(--ui-z, 1) * var(--bk, 1)) - 50px * var(--ui-z, 1)) / var(--tk, 1))); }   /* the card opened wide: as the Online row (src/online/panel.js) */
 .hz-social:has(.mpx.list) #pd-chips {
