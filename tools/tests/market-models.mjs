@@ -11,6 +11,7 @@ registerHooks({
   },
 });
 
+globalThis.window = { PALERMO_DATA: { bounds: [-10000, -10000, 10000, 10000] } }; globalThis.document ??= { getElementById: () => null };   // the city data core.js reads as it loads
 const THREE = await import(threeUrl.href);
 const { marketCloth, marketModels } = await import('../../src/streetlife/market-models.js');
 const { MARKETS } = await import('../../src/streetlife/markets-data.js');
