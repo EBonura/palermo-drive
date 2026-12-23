@@ -993,6 +993,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
 
   // ---- garage: vehicle, paint and tamarro parts (src/garage/garage-ui.js) in their own scene (src/garage/garage-scene.js) ----
   const garageScene = createGarageScene({ renderer, vehicle, game });
+  game.prepareGarage = garageScene.prepare;
   const garageUI = setupGarageUI({ screen: screens.garage, button: ui.querySelector('[data-garage]'), scene: garageScene, getLang: () => lang, onExit: () => goBack(),
     radio: {
       list: () => STATIONS.map(x => ({ id: x.id, name: x.name, genre: x.sub[lang === 'it' ? 0 : 1].split(' · ')[0] })),

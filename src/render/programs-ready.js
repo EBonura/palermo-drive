@@ -8,21 +8,28 @@ const GIVE_UP = 60000;   // a driver that has not finished a single program for 
 export function createProgramGate(renderer, now = () => performance.now()) {
   let since = 0, left = 0;
   // the first no ends the round: one question while it waits (three.js remembers a yes)
+  // behind: programs asked for ahead of time that nothing on the screen draws with (src/render/warm.js drip). A draw does not wait for them.
+  const behind = new Set();
   const ready = () => {
-    for (const p of renderer.info.programs) if (!p.isReady()) return false;
+    for (const p of renderer.info.programs) if (!behind.has(p) && !p.isReady()) return false;
     return true;
+  };
+  const allReady = () => {
+    for (const p of behind) if (!renderer.info.programs.includes(p) || p.isReady()) behind.delete(p); else return false;
+    return ready();
   };
   // A program thrown away while the driver works through its queue makes WebKit's next question wait for the whole queue, and at 15 seconds the context is gone (22 Dec 2026: a rival's shadow, a building's fade).
   // So no program is deleted before the driver is idle, whoever asks for it.
-  const gl = renderer.getContext(), parallel = gl.getExtension('KHR_parallel_shader_compile'), dead = [];
+  const gl = renderer.getContext?.(), parallel = gl?.getExtension('KHR_parallel_shader_compile'), dead = [];
   if (parallel) {
     const remove = gl.deleteProgram.bind(gl), linked = p => gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR) !== false;
-    const sweep = () => { if (gl.isContextLost()) dead.length = 0; else if (!ready() || !dead.every(linked)) return void setTimeout(sweep, 250); for (const p of dead.splice(0)) remove(p); };
+    const sweep = () => { if (gl.isContextLost()) dead.length = 0; else if (!allReady() || !dead.every(linked)) return void setTimeout(sweep, 250); for (const p of dead.splice(0)) remove(p); };
     gl.deleteProgram = p => { if (p && dead.push(p) === 1) setTimeout(sweep, 0); };
   }
-  const waiting = () => { let n = 0; for (const p of renderer.info.programs) if (!p.isReady()) n++; return n; };
+  const waiting = () => { let n = 0; for (const p of renderer.info.programs) if (!behind.has(p) && !p.isReady()) n++; return n; };
   return {
-    ready,
+    ready, allReady, behind,
+    unfinished() { let n = waiting(); for (const p of behind) if (renderer.info.programs.includes(p) && !p.isReady()) n++; return n; },
     // may this frame be drawn? For the moments when nobody sees the canvas: the loading screen, and the rebuild after a lost context
     open() {
       if (ready()) { since = 0; return true; }

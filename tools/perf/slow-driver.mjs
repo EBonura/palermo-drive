@@ -1,0 +1,16 @@
+// tools/release/withbrowser.sh node tools/perf/slow-driver.mjs <dist> <label> [rounds]      MS=900 K=2 by default
+// Time to the title and to the first drive for a player who taps at once, on a pretend graphics driver: K programs at a time, each MS per 100k characters of source. The driver is what is waited for, so the
+// Mac's own load hardly counts and two builds can be compared (docs/PERF.md, "Shaders the first picture does not need").
+import { createRequire } from 'node:module';
+import { startServer } from '../build/serve.mjs';
+const puppeteer = createRequire(new URL('../build/package.json', import.meta.url))('puppeteer-core');
+const [root,label,rounds='1']=process.argv.slice(2),MS=+process.env.MS||900,K=+process.env.K||2;
+const b=await puppeteer.launch({executablePath:process.env.PD_CHROME,headless:true,args:['--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist','--mute-audio']}); const {port}=await startServer(root,'');
+for(let r=0;r<+rounds;r++){ const p=await b.newPage(); await p.setViewport({width:844,height:390,deviceScaleFactor:1,isMobile:true,hasTouch:true});
+await p.evaluateOnNewDocument((MS,K)=>{ const P=WebGL2RenderingContext.prototype,l=P.linkProgram,u=P.useProgram,g=P.getProgramParameter,ss=P.shaderSource,at=P.attachShader,len=new WeakMap(),there=new WeakMap(),used=new WeakSet(),w=Array(K).fill(0),st=window.__st={links:0,early:0,steps:[]},T=()=>Math.round(performance.now());
+ P.shaderSource=function(h,x){len.set(h,x.length);return ss.call(this,h,x)}; P.attachShader=function(p,h){p.__n=(p.__n||0)+(len.get(h)||0);return at.call(this,p,h)};
+ P.linkProgram=function(x){st.links++;const i=w.indexOf(Math.min(...w));w[i]=Math.max(w[i],performance.now())+MS*x.__n/1e5;there.set(x,w[i]);return l.call(this,x)}; P.getProgramParameter=function(x,k){return k===0x91B1?performance.now()>=(there.get(x)||0):g.call(this,x,k)}; P.useProgram=function(x){if(x&&!used.has(x)){used.add(x);if((there.get(x)||0)>performance.now())st.early++}return u.call(this,x)};
+ const steps=['[data-do=drive]','offline','[data-do=welGo]','[data-do=viewList]','[data-pt]'];let i=0,up=0,lift=0,next=0;const vis=t=>[...document.querySelectorAll(t==='offline'?'button':t)].find(e=>e.offsetParent&&(t!=='offline'||/^offline$/i.test(e.textContent.trim())));
+ const iv=setInterval(()=>{const L=document.querySelector('#loading');if(!lift){if(L&&!L.classList.contains('out'))up=1;if(up&&L?.classList.contains('out')){lift=st.lift=T();st.ll=st.links;next=lift+300}return}if(T()<next||document.querySelector('.pd-tr.on'))return;if(i<steps.length){const e=vis(steps[i]);if(!e)return;for(const k of['pointerdown','pointerup','click'])e.dispatchEvent(new PointerEvent(k,{bubbles:true,isPrimary:true,pointerId:1}));st.steps.push(T());i++;next=T()+700;return}if(!document.documentElement.classList.contains('pd-title')){clearInterval(iv);st.drive=T()}},50); },MS,K);
+await p.goto(`http://127.0.0.1:${port}/?cloud=off&p2p=off&help=0&weather=clear&time=13`,{waitUntil:'domcontentloaded',timeout:120000}); await p.waitForFunction(()=>window.__st.drive,{timeout:240000,polling:200}); const s=await p.evaluate(()=>window.__st); const f=x=>(x/1000).toFixed(1);
+console.log(label,'title',f(s.lift),'drive',f(s.drive),'| links at title',s.ll,'end',s.links,'early',s.early,'| taps',s.steps.map(f).join(' ')); await p.close(); } await b.close(); process.exit(0);

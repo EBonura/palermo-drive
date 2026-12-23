@@ -1455,10 +1455,10 @@ if (params.get('warm') === 'off') renderer.compile(scene, camera); // [perf pass
 // and the ones that arrive later (a tile's bridge or fence, a mission's beams, the shadow pass's depth programs, the drink shader) are linked when they join the scene, not at their first draw; ?warm=off for comparing
 let uploadStreetMap;
 const programs = createProgramGate(renderer);
-let warmAhead = () => {}, warmDrip = () => false, warmHeld = false, covered = false;
+let warmAhead = () => {}, warmDrip = () => false, twinMissing = null, prepareGarage = null, warmHeld = false, covered = false;
 addEventListener('pd-cover', e => { covered = e.detail; });   // the squares of a transition (src/ui/transition.js) are over the whole screen
 if (params.get('warm') !== 'off') {
-  const warm = createWarm({ renderer, scene, camera, prewash: dayNight.prewash });
+  const warm = createWarm({ renderer, scene, camera, prewash: dayNight.prewash, programs });
   warm.first();
   warm.warmDepth();
   warm.warmLate();
@@ -1468,14 +1468,17 @@ if (params.get('warm') !== 'off') {
   hooks.prep = warm.prepare;
   hooks.prepOne = warm.prepareOne;
   hooks.prepFade = warm.prepareFade;
-  warmDrip = () => { const shown = warm.drip(programs.ready, covered && game.state !== 'title' && !game.garage); if (UNSEEN.hold && !warm.fadesLeft && programs.ready()) UNSEEN.hold = false; return shown; };
+  warmDrip = (loading = false) => { if (loading) return warm.drip(false, true); const shown = warm.drip(covered && game.state !== 'title' && !game.garage); if (UNSEEN.hold && !warm.fadesLeft && programs.allReady()) { UNSEEN.hold = null; warm.stats.held = performance.now() - liftAt; } return shown; };
   // A transition reveals nothing before its shaders are there (src/ui/transition.js): the drive waits for the last of what was put off; the title's own screens and the Garage draw none of it.
-  hooks.programsReady = () => (game.state === 'title' || !!game.garage || !warm.left) && programs.ready();
+  hooks.programsReady = () => game.state === 'title' || game.garage ? programs.ready() : !warm.left && programs.allReady();
   hooks.programsIdle = programs.ready;   // a tile's part waits outside the scene until its programs are linked (src/city/world.js place)
   hooks.initTex = t => renderer.initTexture(t);   // Send a texture to the GPU before its first draw (src/streetlife/pubs.js).
   drunk.warm(renderer);
   if (window.game) window.game.warm = warm;
   warmAhead = warm.ahead;
+  twinMissing = warm.twinMissing;
+  prepareGarage = () => warm.askAhead(() => game.prepareGarage?.());
+  game.claimPrograms = warm.claim;
   warm.later({ ask: () => { vehicle.prepareCabin(renderer); return true; } });
   warm.later({ draw: true, ask: () => { vehicle.warmCabin(renderer); return true; } });
   // A restored context has no programs. Ask for all of them together again, as at the start: one at a time, each at its first draw, took a phone longer than the first load.
@@ -1490,7 +1493,7 @@ if (params.has('rec')) import('./diag/rec.js').then(m => { rec = m.startRec({ ga
 // never shows tiles popping in; the rest of the ring keeps building behind it. The flyover clock holds at 0 meanwhile (a moving camera
 // would bring new tiles into view), and world.hurry lets the streamer use most of each frame while the screen is covered. The wait is
 // capped so a slow phone still gets in.
-let titleT0 = -1;
+let titleT0 = -1, liftAt = 0;
 // While the loading screen covers the canvas a drawn frame shows nobody anything, and drawing took a fifth of the load on a slow CPU: one frame in every LOAD_DRAW_MS is drawn (the draw is still what uploads
 // textures and buffers and links programs, so it is not stopped; a longer gap made the load slower), the rest of each frame goes to the streamer, and the props builders, which take their turn in a draw, get it in every frame (drawing
 // every frame instead built them no sooner). ?loaddraw=0 draws every frame, as before.
@@ -1502,6 +1505,8 @@ if (world) world.hurry = 2;   // 2: the long build budget of the first loading s
   const settled = calm >= 2 || performance.now() - t0 >= 25000;
   if (settled) warmAhead();
   if (!settled || !programs.open()) {
+    if (settled && prepareGarage) { prepareGarage(); prepareGarage = null; }
+    warmDrip(true);   // while the driver has room it gets the programs of what comes after the title, so the first drive does not wait for them
     // The first quiet frame has the near geometry. Draw it under cover
     // instead of deferring all its buffer uploads to the first reveal.
     if (calm === 1) loadDrawn = -Infinity;
@@ -1514,8 +1519,8 @@ if (world) world.hurry = 2;   // 2: the long build budget of the first loading s
     signage.warm(renderer);
   }
   const el = document.getElementById('loading');
-  loadingUp = UNSEEN.on = false; UNSEEN.hold = params.get('warm') !== 'off'; dropEarly();
-  titleT0 = performance.now();
+  loadingUp = UNSEEN.on = false; UNSEEN.hold = twinMissing; dropEarly();
+  titleT0 = liftAt = performance.now();
   if (window.pdLoading) pdLoading.leave(() => { titleT0 = performance.now(); });   // the screen fades out, then the squares flip away (src/loading-tips.js); the screen stays in the page, hidden, for the long transitions
   else { el.classList.add('out'); setTimeout(() => el.classList.add('gone'), 500); }
   prewarmAudio(1);   // one spare audio context: the first one the page makes opens the audio device (100 to 200 ms, the rest are about 1 ms), so it is made here and not in the first tap (src/audio/audio-recover.js). Not before the lift: that would hold the first screen back
@@ -1757,7 +1762,6 @@ function frame(now) {
   if (groundGuide) { groundGuide.mesh.visible = !sfida?.active(); groundGuide.update(dt); }   // no marks on the road during a Sciarra (the owner, 11 Dec 2026)
   if (loadingUp && LOAD_DRAW_MS > 0) { const tn = performance.now(); if (tn - loadDrawn < LOAD_DRAW_MS) { propsApi.pump?.(camera); return; } loadDrawn = tn; }
   propsApi.held = loadingUp || covered || recovery.rebuilding;   // the props' turn comes before the question, not inside the draw: what it asks for would stand in front of whatever the draw still needs
-  if (UNSEEN.hold) titleT0 = performance.now();   // the title's flight starts when what comes and goes on the way can fade
   if (!loadingUp && warmDrip()) warmHeld = true;   // something showed itself before its shader's turn: the picture on the screen stays until the shader is there
   if (warmHeld) { if (!programs.open()) return; warmHeld = false; }
   if (propsApi.held) { propsApi.pump?.(camera); warmAhead(); if (!programs.open()) return; }

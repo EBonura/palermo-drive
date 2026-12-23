@@ -8,13 +8,13 @@
 // Nothing here changes what is drawn: the programs are the ones the first draw would have made (same material, same object, same scene for the lights and fog; the depth ones with a render target set, as the shadow pass has).
 // A material is looked at once per kind of object (a WeakMap of sets), so a tile whose materials are all known costs one walk over its meshes.
 import * as THREE from 'three';
-import { prepareBuildingFade } from './lodfade.js';
+import { prepareBuildingFade, twinOf } from './lodfade.js';
 import { raisedMaterial } from '../roads/streets.js';
 import { pedaloMaterial } from '../jobs/pedalo-material.js';
 import { surfStreet } from './city-surface.js';
 import { concreteStandIn, wallStandIn } from '../walls/wall-tex.js';
 
-export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(mesh): src/environment/daynight.js, what a material gets at its first draw before its program is chosen
+export function createWarm({ renderer, scene, camera, prewash, programs }) {   // prewash(mesh): src/environment/daynight.js, what a material gets at its first draw before its program is chosen
   let seen = new WeakMap();
   const depthMats = new Map(), keep = [];   // material > the kinds of object already compiled with it; depth variant key > its MeshDepthMaterial (kept, so the programs stay cached)
   const stats = { main: 0, depth: 0, ms: 0, busy: 0 };   // busy: inside a compile of ours (tools/perf/shaders.mjs reads it to tell a program linked ahead from one linked at its first draw)
@@ -36,6 +36,11 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
     try { fn(); } finally { scene.fog = fog; renderer.setRenderTarget(prev); }
   }
   function compile(o) { stats.busy++; try { renderer.compile(o, camera, scene); } finally { stats.busy--; } }
+  // The programs asked for ahead of time are kept apart (programs.behind): a draw does not wait for them, until something that is drawn needs one.
+  const behind = programs.behind;
+  let ahead_ = false;   // inside drip: what is linked now is for later
+  const claim = m => { if (behind.size && !ahead_ && m) for (const p of renderer.properties.get(m).programs?.values() || []) behind.delete(p); };
+  const claimAll = o => { for (const m of [].concat(o.material || [])) { claim(m); if (behind.size && o.castShadow) claim(o.customDepthMaterial || depthMats.get(depthKey(o, m))); } };
   function depthKey(o, m) {
     if (m.displacementMap || m.alphaMap || m.alphaToCoverage || (m.clippingPlanes && m.clippingPlanes.length) || o.isBatchedMesh || o.isPoints || o.isLine || o.isSprite) return -1;
     const side = m.shadowSide !== null && m.shadowSide !== undefined ? m.shadowSide : SHADOW_SIDE[m.side];
@@ -64,12 +69,13 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
   // Is any material of this mesh new as this kind of object? Then it is noted as seen, given its last touches (prewash), and its programs are to be asked for.
   function isFresh(o) {
     if (!on || !ok(o) || !o.material) return false;
+    claimAll(o);
     const k = kind(o); let fresh = false;
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) { let set = seen.get(m); if (!set) seen.set(m, set = new Set()); if (!set.has(k)) { set.add(k); fresh = true; } }
     if (fresh && prewash) prewash(o);
     return fresh;
   }
-  const depths = o => { for (const m of Array.isArray(o.material) ? o.material : [o.material]) depth(o, m); };
+  const depths = o => { for (const m of Array.isArray(o.material) ? o.material : [o.material]) depth(o, m); claimAll(o); };
   function prepareOne(o) {   // one node of what prepare walks (src/city/world.js place() calls it a slice at a time, so a tile's part is not prepared in one frame)
     const t0 = performance.now();
     if (!isFresh(o)) return;   // every material of this mesh has been through here as this kind of object
@@ -95,9 +101,9 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
   }
 
   // What the first picture cannot show waits for its turn: the loading screen lifts on the programs of what is visible, and the others (the cockpit, the player on foot, the rain, the places reached later) are
-  // asked for one at a time while the title is up, each when the driver has nothing left to do. So a question to the driver never has more than one program in front of it (src/render/programs-ready.js).
+  // asked for from the moment the driver has room, and are kept apart (programs.behind), so nothing that is drawn waits for them (src/render/programs-ready.js).
   // Play starts behind a transition, and that waits for the last of them (hooks.programsReady). docs/PERF.md "Shaders the first picture does not need".
-  // The dithered twins of the buildings' and the props' materials come first (fades): until they are there the title's camera stands still and no building changes its detail.
+  // The dithered twins of the buildings' and the props' materials come first (fades), and first of all the one a fade is waiting for (twinMissing).
   const later = [], fades = [];
   let holding = false;
   const unseen = o => !o.visible && !o.userData.showsInDraw;   // showsInDraw: what decides inside the draw whether it shows (src/vehicles/shell.js)
@@ -117,27 +123,52 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
   const queued = new WeakSet();
   function putOff(o) { if (!queued.has(o) && ok(o) && o.material) { queued.add(o); later.push({ o: wait(o), ask: () => prepareNow(o) }); } }
   function fadeNow(o) { let asked = false; prepareBuildingFade(o, x => { asked = prepareNow(x); }); return asked; }
+  function twinMissing(o) {
+    if (!o.isMesh || o.userData.noFade) return false;
+    const k = kind(o);
+    for (const m of [].concat(o.material)) {
+      const twin = twinOf(m);
+      if (!seen.get(twin)?.has(k)) { if (fades[0] !== o) fades.unshift(wait(o)); return true; }
+      for (const p of renderer.properties.get(twin).programs?.values() || []) if (!p.isReady()) return true;
+    }
+    return false;
+  }
   function prepareFade(o) { if (holding) fades.push(wait(o)); else fadeNow(o); }
   function first() {   // instead of renderer.compile(scene), with ahead() for whatever becomes visible before the screen lifts
     holding = true;
     prepare(scene);
   }
-  // After the lift, once a frame and before its draw. The next one, if the driver is idle; all of them behind a cover (covered). What has become visible before its turn is asked for at once, and the answer
-  // is true: the frame must not be drawn before the driver has finished. A job with draw set draws by itself: only behind a cover, and only when every program is there.
-  function drip(idle, covered) {
-    holding = false;
+  // After the lift, once a frame and before its draw: the next ones, a few at a time (ATONCE: one by one the driver has nothing to do in parallel, and a player who taps at once waited longer than before);
+  // all of them behind a cover (covered). What becomes visible before its program is there is claimed, and the answer is true: the frame must not be drawn before the driver has finished.
+  // A job with draw set draws by itself: only behind a cover, and only when every program is there.
+  const ATONCE = 32;
+  let asked = [];   // what is being linked for later: { o, programs }
+  function ask(o, fn) {
+    const n = new Set(renderer.info.programs);
+    ahead_ = true;
+    try { fn(); } finally { ahead_ = false; }
+    const made = renderer.info.programs.filter(p => !n.has(p));
+    for (const p of made) behind.add(p);
+    if (made.length) asked.push({ o, made });
+  }
+  function drip(covered, loading = false) {   // loading: the screen is still up, and what is asked for here does not keep it there
+    holding = loading;
     let shown = false;
     for (let i = later.length; i--;) { const { o } = later[i]; if (o && !hidden(o)) { const [job] = later.splice(i, 1); if (alive(o) && job.ask()) shown = true; } }
-    while (fades.length) {
-      if (!covered && !idle()) return shown;
-      const o = fades.shift();
-      if (alive(o) && fadeNow(o) && !covered) return shown;
-    }
-    while (later.length) {
-      const { o, ask, draw } = later[0];
-      if (draw ? !covered || !idle() : !covered && !idle()) break;
+    asked = asked.filter(({ o, made }) => {
+      if (made.every(p => !renderer.info.programs.includes(p) || p.isReady())) { for (const p of made) behind.delete(p); return false; }
+      if (!o || hidden(o)) return true;
+      for (const p of made) behind.delete(p);
+      shown = true;
+      return false;
+    });
+    const room = () => covered || programs.unfinished() < ATONCE;   // the driver always has something to do, never a long queue in front of what is wanted next
+    while (fades.length && room()) { const o = fades.shift(); if (alive(o)) ask(null, () => fadeNow(o)); }
+    while (later.length && room()) {
+      const { o, ask: fn, draw } = later[0];
+      if (draw && !(covered && programs.allReady())) break;
       later.shift();
-      if ((!o || alive(o)) && ask() && !covered) break;
+      if (!o || alive(o)) ask(o, fn);
     }
     return shown;
   }
@@ -250,5 +281,5 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
     later.length = 0; holding = false; for (const o of fades.splice(0)) fadeNow(o);
     prepare(scene); warmDepth(); warmLate(); for (const j of later.splice(0)) j.ask();
   }
-  return { prepare, prepareOne, warmDepth, warmLate, first, drip, later: job => later.push(job), prepareFade, get left() { return fades.length + later.length; }, get fadesLeft() { return fades.length; }, ahead, again, stats, get seen() { return seen; }, kind, off() { on = false; } };
+  return { prepare, prepareOne, warmDepth, warmLate, first, drip, twinMissing, askAhead: fn => ask(null, fn), claim: root => root.traverse(o => { if (o.material) claimAll(o); }), later: job => later.push(job), prepareFade, get left() { return fades.length + later.length; }, get fadesLeft() { return fades.length; }, ahead, again, stats, get seen() { return seen; }, kind, off() { on = false; } };
 }

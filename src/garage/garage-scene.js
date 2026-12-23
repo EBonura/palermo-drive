@@ -269,6 +269,9 @@ export function createGarageScene({ renderer, vehicle, game }) {
     clearThumbs() { thumbQ.length = 0; dropNext(); },
     // what the camera looks at: { mode: 'orbit' | 'side' | 'rear' | 'front', d, h, ly } (the garage UI picks one per category)
     setFocus(f) { focus = f || { mode: 'orbit', d: 8.4, h: 3.0, ly: 0.75 }; },
+    // Everything the first entry needs, built while the loading screen has only shaders to wait for (src/main.js waitForCity): the garage's light gives every material of the vehicle a program of its own,
+    // and asked for on entry they kept a first drive waiting. The room stays for the visit either way.
+    prepare() { if (open || room) return; buildRoom(); setLook(garage.look()); renderer.compile(scene, camera); },
     enter(look) {
       buildRoom();
       savedExposure = renderer.toneMappingExposure; renderer.toneMappingExposure = room.exposure;
@@ -276,6 +279,7 @@ export function createGarageScene({ renderer, vehicle, game }) {
       setLook(look || garage.look());
       frame(0.016, 0);
       renderer.compile(scene, camera);
+      game.claimPrograms?.(scene);   // from here on they are waited for
     },
     leave() {
       if (!open) return;

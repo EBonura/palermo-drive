@@ -26,8 +26,10 @@ if (!THREE.ShaderChunk.alphatest_pars_fragment.includes('uFadeA')) {
 
 // Behind the first loading screen nobody sees a fade: everything goes straight to where its fade would end (src/main.js sets it). The dithering clones would ask the driver for programs of their own, and
 // throwing one of those away while the driver works through its queue makes WebKit wait for all of it, and lose the context (docs/PERF.md "Shaders nobody waits for").
-// hold: for the moment after it, until the clones' programs are there: what is on the screen stays, and nothing starts to fade.
-export const UNSEEN = { on: false, hold: false };
+// hold: after it, until the last clone's program is there, (mesh) => true while the program of this mesh's clones is not (src/render/warm.js twinMissing): its fade starts a moment later, and what is on the
+// screen stays until then.
+export const UNSEEN = { on: false, hold: null };
+export const twinOf = base => pairOf(base).m[0];
 
 export function beginFade(obj, mode, a = { value: 0.001 }) {   // a: the ramp, shared by the two sides of a crossfade
   const h = { a, m: { value: mode }, swaps: [], clones: new Map() };
@@ -129,7 +131,7 @@ export function fadeStep(im, want, dt, ramp) {
   const u = im.userData;
   if (u.fs === undefined) { u.fs = 0; u.fa = 0.001; u.fbase = im.material; }
   if (u.fs === (want ? 1 : 0) && im.material === u.fbase) return u.fs;
-  if (UNSEEN.hold && u.fs < 2) return u.fs;
+  if (UNSEEN.hold && u.fs < 2 && UNSEEN.hold(im)) return u.fs;
   if (UNSEEN.on) { u.fs = want ? 1 : 0; u.fa = 0.001; im.material = u.fbase; if (im.onBeforeRender === applyFade) im.onBeforeRender = u.fhook; return u.fs; }
   if (want) {
     if (u.fs === 0) { u.fs = 2; u.fa = 0.001; }

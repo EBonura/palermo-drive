@@ -578,7 +578,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         sliced = true;
         // Drawing a part whose programs are still being linked stops the frame until they are. Let it wait outside the scene instead: what it replaces stays up meanwhile.
         // Not under a loading screen, where main.js holds the drawing itself, and not for ever.
-        for (const t0 = performance.now(); !world.hurry && hooks.programsIdle && (!hooks.programsIdle() || (building && UNSEEN.hold)) && performance.now() - t0 < 8000;) yield new Promise(r => setTimeout(r, 16));
+        for (const t0 = performance.now(); !world.hurry && hooks.programsIdle && (!hooks.programsIdle() || (building && fadeWaits(obj, t))) && performance.now() - t0 < 8000;) yield new Promise(r => setTimeout(r, 16));
       }
       if ((name === 'bldLow' || name === 'bldFull') && !tele && !world.hurry && hooks.occ?.stageBuilding)
         yield* hooks.occ.stageBuilding(t, obj, nodes, name === 'bldLow');
@@ -593,6 +593,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     if (name === 'bldDet' && t.parts.bldDet) joinDetail(t, obj);   // (more cells of the detail that is there)
     else setPart(t, name, obj, tris, sliced);
   }
+  const fadeWaits = (obj, t) => { if (!UNSEEN.hold) return false; for (const o of [obj, t.parts.bldLow, t.parts.bldFull]) { let w = false; o?.traverse(m => { w ||= UNSEEN.hold(m); }); if (w) return true; } return false; };   // the two sides of the crossfade that follows
   function setPart(t, name, obj, tris, done) {
     const old = t.parts[name];
     if (old) disposeObj(old);
