@@ -29,6 +29,7 @@ try {
   const p=await browser.newPage(), errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   await p.setContent('<canvas id="view"></canvas>');
+  await p.evaluate(()=>{window.PALERMO_DATA={bounds:[0,0,1,1]}});   // core.js reads the city's data as it loads
   await p.addScriptTag({content:bundle.outputFiles[0].text});
   assert.deepEqual(errors,[]);
   const stats=await p.evaluate(async()=>{
