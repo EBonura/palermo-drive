@@ -7,10 +7,11 @@ import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from '../vehicles/pa
 import { buildTwoWheelTrafficGeometry } from '../vehicles/traffic-geometry.js';
 import { TWO_WHEEL_MODELS } from '../vehicles/two-wheel-builder.js';
 import { streetFinish } from '../vehicles/street-finish.js';
-import { distanceMesh, budgets } from '../vehicles/detail.js';
+import { distanceMesh, reducedFrom, budgets } from '../vehicles/detail.js';
 import { weldModel } from '../core/weld.js';
 
-// name -> { model, levels }: model is the finished triangle list (a theft and a remote driver use it), levels[i] what the street draws within budgets[i]; the same geometry may stand for several levels
+// name -> { userData, levels, model }: levels[i] is what the street draws within budgets[i]; the same geometry may stand for several levels. userData: the seats and so on. model: the finished
+// vehicle where that is no plain triangle list; where it is one, levels[0] is its welded copy and gives it back (unweld) to a theft or a remote driver, and no list is kept.
 export function buildModelSet() {
   // the moving cars of the traffic's own (panda, punto, smart, taxi, van and the patrol cars) are built with their cabin, as the families are (src/vehicles/cabin.js)
   const base = withCabins(buildModels), set = {};
@@ -21,9 +22,8 @@ export function buildModelSet() {
     // Keep the inexpensive original for distant batches. Share the same
     // foreground exterior between the street, a theft and a remote driver.
     const model = distanceMesh(streetFinish(name, base[name], VEHICLE_FAMILIES[name]), budgets[0]);
-    // The theft and remote-player paths still consume the original triangle
-    // lists. Only the street pool uses an indexed copy. The weld replaces
-    // every attribute, so only normals need a private copy up front.
+    // The street pool uses an indexed copy. The weld replaces every
+    // attribute, so only normals need a private copy up front.
     const draw = new THREE.BufferGeometry();
     for (const [key, attr] of Object.entries(model.attributes)) draw.setAttribute(key, key === 'normal' ? attr.clone() : attr);
     const levels = [model.index ? model : weldModel(draw)];
@@ -31,7 +31,8 @@ export function buildModelSet() {
     // the three closest levels before falling back to a distant shell.
     for (let i = 1; i < budgets.length; i++) levels.push(i >= 3 && (name === 'vespa' || name === 'vespaB') ? weldModel(scooterLevel(i))
       : distanceMesh(i >= 3 && model !== base[name] ? base[name] : levels[0], budgets[i]));
-    set[name] = { model, levels };
+    for (const g of levels) if (g !== levels[0] && g.userData.reduced && !reducedFrom(levels[0], g)) delete g.userData.reduced;   // (from the original, which is not kept: it cannot be made again)
+    set[name] = { userData: model.userData, levels, model: model.index || !levels[0].index ? model : null };
   }
   return set;
 }
@@ -48,7 +49,7 @@ export function packModelSet(set) {
     }
     return ids.get(g);
   };
-  const names = Object.entries(set).map(([name, { model, levels }]) => [name, geo(model), levels.map(geo)]);
+  const names = Object.entries(set).map(([name, { userData, levels, model }]) => [name, userData, levels.map(geo), model && geo(model)]);
   return { value: { names, geos, arrays }, transfer: [...new Set(arrays.map(a => a.buffer))] };
 }
 export function openModelSet({ names, geos, arrays }) {
@@ -61,7 +62,7 @@ export function openModelSet({ names, geos, arrays }) {
     if (d.sphere) g.boundingSphere = new THREE.Sphere(new THREE.Vector3(d.sphere[0], d.sphere[1], d.sphere[2]), d.sphere[3]);
     return g;
   });
-  return Object.fromEntries(names.map(([name, model, levels]) => [name, { model: made[model], levels: levels.map(i => made[i]) }]));
+  return Object.fromEntries(names.map(([name, userData, levels, model]) => [name, { userData, levels: levels.map(i => made[i]), model: model === null ? null : made[model] }]));
 }
 
 // What the worker of src/loading-tips.js built, or null when there is none, it has not even started (a slow line: building here is sooner) or it failed.

@@ -22,7 +22,7 @@ const isSrc = o => o.name !== '' && (o.name.startsWith('struct_') || o.name.star
 
 export function createCameraClear({ scene, groundY }) {
   const off = location.search.includes('noclear');
-  const groups = new Map();   // Object3D -> record
+  const groups = new Map(), NONE = new Float32Array(0);   // Object3D -> record
   let world = null, scanT = 9, seen = 0, ms = 0, frames = 0, worst = 0;
   const near = [], st = { h: 99, hh: 99, k: 1 }, _b = new THREE.Box3();
 
@@ -30,7 +30,7 @@ export function createCameraClear({ scene, groundY }) {
     if (!world) world = scene.getObjectByName('world'); if (!world) return;
     seen++;
     const visit = o => {
-      if (o.userData.footSite || isSrc(o)) { let r = groups.get(o); if (!r) groups.set(o, r = { o, box: null, state: 0, mi: 0, ti: 0, meshes: null, tris: new Float32Array(9 * 2048), n: 0, bins: new Map(), ras: new Map(), n3: 0, seen }); r.seen = seen; return; }
+      if (o.userData.footSite || isSrc(o)) { let r = groups.get(o); if (!r) groups.set(o, r = { o, box: null, state: 0, mi: 0, ti: 0, meshes: null, tris: NONE, n: 0, bins: new Map(), ras: new Map(), n3: 0, seen }); r.seen = seen; return; }
       if (!o.isMesh) for (const c of o.children) visit(c);
     };
     visit(world);
@@ -64,14 +64,14 @@ export function createCameraClear({ scene, groundY }) {
         // A29 runs under more than 60 m of rock. A tunnel ceiling remains
         // relevant at any depth. room() still filters by the driver's floor.
         if (!(rel < WIN_HI && (rel > WIN_LO || r.o.name.startsWith('struct_t')))) continue;
-        if ((r.n + 1) * 9 > r.tris.length) { const t = new Float32Array(r.tris.length * 2); t.set(r.tris); r.tris = t; }
+        if ((r.n + 1) * 9 > r.tris.length) { const t = new Float32Array(Math.max(9 * 64, r.tris.length * 2)); t.set(r.tris); r.tris = t; }
         const o = r.n * 9, T = r.tris; T[o] = ax; T[o + 1] = ay; T[o + 2] = az; T[o + 3] = bx; T[o + 4] = by; T[o + 5] = bz; T[o + 6] = cx; T[o + 7] = cy; T[o + 8] = cz;
         for (let i = Math.floor(x0 / TILE); i <= Math.floor(x1 / TILE); i++) for (let j = Math.floor(z0 / TILE); j <= Math.floor(z1 / TILE); j++) { const k = i * 65536 + j; let l = r.bins.get(k); if (!l) r.bins.set(k, l = []); l.push(r.n); }
         r.n++;
       }
       r.mi++; r.ti = 0;
     }
-    r.state = 2; r.meshes = null;
+    r.state = 2; r.meshes = null; r.tris = r.tris.slice(0, r.n * 9);   // no more than it holds: most models have few undersides or are never come near
     return true;
   }
 

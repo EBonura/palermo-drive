@@ -13,10 +13,13 @@ assert.ok(readFileSync(join(root,portraits)).equals(readFileSync(join('assets',p
   'Packaged caller portraits differ from the source sheet');
 const suffix=/\.[0-9a-f]{10}\.webp$/;
 const maps=readdirSync(root,{recursive:true}).filter(path=>suffix.test(path));
-const expected=['peds/lpc/atlas','peds/lpc/garage','peds/lpc/tifosi','textures/sprites/scrub',
+const expected=['peds/lpc/atlas','peds/lpc/garage','textures/sprites/scrub',
   'textures/detail/palermo','textures/detail/cassaro-grain','textures/detail/cassaro-basole'];
 const decode=path=>sharp(path).ensureAlpha().raw().toBuffer({resolveWithObject:true});
 let original=0,encoded=0,channels=0;
+// The driver's sheets are cut by tools/build/driver-pages.mjs. Every other hashed map must be in the list above, so a new one is compared too.
+const ids=maps.map(path=>path.replaceAll('\\','/').replace(suffix,'')).filter(id=>!id.startsWith('peds/lpc/driver/'));
+assert.deepEqual(ids.sort(),[...expected].sort());
 for(const id of expected){
   const matches=maps.filter(path=>path.replaceAll('\\','/').replace(suffix,'')===id);
   assert.equal(matches.length,1,id);

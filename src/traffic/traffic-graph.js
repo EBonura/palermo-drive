@@ -13,6 +13,7 @@
 
 import { fastAt, isFastRoad } from '../roads/road-class.js';   // the fast roads (the Viale's carriageways too): nobody double-parks there (src/traffic/gags.js)
 import { UNBUILT } from '../roads/unbuilt-roads.js';   // road segments the game does not build (assets/missions/snap-unbuilt.mjs): the graph leaves them out
+import { FlatGrid } from '../core/flat-grid.js';
 
 export const CLASS = { // r: priority rank, v: free speed in m/s, w: spawn weight per metre, d: density of cars per lane metre (1 = old centro value)
   motorway: { r: 5, v: 24, w: 3.2, d: 1.1, fast: true, ow: true }, motorway_link: { r: 4, v: 15, w: 1, d: 0.8, ow: true },
@@ -31,12 +32,14 @@ const hyp2 = (a, b) => Math.sqrt(a * a + b * b);
 let unbuiltCells = null;
 function isUnbuilt(ax, az, bx, bz) {
   if (!unbuiltCells) {
-    unbuiltCells = new Map();
-    const add = (x, z, seg) => { const ks = new Set(); for (const dx of [-0.3, 0.3]) for (const dz of [-0.3, 0.3]) ks.add(Math.floor((x + dx) / 16) * 65536 + Math.floor((z + dz) / 16)); for (const k of ks) { let a = unbuiltCells.get(k); if (!a) unbuiltCells.set(k, a = []); a.push(...seg); } };   // in the cells of both ends, widened by the 0.3 m of the match
+    unbuiltCells = new FlatGrid(put => {
+    const add = (x, z, seg) => { const ks = new Set(); for (const dx of [-0.3, 0.3]) for (const dz of [-0.3, 0.3]) ks.add(Math.floor((x + dx) / 16) * 65536 + Math.floor((z + dz) / 16)); for (const k of ks) { for (const v of seg) put(k, v); } };   // in the cells of both ends, widened by the 0.3 m of the match
     for (const run of UNBUILT) for (let i = 0; i + 3 < run.length; i += 2) { const seg = [run[i], run[i + 1], run[i + 2], run[i + 3]]; add(seg[0], seg[1], seg); add(seg[2], seg[3], seg); }
+    }, Float64Array);
   }
-  const a = unbuiltCells.get(Math.floor(ax / 16) * 65536 + Math.floor(az / 16)); if (!a) return false;
-  for (let i = 0; i < a.length; i += 4) {
+  const c = unbuiltCells.cell(Math.floor(ax / 16) * 65536 + Math.floor(az / 16)); if (c < 0) return false;
+  const { at, items: a } = unbuiltCells;
+  for (let i = at[c], end = at[c + 1]; i < end; i += 4) {
     if (Math.abs(a[i] - ax) < 0.3 && Math.abs(a[i + 1] - az) < 0.3 && Math.abs(a[i + 2] - bx) < 0.3 && Math.abs(a[i + 3] - bz) < 0.3) return true;
     if (Math.abs(a[i + 2] - ax) < 0.3 && Math.abs(a[i + 3] - az) < 0.3 && Math.abs(a[i] - bx) < 0.3 && Math.abs(a[i + 1] - bz) < 0.3) return true;
   }

@@ -54,6 +54,7 @@ export function wheelBatchGeometry(source,capacity) {
   const g=new THREE.BufferGeometry();
   g.setIndex(source.index);
   for(const [name,a] of Object.entries(source.attributes)) g.setAttribute(name,a);
+  g.boundingSphere=source.boundingSphere?.clone() ?? null;   // (the numbers may be gone by the time somebody asks: drawnOnly, src/vehicles/detail.js)
   const motion=new THREE.InstancedBufferAttribute(new Float32Array(capacity*2),2);
   g.setAttribute('wheelMotion',motion.setUsage(THREE.DynamicDrawUsage));
   return g;

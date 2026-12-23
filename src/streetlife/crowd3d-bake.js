@@ -21,7 +21,7 @@ const T = {
   Group, MeshBasicMaterial, NearestFilter, Quaternion, QuaternionKeyframeTrack, SRGBColorSpace,
   Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3, VectorKeyframeTrack
 };
-export const POINTS = 384, CORNERS = 512*3, TILE = 192;
+export const POINTS = 336, CORNERS = 512*3, TILE = 192;
 export const COLS = Math.ceil(Math.sqrt(looks.length));
 export const ROWS = Math.ceil(looks.length / COLS);
 
