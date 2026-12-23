@@ -10,6 +10,7 @@
 // Flags: --data=bin|raw (default bin)   --no-prune (keep every context building)   --simplify=0.06 (metres, 0 = off)   --out=dist   --minify=false (readable bundle for profiling)   --sourcemap (diagnostic-only external source map for the app bundle)   --online=false (leave out the multiplayer client)   --test-relay (let the page policy reach a relay on localhost, for tools/online)   --src=<project dir>   --env=stg (the staging site, stg.palermo-drive.it: its own relay, no play log, kept out of search engines; see docs/STAGING.md)
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
+import { packMask } from '../../assets/peds/lpc/mask.js';
 import sharp from 'sharp';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -86,6 +87,14 @@ const [atlasFile, scrubFile, detailFile, grainFile, basoleFile, garageFile] = aw
   losslessImage('textures/detail', 'palermo'), losslessImage('textures/detail', 'cassaro-grain'),
   losslessImage('textures/detail', 'cassaro-basole'), losslessImage('peds/lpc', 'garage'),
 ]);
+
+// The outlines of the same people, for the shadows of the 3D crowd (assets/peds/lpc/atlas.js). A .txt because hosts compress text on the way and nothing else: 378 KB of runs, about 65 on the wire.
+const outlinesFile = await (async () => {
+  const { data, info: { width, height } } = await sharp(path.join(ROOT, 'assets/peds/lpc/atlas.png')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const bytes = packMask(width, height, i => data[i * 4 + 3] > 127), file = 'outlines.' + hash(bytes) + '.txt';
+  fs.writeFileSync(path.join(OUT, 'assets/peds/lpc', file), bytes);
+  return JSON.stringify(file);
+})();
 
 // ---------- 2. JS bundle ----------
 // The entry imports the data loader first (top-level await), then main.js, so window.PALERMO_DATA & co exist
@@ -172,7 +181,7 @@ const res = await esbuild.build({
     __PD_DETAIL__: detailFile, __PD_GRAIN__: grainFile, __PD_BASOLE__: basoleFile,
     __PD_GARAGE_SHEET__: garageFile,
     __PD_PREVIEW_TRACKS__: JSON.stringify(previewTracks.length ? previewTracks : null),
-    __PD_FIELD__: JSON.stringify(FIELD), __PD_ATLAS__: atlasFile, __PD_SCRUB__: scrubFile, __PD_PROD__: 'true', __PD_WORKER__: JSON.stringify('./' + workerName), __PD_CAR_WORKER__: JSON.stringify('./' + carName), __PD_ONLINE__: flag('online', true) !== 'false' ? 'true' : 'false', __PD_PLAYLOG_URL__: JSON.stringify(PLAYLOG), __PD_PLAYLOG_TEST__: flag('playlog', '') ? 'true' : 'false' }, entryNames: SPLIT ? 'app.[hash]' : 'app', outdir: path.join(OUT, 'js'), metafile: true, write: false, logLevel: 'warning',
+    __PD_FIELD__: JSON.stringify(FIELD), __PD_ATLAS__: atlasFile, __PD_OUTLINES__: outlinesFile, __PD_SCRUB__: scrubFile, __PD_PROD__: 'true', __PD_WORKER__: JSON.stringify('./' + workerName), __PD_CAR_WORKER__: JSON.stringify('./' + carName), __PD_ONLINE__: flag('online', true) !== 'false' ? 'true' : 'false', __PD_PLAYLOG_URL__: JSON.stringify(PLAYLOG), __PD_PLAYLOG_TEST__: flag('playlog', '') ? 'true' : 'false' }, entryNames: SPLIT ? 'app.[hash]' : 'app', outdir: path.join(OUT, 'js'), metafile: true, write: false, logLevel: 'warning',
   plugins: [plugin],
 });
 const jsOut = path.join(OUT, 'js');

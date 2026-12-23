@@ -4,11 +4,16 @@
 // same as the far cells of the generated atlas, so there is only one level of detail and no near atlas.
 import * as THREE from 'three';
 import { packCrowd } from '../../../src/workers/crowd-atlas.js';
+import { unpackMask } from './mask.js';
+
+// The outlines alone (tools/build/build.mjs). The 3D crowd is ready well before the loading screen lifts and only the shadows read this atlas then, so the colours (a 28 MB picture to decode, 14 MB packed)
+// are fetched only where the people are drawn flat: without the 3D crowd, or where it failed. The unbundled game has no such file and takes them from the colours.
+const OUTLINES = typeof __PD_OUTLINES__ === 'undefined' ? '' : __PD_OUTLINES__;
 
 export function createLpcAtlas(cast, base, dispatch = null, waitForCrowd = false) {
   const view = document.getElementById('view');
   let generation = 0, disposed = false;
-  let maskOnly = false, packed = null;
+  let maskOnly = false, packed = null, outlines = !!OUTLINES && waitForCrowd;
   const N = cast.length, CPE = 24;
   const farSz = new THREE.Vector2(1, 1), farIdx = cast.map(() => new Int32Array(CPE).fill(-1)), farDone = new Uint8Array(N);
   const far = new THREE.DataTexture(new Uint16Array(1), 1, 1, THREE.RGBAFormat, THREE.UnsignedShort5551Type);
@@ -20,7 +25,8 @@ export function createLpcAtlas(cast, base, dispatch = null, waitForCrowd = false
       if (!waitForCrowd) return;
       waitForCrowd = false;
       maskOnly = success;
-      if (maskOnly && packed) useMask(packed);
+      if (outlines) { if (!success) { outlines = false; load(); } }
+      else if (maskOnly && packed) useMask(packed);
       packed = null;
     },
     pump() {}, want() {}, settle() {}, prioritise() {}, buildNow() {}, nearReady: () => false, pending: () => 0, dispose() {
@@ -80,6 +86,15 @@ export function createLpcAtlas(cast, base, dispatch = null, waitForCrowd = false
   const load = async () => {
     const version = ++generation;
     try {
+      if (outlines) {
+        const [index, bytes] = await Promise.all([fetch(base + 'index.json').then(r => r.json()), fetch(base + OUTLINES).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); })]);
+        const steps = unpackMask(new Uint8Array(bytes));
+        let step;
+        while (!(step = steps.next()).done) await new Promise(r => setTimeout(r, 0));
+        if (disposed || version !== generation) return;
+        cells(index, step.value.W, step.value.H);
+        return upload(step.value.data, true);
+      }
       const file = typeof __PD_ATLAS__ === 'undefined' ? 'atlas.png' : __PD_ATLAS__;
       const [index, blob] = await Promise.all([
         fetch(base + 'index.json').then(r => r.json()),
@@ -98,18 +113,24 @@ export function createLpcAtlas(cast, base, dispatch = null, waitForCrowd = false
       } else result = packCrowd(bmp).value;
       const { W, H, data } = result;
       if (disposed || version !== generation) return;
-      [out.FCW, out.FCH] = index.cell; out.farCol = index.cols; out.farW = W; out.farH = H;
-      out.writers = index.writers;
-      index.entries.forEach((e, v) => { if (v >= N || e.id !== cast[v].id) return; for (const c of Object.keys(e.cells)) farIdx[v][+c] = e.cells[c]; farDone[v] = 1; });   // entries are in the order of the cast (assets/peds/sprites.js)
-      farSz.set(W, H);
-      stats.farTexels = data.length; stats.farCells = index.entries.length * CPE;
+      cells(index, W, H);
       if (maskOnly) useMask(data);
       else {
         if (waitForCrowd) packed = data;
         upload(data, false);
       }
-    } catch (e) { console.warn('LPC pedestrian atlas failed to load', e); }
+    } catch (e) {
+      if (outlines && version === generation && !disposed) { outlines = false; return load(); }   // the colours hold the outlines too
+      console.warn('LPC pedestrian atlas failed to load', e);
+    }
   };
+  function cells(index, W, H) {
+    [out.FCW, out.FCH] = index.cell; out.farCol = index.cols; out.farW = W; out.farH = H;
+    out.writers = index.writers;
+    index.entries.forEach((e, v) => { if (v >= N || e.id !== cast[v].id) return; for (const c of Object.keys(e.cells)) farIdx[v][+c] = e.cells[c]; farDone[v] = 1; });   // entries are in the order of the cast (assets/peds/sprites.js)
+    farSz.set(W, H);
+    stats.farTexels = W * H; stats.farCells = index.entries.length * CPE;
+  }
   load();
   // The pixels are dropped after the upload, so a lost GL context (phones can do this in the background) takes the crowd with it: fetch them again.
   view?.addEventListener('webglcontextlost', reset);
