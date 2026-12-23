@@ -23,12 +23,18 @@ try {
   await new Promise(r=>setTimeout(r,1300));
  await page.evaluate(()=>game.setOnFoot(true))
  await page.waitForFunction(()=>game.car.onFoot&&game.driver3d().action==='Idle')
-  const actor=await (await page.waitForFunction(()=>{
+  // Somebody standing still is greeted by whoever comes by in front of them, and anyone may stop for a look (noticeWalker in src/streetlife/pedestrians.js). They stand there
+  // while their timetable runs on, so that is another scene: only a walk past that nobody interrupts is judged, and there has to be one.
+  let actor, records;
+  const met=[];
+  for(;;){
+  actor=await (await page.waitForFunction(met=>{
     const p=__peds,c=game.car;
     const time=p.streetTime();
     let best=Infinity, chosen;
     for(let i=0;i<p.N.n;i++){
       const path=p.streetPaths[i];
+      if(met.includes(p.streetIds[i]))continue;
       if(!path || !p.streetIds[i] || path.seat || p.RX[i] || p.LEAVE[i]>=0 || p.ST[i]!==0 || p.ACT[i] ||
           path.exitAt!==undefined || !path.speed || path.returnTo || path.escape || Math.abs(path.sideStep||0)>.01)continue;
       const clock=(time+path.phase)%path.period, direction=clock<path.travel?1:-1;
@@ -69,14 +75,19 @@ try {
     };
     requestAnimationFrame(sample);
     return chosen;
-  },{polling:250,timeout:15000})).jsonValue();
+  },{polling:250,timeout:60000},met)).jsonValue();
   await shot('approach');
   for(const [name,at] of [['pass',-.22],['rejoin',1.85]]){
-    await page.waitForFunction(at=>encounter.at(-1)?.along>=at||encounter.at(-1)?.lost,{timeout:12000},at)
+    await page.waitForFunction(at=>encounter.at(-1)?.along>=at||encounter.at(-1)?.lost||encounter.some(f=>f.reaction),{timeout:12000},at)
       .catch(()=>console.log('Incomplete encounter',name));
     await shot(name);
   }
-  const records=await page.evaluate(()=>encounter);
+  records=await page.evaluate(()=>encounter);
+  if(!records.some(f=>f.reaction))break;
+  met.push(actor.key);
+  console.log('Stopped for the player, next walker',actor.model);
+  assert.ok(met.length<8,'a passage without a greeting');
+  }
   if(out){
     const {writeFileSync}=await import('node:fs');
     writeFileSync(resolve(out,'result.json'),JSON.stringify({actor,records}));
