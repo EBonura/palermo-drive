@@ -1358,3 +1358,11 @@ It ends with an error when a view gains more than 10% in draws or triangles; `--
 ## Buildings: detail out of reach is not built (22 Dec 2026)
 
 The detail of the buildings (part `bldDet`: balconies, cables, roof clutter) was built for a whole 500 m tile and shown only within 150 m. The rest stayed in memory with its arrays, since a mesh gives those up only after it is drawn. Now only the 125 m cells within 320 m of the car are built (`cellsDue` in `src/city/world.js`), and they go at 380 m. Kept by the script at the Quattro Canti (`tools/perf/memory.mjs --phone`): 53.5 to 22 MB. The triangle budget still counts the detail of the whole tile (`countDetail`), so the same tiles are full and low as before, and each cell's mesh is byte for byte the one the whole tile gave. With 110 m of lead instead of 170, cells came late at a sixth of the CPU speed.
+
+## Landmarks: what the script keeps of them (23 Dec 2026)
+
+A landmark's texture coordinates and tints are read only by the graphics chip, so their copy goes once they are uploaded (`slimLandmarks` in `src/city/world.js`, for the models of the tiles and for the nine of the centre, which are parts of their own, `lm:<name>`). Positions, normals and index stay: the camera and the walk on foot read them. After a lost graphics context the tile is built again.
+
+The nine centre models were also kept a second time (7.6 MB) so that they need not be built again on the way back. They are built in slices now, and with the CPU slowed six times the centre was back after 48 and 51 s without the copy and 60 and 70 s with it, longest frames alike, so the copy is gone. Built twice in one visit, all 84 meshes are the same byte for byte.
+
+Walls that face away from the camera could be left out without sorting the triangles only where many of them follow each other. They don't: of 68k such landmark triangles at the Quattro Canti 1.4k are in runs of 350 or more, and none of the 193k of the ordinary buildings.
