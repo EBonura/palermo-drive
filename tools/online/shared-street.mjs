@@ -1,6 +1,8 @@
 // Use --root dist-sync for local tests or --root dist-stg --stg 1 for staging only.
 import { start, player, sleep, until, arg } from './lib.mjs';
 import assert from 'node:assert/strict';
+// The simulator in relaysim.mjs only stands in for the relay's basics: it doesn't pass the fleet from player to player, so shared traffic needs the real one.
+if(arg('stg','0')!=='1'&&!arg('relay',''))throw new Error('run it with --relay ws://127.0.0.1:<port>/r, a wrangler dev of relay-worker/ on this machine');
 const h=await start();
 const [x,z]=arg('at','160,-190').split(',').map(Number);
 const staged=arg('stg','0')==='1';

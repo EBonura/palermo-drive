@@ -607,7 +607,8 @@ export function createTraffic(env) {
         // Too close behind something to turn out past it: back up until there is room to, and whoever is right behind backs up too.
         if(v.v<.05 && v.parkingHold){
           if(v.passEnd>0 && Math.min(queue,v.parkingGap)<.05){
-            const need=Math.abs(v.desiredOffset-(v.swerve||0)+(v.base||0))*3+.6-v.passStart;
+            let need=Math.abs(v.desiredOffset-(v.swerve||0)+(v.base||0))*3+.6-v.passStart;
+            if(now-v.stoodAt>4000)need=Math.max(need,1.2);   // nearly out, but a corner touches: a metre back clears it
             if(need>(v.backFor>0 ? .1 : 1) && now-v.stoodAt>1200)back=Math.max(back,need);
           }
           for(let i=0;back>0 && i<obstacleCount;i++){
@@ -865,8 +866,8 @@ export function createTraffic(env) {
       const cj0 = Math.sin(h) * p.dx + Math.cos(h) * p.dz, cj = Math.abs(cj0), sj = Math.sqrt(Math.max(0, 1 - cj * cj)), ha = cj * hl0 + sj * hw0, hw = sj * hl0 + cj * hw0;
       if (Math.abs(b - p.lat) >= hw + ty.W / 2 + 0.4) return false;
       if (cj0 < -0.3) return a + ha > -L2 && a - ha < (short ? p.front + 2 - tv : end) + sp * T + 6;
-      if (a + ha < -L2) return cj0 > 0.3 && sp > 1.5 && a + ha > -L2 - 3 - sp * 2.5;   // (a queue standing behind it is not in its way)
-      return a - ha < end + 2;
+      if (a + ha < -L2) return cj0 > 0.3 && sp > 1.5 && a + ha > -L2 - (p.turn ? 1 + sp * sp * .12 : 3 + sp * 2.5);   // (a queue standing behind it is not in its way; after six seconds of letting them by, nor is one that can still brake)
+      return !(p.turn && cj0 > .7 && sp > 1) && a - ha < end + 2;
     };
     for (let i = 0; i < vs.length; i++) {
       const o = vs[i]; if (o === v || p.o.includes(o)) continue;
@@ -883,11 +884,11 @@ export function createTraffic(env) {
     for (let i = 0; i < n; i++) {
       const c = PK_NEAR[i], al = (c.x - v.x) * e.dx + (c.z - v.z) * e.dz, lat = (c.x - NX[e.a]) * e.rx + (c.z - NZ[e.a]) * e.rz;
       const cj = Math.abs(Math.sin(c.rot) * e.dx + Math.cos(c.rot) * e.dz), sj = Math.sqrt(Math.max(0, 1 - cj * cj));
-      if (Math.abs(al) > v.ty.L / 2 + 6 + c.sp.L / 2) continue;
+      if (al < -v.ty.L / 2 - 6 - c.sp.L / 2 || al > v.ty.L / 2 + 14 + c.sp.L / 2) continue;
       const w = sj * c.sp.L / 2 + cj * c.sp.W / 2;
       if (lat < own) left = Math.max(left, lat + w); else right = Math.min(right, lat - w);
     }
-    return Math.max(own - v.ty.W / 2 - left, right - own - v.ty.W / 2) > 2.9;
+    return Math.max(own - v.ty.W / 2 - left, right - own - v.ty.W / 2) > 3.1;
   }
   // Does anybody come the other way within the 28 m it takes to go round a parked car? One that stands there may be waiting for this one.
   function oncoming(v, e0, nearby, indexed) {
@@ -900,7 +901,8 @@ export function createTraffic(env) {
     return false;
   }
   function planOt(v, e0, o0) {
-    OT.tried++;
+    OT.tried++; v.backFor = 0;
+    const turn = v.otW > 6;   // it has let the others by long enough: closer past, and not put off by who drives on ahead of it or can still brake behind it
     const ty = v.ty, L2 = ty.L / 2, ax = NX[e0.a], az = NZ[e0.a], dx = e0.dx, dz = e0.dz, rx = e0.rx, rz = e0.rz, own = laneOff(e0, v), tv = v.t;
     // back in before the next junction and its stop line (or the one after, when the road only bends at a vertex)
     const n = e0.b, e1 = v.route[1];
@@ -921,6 +923,7 @@ export function createTraffic(env) {
         if (c - ha > front + ty.L + 4 || c + ha < front - 0.5) return 0;
         if (l + hw < own - ty.W / 2 - 0.3 || l - hw > own + ty.W / 2 + 0.3) return 0;
         if (stopped(o)) { add = o; return 1; }
+        if (turn && o !== 'player' && o.v > 1 && Math.sin(o.h) * dx + Math.cos(o.h) * dz > .7) return 0;
         bad = true; return -1;
       };
       for (let i = 0; i < vs.length && !add && !bad; i++) if (vs[i] !== v) chk(vs[i]);
@@ -931,9 +934,9 @@ export function createTraffic(env) {
     }
     if (!busPassWindow(set, front - tv, ty.L)) return otNo('departing');
     if (front + ty.L + 4 > lim) return otNo('junction');
-    if (back - tv - L2 < 1.2 && !roomBehind(v)) return otNo('close');
+    if (back - tv - L2 < 1.2 && !roomBehind(v)) { v.backFor = 2; return otNo('close'); }   // (who stands right behind it backs up: react)
     // which side: the oncoming lane on a two-way road, either on a one-way road; on the asphalt with a margin from the kerb
-    const hwR = e0.w / 2 - 0.3, left = lo - 0.7 - ty.W / 2, right = hi + 0.7 + ty.W / 2;   // (0.7 m clear of it: a car at an angle sticks out)
+    const hwR = e0.w / 2 - 0.3, clear = turn ? .35 : .7, left = lo - clear - ty.W / 2, right = hi + clear + ty.W / 2;   // (0.7 m clear of it: a car at an angle sticks out)
     const sides = [];
     if (left - ty.W / 2 >= -hwR) sides.push(left);
     if (e0.ow && right + ty.W / 2 <= hwR) sides.push(right);
@@ -943,7 +946,8 @@ export function createTraffic(env) {
       // parked cars along the strip
       const nc = avoidance.near(ax + dx * mid + rx * lat, az + dz * mid + rz * lat, (s1 - s0) / 2 + 4, PK_NEAR, true);
       for (let ci = 0; ci < nc; ci++) {
-        const c = PK_NEAR[ci], oa = (c.x - ax) * dx + (c.z - az) * dz, ol = (c.x - ax) * rx + (c.z - az) * rz;
+        const c = PK_NEAR[ci]; if (c.of === v) continue;
+        const oa = (c.x - ax) * dx + (c.z - az) * dz, ol = (c.x - ax) * rx + (c.z - az) * rz;
         // Either projection is at most the half diagonal. Reject cars
         // outside the passing strip before evaluating their orientation.
         const extent = (c.sp.L + c.sp.W) * .5 + 1e-6;
@@ -967,7 +971,7 @@ export function createTraffic(env) {
         if (a > s0 - 1 && a < s1 + 1 && Math.abs(b - lat) < r + 0.8) ok = false;
       }
       if (!ok) { otNo('wall/foot'); continue; }
-      const p = { o: set, lat, ax, az, dx, dz, rx, rz, back, front, ph: back - tv - L2 < 3 ? 0 : 1, t0: time, tb: time, com: false, vmax: 2.5, st: 0, backs: 0, re: false };
+      const p = { o: set, lat, ax, az, dx, dz, rx, rz, back, front, ph: back - tv - L2 < 3 ? 0 : 1, t0: time, tb: time, com: false, vmax: 2.5, st: 0, backs: 0, re: false, turn };
       if (!laneFree(v, p)) { otNo('lane'); continue; }
       return p;
     }
@@ -1007,7 +1011,7 @@ export function createTraffic(env) {
       return true;
     }
     if (p.ph === 1) {
-      if (v.v < 0.1 && otTouch(v, p) < 0.2) {   // stuck with a corner against it: back off a little and try again, twice at most
+      if (v.v < 0.1 && (v.parkingGap < .05 || otTouch(v, p) < 0.2)) {   // stuck with a corner against it: back off a little and try again, twice at most
         if (!p.st) p.st = time;
         else if (time - p.st > 1.5) { if (++p.backs > 2) { otGiveUp('stall'); v.otNext = time + 4; return false; } p.ph = 0; p.re = true; p.tb = time; return true; }
       } else p.st = 0;
@@ -1203,7 +1207,8 @@ export function createTraffic(env) {
       const ahead = v.parkingAhead || (v.parkingAhead = parkingQuery());
       const nc = avoidance.near(v.x + fx * rr * 0.5, v.z + fz * rr * 0.5, rr * 0.5 + 6, ahead.cars, ahead);
       for (let ci = 0; ci < nc; ci++) {
-        const c = ahead.cars[ci], pL = c.sp.L, pW = c.sp.W, oa = (c.x - ax) * e0.dx + (c.z - az) * e0.dz, al = oa - v.t;
+        const c = ahead.cars[ci]; if (c.of === v) continue;
+        const pL = c.sp.L, pW = c.sp.W, oa = (c.x - ax) * e0.dx + (c.z - az) * e0.dz, al = oa - v.t;
         if (oa < -pL / 2 || oa > e0.len + pL / 2 || al > reach + L2 + pL / 2 || al < -(L2 + pL / 2)) continue;
         const side = (c.x - ax) * e0.rx + (c.z - az) * e0.rz, lt = side - vl, off = side - base, apart = Math.min(Math.abs(lt), Math.abs(off));
         // parked.near returns whole cells. The road axes are unit vectors,
@@ -1214,18 +1219,24 @@ export function createTraffic(env) {
         if (apart >= need + 2.5) continue;
         obs[nObs++] = off; obs[nObs++] = need; if (Math.abs(lt) < need && al > 0.5) cg = Math.min(cg, al - L2 - (cj * pL / 2 + sj * pW / 2));
       }
-      for (let mi = 0; nObs && mi < 3; mi++) {   // as much room as it can have (0.35 m), down to a scrape
-        const margin = 0.35 - mi * 0.225; ub = 1e9; lb = -1e9;
-        for (let i = 0; i < nObs; i += 2) { const lt = obs[i], need = obs[i + 1] + margin; if (lt >= 0) ub = Math.min(ub, lt - need); else lb = Math.max(lb, lt + need); }
-        if (lb <= ub && Math.abs(clamp(0, lb, ub)) <= 2.4) { psh = clamp(0, lb, ub); ok = true; break; }
-      }
-      if (psh !== 0) {
-        // Its own half of a two-way street, or over the middle when nobody comes the other way (or it is over already).
-        const radius=ty.W/2+.08, left=radius-e0.w/2, own=e0.ow ? left : radius;
-        const least=psh<own-base && (vl<own-.3 || !oncoming(v,e0,nearby,indexed)) ? left : own;
-        const safe=Math.min(e0.w/2-radius-base,Math.max(least-base,psh));
-        if (safe<lb || safe>ub) ok=false;
-        psh=safe;
+      for (let other = 0; nObs && !ok && other < 2; other++) {   // on the side it is on already, then, where that leaves no room, on the other side of what is in its way
+        psh = 0;
+        for (let mi = 0; mi < 3; mi++) {   // as much room as it can have (0.35 m), down to a scrape
+          const margin = 0.35 - mi * 0.225; ub = 1e9; lb = -1e9;
+          for (let i = 0; i < nObs; i += 2) {
+            const lt = obs[i], need = obs[i + 1] + margin, right = lt >= 0;
+            if (right !== (other > 0 && Math.abs(lt) < need)) ub = Math.min(ub, lt - need); else lb = Math.max(lb, lt + need);
+          }
+          if (lb <= ub && Math.abs(clamp(0, lb, ub)) <= 2.75) { psh = clamp(0, lb, ub); ok = true; break; }
+        }
+        if (psh !== 0) {
+          // Its own half of a two-way street, or over the middle when nobody comes the other way (or it is over already).
+          const radius=ty.W/2+.08, left=radius-e0.w/2, own=e0.ow ? left : radius;
+          const least=psh<own-base && (vl<own-.3 || !oncoming(v,e0,nearby,indexed)) ? left : own;
+          const safe=Math.min(e0.w/2-radius-base,Math.max(least-base,psh));
+          if (safe<lb || safe>ub) ok=false;
+          psh=safe;
+        }
       }
       if (nObs && !ok && cg < 1e9) {
         v.parkingGap=Math.min(v.parkingGap,Math.max(0,cg-.6));
@@ -1341,9 +1352,9 @@ export function createTraffic(env) {
       if (v.otW > 1.2 + (v.id % 5) * 0.4 + (blocker.dp ? 3.5 : 0) && time >= (v.otNext || 0)) {
         v.otNext = time + 0.6;
         const p = planOt(v, e0, blocker);
-        if (p) { v.ot = p; OT.started++; v.otW = 0; if (!(blocker === 'player' || blocker.dp) && Math.random() < 0.5) honk(v); }   // (behind the lapa and a double-parker it honks already)
+        if (p) { v.ot = p; OT.started++; v.backFor = 0; if (!(blocker === 'player' || blocker.dp) && Math.random() < 0.5) honk(v); }   // (behind the lapa and a double-parker it honks already)
       }
-    } else v.otW = 0;
+    } else if (sp > 1 || hold || lit) { v.otW = 0; v.backFor = 0; }   // (somebody who drives past in front of it doesn't start its wait again)
     let acc = a * (1 - Math.pow(sp / v0, 4)) + minI;
     if (v.ot && v.ot.ph === 0) acc = -3;
     if (caution > 0) acc = Math.min(acc, -caution);

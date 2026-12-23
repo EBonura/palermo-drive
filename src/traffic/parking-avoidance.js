@@ -9,7 +9,7 @@ const BRAKE_MARGIN=.09;
 export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
   const extras = [], bounds = [], from = [], to = [], ats = [], aside = {off:0,slope:0};
   let count = 0, extrasNear = 0;   // extrasNear: how many of the last answer were not in the grid
-  function add(p, length, width, shared) {
+  function add(p, length, width, shared, of=null) {
     // Observe the same half-metre, one-byte heading as the PARK packet.
     const c = extras[count++] ??= {sp:{}};
     c.x = shared ? Math.round(p.x*2)/2 : p.x;
@@ -17,6 +17,7 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
     c.rot = shared ? Math.round(p.th*128/Math.PI)*Math.PI/128 : p.th;
     c.sp.L = length; c.sp.W = width;
     c.y = p.y;
+    c.of = of;   // the vehicle itself, which must not go round itself
   }
   // standing: vehicles of this phone alone that have stopped in a shared street (a chase that got stuck, a car at the end of its road). Gone round like a parked car.
   function refresh(shared, peers, standing) {
@@ -25,7 +26,7 @@ export function parkingAvoidance(parked, getLast, abandoned, types, groundY) {
     if (own) add(own, own.length, own.width, shared);
     if (standing) for (const v of standing) if (v.aside && !v.ignored) {
       const c = extras[count] ??= {sp:{}};
-      add({x:v.x,z:v.z,th:v.h}, v.ty.L, v.ty.W, false);
+      add({x:v.x,z:v.z,th:v.h}, v.ty.L, v.ty.W, false, v);
       c.y = undefined;
     }
     for (const v of abandoned) add(v.pose, v.length, v.width, false);

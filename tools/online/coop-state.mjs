@@ -14,6 +14,7 @@ const p = { shown:true, vehicle:'car', x:0, z:1 };
 const duel = createDuel('picciottu', { danger:5, foes:4, perks:perks({ forza:10 }) });
 duel.foes[0].pac = 0; duel.foes[0].down = true;
 duel.foes[2].pac = 7;
+const full = duel.foes[1].pac;   // whatever the balance of the day gives a picciuattu at danger 5
 const s = { type:duel.type, phase:'fight', cx:0, cz:0, duel, foes:duel.foes.map(f => ({ variant:TYPES[f.type].variants[1] })) };
 let hit;
 const co = createCoop({ state:() => s, radius:4.2, root:{ append() {} }, partner:f => { hit = f; } });
@@ -24,7 +25,7 @@ p.vehicle = 'foot';
 co.tick(() => true);
 assert.equal(messages[0][4] >> 4, 5);
 assert.equal(messages[0][4] & 15, 7);
-assert.equal(duel.foes[1].pac, 63);
+assert.equal(duel.foes[1].pac, full);
 assert.deepEqual(messages[1], [28, 17, 3, 40, duel.foes[1].pac, 7, duel.foes[3].pac]);
 assert.deepEqual(s.coop.slots, [1, 2, 3]);
 globalThis.document = { createElement:() => ({ remove() {} }) };
