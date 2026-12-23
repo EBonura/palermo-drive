@@ -104,7 +104,7 @@ export function createWarm({ renderer, scene, camera, prewash, programs }) {   /
   // asked for from the moment the driver has room, and are kept apart (programs.behind), so nothing that is drawn waits for them (src/render/programs-ready.js).
   // Play starts behind a transition, and that waits for the last of them (hooks.programsReady). docs/PERF.md "Shaders the first picture does not need".
   // The dithered twins of the buildings' and the props' materials come first (fades), and first of all the one a fade is waiting for (twinMissing).
-  const later = [], fades = [];
+  const later = [], fades = [], soonest = [];
   let holding = false;
   const unseen = o => !o.visible && !o.userData.showsInDraw;   // showsInDraw: what decides inside the draw whether it shows (src/vehicles/shell.js)
   const hidden = o => { for (let q = o; q; q = q.parent) if (unseen(q)) return true; return false; };
@@ -141,7 +141,7 @@ export function createWarm({ renderer, scene, camera, prewash, programs }) {   /
   // After the lift, once a frame and before its draw: the next ones, a few at a time (ATONCE: one by one the driver has nothing to do in parallel, and a player who taps at once waited longer than before);
   // all of them behind a cover (covered). What becomes visible before its program is there is claimed, and the answer is true: the frame must not be drawn before the driver has finished.
   // A job with draw set draws by itself: only behind a cover, and only when every program is there.
-  const ATONCE = 32;
+  const ATONCE = 12, DRIVING = 4;
   let asked = [];   // what is being linked for later: { o, programs }
   function ask(o, fn) {
     const n = new Set(renderer.info.programs);
@@ -151,7 +151,7 @@ export function createWarm({ renderer, scene, camera, prewash, programs }) {   /
     for (const p of made) behind.add(p);
     if (made.length) asked.push({ o, made });
   }
-  function drip(covered, loading = false) {   // loading: the screen is still up, and what is asked for here does not keep it there
+  function drip(covered, driving, loading = false) {   // loading: the screen is still up, and what is asked for here does not keep it there
     holding = loading;
     let shown = false;
     for (let i = later.length; i--;) { const { o } = later[i]; if (o && !hidden(o)) { const [job] = later.splice(i, 1); if (alive(o) && job.ask()) shown = true; } }
@@ -162,12 +162,14 @@ export function createWarm({ renderer, scene, camera, prewash, programs }) {   /
       shown = true;
       return false;
     });
-    const room = () => covered || programs.unfinished() < ATONCE;   // the driver always has something to do, never a long queue in front of what is wanted next
+    const limit = covered ? 1 : driving ? DRIVING : ATONCE, room = () => programs.unfinished() < limit;   // the driver always has something to do, never a long queue in front of what is wanted next
+    while (soonest.length) {   // the cockpit: a drive may start in it, so the cover waits for it
+      if (soonest[0].draw && !(covered && programs.allReady())) break;
+      ask(null, soonest.shift().ask);
+    }
     while (fades.length && room()) { const o = fades.shift(); if (alive(o)) ask(null, () => fadeNow(o)); }
     while (later.length && room()) {
-      const { o, ask: fn, draw } = later[0];
-      if (draw && !(covered && programs.allReady())) break;
-      later.shift();
+      const { o, ask: fn } = later.shift();
       if (!o || alive(o)) ask(o, fn);
     }
     return shown;
@@ -279,7 +281,7 @@ export function createWarm({ renderer, scene, camera, prewash, programs }) {   /
   function again() {
     seen = new WeakMap(); depthMats.clear(); keep.length = 0; rt = null;
     later.length = 0; holding = false; for (const o of fades.splice(0)) fadeNow(o);
-    prepare(scene); warmDepth(); warmLate(); for (const j of later.splice(0)) j.ask();
+    prepare(scene); warmDepth(); warmLate(); for (const j of [...later.splice(0), ...soonest.splice(0)]) j.ask();
   }
-  return { prepare, prepareOne, warmDepth, warmLate, first, drip, twinMissing, askAhead: fn => ask(null, fn), claim: root => root.traverse(o => { if (o.material) claimAll(o); }), later: job => later.push(job), prepareFade, get left() { return fades.length + later.length; }, get fadesLeft() { return fades.length; }, ahead, again, stats, get seen() { return seen; }, kind, off() { on = false; } };
+  return { prepare, prepareOne, warmDepth, warmLate, first, drip, twinMissing, askAhead: fn => ask(null, fn), claim: root => root.traverse(o => { if (o.material) claimAll(o); }), soon: job => soonest.push(job), prepareFade, get soonLeft() { return soonest.length; }, get fadesLeft() { return fades.length; }, ahead, again, stats, get seen() { return seen; }, kind, off() { on = false; } };
 }

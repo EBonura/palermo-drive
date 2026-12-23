@@ -1471,9 +1471,9 @@ if (params.get('warm') !== 'off') {
   hooks.prep = warm.prepare;
   hooks.prepOne = warm.prepareOne;
   hooks.prepFade = warm.prepareFade;
-  warmDrip = (loading = false) => { if (loading) return warm.drip(false, true); const shown = warm.drip(covered && game.state !== 'title' && !game.garage); if (UNSEEN.hold && !warm.fadesLeft && programs.allReady()) { UNSEEN.hold = null; warm.stats.held = performance.now() - liftAt; } return shown; };
+  warmDrip = (loading = false) => { const menu = game.state === 'title' || !!game.garage; if (loading) return warm.drip(false, false, true); const shown = warm.drip(covered && !menu, !menu); if (UNSEEN.hold && !warm.fadesLeft && programs.allReady()) { UNSEEN.hold = null; warm.stats.held = performance.now() - liftAt; } return shown; };
   // A transition reveals nothing before its shaders are there (src/ui/transition.js): the drive waits for the last of what was put off; the title's own screens and the Garage draw none of it.
-  hooks.programsReady = () => game.state === 'title' || game.garage ? programs.ready() : !warm.left && programs.allReady();
+  hooks.programsReady = () => game.state === 'title' || game.garage ? programs.ready() : !warm.soonLeft && programs.ready() && programs.unfinished() <= 4;
   hooks.programsIdle = programs.ready;   // a tile's part waits outside the scene until its programs are linked (src/city/world.js place)
   hooks.initTex = t => renderer.initTexture(t);   // Send a texture to the GPU before its first draw (src/streetlife/pubs.js).
   drunk.warm(renderer);
@@ -1482,8 +1482,8 @@ if (params.get('warm') !== 'off') {
   twinMissing = warm.twinMissing;
   prepareGarage = () => warm.askAhead(() => game.prepareGarage?.());
   game.claimPrograms = warm.claim;
-  warm.later({ ask: () => { vehicle.prepareCabin(renderer); return true; } });
-  warm.later({ draw: true, ask: () => { vehicle.warmCabin(renderer); return true; } });
+  warm.soon({ ask: () => { vehicle.prepareCabin(renderer); return true; } });
+  warm.soon({ draw: true, ask: () => { vehicle.warmCabin(renderer); return true; } });
   // A restored context has no programs. Ask for all of them together again, as at the start: one at a time, each at its first draw, took a phone longer than the first load.
   canvas.addEventListener('webglcontextrestored', () => { renderer.compile(scene, camera); warm.again(); dayNight.warmNight(); });
 }
