@@ -320,6 +320,14 @@ if (ALLOC) {
 const R = { phases: [] };
 R.phases.push(await measure('load'));
 if (SNAP.split(',').includes('load')) R.snapLoad = await snapshot('load');
+// --then x,z[;x,z...]: go there next, stay long enough for what is lent to leave (75 s), and measure again
+for (const to of String(arg('then', '') || '').split(';').filter(Boolean)) {
+  const [x, z] = to.split(',').map(Number);
+  await page.evaluate((x, z) => { window.__there = false; window.game.world.teleport(x, z, () => { window.game.placeAt(x, z); window.__there = true; }); }, x, z);
+  await page.waitForFunction(() => window.__there && window.game.world.visiblePending() === 0, { timeout: 150000, polling: 250 }).catch(() => errors.push('never arrived at ' + to));
+  await sleep(75000);
+  R.phases.push(await measure('at ' + to));
+}
 if (arg('lose', false)) {
   const SHOTS = String(arg('shots', '') || ''), shot = async n => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, n + '.png') }); } };
   await shot('before-lost');

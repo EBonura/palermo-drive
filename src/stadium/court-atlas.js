@@ -1,6 +1,7 @@
 // Neutral linear albedo under the baked aerial colours. All sports areas
 // share one small texture. The white swatch leaves paint and steel intact.
 import * as THREE from 'three';
+import { freeCanvas } from '../render/texture-engine.js';
 import { rng } from '../core/core.js';
 
 export const COURT_UV = {
@@ -13,7 +14,8 @@ export const COURT_UV = {
 export function courtAtlas() {
   const cv = document.createElement('canvas');
   cv.width = 512; cv.height = 256;
-  const g = cv.getContext('2d'), rand = rng(10918);
+  const paint = g => {   // (again after a lost context)
+  const rand = rng(10918);
   g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 256);
   const grain = document.createElement('canvas');
   grain.width = grain.height = 128;
@@ -63,7 +65,9 @@ export function courtAtlas() {
   for (let u = 5; u <= 371; u += 3) g.fillRect(u, 226, 1, 26);
   for (let v = 228; v <= 252; v += 3) g.fillRect(5, v, 366, 1);
   g.fillStyle = '#fff'; g.fillRect(5, 225, 366, 3);
+  };
+  paint(cv.getContext('2d'));
   const map = new THREE.CanvasTexture(cv);
   map.flipY = false;
-  return map;
+  return freeCanvas(map, paint, false);
 }
