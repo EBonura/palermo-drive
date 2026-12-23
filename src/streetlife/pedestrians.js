@@ -1834,7 +1834,7 @@ export function createPedestrians(env) {
   }
   // Is any vehicle near enough for yieldToTraffic to do something? The vehicles stay put while the
   // crowd is stepped, so their places are kept in one plain list, and most walkers stop here.
-  function trafficNear(x,z) {
+  function bumperNear(x,z) {
     for(let q=0,n=trafficBodies.length*3;q<n;q+=3) {
       const r=bodyReach[q+2];
       if(!(Math.abs(x-bodyReach[q])>r || Math.abs(z-bodyReach[q+1])>r))return true;
@@ -2426,7 +2426,7 @@ export function createPedestrians(env) {
         point.x=X[i]; point.z=Z[i]; point.footY=Y[i];
         if (env.props.avoidCafe(point) && walkCell(point.x,point.z)) { X[i]=point.x; Z[i]=point.z; }
       }
-      if (ST[i]<FLY && trafficBodies.length && (X[i]-contactX)**2+(Z[i]-contactZ)**2<32**2 && trafficNear(X[i],Z[i])) {
+      if (ST[i]<FLY && trafficBodies.length && (X[i]-contactX)**2+(Z[i]-contactZ)**2<32**2 && bumperNear(X[i],Z[i])) {
         point.x=X[i];point.z=Z[i];
         yieldToTraffic(point,hx,hz,Y[i],who(i),dti,trafficBodies,env.traffic.vehicleY,walkCell);
         if (ST[i]<=WAIT && (point.x!==X[i] || point.z!==Z[i])) {
