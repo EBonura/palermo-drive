@@ -390,7 +390,7 @@ export default function setup(X) {
   }
 
   // ================================================================== U Monopattinaru
-  function mkMonopattino() {
+  function findScooter() {
     const [n0, n1] = near(), c = [];
     for (const v of traffic.vehicles) {
       if (v.name !== 'monopattino' || v.street || v.look || v.fly || v.dead || v.hide || !(v.rid > 0)) continue;
@@ -403,10 +403,17 @@ export default function setup(X) {
     if (!c.length) return null;
     const v = pick(c); v.pavy = true; v.reckless = v.wanted = true; v.pavNext = 0;
     v.home = [car.x, car.z];   // stays around where the call came: one that rode off reached the end of the loaded streets and was gone
+    return v;
+  }
+  function mkMonopattino() {
+    let v = findScooter(); if (!v) return null;
     const o = { type: 'monopattino', v, x: v.x, z: v.z, who: 0, state: 'ride', bell: 1, said: false };
     o.head = () => (o.who > 0 ? (() => { const i = peds.info(o.who); return i ? [i.x, i.y + 2.6, i.z] : null; })() : [v.x, groundAt(v.x, v.z) + 2.7, v.z]);
     o.update = dt => {
       if (o.state === 'ride') {
+        if (v.dead && Math.hypot(o.x - car.x, o.z - car.z) > 60) {   // the way there led off first and the streets it was on were let go: another one, near where this player is now
+          const next = findScooter(); if (next) { v = o.v = next; o.said = false; o.lost = 0; } else { if ((o.lost = (o.lost || 0) + dt) > 20) o.state = 'gone'; return; }
+        }
         if (v.dead || v.fly) { o.state = 'gone'; return; }
         o.x = v.x; o.z = v.z;
         const d = Math.hypot(v.x - car.x, v.z - car.z);
