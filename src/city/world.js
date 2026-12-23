@@ -1552,7 +1552,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         .finally(() => { inflight--; t.fetchP = null; t.fetchRes(); pump(); });
     }
   }
-  // ---------- ground colours relative to the city's own (tile.gt): two 25 x 25 grids of 20 m cells, two hex digits a cell: lightness, warmth ----------
+  // ---------- ground colours relative to the city's own (tile.gt): two 27 x 27 grids of 20 m cells (the outer ring is the neighbours', so colours meet at a tile border), two hex digits a cell: lightness, warmth ----------
   const GT_STEP = { t: 0.04, a: 0.015 }, _gt = new THREE.Color();
   // The asphalt takes the hard-surface tint of the orthophotos, but lightened by at most ASPH_LIGHT: a cell whose "asphalt" pixels are dust, a bare verge or a sunlit
   // concrete apron reads the top of the scale (digit f, 6 % of all cells, x1.37), and a whole carriageway came out pale beige with its white lines lost on it (nw13, the A29
@@ -1621,8 +1621,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
     const g = t.gt && t.gt[grp]; if (!g) return null;
     const x0 = t.i * T, z0 = t.j * T, st = GT_STEP[grp];
     return (x, z) => {
-      const fx = Math.max(0, Math.min(23.999, (x - x0) / 20 - 0.5)), fz = Math.max(0, Math.min(23.999, (z - z0) / 20 - 0.5)), i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, k = (j * 25 + i) * 2;
-      const l = (g[k] * (1 - tx) + g[k + 2] * tx) * (1 - tz) + (g[k + 50] * (1 - tx) + g[k + 52] * tx) * tz, w = (g[k + 1] * (1 - tx) + g[k + 3] * tx) * (1 - tz) + (g[k + 51] * (1 - tx) + g[k + 53] * tx) * tz;
+      const fx = Math.max(0, Math.min(25.999, (x - x0) / 20 + 0.5)), fz = Math.max(0, Math.min(25.999, (z - z0) / 20 + 0.5)), i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, k = (j * 27 + i) * 2;
+      const l = (g[k] * (1 - tx) + g[k + 2] * tx) * (1 - tz) + (g[k + 54] * (1 - tx) + g[k + 56] * tx) * tz, w = (g[k + 1] * (1 - tx) + g[k + 3] * tx) * (1 - tz) + (g[k + 55] * (1 - tx) + g[k + 57] * tx) * tz;
       const f = Math.exp((l - 8) * 0.045), dw = (w - 8) * st;
       return _gt.setRGB(Math.min(1.45, f * Math.exp(dw / 2)), f, Math.min(1.45, f * Math.exp(-dw / 2)));
     };
