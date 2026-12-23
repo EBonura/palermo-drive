@@ -346,7 +346,10 @@ export function createPedestrians(env) {
     w.dirty[k] = 0;
   }
   // mask class at a world position; tiles that are not at full detail, and blocks not drawn yet, read as blocked
-  function maskAt(x, z, avoidParked) {
+  const spot = new Float64Array(2);   // where maskIn looks: the busiest callers write it themselves, since two numbers passed for every walker would be two small objects each
+  function maskAt(x, z, avoidParked) { spot[0] = x; spot[1] = z; return maskIn(avoidParked); }
+  function maskIn(avoidParked) {
+    const x = spot[0], z = spot[1];
     if (inYard(x, z)) return 0;   // the fenced yard of the landfill mission (src/events/discarica-ground.js)
     const w = wtAt(x, z); if (w === null) return 0;
     const gx = ((x - w.x0) * CPM) | 0, gz = ((z - w.z0) * CPM) | 0, bx = (gx / BC) | 0, bz = (gz / BC) | 0;
@@ -1258,7 +1261,8 @@ export function createPedestrians(env) {
     return true;
   }
 
-  function followWalk(i, path, dt) {
+  function followWalk(i, path) {
+    const dt = stepOf[0];
     if (path.exitAt!==undefined && streetTime>path.exitAt+path.travel && LEAVE[i]<0 && recoveringUntil[i]<=AGE[i]) LEAVE[i]=1;
     walkTarget(path);
     if (!path.escape && !path.returnTo &&
@@ -1304,7 +1308,8 @@ export function createPedestrians(env) {
     const pace = dd<.12 ? 0 : runSpeed(who(i),3.6);
     const k = dd<.12 ? 1 : Math.min(1,dt*pace/Math.sqrt(dd));
     const x = X[i]+dx*k, z = Z[i]+dz*k;
-    if (!walkCell(x,z)) {
+    spot[0]=x; spot[1]=z;
+    if (!maskIn(true)) {
       V[i]=0; ST[i]=WAIT;
       path.blocked=(path.blocked||0)+dt;
       // The parking tile can arrive after the walk. Replan only on
@@ -1777,13 +1782,14 @@ export function createPedestrians(env) {
 
   const pushOut = (i, dx, dz, amt) => { // move a pedestrian along (dx,dz) if the ground allows it
     const nx = X[i] + dx * amt, nz = Z[i] + dz * amt;
-    if (walkCell(nx, nz)) { X[i] = nx; Z[i] = nz; return true; }
+    spot[0] = nx; spot[1] = nz;
+    if (maskIn(true)) { X[i] = nx; Z[i] = nz; return true; }
     return false;
   };
 
   // Build the close contact list once per frame. The fixed-rate walking
   // controller only checks people within one stride, never the entire cast.
-  let bodyReach=new Float64Array(3*64);
+  let bumpers=new Float64Array(8*64);
   const bodies=new Int16Array(CAP), guests=[], trafficBodies=[], peerBodies=[], streetViewers=[];
   const point={x:0,z:0}, roadside=[];
   let bodyN=0, contactX=0, contactZ=0;
@@ -1826,18 +1832,22 @@ export function createPedestrians(env) {
       if(!v.dead&&!v.fly&&!v.down && (v.x-contactX)**2+(v.z-contactZ)**2<48**2){
         v.walkFX=Math.sin(v.h);v.walkFZ=Math.cos(v.h);
         v.walkLead=Math.min(9,1.2+Math.max(0,v.v)*.85);
-        const at=trafficBodies.push(v)*3-3;
-        if(at+3>bodyReach.length){const more=new Float64Array(bodyReach.length*2);more.set(bodyReach);bodyReach=more;}
-        bodyReach[at]=v.x; bodyReach[at+1]=v.z; bodyReach[at+2]=v.ty.halfDiagonal+.4+v.walkLead;
+        const at=trafficBodies.push(v)*8-8;
+        if(at+8>bumpers.length){const more=new Float64Array(bumpers.length*2);more.set(bumpers);bumpers=more;}
+        bumpers[at]=v.x; bumpers[at+1]=v.z; bumpers[at+2]=v.ty.halfDiagonal+.4+v.walkLead; bumpers[at+3]=v.walkFX; bumpers[at+4]=v.walkFZ;
+        bumpers[at+5]=v.ty.W*.5+.38; bumpers[at+6]=v.ty.L*.5; bumpers[at+7]=v.walkLead;
       }
     }
   }
-  // Is any vehicle near enough for yieldToTraffic to do something? The vehicles stay put while the
-  // crowd is stepped, so their places are kept in one plain list, and most walkers stop here.
-  function bumperNear(x,z) {
-    for(let q=0,n=trafficBodies.length*3;q<n;q+=3) {
-      const r=bodyReach[q+2];
-      if(!(Math.abs(x-bodyReach[q])>r || Math.abs(z-bodyReach[q+1])>r))return true;
+  // Would yieldToTraffic do anything for person i? Its own first questions, asked of plain numbers taken once a
+  // frame (the vehicles stay put while the crowd is stepped): most walkers stop here, and nothing is made for them.
+  function bumperNear(i) {
+    const x=X[i], z=Z[i];
+    for(let q=0,n=trafficBodies.length*8;q<n;q+=8) {
+      const dx=x-bumpers[q], dz=z-bumpers[q+1], r=bumpers[q+2];
+      if(Math.abs(dx)>r || Math.abs(dz)>r)continue;
+      const fx=bumpers[q+3], fz=bumpers[q+4], along=dx*fx+dz*fz, length=bumpers[q+6];
+      if(!(Math.abs(dx*fz-dz*fx)>bumpers[q+5] || along < -length-.32 || along>length+bumpers[q+7]))return true;
     }
     return false;
   }
@@ -1875,7 +1885,9 @@ export function createPedestrians(env) {
   const hkey = (ix, iz) => (Math.imul(ix, 73856093) ^ Math.imul(iz, 19349663)) & (HS - 1);   // (imul: the same bits as the product cut to 32, without the detour through a double)
   // keep person i a little away from whoever is in bucket k (within 0.7 m; REACH: that and a hair, for the cells that are left out in update)
   const REACH = 0.7001;
-  const apart = (i, k, dti) => {
+  const stepOf = new Float64Array(1);   // how long the step of the person in hand is, in seconds: handed over here, a number passed to every call would be a small object each time
+  const apart = (i, k) => {
+    const dti = stepOf[0];
     for (let j = hHead[k]; j >= 0; j = hNext[j]) {
       if (j === i) continue;
       const dx = X[i] - X[j], dz = Z[i] - Z[j], d2 = dx * dx + dz * dz;
@@ -2166,6 +2178,10 @@ export function createPedestrians(env) {
     const dx = x - wx0, dy = y + 1 - wy0, dz = z - wz0, s = dx * wrx + dy * wry + dz * wrz, al = (dx * wfx + dy * wfy + dz * wfz + 6) * wtan;   // 6 m behind the eye: a person's width and shadow next to the screen's edge
     return s <= al && -s <= al;
   };
+  const inSight = (i, hop) => {   // inWedge for person i (hop: with the height of a jump)
+    const dx = X[i] - wx0, dy = (hop ? Y[i] + HOP[i] : Y[i]) + 1 - wy0, dz = Z[i] - wz0, s = dx * wrx + dy * wry + dz * wrz, al = (dx * wfx + dy * wfy + dz * wfz + 6) * wtan;
+    return s <= al && -s <= al;
+  };
   const RATE_NEAR2 = 30 * 30, RATE_MID2 = 55 * 55, RATE_FAR2 = 85 * 85;
 
   // ======================================================================== per-frame update
@@ -2299,10 +2315,10 @@ export function createPedestrians(env) {
       // how often this one is stepped: see "what the camera can see". What it walks in the frames left out it walks in the next one
       if (st < DODGE && !seeAll) {
         const qx = X[i] - cx, qz = Z[i] - cz, q2 = qx * qx + qz * qz;
-        if (q2 > RATE_NEAR2) every = (visible=inWedge(X[i], Y[i], Z[i])) ? (q2 < RATE_MID2 ? 0 : q2 < RATE_FAR2 ? 0.03 : 0.06) : (q2 < RATE_MID2 ? 0.05 : 0.12);
+        if (q2 > RATE_NEAR2) every = (visible=inSight(i, false)) ? (q2 < RATE_MID2 ? 0 : q2 < RATE_FAR2 ? 0.03 : 0.06) : (q2 < RATE_MID2 ? 0.05 : 0.12);
       }
       if ((ACC[i] += dt) < every) continue;
-      const dti = Math.min(ACC[i], 0.25); ACC[i] = 0;
+      const dti = Math.min(ACC[i], 0.25); ACC[i] = 0; stepOf[0] = dti;
       const hx = X[i], hz = Z[i];   // where the spatial hash has this one
       if (RX[i] && (RXT[i] -= dti) <= 0) { calmDown(i); st = ST[i]; }
       if (comeback[i] > 0) comeback[i] = Math.max(0, comeback[i] - dti);
@@ -2320,7 +2336,7 @@ export function createPedestrians(env) {
 
       const x = X[i], z = Z[i];
       if (st === WALK || st === IDLE || st === WAIT) {
-        if (path) { followWalk(i,path,dti); st=ST[i]; } else {
+        if (path) { followWalk(i,path); st=ST[i]; } else {
         // turn towards the intended heading (+ wall nudge), speed follows
         const goal = THT[i] + NUDGE[i], dh = angDiff(goal, TH[i]);
         TH[i] += clamp(dh, -5 * dti, 5 * dti);
@@ -2331,7 +2347,8 @@ export function createPedestrians(env) {
         if (V[i] > 0.02) {
           faceVector(i);
           const d = V[i] * dti, nx = x + faceX[i] * d, nz = z + faceZ[i] * d;
-          if (walkCell(nx, nz)) { X[i] = nx; Z[i] = nz; TRAV[i] += d; PH[i] += d / STRIDE[VAR[i]]; }
+          spot[0] = nx; spot[1] = nz;
+          if (maskIn(true)) { X[i] = nx; Z[i] = nz; TRAV[i] += d; PH[i] += d / STRIDE[VAR[i]]; }
           else { V[i] = 0; STEER[i] = 0; THT[i] += (Math.random() < 0.5 ? 1 : -1) * 1.2; }
         }
         }
@@ -2348,14 +2365,14 @@ export function createPedestrians(env) {
           const a0 = Math.imul(ix - 1, 73856093), a1 = Math.imul(ix, 73856093), a2 = Math.imul(ix + 1, 73856093), b0 = Math.imul(iz - 1, 19349663), b1 = Math.imul(iz, 19349663), b2 = Math.imul(iz + 1, 19349663);
           const p0 = (a0 ^ a1) & M, p1 = (a1 ^ a2) & M, p2 = (a0 ^ a2) & M, q0 = (b0 ^ b1) & M, q1 = (b1 ^ b2) & M, q2 = (b0 ^ b2) & M;
           if (p0 === q0 || p0 === q1 || p0 === q2 || p1 === q0 || p1 === q1 || p1 === q2 || p2 === q0 || p2 === q1 || p2 === q2) {
-            apart(i, (a0 ^ b0) & M, dti); apart(i, (a0 ^ b1) & M, dti); apart(i, (a0 ^ b2) & M, dti);
-            apart(i, (a1 ^ b0) & M, dti); apart(i, (a1 ^ b1) & M, dti); apart(i, (a1 ^ b2) & M, dti);
-            apart(i, (a2 ^ b0) & M, dti); apart(i, (a2 ^ b1) & M, dti); apart(i, (a2 ^ b2) & M, dti);
+            apart(i, (a0 ^ b0) & M); apart(i, (a0 ^ b1) & M); apart(i, (a0 ^ b2) & M);
+            apart(i, (a1 ^ b0) & M); apart(i, (a1 ^ b1) & M); apart(i, (a1 ^ b2) & M);
+            apart(i, (a2 ^ b0) & M); apart(i, (a2 ^ b1) & M); apart(i, (a2 ^ b2) & M);
           } else {
             const xa = ix * 1.5 + REACH + mvx, xb = ix * 1.5 + 1.5 - REACH - mvx, za = iz * 1.5 + REACH + mvz, zb = iz * 1.5 + 1.5 - REACH - mvz;   // this side of xa the cells of ix - 1 are within reach, beyond xb those of ix + 1
-            if (X[i] < xa && Z[i] < za) apart(i, (a0 ^ b0) & M, dti); if (X[i] < xa) apart(i, (a0 ^ b1) & M, dti); if (X[i] < xa && Z[i] > zb) apart(i, (a0 ^ b2) & M, dti);
-            if (Z[i] < za) apart(i, (a1 ^ b0) & M, dti); apart(i, (a1 ^ b1) & M, dti); if (Z[i] > zb) apart(i, (a1 ^ b2) & M, dti);
-            if (X[i] > xb && Z[i] < za) apart(i, (a2 ^ b0) & M, dti); if (X[i] > xb) apart(i, (a2 ^ b1) & M, dti); if (X[i] > xb && Z[i] > zb) apart(i, (a2 ^ b2) & M, dti);
+            if (X[i] < xa && Z[i] < za) apart(i, (a0 ^ b0) & M); if (X[i] < xa) apart(i, (a0 ^ b1) & M); if (X[i] < xa && Z[i] > zb) apart(i, (a0 ^ b2) & M);
+            if (Z[i] < za) apart(i, (a1 ^ b0) & M); apart(i, (a1 ^ b1) & M); if (Z[i] > zb) apart(i, (a1 ^ b2) & M);
+            if (X[i] > xb && Z[i] < za) apart(i, (a2 ^ b0) & M); if (X[i] > xb) apart(i, (a2 ^ b1) & M); if (X[i] > xb && Z[i] > zb) apart(i, (a2 ^ b2) & M);
           }
         }
         const cdx = X[i] - car.x, cdz = Z[i] - car.z;
@@ -2426,7 +2443,7 @@ export function createPedestrians(env) {
         point.x=X[i]; point.z=Z[i]; point.footY=Y[i];
         if (env.props.avoidCafe(point) && walkCell(point.x,point.z)) { X[i]=point.x; Z[i]=point.z; }
       }
-      if (ST[i]<FLY && trafficBodies.length && (X[i]-contactX)**2+(Z[i]-contactZ)**2<32**2 && bumperNear(X[i],Z[i])) {
+      if (ST[i]<FLY && trafficBodies.length && (X[i]-contactX)**2+(Z[i]-contactZ)**2<32**2 && bumperNear(i)) {
         point.x=X[i];point.z=Z[i];
         yieldToTraffic(point,hx,hz,Y[i],who(i),dti,trafficBodies,env.traffic.vehicleY,walkCell);
         if (ST[i]<=WAIT && (point.x!==X[i] || point.z!==Z[i])) {
@@ -2445,7 +2462,7 @@ export function createPedestrians(env) {
         // query the ground for a distant walker when visible again.
         if(path && !visible) path.heightDirty=true;
         else {
-          const ty = groundY(X[i], Z[i]) + (raisedMask(X[i], Z[i]) ? CURB : 0);
+          const gx = X[i], gz = Z[i], ty = groundY(gx, gz) + (raisedMask(gx, gz) ? CURB : 0);
           if(path?.heightDirty){Y[i]=ty;path.heightDirty=false;}
           else Y[i] += (ty - Y[i]) * Math.min(1, 28 * dti);
         }
@@ -2552,7 +2569,7 @@ export function createPedestrians(env) {
     let w = 0;
     for (let i = 0; i < n; i++) {
       const x = X[i], z = Z[i], st = ST[i];
-      if (!inWedge(x, Y[i] + HOP[i], z)) continue;
+      if (!inSight(i, true)) continue;
       const dxc = cpx - x, dzc = cpz - z, dist = hyp2(dxc, dzc) || 1;
       if (dist > fadeStart) continue;   // (faded out)
       if (streetPaths[i]?.heightDirty) {
