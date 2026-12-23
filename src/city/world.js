@@ -39,7 +39,7 @@ import { surfaceSupport } from '../workers/probe.js';
 import { surfaceBits, paintLookups } from './surface-task.js';
 import * as workPool from '../workers/work-pool.js';
 import { take } from './early.js';
-import { prepareBuildingFade, beginFade, endFade, fadeStep, settleFade } from '../render/lodfade.js';
+import { UNSEEN, prepareBuildingFade, beginFade, endFade, fadeStep, settleFade } from '../render/lodfade.js';
 import { PALETTE, fitGroundMesh } from './terrain-task.js';
 import { decodeYards, yardAt, yardWeight, gardenShare } from './yard-ground.js';
 import { slice, sliceOver } from '../core/slice.js';
@@ -576,7 +576,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
         const building = (name === 'bldLow' || name === 'bldFull') && !Q.has('nofade');
         for (const node of nodes) {
           hooks.prepOne(node);
-          if (building) prepareBuildingFade(node, hooks.prepOne);
+          if (building || ((name === 'fences' || name === 'bldDet') && !Q.has('nofade'))) prepareBuildingFade(node, hooks.prepOne);
           if (sliceOver()) yield;
         }
         sliced = true;
@@ -1936,7 +1936,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
   function startFade(t, f) {
     if (t.fade) endTileFade(t.fade, false);
-    f.t = t; f.a = f.a || { value: 0.001 }; t.fade = f; fades.push(f); stat.fadeN = (stat.fadeN || 0) + 1;
+    f.t = t; f.a = f.a || { value: 0.001 }; f.unseen = UNSEEN.on; t.fade = f; fades.push(f); stat.fadeN = (stat.fadeN || 0) + 1;
     if (f.far) farCity.fadeTile(t.k, f.a.value);
   }
   // the fences and walls of a tile are only drawn within fenceD of the camera (a lower perf rung sets it nearer: world.setFenceDist), dithering out over the same 0.4 s
@@ -1978,7 +1978,7 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function stepFades(dt) {
     if (!fades.length) return;
     const k = Math.min(dt, 0.1) / FADE_S;
-    for (const f of fades.slice()) { f.a.value += k; if (f.a.value >= 1) endTileFade(f, true); else if (f.far) farCity.fadeTile(f.t.k, f.a.value); }
+    for (const f of fades.slice()) { f.a.value += k; if (f.unseen || f.a.value >= 1) endTileFade(f, true); else if (f.far) farCity.fadeTile(f.t.k, f.a.value); }
   }
   function detachFull(t) {   // the full buildings of a tile going down to low stay on screen for the fade
     const o = t.parts.bldFull, d = t.parts.bldDet;
