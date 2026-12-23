@@ -78,6 +78,8 @@ test('entry uses oriented dimensions and keeps the earlier driver in place',()=>
   assert.ok(entryClearance(a,[b],ground)<2.5);
   b.z=4;
   assert.equal(entryClearance(a,[b],ground),0);
+  b.z=1;b.solo=true;   // only one player sees it: it must not change who joins the shared street
+  assert.equal(entryClearance(a,[b],ground),0);
 });
 
 test('private traffic cannot queue a joining client before the shared fleet replaces it',()=>{

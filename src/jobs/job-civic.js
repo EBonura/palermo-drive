@@ -29,7 +29,9 @@ import { areaAt } from '../city/danger.js';
 import { nearAlbero, QUIET_R } from '../landmarks/albero-falcone.js';
 const ALBERO_KEEP = QUIET_R + 30;   // no offence starts this close to the Albero Falcone (src/landmarks/albero-falcone.js), and one that comes within QUIET_R + 5 of it is called off
 
-const FIRST = [15, 20], EVERY = [35, 45], NEAR = [110, 260], TEST_NEAR = [30, 70], LOOSE = [80, 320], TEST_LOOSE = [8, 260], EXPIRE = 90, FAR_OUT = 400, ENGAGE = 35;
+const ONLINE_SCOOTERS = true;   // false: no scooter calls while the street is shared, the other kinds go on
+const ONLINE_TRIPLA = false;   // off while the street is shared: a car stopped on one of 6 m, or on a two-way one of 8 m, held the traffic up for a minute; on one-way ones of 8 m only a bus and a patrol car waited, 16 and 27 s
+const FIRST = [15, 20], EVERY = [35, 45], NEAR = [110, 260], TEST_NEAR = [30, 70], LOOSE = [80, 320], TEST_LOOSE = [8, 260], EXPIRE = 90, FAR_OUT = 400, ENGAGE = 35, HELD_RING = [80, 130], HELD_MS = 180000, HELD_W = 8;
 const PAY = { munnizza: [3, 3], tripla: [3, 5], monopattino: [4, 2] };   // [basic, bonus] before PAY_X
 const CLEAN = 1, FINE = 5;
 const NOT_CARS = /vespa|monopatt|ape|carr|bus|polizia|police|carab|arrotino|sulky|bummul/i;   // a car of the traffic, old models or the new families: no two-wheelers, Apes, carriages, buses or police
@@ -172,7 +174,7 @@ export default function setup(X) {
   }
   function end(o) {   // take everything of the offence away
     if (!o) return;
-    if (o.v) o.v.wanted = false;
+    if (o.v) { o.v.wanted = false; o.v.home = null; }
     o.clear?.();
     for (const id of [...ids]) if (!o.keep || !o.keep.has(id)) drop(id);
     mark.visible = false; bag.visible = false; for (const l of lamps) l.visible = false;
@@ -310,23 +312,43 @@ export default function setup(X) {
     let c = find(near(), 2.5, (e, v) => e && !e.ped && !e.fr && e.w >= 6 && e.rank >= 2 && e.len >= 40 && v.t >= 10 && e.len - v.t >= 24);
     if (!c.length) c = find(loose(), 1.5, (e, v) => e && !e.ped && !e.fr && e.w >= 5 && e.len >= 20 && v.t >= 3 && e.len - v.t >= 10);
     if (!c.length && force) c = find([0, 400], 0, e => !e || !e.ped);
+    // online the cars are everybody's: one is stopped where it is, every player sees it stand there (traffic.holdStreet: three minutes at most, and within 160 m of here).
+    // Only on a one-way street wide enough to get round it: on others both directions stood face to face beside it for over a minute
+    const stopOne = () => {
+      const ok = [...traffic.streetVehicles.values()].filter(v => { const e = v.route?.[0], d = Math.hypot(v.x - car.x, v.z - car.z); return isCar(v) && e && !e.ped && !e.fr && !e.br && e.ow && e.w >= HELD_W && e.rank >= 2 && v.t >= 17 && e.len - v.t >= 24 && d >= HELD_RING[0] && d <= HELD_RING[1] && !nearAlbero(v.x, v.z, ALBERO_KEEP); });
+      while (ok.length) { const v = ok.splice(Math.random() * ok.length | 0, 1)[0]; if (traffic.holdStreet(v.streetId, HELD_MS)) return v; }
+      return null;
+    };
+    let shared = 0;
+    if (!c.length && ONLINE_TRIPLA && traffic.sharing()) { const v = stopOne(); if (v) { shared = v.streetId; c.push(v); } }
     if (!c.length) return null;
-    const v = pick(c); v.hold2 = 1; v.civ = v.wanted = true;   // wanted: the traffic does not take it off the street while it is out of sight (cull in src/traffic/traffic.js); it did, within seconds, and the job failed by itself
+    let v = pick(c); v.civ = true; if (!shared) { v.hold2 = 1; v.wanted = true; }   // wanted: the traffic does not take it off the street while it is out of sight (cull in src/traffic/traffic.js); it did, within seconds, and the job failed by itself
+    const letGo = () => { v.civ = false; if (shared) traffic.releaseStreet(shared); else v.hold2 = 0; };
     const o = { type: 'tripla', v, x: v.x, z: v.z, who: 0, state: 'arrive', t0: 0, honk: 3 };
     o.head = () => [v.x, groundAt(v.x, v.z) + 2.6, v.z];
     const fwd = () => [Math.sin(v.h), Math.cos(v.h)], right = () => [-Math.cos(v.h), Math.sin(v.h)];
     o.update = dt => {
+      o.t0 += dt;
+      if (shared && o.t0 > 1 && /^(arrive|parked|called)$/.test(o.state) && !v.fly && (v.dead || v.streetId !== shared || !v.held)) {
+        // the three minutes are up, or this player went too far and it has driven on. The way there can lead off first: whoever is not near yet gets another one
+        letGo();
+        const far = o.state !== 'called' && Math.hypot(o.x - car.x, o.z - car.z) > 60, next = far && stopOne();
+        if (next) { drop(o.who); o.who = 0; v = o.v = next; shared = v.streetId; v.civ = true; o.state = 'arrive'; o.t0 = o.lost = 0; }
+        else if (!far || (o.lost = (o.lost || 0) + dt) > 20) o.state = 'gone';
+        return;
+      }
       if (v.dead) { o.state = o.state === 'done' ? 'done' : 'gone'; return; }
-      o.x = v.x; o.z = v.z; o.t0 += dt;
+      o.x = v.x; o.z = v.z;
       if (o.state === 'arrive') {
         if (v.v < 0.4) {   // stopped: hazards on, the driver gets out and goes for a coffee
-          v.hold2 = 2; o.state = 'parked';
+          if (!shared) v.hold2 = 2;
+          o.state = 'parked';
           const [rx, rz] = right(), [fx, fz] = fwd(), off = v.ty.W / 2 + 0.8;
           let px = v.x + rx * off, pz = v.z + rz * off;
           for (let k = 1; k <= 8; k++) { const qx = v.x + rx * (off + k * 0.6), qz = v.z + rz * (off + k * 0.6); if (peds.pavementAt(qx, qz)) { px = qx + fx * 16; pz = qz + fz * 16; break; } }
           o.who = spawn(pick(DRIVERS), v.x + rx * off, v.z + rz * off);
           if (o.who > 0) peds.walkTo(o.who, px, pz, 1.3, () => { if (cur === o && o.state === 'parked') { peds.face(o.who, v.x, v.z); say(o.who, line(L.coffee)); } });
-        } else if (o.t0 > 14) { v.hold2 = 0; v.civ = false; o.state = 'gone'; }
+        } else if (o.t0 > 14) { letGo(); o.state = 'gone'; }
         return;
       }
       const on = ((o.t0 * 1.5) % 1) < 0.5 && o.state !== 'gone' && !v.fly, [fx, fz] = fwd(), [rx, rz] = right(), y = groundAt(v.x, v.z) + 0.75;
@@ -342,7 +364,7 @@ export default function setup(X) {
       }
     };
     function leave() {   // the driver back at his car: in, and off
-      drop(o.who); o.who = 0; v.hold2 = 0; v.civ = false; v.boost = 1.6; win(o, true);
+      drop(o.who); o.who = 0; letGo(); if (!shared) v.boost = 1.6; win(o, true);
     }
     o.strike = (x, z, fx, fz, heavy, r) => {
       if (o.who > 0 && reachPed(o.who, x, z, fx, fz, r || 2.3)) {
@@ -362,8 +384,8 @@ export default function setup(X) {
       if (o.state === 'parked' && o.who > 0) { o.state = 'called'; say(o.who, line(L.running)); const [rx, rz] = right(); peds.walkTo(o.who, v.x + rx * (v.ty.W / 2 + 1.2), v.z + rz * (v.ty.W / 2 + 1.2), 3.2); }
       return { x: v.x - fx * 0.5, y: groundAt(v.x, v.z) + 1.1, z: v.z - fz * 0.5 };
     };
-    o.escape = () => { v.hold2 = 0; v.civ = false; if (o.who > 0) peds.walkTo(o.who, v.x, v.z, 3.4, () => drop(o.who)); };
-    o.clear = () => { if (!v.dead && v.civ) { v.hold2 = 0; v.civ = false; } };
+    o.escape = () => { letGo(); if (o.who > 0) peds.walkTo(o.who, v.x, v.z, 3.4, () => drop(o.who)); };
+    o.clear = () => { if (v.civ && (shared || !v.dead)) letGo(); };
     return o;
   }
 
@@ -376,8 +398,11 @@ export default function setup(X) {
       const d = Math.hypot(v.x - car.x, v.z - car.z), [m0, m1] = loose(); if (d < Math.min(n0 * 0.6, m0) || d > Math.max(n1, m1) || nearAlbero(v.x, v.z, ALBERO_KEEP)) continue;
       c.push(v);
     }
+    // online the scooters of the street are everybody's (v.street): the job brings its own, which only this player sees
+    if (!c.length && ONLINE_SCOOTERS && traffic.sharing()) { const v = traffic.spawnScooter(n0, n1, (x, z, e) => !e.fast && !e.br && !e.fr && !nearAlbero(x, z, ALBERO_KEEP)); if (v) c.push(v); }
     if (!c.length) return null;
     const v = pick(c); v.pavy = true; v.reckless = v.wanted = true; v.pavNext = 0;
+    v.home = [car.x, car.z];   // stays around where the call came: one that rode off reached the end of the loaded streets and was gone
     const o = { type: 'monopattino', v, x: v.x, z: v.z, who: 0, state: 'ride', bell: 1, said: false };
     o.head = () => (o.who > 0 ? (() => { const i = peds.info(o.who); return i ? [i.x, i.y + 2.6, i.z] : null; })() : [v.x, groundAt(v.x, v.z) + 2.7, v.z]);
     o.update = dt => {
