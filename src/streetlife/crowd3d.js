@@ -75,6 +75,8 @@ function bufferTexture(w,h,filter) {
   return texture;
 }
 
+const REACH=1.4;   // from the middle of a person to the furthest anything of theirs gets, arms out or lying down, for a scale of 1
+
 export function createCrowd3D(scene, capacity) {
   function batch(material, name, limit=capacity) {
     const geo = new InstancedBufferGeometry();
@@ -90,7 +92,30 @@ export function createCrowd3D(scene, capacity) {
     mesh.visible=false;
     mesh.frustumCulled=false;
     scene.add(mesh);
-    return {geo,mesh,origin:stream('iOrigin'),rotation:stream('iRotation'),frame:stream('iFrame'),count:0};
+    const group={geo,mesh,origin:stream('iOrigin'),rotation:stream('iRotation'),frame:stream('iFrame'),count:0,all:null,whole:true};   // whole: the batch holds everybody, as filled
+    // Asked by the renderer in the main view (src/render/engine-lean.js), once it knows what the walls hide: only the people in view stay in the batch, in the order they had.
+    // `all` keeps everybody, so another picture of the same moment from elsewhere starts from the whole crowd again.
+    if (limit===capacity) {
+      group.all=[group.origin,group.rotation,group.frame].map(attr=>new Float32Array(attr.array.length));
+      mesh.userData.viewPeople=hidden=>{
+        const {whole}=group, [O,R,F]=group.all, o=group.origin.array, q=group.rotation.array, f=group.frame.array;
+        let n=0;
+        for (let i=0;i<group.count;i++) {
+          const k=i*4;
+          if (hidden(O[k],O[k+1],O[k+2],REACH*O[k+3])) continue;
+          const t=n++*4;
+          if (whole && t===k) continue;   // nobody before was left out: it is in its place already
+          o[t]=O[k]; o[t+1]=O[k+1]; o[t+2]=O[k+2]; o[t+3]=O[k+3];
+          q[t]=R[k]; q[t+1]=R[k+1]; q[t+2]=R[k+2]; q[t+3]=R[k+3];
+          f[t]=F[k]; f[t+1]=F[k+1]; f[t+2]=F[k+2]; f[t+3]=F[k+3];
+        }
+        if (whole && n===group.count) return n;
+        group.whole=false; geo.instanceCount=n;
+        if (n) { submit(group.origin,n); submit(group.rotation,n); submit(group.frame,n); }
+        return n;
+      };
+    }
+    return group;
   }
   const canvas=document.createElement('canvas');
   canvas.width=COLS*TILE; canvas.height=ROWS*TILE;
@@ -213,10 +238,14 @@ export function createCrowd3D(scene, capacity) {
     attr.addUpdateRange(0,count*4);
     attr.needsUpdate=true;
   }
-  function finish({geo,mesh,count,origin,rotation,frame}) {
+  function finish(group) {
+    const {geo,mesh,count,origin,rotation,frame,all}=group;
+    group.whole=true;
     geo.instanceCount=count;
     mesh.visible=count>0;
-    if (count) { submit(origin,count); submit(rotation,count); submit(frame,count); }
+    if (!count) return;
+    if (all) { const n=count*4; all[0].set(origin.array.subarray(0,n)); all[1].set(rotation.array.subarray(0,n)); all[2].set(frame.array.subarray(0,n)); }
+    submit(origin,count); submit(rotation,count); submit(frame,count);
   }
   function end() {
     finish(near); finish(far); finish(active);

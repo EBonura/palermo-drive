@@ -1342,6 +1342,16 @@ With the scene frozen, median main-scene render time barely moved. Via Libertà 
 
 What is left is the wait behind the squares: 7.4 to 20.9 s in four cold visits, 3.8 s in one with the shaders compiled. The street is in full detail and about three parts in view stay pending for most of it.
 
+## People behind the walls are not drawn (23 Dec 2026)
+
+`gpucost.mjs waste` at Quattro Canti: the distant half of the 3D crowd is 52,882 of the 298,005 triangles that reach GL (shadows apart) and 0.06 % of the pixels. The crowd was left out only when off the screen, never when behind a building. Now the renderer asks it (`viewPeople`, `src/streetlife/crowd3d.js`) once the fan of walls is cast (`src/render/engine-lean.js`), and only the people in view stay in the batch, in the order they had. The simulation, the shadows and the mirrors still have everybody. `game.lean.wholeCrowd = true` draws all of them, for comparing.
+
+Triangles of a frame in the game's own view, all against in view: Vucciria 149,420 to 66,828, Ballaro 374,881 to 312,495, Quattro Canti 350,199 to 306,611, Via Maqueda 269,004 to 240,940, Via Liberta 391,220 to 378,450, Mondello, the Cattedrale, Politeama, the Foro and the Cala 1 to 3 % less.
+
+The picture: ten places, 24 views each (all round, from the camera and 6 m above it), the clock stopped: 0 pixels differ in all 240, run twice.
+
+Time: not shown to be any faster here. In headless Chrome on an M3 Max the whole draw with the chip's part is the same to 0.1 ms (60 pairs at three places), and at 6x the main thread pays for the tests about what it saves in the draw (160 pairs: 0.16 +- 0.72, -0.82 +- 0.69, -0.50 +- 0.80 ms of 25 to 29). It is in for the phones whose chip is what the frame waits for, and only one of them can say what it gives.
+
 ## What each area costs (22 Dec 2026)
 
 `tools/perf/areas.mjs` counts what buildings, streets, coast, trees, props, vehicles and people add to a frame, at seven places that never change. Counts do not depend on how busy the machine is. Build the version before and the version after, then:
