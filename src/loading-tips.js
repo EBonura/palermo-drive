@@ -9,12 +9,24 @@
   // tag would be stopped by the CSP, and this script runs before the browser gets to that one. tools/build/runtime/loader.js does the same for the data files, with the same mark.
   // Once a visit, and never when the script did arrive (window.__pdStarted, set by its first line): on an iPhone an error came on the tag with the game already running, and
   // the mark was wiped at every start, so the page loaded again every two seconds for ever (23 Dec 2026).
-  var errors = window.__pdErrors = [];   // what went wrong before the game could listen: src/services/field.js reports it
+  var errors = window.__pdErrors = [];   // what went wrong since the page opened
   addEventListener('error', function (e) {
     var tag = e.target && e.target.tagName;
     if (errors.length < 8) errors.push((tag ? tag + ' ' + (e.target.src || e.target.href || '') : String(e.message) + ' ' + (e.filename || '') + ':' + e.lineno + ':' + e.colno).slice(0, 300));
   }, true);
   addEventListener('unhandledrejection', function (e) { if (errors.length < 8) errors.push(('promise ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)).slice(0, 300)); });
+  // Staging only: the title has not come up, so what went wrong is written over the loading screen, to be read from a screenshot (a phone has no console).
+  if (typeof __PD_STAGING__ !== 'undefined' && __PD_STAGING__) setInterval(function () {
+    var box = document.getElementById('loading'), pre = document.getElementById('pd-errors'), up = !box || box.classList.contains('gone'), t = performance.now();
+    if (up || t < (errors.length ? 8000 : 25000)) { if (pre && up) pre.remove(); return; }
+    if (!pre) {
+      pre = document.createElement('pre'); pre.id = 'pd-errors';
+      pre.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;margin:0;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left));background:#000;color:#fff;font:12px/1.35 monospace;white-space:pre-wrap;word-break:break-all;text-align:left;pointer-events:none';
+      document.body.appendChild(pre);
+    }
+    var app = document.querySelector('script[type=module]');
+    pre.textContent = 'STAGING ' + (app ? app.src.split('/').pop() : '') + '  ' + Math.round(t / 1000) + ' s  script ' + (window.__pdStarted ? 'yes' : 'no') + '  data ' + (window.PALERMO_DATA ? 'yes' : 'no') + '\n' + (errors.length ? errors.join('\n') : 'no error seen');
+  }, 1000);
   addEventListener('error', function (e) {
     if (!e.target || e.target.tagName !== 'SCRIPT' || e.target.type !== 'module' || window.__pdStarted) return;
     try { if (sessionStorage.getItem('pd-boot-again')) return; sessionStorage.setItem('pd-boot-again', '1'); } catch (_) { return; }
