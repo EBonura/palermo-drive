@@ -53,7 +53,7 @@ import { PUB_ROUTES } from '../streetlife/pub-routes.js';
 import { cafeMotion, placeSeats } from './cafe-motion.js';
 import { releaseCell } from './collider-grid.js';
 import { dropCells } from './cell-ranges.js';
-import { FREEZE, prepareBuildingFade } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
+import { FREEZE } from '../render/lodfade.js';   // (the dither fade of a prop cell coming and going)
 import { treeDetail, canopyFade } from './tree-detail.js';
 import { onPellegrino } from '../landmarks/lmc-out-pins-centro.js';
 import { SHORE_SCRUB, shoreScrub, treeCleared, TREE_CLEAR, weedCleared, WEED_CLEAR, inAny, benchModelled } from './tree-clear.js';
@@ -6004,11 +6004,11 @@ export function buildProps(ctx) {
     for (const im of meshes) {
       const u = im.userData;
       hooks.prepOne(im);
-      if (!NOFADE && !(u.sib && !u.dith)) prepareBuildingFade(im, hooks.prepOne);
+      if (!NOFADE && !(u.sib && !u.dith)) hooks.prepFade?.(im);
       if (bud.over()) yield;
     }
   }
-  const linking = job => job.linkEnd !== undefined && !!hooks.programsReady && performance.now() < job.linkEnd && !hooks.programsReady();
+  const linking = job => job.linkEnd !== undefined && !!hooks.programsIdle && performance.now() < job.linkEnd && !hooks.programsIdle();
   function stepJob(job) {   // true when finished
     if (job.phase === 0) {
       job.S = tileSource(job); job.nb = null; job.gen = generate(job.S, BUD); job.phase = 1;

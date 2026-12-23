@@ -98,6 +98,7 @@ import { createMapPin } from './guide/map-pin.js';   // the player's own pin and
 import { zone } from './ui/hud.js'; // the HUD's zones: one place for each kind of message (src/ui/hud.js)
 import { watchWorldRecovery } from './render/world-recovery.js';
 import { createEnvPrograms } from './render/env-programs.js';
+import { UNSEEN } from './render/lodfade.js';
 import { createProgramGate } from './render/programs-ready.js';   // nothing is drawn behind the loading screen while a shader it needs is still being linked
 import { watchGlContext } from './render/glcontext.js';
 import { field } from './services/field.js';
@@ -1450,14 +1451,15 @@ clouds = createClouds({ scene, renderer, camera, sky, sun, hemi, game, SUN_DIR }
 if (window.game) window.game.clouds = clouds;
 renderer.setOpaqueSort(cutoutsLast);   // solid draws, then cut-outs, then (as ever) the transparent ones; ?order=off for three's own order (src/render/engine-lean.js)
 const lean = params.get('engine') !== 'off' ? createLeanEngine({ renderer, scene, camera, sun, world, parts: (params.get('lean') || 'occ,shadow,walk').split(',') }) : null; if (lean && window.game) window.game.lean = lean;   // ?engine=off draws as three.js does on its own (for comparing)
-renderer.compile(scene, camera); // [perf pass] issue every program link up front so the driver compiles them in parallel instead of one by one on first use
+if (params.get('warm') === 'off') renderer.compile(scene, camera); // [perf pass] issue every program link up front so the driver compiles them in parallel instead of one by one on first use
 // and the ones that arrive later (a tile's bridge or fence, a mission's beams, the shadow pass's depth programs, the drink shader) are linked when they join the scene, not at their first draw; ?warm=off for comparing
 let uploadStreetMap;
 const programs = createProgramGate(renderer);
-let warmAhead = () => {}, covered = false;
+let warmAhead = () => {}, warmDrip = () => false, warmHeld = false, covered = false;
 addEventListener('pd-cover', e => { covered = e.detail; });   // the squares of a transition (src/ui/transition.js) are over the whole screen
 if (params.get('warm') !== 'off') {
   const warm = createWarm({ renderer, scene, camera, prewash: dayNight.prewash });
+  warm.first();
   warm.warmDepth();
   warm.warmLate();
   dayNight.warmNight();
@@ -1465,12 +1467,17 @@ if (params.get('warm') !== 'off') {
   dancers.warmPatrol?.(warm.prepareOne);
   hooks.prep = warm.prepare;
   hooks.prepOne = warm.prepareOne;
-  hooks.programsReady = programs.ready;   // a tile's part waits outside the scene until its programs are linked (src/city/world.js place)
+  hooks.prepFade = warm.prepareFade;
+  warmDrip = () => { const shown = warm.drip(programs.ready, covered && game.state !== 'title' && !game.garage); if (UNSEEN.hold && !warm.fadesLeft && programs.ready()) UNSEEN.hold = false; return shown; };
+  // A transition reveals nothing before its shaders are there (src/ui/transition.js): the drive waits for the last of what was put off; the title's own screens and the Garage draw none of it.
+  hooks.programsReady = () => (game.state === 'title' || !!game.garage || !warm.left) && programs.ready();
+  hooks.programsIdle = programs.ready;   // a tile's part waits outside the scene until its programs are linked (src/city/world.js place)
   hooks.initTex = t => renderer.initTexture(t);   // Send a texture to the GPU before its first draw (src/streetlife/pubs.js).
   drunk.warm(renderer);
   if (window.game) window.game.warm = warm;
   warmAhead = warm.ahead;
-  vehicle.prepareCabin(renderer);
+  warm.later({ ask: () => { vehicle.prepareCabin(renderer); return true; } });
+  warm.later({ draw: true, ask: () => { vehicle.warmCabin(renderer); return true; } });
   // A restored context has no programs. Ask for all of them together again, as at the start: one at a time, each at its first draw, took a phone longer than the first load.
   canvas.addEventListener('webglcontextrestored', () => { renderer.compile(scene, camera); warm.again(); dayNight.warmNight(); });
 }
@@ -1488,6 +1495,7 @@ let titleT0 = -1;
 // textures and buffers and links programs, so it is not stopped; a longer gap made the load slower), the rest of each frame goes to the streamer, and the props builders, which take their turn in a draw, get it in every frame (drawing
 // every frame instead built them no sooner). ?loaddraw=0 draws every frame, as before.
 const LOAD_DRAW_MS = params.has('loaddraw') ? +params.get('loaddraw') : 250; let loadingUp = true, loadDrawn = -1e9;
+UNSEEN.on = true;
 if (world) world.hurry = 2;   // 2: the long build budget of the first loading screen (src/city/world.js cfg.loadMs)
 (function waitForCity(t0 = performance.now(), calm = 0) {
   calm = !world || world.visiblePending() === 0 ? calm + 1 : 0;
@@ -1504,10 +1512,9 @@ if (world) world.hurry = 2;   // 2: the long build budget of the first loading s
   if (world) world.hurry = false;
   if (params.get('warm') !== 'off') {
     signage.warm(renderer);
-    vehicle.warmCabin(renderer);
   }
   const el = document.getElementById('loading');
-  loadingUp = false; dropEarly();
+  loadingUp = UNSEEN.on = false; UNSEEN.hold = params.get('warm') !== 'off'; dropEarly();
   titleT0 = performance.now();
   if (window.pdLoading) pdLoading.leave(() => { titleT0 = performance.now(); });   // the screen fades out, then the squares flip away (src/loading-tips.js); the screen stays in the page, hidden, for the long transitions
   else { el.classList.add('out'); setTimeout(() => el.classList.add('gone'), 500); }
@@ -1568,6 +1575,7 @@ function frame(now) {
   if (game.garage) { // the Garage: draw its scene and nothing else, so the street is exactly as it was when we come back (the flyover clock is held too)
     if (titleT0 >= 0) titleT0 += Math.max(0, away);
     acc = 0; if (!programs.open()) return;   // the vehicle just picked is still being linked: what was there stays up, and the menu answers meanwhile
+    if (!loadingUp && warmDrip()) warmHeld = true;   // the queue goes on under the menus, so the city is ready sooner
     shouts.update(0); game.garage.frame(dt, now / 1000);   // (shouts: clears the street's balloons, which would stand over the Garage)
     clouds.noShadows?.();   // the vehicles' materials carry the clouds' shadows, and the Garage stands at the city's origin
     renderer.render(game.garage.scene, game.garage.camera);
@@ -1749,6 +1757,9 @@ function frame(now) {
   if (groundGuide) { groundGuide.mesh.visible = !sfida?.active(); groundGuide.update(dt); }   // no marks on the road during a Sciarra (the owner, 11 Dec 2026)
   if (loadingUp && LOAD_DRAW_MS > 0) { const tn = performance.now(); if (tn - loadDrawn < LOAD_DRAW_MS) { propsApi.pump?.(camera); return; } loadDrawn = tn; }
   propsApi.held = loadingUp || covered || recovery.rebuilding;   // the props' turn comes before the question, not inside the draw: what it asks for would stand in front of whatever the draw still needs
+  if (UNSEEN.hold) titleT0 = performance.now();   // the title's flight starts when what comes and goes on the way can fade
+  if (!loadingUp && warmDrip()) warmHeld = true;   // something showed itself before its shader's turn: the picture on the screen stays until the shader is there
+  if (warmHeld) { if (!programs.open()) return; warmHeld = false; }
   if (propsApi.held) { propsApi.pump?.(camera); warmAhead(); if (!programs.open()) return; }
   if (!game.noRender) {
     if (probing) probe.draw();

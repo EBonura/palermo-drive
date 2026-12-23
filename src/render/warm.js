@@ -8,6 +8,7 @@
 // Nothing here changes what is drawn: the programs are the ones the first draw would have made (same material, same object, same scene for the lights and fog; the depth ones with a render target set, as the shadow pass has).
 // A material is looked at once per kind of object (a WeakMap of sets), so a tile whose materials are all known costs one walk over its meshes.
 import * as THREE from 'three';
+import { prepareBuildingFade } from './lodfade.js';
 import { raisedMaterial } from '../roads/streets.js';
 import { pedaloMaterial } from '../jobs/pedalo-material.js';
 import { surfStreet } from './city-surface.js';
@@ -89,8 +90,56 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
   function prepare(root) {
     if (!on || !root) return;
     const list = [];
-    root.traverse(o => { if (isFresh(o)) list.push(o); });
+    root.traverse(o => { if (holding && hidden(o)) putOff(o); else if (isFresh(o)) list.push(o); });
     compileAll(list);
+  }
+
+  // What the first picture cannot show waits for its turn: the loading screen lifts on the programs of what is visible, and the others (the cockpit, the player on foot, the rain, the places reached later) are
+  // asked for one at a time while the title is up, each when the driver has nothing left to do. So a question to the driver never has more than one program in front of it (src/render/programs-ready.js).
+  // Play starts behind a transition, and that waits for the last of them (hooks.programsReady). docs/PERF.md "Shaders the first picture does not need".
+  // The dithered twins of the buildings' and the props' materials come first (fades): until they are there the title's camera stands still and no building changes its detail.
+  const later = [], fades = [];
+  let holding = false;
+  const unseen = o => !o.visible && !o.userData.showsInDraw;   // showsInDraw: what decides inside the draw whether it shows (src/vehicles/shell.js)
+  const hidden = o => { for (let q = o; q; q = q.parent) if (unseen(q)) return true; return false; };
+// What waits may be thrown away before its turn. Not being in the scene says nothing: the props are drawn by shared batches, and the meshes they come from never join it.
+  const thrown = new WeakSet(), throwAway = e => { thrown.add(e.target); };
+  const wait = o => { for (const m of [].concat(o.material || [])) m.addEventListener('dispose', throwAway); return o; };
+  const alive = o => ![].concat(o.material || []).some(m => thrown.has(m));
+  // true when it asked the driver for something: a material may have been through here meanwhile, or share its program with one that has
+  function prepareNow(o) {
+    if (!isFresh(o)) return false;
+    const n = renderer.info.programs.length;
+    try { compile(o); stats.main++; } catch (e) { /* the first draw will do it */ }
+    depths(o);
+    return renderer.info.programs.length !== n;
+  }
+  const queued = new WeakSet();
+  function putOff(o) { if (!queued.has(o) && ok(o) && o.material) { queued.add(o); later.push({ o: wait(o), ask: () => prepareNow(o) }); } }
+  function fadeNow(o) { let asked = false; prepareBuildingFade(o, x => { asked = prepareNow(x); }); return asked; }
+  function prepareFade(o) { if (holding) fades.push(wait(o)); else fadeNow(o); }
+  function first() {   // instead of renderer.compile(scene), with ahead() for whatever becomes visible before the screen lifts
+    holding = true;
+    prepare(scene);
+  }
+  // After the lift, once a frame and before its draw. The next one, if the driver is idle; all of them behind a cover (covered). What has become visible before its turn is asked for at once, and the answer
+  // is true: the frame must not be drawn before the driver has finished. A job with draw set draws by itself: only behind a cover, and only when every program is there.
+  function drip(idle, covered) {
+    holding = false;
+    let shown = false;
+    for (let i = later.length; i--;) { const { o } = later[i]; if (o && !hidden(o)) { const [job] = later.splice(i, 1); if (alive(o) && job.ask()) shown = true; } }
+    while (fades.length) {
+      if (!covered && !idle()) return shown;
+      const o = fades.shift();
+      if (alive(o) && fadeNow(o) && !covered) return shown;
+    }
+    while (later.length) {
+      const { o, ask, draw } = later[0];
+      if (draw ? !covered || !idle() : !covered && !idle()) break;
+      later.shift();
+      if ((!o || alive(o)) && ask() && !covered) break;
+    }
+    return shown;
   }
 
   // The programs that only a few places need, linked while the loading screen is up instead of in the middle of a drive: a phone without KHR_parallel_shader_compile stops for a third of a second at each
@@ -136,7 +185,7 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
     const geoW = new THREE.PlaneGeometry(1, 1); geoW.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12).fill(1), 3)); geoW.setAttribute('aUv', new THREE.BufferAttribute(new Float32Array(8), 2)); geoW.setAttribute('aLayer', new THREE.BufferAttribute(new Float32Array(4), 1)); geoW.deleteAttribute('uv');
     const wm = wallStandIn(); list.push([wm, geoW, true]); list.push([wm, geoW, false, true]);
     const t0 = performance.now();
-    for (const [m, g, rs, inst] of list) { const o = inst ? new THREE.InstancedMesh(g, m, 1) : new THREE.Mesh(g, m); if (inst) o.setColorAt(0, new THREE.Color(1, 1, 1)); o.receiveShadow = rs; if (prewash) prewash(o); try { compile(o); stats.late = (stats.late || 0) + 1; } catch (e) { /* the first draw will do it */ } keep.push(m); }
+    for (const [m, g, rs, inst] of list) later.push({ ask: () => { const n = renderer.info.programs.length, o = inst ? new THREE.InstancedMesh(g, m, 1) : new THREE.Mesh(g, m); if (inst) o.setColorAt(0, new THREE.Color(1, 1, 1)); o.receiveShadow = rs; if (prewash) prewash(o); try { compile(o); stats.late = (stats.late || 0) + 1; } catch (e) { /* the first draw will do it */ } keep.push(m); return renderer.info.programs.length !== n; } });
     keep.push(tex, geo, geoC, geoW, boat, concrete, sign); stats.ms += performance.now() - t0;
   }
 
@@ -179,8 +228,11 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
   function ahead() {
     if (!on) return;
     const list = [], checked = new Set();   // checked: a material's version is put right by the compile at the end, so it is asked about once
-    scene.traverse(o => {
+    const look = (o, off) => {
+      off ||= holding && unseen(o);
+      for (const c of o.children) look(c, off);
       if (!ok(o) || !o.material) return;
+      if (off) return putOff(o);   // it may have joined a group, hidden, after the first look
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
         if (checked.has(m)) continue;
         checked.add(m);
@@ -188,13 +240,15 @@ export function createWarm({ renderer, scene, camera, prewash }) {   // prewash(
         if (p.currentProgram && p.__version !== m.version) seen.delete(m);
       }
       if (isFresh(o)) list.push(o);
-    });
+    };
+    look(scene, false);
     compileAll(list);
   }
   // after a lost context every program is gone: look at everything again
   function again() {
     seen = new WeakMap(); depthMats.clear(); keep.length = 0; rt = null;
-    prepare(scene); warmDepth(); warmLate();
+    later.length = 0; holding = false; for (const o of fades.splice(0)) fadeNow(o);
+    prepare(scene); warmDepth(); warmLate(); for (const j of later.splice(0)) j.ask();
   }
-  return { prepare, prepareOne, warmDepth, warmLate, ahead, again, stats, get seen() { return seen; }, kind, off() { on = false; } };
+  return { prepare, prepareOne, warmDepth, warmLate, first, drip, later: job => later.push(job), prepareFade, get left() { return fades.length + later.length; }, get fadesLeft() { return fades.length; }, ahead, again, stats, get seen() { return seen; }, kind, off() { on = false; } };
 }

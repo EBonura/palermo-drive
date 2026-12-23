@@ -64,6 +64,7 @@ export function attachShell(root, tpl, body) {
   const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
   const shell = new THREE.Mesh(shapes[0],paint);
   shell.visible = false;
+  shell.userData.showsInDraw = true;   // chosen by its size on the screen, inside the draw: its program must be there before (src/render/warm.js)
   shell.userData.shapes = shapes;
   const tint = new THREE.Color();
   shell.onBeforeRender = () => {
