@@ -125,6 +125,7 @@ export function createCallCard({ T, eur }) {
   const q = c => el.querySelector(c), face = q('.pc-face');
   const ans = createAnswer({ T, rank: 2, onPick: () => api.onPick?.() }); el.appendChild(ans.el);   // the jobs' call has the keys when a tape offer is up as well (src/progress/tapes.js)
   let on = false;
+  const up = v => { el.classList.toggle('on', v); document.documentElement.classList.toggle('pd-calling', v); };   // on the page too, for the tape's offer (src/progress/tapes.js): cheaper than a :has() on the page
 
   // Keep the 2014 x 3465 crowd image out of the CSS decode cache. Only
   // load the small portrait sheet on the first call, keyed to its source.
@@ -141,19 +142,19 @@ export function createCallCard({ T, eur }) {
     q('.pc-pay').innerHTML = o.pay == null ? '' : esc(eur(o.pay)) + (o.note ? `<small>${esc(o.note)}</small>` : '');   // (a circle's card tells no pay)
     el.setAttribute('aria-label', `${o.who}: ${o.line}${o.pay == null ? '' : ' ' + eur(o.pay)}`);
     paint(o.ped);
-    ans.show({ yes: T('Arrispunni', 'Answer'), no: T('No mi siḍḍia', 'Not now'), secs: o.secs || 9 }); on = true; el.classList.add('on'); sfx('ring');
+    ans.show({ yes: T('Arrispunni', 'Answer'), no: T('No mi siḍḍia', 'Not now'), secs: o.secs || 9 }); on = true; up(true); sfx('ring');
     total = o.secs || 9; spent = 0; ringLeft.style.strokeDashoffset = '0'; phone.setAttribute('aria-label', el.getAttribute('aria-label')); el.classList.remove('open'); open(false); phone.classList.add('on');
     dispatchEvent(new Event('pd-ask-ring'));   // the menu's card and the Online list, if an outside tap has them counting down, close now to make room (src/ui/ui.js, src/online/online.js)
     clearTimeout(openT); openT = setTimeout(() => { if (on && !opened && !busyElse()) open(true); }, 380);   // it rings for a moment, then the card comes out of it
   }
-  function hide() { on = false; ans.hide(); el.classList.remove('on'); phoneOff(); }
+  function hide() { on = false; ans.hide(); up(false); phoneOff(); }
   function phoneOff() { clearTimeout(openT); opened = false; phone.classList.remove('on', 'open'); setTimeout(() => dispatchEvent(new Event('pd-ask-free')), 0); setTimeout(() => { if (!on) el.classList.remove('open'); }, 900); }   // (the card keeps its place while it goes)
   // -> 'yes' once when answered, 'gone' once when refused or the time ran out, else null
   function update(dt) {
     if (!on) return null;
     const r = ans.update(dt);
     spent += dt; ringLeft.style.strokeDashoffset = String(Math.min(100, 100 * spent / total));
-    if (r === 'yes') { on = false; el.classList.add('yes'); el.classList.remove('on'); phoneOff(); return 'yes'; }
+    if (r === 'yes') { on = false; el.classList.add('yes'); up(false); phoneOff(); return 'yes'; }
     if (r) { hide(); return 'gone'; }
     return null;
   }

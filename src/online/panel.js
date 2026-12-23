@@ -207,6 +207,7 @@ export function createPanel({ zone, onTalk, onList, onGo, onRetry, onSciarra }) 
       last = sig; bdg.textContent = s.count > 1 ? String(s.count) : ''; msg.textContent = s.msg || ''; msg.classList.toggle('on', !!s.msg);
       root.className = root.className.replace(/ t-\w+/g, '') + (s.tone ? ' t-' + s.tone : ''); t1.textContent = s.title; t2.textContent = s.sub; tw.textContent = s.word || s.label || ''; talk.title = s.label; talk.setAttribute('aria-label', s.label); root.setAttribute('aria-label', s.title + ', ' + s.sub);
       talk.classList.toggle('idle', !!s.idle); talk.classList.toggle('call', !s.idle && !s.open); talk.setAttribute('aria-expanded', String(!!s.open)); root.classList.toggle('wheel', !!s.open);
+      root.classList.toggle('talks', !s.idle && !/^(wait|full|done|off|drop)$/.test(s.tone || ''));   // the talk button is there: the chips stand one place further (src/ui/hud-ask.js)
     }
   }
   // the list: { open, head, empty, rows: [{ h, name, veh, place, dist, near, go, goLabel }] }, every word from another player set as text

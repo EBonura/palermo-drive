@@ -343,7 +343,8 @@ html.touch .pd-row.pd-pin:not([hidden]) { display: flex; }
 #pd-ui[data-st=play] .pd-bar:is(.hud-open, :has(.pd-tapeoffer.on)) { width: var(--bar-w); height: 112px; padding-bottom: 62px; transition: width .46s cubic-bezier(.3, 1.45, .45, 1), height .44s cubic-bezier(.3, 1.5, .45, 1) .13s, padding-bottom .44s cubic-bezier(.3, 1.5, .45, 1) .13s; }
 #pd-ui[data-st=play] .pd-bar.open:is(.hud-open, :has(.pd-tapeoffer.on)) { width: max(var(--bar-w), min(340px, calc(var(--vw, 1vw) * 50) - 14px)); }
 #pd-ui[data-st=play] .pd-bar > :not(.pd-menubtn, .pd-tapeoffer, .pd-bring) { --d: calc(.13s + var(--i, 0) * .04s); transition: opacity .2s var(--d), transform .42s cubic-bezier(.3, 1.5, .5, 1) var(--d), visibility 0s, background .12s; }
-#pd-ui[data-st=play] .pd-bar:not(.hud-open, :has(.pd-tapeoffer.on)) > :not(.pd-menubtn, .pd-tapeoffer, .pd-bring) { opacity: 0; visibility: hidden; transform: translateX(-14px) scale(.9); transition: opacity .09s, transform .12s, visibility 0s .12s; }
+/* (the bar's own parts by name: a rule with :has() that ends in "any element" makes the browser restyle the whole page whenever something is added to it, a speech balloon say; tools/perf/hasrules.mjs finds such rules) */
+#pd-ui[data-st=play] .pd-bar:not(.hud-open, :has(.pd-tapeoffer.on)) > :is(.pd-bbtn, .pd-btitle, .pd-byt, .pd-bspin, .pd-bbars, .pd-brow2) { opacity: 0; visibility: hidden; transform: translateX(-14px) scale(.9); transition: opacity .09s, transform .12s, visibility 0s .12s; }
 #pd-ui[data-st=play] .pd-bar:not(.hud-open, :has(.pd-tapeoffer.on)) > .pd-brow2 { transform: translateY(-12px) scale(.94); }
 .pd-bar .pd-bnext { --i: 1; } .pd-bar .pd-bstation { --i: 2; } .pd-bar .pd-btitle { --i: 3; } .pd-bar :is(.pd-bbars, .pd-byt, .pd-bspin) { --i: 4; }
 /* the button: three lines that cross when the card is open, a dot that beats while the radio plays and the card is closed, a ring that leaves the button as it opens */
