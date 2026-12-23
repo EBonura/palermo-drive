@@ -16,6 +16,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { PLACE_STREETS } from './roads/place-streets.js';
 import { D, FLOOR, LAT0, LON0, KX, KZ, proj, HAS_NEAR, NEAR, nearH, farH, inNear, groundY,
   Buf, pairs, signedArea, triUp, fillPoly, canvasTex, rnd, speckle, setCanvasRenderer } from './core/core.js';
+import { setCanvasRenderer as setEngineRenderer } from './render/texture-engine.js';
 import { hooks, typing } from './core/core.js';
 import { T } from './core/lang.js';   // one language at a time (src/core/lang.js)
 import { buildStreets, CURB } from './roads/streets.js'; // street building moved out of main.js so world tiles reuse it
@@ -279,6 +280,7 @@ if (typeof __PD_PROD__ !== 'undefined') renderer.debug.checkShaderErrors = false
 const perf = createPerf({ renderer });   // the 60 fps ceiling and the pixel ratio (src/render/perf.js)
 { const maxA = renderer.capabilities.getMaxAnisotropy(); renderer.capabilities.getMaxAnisotropy = () => Math.min(4, maxA); } // [perf pass] cap anisotropic filtering at 4x whatever the modules ask for, on every device // [perf pass] moves the pixel ratio up to the ceiling set in applySettings()
 setCanvasRenderer(renderer);   // (after the anisotropy cap above: the painted textures of the modules go up now)
+setEngineRenderer(renderer);   // the same for the painters that use src/render/texture-engine.js: without it their queue never sent anything, and each canvas stayed until its first draw
 renderer.shadowMap.enabled = true;
 // PCFSoftShadowMap was folded into PCFShadowMap in r182 (PCFShadowMap is the soft one now). [perf pass]
 renderer.shadowMap.type = +THREE.REVISION >= 182 ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
