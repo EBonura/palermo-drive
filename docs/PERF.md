@@ -1380,6 +1380,29 @@ Depth discard and matrix reuse, each on a third of Mali phone visits, 0.5.516 to
 
 Neither can be told from no effect, nor with age and pixel count matched too, nor by chip alone. If there is a gain it is smaller than what this many visits can show.
 
+## Buildings go to the worker a block at a time (23 Dec 2026)
+
+While a tile's buildings are made, every wall and roof is first a 256 byte record (`FaceRecords`, `src/buildings/building-mesh.js`), about twice what it takes in the mesh. The buildings were drawn in the order of the file, which jumps between blocks, so no block was complete before the last building and the whole tile's records were alive together. `buildBuildingsIter` now sorts the list by block (250 m, or 125 m for the detail), hands a block over when its last building is in, and lets its records go when the worker's mesh arrives. If the worker fails the records are still there for the sliced path.
+
+| Records held at once, one run each | before | after |
+|---|---|---|
+| first load, Quattro Canti | 20.9 MB | 11.8 MB |
+| move to Ballaro | 14.3 MB | 2.7 MB |
+| Politeama | 26.4 MB | 4.6 MB |
+| Via Liberta | 12.0 MB | 2.9 MB |
+| Mondello | 13.4 MB | 1.9 MB |
+
+These count the pages in use, not the copy that travels to the worker. The peak of the whole page while loading does not move: 877 against 876 MB, medians of four loads each at 4x, where single loads run from 790 to 885.
+
+The meshes are the same. One tile, -1_-3 at Politeama, differed between two loads of either build, and that was an older fault, fixed with this: a building on a tile's edge reads the ground of the next tile, and a neighbour left and come back to has its parsed data parked but no near grid, so `neighbourGround` (`src/city/world.js`) took it as ready and the building stood on the coarse ground. The near grid is now made from the parked data first.
+
+| Politeama, meshes against a direct load | before the fix | after |
+|---|---|---|
+| Quattro Canti, Ballaro, -102 -230, Politeama, 10 loads each | 8 wrong, by up to 0.27 m | 0 |
+| near grids of all the neighbours taken away on purpose, 2 loads each | 2 wrong, by up to 1.48 m | 0 |
+
+Making the grid took 0.1 ms at most at 4x, 1 to 5 times in a 3.9 km drive there and back. Four such drives each, in turns with 06ce7856: median frame 21.7 to 23.6 ms before and 21.4 to 25.4 after, frames over 50 ms 13 to 33 and 15 to 50, loading 19.5 to 21.7 s and 19.2 to 23.1. No difference that four runs can show.
+
 ## What each area costs (22 Dec 2026)
 
 `tools/perf/areas.mjs` counts what buildings, streets, coast, trees, props, vehicles and people add to a frame, at seven places that never change. Counts do not depend on how busy the machine is. Build the version before and the version after, then:
