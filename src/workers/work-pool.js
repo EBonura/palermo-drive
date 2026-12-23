@@ -9,6 +9,7 @@
 // that tools/build/build.mjs writes next to the game's (it defines __PD_WORKER__ as its name).
 // A task that is no longer wanted: pass an AbortSignal; its promise rejects with an AbortError at once, a task still in the queue never starts and a running one has its result dropped.
 import { TASKS } from './tasks.js';
+import { GENTLE, firstLoad } from '../core/gentle.js';
 
 const ASKED = /[?&]workers=(\d+)(&|$)/.exec(location.search);   // ?workers=N sets the size (to measure the cap on a phone); ?workers=off turns the pool off
 const SIZE = ASKED ? Math.max(+ASKED[1], 1) : Math.min(Math.max((navigator.hardwareConcurrency || 2) - 1, 1), 4);
@@ -46,7 +47,7 @@ function spawn() {
 function pump() {
   while (queue.length) {
     if (!live) { fallback(queue.shift()); continue; }
-    const slot = workers.find(s => !s.job) || (workers.length < SIZE ? spawn() : null);
+    const slot = workers.find(s => !s.job) || (workers.length < (GENTLE && firstLoad() ? 1 : SIZE) ? spawn() : null);
     if (!slot) { if (!live) continue; return; }
     const job = queue.shift();
     slot.job = job;

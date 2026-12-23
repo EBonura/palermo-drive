@@ -14,7 +14,10 @@
   }, true);
   // The traffic's vehicles are worked out by a worker while the game's own script is still on its way (src/traffic/model-set.js takes them, or builds them itself). Only in the build:
   // the worker is a file it makes. The switches that change what a vehicle looks like are read from the page's address, which a worker does not see: with one of them it is not used.
-  if (typeof __PD_CAR_WORKER__ !== 'undefined' && window.Worker && !/[?&](workers|vsurf|vehicleLOD)=off(&|$)/.test(location.search)) try {
+  // Not on an iPhone or iPad (src/core/gentle.js, the same test): there it would take its memory at the moment the page reads the game's own file.
+  var asked = /[?&]gentle=(on|off)(&|$)/.exec(location.search);
+  var gentle = asked ? asked[1] === 'on' : /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (typeof __PD_CAR_WORKER__ !== 'undefined' && !gentle && window.Worker && !/[?&](workers|vsurf|vehicleLOD)=off(&|$)/.test(location.search)) try {
     var cars = window.__pdCars = { started: false, worker: new Worker(__PD_CAR_WORKER__, { type: 'module' }) };
     cars.done = new Promise(function (r) {
       cars.worker.onmessage = function (e) { if (e.data === 'started') cars.started = true; else r(e.data && e.data.geos ? e.data : null); };
