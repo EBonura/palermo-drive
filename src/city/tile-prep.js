@@ -6,8 +6,12 @@ for (let i = 0; i < 10; i++) HEX[48 + i] = i;
 for (let i = 0; i < 6; i++) HEX[65 + i] = HEX[97 + i] = i + 10;
 export function decodeTint(str) {
   if (!str) return null;
-  const a = new Uint8Array(1250);
-  for (let i = 0; i < a.length; i++) a[i] = HEX[str.charCodeAt(i)];
+  // 27 x 27 cells: the tile's 25 x 25 and a ring of its neighbours' (tools/build/tint-ring.mjs). A tile straight from world/tiles has no ring: its own border cells stand in.
+  const a = new Uint8Array(1458), ring = str.length === 1458;
+  for (let j = 0, o = 0; j < 27; j++) for (let i = 0; i < 27; i++) {
+    const k = ring ? o : (Math.max(0, Math.min(24, j - 1)) * 25 + Math.max(0, Math.min(24, i - 1))) * 2;
+    a[o++] = HEX[str.charCodeAt(k)]; a[o++] = HEX[str.charCodeAt(k + 1)];
+  }
   return a;
 }
 

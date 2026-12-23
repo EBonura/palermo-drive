@@ -12,7 +12,7 @@ import { packedBounds } from '../render/packed-bounds.js';
 // Heights still depend on the main thread's streamed ground, bridges and quays.
 // Return a complete grid except for tiles that need cuts against tunnel walls.
 // payload: n (vertices a side), step, x0, z0, urban, uvs (uv per metre), lat (Float64Array, (n + 2) a side: the ground at every vertex and one ring round the grid, so a vertex's neighbours a step away are its neighbours in the lattice), lowY (the vertices' own heights when they were taken from lower ground, else null), rdf and pvf (the fields,
-// or null), tint (land cover polygons, see tintFlat in world.js), pavez (landmark paving polygons, same shape), gt (the orthophoto tint, 25 x 25 x 2 nibbles, or null) with gtSt, yg (the measured yards, src/city/yard-ground.js, or null), gr (the garden region),
+// or null), tint (land cover polygons, see tintFlat in world.js), pavez (landmark paving polygons, same shape), gt (the orthophoto tint, 27 x 27 x 2 nibbles, or null) with gtSt, yg (the measured yards, src/city/yard-ground.js, or null), gr (the garden region),
 // hist (the two radii of histW in src/roads/streets.js), pal (the palette, 3 numbers each, in PALETTE order)
 export const PALETTE = ['shore', 'sand', 'plain', 'grove', 'dry', 'scrub', 'rockLo', 'rock', 'cut', 'urban', 'garden', 'pave', 'yard', 'shoulder'];
 const PV_C = 5;
@@ -186,8 +186,8 @@ export function terrainTask(p) {
   const inGR = (x, z) => x > gr.x0 && x < gr.x1 && z > gr.z0 && z < gr.z1;
   const gtm = col();
   const tintAt = (x, z) => {   // src/city/world.js tintFn: a multiplier from the orthophoto's relative colours, 20 m cells
-    const fx = Math.max(0, Math.min(23.999, (x - x0) / 20 - 0.5)), fz = Math.max(0, Math.min(23.999, (z - z0) / 20 - 0.5)), i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, k = (j * 25 + i) * 2;
-    const l = (gt[k] * (1 - tx) + gt[k + 2] * tx) * (1 - tz) + (gt[k + 50] * (1 - tx) + gt[k + 52] * tx) * tz, w = (gt[k + 1] * (1 - tx) + gt[k + 3] * tx) * (1 - tz) + (gt[k + 51] * (1 - tx) + gt[k + 53] * tx) * tz;
+    const fx = Math.max(0, Math.min(25.999, (x - x0) / 20 + 0.5)), fz = Math.max(0, Math.min(25.999, (z - z0) / 20 + 0.5)), i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, k = (j * 27 + i) * 2;
+    const l = (gt[k] * (1 - tx) + gt[k + 2] * tx) * (1 - tz) + (gt[k + 54] * (1 - tx) + gt[k + 56] * tx) * tz, w = (gt[k + 1] * (1 - tx) + gt[k + 3] * tx) * (1 - tz) + (gt[k + 55] * (1 - tx) + gt[k + 57] * tx) * tz;
     const f = Math.exp((l - 8) * 0.045), dw = (w - 8) * gtSt;
     gtm.r = Math.min(1.45, f * Math.exp(dw / 2)); gtm.g = f; gtm.b = Math.min(1.45, f * Math.exp(-dw / 2));
     return gtm;

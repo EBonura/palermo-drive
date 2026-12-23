@@ -8,8 +8,9 @@ import { decodeTint, dropTwins, mergeMarinaBlock } from '../../src/city/tile-pre
 import { decode } from '../build/runtime/decode.js';
 
 function checkTint(str) {
-  const expected = str ? new Uint8Array(1250) : null;
-  if (str) for (let i = 0; i < expected.length; i++) expected[i] = parseInt(str[i], 16);
+  const expected = str ? new Uint8Array(1458) : null, own = v => Math.max(0, Math.min(24, v - 1));
+  if (str) for (let j = 0; j < 27; j++) for (let i = 0; i < 27; i++) for (let q = 0; q < 2; q++)
+    expected[(j * 27 + i) * 2 + q] = parseInt(str[(str.length === 1458 ? j * 27 + i : own(j) * 25 + own(i)) * 2 + q], 16);
   assert.deepEqual(decodeTint(str), expected);
 }
 for (const str of [null, '', 'ffeD9b00', '0g9fXxà', 'F'.repeat(1400)]) checkTint(str);
