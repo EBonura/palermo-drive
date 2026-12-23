@@ -4,6 +4,7 @@
 // small canvas keep it a painted board seen at PS2 distance. Drawn once; the stationary cart (src/traffic/carretto.js) and the traffic one (src/traffic/traffic.js) share the texture.
 import * as THREE from 'three';
 import { CARRETTO_UV, carrettoDecalGeometry } from './models.js';
+import { freeCanvas } from '../../src/render/texture-engine.js';
 
 const RED = '#c0261c', YEL = '#eab81c', BLUE = '#274f94', GRN = '#2c7a45', WHT = '#f3efe2', INK = '#17171a', GOLD = '#e0b64a';
 
@@ -88,7 +89,11 @@ function backBoard(g, x, y, w, h) {
 
 export function paintCarretto() {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256;
-  const g = cv.getContext('2d');
+  paintBoards(cv.getContext('2d'));
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
+  return freeCanvas(t, paintBoards);   // the canvas goes once the boards are on the GPU, and is painted again after a lost context
+}
+function paintBoards(g) {
   g.fillStyle = YEL; g.fillRect(0, 0, 512, 256);
   for (let i = 0; i < 3; i++) { const x = 6 + i * 168, y = 6, w = 162, h = 116; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); [duel, harbour, etna][i](g, x, y, w, h); g.restore(); frame(g, x, y, w, h); }
   g.save(); g.beginPath(); g.rect(0, 128, 256, 128); g.clip(); trinacria(g, 6, 134, 244, 116); g.restore();
@@ -99,8 +104,6 @@ export function paintCarretto() {
     g.fillStyle=y%6?'rgba(65,28,8,.066)':'rgba(255,241,176,.09)';
     for(let x=0;x<512;x+=97)g.fillRect(x+(y*13+x)%29,y,49+(y+x)%36,1);
   }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
-  return t;
 }
 
 let TEX = null;
