@@ -1,4 +1,5 @@
 import { installImpacts, beginImpactFrame } from './walls/street-impact.js';
+import { rayMeets } from './core/ray-grid.js';
 import { clearsOnFoot } from './walls/clearance.js';
 import { footTakeoff, FOOT_GRAVITY, NORMAL_JUMP } from './player/foot-jump.js';
 import { vehicleTypeForStreetModel } from './online/street-codes.js';
@@ -21,7 +22,8 @@ import { buildStreets, CURB } from './roads/streets.js'; // street building move
 import { createWorld } from './city/world.js';
 import { buildPortYard } from './city/port-yard.js';   // the shipyard cranes, the hull in dock and the empty dock's walls, seen from far (src/city/port-yard.js)
 import { buildSkyline } from './city/skyline.js';   // pylons, chimneys and a water tower seen from far (src/city/skyline.js)
-import { buildBuildings } from './buildings/buildings.js';
+import { buildBuildings, primeAtlas } from './buildings/buildings.js';
+import { askFirstView, dropEarly } from './city/early.js';
 import { buildProps, parked, warmStreetProps } from './props/props.js';
 import { createSignageEngine } from './signage/index.js';
 import { checkParking, parkingBakeStats, recordParking, setParkingBake } from './signage/parking.js';
@@ -39,6 +41,7 @@ import { setupUI } from './ui/ui.js';
 import { onPress } from './ui/press.js';   // in-game buttons act on the press
 import { setupGamepad } from './ui/gamepad.js';   // a controller drives and navigates everything (src/ui/gamepad.js)
 import { createTraffic } from './traffic/traffic.js';
+import { modelsAhead } from './traffic/model-set.js';
 import { footBox, collideFootTraffic, FOOT_RADIUS } from './player/foot-collisions.js';
 import { createVehiclePrompt } from './ui/vehicle-prompt.js';
 import { resolveParkedContact } from './player/vehicle-contact.js';
@@ -261,6 +264,12 @@ let renderer;
 try { renderer = new THREE.WebGLRenderer(context ? { canvas, context, antialias } : { canvas, antialias }); }   // no WebGL 2: three says so itself
 catch (e) { noWebGL(e); }
 field?.ready(renderer);
+// What the first view needs from the network and from the workers is started now: from here on the page is busy for seconds on a phone. A worker comes up only when the page lets go for a moment,
+// so it does here and once more before the city is made (nothing of the game listens to anything yet).
+const letGo = () => new Promise(r => setTimeout(r, 0));
+askFirstView();
+primeAtlas();
+await letGo();
 const discardDepth = transientDepth(renderer, QUALITY.mobile && renderTrial.depth);
 renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio));
 // [perf pass] The production build defines __PD_PROD__: skipping the per-program compile/link status query lets the browser compile shaders in parallel.
@@ -345,6 +354,7 @@ prepareLandmarks(ctx);
 const propsApi = buildProps(ctx) || {};
 // [perf pass] In the production build the far-city data (window.PALERMO_CONTEXT) arrives after the game has started (window.__pdLate, see
 // tools/build/runtime/loader.js); the far city is then built once the browser is idle. In the dev tree the data is there at once.
+await letGo();
 if (window.__pdLate) await window.__pdLate; // the context group goes to the streamer, so wait for it
 let contextGroup = window.PALERMO_CONTEXT ? buildContext(ctx) : null; // world: hidden chunk by chunk where real tiles stand
 if (!contextGroup && window.__pdLate) window.__pdLate.then(() => (window.requestIdleCallback || setTimeout)(() => { contextGroup = buildContext(ctx); }, { timeout: 1500 }));
@@ -376,6 +386,8 @@ class Grid {
     for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++)
       for (let iz = Math.floor(z0 / c); iz <= Math.floor(z1 / c); iz++) { const a = this.m.get(this.key(ix, iz)); if (a) for (const s of a) fn(s); }
   }
+  // is there a segment in the way of this line? (src/core/ray-grid.js)
+  meets(x, z, hx, hz, len) { return !!this.ext?.meets(x, z, hx, hz, len) || rayMeets(this.m, this.cell, x, z, hx, hz, len); }
   // query that stops at the first segment fn says yes to: is there one in the box?
   some(x0, z0, x1, z1, fn) {
     if (this.ext && this.ext.some(x0, z0, x1, z1, fn)) return true;
@@ -789,10 +801,9 @@ function walkerOrigin() {
 }
 function stealNearbyCar() {
   if (avatar?.busy()) return false;
-  const expected = stealTarget;
-  if (!expected) return false;
-  const target = closestStealableVehicle(expected);
-  if (!target || target.kind !== expected.kind || target.vehicle !== expected.vehicle) return false;
+  // What is in reach now, not what the prompt last found: it looks eight times a second, and a press right on arrival came before it and was lost.
+  const target = closestStealableVehicle(stealTarget);
+  if (!target) return false;
   const v = target.vehicle, street = target.kind === 'abandoned' ? null : target.kind === 'parked' ? parked.take(v) : traffic.takeVehicle(v);
   if (target.kind !== 'abandoned' && !street) return false;
   vehicle.coast.stop();   // a vehicle still rolling stands where it is when you take another
@@ -1128,7 +1139,7 @@ let streetSession;
 const sharedStreets = () => probeStreets || !!streetSession?.sharedStreets();
 const worldEnv = { sharedStreets, streetPeers: () => streetSession?.streetPeers() ?? [], streetRemotes: () => streetSession?.streetRemotes() ?? null, scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D, shout: shouts.shout, world, sea }; // world: the tile streamer, see docs/TILES.md for onTile; sea: isWater and shoreAt (the police stay off the water, src/police/police.js)
 const stadium = createStadium({ ...worldEnv, vehicle });
-const traffic = createTraffic({ ...worldEnv, garageFootprints: GARAGE_FOOTPRINTS, abandonedVehicles, getLastVehiclePose: () => lastVehiclePose });
+const traffic = createTraffic({ ...worldEnv, models: await modelsAhead(), garageFootprints: GARAGE_FOOTPRINTS, abandonedVehicles, getLastVehiclePose: () => lastVehiclePose });
 const pedestrians = createPedestrians({ ...worldEnv, garageFootprints: GARAGE_FOOTPRINTS, sharedHour: () => game.time.shared ? game.time.hour : null, traffic, props: propsApi });   // props: the sunbeds and umbrellas, which the sunbathers keep off
 // someone of the street who comes back for one slap of their own (src/sciarra/brawl.js)
 let sfida = null;   // made below, once the game's state exists (src/sciarra/sfida.js)
@@ -1499,7 +1510,7 @@ if (world) world.hurry = 2;   // 2: the long build budget of the first loading s
     vehicle.warmCabin(renderer);
   }
   const el = document.getElementById('loading');
-  loadingUp = false;
+  loadingUp = false; dropEarly();
   titleT0 = performance.now();
   if (window.pdLoading) pdLoading.leave(() => { titleT0 = performance.now(); });   // the screen fades out, then the squares flip away (src/loading-tips.js); the screen stays in the page, hidden, for the long transitions
   else { el.classList.add('out'); setTimeout(() => el.classList.add('gone'), 500); }
@@ -1563,6 +1574,16 @@ function frame(now) {
     shouts.update(0); game.garage.frame(dt, now / 1000);   // (shouts: clears the street's balloons, which would stand over the Garage)
     clouds.noShadows?.();   // the vehicles' materials carry the clouds' shadows, and the Garage stands at the city's origin
     renderer.render(game.garage.scene, game.garage.camera);
+    return;
+  }
+  // Behind the loading screen, between two drawn frames (LOAD_DRAW_MS), only the city is built and the street fills up. The sea, the map, the missions, the light and the rest have nobody to show
+  // themselves to: they had more of the processor than the city did, which stood ready to be built. They run in the frames that are drawn, so everything is where it should be at the first picture.
+  if (loadingUp && loadDrawn > 0 && performance.now() - loadDrawn < LOAD_DRAW_MS) {
+    traffic.update?.(dt, camera);
+    pedestrians.update?.(dt, camera);
+    net.update?.(dt);
+    world?.update(dt, camera, null);
+    propsApi.pump?.(camera);
     return;
   }
   // the "turn your phone" prompt covers the screen in portrait: the game waits behind it (paused, with no menu opened) and goes on when the phone is turned

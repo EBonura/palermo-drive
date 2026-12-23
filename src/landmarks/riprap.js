@@ -2,6 +2,7 @@
 // Seen from the Foro Italico (Commons "Vista del mare dal Foro Italico.jpg", "Monte Pellegrino dal Foro Italico.jpg", "Palermo boardwalk, Sicily, Italy (9458322490).jpg"): next to the walk a slope of
 // broken pale grey blocks 0.5 to 1.5 m across, towards the water a row of concrete cubes of about 2.4 m, tilted and shouldering one another, and loose cubes and blocks awash in front of them.
 // Every stone is a closed lump sunk in the ground, so nothing has to fit the terrain under it. One mesh a streamed tile, flat shaded, packed as the Corallo shore is.
+import * as THREE from 'three';
 import { sliceOver } from '../core/slice.js';
 import { packShore } from './lmc-corallo.js';
 
@@ -55,14 +56,31 @@ function lumps() {
 // crest(s) the height its top reaches by the inner edge, cubes(s) metres inland of the row of concrete cubes (null: none there), mine(x, z) whether a spot belongs to this tile, ground(x, z).
 // Answers [stones, cubes, near]: packed parts for collectPart. stones is the light version of the boulders, drawn at any distance; near holds the full boulders, one part every CELL metres of shore,
 // shown within NEAR metres (src/landmarks/lmc-lod.js). stones and cubes may be null.
+// A near part is only a list of its boulders and its box until the camera comes close: src/landmarks/lmc-lod.js runs build() then, and lets the geometry go again further off.
 const CELL = 80, NEAR = 100;
+function nearPart(list, box, count, lift) {
+  const at = Float64Array.from(list);
+  function* shape() {
+    const L = lumps();
+    for (let i = 0; i < at.length; i += 6) { if (sliceOver()) yield; L.stone(at[i], at[i + 1], at[i + 2], at[i + 3], at[i + 4], at[i + 5]); }
+    return L.take();
+  }
+  const empty = new THREE.BufferGeometry();
+  empty.setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3));
+  empty.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(0), 2));
+  empty.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(0), 3, true));
+  empty.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(0), 3, true));
+  empty.setIndex(new THREE.BufferAttribute(new Uint16Array(0), 1));
+  empty.boundingBox = box; empty.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+  return { near: NEAR, count, packedGeometry: empty, shape, *build() { const g = (yield* packShore(...yield* shape(), lift)).packedGeometry; g.boundingBox = box; g.boundingSphere = empty.boundingSphere; return g; } };
+}
 export function* armour(o) {
-  const A = lumps(), B = lumps(), F = lumps(), SEA = -0.2, near = [];
-  const flush = function* () { if (!A.count()) return; const p = yield* packShore(...A.take(), o.lift || 0); p.near = NEAR; near.push(p); A.clear(); };
+  const A = lumps(), B = lumps(), F = lumps(), SEA = -0.2, near = []; let list = [];
+  const flush = () => { if (!A.count()) return; near.push(nearPart(list, new THREE.Box3().setFromArray(A.take()[0]), A.count() * 3, o.lift || 0)); list = []; A.clear(); };
   let row = 0, nextCube = -1e9, cell = o.from;
   for (let s = o.from; s < o.to; row++) {
     if (sliceOver()) yield;
-    if (s - cell >= CELL) { yield* flush(); cell = s; }
+    if (s - cell >= CELL) { flush(); cell = s; }
     const din = o.inner(s), dout = o.outer(s), cr = o.crest(s), W = din - dout, dc = o.cubes?.(s);
     let d = din - 0.5, j = 0;
     while (d > dout) {
@@ -70,7 +88,7 @@ export function* armour(o) {
       const [x, z] = o.line.at(Math.max(0, Math.min(o.line.length - 0.01, s + jx + (j & 1) * 0.9)), d + jd);
       if (o.mine(x, z)) {
         const top = cr - (cr + 0.1) * Math.pow(u, 1.5) + (hash(sd, 14) - 0.5) * 0.5, g = Math.max(o.ground(x, z), SEA - 1.3), y = Math.max(g - 0.1, top - big * 0.75);
-        const h = 0.45 * big + hash(sd, 15) * 0.4 * big; A.stone(x, y, z, big, h, sd); F.far(x, y, z, big, h, sd);
+        const h = 0.45 * big + hash(sd, 15) * 0.4 * big; A.stone(x, y, z, big, h, sd); list.push(x, y, z, big, h, sd); F.far(x, y, z, big, h, sd);
       }
       d -= big * 1.5; j++;
     }
@@ -82,7 +100,7 @@ export function* armour(o) {
     }
     s += 1.7;
   }
-  yield* flush();
+  flush();
   const out = [];
   for (const L of [F, B]) out.push(L.count() ? yield* packShore(...L.take(), o.lift || 0) : null);
   return [...out, near];

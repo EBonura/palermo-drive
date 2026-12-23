@@ -111,6 +111,7 @@ export function createTransferDoor({rig,body,side,z,opening},id) {
   const hinge=new Group();
   hinge.position.set(side*width,0,front);
   const frame=body || rig.tilt, pieces=[];
+  shell.batch?.hold();
   const sources=body?[body.children[0]]:rig.meshes;
   for(const original of sources) {
     if(!original?.geometry)continue;
@@ -151,6 +152,7 @@ export function createTransferDoor({rig,body,side,z,opening},id) {
       } else hinge.rotation.y=-side*1.105*k;
     },
     release() {
+      shell.batch?.release();
       if(proxy)proxy.visible=true;
       frame.remove(hinge);
       for(const {original,fixed,door,mask} of pieces) {

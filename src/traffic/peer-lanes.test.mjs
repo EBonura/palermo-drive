@@ -92,7 +92,7 @@ function junction(clear=()=>0) {
     edges:paths.map((_,i)=>({a:2*i,b:2*i+1,len:150,dx:1,dz:0,w:6})),
     src:{data:{sharedLanes:paths.flatMap((id,i)=>[-id,0,20000,0,0,i,1500])}}}]]);
   const s=laneSchedule({NX:paths.flatMap(()=>[530,680]),NZ:paths.flatMap((_,i)=>[-190-i*4,-190-i*4]),version:1,tiles},
-    (id,k,e)=>({id,route:[e],age:0}),null,null,()=>true,clear);
+    (id,k,e)=>({id,route:[e],age:0}),null,null,v=>v.age!==undefined,clear);
   s.peerLane.stats={applied:0,missing:0,stale:0};
   return s;
 }
@@ -205,6 +205,46 @@ test('a vehicle in view drives to the shared position instead of jumping',()=>{
     last=now;
   }
   assert.ok(Math.abs(last-get(a).sampleTime)<120);
+});
+test('one in view that rolled on past where theirs stopped backs up to it, slowly',()=>{
+  const a=road(),b=road(true);
+  step(a,7000);step(b,7700);
+  get(a).v=0;get(a).parkingHold={since:departure+7000,speed:0};
+  let last=get(b).sampleTime,ticks=0;
+  for(let t=7733;t<12000;t+=100/3){
+    if(ticks++%15===0){const f=snapshot(a,7000);f.at=departure+t;for(const r of f.rows)r.rate=0;publish(b,f);}
+    step(b,t);
+    const now=get(b).sampleTime;
+    assert.ok(last-now<2.6*1000/get(b).freeSpeed/30+1,'no jump');
+    assert.ok(get(b).v>=0);
+    last=now;
+  }
+  assert.ok(Math.abs(last-7000)<130,String(last));
+});
+test('one a long way down the road is put right at once, even in view',()=>{
+  for(const [near,jumps] of [[606,false],[300,true]]){
+    const a=road(),b=road(true);
+    step(a,7000);step(b,11000);
+    const before=get(b).sampleTime;
+    publish(b,snapshot(a,11000));
+    b.update(606,-195,departure+11034,5,near,-195,true,5);
+    assert.ok(before>10900);
+    assert.equal(get(b).sampleTime<7200,jumps,near+' '+get(b).sampleTime);
+  }
+});
+test('a trip that begins in front of the player stays out until nobody looks at it, or it is far off',()=>{
+  let looking=true;
+  const make=()=>laneSchedule({NX:[510,610],NZ:[-195,-195],version:1,tiles:new Map([[0,{done:true,x0:500,z0:-500,
+    edges:[{a:0,b:1,len:100,dx:1,dz:0,w:6}],src:{data:{sharedLanes:[-7,0,20000,1,0,0,1000]}}}]])},
+    (id,k,e)=>({id,route:[e],age:0}),null,null,()=>looking,()=>0);
+  const at=(s,t,near=560)=>{s.update(560,-195,departure+t,5,near,-195,true,5);return s.active.size;};
+  const a=make();
+  assert.equal(at(a,-6000),0);   // nobody under way yet
+  assert.equal(at(a,200),0);assert.equal(at(a,5000),0);
+  looking=false;assert.equal(at(a,5033),1);
+  looking=true;
+  const far=make();at(far,-6000,300);assert.equal(at(far,200,300),1,'far off');
+  assert.equal(at(make(),200),1,'the street fills up when we arrive');
 });
 test('a vehicle another player holds still stands here too, even next to us, and drives on when they go silent',()=>{
   const a=road(),b=road();

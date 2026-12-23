@@ -88,7 +88,7 @@ function alley(hz, hide=false) {
     next=now+100;
     for(const m of active.values()) m.desiredOffset=planner.offset(m,edge,0);
   };
-  const s=laneSchedule(G,(id,kind,e)=>({id,age:0,ty:v.ty,route:[e]}),react,null,()=>visible);
+  const s=laneSchedule(G,(id,kind,e)=>({id,age:0,ty:v.ty,route:[e]}),react,null,m=>visible && m.age!==undefined);
   const departure=60000-mix(7)%30000;
   abandoned.length=0; planner.refresh(true,[]);
   cars[0]=auto(50,.45);

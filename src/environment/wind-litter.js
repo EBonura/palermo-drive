@@ -3,6 +3,7 @@
 // soft painted shapes, no outlines. The pieces live only near the player: one that falls behind or out of reach is laid down again on the ground ahead, upwind.
 // Never in the sea (the terrain's shore rule, groundY < 1.6, and world.isLand) and never through a wall (walls2d). ?litter=off turns it off, ?litter=N sets the count.
 import * as THREE from 'three';
+import { freeCanvas } from '../render/texture-engine.js';
 import { fastAt } from '../roads/road-class.js';
 import { litterGround, tiltCard } from './litter-ground.js';
 import { pitchDepth, PALME_C, PALME_TH, PALME_S, PALME_R } from '../stadium/stadium-ground.js';   // the Barbera's and the Palme's playing areas: kept clear
@@ -24,7 +25,7 @@ const KW = KINDS.reduce((a, k) => a + k.w, 0);
 // ---- the atlas: 512 x 256, eight cells of 128 px (4 across, 2 down), colour with alpha
 function paintAtlas() {
   const S = 128, cv = document.createElement('canvas'); cv.width = 4 * S; cv.height = 2 * S;
-  const g = cv.getContext('2d');
+  const paint = g => {   // (again after a lost context: the canvas goes once the atlas is on the GPU)
   let s = 4242; const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
   const cell = c => [(c % 4) * S, Math.floor(c / 4) * S];
   const poly = (pts, fill) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); };
@@ -125,8 +126,10 @@ function paintAtlas() {
     g.fillStyle='#f8d04e';g.fillRect(-29,-10,59,20);
     g.fillStyle='#ae3023';g.font='italic bold 14px sans-serif';g.fillText('Bedda',-22,5);
     g.restore(); }
+  };
+  paint(cv.getContext('2d'));
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  return tex;
+  return freeCanvas(tex, paint, false);
 }
 
 // a card of 1 x 1 folded down its middle (4 triangles), lying in the XZ plane; uv per cell from the instance (aCell)

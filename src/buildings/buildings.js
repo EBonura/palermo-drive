@@ -94,11 +94,19 @@ function* paintAtlas(upload, only) {   // only: the numbers of the layers to pai
 }
 // Pool and page write disjoint layers. Keep the per-layer scheduler
 // yields and wait for outstanding work before any whole-atlas retry.
+// The workers start on the atlas as soon as the game's code runs (src/main.js), while the page builds the vehicles and the crowd: whether their canvases draw what the page's does is asked at the
+// same time, and if they do not (WebKit, which is not even tried) what they painted is thrown away. A dozen slices, some 25 MB, wait for the page at the most; the rest go out in their turn, as before.
+const primed = new Map(), PRIMED = 12;
+export function primeAtlas() {
+  if (!workPool.usesWorkers() || !navigator.userAgentData || /[?&]atlas=1/.test(location.search)) return;
+  workersDrawLikePage();
+  for (const { from, to } of atlasPlan(LAYERS).jobs.slice(0, PRIMED)) { const p = workPool.run('atlas', { from, to, mips: true }); p.catch(() => {}); primed.set(from, p); }
+}
 function* paintAtlasInPool(upload) {
   let failed = null;
   const mine = [], plan = atlasPlan(LAYERS);
   const jobs = plan.jobs.map(({from,to}) =>
-    workPool.run('atlas', { from, to, mips: true }).then(r => {
+    (primed.get(from) || workPool.run('atlas', { from, to, mips: true })).then(r => {
       // Worker holes are filled by the page after all jobs complete.
       if (r.data.length) upload(r.from, r.data.length / (T * T * 4), r.data, r.mips);
       mine.push(...r.left);
@@ -145,7 +153,9 @@ function* buildAtlasIter(renderer) {
   if (renderer) {
     let pooled = workPool.usesWorkers() && !/[?&]atlas=1/.test(location.search);
     if (pooled) yield workersDrawLikePage().then(v => { pooled = v; }, () => { pooled = false; });   // do the workers' canvases draw what the page's draws? (src/workers/probe.js)
-    if (!(pooled && (yield* paintAtlasInPool(upload)))) yield* paintAtlas(upload);   // a slice that failed in a worker: all of it again here
+    const inPool = pooled && (yield* paintAtlasInPool(upload));
+    primed.clear();
+    if (!inPool) yield* paintAtlas(upload);   // a slice that failed in a worker: all of it again here
   }
   canvas?.removeEventListener('webglcontextlost', interrupt);
   // No renderer during geometry-only builds. Their first draw takes the
@@ -546,6 +556,21 @@ export function buildBuildings(ctx, data = D) {
 //   undefined  'all': base and detail in the same meshes (the old way; also ?nomid, which bench runs use for the 'before')
 //   'off'      the base only: the mid level of src/city/world.js (150 to 450 m), a third of the triangles of a full tile
 //   'only'     the detail only: a second pass that is added to a mid tile when the camera comes within detail range (world.js, part bldDet)
+//              opts.cells (a Set of detailKey) keeps it to the buildings that stand in those cells: every building has a random stream of its own, so what is left out changes nothing in the rest
+const DCH = (typeof location !== 'undefined' && +new URLSearchParams(location.search).get('dch')) || 125;
+export const detailKey = (x, z) => Math.floor(x / DCH) + ',' + Math.floor(z / DCH);
+// The detail cells of a tile: key -> [x0, z0, x1, z1, walls], the ground its buildings cover and how many walls they have. A building belongs to the cell its centre is in, and reaches past it.
+export function* detailCells(ctx, data, plan) {
+  applyDistrictHeights(data);
+  const { fronts } = yield* buildLookupsIter(data, ctx.skip, plan), cells = new Map();
+  for (let i = 0; i < data.buildings.length; i++) {
+    const p = data.buildings[i].p, k = detailKey(fronts[i * 5], fronts[i * 5 + 1]);
+    let b = cells.get(k); if (!b) cells.set(k, b = [Infinity, Infinity, -Infinity, -Infinity, 0]);
+    b[4] += p.length / 2;
+    for (let j = 0; j < p.length; j += 2) { b[0] = Math.min(b[0], p[j]); b[1] = Math.min(b[1], p[j + 1]); b[2] = Math.max(b[2], p[j]); b[3] = Math.max(b[3], p[j + 1]); }
+  }
+  return cells;
+}
 export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), opts = null) {
   const MODE = opts && opts.detail || 'all', DET = MODE !== 'off', BASE = MODE !== 'only', NULL = new NullGB();
   const tile = data !== D, scene = tile ? null : ctx.scene;
@@ -557,12 +582,11 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
   const white = new THREE.Color(1, 1, 1);
 
   const Writer = tile && !localMesh && workPool.usesWorkers() && data.buildings.length >= 20 ? MeshJob : GB;
-  const DCH = (typeof location !== 'undefined' && +new URLSearchParams(location.search).get('dch')) || 125;
   let chunks = new Map(); const CH = 250; // [perf pass] was 400 for the centro: smaller chunks cull better (view and shadow pass): -16% triangles at Quattro Canti for +5% draw calls
   const chunkOf = (x, z) => { const k = Math.floor(x / CH) + ',' + Math.floor(z / CH); let c = chunks.get(k); if (!c) chunks.set(k, c = { m: BASE ? new Writer() : NULL, r: BASE ? new Writer() : NULL }); return c; };
   // the detail goes by smaller cells than the base (125 m: world.js draws a detail chunk only within about 100 to 150 m of the camera, and a 250 m chunk would bring the balconies of its whole 62,500 m2 along)
-  let dchunks = new Map(); const CHD = DCH;
-  const dchunkOf = (x, z, ch) => { if (MODE === 'all') return ch; const k = Math.floor(x / CHD) + ',' + Math.floor(z / CHD); let c = dchunks.get(k); if (!c) dchunks.set(k, c = { m: DET ? new Writer() : NULL, r: DET ? new Writer() : NULL }); return c; };
+  let dchunks = new Map(); const cellsOnly = MODE === 'only' && opts.cells;
+  const dchunkOf = (x, z, ch) => { if (MODE === 'all') return ch; const k = detailKey(x, z); let c = dchunks.get(k); if (!c) dchunks.set(k, c = { k, m: DET ? new Writer() : NULL, r: DET ? new Writer() : NULL }); return c; };
 
   const stats = { styles: {}, balconies: 0, tanks: 0, tiled: 0, flat: 0 };
 
@@ -1610,6 +1634,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
         if (BASE) romaCorner(chunkOf(266.5,96.8), b, LID, C, groundY(266.5,92.7), boxAt);
         continue;
       }
+      if (cellsOnly && !cellsOnly.has(detailKey(fronts[bi * 5], fronts[bi * 5 + 1]))) continue;
       const r = rng(b.c * 7919 + 13);
       const solids = [];
       const pts0 = pairs(b.p);
@@ -1823,7 +1848,7 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       if (i+1 < cells.length) submit(cells[i+1]);
       for (const [gb, mat, shadow] of [[c.m, matMain, true], [c.r, matRail, false]]) {
         if (!gb.n) continue;
-        const m = yield* gb.mesh(mat); m.castShadow = shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m); meshesOut.push(m);
+        const m = yield* gb.mesh(mat); m.castShadow = shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; if (c.k) m.userData.cell = c.k; group.add(m); meshesOut.push(m);
         tris += gb.ni / 3; nm++;
       }
       yield;

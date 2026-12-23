@@ -4,7 +4,6 @@ import { CAR_LAUNCH, liftCar, throwCar, spinCar } from '../core/impact.js';
 import { pursuitFeed } from '../online/pursuit.js';
 import { bindWheelPool, wheelMaterials, wheelbase, steeringAngle } from '../vehicles/wheel-motion.js';
 import { bindCoachPool, coachMaterials } from '../vehicles/horse-motion.js';
-import { streetFinish } from '../vehicles/street-finish.js';
 // Traffic: vehicles driving the OSM road graph. Owned by the traffic work.
 // createTraffic(env) with env = { scene, camera, car, groundY, raisedMask, CURB, walls2d, closestOnSeg, D }.
 // Returns { update(dt, camera), collidePlayer(car), agents(), setVolume(v) }.
@@ -17,14 +16,14 @@ import { streetFinish } from '../vehicles/street-finish.js';
 // view around the camera, despawned out of view, and drawn with one InstancedMesh per model. A knot that nobody can untie (each waits for the next, round in a
 // ring) is broken by unjam(); a vehicle that has stood in one place too long is taken away once nobody sees it (cull). tools/perf/gridlock.mjs counts gridlocks.
 // A vehicle stopped behind something that is not going to move (the lapa standing still, a double-parked car, a bus at its stop) goes round it when there is room (planOt).
-import { distanceMesh, vehicleTier, vehicleSpan, budgets } from '../vehicles/detail.js';
+import { vehicleTier, vehicleSpan, budgets } from '../vehicles/detail.js';
 import * as THREE from 'three';
 import { activePools } from './active-pools.js';
 import { headingCache } from './heading-cache.js';
 import { junctionGap, yieldAtTie, busPassWindow, crossingGap, crossingBrake, debrisBrake } from './priority.js';
 import { driverGrid, GRID_MIN } from './driver-grid.js';
 import { shadowReach, trafficView } from './shadow-view.js';
-import { hooks, proj, freeCanvas, weldModel } from '../core/core.js';
+import { hooks, proj, freeCanvas } from '../core/core.js';
 import { topY } from '../roads/bridges.js';   // the highest deck at a point: traffic on a bridge road drives on it
 import { parkingQuery } from './parking-query.js';
 import { parkingAvoidance } from './parking-avoidance.js';
@@ -34,15 +33,15 @@ import { footBlocksVehicleStep, FOOT_RADIUS } from '../player/foot-collisions.js
 import { resolveParkedContact } from '../player/vehicle-contact.js';
 import { createGraph, CLASS } from './traffic-graph.js';
 import { signalSites, light as signalLight, clock as signalClock, STOP_BACK } from './signals.js';   // the signals: which approach each one governs, and its light on the shared wall clock
-import { buildModels, scooterLevel, withCabins, makeMaterial, busSignGeometry } from '../../assets/traffic/models.js';
-import { buildParametricTrafficGeometry, VEHICLE_FAMILIES } from '../vehicles/parametric-vehicles.js';
-import { buildTwoWheelTrafficGeometry } from '../vehicles/traffic-geometry.js';
+import { buildModelSet } from './model-set.js';
+import { makeMaterial, busSignGeometry } from '../../assets/traffic/models.js';
+import { VEHICLE_FAMILIES } from '../vehicles/parametric-vehicles.js';
 import { TWO_WHEEL_MODELS } from '../vehicles/two-wheel-builder.js';
 import { OCCUPANTS } from '../vehicles/surface.js';
 import { seatPeople } from '../vehicles/cabin-people.js';   // Marco's car families: traffic draws only their outside (shell)
 import { busDisplay } from './bus-display.js';
 import { BUS_ROUTES, BUS_STOPS } from '../../assets/traffic/bus-routes.js';
-import { buildPoliceModels, makePoliceDecal } from '../../assets/traffic/police-models.js';
+import { makePoliceDecal } from '../../assets/traffic/police-models.js';
 import { makeCarrettoDecal } from '../../assets/traffic/carretto-art.js';   // the painted boards of the Sicilian cart
 import { createPolice, createBeacons } from '../police/police.js';   // wanted system, police chase, siren, HUD
 import { observedSpeed, updateLanePace, playerClearance, stoppedDriver, yieldContact } from './driver-response.js';
@@ -295,16 +294,8 @@ export function createTraffic(env) {
   }
 
   // ---------- instanced meshes ----------
-  // the moving cars of the traffic's own (panda, punto, smart, taxi, van and the patrol cars) are built with their cabin, as the families are (src/vehicles/cabin.js)
-  const MODELS = withCabins(buildModels), MAT = makeMaterial();
-Object.assign(MODELS, withCabins(buildPoliceModels));
-  for (const { id } of FAMILIES) MODELS[id] = buildParametricTrafficGeometry(id, { lodLevel: 1, shell: true });
-  for (const { id } of TWO_WHEEL) MODELS[id] = buildTwoWheelTrafficGeometry(id);
-  // Keep the inexpensive original for distant batches. Share the same
-  // foreground exterior between the street, a theft and a remote driver.
-  const roadBase = { ...MODELS };
-  const finish = (id, geo) => distanceMesh(streetFinish(id, geo, VEHICLE_FAMILIES[id]), budgets[0]);
-  for (const id of Object.keys(MODELS)) MODELS[id] = finish(id, roadBase[id]);
+  const SET = env.models || buildModelSet(), MAT = makeMaterial(), MODELS = {};   // built ahead by a worker (src/traffic/model-set.js) or here
+  for (const name in SET) MODELS[name] = SET[name].model;
   // The driving camera also keeps cars whose shadows might cross its view.
   // Test each model against the actual light (including the fading shadow
   // map) or mirror camera, using the current poses without reordering slots.
@@ -322,12 +313,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   const coaches=coachMaterials(MAT), wheels=wheelMaterials(MAT);
   const CAP = MAXV + 16, MESH = {}, tiers = {}, pools = activePools();
   for (const name of Object.keys(MODELS)) {
-    // The theft and remote-player paths still consume the original triangle
-    // lists. Only the street pool uses an indexed copy. The weld replaces
-    // every attribute, so only normals need a private copy up front.
-    const source = MODELS[name], draw = new THREE.BufferGeometry();
-    for (const [key, attr] of Object.entries(source.attributes)) draw.setAttribute(key, key === 'normal' ? attr.clone() : attr);
-    const m = new THREE.InstancedMesh(source.index ? source : weldModel(draw), MAT, CAP);
+    const source = MODELS[name], shapes = SET[name].levels;
+    const m = new THREE.InstancedMesh(shapes[0], MAT, CAP);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
     m.instanceColor.setUsage(THREE.DynamicDrawUsage);
@@ -341,10 +328,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     // Reuse a batch wherever two budgets choose the same geometry. Signs,
     // occupants and decals share the first batch's instance slots.
     for (let i = 1; i < budgets.length; i++) {
-      // Preserve the finished silhouette and surface attributes through
-      // the three closest levels before falling back to a distant shell.
-      const low = i>=3 && (name==='vespa' || name==='vespaB') ? weldModel(scooterLevel(i))
-        : distanceMesh(i >= 3 && MODELS[name] !== roadBase[name] ? roadBase[name] : m.geometry, budgets[i]);
+      const low = shapes[i];
       const same = levels.find(obj => obj.geometry === low);
       if (same) { levels.push(same); continue; }
       const far = new THREE.InstancedMesh(low,MAT,CAP);
@@ -756,6 +740,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const dk = v.route[0] && v.route[0].br ? topY(px, pz) : NaN;
     o.x = px; o.z = pz; o.y = (dk === dk ? dk : groundY(px, pz)) + (v.fly ? v.fly.y : 0) + (v.ky || 0) + (ty.rdY !== undefined ? ty.rdY : mono ? RIDER_DECK : VESPA_DECK); o.th = v.h;
   }
+  // The shared traffic goes through this one, so it does not wait for the shared traffic either.
+  const goesThrough = v => v.ignored && (v.exitTail || v.throughUntil > 0);
   function giveRider(v) { if (v.rid === undefined) v.rid = -1; if (v.rid < 0) { v.rid = peds.spawnRider(v.x, v.z, v.rf || (v.rf = o => placeRider(v, o)), v.ty.riderV, v.streetId); } }
   function removeAt(i) {
     const v = vs[i];
@@ -787,7 +773,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
   const S = v => v.jamT || 0;   // jam time (integrate): unlike stuck it is not reset by a moment's creep, so a breaker that lets a vehicle go keeps letting it go until it has moved
   function mustHold(v, e, rem, exitSpace) {
     const n = e.b, ty = v.ty, sg = e.sg;   // sg: the junction is signalled, and the light is green for this vehicle (red and amber stop it before it gets here)
-    if (NDEG[n] < 3 || v.exitTail && v.ignored) return false;
+    if (NDEG[n] < 3 || goesThrough(v)) return false;
     if (sg ? S(v) > 3.5 : v.wait > 9) return false;               // gridlock breaker (at a signal: stopped for 3.5 s on green, the green is not to be wasted)
     const gh = v.ghost && v.ghost.until > time ? v.ghost.set : v.pass ? v.pass.past : null;
     if (exitSpace < ty.L + 1.2 && v.wait < 2 && !(gh && gh.has(v.exitO))) { v.why2 = v.exitO; return true; } // keep the box clear, briefly
@@ -1093,7 +1079,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     const ot = v.ot && v.ot.ph ? v.ot.o : null;   // going round these (planOt): not leaders on the route, and close up to them while the nose swings out
     // leaders along the route
     const gh = v.ghost && v.ghost.until > time ? v.ghost.set : v.pass ? v.pass.past : null;   // a deadlock being broken (unjam): the vehicles of the knot do not see one another for a moment
-    const leaving = v.exitTail && v.ignored;   // the shared traffic goes through this one, so it does not wait for it either
+    const leaving = goesThrough(v);
     let base = -v.t;
     for (let k = 0; k < route.length && k < 3 && !v.pav; k++) {   // (a rider on the pavement has no leader in the road)
       const list = route[k].veh;
@@ -1833,11 +1819,18 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       // One that drives on past the end of its shared route is on this phone alone, and
       // often turns across a queue: it and the shared traffic would wait for each other.
       const tail=own && v.exitTail;
-      v.aside=own && v.stuck>(tail ? 1 : 4);
-      v.ignored=own && v.stuck>15 || tail && (v.ignored || v.stuck>2.5);   // no way round it either: through it rather than a street that never moves again
+      // A patrol car that is stuck: face to face with a shared vehicle where the two do not fit, across its way, behind another patrol car
+      // that is, or at a parked car it cannot get past. Only this player has it, so the street would wait here and nobody else would see for what.
+      // Behind the player, or in a queue that goes its way, it is where it should be.
+      const met=v.hold ? v.why2 : v.blocker;
+      const patience=!met ? 5 : met!=='player' && (met.throughUntil>now || met.street && Math.cos(met.h-v.h)<.5) ? 2.5 : 15;
+      if(own && !tail && v.stuck>patience)v.throughUntil=now+3000;
+      const through=own && v.throughUntil>now;
+      v.aside=own && v.stuck>(tail ? 1 : 4) || through;
+      v.ignored=own && v.stuck>15 || through || tail && (v.ignored || v.stuck>2.5);   // no way round it either: through it rather than a street that never moves again
     }
     avoidance.refresh(synced, synced && env.streetPeers?.(), synced && vs);
-    let reserved=0, tails=0, vendorsInRange=0;
+    let reserved=0, tails=0, vendorsInRange=0, solo=0;
     // The opening frame still contains the outgoing private fleet.
     // Do not charge those cars to the shared budget or wait behind them.
     // Two spare instance slots cover visible end-of-route handovers.
@@ -1847,6 +1840,8 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
       // A vendor entering the outer 235 m streaming ring must not
       // evict an unrelated car halfway through a shared intersection.
       if(v.vendorId!==undefined && !v.vendorInRange)continue;
+      // Only this player has it (a job's): it needs a slot to be drawn, but it must not cost the street a vehicle the others have.
+      if(v.solo)solo++;
       if(focus.shared && v.vendorId!==undefined)vendorsInRange++;
       reserved++;
     }
@@ -1854,7 +1849,7 @@ Object.assign(MODELS, withCabins(buildPoliceModels));
     // the street must be in the very first collision test after a jump.
     const capacity=Math.max(0,MAXV-reserved);
     admissionTarget=focus.shared?density(focus.x,focus.z):target;
-    const slots=Math.min(capacity,Math.max(0,admissionTarget-reserved+vendorsInRange));
+    const slots=Math.min(capacity,Math.max(0,admissionTarget-reserved+vendorsInRange+solo));
     const moved=Math.abs(car.x-lastPlayerX)>12 || Math.abs(car.z-lastPlayerZ)>12;
     pairedSteps(sharedSteps,now,focus.shared,!sharing || !lanes.active.size || moved, synced && !lanes.active.size && !moved);
     const {first,tick}=sharedSteps;

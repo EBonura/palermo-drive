@@ -388,6 +388,7 @@ export function createDayNight({ scene, renderer, sun, sky, hemi, camera, game, 
     const plain = night && !m.map && !Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') && !m.transparent && !m.userData.noDetail;   // a flat colour: it takes a detail texture (src/render/detail-tex.js)
     m.onBeforeCompile = function (sh, r) {
       prev.call(this, sh, r);
+      if (sh.uniforms.uNightK) return;   // a wrapper made from an already washed material (src/vehicles/rig-batch.js): twice does not compile
       if (plain) detailWorld(sh, m.userData.detailLayer);
       if (!sh.fragmentShader.includes('#include <common>')) return;   // a callback that rewrote the shader's head: leave it alone
       let f = sh.fragmentShader;
