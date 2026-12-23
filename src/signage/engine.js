@@ -225,6 +225,7 @@ export function createSignageEngine({ scene, world, car, groundY, registerSigns,
     const categories = {};
     for (const { sign } of entries) categories[sign.category] = (categories[sign.category] || 0) + 1;
     const bayCount = paint.count;
+    for (const mesh of group.children) mesh.matrixAutoUpdate = false;   // it all stands still: the renderer tests it against the walls with the props (isStaticRoot, src/render/engine-lean.js)
     scene.add(group);
     tiles.set(tile.k, { group, release:registerSigns?.(entries), count: entries.length, inferred, bayCount, kerbBays: paint.official,
       controlCount: control.count, laneCount, cycleSymbols: cyclePaths.count, categories });

@@ -1350,7 +1350,16 @@ Triangles of a frame in the game's own view, all against in view: Vucciria 149,4
 
 The picture: ten places, 24 views each (all round, from the camera and 6 m above it), the clock stopped: 0 pixels differ in all 240, run twice.
 
-Time: not shown to be any faster here. In headless Chrome on an M3 Max the whole draw with the chip's part is the same to 0.1 ms (60 pairs at three places), and at 6x the main thread pays for the tests about what it saves in the draw (160 pairs: 0.16 +- 0.72, -0.82 +- 0.69, -0.50 +- 0.80 ms of 25 to 29). It is in for the phones whose chip is what the frame waits for, and only one of them can say what it gives.
+Time: not shown to be any faster here. In headless Chrome on an M3 Max the whole draw with the chip's part is the same to 0.1 ms (60 pairs at three places), and at 6x the main thread pays for the tests about what it saves in the draw (160 pairs: 0.16 +- 0.72, -0.82 +- 0.69, -0.50 +- 0.80 ms of 25 to 29). Expect nothing to feel on a phone either: in November hiding about 170 thousand triangles moved no phone's frame beyond its noise ("Looked at and left", above), and this takes at most 83 thousand. What pays there is fewer draws.
+
+## Drawn and never seen, counted again (23 Dec 2026)
+
+An occlusion query round each draw of the main view, ten places: 716 of 2,542 objects put no pixel on the screen (28 %; in November 105 to 122 of about 290 at Quattro Canti, now 80 of 252).
+
+- *Road signs and road markings* skipped the wall test, because only the world's and the props' groups were walked into (`isStaticRoot`, `src/render/engine-lean.js`). They are tested now, in sections like the rest: 29 unseen ones over the ten places became 7, 0 to 6 draws fewer in the game's own view. 792 views at 33 places, signs tested against the same signs always drawn: 0 pixels differ in 791, one pixel in one view at Politeama, not found again in 144 views from the same two spots and near them, cause unknown.
+- *Hills, far ground, far city* (98 of them) already have boxes of 500 m to 1 km. Ray by ray, at the Foro, Mondello and the Cala most rays meet no wall within the 450 m of the march, or one lower than the box; elsewhere a few open rays are enough. Trees, people and the ground itself hide them, and none of those can be proven to.
+- *Pylons, and the writing on the walls*: one or two draws in some views, against testing every span and tag each frame. Left.
+- The rest is spread over some sixty kinds, a few each.
 
 ## What each area costs (22 Dec 2026)
 

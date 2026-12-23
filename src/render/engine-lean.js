@@ -295,7 +295,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     if (!u.leanBox) boxQueue.push(n);
     if (u.leanSub === undefined) subQueue.push(l);
   }
-  const isStaticRoot = o => o === worldRoot || (o.isGroup && /^props_/.test(o.name));
+  const isStaticRoot = o => o === worldRoot || (o.isGroup && /^(props|signage)_/.test(o.name));
   function rebuild() {
     st.rebuilds++;
     // The same slot may now belong to a different mesh.
