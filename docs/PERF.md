@@ -1335,6 +1335,12 @@ With the scene frozen, median main-scene render time barely moved. Via Libertà 
 
 </details>
 
+## From the menu to the street on a first visit (23 Dec 2026)
+
+`tools/perf/coldplay.mjs`, WebKit on a busy Mac, no shader compiled beforehand, 8 s in the menu. Live 0.5.519, two visits: the street appears after 28.2 and 28.7 s, then freezes of up to 6.4 and 20.1 s, and the graphics context was lost while loading both times. bc9aa1f9: 11.5 and 13.4 s, longest freeze after that 0.24 and 0.12 s, no context lost. The freeze was the first draw asking for shaders still being linked ("Shaders nobody waits for"); it is the most common long stall in the play log of iPhones' first minute.
+
+What is left is the wait behind the squares: 7.4 to 20.9 s in four cold visits, 3.8 s in one with the shaders compiled. The street is in full detail and about three parts in view stay pending for most of it.
+
 ## What each area costs (22 Dec 2026)
 
 `tools/perf/areas.mjs` counts what buildings, streets, coast, trees, props, vehicles and people add to a frame, at seven places that never change. Counts do not depend on how busy the machine is. Build the version before and the version after, then:
