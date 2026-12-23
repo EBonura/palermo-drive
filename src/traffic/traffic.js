@@ -572,7 +572,7 @@ export function createTraffic(env) {
           if(v.v<.05 && Math.abs(dx*v.laneDz-dz*v.laneDx)<(v.ty.W+o.ty.W)*.5+.15){
             const between=Math.abs(aheadBody)-half-o.ty.L*.5-.45;
             if(aheadBody<0)behind=Math.min(behind,between);
-            else if(o.backFor>between)back=Math.max(back,o.backFor-between);
+            else if(o.backFor>between && Math.sin(o.h)*v.laneDx+Math.cos(o.h)*v.laneDz>.7)back=Math.max(back,o.backFor-between);   // (one that faces this way backs away from it)
           }
           if(v.parkingHold && v.v<1 && Math.abs(dx*v.laneDz-dz*v.laneDx)<1.55 &&
             mergeCreep(v,o,dx,dz,aheadBody)) {
@@ -608,7 +608,7 @@ export function createTraffic(env) {
         if(v.v<.05 && v.parkingHold){
           if(v.passEnd>0 && Math.min(queue,v.parkingGap)<.05){
             let need=Math.abs(v.desiredOffset-(v.swerve||0)+(v.base||0))*3+.6-v.passStart;
-            if(now-v.stoodAt>4000)need=Math.max(need,1.2);   // nearly out, but a corner touches: a metre back clears it
+            if(now-v.stoodAt>4000 && v.parkingGap<.05 && !v.passSince)need=Math.max(need,1.2);   // nearly out, but a corner touches: a metre back clears it
             if(need>(v.backFor>0 ? .1 : 1) && now-v.stoodAt>1200)back=Math.max(back,need);
           }
           for(let i=0;back>0 && i<obstacleCount;i++){
