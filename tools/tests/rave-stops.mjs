@@ -96,8 +96,12 @@ try {
     const m = byKind('manci').find(s => s.label === 'manci:malaspina');
     if (!m?.built || !m.marker) throw Error('Missing Malaspina counter or marker');
     speed = 0; car.x = m.sx; car.z = m.sz;
+    // A branch counts one visit an approach (pd-food opens its shop) and has no cooldown: driving off and back counts again. It gives no nitro treat.
+    let visits = 0; addEventListener('pd-food', e => { if (e.detail.kind === 'manci' && e.detail.id === m.label) visits++; });
     stops.update(.05); stops.update(.05);
-    if (treats !== 1) throw Error('Manci cooldown');
+    if (visits !== 1) throw Error('Manci visit counted ' + visits + ' times');
+    car.x = m.sx + 7; stops.update(.05); car.x = m.sx; stops.update(.05); stops.update(.05);
+    if (visits !== 2 || treats) throw Error('Manci second approach');
     const shrine = byKind('shrine')[0];
     car.x = shrine.sx; car.z = shrine.sz;
     addEventListener('pd-blessed', () => blessings++);
@@ -115,6 +119,11 @@ try {
             s.queue.length !== (hour === 12 ? 0 : 4)) throw Error('kiosk');
       }
     }
+    // The cornetto is the stop with a cooldown: one treat however long the lapa waits there.
+    game.time.hour = 0; stops.update(1.1);
+    const kiosk = byKind('cornetto')[0]; car.x = kiosk.sx; car.z = kiosk.sz; treats = 0;
+    stops.update(.05); stops.update(.05); stops.update(.05);
+    if (treats !== 1) throw Error('cornetto cooldown: ' + treats + ' treats');
     return { venue, sites };
   });
   console.log(metrics);

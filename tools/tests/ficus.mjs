@@ -66,8 +66,9 @@ try {
   // triangle surface of which 1,911 were double-sided alpha-tested cards.
   assert.ok(stats.count <= 420 && stats.area < 2200 && stats.cards < 1750);
   const { min, max }=stats.bounds;
-  assert.ok(min.x < -6.6 && min.y < .01 && min.z < -10.5);
-  assert.ok(max.x > 10.7 && max.y > 14.3 && max.z > 10.2);
+  // The crown of the released tree reaches -11.15, -.07, -9.92 to 12.09, 15.94, 10.46: it must not shrink.
+  assert.ok(min.x < -11 && min.y < .01 && min.z < -9.8);
+  assert.ok(max.x > 12 && max.y > 15.8 && max.z > 10.3);
   const image=Buffer.from(png.split(',')[1],'base64');
   if (process.argv[2]) writeFileSync(process.argv[2],image);
   if (process.argv[3]) {

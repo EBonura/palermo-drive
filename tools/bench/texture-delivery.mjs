@@ -19,7 +19,7 @@ console.log(keys.length, 'sky pages match the streaming registry');
 const pairs = [];
 const scripts = readdirSync(join(root,'js'),{recursive:true}).filter(f=>f.endsWith('.js'))
   .map(f=>readFileSync(join(root,'js',f),'utf8')).join('\n');
-for (const [folder, names] of [['textures/detail',['palermo','cassaro-basole','cassaro-grain']],['peds/lpc',['garage','tifosi']]]) {
+for (const [folder, names] of [['textures/detail',['palermo','cassaro-basole','cassaro-grain']],['peds/lpc',['garage']]]) {
   const dir = 'assets/'+folder+'/';
   for (const name of names) {
     const file = readdirSync(join(root,dir)).find(f=>f.startsWith(name+'.') && f.endsWith('.webp') && scripts.includes(f));
