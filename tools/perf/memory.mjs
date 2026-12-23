@@ -1,6 +1,6 @@
 // Memory of the built game: where it goes and whether it comes back (docs/PERF.md, "Memory").
 //
-//   tools/release/withbrowser.sh node tools/perf/memory.mjs [--root dist] [--phone] [--starts 6] [--snap drive|load|starts|none] [--json out.json] [--q a=1&b=2] [--lose] [--shots dir] [--no-drive] [--alloc] [--at x,z] [--laps 2] [--infra] [--textures 60]
+//   tools/release/withbrowser.sh node tools/perf/memory.mjs [--root dist] [--phone] [--starts 6] [--snap drive|load|starts|none] [--json out.json] [--q a=1&b=2] [--lose] [--shots dir] [--no-drive] [--alloc] [--buffers] [--trail] [--at x,z] [--laps 2] [--infra] [--textures 60]
 //
 // Serves --root (a build, cd tools/build && node build.mjs; --minify=false keeps the class names readable in the heap snapshot) and opens one headless Chrome from
 // PD_CHROME, which withbrowser.sh sets (chrome-headless-shell; silent: --mute-audio, --use-angle=metal --enable-gpu). Desktop is 1280x720 at pixel ratio 2 (2048 shadows: the default tier); --phone is 844x390 at 3 with touch.
@@ -171,8 +171,8 @@ async function procs() {   // physical footprint (MB) of the renderer of this pa
   return out;
 }
 // the high water mark since the last measure: V8 heap + ArrayBuffers, garbage included, read every second (a tab is killed at its peak, not at its settled size)
-let peak = 0, poll = null;
-const watchPeak = () => { poll = setInterval(() => { cdp.send('Runtime.getHeapUsage').then(h => { peak = Math.max(peak, h.usedSize + (h.backingStorageSize || 0)); }).catch(() => {}); }, 1000); };
+let peak = 0, poll = null; const trail = [];   // trail: every reading, [heap, ArrayBuffers], for the garbage made between two of them
+const watchPeak = () => { poll = setInterval(() => { cdp.send('Runtime.getHeapUsage').then(h => { peak = Math.max(peak, h.usedSize + (h.backingStorageSize || 0)); trail.push([h.usedSize, h.backingStorageSize || 0]); }).catch(() => {}); }, 1000); };
 async function gc() { for (let i = 0; i < 3; i++) { await cdp.send('HeapProfiler.collectGarbage'); await sleep(300); } }
 async function measure(label) {
   const pre = await page.evaluate(() => performance.memory.usedJSHeapSize), pk = peak; peak = 0;
@@ -305,18 +305,29 @@ async function start(spotIndex) {
 const [qx, qz] = String(arg('at', '17.5,0')).split(',').map(Number);   // --at x,z: the load (and the last start's comparison) somewhere else than Quattro Canti; use with --no-drive --starts 0 for a place's memory after a load
 const t0 = Date.now();
 watchPeak();
-const ALLOC = !!arg('alloc', false);   // --alloc: sampling allocation profile of the load, garbage included: who churns the heap
-if (ALLOC) await cdp.send('HeapProfiler.startSampling', { samplingInterval: 32768, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+const ALLOC = !!arg('alloc', false);   // --alloc: sampling allocation profile of the load and of the drive, garbage included: who churns the heap
+const sample = () => ALLOC && cdp.send('HeapProfiler.startSampling', { samplingInterval: 32768, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+async function allocated(when) {
+  if (!ALLOC) return;
+  const prof = (await cdp.send('HeapProfiler.stopSampling')).profile, by = new Map(); let tot = 0;
+  const walk = nd => { const k = `${nd.callFrame.functionName || '(anon)'}:${nd.callFrame.lineNumber + 1}`; by.set(k, (by.get(k) || 0) + nd.selfSize); tot += nd.selfSize; for (const c of nd.children) walk(c); }; walk(prof.head);
+  console.log(`allocated during ${when} (V8 heap, garbage included): ${MB(tot)} MB`);
+  for (const [k, v] of [...by].sort((a, b) => b[1] - a[1]).slice(0, 30)) console.log(`  ${String(MB(v)).padStart(7)}  ${k}`);
+}
+if (arg('buffers', false)) await page.evaluateOnNewDocument(() => {   // --buffers: who makes typed arrays (4 KB and up) on the drive, by the two nearest functions
+  const by = window.__buffers = new Map();
+  for (const n of ['Float32Array', 'Uint32Array', 'Uint16Array', 'Int32Array', 'Int16Array', 'Int8Array', 'Uint8Array', 'Uint8ClampedArray', 'Float64Array', 'ArrayBuffer']) {
+    const T = window[n], note = b => { if (b < 4096) return; const k = n + ' ' + (new Error().stack || '').split('\n').slice(3, 6).map(l => l.trim().replace(/^at /, '').replace(/\(?http.*\/([^/]*?):(\d+):\d+\)?/, '$2')).join(' < '); const e = by.get(k) || [0, 0]; e[0] += b; e[1]++; by.set(k, e); };
+    window[n] = new Proxy(T, { construct(t, a, nt) { const r = Reflect.construct(t, a, nt === window[n] ? t : nt); if (!(a[0] instanceof ArrayBuffer)) note(r.byteLength); return r; } });
+    T.prototype.constructor = window[n];
+  }
+});
+await sample();
 await page.goto(`http://127.0.0.1:${port}/?help=0&p2p=off&debug&at=${qx},${qz},0${Q ? '&' + Q : ''}`, { waitUntil: 'domcontentloaded', timeout: 300000 });
 await page.waitForFunction(() => window.game && !document.querySelector('#loading:not(.gone)'), { timeout: 300000, polling: 250 });
 console.log(`root ${ROOT}, ${PHONE ? 'phone 844x390 @3' : 'desktop 1280x720 @2'}, loaded in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 await sleep(10000);
-if (ALLOC) {
-  const prof = (await cdp.send('HeapProfiler.stopSampling')).profile, by = new Map(); let tot = 0;
-  const walk = nd => { const k = `${nd.callFrame.functionName || '(anon)'}:${nd.callFrame.lineNumber + 1}`; by.set(k, (by.get(k) || 0) + nd.selfSize); tot += nd.selfSize; for (const c of nd.children) walk(c); }; walk(prof.head);
-  console.log(`allocated during load (V8 heap, garbage included): ${MB(tot)} MB`);
-  for (const [k, v] of [...by].sort((a, b) => b[1] - a[1]).slice(0, 30)) console.log(`  ${String(MB(v)).padStart(7)}  ${k}`);
-}
+await allocated('load');
 const R = { phases: [] };
 R.phases.push(await measure('load'));
 if (SNAP.split(',').includes('load')) R.snapLoad = await snapshot('load');
@@ -335,8 +346,16 @@ if (arg('lose', false)) {
   R.phases.push(await measure('lost'));
 }
 if (!arg('no-drive', false)) {
+  trail.length = 0; await sample(); await page.evaluate(() => window.__buffers?.clear());
   R.drive = await page.evaluate(drive, 16);
   console.log('drive', JSON.stringify(R.drive));
+  await allocated('the drive');
+  if (arg('buffers', false)) { const b = await page.evaluate(() => [...window.__buffers].sort((x, y) => y[1][0] - x[1][0])); console.log(`typed arrays made on the drive: ${MB(b.reduce((n, e) => n + e[1][0], 0))} MB`); for (const [k, [n, c]] of b.slice(0, 40)) console.log(`  ${String(MB(n)).padStart(7)} MB ${String(c).padStart(6)}x  ${k}`); }
+  const up = k => trail.reduce((n, r, i) => n + (i ? Math.max(0, r[k] - trail[i - 1][k]) : 0), 0), tot = trail.map(r => r[0] + r[1]).sort((a, b) => a - b), at = f => MB(tot[Math.floor((tot.length - 1) * f)]);
+  const hi = trail.reduce((b, r, i) => r[0] + r[1] > trail[b][0] + trail[b][1] ? i : b, 0);
+  if (arg('trail', false)) console.log('every 5 s, heap/ArrayBuffers MB:', trail.filter((r, i) => i % 5 === 0).map(r => `${Math.round(r[0] / 1e6)}/${Math.round(r[1] / 1e6)}`).join(' '));
+  console.log(`at the highest: heap ${MB(trail[hi][0])}, ArrayBuffers ${MB(trail[hi][1])} MB, reading ${hi} of ${trail.length}`);
+  console.log(`on the way, garbage included: median ${at(0.5)}, 90th percentile ${at(0.9)}, highest ${at(1)} MB | made between readings: heap ${MB(up(0))}, ArrayBuffers ${MB(up(1))} MB`);
   await sleep(5000);
   R.phases.push(await measure('drive'));
   if (SNAP.split(',').includes('drive')) R.snapDrive = await snapshot('drive');
