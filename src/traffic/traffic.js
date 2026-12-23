@@ -853,6 +853,16 @@ export function createTraffic(env) {
     }
     return p.o.includes('player') || !inWay(car.x, car.z, car.th, hyp2(car.vx, car.vz), (car.foot || FOOT).hl, (car.foot || FOOT).hw);
   }
+  // Does anybody come the other way within the 28 m it takes to go round a parked car? One that stands there may be waiting for this one.
+  function oncoming(v, e0, nearby, indexed) {
+    for (let k = 0; k < nearby; k++) {
+      const o = vs[indexed ? drivers.ids[k] : k]; if (o === v || o.dead || o.fly || o.v < .5) continue;
+      const dx = o.x - v.x, dz = o.z - v.z, al = dx * e0.dx + dz * e0.dz;
+      if (al < 0 || al > 28 || Math.abs(dx * e0.rx + dz * e0.rz) > e0.w) continue;
+      if (Math.sin(o.h) * e0.dx + Math.cos(o.h) * e0.dz < -.5) return true;
+    }
+    return false;
+  }
   function planOt(v, e0, o0) {
     OT.tried++;
     const ty = v.ty, L2 = ty.L / 2, ax = NX[e0.a], az = NZ[e0.a], dx = e0.dx, dz = e0.dz, rx = e0.rx, rz = e0.rz, own = laneOff(e0, v), tv = v.t;
@@ -1151,20 +1161,22 @@ export function createTraffic(env) {
     if (!e0.br) {   // (a bridge deck is above them)
       let ub = 1e9, lb = -1e9, cg = 1e9, ok = false;
       const obs = PK_OBS; let nObs = 0;
+      // The shift is asked of the line it follows, not of where it is now: one still turning in would ask for more each step, until it stands at the kerb.
+      const from = v.filtO ? v.lat : 0, base = v.pav ? v.pavD || v.pavO : v.ot?.ph === 1 ? v.ot.lat : laneOff(e0, v) + from;
       const ax = NX[e0.a], az = NZ[e0.a], vl = (v.x - ax) * e0.rx + (v.z - az) * e0.rz, rr = reach + L2 + 5;
       const ahead = v.parkingAhead || (v.parkingAhead = parkingQuery());
       const nc = avoidance.near(v.x + fx * rr * 0.5, v.z + fz * rr * 0.5, rr * 0.5 + 6, ahead.cars, ahead);
       for (let ci = 0; ci < nc; ci++) {
         const c = ahead.cars[ci], pL = c.sp.L, pW = c.sp.W, oa = (c.x - ax) * e0.dx + (c.z - az) * e0.dz, al = oa - v.t;
         if (oa < -pL / 2 || oa > e0.len + pL / 2 || al > reach + L2 + pL / 2 || al < -(L2 + pL / 2)) continue;
-        const lt = (c.x - ax) * e0.rx + (c.z - az) * e0.rz - vl;
+        const side = (c.x - ax) * e0.rx + (c.z - az) * e0.rz, lt = side - vl, off = side - base, apart = Math.min(Math.abs(lt), Math.abs(off));
         // parked.near returns whole cells. The road axes are unit vectors,
         // so both direction cosines in need are bounded by one.
-        if (Math.abs(lt) > (pL + pW + ty.W) * .5 + 2.500001) continue;
+        if (apart > (pL + pW + ty.W) * .5 + 2.500001) continue;
         const ofx = Math.sin(c.rot), ofz = Math.cos(c.rot), cj = Math.abs(ofx * e0.dx + ofz * e0.dz), sj = Math.abs(ofx * e0.rx + ofz * e0.rz);
         const need = sj * pL / 2 + cj * pW / 2 + ty.W / 2;   // lateral distance that just clears it (plus MARGIN below)
-        if (Math.abs(lt) >= need + 2.5) continue;
-        obs[nObs++] = lt; obs[nObs++] = need; if (Math.abs(lt) < need && al > 0.5) cg = Math.min(cg, al - L2 - (cj * pL / 2 + sj * pW / 2));
+        if (apart >= need + 2.5) continue;
+        obs[nObs++] = off; obs[nObs++] = need; if (Math.abs(lt) < need && al > 0.5) cg = Math.min(cg, al - L2 - (cj * pL / 2 + sj * pW / 2));
       }
       for (let mi = 0; nObs && mi < 3; mi++) {   // as much room as it can have (0.35 m), down to a scrape
         const margin = 0.35 - mi * 0.225; ub = 1e9; lb = -1e9;
@@ -1172,15 +1184,18 @@ export function createTraffic(env) {
         if (lb <= ub && Math.abs(clamp(0, lb, ub)) <= 2.4) { psh = clamp(0, lb, ub); ok = true; break; }
       }
       if (psh !== 0) {
-        const off=laneOff(e0,v)+v.lat, radius=ty.W/2+.08;
-        const safe=Math.min(e0.w/2-radius-off,Math.max((e0.ow ? -e0.w/2 : 0)+radius-off,psh));
+        // Its own half of a two-way street, or over the middle when nobody comes the other way (or it is over already).
+        const radius=ty.W/2+.08, left=radius-e0.w/2, own=e0.ow ? left : radius;
+        const least=psh<own-base && (vl<own-.3 || !oncoming(v,e0,nearby,indexed)) ? left : own;
+        const safe=Math.min(e0.w/2-radius-base,Math.max(least-base,psh));
         if (safe<lb || safe>ub) ok=false;
         psh=safe;
       }
       if (nObs && !ok && cg < 1e9) {
         v.parkingGap=Math.min(v.parkingGap,Math.max(0,cg-.6));
         interact(leader,ty,sp,sab,ot,v.parkingGap,0,null);
-      }
+      } else if (cg < 4) v0 = Math.min(v0, 3);   // not out yet: slowly, so that it gets out in time
+      if (psh !== 0) psh += from;
     }
     if (v.pav && psh !== 0) { v.pavO = 0; v.pavNext = time + 6; v.pav = false; }   // a parked car in the way on the pavement: the road's way round it, and the pavement again later
     if (v.amb && (v.pav || e0.ped)) v.walkHold = false;
@@ -1200,7 +1215,7 @@ export function createTraffic(env) {
       }
     } else if (!(v.amb && e0.ped)) {
       const gap = crossingGap(v, e0, peds, fx, fz, stepN);
-      if (gap < 1 && v.stuck > 6) v.pushyUntil = streetNow() + 5000;   // (people who never stop crossing: on at walking pace, and they step round it)
+      if (gap < 2.5 && v.stuck > 6) v.pushyUntil = streetNow() + 5000;   // (people who never stop crossing: on at walking pace, and they step round it)
       if (gap < Infinity && v.pushyUntil > streetNow()) v0 = Math.min(v0, 1);
       else if (gap < Infinity) {
         v.parkingGap=Math.min(v.parkingGap,Math.max(0,gap-.35));
@@ -1262,7 +1277,7 @@ export function createTraffic(env) {
       let room = 0; if (v.hornT > 0) room = clamp(e0.w / 2 - 0.45 - ty.W / 2 - laneOff(e0, v), 0, 1.3);
       v.latT = room;
     }
-    if (psh !== 0) v.latT = clamp(v.lat + psh, -2.4, 2.4);
+    if (psh !== 0) v.latT = clamp(psh, -2.4, 2.4);
     if (v.pavO) v.latT = (v.pavD || v.pavO) - laneOff(e0, v);   // out to the pavement line, or to the line round a person
     // scooters slip past slow traffic where the road is wide enough
     if (ty.scooter && !v.pavO) {
