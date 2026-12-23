@@ -43,6 +43,7 @@ import { UNSEEN, prepareBuildingFade, beginFade, endFade, fadeStep, settleFade }
 import { PALETTE, fitGroundMesh } from './terrain-task.js';
 import { decodeYards, yardAt, yardWeight, gardenShare } from './yard-ground.js';
 import { slice, sliceOver } from '../core/slice.js';
+import { GENTLE } from '../core/gentle.js';
 import { extrudeWalls } from '../buildings/low-walls.js';
 import { industrialHall } from '../buildings/industrial-lod.js';
 import { DOCK_ID, dockFaces } from './dock-lod.js';
@@ -2256,11 +2257,19 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   }
 
   // ---------- scheduler ----------
+  // Behind the first loading screen of an iPhone (src/core/gentle.js) a tile out of view waits for the lift, which does not wait for it: nothing is drawn while the shaders are being linked, so nothing goes
+  // up to the graphics chip either, and every tile built meanwhile stays in memory. One next to a tile in view goes as far as that one needs it: its low detail and its masks (neighbourMasks, lmNeighboursPending).
+  function held(t) {
+    if (t.vis || t.lost || t.want === 0) return false;
+    if (t.want === 2 ? t.masked : t.lod > 0) return true;
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) if (tiles.get(nk(t.i + di, t.j + dj))?.vis) return false;
+    return true;
+  }
   function runTasks(budget, probe) {
     const t0 = performance.now();
     tasks.sort((a, b) => a.t.pd - b.t.pd);
     for (const k of tasks) {
-      if (k.wait || k.done) continue;
+      if (k.wait || k.done || (GENTLE && world.hurry === 2 && k.t.id && held(k.t))) continue;
       for (;;) {
         let r;
         // A second generator shares the remaining frame budget with the first.
