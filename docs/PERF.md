@@ -969,6 +969,7 @@ So on Android a sixth of the code and a tenth of the finished frame go to things
 - Draws of nothing are left out: the tyre smoke and the police lights while no puff or light is alive (and their three buffers a frame are not sent), the skid marks while there are none, the scripted crowd while it holds nobody.
 - The trams have a box each (`userData.leanMover`), so the street-canyon culling leaves their one draw out when none is in view. `enginebench.mjs check`: 0 false culls at 160 random places.
 - Instanced shadow casters without cut-outs have a depth material of their own (`draw.depth` in `src/render/engine-lean.js`). three took the shared one's program again at every change between an instanced caster and a plain one, 2 to 4 times a frame (`getProgram`, its parameters and its key: about 2 % of the draw in the profile of 24 November). `gpucost.mjs diff --v same,depth0`: 0 pixels in 32 views.
+- The figures that bend (`src/player/character3d.js`) have a depth material of their own too (23 December): the driver on three's shared one still cost two program lookups a frame, now 0. In one page at 6x, 240 pairs at Quattro Canti: 0.84 +- 0.84 ms of 27 driving, 0.40 +- 0.63 of 25 on foot, so at the edge of what can be told apart; the profile puts it at 0.56. In 24 views no more pixels differ than between two draws of the same build.
 - The occlusion tree's query takes its three numbers as arguments. Kept in variables of the closure they were made anew on the heap at every test, 2.5 MB a second.
 - `carve` of `src/roads/bridges.js` and `src/city/quays.js` look at a count per slot of 4096 before asking their map of cells: 0.64 to 0.22 ms a frame at 6x on the drive through Quattro Canti, the same ground at 1.56 million points round the Oreto, Viale Regione and the Cala.
 - The vehicle's plain materials go through one paint material per instance (`paintMaterial` in `src/player/vehicle-art.js`): each vertex carries a palette slot as a flat varying and the colour, roughness, metalness and emissive come from a uniform array filled once a frame from the materials themselves, so the garage, the liveries and the night lamps work as before. The default lapa: 34 draws in 18 runs to 22 in 11. Not exact to the bit: of 198 views (eleven vehicles and liveries, six cameras, three hours) 186 are the same and 12 differ in 1 or 2 pixels by 1 level of 255. `?lapamat=off` is the old way, for comparing.
@@ -1341,6 +1342,42 @@ With the scene frozen, median main-scene render time barely moved. Via Libertà 
 [Paint and boat checks](../tools/bench/paint-views.mjs) compared 36 camera angles with and without clipping. The main path skipped 94,769 triangles across all views, including 48,891 from boats. There were no additional draws or pixel changes. [Waterfront checks](../tools/bench/boat-views.mjs) covered another 32 angles against full fleets. Rerun the paint test with the additional argument `'&draw=off'` to exercise the ordinary Three.js path.
 
 </details>
+
+## From the menu to the street on a first visit (23 Dec 2026)
+
+`tools/perf/coldplay.mjs`, WebKit on a busy Mac, no shader compiled beforehand, 8 s in the menu. Live 0.5.519, two visits: the street appears after 28.2 and 28.7 s, then freezes of up to 6.4 and 20.1 s, and the graphics context was lost while loading both times. bc9aa1f9: 11.5 and 13.4 s, longest freeze after that 0.24 and 0.12 s, no context lost. The freeze was the first draw asking for shaders still being linked ("Shaders nobody waits for"); it is the most common long stall in the play log of iPhones' first minute.
+
+What is left is the wait behind the squares: 7.4 to 20.9 s in four cold visits, 3.8 s in one with the shaders compiled. The street is in full detail and about three parts in view stay pending for most of it.
+
+## People behind the walls are not drawn (23 Dec 2026)
+
+`gpucost.mjs waste` at Quattro Canti: the distant half of the 3D crowd is 52,882 of the 298,005 triangles that reach GL (shadows apart) and 0.06 % of the pixels. The crowd was left out only when off the screen, never when behind a building. Now the renderer asks it (`viewPeople`, `src/streetlife/crowd3d.js`) once the fan of walls is cast (`src/render/engine-lean.js`), and only the people in view stay in the batch, in the order they had. The simulation, the shadows and the mirrors still have everybody. `game.lean.wholeCrowd = true` draws all of them, for comparing.
+
+Triangles of a frame in the game's own view, all against in view: Vucciria 149,420 to 66,828, Ballaro 374,881 to 312,495, Quattro Canti 350,199 to 306,611, Via Maqueda 269,004 to 240,940, Via Liberta 391,220 to 378,450, Mondello, the Cattedrale, Politeama, the Foro and the Cala 1 to 3 % less.
+
+The picture: ten places, 24 views each (all round, from the camera and 6 m above it), the clock stopped: 0 pixels differ in all 240, run twice.
+
+Time: not shown to be any faster here. In headless Chrome on an M3 Max the whole draw with the chip's part is the same to 0.1 ms (60 pairs at three places), and at 6x the main thread pays for the tests about what it saves in the draw (160 pairs: 0.16 +- 0.72, -0.82 +- 0.69, -0.50 +- 0.80 ms of 25 to 29). Expect nothing to feel on a phone either: in November hiding about 170 thousand triangles moved no phone's frame beyond its noise ("Looked at and left", above), and this takes at most 83 thousand. What pays there is fewer draws.
+
+## Drawn and never seen, counted again (23 Dec 2026)
+
+An occlusion query round each draw of the main view, ten places: 716 of 2,542 objects put no pixel on the screen (28 %; in November 105 to 122 of about 290 at Quattro Canti, now 80 of 252).
+
+- *Road signs and road markings* skipped the wall test, because only the world's and the props' groups were walked into (`isStaticRoot`, `src/render/engine-lean.js`). They are tested now, in sections like the rest: 29 unseen ones over the ten places became 7, 0 to 6 draws fewer in the game's own view. 792 views at 33 places, signs tested against the same signs always drawn: 0 pixels differ in 791, one pixel in one view at Politeama, not found again in 144 views from the same two spots and near them, cause unknown.
+- *Hills, far ground, far city* (98 of them) already have boxes of 500 m to 1 km. Ray by ray, at the Foro, Mondello and the Cala most rays meet no wall within the 450 m of the march, or one lower than the box; elsewhere a few open rays are enough. Trees, people and the ground itself hide them, and none of those can be proven to.
+- *Pylons, and the writing on the walls*: one or two draws in some views, against testing every span and tag each frame. Left.
+- The rest is spread over some sixty kinds, a few each.
+
+## The Mali trial, pooled (23 Dec 2026)
+
+Depth discard and matrix reuse, each on a third of Mali phone visits, 0.5.516 to 0.5.519 together (the split did not change): 339 visits with driving data (108 control, 137 depth, 94 uniforms), matched by chip and 500 m area, at least 5 s each, intervals from resampling whole visits (95 %).
+
+| variant | fps | gaps of 100 ms and more a minute |
+| --- | --- | --- |
+| depth discard | 16.1 to 16.9 (+5 %, -8 to +19) | 132 to 125 (-5 %, -22 to +15) |
+| matrix reuse | 17.1 to 16.7 (-2 %, -13 to +11) | 113 to 128 (+14 %, -14 to +36) |
+
+Neither can be told from no effect, nor with age and pixel count matched too, nor by chip alone. If there is a gain it is smaller than what this many visits can show.
 
 ## What each area costs (22 Dec 2026)
 
