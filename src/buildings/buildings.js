@@ -294,7 +294,7 @@ class MeshJob extends FaceRecords {
   start() {
     if (this.n < 2048 || this.ready || !workPool.usesWorkers()) return;
     // Retain records until success so a worker error can use the sliced path.
-    this.ready = workPool.run('buildingMesh', this.payload()).then(value => { this.value = value; }, () => {});
+    this.ready = workPool.run('buildingMesh', this.payload()).then(value => { this.value = value; this.release(); }, () => {});
   }
   *mesh(mat) {
     if (this.ready && !this.value) yield this.ready;
@@ -583,7 +583,8 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
 
   const Writer = tile && !localMesh && workPool.usesWorkers() && data.buildings.length >= 20 ? MeshJob : GB;
   let chunks = new Map(); const CH = 250; // [perf pass] was 400 for the centro: smaller chunks cull better (view and shadow pass): -16% triangles at Quattro Canti for +5% draw calls
-  const chunkOf = (x, z) => { const k = Math.floor(x / CH) + ',' + Math.floor(z / CH); let c = chunks.get(k); if (!c) chunks.set(k, c = { m: BASE ? new Writer() : NULL, r: BASE ? new Writer() : NULL }); return c; };
+  const chunkKey = (x, z) => Math.floor(x / CH) + ',' + Math.floor(z / CH);
+  const chunkOf = (x, z) => { const k = chunkKey(x, z); let c = chunks.get(k); if (!c) chunks.set(k, c = { m: BASE ? new Writer() : NULL, r: BASE ? new Writer() : NULL }); return c; };
   // the detail goes by smaller cells than the base (125 m: world.js draws a detail chunk only within about 100 to 150 m of the camera, and a 250 m chunk would bring the balconies of its whole 62,500 m2 along)
   let dchunks = new Map(); const cellsOnly = MODE === 'only' && opts.cells;
   const dchunkOf = (x, z, ch) => { if (MODE === 'all') return ch; const k = detailKey(x, z); let c = dchunks.get(k); if (!c) dchunks.set(k, c = { k, m: DET ? new Writer() : NULL, r: DET ? new Writer() : NULL }); return c; };
@@ -1622,19 +1623,31 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
   const grey = l => new THREE.Color(l, l, l);
   let meshesOut = [];
   const ruinAt = []; // debug: where the first few ruins are (district-view prints them)
+  const submit = c => { c?.m.start?.(); c?.r.start?.(); };
+  const isRomaCorner = b => b.id === 'w279882146' && b.p.length === 24;
   function* run() {
     chunks = new Map(); dchunks = new Map(); let nb = 0;
     const tStart = performance.now();
     stats.styles = {}; stats.balconies = 0; stats.tanks = 0; stats.tiled = 0; stats.flat = 0; stats.specs = 0; stats.osmCol = 0;
+    // One cell after the other, and each goes to the pool as soon as its last building is in: the records of a face are twice its mesh, and a whole tile's were held until the last building of all.
+    // The cells come in the order they are first met in the list and a cell's buildings in the order of the list, as before. A building writes into one cell only and has a random stream of its own.
+    const order = new Map();
     for (let bi=0; bi<data.buildings.length; bi++) {
-      const b=data.buildings[bi];
+      const b=data.buildings[bi], x=fronts[bi*5], z=fronts[bi*5+1];
       if (ctx.skip.has(b.id) || dupIds.has(b.id)) continue;
+      const roma = isRomaCorner(b);
+      if (!roma && cellsOnly && !cellsOnly.has(detailKey(x,z))) continue;
+      const k = roma ? chunkKey(266.5,96.8) : MODE === 'only' ? detailKey(x,z) : chunkKey(x,z);
+      const list = order.get(k); if (list) list.push(bi); else order.set(k,[bi]);
+    }
+    for (const [cell, list] of order) {
+    for (const bi of list) {
+      const b=data.buildings[bi];
       if (sliceOver()) yield;
-      if (b.id === 'w279882146' && b.p.length === 24) {
+      if (isRomaCorner(b)) {
         if (BASE) romaCorner(chunkOf(266.5,96.8), b, LID, C, groundY(266.5,92.7), boxAt);
         continue;
       }
-      if (cellsOnly && !cellsOnly.has(detailKey(fronts[bi * 5], fronts[bi * 5 + 1]))) continue;
       const r = rng(b.c * 7919 + 13);
       const solids = [];
       const pts0 = pairs(b.p);
@@ -1835,17 +1848,15 @@ export function* buildBuildingsIter(ctx, data = D, group = new THREE.Group(), op
       }
       if (BDBG) { const T = (window.__bldTris = window.__bldTris || {}); const o = T[key] || (T[key] = [0, 0]); o[0]++; o[1] += (B.ch.m.ni + B.ch.r.ni - ni0) / 3; }
     }
+      submit((MODE === 'only' ? dchunks : chunks).get(cell));
+    }
     let tris = 0, nm = 0;
     for (const m of meshesOut) { group.remove(m); m.geometry.dispose(); }
     meshesOut = [];
     const cells = MODE === 'all' ? [...chunks.values()] : [...chunks.values(), ...dchunks.values()];
-    // Pipeline two cells so generator resumes do not serialize one frame
-    // per mesh. Preserve the original publication and draw order.
-    const submit = c => { c.m.start?.(); c.r.start?.(); };
-    if (cells.length) submit(cells[0]);
+    // Preserve the original publication and draw order.
     for (let i = 0; i < cells.length; i++) {
       const c = cells[i];
-      if (i+1 < cells.length) submit(cells[i+1]);
       for (const [gb, mat, shadow] of [[c.m, matMain, true], [c.r, matRail, false]]) {
         if (!gb.n) continue;
         const m = yield* gb.mesh(mat); m.castShadow = shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; if (c.k) m.userData.cell = c.k; group.add(m); meshesOut.push(m);

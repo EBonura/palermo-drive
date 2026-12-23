@@ -1379,6 +1379,22 @@ Depth discard and matrix reuse, each on a third of Mali phone visits, 0.5.516 to
 
 Neither can be told from no effect, nor with age and pixel count matched too, nor by chip alone. If there is a gain it is smaller than what this many visits can show.
 
+## Buildings go to the worker a block at a time (23 Dec 2026)
+
+While a tile's buildings are made, every wall and roof is first a 256 byte record (`FaceRecords`, `src/buildings/building-mesh.js`), about twice what it takes in the mesh. The buildings were drawn in the order of the file, which jumps between blocks, so no block was complete before the last building and the whole tile's records were alive together. `buildBuildingsIter` now sorts the list by block (250 m, or 125 m for the detail), hands a block over when its last building is in, and lets its records go when the worker's mesh arrives. If the worker fails the records are still there for the sliced path.
+
+| Records held at once, one run each | before | after |
+|---|---|---|
+| first load, Quattro Canti | 20.9 MB | 11.8 MB |
+| move to Ballaro | 14.3 MB | 2.7 MB |
+| Politeama | 26.4 MB | 4.6 MB |
+| Via Liberta | 12.0 MB | 2.9 MB |
+| Mondello | 13.4 MB | 1.9 MB |
+
+These count the pages in use, not the copy that travels to the worker. The peak of the whole page while loading does not move: 877 against 876 MB, medians of four loads each at 4x, where single loads run from 790 to 885.
+
+The meshes are the same, except where the build before this one also differs between two loads: tile -1_-3 comes out in two ways, because a building on its edge reads the ground of tile 0_-3. If that tile's data was already in the parked list, `neighbourGround` (`src/city/world.js`) does not wait for its near grid, and the ground there is the coarse one. Seen in 4 of 11 loads with this change and 1 of 11 without. Not fixed here.
+
 ## What each area costs (22 Dec 2026)
 
 `tools/perf/areas.mjs` counts what buildings, streets, coast, trees, props, vehicles and people add to a frame, at seven places that never change. Counts do not depend on how busy the machine is. Build the version before and the version after, then:
