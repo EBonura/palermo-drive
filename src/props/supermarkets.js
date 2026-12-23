@@ -193,8 +193,11 @@ export function paintAtlas(g, w = COLS * CELL_W, h = ROWS * CELL_H) {
 
 // Two shop windows in the last row of the same material as the signs.
 // The narrow entrance and broad supermarket use the same 2.4 m pane rhythm.
-export function paintStorefronts(g) {
-  paintAtlas(g);
+export function paintStorefronts(g) { for (const _ of storefrontSteps(g)) { /* all at once */ } }
+// the same a sign at a time, for the streamer
+export function* storefrontSteps(g) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, COLS * CELL_W, ROWS * CELL_H);
+  for (let i = 0; i < COUNT; i++) { paintSign(g, i, (i % COLS) * CELL_W, Math.floor(i / COLS) * CELL_H, CELL_W, CELL_H); yield; }
   for(let k=0;k<2;k++){
     g.save();
     g.translate(k*CELL_W,ROWS*CELL_H);

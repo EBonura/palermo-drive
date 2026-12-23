@@ -7,7 +7,8 @@ import { sliceOver } from '../core/slice.js';
 import { makePart, mergeParts, copyLandmarkGeometry, streamed } from './parts.js';
 import { splitBin } from './lmc-lod.js';
 import { roofCoppi } from './lmc-kit.js';
-import { D, groundY, rng, freeCanvas, weldSteps } from '../core/core.js';
+import { D, groundY, rng, freeCanvas, retireCanvas, swapPicture, uploadInStrips, weldSteps } from '../core/core.js';
+import { landmarkMapCache } from './map-cache.js';
 
 const PI = Math.PI, TWO = PI * 2;
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -22,14 +23,29 @@ const KEEPOUT = {};  // open-ground footprints of models, for the lead to treat 
 let CUR = 'misc', BASEY = 0;
 
 // A model is built again whenever its tile comes back, and the builders ask for their textures every time: painted once per material key, or each return left a new canvas and GPU texture behind.
+// The maps of a landmark whose tile was dropped go too, the oldest first, once they pass 8 MB (the cache the city landmarks have, src/landmarks/map-cache.js);
+// they are painted again (wakeMaps) before the model comes back. The material stays: no shader is asked for again.
+const maps = landmarkMapCache(8 * 1024 * 1024, key => { const t = MATS[key].map; retireCanvas(t); t.userData.asleep = true; });
+function* wakeMaps(group) {
+  for (const { material: { map } } of group.children) {
+    if (!map?.userData.asleep) continue;
+    const { w, h, draw, steps } = map.userData, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    if (steps) yield* steps(cv.getContext('2d')); else draw(cv.getContext('2d'), w, h);
+    swapPicture(map, cv); freeCanvas(map, draw);
+    if (w * h > 1e6) yield* uploadInStrips(map, sliceOver);
+    map.userData.asleep = false;   // (last: a build given up half way leaves it asleep)
+    if (sliceOver()) yield;
+  }
+}
 function mkTex(w, h, draw) { return { make() {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const g = cv.getContext('2d'); draw(g, w, h);
   return paintedTexture(cv, draw);
 } }; }
-function paintedTexture(cv, draw) {
+function paintedTexture(cv, draw, steps = null) {
   const t = freeCanvas(new THREE.CanvasTexture(cv), draw);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  t.name = 'centro landmark'; t.userData = { w: cv.width, h: cv.height, draw, steps };
   return t;
 }
 function defMat(key, map, texM, opts = {}) { if (MATS[key]) { MATS[key].texM = texM; return; } MATS[key] = { map: map && map.make ? map.make() : map, texM, opts }; BINS[key] = []; }
@@ -92,8 +108,9 @@ function addPart(parent, k, geo) {
   const { noShadow, ...mo } = m.opts;   // noShadow is ours (castShadow below), not a material parameter
   const mat = m.mat || (m.mat = new THREE.MeshStandardMaterial({ map: m.map, vertexColors: true, roughness: 0.92, metalness: 0, ...mo }));
   if (!mat.transparent && !mat.alphaTest && mat.roughness >= 0.8) mat.userData.cassaro = 'monument';
+  if (m.map) { maps.retain(k, geo, m.map.userData.w, m.map.userData.h); maps.painted(k); }
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.castShadow = !m.opts.noShadow; mesh.receiveShadow = true; mesh.name = 'landmarks-' + k;
+  mesh.castShadow = !m.opts.noShadow; mesh.receiveShadow = true; mesh.name = 'landmarks-' + k; mesh.userData.lmMerged = true;
   parent.add(mesh);
   return mesh;
 }
@@ -364,7 +381,7 @@ function* paintQC(Wd) {
   return paintedTexture(cv, g => {
     const job = draw(g);
     while (!job.next().done) {}
-  });
+  }, draw);
 }
 
 // The marble cartouche round the inscription, the same on all four fronts: a stepped frame with scrolls at the sides, over it a pair of volutes, a woman's head and drapery swags, under it two garlands of fruit.
@@ -2662,6 +2679,7 @@ export const CENTRO_LANDMARKS = BUILDERS.map(([name, fn]) => ({
       const per = yield* finish(group); tris = Object.values(per).reduce((a, b) => a + b, 0);
       if (!location.search.includes('lmcache=off')) keepBuilt(name, probe, group, tris);
     }
+    yield* wakeMaps(group);
     STATS[name] = tris; group.userData.tris = tris;
     if (name === 'Quattro Canti' && QC_LAMPS.length) { group.userData.lampPts = new Float32Array(QC_LAMPS); setTimeout(() => dispatchEvent(new Event('pd-lamps-changed')), 0); }
     window.__landmarkTris = { total: Math.round(Object.values(STATS).reduce((a, b) => a + b, 0)), per: STATS };

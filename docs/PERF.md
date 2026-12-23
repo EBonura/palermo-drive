@@ -1354,3 +1354,47 @@ It ends with an error when a view gains more than 10% in draws or triangles; `--
 | cala | 487 | +25 | 469k | +24.9k |
 | mondello | 461 | +20 | 619k | +46.7k |
 | regione | 399 | +28 | 547k | +47.2k |
+
+## Pictures that leave when nothing near uses them (22 Dec 2026)
+
+Measured with `memory.mjs --phone --infra --starts 0 --no-drive --snap none --then '-2722,-9110;17,0;-2722,-9110'`, two runs of each build, 1db9f3e5 against this change:
+
+| | GPU textures before | after | canvases before | after |
+|---|---|---|---|---|
+| Quattro Canti, first arrival | 332 to 338 MB | 332 to 337 | 29.4 | 22.2 to 22.7 |
+| Mondello, after Quattro Canti | 293.8 | 266 to 268 | 32.9 | 25.6 |
+| Quattro Canti again | 331.1 | 331.1 | 32.9 | 25.6 |
+| Mondello again | 294.0 | 267.9 | 32.9 | 25.6 |
+
+- The old centre's landmark maps (`src/landmarks/landmarks.js`) go through `landmarkMapCache` like the city landmarks': the idle ones past 8 MB leave, and `wakeMaps` paints them again, sliced, before the model is shown. The material stays, so no program is linked on the way back.
+- The adverts (9.1 MB) and the supermarkets' signs (6 MB) leave 60 s after the last mesh that shows them was dropped (`lend` in `src/props/props.js`; `?lend=ms` for tools) and are painted again before the next one is made.
+- The canvases of the traffic signs, leaves, litter, courts and pub notes shrink to a pixel after upload and are painted again after a lost context.
+- Test: `tools/tests/texture-memory.mjs` (leave, return, lost context near and far, programs linked).
+- Painted over several frames, a canvas has slightly different curve edges from one painted at once. The wall of Quattro Canti already did this before the change: driving in against starting there differs in 0.4% of its values, by at most 9 of 255.
+- WebKit, on top of staging-next de8ae8ee (`tools/perf/wkcold.mjs`: shaders uncompiled, a trip to Mondello, a drive back down Via Liberta at 108 km/h): three visits, no context lost, 197 programs with and without the change.
+- The drive back: the frame gaps of a busy Mac (load 85 to 230) cannot tell the builds apart (frames over 100 ms with the change 2, 3, 4, 5, 21, 29 and 169 in the busiest run; without it 0, 1, 1, 2, 30). Timed one by one, the seven maps repaint within 0.2 s and none of that run's 25 longest frames falls within half a second after it. The dearest: Quattro Canti's wall, 85 ms from first to last slice, and the upload of the 2048x1024 map, 11 to 24 ms in one frame. A slow phone will need longer; not measured.
+- After that the two maps over a million pixels go up 128 rows at a time (`uploadInStrips`, `src/core/core.js`), the mipmaps with the last strip, before the landmark is shown. In one more WebKit drive no strip of the 2048x1024 map was among the 30 slowest uploads (all of those 5 ms or more). In Chrome it comes back with every byte the same.
+- Geometry copies in script memory at Quattro Canti (buildings' detail 54 MB, traffic 29) are nearly all meshes not drawn yet, so the only copy. Held twice: about 7 MB there and 11 at Mondello, mostly landmarks, the beach cabins and fences; terrain, streets and plants next to nothing.
+- Left alone: the wall array, the weeds sheet (2048x768) and the suca atlas are used nearly everywhere; the minimap's canvases are the live map.
+- Tried and dropped: giving back the lamp field's canvas (4 MB) and painting later lamps on a small one. In WebKit the same lamps painted at another offset differ by up to 12 levels.
+- Pictures: `shotdiff.mjs` at its ten places, old against new and old against itself. In the three places where the new build differed most, the difference pictures show only what moves (traffic, litter, leaves, people, the pulsing rings).
+
+## What the crowd costs the processor (22 December 2026)
+
+The same crowd, stepped 900 times with the clock and the randomness held, in three builds in turns, the best of 15 runs of each frame (M3 Max, a busy machine; ms a frame for the crowd's step and its instance buffers). "Before" is staging-next 97a8a5f2, and every crowd buffer of "after" is byte for byte the one of "before" in Ballarò, at the Quattro Canti and in Via Maqueda in the rain. In Via Maqueda at night the pub's dancers follow the music's clock, so not even the same build matches itself there. Live has a slightly different crowd (no friends, no umbrellas).
+
+| | live 0.5.519 | before | after |
+| --- | --- | --- | --- |
+| Ballarò | 0.305 | 0.401 | 0.282 |
+| Quattro Canti | 0.316 | 0.423 | 0.269 |
+| Via Maqueda | 0.368 | 0.336 | 0.301 |
+| Via Maqueda, rain | 0.328 | 0.290 | 0.209 |
+
+- V8 puts a number on the heap when it is an argument of a function that is not inlined, or a field of an object that comes in many layouts. That was most of what the crowd allocated: the fifteen numbers of a person now go to `crowd.put` in one array, and every walker's route is made by one constructor (`streetRoute`).
+- `walls2d.meets` (`src/core/ray-grid.js`) reads only the cells the sun's ray crosses; a place in the centre that a whole 25 m block rules out is turned down before the map is read; walkers with no vehicle near skip the vehicle test.
+- Tried and removed: close-up people sharing their corners through an index. Each triangle has its own light, so 1536 corners only became 1428.
+- The drawing did not change: the crowd is one draw near, one far, and one for whoever fights or falls.
+
+## Buildings: detail out of reach is not built (22 Dec 2026)
+
+The detail of the buildings (part `bldDet`: balconies, cables, roof clutter) was built for a whole 500 m tile and shown only within 150 m. The rest stayed in memory with its arrays, since a mesh gives those up only after it is drawn. Now only the 125 m cells within 320 m of the car are built (`cellsDue` in `src/city/world.js`), and they go at 380 m. Kept by the script at the Quattro Canti (`tools/perf/memory.mjs --phone`): 53.5 to 22 MB. The triangle budget still counts the detail of the whole tile (`countDetail`), so the same tiles are full and low as before, and each cell's mesh is byte for byte the one the whole tile gave. With 110 m of lead instead of 170, cells came late at a sixth of the CPU speed.

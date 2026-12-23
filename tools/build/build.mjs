@@ -106,13 +106,15 @@ for (const [side, rel] of Object.entries(sideEntries)) {
 }
 
 // The work pool's worker (src/workers/worker.js, src/workers/work-pool.js) is a file of its own next to the bundle too: a module worker with the painters it runs bundled in, loaded only when a task first needs it. The bundle learns its hashed name from __PD_WORKER__.
-const workerCode = esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/workers/worker.js')], bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], minify: flag('minify', 'true') !== 'false', charset: 'ascii', write: false, logLevel: 'warning' }).outputFiles[0].contents;
+const HYPOT = { inject: [path.join(HERE, 'runtime/hypot.js')] };   // Math.hypot at the price of a square root, the same in every browser: the define below puts it in
+const workerCode = esbuild.buildSync({ ...HYPOT, define: { 'Math.hypot': 'pdHypot' }, entryPoints: [path.join(ROOT, 'src/workers/worker.js')], bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], minify: flag('minify', 'true') !== 'false', charset: 'ascii', write: false, logLevel: 'warning' }).outputFiles[0].contents;
 const workerName = `worker.${hash(Buffer.from(workerCode))}.js`; fs.writeFileSync(path.join(OUT, 'js', workerName), workerCode);
 // The car families' worker (src/vehicles/car-worker.js) likewise: a file of its own with the car builder and the parts of three it uses, loaded only when the player on foot comes near such a car.
-const carCode = esbuild.buildSync({ entryPoints: [path.join(ROOT, 'src/vehicles/car-worker.js')], bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], minify: flag('minify', 'true') !== 'false', charset: 'ascii', nodePaths: [path.join(HERE, 'node_modules')], alias: { three: path.join(HERE, 'node_modules/three/build/three.core.js') }, write: false, logLevel: 'warning' }).outputFiles[0].contents;
+const carCode = esbuild.buildSync({ ...HYPOT, define: { 'Math.hypot': 'pdHypot' }, entryPoints: [path.join(ROOT, 'src/vehicles/car-worker.js')], bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'], minify: flag('minify', 'true') !== 'false', charset: 'ascii', nodePaths: [path.join(HERE, 'node_modules')], alias: { three: path.join(HERE, 'node_modules/three/build/three.core.js') }, write: false, logLevel: 'warning' }).outputFiles[0].contents;
 const carName = `car-worker.${hash(Buffer.from(carCode))}.js`; fs.writeFileSync(path.join(OUT, 'js', carName), carCode);
 
 import { packUniforms, bindBuiltinUniforms } from './uniform-packing.mjs';
+import { oneShaderPass, boundsFromArrays } from './less-garbage.mjs';
 import { detachLostContext } from './context-loss.mjs';
 import { indexInstanceBindings } from './instance-bindings.mjs';
 import { oneObjectLayout } from './object-layout.mjs';
@@ -122,10 +124,10 @@ const plugin = {
   name: 'pd',
   setup(b) {
     b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.core\.js$/ }, a => ({
-      contents: oneObjectLayout(worldSpaceCulling(fs.readFileSync(a.path, 'utf8'))), loader: 'js'
+      contents: boundsFromArrays(oneObjectLayout(worldSpaceCulling(fs.readFileSync(a.path, 'utf8')))), loader: 'js'
     }));
     b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.module\.js$/ }, a => ({
-      contents: [detachLostContext, indexInstanceBindings, packUniforms, bindBuiltinUniforms, cacheViewLights, projectDepth, staticWorldMatrices, cacheFrameMarks, cacheAttributeVersions]
+      contents: [oneShaderPass, detachLostContext, indexInstanceBindings, packUniforms, bindBuiltinUniforms, cacheViewLights, projectDepth, staticWorldMatrices, cacheFrameMarks, cacheAttributeVersions]
         .reduce((source, transform) => transform(source), fs.readFileSync(a.path, 'utf8')),
       loader: 'js'
     }));
@@ -159,12 +161,14 @@ function plainAscii(bytes) {
 const t0 = Date.now();
 const res = await esbuild.build({
   stdin: { contents: entrySrc, resolveDir: ROOT, sourcefile: 'entry.js' },
+  ...HYPOT,
   bundle: true, format: 'esm', platform: 'browser', target: ['chrome90', 'safari15', 'firefox90'],
   minify: flag('minify', 'true') !== 'false', treeShaking: true, legalComments: 'external', charset: 'ascii',
   sourcemap: DIAG_SOURCEMAP ? 'external' : false, sourcesContent: !!DIAG_SOURCEMAP,
   splitting: SPLIT, chunkNames: 'chunks/[name]-[hash]',
   nodePaths: [...(flag('nodes', '') ? [path.resolve(flag('nodes', ''))] : []), path.join(HERE, 'node_modules')],   // --nodes=<dir>: try another three.js version
   define: {
+    'Math.hypot': 'pdHypot',
     __PD_DETAIL__: detailFile, __PD_GRAIN__: grainFile, __PD_BASOLE__: basoleFile,
     __PD_GARAGE_SHEET__: garageFile,
     __PD_PREVIEW_TRACKS__: JSON.stringify(previewTracks.length ? previewTracks : null),

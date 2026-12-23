@@ -327,8 +327,8 @@ html.pd-gp [data-gx=back] .pdk + span { display: none; }
 #pd-ui .pd-screen .gx-root.side .gx-tabs { flex: 0 0 auto; flex-direction: column; gap: calc(var(--u) * 4); padding: 0; }
 #pd-ui .pd-screen .gx-root.side .gx-tabs button { flex: 0 0 auto; flex-direction: row; justify-content: space-between; align-items: center; gap: calc(var(--u) * 6); height: calc(var(--u) * 36); min-height: 0; padding: 0 calc(var(--u) * 10); border: 0; border-radius: calc(var(--u) * 5); background: none; box-shadow: none; font: 700 calc(var(--u) * 15)/1 var(--pd-cond); opacity: .75; }
 /* the driver's seven sections and two headings are taller than a phone: there the column shares out the height it has, down to 30 a row, instead of cutting the last one off */
-#pd-ui .pd-screen .gx-root.side .gx-tabs:has(.gx-grp) { flex: 0 1 auto; min-height: 0; }
-#pd-ui .pd-screen .gx-root.side .gx-tabs:has(.gx-grp) button { flex: 0 1 calc(var(--u) * 36); height: auto; min-height: calc(var(--u) * 30); }
+#pd-ui .pd-screen .gx-root.side .gx-tabs.gx-headed { flex: 0 1 auto; min-height: 0; }
+#pd-ui .pd-screen .gx-root.side .gx-tabs.gx-headed button { flex: 0 1 calc(var(--u) * 36); height: auto; min-height: calc(var(--u) * 30); }
 #pd-ui .pd-screen .gx-root.side .gx-tabs button small { font-weight: 600; font-size: calc(var(--u) * 11); opacity: .7; }
 #pd-ui .pd-screen .gx-root.side .gx-tabs button[aria-pressed=true] { background: #3b2431; box-shadow: none; opacity: 1; }
 .gx-tabs .gx-grp { display: none; }
@@ -665,6 +665,7 @@ export function setupGarageUI({ screen, button, scene, getLang, onExit, radio })
     }
     elTitle.textContent = step === 3 ? tr('driverBtn') : 'Garage';
     elCash.textContent = popT > 0 ? popMsg : eur(garage.cash); elCash.classList.toggle('neg', garage.cash < 0); elCash.classList.toggle('pop', popT > 0);
+    elTabs.classList.toggle('gx-headed', step === 3);   // with the headings among the tabs
     elTabs.innerHTML = step === 3 ? DTABS.map(([id, k]) => (id === 'body' ? `<i class="gx-grp">${esc(tr('gLook'))}</i>` : id === 'mossi' ? `<i class="gx-grp two">${esc(tr('gPlay'))}</i>` : '')
         + tabBtn('dtab:' + id, tr(k), D.tab === id, id === 'mossi' ? `${POOL.filter(mossi.owns).length}/${POOL.length}` : id === 'mastria' ? `${skills.bought()}/${skills.total()}` : '')).join('')
       : groupsOf(step === 1 ? garage.type : sel).map(([id, k]) => tabBtn('tab:' + id, tr(k), id === (step === 1 ? 'mezzi' : group), countOf(id))).join('');
