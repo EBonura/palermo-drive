@@ -373,6 +373,7 @@ export function createLeanEngine({ renderer, scene, camera, sun, world, parts })
     const o = n * BOX; let c = l.userData.leanBox;
     if (!c || again) {
       const geo = l.geometry; let b;
+      if (!geo.boundingBox && geo.attributes.position && !geo.attributes.position.array) return false;   // its arrays went to the graphics chip before the box was worked out: nothing to work it out from (computeBoundingBox would read null)
       if (l.isInstancedMesh) { if (!geo.boundingBox) { if (geo.attributes.position.count > 20000) return false; geo.computeBoundingBox(); } b = instanceBounds(l); l.userData.leanV = l.instanceMatrix.version * 65536 + l.count; }
       else { if (!geo.boundingBox) { if (geo.attributes.position && geo.attributes.position.count > 8000) return false; geo.computeBoundingBox(); } b = geo.boundingBox; }
       transformedBox(_box, b, l.matrixWorld.elements);
