@@ -87,7 +87,7 @@ const S = {
   radio: ['Radio', 'Radio'],
   get hubDriver() { return picciuattu(); },   // was Autista: the game is not only driving now (the owner, 7 Dec 2026); follows the body picked
   hubMap: ['Mappa', 'Map'], hubResume: ['Cuntinua', 'Resume'],
-  menuVibration: ['Vibrazioni menù', 'Menu vibration'],
+  menuVibration: ['Vibrazioni menù', 'Menu vibration'], lowRes: ['Grafica a mità', 'Half-resolution graphics'],
   radioOn: ['Addumata', 'On'], radioOff: ['Stutata', 'Off'], station: ['Stazioni', 'Station'], stationRights: ['Tutti i brani e gli audio restano di proprietà dei rispettivi artisti, autori e titolari dei diritti, e sono trasmessi senza scopo di lucro per far conoscere la musica e la lingua palermitana. Per un credito diverso o la rimozione di un brano o di un audio manda un’email a bonniestudiosdev@gmail.com. I dettagli sono nei Crediti.', 'All songs and recordings remain the property of their artists, authors and rights holders, played without profit to support the music and the language of Palermo. To have a song or recording credited differently or removed, send an email to bonniestudiosdev@gmail.com. Details are in the Credits.'], onAir: ['Sta sunannu', 'On air'],
   tabAudio: ['Audio e radio', 'Audio & radio'], tabDrive: ['Guida e camera', 'Driving & camera'], tabTime: ['Tiempu', 'Time'], tabMore: ['Avutru', 'More'], radioStation: ['Cancia stazioni', 'Change station'], radioVideo: ['Talìa u video', 'Watch the video'], radioChannel: ['Talìa u canali', 'Watch the channel'],
   units: ['Unità', 'Units'],
@@ -374,6 +374,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
   if (game.state === 'play' && !params.has('cam') && vehicle?.camState) vehicle.camState.mode = st.camera;
   st.menuVibration = saved.menuVibration === 'on' ? 'on' : 'off';
   st.coords = saved.coords === 'on' ? 'on' : 'off';
+  st.lowRes = saved.lowRes === 'on' ? 'on' : 'off';   // the one graphics choice, the player's: the 3D scene drawn at half the resolution, the menus and text as sharp as ever (applySettings in src/main.js); never switched by itself
   st.fov = Number.isFinite(saved.fov) ? clamp(Math.round(saved.fov / 5) * 5, 50, 90) : 60; vehicle?.setFov?.(st.fov);   // the chase camera's field of view, degrees (src/player/vehicle.js)
   st.touchControls = saved.touchControls === 'stick' ? 'stick' : 'buttons';
   st.mapPos = saved.mapPos === 'bottom' ? 'bottom' : 'top'; document.documentElement.classList.toggle('pd-map-low', st.mapPos === 'bottom');   // where the map capsule stands (src/ui.css, .pd-map-low)
@@ -456,6 +457,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
     { key: 'balloons', tab: 'more', label: 'balloons', type: 'seg', vals: [['s', 'bS'], ['m', 'bM'], ['l', 'bL']] }, // how big the speech balloons are (src/streetlife/shouts.js)
     { key: 'balloonAlpha', tab: 'more', label: 'balloonAlpha', type: 'slider', min: 0, max: 0.8, step: 0.1, fmt: v => Math.round(v * 100) + '%' }, // how see-through they are (src/streetlife/shouts.js)
     { key: 'menuVibration', tab: 'more', label: 'menuVibration', type: 'seg', vals: [['off', 'cOff'], ['on', 'cOn']] },
+    { key: 'lowRes', tab: 'more', label: 'lowRes', type: 'seg', vals: [['off', 'cOff'], ['on', 'cOn']] },   // half-resolution 3D: more frames a second on a phone that is short of them
     { key: 'coords', tab: 'more', label: 'coords', type: 'seg', vals: [['off', 'cOff'], ['on', 'cOn']] }, // position on screen, for reporting a spot (src/diag/coords.js)
   ];
   const OPT_TABS = [['audio', 'tabAudio'], ['drive', 'tabDrive'], ['time', 'tabTime'], ['more', 'tabMore'], ['controls', 'controls']];   // Options in tabs on the left; Comandi is one of them, a list that scrolls
@@ -1390,6 +1392,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
       if (key === 'timeNow') dispatchEvent(new CustomEvent('pd-time-hour', { detail: value }));
       if (key === 'handling') vehicle?.setPhysics?.(value);
       if (key === 'fov') vehicle?.setFov?.(value);
+      if (key === 'lowRes') dispatchEvent(new Event('pd-lowres'));
       if (key === 'mapPos') document.documentElement.classList.toggle('pd-map-low', value === 'bottom');
       if (key === 'balloons') dispatchEvent(new CustomEvent('pd-balloon', { detail: value }));
       if (key === 'balloonAlpha') dispatchEvent(new CustomEvent('pd-balloon-alpha', { detail: value }));

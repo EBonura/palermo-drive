@@ -1283,10 +1283,11 @@ game.backOnRoad = () => { if (onFoot) callVehicle(); else placeAt(car.x, car.z);
 function applySettings() {
   const st = game.settings;
   mobile.setJoystick(st.touchControls === 'stick');
-  perf.configure({ ratio: Math.min(devicePixelRatio, 2) });
+  perf.configure({ ratio: Math.min(devicePixelRatio, 2) * (st.lowRes === 'on' ? 0.5 : 1) });   // lowRes: Opzioni > Avutru, the player's own choice
   vehicle.setVolume?.(st.volume);
   traffic.setVolume?.(st.volume);
 }
+addEventListener('pd-lowres', () => applySettings());
 // The look itself, once: fog and far plane, half the shadow map on every device (a quarter of the texels of 2048, about 45 MB less GPU memory)
 function applyLook() {
   scene.fog.density = 0.00014;
