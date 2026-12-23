@@ -427,7 +427,7 @@ export function setupUI({ getMobile, getArrotini, cloud, game, goals, applySetti
   // the main menu in the live game's format (owner, 5 Dec 2026): the logo and the call to Palermo's musicians on the left, the big buttons stacked on the right
   // (Amunì, Garage and Missioni with their counts, Autista), Opzioni and Crediti small under them, then the language
   mk('menu', '', `<div class="pd-hmoney"></div><div class="pd-mbody"><div class="pd-mleft"><div class="pd-hlogo pd-logo">${logoSVG('m')}${SPLASH}</div>
-      <div class="pd-msoc"><div class="pd-msh">${igHandle('izzy88izzy')}${igHandle('bonnie_studios_')}</div><a class="pd-msn" href="https://ig.me/m/izzy88izzy" target="_blank" rel="noopener noreferrer"><b>${NOTE}<span data-k="igHead"></span></b><span data-k="igMusic"></span></a>
+      <div class="pd-msoc"><div class="pd-msh">${igHandle('palermo_drive')}${igHandle('izzy88izzy')}${igHandle('bonnie_studios_')}</div><a class="pd-msn" href="https://ig.me/m/izzy88izzy" target="_blank" rel="noopener noreferrer"><b>${NOTE}<span data-k="igHead"></span></b><span data-k="igMusic"></span></a>
         <button class="pd-msn pd-msup" data-nav data-do="support" type="button"><b>${COFFEE}<span data-k="supEntry"></span></b><span data-k="supCoffee"></span></button></div></div>
     <nav class="pd-menu">
       <button class="pd-btn drive go" data-nav data-do="drive" type="button" style="font-size:clamp(22px,calc(var(--vh, 1vh) * 5.4),34px)">${two('hubGo')}${CHEV}</button>
