@@ -148,6 +148,34 @@ export function swapPicture(t, image) {
   t.image = image;
   t.needsUpdate = true;
 }
+// A big painted texture on its way back while somebody drives (2048 x 1024: 11 to 24 ms in one upload on a Mac): its room on the GPU first, then the picture 128 rows at a time, the
+// mipmaps with the last. For a texture nothing draws yet. A context lost half way stops it: the restore above paints and uploads it whole.
+let stripTex = null;
+export function* uploadInStrips(t, over) {
+  const c = t.image, W = c.width, H = c.height, ROWS = 128, i = queue.indexOf(t);
+  if (i < 0 || !glr || glr.getContext().isContextLost()) return;
+  queue.splice(i, 1);
+  const { onUpdate, generateMipmaps } = t;
+  t.onUpdate = null; t.source.dataReady = false;   // (three makes the storage and sends nothing)
+  glr.initTexture(t);
+  t.source.dataReady = true; t.onUpdate = onUpdate;
+  const { version } = t;
+  if (!stripTex) stripTex = new THREE.Texture(document.createElement('canvas'));
+  const from = new THREE.Box2(new THREE.Vector2(), new THREE.Vector2()), to = new THREE.Vector2();
+  for (let y = 0; y < H; y += ROWS) {
+    if (over()) yield;
+    if (t.version !== version || glr.getContext().isContextLost()) return;
+    const h = Math.min(ROWS, H - y), s = stripTex.image;
+    s.width = W; s.height = h;
+    s.getContext('2d').drawImage(c, 0, y, W, h, 0, 0, W, h);
+    from.max.set(W, h); to.set(0, t.flipY ? H - y - h : y);
+    t.generateMipmaps = generateMipmaps && y + h >= H;
+    glr.copyTextureToTexture(stripTex, t, from, to);
+    t.generateMipmaps = generateMipmaps;
+  }
+  stripTex.image.width = stripTex.image.height = 1;
+  t.onUpdate?.(t);   // the canvas goes, as after a whole upload
+}
 // Permanently retiring a painted texture must also remove its restore
 // callback. A normal dispose asks for a fresh upload on the next frame.
 export function retireCanvas(t) {

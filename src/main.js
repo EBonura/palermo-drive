@@ -1,4 +1,5 @@
 import { installImpacts, beginImpactFrame } from './walls/street-impact.js';
+import { rayMeets } from './core/ray-grid.js';
 import { clearsOnFoot } from './walls/clearance.js';
 import { footTakeoff, FOOT_GRAVITY, NORMAL_JUMP } from './player/foot-jump.js';
 import { vehicleTypeForStreetModel } from './online/street-codes.js';
@@ -385,6 +386,8 @@ class Grid {
     for (let ix = Math.floor(x0 / c); ix <= Math.floor(x1 / c); ix++)
       for (let iz = Math.floor(z0 / c); iz <= Math.floor(z1 / c); iz++) { const a = this.m.get(this.key(ix, iz)); if (a) for (const s of a) fn(s); }
   }
+  // is there a segment in the way of this line? (src/core/ray-grid.js)
+  meets(x, z, hx, hz, len) { return !!this.ext?.meets(x, z, hx, hz, len) || rayMeets(this.m, this.cell, x, z, hx, hz, len); }
   // query that stops at the first segment fn says yes to: is there one in the box?
   some(x0, z0, x1, z1, fn) {
     if (this.ext && this.ext.some(x0, z0, x1, z1, fn)) return true;

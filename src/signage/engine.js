@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { SIGN_CATALOG, resolveSign } from './catalog.js';
 import { createSignAtlas } from './graphics.js';
+import { releaseCanvas } from '../render/texture-engine.js';
 import { createSignBoardGeometry, createSignMaterial } from './geometry.js';
 import { MARKING_CATALOG, createMarkingGeometries, generateMarkingBatches } from './markings.js';
 import { parkingBayFits, parkingBays, parkingFit, parkingLotBaysIter, parkingPaintIter } from './parking.js';
@@ -357,7 +358,7 @@ export function createSignageEngine({ scene, world, car, groundY, registerSigns,
       }
       if (statsPanel) statsPanel.remove(); clearInterval(statsTimer);
       for (const geometry of boardGeometries.values()) geometry.dispose();
-      boardGeometries.clear(); boardMaterial?.dispose(); texture?.dispose();
+      boardGeometries.clear(); boardMaterial?.dispose(); releaseCanvas(texture);
       for (const material of paintMaterials.values()) material.dispose();
       paintMaterials.clear();
     },
