@@ -1944,7 +1944,8 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function stepFences(dt, x, z) {
     let n = stepTick;
     for (const t of tiles.values()) {
-      const o = t.parts.fences; if (!o) continue;
+      const o = t.parts.fences; if (t.fenceOf !== o) { t.fenceOf = o; t.fenceMs = null; t.fenceLive = false; }   // (as railOf below)
+      if (!o) continue;
       if (!t.fenceLive && t.fenceMs && (n++ & 3)) continue;
       if (!t.fenceMs) { t.fenceMs = []; o.traverse(m => { if (m.isMesh) t.fenceMs.push(m); }); }
       const on = rectDist(x, z, t) < fenceD + (t.fenceOn ? 40 : 0);
@@ -1959,7 +1960,9 @@ export function createWorld({ scene, camera, renderer, ctx, walls2d, streets, ro
   function stepRails(dt, x, z) {
     let n = stepTick;
     for (const t of tiles.values()) {
-      const o = t.parts.bldFull; if (!o || t.fade) continue;
+      // the list belongs to one build of the buildings: without this a tile left and come back to kept the old meshes (some 60 MB of arrays after a drive of 4 km and back) and did not hide the new railings far away
+      const o = t.parts.bldFull; if (t.railOf !== o) { t.railOf = o; t.railMs = null; t.railLive = false; }
+      if (!o || t.fade) continue;
       if (!t.railLive && t.railMs && (n++ & 3)) continue;
       let live = false;
       if (!t.railMs) { t.railMs = []; o.traverse(m => { if (m.isMesh && !m.isInstancedMesh && m.material && m.material.alphaTest > 0 && !m.userData.noFade) t.railMs.push(m); }); }   // (not instanced ones: their geometry's sphere is one quad at the origin, not where they stand; it hid the Barbera's crowd)
