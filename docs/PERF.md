@@ -1490,3 +1490,20 @@ A landmark's texture coordinates and tints are read only by the graphics chip, s
 The nine centre models were also kept a second time (7.6 MB) so that they need not be built again on the way back. They are built in slices now, and with the CPU slowed six times the centre was back after 48 and 51 s without the copy and 60 and 70 s with it, longest frames alike, so the copy is gone. Built twice in one visit, all 84 meshes are the same byte for byte.
 
 Walls that face away from the camera could be left out without sorting the triangles only where many of them follow each other. They don't: of 68k such landmark triangles at the Quattro Canti 1.4k are in runs of 350 or more, and none of the 193k of the ordinary buildings.
+
+## What Metal holds beyond the textures and buffers (23 December 2026)
+
+`gpu/angle/metal` in Chrome (Mac, phone size, Quattro Canti) reads about 175 MB more than the tally of `memory.mjs`. Nothing was changed in the game. The parts, one page taken apart step by step:
+
+- It stays when drawing stops (585 to 581 MB), so it isn't the 8 MB and 128 KB blocks of WebKit's graphics process, most of which go then.
+- About 54 MB are the page's (the HUD's layers, the compositor, the 2D canvases): they are left after the context is lost. The 2D canvases still kept, 58 of them with 13 MB of pixels, hold 29 MB. 4.5 MB of the pixels are the minimap's 18 pieces, kept on purpose.
+- 54 to 69 MB go with the drawing buffers of the 1704x786 canvas when it is made smaller.
+- The rest mostly goes with the context. Part of it is the second copy of uneven vertex buffers, below. How the rest splits wasn't measured.
+- Single textures of every format in use hold their own size plus 1 to 5 MB for 24 of them. A canvas uploaded as a texture counts twice while the canvas is kept, and once when it is emptied afterwards, as the texture engine does.
+
+Tried and dropped:
+
+- **Evenly spaced vertex buffers.** Metal wants 4-byte steps, so ANGLE keeps a second, padded copy of a buffer with 6 or 1 bytes a vertex. With nothing else on the page: 94 MB of three 16-bit numbers hold 214 MB in WebKit, the same at 8 bytes a vertex 124 MB. Padding at the upload (in three.js, by the build) changed nothing in the game: on and off three times each in one page, the means were 555 and 556 MB at the Quattro Canti, 452 and 446 at Mondello, with 14 MB between repeats. The likely reason, not checked: the copy is only made for what is drawn, the padding is paid on everything.
+- **Making the canvas two pixels narrower and back once after loading.** In Chrome it frees 10 to 21 MB (three pages), and 10 to 19 are still gone after a trip to Mondello and back (one page without it to compare). In WebKit one run lost 36 MB right after it, two more lost nothing, and without it the figure moves by up to 40 MB by itself. So nothing for an iPhone; not tried on Android.
+
+Reading WebKit: buffers are charged to the page's process (WebContent, `Owned physical footprint (unmapped) (graphics)`), not to the graphics process. In all four runs the graphics process grew after a jump to Mondello, from about 620 to 675 MB before to about 765 to 810 there, all of it in the blocks not marked graphics, and in two of them none of it went on the way back. What makes those blocks grow isn't known.
