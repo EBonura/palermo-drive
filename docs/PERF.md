@@ -1177,7 +1177,6 @@ Later the same day:
 - **Shaders the first picture does not need: tried and left out** (branch `loading-deferred`). Of the 186 programs the loading screen waits for, 110 or so are for what the title shows. Lifting on those and linking the rest under the title moved the wait, it did not shorten it: the programs are the same 218. Cold visits in WebKit, in turn, 8 s in the menu, from choosing to play to the street: 9.0, 9.9, 11.6, 9.5 s without it, 18.1, 23.3, 22.6, 11.2 s with it, and counted from opening the page it was sooner in one of four. A pretend driver with a fixed time per program said the opposite, so do not decide this kind of thing on one. What would shorten the wait is fewer programs.
 - **Nothing fades behind the loading screen** (`UNSEEN`, `src/render/lodfade.js`): the dithered clones of those fades linked programs of their own and threw them away in the middle of the queue, which is what loses the context on an iPhone.
 - `tools/tests/programs-early.mjs` plays a slow driver and fails when a program is drawn with before it is there, or deleted while others are being linked.
-- **Left**: the finished triangle lists of the 43 models, 19 MB, stay for the whole visit and only a theft or a remote driver reads them.
 
 ## The first tap, the first flight, the first hit (20 November 2026)
 
