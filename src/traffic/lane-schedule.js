@@ -747,7 +747,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
     if(missed)unborn.delete(c.id);
     return false;
   }
-  function update(x,z,now,limit,focusX=x,focusZ=z,paired=false,capacity=limit){
+  function update(x,z,now,limit,focusX=x,focusZ=z,paired=false,capacity=limit,room=capacity){
     // Opposite cameras must not select different boundary departures
     // that subsequently change who enters the junction first.
     if(paired){x=focusX;z=focusZ;}
@@ -769,7 +769,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
     if(junction.pending)applySnapshot(now);
     if(repairs.size)retryRepairs(now);
     if(orders.size)orders.step(now);
-    let used=peers.any() ? peers.follow(now,dt,capacity) : 0;
+    let used=peers.any() ? peers.follow(now,dt,room) : 0;
     const followed=used, following=followed>0;
     let seenLeft=0;
     for(const v of active.values()) {
@@ -780,7 +780,8 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
       if(following && !peers.local(v) && v.metAt!==now && peers.covers(v,v.path?.kind,v.departureMs)){
         if(!(now-v.aloneSeen<500))v.aloneAt=now;
         v.aloneSeen=now;
-        if(!visible?.(v) || now-v.aloneAt>((v.x-focusX)**2+(v.z-focusZ)**2>50*50 ? 4000 : 12000))continue;
+        if(!visible?.(v))continue;
+        if(now-v.aloneAt>((v.x-focusX)**2+(v.z-focusZ)**2>50*50 ? 4000 : 12000)){v.aloneAt=-1;continue;}   // (-1: the timetable doesn't bring it back either)
       }
       if ((v.driverOut || v.parkingHold || v.parkingGap<Infinity || v.ownerGap!=null) && blocked(v,v.streetId,x,z,now,dt,paired)) used++;
       if(v.ownerGap!=null)v.ownerGap=undefined;
@@ -862,7 +863,7 @@ export function laneSchedule(G,spawn,react,busStop,visible,entryGap,parking) {
       rank++;
       let v=active.get(c.id);
       if(v&&!v.dead&&(v.fly||v.down||v.pinT>0||v.stranded)){v.inLane=true;continue;}
-      if(following && (v?.peerTick===now || (peers.covers(c.pose,c.p.kind,c.departureMs) && !v?.inLane && !(v && !v.dead && visible?.(v)))))continue;
+      if(following && (v?.peerTick===now || v?.aloneAt===-1 || (peers.covers(c.pose,c.p.kind,c.departureMs) && !v?.inLane && !(v && !v.dead && visible?.(v)))))continue;
       if(v?.inLane && !v.dead){
         heldLeft--;
         const h=v.parkingHold;

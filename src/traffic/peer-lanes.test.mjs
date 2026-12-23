@@ -287,3 +287,48 @@ test('someone who just arrived takes the street as they find it, in view too',()
     assert.equal(get(b).sampleTime<7200,settling,settling+' '+get(b).sampleTime);
   }
 });
+// Two routes over the same road, so that one vehicle can be on both phones and one on ours alone.
+function twoRoutes(visible){
+  const tiles=new Map([0,1].map(a=>[a,{done:true,x0:500,z0:-500,
+    edges:[{a,b:a+1,len:100,dx:1,dz:0,w:6}],
+    src:{data:{sharedLanes:[-7,0,20000,1,a*1000,0,1000,-8,0,20000,1,a*1000,0,1000]}}}]));
+  const s=laneSchedule({NX:[510,610,710],NZ:[-195,-195,-195],version:1,tiles},
+    (id,k,e)=>({id,route:[e],age:0}),null,null,()=>visible,()=>0);
+  s.peerLane.stats={applied:0,missing:0,stale:0};
+  return s;
+}
+function pair(visible){
+  const b=twoRoutes(visible);
+  let t=7000;
+  for(;t<40000 && b.active.size<2;t+=100)step(b,t);
+  assert.equal(b.active.size,2);
+  for(const v of b.active.values()){v.v=0;v.parkingHold={since:departure+t,speed:0};v.parkingGap=0;}
+  return {b,t};
+}
+test('one that the other player does not have goes after a while, in view too',()=>{
+  const {b,t}=pair(true), [,ghost]=[...b.active.values()];
+  const frame=snapshot(b,t);
+  frame.rows=frame.rows.filter(r=>r.route!==ghost.path.id);
+  // As the full list of a street does: it rules out what it doesn't name.
+  frame.range=130;frame.version=1;
+  for(const r of frame.rows){r.rate=0;r.path=[...b.active.values()].find(v=>v!==ghost).path;r.id=[...b.active.keys()].find(id=>b.active.get(id)!==ghost);r.offset=0;r.dodge=0;}
+  publish(b,frame);
+  let gone=0;
+  for(let ms=34;ms<16000;ms+=34){
+    frame.at=departure+t+ms;ghost.parkingGap=0;
+    step(b,t+ms);
+    if(!gone && ![...b.active.values()].includes(ghost))gone=ms;
+  }
+  assert.ok(gone>3500 && gone<13000,String(gone));
+  assert.equal(b.active.size,1);
+});
+test('what this phone has of its own takes no room from the vehicles another player decides for',()=>{
+  const {b,t}=pair(false), frame=snapshot(b,t);
+  assert.equal(frame.rows.length,2);
+  for(const [room,n] of [[1,1],[5,2]]){
+    const c=twoRoutes(false);
+    publish(c,structuredClone(frame));
+    c.update(606,-195,departure+t+34,0,606,-195,true,1,room);
+    assert.equal([...c.active.values()].filter(v=>v.peerTick===departure+t+34).length,n,'room '+room);
+  }
+});

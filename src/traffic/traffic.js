@@ -1919,6 +1919,9 @@ export function createTraffic(env) {
     // Admission happens before reactions. A player already standing on
     // the street must be in the very first collision test after a jump.
     const capacity=Math.max(0,MAXV-reserved);
+    // The ones another player decides for must all fit, whatever this phone has of its own (patrol cars, vendors):
+    // with 54 there and room for 53 here, the last in the queue was on one screen only. They take the spare instances.
+    const room=Math.max(capacity,Math.min(MAXV,CAP-4-reserved));
     admissionTarget=focus.shared?density(focus.x,focus.z):target;
     const slots=Math.min(capacity,Math.max(0,admissionTarget-reserved+vendorsInRange+solo));
     const moved=Math.abs(car.x-lastPlayerX)>12 || Math.abs(car.z-lastPlayerZ)>12;
@@ -1929,7 +1932,7 @@ export function createTraffic(env) {
       const stamp=focus.shared?i*100/3:now;
       samplePlayers=!sharing || stamp>=nextReaction || stamp<nextReaction-200 || moved;
       if(synced && samplePlayers)observePlayers();
-      enabled=synced && lanes.update(cx,cz,stamp,slots,focus.x,focus.z,focus.shared,capacity);
+      enabled=synced && lanes.update(cx,cz,stamp,slots,focus.x,focus.z,focus.shared,capacity,room);
       if(i<tick)separateBodies(vs,focus.x,focus.z,STEP);
     }
     if(enabled&&!sharing)for(let i=vs.length-1;i>=0;i--)if(privateDeparture(vs[i]))removeAt(i);
