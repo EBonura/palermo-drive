@@ -7,7 +7,7 @@ import { sliceOver } from '../core/slice.js';
 import { makePart, mergeParts, copyLandmarkGeometry, streamed } from './parts.js';
 import { splitBin } from './lmc-lod.js';
 import { roofCoppi } from './lmc-kit.js';
-import { D, groundY, rng, freeCanvas, retireCanvas, swapPicture, weldSteps } from '../core/core.js';
+import { D, groundY, rng, freeCanvas, retireCanvas, swapPicture, uploadInStrips, weldSteps } from '../core/core.js';
 import { landmarkMapCache } from './map-cache.js';
 
 const PI = Math.PI, TWO = PI * 2;
@@ -31,7 +31,9 @@ function* wakeMaps(group) {
     if (!map?.userData.asleep) continue;
     const { w, h, draw, steps } = map.userData, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
     if (steps) yield* steps(cv.getContext('2d')); else draw(cv.getContext('2d'), w, h);
-    swapPicture(map, cv); freeCanvas(map, draw); map.userData.asleep = false;   // (last: a build given up half way leaves it asleep)
+    swapPicture(map, cv); freeCanvas(map, draw);
+    if (w * h > 1e6) yield* uploadInStrips(map, sliceOver);
+    map.userData.asleep = false;   // (last: a build given up half way leaves it asleep)
     if (sliceOver()) yield;
   }
 }
