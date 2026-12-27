@@ -96,6 +96,7 @@ Changes made to every track: leading silence trimmed, loudness normalised to abo
 | Mind Eulogy (`cerberus-heads-mind-eulogy`) | Cerberus Heads [@cerberusheadsband](https://www.instagram.com/cerberusheadsband/) | WAV sent by email |
 | 24 Luglio (`not-another-prayer-24-luglio`) | Not Another Prayer [@notanotherprayer](https://www.instagram.com/notanotherprayer/) | WAV sent by email |
 | won't make a sound (`adamel333-wont-make-a-sound`, silence at the end removed) | adamel333 [@adamel333](https://www.instagram.com/adamel333/) | WAV file sent by the artist for Palermo Drive through WeTransfer on 1 December 2026 |
+| Killersplinter (`state-of-neptune-killersplinter`) | State Of Neptune (from A Gambler's Demise, 2025) | WAV sent by the band by email for Palermo Drive on 21 December 2026 |
 
 ## Radio Palifornia
 
@@ -133,6 +134,7 @@ A station of its own for tracks the game's author receives from Palermo bands (2
 | wacky tier (`alex-daq-wacky-tier`) | ALEX DAQ [@alecsdaq](https://www.instagram.com/alecsdaq/) | WAV master supplied by ALEX DAQ via email on 20 December 2026 |
 | BRUNIALLU (`smalldream-bruniallu`) | SmallDream | WAV master sent by [@marikalogiudicee](https://www.instagram.com/marikalogiudicee/) for Radio Palifornia on 20 December 2026 |
 | ROSA NERO (prod. kev) (`presabene-rosa-nero`) | Presabene [@presabeneee](https://www.instagram.com/presabeneee/) | WAV master sent by Presabene for Radio Palifornia on 21 December 2026 |
+| MAO MAO (`hawell-mao-mao`) | hawell | WAV sent by the artist by email for Palermo Drive on 21 December 2026 |
 
 ## Cassette (The Sicilian Wanderer)
 

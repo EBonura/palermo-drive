@@ -190,6 +190,7 @@ Rock and metal from Palermo bands. Re-encoded for the web and loudness normalise
 | Mind Eulogy | Cerberus Heads [@cerberusheadsband](https://www.instagram.com/cerberusheadsband/) |  | WAV sent by email |
 | 24 Luglio | Not Another Prayer [@notanotherprayer](https://www.instagram.com/notanotherprayer/) | Independent release | Single 24 Luglio (2023) |
 | won't make a sound | adamel333 [@adamel333](https://www.instagram.com/adamel333/) |  | WAV file sent by the artist |
+| Killersplinter | State Of Neptune |  | Album A Gambler's Demise (2025); WAV sent by the band by email |
 
 ## Car radio: Radio Palifornia
 
@@ -226,6 +227,7 @@ Music from Palermo. Re-encoded for the web and loudness normalised.
 | wacky tier | ALEX DAQ [@alecsdaq](https://www.instagram.com/alecsdaq/) |  | WAV master sent by ALEX DAQ |
 | BRUNIALLU | SmallDream |  | WAV master sent by [@marikalogiudicee](https://www.instagram.com/marikalogiudicee/) for Radio Palifornia |
 | ROSA NERO (prod. kev) | Presabene [@presabeneee](https://www.instagram.com/presabeneee/) |  | WAV master sent by Presabene for Radio Palifornia on 21 December 2026 |
+| MAO MAO | hawell |  | WAV sent by the artist by email |
 | Reggaeby | Shakalab feat. Sud Sound System (prod. Haz) [@shakalab_official](https://www.instagram.com/shakalab_official/) [@sudsoundsystemofficial](https://www.instagram.com/sudsoundsystemofficial/) |  | Chosen by the crew for the game |
 
 ## The Sicilian Wanderer

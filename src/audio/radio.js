@@ -88,6 +88,7 @@ const LAMIERA = [   // [id, title, artist]
   ['cerberus-heads-mind-eulogy', 'Mind Eulogy', 'Cerberus Heads'],
   ['not-another-prayer-24-luglio', '24 Luglio', 'Not Another Prayer'],
   ['adamel333-wont-make-a-sound', "won't make a sound", 'adamel333'],   // moved from Palifornia (the owner, 9 Dec 2026)
+  ['state-of-neptune-killersplinter', 'Killersplinter', 'State Of Neptune'],
 ].map(([id, title, by]) => ({ id, title, by }));
 // Radio Palifornia: the owner adds tracks as they arrive (21 Nov 2026). Sources and permissions: assets/music/CREDITS.md.
 const PALIFORNIA = [   // [id, title, artist]
@@ -121,6 +122,7 @@ const PALIFORNIA = [   // [id, title, artist]
   ['alex-daq-wacky-tier', 'wacky tier', 'ALEX DAQ'],
   ['smalldream-bruniallu', 'BRUNIALLU', 'SmallDream'],
   ['presabene-rosa-nero', 'ROSA NERO (prod. kev)', 'Presabene'],
+  ['hawell-mao-mao', 'MAO MAO', 'hawell'],
 ].map(([id, title, by]) => ({ id, title, by }));
 // The credit line of the tapes (src/progress/tapes-data.js): the Sessanta SeCunti YouTube Shorts of Dario Cascio (The Sicilian Wanderer), used with his authorization (23 Nov 2026). Credits: assets/music/CREDITS.md.
 export const SESSANTA_BY = 'Dario Cascio - Sicilian Wanderer';
